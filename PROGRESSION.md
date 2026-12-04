@@ -1,11 +1,10 @@
 # Progression de Cimes
 
-**REPRENDRE ICI (04/12/2026, soir)** : commité en local sur `main`, **rien de poussé, pas de dépôt
-GitHub**. Le moteur 3D de Tignes est repris en entier dans `moteur/` (commit d'origine dans
+**REPRENDRE ICI (04/12/2026, soir)** : poussé sur le dépôt GitHub **privé** `ARP273-ROSE/Cimes` (branche `main`). Le moteur 3D de Tignes est repris en entier dans `moteur/` (commit d'origine dans
 `moteur/ORIGINE`) et tourne dans Cimes, derrière la porte qui vérifie la station signée.
 Prochaine étape : **sortir les données de Tignes du moteur vers le paquet `.cimes`**
 (`docs/PLAN.md`, point 1) — tant que ce n'est pas fait, le moteur lit ses fichiers embarqués.
-Attendu de l'utilisateur : sauvegarder la clé privée des paquets ; dire s'il faut pousser.
+Attendu de l'utilisateur : sauvegarder la clé privée des paquets ; dire quand passer le dépôt en public.
 
 Pour lancer ici : bibliothèques dans `moteur/bin/` (liaison Rust par `outils/construire_moteur.sh`,
 module C++ copié du dépôt d'origine), `godot --headless --path moteur --import` une fois, pack
@@ -22,7 +21,7 @@ haute définition par `--pack-hd=dossier`. Le dépôt d'origine avance encore : 
 - [x] Audit de l'existant, décisions (Rust, Godot gardé, lanceur PyQt6, paquet signé)
 - [x] Cœur Rust, outil `cimes`, liaison Godot, scène 3D minimale
 - [x] Lanceur bilingue, kit standard posé, logo
-- [x] Contrôle continu écrit (`.github/workflows/controle.yml`) — jamais exécuté (rien de poussé)
+- [x] Contrôle continu écrit (`.github/workflows/controle.yml`) — premier passage au 04/12, voir l'onglet Actions
 - [x] Faille RUSTSEC-2026-0620 corrigée le jour même
 - [ ] Construction Windows / macOS / Linux + export Godot (artefact `cimes-binaires`)
 - [ ] Essai web / iPad du module Rust
