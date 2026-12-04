@@ -1,0 +1,212 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[animation]
+
+compatibility/default_parent_skeleton_in_mesh_instance_3d=true
+
+[application]
+
+config/name="Cimes"
+config/description="Simulateur du funiculaire Perce-Neige de Tignes — rendu 3D Godot 4"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.6", "Forward Plus")
+config/icon="res://icon.png"
+
+[audio]
+
+driver/output_latency.web=100
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[input]
+
+speed_up={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":4194320,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+, Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":87,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+speed_down={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":4194322,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+, Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":83,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+brake={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":32,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+, Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":66,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+emergency={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":true,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":4194325,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+toggle_headlights={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":72,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+toggle_view={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":86,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+ready_depart={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":4194309,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+pause={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":80,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+
+[threading]
+
+worker_pool/low_priority_thread_ratio=0.5
+
+[rendering]
+
+driver/depth_prepass/enable.web=false
+
+gl_compatibility/item_buffer_size.web=2048
+textures/vram_compression/import_etc2_astc=true
+limits/opengl/max_renderable_lights=128
+anti_aliasing/quality/msaa_3d=2
+textures/default_filters/anisotropic_filtering_level=3
+environment/defaults/default_clear_color=Color(0.02, 0.02, 0.04, 1)
+
+[shader_globals]
+
+pn_soleil={
+"type": "vec3",
+"value": Vector3(0.4, 0.78, 0.48)
+}
+pn_jour={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+pn_meteo={
+"type": "vec4",
+"value": Vector4(0, 0.8, 0.82, 0.86)
+}
+pn_lampes_n={
+"type": "int",
+"value": 0
+}
+pn_lampe_p0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_c0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_d0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_p1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_c1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_d1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_p2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_c2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_d2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_p3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_c3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_d3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_p4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_c4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_d4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_p5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_c5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_d5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_p6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_c6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_d6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_p7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_c7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pn_lampe_d7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+
+[autoload]
+
+CimesPorte="*res://cimes/porte.gd"

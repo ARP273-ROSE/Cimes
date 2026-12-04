@@ -104,6 +104,7 @@ def test_meme_cle_publique_dans_le_moteur_et_le_lanceur():
     import base64
     for c in cles:
         assert base64.b64decode(c["base64"]).hex() == c["hexa"], c["nom"]
-    moteur = (RACINE / "banc_coeur" / "scripts" / "principal.gd").read_text(encoding="utf-8")
-    dans_le_moteur = set(re.findall(r'"([0-9a-f]{64})"', moteur))
-    assert dans_le_moteur == {c["hexa"] for c in cles}
+    for script in (RACINE / "banc_coeur" / "scripts" / "principal.gd", RACINE / "moteur_cimes" / "porte.gd",
+                   RACINE / "moteur" / "cimes" / "porte.gd"):
+        dans_le_moteur = set(re.findall(r'"([0-9a-f]{64})"', script.read_text(encoding="utf-8")))
+        assert dans_le_moteur == {c["hexa"] for c in cles}, script

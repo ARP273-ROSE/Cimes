@@ -1,14 +1,21 @@
 # Progression de Cimes
 
-**REPRENDRE ICI (04/12/2026)** : socle 0.1.0 commité en local sur `main`, **rien de poussé, pas de
-dépôt GitHub créé**. Prochaine étape : workflow de construction multi-système (`docs/PLAN.md`,
-point 1), puis essai web / iPad. Attendu de l'utilisateur : sauvegarder la clé privée des
-paquets ; dire s'il faut créer le dépôt GitHub et pousser.
+**REPRENDRE ICI (04/12/2026, soir)** : commité en local sur `main`, **rien de poussé, pas de dépôt
+GitHub**. Le moteur 3D de Tignes est repris en entier dans `moteur/` (commit d'origine dans
+`moteur/ORIGINE`) et tourne dans Cimes, derrière la porte qui vérifie la station signée.
+Prochaine étape : **sortir les données de Tignes du moteur vers le paquet `.cimes`**
+(`docs/PLAN.md`, point 1) — tant que ce n'est pas fait, le moteur lit ses fichiers embarqués.
+Attendu de l'utilisateur : sauvegarder la clé privée des paquets ; dire s'il faut pousser.
+
+Pour lancer ici : bibliothèques dans `moteur/bin/` (liaison Rust par `outils/construire_moteur.sh`,
+module C++ copié du dépôt d'origine), `godot --headless --path moteur --import` une fois, pack
+haute définition par `--pack-hd=dossier`. Le dépôt d'origine avance encore : reprendre par
+`outils/reprendre_moteur.sh <dépôt> <commit>`.
 
 | Indicateur | Valeur |
 |---|---|
 | Tests Rust | 49 verts (avec et sans parallélisme) ; clippy, fmt, deny, audit verts |
-| Tests Python | 60 verts, 1 sauté (historique git, sans objet avant le premier commit) |
+| Tests Python | 65 verts (porte du moteur comprise) |
 | Stations | démonstration (12 lignes, versionnée) ; Tignes – Val d'Isère (67 lignes, locale) |
 | Mesures | voir `docs/PERFORMANCES.md` |
 
@@ -21,7 +28,10 @@ paquets ; dire s'il faut créer le dépôt GitHub et pousser.
 - [ ] Essai web / iPad du module Rust
 - [ ] Détail du relief selon la distance, chargement en fond
 - [ ] Hauteurs de pylônes mesurées (123 sur 723 par défaut à Tignes, ESTIMÉ), tension par brin
-- [ ] Modèles 3D repris de Tignes ; deuxième station
+- [x] Moteur 3D de Tignes repris en entier (rendu, relief HD, remontées, physique, sons, C++)
+- [ ] Données de Tignes sorties du moteur vers le paquet signé ; pack HD signé
+- [ ] Textes du moteur en deux langues
+- [ ] Deuxième station
 - [ ] Manuel PDF fr/en ; `cargo fuzz` ; signature des binaires
 
 Pour travailler ici : `outils/cargo.sh …` (image Docker `cimes-rust`, réglages de la machine dans

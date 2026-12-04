@@ -6,18 +6,24 @@ Cœur Rust (relief, câbles, lignes, maillages, paquets signés) · outil `cimes
 scène 3D minimale · lanceur bilingue au standard du kit · station de démonstration et reprise de
 Tignes – Val d'Isère (67 lignes) · contrôle continu écrit · documents.
 
+## Fait le 04/12 au soir
+
+Moteur 3D de Tignes repris en entier dans `moteur/` (rendu, relief HD, remontées, physique, sons,
+module C++) ; porte d'entrée Cimes : aucune scène ne se charge sans station authentique.
+
 ## Ensuite, dans l'ordre
 
-1. **Construction multi-système** : workflow qui compile l'outil et la liaison sous Windows,
-   macOS, Linux, exporte le moteur Godot et fournit l'artefact `cimes-binaires` au workflow du
-   kit. Sans lui, aucun paquet installable.
-2. **Essai web / iPad** du module Rust (godot-rust sans fils). Si échec : repli GDScript pour
-   le web, cœur Rust pour le bureau.
-3. **Détail selon la distance** pour le relief, chargement des tuiles en fond.
-4. **Vraies données de ligne** : hauteurs de pylônes mesurées, tension par brin, gares.
-5. **Reprise des modèles** de Tignes (véhicules, gares, pylônes) dans le moteur commun.
-6. **Deuxième station** par la méthode (`PROGRESSION_STATION_TYPE`), pour prouver que rien de
-   propre à Tignes n'est resté dans le moteur.
+1. **Sortir les données de Tignes du moteur** : aujourd'hui le moteur lit encore ses propres
+   fichiers (`data/`, 21 Mo) ; la station signée n'est que vérifiée. Entrée par entrée (lignes,
+   relief fin, décor, horizon, sons propres aux lieux), elles passent dans le paquet `.cimes`
+   et le moteur les lit par la porte. C'est ce qui rend possible une deuxième station.
+2. **Pack haute définition** (relief au mètre, photo aérienne, arbres : 780 Mo) : le signer comme
+   un paquet Cimes au lieu d'un dossier posé à côté de l'exécutable.
+3. **Construction multi-système** : module C++ et liaison Rust sous Windows, macOS, Linux, export
+   Godot, artefact `cimes-binaires` pour le workflow du kit.
+4. **Textes du moteur en deux langues** : l'interface 3D reprise est surtout en français.
+5. **Essai web / iPad** avec la liaison Rust (le module C++ y tourne déjà).
+6. **Deuxième station** par la méthode, pour prouver que rien de propre à Tignes ne reste.
 7. Manuel PDF fr/en ; tests à données aléatoires ; signature des binaires.
 
 ## Règles tenues à chaque étape

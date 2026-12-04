@@ -25,6 +25,12 @@ C++), construit **pour une station** : données, exceptions et moteur y sont mê
 
 ## Limites connues de ce socle (rien n'est caché)
 
+- **Le moteur repris lit encore les données de Tignes embarquées** : la station signée est
+  vérifiée à l'entrée, mais ne nourrit pas encore le rendu. Tant que ce n'est pas fait, Cimes
+  n'affiche qu'une station.
+- Les valeurs ci-dessous concernent le cœur Rust et la scène de preuve (`banc_coeur/`), pas le
+  moteur repris, qui a ses propres données mesurées.
+
 - Hauteurs de pylônes : 123 sur 723 à Tignes prennent une valeur par défaut — **ESTIMÉ**.
 - Tension du câble : modèle simple (une tension par ligne) ; la déviation maximale calculée
   (75,6°) est celle du modèle, pas celle de l'appareil réel.

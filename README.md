@@ -5,7 +5,8 @@ Simulateur de domaines skiables : **un moteur commun, une station par paquet**.
 *[English version](README.en.md)*
 
 - **Cœur de calcul en Rust** : relief, câbles, lignes, maillages ; parallèle, sans `unsafe`.
-- **Affichage par Godot 4.6**, relié au cœur par une couche mince.
+- **Moteur 3D** (`moteur/`, Godot 4.6) : celui du simulateur de Tignes – Val d'Isère, repris en
+  entier — relief haute définition, remontées détaillées, physique, sons, module C++ (`moteur_cpp/`).
 - **Lanceur** (PyQt6) en français et en anglais : il vérifie chaque station avant de la lancer.
 - **Stations** : fichiers `.cimes`, données seulement, signés.
 
@@ -16,6 +17,8 @@ Simulateur de domaines skiables : **un moteur commun, une station par paquet**.
 ```sh
 docker build -t cimes-rust -f outils/Dockerfile.rust outils   # chaîne Rust figée (ou rustup)
 outils/construire_moteur.sh                                    # outil + liaison Godot
+# module C++ du moteur : voir moteur_cpp/ (SCons, godot-cpp), bibliothèque à poser dans moteur/bin/
+godot --headless --path moteur --import                        # une fois
 pip install -r requirements.txt
 python run.py                                                  # lanceur
 ```

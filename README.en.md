@@ -5,7 +5,8 @@ Ski resort simulator: **one shared engine, one package per resort**.
 *[Version française](README.md)*
 
 - **Computing core in Rust**: terrain, cables, lifts, meshes; parallel, no `unsafe`.
-- **Rendering by Godot 4.6**, bound to the core through a thin layer.
+- **3D engine** (`moteur/`, Godot 4.6): the Tignes – Val d'Isère simulator's engine, taken over
+  whole — high-definition terrain, detailed lifts, physics, sounds, C++ module (`moteur_cpp/`).
 - **Launcher** (PyQt6) in French and English: every resort is verified before it starts.
 - **Resorts**: `.cimes` files, data only, signed.
 
@@ -16,6 +17,8 @@ Status: 0.1.0 foundation, not released. See `docs/` (in French).
 ```sh
 docker build -t cimes-rust -f outils/Dockerfile.rust outils   # pinned Rust toolchain (or rustup)
 outils/construire_moteur.sh                                    # tool + Godot binding
+# engine C++ module: see moteur_cpp/ (SCons, godot-cpp), library goes to moteur/bin/
+godot --headless --path moteur --import                        # once
 pip install -r requirements.txt
 python run.py                                                  # launcher
 ```

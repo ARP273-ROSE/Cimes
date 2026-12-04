@@ -25,6 +25,34 @@ Rust 1.100.1, édition 2024, version figée dans `rust-toolchain.toml`.
 - Le cœur **ne dépend pas de Godot**. La liaison (`crates/cimes-godot`, godot-rust 0.5) est une
   couche mince : changer de moteur un jour = réécrire cette couche, pas le cœur.
 
+## 2 bis. Le moteur 3D de Tignes est repris en entier (04/12/2026, soir)
+
+La scène de preuve du socle (relief nu, câbles en tubes) n'a jamais été le rendu visé. Le rendu,
+le relief haute définition, les remontées, la physique et les sons de Cimes **sont ceux du
+simulateur de Tignes – Val d'Isère**, repris tels quels dans `moteur/` (131 scripts, 91 000
+lignes) avec son module C++ dans `moteur_cpp/` (8 500 lignes). Refaire ce travail en repartant
+de zéro aurait donné moins bien, plus tard.
+
+- `outils/reprendre_moteur.sh` rejoue la reprise à n'importe quel commit du dépôt d'origine,
+  qui continue d'avancer ; le commit repris est noté dans `moteur/ORIGINE`.
+- Rien n'est retouché à la main dans `moteur/`. Ce qui est propre à Cimes vit dans
+  `moteur_cimes/` et se pose par-dessus.
+- La scène de preuve reste dans `banc_coeur/` : elle sert de banc d'essai à la liaison Rust.
+
+## 2 ter. Et le C++ ? Le meilleur outil par fonction
+
+| Fonction | Outil | Pourquoi |
+|---|---|---|
+| Lire un fichier venu d'ailleurs (paquets, signatures) | **Rust** | une donnée piégée ne peut pas corrompre la mémoire |
+| Calcul nouveau, parallèle (relief, pose, fusion) | **Rust** | même vitesse que le C++, courses entre fils refusées à la compilation |
+| Noyau existant des remontées, du relief HD, des maillages | **C++, gardé** | 8 500 lignes déjà réglées et contrôlées par empreintes ; les réécrire = risque sans gain |
+| Rendu (neige, câbles, façades, nuit) | **nuanceurs GPU** de Godot | c'est le GPU qui travaille, aucun langage hôte n'y change rien |
+| Mise en scène, règles du jeu, interface 3D | **GDScript** | itération immédiate, pas dans les boucles lourdes |
+| Lanceur, installeur, mises à jour | **Python / PyQt6** | kit standard |
+
+Règle : on n'écrit plus de C++ **nouveau**. Une fonction du module C++ ne passe en Rust que le
+jour où elle doit changer ou lire une donnée non sûre — avec la même empreinte de sortie.
+
 ## 3. Interface : deux étages
 
 - **Lanceur** PyQt6, au standard du kit : choix de la station, vérification, mises à jour,

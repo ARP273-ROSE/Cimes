@@ -41,7 +41,7 @@ func _enter_tree() -> void:
 		_refuser(code)
 		return
 	station = ouverte
-	print("CIMES_PORTE ", JSON.stringify({"ok": true, "station": station.descripteur().get("identifiant", ""),
+	print("CIMES_PORTE ", JSON.stringify({"ok": true, "station": station.descripteur().get("id", ""),
 			"signe": station.est_signe(), "lignes": station.nombre_lignes(), "fils": profil["fils_en_vigueur"]}))
 
 

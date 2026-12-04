@@ -1,0 +1,1293 @@
+class_name SonsRemontees
+extends Node3D
+## Sons des remontées du domaine (retour d'utilisateur, 25/10/2026) :
+##   - les gares s'entendent de loin et montent quand on s'approche (sons
+##     positionnés, atténués avec la distance) : débrayables (réducteur,
+##     pneus des lanceurs, pinces) ou pinces fixes ; muettes à l'arrêt, plus
+##     graves au ralenti ;
+##   - à bord : vent du télésiège, intérieur d'une télécabine ou d'une grande
+##     cabine (3S, téléphérique), téléski ; leur force suit la vitesse ;
+##   - le lanceur : ronflement des pneus dont la hauteur suit la vitesse du
+##     véhicule (freinage à l'arrivée, accélération au départ) ;
+##   - chaque pylône : une salve de chocs, un par galet du balancier, espacés
+##     du pas des galets à la vitesse du câble ; porteur (choc grave) ou
+##     compression (choc sec) ; étouffée et plus grave en cabine ; on entend
+##     aussi passer les autres véhicules au pylône le plus proche ;
+##   - l'arrêt d'urgence : frein de poulie et câble qui vibre.
+## Sons : tools_sons_remontees.py (synthétisés, calés sur des vidéos de lignes).
+
+var domaine: RemonteesDomaine = null
+const DOSSIER: String = "res://sounds/remontees/"
+const N_GARES: int = 4                 # gares entendues à la fois
+const PAS_GALET: float = 0.52
+var _gares: Array = []                 # AudioStreamPlayer3D
+var _repos: AudioStreamPlayer3D = null  # Funival, machinerie : la ventilation, hauteur fixe
+var _ligne: AudioStreamPlayer = null   # à bord : vent / intérieur
+var _lanceur: AudioStreamPlayer = null
+## Skis sur la neige, tiré par une perche (retour d'essai PC du 29/11/2026 : « le bruit des skis sur un TKD et un
+## TKE ») : boucle tools_sons_perche.py, force et hauteur selon la vitesse.
+var _skis: AudioStreamPlayer = null
+## Retour des perches en gare aval d'un TKD (« le bruit d'une perche qui rentre en gare du bas, à chaque retour de
+## perche ») : LigneRemontee.retours_magasin compté à chaque débrayage, joué à la glissière, en 3D.
+var _retours_vus: Dictionary = {}
+var _coups: Array = []                 # AudioStreamPlayer (à bord), en tourniquet
+var _coups3d: Array = []               # AudioStreamPlayer3D (pylône proche)
+var _arret: AudioStreamPlayer = null
+## 3S : prises réelles depuis une cabine (tools_sons_reels.py) — ambiance de gare
+## portes ouvertes, gare motrice portes fermées, ligne ; lanceurs et pylônes en
+## coups uniques.
+var _coup3s: AudioStreamPlayer = null
+## Ruisseau sous un télésiège (retour d'utilisateur, 25/10/2026 : « au début du
+## trajet du TSF on entend un ruisseau couler ») : la prise monte à l'approche
+## du ruisseau (OSM) et s'éteint 40 m après.
+var _ruisseau: AudioStreamPlayer = null
+const PORTEE_RUISSEAU: float = 40.0
+var _coup3s_b: AudioStreamPlayer = null       # second joueur : lanceur puis pylône juste après
+var _zone3s: String = ""
+var _x3s_prec: float = -1.0
+var _pyl3s: Dictionary = {}
+var _sons: Dictionary = {}
+var _t_gares: float = 0.0
+var _file: Array = []                  # chocs à venir : [t, son, 3D ?, position, volume, hauteur]
+var _t: float = 0.0
+var _d_prec: float = NAN               # à bord : distance précédente le long de la ligne
+var _etats: Dictionary = {}            # ligne → dernier état (arrêt d'urgence)
+var _proche: Array = []                # [ligne, pylône, d, {i véhicule → d précédent}]
+
+
+## Sons des remontées (fichiers de DOSSIER), chargés à l'entrée en skieur.
+const NOMS: Array = ["gare_debrayable", "gare_fixe", "lanceur", "ligne_siege", "ligne_cabine", "ligne_3s", "teleski",
+	"galet_support", "galet_compression", "arret_urgence",
+	"3s_gare", "3s_ligne", "3s_motrice", "3s_lanceur_acc", "3s_lanceur_dec", "3s_pylone",
+	"tcd_gare", "tcd_ligne", "tcd_lanceur_acc", "tcd_lanceur_dec", "tcd_pyl_s", "tcd_pyl_c", "tcd_pyl_cc", "tcd_pyl_sc", "tcd_pyl_c1", "tsd_pyl_c", "tke_pyl_c1",
+	"tsd_galet_c", "tsd_galet_s", "tcd_galet_c", "tcd_galet_s", "tsf_galet_c", "tsf_galet_s", "tkd_galet_c", "tkd_galet_s",
+	"tke_galet_c", "boisses_galet_s",
+	"tkd_gare", "tkd_ligne", "tkd_depart", "tkd_lacher", "tkd_pyl_s", "tkd_pyl_c",
+	"tsf_motrice", "tsf_arrivee", "tsf_ligne", "tsf_arret", "tsf_redemarrage", "tsf_embarquement", "tsf_pyl_s", "tsf_pyl_c",
+	"tsf_ruisseau",
+	"tsd_forfait", "tsd_gare", "tsd_portillons", "tsd_embarquement", "tsd_pyl_cc", "tsd_pyl_s", "tsd_ligne", "tsd_arret", "tsd_arrete", "tsd_redemarrage", "tsd_arrivee", "tsd_debarquement", "tsd_gare_haut", "boisses_gare", "boisses_lanceur_acc", "boisses_ligne", "boisses_pyl_s", "boisses_lanceur_dec", "file_huees",
+	"tke_gare", "tke_depart", "tke_ligne", "tke_pyl_s", "tke_pyl_c", "tke_arrivee",
+	"tph_quai", "tph_ligne", "tph_croisement", "tph_arrivee", "tph_gare_marche", "tph_gare_ralenti", "tph_gm_ligne",
+	"skis_teleski", "perche_retour"]
+
+
+## Chargement d'avance, en tâche de fond, dès le démarrage (PC) : à l'entrée en skieur, load() les trouve prêts
+## (58 ms d'un bloc sur le fil principal sinon, relevé du 10/11/2026). Mêmes ressources.
+static func precharger() -> void:
+	for nom in NOMS:
+		ResourceLoader.load_threaded_request(DOSSIER + nom + ".wav")
+	for e in SONS_FUNI:
+		ResourceLoader.load_threaded_request("res://sounds/%s.wav" % e[1])
+
+
+func _ready() -> void:
+	for nom in NOMS:
+		var st: AudioStream = load(DOSSIER + nom + ".wav")
+		if st is AudioStreamWAV and nom in ["gare_debrayable", "gare_fixe", "lanceur", "ligne_siege", "ligne_cabine",
+				"ligne_3s", "teleski", "3s_gare", "3s_ligne", "3s_motrice", "tcd_gare", "tcd_ligne", "tkd_gare", "tkd_ligne", "tsf_motrice", "tsf_arrivee", "tsf_ligne", "tsf_ruisseau",
+				"tsd_gare", "tsd_ligne", "tsd_arrete", "tsd_gare_haut", "boisses_gare", "boisses_ligne", "tke_gare", "tke_ligne", "tph_quai", "tph_ligne", "tph_gare_marche", "tph_gm_ligne", "skis_teleski"]:
+			var w: AudioStreamWAV = (st as AudioStreamWAV).duplicate()
+			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			w.loop_begin = 0
+			w.loop_end = maxi(int(w.get_length() * w.mix_rate) - 1, 0)
+			st = w
+		_sons[nom] = st
+	for e in SONS_FUNI:
+		var st2: AudioStream = load("res://sounds/%s.wav" % e[1])
+		if st2 is AudioStreamWAV and bool(e[2]):
+			var w2: AudioStreamWAV = (st2 as AudioStreamWAV).duplicate()
+			w2.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			w2.loop_begin = 0
+			w2.loop_end = maxi(int(w2.get_length() * w2.mix_rate) - 1, 0)
+			st2 = w2
+		_sons[e[0]] = st2
+	for k in range(N_GARES):
+		var p: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+		p.unit_size = 9.0
+		p.max_distance = 220.0
+		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		_reglage_web3d(p)
+		add_child(p)
+		_gares.append([p, null])
+	_repos = AudioStreamPlayer3D.new()
+	_repos.unit_size = 9.0
+	_repos.max_distance = 90.0
+	_repos.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	_reglage_web3d(_repos)
+	add_child(_repos)
+	_repos.stream = _sons["funi_machines_repos"]
+	_ligne = _joueur()
+	_lanceur = _joueur()
+	_lanceur.stream = _sons["lanceur"]
+	_skis = _joueur()
+	_skis.stream = _sons["skis_teleski"]
+	_arret = _joueur()
+	_arret.stream = _sons["arret_urgence"]
+	_coup3s = _joueur()
+	_ruisseau = _joueur()
+	_coup3s_b = _joueur()
+	for k in range(8):
+		_coups.append(_joueur())
+	for k in range(6):
+		var p3: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+		p3.unit_size = 6.0
+		p3.max_distance = 90.0
+		_reglage_web3d(p3)
+		add_child(p3)
+		_coups3d.append(p3)
+	for nom_b in ["buzzer_lower", "buzzer_upper"]:
+		_sons[nom_b] = load("res://sounds/%s.wav" % nom_b)
+	for k in range(N_SONNERIES):
+		var pb: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+		pb.unit_size = 10.0
+		pb.max_distance = PORTEE_SONNERIE
+		pb.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		_reglage_web3d(pb)
+		add_child(pb)
+		_sonn.append([pb, ""])
+
+
+func _joueur() -> AudioStreamPlayer:
+	var p: AudioStreamPlayer = AudioStreamPlayer.new()
+	if PNConstants.safari_web():
+		p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	add_child(p)
+	return p
+
+
+func _reglage_web3d(p: AudioStreamPlayer3D) -> void:
+	if PNConstants.safari_web():
+		p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+
+
+func _process(delta: float) -> void:
+	if Prof.actif:
+		var t0_prof: int = Time.get_ticks_usec()
+		_process_corps(delta)
+		Prof.ajouter("sons_remontees", t0_prof)
+	else:
+		_process_corps(delta)
+
+
+## Ambiances des remontées plus fortes (retour d'utilisateur, 27/10/2026 : « trop
+## faibles ») ; le vent de dehors s'efface sous elles (`couverture`, lue par
+## SonsSkieur), comme au funiculaire.
+const GAIN_AMBIANCE: float = 6.0
+static var couverture: float = 0.0       # 0 : rien des remontées ; 1 : à bord ou au pied d'une gare
+
+
+func _maj_couverture(delta: float, sk: Vector3) -> void:
+	var c: float = 0.0
+	if not _a_bord_ou_funival().is_empty():
+		c = 1.0
+	else:
+		for e in _gares:
+			var p3: AudioStreamPlayer3D = e[0]
+			if p3.playing and p3.volume_db > -40.0:
+				c = maxf(c, clampf(1.0 - (p3.global_position.distance_to(sk) - 25.0) / 60.0, 0.0, 1.0))
+	couverture = move_toward(couverture, c, delta * 1.5)
+
+
+func _process_corps(delta: float) -> void:
+	if domaine == null or domaine.skieur == null or not domaine.skieur.actif:
+		_tout_couper()
+		return
+	_t += delta
+	var sk: Vector3 = domaine.skieur.global_position
+	_t_gares -= delta
+	if _t_gares <= 0.0:
+		_t_gares = 0.3
+		_purger_etats()
+		_choisir_gares(sk)
+		_choisir_pylone(sk)
+	_maj_gares(delta)
+	_maj_couverture(delta, sk)
+	_portiques(sk)
+	_retours_perches(sk)
+	_sonneries(sk)
+	_a_bord(delta)
+	_pylone_proche()
+	_arrets()
+	_jouer_file()
+
+
+# --- sonnerie de remise en route (LigneRemontee.sonnerie_t) ---------------------------------------------------------
+
+## Buzzer des deux gares avant que la ligne reparte (buzzers du Perce-Neige : gare basse, gare haute) : bien entendu
+## autour de la gare, de moins en moins en s'éloignant, plus rien au-delà de PORTEE_SONNERIE (au milieu d'une ligne).
+const N_SONNERIES: int = 4
+const PORTEE_SONNERIE: float = 160.0
+var _sonn: Array = []                  # [AudioStreamPlayer3D, clé "ligne:aval"]
+
+
+func _sonneries(sk: Vector3) -> void:
+	var cand: Array = []
+	for e in domaine.lignes:
+		var lg: LigneRemontee = e[0]
+		if lg == null or not is_instance_valid(lg) or lg.sonnerie_t < 0.0 or not lg.roule:
+			continue
+		var L: float = lg.longueur_h()
+		for aval in [true, false]:
+			var zc: float = lg.l_gare * 0.5 if aval else -L - lg.l_gare * 0.5
+			var p: Vector3 = lg.global_transform * Vector3(0, lg.terrain(0.0 if aval else L) + 4.0, zc)
+			var d: float = p.distance_to(sk)
+			if d < PORTEE_SONNERIE:
+				cand.append([d, "%s:%d" % [lg.name, int(aval)], p, aval])
+	cand.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var pris: Dictionary = {}
+	for c in cand.slice(0, N_SONNERIES):
+		pris[c[1]] = c
+	# (un lecteur qui joue déjà cette gare la garde : la sonnerie ne recommence pas)
+	var libres: Array = []
+	for e2 in _sonn:
+		if pris.has(e2[1]):
+			var c2: Array = pris[e2[1]]
+			_volume_sonnerie(e2[0], float(c2[0]))
+			pris.erase(e2[1])
+		else:
+			libres.append(e2)
+	for e3 in libres:
+		var pb: AudioStreamPlayer3D = e3[0]
+		if pris.is_empty():
+			if pb.playing:
+				pb.stop()
+			e3[1] = ""
+			continue
+		var cle: String = pris.keys()[0]
+		var c3: Array = pris[cle]
+		pris.erase(cle)
+		e3[1] = cle
+		pb.stream = _sons["buzzer_lower" if bool(c3[3]) else "buzzer_upper"]
+		pb.global_position = c3[2]
+		_volume_sonnerie(pb, float(c3[0]))
+		pb.play()
+
+
+func _volume_sonnerie(pb: AudioStreamPlayer3D, d: float) -> void:
+	# (en plus de l'atténuation par la distance : fondu sur le dernier tiers, pas de coupure nette à la portée)
+	pb.volume_db = 4.0 - 30.0 * clampf((d - PORTEE_SONNERIE * 0.6) / (PORTEE_SONNERIE * 0.4), 0.0, 1.0)
+
+
+func _tout_couper() -> void:
+	couverture = 0.0
+	for e_s in _sonn:
+		(e_s[0] as AudioStreamPlayer3D).stop()
+	for e in _gares:
+		(e[0] as AudioStreamPlayer3D).stop()
+	_ligne.stop()
+	_lanceur.stop()
+	_skis.stop()
+
+
+# --- gares ------------------------------------------------------------------------------
+
+func _choisir_gares(sk: Vector3) -> void:
+	var cand: Array = []
+	for e in domaine.lignes:
+		var lg: LigneRemontee = e[0]
+		if not lg.roule:
+			continue
+		var L: float = lg.longueur_h()
+		for aval in [true, false]:
+			var zc: float = lg.l_gare * 0.5 if aval else -L - lg.l_gare * 0.5
+			var p: Vector3 = lg.global_transform * Vector3(0, lg.terrain(0.0 if aval else L) + 3.0, zc)
+			var d: float = p.distance_to(sk)
+			if d < 220.0:
+				cand.append([d, lg, p, aval])
+	cand.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for k in range(N_GARES):
+		var e2: Array = _gares[k]
+		var p3: AudioStreamPlayer3D = e2[0]
+		if k >= cand.size():
+			e2[1] = null
+			continue
+		var lg2: LigneRemontee = cand[k][1]
+		var son: String = "gare_fixe" if (lg2.fixe() or lg2.vaetvient()) else "gare_debrayable"
+		if _prises(lg2) == "tsf":
+			son = "tsf_motrice" if bool(cand[k][3]) else "tsf_arrivee"
+		elif _prises(lg2) == "tph":
+			son = "tph_gare_marche"
+		elif _prises(lg2) == "funi":
+			# (gare amont : la salle des machines, prise réelle ; gare aval : poulie de renvoi, sans moteur)
+			# (vidéo du 03/12/2026 : sur le quai du haut, l'ambiance du quai ; près de la machinerie, les poulies)
+			son = "gare_fixe" if bool(cand[k][3]) else "funi_quai_haut"
+			if not bool(cand[k][3]):
+				var zl: float = -(lg2.global_transform.affine_inverse() * sk).z - lg2.longueur_h()
+				if zl > -6.0:
+					son = "funi_machines_pleine"
+		elif _prises(lg2) == "tsd":
+			son = "tsd_gare" if bool(cand[k][3]) else "tsd_gare_haut"
+		elif _prises(lg2) == "boisses":
+			son = "tcd_gare"             # (gares des Boisses : l'ambiance des Brévières ; voir PREF_GARE)
+		elif _prises(lg2) != "":
+			son = _prises(lg2) + "_gare"
+		if p3.stream != _sons[son]:
+			p3.stream = _sons[son]
+		p3.global_position = cand[k][2]
+		e2[1] = lg2
+
+
+## Régime (0 à 1) : au Funival, la vitesse vraie du véhicule (Telepherique.regime() rend toujours 1 — salle des machines
+## au même son quelle que soit la vitesse, retour d'essai du 03/12/2026).
+func _regime(lg: LigneRemontee) -> float:
+	if lg is Funival:
+		return clampf(absf((lg as Funival)._v) / Funival.V_FUNI, 0.0, 1.0)
+	return lg.regime()
+
+
+## Ventilation de la machinerie : toujours la même, à l'arrêt comme en marche.
+func _maj_repos(delta: float) -> void:
+	var cible: float = -60.0
+	for e in _gares:
+		if e[1] != null and is_instance_valid(e[1]) and (e[0] as AudioStreamPlayer3D).stream == _sons["funi_machines_pleine"]:
+			_repos.global_position = (e[0] as AudioStreamPlayer3D).global_position
+			cible = -6.0 + GAIN_AMBIANCE
+	if cible > -60.0 and not _repos.playing:
+		_repos.volume_db = -60.0
+		_repos.play()
+	_repos.volume_db = move_toward(_repos.volume_db, cible, delta * 40.0)
+	if cible <= -60.0 and _repos.volume_db <= -59.0 and _repos.playing:
+		_repos.stop()
+
+
+func _maj_gares(delta: float) -> void:
+	_maj_repos(delta)
+	for e in _gares:
+		var p3: AudioStreamPlayer3D = e[0]
+		if e[1] != null and not is_instance_valid(e[1]):
+			e[1] = null
+		var lg: LigneRemontee = e[1]
+		if lg == null or not lg.roule:
+			if p3.playing:
+				p3.volume_db = move_toward(p3.volume_db, -60.0, delta * 60.0)
+				if p3.volume_db <= -59.0:
+					p3.stop()
+			continue
+		var r: float = clampf(_regime(lg), 0.0, 1.0)
+		# téléphériques, vu du quai (retour d'utilisateur du 25/11/2026 : « on entend une décélération en boucle ») : la
+		# marche en boucle à vitesse constante ; au freinage, la prise du ralentissement, sa fin calée sur l'arrêt prévu
+		if _prises(lg) == "tph" and lg is Telepherique:
+			var t_r: float = _tph_reste(lg as Telepherique)
+			if t_r <= TPH_RALENTI and t_r > 0.0:
+				if p3.stream != _sons["tph_gare_ralenti"]:
+					p3.stream = _sons["tph_gare_ralenti"]
+					p3.volume_db = -8.0 + GAIN_AMBIANCE
+					p3.pitch_scale = 1.0
+					p3.play(TPH_RALENTI - t_r)
+				continue
+			if p3.stream == _sons["tph_gare_ralenti"]:
+				if p3.playing:
+					continue          # (la prise finit à l'arrêt)
+				p3.stream = _sons["tph_gare_marche"]
+		var cible: float = -60.0 if r < 0.02 else -8.0 + GAIN_AMBIANCE + 20.0 * log(maxf(r, 0.05)) / log(10.0)
+		if not p3.playing and r > 0.02:
+			p3.volume_db = -60.0
+			p3.play(randf() * 4.0)
+		p3.volume_db = move_toward(p3.volume_db, cible, delta * 40.0)
+		# (Funival, en haut : la hauteur du son EST la vitesse — mesuré sur la vidéo : 8 m/s au croisement = 2/3 de la hauteur)
+		if p3.stream == _sons["funi_quai_haut"] or p3.stream == _sons["funi_machines_pleine"]:
+			p3.pitch_scale = clampf(r, 0.12, 1.1)
+		else:
+			p3.pitch_scale = lerpf(0.55, 1.0, r)
+
+
+# --- portiques et portillons --------------------------------------------------------
+
+## Sous le portique d'entrée d'une remontée, le forfait est validé (bip, toutes
+## les remontées) ; aux TSD, le passage des portillons et du tapis roulant
+## (retour d'utilisateur, 25/10/2026).
+var _vus: Dictionary = {}          # repère → instant du dernier son
+
+
+func _portiques(sk: Vector3) -> void:
+	if not domaine.a_bord.is_empty():
+		return
+	for e in _gares:
+		if e[1] == null or not is_instance_valid(e[1]):
+			continue
+		var lg: LigneRemontee = e[1]
+		for n in domaine._portiques(lg):          # (en cache : find_children à chaque image coûtait 3 ms)
+			var c: Vector3 = (n as Node3D).global_position
+			if Vector2(sk.x - c.x, sk.z - c.z).length() < 1.6 and absf(sk.y - c.y) < 3.0:
+				_une_fois(n, "tsd_forfait", 8.0)
+		if _prises(lg) == "tsd":
+			for aval in [true, false]:
+				var q: Vector3 = lg.global_transform * lg.position_portillons(aval)
+				if Vector2(sk.x - q.x, sk.z - q.z).length() < 1.4 and absf(sk.y - q.y) < 3.0:
+					_une_fois(str(lg.get_instance_id()) + str(aval), "tsd_portillons", 15.0)
+
+
+func _retours_perches(sk: Vector3) -> void:
+	for e in _gares:
+		if e[1] == null or not is_instance_valid(e[1]):
+			continue
+		var lg: LigneRemontee = e[1]
+		if lg.famille != "perche_debrayable":
+			continue
+		var cle: int = lg.get_instance_id()
+		var n: int = lg.retours_magasin
+		var n0: int = int(_retours_vus.get(cle, n))
+		_retours_vus[cle] = n
+		if n > n0:
+			var pos: Vector3 = lg.global_transform * lg.point(lg.s_debrayage())[0]
+			if pos.distance_to(sk) < 90.0:
+				_file.append([_t, "perche_retour", true, pos, randf_range(-2.0, 0.0), randf_range(0.94, 1.06)])
+
+
+func _une_fois(cle: Variant, nom: String, delai: float) -> void:
+	if _vus.has(cle) and _t - float(_vus[cle]) < delai:
+		_vus[cle] = _t
+		return
+	_vus[cle] = _t
+	_coup(null, nom)
+
+
+# --- à bord -----------------------------------------------------------------------------
+
+func _son_ligne(lg: LigneRemontee) -> String:
+	if lg.teleski():
+		return "teleski"
+	if lg.tricable() or lg.vaetvient():
+		return "ligne_3s"
+	if lg.famille.begins_with("cabine"):
+		return "ligne_cabine"
+	return "ligne_siege"
+
+
+func _a_bord(delta: float) -> void:
+	var ab: Array = _a_bord_ou_funival()
+	# téléski : départ à la prise de la perche, lâcher (et retour de la perche) à la fin
+	var tk_ici: LigneRemontee = null
+	if not ab.is_empty() and is_instance_valid(ab[0]) and (ab[0] as LigneRemontee).teleski():
+		tk_ici = ab[0]
+	var tsd_ici: LigneRemontee = null
+	if not ab.is_empty() and is_instance_valid(ab[0]) and _prises(ab[0]) == "tsd":
+		tsd_ici = ab[0]
+	if tsd_ici != null and _tsd_prec == null:
+		_coup(tsd_ici, "tsd_embarquement")
+	elif tsd_ici == null and _tsd_prec != null and is_instance_valid(_tsd_prec):
+		_coup(_tsd_prec, "tsd_debarquement")
+	_tsd_prec = tsd_ici
+	var tsf_ici: LigneRemontee = null
+	if not ab.is_empty() and is_instance_valid(ab[0]) and (ab[0] as LigneRemontee).famille.begins_with("siege_fixe"):
+		tsf_ici = ab[0]
+	if tsf_ici != null and _tsf_prec == null:
+		_coup(tsf_ici, "tsf_embarquement")
+	_tsf_prec = tsf_ici
+	if tk_ici != null and _tk_prec == null:
+		_coup(tk_ici, _prises(tk_ici) + "_depart")
+	elif tk_ici == null and _tk_prec != null and is_instance_valid(_tk_prec):
+		_coup(_tk_prec, "tkd_lacher" if _prises(_tk_prec) == "tkd" else "tke_arrivee")
+	_tk_prec = tk_ici
+	# skis sur la neige, tiré par la perche : la vitesse du câble
+	var v_tk: float = tk_ici.vitesse_reelle if tk_ici != null else 0.0
+	var c_skis: float = -60.0 if v_tk < 0.2 else -14.0 + 16.0 * log(clampf(v_tk / 3.0, 0.1, 1.5)) / log(10.0)
+	if v_tk >= 0.2 and not _skis.playing:
+		_skis.volume_db = -60.0
+		_skis.play(randf() * 5.0)
+	_skis.volume_db = move_toward(_skis.volume_db, c_skis, get_process_delta_time() * 40.0)
+	_skis.pitch_scale = clampf(0.8 + 0.08 * v_tk, 0.8, 1.2)
+	if v_tk < 0.2 and _skis.volume_db <= -59.0 and _skis.playing:
+		_skis.stop()
+	if ab.is_empty() or not is_instance_valid(ab[0]) or not (ab[0] as LigneRemontee).roule:
+		_ligne.volume_db = move_toward(_ligne.volume_db, -60.0, delta * 50.0)
+		_lanceur.volume_db = move_toward(_lanceur.volume_db, -60.0, delta * 50.0)
+		if _ligne.volume_db <= -59.0:
+			_ligne.stop()
+		if _lanceur.volume_db <= -59.0:
+			_lanceur.stop()
+		_d_prec = NAN
+		_zone3s = ""
+		_x3s_prec = -1.0
+		_ruisseau.volume_db = move_toward(_ruisseau.volume_db, -60.0, delta * 40.0)
+		if _ruisseau.volume_db <= -59.0:
+			_ruisseau.stop()
+		return
+	var lg: LigneRemontee = ab[0]
+	var i: int = ab[1]
+	if i >= lg.nombre_vehicules():
+		return
+	var s: float = lg._vehicules[i][1]
+	var z: Array = lg.zone(s)
+	var v: float = lg.vitesse_en(s) * lg.regime()
+	var vr: float = clampf(v / maxf(lg.vitesse, 0.1), 0.0, 1.2)
+	_maj_ruisseau(delta, lg, s)
+	var pref: String = _prises(lg)
+	if pref != "":
+		_a_bord_3s(delta, lg, s, z, v, pref)
+		return
+	var son: String = _son_ligne(lg)
+	if _ligne.stream != _sons[son]:
+		_ligne.stream = _sons[son]
+	if not _ligne.playing:
+		_ligne.volume_db = -60.0
+		_ligne.play(randf() * 6.0)
+	# le vent et le roulement suivent la vitesse ; en gare, abrité
+	# (retour d'essai PC du 29/11/2026 : « tu simules le vent instantané, faut le répercuter en direct sur le son ») :
+	# en ligne, le souffle suit la vitesse de l'AIR par rapport au véhicule — vent du moment (rafales comprises,
+	# LigneRemontee.vent_monde) moins le déplacement le long du câble — : vent de face plus fort, dans le dos plus
+	# doux, rafales entendues à l'arrêt ; ~v² en puissance (20 log10 du rapport à la vitesse nominale)
+	var cible: float = -60.0 if vr < 0.02 else -10.0 + 20.0 * log(maxf(vr, 0.05)) / log(10.0)
+	var r_air: float = vr
+	if z[0] == "ligne":
+		var tg: Vector3 = lg._point_cable(s)[1]
+		var v_veh: Vector3 = (tg.normalized() if tg.length() > 1e-4 else Vector3.FORWARD) * v
+		var air: float = (lg._vent_local - v_veh).length()
+		r_air = air / maxf(lg.vitesse, 1.0)
+		var poids_air: float = 1.0 if son == "ligne_siege" else 0.5          # (cabine : le roulement compte autant)
+		var c_air: float = -60.0 if r_air < 0.05 else -10.0 + 20.0 * log(r_air) / log(10.0)
+		cible = maxf(cible, lerpf(cible, c_air, poids_air)) if vr >= 0.02 else c_air - (0.0 if son == "ligne_siege" else 6.0)
+	if z[0] != "ligne" and son == "ligne_siege":
+		cible -= 8.0
+	if (cible > -59.0) and not _ligne.playing:
+		_ligne.play(randf() * 6.0)
+	_ligne.volume_db = move_toward(_ligne.volume_db, cible, delta * 30.0)
+	_ligne.pitch_scale = lerpf(0.75, 1.10, clampf(maxf(vr, r_air * 0.8), 0.0, 1.2))
+	# lanceur : en gare d'un débrayable, pneus à la vitesse du véhicule
+	var pneus: bool = z[0] != "ligne" and not lg.fixe() and not lg.vaetvient() and v > 0.05
+	var c2: float = -9.0 if pneus else -60.0
+	if pneus and not _lanceur.playing:
+		_lanceur.volume_db = -60.0
+		_lanceur.play()
+	_lanceur.volume_db = move_toward(_lanceur.volume_db, c2, delta * 60.0)
+	_lanceur.pitch_scale = clampf(v / 5.0, 0.25, 1.8)
+	if not pneus and _lanceur.volume_db <= -59.0:
+		_lanceur.stop()
+	# pylônes franchis par le véhicule où l'on est (pas au téléphérique
+	# va-et-vient : il n'a pas de boucle)
+	if lg.vaetvient():
+		_d_prec = NAN
+		return
+	var p: Vector3 = lg.point(s)[0]
+	var d: float = -p.z
+	var montee: bool = signf(p.x) == signf(lg._x_brin(true))
+	if z[0] == "ligne" and not is_nan(_d_prec) and absf(d - _d_prec) < 5.0:
+		for q in lg._pyl:
+			var dp: float = q[1]
+			if (_d_prec - dp) * (d - dp) <= 0.0 and d != _d_prec:
+				_salve(lg, q[0], montee, absf(v), false, Vector3.ZERO)
+	_d_prec = d if z[0] == "ligne" else NAN
+
+
+## 3S et télécabines, à bord (prises réelles) : ambiance de la zone (gare portes ouvertes en aval, gare
+## motrice portes fermées en amont, ligne), fondue à chaque changement ;
+## freinage au lanceur en entrant en gare, accélération en en sortant ;
+## passage de pylône joué pour que ses chocs (1,5–2,9 s dans la prise)
+## tombent au droit du pylône.
+## Préfixe des prises réelles de la ligne : "3s" (Olympique), "tcd" (télécabines
+## débrayables), ou "" (sons synthétisés).
+func _prises(lg: LigneRemontee) -> String:
+	if lg.tricable():
+		return "3s"
+	if lg.famille == "cabine_funi":
+		return "funi"          # (avant le va-et-vient : le Funival en hérite)
+	if lg.name == "tcd10_boisses":
+		return "boisses"
+	if lg.famille.begins_with("siege") and not lg.famille.begins_with("siege_fixe"):
+		return "tsd"
+	if lg.famille == "perche_debrayable":
+		return "tkd"           # (les téléskis à enrouleur, différents, gardent leurs sons)
+	if lg.teleski():
+		return "tke"           # enrouleurs et perches en T
+	if lg.famille.begins_with("siege_fixe"):
+		return "tsf"
+	if lg.vaetvient():
+		return "tph"
+	if lg.famille.begins_with("cabine") and not lg.vaetvient():
+		return "tcd"
+	return ""
+
+
+## Prise du passage d'un pylône et instant du choc dans la prise (s) : télécabine
+## selon les galets (porteur, compression, les deux, deux compressions
+## rapprochées) ; 3S, une seule prise.
+func _prise_pylone(lg: LigneRemontee, k: int, montee: bool, pref: String) -> Array:
+	if pref == "3s":
+		return ["3s_pylone", 1.6]
+	if pref == "boisses":
+		var pr0: Array = _prise_pylone(lg, k, montee, "tcd")
+		return pr0 if String(pr0[0]) != "tcd_pyl_s" else ["boisses_pyl_s", 1.7]
+	if pref == "tsd":
+		# compressions : UN passage par pylône (retour d'utilisateur du 11/11/2026 : « le son des galets compression
+		# sur pylône est décalé et en double ») — la prise des deux pylônes n'avait pas de choc repéré : calée à
+		# 0,3 s, ses galets ne sonnaient qu'à 1,75 s (spectrogramme), et la fin (souffle) faisait un second
+		# passage ; tsd_pyl_c = son premier train de chocs seul, choc à 0,3 s
+		var nat0: Array = lg.pylones[k].get("montee" if montee else "descente", []).map(func(g1): return String(g1[1]))
+		if "C" in nat0 and not ("S" in nat0 or "SC" in nat0):
+			return ["tsd_pyl_c", 0.3]
+		return ["tsd_pyl_s", 1.15]
+	if pref == "tkd" or pref == "tsf" or pref == "tke":
+		# (instants des chocs relus au spectrogramme, 11/11/2026 : téléski à enrouleurs, galets à 2,0 s et non 2,95 —
+		# la perche qui redescend, à 3,4 s, faisait un second passage : prise réduite aux galets, tke_pyl_c1)
+		var chocs: Dictionary = {"tkd": [0.3, 0.42], "tsf": [T_PYL_C_TSF, 1.65], "tke": [0.3, 1.52]}
+		for g0 in lg.pylones[k].get("montee" if montee else "descente", []):
+			if String(g0[1]) in ["C", "SC"]:
+				return [pref + ("_pyl_c1" if pref == "tke" else "_pyl_c"), chocs[pref][0]]
+		return [pref + "_pyl_s", chocs[pref][1]]
+	var p: Dictionary = lg.pylones[k]
+	var s_: bool = false
+	var c_: bool = false
+	for g in p.get("montee" if montee else "descente", []):
+		var nat: String = String(g[1])
+		s_ = s_ or nat in ["S", "SC"]
+		c_ = c_ or nat in ["C", "SC"]
+	if s_ and c_:
+		return ["tcd_pyl_sc", 0.6]
+	if c_:
+		# une autre compression à moins de 40 m : les deux pylônes rapprochés
+		for k2 in [k - 1, k + 1]:
+			if k2 >= 0 and k2 < lg.pylones.size() and absf(float(lg.pylones[k2]["d"]) - float(p["d"])) < 40.0:
+				for g2 in lg.pylones[k2].get("montee" if montee else "descente", []):
+					if String(g2[1]) == "C":
+						# (un passage court par pylône : la prise des deux pylônes, déclenchée au premier avec son second
+						# train à 2,9 s, ne tombait sur le second qu'à une vitesse et un écart donnés)
+						return ["tcd_pyl_c1", 0.25]
+		return ["tcd_pyl_c", 6.15]      # (galets de 6,1 à 7,7 s au spectrogramme ; 6,8 tombait au milieu)
+	return ["tcd_pyl_s", 1.1]
+
+
+func _a_bord_3s(delta: float, lg: LigneRemontee, s: float, z: Array, v: float, pref: String) -> void:
+	_lanceur.volume_db = move_toward(_lanceur.volume_db, -60.0, delta * 60.0)
+	var zone: String = "ligne"
+	if pref == "tkd" or pref == "tke":
+		z = ["ligne", 0.0, 0.0]
+	if pref == "tph":
+		_a_bord_tph(delta, lg)
+		return
+	if pref == "funi":
+		_a_bord_funi(delta, lg)
+		return
+	if pref == "tsd":
+		var zd: String = "ligne" if z[0] == "ligne" else ("gare" if z[0] == "gare_aval" else "gare_haut")
+		if zd == "ligne" and lg.regime() < 0.05 and lg.etat != "marche":
+			zd = "arrete"
+		if _zone3s == "ligne" and zd != "ligne" and zd != "arrete":
+			_coup(lg, "tsd_arrivee")
+		_zone3s = zd
+		if zd == "gare" or zd == "gare_haut":
+			# en gare, c'est la gare qu'on entend (son 3D, le même qu'à pied) : la même prise rejouée à bord, sans
+			# atténuation et à un autre instant, faisait un saut net à l'assise (retour d'utilisateur du 19/11/2026 :
+			# « entre debout sur la marque stop et assis, le changement sonore est brutal alors que c'est pareil »)
+			_sans_ambiance(delta)
+		else:
+			_ambiance(delta, lg, "tsd_" + zd, -2.0 if zd != "arrete" else 0.0)
+		# (dès la gare : les compressions de sortie de gare sont passées avant le
+		# début de la zone « ligne », leur prise arrivait trop tard — retour
+		# d'utilisateur, 27/10/2026)
+		_pylones_reels(lg, s, v, pref, zd != "arrete")
+		return
+	if pref == "tsf":
+		var zt: String = "ligne" if z[0] == "ligne" else ("motrice" if z[0] == "gare_aval" else "arrivee")
+		if zt == "ligne":
+			_ambiance(delta, lg, pref + "_" + zt, -2.0)
+		else:
+			_sans_ambiance(delta)          # (la gare, en 3D : comme au TSD)
+		_pylones_reels(lg, s, v, pref, zt == "ligne")
+		return
+	if z[0] == "gare_aval":
+		zone = "gare"
+	elif z[0] == "gare_amont":
+		zone = "motrice" if pref == "3s" else "gare"
+	# coups : freinage en entrant en gare, accélération au début du lanceur de sortie
+	var x: float = z[1] if z[0] != "ligne" else -1.0
+	var l: float = z[2] if z[0] != "ligne" else 0.0
+	# gares des Boisses : la même ambiance qu'aux Brévières (retour d'essai PC/PWA du 01/12/2026 : « aux Boisses
+	# c'est merdique ») — la ligne et ses pylônes gardent leurs prises
+	var pg: String = "tcd" if pref == "boisses" else pref
+	if _zone3s == "ligne" and zone != "ligne":
+		_coup(lg, pg + "_lanceur_dec")
+	if x >= 0.0 and _x3s_prec >= 0.0 and _x3s_prec < l - LigneRemontee.L_FREIN - 1.0 and x >= l - LigneRemontee.L_FREIN - 1.0:
+		_coup(lg, pg + "_lanceur_acc")
+	_x3s_prec = x
+	_zone3s = zone
+	# boucle d'ambiance : changement de prise en fondu ; abaissée pendant les coups
+	var son: String = (pg if zone != "ligne" else pref) + "_" + zone
+	var cible: float = -4.0 + GAIN_AMBIANCE
+	if _coup3s.playing or _coup3s_b.playing:
+		cible = -18.0 + GAIN_AMBIANCE
+	# la cabine vibre de plus en plus à l'approche d'un pylône (retour d'utilisateur,
+	# 25/10/2026) : l'ambiance monte de 5 dB dans les 2 s qui précèdent
+	cible += 5.0 * _approche
+	cible += _accord_vitesse(lg, son)[0]
+	if lg.regime() < 0.02 and zone == "ligne":
+		cible = -24.0 + GAIN_AMBIANCE         # arrêté en ligne : le vent, la cabine qui grince
+	if _ligne.stream != _sons[son]:
+		_ligne.volume_db = move_toward(_ligne.volume_db, -50.0, delta * 80.0)
+		if _ligne.volume_db <= -49.0 or not _ligne.playing:
+			_ligne.stream = _sons[son]
+			_ligne.play(randf() * 3.0)
+	elif not _ligne.playing:
+		_ligne.volume_db = -50.0
+		_ligne.play(randf() * 3.0)
+	else:
+		_ligne.volume_db = move_toward(_ligne.volume_db, cible, delta * 20.0)
+	_ligne.pitch_scale = _accord_vitesse(lg, son)[1] if not (lg.regime() < 0.02 and zone == "ligne") else 1.0
+	# pylônes : la prise démarre avant le pylône, au temps qu'il faut pour l'atteindre ; dès le lanceur de départ (les
+	# compressions de sortie de gare sont à moins de 30 m du nez)
+	if lg.regime() < 0.05 or v < 0.1:
+		return
+	var p: Vector3 = lg.point(s)[0]
+	var d: float = -p.z
+	var monte: bool = signf(p.x) == signf(lg._x_brin(true))
+	_approche = 0.0
+	for k in range(lg.pylones.size()):
+		var dp: float = float(lg.pylones[k]["d"])
+		var ecart: float = (dp - d) if monte else (d - dp)
+		if ecart <= 0.0:
+			continue
+		if ecart / maxf(lg.vitesse * lg.regime(), 0.05) > 8.0:
+			continue            # (la plus longue avance d'une prise : 6,15 s ; plus loin, rien à décider à cette image)
+		var te: float = _temps_avant(lg, s, ecart)
+		_approche = maxf(_approche, clampf(1.0 - te / 2.0, 0.0, 1.0))
+		if te > 8.0:
+			continue
+		var pr: Array = _prise_pylone(lg, k, monte, pref)
+		if String(pr[0]) == "":
+			continue
+		var cle: String = "%s_%d" % [lg.name, int(dp)]
+		# télécabines : un choc réel par galet (comme _pylones_reels) ; le 3S garde sa prise (pas de chocs isolables)
+		# (prises entières, telles que données : retour d'utilisateur du 14/11/2026, « pas les traiter comme ça ou on
+		# entend plus rien » — plus de salve d'un choc extrait par galet)
+		var liste: Array = []
+		if not liste.is_empty():
+			var pas: float = PAS_GALET
+			var avance: float = (float(liste.size() - 1) * 0.5 * pas) / v + 0.05
+			if te < avance and (not _pyl3s.has(cle) or _t - float(_pyl3s[cle]) > 20.0):
+				_pyl3s[cle] = _t
+				var t0: float = _t + maxf(te - avance + 0.05, 0.0)
+				for j in range(liste.size()):
+					_file.append([t0 + float(j) * pas / v, liste[j], false, Vector3.ZERO, randf_range(-6.0, -3.0), randf_range(0.95, 1.05)])
+			continue
+		# prise enregistrée à pleine vitesse : au ralenti, rejouée plus lentement (chocs des galets espacés comme sur le
+		# câble), son choc d'autant plus tard
+		var hp: float = clampf(lg.regime(), 0.5, 1.0)
+		if te < float(pr[1]) / hp:
+			if not _pyl3s.has(cle) or _t - float(_pyl3s[cle]) > 20.0:
+				_pyl3s[cle] = _t
+				_coup(lg, pr[0], hp)
+
+
+func _maj_ruisseau(delta: float, lg: LigneRemontee, s: float) -> void:
+	var proche: float = INF
+	if lg.famille.begins_with("siege") and not lg.ruisseaux.is_empty() and lg.zone(s)[0] == "ligne":
+		var d: float = -(lg.point(s)[0] as Vector3).z
+		for dr in lg.ruisseaux:
+			proche = minf(proche, absf(d - dr))
+	var cible: float = -60.0
+	if proche < PORTEE_RUISSEAU:
+		cible = lerpf(-6.0, -40.0, proche / PORTEE_RUISSEAU)
+		if not _ruisseau.playing:
+			_ruisseau.stream = _sons["tsf_ruisseau"]
+			_ruisseau.volume_db = -60.0
+			_ruisseau.play(randf() * 4.0)
+	_ruisseau.volume_db = move_toward(_ruisseau.volume_db, cible, delta * 15.0)
+	if cible <= -59.0 and _ruisseau.volume_db <= -59.0 and _ruisseau.playing:
+		_ruisseau.stop()
+
+
+const TPH_RALENTI: float = 27.0          # s : tph_gare_ralenti, du début du freinage à l'arrêt
+
+
+## Téléphérique : temps restant (s) jusqu'à l'arrêt au quai d'arrivée, s'il roule ; −1 sinon.
+func _tph_reste(tp: Telepherique) -> float:
+	if tp._phase != "route" or absf(tp._v) < 0.3:
+		return -1.0
+	var pr: Dictionary = tp._profil()
+	var v: float = absf(tp._v)
+	var but: float = tp._x_quai(false) if tp._sens > 0.0 else tp._x_quai(true)
+	var reste: float = absf(but - tp._s)
+	var a_f: float = maxf(float(pr["a_frein"]), 0.05)
+	var v_pas: float = maxf(float(pr["v_pas"]), 0.3)
+	var d_pas: float = float(pr["d_pas"])
+	var d_fr: float = maxf(v * v - v_pas * v_pas, 0.0) / (2.0 * a_f)
+	return maxf(reste - d_fr - d_pas, 0.0) / v + maxf(v - v_pas, 0.0) / a_f + d_pas / v_pas
+
+
+## Téléphérique (va-et-vient) : quai à l'arrêt, ligne en route ; croisement des
+## deux cabines au milieu ; approche de la gare d'arrivée.
+var _tph_crois: float = -100.0
+var _tph_arr: float = -100.0
+
+
+func _a_bord_tph(delta: float, lg: LigneRemontee) -> void:
+	var tp: Telepherique = lg as Telepherique
+	var en_route: bool = tp._phase == "route"
+	# (Grande Motte : sa propre prise en ligne, sans voix ; à quai, la marche de la machine, éteinte à l'arrêt)
+	var ligne_tph: String = "tph_gm_ligne" if String(lg.name) == "tph_grande_motte" else "tph_ligne"
+	_ambiance(delta, lg, ligne_tph if en_route else "tph_gare_marche", -2.0)
+	if not en_route:
+		return
+	var d1: float = tp._vehicules[0][1]
+	var d2: float = tp._vehicules[1][1]
+	if absf(d1 - d2) < 40.0 and _t - _tph_crois > 30.0:
+		_tph_crois = _t
+		_coup(lg, "tph_croisement")
+	var ab: Array = domaine.a_bord
+	var d: float = tp._vehicules[ab[1]][1]
+	var monte: bool = (tp._sens > 0.0) == (int(ab[1]) == 0)
+	var but: float = tp._x_quai(not monte)
+	if absf(but - d) < 90.0 and absf(tp._v) > 0.5 and _t - _tph_arr > 40.0:
+		_tph_arr = _t
+		_coup(lg, "tph_arrivee")
+
+
+## Véhicule où est le skieur : assis (domaine.a_bord) ou debout dans un véhicule du Funival (retour d'utilisateur du
+## 25/11/2026 : « aucun son du Funival » — a_bord ne vaut que pour les sièges et cabines, on n'est jamais assis au
+## Funival, ses sons ne se jouaient pas).
+func _a_bord_ou_funival() -> Array:
+	if not domaine.a_bord.is_empty():
+		return domaine.a_bord
+	var fu: Funival = Funival.actif if Funival.actif != null and is_instance_valid(Funival.actif) else null
+	if fu != null and domaine.skieur != null:
+		var k: int = fu.vehicule_contenant(domaine.skieur.global_position)
+		if k >= 0:
+			return [fu, k]
+	return []
+
+
+## Funival à bord : ses propres sons, tirés de la vidéo de la montée vue de l'arrière (minutages donnés par un utilisateur,
+## 25/11/2026 ; tools_sons_reels.py, profil funival) : à quai en bas, l'intérieur de la rame ; buzzer, fermeture des
+## portes, buzzer de départ ; démarrage, croisière dehors puis dans le tunnel (et son entrée) ; ralentissement avant
+## l'évitement, croisement, reprise ; ralentissement jusqu'à l'arrêt en gare (sa fin calée sur l'arrêt prévu) ; en gare
+## du haut, compresseurs puis ouverture des portes. Le profil de marche du jeu n'est pas touché : les prises s'y calent.
+## La salle des machines s'entend autour de la gare amont.
+const SONS_FUNI: Array = [["funi_quai_bas", "remontees/funi_quai_bas", true], ["funi_gare_haut", "remontees/funi_gare_haut", true],
+	["funi_dehors", "remontees/funi_dehors", true], ["funi_tunnel", "remontees/funi_tunnel", true],
+	["funi_buzzer", "remontees/funi_buzzer", false], ["funi_portes", "remontees/funi_portes", false],
+	["funi_buzzer_depart", "remontees/funi_buzzer_depart", false],
+	["funi_entree_tunnel", "remontees/funi_entree_tunnel", false],
+	["funi_croisement", "remontees/funi_croisement", false],
+	["funi_compresseur", "remontees/funi_compresseur", false],
+	["funi_ouverture", "remontees/funi_ouverture", false],
+	["funi_quai_haut", "remontees/funi_quai_haut", true], ["funi_machines_repos", "remontees/funi_machines_repos", true], ["funi_machines_pleine", "remontees/funi_machines_pleine", true],
+	["funi_buzzer_haut", "remontees/funi_buzzer_haut", false], ["funi_d_portes", "remontees/funi_d_portes", false],
+	["funi_d_tunnel", "remontees/funi_d_tunnel", true], ["funi_d_sortie", "remontees/funi_d_sortie", false],
+	["funi_d_dehors", "remontees/funi_d_dehors", true],
+	["funi_d_ouverture", "remontees/funi_d_ouverture", false]]
+const FUNI_BUZZER_HAUT: float = 3.0      # s : buzzer de départ en haut
+const FUNI_BUZZER_DEPART: float = 6.0    # s : funi_buzzer_depart, fini à l'instant du départ
+const FUNI_ENTREE_TUNNEL: float = 6.0    # s : dans funi_entree_tunnel, l'entrée sous la roche
+const FUNI_EVIT_DEMI: float = 80.0       # m de part et d'autre du centre de l'évitement (20 s à 8 m/s)
+var _funi_phase: String = ""
+var _funi_t_arrivee: float = -100.0
+var _funi_ouv_jouee: bool = false
+var _funi_etapes: Dictionary = {}       # étapes déjà jouées du trajet ou du quai en cours
+
+
+func _a_bord_funi(delta: float, lg: LigneRemontee) -> void:
+	var tp: Telepherique = lg as Telepherique
+	var v: float = absf(tp._v)
+	var fv: Funival = lg as Funival
+	var ab: Array = _a_bord_ou_funival()
+	var i_v: int = int(ab[1]) if ab.size() > 1 else 0
+	var d_v: float = float(tp._vehicules[i_v][1])
+	var dedans: bool = fv != null and fv.dans_tunnel(d_v)
+	var monte: bool = (tp._sens > 0.0) == (i_v == 0)
+	if tp._phase != _funi_phase:
+		if tp._phase == "quai":
+			_funi_t_arrivee = _t
+			_funi_ouv_jouee = false
+			_coup(lg, "funi_compresseur")
+		_funi_phase = tp._phase
+		_funi_etapes.clear()
+	# (départ, ralentissements, reprise : plus de prises à durée fixe, qui accéléraient à vitesse constante — retour
+	# d'essai du 03/12/2026 ; la boucle de roulement, prise à vitesse constante, suit la vitesse vraie)
+	if tp._phase == "quai":
+		var en_bas: bool = d_v < lg.longueur_h() * 0.5
+		_ambiance(delta, lg, "funi_quai_bas" if en_bas else "funi_gare_haut", -6.0)
+		if not _funi_ouv_jouee and _t - _funi_t_arrivee >= Funival.T_OUVERTURE:
+			_funi_ouv_jouee = true
+			_coup(lg, "funi_ouverture" if not en_bas else "funi_d_ouverture")
+		if tp.portes_manu:
+			if tp.fermetures_manu != int(_funi_etapes.get("ferm", -1)):
+				_funi_etapes["ferm"] = tp.fermetures_manu
+				_coup(lg, "funi_buzzer")
+				_coup(lg, "funi_portes")
+			return
+		_funi_etapes["ferm"] = tp.fermetures_manu
+		# buzzer (2 s) juste avant que les portes bougent, la prise des portes avec elles (Funival.ouverture_portes :
+		# fermeture de T_FERMETURE + T_PORTES à T_FERMETURE avant le départ), puis le buzzer de départ (6 s) jusqu'au départ
+		var t_ferme: float = Funival.T_FERMETURE + Telepherique.T_PORTES
+		_etape_funi(lg, "buzzer", tp._t_quai < t_ferme + 2.0)
+		_etape_funi(lg, "portes" if en_bas else "d_portes", tp._t_quai < t_ferme)
+		if en_bas:
+			_etape_funi(lg, "buzzer_depart", tp._t_quai < FUNI_BUZZER_DEPART)
+		else:
+			_etape_funi(lg, "buzzer_haut", tp._t_quai < FUNI_BUZZER_HAUT)
+		return
+	if monte and v < 1.5 and fv != null and d_v > fv.longueur_h() * 0.5:
+		_ambiance(delta, lg, "funi_gare_haut", -6.0)       # (accostage : on entend la gare)
+	elif monte:
+		_ambiance(delta, lg, "funi_tunnel" if dedans else "funi_dehors", -6.0)
+	else:
+		_ambiance(delta, lg, "funi_d_tunnel" if dedans else "funi_d_dehors", -6.0)
+		# sortie du tunnel : 3 s avant le portail dans la prise
+		if dedans and v > 8.0 and fv != null and (d_v - fv.portail_d) / v < 3.0:
+			_etape_funi(lg, "d_sortie", true)
+	# entrée du tunnel (en montant) : l'instant d'entrée de la prise sur le portail
+	if fv != null and monte and not dedans and v > 8.0:
+		var t_portail: float = (fv.portail_d - d_v) / v
+		if t_portail > 0.0 and t_portail < FUNI_ENTREE_TUNNEL:
+			_etape_funi(lg, "tunnel", true)
+	# croisement : la prise suit la place du véhicule dans l'évitement, éteinte dès qu'il en sort ou qu'il s'arrête
+	var ev: bool = fv != null and absf(d_v - fv.centre_evitement()) < FUNI_EVIT_DEMI and v > 4.0
+	if ev and (d_v < fv.centre_evitement()) == monte:
+		_etape_funi(lg, "crois", true)
+	if not ev:
+		for p in [_coup3s, _coup3s_b]:
+			if p.playing and p.stream == _sons["funi_croisement"]:
+				p.volume_db = move_toward(p.volume_db, -50.0, delta * 25.0)
+				if p.volume_db <= -49.0:
+					p.stop()
+
+
+## Une étape du Funival, jouée une fois par trajet ou par quai, dès que sa condition est vraie.
+func _etape_funi(lg: LigneRemontee, etape: String, ok: bool) -> void:
+	if ok and not _funi_etapes.has(etape):
+		_funi_etapes[etape] = true
+		_coup(lg, {"buzzer": "funi_buzzer", "portes": "funi_portes", "buzzer_depart": "funi_buzzer_depart",
+			"tunnel": "funi_entree_tunnel", "d_portes": "funi_d_portes", "buzzer_haut": "funi_buzzer_haut",
+			"d_sortie": "funi_d_sortie", "crois": "funi_croisement"}[etape])
+
+
+## Boucle d'ambiance à bord, changée en fondu ; abaissée pendant les coups,
+## montée à l'approche d'un pylône.
+## Ambiance de bord éteinte en douceur (la gare, en 3D, prend le relais).
+func _sans_ambiance(delta: float) -> void:
+	_ligne.volume_db = move_toward(_ligne.volume_db, -60.0, delta * 20.0)
+	if _ligne.volume_db <= -59.0 and _ligne.playing:
+		_ligne.stop()
+
+
+func _ambiance(delta: float, lg: LigneRemontee, son: String, base: float) -> void:
+	var cible: float = base + GAIN_AMBIANCE
+	if _coup3s.playing or _coup3s_b.playing:
+		cible = base - 14.0
+	cible += 5.0 * _approche
+	cible += _accord_vitesse(lg, son)[0]
+	# (boucles de quai du Funival : ce sont les sons de l'arrêt — éteintes à l'arrêt, le quai était muet)
+	var a_l_arret: bool = son.ends_with("_arrete") or son in ["funi_quai_bas", "funi_gare_haut"]
+	if _regime(lg) < 0.02 and not a_l_arret:
+		cible = base - 20.0
+	if _ligne.stream != _sons[son]:
+		_ligne.volume_db = move_toward(_ligne.volume_db, -50.0, delta * 80.0)
+		if _ligne.volume_db <= -49.0 or not _ligne.playing:
+			_ligne.stream = _sons[son]
+			_ligne.play(randf() * 3.0)
+	elif not _ligne.playing:
+		_ligne.volume_db = -50.0
+		_ligne.play(randf() * 3.0)
+	else:
+		_ligne.volume_db = move_toward(_ligne.volume_db, cible, delta * 20.0)
+	_ligne.pitch_scale = _accord_vitesse(lg, son)[1]
+
+
+## Ambiance qui suit la vitesse RÉELLE de l'installation (retour d'utilisateur du 11/11/2026 : « adapter le bruit
+## ambiant des gares TS, TC, TK et 3S en fonction de la vitesse réelle ») : les prises sont enregistrées à pleine
+## vitesse ; au cran réduit, au démarrage et au freinage, la machinerie et les pneus des lanceurs tournent moins vite —
+## gares : plus grave (jusqu'à 0,6) et plus faible (20·log du régime) ; en ligne : un peu plus grave, un peu plus
+## faible (vent, câble). [décalage de volume (dB), hauteur]
+func _accord_vitesse(lg: LigneRemontee, son: String) -> Array:
+	if son.ends_with("_arrete") or son.begins_with("tph") or son in ["funi_quai_bas", "funi_gare_haut"]:
+		return [0.0, 1.0]
+	var r: float = clampf(_regime(lg), 0.0, 1.0)
+	if son.begins_with("funi_"):
+		# (mesuré sur la vidéo, du freinage à l'arrêt : 20·log(v), −5 dB à 7 m/s, −9 à 4,5 m/s)
+		return [maxf(20.0 * log(maxf(r, 0.02)) / log(10.0), -26.0), lerpf(0.8, 1.0, r)]
+	if son.contains("gare") or son.contains("motrice") or son.contains("arrivee"):
+		return [20.0 * log(maxf(r, 0.08)) / log(10.0), lerpf(0.6, 1.0, r)]
+	return [10.0 * log(maxf(r, 0.1)) / log(10.0), lerpf(0.8, 1.0, r)]
+
+
+## Temps (s) que met le véhicule en s à parcourir `ecart` mètres de ligne (horizontaux), au profil de vitesse
+## de la boucle (lanceur compris) : à la sortie du lanceur, la vitesse du moment est encore faible et la prise du
+## premier pylône partait bien trop tard (retour d'utilisateur du 19/11/2026, TCD Brévières : « le son du premier
+## pylône compression à la sortie du lanceur arrive super tard, ça le fait pour les autres aussi »).
+func _temps_avant(lg: LigneRemontee, s: float, ecart: float) -> float:
+	var reg: float = maxf(lg.regime(), 0.05)
+	if lg.zone(s)[0] == "ligne":
+		var vl: float = lg.vitesse_en(s) * reg
+		return ecart / maxf(vl, 0.05)
+	var t: float = 0.0
+	var fait: float = 0.0
+	var pas: float = 1.0
+	var d0: float = -(lg.point(s)[0] as Vector3).z
+	var q: float = s
+	var n: int = 0
+	while fait < ecart and n < 400:
+		var vq: float = maxf(lg.vitesse_en(fmod(q, lg.longueur_boucle)) * reg, 0.05)
+		t += pas / vq
+		q += pas
+		n += 1
+		if n % 4 == 0 or lg.zone(fmod(q, lg.longueur_boucle))[0] == "ligne":
+			var d1: float = -(lg.point(fmod(q, lg.longueur_boucle))[0] as Vector3).z
+			fait = absf(d1 - d0)
+			if lg.zone(fmod(q, lg.longueur_boucle))[0] == "ligne":
+				return t + maxf(ecart - fait, 0.0) / maxf(lg.vitesse * reg, 0.05)
+		if t > 30.0:
+			return t
+	return t
+
+
+## Prises des pylônes, déclenchées pour que leur choc tombe au droit du pylône.
+func _pylones_reels(lg: LigneRemontee, s: float, v: float, pref: String, en_ligne: bool) -> void:
+	_approche = 0.0
+	if not en_ligne or v < 0.5:
+		return
+	var p: Vector3 = lg.point(s)[0]
+	var d: float = -p.z
+	var monte: bool = signf(p.x) == signf(lg._x_brin(true))
+	for k in range(lg.pylones.size()):
+		var dp: float = float(lg.pylones[k]["d"])
+		var ecart: float = (dp - d) if monte else (d - dp)
+		if ecart <= 0.0:
+			continue
+		if ecart / maxf(lg.vitesse * lg.regime(), 0.05) > 8.0:
+			continue            # (la plus longue avance d'une prise : 6,15 s ; plus loin, rien à décider à cette image)
+		var te: float = _temps_avant(lg, s, ecart)
+		_approche = maxf(_approche, clampf(1.0 - te / 2.0, 0.0, 1.0))
+		if te > 8.0:
+			continue
+		var pr: Array = _prise_pylone(lg, k, monte, pref)
+		if String(pr[0]) == "":
+			continue
+		var cle: String = "%s_%d" % [lg.name, int(dp)]
+		# un choc réel par galet du balancier, au pas des galets et à la vitesse du câble (retour d'utilisateur du
+		# 11/11/2026 : « compter le nombre de galets passés et adapter le son en fonction des galets et de la vitesse ») ;
+		# le premier galet est à la moitié du balancier avant l'axe du pylône
+		var liste: Array = []          # (prises entières, retour d'utilisateur du 14/11/2026)
+		if not liste.is_empty():
+			var pas: float = PAS_GALET if not lg.teleski() else 0.36
+			var avance: float = (float(liste.size() - 1) * 0.5 * pas) / v + 0.05
+			if te < avance and (not _pyl3s.has(cle) or _t - float(_pyl3s[cle]) > 20.0):
+				_pyl3s[cle] = _t
+				var t0: float = _t + maxf(te - avance + 0.05, 0.0)
+				for j in range(liste.size()):
+					_file.append([t0 + float(j) * pas / v, liste[j], false, Vector3.ZERO, randf_range(-2.5, 0.5), randf_range(0.95, 1.05)])
+			continue
+		var hp: float = clampf(lg.regime(), 0.5, 1.0)        # (prise de pleine vitesse rejouée à la vitesse du câble)
+		if te < float(pr[1]) / hp:
+			if not _pyl3s.has(cle) or _t - float(_pyl3s[cle]) > 20.0:
+				_pyl3s[cle] = _t
+				_coup(lg, pr[0], hp)
+
+
+## Chocs de galets réels d'un pylône, dans l'ordre de passage : un par galet de chaque balancier du brin (porteur,
+## compression ; un porteur-compresseur alterne les deux), pris dans la vidéo de l'appareil du même type (un choc net
+## relevé dans le train de chocs d'un passage, spectrogramme du 11/11/2026). Vide : pas de chocs réels pour ce type.
+func _galets_pylone(lg: LigneRemontee, k: int, montee: bool, pref: String) -> Array:
+	var s_nom: String = pref + "_galet_s"
+	var c_nom: String = pref + "_galet_c"
+	if pref == "tke":
+		s_nom = "tke_galet_c"
+	elif pref == "boisses":
+		c_nom = "tcd_galet_c"
+	if not (_sons.has(s_nom) and _sons.has(c_nom)):
+		return []
+	var r: Array = []
+	for g in lg.pylones[k].get("montee" if montee else "descente", []):
+		var n: int = int(g[0]) if g[0] != null else 4
+		var nat: String = String(g[1])
+		for j in range(n if nat != "SC" else maxi(n / 2, 1)):
+			r.append(c_nom if nat == "C" else (s_nom if nat == "S" else (s_nom if j % 2 == 0 else c_nom)))
+	return r
+
+
+var _approche: float = 0.0
+var _tk_prec: LigneRemontee = null
+var _tsf_prec: LigneRemontee = null
+var _tsd_prec: LigneRemontee = null
+const T_PYL_C_TSF: float = 2.8         # début du train de chocs (spectrogramme, 11/11/2026 ; 3,7 en tombait au milieu)
+
+
+func _coup(_lg: LigneRemontee, nom: String, hauteur: float = 1.0) -> void:
+	_coup_a(_lg, nom, 0.0, hauteur)
+
+
+## Prise jouée à partir de `depuis` s (fin calée sur un instant prévu).
+func _coup_a(_lg: LigneRemontee, nom: String, depuis: float, hauteur: float = 1.0) -> void:
+	# deux joueurs : la prise la plus ancienne cède la place
+	var p: AudioStreamPlayer = _coup3s
+	if _coup3s.playing and not _coup3s_b.playing:
+		p = _coup3s_b
+	elif _coup3s.playing and _coup3s_b.playing:
+		p = _coup3s if _coup3s.get_playback_position() > _coup3s_b.get_playback_position() else _coup3s_b
+	p.stream = _sons[nom]
+	p.volume_db = 0.0
+	p.pitch_scale = hauteur
+	p.play(clampf(depuis, 0.0, maxf(p.stream.get_length() - 0.1, 0.0)))
+
+
+## Indice dans lg.pylones du pylône à l'abscisse d (m), −1 sinon.
+func _indice_pylone(lg: LigneRemontee, d: float) -> int:
+	for k in range(lg.pylones.size()):
+		if absf(float(lg.pylones[k]["d"]) - d) < 1.0:
+			return k
+	return -1
+
+
+## Salve de chocs au passage d'un balancier : un par galet, au pas des galets.
+func _salve(lg: LigneRemontee, py: Node, montee: bool, v: float, en3d: bool, pos: Vector3) -> void:
+	if v < 0.2:
+		return
+	# prise entière du passage de pylône de l'appareil, telle que donnée, jouée à partir de son choc (le véhicule est
+	# au droit du pylône) — retour d'utilisateur du 14/11/2026
+	var pref_p: String = _prises(lg)
+	if pref_p != "" and pref_p != "3s" and pref_p != "funi" and pref_p != "tph" and py is Node3D:
+		var k0: int = _indice_pylone(lg, -(py as Node3D).position.z)
+		if k0 >= 0:
+			var pr: Array = _prise_pylone(lg, k0, montee, pref_p)
+			if String(pr[0]) != "" and _sons.has(pr[0]):
+				var hp: float = clampf(lg.regime(), 0.5, 1.0)
+				_file.append([_t, pr[0], en3d, pos, -4.0 if en3d else 0.0, hp, maxf(float(pr[1]) - 0.05, 0.0)])
+				return
+	var compo: Array = []
+	if py is PyloneRemontee:
+		compo = (py as PyloneRemontee).compo_montee if montee else (py as PyloneRemontee).compo_descente
+	var liste: Array = []          # types de chocs, dans l'ordre
+	for g in compo:
+		var n: int = int(g[0]) if g[0] != null else 2
+		var nat: String = String(g[1])
+		for k in range(n if nat != "SC" else n / 2):
+			liste.append("galet_compression" if nat == "C" else ("galet_support" if nat == "S" else ("galet_support" if k % 2 == 0 else "galet_compression")))
+	# (chocs réels de l'appareil du même type quand il y en a, au lieu des chocs de synthèse)
+	var pref_s: String = _prises(lg)
+	var reel_s: String = (pref_s + "_galet_s") if pref_s != "tke" else "tke_galet_c"
+	var reel_c: String = (pref_s + "_galet_c") if pref_s != "boisses" else "tcd_galet_c"
+	if _sons.has(reel_s) and _sons.has(reel_c):
+		liste = liste.map(func(n0: String) -> String: return reel_c if n0 == "galet_compression" else reel_s)
+	if liste.is_empty():
+		liste = ["galet_support", "galet_support", "galet_support", "galet_support"]
+	var pas: float = PAS_GALET if not lg.teleski() else 0.36
+	var dt: float = pas / v
+	var cabine: bool = lg.famille.begins_with("cabine")
+	var vol: float = (-14.0 if cabine else -6.0) - (10.0 if en3d else 0.0)
+	var haut: float = 0.8 if cabine else 1.0
+	for k in range(liste.size()):
+		_file.append([_t + k * dt, liste[k], en3d, pos, vol + randf_range(-2.0, 1.0), haut * randf_range(0.93, 1.07)])
+
+
+# --- pylône le plus proche (à pied ou à ski) ------------------------------------------
+
+func _choisir_pylone(sk: Vector3) -> void:
+	_proche = []
+	if not domaine.a_bord.is_empty():
+		return
+	var meilleur: float = 70.0
+	for e in domaine.lignes:
+		var lg: LigneRemontee = e[0]
+		if not lg.roule or lg.tricable() or lg.vaetvient():
+			continue
+		for q in lg._pyl:
+			var py: Node3D = q[0]
+			var d: float = py.global_position.distance_to(sk)
+			if d < meilleur:
+				meilleur = d
+				_proche = [lg, py, float(q[1]), {}, {}]
+
+
+func _pylone_proche() -> void:
+	if _proche.is_empty() or not is_instance_valid(_proche[0]) or not is_instance_valid(_proche[1]) \
+			or not (_proche[0] as LigneRemontee).roule:
+		_proche = []
+		return
+	var lg: LigneRemontee = _proche[0]
+	var py: Node3D = _proche[1]
+	var dp: float = _proche[2]
+	var prec: Dictionary = _proche[3]
+	# un véhicule ne s'approche pas du pylône (en plan) de plus que le câble parcouru : tant que son écart au
+	# pylône, au dernier calcul, dépasse 6 m plus ce chemin, il n'est pas recalculé (lg.point par véhicule et
+	# par image : sr.pylone_proche, 0,12 ms par image en approche de gare)
+	var vu: Dictionary = _proche[4]
+	for i in range(lg.nombre_vehicules()):
+		var s: float = lg._vehicules[i][1]
+		var e: Vector2 = vu.get(i, Vector2(INF, 0.0))
+		if e.x != INF and absf(e.y - dp) - 6.0 > absf(s - e.x):
+			continue
+		var p: Vector3 = lg.point(s)[0]
+		var d: float = -p.z
+		vu[i] = Vector2(s, d)
+		if absf(d - dp) > 6.0:
+			prec.erase(i)
+			continue
+		if prec.has(i) and (float(prec[i]) - dp) * (d - dp) <= 0.0 and d != float(prec[i]):
+			var montee: bool = signf(p.x) == signf(lg._x_brin(true))
+			var tete: Vector3 = lg.global_transform * Vector3(p.x, p.y, -dp)
+			_salve(lg, py, montee, lg.vitesse_en(s) * lg.regime(), true, tete)
+		prec[i] = d
+
+
+# --- arrêts d'urgence -------------------------------------------------------------------
+
+func _arrets() -> void:
+	var ab: Array = domaine.a_bord
+	var ici: LigneRemontee = null
+	if not ab.is_empty() and is_instance_valid(ab[0]):
+		ici = ab[0]
+	for e in _gares:
+		if e[1] == null or not is_instance_valid(e[1]):
+			continue
+		var lg: LigneRemontee = e[1]
+		if lg != ici:
+			_surveiller(lg, false, (e[0] as Node3D).global_position)
+	if ici != null:
+		_surveiller(ici, true, Vector3.ZERO)
+
+
+func _purger_etats() -> void:
+	for k in _etats.keys():
+		if not is_instance_valid(k):
+			_etats.erase(k)
+
+
+func _surveiller(lg: LigneRemontee, a_bord: bool, pos: Vector3) -> void:
+	var avant: String = _etats.get(lg, lg.etat)
+	_etats[lg] = lg.etat
+	if _prises(lg) == "tsd" and a_bord:
+		if (lg.etat == "arret_normal" or lg.etat == "urgence") and avant == "marche":
+			_coup(lg, "tsd_arret")
+		elif lg.etat == "marche" and avant != "marche":
+			_coup(lg, "tsd_redemarrage")
+	if _prises(lg) == "tsf":
+		var nom: String = ""
+		if lg.etat == "arret_normal" and avant == "marche":
+			nom = "tsf_arret"
+		elif lg.etat == "marche" and (avant == "arret" or avant == "arret_normal"):
+			nom = "tsf_redemarrage"
+		if nom != "":
+			if a_bord:
+				_coup(lg, nom)
+			else:
+				_file.append([_t, nom, true, pos, 0.0, 1.0])
+	if lg.etat == "urgence" and avant != "urgence":
+		if a_bord:
+			_arret.volume_db = -4.0
+			_arret.play()
+		else:
+			_file.append([_t, "arret_urgence", true, pos, -2.0, 1.0])
+
+
+# --- file des chocs ----------------------------------------------------------------------
+
+func _jouer_file() -> void:
+	var reste: Array = []
+	for c in _file:
+		if float(c[0]) > _t:
+			reste.append(c)
+			continue
+		if bool(c[2]):
+			var p3: AudioStreamPlayer3D = _coups3d.pop_front()
+			_coups3d.append(p3)
+			p3.stream = _sons[c[1]]
+			p3.global_position = c[3]
+			p3.volume_db = c[4]
+			p3.pitch_scale = c[5]
+			p3.play(float(c[6]) if c.size() > 6 else 0.0)
+		else:
+			var p: AudioStreamPlayer = _coups.pop_front()
+			_coups.append(p)
+			p.stream = _sons[c[1]]
+			p.volume_db = c[4]
+			p.pitch_scale = c[5]
+			p.play(float(c[6]) if c.size() > 6 else 0.0)
+	_file = reste

@@ -19,5 +19,8 @@ Première pose du projet : un moteur commun, une station par paquet.
   rapports d'incident, mise à jour signée.
 - **Mesures** (Ryzen 5 8500G, 11 fils) : 256 tuiles de relief en 8 ms contre 75 ms sur un fil ;
   23 829 véhicules posés en 0,2 ms ; AVX2 sans gain mesurable (retiré de la fusion, où il perdait).
+- **Moteur 3D de Tignes repris en entier** (`moteur/`, module C++ dans `moteur_cpp/`) : même
+  rendu, même relief haute définition, même physique, mêmes sons. Porte d'entrée Cimes : la
+  station est vérifiée par le cœur avant toute scène. La scène de preuve passe dans `banc_coeur/`.
 - Documents : `docs/AUDIT.md`, `docs/DECISIONS.md`, `docs/PLAN.md`, `docs/SECURITE.md`,
   `docs/PERFORMANCES.md`.
