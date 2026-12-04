@@ -14,7 +14,7 @@ haute définition par `--pack-hd=dossier`. Le dépôt d'origine avance encore : 
 
 | Indicateur | Valeur |
 |---|---|
-| Tests Rust | 49 verts (avec et sans parallélisme) ; clippy, fmt, deny, audit verts |
+| Tests Rust | 56 verts (avec et sans parallélisme) ; clippy, fmt, deny, audit verts |
 | Tests Python | 65 verts (porte du moteur comprise) |
 | Stations | démonstration (12 lignes, versionnée) ; Tignes – Val d'Isère (67 lignes, locale) |
 | Mesures | voir `docs/PERFORMANCES.md` |
@@ -29,6 +29,9 @@ haute définition par `--pack-hd=dossier`. Le dépôt d'origine avance encore : 
 - [ ] Détail du relief selon la distance, chargement en fond
 - [ ] Hauteurs de pylônes mesurées (123 sur 723 par défaut à Tignes, ESTIMÉ), tension par brin
 - [x] Moteur 3D de Tignes repris en entier (rendu, relief HD, remontées, physique, sons, C++)
+- [x] Audit du moteur repris (`docs/AUDIT_MOTEUR.md`) et architecture cible (`docs/ARCHITECTURE_APPAREILS.md`)
+- [x] Brique Entraînement commune (`entrainement.rs`) et tension variable du câble, dans le cœur
+- [ ] Brancher l'entraînement commun sur Funival et téléphériques (à la place de la cinématique)
 - [ ] Données de Tignes sorties du moteur vers le paquet signé ; pack HD signé
 - [ ] Textes du moteur en deux langues
 - [ ] Deuxième station

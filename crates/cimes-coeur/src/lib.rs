@@ -15,6 +15,7 @@ pub mod acceleration;
 pub mod alea;
 pub mod binaire;
 pub mod cable;
+pub mod entrainement;
 pub mod erreur;
 pub mod geo;
 pub mod hote;

@@ -1,0 +1,56 @@
+# Architecture cible : tous les appareils au même niveau
+
+But : une seule technique de remontée, réaliste et réglée une fois, que chaque station
+réutilise par ses données. Le funiculaire n'est plus le centre du jeu : c'est un appareil.
+
+## 1. Un appareil = six briques communes
+
+| Brique | Rôle | Où | Vient de |
+|---|---|---|---|
+| **Tracé** | profil, appuis (pylônes, sabots, voie, tunnel), gares | cœur Rust | `ligne.rs` + profils de Tignes |
+| **Câble** | chaînette par portée, tension **variable** le long de la ligne, charges ponctuelles | cœur Rust | `cable.rs` ; corrige les écarts 1 et 2 de l'audit |
+| **Entraînement** | modèle de **forces** : gravité, moteur, freins, câble élastique k = EA/L, rebond | cœur Rust (`entrainement.rs`) | généralise la physique du Perce-Neige à **tous** les appareils |
+| **Véhicules** | attache (pince fixe, débrayable, chariot, rame), pendule, charge | cœur Rust + modèles 3D | `vehicule_remontee`, noyau C++ |
+| **Gares et ligne** | carénages, quais, pylônes, galets, voie, tunnel | moteur (GDScript, C++ existant) | bâtisseurs actuels, pilotés par les données |
+| **Exploitation** | pupitre, pannes, portes, sons, horaires, vent | moteur | `exploitation_remontee`, `pupitre_conduite` étendus à tous |
+
+## 2. Les familles ne sont que des réglages de ces briques
+
+| Famille | Tracé | Câble | Entraînement | Véhicule |
+|---|---|---|---|---|
+| Télésiège / télécabine débrayable | pylônes | monocâble en boucle | continu | pince débrayable, lanceur en gare |
+| Télésiège fixe, téléski | pylônes | monocâble en boucle | continu | pince fixe / perche |
+| Téléphérique, 3S | pylônes à sabots | porteurs + tracteur | va-et-vient ou continu | chariot |
+| Funiculaire (Perce-Neige, Funival) | voie, tunnel, viaduc | tracteur (+ retour) | va-et-vient | rame sur rails |
+| Tapis | sol | bande | continu | — |
+
+Un appareil hors gabarit = une combinaison nouvelle ou une brique en plus, jamais un `if` sur
+un nom. Les exceptions sont des **champs de données** (règle déjà posée dans la méthode).
+
+## 3. La station apporte tout ce qui est propre au lieu
+
+Paquet `.cimes` signé : relief, lignes (les six briques, par appareil), pistes, décor, horizon,
+sons propres aux lieux, textes et noms, coordonnées pour la météo. Pack haute définition :
+second paquet signé, facultatif. Dans le moteur : **zéro nom de lieu** (aujourd'hui 1 179).
+
+## 4. Le jeu autour
+
+`main.gd` devient une coquille : joueur (à ski, à pied, à bord, au pupitre), heure, météo,
+relief, domaine. Monter dans le Perce-Neige ou dans un télésiège passe par le même chemin ;
+tout appareil peut être conduit depuis son poste avec le même niveau de détail.
+
+## 5. Ordre des travaux (chaque étape garde les bancs verts)
+
+1. **Entraînement commun en Rust** (`entrainement.rs`, contrôlé contre les valeurs du
+   Perce-Neige), puis branché sur Funival et téléphériques à la place de la cinématique.
+2. **Câble à tension variable et charges ponctuelles** dans le cœur ; recalage des têtes de
+   pylônes ; bancs de profil.
+3. **Données hors du moteur** : lignes, puis relief, décor, sons → paquet signé, lus par la porte.
+4. **Découpe de `ligne_remontee`** selon les six briques ; le Perce-Neige et le Funival passent
+   par la brique Tracé « voie » au lieu de leur pile à part.
+5. **`main.gd` en coquille** ; pupitre et salle des machines pour tous.
+6. **Noms de lieux → données**, textes en deux langues.
+7. **Deuxième station** : la preuve.
+
+Garde-fous : empreintes de maillage identiques tant qu'on ne change que la structure ; toute
+valeur estimée marquée ESTIMÉ ; mesure avant/après pour toute optimisation.

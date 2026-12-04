@@ -1,0 +1,71 @@
+# Audit du moteur repris (04/12/2026)
+
+Moteur de Tignes – Val d'Isère au commit noté dans `moteur/ORIGINE` : 131 scripts (91 000
+lignes), module C++ (6 100 lignes hors bibliothèque tierce), 8 nuanceurs. Audit en lecture, appuyé
+sur les audits du 14/11 (physique, performance) et du 16/11 (moteur), revérifiés sur le code
+d'aujourd'hui. 🔴 à corriger · 🟠 moyen · 🟢 sain.
+
+## 1. Structure : le vrai défaut
+
+Le jeu est né comme simulateur du funiculaire Perce-Neige ; le reste a été monté dessus.
+
+| Constat | Mesure |
+|---|---|
+| 🔴 La scène principale **est** le funiculaire | `main.gd` (4 160 lignes) crée toujours physique de la rame, voie, tunnel, cabine, salle des machines, pupitre ; skieur et domaine s'y ajoutent. Le pupitre du funiculaire reste à l'écran en vue du domaine |
+| 🔴 Deux mondes pour la physique | Perce-Neige : vrai modèle de **forces** (gravité, câble élastique k = EA/L, rebond, affaissement à l'embarquement). Funival, téléphériques : **cinématique** (vitesses imposées), ni pente, ni charge, ni élasticité |
+| 🔴 Trois piles de code pour « un appareil » | funiculaire (`train_physics`, `cabin`, `track_builder`, `tunnel_builder`…), remontées (`ligne_remontee` : 9 330 lignes, 372 fonctions, un seul fichier), va-et-vient (`telepherique`, `funival` qui en hérite) |
+| 🔴 Tignes écrit dans le code | 1 179 noms de lieux ou d'appareils dans les scripts (funival 168, ligne_remontee 153, telepherique 146, main 100) ; 181 clés d'appareil en dur dans les sons |
+| 🟠 Données lues dans le dossier du jeu | `data/` (21 Mo) : lignes, relief fin, décor, horizon — aucune notion de station |
+
+Conséquence : une deuxième station est impossible sans dupliquer le dépôt, et le niveau de
+détail dépend de l'appareil (le Perce-Neige est très au-dessus du reste).
+
+## 2. Physique (reste à faire après l'audit du 14/11)
+
+| # | Écart | État au 04/12 |
+|---|---|---|
+| 1 | Tension du câble constante sur toute la ligne (écart réel ±20 % de flèche entre haut et bas) | 🟠 toujours vrai (`tension_h`) |
+| 2 | Monocâbles : charges réparties, pas ponctuelles ; puissance affichée fausse | 🔴 toujours vrai (`CHARGES_PONCTUELLES = false`) |
+| 3 | Temps perdu par les lignes lointaines quand l'image ralentit | 🔴 toujours vrai (`minf(_lod_acc, 0.25)`) |
+| 4 | Funival et téléphériques sans élasticité du câble tracteur | 🟠 le Funival n'oscille pas à l'arrêt (confirmé par l'utilisateur : câble de retour) ; l'élasticité **en marche** manque encore |
+| 5 | Pendule : C++ et GDScript divergent quand le pas de temps est nul | 🟠 à revérifier par banc |
+| 6 | Trois taux d'occupation différents (100 %, 70 %, 60 %) et deux masses pour la même cabine | 🟠 |
+| 7 | Téléskis : tension corrigée (30 kN) | 🟢 fait depuis |
+
+## 3. Sécurité
+
+| Surface | Constat | Verdict |
+|---|---|---|
+| Exécution de programme, script chargé à chaud, `eval` | aucun (`OS.execute`, `GDScript.new`, `Expression`, `load_resource_pack` absents) | 🟢 |
+| Arrêt forcé | `OS.kill` de son propre processus si un fil de construction ne répond plus à la fermeture | 🟢 |
+| Pack haute définition (C++) | en-tête, index, tailles, couverture et décompression contrôlés avant écriture ; indices non signés | 🟢 pour la lecture — mais pack **non signé** : 🟠 à signer comme un paquet Cimes |
+| Fichiers cuits | `bytes_to_var` sans objets ; classe instanciée d'après un fichier du jeu sans liste blanche | 🟠 liste blanche à poser |
+| Jeu à plusieurs (WebSocket) | messages JSON ; champs lus par accès direct (`mb["id"]`) : un message mal formé lève une erreur de script (pas de corruption mémoire) | 🟠 valider chaque message par un schéma |
+| Serveurs | adresses du relais, de la collecte des rapports et de la météo **en dur** ; la météo vise les coordonnées de Tignes | 🟠 à sortir dans la configuration et le paquet de station |
+| UDP local (pupitre) | lié à 127.0.0.1, jeton de séance en place | 🟢 |
+| Web | `JavaScriptBridge.eval` avec des chaînes fixes ou des nombres formatés, jamais de texte reçu | 🟢 |
+| Données de station | lues sans vérification dans le dossier du jeu | 🔴 → paquet signé (porte Cimes posée ; les données n'y passent pas encore) |
+
+Non audité ligne à ligne : les 264 scripts de banc et de sonde (outils de développement, pas
+livrés), et la bibliothèque tierce `polypartition`.
+
+## 4. Performance
+
+Les mesures du 14 et du 16/11 restent la référence (le frein est le GPU des puces intégrées :
+triangles et ombres ; le processeur ne limite pas en jeu). Points ouverts :
+
+- 🟠 47 scripts ont une boucle par image ; `ligne_remontee` porte à lui seul câbles, véhicules,
+  gares, sons, niveaux de détail — impossible à mettre en parallèle tel quel.
+- 🟠 Construction du domaine sur peu de fils (pool Godot bridé) : c'est là que le cœur Rust
+  parallèle rapporte (×3 à ×9 mesurés sur relief, pose et fusion).
+- 🟢 Niveaux de détail cuits, MultiMesh des véhicules lointains, relief en tuiles : en place.
+
+Aucune mesure nouvelle n'a été faite sur le moteur repris ce jour (le NAS n'a que le rendu
+logiciel sous Xvfb : 4 minutes par image, non représentatif).
+
+## 5. Verdict
+
+Le moteur est **bon à reprendre pour son rendu et son savoir-faire**, pas pour sa structure.
+On ne le réécrit pas : on le **retourne**, pièce par pièce, autour d'un modèle commun
+d'appareil (`ARCHITECTURE_APPAREILS.md`), chaque étape contrôlée par les bancs existants et
+les empreintes de maillage.

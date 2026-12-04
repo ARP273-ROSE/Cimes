@@ -24,6 +24,22 @@ pub fn tension_usuelle(d_mm: f64) -> f64 {
     300_000.0 * (d_mm / 47.0) * (d_mm / 47.0)
 }
 
+/// Paramètre `a` (m) d'une portée quand la tension **varie le long de la ligne** : le câble est
+/// plus tendu en haut, où il porte tout ce qui pend sous lui. `t_lest` est la tension (N) à
+/// l'altitude `y_lest` du dispositif de tension, `w` le poids linéique (N/m), `y_moyen`
+/// l'altitude moyenne de la portée et `pente` son angle (rad) : `a = (T_lest + w·Δy)·cos θ / w`.
+pub fn parametre_variable(t_lest: f64, w: f64, y_moyen: f64, y_lest: f64, pente: f64) -> Resultat<f64> {
+    if !(w.is_finite() && w > 0.0) {
+        return Err(Erreur::valeur("cable.w", "poids linéique nul, négatif ou non fini"));
+    }
+    let tension = t_lest + w * (y_moyen - y_lest);
+    let a = tension * libm::cos(pente) / w;
+    if !(a.is_finite() && a > 0.0) {
+        return Err(Erreur::valeur("cable.tension", "tension nulle ou négative sur cette portée"));
+    }
+    Ok(a)
+}
+
 /// Une portée : câble entre un appui en (0, 0) et un appui en (l, h).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Portee {
@@ -109,6 +125,19 @@ pub fn deviation(pente_avant: f64, pente_apres: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tension_variable_le_long_de_la_ligne() {
+        // télésiège de 319 m de dénivelée, 378 N/m, lest en bas à 300 kN : +121 kN en haut
+        let bas = parametre_variable(300_000.0, 378.0, 2_000.0, 2_000.0, 0.0).unwrap();
+        let haut = parametre_variable(300_000.0, 378.0, 2_319.0, 2_000.0, 0.0).unwrap();
+        assert!((bas - 793.65).abs() < 0.01);
+        assert!(((haut - bas) * 378.0 - 120_582.0).abs() < 1.0);
+        // sur une pente, la composante horizontale diminue
+        assert!(parametre_variable(300_000.0, 378.0, 2_000.0, 2_000.0, 0.5).unwrap() < bas);
+        assert!(parametre_variable(1_000.0, 378.0, 0.0, 2_000.0, 0.0).is_err());
+        assert!(parametre_variable(300_000.0, 0.0, 0.0, 0.0, 0.0).is_err());
+    }
 
     #[test]
     fn passe_par_les_appuis() {
