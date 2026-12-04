@@ -1,0 +1,597 @@
+"""Fenêtre du lanceur : la liste des stations, la fiche de celle qu'on choisit, la machine.
+
+Rien de long ne tourne sur le fil de l'interface : la vérification des paquets (signature,
+empreintes, décodage — faite par le cœur) et le relevé de la machine passent par un fil de
+travail, et reviennent par un signal Qt. La fenêtre reste donc réactive même avec un paquet
+de plusieurs centaines de Mio sur un disque lent.
+"""
+from __future__ import annotations
+
+import shutil
+import threading
+from pathlib import Path
+
+from PyQt6 import QtCore, QtGui, QtWidgets
+from PyQt6.QtCore import Qt
+
+from . import __version__, coeur
+from .i18n import LANGUES, definir_langue, langue, tr
+
+RACINE = Path(__file__).resolve().parent.parent
+
+
+def _html(t: str) -> str:
+    return (t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
+
+
+class Fenetre(QtWidgets.QMainWindow):
+    """Fenêtre principale du lanceur."""
+
+    _verifiee = QtCore.pyqtSignal(int, object)        # (numéro de passe, coeur.Station)
+    _machine = QtCore.pyqtSignal(object)              # dict du relevé
+    _maj_signal = QtCore.pyqtSignal(object, bool)
+
+    def __init__(self, donnees: Path):
+        super().__init__()
+        self.donnees = Path(donnees)
+        self.dossier_stations = self.donnees / "stations"
+        try:
+            self.dossier_stations.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+        self.reglages = QtCore.QSettings(str(self.donnees / "reglages.ini"), QtCore.QSettings.Format.IniFormat)
+        self.stations: dict[str, coeur.Station] = {}       # nom de fichier → verdict
+        self._passe = 0
+        self._moteur: QtCore.QProcess | None = None
+        self._boite_maj = None
+        self.setWindowTitle("Cimes")
+        logo = RACINE / "logo_256.png"
+        if logo.exists():
+            self.setWindowIcon(QtGui.QIcon(str(logo)))
+        self.resize(1040, 660)
+        self.setMinimumSize(860, 560)
+        self._construire()
+        self._construire_menus()
+        self._verifiee.connect(self._recevoir_station)
+        self._machine.connect(self._recevoir_machine)
+        self._maj_signal.connect(self._update_result)
+        self.actualiser()
+        threading.Thread(target=lambda: self._machine.emit(coeur.profil_machine()), daemon=True,
+                         name="cimes-machine").start()
+
+    # ------------------------------------------------------------------ construction
+    def _construire(self):
+        centre = QtWidgets.QWidget()
+        self.setCentralWidget(centre)
+        racine = QtWidgets.QVBoxLayout(centre)
+        racine.setContentsMargins(22, 18, 22, 14)
+        racine.setSpacing(14)
+
+        entete = QtWidgets.QHBoxLayout()
+        logo = RACINE / "logo_64.png"
+        if logo.exists():
+            image = QtWidgets.QLabel()
+            image.setPixmap(QtGui.QPixmap(str(logo)))
+            entete.addWidget(image)
+        titres = QtWidgets.QVBoxLayout()
+        titres.setSpacing(0)
+        titre = QtWidgets.QLabel("Cimes")
+        titre.setObjectName("titre")
+        self.sous_titre = QtWidgets.QLabel()
+        self.sous_titre.setObjectName("sous_titre")
+        titres.addWidget(titre)
+        titres.addWidget(self.sous_titre)
+        entete.addLayout(titres)
+        entete.addStretch(1)
+        racine.addLayout(entete)
+
+        corps = QtWidgets.QHBoxLayout()
+        corps.setSpacing(16)
+        racine.addLayout(corps, 1)
+
+        gauche = QtWidgets.QVBoxLayout()
+        self.titre_liste = QtWidgets.QLabel()
+        self.titre_liste.setObjectName("section")
+        gauche.addWidget(self.titre_liste)
+        self.liste = QtWidgets.QListWidget()
+        self.liste.setMinimumWidth(300)
+        self.liste.setMaximumWidth(380)
+        self.liste.setVerticalScrollMode(QtWidgets.QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.liste.currentItemChanged.connect(lambda *_: self._afficher_fiche())
+        self.liste.itemDoubleClicked.connect(lambda *_: self.lancer())
+        gauche.addWidget(self.liste, 1)
+        self.btn_actualiser = QtWidgets.QPushButton()
+        self.btn_actualiser.clicked.connect(self.actualiser)
+        gauche.addWidget(self.btn_actualiser)
+        corps.addLayout(gauche)
+
+        droite = QtWidgets.QVBoxLayout()
+        droite.setSpacing(12)
+        carte = QtWidgets.QFrame()
+        carte.setObjectName("carte")
+        fiche = QtWidgets.QVBoxLayout(carte)
+        fiche.setContentsMargins(22, 18, 22, 18)
+        self.nom = QtWidgets.QLabel()
+        self.nom.setObjectName("nom_station")
+        self.nom.setWordWrap(True)
+        fiche.addWidget(self.nom)
+        self.etat = QtWidgets.QLabel()
+        self.etat.setWordWrap(True)
+        fiche.addWidget(self.etat)
+        self.details = QtWidgets.QLabel()
+        self.details.setWordWrap(True)
+        self.details.setTextFormat(Qt.TextFormat.RichText)
+        self.details.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.details.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        fiche.addWidget(self.details, 1)
+        droite.addWidget(carte, 1)
+
+        carte_machine = QtWidgets.QFrame()
+        carte_machine.setObjectName("carte")
+        boite = QtWidgets.QVBoxLayout(carte_machine)
+        boite.setContentsMargins(22, 12, 22, 12)
+        self.titre_machine = QtWidgets.QLabel()
+        self.titre_machine.setObjectName("section")
+        self.machine = QtWidgets.QLabel("…")
+        self.machine.setWordWrap(True)
+        self.machine.setObjectName("secondaire")
+        boite.addWidget(self.titre_machine)
+        boite.addWidget(self.machine)
+        droite.addWidget(carte_machine)
+
+        bas = QtWidgets.QHBoxLayout()
+        bas.addStretch(1)
+        self.btn_lancer = QtWidgets.QPushButton()
+        self.btn_lancer.setObjectName("principal")
+        self.btn_lancer.setDefault(True)
+        self.btn_lancer.clicked.connect(self.lancer)
+        bas.addWidget(self.btn_lancer)
+        droite.addLayout(bas)
+        corps.addLayout(droite, 1)
+        self.statusBar().setSizeGripEnabled(False)
+        self._profil: dict = {}
+        self._traduire()
+
+    def _construire_menus(self):
+        barre = self.menuBar()
+        barre.clear()
+        fichier = barre.addMenu(tr("menu.fichier"))
+        fichier.addAction(tr("menu.ajouter"), self.ajouter_station)
+        fichier.addAction(tr("menu.dossier"), self._ouvrir_dossier)
+        fichier.addSeparator()
+        fichier.addAction(tr("menu.quitter"), self.close)
+
+        menu_langue = barre.addMenu(tr("menu.langue"))
+        groupe = QtGui.QActionGroup(self)
+        choix = self.reglages.value("langue", "auto")
+        for code in ("auto", *LANGUES):
+            action = menu_langue.addAction(tr(f"menu.langue.{code}"))
+            action.setCheckable(True)
+            action.setChecked(choix == code)
+            action.triggered.connect(lambda _=False, c=code: self._changer_langue(c))
+            groupe.addAction(action)
+
+        aide = barre.addMenu(tr("menu.aide"))
+        aide.addAction(tr("menu.manuel"), self._ouvrir_manuel)
+        aide.addAction(tr("menu.signaler"), self._signaler_probleme)
+        aide.addAction(tr("menu.maj"), lambda: self._check_update(manual=True))
+        aide.addSeparator()
+        self.act_autoreport = aide.addAction(tr("menu.rapports"))
+        self.act_autoreport.setCheckable(True)
+        try:
+            import reporting
+            self.act_autoreport.setChecked(reporting.consentement() is True)
+        except Exception:
+            self.act_autoreport.setEnabled(False)
+        self.act_autoreport.toggled.connect(self._basculer_rapports)
+        self.act_dev = aide.addAction(tr("menu.developpement"))
+        self.act_dev.setCheckable(True)
+        self.act_dev.setChecked(self.developpement)
+        self.act_dev.toggled.connect(self._basculer_developpement)
+        aide.addSeparator()
+        aide.addAction(tr("menu.a_propos"), self._a_propos)
+
+    def _traduire(self):
+        self.sous_titre.setText(tr("app.sous_titre"))
+        self.titre_liste.setText(tr("stations.titre").upper())
+        self.titre_machine.setText(tr("machine.titre").upper())
+        self.btn_actualiser.setText(tr("bouton.actualiser"))
+        self.btn_lancer.setText(tr("bouton.lancer"))
+        self._afficher_machine()
+        self._remplir_liste()
+
+    # ------------------------------------------------------------------ réglages
+    @property
+    def developpement(self) -> bool:
+        return self.reglages.value("developpement", "false") == "true"
+
+    def _basculer_developpement(self, coche: bool):
+        self.reglages.setValue("developpement", "true" if coche else "false")
+        self.actualiser()
+
+    def _changer_langue(self, code: str):
+        self.reglages.setValue("langue", code)
+        definir_langue(None if code == "auto" else code)
+        self._construire_menus()
+        self._traduire()
+
+    # ------------------------------------------------------------------ stations
+    def dossiers(self) -> list[Path]:
+        """Dossier de l'utilisateur d'abord, puis stations livrées avec l'application."""
+        return [self.dossier_stations, RACINE / "stations"]
+
+    def actualiser(self):
+        """Relance la vérification de tous les paquets, sur un fil de travail."""
+        self._passe += 1
+        passe, dev = self._passe, self.developpement
+        chemins = coeur.lister(self.dossiers())
+        self.stations = {p.name: coeur.Station(chemin=p, code="verification") for p in chemins}
+        self._remplir_liste()
+
+        def travail():
+            for p in chemins:
+                self._verifiee.emit(passe, coeur.verifier(p, developpement=dev))
+
+        threading.Thread(target=travail, daemon=True, name="cimes-verification").start()
+
+    def _recevoir_station(self, passe: int, station: coeur.Station):
+        if passe != self._passe:
+            return                                    # résultat d'une passe périmée
+        self.stations[station.chemin.name] = station
+        self._remplir_liste()
+
+    def _remplir_liste(self):
+        choisi = self._nom_choisi()
+        self.liste.blockSignals(True)
+        self.liste.clear()
+        for nom, s in sorted(self.stations.items(), key=lambda kv: kv[1].nom_affiche(langue()).lower()):
+            if s.ok:
+                ligne2 = tr("station.resume", lignes=s.lignes, version=s.version)
+            elif s.code == "verification":
+                ligne2 = tr("stations.verification")
+            else:
+                ligne2 = tr("station.refusee")
+            element = QtWidgets.QListWidgetItem(f"{s.nom_affiche(langue())}\n{ligne2}")
+            element.setData(Qt.ItemDataRole.UserRole, nom)
+            self.liste.addItem(element)
+            if nom == choisi:
+                self.liste.setCurrentItem(element)
+        self.liste.blockSignals(False)
+        if self.liste.currentItem() is None and self.liste.count():
+            self.liste.setCurrentRow(0)
+        self._afficher_fiche()
+
+    def _nom_choisi(self) -> str | None:
+        element = self.liste.currentItem()
+        return element.data(Qt.ItemDataRole.UserRole) if element else None
+
+    def station_choisie(self) -> coeur.Station | None:
+        return self.stations.get(self._nom_choisi() or "")
+
+    def _afficher_fiche(self):
+        s = self.station_choisie()
+        self.btn_lancer.setEnabled(bool(s and s.ok and self._moteur is None))
+        if s is None:
+            self.nom.setText("")
+            self.etat.setObjectName("secondaire")
+            self.etat.setText(tr("stations.aucune") if not self.stations else tr("detail.choisir"))
+            self.details.setText("")
+            self._restyler(self.etat)
+            return
+        self.nom.setText(s.nom_affiche(langue()))
+        if s.code == "verification":
+            self.etat.setObjectName("secondaire")
+            self.etat.setText(tr("stations.verification"))
+            self.details.setText("")
+        elif not s.ok:
+            self.etat.setObjectName("refus")
+            self.etat.setText(tr("station.refusee"))
+            self.details.setText(f"{_html(tr('erreur.' + s.code))}<br><br>"
+                                 f"<span style='color:#93A5B4'>{_html(tr('detail.fichier'))} : {_html(str(s.chemin))}</span>")
+        else:
+            self.etat.setObjectName("verifie" if s.signe else "attention")
+            self.etat.setText(tr("detail.signe") if s.signe else tr("detail.non_signe"))
+            self.details.setText(self._tableau(s))
+        self._restyler(self.etat)
+
+    @staticmethod
+    def _restyler(widget):
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+
+    def _tableau(self, s: coeur.Station) -> str:
+        if s.relief:
+            r = s.relief
+            relief = tr("detail.relief.valeur", nx=r["nx"], nz=r["nz"], pas=f"{r['pas']:g}",
+                        mini=round(r["altitude_min"]), maxi=round(r["altitude_max"]))
+        else:
+            relief = tr("detail.relief.absent")
+        lignes = [
+            (tr("detail.pays"), s.pays),
+            (tr("detail.version"), s.version),
+            (tr("detail.lignes"), str(s.lignes)),
+            (tr("detail.pylones"), str(s.pylones)),
+            (tr("detail.vehicules"), str(s.vehicules)),
+            (tr("detail.relief"), relief),
+            (tr("detail.taille"), tr("unite.mio", n=f"{s.taille / 1048576:.1f}")),
+        ]
+        if s.credits:
+            sources = "<br>".join(f"{_html(c.get('source', ''))} — {_html(c.get('licence', ''))}" for c in s.credits)
+            lignes.append((tr("detail.sources"), sources))
+        html = "".join(f"<tr><td style='color:#93A5B4;padding:4px 18px 4px 0;white-space:nowrap'>{_html(k)}</td>"
+                       f"<td style='padding:4px 0'>{v if '<br>' in v else _html(v)}</td></tr>" for k, v in lignes)
+        if s.refusees:
+            html += f"<tr><td colspan='2' style='color:#E0A23A;padding-top:8px'>{_html(tr('detail.refusees', n=len(s.refusees)))}</td></tr>"
+        return f"<table cellspacing='0'>{html}</table>"
+
+    # ------------------------------------------------------------------ machine
+    def _recevoir_machine(self, profil: dict):
+        self._profil = profil or {}
+        self._afficher_machine()
+
+    def _afficher_machine(self):
+        p = self._profil
+        if not p:
+            self.machine.setText(tr("machine.inconnue") if coeur.trouver_outil() is None else "…")
+            return
+        h, r = p["hote"], p["reglage"]
+        memoire = (tr("machine.memoire", n=round(h["memoire_mio"] / 1024)) if h.get("memoire_mio")
+                   else tr("machine.memoire.inconnue"))
+        self.machine.setText(
+            f"{h['systeme']} {h['architecture']} · "
+            + tr("machine.resume", fils=h["fils_disponibles"], memoire=memoire, niveau=h["niveau"]) + "\n"
+            + tr("machine.reglage", fils=r["fils_calcul"], classe=tr(f"machine.classe.{r['classe']}")))
+
+    # ------------------------------------------------------------------ actions
+    def ajouter_station(self):
+        chemin, _ = QtWidgets.QFileDialog.getOpenFileName(self, tr("ajouter.titre"), str(Path.home()), tr("ajouter.filtre"))
+        if not chemin:
+            return
+        self.installer_paquet(Path(chemin))
+
+    def installer_paquet(self, source: Path) -> bool:
+        """Vérifie le paquet AVANT de le copier : rien de refusé n'entre dans le dossier."""
+        verdict = coeur.verifier(source, developpement=self.developpement)
+        if not verdict.ok:
+            QtWidgets.QMessageBox.warning(self, tr("ajouter.titre"), tr("ajouter.refuse", raison=tr("erreur." + verdict.code)))
+            return False
+        # le nom du fichier installé vient de l'identifiant validé par le cœur, pas du nom reçu
+        cible = self.dossier_stations / f"{verdict.identifiant}.cimes"
+        provisoire = cible.with_suffix(".partiel")
+        try:
+            shutil.copyfile(source, provisoire)
+            provisoire.replace(cible)
+        except OSError as erreur:
+            try:
+                provisoire.unlink(missing_ok=True)
+            except OSError:
+                pass
+            QtWidgets.QMessageBox.warning(self, tr("ajouter.titre"), tr("ajouter.echec", erreur=str(erreur)))
+            return False
+        self.statusBar().showMessage(tr("ajouter.fait", nom=verdict.nom_affiche(langue())), 8000)
+        self.actualiser()
+        return True
+
+    def _ouvrir_dossier(self):
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(self.dossier_stations)))
+
+    def lancer(self):
+        s = self.station_choisie()
+        if s is None or not s.ok or self._moteur is not None:
+            return
+        commande = coeur.commande_moteur(s.chemin, langue(), developpement=self.developpement and not s.signe)
+        if commande is None:
+            QtWidgets.QMessageBox.warning(self, "Cimes", tr("erreur.moteur_absent"))
+            return
+        processus = QtCore.QProcess(self)
+        processus.setProgram(commande[0])
+        processus.setArguments(commande[1:])
+        processus.setProcessChannelMode(QtCore.QProcess.ProcessChannelMode.ForwardedChannels)
+        processus.finished.connect(self._moteur_fini)
+        processus.errorOccurred.connect(self._moteur_erreur)
+        self._moteur = processus
+        self.btn_lancer.setEnabled(False)
+        processus.start()
+        self.statusBar().showMessage(tr("etat.moteur_lance", nom=s.nom_affiche(langue())))
+
+    def _moteur_fini(self, code: int, etat):
+        normal = etat == QtCore.QProcess.ExitStatus.NormalExit and code == 0
+        self._moteur = None
+        self.statusBar().showMessage(tr("etat.moteur_fini") if normal else tr("etat.moteur_plante", code=code), 10000)
+        if not normal:
+            try:
+                import reporting
+                reporting.envoyer("moteur", description=f"moteur 3D arrêté, code {code}", version=__version__)
+            except Exception:
+                pass
+        self._afficher_fiche()
+
+    def _moteur_erreur(self, erreur):
+        if erreur == QtCore.QProcess.ProcessError.FailedToStart:
+            self._moteur = None
+            self._afficher_fiche()
+            QtWidgets.QMessageBox.warning(self, "Cimes", tr("erreur.moteur_echec"))
+
+    def closeEvent(self, ev):
+        if self._boite_maj is not None:
+            self._boite_maj.close()
+        super().closeEvent(ev)
+
+    # ------------------------------------------------------------------ aide
+    def _ouvrir_manuel(self):
+        try:
+            import interface_kit
+            if interface_kit.ouvrir_manuel([RACINE / "docs"], langue()):
+                return
+        except Exception:
+            pass
+        QtWidgets.QMessageBox.information(self, "Cimes", tr("manuel.absent"))
+
+    def _a_propos(self):
+        boite = QtWidgets.QMessageBox(self)
+        boite.setWindowTitle(tr("menu.a_propos").replace("&", ""))
+        logo = RACINE / "logo_128.png"
+        if logo.exists():
+            boite.setIconPixmap(QtGui.QPixmap(str(logo)))
+        boite.setText(tr("a_propos.texte", version=__version__))
+        boite.exec()
+
+    def _basculer_rapports(self, coche: bool):
+        try:
+            import reporting
+            reporting.definir_consentement(bool(coche))
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------------ mise à jour (kit commun)
+    def _check_update(self, manual: bool = False):
+        if manual:
+            self.statusBar().showMessage(tr("maj.recherche"))
+
+        def worker():
+            try:
+                import updater
+                info = updater.check(__version__)
+            except Exception:
+                info = None
+            self._maj_signal.emit(info, manual)
+
+        threading.Thread(target=worker, daemon=True, name="cimes-maj").start()
+
+    def _update_result(self, info, manual: bool):
+        self.statusBar().clearMessage()
+        if not info:
+            if manual:
+                QtWidgets.QMessageBox.information(self, tr("maj.titre"), tr("maj.a_jour", version=__version__))
+            return
+        try:
+            import updater
+            installe = bool(updater.is_packaged())
+            page = f"https://github.com/{updater.REPO}/releases/latest"
+        except Exception:
+            installe, page = False, ""
+        # Boîte NON modale et sans propriétaire : une boîte modale rattachée à une fenêtre
+        # encore cachée au démarrage rendait l'application inutilisable (MountMonitor 4.5.6).
+        box = QtWidgets.QMessageBox()
+        box.setWindowTitle(tr("maj.titre"))
+        box.setText(tr("maj.dispo", nouvelle=info["version"], version=__version__))
+        notes = (info.get("notes") or "").strip()
+        try:
+            import updater
+            notes = updater.notes_dans_la_langue(notes, langue())
+        except Exception:
+            pass
+        if notes:
+            box.setDetailedText(notes[:4000])
+        oui = box.addButton(tr("maj.installer") if installe else tr("maj.page"), QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(tr("maj.plus_tard"), QtWidgets.QMessageBox.ButtonRole.RejectRole)
+        box.setModal(False)
+
+        def choisi(bouton):
+            self._boite_maj = None
+            if bouton is not oui:
+                return
+            if not installe:
+                if page:
+                    QtGui.QDesktopServices.openUrl(QtCore.QUrl(page))
+                return
+            self._telecharger_maj(info)
+
+        box.buttonClicked.connect(choisi)
+        self._boite_maj = box
+        box.show()
+
+    def _telecharger_maj(self, info: dict):
+        import updater
+        if self._moteur is not None:
+            QtWidgets.QMessageBox.warning(self, tr("maj.titre"), tr("maj.verrou"))
+            return
+        dlg = QtWidgets.QProgressDialog(tr("maj.telechargement"), None, 0, 100, self)
+        dlg.setWindowTitle(tr("maj.titre"))
+        dlg.setWindowModality(Qt.WindowModality.WindowModal)
+        dlg.setCancelButton(None)
+        dlg.setMinimumDuration(0)
+        etat = {"fait": 0, "total": 0, "fini": False, "erreur": None, "pose": False}
+
+        def _prog(done, total):
+            etat["fait"], etat["total"] = done, total
+
+        def worker():
+            try:
+                etat["pose"] = bool(updater.download_and_apply(info, progress=_prog))
+            except Exception as exc:
+                etat["erreur"] = exc
+            finally:
+                etat["fini"] = True
+
+        threading.Thread(target=worker, daemon=True, name="cimes-maj-pose").start()
+        poll = QtCore.QTimer(self)
+        poll.setInterval(100)
+
+        def tick():
+            if not etat["fini"]:
+                if etat["total"] > 0:
+                    dlg.setValue(min(99, etat["fait"] * 100 // etat["total"]))
+                return
+            poll.stop()
+            dlg.close()
+            if etat["erreur"] is not None or not etat["pose"]:
+                texte = str(etat["erreur"] or "archive")
+                verrou = ("WinError 32" in texte or "used by another process" in texte
+                          or isinstance(etat["erreur"], PermissionError))
+                QtWidgets.QMessageBox.warning(self, tr("maj.titre"),
+                                              tr("maj.verrou") if verrou else tr("maj.echec", erreur=texte))
+                return
+            QtWidgets.QMessageBox.information(self, tr("maj.titre"), tr("maj.redemarre"))
+            try:
+                updater.restart()
+            finally:
+                QtWidgets.QApplication.quit()
+
+        poll.timeout.connect(tick)
+        poll.start()
+        self._maj_poll = poll
+
+    # ------------------------------------------------------------------ rapports
+    def _signaler_probleme(self):
+        try:
+            import reporting
+        except Exception:
+            return
+        dlg = QtWidgets.QDialog(self)
+        dlg.setWindowTitle(tr("signal.titre"))
+        dlg.resize(560, 360)
+        lo = QtWidgets.QVBoxLayout(dlg)
+        lo.addWidget(QtWidgets.QLabel(tr("signal.invite")))
+        texte = QtWidgets.QPlainTextEdit()
+        texte.setPlaceholderText(tr("signal.exemple"))
+        lo.addWidget(texte)
+        note = QtWidgets.QLabel(tr("signal.note"))
+        note.setWordWrap(True)
+        lo.addWidget(note)
+        btns = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok
+                                          | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
+        btns.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setText(tr("signal.envoyer"))
+        btns.accepted.connect(dlg.accept)
+        btns.rejected.connect(dlg.reject)
+        lo.addWidget(btns)
+        if dlg.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+            return
+        description = texte.toPlainText().strip()
+        if not description:
+            return
+        liste = "\n".join(f"{s.identifiant or nom} · {s.version} · {'ok' if s.ok else s.code}"
+                          for nom, s in sorted(self.stations.items()))
+        accord = reporting.consentement()
+        if accord is not True:
+            reporting.definir_consentement(True)
+        rapport = reporting.envoyer("manuel", description=description + "\n\n" + liste, version=__version__)
+        if accord is not True:
+            reporting.definir_consentement(bool(accord))
+        chemin = None
+        try:
+            chemin = reporting.paquet_local(rapport, None)
+        except Exception:
+            pass
+        msg = (tr("signal.parti") if rapport.get("transmis", True) and not chemin else tr("signal.local", chemin=chemin))
+        QtWidgets.QMessageBox.information(self, tr("signal.merci"), msg)

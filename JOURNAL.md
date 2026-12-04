@@ -1,0 +1,23 @@
+# Journal de Cimes
+
+## 0.1.0 — socle (04/12/2026, non publiée)
+
+Première pose du projet : un moteur commun, une station par paquet.
+
+- **Cœur de calcul en Rust** (`crates/cimes-coeur`) : descripteur de station, relief en grille
+  quantifiée et tuiles, câbles en chaînette exacte, lignes et pose de tous les véhicules en un
+  appel, maillages et fusion, paquets de station signés (Ed25519) avec empreinte SHA-256 de
+  chaque entrée. `unsafe` interdit hors du choix du jeu d'instructions ; aucune panique sur une
+  donnée abîmée ; mêmes résultats quel que soit le nombre de fils.
+- **Outil `cimes`** : machine hôte, bancs de mesure, clés, station de démonstration, reprise des
+  67 lignes et du relief de Tignes – Val d'Isère, vérification de paquet.
+- **Liaison Godot** (`crates/cimes-godot`, godot-rust 0.5) et projet `moteur/` (Godot 4.6) :
+  relief par tuiles, un maillage pour tous les câbles, un pour tous les pylônes, un MultiMesh
+  pour tous les véhicules ; interface en français et en anglais.
+- **Lanceur** PyQt6 au standard du kit : liste des stations, vérification par le cœur avant
+  toute installation et tout lancement, relevé de la machine, style figé, deux langues à chaud,
+  rapports d'incident, mise à jour signée.
+- **Mesures** (Ryzen 5 8500G, 11 fils) : 256 tuiles de relief en 8 ms contre 75 ms sur un fil ;
+  23 829 véhicules posés en 0,2 ms ; AVX2 sans gain mesurable (retiré de la fusion, où il perdait).
+- Documents : `docs/AUDIT.md`, `docs/DECISIONS.md`, `docs/PLAN.md`, `docs/SECURITE.md`,
+  `docs/PERFORMANCES.md`.

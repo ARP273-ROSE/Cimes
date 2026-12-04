@@ -1,0 +1,13 @@
+Polices embarquées dans Cimes
+=============================
+
+Elles sont fournies avec le programme pour que l'interface garde le même
+aspect sur tous les ordinateurs, quels que soient le thème, la police ou la
+langue choisis dans le système.
+
+Source Sans 3 (Regular, Semibold, Bold)
+  © 2023 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+
+Distribuées sous la SIL Open Font License, version 1.1 :
+https://openfontlicense.org — texte et FAQ également sur http://scripts.sil.org/OFL
+(mentions relevées dans la table « name » de chaque fichier).

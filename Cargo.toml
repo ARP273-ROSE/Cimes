@@ -1,0 +1,66 @@
+[workspace]
+resolver = "3"
+members = ["crates/cimes-coeur", "crates/cimes-outils", "crates/cimes-godot"]
+# cimes-godot tire les liaisons du moteur (longues à compiler) : hors de la série par défaut.
+default-members = ["crates/cimes-coeur", "crates/cimes-outils"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+cimes-coeur = { path = "crates/cimes-coeur" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+ed25519-dalek = { version = "3", default-features = false, features = ["alloc", "zeroize"] }
+rayon = "1"
+libm = "0.2"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Tout ce qui peut faire tomber le programme sur une donnée abîmée est interdit dans le cœur.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+# Indices : libres dans le calcul (bornes établies par construction), interdits dans les
+# lecteurs de données extérieures (binaire.rs, paquet.rs : `#![deny(clippy::indexing_slicing)]`).
+indexing_slicing = "allow"
+inline_always = "allow"
+arithmetic_side_effects = "allow"
+cast_possible_truncation = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+many_single_char_names = "allow"
+similar_names = "allow"
+doc_markdown = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+overflow-checks = true
+
+[profile.banc]
+inherits = "release"
+debug = 1
+strip = "none"
+
+# Tests : dépendances optimisées (la cryptographie non optimisée rend les tests d'attaque très lents).
+[profile.dev.package."*"]
+opt-level = 2

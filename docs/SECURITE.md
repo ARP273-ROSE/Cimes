@@ -1,0 +1,57 @@
+# Sécurité
+
+## Ce qu'on protège, contre quoi
+
+| Menace | Parade |
+|---|---|
+| Paquet de station piégé ou abîmé (téléchargé) | signature Ed25519 + SHA-256 par entrée ; refus avant tout décodage |
+| Fichier conçu pour faire planter ou saturer la mémoire | tailles bornées **avant** allocation, lecteurs bornés, aucune panique |
+| Code caché dans un contenu | un paquet ne contient que des données ; pas de `.pck` téléchargé |
+| Mise à jour falsifiée | kit : archive signée, clé distincte de celle des paquets |
+| Dépendance vulnérable | `cargo audit` + `cargo deny` à chaque poussée et chaque lundi |
+| Fuite de données personnelles | test de confidentialité du kit ; rapports sans nom de machine |
+
+## Failles habituelles, langage par langage
+
+**Rust**
+- `unsafe` : interdit (`deny`) partout, sauf un module isolé (choix du jeu d'instructions).
+- Paniques (`unwrap`, `expect`, index hors bornes) : interdites par clippy ; dans les lecteurs
+  de fichiers, l'indexation directe est interdite aussi.
+- Débordement d'entier : contrôlé **même en version finale** (`overflow-checks = true`).
+- Chaîne d'approvisionnement : `Cargo.lock` versionné, `--locked`, licences et sources filtrées.
+
+**Python (lanceur)**
+- Jamais de `shell=True`, jamais d'`eval`/`pickle` ; l'outil est appelé par liste d'arguments,
+  avec délai, et un nom de fichier ne peut pas devenir une option (testé avec un fichier `--dev`).
+- Le nom du fichier installé vient de l'identifiant **validé par le cœur**, pas du nom reçu :
+  pas d'écriture hors du dossier des stations.
+- Vérification **avant** copie ; copie en fichier provisoire puis renommage.
+
+**GDScript (moteur)**
+- Aucun chargement de script ou de ressource depuis un paquet ; seules des données typées
+  passent la liaison.
+- Les erreurs du cœur reviennent par code stable, traduit ; pas de message brut affiché.
+
+## Preuves (tests)
+
+- Chaque octet d'un paquet signé, modifié un par un → refus (test Rust).
+- Manifeste hostile, fichier tronqué ou rallongé, bruit → refus sans panique.
+- Signé par une autre clé → refusé, même en mode développement.
+- Le moteur 3D lui-même refuse un paquet falsifié (tests Godot sans écran).
+- Aucune clé privée dans le dépôt (test).
+
+## Journal des failles traitées
+
+| Date | Faille | Action |
+|---|---|---|
+| 04/12/2026 | RUSTSEC-2026-0620, `curve25519-dalek` 4.1.3 (erreur de calcul, chemin AVX-512 — la machine de mesure a l'AVX-512) | passage à `ed25519-dalek` 3.0 / `curve25519-dalek` 5.1 ; paquets existants revérifiés |
+
+## Clés
+
+- Clé publique des paquets : `cles_paquets.json`. Clé privée : hors dépôt, droits 0600, à
+  sauvegarder hors de la machine ; perdue, il faut publier une nouvelle clé publique.
+
+## Reste à faire
+
+Tests à données aléatoires guidées (`cargo fuzz`) sur les lecteurs ; rotation de clé ;
+signature des binaires Windows et macOS.

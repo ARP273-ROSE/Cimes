@@ -1,0 +1,150 @@
+"""La fenêtre du lanceur, hors écran : liste, fiche, ajout d'un paquet, refus, langues."""
+import shutil
+import time
+from pathlib import Path
+
+import pytest
+
+QtWidgets = pytest.importorskip("PyQt6.QtWidgets")
+RACINE = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture(scope="module")
+def app():
+    from cimes_lanceur import i18n, style
+    i18n.definir_langue("fr")
+    a = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    style.appliquer(a)
+    return a
+
+
+def _attendre(app, condition, delai=60):
+    fin = time.monotonic() + delai
+    while not condition() and time.monotonic() < fin:
+        app.processEvents()
+        time.sleep(0.02)
+    assert condition()
+
+
+@pytest.fixture
+def fenetre(app, tmp_path, monkeypatch):
+    from cimes_lanceur import fenetre as module
+    from cimes_lanceur import i18n
+    i18n.definir_langue("fr")
+    w = module.Fenetre(tmp_path / "donnees")
+    # seules les stations du dossier de l'essai : pas celles livrées avec le dépôt
+    monkeypatch.setattr(w, "dossiers", lambda: [w.dossier_stations])
+    w.actualiser()
+    w.show()
+    yield w
+    w.close()
+
+
+def _verifiees(w) -> bool:
+    return all(s.code != "verification" for s in w.stations.values())
+
+
+def test_style_fige(app):
+    # (le style Fusion est enveloppé par la feuille de style : on contrôle police et palette)
+    assert app.font().family() == "Source Sans 3"
+    from PyQt6.QtGui import QPalette
+    assert app.palette().color(QPalette.ColorRole.Window).name().lower() == "#14202b"
+
+
+def test_ouverture_sans_station(app, fenetre):
+    _attendre(app, lambda: _verifiees(fenetre))
+    assert fenetre.liste.count() == 0
+    assert not fenetre.btn_lancer.isEnabled()
+    assert "Aucune station" in fenetre.etat.text()
+    assert not fenetre.grab().isNull()
+
+
+@pytest.mark.usefixtures("besoin_outil")
+def test_ajout_puis_fiche(app, fenetre, demo, monkeypatch, tmp_path):
+    # le nom d'origine est quelconque : le fichier installé prend l'identifiant validé
+    source = tmp_path / "téléchargement (3).cimes"
+    shutil.copyfile(demo, source)
+    assert fenetre.installer_paquet(source)
+    assert (fenetre.dossier_stations / "demo.cimes").read_bytes() == demo.read_bytes()
+    _attendre(app, lambda: fenetre.stations and _verifiees(fenetre))
+    assert fenetre.liste.count() == 1
+    assert fenetre.nom.text() == "Station de démonstration"
+    assert "Signature vérifiée" in fenetre.etat.text()
+    assert "12" in fenetre.details.text() and "513" in fenetre.details.text()
+    assert fenetre.btn_lancer.isEnabled()
+    _attendre(app, lambda: "fils" in fenetre.machine.text())
+    fenetre.grab().save(str(tmp_path / "lanceur-fr.png"))
+
+    # changement de langue à chaud : tout suit, sans redémarrage
+    fenetre._changer_langue("en")
+    assert fenetre.nom.text() == "Demo resort"
+    assert fenetre.btn_lancer.text() == "Start the resort"
+    assert "Signature verified" in fenetre.etat.text()
+    assert "threads" in fenetre.machine.text()
+    fenetre._changer_langue("fr")
+    assert fenetre.btn_lancer.text() == "Lancer la station"
+
+
+@pytest.mark.usefixtures("besoin_outil")
+def test_paquet_falsifie_jamais_installe(app, fenetre, demo, monkeypatch):
+    octets = bytearray(demo.read_bytes())
+    octets[-5000] ^= 0xFF
+    demo.write_bytes(octets)
+    vus = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *a, **k: vus.append(a[2]))
+    assert not fenetre.installer_paquet(demo)
+    assert list(fenetre.dossier_stations.glob("*")) == []
+    assert vus and "abîmé" in vus[0]
+
+
+@pytest.mark.usefixtures("besoin_outil")
+def test_paquet_refuse_depose_a_la_main(app, fenetre):
+    """Un fichier posé directement dans le dossier est montré comme refusé, et non lançable."""
+    (fenetre.dossier_stations / "intrus.cimes").write_bytes(b"pas un paquet")
+    fenetre.actualiser()
+    _attendre(app, lambda: fenetre.stations and _verifiees(fenetre))
+    assert fenetre.liste.count() == 1
+    assert "Paquet refusé" in fenetre.etat.text()
+    assert not fenetre.btn_lancer.isEnabled()
+    fenetre.lancer()
+    assert fenetre._moteur is None
+
+
+@pytest.mark.usefixtures("besoin_outil")
+def test_lancement_du_moteur(app, fenetre, demo, monkeypatch, tmp_path):
+    """Le bouton lance le moteur avec la station choisie, puis se réarme à sa fermeture."""
+    import sys
+    from cimes_lanceur import coeur
+    temoin = tmp_path / "arguments.txt"
+    faux = tmp_path / "faux_moteur.py"
+    faux.write_text("import sys, pathlib\npathlib.Path(sys.argv[1]).write_text('\\n'.join(sys.argv[2:]))\n")
+    monkeypatch.setattr(coeur, "trouver_moteur", lambda: [sys.executable, str(faux), str(temoin)])
+    assert fenetre.installer_paquet(demo)
+    _attendre(app, lambda: fenetre.stations and _verifiees(fenetre))
+    fenetre.lancer()
+    assert not fenetre.btn_lancer.isEnabled()
+    _attendre(app, lambda: fenetre._moteur is None)
+    recu = temoin.read_text().splitlines()
+    assert recu[0] == "--" and recu[1].startswith("--station=") and recu[1].endswith("demo.cimes")
+    assert recu[2] == "--langue=fr" and "--dev" not in recu
+    assert fenetre.btn_lancer.isEnabled()
+
+
+def test_moteur_absent(app, fenetre, demo, monkeypatch):
+    from cimes_lanceur import coeur
+    if coeur.trouver_outil() is None:
+        pytest.skip("outil cimes non compilé")
+    vus = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *a, **k: vus.append(a[2]))
+    monkeypatch.setattr(coeur, "trouver_moteur", lambda: None)
+    assert fenetre.installer_paquet(demo)
+    _attendre(app, lambda: fenetre.stations and _verifiees(fenetre))
+    fenetre.lancer()
+    assert vus and "moteur 3D" in vus[0]
+
+
+def test_option_check():
+    import subprocess
+    import sys
+    fait = subprocess.run([sys.executable, str(RACINE / "run.py"), "--check"], capture_output=True, text=True, timeout=120)
+    assert fait.returncode == 0 and fait.stdout.strip().endswith("OK"), fait.stderr

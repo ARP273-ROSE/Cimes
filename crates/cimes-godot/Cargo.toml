@@ -1,0 +1,18 @@
+[package]
+name = "cimes-godot"
+description = "Liaison entre le cœur de Cimes et le moteur Godot (GDExtension)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+cimes-coeur.workspace = true
+godot = "0.5"
+
+[lints]
+workspace = true

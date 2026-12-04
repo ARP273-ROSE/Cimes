@@ -1,0 +1,57 @@
+name: Contrôle continu (qualité, sécurité)
+
+# À chaque poussée, et chaque lundi : une faille publiée dans une dépendance se voit même
+# si personne ne touche au code.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # rust-toolchain.toml fige la version ; rustup l'installe au premier appel
+      - run: rustup component add clippy rustfmt
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      # sans le parallélisme (chemin du web) : mêmes résultats exigés
+      - run: cargo test -p cimes-coeur --no-default-features --locked
+      - run: cargo run --release --locked -p cimes-outils -- banc --leger
+
+  dependances:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo install --locked cargo-deny cargo-audit
+      - run: cargo deny check
+      - run: cargo audit
+
+  lanceur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+      - run: pip install -r requirements.txt pytest pillow
+      - run: cargo build --release --locked -p cimes-outils
+      - run: QT_QPA_PLATFORM=offscreen python -m pytest tests -q

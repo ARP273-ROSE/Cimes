@@ -1,0 +1,10 @@
+{
+  "commentaire": "Clés publiques Ed25519 qui signent les paquets de station. Seule source : le moteur (moteur/scripts/principal.gd) et le lanceur doivent porter les mêmes, un test le vérifie. La clé privée ne vit dans aucun dépôt.",
+  "cles": [
+    {
+      "nom": "paquets-2026-12",
+      "base64": "f2IxrRsTWgJz46yzPelOTOiPDN6wdP72AOwrUrfVh6I=",
+      "hexa": "7f6231ad1b135a0273e3acb33de94e4ce88f0cdeb074fef600ec2b52b7d587a2"
+    }
+  ]
+}

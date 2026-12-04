@@ -1,0 +1,37 @@
+# Cimes
+
+Simulateur de domaines skiables : **un moteur commun, une station par paquet**.
+
+*[English version](README.en.md)*
+
+- **Cœur de calcul en Rust** : relief, câbles, lignes, maillages ; parallèle, sans `unsafe`.
+- **Affichage par Godot 4.6**, relié au cœur par une couche mince.
+- **Lanceur** (PyQt6) en français et en anglais : il vérifie chaque station avant de la lancer.
+- **Stations** : fichiers `.cimes`, données seulement, signés.
+
+État : socle 0.1.0, non publié. Voir `docs/` (audit, décisions, plan, sécurité, performances).
+
+## Essayer depuis les sources
+
+```sh
+docker build -t cimes-rust -f outils/Dockerfile.rust outils   # chaîne Rust figée (ou rustup)
+outils/construire_moteur.sh                                    # outil + liaison Godot
+pip install -r requirements.txt
+python run.py                                                  # lanceur
+```
+
+Godot 4.6 doit être installé (`godot` dans le chemin).
+
+## Contrôles
+
+```sh
+outils/cargo.sh test --workspace
+outils/cargo.sh clippy --workspace --all-targets -- -D warnings
+outils/cargo.sh deny check && outils/cargo.sh audit
+python -m pytest tests
+```
+
+## Licence et données
+
+Code sous licence MIT. Données des stations : © les contributeurs d'OpenStreetMap (ODbL 1.0) ;
+IGN — RGE ALTI (Licence Ouverte Etalab 2.0). Police Source Sans 3 (SIL OFL 1.1).

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ciel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1B3A57"/>
+      <stop offset="100%" stop-color="#0F2233"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="96" fill="url(#ciel)"/>
+  <polygon points="264,404 392,214 492,404" fill="#2E4A63"/>
+  <polygon points="392,214 352,294 380,280 398,306 420,282 440,310" fill="#F2F6FA"/>
+  <polygon points="27,404 132,236 244,404" fill="#2E4A63"/>
+  <polygon points="132,236 96,294 120,284 138,306 156,286 176,306" fill="#F2F6FA"/>
+  <polygon points="134,404 256,150 384,404" fill="#3B5C79"/>
+  <polygon points="256,150 206,254 236,238 258,270 282,240 312,266" fill="#F2F6FA"/>
+  <path d="M16 402 L496 402 L496 400 A96 96 0 0 1 400 496 L112 496 A96 96 0 0 1 16 400 Z" fill="#3B5C79"/>
+  <path d="M20 150 Q 256 232 492 96" fill="none" stroke="#4FA3D9" stroke-width="9" stroke-linecap="round"/>
+  <line x1="318" y1="174" x2="318" y2="208" stroke="#4FA3D9" stroke-width="8" stroke-linecap="round"/>
+  <rect x="284" y="206" width="68" height="56" rx="14" fill="#E0A23A"/>
+  <rect x="294" y="216" width="48" height="20" rx="6" fill="#0F2233"/>
+</svg>

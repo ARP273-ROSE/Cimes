@@ -1,0 +1,8 @@
+# Chaîne Rust du projet, figée : mêmes outils sur le NAS et en CI.
+# Construire : docker build -t cimes-rust -f outils/Dockerfile.rust outils
+FROM rust:1.100-slim-bookworm
+RUN rustup component add clippy rustfmt \
+ && apt-get update && apt-get install -y --no-install-recommends pkg-config libssl-dev ca-certificates git \
+ && rm -rf /var/lib/apt/lists/* \
+ && cargo install --locked cargo-deny cargo-audit \
+ && rm -rf /usr/local/cargo/registry

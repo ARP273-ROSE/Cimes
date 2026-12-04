@@ -1,0 +1,14 @@
+target/
+__pycache__/
+*.pyc
+.pytest_cache/
+moteur/bin/
+moteur/.godot/
+stations/*.cimes
+!stations/demo.cimes
+*.partiel
+_donnees/
+_rapports/
+dist/
+build/
+outils/local.env
