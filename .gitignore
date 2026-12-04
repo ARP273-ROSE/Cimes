@@ -2,7 +2,11 @@ target/
 __pycache__/
 *.pyc
 .pytest_cache/
-moteur/bin/
+banc_coeur/bin/
+moteur/bin/*.so
+moteur/bin/*.dll
+moteur/bin/*.dylib
+banc_coeur/.godot/
 moteur/.godot/
 stations/*.cimes
 !stations/demo.cimes

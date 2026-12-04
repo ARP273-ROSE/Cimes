@@ -72,7 +72,7 @@ def test_option_version():
 # ----------------------------------------------------------------------------- moteur (Godot)
 def table_du_moteur() -> dict:
     """Lit la table des textes du moteur (moteur/scripts/textes.gd) sans lancer Godot."""
-    source = (RACINE / "moteur" / "scripts" / "textes.gd").read_text(encoding="utf-8")
+    source = (RACINE / "banc_coeur" / "scripts" / "textes.gd").read_text(encoding="utf-8")
     debut = source.index("const TABLE: Dictionary = {") + len("const TABLE: Dictionary = ")
     fin = source.index("\n}\n", debut) + 2
     corps = re.sub(r",(\s*[}\]])", r"\1", source[debut:fin])        # virgules finales
@@ -87,7 +87,7 @@ def test_moteur_toutes_les_cles_dans_les_deux_langues():
 
 def test_moteur_chaque_cle_utilisee_existe_et_rien_en_dur():
     table = table_du_moteur()
-    for f in sorted((RACINE / "moteur" / "scripts").glob("*.gd")):
+    for f in sorted((RACINE / "banc_coeur" / "scripts").glob("*.gd")):
         texte = f.read_text(encoding="utf-8")
         for cle in re.findall(r'\btr\("([A-Z_0-9]+)"\)', texte):
             assert cle in table, f"{f.name} : {cle}"
@@ -104,6 +104,6 @@ def test_meme_cle_publique_dans_le_moteur_et_le_lanceur():
     import base64
     for c in cles:
         assert base64.b64decode(c["base64"]).hex() == c["hexa"], c["nom"]
-    moteur = (RACINE / "moteur" / "scripts" / "principal.gd").read_text(encoding="utf-8")
+    moteur = (RACINE / "banc_coeur" / "scripts" / "principal.gd").read_text(encoding="utf-8")
     dans_le_moteur = set(re.findall(r'"([0-9a-f]{64})"', moteur))
     assert dans_le_moteur == {c["hexa"] for c in cles}

@@ -9,13 +9,13 @@ import pytest
 
 RACINE = Path(__file__).resolve().parent.parent
 GODOT = shutil.which("godot") or shutil.which("godot4")
-BIBLIOTHEQUE = list((RACINE / "moteur" / "bin").glob("*cimes_godot*"))
+BIBLIOTHEQUE = list((RACINE / "banc_coeur" / "bin").glob("*cimes_godot*"))
 
 pytestmark = pytest.mark.skipif(not GODOT or not BIBLIOTHEQUE, reason="Godot ou la liaison Rust absents")
 
 
 def banc(station: Path | None, *options: str) -> tuple[int, dict]:
-    arguments = [GODOT, "--headless", "--path", str(RACINE / "moteur"), "--", "--banc", *options]
+    arguments = [GODOT, "--headless", "--path", str(RACINE / "banc_coeur"), "--", "--banc", *options]
     if station is not None:
         arguments.append(f"--station={station}")
     fait = subprocess.run(arguments, capture_output=True, text=True, timeout=300)
