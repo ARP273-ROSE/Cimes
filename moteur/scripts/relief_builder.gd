@@ -565,11 +565,12 @@ func _decoder_ligne_lointaine(i: int) -> void:
 	var n: int = ReliefLointainDonnees.N
 	var pas: float = ReliefLointainDonnees.PAS
 	var z: float = ReliefLointainDonnees.Z_NORD + i * pas
+	var x_ouest: float = ReliefLointainDonnees.X_OUEST
+	var h_echelle: float = ReliefLointainDonnees.H_ECHELLE
 	for j in range(n):
 		var o: int = 3 * (i * n + j)
-		var x: float = ReliefLointainDonnees.X_OUEST + j * pas
-		var hh: float = float(int(_octets_loin[o]) * 256 + int(_octets_loin[o + 1])) \
-			* ReliefLointainDonnees.H_ECHELLE
+		var x: float = x_ouest + j * pas
+		var hh: float = float(int(_octets_loin[o]) * 256 + int(_octets_loin[o + 1])) * h_echelle
 		if x > ReliefDonnees.X_OUEST - pas and x < ReliefDonnees.X_EST + pas \
 				and z > ReliefDonnees.Z_NORD - pas and z < ReliefDonnees.Z_SUD + pas:
 			hh = _hauteur_bloc(x, z)

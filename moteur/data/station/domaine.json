@@ -2,7 +2,8 @@
  "notes": {
   "PALIERS": "(1768 m : le sol du LiDAR HD au départ des Boisses est à 1769 m, comme la fiche ; le palier à 1755 m, pris sur l'ancien relief, enterrait les deux gares de 14 m et dressait le P2 des Boisses à 48 m — retour d'utilisateur du 25/11/2026 : « pylône 2 TCD Boisses à 45 m, trop haut ») départs des TSD Marais et Aiguille Rouge, côte à côte (retour d'utilisateur du 19/11/2026 : « le terrassement de la gare aval de Marais recouvre le départ d'Aiguille Rouge, Marais un peu plus haut ; les deux doivent être level ») : quais à 2161,96 et 2163,39 m, palier commun à mi-hauteur",
   "RELIEF": "Emprise du relief principal dans le repère du jeu (x vers l'est, z vers le sud) ; la ligne 0 de relief_hauteurs.png est au nord. altitude = h_base + (256·R + G) × h_echelle. Relief IGN RGE ALTI, Licence Ouverte Etalab 2.0.",
-  "LIEUX_NOMMES": "Lieux nommés (OpenStreetMap) : nom, x, z, altitude affichée (0 = aucune)."
+  "LIEUX_NOMMES": "Lieux nommés (OpenStreetMap) : nom, x, z, altitude affichée (0 = aucune).",
+  "RELIEF_LOINTAIN": "Anneau de relief lointain (carré de n nœuds, maille pas, rotondité de la Terre incluse) ; ligne 0 de relief_lointain_hauteurs.png au nord. altitude = (256·R + G) × h_echelle. Terrain Tiles (SRTM / EU-DEM / GMTED), photo aérienne IGN (Licence Ouverte Etalab 2.0)."
  },
  "tables": {
   "TSF_DEBUTANTS": [
@@ -563,6 +564,13 @@
     -3076.2,
     3601
    ]
-  ]
+  ],
+  "RELIEF_LOINTAIN": {
+   "n": 221,
+   "x_ouest": -22470.0,
+   "z_nord": -20790.0,
+   "pas": 200.0,
+   "h_echelle": 0.25
+  }
  }
 }

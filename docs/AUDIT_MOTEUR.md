@@ -58,6 +58,11 @@ Reste 🟢 sans gravité : `tsd6_fresse` varie parfois d'un passage à l'autre. 
 maillages, seule la distance d'affichage de six rails de traversée diffère (250 m ou 0) selon
 l'instant où le banc les relève — un état d'affichage, pas la géométrie. L'outil re-mesure.
 
+🟡 Non expliqué : deux fois le 05/12, un passage entier a donné une empreinte différente sur une
+trentaine de télésièges à la fois (débrayables et fixes), le passage suivant étant identique à la
+référence. Pas de cause cherchée ; tant qu'elle ne l'est pas, un écart d'empreinte sur les seuls
+télésièges se re-mesure avant de conclure.
+
 ## 3. Sécurité
 
 | Surface | Constat | Verdict |

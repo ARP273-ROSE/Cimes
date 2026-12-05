@@ -13,7 +13,8 @@ Sans `--station`, le moteur lit ce même dossier (bancs).
 Relief principal et photos aériennes : aussi dans le paquet (`outils/empaqueter_station.py`). Pack HD : signé par
 bordereau (`cimes pack signer DOSSIER DOSSIER/pack_hd.cimes --station …`), vérifié par la porte.
 Emprise du relief et lieux nommés : dans les données de la station (tables RELIEF, LIEUX_NOMMES).
-Reste dans le moteur : relief lointain (`relief_lointain_donnees.gd`), sons,
+Relief lointain : idem (table RELIEF_LOINTAIN).
+Reste dans le moteur : sons,
 trois ouvrages propres au lieu (tunnel de piste, arrivée du téléski voisin, gare amont partagée),
 181 clés de sons, textes. La tension variable du câble était déjà faite à l'origine (audit corrigé).
 Attendu de l'utilisateur : sauvegarder la clé privée des paquets ; dire quand passer le dépôt en public.
@@ -50,7 +51,9 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 - [x] Emprise du relief et lieux nommés dans les données de station
 - [x] Sol de quatre lignes du glacier dépendant de la vitesse de la machine : corrigé (`docs/AUDIT_MOTEUR.md` §2), à voir à l'écran
 - [x] `tsd6_fresse` instable dans l'empreinte : état d'affichage de six rails, pas la géométrie (audit §2)
-- [ ] Sons et relief lointain vers le paquet ; ouvrages propres au lieu isolés
+- [x] Relief lointain dans les données de station
+- [ ] 🟡 Empreinte : passage isolé différent sur une trentaine de télésièges (audit §2), cause à chercher
+- [ ] Sons vers le paquet ; ouvrages propres au lieu isolés (tunnel de piste, arrivée du TKD 3000, gare du glacier)
 - [ ] Textes du moteur en deux langues
 - [ ] Deuxième station
 - [ ] Manuel PDF fr/en ; `cargo fuzz` ; signature des binaires

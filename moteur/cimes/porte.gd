@@ -68,6 +68,7 @@ func _ouvrir() -> String:
 		return "donnees_moteur"
 	# (l'emprise du relief suit les données qui viennent d'être chargées)
 	ReliefDonnees.prendre()
+	ReliefLointainDonnees.prendre()
 	ReliefFin.caler()
 	station = ouverte
 	# fichiers de la station : les petits gardés en mémoire, tous déposés dans un dossier propre à ce lancement pour
