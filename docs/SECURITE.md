@@ -56,6 +56,12 @@
 - Les lignes sont décodées sans création d'objet, puis contrôlées champ par champ.
 - Le pack haute définition (trop gros pour un paquet) n'est admis que si un bordereau signé de
   la même clé, au nom de la même station, reconnaît la taille et l'empreinte de chaque fichier.
+- Une station qui ne porte rien pour le moteur 3D est dessinée d'après le cœur : relief, lignes et
+  teinte du sol sont déduits de ce que le cœur a déjà vérifié et borné (grille de hauteurs
+  plafonnée à la taille du plus gros relief admis). Un paquet à moitié décrit n'est pas complété :
+  il est refusé (code 4).
+- Deux jeux ouverts en même temps ont chacun leur dossier de dépôt ; un dossier n'est nettoyé que
+  si son témoin n'a pas été rafraîchi depuis un jour.
 - Limite connue : entre le dépôt d'un fichier et sa lecture, un programme tournant sous le même
   compte pourrait le modifier ; ce compte peut déjà tout sur l'installation.
 

@@ -86,6 +86,12 @@ Ordre retenu, chaque pas vérifié par les bancs existants et l'empreinte :
 4. Le profil en long, les gares et la loi de marche du funiculaire passent en données ; sa
    physique rejoint la brique commune d'entraînement.
 
+**05/12, pas 3 fait, sans outil** : la porte déduit elle-même les données 3D d'une station du
+cœur seul (`moteur_cimes/porte.gd`, `_deduire_3d`). La démonstration est jouable : quatre familles
+prises de bout en bout par un banc qui ne connaît aucun nom de ligne (`banc_station.gd`).
+Téléphérique, 3S, funiculaire et funitel restent hors de portée d'une station sans réglages : ce
+sont les familles dont la description doit encore passer en données (pas 4).
+
 **05/12, pas 2 fait avant le pas 1** : le funiculaire n'est construit que si la station le déclare
 (table `FUNICULAIRE`), et le jeu tourne sans lui — une douzaine de gardes ont suffi, les chemins
 « à ski » ne dépendaient presque pas de lui. Le pas 1 (le sortir de `main.gd`) reste à faire, il
