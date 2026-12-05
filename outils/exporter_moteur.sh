@@ -17,8 +17,11 @@ mkdir -p "$ici/moteur_exporte"
 case "$systeme" in
 linux)
     preset="Linux x86_64"; sortie=cimes_3d.x86_64
-    [ -f "$ici/moteur/bin/libperce_neige.linux.template_release.x86_64.so" ] \
-        || cp "$ici/moteur/bin/libperce_neige.linux.template_debug.x86_64.so" "$ici/moteur/bin/libperce_neige.linux.template_release.x86_64.so"
+    # (la bibliothèque « publication » du module C++ est obligatoire : celle d'essai, chargée par un moteur
+    # exporté, corrompt la mémoire au démarrage)
+    docker run --rm --cap-drop ALL --security-opt no-new-privileges --user "$(stat -c %u:%g "$ici")" -e HOME=/tmp \
+        -v "$hote":/src -w /src/moteur_cpp cimes-windows scons platform=linux arch=x86_64 target=template_release -j4 >/dev/null
+    cp "$ici/moteur_cpp/bin_local/libperce_neige.linux.template_release.x86_64.so" "$ici/moteur/bin/"
     ;;
 windows)
     preset="Windows x86_64"; sortie=cimes_3d.exe
@@ -33,6 +36,9 @@ windows)
 *) echo "système inconnu : $systeme" >&2; exit 2 ;;
 esac
 rm -f "$ici/moteur_exporte/$sortie"
-godot --headless --path "$ici/moteur" --export-release "$preset" "$ici/moteur_exporte/$sortie" 2>&1 | grep -E "ERROR|WARNING: .*export|savepack" | head -20 || true
+journal=$(mktemp)
+godot --headless --path "$ici/moteur" --export-release "$preset" "$ici/moteur_exporte/$sortie" > "$journal" 2>&1 || true
+grep -E "ERROR" "$journal" | sort | uniq -c | head -20 || true
+rm -f "$journal"
 [ -s "$ici/moteur_exporte/$sortie" ] || { echo "export échoué" >&2; exit 1; }
 ls -l "$ici/moteur_exporte"

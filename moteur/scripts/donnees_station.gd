@@ -162,6 +162,10 @@ static func table(nom: String) -> Variant:
 ## (Re)charge toutes les tables depuis le fichier `chemin`. Faux s'il manque ou si une table est refusée.
 static func charger(chemin: String) -> bool:
 	var texte: String = ""
+	if not FileAccess.file_exists(chemin) and OS.has_feature("template"):
+		# (moteur exporté : il ne porte aucune station, c'est la porte qui apportera les données)
+		vider()
+		return false
 	if FileAccess.file_exists(chemin):
 		var f: FileAccess = FileAccess.open(chemin, FileAccess.READ)
 		if f != null and f.get_length() <= TAILLE_MAX:
