@@ -58,10 +58,11 @@ Reste 🟢 sans gravité : `tsd6_fresse` varie parfois d'un passage à l'autre. 
 maillages, seule la distance d'affichage de six rails de traversée diffère (250 m ou 0) selon
 l'instant où le banc les relève — un état d'affichage, pas la géométrie. L'outil re-mesure.
 
-🟡 Non expliqué : deux fois le 05/12, un passage entier a donné une empreinte différente sur une
-trentaine de télésièges à la fois (débrayables et fixes), le passage suivant étant identique à la
-référence. Pas de cause cherchée ; tant qu'elle ne l'est pas, un écart d'empreinte sur les seuls
-télésièges se re-mesure avant de conclure.
+🟢 Expliqué le 05/12 : les passages qui différaient sur une trentaine de télésièges avaient la même
+géométrie ; seule la distance d'affichage des détails (portillons, numéros, tapis) valait 90 m au
+lieu de 250 m — le réglage de qualité automatique, qui baisse quand la machine est chargée.
+L'outil d'empreinte compare désormais la géométrie strictement et signale l'état d'affichage sans
+échouer. Fresse : sept maillages de rails de traversée présents ou non selon l'instant, re-mesurés.
 
 ## 3. Sécurité
 

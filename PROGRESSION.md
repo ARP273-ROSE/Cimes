@@ -56,7 +56,7 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 - [x] Sol de quatre lignes du glacier dépendant de la vitesse de la machine : corrigé (`docs/AUDIT_MOTEUR.md` §2), à voir à l'écran
 - [x] `tsd6_fresse` instable dans l'empreinte : état d'affichage de six rails, pas la géométrie (audit §2)
 - [x] Relief lointain dans les données de station
-- [ ] 🟡 Empreinte : passage isolé différent sur une trentaine de télésièges (audit §2), cause à chercher
+- [x] Empreinte : passages différents sur les télésièges expliqués (qualité automatique), outil corrigé
 - [ ] Sons vers le paquet ; ouvrages propres au lieu isolés (tunnel de piste, arrivée du TKD 3000, gare du glacier)
 - [ ] Textes du moteur en deux langues
 - [ ] Deuxième station

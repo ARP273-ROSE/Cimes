@@ -42,24 +42,35 @@ def mesurer() -> dict:
         for texte in sortie.read_text(encoding="utf-8").splitlines():
             if " " in texte:
                 par_ligne[texte.split("/")[0].split("|")[0].split(" ")[0]].append(texte)
-    return {cle: [len(v), hashlib.sha256("\n".join(sorted(v)).encode()).hexdigest()[:16]]
+    # deux sommes par remontée : la géométrie seule (dernier champ retiré), puis tout. Le dernier champ est la
+    # distance d'affichage du maillage : un état, que le réglage de qualité automatique baisse (250 → 90 m) quand
+    # la machine est chargée, et que les rails de traversée prennent ou non selon l'instant.
+    def somme(lignes):
+        return hashlib.sha256("\n".join(sorted(lignes)).encode()).hexdigest()[:16]
+    return {cle: [len(v), somme(l.rsplit(" ", 1)[0] for l in v), somme(v)]
             for cle, v in sorted(par_ligne.items())}
 
 
 def main() -> int:
     mesure = mesurer()
-    total = sum(n for n, _ in mesure.values())
+    total = sum(v[0] for v in mesure.values())
     if "--noter" in sys.argv:
         REFERENCE.write_text(json.dumps(mesure, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(f"référence notée : {len(mesure)} groupes, {total} maillages")
         return 0
     reference = json.loads(REFERENCE.read_text(encoding="utf-8"))
-    ecarts = sorted(c for c in set(mesure) | set(reference) if mesure.get(c) != reference.get(c))
+    def geometrie(d, c):
+        return (d.get(c) or [None, None])[:2]
+    affichage = sorted(c for c in mesure if geometrie(mesure, c) == geometrie(reference, c) and mesure[c] != reference.get(c))
+    if affichage:
+        print(f"état d'affichage différent, géométrie identique ({len(affichage)} groupe(s), pas un écart) : "
+              + ", ".join(affichage[:6]) + ("…" if len(affichage) > 6 else ""))
+    ecarts = sorted(c for c in set(mesure) | set(reference) if geometrie(mesure, c) != geometrie(reference, c))
     if ecarts:
         # quelques remontées varient d'un passage à l'autre sans changement de code (ordre des fils de
         # construction) : un écart ne compte que s'il se répète
         seconde = mesurer()
-        instables = [c for c in ecarts if seconde.get(c) == reference.get(c)]
+        instables = [c for c in ecarts if geometrie(seconde, c) == geometrie(reference, c)]
         ecarts = [c for c in ecarts if c not in instables]
         if instables:
             print("instable d'un passage à l'autre (pas un écart) : " + ", ".join(instables))
