@@ -14,6 +14,10 @@ Relief principal et photos aériennes : aussi dans le paquet (`outils/empaqueter
 bordereau (`cimes pack signer DOSSIER DOSSIER/pack_hd.cimes --station …`), vérifié par la porte.
 Emprise du relief et lieux nommés : dans les données de la station (tables RELIEF, LIEUX_NOMMES).
 Relief lointain : idem (table RELIEF_LOINTAIN).
+Aussi faits le 05/12 : messages du jeu à plusieurs filtrés à l'entrée, liste blanche des matières des fichiers
+cuits, départ à ski sur le domaine (`--depart=domaine`, passé par le lanceur), course corrigée entre le fil du
+relief et l'annonce des gares du funiculaire (quatre lignes du glacier ; référence d'empreinte renotée).
+**Rien de tout cela n'a été vu à l'écran** (le NAS n'a pas de carte graphique).
 Reste dans le moteur : sons,
 trois ouvrages propres au lieu (tunnel de piste, arrivée du téléski voisin, gare amont partagée),
 181 clés de sons, textes. La tension variable du câble était déjà faite à l'origine (audit corrigé).

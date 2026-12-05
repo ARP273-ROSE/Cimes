@@ -28,5 +28,10 @@ Première pose du projet : un moteur commun, une station par paquet.
 - **Données de station hors du code** : 31 tables propres à Tignes (exceptions par appareil,
   jumelages, replats, origine, météo, tapis) lues contre un schéma strict et portées par le
   paquet signé ; outil d'empreinte des 67 remontées pour prouver qu'une reprise ne change rien.
+- **Pack haute définition signé** : bordereau détaché (`cimes pack signer`), vérifié fichier par
+  fichier à l'entrée ; refusé, le jeu tourne sans lui.
+- **Relief décrit par la station** : emprise, lieux nommés et relief lointain lus dans ses données.
+- **Jeu à plusieurs** : messages mal formés ignorés à l'entrée. **Départ** à ski sur le domaine.
+- **Corrigé** : le sol de quatre lignes du glacier dépendait de la vitesse de la machine.
 - Documents : `docs/AUDIT.md`, `docs/DECISIONS.md`, `docs/PLAN.md`, `docs/SECURITE.md`,
   `docs/PERFORMANCES.md`.
