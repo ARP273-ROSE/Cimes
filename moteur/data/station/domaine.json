@@ -321,7 +321,8 @@
      "a_frein": 0.55,
      "v_pas": 1.2,
      "d_pas": 4.0
-    }
+    },
+    "modele_gares": "fornet"
    },
    "tph_grande_motte": {
     "tension_h": 1300000.0,
@@ -346,7 +347,12 @@
      "a_frein": 0.31,
      "v_pas": 1.0,
      "d_pas": 6.0
-    }
+    },
+    "modele_gares": "grande_motte",
+    "son_ligne": "tph_gm_ligne"
+   },
+   "tcd10_boisses": {
+    "groupe_son": "boisses"
    }
   }
  }

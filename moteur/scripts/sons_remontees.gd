@@ -581,8 +581,8 @@ func _prises(lg: LigneRemontee) -> String:
 		return "3s"
 	if lg.famille == "cabine_funi":
 		return "funi"          # (avant le va-et-vient : le Funival en hérite)
-	if lg.name == "tcd10_boisses":
-		return "boisses"
+	if lg.reglage("groupe_son", "") != "":
+		return String(lg.reglage("groupe_son", ""))      # (prises de son propres à un appareil)
 	if lg.famille.begins_with("siege") and not lg.famille.begins_with("siege_fixe"):
 		return "tsd"
 	if lg.famille == "perche_debrayable":
@@ -813,7 +813,7 @@ func _a_bord_tph(delta: float, lg: LigneRemontee) -> void:
 	var tp: Telepherique = lg as Telepherique
 	var en_route: bool = tp._phase == "route"
 	# (Grande Motte : sa propre prise en ligne, sans voix ; à quai, la marche de la machine, éteinte à l'arrêt)
-	var ligne_tph: String = "tph_gm_ligne" if String(lg.name) == "tph_grande_motte" else "tph_ligne"
+	var ligne_tph: String = String(lg.reglage("son_ligne", "tph_ligne"))
 	_ambiance(delta, lg, ligne_tph if en_route else "tph_gare_marche", -2.0)
 	if not en_route:
 		return

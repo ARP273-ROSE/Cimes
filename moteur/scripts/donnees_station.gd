@@ -38,6 +38,7 @@ const SCHEMAS: Dictionary = {
 	# réglages par appareil (LigneRemontee.reglage) : tous facultatifs, le moteur a la valeur de la famille
 	"REGLAGES": ["d", "s", ["rf", {"tension_h": "f", "diametre_porteur": "f", "motrice_amont": "b", "voie_porteurs": "f",
 		"pas_galets": "f", "ea_tracteur": "f", "zeta_tracteur": "f", "places": "i",
+		"modele_gares": "s", "son_ligne": "s", "groupe_son": "s",
 		"marche": ["rf", {"pts": ["l", ["t", "f", "f"]], "a_dem": "f", "a_frein": "f", "v_pas": "f", "d_pas": "f",
 			"v_pylone": "f", "garde_apres_pylone": "b"}]}]],
 }

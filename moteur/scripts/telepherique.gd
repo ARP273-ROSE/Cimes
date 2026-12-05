@@ -39,6 +39,13 @@ func vaetvient() -> bool:
 	return true
 
 
+## Modèle des gares et des pylônes, choisi par les données de la station (réglage « modele_gares ») parmi ceux que
+## le moteur sait bâtir : "fornet" (gares Von Roll de 1973, motrice aval), "grande_motte" (gare amont sur le glacier,
+## départ accolé à une gare de funiculaire). Sans réglage : formes communes.
+func _modele_gares() -> String:
+	return String(reglage("modele_gares", ""))
+
+
 func masse_vehicule() -> float:
 	return 4500.0                       # caisse Swoboda, chariot et suspente
 
@@ -404,7 +411,7 @@ func _construire_corps() -> void:
 	for aval in [true, false]:
 		if gare_aval_existante:
 			await _gares_grande_motte(aval)
-		elif String(name) == "tph_fornet":
+		elif _modele_gares() == "fornet":
 			await _gare_fornet(aval)
 		else:
 			_gare_tph(aval)
@@ -418,7 +425,7 @@ func _construire_corps() -> void:
 		v.construit_par_la_ligne = true
 		v.famille = famille
 		v.numero = k + 1
-		if String(name) == "tph_fornet":
+		if _modele_gares() == "fornet":
 			v.style_tph = "fornet"
 		v.cote_tph = signf(_x_brin(k == 0))           # fût de la suspente vers l'extérieur de la ligne
 		_enfant(v)
@@ -999,7 +1006,7 @@ func _portillons_quai() -> void:
 				for sp in [-1.0, 1.0]:          # (portes des deux côtés de la cabine)
 					var xg: float = xv + sp * (TphGrandeMotte.DEMI_BAIE + TphGrandeMotte.RETRAIT_BARRIERE + 0.08)   # (côté quai de la barrière fixe)
 					segs.append([Vector3(xg, y_q, z_c - TphGrandeMotte.DEMI_PORTE), Vector3(xg, y_q, z_c + TphGrandeMotte.DEMI_PORTE)])
-			elif String(name) == "tph_fornet":
+			elif _modele_gares() == "fornet":
 				# Fornet : portillon coulissant devant la porte, comme à la Grande Motte
 				var z_cf: float = (D_QUAI) if aval else (-L - D_QUAI)
 				for spf in [-1.0, 1.0]:
@@ -1028,7 +1035,7 @@ func _portillons_quai() -> void:
 					cs.position = (a + b) * 0.5 + Vector3(0, (h + 0.6) * 0.5, 0)
 					corps.add_child(cs)
 					formes.append(cs)
-			_portillons_tph.append([montee, aval, formes, vis, -1.0, gare_aval_existante or String(name) == "tph_fornet"])
+			_portillons_tph.append([montee, aval, formes, vis, -1.0, gare_aval_existante or _modele_gares() == "fornet"])
 
 
 ## Portillons de la voie de la cabine i. Grande Motte : ils coulissent avec les portes de la cabine (`porte`,
@@ -1077,7 +1084,7 @@ const PAS_LEST: float = 0.5
 
 func _poser_lest() -> void:
 	_lest.clear()
-	if String(name) != "tph_fornet":
+	if _modele_gares() != "fornet":
 		return
 	for montee in [true, false]:
 		var mi: MeshInstance3D = MeshInstance3D.new()
@@ -1218,7 +1225,7 @@ func _cables_tph() -> void:
 	var c: Node3D = Node3D.new()
 	c.name = "Cable"
 	_enfant(c)
-	var fornet: bool = String(name) == "tph_fornet"
+	var fornet: bool = _modele_gares() == "fornet"
 	_mat_cable = RemonteeKit.materiau_cable_tracteur(30.0 if fornet else 40.0)
 	_mat_porteurs = RemonteeKit.materiau_cable_tracteur(44.0 if fornet else 50.0)
 	_mat_porteurs.set_shader_parameter("lisse", true)
@@ -1283,7 +1290,7 @@ func _renvoi_tracteur(tra: PackedVector3Array, x0: float) -> PackedVector3Array:
 		for k in range(9):
 			var a: float = PI * 0.5 * (1.0 - float(k) / 8.0)
 			b.append(Vector3(x0, yc + r * sin(a), -(dc + sens * r * cos(a))))
-		if not aval and String(name) == "tph_grande_motte":
+		if not aval and _modele_gares() == "grande_motte":
 			# gare amont : roue de tête au bout du support, descente presque d'aplomb le long de la tour jusqu'à la roue
 			# du bas, demi-tour en travers vers l'autre voie (renvoi_gm, photos de l'utilisateur du 01/12/2026)
 			b = renvoi_gm(x0)["pts"]
@@ -1557,7 +1564,7 @@ const R_RENVOI_TPH: float = 0.30
 
 ## Du nez de gare au fond des rails des sabots.
 func _lq_tph(aval: bool) -> float:
-	if String(name) == "tph_grande_motte":
+	if _modele_gares() == "grande_motte":
 		return (TphGrandeMotte.Z_NEZ - 0.6) if aval else (TphGrandeMotte.L_BAIE + 1.0)
 	return 2.0 * D_QUAI + 2.0
 
@@ -1629,7 +1636,7 @@ func _sabots_tph(g: Node3D, aval: bool, y0: float, z_g: float, lq: float, m_pout
 			RemonteeKit.boite_en(g, Vector3(4.85, 0.50, 0.50), Vector3(x0, y_t, z), m_poutre)
 		# poulie de renvoi du tracteur au fond du quai, derrière le chariot à quai : le tracteur arrive dessus et
 		# plonge sous le quai (_cables_tph), elle est à sa hauteur (elle était au niveau du quai, sous lui)
-		if galet and not (not aval and String(name) == "tph_grande_motte"):
+		if galet and not (not aval and _modele_gares() == "grande_motte"):
 			var yr2: float = float(y_rail.call(-lq, montee))
 			RemonteeKit.galet(g, Vector3(x0, yr2 - Y_TRACTEUR_TPH - 0.02 - R_RENVOI_TPH, float(z_loc.call(-(lq + R_RENVOI_TPH)))), R_RENVOI_TPH)
 		await _pause("téléphérique : sabots")
@@ -1829,7 +1836,7 @@ func _collisions_tph() -> void:
 		if gare_aval_existante:
 			_collisions_grande_motte(corps, aval)
 			continue
-		if String(name) == "tph_fornet":
+		if _modele_gares() == "fornet":
 			var PQ: Dictionary = _plan_quai_fornet(aval)
 			for r in PQ["dalles"]:
 				var rc: Rect2 = r
