@@ -722,6 +722,7 @@ func a_terre() -> bool:
 # --- entrées -----------------------------------------------------------------------
 
 var _retour_fenetre_ms: int = -100000
+var _glisser_vue: bool = false
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
@@ -736,6 +737,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if event is InputEventMouse and (doigts > 0 or Time.get_ticks_msec() / 1000.0 - tactile_t < 0.6):
+		return
+	# (premier déplacement d'un glisser : ignoré — il peut porter un saut du curseur fait bouton levé, et la vue
+	# plongeait à la verticale sur un glisser horizontal ; essais à l'écran du 05/12/2026)
+	if event is InputEventMouse and (event.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT)) == 0:
+		_glisser_vue = false
+	elif event is InputEventMouseMotion and not _glisser_vue:
+		_glisser_vue = true
 		return
 	if event is InputEventMouseMotion and (event.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT)) != 0:
 		# (fenêtre revenue au premier plan : le premier déplacement peut porter tout le chemin du curseur fait
