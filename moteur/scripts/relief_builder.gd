@@ -522,6 +522,13 @@ func _preparer(fin_us: int) -> void:
 			if _k >= nz + ReliefLointainDonnees.N:
 				var seules: bool = ReliefFin.normales_voulues(_cran_depart)
 				var h0: PackedFloat32Array = _h.duplicate() if ReliefFin.voulu(_cran_depart) or seules else PackedFloat32Array()
+				# (les gares du funiculaire s'annoncent au fil principal après le départ de ce fil : sans les attendre,
+				# le déblai des gares voisines — sauté à moins de 30 m d'elles, _creuser_gare — était fait ou non
+				# selon la vitesse de la machine, 2,3 m d'écart à l'arrivée de la Vanoise ; audit du 05/12/2026)
+				if OS.get_thread_caller_id() != OS.get_main_thread_id():
+					var attente: int = Time.get_ticks_msec() + 20000
+					while not amenagements_poses and Time.get_ticks_msec() < attente:
+						OS.delay_msec(2)
 				_creuser_gares()
 				if seules:
 					var rn: ReliefFin = ReliefFin.new()
