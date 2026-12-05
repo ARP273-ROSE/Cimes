@@ -714,9 +714,10 @@ func _build_meteo() -> void:
 	_bandeau.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bandeau.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bandeau.add_theme_font_size_override("font_size", 13)
-	_bandeau.add_theme_color_override("font_color", Color(1, 1, 1, 0.92))
-	_bandeau.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	_bandeau.add_theme_constant_override("outline_size", 4)
+	# (blanc franc, contour noir épais : lisible aussi de jour sur la neige — retour d'essai du 05/12/2026)
+	_bandeau.add_theme_color_override("font_color", Color(1, 1, 1, 1))
+	_bandeau.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
+	_bandeau.add_theme_constant_override("outline_size", 6)
 	cl.add_child(_bandeau)
 	_bandeau.text = Meteo.bandeau()
 
@@ -741,6 +742,8 @@ func _boutons_et_panneaux() -> Array:
 		var n: Node = pile.pop_back()
 		for e in n.get_children(true):       # (enfants internes compris, comme find_children)
 			if e is Node3D and e != self:      # (la scène elle-même est un objet 3D : ses calques d'interface sont dessous)
+				continue
+			if e is Window:                    # (infobulles, menus déroulants : ils passent, le bandeau ne bouge pas pour eux)
 				continue
 			if e is BaseButton or e is PanelContainer or e is Panel:
 				trouves.append(e)
