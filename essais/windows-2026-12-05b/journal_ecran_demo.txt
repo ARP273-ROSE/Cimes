@@ -1,0 +1,112 @@
+Initialize godot-rust (API v4.6.stable.official, runtime v4.6.3.stable.official, safeguards balanced)
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5070 Ti
+
+CIMES_PORTE {"donnees_3d_deduites":true,"fils":23,"lignes":12,"lignes_3d":12,"moteur_3d":true,"ok":true,"signe":true,"station":"demo"}
+[PerceNeige3D] Build starting…
+[Relief] maille 25 m, orthophoto 4096 px, 80 tuiles, préparation en parallèle
+[Relief] relief de la station : lancé en 4 ms
+[Announcements] 66 fichiers MP3 chargés (langue=fr)
+[ExploitationLog] Pas de log existant — démarrage vide
+[Scenario] depart gare basse, rame 1, mode normal
+[PerceNeige3D] Ready.
+[Relief] gares de plain-pied : 18 gares, 18 pièces (0 groupées)
+[Relief] pièces fines : 19, 163 ms en tout, pire tranche 6.5 ms
+[Relief] traces damées des TKD : 3 maillages, 47 tronçons, 10836 sommets, 24 ms en tout, pire tranche 10.3 ms
+[Relief] prêt
+[Courses] 
+[Domaine] 0 jalons, 0 panneaux, 0 fantômes
+[Collisions] 0 triangles de décor, 127 ms
+[Remontees] 12 lignes posées
+[Skieur] décor prêt en 896 ms
+[Skieur] entrée : 0 ms de script
+[Nuit] préchauffe des nuanceurs de nuit : 13 pièces
+[Câbles] tsd6_demo_000 P3 descente : S → C (+1.4°)
+[NoyauRemontee] module C++ actif (première ligne : tsd6_demo_000)
+[Câbles] tk_demo_003 P10 montee : S → C (+1.0°)
+[Câbles] tsf4_demo_006 P5 descente : S → C (+1.0°)
+[Câbles] tsf4_demo_006 P6 montee : S → C (+1.4°)
+[Câbles] tsf4_demo_006 P6 descente : S → C (+3.3°)
+[Câbles] tsf4_demo_006 P7 montee : S → C (+3.0°)
+[Câbles] tsf4_demo_006 P7 descente : S → C (+4.9°)
+[Câbles] tsf4_demo_006 P8 descente : S → C (+1.4°)
+[AutoOp] Mode auto-exploitation ACTIVÉ (heure creuse, 10,3 m/s)
+[Perf] cran 0/7 — tout (profil de départ) ; MSAA ×4 ; rendu 100 %
+[Perf] machine : AMD Ryzen 9 5900X 12-Core Processor, 24 cœurs, 68.6 Go — NVIDIA GeForce RTX 5070 Ti (dedie) — forward_plus / vulkan — écran 3840x2160 @ 60 Hz → mode auto
+[Relevé] enregistrement 60 s…
+[Pic] t=0.72 image 25.5 ; scripts 10.4, physique 0.2, après 14.9 ; main 8.8, ligne_remontee 0.7, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=1.73 image 25.6 ; scripts 10.7, physique 0.2, après 14.7 ; main 9.3, ligne_remontee 0.5, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=2.75 image 25.7 ; scripts 10.9, physique 0.2, après 14.7 ; main 9.4, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=3.77 image 26.1 ; scripts 11.1, physique 0.2, après 14.7 ; main 9.4, ligne_remontee 0.8, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=4.78 image 26.6 ; scripts 11.4, physique 0.1, après 15.0 ; main 9.8, ligne_remontee 0.6, skieurs_pistes 0.4, sons_remontees 0.3 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=5.80 image 26.8 ; scripts 11.7, physique 0.2, après 15.0 ; main 10.1, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=6.82 image 27.0 ; scripts 12.1, physique 0.1, après 14.9 ; main 10.6, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=7.83 image 25.8 ; scripts 11.0, physique 0.1, après 14.7 ; main 9.4, ligne_remontee 0.8, skieurs_pistes 0.3, remontees_domaine 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=8.85 image 26.5 ; scripts 11.4, physique 0.2, après 14.9 ; main 10.0, ligne_remontee 0.5, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=9.87 image 26.3 ; scripts 11.6, physique 0.2, après 14.6 ; main 10.1, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=11.90 image 26.4 ; scripts 11.3, physique 0.2, après 14.9 ; main 9.9, ligne_remontee 0.5, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=12.92 image 26.1 ; scripts 11.5, physique 0.1, après 14.4 ; main 10.1, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=13.93 image 26.1 ; scripts 11.0, physique 0.1, après 15.0 ; main 9.4, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=14.95 image 25.9 ; scripts 10.7, physique 0.2, après 14.9 ; main 9.1, ligne_remontee 0.8, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=15.97 image 26.4 ; scripts 11.4, physique 0.1, après 14.8 ; main 9.9, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=16.98 image 26.6 ; scripts 11.5, physique 0.1, après 15.0 ; main 9.8, ligne_remontee 0.7, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=18.00 image 25.5 ; scripts 10.5, physique 0.2, après 14.9 ; main 8.8, ligne_remontee 0.7, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=19.02 image 25.8 ; scripts 10.7, physique 0.2, après 14.9 ; main 9.1, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=21.05 image 25.1 ; scripts 10.3, physique 0.2, après 14.6 ; main 8.8, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=22.07 image 25.7 ; scripts 11.2, physique 0.1, après 14.4 ; main 9.7, ligne_remontee 0.7, skieurs_pistes 0.3, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=23.08 image 25.3 ; scripts 10.4, physique 0.2, après 14.7 ; main 8.9, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=24.10 image 25.7 ; scripts 10.7, physique 0.2, après 14.8 ; main 8.9, ligne_remontee 0.6, skieurs_pistes 0.4, sons_remontees 0.3 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=26.13 image 26.1 ; scripts 11.2, physique 0.2, après 14.8 ; main 9.8, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=27.15 image 26.1 ; scripts 11.3, physique 0.1, après 14.6 ; main 9.9, ligne_remontee 0.5, skieurs_pistes 0.3, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=28.17 image 26.1 ; scripts 11.5, physique 0.2, après 14.5 ; main 10.1, ligne_remontee 0.5, skieurs_pistes 0.3, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=29.19 image 25.7 ; scripts 11.3, physique 0.1, après 14.2 ; main 9.8, ligne_remontee 0.8, skieurs_pistes 0.3, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=30.20 image 25.1 ; scripts 10.2, physique 0.1, après 14.8 ; main 8.8, ligne_remontee 0.6, skieurs_pistes 0.3, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=31.22 image 25.1 ; scripts 10.6, physique 0.1, après 14.4 ; main 9.1, ligne_remontee 0.5, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=33.25 image 25.7 ; scripts 11.3, physique 0.2, après 14.2 ; main 9.9, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=34.27 image 25.3 ; scripts 10.1, physique 0.2, après 15.0 ; main 8.7, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=35.28 image 25.5 ; scripts 10.6, physique 0.2, après 14.7 ; main 9.1, ligne_remontee 0.7, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=36.30 image 25.2 ; scripts 10.3, physique 0.1, après 14.8 ; main 8.8, ligne_remontee 0.7, skieurs_pistes 0.3, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=37.32 image 26.3 ; scripts 10.7, physique 0.2, après 15.4 ; main 9.4, ligne_remontee 0.5, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=38.33 image 25.1 ; scripts 10.2, physique 0.2, après 14.7 ; main 9.0, ligne_remontee 0.5, skieurs_pistes 0.3, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=39.35 image 25.6 ; scripts 10.7, physique 0.1, après 14.7 ; main 9.1, ligne_remontee 0.7, skieurs_pistes 0.4, remontees_domaine 0.2 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=40.37 image 25.7 ; scripts 10.5, physique 0.1, après 15.0 ; main 9.2, ligne_remontee 0.5, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=41.39 image 25.3 ; scripts 10.3, physique 0.2, après 14.8 ; main 9.0, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=42.40 image 25.3 ; scripts 10.3, physique 0.2, après 14.9 ; main 9.0, ligne_remontee 0.5, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=43.42 image 25.9 ; scripts 10.9, physique 0.2, après 14.9 ; main 9.1, ligne_remontee 0.8, skieurs_pistes 0.3, sons_remontees 0.3 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=44.44 image 25.4 ; scripts 10.2, physique 0.2, après 15.0 ; main 8.9, ligne_remontee 0.6, skieurs_pistes 0.3, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=45.45 image 25.3 ; scripts 10.3, physique 0.2, après 14.9 ; main 9.0, ligne_remontee 0.5, skieurs_pistes 0.3, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=46.47 image 25.0 ; scripts 10.3, physique 0.2, après 14.5 ; main 8.8, ligne_remontee 0.7, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=47.49 image 25.6 ; scripts 10.6, physique 0.2, après 14.9 ; main 9.1, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=49.52 image 25.0 ; scripts 10.1, physique 0.2, après 14.8 ; main 8.8, ligne_remontee 0.5, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=50.54 image 26.0 ; scripts 10.8, physique 0.2, après 15.1 ; main 9.0, ligne_remontee 0.8, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=51.55 image 26.9 ; scripts 11.8, physique 0.2, après 14.9 ; main 10.4, ligne_remontee 0.5, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=52.57 image 25.8 ; scripts 11.0, physique 0.1, après 14.7 ; main 9.4, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=53.59 image 25.3 ; scripts 10.9, physique 0.2, après 14.2 ; main 9.4, ligne_remontee 0.7, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=54.60 image 26.0 ; scripts 11.1, physique 0.2, après 14.8 ; main 9.6, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=55.62 image 26.7 ; scripts 11.5, physique 0.2, après 14.9 ; main 10.2, ligne_remontee 0.5, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=56.64 image 26.3 ; scripts 11.7, physique 0.2, après 14.3 ; main 10.3, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=57.65 image 25.3 ; scripts 10.8, physique 0.2, après 14.3 ; main 9.2, ligne_remontee 0.8, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=58.67 image 27.3 ; scripts 13.0, physique 0.2, après 14.1 ; main 11.3, ligne_remontee 0.7, skieurs_pistes 0.5, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Pic] t=59.69 image 25.9 ; scripts 11.0, physique 0.2, après 14.6 ; main 9.5, ligne_remontee 0.6, skieurs_pistes 0.4, skieur_joueur 0.1 ; étape fin (portillons, collisions fixes, fosses) ; physique : 1 actifs, 5 paires
+[Relevé] Relevé de fluidité — AMD Ryzen 9 5900X 12-Core Processor, 24 cœurs, 68.6 Go — NVIDIA GeForce RTX 5070 Ti (dedie) — forward_plus / vulkan — écran 3840x2160 @ 60 Hz → mode auto — 3600 images en 60.0 s
+[Relevé] cran 0/7 — tout
+[Relevé] décor : relief fin non (tuiles à 25 m) ; pack HD non ; rendu 3D 100 % ; écran très défini : résolution avant les effets
+[Relevé] noyau C++ des remontées : oui
+[Relevé]   image      moy  16.67 · médiane  16.66 · p95  17.33 · p99  25.58 · max   27.3 ms
+[Relevé]   principal  moy   2.08 · médiane   1.90 · p95   2.44 · p99  10.86 · max   13.2 ms
+[Relevé]   rendu      moy   1.06 · médiane   1.06 · p95   1.27 · p99   1.37 · max    1.9 ms
+[Relevé]   gpu        moy   0.85 · médiane   0.88 · p95   1.00 · p99   1.01 · max    1.1 ms
+[Relevé]   appels de dessin : médiane 1306 · max 1345 ; objets : médiane 3682 · max 3784
+[Relevé]   moteur : physique 0.17 ms par image · objets physiques actifs 1, paires 5 · sons qui jouent 3.7 (sur 47) · nœuds 15631
+[Relevé]   par système (ms par image, fil principal) :
+[Relevé]     ligne_remontee               0.54
+[Relevé]     main                         0.54
+[Relevé]     skieurs_pistes               0.36
+[Relevé]     skieur_joueur                0.11
+[Relevé]     sons_remontees               0.09
+[Relevé]     remontees_domaine            0.07
+[Relevé]     (reste)                     14.84   (physique, rendu, moteur : image moyenne − scripts)
+[Relevé] fichiers : <dossier>/AppData/Roaming/Godot/app_userdata/Cimes/releve_perf_20261205_122045.csv
+[Relevé] envoi au NAS : fait (200)
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+   at: cleanup (core/object/object.cpp:2663)
