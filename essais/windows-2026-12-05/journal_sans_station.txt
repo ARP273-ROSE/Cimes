@@ -1,0 +1,24 @@
+Initialize godot-rust (API v4.6.stable.official, runtime v4.6.3.stable.official, safeguards balanced)
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+CIMES_PORTE {"code":"aucune_station","ok":false}
+[PerceNeige3D] Build starting…
+[Relief] maille 25 m, orthophoto 4096 px, 17 tuiles, préparation en parallèle
+[Relief] relief de la station : lancé en 7 ms
+[Announcements] 66 fichiers MP3 chargés (langue=fr)
+[ExploitationLog] Pas de log existant — démarrage vide
+[PerceNeige3D] Ready.
+ERROR: Cimes : station refusée (aucune_station)
+   at: push_error (core/variant/variant_utility.cpp:1024)
+[Perf] cran 1/7 — sans éclairage indirect (profil de départ) ; MSAA ×4 ; rendu 100 %
+[Perf] machine : AMD Ryzen 9 5900X 12-Core Processor, 24 cœurs, 68.6 Go —  (inconnu) — forward_plus / vulkan — écran 0x0 @ 60 Hz → mode auto
+ERROR: No loader found for resource: res://textures/relief_hauteurs.png (expected type: unknown)
+   at: _load (core/io/resource_loader.cpp:358)
+ERROR: No loader found for resource: res://textures/relief_lointain_hauteurs.png (expected type: unknown)
+   at: _load (core/io/resource_loader.cpp:358)
+ERROR: Remontées : lignes.bin absent de la station
+   at: push_error (core/variant/variant_utility.cpp:1024)
+ERROR: No loader found for resource: res://textures/relief_ortho.jpg (expected type: unknown)
+   at: _load (core/io/resource_loader.cpp:358)
+ERROR: No loader found for resource: res://textures/relief_lointain.jpg (expected type: unknown)
+   at: _load (core/io/resource_loader.cpp:358)

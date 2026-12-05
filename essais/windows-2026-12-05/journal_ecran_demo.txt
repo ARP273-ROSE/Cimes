@@ -1,0 +1,35 @@
+Initialize godot-rust (API v4.6.stable.official, runtime v4.6.3.stable.official, safeguards balanced)
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5070 Ti
+
+CIMES_PORTE {"donnees_3d_deduites":true,"fils":23,"lignes":12,"lignes_3d":12,"moteur_3d":true,"ok":true,"signe":true,"station":"demo"}
+[PerceNeige3D] Build starting…
+[Relief] maille 25 m, orthophoto 4096 px, 80 tuiles, préparation en parallèle
+[Relief] relief de la station : lancé en 4 ms
+[Announcements] 66 fichiers MP3 chargés (langue=fr)
+[ExploitationLog] Pas de log existant — démarrage vide
+[PerceNeige3D] Ready.
+[Relief] gares de plain-pied : 18 gares, 18 pièces (0 groupées)
+[Relief] pièces fines : 19, 161 ms en tout, pire tranche 6.5 ms
+[Relief] traces damées des TKD : 3 maillages, 47 tronçons, 10836 sommets, 23 ms en tout, pire tranche 9.8 ms
+[Relief] prêt
+[Courses] 
+[Domaine] 0 jalons, 0 panneaux, 0 fantômes
+[Collisions] 0 triangles de décor, 127 ms
+[Remontees] 12 lignes posées
+[Skieur] décor prêt en 878 ms
+[Skieur] entrée : 0 ms de script
+[Nuit] préchauffe des nuanceurs de nuit : 13 pièces
+[Câbles] tsd6_demo_000 P3 descente : S → C (+1.4°)
+[NoyauRemontee] module C++ actif (première ligne : tsd6_demo_000)
+[Câbles] tk_demo_003 P10 montee : S → C (+1.0°)
+[Câbles] tsf4_demo_006 P5 descente : S → C (+1.0°)
+[Câbles] tsf4_demo_006 P6 montee : S → C (+1.4°)
+[Câbles] tsf4_demo_006 P6 descente : S → C (+3.3°)
+[Câbles] tsf4_demo_006 P7 montee : S → C (+3.0°)
+[Câbles] tsf4_demo_006 P7 descente : S → C (+4.9°)
+[Câbles] tsf4_demo_006 P8 descente : S → C (+1.4°)
+[Perf] cran 0/7 — tout (profil de départ) ; MSAA ×4 ; rendu 100 %
+[Perf] machine : AMD Ryzen 9 5900X 12-Core Processor, 24 cœurs, 68.6 Go — NVIDIA GeForce RTX 5070 Ti (dedie) — forward_plus / vulkan — écran 3840x2160 @ 60 Hz → mode auto
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+   at: cleanup (core/object/object.cpp:2663)
