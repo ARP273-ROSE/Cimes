@@ -23,7 +23,8 @@ def porte(*options: str) -> tuple[int, dict]:
 
 def test_station_authentique(demo):
     code, verdict = porte(f"--station={demo}")
-    assert code == 0 and verdict == {"ok": True, "station": "demo", "signe": True, "lignes": 12, "fils": verdict["fils"]}
+    assert code == 0 and verdict == {"ok": True, "station": "demo", "signe": True, "lignes": 12, "fils": verdict["fils"],
+                                     "moteur_3d": False}
 
 
 def test_station_falsifiee(demo):
@@ -93,6 +94,17 @@ def test_pack_haute_definition_signe_ou_ecarte(tmp_path):
     assert code == 0 and verdict["ok"] is True and verdict["pack_hd"] == {"ok": False, "code": "empreinte", "ms": verdict["pack_hd"]["ms"]}
     # bordereau non signé refusé hors du mode développement
     assert porte(f"--station={station}", f"--pack-hd={pack}")[1] == {"ok": False, "code": "non_signe"}
+
+
+def test_station_sans_donnees_3d_refusee_proprement(demo):
+    """Une station authentique faite pour le cœur seul passe la porte, mais le jeu ne se lance pas dessus : il
+    sort avec le code 4 et dit ce qui manque, sans erreur de script."""
+    code, verdict = porte(f"--station={demo}")
+    assert code == 0 and verdict["ok"] is True and verdict["moteur_3d"] is False
+    fait = subprocess.run([GODOT, "--headless", "--path", str(MOTEUR), "--", f"--station={demo}", "--depart=domaine"],
+                          capture_output=True, text=True, timeout=300)
+    assert fait.returncode == 4
+    assert '"code":"station_sans_3d"' in fait.stdout and "SCRIPT ERROR" not in fait.stdout + fait.stderr
 
 
 def test_copie_posee_identique_a_la_source():

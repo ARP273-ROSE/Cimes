@@ -143,6 +143,8 @@ TEXTES: dict[str, dict[str, str]] = {
     "erreur.moteur_echec": {"fr": "Le moteur 3D n'a pas pu démarrer.", "en": "The 3D engine could not start."},
     "etat.moteur_lance": {"fr": "Moteur 3D lancé : {nom}", "en": "3D engine started: {nom}"},
     "etat.moteur_fini": {"fr": "Moteur 3D fermé.", "en": "3D engine closed."},
+    "erreur.station_sans_3d": {"fr": "Cette station est authentique, mais son paquet ne contient pas encore les données du moteur 3D (relief et remontées en trois dimensions). Elle ne peut pas être lancée.",
+                               "en": "This resort is genuine, but its package does not yet contain the 3D engine data (terrain and lifts in three dimensions). It cannot be started."},
     "etat.moteur_plante": {"fr": "Le moteur 3D s'est arrêté sur une erreur (code {code}).",
                            "en": "The 3D engine stopped on an error (code {code})."},
     # ------------------------------------------------------------------ menus

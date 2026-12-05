@@ -177,6 +177,14 @@ var speed_cmd_rate: float = 0.4    # variation par seconde du setpoint
 
 
 func _ready() -> void:
+	# station authentique mais sans les données du moteur 3D (relief en image, lignes à son format) : on ne lance pas
+	# un jeu à moitié décrit, le lanceur l'explique (code 4)
+	var porte: Node = get_tree().root.get_node_or_null("CimesPorte")
+	if porte != null and porte.station != null and not (porte.manques_3d as PackedStringArray).is_empty():
+		print("CIMES_MOTEUR ", JSON.stringify({"ok": false, "code": "station_sans_3d", "manques": Array(porte.manques_3d)}))
+		set_process(false)
+		get_tree().quit(4)
+		return
 	LigneRemontee.fermeture = false      # (une scène relancée dans le même processus)
 	# tous les textes en 3D en police VECTORIELLE (PolicesJeu, MSDF) : ceux
 	# déjà là et tous ceux créés ensuite (09/10/2026)

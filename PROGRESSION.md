@@ -32,7 +32,7 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 | Indicateur | Valeur |
 |---|---|
 | Tests Rust | 62 verts (avec et sans parallélisme) ; clippy, fmt, deny, audit verts |
-| Tests Python | 68 verts (porte du moteur comprise) |
+| Tests Python | 69 verts (porte du moteur comprise) |
 | Stations | démonstration (12 lignes, versionnée) ; Tignes – Val d'Isère (67 lignes, locale) |
 | Mesures | voir `docs/PERFORMANCES.md` |
 
@@ -44,6 +44,8 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 - [ ] Construction Windows / macOS / Linux : workflow `binaires.yml` ÉCRIT, **jamais lancé** (à la demande seulement, coût en minutes : décision de l'utilisateur). Export Godot : pas commencé
 - [x] Contrôle continu rendu sobre le 05/12 : Linux seul à chaque poussée, Windows et macOS le lundi et à la demande (23 passages complets avaient tourné en deux jours, macOS compté ×10 sur dépôt privé)
 - [ ] 🟡 `tests/test_fenetre.py::test_option_check` a planté une fois sur 23 en contrôle continu (code −11, erreur de segmentation de `run.py --check` sans écran) : non reproduit, cause non cherchée
+- [x] Station sans données 3D (la démonstration) : passe la porte, mais le jeu refuse de se lancer (code 4) et le lanceur l'explique ; avant, il partait en erreurs de script
+- [ ] **Deuxième station jouable** : il manque (1) un outil qui fabrique les données 3D d'une station à partir du cœur (relief en image, lignes au format du moteur) et (2) un `main.gd` qui ne construit plus d'office le funiculaire de Tignes
 - [ ] Essai web / iPad du module Rust
 - [ ] Détail du relief selon la distance, chargement en fond
 - [ ] Hauteurs de pylônes mesurées (123 sur 723 par défaut à Tignes, ESTIMÉ), tension par brin

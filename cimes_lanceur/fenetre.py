@@ -24,6 +24,9 @@ def _html(t: str) -> str:
     return (t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
 
 
+# Code de sortie du moteur 3D quand la station, authentique, ne porte pas ses données (moteur/scripts/main.gd).
+CODE_STATION_SANS_3D = 4
+
 class Fenetre(QtWidgets.QMainWindow):
     """Fenêtre principale du lanceur."""
 
@@ -397,6 +400,12 @@ class Fenetre(QtWidgets.QMainWindow):
     def _moteur_fini(self, code: int, etat):
         normal = etat == QtCore.QProcess.ExitStatus.NormalExit and code == 0
         self._moteur = None
+        if etat == QtCore.QProcess.ExitStatus.NormalExit and code == CODE_STATION_SANS_3D:
+            # refus voulu du moteur, pas un plantage : on l'explique, sans rapport d'incident
+            self.statusBar().showMessage(tr("etat.moteur_fini"), 10000)
+            self._afficher_fiche()
+            QtWidgets.QMessageBox.information(self, "Cimes", tr("erreur.station_sans_3d"))
+            return
         self.statusBar().showMessage(tr("etat.moteur_fini") if normal else tr("etat.moteur_plante", code=code), 10000)
         if not normal:
             try:

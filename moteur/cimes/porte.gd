@@ -19,6 +19,10 @@ const MEMOIRE_MAX: int = 2 * 1024 * 1024
 var station: Object = null
 var profil: Dictionary = {}
 var code_refus: String = ""
+## Ce que le moteur 3D exige d'une station pour la dessiner. Une station qui passe la porte sans cela est
+## authentique, mais faite pour le cœur seul : le jeu ne se lance pas dessus (code 4), voir manques_3d.
+const ENTREES_3D: PackedStringArray = ["domaine.json", "lignes.bin", "relief_hauteurs.png", "relief_lointain_hauteurs.png"]
+var manques_3d: PackedStringArray = PackedStringArray()
 ## Verdict du pack haute définition ({} s'il n'y en a pas) : ok, code, durée de la vérification (ms).
 var pack_hd: Dictionary = {}
 var _verdict: Dictionary = {}
@@ -101,6 +105,9 @@ func _ouvrir() -> String:
 		if not code_pack.is_empty():
 			DonneesStation.pack_hd_refuse = true
 			push_error("Cimes : pack haute définition refusé (%s), le jeu continue sans lui" % code_pack)
+	for requis in ENTREES_3D:
+		if not noms.has(requis) and requis != "domaine.json" or (requis == "domaine.json" and domaine.is_empty()):
+			manques_3d.append(requis)
 	DonneesStation.dossier_pose = dossier
 	DonneesStation.noms_poses = noms
 	DonneesStation.fichiers = fichiers
@@ -108,6 +115,7 @@ func _ouvrir() -> String:
 			"lignes": station.nombre_lignes(), "fils": profil["fils_en_vigueur"]}
 	if not pack_hd.is_empty():
 		_verdict["pack_hd"] = pack_hd
+	_verdict["moteur_3d"] = manques_3d.is_empty()
 	return ""
 
 
