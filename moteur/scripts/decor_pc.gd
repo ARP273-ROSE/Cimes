@@ -7,7 +7,7 @@ extends Node3D
 ## immeubles et hôtels : crépi, bandeaux de fenêtres à chaque étage, toit plat ou à deux pans ; routes déneigées ;
 ## barrage du Chevril en béton, parapet sur la crête. Pas dans la PWA (fichier hors du paquet web).
 
-const FICHIER: String = "res://data/decor/decor.bin"
+const FICHIER: String = "res://data/station/decor.bin"
 const CARRE: float = 600.0
 const PORTEE_BATI: float = 2600.0
 const PORTEE_ROUTES: float = 1600.0
@@ -20,7 +20,7 @@ var _mats: Dictionary = {}
 
 
 static func disponible() -> bool:
-	return not OS.has_feature("web") and FileAccess.file_exists(FICHIER)
+	return not OS.has_feature("web") and FileAccess.file_exists(DonneesStation.chemin("decor.bin", FICHIER))
 
 
 func _mat(nom: String) -> Material:
@@ -61,7 +61,7 @@ func _mat(nom: String) -> Material:
 
 func construire(r: ReliefBuilder) -> void:
 	relief = r
-	var f: FileAccess = FileAccess.open(FICHIER, FileAccess.READ)
+	var f: FileAccess = FileAccess.open(DonneesStation.chemin("decor.bin", FICHIER), FileAccess.READ)
 	if f == null:
 		return
 	var tete: PackedByteArray = f.get_buffer(20)

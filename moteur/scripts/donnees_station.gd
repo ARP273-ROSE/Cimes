@@ -68,9 +68,30 @@ static var lus_du_dossier: PackedStringArray = PackedStringArray()
 ## elle ne la porte pas), sinon le fichier `chemin_dossier` du moteur.
 static func octets(nom: String, chemin_dossier: String) -> PackedByteArray:
 	if fichiers != null:
-		return (fichiers as Dictionary).get(nom, PackedByteArray())
-	lus_du_dossier.append(nom)
+		if (fichiers as Dictionary).has(nom):
+			return fichiers[nom]
+		var pose: String = chemin(nom, "")
+		return FileAccess.get_file_as_bytes(pose) if pose != "" else PackedByteArray()
+	if not porte_passee:
+		lus_du_dossier.append(nom)
 	return FileAccess.get_file_as_bytes(chemin_dossier) if FileAccess.file_exists(chemin_dossier) else PackedByteArray()
+
+
+## Vrai une fois la porte passée : la source des données est fixée pour tout le lancement.
+static var porte_passee: bool = false
+## Dossier où la porte a déposé les fichiers de la station ouverte (un par lancement), ou "".
+static var dossier_pose: String = ""
+static var noms_poses: PackedStringArray = PackedStringArray()
+
+
+## Chemin du fichier de station `nom`, pour les lecteurs qui ouvrent un fichier : celui que la porte a déposé depuis
+## le paquet vérifié si une station est ouverte ("" si elle ne le porte pas), sinon `chemin_dossier` du moteur.
+static func chemin(nom: String, chemin_dossier: String) -> String:
+	if fichiers != null:
+		return dossier_pose.path_join(nom) if nom in noms_poses else ""
+	if not porte_passee:
+		lus_du_dossier.append(nom)
+	return chemin_dossier
 
 
 ## Amorce : les données du dossier du moteur sont lues dès que cette classe est chargée, avant le premier usage de

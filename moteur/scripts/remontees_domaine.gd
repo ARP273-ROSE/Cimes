@@ -357,7 +357,7 @@ func _jumeler() -> void:
 ## celles des données, ligne par ligne. Suit le relief chargé, jamais le cran courant : le
 ## régulateur peut changer de cran sans que le câble bouge. Sans relief fin ou sans fichier :
 ## les hauteurs des données.
-const GEOMETRIE_FIN: String = "res://data/remontees/geometrie_fin.json"
+const GEOMETRIE_FIN: String = "res://data/station/geometrie_fin.json"
 var _geo_fin: Variant = null
 static var sans_geometrie_fin: bool = false    # (l'outil de précalcul part des hauteurs des données)
 
@@ -365,8 +365,8 @@ static var sans_geometrie_fin: bool = false    # (l'outil de précalcul part des
 func _geometrie_fin() -> Dictionary:
 	if _geo_fin == null:
 		_geo_fin = {}
-		if not sans_geometrie_fin and relief != null and relief.fin != null and FileAccess.file_exists(GEOMETRIE_FIN):
-			var lu: Variant = JSON.parse_string(FileAccess.get_file_as_string(GEOMETRIE_FIN))
+		if not sans_geometrie_fin and relief != null and relief.fin != null and FileAccess.file_exists(DonneesStation.chemin("geometrie_fin.json", GEOMETRIE_FIN)):
+			var lu: Variant = JSON.parse_string(FileAccess.get_file_as_string(DonneesStation.chemin("geometrie_fin.json", GEOMETRIE_FIN)))
 			if lu is Dictionary:
 				_geo_fin = lu
 	return _geo_fin

@@ -44,7 +44,7 @@ détail dépend de l'appareil (le Perce-Neige est très au-dessus du reste).
 | Serveurs | adresses du relais, de la collecte des rapports et de la météo **en dur** ; la météo vise les coordonnées de Tignes | 🟠 à sortir dans la configuration et le paquet de station |
 | UDP local (pupitre) | lié à 127.0.0.1, jeton de séance en place | 🟢 |
 | Web | `JavaScriptBridge.eval` avec des chaînes fixes ou des nombres formatés, jamais de texte reçu | 🟢 |
-| Données de station | lues sans vérification dans le dossier du jeu | 🟠 05/12 : les exceptions de station (31 tables) passent par le paquet signé et un schéma strict ; les lignes, le relief, le décor et les sons sont encore lus dans le dossier du jeu |
+| Données de station | lues sans vérification dans le dossier du jeu | 🟠 05/12 : les exceptions de station (31 tables) passent par le paquet signé et un schéma strict ; les lignes, le relief fin, le décor et l'horizon aussi (déposés à chaque lancement depuis le paquet vérifié). Restent dans le dossier du jeu : relief principal, orthophotos, sons |
 
 Non audité ligne à ligne : les 264 scripts de banc et de sonde (outils de développement, pas
 livrés), et la bibliothèque tierce `polypartition`.

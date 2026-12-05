@@ -34,7 +34,7 @@ static var PX: float = L_X / KF
 static var PZ: float = L_Z / KF
 const X0: float = ReliefDonnees.X_OUEST
 const Z0: float = ReliefDonnees.Z_NORD
-const FICHIER: String = "res://data/relief_fin/domaine.bin"
+const FICHIER: String = "res://data/station/relief_fin.bin"
 const FONDU: float = 64.0
 const R1: float = 256.0              # demi-côté de la grille à 5 m
 const R2: float = 640.0              # à 10 m
@@ -146,7 +146,7 @@ static func _regler_grille(k: int) -> void:
 static func _permis() -> bool:
 	if OS.has_feature("web") or "--sans-relief-fin" in OS.get_cmdline_user_args():
 		return false
-	return FileAccess.file_exists(FICHIER)
+	return FileAccess.file_exists(DonneesStation.chemin("relief_fin.bin", FICHIER))
 
 
 ## Sans le pack, aux crans où la grille à 5 m n'est pas affichée : ses normales seules, en texture, sur
@@ -163,7 +163,7 @@ static func normales_voulues(cran: int) -> bool:
 func preparer_normales(r: ReliefBuilder, h0: PackedFloat32Array) -> void:
 	var debut: int = Time.get_ticks_usec()
 	_regler_grille(KF)
-	var f: FileAccess = FileAccess.open(FICHIER, FileAccess.READ)
+	var f: FileAccess = FileAccess.open(DonneesStation.chemin("relief_fin.bin", FICHIER), FileAccess.READ)
 	if f == null:
 		return
 	var ecart: PackedByteArray = f.get_buffer(f.get_length()).decompress(NI * NJ * 2, FileAccess.COMPRESSION_DEFLATE)
@@ -185,7 +185,7 @@ func preparer(r: ReliefBuilder, h0: PackedFloat32Array) -> void:
 	rel = r
 	var debut: int = Time.get_ticks_usec()
 	_regler_grille(KF)
-	var f: FileAccess = FileAccess.open(FICHIER, FileAccess.READ)
+	var f: FileAccess = FileAccess.open(DonneesStation.chemin("relief_fin.bin", FICHIER), FileAccess.READ)
 	if f == null:
 		return
 	var compresse: PackedByteArray = f.get_buffer(f.get_length())

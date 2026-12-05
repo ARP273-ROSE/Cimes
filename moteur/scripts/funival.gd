@@ -623,7 +623,7 @@ static func _r_grille(c: Color, vide: Color, nx: int, ny: int, f: float) -> Arra
 ## Bruits des textures (FastNoiseLite.get_seamless_image), calculés une fois pour toutes (outil :
 ## bruits_funival.gd) : chacun prenait 10 à 17 ms d'un bloc sur le fil principal (PWA, relevé du 12/11/2026).
 ## Fichier : suite de [clé (u16 + UTF-8), octets (u32 + L8)]. Repli : le calcul, si le fichier manque.
-const FICHIER_BRUITS: String = "res://data/remontees/funival_bruits.bin"
+const FICHIER_BRUITS: String = "res://data/station/funival_bruits.bin"
 static var _bruits_cuits: Dictionary = {}
 static var _bruits_lus: bool = false
 static var enregistrer_bruits: bool = false     # (outil : garde chaque bruit calculé dans bruits_calcules)
@@ -634,8 +634,8 @@ static func _bruit_cuit(cle: String) -> PackedByteArray:
 	RemonteeKit.verrou.lock()
 	if not _bruits_lus:
 		_bruits_lus = true
-		if not enregistrer_bruits and FileAccess.file_exists(FICHIER_BRUITS):
-			var f := FileAccess.open(FICHIER_BRUITS, FileAccess.READ)
+		if not enregistrer_bruits and FileAccess.file_exists(DonneesStation.chemin("funival_bruits.bin", FICHIER_BRUITS)):
+			var f := FileAccess.open(DonneesStation.chemin("funival_bruits.bin", FICHIER_BRUITS), FileAccess.READ)
 			while f.get_position() < f.get_length():
 				var k: String = f.get_buffer(f.get_16()).get_string_from_utf8()
 				_bruits_cuits[k] = f.get_buffer(f.get_32())

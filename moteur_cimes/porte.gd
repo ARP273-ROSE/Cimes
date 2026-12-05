@@ -13,6 +13,9 @@ const CLES_PUBLIQUES: PackedStringArray = [
 	"7f6231ad1b135a0273e3acb33de94e4ce88f0cdeb074fef600ec2b52b7d587a2",
 ]
 
+## Taille jusqu'à laquelle un fichier de station est aussi gardé en mémoire (octets).
+const MEMOIRE_MAX: int = 2 * 1024 * 1024
+
 var station: Object = null
 var profil: Dictionary = {}
 var code_refus: String = ""
@@ -27,6 +30,7 @@ func _init() -> void:
 	# première lecture des lignes ici, sur le fil principal : les fils de construction du relief les demandent
 	# ensuite, et deux premières lectures en même temps se marcheraient dessus
 	RemonteesDonnees.LIGNES.size()
+	DonneesStation.porte_passee = true
 
 
 func _ouvrir() -> String:
@@ -61,13 +65,49 @@ func _ouvrir() -> String:
 		# (données refusées par leur schéma : la station est refusée, on ne lance pas un lieu à moitié décrit)
 		return "donnees_moteur"
 	station = ouverte
+	# fichiers de la station : les petits gardés en mémoire, tous déposés dans un dossier propre à ce lancement pour
+	# les lecteurs qui ouvrent un fichier (relief fin, décor…). Déposés à chaque lancement depuis le paquet qui vient
+	# d'être vérifié : rien n'est relu d'un lancement précédent.
+	var dossier: String = _dossier_de_pose()
+	if dossier.is_empty():
+		return "es"
 	var fichiers: Dictionary = {}
+	var noms: PackedStringArray = PackedStringArray()
 	for nom in ouverte.noms_moteur():
-		fichiers[nom] = ouverte.donnees_moteur(nom)
+		var contenu: PackedByteArray = ouverte.donnees_moteur(nom)
+		if not String(nom).is_valid_filename():
+			continue
+		var f: FileAccess = FileAccess.open(dossier.path_join(nom), FileAccess.WRITE)
+		if f == null or not f.store_buffer(contenu):
+			return "es"
+		f.close()
+		noms.append(nom)
+		if contenu.size() <= MEMOIRE_MAX:
+			fichiers[nom] = contenu
+	DonneesStation.dossier_pose = dossier
+	DonneesStation.noms_poses = noms
 	DonneesStation.fichiers = fichiers
 	_verdict = {"ok": true, "station": station.descripteur().get("id", ""), "signe": station.est_signe(),
 			"lignes": station.nombre_lignes(), "fils": profil["fils_en_vigueur"]}
 	return ""
+
+
+## Dossier vide pour les fichiers de ce lancement (user://station/<processus>) ; ceux des lancements finis sont
+## supprimés. "" si le dossier ne peut pas être créé.
+func _dossier_de_pose() -> String:
+	var base: String = "user://station"
+	DirAccess.make_dir_recursive_absolute(base)
+	for ancien in DirAccess.get_directories_at(base):
+		if not ancien.is_valid_int() or not OS.is_process_running(ancien.to_int()):
+			for f in DirAccess.get_files_at(base.path_join(ancien)):
+				DirAccess.remove_absolute(base.path_join(ancien).path_join(f))
+			DirAccess.remove_absolute(base.path_join(ancien))
+	var dossier: String = base.path_join(str(OS.get_process_id()))
+	if DirAccess.make_dir_recursive_absolute(dossier) != OK:
+		return ""
+	for f in DirAccess.get_files_at(dossier):
+		DirAccess.remove_absolute(dossier.path_join(f))
+	return dossier
 
 
 func _enter_tree() -> void:

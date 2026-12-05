@@ -54,7 +54,8 @@ tout appareil peut être conduit depuis son poste avec le même niveau de détai
    jumelages, replats, origine géographique, point météo, tapis, réglages par appareil…) sont
    dans `data/station/domaine.json`, validées par `DonneesStation` et remises par la porte depuis
    l'entrée `moteur/domaine.json` du paquet. Garde-fou : `outils/empreinte_moteur.py` (67 lignes,
-   69 253 maillages, identique avant/après). Reste : `lignes.bin`, relief, décor, sons.
+   69 253 maillages, identique avant/après). Deuxième tranche le même jour : lignes, relief
+   fin, décor, horizon, fiches. Reste : relief principal et orthophotos, sons, pack HD.
 4. **Découpe de `ligne_remontee`** selon les six briques ; le Perce-Neige et le Funival passent
    par la brique Tracé « voie » au lieu de leur pile à part.
 5. **`main.gd` en coquille** ; pupitre et salle des machines pour tous.
