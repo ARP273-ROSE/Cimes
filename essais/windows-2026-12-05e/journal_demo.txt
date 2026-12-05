@@ -1,0 +1,57 @@
+[Perf] cran 0/7 — tout (profil de départ) ; MSAA ×4 ; rendu 100 %
+[Perf] machine : AMD Ryzen 9 5900X 12-Core Processor, 24 cœurs, 68.6 Go — NVIDIA GeForce RTX 5070 Ti (dedie) — forward_plus / vulkan — écran 3840x2160 @ 60 Hz → mode auto
+[Relevé] enregistrement 60 s…
+[Relevé] Relevé de fluidité — AMD Ryzen 9 5900X 12-Core Processor, 24 cœurs, 68.6 Go — NVIDIA GeForce RTX 5070 Ti (dedie) — forward_plus / vulkan — écran 3840x2160 @ 60 Hz → mode auto — 3600 images en 60.0 s
+[Relevé] cran 0/7 — tout
+[Relevé] décor : relief fin non (tuiles à 25 m) ; pack HD non ; rendu 3D 100 % ; écran très défini : résolution avant les effets
+[Relevé] noyau C++ des remontées : oui
+[Relevé]   image      moy  16.67 · médiane  16.67 · p95  17.08 · p99  17.24 · max   19.3 ms
+[Relevé]   principal  moy   1.33 · médiane   1.33 · p95   1.61 · p99   1.77 · max    2.6 ms
+[Relevé]   rendu      moy   0.57 · médiane   0.58 · p95   0.69 · p99   0.76 · max    0.9 ms
+[Relevé]   gpu        moy   0.70 · médiane   0.71 · p95   0.72 · p99   0.72 · max    0.8 ms
+[Relevé]   appels de dessin : médiane 409 · max 409 ; objets : médiane 977 · max 992
+[Relevé]   moteur : physique 0.17 ms par image · objets physiques actifs 1, paires 5 · sons qui jouent 3.5 (sur 47) · nœuds 15389
+[Relevé]   par système (ms par image, fil principal) :
+[Relevé]     main                         0.47
+[Relevé]     ligne_remontee               0.29
+[Relevé]     skieur_joueur                0.13
+[Relevé]     sons_remontees               0.08
+[Relevé]     (reste)                     15.54   (physique, rendu, moteur : image moyenne − scripts)
+[Relevé] fichiers : <dossier>/AppData/Roaming/Godot/app_userdata/Cimes/releve_perf_20261205_200513.csv
+[Relevé] envoi au NAS : fait (200)
+
+=== sortie standard ===
+Initialize godot-rust (API v4.6.stable.official, runtime v4.6.3.stable.official, safeguards balanced)
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5070 Ti
+
+CIMES_PORTE {"donnees_3d_deduites":true,"fils":23,"lignes":12,"lignes_3d":12,"moteur_3d":true,"ok":true,"signe":true,"station":"demo"}
+[PerceNeige3D] Build starting…
+[Relief] maille 25 m, orthophoto 4096 px, 80 tuiles, préparation en parallèle
+[Relief] relief de la station : lancé en 4 ms
+[Announcements] 66 fichiers MP3 chargés (langue=fr)
+[ExploitationLog] Pas de log existant — démarrage vide
+[Scenario] depart gare basse, rame 1, mode normal
+[PerceNeige3D] Ready.
+[Relief] gares de plain-pied : 18 gares, 18 pièces (0 groupées)
+[Relief] pièces fines : 19, 154 ms en tout, pire tranche 6.4 ms
+[Relief] traces damées des TKD : 3 maillages, 47 tronçons, 10836 sommets, 22 ms en tout, pire tranche 9.6 ms
+[Relief] prêt
+[Courses] 
+[Domaine] 0 jalons, 0 panneaux, 0 fantômes
+[Collisions] 0 triangles de décor, 124 ms
+[Remontees] 12 lignes posées
+[Skieur] décor prêt en 916 ms
+[Skieur] entrée : 0 ms de script
+[Nuit] préchauffe des nuanceurs de nuit : 13 pièces
+[Nuit] 48 candélabres aux gares
+[Nuit] 0 fenêtres éclairées (0 bâtiments), 0 ms
+[Câbles] tsd6_demo_000 P3 descente : S → C (+1.4°)
+[NoyauRemontee] module C++ actif (première ligne : tsd6_demo_000)
+[Câbles] tk_demo_003 P10 montee : S → C (+1.0°)
+[Câbles] tsf4_demo_006 P5 descente : S → C (+1.0°)
+[Câbles] tsf4_demo_006 P6 montee : S → C (+1.4°)
+[Câbles] tsf4_demo_006 P6 descente : S → C (+3.3°)
+[Câbles] tsf4_demo_006 P7 montee : S → C (+3.0°)
+[Câbles] tsf4_demo_006 P7 descente : S → C (+4.9°)
+[Câbles] tsf4_demo_006 P8 descente : S → C (+1.4°)
