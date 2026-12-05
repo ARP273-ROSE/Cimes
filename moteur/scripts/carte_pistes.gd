@@ -299,7 +299,17 @@ func _gare_funi_sous(pos: Vector2) -> int:
 	var c: Vector2 = _centre()
 	var o: Vector2 = TAILLE * 0.5
 	for k in range(mini(gares.size(), 2)):
-		if _carte(Vector2((gares[k] as Vector3).x, (gares[k] as Vector3).z), c, o).distance_to(pos) < 14.0:
+		var d: float = _carte(Vector2((gares[k] as Vector3).x, (gares[k] as Vector3).z), c, o).distance_to(pos)
+		if d >= 14.0:
+			continue
+		# (à faible zoom, ces 14 px couvrent les gares aval voisines : la remontée garde la main si sa gare est plus
+		# près du doigt — sinon le clic sur le téléphérique ou le Bollin déposait au funiculaire, bench_aller_remontee)
+		var prise: bool = true
+		for r in _remontees():
+			if _carte(r[1], c, o).distance_to(pos) < d:
+				prise = false
+				break
+		if prise:
 			return k
 	return -1
 
