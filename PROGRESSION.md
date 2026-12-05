@@ -49,7 +49,7 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 - [x] Relief principal et photos aériennes dans le paquet ; pack HD signé par bordereau
 - [x] Emprise du relief et lieux nommés dans les données de station
 - [x] Sol de quatre lignes du glacier dépendant de la vitesse de la machine : corrigé (`docs/AUDIT_MOTEUR.md` §2), à voir à l'écran
-- [ ] 🟡 `tsd6_fresse` varie encore d'un passage à l'autre : cause à chercher
+- [x] `tsd6_fresse` instable dans l'empreinte : état d'affichage de six rails, pas la géométrie (audit §2)
 - [ ] Sons et relief lointain vers le paquet ; ouvrages propres au lieu isolés
 - [ ] Textes du moteur en deux langues
 - [ ] Deuxième station

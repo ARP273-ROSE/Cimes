@@ -54,8 +54,9 @@ fin) avant de creuser. Même résultat à vitesse normale et ralentie ; référe
 pour ces quatre lignes, les 64 autres groupes inchangés. **Non vu à l'écran** : la hauteur retenue
 est celle que le code visait, pas une hauteur contrôlée sur photo.
 
-Reste 🟡 : `tsd6_fresse` (et parfois des télésièges fixes) varie encore d'un passage à l'autre ;
-l'outil d'empreinte re-mesure pour l'écarter, la cause n'est pas cherchée.
+Reste 🟢 sans gravité : `tsd6_fresse` varie parfois d'un passage à l'autre. Regardé : mêmes
+maillages, seule la distance d'affichage de six rails de traversée diffère (250 m ou 0) selon
+l'instant où le banc les relève — un état d'affichage, pas la géométrie. L'outil re-mesure.
 
 ## 3. Sécurité
 
