@@ -367,9 +367,64 @@ func _process(delta: float) -> void:
 			set_process(_ws_liste != null)
 
 
+## Forme exigée d'un message reçu, par type : champs lus sans valeur de repli plus bas. Un message d'un autre
+## joueur qui ne la suit pas est ignoré en entier (il levait une erreur de script à chaque réception).
+## "n" nombre fini, "s" texte, "v" suite de trois nombres finis.
+const TAILLE_MESSAGE_MAX: int = 65536
+const FORMES: Dictionary = {
+	"arrivee": {"id": "n"}, "depart": {"id": "n"}, "horloge": {"c": "n", "s": "n"},
+	"etat": {"tc": "n", "p": "v"}, "corde": {"ph": "n", "l": "s", "s": "n"},
+}
+const FORME_CORDE_TIREE: Dictionary = {"tc": "n", "psi": "n", "a": "v", "p": "v"}
+const FORME_MEMBRE: Dictionary = {"id": "n", "nom": "s"}
+
+
+static func _champ_ok(x: Variant, genre: String) -> bool:
+	match genre:
+		"n":
+			return (x is float or x is int) and is_finite(float(x))
+		"s":
+			return x is String and (x as String).length() <= 256
+		"v":
+			if not (x is Array and (x as Array).size() == 3):
+				return false
+			for c in (x as Array):
+				if not ((c is float or c is int) and is_finite(float(c))):
+					return false
+			return true
+	return false
+
+
+static func _suit(d: Dictionary, forme: Dictionary) -> bool:
+	for champ in forme:
+		if not d.has(champ) or not _champ_ok(d[champ], forme[champ]):
+			return false
+	return true
+
+
+## Vrai si le message décodé peut être traité : type en texte, champs obligatoires de son type bien formés.
+static func forme_ok(d: Dictionary) -> bool:
+	if not d.get("t") is String:
+		return false
+	var t: String = d["t"]
+	if not _suit(d, FORMES.get(t, {})):
+		return false
+	if t == "corde" and int(d["ph"]) == 1 and not _suit(d, FORME_CORDE_TIREE):
+		return false
+	if t == "bienvenue":
+		if d.has("membres") and not d["membres"] is Array:
+			return false
+		for mb in d.get("membres", []):
+			if not (mb is Dictionary and _suit(mb, FORME_MEMBRE)):
+				return false
+	return true
+
+
 func _recevoir(txt: String) -> void:
+	if txt.length() > TAILLE_MESSAGE_MAX:
+		return
 	var m: Variant = JSON.parse_string(txt)
-	if not (m is Dictionary):
+	if not (m is Dictionary) or not forme_ok(m):
 		return
 	var d: Dictionary = m
 	match String(d.get("t", "")):
@@ -387,7 +442,7 @@ func _recevoir(txt: String) -> void:
 				decalage = float(d.get("ts", 0.0)) - temps_local()
 			for mb in d.get("membres", []):
 				if int(mb["id"]) != mon_id:
-					_nouveau_pair(int(mb["id"]), String(mb["nom"]), mb["c"])
+					_nouveau_pair(int(mb["id"]), String(mb["nom"]), mb.get("c", [0.8, 0.2, 0.2]))
 			_n_horloge = 0
 			_t_horloge = 0.0
 			LigneRemontee.sur_geste = _geste_ligne

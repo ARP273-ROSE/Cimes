@@ -39,9 +39,9 @@ détail dépend de l'appareil (le Perce-Neige est très au-dessus du reste).
 | Exécution de programme, script chargé à chaud, `eval` | aucun (`OS.execute`, `GDScript.new`, `Expression`, `load_resource_pack` absents) | 🟢 |
 | Arrêt forcé | `OS.kill` de son propre processus si un fil de construction ne répond plus à la fermeture | 🟢 |
 | Pack haute définition (C++) | en-tête, index, tailles, couverture et décompression contrôlés avant écriture ; indices non signés | 🟢 pour la lecture. 05/12 : pack **signé** par un bordereau détaché (`cimes pack signer`), vérifié fichier par fichier à l'entrée (0,4 s pour 820 Mo ici) ; refusé, le jeu tourne sans lui 🟢 |
-| Fichiers cuits | `bytes_to_var` sans objets ; classe instanciée d'après un fichier du jeu sans liste blanche | 🟠 liste blanche à poser |
-| Jeu à plusieurs (WebSocket) | messages JSON ; champs lus par accès direct (`mb["id"]`) : un message mal formé lève une erreur de script (pas de corruption mémoire) | 🟠 valider chaque message par un schéma |
-| Serveurs | adresses du relais, de la collecte des rapports et de la météo **en dur** ; la météo vise les coordonnées de Tignes | 🟠 à sortir dans la configuration et le paquet de station |
+| Fichiers cuits | `bytes_to_var` sans objets ; classe instanciée d'après un fichier du jeu sans liste blanche | 🟢 05/12 : liste blanche (matières simples seulement) |
+| Jeu à plusieurs (WebSocket) | messages JSON ; champs lus par accès direct (`mb["id"]`) : un message mal formé lève une erreur de script (pas de corruption mémoire) | 🟢 05/12 : taille bornée et forme exigée par type avant tout traitement (`ReseauClient.forme_ok`, banc `cimes/banc_formes_reseau.gd`). Non essayé ici avec deux vrais joueurs : le relais n'est pas dans ce dépôt |
+| Serveurs | adresses du relais, de la collecte des rapports et de la météo **en dur** ; la météo vise les coordonnées de Tignes | 🟠 météo : 05/12, point et fuseau lus dans les données de la station 🟢 ; relais et collecte encore en dur (la collecte est celle du kit) |
 | UDP local (pupitre) | lié à 127.0.0.1, jeton de séance en place | 🟢 |
 | Web | `JavaScriptBridge.eval` avec des chaînes fixes ou des nombres formatés, jamais de texte reçu | 🟢 |
 | Données de station | lues sans vérification dans le dossier du jeu | 🟠 05/12 : les exceptions de station (31 tables) passent par le paquet signé et un schéma strict ; les lignes, le relief fin, le décor et l'horizon aussi (déposés à chaque lancement depuis le paquet vérifié). Restent dans le dossier du jeu : relief principal, orthophotos, sons |
