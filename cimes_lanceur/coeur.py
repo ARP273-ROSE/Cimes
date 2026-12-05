@@ -164,7 +164,7 @@ def commande_moteur(station: Path, langue: str, developpement: bool = False) -> 
     moteur = trouver_moteur()
     if moteur is None:
         return None
-    arguments = ["--", f"--station={Path(station).resolve()}", f"--langue={langue}"]
+    arguments = ["--", f"--station={Path(station).resolve()}", f"--langue={langue}", "--depart=domaine"]
     if developpement:
         arguments.append("--dev")
     return [*moteur, *arguments]

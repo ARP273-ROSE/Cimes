@@ -1215,7 +1215,16 @@ func _maj_souterrain(delta: float) -> void:
 			(e2[0] as Node3D).visible = not bool(e2[1])
 
 
+## Cimes : le jeu s'ouvre sur le domaine, à ski (--depart=domaine, passé par le lanceur), et non dans la cabine
+## d'un appareil en particulier. Les bancs, qui basculent eux-mêmes, ne passent pas l'option.
+var _depart_domaine: bool = "--depart=domaine" in OS.get_cmdline_user_args()
+
+
 func _process_corps(delta: float) -> void:
+	if _depart_domaine and relief != null and relief.pret and tunnel != null and cabin != null and not client_mode:
+		_depart_domaine = false
+		if not mode_skieur:
+			_entrer_skieur()
 	if _skiertest == 1 and relief != null and relief.pret and not client_mode:
 		_skiertest = 2
 		basculer_skieur()
