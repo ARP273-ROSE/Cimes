@@ -41,7 +41,9 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 - [x] Lanceur bilingue, kit standard posé, logo
 - [x] Contrôle continu écrit (`.github/workflows/controle.yml`) — premier passage au 04/12, voir l'onglet Actions
 - [x] Faille RUSTSEC-2026-0620 corrigée le jour même
-- [ ] Construction Windows / macOS / Linux + export Godot (artefact `cimes-binaires`)
+- [ ] Construction Windows / macOS / Linux : workflow `binaires.yml` ÉCRIT, **jamais lancé** (à la demande seulement, coût en minutes : décision de l'utilisateur). Export Godot : pas commencé
+- [x] Contrôle continu rendu sobre le 05/12 : Linux seul à chaque poussée, Windows et macOS le lundi et à la demande (23 passages complets avaient tourné en deux jours, macOS compté ×10 sur dépôt privé)
+- [ ] 🟡 `tests/test_fenetre.py::test_option_check` a planté une fois sur 23 en contrôle continu (code −11, erreur de segmentation de `run.py --check` sans écran) : non reproduit, cause non cherchée
 - [ ] Essai web / iPad du module Rust
 - [ ] Détail du relief selon la distance, chargement en fond
 - [ ] Hauteurs de pylônes mesurées (123 sur 723 par défaut à Tignes, ESTIMÉ), tension par brin

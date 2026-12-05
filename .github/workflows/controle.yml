@@ -8,16 +8,25 @@ on:
   pull_request:
   schedule:
     - cron: "17 5 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# Une poussée qui en suit une autre annule le contrôle de la précédente.
+concurrency:
+  group: controle-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # Sobriété (05/12/2026) : sur un dépôt privé, une minute Windows compte double et une minute
+  # macOS dix fois. À chaque poussée, Linux seul ; Windows et macOS le lundi et à la demande
+  # (onglet Actions, « Run workflow »).
   rust:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

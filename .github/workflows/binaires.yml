@@ -1,0 +1,154 @@
+name: Binaires (Windows, macOS, Linux)
+
+# Compile, pour chaque système, les deux bibliothèques que le moteur 3D charge : la liaison Rust
+# (cimes_godot) et le module C++ repris (perce_neige). Chaque liaison est essayée sur son système :
+# Godot sans écran ouvre la station de démonstration signée par elle. Le tout est rassemblé dans
+# l'artefact « cimes-binaires », à déposer dans moteur/bin/.
+#
+# À LA DEMANDE SEULEMENT (onglet Actions, « Run workflow ») : sur un dépôt privé une minute
+# Windows compte double et une minute macOS dix fois, et le module C++ se compile deux fois par
+# système (essai et publication).
+on:
+  workflow_dispatch:
+    inputs:
+      module_cpp:
+        description: "Compiler aussi le module C++ (long, surtout sur macOS)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.6.3-stable"
+
+jobs:
+  liaison:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, systeme: linux }
+          - { os: windows-latest, systeme: windows }
+          - { os: macos-latest, systeme: macos }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compiler la liaison Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p banc_coeur/bin
+          case "${{ matrix.systeme }}" in
+            linux)
+              cargo build --release --locked -p cimes-godot
+              cp target/release/libcimes_godot.so banc_coeur/bin/libcimes_godot.linux.x86_64.so ;;
+            windows)
+              cargo build --release --locked -p cimes-godot
+              cp target/release/cimes_godot.dll banc_coeur/bin/cimes_godot.windows.x86_64.dll ;;
+            macos)
+              rustup target add aarch64-apple-darwin x86_64-apple-darwin
+              cargo build --release --locked -p cimes-godot --target aarch64-apple-darwin
+              cargo build --release --locked -p cimes-godot --target x86_64-apple-darwin
+              lipo -create -output banc_coeur/bin/libcimes_godot.macos.universal.dylib \
+                target/aarch64-apple-darwin/release/libcimes_godot.dylib \
+                target/x86_64-apple-darwin/release/libcimes_godot.dylib
+              lipo -info banc_coeur/bin/libcimes_godot.macos.universal.dylib ;;
+          esac
+          ls -l banc_coeur/bin
+      - name: Godot sans écran
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          case "${{ matrix.systeme }}" in
+            linux)
+              curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" && unzip -q g.zip
+              echo "GODOT=$PWD/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV" ;;
+            windows)
+              curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_win64.exe.zip" && unzip -q g.zip
+              echo "GODOT=$PWD/Godot_v${GODOT_VERSION}_win64_console.exe" >> "$GITHUB_ENV" ;;
+            macos)
+              curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_macos.universal.zip" && unzip -q g.zip
+              echo "GODOT=$PWD/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV" ;;
+          esac
+      # La liaison chargée par Godot ouvre la station de démonstration (signature, empreintes,
+      # décodage) : la preuve qu'elle marche sur ce système, pas seulement qu'elle compile.
+      - name: Essai de la liaison
+        shell: bash
+        run: |
+          set -uo pipefail
+          "$GODOT" --headless --path banc_coeur --import > /dev/null 2>&1 || true
+          "$GODOT" --headless --path banc_coeur -- --banc --langue=fr "--station=$PWD/stations/demo.cimes" > sortie.txt 2>&1
+          code=$?
+          grep "CIMES_BANC" sortie.txt || { tail -40 sortie.txt; exit 1; }
+          grep "CIMES_BANC" sortie.txt | tail -1 | grep -q '"erreur":""' || exit 1
+          grep "CIMES_BANC" sortie.txt | tail -1 | grep -q '"signe":true' || exit 1
+          exit $code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: liaison-${{ matrix.systeme }}
+          path: banc_coeur/bin/*cimes_godot*
+          retention-days: 7
+
+  module-cpp:
+    if: ${{ inputs.module_cpp }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, systeme: linux, arch: x86_64 }
+          - { os: windows-latest, systeme: windows, arch: x86_64 }
+          - { os: macos-latest, systeme: macos, arch: universal }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: godotengine/godot-cpp
+          ref: godot-4.5-stable
+          path: moteur_cpp/godot-cpp
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install scons==4.9.1
+      - uses: actions/cache@v4
+        with:
+          path: moteur_cpp/godot-cpp/bin
+          key: godot-cpp-4.5-${{ matrix.systeme }}-${{ matrix.arch }}-v1
+      - name: Compiler (essai et publication)
+        shell: bash
+        working-directory: moteur_cpp
+        run: |
+          set -euo pipefail
+          for cible in template_debug template_release; do
+            scons platform=${{ matrix.systeme }} arch=${{ matrix.arch }} target=$cible -j4
+          done
+          ls -l bin_local/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: module-${{ matrix.systeme }}
+          path: moteur_cpp/bin_local/libperce_neige*
+          retention-days: 7
+
+  rassembler:
+    needs: [liaison, module-cpp]
+    if: ${{ !cancelled() && needs.liaison.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: bin
+          merge-multiple: true
+      - run: ls -l bin && sha256sum bin/* > bin/SHA256SUMS && cat bin/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cimes-binaires
+          path: bin/
+          retention-days: 30
