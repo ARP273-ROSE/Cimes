@@ -59,8 +59,26 @@ class Fenetre(QtWidgets.QMainWindow):
         self._machine.connect(self._recevoir_machine)
         self._maj_signal.connect(self._update_result)
         self.actualiser()
-        threading.Thread(target=lambda: self._machine.emit(coeur.profil_machine()), daemon=True,
-                         name="cimes-machine").start()
+        self._fil(lambda: self._emettre(self._machine, coeur.profil_machine()), "cimes-machine")
+
+    # ------------------------------------------------------------------ fils de travail
+    # Un fil qui émet un signal vers une fenêtre en cours de destruction fait planter l'interpréteur à la sortie
+    # (2 arrêts sur 40 de « run.py --check », relevés le 05/12/2026) : les fils sont suivis, n'émettent plus rien
+    # une fois la fenêtre fermée, et la fermeture les attend un court instant.
+    def _fil(self, travail, nom: str):
+        fil = threading.Thread(target=travail, daemon=True, name=nom)
+        self._fils = [f for f in getattr(self, "_fils", []) if f.is_alive()] + [fil]
+        fil.start()
+
+    def _emettre(self, signal, *valeurs):
+        if not getattr(self, "_fermee", False):
+            signal.emit(*valeurs)
+
+    def attendre_fils(self, delai: float = 5.0):
+        """Ferme le robinet des signaux, puis attend la fin des fils de travail (au plus `delai` secondes)."""
+        self._fermee = True
+        for fil in getattr(self, "_fils", []):
+            fil.join(delai)
 
     # ------------------------------------------------------------------ construction
     def _construire(self):
@@ -233,9 +251,11 @@ class Fenetre(QtWidgets.QMainWindow):
 
         def travail():
             for p in chemins:
-                self._verifiee.emit(passe, coeur.verifier(p, developpement=dev))
+                if getattr(self, "_fermee", False):
+                    return
+                self._emettre(self._verifiee, passe, coeur.verifier(p, developpement=dev))
 
-        threading.Thread(target=travail, daemon=True, name="cimes-verification").start()
+        self._fil(travail, "cimes-verification")
 
     def _recevoir_station(self, passe: int, station: coeur.Station):
         if passe != self._passe:
@@ -424,6 +444,7 @@ class Fenetre(QtWidgets.QMainWindow):
     def closeEvent(self, ev):
         if self._boite_maj is not None:
             self._boite_maj.close()
+        self.attendre_fils(3.0)
         super().closeEvent(ev)
 
     # ------------------------------------------------------------------ aide

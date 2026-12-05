@@ -70,7 +70,7 @@ func construire(main: Node, zones_terrain: Array, synchrone: bool = false) -> vo
 	mobiles = main.get_tree().get_nodes_in_group("collision_mobile")
 	var tun: TunnelBuilder = main.get("tunnel")
 	var zones: Array = []
-	for s in [0.0, PNConstants.LENGTH]:
+	for s in ([0.0, PNConstants.LENGTH] if tun != null else []):      # (station sans funiculaire : aucune gare à lui)
 		var o: Vector3 = tun.transform_at(s).origin
 		zones.append(AABB(o - Vector3(DEMI_ZONE_GARE, 90.0, DEMI_ZONE_GARE),
 			Vector3(2.0 * DEMI_ZONE_GARE, 180.0, 2.0 * DEMI_ZONE_GARE)))

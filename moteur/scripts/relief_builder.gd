@@ -984,7 +984,8 @@ func _finition_pas() -> bool:
 			_build_flancs()
 			_pas_fin = 3
 		3:
-			_build_trait()
+			if tunnel != null:      # (station sans funiculaire : pas de trait de tunnel)
+				_build_trait()
 			_pas_fin = 4
 		4:
 			_build_lieux()

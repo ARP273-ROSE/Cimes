@@ -79,6 +79,10 @@ var collisions: CollisionsJeu = null
 var commandes_skieur: CommandesSkieur = null
 var vues_remontee: VuesRemontee = null       # vues de la remontée où l'on est (touche T)
 var mode_skieur: bool = false
+## Faux : la station n'a pas de funiculaire (table FUNICULAIRE absente de ses données), rien de lui n'est construit et
+## l'on arrive à ski. --sans-funiculaire : le même cas, pour les bancs, sur une station qui en a un.
+var avec_funiculaire: bool = String((DonneesStation.table("FUNICULAIRE") as Dictionary).get("modele", "")) == "perce_neige" \
+		and not "--sans-funiculaire" in OS.get_cmdline_user_args()
 ## vue 3D embarquée dans le PC : sons du quai et du dehors (le PC joue ceux
 ## de la rame), dernier état du skieur envoyé au PC
 var sons_skieur: SonsSkieur = null
@@ -239,12 +243,14 @@ func _ready() -> void:
 	add_child(perf_manager)
 	perf_manager.setup(self, _env, quality_mode)
 	_build_physics()
-	_build_tunnel()
-	_build_track()
-	_build_stations()
-	_build_station_halls()
+	if avec_funiculaire:
+		_build_tunnel()
+		_build_track()
+		_build_stations()
+		_build_station_halls()
 	_build_relief()
-	_build_machine_room()
+	if avec_funiculaire:
+		_build_machine_room()
 	if station_halls != null and machine_room != null:
 		station_halls.build_amont(machine_room)
 		_portees_gares_funi()
@@ -257,8 +263,9 @@ func _ready() -> void:
 		relief.amenagements_poses = true
 	if _compat:
 		_remplissage_gares_web()
-	_build_lights()
-	_build_cabin()
+	if avec_funiculaire:
+		_build_lights()
+		_build_cabin()
 
 	if client_mode:
 		# Démarre directement la trip pour que la cabine se positionne
@@ -1229,7 +1236,7 @@ var _depart_domaine: bool = "--depart=domaine" in OS.get_cmdline_user_args()
 
 
 func _process_corps(delta: float) -> void:
-	if _depart_domaine and relief != null and relief.pret and tunnel != null and cabin != null and not client_mode:
+	if _depart_domaine and relief != null and relief.pret and ((tunnel != null and cabin != null) or not avec_funiculaire) and not client_mode:
 		_depart_domaine = false
 		if not mode_skieur:
 			_entrer_skieur()
@@ -1344,6 +1351,8 @@ func _regler_funi_loin() -> void:
 
 ## Mises à jour visuelles du funiculaire (lumières, câble, galets).
 func _maj_funiculaire(delta: float) -> void:
+	if not avec_funiculaire:
+		return
 	# Culling des lumières du tunnel à 2 Hz (les ~230 OmniLight3D pèsent
 	# sur le clustering Forward+ et le fog volumétrique même hors champ)
 	_light_cull_accum += delta
@@ -1572,9 +1581,10 @@ func _suite_process(delta: float) -> void:
 	# quand elle monte) : si l'on conduit la rame 2, la rame 1 descend.
 	# Câble rompu : la machinerie freine jusqu'à l'arrêt (update_machine).
 	physics.update_machine(track != null and track.driver_is_rame2, delta)
-	machine_room.update_rotation(physics.machine_v, delta)
-	# … et son câble se détend avec celui du tunnel (retombe sous les roues)
-	machine_room.set_cable_slack(track.cable_slack())
+	if machine_room != null and track != null:
+		machine_room.update_rotation(physics.machine_v, delta)
+		# … et son câble se détend avec celui du tunnel (retombe sous les roues)
+		machine_room.set_cable_slack(track.cable_slack())
 
 	# Sync du plafond de vitesse imposé par la panne courante (s'il y en a une)
 	if fault_manager != null:
@@ -2178,6 +2188,11 @@ func basculer_skieur() -> void:
 		if state_receiver != null:
 			state_receiver.envoyer({"skieur_basculer": true})
 		return
+	if not avec_funiculaire:
+		# station sans funiculaire : il n'y a pas de cabine où revenir, on est à ski et on le reste
+		if not mode_skieur:
+			_entrer_skieur()
+		return
 	if tunnel == null or cabin == null:
 		return
 	if mode_skieur:
@@ -2712,9 +2727,10 @@ func _poser_domaine() -> void:
 	# emprise de la gare du haut (relief évidé sous le bâtiment) : les
 	# itinéraires à ski l'évitent — la BOUCLE partie de la terrasse y
 	# tombait (retour d'utilisateur, 13/10/2026) ; posée avant la construction, qui en prépare le graphe
-	var xh: Transform3D = tunnel.transform_at(PNConstants.LENGTH)
-	var ax: Vector2 = Vector2(-xh.basis.z.x, -xh.basis.z.z).normalized()
-	domaine.zones_interdites = [[Vector2(xh.origin.x, xh.origin.z), ax, 55.0, 32.0]]
+	if tunnel != null:
+		var xh: Transform3D = tunnel.transform_at(PNConstants.LENGTH)
+		var ax: Vector2 = Vector2(-xh.basis.z.x, -xh.basis.z.z).normalized()
+		domaine.zones_interdites = [[Vector2(xh.origin.x, xh.origin.z), ax, 55.0, 32.0]]
 	domaine.construire(relief)
 
 
@@ -2990,7 +3006,7 @@ func _entrer_skieur() -> void:
 		collisions.budget_us = 14000 if client_mode else CollisionsJeu.BUDGET_US
 		add_child(collisions)
 		var zones: Array = []
-		for s in [0.0, PNConstants.LENGTH]:
+		for s in ([0.0, PNConstants.LENGTH] if tunnel != null else []):
 			var o: Vector3 = tunnel.transform_at(s).origin
 			zones.append(Rect2(o.x - 250.0, o.z - 250.0, 500.0, 500.0))
 		if sortie_secours != null and sortie_secours.pret:
@@ -3042,6 +3058,12 @@ func _entrer_skieur() -> void:
 		skieur.activer(dep[0], dep[1])
 		skieur.refuge = dep[0]
 		_skieur_place = true
+	elif not _skieur_place and not avec_funiculaire:
+		# station sans funiculaire : on arrive au point de départ de la station, à défaut au pied de sa première remontée
+		var dep_s: Array = _depart_sans_funiculaire()
+		skieur.activer(dep_s[0], dep_s[1])
+		skieur.refuge = dep_s[0]
+		_skieur_place = true
 	elif _skieur_voiture != null and is_instance_valid(_skieur_voiture):
 		# il était dans une rame : on le repose à sa place dans la voiture,
 		# où qu'elle soit rendue (« je suis revenu au skieur et je suis tombé
@@ -3071,7 +3093,8 @@ func _entrer_skieur() -> void:
 	relief.set_hiver(1.0)
 	commandes_skieur.set_chausse(skieur.chausse)
 	mode_skieur = true
-	cabin.set_view(Cabin.ViewMode.SKIEUR)
+	if cabin != null:
+		cabin.set_view(Cabin.ViewMode.SKIEUR)
 	skieur.camera.make_current()
 	commandes_skieur.visible = true
 	# Passer en skieur NE TOUCHE PAS à l'exploitation : automatique ou non,
@@ -3089,6 +3112,24 @@ func _entrer_skieur() -> void:
 	# (le reste de la première image en vue skieur est du rendu : à comparer
 	# aux [Gel3D] et aux images lentes des relevés)
 	print("[Skieur] entrée : %.0f ms de script" % ((Time.get_ticks_usec() - t_entree) / 1000.0))
+
+
+## Point d'arrivée du skieur dans une station sans funiculaire : [position, cap]. Table DEPART_SKIEUR de la station
+## (lat, lon, cap en degrés) ; sans elle, 12 m à côté du départ de la première remontée, face à elle.
+func _depart_sans_funiculaire() -> Array:
+	var d: Dictionary = DonneesStation.table("DEPART_SKIEUR")
+	var w: Vector2 = Vector2.ZERO
+	var cap: float = deg_to_rad(float(d.get("cap", 0.0)))
+	if d.has("lat") and d.has("lon"):
+		w = RemonteesDomaine.monde(float(d["lat"]), float(d["lon"]))
+	elif not RemonteesDonnees.LIGNES.is_empty():
+		var D: Dictionary = RemonteesDonnees.LIGNES[0]
+		var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))
+		var b: Vector2 = RemonteesDomaine.monde(float(D["amont"][0]), float(D["amont"][1]))
+		var u: Vector2 = (b - a).normalized()
+		w = a - u * 12.0 + Vector2(-u.y, u.x) * 12.0
+		cap = atan2(-u.x, -u.y)
+	return [Vector3(w.x, relief.hauteur_sol(w.x, w.y) + 0.3, w.y), cap]
 
 
 ## `garder_boucle` : la BOUCLE (skieur automatique) continue en coulisse —
@@ -3468,6 +3509,7 @@ func _maj_skieur() -> void:
 	if carte != null and carte.domaine == null and domaine != null:
 		carte.domaine = domaine
 		carte.skieur = skieur
+		carte.main = self      # (avec ou sans funiculaire : c'est par lui que la carte dépose le skieur)
 		if tunnel != null:
 			carte.gares = [tunnel.transform_at(0.0).origin, tunnel.transform_at(PNConstants.LENGTH).origin]
 			# vrai tracé du tunnel (tous les 25 m) et rames en direct
@@ -3480,7 +3522,6 @@ func _maj_skieur() -> void:
 			var o_f: Vector3 = tunnel.transform_at(PNConstants.LENGTH).origin
 			trace.append(Vector2(o_f.x, o_f.z))
 			carte.trace_funi = trace
-			carte.main = self
 	# portes automatiques : elles s'ouvrent devant le skieur
 	_presence[0] = skieur.global_position
 	PorteAuto.presences = _presence
@@ -3657,7 +3698,7 @@ func _maj_skieur() -> void:
 		_envoyer_remontee(get_process_delta_time())
 	# CONDUIRE : à côté du siège du poste de la rame pilotée
 	var pres: bool = false
-	if skieur.support != null and cabin.is_ancestor_of(skieur.support):
+	if cabin != null and skieur.support != null and cabin.is_ancestor_of(skieur.support):
 		pres = skieur.global_position.distance_to(_position_poste()) < 1.8
 	commandes_skieur.set_conduite_possible(pres)
 
@@ -3918,7 +3959,7 @@ func _maj_nuit(delta: float, dehors: bool) -> void:
 			decor.name = "DecorPC"
 			add_child(decor)
 			# entrées du Perce-Neige (bas, haut)
-			for s_pn in [0.0, PNConstants.LENGTH]:
+			for s_pn in ([0.0, PNConstants.LENGTH] if tunnel != null else []):
 				var x_pn: Vector3 = tunnel.transform_at(s_pn).origin
 				decor.points_gares.append(Vector2(x_pn.x, x_pn.z))
 			if domaine != null:

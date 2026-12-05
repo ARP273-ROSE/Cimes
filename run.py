@@ -132,7 +132,11 @@ def _verifier() -> int:
         import updater  # noqa: F401
         from cimes_lanceur import coeur, fenetre, i18n, style  # noqa: F401
         style.appliquer(app)
-        fenetre.Fenetre(_dossier_donnees())
+        fen = fenetre.Fenetre(_dossier_donnees())
+        # (ses fils de travail finis avant de rendre la main : sinon l'interpréteur plantait parfois à la sortie)
+        fen.attendre_fils(30.0)
+        fen.close()
+        app.processEvents()
     except Exception as exc:  # noqa: BLE001
         print(f"ECHEC {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1

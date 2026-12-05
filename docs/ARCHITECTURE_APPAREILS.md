@@ -86,5 +86,8 @@ Ordre retenu, chaque pas vérifié par les bancs existants et l'empreinte :
 4. Le profil en long, les gares et la loi de marche du funiculaire passent en données ; sa
    physique rejoint la brique commune d'entraînement.
 
-Non commencé. Le pas 1 touche 650 endroits d'un fichier jamais vu à l'écran ici : à faire d'un
+**05/12, pas 2 fait avant le pas 1** : le funiculaire n'est construit que si la station le déclare
+(table `FUNICULAIRE`), et le jeu tourne sans lui — une douzaine de gardes ont suffi, les chemins
+« à ski » ne dépendaient presque pas de lui. Le pas 1 (le sortir de `main.gd`) reste à faire, il
+touche 650 endroits d'un fichier jamais vu à l'écran ici : à faire d'un
 bloc, avec tous les bancs du funiculaire rejoués avant et après.

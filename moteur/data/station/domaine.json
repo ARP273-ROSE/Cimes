@@ -5,7 +5,8 @@
   "LIEUX_NOMMES": "Lieux nommés (OpenStreetMap) : nom, x, z, altitude affichée (0 = aucune).",
   "RELIEF_LOINTAIN": "Anneau de relief lointain (carré de n nœuds, maille pas, rotondité de la Terre incluse) ; ligne 0 de relief_lointain_hauteurs.png au nord. altitude = (256·R + G) × h_echelle. Terrain Tiles (SRTM / EU-DEM / GMTED), photo aérienne IGN (Licence Ouverte Etalab 2.0).",
   "TUNNEL_PISTE": "Tunnel de piste percé dans une arête (piste noire du Tunnel, Pissaillas ; bouches relevées par l'utilisateur sur photo aérienne le 05/12/2026 : ouest 45°25'07,37\"N 7°01'11,74\"E à 2 929,6 m, est 45°25'07,33\"N 7°01'14,55\"E à 2 946,4 m — altitudes de la photo, non reprises : le jeu prend celles de son relief ; avant, tracé OpenStreetMap) : bouche ouest a (sortie), bouche est b (entrée, portes). `ligne` : remontée dont l'arrivée est imposée devant la bouche ouest, `devant` mètres dehors dans l'axe et `cote` mètres sur le côté de la montée (retour d'essai du 29/11/2026 : l'arrivée des données était sur la crête, 15 m au-dessus de la bouche). Table absente : pas de tunnel.",
-  "REGLAGES": "gare_aval_funiculaire : la ligne part de la gare haute du funiculaire (quai dans son bâtiment), au lieu d'une gare à elle au point des données."
+  "REGLAGES": "gare_aval_funiculaire : la ligne part de la gare haute du funiculaire (quai dans son bâtiment), au lieu d'une gare à elle au point des données.",
+  "FUNICULAIRE": "La station a un funiculaire souterrain construit par le moteur (modèle perce_neige : tunnel, gares, salle des machines, deux rames, pupitre). Table absente : aucun funiculaire n'est construit, on arrive à ski (table DEPART_SKIEUR : lat, lon, cap en degrés ; sans elle, au pied de la première remontée)."
  },
  "tables": {
   "TSF_DEBUTANTS": [
@@ -583,6 +584,9 @@
    "ligne": "tkd_3000",
    "devant": 10.0,
    "cote": 9.0
+  },
+  "FUNICULAIRE": {
+   "modele": "perce_neige"
   }
  }
 }

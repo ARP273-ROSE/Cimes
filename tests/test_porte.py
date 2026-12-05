@@ -107,6 +107,18 @@ def test_station_sans_donnees_3d_refusee_proprement(demo):
     assert '"code":"station_sans_3d"' in fait.stdout and "SCRIPT ERROR" not in fait.stdout + fait.stderr
 
 
+@pytest.mark.parametrize("option, attendu", [("--sans-funiculaire", "absent"), ("--avec", "construit")])
+def test_depart_a_ski_avec_et_sans_funiculaire(option, attendu):
+    """Le jeu démarre à ski et tourne trente secondes sans erreur de script, que la station ait un funiculaire ou
+    non (sans lui : rien de lui n'est construit, on arrive au pied de la première remontée)."""
+    fait = subprocess.run([GODOT, "--headless", "--fixed-fps", "60", "--path", str(MOTEUR), "-s", "res://cimes/banc_depart.gd",
+                           "--", "--mode=normal", "--depart=domaine", "--heure-jeu=2026-02-15T11:00", option],
+                          capture_output=True, text=True, timeout=600)
+    sortie = fait.stdout + fait.stderr
+    assert fait.returncode == 0 and "DEPART_DOMAINE OK" in sortie and f"funiculaire {attendu}" in sortie, sortie[-1500:]
+    assert "SCRIPT ERROR" not in sortie, [l for l in sortie.splitlines() if "SCRIPT ERROR" in l][:5]
+
+
 def test_copie_posee_identique_a_la_source():
     """moteur/cimes/ ne se retouche pas : il se repose depuis moteur_cimes/."""
     for script in (RACINE / "moteur_cimes").glob("*.gd"):
