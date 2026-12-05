@@ -141,6 +141,14 @@ impl CimesStation {
             .map_or_else(PackedByteArray::new, PackedByteArray::from)
     }
 
+    /// Noms des entrées `moteur/` du paquet (sans le préfixe).
+    #[func]
+    fn noms_moteur(&self) -> PackedStringArray {
+        self.station.as_ref().map_or_else(PackedStringArray::new, |s| {
+            s.moteur.iter().map(|(n, _)| GString::from(n.as_str())).collect()
+        })
+    }
+
     /// Message détaillé (en français) de la dernière erreur, pour le journal.
     #[func]
     fn derniere_erreur(&self) -> GString {

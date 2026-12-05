@@ -55,6 +55,24 @@ static var _tables: Dictionary = {}
 static var _lu: bool = false
 ## Tables refusées au dernier chargement (nom → raison) : lues par les bancs.
 static var refus: Dictionary = {}
+## Fichiers de la station ouverte par la porte (nom → octets, copiés du paquet vérifié sur le fil principal : les
+## fils de construction les lisent ensuite sans passer par la liaison), ou null : tout fichier de station est alors
+## lu dans le dossier du moteur (bancs, essais depuis les sources).
+static var fichiers: Variant = null
+## Fichiers déjà lus dans le dossier du moteur : la porte refuse d'ouvrir une station après coup (on ne mélange pas
+## deux lieux).
+static var lus_du_dossier: PackedStringArray = PackedStringArray()
+
+
+## Octets du fichier de station `nom` : entrée `moteur/<nom>` du paquet vérifié si une station est ouverte (vide si
+## elle ne la porte pas), sinon le fichier `chemin_dossier` du moteur.
+static func octets(nom: String, chemin_dossier: String) -> PackedByteArray:
+	if fichiers != null:
+		return (fichiers as Dictionary).get(nom, PackedByteArray())
+	lus_du_dossier.append(nom)
+	return FileAccess.get_file_as_bytes(chemin_dossier) if FileAccess.file_exists(chemin_dossier) else PackedByteArray()
+
+
 ## Amorce : les données du dossier du moteur sont lues dès que cette classe est chargée, avant le premier usage de
 ## `latitude` par un autre script (certains convertissent des coordonnées à leur propre chargement). La porte les
 ## remplace ensuite par celles du paquet de la station. À garder APRÈS les autres variables statiques.
