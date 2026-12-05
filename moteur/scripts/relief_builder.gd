@@ -509,10 +509,13 @@ func _preparer(fin_us: int) -> void:
 			# puis anneau lointain
 			if _k < nz:
 				var base: int = _k * nx
+				# (lues une fois par ligne de grille : ce sont des variables depuis que l'emprise vient de la station,
+				# et 580 000 lectures de plus ralentissaient assez le décodage pour déplacer la suite — voir l'audit)
+				var h_base: float = ReliefDonnees.H_BASE
+				var h_echelle: float = ReliefDonnees.H_ECHELLE
 				for j in range(nx):
 					var o: int = 3 * (base + j)
-					_h[base + j] = ReliefDonnees.H_BASE \
-						+ float(int(_octets[o]) * 256 + int(_octets[o + 1])) * ReliefDonnees.H_ECHELLE
+					_h[base + j] = h_base + float(int(_octets[o]) * 256 + int(_octets[o + 1])) * h_echelle
 			else:
 				_decoder_ligne_lointaine(_k - nz)
 			_k += 1

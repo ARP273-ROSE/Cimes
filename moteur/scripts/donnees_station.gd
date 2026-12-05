@@ -36,6 +36,8 @@ const SCHEMAS: Dictionary = {
 	"ARASEMENTS": ["l", ["t", "s", "f", "f", "f", "f"]],
 	"PLAFONDS_25": ["l", ["t", "s", "f", "f", "f", "f"]],
 	# lieu : origine du repère du jeu (latitude, longitude), point et altitude du bulletin météo
+	"RELIEF": ["r", {"nx": "i", "nz": "i", "x_ouest": "f", "x_est": "f", "z_nord": "f", "z_sud": "f", "h_base": "f", "h_echelle": "f"}],
+	"LIEUX_NOMMES": ["l", ["t", "s", "f", "f", "i"]],
 	"LIEU": ["r", {"latitude": "f", "longitude": "f", "meteo_latitude": "f", "meteo_longitude": "f", "meteo_altitude": "f", "fuseau": "s"}],
 	# appareils au sol : [nom, [lat, lon] du bas, [lat, lon] du haut]
 	"FILS_NEIGE": ["l", ["t", "s", ["t", "f", "f"], ["t", "f", "f"]]],

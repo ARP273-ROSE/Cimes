@@ -66,6 +66,9 @@ func _ouvrir() -> String:
 	elif not DonneesStation.charger_texte(domaine.get_string_from_utf8(), "moteur/domaine.json du paquet"):
 		# (données refusées par leur schéma : la station est refusée, on ne lance pas un lieu à moitié décrit)
 		return "donnees_moteur"
+	# (l'emprise du relief suit les données qui viennent d'être chargées)
+	ReliefDonnees.prendre()
+	ReliefFin.caler()
 	station = ouverte
 	# fichiers de la station : les petits gardés en mémoire, tous déposés dans un dossier propre à ce lancement pour
 	# les lecteurs qui ouvrent un fichier (relief fin, décor…). Déposés à chaque lancement depuis le paquet qui vient

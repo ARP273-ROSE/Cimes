@@ -35,6 +35,24 @@ revérifier ligne à ligne. Quatre de ses écarts (1, 2, 3, 6) étaient déjà c
 | 6 | Taux d'occupation et masses | 🟢 géométrie à 70 % comme le pendule et la puissance ; 80 kg le skieur équipé, 75 kg le passager du funiculaire (sans skis), documenté |
 | 7 | Téléskis : tension corrigée (30 kN) | 🟢 fait depuis |
 
+### Constat nouveau du 05/12 : le sol de quatre lignes dépend de la vitesse de la machine 🟠
+
+Trouvé en sortant l'emprise du relief vers les données : à valeurs strictement identiques, ralentir
+le décodage du relief (deux lectures de variable de plus par nœud) change la géométrie de quatre
+lignes autour de la gare du glacier — Vanoise, Panoramic, Grattalu, téléphérique de la Grande
+Motte. Mesuré sur la Vanoise seule : le sol lu à la gare amont vaut 307,69 m ou 311,62 m au-dessus
+du départ selon le cas (4 m), d'où une batterie de galets en plus ou en moins et des pylônes
+différents. Reproduit trois fois, à l'identique.
+
+Ce qui est établi : l'écart vient du **moment** où la ligne lit le sol à ses gares
+(`RemonteesDomaine._poser` → `hauteur_ligne`), pas d'une valeur. Ce qui ne l'est pas : la retouche
+de terrain précise qui passe avant ou après (pièces fines des gares recalées, fenêtre fine qui suit
+la caméra : hypothèses, non prouvées). Le décodage a été remis à sa vitesse d'avant (valeurs lues
+une fois par ligne de grille), l'empreinte est identique ; **la course elle-même n'est pas
+corrigée** : une machine plus lente peut poser ces quatre lignes 4 m plus haut ou plus bas.
+À faire : rendre le sol des lignes indépendant de l'ordre (lire un relief figé), puis choisir à
+l'écran laquelle des deux hauteurs est la bonne.
+
 ## 3. Sécurité
 
 | Surface | Constat | Verdict |

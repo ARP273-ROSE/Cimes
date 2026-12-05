@@ -72,7 +72,9 @@ func _tick() -> void:
 			# construction finie, pas seulement « prête » : sans fil (headless), pret passe à vrai au début de la
 			# fin de construction, le noyau et les véhicules lointains viennent après une pause (présents ou
 			# absents d'une passe à l'autre selon la machine)
-			_construite = (_lg as LigneRemontee).pret
+			# (déjà prête à notre arrivée : la fin de construction se fait en tranches après pret, seul le compteur dit
+			# qu'elle est allée au bout)
+			_construite = (_lg as LigneRemontee).pret and (_lg as LigneRemontee).constructions > 0
 			if not _construite:
 				_lg.construite.connect(func() -> void: _construite = true, CONNECT_ONE_SHOT)
 			_main.aller_a_remontee(_lg)

@@ -23,17 +23,34 @@ extends Node3D
 const KF: int = 5                    # grille du dépôt : 5,00 m
 const KHD: int = 25                  # pack haute définition : 1,00 m
 const KMOYEN: int = 10               # voie moyenne : 2,50 m, sans la grille au mètre en mémoire
-const NCX: int = ReliefDonnees.NX - 1
-const NCZ: int = ReliefDonnees.NZ - 1
-const L_X: float = (ReliefDonnees.X_EST - ReliefDonnees.X_OUEST) / float(NCX)
-const L_Z: float = (ReliefDonnees.Z_SUD - ReliefDonnees.Z_NORD) / float(NCZ)
+## (emprise lue de la station par ReliefDonnees : variables, recalées par caler() quand la station change)
+static var NCX: int = ReliefDonnees.NX - 1
+static var NCZ: int = ReliefDonnees.NZ - 1
+static var L_X: float = (ReliefDonnees.X_EST - ReliefDonnees.X_OUEST) / float(NCX)
+static var L_Z: float = (ReliefDonnees.Z_SUD - ReliefDonnees.Z_NORD) / float(NCZ)
 static var K: int = KF               # mailles fines par maille à 25 m
 static var NJ: int = NCX * KF + 1
 static var NI: int = NCZ * KF + 1
 static var PX: float = L_X / KF
 static var PZ: float = L_Z / KF
-const X0: float = ReliefDonnees.X_OUEST
-const Z0: float = ReliefDonnees.Z_NORD
+static var X0: float = ReliefDonnees.X_OUEST
+static var Z0: float = ReliefDonnees.Z_NORD
+
+
+## Reprend l'emprise de ReliefDonnees (données de station rechargées), la finesse en cours gardée.
+static func caler() -> void:
+	NCX = ReliefDonnees.NX - 1
+	NCZ = ReliefDonnees.NZ - 1
+	L_X = (ReliefDonnees.X_EST - ReliefDonnees.X_OUEST) / float(NCX)
+	L_Z = (ReliefDonnees.Z_SUD - ReliefDonnees.Z_NORD) / float(NCZ)
+	X0 = ReliefDonnees.X_OUEST
+	Z0 = ReliefDonnees.Z_NORD
+	NJ = NCX * K + 1
+	NI = NCZ * K + 1
+	PX = L_X / K
+	PZ = L_Z / K
+
+
 const FICHIER: String = "res://data/station/relief_fin.bin"
 const FONDU: float = 64.0
 const R1: float = 256.0              # demi-côté de la grille à 5 m
