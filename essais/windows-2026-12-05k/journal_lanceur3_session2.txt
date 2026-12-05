@@ -1,0 +1,9 @@
+[Perf] cran 0/7 — tout (profil de départ) ; MSAA ×4 ; rendu 100 %
+[Perf] machine : AMD Ryzen 9 5900X 12-Core Processor, 24 cœurs, 68.6 Go — NVIDIA GeForce RTX 5070 Ti (dedie) — forward_plus / vulkan — écran 3840x2160 @ 60 Hz → mode auto
+[Gel3D] image de 1.4 s, finie à 23:37:13 — pipelines compilés : maillage 0, surface 139, dessin 0, spécialisation 52 ; scripts 1423 ms, physique 188 ms, préparation du rendu 3 ms
+[Perf] remontées : détail 1/2 (saccades, fil principal)
+[Perf] remontées : détail 2/2 (saccades, fil principal)
+[Perf] remontées : détail 1/2 (marge)
+[Perf] fenêtre en arrière-plan (20 i/s)
+[Perf] fenêtre au premier plan
+[Perf] remontées : détail 0/2 (marge)
