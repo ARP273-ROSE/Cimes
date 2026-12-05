@@ -5,16 +5,19 @@ extends Node3D
 ## (tracé OpenStreetMap : 63 m, sol presque plat vers 2 941 m). Retour
 ## d'utilisateur, 24/10/2026 : « la piste noire du Tunnel, avec un tunnel dans la
 ## montagne » — « ben creuse ».
-## Tête de chaque côté là où l'arête couvre la voûte d'au moins 1 m ;
-## au-delà, tranchée d'accès rabotée au niveau du sol ; près des têtes, le
+## Tête de chaque côté à la bouche relevée (le tube dépasse là où le relief
+## ne le couvre pas) ; au-delà, tranchée d'accès rabotée au niveau du sol ; près des têtes, le
 ## relief est retiré au-dessus du tube (« trou » de la pièce fine).
 ## D'après une vidéo de la piste (retour d'utilisateur, 25/10/2026) : un tube
 ## étroit, rond (≈ 3,2 m), cerclé d'acier rouillé tous les 80 cm, garni de
 ## tôles ondulées près des bouches, la roche nue boulonnée et grillagée au
-## milieu ; en haut (bouche est, à l'arrivée du TKD du 3000), un cadre d'acier
+## milieu ; à la bouche est, un cadre d'acier
 ## à deux portes ouvertes ; en bas (bouche ouest), la dernière cerce dépasse
-## dans une tranchée de neige, coiffée d'une bâche orange ; sol de neige.
+## dans une tranchée de neige, coiffée d'une bâche orange (l'arrivée du TKD du
+## 3000 est devant elle) ; sol de neige, presque plat (2 936 m au sol affiché).
 
+## Bouches relevées sur l'image aérienne (retour d'essai du 05/12/2026, « entrée sortie tunnel ») : l'ouest à 1 m
+## de l'ancien tracé OSM, l'est à 5 m (3,7 m plus au nord, 3 m plus à l'ouest) ; 61 m d'une bouche à l'autre.
 ## Où il est, et la remontée qui arrive devant sa bouche ouest : table TUNNEL_PISTE des données de la station.
 ## Une station sans cette table n'a pas de tunnel de piste.
 static func prevu() -> bool:
@@ -46,9 +49,7 @@ const H_PIED: float = Y_CENTRE    # (repère du centre de la voûte)
 const H_CLE: float = Y_CENTRE + R_TUBE
 const PAS_CERCE: float = 0.8
 const L_TOLE: float = 14.0        # tôles ondulées depuis chaque bouche
-const COUVERTURE: float = 1.0     # roche au-dessus de la clé aux têtes
 const PAS: float = 1.0
-const RABOT_TETE: float = 5.0     # sol de la pièce tenu au niveau du tube jusque-là dans chaque tête (m)
 
 var relief: ReliefBuilder = null
 var a: Vector3                    # sol à la bouche ouest
@@ -81,29 +82,19 @@ func amenagement_relief(rel: ReliefBuilder) -> Dictionary:
 	var pb: Vector2 = RemonteesDomaine.monde(b_ll().x, b_ll().y)
 	if not relief.dans_le_bloc(pa.x, pa.y) or not relief.dans_le_bloc(pb.x, pb.y):
 		return {}
-	a = Vector3(pa.x, relief.hauteur(pa.x, pa.y), pa.y)
-	b = Vector3(pb.x, relief.hauteur(pb.x, pb.y), pb.y)
+	# (sol des bouches : le sol affiché ; la bouche est, sur la pente raide de la face est, était calée 4,6 m trop haut
+	# par le relief du bloc — le tube finissait en l'air au-dessus de la neige ; 05/12/2026)
+	a = Vector3(pa.x, relief.hauteur_sol_fenetre(pa.x, pa.y), pa.y)
+	b = Vector3(pb.x, relief.hauteur_sol_fenetre(pb.x, pb.y), pb.y)
 	var d: Vector3 = Vector3(b.x - a.x, 0.0, b.z - a.z)
 	longueur = d.length()
 	t = d / longueur
 	r = Vector3(t.z, 0.0, -t.x).normalized()
-	# têtes : là où l'arête couvre la clé d'au moins COUVERTURE
-	var seuil := func(u: float) -> bool:
-		return _dessus(u) >= _axe(u).y + H_CLE + COUVERTURE
-	u_a = longueur * 0.5
-	var u: float = 0.0
-	while u < longueur * 0.5:
-		if seuil.call(u):
-			u_a = u
-			break
-		u += 0.25
-	u_b = longueur * 0.5
-	u = longueur
-	while u > longueur * 0.5:
-		if seuil.call(u):
-			u_b = u
-			break
-		u -= 0.25
+	# têtes aux bouches relevées, même là où le relief à 25 m ne couvre pas la voûte (avant : là où l'arête la
+	# couvrait d'1 m ; la tête ouest tombait 24 m dedans, une tranchée ouverte à la place du tube qui dépasse dans la
+	# neige ; retour d'essai du 05/12/2026)
+	u_a = 0.0
+	u_b = longueur
 	_construire()
 	var xz := func(p: Vector3) -> Vector2:
 		return Vector2(p.x, p.z)
@@ -123,14 +114,29 @@ func amenagement_relief(rel: ReliefBuilder) -> Dictionary:
 	while u_est < longueur + 40.0 and float(dessus_max.call(u_est)) > _axe(u_est).y + 0.3:
 		u_est += 1.0
 	print("[TunnelPiste] tranchées de %.0f à %.0f m" % [u_ouest, u_est])
-	# (RABOT_TETE dans chaque tête, sous le relief déjà retiré au-dessus du tube : la grille de la pièce, à 2 m, montait sinon
+	# (3 m dans chaque tête, sous le relief déjà retiré au-dessus du tube : la grille de la pièce, à 2 m, montait sinon
 	# de la tranchée au toit de l'arête en un pas — un pan raide juste devant la bouche est, sous lequel on sortait
 	# « sous terre », et un ressaut de 2 m au seuil ; retour d'essai PWA du 29/11/2026, « côté est je tombe »)
 	# (tranchée ouest au niveau du seuil de la bouche : accès à plat depuis l'arrivée du TKD du 3000, ci-dessous)
 	var y_seuil: float = _axe(u_a).y - 0.05
-	for bout in [[u_ouest, u_a + RABOT_TETE], [u_b - RABOT_TETE, u_est]]:
+	# toit de chaque tête : là où l'arête passe 2,5 m au-dessus de la clé (relief retiré jusque-là, plus bas)
+	var toits: Array = []
+	for tete in [[u_a, 1.0], [u_b, -1.0]]:
+		var u0b: float = tete[0]
+		var sens: float = tete[1]
+		var u_toit: float = u0b
+		var uu: float = u0b
+		while absf(uu - u0b) < longueur * 0.5:
+			if _dessus(uu) >= _axe(uu).y + H_CLE + 2.5:
+				u_toit = uu
+				break
+			uu += 0.25 * sens
+		toits.append(u_toit)
+	# (rabot jusqu'au toit, dans le tube — son fondu de 1,5 m reste sous le trou du relief, qui va 2,5 m plus loin : les têtes aux bouches relevées laissent jusqu'à 22 m de tube sous un relief
+	# plus bas que la voûte, qui en garnissait le sol de 1,3 m — bench_tunnel_piste, 05/12/2026)
+	for bout in [[u_ouest, maxf(u_a + 3.0, float(toits[0])), true], [minf(u_b - 3.0, float(toits[1])), u_est, false]]:
 		var u0: float = bout[0]
-		var ouest: bool = float(bout[1]) <= u_a + RABOT_TETE + 0.01
+		var ouest: bool = bout[2]
 		while u0 < float(bout[1]) - 0.05:
 			var u1: float = minf(u0 + 1.0, bout[1])
 			var p0: Vector3 = a + t * u0
@@ -176,21 +182,12 @@ func amenagement_relief(rel: ReliefBuilder) -> Dictionary:
 	# relief retiré au-dessus du tube près des têtes (là où le fondu du
 	# rabot et la pente de l'arête passeraient dans la voûte)
 	var trous: Array = []
-	for tete in [[u_a, 1.0], [u_b, -1.0]]:
-		var u0b: float = tete[0]
-		var sens: float = tete[1]
-		var u_toit: float = u0b
-		var uu: float = u0b
-		while absf(uu - u0b) < longueur * 0.5:
-			if _dessus(uu) >= _axe(uu).y + H_CLE + 2.5:
-				u_toit = uu
-				break
-			uu += 0.25 * sens
+	for i_t in range(2):
+		var u0b: float = [u_a, u_b][i_t]
+		var sens: float = [1.0, -1.0][i_t]
+		var u_toit: float = toits[i_t]
 		var q0: Vector3 = a + t * (u0b - sens * 0.3)
-		# (au moins jusqu'au bout du rabot de la tête — 3 m, son fondu de 1,5 m et une maille de 2 m de la pièce — : là où
-		# l'arête couvre vite le tube, le trou s'arrêtait au ras du rabot et la pièce remontait dans le tube juste après,
-		# un ressaut de 0,6 m à l'ouest et un mur à l'est ; vu avec les bouches relevées le 05/12/2026)
-		var q1: Vector3 = a + t * (u0b + sens * maxf(absf(u_toit - u0b) + 2.5, RABOT_TETE + 1.5 + 2.0 + 1.0))
+		var q1: Vector3 = a + t * (u_toit + sens * 2.5)
 		trous.append(PackedVector2Array([xz.call(q0 - r * (R_TUBE + 0.4)), xz.call(q0 + r * (R_TUBE + 0.4)),
 			xz.call(q1 + r * (R_TUBE + 0.4)), xz.call(q1 - r * (R_TUBE + 0.4))]))
 	var bb: Rect2 = Rect2(xz.call(a), Vector2.ZERO).expand(xz.call(b))

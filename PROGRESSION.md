@@ -65,6 +65,7 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 - [x] Empreinte : passages différents sur les télésièges expliqués (qualité automatique), outil corrigé
 - [x] Tunnel de piste et arrivée du téléski lié décrits par la station (banc du tunnel vert)
 - [x] Plus aucune clé de ligne de Tignes dans le code du moteur (test)
+- [x] Repris de l'origine le 05/12 (`moteur/ORIGINE` à jour, branche `nas-funival`) : tunnel de piste refait là-bas sur les mêmes bouches (têtes aux bouches, sol presque plat à 2 936 m calé sur le sol affiché) — sa version remplace ma retouche, avec les positions lues dans la station ; roues de renvoi du téléphérique de la Grande Motte à la même hauteur
 - [x] Tunnel de piste recalé sur les deux bouches relevées par l'utilisateur le 05/12 (ouest à 1,2 m, est à 4,8 m de l'ancien tracé ; 61 m au lieu de 63). Altitudes du relevé (2 929,6 et 2 946,4 m) NON reprises : le jeu garde son relief (2 936,0 et 2 940,6 m) — écart à trancher à l'écran
 - [ ] Sons : rangés par type d'appareil, ils restent au moteur ; seuls les modèles de bâtiments propres à Tignes (gares du Fornet, de la Grande Motte, du funiculaire) restent à sortir
 - [ ] Textes du moteur en deux langues
