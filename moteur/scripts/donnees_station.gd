@@ -77,6 +77,23 @@ static func octets(nom: String, chemin_dossier: String) -> PackedByteArray:
 	return FileAccess.get_file_as_bytes(chemin_dossier) if FileAccess.file_exists(chemin_dossier) else PackedByteArray()
 
 
+## Image de station `nom` (.png ou .jpg) : décodée depuis le paquet vérifié si une station est ouverte (null si
+## elle ne la porte pas), sinon la ressource importée `chemin_dossier` du moteur.
+static func image(nom: String, chemin_dossier: String) -> Image:
+	if fichiers == null:
+		var t: Texture2D = load(chemin_dossier) as Texture2D
+		return t.get_image() if t != null else null
+	var brut: PackedByteArray = octets(nom, "")
+	var img: Image = Image.new()
+	var err: int = ERR_FILE_NOT_FOUND
+	if not brut.is_empty():
+		err = img.load_jpg_from_buffer(brut) if nom.get_extension() == "jpg" else img.load_png_from_buffer(brut)
+	if err != OK:
+		push_error("Station : image %s absente ou illisible" % nom)
+		return null
+	return img
+
+
 ## Vrai une fois la porte passée : la source des données est fixée pour tout le lancement.
 static var porte_passee: bool = false
 ## Dossier où la porte a déposé les fichiers de la station ouverte (un par lancement), ou "".

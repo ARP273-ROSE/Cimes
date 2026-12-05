@@ -340,7 +340,7 @@ func _preparer_hd(r: ReliefBuilder, h0: PackedFloat32Array, h_retouche: PackedFl
 		if pire > 4.0:
 			print("[ReliefHD] %s : couloir à %.1f m du relevé au pire, raccord en pente douce" % [String(D["cle"]), pire])
 	if n.has_method("set_pistes"):
-		var im: Image = (load("res://textures/pistes_masque.png") as Texture2D).get_image()
+		var im: Image = DonneesStation.image("pistes_masque.png", "res://textures/pistes_masque.png")
 		if im != null:
 			if im.is_compressed():
 				im.decompress()

@@ -439,7 +439,9 @@ func build(t: TunnelBuilder, cran: int = 0) -> void:
 
 
 func _octets_png(chemin: String) -> PackedByteArray:
-	var img: Image = (load(chemin) as Texture2D).get_image()
+	var img: Image = DonneesStation.image(chemin.get_file(), chemin)
+	if img == null:
+		return PackedByteArray()
 	if img.is_compressed():
 		img.decompress()
 	img.convert(Image.FORMAT_RGB8)
@@ -734,7 +736,9 @@ func _image_ortho(chemin: String) -> Image:
 	if OS.has_feature("web"):
 		img = load(chemin.replace("res://textures/", "res://textures/web/")) as Image
 	else:
-		img = (load(chemin) as Texture2D).get_image()
+		img = DonneesStation.image(chemin.get_file(), chemin)
+	if img == null:
+		img = Image.create(4, 4, false, Image.FORMAT_RGB8)
 	if img.is_compressed():
 		img.decompress()
 	# (mode allégé de la PWA : 25 Mo de moins, 03/11/2026)
