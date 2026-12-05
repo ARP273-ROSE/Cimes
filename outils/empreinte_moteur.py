@@ -55,6 +55,18 @@ def main() -> int:
     mesure = mesurer()
     total = sum(v[0] for v in mesure.values())
     if "--noter" in sys.argv:
+        # une référence prise sur un seul passage a déjà capté un état rare d'une remontée (Grattalu, 05/12/2026) :
+        # on ne note que la géométrie que deux passages donnent à l'identique, un troisième départageant
+        autre = mesurer()
+        douteux = sorted(c for c in mesure if mesure[c][:2] != (autre.get(c) or [None, None])[:2])
+        if douteux:
+            troisieme = mesurer()
+            for c in douteux:
+                if autre[c][:2] == troisieme.get(c, [None, None])[:2]:
+                    mesure[c] = autre[c]
+                elif mesure[c][:2] != troisieme.get(c, [None, None])[:2]:
+                    sys.exit(f"{c} : trois passages, trois géométries — référence non notée")
+            print("départagé par un troisième passage : " + ", ".join(douteux))
         REFERENCE.write_text(json.dumps(mesure, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(f"référence notée : {len(mesure)} groupes, {total} maillages")
         return 0
