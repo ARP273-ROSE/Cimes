@@ -6,7 +6,8 @@ class_name DonneesStation
 ## écart (type, longueur, clé). Une table absente ou refusée est vide : le moteur tourne alors sans exception.
 ##
 ## Schémas : "s" texte, "f" décimal, "i" entier, "b" booléen ; ["l", T] liste ; ["d", K, T] dictionnaire à clés
-## K (s, i ou b) ; ["t", T1, T2…] suite de longueur fixe ; ["r", {champ: T}] fiche à champs fixes ; ["o", A, B] l'un
+## K (s, i ou b) ; ["t", T1, T2…] suite de longueur fixe ; ["r", {champ: T}] fiche à champs fixes, ["rf", …] à champs
+## facultatifs ; ["o", A, B] l'un
 ## ou l'autre.
 
 const FICHIER: String = "res://data/station/domaine.json"
@@ -34,6 +35,11 @@ const SCHEMAS: Dictionary = {
 	"PALIERS": ["l", ["t", ["l", ["t", "s", "b", "f", "b"]], "f", "f", "f"]],
 	"ARASEMENTS": ["l", ["t", "s", "f", "f", "f", "f"]],
 	"PLAFONDS_25": ["l", ["t", "s", "f", "f", "f", "f"]],
+	# réglages par appareil (LigneRemontee.reglage) : tous facultatifs, le moteur a la valeur de la famille
+	"REGLAGES": ["d", "s", ["rf", {"tension_h": "f", "diametre_porteur": "f", "motrice_amont": "b", "voie_porteurs": "f",
+		"pas_galets": "f", "ea_tracteur": "f", "zeta_tracteur": "f", "places": "i",
+		"marche": ["rf", {"pts": ["l", ["t", "f", "f"]], "a_dem": "f", "a_frein": "f", "v_pas": "f", "d_pas": "f",
+			"v_pylone": "f", "garde_apres_pylone": "b"}]}]],
 }
 
 static var _tables: Dictionary = {}
@@ -78,7 +84,7 @@ static func charger(chemin: String) -> bool:
 
 
 static func _vide(schema: Variant) -> Variant:
-	return {} if schema is Array and String(schema[0]) in ["d", "r"] else []
+	return {} if schema is Array and String(schema[0]) in ["d", "r", "rf"] else []
 
 
 static func _entier(x: Variant) -> Variant:
@@ -145,13 +151,19 @@ static func _lire(x: Variant, schema: Variant, prof: int) -> Array:
 					return []
 				d[cle] = r[0]
 			return [d]
-		"r":
+		"r", "rf":
 			var champs: Dictionary = s[1]
-			if not (x is Dictionary and (x as Dictionary).size() == champs.size()):
+			var facultatifs: bool = String(s[0]) == "rf"
+			if not x is Dictionary or (not facultatifs and (x as Dictionary).size() != champs.size()):
 				return []
+			for c in (x as Dictionary):
+				if not champs.has(c):
+					return []
 			var f: Dictionary = {}
 			for c in champs:
 				if not (x as Dictionary).has(c):
+					if facultatifs:
+						continue
 					return []
 				var r: Array = _lire(x[c], champs[c], prof + 1)
 				if r.is_empty():
