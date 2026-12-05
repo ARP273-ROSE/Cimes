@@ -15,6 +15,13 @@ class_name SkieursPistes
 extends Node3D
 
 const PORTEE: float = 300.0
+## Hors du champ de vision élargi de cette marge, un skieur n'est pas posé, sauf à moins de PRES_TOUJOURS mètres.
+const MARGE_CHAMP: float = 0.26             # rad (15°)
+const PRES_TOUJOURS: float = 40.0
+## Tout poser, comme avant : sans écran (les bancs lisent positions et poses de tous les skieurs), ou sur demande.
+## `--skieurs-champ` : le tri par le champ de vision même sans écran (mesures).
+static var tout_dessiner: bool = "--skieurs-tous" in OS.get_cmdline_user_args() \
+	or (DisplayServer.get_name() == "headless" and not ("--skieurs-champ" in OS.get_cmdline_user_args()))
 const APPARITION_MIN: float = 120.0
 const PAS_ECH: float = 25.0                # échantillons des axes de pistes (m)
 const CASE_ECH: float = 200.0
@@ -949,6 +956,11 @@ func _process_corps(delta: float) -> void:
 			vivants[int(ag["id"])] = ag
 	# avance et dessin
 	var n_c: Array = [0, 0, 0, 0, 0, 0, 0]      # places prises : 4 corps, skieurs (jambes : × 2), skieurs tombés
+	# champ de vision : demi-angle de la diagonale de l'image, plus une marge (corps, ombre portée vers le champ)
+	var axe_vue: Vector3 = -cam.global_transform.basis.z
+	var taille_vue: Vector2 = get_viewport().get_visible_rect().size
+	var format: float = taille_vue.x / maxf(taille_vue.y, 1.0)
+	var cos_champ: float = cos(minf(atan(tan(deg_to_rad(cam.fov) * 0.5) * sqrt(1.0 + format * format)) + MARGE_CHAMP, PI))
 	_t_pique -= delta
 	positions.clear()
 	var n_front: int = 0
@@ -1003,6 +1015,14 @@ func _process_corps(delta: float) -> void:
 		var lat: float = float(ag2["dec"]) + float(ag2["amp"]) * sin(arg)
 		var p2: Vector2 = q + nrm * lat
 		# cap le long de la trace (axe + balancement)
+		# hors du champ et pas tout près : il avance, mais on ne le pose pas (jambes, skis, sept écritures par skieur —
+		# les deux tiers du temps de cette boucle, mesuré à Tignes le 05/12/2026)
+		if not tout_dessiner:
+			var vers: Vector3 = Vector3(p2.x - pc.x, 0.0, p2.y - pc.z)
+			if vers.length_squared() > PRES_TOUJOURS * PRES_TOUJOURS:
+				vers.y = _hauteur(p2) + 1.0 - pc.y
+				if vers.normalized().dot(axe_vue) < cos_champ:
+					continue
 		var d_lat: float = float(ag2["amp"]) * w * cos(arg)
 		var dir: Vector2 = (tg + nrm * d_lat).normalized()
 		var cap: float = atan2(-dir.x, -dir.y)
