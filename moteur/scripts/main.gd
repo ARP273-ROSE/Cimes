@@ -725,7 +725,7 @@ func _amenagement_sortie_secours() -> Dictionary:
 
 ## Tunnel de la piste noire du Tunnel (Pissaillas) : percé dans le relief.
 func _amenagement_tunnel_piste() -> Dictionary:
-	if tunnel_piste != null or relief == null:
+	if tunnel_piste != null or relief == null or not TunnelPiste.prevu():
 		return {}
 	tunnel_piste = TunnelPiste.new()
 	tunnel_piste.name = "TunnelPiste"

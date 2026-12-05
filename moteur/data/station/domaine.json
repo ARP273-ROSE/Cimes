@@ -3,7 +3,8 @@
   "PALIERS": "(1768 m : le sol du LiDAR HD au départ des Boisses est à 1769 m, comme la fiche ; le palier à 1755 m, pris sur l'ancien relief, enterrait les deux gares de 14 m et dressait le P2 des Boisses à 48 m — retour d'utilisateur du 25/11/2026 : « pylône 2 TCD Boisses à 45 m, trop haut ») départs des TSD Marais et Aiguille Rouge, côte à côte (retour d'utilisateur du 19/11/2026 : « le terrassement de la gare aval de Marais recouvre le départ d'Aiguille Rouge, Marais un peu plus haut ; les deux doivent être level ») : quais à 2161,96 et 2163,39 m, palier commun à mi-hauteur",
   "RELIEF": "Emprise du relief principal dans le repère du jeu (x vers l'est, z vers le sud) ; la ligne 0 de relief_hauteurs.png est au nord. altitude = h_base + (256·R + G) × h_echelle. Relief IGN RGE ALTI, Licence Ouverte Etalab 2.0.",
   "LIEUX_NOMMES": "Lieux nommés (OpenStreetMap) : nom, x, z, altitude affichée (0 = aucune).",
-  "RELIEF_LOINTAIN": "Anneau de relief lointain (carré de n nœuds, maille pas, rotondité de la Terre incluse) ; ligne 0 de relief_lointain_hauteurs.png au nord. altitude = (256·R + G) × h_echelle. Terrain Tiles (SRTM / EU-DEM / GMTED), photo aérienne IGN (Licence Ouverte Etalab 2.0)."
+  "RELIEF_LOINTAIN": "Anneau de relief lointain (carré de n nœuds, maille pas, rotondité de la Terre incluse) ; ligne 0 de relief_lointain_hauteurs.png au nord. altitude = (256·R + G) × h_echelle. Terrain Tiles (SRTM / EU-DEM / GMTED), photo aérienne IGN (Licence Ouverte Etalab 2.0).",
+  "TUNNEL_PISTE": "Tunnel de piste percé dans une arête (piste noire du Tunnel, Pissaillas ; tracé OpenStreetMap) : bouche ouest a (sortie), bouche est b (entrée, portes). `ligne` : remontée dont l'arrivée est imposée devant la bouche ouest, `devant` mètres dehors dans l'axe et `cote` mètres sur le côté de la montée (retour d'essai du 29/11/2026 : l'arrivée des données était sur la crête, 15 m au-dessus de la bouche). Table absente : pas de tunnel."
  },
  "tables": {
   "TSF_DEBUTANTS": [
@@ -571,6 +572,15 @@
    "z_nord": -20790.0,
    "pas": 200.0,
    "h_echelle": 0.25
+  },
+  "TUNNEL_PISTE": {
+   "a_lat": 45.4187081,
+   "a_lon": 7.0199413,
+   "b_lat": 45.4186695,
+   "b_lon": 7.0207474,
+   "ligne": "tkd_3000",
+   "devant": 10.0,
+   "cote": 9.0
   }
  }
 }

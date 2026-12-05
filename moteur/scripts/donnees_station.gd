@@ -38,6 +38,7 @@ const SCHEMAS: Dictionary = {
 	# lieu : origine du repère du jeu (latitude, longitude), point et altitude du bulletin météo
 	"RELIEF": ["r", {"nx": "i", "nz": "i", "x_ouest": "f", "x_est": "f", "z_nord": "f", "z_sud": "f", "h_base": "f", "h_echelle": "f"}],
 	"RELIEF_LOINTAIN": ["r", {"n": "i", "x_ouest": "f", "z_nord": "f", "pas": "f", "h_echelle": "f"}],
+	"TUNNEL_PISTE": ["rf", {"a_lat": "f", "a_lon": "f", "b_lat": "f", "b_lon": "f", "ligne": "s", "devant": "f", "cote": "f"}],
 	"LIEUX_NOMMES": ["l", ["t", "s", "f", "f", "i"]],
 	"LIEU": ["r", {"latitude": "f", "longitude": "f", "meteo_latitude": "f", "meteo_longitude": "f", "meteo_altitude": "f", "fuseau": "s"}],
 	# appareils au sol : [nom, [lat, lon] du bas, [lat, lon] du haut]

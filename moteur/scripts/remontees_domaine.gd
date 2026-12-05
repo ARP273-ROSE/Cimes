@@ -378,12 +378,13 @@ func _geometrie_fin() -> Dictionary:
 ## était sur la crête, 15 m au-dessus de la bouche et 30 m à côté). Les pylônes gardent leur place au sol : d et x
 ## recalculés sur le nouvel axe.
 static func _amont_impose(cle: String) -> Vector2:
-	if cle == "tkd_3000":
+	if not cle.is_empty() and cle == TunnelPiste.ligne_liee():
 		# devant la bouche OUEST du tunnel, côté de la montée : 10 m dehors et 9 m sur le côté (pas dans l'axe du tube) ;
 		# l'arrivée des données était sur l'arête que le tunnel traverse, 16 m plus haut, et l'on basculait sur l'autre
 		# versant ; posée devant la bouche est, au-delà de l'arête, le câble passait dans la bosse (bench_charge)
-		var wa: Vector2 = monde(TunnelPiste.A_LL.x, TunnelPiste.A_LL.y)
-		var wb: Vector2 = monde(TunnelPiste.B_LL.x, TunnelPiste.B_LL.y)
+		var wa: Vector2 = monde(TunnelPiste.a_ll().x, TunnelPiste.a_ll().y)
+		var wb: Vector2 = monde(TunnelPiste.b_ll().x, TunnelPiste.b_ll().y)
+		var reglage: Dictionary = DonneesStation.table("TUNNEL_PISTE")
 		var t: Vector2 = (wb - wa).normalized()
 		var n: Vector2 = Vector2(-t.y, t.x)
 		var D: Dictionary = {}
@@ -394,7 +395,7 @@ static func _amont_impose(cle: String) -> Vector2:
 			var w0: Vector2 = monde(float(D["amont"][0]), float(D["amont"][1]))
 			if (w0 - wa).dot(n) < 0.0:
 				n = -n
-		var w: Vector2 = wa - t * 10.0 + n * 9.0
+		var w: Vector2 = wa - t * float(reglage.get("devant", 10.0)) + n * float(reglage.get("cote", 9.0))
 		return monde_inverse(w)
 	return Vector2.INF
 

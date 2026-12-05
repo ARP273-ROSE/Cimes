@@ -19,7 +19,8 @@ cuits, départ à ski sur le domaine (`--depart=domaine`, passé par le lanceur)
 relief et l'annonce des gares du funiculaire (quatre lignes du glacier ; référence d'empreinte renotée).
 **Rien de tout cela n'a été vu à l'écran** (le NAS n'a pas de carte graphique).
 Reste dans le moteur : sons,
-trois ouvrages propres au lieu (tunnel de piste, arrivée du téléski voisin, gare amont partagée),
+un ouvrage propre au lieu (départ du téléphérique dans la gare du funiculaire ; le tunnel de piste et
+l'arrivée du téléski voisin sont passés en données, table TUNNEL_PISTE),
 181 clés de sons, textes. La tension variable du câble était déjà faite à l'origine (audit corrigé).
 Attendu de l'utilisateur : sauvegarder la clé privée des paquets ; dire quand passer le dépôt en public.
 
@@ -57,7 +58,8 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 - [x] `tsd6_fresse` instable dans l'empreinte : état d'affichage de six rails, pas la géométrie (audit §2)
 - [x] Relief lointain dans les données de station
 - [x] Empreinte : passages différents sur les télésièges expliqués (qualité automatique), outil corrigé
-- [ ] Sons vers le paquet ; ouvrages propres au lieu isolés (tunnel de piste, arrivée du TKD 3000, gare du glacier)
+- [x] Tunnel de piste et arrivée du téléski lié décrits par la station (banc du tunnel vert)
+- [ ] Sons vers le paquet ; départ du téléphérique dans la gare du funiculaire (vient avec le funiculaire en brique commune)
 - [ ] Textes du moteur en deux langues
 - [ ] Deuxième station
 - [ ] Manuel PDF fr/en ; `cargo fuzz` ; signature des binaires
