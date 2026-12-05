@@ -37,6 +37,8 @@ const SCHEMAS: Dictionary = {
 	"PLAFONDS_25": ["l", ["t", "s", "f", "f", "f", "f"]],
 	# lieu : origine du repère du jeu (latitude, longitude), point et altitude du bulletin météo
 	"RELIEF": ["r", {"nx": "i", "nz": "i", "x_ouest": "f", "x_est": "f", "z_nord": "f", "z_sud": "f", "h_base": "f", "h_echelle": "f"}],
+	# altitudes (m) entre lesquelles la neige s'installe en hiver ; sans la table : 1 750 à 1 950 m
+	"ENNEIGEMENT": ["rf", {"bas": "f", "haut": "f"}],
 	"RELIEF_LOINTAIN": ["r", {"n": "i", "x_ouest": "f", "z_nord": "f", "pas": "f", "h_echelle": "f"}],
 	"TUNNEL_PISTE": ["rf", {"a_lat": "f", "a_lon": "f", "b_lat": "f", "b_lon": "f", "ligne": "s", "devant": "f", "cote": "f"}],
 	"FUNICULAIRE": ["rf", {"modele": "s"}],

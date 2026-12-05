@@ -12,6 +12,8 @@ static var Z_NORD: float = 0.0
 static var Z_SUD: float = 25.0
 static var H_BASE: float = 0.0
 static var H_ECHELLE: float = 0.1     # altitude = H_BASE + (256·R + G) × H_ECHELLE
+## Altitudes (m) entre lesquelles la neige s'installe en hiver : rien dessous, partout dessus (hors roche raide).
+static var LIMITE_NEIGE: Vector2 = Vector2(1750.0, 1950.0)
 ## Lieux nommés : [nom, x, z, altitude affichée (0 = aucune)]
 static var LIEUX: Array = []
 static var _amorce: bool = prendre()
@@ -40,5 +42,8 @@ static func prendre() -> bool:
 	Z_SUD = zs
 	H_BASE = float(r.get("h_base", 0.0))
 	H_ECHELLE = he
+	var en: Dictionary = DonneesStation.table("ENNEIGEMENT")
+	var bas: float = float(en.get("bas", 1750.0))
+	LIMITE_NEIGE = Vector2(bas, maxf(float(en.get("haut", 1950.0)), bas + 1.0))
 	LIEUX = DonneesStation.table("LIEUX_NOMMES")
 	return bon

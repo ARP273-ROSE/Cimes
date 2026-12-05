@@ -58,6 +58,7 @@ uniform vec4 volumes[48];           // volumes percés (ReliefBuilder.percer_vol
 uniform int n_volumes = 0;
 varying vec3 pw;
 uniform float hiver = 0.0;          // skieur : neige, relief ombré
+uniform vec2 limite_neige = vec2(1750.0, 1950.0);    // altitudes entre lesquelles la neige s'installe (table RELIEF de la station)
 uniform float leger = 0.0;          // crans ≥ 3 : sans grain ni détail de près
 uniform sampler2D pistes : filter_linear, repeat_disable;
 uniform float avec_pistes = 0.0;
@@ -86,7 +87,7 @@ float bruit(vec2 p) {
 vec3 en_hiver(vec3 c, vec2 uv, vec3 cam) {
 	vec3 n = normalize(nw);
 	float dam = avec_pistes > 0.5 ? texture(pistes, uv).r : 0.0;
-	float neige = smoothstep(0.62, 0.80, n.y) * smoothstep(1750.0, 1950.0, pw.y);
+	float neige = smoothstep(0.62, 0.80, n.y) * smoothstep(limite_neige.x, limite_neige.y, pw.y);
 	neige = max(neige, dam);
 	// ombrage marqué (la neige ne se lit que par ses ombres)
 	float l = 0.36 + 0.74 * max(dot(n, normalize(soleil)), 0.0);
@@ -240,6 +241,7 @@ uniform float gamma = 1.0;
 uniform vec3 brume = vec3(0.50, 0.62, 0.78);
 varying vec3 pw;
 uniform float hiver = 0.0;          // skieur : neige, relief ombré
+uniform vec2 limite_neige = vec2(1750.0, 1950.0);    // altitudes entre lesquelles la neige s'installe (table RELIEF de la station)
 uniform float leger = 0.0;          // crans ≥ 3 : sans grain ni détail de près
 uniform sampler2D pistes : filter_linear, repeat_disable;
 uniform float avec_pistes = 0.0;
@@ -268,7 +270,7 @@ float bruit(vec2 p) {
 vec3 en_hiver(vec3 c, vec2 uv, vec3 cam) {
 	vec3 n = normalize(nw);
 	float dam = avec_pistes > 0.5 ? texture(pistes, uv).r : 0.0;
-	float neige = smoothstep(0.62, 0.80, n.y) * smoothstep(1750.0, 1950.0, pw.y);
+	float neige = smoothstep(0.62, 0.80, n.y) * smoothstep(limite_neige.x, limite_neige.y, pw.y);
 	neige = max(neige, dam);
 	// ombrage marqué (la neige ne se lit que par ses ombres)
 	float l = 0.36 + 0.74 * max(dot(n, normalize(soleil)), 0.0);
@@ -2781,6 +2783,7 @@ func _hiver_mat(m: ShaderMaterial, pistes_ok: bool) -> void:
 			m.set_shader_parameter("pistes", _tex_pistes)
 			m.set_shader_parameter("avec_pistes", 1.0)
 	m.set_shader_parameter("hiver", _hiver)
+	m.set_shader_parameter("limite_neige", ReliefDonnees.LIMITE_NEIGE)
 	m.set_shader_parameter("leger", 1.0 if _leger else 0.0)
 	_mats_hiver.append(m)
 	if not _volumes.is_empty():

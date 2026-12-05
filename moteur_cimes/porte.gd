@@ -213,6 +213,8 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			"meteo_longitude": d["longitude"], "meteo_altitude": (e[4] + e[5]) * 0.5, "fuseau": d["fuseau"]},
 		"RELIEF": {"nx": nx, "nz": nz, "x_ouest": e[0], "x_est": e[2], "z_nord": e[1], "z_sud": e[3],
 			"h_base": h_base, "h_echelle": h_ech},
+		# (rien ne dit où s'arrête la neige d'une station déduite : elle est enneigée de bas en haut)
+		"ENNEIGEMENT": {"bas": h_base - 200.0, "haut": h_base - 100.0},
 		"RELIEF_LOINTAIN": {"n": n, "x_ouest": xo, "z_nord": zn, "pas": PAS_LOINTAIN, "h_echelle": h_ech_l},
 	}
 	return {"domaine.json": JSON.stringify({"tables": tables}).to_utf8_buffer(), "lignes.bin": lignes_bin,

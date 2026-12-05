@@ -1444,8 +1444,10 @@ func _suite_process(delta: float) -> void:
 		relief.set_ombres_portees(permises, permises and dehors and portee)
 		# relief léger dès le cran 3 (PC) : son nuanceur pèse 30 à 40 % de la carte à ces crans (audit du moteur, 16/11/2026)
 		relief.set_leger(not OS.has_feature("web") and perf_manager.cran >= 3)
-	if relief != null and cabin != null:
-		var vue_ext: bool = cabin.view_mode == Cabin.ViewMode.EXTERIOR
+	if relief != null and (cabin != null or not avec_funiculaire):
+		# (station sans funiculaire : pas de vue de conduite — le relief n'était jamais montré, sol invisible à
+		# l'écran : essais Windows du 05/12/2026, « plan gris uniforme »)
+		var vue_ext: bool = cabin != null and cabin.view_mode == Cabin.ViewMode.EXTERIOR
 		var ext: bool = (vue_ext or dehors) and relief.pret
 		relief.visible = (vue_ext or (mode_skieur and not _skieur_en_tunnel())) and relief.pret
 		if domaine != null:
