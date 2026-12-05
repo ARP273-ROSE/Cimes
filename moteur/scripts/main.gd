@@ -32,7 +32,9 @@ var relief: ReliefBuilder = null
 var machine_room: MachineRoomBuilder:
 	get: return funi.machine_room
 	set(v): funi.machine_room = v
-var sortie_secours: SortieSecours = null
+var sortie_secours: SortieSecours:
+	get: return funi.sortie_secours
+	set(v): funi.sortie_secours = v
 var tunnel_piste: TunnelPiste = null
 var lights: TunnelLights:
 	get: return funi.lights
@@ -59,7 +61,9 @@ var auto_operator: AutoOperator:
 var exploitation_log: ExploitationLog:
 	get: return funi.exploitation_log
 	set(v): funi.exploitation_log = v
-var state_receiver: StateReceiver = null
+var state_receiver: StateReceiver:
+	get: return funi.state_receiver
+	set(v): funi.state_receiver = v
 var challenge: Challenge:
 	get: return funi.challenge
 	set(v): funi.challenge = v
@@ -371,35 +375,8 @@ func _ready() -> void:
 	print("[PerceNeige3D] Ready.")
 
 
-## Allume ou coupe tout l'éclairage du tunnel (néons et leurs tubes). Pour
-## une vraie nuit, la lumière ambiante et la teinte du brouillard baissent
-## aussi : il ne reste que les phares, l'éclairage des gares, de la salle
-## des machines et de la cabine.
 func set_tunnel_lights(on: bool) -> void:
-	tunnel_lights_on = on
-	if lights != null:
-		lights.set_enabled(on)
-	if track != null:
-		track.set_loop_lamps(on)     # réglettes de l'évitement
-		if on:
-			_light_cull_accum = 999.0      # rallumage dès l'image suivante
-	if _env != null:
-		_env.ambient_light_energy = AMBIENT_ON if on else AMBIENT_OFF
-		_env.fog_light_energy = FOG_LIGHT_ON if on else FOG_LIGHT_OFF
-		# Noir TOTAL (retour du 03/10 : « éclairages éteints le tunnel doit
-		# être dans le noir total, là on le voit ») : le ciel, invisible
-		# dans le tunnel, éclairait encore par ses reflets sur les parois
-		# lisses ; en qualité haute (vue 3D du PC), l'illumination globale
-		# SDFGI et le brouillard volumétrique réinjectaient aussi de la
-		# lumière.
-		_env.background_energy_multiplier = 1.0 if on else 0.0
-		_env.sdfgi_energy = 1.0 if on else 0.0
-		_env.volumetric_fog_gi_inject = 0.5 if on else 0.0
-		# reflets spéculaires du ciel (pare-brise, rails, parois lisses) :
-		# ciel à énergie nulle plutôt que source de reflets désactivée —
-		# même effet, sans changer les shaders à chaud (iPad, 05/10/2026)
-		_energie_ciel(1.0 if on else 0.0)
-	print("[Tunnel] éclairage %s" % ["allumé" if on else "coupé"])
+	funi.set_tunnel_lights(on)
 
 
 func _energie_ciel(e: float) -> void:
@@ -418,12 +395,8 @@ func toggle_tunnel_lights() -> void:
 	set_tunnel_lights(not tunnel_lights_on)
 
 
-## Éclairage intérieur de la cabine (touche C, bouton CABINE) — comme le PC.
 func toggle_cabin_lights() -> void:
-	if physics == null:
-		return
-	physics.lights_cabin = not physics.lights_cabin
-	print("[Cabine] éclairage %s" % ["allumé" if physics.lights_cabin else "éteint"])
+	funi.toggle_cabin_lights()
 
 
 # Diagnostic de performance : --masquer=hud,cabin,lights,voie/Nom… cache des
@@ -487,33 +460,7 @@ func apply_rame(rame2: bool) -> void:
 # Banc : vérifie le chemin bouton tactile → Input.action_press →
 # is_action_pressed → consigne → vitesse, en conduite MANUELLE.
 func _drivetest() -> void:
-	await get_tree().create_timer(1.0).timeout
-	# PRÊT/DÉPART refuse une consigne à 0 (comme le PC) : on la monte avant
-	physics.speed_cmd = 1.0
-	var refus: String = physics.request_depart()
-	print("[DriveTest] request_depart lancé%s" % ((" — refusé : " + refus) if refus != "" else ""))
-	while not physics.trip_started:
-		await get_tree().create_timer(0.5).timeout
-	# --s=<m> : saute à cette abscisse (captures du tunnel en pleine ligne)
-	# --vue=1 : vue extérieure (mesure du coût des passagers, tous dessinés)
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--s="):
-			physics.s = float(a.substr(4))
-			physics.s_prev_step = physics.s
-		elif a.begins_with("--vue=") and cabin != null:
-			cabin.set_view(int(a.substr(6)))
-	print("[DriveTest] trip démarré — action_press(speed_up) 6 s")
-	Input.action_press("speed_up")
-	await get_tree().create_timer(6.0).timeout
-	Input.action_release("speed_up")
-	print("[DriveTest] speed_cmd=%.2f v=%.2f (attendu : cmd>0.9, v>1)"
-		% [physics.speed_cmd, physics.v])
-
-	# Diagnostic : --mesh-stats en arg projet → imprime le nombre de vertices
-	# par nœud et le total, puis continue normalement. Sert à vérifier que le
-	# chunking/échantillonnage adaptatif tient ses promesses.
-	if "--mesh-stats" in OS.get_cmdline_user_args():
-		_print_mesh_stats()
+	funi._drivetest()
 
 
 func _print_mesh_stats() -> void:
@@ -541,14 +488,7 @@ func _collect_mesh_stats(node: Node, totals: Dictionary) -> void:
 
 
 func _build_state_receiver() -> void:
-	state_receiver = StateReceiver.new()
-	state_receiver.name = "StateReceiver"
-	add_child(state_receiver)
-	state_receiver.set_physics(physics)
-	state_receiver.cabin = cabin   # bascule de vue pilotée par le PC (O)
-	state_receiver.main = self     # application du numéro de rame (1/2)
-	# fault_manager peut être set après si besoin (en client mode minimal,
-	# on ne le construit pas pour ne pas dupliquer la logique Python)
+	funi._build_state_receiver()
 
 
 func _build_announcements() -> void:
@@ -595,29 +535,7 @@ const REMPLISSAGE_GARE_WEB: float = 0.3
 
 
 func _remplissage_gares_web() -> void:
-	var vus: Dictionary = {}
-	for racine in [stations, station_halls, machine_room]:
-		if racine == null:
-			continue
-		for n in (racine as Node).find_children("*", "MeshInstance3D", true, false):
-			var mi: MeshInstance3D = n
-			var mats: Array = []
-			if mi.material_override != null:
-				mats.append(mi.material_override)
-			if mi.mesh != null:
-				for i in range(mi.mesh.get_surface_count()):
-					var m: Material = mi.get_surface_override_material(i)
-					mats.append(m if m != null else mi.mesh.surface_get_material(i))
-			for m in mats:
-				if not (m is StandardMaterial3D) or vus.has(m):
-					continue
-				vus[m] = true
-				var sm: StandardMaterial3D = m
-				if sm.emission_enabled or sm.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
-					continue
-				sm.emission_enabled = true
-				sm.emission = sm.albedo_color * REMPLISSAGE_GARE_WEB
-				sm.emission_energy_multiplier = 1.0
+	funi._remplissage_gares_web()
 
 
 func _build_machine_room() -> void:
@@ -641,19 +559,8 @@ func _build_relief() -> void:
 		% (Time.get_ticks_msec() - t0))
 
 
-## Galerie de secours, de la chambre du tunnel à la piste : dès que les
-## altitudes du relief sont lues (son sol les suit), avant les pièces fines
-## (son aire et son remblai en font partie).
 func _amenagement_sortie_secours() -> Dictionary:
-	if sortie_secours != null or tunnel == null or relief == null:
-		return {}
-	sortie_secours = SortieSecours.new()
-	sortie_secours.name = "SortieSecours"
-	add_child(sortie_secours)
-	sortie_secours.construire(tunnel, relief)
-	Cabin.tag_layer.call_deferred(sortie_secours, Cabin.LAYER_VOIE)
-	print("[SortieSecours] galerie de %d points, portail à %.1f m" % [sortie_secours.sol.size(), sortie_secours.portail.y])
-	return sortie_secours.amenagement_relief(relief)
+	return funi._amenagement_sortie_secours()
 
 
 ## Tunnel de la piste noire du Tunnel (Pissaillas) : percé dans le relief.
@@ -1342,68 +1249,7 @@ func _update_announcement_triggers() -> void:
 
 
 func _handle_continuous_input(delta: float) -> void:
-	if mode_skieur:
-		# le clavier fait marcher le skieur (ZQSD, flèches, Maj) : rien de
-		# la conduite ; V bascule 1re / 3e personne
-		if Input.is_action_just_pressed("toggle_view") and commandes_skieur != null:
-			commandes_skieur.basculer_vue()
-		if Input.is_action_just_pressed("pause"):
-			_paused = not _paused
-		return
-	if Input.is_action_pressed("speed_up"):
-		physics.speed_cmd = clampf(physics.speed_cmd + speed_cmd_rate * delta, 0.0, 1.0)
-	if Input.is_action_pressed("speed_down"):
-		physics.speed_cmd = clampf(physics.speed_cmd - speed_cmd_rate * delta, 0.0, 1.0)
-
-	# Frein service : tant que bouton enfoncé. On lève le flag
-	# manual_brake_held → le régulateur coupe le couple et met le frein à
-	# fond (il ne tire plus contre le frein). Le relâchement rend la main
-	# au régulateur (qui redescend brake). Comme le PC (:8499), le frein
-	# tenu ABAISSE aussi la consigne (0,8/s) : relâché, la rame ne
-	# réaccélère plus toute seule vers la consigne d'avant (audit
-	# 07/10/2026 : FREIN 5 s à 12 m/s → 7 m/s, puis retour à 12 tout seul).
-	physics.manual_brake_held = Input.is_action_pressed("brake")
-	if physics.manual_brake_held:
-		physics.speed_cmd = maxf(0.0, physics.speed_cmd - 0.8 * delta)
-
-	# Urgence : latch sur press
-	if Input.is_action_just_pressed("emergency"):
-		physics.emergency = true
-		physics.speed_cmd = 0.0
-
-	if Input.is_action_just_pressed("toggle_headlights"):
-		physics.lights_head = not physics.lights_head
-		cabin.set_headlights(physics.lights_head)
-		print("[Headlights] %s" % ["ON" if physics.lights_head else "OFF"])
-
-	if Input.is_action_just_pressed("ready_depart"):
-		if physics.arret_elec:
-			_flash("Arrêt électrique engagé : le relâcher d'abord")
-		elif physics.emergency and not (fault_manager != null
-				and fault_manager.is_active_catastrophic()):
-			# urgence relâchée par PRÊT/DÉPART — sauf voyage terminé par
-			# une panne catastrophique (seul R relance, comme le PC)
-			physics.release_emergency()
-			print("[Emergency released]")
-		elif not physics.trip_started:
-			# Séquence réelle : annonce, portes, confirmation de l'autre
-			# rame puis buzzer 6-8 s, la traction ne colle qu'à la fin.
-			# Refus (urgence, panne catastrophique, défaut porte, consigne
-			# à 0…) affiché au HUD, comme les messages du PC.
-			var refus: String = physics.request_depart()
-			if refus != "":
-				_flash(refus)
-			else:
-				print("[Departure sequence] portes puis buzzer")
-
-	if Input.is_action_just_pressed("pause"):
-		_paused = not _paused
-		print("[Paused] %s" % _paused)
-
-	if Input.is_action_just_pressed("toggle_view"):
-		cabin.toggle_view()
-		_orbit_touches.clear()   # plus de doigt fantôme d'une vue à l'autre
-		_orbit_pinch_dist = 0.0
+	funi._handle_continuous_input(delta)
 
 
 # Caméra orbitale (vue extérieure) : suivi des doigts pour le pincement.
@@ -1418,22 +1264,7 @@ var _commande_tenue: String = ""
 
 
 func _pupitre_clic(pos: Vector2, enfonce: bool) -> bool:
-	if not enfonce:
-		if _commande_tenue == "":
-			return false
-		_commande_pupitre(_commande_tenue, false)
-		_commande_tenue = ""
-		return true
-	if cabin == null or cabin.view_mode != Cabin.ViewMode.FPV:
-		return false
-	var nom: String = cabin.pupitre_commande_sous(pos)
-	if nom == "":
-		return false
-	if _commande_tenue != "":
-		_commande_pupitre(_commande_tenue, false)
-	_commande_tenue = nom
-	_commande_pupitre(nom, true)
-	return true
+	return funi._pupitre_clic(pos, enfonce)
 
 
 ## Touches que la vue 3D embarquée passe au PC (tout sauf F9 = skieur et
@@ -1674,17 +1505,11 @@ func _input(event: InputEvent) -> void:
 
 
 func _view_rotate(mr_view: bool, dx: float, dy: float) -> void:
-	if mr_view:
-		cabin.camera_machines.rotate_by(dx, dy)
-	else:
-		cabin.orbit_rotate(dx, dy)
+	funi._view_rotate(mr_view, dx, dy)
 
 
 func _view_zoom(mr_view: bool, factor: float) -> void:
-	if mr_view:
-		cabin.camera_machines.zoom(factor)
-	else:
-		cabin.orbit_zoom(factor)
+	funi._view_zoom(mr_view, factor)
 
 
 # Inversion du sens de marche (touche I / bouton INVERSER) — cas d'usage :
@@ -2137,13 +1962,7 @@ func evacuation_possible() -> bool:
 
 
 func _rame_du_skieur() -> Cabin:
-	if skieur == null or skieur.support == null:
-		return null
-	if cabin != null and cabin.is_ancestor_of(skieur.support):
-		return cabin
-	if cabin_ghost != null and cabin_ghost.is_ancestor_of(skieur.support):
-		return cabin_ghost
-	return null
+	return funi._rame_du_skieur()
 
 
 func evacuer() -> void:
@@ -2205,18 +2024,8 @@ func _piques_occasions(dt: float, en_gare: bool, a_pied_tunnel: bool) -> void:
 		_pique_skieur("SKIEUR_VOIE", 0.6, 4.5)
 
 
-## Issues remises quand la rame est de nouveau à quai, portes ouvertes
-## (ou quand on quitte le skieur).
 func _maj_issues(forcer: bool = false) -> void:
-	for c in [cabin, cabin_ghost]:
-		if c == null or not c.issues_retirees:
-			continue
-		var s_r: float = physics.s if c == cabin else physics.ghost_s_render()
-		var a_quai: bool = s_r <= PNConstants.START_S + 5.0 or s_r >= PNConstants.STOP_S - 5.0
-		if forcer or (a_quai and physics.doors_open):
-			c.retirer_issues(false)
-			if collisions != null:
-				collisions.set_issues(c, false)
+	funi._maj_issues(forcer)
 
 
 ## Vue 3D du PC : le PC allume ou éteint le mode skieur (StateReceiver).
@@ -2678,114 +2487,12 @@ func _mode_skieur_ui(on: bool) -> void:
 		touch.set_mode_skieur(on)
 
 
-## Garde-fous du skieur (08/10/2026). (1) À pied, une rame EN MARCHE qui
-## l'atteint le percute : retour au refuge — pas « embarqué » par la caisse
-## (« je me suis pris l'autre rame en pleine tête, ça m'a fait monter à
-## bord »). (2) À bord, passé sous le plancher (fente, pénétration), il est
-## reposé dessus. (3) À bord, roues et châssis de bogie de SA rame sont
-## cachés : ils dépassent dans la voiture.
 func _securite_skieur() -> void:
-	if cabin == null or skieur == null:
-		return
-	var car_len: float = cabin.train_length / float(cabin.car_count)
-	if skieur.support == null:
-		if absf(physics.v) > 0.3:
-			for c in [cabin, cabin_ghost]:
-				if c == null:
-					continue
-				for ci in range(c._car_roots.size()):
-					var car: Node3D = c._car_roots[ci]
-					var loc: Vector3 = car.global_transform.affine_inverse() * skieur.global_position
-					if absf(loc.x) < 1.70 and absf(loc.z) < car_len * 0.5 + 0.3 \
-							and loc.y > -2.8 and loc.y < 2.2:
-						# DEDANS (entre deux voitures, contre la cloison : le
-						# rayon sous ses pieds a pu manquer le plancher) : on le
-						# rattache à la voiture, ce n'est pas un choc (retour d'utilisateur,
-						# 09/10/2026 : « arrivé à la cloison qui sépare les deux
-						# wagons, il me dit que je me suis fait percuter »)
-						# Portes fermées, il est forcément DANS la caisse (jusqu'au
-						# vantail, 1,68 m) : glissé un peu sous le plancher par une
-						# fente, on le repose dedans au lieu de le « percuter » et
-						# de l'envoyer en gare (retour d'utilisateur, 13/10/2026)
-						var fermees: bool = not (physics.door_leaves_open if c == cabin
-							else physics.ghost_doors_open())
-						if (absf(loc.x) < 1.45 or fermees) and loc.y > TrainBodyBuilder.Y_FLOOR - 0.6 \
-								and loc.y < TrainBodyBuilder.Y_CENTER + 1.4 \
-								and ci < c._interior_cars.size():
-							var v: Node3D = c._interior_cars[ci]
-							if loc.y < TrainBodyBuilder.Y_FLOOR - 0.10:
-								var lv: Vector3 = v.global_transform.affine_inverse() * skieur.global_position
-								lv.x = clampf(lv.x, -1.35, 1.35)
-								lv.y = TrainBodyBuilder.Y_FLOOR + Cabin.STEP_LIFT + 0.12
-								skieur.global_position = v.global_transform * lv
-								skieur.velocity = Vector3.ZERO
-								print("[Skieur] glissé sous le plancher, portes fermées : reposé dans la voiture")
-							skieur.support = v
-							skieur._support_xf = v.global_transform
-							return
-						_skieur_percute()
-						return
-	elif is_instance_valid(skieur.support):
-		var loc2: Vector3 = skieur.support.global_transform.affine_inverse() * skieur.global_position
-		# portes fermées, jusqu'au vantail (1,68 m) : sinon on tombait par la
-		# baie d'une porte, sous la rame, sur le quai (13/10/2026)
-		var r_sup: Cabin = cabin if cabin != null and cabin._interior_cars.has(skieur.support) else cabin_ghost
-		var x_max: float = 1.15
-		if r_sup != null and not (physics.door_leaves_open if r_sup == cabin else physics.ghost_doors_open()):
-			x_max = 1.70
-		if loc2.y < TrainBodyBuilder.Y_FLOOR - 0.10 and loc2.y > TrainBodyBuilder.Y_FLOOR - 1.0 \
-				and absf(loc2.x) < x_max and absf(loc2.z) < car_len * 0.5 - 0.3:
-			loc2.x = clampf(loc2.x, -1.35, 1.35)
-			loc2.y = TrainBodyBuilder.Y_FLOOR + Cabin.STEP_LIFT + 0.12
-			skieur.global_position = skieur.support.global_transform * loc2
-			skieur.velocity = Vector3.ZERO
-			print("[Skieur] passé sous le plancher : reposé (x %.2f, z %.2f)" % [loc2.x, loc2.z])
-	var r: Cabin = _rame_du_skieur()
-	for c2 in [cabin, cabin_ghost]:
-		if c2 != null:
-			c2.skieur_a_bord = mode_skieur and c2 == r
-	if audio != null:
-		audio.rame_en_face = mode_skieur and r != null and r == cabin_ghost
-	if r != _bogies_caches:
-		if _bogies_caches != null and is_instance_valid(_bogies_caches):
-			_bogies_caches.set_bogies_visibles(true)
-		_bogies_caches = r
-		if r != null:
-			r.set_bogies_visibles(false)
+	funi._securite_skieur()
 
 
-## À moins de 4,5 m de l'axe du tunnel (balayage tous les 25 m puis au
-## mètre) ou de 3 m du sol de la galerie de secours.
 func _pres_du_tunnel(p: Vector3) -> bool:
-	if tunnel != null:
-		var best: float = INF
-		var sb: float = 0.0
-		var s: float = 0.0
-		while s <= PNConstants.LENGTH:
-			var d: float = tunnel.transform_at(s).origin.distance_squared_to(p)
-			if d < best:
-				best = d
-				sb = s
-			s += 25.0
-		s = maxf(0.0, sb - 25.0)
-		var s1: float = minf(PNConstants.LENGTH, sb + 25.0)
-		while s <= s1:
-			var d2: float = tunnel.transform_at(s).origin.distance_squared_to(p)
-			if d2 < best:
-				best = d2
-				sb = s
-			s += 1.0
-		# les 80 m aux deux bouts sont les gares (quais, salles, terrasse :
-		# « en sortant de la gare du haut, à la porte de la terrasse, il croit
-		# que je suis dans le tunnel », retour d'utilisateur, 08/10/2026) : pas le tunnel
-		if best < 4.5 * 4.5 and sb > 80.0 and sb < PNConstants.LENGTH - 80.0:
-			return true
-	if sortie_secours != null and sortie_secours.pret and sortie_secours.sol.size() > 1:
-		for i in range(1, sortie_secours.sol.size()):
-			var q: Vector3 = Geometry3D.get_closest_point_to_segment(p, sortie_secours.sol[i - 1], sortie_secours.sol[i])
-			if q.distance_to(p) < 3.0:
-				return true
-	return false
+	return funi._pres_du_tunnel(p)
 
 
 ## Abscisse (le long de la ligne) du skieur, recalculée toutes les 0,5 s.
@@ -2794,24 +2501,7 @@ var _t_s_skieur: float = 9.0
 
 
 func _s_du_skieur() -> float:
-	var r: Cabin = _rame_du_skieur()
-	if r == cabin:
-		return physics.s_render
-	if r == cabin_ghost:
-		return physics.ghost_s_render()
-	_t_s_skieur += get_process_delta_time()
-	if _t_s_skieur > 0.5 and tunnel != null:
-		_t_s_skieur = 0.0
-		var p: Vector3 = skieur.global_position
-		var best: float = INF
-		var s: float = 0.0
-		while s <= PNConstants.LENGTH:
-			var d: float = tunnel.transform_at(s).origin.distance_squared_to(p)
-			if d < best:
-				best = d
-				_s_skieur_cache = s
-			s += 20.0
-	return _s_skieur_cache
+	return funi._s_du_skieur()
 
 
 func _skieur_percute() -> void:
@@ -2838,26 +2528,8 @@ func _skieur_conduit() -> void:
 	_flash("Au poste de conduite — SKIEUR pour se lever")
 
 
-## Devant le siège du conducteur, dans la voiture de tête de la rame
-## pilotée (le nœud du siège s'il existe encore, sinon 2,4 m derrière le
-## nez de la voiture, au milieu).
 func _position_poste() -> Vector3:
-	# poste de TÊTE : l'avant à la montée, l'arrière à la descente (la rame
-	# fait un va-et-vient, elle ne se retourne pas)
-	var racine: Node3D = cabin.interior_root_ar if cabin.poste_ar else cabin.interior_root
-	var seat: Node3D = null
-	if racine != null:
-		seat = racine.get_node_or_null("DriverSeatBase") as Node3D
-	if seat != null:
-		return seat.global_position + seat.global_transform.basis.z * 0.7
-	if cabin._interior_cars.is_empty():
-		return skieur.global_position
-	var car_len: float = cabin.train_length / float(cabin.car_count)
-	if cabin.poste_ar:
-		var vd: Node3D = cabin._interior_cars[cabin.car_count - 1]
-		return vd.global_transform * Vector3(0.0, TrainBodyBuilder.Y_FLOOR + 0.3, car_len * 0.5 - 2.4)
-	var v0: Node3D = cabin._interior_cars[0]
-	return v0.global_transform * Vector3(0.0, TrainBodyBuilder.Y_FLOOR + 0.3, -car_len * 0.5 + 2.4)
+	return funi._position_poste()
 
 
 ## Le skieur est dans une gare : salle, quais, couloirs (pas sur la place,
@@ -2874,25 +2546,8 @@ var _bogies_caches: Cabin = null          # rame dont roues et bogies sont cach�
 var _gain_mach_envoye: float = -1.0       # dernier gain machinerie envoyé au PC
 
 
-## Gare où se trouve l'auditeur, pour les buzzers de quai (cf. TrainAudio.
-## gare_ecoute) : skieur à pied → sa gare ; skieur dans une rame → la gare
-## où cette rame est à quai ; vue salle des machines → la gare haute ;
-## sinon (conduite) la gare où la rame pilotée est à quai.
 func _gare_ecoute() -> int:
-	if mode_skieur and skieur != null and skieur.actif:
-		if skieur.support == null:
-			return _gare_skieur
-		var s_r: float = physics.s
-		if cabin_ghost != null and cabin_ghost.is_ancestor_of(skieur.support):
-			s_r = physics.ghost_s_render()
-		if s_r <= PNConstants.START_S + 5.0:
-			return 1
-		return 2 if s_r >= PNConstants.STOP_S - 5.0 else 0
-	if cabin != null and cabin.view_mode == Cabin.ViewMode.MACHINES:
-		return 2
-	if physics.s <= PNConstants.START_S + 5.0:
-		return 1
-	return 2 if physics.s >= PNConstants.STOP_S - 5.0 else 0
+	return funi._gare_ecoute()
 
 
 ## Gain (0-1) de la salle des machines entendu par le skieur à pied en gare

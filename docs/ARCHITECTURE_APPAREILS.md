@@ -108,3 +108,9 @@ des machines identique ligne à ligne (56 791), bancs conduite, pannes et pupitr
 `--drivetest`. Reste pour finir le pas 1 : les fonctions mêlées (`_suite_process`, `_maj_skieur`, `_entrer_skieur`,
 entrées clavier), où le funiculaire et le skieur s'entrecroisent — à découper avant de déplacer ; puis retirer les
 renvois en faisant appeler `main.funi` par les autres scripts.
+
+**05/12, pas 1, deuxième tranche** : 17 fonctions de plus (essai de conduite, réception d'état, sortie de secours,
+éclairage du tunnel et des rames, commandes tenues, position au poste, sécurité autour du tunnel, issues) et 2
+variables. `main.gd` : 3 355 lignes ; `funiculaire.gd` : 1 144. Mêmes vérifications, mêmes résultats. L'outil qui fait
+le déplacement préfixe par `main.` ce qui reste à `main.gd` et laisse un renvoi ; le contrôle de compilation de Godot
+(`--check-only`) attrape tout nom oublié.
