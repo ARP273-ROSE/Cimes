@@ -16,6 +16,8 @@ var code_refus: String = ""
 
 
 func _enter_tree() -> void:
+	# données de la station : lues une fois, ici, avant toute scène et tout fil de construction
+	DonneesStation.charger(DonneesStation.FICHIER)
 	var chemin: String = ""
 	var developpement: bool = false
 	for mot in OS.get_cmdline_user_args():

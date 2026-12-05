@@ -388,11 +388,10 @@ func _chalet(g: Node3D, b: Vector3, t: Vector3, cote: float) -> void:
 ## la poulie de tension, sur un fût tubulaire blanc, est tirée vers l'arrière par des câbles qui montent au
 ## sommet d'un poussard (mât en treillis incliné vers elle) ; contrepoids cylindrique blanc au pied du
 ## poussard ; barres de protection rouges. Cotes estimées sur photo.
-const LIGNES_LSP: Array = ["tkd_col_du_palet", "tkd_pays_desert"]
 
 
 func lsp() -> bool:
-	return String(lg.name) in LIGNES_LSP
+	return String(lg.name) in DonneesStation.table("LIGNES_LSP")
 
 
 func _arrivee_lsp(g: Node3D, zc: float) -> void:

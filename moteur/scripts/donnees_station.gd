@@ -1,0 +1,166 @@
+class_name DonneesStation
+## Données propres à la station que le moteur lisait dans son code : exceptions par appareil (têtes de pylônes
+## imposées, teintes, compositions de balanciers…) et entre appareils (jumelages, replats de gares voisines…).
+## Elles vivent dans data/station/domaine.json — plus tard dans le paquet signé de la station — et le moteur n'en
+## connaît que la FORME : chaque table est lue contre son schéma, valeur par valeur, et refusée en entier au moindre
+## écart (type, longueur, clé). Une table absente ou refusée est vide : le moteur tourne alors sans exception.
+##
+## Schémas : "s" texte, "f" décimal, "i" entier, "b" booléen ; ["l", T] liste ; ["d", K, T] dictionnaire à clés
+## K (s, i ou b) ; ["t", T1, T2…] suite de longueur fixe ; ["r", {champ: T}] fiche à champs fixes ; ["o", A, B] l'un
+## ou l'autre.
+
+const FICHIER: String = "res://data/station/domaine.json"
+const TAILLE_MAX: int = 4 * 1024 * 1024
+const PROFONDEUR_MAX: int = 8
+
+const _CLES: Array = ["l", "s"]
+const _GALETS: Array = ["l", ["t", "i", "s"]]
+const _PAR_PYLONE_F: Array = ["d", "s", ["d", "i", "f"]]
+const SCHEMAS: Dictionary = {
+	"TSF_DEBUTANTS": _CLES, "BRINS_ECHANGES": _CLES, "RETOUR_DROIT": _CLES, "DEUX_SENS": _CLES,
+	"LIGNES_A108": _CLES, "NUMEROS_MELANGES": _CLES, "DEBLAI_NON": _CLES, "DEBLAI_NON_AMONT": _CLES,
+	"LIGNES_LSP": _CLES,
+	"JUMELAGES": ["l", _CLES], "CROISEMENTS": ["l", _CLES],
+	"AVANCES_AVAL": ["d", "s", "f"], "RECULS_AMONT": ["d", "s", "f"],
+	"COMPOS_IMPOSEES": ["d", "s", ["d", "i", ["o", _GALETS, ["d", "s", _GALETS]]]],
+	"BATTERIES_MIXTES": ["d", "s", ["d", "i", _GALETS]],
+	"BRINS_EGAUX": ["d", "s", ["l", "i"]], "RETOUR_SANS": ["d", "s", ["l", "i"]],
+	"PYLONES_AJOUTES": ["d", "s", ["l", ["r", {"f": "f", "retour": "b"}]]],
+	"HAUTEURS_MIN": _PAR_PYLONE_F, "TETES_IMPOSEES": _PAR_PYLONE_F,
+	"DIAMETRES_POULIES": ["d", "s", ["t", "f", "f"]],
+	"SOCLES_GARES": ["d", "s", ["d", "b", ["t", "s", "f"]]],
+	"TEINTES_CABINES": ["d", "s", "s"],
+	"REPLATS": ["l", ["t", ["l", ["t", "s", "b", "f"]], "f", "f", "f"]],
+	"PALIERS": ["l", ["t", ["l", ["t", "s", "b", "f", "b"]], "f", "f", "f"]],
+	"ARASEMENTS": ["l", ["t", "s", "f", "f", "f", "f"]],
+	"PLAFONDS_25": ["l", ["t", "s", "f", "f", "f", "f"]],
+}
+
+static var _tables: Dictionary = {}
+static var _lu: bool = false
+## Tables refusées au dernier chargement (nom → raison) : lues par les bancs.
+static var refus: Dictionary = {}
+
+
+## La table `nom`, dans les types de son schéma. Ne pas la modifier : elle est partagée.
+static func table(nom: String) -> Variant:
+	if not _lu:
+		charger(FICHIER)
+	return _tables[nom]
+
+
+## (Re)charge toutes les tables depuis `chemin`. Faux si le fichier manque ou si une table est refusée.
+static func charger(chemin: String) -> bool:
+	_lu = true
+	refus = {}
+	for n in SCHEMAS:
+		_tables[n] = _vide(SCHEMAS[n])
+	var brut: Variant = null
+	if FileAccess.file_exists(chemin):
+		var f: FileAccess = FileAccess.open(chemin, FileAccess.READ)
+		if f != null and f.get_length() <= TAILLE_MAX:
+			brut = JSON.parse_string(f.get_as_text())
+	if not (brut is Dictionary and (brut as Dictionary).get("tables") is Dictionary):
+		refus["*"] = "fichier absent, trop gros ou illisible"
+		push_error("Station : %s absent ou illisible, aucune exception de station" % chemin)
+		return false
+	var lues: Dictionary = brut["tables"]
+	for n in SCHEMAS:
+		if not lues.has(n):
+			continue
+		var r: Array = _lire(lues[n], SCHEMAS[n], 0)
+		if r.is_empty():
+			refus[n] = "forme inattendue"
+			push_error("Station : table %s refusée (forme inattendue)" % n)
+		else:
+			_tables[n] = r[0]
+	return refus.is_empty()
+
+
+static func _vide(schema: Variant) -> Variant:
+	return {} if schema is Array and String(schema[0]) in ["d", "r"] else []
+
+
+static func _entier(x: Variant) -> Variant:
+	if x is float and is_finite(x) and x == floorf(x) and absf(x) < 1.0e9:
+		return int(x)
+	if x is String and (x as String).is_valid_int() and (x as String).length() <= 10:
+		return (x as String).to_int()
+	return null
+
+
+## [valeur] si `x` suit `schema`, [] sinon.
+static func _lire(x: Variant, schema: Variant, prof: int) -> Array:
+	if prof > PROFONDEUR_MAX:
+		return []
+	if schema is String:
+		match schema:
+			"s":
+				return [x] if x is String else []
+			"b":
+				return [x] if x is bool else []
+			"f":
+				return [x] if x is float and is_finite(x) else []
+			"i":
+				var e: Variant = _entier(x) if x is float else null
+				return [e] if e != null else []
+		return []
+	var s: Array = schema
+	match String(s[0]):
+		"l":
+			if not x is Array:
+				return []
+			var l: Array = []
+			for e in (x as Array):
+				var r: Array = _lire(e, s[1], prof + 1)
+				if r.is_empty():
+					return []
+				l.append(r[0])
+			return [l]
+		"t":
+			if not (x is Array and (x as Array).size() == s.size() - 1):
+				return []
+			var t: Array = []
+			for i in range(s.size() - 1):
+				var r: Array = _lire(x[i], s[i + 1], prof + 1)
+				if r.is_empty():
+					return []
+				t.append(r[0])
+			return [t]
+		"d":
+			if not x is Dictionary:
+				return []
+			var d: Dictionary = {}
+			for k in (x as Dictionary):
+				var cle: Variant = null
+				match String(s[1]):
+					"s":
+						cle = k if k is String else null
+					"i":
+						cle = _entier(k) if k is String else null
+					"b":
+						cle = true if k == "true" else (false if k == "false" else null)
+				var r: Array = _lire(x[k], s[2], prof + 1)
+				if cle == null or r.is_empty() or d.has(cle):
+					return []
+				d[cle] = r[0]
+			return [d]
+		"r":
+			var champs: Dictionary = s[1]
+			if not (x is Dictionary and (x as Dictionary).size() == champs.size()):
+				return []
+			var f: Dictionary = {}
+			for c in champs:
+				if not (x as Dictionary).has(c):
+					return []
+				var r: Array = _lire(x[c], champs[c], prof + 1)
+				if r.is_empty():
+					return []
+				f[c] = r[0]
+			return [f]
+		"o":
+			for i in range(1, s.size()):
+				var r: Array = _lire(x, s[i], prof + 1)
+				if not r.is_empty():
+					return r
+	return []

@@ -1818,7 +1818,7 @@ func _porteurs_convexes() -> void:
 func _galets_du_bon_cote() -> void:
 	if tricable() or vaetvient() or _tetes.size() != pylones.size():
 		return
-	var imp: Dictionary = TETES_IMPOSEES.get(String(name), {})
+	var imp: Dictionary = DonneesStation.table("TETES_IMPOSEES").get(String(name), {})
 	var n: int = pylones.size()
 	for i in range(n):
 		var p: Dictionary = pylones[i]
@@ -1877,7 +1877,7 @@ const DEV_MIN_COURSE: float = 4.0
 func _angles_minimaux() -> void:
 	if tricable() or vaetvient() or teleski() or _tetes.size() != pylones.size():
 		return
-	var imp: Dictionary = TETES_IMPOSEES.get(String(name), {})
+	var imp: Dictionary = DonneesStation.table("TETES_IMPOSEES").get(String(name), {})
 	var h0: Array = _tetes.duplicate()
 	for it in range(30):
 		var bouge: bool = false
@@ -1980,7 +1980,7 @@ func _equilibrer_galets() -> void:
 	if tricable() or vaetvient() or teleski() or _tetes.size() != pylones.size() or pylones.size() < 3:
 		return
 	var n: int = pylones.size()
-	var imp: Dictionary = TETES_IMPOSEES.get(String(name), {})
+	var imp: Dictionary = DonneesStation.table("TETES_IMPOSEES").get(String(name), {})
 	var h0: Array = _tetes.duplicate()
 	var fige: Array = []
 	for i in range(n):
@@ -2219,7 +2219,7 @@ func _compressions_nez_tsf(L: float) -> void:
 		if _compression(pylones[i]):
 			continue
 		# (tête imposée : le pylône reste celui de la fiche)
-		if (TETES_IMPOSEES.get(String(name), {}) as Dictionary).has(int((pylones[i] as Dictionary).get("k", -1))):
+		if (DonneesStation.table("TETES_IMPOSEES").get(String(name), {}) as Dictionary).has(int((pylones[i] as Dictionary).get("k", -1))):
 			continue
 		# (pylône d'extrémité à plus de NEZ_PYLONE : pas de pylône de nez, c'est la batterie de galets du nez de gare
 		# qui fait le raccord, en compression quand la ligne monte — pas d'angle hors des galets)
@@ -2274,10 +2274,6 @@ func _compressions_nez_tsf(L: float) -> void:
 ## Cugnai, deux derniers pylônes (fiche : « 8S » tous deux, 5 à 9 m et 4 à 8 m) : le dernier avait été changé en
 ## compression et l'avant-dernier montait 4 m au-dessus de la gare, 32° (03/12/2026). Fresse P2 : 1 m plus bas, l'angle
 ## du brin montée partagé avec P3 (même audit).
-const TETES_IMPOSEES: Dictionary = {"tcd10_daille": {0: 5.81, 1: 22.65, 2: 68.10},
-	"tcd10_vallon_iseran": {0: 6.4, 1: 34.0},
-	"tsf4_cugnai": {7: 217.7, 8: 215.3},
-	"tsd6_fresse": {1: 44.14}}
 
 
 func _imposer_tetes() -> void:
@@ -2285,7 +2281,7 @@ func _imposer_tetes() -> void:
 		for it in range(pylones.size()):
 			if (pylones[it] as Dictionary).has("h_min"):
 				_tetes[it] = maxf(_tetes[it], _sol_teleski(float(pylones[it]["d"])) + float(pylones[it]["h_min"]))
-	var imp: Dictionary = TETES_IMPOSEES.get(String(name), {})
+	var imp: Dictionary = DonneesStation.table("TETES_IMPOSEES").get(String(name), {})
 	if imp.is_empty() or _tetes.size() != pylones.size():
 		return
 	for ii in range(pylones.size()):
@@ -2298,7 +2294,7 @@ func _pylones_de_nez(L: float) -> void:
 	_nez_par_pylone = [false, false]
 	if pylones.is_empty() or _tetes.size() != pylones.size():
 		return
-	var imp: Dictionary = TETES_IMPOSEES.get(String(name), {})
+	var imp: Dictionary = DonneesStation.table("TETES_IMPOSEES").get(String(name), {})
 	_imposer_tetes()
 	_compressions_nez_tsf(L)
 	var n: int = pylones.size() - 1
@@ -3715,14 +3711,13 @@ func decalage_descente(d: float) -> float:
 
 
 ## Diamètres relevés [aval, amont] quand les deux poulies diffèrent (reportage de l'appareil).
-const DIAMETRES_POULIES: Dictionary = {"tsd8_tommeuses": [7.20, 6.10]}
 
 
 ## Rayon du demi-tour des véhicules : ils contournent la poulie d'au moins le
 ## retrait. Sur une ligne dont la poulie vaut la voie, la gare s'évase pour cela.
 func rayon_tour(aval: bool) -> float:
 	var R: float = voie * 0.5
-	if not DIAMETRES_POULIES.has(String(name)):
+	if not DonneesStation.table("DIAMETRES_POULIES").has(String(name)):
 		return R
 	return maxf(R, rayon_poulie(aval) + RETRAIT_POULIE)
 
@@ -3732,8 +3727,8 @@ func rayon_poulie(aval: bool = true) -> float:
 		return R_POULIE_TKD
 	if fixe():
 		return voie * 0.5           # le câble porte les sièges : poulie = voie
-	if DIAMETRES_POULIES.has(String(name)):
-		return float(DIAMETRES_POULIES[String(name)][0 if aval else 1]) * 0.5
+	if DonneesStation.table("DIAMETRES_POULIES").has(String(name)):
+		return float(DonneesStation.table("DIAMETRES_POULIES")[String(name)][0 if aval else 1]) * 0.5
 	return voie * 0.5 - RETRAIT_POULIE
 
 
@@ -4138,11 +4133,10 @@ const TALUS_MAX: float = 20.0
 ## Fornet sur l'éperon rocheux (bâtiment « Iseran », photos RM.net du Fornet) ; son remblai de neige
 ## descendait de 13 m sur 77 m de large (le « prisme blanc »).
 ## Le Vallon et l'arrivée du Fornet sont de plain-pied sur un palier commun (ReliefBuilder.PALIERS).
-const SOCLES_GARES: Dictionary = {"tcd10_vallon_iseran": {true: ["pierre", 1.5]}}
 
 
 func _socle_gare(aval: bool) -> Array:
-	return (SOCLES_GARES.get(String(name), {}) as Dictionary).get(aval, [])
+	return (DonneesStation.table("SOCLES_GARES").get(String(name), {}) as Dictionary).get(aval, [])
 
 
 func _terrassement(aval: bool) -> PackedVector3Array:
@@ -6912,9 +6906,7 @@ func _peupler() -> void:
 
 
 ## Lignes équipées de la pince A-108 (décision d'utilisateur, 02/11/2026).
-const LIGNES_A108: Array = ["tsd8_tommeuses", "tsd6_bollin", "tsd6_fresse"]
 ## Couleur des cabines, ligne par ligne, d'après les photos (les autres gardent celle de leur famille).
-const TEINTES_CABINES: Dictionary = {"tcd10_toviere": "gris", "tcd8_brevieres": "gris", "tcd10_solaise": "noire", "tcd10_daille": "noire", "tcd10_vallon_iseran": "noire"}
 
 
 func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
@@ -6925,8 +6917,8 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	v.famille = famille
 	v.miroir = not sens_droite
 	v.livree = station
-	v.teinte = TEINTES_CABINES.get(String(name), "")
-	v.pince_a108 = String(name) in LIGNES_A108
+	v.teinte = DonneesStation.table("TEINTES_CABINES").get(String(name), "")
+	v.pince_a108 = String(name) in DonneesStation.table("LIGNES_A108")
 	_enfant(v)
 	await v.construire_par_tranches(_pause.bind("véhicules : fabrication"))
 	v.tirer_charge(hash(String(name)) + _vehicules.size() * 7919)
@@ -6943,7 +6935,6 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 ## suivent dans l'ordre croissant, sauf Bollin–Fresse qui mélange tout, et Lanches et Vanoise qui les rangent dans un
 ## ordre aléatoire ») : 1, 2, 3… dans l'ordre où ils passent en gare ; mélangés (tirage fixe par ligne) sur
 ## NUMEROS_MELANGES. Bancs à numéros fixes : tous 1.
-const NUMEROS_MELANGES: Array = ["tsd6_bollin", "tsd6_fresse", "tsd4_lanches", "tsd4_vanoise"]
 
 
 func _numeroter_vehicules() -> void:
@@ -6951,7 +6942,7 @@ func _numeroter_vehicules() -> void:
 		return
 	var n: int = _vehicules.size()
 	var nos: Array = range(1, n + 1)
-	if String(name) in NUMEROS_MELANGES:
+	if String(name) in DonneesStation.table("NUMEROS_MELANGES"):
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.seed = hash(String(name))
 		for k in range(n - 1, 0, -1):

@@ -373,7 +373,7 @@ func _refaire_fond(remontees: Array) -> void:
 		_ajouter_trait(v, cols, a, b, 2.5, Color(0.08, 0.08, 0.10, 0.95))
 		_ajouter_disque(v, cols, a, 6.5, Color(1, 1, 1, 0.95))
 		_ajouter_disque(v, cols, a, 5.0, Color(0.78, 0.06, 0.18, 1.0))
-		if String((r[0] as Node).name) in RemonteesDomaine.DEUX_SENS:
+		if String((r[0] as Node).name) in DonneesStation.table("DEUX_SENS"):
 			# on embarque aux deux bouts (Leissières) : une gare de départ à chaque extrémité
 			_ajouter_disque(v, cols, b, 6.5, Color(1, 1, 1, 0.95))
 			_ajouter_disque(v, cols, b, 5.0, Color(0.78, 0.06, 0.18, 1.0))

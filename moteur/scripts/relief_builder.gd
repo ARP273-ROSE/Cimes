@@ -398,7 +398,7 @@ var _pieces: Array = []               # [rect, nx, nz, hauteurs, masque] (bancs)
 
 func build(t: TunnelBuilder, cran: int = 0) -> void:
 	tunnel = t
-	for k in range(PALIERS.size()):
+	for k in range(DonneesStation.table("PALIERS").size()):
 		amenageurs.append(_amenagement_palier.bind(k))
 	amenageurs.append(_amenagements_gares_plain_pied)
 	_cran_depart = cran
@@ -1559,10 +1559,8 @@ const SORTIE_L: float = 40.0
 ## dehors, le sol du couloir est d'autant plus bas)
 const SORTIE_FOSSE: float = 1.2
 # bâtiments existants ; 3S : machinerie en fosse, gare posée à son niveau (creux de 10 m, PC 03/11/2026)
-const DEBLAI_NON: Array = ["tph_grande_motte", "olympique"]
 ## Gares amont sans déblai : TKD du 3000, posée devant la bouche est du tunnel de la piste (RemonteesDomaine
 ## ._amont_impose) — son déblai creusait la bouche de 7 m (bench_tunnel_piste, 29/11/2026).
-const DEBLAI_NON_AMONT: Array = []
 
 
 ## Maille à 50 m : le déblai couvre des mailles entières, plus large qu'à 25 m (4 m de trop au pied de
@@ -1590,23 +1588,23 @@ func _creuser_gares() -> void:
 
 func _creuser_gares_corps() -> void:
 	var interieur: Dictionary = {}
-	for j in RemonteesDomaine.JUMELAGES:
+	for j in DonneesStation.table("JUMELAGES"):
 		interieur[[j[0], false]] = true    # (tronçon bas : gare amont intermédiaire)
 		interieur[[j[1], true]] = true
 	for D in RemonteesDonnees.LIGNES:
 		var cle: String = String(D["cle"])
-		if cle not in DEBLAI_NON:
+		if cle not in DonneesStation.table("DEBLAI_NON"):
 			var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))
 			var b: Vector2 = RemonteesDomaine.monde(float(D["amont"][0]), float(D["amont"][1]))
 			if a.distance_to(b) < 10.0:
 				continue
 			var dirh: Vector2 = (b - a).normalized()
-			a += dirh * float(RemonteesDomaine.AVANCES_AVAL.get(cle, 0.0))
-			b -= dirh * float(RemonteesDomaine.RECULS_AMONT.get(cle, 0.0))
+			a += dirh * float(DonneesStation.table("AVANCES_AVAL").get(cle, 0.0))
+			b -= dirh * float(DonneesStation.table("RECULS_AMONT").get(cle, 0.0))
 			var demi: float = float(D["voie"]) * 0.5 + 1.5
 			var lg: float = LigneRemontee.l_gare_pour(String(D["famille"])) + 2.0
 			for bout in [[true, a, -dirh], [false, b, dirh]]:
-				if interieur.has([cle, bout[0]]) or _sur_replat(cle, bout[0]) or (not bool(bout[0]) and cle in DEBLAI_NON_AMONT):
+				if interieur.has([cle, bout[0]]) or _sur_replat(cle, bout[0]) or (not bool(bout[0]) and cle in DonneesStation.table("DEBLAI_NON_AMONT")):
 					continue
 				_creuser_gare(bout[1], bout[2], demi, lg, SORTIE_FOSSE if _telecabine(String(D["famille"])) else 0.0)
 	_araser_cretes()
@@ -1620,8 +1618,6 @@ func _creuser_gares_corps() -> void:
 ## [[clé, aval ?, recul derrière la gare (m)]..., altitude du replat, demi-largeur ajoutée, raccord (m)]
 ## Gare aval du 3S (« le sol rentre à l'intérieur de la gare aval », 09/11/2026) : le relief y dépassait de 0,2 m la dalle,
 ## qui suit son altitude au nez de la gare (DEBLAI_NON : pas de déblai).
-const REPLATS: Array = [[[["olympique", false, 30.0], ["tsd6_fontaine_froide", false, 8.0]], 2689.5, 6.0, 25.0],
-	[[["olympique", true, 8.0]], 1832.30, 4.0, 14.0]]
 
 
 static func _bb_poly(poly: PackedVector2Array) -> Rect2:
@@ -1632,7 +1628,7 @@ static func _bb_poly(poly: PackedVector2Array) -> Rect2:
 
 
 func _y_replat(cle: String, aval: bool) -> float:
-	for rp in REPLATS:
+	for rp in DonneesStation.table("REPLATS"):
 		for g in rp[0]:
 			if String(g[0]) == cle and bool(g[1]) == aval:
 				return float(rp[1])
@@ -1640,7 +1636,7 @@ func _y_replat(cle: String, aval: bool) -> float:
 
 
 func _sur_replat(cle: String, aval: bool) -> bool:
-	for rp in REPLATS:
+	for rp in DonneesStation.table("REPLATS"):
 		for g in rp[0]:
 			if String(g[0]) == cle and bool(g[1]) == aval:
 				return true
@@ -1658,15 +1654,6 @@ func _sur_replat(cle: String, aval: bool) -> bool:
 ## la mort entre la gare amont de Brévières et l'aval de Boisses alors que c'est level » ; données : 1772 et 1770 m) :
 ## le relief les mettait à 7,8 m d'écart, sur une rampe à 35 % ; palier commun au niveau du quai de Brévières (au niveau des
 ## Boisses, le dernier pylône de Brévières passait en creux : bench_profil_lignes).
-const PALIERS: Array = [[[["tph_fornet", false, 10.0, true], ["tcd10_vallon_iseran", true, 30.0, false]], 2322.9, 5.0, 10.0],
-	# (1768 m : le sol du LiDAR HD au départ des Boisses est à 1769 m, comme la fiche ; le palier à 1755 m, pris sur
-	# l'ancien relief, enterrait les deux gares de 14 m et dressait le P2 des Boisses à 48 m — retour d'utilisateur du
-	# 25/11/2026 : « pylône 2 TCD Boisses à 45 m, trop haut »)
-	[[["tcd8_brevieres", false, 10.0, false], ["tcd10_boisses", true, 10.0, false]], 1768.0, 5.0, 25.0],
-	# départs des TSD Marais et Aiguille Rouge, côte à côte (retour d'utilisateur du 19/11/2026 : « le terrassement de
-	# la gare aval de Marais recouvre le départ d'Aiguille Rouge, Marais un peu plus haut ; les deux doivent être
-	# level ») : quais à 2161,96 et 2163,39 m, palier commun à mi-hauteur
-	[[["tsd6_marais", true, 10.0, false], ["tsd6_aiguille_rouge", true, 10.0, false]], 2162.7, 5.0, 10.0]]
 
 
 ## Gares de plain-pied (retour d'utilisateur du 16/11/2026 : « tes terrassements où on est super haut ; en vrai on
@@ -1688,10 +1675,10 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 	var hors: Dictionary = {}
 	# gare intermédiaire de deux lignes jumelées : une seule pièce, sous les deux gares dos à dos
 	var double: Dictionary = {}
-	for j in RemonteesDomaine.JUMELAGES:
+	for j in DonneesStation.table("JUMELAGES"):
 		double[[j[0], false]] = true
 		hors[[j[1], true]] = true
-	for pl in PALIERS:
+	for pl in DonneesStation.table("PALIERS"):
 		for g in pl[0]:
 			hors[[String(g[0]), bool(g[1])]] = true
 	var liste: bool = "--liste-plain-pied" in OS.get_cmdline_user_args()
@@ -1707,14 +1694,14 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 			continue
 		var u: Vector2 = (b - a).normalized()
 		var lat: Vector2 = Vector2(-u.y, u.x)
-		a += u * float(RemonteesDomaine.AVANCES_AVAL.get(cle, 0.0))
-		b -= u * float(RemonteesDomaine.RECULS_AMONT.get(cle, 0.0))
+		a += u * float(DonneesStation.table("AVANCES_AVAL").get(cle, 0.0))
+		b -= u * float(DonneesStation.table("RECULS_AMONT").get(cle, 0.0))
 		# toute la largeur du quai et de ses talus (quai : voie / 2 + 5 m, plus le contour extérieur du double
 		# embarquement), et derrière, l'aire d'arrivée à pied côté portillons : à voie / 2 + 4 m et l_gare + 10 m, les
 		# bords du quai et la rampe d'accès des télésièges (jusqu'à 40 m) sortaient de la pièce, sur des remblais de
 		# 2 à 7 m (retour d'utilisateur : « tes terrassements où on est super haut ; en vrai on arrive de plain-pied »)
 		var jum: bool = false
-		for jg in RemonteesDomaine.JUMELAGES:
+		for jg in DonneesStation.table("JUMELAGES"):
 			jum = jum or cle in jg
 		var hl: float = float(D["voie"]) * 0.5 + 8.0 + (LigneRemontee.DECAL_CONTOUR if jum else 0.0)
 		var t0: float = -6.0
@@ -1749,10 +1736,10 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 			# que le raccord de celle-ci ne creuse pas le replat (Olympique : 1,8 m de remblai sinon)
 			var y_rp: float = _y_replat(cle, aval)
 			var denivelee: float = mx - mn
-			var seul: bool = denivelee >= SEUIL_PLAIN_PIED and cle not in DEBLAI_NON and is_nan(y_rp)
+			var seul: bool = denivelee >= SEUIL_PLAIN_PIED and cle not in DonneesStation.table("DEBLAI_NON") and is_nan(y_rp)
 			if not is_nan(y_rp):
 				y_plat = y_rp
-			elif cle in DEBLAI_NON:
+			elif cle in DonneesStation.table("DEBLAI_NON"):
 				y_plat = mx
 			elif denivelee < SEUIL_PLAIN_PIED:
 				# gare en creux (retour d'utilisateur du 16/11/2026 : « le bas de l'Aiguille Percée m'a l'air sous
@@ -1977,7 +1964,7 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 
 
 func _amenagement_palier(k: int) -> Dictionary:
-	var pl: Array = PALIERS[k]
+	var pl: Array = DonneesStation.table("PALIERS")[k]
 	var y: float = float(pl[1])
 	var fondu: float = float(pl[3])
 	var coins: PackedVector2Array = PackedVector2Array()
@@ -1990,8 +1977,8 @@ func _amenagement_palier(k: int) -> Dictionary:
 			var u: Vector2 = (b - a).normalized()
 			var lat: Vector2 = Vector2(-u.y, u.x)
 			# (gares avancées ou reculées sur leur axe : le Vallon, 42 m)
-			var o: Vector2 = a + u * float(RemonteesDomaine.AVANCES_AVAL.get(String(g[0]), 0.0)) if bool(g[1]) \
-					else b - u * float(RemonteesDomaine.RECULS_AMONT.get(String(g[0]), 0.0))
+			var o: Vector2 = a + u * float(DonneesStation.table("AVANCES_AVAL").get(String(g[0]), 0.0)) if bool(g[1]) \
+					else b - u * float(DonneesStation.table("RECULS_AMONT").get(String(g[0]), 0.0))
 			var vers: Vector2 = -u if bool(g[1]) else u          # vers l'arrière de la gare
 			var t0: float = fondu if bool(g[3]) else -8.0
 			var t1: float = LigneRemontee.l_gare_pour(String(D["famille"])) + 2.0 + float(g[2])
@@ -2010,7 +1997,7 @@ func _amenagement_palier(k: int) -> Dictionary:
 
 ## Terrain mis au niveau du replat sous l'emprise de chaque gare (remblai comme déblai), raccord doux autour.
 func _poser_replats() -> void:
-	for rp in REPLATS:
+	for rp in DonneesStation.table("REPLATS"):
 		var rects: Array = []        # [centre, axe, demi-longueur, demi-largeur]
 		for g in rp[0]:
 			for D in RemonteesDonnees.LIGNES:
@@ -2062,7 +2049,6 @@ func _poser_replats() -> void:
 ## d'utilisateur, 04/11/2026 : la montagne a été creusée, replat de 30 m). Déblai côté haut, remblai
 ## côté bas. [clé, d du centre, demi-longueur le long de la ligne, demi-largeur en travers,
 ## abaissement sous le point le plus haut du replat]
-const ARASEMENTS: Array = [["tsd6_leissieres", 581.0, 15.0, 28.0, 4.6]]
 const ARASEMENT_RACCORD: float = 18.0
 
 
@@ -2070,11 +2056,10 @@ const ARASEMENT_RACCORD: float = 18.0
 ## du relevé fin, et la cabine du 3S les traversait à l'approche de l'ouvrage (l'altitude du câble vient du
 ## document, on ne la touche pas). [clé, d début, d fin, demi-largeur, altitude maximale]. Plafond resté
 ## au-dessus du sol fin (2708,7 m à d=1785).
-const PLAFONDS_25: Array = [["olympique", 1772.0, 1826.0, 12.0, 2711.0]]
 
 
 func _plafonner_grille() -> void:
-	for pl in PLAFONDS_25:
+	for pl in DonneesStation.table("PLAFONDS_25"):
 		for D in RemonteesDonnees.LIGNES:
 			if String(D["cle"]) == pl[0]:
 				var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))
@@ -2101,7 +2086,7 @@ func _plafonner_grille() -> void:
 
 
 func _araser_cretes() -> void:
-	for ar in ARASEMENTS:
+	for ar in DonneesStation.table("ARASEMENTS"):
 		for D in RemonteesDonnees.LIGNES:
 			if String(D["cle"]) == ar[0]:
 				var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))

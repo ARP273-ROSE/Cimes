@@ -48,7 +48,6 @@ var _reste_cabine: Array = []
 ## 8 s expiré, la cabine encore à quai portes ouvertes le reprenait comme un skieur qui monte) ; s'il y est encore
 ## quand elle quitte la gare, il repart assis.
 var _sortie_cabine: Array = []
-const TSF_DEBUTANTS: Array = ["tsf4_rosset", "tsf3_panoramic", "tsf4_village", "tsf4_almes", "tsf4_cema"]
 ## Siège : [ligne, instant d'arrivée] pour reconnaître qui reprend aussitôt le siège en sens inverse.
 var _arrivee_siege: Array = []
 var _sous_terre: bool = false    # caméra sous terre (funiculaire) : remontées cachées
@@ -220,7 +219,6 @@ func _caisses_au_chargement() -> void:
 ## Tronçons jumelés : [bas, haut]. Bollin–Fresse dans sa configuration
 ## d'avant 2019 (aiguillage à la gare intermédiaire, double embarquement en
 ## bas — retour d'utilisateur, 24/10/2026 : « je veux l'ancienne config »).
-const JUMELAGES: Array = [["tsd6_bollin", "tsd6_fresse"]]
 
 
 ## Décalage latéral de l'axe d'un téléski coudé au droit de d (points [d, x], interpolés).
@@ -248,7 +246,6 @@ func _ligne_nommee(cle: String) -> LigneRemontee:
 ## Fornet 2 m après le nez OSM du Vallon, on embarque au Vallon 22 à 36 m plus
 ## loin ; la gare du Fornet déborde de 26 m de son nez, celle du Vallon de 34 m
 ## derrière le sien).
-const AVANCES_AVAL: Dictionary = {"tcd10_vallon_iseran": 42.0}
 ## Gares amont reculées vers l'aval (m) : la gare du haut de Fontaine Froide
 ## était dans le bâtiment de l'Olympique à Bellevarde (retour d'utilisateur,
 ## 27/10/2026 ; emprises : 3S x 4059-4103 / z 983-1009, Fontaine Froide
@@ -261,50 +258,42 @@ const PYLONE_SORTIE_GARE: float = 12.0
 ## avant l'arrivée, le câble redescend de la bosse et repasse à plat dessous (« Palafour 15 c'était le pylône en
 ## compression avec câble au-dessus des poulies », 29/11/2026 : les données le donnaient porteur, le câble passait sur
 ## ses galets support du mauvais côté).
-const COMPOS_IMPOSEES: Dictionary = {"tcd10_daille": {2: [[6, "C"]]},
-	"tsd6_palafour": {14: {"montee": [[12, "C"]], "descente": [[10, "C"]]}},
-	"tcd10_vallon_iseran": {1: [[12, "S"]]}}
 ## Relevés « gauche / droite » lus « montée / descente » : sur ces six lignes, TOUS les pylônes support dont les deux
 ## brins diffèrent avaient plus de galets à la descente (33 sur 33), alors que la montée, plus chargée, en demande au
 ## moins autant ; les autres lignes qui diffèrent sont toutes dans le bon sens (audit des relevés, retour d'essai
 ## PC/PWA du 02/12/2026). Brins échangés.
-const BRINS_ECHANGES: Array = ["tsd4_vanoise", "tsf4_village", "tsd6_laisinant", "tsd4_datcha", "tsd6_glacier", "tsf4_cema"]
 ## Relevés à un seul nombre par pylône (le même des deux côtés) : la descente avait pris 8 galets par défaut. Rangs
 ## concernés (vide : tous).
-const BRINS_EGAUX: Dictionary = {"tsd4_cascade": [], "tsf3_mont_blanc": [2], "tke2_montet": [2]}
 ## Cascade, P8 « 4S/4C » et P14 « 6S/6C » dans ce relevé sans colonne de descente : galets dessous et dessus, les deux
 ## côtés pareils (lecture probable, comme les batteries mixtes « SC » des autres relevés).
-const BATTERIES_MIXTES: Dictionary = {"tsd4_cascade": {7: [[8, "SC"]], 13: [[12, "SC"]]}}
 
 
 static func _galets_cotes(cle_l: String, kp: int, q: Dictionary) -> void:
 	if not q.has("montee") or not q.has("descente"):
 		return
-	var mixte: Dictionary = BATTERIES_MIXTES.get(cle_l, {})
+	var mixte: Dictionary = DonneesStation.table("BATTERIES_MIXTES").get(cle_l, {})
 	if mixte.has(kp):
 		q["montee"] = (mixte[kp] as Array).duplicate(true)
 		q["descente"] = (mixte[kp] as Array).duplicate(true)
-	elif BRINS_EGAUX.has(cle_l) and ((BRINS_EGAUX[cle_l] as Array).is_empty() or kp in (BRINS_EGAUX[cle_l] as Array)):
+	elif DonneesStation.table("BRINS_EGAUX").has(cle_l) and ((DonneesStation.table("BRINS_EGAUX")[cle_l] as Array).is_empty() or kp in (DonneesStation.table("BRINS_EGAUX")[cle_l] as Array)):
 		q["descente"] = (q["montee"] as Array).duplicate(true)
-	elif cle_l in BRINS_ECHANGES:
+	elif cle_l in DonneesStation.table("BRINS_ECHANGES"):
 		var m: Variant = q["montee"]
 		q["montee"] = q["descente"]
 		q["descente"] = m
 
 
-const RECULS_AMONT: Dictionary = {"tsd6_fontaine_froide": 28.0, "tcd8_brevieres": 32.0}
 ## Croisements [dessus, dessous] : un pylône à deux étages au point de
 ## croisement, la ligne du dessous plafonnée, celle du dessus au moins
 ## ECART_CROISEMENT m plus haut (retour d'utilisateur, 25/10/2026 : « Pyramides
 ## passe au-dessus du Vallon, pylône à deux étages au croisement »).
 ## (Paquis / Tovière : retour d'essai PC du 29/11/2026, « faut que tu fasses un pylône à deux étages au croisement »)
-const CROISEMENTS: Array = [["tsd4_pyramides", "tcd10_vallon_iseran"], ["tcd10_toviere", "tsd6_paquis"]]
 const H_MAX_DESSOUS: float = 12.0
 const ECART_CROISEMENT: float = 7.0
 
 
 func _croisements() -> void:
-	for c in CROISEMENTS:
+	for c in DonneesStation.table("CROISEMENTS"):
 		var hi: LigneRemontee = _ligne_nommee(c[0])
 		var lo: LigneRemontee = _ligne_nommee(c[1])
 		if hi == null or lo == null:
@@ -347,7 +336,7 @@ func _pylone_impose(lg: LigneRemontee, d: float, h_min: float, h_max: float) -> 
 
 
 func _jumeler() -> void:
-	for j in JUMELAGES:
+	for j in DonneesStation.table("JUMELAGES"):
 		var bas: LigneRemontee = _ligne_nommee(j[0])
 		var haut: LigneRemontee = _ligne_nommee(j[1])
 		if bas == null or haut == null:
@@ -419,22 +408,18 @@ static func monde_inverse(w: Vector2) -> Vector2:
 
 static var LIGNES_BRUTES: Array = []
 ## Téléskis dont le retour va droit malgré le virage de la montée (voir _deplacer_amont)
-const RETOUR_DROIT: Array = ["tkd_3000"]
 ## Pylônes ajoutés sur retour d'essai, en fraction de la longueur de la ligne (retour d'essai PWA du 01/12/2026, TKD du
 ## 3000 : « à un moment le câble à la montée est trop bas et touche par terre » — portée de 183 m entre P1 et P2 ; « en
 ## haut le câble rentre dans le sol à l'arrivée, faut rajouter un pylône » — bosse devant la gare amont). `retour` :
 ## false si le pylône ne porte que la montée (son décalage du virage suivi, x interpolé comme decalage_montee).
-const PYLONES_AJOUTES: Dictionary = {"tkd_3000": [{"f": 0.632, "retour": false}, {"f": 0.953, "retour": true}]}
 ## Pylônes (rang dans les données) que le brin retour ne touche pas : le pylône de retour n'est pas construit (retour
 ## d'essai du 01/12/2026 : « le retour de tkd3000, enlève le pylône au milieu » — le retour va droit de la poulie de
 ## renvoi de la gare aval au pylône suivant).
-const RETOUR_SANS: Dictionary = {"tkd_3000": [0, 1]}
 ## Hauteur minimale du câble au-dessus du sol (m) à un pylône, sur retour d'essai : TPH de la Grande Motte, pylône
 ## unique (« le pylône est trop bas, la cabine rase le sol », 01/12/2026) — câble à 19,6 m, bas de cabine à 11 m au
 ## droit du pylône ; la fiche RM.net (« un seul pylône treillis ») ne donne pas sa hauteur : relevé à 30 m.
 ## TKD du 3000, 2e virage de la montée (rang 1) : à 4,5 m le câble y était en creux (poulie par-dessus, sans guide de
 ## perche) ; relevé, il porte (03/12/2026).
-const HAUTEURS_MIN: Dictionary = {"tph_grande_motte": {0: 30.0}, "tkd_3000": {1: 6.4}}
 
 
 static func _deplacer_amont(D: Dictionary, ll: Vector2) -> Dictionary:
@@ -465,7 +450,7 @@ static func _deplacer_amont(D: Dictionary, ll: Vector2) -> Dictionary:
 	# TKD du 3000 : la montée suit le virage (pylônes décalés), le RETOUR va droit de gare à gare, porté par ses propres
 	# pylônes (retour d'essai du 29/11/2026, point 24-bis : « retour en ligne droite avec son pylône à lui » ; « fini
 	# retour tkd3000 », 30/11) — plus d'axe coudé, que les deux brins suivaient
-	if String(D["cle"]) in RETOUR_DROIT:
+	if String(D["cle"]) in DonneesStation.table("RETOUR_DROIT"):
 		D2["axe_coude"] = false
 	return D2
 
@@ -489,7 +474,7 @@ func _poser(D: Dictionary) -> void:
 	if L < 10.0:
 		return
 	dirh /= L
-	for j in JUMELAGES:
+	for j in DonneesStation.table("JUMELAGES"):
 		# gare intermédiaire : chaque tronçon a sa partie, sa poulie à 7 m du coude
 		if String(D["cle"]) == j[1]:
 			var lh: float = LigneRemontee.L_GARE + 7.0
@@ -499,11 +484,11 @@ func _poser(D: Dictionary) -> void:
 			var lb: float = LigneRemontee.L_GARE + LigneRemontee.ALLONGE_BAS + 7.0
 			b -= dirh * lb
 			L -= lb
-	var av: float = float(AVANCES_AVAL.get(String(D["cle"]), 0.0))
+	var av: float = float(DonneesStation.table("AVANCES_AVAL").get(String(D["cle"]), 0.0))
 	if av > 0.0:
 		a += dirh * av
 		L -= av
-	var rc: float = float(RECULS_AMONT.get(String(D["cle"]), 0.0))
+	var rc: float = float(DonneesStation.table("RECULS_AMONT").get(String(D["cle"]), 0.0))
 	if rc > 0.0:
 		b -= dirh * rc
 		L -= rc
@@ -619,7 +604,7 @@ func _poser(D: Dictionary) -> void:
 	# téléskis non concernés (retour d'utilisateur, 02/11/2026)
 	var cle_l: String = String(D["cle"])
 	var mini_galets: bool = cle_l.begins_with("tcd") or cle_l.begins_with("tsd") \
-			or (cle_l.begins_with("tsf") and not cle_l in TSF_DEBUTANTS)
+			or (cle_l.begins_with("tsf") and not cle_l in DonneesStation.table("TSF_DEBUTANTS"))
 	var fines: Dictionary = {}
 	var croisements_fins: Array = []
 	for e_f in _geometrie_fin().get(cle_l, []):
@@ -640,11 +625,11 @@ func _poser(D: Dictionary) -> void:
 					q[sens] = PyloneRemontee.compo_mini(q[sens])
 		_galets_cotes(cle_l, kp, q)
 		# (compositions corrigées sur retour d'essai : voir COMPOS_IMPOSEES)
-		var ci: Dictionary = COMPOS_IMPOSEES.get(cle_l, {})
-		if kp in (RETOUR_SANS.get(cle_l, []) as Array):
+		var ci: Dictionary = DonneesStation.table("COMPOS_IMPOSEES").get(cle_l, {})
+		if kp in (DonneesStation.table("RETOUR_SANS").get(cle_l, []) as Array):
 			q["sans_retour"] = true
-		if (HAUTEURS_MIN.get(cle_l, {}) as Dictionary).has(kp):
-			q["h_min"] = float(HAUTEURS_MIN[cle_l][kp])
+		if (DonneesStation.table("HAUTEURS_MIN").get(cle_l, {}) as Dictionary).has(kp):
+			q["h_min"] = float(DonneesStation.table("HAUTEURS_MIN")[cle_l][kp])
 		if ci.has(kp):
 			# ([[n, type]] pour les deux brins, ou {"montee": …, "descente": …})
 			var cv: Variant = ci[kp]
@@ -664,7 +649,7 @@ func _poser(D: Dictionary) -> void:
 	for ip in range(py.size() - 2, -1, -1):
 		if float(py[ip]["d"]) > float(py[ip + 1]["d"]) - 12.0 and float(py[ip + 1]["d"]) >= L - PYLONE_SORTIE_GARE - 60.0:
 			py[ip]["d"] = float(py[ip + 1]["d"]) - 12.0
-	for e_a in PYLONES_AJOUTES.get(cle_l, []):
+	for e_a in DonneesStation.table("PYLONES_AJOUTES").get(cle_l, []):
 		var d_a: float = float(e_a["f"]) * L
 		var i_a: int = 0
 		while i_a < py.size() and float(py[i_a]["d"]) < d_a:
@@ -1450,7 +1435,6 @@ static func vitesse_ligne(lg: LigneRemontee) -> float:
 
 ## Remontées qui se prennent dans les deux sens : pas de pique « à la descente »
 ## (retour d'utilisateur, 25/10/2026).
-const DEUX_SENS: Array = ["tsd6_leissieres"]
 
 
 static func _evt_exploitation(evt: String) -> bool:
@@ -1460,7 +1444,7 @@ static func _evt_exploitation(evt: String) -> bool:
 func _piquer(evt: String, lg: LigneRemontee) -> void:
 	if not is_instance_valid(lg):
 		return
-	if evt == "DESCENTE" and String(lg.name) in DEUX_SENS:
+	if evt == "DESCENTE" and String(lg.name) in DonneesStation.table("DEUX_SENS"):
 		return
 	# pannes et exploitation (pique de la ligne suivie) : seulement si l'on est concerné — à bord, ou dans sa gare
 	# ou sa file (40 m) ; la ligne suivie est la plus proche à 400 m, et ses arrêts piquaient le skieur qui passait
