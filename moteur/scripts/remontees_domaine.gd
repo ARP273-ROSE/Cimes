@@ -464,7 +464,8 @@ func _poser(D: Dictionary) -> void:
 	# de la gare du funiculaire (le point OSM est 24 m plus au sud ; une
 	# seconde gare y était construite — retour d'utilisateur, 24/10/2026)
 	var quai_tph: Dictionary = {}
-	if String(D["cle"]) == "tph_grande_motte" and gare_amont != null:
+	# (réglage gare_aval_funiculaire de la ligne : aucune clé de ligne dans le code)
+	if gare_amont != null and bool((DonneesStation.table("REGLAGES") as Dictionary).get(String(D["cle"]), {}).get("gare_aval_funiculaire", false)):
 		quai_tph = gare_amont.tph_quai()
 		var face: Vector2 = Vector2((quai_tph["nez"] as Vector3).x, (quai_tph["nez"] as Vector3).z)
 		var sortie: Vector2 = (b - face).normalized()

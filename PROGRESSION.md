@@ -19,8 +19,8 @@ cuits, départ à ski sur le domaine (`--depart=domaine`, passé par le lanceur)
 relief et l'annonce des gares du funiculaire (quatre lignes du glacier ; référence d'empreinte renotée).
 **Rien de tout cela n'a été vu à l'écran** (le NAS n'a pas de carte graphique).
 Reste dans le moteur : sons,
-un ouvrage propre au lieu (départ du téléphérique dans la gare du funiculaire ; le tunnel de piste et
-l'arrivée du téléski voisin sont passés en données, table TUNNEL_PISTE),
+plus aucune clé de ligne dans le code (test `tests/test_moteur_neutre.py`) : tunnel de piste, arrivée du
+téléski lié et départ du téléphérique dans la gare du funiculaire sont des données ;
 181 clés de sons, textes. La tension variable du câble était déjà faite à l'origine (audit corrigé).
 Attendu de l'utilisateur : sauvegarder la clé privée des paquets ; dire quand passer le dépôt en public.
 
@@ -32,7 +32,7 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 | Indicateur | Valeur |
 |---|---|
 | Tests Rust | 62 verts (avec et sans parallélisme) ; clippy, fmt, deny, audit verts |
-| Tests Python | 67 verts (porte du moteur comprise) |
+| Tests Python | 68 verts (porte du moteur comprise) |
 | Stations | démonstration (12 lignes, versionnée) ; Tignes – Val d'Isère (67 lignes, locale) |
 | Mesures | voir `docs/PERFORMANCES.md` |
 
@@ -59,7 +59,8 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 - [x] Relief lointain dans les données de station
 - [x] Empreinte : passages différents sur les télésièges expliqués (qualité automatique), outil corrigé
 - [x] Tunnel de piste et arrivée du téléski lié décrits par la station (banc du tunnel vert)
-- [ ] Sons vers le paquet ; départ du téléphérique dans la gare du funiculaire (vient avec le funiculaire en brique commune)
+- [x] Plus aucune clé de ligne de Tignes dans le code du moteur (test)
+- [ ] Sons : rangés par type d'appareil, ils restent au moteur ; seuls les modèles de bâtiments propres à Tignes (gares du Fornet, de la Grande Motte, du funiculaire) restent à sortir
 - [ ] Textes du moteur en deux langues
 - [ ] Deuxième station
 - [ ] Manuel PDF fr/en ; `cargo fuzz` ; signature des binaires

@@ -4,7 +4,8 @@
   "RELIEF": "Emprise du relief principal dans le repère du jeu (x vers l'est, z vers le sud) ; la ligne 0 de relief_hauteurs.png est au nord. altitude = h_base + (256·R + G) × h_echelle. Relief IGN RGE ALTI, Licence Ouverte Etalab 2.0.",
   "LIEUX_NOMMES": "Lieux nommés (OpenStreetMap) : nom, x, z, altitude affichée (0 = aucune).",
   "RELIEF_LOINTAIN": "Anneau de relief lointain (carré de n nœuds, maille pas, rotondité de la Terre incluse) ; ligne 0 de relief_lointain_hauteurs.png au nord. altitude = (256·R + G) × h_echelle. Terrain Tiles (SRTM / EU-DEM / GMTED), photo aérienne IGN (Licence Ouverte Etalab 2.0).",
-  "TUNNEL_PISTE": "Tunnel de piste percé dans une arête (piste noire du Tunnel, Pissaillas ; tracé OpenStreetMap) : bouche ouest a (sortie), bouche est b (entrée, portes). `ligne` : remontée dont l'arrivée est imposée devant la bouche ouest, `devant` mètres dehors dans l'axe et `cote` mètres sur le côté de la montée (retour d'essai du 29/11/2026 : l'arrivée des données était sur la crête, 15 m au-dessus de la bouche). Table absente : pas de tunnel."
+  "TUNNEL_PISTE": "Tunnel de piste percé dans une arête (piste noire du Tunnel, Pissaillas ; tracé OpenStreetMap) : bouche ouest a (sortie), bouche est b (entrée, portes). `ligne` : remontée dont l'arrivée est imposée devant la bouche ouest, `devant` mètres dehors dans l'axe et `cote` mètres sur le côté de la montée (retour d'essai du 29/11/2026 : l'arrivée des données était sur la crête, 15 m au-dessus de la bouche). Table absente : pas de tunnel.",
+  "REGLAGES": "gare_aval_funiculaire : la ligne part de la gare haute du funiculaire (quai dans son bâtiment), au lieu d'une gare à elle au point des données."
  },
  "tables": {
   "TSF_DEBUTANTS": [
@@ -353,7 +354,8 @@
      "d_pas": 6.0
     },
     "modele_gares": "grande_motte",
-    "son_ligne": "tph_gm_ligne"
+    "son_ligne": "tph_gm_ligne",
+    "gare_aval_funiculaire": true
    },
    "tcd10_boisses": {
     "groupe_son": "boisses"
