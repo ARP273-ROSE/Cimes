@@ -295,18 +295,18 @@ func _ready() -> void:
 	perf_manager.name = "PerfManager"
 	add_child(perf_manager)
 	perf_manager.setup(self, _env, quality_mode)
-	_build_physics()
+	funi._build_physics()
 	if avec_funiculaire:
-		_build_tunnel()
-		_build_track()
-		_build_stations()
-		_build_station_halls()
+		funi._build_tunnel()
+		funi._build_track()
+		funi._build_stations()
+		funi._build_station_halls()
 	_build_relief()
 	if avec_funiculaire:
-		_build_machine_room()
+		funi._build_machine_room()
 	if station_halls != null and machine_room != null:
 		station_halls.build_amont(machine_room)
-		_portees_gares_funi()
+		funi._portees_gares_funi()
 	# le relief s'écarte des gares (bâtiments, place, terrasse, quais)
 	if relief != null and station_halls != null:
 		for g in [station_halls.gare_aval, station_halls.gare_amont]:
@@ -315,17 +315,17 @@ func _ready() -> void:
 	if relief != null:
 		relief.amenagements_poses = true
 	if _compat:
-		_remplissage_gares_web()
+		funi._remplissage_gares_web()
 	if avec_funiculaire:
-		_build_lights()
-		_build_cabin()
+		funi._build_lights()
+		funi._build_cabin()
 
 	if client_mode:
 		# Démarre directement la trip pour que la cabine se positionne
 		# selon l'état reçu (sinon physics.s = START_S = 20m bloqué)
 		physics.trip_started = true
 		physics.doors_open = false
-		_build_state_receiver()
+		funi._build_state_receiver()
 		# météo et bandeau heure / météo aussi sur le PC (la 3D y est en mode client, sans HUD : en plein écran, ni
 		# heure réelle ni heure de jeu ni conditions — retour d'essai PC du 01/12/2026)
 		_build_meteo()
@@ -335,8 +335,8 @@ func _ready() -> void:
 		# donnaient un doublon phasé de chaque son pendant le trajet.
 	else:
 		_build_hud()
-		_build_audio()
-		_build_announcements()
+		funi._build_audio()
+		funi._build_announcements()
 		# Écran tactile (iPad) ou navigateur (PWA, même sur PC à la souris :
 		# retour du 06/10/2026, « dans le navigateur du PC » il n'y avait
 		# aucun bouton) : boutons à l'écran qui émettent les mêmes actions
@@ -358,7 +358,7 @@ func _ready() -> void:
 			auto_operator._enter_initial_state()
 			print("[Autotest] auto-exploitation forcée ON")
 		elif "--drivetest" in OS.get_cmdline_user_args():
-			_drivetest()
+			funi._drivetest()
 		elif "--skiertest" in OS.get_cmdline_user_args():
 			# banc de fluidité de la PWA : vue skieur, puis au pied d'une remontée
 			_apply_scenario(false, false, "normal")
@@ -465,8 +465,6 @@ func apply_rame(rame2: bool) -> void:
 
 # Banc : vérifie le chemin bouton tactile → Input.action_press →
 # is_action_pressed → consigne → vitesse, en conduite MANUELLE.
-func _drivetest() -> void:
-	funi._drivetest()
 
 
 func _print_mesh_stats() -> void:
@@ -493,38 +491,14 @@ func _collect_mesh_stats(node: Node, totals: Dictionary) -> void:
 		_collect_mesh_stats(child, totals)
 
 
-func _build_state_receiver() -> void:
-	funi._build_state_receiver()
-
-
-func _build_announcements() -> void:
-	funi._build_announcements()
-
-
-func _build_fault_manager() -> void:
-	funi._build_fault_manager()
-
-
-func _build_auto_operator() -> void:
-	funi._build_auto_operator()
-
-
-func _build_exploitation_log() -> void:
-	funi._build_exploitation_log()
-
-
 # Modes DÉFI et PANNES : notation du trajet + écran de collision + le
 # sélecteur de panne manuel. Les trois nœuds existent en permanence ;
 # seul le mode courant les active (challenge.enabled / scheduler_enabled).
-func _build_game_modes() -> void:
-	funi._build_game_modes()
 
 
 # Collision (mode Défi) : la physique se fige, l'écran tremble, la panique
 # passe en annonce d'évacuation — c'est ChallengePanel qui affiche la
 # pique et l'avis passager.
-func _on_crash(kind: String, speed: float) -> void:
-	funi._on_crash(kind, speed)
 
 
 # Nouveau voyage après une collision (bouton NOUVEAU VOYAGE / touche R).
@@ -540,33 +514,17 @@ func restart_trip() -> void:
 const REMPLISSAGE_GARE_WEB: float = 0.3
 
 
-func _remplissage_gares_web() -> void:
-	funi._remplissage_gares_web()
-
-
-func _build_machine_room() -> void:
-	funi._build_machine_room()
-
-
-func _build_track() -> void:
-	funi._build_track()
-
-
 func _build_relief() -> void:
 	var t0: int = Time.get_ticks_msec()
 	relief = ReliefBuilder.new()
 	relief.name = "Relief"
 	add_child(relief)
-	relief.amenageurs.append(_amenagement_sortie_secours)
+	relief.amenageurs.append(funi._amenagement_sortie_secours)
 	relief.amenageurs.append(_amenagement_tunnel_piste)
 	relief.amenageurs.append(func() -> Dictionary: return TapisRoulant.amenagement_relief(relief))
 	relief.build(tunnel, perf_manager.cran if perf_manager != null else 0)
 	print("[Relief] relief de la station : lancé en %d ms"
 		% (Time.get_ticks_msec() - t0))
-
-
-func _amenagement_sortie_secours() -> Dictionary:
-	return funi._amenagement_sortie_secours()
 
 
 ## Tunnel de la piste noire du Tunnel (Pissaillas) : percé dans le relief.
@@ -577,14 +535,6 @@ func _amenagement_tunnel_piste() -> Dictionary:
 	tunnel_piste.name = "TunnelPiste"
 	add_child(tunnel_piste)
 	return tunnel_piste.amenagement_relief(relief)
-
-
-func _build_stations() -> void:
-	funi._build_stations()
-
-
-func _fusionner_gares() -> void:
-	funi._fusionner_gares()
 
 
 ## Centre du premier objet visible sous n (n compris), null s'il n'y en a pas.
@@ -599,23 +549,11 @@ func _centre_visuel(n: Node) -> Variant:
 	return null
 
 
-func _portees_gares_funi() -> void:
-	funi._portees_gares_funi()
-
-
 func _portee_sous(n: Node, d: float) -> void:
 	if n is GeometryInstance3D and (n as GeometryInstance3D).visibility_range_end <= 0.0:
 		(n as GeometryInstance3D).visibility_range_end = d
 	for c in n.get_children():
 		_portee_sous(c, d)
-
-
-func _build_station_halls() -> void:
-	funi._build_station_halls()
-
-
-func _build_audio() -> void:
-	funi._build_audio()
 
 
 func _build_environment() -> void:
@@ -743,22 +681,6 @@ func _build_environment() -> void:
 	add_child(_soleil_relief)
 
 
-func _build_physics() -> void:
-	funi._build_physics()
-
-
-func _build_tunnel() -> void:
-	funi._build_tunnel()
-
-
-func _build_lights() -> void:
-	funi._build_lights()
-
-
-func _build_cabin() -> void:
-	funi._build_cabin()
-
-
 func _build_hud() -> void:
 	hud = HUD.new()
 	hud.name = "HUD"
@@ -863,16 +785,8 @@ func _placer_bandeau() -> void:
 var _dep_sauvage_prec: bool = false
 
 
-func _pique_depart_sauvage() -> void:
-	funi._pique_depart_sauvage()
-
-
 var _survitesse_prec: int = 0
 var _arrivee_pique: bool = false
-
-
-func _piques_survitesse() -> void:
-	funi._piques_survitesse()
 
 
 func _process(delta: float) -> void:
@@ -924,14 +838,9 @@ func _process_corps(delta: float) -> void:
 		if remontees != null and not remontees.lignes.is_empty():
 			aller_a_remontee(remontees.lignes[remontees.lignes.size() - 1][0])
 		print("[Skiertest] skieur au pied de la remontée")
-	if not _avancer_funiculaire(delta):
+	if not funi._avancer_funiculaire(delta):
 		return
 	_suite_process(delta)
-
-
-func _avancer_funiculaire(delta: float) -> bool:
-	return funi._avancer_funiculaire(delta)
-
 
 
 var _t_funi_loin: float:
@@ -943,19 +852,11 @@ var _funi_loin: bool:
 const FUNI_LOIN: float = 900.0          # m des deux gares du funiculaire
 
 
-func _regler_funi_loin() -> void:
-	funi._regler_funi_loin()
-
-
-func _maj_funiculaire(delta: float) -> void:
-	funi._maj_funiculaire(delta)
-
-
 ## Suite de _process (après le funiculaire).
 func _suite_process(delta: float) -> void:
 	if _ext_light != null and cabin != null:
 		_ext_light.visible = cabin.view_mode == Cabin.ViewMode.EXTERIOR
-	_funi_alarme()
+	funi._funi_alarme()
 	# relief 3D du massif (vue extérieure seulement), translucide le long
 	# du tunnel
 	# skieur : à l'air libre, c'est le jour (relief, ciel, soleil) ; dans
@@ -1049,7 +950,7 @@ func _suite_process(delta: float) -> void:
 				_env.sdfgi_energy = ciel
 				_env.volumetric_fog_gi_inject = 0.5 * ciel
 				_energie_ciel(ciel)
-	_funi_gares(delta)
+	funi._funi_gares(delta)
 	# Halls de gare en rendu Compatibility (PWA) : 8 lampes au plus par
 	# objet, les grands sols et murs du hall ne recevaient qu'une partie des
 	# néons (« la gare du haut semble dans le noir », iPad 07/10/2026, phares
@@ -1091,7 +992,7 @@ func _suite_process(delta: float) -> void:
 		if not _env.ambient_light_color.is_equal_approx(coul):
 			_env.ambient_light_color = coul
 		_env.ambient_light_energy = move_toward(_env.ambient_light_energy, amb, delta * 1.5)
-	_funi_salle_visible()
+	funi._funi_salle_visible()
 	if _skieur_en_attente and collisions != null:
 		# (domaine et remontées se posent sur plusieurs images : on entre quand tout est là)
 		if collisions.pret and domaine != null and domaine.pret and remontees != null and remontees.pret and skieur != null:
@@ -1116,35 +1017,7 @@ func _suite_process(delta: float) -> void:
 		_maj_prechauffe()
 	elif skieur_auto != null and skieur != null and skieur.actif:
 		_maj_skieur()        # BOUCLE en coulisse : le skieur vit, l'exploitation l'attend
-	_funi_fin_image(delta)
-
-
-func _funi_fin_image(delta: float) -> void:
 	funi._funi_fin_image(delta)
-
-
-
-func _funi_salle_visible() -> void:
-	funi._funi_salle_visible()
-
-
-
-func _funi_gares(delta: float) -> void:
-	funi._funi_gares(delta)
-
-
-
-func _funi_alarme() -> void:
-	funi._funi_alarme()
-
-
-
-func _update_announcement_triggers() -> void:
-	funi._update_announcement_triggers()
-
-
-func _handle_continuous_input(delta: float) -> void:
-	funi._handle_continuous_input(delta)
 
 
 # Caméra orbitale (vue extérieure) : suivi des doigts pour le pincement.
@@ -1191,10 +1064,6 @@ func _relayer_touche_pc(event: InputEventKey) -> bool:
 	if state_receiver != null:
 		state_receiver.envoyer({"cle": nom, "enfonce": event.pressed})
 	return true
-
-
-func _commande_pupitre(nom: String, enfonce: bool) -> void:
-	funi._commande_pupitre(nom, enfonce)
 
 
 ## Fenêtre fermée : les fils de construction cessent d'attendre des images qui ne viendront plus.
@@ -1286,11 +1155,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if mode_skieur and not (event.keycode in [KEY_F1, KEY_F2, KEY_F3, KEY_J, KEY_C, KEY_R]):
 			return                # les lettres font marcher le skieur
-		_touche_conduite(event as InputEventKey)
-
-
-func _touche_conduite(event: InputEventKey) -> void:
-	funi._touche_conduite(event)
+		funi._touche_conduite(event as InputEventKey)
 
 
 # --- Caméra orbitale : drag 1 doigt = angle, pincement = zoom, clic
@@ -1301,14 +1166,6 @@ func _touche_conduite(event: InputEventKey) -> void:
 # restent fonctionnels (on ne consomme pas l'événement).
 func _input(event: InputEvent) -> void:
 	funi._input(event)
-
-
-func _view_rotate(mr_view: bool, dx: float, dy: float) -> void:
-	funi._view_rotate(mr_view, dx, dy)
-
-
-func _view_zoom(mr_view: bool, factor: float) -> void:
-	funi._view_zoom(mr_view, factor)
 
 
 # Inversion du sens de marche (touche I / bouton INVERSER) — cas d'usage :
@@ -1823,10 +1680,6 @@ func _piques_occasions(dt: float, en_gare: bool, a_pied_tunnel: bool) -> void:
 		_pique_skieur("SKIEUR_VOIE", 0.6, 4.5)
 
 
-func _maj_issues(forcer: bool = false) -> void:
-	funi._maj_issues(forcer)
-
-
 ## Vue 3D du PC : le PC allume ou éteint le mode skieur (StateReceiver).
 func skieur_externe(on: bool) -> void:
 	if tunnel == null or cabin == null:
@@ -2025,10 +1878,6 @@ var reseau: ReseauClient = null
 var pn_reseau: Dictionary = {}
 
 
-func _suivre_pn_reseau(delta: float) -> bool:
-	return funi._suivre_pn_reseau(delta)
-
-
 func pn_drapeaux() -> int:
 	return funi.pn_drapeaux()
 
@@ -2217,7 +2066,7 @@ func _sortir_skieur(garder_boucle: bool = false) -> void:
 	mode_skieur = false
 	var boucle: bool = garder_boucle and skieur_auto != null and skieur != null
 	if not boucle:
-		_maj_issues(true)
+		funi._maj_issues(true)
 		if skieur_auto != null:
 			skieur_auto.arreter()
 			skieur_auto = null
@@ -2262,21 +2111,9 @@ func _mode_skieur_ui(on: bool) -> void:
 		touch.set_mode_skieur(on)
 
 
-func _securite_skieur() -> void:
-	funi._securite_skieur()
-
-
-func _pres_du_tunnel(p: Vector3) -> bool:
-	return funi._pres_du_tunnel(p)
-
-
 ## Abscisse (le long de la ligne) du skieur, recalculée toutes les 0,5 s.
 var _s_skieur_cache: float = 0.0
 var _t_s_skieur: float = 9.0
-
-
-func _s_du_skieur() -> float:
-	return funi._s_du_skieur()
 
 
 func _skieur_percute() -> void:
@@ -2319,10 +2156,6 @@ var _dans_tunnel: bool = false            # à moins de 4,5 m de l'axe du tunnel
 var _t_dans_tunnel: float = 9.0           # recalculé toutes les secondes (balayage de l'axe)
 var _bogies_caches: Cabin = null          # rame dont roues et bogies sont cachés (skieur à bord)
 var _gain_mach_envoye: float = -1.0       # dernier gain machinerie envoyé au PC
-
-
-func _gare_ecoute() -> int:
-	return funi._gare_ecoute()
 
 
 ## Gain (0-1) de la salle des machines entendu par le skieur à pied en gare
@@ -2502,7 +2335,7 @@ func _maj_skieur() -> void:
 		_t_dans_tunnel += get_process_delta_time()
 		if _t_dans_tunnel > 1.0:
 			_t_dans_tunnel = 0.0
-			_dans_tunnel = _pres_du_tunnel(skieur.global_position)
+			_dans_tunnel = funi._pres_du_tunnel(skieur.global_position)
 	var a_pied_tunnel: bool = skieur.support == null and not skieur.chausse and not en_gare and _dans_tunnel
 	if skieur.support == null and collisions != null:
 		_t_zone += get_process_delta_time()
@@ -2529,10 +2362,10 @@ func _maj_skieur() -> void:
 			physics.voie_occupee = a_pied_tunnel
 		commandes_skieur.message("Skieur sur la voie : la rame est immobilisée" if a_pied_tunnel
 			else "Voie libre : la rame peut repartir", 4.0)
-	_maj_issues()
+	funi._maj_issues()
 	_piques_occasions(get_process_delta_time(), en_gare, a_pied_tunnel)
 	_piques_physique(get_process_delta_time(), _dans_tunnel)
-	_securite_skieur()
+	funi._securite_skieur()
 	commandes_skieur.set_evacuation_possible(evacuation_possible())
 	# chaussé ou déchaussé sans le bouton (boucle auto, lâcher de perche, chute, arrivée en gare…) : le
 	# bouton suit l'état réel (retour d'utilisateur, 14/11/2026 : « le bouton ne change pas tout seul »)

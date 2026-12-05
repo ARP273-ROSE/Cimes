@@ -36,3 +36,24 @@ def test_aucun_bloc_de_donnees_dans_le_code():
     assert not fleuves, "ligne de données dans un script du moteur :\n" + "\n".join(fleuves[:20])
     for nom in ("pistes_donnees.gd", "bati_donnees.gd", "fantomes_donnees.gd"):
         assert (SCRIPTS / nom).stat().st_size < 4000, f"{nom} doit rester un lecteur"
+
+
+def test_funiculaire_n_appelle_que_ce_qui_existe_dans_main():
+    """`funiculaire.gd` atteint ce qui reste à `main.gd` par `main.X`, appel que Godot ne contrôle qu'à l'exécution :
+    chaque X doit y être déclaré (ou être une méthode de nœud). Un nom retiré de main.gd se verrait ici."""
+    import re
+    scripts = RACINE / "moteur" / "scripts"
+    funi = (scripts / "funiculaire.gd").read_text(encoding="utf-8")
+    main = (scripts / "main.gd").read_text(encoding="utf-8")
+    declares = set(re.findall(r"^(?:static )?(?:var|const|func) (\w+)", main, re.M))
+    noeud = set("""add_child remove_child get_tree get_viewport get_node get_node_or_null has_node get_parent find_child
+        get_children create_tween set_process is_inside_tree get_world_3d move_child get_process_delta_time
+        get_physics_process_delta_time global_position global_transform is_processing to_local to_global
+        set_physics_process queue_free get_window""".split())
+    code = "\n".join(l.split("#")[0] for l in funi.splitlines())
+    inconnus = sorted({x for x in re.findall(r"\bmain\.(\w+)\b", code) if x not in declares and x not in noeud})
+    assert not inconnus, inconnus
+    # et rien de ce que funiculaire.gd possède n'est demandé à main
+    siens = set(re.findall(r"^(?:var|const|func) (\w+)", funi, re.M))
+    detours = sorted({x for x in re.findall(r"\bmain\.(\w+)\b", code) if x in siens and x not in declares})
+    assert not detours, detours

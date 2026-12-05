@@ -1159,7 +1159,7 @@ func _avancer_funiculaire(delta: float) -> bool:
 		cabin_ghost.eclairer_passager(_rame_du_skieur() == cabin_ghost)
 	_pique_depart_sauvage()
 	_piques_survitesse()
-	main._maj_souterrain(delta)
+	_maj_souterrain(delta)
 	if _paused:
 		return false
 
