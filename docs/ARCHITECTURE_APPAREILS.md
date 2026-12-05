@@ -8,7 +8,7 @@ réutilise par ses données. Le funiculaire n'est plus le centre du jeu : c'est 
 | Brique | Rôle | Où | Vient de |
 |---|---|---|---|
 | **Tracé** | profil, appuis (pylônes, sabots, voie, tunnel), gares | cœur Rust | `ligne.rs` + profils de Tignes |
-| **Câble** | chaînette par portée, tension **variable** le long de la ligne, charges ponctuelles | cœur Rust | `cable.rs` ; corrige les écarts 1 et 2 de l'audit |
+| **Câble** | chaînette par portée, tension **variable** le long de la ligne, charges ponctuelles | cœur Rust | `cable.rs` ; le moteur repris le fait déjà en GDScript et C++, à réunir |
 | **Entraînement** | modèle de **forces** : gravité, moteur, freins, câble élastique k = EA/L, rebond | cœur Rust (`entrainement.rs`) | généralise la physique du Perce-Neige à **tous** les appareils |
 | **Véhicules** | attache (pince fixe, débrayable, chariot, rame), pendule, charge | cœur Rust + modèles 3D | `vehicule_remontee`, noyau C++ |
 | **Gares et ligne** | carénages, quais, pylônes, galets, voie, tunnel | moteur (GDScript, C++ existant) | bâtisseurs actuels, pilotés par les données |
@@ -46,9 +46,9 @@ tout appareil peut être conduit depuis son poste avec le même niveau de détai
    du calcul propre au script. Funival : essayé, non retenu (rebond contraire à l'observation ;
    câble tenu pour rigide faute de rigidités mesurées). Reste : y faire passer
    le Perce-Neige lui-même (`train_physics`), et la loi de marche (consigne de vitesse).
-2. **Câble à tension variable** dans le cœur ; recalage des têtes de pylônes ; bancs de profil.
-   (Les charges ponctuelles étaient déjà faites à l'origine.) Reporté après le point 3 : cela
-   déplace tous les câbles calés sur photos et traces GPS, à faire ligne par ligne, mesure à l'appui.
+2. **Câble à tension variable** : déjà fait dans le moteur repris (`_a_portee`). Reste à y
+   brancher le côté réel de la tension (fiches : aval ou amont), ligne par ligne, profil mesuré
+   à l'appui, puis à porter le calcul dans la brique Câble du cœur.
 3. **Données hors du moteur** : lignes, puis relief, décor, sons → paquet signé, lus par la porte.
    ✅ 05/12, première tranche : les exceptions de station (têtes de pylônes imposées, teintes,
    jumelages, replats, origine géographique, point météo, tapis, réglages par appareil…) sont

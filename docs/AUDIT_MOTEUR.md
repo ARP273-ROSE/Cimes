@@ -22,9 +22,12 @@ détail dépend de l'appareil (le Perce-Neige est très au-dessus du reste).
 
 ## 2. Physique (reste à faire après l'audit du 14/11)
 
+Correction du 05/12 : la première version de ce chapitre reprenait la liste de l'audit du 14/11 sans la
+revérifier ligne à ligne. Quatre de ses écarts (1, 2, 3, 6) étaient déjà corrigés dans le code repris.
+
 | # | Écart | État au 04/12 |
 |---|---|---|
-| 1 | Tension du câble constante sur toute la ligne (écart réel ±20 % de flèche entre haut et bas) | 🟠 toujours vrai (`_parametres_chainette` : un seul paramètre par brin). La corriger déplace tous les câbles et toutes les têtes de pylônes, calés sur photos et traces GPS : à faire ligne par ligne, profil mesuré à l'appui |
+| 1 | Tension du câble constante sur toute la ligne | 🟢 corrigé à l'origine (`_a_portee` : T = T0 + w·y, H = T·cos θ par portée, moyenne de la ligne gardée) ; je l'avais cru ouvert jusqu'à lire le code le 05/12. Reste 🟠 : le côté de la tension (aval ou amont), connu des fiches pour 35 lignes, n'est pas utilisé — le calage se fait sur la moyenne. Écart de tension bas/haut mesuré sur les données : 39 % en médiane, 91 % au plus (Manchet) |
 | 2 | Monocâbles : charges réparties, pas ponctuelles | 🟢 corrigé à l'origine le 24/11 (charges ponctuelles près du point de vue, `zone_locale`) ; la première version de cet audit le disait encore ouvert |
 | 3 | Temps perdu par les lignes lointaines quand l'image ralentit | 🟢 corrigé à l'origine : le reste du pas est rendu aux images suivantes, jusqu'à 2 s (`_tic_lod`) ; même erreur de ma part |
 | 4 | Élasticité du câble tracteur | 🟢 05/12 : les téléphériques passent par la brique commune du cœur (`CimesEntrainement`, intégration exacte). Funival : essayé avec des rigidités ESTIMÉES, 11 cm de rebond à quai sur le banc, contraire à l'observation à bord → câble tenu pour rigide, à rouvrir avec des valeurs mesurées |

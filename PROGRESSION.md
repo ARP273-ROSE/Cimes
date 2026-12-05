@@ -14,7 +14,7 @@ Relief principal et photos aériennes : aussi dans le paquet (`outils/empaqueter
 bordereau (`cimes pack signer DOSSIER DOSSIER/pack_hd.cimes --station …`), vérifié par la porte.
 Reste dans le moteur : dimensions du relief (`relief_donnees.gd`), sons,
 trois ouvrages propres au lieu (tunnel de piste, arrivée du téléski voisin, gare amont partagée),
-181 clés de sons, textes. Puis : tension variable du câble (`ARCHITECTURE_APPAREILS.md` §5).
+181 clés de sons, textes. La tension variable du câble était déjà faite à l'origine (audit corrigé).
 Attendu de l'utilisateur : sauvegarder la clé privée des paquets ; dire quand passer le dépôt en public.
 
 Pour lancer ici : bibliothèques dans `moteur/bin/` (liaison Rust par `outils/construire_moteur.sh`,
