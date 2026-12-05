@@ -1329,6 +1329,33 @@ func aller_a_remontee(lg: LigneRemontee) -> void:
 var _depose_remontee: LigneRemontee = null
 
 
+## Carte : un clic sur une gare du funiculaire y dépose le skieur, à pied (devant la gare aval, sur la terrasse de la
+## gare amont). Avant, le clic prenait la remontée la plus proche (essai à l'écran du 05/12/2026).
+func aller_a_gare_funiculaire(amont: bool) -> void:
+	if skieur == null or not mode_skieur or station_halls == null:
+		return
+	var gare: Node = station_halls.gare_amont if amont else station_halls.gare_aval
+	if gare == null:
+		return
+	if skieur_auto != null:
+		skieur_auto.arreter()
+		skieur_auto = null
+		commandes_skieur.set_auto(false)
+	if remontees != null:
+		remontees.quitter()
+	var dep: Array = gare.point_depart()
+	var p: Vector3 = dep[0]
+	if collisions != null:
+		collisions.assurer_autour(p)
+	skieur.activer(p, dep[1])
+	if skieur.chausse:
+		skieur.basculer_ski()
+	skieur.support = null
+	skieur.refuge = p
+	skieur.dernier_sol = p
+	commandes_skieur.message("Funiculaire : gare %s" % ("amont" if amont else "aval"), 4.0)
+
+
 ## Après aller_a_remontee : la ligne prête, le skieur passe sur la surface
 ## de la gare (quai, talus) s'il était sous elle.
 func _poser_sur_gare() -> void:
