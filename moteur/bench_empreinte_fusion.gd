@@ -8,7 +8,7 @@
 #   godot --headless --path godot_project -s bench_empreinte_fusion.gd -- [sortie.txt] [--sans-cpp]
 extends SceneTree
 
-const LIGNES: Array = ["tsd6_bollin", "olympique", "tke_legettaz", "tph_fornet", "tcd10_solaise", "tkd_col_du_palet"]
+const LIGNES: Array = ["tsd6_bollin", "olympique", "tke_legettaz", "tph_fornet", "tcd10_solaise", "tkd_col_du_palet", "tph_grande_motte"]
 var _main: Node
 var _f: int = 0
 var _etat: int = 0

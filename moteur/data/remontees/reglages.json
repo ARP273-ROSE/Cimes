@@ -1,0 +1,18 @@
+{
+ "tph_fornet": {
+  "tension_h": 1100000.0,
+  "diametre_porteur": 44.0,
+  "motrice_amont": false,
+  "voie_porteurs": 8.0,
+  "pas_galets": 0.84,
+  "marche": {"pts": [[0.0, 10.0], [1.0, 10.0]], "a_dem": 0.60, "a_frein": 0.55, "v_pas": 1.2, "d_pas": 4.0}
+ },
+ "tph_grande_motte": {
+  "tension_h": 1300000.0,
+  "diametre_porteur": 50.0,
+  "motrice_amont": true,
+  "voie_porteurs": 9.0,
+  "pas_galets": 0.74,
+  "marche": {"pts": [[0.0, 10.0], [1.0, 10.0]], "v_pylone": 7.4, "garde_apres_pylone": true, "a_dem": 0.45, "a_frein": 0.31, "v_pas": 1.0, "d_pas": 6.0}
+ }
+}

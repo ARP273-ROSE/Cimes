@@ -49,12 +49,12 @@ func masse_vehicule() -> float:
 ## pylône recalé de 28 m vers l'amont sur la cassure de pente), Fornet 1,1 MN (une montée ; 1,0 MN collait
 ## mieux mais laissait 1,8 m sous l'éperon amont du relief).
 func tension_h() -> float:
-	return 1300000.0 if String(name) == "tph_grande_motte" else 1100000.0
+	return float(reglage("tension_h", 1100000.0))
 
 
 ## Places d'une cabine (fiches) : 80 au Fornet, 115 à la Grande Motte.
 func places_cabine() -> int:
-	return 80 if String(name) == "tph_fornet" else 115
+	return int(reglage("places", 115))
 
 
 ## Passagers des deux cabines, tirés à chaque départ du quai (OccupationRemontees : heure, sens) ; la cabine 0
@@ -134,7 +134,7 @@ func poids_cabine(i: int = 0) -> float:
 ## pas un câble de 47 mm chargé de véhicules répartis. Le poids de la cabine est une charge ponctuelle
 ## (_charges_ponctuelles), que le chariot suit comme le câble dessiné.
 func _parametres_chainette() -> void:
-	var dp: float = 44.0 if String(name) == "tph_fornet" else 50.0
+	var dp: float = float(reglage("diametre_porteur", 50.0))
 	var w: float = 2.0 * 0.0056 * dp * dp * 9.81
 	_a_montee = tension_h() / w
 	_a_descente = _a_montee
@@ -382,7 +382,7 @@ func construire() -> void:
 	_pyl.clear()
 	# Grande Motte : 9 m (photos d'utilisateur du 11/11/2026 : tête du pylône ~9,7 m de large, arrêtée sous les
 	# porteurs extérieurs ; fût de ~9,5 m au pied, entre les deux passages de cabine) ; Fornet : 8 m
-	voie = 9.0 if String(name) == "tph_grande_motte" else VOIE_TPH
+	voie = float(reglage("voie_porteurs", VOIE_TPH))
 	espacement = longueur_h() * 4.0
 	H_CABLE_GARE = VehiculeRemontee.hauteur_cable_gare(famille)
 	contenu_prepare = false
@@ -623,17 +623,17 @@ var ecart_max_quai: float = 0.0
 
 
 func _motrice_amont() -> bool:
-	return String(name) != "tph_fornet"      # Fornet : motrice et tensions à l'aval
+	return bool(reglage("motrice_amont", true))      # (Fornet : motrice et tensions à l'aval)
 
 
 ## Réglages du câble, par appareil : rigidité du tracteur (N), amortissement réduit, rigidité du câble de retour
 ## (N ; 0 = aucun), part du câble entraînée avec le véhicule (kg).
 func ea_tracteur() -> float:
-	return EA_TRACTEUR
+	return float(reglage("ea_tracteur", EA_TRACTEUR))
 
 
 func zeta_tracteur() -> float:
-	return ZETA_TRACTEUR
+	return float(reglage("zeta_tracteur", ZETA_TRACTEUR))
 
 
 func ea_retour() -> float:
@@ -775,26 +775,30 @@ func _cos_voie(d: float, montee: bool) -> float:
 ## sans ralenti au pylône ; démarrage et freinage plus francs que ceux relevés (0,45 / 0,31 m/s² à la Grande
 ## Motte, 0,30 / 0,23 au Fornet), et seulement les derniers mètres au pas. Vitesse (m/s) selon la fraction de
 ## la ligne parcourue par la cabine qui monte.
-const PROFILS: Dictionary = {
-	# Grande Motte : la courbe de la montre (7 m/s jusqu'à 23 %, plein régime jusqu'à 72 %, 6,4 m/s ensuite par le
-	# pylône et l'approche), plein régime porté à 10 m/s et le reste au prorata, arrivée en gare à 1 m/s (demande
-	# d'utilisateur du 12/11/2026)
-	# Retour d'utilisateur du 16/11/2026 : « après le départ tu vas à 7,4 m/s jusqu'au pylône, mais ça accélère
-	# immédiatement vers 10 m/s dès que la cabine descendante a quitté le pylône ; et la cabine montante passe le
-	# pylône à 6,7 et pas 7,4 » → le ralenti suit la position RÉELLE des cabines sur le sabot du pylône
-	# (`v_pylone`, mêmes 7,4 m/s aux deux passages), plus un pourcentage figé de la ligne ; la cabine montante,
-	# le pylône passé, garde ce pas jusqu'à l'approche (la montre ne montre pas de reprise).
-	"tph_grande_motte": {"pts": [[0.0, 10.0], [1.0, 10.0]], "v_pylone": 7.4, "garde_apres_pylone": true,
-		"a_dem": 0.45, "a_frein": 0.31, "v_pas": 1.0, "d_pas": 6.0},
-	# (au pas sur 6 et 4 m seulement : 20 m à 1 m/s faisaient 20 s d'approche, « c'est trop long », retour
-	# d'utilisateur du 18/11/2026)
-	"tph_fornet": {"pts": [[0.0, 10.0], [1.0, 10.0]], "a_dem": 0.60, "a_frein": 0.55, "v_pas": 1.2, "d_pas": 4.0},
-}
 const PROFIL_DEFAUT: Dictionary = {"pts": [[0.0, 10.0], [1.0, 10.0]], "a_dem": A_ROUTE, "a_frein": A_ROUTE, "v_pas": 0.6, "d_pas": 15.0}
 
 
+## Grande Motte : la courbe de la montre (7 m/s jusqu'à 23 %, plein régime jusqu'à 72 %, 6,4 m/s ensuite par le
+## pylône et l'approche), plein régime porté à 10 m/s et le reste au prorata, arrivée en gare à 1 m/s (demande
+## d'utilisateur du 12/11/2026)
+## Retour d'utilisateur du 16/11/2026 : « après le départ tu vas à 7,4 m/s jusqu'au pylône, mais ça accélère
+## immédiatement vers 10 m/s dès que la cabine descendante a quitté le pylône ; et la cabine montante passe le
+## pylône à 6,7 et pas 7,4 » → le ralenti suit la position RÉELLE des cabines sur le sabot du pylône
+## (`v_pylone`, mêmes 7,4 m/s aux deux passages), plus un pourcentage figé de la ligne ; la cabine montante,
+## le pylône passé, garde ce pas jusqu'à l'approche (la montre ne montre pas de reprise).
+## (au pas sur 6 et 4 m seulement : 20 m à 1 m/s faisaient 20 s d'approche, « c'est trop long », retour
+## d'utilisateur du 18/11/2026)
+## Les valeurs par appareil sont dans sa fiche (réglage « marche »), complétées par PROFIL_DEFAUT.
+var _profil_fiche: Dictionary = {}
+
+
 func _profil() -> Dictionary:
-	return PROFILS.get(String(name), PROFIL_DEFAUT)
+	if _profil_fiche.is_empty():
+		_profil_fiche = PROFIL_DEFAUT.duplicate(true)
+		var m: Variant = reglage("marche", {})
+		if m is Dictionary:
+			_profil_fiche.merge(m as Dictionary, true)
+	return _profil_fiche
 
 
 ## Marge de part et d'autre d'un sabot de pylône : la cabine (chariot et suspente) doit l'avoir quitté tout
@@ -870,7 +874,7 @@ func _v_profil(d: float, pr: Dictionary) -> float:
 ## Abscisses (repère du chariot, m) des paires de galets d'une rangée : 6 paires, au pas de 0,84 m au Fornet,
 ## 0,74 m à la Grande Motte (VehiculeRemontee._cabine_tph).
 func _z_paires() -> Array:
-	var pas: float = 0.84 if String(name) == "tph_fornet" else 0.74
+	var pas: float = float(reglage("pas_galets", 0.74))
 	var o: Array = []
 	for k in range(6):
 		o.append((k - 2.5) * pas)

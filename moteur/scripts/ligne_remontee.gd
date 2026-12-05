@@ -1092,6 +1092,38 @@ func _maj_vent() -> void:
 	_vent_local = global_basis.inverse() * vent_monde(Time.get_ticks_msec() / 1000.0)
 
 
+## Réglages propres à l'appareil, lus dans les données de la station (data/remontees/reglages.json : clé de la
+## ligne → réglages ; plus tard, le paquet de station) : tout ce qui distinguait un appareil d'un autre par un test
+## sur son nom. Le moteur ne connaît que la valeur par défaut de la famille.
+const FICHIER_REGLAGES: String = "res://data/remontees/reglages.json"
+static var _reglages_station: Dictionary = {}
+static var _reglages_lus: bool = false
+var reglages: Dictionary = {}
+
+
+func reglage(cle: String, defaut: Variant) -> Variant:
+	return reglages.get(cle, defaut)
+
+
+static func reglages_de(cle_ligne: String) -> Dictionary:
+	if not _reglages_lus:
+		_reglages_lus = true
+		var lu: Variant = JSON.parse_string(FileAccess.get_file_as_string(FICHIER_REGLAGES)) if FileAccess.file_exists(FICHIER_REGLAGES) else null
+		if lu is Dictionary:
+			_reglages_station = lu
+		else:
+			push_error("Remontées : %s absent ou illisible, réglages par défaut" % FICHIER_REGLAGES)
+	var r: Variant = _reglages_station.get(cle_ligne, {})
+	return (r as Dictionary).duplicate(true) if r is Dictionary else {}
+
+
+## Pose les réglages de la ligne de fiche `D` (« places » de la fiche compris).
+func prendre_reglages(D: Dictionary) -> void:
+	reglages = reglages_de(String(D.get("cle", "")))
+	if D.has("places") and not reglages.has("places"):
+		reglages["places"] = D["places"]
+
+
 func masse_vehicule() -> float:
 	if tricable():
 		return 2950.0                       # Zeta du 3S (fiche technique)

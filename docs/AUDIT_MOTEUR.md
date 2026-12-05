@@ -24,12 +24,12 @@ détail dépend de l'appareil (le Perce-Neige est très au-dessus du reste).
 
 | # | Écart | État au 04/12 |
 |---|---|---|
-| 1 | Tension du câble constante sur toute la ligne (écart réel ±20 % de flèche entre haut et bas) | 🟠 toujours vrai (`tension_h`) |
-| 2 | Monocâbles : charges réparties, pas ponctuelles ; puissance affichée fausse | 🔴 toujours vrai (`CHARGES_PONCTUELLES = false`) |
-| 3 | Temps perdu par les lignes lointaines quand l'image ralentit | 🔴 toujours vrai (`minf(_lod_acc, 0.25)`) |
+| 1 | Tension du câble constante sur toute la ligne (écart réel ±20 % de flèche entre haut et bas) | 🟠 toujours vrai (`_parametres_chainette` : un seul paramètre par brin). La corriger déplace tous les câbles et toutes les têtes de pylônes, calés sur photos et traces GPS : à faire ligne par ligne, profil mesuré à l'appui |
+| 2 | Monocâbles : charges réparties, pas ponctuelles | 🟢 corrigé à l'origine le 24/11 (charges ponctuelles près du point de vue, `zone_locale`) ; la première version de cet audit le disait encore ouvert |
+| 3 | Temps perdu par les lignes lointaines quand l'image ralentit | 🟢 corrigé à l'origine : le reste du pas est rendu aux images suivantes, jusqu'à 2 s (`_tic_lod`) ; même erreur de ma part |
 | 4 | Élasticité du câble tracteur | 🟢 05/12 : les téléphériques passent par la brique commune du cœur (`CimesEntrainement`, intégration exacte). Funival : essayé avec des rigidités ESTIMÉES, 11 cm de rebond à quai sur le banc, contraire à l'observation à bord → câble tenu pour rigide, à rouvrir avec des valeurs mesurées |
 | 5 | Pendule : C++ et GDScript divergent quand le pas de temps est nul | 🟠 à revérifier par banc |
-| 6 | Trois taux d'occupation différents (100 %, 70 %, 60 %) et deux masses pour la même cabine | 🟠 |
+| 6 | Taux d'occupation et masses | 🟢 géométrie à 70 % comme le pendule et la puissance ; 80 kg le skieur équipé, 75 kg le passager du funiculaire (sans skis), documenté |
 | 7 | Téléskis : tension corrigée (30 kN) | 🟢 fait depuis |
 
 ## 3. Sécurité

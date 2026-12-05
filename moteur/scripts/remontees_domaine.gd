@@ -700,6 +700,7 @@ func _poser(D: Dictionary) -> void:
 	lg.vitesse = float(D["vitesse"])
 	lg.espacement = float(D["espacement"])
 	lg.famille = String(D["famille"])
+	lg.prendre_reglages(D)
 	lg.sens_droite = bool(D["sens_droite"])
 	lg.numeros_inverses = bool(D.get("numeros_inverses", false))
 	lg.diametre_cable = float(D.get("diametre_cable", 47.0))
