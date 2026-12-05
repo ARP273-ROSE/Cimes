@@ -33,10 +33,13 @@ simulateur de Tignes – Val d'Isère**, repris tels quels dans `moteur/` (131 s
 lignes) avec son module C++ dans `moteur_cpp/` (8 500 lignes). Refaire ce travail en repartant
 de zéro aurait donné moins bien, plus tard.
 
-- `outils/reprendre_moteur.sh` rejoue la reprise à n'importe quel commit du dépôt d'origine,
-  qui continue d'avancer ; le commit repris est noté dans `moteur/ORIGINE`.
-- Rien n'est retouché à la main dans `moteur/`. Ce qui est propre à Cimes vit dans
-  `moteur_cimes/` et se pose par-dessus.
+- Jusqu'au 04/12 `moteur/` était une copie stricte. **Depuis le 05/12 il est modifié** (premier
+  branchement sur le cœur : l'entraînement élastique des téléphériques) : c'est
+  le début du retournement décrit dans `ARCHITECTURE_APPAREILS.md`.
+- `outils/reprendre_moteur.sh` n'écrase donc plus rien : il applique à `moteur/` la différence
+  du dépôt d'origine depuis le commit noté dans `moteur/ORIGINE` (`--essai` pour savoir si elle
+  passe). Plus le retournement avance, plus ces reports demanderont de reprise à la main.
+- Ce qui est entièrement neuf vit dans `moteur_cimes/` et se pose par-dessus.
 - La scène de preuve reste dans `banc_coeur/` : elle sert de banc d'essai à la liaison Rust.
 
 ## 2 ter. Et le C++ ? Le meilleur outil par fonction

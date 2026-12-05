@@ -94,6 +94,18 @@ impl Brin {
         Ok(if rapport <= 1.0 { 0.0 } else { libm::log(rapport) / (self.zeta * w) })
     }
 
+    /// Raideur (N/m) d'un véhicule tenu des deux côtés : le brin moteur de longueur `longueur`
+    /// et, en parallèle, un câble de retour de rigidité `ea_retour` (N) et de longueur
+    /// `longueur_retour` (m) — le câble inférieur d'un funiculaire à deux véhicules. Un retour
+    /// de rigidité nulle redonne le brin seul.
+    pub fn raideur_avec_retour(&self, longueur: f64, ea_retour: f64, longueur_retour: f64) -> Resultat<f64> {
+        if !(ea_retour.is_finite() && ea_retour >= 0.0 && longueur.is_finite() && longueur_retour.is_finite())
+        {
+            return Err(Erreur::valeur("brin.retour", "câble de retour négatif ou non fini"));
+        }
+        Ok(self.raideur(longueur) + ea_retour / longueur_retour.max(LONGUEUR_MIN))
+    }
+
     /// Avance l'écart d'un pas `dt` (s), la poulie accélérant de `a_poulie` (m/s²) pendant le
     /// pas. Exact pour une accélération constante sur le pas, quel que soit `dt`.
     pub fn avancer(
@@ -104,13 +116,31 @@ impl Brin {
         a_poulie: f64,
         dt: f64,
     ) -> Resultat<Ecart> {
+        if !longueur.is_finite() {
+            return Err(Erreur::valeur("brin.longueur", "longueur non finie"));
+        }
+        self.avancer_raideur(ecart, masse, self.raideur(longueur), a_poulie, dt)
+    }
+
+    /// Comme [`Brin::avancer`], la raideur (N/m) étant donnée — brin seul ou avec retour.
+    pub fn avancer_raideur(
+        &self,
+        ecart: Ecart,
+        masse: f64,
+        raideur: f64,
+        a_poulie: f64,
+        dt: f64,
+    ) -> Resultat<Ecart> {
         if !(dt.is_finite() && dt >= 0.0) {
             return Err(Erreur::valeur("brin.dt", "pas de temps négatif ou non fini"));
         }
         if !(a_poulie.is_finite() && ecart.x.is_finite() && ecart.v.is_finite()) {
             return Err(Erreur::valeur("brin.etat", "état ou accélération non finis"));
         }
-        let w = self.pulsation(masse, longueur)?;
+        if !(masse.is_finite() && masse > 0.0 && raideur.is_finite() && raideur > 0.0) {
+            return Err(Erreur::valeur("brin.masse", "masse ou raideur nulle, négative ou non finie"));
+        }
+        let w = libm::sqrt(raideur / masse);
         // équilibre sous l'accélération du pas, puis oscillation libre amortie autour de lui
         let equilibre = -a_poulie / (w * w);
         let y = ecart.x - equilibre;
@@ -204,5 +234,35 @@ mod tests {
         assert!(b.avancer(Ecart { x: f64::INFINITY, v: 0.0 }, 1e4, 100.0, 0.0, 0.1).is_err());
         assert!(b.avancer(Ecart::default(), 1e4, f64::NAN, 0.0, 0.1).is_err());
         assert!(b.stabilisation(1e4, 100.0, 1.0, 0.0).is_err());
+        assert!(b.raideur_avec_retour(100.0, -1.0, 100.0).is_err());
+        assert!(b.avancer_raideur(Ecart::default(), 1e4, 0.0, 0.0, 0.1).is_err());
+    }
+
+    #[test]
+    fn le_cable_de_retour_raidit() {
+        let b = brin();
+        assert!((b.raideur_avec_retour(2_000.0, 0.0, 2_000.0).unwrap() - b.raideur(2_000.0)).abs() < 1e-9);
+        let k = b.raideur_avec_retour(2_000.0, 3.5e7, 2_000.0).unwrap();
+        assert!((k / b.raideur(2_000.0) - 1.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn une_rampe_douce_ne_laisse_pas_de_rebond() {
+        // accélération montée puis redescendue en 4 s chacune (à-coup borné), bien plus lent
+        // que la demi-période : le véhicule suit, et ne rebondit presque pas une fois lancé
+        let b = Brin::nouveau(1.2e8, 0.15).unwrap();
+        let (masse, longueur, dt) = (35_000.0, 2_300.0, 0.01);
+        let mut e = Ecart::default();
+        for i in 0..800 {
+            let t = f64::from(i) * dt;
+            let a = 0.18 * if t < 4.0 { t / 4.0 } else { 2.0 - t / 4.0 };
+            e = b.avancer(e, masse, longueur, a, dt).unwrap();
+        }
+        let mut maxi = 0.0_f64;
+        for _ in 0..2_000 {
+            e = b.avancer(e, masse, longueur, 0.0, dt).unwrap();
+            maxi = maxi.max(e.x.abs());
+        }
+        assert!(maxi < 0.03, "rebond résiduel : {maxi}");
     }
 }

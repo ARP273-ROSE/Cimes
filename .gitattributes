@@ -1,0 +1,4 @@
+
+# Le moteur garde les fins de ligne du dépôt d'origine (LF), pour que ses différences s'appliquent.
+moteur/** -text
+moteur_cpp/** -text

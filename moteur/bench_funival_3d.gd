@@ -53,6 +53,8 @@ func _pente_max_voie() -> float:
 
 
 func _fin() -> void:
+	if _lg != null:
+		_verif("Funival : câble rigide, ni recul ni rebond (observation à bord)", not _lg.cable_elastique() and _lg.ecart_max_route == 0.0 and _lg.ecart_max_quai == 0.0)
 	print("BENCH_FUNIVAL " + ("OK" if _ok else "ECHEC"))
 	FinBanc.quitter(self, get("_main"), 0 if _ok else 1)
 

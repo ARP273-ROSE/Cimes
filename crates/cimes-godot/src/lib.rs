@@ -8,6 +8,7 @@
 #![allow(clippy::needless_pass_by_value)]
 
 use cimes_coeur::Erreur;
+use cimes_coeur::entrainement::{Brin as BrinElastique, Ecart};
 use cimes_coeur::hote::Hote;
 use cimes_coeur::ligne::{self, Brin, Famille};
 use cimes_coeur::maillage::{self, Affine, Maillage};
@@ -358,5 +359,79 @@ impl CimesHote {
     fn configurer_fils(fils: i64) -> i64 {
         cimes_coeur::parallele::configurer(fils.clamp(1, 64) as usize);
         cimes_coeur::parallele::fils() as i64
+    }
+}
+
+/// Entraînement par câble élastique d'un appareil : un écart par véhicule, tenu ici en double
+/// précision ; les scripts donnent la masse, les longueurs de câble et l'accélération de la poulie.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+struct CimesEntrainement {
+    brin: Option<BrinElastique>,
+    ea_retour: f64,
+    ecarts: Vec<Ecart>,
+    base: Base<RefCounted>,
+}
+
+/// Nombre de véhicules au-delà duquel un réglage est refusé (aucun appareil n'en approche).
+const VEHICULES_MAX: i64 = 4096;
+
+#[godot_api]
+impl CimesEntrainement {
+    /// Règle le câble : rigidité `ea` (N), amortissement réduit `zeta`, rigidité du câble de
+    /// retour `ea_retour` (N, 0 = aucun), nombre de véhicules. Faux si une valeur est refusée.
+    #[func]
+    fn regler(&mut self, ea: f64, zeta: f64, ea_retour: f64, vehicules: i64) -> bool {
+        self.brin = None;
+        self.ecarts.clear();
+        let Ok(brin) = BrinElastique::nouveau(ea, zeta) else { return false };
+        if !(ea_retour.is_finite() && ea_retour >= 0.0 && (1..=VEHICULES_MAX).contains(&vehicules)) {
+            return false;
+        }
+        self.brin = Some(brin);
+        self.ea_retour = ea_retour;
+        self.ecarts = vec![Ecart::default(); usize::try_from(vehicules).unwrap_or(1)];
+        true
+    }
+
+    /// Avance le véhicule `i` de `dt` secondes et rend son écart (m, positif vers la poulie).
+    /// Une valeur refusée laisse l'écart tel quel.
+    #[func]
+    fn avancer(
+        &mut self,
+        i: i64,
+        masse: f64,
+        longueur: f64,
+        longueur_retour: f64,
+        a_poulie: f64,
+        dt: f64,
+    ) -> f64 {
+        let Some(brin) = self.brin else { return 0.0 };
+        let Some(ecart) = usize::try_from(i).ok().and_then(|i| self.ecarts.get_mut(i)) else { return 0.0 };
+        let suivant = brin
+            .raideur_avec_retour(longueur, self.ea_retour, longueur_retour)
+            .and_then(|k| brin.avancer_raideur(*ecart, masse, k, a_poulie, dt));
+        if let Ok(e) = suivant {
+            *ecart = e;
+        }
+        ecart.x
+    }
+
+    /// Écart courant du véhicule `i` (m).
+    #[func]
+    fn ecart(&self, i: i64) -> f64 {
+        usize::try_from(i).ok().and_then(|i| self.ecarts.get(i)).map_or(0.0, |e| e.x)
+    }
+
+    /// Remet tous les véhicules au repos (appareil déplacé d'un bloc, état reçu du réseau).
+    #[func]
+    fn reposer(&mut self) {
+        self.ecarts.fill(Ecart::default());
+    }
+
+    /// Période propre (s) d'un véhicule ; 0 si les valeurs sont refusées.
+    #[func]
+    fn periode(&self, masse: f64, longueur: f64) -> f64 {
+        self.brin.and_then(|b| b.periode(masse, longueur).ok()).unwrap_or(0.0)
     }
 }

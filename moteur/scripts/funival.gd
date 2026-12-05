@@ -3260,6 +3260,15 @@ const A_CHAINETTE_INF: float = 600.0
 const D_INFERIEUR: float = 0.025       # câble tracteur aval 25 mm, 42 870 daN, Tréfileurope 1987 (funiculaires-france.fr)
 
 
+## Câble tenu pour RIGIDE : le câble inférieur tient chaque véhicule de l'autre côté, et l'utilisateur a constaté à
+## bord qu'il n'y a ni recul ni rebond à l'arrêt (remarque du 08/11/2026). Essai du 05/12/2026 avec la brique commune
+## CimesEntrainement et des rigidités ESTIMÉES d'après les diamètres (tracteur 1,2e8 N, inférieur 2,5e7 N, ζ 0,15) :
+## 32 cm d'écart en route et 11 cm de rebond à quai sur un trajet complet — contraire à l'observation, donc non
+## retenu. À rouvrir seulement avec des valeurs mesurées (rigidité réelle, prétension du câble inférieur).
+func cable_elastique() -> bool:
+	return false
+
+
 func _maj_positions() -> void:
 	_s_cab1 = _s_cab1_attendu(_x_quai(true), _x_quai(false))
 	super._maj_positions()

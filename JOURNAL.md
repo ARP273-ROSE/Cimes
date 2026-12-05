@@ -22,5 +22,8 @@ Première pose du projet : un moteur commun, une station par paquet.
 - **Moteur 3D de Tignes repris en entier** (`moteur/`, module C++ dans `moteur_cpp/`) : même
   rendu, même relief haute définition, même physique, mêmes sons. Porte d'entrée Cimes : la
   station est vérifiée par le cœur avant toute scène. La scène de preuve passe dans `banc_coeur/`.
+- **Entraînement par câble élastique** dans le cœur (`entrainement.rs`, intégration exacte, câble
+  de retour) ; les téléphériques du moteur y passent (`CimesEntrainement`). Funival gardé à
+  câble rigide : l'essai élastique donnait un rebond que l'observation à bord dément.
 - Documents : `docs/AUDIT.md`, `docs/DECISIONS.md`, `docs/PLAN.md`, `docs/SECURITE.md`,
   `docs/PERFORMANCES.md`.

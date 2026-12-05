@@ -461,8 +461,8 @@ func _maj_positions() -> void:
 	var s1_att: float = _s_cab1_attendu(a, b)
 	if is_nan(_s_cab1) or absf(_s_cab1 - s1_att) > 5.0:
 		_s_cab1 = s1_att
-	_vehicules[0][1] = _s + _u[0]
-	_vehicules[1][1] = _s_cab1 - _u[1]
+	_vehicules[0][1] = _decaler(_s, _u[0])
+	_vehicules[1][1] = _decaler(_s_cab1, -_u[1])
 	_charges_ponctuelles()
 	for i in range(2):
 		_placer(i)
@@ -592,6 +592,9 @@ func appliquer_reseau(x: Array, age: float) -> void:
 		_v = v
 		_t_quai_tot = 0.0
 		_s_cab1 = NAN           # (recalée sur la cabine 0 au prochain placement)
+		if _entrainement != null:
+			_entrainement.reposer()
+		_v_prec = v
 	else:
 		_s += (s_h - _s) * 0.5
 		if not (self is Funival):
@@ -602,41 +605,88 @@ func appliquer_reseau(x: Array, age: float) -> void:
 	_porte_cible = clampf(float(x[6]), 0.0, 1.0)
 
 
-## Élasticité du câble tracteur (audit du 14/11/2026) : chaque cabine est une masse au bout d'un ressort
-## k = EA / L, L la longueur de tracteur jusqu'à la poulie motrice. Aux freinages et à l'arrêt d'urgence
-## elle continue un peu, revient, et oscille quelques secondes (Grande Motte : T ≈ 3,6 s, ~0,5 m à
-## 1,5 m/s² ; Fornet : ~2,6 s, ~0,25 m). Écart de rendu le long de la voie, borné à 1,5 m.
+## Élasticité du câble tracteur : chaque cabine est une masse au bout d'un ressort k = EA / L, L la longueur de
+## tracteur jusqu'à la poulie motrice. Aux freinages et à l'arrêt d'urgence elle continue un peu, revient, et
+## oscille quelques secondes (Grande Motte : T ≈ 3,6 s, ~0,5 m à 1,5 m/s² ; Fornet : ~2,6 s, ~0,25 m).
+## Le calcul est celui du cœur de Cimes (CimesEntrainement), le même pour tous les appareils tirés par un câble :
+## intégration exacte, indépendante de la cadence d'affichage. Écart de rendu le long de la voie, borné à 1,5 m.
 const EA_TRACTEUR: float = 1.5e8        # N (tracteur à torons, deux brins)
 const ZETA_TRACTEUR: float = 0.08
+const M_CABLE_ENTRAINE: float = 6000.0  # kg : part du câble entraînée avec la cabine
 var _u: PackedFloat32Array = PackedFloat32Array([0.0, 0.0])
-var _du: PackedFloat32Array = PackedFloat32Array([0.0, 0.0])
 var _v_prec: float = 0.0
+var _entrainement: RefCounted = null
+var _entrainement_refuse: bool = false
+## Plus grands écarts élastiques vus (m), en route et à quai : lus par les bancs.
+var ecart_max_route: float = 0.0
+var ecart_max_quai: float = 0.0
 
 
 func _motrice_amont() -> bool:
 	return String(name) != "tph_fornet"      # Fornet : motrice et tensions à l'aval
 
 
+## Réglages du câble, par appareil : rigidité du tracteur (N), amortissement réduit, rigidité du câble de retour
+## (N ; 0 = aucun), part du câble entraînée avec le véhicule (kg).
+func ea_tracteur() -> float:
+	return EA_TRACTEUR
+
+
+func zeta_tracteur() -> float:
+	return ZETA_TRACTEUR
+
+
+func ea_retour() -> float:
+	return 0.0
+
+
+func masse_cable_entraine() -> float:
+	return M_CABLE_ENTRAINE
+
+
+## Longueur de tracteur (m) entre la poulie motrice et le véhicule `i`.
+func _longueur_brin(i: int) -> float:
+	var d: float = _s if i == 0 else _s_cab1
+	return maxf((longueur_h() - d) if _motrice_amont() else d, 50.0) + 200.0   # (+ boucle en gare)
+
+
+## Longueur du câble de retour (m) qui tient le véhicule `i` de l'autre côté ; sans objet sans câble de retour.
+func _longueur_retour(_i: int) -> float:
+	return 1.0
+
+
+## Faux pour un appareil dont l'observation montre un câble sans élasticité sensible (voir Funival).
+func cable_elastique() -> bool:
+	return true
+
+
 func _rebond(delta: float) -> void:
-	if delta <= 0.0:
+	if delta <= 0.0 or _entrainement_refuse or not cable_elastique():
 		return
+	if _entrainement == null:
+		if ClassDB.class_exists(&"CimesEntrainement"):
+			_entrainement = ClassDB.instantiate(&"CimesEntrainement")
+		if _entrainement == null or not _entrainement.regler(ea_tracteur(), zeta_tracteur(), ea_retour(), 2):
+			push_error("[%s] entraînement élastique indisponible : câble tenu pour rigide" % name)
+			_entrainement = null
+			_entrainement_refuse = true
+			return
 	var a_s: float = (_v - _v_prec) / delta    # accélération du tracteur, dans le sens de _s
 	_v_prec = _v
-	var L: float = longueur_h()
-	var n: int = maxi(1, int(ceil(delta / 0.01)))
-	var h: float = delta / n
 	for i in range(2):
-		var m: float = masse_cabine(i) + 6000.0   # + part du câble entraîné
-		var d: float = _s if i == 0 else _s_cab1
-		var l_m: float = maxf((L - d) if _motrice_amont() else d, 50.0) + 200.0   # (+ boucle en gare)
-		var w: float = sqrt(EA_TRACTEUR / l_m / m)
 		# cabine 1 : son abscisse décroît quand _s croît
-		var a_i: float = a_s if i == 0 else -a_s
-		for _k in range(n):
-			var acc: float = -w * w * _u[i] - 2.0 * ZETA_TRACTEUR * w * _du[i] - a_i
-			_du[i] += acc * h
-			_u[i] += _du[i] * h
-		_u[i] = clampf(_u[i], -1.5, 1.5)
+		var u: float = _entrainement.avancer(i, masse_cabine(i) + masse_cable_entraine(), _longueur_brin(i),
+			_longueur_retour(i), a_s if i == 0 else -a_s, delta)
+		_u[i] = clampf(u, -1.5, 1.5)
+		if _phase == "quai":
+			ecart_max_quai = maxf(ecart_max_quai, absf(u))
+		else:
+			ecart_max_route = maxf(ecart_max_route, absf(u))
+
+
+## Abscisse (d) d'un véhicule décalé de `u` m le long de sa voie depuis `d`.
+func _decaler(d: float, u: float) -> float:
+	return d + u
 
 
 ## Le câble tracteur avance de `ds` (m, le long du câble) : chaque cabine avance d'autant SUR SA VOIE, soit

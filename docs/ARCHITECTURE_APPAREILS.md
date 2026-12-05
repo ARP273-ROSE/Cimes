@@ -42,7 +42,10 @@ tout appareil peut être conduit depuis son poste avec le même niveau de détai
 ## 5. Ordre des travaux (chaque étape garde les bancs verts)
 
 1. **Entraînement commun en Rust** (`entrainement.rs`, contrôlé contre les valeurs du
-   Perce-Neige), puis branché sur Funival et téléphériques à la place de la cinématique.
+   Perce-Neige). ✅ 05/12 : branché sur les téléphériques par `CimesEntrainement`, à la place
+   du calcul propre au script. Funival : essayé, non retenu (rebond contraire à l'observation ;
+   câble tenu pour rigide faute de rigidités mesurées). Reste : y faire passer
+   le Perce-Neige lui-même (`train_physics`), et la loi de marche (consigne de vitesse).
 2. **Câble à tension variable et charges ponctuelles** dans le cœur ; recalage des têtes de
    pylônes ; bancs de profil.
 3. **Données hors du moteur** : lignes, puis relief, décor, sons → paquet signé, lus par la porte.

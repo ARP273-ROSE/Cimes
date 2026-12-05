@@ -12,7 +12,7 @@ Le jeu est né comme simulateur du funiculaire Perce-Neige ; le reste a été mo
 | Constat | Mesure |
 |---|---|
 | 🔴 La scène principale **est** le funiculaire | `main.gd` (4 160 lignes) crée toujours physique de la rame, voie, tunnel, cabine, salle des machines, pupitre ; skieur et domaine s'y ajoutent. Le pupitre du funiculaire reste à l'écran en vue du domaine |
-| 🔴 Deux mondes pour la physique | Perce-Neige : vrai modèle de **forces** (gravité, câble élastique k = EA/L, rebond, affaissement à l'embarquement). Funival, téléphériques : **cinématique** (vitesses imposées), ni pente, ni charge, ni élasticité |
+| 🔴 Deux mondes pour la physique | Perce-Neige : vrai modèle de **forces** (gravité, câble élastique k = EA/L, rebond, affaissement à l'embarquement). Funival : **cinématique** (vitesses imposées), ni pente, ni charge, ni élasticité. Téléphériques : cinématique, plus un rebond élastique ajouté le 14/11 (correction du 05/12 : la première version de cet audit les disait sans élasticité) |
 | 🔴 Trois piles de code pour « un appareil » | funiculaire (`train_physics`, `cabin`, `track_builder`, `tunnel_builder`…), remontées (`ligne_remontee` : 9 330 lignes, 372 fonctions, un seul fichier), va-et-vient (`telepherique`, `funival` qui en hérite) |
 | 🔴 Tignes écrit dans le code | 1 179 noms de lieux ou d'appareils dans les scripts (funival 168, ligne_remontee 153, telepherique 146, main 100) ; 181 clés d'appareil en dur dans les sons |
 | 🟠 Données lues dans le dossier du jeu | `data/` (21 Mo) : lignes, relief fin, décor, horizon — aucune notion de station |
@@ -27,7 +27,7 @@ détail dépend de l'appareil (le Perce-Neige est très au-dessus du reste).
 | 1 | Tension du câble constante sur toute la ligne (écart réel ±20 % de flèche entre haut et bas) | 🟠 toujours vrai (`tension_h`) |
 | 2 | Monocâbles : charges réparties, pas ponctuelles ; puissance affichée fausse | 🔴 toujours vrai (`CHARGES_PONCTUELLES = false`) |
 | 3 | Temps perdu par les lignes lointaines quand l'image ralentit | 🔴 toujours vrai (`minf(_lod_acc, 0.25)`) |
-| 4 | Funival et téléphériques sans élasticité du câble tracteur | 🟠 le Funival n'oscille pas à l'arrêt (confirmé par l'utilisateur : câble de retour) ; l'élasticité **en marche** manque encore |
+| 4 | Élasticité du câble tracteur | 🟢 05/12 : les téléphériques passent par la brique commune du cœur (`CimesEntrainement`, intégration exacte). Funival : essayé avec des rigidités ESTIMÉES, 11 cm de rebond à quai sur le banc, contraire à l'observation à bord → câble tenu pour rigide, à rouvrir avec des valeurs mesurées |
 | 5 | Pendule : C++ et GDScript divergent quand le pas de temps est nul | 🟠 à revérifier par banc |
 | 6 | Trois taux d'occupation différents (100 %, 70 %, 60 %) et deux masses pour la même cabine | 🟠 |
 | 7 | Téléskis : tension corrigée (30 kN) | 🟢 fait depuis |

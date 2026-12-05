@@ -1,19 +1,21 @@
 # Progression de Cimes
 
-**REPRENDRE ICI (04/12/2026, soir)** : poussé sur le dépôt GitHub **privé** `ARP273-ROSE/Cimes` (branche `main`). Le moteur 3D de Tignes est repris en entier dans `moteur/` (commit d'origine dans
-`moteur/ORIGINE`) et tourne dans Cimes, derrière la porte qui vérifie la station signée.
-Prochaine étape : **sortir les données de Tignes du moteur vers le paquet `.cimes`**
-(`docs/PLAN.md`, point 1) — tant que ce n'est pas fait, le moteur lit ses fichiers embarqués.
+**REPRENDRE ICI (05/12/2026)** : dépôt GitHub **privé** `ARP273-ROSE/Cimes` (branche `main`). Le moteur 3D de Tignes
+(`moteur/`) n'est plus une copie : premier branchement sur le cœur Rust, l'élasticité du câble des
+téléphériques passe par `CimesEntrainement`. Le Funival reste à câble rigide (essai élastique : 11 cm
+de rebond à quai, contraire à l'observation à bord ; à rouvrir avec des rigidités mesurées).
+Prochaine étape : `docs/ARCHITECTURE_APPAREILS.md` §5, point 2 (tension variable du câble, charges
+ponctuelles) puis point 3 (données de Tignes vers le paquet signé).
 Attendu de l'utilisateur : sauvegarder la clé privée des paquets ; dire quand passer le dépôt en public.
 
 Pour lancer ici : bibliothèques dans `moteur/bin/` (liaison Rust par `outils/construire_moteur.sh`,
 module C++ copié du dépôt d'origine), `godot --headless --path moteur --import` une fois, pack
-haute définition par `--pack-hd=dossier`. Le dépôt d'origine avance encore : reprendre par
-`outils/reprendre_moteur.sh <dépôt> <commit>`.
+haute définition par `--pack-hd=dossier`. Le dépôt d'origine avance encore : ses changements se
+reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différence appliquée, plus de copie en bloc).
 
 | Indicateur | Valeur |
 |---|---|
-| Tests Rust | 56 verts (avec et sans parallélisme) ; clippy, fmt, deny, audit verts |
+| Tests Rust | 58 verts (avec et sans parallélisme) ; clippy, fmt, deny, audit verts |
 | Tests Python | 65 verts (porte du moteur comprise) |
 | Stations | démonstration (12 lignes, versionnée) ; Tignes – Val d'Isère (67 lignes, locale) |
 | Mesures | voir `docs/PERFORMANCES.md` |
@@ -30,7 +32,8 @@ haute définition par `--pack-hd=dossier`. Le dépôt d'origine avance encore : 
 - [x] Moteur 3D de Tignes repris en entier (rendu, relief HD, remontées, physique, sons, C++)
 - [x] Audit du moteur repris (`docs/AUDIT_MOTEUR.md`) et architecture cible (`docs/ARCHITECTURE_APPAREILS.md`)
 - [x] Brique Entraînement commune (`entrainement.rs`) et tension variable du câble, dans le cœur
-- [ ] Brancher l'entraînement commun sur Funival et téléphériques (à la place de la cinématique)
+- [x] Entraînement commun branché sur les téléphériques (banc `cimes/banc_entrainement.gd`) ; Funival essayé, gardé rigide
+- [ ] Perce-Neige et loi de marche dans la brique commune ; rigidités mesurées du Funival
 - [ ] Données de Tignes sorties du moteur vers le paquet signé ; pack HD signé
 - [ ] Textes du moteur en deux langues
 - [ ] Deuxième station
