@@ -220,6 +220,10 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		"relief_ortho.jpg": _image_teinte(h_relief, nx, nz, e[6]), "relief_lointain.jpg": _image_teinte(h_loin, n, n, PAS_LOINTAIN)}
 
 
+## Direction du soleil de la teinte déduite (x est, y haut, z sud).
+const SOLEIL_TEINTE: Vector3 = Vector3(0.5, 0.7071, 0.5)
+
+
 ## Teinte du sol d'une station sans photo aérienne (JPEG) : neige, et roche là où la pente dépasse ce que la neige
 ## tient (fondu de 35° à 50°). Aucune prétention de ressemblance : c'est une lecture du relief.
 static func _image_teinte(h: PackedFloat32Array, nx: int, nz: int, pas: float) -> PackedByteArray:
@@ -238,10 +242,14 @@ static func _image_teinte(h: PackedFloat32Array, nx: int, nz: int, pas: float) -
 			var px: float = (h[j * nx + i1] - h[j * nx + i0]) / (pas * (i1 - i0))
 			var pz: float = (h[j1 * nx + i] - h[j0 * nx + i]) / (pas * (j1 - j0))
 			var roche: float = smoothstep(t35, t50, sqrt(px * px + pz * pz))
+			# ombrage du relief (soleil au sud-est, 45° de haut) : sans lui une neige uniforme se lit comme un plan
+			# (essai Windows du 05/12/2026 : « sol gris uniforme, sans horizon, les quais flottent »). 1 à plat.
+			var eclat: float = Vector3(-px, 1.0, -pz).normalized().dot(SOLEIL_TEINTE) / SOLEIL_TEINTE.y
+			eclat = clampf(0.30 + 0.70 * eclat, 0.38, 1.12)
 			var k: int = 3 * (j * nx + i)
-			octets[k] = int(lerpf(238.0, 112.0, roche))
-			octets[k + 1] = int(lerpf(242.0, 106.0, roche))
-			octets[k + 2] = int(lerpf(248.0, 100.0, roche))
+			octets[k] = clampi(int(lerpf(222.0, 112.0, roche) * eclat), 0, 255)
+			octets[k + 1] = clampi(int(lerpf(228.0, 106.0, roche) * eclat), 0, 255)
+			octets[k + 2] = clampi(int(lerpf(238.0, 100.0, roche) * eclat), 0, 255)
 	return Image.create_from_data(nx, nz, false, Image.FORMAT_RGB8, octets).save_jpg_to_buffer(0.9)
 
 
