@@ -114,3 +114,21 @@ renvois en faisant appeler `main.funi` par les autres scripts.
 variables. `main.gd` : 3 355 lignes ; `funiculaire.gd` : 1 144. Mêmes vérifications, mêmes résultats. L'outil qui fait
 le déplacement préfixe par `main.` ce qui reste à `main.gd` et laisse un renvoi ; le contrôle de compilation de Godot
 (`--check-only`) attrape tout nom oublié.
+
+**05/12, pas 1, tranches 3 à 5** : les fonctions mêlées sont découpées. Boucle principale : `_avancer_funiculaire`
+(entrées, physique à pas fixe, position de rendu, animation), `_funi_alarme`, `_funi_gares`, `_funi_salle_visible`,
+`_funi_fin_image`. Entrées : `_input` (vues de la rame et de la salle des machines), `_touche_conduite`,
+`_maj_souterrain`. Skieur face au funiculaire : `zones_collisions`, `poser_skieur_au_poste`, `depart_en_gare`,
+`liberer_apres_skieur`, `couper_ecoute_skieur`, `decrire_sur_carte`, `regler_quais`, `suivre_skieur`.
+`main.gd` : 3 096 lignes (4 232 au départ) ; `funiculaire.gd` : 1 544.
+
+Ce qui reste dans `main.gd` et parle encore du funiculaire, volontairement : l'éclairage d'ambiance et le ciel (ils
+lisent où est la rame et quelle vue est active), la seconde moitié de `_maj_skieur` (voie occupée, retenue de la rame :
+c'est la vie du skieur, qui consulte le funiculaire), `basculer_skieur` / `_sortir_skieur`, et `_ready` (ordre de
+construction). Les sortir demande de changer des enchaînements, plus seulement de les déplacer : à faire avec un écran.
+Reste aussi : retirer les renvois de `main.gd` en faisant appeler `main.funi` par les autres scripts, et remplacer les
+`main.` de `funiculaire.gd` par des paramètres.
+
+Bancs du jeu repris qui échouent déjà avant ces tranches, sans écran (à ne pas prendre pour des régressions) :
+`bench_quai_3d`, `bench_secours_3d`, `bench_skieur_3d` (3 à 4 cas, variables d'un passage à l'autre),
+`bench_conduite_3d` cas `pied_diagonale` (1 fois sur 3).

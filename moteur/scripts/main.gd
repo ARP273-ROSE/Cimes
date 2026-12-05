@@ -2095,13 +2095,7 @@ func _entrer_skieur() -> void:
 		collisions.name = "Collisions"
 		collisions.budget_us = 14000 if client_mode else CollisionsJeu.BUDGET_US
 		add_child(collisions)
-		var zones: Array = []
-		for s in ([0.0, PNConstants.LENGTH] if tunnel != null else []):
-			var o: Vector3 = tunnel.transform_at(s).origin
-			zones.append(Rect2(o.x - 250.0, o.z - 250.0, 500.0, 500.0))
-		if sortie_secours != null and sortie_secours.pret:
-			zones.append(sortie_secours.rect_terrain())
-		collisions.construire(self, zones)
+		collisions.construire(self, funi.zones_collisions())
 	if not collisions.pret:
 		# par tranches sur quelques images (pas de gel) : on entre dès que
 		# c'est prêt (_process) ; le message reste affiché, avec
@@ -2133,18 +2127,11 @@ func _entrer_skieur() -> void:
 		# le nœud du siège, fusionné avec l'intérieur, n'existait plus et
 		# l'on retombait sur l'ancienne position monde)
 		_skieur_au_poste = false
-		skieur.activer(_position_poste(), cabin.global_transform.basis.get_euler().y)
-		if not cabin._interior_cars.is_empty():
-			# voiture du poste de tête (va-et-vient : arrière à la descente)
-			skieur.support = cabin._interior_cars[cabin.car_count - 1 if cabin.poste_ar else 0]
-			skieur._support_xf = skieur.support.global_transform
+		# voiture du poste de tête (va-et-vient : arrière à la descente)
+		funi.poser_skieur_au_poste(skieur)
 	elif not _skieur_place and station_halls != null and station_halls.gare_aval != null:
-		if client_mode:
-			_depart_haut = physics.s > PNConstants.LENGTH * 0.5   # rame du PC en haut
 		# départ d'en bas : sur la place ; d'en haut : à table sur la terrasse
-		var gare: Node = station_halls.gare_amont if _depart_haut and station_halls.gare_amont != null \
-			else station_halls.gare_aval
-		var dep: Array = gare.point_depart()
+		var dep: Array = funi.depart_en_gare()
 		skieur.activer(dep[0], dep[1])
 		skieur.refuge = dep[0]
 		_skieur_place = true
@@ -2244,26 +2231,15 @@ func _sortir_skieur(garder_boucle: bool = false) -> void:
 		_skieur_voiture = skieur.support
 		_skieur_local = skieur.support.global_transform.affine_inverse() * skieur.global_position
 	if not boucle:
-		if auto_operator != null:
-			auto_operator.retenue = false
-			auto_operator.a_bord = false
-			auto_operator.bloque = false
+		funi.liberer_apres_skieur()
 		_voie_occupee = false
-		if physics != null:
-			physics.voie_occupee = false
 		_dans_tunnel = false
 	if _bogies_caches != null and is_instance_valid(_bogies_caches):
 		_bogies_caches.set_bogies_visibles(true)
 	_bogies_caches = null
-	if audio != null:
-		audio.ecoute = 0
 	if sons_skieur != null:
 		sons_skieur.ecoute = 0
-	if announcements != null:
-		announcements.set_ecoute_skieur(0)
-	if audio != null:
-		audio.rame_en_face = false
-		audio.quai_rame = false
+	funi.couper_ecoute_skieur()
 	if relief != null:
 		relief.set_hiver(0.0)
 	if domaine != null:
@@ -2446,18 +2422,8 @@ func _maj_skieur() -> void:
 		carte.domaine = domaine
 		carte.skieur = skieur
 		carte.main = self      # (avec ou sans funiculaire : c'est par lui que la carte dépose le skieur)
-		if tunnel != null:
-			carte.gares = [tunnel.transform_at(0.0).origin, tunnel.transform_at(PNConstants.LENGTH).origin]
-			# vrai tracé du tunnel (tous les 25 m) et rames en direct
-			var trace: PackedVector2Array = PackedVector2Array()
-			var s_t: float = 0.0
-			while s_t < PNConstants.LENGTH:
-				var o_t: Vector3 = tunnel.transform_at(s_t).origin
-				trace.append(Vector2(o_t.x, o_t.z))
-				s_t += 25.0
-			var o_f: Vector3 = tunnel.transform_at(PNConstants.LENGTH).origin
-			trace.append(Vector2(o_f.x, o_f.z))
-			carte.trace_funi = trace
+		# vrai tracé du tunnel (tous les 25 m) et rames en direct
+		funi.decrire_sur_carte(carte)
 	# portes automatiques : elles s'ouvrent devant le skieur
 	_presence[0] = skieur.global_position
 	PorteAuto.presences = _presence
@@ -2468,16 +2434,8 @@ func _maj_skieur() -> void:
 		skieur_auto.tick(get_process_delta_time())
 	# paliers de quai des portes : en gare seulement (en tunnel, de la porte
 	# on descend sur la passerelle — sortie de secours)
-	if collisions != null and physics != null:
-		var rames_en_gare: bool = physics.s < PNConstants.START_S + 60.0 or physics.s > PNConstants.STOP_S - 60.0
-		if rames_en_gare != _paliers_en_gare:
-			_paliers_en_gare = rames_en_gare
-			collisions.set_paliers_quai(rames_en_gare)
-		# seuils des portes : portes fermées seulement
-		var fermes: int = 0 if physics.doors_open else 1
-		if fermes != _seuils_fermes:
-			_seuils_fermes = fermes
-			collisions.set_seuils(fermes == 1)
+	# seuils des portes : portes fermées seulement
+	funi.regler_quais(collisions)
 	# vue skieur : vitesse et altitude TOUJOURS (à pied, à ski, en remontée),
 	# puis la remontée où l'on est, sinon la piste, et la course contre le
 	# fantôme (texte à 5 Hz) — retour d'utilisateur, 23/10/2026
@@ -2596,32 +2554,16 @@ func _maj_skieur() -> void:
 		ec = 2
 	elif skieur.support == null:
 		ec = 4 if a_pied_tunnel else (3 if _gare_skieur == 2 else (1 if _gare_skieur == 1 else 2))
-	if auto_operator != null:
-		auto_operator.a_bord = dedans
-		auto_operator.retenue = retenue
-		auto_operator.bloque = a_pied_tunnel
-	if not mode_skieur:
-		ec = 0           # boucle en coulisse : on écoute depuis la cabine
-	if audio != null:
-		audio.ecoute = ec
-	if sons_skieur != null:
-		sons_skieur.ecoute = ec
 	# la sono de la rame pilotée : dans cette rame, atténuée sur le quai de
 	# la gare où elle est, coupée ailleurs (dehors, tunnel, autre rame)
-	if announcements != null and mode_skieur:
-		var gare_rame: int = 1 if physics.s <= PNConstants.START_S + 5.0 \
-			else (2 if physics.s >= PNConstants.STOP_S - 5.0 else 0)
-		var e_ann: int = 2
-		# dans l'une OU l'autre rame : les deux ont leur sono, qui dit la même
-		# chose (retour d'utilisateur, 09/10/2026 : « dans la rame non choisie pour piloter,
-		# pas d'annonces »)
-		if skieur.support != null and _rame_du_skieur() != null:
-			e_ann = 0
-		elif skieur.support == null and (ec == 1 or ec == 3) and gare_rame != 0:
-			e_ann = 1            # sur le quai, une rame à quai (l'une ou l'autre)
-		announcements.set_ecoute_skieur(e_ann)
-		if audio != null:
-			audio.quai_rame = skieur.support == null and (ec == 1 or ec == 3) and gare_rame != 0
+	# dans l'une OU l'autre rame : les deux ont leur sono, qui dit la même
+	# chose (retour d'utilisateur, 09/10/2026 : « dans la rame non choisie pour piloter,
+	# pas d'annonces »)
+	if not mode_skieur:
+		ec = 0           # boucle en coulisse : on écoute depuis la cabine
+	if sons_skieur != null:
+		sons_skieur.ecoute = ec
+	funi.suivre_skieur(skieur, dedans, retenue, a_pied_tunnel, ec)
 	if client_mode and state_receiver != null:
 		# même règle d'attente et de départ pour l'exploitation AUTO du PC,
 		# et le gain de la machinerie (quais du haut), au 1/20 près

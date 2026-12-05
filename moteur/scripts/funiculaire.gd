@@ -1439,3 +1439,106 @@ func _touche_conduite(event: InputEventKey) -> void:
 		cabin.toggle_view()
 	_orbit_touches.clear()   # plus de doigt fantôme d'une vue à l'autre
 	_orbit_pinch_dist = 0.0
+
+
+## Emprises (x, z) où le skieur a besoin de collisions fines autour du funiculaire : 500 m autour de chaque gare, et le
+## terrain de la sortie de secours.
+func zones_collisions() -> Array:
+	var zones: Array = []
+	for s in ([0.0, PNConstants.LENGTH] if tunnel != null else []):
+		var o: Vector3 = tunnel.transform_at(s).origin
+		zones.append(Rect2(o.x - 250.0, o.z - 250.0, 500.0, 500.0))
+	if sortie_secours != null and sortie_secours.pret:
+		zones.append(sortie_secours.rect_terrain())
+	return zones
+
+
+## Le skieur qui quitte la vue du conducteur se retrouve debout à son poste, porté par la voiture de tête
+## (va-et-vient : la voiture arrière à la descente).
+func poser_skieur_au_poste(skieur: SkieurJoueur) -> void:
+	skieur.activer(_position_poste(), cabin.global_transform.basis.get_euler().y)
+	if not cabin._interior_cars.is_empty():
+		skieur.support = cabin._interior_cars[cabin.car_count - 1 if cabin.poste_ar else 0]
+		skieur._support_xf = skieur.support.global_transform
+
+
+## Point de départ du skieur dans la gare du funiculaire où se trouve la rame : [position, cap].
+func depart_en_gare() -> Array:
+	if main.client_mode:
+		main._depart_haut = physics.s > PNConstants.LENGTH * 0.5   # rame du PC en haut
+	var gare: Node = station_halls.gare_amont if main._depart_haut and station_halls.gare_amont != null \
+		else station_halls.gare_aval
+	return gare.point_depart()
+
+
+## Le joueur quitte le skieur : l'automate et la voie ne l'attendent plus.
+func liberer_apres_skieur() -> void:
+	if auto_operator != null:
+		auto_operator.retenue = false
+		auto_operator.a_bord = false
+		auto_operator.bloque = false
+	if physics != null:
+		physics.voie_occupee = false
+
+
+## Le joueur quitte le skieur : les sons du funiculaire ne s'écoutent plus de sa place.
+func couper_ecoute_skieur() -> void:
+	if audio != null:
+		audio.ecoute = 0
+	if announcements != null:
+		announcements.set_ecoute_skieur(0)
+	if audio != null:
+		audio.rame_en_face = false
+		audio.quai_rame = false
+
+
+## Carte des pistes : les deux gares et le tracé du tunnel, un point tous les 25 m.
+func decrire_sur_carte(carte: CartePistes) -> void:
+	if tunnel == null:
+		return
+	carte.gares = [tunnel.transform_at(0.0).origin, tunnel.transform_at(PNConstants.LENGTH).origin]
+	var trace: PackedVector2Array = PackedVector2Array()
+	var s_t: float = 0.0
+	while s_t < PNConstants.LENGTH:
+		var o_t: Vector3 = tunnel.transform_at(s_t).origin
+		trace.append(Vector2(o_t.x, o_t.z))
+		s_t += 25.0
+	var o_f: Vector3 = tunnel.transform_at(PNConstants.LENGTH).origin
+	trace.append(Vector2(o_f.x, o_f.z))
+	carte.trace_funi = trace
+
+
+## Collisions des quais selon les rames : paliers quand elles sont en gare, seuils des portes quand elles sont fermées.
+func regler_quais(collisions: CollisionsJeu) -> void:
+	if collisions == null or physics == null:
+		return
+	var rames_en_gare: bool = physics.s < PNConstants.START_S + 60.0 or physics.s > PNConstants.STOP_S - 60.0
+	if rames_en_gare != main._paliers_en_gare:
+		main._paliers_en_gare = rames_en_gare
+		collisions.set_paliers_quai(rames_en_gare)
+	var fermes: int = 0 if physics.doors_open else 1
+	if fermes != main._seuils_fermes:
+		main._seuils_fermes = fermes
+		collisions.set_seuils(fermes == 1)
+
+
+## Ce que le funiculaire sait du skieur à chaque image : à bord ou non, à retenir, sur la voie ; et d'où il écoute
+## (`ec` : 0 cabine, 1 gare basse, 2 dehors ou autre appareil, 3 gare haute, 4 à pied dans le tunnel).
+func suivre_skieur(skieur: SkieurJoueur, dedans: bool, retenue: bool, a_pied_tunnel: bool, ec: int) -> void:
+	if auto_operator != null:
+		auto_operator.a_bord = dedans
+		auto_operator.retenue = retenue
+		auto_operator.bloque = a_pied_tunnel
+	if audio != null:
+		audio.ecoute = ec
+	if announcements != null and main.mode_skieur:
+		var gare_rame: int = 1 if physics.s <= PNConstants.START_S + 5.0 \
+			else (2 if physics.s >= PNConstants.STOP_S - 5.0 else 0)
+		var e_ann: int = 2
+		if skieur.support != null and _rame_du_skieur() != null:
+			e_ann = 0
+		elif skieur.support == null and (ec == 1 or ec == 3) and gare_rame != 0:
+			e_ann = 1            # sur le quai, une rame à quai (l'une ou l'autre)
+		announcements.set_ecoute_skieur(e_ann)
+		if audio != null:
+			audio.quai_rame = skieur.support == null and (ec == 1 or ec == 3) and gare_rame != 0
