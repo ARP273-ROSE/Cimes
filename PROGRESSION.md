@@ -32,7 +32,7 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 | Indicateur | Valeur |
 |---|---|
 | Tests Rust | 62 verts (avec et sans parallélisme) ; clippy, fmt, deny, audit verts |
-| Tests Python | 71 verts (porte du moteur comprise) |
+| Tests Python | 72 verts (porte du moteur comprise) |
 | Stations | démonstration (12 lignes, versionnée) ; Tignes – Val d'Isère (67 lignes, locale) |
 | Mesures | voir `docs/PERFORMANCES.md` |
 
@@ -46,7 +46,9 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 - [x] Plantage de `run.py --check` à la sortie (1 sur 23 en contrôle continu, 2 sur 40 ici) : un fil de travail émettait vers la fenêtre en cours de destruction ; fils suivis et attendus à la fermeture, 0 sur 60 depuis
 - [x] Station sans données 3D (la démonstration) : passe la porte, mais le jeu refuse de se lancer (code 4) et le lanceur l'explique ; avant, il partait en erreurs de script
 - [x] **Le funiculaire n'est plus construit d'office** : seulement si la station le déclare (table FUNICULAIRE). Sans lui on arrive à ski (table DEPART_SKIEUR, sinon pied de la première remontée). Essayé avec `--sans-funiculaire` sur les données de Tignes : départ + 30 s de jeu, téléski de bout en bout, embarquement, 3S, Funival, carte « aller à » — tous verts, aucune erreur de script. Non vu à l'écran. Pas essayé : jeu à plusieurs, mode client, nuit, pannes
-- [ ] **Deuxième station jouable** : reste l'outil qui fabrique les données 3D d'une station à partir du cœur (relief en image, lignes au format du moteur)
+- [x] **Deuxième station jouable (05/12)** : pas d'outil à part — la porte déduit elle-même, d'un paquet fait pour le cœur seul, ce que le moteur 3D exige (relief, relief lointain = bord prolongé à plat, lignes, teinte du sol neige/roche selon la pente). Sur la démonstration : départ à ski, puis télésiège débrayable, télécabine, télésiège fixe et téléski pris de bout en bout (`moteur_cimes/banc_station.gd`, banc sans aucun nom de ligne). Non vu à l'écran. Limites : téléphérique, 3S, funiculaire, funitel ne sont pas dessinés sans réglages propres au lieu (laissés, comptés dans `lignes_laissees`) ; ni pistes, ni décor, ni photo aérienne ; un paquet à moitié décrit reste refusé (code 4)
+- [x] Deux jeux lancés en même temps s'effaçaient les fichiers de station déposés (`OS.is_process_running` ne connaît que ses propres enfants) : témoin `vivant` rafraîchi chaque minute, dossier tenu pour abandonné après un jour
+- [ ] 🟡 Vu une fois, machine chargée par un second jeu : embarquement en télécabine de la démonstration raté en 60 s (réussi deux fois seul, à l'identique). Le banc se replace une fois ; cause non cherchée
 - [ ] Essai web / iPad du module Rust
 - [ ] Détail du relief selon la distance, chargement en fond
 - [ ] Hauteurs de pylônes mesurées (123 sur 723 par défaut à Tignes, ESTIMÉ), tension par brin

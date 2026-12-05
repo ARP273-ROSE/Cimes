@@ -321,6 +321,84 @@ impl CimesStation {
         }
     }
 
+    /// Tracé d'une ligne tel que le paquet le décrit, pour le moteur 3D quand la station ne porte pas de
+    /// données faites pour lui : gares en (latitude, longitude), profil en paires (distance, hauteur au-dessus
+    /// de la gare aval), pylônes [distance, hauteur du câble, galets montée, galets descente] — galets en
+    /// paires [nombre, nature] (« S » support, « C » compression, « SC » mixte). Vide si le rang n'existe pas.
+    #[func]
+    fn trace_ligne(&self, rang: i64) -> VarDictionary {
+        let Some(l) = self.station.as_ref().and_then(|s| s.lignes.get(usize::try_from(rang).ok()?)) else {
+            return VarDictionary::new();
+        };
+        let galets = |g: &[ligne::Galets]| -> VarArray {
+            g.iter()
+                .map(|b| {
+                    let nature = match b.nature {
+                        ligne::Nature::Support => "S",
+                        ligne::Nature::Compression => "C",
+                        ligne::Nature::Mixte => "SC",
+                    };
+                    varray![i64::from(b.nombre), nature].to_variant()
+                })
+                .collect()
+        };
+        let pylones: VarArray = l
+            .pylones
+            .iter()
+            .map(|p| {
+                vdict! {
+                    "d" => f64::from(p.d),
+                    "h" => f64::from(p.hauteur),
+                    "h_estimee" => p.hauteur_estimee,
+                    "montee" => &galets(&p.montee),
+                    "descente" => &galets(&p.descente),
+                }
+                .to_variant()
+            })
+            .collect();
+        let profil: PackedFloat32Array = l.profil.iter().flatten().copied().collect();
+        vdict! {
+            "quartier" => l.quartier.as_str(),
+            "debit" => f64::from(l.debit),
+            "espacement" => f64::from(l.espacement),
+            "voie" => f64::from(l.voie),
+            "diametre_cable" => f64::from(l.diametre_cable),
+            "sens_droite" => l.sens_droite,
+            "aval" => &PackedFloat64Array::from(&l.aval),
+            "amont" => &PackedFloat64Array::from(&l.amont),
+            "altitude_aval" => f64::from(l.altitude_aval),
+            "profil" => &profil,
+            "pylones" => &pylones,
+        }
+    }
+
+    /// Hauteurs du sol sur une grille (nx × nz nœuds, ligne par ligne depuis (x0, z0), maille `pas`), calculées
+    /// sur tous les fils ; hors du relief, la hauteur du bord le plus proche. Vide si la demande est refusée
+    /// (pas de relief, grille vide, de plus de 16 384 nœuds de côté ou plus grosse que le plus gros relief admis,
+    /// valeur non finie).
+    #[func]
+    fn grille_hauteurs(&self, x0: f64, z0: f64, pas: f64, nx: i64, nz: i64) -> PackedFloat32Array {
+        let Some(r) = self.station.as_ref().and_then(|s| s.relief.as_ref()) else {
+            return PackedFloat32Array::new();
+        };
+        let cote = 1..=i64::from(cimes_coeur::relief::COTE_MAX);
+        if !(cote.contains(&nx)
+            && cote.contains(&nz)
+            && x0.is_finite()
+            && z0.is_finite()
+            && pas.is_finite()
+            && pas > 0.0)
+        {
+            return PackedFloat32Array::new();
+        }
+        if (nx * nz).unsigned_abs() > cimes_coeur::relief::NOEUDS_MAX {
+            return PackedFloat32Array::new();
+        }
+        let points: Vec<[f64; 2]> =
+            (0..nz).flat_map(|j| (0..nx).map(move |i| [x0 + i as f64 * pas, z0 + j as f64 * pas])).collect();
+        PackedFloat32Array::from(r.hauteurs(&points).as_slice())
+    }
+
     /// Lignes du paquet refusées au tracé : « clé : raison ».
     #[func]
     fn lignes_refusees(&self) -> PackedStringArray {

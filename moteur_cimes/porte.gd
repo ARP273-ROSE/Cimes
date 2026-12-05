@@ -65,8 +65,14 @@ func _ouvrir() -> String:
 			push_error("Cimes : %s lu avant l'ouverture de la station" % nom)
 			return "ordre_chargement"
 	var domaine: PackedByteArray = ouverte.donnees_moteur("domaine.json")
+	var deduites: Dictionary = {}
 	if domaine.is_empty():
 		DonneesStation.vider()       # (station sans exception : les données d'un autre lieu ne lui servent pas)
+		# station faite pour le cœur seul : ce que le moteur 3D exige est déduit de son relief et de ses lignes
+		deduites = _deduire_3d(ouverte)
+		if not deduites.is_empty() and not DonneesStation.charger_texte(
+				(deduites["domaine.json"] as PackedByteArray).get_string_from_utf8(), "données déduites du paquet"):
+			return "donnees_moteur"
 	elif not DonneesStation.charger_texte(domaine.get_string_from_utf8(), "moteur/domaine.json du paquet"):
 		# (données refusées par leur schéma : la station est refusée, on ne lance pas un lieu à moitié décrit)
 		return "donnees_moteur"
@@ -85,7 +91,7 @@ func _ouvrir() -> String:
 	var noms: PackedStringArray = PackedStringArray()
 	for nom in ouverte.noms_moteur():
 		var contenu: PackedByteArray = ouverte.donnees_moteur(nom)
-		if not String(nom).is_valid_filename():
+		if not String(nom).is_valid_filename() or nom == TEMOIN:
 			continue
 		var f: FileAccess = FileAccess.open(dossier.path_join(nom), FileAccess.WRITE)
 		if f == null or not f.store_buffer(contenu):
@@ -105,8 +111,11 @@ func _ouvrir() -> String:
 		if not code_pack.is_empty():
 			DonneesStation.pack_hd_refuse = true
 			push_error("Cimes : pack haute définition refusé (%s), le jeu continue sans lui" % code_pack)
+	for nom_d in deduites:
+		fichiers[nom_d] = deduites[nom_d]
 	for requis in ENTREES_3D:
-		if not noms.has(requis) and requis != "domaine.json" or (requis == "domaine.json" and domaine.is_empty()):
+		if not noms.has(requis) and not deduites.has(requis) and requis != "domaine.json" \
+				or (requis == "domaine.json" and domaine.is_empty() and deduites.is_empty()):
 			manques_3d.append(requis)
 	DonneesStation.dossier_pose = dossier
 	DonneesStation.noms_poses = noms
@@ -116,28 +125,176 @@ func _ouvrir() -> String:
 	if not pack_hd.is_empty():
 		_verdict["pack_hd"] = pack_hd
 	_verdict["moteur_3d"] = manques_3d.is_empty()
+	if not deduites.is_empty():
+		_verdict["donnees_3d_deduites"] = true
+		_verdict["lignes_3d"] = lignes_deduites
 	return ""
+
+
+## Lignes d'une station déduite que le moteur 3D sait dessiner sans réglage propre au lieu, et celles qu'il laisse
+## (« clé : raison »).
+var lignes_deduites: int = 0
+var lignes_laissees: PackedStringArray = PackedStringArray()
+## Marge de relief lointain autour du relief d'une station déduite (m) et sa maille (m).
+const MARGE_LOINTAIN: float = 8000.0
+const PAS_LOINTAIN: float = 200.0
+
+
+## Modèle du moteur pour une famille du cœur ("" : pas dessinée sans réglages propres au lieu — téléphérique, 3S,
+## funiculaire, funitel… demandent une loi de marche, des câbles porteurs, une voie).
+static func _modele(famille: String, places: int) -> String:
+	match famille:
+		"telesiege_debrayable":
+			return "siege_doppelmayr_e98_8" if places >= 8 else ("siege_doppelmayr_e98_6" if places >= 5 else "siege_doppelmayr_e98_4")
+		"telesiege_fixe":
+			return "siege_fixe_3" if places <= 3 else "siege_fixe_4"
+		"telecabine":
+			return "cabine_omega4"
+		"teleski":
+			return "perche_tbar" if places >= 2 else "perche_debrayable"
+	return ""
+
+
+## Données que le moteur 3D exige (ENTREES_3D), déduites du relief et des lignes du cœur pour une station qui n'en
+## porte aucune : nom → octets, dans les formats mêmes des fichiers de station. {} si la station n'a pas de relief.
+## Rien d'inventé sur le lieu : pas de photo aérienne, pas de pistes, pas de décor ; relief lointain = le bord du
+## relief prolongé à plat.
+func _deduire_3d(ouverte: Object) -> Dictionary:
+	var e: PackedFloat64Array = ouverte.relief()
+	if e.size() < 9:
+		return {}
+	var d: Dictionary = ouverte.descripteur()
+	var nx: int = int(e[7])
+	var nz: int = int(e[8])
+	var h_base: float = floorf(e[4]) - 1.0
+	var h_ech: float = maxf(0.1, (e[5] - h_base) / 65000.0)
+	var h_relief: PackedFloat32Array = ouverte.grille_hauteurs(e[0], e[1], e[6], nx, nz)
+	var relief: PackedByteArray = _image_hauteurs(h_relief, nx, nz, h_base, h_ech)
+	var cote: float = maxf(e[2] - e[0], e[3] - e[1]) + 2.0 * MARGE_LOINTAIN
+	var n: int = int(ceil(cote / PAS_LOINTAIN)) + 1
+	var xo: float = (e[0] + e[2]) * 0.5 - (n - 1) * PAS_LOINTAIN * 0.5
+	var zn: float = (e[1] + e[3]) * 0.5 - (n - 1) * PAS_LOINTAIN * 0.5
+	var h_ech_l: float = maxf(0.25, e[5] / 65000.0)
+	var h_loin: PackedFloat32Array = ouverte.grille_hauteurs(xo, zn, PAS_LOINTAIN, n, n)
+	var lointain: PackedByteArray = _image_hauteurs(h_loin, n, n, 0.0, h_ech_l)
+	if relief.is_empty() or lointain.is_empty():
+		return {}
+	var lignes: Array = []
+	for rang in range(int(ouverte.nombre_lignes())):
+		var f: Dictionary = ouverte.ligne(rang)
+		var t: Dictionary = ouverte.trace_ligne(rang)
+		var modele: String = _modele(String(f.get("famille", "")), int(f.get("places", 0)))
+		var profil: Array = []
+		var brut: PackedFloat32Array = t.get("profil", PackedFloat32Array())
+		for k in range(0, brut.size() - 1, 2):
+			profil.append([float(brut[k]), float(brut[k + 1])])
+		if modele.is_empty() or profil.size() < 2:
+			lignes_laissees.append("%s : %s" % [f.get("cle", "?"), "famille sans modèle commun" if modele.is_empty() else "profil vide"])
+			continue
+		var pylones: Array = []
+		for p in (t["pylones"] as Array):
+			pylones.append({"d": p["d"], "h": p["h"], "montee": p["montee"], "descente": p["descente"]})
+		lignes.append({"cle": f["cle"], "nom": f["nom"], "type": f["type"], "constructeur": f["constructeur"],
+			"annee": f["annee"], "station": f["secteur"], "quartier": t["quartier"], "vitesse": f["vitesse"],
+			"places": f["places"], "debit": t["debit"], "espacement": t["espacement"], "voie": t["voie"],
+			"sens_droite": t["sens_droite"], "diametre_cable": t["diametre_cable"], "famille": modele,
+			"aval": Array(t["aval"]), "amont": Array(t["amont"]), "altitude_aval": t["altitude_aval"],
+			"profil": profil, "pylones": pylones, "balanciers": "estimés", "gps": []})
+	lignes_deduites = lignes.size()
+	var clair: PackedByteArray = var_to_bytes(lignes)
+	var lignes_bin: PackedByteArray = PackedByteArray()
+	lignes_bin.resize(4)
+	lignes_bin.encode_u32(0, clair.size())
+	lignes_bin.append_array(clair.compress(FileAccess.COMPRESSION_ZSTD))
+	var tables: Dictionary = {
+		"LIEU": {"latitude": d["latitude"], "longitude": d["longitude"], "meteo_latitude": d["latitude"],
+			"meteo_longitude": d["longitude"], "meteo_altitude": (e[4] + e[5]) * 0.5, "fuseau": d["fuseau"]},
+		"RELIEF": {"nx": nx, "nz": nz, "x_ouest": e[0], "x_est": e[2], "z_nord": e[1], "z_sud": e[3],
+			"h_base": h_base, "h_echelle": h_ech},
+		"RELIEF_LOINTAIN": {"n": n, "x_ouest": xo, "z_nord": zn, "pas": PAS_LOINTAIN, "h_echelle": h_ech_l},
+	}
+	return {"domaine.json": JSON.stringify({"tables": tables}).to_utf8_buffer(), "lignes.bin": lignes_bin,
+		"relief_hauteurs.png": relief, "relief_lointain_hauteurs.png": lointain,
+		"relief_ortho.jpg": _image_teinte(h_relief, nx, nz, e[6]), "relief_lointain.jpg": _image_teinte(h_loin, n, n, PAS_LOINTAIN)}
+
+
+## Teinte du sol d'une station sans photo aérienne (JPEG) : neige, et roche là où la pente dépasse ce que la neige
+## tient (fondu de 35° à 50°). Aucune prétention de ressemblance : c'est une lecture du relief.
+static func _image_teinte(h: PackedFloat32Array, nx: int, nz: int, pas: float) -> PackedByteArray:
+	if nx < 2 or nz < 2 or h.size() != nx * nz:
+		return PackedByteArray()
+	var octets: PackedByteArray = PackedByteArray()
+	octets.resize(nx * nz * 3)
+	var t35: float = tan(deg_to_rad(35.0))
+	var t50: float = tan(deg_to_rad(50.0))
+	for j in range(nz):
+		var j0: int = maxi(j - 1, 0)
+		var j1: int = mini(j + 1, nz - 1)
+		for i in range(nx):
+			var i0: int = maxi(i - 1, 0)
+			var i1: int = mini(i + 1, nx - 1)
+			var px: float = (h[j * nx + i1] - h[j * nx + i0]) / (pas * (i1 - i0))
+			var pz: float = (h[j1 * nx + i] - h[j0 * nx + i]) / (pas * (j1 - j0))
+			var roche: float = smoothstep(t35, t50, sqrt(px * px + pz * pz))
+			var k: int = 3 * (j * nx + i)
+			octets[k] = int(lerpf(238.0, 112.0, roche))
+			octets[k + 1] = int(lerpf(242.0, 106.0, roche))
+			octets[k + 2] = int(lerpf(248.0, 100.0, roche))
+	return Image.create_from_data(nx, nz, false, Image.FORMAT_RGB8, octets).save_jpg_to_buffer(0.9)
+
+
+## Image de hauteurs au format des fichiers de station (PNG, altitude = base + (256·R + G) × échelle), ligne 0 au nord.
+static func _image_hauteurs(h: PackedFloat32Array, nx: int, nz: int, base: float, echelle: float) -> PackedByteArray:
+	if nx < 2 or nz < 2 or h.size() != nx * nz:
+		return PackedByteArray()
+	var octets: PackedByteArray = PackedByteArray()
+	octets.resize(nx * nz * 3)
+	for i in range(nx * nz):
+		var v: int = clampi(int(round((h[i] - base) / echelle)), 0, 65535)
+		octets[3 * i] = v >> 8
+		octets[3 * i + 1] = v & 255
+	return Image.create_from_data(nx, nz, false, Image.FORMAT_RGB8, octets).save_png_to_buffer()
 
 
 ## Dossier vide pour les fichiers de ce lancement (user://station/<processus>) ; ceux des lancements finis sont
 ## supprimés. "" si le dossier ne peut pas être créé.
+## Un lancement est tenu pour fini quand son témoin `vivant` n'a pas été rafraîchi depuis un jour (il l'est chaque
+## minute, voir _enter_tree). OS.is_process_running ne convient pas : il ne connaît que les processus lancés par
+## celui-ci, et répondait « fini » pour un autre jeu en cours — dont les fichiers étaient alors effacés (05/12/2026).
+const TEMOIN: String = "vivant"
+const PEREMPTION_S: float = 86400.0
+
+
 func _dossier_de_pose() -> String:
 	var base: String = "user://station"
 	DirAccess.make_dir_recursive_absolute(base)
+	var maintenant: float = Time.get_unix_time_from_system()
 	for ancien in DirAccess.get_directories_at(base):
-		if not ancien.is_valid_int() or not OS.is_process_running(ancien.to_int()):
+		var temoin: String = base.path_join(ancien).path_join(TEMOIN)
+		if ancien == str(OS.get_process_id()) or not FileAccess.file_exists(temoin) \
+				or maintenant - float(FileAccess.get_modified_time(temoin)) > PEREMPTION_S:
 			for f in DirAccess.get_files_at(base.path_join(ancien)):
 				DirAccess.remove_absolute(base.path_join(ancien).path_join(f))
 			DirAccess.remove_absolute(base.path_join(ancien))
 	var dossier: String = base.path_join(str(OS.get_process_id()))
-	if DirAccess.make_dir_recursive_absolute(dossier) != OK:
+	if DirAccess.make_dir_recursive_absolute(dossier) != OK or not _temoigner(dossier):
 		return ""
-	for f in DirAccess.get_files_at(dossier):
-		DirAccess.remove_absolute(dossier.path_join(f))
 	return dossier
 
 
+static func _temoigner(dossier: String) -> bool:
+	var f: FileAccess = FileAccess.open(dossier.path_join(TEMOIN), FileAccess.WRITE)
+	return f != null and f.store_string(str(Time.get_unix_time_from_system()))
+
+
 func _enter_tree() -> void:
+	if not DonneesStation.dossier_pose.is_empty():
+		var minuterie: Timer = Timer.new()
+		minuterie.wait_time = 60.0
+		minuterie.process_mode = Node.PROCESS_MODE_ALWAYS
+		minuterie.timeout.connect(_temoigner.bind(DonneesStation.dossier_pose))
+		minuterie.autostart = true
+		add_child(minuterie)
 	if not _verdict.is_empty():
 		print("CIMES_PORTE ", JSON.stringify(_verdict))
 	if not code_refus.is_empty():

@@ -24,7 +24,7 @@ def porte(*options: str) -> tuple[int, dict]:
 def test_station_authentique(demo):
     code, verdict = porte(f"--station={demo}")
     assert code == 0 and verdict == {"ok": True, "station": "demo", "signe": True, "lignes": 12, "fils": verdict["fils"],
-                                     "moteur_3d": False}
+                                     "moteur_3d": True, "donnees_3d_deduites": True, "lignes_3d": 12}
 
 
 def test_station_falsifiee(demo):
@@ -96,13 +96,21 @@ def test_pack_haute_definition_signe_ou_ecarte(tmp_path):
     assert porte(f"--station={station}", f"--pack-hd={pack}")[1] == {"ok": False, "code": "non_signe"}
 
 
-def test_station_sans_donnees_3d_refusee_proprement(demo):
-    """Une station authentique faite pour le cœur seul passe la porte, mais le jeu ne se lance pas dessus : il
-    sort avec le code 4 et dit ce qui manque, sans erreur de script."""
-    code, verdict = porte(f"--station={demo}")
-    assert code == 0 and verdict["ok"] is True and verdict["moteur_3d"] is False
-    fait = subprocess.run([GODOT, "--headless", "--path", str(MOTEUR), "--", f"--station={demo}", "--depart=domaine"],
-                          capture_output=True, text=True, timeout=300)
+def test_station_a_moitie_decrite_refusee_proprement(demo, tmp_path):
+    """Une station qui porte des données pour le moteur 3D, mais pas toutes (ici : ses exceptions sans ses lignes
+    ni son relief), passe la porte mais le jeu ne se lance pas dessus : code 4, ce qui manque est dit, sans erreur
+    de script. Rien n'est déduit du cœur dans ce cas : on ne mélange pas données fournies et données déduites."""
+    donnees = tmp_path / "moteur"
+    donnees.mkdir()
+    (donnees / "domaine.json").write_text('{"tables": {}}', encoding="utf-8")
+    moitie = tmp_path / "moitie.cimes"
+    outil = next(c for c in (RACINE / "target" / "release" / "cimes", RACINE / "target" / "debug" / "cimes") if c.exists())
+    subprocess.run([str(outil), "paquet", "joindre", str(demo), str(moitie), "--moteur", str(donnees), "--dev"],
+                   check=True, capture_output=True)
+    code, verdict = porte(f"--station={moitie}", "--dev")
+    assert code == 0 and verdict["ok"] is True and verdict["moteur_3d"] is False and "donnees_3d_deduites" not in verdict
+    fait = subprocess.run([GODOT, "--headless", "--path", str(MOTEUR), "--", f"--station={moitie}", "--dev",
+                           "--depart=domaine"], capture_output=True, text=True, timeout=300)
     assert fait.returncode == 4
     assert '"code":"station_sans_3d"' in fait.stdout and "SCRIPT ERROR" not in fait.stdout + fait.stderr
 
@@ -117,6 +125,17 @@ def test_depart_a_ski_avec_et_sans_funiculaire(option, attendu):
     sortie = fait.stdout + fait.stderr
     assert fait.returncode == 0 and "DEPART_DOMAINE OK" in sortie and f"funiculaire {attendu}" in sortie, sortie[-1500:]
     assert "SCRIPT ERROR" not in sortie, [l for l in sortie.splitlines() if "SCRIPT ERROR" in l][:5]
+
+
+def test_station_du_coeur_seul_jouable(demo):
+    """La station de démonstration ne porte rien pour le moteur 3D : la porte déduit relief, lignes et teinte du sol
+    de ce que le cœur a vérifié, et le jeu y démarre à ski, sans funiculaire, trente secondes sans erreur."""
+    fait = subprocess.run([GODOT, "--headless", "--fixed-fps", "60", "--path", str(MOTEUR), "-s", "res://cimes/banc_depart.gd",
+                           "--", "--mode=normal", "--depart=domaine", "--heure-jeu=2026-02-15T11:00", f"--station={demo}"],
+                          capture_output=True, text=True, timeout=600)
+    sortie = fait.stdout + fait.stderr
+    assert fait.returncode == 0 and "DEPART_DOMAINE OK" in sortie and "funiculaire absent" in sortie, sortie[-1500:]
+    assert '"donnees_3d_deduites":true' in sortie and "SCRIPT ERROR" not in sortie
 
 
 def test_copie_posee_identique_a_la_source():
