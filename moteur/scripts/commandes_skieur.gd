@@ -630,6 +630,16 @@ func _lacher(i: int) -> void:
 		_doigt_zoom = -1
 
 
+## Fenêtre qui perd ou reprend le premier plan : un doigt (ou un clic pris pour un doigt) dont le relâché tombe hors de
+## la fenêtre restait « posé » — joystick affiché, souris ignorée par le skieur, plus aucune commande (essai à
+## l'écran du 05/12/2026, fenêtre débordant de l'écran en session à distance).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN \
+			or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		if is_inside_tree() and not _doigts.is_empty() or _doigt_joy >= 0 or _doigt_vue >= 0 or _doigt_zoom >= 0:
+			oublier_doigts()
+
+
 ## Tous les doigts oubliés (commandes masquées : on ne verra pas leur relâché).
 func oublier_doigts() -> void:
 	for i in _doigts.keys():
