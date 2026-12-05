@@ -16,4 +16,4 @@ exec docker run --rm --cap-drop ALL --security-opt no-new-privileges \
   --user "$(stat -c %u:%g "$ici")" -e HOME=/tmp -e CARGO_HOME=/cargo \
   -v "$hote":/src -v "$cache":/cargo \
   ${CIMES_MONTAGE:+-v "$CIMES_MONTAGE"} \
-  -w /src -e CARGO_TERM_COLOR=never ${CIMES_ENV:+-e "$CIMES_ENV"} cimes-rust cargo "$@"
+  -w /src -e CARGO_TERM_COLOR=never ${CIMES_ENV:+-e "$CIMES_ENV"} "${CIMES_IMAGE:-cimes-rust}" cargo "$@"

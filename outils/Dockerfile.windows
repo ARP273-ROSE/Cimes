@@ -1,0 +1,7 @@
+# Compilation croisée vers Windows (x86_64), depuis Linux : liaison Rust et module C++ du moteur.
+# Construire : docker build -t cimes-windows -f outils/Dockerfile.windows outils   (après cimes-rust)
+FROM cimes-rust
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      g++ g++-mingw-w64-x86-64-posix scons python3 \
+ && rm -rf /var/lib/apt/lists/* \
+ && rustup target add x86_64-pc-windows-gnu

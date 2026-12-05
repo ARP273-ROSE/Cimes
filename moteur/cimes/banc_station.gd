@@ -14,6 +14,9 @@ var _a_faire: Array = []
 var _lg: LigneRemontee = null
 var _y0: float = 0.0
 var _repris: bool = false
+var _debut_ligne: int = 0
+## Va-et-vient à quai fermé (funiculaire, téléphérique) : on y monte par leurs portes, pas à un point de la ligne.
+const NON_COUVERTES: Array = ["cabine_funi", "cabine_tph"]
 
 
 func _initialize() -> void:
@@ -41,6 +44,7 @@ func _suivante() -> void:
 		_fin()
 		return
 	_lg = _a_faire.pop_front()
+	_debut_ligne = Time.get_ticks_msec()
 	_main.aller_a_remontee(_lg)
 	_main.collisions.assurer_autour(_lg.global_transform.origin)
 
@@ -70,13 +74,17 @@ func _tick() -> void:
 				var lg: LigneRemontee = e[0]
 				if not vus.has(lg.famille):
 					vus[lg.famille] = true
-					_a_faire.append(lg)
+					if lg.famille in NON_COUVERTES:
+						print("       %s (%s) : non couvert par ce banc (embarquement propre à l'appareil)" % [lg.name, lg.famille])
+					else:
+						_a_faire.append(lg)
 			_verif("la station porte des remontées", not _a_faire.is_empty(), "%d ligne(s), %d modèle(s)" % [rm.lignes.size(), _a_faire.size()])
 			_suivante()
 		1:
 			if not _lg.pret:
-				if _t > 120.0:
-					_verif("%s (%s) : construite" % [_lg.name, _lg.famille], false, "pas prête après 120 s")
+				# (délai en temps réel : la construction se fait par tranches de temps réel, le jeu du banc va plus vite)
+				if Time.get_ticks_msec() - _debut_ligne > 300000:
+					_verif("%s (%s) : construite" % [_lg.name, _lg.famille], false, "pas prête après 300 s réelles")
 					_suivante()
 				return
 			var q: Vector3 = _lg.global_transform * _lg.point_embarquement(true)

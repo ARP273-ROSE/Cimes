@@ -36,6 +36,8 @@ func _init() -> void:
 	# première lecture des lignes ici, sur le fil principal : les fils de construction du relief les demandent
 	# ensuite, et deux premières lectures en même temps se marcheraient dessus
 	RemonteesDonnees.LIGNES.size()
+	PistesDonnees.PISTES.size()
+	FantomesDonnees.DESCENTES.size()
 	DonneesStation.porte_passee = true
 
 

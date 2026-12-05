@@ -1,6 +1,6 @@
 # Progression de Cimes
 
-**REPRENDRE ICI (05/12/2026)** : dépôt GitHub **privé** `ARP273-ROSE/Cimes` (branche `main`). Le moteur 3D de Tignes
+**REPRENDRE ICI (05/12/2026)** : dépôt GitHub **public depuis le 05/12** (demande de l'utilisateur ; contrôlé avant : auteurs, historique, chemins, clés — rien de personnel) `ARP273-ROSE/Cimes` (branche `main`). Le moteur 3D de Tignes
 (`moteur/`) n'est plus une copie : premier branchement sur le cœur Rust, l'élasticité du câble des
 téléphériques passe par `CimesEntrainement`. Le Funival reste à câble rigide (essai élastique : 11 cm
 de rebond à quai, contraire à l'observation à bord ; à rouvrir avec des rigidités mesurées).
@@ -22,7 +22,7 @@ Reste dans le moteur : sons,
 plus aucune clé de ligne dans le code (test `tests/test_moteur_neutre.py`) : tunnel de piste, arrivée du
 téléski lié et départ du téléphérique dans la gare du funiculaire sont des données ;
 181 clés de sons, textes. La tension variable du câble était déjà faite à l'origine (audit corrigé).
-Attendu de l'utilisateur : sauvegarder la clé privée des paquets ; dire quand passer le dépôt en public.
+Attendu de l'utilisateur : sauvegarder la clé privée des paquets.
 
 Pour lancer ici : bibliothèques dans `moteur/bin/` (liaison Rust par `outils/construire_moteur.sh`,
 module C++ copié du dépôt d'origine), `godot --headless --path moteur --import` une fois, pack
@@ -32,7 +32,7 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 | Indicateur | Valeur |
 |---|---|
 | Tests Rust | 62 verts (avec et sans parallélisme) ; clippy, fmt, deny, audit verts |
-| Tests Python | 72 verts (porte du moteur comprise) |
+| Tests Python | 73 verts (porte du moteur comprise) |
 | Stations | démonstration (12 lignes, versionnée) ; Tignes – Val d'Isère (67 lignes, locale) |
 | Mesures | voir `docs/PERFORMANCES.md` |
 
@@ -47,6 +47,9 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 - [x] Station sans données 3D (la démonstration) : passe la porte, mais le jeu refuse de se lancer (code 4) et le lanceur l'explique ; avant, il partait en erreurs de script
 - [x] **Le funiculaire n'est plus construit d'office** : seulement si la station le déclare (table FUNICULAIRE). Sans lui on arrive à ski (table DEPART_SKIEUR, sinon pied de la première remontée). Essayé avec `--sans-funiculaire` sur les données de Tignes : départ + 30 s de jeu, téléski de bout en bout, embarquement, 3S, Funival, carte « aller à » — tous verts, aucune erreur de script. Non vu à l'écran. Pas essayé : jeu à plusieurs, mode client, nuit, pannes
 - [x] **Deuxième station jouable (05/12)** : pas d'outil à part — la porte déduit elle-même, d'un paquet fait pour le cœur seul, ce que le moteur 3D exige (relief, relief lointain = bord prolongé à plat, lignes, teinte du sol neige/roche selon la pente). Sur la démonstration : départ à ski, puis télésiège débrayable, télécabine, télésiège fixe et téléski pris de bout en bout (`moteur_cimes/banc_station.gd`, banc sans aucun nom de ligne). Non vu à l'écran. Limites : téléphérique, 3S, funiculaire, funitel ne sont pas dessinés sans réglages propres au lieu (laissés, comptés dans `lignes_laissees`) ; ni pistes, ni décor, ni photo aérienne ; un paquet à moitié décrit reste refusé (code 4)
+- [x] **Fuites de Tignes dans le moteur, trouvées le 05/12 en préparant l'export** (j'avais écrit trop vite « plus rien de Tignes dans le code » : le test ne cherchait que les clés de lignes) : pistes OpenStreetMap (420), bâtiments (2 572) et descentes GPS (101) étaient des tableaux écrits dans trois scripts, et le masque des pistes était chargé du dossier du moteur — toute station les recevait. Sortis dans `moteur/data/station/` (`pistes.bin`, `bati.bin`, `fantomes.bin`), lus par le paquet ; test « aucun bloc de données dans le code ». Reste connu : le panorama de la salle des machines (modèle du funiculaire). (`fantomes.bin` = descentes GPS réelles, lissées, sans date : déjà publiques dans le dépôt d'origine)
+- [ ] 🟡 Course restante : la géométrie du TSD Grattalu prend parfois un second état (2 passages de l'empreinte sur ~12 le 05/12, avec ou sans paquet). Même famille que la course du relief corrigée le matin (Grattalu en faisait partie) ; cause non trouvée
+- [ ] 🟡 `banc_station.gd` sur Tignes : 5 modèles pris de bout en bout (3S, 4 télécabines) ; la suite du passage a été faussée par des compilations lancées en même temps — à rejouer seul. Funiculaire et téléphérique non couverts par ce banc (ils ont les leurs)
 - [x] Deux jeux lancés en même temps s'effaçaient les fichiers de station déposés (`OS.is_process_running` ne connaît que ses propres enfants) : témoin `vivant` rafraîchi chaque minute, dossier tenu pour abandonné après un jour
 - [ ] 🟡 Vu une fois, machine chargée par un second jeu : embarquement en télécabine de la démonstration raté en 60 s (réussi deux fois seul, à l'identique). Le banc se replace une fois ; cause non cherchée
 - [ ] Essai web / iPad du module Rust

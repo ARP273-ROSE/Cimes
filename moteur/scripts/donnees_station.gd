@@ -100,6 +100,33 @@ static func image(nom: String, chemin_dossier: String) -> Image:
 	return img
 
 
+## Valeur de station `nom` rangée comme les lignes : taille en clair (4 octets), puis la valeur encodée par le
+## moteur et compressée (zstd). Décodée sans créer d'objet ; null si le fichier manque ou n'est pas lisible. La
+## forme de ce qui est rendu reste à contrôler par l'appelant.
+const VARIANT_MAX: int = 64 * 1024 * 1024
+static func variant(nom: String, chemin_dossier: String) -> Variant:
+	var brut: PackedByteArray = octets(nom, chemin_dossier)
+	if brut.size() < 8:
+		return null
+	var n: int = brut.decode_u32(0)
+	if n <= 0 or n > VARIANT_MAX:
+		push_error("Station : %s, taille annoncée refusée" % nom)
+		return null
+	var clair: PackedByteArray = brut.slice(4).decompress(n, FileAccess.COMPRESSION_ZSTD)
+	if clair.size() != n:
+		push_error("Station : %s illisible" % nom)
+		return null
+	return bytes_to_var(clair)
+
+
+## Vrai si le tableau ne contient que des nombres finis.
+static func nombres(t: Array) -> bool:
+	for x in t:
+		if not ((x is float or x is int) and is_finite(float(x))):
+			return false
+	return true
+
+
 ## Pack haute définition refusé par la porte (bordereau absent, faux, ou fichier altéré) : le moteur s'en passe.
 static var pack_hd_refuse: bool = false
 ## Vrai une fois la porte passée : la source des données est fixée pour tout le lancement.

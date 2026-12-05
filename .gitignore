@@ -16,3 +16,5 @@ _rapports/
 dist/
 build/
 outils/local.env
+moteur_exporte/
+dist/

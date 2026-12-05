@@ -2762,15 +2762,24 @@ func _build_flancs() -> void:
 var _mats_hiver: Array = []
 var _hiver: float = 0.0
 var _tex_pistes: Texture2D = null
+var _pistes_cherchees: bool = false
 
 
 func _hiver_mat(m: ShaderMaterial, pistes_ok: bool) -> void:
 	if pistes_ok:
-		if _tex_pistes == null:
-			_tex_pistes = load("res://textures/web/pistes_masque.png" if OS.has_feature("web")
-				else "res://textures/pistes_masque.png") as Texture2D
-		m.set_shader_parameter("pistes", _tex_pistes)
-		m.set_shader_parameter("avec_pistes", 1.0)
+		if _tex_pistes == null and not _pistes_cherchees:
+			_pistes_cherchees = true
+			if DonneesStation.fichiers != null:
+				# (station ouverte par la porte : son masque à elle, ou aucun — jamais celui du dossier du moteur)
+				var im_p: Image = DonneesStation.image("pistes_masque.png", "") if DonneesStation.chemin("pistes_masque.png", "") != "" else null
+				if im_p != null:
+					_tex_pistes = ImageTexture.create_from_image(im_p)
+			else:
+				_tex_pistes = load("res://textures/web/pistes_masque.png" if OS.has_feature("web")
+					else "res://textures/pistes_masque.png") as Texture2D
+		if _tex_pistes != null:
+			m.set_shader_parameter("pistes", _tex_pistes)
+			m.set_shader_parameter("avec_pistes", 1.0)
 	m.set_shader_parameter("hiver", _hiver)
 	m.set_shader_parameter("leger", 1.0 if _leger else 0.0)
 	_mats_hiver.append(m)
