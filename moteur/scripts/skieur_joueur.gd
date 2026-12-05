@@ -1136,7 +1136,7 @@ func obstacle_devant() -> bool:
 
 ## À pied, au sol : se hisse sur l'obstacle devant (là où il regarde), de la plus petite hauteur qui passe jusqu'à
 ## HISSER_MAX, gares comprises. Rien si le dessus n'est pas plat ou si la tête cogne. Vrai s'il est monté.
-func hisser() -> bool:
+func hisser(essai: bool = false) -> bool:
 	if chausse or embarque or assis or support != null or not is_on_floor():
 		return false
 	var av: Vector3 = Vector3(-sin(_cap), 0.0, -cos(_cap))
@@ -1146,6 +1146,9 @@ func hisser() -> bool:
 			var p0: Vector3 = global_position
 			if _monter_marche(av * float(l), float(h), 0.85):
 				if global_position.y > y0 + 0.12:
+					if essai:                  # (bouton SE HISSER : seulement si l'on monterait vraiment)
+						global_position = p0
+						return true
 					velocity = Vector3.ZERO
 					dernier_sol = global_position
 					hisse.emit()

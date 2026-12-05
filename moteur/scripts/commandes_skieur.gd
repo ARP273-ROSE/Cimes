@@ -245,6 +245,9 @@ func _ready() -> void:
 		if main != null:
 			main.basculer_skieur())
 	col.add_child(b_q)
+	# (en dernier : quand il apparaît, il ne déplace aucun autre bouton sous le doigt — un clic sur CAMÉRA était
+	# parti sur MULTIJOUEUR, essai à l'écran du 05/12/2026)
+	col.move_child(_b_hisser, -1)
 	for k in range(2):
 		var l: Label = Label.new()
 		l.set_anchors_preset(Control.PRESET_CENTER_TOP if k == 0 else Control.PRESET_CENTER)
@@ -455,7 +458,7 @@ func _process_corps(delta: float) -> void:
 		var sur_e: bool = skieur.sur_echelle()
 		# (il faut l'obstacle à deux relevés de suite, 0,5 s : un siège qui passe ou un mur balayé du regard faisait
 		# surgir le bouton une fraction de seconde et décalait toute la colonne — essai à l'écran du 05/12/2026)
-		var hisser_possible: bool = not skieur.chausse and not skieur.embarque and not skieur.assis and skieur.support == null and not sur_e and not _b_hisser.disabled and not bool(main.get("client_mode")) and skieur.obstacle_devant()
+		var hisser_possible: bool = not skieur.chausse and not skieur.embarque and not skieur.assis and skieur.support == null and not sur_e and not _b_hisser.disabled and not bool(main.get("client_mode")) and skieur.obstacle_devant() and skieur.hisser(true)
 		_n_hisser = _n_hisser + 1 if hisser_possible else 0
 		_b_hisser.visible = _n_hisser >= 2
 		var toit: bool = rm != null and rm.toit_possible()

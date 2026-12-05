@@ -1343,7 +1343,7 @@ func aller_a_gare_funiculaire(amont: bool) -> void:
 		commandes_skieur.set_auto(false)
 	if remontees != null:
 		remontees.quitter()
-	var dep: Array = gare.point_depart()
+	var dep: Array = gare.point_terrasse() if amont else gare.point_depart()
 	var p: Vector3 = dep[0]
 	if collisions != null:
 		collisions.assurer_autour(p)
