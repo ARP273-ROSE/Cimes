@@ -12,9 +12,7 @@ class_name HeureJeu
 extends RefCounted
 
 const FICHIER: String = "user://heure_jeu.cfg"
-## Site : origine du repère du jeu, donnée de la station (DonneesStation, table LIEU).
-static var LATITUDE: float = float(DonneesStation.table("LIEU").get("latitude", 0.0))
-static var LONGITUDE: float = float(DonneesStation.table("LIEU").get("longitude", 0.0))
+## Site : origine du repère du jeu, donnée de la station (DonneesStation.latitude / longitude).
 ## Bancs sans écran : 15 février 2026, 11 h à Tignes.
 const DEFAUT_BANC: String = "2026-02-15T11:00"
 const ACCELERATIONS: Array = [1.0, 10.0, 60.0, 360.0]

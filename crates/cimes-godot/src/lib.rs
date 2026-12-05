@@ -130,6 +130,17 @@ impl CimesStation {
         Ok(())
     }
 
+    /// Contenu de l'entrée `moteur/<nom>` du paquet (données propres au lieu, que le script
+    /// appelant valide contre son schéma) ; vide si la station ne la porte pas.
+    #[func]
+    fn donnees_moteur(&self, nom: GString) -> PackedByteArray {
+        let nom = nom.to_string();
+        self.station
+            .as_ref()
+            .and_then(|s| s.donnees_moteur(&nom))
+            .map_or_else(PackedByteArray::new, PackedByteArray::from)
+    }
+
     /// Message détaillé (en français) de la dernière erreur, pour le journal.
     #[func]
     fn derniere_erreur(&self) -> GString {

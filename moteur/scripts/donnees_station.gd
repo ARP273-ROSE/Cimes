@@ -48,10 +48,17 @@ const SCHEMAS: Dictionary = {
 			"v_pylone": "f", "garde_apres_pylone": "b"}]}]],
 }
 
+## Origine du repère du jeu (table LIEU), tenue à jour à chaque chargement : lue à chaque conversion de coordonnées.
+static var latitude: float = 0.0
+static var longitude: float = 0.0
 static var _tables: Dictionary = {}
 static var _lu: bool = false
 ## Tables refusées au dernier chargement (nom → raison) : lues par les bancs.
 static var refus: Dictionary = {}
+## Amorce : les données du dossier du moteur sont lues dès que cette classe est chargée, avant le premier usage de
+## `latitude` par un autre script (certains convertissent des coordonnées à leur propre chargement). La porte les
+## remplace ensuite par celles du paquet de la station. À garder APRÈS les autres variables statiques.
+static var _amorce: bool = charger(FICHIER)
 
 
 ## La table `nom`, dans les types de son schéma. Ne pas la modifier : elle est partagée.
@@ -61,20 +68,34 @@ static func table(nom: String) -> Variant:
 	return _tables[nom]
 
 
-## (Re)charge toutes les tables depuis `chemin`. Faux si le fichier manque ou si une table est refusée.
+## (Re)charge toutes les tables depuis le fichier `chemin`. Faux s'il manque ou si une table est refusée.
 static func charger(chemin: String) -> bool:
+	var texte: String = ""
+	if FileAccess.file_exists(chemin):
+		var f: FileAccess = FileAccess.open(chemin, FileAccess.READ)
+		if f != null and f.get_length() <= TAILLE_MAX:
+			texte = f.get_as_text()
+	return charger_texte(texte, chemin)
+
+
+## Vide toutes les tables : station qui ne porte aucune donnée pour le moteur (aucune exception, origine nulle).
+static func vider() -> void:
 	_lu = true
 	refus = {}
 	for n in SCHEMAS:
 		_tables[n] = _vide(SCHEMAS[n])
-	var brut: Variant = null
-	if FileAccess.file_exists(chemin):
-		var f: FileAccess = FileAccess.open(chemin, FileAccess.READ)
-		if f != null and f.get_length() <= TAILLE_MAX:
-			brut = JSON.parse_string(f.get_as_text())
+	latitude = 0.0
+	longitude = 0.0
+
+
+## (Re)charge toutes les tables depuis un texte JSON — celui que la porte tire du paquet signé de la station.
+## `source` : pour le journal. Un texte vide ou illisible laisse toutes les tables vides.
+static func charger_texte(texte: String, source: String) -> bool:
+	vider()
+	var brut: Variant = JSON.parse_string(texte) if not texte.is_empty() and texte.length() <= TAILLE_MAX else null
 	if not (brut is Dictionary and (brut as Dictionary).get("tables") is Dictionary):
-		refus["*"] = "fichier absent, trop gros ou illisible"
-		push_error("Station : %s absent ou illisible, aucune exception de station" % chemin)
+		refus["*"] = "données absentes, trop grosses ou illisibles"
+		push_error("Station : %s absent ou illisible, aucune donnée de station" % source)
 		return false
 	var lues: Dictionary = brut["tables"]
 	for n in SCHEMAS:
@@ -86,6 +107,8 @@ static func charger(chemin: String) -> bool:
 			push_error("Station : table %s refusée (forme inattendue)" % n)
 		else:
 			_tables[n] = r[0]
+	latitude = float((_tables["LIEU"] as Dictionary).get("latitude", 0.0))
+	longitude = float((_tables["LIEU"] as Dictionary).get("longitude", 0.0))
 	return refus.is_empty()
 
 

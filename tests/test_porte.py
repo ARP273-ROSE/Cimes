@@ -45,6 +45,28 @@ def test_non_signee_refusee(tmp_path):
     assert code == 0 and verdict["signe"] is False
 
 
+def test_donnees_du_moteur_mal_formees_refusees(tmp_path):
+    """Un paquet valide dont les données destinées au moteur ne suivent pas leur schéma est refusé en entier."""
+    from conftest import outil
+    if outil() is None:
+        pytest.skip("outil cimes non compilé")
+    base, dossier = tmp_path / "base.cimes", tmp_path / "moteur"
+    dossier.mkdir()
+    subprocess.run([str(outil()), "demo", str(base), "--cote", "65", "--lignes", "2"], check=True, capture_output=True, timeout=120)
+
+    def joint(contenu: str) -> Path:
+        (dossier / "domaine.json").write_text(contenu, encoding="utf-8")
+        sortie = tmp_path / "joint.cimes"
+        subprocess.run([str(outil()), "paquet", "joindre", str(base), str(sortie), "--moteur", str(dossier), "--dev"],
+                       check=True, capture_output=True, timeout=120)
+        return sortie
+
+    assert porte(f"--station={joint('{"tables": {"AVANCES_AVAL": {"x": "trop"}}}')}", "--dev") == (3, {"ok": False, "code": "donnees_moteur"})
+    assert porte(f"--station={joint('pas du json')}", "--dev") == (3, {"ok": False, "code": "donnees_moteur"})
+    code, verdict = porte(f"--station={joint('{"tables": {"AVANCES_AVAL": {"x": 12.5}}}')}", "--dev")
+    assert code == 0 and verdict["ok"] is True
+
+
 def test_copie_posee_identique_a_la_source():
     """moteur/cimes/ ne se retouche pas : il se repose depuis moteur_cimes/."""
     for script in (RACINE / "moteur_cimes").glob("*.gd"):

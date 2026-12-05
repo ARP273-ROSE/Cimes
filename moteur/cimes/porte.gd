@@ -16,7 +16,8 @@ var code_refus: String = ""
 
 
 func _enter_tree() -> void:
-	# données de la station : lues une fois, ici, avant toute scène et tout fil de construction
+	# données de la station : lues une fois, ici, avant toute scène et tout fil de construction. Sans station
+	# demandée (bancs, essais depuis les sources) : celles du dossier du moteur ; avec : celles du paquet vérifié.
 	DonneesStation.charger(DonneesStation.FICHIER)
 	var chemin: String = ""
 	var developpement: bool = false
@@ -43,6 +44,13 @@ func _enter_tree() -> void:
 		_refuser(code)
 		return
 	station = ouverte
+	var domaine: PackedByteArray = station.donnees_moteur("domaine.json")
+	if domaine.is_empty():
+		DonneesStation.vider()       # (station sans exception : les données d'un autre lieu ne lui servent pas)
+	elif not DonneesStation.charger_texte(domaine.get_string_from_utf8(), "moteur/domaine.json du paquet"):
+		# (données refusées par leur schéma : la station est refusée, on ne lance pas un lieu à moitié décrit)
+		_refuser("donnees_moteur")
+		return
 	print("CIMES_PORTE ", JSON.stringify({"ok": true, "station": station.descripteur().get("id", ""),
 			"signe": station.est_signe(), "lignes": station.nombre_lignes(), "fils": profil["fils_en_vigueur"]}))
 

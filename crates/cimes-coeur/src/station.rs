@@ -13,6 +13,9 @@ pub const FORMAT: u32 = 1;
 pub const ENTREE_RELIEF: &str = "relief/principal.bin";
 /// Nom de l'entrée des lignes dans un paquet.
 pub const ENTREE_LIGNES: &str = "lignes.bin";
+/// Préfixe des entrées destinées au moteur 3D (données propres au lieu, lues par ses scripts
+/// contre leur propre schéma) : le cœur les authentifie avec le paquet et les rend telles quelles.
+pub const PREFIXE_MOTEUR: &str = "moteur/";
 
 /// Texte dans les deux langues de l'application.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,6 +140,8 @@ pub struct Station {
     pub traces: Vec<Trace>,
     /// Lignes présentes dans le paquet mais refusées au tracé : (clé, raison).
     pub refusees: Vec<(String, String)>,
+    /// Entrées du moteur (nom sans le préfixe, contenu), authentifiées avec le paquet.
+    pub moteur: Vec<(String, Vec<u8>)>,
 }
 
 impl Station {
@@ -151,8 +156,22 @@ impl Station {
             Some(o) => ligne::decoder(o)?,
             None => Vec::new(),
         };
-        let mut station =
-            Self { descripteur, relief, lignes: Vec::new(), traces: Vec::new(), refusees: Vec::new() };
+        let moteur = paquet
+            .entrees()
+            .iter()
+            .filter_map(|e| {
+                let nom = e.nom.strip_prefix(PREFIXE_MOTEUR)?;
+                Some((nom.to_owned(), paquet.entree(&e.nom)?.to_vec()))
+            })
+            .collect();
+        let mut station = Self {
+            descripteur,
+            relief,
+            lignes: Vec::new(),
+            traces: Vec::new(),
+            refusees: Vec::new(),
+            moteur,
+        };
         let resultats = ligne::tracer(&toutes, &station.descripteur.origine);
         for (l, r) in toutes.into_iter().zip(resultats) {
             match r {
@@ -164,6 +183,11 @@ impl Station {
             }
         }
         Ok(station)
+    }
+
+    /// Contenu de l'entrée du moteur `nom` (sans le préfixe), si le paquet la porte.
+    pub fn donnees_moteur(&self, nom: &str) -> Option<&[u8]> {
+        self.moteur.iter().find(|(n, _)| n == nom).map(|(_, o)| o.as_slice())
     }
 
     /// Nombre total de véhicules.
@@ -189,6 +213,19 @@ pub(crate) mod tests {
             fermeture: 1005,
             credits: vec![Credit { source: "Données synthétiques".into(), licence: "CC0".into() }],
         }
+    }
+
+    #[test]
+    fn les_entrees_du_moteur_sortent_telles_quelles() {
+        use crate::paquet::{Constructeur, Paquet, Politique};
+        let mut c = Constructeur::nouveau(descripteur_essai()).unwrap();
+        c.ajouter("moteur/domaine.json", b"{\"tables\":{}}".to_vec()).unwrap();
+        c.ajouter("autre/x.bin", vec![1, 2, 3]).unwrap();
+        let paquet = Paquet::ouvrir(c.ecrire(None).unwrap(), &Politique::Developpement(Vec::new())).unwrap();
+        let station = Station::charger(&paquet).unwrap();
+        assert_eq!(station.donnees_moteur("domaine.json"), Some(&b"{\"tables\":{}}"[..]));
+        assert_eq!(station.donnees_moteur("x.bin"), None);
+        assert_eq!(station.donnees_moteur("absent"), None);
     }
 
     #[test]

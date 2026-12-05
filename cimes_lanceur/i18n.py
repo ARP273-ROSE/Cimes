@@ -133,6 +133,8 @@ TEXTES: dict[str, dict[str, str]] = {
     "erreur.signature": {"fr": "La signature de ce paquet est fausse : il est refusé.",
                          "en": "The signature of this package is wrong: it is rejected."},
     "erreur.valeur": {"fr": "Le fichier contient une valeur hors limites.", "en": "The file contains an out-of-range value."},
+    "erreur.donnees_moteur": {"fr": "Les données de cette station destinées au moteur 3D sont illisibles.",
+                              "en": "This resort's data for the 3D engine cannot be read."},
     "erreur.json": {"fr": "La description de la station est illisible.", "en": "The resort description cannot be read."},
     "erreur.moteur_absent": {"fr": "Le moteur 3D est absent de cette installation. Réinstallez l'application.",
                              "en": "The 3D engine is missing from this installation. Reinstall the application."},

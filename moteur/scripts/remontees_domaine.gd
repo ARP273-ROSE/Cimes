@@ -8,9 +8,7 @@ extends Node3D
 ## ligne dont le milieu est à plus de ACTIVE_JUSQUA m de la caméra ne fait
 ## plus avancer ses véhicules.
 
-## Origine du monde (latitude, longitude) : donnée de la station (DonneesStation, table LIEU).
-static var LAT_O: float = float(DonneesStation.table("LIEU").get("latitude", 0.0))
-static var LON_O: float = float(DonneesStation.table("LIEU").get("longitude", 0.0))
+## Origine du monde (latitude, longitude) : donnée de la station (DonneesStation.latitude / longitude).
 const M_LAT: float = 111320.0
 ## (PWA : distances réduites — l'arrivée à Val Claret, au milieu de dizaines de
 ## lignes, saccadait sur iPad ; retour d'utilisateur, 24/10/2026)
@@ -170,8 +168,8 @@ signal pique(evt: String, lg: LigneRemontee)
 
 
 static func monde(lat: float, lon: float) -> Vector2:
-	var m_lon: float = M_LAT * cos(deg_to_rad(LAT_O))
-	return Vector2((lon - LON_O) * m_lon, -(lat - LAT_O) * M_LAT)
+	var m_lon: float = M_LAT * cos(deg_to_rad(DonneesStation.latitude))
+	return Vector2((lon - DonneesStation.longitude) * m_lon, -(lat - DonneesStation.latitude) * M_LAT)
 
 
 var sons: SonsRemontees = null
@@ -403,8 +401,8 @@ static func _amont_impose(cle: String) -> Vector2:
 
 ## (lat, lon) d'un point du monde (inverse de monde).
 static func monde_inverse(w: Vector2) -> Vector2:
-	var m_lon: float = M_LAT * cos(deg_to_rad(LAT_O))
-	return Vector2(LAT_O - w.y / M_LAT, LON_O + w.x / m_lon)
+	var m_lon: float = M_LAT * cos(deg_to_rad(DonneesStation.latitude))
+	return Vector2(DonneesStation.latitude - w.y / M_LAT, DonneesStation.longitude + w.x / m_lon)
 
 
 static var LIGNES_BRUTES: Array = []

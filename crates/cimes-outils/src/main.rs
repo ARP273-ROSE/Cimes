@@ -13,7 +13,9 @@ use cimes_coeur::hote::Hote;
 use cimes_coeur::ligne::{self, Ligne};
 use cimes_coeur::paquet::{self, ClePublique, Constructeur, Paquet, Politique};
 use cimes_coeur::relief::Relief;
-use cimes_coeur::station::{Bilingue, Credit, Descripteur, ENTREE_LIGNES, ENTREE_RELIEF, FORMAT, Station};
+use cimes_coeur::station::{
+    Bilingue, Credit, Descripteur, ENTREE_LIGNES, ENTREE_RELIEF, FORMAT, PREFIXE_MOTEUR, Station,
+};
 use cimes_coeur::{Erreur, Resultat};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -29,9 +31,11 @@ cimes — outil du projet Cimes
   cimes cle publique FICHIER                   affiche la clé publique correspondante
   cimes demo SORTIE.cimes [--cle FICHIER] [--cote N] [--lignes N]
                                                fabrique la station de démonstration
-  cimes importer-pn DOSSIER SORTIE.cimes [--cle FICHIER] [--relief F32,NX,NZ,X0,Z0,PAS]
+  cimes importer-pn DOSSIER SORTIE.cimes [--cle FICHIER] [--relief F32,NX,NZ,X0,Z0,PAS] [--moteur DOSSIER]
                                                reprend les lignes du simulateur de Tignes
   cimes paquet verifier FICHIER [--cle-publique BASE64]… [--dev]
+  cimes paquet joindre FICHIER SORTIE.cimes --moteur DOSSIER [--cle FICHIER] [--cle-publique BASE64]… [--dev]
+                                               même paquet, données du moteur remplacées, signé de nouveau
                                                ouvre, authentifie et résume un paquet
 ";
 
@@ -138,11 +142,36 @@ impl Arguments {
     }
 }
 
+/// Ajoute au paquet chaque fichier de `dossier`, tel quel, sous `moteur/` (ordre des noms).
+fn joindre_moteur(c: &mut Constructeur, dossier: &str) -> Result<usize, Echec> {
+    let mut fichiers = Vec::new();
+    for f in std::fs::read_dir(dossier)? {
+        let f = f?;
+        if f.file_type()?.is_file() {
+            fichiers.push((f.file_name().to_string_lossy().into_owned(), f.path()));
+        }
+    }
+    fichiers.sort();
+    for (nom, chemin) in &fichiers {
+        c.ajouter(&format!("{PREFIXE_MOTEUR}{nom}"), std::fs::read(chemin)?)?;
+    }
+    Ok(fichiers.len())
+}
+
+/// Écrit `octets` sous `sortie` : à côté puis renommage, jamais de paquet à moitié écrit.
+fn poser(sortie: &str, octets: &[u8]) -> Result<(), Echec> {
+    let provisoire = format!("{sortie}.partiel");
+    std::fs::write(&provisoire, octets)?;
+    std::fs::rename(&provisoire, sortie)?;
+    Ok(())
+}
+
 fn ecrire_paquet(
     sortie: &str,
     station: Descripteur,
     relief: Option<&Relief>,
     lignes: &[Ligne],
+    moteur: Option<&str>,
     cle: Option<&str>,
 ) -> Result<Value, Echec> {
     let mut c = Constructeur::nouveau(station)?;
@@ -150,18 +179,17 @@ fn ecrire_paquet(
         c.ajouter(ENTREE_RELIEF, r.encoder())?;
     }
     c.ajouter(ENTREE_LIGNES, ligne::encoder(lignes)?)?;
+    let annexes = moteur.map(|d| joindre_moteur(&mut c, d)).transpose()?.unwrap_or(0);
     let privee = cle.map(lire_cle_privee).transpose()?;
     let octets = c.ecrire(privee.as_ref())?;
-    // écriture à côté puis renommage : jamais de paquet à moitié écrit sous le nom final
-    let provisoire = format!("{sortie}.partiel");
-    std::fs::write(&provisoire, &octets)?;
-    std::fs::rename(&provisoire, sortie)?;
+    poser(sortie, &octets)?;
     Ok(json!({
         "fichier": sortie,
         "taille": octets.len(),
         "signe": privee.is_some(),
         "sha256": paquet::sha256_hexa(&octets),
         "lignes": lignes.len(),
+        "moteur": annexes,
     }))
 }
 
@@ -197,7 +225,7 @@ fn commande_demo(args: &[String]) -> Result<Value, Echec> {
     let cote = a.entier("cote", 1025, 65, 4097)?;
     let n = a.entier("lignes", 24, 1, 500)? as usize;
     let (relief, lignes) = demo::fabriquer(cote, n, 2026)?;
-    ecrire_paquet(sortie, demo::descripteur(), Some(&relief), &lignes, a.valeur("cle"))
+    ecrire_paquet(sortie, demo::descripteur(), Some(&relief), &lignes, None, a.valeur("cle"))
 }
 
 fn relief_brut(description: &str) -> Result<Relief, Echec> {
@@ -219,7 +247,7 @@ fn relief_brut(description: &str) -> Result<Relief, Echec> {
 }
 
 fn commande_importer_pn(args: &[String]) -> Result<Value, Echec> {
-    let a = Arguments::analyser(args, &["cle", "relief"], &[])?;
+    let a = Arguments::analyser(args, &["cle", "relief", "moteur"], &[])?;
     let dossier = a.positionnel(0, "le dossier data/remontees")?;
     let sortie = a.positionnel(1, "le fichier de sortie")?;
     let (lignes, bilan) = importer::importer(Path::new(dossier))?;
@@ -240,20 +268,40 @@ fn commande_importer_pn(args: &[String]) -> Result<Value, Echec> {
             Credit { source: "IGN — RGE ALTI".into(), licence: "Licence Ouverte Etalab 2.0".into() },
         ],
     };
-    let mut resume = ecrire_paquet(sortie, station, relief.as_ref(), &lignes, a.valeur("cle"))?;
+    let mut resume =
+        ecrire_paquet(sortie, station, relief.as_ref(), &lignes, a.valeur("moteur"), a.valeur("cle"))?;
     resume["import"] = serde_json::to_value(&bilan).map_err(Erreur::from)?;
     Ok(resume)
 }
 
 fn commande_paquet(args: &[String]) -> Result<Value, Echec> {
-    let a = Arguments::analyser(args, &["cle-publique"], &["dev"])?;
-    if a.positionnel(0, "verifier")? != "verifier" {
-        return usage("paquet : seule la commande verifier existe");
+    let a = Arguments::analyser(args, &["cle-publique", "moteur", "cle"], &["dev"])?;
+    let commande = a.positionnel(0, "verifier ou joindre")?;
+    if commande != "verifier" && commande != "joindre" {
+        return usage("paquet : commandes verifier et joindre");
     }
     let fichier = a.positionnel(1, "le fichier du paquet")?;
     let cles = a.valeurs("cle-publique").map(cle_publique_b64).collect::<Resultat<Vec<_>>>()?;
     let politique = if a.drapeau("dev") { Politique::Developpement(cles) } else { Politique::Signe(cles) };
     let p = Paquet::ouvrir(lire(fichier)?, &politique)?;
+    if commande == "joindre" {
+        // même station, mêmes entrées ; celles du moteur sont remplacées par le dossier donné
+        let sortie = a.positionnel(2, "le fichier de sortie")?;
+        let dossier =
+            a.valeur("moteur").ok_or_else(|| Erreur::valeur("moteur", "dossier --moteur attendu"))?;
+        let mut c = Constructeur::nouveau(p.descripteur().clone())?;
+        for e in p.entrees().iter().filter(|e| !e.nom.starts_with(PREFIXE_MOTEUR)) {
+            if let Some(o) = p.entree(&e.nom) {
+                c.ajouter(&e.nom, o.to_vec())?;
+            }
+        }
+        let jointes = joindre_moteur(&mut c, dossier)?;
+        let privee = a.valeur("cle").map(lire_cle_privee).transpose()?;
+        let octets = c.ecrire(privee.as_ref())?;
+        poser(sortie, &octets)?;
+        return Ok(json!({ "fichier": sortie, "taille": octets.len(), "signe": privee.is_some(),
+                          "sha256": paquet::sha256_hexa(&octets), "moteur": jointes }));
+    }
     let s = Station::charger(&p)?;
     let d = &s.descripteur;
     let pylones: usize = s.traces.iter().map(|t| t.pylones().len()).sum();
