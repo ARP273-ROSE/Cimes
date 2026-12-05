@@ -38,7 +38,7 @@ détail dépend de l'appareil (le Perce-Neige est très au-dessus du reste).
 |---|---|---|
 | Exécution de programme, script chargé à chaud, `eval` | aucun (`OS.execute`, `GDScript.new`, `Expression`, `load_resource_pack` absents) | 🟢 |
 | Arrêt forcé | `OS.kill` de son propre processus si un fil de construction ne répond plus à la fermeture | 🟢 |
-| Pack haute définition (C++) | en-tête, index, tailles, couverture et décompression contrôlés avant écriture ; indices non signés | 🟢 pour la lecture — mais pack **non signé** : 🟠 à signer comme un paquet Cimes |
+| Pack haute définition (C++) | en-tête, index, tailles, couverture et décompression contrôlés avant écriture ; indices non signés | 🟢 pour la lecture. 05/12 : pack **signé** par un bordereau détaché (`cimes pack signer`), vérifié fichier par fichier à l'entrée (0,4 s pour 820 Mo ici) ; refusé, le jeu tourne sans lui 🟢 |
 | Fichiers cuits | `bytes_to_var` sans objets ; classe instanciée d'après un fichier du jeu sans liste blanche | 🟠 liste blanche à poser |
 | Jeu à plusieurs (WebSocket) | messages JSON ; champs lus par accès direct (`mb["id"]`) : un message mal formé lève une erreur de script (pas de corruption mémoire) | 🟠 valider chaque message par un schéma |
 | Serveurs | adresses du relais, de la collecte des rapports et de la météo **en dur** ; la météo vise les coordonnées de Tignes | 🟠 à sortir dans la configuration et le paquet de station |

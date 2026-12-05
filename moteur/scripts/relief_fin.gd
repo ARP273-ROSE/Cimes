@@ -105,7 +105,7 @@ static func dossier_pack() -> String:
 ## de mémoire vidéo). 1 : sol à 2,50 m, photo réduite (230 Mo, 300 Mo). 0 : grille du dépôt.
 ## Mémoire vidéo inconnue (hors Windows) : la mémoire vive seule décide. --hd-niveau=n force.
 static func niveau_hd() -> int:
-	if "--sans-hd" in OS.get_cmdline_user_args() or not ClassDB.class_exists("ReliefHD"):
+	if "--sans-hd" in OS.get_cmdline_user_args() or not ClassDB.class_exists("ReliefHD") or DonneesStation.pack_hd_refuse:
 		return 0
 	if not FileAccess.file_exists(dossier_pack().path_join("relief.pnhd")):
 		return 0

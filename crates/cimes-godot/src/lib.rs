@@ -12,6 +12,7 @@ use cimes_coeur::entrainement::{Brin as BrinElastique, Ecart};
 use cimes_coeur::hote::Hote;
 use cimes_coeur::ligne::{self, Brin, Famille};
 use cimes_coeur::maillage::{self, Affine, Maillage};
+use cimes_coeur::pack::Bordereau;
 use cimes_coeur::paquet::{ClePublique, Paquet, Politique};
 use cimes_coeur::relief::Tuile;
 use cimes_coeur::station::Station;
@@ -139,6 +140,45 @@ impl CimesStation {
             .as_ref()
             .and_then(|s| s.donnees_moteur(&nom))
             .map_or_else(PackedByteArray::new, PackedByteArray::from)
+    }
+
+    /// Vérifie le pack de gros fichiers du dossier `dossier` contre son bordereau signé
+    /// `bordereau` : même politique de signature que la station, bordereau au nom de cette
+    /// station, chaque fichier présent avec sa taille et son empreinte. Rend "" si tout va
+    /// bien, sinon un code d'erreur (`signature`, `empreinte`, `es`, `valeur`…).
+    #[func]
+    fn verifier_pack(
+        &self,
+        bordereau: GString,
+        dossier: GString,
+        cles: PackedStringArray,
+        developpement: bool,
+    ) -> GString {
+        let Some(station) = self.station.as_ref() else { return GString::from("valeur") };
+        let verdict = (|| -> Result<(), Erreur> {
+            let mut admises = Vec::new();
+            for c in cles.as_slice() {
+                admises.push(
+                    cle_hexa(&c.to_string())
+                        .ok_or_else(|| Erreur::valeur("cle", "clé publique illisible"))?,
+                );
+            }
+            let politique =
+                if developpement { Politique::Developpement(admises) } else { Politique::Signe(admises) };
+            let octets = FileAccess::get_file_as_bytes(&bordereau).to_vec();
+            if octets.is_empty() {
+                return Err(Erreur::Es(std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "bordereau introuvable ou vide",
+                )));
+            }
+            let paquet = Paquet::ouvrir(octets, &politique)?;
+            if paquet.descripteur().id != station.descripteur.id {
+                return Err(Erreur::valeur("pack", "bordereau d'une autre station"));
+            }
+            Bordereau::lire(&paquet)?.verifier(std::path::Path::new(&dossier.to_string()))
+        })();
+        verdict.map_or_else(|e| GString::from(e.code()), |()| GString::new())
     }
 
     /// Noms des entrées `moteur/` du paquet (sans le préfixe).

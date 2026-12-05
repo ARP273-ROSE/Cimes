@@ -46,6 +46,19 @@
 |---|---|---|
 | 04/12/2026 | RUSTSEC-2026-0620, `curve25519-dalek` 4.1.3 (erreur de calcul, chemin AVX-512 — la machine de mesure a l'AVX-512) | passage à `ed25519-dalek` 3.0 / `curve25519-dalek` 5.1 ; paquets existants revérifiés |
 
+## Ce que le moteur 3D reçoit de la station (05/12/2026)
+
+- Le moteur ne lit plus ses données de lieu dans son dossier dès qu'une station est ouverte : la
+  porte les tire du paquet vérifié (entrées `moteur/`), garde les petites en mémoire et dépose
+  les autres dans un dossier propre au lancement, réécrit à chaque fois depuis le paquet.
+- Les exceptions de station (31 tables) passent un schéma strict : type, longueur et clés de
+  chaque valeur ; une table mal formée fait refuser la station (`donnees_moteur`).
+- Les lignes sont décodées sans création d'objet, puis contrôlées champ par champ.
+- Le pack haute définition (trop gros pour un paquet) n'est admis que si un bordereau signé de
+  la même clé, au nom de la même station, reconnaît la taille et l'empreinte de chaque fichier.
+- Limite connue : entre le dépôt d'un fichier et sa lecture, un programme tournant sous le même
+  compte pourrait le modifier ; ce compte peut déjà tout sur l'installation.
+
 ## Clés
 
 - Clé publique des paquets : `cles_paquets.json`. Clé privée : hors dépôt, droits 0600, à

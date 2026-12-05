@@ -19,6 +19,8 @@ const MEMOIRE_MAX: int = 2 * 1024 * 1024
 var station: Object = null
 var profil: Dictionary = {}
 var code_refus: String = ""
+## Verdict du pack haute définition ({} s'il n'y en a pas) : ok, code, durée de la vérification (ms).
+var pack_hd: Dictionary = {}
 var _verdict: Dictionary = {}
 
 
@@ -84,11 +86,24 @@ func _ouvrir() -> String:
 		noms.append(nom)
 		if contenu.size() <= MEMOIRE_MAX:
 			fichiers[nom] = contenu
+	# pack haute définition : gros fichiers à côté du paquet, admis seulement si leur bordereau signé (pack_hd.cimes,
+	# dans le même dossier) les reconnaît un par un. Refusé : le jeu tourne sans le pack.
+	var pack: String = ReliefFin.dossier_pack()
+	if FileAccess.file_exists(pack.path_join("relief.pnhd")):
+		var debut: int = Time.get_ticks_msec()
+		var code_pack: String = ouverte.verifier_pack(pack.path_join("pack_hd.cimes"), ProjectSettings.globalize_path(pack),
+				CLES_PUBLIQUES, developpement)
+		pack_hd = {"ok": code_pack.is_empty(), "code": code_pack, "ms": Time.get_ticks_msec() - debut}
+		if not code_pack.is_empty():
+			DonneesStation.pack_hd_refuse = true
+			push_error("Cimes : pack haute définition refusé (%s), le jeu continue sans lui" % code_pack)
 	DonneesStation.dossier_pose = dossier
 	DonneesStation.noms_poses = noms
 	DonneesStation.fichiers = fichiers
 	_verdict = {"ok": true, "station": station.descripteur().get("id", ""), "signe": station.est_signe(),
 			"lignes": station.nombre_lignes(), "fils": profil["fils_en_vigueur"]}
+	if not pack_hd.is_empty():
+		_verdict["pack_hd"] = pack_hd
 	return ""
 
 

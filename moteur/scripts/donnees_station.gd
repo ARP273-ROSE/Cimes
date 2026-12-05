@@ -94,6 +94,8 @@ static func image(nom: String, chemin_dossier: String) -> Image:
 	return img
 
 
+## Pack haute définition refusé par la porte (bordereau absent, faux, ou fichier altéré) : le moteur s'en passe.
+static var pack_hd_refuse: bool = false
 ## Vrai une fois la porte passée : la source des données est fixée pour tout le lancement.
 static var porte_passee: bool = false
 ## Dossier où la porte a déposé les fichiers de la station ouverte (un par lancement), ou "".

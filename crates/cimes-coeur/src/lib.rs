@@ -21,6 +21,7 @@ pub mod geo;
 pub mod hote;
 pub mod ligne;
 pub mod maillage;
+pub mod pack;
 pub mod paquet;
 pub mod parallele;
 pub mod relief;

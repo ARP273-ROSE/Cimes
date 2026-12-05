@@ -11,6 +11,7 @@ mod importer;
 
 use cimes_coeur::hote::Hote;
 use cimes_coeur::ligne::{self, Ligne};
+use cimes_coeur::pack::{Bordereau, ENTREE_BORDEREAU};
 use cimes_coeur::paquet::{self, ClePublique, Constructeur, Paquet, Politique};
 use cimes_coeur::relief::Relief;
 use cimes_coeur::station::{
@@ -36,6 +37,8 @@ cimes — outil du projet Cimes
   cimes paquet verifier FICHIER [--cle-publique BASE64]… [--dev]
   cimes paquet joindre FICHIER SORTIE.cimes --moteur DOSSIER [--cle FICHIER] [--cle-publique BASE64]… [--dev]
                                                même paquet, données du moteur remplacées, signé de nouveau
+  cimes pack signer DOSSIER BORDEREAU.cimes --station PAQUET.cimes [--cle FICHIER] [--dev]
+                                               signe les gros fichiers (.pnhd) d'un pack haute définition
                                                ouvre, authentifie et résume un paquet
 ";
 
@@ -274,6 +277,36 @@ fn commande_importer_pn(args: &[String]) -> Result<Value, Echec> {
     Ok(resume)
 }
 
+/// Signe le pack de gros fichiers d'une station : un bordereau (noms, tailles, empreintes) dans
+/// un petit paquet au nom de la station, signé de la même clé.
+fn commande_pack(args: &[String]) -> Result<Value, Echec> {
+    let a = Arguments::analyser(args, &["station", "cle", "cle-publique"], &["dev"])?;
+    if a.positionnel(0, "signer")? != "signer" {
+        return usage("pack : seule la commande signer existe");
+    }
+    let dossier = a.positionnel(1, "le dossier du pack")?;
+    let sortie = a.positionnel(2, "le fichier du bordereau")?;
+    let station = a.valeur("station").ok_or_else(|| Erreur::valeur("station", "paquet --station attendu"))?;
+    let cles = a.valeurs("cle-publique").map(cle_publique_b64).collect::<Resultat<Vec<_>>>()?;
+    let politique = if a.drapeau("dev") { Politique::Developpement(cles) } else { Politique::Signe(cles) };
+    let descripteur = Paquet::ouvrir(lire(station)?, &politique)?.descripteur().clone();
+    let mut noms = Vec::new();
+    for f in std::fs::read_dir(dossier)? {
+        let f = f?;
+        let nom = f.file_name().to_string_lossy().into_owned();
+        if f.file_type()?.is_file() && Path::new(&nom).extension().is_some_and(|e| e == "pnhd") {
+            noms.push(nom);
+        }
+    }
+    let bordereau = Bordereau::dresser(Path::new(dossier), &noms)?;
+    let mut c = Constructeur::nouveau(descripteur)?;
+    c.ajouter(ENTREE_BORDEREAU, bordereau.encoder()?)?;
+    let privee = a.valeur("cle").map(lire_cle_privee).transpose()?;
+    let octets = c.ecrire(privee.as_ref())?;
+    poser(sortie, &octets)?;
+    Ok(json!({ "fichier": sortie, "signe": privee.is_some(), "fichiers": bordereau.fichiers }))
+}
+
 fn commande_paquet(args: &[String]) -> Result<Value, Echec> {
     let a = Arguments::analyser(args, &["cle-publique", "moteur", "cle"], &["dev"])?;
     let commande = a.positionnel(0, "verifier ou joindre")?;
@@ -348,6 +381,7 @@ fn executer(args: &[String]) -> Result<Value, Echec> {
         "demo" => commande_demo(reste),
         "importer-pn" => commande_importer_pn(reste),
         "paquet" => commande_paquet(reste),
+        "pack" => commande_pack(reste),
         autre => usage(format!("commande inconnue : {autre}")),
     }
 }

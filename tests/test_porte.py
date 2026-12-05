@@ -67,6 +67,34 @@ def test_donnees_du_moteur_mal_formees_refusees(tmp_path):
     assert code == 0 and verdict["ok"] is True
 
 
+def test_pack_haute_definition_signe_ou_ecarte(tmp_path):
+    """Le pack de gros fichiers n'est admis que si son bordereau signé reconnaît chaque fichier ; sinon le jeu
+    démarre sans lui."""
+    from conftest import outil
+    if outil() is None:
+        pytest.skip("outil cimes non compilé")
+    station, pack = tmp_path / "local.cimes", tmp_path / "pack"
+    pack.mkdir()
+    subprocess.run([str(outil()), "demo", str(station), "--cote", "65", "--lignes", "2"], check=True, capture_output=True, timeout=120)
+    (pack / "relief.pnhd").write_bytes(bytes(range(256)) * 400)
+    options = (f"--station={station}", "--dev", f"--pack-hd={pack}")
+    # sans bordereau : écarté
+    code, verdict = porte(*options)
+    assert code == 0 and verdict["ok"] is True and verdict["pack_hd"]["ok"] is False
+    subprocess.run([str(outil()), "pack", "signer", str(pack), str(pack / "pack_hd.cimes"), "--station", str(station), "--dev"],
+                   check=True, capture_output=True, timeout=120)
+    code, verdict = porte(*options)
+    assert code == 0 and verdict["pack_hd"]["ok"] is True
+    # un octet changé dans le gros fichier, même taille : écarté, le jeu continue
+    octets = bytearray((pack / "relief.pnhd").read_bytes())
+    octets[50_000] ^= 0x01
+    (pack / "relief.pnhd").write_bytes(octets)
+    code, verdict = porte(*options)
+    assert code == 0 and verdict["ok"] is True and verdict["pack_hd"] == {"ok": False, "code": "empreinte", "ms": verdict["pack_hd"]["ms"]}
+    # bordereau non signé refusé hors du mode développement
+    assert porte(f"--station={station}", f"--pack-hd={pack}")[1] == {"ok": False, "code": "non_signe"}
+
+
 def test_copie_posee_identique_a_la_source():
     """moteur/cimes/ ne se retouche pas : il se repose depuis moteur_cimes/."""
     for script in (RACINE / "moteur_cimes").glob("*.gd"):
