@@ -97,3 +97,14 @@ sont les familles dont la description doit encore passer en données (pas 4).
 « à ski » ne dépendaient presque pas de lui. Le pas 1 (le sortir de `main.gd`) reste à faire, il
 touche 650 endroits d'un fichier jamais vu à l'écran ici : à faire d'un
 bloc, avec tous les bancs du funiculaire rejoués avant et après.
+
+**05/12, pas 1, première tranche** : `moteur/scripts/funiculaire.gd` (classe `Funiculaire`) possède l'état du
+funiculaire (17 variables : physique, tunnel, voie, gares, salle des machines, rames, éclairage, sons, annonces,
+pannes, automate, journal, défi) et 32 fonctions sorties telles quelles de `main.gd` (construction, exploitation,
+annonces, pupitre, inversion, scénario, suivi en réseau) : 635 lignes, `main.gd` passe de 4 232 à 3 663. Rien ne
+change dans l'arbre de scène : les nœuds restent posés sous `main`, et `main.gd` garde pour chaque nom un renvoi d'une
+ligne, si bien qu'aucun autre script n'a bougé. Vérifié : empreinte identique avec et sans Tignes, relevé de la salle
+des machines identique ligne à ligne (56 791), bancs conduite, pannes et pupitre sans échec, trajet complet par
+`--drivetest`. Reste pour finir le pas 1 : les fonctions mêlées (`_suite_process`, `_maj_skieur`, `_entrer_skieur`,
+entrées clavier), où le funiculaire et le skieur s'entrecroisent — à découper avant de déplacer ; puis retirer les
+renvois en faisant appeler `main.funi` par les autres scripts.

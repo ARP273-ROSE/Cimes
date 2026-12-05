@@ -1,0 +1,725 @@
+class_name Funiculaire
+extends RefCounted
+## Le funiculaire de la station (Perce-Neige) : son état et ce qui le construit, le fait marcher et l'exploite.
+## Sorti de main.gd le 05/12/2026 sans changer une ligne de calcul : les nœuds restent posés sous `main`, aux mêmes
+## noms, et main.gd garde pour chaque fonction un renvoi d'une ligne (les autres scripts ne changent pas).
+## Ce qui appartient encore à main.gd est atteint par `main.` ; à réduire au fil des tranches suivantes.
+
+var main: Node3D = null
+
+var physics: TrainPhysics = null
+var tunnel: TunnelBuilder = null
+var track: TrackBuilder = null
+var stations: StationsBuilder = null
+var station_halls: StationHalls = null
+var machine_room: MachineRoomBuilder = null
+var lights: TunnelLights = null
+var cabin: Cabin = null
+var cabin_ghost: Cabin = null
+var audio: TrainAudio = null
+var announcements: Announcements = null
+var fault_manager: FaultManager = null
+var auto_operator: AutoOperator = null
+var exploitation_log: ExploitationLog = null
+var challenge: Challenge = null
+var challenge_panel: ChallengePanel = null
+var fault_picker: FaultPicker = null
+
+
+func _build_physics() -> void:
+	physics = TrainPhysics.new()
+	physics.direction = 1           # départ Val Claret → Glacier
+	physics.s = PNConstants.START_S
+	physics.v = 0.0
+	physics.doors_open = true
+	physics.maint_brake = true
+	physics.trip_started = false
+	physics.lights_head = true      # phares ON au démarrage
+	# Charge passagers initiale (montée chargée / contrepoids vide) — sans
+	# ça dm = 0 : tension/puissance fausses et compteur pax à 0.
+	physics.roll_pax()
+
+
+func _build_tunnel() -> void:
+	tunnel = TunnelBuilder.new()
+	tunnel.name = "Tunnel"
+	tunnel.ring_spacing = 3.0
+	tunnel.ring_segments = 20
+	tunnel.tunnel_radius = PNConstants.TUNNEL_RADIUS
+	main.add_child(tunnel)
+	var p0: Vector3 = tunnel.path_points[0]
+	var p10: Vector3 = tunnel.path_points[10]
+	var plast: Vector3 = tunnel.path_points[tunnel.path_points.size() - 1]
+	print("[Tunnel] %d rings, p0=%s, p10=%s, plast=%s" % [
+		tunnel.path_points.size(), p0, p10, plast
+	])
+
+
+func _build_lights() -> void:
+	lights = TunnelLights.new()
+	lights.name = "TunnelLights"
+	main.add_child(lights)
+	lights.build(tunnel)
+
+
+func _build_cabin() -> void:
+	cabin = Cabin.new()
+	cabin.name = "Cabin"
+	cabin.is_ghost = false
+	cabin.passing_side = -1.0  # rame 1 sur voie gauche au passing loop
+	main.add_child(cabin)
+	cabin.set_tunnel(tunnel)
+	cabin.set_physics(physics)
+
+	# Ghost (rame 2) — visible à s_ghost = MIROIR_S − physics.s, voie droite au passing loop
+	cabin_ghost = Cabin.new()
+	cabin_ghost.name = "CabinGhost"
+	cabin_ghost.is_ghost = true
+	cabin_ghost.passing_side = +1.0
+	main.add_child(cabin_ghost)
+	cabin_ghost.set_tunnel(tunnel)
+	cabin_ghost.set_physics(physics)
+	for r in [cabin, cabin_ghost]:
+		r.set_pare_brise_simple(PerfManager.cran_courant >= 3)   # (réglé avant que les rames existent)
+
+	# Vue « salle des machines » (O ×2 / bouton VUE) : caméra libre posée
+	# dans la gare amont, elle ne suit pas la rame (demande du 2026-09-30).
+	if machine_room != null:
+		var cam_mr: MachineRoomCamera = MachineRoomCamera.new()
+		cam_mr.name = "CameraSalleMachines"
+		main.add_child(cam_mr)
+		cam_mr.setup(machine_room)
+		cabin.camera_machines = cam_mr
+		cabin.machine_room = machine_room
+
+
+func _build_track() -> void:
+	track = TrackBuilder.new()
+	track.name = "Track"
+	main.add_child(track)
+	track.build(tunnel)
+	Cabin.tag_layer.call_deferred(track, Cabin.LAYER_VOIE)   # vue extérieure
+	print("[Track] rails/dalle/câble construits (longueur=%.0fm)" % PNConstants.LENGTH)
+
+
+## Fusion des pièces fixes des quais (PWA), GARE PAR GARE (06/11/2026) : fusionnées ensemble, les
+## deux gares donnaient des maillages de 3,3 km, écartés des collisions comme les panoramas
+## (> 600 m) — sur iPad, on traversait le palier derrière la porte 2 de Val Claret jusqu'au sol du
+## tunnel (retour d'utilisateur, 06/11/2026 : « je tombe toujours sur un plancher fantôme
+## intermédiaire ») ; et un maillage de 3,3 km n'est jamais écarté par le champ de vue.
+func _fusionner_gares() -> void:
+	var o_bas: Vector3 = tunnel.transform_at(0.0).origin
+	var o_haut: Vector3 = tunnel.transform_at(PNConstants.LENGTH).origin
+	var bas: Node3D = Node3D.new()
+	bas.name = "GareBasse"
+	var haut: Node3D = Node3D.new()
+	haut.name = "GareHaute"
+	var enfants: Array = stations.get_children()
+	stations.add_child(bas)
+	stations.add_child(haut)
+	for c in enfants:
+		var p: Variant = main._centre_visuel(c)
+		if p == null:
+			continue
+		var cible: Node3D = bas if (p as Vector3).distance_to(o_bas) < (p as Vector3).distance_to(o_haut) else haut
+		(c as Node).reparent(cible, true)
+	MeshMerge.merge(bas, [], "StationsBas")
+	MeshMerge.merge(haut, [], "StationsHaut")
+
+
+func _build_station_halls() -> void:
+	station_halls = StationHalls.new()
+	station_halls.name = "StationHalls"
+	main.add_child(station_halls)
+	station_halls.build(tunnel)
+	print("[StationHalls] gare aval Val Claret (salle d'attente, cloison vitrée, façade 2018)")
+
+
+func _build_machine_room() -> void:
+	machine_room = MachineRoomBuilder.new()
+	machine_room.name = "MachineRoom"
+	main.add_child(machine_room)
+	machine_room.build(tunnel)
+	print("[MachineRoom] deux roues d'entraînement ∅ 4160 mm, câble en huit, 3 moteurs CC construits")
+
+
+func _build_audio() -> void:
+	audio = TrainAudio.new()
+	audio.name = "TrainAudio"
+	main.add_child(audio)
+	audio.set_physics(physics)
+
+
+func _build_announcements() -> void:
+	announcements = Announcements.new()
+	announcements.name = "Announcements"
+	main.add_child(announcements)
+	_build_fault_manager()
+
+
+func _build_auto_operator() -> void:
+	auto_operator = AutoOperator.new()
+	auto_operator.name = "AutoOperator"
+	main.add_child(auto_operator)
+	auto_operator.set_physics(physics)
+	auto_operator.set_fault_manager(fault_manager)
+	_build_exploitation_log()
+
+
+func _build_exploitation_log() -> void:
+	exploitation_log = ExploitationLog.new()
+	exploitation_log.name = "ExploitationLog"
+	main.add_child(exploitation_log)
+	exploitation_log.set_physics(physics)
+	_build_game_modes()
+
+
+func _build_game_modes() -> void:
+	challenge = Challenge.new()
+	challenge.name = "Challenge"
+	main.add_child(challenge)
+	challenge.setup(physics, fault_manager)
+
+	challenge_panel = ChallengePanel.new()
+	challenge_panel.name = "ChallengePanel"
+	main.add_child(challenge_panel)
+	challenge_panel.setup(challenge)
+	challenge_panel.restart_requested.connect(restart_trip)
+
+	fault_picker = FaultPicker.new()
+	fault_picker.name = "FaultPicker"
+	main.add_child(fault_picker)
+	fault_picker.setup(fault_manager)
+
+	physics.crash_occurred.connect(_on_crash)
+
+
+func _on_crash(kind: String, speed: float) -> void:
+	physics.frozen = true
+	if cabin != null:
+		cabin.shake(1.4 if kind != "buffer" else 1.2,
+			minf(0.55, 0.10 + speed / 22.0))
+	# Bande-son de l'accident : fracas (impact ou déraillement), ambiance
+	# coupée, puis sting de fin de service — cf. TrainAudio.play_crash.
+	if audio != null:
+		audio.play_crash(kind)
+	if exploitation_log != null:
+		exploitation_log.end_trip(false)
+	# L'annonce d'évacuation vient APRÈS le sting (le quai réagit une fois
+	# le fracas retombé) — sinon les trois se superposent.
+	if announcements != null:
+		await main.get_tree().create_timer(6.5).timeout
+		if physics.crashed:
+			announcements.play_now("evac")
+
+
+func restart_trip() -> void:
+	if physics == null:
+		return
+	physics.restart_after_crash()
+	if fault_manager != null:
+		fault_manager.clear_active(true)   # remise en service complète
+	if challenge != null:
+		challenge.clear_crash()
+		challenge.reset_trip()
+	if announcements != null:
+		announcements.stop_all()
+	if audio != null:
+		audio.reset_crash()
+	apply_rame(main._scenario_rame2)
+	main._prev_finished = false
+	main._prev_trip_started = false
+	main._welcome_played = false
+
+
+## Gares du funiculaire vues de loin : de Leissières ou Bellevarde, à 6-10 km, 65 000 primitives et
+## 146 appels pour quelques pixels (relevés du 04/11/2026). Les quais et la salle des machines, sous
+## terre, ne se voient jamais de plus loin que le tunnel n'est long.
+func _portees_gares_funi() -> void:
+	main._portee_sous(station_halls, 5000.0)
+	main._portee_sous(stations, 4000.0)
+	main._portee_sous(machine_room, 4000.0)
+
+
+## Défi : pique au départ sauvage portes ouvertes (09/10/2026, « quelques
+## petits commentaires sarcastiques adaptés à mes bêtises »).
+func _pique_depart_sauvage() -> void:
+	if physics == null or main.client_mode:
+		return
+	var d: bool = physics.depart_portes_ouvertes
+	if d and not main._dep_sauvage_prec and PNQuips.libre():
+		main._flash(PNQuips.pique("DEPART_SAUVAGE", challenge.lang if challenge != null else "fr"))
+	main._dep_sauvage_prec = d
+
+
+## Survitesse en ligne (chaque nouveau palier) et arrivée trop rapide en gare
+## (il faudrait plus de 0,9 m/s² pour s'arrêter au repère) : une pique
+## (retour d'utilisateur, 09/10/2026).
+func _piques_survitesse() -> void:
+	if physics == null or main.client_mode:
+		return
+	var lang: String = challenge.lang if challenge != null else "fr"
+	if physics.overspeed_level > main._survitesse_prec and PNQuips.libre():
+		main._flash(PNQuips.pique("SURVITESSE_LIGNE", lang))
+	main._survitesse_prec = physics.overspeed_level
+	if not physics.trip_started:
+		main._arrivee_pique = false
+		return
+	if physics.finished or main._arrivee_pique:
+		return
+	var reste: float = (PNConstants.STOP_S - physics.s) if physics.direction > 0 \
+		else (physics.s - PNConstants.START_S)
+	var v: float = absf(physics.v)
+	if reste > 0.0 and reste < 150.0 and v > 3.0 and v * v > 2.0 * 0.9 * reste:
+		main._arrivee_pique = true
+		if PNQuips.libre():
+			main._flash(PNQuips.pique("SURVITESSE_ARRIVEE", lang))
+
+
+## Portes à la demande (bouton PORTES / touche D). Refus affiché au HUD.
+func toggle_doors() -> void:
+	if main.client_mode or physics == null:
+		return
+	var ouvrait: bool = not physics.doors_open
+	var v0: float = absf(physics.v)
+	var msg: String = physics.toggle_doors()
+	# Défi : ouverture en pleine voie, en roulant — une pique (09/10/2026)
+	if msg == "" and ouvrait and physics.doors_open and v0 >= 2.0 \
+			and physics.challenge_mode and not physics.at_station() and PNQuips.libre():
+		main._flash(PNQuips.pique("OUVERTURE_EN_LIGNE", challenge.lang if challenge != null else "fr"))
+	if msg != "":
+		print("[Portes] " + msg)
+		main._flash(msg)
+
+
+func _suivre_pn_reseau(delta: float) -> bool:
+	if main.pn_reseau.is_empty() or physics == null:
+		return false
+	if main.reseau == null or not main.reseau.connecte:
+		main.pn_reseau = {}
+		return false
+	var age: float = main.reseau.maintenant() - float(main.pn_reseau["tc"])
+	if age > 3.0:
+		return false
+	var v: float = float(main.pn_reseau["v"])
+	var cible: float = float(main.pn_reseau["s"]) + v * clampf(age, 0.0, 0.5)
+	if absf(cible - physics.s) > 5.0:
+		physics.s = cible
+	else:
+		physics.s += v * delta
+		physics.s += (cible - physics.s) * minf(1.0, delta / 0.2)
+	physics.s_prev_step = physics.s
+	physics.v = v
+	physics.direction = int(main.pn_reseau["dir"])
+	physics.doors_open = bool(main.pn_reseau["portes"])
+	physics.emergency = bool(main.pn_reseau["urg"])
+	physics.s_poulie_render = physics.s
+	physics.s_render = physics.s
+	main._client_s = physics.s
+	return true
+
+
+## Commandes du funiculaire partagées en réseau (ReseauClient.PN_CMD) : 1 phares, 2 éclairage de la cabine, 4 éclairage
+## du tunnel.
+func pn_drapeaux() -> int:
+	if physics == null:
+		return -1
+	return (1 if physics.lights_head else 0) | (2 if physics.lights_cabin else 0) | (4 if main.tunnel_lights_on else 0)
+
+
+func appliquer_pn_drapeaux(b: int) -> void:
+	var cour: int = pn_drapeaux()
+	if cour < 0 or cour == b:
+		return
+	var diff: int = cour ^ b
+	if main.client_mode:
+		# (au PC, c'est le simulateur qui tient ces états : ses touches H, C, J)
+		if main.state_receiver == null:
+			return
+		if diff & 1:
+			main.state_receiver.envoyer({"cle": "H", "enfonce": true})
+			main.state_receiver.envoyer({"cle": "H", "enfonce": false})
+		if diff & 2:
+			main.state_receiver.envoyer({"touche": "C"})
+		if diff & 4:
+			main.state_receiver.envoyer({"touche": "J"})
+		return
+	if diff & 1:
+		physics.lights_head = (b & 1) != 0
+		if cabin != null:
+			cabin.set_headlights(physics.lights_head)
+	if diff & 2:
+		physics.lights_cabin = (b & 2) != 0
+	if diff & 4:
+		main.set_tunnel_lights((b & 4) != 0)
+
+
+func _build_stations() -> void:
+	stations = StationsBuilder.new()
+	stations.name = "Stations"
+	main.add_child(stations)
+	stations.build(tunnel)
+	stations.set_neons_alleges(PerfManager.cran_courant >= 3)   # (le PerfManager règle avant que les gares existent)
+	if OS.has_feature("web") or "--fusion-gares" in OS.get_cmdline_user_args():       # 305 surfaces fixes, ~900 tampons WebGL (mesure 03/11/2026)
+		_fusionner_gares()
+	print("[Stations] Val Claret + Grande Motte construites")
+
+
+func _build_fault_manager() -> void:
+	fault_manager = FaultManager.new()
+	fault_manager.name = "FaultManager"
+	main.add_child(fault_manager)
+	fault_manager.set_physics(physics)
+	fault_manager.set_announcements(announcements)
+	# Connecte le HUD pour qu'il affiche la panne courante
+	if main.hud != null:
+		main.hud.set_fault_manager(fault_manager)
+	_build_auto_operator()
+
+
+## Mises à jour visuelles du funiculaire (lumières, câble, galets).
+func _maj_funiculaire(delta: float) -> void:
+	if not main.avec_funiculaire:
+		return
+	# Culling des lumières du tunnel à 2 Hz (les ~230 OmniLight3D pèsent
+	# sur le clustering Forward+ et le fog volumétrique même hors champ)
+	main._light_cull_accum += delta
+	if main._light_cull_accum >= 0.5:
+		main._light_cull_accum = 0.0
+		# en vue salle des machines, la rame qui compte est celle qui
+		# approche de la gare amont, pilotée ou non
+		var s_web: float = physics.s
+		if cabin != null and cabin.view_mode == Cabin.ViewMode.MACHINES:
+			var s_g: float = PNConstants.miroir(physics.s)
+			if absf(PNConstants.LENGTH - s_g) < absf(PNConstants.LENGTH - physics.s):
+				s_web = s_g
+		lights.update_light_culling(physics.s, s_web)
+
+	# Masquage dynamique des brins de câble selon la position des rames
+	# (s_render : suit la cabine interpolée, sinon le câble « vibre »
+	# d'une frame par rapport à la rame)
+	track.update_cable_visibility(physics.s_render, physics.ghost_s_render())
+	# Animation des torons (brin gauche = fixe par rapport à rame 1,
+	# brin droite = défile à 2×v en référentiel rame 1)
+	track.update_cable_phase(physics.s_render, physics.ghost_s_render(),
+		-1.0 if physics.cable_rupture else physics.s_poulie_render)
+	# Câble rompu : brèche, bouts rétractés, câble retombé sur la longrine
+	track.update_cable_rupture(physics.cable_rupture, physics.s_render,
+		physics.direction, physics.tension_dan, delta, physics.v)
+	# Galets : tournent sous le câble (v / R de la bande), ralentissent
+	# seuls une fois le culot passé ; animés autour de la caméra
+	var s_cam: float = physics.s_render
+	if cabin != null and cabin.view_mode == Cabin.ViewMode.MACHINES:
+		s_cam = PNConstants.LENGTH - 20.0
+	elif main.mode_skieur and main.skieur != null:
+		# là où est le SKIEUR : dans la rame d'en face, l'attache de son câble
+		# et le bout de câble jusqu'au premier galet restaient cachés (« trop
+		# loin » de la rame pilotée) — retour d'utilisateur, 09/10/2026 : « le câble s'enlève
+		# avant la rame devant, dans la rame opposée à celle choisie »
+		s_cam = main._s_du_skieur()
+	track.update_galets_rames(physics.s_render, physics.ghost_s_render(), s_cam,
+		delta, physics.cable_rupture)
+
+
+## Le skieur (vue skieur, à l'air libre) est-il à plus de FUNI_LOIN m des
+## deux gares ? On masque alors tout ce qui est sous terre.
+func _regler_funi_loin() -> void:
+	var loin: bool = false
+	if main.mode_skieur and main.skieur != null and main.skieur.actif and main.skieur.support == null and not main._dans_tunnel \
+			and tunnel != null and cabin != null and cabin.view_mode == Cabin.ViewMode.SKIEUR:
+		var p: Vector3 = main.skieur.global_position
+		var a: Vector3 = tunnel.transform_at(0.0).origin
+		var b: Vector3 = tunnel.transform_at(PNConstants.LENGTH).origin
+		loin = Vector2(p.x - a.x, p.z - a.z).length() > main.FUNI_LOIN and Vector2(p.x - b.x, p.z - b.z).length() > main.FUNI_LOIN
+	if loin == main._funi_loin:
+		return
+	main._funi_loin = loin
+	for n in [tunnel, track, lights, machine_room, cabin, cabin_ghost]:
+		if n != null:
+			(n as Node3D).visible = not loin
+	# _maj_souterrain garde en mémoire ce qu'il a caché : sans cette remise à zéro, au retour près
+	# des gares, tout restait affiché alors qu'il l'avait caché avant (VERS_GARE, ~1 600 appels de
+	# voie, rames et salle des machines invisibles de dehors, relevé du 06/11/2026)
+	main._souterrain_cles = ""
+	main._t_souterrain = 0.0
+	if machine_room != null:
+		machine_room.set_process(not loin)
+	print("[Funiculaire] %s" % ("loin : souterrain masqué, animation suspendue" if loin else "proche : affiché"))
+
+
+func _update_announcement_triggers() -> void:
+	if announcements == null:
+		return
+
+	# Annonce « fermeture des portes » au DÉBUT de la séquence de départ
+	# (phase 1 : annonce seule, portes encore ouvertes — la fermeture et
+	# le buzzer suivent, chacun son tour).
+	if physics.announce_phase_remaining > 0.0 and main._prev_announce_remaining <= 0.0:
+		announcements.queue("doors_close")
+	main._prev_announce_remaining = physics.announce_phase_remaining
+
+	# Trip vient de démarrer (départ) → log + arme l'annonce d'approche
+	if physics.trip_started and not main._prev_trip_started:
+		main._welcome_played = false
+		if exploitation_log != null:
+			exploitation_log.start_trip(physics.direction)
+
+	# Trip vient de se terminer (arrivée) → log
+	if physics.finished and not main._prev_finished:
+		if exploitation_log != null:
+			exploitation_log.end_trip(true)
+	main._prev_finished = physics.finished
+
+	# Update des max du voyage en cours chaque frame
+	if exploitation_log != null:
+		exploitation_log.update_extremes()
+
+	# Détecte nouvelle panne déclenchée pour la logger
+	if fault_manager != null:
+		var fid: String = fault_manager.get_active_id()
+		if fid != "" and fid != main._prev_fault_id and exploitation_log != null:
+			exploitation_log.record_fault(fid)
+		main._prev_fault_id = fid
+
+	# Portes viennent de s'ouvrir → annonce "sortie des passagers" (arrivée gare).
+	# DÉSACTIVÉ (retour d'essai 2026-07-12) : les portes ne s'ouvrent qu'au
+	# demi-tour automatique du terminus, donc cette annonce partait
+	# systématiquement « juste après le demi-tour » — l'utilisateur l'entendait comme
+	# une annonce de panne intempestive. Elle reste diffusable À LA DEMANDE
+	# via le bouton ANNONCES (menu tactile). Repasser AUTO_EXIT_ANNOUNCE à
+	# true pour restaurer le comportement automatique.
+	if main.AUTO_EXIT_ANNOUNCE and physics.doors_open and not main._prev_doors_open:
+		# Choix de l'annonce selon où on est arrivé
+		if physics.s >= PNConstants.STOP_S - 5.0:
+			# Arrivée Grande Motte (haut)
+			announcements.queue("exit_upstream")
+		elif physics.s <= PNConstants.START_S + 5.0:
+			# Arrivée Val Claret (bas)
+			announcements.queue("exit_downstream")
+		else:
+			announcements.queue("exit_left")
+		main._exit_announced_for_stop = true
+
+	# Annonce « zone Grande Motte » (fichier 11) : comme dans la réalité et
+	# le sim Python, elle passe en APPROCHE FINALE de la gare supérieure
+	# (montée, à ANNONCE_ARRIVEE_D m de l'arrêt), une fois par trajet.
+	# Retour d'essai Android 2026-07 : l'ancienne version la jouait à
+	# l'allumage à quai puis TOUTES LES 30 s → annonce fantôme au boot.
+	# RÉACTIVÉE (retour d'utilisateur 2026-07-24) : c'est LA bonne annonce d'accueil ; le
+	# charabia « please do not leave… » venait d'une autre source
+	# (ambiance de quai contaminée, corrigée) — approche finale gare haute,
+	# une fois par trajet. Diffusable aussi via le bouton ANNONCES.
+	# 🔴 06/10/2026 : 54,24 s d'annonce, rampement réduit à 35 m (≈ 49 s) →
+	# coupée par l'arrêt ; déclenchée à ANNONCE_ARRIVEE_D de l'arrêt quelle
+	# que soit la vitesse, elle finit 3 s avant (annonce_arrivee.sage).
+	# … sur la rame qui MONTE, pilotée ou d'en face (retour d'utilisateur, 12/10/2026 :
+	# « quand il est passager, on n'entend pas l'annonce d'accueil à
+	# l'arrivée en haut » — dans la rame d'en face qui montait, elle ne
+	# partait jamais) ; pas pour le skieur qui descend dans l'autre
+	var s_montante: float = physics.s if physics.direction > 0 else physics.ghost_s_render()
+	var d_arret: float = PNConstants.STOP_S - s_montante
+	var skieur_descend: bool = main.mode_skieur and main.skieur != null and main.skieur.support != null \
+		and main._rame_du_skieur() != null \
+		and main._rame_du_skieur() != (cabin if physics.direction > 0 else cabin_ghost)
+	# (en conduite, seulement dans la rame pilotée qui monte)
+	var ecoute_montante: bool = physics.direction > 0 or (main.mode_skieur and main.skieur != null
+		and main.skieur.support != null and main._rame_du_skieur() == cabin_ghost)
+	if (physics.trip_started and not main._welcome_played and not skieur_descend and ecoute_montante
+			and d_arret > 0.0 and d_arret <= PNConstants.ANNONCE_ARRIVEE_D):
+		announcements.queue("welcome")
+		main._welcome_played = true
+
+	# Reset du flag exit_announced quand on quitte la station
+	if not physics.doors_open and main._exit_announced_for_stop:
+		main._exit_announced_for_stop = false
+
+	# Sauvegarde l'état pour la frame suivante
+	main._prev_doors_open = physics.doors_open
+	main._prev_trip_started = physics.trip_started
+	main._prev_direction = physics.direction
+
+
+func do_reverse() -> void:
+	if main.client_mode or physics == null:
+		return
+	var en_gare: bool = physics.at_station()
+	if not physics.reverse_trip():
+		print("[Reverse] refusé — rame pas à l'arrêt (v=%.2f m/s)" % physics.v)
+		return
+	# « Retour en gare » : SEULEMENT en plein tunnel (situation anormale),
+	# comme le PC (reverse_trip : « reversing at a terminus is the normal
+	# turnaround and silently flips the direction ») — retour d'un utilisateur du
+	# 07/10/2026 : « quand j'inverse en gare après un trajet normal, j'ai
+	# l'annonce anormale »
+	if announcements != null:
+		announcements.stop_all()
+		if not en_gare:
+			announcements.play_now("return_station")
+	if exploitation_log != null:
+		exploitation_log.end_trip(false)
+	# En Défi, le demi-tour vaut une remarque des passagers (port des
+	# REVERSE_QUIPS du PC) — affichée dans le bandeau de résultat.
+	if main.run_mode == "challenge" and challenge != null:
+		challenge.result_lines = [PNQuips.pique("REVERSE", challenge.lang)]
+		challenge.last_score = -1.0
+		challenge.review = {}
+		challenge.result_t = 6.0
+		challenge.result_ready.emit({"quip_only": true})
+	if auto_operator != null and auto_operator.enabled:
+		auto_operator._enter_initial_state()
+
+
+## Action d'une commande du pupitre. Embarqué dans le PC (client_mode), la
+## rame est pilotée par le PC : seul le geste est montré.
+func _commande_pupitre(nom: String, enfonce: bool) -> void:
+	if nom == "marche" and enfonce and not main.client_mode and physics != null \
+			and cabin.pupitre_en_marche() and absf(physics.v) > 0.05:
+		main._flash("Commutateur général : rame en marche")
+		return
+	cabin.pupitre_appuyer(nom, enfonce)
+	if main.client_mode:
+		# embarqué dans le PC : c'est le PC qui pilote la rame, on lui
+		# transmet l'appui (« sur le PC les boutons marchent mais il ne se
+		# passe rien ensuite », retour d'utilisateur, 07/10/2026) ; clé EN MARCHE sur
+		# arrêt : MONTÉE refusée, comme dans la PWA
+		var refuse: bool = nom == "montee" and enfonce and not cabin.pupitre_en_marche()
+		if main.state_receiver != null and not refuse:
+			main.state_receiver.envoyer({"pupitre": nom, "enfonce": enfonce})
+		return
+	if physics == null:
+		return
+	if nom == "klaxon":
+		physics.horn = enfonce
+		if audio != null:
+			audio.set_horn(enfonce)
+		return
+	if nom == "rouge_1":
+		# URGENCE (gros coup-de-poing) : comme E-STOP ; un nouvel appui le
+		# déverrouille
+		if enfonce:
+			if physics.emergency:
+				physics.release_emergency()
+			else:
+				Input.action_press("emergency")
+		else:
+			Input.action_release("emergency")
+		return
+	if nom == "rouge_2":
+		# ARRÊT ÉLEC (petit coup-de-poing) : arrêt de service verrouillé,
+		# un nouvel appui le relâche
+		if enfonce:
+			physics.arret_elec = not physics.arret_elec
+			main._flash("Arrêt électrique engagé" if physics.arret_elec else "Arrêt électrique relâché")
+		return
+	if nom.begins_with("vite_"):
+		# sélecteur −VITE/+VITE : comme les boutons de consigne, tant qu'on
+		# le tient
+		var action: String = "speed_down" if nom == "vite_moins" else "speed_up"
+		if enfonce:
+			Input.action_press(action)
+		else:
+			Input.action_release(action)
+		return
+	if nom == "montee":
+		# MONTÉE = « on est prêt » : comme le bouton PRÊT/DÉPART (relâche
+		# l'urgence, sinon lance la séquence de départ) ; allume PRÊT
+		if enfonce and not cabin.pupitre_en_marche():
+			main._flash("Commutateur général sur arrêt")
+			return
+		if enfonce and physics.arret_elec:
+			main._flash("Arrêt électrique engagé : le relâcher d'abord")
+			return
+		if enfonce:
+			Input.action_press("ready_depart")
+		else:
+			Input.action_release("ready_depart")
+		return
+	if not enfonce:
+		return
+	match nom:
+		# PORTES 1 à 6 = côté gauche en regardant vers le haut (bit 0),
+		# 7 à 12 = côté droit (bit 1) — chaque groupe ne commande que son
+		# côté ; le dernier côté fermé lance la vraie séquence de fermeture
+		"ouverture_0", "ouverture_1":
+			var bit: int = 1 << int(nom.right(1))
+			if not physics.doors_open:
+				physics.portes_cotes = bit
+				toggle_doors()
+			elif physics.announce_phase_remaining <= 0.0 \
+					and physics.door_phase_remaining <= 0.0:
+				physics.portes_cotes |= bit
+		"fermeture_0", "fermeture_1":
+			var bit: int = 1 << int(nom.right(1))
+			if physics.doors_open and (physics.portes_cotes & bit) != 0:
+				if physics.portes_cotes == bit:
+					toggle_doors()
+				else:
+					physics.portes_cotes &= ~bit
+		"cabine", "compartiment":
+			main.toggle_cabin_lights()
+
+
+func set_run_mode(mode: String) -> void:
+	if not mode in ["normal", "challenge", "panne"]:
+		mode = "normal"
+	main.run_mode = mode
+	if physics != null:
+		physics.challenge_mode = (mode == "challenge")
+		# à quai, hors voyage : consigne du mode (100 % en Normal et en
+		# Pannes, 0 en Défi) — en revenant du Défi, elle restait à 0
+		if not physics.trip_started and absf(physics.v) < 0.1:
+			physics.speed_cmd = 0.0 if mode == "challenge" else 1.0
+	if fault_manager != null:
+		fault_manager.scheduler_enabled = (mode == "panne")
+		# Changer de mode remet la ligne en ordre de marche.
+		if fault_manager.is_active():
+			fault_manager.clear_active()
+	if challenge != null:
+		challenge.enabled = (mode == "challenge")
+		challenge.reset_trip()
+		challenge.clear_crash()
+	# En Défi comme en Pannes, on CONDUIT : l'exploitation automatique est
+	# coupée (elle écraserait la consigne du conducteur à chaque frame).
+	if auto_operator != null and mode != "normal" and auto_operator.enabled:
+		auto_operator.toggle()
+	if main.hud != null:
+		main.hud.set_run_mode(mode)
+	if fault_picker != null and mode != "panne" and fault_picker.is_open():
+		fault_picker.toggle()
+
+
+func apply_rame(rame2: bool) -> void:
+	main._scenario_rame2 = rame2         # (aussi en mode client : le mode réseau échange tout dans le repère de la rame 1)
+	if cabin != null:
+		cabin.passing_side = +1.0 if rame2 else -1.0
+		cabin.set_train_number(2 if rame2 else 1)
+	if cabin_ghost != null:
+		cabin_ghost.passing_side = -1.0 if rame2 else +1.0
+		cabin_ghost.set_train_number(1 if rame2 else 2)
+	# Propage le choix de rame aux représentations liées à rame 1 par défaut :
+	# le câble (quel brin suit la cabine) et le mini-profil de ligne (quelle
+	# étiquette porte le point piloté).
+	if track != null:
+		track.driver_is_rame2 = rame2
+	if main.hud != null:
+		main.hud.set_driver_rame2(rame2)
+
+
+func _apply_scenario(from_top: bool, rame2: bool, mode: String = "normal") -> void:
+	set_run_mode(mode)
+	if from_top:
+		physics.s = PNConstants.STOP_S
+		physics.s_prev_step = physics.s
+		physics.s_render = physics.s
+		physics.direction = -1
+		# Re-tire la charge passagers pour un départ en DESCENTE (rame
+		# quasi vide, contrepoids chargé) — le premier roll de
+		# _build_physics supposait une montée.
+		physics.roll_pax()
+	apply_rame(rame2)
+	main._scenario_rame2 = rame2
+	main._depart_haut = from_top
+	# consigne à 100 % dès le départ hors Défi (en Défi, c'est au conducteur)
+	physics.speed_cmd = 0.0 if physics.challenge_mode else 1.0
+	print("[Scenario] depart %s, rame %d, mode %s" % [
+		"gare haute" if from_top else "gare basse", 2 if rame2 else 1, main.run_mode])
