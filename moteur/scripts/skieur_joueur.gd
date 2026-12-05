@@ -721,6 +721,13 @@ func a_terre() -> bool:
 
 # --- entrées -----------------------------------------------------------------------
 
+var _retour_fenetre_ms: int = -100000
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		_retour_fenetre_ms = Time.get_ticks_msec()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not actif:
 		return
@@ -731,6 +738,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouse and (doigts > 0 or Time.get_ticks_msec() / 1000.0 - tactile_t < 0.6):
 		return
 	if event is InputEventMouseMotion and (event.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT)) != 0:
+		# (fenêtre revenue au premier plan : le premier déplacement peut porter tout le chemin du curseur fait
+		# ailleurs, la vue basculait à la verticale — essais à l'écran du 05/12/2026)
+		if Time.get_ticks_msec() - _retour_fenetre_ms < 400:
+			return
 		tourner_vue(event.relative)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
