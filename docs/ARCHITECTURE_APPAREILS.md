@@ -46,9 +46,15 @@ tout appareil peut être conduit depuis son poste avec le même niveau de détai
    du calcul propre au script. Funival : essayé, non retenu (rebond contraire à l'observation ;
    câble tenu pour rigide faute de rigidités mesurées). Reste : y faire passer
    le Perce-Neige lui-même (`train_physics`), et la loi de marche (consigne de vitesse).
-2. **Câble à tension variable et charges ponctuelles** dans le cœur ; recalage des têtes de
-   pylônes ; bancs de profil.
+2. **Câble à tension variable** dans le cœur ; recalage des têtes de pylônes ; bancs de profil.
+   (Les charges ponctuelles étaient déjà faites à l'origine.) Reporté après le point 3 : cela
+   déplace tous les câbles calés sur photos et traces GPS, à faire ligne par ligne, mesure à l'appui.
 3. **Données hors du moteur** : lignes, puis relief, décor, sons → paquet signé, lus par la porte.
+   ✅ 05/12, première tranche : les exceptions de station (têtes de pylônes imposées, teintes,
+   jumelages, replats, origine géographique, point météo, tapis, réglages par appareil…) sont
+   dans `data/station/domaine.json`, validées par `DonneesStation` et remises par la porte depuis
+   l'entrée `moteur/domaine.json` du paquet. Garde-fou : `outils/empreinte_moteur.py` (67 lignes,
+   69 253 maillages, identique avant/après). Reste : `lignes.bin`, relief, décor, sons.
 4. **Découpe de `ligne_remontee`** selon les six briques ; le Perce-Neige et le Funival passent
    par la brique Tracé « voie » au lieu de leur pile à part.
 5. **`main.gd` en coquille** ; pupitre et salle des machines pour tous.

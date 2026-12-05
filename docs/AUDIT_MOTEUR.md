@@ -14,7 +14,7 @@ Le jeu est né comme simulateur du funiculaire Perce-Neige ; le reste a été mo
 | 🔴 La scène principale **est** le funiculaire | `main.gd` (4 160 lignes) crée toujours physique de la rame, voie, tunnel, cabine, salle des machines, pupitre ; skieur et domaine s'y ajoutent. Le pupitre du funiculaire reste à l'écran en vue du domaine |
 | 🔴 Deux mondes pour la physique | Perce-Neige : vrai modèle de **forces** (gravité, câble élastique k = EA/L, rebond, affaissement à l'embarquement). Funival : **cinématique** (vitesses imposées), ni pente, ni charge, ni élasticité. Téléphériques : cinématique, plus un rebond élastique ajouté le 14/11 (correction du 05/12 : la première version de cet audit les disait sans élasticité) |
 | 🔴 Trois piles de code pour « un appareil » | funiculaire (`train_physics`, `cabin`, `track_builder`, `tunnel_builder`…), remontées (`ligne_remontee` : 9 330 lignes, 372 fonctions, un seul fichier), va-et-vient (`telepherique`, `funival` qui en hérite) |
-| 🔴 Tignes écrit dans le code | 1 179 noms de lieux ou d'appareils dans les scripts (funival 168, ligne_remontee 153, telepherique 146, main 100) ; 181 clés d'appareil en dur dans les sons |
+| 🟠 Tignes écrit dans le code | 1 179 mentions au 04/12, commentaires compris ; dans le code même, une trentaine de tableaux et une quinzaine de tests sur un nom. **05/12 : 31 tables sorties** vers `data/station/domaine.json` (lues contre un schéma, portées par le paquet signé), plus aucun test sur un nom de téléphérique. Restent : trois ouvrages propres au lieu (tunnel de piste et arrivée du téléski voisin, gare amont partagée téléphérique-funiculaire), les 181 clés de sons, les textes |
 | 🟠 Données lues dans le dossier du jeu | `data/` (21 Mo) : lignes, relief fin, décor, horizon — aucune notion de station |
 
 Conséquence : une deuxième station est impossible sans dupliquer le dépôt, et le niveau de
@@ -44,7 +44,7 @@ détail dépend de l'appareil (le Perce-Neige est très au-dessus du reste).
 | Serveurs | adresses du relais, de la collecte des rapports et de la météo **en dur** ; la météo vise les coordonnées de Tignes | 🟠 à sortir dans la configuration et le paquet de station |
 | UDP local (pupitre) | lié à 127.0.0.1, jeton de séance en place | 🟢 |
 | Web | `JavaScriptBridge.eval` avec des chaînes fixes ou des nombres formatés, jamais de texte reçu | 🟢 |
-| Données de station | lues sans vérification dans le dossier du jeu | 🔴 → paquet signé (porte Cimes posée ; les données n'y passent pas encore) |
+| Données de station | lues sans vérification dans le dossier du jeu | 🟠 05/12 : les exceptions de station (31 tables) passent par le paquet signé et un schéma strict ; les lignes, le relief, le décor et les sons sont encore lus dans le dossier du jeu |
 
 Non audité ligne à ligne : les 264 scripts de banc et de sonde (outils de développement, pas
 livrés), et la bibliothèque tierce `polypartition`.

@@ -4,8 +4,11 @@
 (`moteur/`) n'est plus une copie : premier branchement sur le cœur Rust, l'élasticité du câble des
 téléphériques passe par `CimesEntrainement`. Le Funival reste à câble rigide (essai élastique : 11 cm
 de rebond à quai, contraire à l'observation à bord ; à rouvrir avec des rigidités mesurées).
-Prochaine étape : `docs/ARCHITECTURE_APPAREILS.md` §5, point 2 (tension variable du câble, charges
-ponctuelles) puis point 3 (données de Tignes vers le paquet signé).
+Les données propres à Tignes sortent du code : 31 tables dans `moteur/data/station/domaine.json`,
+lues contre un schéma (`DonneesStation`) et portées par le paquet signé (`cimes paquet joindre`).
+**Avant tout commit qui touche le moteur : `outils/empreinte_moteur.py`** (2 min, doit dire « identique »).
+Prochaine étape : faire passer `lignes.bin` puis le relief par le paquet (`ARCHITECTURE_APPAREILS.md` §5, point 3),
+puis isoler les trois ouvrages propres au lieu ; la tension variable du câble vient après.
 Attendu de l'utilisateur : sauvegarder la clé privée des paquets ; dire quand passer le dépôt en public.
 
 Pour lancer ici : bibliothèques dans `moteur/bin/` (liaison Rust par `outils/construire_moteur.sh`,
@@ -15,8 +18,8 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 
 | Indicateur | Valeur |
 |---|---|
-| Tests Rust | 58 verts (avec et sans parallélisme) ; clippy, fmt, deny, audit verts |
-| Tests Python | 65 verts (porte du moteur comprise) |
+| Tests Rust | 59 verts (avec et sans parallélisme) ; clippy, fmt, deny, audit verts |
+| Tests Python | 66 verts (porte du moteur comprise) |
 | Stations | démonstration (12 lignes, versionnée) ; Tignes – Val d'Isère (67 lignes, locale) |
 | Mesures | voir `docs/PERFORMANCES.md` |
 
@@ -34,7 +37,8 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 - [x] Brique Entraînement commune (`entrainement.rs`) et tension variable du câble, dans le cœur
 - [x] Entraînement commun branché sur les téléphériques (banc `cimes/banc_entrainement.gd`) ; Funival essayé, gardé rigide
 - [ ] Perce-Neige et loi de marche dans la brique commune ; rigidités mesurées du Funival
-- [ ] Données de Tignes sorties du moteur vers le paquet signé ; pack HD signé
+- [x] Exceptions de station (31 tables) sorties du code, validées par schéma, portées par le paquet signé
+- [ ] Lignes, relief, décor, sons de Tignes vers le paquet signé ; pack HD signé
 - [ ] Textes du moteur en deux langues
 - [ ] Deuxième station
 - [ ] Manuel PDF fr/en ; `cargo fuzz` ; signature des binaires

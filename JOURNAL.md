@@ -25,5 +25,8 @@ Première pose du projet : un moteur commun, une station par paquet.
 - **Entraînement par câble élastique** dans le cœur (`entrainement.rs`, intégration exacte, câble
   de retour) ; les téléphériques du moteur y passent (`CimesEntrainement`). Funival gardé à
   câble rigide : l'essai élastique donnait un rebond que l'observation à bord dément.
+- **Données de station hors du code** : 31 tables propres à Tignes (exceptions par appareil,
+  jumelages, replats, origine, météo, tapis) lues contre un schéma strict et portées par le
+  paquet signé ; outil d'empreinte des 67 remontées pour prouver qu'une reprise ne change rien.
 - Documents : `docs/AUDIT.md`, `docs/DECISIONS.md`, `docs/PLAN.md`, `docs/SECURITE.md`,
   `docs/PERFORMANCES.md`.
