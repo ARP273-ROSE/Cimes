@@ -13,9 +13,20 @@ class_name Meteo
 extends Node
 
 const FICHIER: String = "user://meteo.cfg"
-const URL: String = "https://api.open-meteo.com/v1/forecast?latitude=45.4519&longitude=6.899&elevation=2100" \
-	+ "&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,snowfall,visibility" \
-	+ "&wind_speed_unit=ms&timezone=Europe%2FParis"
+## Bulletin au point météo de la station (DonneesStation, table LIEU) ; "" si la station n'en donne pas.
+const SERVICE: String = "https://api.open-meteo.com/v1/forecast"
+const DEMANDE: String = "&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,snowfall,visibility" \
+	+ "&wind_speed_unit=ms&timezone="
+
+
+static func url() -> String:
+	var lieu: Dictionary = DonneesStation.table("LIEU")
+	if lieu.is_empty():
+		return ""
+	return "%s?latitude=%s&longitude=%s&elevation=%s%s%s" % [SERVICE, String.num(float(lieu["meteo_latitude"]), 4),
+		String.num(float(lieu["meteo_longitude"]), 4), String.num(float(lieu["meteo_altitude"]), 0), DEMANDE,
+		String(lieu["fuseau"]).uri_encode()]
+
 const PERIODE_S: float = 900.0
 ## Densité du brouillard × visibilité : 1 % de contraste à la visibilité (e^-4,6)
 const DENSITE_VIS: float = 4.6
@@ -108,7 +119,9 @@ func _process(delta: float) -> void:
 func _demander() -> void:
 	if _http == null or _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
 		return
-	_http.request(URL, PackedStringArray(["User-Agent: perce-neige-sim"]))
+	if url() == "":
+		return
+	_http.request(url(), PackedStringArray(["User-Agent: cimes"]))
 
 
 func _recu(result: int, code: int, _entetes: PackedStringArray, corps: PackedByteArray) -> void:

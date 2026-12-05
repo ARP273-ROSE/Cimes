@@ -8,8 +8,9 @@ extends Node3D
 ## ligne dont le milieu est à plus de ACTIVE_JUSQUA m de la caméra ne fait
 ## plus avancer ses véhicules.
 
-const LAT_O: float = 45.45188591       # origine du monde : pied de la voie du funiculaire
-const LON_O: float = 6.89898136        # (mêmes constantes que tools_relief3d.py)
+## Origine du monde (latitude, longitude) : donnée de la station (DonneesStation, table LIEU).
+static var LAT_O: float = float(DonneesStation.table("LIEU").get("latitude", 0.0))
+static var LON_O: float = float(DonneesStation.table("LIEU").get("longitude", 0.0))
 const M_LAT: float = 111320.0
 ## (PWA : distances réduites — l'arrivée à Val Claret, au milieu de dizaines de
 ## lignes, saccadait sur iPad ; retour d'utilisateur, 24/10/2026)

@@ -12,9 +12,9 @@ class_name HeureJeu
 extends RefCounted
 
 const FICHIER: String = "user://heure_jeu.cfg"
-## Site : pied du Perce-Neige (origine du repère du jeu, IGN), altitude du lac de Tignes.
-const LATITUDE: float = 45.45188591
-const LONGITUDE: float = 6.89898136
+## Site : origine du repère du jeu, donnée de la station (DonneesStation, table LIEU).
+static var LATITUDE: float = float(DonneesStation.table("LIEU").get("latitude", 0.0))
+static var LONGITUDE: float = float(DonneesStation.table("LIEU").get("longitude", 0.0))
 ## Bancs sans écran : 15 février 2026, 11 h à Tignes.
 const DEFAUT_BANC: String = "2026-02-15T11:00"
 const ACCELERATIONS: Array = [1.0, 10.0, 60.0, 360.0]

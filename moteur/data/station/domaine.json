@@ -354,6 +354,51 @@
    "tcd10_boisses": {
     "groupe_son": "boisses"
    }
-  }
+  },
+  "LIEU": {
+   "latitude": 45.45188591,
+   "longitude": 6.89898136,
+   "meteo_latitude": 45.4519,
+   "meteo_longitude": 6.899,
+   "meteo_altitude": 2100.0,
+   "fuseau": "Europe/Paris"
+  },
+  "FILS_NEIGE": [
+   [
+    "Fil neige du Replat",
+    [
+     45.4677504,
+     6.8885693
+    ],
+    [
+     45.4698677,
+     6.890132
+    ]
+   ]
+  ],
+  "TAPIS": [
+   [
+    "Pim",
+    [
+     45.4302006,
+     6.9957608
+    ],
+    [
+     45.4318184,
+     6.9938724
+    ]
+   ],
+   [
+    "Pam",
+    [
+     45.4301921,
+     6.995746
+    ],
+    [
+     45.4318098,
+     6.9938576
+    ]
+   ]
+  ]
  }
 }

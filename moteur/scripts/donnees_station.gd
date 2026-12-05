@@ -35,6 +35,11 @@ const SCHEMAS: Dictionary = {
 	"PALIERS": ["l", ["t", ["l", ["t", "s", "b", "f", "b"]], "f", "f", "f"]],
 	"ARASEMENTS": ["l", ["t", "s", "f", "f", "f", "f"]],
 	"PLAFONDS_25": ["l", ["t", "s", "f", "f", "f", "f"]],
+	# lieu : origine du repère du jeu (latitude, longitude), point et altitude du bulletin météo
+	"LIEU": ["r", {"latitude": "f", "longitude": "f", "meteo_latitude": "f", "meteo_longitude": "f", "meteo_altitude": "f", "fuseau": "s"}],
+	# appareils au sol : [nom, [lat, lon] du bas, [lat, lon] du haut]
+	"FILS_NEIGE": ["l", ["t", "s", ["t", "f", "f"], ["t", "f", "f"]]],
+	"TAPIS": ["l", ["t", "s", ["t", "f", "f"], ["t", "f", "f"]]],
 	# réglages par appareil (LigneRemontee.reglage) : tous facultatifs, le moteur a la valeur de la famille
 	"REGLAGES": ["d", "s", ["rf", {"tension_h": "f", "diametre_porteur": "f", "motrice_amont": "b", "voie_porteurs": "f",
 		"pas_galets": "f", "ea_tracteur": "f", "zeta_tracteur": "f", "places": "i",
