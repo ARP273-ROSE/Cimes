@@ -896,53 +896,16 @@ const RAME_LOIN: float = 150.0
 ## pixel de rame ; seule la règle des 150 m les gardait — 1 077 appels de dessin et 0,45 ms de préparation du rendu
 ## devant la gare de Val Claret, pour rien.
 const RAME_GARE: float = 60.0
-var _t_souterrain: float = 0.0
-var _souterrain_cles: String = ""
+var _t_souterrain: float:
+	get: return funi._t_souterrain
+	set(v): funi._t_souterrain = v
+var _souterrain_cles: String:
+	get: return funi._souterrain_cles
+	set(v): funi._souterrain_cles = v
 
 
 func _maj_souterrain(delta: float) -> void:
-	_t_souterrain -= delta
-	if _t_souterrain > 0.0:
-		return
-	_t_souterrain = 0.3
-	# [nœud, caché ?] : lampes, voie et salle des machines dehors à plus de 30 m
-	# d'une gare ; chaque rame dehors à plus de 150 m d'elle (façades vitrées)
-	var etat: Array = []
-	var dehors: bool = false
-	var c: Vector3 = Vector3.ZERO
-	if mode_skieur and skieur != null and skieur.actif and tunnel != null and relief != null:
-		var cam: Camera3D = get_viewport().get_camera_3d()
-		if cam != null:
-			c = cam.global_position
-			dehors = c.y > relief.hauteur_sol(c.x, c.z) - 1.0
-	var pres_gare: bool = false
-	var pres_haut: bool = false
-	var abords_gare: bool = false
-	if dehors:
-		for sg in [0.0, PNConstants.LENGTH]:
-			var g: Vector3 = tunnel.transform_at(sg).origin
-			var dg: float = Vector2(c.x - g.x, c.z - g.z).length()
-			if dg < SOUTERRAIN_LOIN:
-				pres_gare = true
-				pres_haut = pres_haut or sg > 0.0
-			abords_gare = abords_gare or dg < RAME_GARE
-	for n in [lights, track, stations]:      # (quais : souterrains aussi, 355 appels)
-		etat.append([n, dehors and not pres_gare])
-	# la salle des machines est en haut : devant la gare de Val Claret, elle restait dessinée
-	# (~310 appels de dessin, relevé du 06/11/2026)
-	etat.append([machine_room, dehors and not pres_haut])
-	for r in [cabin, cabin_ghost]:
-		etat.append([r, dehors and r != null and (not abords_gare or (r as Node3D).global_position.distance_to(c) > RAME_LOIN)])
-	etat.append([tunnel, dehors and not abords_gare])
-	var cles: String = ""
-	for e in etat:
-		cles += "1" if e[1] else "0"
-	if cles == _souterrain_cles:
-		return
-	_souterrain_cles = cles
-	for e2 in etat:
-		if e2[0] != null:
-			(e2[0] as Node3D).visible = not bool(e2[1])
+	funi._maj_souterrain(delta)
 
 
 ## Cimes : le jeu s'ouvre sur le domaine, à ski (--depart=domaine, passé par le lanceur), et non dans la cabine
@@ -1185,8 +1148,12 @@ func _handle_continuous_input(delta: float) -> void:
 
 
 # Caméra orbitale (vue extérieure) : suivi des doigts pour le pincement.
-var _orbit_touches: Dictionary = {}
-var _orbit_pinch_dist: float = 0.0
+var _orbit_touches: Dictionary:
+	get: return funi._orbit_touches
+	set(v): funi._orbit_touches = v
+var _orbit_pinch_dist: float:
+	get: return funi._orbit_pinch_dist
+	set(v): funi._orbit_pinch_dist = v
 
 
 # Pupitre de la vue cabine (06/10/2026, « faudrait pouvoir appuyer sur ces
@@ -1319,51 +1286,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if mode_skieur and not (event.keycode in [KEY_F1, KEY_F2, KEY_F3, KEY_J, KEY_C, KEY_R]):
 			return                # les lettres font marcher le skieur
-		if event.keycode == KEY_F1 and fault_manager != null:
-			fault_manager.trigger_random()
-		elif event.keycode == KEY_F2 and fault_manager != null:
-			fault_manager.clear_active()
-		elif event.keycode == KEY_F3 and auto_operator != null:
-			auto_operator.toggle()
-		elif event.keycode == KEY_I:
-			do_reverse()
-		elif event.keycode == KEY_D:
-			toggle_doors()
-		elif event.keycode == KEY_M:
-			# Rotation des modes, comme la touche M du PC.
-			var order: Array = ["normal", "challenge", "panne"]
-			var idx: int = order.find(run_mode)
-			set_run_mode(order[(maxi(idx, 0) + 1) % order.size()])
-			print("[Mode] %s" % run_mode)
-		elif event.keycode == KEY_F and run_mode == "panne" \
-				and fault_picker != null:
-			fault_picker.toggle()
-		elif event.keycode == KEY_R:
-			# Nouveau voyage — UNIQUEMENT quand le service est terminé :
-			# après une collision (mode Défi) ou une panne catastrophique.
-			# Sinon un R malencontreux annulerait un trajet en cours.
-			if physics.crashed or (fault_manager != null
-					and fault_manager.is_active_catastrophic()):
-				restart_trip()
-			else:
-				print("[R] ignoré — trajet en cours (R sert après une collision "
-					+ "ou une panne catastrophique)")
-		elif event.keycode == KEY_J or event.keycode == KEY_C:
-			# vue 3D du PC : c'est le PC qui tient ces états (le paquet suivant
-			# écraserait une bascule locale) → on lui passe la touche
-			if client_mode:
-				if state_receiver != null:
-					state_receiver.envoyer({"touche": "J" if event.keycode == KEY_J else "C"})
-			elif event.keycode == KEY_J:
-				toggle_tunnel_lights()
-			else:
-				toggle_cabin_lights()
-		elif event.keycode == KEY_O and cabin != null:
-			# Cycle cabine → extérieure → salle des machines (aussi piloté
-			# par la touche O du sim PC via le state dict "view3d").
-			cabin.toggle_view()
-		_orbit_touches.clear()   # plus de doigt fantôme d'une vue à l'autre
-		_orbit_pinch_dist = 0.0
+		_touche_conduite(event as InputEventKey)
+
+
+func _touche_conduite(event: InputEventKey) -> void:
+	funi._touche_conduite(event)
 
 
 # --- Caméra orbitale : drag 1 doigt = angle, pincement = zoom, clic
@@ -1373,67 +1300,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # Actif uniquement en vue EXTÉRIEURE ; les taps sur les boutons tactiles
 # restent fonctionnels (on ne consomme pas l'événement).
 func _input(event: InputEvent) -> void:
-	if cabin == null:
-		return
-	# 🔴 Le suivi des doigts se fait dans TOUS les modes de vue. Un doigt posé
-	# en vue extérieure et relâché en vue cabine — le bouton VUE lui-même,
-	# qui bascule sur l'appui — restait mémorisé : le drag suivant passait
-	# pour un pincement à deux doigts et ne tournait plus rien (« en gare ça
-	# tourne, en ligne plus possible », retour 2026-09-26).
-	if event is InputEventScreenTouch:
-		if event.pressed:
-			_orbit_touches[event.index] = event.position
-		else:
-			_orbit_touches.erase(event.index)
-		_orbit_pinch_dist = 0.0
-		return
-	var mr_view: bool = cabin.view_mode == cabin.ViewMode.MACHINES \
-		and cabin.camera_machines != null
-	if cabin.view_mode == cabin.ViewMode.FPV and not mode_skieur:
-		# loupe sur le pupitre : molette ou pincement (cf. Cabin.loupe)
-		if event is InputEventMouseButton and event.pressed:
-			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-				cabin.loupe_molette(1)
-			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-				cabin.loupe_molette(-1)
-		elif event is InputEventMagnifyGesture:
-			cabin.loupe_molette(1 if event.factor > 1.0 else -1)
-		return
-	if cabin.view_mode != cabin.ViewMode.EXTERIOR and not mr_view:
-		return
-	if event is InputEventScreenDrag:
-		_orbit_touches[event.index] = event.position
-		if _orbit_touches.size() == 1:
-			_view_rotate(mr_view, event.relative.x, event.relative.y)
-		elif _orbit_touches.size() >= 2:
-			var pts: Array = _orbit_touches.values()
-			var d: float = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
-			if _orbit_pinch_dist > 1.0 and d > 1.0:
-				_view_zoom(mr_view, _orbit_pinch_dist / d)
-			_orbit_pinch_dist = d
-			# salle des machines : deux doigts qui glissent ensemble =
-			# déplacer le point visé (chaque doigt compte pour moitié)
-			if mr_view:
-				cabin.camera_machines.pan_by(event.relative.x * 0.5, event.relative.y * 0.5)
-	elif event is InputEventMagnifyGesture:
-		# Safari/iPadOS et trackpads livrent parfois le pincement en
-		# geste de magnification plutôt qu'en deux ScreenTouch.
-		_view_zoom(mr_view, 1.0 / maxf(event.factor, 0.01))
-	elif event is InputEventPanGesture:
-		_view_rotate(mr_view, event.delta.x * 2.0, event.delta.y * 2.0)
-	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_view_zoom(mr_view, 0.9)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_view_zoom(mr_view, 1.1)
-	elif event is InputEventMouseMotion and _orbit_touches.is_empty():
-		# Souris réelle uniquement : sur tactile, Godot émet AUSSI des
-		# événements souris émulés — le dict de touches actives les
-		# neutralise (pas de double rotation).
-		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-			_view_rotate(mr_view, event.relative.x, event.relative.y)
-		elif mr_view and event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE):
-			cabin.camera_machines.pan_by(event.relative.x, event.relative.y)
+	funi._input(event)
 
 
 func _view_rotate(mr_view: bool, dx: float, dy: float) -> void:

@@ -31,6 +31,10 @@ var _paused: bool = false
 var _client_s: float = NAN        # position rendue lissée en mode client
 var _t_funi_loin: float = 0.0
 var _funi_loin: bool = false
+var _t_souterrain: float = 0.0
+var _souterrain_cles: String = ""
+var _orbit_touches: Dictionary = {}
+var _orbit_pinch_dist: float = 0.0
 
 
 func _build_physics() -> void:
@@ -447,8 +451,8 @@ func _regler_funi_loin() -> void:
 	# _maj_souterrain garde en mémoire ce qu'il a caché : sans cette remise à zéro, au retour près
 	# des gares, tout restait affiché alors qu'il l'avait caché avant (VERS_GARE, ~1 600 appels de
 	# voie, rames et salle des machines invisibles de dehors, relevé du 06/11/2026)
-	main._souterrain_cles = ""
-	main._t_souterrain = 0.0
+	_souterrain_cles = ""
+	_t_souterrain = 0.0
 	if machine_room != null:
 		machine_room.set_process(not loin)
 	print("[Funiculaire] %s" % ("loin : souterrain masqué, animation suspendue" if loin else "proche : affiché"))
@@ -875,8 +879,8 @@ func _handle_continuous_input(delta: float) -> void:
 
 	if Input.is_action_just_pressed("toggle_view"):
 		cabin.toggle_view()
-		main._orbit_touches.clear()   # plus de doigt fantôme d'une vue à l'autre
-		main._orbit_pinch_dist = 0.0
+		_orbit_touches.clear()   # plus de doigt fantôme d'une vue à l'autre
+		_orbit_pinch_dist = 0.0
 
 
 ## À moins de 4,5 m de l'axe du tunnel (balayage tous les 25 m puis au
@@ -1277,3 +1281,161 @@ func _funi_fin_image(delta: float) -> void:
 	# Annonces vocales + log : skip en mode client (Python s'en occupe)
 	if not main.client_mode:
 		_update_announcement_triggers()
+
+
+func _input(event: InputEvent) -> void:
+	if cabin == null:
+		return
+	# 🔴 Le suivi des doigts se fait dans TOUS les modes de vue. Un doigt posé
+	# en vue extérieure et relâché en vue cabine — le bouton VUE lui-même,
+	# qui bascule sur l'appui — restait mémorisé : le drag suivant passait
+	# pour un pincement à deux doigts et ne tournait plus rien (« en gare ça
+	# tourne, en ligne plus possible », retour 2026-09-26).
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_orbit_touches[event.index] = event.position
+		else:
+			_orbit_touches.erase(event.index)
+		_orbit_pinch_dist = 0.0
+		return
+	var mr_view: bool = cabin.view_mode == cabin.ViewMode.MACHINES \
+		and cabin.camera_machines != null
+	if cabin.view_mode == cabin.ViewMode.FPV and not main.mode_skieur:
+		# loupe sur le pupitre : molette ou pincement (cf. Cabin.loupe)
+		if event is InputEventMouseButton and event.pressed:
+			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+				cabin.loupe_molette(1)
+			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				cabin.loupe_molette(-1)
+		elif event is InputEventMagnifyGesture:
+			cabin.loupe_molette(1 if event.factor > 1.0 else -1)
+		return
+	if cabin.view_mode != cabin.ViewMode.EXTERIOR and not mr_view:
+		return
+	if event is InputEventScreenDrag:
+		_orbit_touches[event.index] = event.position
+		if _orbit_touches.size() == 1:
+			_view_rotate(mr_view, event.relative.x, event.relative.y)
+		elif _orbit_touches.size() >= 2:
+			var pts: Array = _orbit_touches.values()
+			var d: float = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
+			if _orbit_pinch_dist > 1.0 and d > 1.0:
+				_view_zoom(mr_view, _orbit_pinch_dist / d)
+			_orbit_pinch_dist = d
+			# salle des machines : deux doigts qui glissent ensemble =
+			# déplacer le point visé (chaque doigt compte pour moitié)
+			if mr_view:
+				cabin.camera_machines.pan_by(event.relative.x * 0.5, event.relative.y * 0.5)
+	elif event is InputEventMagnifyGesture:
+		# Safari/iPadOS et trackpads livrent parfois le pincement en
+		# geste de magnification plutôt qu'en deux ScreenTouch.
+		_view_zoom(mr_view, 1.0 / maxf(event.factor, 0.01))
+	elif event is InputEventPanGesture:
+		_view_rotate(mr_view, event.delta.x * 2.0, event.delta.y * 2.0)
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_view_zoom(mr_view, 0.9)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_view_zoom(mr_view, 1.1)
+	elif event is InputEventMouseMotion and _orbit_touches.is_empty():
+		# Souris réelle uniquement : sur tactile, Godot émet AUSSI des
+		# événements souris émulés — le dict de touches actives les
+		# neutralise (pas de double rotation).
+		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_view_rotate(mr_view, event.relative.x, event.relative.y)
+		elif mr_view and event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE):
+			cabin.camera_machines.pan_by(event.relative.x, event.relative.y)
+
+
+func _maj_souterrain(delta: float) -> void:
+	_t_souterrain -= delta
+	if _t_souterrain > 0.0:
+		return
+	_t_souterrain = 0.3
+	# [nœud, caché ?] : lampes, voie et salle des machines dehors à plus de 30 m
+	# d'une gare ; chaque rame dehors à plus de 150 m d'elle (façades vitrées)
+	var etat: Array = []
+	var dehors: bool = false
+	var c: Vector3 = Vector3.ZERO
+	if main.mode_skieur and main.skieur != null and main.skieur.actif and tunnel != null and main.relief != null:
+		var cam: Camera3D = main.get_viewport().get_camera_3d()
+		if cam != null:
+			c = cam.global_position
+			dehors = c.y > main.relief.hauteur_sol(c.x, c.z) - 1.0
+	var pres_gare: bool = false
+	var pres_haut: bool = false
+	var abords_gare: bool = false
+	if dehors:
+		for sg in [0.0, PNConstants.LENGTH]:
+			var g: Vector3 = tunnel.transform_at(sg).origin
+			var dg: float = Vector2(c.x - g.x, c.z - g.z).length()
+			if dg < main.SOUTERRAIN_LOIN:
+				pres_gare = true
+				pres_haut = pres_haut or sg > 0.0
+			abords_gare = abords_gare or dg < main.RAME_GARE
+	for n in [lights, track, stations]:      # (quais : souterrains aussi, 355 appels)
+		etat.append([n, dehors and not pres_gare])
+	# la salle des machines est en haut : devant la gare de Val Claret, elle restait dessinée
+	# (~310 appels de dessin, relevé du 06/11/2026)
+	etat.append([machine_room, dehors and not pres_haut])
+	for r in [cabin, cabin_ghost]:
+		etat.append([r, dehors and r != null and (not abords_gare or (r as Node3D).global_position.distance_to(c) > main.RAME_LOIN)])
+	etat.append([tunnel, dehors and not abords_gare])
+	var cles: String = ""
+	for e in etat:
+		cles += "1" if e[1] else "0"
+	if cles == _souterrain_cles:
+		return
+	_souterrain_cles = cles
+	for e2 in etat:
+		if e2[0] != null:
+			(e2[0] as Node3D).visible = not bool(e2[1])
+
+
+## Touches de la conduite du funiculaire (pannes, automate, sens, portes, mode de jeu, éclairages, vue).
+func _touche_conduite(event: InputEventKey) -> void:
+	if event.keycode == KEY_F1 and fault_manager != null:
+		fault_manager.trigger_random()
+	elif event.keycode == KEY_F2 and fault_manager != null:
+		fault_manager.clear_active()
+	elif event.keycode == KEY_F3 and auto_operator != null:
+		auto_operator.toggle()
+	elif event.keycode == KEY_I:
+		do_reverse()
+	elif event.keycode == KEY_D:
+		toggle_doors()
+	elif event.keycode == KEY_M:
+		# Rotation des modes, comme la touche M du PC.
+		var order: Array = ["normal", "challenge", "panne"]
+		var idx: int = order.find(main.run_mode)
+		set_run_mode(order[(maxi(idx, 0) + 1) % order.size()])
+		print("[Mode] %s" % main.run_mode)
+	elif event.keycode == KEY_F and main.run_mode == "panne" \
+			and fault_picker != null:
+		fault_picker.toggle()
+	elif event.keycode == KEY_R:
+		# Nouveau voyage — UNIQUEMENT quand le service est terminé :
+		# après une collision (mode Défi) ou une panne catastrophique.
+		# Sinon un R malencontreux annulerait un trajet en cours.
+		if physics.crashed or (fault_manager != null
+				and fault_manager.is_active_catastrophic()):
+			restart_trip()
+		else:
+			print("[R] ignoré — trajet en cours (R sert après une collision "
+				+ "ou une panne catastrophique)")
+	elif event.keycode == KEY_J or event.keycode == KEY_C:
+		# vue 3D du PC : c'est le PC qui tient ces états (le paquet suivant
+		# écraserait une bascule locale) → on lui passe la touche
+		if main.client_mode:
+			if state_receiver != null:
+				state_receiver.envoyer({"touche": "J" if event.keycode == KEY_J else "C"})
+		elif event.keycode == KEY_J:
+			main.toggle_tunnel_lights()
+		else:
+			toggle_cabin_lights()
+	elif event.keycode == KEY_O and cabin != null:
+		# Cycle cabine → extérieure → salle des machines (aussi piloté
+		# par la touche O du sim PC via le state dict "view3d").
+		cabin.toggle_view()
+	_orbit_touches.clear()   # plus de doigt fantôme d'une vue à l'autre
+	_orbit_pinch_dist = 0.0
