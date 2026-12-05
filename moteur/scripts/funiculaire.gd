@@ -26,6 +26,11 @@ var challenge_panel: ChallengePanel = null
 var fault_picker: FaultPicker = null
 var sortie_secours: SortieSecours = null
 var state_receiver: StateReceiver = null
+var _physics_accum: float = 0.0
+var _paused: bool = false
+var _client_s: float = NAN        # position rendue lissée en mode client
+var _t_funi_loin: float = 0.0
+var _funi_loin: bool = false
 
 
 func _build_physics() -> void:
@@ -317,7 +322,7 @@ func _suivre_pn_reseau(delta: float) -> bool:
 	physics.emergency = bool(main.pn_reseau["urg"])
 	physics.s_poulie_render = physics.s
 	physics.s_render = physics.s
-	main._client_s = physics.s
+	_client_s = physics.s
 	return true
 
 
@@ -433,9 +438,9 @@ func _regler_funi_loin() -> void:
 		var a: Vector3 = tunnel.transform_at(0.0).origin
 		var b: Vector3 = tunnel.transform_at(PNConstants.LENGTH).origin
 		loin = Vector2(p.x - a.x, p.z - a.z).length() > main.FUNI_LOIN and Vector2(p.x - b.x, p.z - b.z).length() > main.FUNI_LOIN
-	if loin == main._funi_loin:
+	if loin == _funi_loin:
 		return
-	main._funi_loin = loin
+	_funi_loin = loin
 	for n in [tunnel, track, lights, machine_room, cabin, cabin_ghost]:
 		if n != null:
 			(n as Node3D).visible = not loin
@@ -816,7 +821,7 @@ func _handle_continuous_input(delta: float) -> void:
 		if Input.is_action_just_pressed("toggle_view") and main.commandes_skieur != null:
 			main.commandes_skieur.basculer_vue()
 		if Input.is_action_just_pressed("pause"):
-			main._paused = not main._paused
+			_paused = not _paused
 		return
 	if Input.is_action_pressed("speed_up"):
 		physics.speed_cmd = clampf(physics.speed_cmd + main.speed_cmd_rate * delta, 0.0, 1.0)
@@ -865,8 +870,8 @@ func _handle_continuous_input(delta: float) -> void:
 				print("[Departure sequence] portes puis buzzer")
 
 	if Input.is_action_just_pressed("pause"):
-		main._paused = not main._paused
-		print("[Paused] %s" % main._paused)
+		_paused = not _paused
+		print("[Paused] %s" % _paused)
 
 	if Input.is_action_just_pressed("toggle_view"):
 		cabin.toggle_view()
@@ -1142,3 +1147,133 @@ func _securite_skieur() -> void:
 		main._bogies_caches = r
 		if r != null:
 			r.set_bogies_visibles(false)
+
+
+## Une image du funiculaire : entrées, physique à pas fixe, position de rendu, animation. Faux en pause.
+func _avancer_funiculaire(delta: float) -> bool:
+	if cabin_ghost != null:
+		cabin_ghost.eclairer_passager(_rame_du_skieur() == cabin_ghost)
+	_pique_depart_sauvage()
+	_piques_survitesse()
+	main._maj_souterrain(delta)
+	if _paused:
+		return false
+
+	# Inputs continus (désactivés en mode client : Python pilote)
+	if _suivre_pn_reseau(delta):
+		pass
+	elif not main.client_mode:
+		_handle_continuous_input(delta)
+
+		# Physique à pas fixe
+		_physics_accum += delta
+		var steps: int = 0
+		while _physics_accum >= main.PHYSICS_DT and steps < 4:
+			physics.step(main.PHYSICS_DT)
+			_physics_accum -= main.PHYSICS_DT
+			steps += 1
+		# images longues à répétition (iPad ancien, navigateur) : le retard
+		# est jeté, jamais rattrapé en rafale (rame à 4×, buzzers décalés)
+		_physics_accum = minf(_physics_accum, main.PHYSICS_DT)
+		# Position de RENDU interpolée entre les deux derniers états
+		# physiques — supprime la saccade du défilement (rails/tunnel)
+		# quand le rendu ne tombe pas pile sur les pas de 1/60 s.
+		# + écart élastique de la rame au bout de son brin de câble (en
+		# marche comme à l'arrêt : jusqu'à ~50 cm en bas, millimétrique en
+		# haut — la longueur de câble déroulée fait le tri)
+		# + affaissement d'embarquement (le brin s'allonge sous la charge
+		# croissante à quai : la rame « descend doucement » en gare basse)
+		physics.s_poulie_render = lerpf(physics.s_prev_step, physics.s,
+			clampf(_physics_accum / main.PHYSICS_DT, 0.0, 1.0))
+		physics.s_render = physics.s_poulie_render \
+			+ physics.rebound_offset() + physics.boarding_sag_offset()
+	else:
+		# Mode client : l'état arrive du sim Python (s = poulie, el_x1 =
+		# écart élastique de la rame). Retour du 04/10 : « sur un PC moins
+		# puissant ça saccade » — le PC chargé envoie ses paquets à rythme
+		# irrégulier et la rame avançait par sauts. Entre deux paquets, la
+		# position avance avec la vitesse reçue, puis se recale en douceur
+		# (0,12 s) sur la position envoyée ; un vrai saut (nouveau voyage,
+		# demi-tour) est pris tel quel.
+		var age: float = state_receiver.packet_age() if state_receiver != null else 0.0
+		var cible: float = physics.s + physics.v * clampf(age, 0.0, 0.15)
+		if is_nan(_client_s) or absf(cible - _client_s) > 5.0:
+			_client_s = cible
+		else:
+			_client_s += physics.v * delta
+			_client_s += (cible - _client_s) * minf(1.0, delta / 0.12)
+		physics.s_poulie_render = _client_s
+		physics.s_render = _client_s + physics.el_x1
+
+	# Skieur loin du funiculaire : tunnel, voie, éclairage, machinerie et
+	# rames (souterrains, invisibles de là) sont masqués, leur animation
+	# suspendue ; la physique des rames continue (retour d'utilisateur, 23/10/2026)
+	_t_funi_loin += delta
+	if _t_funi_loin >= 1.0:
+		_t_funi_loin = 0.0
+		_regler_funi_loin()
+	if _funi_loin:
+		pass
+	else:
+		_maj_funiculaire(delta)
+	if audio != null and cabin != null:
+		audio.machine_view = cabin.view_mode == Cabin.ViewMode.MACHINES
+		audio.gare_ecoute = _gare_ecoute()
+		audio.gain_machinerie = main._gain_machinerie()
+	return true
+
+
+## Alarme extérieure de la physique : une panne en cours.
+func _funi_alarme() -> void:
+	# voyant « Alarmes » et bouton DÉFAUTS de l'écran du pupitre (PWA)
+	if fault_manager != null and physics != null and not main.client_mode:
+		physics.alarme_externe = fault_manager.is_active()
+
+
+## Gares du funiculaire : évacuation, automate, animation.
+func _funi_gares(delta: float) -> void:
+	# gare aval : portes coulissantes et panneau des départs
+	if station_halls != null and physics != null:
+		GareAval.evacuation = (cabin != null and cabin.issues_retirees) \
+			or (cabin_ghost != null and cabin_ghost.issues_retirees)
+		if station_halls.gare_aval != null and station_halls.gare_aval.auto_op == null:
+			station_halls.gare_aval.auto_op = auto_operator
+		station_halls.mettre_a_jour(delta, physics)
+
+
+## Salle des machines : extérieur montré ou non selon la vue.
+func _funi_salle_visible() -> void:
+	if machine_room != null and cabin != null:
+		# panorama photographié depuis la gare : vu des baies de la gare et
+		# de la salle des machines seulement ; la vue extérieure a le relief
+		machine_room.set_exterieur_lointain(false)
+		var cam_e: Camera3D = main.get_viewport().get_camera_3d()
+		var d_hall: float = machine_room.distance_au_hall(cam_e.global_position) \
+			if cam_e != null else INF
+		machine_room.set_exterieur_visible(cabin.view_mode != Cabin.ViewMode.EXTERIOR
+			and not main.mode_skieur
+			and (d_hall < 150.0 or (cabin.view_mode == Cabin.ViewMode.FPV and d_hall < 450.0)))
+
+
+## Fin d'image du funiculaire : rétroéclairage de la voie, machinerie, plafond de vitesse des pannes, annonces.
+func _funi_fin_image(delta: float) -> void:
+	# numéros des supports : rétroréfléchissants dans les phares (vue cabine)
+	if track != null and cabin != null:
+		track.set_retro(cabin.head_glow() if cabin.view_mode == Cabin.ViewMode.FPV else 0.0)
+	# Rotation des roues motrices et défilement du câble de la salle. Le sens
+	# de référence est celui de la rame 1 (son brin entre sur la roue aval
+	# quand elle monte) : si l'on conduit la rame 2, la rame 1 descend.
+	# Câble rompu : la machinerie freine jusqu'à l'arrêt (update_machine).
+	physics.update_machine(track != null and track.driver_is_rame2, delta)
+	if machine_room != null and track != null:
+		machine_room.update_rotation(physics.machine_v, delta)
+		# … et son câble se détend avec celui du tunnel (retombe sous les roues)
+		machine_room.set_cable_slack(track.cable_slack())
+
+	# Sync du plafond de vitesse imposé par la panne courante (s'il y en a une)
+	if fault_manager != null:
+		physics.speed_cap_external = fault_manager.get_speed_cap()
+
+	# Annonces vocales + log : skip en mode client (Python s'en occupe)
+	if not main.client_mode:
+		_update_announcement_triggers()

@@ -100,13 +100,19 @@ var _exit_announced_for_stop: bool = false
 var _prev_fault_id: String = ""
 var _prev_finished: bool = false
 
-var _physics_accum: float = 0.0
-var _paused: bool = false
+var _physics_accum: float:
+	get: return funi._physics_accum
+	set(v): funi._physics_accum = v
+var _paused: bool:
+	get: return funi._paused
+	set(v): funi._paused = v
 var _light_cull_accum: float = 999.0   # force un 1er culling dès la frame 1
 # Éclairage du tunnel (touche J, bouton TUNNEL, ou le sim PC) — demande du
 # 03/10/2026 : « rajoute l'option de couper tous les éclairages du tunnel ».
 var tunnel_lights_on: bool = true
-var _client_s: float = NAN        # position rendue lissée en mode client
+var _client_s: float:
+	get: return funi._client_s
+	set(v): funi._client_s = v
 # Réglages graphiques selon la machine + ajustement en direct (PerfManager)
 var perf_manager: PerfManager = null
 var quality_mode: String = "auto"   # auto (détection + direct) | high | medium | low
@@ -955,80 +961,22 @@ func _process_corps(delta: float) -> void:
 		if remontees != null and not remontees.lignes.is_empty():
 			aller_a_remontee(remontees.lignes[remontees.lignes.size() - 1][0])
 		print("[Skiertest] skieur au pied de la remontée")
-	if cabin_ghost != null:
-		cabin_ghost.eclairer_passager(_rame_du_skieur() == cabin_ghost)
-	_pique_depart_sauvage()
-	_piques_survitesse()
-	_maj_souterrain(delta)
-	if _paused:
+	if not _avancer_funiculaire(delta):
 		return
-
-	# Inputs continus (désactivés en mode client : Python pilote)
-	if _suivre_pn_reseau(delta):
-		pass
-	elif not client_mode:
-		_handle_continuous_input(delta)
-
-		# Physique à pas fixe
-		_physics_accum += delta
-		var steps: int = 0
-		while _physics_accum >= PHYSICS_DT and steps < 4:
-			physics.step(PHYSICS_DT)
-			_physics_accum -= PHYSICS_DT
-			steps += 1
-		# images longues à répétition (iPad ancien, navigateur) : le retard
-		# est jeté, jamais rattrapé en rafale (rame à 4×, buzzers décalés)
-		_physics_accum = minf(_physics_accum, PHYSICS_DT)
-		# Position de RENDU interpolée entre les deux derniers états
-		# physiques — supprime la saccade du défilement (rails/tunnel)
-		# quand le rendu ne tombe pas pile sur les pas de 1/60 s.
-		# + écart élastique de la rame au bout de son brin de câble (en
-		# marche comme à l'arrêt : jusqu'à ~50 cm en bas, millimétrique en
-		# haut — la longueur de câble déroulée fait le tri)
-		# + affaissement d'embarquement (le brin s'allonge sous la charge
-		# croissante à quai : la rame « descend doucement » en gare basse)
-		physics.s_poulie_render = lerpf(physics.s_prev_step, physics.s,
-			clampf(_physics_accum / PHYSICS_DT, 0.0, 1.0))
-		physics.s_render = physics.s_poulie_render \
-			+ physics.rebound_offset() + physics.boarding_sag_offset()
-	else:
-		# Mode client : l'état arrive du sim Python (s = poulie, el_x1 =
-		# écart élastique de la rame). Retour du 04/10 : « sur un PC moins
-		# puissant ça saccade » — le PC chargé envoie ses paquets à rythme
-		# irrégulier et la rame avançait par sauts. Entre deux paquets, la
-		# position avance avec la vitesse reçue, puis se recale en douceur
-		# (0,12 s) sur la position envoyée ; un vrai saut (nouveau voyage,
-		# demi-tour) est pris tel quel.
-		var age: float = state_receiver.packet_age() if state_receiver != null else 0.0
-		var cible: float = physics.s + physics.v * clampf(age, 0.0, 0.15)
-		if is_nan(_client_s) or absf(cible - _client_s) > 5.0:
-			_client_s = cible
-		else:
-			_client_s += physics.v * delta
-			_client_s += (cible - _client_s) * minf(1.0, delta / 0.12)
-		physics.s_poulie_render = _client_s
-		physics.s_render = _client_s + physics.el_x1
-
-	# Skieur loin du funiculaire : tunnel, voie, éclairage, machinerie et
-	# rames (souterrains, invisibles de là) sont masqués, leur animation
-	# suspendue ; la physique des rames continue (retour d'utilisateur, 23/10/2026)
-	_t_funi_loin += delta
-	if _t_funi_loin >= 1.0:
-		_t_funi_loin = 0.0
-		_regler_funi_loin()
-	if _funi_loin:
-		pass
-	else:
-		_maj_funiculaire(delta)
-	if audio != null and cabin != null:
-		audio.machine_view = cabin.view_mode == Cabin.ViewMode.MACHINES
-		audio.gare_ecoute = _gare_ecoute()
-		audio.gain_machinerie = _gain_machinerie()
 	_suite_process(delta)
 
 
-var _t_funi_loin: float = 0.0
-var _funi_loin: bool = false
+func _avancer_funiculaire(delta: float) -> bool:
+	return funi._avancer_funiculaire(delta)
+
+
+
+var _t_funi_loin: float:
+	get: return funi._t_funi_loin
+	set(v): funi._t_funi_loin = v
+var _funi_loin: bool:
+	get: return funi._funi_loin
+	set(v): funi._funi_loin = v
 const FUNI_LOIN: float = 900.0          # m des deux gares du funiculaire
 
 
@@ -1044,9 +992,7 @@ func _maj_funiculaire(delta: float) -> void:
 func _suite_process(delta: float) -> void:
 	if _ext_light != null and cabin != null:
 		_ext_light.visible = cabin.view_mode == Cabin.ViewMode.EXTERIOR
-	# voyant « Alarmes » et bouton DÉFAUTS de l'écran du pupitre (PWA)
-	if fault_manager != null and physics != null and not client_mode:
-		physics.alarme_externe = fault_manager.is_active()
+	_funi_alarme()
 	# relief 3D du massif (vue extérieure seulement), translucide le long
 	# du tunnel
 	# skieur : à l'air libre, c'est le jour (relief, ciel, soleil) ; dans
@@ -1140,13 +1086,7 @@ func _suite_process(delta: float) -> void:
 				_env.sdfgi_energy = ciel
 				_env.volumetric_fog_gi_inject = 0.5 * ciel
 				_energie_ciel(ciel)
-	# gare aval : portes coulissantes et panneau des départs
-	if station_halls != null and physics != null:
-		GareAval.evacuation = (cabin != null and cabin.issues_retirees) \
-			or (cabin_ghost != null and cabin_ghost.issues_retirees)
-		if station_halls.gare_aval != null and station_halls.gare_aval.auto_op == null:
-			station_halls.gare_aval.auto_op = auto_operator
-		station_halls.mettre_a_jour(delta, physics)
+	_funi_gares(delta)
 	# Halls de gare en rendu Compatibility (PWA) : 8 lampes au plus par
 	# objet, les grands sols et murs du hall ne recevaient qu'une partie des
 	# néons (« la gare du haut semble dans le noir », iPad 07/10/2026, phares
@@ -1188,16 +1128,7 @@ func _suite_process(delta: float) -> void:
 		if not _env.ambient_light_color.is_equal_approx(coul):
 			_env.ambient_light_color = coul
 		_env.ambient_light_energy = move_toward(_env.ambient_light_energy, amb, delta * 1.5)
-	if machine_room != null and cabin != null:
-		# panorama photographié depuis la gare : vu des baies de la gare et
-		# de la salle des machines seulement ; la vue extérieure a le relief
-		machine_room.set_exterieur_lointain(false)
-		var cam_e: Camera3D = get_viewport().get_camera_3d()
-		var d_hall: float = machine_room.distance_au_hall(cam_e.global_position) \
-			if cam_e != null else INF
-		machine_room.set_exterieur_visible(cabin.view_mode != Cabin.ViewMode.EXTERIOR
-			and not mode_skieur
-			and (d_hall < 150.0 or (cabin.view_mode == Cabin.ViewMode.FPV and d_hall < 450.0)))
+	_funi_salle_visible()
 	if _skieur_en_attente and collisions != null:
 		# (domaine et remontées se posent sur plusieurs images : on entre quand tout est là)
 		if collisions.pret and domaine != null and domaine.pret and remontees != null and remontees.pret and skieur != null:
@@ -1222,26 +1153,27 @@ func _suite_process(delta: float) -> void:
 		_maj_prechauffe()
 	elif skieur_auto != null and skieur != null and skieur.actif:
 		_maj_skieur()        # BOUCLE en coulisse : le skieur vit, l'exploitation l'attend
-	# numéros des supports : rétroréfléchissants dans les phares (vue cabine)
-	if track != null and cabin != null:
-		track.set_retro(cabin.head_glow() if cabin.view_mode == Cabin.ViewMode.FPV else 0.0)
-	# Rotation des roues motrices et défilement du câble de la salle. Le sens
-	# de référence est celui de la rame 1 (son brin entre sur la roue aval
-	# quand elle monte) : si l'on conduit la rame 2, la rame 1 descend.
-	# Câble rompu : la machinerie freine jusqu'à l'arrêt (update_machine).
-	physics.update_machine(track != null and track.driver_is_rame2, delta)
-	if machine_room != null and track != null:
-		machine_room.update_rotation(physics.machine_v, delta)
-		# … et son câble se détend avec celui du tunnel (retombe sous les roues)
-		machine_room.set_cable_slack(track.cable_slack())
+	_funi_fin_image(delta)
 
-	# Sync du plafond de vitesse imposé par la panne courante (s'il y en a une)
-	if fault_manager != null:
-		physics.speed_cap_external = fault_manager.get_speed_cap()
 
-	# Annonces vocales + log : skip en mode client (Python s'en occupe)
-	if not client_mode:
-		_update_announcement_triggers()
+func _funi_fin_image(delta: float) -> void:
+	funi._funi_fin_image(delta)
+
+
+
+func _funi_salle_visible() -> void:
+	funi._funi_salle_visible()
+
+
+
+func _funi_gares(delta: float) -> void:
+	funi._funi_gares(delta)
+
+
+
+func _funi_alarme() -> void:
+	funi._funi_alarme()
+
 
 
 func _update_announcement_triggers() -> void:
