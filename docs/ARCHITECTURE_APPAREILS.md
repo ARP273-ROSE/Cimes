@@ -129,6 +129,7 @@ construction). Les sortir demande de changer des enchaînements, plus seulement 
 Reste aussi : retirer les renvois de `main.gd` en faisant appeler `main.funi` par les autres scripts, et remplacer les
 `main.` de `funiculaire.gd` par des paramètres.
 
-Bancs du jeu repris qui échouent déjà avant ces tranches, sans écran (à ne pas prendre pour des régressions) :
-`bench_quai_3d`, `bench_secours_3d`, `bench_skieur_3d` (3 à 4 cas, variables d'un passage à l'autre),
-`bench_conduite_3d` cas `pied_diagonale` (1 fois sur 3).
+Bancs du jeu repris : toujours les lancer avec `--fixed-fps 60` (`godot --headless --fixed-fps 60 --path moteur -s
+bench_X_3d.gd`). Sans cette option le pas de calcul suit le temps réel de la machine et `bench_quai_3d`,
+`bench_secours_3d`, `bench_skieur_3d`, `bench_conduite_3d` échouent à tort (cru un temps « déjà en échec » : faux).
+Vérifié le 05/12 après la sortie du funiculaire : quai 3/3, secours 5/5, skieur 16/16, conduite 8/8.
