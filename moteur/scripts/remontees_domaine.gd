@@ -1890,7 +1890,7 @@ func _surveiller_reste_cabine() -> void:
 		return
 	var lg: LigneRemontee = _reste_cabine[0]
 	if not is_instance_valid(lg) or not lg.pret:
-		_reste_cabine = []
+		_lacher_reste_cabine()
 		return
 	var i: int = _reste_cabine[1]
 	var v: VehiculeRemontee = lg.vehicule(i)
@@ -2056,7 +2056,19 @@ func _relais_jumele() -> void:
 
 ## Quitter la remontée (aller à une autre depuis la carte) : on lâche la
 ## perche ou l'on se lève du siège sur place.
+## Le skieur resté immobile dans la cabine arrivée la suit (voir _surveiller_reste_cabine) : s'il part autrement que
+## par un pas (déposé ailleurs par la carte, ligne démontée au loin), il faut le libérer — sinon il restait
+## « embarqué » sans être à bord de rien, et plus aucune remontée ne le prenait (banc de station du 05/12/2026 :
+## dix modèles refusés à la suite après une télécabine).
+func _lacher_reste_cabine() -> void:
+	if _reste_cabine.size() >= 4 and skieur != null and a_bord.is_empty():
+		skieur.embarque = false
+	_reste_cabine = []
+
+
 func quitter() -> void:
+	_lacher_reste_cabine()
+	_sortie_cabine = []
 	if _attente_tk != null:
 		_attente_tk = null
 		if skieur != null:

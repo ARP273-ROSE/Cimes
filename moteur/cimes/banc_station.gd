@@ -19,7 +19,30 @@ var _debut_ligne: int = 0
 const NON_COUVERTES: Array = ["cabine_funi", "cabine_tph"]
 
 
+## `--modeles=a,b` : ces modèles seulement (pour chercher la cause d'un échec sans rejouer toute la station).
+var _seuls: PackedStringArray = PackedStringArray()
+
+
+## Ce qu'on sait de la ligne attendue au moment d'un échec : prête ou non, lancée ou non, laquelle se construit, à
+## quelle distance du skieur, à quel cran de qualité.
+func _etat() -> String:
+	var rm: RemonteesDomaine = _main.remontees
+	var ec: LigneRemontee = rm._en_cours
+	var pm = _main.get("perf_manager")
+	return "prête=%s lancée=%s en cours=%s (%s) à %.0f m ; skieur à %.0f m de la ligne ; cran %s ; traitée=%s ; véhicules=%d" % [
+		_lg.pret, _lg.get_meta("lancee", false), ec.name if ec != null else "aucune",
+		("%.0f %%" % (100.0 * float(ec.get("avancement")))) if ec != null and ec.get("avancement") != null else "?",
+		rm._distance_ligne(ec, _main.skieur.global_position) if ec != null else -1.0,
+		rm._distance_ligne(_lg, _main.skieur.global_position), pm.cran if pm != null else "?", _lg.is_processing(),
+		_lg.nombre_vehicules() if _lg.pret else -1] + " ; skieur : mode=%s actif=%s embarqué=%s support=%s chaussé=%s physique=%s à %s, vitesse %.1f" % [
+		_main.mode_skieur, _main.skieur.actif, _main.skieur.embarque, _main.skieur.support, _main.skieur.chausse,
+		_main.skieur.is_physics_processing(), _main.skieur.global_position.snappedf(1.0), _main.skieur.velocity.length()]
+
+
 func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--modeles="):
+			_seuls = a.trim_prefix("--modeles=").split(",", false)
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -74,6 +97,8 @@ func _tick() -> void:
 				var lg: LigneRemontee = e[0]
 				if not vus.has(lg.famille):
 					vus[lg.famille] = true
+					if not _seuls.is_empty() and not (lg.famille in _seuls):
+						continue
 					if lg.famille in NON_COUVERTES:
 						print("       %s (%s) : non couvert par ce banc (embarquement propre à l'appareil)" % [lg.name, lg.famille])
 					else:
@@ -84,7 +109,7 @@ func _tick() -> void:
 			if not _lg.pret:
 				# (délai en temps réel : la construction se fait par tranches de temps réel, le jeu du banc va plus vite)
 				if Time.get_ticks_msec() - _debut_ligne > 300000:
-					_verif("%s (%s) : construite" % [_lg.name, _lg.famille], false, "pas prête après 300 s réelles")
+					_verif("%s (%s) : construite" % [_lg.name, _lg.famille], false, "pas prête après 300 s réelles — " + _etat())
 					_suivante()
 				return
 			var q: Vector3 = _lg.global_transform * _lg.point_embarquement(true)
@@ -107,7 +132,7 @@ func _tick() -> void:
 				_repris = true
 				_phase = 1
 			elif _t > 60.0:
-				_verif("%s (%s) : pris au départ" % [_lg.name, _lg.famille], false, "rien en 60 s, deux fois")
+				_verif("%s (%s) : pris au départ" % [_lg.name, _lg.famille], false, "rien en 60 s, deux fois — " + _etat())
 				_suivante()
 		3:
 			if rm.a_bord.is_empty():
