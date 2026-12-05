@@ -64,3 +64,27 @@ tout appareil peut être conduit depuis son poste avec le même niveau de détai
 
 Garde-fous : empreintes de maillage identiques tant qu'on ne change que la structure ; toute
 valeur estimée marquée ESTIMÉ ; mesure avant/après pour toute optimisation.
+
+## 6. Le funiculaire hors de `main.gd` : état et plan (05/12/2026)
+
+Mesuré : `main.gd` (4 169 lignes) tient lui-même le funiculaire — physique (196 mentions), tunnel
+(110), cabines (127), salle des machines, gares, pannes, annonces, conduite automatique : environ
+650 mentions, et il le construit d'office, quelle que soit la station. C'est ce qui empêche une
+deuxième station : la démonstration recevrait le tunnel de Tignes.
+
+Ordre retenu, chaque pas vérifié par les bancs existants et l'empreinte :
+
+1. Un nœud `Funiculaire` reçoit, sans changer une ligne de calcul, tout ce que `main.gd` possède
+   pour lui (`physics`, `tunnel`, `track`, `stations`, `station_halls`, `machine_room`, `cabin`,
+   `cabin_ghost`, `lights`, `audio`, annonces, pannes, automate). `main.gd` garde des accès qui
+   renvoient vers lui : les autres scripts ne changent pas encore.
+2. `main.gd` ne le crée que si la station le décrit (table `FUNICULAIRE` de ses données) ; partout
+   où il est absent, les chemins « à ski » marchent seuls. Banc : démarrage sans funiculaire.
+3. Outil qui fabrique les données 3D d'une station à partir du cœur (relief en image, lignes au
+   format du moteur) : la démonstration devient jouable — la preuve « un moteur, une station par
+   paquet ».
+4. Le profil en long, les gares et la loi de marche du funiculaire passent en données ; sa
+   physique rejoint la brique commune d'entraînement.
+
+Non commencé. Le pas 1 touche 650 endroits d'un fichier jamais vu à l'écran ici : à faire d'un
+bloc, avec tous les bancs du funiculaire rejoués avant et après.
