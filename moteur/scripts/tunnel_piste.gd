@@ -48,6 +48,7 @@ const PAS_CERCE: float = 0.8
 const L_TOLE: float = 14.0        # tôles ondulées depuis chaque bouche
 const COUVERTURE: float = 1.0     # roche au-dessus de la clé aux têtes
 const PAS: float = 1.0
+const RABOT_TETE: float = 5.0     # sol de la pièce tenu au niveau du tube jusque-là dans chaque tête (m)
 
 var relief: ReliefBuilder = null
 var a: Vector3                    # sol à la bouche ouest
@@ -122,14 +123,14 @@ func amenagement_relief(rel: ReliefBuilder) -> Dictionary:
 	while u_est < longueur + 40.0 and float(dessus_max.call(u_est)) > _axe(u_est).y + 0.3:
 		u_est += 1.0
 	print("[TunnelPiste] tranchées de %.0f à %.0f m" % [u_ouest, u_est])
-	# (3 m dans chaque tête, sous le relief déjà retiré au-dessus du tube : la grille de la pièce, à 2 m, montait sinon
+	# (RABOT_TETE dans chaque tête, sous le relief déjà retiré au-dessus du tube : la grille de la pièce, à 2 m, montait sinon
 	# de la tranchée au toit de l'arête en un pas — un pan raide juste devant la bouche est, sous lequel on sortait
 	# « sous terre », et un ressaut de 2 m au seuil ; retour d'essai PWA du 29/11/2026, « côté est je tombe »)
 	# (tranchée ouest au niveau du seuil de la bouche : accès à plat depuis l'arrivée du TKD du 3000, ci-dessous)
 	var y_seuil: float = _axe(u_a).y - 0.05
-	for bout in [[u_ouest, u_a + 3.0], [u_b - 3.0, u_est]]:
+	for bout in [[u_ouest, u_a + RABOT_TETE], [u_b - RABOT_TETE, u_est]]:
 		var u0: float = bout[0]
-		var ouest: bool = float(bout[1]) <= u_a + 3.01
+		var ouest: bool = float(bout[1]) <= u_a + RABOT_TETE + 0.01
 		while u0 < float(bout[1]) - 0.05:
 			var u1: float = minf(u0 + 1.0, bout[1])
 			var p0: Vector3 = a + t * u0
@@ -186,7 +187,10 @@ func amenagement_relief(rel: ReliefBuilder) -> Dictionary:
 				break
 			uu += 0.25 * sens
 		var q0: Vector3 = a + t * (u0b - sens * 0.3)
-		var q1: Vector3 = a + t * (u_toit + sens * 2.5)
+		# (au moins jusqu'au bout du rabot de la tête — 3 m, son fondu de 1,5 m et une maille de 2 m de la pièce — : là où
+		# l'arête couvre vite le tube, le trou s'arrêtait au ras du rabot et la pièce remontait dans le tube juste après,
+		# un ressaut de 0,6 m à l'ouest et un mur à l'est ; vu avec les bouches relevées le 05/12/2026)
+		var q1: Vector3 = a + t * (u0b + sens * maxf(absf(u_toit - u0b) + 2.5, RABOT_TETE + 1.5 + 2.0 + 1.0))
 		trous.append(PackedVector2Array([xz.call(q0 - r * (R_TUBE + 0.4)), xz.call(q0 + r * (R_TUBE + 0.4)),
 			xz.call(q1 + r * (R_TUBE + 0.4)), xz.call(q1 - r * (R_TUBE + 0.4))]))
 	var bb: Rect2 = Rect2(xz.call(a), Vector2.ZERO).expand(xz.call(b))
