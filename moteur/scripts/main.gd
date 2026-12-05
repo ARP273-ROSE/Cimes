@@ -184,6 +184,9 @@ func _ready() -> void:
 	# station authentique mais sans les données du moteur 3D (relief en image, lignes à son format) : on ne lance pas
 	# un jeu à moitié décrit, le lanceur l'explique (code 4)
 	var porte: Node = get_tree().root.get_node_or_null("CimesPorte")
+	if porte != null and not String(porte.code_refus).is_empty():
+		set_process(false)      # (station refusée : la porte arrête le moteur, on ne construit rien en attendant)
+		return
 	if porte != null and porte.station != null and not (porte.manques_3d as PackedStringArray).is_empty():
 		print("CIMES_MOTEUR ", JSON.stringify({"ok": false, "code": "station_sans_3d", "manques": Array(porte.manques_3d)}))
 		set_process(false)
@@ -314,6 +317,10 @@ func _ready() -> void:
 			# --mode=normal|challenge|panne : démarrage direct dans un mode
 			# donné, sans passer par le sélecteur (bancs headless).
 			_apply_scenario(false, false, _cmdline_mode())
+		elif _depart_domaine or not avec_funiculaire:
+			# on arrive à ski (lanceur de Cimes, ou station sans funiculaire) : pas de sélecteur de scénario du
+			# funiculaire par-dessus le jeu (essai Windows du 05/12/2026 : il restait affiché devant le skieur)
+			_apply_scenario(false, false, "normal")
 		else:
 			# Sélecteur de scénario (gare de départ + rame + mode de jeu)
 			var scen: ScenarioPanel = ScenarioPanel.new()
@@ -1024,6 +1031,8 @@ func _build_hud() -> void:
 	hud.name = "HUD"
 	add_child(hud)
 	hud.set_physics(physics)
+	if not avec_funiculaire:
+		hud.visible = false       # (affichage de conduite du funiculaire : sans objet dans une station qui n'en a pas)
 	_build_meteo()
 
 
@@ -2762,6 +2771,8 @@ func _creer_skieur() -> void:
 	commandes_skieur.skieur = skieur
 	commandes_skieur.main = self
 	add_child(commandes_skieur)
+	if not avec_funiculaire:
+		commandes_skieur.retirer_funiculaire()
 	if not mode_skieur:
 		commandes_skieur.visible = false
 	vues_remontee = VuesRemontee.new()

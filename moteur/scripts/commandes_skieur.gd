@@ -53,6 +53,15 @@ var _carte_masquee: bool = false
 var _carte_a_pied: bool = false
 var _chausse: bool = false
 var _b_carte: Button = null
+## Station sans funiculaire : ni service automatique, ni retour à la conduite.
+func retirer_funiculaire() -> void:
+	for b in [_b_exploit, _b_quitter]:
+		if b != null:
+			b.queue_free()
+	_b_exploit = null
+	_b_quitter = null
+
+
 var _b_quitter: Button = null           # caché sur le PC : la barre de la fenêtre a CONDUIRE (même geste)
 
 

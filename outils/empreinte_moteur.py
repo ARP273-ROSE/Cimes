@@ -47,8 +47,46 @@ def mesurer() -> dict:
     # la machine est chargée, et que les rails de traversée prennent ou non selon l'instant.
     def somme(lignes):
         return hashlib.sha256("\n".join(sorted(lignes)).encode()).hexdigest()[:16]
+    DETAIL.clear()
+    DETAIL.update({cle: sorted(l.rsplit(" ", 1)[0] for l in v) for cle, v in par_ligne.items()})
     return {cle: [len(v), somme(l.rsplit(" ", 1)[0] for l in v), somme(v)]
             for cle, v in sorted(par_ligne.items())}
+
+
+# Détail du dernier passage (géométrie de chaque maillage, par remontée) et copie locale de celui de la référence :
+# quand une remontée diffère, on veut voir QUELS maillages, pas seulement qu'elle diffère (course de Grattalu,
+# 05/12/2026 : l'écart, rare, avait disparu avant qu'on puisse le regarder).
+DETAIL: dict = {}
+RAPPORTS = RACINE / "_rapports"
+
+
+def garder_detail(nom: str, groupes) -> Path:
+    import gzip
+    RAPPORTS.mkdir(exist_ok=True)
+    chemin = RAPPORTS / nom
+    with gzip.open(chemin, "wt", encoding="utf-8") as f:
+        json.dump({c: DETAIL.get(c, []) for c in groupes}, f)
+    return chemin
+
+
+def montrer_ecart(groupes) -> None:
+    import gzip
+    import time
+    reference = RAPPORTS / "empreinte_reference.json.gz"
+    vu = garder_detail(time.strftime("empreinte_ecart_%Y%m%d_%H%M%S.json.gz"), groupes)
+    print(f"détail gardé : {vu}")
+    if not reference.exists():
+        print("(pas de détail de référence sur cette machine : il sera gardé au prochain --noter)")
+        return
+    with gzip.open(reference, "rt", encoding="utf-8") as f:
+        avant = json.load(f)
+    for c in groupes:
+        a, b = collections.Counter(avant.get(c, [])), collections.Counter(DETAIL.get(c, []))
+        partis, venus = list((a - b).elements()), list((b - a).elements())
+        print(f"  {c} : {len(partis)} maillage(s) de la référence absents, {len(venus)} nouveaux")
+        for titre, liste in (("absent", partis), ("nouveau", venus)):
+            for ligne in liste[:4]:
+                print(f"    {titre} : {ligne[:150]}")
 
 
 def main() -> int:
@@ -67,6 +105,7 @@ def main() -> int:
                 elif mesure[c][:2] != troisieme.get(c, [None, None])[:2]:
                     sys.exit(f"{c} : trois passages, trois géométries — référence non notée")
             print("départagé par un troisième passage : " + ", ".join(douteux))
+        garder_detail("empreinte_reference.json.gz", sorted(DETAIL))
         REFERENCE.write_text(json.dumps(mesure, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(f"référence notée : {len(mesure)} groupes, {total} maillages")
         return 0
@@ -81,6 +120,7 @@ def main() -> int:
     if ecarts:
         # quelques remontées varient d'un passage à l'autre sans changement de code (ordre des fils de
         # construction) : un écart ne compte que s'il se répète
+        montrer_ecart(ecarts)
         seconde = mesurer()
         instables = [c for c in ecarts if geometrie(seconde, c) == geometrie(reference, c)]
         ecarts = [c for c in ecarts if c not in instables]
