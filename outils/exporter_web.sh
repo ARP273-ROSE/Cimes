@@ -26,9 +26,19 @@ shutil.copytree(src, dst, ignore=hors, symlinks=True)
 PY
 mv "$copie.station.cuit" "$copie/station_web.cuit"
 rm -f "$copie/.godot/extension_list.cfg"
-python3 - "$copie/export_presets.cfg" "$sortie/index.html" <<'PY'
+# Module de calcul compilé pour le navigateur (outils/construire_module_web.sh) : joint s'il est là, sinon le moteur
+# calcule avec ses scripts (plus lent). La liaison Rust, elle, ne va jamais dans la page.
+module=$ici/moteur_cpp/bin_local/libperce_neige.web.template_release.wasm32.nothreads.wasm
+avec_module=false
+if [ -f "$module" ] && [ "${CIMES_WEB_SANS_MODULE:-0}" != "1" ]; then
+    mkdir -p "$copie/bin"
+    cp "$module" "$ici/moteur/bin/perce_neige.gdextension" "$copie/bin/"
+    avec_module=true
+fi
+echo "module de calcul dans la page : $avec_module"
+python3 - "$copie/export_presets.cfg" "$sortie/index.html" "$avec_module" <<'PY'
 import re, sys
-p, sortie = sys.argv[1], sys.argv[2]
+p, sortie, module = sys.argv[1], sys.argv[2], sys.argv[3] == "true"
 s = open(p, newline='').read()
 a = s.index('name="Web"'); b = s.index('[preset.3]')
 bloc = s[a:b]
@@ -39,7 +49,7 @@ exc = re.search(r'exclude_filter="([^"]*)"', bloc).group(1).split(',')
 exc = [x for x in exc if not x.startswith('data/station/')] + ['data/station/*', 'bench_*', 'cimes/banc_*']
 bloc = re.sub(r'exclude_filter="[^"]*"', 'exclude_filter="%s"' % ','.join(exc), bloc)
 bloc = re.sub(r'export_path="[^"]*"', 'export_path="%s"' % sortie, bloc)
-bloc = bloc.replace('variant/extensions_support=true', 'variant/extensions_support=false')
+bloc = re.sub(r'variant/extensions_support=\w+', 'variant/extensions_support=%s' % ('true' if module else 'false'), bloc)
 open(p, 'w', newline='').write(s[:a] + bloc + s[b:])
 PY
 godot --headless --path "$copie" --import >/dev/null 2>&1 || true
