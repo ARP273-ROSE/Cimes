@@ -111,11 +111,19 @@ static func voulu_sans_forcer(cran: int) -> bool:
 static var pack_abime: bool = false
 
 
+## Un pack par station : le sous-dossier au nom de la station ouverte (réglé par la porte) passe d'abord ; sinon le
+## dossier lui-même, comme avant (pack unique).
+static var station_pack: String = ""
+
+
 static func dossier_pack() -> String:
+	var base: String = OS.get_executable_path().get_base_dir().path_join("pack_hd")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pack-hd="):
-			return a.trim_prefix("--pack-hd=")
-	return OS.get_executable_path().get_base_dir().path_join("pack_hd")
+			base = a.trim_prefix("--pack-hd=")
+	if station_pack.is_valid_filename() and FileAccess.file_exists(base.path_join(station_pack).path_join("relief.pnhd")):
+		return base.path_join(station_pack)
+	return base
 
 
 ## Niveau de détail du pack selon la machine. 2 : sol au mètre, photo pleine (1,45 Go de grille, 1,1 Go

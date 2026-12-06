@@ -114,6 +114,7 @@ func _ouvrir() -> String:
 			fichiers[nom] = contenu
 	# pack haute définition : gros fichiers à côté du paquet, admis seulement si leur bordereau signé (pack_hd.cimes,
 	# dans le même dossier) les reconnaît un par un. Refusé : le jeu tourne sans le pack.
+	ReliefFin.station_pack = String(station.descripteur().get("id", ""))
 	var pack: String = ReliefFin.dossier_pack()
 	if FileAccess.file_exists(pack.path_join("relief.pnhd")):
 		var debut: int = Time.get_ticks_msec()

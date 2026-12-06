@@ -61,3 +61,22 @@ Une station qui ne porte que son relief et ses lignes est jouable : le moteur en
 (neige, roche selon la pente), le relief lointain et les remontées, avec les modèles communs. Rien n'est
 inventé sur le lieu. Une station peut ensuite porter ses propres données (photo aérienne, pistes, décor,
 exceptions) dans le même paquet, comme le fait celle de Tignes – Val d'Isère.
+
+## Haute définition (ordinateurs, France)
+
+Le relief à 25 m suffit à la page web. Pour les ordinateurs, `outils/pack_hd_station.py` fabrique d'après le
+même relevé le sol au mètre (LiDAR HD de l'IGN), les arbres (hauteur de végétation) et la photo aérienne :
+
+    python outils/pack_hd_station.py releves/ma-station tout packs/ma-station
+    godot --headless --path moteur -s cuisson_ortho_hd.gd -- --ortho=packs/ma-station/ortho \
+          --sortie=packs/ma-station/ortho.pnhd --ni=NI --nj=NJ          # NI, NJ : affichés par l'étape d'avant
+    cimes importer …  --moteur releves/ma-station/moteur …             # de nouveau : le sol à 5 m y est entré
+    cimes pack signer DOSSIER DOSSIER/pack_hd.cimes --station ma-station.cimes --cle MA_CLE --cle-publique …
+
+`DOSSIER` ne contient que `relief.pnhd`, `arbres.pnhd`, `ortho.pnhd` ; il se pose dans
+`pack_hd/<identifiant de la station>/` à côté du jeu (un pack par station ; un pack posé directement dans
+`pack_hd/` reste lu). Le pack d'une autre station est refusé par la porte, et le jeu tourne sans lui.
+
+Mesuré sur la deuxième station (8,3 km de côté) : 75 tuiles téléchargées, pack de 150 Mo, 290 000 arbres.
+Le relief à 25 m (RGE ALTI) s'écarte du relevé LiDAR de 5 m en moyenne quadratique (forêt, falaises) : le sol
+affiché et skié est celui du LiDAR, les ouvrages gardent un couloir raccordé en pente douce.

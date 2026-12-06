@@ -1,0 +1,471 @@
+#!/usr/bin/env python3
+"""Pack haute définition d'une station (ordinateurs) : relief au mètre, arbres et photo aérienne de l'IGN
+(LiDAR HD et BD ORTHO, Licence Ouverte Etalab 2.0). France seulement. Repris de l'outil du simulateur de
+Tignes – Val d'Isère, rendu indépendant du lieu : la grille est celle du relevé (outils/releve_station.py).
+
+  pack_hd_station.py RELEVE telecharger DOSSIER [mnt|mnh|ortho …]
+  pack_hd_station.py RELEVE lambert DOSSIER      MNT sur la grille d'origine du LiDAR, à lancer avant « relief »
+  pack_hd_station.py RELEVE relief DOSSIER       pyramide d'altitudes 1/2/4/8 m : DOSSIER/relief.pnhd
+  pack_hd_station.py RELEVE relief_fin DOSSIER   sol à 5 m des données du paquet : RELEVE/moteur/relief_fin.bin
+  pack_hd_station.py RELEVE arbres DOSSIER       arbres de la hauteur de végétation : DOSSIER/arbres.pnhd
+  pack_hd_station.py RELEVE batiments DOSSIER    bâtiments BD TOPO, puis retire les arbres qui tombent dessus
+  pack_hd_station.py RELEVE tout DOSSIER         toutes les étapes dans l'ordre
+
+RELEVE est le dossier du relevé (station.json, relief.grille, relief.f32). Puis la photo aérienne :
+  godot --headless --path moteur -s cuisson_ortho_hd.gd -- --ortho=DOSSIER/ortho --sortie=DOSSIER/ortho.pnhd --ni=NI --nj=NJ
+et le bordereau signé : cimes pack signer DOSSIER DOSSIER/pack_hd.cimes --station PAQUET.cimes --cle CLE
+
+Grille régulière dans le repère du jeu, pas de 1 m : les mailles à 25 m du relief divisées par 25. Tuiles de
+2000 pixels, reprise possible : une tuile déjà écrite n'est pas redemandée. Là où le LiDAR HD manque, le MNT
+reprend le RGE ALTI ; là où rien ne répond, le relief à 25 m du relevé.
+"""
+import json
+import math
+import os
+import sys
+import time
+import urllib.request
+
+# (réglés par regler() d'après le relevé : origine du repère, grille du relief à 25 m)
+LAT_O = LON_O = M_LON = 0.0
+M_LAT = 111320.0
+NX = NZ = NJ = NI = 0
+X0 = X1 = Z0 = Z1 = PX = PZ = 0.0
+RELEVE = ''
+ARBRES_ALT = (200.0, 2400.0)          # altitudes entre lesquelles un sommet de végétation est un arbre (Alpes)
+K = 25
+T = 2000
+
+
+def regler(releve):
+    global LAT_O, LON_O, M_LON, NX, NZ, NJ, NI, X0, X1, Z0, Z1, PX, PZ, RELEVE
+    station = json.load(open(os.path.join(releve, 'station.json'), encoding='utf-8'))
+    grille = json.load(open(os.path.join(releve, 'relief.grille'), encoding='utf-8'))
+    if station.get('pays') != 'FR':
+        raise SystemExit("pack haute définition : sources de l'IGN, France seulement")
+    LAT_O, LON_O = float(station['origine']['lat']), float(station['origine']['lon'])
+    M_LON = M_LAT * math.cos(math.radians(LAT_O))
+    NX = NZ = int(grille['noeuds'])
+    pas = float(grille['pas'])
+    if not (2 <= NX <= 1601 and pas == 25.0):
+        raise SystemExit('grille du relevé : 2 à 1601 nœuds au pas de 25 m attendus')
+    X0, Z0 = float(grille['x0']), float(grille['z0'])
+    X1, Z1 = X0 + (NX - 1) * pas, Z0 + (NZ - 1) * pas
+    NJ, NI = (NX - 1) * K + 1, (NZ - 1) * K + 1
+    PX, PZ = (X1 - X0) / (NX - 1) / K, (Z1 - Z0) / (NZ - 1) / K
+    RELEVE = releve
+WMS = 'https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:4326'
+COUCHES = {
+    'mnt': ('IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G', 'image/x-bil;bits=32', 'bin'),
+    'mnh': ('IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G', 'image/x-bil;bits=32', 'bin'),
+    'ortho': ('ORTHOIMAGERY.ORTHOPHOTOS', 'image/jpeg', 'jpg'),
+}
+SECOURS_MNT = 'ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES'
+
+
+def url(couche, fmt, ti, tj, w, h):
+    # nœuds au centre des pixels
+    x0 = X0 + (tj - 0.5) * PX
+    x1 = x0 + w * PX
+    z0 = Z0 + (ti - 0.5) * PZ
+    z1 = z0 + h * PZ
+    bbox = '%.8f,%.8f,%.8f,%.8f' % (LAT_O - z1 / M_LAT, LON_O + x0 / M_LON, LAT_O - z0 / M_LAT, LON_O + x1 / M_LON)
+    return '%s&LAYERS=%s&BBOX=%s&WIDTH=%d&HEIGHT=%d&FORMAT=%s' % (WMS, couche, bbox, w, h, fmt)
+
+
+def lire(u, attendu=0):
+    for essai in range(8):
+        try:
+            d = urllib.request.urlopen(u, timeout=240).read()
+            if attendu and len(d) != attendu:
+                raise ValueError('taille %d : %r' % (len(d), d[:120]))
+            if not attendu and d[:2] != b'\xff\xd8':
+                raise ValueError('pas une image : %r' % d[:120])
+            return d
+        except Exception as e:
+            print('  reprise', essai, str(e)[:160], flush=True)
+            time.sleep(5 + 15 * essai)
+    raise RuntimeError(u)
+
+
+def telecharger(dossier, nom):
+    import numpy as np
+    couche, fmt, ext = COUCHES[nom]
+    os.makedirs(os.path.join(dossier, nom), exist_ok=True)
+    n = 0
+    total = len(range(0, NI, T)) * len(range(0, NJ, T))
+    for ti in range(0, NI, T):
+        for tj in range(0, NJ, T):
+            n += 1
+            f = os.path.join(dossier, nom, '%05d_%05d.%s' % (ti, tj, ext))
+            if os.path.exists(f):
+                continue
+            w, h = min(T, NJ - tj), min(T, NI - ti)
+            t0 = time.time()
+            d = lire(url(couche, fmt, ti, tj, w, h), w * h * 4 if ext == 'bin' else 0)
+            if nom == 'mnt':
+                a = np.frombuffer(d, '<f4').reshape(h, w).copy()
+                # hors LiDAR : le serveur remplit d'une valeur d'absence ou d'un aplat
+                vide = (a < -1000) | (a > 9000)
+                if vide.any() or (a[:, 1:] == a[:, :-1]).mean() > 0.5:
+                    print('  secours RGE ALTI', ti, tj, flush=True)
+                    r = np.frombuffer(lire(url(SECOURS_MNT, fmt, ti, tj, w, h), w * h * 4), '<f4').reshape(h, w)
+                    masque = vide | ((a == np.roll(a, 1, 1)) & (a == np.roll(a, 1, 0)))
+                    a[masque] = r[masque]
+                d = a.tobytes()
+            with open(f + '.tmp', 'wb') as s:
+                s.write(d)
+            os.replace(f + '.tmp', f)
+            print('%s %d/%d %.0f s' % (nom, n, total, time.time() - t0), flush=True)
+            time.sleep(0.2)
+
+
+COUCHE_L93 = 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93'
+
+
+def mnt_lambert(dossier):
+    """MNT sur la grille d'origine du LiDAR (Lambert 93, mètres entiers), puis rééchantillonné sur celle du
+    jeu. Une demande en degrés revient au plus proche voisin : quadrillage de 0,7 m sur les pentes."""
+    import numpy as np
+    from pyproj import Transformer
+    from scipy import ndimage
+    os.makedirs(os.path.join(dossier, 'mnt_l93'), exist_ok=True)
+    os.makedirs(os.path.join(dossier, 'mnt'), exist_ok=True)
+    vers = Transformer.from_crs(4326, 2154, always_xy=True)
+    xs = np.array([X0, X1, X0, X1])
+    zs = np.array([Z0, Z0, Z1, Z1])
+    ex, ny = vers.transform(LON_O + xs / M_LON, LAT_O - zs / M_LAT)
+    e0, e1 = int(ex.min()) - 10, int(ex.max()) + 10
+    n0, n1 = int(ny.min()) - 10, int(ny.max()) + 10
+    W, H = e1 - e0, n1 - n0
+    m = np.zeros((H, W), 'f4')
+    for ty in range(0, H, T):
+        for tx in range(0, W, T):
+            w, h = min(T, W - tx), min(T, H - ty)
+            f = os.path.join(dossier, 'mnt_l93', '%05d_%05d.bin' % (ty, tx))
+            if not os.path.exists(f):
+                # lignes du haut vers le bas ; le pixel (0, 0) est centré sur (e0+tx+0,5 ; n1-ty-0,5)
+                u = '%s&LAYERS=%%s&BBOX=%d,%d,%d,%d&WIDTH=%d&HEIGHT=%d&FORMAT=image/x-bil;bits=32' % (
+                    WMS.replace('EPSG:4326', 'EPSG:2154'), e0 + tx, n1 - ty - h, e0 + tx + w, n1 - ty, w, h)
+                a = np.frombuffer(lire(u % COUCHE_L93, w * h * 4), '<f4').reshape(h, w).copy()
+                vide = ~np.isfinite(a) | (a < -500.0) | (a > 9000.0)
+                if vide.any():
+                    r = np.frombuffer(lire(u % SECOURS_MNT, w * h * 4), '<f4').reshape(h, w)
+                    a[vide] = r[vide]
+                with open(f + '.tmp', 'wb') as s:
+                    s.write(a.tobytes())
+                os.replace(f + '.tmp', f)
+                print('l93', ty, tx, 'secours %.1f %%' % (vide.mean() * 100), flush=True)
+                time.sleep(0.1)
+            m[ty:ty + h, tx:tx + w] = np.fromfile(f, '<f4').reshape(h, w)
+    print('mosaïque', m.shape, flush=True)
+    # correspondance jeu → Lambert : régulière, calculée sur une grille lâche (écart < 1 mm) et interpolée
+    pas = 200
+    ic = np.arange(0, NI + pas, pas)
+    jc = np.arange(0, NJ + pas, pas)
+    jg, ig = np.meshgrid(jc, ic)
+    ec, nc = vers.transform(LON_O + (X0 + jg * PX) / M_LON, LAT_O - (Z0 + ig * PZ) / M_LAT)
+    for ti in range(0, NI, T):
+        for tj in range(0, NJ, T):
+            h, w = min(T, NI - ti), min(T, NJ - tj)
+            jj, ii = np.meshgrid(np.arange(tj, tj + w) / pas, np.arange(ti, ti + h) / pas)
+            e = ndimage.map_coordinates(ec, [ii, jj], order=1)
+            n = ndimage.map_coordinates(nc, [ii, jj], order=1)
+            r = ndimage.map_coordinates(m, [n1 - n - 0.5, e - e0 - 0.5], order=1, mode='nearest').astype('<f4')
+            f = os.path.join(dossier, 'mnt', '%05d_%05d.bin' % (ti, tj))
+            with open(f + '.tmp', 'wb') as s:
+                s.write(r.tobytes())
+            os.replace(f + '.tmp', f)
+    print('mnt rééchantillonné', flush=True)
+
+
+def assembler(dossier, nom):
+    import numpy as np
+    a = np.zeros((NI, NJ), 'f4')
+    for ti in range(0, NI, T):
+        for tj in range(0, NJ, T):
+            h, w = min(T, NI - ti), min(T, NJ - tj)
+            a[ti:ti + h, tj:tj + w] = np.fromfile(os.path.join(dossier, nom, '%05d_%05d.bin' % (ti, tj)), '<f4').reshape(h, w)
+    return a
+
+
+def lire_ortho(dossier, ti, tj):
+    import numpy as np
+    from PIL import Image
+    return np.asarray(Image.open(os.path.join(dossier, 'ortho', '%05d_%05d.jpg' % (ti, tj))).convert('RGB'))
+
+
+def carreler_altitudes(dossier, sortie):
+    """Pyramide d'altitudes, voir FORMAT_RELIEF."""
+    import numpy as np
+    import struct
+    import zstandard
+    from scipy import ndimage
+    a = assembler(dossier, 'mnt')
+    # hors de toute source : le relief à 25 m du relevé, raccordé en douceur
+    v = ~np.isfinite(a) | (a < -500.0) | (a > 9000.0)
+    if v.any():
+        h = np.fromfile(os.path.join(RELEVE, 'relief.f32'), '<f4').reshape(NZ, NX)
+        v = ndimage.binary_dilation(v, iterations=3)
+        ii, jj = np.nonzero(v)
+        a[ii, jj] = ndimage.map_coordinates(h, [ii / K, jj / K], order=1, mode='nearest')
+        fond = ndimage.gaussian_filter(a, 8.0)
+        d = np.maximum(ndimage.distance_transform_edt(v == 0), ndimage.distance_transform_edt(v))
+        k = np.clip(np.minimum(d, 30.0) / 30.0, 0.0, 1.0)
+        a = (fond + (a - fond) * k).astype('f4')
+        print('comblés', ii.size, flush=True)
+    print('altitudes', float(a.min()), float(a.max()), flush=True)
+    cctx = zstandard.ZstdCompressor(level=12, threads=-1)
+    corps = []
+    index = []
+    off = 0
+    for niv, pas in enumerate((1, 2, 4, 8)):
+        g = a if pas == 1 else ndimage.uniform_filter(a, size=pas + 1, mode='nearest')[::pas, ::pas]
+        ni, nj = g.shape
+        for ti in range(0, ni - 1, T):
+            for tj in range(0, nj - 1, T):
+                t = g[ti:ti + T + 1, tj:tj + T + 1]
+                base = float(t.min())
+                pasq = max(0.02, (float(t.max()) - base) / 65000.0)
+                q = np.round((t - base) / pasq).astype('<i4')
+                # écart au voisin de gauche, le premier de chaque ligne à celui du dessus
+                d = q.copy()
+                d[:, 1:] = q[:, 1:] - q[:, :-1]
+                d[1:, 0] = q[1:, 0] - q[:-1, 0]
+                z = cctx.compress((d & 0xFFFF).astype('<u2').tobytes())
+                index.append(struct.pack('<BBHIIHHffQI', niv, 0, 0, ti, tj, t.shape[1], t.shape[0], base, pasq, off, len(z)))
+                corps.append(z)
+                off += len(z)
+        print('niveau', niv, 'pas', pas, 'tuiles', len(index), 'Mo', off >> 20, flush=True)
+    tete = struct.pack('<4sIddffIIII', b'PNRH', 1, X0, Z0, PX, PZ, NJ, NI, T, len(index))
+    with open(sortie, 'wb') as s:
+        s.write(tete)
+        s.write(b''.join(index))
+        for z in corps:
+            s.write(z)
+    print('écrit', sortie, os.path.getsize(sortie) >> 20, 'Mo')
+
+
+FORMAT_RELIEF = """relief.pnhd, petit-boutiste. En-tête : 'PNRH', u32 version, f64 x0, f64 z0, f32 px, f32 pz, u32 nj, u32 ni,
+u32 t (2000), u32 n. Puis n entrées de 36 octets (après 48 octets d en-tête) : u8 niveau (pas = 2^niveau × px), u8+u16 réservés, u32 ti, u32 tj (indices au
+pas du niveau), u16 largeur, u16 hauteur, f32 base, f32 pas de quantification, u64 position dans le corps, u32 taille. Corps juste
+après l'index. Une tuile décompressée (zstd) : largeur × hauteur u16 ; ligne 0 colonne 0 = q, sinon écart modulo 65536 au voisin de
+gauche (colonne 0 : au voisin du dessus). Altitude = base + q × pas. Les tuiles partagent leur bord (2001 nœuds)."""
+
+
+
+def arbres(dossier, sortie):
+    """Arbres détectés sur la hauteur de végétation et l'orthophoto, voir FORMAT_ARBRES."""
+    import numpy as np
+    import struct
+    import zstandard
+    from PIL import Image
+    from scipy import ndimage
+    M = 8
+    mnh = assembler(dossier, 'mnh')
+    mnt = assembler(dossier, 'mnt')
+    cases = {}
+    total = 0
+    for ti in range(0, NI, T):
+        for tj in range(0, NJ, T):
+            h, w = min(T, NI - ti), min(T, NJ - tj)
+            i0, j0 = max(0, ti - M), max(0, tj - M)
+            i1, j1 = min(NI, ti + h + M), min(NJ, tj + w + M)
+            m = mnh[i0:i1, j0:j1]
+            m = np.where((m < 0) | (m > 60), 0, m)
+            s = ndimage.gaussian_filter(m, 1.2)
+            pics = (s == ndimage.maximum_filter(s, size=5)) & (s > 2.5)
+            # sommet pointu (un toit est plat), emprise de plus de 8 m² (un pylône, un câble sont plus fins)
+            pics &= (s - ndimage.uniform_filter(s, size=9)) > 0.35
+            pics &= ndimage.uniform_filter((m > 2).astype('f4'), size=5) >= 0.32
+            # conifère vu d'avion : sombre et pas bleuté (ombre sur roche), sous la limite des arbres ;
+            # en forêt dense, à l'ombre, la couleur ne dit plus rien : c'est la densité qui décide
+            o = np.asarray(Image.open(os.path.join(dossier, 'ortho', '%05d_%05d.jpg' % (ti, tj))).convert('RGB')).astype('f4')
+            r, g, b = [ndimage.uniform_filter(o[..., k], size=5) for k in range(3)]
+            ok = ((r + g + b) / 3 < 125) & (g >= b * 1.02)
+            dense = ndimage.uniform_filter((m > 3).astype('f4'), size=41)[ti - i0:ti - i0 + h, tj - j0:tj - j0 + w] > 0.35
+            alt = mnt[ti:ti + h, tj:tj + w]
+            pics = pics[ti - i0:ti - i0 + h, tj - j0:tj - j0 + w] & (alt < ARBRES_ALT[1]) & (alt > ARBRES_ALT[0]) & (ok | dense)
+            ii, jj = np.nonzero(pics)
+            hh = np.clip(m[ti - i0:ti - i0 + h, tj - j0:tj - j0 + w][ii, jj], 2.5, 60.0)
+            total += ii.size
+            x = X0 + (jj + tj) * PX
+            z = Z0 + (ii + ti) * PZ
+            cx = ((x - X0) // 250).astype('i4')
+            cz = ((z - Z0) // 250).astype('i4')
+            for u in np.unique(cz * 1000 + cx):
+                q = (cz * 1000 + cx) == u
+                cases.setdefault(int(u), []).append((x[q], z[q], hh[q]))
+            print(ti, tj, ii.size, total, flush=True)
+    cctx = zstandard.ZstdCompressor(level=12)
+    index = []
+    corps = []
+    off = 0
+    for u in sorted(cases):
+        cz, cx = u // 1000, u % 1000
+        x = np.concatenate([e[0] for e in cases[u]])
+        z = np.concatenate([e[1] for e in cases[u]])
+        hh = np.concatenate([e[2] for e in cases[u]])
+        rec = np.zeros(x.size, dtype=[('x', '<u2'), ('z', '<u2'), ('h', 'u1'), ('r', 'u1'), ('e', 'u1')])
+        rec['x'] = np.clip((x - X0 - cx * 250.0) / 250.0 * 65535.0, 0, 65535)
+        rec['z'] = np.clip((z - Z0 - cz * 250.0) / 250.0 * 65535.0, 0, 65535)
+        rec['h'] = np.clip(hh * 4.0, 0, 255)
+        rec['r'] = np.clip((0.6 + 0.15 * hh) * 10.0, 0, 255)
+        d = cctx.compress(rec.tobytes())
+        index.append(struct.pack('<HHIQI', cx, cz, x.size, off, len(d)))
+        corps.append(d)
+        off += len(d)
+    with open(sortie, 'wb') as s:
+        s.write(struct.pack('<4sIddfI', b'PNAB', 1, X0, Z0, 250.0, len(index)))
+        s.write(b''.join(index))
+        for d in corps:
+            s.write(d)
+    print('arbres', total, 'cases', len(index), 'Mo', os.path.getsize(sortie) >> 20)
+
+
+def batiments(dossier):
+    """Emprises des bâtiments (BD TOPO), en coordonnées du jeu : DOSSIER/batiments.json."""
+    import json
+    sortie = []
+    bbox = '%.6f,%.6f,%.6f,%.6f' % (LAT_O - Z1 / M_LAT, LON_O + X0 / M_LON, LAT_O - Z0 / M_LAT, LON_O + X1 / M_LON)
+    debut = 0
+    while True:
+        u = ('https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:batiment'
+             '&COUNT=5000&STARTINDEX=%d&SORTBY=cleabs&OUTPUTFORMAT=application/json&SRSNAME=urn:ogc:def:crs:EPSG::4326'
+             '&BBOX=%s,urn:ogc:def:crs:EPSG::4326' % (debut, bbox))
+        for essai in range(6):
+            try:
+                g = json.load(urllib.request.urlopen(u, timeout=240))
+                break
+            except Exception as e:
+                print(' reprise', str(e)[:120], flush=True)
+                time.sleep(10 + 20 * essai)
+        else:
+            raise RuntimeError(u)
+        for f in g['features']:
+            c = f['geometry']['coordinates']
+            for poly in (c if f['geometry']['type'] == 'MultiPolygon' else [c]):
+                # (le service rend lat, lon ou lon, lat selon la version : on reconnaît la latitude à sa valeur)
+                r = [(p[0], p[1]) if p[0] < 20.0 else (p[1], p[0]) for p in poly[0]]
+                sortie.append([[round((lo - LON_O) * M_LON, 1), round((LAT_O - la) * M_LAT, 1)] for lo, la in r])
+        print('bâtiments', len(sortie), flush=True)
+        if len(g['features']) < 5000:
+            break
+        debut += 5000
+    with open(os.path.join(dossier, 'batiments.json'), 'w') as s:
+        json.dump(sortie, s)
+
+
+def nettoyer_arbres(dossier, marge=6.0):
+    """Retire de arbres.pnhd ce qui tombe sur un bâtiment (un toit vu comme un sommet)."""
+    import json
+    import numpy as np
+    import struct
+    import zstandard
+    from PIL import Image, ImageDraw
+    from scipy import ndimage
+    pas = 2.0
+    im = Image.new('1', (int((X1 - X0) / pas) + 1, int((Z1 - Z0) / pas) + 1))
+    d = ImageDraw.Draw(im)
+    for r in json.load(open(os.path.join(dossier, 'batiments.json'))):
+        d.polygon([((x - X0) / pas, (z - Z0) / pas) for x, z in r], fill=1)
+    bati = ndimage.binary_dilation(np.asarray(im), iterations=int(marge / pas))
+    print('bâti %.2f %%' % (bati.mean() * 100), flush=True)
+    f = os.path.join(dossier, 'arbres.pnhd')
+    brut = open(f, 'rb').read()
+    tete = struct.unpack('<4sIddfI', brut[:32])
+    xo, zo, c, n = tete[2], tete[3], tete[4], tete[5]
+    o = 32 + 20 * n
+    dd = zstandard.ZstdDecompressor()
+    cc = zstandard.ZstdCompressor(level=12)
+    dt = [('x', '<u2'), ('z', '<u2'), ('h', 'u1'), ('r', 'u1'), ('e', 'u1')]
+    idx, corps, off, av, ap = [], [], 0, 0, 0
+    for k in range(n):
+        cx, cz, nb, of, sz = struct.unpack('<HHIQI', brut[32 + 20 * k:52 + 20 * k])
+        a = np.frombuffer(dd.decompress(brut[o + of:o + of + sz]), dt)
+        av += a.size
+        x = xo + (cx + a['x'] / 65535.0) * c
+        z = zo + (cz + a['z'] / 65535.0) * c
+        a = a[~bati[((z - Z0) / pas).astype('i4'), ((x - X0) / pas).astype('i4')]]
+        ap += a.size
+        if a.size == 0:
+            continue
+        s = cc.compress(a.tobytes())
+        idx.append(struct.pack('<HHIQI', cx, cz, a.size, off, len(s)))
+        corps.append(s)
+        off += len(s)
+    with open(f + '.tmp', 'wb') as s:
+        s.write(struct.pack('<4sIddfI', b'PNAB', 1, xo, zo, c, len(idx)))
+        s.write(b''.join(idx))
+        for e in corps:
+            s.write(e)
+    os.replace(f + '.tmp', f)
+    print('arbres', av, '->', ap)
+
+
+FORMAT_ARBRES = """arbres.pnhd, petit-boutiste. En-tête 32 octets : 'PNAB', u32 version, f64 x0, f64 z0, f32 côté de case (250 m), u32 n.
+Puis n entrées de 20 octets : u16 cx, u16 cz, u32 nombre d'arbres, u64 position dans le corps, u32 taille. Corps juste après l'index.
+Une case décompressée (zstd) : enregistrements de 7 octets u16 x, u16 z (relatifs à la case, 65535 = 250 m), u8 h (× 0,25 m),
+u8 r rayon de couronne (× 0,1 m, déduit de h), u8 espèce (0 : conifère, seule valeur pour l'instant)."""
+
+
+
+def relief_fin(dossier, sortie):
+    """Sol à 5 m tiré du relevé au mètre, pour les données du paquet (relief_fin.bin) : écart au relief à 25 m
+    du relevé, découpé en triangles comme le fait le moteur, en demi-flottants au pas de 5 cm, compressés.
+    Nœud à 5 m = moyenne des 5 × 5 nœuds au mètre autour de lui. Fondu vers zéro au bord du domaine."""
+    import zlib
+    import numpy as np
+    from scipy import ndimage
+    kf = 5
+    r = K // kf
+    a = assembler(dossier, 'mnt')
+    bon = np.isfinite(a) & (a > -500.0) & (a < 9000.0)
+    moy = ndimage.uniform_filter(np.where(bon, a, 0.0).astype('f4'), size=r, mode='nearest')[::r, ::r]
+    ok = ndimage.uniform_filter(bon.astype('f4'), size=r, mode='nearest')[::r, ::r] > 0.999
+    n, m = (NZ - 1) * kf + 1, (NX - 1) * kf + 1
+    h0 = np.fromfile(os.path.join(RELEVE, 'relief.f32'), '<f4').reshape(NZ, NX)
+    fz, fx = np.arange(n) / kf, np.arange(m) / kf
+    i = np.minimum(fz.astype(int), NZ - 2)
+    j = np.minimum(fx.astype(int), NX - 2)
+    v = (fz - i)[:, None].astype('f4')
+    u = (fx - j)[None, :].astype('f4')
+    c00, c01, c10, c11 = h0[np.ix_(i, j)], h0[np.ix_(i, j + 1)], h0[np.ix_(i + 1, j)], h0[np.ix_(i + 1, j + 1)]
+    tri = np.where(u + v <= 1.0, c00 + (c01 - c00) * u + (c10 - c00) * v, c11 + (c10 - c11) * (1 - u) + (c01 - c11) * (1 - v))
+    libre = ok.copy()
+    libre[0, :] = libre[-1, :] = False
+    libre[:, 0] = libre[:, -1] = False
+    t = np.clip(ndimage.distance_transform_edt(libre, sampling=(PZ * r, PX * r)) / 100.0, 0, 1)
+    e = np.where(ok, moy - tri, 0.0) * t * t * (3 - 2 * t)
+    q = (np.round(e * 20) / 20).astype('<f2')
+    z_ = zlib.compress(q.tobytes(), 9)
+    os.makedirs(os.path.dirname(sortie), exist_ok=True)
+    with open(sortie + '.tmp', 'wb') as f:
+        f.write(z_)
+    os.replace(sortie + '.tmp', sortie)
+    print('relief à 5 m : %d × %d nœuds, %.2f Mo ; écart au relief à 25 m : moyen %.2f m, extrêmes %.1f / %.1f m'
+          % (n, m, len(z_) / 1e6, float(e.mean()), float(e.min()), float(e.max())))
+
+
+if __name__ == '__main__':
+    if len(sys.argv) < 4:
+        print(__doc__)
+        sys.exit(2)
+    regler(sys.argv[1])
+    quoi, dossier = sys.argv[2], sys.argv[3]
+    os.makedirs(dossier, exist_ok=True)
+    if quoi in ('telecharger', 'tout'):
+        for c in (sys.argv[4:] if quoi == 'telecharger' else []) or list(COUCHES):
+            telecharger(dossier, c)
+    if quoi in ('lambert', 'tout'):
+        mnt_lambert(dossier)
+    if quoi in ('relief', 'tout'):
+        carreler_altitudes(dossier, os.path.join(dossier, 'relief.pnhd'))
+    if quoi in ('relief_fin', 'tout'):
+        relief_fin(dossier, os.path.join(RELEVE, 'moteur', 'relief_fin.bin'))
+    if quoi in ('arbres', 'tout'):
+        arbres(dossier, os.path.join(dossier, 'arbres.pnhd'))
+    if quoi in ('batiments', 'tout'):
+        batiments(dossier)
+        nettoyer_arbres(dossier)
+    print(json.dumps({'ni': NI, 'nj': NJ}))

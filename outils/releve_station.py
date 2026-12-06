@@ -420,6 +420,7 @@ def main() -> int:
     station = {"format": 1, "id": a.id, "nom": {"fr": texte(a.nom), "en": texte(a.nom_en or a.nom)}, "pays": a.pays.upper(),
                "version": a.version, "origine": {"lat": round(repere.lat, 7), "lon": round(repere.lon, 7)},
                "fuseau": a.fuseau, "ouverture": 540, "fermeture": 990, "credits": credits}
+    (dossier / "relief.grille").write_text(json.dumps({"noeuds": n, "x0": x0, "z0": z0, "pas": a.pas}), encoding="utf-8")
     (dossier / "station.json").write_text(json.dumps(station, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps({"station": a.id, "relief": {"source": source, "noeuds": n, "pas": a.pas, "mini": round(float(relief.min()), 1),
                                                   "maxi": round(float(relief.max()), 1), "trous_combles": int(trous.sum())},
