@@ -762,7 +762,8 @@ func _quai_tph(lg: Telepherique, aval: bool, n_c: Array) -> void:
 ## Longueur de quai derrière la cabine à quai, de son centre au fond de la gare (plans de TphGrandeMotte.plan_quai et
 ## Telepherique._plan_quai_fornet) : la file d'attente et ceux qui sortent n'en dépassent pas.
 func _long_quai_tph(lg: Telepherique, aval: bool) -> float:
-	if String(lg.name) == "tph_grande_motte":
+	# (gare du bâtiment existant, reconnue par ses données — pas par la clé de la ligne, que le moteur ne connaît pas)
+	if lg.gare_aval_existante:
 		# aval : façade du bâtiment à 6 m du centre de la cabine ; amont : bout du quai à 6,8 m
 		return 5.6 if aval else 6.4
 	return Telepherique.D_QUAI + 1.6
