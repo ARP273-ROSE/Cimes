@@ -1,0 +1,43 @@
+[Perf] cran 0/7 — tout (profil de départ) ; MSAA ×4 ; rendu 100 %
+[Perf] machine : AMD Ryzen 9 5900X 12-Core Processor, 24 cœurs, 68.6 Go — NVIDIA GeForce RTX 5070 Ti (dedie) — forward_plus / vulkan — écran 3840x2160 @ 60 Hz → mode auto
+[Gel3D] image de 1.5 s, finie à 07:56:04 — pipelines compilés : maillage 0, surface 139, dessin 0, spécialisation 52 ; scripts 1525 ms, physique 190 ms, préparation du rendu 4 ms
+[Perf] remontées : détail 1/2 (saccades, fil principal)
+[Perf] remontées : détail 2/2 (saccades, fil principal)
+[Perf] remontées : détail 1/2 (marge)
+[Perf] remontées : détail 0/2 (marge)
+[Relevé] enregistrement 60 s…
+[Relevé] Relevé de fluidité — AMD Ryzen 9 5900X 12-Core Processor, 24 cœurs, 68.6 Go — NVIDIA GeForce RTX 5070 Ti (dedie) — forward_plus / vulkan — écran 3840x2160 @ 60 Hz → mode auto — 3600 images en 60.0 s
+[Relevé] cran 0/7 — tout
+[Relevé] décor : relief fin oui, pas de 5 m ; pack HD non ; repli du relief fin 0/3 ; rendu 3D 100 % ; écran très défini : résolution avant les effets
+[Relevé] noyau C++ des remontées : oui
+[Relevé]   image      moy  16.67 · médiane  16.53 · p95  19.03 · p99  19.64 · max   20.8 ms
+[Relevé]   principal  moy   4.71 · médiane   4.39 · p95   6.42 · p99   6.91 · max    8.2 ms
+[Relevé]   rendu      moy   1.23 · médiane   1.21 · p95   1.47 · p99   1.60 · max    1.9 ms
+[Relevé]   gpu        moy   1.40 · médiane   1.41 · p95   1.42 · p99   1.43 · max    1.5 ms
+[Relevé]   appels de dessin : médiane 1736 · max 1737 ; objets : médiane 2069 · max 2070
+[Relevé]   moteur : physique 0.18 ms par image · objets physiques actifs 1, paires 2 · sons qui jouent 3.9 (sur 49) · nœuds 75034
+[Relevé]   par système (ms par image, fil principal) :
+[Relevé]     skieurs_pistes               1.58
+[Relevé]     ligne_remontee               1.54
+[Relevé]     main                         0.43
+[Relevé]     cabin                        0.19
+[Relevé]     skieur_joueur                0.19
+[Relevé]     sons_remontees               0.10
+[Relevé]     remontees_domaine            0.07
+[Relevé]     (reste)                     12.45   (physique, rendu, moteur : image moyenne − scripts)
+[Relevé] fichiers : <dossier>/AppData/Roaming/Godot/app_userdata/Cimes/releve_perf_20261206_075851.csv
+[Relevé] envoi au NAS : fait (200)
+[Perf] fenêtre en arrière-plan (20 i/s)
+[Perf] fenêtre au premier plan
+[Perf] fenêtre en arrière-plan (20 i/s)
+[Perf] fenêtre au premier plan
+[Perf] fenêtre en arrière-plan (20 i/s)
+[Perf] fenêtre au premier plan
+[Perf] fenêtre en arrière-plan (20 i/s)
+[Perf] fenêtre au premier plan
+[Perf] fenêtre en arrière-plan (20 i/s)
+[Perf] fenêtre au premier plan
+[Perf] fenêtre en arrière-plan (20 i/s)
+[Perf] fenêtre au premier plan
+[Perf] fenêtre en arrière-plan (20 i/s)
+[Perf] fenêtre au premier plan
