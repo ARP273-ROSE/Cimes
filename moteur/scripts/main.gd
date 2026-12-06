@@ -1294,6 +1294,10 @@ func aller_a_remontee(lg: LigneRemontee) -> void:
 	# (téléski : plus à l'écart de la trace, sinon la perche suivante
 	# l'emmène aussitôt déposé)
 	var ecart: float = 7.0 if lg.teleski() else 3.5
+	# (télésiège : à 3,50 m du bord du siège et non du câble — au Bollin les sièges frôlaient la caméra, essai à
+	# l'écran du 05/12/2026 ; 0,55 m par place)
+	if lg.famille.begins_with("siege"):
+		ecart += 0.275 * float(VehiculeRemontee.DESCRIPTIONS.get(lg.famille, ["", 6, ""])[1])
 	var p: Vector3 = xf * Vector3(cote * (lg.voie * 0.5 + ecart), 0.0, 6.0)
 	if lg.teleski():
 		# téléski : au bout du couloir de départ, derrière le tapis (à côté de
