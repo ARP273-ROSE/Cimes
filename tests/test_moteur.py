@@ -78,3 +78,18 @@ def test_sans_station_ni_fichier(tmp_path):
     assert code == 3 and bilan["erreur"] == "AUCUNE_STATION"
     code, bilan = banc(tmp_path / "absent.cimes")
     assert code == 3 and bilan["erreur"] == "ERREUR_ES"
+
+
+def test_meteo_selon_l_altitude_et_piques_du_temps():
+    """La température suit l'altitude, le ressenti suit l'air qui passe, les piques du temps sont complètes."""
+    import shutil
+    import subprocess
+    from pathlib import Path
+    godot = shutil.which("godot") or shutil.which("godot4")
+    if godot is None:
+        import pytest
+        pytest.skip("godot absent")
+    moteur = Path(__file__).resolve().parent.parent / "moteur"
+    fait = subprocess.run([godot, "--headless", "--path", str(moteur), "-s", "res://cimes/banc_meteo.gd"],
+                          capture_output=True, text=True, timeout=300)
+    assert "BANC_METEO OK" in fait.stdout, fait.stdout[-1500:]
