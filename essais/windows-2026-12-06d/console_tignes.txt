@@ -1,0 +1,138 @@
+[0.1s] veille branchée
+[2.2s] --- navigation http://127.0.0.1:8766/index.html ---
+[2.2s] --- page chargée (load) ---
+[2.7s] log: Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+[3.3s] log: OpenGL API OpenGL ES 3.0 (WebGL 2.0 (OpenGL ES 3.0 Chromium)) - Compatibility - Using Device: WebKit - WebKit WebGL
+[3.5s] log: Build configuration: Emscripten 4.0.20, single-threaded, no GDExtension support.
+[6.1s] log: CIMES_PORTE {"cuite":true,"lignes":67,"moteur_3d":true,"ok":true,"signe":true,"station":"tignes-val-disere"}
+[6.1s] log: [PerceNeige3D] Préréglage rendu : low
+[6.1s] log: [PerceNeige3D] Build starting…
+[6.1s] error: warning: unsupported syscall: __syscall_prlimit64
+[6.1s] error: [Perf] cran 4/6 — rendu 75 % (profil de départ) ; MSAA ×2 ; rendu 75 %
+[6.1s] error: [Perf] machine : processeur ?, 2 cœurs, mémoire ? — WebKit WebGL (inconnu) — gl_compatibility / opengl3 — écran 3840x2160 @ 60 Hz → mode auto
+[6.5s] log: [Tunnel] 1172 rings, p0=(0.0, 2111.0, 0.0), p10=(5.293321, 2113.597, 29.41904), plast=(-567.1989, 3032.0, 3146.839)
+[7.1s] log: [Track] rails/dalle/câble construits (longueur=3515m)
+[7.2s] log: [Stations] Val Claret + Grande Motte construites
+[7.4s] log: [StationHalls] gare aval Val Claret (salle d'attente, cloison vitrée, façade 2018)
+[7.4s] log: [Relief] maille 50 m, orthophoto 2048 px, 58 tuiles, préparation par tranches
+[7.4s] log: [Relief] relief de la station : lancé en 19 ms
+[7.6s] log: [MachineRoom] deux roues d'entraînement ∅ 4160 mm, câble en huit, 3 moteurs CC construits
+[8.7s] log: [Cabin] maillages fixes fusionnés : 272 surfaces restantes, 19328 sommets partagés, soudure 147 ms
+[9.8s] log: [Cabin ghost] maillages fixes fusionnés : 272 surfaces restantes, 171991 sommets partagés, soudure 206 ms
+[9.8s] log: [Announcements] 66 fichiers MP3 chargés (langue=fr)
+[9.8s] log: [ExploitationLog] Pas de log existant — démarrage vide
+[9.9s] log: [Scenario] depart gare basse, rame 1, mode normal
+[9.9s] log: [PerceNeige3D] Ready.
+[19.7s] error: [Gel3D] image de 9.3 s, finie à 10:50:53 — pipelines compilés : maillage 0, surface 0, dessin 0, spécialisation 0 ; scripts 9296 ms, physique 482 ms, préparation du rendu 4 ms
+[21.2s] log: [Relief] maille 50 m : 3662 mailles redécoupées à 25 m autour des gares et sous les lignes (2768 points de ligne), 123 ms
+[21.7s] error: [Perf] cran 5/6 — rendu 70 %, sans halo (saccades, carte graphique) ; MSAA ×2 ; rendu 70 % — 26 i/s, à-coups 62.3 %, 1 % pires 186 ms — principal 11.0 / rendu 2.0 / GPU 0.0 ms → gpu
+[23.8s] log: [SortieSecours] galerie de 8 points, portail à 2665.7 m
+[23.9s] log: [TunnelPiste] tranchées de -10 à 71 m
+[23.9s] log: [TunnelPiste] rampe du TKD du 3000 : 2894.2 → 2936.3 m sur 58 m
+[23.9s] log: [TunnelPiste] accès à plat du TKD du 3000 : u -22..0, travers -19..2, sol 2936.32
+[23.9s] log: [TunnelPiste] 61 m, têtes à 0.0 et 60.9 m, sol 2936.4 → 2936.3 m
+[24.0s] log: [Relief] gares de plain-pied : 74 gares, 58 pièces (10 groupées)
+[26.3s] error: [Perf] cran 6/6 — 30 i/s, sans anti-crénelage (saccades, carte graphique) ; MSAA – ; rendu 70 % — 26 i/s, à-coups 100.0 %, 1 % pires 53 ms — principal 14.1 / rendu 2.1 / GPU 0.0 ms → gpu
+[48.3s] log: [Relief] pièces fines : 66, 5062 ms en tout, pire tranche 11.7 ms
+[48.7s] log: [Relief] traces damées des TKD : 7 maillages, 122 tronçons, 7911 sommets, 46 ms en tout, pire tranche 14.8 ms
+[48.7s] log: [Relief] prêt
+[49.7s] log: [Croisement] tsd4_pyramides à 155 m, tcd10_vallon_iseran à 123 m
+[49.7s] log: [Croisement] tcd10_toviere à 833 m, tsd6_paquis à 1129 m
+[49.9s] log: [Remontees] 67 lignes posées
+[49.9s] log: [Cuites] -1 matériaux préparés en 0.2 ms
+[50.1s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd4_lanches.web.cuit?v=dev
+[50.6s] log: [Courses] Face de Bellevarde — géant : 57 portes, 1020 m, 439 m de dénivelé ; Face de Bellevarde — slalom : 65 portes, 460 m, 202 m de dénivelé ; Oreiller-Killy — super-G : 42 portes, 2000 m, 598 m de dénivelé ; Oreiller-Killy — descente dames : 38 portes, 2864 m, 770 m de dénivelé
+[50.7s] log: [Domaine] 10818 jalons, 1669 panneaux, 101 fantômes
+[50.9s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_bollin.web.cuit?v=dev
+[52.1s] log: [Relief] fenêtre à 25 m autour de (6, 36) : 879 mailles de 50 m redécoupées, 2 tuiles refaites en 26 images (pire 3.5 ms), 396688 triangles dans le bloc
+[52.2s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_tichot.web.cuit?v=dev
+[52.5s] log: [Collisions] 276694 triangles de décor, 3735 ms
+[52.6s] log: [Skieur] décor prêt en 3762 ms
+[52.6s] log: [View] skieur
+[52.6s] log: [Skieur] entrée : 1 ms de script
+[52.7s] log: [Nuit] préchauffe des nuanceurs de nuit : 13 pièces
+[55.5s] error: [Gel3D] image de 2.9 s, finie à 10:51:29 — pipelines compilés : maillage 0, surface 0, dessin 0, spécialisation 0 ; scripts 684 ms, physique 1 ms, préparation du rendu 0 ms
+[67.5s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_tufs.web.cuit?v=dev
+[67.5s] error: [Gel3D] image de 12.0 s, finie à 10:51:41 — pipelines compilés : maillage 0, surface 0, dessin 0, spécialisation 0 ; scripts 11991 ms, physique 1 ms, préparation du rendu 1 ms
+[68.0s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_fresse.web.cuit?v=dev
+[70.2s] log: [Horizon] 305 × 305, mont Blanc et horizon jusqu'à 86 km
+[74.1s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_bollin.pyl1.web.cuit?v=dev
+[74.9s] log: [Câbles] tsd4_lanches P22 montee : S → C (+1.3°)
+[74.9s] log: [Câbles] tsd4_lanches P22 descente : S → C (+2.0°)
+[74.9s] log: [Câbles] tsd4_lanches P27 montee : S → C (+7.9°)
+[74.9s] log: [Câbles] tsd4_lanches P27 descente : S → C (+7.9°)
+[82.6s] error: [Gel3D] image de 1.0 s, finie à 10:51:56 — pipelines compilés : maillage 0, surface 0, dessin 0, spécialisation 0 ; scripts 84 ms, physique 0 ms, préparation du rendu 0 ms
+[84.2s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd4_lanches.pyl1.web.cuit?v=dev
+[89.7s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_tichot.pyl1.web.cuit?v=dev
+[95.5s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_tufs.pyl1.web.cuit?v=dev
+[103.7s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_fresse.pyl1.web.cuit?v=dev
+[155.5s] error: [Gel3D] image de 4.1 s, finie à 10:53:09 — pipelines compilés : maillage 0, surface 0, dessin 0, spécialisation 0 ; scripts 54 ms, physique 0 ms, préparation du rendu 0 ms
+[155.6s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/musique/gare_basse.mp3
+[172.7s] error: [Gel3D] image de 1.3 s, finie à 10:53:26 — pipelines compilés : maillage 0, surface 0, dessin 0, spécialisation 0 ; scripts 60 ms, physique 0 ms, préparation du rendu 1 ms
+===== F5 (10:54:06) =====
+[213.0s] --- navigation http://127.0.0.1:8766/index.html ---
+[213.2s] --- page chargée (load) ---
+[213.6s] log: Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+[214.1s] log: OpenGL API OpenGL ES 3.0 (WebGL 2.0 (OpenGL ES 3.0 Chromium)) - Compatibility - Using Device: WebKit - WebKit WebGL
+[214.1s] log: Build configuration: Emscripten 4.0.20, single-threaded, no GDExtension support.
+[216.5s] log: CIMES_PORTE {"cuite":true,"lignes":67,"moteur_3d":true,"ok":true,"signe":true,"station":"tignes-val-disere"}
+[216.5s] log: [PerceNeige3D] Préréglage rendu : low
+[216.5s] log: [PerceNeige3D] Build starting…
+[216.5s] error: warning: unsupported syscall: __syscall_prlimit64
+[216.5s] error: [Perf] cran 4/6 — rendu 75 % (profil de départ) ; MSAA ×2 ; rendu 75 %
+[216.5s] error: [Perf] machine : processeur ?, 2 cœurs, mémoire ? — WebKit WebGL (inconnu) — gl_compatibility / opengl3 — écran 3840x2160 @ 60 Hz → mode auto
+[216.6s] log: [Tunnel] 1172 rings, p0=(0.0, 2111.0, 0.0), p10=(5.293321, 2113.597, 29.41904), plast=(-567.1989, 3032.0, 3146.839)
+[217.2s] log: [Track] rails/dalle/câble construits (longueur=3515m)
+[217.2s] log: [Stations] Val Claret + Grande Motte construites
+[217.4s] log: [StationHalls] gare aval Val Claret (salle d'attente, cloison vitrée, façade 2018)
+[217.4s] log: [Relief] maille 50 m, orthophoto 2048 px, 58 tuiles, préparation par tranches
+[217.4s] log: [Relief] relief de la station : lancé en 13 ms
+[217.5s] log: [MachineRoom] deux roues d'entraînement ∅ 4160 mm, câble en huit, 3 moteurs CC construits
+[218.5s] log: [Cabin] maillages fixes fusionnés : 272 surfaces restantes, 19328 sommets partagés, soudure 137 ms
+[219.4s] log: [Cabin ghost] maillages fixes fusionnés : 272 surfaces restantes, 171991 sommets partagés, soudure 191 ms
+[219.5s] log: [Announcements] 66 fichiers MP3 chargés (langue=fr)
+[219.5s] log: [ExploitationLog] Pas de log existant — démarrage vide
+[219.5s] log: [Scenario] depart gare basse, rame 1, mode normal
+[219.5s] log: [PerceNeige3D] Ready.
+[227.9s] error: [Gel3D] image de 7.9 s, finie à 10:54:22 — pipelines compilés : maillage 0, surface 0, dessin 0, spécialisation 0 ; scripts 7917 ms, physique 418 ms, préparation du rendu 3 ms
+[229.4s] log: [Relief] maille 50 m : 3662 mailles redécoupées à 25 m autour des gares et sous les lignes (2768 points de ligne), 118 ms
+[229.9s] error: [Perf] cran 5/6 — rendu 70 %, sans halo (saccades, carte graphique) ; MSAA ×2 ; rendu 70 % — 26 i/s, à-coups 61.5 %, 1 % pires 178 ms — principal 10.7 / rendu 2.3 / GPU 0.0 ms → gpu
+[231.9s] log: [SortieSecours] galerie de 8 points, portail à 2665.7 m
+[232.0s] log: [TunnelPiste] tranchées de -10 à 71 m
+[232.0s] log: [TunnelPiste] rampe du TKD du 3000 : 2894.2 → 2936.3 m sur 58 m
+[232.0s] log: [TunnelPiste] accès à plat du TKD du 3000 : u -22..0, travers -19..2, sol 2936.32
+[232.0s] log: [TunnelPiste] 61 m, têtes à 0.0 et 60.9 m, sol 2936.4 → 2936.3 m
+[232.0s] log: [Relief] gares de plain-pied : 74 gares, 58 pièces (10 groupées)
+[234.4s] error: [Perf] cran 6/6 — 30 i/s, sans anti-crénelage (saccades, carte graphique) ; MSAA – ; rendu 70 % — 26 i/s, à-coups 100.0 %, 1 % pires 44 ms — principal 13.6 / rendu 1.9 / GPU 0.0 ms → gpu
+[256.4s] log: [Relief] pièces fines : 66, 5050 ms en tout, pire tranche 13.1 ms
+[256.7s] log: [Relief] traces damées des TKD : 7 maillages, 122 tronçons, 7911 sommets, 42 ms en tout, pire tranche 13.7 ms
+[256.8s] log: [Relief] prêt
+[257.7s] log: [Croisement] tsd4_pyramides à 155 m, tcd10_vallon_iseran à 123 m
+[257.7s] log: [Croisement] tcd10_toviere à 833 m, tsd6_paquis à 1129 m
+[257.9s] log: [Remontees] 67 lignes posées
+[257.9s] log: [Cuites] -1 matériaux préparés en 0.2 ms
+[258.1s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd4_lanches.web.cuit?v=dev
+[258.6s] log: [Courses] Face de Bellevarde — géant : 57 portes, 1020 m, 439 m de dénivelé ; Face de Bellevarde — slalom : 65 portes, 460 m, 202 m de dénivelé ; Oreiller-Killy — super-G : 42 portes, 2000 m, 598 m de dénivelé ; Oreiller-Killy — descente dames : 38 portes, 2864 m, 770 m de dénivelé
+[258.7s] log: [Domaine] 10818 jalons, 1669 panneaux, 101 fantômes
+[259.0s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_bollin.web.cuit?v=dev
+[259.4s] log: [Relief] fenêtre à 25 m autour de (6, 36) : 879 mailles de 50 m redécoupées, 2 tuiles refaites en 25 images (pire 3.3 ms), 396688 triangles dans le bloc
+[260.3s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_tichot.web.cuit?v=dev
+[260.6s] log: [Collisions] 276694 triangles de décor, 3717 ms
+[260.6s] log: [Skieur] décor prêt en 3740 ms
+[260.6s] log: [View] skieur
+[260.6s] log: [Skieur] entrée : 1 ms de script
+[260.7s] log: [Nuit] préchauffe des nuanceurs de nuit : 13 pièces
+[263.5s] error: [Gel3D] image de 2.9 s, finie à 10:54:57 — pipelines compilés : maillage 0, surface 0, dessin 0, spécialisation 0 ; scripts 812 ms, physique 0 ms, préparation du rendu 0 ms
+[273.3s] error: [Gel3D] image de 9.7 s, finie à 10:55:07 — pipelines compilés : maillage 0, surface 0, dessin 0, spécialisation 0 ; scripts 9718 ms, physique 0 ms, préparation du rendu 1 ms
+[273.3s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_tufs.web.cuit?v=dev
+[273.7s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_fresse.web.cuit?v=dev
+[275.9s] log: [Horizon] 305 × 305, mont Blanc et horizon jusqu'à 86 km
+[280.0s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_bollin.pyl1.web.cuit?v=dev
+[280.7s] log: [Câbles] tsd4_lanches P22 montee : S → C (+1.3°)
+[280.7s] log: [Câbles] tsd4_lanches P22 descente : S → C (+2.0°)
+[280.7s] log: [Câbles] tsd4_lanches P27 montee : S → C (+7.9°)
+[280.7s] log: [Câbles] tsd4_lanches P27 descente : S → C (+7.9°)
+[290.0s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd4_lanches.pyl1.web.cuit?v=dev
+[295.4s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_tichot.pyl1.web.cuit?v=dev
+[300.9s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_tufs.pyl1.web.cuit?v=dev
+[309.5s] log-error [network]: Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8766/cuites/tsd6_fresse.pyl1.web.cuit?v=dev
