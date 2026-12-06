@@ -133,7 +133,7 @@ static func url_par_defaut() -> String:
 		if a.begins_with("--reseau="):
 			return a.trim_prefix("--reseau=")
 	var cfg := ConfigFile.new()
-	if cfg.load("user://reseau.cfg") == OK and String(cfg.get_value("reseau", "url", "")) != "":
+	if cfg.load("user://reseau.cfg") == OK and Serveurs.admise(String(cfg.get_value("reseau", "url", ""))):
 		return String(cfg.get_value("reseau", "url", ""))
 	if OS.has_feature("web"):
 		var u: Variant = JavaScriptBridge.eval(
