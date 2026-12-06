@@ -65,6 +65,19 @@
 - Limite connue : entre le dépôt d'un fichier et sa lecture, un programme tournant sous le même
   compte pourrait le modifier ; ce compte peut déjà tout sur l'installation.
 
+## Serveurs joints par le jeu
+
+- Aucune adresse de serveur n'est écrite dans le moteur, sauf le service public de météo (sans compte ni clé).
+  Le relais du jeu à plusieurs et le point de collecte des relevés de fluidité viennent d'un fichier
+  `serveurs.cfg` posé à côté de l'exécutable par celui qui distribue le jeu (ou `--serveurs=CHEMIN`) :
+  section `[serveurs]`, clés `relais` et `collecte`.
+- Seules les liaisons chiffrées sont admises (`wss://`, `https://`), sans identifiants dans l'adresse ;
+  exception : la machine elle-même (bancs). Adresse refusée ou fichier absent : la fonction est coupée —
+  pas de relais proposé, les relevés restent sur la machine.
+- Contrôlé par `tests/test_serveurs.py` (aucun nom d'hôte dans `moteur/scripts/`, tri des adresses).
+- Le relais (`reseau/relais/`) valide chaque message contre un schéma strict et borne tailles et débits ;
+  son image tourne sans droits ni volume.
+
 ## Clés
 
 - Clé publique des paquets : `cles_paquets.json`. Clé privée : hors dépôt, droits 0600, à

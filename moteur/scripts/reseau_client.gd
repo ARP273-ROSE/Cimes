@@ -125,11 +125,9 @@ func _init() -> void:
 	set_process(false)
 
 
-const RELAIS_PUBLIC: String = "wss://funiculaire.giff.re/reseau"
-
-
 ## Adresse du relais : réglage (user://reseau.cfg, ou --reseau=URL), sinon, dans le navigateur, /reseau de
-## l'origine de la page (wss:// en https).
+## l'origine de la page (wss:// en https), sinon celle du fichier de réglages des serveurs (Serveurs) — aucune
+## adresse n'est écrite dans le code.
 static func url_par_defaut() -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--reseau="):
@@ -145,7 +143,7 @@ static func url_par_defaut() -> String:
 		return ""
 	# appli PC : le relais public de la PWA (retour d'utilisateur du 21/11/2026 : champ vide, le frère « a rejoint »
 	# sans jamais atteindre le relais — et il ne pouvait de toute façon rien y taper)
-	return RELAIS_PUBLIC
+	return Serveurs.adresse("relais")
 
 
 func charger_reglages() -> void:
