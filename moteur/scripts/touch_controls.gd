@@ -447,6 +447,15 @@ func set_mode_skieur(on: bool) -> void:
 	for c in [_col_gauche, _col_droite]:
 		if c != null:
 			(c as Control).visible = not on
+	# (toute la rangée de conduite du funiculaire s'efface aussi : à ski il ne reste que MODE SKIEUR, pour revenir
+	# au pupitre — elle restait affichée par-dessus le domaine, essai de la page web du 06/12/2026)
+	if _top != null:
+		for b in _top.get_children():
+			if b is Control and b != _b_skieur:
+				(b as Control).visible = not on
+	for b2 in [_b_fault, _b_mode]:
+		if b2 != null:
+			(b2 as Control).visible = not on
 	if _b_skieur != null:
 		_b_skieur.set_pressed_no_signal(on)
 	if on and _announce_menu != null:
