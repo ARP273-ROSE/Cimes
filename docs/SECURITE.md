@@ -65,6 +65,18 @@
 - Limite connue : entre le dépôt d'un fichier et sa lecture, un programme tournant sous le même
   compte pourrait le modifier ; ce compte peut déjà tout sur l'installation.
 
+## Page web
+
+Un navigateur ne charge pas la liaison native qui vérifie la signature d'une station. La vérification se fait donc
+**avant**, au moment de fabriquer la page (`outils/exporter_web.sh`) : la station est ouverte par la porte ordinaire,
+signature comprise, puis ses fichiers sont rangés dans un seul fichier avec l'empreinte SHA-256 de chacun. Dans le
+navigateur, la porte recontrôle chaque empreinte, les tailles et le format avant de remettre quoi que ce soit au moteur.
+
+Ce que cela garantit : la page ne porte qu'une station authentique au moment de sa fabrication, et un fichier abîmé en
+route est refusé. Ce que cela ne garantit pas : celui qui sert la page peut y mettre ce qu'il veut, comme pour toute
+page web ; la confiance repose alors sur l'adresse d'où elle vient. Une page ne lit aucune autre station que la sienne.
+Sur un ordinateur, ce chemin n'existe que pour les essais depuis les sources ; un jeu exporté n'ouvre qu'un paquet signé.
+
 ## Serveurs joints par le jeu
 
 - Aucune adresse de serveur n'est écrite dans le moteur, sauf le service public de météo (sans compte ni clé).

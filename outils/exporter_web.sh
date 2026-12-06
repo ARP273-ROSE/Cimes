@@ -1,0 +1,56 @@
+#!/bin/sh
+# Page web du jeu (essai) : une station, cuite dans la page.
+#   outils/exporter_web.sh stations/demo.cimes [dossier de sortie, défaut build/web]
+# La station est d'abord ouverte et authentifiée avec la liaison native (cimes/cuire_web.gd) : une station non signée
+# est refusée. La page ne porte ni la liaison ni le module de calcul (le navigateur ne les charge pas) : la porte y
+# recontrôle l'empreinte de chaque fichier, et le moteur calcule avec ses scripts.
+# L'export se fait dans une copie du moteur (target/moteur_web) : rien n'est retiré du dossier de travail.
+set -eu
+ici=$(cd "$(dirname "$0")/.." && pwd)
+station=$(realpath "${1:?paquet de station (.cimes)}")
+sortie=${2:-$ici/build/web}
+copie=$ici/target/moteur_web
+mkdir -p "$copie" "$sortie"
+sortie=$(realpath "$sortie")
+godot --headless --path "$ici/moteur" -s res://cimes/cuire_web.gd -- --station="$station" \
+    --sortie="$copie.station.cuit" 2>&1 | grep -E "^CUIRE_WEB" || { echo "station refusée" >&2; exit 3; }
+python3 - "$ici/moteur" "$copie" <<'PY'
+import shutil, sys
+src, dst = sys.argv[1], sys.argv[2]
+shutil.rmtree(dst, ignore_errors=True)
+def hors(dossier, noms):
+    rel = dossier[len(src):].strip('/')
+    return [n for n in noms if n.endswith(('.gdextension', '.gdextension.uid')) or n == 'station_web.cuit'
+            or (rel == '' and n == 'bin') or (rel == 'data' and n == 'station') or (rel == '.godot' and n == 'exported')]
+shutil.copytree(src, dst, ignore=hors, symlinks=True)
+PY
+mv "$copie.station.cuit" "$copie/station_web.cuit"
+rm -f "$copie/.godot/extension_list.cfg"
+python3 - "$copie/export_presets.cfg" "$sortie/index.html" <<'PY'
+import re, sys
+p, sortie = sys.argv[1], sys.argv[2]
+s = open(p, newline='').read()
+a = s.index('name="Web"'); b = s.index('[preset.3]')
+bloc = s[a:b]
+inc = re.search(r'include_filter="([^"]*)"', bloc).group(1).split(',')
+inc = [x for x in inc if not x.startswith('data/station/')] + ['station_web.cuit']
+bloc = re.sub(r'include_filter="[^"]*"', 'include_filter="%s"' % ','.join(inc), bloc)
+exc = re.search(r'exclude_filter="([^"]*)"', bloc).group(1).split(',')
+exc = [x for x in exc if not x.startswith('data/station/')] + ['data/station/*', 'bench_*', 'cimes/banc_*']
+bloc = re.sub(r'exclude_filter="[^"]*"', 'exclude_filter="%s"' % ','.join(exc), bloc)
+bloc = re.sub(r'export_path="[^"]*"', 'export_path="%s"' % sortie, bloc)
+bloc = bloc.replace('variant/extensions_support=true', 'variant/extensions_support=false')
+open(p, 'w', newline='').write(s[:a] + bloc + s[b:])
+PY
+godot --headless --path "$copie" --import >/dev/null 2>&1 || true
+godot --headless --path "$copie" --export-release "Web" 2>&1 | grep -E "ERROR|error" | grep -viE "fontconfig|system_font" | head -5 || true
+test -f "$sortie/index.wasm" || { echo "export web échoué" >&2; exit 1; }
+# (pas de ligne de commande dans un navigateur : les réglages de lancement sont inscrits dans la page)
+python3 - "$sortie/index.html" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+assert s.count('"args":[]') == 1, "réglages de lancement introuvables dans la page"
+open(p, 'w').write(s.replace('"args":[]', '"args":["--","--depart=domaine","--langue=fr","--heure-jeu=2026-02-15T11:00"]'))
+PY
+du -sh "$sortie" | cut -f1

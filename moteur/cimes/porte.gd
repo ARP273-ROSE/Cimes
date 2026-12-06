@@ -50,6 +50,16 @@ func _ouvrir() -> String:
 		elif mot == "--dev":
 			developpement = true
 	var exporte: bool = OS.has_feature("template")
+	# Page web : pas de liaison native dans le navigateur. La station y arrive « cuite » dans la page par
+	# cimes/cuire_web.gd, qui l'a ouverte et authentifiée avec la liaison au moment de fabriquer la page ; ici on
+	# recontrôle l'empreinte de chaque fichier. Hors du web, ce chemin ne sert qu'aux essais (--station-cuite=),
+	# jamais dans un jeu exporté : sur un ordinateur, seule une station signée ouvre le jeu.
+	if OS.has_feature("web"):
+		return _ouvrir_cuite(STATION_CUITE)
+	if not exporte:
+		for mot in OS.get_cmdline_user_args():
+			if mot.begins_with("--station-cuite="):
+				return _ouvrir_cuite(mot.trim_prefix("--station-cuite="))
 	if not ClassDB.class_exists(&"CimesStation"):
 		return "extension" if exporte or not chemin.is_empty() else ""
 	var memoire: int = int(OS.get_memory_info().get("physical", 0)) / 1048576
@@ -130,6 +140,87 @@ func _ouvrir() -> String:
 	if not deduites.is_empty():
 		_verdict["donnees_3d_deduites"] = true
 		_verdict["lignes_3d"] = lignes_deduites
+	return ""
+
+
+# --- station cuite pour le web ------------------------------------------------------------------------------------
+## Fichier : « CIMW », version (u32), longueur du sommaire (u32), sommaire JSON {station, signe, lignes, deduites,
+## lignes_3d, fichiers: [{nom, taille, sha256}]}, puis les fichiers bout à bout dans l'ordre du sommaire.
+const STATION_CUITE: String = "res://station_web.cuit"
+const MAGIE_CUITE: String = "CIMW"
+const VERSION_CUITE: int = 1
+const SOMMAIRE_MAX: int = 256 * 1024
+const FICHIERS_MAX: int = 256
+
+
+func _ouvrir_cuite(chemin: String) -> String:
+	var f: FileAccess = FileAccess.open(chemin, FileAccess.READ)
+	if f == null:
+		return "station_cuite_absente"
+	var total: int = f.get_length()
+	if total < 12 or f.get_buffer(4).get_string_from_ascii() != MAGIE_CUITE or f.get_32() != VERSION_CUITE:
+		return "station_cuite_format"
+	var n_sommaire: int = f.get_32()
+	if n_sommaire <= 0 or n_sommaire > SOMMAIRE_MAX or 12 + n_sommaire > total:
+		return "station_cuite_format"
+	var sommaire: Variant = JSON.parse_string(f.get_buffer(n_sommaire).get_string_from_utf8())
+	if not (sommaire is Dictionary) or not ((sommaire as Dictionary).get("fichiers") is Array) \
+			or ((sommaire as Dictionary)["fichiers"] as Array).size() > FICHIERS_MAX:
+		return "station_cuite_format"
+	# (une station cuite sans signature ne vient que d'un essai : jamais admise dans une page)
+	if not bool((sommaire as Dictionary).get("signe", false)) and (OS.has_feature("web") or not "--dev" in OS.get_cmdline_user_args()):
+		return "non_signe"
+	for nom_lu in DonneesStation.lus_du_dossier:
+		if nom_lu != "domaine.json":
+			push_error("Cimes : %s lu avant l'ouverture de la station" % nom_lu)
+			return "ordre_chargement"
+	var dossier: String = _dossier_de_pose()
+	if dossier.is_empty():
+		return "es"
+	var fichiers: Dictionary = {}
+	var noms: PackedStringArray = PackedStringArray()
+	var reste: int = total - 12 - n_sommaire
+	for e in (sommaire as Dictionary)["fichiers"]:
+		if not (e is Dictionary) or not (e.get("nom") is String) or not (e.get("sha256") is String) \
+				or not (e.get("taille") is float or e.get("taille") is int):
+			return "station_cuite_format"
+		var nom: String = e["nom"]
+		var taille: int = int(e["taille"])
+		if not nom.is_valid_filename() or nom == TEMOIN or noms.has(nom) or taille < 0 or taille > reste:
+			return "station_cuite_format"
+		reste -= taille
+		var contenu: PackedByteArray = f.get_buffer(taille)
+		var h: HashingContext = HashingContext.new()
+		h.start(HashingContext.HASH_SHA256)
+		h.update(contenu)
+		if contenu.size() != taille or h.finish().hex_encode() != String(e["sha256"]):
+			return "empreinte"
+		var g: FileAccess = FileAccess.open(dossier.path_join(nom), FileAccess.WRITE)
+		if g == null or (taille > 0 and not g.store_buffer(contenu)):
+			return "es"
+		g.close()
+		noms.append(nom)
+		if taille <= MEMOIRE_MAX:
+			fichiers[nom] = contenu
+	if reste != 0:
+		return "station_cuite_format"
+	if not fichiers.has("domaine.json"):
+		return "donnees_moteur"
+	DonneesStation.vider()
+	if not DonneesStation.charger_texte((fichiers["domaine.json"] as PackedByteArray).get_string_from_utf8(), "station cuite"):
+		return "donnees_moteur"
+	ReliefDonnees.prendre()
+	ReliefLointainDonnees.prendre()
+	ReliefFin.caler()
+	for requis in ENTREES_3D:
+		if not noms.has(requis):
+			manques_3d.append(requis)
+	DonneesStation.dossier_pose = dossier
+	DonneesStation.noms_poses = noms
+	DonneesStation.fichiers = fichiers
+	_verdict = {"ok": true, "station": String((sommaire as Dictionary).get("station", "")), "cuite": true,
+			"signe": bool((sommaire as Dictionary).get("signe", false)), "lignes": int((sommaire as Dictionary).get("lignes", 0)),
+			"moteur_3d": manques_3d.is_empty()}
 	return ""
 
 

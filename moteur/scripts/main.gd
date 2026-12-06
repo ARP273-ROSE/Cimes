@@ -342,8 +342,10 @@ func _ready() -> void:
 		# aucun bouton) : boutons à l'écran qui émettent les mêmes actions
 		# que le clavier.
 		# (--tactile : rendus de contrôle de la disposition iPad)
-		if DisplayServer.is_touchscreen_available() or OS.has_feature("web") \
-				or OS.get_cmdline_user_args().has("--tactile"):
+		# (ce sont les commandes de conduite du funiculaire : sans objet dans une station qui n'en a pas, où les
+		# commandes du skieur suffisent — page web de la station de démonstration, 06/12/2026)
+		if avec_funiculaire and (DisplayServer.is_touchscreen_available() or OS.has_feature("web") \
+				or OS.get_cmdline_user_args().has("--tactile")):
 			var touch: TouchControls = TouchControls.new()
 			touch.name = "TouchControls"
 			touch.setup(self)   # accès direct AUTO/PANNE + reflet d'état

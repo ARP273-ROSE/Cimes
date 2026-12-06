@@ -144,3 +144,37 @@ def test_copie_posee_identique_a_la_source():
         assert (MOTEUR / "cimes" / script.name).read_bytes() == script.read_bytes(), script.name
     assert 'CimesPorte="*res://cimes/porte.gd"' in (MOTEUR / "project.godot").read_text(encoding="utf-8")
     assert (MOTEUR / "ORIGINE").read_text().startswith("commit ")
+
+
+def cuire(station, sortie, *options: str) -> int:
+    return subprocess.run([GODOT, "--headless", "--path", str(MOTEUR), "-s", "res://cimes/cuire_web.gd", "--",
+                           f"--station={station}", f"--sortie={sortie}", *options],
+                          capture_output=True, text=True, timeout=300).returncode
+
+
+def test_station_cuite_pour_le_web(demo, tmp_path):
+    """La station cuite pour la page web s'ouvre, et un seul bit changé la fait refuser."""
+    cuite = tmp_path / "demo.cuit"
+    assert cuire(demo, cuite) == 0
+    code, verdict = porte(f"--station-cuite={cuite}")
+    assert code == 0 and verdict == {"ok": True, "station": "demo", "cuite": True, "signe": True, "lignes": 12,
+                                     "moteur_3d": True}
+    octets = bytearray(cuite.read_bytes())
+    for place in (-100, 20):                      # un fichier, puis le sommaire
+        abime = bytearray(octets)
+        abime[place] ^= 0x01
+        cuite.write_bytes(abime)
+        code, verdict = porte(f"--station-cuite={cuite}")
+        assert code == 3 and verdict["ok"] is False
+    cuite.write_bytes(octets[:-1])                # tronquée
+    assert porte(f"--station-cuite={cuite}")[0] == 3
+    cuite.write_bytes(octets + b"x")              # octets en trop
+    assert porte(f"--station-cuite={cuite}")[0] == 3
+
+
+def test_station_falsifiee_jamais_cuite(demo, tmp_path):
+    octets = bytearray(demo.read_bytes())
+    octets[-9000] ^= 0x01
+    demo.write_bytes(octets)
+    cuite = tmp_path / "demo.cuit"
+    assert cuire(demo, cuite) == 3 and not cuite.exists()
