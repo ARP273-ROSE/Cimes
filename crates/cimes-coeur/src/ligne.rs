@@ -847,4 +847,30 @@ pub(crate) mod tests {
         assert!(Trace::construire(&Ligne { amont: [45.0, 6.0], ..ligne_essai() }, &o).is_err());
         assert!(Trace::construire(&Ligne { amont: [46.0, 6.0], ..ligne_essai() }, &o).is_err());
     }
+
+    #[test]
+    fn bruit_jamais_de_panique() {
+        // Le lecteur des lignes reçoit ici des octets abîmés SANS le contrôle d'empreinte du paquet (qui les
+        // arrête d'ordinaire avant lui) : il doit rendre une erreur ou des lignes valides, jamais tomber.
+        use crate::alea::Alea;
+        let bon = encoder(&[ligne_essai(), ligne_essai()]).unwrap();
+        let mut alea = Alea::nouveau(2027);
+        for _ in 0..200_000 {
+            let mut o = bon.clone();
+            for _ in 0..=alea.sous(4) {
+                let i = alea.sous(o.len());
+                o[i] = alea.suivant() as u8;
+            }
+            if alea.sous(5) == 0 {
+                o.truncate(alea.sous(o.len()));
+            }
+            if alea.sous(7) == 0 {
+                o.extend((0..alea.sous(40)).map(|_| alea.suivant() as u8));
+            }
+            if let Ok(lignes) = decoder(&o) {
+                // ce qui passe le lecteur se réécrit sans erreur
+                let _ = encoder(&lignes);
+            }
+        }
+    }
 }

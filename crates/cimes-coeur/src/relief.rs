@@ -473,4 +473,31 @@ mod tests {
         let (mini, maxi) = a.altitudes();
         assert!(maxi > mini);
     }
+
+    #[test]
+    fn bruit_jamais_de_panique() {
+        // Octets abîmés donnés au lecteur du relief sans le contrôle d'empreinte du paquet : erreur ou relief
+        // utilisable (une hauteur demandée ne tombe pas), jamais de panique.
+        use crate::alea::Alea;
+        let bon = Relief::synthetique(33, 17, 25.0, 7).unwrap().encoder();
+        let mut alea = Alea::nouveau(2028);
+        for _ in 0..200_000 {
+            let mut o = bon.clone();
+            for _ in 0..=alea.sous(4) {
+                let i = alea.sous(o.len());
+                o[i] = alea.suivant() as u8;
+            }
+            if alea.sous(5) == 0 {
+                o.truncate(alea.sous(o.len()));
+            }
+            if alea.sous(7) == 0 {
+                o.extend((0..alea.sous(40)).map(|_| alea.suivant() as u8));
+            }
+            if let Ok(r) = Relief::decoder(&o) {
+                let _ = r.hauteur(100.0, 50.0);
+                let _ = r.hauteur(-1e12, 1e12);
+                let _ = r.hauteurs(&[[0.0, 0.0], [f64::NAN, f64::INFINITY]]);
+            }
+        }
+    }
 }

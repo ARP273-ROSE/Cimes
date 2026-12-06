@@ -85,5 +85,7 @@
 
 ## Reste à faire
 
-Tests à données aléatoires guidées (`cargo fuzz`) sur les lecteurs ; rotation de clé ;
+Tests à données aléatoires **guidées par la couverture** (`cargo fuzz`) sur les lecteurs — en attendant, chaque
+lecteur (paquet, lignes, relief, descripteur) reçoit 200 000 entrées abîmées au hasard à chaque `cargo test`, sans le
+contrôle d'empreinte qui les arrête d'ordinaire : erreur ou donnée valide, jamais de panique ; rotation de clé ;
 signature des binaires Windows et macOS.

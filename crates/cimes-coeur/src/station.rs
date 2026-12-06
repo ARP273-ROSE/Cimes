@@ -256,4 +256,28 @@ pub(crate) mod tests {
         assert_eq!(Descripteur::lire(v.to_string().as_bytes()).unwrap_err().code(), "json");
         assert_eq!(Descripteur::lire(&vec![b' '; 70_000]).unwrap_err().code(), "limite");
     }
+
+    #[test]
+    fn bruit_jamais_de_panique() {
+        // Descripteur abîmé au hasard : refusé ou valide, jamais de panique.
+        use crate::alea::Alea;
+        let bon = serde_json::to_vec(&descripteur_essai()).unwrap();
+        let mut alea = Alea::nouveau(2029);
+        for _ in 0..200_000 {
+            let mut o = bon.clone();
+            for _ in 0..=alea.sous(4) {
+                let i = alea.sous(o.len());
+                o[i] = alea.suivant() as u8;
+            }
+            if alea.sous(5) == 0 {
+                o.truncate(alea.sous(o.len()));
+            }
+            if alea.sous(7) == 0 {
+                o.extend((0..alea.sous(40)).map(|_| alea.suivant() as u8));
+            }
+            if let Ok(d) = Descripteur::lire(&o) {
+                d.valider().unwrap();
+            }
+        }
+    }
 }
