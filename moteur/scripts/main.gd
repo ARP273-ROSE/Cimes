@@ -230,6 +230,29 @@ func _init() -> void:
 	funi.main = self
 
 
+## Taille de l'interface d'après la taille PHYSIQUE de l'écran, pour le jeu lancé seul sur un ordinateur : un bouton
+## de 64 unités de toile fait 12 mm, jamais plus (sur un grand écran 4K l'interface, étirée avec la fenêtre, était
+## énorme — essai à l'écran du 06/12/2026). Même règle que la fenêtre du simulateur d'origine, qui l'envoyait au
+## moteur ; ici le moteur la calcule lui-même. Rien sur le web ni piloté par une fenêtre (elle règle l'échelle).
+const UI_BOUTON_MM: float = 12.0
+
+static func facteur_interface(largeur_px: float, hauteur_px: float, dpi: float) -> float:
+	if dpi < 50.0 or dpi > 600.0:
+		return 1.0
+	var k: float = maxf(0.2, minf(largeur_px / 1600.0, hauteur_px / 900.0))
+	return clampf(UI_BOUTON_MM / (64.0 * k * 25.4 / dpi), 0.5, 1.0)
+
+
+func _regler_interface() -> void:
+	if client_mode or OS.has_feature("web") or DisplayServer.get_name() == "headless":
+		return
+	var w: Window = get_tree().root
+	var f: float = facteur_interface(float(w.size.x), float(w.size.y), float(DisplayServer.screen_get_dpi(w.current_screen)))
+	if absf(w.content_scale_factor - f) > 0.005:
+		w.content_scale_factor = f
+		print("[Interface] échelle %.2f (fenêtre %d × %d, %d points par pouce)" % [f, w.size.x, w.size.y, DisplayServer.screen_get_dpi(w.current_screen)])
+
+
 func _ready() -> void:
 	# station authentique mais sans les données du moteur 3D (relief en image, lignes à son format) : on ne lance pas
 	# un jeu à moitié décrit, le lanceur l'explique (code 4)
@@ -250,6 +273,8 @@ func _ready() -> void:
 			PolicesJeu.equiper(nd as Label3D))
 	for l in get_tree().root.find_children("*", "Label3D", true, false):
 		PolicesJeu.equiper(l as Label3D)
+	get_tree().root.size_changed.connect(_regler_interface)
+	_regler_interface.call_deferred()
 	# Détection du mode CLIENT (Godot piloté par le sim Python via UDP)
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--client":

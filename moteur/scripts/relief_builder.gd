@@ -45,8 +45,8 @@ uniform vec3 brume = vec3(0.50, 0.62, 0.78);
 uniform vec4 pieces[12];
 uniform int n_pieces = 0;
 uniform sampler2D masque_tkd : filter_nearest, repeat_disable;
-uniform vec4 tkd_axe[8];            // traces damées des TKD (CouloirsTkd) : origine x, z, direction x, z
-uniform vec4 tkd_dim[8];            // longueur, demi-largeur de la bande, rangées de l'atlas (v0, v1)
+uniform vec4 tkd_axe[32];            // traces damées des TKD (CouloirsTkd) : origine x, z, direction x, z
+uniform vec4 tkd_dim[32];            // longueur, demi-largeur de la bande, rangées de l'atlas (v0, v1)
 uniform int n_tkd = 0;
 uniform float perce_pieces = 0.0;   // grille fine à 5 m : percée aussi sous les pièces des gares (pieces[], masque_gares)
 uniform float perce_tkd = 0.0;      // grille fine à 5 m (ReliefFin, une « pièce ») : percée aussi sous les traces des TKD
