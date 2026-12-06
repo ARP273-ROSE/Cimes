@@ -194,6 +194,9 @@ func lister() -> void:
 	if url == "":
 		_statut("Adresse du relais à régler")
 		return
+	if not Serveurs.admise(url):
+		_statut("Adresse du relais refusée : liaison chiffrée exigée (wss://)")
+		return
 	_liste_voulue = true
 	if _ws_liste != null:
 		return
@@ -268,6 +271,9 @@ func quitter() -> void:
 func _ouvrir() -> void:
 	if url == "":
 		_statut("Adresse du relais à régler")
+		return
+	if not Serveurs.admise(url):
+		_statut("Adresse du relais refusée : liaison chiffrée exigée (wss://)")
 		return
 	_voulu = true
 	_ws = WebSocketPeer.new()

@@ -56,11 +56,11 @@ static func _lire() -> void:
 			continue
 		var f: FileAccess = FileAccess.open(chemin, FileAccess.READ)
 		if f == null or f.get_length() > 4096:
-			print("[Serveurs] %s : illisible ou trop gros, ignoré" % String(chemin).get_file())
+			printerr("[Serveurs] %s : illisible ou trop gros, ignoré" % String(chemin).get_file())
 			continue
 		var cfg := ConfigFile.new()
 		if cfg.parse(f.get_as_text()) != OK:
-			print("[Serveurs] %s : mal formé, ignoré" % String(chemin).get_file())
+			printerr("[Serveurs] %s : mal formé, ignoré" % String(chemin).get_file())
 			continue
 		source = chemin
 		for nom in NOMS:
@@ -69,7 +69,7 @@ static func _lire() -> void:
 				if admise(v):
 					_adresses[nom] = v
 				else:
-					print("[Serveurs] adresse « %s » refusée (liaison chiffrée exigée)" % nom)
+					printerr("[Serveurs] adresse « %s » refusée (liaison chiffrée exigée)" % nom)
 		return
 
 

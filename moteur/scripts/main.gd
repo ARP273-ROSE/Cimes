@@ -1196,7 +1196,11 @@ func toggle_doors() -> void:
 
 
 func _flash(msg: String) -> void:
-	if hud != null and hud.has_method("flash"):
+	# (à ski l'affichage de conduite est masqué : le message passe par les commandes du skieur — « relevé envoyé »
+	# ou « gardé sur cette machine » ne se voyaient pas, essai à l'écran du 06/12/2026)
+	if mode_skieur and commandes_skieur != null:
+		commandes_skieur.message(msg, 4.0)
+	elif hud != null and hud.has_method("flash"):
 		hud.flash(msg)
 
 

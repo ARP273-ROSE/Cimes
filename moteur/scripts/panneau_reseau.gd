@@ -110,7 +110,8 @@ static func ouvrir(parent: Node, client: ReseauClient) -> CanvasLayer:
 	liste.alignment = BoxContainer.ALIGNMENT_CENTER
 	liste.add_theme_constant_override("separation", 8)
 	boite.add_child(liste)
-	var aucun: Label = PanneauHeure.etiquette("Recherche des salons ouverts…", 18)
+	# (sans relais réglé, rien n'est cherché : le dire, au lieu d'une recherche qui ne finit pas — essai du 06/12/2026)
+	var aucun: Label = PanneauHeure.etiquette("Recherche des salons ouverts…" if client.url != "" else "Aucun relais réglé : pas de salons à montrer", 18)
 	aucun.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
 	liste.add_child(aucun)
 	var remplir := func(salons: Array) -> void:
