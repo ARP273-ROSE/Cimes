@@ -17,6 +17,8 @@ python outils/releve_station.py --id ma-station --nom "Ma station" --pays FR \
 | `station.json` | nom, pays, origine du repère, fuseau, crédits | la ligne de commande |
 | `relief.f32` | altitudes sur une grille de 25 m, avec 600 m de marge | RGE ALTI de l'IGN en France, tuiles de relief libres ailleurs (`--relief`) |
 | `<clé>.json` | une remontée : genre, places, tracé, profil du sol, pylônes | OpenStreetMap |
+| `moteur/pistes.json`, `moteur/pistes_masque.png` | pistes balisées (nom, couleur, axe) et neige damée | OpenStreetMap |
+| `moteur/bati.bin` | bâtiments (position, taille) | OpenStreetMap |
 
 C'est le seul outil du projet qui parle au réseau. `--garder-osm` enregistre la réponse du service des
 remontées et `--osm` la rejoue : un relevé peut être refait à l'identique, sans réseau.
@@ -27,8 +29,9 @@ et **listé dans le champ `estime` de chaque fichier** : vitesse, espacement des
 câble, position et hauteur des pylônes, balanciers. Ces fichiers se corrigent à la main : c'est là qu'on
 entre une mesure quand on l'a.
 
-Limites connues : une remontée est une droite entre ses deux gares (un téléski coudé est redressé) ; les
-pistes, les bâtiments, la photo aérienne et les arbres ne sont pas relevés ; les tapis, téléphériques,
+Limites connues : une remontée est une droite entre ses deux gares (un téléski coudé est redressé) ; une
+piste est une bande de 30 m autour de son axe ; les bâtiments ne servent encore qu'aux lumières des
+villages ; la photo aérienne, les arbres et le relief au mètre ne sont pas encore relevés ; les tapis, téléphériques,
 funitels et funiculaires sont dans le paquet mais le moteur 3D ne les dessine pas encore sans réglage
 propre au lieu.
 
@@ -36,7 +39,7 @@ propre au lieu.
 
 ```
 cimes importer releves/ma-station stations/ma-station.cimes \
-      --relief releves/ma-station/relief.f32,N,N,X0,Z0,25 --cle MA_CLE
+      --relief releves/ma-station/relief.f32,N,N,X0,Z0,25 --moteur releves/ma-station/moteur --cle MA_CLE
 ```
 
 La ligne exacte est affichée à la fin du relevé. Sans `--cle` le paquet n'est pas signé et ne s'ouvre

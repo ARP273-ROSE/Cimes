@@ -9,6 +9,7 @@ const FICHIER: String = "res://data/station/pistes.bin"
 const LARGEUR: float = 30.0
 ## Couleur : 0 verte, 1 bleue, 2 rouge, 3 noire, −1 inconnue.
 const NOMS_COULEURS: Array = ["verte", "bleue", "rouge", "noire"]
+const JSON_MAX: int = 8 * 1024 * 1024
 static var _pistes: Array = []
 static var _lues: bool = false
 ## [nom, couleur, axe : x0, z0, x1, z1…]. Lues au premier usage : la porte a alors choisi la station.
@@ -23,6 +24,18 @@ static var PISTES: Array:
 static func _lire() -> Array:
 	var lu: Variant = DonneesStation.variant("pistes.bin", FICHIER)
 	var pistes: Array = []
+	# Station relevée par la méthode (outils/releve_station.py) : mêmes pistes en texte, `pistes.json`. Un nombre
+	# entier y arrive en flottant : la couleur est ramenée à un entier, le reste est contrôlé comme ci-dessous.
+	if not (lu is Array) and DonneesStation.fichiers != null:
+		var brut: PackedByteArray = DonneesStation.octets("pistes.json", "")
+		if not brut.is_empty() and brut.size() <= JSON_MAX:
+			lu = JSON.parse_string(brut.get_string_from_utf8())
+			if lu is Array:
+				for q in (lu as Array):
+					if q is Array and (q as Array).size() == 3 and (q[1] is float or q[1] is int) and is_finite(float(q[1])):
+						q[1] = clampi(int(q[1]), -1, 3)
+						if q[0] is String:
+							q[0] = (q[0] as String).left(80)
 	if lu is Array:
 		for p in (lu as Array):
 			# (forme contrôlée piste par piste : une piste mal formée est écartée)

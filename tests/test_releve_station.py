@@ -33,6 +33,12 @@ def _osm(tmp_path: Path) -> Path:
         {"type": "way", "id": 101, "nodes": [4, 5], "tags": {"aerialway": "platter", "name": "École\x07"}},
         {"type": "way", "id": 102, "nodes": [6, 7], "tags": {"aerialway": "platter", "name": "Court"}},
         {"type": "way", "id": 103, "nodes": [8, 9], "tags": {"aerialway": "gondola", "name": "Loin"}},
+        {"type": "way", "id": 200, "nodes": [20, 21], "tags": {"piste:type": "downhill", "piste:difficulty": "intermediate", "name": "La Combe"},
+         "geometry": [{"lat": 46.015, "lon": 6.001}, {"lat": 46.010, "lon": 6.002}, {"lat": 46.005, "lon": 6.001}]},
+        {"type": "way", "id": 201, "nodes": [22, 23], "tags": {"piste:type": "downhill", "piste:difficulty": "freeride", "name": "Hors piste"},
+         "geometry": [{"lat": 46.015, "lon": 6.003}, {"lat": 46.005, "lon": 6.003}]},
+        {"type": "way", "id": 300, "tags": {"building": "yes"}, "bounds": {"minlat": 46.0050, "minlon": 6.0050, "maxlat": 46.0053, "maxlon": 6.0054}},
+        {"type": "way", "id": 301, "tags": {"building": "yes"}, "bounds": {"minlat": "x"}},
         {"type": "way", "id": 104, "nodes": [1, 2], "tags": {"aerialway": "canopy", "name": "Autre"}},
     ]
     f = tmp_path / "osm.json"
@@ -66,13 +72,21 @@ def test_releve_puis_paquet(tmp_path, monkeypatch, capsys, besoin_outil):
     assert perche["nom"] == "École" and "position des pylônes" in perche["estime"]
     assert "Court" in sortie and "hors du relief" in sortie and "canopy" in sortie
 
+    # annexes du moteur 3D : la piste balisée (pas l'itinéraire hors piste), sa neige damée, le bâtiment bien formé
+    pistes = json.loads((dossier / "moteur" / "pistes.json").read_text(encoding="utf-8"))
+    assert [(q[0], q[1], len(q[2])) for q in pistes] == [("La Combe", 2, 6)]
+    assert (dossier / "moteur" / "pistes_masque.png").stat().st_size > 100
+    assert (dossier / "moteur" / "bati.bin").stat().st_size == 6
+
     commande = sortie.strip().splitlines()[-1].split()
     assert commande[:2] == ["cimes", "importer"]
     paquet = tmp_path / "essai.cimes"
-    fait = subprocess.run([str(besoin_outil), "importer", str(dossier), str(paquet), "--relief", commande[5]],
+    assert commande[6] == "--moteur"
+    fait = subprocess.run([str(besoin_outil), "importer", str(dossier), str(paquet), "--relief", commande[5], "--moteur", commande[7]],
                           capture_output=True, text=True, timeout=120)
     assert fait.returncode == 0, fait.stderr
-    assert json.loads(fait.stdout)["lignes"] == 2
+    resume = json.loads(fait.stdout)
+    assert resume["lignes"] == 2 and resume["moteur"] == 3
     verif = subprocess.run([str(besoin_outil), "paquet", "verifier", str(paquet), "--dev"], capture_output=True, text=True, timeout=60)
     assert verif.returncode == 0 and "essai-crete" in verif.stdout
 

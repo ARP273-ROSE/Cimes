@@ -31,8 +31,8 @@ import numpy as np
 
 M_PAR_DEGRE = 111_320.0
 AGENT = "cimes-releve/0.1"
-OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
-            "https://overpass.private.coffee/api/interpreter")
+OVERPASS = ("https://overpass.openstreetmap.fr/api/interpreter", "https://overpass-api.de/api/interpreter",
+            "https://overpass.kumi.systems/api/interpreter")
 IGN = "https://data.geopf.fr/wms-r"
 TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 REPONSE_MAX = 64 << 20
@@ -160,6 +160,93 @@ def bilineaire(grille: np.ndarray, fx: np.ndarray, fy: np.ndarray) -> np.ndarray
             + grille[k + 1, i] * (1 - u) * v + grille[k + 1, i + 1] * u * v)
 
 
+LARGEUR_PISTE = 30.0        # m, largeur damée d'une piste donnée par son axe (OpenStreetMap ne donne que l'axe)
+COULEURS = {"novice": 0, "easy": 1, "intermediate": 2, "advanced": 3, "expert": 3}
+MASQUE_MAX = 4096
+
+
+def simplifier(pts, tol):
+    """Douglas-Peucker, sans récursion."""
+    if len(pts) < 3:
+        return pts
+    garder = [False] * len(pts)
+    garder[0] = garder[-1] = True
+    pile = [(0, len(pts) - 1)]
+    while pile:
+        i, j = pile.pop()
+        a, b = pts[i], pts[j]
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        long = math.hypot(dx, dz) or 1e-9
+        dmax, imax = 0.0, -1
+        for k in range(i + 1, j):
+            d = abs(dz * (pts[k][0] - a[0]) - dx * (pts[k][1] - a[1])) / long
+            if d > dmax:
+                dmax, imax = d, k
+        if dmax > tol:
+            garder[imax] = True
+            pile += [(i, imax), (imax, j)]
+    return [q for q, g in zip(pts, garder) if g]
+
+
+def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: float, cote: float) -> dict:
+    """Fichiers que le moteur 3D lit en plus du relief et des lignes, dans ses formats : pistes (tracés et neige
+    damée) et bâtiments. Tout vient de la carte ; rien n'est écrit pour ce qu'elle ne porte pas."""
+    from PIL import Image, ImageDraw, ImageFilter
+    dossier.mkdir(parents=True, exist_ok=True)
+    for ancien in dossier.iterdir():
+        if ancien.is_file():
+            ancien.unlink()
+    cote_px = int(min(MASQUE_MAX, max(256, round(cote / 4.0))))
+    px_m = cote_px / cote
+
+    def pix(q):
+        return (q[0] - x0) * px_m, (q[1] - z0) * px_m
+
+    masque = Image.new("L", (cote_px, cote_px), 0)
+    dessin = ImageDraw.Draw(masque)
+    pistes, surfaces, batiments = [], 0, bytearray()
+    for e in osm.get("elements", []):
+        tags = e.get("tags", {})
+        if e.get("type") != "way":
+            continue
+        if tags.get("piste:type") == "downhill" and tags.get("piste:difficulty") != "freeride":
+            pts = [repere.local(q["lat"], q["lon"]) for q in e.get("geometry", []) if isinstance(q, dict) and "lat" in q]
+            pts = [q for q in pts if abs(q[0]) < 60_000 and abs(q[1]) < 60_000]
+            if len(pts) < 2:
+                continue
+            noeuds_voie = e.get("nodes", [])
+            if len(noeuds_voie) > 2 and noeuds_voie[0] == noeuds_voie[-1] and tags.get("area") == "yes":
+                dessin.polygon([pix(q) for q in pts], fill=255)
+                surfaces += 1
+                continue
+            largeur = max(2, int(round(LARGEUR_PISTE * px_m)))
+            dessin.line([pix(q) for q in pts], fill=255, width=largeur, joint="curve")
+            for q in (pts[0], pts[-1]):
+                u, v = pix(q)
+                dessin.ellipse((u - largeur / 2, v - largeur / 2, u + largeur / 2, v + largeur / 2), fill=255)
+            axe = simplifier(pts, 4.0)
+            pistes.append([texte(tags.get("name") or tags.get("piste:name") or "", 80), COULEURS.get(tags.get("piste:difficulty"), -1),
+                           [round(v, 1) for q in axe for v in q]])
+        elif "building" in tags and isinstance(e.get("bounds"), dict):
+            b = e["bounds"]
+            try:
+                (xa, za), (xb, zb) = repere.local(b["maxlat"], b["minlon"]), repere.local(b["minlat"], b["maxlon"])
+            except (KeyError, TypeError):
+                continue
+            x, z = (xa + xb) / 2, (za + zb) / 2
+            if abs(x - x0 - cote / 2) < cote / 2 and abs(z - z0 - cote / 2) < cote / 2 and len(batiments) < 6 * 200_000:
+                batiments += int(round(x)).to_bytes(2, "little", signed=True) + int(round(z)).to_bytes(2, "little", signed=True) \
+                    + (2 if (xb - xa) * (zb - za) > 400.0 else 1).to_bytes(2, "little", signed=True)
+    bilan = {"pistes": len(pistes), "surfaces_damees": surfaces, "batiments": len(batiments) // 6}
+    if pistes or surfaces:
+        pistes.sort(key=lambda q: (q[0] == "", q[0], q[1]))
+        (dossier / "pistes.json").write_text(json.dumps(pistes, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        masque.filter(ImageFilter.GaussianBlur(1.2)).save(dossier / "pistes_masque.png", optimize=True)
+    if batiments:
+        (dossier / "bati.bin").write_bytes(bytes(batiments))
+    return bilan
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("dossier")
@@ -219,7 +306,12 @@ def main() -> int:
 
     # --- remontées ------------------------------------------------------------------------------------------------
     boite = "%f,%f,%f,%f" % (sud, ouest, nord, est)
-    demande = '[out:json][timeout:60];(way["aerialway"](%s);way["railway"="funicular"](%s););out body;>;out body qt;' % (boite, boite)
+    # (pistes et bâtiments : sur tout le relief relevé, pas seulement là où sont les remontées)
+    r_nord, r_ouest = repere.geo(xs[0], zs[0])
+    r_sud, r_est = repere.geo(xs[-1], zs[-1])
+    large = "%f,%f,%f,%f" % (r_sud, r_ouest, r_nord, r_est)
+    demande = ('[out:json][timeout:90];(way["aerialway"](%s);way["railway"="funicular"](%s););out body;>;out body qt;'
+               'way["piste:type"="downhill"](%s);out body geom;way["building"](%s);out tags bb;') % (boite, boite, large, large)
     osm = None
     if a.osm:                        # (réponse déjà enregistrée : relevé rejouable sans réseau)
         osm = json.loads(Path(a.osm).read_bytes())
@@ -241,6 +333,8 @@ def main() -> int:
     bord = (n - 1) * a.pas / 2 - 2 * a.pas
     for voie in sorted((e for e in osm.get("elements", []) if e.get("type") == "way"), key=lambda e: e["id"]):
         tags = voie.get("tags", {})
+        if "piste:type" in tags or "building" in tags:
+            continue
         genre = "funicular" if tags.get("railway") == "funicular" else tags.get("aerialway", "")
         nom = texte(tags.get("name") or tags.get("ref") or "")
         if genre not in GENRES:
@@ -318,6 +412,8 @@ def main() -> int:
         (dossier / (cle + ".json")).write_text(json.dumps(fiche, ensure_ascii=False, indent=1), encoding="utf-8")
         faites.append((cle, famille, round(longueur), round(profil[-1][1]), len(pylones)))
 
+    annexes = annexes_moteur(osm, repere, dossier / "moteur", x0, z0, (n - 1) * a.pas)
+
     credits = [{"source": "© les contributeurs d'OpenStreetMap", "licence": "ODbL 1.0"},
                {"source": "IGN — RGE ALTI", "licence": "Licence Ouverte Etalab 2.0"} if source == "ign" else
                {"source": "Tuiles de relief Mapzen/AWS (SRTM, EU-DEM et autres modèles libres)", "licence": "Sources ouvertes, voir leur notice"}]
@@ -327,11 +423,11 @@ def main() -> int:
     (dossier / "station.json").write_text(json.dumps(station, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps({"station": a.id, "relief": {"source": source, "noeuds": n, "pas": a.pas, "mini": round(float(relief.min()), 1),
                                                   "maxi": round(float(relief.max()), 1), "trous_combles": int(trous.sum())},
-                      "remontees": len(faites), "ecartees": ecartees}, ensure_ascii=False, indent=1))
+                      "remontees": len(faites), "ecartees": ecartees, "moteur": annexes}, ensure_ascii=False, indent=1))
     for f in faites:
         print("  %-44s %-22s %5d m  %+5d m  %2d pylônes" % f)
-    print("\ncimes importer %s SORTIE.cimes --relief %s,%d,%d,%s,%s,%s --cle FICHIER_DE_CLE"
-          % (dossier, dossier / "relief.f32", n, n, x0, z0, a.pas))
+    print("\ncimes importer %s SORTIE.cimes --relief %s,%d,%d,%s,%s,%s --moteur %s --cle FICHIER_DE_CLE"
+          % (dossier, dossier / "relief.f32", n, n, x0, z0, a.pas, dossier / "moteur"))
     return 0
 
 
