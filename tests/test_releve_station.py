@@ -5,8 +5,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-import numpy as np
 import pytest
+
+np = pytest.importorskip("numpy", reason="le relevé d'une station demande numpy (outil hors du jeu)")
 
 RACINE = Path(__file__).resolve().parent.parent
 
