@@ -120,7 +120,8 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 - [x] Tunnel de piste recalé sur les deux bouches relevées par l'utilisateur le 05/12 (ouest à 1,2 m, est à 4,8 m de l'ancien tracé ; 61 m au lieu de 63). Altitudes du relevé (2 929,6 et 2 946,4 m) NON reprises : le jeu garde son relief (2 936,0 et 2 940,6 m) — écart à trancher à l'écran
 - [ ] Sons : rangés par type d'appareil, ils restent au moteur ; seuls les modèles de bâtiments propres à Tignes (gares du Fornet, de la Grande Motte, du funiculaire) restent à sortir
 - [ ] Textes du moteur en deux langues
-- [ ] Deuxième station
+- [x] **Deuxième station, par la méthode (06/12)** : `outils/releve_station.py` relève une station depuis des données libres (remontées d'OpenStreetMap, relief de l'IGN ou tuiles libres) et `cimes importer` en fait un paquet signé — méthode dans `docs/NOUVELLE_STATION.md`. Essayée sur une petite station réelle des Alpes : 22 remontées relevées, paquet de 234 Ko, porte passée, 21 lignes dessinées en 3D (le tapis est laissé), **banc de station vert** (téléski, télésiège 3 et 4 places pris, emportés, déposés en haut). Aucune ligne de code propre au lieu. Test sans réseau (`tests/test_releve_station.py`). **Pas vu à l'écran.** Estimé et marqué comme tel dans chaque fiche : vitesse, espacement, voie, câble, pylônes (le service des remontées, saturé ce jour-là, n'a pas rendu leur position : relevé à refaire)
+- [ ] **Stations suivantes, ce qui manque encore** : pistes (rien n'est relevé : on skie sur un sol nu) ; bâtiments de gare propres au lieu ; photo aérienne ; téléphériques, funitels, funiculaires et tapis sans réglage propre au lieu ; téléskis coudés (redressés) ; hauteur des pylônes (10 m par défaut, ESTIMÉ)
 - [ ] Manuel PDF fr/en ; `cargo fuzz` ; signature des binaires
 
 Pour travailler ici : `outils/cargo.sh …` (image Docker `cimes-rust`, réglages de la machine dans

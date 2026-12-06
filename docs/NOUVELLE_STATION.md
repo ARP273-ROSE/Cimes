@@ -1,0 +1,60 @@
+# Fabriquer une nouvelle station
+
+Une station est un paquet signé (`.cimes`). Le jeu n'en connaît aucune d'avance : il ouvre celle qu'on lui donne.
+Voici la méthode, de la carte au jeu, sans rien écrire dans le moteur.
+
+## 1. Relever
+
+```
+python outils/releve_station.py --id ma-station --nom "Ma station" --pays FR \
+       --emprise SUD,OUEST,NORD,EST  releves/ma-station
+```
+
+`--emprise` est le rectangle (en degrés) qui contient les remontées. Le script écrit un dossier :
+
+| Fichier | Contenu | Source |
+|---|---|---|
+| `station.json` | nom, pays, origine du repère, fuseau, crédits | la ligne de commande |
+| `relief.f32` | altitudes sur une grille de 25 m, avec 600 m de marge | RGE ALTI de l'IGN en France, tuiles de relief libres ailleurs (`--relief`) |
+| `<clé>.json` | une remontée : genre, places, tracé, profil du sol, pylônes | OpenStreetMap |
+
+C'est le seul outil du projet qui parle au réseau. `--garder-osm` enregistre la réponse du service des
+remontées et `--osm` la rejoue : un relevé peut être refait à l'identique, sans réseau.
+
+**Ce qui est relevé et ce qui est estimé.** Le tracé, le genre, le nom viennent de la carte ; les places, le
+débit, la durée et les pylônes aussi quand la carte les donne. Le reste est posé par défaut selon le genre
+et **listé dans le champ `estime` de chaque fichier** : vitesse, espacement des véhicules, voie, diamètre du
+câble, position et hauteur des pylônes, balanciers. Ces fichiers se corrigent à la main : c'est là qu'on
+entre une mesure quand on l'a.
+
+Limites connues : une remontée est une droite entre ses deux gares (un téléski coudé est redressé) ; les
+pistes, les bâtiments, la photo aérienne et les arbres ne sont pas relevés ; les tapis, téléphériques,
+funitels et funiculaires sont dans le paquet mais le moteur 3D ne les dessine pas encore sans réglage
+propre au lieu.
+
+## 2. Empaqueter et signer
+
+```
+cimes importer releves/ma-station stations/ma-station.cimes \
+      --relief releves/ma-station/relief.f32,N,N,X0,Z0,25 --cle MA_CLE
+```
+
+La ligne exacte est affichée à la fin du relevé. Sans `--cle` le paquet n'est pas signé et ne s'ouvre
+qu'avec `--dev`. La clé privée ne va jamais dans le dépôt.
+
+## 3. Jouer et contrôler
+
+```
+godot --path moteur -- --station=stations/ma-station.cimes --depart=domaine
+godot --headless --fixed-fps 60 --path moteur -s cimes/banc_station.gd -- --mode=normal --station=…
+```
+
+Le banc prend de bout en bout la première remontée de chaque modèle que la station porte. Pour la page
+web : `outils/exporter_web.sh stations/ma-station.cimes`.
+
+## Ce que le moteur déduit seul
+
+Une station qui ne porte que son relief et ses lignes est jouable : le moteur en déduit le sol, sa teinte
+(neige, roche selon la pente), le relief lointain et les remontées, avec les modèles communs. Rien n'est
+inventé sur le lieu. Une station peut ensuite porter ses propres données (photo aérienne, pistes, décor,
+exceptions) dans le même paquet, comme le fait celle de Tignes – Val d'Isère.

@@ -32,6 +32,9 @@ cimes — outil du projet Cimes
   cimes cle publique FICHIER                   affiche la clé publique correspondante
   cimes demo SORTIE.cimes [--cle FICHIER] [--cote N] [--lignes N]
                                                fabrique la station de démonstration
+  cimes importer DOSSIER SORTIE.cimes [--cle FICHIER] [--relief F32,NX,NZ,X0,Z0,PAS] [--moteur DOSSIER]
+                                               fabrique une station depuis un dossier de relevé
+                                               (station.json + un fichier JSON par ligne)
   cimes importer-pn DOSSIER SORTIE.cimes [--cle FICHIER] [--relief F32,NX,NZ,X0,Z0,PAS] [--moteur DOSSIER]
                                                reprend les lignes du simulateur de Tignes
   cimes paquet verifier FICHIER [--cle-publique BASE64]… [--dev]
@@ -277,6 +280,22 @@ fn commande_importer_pn(args: &[String]) -> Result<Value, Echec> {
     Ok(resume)
 }
 
+/// Station quelconque depuis un dossier de relevé : `station.json` (le descripteur) et un fichier
+/// JSON par ligne, tels que les écrit `outils/releve_station.py`.
+fn commande_importer(args: &[String]) -> Result<Value, Echec> {
+    let a = Arguments::analyser(args, &["cle", "relief", "moteur"], &[])?;
+    let dossier = a.positionnel(0, "le dossier de relevé")?;
+    let sortie = a.positionnel(1, "le fichier de sortie")?;
+    let station: Descripteur =
+        serde_json::from_slice(&lire(&format!("{dossier}/station.json"))?).map_err(Erreur::from)?;
+    let (lignes, bilan) = importer::importer(Path::new(dossier))?;
+    let relief = a.valeur("relief").map(relief_brut).transpose()?;
+    let mut resume =
+        ecrire_paquet(sortie, station, relief.as_ref(), &lignes, a.valeur("moteur"), a.valeur("cle"))?;
+    resume["import"] = serde_json::to_value(&bilan).map_err(Erreur::from)?;
+    Ok(resume)
+}
+
 /// Signe le pack de gros fichiers d'une station : un bordereau (noms, tailles, empreintes) dans
 /// un petit paquet au nom de la station, signé de la même clé.
 fn commande_pack(args: &[String]) -> Result<Value, Echec> {
@@ -379,6 +398,7 @@ fn executer(args: &[String]) -> Result<Value, Echec> {
         }
         "cle" => commande_cle(reste),
         "demo" => commande_demo(reste),
+        "importer" => commande_importer(reste),
         "importer-pn" => commande_importer_pn(reste),
         "paquet" => commande_paquet(reste),
         "pack" => commande_pack(reste),

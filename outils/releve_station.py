@@ -1,0 +1,339 @@
+#!/usr/bin/env python3
+"""Relève une station depuis des données libres et écrit le dossier que lit `cimes importer`.
+
+  releve_station.py --id ma-station --nom "Ma station" --pays FR --emprise SUD,OUEST,NORD,EST DOSSIER
+
+Sources (créditées dans la station) :
+  - remontées : OpenStreetMap (ODbL), par l'interface Overpass ;
+  - relief : RGE ALTI de l'IGN (Licence Ouverte) en France, sinon les tuiles « terrarium »
+    (mélange de modèles libres, ~30 m), au choix par --relief.
+
+Écrit dans DOSSIER : station.json (descripteur), un fichier JSON par remontée, relief.f32, et
+affiche la commande `cimes importer` à lancer. Tout ce qui n'est pas dans les sources est posé
+par défaut et marqué ESTIMÉ dans `estime` (vitesse, espacement, voie, câble, pylônes).
+
+Ce script est le seul du projet qui parle au réseau : l'outil `cimes` et le jeu ne font que lire
+ce qu'il a écrit. Les réponses du réseau sont bornées en taille et contrôlées avant d'être écrites.
+"""
+import argparse
+import io
+import json
+import math
+import re
+import sys
+import time
+import unicodedata
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+
+M_PAR_DEGRE = 111_320.0
+AGENT = "cimes-releve/0.1"
+OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+            "https://overpass.private.coffee/api/interpreter")
+IGN = "https://data.geopf.fr/wms-r"
+TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+REPONSE_MAX = 64 << 20
+COTE_MAX_M = 40_000.0
+
+# genre OpenStreetMap → (famille du cœur, préfixe de clé, places, vitesse m/s, espacement m, voie m, câble mm)
+GENRES = {
+    "chair_lift": ("telesiege_fixe", "tsf", 4, 2.3, 36.0, 6.0, 40.0),
+    "gondola": ("telecabine", "tcd", 10, 6.0, 60.0, 6.0, 50.0),
+    "mixed_lift": ("telesiege_debrayable", "tsd", 6, 5.0, 36.0, 6.0, 46.0),
+    "cable_car": ("telepherique", "tph", 60, 10.0, 2000.0, 8.0, 50.0),
+    "drag_lift": ("teleski", "tk", 1, 3.0, 18.0, 3.0, 18.0),
+    "platter": ("teleski", "tk", 1, 3.0, 18.0, 3.0, 18.0),
+    "j-bar": ("teleski", "tk", 1, 3.0, 18.0, 3.0, 18.0),
+    "t-bar": ("teleski", "tk", 2, 3.0, 18.0, 3.0, 18.0),
+    "rope_tow": ("teleski", "tk", 1, 2.0, 18.0, 3.0, 18.0),
+    "magic_carpet": ("tapis", "tapis", 1, 0.7, 2.0, 0.0, 18.0),
+    "funicular": ("funiculaire", "funi", 200, 8.0, 2000.0, 1.4, 40.0),
+}
+TYPES = {"telesiege_fixe": "télésiège fixe", "telesiege_debrayable": "télésiège débrayable",
+         "telecabine": "télécabine", "telepherique": "téléphérique", "teleski": "téléski", "tapis": "tapis roulant",
+         "funiculaire": "funiculaire"}
+
+
+def chercher(url: str, donnees: bytes | None = None, delai: float = 120.0) -> bytes:
+    """Réponse d'une adresse en https, bornée en taille."""
+    if not url.startswith("https://"):
+        raise SystemExit("adresse refusée (https exigé) : " + url)
+    with urllib.request.urlopen(urllib.request.Request(url, data=donnees, headers={"User-Agent": AGENT}), timeout=delai) as r:
+        corps = r.read(REPONSE_MAX + 1)
+    if len(corps) > REPONSE_MAX:
+        raise SystemExit("réponse trop grosse : " + url.split("?")[0])
+    return corps
+
+
+def texte(v, maxi: int = 120) -> str:
+    return "".join(c for c in str(v or "") if c.isprintable())[:maxi]
+
+
+def cle_de(nom: str) -> str:
+    plat = unicodedata.normalize("NFKD", nom).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "_", plat).strip("_")[:40]
+
+
+def nombre(v, mini: float, maxi: float):
+    try:
+        x = float(str(v).replace(",", ".").split()[0])
+    except (ValueError, IndexError):
+        return None
+    return x if math.isfinite(x) and mini <= x <= maxi else None
+
+
+class Repere:
+    """Plan tangent local du cœur : x vers l'est, z vers le sud, en mètres."""
+
+    def __init__(self, lat: float, lon: float):
+        self.lat, self.lon = lat, lon
+        self.m_lon = M_PAR_DEGRE * math.cos(math.radians(lat))
+
+    def local(self, lat, lon):
+        return (lon - self.lon) * self.m_lon, -(lat - self.lat) * M_PAR_DEGRE
+
+    def geo(self, x, z):
+        return self.lat - z / M_PAR_DEGRE, self.lon + x / self.m_lon
+
+
+def relief_ign(sud, ouest, nord, est, pas_deg_lat, pas_deg_lon) -> np.ndarray:
+    """Hauteurs (rangées du nord au sud) sur une grille régulière en degrés, par morceaux."""
+    n_lat = int(math.ceil((nord - sud) / pas_deg_lat)) + 1
+    n_lon = int(math.ceil((est - ouest) / pas_deg_lon)) + 1
+    h = np.empty((n_lat, n_lon), dtype=np.float32)
+    bloc = 1024
+    for k0 in range(0, n_lat, bloc):
+        for i0 in range(0, n_lon, bloc):
+            nk, ni = min(bloc, n_lat - k0), min(bloc, n_lon - i0)
+            # (le service rend la valeur au centre de chaque case : la case est centrée sur le nœud)
+            haut = nord - (k0 - 0.5) * pas_deg_lat
+            gauche = ouest + (i0 - 0.5) * pas_deg_lon
+            requete = urllib.parse.urlencode({
+                "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetMap", "STYLES": "", "CRS": "EPSG:4326",
+                "LAYERS": "ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES", "FORMAT": "image/x-bil;bits=32",
+                "BBOX": "%.9f,%.9f,%.9f,%.9f" % (haut - nk * pas_deg_lat, gauche, haut, gauche + ni * pas_deg_lon),
+                "WIDTH": ni, "HEIGHT": nk})
+            brut = chercher(IGN + "?" + requete)
+            if len(brut) != nk * ni * 4:
+                raise SystemExit("relief IGN : réponse inattendue (%d octets, %d attendus)" % (len(brut), nk * ni * 4))
+            h[k0:k0 + nk, i0:i0 + ni] = np.frombuffer(brut, dtype="<f4").reshape(nk, ni)
+    return h
+
+
+def relief_terrarium(sud, ouest, nord, est, pas_deg_lat, pas_deg_lon) -> np.ndarray:
+    from PIL import Image
+    z = 13
+    n = 2 ** z
+
+    def tuile(lat, lon):
+        y = (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n
+        return (lon + 180.0) / 360.0 * n, y
+
+    x0, y0 = (int(v) for v in tuile(nord, ouest))
+    x1, y1 = (int(v) for v in tuile(sud, est))
+    if (x1 - x0 + 1) * (y1 - y0 + 1) > 400:
+        raise SystemExit("emprise trop grande pour le relief en tuiles")
+    mosaique = np.empty(((y1 - y0 + 1) * 256, (x1 - x0 + 1) * 256), dtype=np.float32)
+    for ty in range(y0, y1 + 1):
+        for tx in range(x0, x1 + 1):
+            rvb = np.asarray(Image.open(io.BytesIO(chercher(TERRARIUM.format(z=z, x=tx, y=ty)))).convert("RGB"), dtype=np.float32)
+            if rvb.shape != (256, 256, 3):
+                raise SystemExit("tuile de relief inattendue")
+            mosaique[(ty - y0) * 256:(ty - y0 + 1) * 256, (tx - x0) * 256:(tx - x0 + 1) * 256] = \
+                rvb[:, :, 0] * 256.0 + rvb[:, :, 1] + rvb[:, :, 2] / 256.0 - 32768.0
+    lats = nord - np.arange(int(math.ceil((nord - sud) / pas_deg_lat)) + 1) * pas_deg_lat
+    lons = ouest + np.arange(int(math.ceil((est - ouest) / pas_deg_lon)) + 1) * pas_deg_lon
+    py = ((1 - np.arcsinh(np.tan(np.radians(lats))) / math.pi) / 2 * n - y0) * 256.0 - 0.5
+    px = ((lons + 180.0) / 360.0 * n - x0) * 256.0 - 0.5
+    return bilineaire(mosaique, px[None, :].repeat(len(py), 0), py[:, None].repeat(len(px), 1))
+
+
+def bilineaire(grille: np.ndarray, fx: np.ndarray, fy: np.ndarray) -> np.ndarray:
+    fx = np.clip(fx, 0.0, grille.shape[1] - 1.001)
+    fy = np.clip(fy, 0.0, grille.shape[0] - 1.001)
+    i, k = fx.astype(np.int64), fy.astype(np.int64)
+    u, v = (fx - i).astype(np.float32), (fy - k).astype(np.float32)
+    return (grille[k, i] * (1 - u) * (1 - v) + grille[k, i + 1] * u * (1 - v)
+            + grille[k + 1, i] * (1 - u) * v + grille[k + 1, i + 1] * u * v)
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("dossier")
+    p.add_argument("--id", required=True, help="identifiant : minuscules, chiffres et tirets")
+    p.add_argument("--nom", required=True)
+    p.add_argument("--nom-en", default="")
+    p.add_argument("--pays", required=True, help="code à deux lettres")
+    p.add_argument("--emprise", required=True, help="SUD,OUEST,NORD,EST en degrés : là où sont les remontées")
+    p.add_argument("--marge", type=float, default=600.0, help="relief gardé autour de l'emprise (m)")
+    p.add_argument("--pas", type=float, default=25.0, help="maille du relief (m)")
+    p.add_argument("--relief", choices=["ign", "terrarium"], default="")
+    p.add_argument("--osm", default="", help="réponse Overpass déjà enregistrée (JSON), au lieu d'interroger le service")
+    p.add_argument("--garder-osm", default="", help="enregistre la réponse du service dans ce fichier")
+    p.add_argument("--fuseau", default="Europe/Paris")
+    p.add_argument("--version", default="2026.12.1")
+    a = p.parse_args()
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", a.id) or len(a.id) > 48:
+        raise SystemExit("--id : minuscules, chiffres et tirets")
+    try:
+        sud, ouest, nord, est = (float(v) for v in a.emprise.split(","))
+    except ValueError:
+        raise SystemExit("--emprise : SUD,OUEST,NORD,EST")
+    if not (-85 < sud < nord < 85 and -180 <= ouest < est <= 180):
+        raise SystemExit("--emprise : bornes incohérentes")
+    repere = Repere((sud + nord) / 2, (ouest + est) / 2)
+    cote = max((nord - sud) * M_PAR_DEGRE, (est - ouest) * repere.m_lon) + 2 * a.marge
+    if cote > COTE_MAX_M or not 5.0 <= a.pas <= 100.0:
+        raise SystemExit("emprise de plus de 40 km de côté, ou maille hors de 5 à 100 m")
+    source = a.relief or ("ign" if a.pays.upper() == "FR" else "terrarium")
+    dossier = Path(a.dossier)
+    dossier.mkdir(parents=True, exist_ok=True)
+
+    # --- relief : grille carrée en mètres, calée sur le coin nord-ouest ------------------------------------------
+    n = int(math.ceil(cote / a.pas)) + 1
+    x0 = z0 = -(n - 1) * a.pas / 2
+    xs = x0 + np.arange(n) * a.pas
+    zs = z0 + np.arange(n) * a.pas
+    g_nord, g_ouest = repere.geo(xs[0] - a.pas, zs[0] - a.pas)
+    g_sud, g_est = repere.geo(xs[-1] + a.pas, zs[-1] + a.pas)
+    pas_lat, pas_lon = a.pas / 2 / M_PAR_DEGRE, a.pas / 2 / repere.m_lon
+    brut = (relief_ign if source == "ign" else relief_terrarium)(g_sud, g_ouest, g_nord, g_est, pas_lat, pas_lon)
+    trous = ~np.isfinite(brut) | (brut < -500.0) | (brut > 9000.0)
+    if trous.mean() > 0.2:
+        raise SystemExit("relief : %d %% de la zone sans donnée (source %s)" % (round(100 * trous.mean()), source))
+    if trous.any():
+        brut = brut.copy()
+        brut[trous] = float(np.min(brut[~trous]))
+    lats = repere.lat - zs / M_PAR_DEGRE
+    lons = repere.lon + xs / repere.m_lon
+    fy = (g_nord - lats) / pas_lat
+    fx = (lons - g_ouest) / pas_lon
+    relief = bilineaire(brut, fx[None, :].repeat(n, 0), fy[:, None].repeat(n, 1)).astype("<f4")
+    (dossier / "relief.f32").write_bytes(relief.tobytes())
+
+    def hauteur(x: float, z: float) -> float:
+        return float(bilineaire(relief, np.array([[(x - x0) / a.pas]]), np.array([[(z - z0) / a.pas]]))[0, 0])
+
+    # --- remontées ------------------------------------------------------------------------------------------------
+    boite = "%f,%f,%f,%f" % (sud, ouest, nord, est)
+    demande = '[out:json][timeout:60];(way["aerialway"](%s);way["railway"="funicular"](%s););out body;>;out body qt;' % (boite, boite)
+    osm = None
+    if a.osm:                        # (réponse déjà enregistrée : relevé rejouable sans réseau)
+        osm = json.loads(Path(a.osm).read_bytes())
+    for essai in range(0 if a.osm else 8):          # (service public, parfois saturé : on passe au miroir suivant)
+        try:
+            osm = json.loads(chercher(OVERPASS[essai % len(OVERPASS)], urllib.parse.urlencode({"data": demande}).encode()))
+            break
+        except (OSError, ValueError) as e:
+            print("remontées : essai %d manqué (%s)" % (essai + 1, e), file=sys.stderr)
+            time.sleep(10 + 10 * essai)
+    if not isinstance(osm, dict):
+        raise SystemExit("remontées : aucun service n'a répondu")
+    if a.garder_osm:
+        Path(a.garder_osm).write_text(json.dumps(osm), encoding="utf-8")
+    noeuds = {e["id"]: e for e in osm.get("elements", []) if e.get("type") == "node"}
+    for ancien in dossier.glob("*.json"):
+        ancien.unlink()
+    faites, ecartees, cles = [], [], set()
+    bord = (n - 1) * a.pas / 2 - 2 * a.pas
+    for voie in sorted((e for e in osm.get("elements", []) if e.get("type") == "way"), key=lambda e: e["id"]):
+        tags = voie.get("tags", {})
+        genre = "funicular" if tags.get("railway") == "funicular" else tags.get("aerialway", "")
+        nom = texte(tags.get("name") or tags.get("ref") or "")
+        if genre not in GENRES:
+            if genre not in ("station", "pylon", "goods", "zip_line", "construction"):
+                ecartees.append((nom or str(voie["id"]), "genre « %s » non repris" % texte(genre, 30)))
+            continue
+        pts = [noeuds[i] for i in voie.get("nodes", []) if i in noeuds]
+        if len(pts) < 2:
+            continue
+        famille, prefixe, places, vitesse, espacement, largeur, cable = GENRES[genre]
+        estime = ["voie", "diametre_cable", "hauteur des pylônes", "balanciers"]
+        occ = nombre(tags.get("aerialway:occupancy"), 1, 500)
+        if occ:
+            places = int(occ)
+        else:
+            estime.append("places")
+        if genre == "chair_lift" and (tags.get("aerialway:detachable") == "yes" or tags.get("aerialway:bubble") == "yes" or places >= 6):
+            famille, prefixe, vitesse = "telesiege_debrayable", "tsd", 5.0
+            if tags.get("aerialway:detachable") != "yes":
+                estime.append("débrayable (déduit des places ou des bulles)")
+        a_xz, b_xz = repere.local(pts[0]["lat"], pts[0]["lon"]), repere.local(pts[-1]["lat"], pts[-1]["lon"])
+        if max(abs(v) for v in (*a_xz, *b_xz)) > bord:
+            ecartees.append((nom, "hors du relief relevé"))
+            continue
+        if hauteur(*a_xz) > hauteur(*b_xz):
+            a_xz, b_xz, pts = b_xz, a_xz, pts[::-1]
+        longueur = math.dist(a_xz, b_xz)
+        if longueur < 60.0:
+            ecartees.append((nom, "moins de 60 m"))
+            continue
+        ux, uz = (b_xz[0] - a_xz[0]) / longueur, (b_xz[1] - a_xz[1]) / longueur
+        h_aval = hauteur(*a_xz)
+        m = max(2, int(math.ceil(longueur / a.pas)))
+        profil = [[round(longueur * k / m, 2), round(hauteur(a_xz[0] + ux * longueur * k / m, a_xz[1] + uz * longueur * k / m) - h_aval, 2)]
+                  for k in range(m + 1)]
+        duree = nombre(tags.get("aerialway:duration") or tags.get("duration"), 0.3, 60)
+        if duree and 0.5 <= longueur / (duree * 60.0) <= 12.0:
+            vitesse = round(longueur / (duree * 60.0), 2)
+        else:
+            estime.append("vitesse")
+        debit = nombre(tags.get("aerialway:capacity"), 50, 20000) or 0.0
+        if debit and famille not in ("telepherique", "funiculaire", "tapis"):
+            espacement = min(max(round(vitesse * 3600.0 * places / debit, 1), 6.0), 400.0)
+        else:
+            estime.append("espacement")
+        # pylônes relevés (nœuds marqués), projetés sur l'axe ; sinon posés à pas régulier
+        ds = sorted(d for d in ((x - a_xz[0]) * ux + (z - a_xz[1]) * uz
+                                for x, z in (repere.local(q["lat"], q["lon"]) for q in pts[1:-1]
+                                             if q.get("tags", {}).get("aerialway") == "pylon"))
+                    if 15.0 < d < longueur - 15.0)
+        if not ds and famille not in ("tapis", "funiculaire"):
+            travee = 90.0 if famille == "teleski" else 130.0
+            ds = [k * longueur / max(1, round(longueur / travee)) for k in range(1, max(1, round(longueur / travee)))]
+            estime.append("position des pylônes")
+        pylones, precedent = [], 0.0
+        for d in ds:
+            if d - precedent >= 10.0:
+                pylones.append({"d": round(d, 2), "montee": [[8, "S"]], "descente": [[6, "S"]]})
+                precedent = d
+        base = "%s%s_%s" % (prefixe, places if prefixe in ("tsd", "tsf", "tcd", "tph") else "", cle_de(nom) or voie["id"])
+        cle, rang = base[:60], 2
+        while cle in cles:
+            cle, rang = "%s_%d" % (base[:57], rang), rang + 1
+        cles.add(cle)
+        fiche = {
+            "cle": cle, "nom": nom or cle, "famille": famille, "type": "%s%s" % (TYPES[famille], " %d places" % places if places > 1 else ""),
+            "constructeur": texte(tags.get("manufacturer") or tags.get("operator:manufacturer") or ""),
+            "station": texte(a.nom), "quartier": "", "annee": int(nombre(tags.get("start_date", "")[:4], 1850, 2100) or 0),
+            "vitesse": vitesse, "places": places, "debit": debit, "espacement": espacement, "voie": largeur,
+            "diametre_cable": cable, "sens_droite": True,
+            "aval": [round(v, 7) for v in repere.geo(*a_xz)], "amont": [round(v, 7) for v in repere.geo(*b_xz)],
+            "altitude_aval": round(h_aval, 2), "profil": profil, "pylones": pylones,
+            "source": "OpenStreetMap, voie %d" % voie["id"], "estime": estime,
+        }
+        (dossier / (cle + ".json")).write_text(json.dumps(fiche, ensure_ascii=False, indent=1), encoding="utf-8")
+        faites.append((cle, famille, round(longueur), round(profil[-1][1]), len(pylones)))
+
+    credits = [{"source": "© les contributeurs d'OpenStreetMap", "licence": "ODbL 1.0"},
+               {"source": "IGN — RGE ALTI", "licence": "Licence Ouverte Etalab 2.0"} if source == "ign" else
+               {"source": "Tuiles de relief Mapzen/AWS (SRTM, EU-DEM et autres modèles libres)", "licence": "Sources ouvertes, voir leur notice"}]
+    station = {"format": 1, "id": a.id, "nom": {"fr": texte(a.nom), "en": texte(a.nom_en or a.nom)}, "pays": a.pays.upper(),
+               "version": a.version, "origine": {"lat": round(repere.lat, 7), "lon": round(repere.lon, 7)},
+               "fuseau": a.fuseau, "ouverture": 540, "fermeture": 990, "credits": credits}
+    (dossier / "station.json").write_text(json.dumps(station, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps({"station": a.id, "relief": {"source": source, "noeuds": n, "pas": a.pas, "mini": round(float(relief.min()), 1),
+                                                  "maxi": round(float(relief.max()), 1), "trous_combles": int(trous.sum())},
+                      "remontees": len(faites), "ecartees": ecartees}, ensure_ascii=False, indent=1))
+    for f in faites:
+        print("  %-44s %-22s %5d m  %+5d m  %2d pylônes" % f)
+    print("\ncimes importer %s SORTIE.cimes --relief %s,%d,%d,%s,%s,%s --cle FICHIER_DE_CLE"
+          % (dossier, dossier / "relief.f32", n, n, x0, z0, a.pas))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

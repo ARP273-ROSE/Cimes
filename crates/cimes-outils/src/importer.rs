@@ -1,5 +1,6 @@
-//! Reprise des lignes du simulateur de Tignes – Val d'Isère (dossier `data/remontees` de son
-//! projet Godot) : un fichier JSON par ligne, et les hauteurs de pylônes calculées à part.
+//! Lecture d'un dossier de relevé : un fichier JSON par ligne, et les hauteurs de pylônes calculées à
+//! part. C'est le format du simulateur de Tignes – Val d'Isère (dossier `data/remontees` de son projet
+//! Godot) et celui qu'écrit `outils/releve_station.py` pour n'importe quelle station.
 
 use cimes_coeur::ligne::{Famille, Galets, Ligne, Nature, Pylone};
 use cimes_coeur::{Erreur, Resultat};
@@ -100,8 +101,10 @@ fn ligne(v: &Value, hauteurs: Option<&BTreeMap<u64, f32>>, bilan: &mut Bilan) ->
     pylones.sort_by(|a, b| a.d.total_cmp(&b.d));
     pylones.dedup_by(|b, a| b.d <= a.d);
     pylones.retain(|p| p.d > 0.0);
+    // (famille écrite en toutes lettres par le relevé, sinon déduite du préfixe de la clé)
+    let dite = v.get("famille").cloned().and_then(|f| serde_json::from_value::<Famille>(f).ok());
     let l = Ligne {
-        famille: famille(&cle),
+        famille: dite.unwrap_or_else(|| famille(&cle)),
         cle,
         nom: texte(v, "nom"),
         type_long: texte(v, "type"),
