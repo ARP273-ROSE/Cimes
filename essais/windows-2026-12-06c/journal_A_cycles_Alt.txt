@@ -1,0 +1,61 @@
+== sortie d'erreur ==
+[Perf] cran 0/7 — tout (profil de départ) ; MSAA ×4 ; rendu 100 %
+[Perf] machine : AMD Ryzen 9 5900X 12-Core Processor, 24 cœurs, 68.6 Go — NVIDIA GeForce RTX 5070 Ti (dedie) — forward_plus / vulkan — écran 3840x2160 @ 60 Hz → mode auto
+[Gel3D] image de 1.4 s, finie à 09:41:27 — pipelines compilés : maillage 0, surface 139, dessin 0, spécialisation 52 ; scripts 1419 ms, physique 191 ms, préparation du rendu 3 ms
+[Perf] remontées : détail 1/2 (saccades, fil principal)
+[Perf] remontées : détail 2/2 (saccades, fil principal)
+[Perf] remontées : détail 1/2 (marge)
+[Perf] remontées : détail 0/2 (marge)
+
+== sortie standard ==
+Initialize godot-rust (API v4.6.stable.official, runtime v4.6.3.stable.official, safeguards balanced)
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 5070 Ti
+
+CIMES_PORTE {"fils":23,"lignes":67,"moteur_3d":true,"ok":true,"signe":true,"station":"tignes-val-disere"}
+[PerceNeige3D] Build starting…
+[Tunnel] 1172 rings, p0=(0.0, 2111.0, 0.0), p10=(5.293321, 2113.597, 29.41904), plast=(-567.1989, 3032.0, 3146.839)
+[Track] rails/dalle/câble construits (longueur=3515m)
+[Stations] Val Claret + Grande Motte construites
+[StationHalls] gare aval Val Claret (salle d'attente, cloison vitrée, façade 2018)
+[Relief] maille 25 m, orthophoto 4096 px, 170 tuiles, préparation en parallèle
+[Relief] relief de la station : lancé en 10 ms
+[MachineRoom] deux roues d'entraînement ∅ 4160 mm, câble en huit, 3 moteurs CC construits
+[ReliefFin] couloirs des téléskis : 3000 nœuds rabotés
+[ReliefFin] 14.5 M de nœuds : lecture 91 ms, fusion 131 ms
+[Cabin] maillages fixes fusionnés : 301 surfaces restantes, 0 sommets partagés, soudure 102 ms
+[Cabin ghost] maillages fixes fusionnés : 301 surfaces restantes, 0 sommets partagés, soudure 143 ms
+[Announcements] 66 fichiers MP3 chargés (langue=fr)
+[ExploitationLog] Pas de log existant — démarrage vide
+[Scenario] depart gare basse, rame 1, mode normal
+[PerceNeige3D] Ready.
+[SortieSecours] galerie de 8 points, portail à 2665.7 m
+[TunnelPiste] tranchées de -10 à 71 m
+[TunnelPiste] rampe du TKD du 3000 : 2895.1 → 2936.3 m sur 58 m
+[TunnelPiste] accès à plat du TKD du 3000 : u -22..1, travers -19..2, sol 2936.32
+[TunnelPiste] 61 m, têtes à 0.0 et 60.9 m, sol 2936.4 → 2936.3 m
+[Relief] gares de plain-pied : 74 gares, 58 pièces (10 groupées)
+[Relief] pièces fines : 66, 1122 ms en tout, pire tranche 11.7 ms
+[Relief] traces damées des TKD : 7 maillages, 113 tronçons, 8127 sommets, 17 ms en tout, pire tranche 9.2 ms
+[Relief] prêt
+[Croisement] tsd4_pyramides à 155 m, tcd10_vallon_iseran à 123 m
+[Croisement] tcd10_toviere à 833 m, tsd6_paquis à 1129 m
+[Remontees] 67 lignes posées
+[Courses] Face de Bellevarde — géant : 57 portes, 1018 m, 439 m de dénivelé ; Face de Bellevarde — slalom : 65 portes, 460 m, 202 m de dénivelé ; Oreiller-Killy — super-G : 42 portes, 1972 m, 598 m de dénivelé ; Oreiller-Killy — descente dames : 38 portes, 2874 m, 770 m de dénivelé
+[Domaine] 10818 jalons, 1669 panneaux, 101 fantômes
+[Collisions] 247764 triangles de décor, 2543 ms
+[Skieur] décor prêt en 2545 ms
+[View] skieur
+[Skieur] entrée : 0 ms de script
+[Nuit] préchauffe des nuanceurs de nuit : 13 pièces
+[Horizon] 305 × 305, mont Blanc et horizon jusqu'à 86 km
+[NoyauRemontee] module C++ actif (première ligne : tsd6_bollin)
+[Câbles] tsd4_lanches P22 montee : S → C (+0.9°)
+[Câbles] tsd4_lanches P22 descente : S → C (+1.6°)
+[Câbles] tsd4_lanches P27 montee : S → C (+4.2°)
+[Câbles] tsd4_lanches P27 descente : S → C (+4.2°)
+[Câbles] tkd_col_du_palet P3 montee : C → S (-1.4°)
+[Câbles] tkd_col_du_palet P5 montee : S → C (+5.7°)
+[Câbles] tkd_col_du_palet P13 montee : S → C (+5.5°)
+[Decor] triangles de base : 1204653
+[Decor] 1720 bâtiments (322 écartés : gares et lignes), 2 barrages, 140 carrés
