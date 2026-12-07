@@ -47,9 +47,9 @@ def regler(releve):
         raise SystemExit("pack haute définition : sources de l'IGN, France seulement")
     LAT_O, LON_O = float(station['origine']['lat']), float(station['origine']['lon'])
     M_LON = M_LAT * math.cos(math.radians(LAT_O))
-    NX = NZ = int(grille['noeuds'])
+    NX, NZ = int(grille.get('nx', grille.get('noeuds', 0))), int(grille.get('nz', grille.get('noeuds', 0)))
     pas = float(grille['pas'])
-    if not (2 <= NX <= 1601 and pas == 25.0):
+    if not (2 <= NX <= 1601 and 2 <= NZ <= 1601 and pas == 25.0):
         raise SystemExit('grille du relevé : 2 à 1601 nœuds au pas de 25 m attendus')
     X0, Z0 = float(grille['x0']), float(grille['z0'])
     X1, Z1 = X0 + (NX - 1) * pas, Z0 + (NZ - 1) * pas
@@ -140,7 +140,7 @@ def mnt_lambert(dossier):
     e0, e1 = int(ex.min()) - 10, int(ex.max()) + 10
     n0, n1 = int(ny.min()) - 10, int(ny.max()) + 10
     W, H = e1 - e0, n1 - n0
-    m = np.zeros((H, W), 'f4')
+    m = np.memmap(os.path.join(dossier, '_l93.dat'), '<f4', 'w+', shape=(H, W))
     for ty in range(0, H, T):
         for tx in range(0, W, T):
             w, h = min(T, W - tx), min(T, H - ty)
@@ -182,12 +182,18 @@ def mnt_lambert(dossier):
 
 
 def assembler(dossier, nom):
+    """La couche entière (NI × NJ), sur disque et non en mémoire : un grand domaine fait plusieurs gigaoctets."""
     import numpy as np
-    a = np.zeros((NI, NJ), 'f4')
-    for ti in range(0, NI, T):
-        for tj in range(0, NJ, T):
-            h, w = min(T, NI - ti), min(T, NJ - tj)
-            a[ti:ti + h, tj:tj + w] = np.fromfile(os.path.join(dossier, nom, '%05d_%05d.bin' % (ti, tj)), '<f4').reshape(h, w)
+    f = os.path.join(dossier, '_%s.dat' % nom)
+    tuiles = [os.path.join(dossier, nom, '%05d_%05d.bin' % (ti, tj)) for ti in range(0, NI, T) for tj in range(0, NJ, T)]
+    frais = os.path.exists(f) and os.path.getsize(f) == NI * NJ * 4 and os.path.getmtime(f) >= max(os.path.getmtime(t) for t in tuiles)
+    a = np.memmap(f, '<f4', 'r+' if frais else 'w+', shape=(NI, NJ))
+    if not frais:
+        for ti in range(0, NI, T):
+            for tj in range(0, NJ, T):
+                h, w = min(T, NI - ti), min(T, NJ - tj)
+                a[ti:ti + h, tj:tj + w] = np.fromfile(os.path.join(dossier, nom, '%05d_%05d.bin' % (ti, tj)), '<f4').reshape(h, w)
+        a.flush()
     return a
 
 
@@ -422,10 +428,22 @@ def relief_fin(dossier, sortie):
     kf = 5
     r = K // kf
     a = assembler(dossier, 'mnt')
-    bon = np.isfinite(a) & (a > -500.0) & (a < 9000.0)
-    moy = ndimage.uniform_filter(np.where(bon, a, 0.0).astype('f4'), size=r, mode='nearest')[::r, ::r]
-    ok = ndimage.uniform_filter(bon.astype('f4'), size=r, mode='nearest')[::r, ::r] > 0.999
+    # par bandes de lignes (avec 2 lignes de recouvrement) : la couche entière ne tient pas en mémoire
     n, m = (NZ - 1) * kf + 1, (NX - 1) * kf + 1
+    moy = np.zeros((n, m), 'f4')
+    ok = np.zeros((n, m), bool)
+    bande = 500 * r
+    for i0 in range(0, NI, bande):
+        j0, j1 = max(i0 - 2, 0), min(i0 + bande + 2, NI)
+        t = np.asarray(a[j0:j1])
+        bon = np.isfinite(t) & (t > -500.0) & (t < 9000.0)
+        fm = ndimage.uniform_filter(np.where(bon, t, 0.0).astype('f4'), size=r, mode='nearest')
+        fo = ndimage.uniform_filter(bon.astype('f4'), size=r, mode='nearest')
+        lignes = slice(i0 - j0, min(i0 + bande, NI) - j0, r)
+        k0 = i0 // r
+        k1 = k0 + fm[lignes, ::r].shape[0]
+        moy[k0:k1] = fm[lignes, ::r]
+        ok[k0:k1] = fo[lignes, ::r] > 0.999
     h0 = np.fromfile(os.path.join(RELEVE, 'relief.f32'), '<f4').reshape(NZ, NX)
     fz, fx = np.arange(n) / kf, np.arange(m) / kf
     i = np.minimum(fz.astype(int), NZ - 2)

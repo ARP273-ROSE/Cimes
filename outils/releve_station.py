@@ -188,7 +188,7 @@ def simplifier(pts, tol):
     return [q for q, g in zip(pts, garder) if g]
 
 
-def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: float, cote: float) -> dict:
+def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: float, cote_x: float, cote_z: float) -> dict:
     """Fichiers que le moteur 3D lit en plus du relief et des lignes, dans ses formats : pistes (tracés et neige
     damée) et bâtiments. Tout vient de la carte ; rien n'est écrit pour ce qu'elle ne porte pas."""
     from PIL import Image, ImageDraw, ImageFilter
@@ -196,13 +196,13 @@ def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: fl
     # (seulement ce que cette étape écrit : le dossier reçoit aussi le sol à 5 m et le décor du pack haute définition)
     for nom in ("pistes.json", "pistes_masque.png", "bati.bin"):
         (dossier / nom).unlink(missing_ok=True)
-    cote_px = int(min(MASQUE_MAX, max(256, round(cote / 4.0))))
-    px_m = cote_px / cote
+    px_m = min(0.25, MASQUE_MAX / max(cote_x, cote_z))          # 4 m par pixel, moins fin sur un grand domaine
+    larg_px, haut_px = max(64, round(cote_x * px_m)), max(64, round(cote_z * px_m))
 
     def pix(q):
         return (q[0] - x0) * px_m, (q[1] - z0) * px_m
 
-    masque = Image.new("L", (cote_px, cote_px), 0)
+    masque = Image.new("L", (larg_px, haut_px), 0)
     dessin = ImageDraw.Draw(masque)
     pistes, surfaces, batiments = [], 0, bytearray()
     for e in osm.get("elements", []):
@@ -234,7 +234,7 @@ def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: fl
             except (KeyError, TypeError):
                 continue
             x, z = (xa + xb) / 2, (za + zb) / 2
-            if abs(x - x0 - cote / 2) < cote / 2 and abs(z - z0 - cote / 2) < cote / 2 and len(batiments) < 6 * 200_000:
+            if abs(x - x0 - cote_x / 2) < cote_x / 2 and abs(z - z0 - cote_z / 2) < cote_z / 2 and len(batiments) < 6 * 200_000:
                 batiments += int(round(x)).to_bytes(2, "little", signed=True) + int(round(z)).to_bytes(2, "little", signed=True) \
                     + (2 if (xb - xa) * (zb - za) > 400.0 else 1).to_bytes(2, "little", signed=True)
     bilan = {"pistes": len(pistes), "surfaces_damees": surfaces, "batiments": len(batiments) // 6}
@@ -272,18 +272,18 @@ def main() -> int:
     if not (-85 < sud < nord < 85 and -180 <= ouest < est <= 180):
         raise SystemExit("--emprise : bornes incohérentes")
     repere = Repere((sud + nord) / 2, (ouest + est) / 2)
-    cote = max((nord - sud) * M_PAR_DEGRE, (est - ouest) * repere.m_lon) + 2 * a.marge
-    if cote > COTE_MAX_M or not 5.0 <= a.pas <= 100.0:
+    cote_x, cote_z = (est - ouest) * repere.m_lon + 2 * a.marge, (nord - sud) * M_PAR_DEGRE + 2 * a.marge
+    if max(cote_x, cote_z) > COTE_MAX_M or not 5.0 <= a.pas <= 100.0:
         raise SystemExit("emprise de plus de 40 km de côté, ou maille hors de 5 à 100 m")
     source = a.relief or ("ign" if a.pays.upper() == "FR" else "terrarium")
     dossier = Path(a.dossier)
     dossier.mkdir(parents=True, exist_ok=True)
 
-    # --- relief : grille carrée en mètres, calée sur le coin nord-ouest ------------------------------------------
-    n = int(math.ceil(cote / a.pas)) + 1
-    x0 = z0 = -(n - 1) * a.pas / 2
-    xs = x0 + np.arange(n) * a.pas
-    zs = z0 + np.arange(n) * a.pas
+    # --- relief : grille en mètres aux dimensions de l'emprise, calée sur le coin nord-ouest ---------------------
+    nx, nz = int(math.ceil(cote_x / a.pas)) + 1, int(math.ceil(cote_z / a.pas)) + 1
+    x0, z0 = -(nx - 1) * a.pas / 2, -(nz - 1) * a.pas / 2
+    xs = x0 + np.arange(nx) * a.pas
+    zs = z0 + np.arange(nz) * a.pas
     g_nord, g_ouest = repere.geo(xs[0] - a.pas, zs[0] - a.pas)
     g_sud, g_est = repere.geo(xs[-1] + a.pas, zs[-1] + a.pas)
     pas_lat, pas_lon = a.pas / 2 / M_PAR_DEGRE, a.pas / 2 / repere.m_lon
@@ -298,7 +298,7 @@ def main() -> int:
     lons = repere.lon + xs / repere.m_lon
     fy = (g_nord - lats) / pas_lat
     fx = (lons - g_ouest) / pas_lon
-    relief = bilineaire(brut, fx[None, :].repeat(n, 0), fy[:, None].repeat(n, 1)).astype("<f4")
+    relief = bilineaire(brut, fx[None, :].repeat(nz, 0), fy[:, None].repeat(nx, 1)).astype("<f4")
     (dossier / "relief.f32").write_bytes(relief.tobytes())
 
     def hauteur(x: float, z: float) -> float:
@@ -330,7 +330,7 @@ def main() -> int:
     for ancien in dossier.glob("*.json"):
         ancien.unlink()
     faites, ecartees, cles = [], [], set()
-    bord = (n - 1) * a.pas / 2 - 2 * a.pas
+    bord_x, bord_z = (nx - 1) * a.pas / 2 - 2 * a.pas, (nz - 1) * a.pas / 2 - 2 * a.pas
     for voie in sorted((e for e in osm.get("elements", []) if e.get("type") == "way"), key=lambda e: e["id"]):
         tags = voie.get("tags", {})
         if "piste:type" in tags or "building" in tags:
@@ -356,7 +356,7 @@ def main() -> int:
             if tags.get("aerialway:detachable") != "yes":
                 estime.append("débrayable (déduit des places ou des bulles)")
         a_xz, b_xz = repere.local(pts[0]["lat"], pts[0]["lon"]), repere.local(pts[-1]["lat"], pts[-1]["lon"])
-        if max(abs(v) for v in (*a_xz, *b_xz)) > bord:
+        if max(abs(a_xz[0]), abs(b_xz[0])) > bord_x or max(abs(a_xz[1]), abs(b_xz[1])) > bord_z:
             ecartees.append((nom, "hors du relief relevé"))
             continue
         if hauteur(*a_xz) > hauteur(*b_xz):
@@ -412,7 +412,7 @@ def main() -> int:
         (dossier / (cle + ".json")).write_text(json.dumps(fiche, ensure_ascii=False, indent=1), encoding="utf-8")
         faites.append((cle, famille, round(longueur), round(profil[-1][1]), len(pylones)))
 
-    annexes = annexes_moteur(osm, repere, dossier / "moteur", x0, z0, (n - 1) * a.pas)
+    annexes = annexes_moteur(osm, repere, dossier / "moteur", x0, z0, (nx - 1) * a.pas, (nz - 1) * a.pas)
 
     credits = [{"source": "© les contributeurs d'OpenStreetMap", "licence": "ODbL 1.0"},
                {"source": "IGN — RGE ALTI", "licence": "Licence Ouverte Etalab 2.0"} if source == "ign" else
@@ -420,15 +420,15 @@ def main() -> int:
     station = {"format": 1, "id": a.id, "nom": {"fr": texte(a.nom), "en": texte(a.nom_en or a.nom)}, "pays": a.pays.upper(),
                "version": a.version, "origine": {"lat": round(repere.lat, 7), "lon": round(repere.lon, 7)},
                "fuseau": a.fuseau, "ouverture": 540, "fermeture": 990, "credits": credits}
-    (dossier / "relief.grille").write_text(json.dumps({"noeuds": n, "x0": x0, "z0": z0, "pas": a.pas}), encoding="utf-8")
+    (dossier / "relief.grille").write_text(json.dumps({"nx": nx, "nz": nz, "x0": x0, "z0": z0, "pas": a.pas}), encoding="utf-8")
     (dossier / "station.json").write_text(json.dumps(station, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({"station": a.id, "relief": {"source": source, "noeuds": n, "pas": a.pas, "mini": round(float(relief.min()), 1),
+    print(json.dumps({"station": a.id, "relief": {"source": source, "noeuds": [nx, nz], "pas": a.pas, "mini": round(float(relief.min()), 1),
                                                   "maxi": round(float(relief.max()), 1), "trous_combles": int(trous.sum())},
                       "remontees": len(faites), "ecartees": ecartees, "moteur": annexes}, ensure_ascii=False, indent=1))
     for f in faites:
         print("  %-44s %-22s %5d m  %+5d m  %2d pylônes" % f)
     print("\ncimes importer %s SORTIE.cimes --relief %s,%d,%d,%s,%s,%s --moteur %s --cle FICHIER_DE_CLE"
-          % (dossier, dossier / "relief.f32", n, n, x0, z0, a.pas, dossier / "moteur"))
+          % (dossier, dossier / "relief.f32", nx, nz, x0, z0, a.pas, dossier / "moteur"))
     return 0
 
 

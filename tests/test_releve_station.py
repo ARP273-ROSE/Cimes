@@ -79,7 +79,7 @@ def test_releve_puis_paquet(tmp_path, monkeypatch, capsys, besoin_outil):
     assert (dossier / "moteur" / "bati.bin").stat().st_size == 6
 
     grille = json.loads((dossier / "relief.grille").read_text(encoding="utf-8"))
-    assert grille["pas"] == 25.0 and grille["noeuds"] >= 2
+    assert grille["pas"] == 25.0 and grille["nx"] >= 2 and grille["nz"] >= 2
     commande = sortie.strip().splitlines()[-1].split()
     assert commande[:2] == ["cimes", "importer"]
     paquet = tmp_path / "essai.cimes"
