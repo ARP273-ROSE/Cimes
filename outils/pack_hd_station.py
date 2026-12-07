@@ -6,6 +6,7 @@ Tignes – Val d'Isère, rendu indépendant du lieu : la grille est celle du rel
   pack_hd_station.py RELEVE telecharger DOSSIER [mnt|mnh|ortho …]
   pack_hd_station.py RELEVE lambert DOSSIER      MNT sur la grille d'origine du LiDAR, à lancer avant « relief »
   pack_hd_station.py RELEVE suisse DOSSIER       là où la France n'a rien : relief et photo aérienne de swisstopo
+  pack_hd_station.py RELEVE aoste DOSSIER --vda=FICHIER   Vallée d'Aoste : relief à 2 m de la Région, converti
   pack_hd_station.py RELEVE ortho_secours DOSSIER  là où aucune source n'a de relief au mètre : photo satellite à 10 m
   pack_hd_station.py RELEVE relief DOSSIER       pyramide d'altitudes 1/2/4/8 m : DOSSIER/relief.pnhd
   pack_hd_station.py RELEVE relief_fin DOSSIER   sol à 5 m des données du paquet : RELEVE/moteur/relief_fin.bin
@@ -49,8 +50,8 @@ def regler(releve):
     grille = json.load(open(os.path.join(releve, 'relief.grille'), encoding='utf-8'))
     if not SOURCES:
         SOURCES.extend({'FR': ['ign'], 'CH': ['swisstopo']}.get(station.get('pays'), []))
-    if not SOURCES or not set(SOURCES) <= {'ign', 'swisstopo'}:
-        raise SystemExit("pack haute définition : sources connues « ign » (France) et « swisstopo » (Suisse), "
+    if not SOURCES or not set(SOURCES) <= {'ign', 'swisstopo', 'vda'}:
+        raise SystemExit("pack haute définition : sources connues « ign » (France), « swisstopo » (Suisse) et « vda » (Vallée d'Aoste), "
                          "à donner par --sources=ign,swisstopo pour un domaine à cheval sur la frontière")
     LAT_O, LON_O = float(station['origine']['lat']), float(station['origine']['lon'])
     M_LON = M_LAT * math.cos(math.radians(LAT_O))
@@ -826,6 +827,115 @@ def suisse(dossier):
     print('nœuds pris au relief suisse : %d (%.1f %%)' % (pris, 100.0 * pris / (NI * NJ)), flush=True)
 
 
+VDA = ''                              # --vda=FICHIER : relief d'Aoste converti (u16 en décimètres + FICHIER.json)
+
+
+def aoste(dossier):
+    """Vallée d'Aoste : le relief LiDAR à 2 m de la Région (DTM 2005/2008, CC BY 4.0, un seul fichier pour toute la
+    vallée, en UTM 32 ED50), là où ni la France ni la Suisse n'ont de relevé au mètre. Masque des nœuds pris :
+    DOSSIER/it_masque."""
+    import numpy as np
+    from pyproj import Transformer
+    from scipy import ndimage
+    if not VDA or not os.path.exists(VDA + '.json'):
+        raise SystemExit("relief d'Aoste : donner --vda=FICHIER (grille convertie, avec FICHIER.json)")
+    t = json.load(open(VDA + '.json'))
+    nc, nr, pas_it = int(t['ncols']), int(t['nrows']), float(t['cellsize'])
+    e0, n1 = float(t['xllcorner']), float(t['yllcorner']) + nr * pas_it
+    m = np.memmap(VDA, '<u2', 'r', shape=(nr, nc))
+    for d in ('it_masque', 'mnt'):
+        os.makedirs(os.path.join(dossier, d), exist_ok=True)
+    vers = Transformer.from_crs(4326, 23032, always_xy=True)
+    pas = 200
+    jg, ig = np.meshgrid(np.arange(0, NJ + pas, pas), np.arange(0, NI + pas, pas))
+    ec, ncd = vers.transform(LON_O + (X0 + jg * PX) / M_LON, LAT_O - (Z0 + ig * PZ) / M_LAT)
+
+    def italien(ii, jj):
+        """Altitude italienne aux nœuds (ii, jj) de la grille du jeu, nan hors couverture."""
+        e = ndimage.map_coordinates(ec, [ii / pas, jj / pas], order=1)
+        n = ndimage.map_coordinates(ncd, [ii / pas, jj / pas], order=1)
+        r = (n1 - n) / pas_it - 0.5
+        c = (e - e0) / pas_it - 0.5
+        r0, r1 = int(max(r.min() - 2, 0)), int(min(r.max() + 3, nr))
+        c0, c1 = int(max(c.min() - 2, 0)), int(min(c.max() + 3, nc))
+        if r1 - r0 < 2 or c1 - c0 < 2:
+            return np.full(ii.shape, np.nan, 'f4')
+        bloc = np.asarray(m[r0:r1, c0:c1]).astype('f4') / 10.0
+        bloc[bloc <= 0.0] = np.nan
+        return ndimage.map_coordinates(bloc, [r - r0, c - c0], order=1, mode='constant', cval=np.nan)
+
+    # Raccord : là où un autre relevé au mètre recouvre l'italien (les dalles voisines débordent de la frontière),
+    # leur écart — plusieurs mètres sur les glaciers, relevés à quinze ans d'intervalle — est porté dans le
+    # versant italien et s'éteint sur 400 m. Calculé sur les nœuds à 25 m.
+    autre = np.full((NZ, NX), np.nan, 'f4')
+    for ti in range(0, NI, T):
+        for tj in range(0, NJ, T):
+            h, w = min(T, NI - ti), min(T, NJ - tj)
+            f = os.path.join(dossier, 'mnt', '%05d_%05d.bin' % (ti, tj))
+            if not os.path.exists(f):
+                continue
+            a = np.fromfile(f, '<f4').reshape(h, w)
+            fs = os.path.join(dossier, 'mnt_secours', '%05d_%05d.npy' % (ti, tj))
+            if os.path.exists(fs):
+                sec = np.unpackbits(np.load(fs))[:h * w].reshape(h, w).astype(bool)
+                fc = os.path.join(dossier, 'ch_masque', '%05d_%05d.npy' % (ti, tj))
+                if os.path.exists(fc):
+                    sec &= ~np.unpackbits(np.load(fc))[:h * w].reshape(h, w).astype(bool)
+                a = np.where(sec, np.nan, a)
+            fi = os.path.join(dossier, 'it_masque', '%05d_%05d.npy' % (ti, tj))
+            if os.path.exists(fi):        # (déjà passé ici : ces nœuds ne sont pas un « autre » relevé)
+                a = np.where(np.unpackbits(np.load(fi))[:h * w].reshape(h, w).astype(bool), np.nan, a)
+            r0, c0 = (-ti) % K, (-tj) % K
+            b = a[r0::K, c0::K]
+            autre[(ti + r0) // K:(ti + r0) // K + b.shape[0], (tj + c0) // K:(tj + c0) // K + b.shape[1]] = b
+    gj, gi = np.meshgrid(np.arange(NX) * float(K), np.arange(NZ) * float(K))
+    ecart = np.where((autre > -500.0) & (autre < 9000.0), autre, np.nan) - italien(gi, gj)
+    commun = np.isfinite(ecart) & (np.abs(ecart) < 60.0)
+    raccord = np.zeros((NZ, NX), 'f4')
+    if commun.any():
+        ecart = ndimage.median_filter(np.where(commun, ecart, 0.0), size=3)
+        distance, (qi, qj) = ndimage.distance_transform_edt(~commun, return_indices=True)
+        raccord = (ecart[qi, qj] * np.exp(-distance * K * PX / 400.0)).astype('f4')
+        print("raccord avec les relevés voisins : %d nœuds communs, écart médian %.1f m" % (
+            int(commun.sum()), float(np.median(ecart[commun]))), flush=True)
+    pris = 0
+    for ti in range(0, NI, T):
+        for tj in range(0, NJ, T):
+            h, w = min(T, NI - ti), min(T, NJ - tj)
+            f = os.path.join(dossier, 'mnt', '%05d_%05d.bin' % (ti, tj))
+            a = np.fromfile(f, '<f4').reshape(h, w).copy() if os.path.exists(f) else np.full((h, w), np.nan, 'f4')
+            vide = ~np.isfinite(a) | (a < -500.0) | (a > 9000.0)
+            fi = os.path.join(dossier, 'it_masque', '%05d_%05d.npy' % (ti, tj))
+            if os.path.exists(fi):        # (reprise : les nœuds italiens sont refaits)
+                vide |= np.unpackbits(np.load(fi))[:h * w].reshape(h, w).astype(bool)
+            fs = os.path.join(dossier, 'mnt_secours', '%05d_%05d.npy' % (ti, tj))
+            if os.path.exists(fs):        # (le secours français déborde de la frontière : le relevé italien d'abord)
+                sec = np.unpackbits(np.load(fs))[:h * w].reshape(h, w).astype(bool)
+                fc = os.path.join(dossier, 'ch_masque', '%05d_%05d.npy' % (ti, tj))
+                if os.path.exists(fc):
+                    sec &= ~np.unpackbits(np.load(fc))[:h * w].reshape(h, w).astype(bool)
+                vide |= sec
+            if not vide.any():
+                continue
+            jj, ii = np.meshgrid(np.arange(tj, tj + w, dtype='f8'), np.arange(ti, ti + h, dtype='f8'))
+            v = italien(ii, jj) + ndimage.map_coordinates(raccord, [ii / K, jj / K], order=1, mode='nearest')
+            masque = vide & np.isfinite(v)
+            if not masque.any():
+                continue
+            a[masque] = v[masque]
+            # (couture : sur 60 m, le relevé voisin glisse vers l'italien là où les deux existent — pas de marche)
+            pres = ndimage.distance_transform_edt(~masque)
+            fondu = ~masque & np.isfinite(v) & np.isfinite(a) & (pres < 60.0)
+            k = (pres[fondu] / 60.0).astype('f4')
+            a[fondu] = v[fondu] + (a[fondu] - v[fondu]) * k * k * (3.0 - 2.0 * k)
+            pris += int(masque.sum())
+            np.save(os.path.join(dossier, 'it_masque', '%05d_%05d.npy' % (ti, tj)), np.packbits(masque))
+            with open(f + '.tmp', 'wb') as sortie:
+                sortie.write(a.astype('<f4').tobytes())
+            os.replace(f + '.tmp', f)
+    print("nœuds pris au relief d'Aoste : %d (%.1f %%)" % (pris, 100.0 * pris / (NI * NJ)), flush=True)
+
+
 def lire_brut(u):
     for essai in range(6):
         try:
@@ -895,6 +1005,9 @@ def ortho_secours(dossier):
                 continue
             vide = ~np.isfinite(np.fromfile(fm, '<f4').reshape(h, w)) if os.path.exists(fm) else np.ones((h, w), bool)
             fc, fp = os.path.join(dossier, 'ch_masque', '%05d_%05d.npy' % (ti, tj)), f[:-4] + '.ch.npy'
+            fi = os.path.join(dossier, 'it_masque', '%05d_%05d.npy' % (ti, tj))
+            if os.path.exists(fi):        # (relief italien, sans photo aérienne libre)
+                vide |= np.unpackbits(np.load(fi))[:h * w].reshape(h, w).astype(bool)
             if os.path.exists(fc):        # (nœuds suisses restés sans photo)
                 suisses = np.unpackbits(np.load(fc))[:h * w].reshape(h, w).astype(bool)
                 peints = np.unpackbits(np.load(fp))[:h * w].reshape(h, w).astype(bool) if os.path.exists(fp) else np.zeros((h, w), bool)
@@ -916,6 +1029,9 @@ def ortho_secours(dossier):
 
 
 if __name__ == '__main__':
+    for arg in [x for x in sys.argv if x.startswith('--vda=')]:
+        VDA = arg.split('=', 1)[1]
+        sys.argv.remove(arg)
     for arg in [x for x in sys.argv if x.startswith('--sources=')]:
         SOURCES.extend(v for v in arg.split('=', 1)[1].split(',') if v)
         sys.argv.remove(arg)
@@ -934,7 +1050,9 @@ if __name__ == '__main__':
     if quoi == 'suisse' or (quoi == 'tout' and ch):
         suisse(dossier)
         ortho_suisse(dossier)
-    if quoi == 'ortho_secours' or (quoi == 'tout' and ch):
+    if quoi == 'aoste' or (quoi == 'tout' and 'vda' in SOURCES):
+        aoste(dossier)
+    if quoi == 'ortho_secours' or (quoi == 'tout' and (ch or 'vda' in SOURCES)):
         ortho_secours(dossier)
     if quoi in ('relief', 'tout'):
         carreler_altitudes(dossier, os.path.join(dossier, 'relief.pnhd'))

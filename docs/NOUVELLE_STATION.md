@@ -98,7 +98,15 @@ refaire le relevé avec `--relief-hd DOSSIER` : chaque nœud couvert prend le so
 sur 500 m au-delà (écart ramené à ±1,5 m). Puis `relief`, `relief_fin` et le paquet. Sans ce recalage, remontées
 et pistes ne tombent pas sur le sol du pack.
 
-**Versant sans donnée au mètre** (l'Italie, par exemple) : le sol reste celui du relevé à 25 m, et
+**Vallée d'Aoste** (`--sources=…,vda --vda=FICHIER`, étape `aoste`) : relief LiDAR à 2 m de la Région (DTM
+2005/2008, CC BY 4.0, « Regione Autonoma Valle d'Aosta »), un seul fichier pour toute la vallée
+(`geoprodotti.regione.vda.it/download/DTM0508_002/DTM0508_002_UNICO.zip`, 2,6 Go, grille texte en UTM 32 ED50) à
+convertir une fois en `u16` de décimètres avec son `.json` d'en-tête. Calé en plan sur le relevé suisse sans
+décalage mesurable ; en altitude il est 5 à 10 m plus haut sur les glaciers frontaliers (quinze ans d'écart) :
+l'étape porte cet écart dans le versant italien, l'éteint sur 400 m et fond la couture sur 60 m (marche médiane
+restante 0,3 m). Pas de photo aérienne italienne libre : `ortho_secours` s'en charge.
+
+**Versant sans donnée au mètre** : le sol reste celui du relevé à 25 m, et
 `ortho_secours` y pose la mosaïque Sentinel-2 sans nuages de 2016 (10 m ; crédit « Sentinel-2 cloudless 2016 by
 EOX IT Services GmbH, contient des données Copernicus Sentinel modifiées », CC BY 4.0).
 
