@@ -110,6 +110,14 @@ restante 0,3 m). Pas de photo aérienne italienne libre : `ortho_secours` s'en c
 `ortho_secours` y pose la mosaïque Sentinel-2 sans nuages de 2016 (10 m ; crédit « Sentinel-2 cloudless 2016 by
 EOX IT Services GmbH, contient des données Copernicus Sentinel modifiées », CC BY 4.0).
 
+## Trains
+
+`python outils/releve_trains.py RELEVE [--garder-osm FICHIER | --osm FICHIER]` relève les lignes ferroviaires de
+la carte (trains de vallée, trains à crémaillère, tramways) dans `RELEVE/moteur/trains.json` : voie en plan et en
+altitude, arrêts, tunnels, type de crémaillère, écartement. Annexe emportée par le paquet ; **le moteur ne dessine
+pas encore les trains**. L'altitude vient du relief à 25 m lissé : la pente maximale affichée est surestimée
+(33 % relevés sur une ligne qui en fait 20), à reprendre sur le relevé au mètre.
+
 ## Fiches des remontées
 
 `outils/fiches_remontees.py` lit une copie locale de reportages (pages à « champ : valeur »), en tire une fiche
