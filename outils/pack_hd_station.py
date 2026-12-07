@@ -203,7 +203,45 @@ def assembler(dossier, nom):
                 h, w = min(T, NI - ti), min(T, NJ - tj)
                 a[ti:ti + h, tj:tj + w] = np.fromfile(os.path.join(dossier, nom, '%05d_%05d.bin' % (ti, tj)), '<f4').reshape(h, w)
         a.flush()
+    temoin = f + '.propre'
+    if nom == 'mnt' and (not frais or not os.path.exists(temoin)):
+        retirer_aberrations(a)
+        open(temoin, 'w').close()
     return a
+
+
+ECART_ABERRANT = 150.0                # m entre le relevé au mètre et le relief à 25 m : au-delà, ce n'est plus une falaise
+
+
+def retirer_aberrations(a):
+    """Puits et pics du relevé au mètre (retours parasites : jusqu'à 1 800 m sous le terrain sur quelques dizaines de
+    mètres carrés) : là où il s'écarte de plus de ECART_ABERRANT du relief à 25 m, la tache entière — tout ce qui
+    s'en écarte de plus de 40 m autour, élargi de 10 m — reprend le relief à 25 m. Par bandes, sur place."""
+    import numpy as np
+    from scipy import ndimage
+    h = np.fromfile(os.path.join(RELEVE, 'relief.f32'), '<f4').reshape(NZ, NX)
+    bande, halo, repris = 2000, 100, 0
+    for i0 in range(0, NI, bande):
+        j0, j1 = max(i0 - halo, 0), min(i0 + bande + halo, NI)
+        t = np.asarray(a[j0:j1])
+        ii = np.broadcast_to((np.arange(j0, j1) / K)[:, None], t.shape)
+        jj = np.broadcast_to((np.arange(NJ) / K)[None, :], t.shape)
+        ref = ndimage.map_coordinates(h, [ii, jj], order=1, mode='nearest')
+        ecart = np.abs(np.where(np.isfinite(t), t, ref) - ref)
+        if not (ecart > ECART_ABERRANT).any():
+            continue
+        taches, _ = ndimage.label(ecart > 40.0)
+        fautives = np.unique(taches[ecart > ECART_ABERRANT])
+        masque = ndimage.binary_dilation(np.isin(taches, fautives[fautives > 0]), iterations=10)
+        coeur = slice(i0 - j0, min(i0 + bande, NI) - j0)
+        m = masque[coeur]
+        if m.any():
+            bloc = t[coeur].copy()
+            bloc[m] = ref[coeur][m]
+            a[i0:i0 + bloc.shape[0]] = bloc
+            repris += int(m.sum())
+    a.flush()
+    print('nœuds aberrants repris au relief à 25 m :', repris, flush=True)
 
 
 def lire_ortho(dossier, ti, tj):
