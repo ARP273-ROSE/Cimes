@@ -16,6 +16,7 @@ PAGE_A = """<html><body><h1>x</h1>
 <div>Débit</div><div>: 2 400 personnes/heure</div>
 <div>Nombre de pylônes</div><div>: 4</div>
 <div>Sens de montée</div><div>: gauche</div>
+<div>Espacement</div><div>: 9,6 s</div>
 <div>P1</div><div>: 12C/12C</div><div>P2</div><div>: 8S/6S</div><div>P3</div><div>: 4S + 8S/6S</div><div>P4</div><div>: Support</div>
 <script>var x = "Débit 9";</script></body></html>"""
 PAGE_B = """<ul><li><strong>Longueur suivant la pente :</strong> 400 m</li>
@@ -95,7 +96,7 @@ def test_de_la_copie_au_releve(tmp_path, capsys):
     siege = json.loads((releve / "tsd6_grand_cret.json").read_text(encoding="utf-8"))
     assert siege["vitesse"] == 5 and siege["debit"] == 2400 and siege["places"] == 6 and siege["annee"] == 1998
     assert siege["sens_droite"] is False and siege["constructeur"] == "Atelier Exemple"
-    assert siege["espacement"] == 45.0                       # 5 m/s × 3600 × 6 places / 2400 p/h
+    assert siege["espacement"] == 48.0                       # 9,6 s de la fiche × 5 m/s (et non 9,6 m)
     assert [p["d"] for p in siege["pylones"]] == [100.0, 350.0, 600.0, 850.0]      # positions relevées gardées
     assert siege["pylones"][0]["montee"] == [[12, "C"]] and siege["pylones"][2]["montee"] == [[4, "S"], [8, "S"]]
     assert siege["pylones"][3]["montee"] == [[8, "S"]]        # « Support » sans nombre : nombre par défaut

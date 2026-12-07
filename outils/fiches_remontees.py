@@ -128,6 +128,11 @@ def fiche(brut: dict) -> dict:
         if n in CHAMPS:
             cle = CHAMPS[n]
             v = duree(valeur) if cle == "trajet_s" else nombre(valeur)
+            if cle == "espacement" and v is not None and re.search(r"\d\s*(?:s|sec|secondes?)\b", sans_accent(valeur)):
+                # (donné en secondes sur certaines fiches : gardé à part, converti avec la vitesse au moment de poser)
+                if 2.0 <= v <= 600.0:
+                    f.setdefault("espacement_s", v)
+                continue
             if v is not None and BORNES[cle][0] <= v <= BORNES[cle][1]:
                 f.setdefault(cle, v)
         elif n in POSITIONS:
@@ -322,6 +327,8 @@ def poser(fiches_json, releve, domaines):
         if ligne.get("famille") not in ("telepherique", "funiculaire", "tapis"):
             if "espacement" in f and 4.0 <= f["espacement"] <= 400.0:
                 sur("espacement", f["espacement"], "espacement")
+            elif "espacement_s" in f and 4.0 <= f["espacement_s"] * float(ligne.get("vitesse", 0.0)) <= 400.0:
+                sur("espacement", round(f["espacement_s"] * float(ligne["vitesse"]), 1), "espacement")
             elif "debit" in f and "vitesse" in f:
                 sur("espacement", min(max(round(f["vitesse"] * 3600.0 * float(ligne.get("places", 1) or 1) / f["debit"], 1), 6.0), 400.0), "espacement")
         # pylônes : balanciers de la fiche sur les positions relevées si le compte y est, sinon posés par la règle
