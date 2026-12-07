@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Pack haute définition d'une station (ordinateurs) : relief au mètre, arbres et photo aérienne de l'IGN
-(LiDAR HD et BD ORTHO, Licence Ouverte Etalab 2.0). France seulement. Repris de l'outil du simulateur de
+(LiDAR HD et BD ORTHO, Licence Ouverte Etalab 2.0) en France, de swisstopo (swissALTI3D, SWISSIMAGE) en Suisse. Repris de l'outil du simulateur de
 Tignes – Val d'Isère, rendu indépendant du lieu : la grille est celle du relevé (outils/releve_station.py).
 
   pack_hd_station.py RELEVE telecharger DOSSIER [mnt|mnh|ortho …]
   pack_hd_station.py RELEVE lambert DOSSIER      MNT sur la grille d'origine du LiDAR, à lancer avant « relief »
+  pack_hd_station.py RELEVE suisse DOSSIER       là où la France n'a rien : relief et photo aérienne de swisstopo
   pack_hd_station.py RELEVE relief DOSSIER       pyramide d'altitudes 1/2/4/8 m : DOSSIER/relief.pnhd
   pack_hd_station.py RELEVE relief_fin DOSSIER   sol à 5 m des données du paquet : RELEVE/moteur/relief_fin.bin
   pack_hd_station.py RELEVE arbres DOSSIER       arbres de la hauteur de végétation : DOSSIER/arbres.pnhd
@@ -21,6 +22,7 @@ Grille régulière dans le repère du jeu, pas de 1 m : les mailles à 25 m du r
 reprend le RGE ALTI ; là où rien ne répond, le relief à 25 m du relevé.
 """
 import json
+import re
 import struct
 import math
 import os
@@ -34,6 +36,7 @@ M_LAT = 111320.0
 NX = NZ = NJ = NI = 0
 X0 = X1 = Z0 = Z1 = PX = PZ = 0.0
 RELEVE = ''
+SOURCES = []                          # « ign », « swisstopo » : d'après le pays de la station, ou --sources=
 ARBRES_ALT = (200.0, 2400.0)          # altitudes entre lesquelles un sommet de végétation est un arbre (Alpes)
 K = 25
 T = 2000
@@ -43,8 +46,11 @@ def regler(releve):
     global LAT_O, LON_O, M_LON, NX, NZ, NJ, NI, X0, X1, Z0, Z1, PX, PZ, RELEVE
     station = json.load(open(os.path.join(releve, 'station.json'), encoding='utf-8'))
     grille = json.load(open(os.path.join(releve, 'relief.grille'), encoding='utf-8'))
-    if station.get('pays') != 'FR':
-        raise SystemExit("pack haute définition : sources de l'IGN, France seulement")
+    if not SOURCES:
+        SOURCES.extend({'FR': ['ign'], 'CH': ['swisstopo']}.get(station.get('pays'), []))
+    if not SOURCES or not set(SOURCES) <= {'ign', 'swisstopo'}:
+        raise SystemExit("pack haute définition : sources connues « ign » (France) et « swisstopo » (Suisse), "
+                         "à donner par --sources=ign,swisstopo pour un domaine à cheval sur la frontière")
     LAT_O, LON_O = float(station['origine']['lat']), float(station['origine']['lon'])
     M_LON = M_LAT * math.cos(math.radians(LAT_O))
     NX, NZ = int(grille.get('nx', grille.get('noeuds', 0))), int(grille.get('nz', grille.get('noeuds', 0)))
@@ -154,6 +160,9 @@ def mnt_lambert(dossier):
                 if vide.any():
                     r = np.frombuffer(lire(u % SECOURS_MNT, w * h * 4), '<f4').reshape(h, w)
                     a[vide] = r[vide]
+                    # (rien non plus au secours : hors de France. Marqué nan, que l'interpolation propage — une valeur
+                    # d'absence mêlée à ses voisines donnerait une altitude fausse mais plausible)
+                    a[~np.isfinite(a) | (a < -500.0) | (a > 9000.0)] = np.nan
                 with open(f + '.tmp', 'wb') as s:
                     s.write(a.tobytes())
                 os.replace(f + '.tmp', f)
@@ -657,27 +666,166 @@ def decor(dossier, sortie):
           % (nb, n_mes, n_rep, nr, nba, os.path.getsize(sortie) >> 10))
 
 
+# --- Suisse : relief swissALTI3D et photo aérienne SWISSIMAGE de swisstopo (données ouvertes, source à citer) --------
+STAC_CH = 'https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissalti3d/items'
+WMS_CH = ('https://wms.geo.admin.ch/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ch.swisstopo.swissimage&STYLES='
+          '&CRS=EPSG:4326&FORMAT=image/jpeg')
+PAS_CH = 2.0                          # m : dalles à 2 m (celles à 0,5 m pèsent seize fois plus)
+
+
+def emprise_geo():
+    return LAT_O - Z1 / M_LAT, LON_O + X0 / M_LON, LAT_O - Z0 / M_LAT, LON_O + X1 / M_LON      # sud, ouest, nord, est
+
+
+def suisse(dossier):
+    """Là où le relevé français n'a rien : le relief suisse à 2 m, rééchantillonné sur la grille du jeu. Écrit dans
+    les tuiles de DOSSIER/mnt (créées si la France n'est pas une source) et garde, tuile par tuile, le masque des
+    nœuds venus de Suisse (DOSSIER/ch_masque) pour la photo aérienne."""
+    import numpy as np
+    import tifffile
+    from pyproj import Transformer
+    from scipy import ndimage
+    for d in ('ch_mnt', 'ch_masque', 'mnt'):
+        os.makedirs(os.path.join(dossier, d), exist_ok=True)
+    sud, ouest, nord, est = emprise_geo()
+    dalles, u = {}, '%s?bbox=%.5f,%.5f,%.5f,%.5f&limit=100' % (STAC_CH, ouest, sud, est, nord)
+    while u and len(dalles) < 20000:
+        g = json.loads(lire_brut(u))
+        for f in g.get('features', []):
+            cle = str(f.get('id', '')).split('_')[-1]
+            if not re.fullmatch(r'\d{4}-\d{4}', cle):
+                continue
+            for nom, a in f.get('assets', {}).items():
+                if nom.endswith('.tif') and a.get('eo:gsd') == PAS_CH and str(a.get('href', '')).startswith('https://data.geo.admin.ch/'):
+                    if cle not in dalles or str(f['id']) > dalles[cle][0]:          # (la plus récente)
+                        dalles[cle] = (str(f['id']), a['href'])
+        u = next((l.get('href') for l in g.get('links', []) if l.get('rel') == 'next'), None)
+    print('dalles suisses', len(dalles), flush=True)
+    if not dalles:
+        return
+    es = [int(c.split('-')[0]) for c in dalles]
+    ns = [int(c.split('-')[1]) for c in dalles]
+    e0, n1 = min(es) * 1000.0, (max(ns) + 1) * 1000.0
+    W, H = int((max(es) + 1 - min(es)) * 1000 / PAS_CH), int((max(ns) + 1 - min(ns)) * 1000 / PAS_CH)
+    m = np.memmap(os.path.join(dossier, '_ch.dat'), '<f4', 'w+', shape=(H, W))
+    m[:] = np.nan
+    cote = int(1000 / PAS_CH)
+    for k, (cle, (_, href)) in enumerate(sorted(dalles.items())):
+        f = os.path.join(dossier, 'ch_mnt', cle + '.tif')
+        if not os.path.exists(f):
+            d = lire_brut(href)
+            with open(f + '.tmp', 'wb') as sortie:
+                sortie.write(d)
+            os.replace(f + '.tmp', f)
+            time.sleep(0.05)
+        a = tifffile.TiffFile(f).pages[0].asarray().astype('f4')
+        if a.shape != (cote, cote):
+            continue
+        a[(a < -500.0) | (a > 9000.0)] = np.nan
+        c, r = int((int(cle.split('-')[0]) * 1000.0 - e0) / PAS_CH), int((n1 - (int(cle.split('-')[1]) + 1) * 1000.0) / PAS_CH)
+        m[r:r + cote, c:c + cote] = a
+        if k % 50 == 0:
+            print('dalle', k, '/', len(dalles), flush=True)
+    vers = Transformer.from_crs(4326, 2056, always_xy=True)
+    pas = 200
+    jg, ig = np.meshgrid(np.arange(0, NJ + pas, pas), np.arange(0, NI + pas, pas))
+    ec, nc = vers.transform(LON_O + (X0 + jg * PX) / M_LON, LAT_O - (Z0 + ig * PZ) / M_LAT)
+    pris = 0
+    for ti in range(0, NI, T):
+        for tj in range(0, NJ, T):
+            h, w = min(T, NI - ti), min(T, NJ - tj)
+            f = os.path.join(dossier, 'mnt', '%05d_%05d.bin' % (ti, tj))
+            a = np.fromfile(f, '<f4').reshape(h, w).copy() if os.path.exists(f) else np.full((h, w), np.nan, 'f4')
+            vide = ~np.isfinite(a) | (a < -500.0) | (a > 9000.0)
+            if vide.any():
+                jj, ii = np.meshgrid(np.arange(tj, tj + w) / pas, np.arange(ti, ti + h) / pas)
+                e = ndimage.map_coordinates(ec, [ii, jj], order=1)
+                n = ndimage.map_coordinates(nc, [ii, jj], order=1)
+                # (nan : hors de Suisse ; l'interpolation le propage, le nœud reste vide)
+                r = ndimage.map_coordinates(m, [(n1 - n) / PAS_CH - 0.5, (e - e0) / PAS_CH - 0.5], order=1, mode='constant', cval=np.nan)
+                masque = vide & np.isfinite(r)
+                a[masque] = r[masque]
+                a[vide & ~masque] = np.nan
+                pris += int(masque.sum())
+                np.save(os.path.join(dossier, 'ch_masque', '%05d_%05d.npy' % (ti, tj)), np.packbits(masque))
+            if vide.any() or not os.path.exists(f):
+                with open(f + '.tmp', 'wb') as sortie:
+                    sortie.write(a.astype('<f4').tobytes())
+                os.replace(f + '.tmp', f)
+    print('nœuds pris au relief suisse : %d (%.1f %%)' % (pris, 100.0 * pris / (NI * NJ)), flush=True)
+
+
+def lire_brut(u):
+    for essai in range(6):
+        try:
+            return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'cimes-releve/0.1'}), timeout=240).read()
+        except Exception as e:
+            print('  reprise', essai, str(e)[:120], flush=True)
+            time.sleep(5 + 15 * essai)
+    raise RuntimeError(u)
+
+
+def ortho_suisse(dossier):
+    """Photo aérienne suisse sur les nœuds pris au relief suisse ; le reste de la tuile garde la photo française."""
+    import io
+    import numpy as np
+    from PIL import Image
+    os.makedirs(os.path.join(dossier, 'ortho'), exist_ok=True)
+    faites = 0
+    for ti in range(0, NI, T):
+        for tj in range(0, NJ, T):
+            h, w = min(T, NI - ti), min(T, NJ - tj)
+            fm = os.path.join(dossier, 'ch_masque', '%05d_%05d.npy' % (ti, tj))
+            f = os.path.join(dossier, 'ortho', '%05d_%05d.jpg' % (ti, tj))
+            temoin = f + '.ch'
+            if not os.path.exists(fm) or os.path.exists(temoin):
+                continue
+            masque = np.unpackbits(np.load(fm))[:h * w].reshape(h, w).astype(bool)
+            if not masque.any():
+                continue
+            x0, z0 = X0 + (tj - 0.5) * PX, Z0 + (ti - 0.5) * PZ
+            u = '%s&BBOX=%.8f,%.8f,%.8f,%.8f&WIDTH=%d&HEIGHT=%d' % (
+                WMS_CH, LAT_O - (z0 + h * PZ) / M_LAT, LON_O + x0 / M_LON, LAT_O - z0 / M_LAT, LON_O + (x0 + w * PX) / M_LON, w, h)
+            ch = np.asarray(Image.open(io.BytesIO(lire_brut(u))).convert('RGB'))
+            if ch.shape[:2] != (h, w):
+                continue
+            base = np.asarray(Image.open(f).convert('RGB')).copy() if os.path.exists(f) else np.full((h, w, 3), 235, 'u1')
+            base[masque] = ch[masque]
+            Image.fromarray(base).save(f, 'JPEG', quality=90)
+            open(temoin, 'w').close()
+            faites += 1
+            time.sleep(0.2)
+    print('tuiles de photo aérienne complétées en Suisse :', faites, flush=True)
+
+
 if __name__ == '__main__':
+    for arg in [x for x in sys.argv if x.startswith('--sources=')]:
+        SOURCES.extend(v for v in arg.split('=', 1)[1].split(',') if v)
+        sys.argv.remove(arg)
     if len(sys.argv) < 4:
         print(__doc__)
         sys.exit(2)
     regler(sys.argv[1])
     quoi, dossier = sys.argv[2], sys.argv[3]
     os.makedirs(dossier, exist_ok=True)
-    if quoi in ('telecharger', 'tout'):
+    fr, ch = 'ign' in SOURCES, 'swisstopo' in SOURCES
+    if quoi == 'telecharger' or (quoi == 'tout' and fr):
         for c in (sys.argv[4:] if quoi == 'telecharger' else []) or list(COUCHES):
             telecharger(dossier, c)
-    if quoi in ('lambert', 'tout'):
+    if quoi == 'lambert' or (quoi == 'tout' and fr):
         mnt_lambert(dossier)
+    if quoi == 'suisse' or (quoi == 'tout' and ch):
+        suisse(dossier)
+        ortho_suisse(dossier)
     if quoi in ('relief', 'tout'):
         carreler_altitudes(dossier, os.path.join(dossier, 'relief.pnhd'))
     if quoi in ('relief_fin', 'tout'):
         relief_fin(dossier, os.path.join(RELEVE, 'moteur', 'relief_fin.bin'))
-    if quoi in ('arbres', 'tout'):
+    if quoi == 'arbres' or (quoi == 'tout' and fr):
         arbres(dossier, os.path.join(dossier, 'arbres.pnhd'))
-    if quoi in ('decor', 'tout'):
+    if quoi == 'decor' or (quoi == 'tout' and fr):
         decor(dossier, os.path.join(RELEVE, 'moteur', 'decor.bin'))
-    if quoi in ('batiments', 'tout'):
+    if quoi == 'batiments' or (quoi == 'tout' and fr):
         batiments(dossier)
         nettoyer_arbres(dossier)
     print(json.dumps({'ni': NI, 'nj': NJ}))

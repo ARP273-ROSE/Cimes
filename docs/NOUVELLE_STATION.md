@@ -85,6 +85,12 @@ Mesuré sur la deuxième station (8,3 km de côté) : 75 tuiles téléchargées,
 Le relief à 25 m (RGE ALTI) s'écarte du relevé LiDAR de 5 m en moyenne quadratique (forêt, falaises) : le sol
 affiché et skié est celui du LiDAR, les ouvrages gardent un couloir raccordé en pente douce.
 
+### Suisse
+
+Station suisse (`--pays CH`) : `tout` prend le relief (swissALTI3D, dalles à 2 m) et la photo aérienne (SWISSIMAGE)
+de swisstopo. Domaine à cheval sur la frontière : `--sources=ign,swisstopo` — la France d'abord, la Suisse là où
+la France n'a rien. Pas encore d'arbres ni de bâtiments en 3D côté suisse. Crédit à porter : « © swisstopo ».
+
 ## Fiches des remontées
 
 `outils/fiches_remontees.py` lit une copie locale de reportages (pages à « champ : valeur »), en tire une fiche
