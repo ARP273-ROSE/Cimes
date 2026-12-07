@@ -36,6 +36,7 @@ Source: "jeu\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 [Icons]
 Name: "{group}\Cimes — Tignes – Val d'Isère"; Filename: "{app}\cimes_3d.exe"; Parameters: "-- ""--station={app}\stations\tignes-val-disere.cimes"" --depart=domaine --heure-jeu=2026-02-15T11:00"; WorkingDir: "{app}"
 Name: "{group}\Cimes — deuxième station"; Filename: "{app}\cimes_3d.exe"; Parameters: "-- ""--station={app}\stations\praz-de-lys-sommand.cimes"" --depart=domaine --heure-jeu=2026-02-15T11:00"; WorkingDir: "{app}"
+Name: "{group}\Cimes — Les 3 Vallées (relevé léger)"; Filename: "{app}\cimes_3d.exe"; Parameters: "-- ""--station={app}\stations\les-3-vallees.cimes"" --depart=domaine --heure-jeu=2026-02-15T11:00"; WorkingDir: "{app}"
 Name: "{group}\Cimes — démonstration"; Filename: "{app}\cimes_3d.exe"; Parameters: "-- ""--station={app}\stations\demo.cimes"" --depart=domaine"; WorkingDir: "{app}"
 Name: "{group}\Dossier du jeu (pack haute définition)"; Filename: "{app}"
 Name: "{autodesktop}\Cimes"; Filename: "{app}\cimes_3d.exe"; Parameters: "-- ""--station={app}\stations\tignes-val-disere.cimes"" --depart=domaine --heure-jeu=2026-02-15T11:00"; WorkingDir: "{app}"; Tasks: bureau
