@@ -8,6 +8,7 @@ Tignes – Val d'Isère, rendu indépendant du lieu : la grille est celle du rel
   pack_hd_station.py RELEVE relief DOSSIER       pyramide d'altitudes 1/2/4/8 m : DOSSIER/relief.pnhd
   pack_hd_station.py RELEVE relief_fin DOSSIER   sol à 5 m des données du paquet : RELEVE/moteur/relief_fin.bin
   pack_hd_station.py RELEVE arbres DOSSIER       arbres de la hauteur de végétation : DOSSIER/arbres.pnhd
+  pack_hd_station.py RELEVE decor DOSSIER        bâtiments en 3D, routes, barrages (BD TOPO) : RELEVE/moteur/decor.bin
   pack_hd_station.py RELEVE batiments DOSSIER    bâtiments BD TOPO, puis retire les arbres qui tombent dessus
   pack_hd_station.py RELEVE tout DOSSIER         toutes les étapes dans l'ordre
 
@@ -20,6 +21,7 @@ Grille régulière dans le repère du jeu, pas de 1 m : les mailles à 25 m du r
 reprend le RGE ALTI ; là où rien ne répond, le relief à 25 m du relevé.
 """
 import json
+import struct
 import math
 import os
 import sys
@@ -447,6 +449,196 @@ def relief_fin(dossier, sortie):
           % (n, m, len(z_) / 1e6, float(e.mean()), float(e.min()), float(e.max())))
 
 
+# --- décor en 3D : bâtiments, routes et barrages (BD TOPO), hauteurs lues sur le relevé LiDAR -----------------------
+FORMAT_DECOR = """decor.bin, petit-boutiste : 'PNDC', u32 version (1), u32 nb de bâtiments, u32 nb de routes, u32 nb de barrages.
+Bâtiment : u8 n points, u8 style (0 chalet / maison, 1 immeuble, 2 hôtel ou commerce, 3 bâtiment léger), u16 égout
+au-dessus du sol (dm), u16 hauteur du toit (dm, de l'égout au faîtage), i32 x0, i32 z0 (dm), puis (n−1) × i16 dx, dz.
+Route : u16 n points, u8 largeur (dm/2), u8 importance (1 à 6), i32 x0, z0 (dm), (n−1) × i16 dx, dz (dm).
+Barrage : u8 n points, i32 x0, z0, (n−1) × i16 dx, dz (dm)."""
+
+
+def jeu(lo, la):
+    return (lo - LON_O) * M_LON, (LAT_O - la) * M_LAT
+
+
+def wfs(couche, cache):
+    f = os.path.join(cache, 'bdtopo_%s.json' % couche)
+    if os.path.exists(f):
+        return json.load(open(f))
+    bbox = '%.6f,%.6f,%.6f,%.6f' % (LAT_O - Z1 / M_LAT, LON_O + X0 / M_LON, LAT_O - Z0 / M_LAT, LON_O + X1 / M_LON)
+    out, debut = [], 0
+    while True:
+        u = ('https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:%s'
+             '&COUNT=5000&STARTINDEX=%d&SORTBY=cleabs&OUTPUTFORMAT=application/json&SRSNAME=urn:ogc:def:crs:EPSG::4326'
+             '&BBOX=%s,urn:ogc:def:crs:EPSG::4326' % (couche, debut, bbox))
+        for essai in range(6):
+            try:
+                g = json.load(urllib.request.urlopen(u, timeout=240))
+                break
+            except Exception as e:
+                print(' reprise', str(e)[:100], flush=True)
+                time.sleep(10 + 20 * essai)
+        else:
+            raise RuntimeError(u)
+        out += g['features']
+        print(couche, len(out), flush=True)
+        if len(g['features']) < 5000 or len(out) >= 400000:
+            break
+        debut += 5000
+    json.dump(out, open(f, 'w'))
+    return out
+
+
+def lonlat(p):
+    # (le service rend lat, lon ou lon, lat selon la version : on reconnaît la latitude à sa valeur)
+    return (p[0], p[1]) if p[0] < 20.0 else (p[1], p[0])
+
+
+def douglas(pts, tol):
+    if len(pts) < 3:
+        return pts
+    a, b = pts[0], pts[-1]
+    dmax, imax = 0.0, 0
+    ab = (b[0] - a[0], b[1] - a[1])
+    lab = math.hypot(*ab) or 1e-9
+    for i in range(1, len(pts) - 1):
+        p = pts[i]
+        d = abs(ab[0] * (a[1] - p[1]) - ab[1] * (a[0] - p[0])) / lab
+        if d > dmax:
+            dmax, imax = d, i
+    if dmax <= tol:
+        return [a, b]
+    return douglas(pts[:imax + 1], tol)[:-1] + douglas(pts[imax:], tol)
+
+
+def anneau(r, tol):
+    """Contour fermé simplifié (sans le point de fermeture) : coupé au point le plus loin du premier."""
+    if r[0] == r[-1]:
+        r = r[:-1]
+    if len(r) < 4:
+        return r
+    k = max(range(len(r)), key=lambda i: math.hypot(r[i][0] - r[0][0], r[i][1] - r[0][1]))
+    a = douglas(r[:k + 1], tol)
+    b = douglas(r[k:] + [r[0]], tol)
+    return a[:-1] + b[:-1]
+
+
+def aire(r):
+    return 0.5 * abs(sum(r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1] for i in range(len(r) - 1)))
+
+
+def suite(pts):
+    """i32 x0, z0 puis deltas i16 (décimètres) ; découpe si un delta dépasse ±3,2 km (jamais ici)."""
+    b = bytearray()
+    q = [(int(round(x * 10)), int(round(z * 10))) for x, z in pts]
+    b += struct.pack("<ii", *q[0])
+    for k in range(1, len(q)):
+        b += struct.pack("<hh", max(-32768, min(32767, q[k][0] - q[k - 1][0])), max(-32768, min(32767, q[k][1] - q[k - 1][1])))
+    return b
+
+
+
+def mesurer_toit(r, mnh):
+    """(égout, faîtage) en m au-dessus du sol, lus sur la hauteur du relevé LiDAR dans l'emprise ; None hors relevé."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    j0 = int(math.floor((min(p[0] for p in r) - X0) / PX))
+    j1 = int(math.ceil((max(p[0] for p in r) - X0) / PX)) + 1
+    i0 = int(math.floor((min(p[1] for p in r) - Z0) / PZ))
+    i1 = int(math.ceil((max(p[1] for p in r) - Z0) / PZ)) + 1
+    if j0 < 0 or i0 < 0 or j1 > NJ or i1 > NI or (j1 - j0) * (i1 - i0) > 4_000_000:
+        return None
+    im = Image.new('1', (j1 - j0, i1 - i0))
+    ImageDraw.Draw(im).polygon([((x - X0) / PX - j0, (z - Z0) / PZ - i0) for x, z in r], fill=1)
+    v = mnh[i0:i1, j0:j1][np.asarray(im)]
+    v = v[np.isfinite(v) & (v > -5.0) & (v < 120.0)]
+    if v.size < 5:
+        return None
+    return float(np.percentile(v, 15)), float(np.percentile(v, 93))
+
+
+def decor(dossier, sortie):
+    """Bâtiments, routes et barrages de la BD TOPO dans le format du moteur, voir FORMAT_DECOR."""
+    import struct
+    mnh = assembler(dossier, 'mnh') if os.path.isdir(os.path.join(dossier, 'mnh')) else None
+
+    def dedans(pts):
+        return all(X0 < x < X1 and Z0 < z < Z1 for x, z in pts)
+
+    bat = bytearray()
+    nb = n_mes = n_rep = 0
+    for f in wfs('batiment', dossier):
+        p = f['properties']
+        if p.get('etat_de_l_objet') not in (None, 'En service'):
+            continue
+        h = p.get('hauteur') or 0.0
+        g = f['geometry']
+        for poly in (g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]):
+            r = [jeu(*lonlat(q)) for q in poly[0]]
+            if aire(r) < 12.0 or not dedans(r):
+                continue
+            r = anneau(r, 0.4)
+            if len(r) < 3 or len(r) > 250:
+                continue
+            t0, t1 = p.get('altitude_minimale_toit'), p.get('altitude_maximale_toit')
+            toit = max(0.0, min(25.0, (t1 - t0) if (t0 and t1) else 0.0))
+            u = (p.get('usage_1') or '') + ' ' + (p.get('nature') or '')
+            style = 3 if p.get('construction_legere') else (2 if ('Commercial' in u or 'Industriel' in u or 'Sportif' in u) else
+                                                            (1 if (h > 13.0 or aire(r + [r[0]]) > 600.0) else 0))
+            me = mesurer_toit(r, mnh) if mnh is not None else None
+            hb = h
+            if me:
+                if me[1] < 2.0:          # (rien de bâti au-dessus du sol : démoli ou erreur)
+                    continue
+                hb, toit = max(me[0], 0.0), max(me[1] - max(me[0], 0.0), 0.0)
+                n_mes += 1
+            elif hb <= 1.5:
+                continue
+            else:
+                n_rep += 1
+            hb = max(hb, 2.2)
+            bat += struct.pack('<BBHH', len(r), style, int(min(hb, 80.0) * 10), int(min(toit, 25.0) * 10)) + suite(r)
+            nb += 1
+    rou = bytearray()
+    nr = 0
+    for f in wfs('troncon_de_route', dossier):
+        p = f['properties']
+        if str(p.get('position_par_rapport_au_sol', '0')) != '0':
+            continue
+        if (p.get('nature') or '') not in ('Route à 1 chaussée', 'Route à 2 chaussées', 'Bretelle', 'Rond-point', 'Type autoroutier',
+                                           'Route empierrée'):
+            continue
+        imp = int(p.get('importance') or 5) if str(p.get('importance') or '5').isdigit() else 5
+        larg = p.get('largeur_de_chaussee') or (6.0 if imp <= 3 else 4.5)
+        g = f['geometry']
+        for li in (g['coordinates'] if g['type'] == 'MultiLineString' else [g['coordinates']]):
+            pts = douglas([jeu(*lonlat(q)) for q in li], 0.6)
+            if len(pts) < 2 or len(pts) > 60000 or not dedans(pts):
+                continue
+            rou += struct.pack('<HBB', len(pts), int(min(larg, 25.0) * 5), max(1, min(6, imp))) + suite(pts)
+            nr += 1
+    bar = bytearray()
+    nba = 0
+    for f in wfs('construction_surfacique', dossier):
+        if (f['properties'].get('nature') or '') != 'Barrage':
+            continue
+        g = f['geometry']
+        for poly in (g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]):
+            r = anneau([jeu(*lonlat(q)) for q in poly[0]], 0.3)
+            if 3 <= len(r) <= 250 and dedans(r):
+                bar += struct.pack('<B', len(r)) + suite(r)
+                nba += 1
+    os.makedirs(os.path.dirname(sortie), exist_ok=True)
+    with open(sortie + '.tmp', 'wb') as s:
+        s.write(struct.pack('<4sIIII', b'PNDC', 1, nb, nr, nba))
+        s.write(bat)
+        s.write(rou)
+        s.write(bar)
+    os.replace(sortie + '.tmp', sortie)
+    print('décor : %d bâtiments (%d mesurés au LiDAR, %d à la hauteur de la BD TOPO), %d routes, %d barrages, %d Ko'
+          % (nb, n_mes, n_rep, nr, nba, os.path.getsize(sortie) >> 10))
+
+
 if __name__ == '__main__':
     if len(sys.argv) < 4:
         print(__doc__)
@@ -465,6 +657,8 @@ if __name__ == '__main__':
         relief_fin(dossier, os.path.join(RELEVE, 'moteur', 'relief_fin.bin'))
     if quoi in ('arbres', 'tout'):
         arbres(dossier, os.path.join(dossier, 'arbres.pnhd'))
+    if quoi in ('decor', 'tout'):
+        decor(dossier, os.path.join(RELEVE, 'moteur', 'decor.bin'))
     if quoi in ('batiments', 'tout'):
         batiments(dossier)
         nettoyer_arbres(dossier)

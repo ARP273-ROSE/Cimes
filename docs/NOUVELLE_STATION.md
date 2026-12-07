@@ -77,6 +77,10 @@ même relevé le sol au mètre (LiDAR HD de l'IGN), les arbres (hauteur de vég�
 `pack_hd/<identifiant de la station>/` à côté du jeu (un pack par station ; un pack posé directement dans
 `pack_hd/` reste lu). Le pack d'une autre station est refusé par la porte, et le jeu tourne sans lui.
 
+L'étape `decor` écrit aussi `moteur/decor.bin` : bâtiments en 3D (emprises de la BD TOPO, hauteurs de l'égout et
+du faîtage lues sur le relevé LiDAR), routes et barrages. `outils` : `banc_capture.gd --vers=x,z` pose la vue sur un
+point du monde.
+
 Mesuré sur la deuxième station (8,3 km de côté) : 75 tuiles téléchargées, pack de 150 Mo, 290 000 arbres.
 Le relief à 25 m (RGE ALTI) s'écarte du relevé LiDAR de 5 m en moyenne quadratique (forêt, falaises) : le sol
 affiché et skié est celui du LiDAR, les ouvrages gardent un couloir raccordé en pente douce.

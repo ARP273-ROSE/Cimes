@@ -9,6 +9,7 @@ var _f: int = 0
 var _sortie: String = ""
 var _cap: float = INF
 var _haut: float = 0.0
+var _vers: Vector2 = Vector2.INF
 var _images: int = 40          # images attendues après l'entrée (rendu logiciel : jusqu'à plusieurs minutes l'image)
 
 
@@ -22,6 +23,11 @@ func _initialize() -> void:
 			_images = maxi(int(a.trim_prefix("--images=")), 3)
 		elif a.begins_with("--haut="):
 			_haut = float(a.trim_prefix("--haut="))
+		elif a.begins_with("--vers="):
+			# point du monde à regarder (x,z) : le skieur y est posé avant la vue d'en haut
+			var q: PackedStringArray = a.trim_prefix("--vers=").split(",")
+			if q.size() == 2:
+				_vers = Vector2(float(q[0]), float(q[1]))
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -39,6 +45,8 @@ func _tick() -> void:
 		# vue d'en haut : caméra libre au-dessus du skieur, regard vers lui
 		var cam: Camera3D = Camera3D.new()
 		get_root().add_child(cam)
+		if _vers.is_finite() and _main.relief != null:
+			_main.skieur.global_position = Vector3(_vers.x, _main.relief.hauteur_sol(_vers.x, _vers.y) + 1.0, _vers.y)
 		var p: Vector3 = _main.skieur.global_position
 		cam.far = 40000.0
 		cam.global_position = p + Vector3(_haut * 0.8, _haut, _haut * 0.8)
