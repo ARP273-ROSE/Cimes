@@ -89,7 +89,7 @@ affiché et skié est celui du LiDAR, les ouvrages gardent un couloir raccordé 
 
 Station suisse (`--pays CH`) : `tout` prend le relief (swissALTI3D, dalles à 2 m) et la photo aérienne (SWISSIMAGE)
 de swisstopo. Domaine à cheval sur la frontière : `--sources=ign,swisstopo` — la France d'abord, la Suisse là où
-la France n'a rien. Pas encore d'arbres ni de bâtiments en 3D côté suisse. Crédit à porter : « © swisstopo ».
+la France n'a que son relief de secours, moins fin, qui déborde de la frontière. Pas encore d'arbres ni de bâtiments en 3D côté suisse. Crédit à porter : « © swisstopo ».
 
 **Recaler le relief du paquet.** Hors de France, le relief à 25 m du relevé vient de tuiles libres qui s'écartent
 du terrain de plusieurs dizaines de mètres en haute montagne (mesuré sur un domaine suisse : écart-type 29 m, un

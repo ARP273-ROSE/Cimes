@@ -148,6 +148,8 @@ def mnt_lambert(dossier):
     n0, n1 = int(ny.min()) - 10, int(ny.max()) + 10
     W, H = e1 - e0, n1 - n0
     m = np.memmap(os.path.join(dossier, '_l93.dat'), '<f4', 'w+', shape=(H, W))
+    sec = np.memmap(os.path.join(dossier, '_l93_sec.dat'), 'u1', 'w+', shape=(H, W))
+    os.makedirs(os.path.join(dossier, 'mnt_secours'), exist_ok=True)
     for ty in range(0, H, T):
         for tx in range(0, W, T):
             w, h = min(T, W - tx), min(T, H - ty)
@@ -164,12 +166,16 @@ def mnt_lambert(dossier):
                     # (rien non plus au secours : hors de France. Marqué nan, que l'interpolation propage — une valeur
                     # d'absence mêlée à ses voisines donnerait une altitude fausse mais plausible)
                     a[~np.isfinite(a) | (a < -500.0) | (a > 9000.0)] = np.nan
+                    # (nœuds venus du secours : un autre pays peut y avoir mieux, voir suisse())
+                    np.save(f[:-4] + '.sec.npy', np.packbits(vide))
                 with open(f + '.tmp', 'wb') as s:
                     s.write(a.tobytes())
                 os.replace(f + '.tmp', f)
                 print('l93', ty, tx, 'secours %.1f %%' % (vide.mean() * 100), flush=True)
                 time.sleep(0.1)
             m[ty:ty + h, tx:tx + w] = np.fromfile(f, '<f4').reshape(h, w)
+            if os.path.exists(f[:-4] + '.sec.npy'):
+                sec[ty:ty + h, tx:tx + w] = np.unpackbits(np.load(f[:-4] + '.sec.npy'))[:h * w].reshape(h, w)
     print('mosaïque', m.shape, flush=True)
     # correspondance jeu → Lambert : régulière, calculée sur une grille lâche (écart < 1 mm) et interpolée
     pas = 200
@@ -188,6 +194,8 @@ def mnt_lambert(dossier):
             with open(f + '.tmp', 'wb') as s:
                 s.write(r.tobytes())
             os.replace(f + '.tmp', f)
+            q = ndimage.map_coordinates(sec, [n1 - n - 0.5, e - e0 - 0.5], order=0, mode='nearest') > 0
+            np.save(os.path.join(dossier, 'mnt_secours', '%05d_%05d.npy' % (ti, tj)), np.packbits(q))
     print('mnt rééchantillonné', flush=True)
 
 
@@ -796,6 +804,10 @@ def suisse(dossier):
             f = os.path.join(dossier, 'mnt', '%05d_%05d.bin' % (ti, tj))
             a = np.fromfile(f, '<f4').reshape(h, w).copy() if os.path.exists(f) else np.full((h, w), np.nan, 'f4')
             vide = ~np.isfinite(a) | (a < -500.0) | (a > 9000.0)
+            rien = vide.copy()
+            fs = os.path.join(dossier, 'mnt_secours', '%05d_%05d.npy' % (ti, tj))
+            if os.path.exists(fs):        # (le secours français, moins fin, déborde de la frontière : la Suisse d'abord)
+                vide |= np.unpackbits(np.load(fs))[:h * w].reshape(h, w).astype(bool)
             if vide.any():
                 jj, ii = np.meshgrid(np.arange(tj, tj + w) / pas, np.arange(ti, ti + h) / pas)
                 e = ndimage.map_coordinates(ec, [ii, jj], order=1)
@@ -804,7 +816,7 @@ def suisse(dossier):
                 r = ndimage.map_coordinates(m, [(n1 - n) / PAS_CH - 0.5, (e - e0) / PAS_CH - 0.5], order=1, mode='constant', cval=np.nan)
                 masque = vide & np.isfinite(r)
                 a[masque] = r[masque]
-                a[vide & ~masque] = np.nan
+                a[rien & ~masque] = np.nan
                 pris += int(masque.sum())
                 np.save(os.path.join(dossier, 'ch_masque', '%05d_%05d.npy' % (ti, tj)), np.packbits(masque))
             if vide.any() or not os.path.exists(f):
