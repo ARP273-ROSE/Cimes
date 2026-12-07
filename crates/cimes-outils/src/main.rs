@@ -249,7 +249,10 @@ fn relief_brut(description: &str) -> Result<Relief, Echec> {
         return Err(Erreur::valeur("relief", "taille du fichier différente de nx × nz × 4 octets").into());
     }
     let h: Vec<f32> = octets.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c)).collect();
-    Ok(Relief::depuis_hauteurs(nx, nz, x0, z0, pas, 0.05, &h)?)
+    // (5 cm tant que la dénivelée tient sur 16 bits, soit 3 276 m ; au-delà — massif de haute montagne — 10 cm)
+    let (mini, maxi) = h.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
+    let quantum = if maxi - mini < 3200.0 { 0.05 } else { 0.1 };
+    Ok(Relief::depuis_hauteurs(nx, nz, x0, z0, pas, quantum, &h)?)
 }
 
 fn commande_importer_pn(args: &[String]) -> Result<Value, Echec> {
