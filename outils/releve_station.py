@@ -337,6 +337,12 @@ def main() -> int:
             continue
         genre = "funicular" if tags.get("railway") == "funicular" else tags.get("aerialway", "")
         nom = texte(tags.get("name") or tags.get("ref") or "")
+        hors_service = (any(tags.get(c) in ("yes", "disused", "abandoned") for c in ("disused", "abandoned"))
+                        or tags.get("opening_hours") in ("off", "closed")
+                        or re.search(r"stillgelegt|d[ée]mont|dismess|abandon|ancien t", nom, re.I))
+        if genre in GENRES and hors_service:
+            ecartees.append((nom or str(voie["id"]), "hors service"))
+            continue
         if genre not in GENRES:
             if genre not in ("station", "pylon", "goods", "zip_line", "construction"):
                 ecartees.append((nom or str(voie["id"]), "genre « %s » non repris" % texte(genre, 30)))
