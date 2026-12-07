@@ -193,9 +193,9 @@ def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: fl
     damée) et bâtiments. Tout vient de la carte ; rien n'est écrit pour ce qu'elle ne porte pas."""
     from PIL import Image, ImageDraw, ImageFilter
     dossier.mkdir(parents=True, exist_ok=True)
-    for ancien in dossier.iterdir():
-        if ancien.is_file():
-            ancien.unlink()
+    # (seulement ce que cette étape écrit : le dossier reçoit aussi le sol à 5 m et le décor du pack haute définition)
+    for nom in ("pistes.json", "pistes_masque.png", "bati.bin"):
+        (dossier / nom).unlink(missing_ok=True)
     cote_px = int(min(MASQUE_MAX, max(256, round(cote / 4.0))))
     px_m = cote_px / cote
 

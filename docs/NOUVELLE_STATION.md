@@ -84,3 +84,25 @@ point du monde.
 Mesuré sur la deuxième station (8,3 km de côté) : 75 tuiles téléchargées, pack de 150 Mo, 290 000 arbres.
 Le relief à 25 m (RGE ALTI) s'écarte du relevé LiDAR de 5 m en moyenne quadratique (forêt, falaises) : le sol
 affiché et skié est celui du LiDAR, les ouvrages gardent un couloir raccordé en pente douce.
+
+## Fiches des remontées
+
+`outils/fiches_remontees.py` lit une copie locale de reportages (pages à « champ : valeur »), en tire une fiche
+chiffrée par remontée, puis la rapproche des remontées du relevé par le nom et le genre :
+
+    python outils/fiches_remontees.py extraire fiches/brut.json COPIE [COPIE …]
+    python outils/fiches_remontees.py fiches fiches/brut.json fiches/fiches.json
+    python outils/fiches_remontees.py poser fiches/fiches.json releves/ma-station --domaine "Nom du domaine"
+
+`poser` remplace les valeurs estimées du relevé (vitesse, débit, espacement, année, constructeur, sens de
+montée, câble) et traite les pylônes ainsi :
+
+- positions relevées sur la carte et même nombre que la fiche : positions gardées, balanciers de la fiche
+  (« 8S/6S » : 8 galets en support à la montée, 6 à la descente ; « C » compression) ;
+- positions absentes ou très incomplètes (moins de 7 sur 10) : pylônes **posés par la règle** — portées
+  régulières, corrigées par le terrain : un support sur une bosse, une compression dans un creux, dans l'ordre
+  de la fiche. Ils restent marqués estimés ;
+- nombres différents sans être très incomplets : positions relevées gardées, écart signalé.
+
+Une longueur de fiche à plus de 20 % de celle du relevé est signalée « douteuse » (tracé de la carte coupé, ou
+autre appareil du même nom). La copie n'est que lue ; les fichiers de fiches restent hors du dépôt.
