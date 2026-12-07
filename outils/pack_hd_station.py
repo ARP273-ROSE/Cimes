@@ -6,6 +6,7 @@ Tignes – Val d'Isère, rendu indépendant du lieu : la grille est celle du rel
   pack_hd_station.py RELEVE telecharger DOSSIER [mnt|mnh|ortho …]
   pack_hd_station.py RELEVE lambert DOSSIER      MNT sur la grille d'origine du LiDAR, à lancer avant « relief »
   pack_hd_station.py RELEVE suisse DOSSIER       là où la France n'a rien : relief et photo aérienne de swisstopo
+  pack_hd_station.py RELEVE ortho_secours DOSSIER  là où aucune source n'a de relief au mètre : photo satellite à 10 m
   pack_hd_station.py RELEVE relief DOSSIER       pyramide d'altitudes 1/2/4/8 m : DOSSIER/relief.pnhd
   pack_hd_station.py RELEVE relief_fin DOSSIER   sol à 5 m des données du paquet : RELEVE/moteur/relief_fin.bin
   pack_hd_station.py RELEVE arbres DOSSIER       arbres de la hauteur de végétation : DOSSIER/arbres.pnhd
@@ -250,6 +251,37 @@ def lire_ortho(dossier, ti, tj):
     return np.asarray(Image.open(os.path.join(dossier, 'ortho', '%05d_%05d.jpg' % (ti, tj))).convert('RGB'))
 
 
+def combler(dossier, a):
+    """Hors de toute source : le relief à 25 m du relevé, raccordé en douceur sur 30 m. Par bandes, dans un second
+    fichier (DOSSIER/_mnt_comble.dat) : la moitié d'un domaine à cheval sur une frontière peut être à combler, et
+    la couche entière ne tient pas plusieurs fois en mémoire."""
+    import numpy as np
+    from scipy import ndimage
+    h = np.fromfile(os.path.join(RELEVE, 'relief.f32'), '<f4').reshape(NZ, NX)
+    b = np.memmap(os.path.join(dossier, '_mnt_comble.dat'), '<f4', 'w+', shape=(NI, NJ))
+    bande, halo, combles = 2000, 100, 0
+    for i0 in range(0, NI, bande):
+        j0, j1 = max(i0 - halo, 0), min(i0 + bande + halo, NI)
+        t = np.array(a[j0:j1])
+        coeur = slice(i0 - j0, min(i0 + bande, NI) - j0)
+        v = ~np.isfinite(t) | (t < -500.0) | (t > 9000.0)
+        if v.any():
+            v = ndimage.binary_dilation(v, iterations=3)
+            ii = np.broadcast_to((np.arange(j0, j1) / K)[:, None], t.shape)
+            jj = np.broadcast_to((np.arange(NJ) / K)[None, :], t.shape)
+            t[v] = ndimage.map_coordinates(h, [ii[v], jj[v]], order=1, mode='nearest')
+            if not v.all():
+                fond = ndimage.gaussian_filter(t, 8.0)
+                d = np.maximum(ndimage.distance_transform_edt(~v), ndimage.distance_transform_edt(v))
+                k = (np.minimum(d, 30.0) / 30.0).astype('f4')
+                t = fond + (t - fond) * k
+            combles += int(v[coeur].sum())
+        b[i0:i0 + bande] = t[coeur]
+    b.flush()
+    print('comblés', combles, flush=True)
+    return b
+
+
 def carreler_altitudes(dossier, sortie):
     """Pyramide d'altitudes, voir FORMAT_RELIEF."""
     import numpy as np
@@ -257,18 +289,7 @@ def carreler_altitudes(dossier, sortie):
     import zstandard
     from scipy import ndimage
     a = assembler(dossier, 'mnt')
-    # hors de toute source : le relief à 25 m du relevé, raccordé en douceur
-    v = ~np.isfinite(a) | (a < -500.0) | (a > 9000.0)
-    if v.any():
-        h = np.fromfile(os.path.join(RELEVE, 'relief.f32'), '<f4').reshape(NZ, NX)
-        v = ndimage.binary_dilation(v, iterations=3)
-        ii, jj = np.nonzero(v)
-        a[ii, jj] = ndimage.map_coordinates(h, [ii / K, jj / K], order=1, mode='nearest')
-        fond = ndimage.gaussian_filter(a, 8.0)
-        d = np.maximum(ndimage.distance_transform_edt(v == 0), ndimage.distance_transform_edt(v))
-        k = np.clip(np.minimum(d, 30.0) / 30.0, 0.0, 1.0)
-        a = (fond + (a - fond) * k).astype('f4')
-        print('comblés', ii.size, flush=True)
+    a = combler(dossier, a)
     print('altitudes', float(a.min()), float(a.max()), flush=True)
     cctx = zstandard.ZstdCompressor(level=12, threads=-1)
     corps = []
@@ -707,7 +728,7 @@ def decor(dossier, sortie):
 # --- Suisse : relief swissALTI3D et photo aérienne SWISSIMAGE de swisstopo (données ouvertes, source à citer) --------
 STAC_CH = 'https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissalti3d/items'
 WMS_CH = ('https://wms.geo.admin.ch/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ch.swisstopo.swissimage&STYLES='
-          '&CRS=EPSG:4326&FORMAT=image/jpeg')
+          '&CRS=EPSG:4326&FORMAT=image/png&TRANSPARENT=true')
 PAS_CH = 2.0                          # m : dalles à 2 m (celles à 0,5 m pèsent seize fois plus)
 
 
@@ -824,9 +845,13 @@ def ortho_suisse(dossier):
             x0, z0 = X0 + (tj - 0.5) * PX, Z0 + (ti - 0.5) * PZ
             u = '%s&BBOX=%.8f,%.8f,%.8f,%.8f&WIDTH=%d&HEIGHT=%d' % (
                 WMS_CH, LAT_O - (z0 + h * PZ) / M_LAT, LON_O + x0 / M_LON, LAT_O - z0 / M_LAT, LON_O + (x0 + w * PX) / M_LON, w, h)
-            ch = np.asarray(Image.open(io.BytesIO(lire_brut(u))).convert('RGB'))
+            ch = np.asarray(Image.open(io.BytesIO(lire_brut(u))).convert('RGBA'))
             if ch.shape[:2] != (h, w):
                 continue
+            # (le relief suisse déborde de la frontière, pas la photo : fond transparent là où elle manque)
+            masque &= ch[..., 3] > 0
+            ch = ch[..., :3]
+            np.save(os.path.join(dossier, 'ortho', '%05d_%05d.ch.npy' % (ti, tj)), np.packbits(masque))
             base = np.asarray(Image.open(f).convert('RGB')).copy() if os.path.exists(f) else np.full((h, w, 3), 235, 'u1')
             base[masque] = ch[masque]
             Image.fromarray(base).save(f, 'JPEG', quality=90)
@@ -834,6 +859,48 @@ def ortho_suisse(dossier):
             faites += 1
             time.sleep(0.2)
     print('tuiles de photo aérienne complétées en Suisse :', faites, flush=True)
+
+
+WMS_S2 = ('https://tiles.maps.eox.at/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:4326'
+          '&LAYERS=s2cloudless&FORMAT=image/jpeg')
+
+
+def ortho_secours(dossier):
+    """Là où aucune source au mètre n'a de relief (nœuds vides de DOSSIER/mnt) : la mosaïque Sentinel-2 sans nuages
+    de 2016 (10 m, EOX, CC BY 4.0), agrandie. Grossier, mais le versant d'en face n'est plus un aplat."""
+    import io
+    import numpy as np
+    from PIL import Image
+    os.makedirs(os.path.join(dossier, 'ortho'), exist_ok=True)
+    faites = 0
+    for ti in range(0, NI, T):
+        for tj in range(0, NJ, T):
+            h, w = min(T, NI - ti), min(T, NJ - tj)
+            fm = os.path.join(dossier, 'mnt', '%05d_%05d.bin' % (ti, tj))
+            f = os.path.join(dossier, 'ortho', '%05d_%05d.jpg' % (ti, tj))
+            temoin = f + '.s2'
+            if os.path.exists(temoin):
+                continue
+            vide = ~np.isfinite(np.fromfile(fm, '<f4').reshape(h, w)) if os.path.exists(fm) else np.ones((h, w), bool)
+            fc, fp = os.path.join(dossier, 'ch_masque', '%05d_%05d.npy' % (ti, tj)), f[:-4] + '.ch.npy'
+            if os.path.exists(fc):        # (nœuds suisses restés sans photo)
+                suisses = np.unpackbits(np.load(fc))[:h * w].reshape(h, w).astype(bool)
+                peints = np.unpackbits(np.load(fp))[:h * w].reshape(h, w).astype(bool) if os.path.exists(fp) else np.zeros((h, w), bool)
+                vide |= suisses & ~peints
+            if not vide.any():
+                continue
+            x0, z0 = X0 + (tj - 0.5) * PX, Z0 + (ti - 0.5) * PZ
+            u = '%s&BBOX=%.8f,%.8f,%.8f,%.8f&WIDTH=%d&HEIGHT=%d' % (
+                WMS_S2, LAT_O - (z0 + h * PZ) / M_LAT, LON_O + x0 / M_LON, LAT_O - z0 / M_LAT, LON_O + (x0 + w * PX) / M_LON,
+                max(w // 8, 2), max(h // 8, 2))
+            s2 = np.asarray(Image.open(io.BytesIO(lire_brut(u))).convert('RGB').resize((w, h), Image.BICUBIC))
+            base = np.asarray(Image.open(f).convert('RGB')).copy() if os.path.exists(f) else np.zeros((h, w, 3), 'u1')
+            base[vide] = s2[vide]
+            Image.fromarray(base).save(f, 'JPEG', quality=90)
+            open(temoin, 'w').close()
+            faites += 1
+            time.sleep(0.3)
+    print('tuiles de photo aérienne complétées par satellite :', faites, flush=True)
 
 
 if __name__ == '__main__':
@@ -855,6 +922,8 @@ if __name__ == '__main__':
     if quoi == 'suisse' or (quoi == 'tout' and ch):
         suisse(dossier)
         ortho_suisse(dossier)
+    if quoi == 'ortho_secours' or (quoi == 'tout' and ch):
+        ortho_secours(dossier)
     if quoi in ('relief', 'tout'):
         carreler_altitudes(dossier, os.path.join(dossier, 'relief.pnhd'))
     if quoi in ('relief_fin', 'tout'):

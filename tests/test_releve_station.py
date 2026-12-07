@@ -104,3 +104,27 @@ def test_releve_refuse_les_entrees_douteuses(tmp_path, monkeypatch):
             releve.main()
     with pytest.raises(SystemExit):
         _releve().chercher("http://exemple.org/")
+
+
+def test_relief_recale_sur_le_releve_au_metre(tmp_path):
+    """Le relief à 25 m prend le sol du pack haute définition là où il existe, et s'y raccorde sans marche ailleurs."""
+    pytest.importorskip("scipy", reason="le recalage du relief demande scipy (outil hors du jeu)")
+    module = _releve()
+    nz, nx = 161, 81                                   # (4 001 × 2 001 nœuds au mètre : deux tuiles l'une sous l'autre)
+    grossier = np.full((nz, nx), 2000.0, "<f4")
+    tuiles = tmp_path / "mnt"
+    tuiles.mkdir()
+    vrai = np.full((2000, 2000), 2040.0, "<f4")        # (le relevé au mètre : 40 m plus haut, sur la moitié nord)
+    vrai[500:503, 500:503] = 300.0                     # (retour parasite du LiDAR : ne doit pas peser)
+    vrai[:, 1990:] = np.nan
+    vrai.tofile(tuiles / "00000_00000.bin")
+    relief, bilan = module.recaler_sur_hd(grossier, tuiles)
+    assert relief.dtype == np.dtype("<f4") and relief.shape == (nz, nx)
+    assert abs(float(relief[20, 20]) - 2040.0) < 0.01 and abs(float(relief[40, 40]) - 2040.0) < 0.01
+    assert 30.0 < bilan["couvert_pct"] < 60.0 and bilan["ecart_type_m"] < 1.0
+    # au sud de la couverture : la correction s'éteint avec la distance, sans saut d'un nœud au suivant
+    colonne = relief[:, 40].astype(float)
+    assert float(np.abs(np.diff(colonne)).max()) < 3.0
+    assert abs(colonne[-1] - 2000.0) < 1.0 and colonne[85] > 2030.0
+    with pytest.raises(SystemExit):
+        module.recaler_sur_hd(grossier, tmp_path / "vide")

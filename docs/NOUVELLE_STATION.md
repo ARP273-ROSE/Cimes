@@ -91,6 +91,17 @@ Station suisse (`--pays CH`) : `tout` prend le relief (swissALTI3D, dalles à 2 
 de swisstopo. Domaine à cheval sur la frontière : `--sources=ign,swisstopo` — la France d'abord, la Suisse là où
 la France n'a rien. Pas encore d'arbres ni de bâtiments en 3D côté suisse. Crédit à porter : « © swisstopo ».
 
+**Recaler le relief du paquet.** Hors de France, le relief à 25 m du relevé vient de tuiles libres qui s'écartent
+du terrain de plusieurs dizaines de mètres en haute montagne (mesuré sur un domaine suisse : écart-type 29 m, un
+nœud sur neuf à plus de 40 m). Une fois les données au mètre téléchargées (`telecharger`, `lambert`, `suisse`),
+refaire le relevé avec `--relief-hd DOSSIER` : chaque nœud couvert prend le sol au mètre, et la correction s'éteint
+sur 500 m au-delà (écart ramené à ±1,5 m). Puis `relief`, `relief_fin` et le paquet. Sans ce recalage, remontées
+et pistes ne tombent pas sur le sol du pack.
+
+**Versant sans donnée au mètre** (l'Italie, par exemple) : le sol reste celui du relevé à 25 m, et
+`ortho_secours` y pose la mosaïque Sentinel-2 sans nuages de 2016 (10 m ; crédit « Sentinel-2 cloudless 2016 by
+EOX IT Services GmbH, contient des données Copernicus Sentinel modifiées », CC BY 4.0).
+
 ## Fiches des remontées
 
 `outils/fiches_remontees.py` lit une copie locale de reportages (pages à « champ : valeur »), en tire une fiche

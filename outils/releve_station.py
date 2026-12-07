@@ -124,6 +124,48 @@ def relief_ign(sud, ouest, nord, est, pas_deg_lat, pas_deg_lon) -> np.ndarray:
     return h
 
 
+def recaler_sur_hd(relief: np.ndarray, tuiles: Path, portee_m: float = 500.0):
+    """Le relief à 25 m recalé sur le relevé au mètre d'un pack haute définition (tuiles de 2000 nœuds au pas de 1 m,
+    celles de outils/pack_hd_station.py). Les tuiles libres s'écartent de plusieurs dizaines de mètres en haute
+    montagne : remontées et pistes posées dessus ne tomberaient pas sur le sol du pack. Chaque nœud couvert prend la
+    médiane des altitudes au mètre autour de lui (un retour parasite du LiDAR n'y pèse pas) ; au-delà de la
+    couverture, la correction du bord s'éteint sur PORTEE_M, sans marche. Rend le relief et le bilan."""
+    from scipy import ndimage
+    nz, nx = relief.shape
+    ni, nj, t, k = (nz - 1) * 25 + 1, (nx - 1) * 25 + 1, 2000, 25
+    decalages = (-10, -5, 0, 5, 10)
+    piles = np.full((len(decalages) ** 2, nz, nx), np.nan, "f4")
+    for ti in range(0, ni, t):
+        for tj in range(0, nj, t):
+            f = tuiles / ("%05d_%05d.bin" % (ti, tj))
+            if not f.exists():
+                continue
+            h, w = min(t, ni - ti), min(t, nj - tj)
+            tuile = np.fromfile(f, "<f4").reshape(h, w)
+            tuile = np.where((tuile > -500.0) & (tuile < 9000.0), tuile, np.nan)
+            for n, (oi, oj) in enumerate((oi, oj) for oi in decalages for oj in decalages):
+                r0, c0 = (oi - ti) % k, (oj - tj) % k
+                bloc = tuile[r0::k, c0::k]
+                i0, j0 = (ti + r0 - oi) // k, (tj + c0 - oj) // k
+                bloc = bloc[: nz - i0, : nx - j0]
+                piles[n, i0:i0 + bloc.shape[0], j0:j0 + bloc.shape[1]] = bloc
+    with np.errstate(all="ignore"):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            hd = np.nanmedian(piles, axis=0)
+    del piles
+    couvert = np.isfinite(hd)
+    if not couvert.any():
+        raise SystemExit("--relief-hd : aucune tuile de relief au mètre dans %s" % tuiles)
+    ecart = np.where(couvert, hd - relief, 0.0)
+    distance, (pi, pj) = ndimage.distance_transform_edt(~couvert, return_indices=True)
+    correction = ecart[pi, pj] * np.exp(-distance * 25.0 / portee_m)
+    bilan = {"couvert_pct": round(100.0 * float(couvert.mean()), 1),
+             "ecart_type_m": round(float(ecart[couvert].std()), 1), "ecart_maxi_m": round(float(np.abs(ecart[couvert]).max()), 1)}
+    return (relief + correction).astype("<f4"), bilan
+
+
 def relief_terrarium(sud, ouest, nord, est, pas_deg_lat, pas_deg_lon) -> np.ndarray:
     from PIL import Image
     z = 13
@@ -259,6 +301,8 @@ def main() -> int:
     p.add_argument("--marge", type=float, default=600.0, help="relief gardé autour de l'emprise (m)")
     p.add_argument("--pas", type=float, default=25.0, help="maille du relief (m)")
     p.add_argument("--relief", choices=["ign", "terrarium"], default="")
+    p.add_argument("--relief-hd", default="", metavar="DOSSIER",
+                   help="dossier d'un pack haute définition déjà téléchargé (DOSSIER/mnt) : le relief à 25 m y est recalé")
     p.add_argument("--osm", default="", help="réponse Overpass déjà enregistrée (JSON), au lieu d'interroger le service")
     p.add_argument("--garder-osm", default="", help="enregistre la réponse du service dans ce fichier")
     p.add_argument("--fuseau", default="Europe/Paris")
@@ -303,6 +347,11 @@ def main() -> int:
     fy = (g_nord - lats) / pas_lat
     fx = (lons - g_ouest) / pas_lon
     relief = bilineaire(brut, fx[None, :].repeat(nz, 0), fy[:, None].repeat(nx, 1)).astype("<f4")
+    recale = None
+    if a.relief_hd:
+        if a.pas != 25.0:
+            raise SystemExit("--relief-hd : maille de 25 m attendue")
+        relief, recale = recaler_sur_hd(relief, Path(a.relief_hd) / "mnt")
     (dossier / "relief.f32").write_bytes(relief.tobytes())
 
     def hauteur(x: float, z: float) -> float:
@@ -436,12 +485,17 @@ def main() -> int:
     credits = [{"source": "© les contributeurs d'OpenStreetMap", "licence": "ODbL 1.0"},
                {"source": "IGN — RGE ALTI", "licence": "Licence Ouverte Etalab 2.0"} if source == "ign" else
                {"source": "Tuiles de relief Mapzen/AWS (SRTM, EU-DEM et autres modèles libres)", "licence": "Sources ouvertes, voir leur notice"}]
+    if recale:                        # (le relief vient alors aussi des relevés au mètre du pack)
+        if (Path(a.relief_hd) / "mnt_l93").is_dir():
+            credits.append({"source": "IGN — LiDAR HD", "licence": "Licence Ouverte Etalab 2.0"})
+        if (Path(a.relief_hd) / "ch_mnt").is_dir():
+            credits.append({"source": "© swisstopo — swissALTI3D", "licence": "Données ouvertes de swisstopo, source à citer"})
     station = {"format": 1, "id": a.id, "nom": {"fr": texte(a.nom), "en": texte(a.nom_en or a.nom)}, "pays": a.pays.upper(),
                "version": a.version, "origine": {"lat": round(repere.lat, 7), "lon": round(repere.lon, 7)},
                "fuseau": a.fuseau, "ouverture": 540, "fermeture": 990, "credits": credits}
     (dossier / "relief.grille").write_text(json.dumps({"nx": nx, "nz": nz, "x0": x0, "z0": z0, "pas": a.pas}), encoding="utf-8")
     (dossier / "station.json").write_text(json.dumps(station, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({"station": a.id, "relief": {"source": source, "noeuds": [nx, nz], "pas": a.pas, "mini": round(float(relief.min()), 1),
+    print(json.dumps({"station": a.id, "relief": {"source": source, "recale_sur_hd": recale, "noeuds": [nx, nz], "pas": a.pas, "mini": round(float(relief.min()), 1),
                                                   "maxi": round(float(relief.max()), 1), "trous_combles": int(trous.sum())},
                       "remontees": len(faites), "ecartees": ecartees, "moteur": annexes}, ensure_ascii=False, indent=1))
     for f in faites:
