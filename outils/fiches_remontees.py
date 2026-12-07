@@ -298,7 +298,8 @@ def mots(t: str) -> set:
 
 def familles_proches(a: str, b: str) -> bool:
     sieges = {"telesiege_debrayable", "telesiege_fixe", "telemixte"}
-    return a == b or (a in sieges and b in sieges) or {a, b} <= {"telecabine", "telemixte", "funitel"}
+    return a == b or (a in sieges and b in sieges) or {a, b} <= {"telecabine", "telemixte", "funitel"} or (
+        "trois_s" in (a, b) and {a, b} <= {"trois_s", "telecabine", "telepherique"})
 
 
 def poser(fiches_json, releve, domaines):

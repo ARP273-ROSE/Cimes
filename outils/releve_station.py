@@ -53,7 +53,7 @@ GENRES = {
     "funicular": ("funiculaire", "funi", 200, 8.0, 2000.0, 1.4, 40.0),
 }
 TYPES = {"telesiege_fixe": "télésiège fixe", "telesiege_debrayable": "télésiège débrayable",
-         "telecabine": "télécabine", "telepherique": "téléphérique", "teleski": "téléski", "tapis": "tapis roulant",
+         "telecabine": "télécabine", "telepherique": "téléphérique", "trois_s": "téléporté tricâble (3S)", "teleski": "téléski", "tapis": "tapis roulant",
          "funiculaire": "funiculaire"}
 
 
@@ -410,15 +410,18 @@ def main() -> int:
         estime = ["voie", "diametre_cable", "hauteur des pylônes", "balanciers"]
         if chantier:
             estime.append("en construction")
-        if genre == "gondola" and re.search(r"\b3S\b|tric[âa]ble", " ".join(str(v) for v in tags.values()), re.I):
-            # (tricâble : deux porteurs et un tracteur, grandes cabines — ni une télécabine ni un va-et-vient)
-            famille, prefixe, cable = "telepherique", "t3s", 56.0
-            estime.append("tricâble débrayable (3S), relevé comme un téléphérique")
         occ = nombre(tags.get("aerialway:occupancy"), 1, 500)
         if occ:
             places = int(occ)
         else:
             estime.append("places")
+        dit_3s = re.search(r"\b3S\b|tric[âa]ble", " ".join(str(v) for v in tags.values()), re.I)
+        if genre == "gondola" and (dit_3s or places >= 20):
+            # (tricâble débrayable : deux porteurs et un tracteur, grandes cabines en boucle — ni une télécabine ni un
+            # va-et-vient ; une télécabine de vingt places et plus n'existe qu'en tricâble)
+            famille, prefixe, vitesse, largeur, cable = "trois_s", "3s", 7.5, 10.0, 56.0
+            if not dit_3s:
+                estime.append("tricâble (déduit des places)")
         if genre == "chair_lift" and (tags.get("aerialway:detachable") == "yes" or tags.get("aerialway:bubble") == "yes" or places >= 6):
             famille, prefixe, vitesse = "telesiege_debrayable", "tsd", 5.0
             if tags.get("aerialway:detachable") != "yes":
