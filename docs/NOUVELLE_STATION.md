@@ -101,7 +101,8 @@ montée, câble) et traite les pylônes ainsi :
   (« 8S/6S » : 8 galets en support à la montée, 6 à la descente ; « C » compression) ;
 - positions absentes ou très incomplètes (moins de 7 sur 10) : pylônes **posés par la règle** — portées
   régulières, corrigées par le terrain : un support sur une bosse, une compression dans un creux, dans l'ordre
-  de la fiche. Ils restent marqués estimés ;
+  de la fiche. Ils restent marqués estimés : mesurée sur 13 remontées aux pylônes connus, la règle
+  se trompe de 41 m en moyenne (un pas régulier : 45 m), soit une demi-portée ;
 - nombres différents sans être très incomplets : positions relevées gardées, écart signalé.
 
 Une longueur de fiche à plus de 20 % de celle du relevé est signalée « douteuse » (tracé de la carte coupé, ou
