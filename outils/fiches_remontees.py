@@ -80,6 +80,36 @@ def duree(t: str):
     return v if v is not None and "s" in t else (v * 60 if v is not None else None)
 
 
+def fiche_actuelle(paires: list, titre: str) -> dict:
+    """Une page décrit souvent les appareils d'avant (remplacés) puis l'actuel, chacun avec sa fiche : les champs
+    sont découpés en fiches (une fiche commence quand un champ déjà vu revient), et l'on garde celle de l'appareil
+    du titre — même nombre de places, sinon la dernière des plus fournies. Les balanciers « P1 », « P2 »… sont
+    toujours ceux de l'appareil actuel."""
+    blocs, courant = [], {}
+    for nom, valeur in paires:
+        if re.fullmatch(r"P ?\d{1,2}\s*[A-Za-z]?", nom):
+            continue
+        if nom in courant:
+            blocs.append(courant)
+            courant = {}
+        courant[nom] = valeur
+    blocs.append(courant)
+    code = re.search(r"\(([A-Z]+)\s*(\d+)?", titre)
+    places = int(code.group(2)) if code and code.group(2) else None
+
+    def note(k):
+        bloc = blocs[k]
+        cap = next((nombre(val) for nom, val in bloc.items() if sans_accent(nom) in ("capacite", "nombre de places")), None)
+        utiles = sum(1 for nom in bloc if sans_accent(nom) in CHAMPS)
+        return (1 if places is not None and cap == places else 0, min(utiles, 6), k)
+
+    choisi = dict(blocs[max(range(len(blocs)), key=note)]) if blocs else {}
+    for nom, valeur in paires:
+        if re.fullmatch(r"P ?\d{1,2}\s*[A-Za-z]?", nom):
+            choisi.setdefault(nom, valeur)
+    return choisi
+
+
 def extraire(copies, sortie):
     out = {}
     for copie in copies:
@@ -96,11 +126,12 @@ def extraire(copies, sortie):
             x = re.sub(r"<script.*?</script>|<style.*?</style>", "", t, flags=re.S)
             x = html.unescape(re.sub(r"<[^>]+>", "\n", x))
             x = re.sub(r"\n\s*\n+", "\n", re.sub(r"[ \t\xa0]+", " ", x))
-            champs = {}
             # deux mises en page selon l'âge du reportage : « champ ⏎ : valeur » et « champ : ⏎ valeur »
+            paires = {}
             for motif in (r"\n([^\n:]{2,60})\n ?:([^\n]{1,90})", r"\n([^\n:]{2,60}) ?:\n ?([^\n:]{1,90})(?=\n)"):
                 for m in re.finditer(motif, x):
-                    champs.setdefault(m.group(1).strip(), m.group(2).strip())
+                    paires.setdefault(m.start(), (m.group(1).strip(), m.group(2).strip()))
+            champs = fiche_actuelle([paires[k] for k in sorted(paires)], str(v.get("titre", "")))
             out["%s:%s" % (racine.name, ident)] = {"titre": v.get("titre", ""), "ariane": v.get("ariane") or [], "champs": champs}
     Path(sortie).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     print(len(out), "reportages lus")

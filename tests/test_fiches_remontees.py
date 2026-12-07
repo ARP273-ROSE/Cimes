@@ -9,8 +9,10 @@ F = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(F)
 
 PAGE_A = """<html><body><h1>x</h1>
+<div>Constructeur</div><div>:Ancien Atelier</div><div>Capacité</div><div>: 2 personne(s)</div>
+<div>Débit</div><div>: 720 personnes/heure</div><div>Vitesse d'exploitation</div><div>: 2.5 m/s</div>
 <table><tr><td>Constructeur</td><td>:Atelier&nbsp;Exemple</td></tr></table>
-<div>Année de construction</div><div>:1998</div>
+<div>Année de construction</div><div>:1998</div><div>Capacité</div><div>: 6 personne(s)</div>
 <div>Longueur développée</div><div>: 1 000 m</div>
 <div>Vitesse d'exploitation</div><div>: 5 m/s</div>
 <div>Débit</div><div>: 2 400 personnes/heure</div>
