@@ -79,7 +79,8 @@ def cle_de(nom: str) -> str:
 
 def nombre(v, mini: float, maxi: float):
     try:
-        x = float(str(v).replace(",", ".").split()[0])
+        t = str(v).replace(",", ".").split()[0]
+        x = float(t.split(":")[0]) + float(t.split(":")[1]) / 60.0 if t.count(":") == 1 else float(t)   # (« 6:40 »)
     except (ValueError, IndexError):
         return None
     return x if math.isfinite(x) and mini <= x <= maxi else None
@@ -261,8 +262,11 @@ def main() -> int:
     p.add_argument("--osm", default="", help="réponse Overpass déjà enregistrée (JSON), au lieu d'interroger le service")
     p.add_argument("--garder-osm", default="", help="enregistre la réponse du service dans ce fichier")
     p.add_argument("--fuseau", default="Europe/Paris")
+    p.add_argument("--nommer", action="append", default=[], metavar="VOIE=NOM",
+                   help="nom d'une remontée que la carte ne nomme pas (numéro de voie OpenStreetMap)")
     p.add_argument("--version", default="2026.12.1")
     a = p.parse_args()
+    a.noms = dict(v.split("=", 1) for v in a.nommer if "=" in v)
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", a.id) or len(a.id) > 48:
         raise SystemExit("--id : minuscules, chiffres et tirets")
     try:
@@ -336,7 +340,10 @@ def main() -> int:
         if "piste:type" in tags or "building" in tags:
             continue
         genre = "funicular" if tags.get("railway") == "funicular" else tags.get("aerialway", "")
-        nom = texte(tags.get("name") or tags.get("ref") or "")
+        chantier = genre == "construction" and tags.get("construction:aerialway") in GENRES
+        if chantier:                  # (en construction : relevé comme les autres, et marqué — le futur du domaine)
+            genre = tags["construction:aerialway"]
+        nom = texte(a.noms.get(str(voie["id"])) or tags.get("name") or tags.get("ref") or "")
         hors_service = (any(tags.get(c) in ("yes", "disused", "abandoned") for c in ("disused", "abandoned"))
                         or tags.get("opening_hours") in ("off", "closed")
                         or re.search(r"stillgelegt|d[ée]mont|dismess|abandon|ancien t", nom, re.I))
@@ -352,6 +359,12 @@ def main() -> int:
             continue
         famille, prefixe, places, vitesse, espacement, largeur, cable = GENRES[genre]
         estime = ["voie", "diametre_cable", "hauteur des pylônes", "balanciers"]
+        if chantier:
+            estime.append("en construction")
+        if genre == "gondola" and re.search(r"\b3S\b|tric[âa]ble", " ".join(str(v) for v in tags.values()), re.I):
+            # (tricâble : deux porteurs et un tracteur, grandes cabines — ni une télécabine ni un va-et-vient)
+            famille, prefixe, cable = "telepherique", "t3s", 56.0
+            estime.append("tricâble débrayable (3S), relevé comme un téléphérique")
         occ = nombre(tags.get("aerialway:occupancy"), 1, 500)
         if occ:
             places = int(occ)
