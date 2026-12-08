@@ -2,7 +2,7 @@
 ## secondes par image même sans carte graphique.
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
 ##       --modele=rame|edifice|voie [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
-##       [--s=ABSCISSE]   (voie : la ligne N de l'annexe, vue autour de cette abscisse ; --vise est relatif à ce point)
+##       [--s=ABSCISSE|rame]   (voie : la ligne N de l'annexe, vue autour de cette abscisse ; --vise est relatif à ce point)
 extends SceneTree
 const Rame: GDScript = preload("res://cimes/trains_rame.gd")
 const TrainsDonnees: GDScript = preload("res://cimes/trains_donnees.gd")
@@ -32,7 +32,7 @@ func _initialize() -> void:
 		elif a.begins_with("--annexe="):
 			annexe = a.trim_prefix("--annexe=")
 		elif a.begins_with("--s="):
-			_s = float(a.trim_prefix("--s="))
+			_s = -1.0 if a == "--s=rame" else float(a.trim_prefix("--s="))
 		elif a.begins_with("--ligne="):
 			ligne = int(a.trim_prefix("--ligne="))
 		elif a.begins_with("--vue=") or a.begins_with("--vise="):
@@ -136,6 +136,14 @@ func _tick() -> void:
 	if _trains != null and _attente == 100000 and _trains.pret:
 		# caméra autour du point de la voie demandé ; le temps de cuire les détails de près
 		var l: Dictionary = _trains.lignes[_ligne]
+		# (--s=rame : autour de la première rame de la ligne, là où son horaire la met)
+		if _s < 0.0:
+			for rm in _trains.rames:
+				if rm["ligne"] == l and not (rm["etat"] as Dictionary).is_empty():
+					_s = float(rm["etat"]["s"])
+					break
+			if _s < 0.0:
+				return
 		var x: Transform3D = _trains._repere(l, _s, false)
 		var az: float = deg_to_rad(_vue.x)
 		var si: float = deg_to_rad(_vue.y)
