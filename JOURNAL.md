@@ -1,5 +1,20 @@
 # Journal de Cimes
 
+## 0.2.1 — écran de chargement, décors HD depuis le lanceur, pylônes réels (08/12/2026)
+
+- **Écran de chargement** plein écran au départ sur le domaine : un soir d'hiver dessiné, la cabine du téléphérique
+  monte avec l'avancement, l'étape en cours est affichée. Il reste jusqu'à ce que relief, remontées, pistes,
+  bâtiments et trains soient en place : on n'arrive plus sur un domaine vide qui se remplit.
+- **Décors haute définition** : le lanceur propose le décor de chaque station (relief au mètre, photo aérienne),
+  le télécharge, le vérifie et l'installe ; téléchargement repris après une coupure ; bouton pour le supprimer.
+- **Pylônes réels** : en Suisse (Zermatt, versant suisse des Portes du Soleil), nombre, position et hauteur viennent
+  du registre fédéral des obstacles à la navigation aérienne. Les téléphériques et tricâbles sans pylône relevé ne
+  reçoivent plus un pylône tous les 130 m : grandes portées (le tricâble Petit Cervin – Testa Grigia n'en a aucun,
+  comme en vrai ; de même le Brévent et l'Aiguille du Midi).
+- **Désinstallation** : elle demande s'il faut effacer aussi les données (stations ajoutées, décors haute
+  définition) ; par défaut elles sont gardées.
+- Page de la version : seuls l'installeur, l'archive Linux et les fichiers de mise à jour y restent.
+
 ## 0.2.0 — première version publiée (08/12/2026)
 
 Première version distribuée avec le lanceur et la mise à jour automatique signée (Windows, Linux x86_64).
