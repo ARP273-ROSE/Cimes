@@ -1,11 +1,18 @@
 # Progression de Cimes
 
-**08/12/2026 — version 0.2.0 publiée** (première vraie version, étiquette `v0.2.0`, fabrication « Fabrication » verte) :
-installeur Windows, archive Linux, archive de mise à jour signée, cinq stations. Non essayé : installation réelle
-sur Windows, mise à jour automatique de bout en bout. Après la 0.2.0 (sur `main`, pas encore publié) : écran de
-chargement plein écran dessiné (`moteur_cimes/ecran_attente.gd`, piloté par `porte.gd`), maintenu jusqu'à ce que
-relief, sol, remontées, pistes, décor et trains soient prêts. À faire : version 0.2.1 (premier essai de la mise à
-jour 0.2.0 → 0.2.1), redéployer la page web, animation de l'écran à voir sur une vraie carte graphique.
+**REPRENDRE ICI (08/12/2026 soir) — version 0.2.1 publiée** (étiquette `v0.2.1`, fabrication verte, page rangée par
+`outils/ranger_release.sh`). Elle ajoute à la 0.2.0 : écran de chargement plein écran (`moteur_cimes/ecran_attente.gd`),
+décors HD téléchargés par le lanceur (`cimes_lanceur/packs.py`, préversion `packs-hd`), médaillons de station
+(`cimes_lanceur/emblemes.py`), Praz de Lys – Sommand publiée, pylônes réels suisses (`outils/pylones_suisse.py`),
+grandes portées (`outils/portees.py`), audit des remontées (`outils/corriger_remontees.py`), courses FIS par station
+(`outils/courses_fis.py`, `courses.json` du paquet, `moteur/scripts/traces_course.gd` modifié — non repris par le
+dépôt d'origine), désinstallation qui demande pour les données (gabarit du kit d5c1c69).
+Non vérifié : tout ce qui se voit (écran de chargement animé, pylônes, courses piquetées hors Tignes), installation
+réelle sur Windows, mise à jour automatique 0.2.0 → 0.2.1, désinstallation. La page web n'a pas l'écran de
+chargement ni les paquets refaits (seul son titre « Praz de Lys – Sommand » a changé).
+Restes : 135 remontées à pylônes de position estimée hors de Suisse (pas de source), hauteurs estimées hors de
+Suisse, 10 monocâbles à portée > 330 m, funitels dessinés en tricâble, téléphérique du Plateau Rosa sans pylône
+(ESTIMÉ), épreuves FIS non posées (vitesse dames à Méribel 2023), FIS non interrogée pour Zermatt et les Portes du Soleil.
 
 **REPRENDRE ICI (05/12/2026)** : dépôt GitHub **public depuis le 05/12** (demande de l'utilisateur ; contrôlé avant : auteurs, historique, chemins, clés — rien de personnel) `ARP273-ROSE/Cimes` (branche `main`). Le moteur 3D de Tignes
 (`moteur/`) n'est plus une copie : premier branchement sur le cœur Rust, l'élasticité du câble des
