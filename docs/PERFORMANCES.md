@@ -79,3 +79,34 @@ définition (1 à 1,65 Go relus et comparés au bordereau signé à chaque lance
 ## À mesurer ensuite
 
 Puce graphique intégrée et iPad en vrai rendu ; relief à 5 m ; détail selon la distance.
+
+## Audit de la vallée de Chamonix (08/12/2026)
+
+Mesures sans écran (fil principal seul), départ au pied de cinq remontées, 30 s après l'entrée.
+
+| | avant | après |
+|---|---|---|
+| Image moyenne | 13,3 ms | **7,2 à 8,7 ms** |
+| Décor (bâtiments, routes) prêt | 64 s de jeu, tout d'un coup | **26 s**, les carrés proches d'abord |
+| Fil principal pris par le décor | 4 à 6 ms par image pendant 58 s | 3,6 s en tranches, le reste sur trois fils |
+
+**Cause principale** : les 18 538 bâtiments et les routes (8,2 millions de triangles) étaient calculés sur le fil
+principal, 4 ms par image, et posés d'un coup à la fin. Pendant une minute le jeu perdait 4 à 6 ms par image sans
+montrer un seul bâtiment ; aucun chronomètre ne le comptait (les « 7 ms non attribuées » de la revue précédente).
+
+Corrigé dans `scripts/decor_pc.gd` et `scripts/domaine_skiable.gd`, à géométrie identique (mêmes comptes de
+bâtiments, de triangles ; empreinte du moteur identique) :
+- murs et toits calculés hors du fil principal, un carré de 600 m par tâche, trois à la fois, le plus proche de la
+  caméra d'abord, posé dès qu'il est prêt ;
+- chaussées des routes calculées dans un fil ; seul ce qui lit le relief et les pistes reste sur le fil principal ;
+- gares rangées par cases, cercle englobant par ligne : la comparaison de chaque bâtiment à chaque gare et à chaque
+  ligne passe de 3,7 s à moins de 1 s ;
+- pistes rangées par cases de 250 m (`hors_piste`, `sur_piste`, piste sous le skieur) : mêmes réponses, sans parcourir
+  toutes les pistes du domaine à chaque appel.
+
+**Ce qui reste, mesuré** (image de 7,2 ms) : remontées 3,1 ms, dont trois lignes font presque tout — deux téléskis à
+perches débrayables à moins de 260 m (0,5 et 1,0 ms : 61 et 77 perches posées une à une en GDScript, le noyau C++ ne
+prend pas les téléskis à magasin) et le 3S des Grands Montets (0,8 ms, 0,11 ms par cabine proche) ; skieurs 2,7 ms
+(71 skieurs sur les pistes et 130 silhouettes dessinées, dont les files d'attente de trois gares à moins de 120 m).
+Pistes pour la suite : téléskis à magasin dans le noyau C++, perches entre 100 et 250 m posées une image sur deux.
+Non mesuré ici : la carte graphique (8,2 millions de triangles de bâtiments dans la vallée, portée 2 600 m).
