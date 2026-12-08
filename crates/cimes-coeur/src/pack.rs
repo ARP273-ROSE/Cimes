@@ -15,6 +15,8 @@ use std::path::Path;
 
 /// Entrée du bordereau dans son paquet.
 pub const ENTREE_BORDEREAU: &str = "pack/empreintes.json";
+/// Extension des fichiers de pack que le moteur lit par leur nom (relief, photo, arbres).
+pub const EXTENSION_PACK: &str = "pnhd";
 /// Nombre de fichiers au-delà duquel un bordereau est refusé.
 pub const FICHIERS_MAX: usize = 256;
 /// Taille au-delà de laquelle un fichier de pack est refusé (octets).
@@ -124,6 +126,15 @@ impl Bordereau {
                 return Err(Erreur::Empreinte(f.nom.clone()));
             }
         }
+        // Un fichier de pack posé dans le dossier sans figurer au bordereau n'a été contrôlé par
+        // personne, et le moteur lit ces fichiers par leur nom : le pack entier est refusé.
+        for entree in std::fs::read_dir(dossier)? {
+            let nom = entree?.file_name().to_string_lossy().into_owned();
+            let de_pack = Path::new(&nom).extension().is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION_PACK));
+            if de_pack && !self.fichiers.iter().any(|f| f.nom == nom) {
+                return Err(Erreur::Empreinte(nom));
+            }
+        }
         Ok(())
     }
 }
@@ -172,6 +183,14 @@ mod tests {
         o[1_500_000] ^= 1;
         std::fs::write(d.join("relief.pnhd"), &o).unwrap();
         assert!(matches!(lu.verifier(&d), Err(Erreur::Empreinte(n)) if n == "relief.pnhd"));
+        std::fs::write(d.join("relief.pnhd"), vec![7u8; 3_000_000]).unwrap();
+        lu.verifier(&d).unwrap();
+        // un fichier de pack de plus, absent du bordereau : refusé ; un fichier d'une autre sorte : ignoré
+        std::fs::write(d.join("lisez-moi.txt"), b"note").unwrap();
+        lu.verifier(&d).unwrap();
+        std::fs::write(d.join("arbres.PNHD"), b"non signe").unwrap();
+        assert!(matches!(lu.verifier(&d), Err(Erreur::Empreinte(n)) if n == "arbres.PNHD"));
+        std::fs::remove_file(d.join("arbres.PNHD")).unwrap();
         // tronqué, puis absent
         std::fs::write(d.join("relief.pnhd"), b"court").unwrap();
         assert!(matches!(lu.verifier(&d), Err(Erreur::Empreinte(_))));

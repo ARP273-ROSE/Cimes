@@ -84,6 +84,8 @@ def url(couche, fmt, ti, tj, w, h):
 
 
 def lire(u, attendu=0):
+    if not str(u).startswith('https://'):
+        raise RuntimeError('adresse refusée (https exigé) : %r' % str(u)[:120])
     for essai in range(8):
         try:
             d = urllib.request.urlopen(u, timeout=240).read()
@@ -768,6 +770,8 @@ def suisse(dossier):
                     if cle not in dalles or str(f['id']) > dalles[cle][0]:          # (la plus récente)
                         dalles[cle] = (str(f['id']), a['href'])
         u = next((l.get('href') for l in g.get('links', []) if l.get('rel') == 'next'), None)
+        if u and not str(u).startswith('https://data.geo.admin.ch/'):       # (la page suivante reste chez le même service)
+            u = None
     print('dalles suisses', len(dalles), flush=True)
     if not dalles:
         return
@@ -937,6 +941,9 @@ def aoste(dossier):
 
 
 def lire_brut(u):
+    # (https seulement : urllib ouvrirait aussi file:// ou ftp:// si un service rendait une telle adresse)
+    if not str(u).startswith('https://'):
+        raise RuntimeError('adresse refusée (https exigé) : %r' % str(u)[:120])
     for essai in range(6):
         try:
             return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'cimes-releve/0.1'}), timeout=240).read()

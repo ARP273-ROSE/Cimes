@@ -45,6 +45,10 @@
 | Date | Faille | Action |
 |---|---|---|
 | 04/12/2026 | RUSTSEC-2026-0620, `curve25519-dalek` 4.1.3 (erreur de calcul, chemin AVX-512 — la machine de mesure a l'AVX-512) | passage à `ed25519-dalek` 3.0 / `curve25519-dalek` 5.1 ; paquets existants revérifiés |
+| 08/12/2026 | RUSTSEC-2026-0649 et -0650, `serde_json` 1.0.154 (JSON non validé dans un cas, pile débordée par un JSON très imbriqué lu en valeur libre) — le manifeste d'un paquet n'est lu qu'après sa signature et dans un type fermé, mais l'outil d'import lit des JSON libres | passage à 1.0.157 ; `cargo audit` et `cargo deny` verts |
+| 08/12/2026 | Pack haute définition : un fichier `.pnhd` posé dans le dossier sans figurer au bordereau signé (des arbres ajoutés à un pack authentique, par exemple) était lu par le moteur sans aucun contrôle | le pack entier est refusé si un `.pnhd` du dossier n'est pas au bordereau (test Rust) |
+| 08/12/2026 | Relais : les envois vers un joueur qui ne lit plus s'empilaient en mémoire jusqu'à la coupure par le ping (40 s) | 64 envois en attente au plus par joueur, puis coupure (test) |
+| 08/12/2026 | Outils de relevé : une adresse rendue par un service (page suivante, dalle) était suivie telle quelle, `file://` compris ; réponse des trains sans borne de taille | https exigé partout, page suivante tenue chez le même service, réponse bornée à 256 Mo |
 
 ## Ce que le moteur 3D reçoit de la station (05/12/2026)
 
@@ -89,6 +93,26 @@ Sur un ordinateur, ce chemin n'existe que pour les essais depuis les sources ; u
 - Contrôlé par `tests/test_serveurs.py` (aucun nom d'hôte dans `moteur/scripts/`, tri des adresses).
 - Le relais (`reseau/relais/`) valide chaque message contre un schéma strict et borne tailles et débits ;
   son image tourne sans droits ni volume.
+
+## Revue du 08/12/2026 : ce qui a été regardé, ce qui reste
+
+Regardé : lecteurs du cœur (paquet, bordereau), porte du moteur, relais (schéma, débits, jetons), messages reçus par le
+jeu, outils de relevé (adresses, archives, images), dépendances Rust, flux de fabrication. Pas de `shell=True`, d'`eval`,
+de `pickle` ni d'archive extraite sans contrôle dans le code propre à Cimes.
+
+Reste ouvert, par ordre d'importance :
+
+- **`--dev` reste accepté par un jeu exporté** : il admet un paquet non signé. Il faut le taper soi-même sur sa
+  machine ; à retirer des exécutables publiés le jour où l'on distribue hors essais.
+- **Fichiers de réglages lus par `ConfigFile`** (`serveurs.cfg`, `user://reseau.cfg`) : ce format de Godot sait
+  décrire des objets. Les deux fichiers sont locaux (posés par celui qui distribue, écrits par le jeu) ; ne jamais
+  lire par ce moyen un fichier venu du réseau.
+- **Relais derrière un mandataire** (`RESEAU_PROXY=1`) : l'adresse du client est lue dans un en-tête. Le mandataire
+  doit écraser `CF-Connecting-IP` et `X-Forwarded-For` venus du client, sinon la limite par adresse se contourne.
+- **Flux de fabrication** : actions épinglées par étiquette (`@v4`), pas par empreinte ; Godot téléchargé sans
+  contrôle d'empreinte. Risque de chaîne d'approvisionnement, courant, à durcir avant une vraie publication.
+- **`trains.json`** : annexe pas encore lue par le moteur. Le jour où il la lit : schéma strict comme les autres
+  tables (types, bornes, nombre de points).
 
 ## Clés
 

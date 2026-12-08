@@ -30,7 +30,8 @@ import salons as S
 CLIENTS_MAX = int(os.environ.get("RESEAU_CLIENTS_MAX", "400"))
 PAR_IP = int(os.environ.get("RESEAU_PAR_IP", "8"))
 DELAI_ENTREE_S = 10.0
-COMPTEURS = {"connexions": 0, "refus": 0, "coupures_debit": 0, "messages": 0, "salons_crees": 0, "listes": 0}
+COMPTEURS = {"connexions": 0, "refus": 0, "coupures_debit": 0, "messages": 0, "salons_crees": 0, "listes": 0,
+             "coupures_lenteur": 0}
 _par_ip: dict = {}
 _ids = itertools.count(1)
 _ouverts: set = set()          # connexions en cours (ping médian et pire dans les compteurs, sans adresse)
@@ -57,9 +58,34 @@ async def _envoyer(ws, texte: str) -> None:
         pass
 
 
+ATTENTE_MAX = 64               # messages en attente d'envoi vers un client ; au-delà il ne lit plus : coupé
+_en_attente: dict = {}
+
+
+async def _envoyer_compte(ws, texte: str) -> None:
+    try:
+        await _envoyer(ws, texte)
+    finally:
+        n = _en_attente.get(ws, 1) - 1
+        if n > 0:
+            _en_attente[ws] = n
+        else:
+            _en_attente.pop(ws, None)
+
+
 def _diffuser(dests, texte: str) -> None:
+    """Envoi aux autres joueurs sans attendre. Un client qui ne lit plus ferait s'empiler les envois en mémoire
+    (jusqu'à 7 joueurs × 20 messages par seconde) : passé ATTENTE_MAX, il est coupé."""
     for d in dests:
-        asyncio.ensure_future(_envoyer(d, texte))
+        n = _en_attente.get(d, 0)
+        if n >= ATTENTE_MAX:
+            if n == ATTENTE_MAX:
+                _en_attente[d] = n + 1
+                COMPTEURS["coupures_lenteur"] += 1
+                asyncio.ensure_future(d.close(1008, "lent"))
+            continue
+        _en_attente[d] = n + 1
+        asyncio.ensure_future(_envoyer_compte(d, texte))
 
 
 async def gerer(ws, registre: S.Registre) -> None:
@@ -160,6 +186,7 @@ async def gerer(ws, registre: S.Registre) -> None:
         pass
     finally:
         _ouverts.discard(ws)
+        _en_attente.pop(ws, None)
         _par_ip[ip] = _par_ip.get(ip, 1) - 1
         if _par_ip[ip] <= 0:
             _par_ip.pop(ip, None)

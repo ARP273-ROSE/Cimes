@@ -49,8 +49,18 @@ def cle_de(nom: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", plat).strip("_")[:40] or "train"
 
 
+REPONSE_MAX = 256 << 20               # octets : au-delà, la réponse du service est refusée
+
+
 def chercher(url: str, corps: bytes) -> bytes:
-    return urllib.request.urlopen(urllib.request.Request(url, data=corps, headers={"User-Agent": "cimes-releve/0.1"}), timeout=180).read()
+    """Réponse d'une adresse en https, bornée en taille."""
+    if not url.startswith("https://"):
+        raise OSError("adresse refusée (https exigé)")
+    with urllib.request.urlopen(urllib.request.Request(url, data=corps, headers={"User-Agent": "cimes-releve/0.1"}), timeout=180) as r:
+        reponse = r.read(REPONSE_MAX + 1)
+    if len(reponse) > REPONSE_MAX:
+        raise OSError("réponse trop grosse")
+    return reponse
 
 
 class ReliefAuMetre:

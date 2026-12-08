@@ -36,6 +36,33 @@ quinzaine d'étapes), skieurs des pistes (1,6 ms), `main` (0,5 ms).
 
 Non mesuré : puce graphique intégrée, portable, iPad / navigateur, écran à 120 ou 144 Hz.
 
+## Fil principal par station (audit du 08/12/2026)
+
+Machine de mesure (Ryzen 5 8500G), sans écran donc **sans rendu** : c'est le temps de calcul du jeu par image
+(scripts, physique), skieur à son point de départ, après 30 s de jeu. Commande : `cimes/banc_fluidite.gd`, qui
+donne aussi la part de chaque système. Budget pour 60 images par seconde : 16,7 ms, rendu compris.
+
+| Station | moyenne | pire centième | remontées | skieurs des pistes |
+|---|---|---|---|---|
+| Tignes – Val d'Isère | 8,5 ms | 11,3 ms | 1,9 ms | 3,1 ms |
+| Deuxième station | 10,9 ms | 16,1 ms | — | — |
+| Les 3 Vallées | 11,5 ms | 17,8 ms | — | — |
+| Portes du Soleil | 13,0 ms | 17,9 ms | — | — |
+| Zermatt – Cervinia | 10,2 → **6,9 ms** | 15,4 → 9,8 ms | 1,7 ms | 3,3 ms |
+| Chamonix – Courmayeur | 24,3 → **18,1 ms** | 34,2 → 26,3 ms | 11,2 → 5,4 ms | 4,2 ms |
+
+(« — » : mesuré avant l'ajout du décompte par système. Avec ou sans pack haute définition : même temps à 0,5 ms près.)
+
+Ce qui a été corrigé : le **3S générique** coûtait 7 ms par image à lui seul (22 cabines). La hauteur du câble
+porteur nu aux sommets du tube dessiné — une donnée fixe de la ligne construite — était recalculée une soixantaine
+de fois par cabine et par image (17 µs l'une). Gardée à la première demande : pose d'une cabine 1,48 → 0,20 ms,
+cavaliers 1,2 ms → négligeable. Empreinte des 68 groupes de maillages de Tignes identique avant et après.
+
+Ce qui reste, à Chamonix (départ au pied de cinq remontées) : environ 7 ms hors des systèmes chronométrés, un
+téléski débrayable à 1,9 ms (61 perches posées par le chemin lent, sans le module C++), le 3S encore à 2,5 ms.
+Ouverture d'une station : 3 à 4,5 s avant la première image, dont 0,8 à 1,4 s de contrôle du pack haute
+définition (1 à 1,65 Go relus et comparés au bordereau signé à chaque lancement).
+
 ## Ce qui n'a pas marché (et qu'on a retiré)
 
 - **AVX2** choisi à l'exécution : ×1,0 à ×1,06 sur le relief, **×0,65 à ×0,82 sur la fusion**

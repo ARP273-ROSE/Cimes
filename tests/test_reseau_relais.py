@@ -317,3 +317,38 @@ def test_echange_reel(monkeypatch):
         boucle.run_until_complete(asyncio.wait_for(scenario(), 25))
     finally:
         boucle.close()
+
+
+@pytest.mark.timeout(30)
+def test_client_qui_ne_lit_plus_est_coupe(monkeypatch):
+    """Les envois vers un client qui ne lit plus ne s'empilent pas sans fin : passé ATTENTE_MAX, il est coupé une
+    fois, et les messages suivants ne lui sont plus destinés."""
+    pytest.importorskip("websockets")
+    import asyncio
+    import time as _time
+    monkeypatch.setattr(_time, "monotonic", _time.perf_counter)
+    R = _module("relais")
+
+    class Sourd:
+        def __init__(self):
+            self.fermetures, self.envois, self.verrou = [], 0, asyncio.Event()
+
+        async def send(self, texte):
+            self.envois += 1
+            await self.verrou.wait()
+
+        async def close(self, code, raison):
+            self.fermetures.append((code, raison))
+
+    async def essai():
+        sourd = Sourd()
+        for _ in range(R.ATTENTE_MAX + 50):
+            R._diffuser([sourd], "x")
+        await asyncio.sleep(0.05)
+        assert sourd.envois == R.ATTENTE_MAX and sourd.fermetures == [(1008, "lent")]
+        assert R.COMPTEURS["coupures_lenteur"] == 1
+        sourd.verrou.set()
+        await asyncio.sleep(0.05)
+        assert sourd not in R._en_attente or R._en_attente[sourd] <= 1
+
+    asyncio.run(essai())
