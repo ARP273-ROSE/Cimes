@@ -2,6 +2,7 @@
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_capture.gd -- SORTIE.png \
 ##       --mode=normal --depart=domaine --heure-jeu=2026-02-15T11:00 [--station=X.cimes] [--cap=DEGRÉS] [--haut=M] [--images=N]
 ##       [--rame=N [--recul=M] --trains-d-un-coup]   la rame N des trains de la station, vue de trois quarts
+##       [--camera=X,H,Z --vise=X,H,Z]   caméra libre en un point du monde (H : hauteur au-dessus du sol affiché)
 extends SceneTree
 
 var _main: Node = null
@@ -14,6 +15,9 @@ var _vers: Vector2 = Vector2.INF
 var _rame: int = -1
 var _recul: float = 26.0
 var _vue_rame: int = 0
+var _camera: Vector3 = Vector3.INF
+var _vise: Vector3 = Vector3.INF
+var _pose: int = 0
 var _images: int = 40          # images attendues après l'entrée (rendu logiciel : jusqu'à plusieurs minutes l'image)
 
 
@@ -29,6 +33,13 @@ func _initialize() -> void:
 			_rame = int(a.trim_prefix("--rame="))
 		elif a.begins_with("--recul="):
 			_recul = float(a.trim_prefix("--recul="))
+		elif a.begins_with("--camera=") or a.begins_with("--vise="):
+			var q3: PackedStringArray = a.get_slice("=", 1).split(",")
+			if q3.size() == 3:
+				if a.begins_with("--camera="):
+					_camera = Vector3(float(q3[0]), float(q3[1]), float(q3[2]))
+				else:
+					_vise = Vector3(float(q3[0]), float(q3[1]), float(q3[2]))
 		elif a.begins_with("--haut="):
 			_haut = float(a.trim_prefix("--haut="))
 		elif a.begins_with("--vers="):
@@ -60,6 +71,28 @@ func _tick() -> void:
 		cam.global_position = p + Vector3(_haut * 0.8, _haut, _haut * 0.8)
 		cam.look_at(p)
 		cam.make_current()
+	if _camera.is_finite() and _vise.is_finite():
+		# caméra libre : le skieur est posé derrière elle (le décor se charge autour de lui), capture quand les trains
+		# et les édifices de la station sont posés
+		if _pose == 0 and _main.relief != null:
+			var recul: Vector3 = Vector3(_camera.x - _vise.x, 0.0, _camera.z - _vise.z).normalized() * 25.0
+			_main.skieur.global_position = Vector3(_camera.x + recul.x, _main.relief.hauteur_sol(_camera.x + recul.x, _camera.z + recul.z) + 1.0, _camera.z + recul.z)
+			var cam3: Camera3D = Camera3D.new()
+			get_root().add_child(cam3)
+			cam3.far = 40000.0
+			cam3.look_at_from_position(Vector3(_camera.x, _main.relief.hauteur_sol(_camera.x, _camera.z) + _camera.y, _camera.z),
+				Vector3(_vise.x, _main.relief.hauteur_sol(_vise.x, _vise.z) + _vise.y, _vise.z))
+			cam3.make_current()
+			_pose = 1
+		var tr: Node = _main.get_node_or_null("Trains")
+		var ed: Node = _main.get_node_or_null("Edifices")
+		if _pose == 1 and tr != null and tr.pret and ed != null and ed.pret:
+			_pose = _f + _images
+		if _pose > 1 and _f >= _pose:
+			get_root().get_texture().get_image().save_png(_sortie)
+			print("CAPTURE ", _sortie)
+			quit(0)
+		return
 	if _rame >= 0:
 		# la rame demandée : caméra posée à côté d'elle dès que les trains sont prêts, capture trois images après
 		var trains: Node = _main.get_node_or_null("Trains")

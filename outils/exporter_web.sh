@@ -57,10 +57,18 @@ godot --headless --path "$copie" --export-release "Web" 2>&1 | grep -E "ERROR|er
 test -f "$sortie/index.wasm" || { echo "export web échoué" >&2; exit 1; }
 # (pas de ligne de commande dans un navigateur : les réglages de lancement sont inscrits dans la page)
 python3 - "$sortie/index.html" <<'PY'
-import sys
+import html, os, sys
 p = sys.argv[1]
 s = open(p).read()
 assert s.count('"args":[]') == 1, "réglages de lancement introuvables dans la page"
-open(p, 'w').write(s.replace('"args":[]', '"args":["--","--depart=domaine","--langue=fr","--heure-jeu=2026-02-15T11:00"]'))
+s = s.replace('"args":[]', '"args":["--","--depart=domaine","--langue=fr","--heure-jeu=2026-02-15T11:00"]')
+# CIMES_WEB_RETOUR=../ : un lien discret vers la page du choix des stations (outils/page_choix_web.py)
+retour = os.environ.get('CIMES_WEB_RETOUR', '')
+if retour:
+    assert s.count('</body>') == 1
+    s = s.replace('</body>', '<a href="%s" style="position:fixed;left:8px;bottom:8px;z-index:20;padding:6px 10px;border-radius:8px;'
+                  'background:rgba(20,30,42,.72);color:#e8eef4;font:14px system-ui,sans-serif;text-decoration:none">'
+                  '&#8592; Stations</a></body>' % html.escape(retour, quote=True))
+open(p, 'w').write(s)
 PY
 du -sh "$sortie" | cut -f1

@@ -1,0 +1,1943 @@
+{
+ "sources": "Photographies publiées sur Wikimedia Commons (rames Bhe 4/6 de 2022, hôtel et observatoire du sommet), emprises d'OpenStreetMap, fiche de l'exploitant (crémaillère Abt, voie métrique, courant triphasé à deux fils de contact, trois paires de pantographes, 30 km/h). ESTIMÉ d'après photos : toutes les cotes des rames et des édifices.",
+ "trains": {
+  "crem_r48_cc_zermatt_ggb_gornergrat": {
+   "catenaire": {
+    "fils": 2,
+    "hauteur": 4.6,
+    "ecart": 0.9,
+    "portee": 35
+   },
+   "rame": {
+    "longueur_caisse": 15.4,
+    "largeur": 2.65,
+    "hauteur": 3.72,
+    "plancher": 0.6,
+    "pantographes": 3,
+    "vitesse_kmh": 30,
+    "girouette": "GORNERGRAT",
+    "caisse": [
+     0.8,
+     0.25,
+     0.09
+    ],
+    "bas": [
+     0.33,
+     0.38,
+     0.41
+    ],
+    "toit": [
+     0.5,
+     0.52,
+     0.55
+    ],
+    "filet": [
+     0.82,
+     0.83,
+     0.84
+    ],
+    "vitrage": [
+     0.03,
+     0.04,
+     0.05,
+     0.62
+    ],
+    "interieur": [
+     0.84,
+     0.83,
+     0.8
+    ],
+    "sieges": [
+     0.6,
+     0.2,
+     0.1
+    ],
+    "sol": [
+     0.24,
+     0.25,
+     0.27
+    ]
+   }
+  }
+ },
+ "matieres": {
+  "pierre": {
+   "c": [
+    0.56,
+    0.51,
+    0.45
+   ],
+   "rug": 0.95
+  },
+  "pierre_sombre": {
+   "c": [
+    0.44,
+    0.4,
+    0.36
+   ],
+   "rug": 0.95
+  },
+  "pierre_claire": {
+   "c": [
+    0.68,
+    0.64,
+    0.58
+   ],
+   "rug": 0.95
+  },
+  "beton": {
+   "c": [
+    0.66,
+    0.65,
+    0.62
+   ],
+   "rug": 0.9
+  },
+  "toit": {
+   "c": [
+    0.27,
+    0.18,
+    0.14
+   ],
+   "rug": 0.7,
+   "metal": 0.3
+  },
+  "neige": {
+   "c": [
+    0.94,
+    0.95,
+    0.98
+   ],
+   "rug": 0.9
+  },
+  "blanc": {
+   "c": [
+    0.9,
+    0.9,
+    0.88
+   ],
+   "rug": 0.7
+  },
+  "alu": {
+   "c": [
+    0.86,
+    0.88,
+    0.9
+   ],
+   "rug": 0.35,
+   "metal": 0.3
+  },
+  "fente": {
+   "c": [
+    0.1,
+    0.11,
+    0.13
+   ],
+   "rug": 0.6
+  },
+  "vitre": {
+   "c": [
+    0.1,
+    0.14,
+    0.18
+   ],
+   "rug": 0.1,
+   "metal": 0.5
+  },
+  "verriere": {
+   "c": [
+    0.16,
+    0.22,
+    0.27
+   ],
+   "rug": 0.08,
+   "metal": 0.6
+  },
+  "volet": {
+   "c": [
+    0.48,
+    0.1,
+    0.1
+   ],
+   "rug": 0.8
+  },
+  "galva": {
+   "c": [
+    0.62,
+    0.64,
+    0.66
+   ],
+   "rug": 0.5,
+   "metal": 0.5
+  },
+  "bois": {
+   "c": [
+    0.33,
+    0.22,
+    0.14
+   ],
+   "rug": 0.9
+  },
+  "lumiere": {
+   "c": [
+    1.0,
+    0.85,
+    0.55
+   ],
+   "rug": 0.5,
+   "emission": 1.5
+  }
+ },
+ "edifices": [
+  {
+   "cle": "hotel_observatoire",
+   "nom": "Hôtel et observatoire du sommet",
+   "x": 6469.5,
+   "z": -4274.0,
+   "cap": 2.6,
+   "pieces": [
+    {
+     "f": "boite",
+     "c": [
+      0,
+      -12,
+      0
+     ],
+     "t": [
+      21.5,
+      23.5,
+      32.5
+     ],
+     "m": "pierre"
+    },
+    {
+     "f": "boite",
+     "c": [
+      0,
+      11.5,
+      0
+     ],
+     "t": [
+      22.1,
+      0.35,
+      33.1
+     ],
+     "m": "pierre_claire",
+     "solide": false
+    },
+    {
+     "f": "toit",
+     "c": [
+      0,
+      11.85,
+      0
+     ],
+     "t": [
+      21.9,
+      3.7,
+      32.9
+     ],
+     "retrait": [
+      2.1,
+      2.1
+     ],
+     "m": "toit",
+     "dessus": "neige"
+    },
+    {
+     "f": "boite",
+     "c": [
+      14.3,
+      -12,
+      10.5
+     ],
+     "t": [
+      7.2,
+      19.6,
+      13.0
+     ],
+     "m": "pierre"
+    },
+    {
+     "f": "toit",
+     "c": [
+      14.3,
+      7.6,
+      10.5
+     ],
+     "t": [
+      7.6,
+      1.6,
+      13.4
+     ],
+     "retrait": [
+      1.2,
+      1.2
+     ],
+     "m": "toit",
+     "dessus": "neige"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -10.76,
+      4.6,
+      0
+     ],
+     "vers": 180,
+     "n": 7,
+     "pas": 2.9,
+     "l": 1.25,
+     "h": 2.3,
+     "m": "vitre",
+     "cadre": "pierre_claire",
+     "volets": "volet"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -10.76,
+      8.3,
+      0
+     ],
+     "vers": 180,
+     "n": 7,
+     "pas": 2.9,
+     "l": 1.1,
+     "h": 1.7,
+     "m": "vitre",
+     "cadre": "pierre_claire",
+     "volets": "volet"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -10.0,
+      12.3,
+      0
+     ],
+     "vers": 180,
+     "n": 7,
+     "pas": 2.9,
+     "l": 1.0,
+     "h": 1.4,
+     "m": "vitre",
+     "cadre": "toit",
+     "saillie": 1.0
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      10.76,
+      0.9,
+      -6.0
+     ],
+     "vers": 0,
+     "n": 4,
+     "pas": 3.2,
+     "l": 1.1,
+     "h": 1.8,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      10.76,
+      4.6,
+      -1.5
+     ],
+     "vers": 0,
+     "n": 7,
+     "pas": 3.0,
+     "l": 1.1,
+     "h": 1.9,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      10.76,
+      8.3,
+      -1.5
+     ],
+     "vers": 0,
+     "n": 7,
+     "pas": 3.0,
+     "l": 1.1,
+     "h": 1.7,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      10.0,
+      12.3,
+      0
+     ],
+     "vers": 0,
+     "n": 7,
+     "pas": 2.9,
+     "l": 1.0,
+     "h": 1.4,
+     "m": "vitre",
+     "cadre": "toit",
+     "saillie": 1.0
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      3.5,
+      0.9,
+      -16.26
+     ],
+     "vers": 270,
+     "n": 4,
+     "pas": 3.2,
+     "l": 1.1,
+     "h": 1.8,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      3.5,
+      4.6,
+      -16.26
+     ],
+     "vers": 270,
+     "n": 4,
+     "pas": 3.2,
+     "l": 1.1,
+     "h": 1.9,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      3.5,
+      8.3,
+      -16.26
+     ],
+     "vers": 270,
+     "n": 4,
+     "pas": 3.2,
+     "l": 1.1,
+     "h": 1.7,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      0,
+      12.3,
+      -15.528300000000002
+     ],
+     "vers": 270,
+     "n": 5,
+     "pas": 3.0,
+     "l": 1.0,
+     "h": 1.4,
+     "m": "vitre",
+     "cadre": "toit",
+     "saillie": 1.0
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      3.5,
+      0.9,
+      16.26
+     ],
+     "vers": 90,
+     "n": 4,
+     "pas": 3.2,
+     "l": 1.1,
+     "h": 1.8,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      3.5,
+      4.6,
+      16.26
+     ],
+     "vers": 90,
+     "n": 4,
+     "pas": 3.2,
+     "l": 1.1,
+     "h": 1.9,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      3.5,
+      8.3,
+      16.26
+     ],
+     "vers": 90,
+     "n": 4,
+     "pas": 3.2,
+     "l": 1.1,
+     "h": 1.7,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      0,
+      12.3,
+      15.528300000000002
+     ],
+     "vers": 90,
+     "n": 5,
+     "pas": 3.0,
+     "l": 1.0,
+     "h": 1.4,
+     "m": "vitre",
+     "cadre": "toit",
+     "saillie": 1.0
+    },
+    {
+     "f": "cylindre",
+     "c": [
+      -7.8,
+      -12,
+      -16.0
+     ],
+     "r": 5.0,
+     "h": 28.6,
+     "m": "pierre"
+    },
+    {
+     "f": "cylindre",
+     "c": [
+      -7.8,
+      16.6,
+      -16.0
+     ],
+     "r": 5.0,
+     "h": 0.7,
+     "m": "pierre_sombre",
+     "r2": 5.7,
+     "solide": false
+    },
+    {
+     "f": "cylindre",
+     "c": [
+      -7.8,
+      17.3,
+      -16.0
+     ],
+     "r": 5.8,
+     "h": 0.22,
+     "m": "beton"
+    },
+    {
+     "f": "garde_corps",
+     "c": [
+      -7.8,
+      17.52,
+      -16.0
+     ],
+     "r": 5.65,
+     "h": 1.1,
+     "m": "galva"
+    },
+    {
+     "f": "cylindre",
+     "c": [
+      -7.8,
+      17.52,
+      -16.0
+     ],
+     "r": 3.85,
+     "h": 2.7,
+     "m": "blanc"
+    },
+    {
+     "f": "cylindre",
+     "c": [
+      -7.8,
+      20.22,
+      -16.0
+     ],
+     "r": 3.95,
+     "h": 0.14,
+     "m": "galva",
+     "solide": false
+    },
+    {
+     "f": "coupole",
+     "c": [
+      -7.8,
+      20.36,
+      -16.0
+     ],
+     "r": 3.85,
+     "m": "alu",
+     "fente": [
+      205,
+      26
+     ],
+     "m_fente": "fente"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -12.780000000000001,
+      2.0,
+      -16.0
+     ],
+     "vers": 180,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -7.8,
+      2.0,
+      -20.985
+     ],
+     "vers": 270,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -12.780000000000001,
+      5.8,
+      -16.0
+     ],
+     "vers": 180,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -7.8,
+      5.8,
+      -20.985
+     ],
+     "vers": 270,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -12.780000000000001,
+      9.6,
+      -16.0
+     ],
+     "vers": 180,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -7.8,
+      9.6,
+      -20.985
+     ],
+     "vers": 270,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -12.780000000000001,
+      13.2,
+      -16.0
+     ],
+     "vers": 180,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -7.8,
+      13.2,
+      -20.985
+     ],
+     "vers": 270,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -11.66,
+      18.3,
+      -16.0
+     ],
+     "vers": 180,
+     "n": 1,
+     "pas": 1,
+     "l": 0.7,
+     "h": 0.9,
+     "m": "vitre",
+     "cadre": "galva"
+    },
+    {
+     "f": "boite",
+     "c": [
+      -2.35,
+      15.9,
+      -16.0
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 0.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -2.76,
+      15.9,
+      -13.91
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 22.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -3.95,
+      15.9,
+      -12.15
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 45.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -5.71,
+      15.9,
+      -10.96
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 67.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -7.8,
+      15.9,
+      -10.55
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 90.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -9.89,
+      15.9,
+      -10.96
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 112.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -11.65,
+      15.9,
+      -12.15
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 135.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -12.84,
+      15.9,
+      -13.91
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 157.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -13.25,
+      15.9,
+      -16.0
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 180.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -12.84,
+      15.9,
+      -18.09
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 202.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -11.65,
+      15.9,
+      -19.85
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 225.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -9.89,
+      15.9,
+      -21.04
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 247.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -7.8,
+      15.9,
+      -21.45
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 270.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -5.71,
+      15.9,
+      -21.04
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 292.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -3.95,
+      15.9,
+      -19.85
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 315.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -2.76,
+      15.9,
+      -18.09
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 337.5,
+     "solide": false
+    },
+    {
+     "f": "cylindre",
+     "c": [
+      -7.8,
+      -12,
+      16.0
+     ],
+     "r": 5.0,
+     "h": 28.6,
+     "m": "pierre"
+    },
+    {
+     "f": "cylindre",
+     "c": [
+      -7.8,
+      16.6,
+      16.0
+     ],
+     "r": 5.0,
+     "h": 0.7,
+     "m": "pierre_sombre",
+     "r2": 5.7,
+     "solide": false
+    },
+    {
+     "f": "cylindre",
+     "c": [
+      -7.8,
+      17.3,
+      16.0
+     ],
+     "r": 5.8,
+     "h": 0.22,
+     "m": "beton"
+    },
+    {
+     "f": "garde_corps",
+     "c": [
+      -7.8,
+      17.52,
+      16.0
+     ],
+     "r": 5.65,
+     "h": 1.1,
+     "m": "galva"
+    },
+    {
+     "f": "cylindre",
+     "c": [
+      -7.8,
+      17.52,
+      16.0
+     ],
+     "r": 3.85,
+     "h": 2.7,
+     "m": "blanc"
+    },
+    {
+     "f": "cylindre",
+     "c": [
+      -7.8,
+      20.22,
+      16.0
+     ],
+     "r": 3.95,
+     "h": 0.14,
+     "m": "galva",
+     "solide": false
+    },
+    {
+     "f": "coupole",
+     "c": [
+      -7.8,
+      20.36,
+      16.0
+     ],
+     "r": 3.85,
+     "m": "alu",
+     "fente": [
+      150,
+      26
+     ],
+     "m_fente": "fente"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -12.780000000000001,
+      2.0,
+      16.0
+     ],
+     "vers": 180,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -7.8,
+      2.0,
+      20.985
+     ],
+     "vers": 90,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -12.780000000000001,
+      5.8,
+      16.0
+     ],
+     "vers": 180,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -7.8,
+      5.8,
+      20.985
+     ],
+     "vers": 90,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -12.780000000000001,
+      9.6,
+      16.0
+     ],
+     "vers": 180,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -7.8,
+      9.6,
+      20.985
+     ],
+     "vers": 90,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -12.780000000000001,
+      13.2,
+      16.0
+     ],
+     "vers": 180,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -7.8,
+      13.2,
+      20.985
+     ],
+     "vers": 90,
+     "n": 1,
+     "pas": 1,
+     "l": 0.8,
+     "h": 1.5,
+     "m": "vitre",
+     "cadre": "pierre_claire"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -11.66,
+      18.3,
+      16.0
+     ],
+     "vers": 180,
+     "n": 1,
+     "pas": 1,
+     "l": 0.7,
+     "h": 0.9,
+     "m": "vitre",
+     "cadre": "galva"
+    },
+    {
+     "f": "boite",
+     "c": [
+      -2.35,
+      15.9,
+      16.0
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 0.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -2.76,
+      15.9,
+      18.09
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 22.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -3.95,
+      15.9,
+      19.85
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 45.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -5.71,
+      15.9,
+      21.04
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 67.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -7.8,
+      15.9,
+      21.45
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 90.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -9.89,
+      15.9,
+      21.04
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 112.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -11.65,
+      15.9,
+      19.85
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 135.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -12.84,
+      15.9,
+      18.09
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 157.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -13.25,
+      15.9,
+      16.0
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 180.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -12.84,
+      15.9,
+      13.91
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 202.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -11.65,
+      15.9,
+      12.15
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 225.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -9.89,
+      15.9,
+      10.96
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 247.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -7.8,
+      15.9,
+      10.55
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 270.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -5.71,
+      15.9,
+      10.96
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 292.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -3.95,
+      15.9,
+      12.15
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 315.0,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -2.76,
+      15.9,
+      13.91
+     ],
+     "t": [
+      0.5,
+      0.7,
+      0.5
+     ],
+     "m": "pierre_sombre",
+     "cap": 337.5,
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -19.5,
+      -12,
+      0
+     ],
+     "t": [
+      17.5,
+      12.0,
+      38.0
+     ],
+     "m": "pierre_sombre"
+    },
+    {
+     "f": "boite",
+     "c": [
+      -14.6,
+      0,
+      0
+     ],
+     "t": [
+      7.6,
+      3.5,
+      21.0
+     ],
+     "m": "verriere"
+    },
+    {
+     "f": "boite",
+     "c": [
+      -14.6,
+      3.5,
+      0
+     ],
+     "t": [
+      8.4,
+      0.3,
+      21.8
+     ],
+     "m": "beton",
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -18.42,
+      0,
+      -10.5
+     ],
+     "t": [
+      0.12,
+      3.5,
+      0.12
+     ],
+     "m": "galva",
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -18.42,
+      0,
+      -7.5
+     ],
+     "t": [
+      0.12,
+      3.5,
+      0.12
+     ],
+     "m": "galva",
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -18.42,
+      0,
+      -4.5
+     ],
+     "t": [
+      0.12,
+      3.5,
+      0.12
+     ],
+     "m": "galva",
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -18.42,
+      0,
+      -1.5
+     ],
+     "t": [
+      0.12,
+      3.5,
+      0.12
+     ],
+     "m": "galva",
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -18.42,
+      0,
+      1.5
+     ],
+     "t": [
+      0.12,
+      3.5,
+      0.12
+     ],
+     "m": "galva",
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -18.42,
+      0,
+      4.5
+     ],
+     "t": [
+      0.12,
+      3.5,
+      0.12
+     ],
+     "m": "galva",
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -18.42,
+      0,
+      7.5
+     ],
+     "t": [
+      0.12,
+      3.5,
+      0.12
+     ],
+     "m": "galva",
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -18.42,
+      0,
+      10.5
+     ],
+     "t": [
+      0.12,
+      3.5,
+      0.12
+     ],
+     "m": "galva",
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -28.2,
+      0,
+      0
+     ],
+     "t": [
+      0.08,
+      1.1,
+      38.0
+     ],
+     "m": "galva"
+    },
+    {
+     "f": "boite",
+     "c": [
+      -19.5,
+      0,
+      -18.96
+     ],
+     "t": [
+      17.5,
+      1.1,
+      0.08
+     ],
+     "m": "galva"
+    },
+    {
+     "f": "boite",
+     "c": [
+      -19.5,
+      0,
+      18.96
+     ],
+     "t": [
+      17.5,
+      1.1,
+      0.08
+     ],
+     "m": "galva"
+    },
+    {
+     "f": "boite",
+     "c": [
+      -10.9,
+      0,
+      -12.5
+     ],
+     "t": [
+      0.5,
+      2.6,
+      1.8
+     ],
+     "m": "bois",
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -11.2,
+      2.2,
+      -13.8
+     ],
+     "t": [
+      0.25,
+      0.35,
+      0.25
+     ],
+     "m": "lumiere",
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -11.2,
+      2.2,
+      -11.2
+     ],
+     "t": [
+      0.25,
+      0.35,
+      0.25
+     ],
+     "m": "lumiere",
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      -16.0,
+      -12,
+      27.5
+     ],
+     "t": [
+      9.0,
+      19.0,
+      11.0
+     ],
+     "m": "beton"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -20.52,
+      1.2,
+      27.5
+     ],
+     "vers": 180,
+     "n": 1,
+     "pas": 1,
+     "l": 1.8,
+     "h": 4.6,
+     "m": "vitre"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -16.0,
+      3.5,
+      22.0
+     ],
+     "vers": 270,
+     "n": 2,
+     "pas": 3.0,
+     "l": 1.2,
+     "h": 2.6,
+     "m": "vitre"
+    },
+    {
+     "f": "boite",
+     "c": [
+      -19.4,
+      -6,
+      -24.5
+     ],
+     "t": [
+      5.9,
+      9.2,
+      7.3
+     ],
+     "m": "pierre_claire"
+    },
+    {
+     "f": "toit",
+     "c": [
+      -19.4,
+      3.2,
+      -24.5
+     ],
+     "t": [
+      6.7,
+      2.8,
+      8.1
+     ],
+     "retrait": [
+      3.35,
+      0.0
+     ],
+     "m": "pierre_sombre"
+    },
+    {
+     "f": "boite",
+     "c": [
+      -19.4,
+      5.6,
+      -27.6
+     ],
+     "t": [
+      0.8,
+      1.5,
+      0.8
+     ],
+     "m": "pierre_claire",
+     "solide": false
+    },
+    {
+     "f": "toit",
+     "c": [
+      -19.4,
+      7.1,
+      -27.6
+     ],
+     "t": [
+      1.1,
+      0.8,
+      1.1
+     ],
+     "retrait": [
+      0.55,
+      0.55
+     ],
+     "m": "pierre_sombre"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      -19.4,
+      0.0,
+      -28.16
+     ],
+     "vers": 270,
+     "n": 1,
+     "pas": 1,
+     "l": 1.1,
+     "h": 2.2,
+     "m": "bois",
+     "cadre": "pierre_sombre"
+    },
+    {
+     "f": "cylindre",
+     "c": [
+      -7.8,
+      20.0,
+      -11.0
+     ],
+     "r": 0.05,
+     "h": 5.5,
+     "m": "galva",
+     "solide": false
+    },
+    {
+     "f": "cylindre",
+     "c": [
+      -3.0,
+      15.55,
+      -13.0
+     ],
+     "r": 0.6,
+     "h": 0.5,
+     "m": "blanc",
+     "solide": false
+    }
+   ]
+  },
+  {
+   "cle": "gare_du_sommet",
+   "nom": "Gare du sommet",
+   "x": 6362.0,
+   "z": -4257.4,
+   "cap": 39.0,
+   "pieces": [
+    {
+     "f": "boite",
+     "c": [
+      0,
+      -6,
+      0
+     ],
+     "t": [
+      13.5,
+      10.6,
+      11.0
+     ],
+     "m": "pierre"
+    },
+    {
+     "f": "boite",
+     "c": [
+      0,
+      4.6,
+      0
+     ],
+     "t": [
+      14.5,
+      0.35,
+      12.0
+     ],
+     "m": "beton",
+     "solide": false
+    },
+    {
+     "f": "boite",
+     "c": [
+      0,
+      4.95,
+      0
+     ],
+     "t": [
+      14.5,
+      0.25,
+      12.0
+     ],
+     "m": "neige",
+     "solide": false
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      0,
+      0.4,
+      5.52
+     ],
+     "vers": 90,
+     "n": 4,
+     "pas": 3.0,
+     "l": 1.6,
+     "h": 2.4,
+     "m": "verriere",
+     "cadre": "galva"
+    },
+    {
+     "f": "fenetres",
+     "c": [
+      0,
+      0.4,
+      -5.52
+     ],
+     "vers": 270,
+     "n": 3,
+     "pas": 3.6,
+     "l": 1.4,
+     "h": 2.2,
+     "m": "vitre",
+     "cadre": "galva"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,149 @@
+## Vue d'un modèle seul (rame, édifice), sans la scène du jeu : pour le mettre au point d'après photos, en quelques
+## secondes par image même sans carte graphique.
+##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
+##       --modele=rame|edifice|voie [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
+##       [--s=ABSCISSE]   (voie : la ligne N de l'annexe, vue autour de cette abscisse ; --vise est relatif à ce point)
+extends SceneTree
+const Rame: GDScript = preload("res://cimes/trains_rame.gd")
+const TrainsDonnees: GDScript = preload("res://cimes/trains_donnees.gd")
+const F: GDScript = preload("res://cimes/formes.gd")
+var _sortie: String = ""
+var _f: int = 0
+var _attente: int = 8
+var _trains: Node = null
+var _cam: Camera3D = null
+var _vue: Vector3
+var _vise: Vector3
+var _s: float = 500.0
+var _ligne: int = 0
+
+
+func _initialize() -> void:
+	var modele: String = "rame"
+	var annexe: String = ""
+	var ligne: int = 0
+	var vue: Vector3 = Vector3(35.0, 12.0, 26.0)
+	var vise: Vector3 = Vector3(0.0, 1.8, 0.0)
+	for a in OS.get_cmdline_user_args():
+		if not a.begins_with("--"):
+			_sortie = a
+		elif a.begins_with("--modele="):
+			modele = a.trim_prefix("--modele=")
+		elif a.begins_with("--annexe="):
+			annexe = a.trim_prefix("--annexe=")
+		elif a.begins_with("--s="):
+			_s = float(a.trim_prefix("--s="))
+		elif a.begins_with("--ligne="):
+			ligne = int(a.trim_prefix("--ligne="))
+		elif a.begins_with("--vue=") or a.begins_with("--vise="):
+			var q: PackedStringArray = a.get_slice("=", 1).split(",")
+			if q.size() == 3:
+				if a.begins_with("--vue="):
+					vue = Vector3(float(q[0]), float(q[1]), float(q[2]))
+				else:
+					vise = Vector3(float(q[0]), float(q[1]), float(q[2]))
+	var racine: Node3D = Node3D.new()
+	get_root().add_child(racine)
+	var env: WorldEnvironment = WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color(0.55, 0.70, 0.90)
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.75, 0.80, 0.90)
+	env.environment.ambient_light_energy = 0.7
+	racine.add_child(env)
+	var soleil: DirectionalLight3D = DirectionalLight3D.new()
+	soleil.rotation_degrees = Vector3(-42.0, 55.0, 0.0)
+	soleil.light_energy = 1.3
+	racine.add_child(soleil)
+	var sol: MeshInstance3D = MeshInstance3D.new()
+	var plan: PlaneMesh = PlaneMesh.new()
+	plan.size = Vector2(400.0, 400.0)
+	sol.mesh = plan
+	sol.material_override = F.matiere(Color(0.90, 0.92, 0.95), 0.9)
+	sol.position.y = -0.45 if modele == "rame" else -4.0
+	if modele != "voie":
+		racine.add_child(sol)
+	if annexe != "":
+		# (l'annexe des édifices, si elle est à côté de celle des trains)
+		DonneesStation.fichiers = {"trains.json": FileAccess.get_file_as_bytes(annexe)}
+		var a_cote: String = annexe.get_base_dir().path_join("edifices.json")
+		if FileAccess.file_exists(a_cote):
+			DonneesStation.fichiers["edifices.json"] = FileAccess.get_file_as_bytes(a_cote)
+	if modele == "rame":
+		var desc: Dictionary = {}
+		var lues: Array = TrainsDonnees.lire() if annexe != "" else []
+		if ligne < lues.size():
+			desc = lues[ligne].get("rame", {})
+		_rame(racine, Rame.description(desc))
+	elif modele == "voie":
+		_trains = load("res://cimes/trains_domaine.gd").new()
+		racine.add_child(_trains)
+		_trains.preparer(Node.new())
+		_attente = 100000
+		_ligne = ligne
+	elif modele == "edifice":
+		var Edifices: GDScript = load("res://cimes/edifices_domaine.gd")
+		var ed: Node3D = Edifices.new()
+		racine.add_child(ed)
+		ed.preparer(null, ligne)
+	var cam: Camera3D = Camera3D.new()
+	racine.add_child(cam)
+	cam.far = 2000.0
+	cam.fov = 32.0
+	var az: float = deg_to_rad(vue.x)
+	var si: float = deg_to_rad(vue.y)
+	cam.look_at_from_position(vise + Vector3(sin(az) * cos(si), sin(si), -cos(az) * cos(si)) * vue.z, vise)
+	cam.make_current()
+	_cam = cam
+	_vue = vue
+	_vise = vise
+	process_frame.connect(_tick)
+
+
+func _rame(racine: Node3D, r: Dictionary) -> void:
+	var c: Dictionary = Rame.cotes(r)
+	for k in range(2):
+		var m: Dictionary = Rame.caisse(r, [2, 1][k] if int(r["pantographes"]) >= 3 else int(r["pantographes"]))
+		var n: Node3D = Node3D.new()
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.mesh = m["mesh"]
+		n.add_child(mi)
+		for p in m["portes"]:
+			var mv: MeshInstance3D = MeshInstance3D.new()
+			mv.mesh = m["vantail"]
+			# (portes du côté gauche de la première caisse ouvertes, pour voir dedans)
+			mv.position = (p[0] as Vector3) + Vector3(0.0, 0.0, float(p[1]) * Rame.L_PORTE * 0.5 * (1.0 if k == 0 and (p[0] as Vector3).x < 0.0 else 0.0))
+			n.add_child(mv)
+		if not (m["girouette"] as Array).is_empty():
+			var lb: Label3D = Label3D.new()
+			lb.text = m["girouette"][1]
+			lb.pixel_size = float(m["girouette"][2]) * 0.62 / 32.0
+			lb.font_size = 32
+			lb.modulate = Color(1.0, 0.62, 0.10)
+			lb.outline_size = 0
+			lb.shaded = false
+			lb.transform = m["girouette"][0]
+			n.add_child(lb)
+		n.position = Vector3(0.0, 0.0, -(Rame.JEU + float(c["milieu"])) * (1.0 if k == 0 else -1.0))
+		n.rotation.y = 0.0 if k == 0 else PI
+		racine.add_child(n)
+		print("MODELE caisse %d : %d triangles" % [k, m["triangles"]])
+
+
+func _tick() -> void:
+	_f += 1
+	if _trains != null and _attente == 100000 and _trains.pret:
+		# caméra autour du point de la voie demandé ; le temps de cuire les détails de près
+		var l: Dictionary = _trains.lignes[_ligne]
+		var x: Transform3D = _trains._repere(l, _s, false)
+		var az: float = deg_to_rad(_vue.x)
+		var si: float = deg_to_rad(_vue.y)
+		var cible: Vector3 = x * _vise
+		_cam.look_at_from_position(cible + x.basis * (Vector3(sin(az) * cos(si), sin(si), -cos(az) * cos(si)) * _vue.z), cible)
+		_attente = _f + 240
+		print("MODELE voie : %d lignes, %d rames, %d cellules" % [_trains.lignes.size(), _trains.rames.size(), _trains._cellules.size()])
+	if _f == _attente:
+		get_root().get_texture().get_image().save_png(_sortie)
+		print("CAPTURE ", _sortie)
+		quit(0)

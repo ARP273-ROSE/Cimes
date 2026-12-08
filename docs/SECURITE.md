@@ -114,6 +114,12 @@ Reste ouvert, par ordre d'importance :
 - **`trains.json`** (fait le 08/12) : lue par `trains_donnees.gd` contre des bornes strictes — 4 Mo, 16 lignes,
   20 000 points par ligne, coordonnées et altitudes bornées, clés dans un alphabet fermé ; une ligne mal formée est
   écartée (test `test_trains_moteur.py`).
+  Champs `rame` et `catenaire` : chaque nombre borné, couleurs entre 0 et 1, texte de girouette filtré et court ;
+  hors bornes, la valeur par défaut.
+- **`edifices.json`** (fait le 08/12) : lue par `edifices_domaine.gd` — 1 Mo, 16 édifices, 300 pièces par édifice,
+  48 matières, dimensions et positions bornées, noms dans un alphabet fermé, genres de pièce dans une liste fermée ;
+  une pièce mal formée est écartée, une annexe trop grosse ignorée en entier (même test). Aucun chemin, aucune
+  ressource, aucun script n'y est lu : seulement des nombres et des noms de matière.
 
 ## Clés
 

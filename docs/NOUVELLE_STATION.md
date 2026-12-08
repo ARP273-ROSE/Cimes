@@ -117,7 +117,7 @@ lignes ferroviaires de la carte (trains de vallée, trains à crémaillère, tra
 voie en plan et en altitude, arrêts, tunnels, ponts, type de crémaillère, écartement. Annexe emportée par le paquet.
 
 Le moteur la dessine (`moteur_cimes/trains_domaine.gd`, sans réglage propre au lieu) : voie sur son remblai, voûte dans
-les tunnels, tablier et piles sur les ponts, un quai par arrêt, et des rames de deux voitures qui font la navette. On
+les tunnels, tablier et piles sur les ponts, un quai par arrêt, et des rames de deux caisses qui font la navette. On
 monte à pied par les portes ouvertes à l'arrêt, et on est emporté. L'horaire est fixe (calé sur l'heure réelle, la même pour tous les joueurs d'un salon) :
 les rames qui montent et celles qui descendent se croisent donc toujours aux mêmes endroits, où le moteur pose un
 évitement. **Estimé, faute de données par ligne** : la rame elle-même, sa vitesse (27 km/h à crémaillère, 50 km/h
@@ -130,6 +130,32 @@ glissante, pente tenue droite dans les tunnels et sur les ponts (appuis pris 15 
 1,5 m de la voie lissée écartés (galerie, passage supérieur, gare couverte). Mesuré sur trois lignes à crémaillère :
 gares à 1 ou 2 m de leur altitude publiée, pente maximale de 22, 23 et 25 % pour 20, 22 et 24 % annoncés. Le relevé des
 trains se fait donc **après** le pack, comme le recalage du relief.
+
+### Voie, crémaillère, ligne de contact
+
+La voie est dessinée pièce par pièce : rails à patin, traverses tous les 60 cm, remblai, garde-corps sur les ponts,
+têtes de tunnel. Une ligne à crémaillère reçoit deux lames dentées côte à côte, décalées d'un demi-pas (système Abt) :
+de loin, deux barres ; à moins de 110 m de la caméra, chaque dent, les selles qui tiennent les lames et les attaches des
+rails (cellules de 30 m calculées hors du fil principal, rendues au-delà de 170 m). Les morceaux de voie sont eux aussi
+calculés hors du fil principal, les plus proches du joueur d'abord.
+
+### Compléments écrits à la main (rame, ligne de contact, édifices)
+
+Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'après photos et emprises relevées, puis
+`python outils/completer_station.py RELEVE outils/complements/STATION.json` le range dans le relevé :
+
+- `trains` → par clé de ligne, `rame` (longueur de caisse, largeur, hauteur, plancher, nombre de pantographes, vitesse,
+  couleurs, texte de girouette) et `catenaire` (un ou deux fils, hauteur, écart, portée entre poteaux). La rame est
+  toujours faite de deux caisses articulées sur trois bogies (`moteur_cimes/trains_rame.gd`) ; les quais se mettent à
+  la hauteur de son plancher. Sans complément : rame par défaut, pas de ligne de contact.
+- `edifices` et `matieres` → annexe `RELEVE/moteur/edifices.json` : des bâtiments remarquables décrits par pièces
+  simples (boîte, cylindre, coupole à trappe, toit à pans, rangée de fenêtres, garde-corps), posés à leurs
+  coordonnées et tournés de leur cap (`moteur_cimes/edifices_domaine.gd`). Le moteur ne connaît que les pièces.
+
+Les cotes non publiées sont **estimées** d'après photos ; le fichier de compléments cite ses sources. Pas de logo ni de
+marque sur les modèles. Pour voir un modèle sans lancer le jeu (3 s par image) :
+`godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png --modele=rame|voie|edifice
+--annexe=RELEVE/moteur/trains.json [--ligne=N] [--s=ABSCISSE] --vue=AZIMUT,SITE,DISTANCE --vise=X,Y,Z`.
 
 ## Fiches des remontées
 

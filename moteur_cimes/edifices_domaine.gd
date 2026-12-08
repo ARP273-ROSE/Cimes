@@ -1,0 +1,245 @@
+extends Node3D
+## Édifices remarquables d'une station (annexe `edifices.json` du paquet, écrite par outils/completer_station.py d'après
+## photos et emprises relevées) : chacun est une liste de pièces simples — boîtes, cylindres, coupoles, toits, rangées de
+## fenêtres, garde-corps — dans son repère (x vers l'est, z vers le sud, y vers le haut, tourné de `cap` degrés).
+## Rien ici n'est propre à un lieu : le moteur ne connaît que les pièces. Chaque champ est contrôlé et borné ; une pièce
+## mal formée est écartée, un édifice sans pièce aussi.
+##   {"matieres": {nom: {"c": [r, v, b(, a)], "rug": 0.9, "metal": 0, "emission": 0}},
+##    "edifices": [{"cle", "x", "z", "cap", "y" (altitude du niveau 0 ; absente : le sol affiché), "pieces": [{"f": …}]}]}
+## Pièces (c : centre de la base, sauf coupole : centre de la sphère) :
+##   boite     c, t [lx, ly, lz], m, cap ; cylindre  c, r, r2, h, m ; coupole  c, r, m, fente [azimut, largeur] ;
+##   toit      c, t, retrait [rx, rz], m, dessus ; fenetres  c, vers, n, pas, l, h, m, cadre, volets, saillie ;
+##   garde_corps  c, r, h, m.     « solide » : false pour une pièce qu'on traverse (par défaut : boîtes et cylindres pleins).
+
+const F: GDScript = preload("res://cimes/formes.gd")
+const FICHIER: String = "edifices.json"
+const TAILLE_MAX: int = 1024 * 1024
+const EDIFICES_MAX: int = 16
+const PIECES_MAX: int = 300
+const MATIERES_MAX: int = 48
+const PORTEE: float = 9000.0
+
+var pret: bool = false
+var edifices: Array = []                   # {cle, noeud, pieces, triangles}
+var _mats: Dictionary = {}
+
+
+static func _nombre(v: Variant, lo: float, hi: float) -> bool:
+	return (v is float or v is int) and is_finite(float(v)) and float(v) >= lo and float(v) <= hi
+
+
+## [a, b, c] de nombres bornés → Vector3, ou null.
+static func _v3(v: Variant, lo: float, hi: float) -> Variant:
+	if not (v is Array) or (v as Array).size() != 3:
+		return null
+	for x in (v as Array):
+		if not _nombre(x, lo, hi):
+			return null
+	return Vector3(float(v[0]), float(v[1]), float(v[2]))
+
+
+static func _nom(v: Variant) -> String:
+	if not (v is String) or String(v).length() > 24:
+		return ""
+	for k in range(String(v).length()):
+		var o: int = String(v).unicode_at(k)
+		if not ((o >= 97 and o <= 122) or (o >= 48 and o <= 57) or o == 95):
+			return ""
+	return String(v)
+
+
+func _matieres(v: Variant) -> void:
+	_mats = {"defaut": F.matiere(Color(0.6, 0.6, 0.6), 0.9)}
+	if not (v is Dictionary):
+		return
+	for nom in (v as Dictionary):
+		if _mats.size() >= MATIERES_MAX or _nom(nom) == "" or not ((v as Dictionary)[nom] is Dictionary):
+			continue
+		var d: Dictionary = (v as Dictionary)[nom]
+		var c: Variant = d.get("c")
+		if not (c is Array) or (c as Array).size() < 3 or (c as Array).size() > 4:
+			continue
+		var bon: bool = true
+		for x in (c as Array):
+			bon = bon and _nombre(x, 0.0, 1.0)
+		if not bon:
+			continue
+		_mats[nom] = F.matiere(Color(float(c[0]), float(c[1]), float(c[2]), float(c[3]) if (c as Array).size() == 4 else 1.0),
+			float(d["rug"]) if _nombre(d.get("rug"), 0.0, 1.0) else 0.85, float(d["metal"]) if _nombre(d.get("metal"), 0.0, 1.0) else 0.0,
+			float(d["emission"]) if _nombre(d.get("emission"), 0.0, 8.0) else 0.0)
+
+
+func _mat(v: Variant) -> String:
+	var n: String = _nom(v)
+	return n if _mats.has(n) else "defaut"
+
+
+## Lit l'annexe et pose les édifices sous ce nœud. `seul` ≥ 0 : celui-là seulement, à l'origine (banc de modèle).
+func preparer(main: Node, seul: int = -1) -> void:
+	name = "Edifices"
+	var relief: Object = main.get("relief") if main != null else null
+	var brut: PackedByteArray = DonneesStation.octets(FICHIER, "") if DonneesStation.fichiers != null else PackedByteArray()
+	if brut.is_empty() or brut.size() > TAILLE_MAX:
+		pret = true
+		return
+	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
+	if not (lu is Dictionary) or not ((lu as Dictionary).get("edifices") is Array):
+		push_error("Édifices : annexe mal formée, ignorée")
+		pret = true
+		return
+	_matieres((lu as Dictionary).get("matieres"))
+	var rang: int = -1
+	for e in ((lu as Dictionary)["edifices"] as Array).slice(0, EDIFICES_MAX):
+		rang += 1
+		if seul >= 0 and rang != seul:
+			continue
+		if not (e is Dictionary) or not _nombre((e as Dictionary).get("x"), -100000.0, 100000.0) \
+				or not _nombre((e as Dictionary).get("z"), -100000.0, 100000.0) or not ((e as Dictionary).get("pieces") is Array):
+			push_error("Édifices : un édifice mal formé écarté")
+			continue
+		var d: Dictionary = e
+		var surfaces: Dictionary = {}
+		var corps: StaticBody3D = StaticBody3D.new()
+		corps.collision_layer = CollisionsJeu.COUCHE_DECOR
+		corps.collision_mask = 0
+		var n_pieces: int = 0
+		for p in (d["pieces"] as Array).slice(0, PIECES_MAX):
+			if p is Dictionary and _piece(p, surfaces, corps):
+				n_pieces += 1
+		if n_pieces == 0:
+			corps.free()
+			continue
+		var noeud: Node3D = Node3D.new()
+		var x: float = d["x"]
+		var z: float = d["z"]
+		var y: float = 0.0
+		if _nombre(d.get("y"), -500.0, 9000.0):
+			y = float(d["y"])
+		elif relief != null:
+			var h: float = float(relief.call("hauteur_sol", x, z))
+			y = h if is_finite(h) else 0.0
+		if seul >= 0:
+			noeud.position = Vector3.ZERO
+		else:
+			noeud.position = Vector3(x, y, z)
+			noeud.rotation.y = -deg_to_rad(float(d["cap"])) if _nombre(d.get("cap"), -360.0, 360.0) else 0.0
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.mesh = F.maillage(surfaces, _mats)
+		mi.visibility_range_end = PORTEE
+		noeud.add_child(mi)
+		noeud.add_child(corps)
+		add_child(noeud)
+		edifices.append({"cle": _nom(d.get("cle")), "noeud": noeud, "pieces": n_pieces, "triangles": F.triangles(surfaces)})
+	pret = true
+	var resume: Array = []
+	for ed in edifices:
+		resume.append({"cle": ed["cle"], "pieces": ed["pieces"], "triangles": ed["triangles"]})
+	print("CIMES_EDIFICES ", JSON.stringify(resume))
+
+
+## Une pièce : ses faces dans `surfaces`, sa forme de collision dans `corps`. Faux si elle est mal formée.
+func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
+	var c: Variant = _v3(p.get("c"), -400.0, 400.0)
+	if c == null or not (p.get("f") is String):
+		return false
+	var m: RefCounted = F.surf(surfaces, _mat(p.get("m")))
+	var solide: bool = p.get("solide", true) != false
+	match String(p["f"]):
+		"boite":
+			var t: Variant = _v3(p.get("t"), 0.01, 300.0)
+			if t == null:
+				return false
+			var x: Transform3D = Transform3D(Basis(Vector3.UP, -deg_to_rad(float(p["cap"])) if _nombre(p.get("cap"), -360.0, 360.0) else 0.0), c)
+			F.boite(m, Vector3(-t.x * 0.5, 0.0, -t.z * 0.5), Vector3(t.x * 0.5, t.y, t.z * 0.5), x)
+			if solide:
+				var forme: BoxShape3D = BoxShape3D.new()
+				forme.size = t
+				var cs: CollisionShape3D = CollisionShape3D.new()
+				cs.shape = forme
+				cs.transform = x * Transform3D(Basis.IDENTITY, Vector3(0.0, t.y * 0.5, 0.0))
+				corps.add_child(cs)
+		"cylindre":
+			if not _nombre(p.get("r"), 0.02, 100.0) or not _nombre(p.get("h"), 0.01, 300.0):
+				return false
+			var r2: float = float(p["r2"]) if _nombre(p.get("r2"), 0.0, 100.0) else float(p["r"])
+			var cotes: int = clampi(int(p["cotes"]), 6, 48) if _nombre(p.get("cotes"), 6.0, 48.0) else 28
+			F.cylindre(m, Transform3D(Basis.IDENTITY, c), float(p["r"]), r2, 0.0, float(p["h"]), cotes)
+			if solide:
+				var cyl: CylinderShape3D = CylinderShape3D.new()
+				cyl.radius = maxf(float(p["r"]), r2)
+				cyl.height = float(p["h"])
+				var cs2: CollisionShape3D = CollisionShape3D.new()
+				cs2.shape = cyl
+				cs2.position = (c as Vector3) + Vector3(0.0, float(p["h"]) * 0.5, 0.0)
+				corps.add_child(cs2)
+		"coupole":
+			if not _nombre(p.get("r"), 0.2, 60.0):
+				return false
+			var r: float = p["r"]
+			F.calotte(m, Transform3D(Basis.IDENTITY, c), r, 0.0, PI * 0.5, 28, 8)
+			var fente: Variant = p.get("fente")
+			if fente is Array and (fente as Array).size() == 2 and _nombre(fente[0], -360.0, 360.0) and _nombre(fente[1], 1.0, 90.0):
+				# trappe d'observation : une bande du bord au zénith, et son volet relevé
+				var a0: float = deg_to_rad(float(fente[0]) - float(fente[1]) * 0.5)
+				var a1: float = deg_to_rad(float(fente[0]) + float(fente[1]) * 0.5)
+				F.calotte(F.surf(surfaces, _mat(p.get("m_fente"))), Transform3D(Basis.IDENTITY, c), r + 0.03, 0.12, PI * 0.5, 3, 8, a0, a1)
+				for a in [a0, a1]:
+					F.calotte(m, Transform3D(Basis.IDENTITY, c), r + 0.09, 0.05, PI * 0.5, 1, 8, a - 0.025, a + 0.025)
+		"toit":
+			var t2: Variant = _v3(p.get("t"), 0.01, 300.0)
+			var re: Variant = p.get("retrait")
+			if t2 == null or not (re is Array) or (re as Array).size() != 2 or not _nombre(re[0], 0.0, 150.0) or not _nombre(re[1], 0.0, 150.0):
+				return false
+			var hx: float = t2.x * 0.5
+			var hz: float = t2.z * 0.5
+			var sx: float = maxf(hx - float(re[0]), 0.0)
+			var sz: float = maxf(hz - float(re[1]), 0.0)
+			var b: Array = [Vector3(-hx, 0.0, -hz), Vector3(hx, 0.0, -hz), Vector3(hx, 0.0, hz), Vector3(-hx, 0.0, hz)]
+			var h: Array = [Vector3(-sx, t2.y, -sz), Vector3(sx, t2.y, -sz), Vector3(sx, t2.y, sz), Vector3(-sx, t2.y, sz)]
+			for k in range(4):
+				var k1: int = (k + 1) % 4
+				var dehors: Vector3 = ((b[k] as Vector3) + (b[k1] as Vector3)) * 0.5 + Vector3(0.0, 0.5, 0.0)
+				F.quad_vers(m, (c as Vector3) + b[k], (c as Vector3) + b[k1], (c as Vector3) + h[k1], (c as Vector3) + h[k], dehors)
+			if sx > 0.0 and sz > 0.0:
+				F.quad_vers(F.surf(surfaces, _mat(p.get("dessus", p.get("m")))), (c as Vector3) + h[0], (c as Vector3) + h[1],
+					(c as Vector3) + h[2], (c as Vector3) + h[3], Vector3.UP)
+		"fenetres":
+			if not _nombre(p.get("vers"), -360.0, 360.0) or not _nombre(p.get("l"), 0.1, 30.0) or not _nombre(p.get("h"), 0.1, 30.0):
+				return false
+			var n: int = clampi(int(p["n"]), 1, 60) if _nombre(p.get("n"), 1.0, 60.0) else 1
+			var pas: float = float(p["pas"]) if _nombre(p.get("pas"), 0.1, 60.0) else 2.5
+			var l: float = p["l"]
+			var hf: float = p["h"]
+			var saillie: float = float(p["saillie"]) if _nombre(p.get("saillie"), 0.01, 4.0) else 0.06
+			# repère de la rangée : x le long du mur, z vers le dehors
+			var az: float = deg_to_rad(float(p["vers"]))
+			var dehors2: Vector3 = Vector3(cos(az), 0.0, sin(az))
+			var xr: Transform3D = Transform3D(Basis(Vector3.UP.cross(dehors2), Vector3.UP, dehors2), c)
+			var cadre: String = _mat(p.get("cadre")) if p.has("cadre") else ""
+			var volets: String = _mat(p.get("volets")) if p.has("volets") else ""
+			for k in range(n):
+				var xk: float = (k - (n - 1) * 0.5) * pas
+				if cadre != "":
+					F.boite(F.surf(surfaces, cadre), Vector3(xk - l * 0.5 - 0.10, -0.10, -0.05), Vector3(xk + l * 0.5 + 0.10, hf + 0.10, saillie), xr)
+					F.boite(m, Vector3(xk - l * 0.5, 0.0, saillie), Vector3(xk + l * 0.5, hf, saillie + 0.02), xr)
+				else:
+					F.boite(m, Vector3(xk - l * 0.5, 0.0, -0.05), Vector3(xk + l * 0.5, hf, saillie), xr)
+				if volets != "":
+					for cote in [-1.0, 1.0]:
+						var xv: float = xk + cote * (l * 0.5 + 0.12 + l * 0.22)
+						F.boite(F.surf(surfaces, volets), Vector3(xv - l * 0.22, 0.0, -0.05), Vector3(xv + l * 0.22, hf, 0.05), xr)
+		"garde_corps":
+			if not _nombre(p.get("r"), 0.3, 100.0):
+				return false
+			var rg: float = p["r"]
+			var hg: float = float(p["h"]) if _nombre(p.get("h"), 0.3, 3.0) else 1.1
+			var xg: Transform3D = Transform3D(Basis.IDENTITY, c)
+			for yb in [hg - 0.05, hg * 0.5]:
+				F.cylindre(m, xg, rg, rg, yb, yb + 0.05, 32, 0)
+				F.cylindre(m, xg, rg - 0.04, rg - 0.04, yb, yb + 0.05, 32, 0)
+			for k in range(16):
+				var ak: float = TAU * k / 16.0
+				F.boite(m, Vector3(rg * cos(ak) - 0.03, 0.0, rg * sin(ak) - 0.03), Vector3(rg * cos(ak) + 0.03, hg, rg * sin(ak) + 0.03), xg)
+		_:
+			return false
+	return true

@@ -402,12 +402,14 @@ func _enter_tree() -> void:
 		minuterie.autostart = true
 		add_child(minuterie)
 	if code_refus.is_empty() and DonneesStation.fichiers != null \
-			and not DonneesStation.octets(TrainsDonnees.FICHIER, "").is_empty():
+			and not (DonneesStation.octets(TrainsDonnees.FICHIER, "").is_empty() and DonneesStation.octets(EdificesDomaine.FICHIER, "").is_empty()):
 		var guet: Timer = Timer.new()
 		guet.wait_time = 1.0
 		guet.autostart = true
 		guet.timeout.connect(_poser_trains.bind(guet))
 		add_child(guet)
+	if code_refus.is_empty() and "--depart=domaine" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		_voiler()
 	if not _verdict.is_empty():
 		print("CIMES_PORTE ", JSON.stringify(_verdict))
 	if not code_refus.is_empty():
@@ -415,9 +417,11 @@ func _enter_tree() -> void:
 		get_tree().quit(3)
 
 
-## Trains de la station (annexe trains.json) : posés dans la scène du jeu dès que son relief et son domaine sont prêts.
+## Trains et édifices de la station (annexes trains.json, edifices.json) : posés dans la scène du jeu dès que son relief
+## et son domaine sont prêts.
 const TrainsDonnees: GDScript = preload("res://cimes/trains_donnees.gd")
 const TrainsDomaine: GDScript = preload("res://cimes/trains_domaine.gd")
+const EdificesDomaine: GDScript = preload("res://cimes/edifices_domaine.gd")
 
 
 func _poser_trains(guet: Timer) -> void:
@@ -430,4 +434,56 @@ func _poser_trains(guet: Timer) -> void:
 			var trains: Node3D = TrainsDomaine.new()
 			n.add_child(trains)
 			trains.preparer(n)
+			var edifices: Node3D = EdificesDomaine.new()
+			n.add_child(edifices)
+			edifices.preparer(n)
 			return
+
+
+## Départ sur le domaine : tant que le relief se prépare, le jeu montre l'intérieur du premier appareil de la station
+## (la cabine d'un funiculaire, souvent), où rien ne se choisit — dans un navigateur, cela dure des minutes. Un
+## voile avec un mot d'attente le couvre jusqu'à ce que le skieur soit posé sur la neige.
+var _voile: CanvasLayer = null
+var _voile_depuis: int = 0
+
+
+func _voiler() -> void:
+	_voile = CanvasLayer.new()
+	_voile.layer = 120
+	var fond: ColorRect = ColorRect.new()
+	fond.color = Color(0.07, 0.10, 0.14)
+	fond.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_voile.add_child(fond)
+	var mot: Label = Label.new()
+	var anglais: bool = "--langue=en" in OS.get_cmdline_user_args()
+	mot.text = "Preparing the ski area…\nOne to several minutes in a web browser." if anglais \
+		else "Préparation du domaine…\nUne à plusieurs minutes dans un navigateur."
+	mot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mot.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mot.add_theme_font_size_override("font_size", 28)
+	_voile.add_child(mot)
+	add_child(_voile)
+	_voile_depuis = Time.get_ticks_msec()
+	set_process(true)
+
+
+func _process(_duree: float) -> void:
+	if _voile == null:
+		set_process(false)
+		return
+	var pose: bool = Time.get_ticks_msec() - _voile_depuis > 600000        # (jamais plus de dix minutes)
+	for n in get_tree().root.get_children():
+		var sk: Variant = n.get("skieur")
+		if n.get("mode_skieur") == true and sk != null and sk.get("actif") == true:
+			pose = true
+		# derrière le voile, la fluidité ne compte pas : la préparation prend presque toute l'image
+		var relief: Variant = n.get("relief")
+		if relief != null and relief.get("budget_us") != null:
+			relief.set("budget_us", 3000 if pose else 150000)
+		var collisions: Variant = n.get("collisions")
+		if collisions != null and collisions.get("budget_us") != null:
+			collisions.set("budget_us", CollisionsJeu.BUDGET_US if pose else 100000)
+	if pose:
+		_voile.queue_free()
+		_voile = null

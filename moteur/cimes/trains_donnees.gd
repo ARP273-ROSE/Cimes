@@ -2,7 +2,9 @@ extends RefCounted
 ## Trains d'une station (annexe `trains.json` du paquet, écrite par outils/releve_trains.py) : lue et contrôlée ici,
 ## champ par champ, avant que rien n'en soit dessiné. Une ligne mal formée est écartée, pas corrigée.
 ##   {"trains": [{"cle", "nom", "cremaillere", "ecartement", "trace": [[x, z, y], …], "arrets": [{"nom", "d"}],
-##                "tunnels": [[d0, d1], …], "ponts": [[d0, d1], …]}]}
+##                "tunnels": [[d0, d1], …], "ponts": [[d0, d1], …],
+##                "rame": {dimensions, couleurs, girouette, pantographes}, "catenaire": {fils, hauteur, ecart, portee}}]}
+## « rame » et « catenaire » sont facultatifs (outils/completer_station.py) : chaque champ est borné, les autres ignorés.
 
 const FICHIER: String = "trains.json"
 const TAILLE_MAX: int = 4 * 1024 * 1024
@@ -106,6 +108,62 @@ static func _ligne(t: Variant) -> Variant:
 	var ecartement: float = 1.0
 	if _nombre(d.get("ecartement"), 500.0, 1700.0):
 		ecartement = float(d["ecartement"]) / 1000.0
-	return {"cle": String(d["cle"]), "nom": String(d.get("nom", "Train")).left(80) if d.get("nom") is String else "Train",
+	var catenaire: Dictionary = _catenaire(d.get("catenaire"))
+	var rame: Dictionary = _rame(d.get("rame"))
+	rame["ecartement"] = ecartement
+	if not catenaire.is_empty():
+		rame["hauteur_fil"] = catenaire["hauteur"]
+		rame["ecart_fils"] = catenaire["ecart"] if int(catenaire["fils"]) == 2 else 0.0
+	return {"rame": rame, "catenaire": catenaire,
+		"cle": String(d["cle"]), "nom": String(d.get("nom", "Train")).left(80) if d.get("nom") is String else "Train",
 		"cremaillere": d.get("cremaillere") is String and not String(d["cremaillere"]).is_empty(),
 		"ecartement": ecartement, "points": pts, "longueur": longueur, "arrets": arrets, "tunnels": tunnels, "ponts": ponts}
+
+
+const BORNES_RAME: Dictionary = {"longueur_caisse": Vector2(9.0, 26.0), "largeur": Vector2(2.2, 3.2), "hauteur": Vector2(3.0, 4.3),
+	"plancher": Vector2(0.3, 1.3), "pantographes": Vector2(0.0, 4.0), "vitesse_kmh": Vector2(5.0, 120.0)}
+const COULEURS_RAME: Array = ["caisse", "bas", "toit", "filet", "vitrage", "interieur", "sieges", "sol"]
+
+
+## Description d'une rame : seuls les champs connus, bornés ; une valeur hors bornes est ignorée (valeur par défaut).
+static func _rame(v: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if not (v is Dictionary):
+		return out
+	var d: Dictionary = v
+	for k in BORNES_RAME:
+		if _nombre(d.get(k), (BORNES_RAME[k] as Vector2).x, (BORNES_RAME[k] as Vector2).y):
+			out[k] = int(d[k]) if k == "pantographes" else float(d[k])
+	for k in COULEURS_RAME:
+		var c: Variant = _couleur(d.get(k))
+		if c != null:
+			out[k] = c
+	if d.get("girouette") is String:
+		var txt: String = ""
+		for i in range(mini(String(d["girouette"]).length(), 24)):
+			var o: int = String(d["girouette"]).unicode_at(i)
+			if (o >= 65 and o <= 90) or (o >= 97 and o <= 122) or (o >= 48 and o <= 57) or o == 32 or o == 45:
+				txt += char(o)
+		out["girouette"] = txt
+	return out
+
+
+## Couleur [r, v, b] ou [r, v, b, a], composantes de 0 à 1 ; null sinon.
+static func _couleur(v: Variant) -> Variant:
+	if not (v is Array) or (v as Array).size() < 3 or (v as Array).size() > 4:
+		return null
+	for x in (v as Array):
+		if not _nombre(x, 0.0, 1.0):
+			return null
+	return Color(float(v[0]), float(v[1]), float(v[2]), float(v[3]) if (v as Array).size() == 4 else 1.0)
+
+
+## Ligne de contact : {fils (1 ou 2), hauteur, ecart, portee}, ou {} sans ligne de contact.
+static func _catenaire(v: Variant) -> Dictionary:
+	if not (v is Dictionary) or not _nombre((v as Dictionary).get("fils"), 1.0, 2.0):
+		return {}
+	var d: Dictionary = v
+	return {"fils": int(d["fils"]),
+		"hauteur": float(d["hauteur"]) if _nombre(d.get("hauteur"), 3.8, 7.0) else 4.6,
+		"ecart": float(d["ecart"]) if _nombre(d.get("ecart"), 0.2, 1.6) else 0.9,
+		"portee": float(d["portee"]) if _nombre(d.get("portee"), 15.0, 80.0) else 35.0}

@@ -15,6 +15,7 @@ var _s_depart: float = 0.0
 var _attente: int = 0
 var _debut_ms: int = 0           # (les rames suivent l'heure réelle : les délais du banc aussi)
 var _pire_local: float = 0.0
+var _sortie: String = ""
 
 
 func _initialize() -> void:
@@ -75,7 +76,15 @@ func _tick() -> void:
 		if sk.chausse:
 			sk.chausse = false
 		sk.velocity = Vector3.ZERO
-		sk.global_position = _voiture.to_global(Vector3(0.0, _trains.H_PLANCHER + 0.05, 0.0))
+		# une rame loin du joueur n'est ni posée ni solide : on s'en approche d'abord (tenu au-dessus d'elle le temps
+		# qu'elle le soit), puis on se pose sur son plancher
+		if not bool(_rame.get("vue", false)) or (_rame["voitures"][0]["corps"] as StaticBody3D).collision_layer == 0:
+			var l0: Dictionary = _rame["ligne"]
+			sk.global_position = _trains.point_voie(l0, _s_depart, _rame["etat"]["evite"]) + Vector3(0.0, 12.0, 0.0)
+			_main.collisions.assurer_autour(sk.global_position)
+			_rame = {}
+			return
+		sk.global_position = _voiture.to_global(Vector3(0.0, float(_rame["ligne"]["plancher"]) + 0.05, 0.0))
 		_main.collisions.assurer_autour(sk.global_position)
 		_verif("une rame à quai", true, "%s, abscisse %.0f m" % [_rame["ligne"]["cle"], _s_depart])
 		_phase = 2
@@ -87,16 +96,21 @@ func _tick() -> void:
 		var sk2: Node3D = _main.skieur
 		var loc: Vector3 = _voiture.to_local(sk2.global_position)
 		var e2: Dictionary = _rame["etat"]
+		if _attente > 120 and _pire_local <= 0.0 and _sortie == "":
+			var hors: float = maxf(absf(loc.x) - 1.35, maxf(maxf(loc.z - 6.7, -9.3 - loc.z), absf(loc.y - float(_rame["ligne"]["plancher"])) - 0.5))
+			if hors > 0.0 or sk2.support != _voiture:
+				_sortie = ", sorti à l'abscisse %.0f m : %s, support=%s" % [float(e2["s"]), loc.snappedf(0.01), sk2.support]
 		if _attente > 120:
-			_pire_local = maxf(_pire_local, maxf(absf(loc.x) - 1.3, maxf(absf(loc.z) - 7.8, absf(loc.y - _trains.H_PLANCHER) - 0.5)))
+			_pire_local = maxf(_pire_local, maxf(absf(loc.x) - 1.35, maxf(maxf(loc.z - 6.7, -9.3 - loc.z), absf(loc.y - float(_rame["ligne"]["plancher"])) - 0.5)))
 		if _attente == 120:
-			_verif("le piéton tient sur le plancher", sk2.support == _voiture and absf(loc.y - _trains.H_PLANCHER) < 0.3,
-				"support=%s, à %s dans la voiture" % [sk2.support, loc.snappedf(0.01)])
+			_verif("le piéton tient sur le plancher", sk2.support == _voiture and absf(loc.y - float(_rame["ligne"]["plancher"])) < 0.3,
+				"support=%s, à %s dans la voiture, couche du corps %d, %d formes" % [sk2.support, loc.snappedf(0.01),
+					(_rame["voitures"][0]["corps"] as StaticBody3D).collision_layer, (_rame["voitures"][0]["corps"] as Node).get_child_count()])
 		# arrivé à l'arrêt suivant : parti d'au moins 100 m, portes rouvertes
 		if absf(float(e2["s"]) - _s_depart) > 100.0 and float(e2["portes"]) >= 1.0:
 			_verif("emporté jusqu'à l'arrêt suivant", sk2.support == _voiture and _pire_local <= 0.0,
 				"%.0f m parcourus, support=%s, à %s dans la voiture, pire sortie %.2f m" % [
-					absf(float(e2["s"]) - _s_depart), sk2.support, loc.snappedf(0.01), _pire_local])
+					absf(float(e2["s"]) - _s_depart), sk2.support, loc.snappedf(0.01), _pire_local] + _sortie)
 			_fin()
 			return
 		if Time.get_ticks_msec() - _debut_ms > 15 * 60 * 1000:
