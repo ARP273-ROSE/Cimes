@@ -408,6 +408,7 @@ func _enter_tree() -> void:
 		guet.autostart = true
 		guet.timeout.connect(_poser_trains.bind(guet))
 		add_child(guet)
+		_guet_trains = guet
 	if code_refus.is_empty() and "--depart=domaine" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
 		_voiler()
 	if not _verdict.is_empty():
@@ -424,6 +425,9 @@ const TrainsDomaine: GDScript = preload("res://cimes/trains_domaine.gd")
 const EdificesDomaine: GDScript = preload("res://cimes/edifices_domaine.gd")
 
 
+var _guet_trains: Timer = null
+
+
 func _poser_trains(guet: Timer) -> void:
 	for n in get_tree().root.get_children():
 		var relief: Variant = n.get("relief")
@@ -431,6 +435,7 @@ func _poser_trains(guet: Timer) -> void:
 		if relief != null and domaine != null and bool(relief.get("pret")) and bool(domaine.get("pret")):
 			guet.stop()
 			guet.queue_free()
+			_guet_trains = null
 			var trains: Node3D = TrainsDomaine.new()
 			n.add_child(trains)
 			trains.preparer(n)
@@ -440,29 +445,28 @@ func _poser_trains(guet: Timer) -> void:
 			return
 
 
-## Départ sur le domaine : tant que le relief se prépare, le jeu montre l'intérieur du premier appareil de la station
-## (la cabine d'un funiculaire, souvent), où rien ne se choisit — dans un navigateur, cela dure des minutes. Un
-## voile avec un mot d'attente le couvre jusqu'à ce que le skieur soit posé sur la neige.
+## Départ sur le domaine : tant que la station se prépare, le jeu montrerait l'intérieur du premier appareil (la cabine
+## d'un funiculaire, souvent) puis un domaine nu qui se remplit. Un écran d'attente le couvre — un téléphérique qui monte
+## avec l'avancement, l'étape en cours — jusqu'à ce que relief, remontées, pistes, bâtiments et trains soient posés.
+const EcranAttente: GDScript = preload("res://cimes/ecran_attente.gd")
+const ETAPES: Dictionary = {
+	"relief": ["Relief", "Terrain"], "sol": ["Sol et obstacles", "Ground and obstacles"],
+	"remontees": ["Remontées mécaniques", "Ski lifts"], "pistes": ["Pistes et balisage", "Runs and markers"],
+	"decor": ["Bâtiments et routes", "Buildings and roads"], "trains": ["Trains et édifices", "Trains and landmarks"],
+	"pret": ["Prêt", "Ready"]}
 var _voile: CanvasLayer = null
+var _ecran: Control = null
 var _voile_depuis: int = 0
+var _pose_depuis: int = 0
+var _bati_max: int = 0
+var _fini_depuis: int = 0
 
 
 func _voiler() -> void:
 	_voile = CanvasLayer.new()
 	_voile.layer = 120
-	var fond: ColorRect = ColorRect.new()
-	fond.color = Color(0.07, 0.10, 0.14)
-	fond.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_voile.add_child(fond)
-	var mot: Label = Label.new()
-	var anglais: bool = "--langue=en" in OS.get_cmdline_user_args()
-	mot.text = "Preparing the ski area…\nOne to several minutes in a web browser." if anglais \
-		else "Préparation du domaine…\nUne à plusieurs minutes dans un navigateur."
-	mot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	mot.set_anchors_preset(Control.PRESET_FULL_RECT)
-	mot.add_theme_font_size_override("font_size", 28)
-	_voile.add_child(mot)
+	_ecran = EcranAttente.new()
+	_voile.add_child(_ecran)
 	add_child(_voile)
 	_voile_depuis = Time.get_ticks_msec()
 	set_process(true)
@@ -472,18 +476,84 @@ func _process(_duree: float) -> void:
 	if _voile == null:
 		set_process(false)
 		return
-	var pose: bool = Time.get_ticks_msec() - _voile_depuis > 600000        # (jamais plus de dix minutes)
+	var langue: int = 1 if "--langue=en" in OS.get_cmdline_user_args() else 0
+	var maintenant: int = Time.get_ticks_msec()
+	var fini: bool = maintenant - _voile_depuis > 600000        # (jamais plus de dix minutes)
 	for n in get_tree().root.get_children():
-		var sk: Variant = n.get("skieur")
-		if n.get("mode_skieur") == true and sk != null and sk.get("actif") == true:
-			pose = true
-		# derrière le voile, la fluidité ne compte pas : la préparation prend presque toute l'image
 		var relief: Variant = n.get("relief")
-		if relief != null and relief.get("budget_us") != null:
-			relief.set("budget_us", 3000 if pose else 150000)
+		if relief == null or n.get("mode_skieur") == null:
+			continue
+		# avancement par étapes : relief 45 %, sol 12 %, remontées 13 %, pistes 10 %, décor 15 %, trains 5 %
+		var p: float = 0.0
+		var cle: String = "relief"
+		var e: int = int(relief.get("_etape"))
+		var tuiles: float = maxf(float((relief.get("_tuiles") as Array).size()), 1.0)
+		var k: float = float(relief.get("_k"))
+		if relief.get("pret") == true:
+			p = 0.45
+		elif e <= 0:
+			p = 0.04
+		elif e == 1:
+			p = 0.06 + 0.12 * clampf(k / tuiles, 0.0, 1.0)
+		else:
+			p = 0.18 + 0.05 * clampf(k / tuiles, 0.0, 1.0) + 0.22 * clampf(float(relief.get("_pas_fin")) / 8.0, 0.0, 1.0)
+		var sk: Variant = n.get("skieur")
+		var pose: bool = n.get("mode_skieur") == true and sk != null and sk.get("actif") == true
 		var collisions: Variant = n.get("collisions")
+		if relief.get("pret") == true:
+			cle = "sol"
+			if collisions != null:
+				p += 0.12 * (1.0 if pose else clampf(float(collisions.call("progres")), 0.0, 1.0))
+		var reste: bool = false                # quelque chose se prépare encore après la pose du skieur
+		if pose:
+			if _pose_depuis == 0:
+				_pose_depuis = maintenant
+			var etapes: Array = [["remontees", n.get("remontees"), 0.13], ["pistes", n.get("domaine"), 0.10]]
+			for et in etapes:
+				if et[1] != null and (et[1] as Object).get("pret") != true:
+					if not reste:
+						cle = et[0]
+					reste = true
+				else:
+					p += float(et[2])
+			# décor (bâtiments par carrés) : sa part suit les carrés restants ; créé peu après le relief
+			var decor: Variant = n.get("decor")
+			if decor != null and decor.get("pret") != true:
+				var a_faire: int = (decor.get("_bati_a_faire") as Dictionary).size() if decor.get("_bati_a_faire") is Dictionary else 0
+				_bati_max = maxi(_bati_max, a_faire)
+				p += 0.15 * (1.0 - float(a_faire) / float(_bati_max) if _bati_max > 0 else 0.0) * 0.9
+				if not reste:
+					cle = "decor"
+				reste = true
+			elif decor != null or maintenant - _pose_depuis > 3000:
+				p += 0.15
+			else:
+				reste = true
+			var trains: Node = n.get_node_or_null("Trains")
+			if trains != null and trains.get("pret") != true:
+				if not reste:
+					cle = "trains"
+				reste = true
+			elif trains != null or _guet_trains == null or maintenant - _pose_depuis > 3000:
+				p += 0.05
+			else:
+				reste = true
+			if not reste:
+				cle = "pret"
+				p = 1.0
+		_ecran.set("avancement", p)
+		_ecran.set("etape", ETAPES[cle][langue] + ("…" if cle != "pret" else ""))
+		# tout est posé : la cabine finit sa montée (une demi-seconde), puis l'écran s'efface
+		if pose and not reste:
+			if _fini_depuis == 0:
+				_fini_depuis = maintenant
+			fini = fini or maintenant - _fini_depuis > 700
+		# derrière l'écran, la fluidité ne compte pas : la préparation prend presque toute l'image
+		if relief.get("budget_us") != null:
+			relief.set("budget_us", 3000 if fini else 150000)
 		if collisions != null and collisions.get("budget_us") != null:
-			collisions.set("budget_us", CollisionsJeu.BUDGET_US if pose else 100000)
-	if pose:
+			collisions.set("budget_us", CollisionsJeu.BUDGET_US if (fini or pose) else 100000)
+	if fini:
 		_voile.queue_free()
 		_voile = null
+		_ecran = null
