@@ -195,3 +195,10 @@ Dans l'ordre de confiance :
    l'impose, aucun au-dessus d'un vallon ou d'un glacier creux).
 
 Refaire ensuite le paquet (`cimes importer …`).
+
+## Audit des remontées
+
+`python outils/corriger_remontees.py RELEVE [--ecrire]` relit chaque ligne : genre (télésiège débrayable noté fixe, et
+l'inverse), vitesse hors des bornes du genre, télécabine de 20 places et plus (tricâble), téléski à plusieurs places.
+Il liste aussi ce qu'il ne sait pas corriger : portées de plus de 330 m sur un monocâble, pylônes de position estimée.
+À lancer avant `pylones_suisse.py` (un changement de genre change la clé de la ligne), puis refaire le paquet.
