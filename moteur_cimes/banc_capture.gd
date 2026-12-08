@@ -1,6 +1,7 @@
 ## Capture d'écran du jeu à l'arrivée à ski, pour voir le rendu sur une machine sans carte graphique (lent).
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_capture.gd -- SORTIE.png \
 ##       --mode=normal --depart=domaine --heure-jeu=2026-02-15T11:00 [--station=X.cimes] [--cap=DEGRÉS] [--haut=M] [--images=N]
+##       [--rame=N [--recul=M] --trains-d-un-coup]   la rame N des trains de la station, vue de trois quarts
 extends SceneTree
 
 var _main: Node = null
@@ -10,6 +11,9 @@ var _sortie: String = ""
 var _cap: float = INF
 var _haut: float = 0.0
 var _vers: Vector2 = Vector2.INF
+var _rame: int = -1
+var _recul: float = 26.0
+var _vue_rame: int = 0
 var _images: int = 40          # images attendues après l'entrée (rendu logiciel : jusqu'à plusieurs minutes l'image)
 
 
@@ -21,6 +25,10 @@ func _initialize() -> void:
 			_cap = deg_to_rad(float(a.trim_prefix("--cap=")))
 		elif a.begins_with("--images="):
 			_images = maxi(int(a.trim_prefix("--images=")), 3)
+		elif a.begins_with("--rame="):
+			_rame = int(a.trim_prefix("--rame="))
+		elif a.begins_with("--recul="):
+			_recul = float(a.trim_prefix("--recul="))
 		elif a.begins_with("--haut="):
 			_haut = float(a.trim_prefix("--haut="))
 		elif a.begins_with("--vers="):
@@ -52,6 +60,29 @@ func _tick() -> void:
 		cam.global_position = p + Vector3(_haut * 0.8, _haut, _haut * 0.8)
 		cam.look_at(p)
 		cam.make_current()
+	if _rame >= 0:
+		# la rame demandée : caméra posée à côté d'elle dès que les trains sont prêts, capture trois images après
+		var trains: Node = _main.get_node_or_null("Trains")
+		if trains == null or not trains.pret or trains.rames.size() <= _rame or (trains.rames[_rame]["etat"] as Dictionary).is_empty():
+			return
+		var v: Node3D = trains.rames[_rame]["voitures"][0]["noeud"]
+		if _vue_rame == 0:
+			var cam2: Camera3D = Camera3D.new()
+			get_root().add_child(cam2)
+			cam2.far = 40000.0
+			cam2.make_current()
+			_main.skieur.global_position = v.global_position + Vector3(0.0, 300.0, 0.0)
+			set_meta("cam_rame", cam2)
+		var c: Camera3D = get_meta("cam_rame")
+		var b: Basis = v.global_transform.basis
+		c.global_position = v.global_position + b.x * _recul * 0.75 - b.z * _recul * 0.65 + Vector3(0.0, _recul * 0.30, 0.0)
+		c.look_at(v.global_position + Vector3(0.0, 1.8, 0.0) + b.z * 6.0)
+		_vue_rame += 1
+		if _vue_rame >= 4:
+			get_root().get_texture().get_image().save_png(_sortie)
+			print("CAPTURE ", _sortie, " rame à l'abscisse ", trains.rames[_rame]["etat"]["s"])
+			quit(0)
+		return
 	if _f == _entre + _images:
 		get_root().get_texture().get_image().save_png(_sortie)
 		print("CAPTURE ", _sortie)

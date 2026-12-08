@@ -1,0 +1,111 @@
+extends RefCounted
+## Trains d'une station (annexe `trains.json` du paquet, écrite par outils/releve_trains.py) : lue et contrôlée ici,
+## champ par champ, avant que rien n'en soit dessiné. Une ligne mal formée est écartée, pas corrigée.
+##   {"trains": [{"cle", "nom", "cremaillere", "ecartement", "trace": [[x, z, y], …], "arrets": [{"nom", "d"}],
+##                "tunnels": [[d0, d1], …], "ponts": [[d0, d1], …]}]}
+
+const FICHIER: String = "trains.json"
+const TAILLE_MAX: int = 4 * 1024 * 1024
+const LIGNES_MAX: int = 16
+const POINTS_MAX: int = 20000
+const ARRETS_MAX: int = 64
+const OUVRAGES_MAX: int = 512
+const BORNE_XZ: float = 100000.0
+const BORNE_Y: Vector2 = Vector2(-500.0, 9000.0)
+const LONGUEUR_MINI: float = 300.0
+
+
+static func _nombre(v: Variant, lo: float, hi: float) -> bool:
+	return (v is float or v is int) and is_finite(float(v)) and float(v) >= lo and float(v) <= hi
+
+
+static func _cle_valide(c: String) -> bool:
+	if c.is_empty() or c.length() > 60:
+		return false
+	for k in range(c.length()):
+		var o: int = c.unicode_at(k)
+		if not ((o >= 97 and o <= 122) or (o >= 48 and o <= 57) or o == 95):
+			return false
+	return true
+
+
+## Intervalles [d0, d1] le long de la voie, bornés à sa longueur ; null si la liste est mal formée.
+static func _intervalles(v: Variant, longueur: float) -> Variant:
+	var out: Array = []
+	if v == null:
+		return out
+	if not (v is Array) or (v as Array).size() > OUVRAGES_MAX:
+		return null
+	for e in (v as Array):
+		if not (e is Array) or (e as Array).size() != 2 or not _nombre(e[0], -1.0, 1e6) or not _nombre(e[1], -1.0, 1e6):
+			return null
+		var d0: float = clampf(float(e[0]), 0.0, longueur)
+		var d1: float = clampf(float(e[1]), 0.0, longueur)
+		if d1 > d0:
+			out.append(Vector2(d0, d1))
+	return out
+
+
+## Lignes contrôlées : [{cle, nom, cremaillere (bool), ecartement (m), points (PackedVector3Array, monde),
+## longueur (m, en plan), arrets [{nom, d}], tunnels [Vector2], ponts [Vector2]}]. [] sans annexe.
+static func lire() -> Array:
+	var lignes: Array = []
+	if DonneesStation.fichiers == null:
+		return lignes
+	var brut: PackedByteArray = DonneesStation.octets(FICHIER, "")
+	if brut.is_empty() or brut.size() > TAILLE_MAX:
+		return lignes
+	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
+	if not (lu is Dictionary) or not ((lu as Dictionary).get("trains") is Array):
+		push_error("Trains : annexe mal formée, ignorée")
+		return lignes
+	var cles: Dictionary = {}
+	for t in ((lu as Dictionary)["trains"] as Array).slice(0, LIGNES_MAX):
+		var l: Variant = _ligne(t)
+		if l == null or cles.has(l["cle"]):
+			push_error("Trains : une ligne mal formée écartée")
+			continue
+		cles[l["cle"]] = true
+		lignes.append(l)
+	return lignes
+
+
+static func _ligne(t: Variant) -> Variant:
+	if not (t is Dictionary):
+		return null
+	var d: Dictionary = t
+	if not (d.get("cle") is String) or not _cle_valide(d["cle"]) or not (d.get("trace") is Array):
+		return null
+	var trace: Array = d["trace"]
+	if trace.size() < 2 or trace.size() > POINTS_MAX:
+		return null
+	var pts: PackedVector3Array = PackedVector3Array()
+	var longueur: float = 0.0
+	for q in trace:
+		if not (q is Array) or (q as Array).size() != 3 or not _nombre(q[0], -BORNE_XZ, BORNE_XZ) \
+				or not _nombre(q[1], -BORNE_XZ, BORNE_XZ) or not _nombre(q[2], BORNE_Y.x, BORNE_Y.y):
+			return null
+		var p: Vector3 = Vector3(float(q[0]), float(q[2]), float(q[1]))
+		if not pts.is_empty():
+			var pas: float = Vector2(p.x - pts[pts.size() - 1].x, p.z - pts[pts.size() - 1].z).length()
+			if pas < 0.01:
+				continue
+			longueur += pas
+		pts.append(p)
+	if pts.size() < 2 or longueur < LONGUEUR_MINI:
+		return null
+	var arrets: Array = []
+	if d.get("arrets") is Array:
+		for a in (d["arrets"] as Array).slice(0, ARRETS_MAX):
+			if a is Dictionary and (a as Dictionary).get("nom") is String and _nombre((a as Dictionary).get("d"), -1.0, 1e6):
+				arrets.append({"nom": String(a["nom"]).left(60), "d": clampf(float(a["d"]), 0.0, longueur)})
+	var tunnels: Variant = _intervalles(d.get("tunnels"), longueur)
+	var ponts: Variant = _intervalles(d.get("ponts"), longueur)
+	if tunnels == null or ponts == null:
+		return null
+	var ecartement: float = 1.0
+	if _nombre(d.get("ecartement"), 500.0, 1700.0):
+		ecartement = float(d["ecartement"]) / 1000.0
+	return {"cle": String(d["cle"]), "nom": String(d.get("nom", "Train")).left(80) if d.get("nom") is String else "Train",
+		"cremaillere": d.get("cremaillere") is String and not String(d["cremaillere"]).is_empty(),
+		"ecartement": ecartement, "points": pts, "longueur": longueur, "arrets": arrets, "tunnels": tunnels, "ponts": ponts}

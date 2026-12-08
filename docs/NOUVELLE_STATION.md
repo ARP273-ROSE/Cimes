@@ -114,8 +114,15 @@ EOX IT Services GmbH, contient des données Copernicus Sentinel modifiées », C
 
 `python outils/releve_trains.py RELEVE [--garder-osm FICHIER | --osm FICHIER] [--relief-hd DOSSIER_DU_PACK]` relève les
 lignes ferroviaires de la carte (trains de vallée, trains à crémaillère, tramways) dans `RELEVE/moteur/trains.json` :
-voie en plan et en altitude, arrêts, tunnels, ponts, type de crémaillère, écartement. Annexe emportée par le paquet ;
-**le moteur ne dessine pas encore les trains**.
+voie en plan et en altitude, arrêts, tunnels, ponts, type de crémaillère, écartement. Annexe emportée par le paquet.
+
+Le moteur la dessine (`moteur_cimes/trains_domaine.gd`, sans réglage propre au lieu) : voie sur son remblai, voûte dans
+les tunnels, tablier et piles sur les ponts, un quai par arrêt, et des rames de deux voitures qui font la navette. On
+monte à pied par les portes ouvertes à l'arrêt, et on est emporté. L'horaire est fixe (calé sur l'heure réelle, la même pour tous les joueurs d'un salon) :
+les rames qui montent et celles qui descendent se croisent donc toujours aux mêmes endroits, où le moteur pose un
+évitement. **Estimé, faute de données par ligne** : la rame elle-même, sa vitesse (27 km/h à crémaillère, 50 km/h
+sinon), les temps d'arrêt, le nombre de rames (une toutes les dix minutes environ), la place des évitements. Banc :
+`cimes/banc_trains.gd` (horaire, croisements, piéton emporté d'un arrêt au suivant).
 
 Sans `--relief-hd`, l'altitude vient du relief à 25 m lissé sur 300 m (marquée estimée). Avec le dossier du pack
 haute définition, la voie est relevée sur le relief au mètre : profil en travers de 7 m tous les 2 m, médiane

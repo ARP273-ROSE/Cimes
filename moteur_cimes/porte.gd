@@ -401,8 +401,33 @@ func _enter_tree() -> void:
 		minuterie.timeout.connect(_temoigner.bind(DonneesStation.dossier_pose))
 		minuterie.autostart = true
 		add_child(minuterie)
+	if code_refus.is_empty() and DonneesStation.fichiers != null \
+			and not DonneesStation.octets(TrainsDonnees.FICHIER, "").is_empty():
+		var guet: Timer = Timer.new()
+		guet.wait_time = 1.0
+		guet.autostart = true
+		guet.timeout.connect(_poser_trains.bind(guet))
+		add_child(guet)
 	if not _verdict.is_empty():
 		print("CIMES_PORTE ", JSON.stringify(_verdict))
 	if not code_refus.is_empty():
 		push_error("Cimes : station refusée (%s)" % code_refus)
 		get_tree().quit(3)
+
+
+## Trains de la station (annexe trains.json) : posés dans la scène du jeu dès que son relief et son domaine sont prêts.
+const TrainsDonnees: GDScript = preload("res://cimes/trains_donnees.gd")
+const TrainsDomaine: GDScript = preload("res://cimes/trains_domaine.gd")
+
+
+func _poser_trains(guet: Timer) -> void:
+	for n in get_tree().root.get_children():
+		var relief: Variant = n.get("relief")
+		var domaine: Variant = n.get("domaine")
+		if relief != null and domaine != null and bool(relief.get("pret")) and bool(domaine.get("pret")):
+			guet.stop()
+			guet.queue_free()
+			var trains: Node3D = TrainsDomaine.new()
+			n.add_child(trains)
+			trains.preparer(n)
+			return

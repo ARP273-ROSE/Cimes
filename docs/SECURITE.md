@@ -111,8 +111,9 @@ Reste ouvert, par ordre d'importance :
   doit écraser `CF-Connecting-IP` et `X-Forwarded-For` venus du client, sinon la limite par adresse se contourne.
 - **Flux de fabrication** : actions épinglées par étiquette (`@v4`), pas par empreinte ; Godot téléchargé sans
   contrôle d'empreinte. Risque de chaîne d'approvisionnement, courant, à durcir avant une vraie publication.
-- **`trains.json`** : annexe pas encore lue par le moteur. Le jour où il la lit : schéma strict comme les autres
-  tables (types, bornes, nombre de points).
+- **`trains.json`** (fait le 08/12) : lue par `trains_donnees.gd` contre des bornes strictes — 4 Mo, 16 lignes,
+  20 000 points par ligne, coordonnées et altitudes bornées, clés dans un alphabet fermé ; une ligne mal formée est
+  écartée (test `test_trains_moteur.py`).
 
 ## Clés
 
