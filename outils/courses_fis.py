@@ -9,7 +9,9 @@ téléchargé ici. COMPLEMENT.json (outils/complements/STATION.json) porte la cl
     [{"cle": "eclipse_dh_h", "nom": "L'Éclipse — descente", "disc": "DH", "z0": 2235, "z1": 1290,
       "pistes": ["L'Éclipse"], "jour": 0, "courses_fis": [109005, …]}, …]
 « pistes » : noms des pistes de la carte chaînées de haut en bas ; « jour » : parité du jour où le tracé est piqueté
-(−1 : tous les jours). Pour chaque course : date, numéro, liste de départ de la première manche (dossard, nom, nation,
+(−1 : tous les jours). Quand les pistes ne s'enchaînent pas par leur nom, « troncons » donne l'axe, de haut en bas :
+[["nom de piste", [x, z] du début du tronçon], …] (le tronçon de ce nom dont un bout est le plus près du point, pris
+dans ce sens) ; « entrainement » : vrai pour accepter les entraînements officiels (course jamais disputée). Pour chaque course : date, numéro, liste de départ de la première manche (dossard, nom, nation,
 temps en secondes, −1 pour un abandon), altitudes de départ et d'arrivée de la page (0 : inconnues).
 Seuls des noms publics de compétiteurs et des nombres passent dans le paquet.
 """
@@ -39,7 +41,9 @@ def course(chemin: Path):
     s = chemin.read_text(encoding="utf-8", errors="replace")
     k = re.search(r'event-header__kind">(.*?)</div', s, re.S)
     kind = texte(k.group(1)) if k else ""
-    if "Training" in kind or "Parallel" in kind or "Team" in kind or "Combined" in kind or "Qualification" in kind:
+    entrainement = "Training" in kind
+    kind = kind.replace(" Training", "")
+    if "Parallel" in kind or "Team" in kind or "Combined" in kind or "Qualification" in kind:
         return None
     disc = None
     for cle, v in DISC.items():
@@ -79,16 +83,38 @@ def course(chemin: Path):
     zb = re.search(r"Finish Altitude:?\s*(\d{3,4})\s*m", t)
     return {"z0": int(za.group(1)) if za else 0, "z1": int(zb.group(1)) if zb else 0, "disc": disc,
             "genre": "F" if kind.startswith("Women") else "H", "date": d.group(1) if d else "", "numero": int(chemin.stem[1:]),
-            "coureurs": coureurs[:140], "titre": kind}
+            "coureurs": coureurs[:140], "titre": kind + (" (entraînement)" if entrainement else ""), "entrainement": entrainement}
 
 
 def lire(pages: Path) -> dict:
     lues = {}
     for f in sorted(pages.glob("r*.html")):
         c = course(f)
-        if c and any(x[3] > 0 for x in c["coureurs"]):          # (course annulée : rien)
+        if c and any(x[3] > 0 for x in c["coureurs"]) and "ancelled" not in f.read_text(encoding="utf-8", errors="replace"):          # (course annulée : rien)
             lues[c["numero"]] = c
     return lues
+
+
+def axe(releve: Path, troncons: list) -> list:
+    """Axe à plat [x, z, …] : les tronçons nommés, chacun pris depuis son bout le plus proche du point donné."""
+    pistes = json.loads((releve / "moteur" / "pistes.json").read_text(encoding="utf-8"))
+    sortie = []
+    for nom, (x, z) in troncons:
+        mieux = None
+        for p in pistes:
+            if p[0] != nom:
+                continue
+            pts = [(p[2][i], p[2][i + 1]) for i in range(0, len(p[2]), 2)]
+            for sens in (pts, pts[::-1]):
+                d = ((sens[0][0] - x) ** 2 + (sens[0][1] - z) ** 2) ** 0.5
+                if d < 60.0 and (mieux is None or d < mieux[0]):
+                    mieux = (d, sens)
+        if mieux is None:
+            raise SystemExit("tronçon introuvable : « %s » près de %s" % (nom, (x, z)))
+        for q in mieux[1]:
+            if not sortie or (sortie[-2], sortie[-1]) != (round(q[0], 1), round(q[1], 1)):
+                sortie += [round(q[0], 1), round(q[1], 1)]
+    return sortie
 
 
 def main() -> None:
@@ -107,13 +133,15 @@ def main() -> None:
         editions = []
         for n in c.get("courses_fis", []):
             e = lues.get(int(n))
-            if e is None or e["disc"] != c["disc"]:
-                print("  ! %s : course %s absente des pages ou d'une autre discipline" % (c["cle"], n))
+            if e is None or e["disc"] != c["disc"] or (e["entrainement"] and not c.get("entrainement")):
+                print("  ! %s : course %s absente des pages, d'une autre discipline ou entraînement" % (c["cle"], n))
                 continue
             editions.append([e["date"], e["numero"], e["coureurs"], e["z0"], e["z1"]])
         editions.sort(key=lambda e: e[0])
         courses.append({"cle": c["cle"], "nom": c["nom"], "disc": c["disc"], "z0": c["z0"], "z1": c["z1"],
                         "pistes": c["pistes"], "jour": c.get("jour", -1), "resultats": c["cle"]})
+        if c.get("troncons"):
+            courses[-1]["axe"] = axe(Path(sys.argv[4]), c["troncons"])
         resultats[c["cle"]] = editions
         print("%-22s %-34s %d édition(s), %d coureurs" % (c["cle"], c["nom"], len(editions), sum(len(e[2]) for e in editions)))
     sortie = Path(sys.argv[4]) / "moteur" / "courses.json"

@@ -126,8 +126,19 @@ static func liste() -> Array:
 		if not (is_finite(z0) and is_finite(z1) and z1 >= 0.0 and z0 <= 5000.0 and z0 > z1 + 20.0) or noms.is_empty():
 			continue
 		var jour: int = int(c["jour"]) if (c.get("jour") is float or c.get("jour") is int) else -1
-		_liste.append({"nom": String(c["nom"]).left(80), "disc": String(c["disc"]), "z0": z0, "z1": z1, "pistes": noms,
-			"jour": clampi(jour, -1, 1), "resultats": String(c.get("resultats", c["disc"])).left(40)})
+		var course: Dictionary = {"nom": String(c["nom"]).left(80), "disc": String(c["disc"]), "z0": z0, "z1": z1, "pistes": noms,
+			"jour": clampi(jour, -1, 1), "resultats": String(c.get("resultats", c["disc"])).left(40)}
+		if c.has("axe"):
+			# (axe à plat [x, z, x, z…] en mètres du repère de la station : borné, nombres finis seulement)
+			var brut_axe: Variant = c["axe"]
+			if not (brut_axe is Array and (brut_axe as Array).size() >= 4 and (brut_axe as Array).size() <= 4000
+					and (brut_axe as Array).size() % 2 == 0 and DonneesStation.nombres(brut_axe)):
+				continue
+			var axe: PackedVector2Array = PackedVector2Array()
+			for k in range(0, (brut_axe as Array).size(), 2):
+				axe.append(Vector2(clampf(float(brut_axe[k]), -200000.0, 200000.0), clampf(float(brut_axe[k + 1]), -200000.0, 200000.0)))
+			course["axe"] = axe
+		_liste.append(course)
 	for cle in (lu["resultats"] as Dictionary):
 		if not (cle is String and lu["resultats"][cle] is Array):
 			continue
@@ -299,11 +310,28 @@ func _chaine(noms: Array, z0: float, z1: float) -> PackedVector2Array:
 			if d < d_best:
 				d_best = d
 				best = k
+		var depuis: int = 0
+		if best < 0:
+			# (aucun tronçon ne commence là : celui qui passe au plus près, repris à ce point — une variante de départ
+			# qui rejoint la piste en chemin)
+			for k in range(segs.size()):
+				for j in range(segs[k].size() - 1):
+					var d: float = (segs[k][j] as Vector2).distance_to(fin)
+					if d < d_best:
+						d_best = d
+						best = k
+						depuis = j
 		if best < 0:
 			break
-		out.append_array(segs[best])
+		out.append_array((segs[best] as PackedVector2Array).slice(depuis))
 		segs.remove_at(best)
-	# coupe aux altitudes officielles
+	return _couper(out, z0, z1)
+
+
+## Axe coupé aux altitudes officielles de départ et d'arrivée, rééchantillonné tous les 4 m.
+func _couper(out: PackedVector2Array, z0: float, z1: float) -> PackedVector2Array:
+	if out.size() < 2:
+		return PackedVector2Array()
 	var l: PackedFloat32Array = _cumul(out)
 	var L: float = l[l.size() - 1]
 	var s0: float = -1.0
@@ -329,7 +357,8 @@ func _chaine(noms: Array, z0: float, z1: float) -> PackedVector2Array:
 
 ## Axe lissé, rééchantillonné tous les 2 m ; portes au pas réglementaire ; trajectoire des coureurs.
 func _parcours(c: Dictionary, zz: Vector2) -> Dictionary:
-	var brut: PackedVector2Array = _chaine(c["pistes"], zz.x, zz.y)
+	# (axe porté par la station quand ses pistes ne s'enchaînent pas par leur nom ; sinon pistes chaînées)
+	var brut: PackedVector2Array = _couper(c["axe"], zz.x, zz.y) if c.has("axe") else _chaine(c["pistes"], zz.x, zz.y)
 	if brut.size() < 2:
 		return {}
 	# (rééchantillonné tous les 2 m, puis lissé sur ± 10 m : les coudes des axes OSM ne font pas des virages)

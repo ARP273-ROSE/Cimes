@@ -60,3 +60,35 @@ def test_station_avec_ses_courses(tmp_path):
 def test_courses_fausses_ecartees(tmp_path, contenu):
     (tmp_path / "courses.json").write_text(contenu, encoding="utf-8")
     assert essai(tmp_path) == []
+
+
+def test_axe_porte_par_la_station(tmp_path):
+    """Une course peut porter son axe ; un axe faux écarte la course, pas les autres."""
+    def course(nom, axe):
+        return {"nom": nom, "disc": "DH", "z0": 3700, "z1": 2800, "pistes": ["P"], "jour": -1, "resultats": "a", "axe": axe}
+    (tmp_path / "courses.json").write_text(json.dumps({
+        "courses": [course("Bon axe", [0, 0, 100.5, -200, 300, -900]), course("Impair", [0, 0, 1]),
+                    course("Texte", [0, "a", 1, 2]), course("Trop court", [0, 0]), course("Pas une liste", "axe")],
+        "resultats": {}}), encoding="utf-8")
+    courses = essai(tmp_path)
+    assert [(c["nom"], c["axe"]) for c in courses] == [("Bon axe", 3)]
+
+
+def test_outil_pose_les_courses(tmp_path):
+    """outils/courses_fis.py : axe par tronçons, entraînements refusés sauf demande."""
+    import subprocess as sp
+    import sys
+    releve = tmp_path / "releve"
+    (releve / "moteur").mkdir(parents=True)
+    (releve / "moteur" / "pistes.json").write_text(json.dumps([
+        ["Haut", 2, [0, 0, 0, -100]], ["", 1, [50, -300, 0, -100]], ["Haut", 2, [900, 900, 950, 950]]]), encoding="utf-8")
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    complement = tmp_path / "c.json"
+    complement.write_text(json.dumps({"courses": [{"cle": "a", "nom": "Essai", "disc": "DH", "z0": 2000, "z1": 1500, "pistes": ["Haut"],
+                                                   "troncons": [["Haut", [0, 0]], ["", [0, -100]]], "courses_fis": []}]}), encoding="utf-8")
+    sp.run([sys.executable, str(RACINE / "outils" / "courses_fis.py"), "poser", str(pages), str(complement), str(releve)], check=True,
+           capture_output=True)
+    pose = json.loads((releve / "moteur" / "courses.json").read_text(encoding="utf-8"))
+    assert pose["courses"][0]["axe"] == [0, 0, 0, -100, 50, -300] and pose["resultats"] == {"a": []}
+    assert [c["axe"] for c in essai(releve / "moteur")] == [3]

@@ -1,0 +1,36 @@
+{
+ "courses": [
+  {
+   "cle": "linga_dh",
+   "nom": "Le Linga — descente",
+   "disc": "DH",
+   "z0": 1875,
+   "z1": 1180,
+   "pistes": [
+    "Le Linga",
+    "Le Stade"
+   ],
+   "jour": 0,
+   "courses_fis": [
+    106764,
+    113916,
+    113917
+   ]
+  },
+  {
+   "cle": "linga_sg",
+   "nom": "Le Linga — super-G",
+   "disc": "SG",
+   "z0": 1725,
+   "z1": 1180,
+   "pistes": [
+    "Le Linga",
+    "Le Stade"
+   ],
+   "jour": 1,
+   "courses_fis": [
+    113904
+   ]
+  }
+ ]
+}

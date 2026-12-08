@@ -1939,5 +1939,54 @@
     }
    ]
   }
+ ],
+ "courses": [
+  {
+   "cle": "granbecca_dh",
+   "nom": "Gran Becca — descente (entraînements officiels)",
+   "disc": "DH",
+   "z0": 3720,
+   "z1": 2840,
+   "pistes": [
+    "Ventina Ghiacciaio",
+    "Testa II"
+   ],
+   "troncons": [
+    [
+     "Plateau Rosa",
+     [
+      1647,
+      2311
+     ]
+    ],
+    [
+     "",
+     [
+      1624,
+      1970
+     ]
+    ],
+    [
+     "Testa II",
+     [
+      1367,
+      1636
+     ]
+    ],
+    [
+     "Ventina Ghiacciaio",
+     [
+      705,
+      1268
+     ]
+    ]
+   ],
+   "jour": -1,
+   "entrainement": true,
+   "courses_fis": [
+    118506,
+    118336
+   ]
+  }
  ]
 }

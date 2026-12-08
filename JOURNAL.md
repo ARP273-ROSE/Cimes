@@ -1,5 +1,18 @@
 # Journal de Cimes
 
+## 0.2.2 — courses de compétition corrigées et étendues (08/12/2026)
+
+- **Correction : L'Éclipse** (Courchevel) n'était tracée que sur ses 330 premiers mètres en 0.2.1 : la variante de
+  départ rejoint la piste en chemin, et l'enchaînement des tronçons ne le suivait pas. Un tronçon se raccorde
+  maintenant là où il rejoint le suivant.
+- **Zermatt – Cervinia : Gran Becca**, la descente transfrontalière jamais courue : tracé du Plateau Rosa aux lacs de
+  Cime Bianche, avec les temps des deux seuls entraînements officiels disputés (novembre 2023, hommes et dames).
+  Tracé approché sur les pistes de la carte.
+- **Portes du Soleil : Le Linga** (Châtel), descente et super-G dames de Coupe d'Europe 2023 et des championnats de
+  France 2021.
+- Une station peut porter l'axe d'une course quand ses pistes ne s'enchaînent pas par leur nom (`troncons` du
+  complément, `outils/courses_fis.py`).
+
 ## 0.2.1 — écran de chargement, décors HD depuis le lanceur, pylônes réels (08/12/2026)
 
 - **Écran de chargement** plein écran au départ sur le domaine : un soir d'hiver dessiné, la cabine du téléphérique

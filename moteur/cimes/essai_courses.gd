@@ -24,6 +24,6 @@ func _initialize() -> void:
 				partants = maxi(partants, (ed[2] as Array).size())
 		var zz: Vector2 = TracesCourse._altitudes(c, TracesCourse._edition(c, 0))
 		courses.append({"nom": c["nom"], "disc": c["disc"], "jour": c["jour"], "pistes": c["pistes"], "editions": editions.size(),
-			"partants": partants, "z0": zz.x, "z1": zz.y})
+			"partants": partants, "z0": zz.x, "z1": zz.y, "axe": (c["axe"] as PackedVector2Array).size() if c.has("axe") else 0})
 	print("CIMES_ESSAI_COURSES " + JSON.stringify(courses))
 	quit(0)

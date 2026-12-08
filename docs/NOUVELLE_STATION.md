@@ -210,3 +210,6 @@ d'arrivée, discipline) et résultats réels. `python outils/courses_fis.py list
 enregistrées (rN.html) ; la clé « courses » de `outils/complements/STATION.json` choisit lesquelles vont sur quelle
 piste ; `python outils/courses_fis.py poser PAGES outils/complements/STATION.json RELEVE` écrit le fichier. Deux tracés
 sur la même piste alternent un jour sur deux (« jour » 0 ou 1). Sans ce fichier, la station n'a pas de course.
+Si les pistes ne s'enchaînent pas par leur nom (tronçons sans nom, homonymes), la course donne ses « troncons » :
+`[["nom", [x, z] du début], …]` de haut en bas, et l'outil pose l'axe dans le fichier. « entrainement » : vrai pour
+accepter des entraînements officiels quand la course n'a jamais été disputée.
