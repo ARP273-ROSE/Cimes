@@ -112,11 +112,17 @@ EOX IT Services GmbH, contient des données Copernicus Sentinel modifiées », C
 
 ## Trains
 
-`python outils/releve_trains.py RELEVE [--garder-osm FICHIER | --osm FICHIER]` relève les lignes ferroviaires de
-la carte (trains de vallée, trains à crémaillère, tramways) dans `RELEVE/moteur/trains.json` : voie en plan et en
-altitude, arrêts, tunnels, type de crémaillère, écartement. Annexe emportée par le paquet ; **le moteur ne dessine
-pas encore les trains**. L'altitude vient du relief à 25 m lissé : la pente maximale affichée est surestimée
-(33 % relevés sur une ligne qui en fait 20), à reprendre sur le relevé au mètre.
+`python outils/releve_trains.py RELEVE [--garder-osm FICHIER | --osm FICHIER] [--relief-hd DOSSIER_DU_PACK]` relève les
+lignes ferroviaires de la carte (trains de vallée, trains à crémaillère, tramways) dans `RELEVE/moteur/trains.json` :
+voie en plan et en altitude, arrêts, tunnels, ponts, type de crémaillère, écartement. Annexe emportée par le paquet ;
+**le moteur ne dessine pas encore les trains**.
+
+Sans `--relief-hd`, l'altitude vient du relief à 25 m lissé sur 300 m (marquée estimée). Avec le dossier du pack
+haute définition, la voie est relevée sur le relief au mètre : profil en travers de 7 m tous les 2 m, médiane
+glissante, pente tenue droite dans les tunnels et sur les ponts (appuis pris 15 m avant l'ouvrage), points à plus de
+1,5 m de la voie lissée écartés (galerie, passage supérieur, gare couverte). Mesuré sur trois lignes à crémaillère :
+gares à 1 ou 2 m de leur altitude publiée, pente maximale de 22, 23 et 25 % pour 20, 22 et 24 % annoncés. Le relevé des
+trains se fait donc **après** le pack, comme le recalage du relief.
 
 ## Fiches des remontées
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Trains d'une station relevée : voie, arrêts, tunnels, crémaillère — depuis OpenStreetMap (ODbL).
 
-  releve_trains.py RELEVE [--osm FICHIER] [--garder-osm FICHIER]
+  releve_trains.py RELEVE [--osm FICHIER] [--garder-osm FICHIER] [--relief-hd DOSSIER_DU_PACK]
 
 RELEVE est le dossier écrit par outils/releve_station.py (station.json, relief.grille, relief.f32). Écrit
 RELEVE/moteur/trains.json, annexe que le paquet emporte telle quelle :
@@ -9,12 +9,17 @@ RELEVE/moteur/trains.json, annexe que le paquet emporte telle quelle :
   {"trains": [{"cle", "nom", "cremaillere" ("" : voie à adhérence), "ecartement" (mm), "longueur" (m),
                "trace": [[x, z, y], …]   repère du jeu, y = altitude de la voie,
                "arrets": [{"nom", "d"}]  d = distance le long de la voie depuis son bout le plus bas,
-               "tunnels": [[d0, d1], …], "source"}]}
+               "tunnels": [[d0, d1], …], "ponts": [[d0, d1], …], "source"}]}
 
 Une ligne = une relation « route » ferroviaire de la carte ; ses voies sont mises bout à bout, la plus longue suite
 est gardée, coupée au relief relevé. Deux relations qui parcourent la même voie (les deux sens, deux dessertes) ne
 donnent qu'une ligne. L'altitude est celle du relief à 25 m, lissée sur 300 m (une voie ferrée n'a pas de marche) ;
-en tunnel, la pente est tenue droite d'une tête à l'autre.
+en tunnel et sur un pont, la pente est tenue droite d'un bout à l'autre (le relief n'y donne pas la voie).
+
+Avec --relief-hd (le dossier d'un pack haute définition, tuiles mnt/ au mètre de outils/pack_hd_station.py), la voie
+est relevée sur le relief au mètre : à chaque pas de 2 m, la médiane d'un profil en travers de 7 m (la plateforme,
+pas le talus ni le rail d'à côté), puis une médiane glissante de 30 m et un lissage de 40 m. Là où le pack ne couvre
+pas, le relief à 25 m sert comme sans l'option.
 """
 import argparse
 import json
@@ -48,9 +53,40 @@ def chercher(url: str, corps: bytes) -> bytes:
     return urllib.request.urlopen(urllib.request.Request(url, data=corps, headers={"User-Agent": "cimes-releve/0.1"}), timeout=180).read()
 
 
+class ReliefAuMetre:
+    """Les tuiles mnt/ d'un pack haute définition (2000 nœuds de côté au pas de 1 m), lues à la demande."""
+    COTE = 2000
+
+    def __init__(self, tuiles: Path, x0: float, z0: float, ni: int, nj: int):
+        self.tuiles, self.x0, self.z0, self.ni, self.nj, self.cache = tuiles, x0, z0, ni, nj, {}
+
+    def hauteur(self, x: float, z: float) -> float:
+        i, j = int(round(z - self.z0)), int(round(x - self.x0))
+        if not (0 <= i < self.ni and 0 <= j < self.nj):
+            return math.nan
+        ti, tj = i - i % self.COTE, j - j % self.COTE
+        if (ti, tj) not in self.cache:
+            f = self.tuiles / ("%05d_%05d.bin" % (ti, tj))
+            h, w = min(self.COTE, self.ni - ti), min(self.COTE, self.nj - tj)
+            self.cache[(ti, tj)] = np.memmap(f, "<f4", "r", shape=(h, w)) if f.exists() and f.stat().st_size == 4 * h * w else None
+        t = self.cache[(ti, tj)]
+        if t is None:
+            return math.nan
+        v = float(t[i - ti, j - tj])
+        return v if -500.0 < v < 9000.0 else math.nan
+
+
+def glissant(d: np.ndarray, y: np.ndarray, demi: np.ndarray, f) -> np.ndarray:
+    """f (moyenne, médiane) de y sur la fenêtre de demi-largeur demi[k] (m) autour de chaque point de la voie ;
+    aux bouts, la fenêtre se resserre pour rester centrée (une moyenne de travers y fausserait l'altitude)."""
+    demi = np.minimum(demi, np.minimum(d - d[0], d[-1] - d))
+    a, b = np.searchsorted(d, d - demi), np.searchsorted(d, d + demi, side="right")
+    return np.array([f(y[a[k]:max(b[k], a[k] + 1)]) for k in range(len(d))])
+
+
 def chaine(voies: list) -> list:
-    """Les voies (listes de points [x, z, tunnel]) mises bout à bout : la plus longue suite. Le point de jonction
-    est gardé des deux côtés : chacun porte la marque « tunnel » de sa voie."""
+    """Les voies (listes de points [x, z, ouvrage]) mises bout à bout : la plus longue suite. Le point de jonction
+    est gardé des deux côtés : chacun porte la marque (0 à l'air libre, 1 tunnel, 2 pont) de sa voie."""
     def bout(a, b):
         return math.dist(a[:2], b[:2]) < 2.0
 
@@ -81,26 +117,26 @@ def chaine(voies: list) -> list:
 
 
 def simplifier(pts: list, tol: float) -> list:
-    """Douglas-Peucker en plan, sans récursion."""
+    """Douglas-Peucker sans récursion, écart mesuré dans l'espace (points [x, z, y, …]) : une rupture de pente sur
+    un alignement droit est gardée."""
     garde, pile = {0, len(pts) - 1}, [(0, len(pts) - 1)]
     while pile:
         a, b = pile.pop()
         if b - a < 2:
             continue
-        ax, az, bx, bz = pts[a][0], pts[a][1], pts[b][0], pts[b][1]
-        l = math.hypot(bx - ax, bz - az) or 1e-9
-        pire, ou = 0.0, -1
-        for k in range(a + 1, b):
-            d = abs((pts[k][0] - ax) * (bz - az) - (pts[k][1] - az) * (bx - ax)) / l
-            if d > pire:
-                pire, ou = d, k
+        pa, u = np.array(pts[a][:3], dtype=float), np.array(pts[b][:3], dtype=float) - np.array(pts[a][:3], dtype=float)
+        u /= max(float(np.linalg.norm(u)), 1e-9)
+        v = np.array([q[:3] for q in pts[a + 1:b]], dtype=float) - pa
+        ecarts = np.linalg.norm(v - np.outer(v @ u, u), axis=1)
+        ou = int(np.argmax(ecarts))
+        pire, ou = float(ecarts[ou]), a + 1 + ou
         if pire > tol:
             garde.add(ou)
             pile += [(a, ou), (ou, b)]
     return [pts[k] for k in sorted(garde)]
 
 
-def relever(releve: Path, osm: dict) -> list:
+def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
     station = json.loads((releve / "station.json").read_text(encoding="utf-8"))
     g = json.loads((releve / "relief.grille").read_text(encoding="utf-8"))
     nx, nz, pas, x0, z0 = int(g["nx"]), int(g["nz"]), float(g["pas"]), float(g["x0"]), float(g["z0"])
@@ -108,6 +144,7 @@ def relever(releve: Path, osm: dict) -> list:
     lat_o, lon_o = float(station["origine"]["lat"]), float(station["origine"]["lon"])
     m_lon = M_PAR_DEGRE * math.cos(math.radians(lat_o))
     bord_x, bord_z = (nx - 1) * pas / 2 - 2 * pas, (nz - 1) * pas / 2 - 2 * pas
+    metre = ReliefAuMetre(tuiles, x0, z0, int(round((nz - 1) * pas)) + 1, int(round((nx - 1) * pas)) + 1) if tuiles else None
 
     def local(la, lo):
         return (lo - lon_o) * m_lon, (lat_o - la) * M_PAR_DEGRE
@@ -134,8 +171,9 @@ def relever(releve: Path, osm: dict) -> list:
             continue
         morceaux, cran, ecart = [], {}, {}
         for v in membres:
-            tunnel = v["tags"].get("tunnel") not in (None, "no")
-            morceaux.append([[*local(q["lat"], q["lon"]), tunnel] for q in v["geometry"]])
+            tv = v["tags"]
+            ouvrage = 1 if tv.get("tunnel") not in (None, "no") or tv.get("covered") == "yes" else 2 if tv.get("bridge") not in (None, "no") else 0
+            morceaux.append([[*local(q["lat"], q["lon"]), ouvrage] for q in v["geometry"]])
             l = sum(math.dist(morceaux[-1][k][:2], morceaux[-1][k + 1][:2]) for k in range(len(morceaux[-1]) - 1))
             r = v["tags"].get("rack", "no")
             cran[r] = cran.get(r, 0.0) + l
@@ -182,36 +220,104 @@ def relever(releve: Path, osm: dict) -> list:
     trains, cles = [], set()
     for l in gardees:
         suite = l["suite"]
-        # points tous les 10 m au plus, pour porter altitude et tunnels
+        # points resserrés (2 m sur le relief au mètre, 10 m sinon), pour porter altitude et ouvrages
+        maille = 2.0 if metre else 10.0
         fin = [suite[0]]
         for q in suite[1:]:
             p = fin[-1]
-            n = max(1, int(math.ceil(math.dist(p[:2], q[:2]) / 10.0)))
-            fin += [[p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n, q[2] and p[2] if k < n else q[2]] for k in range(1, n + 1)]
+            n = max(1, int(math.ceil(math.dist(p[:2], q[:2]) / maille)))
+            fin += [[p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n, p[2] if p[2] == q[2] or k < n and q[2] == 0 else q[2] if k == n else 0]
+                    for k in range(1, n + 1)]
         if hauteur(*fin[0][:2]) > hauteur(*fin[-1][:2]):
             fin = fin[::-1]
-        d = np.concatenate([[0.0], np.cumsum([math.dist(fin[k][:2], fin[k + 1][:2]) for k in range(len(fin) - 1)])])
+        # … puis à pas égal le long de la voie : une moyenne glissante sur des points inégalement serrés fait
+        # une marche à chaque sommet du tracé
+        xz = np.array([q[:2] for q in fin], dtype=float)
+        d = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(xz, axis=0).T))])
+        du = np.linspace(0.0, d[-1], int(math.ceil(d[-1] / maille)) + 1)
+        k0 = np.clip(np.searchsorted(d, du, side="right") - 1, 0, len(fin) - 2)
+        fin = [[float(np.interp(v, d, xz[:, 0])), float(np.interp(v, d, xz[:, 1])),
+                fin[k][2] if fin[k][2] == fin[k + 1][2] else fin[k + 1][2] if v >= d[k + 1] else 0] for v, k in zip(du, k0)]
+        xz = np.array([q[:2] for q in fin], dtype=float)
+        d = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(xz, axis=0).T))])
         y = np.array([hauteur(q[0], q[1]) for q in fin])
-        sous = np.array([bool(q[2]) for q in fin])
-        tunnels, k = [], 0
-        while k < len(fin):
-            if sous[k]:
-                a = k
-                while k + 1 < len(fin) and sous[k + 1]:
-                    k += 1
-                a0, b0 = max(a - 1, 0), min(k + 1, len(fin) - 1)
-                y[a0:b0 + 1] = np.interp(d[a0:b0 + 1], [d[a0], d[b0]], [y[a0], y[b0]])
-                tunnels.append([round(float(d[a0]), 1), round(float(d[b0]), 1)])
-            k += 1
-        # lissage sur 300 m (moyenne glissante le long de la voie), deux passes
-        for _ in range(2):
-            lisse = y.copy()
+        precis = np.zeros(len(fin), bool)
+        if metre:
+            # profil en travers : la médiane de 7 points espacés de 1 m, perpendiculaires à la voie
+            sens = np.gradient(xz, axis=0)
+            sens /= np.maximum(np.hypot(sens[:, 0], sens[:, 1]), 1e-9)[:, None]
             for k in range(len(fin)):
-                a, b = np.searchsorted(d, d[k] - 150.0), np.searchsorted(d, d[k] + 150.0)
-                lisse[k] = y[a:b + 1].mean()
-            y = lisse
+                h = [metre.hauteur(xz[k, 0] - sens[k, 1] * t, xz[k, 1] + sens[k, 0] * t) for t in range(-3, 4)]
+                h = [v for v in h if v == v]
+                if len(h) >= 4:
+                    y[k], precis[k] = float(np.median(h)), True
+        marque = np.array([int(q[2]) for q in fin])
+        ouvrages, k = {1: [], 2: []}, 0
+        while k < len(fin):
+            if marque[k]:
+                a, m = k, marque[k]
+                while k + 1 < len(fin) and marque[k + 1] == m:
+                    k += 1
+                ouvrages[m].append([round(float(d[max(a - 1, 0)]), 1), round(float(d[min(k + 1, len(fin) - 1)]), 1)])
+            k += 1
+        tunnels, ponts = ouvrages[1], ouvrages[2]
+        # en tunnel et sur un pont, le relief ne donne pas la voie : pente droite d'un bout à l'autre. Au mètre, les
+        # abords sont faussés aussi (tête de tunnel, culée, ravin) : la droite part de GARDE plus loin, à l'altitude
+        # que prolonge la voie mesurée sur les 40 m d'avant. Deux ouvrages qui se suivent de près n'en font qu'un.
+        garde = 15.0 if metre else 0.0
+        portees = []
+        for d0, d1 in sorted(tunnels + ponts):
+            if portees and d0 - portees[-1][1] < 2 * garde + 30.0:
+                portees[-1][1] = max(portees[-1][1], d1)
+            else:
+                portees.append([d0, d1])
+        libre = np.ones(len(fin), bool)
+        for d0, d1 in portees:
+            libre &= (d < d0 - garde) | (d > d1 + garde)
+
+        def appui(ou: float, cote: int) -> tuple:
+            k = min(int(np.searchsorted(d, ou)), len(d) - 1)
+            pres = libre & bon & precis & ((d >= ou - 40.0) & (d <= ou) if cote < 0 else (d >= ou) & (d <= ou + 40.0))
+            if garde and pres.sum() >= 8:
+                pente, niveau = np.polyfit(d[pres] - ou, y[pres], 1)
+                return float(niveau), float(pente)
+            return float(y[k]), None
+
+        # une voie n'a pas de marche : médiane glissante de 30 m là où le relief est au mètre (un rocher, un quai,
+        # un écart du tracé n'y pèsent pas), droites des ouvrages, puis moyenne glissante en deux passes — 40 m au
+        # mètre, 300 m sur le relief à 25 m. Ce qui s'écarte de plus de 1,5 m de la voie ainsi lissée n'est pas la
+        # plateforme (galerie, passage supérieur, bâtiment de gare) : écarté, et le lissage repris.
+        brut, bon, mesure = y.copy(), np.ones(len(fin), bool), precis.copy()
+        for _ in range(5):
+            y = np.interp(d, d[bon], brut[bon])
+            precis = mesure.copy()
+            if precis.any():
+                y = np.where(precis, glissant(d, y, np.full(len(d), 15.0), np.median), y)
+            for d0, d1 in portees:
+                da, db = max(d0 - garde, 0.0), min(d1 + garde, float(d[-1]))
+                # (un ouvrage au bout de la ligne — gare couverte, tunnel coupé par le bord du relevé — n'a d'appui
+                # mesuré que d'un côté : la voie y est tenue de niveau s'il est court, dans la pente mesurée sinon)
+                (ya, pa), (yb, pb) = appui(da, -1), appui(db, +1)
+                if d0 - garde <= 0.0 < d[-1] - db and pb is not None:
+                    ya = yb - (pb * (db - da) if db - da > 200.0 else 0.0)
+                elif d1 + garde >= d[-1] and da > 0.0 and pa is not None:
+                    yb = ya + (pa * (db - da) if db - da > 200.0 else 0.0)
+                dans = (d >= da) & (d <= db)
+                y[dans] = np.interp(d[dans], [da, db], [ya, yb])
+                precis[dans] = precis[dans].any()
+            demi = np.where(precis, 20.0, 150.0)
+            for _ in range(2):
+                y = glissant(d, y, demi, np.mean)
+            rejet = bon & libre & mesure & (np.abs(brut - y) > 1.5)
+            if not rejet.any() or (bon & ~rejet).sum() < 2:
+                break
+            bon &= ~rejet
+        if y[0] > y[-1]:
+            # (le relief à 25 m s'était trompé de bout le plus bas : la voie mesurée décide)
+            fin, y, precis, d = fin[::-1], y[::-1], precis[::-1], d[-1] - d[::-1]
+            tunnels, ponts = ([[round(float(d[-1]) - b, 1), round(float(d[-1]) - a, 1)] for a, b in o[::-1]] for o in (tunnels, ponts))
         pts = [[fin[k][0], fin[k][1], float(y[k]), float(d[k])] for k in range(len(fin))]
-        gardes = simplifier(pts, 1.0)
+        gardes = simplifier(pts, 0.3 if metre else 1.0)
         arrets = []
         for (ax, az), nom in arrets_carte:
             k = int(np.argmin([(q[0] - ax) ** 2 + (q[1] - az) ** 2 for q in pts]))
@@ -227,8 +333,9 @@ def relever(releve: Path, osm: dict) -> list:
                        "longueur": round(float(d[-1]), 1), "denivelee": round(float(y[-1] - y[0]), 1),
                        "pente_maxi_pct": round(100.0 * float(np.percentile(pente, 99)), 1),
                        "trace": [[round(q[0], 2), round(q[1], 2), round(q[2], 2)] for q in gardes],
-                       "arrets": arrets, "tunnels": tunnels, "source": "OpenStreetMap, relation %d" % l["rel"],
-                       "estime": ["altitude de la voie (relief à 25 m lissé)", "rames", "horaire", "vitesse"]})
+                       "arrets": arrets, "tunnels": tunnels, "ponts": ponts, "source": "OpenStreetMap, relation %d" % l["rel"],
+                       "au_metre_pct": round(100.0 * float(precis.mean()), 1),
+                       "estime": (["altitude de la voie (relief à 25 m lissé)"] if precis.mean() < 0.9 else []) + ["rames", "horaire", "vitesse"]})
     return trains
 
 
@@ -237,6 +344,7 @@ def main() -> None:
     p.add_argument("releve")
     p.add_argument("--osm", default="", help="réponse Overpass déjà enregistrée (JSON)")
     p.add_argument("--garder-osm", default="", help="enregistre la réponse du service dans ce fichier")
+    p.add_argument("--relief-hd", default="", metavar="DOSSIER", help="dossier d'un pack haute définition : voie relevée au mètre")
     a = p.parse_args()
     releve = Path(a.releve)
     osm = None
@@ -262,7 +370,10 @@ def main() -> None:
         raise SystemExit("trains : aucun service n'a répondu")
     if a.garder_osm:
         Path(a.garder_osm).write_text(json.dumps(osm), encoding="utf-8")
-    trains = relever(releve, osm)
+    tuiles = Path(a.relief_hd) / "mnt" if a.relief_hd else None
+    if tuiles and not tuiles.is_dir():
+        raise SystemExit("--relief-hd : pas de tuiles de relief au mètre dans %s" % tuiles)
+    trains = relever(releve, osm, tuiles)
     sortie = releve / "moteur" / "trains.json"
     sortie.parent.mkdir(parents=True, exist_ok=True)
     if trains:
@@ -270,9 +381,9 @@ def main() -> None:
     else:
         sortie.unlink(missing_ok=True)
     for t in trains:
-        print("  %-36s %-6s %6.0f m  %+5.0f m  pente %4.1f %%  %d arrêts  %d tunnels  %d points" % (
+        print("  %-36s %-6s %6.0f m  %+5.0f m  pente %4.1f %%  %d arrêts  %d tunnels  %d ponts  %d points  au mètre %3.0f %%" % (
             t["cle"], t["cremaillere"] or "-", t["longueur"], t["denivelee"], t["pente_maxi_pct"], len(t["arrets"]),
-            len(t["tunnels"]), len(t["trace"])))
+            len(t["tunnels"]), len(t["ponts"]), len(t["trace"]), t["au_metre_pct"]))
     print(json.dumps({"trains": len(trains)}))
 
 
