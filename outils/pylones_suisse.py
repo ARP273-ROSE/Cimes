@@ -6,7 +6,8 @@ Le registre décrit chaque installation à câble par ses portées (segments d'u
 câble à chaque bout) et par ses pylônes (points, avec leur hauteur au-dessus du sol). Pour chaque ligne du relevé :
   — pylônes absents de la carte (position estimée) : remplacés par les appuis du registre, si ses portées couvrent
     toute la ligne ;
-  — pylônes relevés sur la carte : positions gardées, hauteurs prises au registre là où un appui correspond.
+  — pylônes relevés sur la carte : positions gardées, hauteurs prises au registre là où un appui correspond ;
+    pour un téléphérique ou un tricâble de même nombre d'appuis, les positions du registre remplacent celles de la carte.
 Les hauteurs vont dans RELEVE/geometrie_registre.json (clé de ligne → rang → hauteur), que l'import lit.
 
     pylones_suisse.py RELEVE [--ecrire]        sans --ecrire : montre seulement ce qui changerait
@@ -161,7 +162,10 @@ def main() -> None:
         # un monocâble dont le registre ne donne que de très longues portées : seuls ses grands pylônes y sont
         monocable = ligne["famille"] not in ("telepherique", "trois_s")
         complet = couverture >= 0.9 and not (monocable and longueur / (len(en_ligne) + 1) > 350.0)
-        if estimee and complet:
+        # téléphériques et tricâbles : même nombre d'appuis au registre que sur la carte → positions du registre
+        # (levé officiel ; la carte place parfois ces grands pylônes à plusieurs dizaines de mètres)
+        memes = not monocable and len(en_ligne) == avant and avant > 0
+        if (estimee or memes) and complet:
             modele = ligne["pylones"][0] if ligne["pylones"] else {"montee": [[8, "S"]], "descente": [[6, "S"]]}
             ligne["pylones"] = [dict(modele, d=round(a[0], 2)) for a in en_ligne]
             ligne["estime"] = [e for e in ligne["estime"] if e != "position des pylônes"]
