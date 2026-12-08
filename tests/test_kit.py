@@ -44,7 +44,9 @@ def test_kit_json_complet():
 
 
 def test_standard_du_kit():
-    assert KIT["release_unique"] is True
+    # (écart voulu au standard : les packs haute définition et les stations vivent dans d'autres publications du même
+    # dépôt, que « release_unique » supprimerait à chaque version)
+    assert KIT["release_unique"] is False
     assert "signature_maj.py" in KIT["modules"]
     # application destinée à des tiers : le nom de la machine n'est jamais transmis
     assert KIT["rapports"] == {"poste": "installation"}

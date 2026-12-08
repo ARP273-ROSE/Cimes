@@ -1,18 +1,27 @@
-name: Binaires (Windows, macOS, Linux)
+name: Fabrication (bibliothèques, jeu exporté, publication)
 
-# Compile, pour chaque système, les deux bibliothèques que le moteur 3D charge : la liaison Rust
-# (cimes_godot) et le module C++ repris (perce_neige). Chaque liaison est essayée sur son système :
-# Godot sans écran ouvre la station de démonstration signée par elle. Le tout est rassemblé dans
-# l'artefact « cimes-binaires », à déposer dans moteur/bin/.
+# Fabrique tout ce que le lanceur embarque, puis appelle la publication du kit (release.yml) :
+#   1. par système, la liaison Rust (cimes_godot), l'outil en ligne de commande (cimes) et le module C++ repris
+#      (perce_neige) ; chaque liaison est essayée sur son système, chargée par Godot sans écran ;
+#   2. sous Linux, le jeu exporté pour Windows et Linux (Godot exporte pour les deux depuis la même machine), essayé
+#      sur la station de démonstration ; les stations publiées (préversion « stations ») sont jointes ;
+#   3. l'artefact « cimes-binaires » (windows/, linux-x86_64/, stations/) que release.yml range dans chaque paquet
+#      (kit.json « copies »), puis la publication : installeur, archives, mise à jour signée.
 #
-# À LA DEMANDE SEULEMENT (onglet Actions, « Run workflow ») : sur un dépôt privé une minute
-# Windows compte double et une minute macOS dix fois, et le module C++ se compile deux fois par
-# système (essai et publication).
+# Se lance en poussant une étiquette de version « vX.Y.Z » (pas les préversions « -essai.N »), ou à la main
+# (onglet Actions) : là, « essai » construit et vérifie tout sans rien publier.
+# macOS et Linux ARM64 : pas encore (kit.json « systemes_unix » les écarte de la publication).
 on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
     inputs:
-      module_cpp:
-        description: "Compiler aussi le module C++ (long, surtout sur macOS)"
+      version:
+        description: "Version à construire (sans le v) ; vide : celle du fichier VERSION"
+        required: false
+      essai:
+        description: "ESSAI : tout construire et vérifier sans rien publier"
         type: boolean
         default: true
 
@@ -28,36 +37,29 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, systeme: linux }
-          - { os: windows-latest, systeme: windows }
-          - { os: macos-latest, systeme: macos }
+          - { os: ubuntu-latest, systeme: linux, dossier: linux-x86_64 }
+          - { os: windows-latest, systeme: windows, dossier: windows }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Compiler la liaison Rust
+      - name: Compiler la liaison Rust et l'outil
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p banc_coeur/bin
+          mkdir -p banc_coeur/bin sortie/bin
+          cargo build --release --locked -p cimes-godot -p cimes-outils
           case "${{ matrix.systeme }}" in
             linux)
-              cargo build --release --locked -p cimes-godot
-              cp target/release/libcimes_godot.so banc_coeur/bin/libcimes_godot.linux.x86_64.so ;;
+              cp target/release/libcimes_godot.so banc_coeur/bin/libcimes_godot.linux.x86_64.so
+              cp target/release/cimes sortie/bin/cimes ;;
             windows)
-              cargo build --release --locked -p cimes-godot
-              cp target/release/cimes_godot.dll banc_coeur/bin/cimes_godot.windows.x86_64.dll ;;
-            macos)
-              rustup target add aarch64-apple-darwin x86_64-apple-darwin
-              cargo build --release --locked -p cimes-godot --target aarch64-apple-darwin
-              cargo build --release --locked -p cimes-godot --target x86_64-apple-darwin
-              lipo -create -output banc_coeur/bin/libcimes_godot.macos.universal.dylib \
-                target/aarch64-apple-darwin/release/libcimes_godot.dylib \
-                target/x86_64-apple-darwin/release/libcimes_godot.dylib
-              lipo -info banc_coeur/bin/libcimes_godot.macos.universal.dylib ;;
+              cp target/release/cimes_godot.dll banc_coeur/bin/cimes_godot.windows.x86_64.dll
+              cp target/release/cimes.exe sortie/bin/cimes.exe ;;
           esac
-          ls -l banc_coeur/bin
+          cp banc_coeur/bin/*cimes_godot* sortie/
+          ls -lR sortie
       - name: Godot sans écran
         shell: bash
         run: |
@@ -71,9 +73,6 @@ jobs:
             windows)
               curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_win64.exe.zip" && unzip -q g.zip
               echo "GODOT=$PWD/Godot_v${GODOT_VERSION}_win64_console.exe" >> "$GITHUB_ENV" ;;
-            macos)
-              curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_macos.universal.zip" && unzip -q g.zip
-              echo "GODOT=$PWD/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV" ;;
           esac
       # La liaison chargée par Godot ouvre la station de démonstration (signature, empreintes,
       # décodage) : la preuve qu'elle marche sur ce système, pas seulement qu'elle compile.
@@ -88,21 +87,28 @@ jobs:
           grep "CIMES_BANC" sortie.txt | tail -1 | grep -q '"erreur":""' || exit 1
           grep "CIMES_BANC" sortie.txt | tail -1 | grep -q '"signe":true' || exit 1
           exit $code
+      - name: Essai de l'outil
+        shell: bash
+        run: |
+          set -euo pipefail
+          CLE=$(python3 -c "import json;print(json.load(open('cles_paquets.json',encoding='utf-8'))['cles'][0]['base64'])" 2>/dev/null \
+            || python -c "import json;print(json.load(open('cles_paquets.json',encoding='utf-8'))['cles'][0]['base64'])")
+          sortie/bin/cimes* paquet verifier --cle-publique "$CLE" stations/demo.cimes > verdict.txt 2>&1 || { cat verdict.txt; exit 1; }
+          head -c 400 verdict.txt
+          grep -q '"ok": *true' verdict.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: liaison-${{ matrix.systeme }}
-          path: banc_coeur/bin/*cimes_godot*
+          name: liaison-${{ matrix.dossier }}
+          path: sortie/
           retention-days: 7
 
   module-cpp:
-    if: ${{ inputs.module_cpp }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest, systeme: linux, arch: x86_64 }
           - { os: windows-latest, systeme: windows, arch: x86_64 }
-          - { os: macos-latest, systeme: macos, arch: universal }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -122,6 +128,7 @@ jobs:
         with:
           path: moteur_cpp/godot-cpp/bin
           key: godot-cpp-4.5-${{ matrix.systeme }}-${{ matrix.arch }}-v1
+      # (la bibliothèque « publication » est celle qu'un jeu exporté charge ; celle d'essai sert à l'éditeur)
       - name: Compiler (essai et publication)
         shell: bash
         working-directory: moteur_cpp
@@ -134,21 +141,120 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: module-${{ matrix.systeme }}
-          path: moteur_cpp/bin_local/libperce_neige*
+          path: |
+            moteur_cpp/bin_local/libperce_neige*.so
+            moteur_cpp/bin_local/libperce_neige*.dll
           retention-days: 7
 
-  rassembler:
+  exporter:
     needs: [liaison, module-cpp]
-    if: ${{ !cancelled() && needs.liaison.result == 'success' }}
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          V="${{ inputs.version }}"
+          if [ -z "$V" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then V="${GITHUB_REF_NAME#v}"; fi
+          [ -n "$V" ] || V=$(tr -d ' \r\n' < VERSION)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Version : $V"
       - uses: actions/download-artifact@v4
         with:
-          path: bin
-          merge-multiple: true
-      - run: ls -l bin && sha256sum bin/* > bin/SHA256SUMS && cat bin/SHA256SUMS
+          path: recu
+      - name: Bibliothèques dans le projet
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -lR recu
+          cp recu/liaison-*/*cimes_godot* moteur/bin/
+          cp recu/module-*/libperce_neige* moteur/bin/
+          ls -l moteur/bin
+      - name: Godot et ses modèles d'export
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" && unzip -q g.zip
+          echo "GODOT=$PWD/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+          curl -sSfL -o modeles.tpz "$base/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          dossier="$HOME/.local/share/godot/export_templates/${GODOT_VERSION%-stable}.stable"
+          mkdir -p "$dossier"
+          unzip -q -j modeles.tpz 'templates/version.txt' 'templates/linux_*x86_64' 'templates/windows_*x86_64*' -d "$dossier"
+          rm modeles.tpz
+          ls -l "$dossier"
+      - name: Exporter le jeu (Linux, Windows)
+        shell: bash
+        run: |
+          set -uo pipefail
+          "$GODOT" --headless --path moteur --import > import.txt 2>&1 || true
+          "$GODOT" --headless --path moteur --import > import.txt 2>&1 || true
+          tail -5 import.txt
+          mkdir -p sortie/linux-x86_64/moteur_exporte sortie/windows/moteur_exporte
+          "$GODOT" --headless --path moteur --export-release "Linux x86_64" "$PWD/sortie/linux-x86_64/moteur_exporte/cimes_3d.x86_64" > export_linux.txt 2>&1 || true
+          "$GODOT" --headless --path moteur --export-release "Windows x86_64" "$PWD/sortie/windows/moteur_exporte/cimes_3d.exe" > export_windows.txt 2>&1 || true
+          grep -hE "ERROR" export_linux.txt export_windows.txt | sort | uniq -c | head -30 || true
+          ls -l sortie/*/moteur_exporte
+          test -s sortie/linux-x86_64/moteur_exporte/cimes_3d.x86_64 || { tail -40 export_linux.txt; exit 1; }
+          test -s sortie/windows/moteur_exporte/cimes_3d.exe || { tail -40 export_windows.txt; exit 1; }
+          # les bibliothèques doivent être à côté de chaque exécutable (Godot les y copie)
+          for f in libcimes_godot.linux.x86_64.so libperce_neige.linux.template_release.x86_64.so; do
+            test -s "sortie/linux-x86_64/moteur_exporte/$f" || { echo "::error::$f absente de l'export Linux"; exit 1; }
+          done
+          for f in cimes_godot.windows.x86_64.dll libperce_neige.windows.template_release.x86_64.dll; do
+            test -s "sortie/windows/moteur_exporte/$f" || { echo "::error::$f absente de l'export Windows"; exit 1; }
+          done
+          chmod +x sortie/linux-x86_64/moteur_exporte/cimes_3d.x86_64
+      - name: Outil et stations
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p sortie/linux-x86_64/bin sortie/windows/bin sortie/stations
+          cp recu/liaison-linux-x86_64/bin/cimes sortie/linux-x86_64/bin/cimes
+          cp recu/liaison-windows/bin/cimes.exe sortie/windows/bin/cimes.exe
+          chmod +x sortie/linux-x86_64/bin/cimes
+          CLE=$(python3 -c "import json;print(json.load(open('cles_paquets.json',encoding='utf-8'))['cles'][0]['base64'])")
+          # stations publiées à part (préversion « stations ») : chacune est vérifiée avant d'être jointe
+          gh release download stations -R "$GITHUB_REPOSITORY" -p '*.cimes' -D sortie/stations || echo "pas de préversion « stations » : seule la démonstration sera livrée"
+          for s in sortie/stations/*.cimes; do
+            [ -f "$s" ] || continue
+            sortie/linux-x86_64/bin/cimes paquet verifier --cle-publique "$CLE" "$s" > verdict.txt 2>&1 || { head -c 400 verdict.txt; echo "::error::$s refusée"; exit 1; }
+            grep -q '"ok": *true' verdict.txt || { head -c 400 verdict.txt; echo "::error::$s refusée"; exit 1; }
+            echo "station jointe : $(basename "$s")"
+          done
+          du -sh sortie/*
+      # Le jeu exporté ouvre la station de démonstration : bibliothèques chargées, porte passée.
+      - name: Essai du jeu exporté (Linux)
+        shell: bash
+        run: |
+          set -uo pipefail
+          timeout 240 sortie/linux-x86_64/moteur_exporte/cimes_3d.x86_64 --headless --quit-after 600 -- \
+            "--station=$PWD/stations/demo.cimes" --depart=domaine > jeu.txt 2>&1
+          grep "CIMES_PORTE" jeu.txt || { tail -60 jeu.txt; exit 1; }
+          grep "CIMES_PORTE" jeu.txt | tail -1 | grep -q '"ok":true' || exit 1
+          grep "CIMES_PORTE" jeu.txt | tail -1 | grep -q '"signe":true' || exit 1
+          if grep -q "SCRIPT ERROR" jeu.txt; then grep -A3 "SCRIPT ERROR" jeu.txt | head -30; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: cimes-binaires
-          path: bin/
+          path: sortie/
           retention-days: 30
+
+  publier:
+    needs: exporter
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      version: ${{ needs.exporter.outputs.version }}
+      essai: ${{ github.event_name == 'workflow_dispatch' && inputs.essai == true }}
+    secrets: inherit

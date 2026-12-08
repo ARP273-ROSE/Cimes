@@ -1,5 +1,24 @@
 # Journal de Cimes
 
+## 0.2.0 — première version publiée (08/12/2026)
+
+Première version distribuée avec le lanceur et la mise à jour automatique signée (Windows, Linux x86_64).
+
+- **Chaîne de fabrication complète** (`.github/workflows/binaires.yml`) : liaison Rust, outil `cimes` et module C++
+  compilés par système, jeu exporté pour Windows et Linux depuis une seule machine et essayé sur la station de
+  démonstration, stations publiées jointes après vérification de leur signature, puis publication du kit
+  (installeur, archives, manifeste de mise à jour signé). macOS et Linux ARM64 : pas encore.
+- **Stations** : Tignes – Val d'Isère, Les 3 Vallées, Les Portes du Soleil, Vallée de Chamonix, Zermatt – Cervinia
+  (relevés légers hors Tignes), démonstration. Packs haute définition à part.
+- **Trains** : voie à crémaillère dessinée pièce par pièce (deux lames dentées, dents visibles de près), ligne de
+  contact, rame articulée, quais ; horaire fixe, croisements sur évitement ; on monte à pied et on est emporté.
+- **Édifices remarquables** décrits par pièces simples (annexe `edifices.json`) : un hôtel-observatoire de sommet.
+- **Départ sur le domaine** : écran d'attente pendant la préparation, accélérée derrière lui.
+- **Page web** : une page par station, page d'accueil qui les liste.
+- **Sécurité** : annexes de station lues contre des bornes strictes ; voir `docs/SECURITE.md`.
+
+Non vérifié sur un écran avec carte graphique au moment de la publication : rendu des trains et des édifices.
+
 ## 0.1.0 — socle (04/12/2026, non publiée)
 
 Première pose du projet : un moteur commun, une station par paquet.

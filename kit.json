@@ -68,7 +68,7 @@
   ],
   "journal_technique": "JOURNAL.md",
   "langue_principale": "fr",
-  "release_unique": true,
+  "release_unique": false,
   "rapports": {
     "poste": "installation"
   },
@@ -129,6 +129,16 @@
       "motifs": [
         "demo.cimes"
       ]
+    },
+    {
+      "de": "binaires/stations",
+      "vers": "stations",
+      "motifs": [
+        "*.cimes"
+      ]
     }
+  ],
+  "systemes_unix": [
+    "linux-x86_64"
   ]
 }
