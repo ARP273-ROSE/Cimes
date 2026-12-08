@@ -1,0 +1,99 @@
+"""Décors haute définition du lanceur : catalogue filtré, archive contrôlée, empreinte exigée (sans réseau)."""
+import hashlib
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from cimes_lanceur import coeur, packs
+
+
+def _archive(chemin: Path, membres: dict) -> dict:
+    with zipfile.ZipFile(chemin, "w") as z:
+        for nom, contenu in membres.items():
+            z.writestr(nom, contenu)
+    brut = chemin.read_bytes()
+    return {"url": "https://github.com/x/y/releases/download/packs-hd/z.zip", "taille": len(brut),
+            "sha256": hashlib.sha256(brut).hexdigest()}
+
+
+def _poser_partiel(donnees: Path, ident: str, archive: Path):
+    """Le téléchargement est déjà complet sur le disque : installer() ne touche pas au réseau."""
+    cible = packs.dossier(donnees, ident)
+    cible.parent.mkdir(parents=True, exist_ok=True)
+    cible.with_name(ident + ".zip.part").write_bytes(archive.read_bytes())
+
+
+def test_catalogue_ne_garde_que_les_decors_surs():
+    bon = {"name": "cimes-pack-hd-ma-station.zip", "size": 1000, "digest": "sha256:" + "a" * 64,
+           "browser_download_url": "https://github.com/x/y/releases/download/packs-hd/cimes-pack-hd-ma-station.zip"}
+    doc = {"assets": [bon,
+                      dict(bon, name="cimes-pack-hd-sans-empreinte.zip", digest=None),
+                      dict(bon, name="cimes-pack-hd-ailleurs.zip", browser_download_url="https://exemple.org/a.zip"),
+                      dict(bon, name="cimes-pack-hd-en-clair.zip", browser_download_url="http://github.com/a.zip"),
+                      dict(bon, name="cimes-pack-hd-../fuite.zip"),
+                      dict(bon, name="cimes-pack-hd-enorme.zip", size=packs.TAILLE_MAX + 1),
+                      dict(bon, name="autre-chose.zip")]}
+    assert list(packs.lire_catalogue(doc)) == ["ma-station"]
+
+
+def test_installation_puis_suppression(tmp_path):
+    entree = _archive(tmp_path / "a.zip", {"pack_hd/ma-station/relief.pnhd": b"r" * 100, "pack_hd/ma-station/ortho.pnhd": b"o",
+                                           "pack_hd/ma-station/pack_hd.cimes": b"bordereau"})
+    _poser_partiel(tmp_path / "d", "ma-station", tmp_path / "a.zip")
+    phases = []
+    packs.installer(tmp_path / "d", "ma-station", entree, lambda f, t, p: phases.append(p))
+    assert packs.installe(tmp_path / "d", "ma-station")
+    assert sorted(p.name for p in packs.dossier(tmp_path / "d", "ma-station").iterdir()) == ["ortho.pnhd", "pack_hd.cimes", "relief.pnhd"]
+    assert phases == ["verification", "pose"]
+    assert packs.taille_installee(tmp_path / "d") == 110
+    assert not list(packs.racine_packs(tmp_path / "d").glob("*.part"))
+    packs.supprimer(tmp_path / "d", "ma-station")
+    assert not packs.installe(tmp_path / "d", "ma-station")
+
+
+def test_archive_a_plat_acceptee(tmp_path):
+    entree = _archive(tmp_path / "a.zip", {"pack_hd/relief.pnhd": b"r", "pack_hd/pack_hd.cimes": b"b"})
+    _poser_partiel(tmp_path / "d", "ma-station", tmp_path / "a.zip")
+    packs.installer(tmp_path / "d", "ma-station", entree)
+    assert packs.installe(tmp_path / "d", "ma-station")
+
+
+@pytest.mark.parametrize("membres", [
+    {"pack_hd/ma-station/relief.pnhd": b"r", "pack_hd/ma-station/pack_hd.cimes": b"b", "pack_hd/ma-station/../../fuite.txt": b"x"},
+    {"pack_hd/ma-station/relief.pnhd": b"r", "pack_hd/ma-station/pack_hd.cimes": b"b", "pack_hd/ma-station/outil.exe": b"x"},
+    {"pack_hd/autre-station/relief.pnhd": b"r", "pack_hd/autre-station/pack_hd.cimes": b"b"},
+    {"relief.pnhd": b"r", "pack_hd.cimes": b"b"},
+    {"pack_hd/ma-station/ortho.pnhd": b"o"},
+])
+def test_archive_inattendue_refusee(tmp_path, membres):
+    entree = _archive(tmp_path / "a.zip", membres)
+    _poser_partiel(tmp_path / "d", "ma-station", tmp_path / "a.zip")
+    with pytest.raises(ValueError):
+        packs.installer(tmp_path / "d", "ma-station", entree)
+    assert not packs.installe(tmp_path / "d", "ma-station")
+    assert not (tmp_path / "fuite.txt").exists() and not (tmp_path / "d" / "fuite.txt").exists()
+    assert [p.name for p in packs.racine_packs(tmp_path / "d").iterdir()] == []
+
+
+def test_empreinte_fausse_refusee(tmp_path):
+    entree = _archive(tmp_path / "a.zip", {"pack_hd/ma-station/relief.pnhd": b"r", "pack_hd/ma-station/pack_hd.cimes": b"b"})
+    _poser_partiel(tmp_path / "d", "ma-station", tmp_path / "a.zip")
+    with pytest.raises(ValueError):
+        packs.installer(tmp_path / "d", "ma-station", dict(entree, sha256="0" * 64))
+    assert not packs.installe(tmp_path / "d", "ma-station")
+
+
+def test_identifiant_et_adresse_refuses(tmp_path):
+    with pytest.raises(ValueError):
+        packs.dossier(tmp_path, "../ailleurs")
+    assert not packs.installe(tmp_path, "../ailleurs")
+    with pytest.raises(ValueError):
+        packs._ouvrir("https://exemple.org/decor.zip")
+
+
+def test_le_moteur_recoit_le_dossier_des_decors(tmp_path, monkeypatch):
+    monkeypatch.setattr(coeur, "trouver_moteur", lambda: ["moteur"])
+    assert not any(a.startswith("--pack-hd=") for a in coeur.commande_moteur(tmp_path / "s.cimes", "fr", packs=tmp_path / "absent"))
+    (tmp_path / "packs_hd").mkdir()
+    assert f"--pack-hd={(tmp_path / 'packs_hd').resolve()}" in coeur.commande_moteur(tmp_path / "s.cimes", "fr", packs=tmp_path / "packs_hd")

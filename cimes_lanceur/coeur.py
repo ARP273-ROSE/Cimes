@@ -159,7 +159,8 @@ def lister(dossiers: list[Path]) -> list[Path]:
     return list(vus.values())
 
 
-def commande_moteur(station: Path, langue: str, developpement: bool = False) -> list[str] | None:
+def commande_moteur(station: Path, langue: str, developpement: bool = False,
+                    packs: Path | None = None) -> list[str] | None:
     """Ligne de commande complète du moteur pour cette station (None si le moteur manque)."""
     moteur = trouver_moteur()
     if moteur is None:
@@ -167,4 +168,7 @@ def commande_moteur(station: Path, langue: str, developpement: bool = False) -> 
     arguments = ["--", f"--station={Path(station).resolve()}", f"--langue={langue}", "--depart=domaine"]
     if developpement:
         arguments.append("--dev")
+    if packs is not None and Path(packs).is_dir():
+        # décors haute définition : le moteur y cherche le dossier au nom de la station
+        arguments.append(f"--pack-hd={Path(packs).resolve()}")
     return [*moteur, *arguments]

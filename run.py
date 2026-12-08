@@ -178,6 +178,7 @@ def main() -> int:
         win.show()
         QtCore.QTimer.singleShot(400, lambda: _demander_accord(win))
         QtCore.QTimer.singleShot(2500, win._check_update)
+        QtCore.QTimer.singleShot(1200, win.charger_catalogue)
         return app.exec()
     except Exception as exc:  # noqa: BLE001
         _rapport_crash(exc)

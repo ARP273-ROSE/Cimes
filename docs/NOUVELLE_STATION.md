@@ -179,3 +179,19 @@ montée, câble) et traite les pylônes ainsi :
 
 Une longueur de fiche à plus de 20 % de celle du relevé est signalée « douteuse » (tracé de la carte coupé, ou
 autre appareil du même nom). La copie n'est que lue ; les fichiers de fiches restent hors du dépôt.
+
+## Pylônes réels (nombre, position, hauteur)
+
+Dans l'ordre de confiance :
+
+1. **Suisse** — `python outils/pylones_suisse.py RELEVE --ecrire` : registre fédéral des obstacles à la navigation
+   aérienne (geo.admin.ch). Il donne les appuis de chaque installation à câble et leur hauteur ; les hauteurs vont
+   dans `RELEVE/geometrie_registre.json`, que l'import lit. Un monocâble dont le registre ne connaît que les grands
+   pylônes garde ses positions de la carte.
+2. **Carte** (OpenStreetMap) : pylônes relevés un par un, sans hauteur.
+3. **Fiche de la remontée** (`outils/fiches_remontees.py`) : nombre de pylônes, répartis sur le profil.
+4. **À défaut**, estimation, marquée comme telle dans le champ `estime` : pas régulier pour les monocâbles ;
+   grandes portées pour les téléphériques et tricâbles (`outils/portees.py` : un pylône seulement là où le terrain
+   l'impose, aucun au-dessus d'un vallon ou d'un glacier creux).
+
+Refaire ensuite le paquet (`cimes importer …`).

@@ -14,7 +14,7 @@ from pathlib import Path
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
-from . import __version__, coeur
+from . import __version__, coeur, packs
 from .i18n import LANGUES, definir_langue, langue, tr
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -33,6 +33,8 @@ class Fenetre(QtWidgets.QMainWindow):
     _verifiee = QtCore.pyqtSignal(int, object)        # (numéro de passe, coeur.Station)
     _machine = QtCore.pyqtSignal(object)              # dict du relevé
     _maj_signal = QtCore.pyqtSignal(object, bool)
+    _catalogue_signal = QtCore.pyqtSignal(object)     # décors proposés en ligne
+    _decor_fini = QtCore.pyqtSignal(str, str)         # (station, code d'erreur ou « »)
 
     def __init__(self, donnees: Path):
         super().__init__()
@@ -51,6 +53,8 @@ class Fenetre(QtWidgets.QMainWindow):
         logo = RACINE / "logo_256.png"
         if logo.exists():
             self.setWindowIcon(QtGui.QIcon(str(logo)))
+        self._catalogue: dict = {}
+        self._decor: dict = {}              # téléchargement en cours : station, fait, total, phase, arret
         self.resize(1040, 660)
         self.setMinimumSize(860, 560)
         self._construire()
@@ -58,6 +62,11 @@ class Fenetre(QtWidgets.QMainWindow):
         self._verifiee.connect(self._recevoir_station)
         self._machine.connect(self._recevoir_machine)
         self._maj_signal.connect(self._update_result)
+        self._catalogue_signal.connect(self._recevoir_catalogue)
+        self._decor_fini.connect(self._decor_termine)
+        self._minuteur_decor = QtCore.QTimer(self)
+        self._minuteur_decor.setInterval(400)
+        self._minuteur_decor.timeout.connect(self._afficher_decor)
         self.actualiser()
         self._fil(lambda: self._emettre(self._machine, coeur.profil_machine()), "cimes-machine")
 
@@ -145,6 +154,21 @@ class Fenetre(QtWidgets.QMainWindow):
         self.details.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.details.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         fiche.addWidget(self.details, 1)
+        ligne_decor = QtWidgets.QHBoxLayout()
+        self.etat_decor = QtWidgets.QLabel()
+        self.etat_decor.setObjectName("secondaire")
+        self.etat_decor.setWordWrap(True)
+        ligne_decor.addWidget(self.etat_decor, 1)
+        self.btn_decor = QtWidgets.QPushButton()
+        self.btn_decor.clicked.connect(self._action_decor)
+        self.btn_decor.setMinimumWidth(210)
+        ligne_decor.addWidget(self.btn_decor)
+        fiche.addLayout(ligne_decor)
+        self.barre_decor = QtWidgets.QProgressBar()
+        self.barre_decor.setTextVisible(False)
+        self.barre_decor.setFixedHeight(6)
+        self.barre_decor.hide()
+        fiche.addWidget(self.barre_decor)
         droite.addWidget(carte, 1)
 
         carte_machine = QtWidgets.QFrame()
@@ -293,6 +317,7 @@ class Fenetre(QtWidgets.QMainWindow):
 
     def _afficher_fiche(self):
         s = self.station_choisie()
+        self._afficher_decor()
         self.btn_lancer.setEnabled(bool(s and s.ok and self._moteur is None))
         if s is None:
             self.nom.setText("")
@@ -398,11 +423,114 @@ class Fenetre(QtWidgets.QMainWindow):
     def _ouvrir_dossier(self):
         QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(self.dossier_stations)))
 
+    # ------------------------------------------------------------------ décors haute définition
+    @staticmethod
+    def _go(octets: int) -> str:
+        return ("%.1f" % (octets / 1e9)).replace(".", "," if langue() == "fr" else ".")
+
+    def charger_catalogue(self):
+        """Demande en ligne la liste des décors proposés (appelé par run.py une fois la fenêtre montrée)."""
+        self._fil(lambda: self._emettre(self._catalogue_signal, packs.catalogue()), "cimes-catalogue")
+
+    def _recevoir_catalogue(self, catalogue: dict):
+        self._catalogue = catalogue or {}
+        self._afficher_decor()
+
+    def _afficher_decor(self):
+        """État du décor haute définition de la station choisie : absent, proposé, en cours, installé."""
+        s = self.station_choisie()
+        ident = s.identifiant if s is not None and s.ok else ""
+        en_cours = self._decor.get("station", "")
+        self.barre_decor.setVisible(bool(en_cours) and en_cours == ident)
+        if not ident:
+            self.etat_decor.setText("")
+            self.btn_decor.hide()
+            return
+        self.btn_decor.show()
+        self.btn_decor.setEnabled(True)
+        if en_cours == ident:
+            d = self._decor
+            phase = d.get("phase", "telechargement")
+            if phase == "telechargement":
+                total = max(int(d.get("total", 0)), 1)
+                self.barre_decor.setRange(0, 1000)
+                self.barre_decor.setValue(int(1000 * d.get("fait", 0) / total))
+                self.etat_decor.setText(tr("decor.telechargement", pourcent=int(100 * d.get("fait", 0) / total),
+                                           fait=self._go(d.get("fait", 0)), total=self._go(total)))
+            else:
+                self.barre_decor.setRange(0, 0)
+                self.etat_decor.setText(tr("decor.verification" if phase == "verification" else "decor.pose"))
+            self.btn_decor.setText(tr("decor.annuler"))
+            self.btn_decor.setEnabled(phase == "telechargement")
+        elif packs.installe(self.donnees, ident):
+            self.etat_decor.setText(tr("decor.installe", taille=self._go(packs.taille_installee(self.donnees, ident))))
+            self.btn_decor.setText(tr("decor.supprimer"))
+            self.btn_decor.setEnabled(self._moteur is None)
+        elif ident in self._catalogue:
+            self.etat_decor.setText(tr("decor.propose", taille=self._go(self._catalogue[ident]["taille"])))
+            self.btn_decor.setText(tr("decor.telecharger"))
+            self.btn_decor.setEnabled(not en_cours)
+        else:
+            self.etat_decor.setText(tr("decor.aucun"))
+            self.btn_decor.hide()
+
+    def _action_decor(self):
+        s = self.station_choisie()
+        if s is None or not s.ok:
+            return
+        ident = s.identifiant
+        if self._decor.get("station") == ident:
+            self._decor["arret"] = True                       # annuler : le fichier partiel reste pour la reprise
+            return
+        if packs.installe(self.donnees, ident):
+            if QtWidgets.QMessageBox.question(self, tr("app.nom"), tr("decor.confirmer_suppression",
+                                                                      nom=s.nom_affiche(langue()))) \
+                    == QtWidgets.QMessageBox.StandardButton.Yes:
+                packs.supprimer(self.donnees, ident)
+            self._afficher_decor()
+            return
+        entree = self._catalogue.get(ident)
+        if entree is None or self._decor:
+            return
+        etat = {"station": ident, "fait": 0, "total": entree["taille"], "phase": "telechargement", "arret": False}
+        self._decor = etat
+
+        def progres(fait, total, phase):
+            etat["fait"], etat["total"], etat["phase"] = fait, total, phase
+
+        def travail():
+            code = ""
+            try:
+                packs.installer(self.donnees, ident, entree, progres, lambda: etat["arret"] or getattr(self, "_fermee", False))
+            except packs.Arret:
+                code = "arret"
+            except OSError as e:
+                code = "place" if str(e) == "place" else "reseau"
+            except ValueError:
+                code = "empreinte"
+            except Exception:                                 # noqa: BLE001 — une panne ne doit jamais fermer le lanceur
+                code = "reseau"
+            self._emettre(self._decor_fini, ident, code)
+
+        self._minuteur_decor.start()
+        self._fil(travail, "cimes-decor")
+        self._afficher_decor()
+
+    def _decor_termine(self, ident: str, code: str):
+        self._minuteur_decor.stop()
+        self._decor = {}
+        self._afficher_decor()
+        if code and code != "arret":
+            QtWidgets.QMessageBox.warning(self, tr("app.nom"), tr("decor.erreur." + code))
+        elif not code:
+            self.statusBar().showMessage(tr("decor.pret"), 8000)
+
     def lancer(self):
         s = self.station_choisie()
         if s is None or not s.ok or self._moteur is not None:
             return
-        commande = coeur.commande_moteur(s.chemin, langue(), developpement=self.developpement and not s.signe)
+        commande = coeur.commande_moteur(s.chemin, langue(), developpement=self.developpement and not s.signe,
+                                         packs=packs.racine_packs(self.donnees))
         if commande is None:
             QtWidgets.QMessageBox.warning(self, "Cimes", tr("erreur.moteur_absent"))
             return

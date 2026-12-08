@@ -151,9 +151,44 @@ Type: filesandordirs; Name: "{app}\app\__pycache__"
 Type: files; Name: "{app}\app\*.log*"
 
 [Code]
-// La base de donnees vit hors du dossier d'installation. On previent tout de
-// meme l'utilisateur de ce qui est conserve, pour qu'il ne croie pas avoir
-// tout perdu, ni au contraire penser que tout a disparu.
+// Les donnees de l'utilisateur vivent hors du dossier d'installation
+// ({localappdata}\<AppName>) : reglages, bases, fichiers telecharges (decors
+// haute definition de plusieurs Go...). La desinstallation demande s'il faut
+// les effacer aussi ; par defaut NON (bouton par defaut, et toujours NON en
+// desinstallation silencieuse) : on ne perd jamais des donnees par megarde.
+// Le nom de l'application n'apparait pas dans ces messages, et c'est
+// volontaire : une apostrophe dans le nom (« Machine d'Anticythere »)
+// terminerait la chaine Pascal et le script ne compilerait plus.
+var
+  EffacerDonnees: Boolean;
+
+function InitializeUninstall(): Boolean;
+var
+  DataDir, Question: String;
+begin
+  Result := True;
+  EffacerDonnees := False;
+  DataDir := ExpandConstant('{localappdata}\{#AppName}');
+  if DirExists(DataDir) and not UninstallSilent then
+  begin
+    if ActiveLanguage = 'french' then
+      Question := 'Effacer aussi vos donnees ?' + #13#10 + #13#10 +
+                  'Reglages, fichiers ajoutes et contenus telecharges ' +
+                  '(par exemple les decors haute definition, qui pesent ' +
+                  'plusieurs Go) sont ranges dans :' + #13#10 + DataDir + #13#10 + #13#10 +
+                  'Non : ils sont conserves et vous les retrouverez en reinstallant.' + #13#10 +
+                  'Oui : ils sont effaces definitivement.'
+    else
+      Question := 'Also erase your data?' + #13#10 + #13#10 +
+                  'Settings, added files and downloaded content (for example ' +
+                  'high-definition scenery, several GB) are stored in:' + #13#10 +
+                  DataDir + #13#10 + #13#10 +
+                  'No: they are kept and you will find them again after reinstalling.' + #13#10 +
+                  'Yes: they are erased for good.';
+    EffacerDonnees := MsgBox(Question, mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   DataDir: String;
@@ -161,10 +196,9 @@ begin
   if CurUninstallStep = usPostUninstall then
   begin
     DataDir := ExpandConstant('{localappdata}\{#AppName}');
-    if DirExists(DataDir) then
-      // Le nom de l'application n'apparait pas dans ce message, et c'est
-      // volontaire : une apostrophe dans le nom (« Machine d'Anticythere »)
-      // terminerait la chaine Pascal et le script ne compilerait plus.
+    if EffacerDonnees then
+      DelTree(DataDir, True, True, True)
+    else if DirExists(DataDir) and not UninstallSilent then
       if ActiveLanguage = 'french' then
         MsgBox('La desinstallation est terminee.' + #13#10 + #13#10 +
                'Vos donnees ont ete conservees dans :' + #13#10 + DataDir + #13#10 + #13#10 +

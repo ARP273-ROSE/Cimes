@@ -29,6 +29,9 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import portees  # noqa: E402 — voisin de ce fichier
+
 M_PAR_DEGRE = 111_320.0
 AGENT = "cimes-releve/0.1"
 OVERPASS = ("https://overpass.openstreetmap.fr/api/interpreter", "https://overpass-api.de/api/interpreter",
@@ -457,8 +460,12 @@ def main() -> int:
                                              if q.get("tags", {}).get("aerialway") == "pylon"))
                     if 15.0 < d < longueur - 15.0)
         if not ds and famille not in ("tapis", "funiculaire"):
-            travee = 90.0 if famille == "teleski" else 130.0
-            ds = [k * longueur / max(1, round(longueur / travee)) for k in range(1, max(1, round(longueur / travee)))]
+            if famille in ("telepherique", "trois_s"):
+                # grandes portées : un pylône seulement là où le terrain l'impose (outils/portees.py)
+                ds = portees.pylones(profil)
+            else:
+                travee = 90.0 if famille == "teleski" else 130.0
+                ds = [k * longueur / max(1, round(longueur / travee)) for k in range(1, max(1, round(longueur / travee)))]
             estime.append("position des pylônes")
         pylones, precedent = [], 0.0
         for d in ds:

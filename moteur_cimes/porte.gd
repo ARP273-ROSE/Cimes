@@ -409,7 +409,8 @@ func _enter_tree() -> void:
 		guet.timeout.connect(_poser_trains.bind(guet))
 		add_child(guet)
 		_guet_trains = guet
-	if code_refus.is_empty() and "--depart=domaine" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+	if code_refus.is_empty() and "--depart=domaine" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless" \
+			and not "--sans-chargement" in OS.get_cmdline_user_args():       # (captures : rien devant l'image)
 		_voiler()
 	if not _verdict.is_empty():
 		print("CIMES_PORTE ", JSON.stringify(_verdict))
