@@ -13,6 +13,7 @@
   comme en vrai ; de même le Brévent et l'Aiguille du Midi).
 - **Désinstallation** : elle demande s'il faut effacer aussi les données (stations ajoutées, décors haute
   définition) ; par défaut elles sont gardées.
+- **Nouvelle station** : Praz de Lys – Sommand (22 remontées), avec son décor haute définition.
 - **Audit des remontées** des stations hors Tignes : 42 corrections de genre ou de vitesse (télésièges débrayables
   notés fixes et l'inverse, vitesses hors des bornes du genre, funitels, téléskis « à plusieurs places »).
 - **Lanceur** : un médaillon dessiné par station (son sommet le plus connu) ; une image personnelle posée dans le
