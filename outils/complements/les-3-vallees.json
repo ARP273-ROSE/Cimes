@@ -1,0 +1,103 @@
+{
+ "courses": [
+  {
+   "cle": "eclipse_dh",
+   "nom": "L'Éclipse — descente",
+   "disc": "DH",
+   "z0": 2235,
+   "z1": 1290,
+   "pistes": [
+    "L'Éclipse"
+   ],
+   "jour": 0,
+   "courses_fis": [
+    109010,
+    109009,
+    114189,
+    127424
+   ]
+  },
+  {
+   "cle": "eclipse_sg",
+   "nom": "L'Éclipse — super-G",
+   "disc": "SG",
+   "z0": 1880,
+   "z1": 1290,
+   "pistes": [
+    "L'Éclipse"
+   ],
+   "jour": 1,
+   "courses_fis": [
+    109012,
+    109011,
+    114184
+   ]
+  },
+  {
+   "cle": "allais_gs",
+   "nom": "Stade Émile-Allais — géant",
+   "disc": "GS",
+   "z0": 2175,
+   "z1": 1815,
+   "pistes": [
+    "Stade Courchevel 1850"
+   ],
+   "jour": 0,
+   "courses_fis": [
+    100040,
+    104376,
+    107376,
+    108976,
+    108961
+   ]
+  },
+  {
+   "cle": "allais_sl",
+   "nom": "Stade Émile-Allais — slalom",
+   "disc": "SL",
+   "z0": 2015,
+   "z1": 1805,
+   "pistes": [
+    "Stade Courchevel 1850"
+   ],
+   "jour": 1,
+   "courses_fis": [
+    118381,
+    123081,
+    127352
+   ]
+  },
+  {
+   "cle": "rocdefer_gs",
+   "nom": "Roc de Fer — géant",
+   "disc": "GS",
+   "z0": 1830,
+   "z1": 1432,
+   "pistes": [
+    "Gélinotte"
+   ],
+   "jour": 0,
+   "courses_fis": [
+    109015,
+    109016,
+    114195
+   ]
+  },
+  {
+   "cle": "rocdefer_sl",
+   "nom": "Roc de Fer — slalom",
+   "disc": "SL",
+   "z0": 1622,
+   "z1": 1432,
+   "pistes": [
+    "Gélinotte"
+   ],
+   "jour": 1,
+   "courses_fis": [
+    109014,
+    109017,
+    114199
+   ]
+  }
+ ]
+}

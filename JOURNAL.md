@@ -14,6 +14,9 @@
 - **Désinstallation** : elle demande s'il faut effacer aussi les données (stations ajoutées, décors haute
   définition) ; par défaut elles sont gardées.
 - **Nouvelle station** : Praz de Lys – Sommand (22 remontées), avec son décor haute définition.
+- **Courses de compétition hors Tignes** : chaque station porte ses tracés et les listes de départ réelles de la FIS
+  (dossard, nom, temps de première manche). Les 3 Vallées : L'Éclipse (descente, super-G), stade Émile-Allais de
+  Courchevel (géant, slalom), Roc de Fer à Méribel (géant, slalom) ; vallée de Chamonix : slalom de la Verte des Houches.
 - **Audit des remontées** des stations hors Tignes : 42 corrections de genre ou de vitesse (télésièges débrayables
   notés fixes et l'inverse, vitesses hors des bornes du genre, funitels, téléskis « à plusieurs places »).
 - **Lanceur** : un médaillon dessiné par station (son sommet le plus connu) ; une image personnelle posée dans le

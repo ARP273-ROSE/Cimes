@@ -53,9 +53,9 @@ func preparer(r: ReliefBuilder, sk: SkieursPistes) -> void:
 	relief = r
 	skieurs = sk
 	var j: int = jour_jeu()
-	for c in COURSES:
+	for c in liste():
 		# (altitudes de départ et d'arrivée de l'édition du jour : elles changent d'une année à l'autre)
-		var zz: Vector2 = _altitudes(c, _edition(String(c["disc"]), j))
+		var zz: Vector2 = _altitudes(c, _edition(c, j))
 		var p: Dictionary = _parcours(c, zz)
 		if p.is_empty():
 			continue
@@ -76,9 +76,81 @@ func preparer(r: ReliefBuilder, sk: SkieursPistes) -> void:
 	print("[Courses] " + " ; ".join(t))
 
 
+## Courses de la station ouverte. Une station porte les siennes dans `courses.json` (outils/courses_fis.py) :
+## {"courses": [{nom, disc, z0, z1, pistes, jour, resultats}…], "resultats": {clé: [[date, n°, [[dossard, nom, nation,
+## temps]…], z0, z1]…]}} ; une station qui n'en porte pas n'a pas de course. Sans station ouverte (dossier du moteur
+## sans ce fichier) : les courses ci-dessus et leurs résultats (CoursesFis). Tout est contrôlé à la lecture.
+const FICHIER_COURSES: String = "res://data/station/courses.json"
+const TAILLE_COURSES_MAX: int = 4 * 1024 * 1024
+static var _lues: bool = false
+static var _liste: Array = []
+static var _resultats: Dictionary = {}
+
+
+static func liste() -> Array:
+	if _lues:
+		return _liste
+	_lues = true
+	_liste = COURSES
+	_resultats = CoursesFis.COURSES
+	var ch: String = DonneesStation.chemin("courses.json", FICHIER_COURSES)
+	if ch.is_empty():
+		_liste = []
+		_resultats = {}
+		return _liste
+	if not FileAccess.file_exists(ch):
+		return _liste
+	_liste = []
+	_resultats = {}
+	var f: FileAccess = FileAccess.open(ch, FileAccess.READ)
+	if f == null or f.get_length() > TAILLE_COURSES_MAX:
+		push_error("Courses : fichier illisible ou trop gros")
+		return _liste
+	var lu: Variant = JSON.parse_string(f.get_as_text())
+	if not (lu is Dictionary and (lu as Dictionary).get("courses") is Array and (lu as Dictionary).get("resultats") is Dictionary):
+		push_error("Courses : forme inattendue")
+		return _liste
+	for brut in (lu["courses"] as Array).slice(0, 24):
+		if not (brut is Dictionary):
+			continue
+		var c: Dictionary = brut
+		if not (c.get("nom") is String and c.get("disc") is String and REGLES.has(c["disc"]) and c.get("pistes") is Array
+				and (c.get("z0") is float or c.get("z0") is int) and (c.get("z1") is float or c.get("z1") is int)):
+			continue
+		var z0: float = float(c["z0"])
+		var z1: float = float(c["z1"])
+		var noms: Array = []
+		for n in (c["pistes"] as Array).slice(0, 12):
+			if n is String and (n as String).length() <= 80:
+				noms.append(n)
+		if not (is_finite(z0) and is_finite(z1) and z1 >= 0.0 and z0 <= 5000.0 and z0 > z1 + 20.0) or noms.is_empty():
+			continue
+		var jour: int = int(c["jour"]) if (c.get("jour") is float or c.get("jour") is int) else -1
+		_liste.append({"nom": String(c["nom"]).left(80), "disc": String(c["disc"]), "z0": z0, "z1": z1, "pistes": noms,
+			"jour": clampi(jour, -1, 1), "resultats": String(c.get("resultats", c["disc"])).left(40)})
+	for cle in (lu["resultats"] as Dictionary):
+		if not (cle is String and lu["resultats"][cle] is Array):
+			continue
+		var editions: Array = []
+		for brut_e in (lu["resultats"][cle] as Array).slice(0, 40):
+			if not (brut_e is Array and (brut_e as Array).size() >= 5 and brut_e[0] is String and brut_e[2] is Array
+					and DonneesStation.nombres([brut_e[1], brut_e[3], brut_e[4]])):
+				continue
+			var partants: Array = []
+			for e in (brut_e[2] as Array).slice(0, 160):
+				if e is Array and (e as Array).size() >= 4 and e[1] is String and e[2] is String and DonneesStation.nombres([e[0], e[3]]):
+					partants.append([int(e[0]), String(e[1]).left(60), String(e[2]).left(3), clampf(float(e[3]), -1.0, 600.0)])
+			if not partants.is_empty():
+				editions.append([String(brut_e[0]).left(10), int(brut_e[1]), partants, int(brut_e[3]), int(brut_e[4])])
+		if not editions.is_empty():
+			_resultats[String(cle).left(40)] = editions
+	return _liste
+
+
 ## Édition réelle du jour (CoursesFis) : une par période de deux jours, à tour de rôle ; [] sans données.
-static func _edition(disc: String, j: int) -> Array:
-	var eds: Array = CoursesFis.COURSES.get(disc, [])
+static func _edition(c: Dictionary, j: int) -> Array:
+	liste()
+	var eds: Array = _resultats.get(String(c.get("resultats", c["disc"])), [])
 	return [] if eds.is_empty() else eds[posmod(int(floor(float(j) / 2.0)), eds.size())]
 
 
@@ -120,7 +192,7 @@ func _maj_jour() -> void:
 		var on: bool = int(p["jour"]) < 0 or posmod(j, 2) == int(p["jour"])
 		(p["racine"] as Node3D).visible = on
 		# édition réelle du jour (résultats FIS, CoursesFis) : une par période de deux jours, à tour de rôle
-		var ed: Array = _edition(String(p["disc"]), j)
+		var ed: Array = _edition(p["c"], j)
 		if not ed.is_empty():
 			if String(p.get("edition", "")) != String(ed[0]):
 				var zz: Vector2 = _altitudes(p["c"], ed)

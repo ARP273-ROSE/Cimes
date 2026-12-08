@@ -1,0 +1,22 @@
+{
+ "courses": [
+  {
+   "cle": "verte_sl",
+   "nom": "La Verte des Houches — slalom",
+   "disc": "SL",
+   "z0": 1165,
+   "z1": 985,
+   "pistes": [
+    "Kandahar Inférieur Schuss Battendier"
+   ],
+   "jour": -1,
+   "courses_fis": [
+    100148,
+    104325,
+    104326,
+    114110,
+    118557
+   ]
+  }
+ ]
+}

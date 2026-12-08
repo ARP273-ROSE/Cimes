@@ -202,3 +202,11 @@ Refaire ensuite le paquet (`cimes importer …`).
 l'inverse), vitesse hors des bornes du genre, télécabine de 20 places et plus (tricâble), téléski à plusieurs places.
 Il liste aussi ce qu'il ne sait pas corriger : portées de plus de 330 m sur un monocâble, pylônes de position estimée.
 À lancer avant `pylones_suisse.py` (un changement de genre change la clé de la ligne), puis refaire le paquet.
+
+## Courses de compétition
+
+Une station porte ses courses dans `RELEVE/moteur/courses.json` : tracés (piste de la carte, altitudes de départ et
+d'arrivée, discipline) et résultats réels. `python outils/courses_fis.py lister PAGES` montre les pages de résultats
+enregistrées (rN.html) ; la clé « courses » de `outils/complements/STATION.json` choisit lesquelles vont sur quelle
+piste ; `python outils/courses_fis.py poser PAGES outils/complements/STATION.json RELEVE` écrit le fichier. Deux tracés
+sur la même piste alternent un jour sur deux (« jour » 0 ou 1). Sans ce fichier, la station n'a pas de course.
