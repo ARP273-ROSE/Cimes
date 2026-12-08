@@ -258,3 +258,18 @@ jobs:
       version: ${{ needs.exporter.outputs.version }}
       essai: ${{ github.event_name == 'workflow_dispatch' && inputs.essai == true }}
     secrets: inherit
+
+  # La publication met à plat tous les artefacts de la fabrication : exécutables nus, bibliothèques et stations
+  # se retrouvent sur la page de la version, à côté de l'installeur. Ne laisser que ce qui se télécharge.
+  ranger:
+    needs: [exporter, publier]
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.essai == true) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ranger la page de la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh outils/ranger_release.sh "$GITHUB_REPOSITORY" "${{ needs.exporter.outputs.version }}"
