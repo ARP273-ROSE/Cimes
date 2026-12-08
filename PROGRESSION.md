@@ -8,8 +8,8 @@ grandes portées (`outils/portees.py`), audit des remontées (`outils/corriger_r
 (`outils/courses_fis.py`, `courses.json` du paquet, `moteur/scripts/traces_course.gd` modifié — non repris par le
 dépôt d'origine), désinstallation qui demande pour les données (gabarit du kit d5c1c69).
 Non vérifié : tout ce qui se voit (écran de chargement animé, pylônes, courses piquetées hors Tignes), installation
-réelle sur Windows, mise à jour automatique 0.2.0 → 0.2.1, désinstallation. La page web n'a pas l'écran de
-chargement ni les paquets refaits (seul son titre « Praz de Lys – Sommand » a changé).
+réelle sur Windows, mise à jour automatique 0.2.0 → 0.2.1, désinstallation. La page web cimes.giff.re est refaite avec les
+sept stations de la 0.2.1 (08/12 soir), non ouverte dans un navigateur depuis.
 Restes : 135 remontées à pylônes de position estimée hors de Suisse (pas de source), hauteurs estimées hors de
 Suisse, 10 monocâbles à portée > 330 m, funitels dessinés en tricâble, téléphérique du Plateau Rosa sans pylône
 (ESTIMÉ), épreuves FIS non posées (vitesse dames à Méribel 2023), FIS non interrogée pour Zermatt et les Portes du Soleil.
