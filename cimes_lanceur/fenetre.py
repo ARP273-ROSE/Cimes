@@ -14,7 +14,7 @@ from pathlib import Path
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
-from . import __version__, coeur, packs
+from . import __version__, coeur, emblemes, packs
 from .i18n import LANGUES, definir_langue, langue, tr
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -55,7 +55,7 @@ class Fenetre(QtWidgets.QMainWindow):
             self.setWindowIcon(QtGui.QIcon(str(logo)))
         self._catalogue: dict = {}
         self._decor: dict = {}              # téléchargement en cours : station, fait, total, phase, arret
-        self.resize(1040, 660)
+        self.resize(1080, 740)
         self.setMinimumSize(860, 560)
         self._construire()
         self._construire_menus()
@@ -126,6 +126,9 @@ class Fenetre(QtWidgets.QMainWindow):
         self.liste = QtWidgets.QListWidget()
         self.liste.setMinimumWidth(300)
         self.liste.setMaximumWidth(380)
+        self.liste.setIconSize(QtCore.QSize(44, 44))
+        self.liste.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.liste.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.liste.setVerticalScrollMode(QtWidgets.QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.liste.currentItemChanged.connect(lambda *_: self._afficher_fiche())
         self.liste.itemDoubleClicked.connect(lambda *_: self.lancer())
@@ -141,10 +144,16 @@ class Fenetre(QtWidgets.QMainWindow):
         carte.setObjectName("carte")
         fiche = QtWidgets.QVBoxLayout(carte)
         fiche.setContentsMargins(22, 18, 22, 18)
+        tete = QtWidgets.QHBoxLayout()
+        tete.setSpacing(16)
+        self.embleme = QtWidgets.QLabel()
+        self.embleme.setFixedSize(72, 72)
+        tete.addWidget(self.embleme)
         self.nom = QtWidgets.QLabel()
         self.nom.setObjectName("nom_station")
         self.nom.setWordWrap(True)
-        fiche.addWidget(self.nom)
+        tete.addWidget(self.nom, 1)
+        fiche.addLayout(tete)
         self.etat = QtWidgets.QLabel()
         self.etat.setWordWrap(True)
         fiche.addWidget(self.etat)
@@ -153,7 +162,14 @@ class Fenetre(QtWidgets.QMainWindow):
         self.details.setTextFormat(Qt.TextFormat.RichText)
         self.details.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.details.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        fiche.addWidget(self.details, 1)
+        defile = QtWidgets.QScrollArea()                    # (la fiche défile si la fenêtre est petite)
+        defile.setWidgetResizable(True)
+        defile.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        defile.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        defile.setWidget(self.details)
+        defile.viewport().setAutoFillBackground(False)
+        self.details.setAutoFillBackground(False)
+        fiche.addWidget(defile, 1)
         ligne_decor = QtWidgets.QHBoxLayout()
         self.etat_decor = QtWidgets.QLabel()
         self.etat_decor.setObjectName("secondaire")
@@ -300,6 +316,7 @@ class Fenetre(QtWidgets.QMainWindow):
                 ligne2 = tr("station.refusee")
             element = QtWidgets.QListWidgetItem(f"{s.nom_affiche(langue())}\n{ligne2}")
             element.setData(Qt.ItemDataRole.UserRole, nom)
+            element.setIcon(QtGui.QIcon(emblemes.embleme(s.identifiant or Path(nom).stem, 88, self.donnees)))
             self.liste.addItem(element)
             if nom == choisi:
                 self.liste.setCurrentItem(element)
@@ -319,6 +336,8 @@ class Fenetre(QtWidgets.QMainWindow):
         s = self.station_choisie()
         self._afficher_decor()
         self.btn_lancer.setEnabled(bool(s and s.ok and self._moteur is None))
+        self.embleme.setPixmap(emblemes.embleme(s.identifiant or s.chemin.stem, 72, self.donnees) if s is not None
+                               else QtGui.QPixmap())
         if s is None:
             self.nom.setText("")
             self.etat.setObjectName("secondaire")

@@ -97,3 +97,21 @@ def test_le_moteur_recoit_le_dossier_des_decors(tmp_path, monkeypatch):
     assert not any(a.startswith("--pack-hd=") for a in coeur.commande_moteur(tmp_path / "s.cimes", "fr", packs=tmp_path / "absent"))
     (tmp_path / "packs_hd").mkdir()
     assert f"--pack-hd={(tmp_path / 'packs_hd').resolve()}" in coeur.commande_moteur(tmp_path / "s.cimes", "fr", packs=tmp_path / "packs_hd")
+
+
+def test_emblemes(tmp_path):
+    """Un médaillon par station, un médaillon par défaut, et l'image personnelle de l'utilisateur qui les remplace."""
+    from PyQt6 import QtGui, QtWidgets
+    from cimes_lanceur import emblemes
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    assert app is not None
+    connus = emblemes.embleme("zermatt-cervinia", 64).toImage()
+    defaut = emblemes.embleme("station-inconnue", 64).toImage()
+    assert connus.size().width() == 64 and connus != defaut
+    (tmp_path / "logos").mkdir()
+    rouge = QtGui.QPixmap(10, 10)
+    rouge.fill(QtGui.QColor("red"))
+    assert rouge.save(str(tmp_path / "logos" / "zermatt-cervinia.png"))
+    perso = emblemes.embleme("zermatt-cervinia", 64, tmp_path).toImage()
+    assert QtGui.QColor(perso.pixel(32, 32)) == QtGui.QColor("red")
+    assert emblemes.embleme("../zermatt-cervinia", 64, tmp_path).toImage() == emblemes.embleme("../zermatt-cervinia", 64).toImage()
