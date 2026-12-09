@@ -7,7 +7,12 @@
 Montenvers (`batisseurs/montenvers.py`), Aiguille du Midi (`m_variante` de la pièce relief, pied des façades, gare du
 Panoramic, raccord de bord `BORD`). Décor HD de Chamonix en deux parties (`cimes-pack-hd-<id>.zip` + `.2.zip`, lanceur
 `packs.py`) : il dépassait 2 Gio. Décision de l'utilisateur : trains rapides et fréquents, pas l'horaire réel.
-Reste : Panoramic pulsé et ses pylônes, refuge du Requin, 3S des Grands Montets, autres gares de la ligne (génériques),
+Après 0.2.5 (commit 5b98256, non publié — à regrouper) : Panoramic en marche pulsée (réglage `pulse`, `banc_pulse.gd` vert :
+arrêts en gare à 0,3 m près, 7 m/s, 2 m/s sur les supports ; traversée ≈ 21 min avec arrêts de 10 s ESTIMÉS). Paquet
+`build/essai14-vallee-de-chamonix.cimes` (pas encore envoyé). Vu dans le jeu (captures locales) : cabines en trains, gare
+d'Helbronner générique.
+Reste : supports du Panoramic (Gros Rognon = bâtiment-pylône sur le rocher, déviation 7–10° ; Flambeaux = pylône suspendu
+à trois câbles entre deux rochers — chercher des photos, pas d'invention), galets du porteur sur les cabines (bicâble), refuge du Requin, 3S des Grands Montets, autres gares de la ligne (génériques),
 passerelle et terrasses de l'Aiguille plus fines, empreinte de Tignes à refaire.
 
 Ancien point de reprise — version 0.2.4 publiée (étiquette `v0.2.4` ; 0.2.3 = commit a140206).
