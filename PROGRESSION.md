@@ -1,5 +1,26 @@
 # Progression de Cimes
 
+**REPRENDRE ICI (09/12/2026) — version 0.2.3 publiée** (commit a140206, étiquette `v0.2.3`).
+
+Fait en 0.2.3 : Aiguille du Midi (sommet d'après le relevé de surface IGN, gare du piton nord en volumes nets, deux couloirs,
+halle couverte, passerelle, flèche), téléphérique à porteur unique sans cavaliers (voie 20 m / 8 m, pylônes 70-40-25 m),
+cabine à bouts inclinés, cabine ronde tournante du Skyway, chariot à huit galets ; compléments `cables` et `lignes`, pièce
+`relief`. Quatre paquets refaits et publiés (Chamonix, 3 Vallées, Portes du Soleil, Zermatt). 139 tests verts, empreinte de
+Tignes identique, banc des téléphériques vert, vue du sommet vérifiée dans le jeu (silhouette ; faces nord à l'ombre).
+
+Reste à faire (par ordre) :
+- Vue du sommet dans le jeu côté soleil (sud-ouest) : vérifier teinte du rocher, raccord au terrain, cabine dans la halle.
+- Le temps de montée du 2e tronçon reste 328 s malgré 12,5 m/s dans les données : chercher ce qui bride (profil, cran du banc).
+- Plancher des quais du sommet ESTIMÉ à 3781 m (câbles donnés à 3791 m) : à recaler si une cote sûre est trouvée.
+- Détails du reportage n° 1000 de remontees-mecaniques.net non dessinés : sabots longs des pylônes du 1er tronçon, portique
+  à rouleaux du tracteur, gares du Plan de l'Aiguille et de Chamonix, galeries du piton nord, « tube » du piton central.
+- Photos privées de l'utilisateur (dossier `Cimes_photos_Chamonix` voisin du dépôt, NE JAMAIS les commiter) : restent à
+  exploiter pylônes treillis, télécabines Panoramic, train du Montenvers, tramway du Mont-Blanc (rames bleues et vertes).
+- Cabine du Skyway trop petite (3 m de diamètre) ; la vue du joueur ne tourne pas avec la caisse.
+- Fluidité : les relevés de lag connus viennent de la PWA du funiculaire (suivis par l'autre chantier) ; aucun relevé pour
+  la page web de Cimes — en demander un avant d'optimiser.
+- Page web (`exporter_web.sh`) à refaire si elle doit porter la 0.2.3.
+
 **REPRENDRE ICI (08/12/2026 soir) — version 0.2.1 publiée** (étiquette `v0.2.1`, fabrication verte, page rangée par
 `outils/ranger_release.sh`). Elle ajoute à la 0.2.0 : écran de chargement plein écran (`moteur_cimes/ecran_attente.gd`),
 décors HD téléchargés par le lanceur (`cimes_lanceur/packs.py`, préversion `packs-hd`), médaillons de station
@@ -164,22 +185,3 @@ reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différ
 Pour travailler ici : `outils/cargo.sh …` (image Docker `cimes-rust`, réglages de la machine dans
 `outils/local.env`, non versionné) ; tests Python avec l'environnement du kit. Les notes d'étude
 d'origine restent dans le dossier de documents du projet, hors dépôt.
-
-## REPRENDRE ICI (08/12/2026 nuit) — 0.2.2 publiée, 0.2.3 en chantier NON COMMITÉ
-
-Chantier « Aiguille du Midi / Skyway » (rien de commité ni publié, paquet d'essai `build/essai-vallee-de-chamonix.cimes` PÉRIMÉ) :
-- Moteur partagé modifié (prévenir la session « funi ») : `moteur/scripts/vehicule_remontee.gd` (livrée à 4 couleurs, formes
-  `/ronde` et `/trapeze`, mât droit unique, chariot à un porteur gris ou rouge, caisse ronde hors fusion), `telepherique.gd`
-  (réglages `porteurs`, `cavaliers`, `chariot`, `voie_porteurs`), `ligne_remontee.gd`, `donnees_station.gd` (schéma REGLAGES).
-- Cimes : `moteur_cimes/porte.gd` (`_livrees`, `_cables`, `_regler_tph`), `edifices_domaine.gd` (pièce `relief`), `banc_modele.gd`
-  (`--modele=cabine`), `banc_tph.gd`, `outils/completer_station.py` (clés `cabines`, `cables`, `lignes`),
-  `outils/complements/batisseurs/aiguille_du_midi.py` + `donnees/aiguille_du_midi_mns.f32` (relevé de surface IGN au mètre),
-  tests `test_livrees.py`, `test_complements.py`, docs/NOUVELLE_STATION.md.
-- Vérifié : empreinte de Tignes identique ; banc des téléphériques vert (Aiguille du Midi ×2, Skyway 75, voie 20 m, porteur
-  unique) AVANT le chariot refait, la gare à 3791 m et les deux couloirs d'arrivée.
-- À faire : `completer_station.py` + `poser_cimes_dans_moteur.py` + import + `cimes importer`, empreinte, pytest complet, banc ;
-  la capture dans le jeu prend l'écran de chargement (attendre sa disparition dans `banc_capture.gd`) ; vérifier que la vitesse
-  12,5 m/s est prise (328 s inchangé) ; exploiter les photos privées (dossier `Cimes_photos_Chamonix`, voisin du dépôt, hors dépôt, ne
-  JAMAIS les commiter) : vues d'avion de la gare sommitale, pylônes, Montenvers, tramway ; puis 0.2.3 (VERSION, Cargo, JOURNAL),
-  paquets, page web, message à funi, mémoire, carnet de bord (tâche `cimes-essai-ecran` v13), index des reprises.
-- Sources : reportage n° 1000 de remontees-mecaniques.net (texte dépouillé), photos de l'utilisateur.
