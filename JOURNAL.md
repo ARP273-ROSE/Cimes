@@ -1,5 +1,21 @@
 # Journal de Cimes
 
+## 0.2.3 — Aiguille du Midi et Skyway d'après relevés et photos (09/12/2026)
+
+- **Aiguille du Midi** (vallée de Chamonix) : le sommet est modelé d'après le relevé de surface au mètre de l'IGN —
+  piton nord, piton central, brèche et passerelle — au lieu du relief à maille large. Gare d'arrivée sur le piton
+  nord en volumes nets (bardage rouille, rangées de fenêtres, halle couverte, deux couloirs d'arrivée), flèche et
+  terrasse du piton central. Niveau du plancher des quais estimé.
+- **Téléphérique de l'Aiguille du Midi** : un seul câble porteur par voie et pas de cavaliers, voie de 20 m au
+  second tronçon et de 8 m au premier (mesurée sur les pylônes), pylônes du premier tronçon à 70, 40 et 25 m,
+  vitesses publiées (10 et 12,5 m/s). Cabine noire à arêtes rouges et bouts inclinés, mât droit unique avec
+  échelle, chariot à huit galets sur une rangée (rouge au premier tronçon, gris à galets garnis au second).
+- **Skyway** : cabine ronde claire qui tourne sur elle-même pendant la montée.
+- Compléments de station : clés `cables` (porteurs, cavaliers, voie, chariot) et `lignes` (altitude de gare,
+  vitesse, hauteurs de pylônes) ; pièce d'édifice `relief` (grille de hauteurs) ; livrées de cabine à quatre
+  couleurs et formes `/ronde`, `/trapeze`. Voir `docs/NOUVELLE_STATION.md`.
+- Banc de capture : attend la fin de l'écran de chargement.
+
 ## 0.2.2 — courses de compétition corrigées et étendues (08/12/2026)
 
 - **Correction : L'Éclipse** (Courchevel) n'était tracée que sur ses 330 premiers mètres en 0.2.1 : la variante de

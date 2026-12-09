@@ -86,7 +86,7 @@ func _tick() -> void:
 			_pose = 1
 		var tr: Node = _main.get_node_or_null("Trains")
 		var ed: Node = _main.get_node_or_null("Edifices")
-		if _pose == 1 and tr != null and tr.pret and ed != null and ed.pret:
+		if _pose == 1 and tr != null and tr.pret and ed != null and ed.pret and not _voile_pose():
 			_pose = _f + _images
 		if _pose > 1 and _f >= _pose:
 			get_root().get_texture().get_image().save_png(_sortie)
@@ -120,3 +120,11 @@ func _tick() -> void:
 		get_root().get_texture().get_image().save_png(_sortie)
 		print("CAPTURE ", _sortie)
 		quit(0)
+
+
+## L'écran d'attente de la porte est-il encore posé ? (une capture prise sous lui ne montre que lui)
+func _voile_pose() -> bool:
+	for n in get_root().find_children("*", "CanvasLayer", true, false):
+		if (n as CanvasLayer).layer == 120:
+			return true
+	return false

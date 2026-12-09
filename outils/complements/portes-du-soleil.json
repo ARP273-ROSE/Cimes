@@ -32,5 +32,10 @@
     113904
    ]
   }
- ]
+ ],
+ "cabines": {
+  "tph125_champery_croix_de_culet": "#cc1a1f#ededf0#9ea3a8",
+  "t3s_prodains_express_3s": "#1a2957#404247#1a2957"
+ },
+ "sources": "Champéry – Croix de Culet : cabine rouge (photo Wikimedia Commons). Prodains : cabine bleu nuit (vignette d'une vidéo publique)."
 }

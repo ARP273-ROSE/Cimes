@@ -139,7 +139,7 @@ de loin, deux barres ; à moins de 110 m de la caméra, chaque dent, les selles 
 rails (cellules de 30 m calculées hors du fil principal, rendues au-delà de 170 m). Les morceaux de voie sont eux aussi
 calculés hors du fil principal, les plus proches du joueur d'abord.
 
-### Compléments écrits à la main (rame, ligne de contact, édifices)
+### Compléments écrits à la main (rame, ligne de contact, édifices, livrées, gares)
 
 Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'après photos et emprises relevées, puis
 `python outils/completer_station.py RELEVE outils/complements/STATION.json` le range dans le relevé :
@@ -151,10 +151,22 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
 - `edifices` et `matieres` → annexe `RELEVE/moteur/edifices.json` : des bâtiments remarquables décrits par pièces
   simples (boîte, cylindre, coupole à trappe, toit à pans, rangée de fenêtres, garde-corps), posés à leurs
   coordonnées et tournés de leur cap (`moteur_cimes/edifices_domaine.gd`). Le moteur ne connaît que les pièces.
+  Une pièce `relief` porte un rocher levé finement (aiguille, piton) que la maille large du relief écrase : grille de
+  hauteurs au pas de 0,25 à 20 m, trouée là où le relief de la station suffit. Un édifice trop long pour être écrit à
+  la main se génère : `outils/complements/batisseurs/aiguille_du_midi.py` découpe un relevé de surface au pas de 1 m
+  (IGN, licence ouverte, rangé dans `outils/complements/donnees/`) en rocher, blocs bâtis à leur hauteur relevée et
+  passerelle, puis écrit `edifices`, `matieres` et `lignes` dans le complément.
+- `cabines` → annexe `RELEVE/moteur/livrees.json` : par clé de ligne, la livrée des cabines d'un téléphérique,
+  `#caisse#liseré#toit#cadre` en hexadécimal (les trois dernières facultatives), suivie de `/ronde` pour une cabine ronde
+  qui fait un tour sur elle-même entre les deux quais. `/trapeze` : caisse à bouts inclinés, arêtes au liseré. Une clé absente du relevé est refusée.
+- `cables` → par clé de ligne, `{"porteurs": 1, "cavaliers": false}` pour un téléphérique à un seul porteur par voie
+  et sans cavaliers (par défaut : deux porteurs, des cavaliers). Rangé dans la même annexe que les livrées.
+- `lignes` → par clé de ligne, `altitude_amont` (et `sur`, longueur de la rampe) : pose la gare d'arrivée à son altitude
+  vraie quand le relief de la station l'écrase (gare taillée dans une paroi). La fin du profil est relevée en rampe.
 
 Les cotes non publiées sont **estimées** d'après photos ; le fichier de compléments cite ses sources. Pas de logo ni de
 marque sur les modèles. Pour voir un modèle sans lancer le jeu (3 s par image) :
-`godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png --modele=rame|voie|edifice
+`godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png --modele=rame|voie|edifice|cabine [--teinte=LIVRÉE] [--tour=DEGRÉS]
 --annexe=RELEVE/moteur/trains.json [--ligne=N] [--s=ABSCISSE] --vue=AZIMUT,SITE,DISTANCE --vise=X,Y,Z`.
 
 ## Fiches des remontées

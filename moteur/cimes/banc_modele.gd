@@ -1,7 +1,7 @@
 ## Vue d'un modèle seul (rame, édifice), sans la scène du jeu : pour le mettre au point d'après photos, en quelques
 ## secondes par image même sans carte graphique.
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
-##       --modele=rame|edifice|voie [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
+##       --modele=rame|edifice|voie|cabine [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
 ##       [--s=ABSCISSE|rame]   (voie : la ligne N de l'annexe, vue autour de cette abscisse ; --vise est relatif à ce point)
 extends SceneTree
 const Rame: GDScript = preload("res://cimes/trains_rame.gd")
@@ -22,6 +22,8 @@ func _initialize() -> void:
 	var modele: String = "rame"
 	var annexe: String = ""
 	var ligne: int = 0
+	var teinte: String = ""
+	var tour: float = 0.0
 	var vue: Vector3 = Vector3(35.0, 12.0, 26.0)
 	var vise: Vector3 = Vector3(0.0, 1.8, 0.0)
 	for a in OS.get_cmdline_user_args():
@@ -29,6 +31,10 @@ func _initialize() -> void:
 			_sortie = a
 		elif a.begins_with("--modele="):
 			modele = a.trim_prefix("--modele=")
+		elif a.begins_with("--teinte="):
+			teinte = a.trim_prefix("--teinte=")
+		elif a.begins_with("--tour="):
+			tour = float(a.trim_prefix("--tour="))
 		elif a.begins_with("--annexe="):
 			annexe = a.trim_prefix("--annexe=")
 		elif a.begins_with("--s="):
@@ -82,6 +88,17 @@ func _initialize() -> void:
 		_trains.preparer(Node.new())
 		_attente = 100000
 		_ligne = ligne
+	elif modele == "cabine":
+		# cabine de téléphérique va-et-vient, avec la livrée donnée (--teinte=#caisse#liseré#toit[/ronde]) ; --tour=DEGRÉS
+		sol.position.y = -14.0
+		var v: VehiculeRemontee = VehiculeRemontee.new()
+		v.famille = "cabine_tph"
+		v.teinte = teinte
+		v.inscription_tph = false
+		v.porteur_unique = "--porteur-unique" in OS.get_cmdline_user_args()
+		v.style_chariot = "rouge" if "--chariot-rouge" in OS.get_cmdline_user_args() else ""
+		racine.add_child(v)
+		v.tourner_caisse.call_deferred(deg_to_rad(tour))
 	elif modele == "edifice":
 		var Edifices: GDScript = load("res://cimes/edifices_domaine.gd")
 		var ed: Node3D = Edifices.new()

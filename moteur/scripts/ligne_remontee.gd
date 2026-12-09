@@ -8951,7 +8951,7 @@ func _poser_pylones_treillis() -> void:
 		py.ecart_porteurs = VehiculeRemontee.E_PORTEURS_3S
 		if vaetvient():
 			# deux porteurs par voie (fiches RM.net du Fornet et de la Grande Motte)
-			py.porteurs_par_voie = 2
+			py.porteurs_par_voie = 1 if int(reglage("porteurs", 2)) == 1 else 2
 			py.ecart_porteurs = VehiculeRemontee.E_PORTEURS_TPH
 			py.va_et_vient = true
 			py.l_sabot = SABOT_TPH

@@ -99,5 +99,11 @@
     114199
    ]
   }
- ]
+ ],
+ "cabines": {
+  "tph150_cime_caron": "#c71a1f#404247#404247",
+  "tph131_saulire": "#141417#ededf0#141417",
+  "tph36_preyerand": "#e66114#404247#404247"
+ },
+ "sources": "Cime Caron : cabines neuves, une rouge et une grise d'après la presse locale — les deux sont dessinées rouges. Saulire : cabines noires de 2024 (reportages télévisés) ; Preyerand orange (reportage de remontees-mecaniques.net)."
 }

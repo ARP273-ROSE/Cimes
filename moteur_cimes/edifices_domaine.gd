@@ -9,11 +9,12 @@ extends Node3D
 ## Pièces (c : centre de la base, sauf coupole : centre de la sphère) :
 ##   boite     c, t [lx, ly, lz], m, cap ; cylindre  c, r, r2, h, m ; coupole  c, r, m, fente [azimut, largeur] ;
 ##   toit      c, t, retrait [rx, rz], m, dessus ; fenetres  c, vers, n, pas, l, h, m, cadre, volets, saillie ;
+##   relief    c (centre, niveau 0), pas, n [nx, nz], h [nx·nz hauteurs, < 0 : trou], m (roche), m_plat (replats) ;
 ##   garde_corps  c, r, h, m.     « solide » : false pour une pièce qu'on traverse (par défaut : boîtes et cylindres pleins).
 
 const F: GDScript = preload("res://cimes/formes.gd")
 const FICHIER: String = "edifices.json"
-const TAILLE_MAX: int = 1024 * 1024
+const TAILLE_MAX: int = 2 * 1024 * 1024
 const EDIFICES_MAX: int = 16
 const PIECES_MAX: int = 300
 const MATIERES_MAX: int = 48
@@ -172,6 +173,54 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 				cs2.shape = cyl
 				cs2.position = (c as Vector3) + Vector3(0.0, float(p["h"]) * 0.5, 0.0)
 				corps.add_child(cs2)
+		"relief":
+			# rocher levé finement (aiguille, piton) : hauteurs au-dessus de c, rangées du nord au sud, d'ouest en est ;
+			# une valeur négative est un trou (le relief de la station y reste seul). Facettes peu pentues : « m_plat ».
+			var nn: Variant = p.get("n")
+			var hh: Variant = p.get("h")
+			if not (nn is Array) or (nn as Array).size() != 2 or not _nombre(nn[0], 2.0, 200.0) or not _nombre(nn[1], 2.0, 200.0):
+				return false
+			var nx: int = int(nn[0])
+			var nz: int = int(nn[1])
+			if not _nombre(p.get("pas"), 0.25, 20.0) or not (hh is Array) or (hh as Array).size() != nx * nz:
+				return false
+			var pas_r: float = p["pas"]
+			var hs: PackedFloat32Array = PackedFloat32Array()
+			hs.resize(nx * nz)
+			for k in range(nx * nz):
+				if not _nombre(hh[k], -1.0, 600.0):
+					return false
+				hs[k] = float(hh[k])
+			var plat: RefCounted = F.surf(surfaces, _mat(p.get("m_plat", p.get("m"))))
+			var o: Vector3 = (c as Vector3) - Vector3((nx - 1) * pas_r * 0.5, 0.0, (nz - 1) * pas_r * 0.5)
+			for j in range(nz - 1):
+				for i in range(nx - 1):
+					var h00: float = hs[j * nx + i]
+					var h10: float = hs[j * nx + i + 1]
+					var h01: float = hs[(j + 1) * nx + i]
+					var h11: float = hs[(j + 1) * nx + i + 1]
+					if h00 < 0.0 or h10 < 0.0 or h01 < 0.0 or h11 < 0.0:
+						continue
+					var q00: Vector3 = o + Vector3(i * pas_r, h00, j * pas_r)
+					var q10: Vector3 = o + Vector3((i + 1) * pas_r, h10, j * pas_r)
+					var q01: Vector3 = o + Vector3(i * pas_r, h01, (j + 1) * pas_r)
+					var q11: Vector3 = o + Vector3((i + 1) * pas_r, h11, (j + 1) * pas_r)
+					for t3 in [[q00, q10, q11], [q00, q11, q01]]:
+						var nrm: Vector3 = ((t3[1] as Vector3) - (t3[0] as Vector3)).cross((t3[2] as Vector3) - (t3[0] as Vector3)).normalized()
+						F.tri_vers(plat if absf(nrm.y) > 0.82 else m, t3[0], t3[1], t3[2], Vector3.UP)
+			if solide:
+				var carte: HeightMapShape3D = HeightMapShape3D.new()
+				carte.map_width = nx
+				carte.map_depth = nz
+				var hc: PackedFloat32Array = hs.duplicate()
+				for k in range(hc.size()):
+					hc[k] = maxf(hc[k], 0.0) / pas_r
+				carte.map_data = hc
+				var cs3: CollisionShape3D = CollisionShape3D.new()
+				cs3.shape = carte
+				cs3.position = c
+				cs3.scale = Vector3(pas_r, pas_r, pas_r)
+				corps.add_child(cs3)
 		"coupole":
 			if not _nombre(p.get("r"), 0.2, 60.0):
 				return false

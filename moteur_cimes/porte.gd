@@ -246,9 +246,137 @@ static func _modele(famille: String, places: int) -> String:
 			return "cabine_omega4"
 		"trois_s":
 			return "cabine_3s"
+		"telepherique":
+			return "cabine_tph"
 		"teleski":
 			return "perche_tbar" if places >= 2 else "perche_debrayable"
 	return ""
+
+
+## Réglage des porteurs d'un téléphérique va-et-vient déduit : {clé → {tension (N), marge (m), releves (m), manque (m)}}.
+var portees_tph: Dictionary = {}
+const TENSION_TPH_MINI: float = 1100000.0
+const TENSION_TPH_MAXI: float = 3000000.0
+const GARDE_TPH: float = 18.0               # du porteur au sol sous la cabine chargée, loin des gares (m)
+const PRES_GARE_TPH: float = 150.0          # la garde croît de 0 à GARDE_TPH sur cette distance depuis chaque gare
+const H_PYLONE_TPH_MAXI: float = 95.0
+
+
+## Tension la plus faible qui tient la cabine chargée à `garde` m du sol sur chaque portée (corde entre appuis moins
+## la flèche du câble et de la charge ponctuelle), et le plus grand manque là où la corde elle-même passe trop bas.
+static func _tension_requise(profil: Array, appuis: Array, masse_kg: float, poids_lin: float) -> Vector2:
+	var L: float = float(profil[profil.size() - 1][0])
+	var requis: float = 0.0
+	var manque: float = 0.0
+	var k: int = 0
+	for i in range(appuis.size() - 1):
+		var a: Vector2 = appuis[i]
+		var b: Vector2 = appuis[i + 1]
+		var l: float = b.x - a.x
+		if l < 20.0:
+			continue
+		var x: float = a.x + 5.0
+		while x < b.x - 5.0:
+			while k < profil.size() - 2 and float(profil[k + 1][0]) < x:
+				k += 1
+			var t: float = clampf((x - float(profil[k][0])) / maxf(float(profil[k + 1][0]) - float(profil[k][0]), 0.001), 0.0, 1.0)
+			var sol: float = lerpf(float(profil[k][1]), float(profil[k + 1][1]), t)
+			var garde: float = GARDE_TPH * minf(1.0, minf(x, L - x) / PRES_GARE_TPH)
+			var marge: float = a.y + (b.y - a.y) * (x - a.x) / l - sol - garde
+			var u: float = x - a.x
+			if marge <= 1.0:
+				manque = maxf(manque, 1.0 - marge)
+			else:
+				requis = maxf(requis, (poids_lin * u * (l - u) * 0.5 + masse_kg * 9.81 * u * (l - u) / l) / marge)
+			x += 10.0
+	return Vector2(requis, manque)
+
+
+## Porteurs d'un va-et-vient déduit : tension réglée pour que la cabine ne touche pas le sol, pylônes relevés (par
+## pas de 5 m) quand la tension ne suffit pas. Rend {tension, pylones} ; note le résultat dans `portees_tph`.
+func _regler_tph(cle: String, profil: Array, pylones: Array, places: int) -> Dictionary:
+	var h_gare: float = VehiculeRemontee.hauteur_cable_gare("cabine_tph")
+	var L: float = float(profil[profil.size() - 1][0])
+	var masse: float = 4500.0 + 80.0 * float(places)
+	var poids_lin: float = 2.0 * 0.0056 * 50.0 * 50.0 * 9.81
+	var sols: Array = []
+	for p in pylones:
+		var d: float = float(p["d"])
+		var y: float = float(profil[profil.size() - 1][1])
+		for k in range(profil.size() - 1):
+			if float(profil[k + 1][0]) >= d:
+				y = lerpf(float(profil[k][1]), float(profil[k + 1][1]),
+					clampf((d - float(profil[k][0])) / maxf(float(profil[k + 1][0]) - float(profil[k][0]), 0.001), 0.0, 1.0))
+				break
+		sols.append(y)
+	var releves: float = 0.0
+	var res: Vector2 = Vector2.ZERO
+	for tour in range(18):
+		var appuis: Array = [Vector2(0.0, float(profil[0][1]) + h_gare)]
+		for k in range(pylones.size()):
+			appuis.append(Vector2(float(pylones[k]["d"]), float(sols[k]) + float(pylones[k]["h"])))
+		appuis.append(Vector2(L, float(profil[profil.size() - 1][1]) + h_gare))
+		res = _tension_requise(profil, appuis, masse, poids_lin)
+		if (res.y <= 0.0 and res.x <= TENSION_TPH_MAXI) or pylones.is_empty():
+			break
+		var monte: bool = false
+		for p in pylones:
+			if float(p["h"]) + 5.0 <= H_PYLONE_TPH_MAXI:
+				p["h"] = float(p["h"]) + 5.0
+				monte = true
+		if not monte:
+			break
+		releves += 5.0
+	var tension: float = clampf(res.x, TENSION_TPH_MINI, TENSION_TPH_MAXI)
+	portees_tph[cle] = {"tension": tension, "requise": res.x, "manque": res.y, "releves": releves, "pylones": pylones.size()}
+	return {"tension": tension, "pylones": pylones}
+
+
+## Livrées des cabines d'une station (annexe `livrees.json`, écrite par outils/completer_station.py d'après photos) :
+## {"cabines": {clé de ligne: "#caisse#liseré#toit"}}, couleurs en hexadécimal, les deux dernières facultatives ;
+## suivies de « /ronde » pour une cabine ronde qui tourne sur elle-même pendant le trajet.
+## Rend la table des teintes ; une entrée mal formée est écartée.
+static func _livrees(brut: PackedByteArray) -> Dictionary:
+	var out: Dictionary = {}
+	if brut.is_empty() or brut.size() > 65536:
+		return out
+	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
+	if not (lu is Dictionary and (lu as Dictionary).get("cabines") is Dictionary):
+		return out
+	var forme: RegEx = RegEx.create_from_string("^#[0-9a-fA-F]{6}(#[0-9a-fA-F]{6}){0,3}(/ronde|/trapeze)?$")
+	for cle in (lu["cabines"] as Dictionary):
+		var v: Variant = lu["cabines"][cle]
+		if out.size() < 256 and cle is String and (cle as String).length() <= 80 and v is String and forme.search(v) != null:
+			out[cle] = v
+	return out
+
+
+## Câbles des téléphériques (même annexe, clé « cables ») : {clé: {"porteurs": 1 ou 2, "cavaliers": vrai ou faux, "voie": m}}.
+static func _cables(brut: PackedByteArray) -> Dictionary:
+	var out: Dictionary = {}
+	if brut.is_empty() or brut.size() > 65536:
+		return out
+	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
+	if not (lu is Dictionary and (lu as Dictionary).get("cables") is Dictionary):
+		return out
+	for cle in (lu["cables"] as Dictionary):
+		var v: Variant = lu["cables"][cle]
+		if out.size() >= 256 or not (cle is String) or (cle as String).length() > 80 or not (v is Dictionary):
+			continue
+		var e: Dictionary = {}
+		var np: Variant = (v as Dictionary).get("porteurs")
+		if (np is float or np is int) and (int(np) == 1 or int(np) == 2):
+			e["porteurs"] = int(np)
+		var vo: Variant = (v as Dictionary).get("voie")                 # (écart des deux voies, m)
+		if (vo is float or vo is int) and float(vo) >= 3.0 and float(vo) <= 40.0:
+			e["voie_porteurs"] = float(vo)
+		if (v as Dictionary).get("chariot") is String and String(v["chariot"]) in ["rouge", "gris"]:
+			e["chariot"] = String(v["chariot"]) if String(v["chariot"]) == "rouge" else ""
+		if (v as Dictionary).get("cavaliers") is bool:
+			e["cavaliers"] = v["cavaliers"]
+		if not e.is_empty():
+			out[cle] = e
+	return out
 
 
 ## Données que le moteur 3D exige (ENTREES_3D), déduites du relief et des lignes du cœur pour une station qui n'en
@@ -276,6 +404,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	if relief.is_empty() or lointain.is_empty():
 		return {}
 	var lignes: Array = []
+	var reglages: Dictionary = {}
 	for rang in range(int(ouverte.nombre_lignes())):
 		var f: Dictionary = ouverte.ligne(rang)
 		var t: Dictionary = ouverte.trace_ligne(rang)
@@ -290,6 +419,8 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		var pylones: Array = []
 		for p in (t["pylones"] as Array):
 			pylones.append({"d": p["d"], "h": p["h"], "montee": p["montee"], "descente": p["descente"]})
+		if modele == "cabine_tph":
+			reglages[String(f["cle"])] = {"tension_h": _regler_tph(String(f["cle"]), profil, pylones, int(f.get("places", 0)))["tension"]}
 		lignes.append({"cle": f["cle"], "nom": f["nom"], "type": f["type"], "constructeur": f["constructeur"],
 			"annee": f["annee"], "station": f["secteur"], "quartier": t["quartier"], "vitesse": f["vitesse"],
 			"places": f["places"], "debit": t["debit"], "espacement": t["espacement"], "voie": t["voie"],
@@ -311,6 +442,15 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		"ENNEIGEMENT": {"bas": h_base - 200.0, "haut": h_base - 100.0},
 		"RELIEF_LOINTAIN": {"n": n, "x_ouest": xo, "z_nord": zn, "pas": PAS_LOINTAIN, "h_echelle": h_ech_l},
 	}
+	var cables: Dictionary = _cables(ouverte.donnees_moteur("livrees.json"))
+	for cle_c in cables:
+		if reglages.has(cle_c):                   # (les téléphériques seulement)
+			(reglages[cle_c] as Dictionary).merge(cables[cle_c], true)
+	if not reglages.is_empty():
+		tables["REGLAGES"] = reglages
+	var teintes: Dictionary = _livrees(ouverte.donnees_moteur("livrees.json"))
+	if not teintes.is_empty():
+		tables["TEINTES_CABINES"] = teintes
 	return {"domaine.json": JSON.stringify({"tables": tables}).to_utf8_buffer(), "lignes.bin": lignes_bin,
 		"relief_hauteurs.png": relief, "relief_lointain_hauteurs.png": lointain,
 		"relief_ortho.jpg": _image_teinte(h_relief, nx, nz, e[6]), "relief_lointain.jpg": _image_teinte(h_loin, n, n, PAS_LOINTAIN)}

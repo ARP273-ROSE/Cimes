@@ -397,6 +397,9 @@ func _a_garder() -> Array:
 		garder.append(pt)
 	for p in _portes:
 		garder.append(p[0])
+	# (caisse ronde : elle tourne d'un bloc, portes comprises ; fusionnée dans les pièces fixes, seules les portes tournaient)
+	if _caisse_tph != null and is_instance_valid(_caisse_tph):
+		garder.append(_caisse_tph)
 	# perche télescopique du TKD : chaque élément coulisse dans le précédent, l'assiette au bout
 	for c in _coulisses:
 		garder.append(c)
@@ -1052,9 +1055,13 @@ func _places_passagers() -> Array:
 		return call("places_debout")
 	if famille == "cabine_tph":
 		var yt: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
-		for iz in range(12):
+		var ronde2: bool = est_ronde(teinte)
+		for iz in range(6 if ronde2 else 12):
 			for ix in range(6):
-				out.append([Transform3D(Basis.IDENTITY, Vector3(-1.0 + 0.40 * ix, yt, -2.2 + 0.40 * iz)), false])
+				var q: Vector3 = Vector3(-1.0 + 0.40 * ix, yt, (-1.0 if ronde2 else -2.2) + 0.40 * iz)
+				if ronde2 and Vector2(q.x, q.z).length() > R_RONDE - 0.30:
+					continue
+				out.append([Transform3D(Basis.IDENTITY, q), false])
 		return out
 	if famille == "cabine_3s":
 		for avant in [false, true]:
@@ -1218,7 +1225,7 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 	if famille == "cabine_tph":
 		# debout, au milieu de la cabine (on tient la barre)
 		var yp2: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
-		var zi: float = (clampf(float(i if i >= 0 else 2), 0.0, 4.0) - 2.0) * 1.0
+		var zi: float = (clampf(float(i if i >= 0 else 2), 0.0, 4.0) - 2.0) * (0.4 if est_ronde(teinte) else 1.0)
 		return Vector3(0.6, yp2, zi)
 	if famille == "cabine_3s":
 		# banquettes de 6 places face à face (z = ±0,95), plancher 0,20 m
@@ -1250,12 +1257,13 @@ func formes_collision(cote_ext: float) -> Array:
 		return f
 	if famille == "cabine_tph":
 		var yt: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
-		f.append([Vector3(3.0, 0.15, 5.6), Vector3(0, yt - 0.075, 0), false])
-		f.append([Vector3(3.0, 0.10, 5.6), Vector3(0, -H_SUSP_TPH - 0.12, 0), false])
-		f.append([Vector3(3.0, 2.5, 0.06), Vector3(0, yt + 1.25, -2.79), false])
-		f.append([Vector3(3.0, 2.5, 0.06), Vector3(0, yt + 1.25, 2.79), false])
-		f.append([Vector3(0.06, 2.5, 5.6), Vector3(-cote_ext * 1.51, yt + 1.25, 0), true])      # (portes des deux côtés)
-		f.append([Vector3(0.06, 2.5, 5.6), Vector3(cote_ext * 1.51, yt + 1.25, 0), true])
+		var lz: float = 3.0 if est_ronde(teinte) else 5.6          # (caisse ronde : boîte au diamètre de la caisse)
+		f.append([Vector3(3.0, 0.15, lz), Vector3(0, yt - 0.075, 0), false])
+		f.append([Vector3(3.0, 0.10, lz), Vector3(0, -H_SUSP_TPH - 0.12, 0), false])
+		f.append([Vector3(3.0, 2.5, 0.06), Vector3(0, yt + 1.25, -lz * 0.5 + 0.01), false])
+		f.append([Vector3(3.0, 2.5, 0.06), Vector3(0, yt + 1.25, lz * 0.5 - 0.01), false])
+		f.append([Vector3(0.06, 2.5, lz), Vector3(-cote_ext * 1.51, yt + 1.25, 0), true])      # (portes des deux côtés)
+		f.append([Vector3(0.06, 2.5, lz), Vector3(cote_ext * 1.51, yt + 1.25, 0), true])
 		return f
 	if famille == "cabine_3s":
 		var yb: float = -H_SUSP_3S - 0.08 - _h_cab("cabine_3s") + 0.22
@@ -2229,6 +2237,9 @@ const H_SUSP_TPH: float = 5.2         # mesuré en vidéo : Fornet 5,1, Grande M
 
 
 var style_tph: String = ""
+## Inscription sous les vitres : seulement sur les appareils dont la station donne le modèle de gares (les autres
+## n'ont pas à porter le nom d'un autre lieu).
+var inscription_tph: bool = true
 ## Côté (signe de x) du bras de suspente : vers l'extérieur de la ligne, posé par la ligne (retour
 ## d'utilisateur du 11/11/2026 : « support chariot vers cabine du mauvais côté »).
 var cote_tph: float = 1.0
@@ -2241,12 +2252,27 @@ var cote_tph: float = 1.0
 ## dans un plan vertical parallèle à la ligne, À L'EXTÉRIEUR de la paire de porteurs ; la tête (gousset riveté)
 ## est articulée au flanc du chariot ; les jambes s'écartent dès la tête jusqu'aux bouts du toit ; échelle le
 ## long d'une jambe, entretoise basse, longeron sur le toit.
-func _suspente_tph(hs: float, m: String, m_chariot: String, zp: float, courbe: bool = false) -> void:
+func _suspente_tph(hs: float, m: String, m_chariot: String, zp: float, courbe: bool = false, mat_seul: bool = false, echelle: bool = false) -> void:
 	var c: float = cote_tph
 	var xa: float = 0.85                                  # plan du Λ (|x|), hors des sabots (±0,50)
 	var lf: float = 0.30                                  # épaisseur en travers
 	var y_toit: float = -hs - 0.02
 	var y_tete: float = 0.30
+	if mat_seul:
+		# un seul mât droit, de la poutre du chariot au milieu du toit (photos : cabines récentes, rondes ou à bouts
+		# inclinés) ; chape sous la poutre, platine au toit, échelle sur la face aval
+		var th: Vector3 = Vector3(0, -0.55, 0)
+		var bas: Vector3 = Vector3(0, y_toit + 0.10, 0)
+		RemonteeKit.boite_en(self, Vector3(0.50, 0.50, 0.56), Vector3(0, -0.72, 0), m)
+		RemonteeKit.caisson(self, PackedVector3Array([th, bas]), 0.46, 0.40, lf + 0.06, m, Vector3.RIGHT)
+		RemonteeKit.cylindre(self, 0.55, 0.62, 0.16, Transform3D(Basis.IDENTITY, Vector3(0, y_toit + 0.02, 0)), m, 20)
+		if echelle:
+			for sx in [-1.0, 1.0]:
+				RemonteeKit.barre(self, th + Vector3(sx * 0.20, -0.6, 0.34), bas + Vector3(sx * 0.20, 0.3, 0.34), 0.022, "galva", 6)
+			for k in range(int((th.y - bas.y - 1.0) / 0.30)):
+				var yb: float = bas.y + 0.45 + k * 0.30
+				RemonteeKit.barre(self, Vector3(-0.20, yb, 0.34), Vector3(0.20, yb, 0.34), 0.014, "galva", 6)
+		return
 	# tête : gousset riveté à hauteur du chariot, accroché à son flanc par deux flasques et l'axe
 	RemonteeKit.boite_en(self, Vector3(lf + 0.04, 0.90, 0.80), Vector3(c * xa, y_tete - 0.30, 0), m)
 	for sz in [-1.0, 1.0]:
@@ -2345,6 +2371,8 @@ func _cabine_tph() -> void:
 	add_child(ch)
 	var gris: String = "galva_pylone"
 	var fornet: bool = style_tph == "fornet"
+	var ronde: bool = est_ronde(teinte) and not fornet
+	var trapeze: bool = est_trapeze(teinte) and not fornet
 	# chariot (fiches RM.net) : deux porteurs par voie, une rangée de 12 galets sur chacun, et un frein par porteur, en amont des galets ; galets
 	# par paires sur balanciers, joues de part et d'autre, poutre-caisson en travers des deux rangées,
 	# attaches du tracteur aux deux bouts. Châssis rouge au Fornet (photos).
@@ -2358,9 +2386,47 @@ func _cabine_tph() -> void:
 	var pas: float = 0.40 if fornet else 0.37
 	var lr: float = (n_g / 2 * 0.84 + 0.3) if fornet else (n_g / 2 * 0.74 + 0.3)     # longueur d'une rangée
 	var coul: String = "cabine_rouge" if fornet else gris
-	var xr: float = E_PORTEURS_TPH * 0.5
-	for sx in [-1.0, 1.0]:
+	var xr: float = 0.0 if porteur_unique else E_PORTEURS_TPH * 0.5
+	for sx in ([1.0] if porteur_unique else [-1.0, 1.0]):
 		# (plus de joues sur toute la longueur : elles cachaient les galets ; balanciers par paire, photos)
+		if porteur_unique:
+			# chariot à un porteur (photo d'utilisateur du 2e tronçon de l'Aiguille du Midi, reportage technique) : UNE
+			# rangée de huit grands galets à rayons garnis d'orange, par paires sur balanciers, les paires deux à deux
+			# sur un palonnier ajouré ; poutre maîtresse, passerelle d'entretien en caillebotis sur le flanc, trompettes
+			# jaunes du tracteur aux deux bouts. Châssis sombre, ou rouge à galets nus (1er tronçon).
+			var rouge: bool = style_chariot == "rouge"
+			var rgm: float = 0.28
+			var m_ch: String = "cabine_rouge" if rouge else "peinture_anthracite"
+			var yg: float = rgm + PyloneRemontee.R_CABLE
+			for km in range(4):
+				var zm0: float = (km - 1.5) * 1.36
+				var pm: Node3D = _paire_tph(ch, 0.0, zm0, 0.62)
+				for sjm in [-1.0, 1.0]:
+					_galet_tph(pm, Vector3(0, yg, sjm * 0.31), rgm)
+					if not rouge:
+						RemonteeKit.cylindre(pm, rgm + 0.02, rgm + 0.02, 0.085, Transform3D(Basis(Vector3.FORWARD, PI * 0.5),
+							Vector3(0, yg, sjm * 0.31)), "orange_sabot", 24)
+				for sfm in [-1.0, 1.0]:
+					RemonteeKit.boite_en(pm, Vector3(0.025, 0.14, 0.78), Vector3(sfm * 0.10, yg - 0.07, 0), m_ch)
+				RemonteeKit.cylindre(pm, 0.05, 0.05, 0.26, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(0, yg - 0.07, 0)), "acier", 10)
+			# palonniers (un pour deux paires) sous les balanciers, poutre maîtresse entre eux, axe de la suspente
+			for sp in [-1.0, 1.0]:
+				for sfp in [-1.0, 1.0]:
+					RemonteeKit.boite_en(ch, Vector3(0.03, 0.34, 1.75), Vector3(sfp * 0.14, yg - 0.52, sp * 1.36), m_ch)
+				RemonteeKit.cylindre(ch, 0.06, 0.06, 0.36, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(0, yg - 0.42, sp * 1.36)), "acier", 10)
+			RemonteeKit.boite_en(ch, Vector3(0.30, 0.30, 3.1), Vector3(0, yg - 0.86, 0), m_ch)
+			RemonteeKit.cylindre(ch, 0.09, 0.09, 0.60, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(0, yg - 0.70, 0)), "acier", 12)
+			# passerelle d'entretien sur le flanc extérieur (caillebotis et lisse), frein de chariot en amont
+			RemonteeKit.boite_en(ch, Vector3(0.70, 0.04, 1.30), Vector3(cote_tph * 0.62, yg - 0.80, 0.2), "galva")
+			for zl in [-0.45, 0.85]:
+				RemonteeKit.barre(ch, Vector3(cote_tph * 0.95, yg - 0.78, zl), Vector3(cote_tph * 0.95, yg - 0.05, zl), 0.018, "galva", 6)
+			RemonteeKit.barre(ch, Vector3(cote_tph * 0.95, yg - 0.05, -0.45), Vector3(cote_tph * 0.95, yg - 0.05, 0.85), 0.018, "galva", 6)
+			RemonteeKit.boite_en(ch, Vector3(0.30, 0.26, 0.50), Vector3(0, yg - 0.30, -2.95), m_ch)
+			# trompettes du tracteur, de part et d'autre des mordaches
+			for st in [-1.0, 1.0]:
+				RemonteeKit.cylindre(ch, 0.035, 0.06, 0.55, Transform3D(Basis(Vector3.RIGHT, st * PI * 0.5),
+					Vector3(0, -Telepherique.Y_TRACTEUR_TPH, st * 1.9)), "jaune_poulie", 12)
+			continue
 		if fornet:
 			# photos d'utilisateur du 11/11/2026 : 6 paires de grands galets à rayons par porteur, chaque paire sur
 			# un balancier rouge en U (deux flasques, axe central) ; pas de corps au-dessus des galets (retour
@@ -2390,10 +2456,11 @@ func _cabine_tph() -> void:
 		RemonteeKit.boite_en(ch, Vector3(0.36, 0.30, 0.55), Vector3(sx * xr, rg * 0.5, -lr * 0.5 - 0.30), "peinture_anthracite")
 	# (vérin et projecteur le long d'un longeron extérieur qui n'existe plus : ils flottaient, retirés le 01/12/2026)
 	# poutre maîtresse entre les deux rangées (les galets restent visibles par-dessus, photos du Fornet)
-	RemonteeKit.boite_en(ch, Vector3(0.24, 0.36, lr * 0.85), Vector3(0, rg + 0.12, 0), coul)
+	if not porteur_unique:
+		RemonteeKit.boite_en(ch, Vector3(0.24, 0.36, lr * 0.85), Vector3(0, rg + 0.12, 0), coul)
 	# (traverses entre les deux rangées ; les blocs d'attache aux deux bouts ne servaient plus — attache unique au
 	# milieu depuis le 19/11 — retirés le 01/12/2026)
-	for bz in [-1.0, 1.0]:
+	for bz in ([] if porteur_unique else [-1.0, 1.0]):
 		RemonteeKit.boite_en(ch, Vector3(E_PORTEURS_TPH + 0.30, 0.22, 0.30), Vector3(0, 0.25, bz * lr * 0.30), coul)
 	# attache du tracteur : UNE, au milieu du chariot, sous la poutre centrale ; le tracteur passe juste sous elle
 	# (retour d'utilisateur du 19/11/2026 : « il y a une attache, elle est au milieu, et c'est un peu plus haut »)
@@ -2402,12 +2469,15 @@ func _cabine_tph() -> void:
 	RemonteeKit.boite_en(ch, Vector3(0.20, y_haut - (yt - 0.05), 0.50), Vector3(0, (y_haut + yt - 0.05) * 0.5, 0), gris)
 	RemonteeKit.cylindre(ch, 0.055, 0.055, 0.60, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, yt, 0)), "acier", 10)
 	var hs: float = H_SUSP_TPH
-	_suspente_tph(hs, "alu_pince" if fornet else gris, coul, 1.55 if fornet else 2.55, fornet)
+	_suspente_tph(hs, "peinture_anthracite" if ronde else ("peinture_gris" if trapeze else ("alu_pince" if fornet else gris)), coul,
+		1.55 if fornet else (0.85 if ronde else 2.55), fornet, ronde or trapeze, trapeze)
 	# caisse
 	var cab: Node3D = Node3D.new()
 	cab.name = "Caisse"
 	cab.position = Vector3(0, -hs - 0.08, 0)
 	add_child(cab)
+	if ronde:
+		_caisse_tph = cab
 	var H: float = _h_cab(famille)
 	var mailles: Dictionary = _maillage_cabine(famille, PANS_FORNET if fornet else teinte)
 	for cle in ["coque", "vitres"]:
@@ -2421,7 +2491,7 @@ func _cabine_tph() -> void:
 			var m2: MeshInstance3D = MeshInstance3D.new()
 			m2.mesh = mailles[cle2 + ("_p" if sz > 0 else "_m")]
 			v.add_child(m2)
-		_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * 0.75)])
+		_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * (0.40 if ronde else 0.75))])
 		# face X− : les mêmes vantaux, en miroir
 		var vm: Node3D = Node3D.new()
 		vm.name = "PorteMiroir"
@@ -2431,7 +2501,7 @@ func _cabine_tph() -> void:
 			var m3: MeshInstance3D = MeshInstance3D.new()
 			m3.mesh = mailles[cle3 + ("_p" if sz > 0 else "_m")]
 			vm.add_child(m3)
-		_portes.append([vm, Vector3.ZERO, Vector3(-0.06, 0, sz * 0.75)])
+		_portes.append([vm, Vector3.ZERO, Vector3(-0.06, 0, sz * (0.40 if ronde else 0.75))])
 	# deux cabines différentes (fiche RM.net) : la n° 1 Swoboda 1993, toit et
 	# liseré bleus, vitrage bleuté ; la n° 2 CWA Varos 2003, liseré gris
 	# argent, vitrage sombre
@@ -2461,10 +2531,10 @@ func _cabine_tph() -> void:
 			RemonteeKit.boite_en(cab, Vector3(0.04, 1.35, 0.06), Vector3(-1.52, -0.95, zm), "cabine_blanche")
 		for zm2 in [-bp * 0.62]:
 			RemonteeKit.boite_en(cab, Vector3(0.04, 1.35, 0.06), Vector3(1.52, -0.95, zm2), "cabine_blanche")
-	for sz2 in ([] if fornet else [-1.0, 1.0]):
+	for sz2 in ([] if fornet or ronde or trapeze else [-1.0, 1.0]):
 		for xm in [-0.5, 0.5]:
 			RemonteeKit.boite_en(cab, Vector3(0.06, 1.35, 0.04), Vector3(xm, -0.95, sz2 * 2.80), "cabine_blanche")
-	for sx2 in ([] if fornet else [-1.0, 1.0]):
+	for sx2 in ([] if fornet or ronde or trapeze else [-1.0, 1.0]):
 		for k2 in range(-2, 3):
 			if absf(k2) < 1:
 				continue          # baie de la porte (une de chaque côté)
@@ -2472,63 +2542,77 @@ func _cabine_tph() -> void:
 	# Fornet (photos) : pas de garde-corps sur le toit (le châssis rouge plat sous le plancher est retiré, demande
 	# d'utilisateur du 12/11/2026 : « enlève le rectangle sous la cabine »)
 	# toit : plate-forme de service, garde-corps, trappe
-	for sx3 in ([] if fornet else [-1.0, 1.0]):
+	for sx3 in ([] if fornet or ronde or trapeze else [-1.0, 1.0]):
 		RemonteeKit.barre(cab, Vector3(sx3 * 1.30, 0.55, -2.55), Vector3(sx3 * 1.30, 0.55, 2.55), 0.025, "galva", 6)
 		for k3 in range(6):
 			var zz: float = -2.55 + k3 * 1.02
 			RemonteeKit.barre(cab, Vector3(sx3 * 1.30, 0.0, zz), Vector3(sx3 * 1.30, 0.55, zz), 0.02, "galva", 6)
-	RemonteeKit.boite_en(cab, Vector3(0.8, 0.06, 0.8), Vector3(-0.5, 0.03, -1.6), "galva_pylone")
-	# la même trappe vue de dedans : cadre jaune, panneau, poignée, et l'échelle qui y mène (demande du 03/12/2026)
-	RemonteeKit.boite_en(cab, Vector3(0.74, 0.02, 0.74), Vector3(-0.5, -0.30, -1.6), "galva_pylone")
-	for et in [-0.40, 0.40]:
-		RemonteeKit.boite_en(cab, Vector3(0.06, 0.04, 0.86), Vector3(-0.5 + et, -0.31, -1.6), "jaune_securite")
-		RemonteeKit.boite_en(cab, Vector3(0.86, 0.04, 0.06), Vector3(-0.5, -0.31, -1.6 + et), "jaune_securite")
-	RemonteeKit.boite_en(cab, Vector3(0.20, 0.03, 0.04), Vector3(-0.5, -0.34, -1.4), "noir_mat")
-	for sxe in [-0.18, 0.18]:
-		RemonteeKit.barre(cab, Vector3(-1.34, -H + 0.2, -1.6 + sxe), Vector3(-1.34, -0.34, -1.6 + sxe), 0.018, "acier", 6)
-	for ke in range(7):
-		RemonteeKit.barre(cab, Vector3(-1.34, -H + 0.45 + 0.28 * ke, -1.78), Vector3(-1.34, -H + 0.45 + 0.28 * ke, -1.42), 0.014, "acier", 6)
-	# intérieur : plancher, poste du conducteur à l'avant, barres de maintien
-	var yp: float = -H + 0.12
-	RemonteeKit.boite_en(cab, Vector3(2.85, 0.03, 5.4), Vector3(0, yp, 0), "tapis_fonce")
-	# main courante tout autour, sous les vitres, et plinthe sombre (photos d'intérieur des cabines Von Roll)
-	var xi: float = 1.38
-	var zi: float = 2.62
-	var yh: float = yp + 1.0
-	# (côté portes, +x : main courante et plinthe coupées au droit de la baie, entre ses deux montants à ±0,95 m —
-	# retour d'utilisateur du 12/11/2026 : « la rambarde ne s'interrompt pas quand t'ouvres les portes »)
-	var zb: float = 0.95
-	for sxi in [-1.0, 1.0]:
-		var trons: Array = [[-zi + 0.45, -zb], [zb, zi - 0.45]]          # (une porte de chaque côté)
-		for tr in trons:
-			RemonteeKit.barre(cab, Vector3(sxi * xi, yh, tr[0]), Vector3(sxi * xi, yh, tr[1]), 0.022, "acier", 6)
-			var zp0: float = -zi + 0.05 if float(tr[0]) < -zi + 1.0 else float(tr[0])
-			var zp1: float = zi - 0.05 if float(tr[1]) > zi - 1.0 else float(tr[1])
-			RemonteeKit.boite_en(cab, Vector3(0.03, 0.16, zp1 - zp0), Vector3(sxi * (xi + 0.06), yp + 0.09, (zp0 + zp1) * 0.5), "peinture_anthracite")
-		RemonteeKit.barre(cab, Vector3(-xi + 0.45, yh, sxi * zi), Vector3(xi - 0.45, yh, sxi * zi), 0.022, "acier", 6)
-		RemonteeKit.boite_en(cab, Vector3(2.8, 0.16, 0.03), Vector3(0, yp + 0.09, sxi * (zi + 0.10)), "peinture_anthracite")
-		for kz in range(4):
-			var zz2: float = -zi + 0.6 + kz * (2.0 * zi - 1.2) / 3.0
-			if absf(zz2) < zb:
+	if ronde:
+		# intérieur rond : plancher, main courante en couronne sous les vitres (ouverte aux deux portes), plafonnier
+		var ypr: float = -H + 0.12
+		RemonteeKit.cylindre(cab, R_RONDE - 0.10, R_RONDE - 0.10, 0.03, Transform3D(Basis.IDENTITY, Vector3(0, ypr, 0)), "tapis_fonce", 32)
+		RemonteeKit.cylindre(cab, 0.45, 0.45, 0.04, Transform3D(Basis.IDENTITY, Vector3(0, -0.30, 0)), "blanc_plaque", 20)
+		var rc: float = R_RONDE - 0.16
+		for kc in range(24):
+			var a0c: float = TAU * float(kc) / 24.0
+			var a1c: float = TAU * float(kc + 1) / 24.0
+			# (portes sur les faces ±x : la couronne s'ouvre devant elles)
+			if absf(sin((a0c + a1c) * 0.5)) < 0.36:
 				continue
-			RemonteeKit.barre(cab, Vector3(sxi * xi, yh, zz2), Vector3(sxi * (xi + 0.06), yh, zz2), 0.015, "acier", 4)
-		# bouts de la main courante coupée : retour vers la paroi
-		for sz3 in [-1.0, 1.0]:
-			RemonteeKit.barre(cab, Vector3(sxi * xi, yh, sz3 * zb), Vector3(sxi * (xi + 0.06), yh, sz3 * zb), 0.015, "acier", 4)
-	# rampe lumineuse au plafond
-	RemonteeKit.boite_en(cab, Vector3(0.25, 0.04, 4.6), Vector3(0, -0.30, 0), "blanc_plaque")
-	RemonteeKit.boite_en(cab, Vector3(1.2, 1.0, 0.6), Vector3(-0.6, yp + 0.5, -2.35), "peinture_anthracite")
-	RemonteeKit.boite_en(cab, Vector3(1.1, 0.04, 0.5), Vector3(-0.6, yp + 1.02, -2.35), "noir_mat")
-	# barres de maintien : au plafond partout ; colonnes hors du passage entre les deux portes (retour d'utilisateur
-	# du 16/11/2026 : « que la main courante ne soit pas au milieu du chemin » — une colonne était dans l'axe de la porte)
-	for k in range(5):
-		var z: float = -1.8 + k * 0.9
-		RemonteeKit.barre(cab, Vector3(-1.2, -0.45, z), Vector3(1.2, -0.45, z), 0.02, "acier", 6)
-	for z_col in [-1.9, -1.25, 1.25, 1.9]:
-		RemonteeKit.barre(cab, Vector3(0, yp, z_col), Vector3(0, -0.45, z_col), 0.025, "acier", 6)
+			RemonteeKit.barre(cab, Vector3(rc * cos(a0c), ypr + 1.0, rc * sin(a0c)), Vector3(rc * cos(a1c), ypr + 1.0, rc * sin(a1c)), 0.022, "acier", 6)
+	else:
+		RemonteeKit.boite_en(cab, Vector3(0.8, 0.06, 0.8), Vector3(-0.5, 0.03, -1.6), "galva_pylone")
+		# la même trappe vue de dedans : cadre jaune, panneau, poignée, et l'échelle qui y mène (demande du 03/12/2026)
+		RemonteeKit.boite_en(cab, Vector3(0.74, 0.02, 0.74), Vector3(-0.5, -0.30, -1.6), "galva_pylone")
+		for et in [-0.40, 0.40]:
+			RemonteeKit.boite_en(cab, Vector3(0.06, 0.04, 0.86), Vector3(-0.5 + et, -0.31, -1.6), "jaune_securite")
+			RemonteeKit.boite_en(cab, Vector3(0.86, 0.04, 0.06), Vector3(-0.5, -0.31, -1.6 + et), "jaune_securite")
+		RemonteeKit.boite_en(cab, Vector3(0.20, 0.03, 0.04), Vector3(-0.5, -0.34, -1.4), "noir_mat")
+		for sxe in [-0.18, 0.18]:
+			RemonteeKit.barre(cab, Vector3(-1.34, -H + 0.2, -1.6 + sxe), Vector3(-1.34, -0.34, -1.6 + sxe), 0.018, "acier", 6)
+		for ke in range(7):
+			RemonteeKit.barre(cab, Vector3(-1.34, -H + 0.45 + 0.28 * ke, -1.78), Vector3(-1.34, -H + 0.45 + 0.28 * ke, -1.42), 0.014, "acier", 6)
+		# intérieur : plancher, poste du conducteur à l'avant, barres de maintien
+		var yp: float = -H + 0.12
+		RemonteeKit.boite_en(cab, Vector3(2.85, 0.03, 5.4), Vector3(0, yp, 0), "tapis_fonce")
+		# main courante tout autour, sous les vitres, et plinthe sombre (photos d'intérieur des cabines Von Roll)
+		var xi: float = 1.38
+		var zi: float = 2.62
+		var yh: float = yp + 1.0
+		# (côté portes, +x : main courante et plinthe coupées au droit de la baie, entre ses deux montants à ±0,95 m —
+		# retour d'utilisateur du 12/11/2026 : « la rambarde ne s'interrompt pas quand t'ouvres les portes »)
+		var zb: float = 0.95
+		for sxi in [-1.0, 1.0]:
+			var trons: Array = [[-zi + 0.45, -zb], [zb, zi - 0.45]]          # (une porte de chaque côté)
+			for tr in trons:
+				RemonteeKit.barre(cab, Vector3(sxi * xi, yh, tr[0]), Vector3(sxi * xi, yh, tr[1]), 0.022, "acier", 6)
+				var zp0: float = -zi + 0.05 if float(tr[0]) < -zi + 1.0 else float(tr[0])
+				var zp1: float = zi - 0.05 if float(tr[1]) > zi - 1.0 else float(tr[1])
+				RemonteeKit.boite_en(cab, Vector3(0.03, 0.16, zp1 - zp0), Vector3(sxi * (xi + 0.06), yp + 0.09, (zp0 + zp1) * 0.5), "peinture_anthracite")
+			RemonteeKit.barre(cab, Vector3(-xi + 0.45, yh, sxi * zi), Vector3(xi - 0.45, yh, sxi * zi), 0.022, "acier", 6)
+			RemonteeKit.boite_en(cab, Vector3(2.8, 0.16, 0.03), Vector3(0, yp + 0.09, sxi * (zi + 0.10)), "peinture_anthracite")
+			for kz in range(4):
+				var zz2: float = -zi + 0.6 + kz * (2.0 * zi - 1.2) / 3.0
+				if absf(zz2) < zb:
+					continue
+				RemonteeKit.barre(cab, Vector3(sxi * xi, yh, zz2), Vector3(sxi * (xi + 0.06), yh, zz2), 0.015, "acier", 4)
+			# bouts de la main courante coupée : retour vers la paroi
+			for sz3 in [-1.0, 1.0]:
+				RemonteeKit.barre(cab, Vector3(sxi * xi, yh, sz3 * zb), Vector3(sxi * (xi + 0.06), yh, sz3 * zb), 0.015, "acier", 4)
+		# rampe lumineuse au plafond
+		RemonteeKit.boite_en(cab, Vector3(0.25, 0.04, 4.6), Vector3(0, -0.30, 0), "blanc_plaque")
+		RemonteeKit.boite_en(cab, Vector3(1.2, 1.0, 0.6), Vector3(-0.6, yp + 0.5, -2.35), "peinture_anthracite")
+		RemonteeKit.boite_en(cab, Vector3(1.1, 0.04, 0.5), Vector3(-0.6, yp + 1.02, -2.35), "noir_mat")
+		# barres de maintien : au plafond partout ; colonnes hors du passage entre les deux portes (retour d'utilisateur
+		# du 16/11/2026 : « que la main courante ne soit pas au milieu du chemin » — une colonne était dans l'axe de la porte)
+		for k in range(5):
+			var z: float = -1.8 + k * 0.9
+			RemonteeKit.barre(cab, Vector3(-1.2, -0.45, z), Vector3(1.2, -0.45, z), 0.02, "acier", 6)
+		for z_col in [-1.9, -1.25, 1.25, 1.9]:
+			RemonteeKit.barre(cab, Vector3(0, yp, z_col), Vector3(0, -0.45, z_col), 0.025, "acier", 6)
 	# inscription sous les vitres, sur les quatre faces (photos)
-	for f in [[Vector3(0, -2.05, 2.815), 0.0, 1.0], [Vector3(0, -2.05, -2.815), PI, 1.0], [Vector3(1.535, -2.05, -1.2), PI * 0.5, 0.8],
-			[Vector3(-1.535, -2.05, 1.2), -PI * 0.5, 0.8]]:
+	for f in ([[Vector3(0, -2.05, 2.815), 0.0, 1.0], [Vector3(0, -2.05, -2.815), PI, 1.0], [Vector3(1.535, -2.05, -1.2), PI * 0.5, 0.8],
+			[Vector3(-1.535, -2.05, 1.2), -PI * 0.5, 0.8]] if inscription_tph else []):
 		var l: MeshInstance3D = RemonteeKit.texte_fige(cab, "VAL D'ISÈRE" if fornet else "CAPITALE DU SKI D'ÉTÉ", 80,
 			0.0032 * float(f[2]), Color(0.12, 0.25, 0.60) if fornet else Color(0.75, 0.10, 0.12))
 		l.visibility_range_end = 120.0
@@ -2673,6 +2757,52 @@ static func _contour(a: float, b: float, r: float, pans: bool = false) -> Array:
 
 static var _cache_cabines: Dictionary = {}
 
+## Cabine ronde d'un va-et-vient (livrée suivie de « /ronde ») : caisse presque circulaire au diamètre de la voie des
+## quais (3,04 m), deux portes face à face, qui fait un tour sur elle-même pendant le trajet (tourner_caisse).
+const SUFFIXE_RONDE: String = "/ronde"
+const R_RONDE: float = 1.52
+const PLAT_RONDE: float = 0.45               # demi-largeur du pan droit qui porte une porte
+
+
+static func est_ronde(teinte_: String) -> bool:
+	return teinte_.ends_with(SUFFIXE_RONDE)
+
+
+## Caisse à bouts inclinés (livrée suivie de « /trapeze », d'après photos de profil) : toit plus court que la ceinture,
+## vitrage du toit à la ceinture, bas rentré, arêtes des bouts et filet bas à la couleur du liseré, sans meneaux
+## rapportés ni garde-corps de toit.
+const SUFFIXE_TRAPEZE: String = "/trapeze"
+
+
+static func est_trapeze(teinte_: String) -> bool:
+	return teinte_.ends_with(SUFFIXE_TRAPEZE)
+
+
+var _caisse_tph: Node3D = null
+## Chariot à un porteur : "rouge" (châssis rouge, galets nus) ou "" (châssis gris, galets garnis d'orange).
+var style_chariot: String = ""
+## Chariot sur un seul porteur (Telepherique.porteur_unique) : les deux rangées de galets n'en font qu'une, dans l'axe.
+var porteur_unique: bool = false
+
+
+## Tourne la caisse (pas le chariot ni la suspente) de `angle` radians autour de la verticale.
+func tourner_caisse(angle: float) -> void:
+	if _caisse_tph != null and is_instance_valid(_caisse_tph):
+		_caisse_tph.rotation.y = angle
+
+
+## Livrée propre à la ligne, donnée par la station : teinte « #caisse#liseré#toit » (trois couleurs en hexadécimal,
+## les deux dernières facultatives : le liseré et le toit gardent alors ceux de la famille). Couleur de la pièce
+## `nom`, ou null si la teinte n'est pas une livrée ou ne dit rien de cette pièce.
+static func couleur_livree(teinte_: String, nom: String) -> Variant:
+	if not teinte_.begins_with("#"):
+		return null
+	var rang: int = ["caisse", "liseré", "toit", "cadre"].find(nom)
+	var parts: PackedStringArray = teinte_.get_slice("/", 0).substr(1).split("#")
+	if rang < 0 or rang >= parts.size() or parts[rang].length() != 6 or not parts[rang].is_valid_hex_number():
+		return null
+	return Color.html(parts[rang])
+
 
 ## Couleurs : caisse (bas), cadre (pourtour noir), toit, liseré.
 static func _mat_cabine(nom: String, fam: String, teinte_: String = "") -> Material:
@@ -2693,6 +2823,8 @@ static func _mat_cabine(nom: String, fam: String, teinte_: String = "") -> Mater
 			base = "cabine_noire"
 		"vitre":
 			base = {"cabine_tph": "vitre_bleue", "cabine_3s": "vitre_bleu_clair"}.get(fam, "vitre_teintee")
+	if nom == "vitre" and fam == "cabine_tph" and teinte_.begins_with("#"):
+		base = "vitre_teintee"                   # (livrée propre : vitrage sombre des cabines récentes, d'après photos)
 	if teinte_ == "noire" and (nom == "caisse" or nom == "liseré" or nom == "toit"):
 		base = "cabine_noire"
 	elif teinte_ == "gris" and nom == "liseré":
@@ -2702,6 +2834,9 @@ static func _mat_cabine(nom: String, fam: String, teinte_: String = "") -> Mater
 		# double face : on voit l'intérieur de la caisse à travers les vitres
 		var m2: StandardMaterial3D = (m as StandardMaterial3D).duplicate()
 		m2.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var propre: Variant = couleur_livree(teinte_, nom)
+		if propre != null:
+			m2.albedo_color = propre
 		if teinte_ == "gris" and (nom == "caisse" or nom == "toit"):
 			# gris métal (photos de Tovière et des Brévières)
 			m2.albedo_color = Color(0.60, 0.62, 0.64)
@@ -2724,7 +2859,29 @@ static func _maillage_cabine(fam: String, teinte_: String = "") -> Dictionary:
 	var y_bas_porte: float = -H + 0.12
 	var anneaux: Array = []
 	var pans: bool = teinte_ == PANS_FORNET
+	var ronde: bool = fam == "cabine_tph" and est_ronde(teinte_)
+	var s_porte: float = 0.86 if ronde else _s_porte(fam)
+	if ronde:
+		# (d'après photos : toit clair à bord arrondi, vitrage sombre du plancher au toit, fond en coupelle claire)
+		prof = []
+		for c in [[0.00, 0.90, "toit"], [0.05, 1.28, "toit"], [0.14, 1.46, "caisse"], [0.20, 1.51, "cadre"],
+				[0.26, 1.52, "vitre"], [2.02, 1.52, "cadre"], [2.08, 1.51, "caisse"], [2.30, 1.40, "caisse"],
+				[2.48, 1.20, "caisse"], [2.62, 0.92, "caisse"], [2.70, 0.60, ""]]:
+			prof.append([-float(c[0]), c[1], c[1], 0.0, c[2]])
+	var trapeze: bool = fam == "cabine_tph" and est_trapeze(teinte_)
+	if trapeze:
+		prof = []
+		for c in [[0.00, 1.42, 2.34, 0.12, "toit"], [0.08, 1.50, 2.42, 0.16, "toit"], [0.22, 1.52, 2.46, 0.16, "cadre"],
+				[0.27, 1.52, 2.47, 0.16, "vitre"], [1.80, 1.52, 2.80, 0.16, "cadre"], [1.86, 1.52, 2.80, 0.16, "caisse"],
+				[2.30, 1.51, 2.74, 0.16, "liseré"], [2.37, 1.50, 2.72, 0.16, "caisse"], [2.62, 1.40, 2.50, 0.14, "caisse"],
+				[2.70, 1.30, 2.40, 0.12, ""]]:
+			prof.append([-float(c[0]), c[1], c[2], c[3], c[4]])
 	for r in prof:
+		if ronde:
+			# (pans droits gardés aux portes, qui doivent longer le quai)
+			var rr: float = R_RONDE * float(r[1]) / 1.52
+			anneaux.append(_contour(rr, rr, maxf(rr - PLAT_RONDE, 0.05)))
+			continue
 		anneaux.append(_contour(r[1], r[2], r[3] + (R_PANS_FORNET if pans else 0.0), pans))
 	var n: int = anneaux[0].size()
 	var st: Dictionary = {}
@@ -2755,21 +2912,21 @@ static func _maillage_cabine(fam: String, teinte_: String = "") -> Dictionary:
 			var mat: String = mat_bande
 			# arêtes verticales : le cadre fait le tour de la caisse
 			if mat == "vitre" and a0[3] and a1[3]:
-				mat = "cadre"
+				mat = "liseré" if trapeze else "cadre"
 			# baie de porte : face X+ (en œuf), |s| < 0,75, du plancher au haut des vitres
 			var s_mid: float = (float(a0[2]) + float(a1[2])) * 0.5
-			var dans_baie: bool = a0[1] and a1[1] and absf(s_mid) < _s_porte(fam) and y0 <= y_haut_porte + 0.001 \
+			var dans_baie: bool = a0[1] and a1[1] and absf(s_mid) < s_porte and y0 <= y_haut_porte + 0.001 \
 				and y1 >= y_bas_porte - 0.001
 			# téléphériques : la même baie sur la face X− (retour d'utilisateur du 16/11/2026 : « il faut que les portes
 			# des TPH s'ouvrent des deux côtés ») ; ses vantaux sont ceux de la face X+, en miroir
-			if fam == "cabine_tph" and a0[4] and a1[4] and absf(s_mid) < _s_porte(fam) and y0 <= y_haut_porte + 0.001 \
+			if fam == "cabine_tph" and a0[4] and a1[4] and absf(s_mid) < s_porte and y0 <= y_haut_porte + 0.001 \
 					and y1 >= y_bas_porte - 0.001:
 				continue
 			if dans_baie:
 				var cote: float = 1.0 if s_mid > 0.0 else -1.0
 				var mp: String = "vitre" if y1 > -H + 0.45 else "cadre"
 				# montants des vantaux : bords de la baie et jonction centrale
-				if absf(s_mid) > _s_porte(fam) - 0.05 or absf(s_mid) < 0.06:
+				if absf(s_mid) > s_porte - 0.05 or absf(s_mid) < 0.06:
 					mp = "cadre"
 				quad.call(st_porte[cote], mp, q, 0.03)
 				continue

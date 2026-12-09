@@ -1,5 +1,5 @@
 {
- "sources": "Photographies publiées sur Wikimedia Commons (rames Bhe 4/6 de 2022, hôtel et observatoire du sommet), emprises d'OpenStreetMap, fiche de l'exploitant (crémaillère Abt, voie métrique, courant triphasé à deux fils de contact, trois paires de pantographes, 30 km/h). ESTIMÉ d'après photos : toutes les cotes des rames et des édifices.",
+ "sources": "Photographies publiées sur Wikimedia Commons (rames Bhe 4/6 de 2022, hôtel et observatoire du sommet), emprises d'OpenStreetMap, fiche de l'exploitant (crémaillère Abt, voie métrique, courant triphasé à deux fils de contact, trois paires de pantographes, 30 km/h). ESTIMÉ d'après photos : toutes les cotes des rames et des édifices.  Livrées de cabines : rouge et blanc du téléphérique du Petit Cervin (reportage de remontees-mecaniques.net), anthracite des cabines de 2012 du Plateau Rosa (photo Wikimedia Commons). Navette Täsch – Zermatt : rouge à bas blanc (photos Wikimedia Commons), cotes ESTIMÉES. Les autres téléphériques gardent la cabine commune, faute de source. Bleu des cabines Zermatt – Furi et Gant – Hohtälli, blanc à lettres vertes de Stafal – Sant'Anna (photos des reportages de remontees-mecaniques.net).",
  "trains": {
   "crem_r48_cc_zermatt_ggb_gornergrat": {
    "catenaire": {
@@ -57,6 +57,37 @@
      0.25,
      0.27
     ]
+   }
+  },
+  "train_140": {
+   "rame": {
+    "caisse": [
+     0.84,
+     0.12,
+     0.1
+    ],
+    "bas": [
+     0.93,
+     0.93,
+     0.94
+    ],
+    "filet": [
+     0.93,
+     0.93,
+     0.94
+    ],
+    "toit": [
+     0.55,
+     0.57,
+     0.6
+    ],
+    "girouette": "ZERMATT",
+    "pantographes": 1
+   },
+   "catenaire": {
+    "fils": 1,
+    "hauteur": 4.6,
+    "portee": 40
    }
   }
  },
@@ -1988,5 +2019,12 @@
     118336
    ]
   }
- ]
+ ],
+ "cabines": {
+  "tph100_trockener_steg_matterhorn_glacier_paradi": "#cc1a1f#ededf0#ededf0",
+  "tph125_funivia_del_plateau_rosa": "#1f1f21#404247#1f1f21",
+  "tph100_zermatt_furi": "#5c8fc2#1f385c#5c8fc2",
+  "tph125_gant_hohtalli": "#386bad#1a2e4c#386bad",
+  "tph70_stafal_sant_anna": "#ededf0#268c4c#ededf0"
+ }
 }

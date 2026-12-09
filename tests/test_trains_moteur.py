@@ -111,6 +111,6 @@ def test_edifices_controles(tmp_path):
     foule = {"edifices": [{"cle": f"e{k}", "x": 0, "z": 0, "pieces": [bonne] * 400} for k in range(20)]}
     bilan = essai(tmp_path, [], foule)
     assert len(bilan) == 16 and all(e["pieces"] == 300 for e in bilan)
-    # annexe de plus d'un mébioctet : ignorée en entier
-    foule["edifices"] = foule["edifices"] * 4
+    # annexe de plus de deux mébioctets : ignorée en entier
+    foule["edifices"] = foule["edifices"] * 8
     assert essai(tmp_path, [], foule) == []

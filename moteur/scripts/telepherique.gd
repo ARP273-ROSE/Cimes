@@ -50,6 +50,11 @@ func masse_vehicule() -> float:
 	return 4500.0                       # caisse Swoboda, chariot et suspente
 
 
+## Un seul porteur par voie (réglage « porteurs » : 1), au lieu des deux des téléphériques de Tignes et Val d'Isère.
+func porteur_unique() -> bool:
+	return int(reglage("porteurs", 2)) == 1
+
+
 ## Tension horizontale d'une voie (deux porteurs, contrepoids aval) : 1,2 MN donnent une flèche de 4 à 6 %
 ## de la portée, cabine chargée à mi-portée, comme sur les photos ; ajustée sur le profil en long des montées
 ## enregistrées (traces GPS barométriques d'avril 2026) : Grande Motte 1,3 MN (4 montées, écart moyen 2,7 m,
@@ -274,7 +279,12 @@ func _groupe_incomplet() -> bool:
 
 ## Demi-largeur et demi-longueur de la caisse (embrasure des portes).
 func _demi_caisse() -> Vector2:
-	return Vector2(1.51, 2.80)
+	return Vector2(1.51, 1.51) if _ronde() else Vector2(1.51, 2.80)
+
+
+## Cabines rondes qui tournent sur elles-mêmes (livrée de la ligne suivie de « /ronde »).
+func _ronde() -> bool:
+	return VehiculeRemontee.est_ronde(String(DonneesStation.table("TEINTES_CABINES").get(String(name), "")))
 
 
 ## Skieur dans l'embrasure d'une porte, même immobile (retour d'utilisateur du 16/11/2026 : « j'ai essayé de rentrer
@@ -370,7 +380,7 @@ func arrivee_cabine(i: int) -> Array:
 
 
 func demi_interieur() -> Vector2:
-	return Vector2(1.45, 2.70)
+	return Vector2(1.45, 1.20) if _ronde() else Vector2(1.45, 2.70)
 
 
 func construire() -> void:
@@ -427,6 +437,11 @@ func _construire_corps() -> void:
 		v.numero = k + 1
 		if _modele_gares() == "fornet":
 			v.style_tph = "fornet"
+		# (livrée et forme propres à la ligne, données par la station ; sans modèle de gares, pas d'inscription)
+		v.teinte = String(DonneesStation.table("TEINTES_CABINES").get(String(name), ""))
+		v.inscription_tph = not _modele_gares().is_empty()
+		v.porteur_unique = porteur_unique()
+		v.style_chariot = String(reglage("chariot", ""))
 		v.cote_tph = signf(_x_brin(k == 0))           # fût de la suspente vers l'extérieur de la ligne
 		_enfant(v)
 		await v.construire_par_tranches(_pause.bind("téléphérique : cabine"))
@@ -947,6 +962,9 @@ func _placer(i: int) -> void:
 	v.transform = Transform3D(b, p)
 	var pente: float = atan2(yb - ya, 2.0 * z_bout * c0)
 	v.inclinaison(pente)
+	if _ronde():
+		# (un tour complet du quai aval au quai amont : les portes retrouvent les quais aux deux bouts)
+		v.tourner_caisse(TAU * clampf((d - _x_quai(true)) / maxf(_x_quai(false) - _x_quai(true), 1.0), 0.0, 1.0))
 	_poser_paires(v, d, montee, x)
 	if _dt > 0.0 and _corps_proche:
 		v.rouler(_v * _dt * (1.0 if montee else -1.0))     # galets du chariot (la cabine 1 va en sens inverse)
@@ -1230,8 +1248,10 @@ func _cables_tph() -> void:
 	_mat_porteurs = RemonteeKit.materiau_cable_tracteur(44.0 if fornet else 50.0)
 	_mat_porteurs.set_shader_parameter("lisse", true)
 	var r_por: float = 0.022 if fornet else 0.025
-	var e2: float = VehiculeRemontee.E_PORTEURS_TPH * 0.5
-	var n_cav: int = 4 if fornet else 8
+	# (réglages « porteurs » : 1 pour un seul porteur par voie ; « cavaliers » : faux pour une ligne qui n'en a pas)
+	var mono: bool = porteur_unique()
+	var e2: float = 0.0 if mono else VehiculeRemontee.E_PORTEURS_TPH * 0.5
+	var n_cav: int = 0 if not bool(reglage("cavaliers", true)) else (4 if fornet else 8)
 	var L: float = longueur_h()
 	for montee in [true, false]:
 		var x0: float = _x_brin(montee)
@@ -1251,7 +1271,7 @@ func _cables_tph() -> void:
 		# bouts du tracteur : posé sur la poulie de renvoi au fond du quai, il s'y enroule d'un quart de tour et
 		# plonge sous le quai, vers la machinerie (il filait tout droit dans le fond de la gare)
 		tra = _renvoi_tracteur(tra, x0)
-		for sx in [-1.0, 1.0]:
+		for sx in ([0.0] if mono else [-1.0, 1.0]):
 			var p2: PackedVector3Array = PackedVector3Array()
 			for q in por:
 				p2.append(Vector3(x0 + sx * e2, q.y, q.z))
@@ -1579,7 +1599,7 @@ func _lq_tph(aval: bool) -> float:
 func _sabots_tph(g: Node3D, aval: bool, y0: float, z_g: float, lq: float, m_poutre: String, m_poteau: String,
 		galet: bool) -> void:
 	var L: float = longueur_h()
-	var e2: float = VehiculeRemontee.E_PORTEURS_TPH * 0.5
+	var e2: float = 0.0 if porteur_unique() else VehiculeRemontee.E_PORTEURS_TPH * 0.5
 	var hn: float = float(_h_nez[0 if aval else 1])
 	var t_bout: float = 2.0 * hn + 0.3
 	var h_p: float = 0.75                                   # hauteur du caisson
