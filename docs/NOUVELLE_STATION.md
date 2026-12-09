@@ -164,7 +164,11 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   `chariot` (`"rouge"` ou `"gris"`), `pylones` (`"sombres"` : treillis peint foncé) et `fut_pylone`
   (`[côté en tête, fruit]` : fût effilé dans le sens de la ligne, en mètres et mètres par mètre de hauteur).
   `gare_batie` (`"amont"`, `"aval"` ou `"les_deux"`) : la gare est dessinée par un édifice de la station, le moteur
-  n'y pose que le quai (pas de bâtiment générique en doublon).
+  n'y pose que le quai (pas de bâtiment générique en doublon ; sur une boucle, la poulie seule).
+  `pulse` (`{"groupe": 3, "trains": 12, "ecart": 3, "arret": 10, "lent": 2}`) : marche pulsée, quelle que soit la
+  famille du relevé — petites cabines à pince fixe en trains de `groupe` (écart `ecart` m) répartis sur la boucle ; le
+  câble s'arrête `arret` s quand un train est en gare et roule à `lent` m/s quand une cabine passe sur un pylône.
+  Banc : `moteur/cimes/banc_pulse.gd`.
   Rangé dans la même annexe que les livrées.
 - `lignes` → par clé de ligne, `altitude_amont` (et `sur`, longueur de la rampe) : pose la gare d'arrivée à son altitude
   vraie quand le relief de la station l'écrase (gare taillée dans une paroi). La fin du profil est relevée en rampe.

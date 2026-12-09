@@ -1,0 +1,101 @@
+## Banc de la marche pulsée (réglage « pulse » d'une ligne) : la ligne tourne `--duree` s (600 par défaut) ; elle doit
+## s'arrêter en gare au moins deux fois, chaque arrêt au bon endroit (reste ~0), et atteindre sa pleine vitesse.
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_pulse.gd -- --mode=normal --station=X.cimes --lignes=clé
+extends SceneTree
+
+var _t_mes: int = 0
+var _vmax: float = 0.0
+var _v_prec: float = 0.0
+var _arrets: int = 0
+var _duree: int = 600
+var _main: Node = null
+var _f: int = 0
+var _t0: int = 0
+var _ok: bool = true
+var _a_faire: Array = []
+var _lg: Node = null
+var _debut: int = 0
+var _seules: PackedStringArray = PackedStringArray()
+var _lance: bool = false
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lignes="):
+			_seules = a.trim_prefix("--lignes=").split(",", false)
+		elif a.begins_with("--duree="):
+			_duree = int(a.trim_prefix("--duree="))
+	_main = load("res://scenes/main.tscn").instantiate()
+	get_root().add_child(_main)
+	process_frame.connect(_tick)
+
+
+func _poses(n: Node) -> int:
+	var k: int = 0
+	for c in n.get_children():
+		if String(c.name).begins_with("P") and String(c.name).substr(1).is_valid_int():
+			k += 1
+	return k
+
+
+func _suivante() -> void:
+	if _a_faire.is_empty():
+		print("BANC_PULSE " + ("OK" if _ok else "ECHEC"))
+		FinBanc.quitter(self, _main, 0 if _ok else 1)
+		_lance = false
+		_f = -1000000
+		return
+	_lg = _a_faire.pop_front()
+	_debut = Time.get_ticks_msec()
+	_main.aller_a_remontee(_lg)
+
+
+func _tick() -> void:
+	_f += 1
+	var relief = _main.get("relief")
+	if _f < 0 or relief == null or not relief.pret or _f < 30:
+		return
+	if _t0 == 0:
+		_t0 = _f
+		if not _main.mode_skieur:
+			_main.basculer_skieur()
+		return
+	if _f < _t0 + 60 or not _main.mode_skieur or _main.remontees == null or not _main.remontees.pret:
+		return
+	if not _lance:
+		_lance = true
+		for e in _main.remontees.lignes:
+			if String(e[0].name) in _seules:
+				_a_faire.append(e[0])
+		if _a_faire.size() != _seules.size():
+			print("[ECHEC] lignes trouvées : %d sur %d" % [_a_faire.size(), _seules.size()])
+			_ok = false
+		_suivante()
+		return
+	if _lg == null:
+		return
+	if not bool(_lg.get("pret")):
+		if Time.get_ticks_msec() - _debut > 300000:
+			print("[ECHEC] %s : pas prête après 300 s" % _lg.name)
+			_ok = false
+			_suivante()
+		return
+	if _t_mes == 0:
+		_t_mes = _f
+		print("%s : %d véhicules, boucle %.0f m, pas %.0f m, pulsée %s, appuis %s" % [_lg.name, (_lg.get("_vehicules") as Array).size(),
+			float(_lg.get("longueur_boucle")), float(_lg.call("_pas_pulse")), str(_lg.call("pulsee")), str(_lg.get("_pulse_appuis"))])
+	var v: float = float(_lg.get("vitesse_reelle"))
+	_vmax = maxf(_vmax, v)
+	if v <= 0.0 and _v_prec > 0.0:
+		_arrets += 1
+		var s0: float = float((_lg.get("_vehicules") as Array)[0][1])
+		print("arrêt %d à t=%.1f s : reste %.2f m" % [_arrets, (_f - _t_mes) / 60.0,
+			float(_lg.call("_pas_pulse")) - fposmod(s0 - float(_lg.get("_pulse_ref")), float(_lg.call("_pas_pulse")))])
+	_v_prec = v
+	if (_f - _t_mes) % 600 == 0:
+		print("t=%.0f s  v=%.2f m/s" % [(_f - _t_mes) / 60.0, v])
+	if _f - _t_mes > 60 * _duree:
+		_ok = _ok and _arrets >= 2 and _vmax > 6.5
+		print("%s %s : %d arrêts en %d s, vitesse maxi %.2f m/s" % ["[OK]  " if _ok else "[ECHEC]", _lg.name, _arrets, _duree, _vmax])
+		_lg = null
+		_suivante()

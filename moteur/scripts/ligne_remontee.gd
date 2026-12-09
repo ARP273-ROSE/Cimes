@@ -3826,7 +3826,7 @@ func avance_lanceur(nom_zone: String) -> float:
 ## accélération avant la sortie.
 func vitesse_en(s: float) -> float:
 	var z: Array = zone(s)
-	if z[0] == "ligne" or fixe():
+	if z[0] == "ligne" or fixe() or pulsee():
 		return vitesse
 	# sur toute la longueur du lanceur, la vitesse suit profil_lanceur (avant le 14/11/2026, un
 	# « smootherstep ») : dérivée nulle aux deux bouts, donc accélération
@@ -3886,7 +3886,10 @@ func _gare(aval: bool) -> void:
 	# gares, c'est n'importe quoi » — des troncs de pyramide de 6,4 m de
 	# profondeur fixe, qui sortaient en surplomb quand le terrain plongeait)
 	# (téléski : pas de quai, la gare est posée sur la neige)
-	if not teleski():
+	# gare déjà bâtie par la station (édifice : Panoramic Mont-Blanc à l'Aiguille du Midi) : la poulie seule
+	var batie: String = String(reglage("gare_batie", ""))
+	var deja_batie: bool = batie == "les_deux" or batie == ("aval" if aval else "amont")
+	if not teleski() and not deja_batie:
 		var tri_t: PackedVector3Array = await _terrassement(aval)
 		var mt: MeshInstance3D = await _mesh_terrassement(tri_t, y0, _socle_gare(aval))
 		g.add_child(mt)
@@ -3897,7 +3900,9 @@ func _gare(aval: bool) -> void:
 	await _pause("gare : terrassement")
 	# carénage en gélule sur colonnes, cabine du conducteur (photos des
 	# gares BMF du Marmottes Express, retour d'utilisateur, 23/10/2026)
-	if tricable():
+	if deja_batie:
+		pass
+	elif tricable():
 		_gare_3s(g, znez, zc, aval)
 	elif teleski():
 		TeleskiGare.new(self).construire(g, aval, znez, zc)
@@ -6901,6 +6906,9 @@ func _peupler() -> void:
 	if famille == "perche_debrayable":
 		await _peupler_magasin()
 		return
+	if pulsee():
+		await _peupler_pulse()
+		return
 	# un véhicule toutes les `espacement / vitesse` secondes : on parcourt la
 	# boucle avec le profil de vitesse et l'on en dépose un à chaque intervalle
 	var dt_v: float = espacement / vitesse
@@ -8679,6 +8687,9 @@ func _regler_vitesse(delta: float) -> void:
 		# lieu de freiner depuis la pleine vitesse)
 		vitesse_reelle = vitesse * CRANS[cran] if etat == "marche" else 0.0
 	var cible: float = vitesse * CRANS[cran] * cap_exploitation() if etat == "marche" else 0.0
+	if pulsee() and etat == "marche" and not _vehicules.is_empty():
+		_marche_pulsee(delta, cible)
+		return
 	if _jumelee_couplee():
 		cible = minf(cible, vitesse * jumelee._cible_regime())
 	var a: float = (_a_demarrage_teleski(delta) if teleski() else vitesse / T_DEMARRAGE) if cible > vitesse_reelle else (a_urgence() if etat == "urgence" else A_ARRET)
@@ -8686,6 +8697,95 @@ func _regler_vitesse(delta: float) -> void:
 	if etat == "arret_normal" and vitesse_reelle <= 0.0:
 		etat = "arret"
 	_coupler_jumelee()
+
+
+## Marche pulsée (réglage « pulse » : Panoramic Mont-Blanc, Aiguille du Midi – Pointe Helbronner) : pince fixe,
+## trains de `groupe` cabines répartis sur la boucle ; le câble s'arrête `arret` s chaque fois qu'un train est au
+## milieu d'une gare (et l'autre train d'en face dans l'autre gare), et ralentit à `lent` m/s quand une cabine passe
+## sur un pylône. Publiés (remontees-mecaniques.net, reportage 2451 ; lift-world 2654) : 12 trains de 3 cabines de
+## 4 places, 7 m/s, 2 m/s au passage des supports. ESTIMÉS : écart des cabines d'un train, accélération, arrêt
+## raccourci (décision de l'utilisateur : la marche reste rapide, pas l'attente réelle de plusieurs minutes).
+const A_PULSE: float = 0.4                   # m/s², démarrage et freinage du câble (ESTIMÉ)
+const PRES_APPUI: float = 6.0                # m de part et d'autre du pylône où la cabine roule au ralenti (ESTIMÉ)
+var _pulse_attente: float = 0.0
+var _pulse_parti: bool = false               # le train a quitté la gare depuis le dernier arrêt
+var _pulse_appuis: PackedFloat64Array = PackedFloat64Array()    # abscisses (boucle) des pylônes, deux brins
+var _pulse_decalages: PackedFloat64Array = PackedFloat64Array()  # abscisse de chaque véhicule − celle du véhicule 0
+var _pulse_ref: float = 0.0                  # abscisse du véhicule 0 quand le premier train est à l'arrêt en gare aval
+
+
+func pulsee() -> bool:
+	return reglage("pulse", {}) is Dictionary and not (reglage("pulse", {}) as Dictionary).is_empty()
+
+
+func _pulse(cle: String, defaut: float) -> float:
+	return float((reglage("pulse", {}) as Dictionary).get(cle, defaut))
+
+
+func _pas_pulse() -> float:
+	return longueur_boucle / maxf(1.0, _pulse("trains", 12.0))
+
+
+func _peupler_pulse() -> void:
+	var n: int = clampi(int(_pulse("trains", 12.0)), 1, 40)
+	var gr: int = clampi(int(_pulse("groupe", 3.0)), 1, 6)
+	var e: float = clampf(_pulse("ecart", 6.0), 3.0, 40.0)
+	var s_arret: float = s_gare(true, longueur_zone(true) * 0.5)
+	var dec0: float = -(gr - 1) * 0.5 * e
+	_pulse_ref = s_arret + dec0
+	_pulse_decalages = PackedFloat64Array()
+	for t in range(n):
+		for j in range(gr):
+			var dec: float = t * _pas_pulse() + (float(j) - (gr - 1) * 0.5) * e
+			_pulse_decalages.append(dec - dec0)
+			await _ajouter_vehicule(fposmod(s_arret + dec, longueur_boucle))
+			await _pause("véhicules")
+	_pulse_appuis = PackedFloat64Array()
+	for p in pylones:
+		var d: float = float((p as Dictionary)["d"])
+		for k in range(_boucle.size() - 1):
+			var z0: float = -_boucle[k].z
+			var z1: float = -_boucle[k + 1].z
+			if (z0 - d) * (z1 - d) <= 0.0 and absf(z1 - z0) > 1e-4 and zone(_cumul[k])[0] == "ligne":
+				_pulse_appuis.append(lerpf(_cumul[k], _cumul[k + 1], (d - z0) / (z1 - z0)))
+	_pulse_attente = _pulse("arret", 30.0)
+
+
+## Vitesse du câble en marche pulsée : la plus basse des limites (pleine vitesse, freinage jusqu'au prochain arrêt,
+## ralenti avant et sur chaque pylône), à l'arrêt en gare pendant `arret` s.
+func _marche_pulsee(delta: float, cible: float) -> void:
+	if vitesse_reelle < 0.0:
+		vitesse_reelle = 0.0
+	if _pulse_attente > 0.0:
+		_pulse_attente -= delta
+		vitesse_reelle = 0.0
+		return
+	var pas: float = _pas_pulse()
+	var s0: float = float(_vehicules[0][1])
+	var reste: float = pas - fposmod(s0 - _pulse_ref, pas)
+	if reste < pas - 1.0 and reste > 1.0:
+		_pulse_parti = true
+	if not _pulse_parti:
+		reste = pas                              # (au départ : le prochain arrêt est à un pas)
+	elif reste > pas - 0.02:
+		reste = 0.0
+	if _pulse_parti and reste < 0.3 and vitesse_reelle < 0.8:
+		# un train est en gare (et celui d'en face dans l'autre) : arrêt
+		_pulse_parti = false
+		_pulse_attente = _pulse("arret", 30.0)
+		vitesse_reelle = 0.0
+		return
+	var v: float = minf(cible, sqrt(2.0 * A_PULSE * maxf(reste, 0.0)) + 0.15)
+	var lent: float = _pulse("lent", 2.0)
+	for dec in _pulse_decalages:
+		var sv: float = s0 + dec
+		for sa in _pulse_appuis:
+			var avant: float = fposmod(sa - sv + PRES_APPUI, longueur_boucle)   # (0 à 2·PRES : sur le pylône)
+			if avant <= 2.0 * PRES_APPUI:
+				v = minf(v, lent)
+			elif avant < 400.0:
+				v = minf(v, sqrt(lent * lent + 2.0 * A_PULSE * (avant - 2.0 * PRES_APPUI)))
+	vitesse_reelle = move_toward(vitesse_reelle, v, A_PULSE * delta) if v > vitesse_reelle else v
 
 
 ## Régime visé par la ligne seule (consigne, exploitation ; 0 hors marche).

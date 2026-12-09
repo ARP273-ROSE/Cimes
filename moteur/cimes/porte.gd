@@ -393,6 +393,17 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			e["cavaliers"] = v["cavaliers"]
 		if (v as Dictionary).get("gare_batie") is String and String(v["gare_batie"]) in ["amont", "aval", "les_deux"]:
 			e["gare_batie"] = String(v["gare_batie"])
+		# marche pulsée (trains de cabines à pince fixe, arrêts en gare) : {"groupe", "trains", "ecart", "arret", "lent"}
+		var pu: Variant = (v as Dictionary).get("pulse")
+		if pu is Dictionary:
+			var bornes: Dictionary = {"groupe": [1, 6], "trains": [1, 40], "ecart": [3.0, 40.0], "arret": [0.0, 600.0], "lent": [0.5, 10.0]}
+			var p_ok: Dictionary = {}
+			for k in bornes:
+				var x: Variant = (pu as Dictionary).get(k)
+				if (x is float or x is int) and float(x) >= float(bornes[k][0]) and float(x) <= float(bornes[k][1]):
+					p_ok[k] = int(x) if k in ["groupe", "trains"] else float(x)
+			if p_ok.has("trains") and p_ok.has("groupe"):
+				e["pulse"] = p_ok
 		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) == "sombres":
 			e["pylones"] = "sombres"
 		var fu: Variant = (v as Dictionary).get("fut_pylone")           # ([côté en tête (m), fruit (m/m)])
@@ -436,10 +447,16 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		return {}
 	var lignes: Array = []
 	var reglages: Dictionary = {}
+	var cables: Dictionary = _cables(ouverte.donnees_moteur("livrees.json"))
 	for rang in range(int(ouverte.nombre_lignes())):
 		var f: Dictionary = ouverte.ligne(rang)
 		var t: Dictionary = ouverte.trace_ligne(rang)
 		var modele: String = _modele(String(f.get("famille", "")), int(f.get("places", 0)))
+		# marche pulsée : petites cabines (CWA Omega, 4 places) en trains sur une boucle, quelle que soit la famille du relevé
+		var pulsee: bool = (cables.get(String(f.get("cle", "")), {}) as Dictionary).has("pulse")
+		if pulsee:
+			modele = "cabine_omega4"
+			reglages[String(f["cle"])] = {"places": 4}
 		var profil: Array = []
 		var brut: PackedFloat32Array = t.get("profil", PackedFloat32Array())
 		for k in range(0, brut.size() - 1, 2):
@@ -450,7 +467,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		var pylones: Array = []
 		for p in (t["pylones"] as Array):
 			pylones.append({"d": p["d"], "h": p["h"], "montee": p["montee"], "descente": p["descente"]})
-		if modele == "cabine_tph":
+		if modele == "cabine_tph" and not pulsee:
 			reglages[String(f["cle"])] = {"tension_h": _regler_tph(String(f["cle"]), profil, pylones, int(f.get("places", 0)))["tension"]}
 			# (la marche par défaut du moteur plafonne à 10 m/s : une ligne plus rapide porte sa propre marche)
 			var v_ligne: float = minf(float(f.get("vitesse", 0.0)), 12.5)
@@ -477,9 +494,8 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		"ENNEIGEMENT": {"bas": h_base - 200.0, "haut": h_base - 100.0},
 		"RELIEF_LOINTAIN": {"n": n, "x_ouest": xo, "z_nord": zn, "pas": pas_l, "h_echelle": h_ech_l},
 	}
-	var cables: Dictionary = _cables(ouverte.donnees_moteur("livrees.json"))
 	for cle_c in cables:
-		if reglages.has(cle_c):                   # (les téléphériques seulement)
+		if reglages.has(cle_c):                   # (les téléphériques et les lignes pulsées seulement)
 			(reglages[cle_c] as Dictionary).merge(cables[cle_c], true)
 	if not reglages.is_empty():
 		tables["REGLAGES"] = reglages
