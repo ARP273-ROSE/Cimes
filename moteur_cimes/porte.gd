@@ -421,6 +421,10 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			pylones.append({"d": p["d"], "h": p["h"], "montee": p["montee"], "descente": p["descente"]})
 		if modele == "cabine_tph":
 			reglages[String(f["cle"])] = {"tension_h": _regler_tph(String(f["cle"]), profil, pylones, int(f.get("places", 0)))["tension"]}
+			# (la marche par défaut du moteur plafonne à 10 m/s : une ligne plus rapide porte sa propre marche)
+			var v_ligne: float = minf(float(f.get("vitesse", 0.0)), 12.5)
+			if v_ligne > 10.0:
+				(reglages[String(f["cle"])] as Dictionary)["marche"] = {"pts": [[0.0, v_ligne], [1.0, v_ligne]]}
 		lignes.append({"cle": f["cle"], "nom": f["nom"], "type": f["type"], "constructeur": f["constructeur"],
 			"annee": f["annee"], "station": f["secteur"], "quartier": t["quartier"], "vitesse": f["vitesse"],
 			"places": f["places"], "debit": t["debit"], "espacement": t["espacement"], "voie": t["voie"],

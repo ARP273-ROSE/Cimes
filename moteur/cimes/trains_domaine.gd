@@ -600,6 +600,7 @@ func _poser_morceau(c: Dictionary) -> void:
 		if m.get_surface_count() == 0:
 			continue
 		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
 		mi.mesh = m
 		mi.position = c["centre"]
 		mi.visibility_range_end = e[1]
@@ -624,6 +625,7 @@ func _piles(l: Dictionary) -> void:
 	if d.is_empty():
 		return
 	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
 	mi.mesh = F.maillage(d, _mats)
 	mi.position = origine
 	mi.visibility_range_end = PORTEE_VOIE
@@ -690,6 +692,7 @@ func _avancer_details(delta: float) -> void:
 		_tache_detail = -1
 		var c: Dictionary = _cellules[_detail_cellule]
 		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
 		mi.mesh = F.maillage(_detail_cuit[0], _mats)
 		mi.position = c["centre"]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -809,6 +812,7 @@ func _quai(l: Dictionary, s: float, evite: bool, cote: float) -> void:
 		corps.add_child(cs)
 		sa = sb
 	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
 	mi.mesh = F.maillage(d, _mats)
 	mi.visibility_range_end = PORTEE_VOIE
 	corps.add_child(mi)
@@ -833,12 +837,14 @@ func _voiture(l: Dictionary, rang: int) -> Dictionary:
 	var v: Node3D = Node3D.new()
 	v.set_meta("rame_de_train", true)
 	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
 	mi.mesh = m["mesh"]
 	mi.visibility_range_end = PORTEE_RAME
 	v.add_child(mi)
 	var vantaux: Array = []
 	for p in m["portes"]:
 		var mv: MeshInstance3D = MeshInstance3D.new()
+		mv.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
 		mv.mesh = m["vantail"]
 		mv.visibility_range_end = 700.0
 		mv.position = p[0]

@@ -125,6 +125,7 @@ func preparer(main: Node, seul: int = -1) -> void:
 			noeud.position = Vector3(x, y, z)
 			noeud.rotation.y = -deg_to_rad(float(d["cap"])) if _nombre(d.get("cap"), -360.0, 360.0) else 0.0
 		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
 		mi.mesh = F.maillage(surfaces, _mats)
 		mi.visibility_range_end = PORTEE
 		noeud.add_child(mi)

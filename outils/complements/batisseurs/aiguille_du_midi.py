@@ -16,7 +16,7 @@ from pathlib import Path
 
 COMPLEMENT = Path(__file__).resolve().parent.parent / "vallee-de-chamonix.json"
 MATIERES = {
-    "roche": {"c": [0.50, 0.45, 0.40], "rug": 0.95}, "roche_claire": {"c": [0.55, 0.52, 0.48], "rug": 0.95},
+    "roche": {"c": [0.60, 0.49, 0.38], "rug": 0.95}, "roche_claire": {"c": [0.55, 0.52, 0.48], "rug": 0.95},
     "rouille": {"c": [0.36, 0.21, 0.17], "rug": 0.7, "metal": 0.3}, "brun": {"c": [0.33, 0.24, 0.18], "rug": 0.8},
     "brun_sombre": {"c": [0.22, 0.17, 0.14], "rug": 0.8}, "alu": {"c": [0.80, 0.82, 0.84], "rug": 0.35, "metal": 0.5},
     "galva": {"c": [0.62, 0.64, 0.66], "rug": 0.5, "metal": 0.5}, "acier_sombre": {"c": [0.24, 0.25, 0.27], "rug": 0.5, "metal": 0.5},
@@ -165,7 +165,9 @@ def aiguille(releve: Path, gare: tuple[float, float], axe: tuple[float, float]) 
     for r in range(r0, r1 + 1, PAS):
         for c in range(c0, c1 + 1, PAS):
             v = h[r][c]
-            hs.append(round(v - BASE, 1) if v > max(sol(cx + c - 149.5, cz + r - 149.5) - 4.0, BASE) else -1)
+            # (pas de trou sous le relief de la station : le jeu le dessine à maille de 25 m, plus bas que ses sommets ;
+            #  un trou laissait des voiles de rocher suspendus — vu dans le jeu le 09/12/2026)
+            hs.append(round(v - BASE, 1) if v > BASE else -1)
     nx, nz = (c1 - c0) // PAS + 1, (r1 - r0) // PAS + 1
     ox, oz = pos((r0 + r1) / 2, (c0 + c1) / 2)
     pieces.append(dict(f="relief", c=[ox, 0, oz], pas=PAS, n=[nx, nz], h=hs, m="roche", m_plat="neige"))

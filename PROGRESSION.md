@@ -1,6 +1,11 @@
 # Progression de Cimes
 
-**REPRENDRE ICI (09/12/2026) — version 0.2.3 publiée** (commit a140206, étiquette `v0.2.3`).
+**REPRENDRE ICI (09/12/2026) — version 0.2.4 publiée** (étiquette `v0.2.4` ; 0.2.3 = commit a140206).
+
+0.2.4 : édifices et trains éclairés par le soleil (ils n'étaient sur aucune couche éclairée : `layers = 1 | Cabin.LAYER_VOIE`),
+rocher de l'aiguille sans trous, marche à 12,5 m/s (réglage « marche » posé par `porte.gd` au-dessus de 10 m/s), tramway vert,
+Panoramic sombre, `banc_capture.gd --suite`. Vue du sommet côté soleil vérifiée dans le jeu (granit doré, gare rouille).
+Les deux premiers points de la liste ci-dessous sont donc faits.
 
 Fait en 0.2.3 : Aiguille du Midi (sommet d'après le relevé de surface IGN, gare du piton nord en volumes nets, deux couloirs,
 halle couverte, passerelle, flèche), téléphérique à porteur unique sans cavaliers (voie 20 m / 8 m, pylônes 70-40-25 m),

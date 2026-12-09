@@ -1,5 +1,15 @@
 # Journal de Cimes
 
+## 0.2.4 — édifices et trains enfin éclairés par le soleil (09/12/2026)
+
+- **Correction : les édifices et les trains des stations** (rames, voies, caténaires, observatoires, sommet de
+  l'Aiguille du Midi) n'étaient éclairés que par la lumière ambiante : le soleil et la lune du jeu ne les
+  touchaient pas, ils sortaient sombres même en plein jour. Ils sont maintenant éclairés comme les remontées.
+- **Aiguille du Midi** : plus de voiles de rocher suspendus autour du sommet ; granit réchauffé ; le second
+  tronçon roule bien à 12,5 m/s (le moteur plafonnait les téléphériques à 10 m/s).
+- **Tramway du Mont-Blanc** : rame verte à filet jaune et toit clair ; **Panoramic Mont-Blanc** : cabines sombres.
+- Banc de capture : plusieurs vues dans une même séance (`--suite`).
+
 ## 0.2.3 — Aiguille du Midi et Skyway d'après relevés et photos (09/12/2026)
 
 - **Aiguille du Midi** (vallée de Chamonix) : le sommet est modelé d'après le relevé de surface au mètre de l'IGN —

@@ -18,6 +18,8 @@ var _vue_rame: int = 0
 var _camera: Vector3 = Vector3.INF
 var _vise: Vector3 = Vector3.INF
 var _pose: int = 0
+var _suite: Array = []         # vues suivantes de la même séance : [caméra, visée] (--suite=x,h,z,x,h,z;…)
+var _n_vue: int = 0
 var _images: int = 40          # images attendues après l'entrée (rendu logiciel : jusqu'à plusieurs minutes l'image)
 
 
@@ -40,6 +42,11 @@ func _initialize() -> void:
 					_camera = Vector3(float(q3[0]), float(q3[1]), float(q3[2]))
 				else:
 					_vise = Vector3(float(q3[0]), float(q3[1]), float(q3[2]))
+		elif a.begins_with("--suite="):
+			for bloc in a.trim_prefix("--suite=").split(";", false):
+				var q6: PackedStringArray = bloc.split(",")
+				if q6.size() == 6:
+					_suite.append([Vector3(float(q6[0]), float(q6[1]), float(q6[2])), Vector3(float(q6[3]), float(q6[4]), float(q6[5]))])
 		elif a.begins_with("--haut="):
 			_haut = float(a.trim_prefix("--haut="))
 		elif a.begins_with("--vers="):
@@ -89,9 +96,27 @@ func _tick() -> void:
 		if _pose == 1 and tr != null and tr.pret and ed != null and ed.pret and not _voile_pose():
 			_pose = _f + _images
 		if _pose > 1 and _f >= _pose:
-			get_root().get_texture().get_image().save_png(_sortie)
-			print("CAPTURE ", _sortie)
-			quit(0)
+			var fichier: String = _sortie if _n_vue == 0 else "%s_%d.png" % [_sortie.get_basename(), _n_vue + 1]
+			get_root().get_texture().get_image().save_png(fichier)
+			print("CAPTURE ", fichier)
+			if _n_vue == 0:
+				for l in get_root().find_children("*", "DirectionalLight3D", true, false):
+					var dl: DirectionalLight3D = l
+					print("LUMIERE ", dl.name, " vers ", -dl.global_basis.z, " énergie ", dl.light_energy, " visible ", dl.is_visible_in_tree(),
+						" ombres ", dl.shadow_enabled, " portée ", dl.directional_shadow_max_distance, " masque ", dl.light_cull_mask)
+			if _n_vue >= _suite.size():
+				quit(0)
+				return
+			# vue suivante : le skieur derrière la caméra (le décor se charge autour de lui), puis la même attente, plus longue
+			var cv: Array = _suite[_n_vue]
+			_n_vue += 1
+			var c0: Vector3 = cv[0]
+			var v0: Vector3 = cv[1]
+			var rc: Vector3 = Vector3(c0.x - v0.x, 0.0, c0.z - v0.z).normalized() * 25.0
+			_main.skieur.global_position = Vector3(c0.x + rc.x, _main.relief.hauteur_sol(c0.x + rc.x, c0.z + rc.z) + 1.0, c0.z + rc.z)
+			get_root().get_camera_3d().look_at_from_position(Vector3(c0.x, _main.relief.hauteur_sol(c0.x, c0.z) + c0.y, c0.z),
+				Vector3(v0.x, _main.relief.hauteur_sol(v0.x, v0.z) + v0.y, v0.z))
+			_pose = _f + _images * 3
 		return
 	if _rame >= 0:
 		# la rame demandée : caméra posée à côté d'elle dès que les trains sont prêts, capture trois images après
