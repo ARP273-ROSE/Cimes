@@ -11,7 +11,7 @@ extends Node3D
 ##   toit      c, t, retrait [rx, rz], m, dessus ; fenetres  c, vers, n, pas, l, h, m, cadre, volets, saillie ;
 ##   relief    c (centre, niveau 0), pas, n [nx, nz], h [nx·nz hauteurs, < 0 : trou], m (roche), m_plat (replats),
 ##             m_variante (taches de l'autre roche, étirées en hauteur comme des coulées) ;
-##   garde_corps  c, r, h, m.     « solide » : false pour une pièce qu'on traverse (par défaut : boîtes et cylindres pleins).
+##   garde_corps  c, r, h, m ;   barre  c, b (autre bout), r, m (câble ou barre droite, sans collision).     « solide » : false pour une pièce qu'on traverse (par défaut : boîtes et cylindres pleins).
 
 const F: GDScript = preload("res://cimes/formes.gd")
 const FICHIER: String = "edifices.json"
@@ -190,6 +190,16 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 				cs2.shape = cyl
 				cs2.position = (c as Vector3) + Vector3(0.0, float(p["h"]) * 0.5, 0.0)
 				corps.add_child(cs2)
+		"barre":
+			# barre ou câble droit de c à b (haubans, câbles de suspension) : sans collision
+			var b: Variant = _v3(p.get("b"), -400.0, 400.0)
+			if b == null or not _nombre(p.get("r"), 0.005, 5.0) or ((b as Vector3) - (c as Vector3)).length() < 0.05:
+				return false
+			var axe: Vector3 = ((b as Vector3) - (c as Vector3))
+			var y: Vector3 = axe.normalized()
+			var x0: Vector3 = (Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).cross(y).normalized()
+			var bz: Basis = Basis(x0, y, x0.cross(y))
+			F.cylindre(m, Transform3D(bz, c), float(p["r"]), float(p["r"]), 0.0, axe.length(), 6)
 		"relief":
 			# rocher levé finement (aiguille, piton) : hauteurs au-dessus de c, rangées du nord au sud, d'ouest en est ;
 			# une valeur négative est un trou (le relief de la station y reste seul). Facettes peu pentues : « m_plat ».

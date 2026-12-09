@@ -404,6 +404,21 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 					p_ok[k] = int(x) if k in ["groupe", "trains"] else float(x)
 			if p_ok.has("trains") and p_ok.has("groupe"):
 				e["pulse"] = p_ok
+		var ac: Variant = (v as Dictionary).get("alt_cables")             # ([[rang du pylône, altitude du câble (m)]…] publiées)
+		if ac is Array and (ac as Array).size() <= 64:
+			var alts: Dictionary = {}
+			for r in ac:
+				if r is Array and (r as Array).size() == 2 and (r[0] is float or r[0] is int) and (r[1] is float or r[1] is int) \
+						and int(r[0]) >= 0 and int(r[0]) < 200 and float(r[1]) > -500.0 and float(r[1]) < 9000.0:
+					alts[int(r[0])] = float(r[1])
+			e["alt_cables"] = alts
+		var pb: Variant = (v as Dictionary).get("pylones_batis")          # (rangs des pylônes dessinés par un édifice)
+		if pb is Array and (pb as Array).size() <= 64:
+			var rangs: Array = []
+			for r in pb:
+				if (r is float or r is int) and int(r) >= 0 and int(r) < 200:
+					rangs.append(int(r))
+			e["pylones_batis"] = rangs
 		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) == "sombres":
 			e["pylones"] = "sombres"
 		var fu: Variant = (v as Dictionary).get("fut_pylone")           # ([côté en tête (m), fruit (m/m)])
@@ -465,8 +480,11 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			lignes_laissees.append("%s : %s" % [f.get("cle", "?"), "famille sans modèle commun" if modele.is_empty() else "profil vide"])
 			continue
 		var pylones: Array = []
+		var alts_c: Dictionary = (cables.get(String(f.get("cle", "")), {}) as Dictionary).get("alt_cables", {})
 		for p in (t["pylones"] as Array):
 			pylones.append({"d": p["d"], "h": p["h"], "montee": p["montee"], "descente": p["descente"]})
+			if alts_c.has(pylones.size() - 1):
+				pylones[pylones.size() - 1]["alt_cable"] = alts_c[pylones.size() - 1]
 		if modele == "cabine_tph" and not pulsee:
 			reglages[String(f["cle"])] = {"tension_h": _regler_tph(String(f["cle"]), profil, pylones, int(f.get("places", 0)))["tension"]}
 			# (la marche par défaut du moteur plafonne à 10 m/s : une ligne plus rapide porte sa propre marche)
@@ -495,6 +513,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		"RELIEF_LOINTAIN": {"n": n, "x_ouest": xo, "z_nord": zn, "pas": pas_l, "h_echelle": h_ech_l},
 	}
 	for cle_c in cables:
+		cables[cle_c].erase("alt_cables")         # (posées sur les pylônes, pas un réglage)
 		if reglages.has(cle_c):                   # (les téléphériques et les lignes pulsées seulement)
 			(reglages[cle_c] as Dictionary).merge(cables[cle_c], true)
 	if not reglages.is_empty():

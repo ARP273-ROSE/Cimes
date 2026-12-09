@@ -84,6 +84,10 @@ func _tick() -> void:
 		_t_mes = _f
 		print("%s : %d véhicules, boucle %.0f m, pas %.0f m, pulsée %s, appuis %s" % [_lg.name, (_lg.get("_vehicules") as Array).size(),
 			float(_lg.get("longueur_boucle")), float(_lg.call("_pas_pulse")), str(_lg.call("pulsee")), str(_lg.get("_pulse_appuis"))])
+		for p in (_lg.get("pylones") as Array):
+			var d: float = float(p["d"])
+			var q: Vector3 = (_lg as Node3D).global_transform * Vector3(0.0, float(_lg.call("y_cable", d)), -d)
+			print("  pylône à %.0f m : câble en %s (monde), sol de la ligne %.1f" % [d, str(q), float(_lg.call("terrain", d))])
 	var v: float = float(_lg.get("vitesse_reelle"))
 	_vmax = maxf(_vmax, v)
 	if v <= 0.0 and _v_prec > 0.0:

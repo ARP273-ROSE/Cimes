@@ -6263,6 +6263,9 @@ func _poser_pylones() -> void:
 		py.deviation = atan2(_y_chainette(d) - _y_chainette(d - e), e) - atan2(_y_chainette(d + e) - _y_chainette(d), e)
 		py.position = Vector3(0, t, -d)
 		py.name = "P%d" % (i + 1)
+		# support dessiné par un édifice de la station (pylône suspendu, bâtiment-pylône) : le générique ne se voit pas
+		if i in (reglage("pylones_batis", []) as Array):
+			py.visible = false
 		var y_t0: float = py.position.y + py.hauteur_cable()
 		for brin in [true, false]:
 			py.cable_repos[brin] = func(z: float) -> float:

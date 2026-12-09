@@ -11,7 +11,10 @@ Après 0.2.5 (commit 5b98256, non publié — à regrouper) : Panoramic en march
 arrêts en gare à 0,3 m près, 7 m/s, 2 m/s sur les supports ; traversée ≈ 21 min avec arrêts de 10 s ESTIMÉS). Paquet
 `build/essai14-vallee-de-chamonix.cimes` (pas encore envoyé). Vu dans le jeu (captures locales) : cabines en trains, gare
 d'Helbronner générique.
-Reste : supports du Panoramic (Gros Rognon = bâtiment-pylône sur le rocher, déviation 7–10° ; Flambeaux = pylône suspendu
+Pylône suspendu des Flambeaux fait (`batisseurs/panoramic.py`, cotes du plan du reportage 2451 : appui 3489 m, ancrages
+Grand Flambeau 3557 m à 147 m plein sud, Petit Flambeau 3424 m à 140,8 m ; pièce d'édifice `barre`, compléments
+`pylones_batis`, `alt_cables`). Sans décor HD, l'ancrage du Grand Flambeau flotte au-dessus du relief à 25 m.
+Reste : Gros Rognon (le pylône de la carte est ~100 m sous le sommet du rocher : position à vérifier avant de bâtir = bâtiment-pylône sur le rocher, déviation 7–10° ; Flambeaux = pylône suspendu
 à trois câbles entre deux rochers — chercher des photos, pas d'invention), galets du porteur sur les cabines (bicâble), refuge du Requin, 3S des Grands Montets, autres gares de la ligne (génériques),
 passerelle et terrasses de l'Aiguille plus fines, empreinte de Tignes à refaire.
 
