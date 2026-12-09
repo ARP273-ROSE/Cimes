@@ -20,6 +20,8 @@ var _vise: Vector3 = Vector3.INF
 var _pose: int = 0
 var _suite: Array = []         # vues suivantes de la même séance : [caméra, visée] (--suite=x,h,z,x,h,z;…)
 var _n_vue: int = 0
+var _t_image: int = 0          # (--prof : systèmes chronométrés des images de plus de 5 s)
+var _prof: bool = false
 var _images: int = 40          # images attendues après l'entrée (rendu logiciel : jusqu'à plusieurs minutes l'image)
 
 
@@ -42,6 +44,8 @@ func _initialize() -> void:
 					_camera = Vector3(float(q3[0]), float(q3[1]), float(q3[2]))
 				else:
 					_vise = Vector3(float(q3[0]), float(q3[1]), float(q3[2]))
+		elif a == "--prof":
+			_prof = true
 		elif a.begins_with("--suite="):
 			for bloc in a.trim_prefix("--suite=").split(";", false):
 				var q6: PackedStringArray = bloc.split(",")
@@ -61,6 +65,18 @@ func _initialize() -> void:
 
 func _tick() -> void:
 	_f += 1
+	if _prof:
+		var maintenant: int = Time.get_ticks_msec()
+		if _t_image > 0 and maintenant - _t_image > 5000 and Prof.actif:
+			var noms: Array = Prof.t.keys()
+			noms.sort_custom(func(a, b) -> bool: return int(Prof.t[a]) > int(Prof.t[b]))
+			var parts: PackedStringArray = PackedStringArray()
+			for nom in noms.slice(0, 10):
+				parts.append("%s %.0f" % [nom, int(Prof.t[nom]) / 1000.0])
+			print("PROF image %d de %d ms : " % [_f, maintenant - _t_image], " · ".join(parts))
+		Prof.t.clear()
+		Prof.actif = true
+		_t_image = maintenant
 	if _entre == 0:
 		if _main.mode_skieur and _main.skieur != null and _main.skieur.actif:
 			_entre = _f
@@ -74,7 +90,7 @@ func _tick() -> void:
 		if _vers.is_finite() and _main.relief != null:
 			_main.skieur.global_position = Vector3(_vers.x, _main.relief.hauteur_sol(_vers.x, _vers.y) + 1.0, _vers.y)
 		var p: Vector3 = _main.skieur.global_position
-		cam.far = 40000.0
+		cam.far = 250000.0
 		cam.global_position = p + Vector3(_haut * 0.8, _haut, _haut * 0.8)
 		cam.look_at(p)
 		cam.make_current()
@@ -86,7 +102,7 @@ func _tick() -> void:
 			_main.skieur.global_position = Vector3(_camera.x + recul.x, _main.relief.hauteur_sol(_camera.x + recul.x, _camera.z + recul.z) + 1.0, _camera.z + recul.z)
 			var cam3: Camera3D = Camera3D.new()
 			get_root().add_child(cam3)
-			cam3.far = 40000.0
+			cam3.far = 250000.0
 			cam3.look_at_from_position(Vector3(_camera.x, _main.relief.hauteur_sol(_camera.x, _camera.z) + _camera.y, _camera.z),
 				Vector3(_vise.x, _main.relief.hauteur_sol(_vise.x, _vise.z) + _vise.y, _vise.z))
 			cam3.make_current()
@@ -127,7 +143,7 @@ func _tick() -> void:
 		if _vue_rame == 0:
 			var cam2: Camera3D = Camera3D.new()
 			get_root().add_child(cam2)
-			cam2.far = 40000.0
+			cam2.far = 250000.0
 			cam2.make_current()
 			_main.skieur.global_position = v.global_position + Vector3(0.0, 300.0, 0.0)
 			set_meta("cam_rame", cam2)

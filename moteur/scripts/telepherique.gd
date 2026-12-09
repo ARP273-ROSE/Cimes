@@ -1349,6 +1349,11 @@ func _gare_tph(aval: bool) -> void:
 	RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.0, prof, lq + 1.0), Vector3(0, -0.5 - prof * 0.5, z0 + sg * lq * 0.5), "neige_damee")
 	for sx in [-1.0, 1.0]:
 		RemonteeKit.boite_en(g, Vector3(0.06, 1.0, lq), Vector3(sx * hx, 0.5, z0 + sg * lq * 0.5), "galva_pylone")
+	# gare déjà bâtie par la station (édifice : Aiguille du Midi…) : le quai seul, sans portique ni bâtiment en doublon
+	var batie: String = String(reglage("gare_batie", ""))
+	if batie == "les_deux" or batie == ("aval" if aval else "amont"):
+		MeshMerge.merge(g, [], "Gare")
+		return
 	# portique en A au-dessus des baies (il dévie porteurs et tracteur)
 	var hp: float = H_CABLE_GARE + 6.0
 	for sx in [-1.0, 1.0]:

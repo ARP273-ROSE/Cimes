@@ -8955,6 +8955,8 @@ func _poser_pylones_treillis() -> void:
 			py.ecart_porteurs = VehiculeRemontee.E_PORTEURS_TPH
 			py.va_et_vient = true
 			py.l_sabot = SABOT_TPH
+			if String(reglage("pylones", "")) == "sombres":
+				py.matiere_fut = "peinture_anthracite"
 		# sabots : 7 m, plus longs sur un pylône à grande déviation (le P3
 		# de l'Olympique porte 40 galets par voie)
 		py.l_sabot = SABOT_TPH if vaetvient() else l_sabot_3s(p)
@@ -8974,6 +8976,11 @@ func _poser_pylones_treillis() -> void:
 		# 3S : le sabot au câble lisse, pas au sommet de la chaînette (2,3 m au-dessus au grand pylône, câbles en l'air)
 		py.hauteur = (y_cable(d) if tricable() or vaetvient() else _tetes[i]) - t - (py.hauteur_porteurs() - py.hauteur)
 		py.position = Vector3(0, t, -d)
+		# fût effilé dans le sens de la ligne : [côté en tête (m), fruit (m par mètre de hauteur)]
+		var fp: Variant = reglage("fut_pylone", null)
+		if vaetvient() and fp is Array and (fp as Array).size() == 2:
+			var tete: float = clampf(float(fp[0]), 2.0, 12.0)
+			py.fut_ligne = Vector2(tete + clampf(float(fp[1]), 0.0, 0.4) * maxf(py.hauteur, 0.0), tete)
 		var e: float = 6.0
 		py.pente = atan2(y_cable(d + e) - y_cable(d - e), 2.0 * e)
 		py.deviation = atan2(y_cable(d) - y_cable(d - e), e) - atan2(y_cable(d + e) - y_cable(d), e)

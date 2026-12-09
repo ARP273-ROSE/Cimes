@@ -9,7 +9,10 @@ RELEVE/moteur/trains.json, annexe que le paquet emporte telle quelle :
   {"trains": [{"cle", "nom", "cremaillere" ("" : voie à adhérence), "ecartement" (mm), "longueur" (m),
                "trace": [[x, z, y], …]   repère du jeu, y = altitude de la voie,
                "arrets": [{"nom", "d"}]  d = distance le long de la voie depuis son bout le plus bas,
-               "tunnels": [[d0, d1], …], "ponts": [[d0, d1], …], "source"}]}
+               "tunnels": [[d0, d1], …], "ponts": [[d0, d1], …], "viaducs": [[d0, d1], …], "source"}]}
+
+« viaducs » : les ponts de maçonnerie à arches (bridge=viaduct, bridge:structure=arch), aussi dans « ponts ». Les
+arrêts sont les gares et haltes de la carte, et les quais nommés (bien des haltes n'ont que leur quai sur la carte).
 
 Une ligne = une relation « route » ferroviaire de la carte ; ses voies sont mises bout à bout, la plus longue suite
 est gardée, coupée au relief relevé. Deux relations qui parcourent la même voie (les deux sens, deux dessertes) ne
@@ -153,7 +156,9 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
     relief = np.fromfile(releve / "relief.f32", "<f4").reshape(nz, nx)
     lat_o, lon_o = float(station["origine"]["lat"]), float(station["origine"]["lon"])
     m_lon = M_PAR_DEGRE * math.cos(math.radians(lat_o))
-    bord_x, bord_z = (nx - 1) * pas / 2 - 2 * pas, (nz - 1) * pas / 2 - 2 * pas
+    # (le relevé n'est pas forcément centré sur l'origine : élargi d'un côté, vallée de Chamonix jusqu'au Dolent)
+    x_min, x_max = x0 + 2 * pas, x0 + (nx - 3) * pas
+    z_min, z_max = z0 + 2 * pas, z0 + (nz - 3) * pas
     metre = ReliefAuMetre(tuiles, x0, z0, int(round((nz - 1) * pas)) + 1, int(round((nx - 1) * pas)) + 1) if tuiles else None
 
     def local(la, lo):
@@ -172,6 +177,12 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
             voies[e["id"]] = e
         elif e.get("type") == "node" and t.get("railway") in ("station", "halt", "tram_stop", "stop") and t.get("name"):
             arrets_carte.append((local(e["lat"], e["lon"]), texte(t["name"], 60)))
+    for e in osm.get("elements", []):
+        t = e.get("tags", {})
+        if e.get("type") == "way" and (t.get("railway") == "platform" or t.get("public_transport") == "platform") and t.get("name") \
+                and e.get("geometry"):
+            g = [local(q["lat"], q["lon"]) for q in e["geometry"]]
+            arrets_carte.append(((sum(q[0] for q in g) / len(g), sum(q[1] for q in g) / len(g)), texte(t["name"], 60)))
     lignes = []
     for rel in sorted((e for e in osm.get("elements", []) if e.get("type") == "relation"), key=lambda e: e["id"]):
         membres = [voies[m["ref"]] for m in rel.get("members", []) if m.get("type") == "way" and m.get("ref") in voies
@@ -182,7 +193,8 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
         morceaux, cran, ecart = [], {}, {}
         for v in membres:
             tv = v["tags"]
-            ouvrage = 1 if tv.get("tunnel") not in (None, "no") or tv.get("covered") == "yes" else 2 if tv.get("bridge") not in (None, "no") else 0
+            ouvrage = 1 if tv.get("tunnel") not in (None, "no") or tv.get("covered") == "yes" else \
+                3 if tv.get("bridge") == "viaduct" or tv.get("bridge:structure") == "arch" else 2 if tv.get("bridge") not in (None, "no") else 0
             morceaux.append([[*local(q["lat"], q["lon"]), ouvrage] for q in v["geometry"]])
             l = sum(math.dist(morceaux[-1][k][:2], morceaux[-1][k + 1][:2]) for k in range(len(morceaux[-1]) - 1))
             r = v["tags"].get("rack", "no")
@@ -190,7 +202,7 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
             ecart[v["tags"].get("gauge", "")] = ecart.get(v["tags"].get("gauge", ""), 0.0) + l
         suite = chaine(morceaux)
         # coupée au relief relevé : la plus longue partie d'un seul tenant à l'intérieur
-        dedans, parts, cour = [abs(q[0]) < bord_x and abs(q[1]) < bord_z for q in suite], [], []
+        dedans, parts, cour = [x_min < q[0] < x_max and z_min < q[1] < z_max for q in suite], [], []
         for q, ok in zip(suite, dedans):
             if ok:
                 cour.append(q)
@@ -262,7 +274,7 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
                 if len(h) >= 4:
                     y[k], precis[k] = float(np.median(h)), True
         marque = np.array([int(q[2]) for q in fin])
-        ouvrages, k = {1: [], 2: []}, 0
+        ouvrages, k = {1: [], 2: [], 3: []}, 0
         while k < len(fin):
             if marque[k]:
                 a, m = k, marque[k]
@@ -270,7 +282,7 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
                     k += 1
                 ouvrages[m].append([round(float(d[max(a - 1, 0)]), 1), round(float(d[min(k + 1, len(fin) - 1)]), 1)])
             k += 1
-        tunnels, ponts = ouvrages[1], ouvrages[2]
+        tunnels, ponts, viaducs = ouvrages[1], sorted(ouvrages[2] + ouvrages[3]), ouvrages[3]
         # en tunnel et sur un pont, le relief ne donne pas la voie : pente droite d'un bout à l'autre. Au mètre, les
         # abords sont faussés aussi (tête de tunnel, culée, ravin) : la droite part de GARDE plus loin, à l'altitude
         # que prolonge la voie mesurée sur les 40 m d'avant. Deux ouvrages qui se suivent de près n'en font qu'un.
@@ -325,7 +337,7 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
         if y[0] > y[-1]:
             # (le relief à 25 m s'était trompé de bout le plus bas : la voie mesurée décide)
             fin, y, precis, d = fin[::-1], y[::-1], precis[::-1], d[-1] - d[::-1]
-            tunnels, ponts = ([[round(float(d[-1]) - b, 1), round(float(d[-1]) - a, 1)] for a, b in o[::-1]] for o in (tunnels, ponts))
+            tunnels, ponts, viaducs = ([[round(float(d[-1]) - b, 1), round(float(d[-1]) - a, 1)] for a, b in o[::-1]] for o in (tunnels, ponts, viaducs))
         pts = [[fin[k][0], fin[k][1], float(y[k]), float(d[k])] for k in range(len(fin))]
         gardes = simplifier(pts, 0.3 if metre else 1.0)
         arrets = []
@@ -343,7 +355,7 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
                        "longueur": round(float(d[-1]), 1), "denivelee": round(float(y[-1] - y[0]), 1),
                        "pente_maxi_pct": round(100.0 * float(np.percentile(pente, 99)), 1),
                        "trace": [[round(q[0], 2), round(q[1], 2), round(q[2], 2)] for q in gardes],
-                       "arrets": arrets, "tunnels": tunnels, "ponts": ponts, "source": "OpenStreetMap, relation %d" % l["rel"],
+                       "arrets": arrets, "tunnels": tunnels, "ponts": ponts, "viaducs": viaducs, "source": "OpenStreetMap, relation %d" % l["rel"],
                        "au_metre_pct": round(100.0 * float(precis.mean()), 1),
                        "estime": (["altitude de la voie (relief à 25 m lissé)"] if precis.mean() < 0.9 else []) + ["rames", "horaire", "vitesse"]})
     return trains

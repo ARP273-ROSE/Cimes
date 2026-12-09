@@ -116,8 +116,8 @@ def test_lister_sans_doublon(tmp_path, demo):
 def test_commande_du_moteur_sans_interpreteur(demo, monkeypatch):
     monkeypatch.setattr(coeur, "trouver_moteur", lambda: ["/chemin/moteur"])
     commande = coeur.commande_moteur(demo, "en")
-    assert commande[0] == "/chemin/moteur" and commande[1] == "--"
-    assert commande[2] == f"--station={demo.resolve()}" and commande[3] == "--langue=en"
+    assert commande[0] == "/chemin/moteur" and commande[1] == "--fullscreen" and commande[2] == "--"
+    assert commande[3] == f"--station={demo.resolve()}" and commande[4] == "--langue=en"
     assert "--dev" not in commande
     monkeypatch.setattr(coeur, "trouver_moteur", lambda: None)
     assert coeur.commande_moteur(demo, "fr") is None

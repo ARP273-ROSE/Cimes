@@ -17,6 +17,10 @@ extends Node3D
 ## étroite, élargi en tête jusqu'à la voie (évasement), un sabot court par
 ## voie posé directement sur la tête, portique de levage au-dessus.
 @export var va_et_vient: bool = false
+## Va-et-vient : matière du fût et de la tête, et côtés du fût dans le sens de la ligne (pied, tête), en mètres.
+## Défaut : acier galvanisé, fût presque droit (Grande Motte). Réglages de ligne « pylones » et « fut_pylone ».
+var matiere_fut: String = "galva_pylone"
+var fut_ligne: Vector2 = Vector2(10.0, 9.0)
 ## Sol sous un point (0, ?, z) du pylône, relatif à sa base (tours accolées
 ## d'un long sabot, sur la crête) ; posé par la ligne.
 var sol_z: Callable = Callable()
@@ -418,7 +422,7 @@ func _construire_vav() -> void:
 	#  - sabots de 12 m cintrés de toute la déviation, sur la tête.
 	# Rien ne passe dans le gabarit du chariot (|x − x0| < 0,6 m au-dessus de −0,3 m), du bras de suspente
 	# (x0 + 0,85 m, à l'extérieur) ni de la cabine (|x − x0| < 1,55 m sous le toit, 5,2 m sous les porteurs).
-	var m: String = "galva_pylone"
+	var m: String = matiere_fut
 	var yc: float = hauteur_porteurs()                # porteurs sur le sabot
 	var x0: float = voie * 0.5
 	var y_s: float = yc - 1.2                         # dessus de la tête (= hauteur)
@@ -433,8 +437,8 @@ func _construire_vav() -> void:
 	if y_cb > 0.5 and y_cb < yt:
 		bx0 = minf(bx0, (w_cb * yt - bx1 * y_cb) / (yt - y_cb))
 	bx0 = maxf(bx0, bx1 + 1.0)
-	var bz0: float = 10.0
-	var bz1: float = 9.0
+	var bz0: float = fut_ligne.x
+	var bz1: float = fut_ligne.y
 	var demi := func(y: float) -> Vector2:
 		var u: float = clampf(y / yt, 0.0, 1.0)
 		return Vector2(lerpf(bx0, bx1, u), lerpf(bz0, bz1, u)) * 0.5

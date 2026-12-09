@@ -232,6 +232,9 @@ var lignes_laissees: PackedStringArray = PackedStringArray()
 ## Marge de relief lointain autour du relief d'une station déduite (m) et sa maille (m).
 const MARGE_LOINTAIN: float = 8000.0
 const PAS_LOINTAIN: float = 200.0
+## Avec un relief lointain relevé (outils/relief_lointain.py, 30 km autour) : jusqu'à son bord, maille 250 m.
+const MARGE_LOINTAIN_RELEVE: float = 30000.0
+const PAS_LOINTAIN_RELEVE: float = 250.0
 
 
 ## Modèle du moteur pour une famille du cœur ("" : pas dessinée sans réglages propres au lieu — téléphérique, 3S,
@@ -352,6 +355,20 @@ static func _livrees(brut: PackedByteArray) -> Dictionary:
 
 
 ## Câbles des téléphériques (même annexe, clé « cables ») : {clé: {"porteurs": 1 ou 2, "cavaliers": vrai ou faux, "voie": m}}.
+## Gares accrochées au versant (moteur/gares.json, outils/completer_station.py) : « clé:aval » ou « clé:amont ».
+static func _gares_accrochees(brut: PackedByteArray) -> Array:
+	var out: Array = []
+	if brut.is_empty() or brut.size() > 65536:
+		return out
+	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
+	if not (lu is Dictionary and (lu as Dictionary).get("accrochees") is Array):
+		return out
+	for g in lu["accrochees"]:
+		if g is Array and (g as Array).size() == 2 and g[0] is String and String(g[1]) in ["aval", "amont"]:
+			out.append("%s:%s" % [g[0], g[1]])
+	return out
+
+
 static func _cables(brut: PackedByteArray) -> Dictionary:
 	var out: Dictionary = {}
 	if brut.is_empty() or brut.size() > 65536:
@@ -374,6 +391,14 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			e["chariot"] = String(v["chariot"]) if String(v["chariot"]) == "rouge" else ""
 		if (v as Dictionary).get("cavaliers") is bool:
 			e["cavaliers"] = v["cavaliers"]
+		if (v as Dictionary).get("gare_batie") is String and String(v["gare_batie"]) in ["amont", "aval", "les_deux"]:
+			e["gare_batie"] = String(v["gare_batie"])
+		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) == "sombres":
+			e["pylones"] = "sombres"
+		var fu: Variant = (v as Dictionary).get("fut_pylone")           # ([côté en tête (m), fruit (m/m)])
+		if fu is Array and (fu as Array).size() == 2 and (fu[0] is float or fu[0] is int) and (fu[1] is float or fu[1] is int) \
+				and float(fu[0]) >= 2.0 and float(fu[0]) <= 12.0 and float(fu[1]) >= 0.0 and float(fu[1]) <= 0.4:
+			e["fut_pylone"] = [float(fu[0]), float(fu[1])]
 		if not e.is_empty():
 			out[cle] = e
 	return out
@@ -394,12 +419,18 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	var h_ech: float = maxf(0.1, (e[5] - h_base) / 65000.0)
 	var h_relief: PackedFloat32Array = ouverte.grille_hauteurs(e[0], e[1], e[6], nx, nz)
 	var relief: PackedByteArray = _image_hauteurs(h_relief, nx, nz, h_base, h_ech)
-	var cote: float = maxf(e[2] - e[0], e[3] - e[1]) + 2.0 * MARGE_LOINTAIN
-	var n: int = int(ceil(cote / PAS_LOINTAIN)) + 1
-	var xo: float = (e[0] + e[2]) * 0.5 - (n - 1) * PAS_LOINTAIN * 0.5
-	var zn: float = (e[1] + e[3]) * 0.5 - (n - 1) * PAS_LOINTAIN * 0.5
+	# (relief lointain relevé : l'anneau va jusqu'à son bord, plus loin que le bord prolongé à plat)
+	var releve_l: bool = not ouverte.donnees_moteur("relief_lointain.f32").is_empty()
+	var pas_l: float = PAS_LOINTAIN_RELEVE if releve_l else PAS_LOINTAIN
+	var cote: float = maxf(e[2] - e[0], e[3] - e[1]) + 2.0 * (MARGE_LOINTAIN_RELEVE if releve_l else MARGE_LOINTAIN)
+	var n: int = int(ceil(cote / pas_l)) + 1
+	var xo: float = (e[0] + e[2]) * 0.5 - (n - 1) * pas_l * 0.5
+	var zn: float = (e[1] + e[3]) * 0.5 - (n - 1) * pas_l * 0.5
 	var h_ech_l: float = maxf(0.25, e[5] / 65000.0)
-	var h_loin: PackedFloat32Array = ouverte.grille_hauteurs(xo, zn, PAS_LOINTAIN, n, n)
+	var h_loin: PackedFloat32Array = ouverte.grille_hauteurs(xo, zn, pas_l, n, n)
+	h_loin = _lointain_releve(ouverte, h_loin, xo, zn, n, e, pas_l)
+	for v_l in h_loin:
+		h_ech_l = maxf(h_ech_l, v_l / 65000.0)
 	var lointain: PackedByteArray = _image_hauteurs(h_loin, n, n, 0.0, h_ech_l)
 	if relief.is_empty() or lointain.is_empty():
 		return {}
@@ -444,7 +475,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			"h_base": h_base, "h_echelle": h_ech},
 		# (rien ne dit où s'arrête la neige d'une station déduite : elle est enneigée de bas en haut)
 		"ENNEIGEMENT": {"bas": h_base - 200.0, "haut": h_base - 100.0},
-		"RELIEF_LOINTAIN": {"n": n, "x_ouest": xo, "z_nord": zn, "pas": PAS_LOINTAIN, "h_echelle": h_ech_l},
+		"RELIEF_LOINTAIN": {"n": n, "x_ouest": xo, "z_nord": zn, "pas": pas_l, "h_echelle": h_ech_l},
 	}
 	var cables: Dictionary = _cables(ouverte.donnees_moteur("livrees.json"))
 	for cle_c in cables:
@@ -452,12 +483,58 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			(reglages[cle_c] as Dictionary).merge(cables[cle_c], true)
 	if not reglages.is_empty():
 		tables["REGLAGES"] = reglages
+	var accrochees: Array = _gares_accrochees(ouverte.donnees_moteur("gares.json"))
+	if not accrochees.is_empty():
+		tables["GARES_ACCROCHEES"] = accrochees
 	var teintes: Dictionary = _livrees(ouverte.donnees_moteur("livrees.json"))
 	if not teintes.is_empty():
 		tables["TEINTES_CABINES"] = teintes
 	return {"domaine.json": JSON.stringify({"tables": tables}).to_utf8_buffer(), "lignes.bin": lignes_bin,
 		"relief_hauteurs.png": relief, "relief_lointain_hauteurs.png": lointain,
-		"relief_ortho.jpg": _image_teinte(h_relief, nx, nz, e[6]), "relief_lointain.jpg": _image_teinte(h_loin, n, n, PAS_LOINTAIN)}
+		"relief_ortho.jpg": _image_teinte(h_relief, nx, nz, e[6]), "relief_lointain.jpg": _image_teinte(h_loin, n, n, pas_l)}
+
+
+## Relief lointain relevé (moteur/relief_lointain.f32 + .json, outils/relief_lointain.py) : hors du relief détaillé,
+## il remplace le bord prolongé à plat — sans lui, une plaine blanche à l'horizon derrière les sommets du bord (essai à
+## l'écran du 09/12/2026, Aiguilles d'Argentière et du Chardonnet). Dedans, le relief détaillé reste seul juge.
+func _lointain_releve(ouverte: Object, h: PackedFloat32Array, xo: float, zn: float, n: int, e: PackedFloat64Array,
+		pas_l: float) -> PackedFloat32Array:
+	var tete: Variant = JSON.parse_string(ouverte.donnees_moteur("relief_lointain.json").get_string_from_utf8())
+	var brut: PackedByteArray = ouverte.donnees_moteur("relief_lointain.f32")
+	if not (tete is Dictionary) or brut.is_empty():
+		return h
+	var t: Dictionary = tete
+	var nx: int = int(t.get("nx", 0))
+	var nz: int = int(t.get("nz", 0))
+	var pas: float = float(t.get("pas", 0.0))
+	var x0: float = float(t.get("x0", 0.0))
+	var z0: float = float(t.get("z0", 0.0))
+	if nx < 2 or nz < 2 or nx * nz > 4_000_000 or brut.size() != nx * nz * 4 or not (pas >= 10.0 and pas <= 1000.0):
+		push_warning("Cimes : relief lointain du paquet illisible, bord prolongé à la place")
+		return h
+	var g: PackedFloat32Array = brut.to_float32_array()
+	# (fondu sur RACCORD_LOINTAIN m autour du relief détaillé : pas de marche au bord)
+	for k in range(n):
+		var z: float = zn + k * pas_l
+		for i in range(n):
+			var x: float = xo + i * pas_l
+			var dehors: float = maxf(maxf(e[0] - x, x - e[2]), maxf(e[1] - z, z - e[3]))
+			if dehors <= 0.0:
+				continue
+			var fx: float = (x - x0) / pas
+			var fz: float = (z - z0) / pas
+			if fx < 0.0 or fz < 0.0 or fx > nx - 1.001 or fz > nz - 1.001:
+				continue
+			var ix: int = int(fx)
+			var iz: int = int(fz)
+			var ax: float = fx - ix
+			var az: float = fz - iz
+			var v: float = lerpf(lerpf(g[iz * nx + ix], g[iz * nx + ix + 1], ax),
+				lerpf(g[(iz + 1) * nx + ix], g[(iz + 1) * nx + ix + 1], ax), az)
+			if is_finite(v):
+				h[k * n + i] = lerpf(h[k * n + i], v, clampf(dehors / RACCORD_LOINTAIN, 0.0, 1.0))
+	return h
+const RACCORD_LOINTAIN: float = 400.0
 
 
 ## Direction du soleil de la teinte déduite (x est, y haut, z sud).
@@ -568,6 +645,7 @@ func _enter_tree() -> void:
 const TrainsDonnees: GDScript = preload("res://cimes/trains_donnees.gd")
 const TrainsDomaine: GDScript = preload("res://cimes/trains_domaine.gd")
 const EdificesDomaine: GDScript = preload("res://cimes/edifices_domaine.gd")
+const Horizon: GDScript = preload("res://cimes/horizon.gd")
 
 
 var _guet_trains: Timer = null
@@ -587,6 +665,11 @@ func _poser_trains(guet: Timer) -> void:
 			var edifices: Node3D = EdificesDomaine.new()
 			n.add_child(edifices)
 			edifices.preparer(n)
+			var horizon: Node3D = Horizon.new()
+			if horizon.preparer(func(nom: String) -> PackedByteArray: return DonneesStation.octets(nom, "")):
+				n.add_child(horizon)
+			else:
+				horizon.free()
 			return
 
 
@@ -702,3 +785,14 @@ func _process(_duree: float) -> void:
 		_voile.queue_free()
 		_voile = null
 		_ecran = null
+
+
+## F11 : plein écran ↔ fenêtre (le lanceur ouvre le jeu en plein écran). Le moteur, seul, ne gère F11 qu'en vue
+## client du PC ; ici le jeu tourne sans lui.
+func _unhandled_key_input(event: InputEvent) -> void:
+	var k: InputEventKey = event as InputEventKey
+	if k == null or not k.pressed or k.echo or k.keycode != KEY_F11:
+		return
+	var plein: bool = DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if plein else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	get_viewport().set_input_as_handled()

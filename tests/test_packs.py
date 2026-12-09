@@ -37,6 +37,31 @@ def test_catalogue_ne_garde_que_les_decors_surs():
     assert list(packs.lire_catalogue(doc)) == ["ma-station"]
 
 
+def test_catalogue_en_parties():
+    """Un décor de plus de 2 Gio est publié en parties ….zip, ….2.zip… : réunies, et refusées s'il en manque une."""
+    def actif(nom, taille):
+        return {"name": nom, "size": taille, "digest": "sha256:" + "b" * 64,
+                "browser_download_url": "https://github.com/x/y/releases/download/packs-hd/" + nom}
+    doc = {"assets": [actif("cimes-pack-hd-grande.zip", 100), actif("cimes-pack-hd-grande.2.zip", 50),
+                      actif("cimes-pack-hd-trouee.zip", 10), actif("cimes-pack-hd-trouee.3.zip", 10)]}
+    cat = packs.lire_catalogue(doc)
+    assert list(cat) == ["grande"]
+    assert cat["grande"]["taille"] == 150 and [p["taille"] for p in cat["grande"]["parties"]] == [100, 50]
+
+
+def test_installation_en_deux_parties(tmp_path):
+    p1 = _archive(tmp_path / "a.zip", {"pack_hd/ma-station/relief.pnhd": b"r" * 10, "pack_hd/ma-station/pack_hd.cimes": b"b"})
+    p2 = _archive(tmp_path / "b.zip", {"pack_hd/ma-station/ortho.pnhd": b"o" * 5})
+    cible = packs.dossier(tmp_path / "d", "ma-station")
+    cible.parent.mkdir(parents=True)
+    cible.with_name("ma-station.zip.part").write_bytes((tmp_path / "a.zip").read_bytes())
+    cible.with_name("ma-station.zip.part2").write_bytes((tmp_path / "b.zip").read_bytes())
+    entree = dict(p1, taille=p1["taille"] + p2["taille"], parties=[p1, p2])
+    packs.installer(tmp_path / "d", "ma-station", entree)
+    assert sorted(p.name for p in cible.iterdir()) == ["ortho.pnhd", "pack_hd.cimes", "relief.pnhd"]
+    assert [p.name for p in packs.racine_packs(tmp_path / "d").iterdir()] == ["ma-station"]
+
+
 def test_installation_puis_suppression(tmp_path):
     entree = _archive(tmp_path / "a.zip", {"pack_hd/ma-station/relief.pnhd": b"r" * 100, "pack_hd/ma-station/ortho.pnhd": b"o",
                                            "pack_hd/ma-station/pack_hd.cimes": b"bordereau"})

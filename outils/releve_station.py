@@ -169,9 +169,8 @@ def recaler_sur_hd(relief: np.ndarray, tuiles: Path, portee_m: float = 500.0):
     return (relief + correction).astype("<f4"), bilan
 
 
-def relief_terrarium(sud, ouest, nord, est, pas_deg_lat, pas_deg_lon) -> np.ndarray:
+def relief_terrarium(sud, ouest, nord, est, pas_deg_lat, pas_deg_lon, z: int = 13) -> np.ndarray:
     from PIL import Image
-    z = 13
     n = 2 ** z
 
     def tuile(lat, lon):
@@ -255,7 +254,10 @@ def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: fl
         tags = e.get("tags", {})
         if e.get("type") != "way":
             continue
-        if tags.get("piste:type") == "downhill" and tags.get("piste:difficulty") != "freeride":
+        # (hors-piste écarté ; mais une voie damée notée « freeride » est une piste : le milieu du Point de Vue aux
+        #  Grands Montets l'est sur la carte, la piste s'interrompait)
+        if tags.get("piste:type") == "downhill" and (tags.get("piste:difficulty") != "freeride"
+                                                     or tags.get("piste:grooming", "").startswith(("classic", "mogul"))):
             pts = [repere.local(q["lat"], q["lon"]) for q in e.get("geometry", []) if isinstance(q, dict) and "lat" in q]
             pts = [q for q in pts if abs(q[0]) < 60_000 and abs(q[1]) < 60_000]
             if len(pts) < 2:

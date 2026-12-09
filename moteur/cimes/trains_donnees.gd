@@ -1,8 +1,8 @@
 extends RefCounted
 ## Trains d'une station (annexe `trains.json` du paquet, écrite par outils/releve_trains.py) : lue et contrôlée ici,
 ## champ par champ, avant que rien n'en soit dessiné. Une ligne mal formée est écartée, pas corrigée.
-##   {"trains": [{"cle", "nom", "cremaillere", "ecartement", "trace": [[x, z, y], …], "arrets": [{"nom", "d"}],
-##                "tunnels": [[d0, d1], …], "ponts": [[d0, d1], …],
+##   {"trains": [{"cle", "nom", "cremaillere", "ecartement", "trace": [[x, z, y], …], "arrets": [{"nom", "d", "batiment"}],
+##                "tunnels": [[d0, d1], …], "ponts": [[d0, d1], …], "viaducs": [[d0, d1], …] (ponts de maçonnerie à arches),
 ##                "rame": {dimensions, couleurs, girouette, pantographes}, "catenaire": {fils, hauteur, ecart, portee}}]}
 ## « rame » et « catenaire » sont facultatifs (outils/completer_station.py) : chaque champ est borné, les autres ignorés.
 
@@ -72,6 +72,27 @@ static func lire() -> Array:
 	return lignes
 
 
+## Points (à plat, x z) des arrêts nommés de chaque ligne : le décor n'y pose pas de bâtiment de la
+## carte (la gare du train y est dessinée ; sinon doublon — même règle qu'aux gares des remontées).
+static func points_gares() -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	for l in lire():
+		var pts: PackedVector3Array = l["points"]
+		var ds: Array = []
+		for a in l["arrets"]:
+			ds.append(float(a["d"]))
+		for d in ds:
+			var cumul: float = 0.0
+			for k in range(1, pts.size()):
+				var pas: float = Vector2(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z).length()
+				if cumul + pas >= d or k == pts.size() - 1:
+					var q: Vector3 = pts[k - 1].lerp(pts[k], clampf((d - cumul) / maxf(pas, 0.001), 0.0, 1.0))
+					out.append(Vector2(q.x, q.z))
+					break
+				cumul += pas
+	return out
+
+
 static func _ligne(t: Variant) -> Variant:
 	if not (t is Dictionary):
 		return null
@@ -100,11 +121,17 @@ static func _ligne(t: Variant) -> Variant:
 	if d.get("arrets") is Array:
 		for a in (d["arrets"] as Array).slice(0, ARRETS_MAX):
 			if a is Dictionary and (a as Dictionary).get("nom") is String and _nombre((a as Dictionary).get("d"), -1.0, 1e6):
-				arrets.append({"nom": String(a["nom"]).left(60), "d": clampf(float(a["d"]), 0.0, longueur)})
+				# (« batiment » : false — la gare est dessinée à part, en édifice : pas de bâtiment générique)
+				arrets.append({"nom": String(a["nom"]).left(60), "d": clampf(float(a["d"]), 0.0, longueur),
+					"batiment": (a as Dictionary).get("batiment", true) != false})
 	var tunnels: Variant = _intervalles(d.get("tunnels"), longueur)
 	var ponts: Variant = _intervalles(d.get("ponts"), longueur)
 	if tunnels == null or ponts == null:
 		return null
+	# (facultatif : mal formé, il est oublié — les ponts restent dessinés comme tels)
+	var viaducs: Variant = _intervalles(d.get("viaducs"), longueur)
+	if viaducs == null:
+		viaducs = []
 	var ecartement: float = 1.0
 	if _nombre(d.get("ecartement"), 500.0, 1700.0):
 		ecartement = float(d["ecartement"]) / 1000.0
@@ -117,7 +144,7 @@ static func _ligne(t: Variant) -> Variant:
 	return {"rame": rame, "catenaire": catenaire,
 		"cle": String(d["cle"]), "nom": String(d.get("nom", "Train")).left(80) if d.get("nom") is String else "Train",
 		"cremaillere": d.get("cremaillere") is String and not String(d["cremaillere"]).is_empty(),
-		"ecartement": ecartement, "points": pts, "longueur": longueur, "arrets": arrets, "tunnels": tunnels, "ponts": ponts}
+		"ecartement": ecartement, "points": pts, "longueur": longueur, "arrets": arrets, "tunnels": tunnels, "ponts": ponts, "viaducs": viaducs}
 
 
 const BORNES_RAME: Dictionary = {"longueur_caisse": Vector2(9.0, 26.0), "largeur": Vector2(2.2, 3.2), "hauteur": Vector2(3.0, 4.3),

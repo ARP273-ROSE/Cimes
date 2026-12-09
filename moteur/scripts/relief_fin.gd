@@ -79,6 +79,7 @@ var foret: ReliefForet = null
 var normales_seules: bool = false
 var _hn: PackedFloat32Array = PackedFloat32Array()   # altitude des nœuds de la grille fine
 var _fine: PackedByteArray = PackedByteArray()       # par maille à 25 m : 1 si la grille fine y est le sol
+var _releve: PackedByteArray = PackedByteArray()     # le même à la fusion, avant le raccord autour des aménagements
 var _mat: ShaderMaterial = null
 var _mi: Array = []
 var _centre: Vector2 = Vector2(INF, INF)
@@ -232,6 +233,7 @@ func preparer(r: ReliefBuilder, h0: PackedFloat32Array) -> void:
 		return
 	_hn = res[0]
 	_fine = res[1]
+	_releve = res[1]
 	var h_retouche: PackedFloat32Array = r._h
 	r._h = res[2]
 	_raboter_teleskis(r, h_retouche)
@@ -555,6 +557,14 @@ func fine_ici(x: float, z: float) -> bool:
 	var cj: int = int(floor((x - X0) / L_X))
 	var ci: int = int(floor((z - Z0) / L_Z))
 	return cj >= 0 and ci >= 0 and cj < NCX and ci < NCZ and _fine[ci * NCX + cj] == 1
+
+
+## Relevé fin présent en (x, z), qu'un aménagement voisin l'y ait remplacé ou non : le raccord
+## du relief HD éteint fine_ici autour des gares, selon l'ordre d'arrivée des fils.
+func releve_ici(x: float, z: float) -> bool:
+	var cj: int = int(floor((x - X0) / L_X))
+	var ci: int = int(floor((z - Z0) / L_Z))
+	return cj >= 0 and ci >= 0 and cj < NCX and ci < NCZ and ci * NCX + cj < _releve.size() and _releve[ci * NCX + cj] == 1
 
 
 ## Altitude sur les triangles de la grille fine ; (x, z) dans une maille où fine_ici est vrai.

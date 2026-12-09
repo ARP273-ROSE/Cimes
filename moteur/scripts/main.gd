@@ -966,7 +966,11 @@ func _suite_process(delta: float) -> void:
 			# à la visibilité, densité 4,6 / visibilité ; jamais plus léger qu'avant. Retour d'essai du 29/11/2026 en
 			# jour de neige : « on voit les ombres des montagnes au loin » — à 3 / visibilité il en restait 5 %)
 			if ext and Meteo.actif:
-				_env.fog_density = maxf(_env.fog_density, Meteo.DENSITE_VIS / Meteo.visibilite() * (0.7 if vue_ext else 1.0))
+				# (skieur dehors : la visibilité du moment seule — le plancher de 0,0005 du tunnel voilait tout à 10 km,
+				# retour d'essai du 09/12/2026 : « des Grands Montets une sorte de brume, on voit pas bien les Aiguilles
+				# Rouges en face »)
+				var d_meteo: float = Meteo.densite_voile() * (0.7 if vue_ext else 1.0)
+				_env.fog_density = d_meteo if (dehors and not vue_ext) else maxf(_env.fog_density, d_meteo)
 			_env.volumetric_fog_density = 0.008 * k_f if k_f > 0.3 else 0.0
 			# ciel bleu dehors ; couvert, le brouillard voile aussi le ciel (sinon les crêtes lointaines s'y découpent)
 			_env.fog_sky_affect = (Meteo.couverture() if ext else 0.5)
@@ -1332,6 +1336,11 @@ func aller_a_remontee(lg: LigneRemontee) -> void:
 	if lg.famille.begins_with("siege"):
 		ecart += 0.275 * float(VehiculeRemontee.DESCRIPTIONS.get(lg.famille, ["", 6, ""])[1])
 	var p: Vector3 = xf * Vector3(cote * (lg.voie * 0.5 + ecart), 0.0, 6.0)
+	# 3S : la gare (machinerie, fosse du contrepoids) s'étend jusqu'à FOND_GARE derrière le demi-tour ; à 6 m,
+	# à côté de la voie, le skieur tombait dans le bâtiment, sous son plancher (essai à l'écran du 09/12/2026,
+	# départ des Grands Montets) : déposé derrière la gare, dans l'axe
+	if lg.famille == "cabine_3s":
+		p = xf * Vector3(0.0, 0.0, Machinerie3S.FOND_GARE + 6.0)
 	if lg.teleski():
 		# téléski : au bout du couloir de départ, derrière le tapis (à côté de
 		# la gare, on tombait dans la tour du téléski voisin — Signal 1 et 2)
@@ -2652,7 +2661,7 @@ func _maj_jour(delta: float, dehors: bool) -> void:
 		var hz_m: Color = etat_jour["ciel_horizon"]
 		var brume_m: Vector3 = Vector3(hz_m.r / maxf(pn_jour.x, 0.05), hz_m.g / maxf(pn_jour.y, 0.05), hz_m.b / maxf(pn_jour.z, 0.05))
 		brume_m = brume_m.clamp(Vector3.ZERO, Vector3(1.5, 1.5, 1.5)).lerp(Vector3(0.80, 0.82, 0.86), 1.0 - Meteo.couverture())
-		RenderingServer.global_shader_parameter_set("pn_meteo", Vector4(Meteo.DENSITE_VIS / Meteo.visibilite() if Meteo.actif else 0.0,
+		RenderingServer.global_shader_parameter_set("pn_meteo", Vector4(Meteo.densite_voile() if Meteo.actif else 0.0,
 			brume_m.x, brume_m.y, brume_m.z))
 		# matériaux non éclairés à couleurs de sommets (véhicules lointains, lignes cuites de la PWA)
 		var sous_funi: bool = camera_souterrain_funival()
@@ -2849,6 +2858,9 @@ func _maj_nuit(delta: float, dehors: bool) -> void:
 			for s_pn in ([0.0, PNConstants.LENGTH] if tunnel != null else []):
 				var x_pn: Vector3 = tunnel.transform_at(s_pn).origin
 				decor.points_gares.append(Vector2(x_pn.x, x_pn.z))
+			# gares des trains d'une station (Cimes) : pas de bâtiment de la carte par-dessus
+			if ResourceLoader.exists("res://cimes/trains_donnees.gd"):
+				decor.points_gares.append_array(load("res://cimes/trains_donnees.gd").points_gares())
 			if domaine != null:
 				decor.hors_piste = func(q: Vector2) -> bool: return domaine.sur_piste(q, DecorPC.R_PISTE) == q and domaine.hors_piste(Vector3(q.x, 0.0, q.y))
 			if remontees != null:

@@ -1,5 +1,25 @@
 # Journal de Cimes
 
+## 0.2.5 — train du Mont-Blanc Express, gares de Chamonix, Aiguille du Midi retouchée (09/12/2026)
+
+- **Mont-Blanc Express** (Saint-Gervais – Vallorcine) : tracé relevé jusqu'au bord ouest de la carte (il en sortait),
+  17 arrêts nommés (gares et haltes, lus aussi sur les quais de la carte), 10 tunnels, 44 ponts. **Viaduc
+  Sainte-Marie** en maçonnerie à arches en plein cintre (nombre et portée des arches ESTIMÉS). Les piles de tous les
+  ponts loin du départ de la ligne étaient effacées au-delà de 3 km : elles sont maintenant dessinées par tronçons.
+- **Gare SNCF de Chamonix Mont-Blanc** : bâtiment de 110 m (ailes à lucarnes, pavillon central à horloge et
+  marquise), quai 1 sous marquise, quai central sous halle à lanterneau, trois voies, passerelle en treillis —
+  emprises de l'IGN, hauteurs du relevé laser. Un arrêt de train dessiné en édifice n'a plus de bâtiment générique.
+- **Montenvers** : Grand Hôtel, ancien hôtel, Temple de la Nature, gare d'arrivée, et gare de Chamonix-Montenvers
+  (bâtiment voyageurs, halle, remise, atelier). Les bâtiments de la carte qu'un édifice remplace ne sont plus doublés.
+- **Aiguille du Midi** : granit doré à coulées grises, façades du piton nord dégagées jusqu'à leur pied, gare
+  d'arrivée du Panoramic Mont-Blanc, rocher fin raccordé au relief du jeu sur son bord.
+- **Paysage** : contraste entier par temps clair, horizon lointain jusqu'à 190 km (silhouettes), relief lointain
+  relevé autour du domaine ; relevé de la vallée de Chamonix élargi jusqu'au Mont Dolent.
+- **Gares** : gares de train posées au niveau du rail, gares accrochées au versant sans remblai, chemin à pied vers
+  une gare de remontée voisine ; dépose au pied d'un 3S derrière la gare.
+- **Lanceur** : le jeu s'ouvre en plein écran (F11 pour revenir en fenêtre) ; les décors HD de plus de 2 Gio sont
+  publiés en plusieurs parties et réunis au téléchargement (celui de Chamonix en a deux).
+
 ## 0.2.4 — édifices et trains enfin éclairés par le soleil (09/12/2026)
 
 - **Correction : les édifices et les trains des stations** (rames, voies, caténaires, observatoires, sommet de

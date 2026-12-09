@@ -19,7 +19,7 @@ const _GALETS: Array = ["l", ["t", "i", "s"]]
 const _PAR_PYLONE_F: Array = ["d", "s", ["d", "i", "f"]]
 const SCHEMAS: Dictionary = {
 	"TSF_DEBUTANTS": _CLES, "BRINS_ECHANGES": _CLES, "RETOUR_DROIT": _CLES, "DEUX_SENS": _CLES,
-	"LIGNES_A108": _CLES, "NUMEROS_MELANGES": _CLES, "DEBLAI_NON": _CLES, "DEBLAI_NON_AMONT": _CLES,
+	"LIGNES_A108": _CLES, "NUMEROS_MELANGES": _CLES, "DEBLAI_NON": _CLES, "DEBLAI_NON_AMONT": _CLES, "GARES_ACCROCHEES": _CLES,
 	"LIGNES_LSP": _CLES,
 	"JUMELAGES": ["l", _CLES], "CROISEMENTS": ["l", _CLES],
 	"AVANCES_AVAL": ["d", "s", "f"], "RECULS_AMONT": ["d", "s", "f"],
@@ -49,7 +49,7 @@ const SCHEMAS: Dictionary = {
 	"FILS_NEIGE": ["l", ["t", "s", ["t", "f", "f"], ["t", "f", "f"]]],
 	"TAPIS": ["l", ["t", "s", ["t", "f", "f"], ["t", "f", "f"]]],
 	# réglages par appareil (LigneRemontee.reglage) : tous facultatifs, le moteur a la valeur de la famille
-	"REGLAGES": ["d", "s", ["rf", {"gare_aval_funiculaire": "b", "tension_h": "f", "diametre_porteur": "f", "porteurs": "i", "cavaliers": "b", "chariot": "s", "motrice_amont": "b", "voie_porteurs": "f",
+	"REGLAGES": ["d", "s", ["rf", {"gare_aval_funiculaire": "b", "tension_h": "f", "diametre_porteur": "f", "porteurs": "i", "cavaliers": "b", "chariot": "s", "pylones": "s", "gare_batie": "s", "fut_pylone": ["l", "f"], "motrice_amont": "b", "voie_porteurs": "f",
 		"pas_galets": "f", "ea_tracteur": "f", "zeta_tracteur": "f", "places": "i",
 		"modele_gares": "s", "son_ligne": "s", "groupe_son": "s",
 		"marche": ["rf", {"pts": ["l", ["t", "f", "f"]], "a_dem": "f", "a_frein": "f", "v_pas": "f", "d_pas": "f",

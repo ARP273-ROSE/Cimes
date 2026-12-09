@@ -1,6 +1,16 @@
 # Progression de Cimes
 
-**REPRENDRE ICI (09/12/2026) — version 0.2.4 publiée** (étiquette `v0.2.4` ; 0.2.3 = commit a140206).
+**REPRENDRE ICI (09/12/2026, soir) — version 0.2.5 publiée** (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
+
+0.2.5 : Mont-Blanc Express (arrêts, tunnels, ponts, viaduc Sainte-Marie à arches), gare SNCF de Chamonix Mont-Blanc
+(`outils/complements/batisseurs/chamonix_mont_blanc.py`, drapeau `gares_modelisees` → arrêt `batiment: false`),
+Montenvers (`batisseurs/montenvers.py`), Aiguille du Midi (`m_variante` de la pièce relief, pied des façades, gare du
+Panoramic, raccord de bord `BORD`). Décor HD de Chamonix en deux parties (`cimes-pack-hd-<id>.zip` + `.2.zip`, lanceur
+`packs.py`) : il dépassait 2 Gio. Décision de l'utilisateur : trains rapides et fréquents, pas l'horaire réel.
+Reste : Panoramic pulsé et ses pylônes, refuge du Requin, 3S des Grands Montets, autres gares de la ligne (génériques),
+passerelle et terrasses de l'Aiguille plus fines, empreinte de Tignes à refaire.
+
+Ancien point de reprise — version 0.2.4 publiée (étiquette `v0.2.4` ; 0.2.3 = commit a140206).
 
 0.2.4 : édifices et trains éclairés par le soleil (ils n'étaient sur aucune couche éclairée : `layers = 1 | Cabin.LAYER_VOIE`),
 rocher de l'aiguille sans trous, marche à 12,5 m/s (réglage « marche » posé par `porte.gd` au-dessus de 10 m/s), tramway vert,

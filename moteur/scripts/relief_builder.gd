@@ -223,7 +223,7 @@ void fragment() {
 		c *= 0.45;                     // dessous du relief (caméra sous la surface)
 	}
 	float d = distance(pw, CAMERA_POSITION_WORLD);
-	ALBEDO = pow(mix(mix(c, brume, clamp(1.0 - exp(-d / 28000.0), 0.0, 0.7)), pn_meteo.yzw, 1.0 - exp(-d * pn_meteo.x)) * pn_jour, vec3(gamma));
+	ALBEDO = pow(mix(c, pn_meteo.yzw, 1.0 - exp(-d * pn_meteo.x)) * pn_jour, vec3(gamma));
 }
 """
 ## Flancs du bloc détaillé : prolongent sa bordure (couleur de l'orthophoto
@@ -247,7 +247,7 @@ void fragment() {
 		discard;
 	}
 	float d = distance(pw, cam);
-	ALBEDO = pow(mix(mix(texture(ortho, UV).rgb * 0.85, brume, clamp(1.0 - exp(-d / 28000.0), 0.0, 0.7)), pn_meteo.yzw, 1.0 - exp(-d * pn_meteo.x)) * pn_jour,
+	ALBEDO = pow(mix(texture(ortho, UV).rgb * 0.85, pn_meteo.yzw, 1.0 - exp(-d * pn_meteo.x)) * pn_jour,
 		vec3(gamma));
 }
 """
@@ -255,6 +255,8 @@ const SHADER_LOINTAIN: String = """shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled;
 uniform sampler2D ortho : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 bloc;                 // emprise du bloc détaillé (trou de l'anneau)
+uniform vec4 anneau = vec4(-1e9, -1e9, 1e9, 1e9);   // emprise de l'anneau lointain : fondu au bord
+uniform float fondu_bord = 4000.0;  // m : largeur du fondu au bord du décor
 uniform float gamma = 1.0;
 uniform vec3 brume = vec3(0.50, 0.62, 0.78);
 varying vec3 pw;
@@ -311,6 +313,14 @@ void fragment() {
 	if (pw.x > bloc.x && pw.x < bloc.z && pw.z > bloc.y && pw.z < bloc.w) {
 		discard;
 	}
+	// bord du décor : l'anneau s'efface sur fondu_bord m (tramage, sans tri des transparences) ; contraste entier
+	// partout ailleurs (consigne de l'utilisateur, 09/12/2026 : « laisse le contraste à fond, tu floutes à la limite
+	// de la zone du décor »)
+	float bord = min(min(pw.x - anneau.x, anneau.z - pw.x), min(pw.z - anneau.y, anneau.w - pw.z));
+	float garde = clamp(bord / fondu_bord, 0.0, 1.0);
+	if (garde < 1.0 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > garde * garde) {
+		discard;
+	}
 	vec3 c = texture(ortho, UV).rgb;
 	if (hiver > 0.0) {
 		c = en_hiver(c, UV, CAMERA_POSITION_WORLD);
@@ -319,7 +329,7 @@ void fragment() {
 		c *= 0.45;
 	}
 	float d = distance(pw, CAMERA_POSITION_WORLD);
-	ALBEDO = pow(mix(mix(c, brume, clamp(1.0 - exp(-d / 28000.0), 0.0, 0.7)), pn_meteo.yzw, 1.0 - exp(-d * pn_meteo.x)) * pn_jour, vec3(gamma));
+	ALBEDO = pow(mix(c, pn_meteo.yzw, 1.0 - exp(-d * pn_meteo.x)) * pn_jour, vec3(gamma));
 }
 """
 ## Trait du tunnel : ruban tourné vers la caméra le long de l'axe (sommets
@@ -424,6 +434,7 @@ func build(t: TunnelBuilder, cran: int = 0) -> void:
 	for k in range(DonneesStation.table("PALIERS").size()):
 		amenageurs.append(_amenagement_palier.bind(k))
 	amenageurs.append(_amenagements_gares_plain_pied)
+	amenageurs.append(_amenagements_arrets_trains)
 	_cran_depart = cran
 	_pas = 1 if cran <= 2 else 2
 	# 21 km d'emprise depuis le 09/10/2026 (Tignes – Val d'Isère) : 4096 px =
@@ -868,6 +879,9 @@ func _materiaux_pas() -> void:
 			_img_loin = null
 			_mat_loin.set_shader_parameter("bloc", Vector4(ReliefDonnees.X_OUEST, ReliefDonnees.Z_NORD,
 				ReliefDonnees.X_EST, ReliefDonnees.Z_SUD))
+			var cote_l: float = (ReliefLointainDonnees.N - 1) * ReliefLointainDonnees.PAS
+			_mat_loin.set_shader_parameter("anneau", Vector4(ReliefLointainDonnees.X_OUEST, ReliefLointainDonnees.Z_NORD,
+				ReliefLointainDonnees.X_OUEST + cote_l, ReliefLointainDonnees.Z_NORD + cote_l))
 		5:
 			_hiver_mat(_mat_terrain, true)
 		6:
@@ -1645,6 +1659,10 @@ func _creuser_gares_corps() -> void:
 			for bout in [[true, a, -dirh], [false, b, dirh]]:
 				if interieur.has([cle, bout[0]]) or _sur_replat(cle, bout[0]) or (not bool(bout[0]) and cle in DonneesStation.table("DEBLAI_NON_AMONT")):
 					continue
+				# gare accrochée au versant : son rabot suffit. Le déblai à 25 m éteignait le relevé au mètre (lidar) sur
+				# deux mailles autour (fusion_relief, mailles « tenues ») — jusqu'au quai du train du Montenvers, 09/12/2026
+				if "%s:%s" % [cle, "aval" if bool(bout[0]) else "amont"] in DonneesStation.table("GARES_ACCROCHEES"):
+					continue
 				_creuser_gare(bout[1], bout[2], demi, lg, SORTIE_FOSSE if _telecabine(String(D["famille"])) else 0.0)
 	_araser_cretes()
 	_poser_replats()
@@ -1708,6 +1726,96 @@ const SEUIL_REBORD: float = 0.6        # dévers sous une gare à partir duquel 
 const SEUIL_CREUX: float = 1.2          # terrain des abords (à 8 m) au-dessus de la gare
 ## Longueur de l'aire d'arrivée à pied, à plat, derrière le bout du quai (m).
 const ACCES_PLAIN_PIED: float = 12.0
+
+
+## Gares des trains d'une station (Cimes, trains.json), sans relief au mètre (pack HD absent) : terrasse au niveau du rail sous la voie, le quai et le
+## bâtiment de chaque arrêt nommé, raccordée à la pente — « les bons trucs au bon niveau » (essai à l'écran du
+## 09/12/2026, Montenvers : la gare était dans la pente, la voie sous la neige). Pièce fine, comme les gares de
+## plain-pied des remontées.
+const TERRASSE_LONG: float = 60.0      # m le long de la voie
+const TERRASSE_LARGE: float = 32.0     # m en travers (voie, quai, bâtiment, abords)
+const TERRASSE_RACCORD: float = 20.0
+const CHEMIN_MAX: float = 200.0        # gare de remontée reliée à pied au plus à cette distance (m)
+const CHEMIN_DEMI: float = 4.0
+const CHEMIN_RACCORD: float = 15.0
+
+
+func _amenagements_arrets_trains() -> Dictionary:
+	if not ResourceLoader.exists("res://cimes/trains_donnees.gd"):
+		return {}
+	var td: GDScript = load("res://cimes/trains_donnees.gd")
+	var n: int = 0
+	for l in td.lire():
+		var pts: PackedVector3Array = l["points"]
+		for a in l["arrets"]:
+			var d: float = float(a["d"])
+			var cumul: float = 0.0
+			for k in range(1, pts.size()):
+				var pas: float = Vector2(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z).length()
+				if cumul + pas < d and k < pts.size() - 1:
+					cumul += pas
+					continue
+				var q: Vector3 = pts[k - 1].lerp(pts[k], clampf((d - cumul) / maxf(pas, 0.001), 0.0, 1.0))
+				var u: Vector2 = Vector2(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z).normalized()
+				var v: Vector2 = Vector2(-u.y, u.x)
+				var c: Vector2 = Vector2(q.x, q.z)
+				var poly: PackedVector2Array = PackedVector2Array([
+					c - u * TERRASSE_LONG * 0.5 - v * TERRASSE_LARGE * 0.5, c + u * TERRASSE_LONG * 0.5 - v * TERRASSE_LARGE * 0.5,
+					c + u * TERRASSE_LONG * 0.5 + v * TERRASSE_LARGE * 0.5, c - u * TERRASSE_LONG * 0.5 + v * TERRASSE_LARGE * 0.5])
+				if Geometry2D.is_polygon_clockwise(poly):
+					poly.reverse()
+				# relief au mètre (lidar) sous la gare : le vrai terrain y est déjà, rien à terrasser (remarque d'utilisateur
+				# du 09/12/2026 : « avec lidar si t'es au bon endroit t'as pas besoin de faire du remblai »)
+				# (releve_ici, pas fine_ici : la gare accrochée voisine éteint fine_ici autour d'elle — Montenvers, 09/12/2026)
+				if fin != null and fin.releve_ici(c.x, c.y):
+					break
+				var bb: Rect2 = _bb_poly(poly)
+				if bb.position.x < ReliefDonnees.X_OUEST or bb.end.x > ReliefDonnees.X_EST \
+						or bb.position.y < ReliefDonnees.Z_NORD or bb.end.y > ReliefDonnees.Z_SUD:
+					break
+				# (le tracé relevé est la plateforme ; la terrasse 5 cm dessous)
+				amenagements.append({"rect": bb.grow(TERRASSE_RACCORD + 6.0), "plats": [[poly, q.y - 0.05, TERRASSE_RACCORD]], "masque": true})
+				n += 1
+				# chemin à pied vers une gare de remontée voisine (Montenvers → TC Mer de Glace, 09/12/2026 : « tellement
+				# abrupt que j'y arrive pas ») : rampe continue du bord de la terrasse au quai de la gare
+				for D in RemonteesDonnees.LIGNES:
+					var prof: Array = D["profil"]
+					for bout in [[D["aval"], 0.0], [D["amont"], float(prof[prof.size() - 1][1])]]:
+						var g: Vector2 = RemonteesDomaine.monde(float(bout[0][0]), float(bout[0][1]))
+						var dg: float = g.distance_to(c)
+						if dg > CHEMIN_MAX:
+							continue
+						# quai de la gare : altitude des données (profil relatif à l'aval), sinon le relief
+						var y_quai_g: float = float(D["altitude_aval"]) + float(bout[1]) if D.has("altitude_aval") else hauteur_ligne(g.x, g.y)
+						if absf(y_quai_g - q.y) < 3.0:
+							continue
+						var vers: Vector2 = (g - c) / maxf(dg, 0.01)
+						var bord: Vector2 = c + vers * minf(TERRASSE_LARGE * 0.5, dg * 0.5)
+						var bas: Vector3 = Vector3(g.x, y_quai_g, g.y)
+						var haut: Vector3 = Vector3(bord.x, q.y - 0.05, bord.y)
+						if bas.y > haut.y:
+							var t: Vector3 = bas
+							bas = haut
+							haut = t
+						var rr: Rect2 = Rect2(g, Vector2.ZERO).expand(bord).grow(CHEMIN_DEMI + CHEMIN_RACCORD + 6.0)
+						# (dans la pièce de la gare quand elle en a une : une seule pièce compte en un point, la première)
+						var hote: Dictionary = {}
+						for am0 in amenagements:
+							if ((am0 as Dictionary)["rect"] as Rect2).has_point(g):
+								hote = am0
+								break
+						if hote.is_empty():
+							amenagements.append({"rect": rr, "rampes": [[bas, haut, CHEMIN_DEMI, CHEMIN_RACCORD]], "masque": true})
+						else:
+							if not hote.has("rampes"):
+								hote["rampes"] = []
+							(hote["rampes"] as Array).append([bas, haut, CHEMIN_DEMI, CHEMIN_RACCORD])
+							hote["rect"] = (hote["rect"] as Rect2).merge(rr)
+						print("[Relief] chemin gare de train → %s : %.0f m, %.1f m de dénivelé" % [String(D["cle"]), dg, absf(bas.y - haut.y)])
+				break
+	if n > 0:
+		print("[Relief] terrasses des gares de train : %d" % n)
+	return {}
 
 
 func _amenagements_gares_plain_pied() -> Dictionary:
@@ -1821,6 +1929,19 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 					y_gare = maxf(y_gare, hauteur_ligne(qg.x, qg.y))
 				tg += 3.0
 			# rectangle de la pièce de la gare seule (règle d'origine : emprise de la gare, premier arrivé)
+			# gare accrochée au versant (TC Mer de Glace au Montenvers, vue aérienne d'utilisateur du 09/12/2026 :
+			# plateforme en encorbellement) : ni plat ni remblai ; seul le terrain au-dessus du quai est rasé sous le
+			# bâtiment, la pente reste en dessous
+			if "%s:%s" % [cle, "aval" if aval else "amont"] in DonneesStation.table("GARES_ACCROCHEES"):
+				var prof_a: Array = D["profil"]
+				var y_q: float = float(D.get("altitude_aval", y_gare)) + (0.0 if aval else float(prof_a[prof_a.size() - 1][1]))
+				var emprise: PackedVector2Array = PackedVector2Array([o + vers * t0n - lat * hln, o + vers * t1n - lat * hln,
+					o + vers * t1n + lat * hln, o + vers * t0n + lat * hln])
+				if Geometry2D.is_polygon_clockwise(emprise):
+					emprise.reverse()
+				amenagements.append({"rect": _bb_poly(emprise).grow(12.0), "rabots": [[emprise, y_q - 0.3, 6.0]], "masque": true})
+				print("[Relief] gare accrochée : %s %s à %.1f m" % [cle, "aval" if aval else "amont", y_q])
+				continue
 			var pn: Rect2 = Rect2(o + vers * t0n, Vector2.ZERO).expand(o + vers * t0n + lat * hln).expand(o + vers * t0n - lat * hln) 				.expand(o + vers * t1n + lat * hln).expand(o + vers * t1n - lat * hln)
 			# télécabines : couloir de sortie rasé sous le quai devant le nez (voir SORTIE_FOSSE)
 			var rabot: Array = []
@@ -2837,7 +2958,7 @@ func _hiver_mat(m: ShaderMaterial, pistes_ok: bool) -> void:
 ## Ombres portées sur la neige (PC, cran 0) : le relief garde son aspect, sans éclairage ; une
 ## part de sa couleur passe en albédo, et le soleil dédié ne rend que cette part, sauf à l'ombre.
 const OMBRE_FORCE: float = 0.45
-const _ALBEDO_TERRAIN: String = "ALBEDO = pow(mix(mix(c, brume, clamp(1.0 - exp(-d / 28000.0), 0.0, 0.7)), pn_meteo.yzw, 1.0 - exp(-d * pn_meteo.x)) * pn_jour, vec3(gamma));"
+const _ALBEDO_TERRAIN: String = "ALBEDO = pow(mix(c, pn_meteo.yzw, 1.0 - exp(-d * pn_meteo.x)) * pn_jour, vec3(gamma));"
 var _shaders_ombres: Dictionary = {}     # shader d'origine → version qui reçoit l'ombre
 var _ombres_permises: bool = false
 var _ombres_force: float = 0.0
@@ -2853,7 +2974,7 @@ func _shader_ombres(sh: Shader) -> Shader:
 	code = code.replace("render_mode unshaded, fog_disabled, cull_disabled;",
 		"render_mode fog_disabled, cull_disabled, ambient_light_disabled, specular_disabled;
 uniform float ombre_k = 0.0;")
-	code = code.replace(_ALBEDO_TERRAIN, "vec3 c_fin = pow(mix(mix(c, brume, clamp(1.0 - exp(-d / 28000.0), 0.0, 0.7)), pn_meteo.yzw, 1.0 - exp(-d * pn_meteo.x)) * pn_jour, vec3(gamma));
+	code = code.replace(_ALBEDO_TERRAIN, "vec3 c_fin = pow(mix(c, pn_meteo.yzw, 1.0 - exp(-d * pn_meteo.x)) * pn_jour, vec3(gamma));
 	ALBEDO = c_fin * ombre_k;
 	EMISSION = c_fin * (1.0 - ombre_k);
 	ROUGHNESS = 1.0;")

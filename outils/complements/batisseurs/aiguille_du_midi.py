@@ -16,7 +16,9 @@ from pathlib import Path
 
 COMPLEMENT = Path(__file__).resolve().parent.parent / "vallee-de-chamonix.json"
 MATIERES = {
-    "roche": {"c": [0.60, 0.49, 0.38], "rug": 0.95}, "roche_claire": {"c": [0.55, 0.52, 0.48], "rug": 0.95},
+    # granit du Mont-Blanc : doré (protogine patinée) avec des coulées grises — photos de l'ouest, soleil bas et midi
+    "roche": {"c": [0.70, 0.57, 0.40], "rug": 0.95}, "roche_claire": {"c": [0.55, 0.52, 0.48], "rug": 0.95},
+    "roche_grise": {"c": [0.50, 0.48, 0.45], "rug": 0.95},
     "rouille": {"c": [0.36, 0.21, 0.17], "rug": 0.7, "metal": 0.3}, "brun": {"c": [0.33, 0.24, 0.18], "rug": 0.8},
     "brun_sombre": {"c": [0.22, 0.17, 0.14], "rug": 0.8}, "alu": {"c": [0.80, 0.82, 0.84], "rug": 0.35, "metal": 0.5},
     "galva": {"c": [0.62, 0.64, 0.66], "rug": 0.5, "metal": 0.5}, "acier_sombre": {"c": [0.24, 0.25, 0.27], "rug": 0.5, "metal": 0.5},
@@ -87,6 +89,7 @@ NIVEAU_HALLE = 3794.0                           # toit de la halle au-dessus des
 NIVEAU_TERRASSE = 3841.0                        # terrasse du piton central (lu sur le relevé)
 BASE = 3600.0                                   # niveau 0 de la pièce « relief »
 PAS = 2
+BORD = 12                                       # m de raccord au relief du jeu, au bord du relevé
 VOIE = 20.0                                     # écart des deux voies du 2e tronçon (reportage technique : « 20 m environ »)
 
 
@@ -137,11 +140,25 @@ def aiguille(releve: Path, gare: tuple[float, float], axe: tuple[float, float]) 
                 h[r][c] = min(a[rr][cc] for rr in range(r - 7, r + 8) for cc in range(c - 7, c + 8) if not pont[rr][cc]) 
             elif 160 <= r <= 192 and 144 <= c <= 176 and a[r][c] > NIVEAU_TERRASSE:
                 h[r][c] = NIVEAU_TERRASSE                                   # (flèche et locaux : dessinés à part)
+    # (au pied des façades, le relevé descend en pente sur 3 ou 4 m : ce n'est pas du rocher, c'est le mur vu en
+    #  biais — ramené au rocher de 5 à 7 m plus loin, sinon il mange le bas des façades ; vu dans le jeu le 09/12/2026)
+    pres = [[False] * 300 for _ in range(300)]
+    for r in range(80, 145):
+        for c in range(98, 168):
+            if not bati[r][c] and any(bati[rr][cc] for rr in range(r - 4, r + 5) for cc in range(c - 4, c + 5)):
+                pres[r][c] = True
+    for r in range(80, 145):
+        for c in range(98, 168):
+            if pres[r][c]:
+                loin = [h[rr][cc] for rr in range(r - 7, r + 8) for cc in range(c - 7, c + 8)
+                        if not bati[rr][cc] and not pres[rr][cc]]
+                if loin:
+                    h[r][c] = min(h[r][c], max(min(loin), sorted(loin)[len(loin) // 4]))
     # (le relevé est en marches de quelques mètres sur les pentes de neige : adouci là où la moyenne en est proche)
     brut = [row[:] for row in h]
     for r in range(4, 296):
         for c in range(4, 296):
-            if bati[r][c]:
+            if bati[r][c] or pres[r][c]:
                 continue
             m = sum(brut[rr][cc] for rr in range(r - 3, r + 4) for cc in range(c - 3, c + 4)) / 49.0
             if abs(m - brut[r][c]) < 1.6:
@@ -158,9 +175,18 @@ def aiguille(releve: Path, gare: tuple[float, float], axe: tuple[float, float]) 
                 plafond = NIVEAU_QUAI - 0.4 + min(le_long + 14.0, 0.0) * 0.75 - (5.0 if le_long < -14.0 else 0.0)
                 # (dans l'emprise bâtie, le fond du couloir est le quai ; ailleurs, le rocher s'efface sous le câble)
                 h[r][c] = plafond if bati[r][c] else min(h[r][c], plafond)
+    # 4. raccord au relief du jeu sur les BORD derniers mètres du relevé : sans lui, le rocher fin finit en falaise
+    #    au-dessus du relief du jeu (grande facette claire vue de l'est, essai du 09/12/2026)
+    r0, r1, c0, c1 = 56, 244, 64, 236
+    for r in range(r0, r1 + 1):
+        for c in range(c0, c1 + 1):
+            d = min(r - r0, r1 - r, c - c0, c1 - c)
+            if d < BORD and not bati[r][c]:
+                g = sol(cx + c - 149.5, cz + r - 149.5)
+                t = d / BORD
+                h[r][c] = g + (h[r][c] - g) * t * t * (3 - 2 * t)
     pieces = Pieces()
     # rocher : un point sur PAS, troué là où le relief de la station le dépasse de plus de 4 m
-    r0, r1, c0, c1 = 56, 244, 64, 236
     hs = []
     for r in range(r0, r1 + 1, PAS):
         for c in range(c0, c1 + 1, PAS):
@@ -170,7 +196,7 @@ def aiguille(releve: Path, gare: tuple[float, float], axe: tuple[float, float]) 
             hs.append(round(v - BASE, 1) if v > BASE else -1)
     nx, nz = (c1 - c0) // PAS + 1, (r1 - r0) // PAS + 1
     ox, oz = pos((r0 + r1) / 2, (c0 + c1) / 2)
-    pieces.append(dict(f="relief", c=[ox, 0, oz], pas=PAS, n=[nx, nz], h=hs, m="roche", m_plat="neige"))
+    pieces.append(dict(f="relief", c=[ox, 0, oz], pas=PAS, n=[nx, nz], h=hs, m="roche", m_plat="neige", m_variante="roche_grise"))
     # bâtiments : par bandes de 3 m, un bloc par tronçon continu, à la hauteur médiane relevée
     for r in range(88, 137, 3):
         # toit de la halle : au-dessus des couloirs, dans l'emprise bâtie
@@ -264,9 +290,28 @@ def main() -> None:
         q = dict(q)
         q["c"] = [round(q["c"][0] + fleche[0], 2), round(q["c"][1] + NIVEAU_TERRASSE - BASE - 5.45, 2), round(q["c"][2] + fleche[1] + 4.9, 2)]
         pieces.append(q)
-    d["matieres"] = MATIERES
+    # gare d'arrivée du Panoramic Mont-Blanc, au bout amont de sa ligne (relevé), sur l'arête est du piton central :
+    # caisse blanche ouverte vers la ligne (photos de l'ouest : boîte claire à droite du piton) ; cotes ESTIMÉES,
+    # sol et toit d'après le relevé de surface (3 777 à 3 789 m)
+    ax, az = monde(45.8460038, 6.9316539)
+    px, pz = monde(45.8787696, 6.8879441)
+    n = math.hypot(ax - px, az - pz)
+    ux, uz = (ax - px) / n, (az - pz) / n
+    cap = -math.degrees(math.atan2(ux, uz))
+    gx, gz = px - ux * 5.0 - cx, pz - uz * 5.0 - cz
+    y0, y1 = NIVEAU_GARE - BASE - 4.0, 3789.0 - BASE
+    vx, vz = uz, -ux                                                    # (en travers de la ligne)
+    for s in (-1, 1):
+        pieces.boite([gx + vx * s * 4.3, y0, gz + vz * s * 4.3], [0.4, y1 - y0, 12.0], "blanc_gris", cap=cap)
+        pieces.boite([gx + vx * s * 4.52 + ux * 1.0, y1 - 4.0, gz + vz * s * 4.52 + uz * 1.0], [0.06, 1.4, 8.0], "vitre", cap=cap, solide=False)
+    pieces.boite([gx - ux * 5.8, y0, gz - uz * 5.8], [9.0, y1 - y0, 0.4], "blanc_gris", cap=cap)
+    pieces.boite([gx, y1, gz], [9.4, 0.5, 12.4], "alu", cap=cap)
+    pieces.boite([gx, y0 + 4.0, gz], [8.2, 0.3, 11.6], "beton", cap=cap)          # (quai d'embarquement)
+    d.setdefault("matieres", {}).update(MATIERES)
+    # (les édifices des autres bâtisseurs sont gardés)
     d["edifices"] = [{"cle": "aiguille_du_midi", "nom": "Aiguille du Midi — pitons nord et central", "x": round(cx, 1),
-                      "z": round(cz, 1), "y": BASE, "cap": 0.0, "pieces": pieces}]
+                      "z": round(cz, 1), "y": BASE, "cap": 0.0, "pieces": pieces}] \
+        + [e for e in d.get("edifices", []) if e.get("cle") != "aiguille_du_midi"]
     d.setdefault("lignes", {}).setdefault("tph65_tph_aiguille_du_midi", {}).update({"altitude_amont": NIVEAU_QUAI, "sur": 120.0})
     COMPLEMENT.write_text(json.dumps(d, ensure_ascii=False, indent=None, separators=(",", ":")) + "\n", encoding="utf-8")
     print(len(pieces), "pièces")

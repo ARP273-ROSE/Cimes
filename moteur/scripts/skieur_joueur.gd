@@ -289,7 +289,7 @@ func _ready() -> void:
 	pivot.add_child(bras)
 	camera = Camera3D.new()
 	camera.near = 0.05
-	camera.far = 60000.0
+	camera.far = 250000.0    # (horizon d'une station : silhouettes jusqu’à 190 km)
 	camera.fov = 70.0
 	bras.add_child(camera)
 	_visuel = Node3D.new()

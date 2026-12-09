@@ -5,7 +5,7 @@ cabines, édifices.
     completer_station.py RELEVE outils/complements/STATION.json
 
 Ajoute aux lignes de RELEVE/moteur/trains.json (outils/releve_trains.py) les champs « rame » et « catenaire » de leur
-clé, et écrit RELEVE/moteur/edifices.json et RELEVE/moteur/livrees.json (clé « cabines »). Le moteur contrôle chaque champ à la lecture ; ici, seulement la forme.
+clé, marque « batiment »: false les arrêts de ses « gares_modelisees » (noms d'arrêts dessinés en édifice), et écrit RELEVE/moteur/edifices.json et RELEVE/moteur/livrees.json (clé « cabines »). Le moteur contrôle chaque champ à la lecture ; ici, seulement la forme.
 """
 import json
 import sys
@@ -23,6 +23,14 @@ def completer(releve: Path, complements: dict) -> dict:
                 for champ in ("rame", "catenaire"):
                     if isinstance(c.get(champ), dict):
                         t[champ] = c[champ]
+                modelisees = c.get("gares_modelisees", [])
+                for a in t.get("arrets", []):
+                    a.pop("batiment", None)
+                    if a.get("nom") in modelisees:
+                        a["batiment"] = False
+                manque = set(modelisees) - {a.get("nom") for a in t.get("arrets", [])}
+                if manque:
+                    raise SystemExit("gares_modelisees : arrêt absent de « %s » : %s" % (t.get("cle"), sorted(manque)))
                 bilan["trains"] += 1
         annexe.write_text(json.dumps(trains, ensure_ascii=False), encoding="utf-8")
     # livrées des cabines : {clé de ligne: "#caisse#liseré#toit"} (hexadécimal, les deux dernières facultatives)
@@ -73,8 +81,19 @@ def completer(releve: Path, complements: dict) -> dict:
                 lg["vitesse"] = float(regl["vitesse"])
                 lg["estime"] = [e for e in lg.get("estime", []) if e != "vitesse"]
                 change = True
-            # hauteurs publiées des pylônes, de l'aval vers l'amont (une par pylône du relevé)
-            if "hauteurs_pylones" in regl:
+            # pylônes de la carte qui n'existent pas (nœud de gare noté pylône, doublon) : retirés par leur distance à
+            # la gare aval (à 10 m près), source dans « sources ». Rejouable : une fois retirés, plus rien ne correspond.
+            if "pylones_retirer" in regl:
+                avant = len(lg.get("pylones", []))
+                lg["pylones"] = [q for q in lg.get("pylones", [])
+                                 if not any(abs(float(q["d"]) - float(d)) <= 10.0 for d in regl["pylones_retirer"])]
+                change = change or len(lg["pylones"]) != avant
+            # hauteurs publiées des pylônes, de l'aval vers l'amont (une par pylône du relevé) ; « estimer » : hauteur
+            # la plus faible qui garde le câble à GARDE_CABLE m au-dessus du relief (ESTIMÉ ; sinon 10 m par défaut,
+            # et le câble d'un téléphérique plongeait vers un pylône nain)
+            if regl.get("hauteurs_pylones") == "estimer":
+                geometrie[cle] = [{"k": k, "h": h} for k, h in enumerate(estimer_hauteurs(lg))]
+            elif "hauteurs_pylones" in regl:
                 hauts = [float(h) for h in regl["hauteurs_pylones"]]
                 if len(hauts) != len(lg.get("pylones", [])):
                     raise SystemExit(f"ligne « {cle} » : {len(hauts)} hauteurs pour {len(lg.get('pylones', []))} pylônes")
@@ -87,6 +106,17 @@ def completer(releve: Path, complements: dict) -> dict:
         sortie_g.write_text(json.dumps(geometrie, ensure_ascii=False), encoding="utf-8")
     else:
         sortie_g.unlink(missing_ok=True)
+    # gares accrochées au versant (bâtiment en encorbellement, pas de terrassement) : [[clé, "aval" | "amont"]...]
+    accrochees = complements.get("gares_accrochees")
+    sortie_a = releve / "moteur" / "gares.json"
+    if isinstance(accrochees, list) and accrochees:
+        for g in accrochees:
+            if not (isinstance(g, list) and len(g) == 2 and g[1] in ("aval", "amont") and (releve / f"{g[0]}.json").is_file()):
+                raise SystemExit(f"gares_accrochees : {g!r} n'est pas [clé d'une ligne du relevé, « aval » ou « amont »]")
+        sortie_a.write_text(json.dumps({"accrochees": accrochees}, ensure_ascii=False), encoding="utf-8")
+        bilan["gares_accrochees"] = len(accrochees)
+    else:
+        sortie_a.unlink(missing_ok=True)
     edifices = complements.get("edifices")
     sortie = releve / "moteur" / "edifices.json"
     if isinstance(edifices, list) and edifices:
@@ -97,6 +127,55 @@ def completer(releve: Path, complements: dict) -> dict:
     else:
         sortie.unlink(missing_ok=True)
     return bilan
+
+
+GARDE_CABLE = 20.0      # m sous le câble porteur, au plus près du relief (ESTIMÉ)
+FLECHE = 0.025          # flèche d'une portée chargée, rapportée à sa longueur (ESTIMÉ, câble porteur tendu)
+H_GARE_CABLE = 10.0     # m du sol au câble, en gare (ESTIMÉ)
+
+
+def estimer_hauteurs(lg: dict) -> list:
+    """Hauteur de chaque pylône : la plus faible (au moins 8 m) qui garde le câble, flèche comprise, à GARDE_CABLE m
+    au-dessus du relief du profil dans les deux portées voisines."""
+    profil = [(float(a), float(b)) for a, b in lg["profil"]]
+
+    def sol(d: float) -> float:
+        for (d0, h0), (d1, h1) in zip(profil, profil[1:]):
+            if d0 <= d <= d1:
+                return h0 + (h1 - h0) * ((d - d0) / (d1 - d0) if d1 > d0 else 0.0)
+        return profil[0][1] if d < profil[0][0] else profil[-1][1]
+
+    ds = [profil[0][0]] + [float(q["d"]) for q in lg.get("pylones", [])] + [profil[-1][0]]
+    h = [H_GARE_CABLE] + [8.0] * (len(ds) - 2) + [H_GARE_CABLE]
+    for _ in range(200):
+        bouge = False
+        for i in range(len(ds) - 1):
+            a, b = ds[i], ds[i + 1]
+            ya, yb, longueur = sol(a) + h[i], sol(b) + h[i + 1], b - a
+            pire, t_pire = 0.0, 0.5
+            for k in range(1, 64):
+                t = k / 64.0
+                y = ya + (yb - ya) * t - 4.0 * FLECHE * longueur * t * (1.0 - t)
+                x = a + t * longueur
+                # (près d'une gare, le câble y descend : la garde croît de 0 à GARDE_CABLE sur les 250 premiers mètres)
+                rampe = min(1.0, min(x - ds[0], ds[-1] - x) / 250.0)
+                manque = sol(x) + GARDE_CABLE * rampe - y
+                if manque > pire:
+                    pire, t_pire = manque, t
+            if pire > 0.05:
+                bouge = True
+                # (on relève l'appui le plus proche du point bas, pas une gare)
+                gauche = 0 < i and (t_pire < 0.5 or i + 1 == len(ds) - 1)
+                j = i if gauche else i + 1
+                if j in (0, len(ds) - 1):
+                    j = i + 1 if j == 0 else i
+                if j in (0, len(ds) - 1):
+                    continue
+                poids = (1.0 - t_pire) if j == i else t_pire
+                h[j] += min(pire / max(poids, 0.2), 30.0)
+        if not bouge:
+            break
+    return [round(min(x, 150.0), 1) for x in h[1:-1]]
 
 
 def main() -> None:

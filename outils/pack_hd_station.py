@@ -110,9 +110,10 @@ def telecharger(dossier, nom):
         for tj in range(0, NJ, T):
             n += 1
             f = os.path.join(dossier, nom, '%05d_%05d.%s' % (ti, tj, ext))
-            if os.path.exists(f):
-                continue
             w, h = min(T, NJ - tj), min(T, NI - ti)
+            # (tuile d'une grille d'avant, plus étroite au bord : grille du relevé élargie, 09/12/2026)
+            if os.path.exists(f) and (ext != 'bin' or os.path.getsize(f) == w * h * 4):
+                continue
             t0 = time.time()
             d = lire(url(couche, fmt, ti, tj, w, h), w * h * 4 if ext == 'bin' else 0)
             if nom == 'mnt':
@@ -150,6 +151,13 @@ def mnt_lambert(dossier):
     e0, e1 = int(ex.min()) - 10, int(ex.max()) + 10
     n0, n1 = int(ny.min()) - 10, int(ny.max()) + 10
     W, H = e1 - e0, n1 - n0
+    # tuiles d'une autre emprise (grille du relevé élargie : elles seraient décalées) : retirées
+    emprise = os.path.join(dossier, 'mnt_l93', '_emprise.json')
+    if os.path.exists(emprise) and json.load(open(emprise)) != [e0, n1, W, H]:
+        for t in os.listdir(os.path.join(dossier, 'mnt_l93')):
+            os.remove(os.path.join(dossier, 'mnt_l93', t))
+    with open(emprise, 'w') as s_e:
+        json.dump([e0, n1, W, H], s_e)
     m = np.memmap(os.path.join(dossier, '_l93.dat'), '<f4', 'w+', shape=(H, W))
     sec = np.memmap(os.path.join(dossier, '_l93_sec.dat'), 'u1', 'w+', shape=(H, W))
     os.makedirs(os.path.join(dossier, 'mnt_secours'), exist_ok=True)
@@ -662,8 +670,21 @@ def decor(dossier, sortie):
     def dedans(pts):
         return all(X0 < x < X1 and Z0 < z < Z1 for x, z in pts)
 
+    # bâtiments dessinés à part (annexe edifices.json du relevé, rectangles « remplace » [x0, z0, x1, z1]) : pas en double
+    remplaces = []
+    fe = os.path.join(os.path.dirname(sortie), 'edifices.json')
+    if os.path.isfile(fe):
+        for e in json.load(open(fe, encoding='utf-8')).get('edifices', []):
+            for r in e.get('remplace', []) if isinstance(e, dict) else []:
+                if isinstance(r, list) and len(r) == 4 and all(isinstance(v, (int, float)) for v in r):
+                    remplaces.append(r)
+
+    def remplace(pts):
+        mx, mz = sum(x for x, _ in pts) / len(pts), sum(z for _, z in pts) / len(pts)
+        return any(r[0] <= mx <= r[2] and r[1] <= mz <= r[3] for r in remplaces)
+
     bat = bytearray()
-    nb = n_mes = n_rep = 0
+    nb = n_mes = n_rep = n_rem = 0
     for f in wfs('batiment', dossier):
         p = f['properties']
         if p.get('etat_de_l_objet') not in (None, 'En service'):
@@ -673,6 +694,9 @@ def decor(dossier, sortie):
         for poly in (g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]):
             r = [jeu(*lonlat(q)) for q in poly[0]]
             if aire(r) < 12.0 or not dedans(r):
+                continue
+            if remplaces and remplace(r):
+                n_rem += 1
                 continue
             r = anneau(r, 0.4)
             if len(r) < 3 or len(r) > 250:
@@ -732,8 +756,8 @@ def decor(dossier, sortie):
         s.write(rou)
         s.write(bar)
     os.replace(sortie + '.tmp', sortie)
-    print('décor : %d bâtiments (%d mesurés au LiDAR, %d à la hauteur de la BD TOPO), %d routes, %d barrages, %d Ko'
-          % (nb, n_mes, n_rep, nr, nba, os.path.getsize(sortie) >> 10))
+    print('décor : %d bâtiments (%d mesurés au LiDAR, %d à la hauteur de la BD TOPO, %d remplacés par des édifices), %d routes, '
+          '%d barrages, %d Ko' % (nb, n_mes, n_rep, n_rem, nr, nba, os.path.getsize(sortie) >> 10))
 
 
 # --- Suisse : relief swissALTI3D et photo aérienne SWISSIMAGE de swisstopo (données ouvertes, source à citer) --------

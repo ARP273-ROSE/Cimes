@@ -160,7 +160,12 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   `#caisse#liseré#toit#cadre` en hexadécimal (les trois dernières facultatives), suivie de `/ronde` pour une cabine ronde
   qui fait un tour sur elle-même entre les deux quais. `/trapeze` : caisse à bouts inclinés, arêtes au liseré. Une clé absente du relevé est refusée.
 - `cables` → par clé de ligne, `{"porteurs": 1, "cavaliers": false}` pour un téléphérique à un seul porteur par voie
-  et sans cavaliers (par défaut : deux porteurs, des cavaliers). Rangé dans la même annexe que les livrées.
+  et sans cavaliers (par défaut : deux porteurs, des cavaliers). Aussi : `voie` (écart des deux voies, m),
+  `chariot` (`"rouge"` ou `"gris"`), `pylones` (`"sombres"` : treillis peint foncé) et `fut_pylone`
+  (`[côté en tête, fruit]` : fût effilé dans le sens de la ligne, en mètres et mètres par mètre de hauteur).
+  `gare_batie` (`"amont"`, `"aval"` ou `"les_deux"`) : la gare est dessinée par un édifice de la station, le moteur
+  n'y pose que le quai (pas de bâtiment générique en doublon).
+  Rangé dans la même annexe que les livrées.
 - `lignes` → par clé de ligne, `altitude_amont` (et `sur`, longueur de la rampe) : pose la gare d'arrivée à son altitude
   vraie quand le relief de la station l'écrase (gare taillée dans une paroi). La fin du profil est relevée en rampe.
 

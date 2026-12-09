@@ -125,8 +125,9 @@ def test_lancement_du_moteur(app, fenetre, demo, monkeypatch, tmp_path):
     assert not fenetre.btn_lancer.isEnabled()
     _attendre(app, lambda: fenetre._moteur is None)
     recu = temoin.read_text().splitlines()
-    assert recu[0] == "--" and recu[1].startswith("--station=") and recu[1].endswith("demo.cimes")
-    assert recu[2] == "--langue=fr" and "--dev" not in recu
+    assert recu[0] == "--fullscreen" and recu[1] == "--"
+    assert recu[2].startswith("--station=") and recu[2].endswith("demo.cimes")
+    assert recu[3] == "--langue=fr" and "--dev" not in recu
     assert fenetre.btn_lancer.isEnabled()
 
 

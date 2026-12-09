@@ -473,6 +473,15 @@ var _t_det: float = 0.0
 
 
 func _process(delta: float) -> void:
+	if Prof.actif:
+		var t0_prof: int = Time.get_ticks_usec()
+		_process_corps(delta)
+		Prof.ajouter("decor_pc", t0_prof)
+	else:
+		_process_corps(delta)
+
+
+func _process_corps(delta: float) -> void:
 	if _lus and not pret:
 		_avancer_bati()
 		if _routes_tache >= 0 or not _routes_a_poser.is_empty():

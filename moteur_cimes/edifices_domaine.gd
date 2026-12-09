@@ -9,7 +9,8 @@ extends Node3D
 ## Pièces (c : centre de la base, sauf coupole : centre de la sphère) :
 ##   boite     c, t [lx, ly, lz], m, cap ; cylindre  c, r, r2, h, m ; coupole  c, r, m, fente [azimut, largeur] ;
 ##   toit      c, t, retrait [rx, rz], m, dessus ; fenetres  c, vers, n, pas, l, h, m, cadre, volets, saillie ;
-##   relief    c (centre, niveau 0), pas, n [nx, nz], h [nx·nz hauteurs, < 0 : trou], m (roche), m_plat (replats) ;
+##   relief    c (centre, niveau 0), pas, n [nx, nz], h [nx·nz hauteurs, < 0 : trou], m (roche), m_plat (replats),
+##             m_variante (taches de l'autre roche, étirées en hauteur comme des coulées) ;
 ##   garde_corps  c, r, h, m.     « solide » : false pour une pièce qu'on traverse (par défaut : boîtes et cylindres pleins).
 
 const F: GDScript = preload("res://cimes/formes.gd")
@@ -37,6 +38,21 @@ static func _v3(v: Variant, lo: float, hi: float) -> Variant:
 		if not _nombre(x, lo, hi):
 			return null
 	return Vector3(float(v[0]), float(v[1]), float(v[2]))
+
+
+## Bruit de valeur dans [0, 1], continu, déterministe (taches de la roche) : hachage des sommets du réseau entier.
+static func _bruit(p: Vector3) -> float:
+	var b: Vector3 = p.floor()
+	var f: Vector3 = p - b
+	f = f * f * (Vector3(3.0, 3.0, 3.0) - 2.0 * f)
+	var v: Array = []
+	for k in range(8):
+		var q: Vector3 = b + Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
+		var hsh: int = (int(q.x) * 73856093) ^ (int(q.y) * 19349663) ^ (int(q.z) * 83492791)
+		v.append(float(posmod(hsh, 1000)) / 999.0)
+	var x0: float = lerpf(lerpf(v[0], v[1], f.x), lerpf(v[2], v[3], f.x), f.y)
+	var x1: float = lerpf(lerpf(v[4], v[5], f.x), lerpf(v[6], v[7], f.x), f.y)
+	return lerpf(x0, x1, f.z)
 
 
 static func _nom(v: Variant) -> String:
@@ -193,6 +209,7 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 					return false
 				hs[k] = float(hh[k])
 			var plat: RefCounted = F.surf(surfaces, _mat(p.get("m_plat", p.get("m"))))
+			var autre: RefCounted = F.surf(surfaces, _mat(p.get("m_variante", p.get("m"))))
 			var o: Vector3 = (c as Vector3) - Vector3((nx - 1) * pas_r * 0.5, 0.0, (nz - 1) * pas_r * 0.5)
 			for j in range(nz - 1):
 				for i in range(nx - 1):
@@ -208,7 +225,9 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 					var q11: Vector3 = o + Vector3((i + 1) * pas_r, h11, (j + 1) * pas_r)
 					for t3 in [[q00, q10, q11], [q00, q11, q01]]:
 						var nrm: Vector3 = ((t3[1] as Vector3) - (t3[0] as Vector3)).cross((t3[2] as Vector3) - (t3[0] as Vector3)).normalized()
-						F.tri_vers(plat if absf(nrm.y) > 0.82 else m, t3[0], t3[1], t3[2], Vector3.UP)
+						var g: Vector3 = ((t3[0] as Vector3) + (t3[1] as Vector3) + (t3[2] as Vector3)) / 3.0
+						var raide: RefCounted = autre if _bruit(Vector3(g.x / 7.0, g.y / 26.0, g.z / 7.0)) > 0.56 else m
+						F.tri_vers(plat if absf(nrm.y) > 0.82 else raide, t3[0], t3[1], t3[2], Vector3.UP)
 			if solide:
 				var carte: HeightMapShape3D = HeightMapShape3D.new()
 				carte.map_width = nx
