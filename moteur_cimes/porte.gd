@@ -393,10 +393,10 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			e["cavaliers"] = v["cavaliers"]
 		if (v as Dictionary).get("gare_batie") is String and String(v["gare_batie"]) in ["amont", "aval", "les_deux"]:
 			e["gare_batie"] = String(v["gare_batie"])
-		# marche pulsée (trains de cabines à pince fixe, arrêts en gare) : {"groupe", "trains", "ecart", "arret", "lent"}
+		# marche pulsée (trains de cabines à pince fixe, arrêts en gare) : {"groupe", "trains", "ecart", "arret", "lent", "acc" (m/s²)}
 		var pu: Variant = (v as Dictionary).get("pulse")
 		if pu is Dictionary:
-			var bornes: Dictionary = {"groupe": [1, 6], "trains": [1, 40], "ecart": [3.0, 40.0], "arret": [0.0, 600.0], "lent": [0.5, 10.0]}
+			var bornes: Dictionary = {"groupe": [1, 6], "trains": [1, 40], "ecart": [3.0, 40.0], "arret": [0.0, 600.0], "lent": [0.5, 10.0], "acc": [0.1, 1.5]}
 			var p_ok: Dictionary = {}
 			for k in bornes:
 				var x: Variant = (pu as Dictionary).get(k)

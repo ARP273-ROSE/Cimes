@@ -8708,7 +8708,7 @@ func _regler_vitesse(delta: float) -> void:
 ## sur un pylône. Publiés (remontees-mecaniques.net, reportage 2451 ; lift-world 2654) : 12 trains de 3 cabines de
 ## 4 places, 7 m/s, 2 m/s au passage des supports. ESTIMÉS : écart des cabines d'un train, accélération, arrêt
 ## raccourci (décision de l'utilisateur : la marche reste rapide, pas l'attente réelle de plusieurs minutes).
-const A_PULSE: float = 0.4                   # m/s², démarrage et freinage du câble (ESTIMÉ)
+const A_PULSE: float = 0.4                   # m/s², démarrage et freinage du câble par défaut (réglage « acc »)
 const PRES_APPUI: float = 6.0                # m de part et d'autre du pylône où la cabine roule au ralenti (ESTIMÉ)
 var _pulse_attente: float = 0.0
 var _pulse_parti: bool = false               # le train a quitté la gare depuis le dernier arrêt
@@ -8778,7 +8778,7 @@ func _marche_pulsee(delta: float, cible: float) -> void:
 		_pulse_attente = _pulse("arret", 30.0)
 		vitesse_reelle = 0.0
 		return
-	var v: float = minf(cible, sqrt(2.0 * A_PULSE * maxf(reste, 0.0)) + 0.15)
+	var v: float = minf(cible, sqrt(2.0 * _pulse("acc", A_PULSE) * maxf(reste, 0.0)) + 0.15)
 	var lent: float = _pulse("lent", 2.0)
 	for dec in _pulse_decalages:
 		var sv: float = s0 + dec
@@ -8787,8 +8787,8 @@ func _marche_pulsee(delta: float, cible: float) -> void:
 			if avant <= 2.0 * PRES_APPUI:
 				v = minf(v, lent)
 			elif avant < 400.0:
-				v = minf(v, sqrt(lent * lent + 2.0 * A_PULSE * (avant - 2.0 * PRES_APPUI)))
-	vitesse_reelle = move_toward(vitesse_reelle, v, A_PULSE * delta) if v > vitesse_reelle else v
+				v = minf(v, sqrt(lent * lent + 2.0 * _pulse("acc", A_PULSE) * (avant - 2.0 * PRES_APPUI)))
+	vitesse_reelle = move_toward(vitesse_reelle, v, _pulse("acc", A_PULSE) * delta) if v > vitesse_reelle else v
 
 
 ## Régime visé par la ligne seule (consigne, exploitation ; 0 hors marche).

@@ -8,7 +8,7 @@ Montenvers (`batisseurs/montenvers.py`), Aiguille du Midi (`m_variante` de la pi
 Panoramic, raccord de bord `BORD`). Décor HD de Chamonix en deux parties (`cimes-pack-hd-<id>.zip` + `.2.zip`, lanceur
 `packs.py`) : il dépassait 2 Gio. Décision de l'utilisateur : trains rapides et fréquents, pas l'horaire réel.
 Après 0.2.5 (commit 5b98256, non publié — à regrouper) : Panoramic en marche pulsée (réglage `pulse`, `banc_pulse.gd` vert :
-arrêts en gare à 0,3 m près, 7 m/s, 2 m/s sur les supports ; traversée ≈ 21 min avec arrêts de 10 s ESTIMÉS). Paquet
+arrêts en gare à 0,3 m près, 7 m/s, 2 m/s sur les supports ; traversée ≈ 12 min à la demande de l'utilisateur : 10 m/s, 5 m/s sur les supports, 0,7 m/s², arrêts 5 s). Paquet
 `build/essai14-vallee-de-chamonix.cimes` (pas encore envoyé). Vu dans le jeu (captures locales) : cabines en trains, gare
 d'Helbronner générique.
 Pylône suspendu des Flambeaux fait (`batisseurs/panoramic.py`, cotes du plan du reportage 2451 : appui 3489 m, ancrages
