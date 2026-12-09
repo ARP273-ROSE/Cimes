@@ -14,7 +14,12 @@ d'Helbronner générique.
 Pylône suspendu des Flambeaux fait (`batisseurs/panoramic.py`, cotes du plan du reportage 2451 : appui 3489 m, ancrages
 Grand Flambeau 3557 m à 147 m plein sud, Petit Flambeau 3424 m à 140,8 m ; pièce d'édifice `barre`, compléments
 `pylones_batis`, `alt_cables`). Sans décor HD, l'ancrage du Grand Flambeau flotte au-dessus du relief à 25 m.
-Reste : Gros Rognon (le pylône de la carte est ~100 m sous le sommet du rocher : position à vérifier avant de bâtir = bâtiment-pylône sur le rocher, déviation 7–10° ; Flambeaux = pylône suspendu
+Refuge du Requin fait (`batisseurs/refuge_requin.py` : emprise OSM 97315471, laser IGN : sol 2503–2516 m, toit 2526 m).
+Gros Rognon laissé générique : sommet du rocher (3530 m au relevé) à ~180 m du pylône de la carte, la vraie ligne y fait
+un coude de 7 à 10° que le moteur (lignes droites) ne sait pas tracer — ne rien bâtir sur la neige au mauvais endroit.
+3S des Grands Montets : pas encore construit (ouverture annoncée hiver 2027-2028), données publiées contradictoires
+(2 ou 3 pylônes, 24 ou 26 places) : modèle 3S générique gardé.
+Reste : Gros Rognon (ligne à coude dans le moteur = bâtiment-pylône sur le rocher, déviation 7–10° ; Flambeaux = pylône suspendu
 à trois câbles entre deux rochers — chercher des photos, pas d'invention), galets du porteur sur les cabines (bicâble), refuge du Requin, 3S des Grands Montets, autres gares de la ligne (génériques),
 passerelle et terrasses de l'Aiguille plus fines, empreinte de Tignes à refaire.
 
