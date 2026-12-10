@@ -186,8 +186,12 @@ func _tick() -> void:
 func _ligne_prete() -> bool:
 	if _attendre_ligne == "":
 		return true
+	# (plusieurs nœuds du même nom : la vue lointaine n'est jamais « prête », on regarde aussi la ligne construite)
 	if _f % 60 == 0:
-		_lg_attendue = _main.find_child(_attendre_ligne, true, false)
+		_lg_attendue = null
+		for c in get_root().find_children(_attendre_ligne, "", true, false):
+			if _lg_attendue == null or bool(c.get("pret")):
+				_lg_attendue = c
 	var ok: bool = _lg_attendue != null and is_instance_valid(_lg_attendue) and bool(_lg_attendue.get("pret"))
 	if not ok and _f % 600 == 0:
 		print("LIGNE attente image %d : %s" % [_f, "trouvée, pas prête" if _lg_attendue != null else "pas encore créée"])

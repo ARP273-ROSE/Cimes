@@ -88,6 +88,11 @@ func _tick() -> void:
 			var d: float = float(p["d"])
 			var q: Vector3 = (_lg as Node3D).global_transform * Vector3(0.0, float(_lg.call("y_cable", d)), -d)
 			print("  pylône à %.0f m : câble en %s (monde), sol de la ligne %.1f" % [d, str(q), float(_lg.call("terrain", d))])
+		var vs: Array = _lg.get("_vehicules")
+		if not vs.is_empty():
+			var v0: Node = vs[0][0]
+			print("  véhicule 0 : teinte « %s », sans_tige %s, échelle caisse %s" % [str(v0.get("teinte")), str(v0.get("sans_tige")),
+				str((v0.get_node_or_null("Caisse") as Node3D).scale if v0.get_node_or_null("Caisse") != null else "?")])
 		var k: float = float(_lg.call("reglage", "k_tracteur", 0.0))
 		var pq: Dictionary = _lg.call("reglage", "piques", {})
 		print("  tracteur : k = %.6f /m (surplus de flèche à mi-écart de 825 m : %.1f m) ; piques : %s" % [k, k * 412.5 * 412.5 * 0.5,
