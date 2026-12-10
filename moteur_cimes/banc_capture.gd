@@ -4,7 +4,8 @@
 ##       [--rame=N [--recul=M] --trains-d-un-coup]   la rame N des trains de la station, vue de trois quarts
 ##       [--camera=X,H,Z --vise=X,H,Z]   caméra libre en un point du monde (H : hauteur au-dessus du sol affiché)
 ##       [--attendre-ligne=CLÉ]   (caméra libre) capture seulement quand cette remontée est construite
-##       [--cabine=LIGNE[:N] --camera=X,0,Z]   le véhicule N (défaut 1) de LIGNE suivi de près ; le skieur attend en X,Z
+##       [--cabine=LIGNE[:N|:milieu] --camera=X,0,Z [--recul=D]]   le véhicule N (défaut 1 ; « milieu » : le plus loin
+##       des deux gares) de LIGNE suivi à D m (défaut 8,6) ; le skieur attend en X,Z
 extends SceneTree
 
 var _main: Node = null
@@ -27,6 +28,8 @@ var _t_image: int = 0          # (--prof : systèmes chronométrés des images d
 var _prof: bool = false
 var _cabine: String = ""       # (--cabine=LIGNE[:N])
 var _cabine_n: int = 1
+var _cabine_milieu: bool = false   # (--cabine=LIGNE:milieu : le véhicule le plus loin des deux gares)
+var _recul: float = 8.6           # (--recul=D : distance de la caméra au véhicule suivi, m)
 var _cam_cabine: Camera3D = null
 var _ligne_cabine: Node = null
 var _images: int = 40          # images attendues après l'entrée (rendu logiciel : jusqu'à plusieurs minutes l'image)
@@ -62,7 +65,10 @@ func _initialize() -> void:
 			var qc: PackedStringArray = a.trim_prefix("--cabine=").split(":")
 			_cabine = qc[0]
 			if qc.size() > 1:
-				_cabine_n = int(qc[1])
+				_cabine_milieu = qc[1] == "milieu"
+				_cabine_n = 0 if _cabine_milieu else int(qc[1])
+		elif a.begins_with("--recul="):
+			_recul = clampf(float(a.trim_prefix("--recul=")), 3.0, 2000.0)
 		elif a == "--prof":
 			_prof = true
 		elif a.begins_with("--suite="):
@@ -268,6 +274,21 @@ func _suivre_cabine() -> void:
 		return
 	# (pc27b-d du 10/12 : le véhicule 2 du Panoramic était en gare, invisible, et la vue montrait une autre cabine :
 	# on prend le premier véhicule visible EN LIGNE à partir du rang demandé)
+	if _pose == 0 and not _cabine_choisie and _cabine_milieu:
+		var a0: Vector3 = (l as Node3D).global_transform.origin
+		var a1: Vector3 = (l as Node3D).global_transform * Vector3(0, 0, -float(l.call("longueur_h")))
+		var meilleur: float = -1.0
+		for k in range(n_v):
+			var vk: Node3D = l._vehicules[k][0]
+			if not vk.is_inside_tree():
+				continue
+			var q: Vector3 = vk.global_position
+			var dm: float = minf(Vector2(q.x - a0.x, q.z - a0.z).length(), Vector2(q.x - a1.x, q.z - a1.z).length())
+			if dm > meilleur:
+				meilleur = dm
+				_cabine_n = k
+		print("CABINE milieu : véhicule %d, à %d m de la gare la plus proche" % [_cabine_n, int(meilleur)])
+		_cabine_choisie = true
 	if _pose == 0 and not _cabine_choisie:
 		for k in range(n_v):
 			var kk: int = (_cabine_n + k) % n_v
@@ -284,7 +305,7 @@ func _suivre_cabine() -> void:
 		return
 	var p: Vector3 = v.global_position
 	var b: Basis = v.global_basis
-	var cp: Vector3 = p + b.x.normalized() * 7.0 + b.z.normalized() * 5.0 + Vector3(0, 1.5, 0)
+	var cp: Vector3 = p + (b.x.normalized() * 7.0 + b.z.normalized() * 5.0) * (_recul / 8.6) + Vector3(0, 1.5, 0)
 	if _pose == 0:
 		# (ce qu'on photographie : pc27b du 10/12 montrait une cabine claire là où la ligne porte une livrée sombre)
 		var cs: Node = v.find_child("Caisse", true, false)
