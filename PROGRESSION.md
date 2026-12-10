@@ -20,7 +20,11 @@ Gros Rognon laissé générique : sommet du rocher (3530 m au relevé) à ~180 m
 un coude de 7 à 10° que le moteur (lignes droites) ne sait pas tracer — ne rien bâtir sur la neige au mauvais endroit.
 3S des Grands Montets : pas encore construit (ouverture annoncée hiver 2027-2028), données publiées contradictoires
 (2 ou 3 pylônes, 24 ou 26 places) : modèle 3S générique gardé.
-Reste : ligne à coude dans le moteur (Gros Rognon), gare d'Helbronner et autres gares de la ligne (génériques),
+**0.2.7 publiée (10/12)** : correction du lanceur (la boîte de mise à jour le fermait au clic ; test hors écran).
+Après 0.2.7 (non publié) : gare Skyway d'Helbronner (`batisseurs/helbronner.py`, emprise OSM 707019757, hauteurs ESTIMÉES,
+posée sur le relief du jeu au pas de 25 m), paquet `build/essai15`. Captures rapides : la session Claude du PC
+(« Vérification ») lance `banc_capture.gd` sur une copie du dépôt (images dans `build/captures_pc/`).
+Reste : ligne à coude dans le moteur (Gros Rognon), autres gares de la ligne (génériques),
 passerelle et terrasses de l'Aiguille plus fines, empreinte de Tignes à refaire.
 
 Ancien point de reprise — version 0.2.4 publiée (étiquette `v0.2.4` ; 0.2.3 = commit a140206).
