@@ -130,6 +130,10 @@ func _tick() -> void:
 			cam3.make_current()
 			_cam_forcee = cam3
 			_pose = 1
+		# (--attendre-ligne : le skieur est REPOSÉ sous le point visé toutes les 30 images, comme en --cabine — posé une
+		# seule fois, le scénario le ramenait au départ et la ligne lointaine ne se construisait jamais : pc23b à e)
+		if _attendre_ligne != "" and _pose == 1 and _f % 30 == 0 and _main.relief != null:
+			_main.skieur.global_position = Vector3(_vise.x, _main.relief.hauteur_sol(_vise.x, _vise.z) + 1.0, _vise.z)
 		var tr: Node = _main.get_node_or_null("Trains")
 		var ed: Node = _main.get_node_or_null("Edifices")
 		if _pose == 1 and tr != null and tr.pret and ed != null and ed.pret and not _voile_pose() and _ligne_prete():
