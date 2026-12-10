@@ -1,5 +1,18 @@
 # Journal de Cimes
 
+## 0.2.6 — Panoramic Mont-Blanc en marche pulsée, refuge du Requin (10/12/2026)
+
+- **Panoramic Mont-Blanc** : télécabine pulsée comme la vraie — 12 trains de 3 petites cabines à pince fixe ; le
+  câble s'arrête quand un train est en gare et ralentit au passage des supports. Traversée en **12 min environ**
+  (10 m/s, 5 m/s sur les supports, arrêts de 5 s : réglages choisis pour le jeu, plus rapides que la réalité).
+- **Câbles porteurs** : un câble lisse par voie au-dessus du câble tracteur ; chaque cabine y roule par un chariot à
+  deux galets (écart entre les câbles ESTIMÉ).
+- **Support suspendu des Flambeaux** : deux cadres pendus entre le Grand et le Petit Flambeau par des câbles
+  d'ancrage, d'après le plan coté (appui à 3 489 m).
+- **Refuge du Requin** : emprise de la carte et hauteurs du relevé laser de l'IGN, trois corps en pierre, toit de
+  tôle (couleur du toit et fenêtres ESTIMÉES).
+- Nouveaux réglages de station : `pulse`, `pylones_batis`, `alt_cables` (voir `docs/NOUVELLE_STATION.md`).
+
 ## 0.2.5 — train du Mont-Blanc Express, gares de Chamonix, Aiguille du Midi retouchée (09/12/2026)
 
 - **Mont-Blanc Express** (Saint-Gervais – Vallorcine) : tracé relevé jusqu'au bord ouest de la carte (il en sortait),
