@@ -65,6 +65,37 @@ def brancher(args_cimes: list[str], moteur: list[str]) -> None:
                 f"--quality={self.qualite_effective()}", f"--jeton={self.jeton}", *propres, *args_cimes]
 
     G._resolve_command = _resolve_command
+    if sys.platform == "win32":
+        # le pont n'embarque qu'une fenêtre titrée « Perce-Neige » : celle du moteur de Cimes s'appelle « Cimes »
+        # (essai du 10/12/2026 : vue 3D restée à part)
+        godot_bridge._enum_hwnd_for_pid = _fenetre_du_moteur
+
+
+def _fenetre_du_moteur(pid: int) -> int | None:
+    """Fenêtre visible de premier niveau du processus `pid` titrée « Cimes » ou « Perce-Neige » (la dernière)."""
+    import ctypes
+    import ctypes.wintypes as wt
+
+    user32 = ctypes.windll.user32
+    rappel = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+    trouvees: list[int] = []
+
+    def _cb(hwnd, _l):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        p = wt.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
+        if p.value == pid:
+            n = user32.GetWindowTextLengthW(hwnd)
+            if n > 0:
+                buf = ctypes.create_unicode_buffer(n + 1)
+                user32.GetWindowTextW(hwnd, buf, n + 1)
+                if "Cimes" in buf.value or "Perce-Neige" in buf.value:
+                    trouvees.append(hwnd)
+        return True
+
+    user32.EnumWindows(rappel(_cb), 0)
+    return trouvees[-1] if trouvees else None
 
 
 def main() -> None:

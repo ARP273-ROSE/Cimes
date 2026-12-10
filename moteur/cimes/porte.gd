@@ -829,6 +829,19 @@ func _process(_duree: float) -> void:
 		var sk: Variant = n.get("skieur")
 		var pose: bool = n.get("mode_skieur") == true and sk != null and sk.get("actif") == true
 		var collisions: Variant = n.get("collisions")
+		# piloté par le programme PC (--client) : il démarre dans la cabine du funiculaire, sans skieur posé — le
+		# domaine se pose ensuite, derrière la vue ; l'écran attendait le skieur et restait à 45 % (essai du 10/12/2026)
+		if n.get("client_mode") == true and relief.get("pret") == true:
+			if _fini_depuis == 0:
+				_fini_depuis = maintenant
+			fini = fini or maintenant - _fini_depuis > 700
+			_ecran.set("avancement", 1.0)
+			_ecran.set("etape", ETAPES["pret"][langue])
+			if relief.get("budget_us") != null:
+				relief.set("budget_us", 3000)
+			if collisions != null and collisions.get("budget_us") != null:
+				collisions.set("budget_us", CollisionsJeu.BUDGET_US)
+			continue
 		if relief.get("pret") == true:
 			cle = "sol"
 			if collisions != null:
