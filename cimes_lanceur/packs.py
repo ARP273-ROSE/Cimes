@@ -1,7 +1,8 @@
 """Décors haute définition des stations : téléchargés à la demande, rangés hors de l'application.
 
-Un décor (relief au mètre, photo aérienne, arbres : 0,8 à 1,7 Go) vit dans `<données>/packs_hd/<station>/`. Les mises
-à jour n'y touchent pas ; la désinstallation propose de le garder ou de l'effacer. La liste vient de la version
+Un décor (relief au mètre, photo aérienne, arbres : 0,8 à 1,7 Go) vit dans `<données>/packs_hd/<station>/`, sa version
+(empreintes de ses parties) dans `<station>.version` à côté : un décor remis en ligne est proposé à la mise à jour. Les
+mises à jour de l'application n'y touchent pas ; la désinstallation propose de le garder ou de l'effacer. La liste vient de la version
 « packs-hd » du dépôt de distribution : un fichier `cimes-pack-hd-<station>.zip` par station, avec sa taille et son
 empreinte SHA-256 annoncées par GitHub. Un décor de plus de 2 Gio (limite d'un fichier sur GitHub) est coupé en
 parties `cimes-pack-hd-<station>.zip`, `….2.zip`, `….3.zip`… : chacune est une archive complète de quelques fichiers du
@@ -79,7 +80,8 @@ def lire_catalogue(document: dict) -> dict:
         taille, url = a.get("size"), str(a.get("browser_download_url") or "")
         if (IDENTIFIANT.fullmatch(identifiant) and re.fullmatch(r"sha256:[0-9a-f]{64}", empreinte)
                 and isinstance(taille, int) and 0 < taille <= TAILLE_MAX and _url_sure(url)):
-            parties.setdefault(identifiant, {})[rang] = {"url": url, "taille": taille, "sha256": empreinte[7:]}
+            parties.setdefault(identifiant, {})[rang] = {"url": url, "taille": taille, "sha256": empreinte[7:],
+                                                         "date": str(a.get("updated_at") or "")}
     catalogue = {}
     for identifiant, rangs in parties.items():
         # (parties 1 à N sans trou, sinon le décor n'est pas proposé)
@@ -88,7 +90,9 @@ def lire_catalogue(document: dict) -> dict:
         liste = [rangs[k] for k in sorted(rangs)]
         total = sum(p["taille"] for p in liste)
         if total <= TAILLE_MAX:
-            catalogue[identifiant] = dict(liste[0], taille=total, parties=liste)
+            catalogue[identifiant] = dict(liste[0], taille=total, parties=liste,
+                                          version="+".join(p["sha256"] for p in liste),
+                                          date=max(p["date"] for p in liste))
     return catalogue
 
 
@@ -123,6 +127,37 @@ def installe(donnees: Path, identifiant: str) -> bool:
     return (d / "relief.pnhd").is_file() and (d / "pack_hd.cimes").is_file()
 
 
+def _fiche(donnees: Path, identifiant: str) -> Path:
+    """Version du décor posé, gardée à côté de son dossier (le moteur ne la lit pas)."""
+    return dossier(donnees, identifiant).with_name(identifiant + ".version")
+
+
+def a_jour(donnees: Path, identifiant: str, entree: dict) -> bool:
+    """Le décor posé est-il celui que propose le catalogue ? Vrai dans le doute (rien à proposer).
+
+    La fiche de version écrite à l'installation fait foi ; un décor posé par un lanceur plus ancien (sans fiche) est
+    jugé à sa date de pose, comparée à la date de mise en ligne du décor."""
+    if not installe(donnees, identifiant) or not entree.get("version"):
+        return True
+    try:
+        fiche = json.loads(_fiche(donnees, identifiant).read_text(encoding="utf-8"))
+        return fiche.get("version") == entree["version"]
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        from datetime import datetime
+        en_ligne = datetime.fromisoformat(str(entree.get("date", "")).replace("Z", "+00:00")).timestamp()
+        pose = (dossier(donnees, identifiant) / "pack_hd.cimes").stat().st_mtime
+    except (OSError, ValueError):
+        return True
+    return pose >= en_ligne
+
+
+def perimes(donnees: Path, catalogue: dict) -> list:
+    """Identifiants des décors posés dont le catalogue propose une version plus récente."""
+    return sorted(i for i, e in catalogue.items() if installe(donnees, i) and not a_jour(donnees, i, e))
+
+
 def taille_installee(donnees: Path, identifiant: str | None = None) -> int:
     """Octets occupés par un décor, ou par tous (identifiant None)."""
     base = dossier(donnees, identifiant) if identifiant else racine_packs(donnees)
@@ -136,6 +171,7 @@ def supprimer(donnees: Path, identifiant: str) -> None:
     cible = dossier(donnees, identifiant)
     for d in (cible, cible.with_name(cible.name + ".tmp")):
         shutil.rmtree(d, ignore_errors=True)
+    _fiche(donnees, identifiant).unlink(missing_ok=True)
     for p in cible.parent.glob(cible.name + ".zip.part*"):
         p.unlink(missing_ok=True)
 
@@ -222,6 +258,8 @@ def installer(donnees: Path, identifiant: str, entree: dict, progres=None, arret
             _extraire(archive, identifiant, provisoire, premiere=k == 0, derniere=k == len(archives) - 1)
         shutil.rmtree(cible, ignore_errors=True)
         provisoire.replace(cible)
+        if entree.get("version"):
+            _fiche(donnees, identifiant).write_text(json.dumps({"version": entree["version"]}), encoding="utf-8")
     finally:
         shutil.rmtree(provisoire, ignore_errors=True)
         for archive in archives:

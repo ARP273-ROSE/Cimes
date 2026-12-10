@@ -454,6 +454,10 @@ class Fenetre(QtWidgets.QMainWindow):
     def _recevoir_catalogue(self, catalogue: dict):
         self._catalogue = catalogue or {}
         self._afficher_decor()
+        perimes = packs.perimes(self.donnees, self._catalogue)
+        if perimes:
+            noms = {s.identifiant: s.nom_affiche(langue()) for s in self.stations.values() if s.ok}
+            self.statusBar().showMessage(tr("decor.perimes", noms=", ".join(noms.get(i, i) for i in perimes)), 20000)
 
     def _afficher_decor(self):
         """État du décor haute définition de la station choisie : absent, proposé, en cours, installé."""
@@ -481,6 +485,10 @@ class Fenetre(QtWidgets.QMainWindow):
                 self.etat_decor.setText(tr("decor.verification" if phase == "verification" else "decor.pose"))
             self.btn_decor.setText(tr("decor.annuler"))
             self.btn_decor.setEnabled(phase == "telechargement")
+        elif ident in self._catalogue and not packs.a_jour(self.donnees, ident, self._catalogue[ident]):
+            self.etat_decor.setText(tr("decor.perime", taille=self._go(self._catalogue[ident]["taille"])))
+            self.btn_decor.setText(tr("decor.mettre_a_jour"))
+            self.btn_decor.setEnabled(self._moteur is None)
         elif packs.installe(self.donnees, ident):
             self.etat_decor.setText(tr("decor.installe", taille=self._go(packs.taille_installee(self.donnees, ident))))
             self.btn_decor.setText(tr("decor.supprimer"))
@@ -501,14 +509,15 @@ class Fenetre(QtWidgets.QMainWindow):
         if self._decor.get("station") == ident:
             self._decor["arret"] = True                       # annuler : le fichier partiel reste pour la reprise
             return
-        if packs.installe(self.donnees, ident):
+        entree = self._catalogue.get(ident)
+        perime = entree is not None and not packs.a_jour(self.donnees, ident, entree)
+        if packs.installe(self.donnees, ident) and not perime:
             if QtWidgets.QMessageBox.question(self, tr("app.nom"), tr("decor.confirmer_suppression",
                                                                       nom=s.nom_affiche(langue()))) \
                     == QtWidgets.QMessageBox.StandardButton.Yes:
                 packs.supprimer(self.donnees, ident)
             self._afficher_decor()
             return
-        entree = self._catalogue.get(ident)
         if entree is None or self._decor:
             return
         etat = {"station": ident, "fait": 0, "total": entree["taille"], "phase": "telechargement", "arret": False}

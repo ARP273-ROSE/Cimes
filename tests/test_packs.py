@@ -140,3 +140,26 @@ def test_emblemes(tmp_path):
     perso = emblemes.embleme("zermatt-cervinia", 64, tmp_path).toImage()
     assert QtGui.QColor(perso.pixel(32, 32)) == QtGui.QColor("red")
     assert emblemes.embleme("../zermatt-cervinia", 64, tmp_path).toImage() == emblemes.embleme("../zermatt-cervinia", 64).toImage()
+
+
+def test_decor_remis_en_ligne_propose_a_la_mise_a_jour(tmp_path):
+    """La fiche de version écrite à la pose fait foi ; sans fiche (lanceur ancien), la date de pose est comparée à la
+    date de mise en ligne."""
+    import os
+    p1 = _archive(tmp_path / "a.zip", {"pack_hd/ma-station/relief.pnhd": b"r", "pack_hd/ma-station/pack_hd.cimes": b"b"})
+    donnees = tmp_path / "d"
+    _poser_partiel(donnees, "ma-station", tmp_path / "a.zip")
+    entree = dict(p1, parties=[p1], version=p1["sha256"], date="2026-12-09T21:33:00Z")
+    packs.installer(donnees, "ma-station", entree)
+    assert packs.a_jour(donnees, "ma-station", entree)
+    assert packs.perimes(donnees, {"ma-station": entree}) == []
+    nouveau = dict(entree, version="f" * 64)
+    assert packs.perimes(donnees, {"ma-station": nouveau}) == ["ma-station"]
+    # décor posé par un lanceur sans fiche
+    packs._fiche(donnees, "ma-station").unlink()
+    borne = packs.dossier(donnees, "ma-station") / "pack_hd.cimes"
+    os.utime(borne, (1765000000, 1765000000))                      # 06/12/2025 : avant la mise en ligne
+    assert not packs.a_jour(donnees, "ma-station", nouveau)
+    assert packs.a_jour(donnees, "ma-station", dict(nouveau, date="2025-01-01T00:00:00Z"))
+    packs.supprimer(donnees, "ma-station")
+    assert not packs._fiche(donnees, "ma-station").exists() and not packs.installe(donnees, "ma-station")

@@ -22,8 +22,8 @@ un coude de 7 à 10° que le moteur (lignes droites) ne sait pas tracer — ne r
 (2 ou 3 pylônes, 24 ou 26 places) : modèle 3S générique gardé.
 **0.2.7 publiée (10/12)** : correction du lanceur (la boîte de mise à jour le fermait au clic ; test hors écran).
 Après 0.2.7 (non publié) : gare Skyway d'Helbronner (`batisseurs/helbronner.py`, emprise OSM 707019757, hauteurs ESTIMÉES,
-posée sur le relief du jeu au pas de 25 m), paquet `build/essai15`. Captures rapides : la session Claude du PC
-(« Vérification ») lance `banc_capture.gd` sur une copie du dépôt (images dans `build/captures_pc/`).
+posée sur le relief du jeu au pas de 25 m), paquet `build/essai15`. Captures rapides : un poste Windows de test lance
+`banc_capture.gd` sur une copie du dépôt (images dans `build/captures_pc/`).
 Reste : ligne à coude dans le moteur (Gros Rognon), autres gares de la ligne (génériques),
 passerelle et terrasses de l'Aiguille plus fines, empreinte de Tignes à refaire.
 
