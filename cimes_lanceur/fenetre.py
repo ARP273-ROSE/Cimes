@@ -565,7 +565,14 @@ class Fenetre(QtWidgets.QMainWindow):
         processus = QtCore.QProcess(self)
         processus.setProgram(commande[0])
         processus.setArguments(commande[1:])
-        processus.setProcessChannelMode(QtCore.QProcess.ProcessChannelMode.ForwardedChannels)
+        # sortie du moteur gardée dans un fichier (le lanceur tourne sans console) : en cas de plantage, la fin
+        # du journal — pile des scripts comprise — part avec le rapport (10/12/2026 : on n'avait que le code)
+        self._journal_moteur = self._preparer_journal_moteur()
+        if self._journal_moteur is not None:
+            processus.setProcessChannelMode(QtCore.QProcess.ProcessChannelMode.MergedChannels)
+            processus.setStandardOutputFile(str(self._journal_moteur))
+        else:
+            processus.setProcessChannelMode(QtCore.QProcess.ProcessChannelMode.ForwardedChannels)
         processus.finished.connect(self._moteur_fini)
         processus.errorOccurred.connect(self._moteur_erreur)
         self._moteur = processus
@@ -586,10 +593,30 @@ class Fenetre(QtWidgets.QMainWindow):
         if not normal:
             try:
                 import reporting
-                reporting.envoyer("moteur", description=f"moteur 3D arrêté, code {code}", version=__version__)
+                reporting.envoyer("moteur", description=f"moteur 3D arrêté, code {code}", version=__version__,
+                                  journal=self._fin_journal_moteur())
             except Exception:
                 pass
         self._afficher_fiche()
+
+    def _preparer_journal_moteur(self) -> Path | None:
+        """moteur.log du dossier de données (le précédent devient moteur.precedent.log)."""
+        try:
+            j = Path(self.donnees) / "moteur.log"
+            if j.exists():
+                j.replace(j.with_name("moteur.precedent.log"))
+            return j
+        except OSError:
+            return None
+
+    def _fin_journal_moteur(self, lignes: int = 120) -> str:
+        """Les dernières lignes du journal du moteur (pile des scripts en cas de plantage)."""
+        j = getattr(self, "_journal_moteur", None)
+        try:
+            texte = Path(j).read_text(encoding="utf-8", errors="replace") if j else ""
+        except OSError:
+            return ""
+        return "\n".join(texte.splitlines()[-lignes:])
 
     def _moteur_erreur(self, erreur):
         if erreur == QtCore.QProcess.ProcessError.FailedToStart:

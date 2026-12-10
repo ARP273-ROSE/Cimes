@@ -117,7 +117,75 @@ def main() -> None:
     pns.GameWidget._offer_viewer_download = lambda self: None
     # rapports d'incident : l'accord se donne dans le lanceur de Cimes, pas une seconde fois ici
     pns._demander_accord_rapports = lambda *a, **k: None
+    accueil_cimes(pns)
+    bouton_quitter(pns)
     pns.main()
+
+
+def accueil_cimes(pns) -> None:
+    """Arrivée comme dans les autres stations (retour d'utilisateur du 10/12/2026 : « pas l'écran où l'on choisit
+    la rame, arriver dehors et prendre le funiculaire ») : plein écran, ni aide ni choix de rame, funiculaire en
+    service automatique, skieur posé dehors dès que la vue 3D est là — l'écran de chargement de Cimes couvre
+    l'attente. Le pupitre reste à portée (Tab, F9 pour conduire)."""
+    from PyQt6.QtCore import QTimer
+
+    init = pns.MainWindow.__init__
+
+    def __init__(self, *a, **k):
+        init(self, *a, **k)
+        self._demarrer_agrandie = True
+        QTimer.singleShot(0, lambda: _demarrer(self))
+
+    def _demarrer(win):
+        jeu = win.game
+        win.showFullScreen()
+        jeu._show_help = False
+        ao = jeu.auto_ops
+        ao.force_any_hours = True
+        if not ao.enabled:
+            ao.toggle()                 # (passe la simulation en marche : la rame tourne seule)
+        minuterie = QTimer(win)
+        debut = [0]
+
+        def _guetter():
+            debut[0] += 1
+            pont = jeu._godot_bridge
+            pret = pont is not None and pont.is_running() and jeu._cabin_view_state == 2
+            if pret and not jeu._skieur and jeu.state.mode == pns.MODE_RUN:
+                jeu.basculer_skieur()
+            if jeu._skieur or debut[0] > 600:          # (5 min au plus)
+                minuterie.stop()
+
+        minuterie.timeout.connect(_guetter)
+        minuterie.start(500)
+
+    pns.MainWindow.__init__ = __init__
+
+
+def bouton_quitter(pns) -> None:
+    """QUITTER sur la barre de la vue 3D : ferme le programme et rend la main au lanceur de Cimes, comme le
+    bouton QUITTER des autres stations."""
+    Barre = pns.BarrePleinCadre
+    Barre.CLES = (*Barre.CLES, "quitter")
+    maj = Barre.maj
+
+    def _maj(self, etat):
+        neuf = etat != self._vu
+        maj(self, etat)
+        if neuf and "quitter" in self._boutons:
+            self._boutons["quitter"].regler(pns.T("QUIT", "QUITTER"), "",
+                                            pns.T("Back to the Cimes launcher", "Retour au lanceur de Cimes"))
+
+    Barre.maj = _maj
+    bouton = pns.GameWidget._bouton_plein_cadre
+
+    def _bouton(self, cle):
+        if cle == "quitter":
+            self.window().close()
+            return
+        bouton(self, cle)
+
+    pns.GameWidget._bouton_plein_cadre = _bouton
 
 
 if __name__ == "__main__":

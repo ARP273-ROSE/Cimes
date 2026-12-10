@@ -784,6 +784,7 @@ const ETAPES: Dictionary = {
 	"decor": ["Bâtiments et routes", "Buildings and roads"], "trains": ["Trains et édifices", "Trains and landmarks"],
 	"pret": ["Prêt", "Ready"]}
 var _voile: CanvasLayer = null
+var _relief_client_t: int = 0          # relief prêt, piloté par le programme PC (ms)
 var _ecran: Control = null
 var _voile_depuis: int = 0
 var _pose_depuis: int = 0
@@ -829,9 +830,13 @@ func _process(_duree: float) -> void:
 		var sk: Variant = n.get("skieur")
 		var pose: bool = n.get("mode_skieur") == true and sk != null and sk.get("actif") == true
 		var collisions: Variant = n.get("collisions")
-		# piloté par le programme PC (--client) : il démarre dans la cabine du funiculaire, sans skieur posé — le
-		# domaine se pose ensuite, derrière la vue ; l'écran attendait le skieur et restait à 45 % (essai du 10/12/2026)
-		if n.get("client_mode") == true and relief.get("pret") == true:
+		# piloté par le programme PC (--client) : il fait entrer le skieur dehors, comme les autres stations, et
+		# l'écran attend sa pose ; resté en cabine (pas de skieur 20 s après le relief), l'écran se lève quand même
+		# — sinon il restait à 45 % (essai du 10/12/2026)
+		if n.get("client_mode") == true and relief.get("pret") == true and _relief_client_t == 0:
+			_relief_client_t = maintenant
+		if n.get("client_mode") == true and relief.get("pret") == true and n.get("mode_skieur") != true \
+				and maintenant - _relief_client_t > 20000:
 			if _fini_depuis == 0:
 				_fini_depuis = maintenant
 			fini = fini or maintenant - _fini_depuis > 700
