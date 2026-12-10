@@ -2,6 +2,8 @@
 
 **REPRENDRE ICI (10/12/2026, après-midi) — 0.2.7 publiée, suite non publiée ci-dessous** — ancien repère : version 0.2.5 publiée (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
 
+**Fin d'après-midi 10/12** : refuge du Plan VÉRIFIÉ à l'écran (pc26b : le décor doit être refait après tout édifice — `pack_hd_station.py RELEVE decor DOSSIER` ; clé d'édifice ≤ 24 caractères, contrôlée par completer_station). Paquet à jour : `build/essai21-vallee-de-chamonix.cimes`. Banc de capture : `--attendre-ligne=CLÉ`, caméra remise avant chaque dessin, véhicule visible en ligne. **NON résolu** : (1) `--cabine=tph12_panoramic_mont_blanc:2` photographie toujours une gare circulaire à volant avec une cabine ronde claire (véhicule suivi à 3430 m, famille cabine_omega4, livrée sombre lue, visible) alors que le modèle seul (banc_modele) sort noir à bande rouge — piste : les trains pulsés partent en gare, la caméra vise la gare d'arrivée ; essayer `--attente` longue avant de choisir le véhicule, ou capturer depuis `banc_pulse` ; (2) `--attendre-ligne` sur le Panoramic : « trouvée, pas prête » jusqu'à 12 000 images, jamais de véhicules vus en caméra libre (le noyau C++ prend la ligne : « première ligne : tph12 » dans pc23d) — à creuser dans NoyauRemontee avant de redemander des captures au PC. Le câble tracteur n'est donc pas encore vu à l'écran (k_tracteur lu au banc_pulse).
+
 0.2.5 : Mont-Blanc Express (arrêts, tunnels, ponts, viaduc Sainte-Marie à arches), gare SNCF de Chamonix Mont-Blanc
 (`outils/complements/batisseurs/chamonix_mont_blanc.py`, drapeau `gares_modelisees` → arrêt `batiment: false`),
 Montenvers (`batisseurs/montenvers.py`), Aiguille du Midi (`m_variante` de la pièce relief, pied des façades, gare du
