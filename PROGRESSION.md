@@ -1,6 +1,6 @@
 # Progression de Cimes
 
-**REPRENDRE ICI (10/12/2026, nuit) — 0.2.10 TAGUÉE (Tignes comme les autres, QUITTER partout, Lognan séparé, sortie du moteur gardée), voir « Nuit tardive 10/12 » ci-dessous** — ancien repère : version 0.2.5 publiée (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
+**REPRENDRE ICI (10/12/2026, nuit) — 0.2.10 PUBLIÉE (0.2.9 retirée ; Tignes comme les autres, QUITTER partout, Lognan séparé, sortie du moteur gardée), voir « Nuit tardive 10/12 » ci-dessous** — ancien repère : version 0.2.5 publiée (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
 
 **Nuit tardive 10/12** (0.2.10) :
 - **Lognan (Chamonix)** : arrivée de la télécabine et départ du 3S à 31 m sur la carte, bâtiments imbriqués. Nouveaux
