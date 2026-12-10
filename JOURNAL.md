@@ -1,5 +1,16 @@
 # Journal de Cimes
 
+## 0.2.10 — Tignes comme les autres stations, QUITTER, Lognan (10/12/2026)
+
+- **Tignes – Val d'Isère** (programme PC) : plein écran, écran de chargement de Cimes, plus d'aide ni de choix de rame :
+  on arrive dehors, devant le funiculaire, service automatique en marche.
+- **Bouton QUITTER** dans toutes les stations : il ferme la station et ramène au lanceur (barre du pupitre à Tignes,
+  colonne de boutons ailleurs).
+- **Chamonix, Lognan** : l'arrivée de la télécabine et le départ du 3S des Grands Montets ne sont plus l'une dans
+  l'autre (écartées de 18 m chacune sur leur axe, ESTIMÉ) et sont posées sur un même palier ; le 3S se prend.
+- **Plantages** : le lanceur garde la sortie du moteur (`moteur.log`, le précédent en `moteur.precedent.log`) et en
+  joint la fin au rapport d'incident ; la pile des scripts est notée même en version publiée.
+
 ## 0.2.9 — Tignes au programme PC, coude du Panoramic (10/12/2026)
 
 - **Tignes – Val d'Isère joue au programme PC** : le lanceur ouvre la fenêtre du Simulateur Perce-Neige (pupitre du
