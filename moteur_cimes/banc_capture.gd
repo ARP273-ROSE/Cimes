@@ -187,16 +187,23 @@ func _voile_pose() -> bool:
 ## --cabine : caméra à 9 m du véhicule, de trois quarts et un peu au-dessus, recalée à chaque image (il roule) ;
 ## le skieur est posé au sol sous elle (le décor se charge autour de lui). Capture _images images après la pose.
 func _suivre_cabine() -> void:
-	# (cherchée une fois : find_child sur tout l'arbre coûtait 2 s par image)
-	if _ligne_cabine == null:
+	# lignes construites à l'approche du skieur seulement : tant que la cabine n'est pas là, il attend en
+	# --camera=X,_,Z (près de la ligne)
+	if _pose == 0 and _camera.is_finite() and _main.relief != null and _f % 30 == 0:
+		_main.skieur.global_position = Vector3(_camera.x, _main.relief.hauteur_sol(_camera.x, _camera.z) + 1.0, _camera.z)
+	# (cherchée toutes les 60 images seulement — find_child sur tout l'arbre coûtait 2 s par image — et de nouveau si
+	# le nœud gardé a été libéré : la ligne lointaine est remplacée par la ligne construite)
+	if (_ligne_cabine == null or not is_instance_valid(_ligne_cabine)) and _f % 60 == 0:
 		_ligne_cabine = get_root().find_child(_cabine, true, false)
-	var l: Node = _ligne_cabine
-	if l == null:
+	var l: Node = _ligne_cabine if _ligne_cabine != null and is_instance_valid(_ligne_cabine) else null
+	var n_v: int = (l._vehicules as Array).size() if l != null and "_vehicules" in l else -1
+	if _f % 600 == 0:
+		print("CABINE attente image %d : ligne %s, %d véhicules" % [_f, "trouvée" if l != null else "absente", n_v])
+	if _f > _entre + 6000 and _pose <= 1:
+		print("CABINE ÉCHEC : véhicule %d de %s introuvable (%d véhicules)" % [_cabine_n, _cabine, n_v])
+		quit(1)
 		return
-	if not ("_vehicules" in l) or (l._vehicules as Array).size() <= _cabine_n:
-		# lignes construites à l'approche du skieur seulement : il attend en --camera=X,_,Z (près de la ligne)
-		if _pose == 0 and _camera.is_finite() and _main.relief != null:
-			_main.skieur.global_position = Vector3(_camera.x, _main.relief.hauteur_sol(_camera.x, _camera.z) + 1.0, _camera.z)
+	if n_v <= _cabine_n:
 		return
 	var v: Node3D = l._vehicules[_cabine_n][0]
 	if not v.is_inside_tree():
