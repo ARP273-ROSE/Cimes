@@ -3,6 +3,7 @@
 ##       --mode=normal --depart=domaine --heure-jeu=2026-02-15T11:00 [--station=X.cimes] [--cap=DEGRÉS] [--haut=M] [--images=N]
 ##       [--rame=N [--recul=M] --trains-d-un-coup]   la rame N des trains de la station, vue de trois quarts
 ##       [--camera=X,H,Z --vise=X,H,Z]   caméra libre en un point du monde (H : hauteur au-dessus du sol affiché)
+##       [--attendre-ligne=CLÉ]   (caméra libre) capture seulement quand cette remontée est construite
 ##       [--cabine=LIGNE[:N] --camera=X,0,Z]   le véhicule N (défaut 1) de LIGNE suivi de près ; le skieur attend en X,Z
 extends SceneTree
 
@@ -19,6 +20,7 @@ var _vue_rame: int = 0
 var _camera: Vector3 = Vector3.INF
 var _vise: Vector3 = Vector3.INF
 var _pose: int = 0
+var _attendre_ligne: String = ""   # (--attendre-ligne=CLÉ : caméra libre, capture seulement une fois cette ligne construite)
 var _suite: Array = []         # vues suivantes de la même séance : [caméra, visée] (--suite=x,h,z,x,h,z;…)
 var _n_vue: int = 0
 var _t_image: int = 0          # (--prof : systèmes chronométrés des images de plus de 5 s)
@@ -49,6 +51,8 @@ func _initialize() -> void:
 					_camera = Vector3(float(q3[0]), float(q3[1]), float(q3[2]))
 				else:
 					_vise = Vector3(float(q3[0]), float(q3[1]), float(q3[2]))
+		elif a.begins_with("--attendre-ligne="):
+			_attendre_ligne = a.trim_prefix("--attendre-ligne=")
 		elif a.begins_with("--cabine="):
 			var qc: PackedStringArray = a.trim_prefix("--cabine=").split(":")
 			_cabine = qc[0]
@@ -122,7 +126,7 @@ func _tick() -> void:
 			_pose = 1
 		var tr: Node = _main.get_node_or_null("Trains")
 		var ed: Node = _main.get_node_or_null("Edifices")
-		if _pose == 1 and tr != null and tr.pret and ed != null and ed.pret and not _voile_pose():
+		if _pose == 1 and tr != null and tr.pret and ed != null and ed.pret and not _voile_pose() and _ligne_prete():
 			_pose = _f + _images
 		if _pose > 1 and _f >= _pose:
 			var fichier: String = _sortie if _n_vue == 0 else "%s_%d.png" % [_sortie.get_basename(), _n_vue + 1]
@@ -177,6 +181,25 @@ func _tick() -> void:
 
 
 ## L'écran d'attente de la porte est-il encore posé ? (une capture prise sous lui ne montre que lui)
+## --attendre-ligne : la ligne nommée est construite (elle ne se construit qu'à l'approche du skieur, posé derrière la
+## caméra ; une longue ligne peut demander plusieurs minutes) ; « LIGNE attente » toutes les 600 images, abandon à 12 000.
+func _ligne_prete() -> bool:
+	if _attendre_ligne == "":
+		return true
+	if _f % 60 == 0:
+		_lg_attendue = _main.find_child(_attendre_ligne, true, false)
+	var ok: bool = _lg_attendue != null and is_instance_valid(_lg_attendue) and bool(_lg_attendue.get("pret"))
+	if not ok and _f % 600 == 0:
+		print("LIGNE attente image %d : %s" % [_f, "trouvée, pas prête" if _lg_attendue != null else "pas encore créée"])
+	if not ok and _f > 12000:
+		print("LIGNE ÉCHEC : %s pas construite" % _attendre_ligne)
+		quit(1)
+	return ok
+
+
+var _lg_attendue: Node = null
+
+
 func _voile_pose() -> bool:
 	for n in get_root().find_children("*", "CanvasLayer", true, false):
 		if (n as CanvasLayer).layer == 120:
