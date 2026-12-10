@@ -29,7 +29,7 @@ var _prof: bool = false
 var _cabine: String = ""       # (--cabine=LIGNE[:N])
 var _cabine_n: int = 1
 var _cabine_milieu: bool = false   # (--cabine=LIGNE:milieu : le véhicule le plus loin des deux gares)
-var _recul: float = 8.6           # (--recul=D : distance de la caméra au véhicule suivi, m)
+var _recul_cabine: float = 8.6    # (--recul=D en --cabine : distance de la caméra au véhicule suivi, m)
 var _cam_cabine: Camera3D = null
 var _ligne_cabine: Node = null
 var _images: int = 40          # images attendues après l'entrée (rendu logiciel : jusqu'à plusieurs minutes l'image)
@@ -52,6 +52,7 @@ func _initialize() -> void:
 			_rame = int(a.trim_prefix("--rame="))
 		elif a.begins_with("--recul="):
 			_recul = float(a.trim_prefix("--recul="))
+			_recul_cabine = clampf(_recul, 3.0, 2000.0)
 		elif a.begins_with("--camera=") or a.begins_with("--vise="):
 			var q3: PackedStringArray = a.get_slice("=", 1).split(",")
 			if q3.size() == 3:
@@ -67,8 +68,6 @@ func _initialize() -> void:
 			if qc.size() > 1:
 				_cabine_milieu = qc[1] == "milieu"
 				_cabine_n = 0 if _cabine_milieu else int(qc[1])
-		elif a.begins_with("--recul="):
-			_recul = clampf(float(a.trim_prefix("--recul=")), 3.0, 2000.0)
 		elif a == "--prof":
 			_prof = true
 		elif a.begins_with("--suite="):
@@ -305,7 +304,7 @@ func _suivre_cabine() -> void:
 		return
 	var p: Vector3 = v.global_position
 	var b: Basis = v.global_basis
-	var cp: Vector3 = p + (b.x.normalized() * 7.0 + b.z.normalized() * 5.0) * (_recul / 8.6) + Vector3(0, 1.5, 0)
+	var cp: Vector3 = p + (b.x.normalized() * 7.0 + b.z.normalized() * 5.0) * (_recul_cabine / 8.6) + Vector3(0, 1.5, 0)
 	if _pose == 0:
 		# (ce qu'on photographie : pc27b du 10/12 montrait une cabine claire là où la ligne porte une livrée sombre)
 		var cs: Node = v.find_child("Caisse", true, false)
