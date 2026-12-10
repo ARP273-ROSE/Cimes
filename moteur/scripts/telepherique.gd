@@ -449,6 +449,7 @@ func _construire_corps() -> void:
 		await _pause("téléphérique : cabine")
 	_s = _x_quai(true)
 	_poser_lest()
+	_poser_tracteur()
 	_maj_positions()
 	_portillons_quai()
 	for i2 in range(2):
@@ -489,6 +490,7 @@ func _maj_positions() -> void:
 	for i in range(2):
 		_placer(i)
 	_maj_lest()
+	_maj_tracteur()
 
 
 ## Position de la cabine 1 qui répond à celle de la cabine 0 (même longueur de câble de part et d'autre) : la même
@@ -1159,8 +1161,116 @@ func _maj_lest() -> void:
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _tube_lest(pts))
 
 
+## Tracteur libre (réglage « a_tracteur » = H/w, m ; porte.gd, complément « tracteur ») : un seul tracteur par voie,
+## peu tendu, sans cavaliers, accroché aux deux bouts du chariot. Il pend en CHAÎNETTE entre ses appuis — poulies de
+## renvoi des gares, galets des pylônes, chariot, rouleaux posés au sol (« rouleaux_tracteur » : [[d, h]…], appui
+## seulement si le câble passerait dessous) — bien plus bas que le porteur, beaucoup plus tendu (Aiguille du Midi :
+## « flèche très importante », portique à rouleaux sur la grande portée du 1er tronçon pour qu'il ne touche pas le sol,
+## reportage RM.net 1000 ; « le tracteur n'est pas tendu », Le Dauphiné 2025). Retracé quand la cabine a avancé
+## de PAS_TRACTEUR (8 m entre deux sommets).
+var _tract: Array = []               # [MeshInstance3D, montée ?, d au dernier tracé]
+const PAS_TRACTEUR: float = 2.0
+
+
+func tracteur_libre() -> bool:
+	return float(reglage("a_tracteur", 0.0)) > 0.0
+
+
+func _poser_tracteur() -> void:
+	_tract.clear()
+	if not tracteur_libre():
+		return
+	for montee in [true, false]:
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = "TracteurLibre"
+		mi.mesh = ArrayMesh.new()
+		mi.material_override = RemonteeKit.mat("cable")
+		mi.set_meta(MeshMerge.SANS_FUSION, true)
+		mi.set_meta("sans_collision", true)
+		_enfant(mi)
+		_tract.append([mi, montee, INF])
+
+
+## Appuis du tracteur d'une voie, cabine en d (Vector2(d, y) croissants ; true en z : tronçon tenu par le chariot).
+func appuis_tracteur(d: float, montee: bool) -> Array:
+	var L: float = longueur_h()
+	var y_tr: float = Y_TRACTEUR_TPH
+	var ap: Array = [Vector3(0.0, terrain(0.0) + H_CABLE_GARE - y_tr, 0.0)]
+	var d0: float = clampf(d - 2.6, 0.0, L)
+	var d1: float = clampf(d + 2.6, 0.0, L)
+	for p in pylones:
+		var dp: float = float(p["d"])
+		if dp > 2.0 and dp < d0 - 2.0:
+			ap.append(Vector3(dp, y_cable(dp, montee) - y_tr, 0.0))
+	if d0 > 2.0 and d0 < L - 2.0:
+		ap.append(Vector3(d0, _y_chariot(d0, montee) - y_tr, 0.0))
+	if d1 > 2.0 and d1 < L - 2.0:
+		ap.append(Vector3(d1, _y_chariot(d1, montee) - y_tr, 1.0))
+	for p2 in pylones:
+		var dp2: float = float(p2["d"])
+		if dp2 > d1 + 2.0 and dp2 < L - 2.0:
+			ap.append(Vector3(dp2, y_cable(dp2, montee) - y_tr, 0.0))
+	ap.append(Vector3(L, terrain(L) + H_CABLE_GARE - y_tr, 0.0))
+	return ap
+
+
+func _maj_tracteur() -> void:
+	if _tract.is_empty():
+		return
+	var a: float = float(reglage("a_tracteur", 0.0))
+	var r: float = clampf(float(reglage("r_tracteur", 0.02)), 0.008, 0.04)
+	var rouleaux: Array = reglage("rouleaux_tracteur", [])
+	for e in _tract:
+		var mi: MeshInstance3D = e[0]
+		if not is_instance_valid(mi):
+			continue
+		var montee: bool = e[1]
+		var d: float = _vehicules[0 if montee else 1][1]
+		if absf(d - float(e[2])) < PAS_TRACTEUR:
+			continue
+		e[2] = d
+		var x: float = _x_brin(montee)
+		var ap: Array = appuis_tracteur(d, montee)
+		var pts: PackedVector3Array = PackedVector3Array()
+		for j in range(ap.size() - 1):
+			var a0: Vector3 = ap[j]
+			var a1: Vector3 = ap[j + 1]
+			if a1.z > 0.5:
+				# (sous le chariot : droit, d'un bout à l'autre)
+				pts.append(Vector3(x, a1.y, -a1.x))
+				continue
+			# rouleaux au sol dans cette portée, s'ils relèvent le câble (au plus un : le plus enfoncé)
+			var appuis: Array = [Vector2(a0.x, a0.y)]
+			var pire: float = 0.0
+			var rp: Vector2 = Vector2.ZERO
+			for ro in rouleaux:
+				var dr: float = float(ro[0])
+				if dr > a0.x + 5.0 and dr < a1.x - 5.0:
+					var yr: float = terrain(dr) + float(ro[1])
+					var yc: float = LigneRemontee.chainette(dr, a0.x, a0.y, a1.x, a1.y, a)
+					if yr - yc > pire:
+						pire = yr - yc
+						rp = Vector2(dr, yr)
+			if pire > 0.0:
+				appuis.append(rp)
+			appuis.append(Vector2(a1.x, a1.y))
+			for k0 in range(appuis.size() - 1):
+				var b0: Vector2 = appuis[k0]
+				var b1: Vector2 = appuis[k0 + 1]
+				var n: int = clampi(int((b1.x - b0.x) / 8.0), 1, 400)
+				for k in range(0 if pts.is_empty() else 1, n + 1):
+					var dd: float = lerpf(b0.x, b1.x, float(k) / n)
+					var y: float = LigneRemontee.chainette(dd, b0.x, b0.y, b1.x, b1.y, a) if n > 1 else lerpf(b0.y, b1.y, float(k) / n)
+					y = maxf(y, _sol(x, -dd) + 1.0)
+					pts.append(Vector3(x, y, -dd))
+		var m: ArrayMesh = mi.mesh
+		m.clear_surfaces()
+		if pts.size() >= 2:
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _tube_lest(pts, r))
+
+
 ## Tube à 6 pans le long de pts (tableaux d'une surface).
-static func _tube_lest(pts: PackedVector3Array) -> Array:
+static func _tube_lest(pts: PackedVector3Array, rayon: float = R_LEST) -> Array:
 	var v: PackedVector3Array = PackedVector3Array()
 	var nv: PackedVector3Array = PackedVector3Array()
 	var ix: PackedInt32Array = PackedInt32Array()
@@ -1174,7 +1284,7 @@ static func _tube_lest(pts: PackedVector3Array) -> Array:
 		for s in range(seg):
 			var th: float = TAU * s / seg
 			var n3: Vector3 = a * cos(th) + b * sin(th)
-			v.append(pts[k] + n3 * R_LEST)
+			v.append(pts[k] + n3 * rayon)
 			nv.append(n3)
 	for k2 in range(pts.size() - 1):
 		for s2 in range(seg):
@@ -1251,7 +1361,7 @@ func _cables_tph() -> void:
 	# (réglages « porteurs » : 1 pour un seul porteur par voie ; « cavaliers » : faux pour une ligne qui n'en a pas)
 	var mono: bool = porteur_unique()
 	var e2: float = 0.0 if mono else VehiculeRemontee.E_PORTEURS_TPH * 0.5
-	var n_cav: int = 0 if not bool(reglage("cavaliers", true)) else (4 if fornet else 8)
+	var n_cav: int = 0 if not bool(reglage("cavaliers", true)) or tracteur_libre() else (4 if fornet else 8)
 	var L: float = longueur_h()
 	for montee in [true, false]:
 		var x0: float = _x_brin(montee)
@@ -1271,12 +1381,25 @@ func _cables_tph() -> void:
 		# bouts du tracteur : posé sur la poulie de renvoi au fond du quai, il s'y enroule d'un quart de tour et
 		# plonge sous le quai, vers la machinerie (il filait tout droit dans le fond de la gare)
 		tra = _renvoi_tracteur(tra, x0)
+		var morceaux: Array = [tra]
+		if tracteur_libre():
+			# (tracteur libre : en ligne, il est retracé à chaque pas de la cabine, _maj_tracteur ; ici les bouts en gare)
+			var ga: PackedVector3Array = PackedVector3Array()
+			var gb: PackedVector3Array = PackedVector3Array()
+			for q in tra:
+				if -q.z <= 0.0:
+					ga.append(q)
+				elif -q.z >= L:
+					gb.append(q)
+			morceaux = [ga, gb]
 		for sx in ([0.0] if mono else [-1.0, 1.0]):
 			var p2: PackedVector3Array = PackedVector3Array()
 			for q in por:
 				p2.append(Vector3(x0 + sx * e2, q.y, q.z))
 			RemonteeKit.tube(c, p2, r_por, "cable", 8, _mat_porteurs)
-		RemonteeKit.tube(c, tra, 0.015 if fornet else 0.020, "cable", 8, _mat_cable)
+		for mo in morceaux:
+			if (mo as PackedVector3Array).size() >= 2:
+				RemonteeKit.tube(c, mo, 0.015 if fornet else 0.020, "cable", 8, _mat_cable)
 		# (une tranche pour les câbles d'un brin, une pour ses cavaliers : 11 ms d'un bloc, relevé du 07/11/2026)
 		await _pause("téléphérique : câbles")
 		# cavaliers

@@ -180,6 +180,10 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   `piques` (`{"PULSE": [[fr, en], …], "ARRET": …, "RESTE": …, "ARRIVEE": …, "ARRIVEE_BAS": …}`) : piques propres à la ligne,
   tirées six fois sur dix avec les communes ; `PULSE` sort quand le train du joueur s'arrête en ligne (marche pulsée).
   Banc : `moteur/cimes/banc_pulse.gd` ; chariot seul : `banc_modele.gd --modele=cabine_pulse`.
+- `cables.<clé>.tracteur` (téléphérique va-et-vient) : `{"diametre": mm, "tension": kN, "rouleaux": [[d, h], …]}` — tracteur
+  libre, peu tendu, sans cavaliers : il pend en chaînette (a = H/w, w = 0,0039·d²·g) entre poulies des gares, galets des
+  pylônes, chariot et rouleaux au sol (appui seulement s'il passerait dessous), retracé quand la cabine avance. Tension
+  inconnue : la plus faible qui le garde hors du sol sur le profil (`outils/calculs/tracteur_libre.sage`), marquée ESTIMÉ.
   `pylones_batis` (`[0, …]`, rangs des pylônes) : supports dessinés par un édifice, le pylône générique ne se voit pas ;
   `alt_cables` (`[[rang, altitude], …]`) : altitude publiée du câble au pylône (prime sur la hauteur estimée).
   Rangé dans la même annexe que les livrées.

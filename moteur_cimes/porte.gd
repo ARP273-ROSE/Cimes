@@ -433,6 +433,20 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 				and (ft[2] is float or ft[2] is int) and float(ft[0]) >= 50.0 and float(ft[0]) <= 5000.0 \
 				and float(ft[1]) > float(ft[2]) and float(ft[2]) >= 0.0 and float(ft[1]) <= 200.0:
 			e["k_tracteur"] = 8.0 * (float(ft[1]) - float(ft[2])) / (float(ft[0]) * float(ft[0]))
+		# tracteur libre d'un téléphérique va-et-vient : {"diametre": mm, "tension": kN (horizontale), "rouleaux": [[d, h]…]}
+		# → paramètre de chaînette a = H / w, w = 0,0039·d²·g N/m (câble à torons, ~3,9 g/m par mm²)
+		var tl: Variant = (v as Dictionary).get("tracteur")
+		if tl is Dictionary and _nombre_dans(tl.get("diametre"), 10.0, 80.0) and _nombre_dans(tl.get("tension"), 5.0, 2000.0):
+			var dm: float = float(tl["diametre"])
+			e["a_tracteur"] = float(tl["tension"]) * 1000.0 / (0.0039 * dm * dm * 9.81)
+			e["r_tracteur"] = dm * 0.0005
+			var ro: Array = []
+			for q in (tl.get("rouleaux", []) if tl.get("rouleaux", []) is Array else []):
+				if ro.size() < 8 and q is Array and (q as Array).size() == 2 and _nombre_dans(q[0], 0.0, 20000.0) \
+						and _nombre_dans(q[1], 0.0, 60.0):
+					ro.append([float(q[0]), float(q[1])])
+			if not ro.is_empty():
+				e["rouleaux_tracteur"] = ro
 		# piques propres à la ligne : {évènement: [[fr, en]…]} (histoire de l'appareil, retour d'utilisateur du 10/12/2026)
 		var pq: Variant = (v as Dictionary).get("piques")
 		if pq is Dictionary and (pq as Dictionary).size() <= 8:
@@ -860,3 +874,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var plein: bool = DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if plein else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	get_viewport().set_input_as_handled()
+
+
+static func _nombre_dans(v: Variant, lo: float, hi: float) -> bool:
+	return (v is float or v is int) and is_finite(float(v)) and float(v) >= lo and float(v) <= hi

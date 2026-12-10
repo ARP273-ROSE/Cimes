@@ -51,7 +51,8 @@ const SCHEMAS: Dictionary = {
 	# réglages par appareil (LigneRemontee.reglage) : tous facultatifs, le moteur a la valeur de la famille
 	"REGLAGES": ["d", "s", ["rf", {"gare_aval_funiculaire": "b", "tension_h": "f", "diametre_porteur": "f", "porteurs": "i", "cavaliers": "b", "chariot": "s", "pylones": "s", "gare_batie": "s", "pylones_batis": ["l", "i"], "pulse": ["rf", {"groupe": "i", "trains": "i", "ecart": "f", "arret": "f", "lent": "f", "acc": "f"}], "fut_pylone": ["l", "f"], "motrice_amont": "b", "voie_porteurs": "f",
 		"pas_galets": "f", "ea_tracteur": "f", "zeta_tracteur": "f", "places": "i",
-		"piques": ["d", "s", ["l", ["t", "s", "s"]]], "k_tracteur": "f",
+		"piques": ["d", "s", ["l", ["t", "s", "s"]]], "k_tracteur": "f", "a_tracteur": "f", "r_tracteur": "f",
+		"rouleaux_tracteur": ["l", ["t", "f", "f"]],
 		"modele_gares": "s", "son_ligne": "s", "groupe_son": "s",
 		"marche": ["rf", {"pts": ["l", ["t", "f", "f"]], "a_dem": "f", "a_frein": "f", "v_pas": "f", "d_pas": "f",
 			"v_pylone": "f", "garde_apres_pylone": "b"}]}]],
