@@ -156,6 +156,10 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   la main se génère : `outils/complements/batisseurs/aiguille_du_midi.py` découpe un relevé de surface au pas de 1 m
   (IGN, licence ouverte, rangé dans `outils/complements/donnees/`) en rocher, blocs bâtis à leur hauteur relevée et
   passerelle, puis écrit `edifices`, `matieres` et `lignes` dans le complément.
+  `remplace` (`[[x0, z0, x1, z1], …]`) : rectangles du jeu où le bâti générique (BD TOPO) n'est pas posé. Il n'est lu
+  qu'à la fabrication du décor : après tout nouvel édifice, relancer `outils/completer_station.py` PUIS
+  `outils/pack_hd_station.py RELEVE decor DOSSIER` (sinon un chalet générique recouvre l'édifice, vu le 10/12 au refuge
+  du Plan de l'Aiguille).
 - `cabines` → annexe `RELEVE/moteur/livrees.json` : par clé de ligne, la livrée des cabines d'un téléphérique,
   `#caisse#liseré#toit#cadre` en hexadécimal (les trois dernières facultatives), suivie de `/ronde` pour une cabine ronde
   qui fait un tour sur elle-même entre les deux quais. `/trapeze` : caisse à bouts inclinés, arêtes au liseré. `/bas` : liseré en bas de caisse (le haut prend la couleur du
