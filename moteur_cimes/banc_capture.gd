@@ -207,6 +207,12 @@ func _voile_pose() -> bool:
 	return false
 
 
+static func _n_vehicules(l: Variant) -> int:
+	if l == null or not is_instance_valid(l) or not ("_vehicules" in (l as Object)):
+		return -1
+	return ((l as Object).get("_vehicules") as Array).size()
+
+
 ## --cabine : caméra à 9 m du véhicule, de trois quarts et un peu au-dessus, recalée à chaque image (il roule) ;
 ## le skieur est posé au sol sous elle (le décor se charge autour de lui). Capture _images images après la pose.
 func _suivre_cabine() -> void:
@@ -216,10 +222,16 @@ func _suivre_cabine() -> void:
 		_main.skieur.global_position = Vector3(_camera.x, _main.relief.hauteur_sol(_camera.x, _camera.z) + 1.0, _camera.z)
 	# (cherchée toutes les 60 images seulement — find_child sur tout l'arbre coûtait 2 s par image — et de nouveau si
 	# le nœud gardé a été libéré : la ligne lointaine est remplacée par la ligne construite)
-	if (_ligne_cabine == null or not is_instance_valid(_ligne_cabine)) and _f % 60 == 0:
-		_ligne_cabine = get_root().find_child(_cabine, true, false)
+	# (plusieurs nœuds peuvent porter le nom de la ligne — vue lointaine sans véhicules, ligne construite — : tant que le
+	# nœud gardé n'a aucun véhicule, on reprend celui qui en a le plus ; pc27 du 10/12 restait sur le mauvais)
+	var n0: int = _n_vehicules(_ligne_cabine)
+	if n0 <= 0 and _f % 60 == 0:
+		for c in get_root().find_children(_cabine, "", true, false):
+			if _n_vehicules(c) > n0 or _ligne_cabine == null or not is_instance_valid(_ligne_cabine):
+				_ligne_cabine = c
+				n0 = _n_vehicules(c)
 	var l: Node = _ligne_cabine if _ligne_cabine != null and is_instance_valid(_ligne_cabine) else null
-	var n_v: int = (l._vehicules as Array).size() if l != null and "_vehicules" in l else -1
+	var n_v: int = _n_vehicules(l)
 	if _f % 600 == 0:
 		print("CABINE attente image %d : ligne %s, %d véhicules" % [_f, "trouvée" if l != null else "absente", n_v])
 	if _f > _entre + 6000 and _pose <= 1:

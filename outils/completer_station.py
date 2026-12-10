@@ -8,6 +8,7 @@ Ajoute aux lignes de RELEVE/moteur/trains.json (outils/releve_trains.py) les cha
 clé, marque « batiment »: false les arrêts de ses « gares_modelisees » (noms d'arrêts dessinés en édifice), et écrit RELEVE/moteur/edifices.json et RELEVE/moteur/livrees.json (clé « cabines »). Le moteur contrôle chaque champ à la lecture ; ici, seulement la forme.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -120,6 +121,10 @@ def completer(releve: Path, complements: dict) -> dict:
     edifices = complements.get("edifices")
     sortie = releve / "moteur" / "edifices.json"
     if isinstance(edifices, list) and edifices:
+        # (le moteur n'accepte qu'un nom de 24 caractères au plus, minuscules, chiffres et « _ » : edifices_domaine._nom)
+        for e in edifices:
+            if not re.fullmatch(r"[a-z0-9_]{1,24}", str(e.get("cle", ""))):
+                raise SystemExit("clé d'édifice refusée par le moteur (24 caractères au plus, a-z 0-9 _) : %r" % e.get("cle"))
         sortie.parent.mkdir(parents=True, exist_ok=True)
         sortie.write_text(json.dumps({"matieres": complements.get("matieres", {}), "edifices": edifices}, ensure_ascii=False),
                           encoding="utf-8")

@@ -81,7 +81,7 @@ def refuge() -> dict:
             p.cyl([tx, y0, tz], 0.025, 2.4, "garde", solide=False)
             p.cyl([tx, y0 + 2.05, tz], 1.4, 0.4, "toile_orange", r2=0.05, solide=False)
     p.garde_droit((-19.0, -6.8), (-12.0, -6.8), a(2200.2), m="lames_brunes")
-    return dict(cle="refuge_du_plan_de_l_aiguille", nom="Refuge du Plan de l'Aiguille", x=O[0], z=O[1], y=SOL, cap=CAP,
+    return dict(cle="refuge_plan_aiguille", nom="Refuge du Plan de l'Aiguille", x=O[0], z=O[1], y=SOL, cap=CAP,
                 pieces=p, remplace=[emprise(O, CAP, 28.0, 14.0)])
 
 
