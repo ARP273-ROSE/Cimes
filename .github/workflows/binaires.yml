@@ -71,7 +71,7 @@ jobs:
               curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" && unzip -q g.zip
               echo "GODOT=$PWD/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV" ;;
             windows)
-              curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_win64.exe.zip" && unzip -q g.zip
+              curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_win64.exe.zip" && python -m zipfile -e g.zip .
               echo "GODOT=$PWD/Godot_v${GODOT_VERSION}_win64_console.exe" >> "$GITHUB_ENV" ;;
           esac
       # La liaison chargée par Godot ouvre la station de démonstration (signature, empreintes,
