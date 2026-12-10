@@ -33,6 +33,11 @@ var _images: int = 40          # images attendues après l'entrée (rendu logici
 
 
 func _initialize() -> void:
+	# (la caméra du skieur se reprend la main APRÈS ce script, dans le _process des nœuds : pc27b/pc27c du 10/12 ont
+	# photographié la vue du skieur. On remet la nôtre juste avant chaque dessin.)
+	RenderingServer.frame_pre_draw.connect(func() -> void:
+		if _cam_forcee != null and is_instance_valid(_cam_forcee) and not _cam_forcee.current:
+			_cam_forcee.make_current())
 	for a in OS.get_cmdline_user_args():
 		if not a.begins_with("--"):
 			_sortie = a
@@ -123,6 +128,7 @@ func _tick() -> void:
 			cam3.look_at_from_position(Vector3(_camera.x, _main.relief.hauteur_sol(_camera.x, _camera.z) + _camera.y, _camera.z),
 				Vector3(_vise.x, _main.relief.hauteur_sol(_vise.x, _vise.z) + _vise.y, _vise.z))
 			cam3.make_current()
+			_cam_forcee = cam3
 			_pose = 1
 		var tr: Node = _main.get_node_or_null("Trains")
 		var ed: Node = _main.get_node_or_null("Edifices")
@@ -192,7 +198,14 @@ func _ligne_prete() -> bool:
 		for c in get_root().find_children(_attendre_ligne, "", true, false):
 			if _lg_attendue == null or bool(c.get("pret")):
 				_lg_attendue = c
+	# (une ligne pulsée garnie de ses trains ne passe pas toujours « prête » : pc23c/pc24c du 10/12. Ses véhicules
+	# posés, on lui laisse 600 images pour finir câbles et gares.)
 	var ok: bool = _lg_attendue != null and is_instance_valid(_lg_attendue) and bool(_lg_attendue.get("pret"))
+	if not ok and _n_vehicules(_lg_attendue) > 0:
+		if _ligne_vue < 0:
+			_ligne_vue = _f
+			print("LIGNE véhicules posés image %d (pas encore « prête »)" % _f)
+		ok = _f > _ligne_vue + 600
 	if not ok and _f % 600 == 0:
 		print("LIGNE attente image %d : %s" % [_f, "trouvée, pas prête" if _lg_attendue != null else "pas encore créée"])
 	if not ok and _f > 12000:
@@ -202,6 +215,8 @@ func _ligne_prete() -> bool:
 
 
 var _lg_attendue: Node = null
+var _cam_forcee: Camera3D = null
+var _ligne_vue: int = -1
 
 
 func _voile_pose() -> bool:
@@ -260,6 +275,7 @@ func _suivre_cabine() -> void:
 		_cam_cabine = Camera3D.new()
 		get_root().add_child(_cam_cabine)
 		_cam_cabine.far = 250000.0
+		_cam_forcee = _cam_cabine
 		_pose = 1
 	var tr: Node = _main.get_node_or_null("Trains")
 	var ed: Node = _main.get_node_or_null("Edifices")
