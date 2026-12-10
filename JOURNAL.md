@@ -1,5 +1,11 @@
 # Journal de Cimes
 
+## 0.2.7 — correction de la mise à jour automatique (10/12/2026)
+
+- **Lanceur** : cliquer sur « Installer » (ou « Plus tard ») dans la boîte « mise à jour disponible » fermait le
+  lanceur d'un coup, sans rien installer. Corrigé. Les versions 0.2.6 et antérieures ont encore le défaut : pour
+  passer à la 0.2.7, télécharger et lancer `Cimes-Setup.exe` depuis la page de la version (une seule fois).
+
 ## 0.2.6 — Panoramic Mont-Blanc en marche pulsée, refuge du Requin (10/12/2026)
 
 - **Panoramic Mont-Blanc** : télécabine pulsée comme la vraie — 12 trains de 3 petites cabines à pince fixe ; le

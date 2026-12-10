@@ -590,7 +590,10 @@ class Fenetre(QtWidgets.QMainWindow):
 
     def closeEvent(self, ev):
         if self._boite_maj is not None:
-            self._boite_maj.close()
+            try:
+                self._boite_maj.close()
+            except RuntimeError:
+                pass                # (déjà détruite par deleteLater)
         self.attendre_fils(3.0)
         super().closeEvent(ev)
 
@@ -665,7 +668,11 @@ class Fenetre(QtWidgets.QMainWindow):
         box.setModal(False)
 
         def choisi(bouton):
-            self._boite_maj = None
+            # Lâcher la boîte APRÈS le clic : sans propriétaire, sa dernière référence Python la détruisait pendant
+            # que Qt traitait encore le clic — le lanceur se fermait d'un coup (faute de segmentation) sur
+            # « Installer » comme sur « Plus tard » (retour d'utilisateur du 10/12/2026, reproduit hors écran).
+            box.deleteLater()
+            QtCore.QTimer.singleShot(0, lambda: setattr(self, "_boite_maj", None))
             if bouton is not oui:
                 return
             if not installe:

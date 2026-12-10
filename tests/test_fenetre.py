@@ -149,3 +149,18 @@ def test_option_check():
     import sys
     fait = subprocess.run([sys.executable, str(RACINE / "run.py"), "--check"], capture_output=True, text=True, timeout=120)
     assert fait.returncode == 0 and fait.stdout.strip().endswith("OK"), fait.stderr
+
+
+def test_boite_de_mise_a_jour_survit_au_clic(app, fenetre):
+    """Cliquer dans la boîte « mise à jour disponible » fermait le lanceur d'un coup (la boîte, sans propriétaire,
+    était détruite pendant que Qt traitait encore le clic). Ici « Plus tard » : même chemin, sans téléchargement."""
+    fenetre._update_result({"version": "9.9.9", "notes": ""}, False)
+    box = fenetre._boite_maj
+    assert box is not None
+    plus_tard = [b for b in box.buttons() if box.buttonRole(b) == QtWidgets.QMessageBox.ButtonRole.RejectRole][0]
+    del box                 # (seule la fenêtre la tient, comme dans le lanceur)
+    plus_tard.click()
+    for _ in range(20):
+        app.processEvents()
+        time.sleep(0.01)
+    assert fenetre._boite_maj is None
