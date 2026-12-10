@@ -228,6 +228,8 @@ func _ligne_prete() -> bool:
 var _lg_attendue: Node = null
 var _cam_forcee: Camera3D = null
 var _cabine_choisie: bool = false
+var _nv_prec: int = -1
+var _nv_depuis: int = 0
 var _ligne_vue: int = -1
 
 
@@ -270,6 +272,13 @@ func _suivre_cabine() -> void:
 		quit(1)
 		return
 	if n_v <= _cabine_n:
+		return
+	# (les véhicules se posent un par un, train après train depuis la gare : on choisit une fois leur nombre stable
+	# depuis 300 images — pc28/pc29 du 10/12 : choix fait au premier véhicule, encore hors de l'arbre)
+	if n_v != _nv_prec:
+		_nv_prec = n_v
+		_nv_depuis = _f
+	if _pose == 0 and _f < _nv_depuis + 300:
 		return
 	# (pc27b-d du 10/12 : le véhicule 2 du Panoramic était en gare, invisible, et la vue montrait une autre cabine :
 	# on prend le premier véhicule visible EN LIGNE à partir du rang demandé)
