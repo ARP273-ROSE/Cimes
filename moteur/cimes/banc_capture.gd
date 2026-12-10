@@ -195,8 +195,10 @@ func _ligne_prete() -> bool:
 	# (plusieurs nœuds du même nom : la vue lointaine n'est jamais « prête », on regarde aussi la ligne construite)
 	if _f % 60 == 0:
 		_lg_attendue = null
+		# (la construite d'abord : prête, sinon celle qui a le plus de véhicules — pc23d : on gardait la vue lointaine)
 		for c in get_root().find_children(_attendre_ligne, "", true, false):
-			if _lg_attendue == null or bool(c.get("pret")):
+			if _lg_attendue == null or (bool(c.get("pret")) and not bool(_lg_attendue.get("pret"))) \
+					or (not bool(_lg_attendue.get("pret")) and _n_vehicules(c) > _n_vehicules(_lg_attendue)):
 				_lg_attendue = c
 	# (une ligne pulsée garnie de ses trains ne passe pas toujours « prête » : pc23c/pc24c du 10/12. Ses véhicules
 	# posés, on lui laisse 600 images pour finir câbles et gares.)
@@ -216,6 +218,7 @@ func _ligne_prete() -> bool:
 
 var _lg_attendue: Node = null
 var _cam_forcee: Camera3D = null
+var _cabine_choisie: bool = false
 var _ligne_vue: int = -1
 
 
@@ -259,6 +262,19 @@ func _suivre_cabine() -> void:
 		return
 	if n_v <= _cabine_n:
 		return
+	# (pc27b-d du 10/12 : le véhicule 2 du Panoramic était en gare, invisible, et la vue montrait une autre cabine :
+	# on prend le premier véhicule visible EN LIGNE à partir du rang demandé)
+	if _pose == 0 and not _cabine_choisie:
+		for k in range(n_v):
+			var kk: int = (_cabine_n + k) % n_v
+			var vk: Node3D = l._vehicules[kk][0]
+			var zk: Array = l.call("zone", float(l._vehicules[kk][1])) if l.has_method("zone") else ["?"]
+			if vk.is_inside_tree() and vk.is_visible_in_tree() and String(zk[0]) == "ligne":
+				if kk != _cabine_n:
+					print("CABINE véhicule %d pris à la place du %d (en ligne, visible)" % [kk, _cabine_n])
+				_cabine_n = kk
+				break
+		_cabine_choisie = true
 	var v: Node3D = l._vehicules[_cabine_n][0]
 	if not v.is_inside_tree():
 		return
@@ -268,9 +284,9 @@ func _suivre_cabine() -> void:
 	if _pose == 0:
 		# (ce qu'on photographie : pc27b du 10/12 montrait une cabine claire là où la ligne porte une livrée sombre)
 		var cs: Node = v.find_child("Caisse", true, false)
-		print("CABINE suivie : %s, ligne %s (%s), famille %s, teinte « %s », sans_tige %s, caisse %s, %d m de haut" % [
+		print("CABINE suivie : %s, ligne %s (%s), famille %s, teinte « %s », sans_tige %s, caisse %s, %d m de haut, visible %s" % [
 			v.get_path(), l.name, l.get_class(), str(v.get("famille")), str(v.get("teinte")), str(v.get("sans_tige")),
-			str((cs as Node3D).scale) if cs is Node3D else "absente", int(p.y)])
+			str((cs as Node3D).scale) if cs is Node3D else "absente", int(p.y), str(v.is_visible_in_tree())])
 		_main.skieur.global_position = Vector3(cp.x, _main.relief.hauteur_sol(cp.x, cp.z) + 1.0, cp.z)
 		_cam_cabine = Camera3D.new()
 		get_root().add_child(_cam_cabine)
