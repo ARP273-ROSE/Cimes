@@ -86,6 +86,8 @@ var cabine: bool = false
 ## lancement en gare, changements de pente aux pylônes, demi-tour sur la
 ## poulie — et amorti selon la masse (articulation, air).
 var pivot: Vector3 = Vector3.ZERO
+## Cabine sans tige de guidage ni roulement (télécabine pulsée : pince fixe sous le chariot, LigneRemontee.chariot_pulse).
+var sans_tige: bool = false
 var masse: float = 650.0
 var longueur_pendule: float = 2.6
 ## Pince → toit de la télécabine, mesuré en vidéo : Daille 1,46, Tovière 1,45, Solaise 1,65.
@@ -1864,7 +1866,8 @@ func bulle(t: float) -> void:
 
 func _cabine() -> void:
 	pivot = A108_PIVOT
-	_tige_guidage()
+	if not sans_tige:
+		_tige_guidage()
 	var sus_m: String = "acier_noir" if famille != "cabine_omega4" else "galva"
 	var hs: float = H_SUSP_CABINE
 	# suspente (plans CWA de l'Omega V, Wikimedia Commons) : de la pince elle

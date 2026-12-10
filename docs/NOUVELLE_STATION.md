@@ -168,8 +168,8 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   `pulse` (`{"groupe": 3, "trains": 12, "ecart": 3, "arret": 10, "lent": 2}`) : marche pulsée, quelle que soit la
   famille du relevé — petites cabines à pince fixe en trains de `groupe` (écart `ecart` m) répartis sur la boucle ; le
   câble s'arrête `arret` s quand un train est en gare et roule à `lent` m/s quand une cabine passe sur un pylône.
-  Un porteur lisse par voie passe 0,55 m au-dessus du tracteur (ESTIMÉ) ; chaque cabine y roule par un chariot à deux
-  galets. Banc : `moteur/cimes/banc_pulse.gd` ; chariot seul : `banc_modele.gd --modele=cabine_pulse`.
+  Un porteur lisse par voie passe 0,55 m au-dessus du tracteur (ESTIMÉ) ; chaque cabine y roule par un chariot à deux galets,
+  pince fixe serrée sur le tracteur juste sous eux. Banc : `moteur/cimes/banc_pulse.gd` ; chariot seul : `banc_modele.gd --modele=cabine_pulse`.
   `pylones_batis` (`[0, …]`, rangs des pylônes) : supports dessinés par un édifice, le pylône générique ne se voit pas ;
   `alt_cables` (`[[rang, altitude], …]`) : altitude publiée du câble au pylône (prime sur la hauteur estimée).
   Rangé dans la même annexe que les livrées.

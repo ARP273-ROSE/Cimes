@@ -6940,20 +6940,32 @@ func _porteur_pulse(parent: Node3D) -> void:
 		await _pause("câble : porteurs pulsés")
 
 
-## Chariot d'une cabine pulsée : deux galets sur le porteur, reliés par une flasque à la pince fixe (repère du
-## véhicule : tracteur à l'origine, pince en A108_PIVOT). Dimensions ESTIMÉES.
+## Chariot d'une cabine pulsée : deux galets sur le porteur et, juste sous eux dans le même plan vertical, la pince
+## FIXE serrée sur le tracteur (retour d'utilisateur du 10/12/2026 : « la pince est fixe sous les deux galets qui
+## roulent sur le porteur ») ; la pince débrayable à ressorts du modèle de cabine est cachée. Repère du véhicule :
+## tracteur à l'origine, suspente accrochée en A108_PIVOT. Dimensions ESTIMÉES.
 static func chariot_pulse(v: VehiculeRemontee) -> void:
+	# (pince débrayable : sans objet ici ; sa tige de guidage n'est pas construite, sans_tige)
+	var pd: Node3D = v.get_node_or_null("Pince") as Node3D
+	if pd != null:
+		pd.visible = false
 	var ch: Node3D = Node3D.new()
 	ch.name = "ChariotPulse"
 	v.add_child(ch)
 	var yg: float = DY_PORTEUR_PULSE + R_PORTEUR_PULSE + 0.07
 	for zg in [-0.32, 0.32]:
 		RemonteeKit.barre(ch, Vector3(-0.05, yg, zg), Vector3(0.05, yg, zg), 0.07, "acier_noir", 12)
-	# flasque extérieure : des axes des galets jusqu'à la pince
-	RemonteeKit.poutre(ch, Vector3(0.09, yg, -0.40), Vector3(0.09, yg, 0.40), 0.16, 0.02, "galva", Vector3.RIGHT)
-	RemonteeKit.poutre(ch, Vector3(0.09, yg - 0.05, 0), Vector3(0.30, 0.03, 0), 0.10, 0.03, "galva", Vector3.BACK)
-	for zg in [-0.32, 0.32]:
 		RemonteeKit.barre(ch, Vector3(0.0, yg, zg), Vector3(0.10, yg, zg), 0.025, "galva", 8)
+	# flasque : des axes des galets jusque sous le tracteur, à côté des deux câbles
+	RemonteeKit.boite_en(ch, Vector3(0.025, 0.14, 0.80), Vector3(0.09, yg, 0), "galva")
+	RemonteeKit.boite_en(ch, Vector3(0.025, yg + 0.16, 0.26), Vector3(0.09, (yg - 0.16) * 0.5, 0), "galva")
+	# pince fixe : mâchoires serrées sur le tracteur, sous le milieu des galets
+	RemonteeKit.boite_en(ch, Vector3(0.10, 0.12, 0.30), Vector3(0.035, 0.0, 0), "acier_noir")
+	# attache de la suspente
+	RemonteeKit.barre(ch, Vector3(0.09, -0.08, 0), A108_PIVOT_PULSE, 0.04, "galva", 8)
+
+
+const A108_PIVOT_PULSE: Vector3 = VehiculeRemontee.A108_PIVOT
 
 
 func _peupler() -> void:
@@ -7002,6 +7014,7 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	v.miroir = not sens_droite
 	v.livree = station
 	v.teinte = DonneesStation.table("TEINTES_CABINES").get(String(name), "")
+	v.sans_tige = pulsee()
 	v.pince_a108 = String(name) in DonneesStation.table("LIGNES_A108")
 	_enfant(v)
 	await v.construire_par_tranches(_pause.bind("véhicules : fabrication"))

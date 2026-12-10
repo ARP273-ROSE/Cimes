@@ -106,8 +106,11 @@ func _initialize() -> void:
 		v2.famille = "cabine_omega4"
 		v2.cabine = true
 		v2.teinte = teinte
+		v2.sans_tige = true
 		racine.add_child(v2)
-		LigneRemontee.chariot_pulse.call_deferred(v2)
+		# (la cabine se construit sur plusieurs images : chariot posé ensuite, capture plus tard)
+		create_timer(1.5).timeout.connect(LigneRemontee.chariot_pulse.bind(v2))
+		_attente = 60
 		for dy in [0.0, LigneRemontee.DY_PORTEUR_PULSE]:
 			RemonteeKit.barre(racine, Vector3(0, dy, -12), Vector3(0, dy, 12), 0.025, "acier_noir", 8)
 	elif modele == "edifice":

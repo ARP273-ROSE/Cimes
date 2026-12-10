@@ -6,7 +6,7 @@
   câble s'arrête quand un train est en gare et ralentit au passage des supports. Traversée en **12 min environ**
   (10 m/s, 5 m/s sur les supports, arrêts de 5 s : réglages choisis pour le jeu, plus rapides que la réalité).
 - **Câbles porteurs** : un câble lisse par voie au-dessus du câble tracteur ; chaque cabine y roule par un chariot à
-  deux galets (écart entre les câbles ESTIMÉ).
+  deux galets, la pince fixe serrée sur le tracteur juste sous eux (écart entre les câbles ESTIMÉ).
 - **Support suspendu des Flambeaux** : deux cadres pendus entre le Grand et le Petit Flambeau par des câbles
   d'ancrage, d'après le plan coté (appui à 3 489 m).
 - **Refuge du Requin** : emprise de la carte et hauteurs du relevé laser de l'IGN, trois corps en pierre, toit de
