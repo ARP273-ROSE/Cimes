@@ -65,6 +65,9 @@ def brancher(args_cimes: list[str], moteur: list[str]) -> None:
                 f"--quality={self.qualite_effective()}", f"--jeton={self.jeton}", *propres, *args_cimes]
 
     G._resolve_command = _resolve_command
+    # pas de dossier de pack pour le pont : le pack HD de Cimes passe par --pack-hd ; celui du Simulateur
+    # Perce-Neige (820 Mo, son seul domaine) n'est ni proposé, ni téléchargé (essai du 10/12/2026 : il doublait)
+    G.donnees = property(lambda self: None, lambda self, v: None)
     if sys.platform == "win32":
         # le pont n'embarque qu'une fenêtre titrée « Perce-Neige » : celle du moteur de Cimes s'appelle « Cimes »
         # (essai du 10/12/2026 : vue 3D restée à part)
@@ -112,6 +115,8 @@ def main() -> None:
     # mises à jour : celles de Cimes seulement (le programme embarqué ne se remplace pas lui-même)
     pns.MainWindow._bg_check_update = lambda self: None
     pns.GameWidget._offer_viewer_download = lambda self: None
+    # rapports d'incident : l'accord se donne dans le lanceur de Cimes, pas une seconde fois ici
+    pns._demander_accord_rapports = lambda *a, **k: None
     pns.main()
 
 
