@@ -6579,6 +6579,8 @@ func _cable() -> void:
 		await _pause("câble : cavaliers 3S")
 		_poulies_3s = await m3s.construire(c, poulies_3s, _pause.bind("câble : machinerie 3S"))
 		await _pause("câble : machinerie 3S")
+	elif pulsee():
+		await _porteur_pulse(c)
 	_preparer_charges()
 	await _pause("câble : charges")
 	# (par plages de 300 points, mises bout à bout : le même tube)
@@ -6905,6 +6907,55 @@ func _porteurs(parent: Node3D) -> void:
 			await _pause("câble : porteurs 3S")
 
 
+## Télécabine pulsée bicâble (Panoramic) : un porteur lisse par voie, au-dessus du tracteur, du nez d'une gare à
+## l'autre ; les cabines y roulent par un chariot à deux galets (chariot_pulse). Écart porteur-tracteur ESTIMÉ
+## (aucune cote publiée) ; le porteur prend la flèche du tracteur (même nuanceur, mêmes charges) et reste parallèle.
+const DY_PORTEUR_PULSE: float = 0.55
+const R_PORTEUR_PULSE: float = 0.024
+
+
+func _porteur_pulse(parent: Node3D) -> void:
+	_mat_porteurs = RemonteeKit.materiau_cable_tracteur(48.0)
+	_mat_porteurs.set_shader_parameter("lisse", true)
+	_mat_porteurs.set_shader_parameter("rayon_tube", R_PORTEUR_PULSE)
+	var L: float = longueur_h()
+	var ds: PackedFloat32Array = PackedFloat32Array()
+	var d: float = 0.0
+	while d < L:
+		ds.append(d)
+		var fin: bool = d < 30.0 or d > L - 30.0
+		for p3 in pylones:
+			fin = fin or absf(d - float(p3["d"])) < 6.0
+		d += 0.5 if fin else 4.0
+	ds.append(L)
+	for montee in [true, false]:
+		var x0: float = _x_brin(montee)
+		var pts: PackedVector3Array = PackedVector3Array()
+		pts.resize(ds.size())
+		for i in range(ds.size()):
+			pts[i] = Vector3(x0, y_cable(ds[i], montee) + DY_PORTEUR_PULSE, -ds[i])
+		var tp: Array = RemonteeKit.tube_tableaux(pts, R_PORTEUR_PULSE, 8)
+		tp[Mesh.ARRAY_TEX_UV2] = RemonteeKit.uv2_accrochage(pts, 8, 0, pts.size() - 1)
+		RemonteeKit.tube_de_tableaux(parent, tp, "cable", _mat_porteurs)
+		await _pause("câble : porteurs pulsés")
+
+
+## Chariot d'une cabine pulsée : deux galets sur le porteur, reliés par une flasque à la pince fixe (repère du
+## véhicule : tracteur à l'origine, pince en A108_PIVOT). Dimensions ESTIMÉES.
+static func chariot_pulse(v: VehiculeRemontee) -> void:
+	var ch: Node3D = Node3D.new()
+	ch.name = "ChariotPulse"
+	v.add_child(ch)
+	var yg: float = DY_PORTEUR_PULSE + R_PORTEUR_PULSE + 0.07
+	for zg in [-0.32, 0.32]:
+		RemonteeKit.barre(ch, Vector3(-0.05, yg, zg), Vector3(0.05, yg, zg), 0.07, "acier_noir", 12)
+	# flasque extérieure : des axes des galets jusqu'à la pince
+	RemonteeKit.poutre(ch, Vector3(0.09, yg, -0.40), Vector3(0.09, yg, 0.40), 0.16, 0.02, "galva", Vector3.RIGHT)
+	RemonteeKit.poutre(ch, Vector3(0.09, yg - 0.05, 0), Vector3(0.30, 0.03, 0), 0.10, 0.03, "galva", Vector3.BACK)
+	for zg in [-0.32, 0.32]:
+		RemonteeKit.barre(ch, Vector3(0.0, yg, zg), Vector3(0.10, yg, zg), 0.025, "galva", 8)
+
+
 func _peupler() -> void:
 	if famille == "perche_debrayable":
 		await _peupler_magasin()
@@ -6954,6 +7005,8 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	v.pince_a108 = String(name) in DonneesStation.table("LIGNES_A108")
 	_enfant(v)
 	await v.construire_par_tranches(_pause.bind("véhicules : fabrication"))
+	if pulsee():
+		chariot_pulse(v)
 	v.tirer_charge(hash(String(name)) + _vehicules.size() * 7919)
 	_vehicules.append([v, s])
 	_placer(_vehicules.size() - 1)

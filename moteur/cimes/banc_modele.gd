@@ -1,7 +1,7 @@
 ## Vue d'un modèle seul (rame, édifice), sans la scène du jeu : pour le mettre au point d'après photos, en quelques
 ## secondes par image même sans carte graphique.
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
-##       --modele=rame|edifice|voie|cabine [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
+##       --modele=rame|edifice|voie|cabine|cabine_pulse [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
 ##       [--s=ABSCISSE|rame]   (voie : la ligne N de l'annexe, vue autour de cette abscisse ; --vise est relatif à ce point)
 extends SceneTree
 const Rame: GDScript = preload("res://cimes/trains_rame.gd")
@@ -99,6 +99,17 @@ func _initialize() -> void:
 		v.style_chariot = "rouge" if "--chariot-rouge" in OS.get_cmdline_user_args() else ""
 		racine.add_child(v)
 		v.tourner_caisse.call_deferred(deg_to_rad(tour))
+	elif modele == "cabine_pulse":
+		# cabine d'une télécabine pulsée bicâble (Panoramic) : chariot sur le porteur, pince sur le tracteur
+		sol.position.y = -6.0
+		var v2: VehiculeRemontee = VehiculeRemontee.new()
+		v2.famille = "cabine_omega4"
+		v2.cabine = true
+		v2.teinte = teinte
+		racine.add_child(v2)
+		LigneRemontee.chariot_pulse.call_deferred(v2)
+		for dy in [0.0, LigneRemontee.DY_PORTEUR_PULSE]:
+			RemonteeKit.barre(racine, Vector3(0, dy, -12), Vector3(0, dy, 12), 0.025, "acier_noir", 8)
 	elif modele == "edifice":
 		var Edifices: GDScript = load("res://cimes/edifices_domaine.gd")
 		var ed: Node3D = Edifices.new()

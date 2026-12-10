@@ -3,6 +3,7 @@
 ##       --mode=normal --depart=domaine --heure-jeu=2026-02-15T11:00 [--station=X.cimes] [--cap=DEGRÉS] [--haut=M] [--images=N]
 ##       [--rame=N [--recul=M] --trains-d-un-coup]   la rame N des trains de la station, vue de trois quarts
 ##       [--camera=X,H,Z --vise=X,H,Z]   caméra libre en un point du monde (H : hauteur au-dessus du sol affiché)
+##       [--cabine=LIGNE[:N] --camera=X,0,Z]   le véhicule N (défaut 1) de LIGNE suivi de près ; le skieur attend en X,Z
 extends SceneTree
 
 var _main: Node = null
@@ -22,6 +23,10 @@ var _suite: Array = []         # vues suivantes de la même séance : [caméra, 
 var _n_vue: int = 0
 var _t_image: int = 0          # (--prof : systèmes chronométrés des images de plus de 5 s)
 var _prof: bool = false
+var _cabine: String = ""       # (--cabine=LIGNE[:N])
+var _cabine_n: int = 1
+var _cam_cabine: Camera3D = null
+var _ligne_cabine: Node = null
 var _images: int = 40          # images attendues après l'entrée (rendu logiciel : jusqu'à plusieurs minutes l'image)
 
 
@@ -44,6 +49,11 @@ func _initialize() -> void:
 					_camera = Vector3(float(q3[0]), float(q3[1]), float(q3[2]))
 				else:
 					_vise = Vector3(float(q3[0]), float(q3[1]), float(q3[2]))
+		elif a.begins_with("--cabine="):
+			var qc: PackedStringArray = a.trim_prefix("--cabine=").split(":")
+			_cabine = qc[0]
+			if qc.size() > 1:
+				_cabine_n = int(qc[1])
 		elif a == "--prof":
 			_prof = true
 		elif a.begins_with("--suite="):
@@ -94,6 +104,9 @@ func _tick() -> void:
 		cam.global_position = p + Vector3(_haut * 0.8, _haut, _haut * 0.8)
 		cam.look_at(p)
 		cam.make_current()
+	if _cabine != "":
+		_suivre_cabine()
+		return
 	if _camera.is_finite() and _vise.is_finite():
 		# caméra libre : le skieur est posé derrière elle (le décor se charge autour de lui), capture quand les trains
 		# et les édifices de la station sont posés
@@ -169,3 +182,41 @@ func _voile_pose() -> bool:
 		if (n as CanvasLayer).layer == 120:
 			return true
 	return false
+
+
+## --cabine : caméra à 9 m du véhicule, de trois quarts et un peu au-dessus, recalée à chaque image (il roule) ;
+## le skieur est posé au sol sous elle (le décor se charge autour de lui). Capture _images images après la pose.
+func _suivre_cabine() -> void:
+	# (cherchée une fois : find_child sur tout l'arbre coûtait 2 s par image)
+	if _ligne_cabine == null:
+		_ligne_cabine = get_root().find_child(_cabine, true, false)
+	var l: Node = _ligne_cabine
+	if l == null:
+		return
+	if not ("_vehicules" in l) or (l._vehicules as Array).size() <= _cabine_n:
+		# lignes construites à l'approche du skieur seulement : il attend en --camera=X,_,Z (près de la ligne)
+		if _pose == 0 and _camera.is_finite() and _main.relief != null:
+			_main.skieur.global_position = Vector3(_camera.x, _main.relief.hauteur_sol(_camera.x, _camera.z) + 1.0, _camera.z)
+		return
+	var v: Node3D = l._vehicules[_cabine_n][0]
+	if not v.is_inside_tree():
+		return
+	var p: Vector3 = v.global_position
+	var b: Basis = v.global_basis
+	var cp: Vector3 = p + b.x.normalized() * 7.0 + b.z.normalized() * 5.0 + Vector3(0, 1.5, 0)
+	if _pose == 0:
+		_main.skieur.global_position = Vector3(cp.x, _main.relief.hauteur_sol(cp.x, cp.z) + 1.0, cp.z)
+		_cam_cabine = Camera3D.new()
+		get_root().add_child(_cam_cabine)
+		_cam_cabine.far = 250000.0
+		_pose = 1
+	var tr: Node = _main.get_node_or_null("Trains")
+	var ed: Node = _main.get_node_or_null("Edifices")
+	if _pose == 1 and tr != null and tr.pret and ed != null and ed.pret and not _voile_pose():
+		_pose = _f + _images
+	_cam_cabine.make_current()       # (la caméra du skieur se reprend la main en chemin)
+	_cam_cabine.look_at_from_position(cp, p + Vector3(0, -1.0, 0))
+	if _pose > 1 and _f >= _pose:
+		get_root().get_texture().get_image().save_png(_sortie)
+		print("CAPTURE ", _sortie)
+		quit(0)
