@@ -1,6 +1,20 @@
 # Progression de Cimes
 
-**REPRENDRE ICI (10/12/2026, soir) — 0.2.9 PUBLIÉE (0.2.8 retirée ; Tignes au programme PC, paquet Linux vérifié de bout en bout), voir « Soirée 10/12 » ci-dessous** — ancien repère : version 0.2.5 publiée (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
+**REPRENDRE ICI (10/12/2026, nuit) — 0.2.10 TAGUÉE (Tignes comme les autres, QUITTER partout, Lognan séparé, sortie du moteur gardée), voir « Nuit tardive 10/12 » ci-dessous** — ancien repère : version 0.2.5 publiée (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
+
+**Nuit tardive 10/12** (0.2.10) :
+- **Lognan (Chamonix)** : arrivée de la télécabine et départ du 3S à 31 m sur la carte, bâtiments imbriqués. Nouveaux
+  compléments `gares_decalees` (reculs_amont / avances_aval → tables RECULS_AMONT / AVANCES_AVAL) et `paliers` (table
+  PALIERS), portés par `moteur/gares.json` jusqu'au moteur (`porte.gd`). Écart choisi au calcul Sage
+  (`/mnt/apps_pool/sage/cimes/lognan.sage`) : 18 m chacune (ESTIMÉ, à revoir sur photos), palier 1964,5 m, raccord 25 m.
+  Vu à l'écran (capture banc) : deux gares distinctes. `banc_station --modeles=cabine_3s` : 3S pris, emporté, déposé
+  (459 s, +1272 m). Paquet remis dans la préversion `stations`. Décor HD de Chamonix NON refait (à faire si un chalet
+  générique tombe sur les gares déplacées).
+- **QUITTER** : station Cimes lancée seule → bouton QUITTER (code 0, le lanceur réaffiche la fiche), gardé sans
+  funiculaire ; `cimes/banc_quitter.gd` (OK). À Tignes, QUITTER est dans la barre du pupitre (lancer.py).
+- **Crash Chamonix** : pas encore la cause. 0.2.10 apporte `moteur.log` + fin jointe au rapport + piles de scripts.
+  Rapports Cimes : vérifier que l'accord est donné (sinon ils restent dans `_rapports`). Prochain retour = lire le log.
+- Tests 146 OK, empreinte moteur identique (68 groupes, 69 230 maillages).
 
 **Soirée 10/12** :
 - **Crash de Chamonix (0.2.8, PC Windows)** : 2 plantages sur 2 chez l'utilisateur, ~75 s après le lancement, juste après « [Perf] remontées : détail 2/2 » (avant le noyau C++ et le décor). Exception 0xC0000005 à cimes_3d.exe+0x4a6c41b = recherche dans une HashMap à clé StringName (classe ClassDB) avec une clé illisible (deux flottants à la place d'un pointeur : objet libéré dont la mémoire est réutilisée), appelée depuis le traitement d'une entrée souris/clavier (Viewport::push_input → Control → appel Variant → ClassDB::get_property). Rapports de plantage dans `build/captures_pc/crash_0208*.dmp` (hors git). **Non reproduit** en 6 essais sur le PC (banc 4.6.2 débogage, modèle debug 4.6.3, modèle release 4.6.3 fenêtré et plein écran, exe installé, chemin du lanceur reproduit) ni sur le NAS (`cimes/banc_entrees.gd` : souris/clavier au hasard, `--detail=2`, pack HD niveau 2). Pistes : action de l'utilisateur pendant l'écran de chargement, ou premier lancement après la mise à jour (caches vides). Bitdefender (bdhkm64.dll) injecté dans le jeu — écarté comme seule cause (plantage reproductible chez l'utilisateur).
