@@ -1,5 +1,21 @@
 # Journal de Cimes
 
+## 0.2.8 — Panoramic d'après l'enquête, Aiguille du Midi, refuge du Plan de l'Aiguille (10/12/2026)
+
+- **Décors haute définition** : quand un décor déjà installé est remis en ligne, le lanceur le signale à l'ouverture
+  et propose « Mettre à jour » (il fallait le supprimer et le réinstaller à la main).
+- **Panoramic Mont-Blanc** : le câble tracteur, moins tendu, pend entre deux trains sous le porteur (flèches publiées
+  par le rapport d'enquête BEA-TT 2016-007 : ≈ 36 m pour le tracteur, ≈ 19 m pour le porteur, trains à 825 m).
+  Cabines Omega III de 4 places refaites d'après photo : robe sombre, bande rouge en bas, bras droit, deux galets
+  noirs sur le porteur. Piques propres à la ligne pendant les arrêts du train (1961, 2016, 2018).
+- **Téléphérique de l'Aiguille du Midi** : le câble tracteur, unique et peu tendu, pend en chaînette loin sous le
+  porteur (jusqu'à ~150 m) ; portique à rouleaux sur la grande portée du 1er tronçon. Tensions ESTIMÉES (aucune
+  publiée) : les plus faibles qui le gardent hors du sol (`outils/calculs/tracteur_libre.sage`).
+- **Refuge du Plan de l'Aiguille** : crépi gris, volets rouges, aile en bois sur soubassement de pierre, terrasse et
+  parasols (volumes et détails ESTIMÉS d'après photos).
+- **Gare Skyway de Pointe Helbronner** (emprise de la carte, hauteurs ESTIMÉES).
+- Nouveaux réglages de station : `tracteur`, `fleche_tracteur`, `piques`, livrée `/bas` (`docs/NOUVELLE_STATION.md`).
+
 ## 0.2.7 — correction de la mise à jour automatique (10/12/2026)
 
 - **Lanceur** : cliquer sur « Installer » (ou « Plus tard ») dans la boîte « mise à jour disponible » fermait le
