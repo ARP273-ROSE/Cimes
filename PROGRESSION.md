@@ -1,6 +1,6 @@
 # Progression de Cimes
 
-**REPRENDRE ICI (09/12/2026, soir) — version 0.2.5 publiée** (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
+**REPRENDRE ICI (10/12/2026, après-midi) — 0.2.7 publiée, suite non publiée ci-dessous** — ancien repère : version 0.2.5 publiée (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
 
 0.2.5 : Mont-Blanc Express (arrêts, tunnels, ponts, viaduc Sainte-Marie à arches), gare SNCF de Chamonix Mont-Blanc
 (`outils/complements/batisseurs/chamonix_mont_blanc.py`, drapeau `gares_modelisees` → arrêt `batiment: false`),
@@ -24,8 +24,20 @@ un coude de 7 à 10° que le moteur (lignes droites) ne sait pas tracer — ne r
 Après 0.2.7 (non publié) : gare Skyway d'Helbronner (`batisseurs/helbronner.py`, emprise OSM 707019757, hauteurs ESTIMÉES,
 posée sur le relief du jeu au pas de 25 m), paquet `build/essai15`. Captures rapides : un poste Windows de test lance
 `banc_capture.gd` sur une copie du dépôt (images dans `build/captures_pc/`).
-Reste : ligne à coude dans le moteur (Gros Rognon), autres gares de la ligne (génériques),
-passerelle et terrasses de l'Aiguille plus fines, empreinte de Tignes à refaire.
+Aussi après 0.2.7 (10/12 après-midi, non publié, paquet `build/essai19`, envoyé à aucune release) :
+- lanceur : un décor HD remis en ligne est proposé à la mise à jour (`packs.a_jour` : fiche `<id>.version`, sinon date
+  de pose contre date de mise en ligne) ; vérifié sur le poste de test sur les vraies données ;
+- Panoramic d'après le rapport BEA-TT 2016-007 : tracteur qui pend entre les pinces (`fleche_tracteur` [825, 36, 19]),
+  piques propres à la ligne (complément `piques`, évènement `PULSE` au train arrêté en ligne ; histoire 1961, 2016, 2018),
+  cabine Omega III 4 places (livrée `/bas`, bras droit, deux galets de 0,3 m) d'après photographies ;
+- refuge du Plan de l'Aiguille (`batisseurs/refuge_plan_aiguille.py`, OSM + BD TOPO + LiDAR) ;
+- `stations/vallee-de-chamonix.cimes` mis en ligne (préversion `stations`) avec Helbronner (essai16) ; le paquet
+  `essai19` (refuge, piques, livrée) n'y est pas encore : à envoyer avec la prochaine version (il demande le moteur à jour).
+Empreinte du moteur : identique sans et avec Tignes (refaite, 41 s sur le NAS).
+Reste : ligne à coude dans le moteur (Gros Rognon : gare technique sur le seul rocher émergé, contrepoids des
+porteurs ; plan de l'agent d'exploration : bâtir droit puis plier le rendu au-delà de d0 — nœud `Pli` pour les objets
+rigides, tableaux de points des câbles coupés à d0, véhicules pliés à la pose, `local_droit`/`monde_axe` pour les autres
+scripts), autres gares de la ligne (génériques), passerelle et terrasses de l'Aiguille plus fines.
 
 Ancien point de reprise — version 0.2.4 publiée (étiquette `v0.2.4` ; 0.2.3 = commit a140206).
 
