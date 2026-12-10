@@ -1,0 +1,76 @@
+## Banc des entrées : le jeu se lance comme depuis le lanceur, puis reçoit `--duree` s (90 par défaut) de souris et de
+## clavier au hasard (glisser, molette, clics, quelques touches de jeu). En version de débogage, toute erreur de script
+## (objet libéré, etc.) s'affiche ; en version exportée la même faute peut planter le jeu.
+##   godot --headless --path moteur -s cimes/banc_entrees.gd -- --station=X.cimes --depart=domaine --duree=90
+extends SceneTree
+
+var _main: Node = null
+var _f: int = 0
+var _t0: int = -1
+var _duree: int = 90
+var _graine: int = 1
+var _n: int = 0
+const TOUCHES: Array = [KEY_M, KEY_M, KEY_G, KEY_H, KEY_C, KEY_E, KEY_TAB, KEY_F10, KEY_W, KEY_A, KEY_S, KEY_D, KEY_SPACE,
+	KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--duree="):
+			_duree = int(a.trim_prefix("--duree="))
+		elif a.begins_with("--graine="):
+			_graine = int(a.trim_prefix("--graine="))
+	seed(_graine)
+	_main = load("res://scenes/main.tscn").instantiate()
+	get_root().add_child(_main)
+	process_frame.connect(_tick)
+
+
+func _tick() -> void:
+	_f += 1
+	var relief = _main.get("relief")
+	if relief == null or not relief.pret:
+		return
+	if _t0 < 0:
+		_t0 = Time.get_ticks_msec()
+		print("BANC_ENTREES début (image %d)" % _f)
+	var t: float = (Time.get_ticks_msec() - _t0) / 1000.0
+	if t > _duree:
+		print("BANC_ENTREES fin : %d évènements" % _n)
+		quit(0)
+		return
+	for _k in range(3):
+		_evenement()
+
+
+func _evenement() -> void:
+	var taille: Vector2 = Vector2(get_root().size)
+	if taille.x < 2.0:
+		taille = Vector2(1920, 1080)
+	var pos: Vector2 = Vector2(randf() * taille.x, randf() * taille.y)
+	var r: float = randf()
+	_n += 1
+	if r < 0.55:
+		var ev := InputEventMouseMotion.new()
+		ev.position = pos
+		ev.relative = Vector2(randf_range(-40, 40), randf_range(-40, 40))
+		ev.button_mask = [0, MOUSE_BUTTON_MASK_LEFT, MOUSE_BUTTON_MASK_RIGHT][randi() % 3]
+		Input.parse_input_event(ev)
+	elif r < 0.75:
+		var b := InputEventMouseButton.new()
+		b.position = pos
+		b.button_index = [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN][randi() % 4]
+		b.pressed = true
+		Input.parse_input_event(b)
+		var b2: InputEventMouseButton = b.duplicate()
+		b2.pressed = false
+		Input.parse_input_event(b2)
+	elif r < 0.80:
+		var k := InputEventKey.new()
+		k.keycode = TOUCHES[randi() % TOUCHES.size()]
+		k.physical_keycode = k.keycode
+		k.pressed = true
+		Input.parse_input_event(k)
+		var k2: InputEventKey = k.duplicate()
+		k2.pressed = false
+		Input.parse_input_event(k2)
