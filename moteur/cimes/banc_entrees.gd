@@ -10,6 +10,7 @@ var _t0: int = -1
 var _duree: int = 90
 var _graine: int = 1
 var _n: int = 0
+var _detail: int = -1          # --detail=N : niveau de détail des remontées forcé (le PC passe à 2 dans les saccades)
 const TOUCHES: Array = [KEY_M, KEY_M, KEY_G, KEY_H, KEY_C, KEY_E, KEY_TAB, KEY_F10, KEY_W, KEY_A, KEY_S, KEY_D, KEY_SPACE,
 	KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]
 
@@ -18,6 +19,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--duree="):
 			_duree = int(a.trim_prefix("--duree="))
+		elif a.begins_with("--detail="):
+			_detail = int(a.trim_prefix("--detail="))
 		elif a.begins_with("--graine="):
 			_graine = int(a.trim_prefix("--graine="))
 	seed(_graine)
@@ -35,6 +38,13 @@ func _tick() -> void:
 		_t0 = Time.get_ticks_msec()
 		print("BANC_ENTREES début (image %d)" % _f)
 	var t: float = (Time.get_ticks_msec() - _t0) / 1000.0
+	var rm = _main.get("remontees")
+	if _detail >= 0 and rm != null:
+		# en alternance avec le niveau 0 toutes les 7 s : chaque changement repasse toutes les lignes
+		var cible: int = _detail if int(t / 7.0) % 2 == 0 else 0
+		if int(rm.niveau_detail) != cible:
+			rm.set_niveau_detail(cible)
+			print("BANC_ENTREES détail %d à %.0f s" % [cible, t])
 	if t > _duree:
 		print("BANC_ENTREES fin : %d évènements" % _n)
 		quit(0)
