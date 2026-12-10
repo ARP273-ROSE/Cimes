@@ -25,7 +25,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "cimes-coeur"
-version = "0.2.8"
+version = "0.2.9"
 dependencies = [
  "ed25519-dalek",
  "libm",
@@ -37,7 +37,7 @@ dependencies = [
 
 [[package]]
 name = "cimes-godot"
-version = "0.2.8"
+version = "0.2.9"
 dependencies = [
  "cimes-coeur",
  "godot",
@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "cimes-outils"
-version = "0.2.8"
+version = "0.2.9"
 dependencies = [
  "cimes-coeur",
  "ed25519-dalek",

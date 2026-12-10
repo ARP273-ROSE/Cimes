@@ -1,5 +1,15 @@
 # Journal de Cimes
 
+## 0.2.9 — Tignes au programme PC, coude du Panoramic (10/12/2026)
+
+- **Tignes – Val d'Isère joue au programme PC** : le lanceur ouvre la fenêtre du Simulateur Perce-Neige (pupitre du
+  funiculaire, boutons, mise en page, physique dans son propre processus) ; elle pilote la vue 3D de Cimes, embarquée
+  dans la fenêtre, avec toute la station et son décor haute définition. Programme inclus dans l'installation (version
+  1.89.0), données à part de celles du Simulateur installé, aucune mise à jour de son côté.
+- **Panoramic Mont-Blanc** : coude du Gros Rognon — le pylône de déviation est à sa place (174 m hors de la droite des
+  gares, OpenStreetMap) et tourné sur la bissectrice ; le câble y fait un coude de 8,9°, les cabines suivent leur voie.
+- Écran de chargement : levé dès que le relief est prêt quand le programme PC pilote la vue (il attendait un skieur).
+
 ## 0.2.8 — Panoramic d'après l'enquête, Aiguille du Midi, refuge du Plan de l'Aiguille (10/12/2026)
 
 - **Décors haute définition** : quand un décor déjà installé est remis en ligne, le lanceur le signale à l'ouverture
