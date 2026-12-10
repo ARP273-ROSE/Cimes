@@ -30,6 +30,8 @@ permissions:
 
 env:
   GODOT_VERSION: "4.6.3-stable"
+  # programme PC des stations à funiculaire (pupitre du Simulateur Perce-Neige), version figée
+  PERCE_NEIGE_VERSION: "v1.89.0"
 
 jobs:
   liaison:
@@ -232,6 +234,13 @@ jobs:
             echo "station jointe : $(basename "$s")"
           done
           du -sh sortie/*
+      - name: Programme PC (pupitre du Simulateur Perce-Neige)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sh outils/vendre_programme_pc.sh "$PERCE_NEIGE_VERSION" sortie/commun/programme_pc
+          test -s sortie/commun/programme_pc/perce_neige/perce_neige_sim.py
+          python3 -c "import ast; ast.parse(open('sortie/commun/programme_pc/perce_neige/perce_neige_sim.py',encoding='utf-8').read())"
       # Le jeu exporté ouvre la station de démonstration : bibliothèques chargées, porte passée.
       - name: Essai du jeu exporté (Linux)
         shell: bash

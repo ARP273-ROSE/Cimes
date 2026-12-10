@@ -15,7 +15,8 @@
     "interface_kit.py"
   ],
   "paquets": [
-    "cimes_lanceur"
+    "cimes_lanceur",
+    "programme_pc"
   ],
   "assets": [
     "VERSION",
@@ -135,6 +136,13 @@
       "vers": "stations",
       "motifs": [
         "*.cimes"
+      ]
+    },
+    {
+      "de": "binaires/commun",
+      "vers": ".",
+      "motifs": [
+        "programme_pc/perce_neige/**/*"
       ]
     }
   ],

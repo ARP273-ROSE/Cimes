@@ -166,10 +166,32 @@ def commande_moteur(station: Path, langue: str, developpement: bool = False,
     if moteur is None:
         return None
     # plein écran d'entrée, comme un jeu (F11 pour revenir en fenêtre)
-    arguments = ["--fullscreen", "--", f"--station={Path(station).resolve()}", f"--langue={langue}", "--depart=domaine"]
+    arguments = [f"--station={Path(station).resolve()}", f"--langue={langue}", "--depart=domaine"]
     if developpement:
         arguments.append("--dev")
     if packs is not None and Path(packs).is_dir():
         # décors haute définition : le moteur y cherche le dossier au nom de la station
         arguments.append(f"--pack-hd={Path(packs).resolve()}")
-    return [*moteur, *arguments]
+    programme = programme_pc(station)
+    if programme is not None:
+        # station à funiculaire : le programme PC (pupitre, boutons, physique à part) pilote le moteur
+        os.environ["CIMES_PP_MOTEUR"] = json.dumps(moteur)
+        return [*programme, *arguments]
+    return [*moteur, "--fullscreen", "--", *arguments]
+
+
+## Stations conduites depuis le programme PC du Simulateur Perce-Neige (pupitre du funiculaire).
+STATIONS_PROGRAMME_PC = frozenset({"tignes-val-disere"})
+
+
+def programme_pc(station: Path) -> list[str] | None:
+    """Commande du programme PC pour cette station, None si elle se joue dans le moteur seul.
+
+    CIMES_PROGRAMME_PC=0 le coupe (moteur seul, comme sur la page web)."""
+    if os.environ.get("CIMES_PROGRAMME_PC") == "0" or Path(station).stem not in STATIONS_PROGRAMME_PC:
+        return None
+    lanceur = RACINE / "programme_pc" / "lancer.py"
+    sources = Path(os.environ.get("CIMES_PP_SOURCES") or RACINE / "programme_pc" / "perce_neige")
+    if not (lanceur.is_file() and (sources / "perce_neige_sim.py").is_file()):
+        return None
+    return [sys.executable, str(lanceur)]
