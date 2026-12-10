@@ -158,7 +158,8 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   passerelle, puis écrit `edifices`, `matieres` et `lignes` dans le complément.
 - `cabines` → annexe `RELEVE/moteur/livrees.json` : par clé de ligne, la livrée des cabines d'un téléphérique,
   `#caisse#liseré#toit#cadre` en hexadécimal (les trois dernières facultatives), suivie de `/ronde` pour une cabine ronde
-  qui fait un tour sur elle-même entre les deux quais. `/trapeze` : caisse à bouts inclinés, arêtes au liseré. Une clé absente du relevé est refusée.
+  qui fait un tour sur elle-même entre les deux quais. `/trapeze` : caisse à bouts inclinés, arêtes au liseré. `/bas` : liseré en bas de caisse (le haut prend la couleur du
+  toit). Une clé absente du relevé est refusée.
 - `cables` → par clé de ligne, `{"porteurs": 1, "cavaliers": false}` pour un téléphérique à un seul porteur par voie
   et sans cavaliers (par défaut : deux porteurs, des cavaliers). Aussi : `voie` (écart des deux voies, m),
   `chariot` (`"rouge"` ou `"gris"`), `pylones` (`"sombres"` : treillis peint foncé) et `fut_pylone`
@@ -169,7 +170,12 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   famille du relevé — petites cabines à pince fixe en trains de `groupe` (écart `ecart` m) répartis sur la boucle ; le
   câble s'arrête `arret` s quand un train est en gare et roule à `lent` m/s quand une cabine passe sur un pylône.
   Un porteur lisse par voie passe 0,55 m au-dessus du tracteur (ESTIMÉ) ; chaque cabine y roule par un chariot à deux galets,
-  pince fixe serrée sur le tracteur juste sous eux. Banc : `moteur/cimes/banc_pulse.gd` ; chariot seul : `banc_modele.gd --modele=cabine_pulse`.
+  pince fixe serrée sur le tracteur juste sous eux, bras droit jusqu'au toit, caisse réduite à 4 places.
+  `fleche_tracteur` (`[écart des trains, flèche du tracteur, flèche du porteur]`, m, publiés) : le tracteur, moins tendu,
+  pend entre deux pinces de 8·(f_t − f_p)/écart² en plus (Panoramic : `[825, 36, 19]`, rapport BEA-TT 2016-007).
+  `piques` (`{"PULSE": [[fr, en], …], "ARRET": …, "RESTE": …, "ARRIVEE": …, "ARRIVEE_BAS": …}`) : piques propres à la ligne,
+  tirées six fois sur dix avec les communes ; `PULSE` sort quand le train du joueur s'arrête en ligne (marche pulsée).
+  Banc : `moteur/cimes/banc_pulse.gd` ; chariot seul : `banc_modele.gd --modele=cabine_pulse`.
   `pylones_batis` (`[0, …]`, rangs des pylônes) : supports dessinés par un édifice, le pylône générique ne se voit pas ;
   `alt_cables` (`[[rang, altitude], …]`) : altitude publiée du câble au pylône (prime sur la hauteur estimée).
   Rangé dans la même annexe que les livrées.

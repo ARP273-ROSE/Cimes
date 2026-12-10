@@ -43,13 +43,13 @@ def test_moteur_controle_les_livrees(tmp_path):
     annexe.write_text(json.dumps({"cabines": {
         "trois": "#CC1A1F#ededf0#404247", "une": "#101112", "sans_diese": "cc1a1f", "court": "#abc", "quatre": "#111111#222222#333333#444444", "cinq": "#111111#222222#333333#444444#555555",
         "lettres": "#gggggg", "nombre": 12, "injection": "#cc1a1f|noire",
-        "ronde": "#d9dbde#2b2d31/ronde", "trapeze": "#1b1c20#c8181c/trapeze", "forme_inconnue": "#d9dbde/carree", "ronde_seule": "/ronde"}}), encoding="utf-8")
+        "ronde": "#d9dbde#2b2d31/ronde", "trapeze": "#1b1c20#c8181c/trapeze", "bas": "#26272b#b8161a#26272b/bas", "forme_inconnue": "#d9dbde/carree", "ronde_seule": "/ronde"}}), encoding="utf-8")
     fait = subprocess.run([GODOT, "--headless", "--path", str(MOTEUR), "-s", "res://cimes/essai_livrees.gd", "--", f"--annexe={annexe}"],
                           capture_output=True, text=True, timeout=300)
     lignes = [l for l in fait.stdout.splitlines() if l.startswith("CIMES_ESSAI_LIVREES ")]
     assert lignes, fait.stdout[-2000:] + fait.stderr[-2000:]
     lu = json.loads(lignes[-1][len("CIMES_ESSAI_LIVREES "):])
-    assert set(lu) == {"trois", "une", "ronde", "quatre", "trapeze"}
+    assert set(lu) == {"trois", "une", "ronde", "quatre", "trapeze", "bas"}
     assert (lu["ronde"]["teinte"], lu["ronde"]["caisse"], lu["ronde"]["lisere"], lu["ronde"]["toit"]) == ("#d9dbde#2b2d31/ronde", "d9dbde", "2b2d31", "")
     assert (lu["trois"]["caisse"], lu["trois"]["lisere"], lu["trois"]["toit"], lu["trois"]["vitre"]) == ("cc1a1f", "ededf0", "404247", "")
     assert (lu["une"]["caisse"], lu["une"]["lisere"], lu["une"]["toit"]) == ("101112", "", "")

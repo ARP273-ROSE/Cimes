@@ -337,7 +337,8 @@ func _regler_tph(cle: String, profil: Array, pylones: Array, places: int) -> Dic
 
 ## Livrées des cabines d'une station (annexe `livrees.json`, écrite par outils/completer_station.py d'après photos) :
 ## {"cabines": {clé de ligne: "#caisse#liseré#toit"}}, couleurs en hexadécimal, les deux dernières facultatives ;
-## suivies de « /ronde » pour une cabine ronde qui tourne sur elle-même pendant le trajet.
+## suivies de « /ronde » pour une cabine ronde qui tourne sur elle-même pendant le trajet, de « /bas » pour un liseré
+## en bas de caisse au lieu du haut.
 ## Rend la table des teintes ; une entrée mal formée est écartée.
 static func _livrees(brut: PackedByteArray) -> Dictionary:
 	var out: Dictionary = {}
@@ -346,7 +347,7 @@ static func _livrees(brut: PackedByteArray) -> Dictionary:
 	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
 	if not (lu is Dictionary and (lu as Dictionary).get("cabines") is Dictionary):
 		return out
-	var forme: RegEx = RegEx.create_from_string("^#[0-9a-fA-F]{6}(#[0-9a-fA-F]{6}){0,3}(/ronde|/trapeze)?$")
+	var forme: RegEx = RegEx.create_from_string("^#[0-9a-fA-F]{6}(#[0-9a-fA-F]{6}){0,3}(/ronde|/trapeze|/bas)?$")
 	for cle in (lu["cabines"] as Dictionary):
 		var v: Variant = lu["cabines"][cle]
 		if out.size() < 256 and cle is String and (cle as String).length() <= 80 and v is String and forme.search(v) != null:

@@ -1873,22 +1873,31 @@ func _cabine() -> void:
 	# suspente (plans CWA de l'Omega V, Wikimedia Commons) : de la pince elle
 	# descend à l'extérieur, se cintre vers l'intérieur et finit en poutre
 	# horizontale posée sur le toit par deux pieds
-	var arc: PackedVector3Array = PackedVector3Array()
-	var p0: Vector3 = A108_PIVOT
-	var p1: Vector3 = Vector3(0.66, -0.10, 0)
-	var p2: Vector3 = Vector3(0.70, -hs + 0.05, 0)
-	var p3: Vector3 = Vector3(0.22, -hs + 0.10, 0)
-	for k in range(17):
-		var t: float = float(k) / 16.0
-		var u: float = 1.0 - t
-		arc.append(p0 * u * u * u + p1 * 3.0 * u * u * t + p2 * 3.0 * u * t * t + p3 * t * t * t)
-	RemonteeKit.tube(self, arc, 0.058, sus_m, 12)
+	if sans_tige:
+		# pince fixe du pulsé (Panoramic, photos) : bras droit qui part de la pince sous les galets, s'écarte du câble
+		# puis revient en oblique au milieu du toit — pas de col de cygne (ESTIMÉ : coudes, section)
+		RemonteeKit.tube(self, PackedVector3Array([Vector3(0.09, -0.10, 0), Vector3(0.12, -0.35, 0), Vector3(0.42, -0.75, 0),
+			Vector3(0.10, -hs + 0.10, 0)]), 0.05, "acier_noir", 10)
+		RemonteeKit.barre(self, Vector3(0.12, -0.38, 0), Vector3(0.40, -0.72, 0), 0.03, "acier_noir", 8)
+	else:
+		var arc: PackedVector3Array = PackedVector3Array()
+		var p0: Vector3 = A108_PIVOT
+		var p1: Vector3 = Vector3(0.66, -0.10, 0)
+		var p2: Vector3 = Vector3(0.70, -hs + 0.05, 0)
+		var p3: Vector3 = Vector3(0.22, -hs + 0.10, 0)
+		for k in range(17):
+			var t: float = float(k) / 16.0
+			var u: float = 1.0 - t
+			arc.append(p0 * u * u * u + p1 * 3.0 * u * u * t + p2 * 3.0 * u * t * t + p3 * t * t * t)
+		RemonteeKit.tube(self, arc, 0.058, sus_m, 12)
 	RemonteeKit.poutre(self, Vector3(0.26, -hs + 0.10, 0), Vector3(-0.42, -hs + 0.12, 0), 0.12, 0.07, sus_m)
 	for xp in [-0.30, 0.14]:
 		RemonteeKit.boite_en(self, Vector3(0.07, 0.20, 0.10), Vector3(xp, -hs + 0.0, 0), sus_m)
 	var cab: Node3D = Node3D.new()
 	cab.name = "Caisse"
 	cab.position = Vector3(0, -hs - 0.10, 0)
+	if sans_tige:
+		cab.scale = Vector3(0.78, 1.0, 0.82)        # Omega III de 4 places (photos) : plancher et quai inchangés
 	add_child(cab)
 	var H: float = _CAB_H
 	var mailles: Dictionary = _maillage_cabine(famille, teinte)
@@ -2762,6 +2771,7 @@ static var _cache_cabines: Dictionary = {}
 
 ## Cabine ronde d'un va-et-vient (livrée suivie de « /ronde ») : caisse presque circulaire au diamètre de la voie des
 ## quais (3,04 m), deux portes face à face, qui fait un tour sur elle-même pendant le trajet (tourner_caisse).
+const SUFFIXE_BAS: String = "/bas"
 const SUFFIXE_RONDE: String = "/ronde"
 const R_RONDE: float = 1.52
 const PLAT_RONDE: float = 0.45               # demi-largeur du pan droit qui porte une porte
@@ -2871,6 +2881,13 @@ static func _maillage_cabine(fam: String, teinte_: String = "") -> Dictionary:
 				[0.26, 1.52, "vitre"], [2.02, 1.52, "cadre"], [2.08, 1.51, "caisse"], [2.30, 1.40, "caisse"],
 				[2.48, 1.20, "caisse"], [2.62, 0.92, "caisse"], [2.70, 0.60, ""]]:
 			prof.append([-float(c[0]), c[1], c[1], 0.0, c[2]])
+	if teinte_.ends_with(SUFFIXE_BAS) and not fam.begins_with("cabine_tph") and fam != "cabine_3s":
+		# liseré en bas de caisse (« /bas » ; Omega III du Panoramic, photos) : le haut prend la couleur du toit
+		for r in prof:
+			if String(r[4]) == "liseré":
+				r[4] = "toit"
+			elif String(r[4]) == "caisse" and -float(r[0]) >= 1.80 and -float(r[0]) < 2.10:
+				r[4] = "liseré"
 	var trapeze: bool = fam == "cabine_tph" and est_trapeze(teinte_)
 	if trapeze:
 		prof = []

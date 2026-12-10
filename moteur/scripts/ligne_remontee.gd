@@ -6952,17 +6952,17 @@ static func chariot_pulse(v: VehiculeRemontee) -> void:
 	var ch: Node3D = Node3D.new()
 	ch.name = "ChariotPulse"
 	v.add_child(ch)
-	var yg: float = DY_PORTEUR_PULSE + R_PORTEUR_PULSE + 0.07
-	for zg in [-0.32, 0.32]:
-		RemonteeKit.barre(ch, Vector3(-0.05, yg, zg), Vector3(0.05, yg, zg), 0.07, "acier_noir", 12)
-		RemonteeKit.barre(ch, Vector3(0.0, yg, zg), Vector3(0.10, yg, zg), 0.025, "galva", 8)
+	# deux galets noirs bien visibles au-dessus du porteur, l'un derrière l'autre (photos : Ø ≈ 0,3 m, ESTIMÉ)
+	var rg: float = 0.15
+	var yg: float = DY_PORTEUR_PULSE + R_PORTEUR_PULSE + rg
+	for zg in [-0.21, 0.21]:
+		RemonteeKit.barre(ch, Vector3(-0.045, yg, zg), Vector3(0.045, yg, zg), rg, "acier_noir", 16)
+		RemonteeKit.barre(ch, Vector3(0.0, yg, zg), Vector3(0.10, yg, zg), 0.03, "galva", 8)
 	# flasque : des axes des galets jusque sous le tracteur, à côté des deux câbles
-	RemonteeKit.boite_en(ch, Vector3(0.025, 0.14, 0.80), Vector3(0.09, yg, 0), "galva")
-	RemonteeKit.boite_en(ch, Vector3(0.025, yg + 0.16, 0.26), Vector3(0.09, (yg - 0.16) * 0.5, 0), "galva")
+	RemonteeKit.boite_en(ch, Vector3(0.025, 0.12, 0.56), Vector3(0.09, yg, 0), "acier_noir")
+	RemonteeKit.boite_en(ch, Vector3(0.03, yg + 0.12, 0.14), Vector3(0.09, (yg - 0.12) * 0.5, 0), "acier_noir")
 	# pince fixe : mâchoires serrées sur le tracteur, sous le milieu des galets
 	RemonteeKit.boite_en(ch, Vector3(0.10, 0.12, 0.30), Vector3(0.035, 0.0, 0), "acier_noir")
-	# attache de la suspente
-	RemonteeKit.barre(ch, Vector3(0.09, -0.08, 0), A108_PIVOT_PULSE, 0.04, "galva", 8)
 
 
 const A108_PIVOT_PULSE: Vector3 = VehiculeRemontee.A108_PIVOT
