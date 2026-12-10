@@ -251,6 +251,11 @@ func _suivre_cabine() -> void:
 	var b: Basis = v.global_basis
 	var cp: Vector3 = p + b.x.normalized() * 7.0 + b.z.normalized() * 5.0 + Vector3(0, 1.5, 0)
 	if _pose == 0:
+		# (ce qu'on photographie : pc27b du 10/12 montrait une cabine claire là où la ligne porte une livrée sombre)
+		var cs: Node = v.find_child("Caisse", true, false)
+		print("CABINE suivie : %s, ligne %s (%s), famille %s, teinte « %s », sans_tige %s, caisse %s, %d m de haut" % [
+			v.get_path(), l.name, l.get_class(), str(v.get("famille")), str(v.get("teinte")), str(v.get("sans_tige")),
+			str((cs as Node3D).scale) if cs is Node3D else "absente", int(p.y)])
 		_main.skieur.global_position = Vector3(cp.x, _main.relief.hauteur_sol(cp.x, cp.z) + 1.0, cp.z)
 		_cam_cabine = Camera3D.new()
 		get_root().add_child(_cam_cabine)
