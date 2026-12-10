@@ -88,6 +88,12 @@ func _tick() -> void:
 			var d: float = float(p["d"])
 			var q: Vector3 = (_lg as Node3D).global_transform * Vector3(0.0, float(_lg.call("y_cable", d)), -d)
 			print("  pylône à %.0f m : câble en %s (monde), sol de la ligne %.1f" % [d, str(q), float(_lg.call("terrain", d))])
+		var k: float = float(_lg.call("reglage", "k_tracteur", 0.0))
+		var pq: Dictionary = _lg.call("reglage", "piques", {})
+		print("  tracteur : k = %.6f /m (surplus de flèche à mi-écart de 825 m : %.1f m) ; piques : %s" % [k, k * 412.5 * 412.5 * 0.5,
+			str(pq.keys().map(func(e): return "%s×%d" % [e, (pq[e] as Array).size()]))])
+		if not pq.is_empty():
+			print("  pique PULSE tirée : " + str(PiquesRemontees.pique_paire("PULSE", _lg)[0]))
 	var v: float = float(_lg.get("vitesse_reelle"))
 	_vmax = maxf(_vmax, v)
 	if v <= 0.0 and _v_prec > 0.0:

@@ -2035,6 +2035,8 @@ func _asseoir_cabine(lg: LigneRemontee, i: int, k: int, zn: String, avant: bool)
 	v.porte_skis(skis)
 	a_bord = [lg, i, k, zn == "gare_aval", avant]
 	_bord_cle = ""                     # (à sa place, pas au bout de la cabine du trajet d'avant)
+	_n_pulse = 0
+	_pulse_pique = false
 	skieur.support = null
 	skieur.embarque = true
 	if not lg.vaetvient():
@@ -2653,6 +2655,8 @@ func lacher_perche() -> void:
 ## Pas fait à bord d'une grande cabine, depuis la place (repère du véhicule), et le véhicule où il vaut.
 var _bord_off: Vector3 = Vector3.ZERO
 var _bord_cle: String = ""
+var _pulse_pique: bool = false     # pique déjà tirée pour cet arrêt du train pulsé
+var _n_pulse: int = 0              # arrêts pulsés vécus à bord (la première pique sort à coup sûr)
 
 
 func _suivre_siege() -> void:
@@ -2673,6 +2677,15 @@ func _suivre_siege() -> void:
 				_arret_guet = false
 				_piquer("ARRET", lg0)
 		_etat_bord = lg0.etat
+		# train pulsé à l'arrêt en ligne (marche normale : un autre train est en gare) — piques propres à la ligne
+		if lg0.pulsee() and lg0.etat == "marche" and lg0._pulse_attente > 0.0 and lg0.zone_vehicule(a_bord[1]) == "ligne":
+			if not _pulse_pique:
+				_pulse_pique = true
+				_n_pulse += 1
+				if _n_pulse == 1 or randf() < 0.5:
+					_piquer("PULSE", lg0)
+		elif _pulse_pique and lg0._pulse_attente <= 0.0:
+			_pulse_pique = false
 		if _evacuer_skieur(lg0):
 			return
 	if a_bord.size() > 5:

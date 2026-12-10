@@ -97,6 +97,15 @@ uniform float w_ref_m = 0.0;
 uniform float w_ref_d = 0.0;
 uniform float w_d = 0.0;
 
+// téléphérique pulsé (Panoramic) : le tracteur, bien moins tendu que le porteur, pend entre deux pinces (ou une pince et
+// un appui) d'une flèche de plus k_tracteur·(d−x1)(x2−d)/2 que la géométrie de base (celle du porteur) ; k_tracteur =
+// 1/a_tracteur − 1/a_porteur (a = tension horizontale / poids linéique). pinces_* : abscisses des pinces (bouts des trains)
+uniform float k_tracteur = 0.0;
+uniform int n_pinces_m = 0;
+uniform vec4 pinces_m[8];
+uniform int n_pinces_d = 0;
+uniform vec4 pinces_d[8];
+
 float appui(int i) {
 	vec4 v = appuis[i / 4];
 	int k = i - (i / 4) * 4;
@@ -139,6 +148,38 @@ float fleche_points(float d, bool montee) {
 		f += onde_amp * (montee ? 1.0 : 0.5) * sin(w * onde_t + (montee ? 0.0 : 1.5708)) * sin(3.14159265 * (d - x1) / l);
 	}
 	return f;
+}
+
+float chute_tracteur(float d, bool montee) {
+	if (k_tracteur <= 0.0 || n_appuis < 2) {
+		return 0.0;
+	}
+	float x1 = appui(0);
+	float x2 = appui(n_appuis - 1);
+	if (d <= x1 || d >= x2) {
+		return 0.0;
+	}
+	for (int i = 0; i < n_appuis - 1; i++) {
+		float a0 = appui(i);
+		float a1 = appui(i + 1);
+		if (d >= a0 && d <= a1) {
+			x1 = a0;
+			x2 = a1;
+			break;
+		}
+	}
+	int n = montee ? n_pinces_m : n_pinces_d;
+	for (int j = 0; j < n; j++) {
+		vec4 c = montee ? pinces_m[j / 4] : pinces_d[j / 4];
+		int k = j - (j / 4) * 4;
+		float p = k == 0 ? c.x : (k == 1 ? c.y : (k == 2 ? c.z : c.w));
+		if (p <= d) {
+			x1 = max(x1, p);
+		} else {
+			x2 = min(x2, p);
+		}
+	}
+	return k_tracteur * (d - x1) * (x2 - d) * 0.5;
 }
 
 // accrochage (UV2 = pente dy/dd, demi-pas de l'anneau ; 0 : non) : l'anneau le plus proche d'une charge de sa portée,
@@ -244,7 +285,7 @@ void vertex() {
 			// glisser dans la pince — retour d'essai du 03/12/2026 ; la boucle monte sur le brin montée)
 			UV.y += (montee ? 1.0 : -1.0) * dd * sqrt(1.0 + UV2.x * UV2.x) / uv_y_to_meters;
 		}
-		VERTEX.y -= fleche_points(-VERTEX.z, montee);
+		VERTEX.y -= fleche_points(-VERTEX.z, montee) + chute_tracteur(-VERTEX.z, montee);
 	}
 	if (n_levees_m + n_levees_d > 0) {
 		VERTEX.y += levee(-VERTEX.z, sign(VERTEX.x) == signe_montee);

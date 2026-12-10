@@ -8818,11 +8818,51 @@ func _peupler_pulse() -> void:
 			if (z0 - d) * (z1 - d) <= 0.0 and absf(z1 - z0) > 1e-4 and zone(_cumul[k])[0] == "ligne":
 				_pulse_appuis.append(lerpf(_cumul[k], _cumul[k + 1], (d - z0) / (z1 - z0)))
 	_pulse_attente = _pulse("arret", 30.0)
+	_pinces_tracteur()
+
+
+## Tracteur du pulsé : bien moins tendu que le porteur, il pend entre deux pinces (BEA-TT, rapport 2016-007 §2.7 :
+## trains à 825 m, flèche ≈ 36 m pour le tracteur, ≈ 19 m pour le porteur). Réglage « k_tracteur » (1/m, porte.gd) ;
+## le nuanceur reçoit les abscisses des pinces en ligne, par brin, à chaque image où le câble bouge.
+var _pinces_prec: float = -1.0
+
+
+func _pinces_tracteur() -> void:
+	var k: float = float(reglage("k_tracteur", 0.0))
+	if _mat_cable == null or k <= 0.0:
+		return
+	var s0: float = float(_vehicules[0][1]) if not _vehicules.is_empty() else 0.0
+	if s0 == _pinces_prec:
+		return
+	_pinces_prec = s0
+	var listes: Array = [PackedFloat32Array(), PackedFloat32Array()]
+	var sm: float = signf(_x_brin(true))
+	for e in _vehicules:
+		var sv: float = float(e[1])
+		if String(zone(sv)[0]) != "ligne":
+			continue
+		var p: Vector3 = point(sv)[0]
+		var l: PackedFloat32Array = listes[0 if signf(p.x) == sm else 1]
+		if l.size() < 32:
+			l.append(-p.z)
+	for b in range(2):
+		var l2: PackedFloat32Array = listes[b]
+		var packs: PackedVector4Array = PackedVector4Array()
+		for j in range(8):
+			var v: Array = [0.0, 0.0, 0.0, 0.0]
+			for c in range(4):
+				if j * 4 + c < l2.size():
+					v[c] = l2[j * 4 + c]
+			packs.append(Vector4(v[0], v[1], v[2], v[3]))
+		_mat_cable.set_shader_parameter("pinces_m" if b == 0 else "pinces_d", packs)
+		_mat_cable.set_shader_parameter("n_pinces_m" if b == 0 else "n_pinces_d", l2.size())
+	_mat_cable.set_shader_parameter("k_tracteur", k)
 
 
 ## Vitesse du câble en marche pulsée : la plus basse des limites (pleine vitesse, freinage jusqu'au prochain arrêt,
 ## ralenti avant et sur chaque pylône), à l'arrêt en gare pendant `arret` s.
 func _marche_pulsee(delta: float, cible: float) -> void:
+	_pinces_tracteur()
 	if vitesse_reelle < 0.0:
 		vitesse_reelle = 0.0
 	if _pulse_attente > 0.0:

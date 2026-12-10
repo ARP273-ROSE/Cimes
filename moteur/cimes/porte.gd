@@ -425,9 +425,37 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		if fu is Array and (fu as Array).size() == 2 and (fu[0] is float or fu[0] is int) and (fu[1] is float or fu[1] is int) \
 				and float(fu[0]) >= 2.0 and float(fu[0]) <= 12.0 and float(fu[1]) >= 0.0 and float(fu[1]) <= 0.4:
 			e["fut_pylone"] = [float(fu[0]), float(fu[1])]
+		# tracteur du pulsé : [écart des trains (m), flèche du tracteur (m), flèche du porteur (m)] publiés → surplus de
+		# courbure du tracteur k = 8·(f_tracteur − f_porteur) / écart² (1/m)
+		var ft: Variant = (v as Dictionary).get("fleche_tracteur")
+		if ft is Array and (ft as Array).size() == 3 and (ft[0] is float or ft[0] is int) and (ft[1] is float or ft[1] is int) \
+				and (ft[2] is float or ft[2] is int) and float(ft[0]) >= 50.0 and float(ft[0]) <= 5000.0 \
+				and float(ft[1]) > float(ft[2]) and float(ft[2]) >= 0.0 and float(ft[1]) <= 200.0:
+			e["k_tracteur"] = 8.0 * (float(ft[1]) - float(ft[2])) / (float(ft[0]) * float(ft[0]))
+		# piques propres à la ligne : {évènement: [[fr, en]…]} (histoire de l'appareil, retour d'utilisateur du 10/12/2026)
+		var pq: Variant = (v as Dictionary).get("piques")
+		if pq is Dictionary and (pq as Dictionary).size() <= 8:
+			var piques: Dictionary = {}
+			for evt in pq:
+				if not (evt is String and String(evt) in EVTS_PIQUES_LIGNE) or not (pq[evt] is Array):
+					continue
+				var l: Array = []
+				for t in pq[evt]:
+					if l.size() < 40 and t is Array and (t as Array).size() == 2 and t[0] is String and t[1] is String \
+							and String(t[0]).length() <= 300 and String(t[1]).length() <= 300:
+						l.append([String(t[0]), String(t[1])])
+				if not l.is_empty():
+					piques[String(evt)] = l
+			if not piques.is_empty():
+				e["piques"] = piques
 		if not e.is_empty():
 			out[cle] = e
 	return out
+
+
+## Évènements qui admettent des piques propres à une ligne (PiquesRemontees ; PULSE : train de cabines pulsé à
+## l'arrêt en ligne, marche normale).
+const EVTS_PIQUES_LIGNE: Array = ["ARRET", "PULSE", "RESTE", "ARRIVEE", "ARRIVEE_BAS"]
 
 
 ## Données que le moteur 3D exige (ENTREES_3D), déduites du relief et des lignes du cœur pour une station qui n'en
