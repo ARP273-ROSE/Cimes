@@ -187,6 +187,11 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   `pylones_batis` (`[0, …]`, rangs des pylônes) : supports dessinés par un édifice, le pylône générique ne se voit pas ;
   `alt_cables` (`[[rang, altitude], …]`) : altitude publiée du câble au pylône (prime sur la hauteur estimée).
   Rangé dans la même annexe que les livrées.
+- `gares_decalees` → `{"reculs_amont": {clé: m}, "avances_aval": {clé: m}}` (0 à 80 m) : la gare recule (amont) ou
+  avance (aval) sur l'axe de sa ligne, quand deux gares voisines se chevauchent sur la carte (Lognan : arrivée de la
+  télécabine et départ du 3S à 31 m). Rangé dans `RELEVE/moteur/gares.json`.
+- `paliers` → `[[[[clé, aval?, arrière m, devant?], …], altitude, marge latérale m, raccord m], …]` : gares voisines posées
+  sur un même plat, à l'altitude donnée (même fichier).
 - `lignes` → par clé de ligne, `altitude_amont` (et `sur`, longueur de la rampe) : pose la gare d'arrivée à son altitude
   vraie quand le relief de la station l'écrase (gare taillée dans une paroi). La fin du profil est relevée en rampe.
 

@@ -356,6 +356,51 @@ static func _livrees(brut: PackedByteArray) -> Dictionary:
 
 
 ## Câbles des téléphériques (même annexe, clé « cables ») : {clé: {"porteurs": 1 ou 2, "cavaliers": vrai ou faux, "voie": m}}.
+## Gares décalées sur leur axe (moteur/gares.json : « avances_aval », « reculs_amont » → {clé: mètres}) ; valeurs
+## hors de 0 à 80 m écartées.
+static func _gares_decalees(brut: PackedByteArray) -> Dictionary:
+	var sortie: Dictionary = {}
+	if brut.is_empty() or brut.size() > 65536:
+		return sortie
+	var j: Variant = JSON.parse_string(brut.get_string_from_utf8())
+	if not j is Dictionary:
+		return sortie
+	for sorte in [["avances_aval", "AVANCES_AVAL"], ["reculs_amont", "RECULS_AMONT"]]:
+		var t: Variant = (j as Dictionary).get(sorte[0], {})
+		if not t is Dictionary:
+			continue
+		var propre: Dictionary = {}
+		for cle in t:
+			if cle is String and _nombre_dans(t[cle], 0.001, 80.0):
+				propre[cle] = float(t[cle])
+		if not propre.is_empty():
+			sortie[sorte[1]] = propre
+	return sortie
+
+
+## Paliers communs de gares voisines (moteur/gares.json : « paliers ») au format de la table PALIERS ; une entrée
+## mal formée est écartée (le schéma de DonneesStation revérifie tout).
+static func _paliers(brut: PackedByteArray) -> Array:
+	var sortie: Array = []
+	if brut.is_empty() or brut.size() > 65536:
+		return sortie
+	var j: Variant = JSON.parse_string(brut.get_string_from_utf8())
+	if not (j is Dictionary and (j as Dictionary).get("paliers") is Array):
+		return sortie
+	for pl in j["paliers"]:
+		if not (pl is Array and (pl as Array).size() == 4 and pl[0] is Array and _nombre_dans(pl[1], -500.0, 9000.0)
+				and _nombre_dans(pl[2], 0.0, 50.0) and _nombre_dans(pl[3], 0.0, 200.0)):
+			continue
+		var gs: Array = []
+		for g in pl[0]:
+			if g is Array and (g as Array).size() == 4 and g[0] is String and g[1] is bool and _nombre_dans(g[2], 0.0, 200.0) \
+					and g[3] is bool:
+				gs.append([g[0], g[1], float(g[2]), g[3]])
+		if gs.size() == (pl[0] as Array).size():
+			sortie.append([gs, float(pl[1]), float(pl[2]), float(pl[3])])
+	return sortie
+
+
 ## Gares accrochées au versant (moteur/gares.json, outils/completer_station.py) : « clé:aval » ou « clé:amont ».
 static func _gares_accrochees(brut: PackedByteArray) -> Array:
 	var out: Array = []
@@ -587,6 +632,13 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	var accrochees: Array = _gares_accrochees(ouverte.donnees_moteur("gares.json"))
 	if not accrochees.is_empty():
 		tables["GARES_ACCROCHEES"] = accrochees
+	# gares avancées (aval) ou reculées (amont) sur leur axe, quand deux gares voisines se chevauchent
+	var decalees: Dictionary = _gares_decalees(ouverte.donnees_moteur("gares.json"))
+	for sorte in decalees:
+		tables[sorte] = decalees[sorte]
+	var paliers: Array = _paliers(ouverte.donnees_moteur("gares.json"))
+	if not paliers.is_empty():
+		tables["PALIERS"] = paliers
 	var teintes: Dictionary = _livrees(ouverte.donnees_moteur("livrees.json"))
 	if not teintes.is_empty():
 		tables["TEINTES_CABINES"] = teintes

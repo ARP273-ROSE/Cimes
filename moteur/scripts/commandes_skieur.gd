@@ -55,12 +55,15 @@ var _carte_a_pied: bool = false
 var _chausse: bool = false
 var _b_carte: Button = null
 ## Station sans funiculaire : ni service automatique, ni retour à la conduite.
+## (QUITTER d'une station Cimes lancée seule reste : il ramène au lanceur.)
 func retirer_funiculaire() -> void:
-	for b in [_b_exploit, _b_quitter]:
+	var garder: bool = _b_quitter != null and _b_quitter.has_meta("lanceur")
+	for b in [_b_exploit, null if garder else _b_quitter]:
 		if b != null:
 			b.queue_free()
 	_b_exploit = null
-	_b_quitter = null
+	if not garder:
+		_b_quitter = null
 
 
 var _b_quitter: Button = null           # caché sur le PC : la barre de la fenêtre a CONDUIRE (même geste)
@@ -239,10 +242,19 @@ func _ready() -> void:
 		if main != null:
 			main.basculer_vue_ligne())
 	col.add_child(_b_vue_ligne)
-	var b_q: Button = _bouton("MODE CONDUITE", "Quitter le skieur et revenir à la conduite du Perce-Neige", "F9")
+	# station Cimes lancée seule (sans le pupitre du programme PC) : ce bouton ferme le jeu et rend la main au lanceur
+	# (retour d'utilisateur du 10/12/2026 : « il faut un bouton quitter pour revenir au panneau de lancement »)
+	var porte: Node = get_tree().root.get_node_or_null("CimesPorte") if is_inside_tree() else null
+	var cimes_seul: bool = porte != null and porte.get("station") != null
+	var b_q: Button = _bouton("QUITTER", "Fermer la station et revenir au lanceur de Cimes") if cimes_seul \
+			else _bouton("MODE CONDUITE", "Quitter le skieur et revenir à la conduite du Perce-Neige", "F9")
 	_b_quitter = b_q
+	if cimes_seul:
+		b_q.set_meta("lanceur", true)
 	b_q.pressed.connect(func() -> void:
-		if main != null:
+		if cimes_seul and (main == null or not bool(main.get("client_mode"))):
+			get_tree().quit()
+		elif main != null:
 			main.basculer_skieur())
 	col.add_child(b_q)
 	# (en dernier : quand il apparaît, il ne déplace aucun autre bouton sous le doigt — un clic sur CAMÉRA était

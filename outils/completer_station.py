@@ -110,12 +110,40 @@ def completer(releve: Path, complements: dict) -> dict:
     # gares accrochées au versant (bâtiment en encorbellement, pas de terrassement) : [[clé, "aval" | "amont"]...]
     accrochees = complements.get("gares_accrochees")
     sortie_a = releve / "moteur" / "gares.json"
+    gares: dict = {}
     if isinstance(accrochees, list) and accrochees:
         for g in accrochees:
             if not (isinstance(g, list) and len(g) == 2 and g[1] in ("aval", "amont") and (releve / f"{g[0]}.json").is_file()):
                 raise SystemExit(f"gares_accrochees : {g!r} n'est pas [clé d'une ligne du relevé, « aval » ou « amont »]")
-        sortie_a.write_text(json.dumps({"accrochees": accrochees}, ensure_ascii=False), encoding="utf-8")
+        gares["accrochees"] = accrochees
         bilan["gares_accrochees"] = len(accrochees)
+    # gares déplacées sur leur axe (deux gares voisines qui se chevauchent) : {"avances_aval": {clé: m}, "reculs_amont": {clé: m}}
+    decalees = complements.get("gares_decalees")
+    if isinstance(decalees, dict) and decalees:
+        for sorte, table in decalees.items():
+            if sorte not in ("avances_aval", "reculs_amont") or not isinstance(table, dict):
+                raise SystemExit(f"gares_decalees : « {sorte} » n'est ni avances_aval ni reculs_amont")
+            for cle, m in table.items():
+                if not (releve / f"{cle}.json").is_file() or not isinstance(m, (int, float)) or not 0.0 < float(m) <= 80.0:
+                    raise SystemExit(f"gares_decalees.{sorte} : {cle!r} → {m!r} (clé du relevé, 0 < m ≤ 80)")
+            gares[sorte] = {c: float(m) for c, m in table.items()}
+        bilan["gares_decalees"] = sum(len(t) for t in decalees.values())
+    # gares voisines posées sur un palier commun à l'altitude donnée : [[[[clé, aval?, arrière m, devant?], …], altitude,
+    # marge latérale m, raccord m], …] (table PALIERS du moteur)
+    paliers = complements.get("paliers")
+    if isinstance(paliers, list) and paliers:
+        for pl in paliers:
+            ok = isinstance(pl, list) and len(pl) == 4 and isinstance(pl[0], list) and pl[0] \
+                and all(isinstance(v, (int, float)) for v in pl[1:])
+            ok = ok and all(isinstance(g, list) and len(g) == 4 and (releve / f"{g[0]}.json").is_file()
+                            and isinstance(g[1], bool) and isinstance(g[2], (int, float)) and isinstance(g[3], bool)
+                            for g in pl[0])
+            if not ok:
+                raise SystemExit(f"paliers : {pl!r} n'est pas [[[clé, aval?, arrière, devant?], …], altitude, marge, raccord]")
+        gares["paliers"] = paliers
+        bilan["paliers"] = len(paliers)
+    if gares:
+        sortie_a.write_text(json.dumps(gares, ensure_ascii=False), encoding="utf-8")
     else:
         sortie_a.unlink(missing_ok=True)
     edifices = complements.get("edifices")

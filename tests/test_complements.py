@@ -31,3 +31,21 @@ def test_gare_amont_relevee_en_rampe_et_rejouable(tmp_path):
 def test_ligne_inconnue_refusee(tmp_path):
     with pytest.raises(SystemExit):
         completer_station.completer(releve(tmp_path), {"lignes": {"tph_absent": {"altitude_amont": 1.0}}})
+
+
+def test_gares_decalees_et_palier(tmp_path):
+    r = releve(tmp_path)
+    regl = {"gares_decalees": {"reculs_amont": {"tph_essai": 14}},
+            "paliers": [[[["tph_essai", False, 10.0, False]], 1200.0, 5.0, 12.0]]}
+    bilan = completer_station.completer(r, regl)
+    assert bilan["gares_decalees"] == 1 and bilan["paliers"] == 1
+    g = json.loads((r / "moteur" / "gares.json").read_text(encoding="utf-8"))
+    assert g["reculs_amont"] == {"tph_essai": 14.0} and g["paliers"][0][1] == 1200.0
+    for mauvais in ({"gares_decalees": {"reculs_amont": {"tph_absent": 5}}},
+                    {"gares_decalees": {"reculs_amont": {"tph_essai": 500}}},
+                    {"gares_decalees": {"vers_le_ciel": {"tph_essai": 5}}},
+                    {"paliers": [[[["tph_essai", "oui", 10.0, False]], 1200.0, 5.0, 12.0]]}):
+        with pytest.raises(SystemExit):
+            completer_station.completer(r, mauvais)
+    completer_station.completer(r, {})
+    assert not (r / "moteur" / "gares.json").exists()
