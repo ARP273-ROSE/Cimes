@@ -892,7 +892,7 @@ func _maj_passagers_dessines(delta: float) -> void:
 		if v.passagers_a_creer() and Time.get_ticks_usec() - t0 > PAX_CREATION_US:
 			reste = true
 			continue
-		var montee: bool = signf(v.position.x) == xm
+		var montee: bool = _cote(v.position) == xm
 		var z: String = String(zone(float(_vehicules[i][1]))[0])
 		var n: int = passagers(i, montee)
 		if (z == "gare_amont" and montee) or (z == "gare_aval" and not montee):
@@ -3270,7 +3270,7 @@ func _pos_vehicule(i: int, s2: float) -> Vector3:
 ## de d (interpolé entre les pylônes de virage, nul aux gares) ; la descente
 ## va droit, elle coupe le virage (retour d'utilisateur, 24/10/2026).
 func decalage_montee(d: float) -> float:
-	if not teleski():
+	if not teleski() and not axe_coude:
 		return 0.0
 	var L: float = longueur_h()
 	var d0: float = 0.0
@@ -3285,6 +3285,15 @@ func decalage_montee(d: float) -> float:
 		d0 = d1
 		x0 = x1
 	return lerpf(x0, 0.0, clampf((d - d0) / maxf(L - d0, 0.01), 0.0, 1.0))
+
+
+## Côté (signe de x) d'un point du repère de la ligne, compté depuis l'axe : sur une ligne à cabines coudée (pylône
+## décalé, Panoramic au Gros Rognon, retour d'utilisateur du 10/12/2026 : « tu fais juste un pylône qui tourne »),
+## au-delà du coude les deux brins sont du même côté de l'axe droit du repère. Téléskis : x brut, comme avant.
+func _cote(p: Vector3) -> float:
+	if axe_coude and not teleski():
+		return signf(p.x - decalage_axe(-p.z))
+	return signf(p.x)
 
 
 ## Décalage du brin descente au droit de d : celui de l'axe pour un téléski coudé, nul sinon.
@@ -6237,7 +6246,8 @@ func _poser_pylones() -> void:
 	for i in range(pylones.size()):
 		var p: Dictionary = pylones[i]
 		var d: float = float(p["d"])
-		var t: float = minf(terrain(d), _sol(0.0, -d))      # (fût jusqu'au sol affiché : maille à 50 m)
+		var dx: float = decalage_axe(d)                       # (ligne coudée : pylône sur l'axe décalé)
+		var t: float = minf(terrain(d), _sol(dx, -d))      # (fût jusqu'au sol affiché : maille à 50 m)
 		var py: PyloneRemontee = PyloneRemontee.new()
 		py.construit_par_la_ligne = true
 		py.numero = numero_pylone(i)
@@ -6261,7 +6271,10 @@ func _poser_pylones() -> void:
 			py.inclinaison = 0.0
 		# déviation : pente côté aval − pente côté amont (> 0 : convexe)
 		py.deviation = atan2(_y_chainette(d) - _y_chainette(d - e), e) - atan2(_y_chainette(d + e) - _y_chainette(d), e)
-		py.position = Vector3(0, t, -d)
+		py.position = Vector3(dx, t, -d)
+		if axe_coude:
+			# tourné sur la bissectrice du coude (un pylône de déviation : la traverse d'équerre aux deux portées)
+			py.rotation.y = -(cap_axe(d - 2.0) + cap_axe(d + 2.0)) * 0.5
 		py.name = "P%d" % (i + 1)
 		# support dessiné par un édifice de la station (pylône suspendu, bâtiment-pylône) : le générique ne se voit pas
 		if i in (reglage("pylones_batis", []) as Array):
@@ -6663,7 +6676,7 @@ func _tourner_cavaliers(delta: float) -> void:
 	var sm: float = signf(_x_brin(true))
 	for e in _vehicules:
 		var v: Node3D = e[0]
-		if signf(v.position.x) == sm:
+		if _cote(v.position) == sm:
 			dm.append(-v.position.z)
 		else:
 			dd.append(-v.position.z)
@@ -6778,7 +6791,7 @@ func _lever_tracteur_3s() -> void:
 		# (une levée de 0,28 m ne se voit plus au-delà de LEVEE_PORTEE du point de vue)
 		if vue_active and Vector2(v.position.x - point_vue.x, v.position.z - point_vue.z).length() > LEVEE_PORTEE:
 			continue
-		var montee: bool = signf(v.position.x) == sm
+		var montee: bool = _cote(v.position) == sm
 		var ap: PackedFloat32Array = _appuis_tracteur(montee)
 		var i: int = ap.bsearch(d)
 		var g: float = ap[maxi(i - 1, 0)]
@@ -6933,7 +6946,7 @@ func _porteur_pulse(parent: Node3D) -> void:
 		var pts: PackedVector3Array = PackedVector3Array()
 		pts.resize(ds.size())
 		for i in range(ds.size()):
-			pts[i] = Vector3(x0, y_cable(ds[i], montee) + DY_PORTEUR_PULSE, -ds[i])
+			pts[i] = Vector3(x0 + decalage_axe(ds[i]), y_cable(ds[i], montee) + DY_PORTEUR_PULSE, -ds[i])
 		var tp: Array = RemonteeKit.tube_tableaux(pts, R_PORTEUR_PULSE, 8)
 		tp[Mesh.ARRAY_TEX_UV2] = RemonteeKit.uv2_accrochage(pts, 8, 0, pts.size() - 1)
 		RemonteeKit.tube_de_tableaux(parent, tp, "cable", _mat_porteurs)
@@ -7024,7 +7037,7 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	_vehicules.append([v, s])
 	_placer(_vehicules.size() - 1)
 	# déjà à l'équilibre sur le brin montant, sans qu'on voie toute la ligne se mettre à balancer au chargement
-	if not v.cabine and zone(s)[0] == "ligne" and signf(v.position.x) == signf(_x_brin(true)):
+	if not v.cabine and zone(s)[0] == "ligne" and _cote(v.position) == signf(_x_brin(true)):
 		v.psi = v.psi0_tire
 		if v._susp != null:
 			v._susp.rotation.z = v.psi
@@ -7170,7 +7183,7 @@ static var _noyau_annonce: bool = false
 func _preparer_noyau() -> void:
 	_noyau = null
 	if noyau_desactive or not ClassDB.class_exists("NoyauRemontee") or tricable() \
-			or vaetvient() or not _au_magasin.is_empty() or _vehicules.is_empty():
+			or vaetvient() or not _au_magasin.is_empty() or _vehicules.is_empty() or (axe_coude and not teleski()):
 		return
 	var n: RefCounted = ClassDB.instantiate("NoyauRemontee")
 	n.set_boucle(_boucle, _cumul, longueur_boucle)
@@ -8189,7 +8202,7 @@ func _lod_pose(i: int) -> Transform3D:
 		pt[0] = _pos_vehicule(i, s)
 	if _n_appuis >= 2 and en_ligne:
 		var p0: Vector3 = pt[0]
-		pt[0] = point_porteur(s) if tricable() else p0 - Vector3(0, _fleche_affichee(-p0.z, signf(p0.x) == signf(_x_brin(true))), 0)
+		pt[0] = point_porteur(s) if tricable() else p0 - Vector3(0, _fleche_affichee(-p0.z, _cote(p0) == signf(_x_brin(true))), 0)
 	var dirh: Vector3 = pt[1] if en_ligne else (point(s + 1.5)[0] as Vector3) - (point(s - 1.5)[0] as Vector3)
 	if jumelee != null:
 		dirh = _pos_vehicule(i, s + 1.5) - _pos_vehicule(i, s - 1.5)
@@ -8360,6 +8373,7 @@ func _preparer_charges() -> void:
 		m.set_shader_parameter("appuis", PackedVector4Array(packs))
 		m.set_shader_parameter("n_appuis", _n_appuis)
 		m.set_shader_parameter("signe_montee", signf(_x_brin(true)))
+		_axe_nuanceur(m)
 		m.set_shader_parameter("w_m", _w_veh[0])
 		m.set_shader_parameter("w_d", _w_veh[1])
 		m.set_shader_parameter("zone_mode", zone_locale())
@@ -8438,7 +8452,7 @@ func _maj_poids_vehicules(delta: float) -> void:
 	var m_v: float = masse_vehicule()
 	for i in range(_vehicules.size()):
 		var pc: Vector3 = _point_cable(float(_vehicules[i][1]))[0]
-		var montee: bool = signf(pc.x) == xm
+		var montee: bool = _cote(pc) == xm
 		p[i] = (m_v + OccupationRemontees.PAX_KG * passagers(i, montee)) * 9.81 / _tension
 	_noyau.set_poids_vehicules(p)
 
@@ -8459,7 +8473,7 @@ func _maj_sieges_vides(delta: float) -> void:
 	o.resize(_vehicules.size())
 	for i in range(_vehicules.size()):
 		var pc: Vector3 = _point_cable(float(_vehicules[i][1]))[0]
-		o[i] = 1 if passagers(i, signf(pc.x) == xm) == 0 else 0
+		o[i] = 1 if passagers(i, _cote(pc) == xm) == 0 else 0
 	_noyau.set_sieges_vides(o)
 
 
@@ -8477,7 +8491,7 @@ func _charges_ponctuelles() -> void:
 		var p: Vector3 = _point_cable(s)[0]
 		if portee_sur_sabot(_portee_de(-p.z)):
 			continue                  # (portée par le sabot du pylône)
-		var montee: bool = signf(p.x) == xm
+		var montee: bool = _cote(p) == xm
 		var w: float = _poids_vehicule(montee) / _tension
 		if zone_locale():
 			w = (masse_vehicule() + OccupationRemontees.PAX_KG * passagers(i0, montee)) * 9.81 / _tension
@@ -8649,7 +8663,7 @@ func _fleche_affichee(d: float, montee: bool) -> float:
 		var a: Array = [[], []]
 		for q in _boucle:
 			if absf(q.x) > 0.01:
-				(a[0 if signf(q.x) == xm else 1] as Array).append(q)
+				(a[0 if _cote(q) == xm else 1] as Array).append(q)
 		for k in range(2):
 			var l: Array = a[k]
 			l.sort_custom(func(u, v): return -u.z < -v.z)
@@ -8842,7 +8856,7 @@ func _pinces_tracteur() -> void:
 		if String(zone(sv)[0]) != "ligne":
 			continue
 		var p: Vector3 = point(sv)[0]
-		var l: PackedFloat32Array = listes[0 if signf(p.x) == sm else 1]
+		var l: PackedFloat32Array = listes[0 if _cote(p) == sm else 1]
 		if l.size() < 32:
 			l.append(-p.z)
 	for b in range(2):
@@ -9240,7 +9254,7 @@ func _galets() -> void:
 		if absf(absf(p.x) - voie * 0.5) > 0.3:
 			continue                  # sur la poulie : loin des batteries
 		var d: float = -p.z
-		var montee: bool = signf(p.x) == signf(xm)
+		var montee: bool = _cote(p) == signf(xm)
 		for q in _pyl:
 			var u: float = float(q[1]) - d
 			if absf(u) < 6.0:
@@ -9421,7 +9435,7 @@ func _articuler_chariot_3s(i: int) -> void:
 func point_porteur(s: float) -> Vector3:
 	var p: Vector3 = point(s)[0]
 	if _n_appuis >= 2 and zone(s)[0] == "ligne":
-		p.y = y_porteur_dessine(-p.z, signf(p.x) == signf(_x_brin(true)))
+		p.y = y_porteur_dessine(-p.z, _cote(p) == signf(_x_brin(true)))
 	return p
 
 
@@ -9489,7 +9503,7 @@ func _placer(i: int) -> void:
 			var zb: float = VehiculeRemontee.Z_BALANCIER_3S
 			pt[1] = (point_porteur(s + zb) - point_porteur(s - zb)).normalized()
 		else:
-			pt[0] = p0 - Vector3(0, _fleche_affichee(-p0.z, signf(p0.x) == signf(_x_brin(true))), 0)
+			pt[0] = p0 - Vector3(0, _fleche_affichee(-p0.z, _cote(p0) == signf(_x_brin(true))), 0)
 	# cap : corde de 3 m centrée sur le véhicule — sur l'arc de la poulie
 	# c'est la tangente exacte, et elle tourne continûment ; la direction du
 	# segment de la boucle (polygone de 24 côtés autour de la poulie) faisait
@@ -9515,11 +9529,11 @@ func _placer(i: int) -> void:
 		pt[0] = vers_ligne_aval(TeleskiGare.new(self).rail_local(s)) + Vector3(0, 0.10, 0)
 	v.transform = Transform3D(bv, pt[0])
 	if famille == "perche_debrayable":
-		v.ecarter_tkd(ecart_guides_tkd(-(pt[0] as Vector3).z, signf((pt[0] as Vector3).x) == signf(_x_brin(true))) \
+		v.ecarter_tkd(ecart_guides_tkd(-(pt[0] as Vector3).z, _cote((pt[0] as Vector3)) == signf(_x_brin(true))) \
 			if z[0] == "ligne" and not au_rail else 0.0)
 		# perche sans skieur (retour, demi-tours) : pendule — menée par les guides, poussée dehors par la centrifuge
 		# dans le demi-tour, libre ensuite (VehiculeRemontee.balancer_perche)
-		var en_montee: bool = signf((pt[0] as Vector3).x) == signf(_x_brin(true)) and z[0] == "ligne"
+		var en_montee: bool = _cote((pt[0] as Vector3)) == signf(_x_brin(true)) and z[0] == "ligne"
 		if _dt > 0.0 and not au_rail and not en_montee and i != perche_joueur and not _tires_tendues.has(i):
 			var a_lat: float = 0.0
 			if z[0] != "ligne":
@@ -9539,7 +9553,7 @@ func _placer(i: int) -> void:
 	# la pince suit la pente du câble ; la partie suspendue balance
 	var d3: Vector3 = pt[1]
 	v.inclinaison(atan2(d3.y, Vector2(d3.x, d3.z).length()))
-	var montee_v: bool = signf((pt[0] as Vector3).x) == signf(_x_brin(true))
+	var montee_v: bool = _cote((pt[0] as Vector3)) == signf(_x_brin(true))
 	if tricable() and _dt > 0.0 and _corps_proche:
 		v.rouler(vitesse_en(s) * regime() * _dt)
 	if tricable():
@@ -9602,3 +9616,24 @@ func _placer(i: int) -> void:
 		if i < _corps.size() and _corps[i] != null:
 			for cs in _corps[i][1]:
 				(cs as CollisionShape3D).disabled = porte > 0.5
+
+
+## Axe coudé (pylônes décalés) donné au nuanceur du câble : il juge le brin depuis l'axe, pas depuis x = 0.
+func _axe_nuanceur(m: ShaderMaterial) -> void:
+	var ad: PackedFloat32Array = PackedFloat32Array()
+	var ax: PackedFloat32Array = PackedFloat32Array()
+	if axe_coude and not teleski():
+		ad.append(0.0)
+		ax.append(0.0)
+		for p in pylones:
+			if ad.size() < 7 and (p as Dictionary).has("x"):
+				ad.append(float(p["d"]))
+				ax.append(float(p["x"]))
+		ad.append(longueur_h())
+		ax.append(0.0)
+	var n: int = ad.size()
+	ad.resize(8)
+	ax.resize(8)
+	m.set_shader_parameter("axe_d", ad)
+	m.set_shader_parameter("axe_x", ax)
+	m.set_shader_parameter("n_axe", n)

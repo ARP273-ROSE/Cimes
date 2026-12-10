@@ -413,6 +413,16 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 						and int(r[0]) >= 0 and int(r[0]) < 200 and float(r[1]) > -500.0 and float(r[1]) < 9000.0:
 					alts[int(r[0])] = float(r[1])
 			e["alt_cables"] = alts
+		# axe coudé : [[lat, lon]…] de CHAQUE pylône, dans l'ordre (Panoramic : pylône de déviation du Gros Rognon, 174 m
+		# hors de la droite des deux gares, retour d'utilisateur du 10/12/2026) → décalage latéral « x » des pylônes
+		var ap: Variant = (v as Dictionary).get("axe_pylones")
+		if ap is Array and (ap as Array).size() >= 1 and (ap as Array).size() <= 64:
+			var pts: Array = []
+			for q in ap:
+				if q is Array and (q as Array).size() == 2 and _nombre_dans(q[0], -90.0, 90.0) and _nombre_dans(q[1], -180.0, 180.0):
+					pts.append([float(q[0]), float(q[1])])
+			if pts.size() == (ap as Array).size():
+				e["axe_pylones"] = pts
 		var pb: Variant = (v as Dictionary).get("pylones_batis")          # (rangs des pylônes dessinés par un édifice)
 		if pb is Array and (pb as Array).size() <= 64:
 			var rangs: Array = []
@@ -528,6 +538,18 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			pylones.append({"d": p["d"], "h": p["h"], "montee": p["montee"], "descente": p["descente"]})
 			if alts_c.has(pylones.size() - 1):
 				pylones[pylones.size() - 1]["alt_cable"] = alts_c[pylones.size() - 1]
+		var axe_p: Array = (cables.get(String(f.get("cle", "")), {}) as Dictionary).get("axe_pylones", [])
+		var coudee: bool = not axe_p.is_empty() and axe_p.size() == pylones.size()
+		if coudee:
+			var la: float = float(t["aval"][0])
+			var lo: float = float(t["aval"][1])
+			var m_lon: float = 111320.0 * cos(deg_to_rad(la))
+			var b: Vector2 = Vector2((float(t["amont"][1]) - lo) * m_lon, -(float(t["amont"][0]) - la) * 111320.0)
+			var u: Vector2 = b.normalized()
+			var lat_m: Vector2 = Vector2(-u.y, u.x)                # +X du repère de la ligne (RemonteesDomaine._poser)
+			for k in range(pylones.size()):
+				var w: Vector2 = Vector2((float(axe_p[k][1]) - lo) * m_lon, -(float(axe_p[k][0]) - la) * 111320.0)
+				pylones[k]["x"] = w.dot(lat_m)
 		if modele == "cabine_tph" and not pulsee:
 			reglages[String(f["cle"])] = {"tension_h": _regler_tph(String(f["cle"]), profil, pylones, int(f.get("places", 0)))["tension"]}
 			# (la marche par défaut du moteur plafonne à 10 m/s : une ligne plus rapide porte sa propre marche)
@@ -539,7 +561,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			"places": f["places"], "debit": t["debit"], "espacement": t["espacement"], "voie": t["voie"],
 			"sens_droite": t["sens_droite"], "diametre_cable": t["diametre_cable"], "famille": modele,
 			"aval": Array(t["aval"]), "amont": Array(t["amont"]), "altitude_aval": t["altitude_aval"],
-			"profil": profil, "pylones": pylones, "balanciers": "estimés", "gps": []})
+			"profil": profil, "pylones": pylones, "balanciers": "estimés", "gps": [], "axe_coude": coudee})
 	lignes_deduites = lignes.size()
 	var clair: PackedByteArray = var_to_bytes(lignes)
 	var lignes_bin: PackedByteArray = PackedByteArray()
@@ -557,6 +579,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	}
 	for cle_c in cables:
 		cables[cle_c].erase("alt_cables")         # (posées sur les pylônes, pas un réglage)
+		cables[cle_c].erase("axe_pylones")
 		if reglages.has(cle_c):                   # (les téléphériques et les lignes pulsées seulement)
 			(reglages[cle_c] as Dictionary).merge(cables[cle_c], true)
 	if not reglages.is_empty():

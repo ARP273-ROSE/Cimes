@@ -88,6 +88,8 @@ func _tick() -> void:
 			var d: float = float(p["d"])
 			var q: Vector3 = (_lg as Node3D).global_transform * Vector3(0.0, float(_lg.call("y_cable", d)), -d)
 			print("  pylône à %.0f m : câble en %s (monde), sol de la ligne %.1f" % [d, str(q), float(_lg.call("terrain", d))])
+		for pn in _lg.find_children("P*", "PyloneRemontee", false, false):
+			print("  %s posé en %s (monde), cap %.1f°" % [pn.name, str((pn as Node3D).global_position.round()), rad_to_deg((pn as Node3D).rotation.y)])
 		var vs: Array = _lg.get("_vehicules")
 		if not vs.is_empty():
 			var v0: Node = vs[0][0]
@@ -109,6 +111,12 @@ func _tick() -> void:
 	_v_prec = v
 	if (_f - _t_mes) % 600 == 0:
 		print("t=%.0f s  v=%.2f m/s" % [(_f - _t_mes) / 60.0, v])
+		if bool(_lg.get("axe_coude")):
+			# (ligne coudée : véhicules près du coude, écart à l'axe décalé — doit rester ±voie/2)
+			for e in (_lg.get("_vehicules") as Array):
+				var vq: Vector3 = (e[0] as Node3D).position
+				if absf(-vq.z - 3290.0) < 400.0:
+					print("    véhicule à d=%.0f : x=%.1f, axe %.1f, côté %+.0f" % [-vq.z, vq.x, float(_lg.call("decalage_axe", -vq.z)), float(_lg.call("_cote", vq))])
 		if _lg.has_method("tracteur_libre") and bool(_lg.call("tracteur_libre")):
 			_mesurer_tracteur()
 	if _f - _t_mes > 60 * _duree:

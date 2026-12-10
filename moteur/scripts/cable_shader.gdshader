@@ -150,6 +150,21 @@ float fleche_points(float d, bool montee) {
 	return f;
 }
 
+// Axe coudé (ligne_remontee._axe_nuanceur) : décalage latéral de l'axe, linéaire entre ses points (d, x) ; le brin se
+// juge depuis lui. n_axe = 0 : axe droit (x = 0).
+uniform float axe_d[8];
+uniform float axe_x[8];
+uniform int n_axe = 0;
+
+float x_axe(float d) {
+	for (int k = 1; k < n_axe; k++) {
+		if (d <= axe_d[k]) {
+			return mix(axe_x[k - 1], axe_x[k], clamp((d - axe_d[k - 1]) / max(axe_d[k] - axe_d[k - 1], 0.01), 0.0, 1.0));
+		}
+	}
+	return 0.0;
+}
+
 float chute_tracteur(float d, bool montee) {
 	if (k_tracteur <= 0.0 || n_appuis < 2) {
 		return 0.0;
@@ -274,7 +289,7 @@ void vertex() {
 			+ droite * (amp * onde * UV2.y * slack);
 	}
 	if (n_appuis >= 2) {
-		bool montee = sign(VERTEX.x) == signe_montee;
+		bool montee = sign(VERTEX.x - x_axe(-VERTEX.z)) == signe_montee;
 		// (décision prise au centre de l'anneau, NORMAL radiale : tout l'anneau glisse d'un bloc)
 		float dc = -VERTEX.z + rayon_tube * NORMAL.z;
 		float dd = slack > 0.0 ? 0.0 : accrocher(dc, montee, UV2.y) - dc;
@@ -288,7 +303,7 @@ void vertex() {
 		VERTEX.y -= fleche_points(-VERTEX.z, montee) + chute_tracteur(-VERTEX.z, montee);
 	}
 	if (n_levees_m + n_levees_d > 0) {
-		VERTEX.y += levee(-VERTEX.z, sign(VERTEX.x) == signe_montee);
+		VERTEX.y += levee(-VERTEX.z, sign(VERTEX.x - x_axe(-VERTEX.z)) == signe_montee);
 	}
 }
 
