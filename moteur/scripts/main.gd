@@ -1185,6 +1185,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mode_skieur and event.keycode == KEY_B:
 			basculer_skieur_auto()
 			return
+		# N : descendre à la prochaine gare intermédiaire d'une ligne continue (ou rester à bord)
+		if mode_skieur and event.keycode == KEY_N and remontees != null and remontees.descente_inter_possible():
+			remontees.basculer_descente_inter()
+			return
 		# zoom de la carte des pistes (à ski)
 		if mode_skieur and commandes_skieur != null and commandes_skieur.carte != null \
 				and commandes_skieur.carte.visible and event.keycode in [KEY_PLUS, KEY_KP_ADD, KEY_EQUAL, KEY_MINUS, KEY_KP_SUBTRACT]:

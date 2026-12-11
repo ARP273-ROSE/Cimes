@@ -25,6 +25,8 @@ var _seuls: PackedStringArray = PackedStringArray()
 ## doit rester à bord à la gare intermédiaire et être déposé en haut du tronçon haut.
 var _lignes: PackedStringArray = PackedStringArray()
 var _relaye: bool = false
+## `--descendre-inter` : avec --lignes, on demande la descente (bouton DESCENDRE ICI) : déposé à la 1re intermédiaire.
+var _descendre: bool = false
 var _lg_bord: LigneRemontee = null
 var _saut: float = 0.0
 var _p_prec: Vector3 = Vector3.ZERO
@@ -52,6 +54,8 @@ func _initialize() -> void:
 			_seuls = a.trim_prefix("--modeles=").split(",", false)
 		elif a.begins_with("--lignes="):
 			_lignes = a.trim_prefix("--lignes=").split(",", false)
+		elif a == "--descendre-inter":
+			_descendre = true
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -152,6 +156,8 @@ func _tick() -> void:
 				_verif("%s (%s) : pris au départ" % [_lg.name, _lg.famille], false, "rien en 60 s, deux fois — " + _etat())
 				_suivante()
 		3:
+			if _descendre and not rm.descente_inter and rm.descente_inter_possible():
+				rm.basculer_descente_inter()
 			if not rm.a_bord.is_empty() and rm.a_bord[0] != _lg_bord and rm.a_bord[0] in _lg.chaine():
 				_relaye = true
 				_lg_bord = rm.a_bord[0]
@@ -167,7 +173,10 @@ func _tick() -> void:
 			_p_prec = sk.global_position
 			if rm.a_bord.is_empty():
 				var dest: LigneRemontee = _lg
-				if _lg.continu and _lg.lien(false) != null:
+				if _descendre and _lg.continu and _lg.lien(false) != null:
+					_verif("%s : descendu à la gare intermédiaire, sans relais" % _lg.name, not _relaye and _saut < 1.0,
+						"plus grand déplacement d'une image à l'autre : %.2f m" % _saut)
+				elif _lg.continu and _lg.lien(false) != null:
 					dest = _lg.chaine()[-1]
 					_verif("%s : resté à bord à la gare intermédiaire, sans saut" % _lg.name, _relaye and _saut < 1.0,
 						"plus grand déplacement d'une image à l'autre : %.2f m" % _saut)

@@ -40,6 +40,7 @@ var _b_mesure: Button = null
 var _b_auto: Button = null
 var _b_evac: Button = null
 var _b_corde: Button = null
+var _b_inter: Button = null
 var _b_exploit: Button = null
 var _boutons: Array = []
 var _info: Label = null                 # vitesse et piste, à ski
@@ -130,6 +131,15 @@ func _ready() -> void:
 		if rm_c != null:
 			rm_c.descendre_corde())
 	col.add_child(_b_corde)
+	# ligne continue (Olympe, Saulire Express, Pas du Lac) : descendre à la prochaine gare intermédiaire au lieu de la
+	# traverser (demande du 11/12/2026 ; touche N)
+	_b_inter = _bouton("DESCENDRE ICI", "Ligne à plusieurs tronçons : descendre à la prochaine gare intermédiaire (sinon on reste à bord) — touche N", "N")
+	_b_inter.visible = false
+	_b_inter.pressed.connect(func() -> void:
+		var rm_i: RemonteesDomaine = main.get("remontees") if main != null else null
+		if rm_i != null:
+			rm_i.basculer_descente_inter())
+	col.add_child(_b_inter)
 	_b_exploit = _bouton("SERVICE AUTO", "Service automatique du funiculaire : embarquements et départs enchaînés sans conducteur, même en skieur (touche X ; Web : aussi F3)", "X")
 	_b_exploit.toggle_mode = true
 	_b_exploit.toggled.connect(func(on: bool) -> void:
@@ -489,6 +499,11 @@ func _process_corps(delta: float) -> void:
 			var t_m: String = "MESURE…" if bool(pm2.call("releve_en_cours")) else "MESURE"
 			libeller(_b_mesure, t_m)
 		_b_corde.visible = rm != null and rm.corde_possible()
+		var inter: bool = rm != null and rm.descente_inter_possible()
+		if _b_inter.visible != inter:
+			_b_inter.visible = inter
+		if inter:
+			libeller(_b_inter, "RESTER À BORD" if rm.descente_inter else "DESCENDRE ICI")
 		# sur une perche, CHAUSSER devient LÂCHER (lâcher la perche en ligne)
 		var perche: bool = rm != null and rm.sur_perche()
 		var t_ski: String = "LÂCHER" if perche else ("DÉCHAUSSER" if _chausse else "CHAUSSER")

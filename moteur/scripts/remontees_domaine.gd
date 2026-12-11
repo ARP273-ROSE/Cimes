@@ -2113,7 +2113,29 @@ func _lacher_reste_cabine() -> void:
 	_reste_cabine = []
 
 
+## Descente demandée à la prochaine gare intermédiaire d'une ligne continue (Olympe, Saulire Express, Pas du Lac ;
+## demande du 11/12/2026) : sans elle, la cabine traverse l'intermédiaire et l'on reste à bord.
+var descente_inter: bool = false
+
+
+func descente_inter_possible() -> bool:
+	if a_bord.size() != 5 or not is_instance_valid(a_bord[0]):
+		return false
+	var lg: LigneRemontee = a_bord[0]
+	return lg.continu and lg.lien(false) != null and bool(a_bord[3]) and lg.vehicule(a_bord[1]).cabine
+
+
+func basculer_descente_inter() -> void:
+	if not descente_inter_possible():
+		descente_inter = false
+		return
+	descente_inter = not descente_inter
+	var lg: LigneRemontee = a_bord[0]
+	message.emit(("Descente à la gare intermédiaire — %s" if descente_inter else "Vous restez à bord — %s") % lg.nom_ligne)
+
+
 func quitter() -> void:
+	descente_inter = false
 	_lacher_reste_cabine()
 	_sortie_cabine = []
 	if _attente_tk != null:
@@ -2764,6 +2786,8 @@ func _suivre_siege() -> void:
 	# en cabine, seulement portes ouvertes (il était éjecté avant —
 	# retour d'utilisateur, 23/10/2026)
 	var arr: Array = lg.arrivee(i) if not v.cabine else lg.arrivee_cabine(i)
+	if arr.is_empty() and descente_inter and v.cabine and bool(a_bord[3]):
+		arr = lg.arrivee_intermediaire(i)
 	if sur_toit and not arr.is_empty() and bool(arr[0]) != bool(a_bord[3]):
 		# arrivé, encore sur le toit : on redescend par la trappe avant de sortir
 		sur_toit = false
@@ -2781,6 +2805,7 @@ func _suivre_siege() -> void:
 			# portes ouvertes : il se lève dans la cabine et sort à pied
 			# (retour d'utilisateur, 23/10/2026) ; skis rendus, à la main
 			v.porte_skis(false)
+			descente_inter = false
 			skieur.embarque = false
 			skieur.lever()
 			if not lg.vaetvient():

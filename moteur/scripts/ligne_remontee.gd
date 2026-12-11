@@ -5815,6 +5815,20 @@ func arrivee_cabine(i: int) -> Array:
 	return []
 
 
+## Cabine i dans la gare intermédiaire du haut de ce tronçon (ligne continue), portes au droit du quai : [false] ou [].
+## Sert à la descente demandée (bouton DESCENDRE ICI) ; sans demande, la cabine traverse (arrivee_cabine).
+func arrivee_intermediaire(i: int) -> Array:
+	if not continu or lien(false) == null:
+		return []
+	var z: Array = zone(_vehicules[i][1])
+	if z[0] != "gare_amont":
+		return []
+	var x: float = z[1]
+	if x > L_FREIN + 2.3 and x < L_FREIN + 5.0:
+		return [false]
+	return []
+
+
 func vehicule(i: int) -> VehiculeRemontee:
 	return _vehicules[i][0]
 
