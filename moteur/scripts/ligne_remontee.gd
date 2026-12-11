@@ -4161,7 +4161,9 @@ func _gare(aval: bool) -> void:
 		gc.elarg = elargissement(aval)
 		gc.construire(g, znez, zc, style_gare())
 		if famille.begins_with("cabine"):
-			gc.batiment(g, aval)          # le bâtiment de la gare remplace la cabine du conducteur
+			# (intermédiaire d'une ligne continue : un seul bâtiment, celui du tronçon du dessous)
+			if not (continu and aval and lien(true) != null):
+				gc.batiment(g, aval)          # le bâtiment de la gare remplace la cabine du conducteur
 		else:
 			_cabine_conducteur(g, znez, dz, aval)
 	if tricable():
@@ -4634,8 +4636,11 @@ func _mat_capot(nom: String) -> Material:
 	return m
 
 
-## Les deux gares de l'intermédiaire de Bollin–Fresse (haut de Bollin, bas de Fresse) : un seul bâtiment.
+## Les deux gares d'une intermédiaire (haut de Bollin, bas de Fresse ; tronçons d'une ligne continue) : un seul bâtiment.
+## (lignes continues : carénages Poma aussi, demande du 11/12/2026 ; le style est celui du premier tronçon, style_gare)
 func gare_continue(aval: bool) -> bool:
+	if continu:
+		return lien(aval) != null and style_gare() in ["doppelmayr_uni", "poma_classique", "poma_moderne"]
 	return jumelee != null and style_gare() == "doppelmayr_uni" and jumelee.style_gare() == "doppelmayr_uni" and ((role == "bas" and not aval) or (role == "haut" and aval))
 
 
@@ -4776,7 +4781,12 @@ func titre() -> String:
 ## Famille de carénage des gares, d'après le constructeur et l'année
 ## (photos des gares du domaine, reportages remontees-mecaniques.net).
 func style_gare() -> String:
-	return GareCarenage.style_pour(constructeur, annee, famille)
+	# ligne continue : un seul appareil, le style du premier tronçon partout (les tronçons du haut n'ont souvent ni
+	# constructeur ni année relevés : deux styles se faisaient face à l'intermédiaire de Saulire Express)
+	var base: LigneRemontee = self
+	while base.continu and base.jum_aval != null and base.jum_aval != self:
+		base = base.jum_aval
+	return GareCarenage.style_pour(base.constructeur, base.annee, famille)
 
 
 ## Gare du 3S de l'Olympique (photos des deux gares, reportage

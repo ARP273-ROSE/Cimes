@@ -367,7 +367,7 @@ static func profil_uni(Ro: float) -> Array:
 ## 02/12/2026 : « un bout de toit de gare avec l'angle, pour faire un bâtiment continu » ; orthophoto IGN : bâtiment blanc
 ## coudé). Construit avec la gare du haut de Bollin, même section ; repère de la gare `g` (sol à y = 0).
 func _toit_continu(g: Node3D, y0: float, zc: float, prof: Array, mat: Callable) -> void:
-	var b: LigneRemontee = lg.jumelee
+	var b: LigneRemontee = lg.lien(false)
 	var xf: Transform3D = lg.xf_monde.affine_inverse() * b.xf_monde
 	var y_sol: float = lg.terrain(lg.longueur_h())
 	var c0: Vector3 = Vector3(0, y0, zc)
@@ -463,6 +463,22 @@ func _poma_classique(g: Node3D, znez: float, zc: float) -> void:
 	var zl: float = z_ar - sg * 3.6         # début de la lanterne
 	var prof: Array = [[Ro, 0.0], [Ro, 2.25], [Ro * 0.55, 2.50], [0.0, 2.58]]
 	var blanc := func(_h: float) -> String: return "blanc_plaque"
+	# intermédiaire d'une ligne continue : pas de lanterne au bout, la caisse continue jusqu'à l'autre gare
+	if lg.gare_continue(sg > 0.0):
+		_balayer(prof, y0, z0, zc, blanc)
+		_face(prof, y0, z0, blanc)
+		_dessous(y0, z0, zc, sg, R, Ro, zc, "blanc_plaque", false)
+		if sg < 0.0:
+			_toit_continu(g, y0, zc, prof, blanc)
+		_valider(g, "Capot")
+		var n_c: int = int(absf(zc - z0) / 1.65) - 1
+		for sx in [-1.0, 1.0]:
+			for k in range(n_c):
+				RemonteeKit.boite_en(g, Vector3(0.05, 0.80, 1.40), Vector3(sx * (Ro + 0.01), y0 + 1.70, z0 + sg * (1.4 + 1.65 * k)), "vitrage_sombre")
+		_noms_flancs(g, Ro, y0 + 0.75, (z0 + zc) * 0.5, Color(0.20, 0.21, 0.24), false)
+		_poteau(g, zc, lg.H_CABLE_GARE - 0.35, "peinture_anthracite", false, 0.50)
+		_poteau(g, z_colonne(znez, zc), y0, "peinture_anthracite", false, 0.45)
+		return
 	_balayer(prof, y0, z0, zl, blanc)
 	_face(prof, y0, z0, blanc)
 	# lanterne : flancs droits jusqu'à 1,5 m puis berceau elliptique
@@ -527,22 +543,31 @@ func _poma_moderne(g: Node3D, znez: float, zc: float) -> void:
 	var mat := func(h: float) -> String:
 		return bandeau if h < hb else "toit_noir"
 	_balayer(prof, y0, z0, zc, mat)
+	# (intermédiaire d'une ligne continue : pas de bout arrondi, la voûte continue jusqu'à l'autre gare — _toit_continu)
+	var cont: bool = lg.gare_continue(sg > 0.0)
 	# le bout autour de la poulie est une grande verrière sombre (photo du Marais)
 	var mat2 := func(h: float, phi: float) -> String:
 		if h > hb + 0.08 and h < ht - 0.25 and phi > 0.22 and phi < PI - 0.22:
 			return "vitrage_sombre"
 		return mat.call(h)
-	_tourner(prof, y0, zc, sg, 0.0, PI, 28, mat2)
+	if not cont:
+		_tourner(prof, y0, zc, sg, 0.0, PI, 28, mat2)
 	_face(prof, y0, z0, mat)
-	_dessous(y0, z0, zc, sg, R, Ro, zc, bandeau)
+	_dessous(y0, z0, zc, sg, R, Ro, zc, bandeau, not cont)
+	if cont and sg < 0.0:
+		_toit_continu(g, y0, zc, prof, mat)
 	_valider(g, "Capot")
 	# liseré au haut du bandeau (rouge à Val d'Isère, gris clair à Tignes)
 	var lis: String = "rouge_val" if _val() else "alu_pince"
 	var pts: PackedVector3Array = PackedVector3Array()
-	pts.append(Vector3(Ro + 0.03, y0 + hb, z0))
-	pts.append_array(RemonteeKit.arc(Vector3(0, y0 + hb, zc), Vector3.RIGHT, Vector3(0, 0, sg), Ro + 0.03, 0.0, PI, 24))
-	pts.append(Vector3(-Ro - 0.03, y0 + hb, z0))
-	RemonteeKit.tube(g, pts, 0.06, lis, 6)
+	if cont:
+		for sxl in [-1.0, 1.0]:
+			RemonteeKit.barre(g, Vector3(sxl * (Ro + 0.03), y0 + hb, z0), Vector3(sxl * (Ro + 0.03), y0 + hb, zc), 0.06, lis, 6)
+	else:
+		pts.append(Vector3(Ro + 0.03, y0 + hb, z0))
+		pts.append_array(RemonteeKit.arc(Vector3(0, y0 + hb, zc), Vector3.RIGHT, Vector3(0, 0, sg), Ro + 0.03, 0.0, PI, 24))
+		pts.append(Vector3(-Ro - 0.03, y0 + hb, z0))
+		RemonteeKit.tube(g, pts, 0.06, lis, 6)
 	# lanterneaux : panneaux vitrés couchés sur la voûte
 	var n_l: int = int(absf(zc - z0) / 4.5)
 	for sx in [-1.0, 1.0]:
@@ -554,7 +579,9 @@ func _poma_moderne(g: Node3D, znez: float, zc: float) -> void:
 			RemonteeKit.boite(g, Vector3(1.2, 0.04, 2.2), Transform3D(b, Vector3(sx * r, y0 + h, z0 + sg * (2.5 + 4.5 * k))), "vitrage_sombre")
 	var coul: Color = Color(0.96, 0.96, 0.96) if _val() else Color(0.12, 0.18, 0.55)
 	_noms_flancs(g, Ro, y0 + 0.70, (z0 + zc) * 0.5 - sg * 3.0, coul)
-	for sx in [-1.0, 1.0]:
+	# (nom de la station au flanc : Tignes et Val d'Isère seulement, d'où viennent les photos — il s'écrivait « TIGNES »
+	# aux Poma récents de toutes les stations)
+	for sx in ([-1.0, 1.0] if _val() or lg.station.find("Tignes") >= 0 else []):
 		_nom(g, "VAL D'ISÈRE" if _val() else "TIGNES", Vector3(sx * (Ro + 0.03), y0 + 0.70, (z0 + zc) * 0.5 + sg * 6.0), sx * PI * 0.5, Color(0.80, 0.10, 0.12))
 	_poteau(g, zc, lg.H_CABLE_GARE - 0.35, "peinture_gris", false, 0.45)
 	_poteau(g, z_colonne(znez, zc), y0, "peinture_gris", false, 0.40)
