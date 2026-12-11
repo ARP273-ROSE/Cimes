@@ -1644,6 +1644,13 @@ func _trouver_support() -> void:
 				var vv: Node3D = (ov as Node).get_meta("vehicule") as Node3D
 				if absf((vv.global_transform.affine_inverse() * p).x) < 1.70:
 					trouve = vv
+	# dans une voiture de train, il reste porté tant qu'il est dans sa caisse, quoi que touche le rayon (banc des trains
+	# du 11/12/2026 : au départ du Montenvers, le rayon touchait le quai, le piéton perdait son support et la rame
+	# repartait sans lui, 49 m après l'arrêt)
+	if trouve == null and support != null and is_instance_valid(support) and support.has_meta("rame_de_train"):
+		var loc_t: Vector3 = support.global_transform.affine_inverse() * p
+		if absf(loc_t.x) < 1.70 and loc_t.y > -0.5 and loc_t.y < 3.0:
+			trouve = support
 	if trouve != support:
 		support = trouve
 		if support != null:
