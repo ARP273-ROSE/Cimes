@@ -70,8 +70,13 @@
     Paquet 3V essai30 publié. (banc_station --lignes=tsd6_fresse échoue : embarquement fermé à l'intermédiaire en
     mode mixé, déjà le cas avant — limite du banc.)
     RESTE : Jardin Alpin (pas remplacé d'après les sources : TCD6 Poma 1979, UNE ligne avec deux arrêts
-    intermédiaires → gares intermédiaires en ligne, autre chantier) ; bâtiment d'intermédiaire d'un seul tenant
-    (aujourd'hui deux gares dos à dos) ; descente volontaire à l'intermédiaire par un bouton dédié.
+    intermédiaires → gares intermédiaires en ligne, autre chantier) ; descente volontaire à l'intermédiaire par un
+    bouton dédié.
+    ✅ (11/12 soir, e0fe868) bâtiment d'intermédiaire d'un seul tenant : carénage Poma (classique et récent) prolongé
+    d'une gare à l'autre par le toit continu de Bollin–Fresse, un seul chalet ; style du 1er tronçon sur toute la ligne
+    (Saulire Express avait deux styles face à face). Banc vert (Saulire Express, Olympe), 156 tests. NON VU À L'ÉCRAN :
+    capture NAS trop lente aux 3V (20 s l'image, abandon à 50 min), aucune session PC en ligne → capture à faire sur PC
+    (`banc_capture.gd --camera=-120,30,-5985 --vise=-152,8,-6042 --attendre-ligne=tcd8_saulire_express_1`).
 11. ✅ (complément) Saulire Express 1 et 2 → 6 m/s, Pas du Lac 1-2 → 5, Olympe 1-3 → 5 (fiches RM.net). Saulire Express 1 plus rapide que le 2, faux ; prendre les vitesses après modernisation (4 m/s trop
     peu pour le 2). Auditer les vitesses des lignes modernisées.
 12. ✅ en partie (11/12, 992e044) Téléphériques : gares de la Grande Motte pour tous (Cime Caron, Saulire…) — la porte
