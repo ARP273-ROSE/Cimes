@@ -1,5 +1,16 @@
 # Journal de Cimes
 
+## 0.2.13 — Panoramic d'après les vidéos, trains, montagnes au loin (11/12/2026)
+
+- **Panoramic Mont-Blanc** (d'après des vidéos de la ligne) : vrais sons — cabine en ligne, machinerie de Helbronner,
+  passage du pylône ; bras de cabine en C gris, galets cuivrés sur le câble porteur ; câble de retenue vertical sous le
+  pylône suspendu ; bâtiment du Gros Rognon (béton, portiques d'acier où passent câbles et cabines, passerelles,
+  filets) ; plus de cabine qui frôle le rocher en arrivant à l'Aiguille.
+- **Trains** : monté dans une voiture, on n'est plus laissé sur le quai au départ (Montenvers).
+- **Montagnes au loin** : relief lointain (30 km) et silhouettes (jusqu'à 135 km) pour Zermatt, Portes du Soleil,
+  3 Vallées et Praz de Lys. **Zermatt** élargi jusqu'au Mont Rose ; son décor HD refait (pointe Dufour à 4 634 m).
+- **Tignes au programme PC** : Simulateur Perce-Neige 1.90.0 (pupitre en réseau, ciel clair).
+
 ## 0.2.12 — plantage au doigt corrigé, pylônes, Panoramic (11/12/2026)
 
 - **Plantage** (0.2.8 à 0.2.11, Chamonix, Les 3 Vallées…) : dans une station sans funiculaire, le premier doigt posé
