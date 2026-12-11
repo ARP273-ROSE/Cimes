@@ -25,6 +25,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from releve_station import M_PAR_DEGRE, Repere, bilineaire, relief_terrarium  # noqa: E402
 
 
+def grille(dossier: Path) -> dict:
+    """relief.grille ; l'ancien format carré ({"noeuds", "x0", "z0", "pas"}) rendu en {"nx", "nz", …}."""
+    g = json.loads((dossier / "relief.grille").read_text())
+    if "nx" not in g and "noeuds" in g:
+        g["nx"] = g["nz"] = g["noeuds"]
+    return g
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("releve")
@@ -37,7 +45,7 @@ def main() -> int:
     nom = "relief_lointain"
     if a.horizon:
         nom = "relief_horizon"
-        g0 = json.loads((dossier / "relief.grille").read_text())
+        g0 = grille(dossier)
         rel = np.frombuffer((dossier / "relief.f32").read_bytes(), dtype="<f4")
         h_ref = float(np.median(rel[np.isfinite(rel)]))
         h_haut = h_ref
@@ -55,7 +63,7 @@ def main() -> int:
         print("horizon : point haut %.0f m, relief moyen %.0f m → portée %.0f km, maille %.0f m"
               % (h_haut, h_ref, portee / 1000.0, a.pas), file=sys.stderr)
     dossier = Path(a.releve)
-    g = json.loads((dossier / "relief.grille").read_text())
+    g = grille(dossier)
     st = json.loads((dossier / "station.json").read_text())
     repere = Repere(float(st["origine"]["lat"]), float(st["origine"]["lon"]))
     if not a.horizon and (not 50.0 <= a.pas <= 400.0 or not 1000.0 <= a.marge <= 60000.0):

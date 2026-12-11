@@ -46,7 +46,7 @@
    au premier doigt posé, _sur_un_bouton lisait `visible` du bouton libéré. Corrigé (0.2.12). Lanceur : « mémoire
    inconnue » sous Windows (le cœur ne lit la mémoire que sous Linux) — relue par le lanceur.
    Multijoueur (point 6) : la session « funi » a corrigé le pupitre client (commit e46b412 du simulateur, pas encore
-   publié) — la 3D relaie `pn_suivi` ; Cimes embarque la v1.89.0 : prendre la version suivante quand elle sort.
+   publié) — la 3D relaie `pn_suivi` ; Cimes embarque la v1.90.0 (suivi réseau du pupitre, ciel clair) depuis le 11/12 — publiée avec la prochaine version.
 8. En attente de l'utilisateur : réécrire ou non l'historique (chemin du NAS dans 3 commits).
 9. Panoramic d'après deux vidéos de l'utilisateur (gardées hors dépôt, `Cimes_videos_Panoramic/` à côté du dépôt,
    jamais publiées) : départ de Helbronner et pylône suspendu (cadre tenu par un câble vertical ancré au glacier),
@@ -73,10 +73,35 @@
 16. Grand Paradis (TSD, côté suisse des Portes du Soleil) : virage peu avant l'arrivée (relevé tout droit à tort) —
     gare d'angle comme l'intermédiaire de Bollin–Fresse, sans demi-tour ni débarquement : débrayage, passage à
     ~2 m/s dans l'arrondi, rembrayage.
+19. Zone HD unique (idée de l'utilisateur, 11/12) : Praz de Lys–Sommand, Portes du Soleil et Chamonix sont
+    voisins (Portes du Soleil et Chamonix à 3 km l'un de l'autre). Union des trois grilles : 46,1 × 64,7 km =
+    2 981 km², contre 1 744 km² pour la somme des trois (1,7×) ; packs actuels 0,15 + 1,5 + 2,3 Go → ~6,5 Go estimé
+    (ESTIMÉ, proportionnel à la surface). Pistes : (a) un relevé « Haute-Savoie nord » à une seule grille et un seul
+    pack — une station = une grille dans le moteur, donc gros changement (repère commun, lignes des trois) ;
+    (b) recommandé d'abord : fabrication commune (une mosaïque régionale au mètre, téléchargée une fois), chaque
+    station découpe sa fenêtre élargie aux sommets voisins visibles, et le relief lointain prend la mosaïque à 25 m
+    au lieu des tuiles mondiales. Relief lointain + horizon faits le 11/12 pour Portes du Soleil, 3 Vallées, Praz de
+    Lys, Zermatt (outil : ancien format de grille « noeuds » accepté).
+    DÉCISION de l'utilisateur (11/12) : FABRICATION COMMUNE, mais « ça me gêne de ne pas voir au loin ». Donc :
+    (1) mosaïque régionale au mètre/à 25 m téléchargée une fois (IGN, swisstopo, VDA) ; (2) fenêtre HD de chaque
+    station élargie aux domaines voisins ; (3) lointain bien plus net : aujourd'hui anneau à 250 m sur 30 km, teinté
+    selon l'altitude (porte.gd _image_teinte) → viser 50-100 m sur 30-60 km, pris sur la mosaïque, avec la photo
+    aérienne (Sentinel-2 10 m ou SWISSIMAGE/BD ORTHO réduites) au lieu de la teinte ; horizon 1-1,5 km jusqu'à
+    200 km. Coût moteur (mémoire, images/s) à MESURER avant de généraliser.
+16bis. Funitel (11/12) : véhicule (cadre à 4 pinces sur 2 câbles, caisse Zeta), pylônes, deux boucles de tracteur,
+    branché (porte « funitel » → cabine_funitel ; compléments 3 Vallées : Péclet, 3 Vallées, Grand Fond, Thorens).
+    Construit sans erreur (Péclet 3 042 m, 11 pylônes). Reste : demi-tour des deux câbles, lanceurs à double pneu,
+    vérification à l'écran.
 17. Relief HD côté suisse moins beau que côté français (Portes du Soleil) : à améliorer si une source le permet.
 18. Zermatt : la zone s'arrête avant le Cervin (on ne le voit pas) — étendre jusqu'au Mont Rose inclus, Cervin en
     relief ultra détaillé dans la zone, montagnes du fond moins détaillées jusqu'à 100-200 km (relief lointain).
     (Zermatt mieux que le côté suisse des Portes du Soleil.)
+    11/12 : Cervin DANS la grille (4 471 m à 25 m, au mètre dans le pack HD) ; manquait le relief lointain (seule
+    Chamonix en avait : au-delà du bord, sol prolongé à plat). Fait : relief_lointain (30 km, 200 m) + horizon
+    (132 km, 1,5 km) → Mont Rose visible au loin (paquet essai27). Élargir la grille de 13,2 km à l'est (essayé :
+    etendre_relief.py) casse relief_fin.bin et le pack HD (calés sur NCX/NCZ) et les sources du pack ne sont plus
+    là (dossiers temporaires) : annulé. Pour le Mont Rose au mètre : refaire le pack (swisstopo + VDA) sur la grille
+    élargie. Même manque de relief lointain sur Portes du Soleil, 3 Vallées, Praz de Lys : à faire.
 
 **11/12 matin** : essai du PC (session Claude du PC, en Remote Control) — version 0.2.10 posée, mais Chamonix restait
 l'ANCIEN paquet : la mise à jour par le lanceur (`*-app-*.zip`) exclut les stations (`exclus_de_la_maj`), seul

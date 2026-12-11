@@ -253,6 +253,8 @@ static func _modele(famille: String, places: int) -> String:
 			return "cabine_omega4"
 		"trois_s":
 			return "cabine_3s"
+		"funitel":
+			return "cabine_funitel"
 		"telepherique":
 			return "cabine_tph"
 		"teleski":
