@@ -21,6 +21,18 @@
 4. Panoramic Mont-Blanc : skieurs assis hors des petites cabines ; marche pulsée incompréhensible (expliquer ou
    lisser) ; Gros Rognon = bâtiment enterré où les deux voies entrent écartées et tournent (poulies, galets) ;
    pylône suspendu accroché à la paroi, une voie plus haute que l'autre, câble dans le pylône ; cabines sous terre.
+   ✅ skieurs hors des cabines (11/12, c3e6663) : CAUSE — caisse réduite à l'Omega III (0,78 × 0,82) mais places de
+   l'Omega IV (10 places, 5 par banquette, banquettes à ±0,50 m) : occupants jusqu'à 0,30 m hors des flancs, 7–10 cm
+   dans la paroi du fond. Corrigé : 4 places (publié), 2 par banquette, banquettes et collisions avec la caisse
+   (`VehiculeRemontee.petite_cabine`, `place_cabine`, `places_banquette`), ligne : `places_vehicule` 4. Banc
+   `banc_modele --modele=cabine_pulse --passagers` : 8 occupants (4 dessinés + joueur à chaque place) dans la coque,
+   marge 1,8 cm (témoin `--modele=telecabine` inchangé : +4,4 cm aux places des bouts, défaut ancien non traité).
+   Jambes des vis-à-vis qui se croisent au milieu (cabine étroite, ESTIMÉ).
+   ✅ marche pulsée expliquée (choix : ligne d'état, sans fenêtre ni lissage) : à bord « départ dans N s »,
+   « arrêt en ligne, un autre train de cabines est en gare — reprise dans N s » ; à pied à 40 m d'une gare « train à
+   quai, départ dans N s » / « prochain train à quai dans N s » (dernier trajet mesuré : annoncé à 0,1 s près au banc).
+   Sortie et montée seulement à l'arrêt (on sortait à 3,3 m/s, 10 m avant l'arrêt). `banc_pulse --a-bord` vert
+   (trajet complet 716 s, 6 arrêts, joueur à 2 mm de sa place sur 42 957 mesures). Pas encore vu à l'écran.
 5. Aiguille du Midi : 2e tronçon — gare en porte-à-faux sur le vide, cabine qui entre à la pente du câble (pas
    d'arrondi), pas de montagne bricolée traversable ; piton nord (gare) → passerelle → piton central (ascenseur vers
    l'antenne) → gare du Panoramic sur le côté qui lance dans le vide. Tracteur : visible partout, sans à-coups.
