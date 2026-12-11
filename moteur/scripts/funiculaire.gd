@@ -306,6 +306,10 @@ func toggle_doors() -> void:
 func _suivre_pn_reseau(delta: float) -> bool:
 	if main.pn_reseau.is_empty() or physics == null:
 		return false
+	# (programme PC : le pupitre Python mène la rame ici ; la suivre aussi la faisait sauter entre deux positions)
+	if main.client_mode:
+		main.pn_reseau = {}
+		return false
 	if main.reseau == null or not main.reseau.connecte:
 		main.pn_reseau = {}
 		return false

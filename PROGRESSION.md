@@ -38,6 +38,10 @@
    l'antenne) → gare du Panoramic sur le côté qui lance dans le vide. Tracteur : visible partout, sans à-coups.
 6. Multijoueur : relais non livré dans Cimes (aucune adresse : fonction coupée) ; salon pas lié à la station ;
    Tignes au programme PC : le joueur au pupitre doit être l'hôte (sinon la rame saute). À rendre compatible.
+   ✅ salons liés à la station (78a8ad7). ✅ (12/12 nuit) programme PC : le pupitre demande toujours la main du
+   funiculaire (même à ski) et n'applique plus la rame publiée par un autre (`reseau_client._gestes_locaux`,
+   `funiculaire._suivre_pn_reseau`) ; 4 bancs réseau verts, MAIS non essayé avec le vrai pupitre Python (aucun banc ne
+   le lance). RESTE : relais en ligne (déploiement + nom public = décision de l'utilisateur ; `serveurs.cfg` hors dépôt).
 7. Plantage du 11/12 12:50 (heure du PC) : 0.2.10 (le lanceur, démarré à 10:49, n'a pas vu la 0.2.11 publiée à 11:34),
    Les 3 Vallées, violation d'accès 0xC0000005 sans pile GDScript ; journal coupé net (60 i/s, bascules de détail des
    remontées juste avant). Minidump présent, aucun débogueur sur le PC (WinDbg : accord de l'utilisateur). Seule

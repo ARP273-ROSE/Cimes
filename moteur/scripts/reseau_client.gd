@@ -1138,9 +1138,12 @@ func _executer_ordre(d: Dictionary) -> void:
 
 
 ## Mener le funiculaire (hors mode skieur) : on en demande la main, renouvelée toutes les 10 s.
+## Programme PC (client_mode : le pupitre Python mène la rame, même quand on skie) : la main toujours demandée — un
+## autre hôte publiait sa rame, que le pupitre remettait à sa place à l'image suivante : la rame sautait (PLAN DU
+## 11/12, item 6).
 func _gestes_locaux() -> void:
 	_t_pn -= 0.1
-	if main != null and main.get("physics") != null and not bool(main.get("mode_skieur")) and _t_pn <= 0.0:
+	if main != null and main.get("physics") != null and (not bool(main.get("mode_skieur")) or bool(main.get("client_mode"))) and _t_pn <= 0.0:
 		_t_pn = 10.0
 		_demander(PN)
 
