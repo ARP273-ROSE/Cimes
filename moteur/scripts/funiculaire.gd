@@ -1284,7 +1284,7 @@ func _funi_fin_image(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if cabin == null:
+	if not is_instance_valid(cabin) or not is_instance_valid(main):
 		return
 	# 🔴 Le suivi des doigts se fait dans TOUS les modes de vue. Un doigt posé
 	# en vue extérieure et relâché en vue cabine — le bouton VUE lui-même,

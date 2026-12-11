@@ -1216,7 +1216,11 @@ func _unhandled_input(event: InputEvent) -> void:
 # Actif uniquement en vue EXTÉRIEURE ; les taps sur les boutons tactiles
 # restent fonctionnels (on ne consomme pas l'événement).
 func _input(event: InputEvent) -> void:
-	funi._input(event)
+	# (plantages 0xC0000005 du 11/12/2026, 0.2.10, Les 3 Vallées : pile _input → script → script → lecture d'une
+	# propriété d'un objet libéré ; en version publiée, Godot ne vérifie pas un objet libéré — rien vers le
+	# funiculaire quand la station n'en a pas)
+	if avec_funiculaire and is_instance_valid(funi):
+		funi._input(event)
 
 
 # Inversion du sens de marche (touche I / bouton INVERSER) — cas d'usage :

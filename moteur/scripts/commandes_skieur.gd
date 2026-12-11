@@ -672,10 +672,10 @@ func _input(event: InputEvent) -> void:
 	# est donc toujours pris en compte, et un doigt « reposé » sans avoir été levé repart de zéro.
 	if event is InputEventScreenTouch and not (event as InputEventScreenTouch).pressed:
 		if (event as InputEventScreenTouch).index in _doigts or (event as InputEventScreenTouch).index in [_doigt_joy, _doigt_vue, _doigt_zoom]:
-			if skieur == null or not skieur.actif or not visible:
+			if not is_instance_valid(skieur) or not skieur.actif or not visible:
 				_lacher((event as InputEventScreenTouch).index)
 				return
-	if skieur == null or not skieur.actif or not visible:
+	if not is_instance_valid(skieur) or not skieur.actif or not visible:
 		return
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 		var ir: int = (event as InputEventScreenTouch).index

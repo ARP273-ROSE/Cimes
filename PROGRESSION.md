@@ -29,7 +29,20 @@
 7. Plantage du 11/12 12:50 (heure du PC) : 0.2.10 (le lanceur, démarré à 10:49, n'a pas vu la 0.2.11 publiée à 11:34),
    Les 3 Vallées, violation d'accès 0xC0000005 sans pile GDScript ; journal coupé net (60 i/s, bascules de détail des
    remontées juste avant). Minidump présent, aucun débogueur sur le PC (WinDbg : accord de l'utilisateur). Seule
-   erreur du journal : JSON vide du relief lointain (porte.gd, inoffensive) — corrigée.
+   erreur du journal : JSON vide du relief lointain (porte.gd, inoffensive) — corrigée. Minidump lu par la session du
+   PC : MÊME adresse que les plantages de Chamonix en 0.2.8 (cimes_3d.exe+0x4a6c41b, lecture à 0xFFFF…FFFF, fil
+   principal ; recherche ClassDB sur un objet libéré depuis le traitement d'une entrée souris/clavier — voir plus bas
+   « Crash de Chamonix (0.2.8) »). Ni la carte ni le chargement en cause cette fois : en pleine partie, après une
+   dépose de perche. Piste : un gestionnaire de bouton/clic qui lit une propriété d'un nœud libéré (en release, Godot
+   ne vérifie pas les objets libérés dans un Variant) — véhicules et pylônes remplacés aux bascules de détail.
+   Pile exacte (cdb sur le PC, sans symboles) croisée avec le modèle officiel 4.6.3 (`.pdata` + chaînes des
+   fonctions, script `outils/calculs/` non : scratchpad sym.py) : DisplayServerWindows::process_events → Input →
+   Viewport::push_input → Node::_input (appel du script) → GDScript → Object::callp → GDScript (2e fonction) →
+   lecture de propriété → plantage. Le 1er `_input` de script appelle donc une méthode d'un autre script, qui lit un
+   objet libéré. Seul `_input` du genre : main.gd → funi._input (cabin, main). Garde-fous posés (is_instance_valid
+   dans main/funiculaire/commandes_skieur ; rien vers le funiculaire sans funiculaire). À confirmer : non reproduit.
+   Multijoueur (point 6) : la session « funi » a corrigé le pupitre client (commit e46b412 du simulateur, pas encore
+   publié) — la 3D relaie `pn_suivi` ; Cimes embarque la v1.89.0 : prendre la version suivante quand elle sort.
 8. En attente de l'utilisateur : réécrire ou non l'historique (chemin du NAS dans 3 commits).
 9. Panoramic d'après deux vidéos de l'utilisateur (gardées hors dépôt, `Cimes_videos_Panoramic/` à côté du dépôt,
    jamais publiées) : départ de Helbronner et pylône suspendu (cadre tenu par un câble vertical ancré au glacier),
