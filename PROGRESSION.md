@@ -6,7 +6,7 @@
 - **Lognan (Chamonix)** : arrivée de la télécabine et départ du 3S à 31 m sur la carte, bâtiments imbriqués. Nouveaux
   compléments `gares_decalees` (reculs_amont / avances_aval → tables RECULS_AMONT / AVANCES_AVAL) et `paliers` (table
   PALIERS), portés par `moteur/gares.json` jusqu'au moteur (`porte.gd`). Écart choisi au calcul Sage
-  (`/mnt/apps_pool/sage/cimes/lognan.sage`) : 18 m chacune (ESTIMÉ, à revoir sur photos), palier 1964,5 m, raccord 25 m.
+  (`outils/calculs/lognan_gares.sage`) : 18 m chacune (ESTIMÉ, à revoir sur photos), palier 1964,5 m, raccord 25 m.
   Vu à l'écran (capture banc) : deux gares distinctes. `banc_station --modeles=cabine_3s` : 3S pris, emporté, déposé
   (459 s, +1272 m). Paquet remis dans la préversion `stations`. Décor HD pas à refaire : `decor_pc.gd` écarte les bâtiments
   d'après les lignes posées (gares déplacées comprises).
