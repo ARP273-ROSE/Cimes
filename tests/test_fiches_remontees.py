@@ -106,3 +106,24 @@ def test_de_la_copie_au_releve(tmp_path, capsys):
     perche = json.loads((releve / "tk_ecole.json").read_text(encoding="utf-8"))
     assert perche["vitesse"] == 3.2 and len(perche["pylones"]) == 5 and "position des pylônes" in perche["estime"]
     assert perche["places"] == 1
+
+
+def test_constructeur_de_la_remontee_pas_du_cable_ni_des_cabines():
+    # (audit du 11/12/2026 : le constructeur du câble ou des cabines était pris pour celui de la remontée, et le bloc
+    # des cabines faisait perdre vitesse et année)
+    paires = [("Année de construction", "2021"), ("Constructeur", "Atelier A"), ("Année de construction", "2021"),
+              ("Vitesse d'exploitation maximale", "7 m/s"), ("Longueur développée", "4945 m"),
+              ("Constructeur", "Cablier X"), ("Diamètre du câble", "64 mm"),
+              ("Constructeur", "Carrossier Y"), ("Capacité", "10 places assises")]
+    f = F.fiche({"titre": "Télécabine débrayable 10 places (TCD10) d'Essai",
+                 "champs": F.fiche_actuelle(paires, "Télécabine débrayable 10 places (TCD10) d'Essai")})
+    assert (f["constructeur"], f["vitesse"], f["annee"], f["longueur"], f["cable_mm"]) == ("Atelier A", 7.0, 2021.0, 4945.0, 64.0)
+    # rubriques « * Caractéristiques du câble / des véhicules »
+    paires = [("Constructeur", "Atelier A"), ("Vitesse maximale", "6 m/s"), ("* Caractéristiques du câble", "Constructeur"),
+              ("Constructeur", "Cablier X"), ("* Caractéristiques des véhicules", "Constructeur"), ("Constructeur", "Carrossier Y")]
+    f = F.fiche({"titre": "t", "champs": F.fiche_actuelle(paires, "t")})
+    assert (f["constructeur"], f["vitesse"]) == ("Atelier A", 6.0)
+    # fabricant de câble connu, seul constructeur de la page : écarté ; l'adresse du reportage prime
+    assert "constructeur" not in F.fiche({"titre": "t", "champs": {"Constructeur": "Fatzer"}})
+    assert F.constructeur_adresse("reportage-tcd10-d-orelle-doppelmayr-8285.html") == "Doppelmayr"
+    assert F.fiche({"titre": "t", "champs": {"Constructeur": "CWA"}, "constructeur": "Poma"})["constructeur"] == "Poma"

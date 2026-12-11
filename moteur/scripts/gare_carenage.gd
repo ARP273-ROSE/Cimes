@@ -53,7 +53,7 @@ static func style_pour(constructeur: String, annee: int, famille: String) -> Str
 		if annee >= 2015 and not famille.begins_with("cabine"):
 			return "doppelmayr_dline"      # (la télécabine de Solaise garde l'UNI-G)
 		return "doppelmayr_unig" if annee >= 2000 else "doppelmayr_uni"
-	if c.find("poma") >= 0 or c.find("ingelo") >= 0 or c.find("ingélo") >= 0 or c.find("fatzer") >= 0:
+	if c.find("poma") >= 0 or c.find("ingelo") >= 0 or c.find("ingélo") >= 0:
 		return "poma_moderne" if annee >= 2010 else "poma_classique"
 	if c.find("leitner") >= 0:
 		return "leitner" if annee >= 2010 else "doppelmayr_uni"

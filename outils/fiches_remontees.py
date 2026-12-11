@@ -34,7 +34,10 @@ CHAMPS = {
     "vitesse d'exploitation": "vitesse", "vitesse maximale": "vitesse_max", "vitesse": "vitesse",
     "debit": "debit", "debit a la montee": "debit", "debit maximum": "debit",
     "nombre de pylones": "pylones", "nb pylones": "pylones",
-    "annee de construction": "annee",
+    "annee de construction": "annee", "annee de mise en service": "annee",
+    "vitesse d'exploitation maximale": "vitesse", "duree du parcours": "trajet_s", "duree du trajet": "trajet_s",
+    "debit a la montee et a la descente": "debit", "debit de lancement": "debit", "longueur inclinee": "longueur",
+    "puissance du moteur principal": "puissance_kw",
     "capacite": "places", "nombre de vehicules": "vehicules", "espacement": "espacement",
     "diametre du cable": "cable_mm", "puissance developpee": "puissance_kw", "puissance": "puissance_kw",
     "pente maximale": "pente_max", "pente maxi": "pente_max", "pente moyenne": "pente_moy",
@@ -80,20 +83,78 @@ def duree(t: str):
     return v if v is not None and "s" in t else (v * 60 if v is not None else None)
 
 
+# champs qui décrivent l'appareil lui-même (et non ses véhicules ou son câble)
+CHAMPS_APPAREIL = {n for n, c in CHAMPS.items() if c in ("longueur", "longueur_h", "alt_aval", "alt_amont", "vitesse",
+                                                          "vitesse_max", "debit", "trajet_s", "denivele", "annee",
+                                                          "pente_max", "pente_moy", "pylones", "puissance_kw")}
+
+
+# Constructeur de la remontée d'après l'adresse du reportage (« reportage-tcd10-d-orelle-doppelmayr-8285.html ») : le
+# site y classe chaque appareil par son constructeur. Prime sur le champ « Constructeur » de la page, qui est parfois
+# celui du câble (Fatzer, Arcelor Mittal, Trefileurope…) ou des cabines (CWA, Sigma…) — audit du 11/12/2026.
+CONSTRUCTEURS_ADRESSE = {
+    "poma": "Poma", "pomagalski": "Poma", "mautino": "Montaz Mautino", "leitner": "Leitner",
+    "doppelmayr": "Doppelmayr", "garaventa": "Garaventa", "montagner": "Montagner", "roll": "Von Roll",
+    "gmm": "GMM", "skirail": "Skirail", "agamatic": "Agamatic", "bartholet": "Bartholet", "bmf": "Bartholet",
+    "habegger": "Habegger", "ingelo": "Ingélo", "buhler": "Bühler", "agudio": "Agudio", "muller": "GMD Müller",
+    "finotello": "Finotello", "montaval": "Montaval", "graffer": "Graffer", "baco": "Baco", "nascivera": "Nascivera",
+    "duport": "Duport", "giovanola": "Giovanola", "lst": "LST", "kupfer": "Kupfer", "applevage": "Applevage",
+    "weber": "Weber", "transcable": "Transcâble", "idm": "IDM", "oehler": "Oehler", "marchisio": "Marchisio",
+    "mecalift": "Mecalift", "holzl": "Hölzl", "borer": "Borer", "gimar": "Gimar", "neyrpic": "Neyrpic", "axet": "Axet",
+}
+# fabricants de câbles et de véhicules : jamais pris pour le constructeur d'une remontée
+COMPOSANTS = ("arcelor", "fatzer", "trefileurope", "teufelberger", "redaelli", "casar", "brugg", "cwa", "sigma",
+              "carvatech", "gangloff", "frey", "tissage")
+
+
+def constructeur_adresse(nom_page: str) -> str:
+    m = re.match(r"reportage-(.+)-\d+\.html$", nom_page or "")
+    return CONSTRUCTEURS_ADRESSE.get(m.group(1).rsplit("-", 1)[-1], "") if m else ""
+
+
 def fiche_actuelle(paires: list, titre: str) -> dict:
     """Une page décrit souvent les appareils d'avant (remplacés) puis l'actuel, chacun avec sa fiche : les champs
     sont découpés en fiches (une fiche commence quand un champ déjà vu revient), et l'on garde celle de l'appareil
     du titre — même nombre de places, sinon la dernière des plus fournies. Les balanciers « P1 », « P2 »… sont
     toujours ceux de l'appareil actuel."""
     blocs, courant = [], {}
+    rubrique = ""
     for nom, valeur in paires:
         if re.fullmatch(r"P ?\d{1,2}\s*[A-Za-z]?", nom):
             continue
+        # (« * Caractéristiques du câble », « * Caractéristiques des véhicules » : leur constructeur n'est pas celui
+        # de la remontée — Fatzer, CWA…)
+        if nom.startswith("*"):
+            rubrique = sans_accent(nom)
+            continue
+        if sans_accent(nom) == "constructeur" and ("cable" in rubrique or "vehicule" in rubrique):
+            nom = "Constructeur (%s)" % ("câble" if "cable" in rubrique else "véhicules")
         if nom in courant:
             blocs.append(courant)
             courant = {}
         courant[nom] = valeur
     blocs.append(courant)
+    # sous-sections d'un appareil (véhicules, câble : chacune a son « Constructeur », qui ouvrait un bloc) : un bloc
+    # sans aucune caractéristique de l'appareil est rattaché au précédent, sans rien y écraser. Le bloc des cabines
+    # l'emportait sinon (sa capacité est celle du titre) : constructeur des cabines ou du câble pris pour celui de la
+    # remontée, vitesse et année perdues (TCD10 d'Orelle : CWA au lieu de Doppelmayr, retour d'utilisateur du 11/12/2026)
+    fusion = []
+    for bloc in blocs:
+        if fusion and not any(sans_accent(nom) in CHAMPS_APPAREIL for nom in bloc):
+            for nom, valeur in bloc.items():
+                fusion[-1].setdefault(nom, valeur)
+        else:
+            fusion.append(bloc)
+    # (en-tête répété avant la fiche — « Année de construction » puis exploitant, constructeur… — : rattaché à la suite)
+    if len(fusion) > 1 and not any(sans_accent(nom) in CHAMPS_APPAREIL - {"annee de construction"} for nom in fusion[0]):
+        for nom, valeur in fusion[0].items():
+            # (le constructeur de l'en-tête est celui de la remontée ; celui de la suite peut être le câblier)
+            if sans_accent(nom) == "constructeur":
+                fusion[1][nom] = valeur
+            else:
+                fusion[1].setdefault(nom, valeur)
+        fusion.pop(0)
+    blocs = fusion
     code = re.search(r"\(([A-Z]+)\s*(\d+)?", titre)
     places = int(code.group(2)) if code and code.group(2) else None
 
@@ -132,7 +193,8 @@ def extraire(copies, sortie):
                 for m in re.finditer(motif, x):
                     paires.setdefault(m.start(), (m.group(1).strip(), m.group(2).strip()))
             champs = fiche_actuelle([paires[k] for k in sorted(paires)], str(v.get("titre", "")))
-            out["%s:%s" % (racine.name, ident)] = {"titre": v.get("titre", ""), "ariane": v.get("ariane") or [], "champs": champs}
+            out["%s:%s" % (racine.name, ident)] = {"titre": v.get("titre", ""), "ariane": v.get("ariane") or [], "champs": champs,
+                                                   "constructeur": constructeur_adresse(str(v["nom"]))}
     Path(sortie).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     print(len(out), "reportages lus")
 
@@ -174,8 +236,13 @@ def fiche(brut: dict) -> dict:
             v = sans_accent(valeur)
             if "gauche" in v or "droite" in v:
                 f.setdefault("sens", "gauche" if "gauche" in v else "droite")
-        elif n == "constructeur":
+        elif n == "constructeur" and not any(c in sans_accent(valeur) for c in COMPOSANTS):
             f.setdefault("constructeur", re.sub(r"[^\w .&/()'-]", "", valeur)[:60].strip())
+    if brut.get("constructeur"):
+        f["constructeur"] = str(brut["constructeur"])
+    # (« vitesse maximale » seule : c'est la vitesse d'exploitation de la fiche)
+    if "vitesse" not in f and "vitesse_max" in f:
+        f["vitesse"] = f["vitesse_max"]
     return f
 
 
@@ -347,7 +414,7 @@ def poser(fiches_json, releve, domaines):
             sur("debit", f["debit"])
         if "annee" in f:
             sur("annee", int(f["annee"]))
-        if "constructeur" in f and not ligne.get("constructeur"):
+        if "constructeur" in f:
             sur("constructeur", f["constructeur"])
         if "cable_mm" in f:
             sur("diametre_cable", f["cable_mm"], "diametre_cable")
