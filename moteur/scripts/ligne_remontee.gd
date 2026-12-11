@@ -1258,6 +1258,58 @@ func _calculer_tetes() -> void:
 	_bornes_tetes()
 	_compressions_appuyees()
 	_angles_minimaux()
+	# portée qui passe encore sous la garde, têtes au plafond de leur type : un pylône y manque (relevé incomplet) —
+	# intercalé au pire endroit, puis tout est recalculé (PLAN DU 11/12, point 2 : « pylônes ajoutés si le survol mini
+	# est impossible » ; audit des Portes du Soleil du 12/12 : câble chargé 0,6 à 7,6 m sous le sol aux Bochasses,
+	# Grand Paradis, Têtes). Hauteurs calculées seulement ; pylône ESTIMÉ (« reconstitue »).
+	if _pylones_ajoutes_garde < 3 and _intercaler_pour_garde():
+		_pylones_ajoutes_garde += 1
+		await _calculer_tetes()
+
+
+var _pylones_ajoutes_garde: int = 0
+const GARDE_MANQUE_AJOUT: float = 0.5     # (m) manque de garde à partir duquel un pylône est intercalé
+const ECART_AJOUT: float = 25.0           # (m) d'un pylône ou d'un nez de gare, au moins
+
+
+## Pylône intercalé là où le brin montée chargé passe le plus sous la garde ; vrai s'il en a posé un.
+func _intercaler_pour_garde() -> bool:
+	if tricable() or vaetvient() or teleski() or pylones.is_empty() or _tetes.size() != pylones.size() \
+			or not _hauteurs_calculees():
+		return false
+	var pts: Array = _points_appui()
+	var pire: float = GARDE_MANQUE_AJOUT
+	var d_pire: float = -1.0
+	var L: float = longueur_h()
+	for i in range(pts.size() - 1):
+		var a: Array = pts[i]
+		var b: Array = pts[i + 1]
+		var a_p: float = _a_portee(a[0], a[1], b[0], b[1], true)
+		var xc: Array = chainette_xm_c(a[0], a[1], b[0], b[1], a_p)
+		for k in range(1, 24):
+			var d: float = lerpf(a[0], b[0], float(k) / 24.0)
+			if d < l_gare + ECART_AJOUT or d > L - l_gare - ECART_AJOUT:
+				continue
+			if d - float(a[0]) < ECART_AJOUT or float(b[0]) - d < ECART_AJOUT:
+				continue
+			var yc: float = a_p * cosh((d - float(xc[0])) / a_p) + float(xc[1])
+			var sol: float = maxf(terrain(d), maxf(_sol_ligne(voie * 0.5 + decalage_axe(d), -d), _sol_ligne(-voie * 0.5 + decalage_axe(d), -d)))
+			var manque: float = sol + _garde_exigee(d) - yc
+			if manque > pire:
+				pire = manque
+				d_pire = d
+	if d_pire < 0.0:
+		return false
+	var nv: Dictionary = {"d": d_pire, "montee": [[8, "S"]], "descente": [[6, "S"]], "compo_estimee": true,
+		"h_calcul": true, "reconstitue": true, "k": -1}
+	if (pylones[0] as Dictionary).has("x"):
+		nv["x"] = decalage_montee(d_pire)
+	var j: int = 0
+	while j < pylones.size() and float(pylones[j]["d"]) < d_pire:
+		j += 1
+	pylones.insert(j, nv)
+	print("[Pylônes] %s : pylône ESTIMÉ intercalé à d = %.0f m (câble chargé %.1f m sous la garde)" % [name, d_pire, pire])
+	return true
 
 
 ## Têtes précalculées présentes pour tous les pylônes.

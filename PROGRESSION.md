@@ -103,6 +103,11 @@
     RESTE : forme du pylône (plus large) d'après photos de profil — `fut_pylone` [tête, fruit] existe déjà dans
     les compléments, à régler quand on aura les cotes (forum RM.net refuse l'accès automatique).
 13. Hauteurs des remontées sur TOUS les domaines sauf Tignes (point 2, en cours).
+    (12/12 nuit) audit `banc_audit_pylones` : Praz de Lys–Sommand 0 défaut ; Portes du Soleil 22 (survols > 15 m des
+    télésièges surtout ; 3 gardes négatives). Pylône ESTIMÉ intercalé par le moteur là où le câble chargé reste sous la
+    garde têtes au plafond (`_intercaler_pour_garde`, hauteurs calculées seulement, 3 au plus par ligne) : Têtes réglé
+    (−6,5 m → plus de défaut), Grand Paradis −7,6 → −1,8 m (ligne relevée droite à tort, point 16), Bochasses −0,6 m à
+    32 m de l'arrivée laissé. RESTE : Brochaux 2,8–3,3°/galet (P9, P11), survols, 3 Vallées et Chamonix à auditer.
 14. ✅ (complément) Prodains Express (Avoriaz) : 3S et non téléphérique (Leitner-Poma 2013, 7 m/s, voie 10 m, 35 places).
 15. FUNITEL à apprendre au moteur (Péclet, Funitel 3 Vallées, Grand Fond, Thorens — aujourd'hui dessinés en 3S) : deux
     tracteurs par voie (Péclet : écartement 3,4 m, voie 7,2 m, câbles de 50 mm, 6,66 m/s, cabines à 4 pinces Städeli,
