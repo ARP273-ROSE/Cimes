@@ -2287,7 +2287,7 @@ func _araser(a: Vector2, u: Vector2, ar: Array) -> void:
 
 ## Télécabine débrayable (couloir de sortie des gares) : ni téléphérique, ni 3S, ni funiculaire.
 static func _telecabine(fam: String) -> bool:
-	return fam.begins_with("cabine") and not fam in ["cabine_tph", "cabine_3s", "cabine_funi"]
+	return fam.begins_with("cabine") and not fam in ["cabine_tph", "cabine_3s", "cabine_funi", "cabine_funitel"]
 
 
 func _creuser_gare(o: Vector2, u: Vector2, demi: float, long_g: float, fosse_sortie: float = 0.0) -> void:

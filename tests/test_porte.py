@@ -127,6 +127,18 @@ def test_depart_a_ski_avec_et_sans_funiculaire(option, attendu):
     assert "SCRIPT ERROR" not in sortie, [l for l in sortie.splitlines() if "SCRIPT ERROR" in l][:5]
 
 
+def test_doigts_sans_funiculaire():
+    """Doigts posés et glissés sur l'écran d'une station sans funiculaire : aucune erreur de script. Les boutons retirés
+    avec le funiculaire restaient dans la liste des boutons ; le premier doigt lisait l'un d'eux, libéré — erreur ici,
+    plantage 0xC0000005 dans la version publiée (0.2.8 à 0.2.11, reproduit le 11/12/2026)."""
+    fait = subprocess.run([GODOT, "--headless", "--path", str(MOTEUR), "-s", "res://cimes/banc_entrees.gd", "--",
+                           "--mode=normal", "--depart=domaine", "--sans-funiculaire", "--duree=12", "--tactile"],
+                          capture_output=True, text=True, timeout=600)
+    sortie = fait.stdout + fait.stderr
+    assert "BANC_ENTREES fin" in sortie, sortie[-1500:]
+    assert "SCRIPT ERROR" not in sortie, [l for l in sortie.splitlines() if "SCRIPT ERROR" in l][:5]
+
+
 def test_station_du_coeur_seul_jouable(demo):
     """La station de démonstration ne porte rien pour le moteur 3D : la porte déduit relief, lignes et teinte du sol
     de ce que le cœur a vérifié, et le jeu y démarre à ski, sans funiculaire, trente secondes sans erreur."""

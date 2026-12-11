@@ -92,7 +92,44 @@ def _appeler(arguments: list[str]) -> dict:
 def profil_machine() -> dict:
     """Relevé de la machine par le cœur ({} si l'outil manque)."""
     r = _appeler(["hote"])
-    return r if "hote" in r else {}
+    if "hote" not in r:
+        return {}
+    # (le cœur ne lit la mémoire que sous Linux : « mémoire inconnue » sur un PC Windows de 64 Gio, 11/12/2026)
+    if isinstance(r["hote"], dict) and not r["hote"].get("memoire_mio"):
+        mio = memoire_mio()
+        if mio:
+            r["hote"]["memoire_mio"] = mio
+    return r
+
+
+def memoire_mio() -> int:
+    """Mémoire vive installée, en Mio, lue par le système (0 si on ne sait pas)."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            class _Etat(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+            etat = _Etat()
+            etat.dwLength = ctypes.sizeof(_Etat)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(etat)):
+                return int(etat.ullTotalPhys // (1024 * 1024))
+            return 0
+        if sys.platform == "darwin":
+            sortie = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, timeout=5)
+            return int(sortie.stdout.strip()) // (1024 * 1024)
+        with open("/proc/meminfo", encoding="utf-8") as f:
+            for ligne in f:
+                if ligne.startswith("MemTotal:"):
+                    return int(ligne.split()[1]) // 1024
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        return 0
+    return 0
 
 
 @dataclass

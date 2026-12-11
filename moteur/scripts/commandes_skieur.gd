@@ -58,8 +58,12 @@ var _b_carte: Button = null
 ## (QUITTER d'une station Cimes lancée seule reste : il ramène au lanceur.)
 func retirer_funiculaire() -> void:
 	var garder: bool = _b_quitter != null and _b_quitter.has_meta("lanceur")
+	# (retirés aussi de _boutons : _sur_un_bouton y lisait `visible` d'un bouton libéré au premier doigt posé — plantage
+	# 0xC0000005 de la version publiée, où Godot ne vérifie pas les objets libérés ; 0.2.8 à 0.2.11, Chamonix et
+	# Les 3 Vallées, reproduit le 11/12/2026 en tournant la vue au doigt)
 	for b in [_b_exploit, null if garder else _b_quitter]:
 		if b != null:
+			_boutons.erase(b)
 			b.queue_free()
 	_b_exploit = null
 	if not garder:
@@ -362,6 +366,8 @@ func _suivre_clavier() -> void:
 	if _col != null:
 		_col.offset_left = -24.0 - l
 	for b in _boutons:
+		if not is_instance_valid(b):
+			continue
 		(b as Button).custom_minimum_size.x = l
 		libeller(b, String((b as Button).get_meta("base", (b as Button).text)))
 
@@ -616,7 +622,7 @@ func _sur_un_bouton(p: Vector2) -> bool:
 	if poste != null and poste.is_visible_in_tree() and poste.get_global_rect().has_point(p):
 		return true
 	for b in _boutons:
-		if (b as Button).visible and (b as Button).get_global_rect().has_point(p):
+		if is_instance_valid(b) and (b as Button).visible and (b as Button).get_global_rect().has_point(p):
 			return true
 	return false
 

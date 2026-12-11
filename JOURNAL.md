@@ -1,5 +1,19 @@
 # Journal de Cimes
 
+## 0.2.12 — plantage au doigt corrigé, pylônes, Panoramic (11/12/2026)
+
+- **Plantage** (0.2.8 à 0.2.11, Chamonix, Les 3 Vallées…) : dans une station sans funiculaire, le premier doigt posé
+  sur un écran tactile (ou une prise en main à distance qui envoie du tactile) faisait planter le jeu — la liste des
+  boutons gardait deux boutons retirés. Corrigé, avec des garde-fous sur les autres entrées.
+- **Lanceur** : la mémoire de la machine s'affiche aussi sous Windows (« mémoire inconnue »).
+- **Pylônes** des stations déduites : hauteurs calculées seulement là où aucune source n'en donne, galets ajoutés ou
+  retirés selon l'angle, support ou compression selon le sens, pylônes manquants ajoutés (Rosaël, Orelle-Caron…).
+- **Panoramic Mont-Blanc** : galets du chariot à la pente du câble, câbles stables (plus de flèche qui saute à chaque
+  arrêt des trains de cabines), plus de cabines dans le rocher aux deux gares. **Aiguille du Midi** : la cabine entre
+  en gare dans la pente du câble.
+- **Vitesses** publiées : Saulire Express 1 et 2 (6 m/s), Pas du Lac, Olympe (5 m/s) ; Prodains Express en 3S.
+- **Plan des pistes** : trains de Chamonix dessinés. **Multijoueur** : un salon appartient à sa station.
+
 ## 0.2.11 — la mise à jour automatique met tout à jour (11/12/2026)
 
 - **Stations** : au démarrage, le lanceur compare chaque station à celle publiée et télécharge celle qui a changé (ou

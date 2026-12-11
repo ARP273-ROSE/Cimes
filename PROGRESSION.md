@@ -40,7 +40,11 @@
    Viewport::push_input → Node::_input (appel du script) → GDScript → Object::callp → GDScript (2e fonction) →
    lecture de propriété → plantage. Le 1er `_input` de script appelle donc une méthode d'un autre script, qui lit un
    objet libéré. Seul `_input` du genre : main.gd → funi._input (cabin, main). Garde-fous posés (is_instance_valid
-   dans main/funiculaire/commandes_skieur ; rien vers le funiculaire sans funiculaire). À confirmer : non reproduit.
+   dans main/funiculaire/commandes_skieur ; rien vers le funiculaire sans funiculaire).
+   ✅ CAUSE TROUVÉE (reproduit par l'utilisateur en 0.2.11 : tourner la vue au doigt, écran tactile à distance) :
+   CommandesSkieur.retirer_funiculaire() libérait les boutons EXPLOITATION/QUITTER sans les retirer de `_boutons` ;
+   au premier doigt posé, _sur_un_bouton lisait `visible` du bouton libéré. Corrigé (0.2.12). Lanceur : « mémoire
+   inconnue » sous Windows (le cœur ne lit la mémoire que sous Linux) — relue par le lanceur.
    Multijoueur (point 6) : la session « funi » a corrigé le pupitre client (commit e46b412 du simulateur, pas encore
    publié) — la 3D relaie `pn_suivi` ; Cimes embarque la v1.89.0 : prendre la version suivante quand elle sort.
 8. En attente de l'utilisateur : réécrire ou non l'historique (chemin du NAS dans 3 commits).
@@ -70,6 +74,9 @@
     gare d'angle comme l'intermédiaire de Bollin–Fresse, sans demi-tour ni débarquement : débrayage, passage à
     ~2 m/s dans l'arrondi, rembrayage.
 17. Relief HD côté suisse moins beau que côté français (Portes du Soleil) : à améliorer si une source le permet.
+18. Zermatt : la zone s'arrête avant le Cervin (on ne le voit pas) — étendre jusqu'au Mont Rose inclus, Cervin en
+    relief ultra détaillé dans la zone, montagnes du fond moins détaillées jusqu'à 100-200 km (relief lointain).
+    (Zermatt mieux que le côté suisse des Portes du Soleil.)
 
 **11/12 matin** : essai du PC (session Claude du PC, en Remote Control) — version 0.2.10 posée, mais Chamonix restait
 l'ANCIEN paquet : la mise à jour par le lanceur (`*-app-*.zip`) exclut les stations (`exclus_de_la_maj`), seul

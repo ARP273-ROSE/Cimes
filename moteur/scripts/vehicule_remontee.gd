@@ -86,6 +86,10 @@ var cabine: bool = false
 ## lancement en gare, changements de pente aux pylônes, demi-tour sur la
 ## poulie — et amorti selon la masse (articulation, air).
 var pivot: Vector3 = Vector3.ZERO
+## Funitel : écart des deux tracteurs (m ; 0 : autre véhicule). Caisse de la grande cabine (famille « cabine_3s »),
+## pendue au milieu par un cadre à quatre pinces, deux sur chaque câble (LigneRemontee.funitel).
+var ecart_funitel: float = 0.0
+const H_SUSP_FUNITEL: float = 1.30     # du plan des câbles au toit de la cabine (ESTIMÉ : suspente courte)
 ## Cabine sans tige de guidage ni roulement (télécabine pulsée : pince fixe sous le chariot, LigneRemontee.chariot_pulse).
 var sans_tige: bool = false
 var masse: float = 650.0
@@ -297,7 +301,8 @@ func _par_indices(ix: PackedInt32Array) -> Node:
 ## Fabrication complète (le premier véhicule de chaque variante), en trois étapes : pince, corps, fin.
 ## (fusion en trois étapes, et la Zeta du 3S en deux : 24 ms d'un bloc pour sa fabrication, relevé du 08/11/2026)
 func _phases_fabrication() -> Array:
-	var corps: Array = [_zeta_chariot, _zeta_caisse] if famille == "cabine_3s" else [_fabriquer_corps]
+	var corps: Array = [_funitel_cadre if ecart_funitel > 0.0 else _zeta_chariot, _zeta_caisse] if famille == "cabine_3s" \
+		else [_fabriquer_corps]
 	return [_fabriquer_pince] + _phases_caisse() + corps + [_fabriquer_fin, _fusion_pince, _fusion_suspendu, _fusion_pieces]
 
 
@@ -371,6 +376,8 @@ func _fabriquer_fin() -> void:
 		# centre de gravité du pendule composé (suspente + demi-caisse + giration, audit du 14/11/2026)
 		masse = 2950.0 if famille == "cabine_3s" else (4500.0 if famille == "cabine_tph" else 850.0)
 		longueur_pendule = 4.36 if famille == "cabine_3s" else (7.0 if famille == "cabine_tph" else 3.0)
+		if ecart_funitel > 0.0:
+			longueur_pendule = 1.6       # (quatre pinces sur deux câbles : la cabine balance à peine)
 	elif famille.begins_with("perche"):
 		masse = 25.0
 		longueur_pendule = 1.6
@@ -873,6 +880,8 @@ func ouvrir_pince(t: float) -> void:
 static func hauteur_cable_gare(fam: String) -> float:
 	if fam == "cabine_tph":
 		return H_SUSP_TPH + 0.08 + 2.70 - 0.12
+	if fam == "cabine_funitel":
+		return H_SUSP_FUNITEL + 0.08 + _h_cab("cabine_3s") - 0.22
 	if fam == "cabine_3s":
 		# chariot → plancher de la Zeta (suspente, caisse, plancher à 0,20 m)
 		# (+ quai de 25 cm : les cabines passent dans une tranchée, le quai est
@@ -1069,7 +1078,7 @@ func _places_passagers() -> Array:
 		for avant in [false, true]:
 			for i in range(6):
 				out.append([Transform3D(Basis(Vector3.UP, PI) if avant else Basis.IDENTITY, place_assise(i, avant)), true])
-		var yp: float = -H_SUSP_3S - 0.08 - _h_cab("cabine_3s") + 0.22
+		var yp: float = -_hs3() - 0.08 - _h_cab("cabine_3s") + 0.22
 		for iz in range(3):
 			for ix in range(6):
 				out.append([Transform3D(Basis.IDENTITY, Vector3(-0.85 + 0.34 * ix, yp, -0.36 + 0.36 * iz)), false])
@@ -1232,7 +1241,7 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 	if famille == "cabine_3s":
 		# banquettes de 6 places face à face (z = ±0,95), plancher 0,20 m
 		# au-dessus du bas de la caisse
-		var yp: float = -H_SUSP_3S - 0.08 - _h_cab("cabine_3s") + 0.22
+		var yp: float = -_hs3() - 0.08 - _h_cab("cabine_3s") + 0.22
 		var xi: float = (clampf(float(i if i >= 0 else 2), 0.0, 5.0) - 2.5) * 0.45
 		var zs: float = 1.06 - 0.42
 		return Vector3(xi, yp + 0.44 + 0.045 - 0.45, -zs if avant else zs)
@@ -1268,9 +1277,9 @@ func formes_collision(cote_ext: float) -> Array:
 		f.append([Vector3(0.06, 2.5, lz), Vector3(cote_ext * 1.51, yt + 1.25, 0), true])
 		return f
 	if famille == "cabine_3s":
-		var yb: float = -H_SUSP_3S - 0.08 - _h_cab("cabine_3s") + 0.22
+		var yb: float = -_hs3() - 0.08 - _h_cab("cabine_3s") + 0.22
 		f.append([Vector3(2.9, 0.15, 2.8), Vector3(0, yb - 0.075, 0), false])           # plancher
-		f.append([Vector3(2.8, 0.10, 2.7), Vector3(0, -H_SUSP_3S - 0.10, 0), false])    # toit
+		f.append([Vector3(2.8, 0.10, 2.7), Vector3(0, -_hs3() - 0.10, 0), false])    # toit
 		f.append([Vector3(2.9, 2.45, 0.06), Vector3(0, yb + 1.22, -1.44), false])
 		f.append([Vector3(2.9, 2.45, 0.06), Vector3(0, yb + 1.22, 1.44), false])
 		f.append([Vector3(0.06, 2.45, 2.8), Vector3(-cote_ext * 1.50, yb + 1.22, 0), false])
@@ -2022,8 +2031,47 @@ func _galet_chariot(n: Node3D) -> void:
 ## ses ressorts ; suspente unique en caisson gris foncé, coudée ; cabine
 ## CWA Zeta 30 places (24 assises), portes coulissantes côté quai.
 func _cabine_zeta() -> void:
-	_zeta_chariot()
+	if ecart_funitel > 0.0:
+		_funitel_cadre()
+	else:
+		_zeta_chariot()
 	_zeta_caisse()
+
+
+func _hs3() -> float:
+	return H_SUSP_FUNITEL if ecart_funitel > 0.0 else H_SUSP_3S
+
+
+## Cadre du funitel : sur les deux câbles (x = ±e/2, y = 0), quatre pinces débrayables, deux par câble, aux coins
+## d'un cadre presque aussi long que la cabine (RM.net, fonctionnement des funitels : « suspente large et longue comme
+## la cabine, très courte, 4 pinces aux 4 coins ») ; nœud « Pince », qui suit la pente. Dessous, la suspente courte
+## jusqu'au toit, qui balance à peine. Cotes ESTIMÉES.
+func _funitel_cadre() -> void:
+	pivot = Vector3(0, -0.45, 0)
+	var ch: Node3D = Node3D.new()
+	ch.name = "Pince"
+	add_child(ch)
+	var e: float = ecart_funitel * 0.5
+	var zc: float = 1.15
+	var gris: String = "peinture_anthracite"
+	for sx in [-1.0, 1.0]:
+		# longeron sous chaque câble, en dedans, et ses deux pinces
+		RemonteeKit.boite_en(ch, Vector3(0.14, 0.18, 2.0 * zc + 0.5), Vector3(sx * (e - 0.16), -0.34, 0), gris)
+		for sz in [-1.0, 1.0]:
+			# mâchoires serrées sur le câble, bras jusqu'au longeron
+			RemonteeKit.boite_en(ch, Vector3(0.10, 0.16, 0.42), Vector3(sx * e, -0.02, sz * zc), "acier_noir")
+			RemonteeKit.boite_en(ch, Vector3(0.12, 0.30, 0.20), Vector3(sx * (e - 0.08), -0.20, sz * zc), "acier_noir")
+			# galets de roulement en gare (sur les rails), en dehors des mâchoires
+			RemonteeKit.galet(ch, Vector3(sx * (e - 0.30), -0.18, sz * (zc + 0.28)), 0.10, 0.05)
+	# traverses du cadre
+	for sz in [-zc, 0.0, zc]:
+		RemonteeKit.boite_en(ch, Vector3(2.0 * e - 0.2, 0.16, 0.16), Vector3(0, -0.34, sz), gris)
+	# suspente : quatre jambes du cadre au toit (partie qui balance)
+	var y_toit: float = -H_SUSP_FUNITEL - 0.08
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			RemonteeKit.barre(self, Vector3(sx * 0.55, -0.42, sz * 0.75), Vector3(sx * 0.95, y_toit + 0.02, sz * 0.95), 0.06, gris, 8)
+	RemonteeKit.boite_en(self, Vector3(1.3, 0.14, 1.7), Vector3(0, -0.45, 0), gris)
 
 
 func _zeta_chariot() -> void:
@@ -2134,7 +2182,7 @@ func _zeta_caisse() -> void:
 	var gris: String = "peinture_anthracite"
 	# suspente : caisson coudé, de l'articulation au toit ; elle s'écarte pour laisser passer les porteurs
 	# puis revient au-dessus du centre de la cabine
-	var hs: float = H_SUSP_3S
+	var hs: float = _hs3()
 	var arc_z: PackedVector3Array = PackedVector3Array()
 	var q0: Vector3 = Vector3(X_PIVOT_3S, Y_PIVOT_3S, 0)
 	var q1: Vector3 = Vector3(1.05, Y_PIVOT_3S - 0.25, 0)
@@ -2144,8 +2192,9 @@ func _zeta_caisse() -> void:
 		var t: float = float(k) / 20.0
 		var w: float = 1.0 - t
 		arc_z.append(q0 * w * w * w + q1 * 3.0 * w * w * t + q2 * 3.0 * w * t * t + q3 * t * t * t)
-	RemonteeKit.caisson(self, arc_z, 0.22, 0.30, 0.30, gris, Vector3.BACK)
-	RemonteeKit.boite_en(self, Vector3(0.50, 0.12, 0.70), Vector3(0, -hs - 0.02, 0), gris)
+	if ecart_funitel <= 0.0:
+		RemonteeKit.caisson(self, arc_z, 0.22, 0.30, 0.30, gris, Vector3.BACK)
+		RemonteeKit.boite_en(self, Vector3(0.50, 0.12, 0.70), Vector3(0, -hs - 0.02, 0), gris)
 	# caisse
 	var cab: Node3D = Node3D.new()
 	cab.name = "Caisse"

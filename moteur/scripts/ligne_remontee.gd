@@ -308,7 +308,7 @@ func construire() -> void:
 	# lente : au moins deux dans le demi-tour, d'autres dans les lanceurs
 	# (retour d'utilisateur, 22/10/2026)
 	v_embarquement = 0.25 if famille.begins_with("cabine") else 1.0
-	if famille == "cabine_3s":
+	if famille == "cabine_3s" or funitel():
 		# 30 places, 5 m de long : à 0,25 m/s elles se suivaient à moins de
 		# leur longueur et se rentraient dedans en gare (retour d'utilisateur,
 		# 27/10/2026)
@@ -554,7 +554,7 @@ func _construire_corps() -> void:
 	await _pause("câble")
 	await _lanceurs()
 	if not famille.begins_with("perche") and VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[2] != "fixe" \
-			and famille != "cabine_3s" and famille != "cabine_tph":
+			and famille != "cabine_3s" and famille != "cabine_tph" and not funitel():
 		_rail_ouverture(true)
 		await _pause("rails d'ouverture")
 		_rail_ouverture(false)
@@ -1292,7 +1292,7 @@ static func bornes_hauteur(fam: String) -> Vector2:
 		return Vector2(5.0, 18.0)
 	if fam.begins_with("siege"):
 		return Vector2(6.0, 25.0)
-	if fam in ["cabine_3s", "cabine_tph", "cabine_funi"]:
+	if fam in ["cabine_3s", "cabine_tph", "cabine_funi", "cabine_funitel"]:
 		return Vector2(10.0, 90.0)
 	if fam.begins_with("cabine"):
 		return Vector2(7.0, 35.0)
@@ -4162,6 +4162,14 @@ func _gare(aval: bool) -> void:
 	await _pause("gare : poulie")
 	# vitesse du câble en ligne, au rayon de la gorge ; sens de la boucle
 	_poulies.append([roue, signf(_x_brin(true)) * vitesse / rayon_poulie(aval)])
+	if funitel():
+		# deux poulies côte à côte, décalées de l'écart des câbles, la seconde un peu plus bas (_boucles_tracteur)
+		roue.position.x += E_FUNITEL * 0.5
+		var roue2: Node3D = roue.duplicate() as Node3D
+		roue2.name = "Poulie2"
+		roue2.position = roue.position + Vector3(-E_FUNITEL, -DY_POULIE_FUNITEL, 0.0)
+		pivot.add_child(roue2)
+		_poulies.append([roue2, signf(_x_brin(true)) * vitesse / rayon_poulie(aval)])
 	# galets de déviation (axe vertical) : ils rentrent le câble de la voie
 	# de ligne au diamètre de la poulie, juste après le nez de la gare
 	for sx in ([] if fixe() or rayon_poulie(aval) >= voie * 0.5 - 0.01 else [-1.0, 1.0]):
@@ -6448,7 +6456,8 @@ func _poser_pylones() -> void:
 		py.hauteur = y_cable(d) - t - py.dessus_traverse
 		py.matelas = _sur_une_piste(d, t)
 		# (modèle des retours photo d'un utilisateur, 07/11/2026 : télécabines et télésièges, débrayables ou fixes)
-		py.modele_2026 = not teleski() and not tricable() and famille != "cabine_tph"
+		py.modele_2026 = not teleski() and not tricable() and famille != "cabine_tph" and not funitel()
+		py.ecart_funitel = E_FUNITEL if funitel() else 0.0
 		py.compo_montee = p.get("montee", [[8, "S"]])
 		py.compo_descente = p.get("descente", [[8, "S"]])
 		var e: float = 4.0
@@ -6642,6 +6651,7 @@ func _batterie_gare(aval: bool) -> void:
 	py.construit_par_la_ligne = true
 	py.style = "gare"
 	py.voie = voie
+	py.ecart_funitel = E_FUNITEL if funitel() else 0.0
 	py.sens_montee_droite = sens_droite
 	# (poteau jusqu'au sol réel, pas celui du profil de l'axe : batterie à 4 m du sol à Fresse)
 	var sol_b: float = minf(terrain(d), _sol(0.0, -d))
@@ -6785,6 +6795,40 @@ func _cable() -> void:
 		await _porteur_pulse(c)
 	_preparer_charges()
 	await _pause("câble : charges")
+	for pts_k in _boucles_tracteur(pts):
+		await _tube_cable(c, pts_k)
+
+
+## Funitel : deux tracteurs par voie, la cabine au milieu. Toute la boucle décalée de ±e/2 en travers : en ligne, les
+## deux câbles de chaque voie ; en gare, deux poulies côte à côte de même rayon, décalées de e — l'extérieur d'une voie
+## y devient l'intérieur de l'autre (retour d'utilisateur du 11/12/2026, qui l'a décrit ainsi). La seconde poulie est
+## un peu plus bas, pour que les deux câbles ne se coupent pas derrière les poulies. Monocâble : la boucle seule.
+const DY_POULIE_FUNITEL: float = 0.70
+const E_FUNITEL: float = 3.4          # écart des deux câbles d'une voie (Péclet, RM.net reportage 32 ; ESTIMÉ ailleurs)
+
+
+func funitel() -> bool:
+	return famille == "cabine_funitel"
+
+
+func _boucles_tracteur(pts: PackedVector3Array) -> Array:
+	if not funitel():
+		return [pts]
+	var L: float = longueur_h()
+	var out: Array = []
+	for k in [1.0, -1.0]:
+		var q: PackedVector3Array = PackedVector3Array()
+		q.resize(pts.size())
+		for i in range(pts.size()):
+			var p: Vector3 = pts[i]
+			var dedans: float = maxf(p.z, -L - p.z)          # (> 0 : au-delà du nez d'une gare)
+			var dy: float = -DY_POULIE_FUNITEL * clampf(dedans / 4.0, 0.0, 1.0) if k < 0.0 else 0.0
+			q[i] = p + Vector3(k * E_FUNITEL * 0.5, dy, 0.0)
+		out.append(q)
+	return out
+
+
+func _tube_cable(c: Node3D, pts: PackedVector3Array) -> void:
 	# (par plages de 300 points, mises bout à bout : le même tube)
 	var etat: Array = [Vector3.ZERO, 0.0]
 	var vs: PackedVector3Array = PackedVector3Array()
@@ -7218,7 +7262,8 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 		_au_magasin.append(s if magasin else -1.0)
 	var v: VehiculeRemontee = VehiculeRemontee.new()
 	v.construit_par_la_ligne = true
-	v.famille = famille
+	v.famille = "cabine_3s" if funitel() else famille
+	v.ecart_funitel = E_FUNITEL if funitel() else 0.0
 	v.miroir = not sens_droite
 	v.livree = station
 	v.teinte = DonneesStation.table("TEINTES_CABINES").get(String(name), "")
