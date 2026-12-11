@@ -1,15 +1,46 @@
 # Progression de Cimes
 
-**REPRENDRE ICI (10/12/2026, nuit) — 0.2.10 PUBLIÉE (0.2.9 retirée ; Tignes comme les autres, QUITTER partout, Lognan séparé, sortie du moteur gardée), voir « Nuit tardive 10/12 » ci-dessous** — ancien repère : version 0.2.5 publiée (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
+**REPRENDRE ICI (11/12/2026, midi) — 0.2.11 PUBLIÉE ; PLAN DU 11/12 ci-dessous, à dérouler dans l'ordre (cocher au fil de l'eau)** — ancien repère : version 0.2.5 publiée (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
+
+
+**PLAN DU 11/12** (demandes de l'utilisateur du 11/12, classées ; Tignes n'est PAS touché sauf mention) :
+1. ✅ Mise à jour automatique complète (0.2.11) : stations et décors HD suivent ; fiches : constructeur de la remontée
+   (et non du câble/des cabines), vitesse/année/longueur relues (Orelle 7 m/s) ; 5 paquets remis en ligne.
+2. Pylônes — canevas par type (TSF, TSD, TC, TPH, 3S, Funitel, TK enrouleur, TKD) : survol mini/maxi, hauteur de
+   pylône mini/maxi, déviation par galet mini/maxi, espacement mini, rien de collé à une gare. Sources : EN 12929-1 /
+   EN 12930 via une note de calcul de ligne publiée (survol véhicule ouvert ≤ 15 m, 25 m sur courtes dépressions ;
+   fermé ≤ 60 m ; 2,5 m mini véhicule–obstacle + 0,5 m skieurs ; pente câble ≤ 0,785 rad ; variation de pente au
+   balancier ≤ 0,15 rad ; ~0,01 à 0,037 rad par galet relevés sur une ligne réelle). Le reste : ESTIMÉ.
+   Outil : hauteurs calculées (ni trop haut ni trop bas, câble dans l'axe de la gare à quelques mètres seulement),
+   galets ajoutés/retirés selon l'angle, support/compression selon le sens de la déviation, pylônes ajoutés si le
+   survol mini est impossible, retirés s'ils ne servent à rien. Audit de TOUTES les lignes hors Tignes, puis cas
+   signalés : P13/P20 du TSD (« Rosaël »), compression au départ d'Orelle-Caron, téléphérique de la Cime Caron (un
+   seul pylône au milieu, pas de pylône avant l'arrivée).
+3. Trains de Chamonix : invisibles en jeu (5 lignes, 18 rames au banc) et absents du plan des pistes (Montenvers,
+   Tramway du Mont-Blanc, Mont-Blanc Express). Horaire du petit train panoramique en échec au banc.
+4. Panoramic Mont-Blanc : skieurs assis hors des petites cabines ; marche pulsée incompréhensible (expliquer ou
+   lisser) ; Gros Rognon = bâtiment enterré où les deux voies entrent écartées et tournent (poulies, galets) ;
+   pylône suspendu accroché à la paroi, une voie plus haute que l'autre, câble dans le pylône ; cabines sous terre.
+5. Aiguille du Midi : 2e tronçon — gare en porte-à-faux sur le vide, cabine qui entre à la pente du câble (pas
+   d'arrondi), pas de montagne bricolée traversable ; piton nord (gare) → passerelle → piton central (ascenseur vers
+   l'antenne) → gare du Panoramic sur le côté qui lance dans le vide. Tracteur : visible partout, sans à-coups.
+6. Multijoueur : relais non livré dans Cimes (aucune adresse : fonction coupée) ; salon pas lié à la station ;
+   Tignes au programme PC : le joueur au pupitre doit être l'hôte (sinon la rame saute). À rendre compatible.
+7. Plantage Chamonix : rien en 0.2.10 chez l'utilisateur ; lire moteur.log s'il revient.
+8. En attente de l'utilisateur : réécrire ou non l'historique (chemin du NAS dans 3 commits).
 
 **11/12 matin** : essai du PC (session Claude du PC, en Remote Control) — version 0.2.10 posée, mais Chamonix restait
 l'ANCIEN paquet : la mise à jour par le lanceur (`*-app-*.zip`) exclut les stations (`exclus_de_la_maj`), seul
 l'installeur complet les apporte. La session du PC a posé le nouveau paquet dans `%LOCALAPPDATA%\Cimes\stations`.
-Corrigé (non publié, pour la prochaine version) : `cimes_lanceur/stations_en_ligne.py` — au démarrage, chaque station
+Corrigé en 0.2.11 : `cimes_lanceur/stations_en_ligne.py` — au démarrage, chaque station
 de la préversion « stations » est comparée (SHA-256 annoncée par GitHub, empreintes gardées dans `empreintes.json`) à
 celle qui serait lancée ; absente ou différente → téléchargée dans le dossier de l'utilisateur, posée seulement si
 taille et empreinte concordent. Tests `tests/test_stations_en_ligne.py`. Pas de moteur.log chez l'utilisateur : ses derniers
 plantages datent de la 0.2.9 (0xC0000005, 10/12 18:09, 19:00, 22:18 UTC).
+Demande de l'utilisateur : « il faut que la mise à jour auto mette tout à jour ». Aussi en 0.2.11 : décor HD installé
+et remis en ligne → mis à jour tout seul (`_maj_decors_auto`, un à la fois, jamais pendant une partie, arrêté au
+lancement et repris après ; échec non retenté avant le prochain démarrage). Moteur et programme PC passaient déjà par
+l'archive de mise à jour ; seules les stations (`fichiers_proteges`) n'y sont pas — le lanceur s'en charge.
 
 **Nuit tardive 10/12** (0.2.10) :
 - **Lognan (Chamonix)** : arrivée de la télécabine et départ du 3S à 31 m sur la carte, bâtiments imbriqués. Nouveaux
