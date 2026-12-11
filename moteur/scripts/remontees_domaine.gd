@@ -340,13 +340,18 @@ func _jumeler() -> void:
 		var haut: LigneRemontee = _ligne_nommee(j[1])
 		if bas == null or haut == null:
 			continue
-		bas.jumelee = haut
-		haut.jumelee = bas
-		bas.role = "bas"
-		haut.role = "haut"
 		var cont: bool = (j as Array).size() > 2 and String(j[2]) == "continu"
-		bas.continu = cont
-		haut.continu = cont
+		bas.jum_amont = haut
+		haut.jum_aval = bas
+		if cont:
+			# (lignes à plusieurs tronçons : une ligne peut être le haut de l'une et le bas de l'autre — Olympe)
+			bas.continu = true
+			haut.continu = true
+		else:
+			bas.jumelee = haut
+			haut.jumelee = bas
+			bas.role = "bas"
+			haut.role = "haut"
 		# un siège sur deux de Bollin monte à Fresse : Fresse au double de la
 		# période ; chaque tronçon garde sa vitesse (4,6 et 5 m/s, fiche RM.net)
 		haut.voie = bas.voie
@@ -980,8 +985,10 @@ func _construire_proches() -> void:
 		var q: Vector2 = Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), Vector2(a.x, a.z), Vector2(b.x, b.z))
 		var d: float = q.distance_to(Vector2(p.x, p.z))
 		# (tronçons jumelés : l'un ne tourne pas sans l'autre, construits ensemble ; l'embarquement est en bas)
-		if lg.jumelee != null and _a_cuit(lg):
-			d = minf(d, _distance_ligne(lg.jumelee, p))
+		# (lignes à plusieurs tronçons : toute la chaîne, le tronçon du haut est loin quand on embarque en bas — Olympe)
+		if lg.jumele() and (_a_cuit(lg) or lg.continu):
+			for jm in lg.chaine():
+				d = minf(d, _distance_ligne(jm, p))
 		if not forcees.is_empty() and forcees.has(String(lg.name)):
 			d = 0.0
 		if d < _construire_jusqua(lg) and d < d_best:
@@ -1007,11 +1014,11 @@ func _faire_place(p: Vector3, d_min: float) -> bool:
 	var d_loin: float = d_min + 200.0
 	for e in lignes:
 		var lg: LigneRemontee = e[0]
-		if not lg.pret or lg == _en_cours or (not a_bord.is_empty() and (a_bord[0] == lg or a_bord[0] == lg.jumelee)):
+		if not lg.pret or lg == _en_cours or (not a_bord.is_empty() and (a_bord[0] == lg or a_bord[0] in lg.chaine())):
 			continue
 		var d: float = _distance_ligne(lg, p)
-		if lg.jumelee != null:
-			d = minf(d, _distance_ligne(lg.jumelee, p))
+		for jm in lg.voisines():
+			d = minf(d, _distance_ligne(jm, p))
 		if d > d_loin:
 			d_loin = d
 			loin = lg
@@ -1293,10 +1300,10 @@ func _process_corps(delta: float) -> void:
 	# trois ; la ligne où l'on est assis, toujours à pleine cadence
 	for e in lignes:
 		var lg: LigneRemontee = e[0]
-		if lg.pret and lg != _en_cours and (a_bord.is_empty() or (a_bord[0] != lg and a_bord[0] != lg.jumelee)) \
+		if lg.pret and lg != _en_cours and (a_bord.is_empty() or (a_bord[0] != lg and not (a_bord[0] in lg.chaine()))) \
 				and not (lg is Funival and (lg as Funival).skieur_dedans(skieur.global_position)) \
 				and _distance_ligne(lg, p) > _demolir_au_dela(lg) \
-				and (lg.jumelee == null or _distance_ligne(lg.jumelee, p) > _demolir_au_dela(lg.jumelee)):
+				and lg.chaine().all(func(jm: LigneRemontee) -> bool: return jm == lg or _distance_ligne(jm, p) > _demolir_au_dela(jm)):
 			lg.demolir(_poubelle)
 			lg.set_meta("lancee", false)
 			continue
@@ -1306,13 +1313,20 @@ func _process_corps(delta: float) -> void:
 		var a_bord_ici: bool = (not a_bord.is_empty() and a_bord[0] == lg) or (lg is Funival and (lg as Funival).skieur_dedans(skieur.global_position))
 		# tronçons jumelés : ils tournent ensemble, au même pas (sinon les
 		# sièges qui passent de l'un à l'autre se décalent)
-		var jm: LigneRemontee = lg.jumelee
-		if jm != null and jm.roule:
-			d = minf(d, _distance_ligne(jm, p))
-			a_bord_ici = a_bord_ici or (not a_bord.is_empty() and a_bord[0] == jm)
-			if lg.role == "haut" and not lg._synchro:
+		# (une ligne n'attend que le tronçon du dessous, sur lequel elle se cale : sinon, sur trois tronçons, le bas
+		# attendait le milieu qui attendait le haut)
+		var vs: Array = lg.voisines()
+		if lg.continu:
+			vs = [lg.lien(true)] if lg.lien(true) != null else []
+		if lg.jumele() and vs.all(func(jm: LigneRemontee) -> bool: return jm.roule):
+			# (au même pas que toute la chaîne : la plus proche des lignes qui tournent)
+			for jm in (lg.chaine() if lg.continu else vs):
+				if jm != lg and (jm as LigneRemontee).roule:
+					d = minf(d, _distance_ligne(jm, p))
+					a_bord_ici = a_bord_ici or (not a_bord.is_empty() and a_bord[0] == jm)
+			if lg.lien(true) != null and not lg._synchro:
 				lg.synchroniser()
-		elif jm != null:
+		elif not vs.is_empty():
 			lg.set_process(false)          # il attend son jumeau
 			# (au repos comme les autres : ses véhicules restaient dessinés, figés)
 			if not lg.get_meta("au_repos", false) or _repasse_repos(lg):
@@ -1652,7 +1666,7 @@ func _rejoindre_compagnon(p: Vector3) -> bool:
 		if not lg.pret or not lg.is_processing() or lg is Funival or not _pres_des_gares(lg, p):
 			continue
 		if not _quittee.is_empty() and _t - float(_quittee[1]) < REPIT_QUITTEE_S and is_instance_valid(_quittee[0]) \
-				and (_quittee[0] == lg or (_quittee[0] as LigneRemontee).jumelee == lg):
+				and (_quittee[0] == lg or lg in (_quittee[0] as LigneRemontee).voisines()):
 			continue
 		for e in compagnons.call(lg):
 			var i: int = int(e[0])
@@ -1994,7 +2008,7 @@ func _entrer_cabine(lg: LigneRemontee, p: Vector3) -> bool:
 	# (avec le noyau : les cabines en gare de sa dernière étape, dans le même ordre — les autres sont en ligne, ou à
 	# plus de 250 m ; zone_vehicule pour chaque cabine, à chaque image : 0,1 ms à Tovière, relevé du 07/11/2026)
 	var ids: Variant = range(lg.nombre_vehicules())
-	if lg._noyau != null and lg._noyau_valide() and lg.jumelee == null:
+	if lg._noyau != null and lg._noyau_valide() and not lg.jumele():
 		ids = lg._noyau.en_gare()
 	for i in ids:
 		var zn: String = lg.zone_vehicule(i)
@@ -2064,14 +2078,14 @@ func _asseoir_cabine(lg: LigneRemontee, i: int, k: int, zn: String, avant: bool)
 func _relais_jumele() -> bool:
 	var lg: LigneRemontee = a_bord[0]
 	var i: int = a_bord[1]
-	if lg.role != "bas" or not lg.traverse(i) or lg.jumelee == null:
+	var h: LigneRemontee = lg.lien(false)
+	if h == null or not lg.traverse(i) or not h.roule:
 		return false
 	var s: float = lg._vehicules[i][1]
 	var fin: float = float(lg._zones[1][1])
 	var x: float = fposmod(s - fin, lg.longueur_boucle)
 	if x > 6.0:
 		return false                   # pas encore sorti de l'intermédiaire
-	var h: LigneRemontee = lg.jumelee
 	var sortie: float = float(h._zones[0][1])
 	var best: int = -1
 	var dmin: float = 8.0

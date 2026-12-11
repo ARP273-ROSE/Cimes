@@ -1315,8 +1315,9 @@ func aller_a_remontee(lg: LigneRemontee) -> void:
 	if skieur == null or not mode_skieur or lg == null:
 		return
 	# tronçon haut d'un appareil jumelé (Fresse) : on embarque en bas (Bollin)
-	if lg.role == "haut" and lg.jumelee != null:
-		lg = lg.jumelee
+	# (lignes à plusieurs tronçons : en bas du premier)
+	while lg.lien(true) != null and lg.lien(true) != lg:
+		lg = lg.lien(true)
 	if skieur_auto != null:
 		skieur_auto.arreter()
 		skieur_auto = null

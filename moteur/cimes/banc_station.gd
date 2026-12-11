@@ -25,6 +25,7 @@ var _seuls: PackedStringArray = PackedStringArray()
 ## doit rester à bord à la gare intermédiaire et être déposé en haut du tronçon haut.
 var _lignes: PackedStringArray = PackedStringArray()
 var _relaye: bool = false
+var _lg_bord: LigneRemontee = null
 var _saut: float = 0.0
 var _p_prec: Vector3 = Vector3.ZERO
 
@@ -73,10 +74,12 @@ func _suivante() -> void:
 	_repris = false
 	_relaye = false
 	_saut = 0.0
+	_lg_bord = null
 	if _a_faire.is_empty():
 		_fin()
 		return
 	_lg = _a_faire.pop_front()
+	_lg_bord = _lg
 	_debut_ligne = Time.get_ticks_msec()
 	_main.aller_a_remontee(_lg)
 	_main.collisions.assurer_autour(_lg.global_transform.origin)
@@ -149,9 +152,10 @@ func _tick() -> void:
 				_verif("%s (%s) : pris au départ" % [_lg.name, _lg.famille], false, "rien en 60 s, deux fois — " + _etat())
 				_suivante()
 		3:
-			if not rm.a_bord.is_empty() and rm.a_bord[0] != _lg and rm.a_bord[0] == _lg.jumelee and not _relaye:
+			if not rm.a_bord.is_empty() and rm.a_bord[0] != _lg_bord and rm.a_bord[0] in _lg.chaine():
 				_relaye = true
-				print("       %s : passé sur %s à la gare intermédiaire après %.0f s" % [_lg.name, _lg.jumelee.name, _t])
+				_lg_bord = rm.a_bord[0]
+				print("       %s : passé sur %s à la gare intermédiaire après %.0f s" % [_lg.name, _lg_bord.name, _t])
 			# (saut du skieur d'une image à l'autre : au relais, l'autre véhicule doit être au même endroit)
 			if _t > 1.0 and not rm.a_bord.is_empty():
 				var dj: float = sk.global_position.distance_to(_p_prec)
@@ -163,8 +167,8 @@ func _tick() -> void:
 			_p_prec = sk.global_position
 			if rm.a_bord.is_empty():
 				var dest: LigneRemontee = _lg
-				if _lg.continu and _lg.role == "bas":
-					dest = _lg.jumelee
+				if _lg.continu and _lg.lien(false) != null:
+					dest = _lg.chaine()[-1]
 					_verif("%s : resté à bord à la gare intermédiaire, sans saut" % _lg.name, _relaye and _saut < 1.0,
 						"plus grand déplacement d'une image à l'autre : %.2f m" % _saut)
 				var L: float = dest.longueur_h()
@@ -176,6 +180,6 @@ func _tick() -> void:
 					"%.0f s de trajet sur %.0f m, à %.1f m de la gare amont, +%.0f m, %.2f m du sol" % [_t, L, d,
 					sk.global_position.y - _y0, sk.global_position.y - sol])
 				_suivante()
-			elif _t > 900.0:
+			elif _t > maxf(900.0, _lg.chaine().reduce(func(acc: float, l2: LigneRemontee) -> float: return acc + 1.6 * l2.longueur_h() / maxf(l2.vitesse, 0.5) + 120.0, 0.0)):
 				_verif("%s (%s) : déposé en haut" % [_lg.name, _lg.famille], false, "toujours à bord après 900 s")
 				_suivante()

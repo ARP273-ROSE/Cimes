@@ -246,8 +246,8 @@ func demolir(poubelle: Array) -> void:
 	_terrassements.clear()
 	_lointains.clear()             # (déjà à la poubelle : ne pas les libérer deux fois)
 	_synchro = false
-	if jumelee != null:
-		jumelee._synchro = false
+	for jm in voisines():
+		jm._synchro = false
 
 
 ## Construite cachée, derrière sa version cuite : ses sièges encore immobiles et leurs corps, posés dès la
@@ -298,10 +298,10 @@ func construire() -> void:
 	_au_magasin = PackedFloat32Array()
 	_a_lancer = false
 	_synchro = false
-	_trav_pts = PackedVector3Array()
-	if jumelee != null:
-		jumelee._synchro = false
-		jumelee._trav_pts = PackedVector3Array()
+	_trav = {}
+	for jm in voisines():
+		jm._synchro = false
+		jm._trav = {}
 	H_CABLE_GARE = VehiculeRemontee.hauteur_cable_gare(famille)
 	# vitesse d'embarquement : 1 m/s aux sièges, 0,25 m/s aux cabines (on y
 	# entre à pied) — les véhicules se resserrent d'autant dans la partie
@@ -323,8 +323,8 @@ func construire() -> void:
 	var dom: Node = get_parent()
 	_vehicules_jusqua = float(dom.get("VEHICULES_JUSQUA")) if dom != null and dom.get("VEHICULES_JUSQUA") != null else 700.0
 	xf_monde = global_transform if is_inside_tree() else transform      # (bancs : ligne hors de la scène)
-	if jumelee != null:
-		jumelee.xf_monde = jumelee.global_transform if jumelee.is_inside_tree() else jumelee.transform
+	for jm in voisines():
+		jm.xf_monde = jm.global_transform if jm.is_inside_tree() else jm.transform
 	if construction_en_fond and progressif and _fil_possible():
 		# le contenu se construit d'un bloc sur un autre cœur, hors de la scène ;
 		# le fil principal le rattache ensuite par paquets (_fil_fini)
@@ -2897,6 +2897,45 @@ var role: String = ""                 # "bas" (Bollin) ou "haut" (Fresse)
 ## Jumelage CONTINU (lignes à plusieurs tronçons des stations déduites, 11/12/2026) : TOUS les véhicules traversent la
 ## gare intermédiaire, aucun ne fait demi-tour ; pas de double embarquement en bas, même période des deux côtés.
 var continu: bool = false
+## Tronçons voisins, par bout (Bollin–Fresse comme lignes continues ; une ligne au milieu de trois tronçons a les
+## deux) : celui du dessous (on est son tronçon haut) et celui du dessus (on est son tronçon bas). `jumelee` et `role`
+## restent ceux de Bollin–Fresse seul (double embarquement, un siège sur deux, mode séparé).
+var jum_aval: LigneRemontee = null
+var jum_amont: LigneRemontee = null
+
+
+func lien(aval: bool) -> LigneRemontee:
+	var jm: LigneRemontee = jum_aval if aval else jum_amont
+	return jm if jm != null and is_instance_valid(jm) else null
+
+
+func jumele() -> bool:
+	return jum_aval != null or jum_amont != null
+
+
+func voisines() -> Array:
+	var out: Array = []
+	for jm in [jum_aval, jum_amont]:
+		if jm != null and is_instance_valid(jm):
+			out.append(jm)
+	return out
+
+
+## Toute la chaîne de tronçons, du bas vers le haut.
+func chaine() -> Array:
+	var b: LigneRemontee = self
+	while b.lien(true) != null and b.lien(true) != self:
+		b = b.lien(true)
+	var out: Array = [b]
+	while b.lien(false) != null and not (b.lien(false) in out):
+		b = b.lien(false)
+		out.append(b)
+	return out
+
+
+## La gare de la zone `nz` est-elle une intermédiaire (tronçon voisin de ce côté) ?
+func _lie_zone(nz: String) -> bool:
+	return lien(nz == "gare_aval") != null if nz in ["gare_aval", "gare_amont"] else false
 const DECAL_CONTOUR: float = 3.6      # contour extérieur du double embarquement
 ## Gares de Bollin allongées : après les deux zones d'embarquement, le contour
 ## extérieur rejoint l'autre sur son rail, puis un seul lanceur (retour
@@ -2945,7 +2984,7 @@ func regler_separe(oui: bool) -> String:
 
 ## Le siège i passe d'un tronçon à l'autre (siège de Fresse).
 func traverse(i: int) -> bool:
-	if jumelee == null or separe:
+	if not jumele() or separe:
 		return false
 	return continu or role == "haut" or i % 2 == 1
 
@@ -3096,8 +3135,8 @@ func _s_de_t(t: float) -> float:
 ## Tronçon haut : ses sièges recalés pour sortir de la gare intermédiaire
 ## au même instant que les sièges de Fresse du tronçon bas.
 func synchroniser() -> void:
-	var b: LigneRemontee = jumelee
-	if b == null or role != "haut" or b._tab_s.is_empty() or _tab_s.is_empty():
+	var b: LigneRemontee = lien(true)
+	if b == null or b._tab_s.is_empty() or _tab_s.is_empty():
 		return
 	var T_b: float = (b._tab_s.size() - 1) * 0.05
 	var t_sortie_b: float = b._t_de_s(float(b._zones[1][1]))
@@ -3109,8 +3148,10 @@ func synchroniser() -> void:
 		# siège k : sort de la gare aval dans tau + k·période (passé : négatif)
 		_vehicules[k][1] = _s_de_t(t_sortie - (tau + k * periode_imposee))
 	_synchro = true
-	rail_traversee()
-	b.rail_traversee()
+	rail_traversee(true)
+	b.rail_traversee(false)
+	if lien(false) != null:
+		lien(false)._synchro = false      # (le tronçon du dessus se recale sur celui-ci)
 	# positions recalées : le noyau repart d'elles (sa préparation complète, véhicules lointains et tables du calage
 	# comprises, faisait 76 ms d'un bloc sur le fil principal à l'arrivée à Fresse, relevé du 07/11/2026)
 	if _noyau != null:
@@ -3189,8 +3230,8 @@ func _pneus_conv_noeuds() -> Array:
 func _vider_pneus_conv() -> void:
 	_pneus_conv.clear()
 	_pneus_conv_mm = []
-	if jumelee != null and is_instance_valid(jumelee):
-		jumelee._synchro = false
+	for jm in voisines():
+		jm._synchro = false
 
 
 ## MultiMesh des pneus des convoyeurs (après le contour et la traversée), une par gare.
@@ -3273,16 +3314,19 @@ func _aiguillage(n: Node3D, p: Vector3, t: Vector3, o: Vector3, jonction: bool) 
 
 ## Rail de la traversée de l'intermédiaire (posé quand les deux tronçons
 ## sont construits : il dépend de la géométrie des deux).
-func rail_traversee() -> void:
-	if get_node_or_null("RailTraversee") != null:
+func rail_traversee(aval: bool) -> void:
+	var nom: String = "RailTraverseeAval" if aval else "RailTraversee"
+	var par: Node = _chantier if _chantier != null else self
+	if par.get_node_or_null(nom) != null or get_node_or_null(nom) != null or lien(aval) == null:
 		return
-	_construire_traversee()
+	_construire_traversee(aval)
+	var T: Array = _trav[aval]
 	var n: Node3D = Node3D.new()
-	n.name = "RailTraversee"
+	n.name = nom
 	_enfant(n)
 	var pts: PackedVector3Array = PackedVector3Array()
 	var haut: PackedVector3Array = PackedVector3Array()
-	for p in _trav_pts:
+	for p in T[0]:
 		pts.append(p + Vector3(0, 0.01, 0))
 		haut.append(p + Vector3(0, Y_CAPOT + 0.9, 0))
 	RemonteeKit.tube(n, pts, 0.045, "acier", 6)
@@ -3293,12 +3337,12 @@ func rail_traversee() -> void:
 		RemonteeKit.barre(n, pts[k], haut[k], 0.03, "acier", 5)
 	var chemin: PackedVector3Array = PackedVector3Array()
 	var dehors: Array = []
-	var tot: float = _trav_cum[_trav_cum.size() - 1]
+	var tot: float = (T[1] as PackedFloat32Array)[(T[1] as PackedFloat32Array).size() - 1]
 	var o_prec: Vector3 = Vector3.ZERO
 	var u: float = 0.0
 	while u <= tot:
-		var p0: Vector3 = _sur_pneus(u)
-		var p1: Vector3 = _sur_pneus(minf(u + 0.5, tot))
+		var p0: Vector3 = _sur_pneus(u, aval)
+		var p1: Vector3 = _sur_pneus(minf(u + 0.5, tot), aval)
 		var t: Vector3 = Vector3(p1.x - p0.x, 0, p1.z - p0.z)
 		if t.length() < 1e-3:
 			u += 0.31
@@ -3307,7 +3351,7 @@ func rail_traversee() -> void:
 		var o: Vector3 = Vector3(t.z, 0, -t.x)
 		if o_prec == Vector3.ZERO:
 			# (côté des pneus : celui du rail d'où partent les sièges)
-			var e_t: Array = _bouts_traversee()
+			var e_t: Array = _bouts_traversee(aval)
 			if o.dot(_dehors(float(e_t[0][0]) + float(e_t[2]) - 1.0)) < 0.0:
 				o = -o
 		elif o.dot(o_prec) < 0.0:
@@ -3342,22 +3386,23 @@ func _w_contour(x: float, l: float) -> float:
 ## rail jusqu'au nez. Montée (tronçon bas) : nez de Bollin → nez de Fresse ; descente (tronçon haut) : l'inverse.
 ## Sur les deux parties communes, l'abscisse est celle de la boucle : les écarts avec les autres sièges sont gardés.
 ## Sur les pneus (_trav_pts), la vitesse raccorde sans saut celles des deux bouts.
-var _trav_pts: PackedVector3Array = PackedVector3Array()
-var _trav_cum: PackedFloat32Array = PackedFloat32Array()
+## Par bout (vrai : gare aval) : [pneus (points), leurs abscisses cumulées, partie libre (points), abscisses].
+var _trav: Dictionary = {}
 
 
 ## [zone de ce tronçon, zone de l'autre, abscisse du siège où commencent les pneus, distance à la fin où ils finissent]
-func _bouts_traversee() -> Array:
-	var z: Array = _zones[1] if role == "bas" else _zones[0]
-	var zb: Array = jumelee._zones[0] if role == "bas" else jumelee._zones[1]
+func _bouts_traversee(aval: bool) -> Array:
+	var jm: LigneRemontee = lien(aval)
+	var z: Array = _zones[0] if aval else _zones[1]
+	var zb: Array = jm._zones[1] if aval else jm._zones[0]
 	var l: float = float(z[1]) - float(z[0])
-	return [z, zb, l_gare if role == "bas" else minf(l_gare, l * 0.4), jumelee.l_gare]
+	return [z, zb, minf(l_gare, l * 0.4) if aval else l_gare, jm.l_gare]
 
 
-func _construire_traversee() -> void:
-	var b: LigneRemontee = jumelee
+func _construire_traversee(aval: bool) -> void:
+	var b: LigneRemontee = lien(aval)
 	var xf: Transform3D = xf_monde.affine_inverse() * b.xf_monde
-	var e: Array = _bouts_traversee()
+	var e: Array = _bouts_traversee(aval)
 	var sa: float = float(e[0][0]) + float(e[2])
 	var sb: float = float(e[1][1]) - float(e[3])
 	var p0: Vector3 = point(sa)[0]
@@ -3365,29 +3410,26 @@ func _construire_traversee() -> void:
 	var q0: Vector3 = xf * (b.point(sb)[0] as Vector3)
 	var t1: Vector3 = ((xf * (b.point(sb + 0.5)[0] as Vector3)) - q0).normalized()
 	var m: float = p0.distance_to(q0)
-	_trav_pts = PackedVector3Array()
+	var tp: PackedVector3Array = PackedVector3Array()
 	for k in range(0, 41):
-		_trav_pts.append(p0.bezier_interpolate(p0 + t0 * m * 0.4, q0 - t1 * m * 0.4, q0, float(k) / 40.0))
-	_trav_cum = PackedFloat32Array([0.0])
-	for k2 in range(1, _trav_pts.size()):
-		_trav_cum.append(_trav_cum[k2 - 1] + _trav_pts[k2].distance_to(_trav_pts[k2 - 1]))
+		tp.append(p0.bezier_interpolate(p0 + t0 * m * 0.4, q0 - t1 * m * 0.4, q0, float(k) / 40.0))
+	var tc: PackedFloat32Array = PackedFloat32Array([0.0])
+	for k2 in range(1, tp.size()):
+		tc.append(tc[k2 - 1] + tp[k2].distance_to(tp[k2 - 1]))
 	# partie libre : les pneus et le rail de Fresse, où ne passent que les sièges qui traversent (tous ceux de Fresse)
-	_libre_pts = PackedVector3Array()
-	if role == "haut":
+	var lp: PackedVector3Array = PackedVector3Array()
+	if aval:
 		for k3 in range(0, 13):
-			_libre_pts.append(point(float(e[0][0]) + float(e[2]) * float(k3) / 12.0)[0])
-	for k4 in range(0 if role == "bas" else 1, _trav_pts.size()):
-		_libre_pts.append(_trav_pts[k4])
-	if role == "bas":
+			lp.append(point(float(e[0][0]) + float(e[2]) * float(k3) / 12.0)[0])
+	for k4 in range(1 if aval else 0, tp.size()):
+		lp.append(tp[k4])
+	if not aval:
 		for k5 in range(1, 13):
-			_libre_pts.append(xf * (b.point(sb + float(e[3]) * float(k5) / 12.0)[0] as Vector3))
-	_libre_cum = PackedFloat32Array([0.0])
-	for k6 in range(1, _libre_pts.size()):
-		_libre_cum.append(_libre_cum[k6 - 1] + _libre_pts[k6].distance_to(_libre_pts[k6 - 1]))
-
-
-var _libre_pts: PackedVector3Array = PackedVector3Array()
-var _libre_cum: PackedFloat32Array = PackedFloat32Array()
+			lp.append(xf * (b.point(sb + float(e[3]) * float(k5) / 12.0)[0] as Vector3))
+	var lc: PackedFloat32Array = PackedFloat32Array([0.0])
+	for k6 in range(1, lp.size()):
+		lc.append(lc[k6 - 1] + lp[k6].distance_to(lp[k6 - 1]))
+	_trav[aval] = [tp, tc, lp, lc]
 
 
 static func _le_long(pts: PackedVector3Array, cum: PackedFloat32Array, d: float) -> Vector3:
@@ -3399,38 +3441,41 @@ static func _le_long(pts: PackedVector3Array, cum: PackedFloat32Array, d: float)
 
 
 ## Point à la distance d (m) le long des pneus.
-func _sur_pneus(d: float) -> Vector3:
-	if _trav_pts.size() < 2:
-		_construire_traversee()
-	return _le_long(_trav_pts, _trav_cum, d)
+func _sur_pneus(d: float, aval: bool) -> Vector3:
+	if not _trav.has(aval):
+		_construire_traversee(aval)
+	return _le_long(_trav[aval][0], _trav[aval][1], d)
 
 
-func _sur_traversee(u: float) -> Vector3:
-	if _trav_pts.size() < 2:
-		_construire_traversee()
-	var e: Array = _bouts_traversee()
+func _sur_traversee(u: float, aval: bool) -> Vector3:
+	if not _trav.has(aval):
+		_construire_traversee(aval)
+	var T: Array = _trav[aval]
+	var e: Array = _bouts_traversee(aval)
 	var l: float = float(e[0][1]) - float(e[0][0])
 	var x: float = clampf(u, 0.0, 1.0) * l
 	# rail de Bollin partagé avec les sièges qui font le demi-tour : même abscisse qu'eux
-	if role == "bas" and x <= float(e[2]):
+	if not aval and x <= float(e[2]):
 		return point(float(e[0][0]) + x)[0]
-	if role == "haut" and l - x <= float(e[3]):
-		var xf: Transform3D = xf_monde.affine_inverse() * jumelee.xf_monde
-		return xf * (jumelee.point(float(e[1][1]) - (l - x))[0] as Vector3)
-	var x0: float = float(e[2]) if role == "bas" else 0.0
-	var lm: float = maxf(l - (float(e[2]) if role == "bas" else float(e[3])), 0.01)
-	var tot: float = _libre_cum[_libre_cum.size() - 1]
+	if aval and l - x <= float(e[3]):
+		var jm: LigneRemontee = lien(true)
+		var xf: Transform3D = xf_monde.affine_inverse() * jm.xf_monde
+		return xf * (jm.point(float(e[1][1]) - (l - x))[0] as Vector3)
+	var x0: float = 0.0 if aval else float(e[2])
+	var lm: float = maxf(l - (float(e[3]) if aval else float(e[2])), 0.01)
+	var lc: PackedFloat32Array = T[3]
+	var tot: float = lc[lc.size() - 1]
 	var w: float = (x - x0) / lm
 	var pente: float = minf(lm / maxf(tot, 0.01), 2.5)
 	var h: float = w * w * (3.0 - 2.0 * w) + pente * (w * (1.0 - w) * (1.0 - w) - w * w * (1.0 - w))
-	return _le_long(_libre_pts, _libre_cum, h * tot)
+	return _le_long(T[2], lc, h * tot)
 
 
 ## Tronçons jumelés, véhicule i en gare : hors de la boucle de sa ligne (contour extérieur de la gare du bas,
 ## traversée de l'intermédiaire), là où _pos_vehicule s'écarte de point(). Les autres, le noyau les a déjà posés
 ## exactement comme _placer : les reposer en GDScript coûtait 0,41 ms par image à Bollin (relevé du 07/11/2026).
 func _hors_boucle(i: int) -> bool:
-	if jumelee == null or not is_instance_valid(jumelee) or not jumelee.roule:
+	if not jumele():
 		return false
 	var s2: float = fposmod(_vehicules[i][1], longueur_boucle)
 	var g: String = ""
@@ -3438,23 +3483,23 @@ func _hors_boucle(i: int) -> bool:
 		if s2 >= float(z[0]) and s2 <= float(z[1]):
 			g = String(z[2])
 			break
-	if role == "bas" and g == "gare_aval" and contour_exterieur(i):
+	if role == "bas" and g == "gare_aval" and contour_exterieur(i) and jumelee.roule:
 		return true
-	return traverse(i) and ((role == "bas" and g == "gare_amont") or (role == "haut" and g == "gare_aval"))
+	return traverse(i) and _lie_zone(g) and lien(g == "gare_aval").roule
 
 
 ## Position (repère de la ligne) du véhicule i à l'abscisse s, jumelage compris.
 func _pos_vehicule(i: int, s2: float) -> Vector3:
 	var p: Vector3 = point(s2)[0]
-	if jumelee == null or not is_instance_valid(jumelee) or not jumelee.roule:
+	if not jumele():
 		return p
 	var z: Array = zone(s2)
-	if role == "bas" and z[0] == "gare_aval" and contour_exterieur(i):
+	if role == "bas" and z[0] == "gare_aval" and contour_exterieur(i) and jumelee.roule:
 		var x: float = z[1]
 		var l: float = z[2]
 		return p + _dehors(s2) * (DECAL_CONTOUR * _w_contour(x, l))
-	if traverse(i) and ((role == "bas" and z[0] == "gare_amont") or (role == "haut" and z[0] == "gare_aval")):
-		return _sur_traversee(float(z[1]) / maxf(float(z[2]), 0.01))
+	if traverse(i) and _lie_zone(z[0]) and lien(z[0] == "gare_aval").roule:
+		return _sur_traversee(float(z[1]) / maxf(float(z[2]), 0.01), z[0] == "gare_aval")
 	return p
 
 
@@ -4015,7 +4060,7 @@ static var _avance_possible: int = -1
 
 func avance_lanceur(nom_zone: String) -> float:
 	# (les deux tronçons : sur le rail commun, les sièges des deux files ont la même vitesse)
-	if jumelee == null or not ((role == "bas" and nom_zone == "gare_amont") or (role == "haut" and nom_zone == "gare_aval")):
+	if not _lie_zone(nom_zone):
 		return 0.0
 	if _avance_possible < 0:
 		_avance_possible = int(not ClassDB.class_exists("NoyauRemontee") or ClassDB.class_has_method("NoyauRemontee", "set_avances"))
@@ -5523,6 +5568,8 @@ const PORTILLONS_MOBILES: float = 60.0
 ## Fresse (02/12/2026).
 func embarquement_ouvert(aval: bool) -> bool:
 	# (séparé : on embarque en bas de Fresse)
+	if continu:
+		return not _lie_zone("gare_aval" if aval else "gare_amont")
 	return not ((role == "haut" and aval and not separe) or (role == "bas" and not aval))
 
 
@@ -5732,7 +5779,7 @@ func arrivee(i: int) -> Array:
 		return []
 	var x: float = z[1]
 	var xd: float = x_debarquement(z[0] == "gare_aval")
-	if traverse(i) and ((role == "bas" and z[0] == "gare_amont") or (role == "haut" and z[0] == "gare_aval")):
+	if traverse(i) and _lie_zone(z[0]):
 		return []             # il traverse l'intermédiaire : on reste assis
 	if x > xd - 1.0 and x < xd + 1.0:
 		return [z[0] == "gare_aval"]
@@ -5750,7 +5797,7 @@ func arrivee_cabine(i: int) -> Array:
 	var z: Array = zone(_vehicules[i][1])
 	if z[0] == "ligne":
 		return []
-	if traverse(i) and ((role == "bas" and z[0] == "gare_amont") or (role == "haut" and z[0] == "gare_aval")):
+	if traverse(i) and _lie_zone(z[0]):
 		return []             # elle traverse l'intermédiaire : on reste à bord (descendre : « quitter »)
 	var x: float = z[1]
 	if x > L_FREIN + 2.3 and x < L_FREIN + 5.0:
@@ -7577,7 +7624,7 @@ func _etape_noyau(delta: float) -> void:
 	if tricable() and _corps_proche:
 		for i3 in range(mini(ss.size(), _vehicules.size())):
 			_articuler_chariot_3s(i3)
-	if jumelee != null:
+	if jumele():
 		# tronçons jumelés : en gare, contour extérieur et traversée de la gare
 		# intermédiaire (_pos_vehicule) — reposés en GDScript, sans balancement
 		var dt0: float = _dt
@@ -8446,13 +8493,13 @@ func _lod_pose(i: int) -> Transform3D:
 	var s: float = _vehicules[i][1]
 	var pt: Array = point(s)
 	var en_ligne: bool = zone(s)[0] == "ligne"
-	if jumelee != null:
+	if jumele():
 		pt[0] = _pos_vehicule(i, s)
 	if _n_appuis >= 2 and en_ligne:
 		var p0: Vector3 = pt[0]
 		pt[0] = point_porteur(s) if tricable() else p0 - Vector3(0, _fleche_affichee(-p0.z, _cote(p0) == signf(_x_brin(true))), 0)
 	var dirh: Vector3 = pt[1] if en_ligne else (point(s + 1.5)[0] as Vector3) - (point(s - 1.5)[0] as Vector3)
-	if jumelee != null:
+	if jumele():
 		dirh = _pos_vehicule(i, s + 1.5) - _pos_vehicule(i, s - 1.5)
 	dirh.y = 0.0
 	if dirh.length() < 0.001:
@@ -9023,8 +9070,8 @@ func _regler_vitesse(delta: float) -> void:
 	if pulsee() and etat == "marche" and not _vehicules.is_empty():
 		_marche_pulsee(delta, cible)
 		return
-	if _jumelee_couplee():
-		cible = minf(cible, vitesse * jumelee._cible_regime())
+	for jm in _voisines_couplees():
+		cible = minf(cible, vitesse * (jm as LigneRemontee)._cible_regime())
 	var a: float = (_a_demarrage_teleski(delta) if teleski() else vitesse / T_DEMARRAGE) if cible > vitesse_reelle else (a_urgence() if etat == "urgence" else A_ARRET)
 	vitesse_reelle = move_toward(vitesse_reelle, cible, a * delta)
 	if etat == "arret_normal" and vitesse_reelle <= 0.0:
@@ -9166,8 +9213,14 @@ func _cible_regime() -> float:
 	return CRANS[cran] * cap_exploitation() if etat == "marche" else 0.0
 
 
-func _jumelee_couplee() -> bool:
-	return jumelee != null and not separe and is_instance_valid(jumelee) and jumelee.roule and jumelee.vitesse_reelle >= 0.0
+func _voisines_couplees() -> Array:
+	var out: Array = []
+	if separe:
+		return out
+	for jm in voisines():
+		if (jm as LigneRemontee).roule and (jm as LigneRemontee).vitesse_reelle >= 0.0:
+			out.append(jm)
+	return out
 
 
 ## Tronçons jumelés (Bollin – Fresse : les sièges passent de l'un à l'autre à la gare intermédiaire) : un seul
@@ -9176,10 +9229,9 @@ func _jumelee_couplee() -> bool:
 ## plus basse des deux) et même accélération en régime au démarrage ; au freinage, la ligne qui freine le moins
 ## prend le régime de l'autre. Les deux chemins (noyau C++ et GDScript) avancent les véhicules à ce régime.
 func _coupler_jumelee() -> void:
-	if not _jumelee_couplee():
-		return
-	if jumelee.regime() < regime() and jumelee._cible_regime() < jumelee.regime() + 1e-4:
-		vitesse_reelle = jumelee.regime() * vitesse
+	for jm in _voisines_couplees():
+		if jm.regime() < regime() and jm._cible_regime() < jm.regime() + 1e-4:
+			vitesse_reelle = jm.regime() * vitesse
 
 
 ## Exploitation (mode auto/manuel, pannes : ExploitationRemontee), créée à la première demande (pupitre, ligne
@@ -9229,7 +9281,7 @@ func etat_reseau_code() -> int:
 ## (ligne arrêtée, ou qui vient d'être construite). Rien pour les va-et-vient, les tronçons jumelés, les téléskis à
 ## magasin.
 func decaler_phase(ds: float) -> void:
-	if _tab_s.size() < 2 or vaetvient() or jumelee != null or not _au_magasin.is_empty() or _vehicules.is_empty():
+	if _tab_s.size() < 2 or vaetvient() or jumele() or not _au_magasin.is_empty() or _vehicules.is_empty():
 		return
 	var dt: float = ds / maxf(vitesse, 0.1)
 	for e in _vehicules:
@@ -9240,9 +9292,13 @@ func decaler_phase(ds: float) -> void:
 
 ## Tronçons jumelés (Bollin–Fresse) : les deux avancés du même temps, leurs sièges restent accordés.
 func decaler_jumelees(dt: float) -> bool:
-	if jumelee == null or not is_instance_valid(jumelee) or _tab_s.size() < 2 or jumelee._tab_s.size() < 2:
+	var ch: Array = chaine()
+	if ch.size() < 2:
 		return false
-	for l2 in [self, jumelee]:
+	for l2 in ch:
+		if (l2 as LigneRemontee)._tab_s.size() < 2:
+			return false
+	for l2 in ch:
 		for e in l2._vehicules:
 			e[1] = l2._s_de_t(l2._t_de_s(float(e[1])) + dt)
 		if l2._noyau != null:
@@ -9742,7 +9798,7 @@ func _placer(i: int) -> void:
 	var s: float = _vehicules[i][1]
 	var pt: Array = point(s)
 	var z: Array = zone(s)
-	if jumelee != null:
+	if jumele():
 		pt[0] = _pos_vehicule(i, s)
 	# en ligne : la flèche locale sous le poids des véhicules de la portée
 	if _n_appuis >= 2 and z[0] == "ligne":
@@ -9761,7 +9817,7 @@ func _placer(i: int) -> void:
 	# (en ligne, la portée est droite en plan : la tangente suffit, sans les
 	# deux points de la corde)
 	var dirh: Vector3 = pt[1] if z[0] == "ligne" else (point(s + 1.5)[0] as Vector3) - (point(s - 1.5)[0] as Vector3)
-	if jumelee != null:
+	if jumele():
 		dirh = _pos_vehicule(i, s + 1.5) - _pos_vehicule(i, s - 1.5)
 	dirh.y = 0.0
 	if dirh.length() < 0.001:
@@ -9847,7 +9903,7 @@ func _placer(i: int) -> void:
 		var x_haut: float = x_debarquement() - 3.0 if fixe() else L_FREIN - 2.0
 		var x_bas: float = x_arret(l) + 2.0 if fixe() else l - L_FREIN
 		gc = 1.0 - clampf((x - x_haut) / 2.0, 0.0, 1.0) * clampf((x_bas - x) / 2.0, 0.0, 1.0)
-		if traverse(i) and ((role == "bas" and z[0] == "gare_amont") or (role == "haut" and z[0] == "gare_aval")):
+		if traverse(i) and _lie_zone(z[0]):
 			gc = 1.0              # il traverse la gare intermédiaire sans s'arrêter
 	# siège sans bulle : ce sont les passagers qui baissent le garde-corps — un siège vide monte et redescend
 	# garde-corps relevé (retour d'utilisateur du 24/11/2026 ; sièges à bulle inchangés : la bulle est automatique)

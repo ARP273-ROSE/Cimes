@@ -449,6 +449,8 @@ func _gares_sieges(delta: float, pc: Vector3, n_c: Array) -> void:
 			continue
 		if lg.famille.begins_with("cabine"):
 			for aval in [true, false]:
+				if lg.lien(aval) != null:
+					continue           # (gare intermédiaire traversée : ni file ni sortie)
 				if (st0["aval" if aval else "amont"] as Vector3).distance_to(pc) < R_GARES:
 					if lg.vaetvient():
 						_quai_tph(lg as Telepherique, aval, n_c)
@@ -457,7 +459,7 @@ func _gares_sieges(delta: float, pc: Vector3, n_c: Array) -> void:
 			continue
 		if lg.embarquement_ouvert(true) and (st0["aval"] as Vector3).distance_to(pc) < R_GARES:
 			_file_aval(lg, rangs_max, n_c)
-		if (st0["amont"] as Vector3).distance_to(pc) < R_GARES and lg.role != "bas":
+		if (st0["amont"] as Vector3).distance_to(pc) < R_GARES and lg.lien(false) == null:
 			_sortie_amont(lg)
 	for k in range(_descendus.size() - 1, -1, -1):
 		var d: Dictionary = _descendus[k]

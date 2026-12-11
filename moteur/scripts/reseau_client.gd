@@ -1018,9 +1018,11 @@ func _caler(d: Dictionary, id: int) -> void:
 		# (tronçons jumelés : calés sur le tronçon HAUT, dont les sièges sont tous pareils ; le bas suit au même
 		# facteur. Calé sur le bas, modulo son espacement, le haut pouvait rester décalé d'un siège du bas — l'autre
 		# solution du jumelage — et ses sièges à mi-chemin de ceux de l'hôte)
-		if not calable(lg) or float(e[1]) < 0.0 or lg.role == "bas":
+		# (lignes à plusieurs tronçons : calées sur le tronçon du haut, toute la chaîne suit)
+		if not calable(lg) or float(e[1]) < 0.0 or lg.lien(false) != null:
 			continue
-		var jm: LigneRemontee = lg.jumelee if lg.jumelee != null and is_instance_valid(lg.jumelee) else null
+		var ch: Array = lg.chaine() if lg.jumele() else []
+		var jm: LigneRemontee = lg.lien(true)
 		var vh: float = float(e[2])
 		var v: float = lg.vitesse_reelle
 		var f: float = 1.0
@@ -1041,7 +1043,7 @@ func _caler(d: Dictionary, id: int) -> void:
 			# (aussi après un gel de l'image, 02/12/2026 : jusqu'à un demi-espacement de retard, rattrapé en une minute à
 			# quelques % — un autre joueur y était dessiné à 40 m ; sauf si l'on est soi-même à bord de la ligne)
 			var ab: Array = rd.get("a_bord")
-			var dessus: bool = not ab.is_empty() and (ab[0] == lg or (jm != null and ab[0] == jm))
+			var dessus: bool = not ab.is_empty() and (ab[0] == lg or ab[0] in ch)
 			if absf(ecart) > esp * 0.25 and (int(_calees.get(lg, -1)) != lg.constructions or not dessus):
 				# première fois depuis sa construction, loin de la place du pilote : d'un coup plutôt qu'en 10 s (à la
 				# perche prise aussitôt arrivés, l'autre aurait été dessiné sur la perche voisine)
@@ -1058,9 +1060,10 @@ func _caler(d: Dictionary, id: int) -> void:
 				1.0 + FACTEUR_MAX)
 			calages += 1
 		lg.facteur_temps = f
-		if jm != null:
-			jm.facteur_temps = f
-			_cal_lignes[jm] = tl
+		for jm2 in ch:
+			if jm2 != lg:
+				(jm2 as LigneRemontee).facteur_temps = f
+				_cal_lignes[jm2] = tl
 	for lg2 in _cal_lignes.keys():
 		if not is_instance_valid(lg2) or tl - float(_cal_lignes[lg2]) > 3.0:
 			if is_instance_valid(lg2):
