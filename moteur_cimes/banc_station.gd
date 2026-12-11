@@ -21,6 +21,12 @@ const NON_COUVERTES: Array = ["cabine_funi", "cabine_tph"]
 
 ## `--modeles=a,b` : ces modèles seulement (pour chercher la cause d'un échec sans rejouer toute la station).
 var _seuls: PackedStringArray = PackedStringArray()
+## `--lignes=clé,clé` : ces lignes-là (quel que soit leur modèle). Tronçon bas d'une ligne à plusieurs tronçons : on
+## doit rester à bord à la gare intermédiaire et être déposé en haut du tronçon haut.
+var _lignes: PackedStringArray = PackedStringArray()
+var _relaye: bool = false
+var _saut: float = 0.0
+var _p_prec: Vector3 = Vector3.ZERO
 
 
 ## Ce qu'on sait de la ligne attendue au moment d'un échec : prête ou non, lancée ou non, laquelle se construit, à
@@ -43,6 +49,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--modeles="):
 			_seuls = a.trim_prefix("--modeles=").split(",", false)
+		elif a.begins_with("--lignes="):
+			_lignes = a.trim_prefix("--lignes=").split(",", false)
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -63,6 +71,8 @@ func _suivante() -> void:
 	_t = 0.0
 	_lg = null
 	_repris = false
+	_relaye = false
+	_saut = 0.0
 	if _a_faire.is_empty():
 		_fin()
 		return
@@ -95,6 +105,10 @@ func _tick() -> void:
 			var vus: Dictionary = {}
 			for e in rm.lignes:
 				var lg: LigneRemontee = e[0]
+				if not _lignes.is_empty():
+					if String(lg.name) in _lignes:
+						_a_faire.append(lg)
+					continue
 				if not vus.has(lg.famille):
 					vus[lg.famille] = true
 					if not _seuls.is_empty() and not (lg.famille in _seuls):
@@ -135,13 +149,30 @@ func _tick() -> void:
 				_verif("%s (%s) : pris au départ" % [_lg.name, _lg.famille], false, "rien en 60 s, deux fois — " + _etat())
 				_suivante()
 		3:
+			if not rm.a_bord.is_empty() and rm.a_bord[0] != _lg and rm.a_bord[0] == _lg.jumelee and not _relaye:
+				_relaye = true
+				print("       %s : passé sur %s à la gare intermédiaire après %.0f s" % [_lg.name, _lg.jumelee.name, _t])
+			# (saut du skieur d'une image à l'autre : au relais, l'autre véhicule doit être au même endroit)
+			if _t > 1.0 and not rm.a_bord.is_empty():
+				var dj: float = sk.global_position.distance_to(_p_prec)
+				if dj > 5.0:
+					var ab: LigneRemontee = rm.a_bord[0]
+					print("       saut de %.1f m à %.1f s sur %s, véhicule %d, zone %s, de %s à %s" % [dj, _t, ab.name, rm.a_bord[1],
+						str(ab.zone(ab._vehicules[rm.a_bord[1]][1])), _p_prec.snappedf(0.1), sk.global_position.snappedf(0.1)])
+				_saut = maxf(_saut, dj)
+			_p_prec = sk.global_position
 			if rm.a_bord.is_empty():
-				var L: float = _lg.longueur_h()
-				var haut: Vector3 = _lg.global_transform * Vector3(0, _lg.terrain(L), -L)
+				var dest: LigneRemontee = _lg
+				if _lg.continu and _lg.role == "bas":
+					dest = _lg.jumelee
+					_verif("%s : resté à bord à la gare intermédiaire, sans saut" % _lg.name, _relaye and _saut < 1.0,
+						"plus grand déplacement d'une image à l'autre : %.2f m" % _saut)
+				var L: float = dest.longueur_h()
+				var haut: Vector3 = dest.global_transform * Vector3(0, dest.terrain(L), -L)
 				var d: float = Vector2(sk.global_position.x - haut.x, sk.global_position.z - haut.z).length()
 				var sol: float = _main.relief.hauteur_sol(sk.global_position.x, sk.global_position.z)
 				_verif("%s (%s) : pris, emporté, déposé en haut" % [_lg.name, _lg.famille],
-					not sk.embarque and d < 45.0 and sk.global_position.y > _y0 + 0.5 * _lg.terrain(L),
+					not sk.embarque and d < 45.0 and sk.global_position.y > _y0 + 0.5 * (haut.y - _y0),
 					"%.0f s de trajet sur %.0f m, à %.1f m de la gare amont, +%.0f m, %.2f m du sol" % [_t, L, d,
 					sk.global_position.y - _y0, sk.global_position.y - sol])
 				_suivante()

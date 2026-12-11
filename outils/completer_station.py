@@ -159,6 +159,15 @@ def completer(releve: Path, complements: dict) -> dict:
                     raise SystemExit(f"gares_decalees.{sorte} : {cle!r} → {m!r} (clé du relevé, 0 < m ≤ 80)")
             gares[sorte] = {c: float(m) for c, m in table.items()}
         bilan["gares_decalees"] = sum(len(t) for t in decalees.values())
+    # lignes à plusieurs tronçons, gare intermédiaire continue (tous les véhicules la traversent) : [[clé du bas, clé du
+    # haut], …] → table JUMELAGES du moteur, [bas, haut, "continu"]
+    jum = complements.get("troncons")
+    if isinstance(jum, list) and jum:
+        for j in jum:
+            if not (isinstance(j, list) and len(j) == 2 and all(isinstance(c, str) and (releve / f"{c}.json").is_file() for c in j)):
+                raise SystemExit(f"troncons : {j!r} n'est pas [clé du tronçon bas, clé du tronçon haut]")
+        gares["jumelages"] = [[j[0], j[1], "continu"] for j in jum]
+        bilan["troncons"] = len(jum)
     # gares voisines posées sur un palier commun à l'altitude donnée : [[[[clé, aval?, arrière m, devant?], …], altitude,
     # marge latérale m, raccord m], …] (table PALIERS du moteur)
     paliers = complements.get("paliers")

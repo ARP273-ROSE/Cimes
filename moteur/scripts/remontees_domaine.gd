@@ -344,11 +344,14 @@ func _jumeler() -> void:
 		haut.jumelee = bas
 		bas.role = "bas"
 		haut.role = "haut"
+		var cont: bool = (j as Array).size() > 2 and String(j[2]) == "continu"
+		bas.continu = cont
+		haut.continu = cont
 		# un siège sur deux de Bollin monte à Fresse : Fresse au double de la
 		# période ; chaque tronçon garde sa vitesse (4,6 et 5 m/s, fiche RM.net)
 		haut.voie = bas.voie
 		bas.periode_imposee = bas.espacement / bas.vitesse
-		haut.periode_imposee = 2.0 * bas.periode_imposee
+		haut.periode_imposee = (1.0 if cont else 2.0) * bas.periode_imposee
 		haut.espacement = haut.periode_imposee * haut.vitesse
 		haut.rampes = [0.0, haut.rampes[1]]
 
@@ -482,7 +485,8 @@ func _poser(D: Dictionary) -> void:
 			a += dirh * lh
 			L -= lh
 		elif String(D["cle"]) == j[0]:
-			var lb: float = LigneRemontee.L_GARE + LigneRemontee.ALLONGE_BAS + 7.0
+			var cont: bool = (j as Array).size() > 2 and String(j[2]) == "continu"
+			var lb: float = LigneRemontee.L_GARE + (0.0 if cont else LigneRemontee.ALLONGE_BAS) + 7.0
 			b -= dirh * lb
 			L -= lb
 	var av: float = float(DonneesStation.table("AVANCES_AVAL").get(String(D["cle"]), 0.0))
@@ -2054,16 +2058,19 @@ func _asseoir_cabine(lg: LigneRemontee, i: int, k: int, zn: String, avant: bool)
 ## Assis dans un siège de Fresse sur le tronçon de Bollin : à la sortie de la
 ## gare intermédiaire, il continue dans le siège du tronçon haut qui en sort
 ## au même instant, au même endroit (les deux tronçons sont calés).
-func _relais_jumele() -> void:
+## Vrai si le relais attend : le siège du bas est sorti (posé sur sa descente) mais celui du haut pas encore — les deux
+## sorties tombent parfois à une image d'écart ; le skieur reste alors une image sur place (il sautait de 61 m, banc de
+## station du 11/12/2026, Pas du Lac).
+func _relais_jumele() -> bool:
 	var lg: LigneRemontee = a_bord[0]
 	var i: int = a_bord[1]
 	if lg.role != "bas" or not lg.traverse(i) or lg.jumelee == null:
-		return
+		return false
 	var s: float = lg._vehicules[i][1]
 	var fin: float = float(lg._zones[1][1])
 	var x: float = fposmod(s - fin, lg.longueur_boucle)
 	if x > 6.0:
-		return                         # pas encore sorti de l'intermédiaire
+		return false                   # pas encore sorti de l'intermédiaire
 	var h: LigneRemontee = lg.jumelee
 	var sortie: float = float(h._zones[0][1])
 	var best: int = -1
@@ -2074,9 +2081,10 @@ func _relais_jumele() -> void:
 			dmin = dx
 			best = j
 	if best < 0:
-		return
+		return true
 	a_bord = [h, best, a_bord[2], a_bord[3], a_bord[4]]
 	h._placer(best)
+	return false
 
 
 ## Quitter la remontée (aller à une autre depuis la carte) : on lâche la
@@ -2692,7 +2700,8 @@ func _suivre_siege() -> void:
 	if a_bord.size() > 5:
 		_suivre_perche()
 		return
-	_relais_jumele()
+	if _relais_jumele():
+		return
 	var lg: LigneRemontee = a_bord[0]
 	var i: int = a_bord[1]
 	var v: VehiculeRemontee = lg.vehicule(i)

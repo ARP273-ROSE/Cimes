@@ -437,6 +437,20 @@ static func _gares_accrochees(brut: PackedByteArray) -> Array:
 	return out
 
 
+## Lignes à plusieurs tronçons (moteur/gares.json « jumelages », outils/completer_station.py) : [bas, haut, "continu"].
+static func _jumelages(brut: PackedByteArray) -> Array:
+	var out: Array = []
+	if brut.is_empty() or brut.size() > 65536:
+		return out
+	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
+	if not (lu is Dictionary and (lu as Dictionary).get("jumelages") is Array):
+		return out
+	for j in lu["jumelages"]:
+		if j is Array and (j as Array).size() == 3 and j[0] is String and j[1] is String and String(j[2]) == "continu":
+			out.append([String(j[0]), String(j[1]), "continu"])
+	return out
+
+
 static func _cables(brut: PackedByteArray) -> Dictionary:
 	var out: Dictionary = {}
 	if brut.is_empty() or brut.size() > 65536:
@@ -680,6 +694,9 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	var decalees: Dictionary = _gares_decalees(ouverte.donnees_moteur("gares.json"))
 	for sorte in decalees:
 		tables[sorte] = decalees[sorte]
+	var jumelages: Array = _jumelages(ouverte.donnees_moteur("gares.json"))
+	if not jumelages.is_empty():
+		tables["JUMELAGES"] = jumelages
 	var paliers: Array = _paliers(ouverte.donnees_moteur("gares.json"))
 	if not paliers.is_empty():
 		tables["PALIERS"] = paliers

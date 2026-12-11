@@ -314,7 +314,7 @@ func construire() -> void:
 		# 27/10/2026)
 		v_embarquement = V_EMBARQUEMENT_3S
 	l_gare = l_gare_pour(famille)
-	if jumelee != null and role == "bas":
+	if jumelee != null and role == "bas" and not continu:
 		l_gare += ALLONGE_BAS            # double embarquement, puis le lanceur plus loin
 	if fixe():
 		v_embarquement = vitesse
@@ -2894,6 +2894,9 @@ func premier_retour() -> int:
 ## que leurs sorties coïncident (même période, `synchroniser`).
 var jumelee: LigneRemontee = null
 var role: String = ""                 # "bas" (Bollin) ou "haut" (Fresse)
+## Jumelage CONTINU (lignes à plusieurs tronçons des stations déduites, 11/12/2026) : TOUS les véhicules traversent la
+## gare intermédiaire, aucun ne fait demi-tour ; pas de double embarquement en bas, même période des deux côtés.
+var continu: bool = false
 const DECAL_CONTOUR: float = 3.6      # contour extérieur du double embarquement
 ## Gares de Bollin allongées : après les deux zones d'embarquement, le contour
 ## extérieur rejoint l'autre sur son rail, puis un seul lanceur (retour
@@ -2911,7 +2914,7 @@ var _synchro: bool = false
 ## embarquement : « deux fois plus large que les autres »).
 func elargissement(aval: bool) -> float:
 	# (seul le bas a le double contour ; les deux gares de l'intermédiaire sont normales, 02/12/2026)
-	if jumelee == null:
+	if jumelee == null or continu:
 		return 0.0
 	return DECAL_CONTOUR if (role == "bas" and aval) else 0.0
 
@@ -2944,14 +2947,14 @@ func regler_separe(oui: bool) -> String:
 func traverse(i: int) -> bool:
 	if jumelee == null or separe:
 		return false
-	return role == "haut" or i % 2 == 1
+	return continu or role == "haut" or i % 2 == 1
 
 
 ## Siège i sur le contour extérieur du double embarquement (gare aval de
 ## Bollin) : Fresse à droite, Bollin à gauche, face à la ligne (retour
 ## d'utilisateur, 24/10/2026), le contour extérieur étant du côté du brin montée.
 func contour_exterieur(i: int) -> bool:
-	if jumelee == null or role != "bas" or separe:
+	if jumelee == null or role != "bas" or separe or continu:
 		return false
 	return traverse(i) == sens_droite
 
@@ -3032,7 +3035,7 @@ func _caler_periode() -> void:
 		return
 	var T: float = _temps_boucle(vitesse)
 	var n: int = maxi(2, int(round(T / periode_imposee)))
-	if role == "bas" and n % 2 == 1:
+	if role == "bas" and n % 2 == 1 and not continu:
 		n += 1
 	var cible: float = n * periode_imposee
 	var lo: float = vitesse * 0.8
@@ -3099,7 +3102,7 @@ func synchroniser() -> void:
 	var T_b: float = (b._tab_s.size() - 1) * 0.05
 	var t_sortie_b: float = b._t_de_s(float(b._zones[1][1]))
 	var tau: float = INF
-	for i in range(1, b._vehicules.size(), 2):
+	for i in range(0 if continu else 1, b._vehicules.size(), 1 if continu else 2):
 		tau = minf(tau, fposmod(t_sortie_b - b._t_de_s(b._vehicules[i][1]), T_b))
 	var t_sortie: float = _t_de_s(float(_zones[0][1]))
 	for k in range(_vehicules.size()):
@@ -3945,7 +3948,7 @@ func rayon_poulie(aval: bool = true) -> float:
 func x_arret(l: float) -> float:
 	if fixe():
 		return l_gare + PI * voie * 0.5 + 1.0   # juste après le demi-tour
-	if jumelee != null and role == "bas":
+	if jumelee != null and role == "bas" and not continu:
 		return l - L_FREIN - 2.0 - ALLONGE_BAS
 	return l - L_FREIN - 2.0          # ligne d'arrêt, encore à vitesse d'embarquement
 
@@ -5747,6 +5750,8 @@ func arrivee_cabine(i: int) -> Array:
 	var z: Array = zone(_vehicules[i][1])
 	if z[0] == "ligne":
 		return []
+	if traverse(i) and ((role == "bas" and z[0] == "gare_amont") or (role == "haut" and z[0] == "gare_aval")):
+		return []             # elle traverse l'intermédiaire : on reste à bord (descendre : « quitter »)
 	var x: float = z[1]
 	if x > L_FREIN + 2.3 and x < L_FREIN + 5.0:
 		return [z[0] == "gare_aval"]
