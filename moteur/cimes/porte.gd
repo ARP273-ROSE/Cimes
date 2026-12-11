@@ -625,7 +625,8 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 				var w: Vector2 = Vector2((float(axe_p[k][1]) - lo) * m_lon, -(float(axe_p[k][0]) - la) * 111320.0)
 				pylones[k]["x"] = w.dot(lat_m)
 		if modele == "cabine_tph" and not pulsee:
-			reglages[String(f["cle"])] = {"tension_h": _regler_tph(String(f["cle"]), profil, pylones, int(f.get("places", 0)))["tension"]}
+			reglages[String(f["cle"])] = {"tension_h": _regler_tph(String(f["cle"]), profil, pylones, int(f.get("places", 0)))["tension"],
+				"modele_gares": "grande_motte"}       # (gares de la Grande Motte pour tous les téléphériques, 11/12/2026)
 			# (la marche par défaut du moteur plafonne à 10 m/s : une ligne plus rapide porte sa propre marche)
 			var v_ligne: float = minf(float(f.get("vitesse", 0.0)), 12.5)
 			if v_ligne > 10.0:

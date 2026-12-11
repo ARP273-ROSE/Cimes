@@ -105,7 +105,7 @@
   "tph131_saulire": "#141417#ededf0#141417",
   "tph36_preyerand": "#e66114#404247#404247"
  },
- "sources": "Cime Caron : cabines neuves, une rouge et une grise d'après la presse locale — les deux sont dessinées rouges. Saulire : cabines noires de 2024 (reportages télévisés) ; Preyerand orange (reportage de remontees-mecaniques.net). ; téléphérique de la Cime Caron : un seul pylône, au milieu de la ligne (retour d'utilisateur du 11/12/2026) — le nœud noté pylône sur la carte à 22 m de la gare amont est la structure de la gare, retiré Vitesses des télécabines à plusieurs tronçons (fiches de remontees-mecaniques.net, lues le 11/12/2026) : Saulire Express 1 et 2 (Poma 2011-2012) 6 m/s, 1748 m en 4 min 52 s et 1948 m en 5 min 25 s ; Pas du Lac 1 et 2 (Poma 1997) exploitées à 5 m/s (dimensionnées pour 6) ; Olympe 1 et 2 (Poma 1991) 5 m/s — la carte coupe le 2e tronçon en deux à la gare du Raffort. Funitels de Val Thorens (Péclet, 3 Vallées, Grand Fond, Thorens) : funitels, deux câbles tracteurs par voie, relevés comme 3S ; Péclet : voie 7,2 m, écart des câbles 3,4 m, câbles de 50 mm, 6,66 m/s, cabines de 24 places (remontees-mecaniques.net, reportage).",
+ "sources": "Cime Caron : cabines neuves, une rouge et une grise d'après la presse locale — les deux sont dessinées rouges. Saulire : cabines noires de 2024 (reportages télévisés) ; Preyerand orange (reportage de remontees-mecaniques.net). ; téléphérique de la Cime Caron : un seul pylône, au milieu de la ligne (retour d'utilisateur du 11/12/2026) — le nœud noté pylône sur la carte à 22 m de la gare amont est la structure de la gare, retiré Vitesses des télécabines à plusieurs tronçons (fiches de remontees-mecaniques.net, lues le 11/12/2026) : Saulire Express 1 et 2 (Poma 2011-2012) 6 m/s, 1748 m en 4 min 52 s et 1948 m en 5 min 25 s ; Pas du Lac 1 et 2 (Poma 1997) exploitées à 5 m/s (dimensionnées pour 6) ; Olympe 1 et 2 (Poma 1991) 5 m/s — la carte coupe le 2e tronçon en deux à la gare du Raffort. Funitels de Val Thorens (Péclet, 3 Vallées, Grand Fond, Thorens) : funitels, deux câbles tracteurs par voie, relevés comme 3S ; Péclet : voie 7,2 m, écart des câbles 3,4 m, câbles de 50 mm, 6,66 m/s, cabines de 24 places (remontees-mecaniques.net, reportage). Téléphérique de la Saulire : un seul pylône (utilisateur, 11/12/2026) — gardé celui de la carte à 648 m de la gare aval, le seul qui tienne le câble au-dessus du relief seul (celui à 1108 m retiré).",
  "lignes": {
   "tph150_cime_caron": {
    "pylones_retirer": [
@@ -148,6 +148,11 @@
   },
   "3s_thorens": {
    "famille": "funitel"
+  },
+  "tph131_saulire": {
+   "pylones_retirer": [
+    1108.0
+   ]
   }
  }
 }

@@ -424,9 +424,16 @@ func construire() -> void:
 func _construire_corps() -> void:
 	await _calculer_tetes()
 	_preparer_nez()
+	var batie: String = String(reglage("gare_batie", ""))
 	for aval in [true, false]:
 		if gare_aval_existante:
 			await _gares_grande_motte(aval)
+		elif _modele_gares() == "grande_motte" and not (batie == "les_deux" or batie == ("aval" if aval else "amont")):
+			# téléphériques des stations déduites : les gares de la Grande Motte (retour d'utilisateur du 11/12/2026,
+			# « gares de la Grande Motte pour tous ») ; en bas, la tête d'acier devant un bâtiment de bardage gris
+			await _gares_grande_motte(aval)
+			if aval:
+				_batiment_aval_gm()
 		elif _modele_gares() == "fornet":
 			await _gare_fornet(aval)
 		else:
@@ -1883,6 +1890,29 @@ func _facade_fornet(g: Node3D, zf: float, wf: float, hb: float, yr: float) -> vo
 ## l'escalier extérieur côté funiculaire ; à l'amont, la gare ouverte.
 ## Le profil place le quai (terrain(0), terrain(L)) à son niveau réel.
 var emprise_batiment: PackedVector2Array = PackedVector2Array()   # coins (x, z) du bâtiment, repère de la ligne
+
+
+## Bâtiment de la gare aval des téléphériques déduits, derrière la tête de la Grande Motte (à Tignes, celui de la
+## gare du funiculaire) : bardage gris, bandeau vitré à hauteur du quai, toit plat sombre. Cotes ESTIMÉES.
+func _batiment_aval_gm() -> void:
+	# (pendant la construction, les pièces sont dans le chantier de la ligne)
+	var parent: Node = _chantier if _chantier != null else self
+	var g: Node3D = parent.get_node_or_null("GareAval") as Node3D
+	if g == null:
+		return
+	var y_q: float = terrain(0.0)
+	var hx: float = voie * 0.5 + 5.0
+	var prof: float = 16.0
+	var z_g: float = TphGrandeMotte.Z_NEZ
+	var y_bas: float = minf(_sol(-hx, z_g + prof * 0.5), _sol(hx, z_g + prof * 0.5)) - y_q - 1.0
+	var h: float = 5.0 - y_bas
+	var bat: Node3D = Node3D.new()
+	bat.name = "Batiment"
+	g.add_child(bat)
+	RemonteeKit.boite_en(bat, Vector3(2.0 * hx, h, prof), Vector3(0.0, y_bas + h * 0.5, prof * 0.5 + 0.3), "peinture_gris")
+	RemonteeKit.boite_en(bat, Vector3(2.0 * hx + 0.05, 1.6, prof + 0.05), Vector3(0.0, 1.6, prof * 0.5 + 0.3), "vitrage_sombre")
+	RemonteeKit.boite_en(bat, Vector3(2.0 * hx + 0.6, 0.35, prof + 0.6), Vector3(0.0, 5.15, prof * 0.5 + 0.3), "peinture_anthracite")
+	MeshMerge.merge(bat, [], "Batiment")
 
 
 func _gares_grande_motte(aval: bool) -> void:
