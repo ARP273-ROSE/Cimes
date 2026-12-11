@@ -465,6 +465,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# au-dessus du vide : Aiguille du Midi, retour d'utilisateur du 11/12/2026)
 		if (v as Dictionary).get("arrivee_pente") is String and String(v["arrivee_pente"]) in ["amont", "aval", "les_deux"]:
 			e["arrivee_pente"] = String(v["arrivee_pente"])
+		# prises de son propres à l'appareil (moteur/sounds/remontees/<groupe>_*.wav) : liste fermée
+		if (v as Dictionary).get("groupe_son") is String and String(v["groupe_son"]) in ["pano"]:
+			e["groupe_son"] = String(v["groupe_son"])
 		# marche pulsée (trains de cabines à pince fixe, arrêts en gare) : {"groupe", "trains", "ecart", "arret", "lent", "acc" (m/s²)}
 		var pu: Variant = (v as Dictionary).get("pulse")
 		if pu is Dictionary:

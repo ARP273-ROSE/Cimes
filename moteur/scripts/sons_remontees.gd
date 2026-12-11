@@ -68,7 +68,9 @@ const NOMS: Array = ["gare_debrayable", "gare_fixe", "lanceur", "ligne_siege", "
 	"tsd_forfait", "tsd_gare", "tsd_portillons", "tsd_embarquement", "tsd_pyl_cc", "tsd_pyl_s", "tsd_ligne", "tsd_arret", "tsd_arrete", "tsd_redemarrage", "tsd_arrivee", "tsd_debarquement", "tsd_gare_haut", "boisses_gare", "boisses_lanceur_acc", "boisses_ligne", "boisses_pyl_s", "boisses_lanceur_dec", "file_huees",
 	"tke_gare", "tke_depart", "tke_ligne", "tke_pyl_s", "tke_pyl_c", "tke_arrivee",
 	"tph_quai", "tph_ligne", "tph_croisement", "tph_arrivee", "tph_gare_marche", "tph_gare_ralenti", "tph_gm_ligne",
-	"skis_teleski", "perche_retour"]
+	"skis_teleski", "perche_retour",
+	# Panoramic Mont-Blanc : prises réelles (cabine en ligne, machinerie de Helbronner, passage du pylône vu de la cabine)
+	"pano_ligne", "pano_gare", "pano_pyl_s"]
 
 
 ## Chargement d'avance, en tâche de fond, dès le démarrage (PC) : à l'entrée en skieur, load() les trouve prêts
@@ -85,7 +87,8 @@ func _ready() -> void:
 		var st: AudioStream = load(DOSSIER + nom + ".wav")
 		if st is AudioStreamWAV and nom in ["gare_debrayable", "gare_fixe", "lanceur", "ligne_siege", "ligne_cabine",
 				"ligne_3s", "teleski", "3s_gare", "3s_ligne", "3s_motrice", "tcd_gare", "tcd_ligne", "tkd_gare", "tkd_ligne", "tsf_motrice", "tsf_arrivee", "tsf_ligne", "tsf_ruisseau",
-				"tsd_gare", "tsd_ligne", "tsd_arrete", "tsd_gare_haut", "boisses_gare", "boisses_ligne", "tke_gare", "tke_ligne", "tph_quai", "tph_ligne", "tph_gare_marche", "tph_gm_ligne", "skis_teleski"]:
+				"tsd_gare", "tsd_ligne", "tsd_arrete", "tsd_gare_haut", "boisses_gare", "boisses_ligne", "tke_gare", "tke_ligne", "tph_quai", "tph_ligne", "tph_gare_marche", "tph_gm_ligne", "skis_teleski",
+				"pano_ligne", "pano_gare"]:
 			var w: AudioStreamWAV = (st as AudioStreamWAV).duplicate()
 			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			w.loop_begin = 0
@@ -604,6 +607,8 @@ func _prises(lg: LigneRemontee) -> String:
 func _prise_pylone(lg: LigneRemontee, k: int, montee: bool, pref: String) -> Array:
 	if pref == "3s":
 		return ["3s_pylone", 1.6]
+	if pref == "pano":
+		return ["pano_pyl_s", 3.0]       # (choc de la pince dans le pylône à 3,0 s de la prise)
 	if pref == "boisses":
 		var pr0: Array = _prise_pylone(lg, k, montee, "tcd")
 		return pr0 if String(pr0[0]) != "tcd_pyl_s" else ["boisses_pyl_s", 1.7]
@@ -694,9 +699,10 @@ func _a_bord_3s(delta: float, lg: LigneRemontee, s: float, z: Array, v: float, p
 	# gares des Boisses : la même ambiance qu'aux Brévières (retour d'essai PC/PWA du 01/12/2026 : « aux Boisses
 	# c'est merdique ») — la ligne et ses pylônes gardent leurs prises
 	var pg: String = "tcd" if pref == "boisses" else pref
-	if _zone3s == "ligne" and zone != "ligne":
+	# (Panoramic : pas de lanceur — cabines à pince fixe qui ralentissent avec tout le câble ; gare : sa machinerie)
+	if pref != "pano" and _zone3s == "ligne" and zone != "ligne":
 		_coup(lg, pg + "_lanceur_dec")
-	if x >= 0.0 and _x3s_prec >= 0.0 and _x3s_prec < l - LigneRemontee.L_FREIN - 1.0 and x >= l - LigneRemontee.L_FREIN - 1.0:
+	if pref != "pano" and x >= 0.0 and _x3s_prec >= 0.0 and _x3s_prec < l - LigneRemontee.L_FREIN - 1.0 and x >= l - LigneRemontee.L_FREIN - 1.0:
 		_coup(lg, pg + "_lanceur_acc")
 	_x3s_prec = x
 	_zone3s = zone

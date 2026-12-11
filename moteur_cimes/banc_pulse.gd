@@ -95,6 +95,7 @@ func _tick() -> void:
 			var v0: Node = vs[0][0]
 			print("  véhicule 0 : teinte « %s », sans_tige %s, échelle caisse %s" % [str(v0.get("teinte")), str(v0.get("sans_tige")),
 				str((v0.get_node_or_null("Caisse") as Node3D).scale if v0.get_node_or_null("Caisse") != null else "?")])
+		print("  groupe de sons : « %s »" % String(_lg.call("reglage", "groupe_son", "")))
 		var k: float = float(_lg.call("reglage", "k_tracteur", 0.0))
 		var pq: Dictionary = _lg.call("reglage", "piques", {})
 		print("  tracteur : k = %.6f /m (surplus de flèche à mi-écart de 825 m : %.1f m) ; piques : %s" % [k, k * 412.5 * 412.5 * 0.5,
