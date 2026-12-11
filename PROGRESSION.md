@@ -60,8 +60,13 @@
     Aujourd'hui : tronçons séparés qui s'arrêtent, les skieurs se rentrent dedans.
 11. ✅ (complément) Saulire Express 1 et 2 → 6 m/s, Pas du Lac 1-2 → 5, Olympe 1-3 → 5 (fiches RM.net). Saulire Express 1 plus rapide que le 2, faux ; prendre les vitesses après modernisation (4 m/s trop
     peu pour le 2). Auditer les vitesses des lignes modernisées.
-12. Téléphériques : gares de la Grande Motte pour tous (Cime Caron, Saulire…). Saulire : un seul pylône, à dessiner
-    d'après photos de profil (le nôtre trop étroit).
+12. ✅ en partie (11/12, 992e044) Téléphériques : gares de la Grande Motte pour tous (Cime Caron, Saulire…) — la porte
+    pose `modele_gares: grande_motte` sur chaque TPH déduit : tête d'acier + bâtiment de bardage gris (cotes ESTIMÉES)
+    en bas, gare amont GM en haut (sauf gare déjà bâtie par un édifice). Tignes inchangé. banc_tph 3V vert (4 lignes).
+    Saulire : un seul pylône — gardé celui de la carte à 648 m (8 m de garde ESTIMÉE seul ; celui à 1108 m laissait
+    le câble sous le relief) ; banc_tph : porteur ≥ 17,4 m du sol. Paquet 3V essai28 publié (banc_depart 0 erreur).
+    RESTE : forme du pylône (plus large) d'après photos de profil — `fut_pylone` [tête, fruit] existe déjà dans
+    les compléments, à régler quand on aura les cotes (forum RM.net refuse l'accès automatique).
 13. Hauteurs des remontées sur TOUS les domaines sauf Tignes (point 2, en cours).
 14. ✅ (complément) Prodains Express (Avoriaz) : 3S et non téléphérique (Leitner-Poma 2013, 7 m/s, voie 10 m, 35 places).
 15. FUNITEL à apprendre au moteur (Péclet, Funitel 3 Vallées, Grand Fond, Thorens — aujourd'hui dessinés en 3S) : deux
