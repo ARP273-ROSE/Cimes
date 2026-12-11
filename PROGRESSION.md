@@ -58,6 +58,14 @@
     lève) ou rester (on se rassoit quand ça repart). Gare intermédiaire continue comme celle de Bollin–Fresse (Tignes ; nom : Bollin–Fresse, pas « Bollinfray ») : angle
     d'entrée/sortie, rails de pneus, TOUS les véhicules continuent (aucun ne redescend), bâtiment d'un seul tenant.
     Aujourd'hui : tronçons séparés qui s'arrêtent, les skieurs se rentrent dedans.
+    ✅ en partie (11/12, 32214b5) : jumelage « continu » (compléments `troncons` → gares.json → table JUMELAGES
+    [bas, haut, "continu"]) : tous les véhicules traversent, même période des deux côtés, pas de double embarquement ;
+    cabines : pas de descente à l'intermédiaire (« quitter » pour descendre) ; relais sans saut (une image d'écart
+    entre les deux sorties : le skieur attend sur place). Saulire Express 1–2 et Pas du Lac 1–2 : banc_station
+    `--lignes=` OK (relais, saut max 0,7 m, déposé en haut du tronçon 2). Bollin inchangé. Paquet 3V essai29 publié
+    (actif avec la prochaine version du jeu). RESTE : Olympe (3 tronçons : une ligne à la fois haut et bas, le
+    moteur n'a qu'une `jumelee`) ; Jardin Alpin (une seule clé au relevé) ; bâtiment d'intermédiaire d'un seul
+    tenant (aujourd'hui deux gares dos à dos) ; descente volontaire à l'intermédiaire par un bouton dédié.
 11. ✅ (complément) Saulire Express 1 et 2 → 6 m/s, Pas du Lac 1-2 → 5, Olympe 1-3 → 5 (fiches RM.net). Saulire Express 1 plus rapide que le 2, faux ; prendre les vitesses après modernisation (4 m/s trop
     peu pour le 2). Auditer les vitesses des lignes modernisées.
 12. ✅ en partie (11/12, 992e044) Téléphériques : gares de la Grande Motte pour tous (Cime Caron, Saulire…) — la porte
