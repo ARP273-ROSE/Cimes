@@ -2,6 +2,15 @@
 
 **REPRENDRE ICI (10/12/2026, nuit) — 0.2.10 PUBLIÉE (0.2.9 retirée ; Tignes comme les autres, QUITTER partout, Lognan séparé, sortie du moteur gardée), voir « Nuit tardive 10/12 » ci-dessous** — ancien repère : version 0.2.5 publiée (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
 
+**11/12 matin** : essai du PC (session Claude du PC, en Remote Control) — version 0.2.10 posée, mais Chamonix restait
+l'ANCIEN paquet : la mise à jour par le lanceur (`*-app-*.zip`) exclut les stations (`exclus_de_la_maj`), seul
+l'installeur complet les apporte. La session du PC a posé le nouveau paquet dans `%LOCALAPPDATA%\Cimes\stations`.
+Corrigé (non publié, pour la prochaine version) : `cimes_lanceur/stations_en_ligne.py` — au démarrage, chaque station
+de la préversion « stations » est comparée (SHA-256 annoncée par GitHub, empreintes gardées dans `empreintes.json`) à
+celle qui serait lancée ; absente ou différente → téléchargée dans le dossier de l'utilisateur, posée seulement si
+taille et empreinte concordent. Tests `tests/test_stations_en_ligne.py`. Pas de moteur.log chez l'utilisateur : ses derniers
+plantages datent de la 0.2.9 (0xC0000005, 10/12 18:09, 19:00, 22:18 UTC).
+
 **Nuit tardive 10/12** (0.2.10) :
 - **Lognan (Chamonix)** : arrivée de la télécabine et départ du 3S à 31 m sur la carte, bâtiments imbriqués. Nouveaux
   compléments `gares_decalees` (reculs_amont / avances_aval → tables RECULS_AMONT / AVANCES_AVAL) et `paliers` (table

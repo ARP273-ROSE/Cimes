@@ -14,7 +14,7 @@ from pathlib import Path
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
-from . import __version__, coeur, emblemes, packs
+from . import __version__, coeur, emblemes, packs, stations_en_ligne
 from .i18n import LANGUES, definir_langue, langue, tr
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -35,6 +35,7 @@ class Fenetre(QtWidgets.QMainWindow):
     _maj_signal = QtCore.pyqtSignal(object, bool)
     _catalogue_signal = QtCore.pyqtSignal(object)     # décors proposés en ligne
     _decor_fini = QtCore.pyqtSignal(str, str)         # (station, code d'erreur ou « »)
+    _stations_signal = QtCore.pyqtSignal(object)      # stations remises à jour depuis la version « stations »
 
     def __init__(self, donnees: Path):
         super().__init__()
@@ -64,6 +65,7 @@ class Fenetre(QtWidgets.QMainWindow):
         self._maj_signal.connect(self._update_result)
         self._catalogue_signal.connect(self._recevoir_catalogue)
         self._decor_fini.connect(self._decor_termine)
+        self._stations_signal.connect(self._stations_rafraichies)
         self._minuteur_decor = QtCore.QTimer(self)
         self._minuteur_decor.setInterval(400)
         self._minuteur_decor.timeout.connect(self._afficher_decor)
@@ -450,6 +452,14 @@ class Fenetre(QtWidgets.QMainWindow):
     def charger_catalogue(self):
         """Demande en ligne la liste des décors proposés (appelé par run.py une fois la fenêtre montrée)."""
         self._fil(lambda: self._emettre(self._catalogue_signal, packs.catalogue()), "cimes-catalogue")
+        # stations remises en ligne : la mise à jour de l'application ne les transporte pas
+        self._fil(lambda: self._emettre(self._stations_signal, stations_en_ligne.rafraichir(
+            self.dossiers(), self.donnees, lambda: getattr(self, "_fermee", False))), "cimes-stations")
+
+    def _stations_rafraichies(self, poses: list):
+        if poses:
+            self.actualiser()
+            self.statusBar().showMessage(tr("stations.mises_a_jour", noms=", ".join(n.removesuffix(".cimes") for n in poses)), 20000)
 
     def _recevoir_catalogue(self, catalogue: dict):
         self._catalogue = catalogue or {}

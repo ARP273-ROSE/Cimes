@@ -100,6 +100,7 @@ TEXTES: dict[str, dict[str, str]] = {
     "decor.perime": {"fr": "Décor haute définition : une nouvelle version est en ligne ({taille} Go à télécharger).",
                      "en": "High-definition scenery: a new version is online ({taille} GB to download)."},
     "decor.mettre_a_jour": {"fr": "Mettre à jour le décor HD", "en": "Update HD scenery"},
+    "stations.mises_a_jour": {"fr": "Stations mises à jour : {noms}.", "en": "Resorts updated: {noms}."},
     "decor.perimes": {"fr": "Nouveau décor haute définition disponible : {noms}.",
                       "en": "New high-definition scenery available: {noms}."},
     "decor.telecharger": {"fr": "Télécharger le décor HD", "en": "Download HD scenery"},
