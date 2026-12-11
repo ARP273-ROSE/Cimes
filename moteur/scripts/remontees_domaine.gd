@@ -882,6 +882,7 @@ func _charge_joueur(ab: Array, present: bool) -> void:
 
 
 func _ready() -> void:
+	message.connect(_noter_message)
 	if not OS.has_feature("web") and (PerfManager.cran_courant >= PerfManager.CRAN_MAX_PC or PerfManager.allege):
 		set_portees_reduites(true)
 	if OS.has_feature("web"):
@@ -1550,6 +1551,7 @@ func _embarquement() -> void:
 	if skieur == null or not skieur.actif:
 		return
 	_t += get_process_delta_time()
+	_annoncer_pulse()
 	if a_bord.is_empty():
 		ensemble_id = -1
 	else:
@@ -1607,6 +1609,75 @@ func _embarquement() -> void:
 			for i in cands:
 				if _essayer_siege(lg, int(i), aval, p):
 					return
+
+
+## Marche pulsée expliquée (retour d'utilisateur du 11/12/2026 : « marche pulsée incompréhensible ») : le principe
+## ne change pas (tout le câble s'arrête quand un train de cabines est en gare), mais la ligne d'état dit pourquoi
+## et quand ça repart — à bord, arrêté en ligne ou en gare de départ ; à pied, sur le quai ou à 40 m d'une gare
+## (à 20 m près en hauteur) : départ dans N s, ou prochain train à quai dans N s (durée du dernier trajet mesurée,
+## LigneRemontee.pulse_prochain_arret). Choix le plus sobre : rien en marche à bord, aucune autre fenêtre ; le texte
+## ne change qu'une fois par seconde et laisse 3 s aux autres messages.
+var _pulse_msg: String = ""
+var _t_pulse_msg: float = 0.0
+var _t_autre_msg: float = -1000.0
+var _emet_pulse: bool = false
+const PORTEE_PULSE: float = 40.0
+
+
+func _noter_message(_t_txt: String) -> void:
+	if not _emet_pulse:
+		_t_autre_msg = _t
+
+
+func _annoncer_pulse() -> void:
+	if _t < _t_pulse_msg:
+		return
+	_t_pulse_msg = _t + 0.25
+	var txt: String = texte_pulse()
+	if txt == _pulse_msg or (txt != "" and _t - _t_autre_msg < 3.0):
+		return
+	_pulse_msg = txt
+	if txt != "":
+		_emet_pulse = true
+		message.emit(txt)
+		_emet_pulse = false
+
+
+## Texte de la ligne d'état pour la marche pulsée ("" : rien à dire).
+func texte_pulse() -> String:
+	var lg: LigneRemontee = null
+	var p: Vector3 = skieur.global_position
+	if not a_bord.is_empty():
+		if a_bord.size() > 5 or not is_instance_valid(a_bord[0]) or not (a_bord[0] as LigneRemontee).pulsee():
+			return ""
+		lg = a_bord[0]
+		var r: float = lg.pulse_reprise()
+		if r <= 0.0 or int(a_bord[1]) >= lg.nombre_vehicules():
+			return ""
+		var zn: String = lg.zone_vehicule(a_bord[1])
+		if zn == "ligne":
+			return "Marche pulsée : arrêt en ligne, un autre train de cabines est en gare — reprise dans %d s" % ceili(r)
+		if (zn == "gare_aval") == bool(a_bord[3]):
+			return "Marche pulsée : départ dans %d s" % ceili(r)
+		return ""
+	for lg0 in _lignes_gares(p):
+		var l2: LigneRemontee = lg0
+		if l2.pret and l2.pulsee() and _pres_des_gares(l2, p, PORTEE_PULSE):
+			for aval in [true, false]:
+				var y_quai: float = (l2.global_transform * Vector3(0, l2.terrain(0.0 if aval else l2.longueur_h()), -(0.0 if aval else l2.longueur_h()))).y
+				if absf(p.y - y_quai) < 20.0:
+					lg = l2
+			if lg != null:
+				break
+	if lg == null:
+		return ""
+	var r2: float = lg.pulse_reprise()
+	if r2 > 0.0:
+		return "Marche pulsée : train de cabines à quai, départ dans %d s" % ceili(r2)
+	var n: float = lg.pulse_prochain_arret()
+	if n >= 0.0:
+		return "Marche pulsée : prochain train à quai dans %d s" % ceili(n)
+	return ""
 
 
 ## Toit des téléphériques : trappe au plafond (x, z de la cabine), hauteur du plancher au dessus du toit.
@@ -1727,7 +1798,7 @@ func _rejoindre_cabine(lg: LigneRemontee, i: int, v: VehiculeRemontee, p: Vector
 		var z: Array = lg.zone(float(lg._vehicules[i][1]))
 		if not lg.embarquement_ouvert(aval) or float(z[1]) < float(z[2]) * 0.5:
 			return false
-	var k: int = _place_libre(_places_prises(lg, i), 5 if not lg.tricable() else 6)
+	var k: int = _place_libre(_places_prises(lg, i), v.places_banquette() if not lg.tricable() else 6)
 	if k < 0:
 		return false
 	_asseoir_cabine(lg, i, k, zn, not aval)
@@ -1761,7 +1832,7 @@ func _places_prises(lg: LigneRemontee, i: int) -> Array:
 		elif lg.vaetvient():
 			out.append(clampi(int(round(float(e[2]) if e.size() > 2 else 0.0)) + 2, 0, 4))
 		elif v.cabine:
-			out.append(clampi(int(round(x / 0.45 + 2.5)), 0, 5) if lg.tricable() else clampi(int(round(x / 0.46)) + 2, 0, 4))
+			out.append(clampi(int(round(x / 0.45 + 2.5)), 0, 5) if lg.tricable() else v.place_cabine(x))
 		else:
 			out.append(clampi(int(floor((x + (0.50 * v.places + 0.20) * 0.5 - 0.10) / 0.50)), 0, v.places - 1))
 	return out
@@ -1959,7 +2030,7 @@ func _surveiller_reste_cabine() -> void:
 ## Encore dans la cabine quand elle quitte la gare : assis pour le retour, avec le commentaire de rigueur.
 func _rasseoir_reste(lg: LigneRemontee, i: int, aval: bool, loc: Vector3) -> void:
 	var v: VehiculeRemontee = lg.vehicule(i)
-	var k: int = clampi(int(round(loc.x / 0.40 + 2.5)), 0, 5) if lg.tricable() else clampi(int(round(loc.x / 0.46)) + 2, 0, 4)
+	var k: int = clampi(int(round(loc.x / 0.40 + 2.5)), 0, 5) if lg.tricable() else v.place_cabine(loc.x)
 	if lg.vaetvient():
 		k = clampi(int(round(loc.z / 1.0)) + 2, 0, 4)
 	_sortie_cabine = []
@@ -2021,6 +2092,9 @@ func _entrer_cabine(lg: LigneRemontee, p: Vector3) -> bool:
 		var loc: Vector3 = v.global_transform.affine_inverse() * p
 		var y_pl: float = v.place_assise(0).y
 		var lim: Vector2 = lg.demi_interieur()
+		# (marche pulsée : on monte dans le train arrêté à quai, pas dans une cabine qui traverse la gare)
+		if lg.pulsee() and lg.vitesse_reelle > 0.0:
+			continue
 		if absf(loc.x) > lim.x or absf(loc.z) > lim.y or loc.y < y_pl - 0.4 or loc.y > y_pl + 1.6:
 			if _guet.is_empty() and Vector2(loc.x, loc.z).length() < maxf(lim.x, lim.y) + 2.5 \
 					and absf(loc.y - y_pl) < 2.0 and lg.regime() > 0.3:
@@ -2029,7 +2103,7 @@ func _entrer_cabine(lg: LigneRemontee, p: Vector3) -> bool:
 		# la cabine roule vers son −Z : en montant (gare aval), la banquette
 		# arrière regarde l'amont ; en descendant, la banquette avant
 		var avant: bool = zn == "gare_amont"
-		var k: int = clampi(int(round(loc.x / 0.40 + 2.5)), 0, 5) if lg.tricable() else clampi(int(round(loc.x / 0.46)) + 2, 0, 4)
+		var k: int = clampi(int(round(loc.x / 0.40 + 2.5)), 0, 5) if lg.tricable() else v.place_cabine(loc.x)
 		if lg.vaetvient():
 			k = clampi(int(round(loc.z / 1.0)) + 2, 0, 4)
 		_asseoir_cabine(lg, i, k, zn, avant)

@@ -3,6 +3,9 @@
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
 ##       --modele=rame|edifice|voie|cabine|cabine_pulse [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
 ##       [--s=ABSCISSE|rame]   (voie : la ligne N de l'annexe, vue autour de cette abscisse ; --vise est relatif à ce point)
+##       [--passagers]   (cabine_pulse, telecabine : toutes les places occupées, et contrôle que chaque occupant — passager
+##                        dessiné, ou joueur assis à chaque place — reste dans la caisse ; code de sortie 1 sinon)
+##   --modele=telecabine : la télécabine ordinaire de la même famille (témoin du contrôle des occupants).
 extends SceneTree
 const Rame: GDScript = preload("res://cimes/trains_rame.gd")
 const TrainsDonnees: GDScript = preload("res://cimes/trains_donnees.gd")
@@ -16,6 +19,8 @@ var _vue: Vector3
 var _vise: Vector3
 var _s: float = 500.0
 var _ligne: int = 0
+var _veh: VehiculeRemontee = null
+var _passagers: bool = false
 
 
 func _initialize() -> void:
@@ -26,6 +31,7 @@ func _initialize() -> void:
 	var tour: float = 0.0
 	var vue: Vector3 = Vector3(35.0, 12.0, 26.0)
 	var vise: Vector3 = Vector3(0.0, 1.8, 0.0)
+	_passagers = "--passagers" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if not a.begins_with("--"):
 			_sortie = a
@@ -99,17 +105,22 @@ func _initialize() -> void:
 		v.style_chariot = "rouge" if "--chariot-rouge" in OS.get_cmdline_user_args() else ""
 		racine.add_child(v)
 		v.tourner_caisse.call_deferred(deg_to_rad(tour))
-	elif modele == "cabine_pulse":
-		# cabine d'une télécabine pulsée bicâble (Panoramic) : chariot sur le porteur, pince sur le tracteur
+	elif modele == "cabine_pulse" or modele == "telecabine":
+		# cabine d'une télécabine pulsée bicâble (Panoramic) : chariot sur le porteur, pince sur le tracteur ;
+		# telecabine : la même famille sur une ligne ordinaire (pince débrayable, tige de guidage)
 		sol.position.y = -6.0
 		var v2: VehiculeRemontee = VehiculeRemontee.new()
 		v2.famille = "cabine_omega4"
 		v2.cabine = true
 		v2.teinte = teinte
-		v2.sans_tige = true
+		v2.sans_tige = modele == "cabine_pulse"
 		racine.add_child(v2)
+		_veh = v2
 		# (la cabine se construit sur plusieurs images : chariot posé ensuite, capture plus tard)
-		create_timer(1.5).timeout.connect(LigneRemontee.chariot_pulse.bind(v2))
+		if v2.sans_tige:
+			create_timer(1.5).timeout.connect(LigneRemontee.chariot_pulse.bind(v2))
+		if _passagers:
+			create_timer(1.6).timeout.connect(func() -> void: v2.poser_passagers(1000, 7))
 		_attente = 60
 		for dy in [0.0, LigneRemontee.DY_PORTEUR_PULSE]:
 			RemonteeKit.barre(racine, Vector3(0, dy, -12), Vector3(0, dy, 12), 0.025, "acier_noir", 8)
@@ -185,4 +196,93 @@ func _tick() -> void:
 	if _f == _attente:
 		get_root().get_texture().get_image().save_png(_sortie)
 		print("CAPTURE ", _sortie)
-		quit(0)
+		var code: int = 0
+		if _passagers and _veh != null and not _occupants_dans_la_caisse(_veh):
+			code = 1
+		quit(code)
+
+
+## Occupants dans la caisse : chaque sommet du maillage d'un occupant, ramené dans le repère de la coque (non mise à
+## l'échelle), doit tenir dans le profil de la coque à sa hauteur (|x| et |z| maxi des sommets de la coque dans une
+## tranche de 5 cm). Occupants : les passagers dessinés (toutes les places) et, à chaque place assise de la cabine,
+## le même passager assis posé comme le joueur (place_assise, tourné vers la banquette d'en face, bassin reculé de
+## SkieurJoueur.RECUL_ASSIS). Repère du véhicule au repos (balancement nul).
+func _occupants_dans_la_caisse(v: VehiculeRemontee) -> bool:
+	var coque: Mesh = VehiculeRemontee._maillage_cabine(v.famille, v.teinte)["coque"]
+	var ech: Vector3 = v.echelle_caisse() if v.has_method("echelle_caisse") else (Vector3(0.78, 1.0, 0.82) if v.sans_tige else Vector3.ONE)
+	var o_caisse: Vector3 = Vector3(0.0, -VehiculeRemontee.H_SUSP_CABINE - 0.10, 0.0)
+	var tr: float = 0.05
+	var prof: Dictionary = {}
+	var cv: PackedVector3Array = coque.get_faces()
+	var bb: AABB = AABB(cv[0], Vector3.ZERO)
+	for q in cv:
+		bb = bb.expand(q)
+		var b: int = int(floor(q.y / tr))
+		var e: Vector2 = prof.get(b, Vector2.ZERO)
+		prof[b] = Vector2(maxf(e.x, absf(q.x)), maxf(e.y, absf(q.z)))
+	var cles: Array = prof.keys()
+	cles.sort()
+	print("OCCUPANTS caisse : %s, échelle %s ; coque %s (repère de la coque) ; %d places (%d par banquette)" % [
+		"pulsée" if v.sans_tige else "ordinaire", str(ech), str(bb), v.places,
+		v.places_banquette() if v.has_method("places_banquette") else 5])
+	var assis: Mesh = SkieurMesh.passager("assis", "casque", SkieurMesh.materiau())
+	var av: PackedVector3Array = assis.get_faces()
+	# (occupants : [nom, transformée du maillage dans le repère du véhicule au repos])
+	var occ: Array = []
+	for mi in v.find_children("*", "MultiMeshInstance3D", true, false):
+		var mm: MultiMesh = (mi as MultiMeshInstance3D).multimesh
+		if not String(mi.name).begins_with("p_"):
+			continue
+		for k in range(mm.instance_count):
+			occ.append(["passager %s #%d" % [mi.name, k], Transform3D(Basis.IDENTITY, v.pivot) * mm.get_instance_transform(k), mm.mesh])
+	var n_banc: int = v.places_banquette() if v.has_method("places_banquette") else 5
+	for avant in [false, true]:
+		for k2 in range(n_banc):
+			var b2: Basis = Basis(Vector3.UP, PI) if avant else Basis.IDENTITY
+			var p: Vector3 = v.place_assise(k2, avant) + b2 * Vector3(0.0, 0.0, SkieurJoueur.RECUL_ASSIS)
+			occ.append(["joueur place %d %s" % [k2, "avant" if avant else "arrière"], Transform3D(b2, p), assis])
+	var ok: bool = true
+	var pire: float = -INF
+	for o in occ:
+		var xf: Transform3D = o[1]
+		var verts: PackedVector3Array = av if o[2] == assis else (o[2] as Mesh).get_faces()
+		var depasse: float = -INF
+		var ou: Vector3 = Vector3.ZERO
+		var lo: Vector3 = Vector3(INF, INF, INF)
+		var hi: Vector3 = -lo
+		for q2 in verts:
+			var c: Vector3 = ((xf * q2) - o_caisse) / ech
+			lo = lo.min(c)
+			hi = hi.max(c)
+			var e2: Vector2 = _profil_a(prof, cles, c.y / tr)
+			# (dépassement en mètres réels, caisse à l'échelle : > 0 hors de la coque)
+			var d: float = maxf((absf(c.x) - e2.x) * ech.x, (absf(c.z) - e2.y) * ech.z)
+			d = maxf(d, maxf(c.y - bb.end.y, bb.position.y - c.y))
+			if d > depasse:
+				depasse = d
+				ou = c
+		pire = maxf(pire, depasse)
+		var dedans: bool = depasse <= 0.0
+		ok = ok and dedans
+		print("  %s %s : boîte (caisse) x %.2f..%.2f, y %.2f..%.2f, z %.2f..%.2f ; dépassement maxi %+.3f m en %s" % [
+			"[OK]   " if dedans else "[HORS] ", o[0], lo.x, hi.x, lo.y, hi.y, lo.z, hi.z, depasse, str(ou)])
+	print("OCCUPANTS %s : %d occupants contrôlés, dépassement maxi %+.3f m (≤ 0 : dans la caisse)" % ["OK" if ok else "ECHEC", occ.size(), pire])
+	return ok
+
+
+
+## Demi-largeurs de la coque (|x|, |z| maxi) à la hauteur `yb` (en tranches) : entre deux anneaux du profil, interpolées.
+func _profil_a(prof: Dictionary, cles: Array, yb: float) -> Vector2:
+	var b: int = int(floor(yb))
+	if prof.has(b):
+		return prof[b]
+	var bas: int = -1000000
+	var haut: int = 1000000
+	for k in cles:
+		if k < b and k > bas:
+			bas = k
+		elif k > b and k < haut:
+			haut = k
+	if bas == -1000000 or haut == 1000000:
+		return Vector2(-1.0, -1.0)
+	return (prof[bas] as Vector2).lerp(prof[haut], (yb - bas) / float(haut - bas))

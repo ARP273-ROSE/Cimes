@@ -1,6 +1,9 @@
 ## Banc de la marche pulsée (réglage « pulse » d'une ligne) : la ligne tourne `--duree` s (600 par défaut) ; elle doit
 ## s'arrêter en gare au moins deux fois, chaque arrêt au bon endroit (reste ~0), et atteindre sa pleine vitesse.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_pulse.gd -- --mode=normal --station=X.cimes --lignes=clé
+##       [--a-bord]   (le skieur monte dans une cabine du premier train arrêté en gare aval et fait le trajet : texte de
+##                     la ligne d'état à chaque seconde, place du joueur assis dans la caisse, vitesse de la cabine
+##                     quand il en sort ; la ligne doit aussi donner 4 places à ses petites cabines)
 extends SceneTree
 
 var _t_mes: int = 0
@@ -17,6 +20,10 @@ var _lg: Node = null
 var _debut: int = 0
 var _seules: PackedStringArray = PackedStringArray()
 var _lance: bool = false
+var _a_bord: bool = false
+var _bord: Dictionary = {}           # suivi du trajet à bord
+var _txt_prec: String = ""
+var _estime: Array = []              # [image de l'estimation, secondes annoncées avant le prochain arrêt]
 
 
 func _initialize() -> void:
@@ -25,6 +32,8 @@ func _initialize() -> void:
 			_seules = a.trim_prefix("--lignes=").split(",", false)
 		elif a.begins_with("--duree="):
 			_duree = int(a.trim_prefix("--duree="))
+		elif a == "--a-bord":
+			_a_bord = true
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -102,14 +111,41 @@ func _tick() -> void:
 			str(pq.keys().map(func(e): return "%s×%d" % [e, (pq[e] as Array).size()]))])
 		if not pq.is_empty():
 			print("  pique PULSE tirée : " + str(PiquesRemontees.pique_paire("PULSE", _lg)[0]))
+		_controler_places()
 	var v: float = float(_lg.get("vitesse_reelle"))
 	_vmax = maxf(_vmax, v)
 	if v <= 0.0 and _v_prec > 0.0:
 		_arrets += 1
 		var s0: float = float((_lg.get("_vehicules") as Array)[0][1])
-		print("arrêt %d à t=%.1f s : reste %.2f m" % [_arrets, (_f - _t_mes) / 60.0,
-			float(_lg.call("_pas_pulse")) - fposmod(s0 - float(_lg.get("_pulse_ref")), float(_lg.call("_pas_pulse")))])
+		print("arrêt %d à t=%.1f s : reste %.2f m ; trajet mesuré %.1f s" % [_arrets, (_f - _t_mes) / 60.0,
+			float(_lg.call("_pas_pulse")) - fposmod(s0 - float(_lg.get("_pulse_ref")), float(_lg.call("_pas_pulse"))),
+			float(_lg.get("_pulse_duree_trajet"))])
+		if not _estime.is_empty():
+			# (prochain arrêt annoncé 30 s après un départ, contre l'arrêt réel)
+			var reel: float = (_f - int(_estime[0])) / 60.0
+			print("  prochain arrêt annoncé %.1f s à l'avance, arrivé en %.1f s (écart %+.1f s)" % [float(_estime[1]), reel, reel - float(_estime[1])])
+			if absf(reel - float(_estime[1])) > 2.0:
+				print("[ECHEC] annonce du prochain arrêt fausse de plus de 2 s")
+				_ok = false
+			_estime = []
+	if _estime.is_empty() and float(_lg.call("pulse_prochain_arret")) >= 0.0 and float(_lg.get("_pulse_t_trajet")) > 30.0 \
+			and float(_lg.get("_pulse_t_trajet")) < 30.1:
+		_estime = [_f, float(_lg.call("pulse_prochain_arret"))]
 	_v_prec = v
+	if _a_bord:
+		if _f - _t_mes > 60 * _duree:
+			print("[ECHEC] %s : trajet à bord pas fini en %d s" % [_lg.name, _duree])
+			_ok = false
+			_lg = null
+			_suivante()
+			return
+		_suivre_a_bord()
+		if not _bord.is_empty() and bool(_bord.get("fini", false)):
+			_ok = _ok and _arrets >= 2 and _vmax > 6.5 and bool(_bord.get("ok", false))
+			print("%s %s : trajet à bord fini, %d arrêts, vitesse maxi %.2f m/s" % ["[OK]  " if _ok else "[ECHEC]", _lg.name, _arrets, _vmax])
+			_lg = null
+			_suivante()
+		return
 	if (_f - _t_mes) % 600 == 0:
 		print("t=%.0f s  v=%.2f m/s" % [(_f - _t_mes) / 60.0, v])
 		if bool(_lg.get("axe_coude")):
@@ -152,3 +188,71 @@ func _mesurer_tracteur() -> void:
 		var vh: Array = _lg.get("_vehicules")
 		print("  tracteur %s : cabines à %.0f / %.0f m ; jusqu'à %.1f m sous le porteur (d = %.0f m) ; garde au sol mini %.1f m (d = %.0f m)" % [
 			mi.get_parent().name if mi.get_parent() != _lg else "", float(vh[0][1]), float(vh[1][1]), ecart, d_e, garde, d_g])
+
+
+## Petites cabines du pulsé : 4 places (ligne et véhicule), 4 passagers dessinés au plus, intérieur réduit.
+func _controler_places() -> void:
+	var vs: Array = _lg.get("_vehicules")
+	var v0: VehiculeRemontee = vs[0][0]
+	v0.poser_passagers(50, 3)
+	var pax: int = int(v0.get("_pax_places"))
+	var ok: bool = v0.places == 4 and int(_lg.call("places_vehicule")) == 4 and pax == 4 and v0.petite_cabine()
+	print("  places : véhicule %d, ligne %d, passagers dessinés %d, par banquette %d, petite cabine %s, intérieur %s — %s" % [
+		v0.places, int(_lg.call("places_vehicule")), pax, v0.places_banquette(), str(v0.petite_cabine()),
+		str(_lg.call("demi_interieur")), "OK" if ok else "ECHEC"])
+	if not ok and bool(_lg.call("pulsee")):
+		_ok = false
+
+
+## Trajet à bord : le skieur s'assoit dans la cabine du milieu du premier train arrêté en gare aval, place 0.
+func _suivre_a_bord() -> void:
+	var rd: RemonteesDomaine = _main.remontees
+	var vs: Array = _lg.get("_vehicules")
+	var t: float = (_f - _t_mes) / 60.0
+	if _bord.is_empty():
+		var txt0: String = rd.texte_pulse()
+		if txt0 != _txt_prec:
+			print("  t=%.1f s, à pied à %.0f m de la gare aval : « %s »" % [t, rd.skieur.global_position.distance_to(_lg.global_position), txt0])
+			_txt_prec = txt0
+		if float(_lg.call("pulse_reprise")) <= 1.0:
+			return
+		for i in range(vs.size()):
+			if _lg.zone_vehicule(i) == "gare_aval" and absf(float(vs[i][1]) - float(vs[0][1]) - float((_lg.get("_pulse_decalages") as PackedFloat64Array)[i])) < 1.0:
+				var zv: Array = _lg.zone(float(vs[i][1]))
+				if absf(float(zv[1]) - float(zv[2]) * 0.5) < 1.0:
+					rd._asseoir_cabine(_lg, i, 0, "gare_aval", false)
+					_bord = {"i": i, "ok": true, "hors": 0, "mesures": 0, "pire": 0.0}
+					print("  t=%.1f s : assis dans la cabine %d (x = %.1f m de la gare de %.1f m), place 0" % [t, i, float(zv[1]), float(zv[2])])
+					return
+		return
+	if bool(_bord.get("fini", false)):
+		return
+	var i2: int = int(_bord["i"])
+	var v: VehiculeRemontee = vs[i2][0]
+	var txt: String = rd.texte_pulse()
+	if txt != _txt_prec:
+		print("  t=%.1f s, cabine en %s, câble %.2f m/s : « %s »" % [t, _lg.zone_vehicule(i2), float(_lg.get("vitesse_reelle")), txt])
+		_txt_prec = txt
+	if rd.a_bord.is_empty():
+		var zv2: Array = _lg.zone(float(vs[i2][1]))
+		print("  t=%.1f s : sorti en %s (x = %.1f m de %.1f), câble à %.2f m/s, %d mesures à bord, %d hors de la caisse, écart maxi à la place %.3f m" % [
+			t, String(zv2[0]), float(zv2[1]), float(zv2[2]), float(_lg.get("vitesse_reelle")), int(_bord["mesures"]), int(_bord["hors"]), float(_bord["pire"])])
+		if float(_lg.get("vitesse_reelle")) > 1.0:
+			print("[ECHEC] sorti d'une cabine qui roule à plus de 1 m/s")
+			_bord["ok"] = false
+		_bord["ok"] = bool(_bord["ok"]) and int(_bord["hors"]) == 0 and int(_bord["mesures"]) > 0
+		_bord["fini"] = true
+		return
+	# bassin du joueur assis (son visuel) dans le repère du véhicule au repos, contre la place attendue et la caisse
+	var sk: SkieurJoueur = rd.skieur
+	var q: Vector3 = (v.get("_susp") as Node3D).global_transform.affine_inverse() * sk._visuel.global_position + v.pivot
+	var att: Vector3 = v.place_assise(int(rd.a_bord[2]), bool(rd.a_bord[4])) + (Basis(Vector3.UP, PI) if bool(rd.a_bord[4]) else Basis.IDENTITY) * Vector3(0.0, 0.0, SkieurJoueur.RECUL_ASSIS)
+	var e: Vector3 = v.echelle_caisse()
+	var yb: float = -VehiculeRemontee.H_SUSP_CABINE - 0.10
+	var dedans: bool = absf(q.x) < 1.23 * e.x - 0.25 and absf(q.z) < 0.84 * e.z - 0.10 and q.y > yb - 2.25 and q.y < yb
+	_bord["mesures"] = int(_bord["mesures"]) + 1
+	_bord["pire"] = maxf(float(_bord["pire"]), q.distance_to(att))
+	if not dedans:
+		_bord["hors"] = int(_bord["hors"]) + 1
+	if (_f - _t_mes) % 600 == 0 or not dedans and int(_bord["hors"]) < 4:
+		print("    bassin du joueur (repère du véhicule) %s, attendu %s, %s" % [str(q.snapped(Vector3.ONE * 0.01)), str(att.snapped(Vector3.ONE * 0.01)), "dans la caisse" if dedans else "HORS DE LA CAISSE"])

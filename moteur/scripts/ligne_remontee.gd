@@ -681,6 +681,8 @@ func occupation(montee: bool) -> float:
 
 
 func places_vehicule() -> int:
+	if pulsee() and famille.begins_with("cabine"):
+		return VehiculeRemontee.PLACES_PULSE          # (petite cabine du pulsé : VehiculeRemontee.petite_cabine)
 	return VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[1]
 
 
@@ -5809,6 +5811,10 @@ func arrivee_cabine(i: int) -> Array:
 		return []
 	if traverse(i) and _lie_zone(z[0]):
 		return []             # elle traverse l'intermédiaire : on reste à bord (descendre : « quitter »)
+	if pulsee():
+		# (marche pulsée : la cabine traverse la fenêtre d'ouverture encore lancée — le joueur sortait à 3,3 m/s, banc
+		# du 11/12/2026 — et ne s'arrête qu'au milieu de la gare : portes ouvertes à l'arrêt seulement)
+		return [z[0] == "gare_aval"] if vitesse_reelle <= 0.0 else []
 	var x: float = z[1]
 	if x > L_FREIN + 2.3 and x < L_FREIN + 5.0:
 		return [z[0] == "gare_aval"]
@@ -6487,6 +6493,9 @@ func vaetvient() -> bool:
 
 ## Demi-dimensions intérieures (travers, long) d'une cabine, pour y entrer.
 func demi_interieur() -> Vector2:
+	if pulsee() and not tricable():
+		# (petite cabine du pulsé : caisse réduite dans le plan)
+		return Vector2(1.15 * VehiculeRemontee.ECH_CAISSE_PULSE.x, 0.80 * VehiculeRemontee.ECH_CAISSE_PULSE.z)
 	return Vector2(1.30, 1.25) if tricable() else Vector2(1.15, 0.80)
 
 
@@ -9102,6 +9111,11 @@ var _pulse_parti: bool = false               # le train a quitté la gare depuis
 var _pulse_appuis: PackedFloat64Array = PackedFloat64Array()    # abscisses (boucle) des pylônes, deux brins
 var _pulse_decalages: PackedFloat64Array = PackedFloat64Array()  # abscisse de chaque véhicule − celle du véhicule 0
 var _pulse_ref: float = 0.0                  # abscisse du véhicule 0 quand le premier train est à l'arrêt en gare aval
+## Pour expliquer la marche au joueur (RemonteesDomaine._annoncer_pulse) : temps de marche depuis le dernier arrêt et
+## durée du dernier trajet d'un arrêt au suivant, MESURÉE (−1 : pas encore ; tous les trajets se ressemblent, les
+## trains étant répartis au même pas sur la boucle).
+var _pulse_t_trajet: float = 0.0
+var _pulse_duree_trajet: float = -1.0
 
 
 func pulsee() -> bool:
@@ -9180,6 +9194,21 @@ func _pinces_tracteur() -> void:
 	_mat_cable.set_shader_parameter("k_tracteur", k)
 
 
+## Marche pulsée, pour le joueur : secondes avant la reprise (trains à l'arrêt) ; 0 en marche, −1 hors marche pulsée.
+func pulse_reprise() -> float:
+	if not pulsee() or etat != "marche":
+		return -1.0
+	return maxf(0.0, _pulse_attente)
+
+
+## Marche pulsée, pour le joueur : secondes avant le prochain arrêt (trains à quai dans les deux gares), d'après la
+## durée du dernier trajet mesuré ; −1 si inconnu, à l'arrêt ou hors marche.
+func pulse_prochain_arret() -> float:
+	if not pulsee() or etat != "marche" or _pulse_attente > 0.0 or _pulse_duree_trajet <= 0.0:
+		return -1.0
+	return maxf(0.0, _pulse_duree_trajet - _pulse_t_trajet)
+
+
 ## Vitesse du câble en marche pulsée : la plus basse des limites (pleine vitesse, freinage jusqu'au prochain arrêt,
 ## ralenti avant et sur chaque pylône), à l'arrêt en gare pendant `arret` s.
 func _marche_pulsee(delta: float, cible: float) -> void:
@@ -9190,6 +9219,7 @@ func _marche_pulsee(delta: float, cible: float) -> void:
 		_pulse_attente -= delta
 		vitesse_reelle = 0.0
 		return
+	_pulse_t_trajet += delta
 	var pas: float = _pas_pulse()
 	var s0: float = float(_vehicules[0][1])
 	var reste: float = pas - fposmod(s0 - _pulse_ref, pas)
@@ -9204,6 +9234,8 @@ func _marche_pulsee(delta: float, cible: float) -> void:
 		_pulse_parti = false
 		_pulse_attente = _pulse("arret", 30.0)
 		vitesse_reelle = 0.0
+		_pulse_duree_trajet = _pulse_t_trajet
+		_pulse_t_trajet = 0.0
 		return
 	var v: float = minf(cible, sqrt(2.0 * _pulse("acc", A_PULSE) * maxf(reste, 0.0)) + 0.15)
 	var lent: float = _pulse("lent", 2.0)
