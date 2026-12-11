@@ -7204,15 +7204,18 @@ static func chariot_pulse(v: VehiculeRemontee) -> void:
 		pd.add_child(ch)
 	else:
 		v.add_child(ch)
-	# deux galets noirs bien visibles au-dessus du porteur, l'un derrière l'autre (photos : Ø ≈ 0,3 m, ESTIMÉ)
+	# deux galets au-dessus du porteur, l'un derrière l'autre : garnitures orangées, flasques grises (vidéos de la ligne,
+	# 11/12/2026 ; Ø ≈ 0,3 m, ESTIMÉ)
 	var rg: float = 0.15
 	var yg: float = DY_PORTEUR_PULSE + R_PORTEUR_PULSE + rg
 	for zg in [-0.21, 0.21]:
-		RemonteeKit.barre(ch, Vector3(-0.045, yg, zg), Vector3(0.045, yg, zg), rg, "acier_noir", 16)
+		RemonteeKit.barre(ch, Vector3(-0.045, yg, zg), Vector3(0.045, yg, zg), rg, "cuivre_garniture", 16)
+		RemonteeKit.barre(ch, Vector3(-0.055, yg, zg), Vector3(-0.045, yg, zg), rg + 0.02, "peinture_gris", 16)
+		RemonteeKit.barre(ch, Vector3(0.045, yg, zg), Vector3(0.055, yg, zg), rg + 0.02, "peinture_gris", 16)
 		RemonteeKit.barre(ch, Vector3(0.0, yg, zg), Vector3(0.10, yg, zg), 0.03, "galva", 8)
 	# flasque : des axes des galets jusque sous le tracteur, à côté des deux câbles
-	RemonteeKit.boite_en(ch, Vector3(0.025, 0.12, 0.56), Vector3(0.09, yg, 0), "acier_noir")
-	RemonteeKit.boite_en(ch, Vector3(0.03, yg + 0.12, 0.14), Vector3(0.09, (yg - 0.12) * 0.5, 0), "acier_noir")
+	RemonteeKit.boite_en(ch, Vector3(0.025, 0.12, 0.56), Vector3(0.09, yg, 0), "peinture_gris")
+	RemonteeKit.boite_en(ch, Vector3(0.03, yg + 0.12, 0.14), Vector3(0.09, (yg - 0.12) * 0.5, 0), "peinture_gris")
 	# pince fixe : mâchoires serrées sur le tracteur, sous le milieu des galets
 	RemonteeKit.boite_en(ch, Vector3(0.10, 0.12, 0.30), Vector3(0.035, 0.0, 0), "acier_noir")
 

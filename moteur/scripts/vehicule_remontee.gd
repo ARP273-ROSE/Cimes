@@ -1883,11 +1883,19 @@ func _cabine() -> void:
 	# descend à l'extérieur, se cintre vers l'intérieur et finit en poutre
 	# horizontale posée sur le toit par deux pieds
 	if sans_tige:
-		# pince fixe du pulsé (Panoramic, photos) : bras droit qui part de la pince sous les galets, s'écarte du câble
-		# puis revient en oblique au milieu du toit — pas de col de cygne (ESTIMÉ : coudes, section)
-		RemonteeKit.tube(self, PackedVector3Array([Vector3(0.09, -0.10, 0), Vector3(0.12, -0.35, 0), Vector3(0.42, -0.75, 0),
-			Vector3(0.10, -hs + 0.10, 0)]), 0.05, "acier_noir", 10)
-		RemonteeKit.barre(self, Vector3(0.12, -0.38, 0), Vector3(0.40, -0.72, 0), 0.03, "acier_noir", 8)
+		# pince fixe du pulsé (Panoramic) : bras en C, tube gris clair cintré — il part du côté de la pince, s'écarte du
+		# câble en arc de cercle et revient au milieu du toit (vidéos de la ligne, 11/12/2026 : le C laisse passer le
+		# sabot du pylône suspendu entre la cabine et le câble ; ESTIMÉ : rayon, section)
+		var arc_c: PackedVector3Array = PackedVector3Array()
+		var c0: Vector3 = Vector3(0.10, -0.08, 0)
+		var c1: Vector3 = Vector3(0.62, -0.10, 0)
+		var c2: Vector3 = Vector3(0.66, -hs + 0.05, 0)
+		var c3: Vector3 = Vector3(0.10, -hs + 0.10, 0)
+		for k in range(17):
+			var t: float = float(k) / 16.0
+			var w: float = 1.0 - t
+			arc_c.append(c0 * w * w * w + c1 * 3.0 * w * w * t + c2 * 3.0 * w * t * t + c3 * t * t * t)
+		RemonteeKit.tube(self, arc_c, 0.06, "peinture_gris", 12)
 	else:
 		var arc: PackedVector3Array = PackedVector3Array()
 		var p0: Vector3 = A108_PIVOT
@@ -1899,6 +1907,8 @@ func _cabine() -> void:
 			var u: float = 1.0 - t
 			arc.append(p0 * u * u * u + p1 * 3.0 * u * u * t + p2 * 3.0 * u * t * t + p3 * t * t * t)
 		RemonteeKit.tube(self, arc, 0.058, sus_m, 12)
+	if sans_tige:
+		sus_m = "peinture_gris"
 	RemonteeKit.poutre(self, Vector3(0.26, -hs + 0.10, 0), Vector3(-0.42, -hs + 0.12, 0), 0.12, 0.07, sus_m)
 	for xp in [-0.30, 0.14]:
 		RemonteeKit.boite_en(self, Vector3(0.07, 0.20, 0.10), Vector3(xp, -hs + 0.0, 0), sus_m)

@@ -7,6 +7,7 @@ point d'appui à 3489 m, glacier dessous à 3446 m, ancrages au Grand Flambeau (
 (Structurae). Distance de l'appui à la gare de la Pointe Helbronner : 447 m (Structurae ; pylône de la carte à 447 m).
 Photos du reportage (référence seulement) : deux cadres en acier rouillé, un par voie, chacun sur un long sabot à galets,
 reliés par une poutre ; les câbles partent du haut des cadres.
+Vidéos de la ligne (prises de l'utilisateur, hors dépôt) : un câble de retenue vertical, de l'appui au glacier.
 ESTIMÉS : dimensions des cadres et des sabots, écart des voies (celui de la ligne dans le jeu, 8 m), section des câbles.
 
 Usage : python3 outils/complements/batisseurs/panoramic.py (puis outils/completer_station.py).
@@ -21,6 +22,7 @@ AVAL = (45.8460038, 6.9316539)       # Pointe Helbronner
 AMONT = (45.8787696, 6.8879441)      # Aiguille du Midi
 D_APPUI = 447.47                     # m de la gare aval (pylône 0 de la ligne)
 Y_APPUI = 3489.0
+Y_GLACIER = 3446.0                   # glacier sous l'appui (plan)
 Y_GRAND, D_GRAND = 3557.0, 147.0     # Grand Flambeau : au sud de l'appui (relief du relevé : 3539 m à 147 m plein sud)
 Y_PETIT, D_PETIT = 3424.0, 140.8     # Petit Flambeau : au nord
 VOIE = 8.0
@@ -69,6 +71,11 @@ def appui_suspendu() -> dict:
         haut = [round(u[0] * e, 2), 6.2, round(u[1] * e, 2)]
         barre(haut, [round(u[0] * e, 2), Y_GRAND - Y_APPUI, D_GRAND], 0.06, "acier_sombre")
         barre(haut, [round(u[0] * e, 2), Y_PETIT - Y_APPUI, -D_PETIT], 0.06, "acier_sombre")
+    # câble vertical de retenue, du bas de l'appui au glacier (vidéos de la ligne : un seul câble tendu à la verticale
+    # sous l'appui, qui l'empêche de se soulever quand les trains passent), et sa traverse basse entre les deux sabots
+    barre(pt(0.0, -VOIE * 0.5, 0.55), pt(0.0, VOIE * 0.5, 0.55), 0.18, "rouille")
+    barre(pt(0.0, 0.0, 0.45), pt(0.0, 0.0, Y_GLACIER - Y_APPUI + 0.8), 0.05, "acier_sombre")
+    p.boite([0.0, Y_GLACIER - Y_APPUI + 0.3, 0.0], [1.6, 1.2, 1.6], "beton", solide=False)
     for y, z in ((Y_GRAND - Y_APPUI, D_GRAND), (Y_PETIT - Y_APPUI, -D_PETIT)):
         p.boite([0.0, y - 1.5, z], [4.0, 2.0, 3.0], "beton", solide=False)
     return dict(cle="appui_suspendu_flambeaux", nom="Pylône suspendu des Flambeaux", x=round(o[0], 2), z=round(o[1], 2),
