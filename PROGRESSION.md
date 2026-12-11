@@ -63,9 +63,15 @@
     cabines : pas de descente à l'intermédiaire (« quitter » pour descendre) ; relais sans saut (une image d'écart
     entre les deux sorties : le skieur attend sur place). Saulire Express 1–2 et Pas du Lac 1–2 : banc_station
     `--lignes=` OK (relais, saut max 0,7 m, déposé en haut du tronçon 2). Bollin inchangé. Paquet 3V essai29 publié
-    (actif avec la prochaine version du jeu). RESTE : Olympe (3 tronçons : une ligne à la fois haut et bas, le
-    moteur n'a qu'une `jumelee`) ; Jardin Alpin (une seule clé au relevé) ; bâtiment d'intermédiaire d'un seul
-    tenant (aujourd'hui deux gares dos à dos) ; descente volontaire à l'intermédiaire par un bouton dédié.
+    (actif avec la prochaine version du jeu).
+    ✅ (11/12, 91382ca) Olympe 1–2–3 : liens par bout `jum_aval`/`jum_amont` (+ `chaine()`), `jumelee`/`role` gardés
+    pour Bollin seul ; construction/démolition par chaîne ; une ligne n'attend que le tronçon du dessous. Banc :
+    deux relais, saut max 0,48 m, 1471 s, +830 m. Bollin, Saulire Express, Pas du Lac, 156 tests, banc_depart verts.
+    Paquet 3V essai30 publié. (banc_station --lignes=tsd6_fresse échoue : embarquement fermé à l'intermédiaire en
+    mode mixé, déjà le cas avant — limite du banc.)
+    RESTE : Jardin Alpin (pas remplacé d'après les sources : TCD6 Poma 1979, UNE ligne avec deux arrêts
+    intermédiaires → gares intermédiaires en ligne, autre chantier) ; bâtiment d'intermédiaire d'un seul tenant
+    (aujourd'hui deux gares dos à dos) ; descente volontaire à l'intermédiaire par un bouton dédié.
 11. ✅ (complément) Saulire Express 1 et 2 → 6 m/s, Pas du Lac 1-2 → 5, Olympe 1-3 → 5 (fiches RM.net). Saulire Express 1 plus rapide que le 2, faux ; prendre les vitesses après modernisation (4 m/s trop
     peu pour le 2). Auditer les vitesses des lignes modernisées.
 12. ✅ en partie (11/12, 992e044) Téléphériques : gares de la Grande Motte pour tous (Cime Caron, Saulire…) — la porte
