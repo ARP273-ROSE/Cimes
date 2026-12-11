@@ -92,6 +92,15 @@ var ecart_funitel: float = 0.0
 const H_SUSP_FUNITEL: float = 1.30     # du plan des câbles au toit de la cabine (ESTIMÉ : suspente courte)
 ## Cabine sans tige de guidage ni roulement (télécabine pulsée : pince fixe sous le chariot, LigneRemontee.chariot_pulse).
 var sans_tige: bool = false
+## Petite cabine de la télécabine pulsée (Panoramic Mont-Blanc) : Omega III de 4 places d'après photographies, caisse
+## de l'Omega IV réduite dans le plan (plancher et quai inchangés) ; deux banquettes de 2 places face à face. Places :
+## 4 (remontees-mecaniques.net, reportage 2451 : 12 trains de 3 cabines de 4 places). Réduction ESTIMÉE sur photos.
+## Les occupants (passagers dessinés, joueur assis) se posent dans la caisse réduite (banc_modele --passagers) : ils
+## étaient placés comme dans l'Omega IV de 10 places, jusqu'à 0,30 m hors des flancs (retour d'utilisateur du 11/12/2026).
+const ECH_CAISSE_PULSE: Vector3 = Vector3(0.78, 1.0, 0.82)
+const PLACES_PULSE: int = 4
+## Largeur d'une place assise de cabine (m).
+const PAS_PLACE_CABINE: float = 0.46
 var masse: float = 650.0
 var longueur_pendule: float = 2.6
 ## Pince → toit de la télécabine, mesuré en vidéo : Daille 1,46, Tovière 1,45, Solaise 1,65.
@@ -178,7 +187,8 @@ static func vider_modeles() -> void:
 
 
 func _type() -> String:
-	return "%s|%s|%s|%s|%s|%s|%s" % [famille, str(miroir), livree, teinte, str(pince_a108), style_tph, str(cote_tph)]
+	return "%s|%s|%s|%s|%s|%s|%s" % [famille, str(miroir), livree, teinte, str(pince_a108), style_tph, str(cote_tph)] \
+		+ ("|pulse" if sans_tige else "")
 
 
 func construire() -> void:
@@ -337,6 +347,8 @@ func _fabriquer_pince() -> void:
 	_etat_anim = PackedFloat32Array([-1.0, -1.0, -1.0, -1.0])
 	places = DESCRIPTIONS.get(famille, ["", 6, ""])[1]
 	cabine = famille.begins_with("cabine")
+	if petite_cabine():
+		places = PLACES_PULSE
 	if famille.begins_with("perche") or famille == "cabine_3s" or famille == "cabine_tph":
 		return
 	if constructeur() == "fixe":
@@ -1246,16 +1258,46 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 		var zs: float = 1.06 - 0.42
 		return Vector3(xi, yp + 0.44 + 0.045 - 0.45, -zs if avant else zs)
 	if cabine:
+		# (petite cabine du pulsé : 2 places par banquette, banquettes rapprochées avec la caisse réduite)
 		var hs: float = H_SUSP_CABINE
 		var y_banc: float = -hs - 0.10 - 2.25 + 0.15 + 0.46
-		var xi: float = clampf(float(i if i >= 0 else 2) - 2.0, -2.0, 2.0) * 0.46
-		var zs: float = BANC_Z + 0.04 - 0.42
+		var nb: int = places_banquette()
+		var xi: float = (clampf(float(i if i >= 0 else nb / 2), 0.0, float(nb - 1)) - (nb - 1) * 0.5) * PAS_PLACE_CABINE
+		# (bassin au-dessus de l'assise : 4 cm au-delà de son milieu ; dans la petite cabine, au milieu — la tête
+		# touchait la paroi, qui se resserre vers le toit)
+		var zs: float = BANC_Z * echelle_caisse().z + (0.0 if petite_cabine() else 0.04) - 0.42
 		return Vector3(xi, y_banc - 0.45, -zs if avant else zs)
 	var W: float = _largeur_siege()
 	var k: int = i if i >= 0 else maxi(0, places / 2 - 1)
 	var cx: float = -W * 0.5 + 0.10 + 0.50 * (k + 0.5)
 	var y_assise: float = -_haut_suspente() - 0.12 - 0.98 + 0.045
 	return Vector3(cx, y_assise - 0.45, -0.42)
+
+
+## Petite cabine de télécabine pulsée (caisse réduite, PLACES_PULSE places).
+func petite_cabine() -> bool:
+	return sans_tige and famille.begins_with("cabine") and famille != "cabine_3s" and famille != "cabine_tph"
+
+
+## Échelle de la caisse dans le repère du véhicule (1 sauf la petite cabine du pulsé).
+func echelle_caisse() -> Vector3:
+	return ECH_CAISSE_PULSE if petite_cabine() else Vector3.ONE
+
+
+## Places par banquette d'une télécabine (5 ; 2 dans la petite cabine du pulsé ; 6 au 3S).
+func places_banquette() -> int:
+	if famille == "cabine_3s":
+		return 6
+	return maxi(1, places / 2)
+
+
+## Place (rang sur la banquette) la plus proche de l'abscisse `x` (m, en travers, repère du véhicule) d'une
+## télécabine : places de PAS_PLACE_CABINE centrées sur l'axe (rang impair : une place au milieu).
+func place_cabine(x: float) -> int:
+	var nb: int = places_banquette()
+	if nb % 2 == 1:
+		return clampi(int(round(x / PAS_PLACE_CABINE)) + nb / 2, 0, nb - 1)
+	return clampi(int(floor(x / PAS_PLACE_CABINE)) + nb / 2, 0, nb - 1)
 
 
 ## Formes de collision (repère NON MIROIR du véhicule, extérieur de la
@@ -1298,6 +1340,11 @@ func formes_collision(cote_ext: float) -> Array:
 		f.append([Vector3(0.06, 2.2, 1.6), Vector3(cote_ext * 1.17, yb + 1.15, 0), true])    # côté portes
 		f.append([Vector3(2.2, 0.45, 0.40), Vector3(0, yb + 0.37, BANC_Z), false])      # banquettes
 		f.append([Vector3(2.2, 0.45, 0.40), Vector3(0, yb + 0.37, -BANC_Z), false])
+		if petite_cabine():
+			# (caisse réduite dans le plan : parois et banquettes avec elle)
+			for e in f:
+				e[0] = (e[0] as Vector3) * ECH_CAISSE_PULSE
+				e[1] = (e[1] as Vector3) * ECH_CAISSE_PULSE
 		return f
 	var W: float = _largeur_siege()
 	var y_s: float = -_haut_suspente() - 0.12 - 0.98
@@ -1916,7 +1963,7 @@ func _cabine() -> void:
 	cab.name = "Caisse"
 	cab.position = Vector3(0, -hs - 0.10, 0)
 	if sans_tige:
-		cab.scale = Vector3(0.78, 1.0, 0.82)        # Omega III de 4 places (photos) : plancher et quai inchangés
+		cab.scale = ECH_CAISSE_PULSE        # Omega III de 4 places (photos) : plancher et quai inchangés
 	add_child(cab)
 	var H: float = _CAB_H
 	var mailles: Dictionary = _maillage_cabine(famille, teinte)
@@ -1966,13 +2013,18 @@ func _cabine() -> void:
 	for k in range(-3, 4):
 		RemonteeKit.boite_en(cab, Vector3(1.90, 0.012, 0.02), Vector3(0, yp + 0.025, k * 0.14), "acier")
 	var sieges: String = "assise_grise" if famille != "cabine_diamond" else "assise_noire"
+	# (petite cabine du pulsé : 2 places par banquette, aux abscisses des occupants — place_assise —, coussins de
+	# 0,44 m réels malgré la caisse réduite ; sinon 5 places de 46 cm)
+	var ech: Vector3 = echelle_caisse()
+	var nb: int = places_banquette()
 	for sz in [-1.0, 1.0]:
 		var zb: float = sz * BANC_Z
 		RemonteeKit.boite_en(cab, Vector3(2.00, 0.34, 0.20), Vector3(0, yp + 0.18, sz * 0.40), "noir_mat")
-		for i in range(5):
-			var xi: float = (i - 2) * 0.46
-			RemonteeKit.coussin(cab, Vector3(0.44, 0.09, 0.42), Transform3D(Basis(Vector3.RIGHT, -sz * 0.06), Vector3(xi, yp + 0.41, zb)), sieges, 0.035)
-			RemonteeKit.coussin(cab, Vector3(0.44, 0.50, 0.07), Transform3D(Basis(Vector3.RIGHT, sz * 0.12), Vector3(xi, yp + 0.76, sz * (BANC_Z + 0.22))), sieges, 0.03)
+		for i in range(nb):
+			var xi: float = (i - (nb - 1) * 0.5) * PAS_PLACE_CABINE / ech.x
+			var lc: float = 0.44 / ech.x
+			RemonteeKit.coussin(cab, Vector3(lc, 0.09, 0.42), Transform3D(Basis(Vector3.RIGHT, -sz * 0.06), Vector3(xi, yp + 0.41, zb)), sieges, 0.035)
+			RemonteeKit.coussin(cab, Vector3(lc, 0.50, 0.07), Transform3D(Basis(Vector3.RIGHT, sz * 0.12), Vector3(xi, yp + 0.76, sz * (BANC_Z + 0.22))), sieges, 0.03)
 	RemonteeKit.boite_en(cab, Vector3(1.20, 0.02, 0.50), Vector3(0, -0.22, 0), "blanc_plaque")
 	# numéro de la cabine (le même que sur la pince), en blanc dans le cadre
 	# noir sous le toit, sur les quatre faces (retour d'utilisateur, 23/10/2026 :

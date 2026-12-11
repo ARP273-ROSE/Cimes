@@ -179,7 +179,10 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   pend entre deux pinces de 8·(f_t − f_p)/écart² en plus (Panoramic : `[825, 36, 19]`, rapport BEA-TT 2016-007).
   `piques` (`{"PULSE": [[fr, en], …], "ARRET": …, "RESTE": …, "ARRIVEE": …, "ARRIVEE_BAS": …}`) : piques propres à la ligne,
   tirées six fois sur dix avec les communes ; `PULSE` sort quand le train du joueur s'arrête en ligne (marche pulsée).
-  Banc : `moteur/cimes/banc_pulse.gd` ; chariot seul : `banc_modele.gd --modele=cabine_pulse`.
+  Petite cabine : 4 places, deux banquettes de 2 dans la caisse réduite (occupants contrôlés par `banc_modele.gd
+  --modele=cabine_pulse --passagers`). Le joueur voit pourquoi tout s'arrête : ligne d'état « départ dans N s »,
+  « arrêt en ligne… reprise dans N s », et à pied près d'une gare « prochain train à quai dans N s » (dernier trajet mesuré).
+  Banc : `moteur/cimes/banc_pulse.gd [--a-bord]` ; chariot seul : `banc_modele.gd --modele=cabine_pulse`.
 - `cables.<clé>.tracteur` (téléphérique va-et-vient) : `{"diametre": mm, "tension": kN, "rouleaux": [[d, h], …]}` — tracteur
   libre, peu tendu, sans cavaliers : il pend en chaînette (a = H/w, w = 0,0039·d²·g) entre poulies des gares, galets des
   pylônes, chariot et rouleaux au sol (appui seulement s'il passerait dessous), retracé quand la cabine avance. Tension
