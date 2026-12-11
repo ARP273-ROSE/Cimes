@@ -8,10 +8,12 @@
   PALIERS), portés par `moteur/gares.json` jusqu'au moteur (`porte.gd`). Écart choisi au calcul Sage
   (`/mnt/apps_pool/sage/cimes/lognan.sage`) : 18 m chacune (ESTIMÉ, à revoir sur photos), palier 1964,5 m, raccord 25 m.
   Vu à l'écran (capture banc) : deux gares distinctes. `banc_station --modeles=cabine_3s` : 3S pris, emporté, déposé
-  (459 s, +1272 m). Paquet remis dans la préversion `stations`. Décor HD de Chamonix NON refait (à faire si un chalet
-  générique tombe sur les gares déplacées).
+  (459 s, +1272 m). Paquet remis dans la préversion `stations`. Décor HD pas à refaire : `decor_pc.gd` écarte les bâtiments
+  d'après les lignes posées (gares déplacées comprises).
 - **QUITTER** : station Cimes lancée seule → bouton QUITTER (code 0, le lanceur réaffiche la fiche), gardé sans
-  funiculaire ; `cimes/banc_quitter.gd` (OK). À Tignes, QUITTER est dans la barre du pupitre (lancer.py).
+  funiculaire ; `cimes/banc_quitter.gd --ecran=1600x900` (OK : bouton dans l'écran, en bas à droite, 1600×900 et
+  1366×768). Rendu logiciel du NAS (xvfb) : une capture vue large de la vallée met jusqu'à 800 s par image — pas
+  représentatif d'une carte graphique, viser une caméra proche (`--camera`). À Tignes, QUITTER est dans la barre du pupitre (lancer.py).
 - **Crash Chamonix** : pas encore la cause. 0.2.10 apporte `moteur.log` + fin jointe au rapport + piles de scripts.
   Rapports Cimes : vérifier que l'accord est donné (sinon ils restent dans `_rapports`). Prochain retour = lire le log.
 - Tests 146 OK, empreinte moteur identique (68 groupes, 69 230 maillages).
