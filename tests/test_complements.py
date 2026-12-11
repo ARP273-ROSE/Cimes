@@ -49,3 +49,17 @@ def test_gares_decalees_et_palier(tmp_path):
             completer_station.completer(r, mauvais)
     completer_station.completer(r, {})
     assert not (r / "moteur" / "gares.json").exists()
+
+
+def test_genre_publie_remplace_celui_de_la_carte(tmp_path):
+    r = releve(tmp_path)
+    une = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))
+    une.update({"famille": "telepherique", "places": 35, "voie": 6.0,
+                "estime": ["voie", "tricâble débrayable (3S), relevé comme un téléphérique"]})
+    (r / "tph_essai.json").write_text(json.dumps(une), encoding="utf-8")
+    completer_station.completer(r, {"lignes": {"tph_essai": {"famille": "trois_s", "voie": 10.0, "vitesse": 7.0}}})
+    lu = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))
+    assert (lu["famille"], lu["voie"], lu["vitesse"], lu["type"]) == ("trois_s", 10.0, 7.0, "téléporté tricâble (3S) 35 places")
+    assert lu["estime"] == []
+    with pytest.raises(SystemExit):
+        completer_station.completer(r, {"lignes": {"tph_essai": {"famille": "fusee"}}})

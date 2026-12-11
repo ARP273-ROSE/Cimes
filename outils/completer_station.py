@@ -77,6 +77,37 @@ def completer(releve: Path, complements: dict) -> dict:
                     for pt in profil:
                         pt[1] = round(pt[1] + ecart * min(max((pt[0] - (fin - sur)) / sur, 0.0), 1.0), 2)
                     change = True
+            # genre et caractéristiques publiés, à la place de ceux de la carte (ex. un 3S relevé comme téléphérique) :
+            # famille, voie (m), places, constructeur, année, diamètre du câble (mm), débit (p/h)
+            genres = {"telepherique": "téléphérique", "trois_s": "téléporté tricâble (3S)", "funitel": "funitel",
+                      "telecabine": "télécabine"}
+            if "famille" in regl:
+                if regl["famille"] not in genres:
+                    raise SystemExit(f"ligne {cle} : famille « {regl['famille']} » inconnue ({', '.join(genres)})")
+                if lg.get("famille") != regl["famille"]:
+                    lg["famille"] = regl["famille"]
+                    lg["estime"] = [e for e in lg.get("estime", []) if "relevé comme" not in e and "déduit des places" not in e]
+                    change = True
+            for champ, bornes in (("voie", (1.0, 40.0)), ("places", (1, 300)), ("annee", (1900, 2100)),
+                                  ("diametre_cable", (10.0, 90.0)), ("debit", (50.0, 9000.0))):
+                if champ in regl:
+                    v = regl[champ]
+                    if not isinstance(v, (int, float)) or not bornes[0] <= v <= bornes[1]:
+                        raise SystemExit(f"ligne {cle} : {champ} = {v!r} hors de {bornes}")
+                    if lg.get(champ) != v or champ in lg.get("estime", []):
+                        lg[champ] = v
+                        lg["estime"] = [e for e in lg.get("estime", []) if e != champ]
+                        change = True
+            if isinstance(regl.get("constructeur"), str) and lg.get("constructeur") != regl["constructeur"]:
+                lg["constructeur"] = regl["constructeur"]
+                change = True
+            if "famille" in regl or "places" in regl:
+                genre = genres.get(lg.get("famille"), "")
+                if genre:
+                    t = f"{genre} {int(lg.get('places', 0))} places"
+                    if lg.get("type") != t:
+                        lg["type"] = t
+                        change = True
             # vitesse publiée (m/s), à la place de la valeur estimée du relevé
             if "vitesse" in regl and (lg.get("vitesse") != float(regl["vitesse"]) or "vitesse" in lg.get("estime", [])):
                 lg["vitesse"] = float(regl["vitesse"])

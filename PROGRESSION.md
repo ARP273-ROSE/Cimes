@@ -38,7 +38,7 @@
    sons réels à extraire. ✅ chariot à la pente du câble, ✅ câbles sans flèche locale ni onde d'arrêt.
 10. 3 Vallées — lignes à plusieurs tronçons (Jardin Alpin, Olympe Brides–Méribel : 2 gares intermédiaires, Saulire
     Express, Pas du Lac) : on reste dans la même cabine/le même siège ; à l'intermédiaire on peut descendre (on se
-    lève) ou rester (on se rassoit quand ça repart). Gare intermédiaire continue comme celle de Bollinfray : angle
+    lève) ou rester (on se rassoit quand ça repart). Gare intermédiaire continue comme celle de Bollin–Fresse (Tignes ; nom : Bollin–Fresse, pas « Bollinfray ») : angle
     d'entrée/sortie, rails de pneus, TOUS les véhicules continuent (aucun ne redescend), bâtiment d'un seul tenant.
     Aujourd'hui : tronçons séparés qui s'arrêtent, les skieurs se rentrent dedans.
 11. ✅ (complément) Saulire Express 1 et 2 → 6 m/s, Pas du Lac 1-2 → 5, Olympe 1-3 → 5 (fiches RM.net). Saulire Express 1 plus rapide que le 2, faux ; prendre les vitesses après modernisation (4 m/s trop
@@ -46,6 +46,17 @@
 12. Téléphériques : gares de la Grande Motte pour tous (Cime Caron, Saulire…). Saulire : un seul pylône, à dessiner
     d'après photos de profil (le nôtre trop étroit).
 13. Hauteurs des remontées sur TOUS les domaines sauf Tignes (point 2, en cours).
+14. ✅ (complément) Prodains Express (Avoriaz) : 3S et non téléphérique (Leitner-Poma 2013, 7 m/s, voie 10 m, 35 places).
+15. FUNITEL à apprendre au moteur (Péclet, Funitel 3 Vallées, Grand Fond, Thorens — aujourd'hui dessinés en 3S) : deux
+    tracteurs par voie (Péclet : écartement 3,4 m, voie 7,2 m, câbles de 50 mm, 6,66 m/s, cabines à 4 pinces Städeli,
+    2 par câble, suspente large et courte comme la cabine ; RM.net reportage 32), cabine au milieu ; pylônes dont le
+    bras passe AU-DESSUS des deux câbles de la voie pour attraper le câble extérieur ; en gare : débrayage des deux
+    pinces, rails, demi-tour, lanceurs à deux pneus (un par côté), rembrayage ; demi-tour des tracteurs par deux
+    poulies côte à côte (extérieur montée → intérieur descente, intérieur montée → extérieur descente), en bas et en haut.
+16. Grand Paradis (TSD, côté suisse des Portes du Soleil) : virage peu avant l'arrivée (relevé tout droit à tort) —
+    gare d'angle comme l'intermédiaire de Bollin–Fresse, sans demi-tour ni débarquement : débrayage, passage à
+    ~2 m/s dans l'arrondi, rembrayage.
+17. Relief HD côté suisse moins beau que côté français (Portes du Soleil) : à améliorer si une source le permet.
 
 **11/12 matin** : essai du PC (session Claude du PC, en Remote Control) — version 0.2.10 posée, mais Chamonix restait
 l'ANCIEN paquet : la mise à jour par le lanceur (`*-app-*.zip`) exclut les stations (`exclus_de_la_maj`), seul
