@@ -693,7 +693,11 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 ## l'écran du 09/12/2026, Aiguilles d'Argentière et du Chardonnet). Dedans, le relief détaillé reste seul juge.
 func _lointain_releve(ouverte: Object, h: PackedFloat32Array, xo: float, zn: float, n: int, e: PackedFloat64Array,
 		pas_l: float) -> PackedFloat32Array:
-	var tete: Variant = JSON.parse_string(ouverte.donnees_moteur("relief_lointain.json").get_string_from_utf8())
+	# (station sans relief lointain : rien à lire — JSON.parse_string d'un texte vide écrivait une ERREUR au journal)
+	var brut_t: PackedByteArray = ouverte.donnees_moteur("relief_lointain.json")
+	if brut_t.is_empty():
+		return h
+	var tete: Variant = JSON.parse_string(brut_t.get_string_from_utf8())
 	var brut: PackedByteArray = ouverte.donnees_moteur("relief_lointain.f32")
 	if not (tete is Dictionary) or brut.is_empty():
 		return h

@@ -26,8 +26,26 @@
    l'antenne) → gare du Panoramic sur le côté qui lance dans le vide. Tracteur : visible partout, sans à-coups.
 6. Multijoueur : relais non livré dans Cimes (aucune adresse : fonction coupée) ; salon pas lié à la station ;
    Tignes au programme PC : le joueur au pupitre doit être l'hôte (sinon la rame saute). À rendre compatible.
-7. Plantage Chamonix : rien en 0.2.10 chez l'utilisateur ; lire moteur.log s'il revient.
+7. Plantage du 11/12 12:50 (heure du PC) : 0.2.10 (le lanceur, démarré à 10:49, n'a pas vu la 0.2.11 publiée à 11:34),
+   Les 3 Vallées, violation d'accès 0xC0000005 sans pile GDScript ; journal coupé net (60 i/s, bascules de détail des
+   remontées juste avant). Minidump présent, aucun débogueur sur le PC (WinDbg : accord de l'utilisateur). Seule
+   erreur du journal : JSON vide du relief lointain (porte.gd, inoffensive) — corrigée.
 8. En attente de l'utilisateur : réécrire ou non l'historique (chemin du NAS dans 3 commits).
+9. Panoramic d'après deux vidéos de l'utilisateur (gardées hors dépôt, `Cimes_videos_Panoramic/` à côté du dépôt,
+   jamais publiées) : départ de Helbronner et pylône suspendu (cadre tenu par un câble vertical ancré au glacier),
+   Gros Rognon (petit bâtiment sur le rocher, les câbles y entrent et tournent), arrivée à l'Aiguille, machineries
+   (grande poulie jaune, galets rouges), pince en C avec deux galets sur le porteur et une mâchoire sur le tracteur ;
+   sons réels à extraire. ✅ chariot à la pente du câble, ✅ câbles sans flèche locale ni onde d'arrêt.
+10. 3 Vallées — lignes à plusieurs tronçons (Jardin Alpin, Olympe Brides–Méribel : 2 gares intermédiaires, Saulire
+    Express, Pas du Lac) : on reste dans la même cabine/le même siège ; à l'intermédiaire on peut descendre (on se
+    lève) ou rester (on se rassoit quand ça repart). Gare intermédiaire continue comme celle de Bollinfray : angle
+    d'entrée/sortie, rails de pneus, TOUS les véhicules continuent (aucun ne redescend), bâtiment d'un seul tenant.
+    Aujourd'hui : tronçons séparés qui s'arrêtent, les skieurs se rentrent dedans.
+11. ✅ (complément) Saulire Express 1 et 2 → 6 m/s, Pas du Lac 1-2 → 5, Olympe 1-3 → 5 (fiches RM.net). Saulire Express 1 plus rapide que le 2, faux ; prendre les vitesses après modernisation (4 m/s trop
+    peu pour le 2). Auditer les vitesses des lignes modernisées.
+12. Téléphériques : gares de la Grande Motte pour tous (Cime Caron, Saulire…). Saulire : un seul pylône, à dessiner
+    d'après photos de profil (le nôtre trop étroit).
+13. Hauteurs des remontées sur TOUS les domaines sauf Tignes (point 2, en cours).
 
 **11/12 matin** : essai du PC (session Claude du PC, en Remote Control) — version 0.2.10 posée, mais Chamonix restait
 l'ANCIEN paquet : la mise à jour par le lanceur (`*-app-*.zip`) exclut les stations (`exclus_de_la_maj`), seul
