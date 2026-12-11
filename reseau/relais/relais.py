@@ -122,7 +122,7 @@ async def gerer(ws, registre: S.Registre) -> None:
             return
         if m["t"] == "creer":
             try:
-                salon = registre.creer()
+                salon = registre.creer(m["station"])
             except S.Refus as e:
                 COMPTEURS["refus"] += 1
                 await _envoyer(ws, json.dumps({"t": "erreur", "raison": str(e)}))
@@ -132,7 +132,7 @@ async def gerer(ws, registre: S.Registre) -> None:
             salon.entrer(ident, m["nom"], m["c"], ws, hote=True)
         elif m["t"] == "rejoindre":
             try:
-                salon = registre.trouver(m["code"])
+                salon = registre.trouver(m["code"], m["station"])
                 hote = S.jeton_valide(registre.cle, salon.code, m.get("jeton", ""))
                 salon.entrer(ident, m["nom"], m["c"], ws, hote=hote)
             except S.Refus as e:

@@ -118,10 +118,12 @@ func _tick() -> void:
 			_fin()
 
 
+## (vitesse plus forte au-delà d'1 m/s : le petit train d'Émosson roule à 10 km/h, 2,8 m/s — le seuil de 3 m/s le
+## donnait en échec à tort)
 func _controler_horaires() -> void:
 	for l in _trains.lignes:
 		var c: Dictionary = _trains.controler(l)
-		_verif("%s : horaire tenu" % l["cle"], not bool(c["hors"]) and float(c["v_max"]) > 3.0 and float(c["v_max"]) < 20.0,
+		_verif("%s : horaire tenu" % l["cle"], not bool(c["hors"]) and float(c["v_max"]) > 1.0 and float(c["v_max"]) < 20.0,
 			"%d rames, cycle %.0f s, %d arrêts, %d évitements, %.1f m/s au plus" % [l["n_rames"], l["C"], (l["stops"] as Array).size(),
 				(l["boucles"] as Array).size(), c["v_max"]])
 		_verif("%s : croisements sur évitement" % l["cle"], String(c["conflit"]) == "", c["conflit"])

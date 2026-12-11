@@ -127,3 +127,16 @@ def test_constructeur_de_la_remontee_pas_du_cable_ni_des_cabines():
     assert "constructeur" not in F.fiche({"titre": "t", "champs": {"Constructeur": "Fatzer"}})
     assert F.constructeur_adresse("reportage-tcd10-d-orelle-doppelmayr-8285.html") == "Doppelmayr"
     assert F.fiche({"titre": "t", "champs": {"Constructeur": "CWA"}, "constructeur": "Poma"})["constructeur"] == "Poma"
+
+
+def test_pylone_manquant_seulement_ou_la_ligne_en_manque():
+    # pente régulière : la ligne droite garde le câble au-dessus du sol, rien n'est inventé
+    plat = [[d, d * 0.3] for d in range(0, 1001, 10)]
+    assert F.completer_pylones(plat, [30.0, 250.0, 500.0, 750.0, 970.0], 2) == [30.0, 250.0, 500.0, 750.0, 970.0]
+    # bosse avant l'arrivée : un pylône y est posé, loin des autres appuis
+    bosse = [[d, d * 0.3 + (12.0 if 850 <= d <= 950 else 0.0)] for d in range(0, 1001, 10)]
+    ds = F.completer_pylones(bosse, [30.0, 250.0, 500.0, 750.0, 970.0], 2)
+    ajoutes = [d for d in ds if d not in (30.0, 250.0, 500.0, 750.0, 970.0)]
+    assert ajoutes and all(840.0 <= d <= 960.0 for d in ajoutes)
+    tous = [0.0] + ds + [1000.0]
+    assert min(abs(d - e) for d in ajoutes for e in tous if e != d) >= 40.0

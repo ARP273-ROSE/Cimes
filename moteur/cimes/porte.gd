@@ -93,6 +93,10 @@ func _ouvrir() -> String:
 	ReliefLointainDonnees.prendre()
 	ReliefFin.caler()
 	station = ouverte
+	# (salons du jeu en réseau : liés à la station)
+	var id_station: String = String((ouverte.call("descripteur") as Dictionary).get("id", "")).to_lower()
+	var re_id: RegEx = RegEx.create_from_string("^[a-z0-9-]{1,48}$")
+	ReseauClient.station_jeu = id_station if re_id.search(id_station) != null else ""
 	# fichiers de la station : les petits gardés en mémoire, tous déposés dans un dossier propre à ce lancement pour
 	# les lecteurs qui ouvrent un fichier (relief fin, décor…). Déposés à chaque lancement depuis le paquet qui vient
 	# d'être vérifié : rien n'est relu d'un lancement précédent.
@@ -601,6 +605,19 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			var v_ligne: float = minf(float(f.get("vitesse", 0.0)), 12.5)
 			if v_ligne > 10.0:
 				(reglages[String(f["cle"])] as Dictionary)["marche"] = {"pts": [[0.0, v_ligne], [1.0, v_ligne]]}
+		else:
+			# hauteur inconnue (10 m posés par défaut à l'importation) : le moteur la calcule lui-même — garde au sol,
+			# compressions, capacité des galets, bornes du type d'appareil (LigneRemontee._calculer_tetes). Avec les 10 m
+			# partout, il croyait les hauteurs connues et sautait ce calcul : pylône nain au-dessus d'un rocher, pylône
+			# géant avant l'arrivée (retour d'utilisateur du 11/12/2026, télésièges des 3 Vallées)
+			for k in range(pylones.size()):
+				if bool((t["pylones"] as Array)[k].get("h_estimee", false)):
+					(pylones[k] as Dictionary).erase("h")
+				# balanciers par défaut de l'importation (pas de fiche pylône par pylône) : le moteur les compose
+				# d'après l'angle du câble (LigneRemontee._composer_estimee) ; ceux d'une fiche restent tels quels
+				var pk: Dictionary = pylones[k]
+				if str(pk.get("montee", [])) == str([[8, "S"]]) and str(pk.get("descente", [])) == str([[6, "S"]]):
+					pk["compo_estimee"] = true
 		lignes.append({"cle": f["cle"], "nom": f["nom"], "type": f["type"], "constructeur": f["constructeur"],
 			"annee": f["annee"], "station": f["secteur"], "quartier": t["quartier"], "vitesse": f["vitesse"],
 			"places": f["places"], "debit": t["debit"], "espacement": t["espacement"], "voie": t["voie"],

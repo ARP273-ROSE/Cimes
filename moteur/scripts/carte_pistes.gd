@@ -349,6 +349,7 @@ func _carte(q: Vector2, c: Vector2, o: Vector2) -> Vector2:
 ## Tout ce qui ne bouge pas (pistes, remontées, tracé du funiculaire) dans un seul maillage, refait au
 ## changement de zoom : tracé à la main, chaque trait, cercle ou piste recréait ses tampons graphiques
 ## à chaque dessin (3 900 tampons créés et détruits par seconde, carte ouverte, essai du 04/11/2026).
+var _traces_trains: Array = []          # [tracé (x, z) du monde, nom, souterrain par point] (TrainsDomaine)
 var _fond: ArrayMesh = null
 var _cle_fond: String = ""
 var _noms_pistes: Array = []            # [cadre, nom, milieu (monde), couleur]
@@ -414,6 +415,20 @@ func _refaire_fond(remontees: Array) -> void:
 		_ajouter_disque(v, cols, a, 5.0, Color(1, 1, 1, 0.95))
 		_ajouter_disque(v, cols, a, 3.8, Color(0.78, 0.06, 0.18, 1.0))
 		_ajouter_disque(v, cols, b, 2.8, Color(0.08, 0.08, 0.10, 0.95))
+	# voies ferrées des stations (CimesPorte : nœud « Trains ») : trait noir à damier blanc, tunnels en tirets gris
+	# (retour d'utilisateur du 11/12/2026 : « il n'y a pas les trains sur la carte »)
+	for tr in _traces_trains:
+		var tp: PackedVector2Array = tr[0]
+		var sous: PackedByteArray = tr[2]
+		for i in range(tp.size() - 1):
+			if sous[i] == 1:
+				if i % 2 == 0:
+					_ajouter_trait(v, cols, tp[i] * echelle, tp[i + 1] * echelle, 2.5, Color(0.35, 0.35, 0.38, 0.9))
+				continue
+			_ajouter_trait(v, cols, tp[i] * echelle, tp[i + 1] * echelle, 4.5, Color(0.05, 0.05, 0.06, 0.95))
+		for i in range(tp.size() - 1):
+			if sous[i] == 0 and i % 2 == 0:
+				_ajouter_trait(v, cols, tp[i] * echelle, tp[i + 1] * echelle, 2.0, Color(0.96, 0.96, 0.96, 0.95))
 	if trace_funi.size() >= 2:
 		# en souterrain : tireté noir et jaune le long du vrai tracé
 		for i in range(trace_funi.size() - 1):
@@ -441,7 +456,10 @@ func _draw() -> void:
 	var demi: Vector2 = TAILLE * 0.5 / echelle
 	var vue: Rect2 = Rect2(c - demi, demi * 2.0).grow(PistesDonnees.LARGEUR)
 	var remontees: Array = _remontees()
-	var cle: String = "%f|%d|%d|%d" % [echelle, remontees.size(), trace_funi.size(), _tapis().size()]
+	var trains: Node = main.get_node_or_null("Trains") if main != null else null
+	if _traces_trains.is_empty() and trains != null and bool(trains.get("pret")) and trains.has_method("traces_carte"):
+		_traces_trains = trains.traces_carte()
+	var cle: String = "%f|%d|%d|%d|%d" % [echelle, remontees.size(), trace_funi.size(), _tapis().size(), _traces_trains.size()]
 	if cle != _cle_fond:
 		_cle_fond = cle
 		_refaire_fond(remontees)
@@ -491,6 +509,17 @@ func _draw() -> void:
 			HUD.disque(self, rp, 7.5, Color(0.0, 0.0, 0.0, 0.9))
 			HUD.disque(self, rp, 6.0, Color(1.0, 0.85, 0.1, 1.0))
 			draw_string(_police, rp + Vector2(-3.5, 4.5), num, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0))
+	# rames des trains, en direct ; nom de chaque ligne au milieu de sa voie
+	if trains != null and trains.has_method("rames_carte"):
+		for rp0 in trains.rames_carte():
+			var rp: Vector2 = _carte(rp0, c, o)
+			if Rect2(Vector2.ZERO, TAILLE).grow(-4.0).has_point(rp):
+				draw_rect(Rect2(rp - Vector2(5, 5), Vector2(10, 10)), Color(0.05, 0.05, 0.06, 0.95))
+				draw_rect(Rect2(rp - Vector2(3.5, 3.5), Vector2(7, 7)), Color(0.85, 0.12, 0.14, 1.0))
+	for tr in _traces_trains:
+		var tp2: PackedVector2Array = tr[0]
+		if tp2.size() >= 2 and String(tr[1]) != "":
+			noms.append([String(tr[1]), _carte(tp2[tp2.size() / 2], c, o), Color(1, 1, 1)])
 	# skieurs automatiques : petits points gris clair, sans nom (sous les joueurs)
 	var cadre_pnj: Rect2 = Rect2(Vector2.ZERO, TAILLE).grow(-2.0)
 	for q in pnj:

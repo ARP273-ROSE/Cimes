@@ -218,7 +218,20 @@ montée, câble) et traite les pylônes ainsi :
   régulières, corrigées par le terrain : un support sur une bosse, une compression dans un creux, dans l'ordre
   de la fiche. Ils restent marqués estimés : mesurée sur 13 remontées aux pylônes connus, la règle
   se trompe de 41 m en moyenne (un pas régulier : 45 m), soit une demi-portée ;
+- un à trois pylônes de moins que la fiche (télésièges, télécabines) : positions relevées gardées, et au plus
+  deux pylônes ajoutés **seulement là où la ligne en manque** — dans la portée où un câble tendu en ligne droite
+  passe le plus sous la garde, à 40 m au moins de tout autre appui (`pylones_ajoutes` dans la ligne, ESTIMÉ) ;
+  jamais pour un téléphérique ;
 - nombres différents sans être très incomplets : positions relevées gardées, écart signalé.
+
+Hauteurs et balanciers : une ligne déduite d'une carte ne connaît ni la hauteur de ses pylônes ni leurs galets.
+Le jeu les calcule au chargement d'après le canevas de son type (`outils/canevas_remontees.json` : survol,
+garde sous les skis, hauteurs, déviation par galet, avec leurs sources) — têtes réglées ensemble pour une ligne
+lisse, sous les skis 2,5 m au moins, pylônes le plus bas possible, galets comptés d'après l'angle, support ou
+compression d'après la courbure. Les balanciers donnés par une fiche pylône par pylône restent tels quels.
+Contrôle, ligne par ligne :
+
+    godot --headless --fixed-fps 60 --path moteur -s cimes/banc_audit_pylones.gd -- --mode=normal --station=X.cimes [--lignes=a,b]
 
 Une longueur de fiche à plus de 20 % de celle du relevé est signalée « douteuse » (tracé de la carte coupé, ou
 autre appareil du même nom). La copie n'est que lue ; les fichiers de fiches restent hors du dépôt.

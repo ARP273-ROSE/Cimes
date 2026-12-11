@@ -634,6 +634,7 @@ func _poser(D: Dictionary) -> void:
 		if ci.has(kp):
 			# ([[n, type]] pour les deux brins, ou {"montee": …, "descente": …})
 			var cv: Variant = ci[kp]
+			q.erase("compo_estimee")
 			q["montee"] = ((cv as Dictionary)["montee"] if cv is Dictionary else cv as Array).duplicate(true)
 			q["descente"] = ((cv as Dictionary)["descente"] if cv is Dictionary else cv as Array).duplicate(true)
 		var w: Vector2 = a0 + u0 * (float(p["d"]) * L0 / maxf(Ld, 1.0))

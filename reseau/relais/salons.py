@@ -89,6 +89,19 @@ def couleur(v) -> list:
     return _vec3(v, 0.0, 1.0)
 
 
+_RE_STATION = re.compile(r"^[a-z0-9-]{0,48}$")
+
+
+def station_propre(v) -> str:
+    """Station du salon (« les-3-vallees »… ; vide : le domaine d'origine) : un salon ne mêle pas deux stations — les
+    joueurs se verraient sur un autre relief (retour d'utilisateur du 11/12/2026)."""
+    if v in (None, ""):
+        return ""
+    if not isinstance(v, str) or not _RE_STATION.match(v):
+        raise Refus("station invalide")
+    return v
+
+
 def valider(brut: str | bytes) -> dict:
     """Message d'un client → dictionnaire reconstruit (seuls les champs connus, bornés), ou Refus."""
     if isinstance(brut, (bytes, bytearray)):
@@ -198,7 +211,8 @@ def valider(brut: str | bytes) -> dict:
             raise Refus("file invalide")
         return {"t": "file", "l": ligne, "d": [int(_nombre(v, 0, 1e9)) for v in d]}
     if t == "creer":
-        return {"t": "creer", "nom": nom_propre(m.get("nom", "")), "c": couleur(m.get("c", [0.8, 0.2, 0.2]))}
+        return {"t": "creer", "nom": nom_propre(m.get("nom", "")), "c": couleur(m.get("c", [0.8, 0.2, 0.2])),
+                "station": station_propre(m.get("station", ""))}
     if t == "rejoindre":
         code = m.get("code")
         if not isinstance(code, str):
@@ -207,7 +221,7 @@ def valider(brut: str | bytes) -> dict:
         if not _RE_CODE.match(code):
             raise Refus("code invalide")
         o = {"t": "rejoindre", "code": code, "nom": nom_propre(m.get("nom", "")),
-             "c": couleur(m.get("c", [0.8, 0.2, 0.2]))}
+             "c": couleur(m.get("c", [0.8, 0.2, 0.2])), "station": station_propre(m.get("station", ""))}
         j = m.get("jeton")
         if isinstance(j, str) and _RE_JETON.match(j):
             o["jeton"] = j
@@ -242,8 +256,9 @@ class Seau:
 
 
 class Salon:
-    def __init__(self, code: str, horloge=time.monotonic):
+    def __init__(self, code: str, horloge=time.monotonic, station: str = ""):
         self.code = code
+        self.station = station
         self.membres: dict = {}        # id → {"nom", "c", "envoi"}
         self.ordre: list = []          # ids par ordre d'arrivée (le premier est l'hôte)
         self.h = horloge
@@ -286,23 +301,25 @@ class Registre:
         self.h = horloge
         self.salons: dict = {}
 
-    def creer(self) -> Salon:
+    def creer(self, station: str = "") -> Salon:
         self.purger()
         if len(self.salons) >= SALONS_MAX:
             raise Refus("trop de salons")
         for _ in range(20):
             code = nouveau_code()
             if code not in self.salons:
-                s = Salon(code, self.h)
+                s = Salon(code, self.h, station)
                 self.salons[code] = s
                 return s
         raise Refus("aucun code libre")
 
-    def trouver(self, code: str) -> Salon:
+    def trouver(self, code: str, station: str | None = None) -> Salon:
         self.purger()
         s = self.salons.get(code)
         if s is None:
             raise Refus("salon inconnu")
+        if station is not None and s.station != station:
+            raise Refus("autre station")
         return s
 
     def ouverts(self) -> list:
@@ -312,7 +329,7 @@ class Registre:
         out = [s for s in self.salons.values() if s.membres and len(s.membres) < JOUEURS_MAX]
         out.sort(key=lambda s: s.cree, reverse=True)
         return [{"code": s.code, "hote": s.membres[s.hote]["nom"] if s.hote in s.membres else "?",
-                 "n": len(s.membres)} for s in out[:LISTE_MAX]]
+                 "n": len(s.membres), "station": s.station} for s in out[:LISTE_MAX]]
 
     def purger(self) -> int:
         now = self.h()

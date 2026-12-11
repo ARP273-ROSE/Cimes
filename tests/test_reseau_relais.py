@@ -166,7 +166,8 @@ def test_liste_des_salons():
     for i in range(S.JOUEURS_MAX):
         plein.entrer(10 + i, "p", [0, 0, 0], None, hote=(i == 0))
     li = r.ouverts()
-    assert li == [{"code": b.code, "hote": "Frere", "n": 2}, {"code": a.code, "hote": "Kev", "n": 1}]
+    assert li == [{"code": b.code, "hote": "Frere", "n": 2, "station": ""},
+                  {"code": a.code, "hote": "Kev", "n": 1, "station": ""}]
     assert vide.code not in [e["code"] for e in li] and plein.code not in [e["code"] for e in li]
     for _ in range(S.LISTE_MAX + 5):
         r.creer().entrer(99, "x", [0, 0, 0], None, hote=True)
@@ -273,7 +274,7 @@ def test_echange_reel(monkeypatch):
                 bh = json.loads(await recv(h1))
                 await g.send(json.dumps({"t": "liste"}))
                 li = json.loads(await recv(g))
-                assert li["t"] == "liste" and {"code": bh["code"], "hote": "Hote", "n": 1} in li["d"]
+                assert li["t"] == "liste" and {"code": bh["code"], "hote": "Hote", "n": 1, "station": ""} in li["d"]
                 await g.send(json.dumps({"t": "liste"}))
                 assert json.loads(await recv(g))["t"] == "liste"
                 await g.send(json.dumps({"t": "rejoindre", "code": li["d"][0]["code"], "nom": "Invite"}))
@@ -352,3 +353,20 @@ def test_client_qui_ne_lit_plus_est_coupe(monkeypatch):
         assert sourd not in R._en_attente or R._en_attente[sourd] <= 1
 
     asyncio.run(essai())
+
+
+def test_salon_lie_a_sa_station():
+    # deux stations ne partagent pas un salon : on se verrait sur un autre relief (11/12/2026)
+    assert S.valider(json.dumps({"t": "creer", "nom": "A", "station": "les-3-vallees"}))["station"] == "les-3-vallees"
+    assert S.valider(json.dumps({"t": "creer", "nom": "A"}))["station"] == ""
+    with pytest.raises(S.Refus):
+        S.valider(json.dumps({"t": "creer", "nom": "A", "station": "../etc"}))
+    r = S.Registre(b"k" * 32)
+    s3v = r.creer("les-3-vallees")
+    s3v.entrer(1, "A", [1, 0, 0], None, hote=True)
+    assert r.trouver(s3v.code, "les-3-vallees") is s3v
+    with pytest.raises(S.Refus):
+        r.trouver(s3v.code, "vallee-de-chamonix")
+    with pytest.raises(S.Refus):
+        r.trouver(s3v.code, "")
+    assert r.ouverts()[0]["station"] == "les-3-vallees"

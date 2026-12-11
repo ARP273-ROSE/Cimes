@@ -1,0 +1,78 @@
+{
+ "_lisez_moi": "Canevas de construction des lignes par type de remontée : normes et garde-fous appliqués par le moteur (LigneRemontee : bornes_hauteur, _garde_exigee, _optimiser_estimee, _composer_estimee) et vérifiés par cimes/banc_audit_pylones.gd. Chaque valeur porte sa source ; « ESTIMÉ » quand aucune source publiée ne la donne. Les lignes dont les hauteurs et les balanciers sont relevés (Tignes) gardent leurs valeurs : le canevas ne sert qu'aux lignes déduites des cartes.",
+ "_sources": {
+  "note_calcul": "note de calcul de ligne d'un télésiège débrayable 6 places publiée dans un dossier d'autorisation de travaux (Haute-Savoie, 2019), règlement EN 12929-1:2015 / EN 12930:2015 — paramètres réglementaires recopiés de ses tableaux 10 à 19 et mesures pylône par pylône",
+  "wikipedia_telesiege": "fr.wikipedia.org, article Télésiège (réglementation française du survol, hauteur courante des pylônes)",
+  "moteur": "valeurs déjà en service dans le moteur, réglées sur les 519 pylônes relevés de la première station"
+ },
+ "commun": {
+  "garde_vehicule_obstacle_m": {"valeur": 2.5, "source": "note_calcul — EN 12929-1 § 7.3 : distance mini entre véhicule et obstacle hors zone interdite et piste"},
+  "majoration_vehicule_ouvert_skieurs_m": {"valeur": 0.5, "source": "note_calcul — EN 12929-1 § 6.3.6"},
+  "majoration_fleche_dynamique": {"valeur": 1.25, "source": "note_calcul — EN 12929-1 § 6.3.3 (flèche statique × 1,25)"},
+  "pente_max_cable_rad": {"valeur": 0.7854, "source": "note_calcul — 45°"},
+  "variation_pente_balancier_rad": {"valeur": 0.15, "source": "note_calcul — EN 12930 § 7.1.6, entre ligne à vide et chargée"},
+  "deviation_par_galet_mesuree_rad": {"valeur": [0.009, 0.037], "source": "note_calcul — déflexion par galet relevée sur les pylônes de la ligne (0,5 à 2,1°)"},
+  "deviation_absorbee_en_gare_deg": {"valeur": 11.3, "source": "note_calcul — déviation cumulée jusqu'à la poulie"},
+  "ecart_min_pylones_m": {"valeur": 8.0, "source": "note_calcul — deux pylônes à 8 m l'un de l'autre en sortie de gare ; en deçà : garde-fou (doublon de carte)"},
+  "ecart_min_pylone_ajoute_m": {"valeur": 40.0, "source": "ESTIMÉ — un pylône ajouté (fiche plus fournie que la carte) n'est jamais posé à moins de 40 m d'un autre appui"},
+  "garde_fous": [
+   "support (galets sous le câble) seulement où la ligne est saillante, compression seulement où elle est creuse : sinon le sens est inversé (_galets_du_bon_cote), jamais de câble aspiré au-dessus d'un galet",
+   "nombre de galets par brin d'après l'angle : support ≤ 1,3° par galet, compression ≤ 1,0°, 4 à 24 galets (deux trains de 12 sur les pylônes de crête), nombre pair (_composer_estimee)",
+   "têtes réglées ensemble : ligne lisse, garde tenue, survol borné, pylône le plus bas possible (_optimiser_estimee)",
+   "pas de pylône inventé : un pylône manquant d'après la fiche n'est ajouté que là où la ligne passe sous la garde (fiches_remontees.completer_pylones), 2 au plus ; jamais pour un téléphérique"
+  ]
+ },
+ "types": {
+  "telesiege_fixe": {
+   "vehicule": "ouvert",
+   "survol_max_m": {"valeur": 15, "source": "note_calcul — EN 12929-1 § 8.3.1 ; wikipedia_telesiege (réglementation française)"},
+   "survol_max_courte_depression_m": {"valeur": 25, "source": "note_calcul — EN 12929-1 § 8.3 ; wikipedia_telesiege"},
+   "garde_sous_skis_m": {"valeur": 3.0, "source": "garde véhicule–obstacle 2,5 m + 0,5 m véhicule ouvert avec skieurs (note_calcul)"},
+   "hauteur_pylone_m": {"valeur": [5, 18], "source": "moteur — wikipedia_telesiege : une dizaine de mètres, au-delà de 20 m sur de courtes dépressions"},
+   "galets_par_brin": {"valeur": [4, 24], "source": "ESTIMÉ — compositions relevées de 4 à 16"}
+  },
+  "telesiege_debrayable": {
+   "vehicule": "ouvert",
+   "survol_max_m": {"valeur": 15, "source": "note_calcul — EN 12929-1 § 8.3.1"},
+   "survol_max_courte_depression_m": {"valeur": 25, "source": "note_calcul — EN 12929-1 § 8.3"},
+   "garde_sous_skis_m": {"valeur": 3.0, "source": "2,5 + 0,5 m (note_calcul)"},
+   "hauteur_pylone_m": {"valeur": [6, 25], "source": "moteur ; note_calcul : pylônes de 5,8 à 23,5 m sur 14"},
+   "galets_par_brin": {"valeur": [4, 24], "source": "note_calcul : 8 et 12 galets ; ESTIMÉ au-delà"}
+  },
+  "telecabine": {
+   "vehicule": "fermé",
+   "survol_max_m": {"valeur": 60, "source": "note_calcul — EN 12929-1 § 8.2.1, véhicule fermé"},
+   "survol_interdit_sans_sauvetage_integre_m": {"valeur": 100, "source": "note_calcul — EN 1909 § 9.2.1"},
+   "garde_sous_cabine_m": {"valeur": 2.5, "source": "note_calcul — EN 12929-1 § 7.3"},
+   "hauteur_pylone_m": {"valeur": [7, 35], "source": "moteur (évacuation par treuil ; parcs réels 10 à 35 m)"},
+   "galets_par_brin": {"valeur": [4, 24], "source": "ESTIMÉ"}
+  },
+  "telepherique": {
+   "vehicule": "fermé, va-et-vient sur porteurs",
+   "survol_max_m": {"valeur": null, "source": "sauvetage intégré : pas de borne de survol"},
+   "garde_sous_cabine_m": {"valeur": 2.5, "source": "note_calcul — EN 12929-1 § 7.3"},
+   "hauteur_pylone_m": {"valeur": [10, 90], "source": "moteur"},
+   "pylones": "ceux de la fiche ou de la carte seulement, jamais ajoutés ; pas de pylône dans les derniers mètres avant une gare (c'est la gare qui porte le câble — retour d'utilisateur du 11/12/2026, Cime Caron)"
+  },
+  "3s": {
+   "vehicule": "fermé, tricâble",
+   "survol_max_m": {"valeur": null, "source": "sauvetage intégré"},
+   "garde_sous_cabine_m": {"valeur": 2.5, "source": "note_calcul — EN 12929-1 § 7.3"},
+   "hauteur_pylone_m": {"valeur": [10, 90], "source": "moteur"}
+  },
+  "funitel": {
+   "vehicule": "fermé, deux câbles",
+   "survol_max_m": {"valeur": 60, "source": "note_calcul — EN 12929-1 § 8.2.1"},
+   "garde_sous_cabine_m": {"valeur": 2.5, "source": "note_calcul — EN 12929-1 § 7.3"},
+   "hauteur_pylone_m": {"valeur": [10, 90], "source": "moteur"}
+  },
+  "teleski_enrouleur": {
+   "hauteur_cable_pylone_m": {"valeur": [4, 9], "source": "moteur : au-delà de 9 m la perche n'atteint plus le skieur"},
+   "garde_cable_trace_m": {"valeur": 3.8, "source": "moteur (perches qui redescendent hors de la neige)"}
+  },
+  "teleski_debrayable": {
+   "hauteur_cable_pylone_m": {"valeur": [4, 9], "source": "moteur"},
+   "garde_cable_trace_m": {"valeur": 3.0, "source": "moteur (GARDE_TKD)"}
+  }
+ }
+}

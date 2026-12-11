@@ -1,0 +1,154 @@
+## Audit des pylônes d'une station : pour chaque ligne (toutes, ou --lignes=a,b), une fois construite par le jeu,
+## chaque pylône — distance, hauteur sol → câble, nature (S/C), nombre de galets, déviation par galet sur les deux
+## brins — et chaque portée — plus petite garde sous le véhicule chargé (sol sous les deux brins), plus grand survol.
+## Les écarts au canevas (outils/canevas_remontees.json) sont marqués « ! ».
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_audit_pylones.gd -- --mode=normal --station=X.cimes [--lignes=a,b]
+extends SceneTree
+
+var _main: Node = null
+var _f: int = 0
+var _t0: int = 0
+var _a_faire: Array = []
+var _lg: Node = null
+var _debut: int = 0
+var _seules: PackedStringArray = PackedStringArray()
+var _lance: bool = false
+var _defauts: int = 0
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lignes="):
+			_seules = a.trim_prefix("--lignes=").split(",", false)
+	_main = load("res://scenes/main.tscn").instantiate()
+	get_root().add_child(_main)
+	process_frame.connect(_tick)
+
+
+func _suivante() -> void:
+	if _a_faire.is_empty():
+		print("BANC_AUDIT_PYLONES fini : %d défaut(s)" % _defauts)
+		FinBanc.quitter(self, _main, 0)
+		_lance = false
+		_f = -1000000
+		return
+	_lg = _a_faire.pop_front()
+	_debut = Time.get_ticks_msec()
+	_main.aller_a_remontee(_lg)
+
+
+func _sol(lg: Node, d: float) -> float:
+	var v: float = float(lg.get("voie"))
+	return maxf(lg.terrain(d), maxf(lg._sol_ligne(v * 0.5 + lg.decalage_axe(d), -d), lg._sol_ligne(-v * 0.5 + lg.decalage_axe(d), -d)))
+
+
+func _auditer(lg: Node) -> void:
+	var fam: String = String(lg.get("famille"))
+	var py: Array = lg.get("pylones")
+	var tetes: Array = lg.get("_tetes")
+	var dessous: float = VehiculeRemontee.hauteur_cable_gare(fam)
+	var ouvert: bool = fam.begins_with("siege")
+	var survol_max: float = 15.0 if ouvert else 60.0
+	var bornes: Vector2 = LigneRemontee.bornes_hauteur(fam)
+	var L: float = lg.longueur_h()
+	print("LIGNE %s (%s) L=%.0f m, %d pylônes, temps de construction %.1f s" % [lg.name, fam, L, py.size(), (Time.get_ticks_msec() - _debut) / 1000.0])
+	if lg.teleski() or lg.tricable() or lg.vaetvient():
+		for i in range(py.size()):
+			var d0: float = float(py[i]["d"])
+			print("  P%-2d d=%6.0f h=%5.1f" % [i + 1, d0, float(tetes[i]) - lg.terrain(d0)])
+		return
+	var prec: float = 0.0
+	for i in range(py.size()):
+		var d: float = float(py[i]["d"])
+		var h: float = float(tetes[i]) - lg.terrain(d)
+		var dm: float = rad_to_deg(lg.deviation_pylone(i, true))
+		var dd: float = rad_to_deg(lg.deviation_pylone(i, false))
+		var notes: PackedStringArray = PackedStringArray()
+		var compos: PackedStringArray = PackedStringArray()
+		var par_galet: float = 0.0
+		for sens in [["montee", dm], ["descente", dd]]:
+			var n_s: int = 0
+			var n_c: int = 0
+			for g in py[i].get(sens[0], []):
+				var n: int = int(g[0]) if g[0] != null else 2
+				if String(g[1]) == "C":
+					n_c += n
+				elif String(g[1]) == "S":
+					n_s += n
+				else:
+					n_s += n / 2
+					n_c += n / 2
+			var dv: float = sens[1]
+			# support : galets sous le câble, ligne saillante (déviation > 0) ; compression : creuse (< 0) ; mixte : les deux
+			if n_c == 0 and dv < -0.05:
+				notes.append("! support où le câble décolle (%s)" % sens[0])
+			if n_s == 0 and dv > 0.05:
+				notes.append("! compression où le câble décolle (%s)" % sens[0])
+			var n_g: int = maxi(n_c if dv < 0.0 else n_s, 1)
+			par_galet = maxf(par_galet, absf(dv) / float(n_g))
+			compos.append(("%dC" % n_c if n_s == 0 else ("%dS" % n_s if n_c == 0 else "%dSC" % (n_s + n_c))))
+		var nature: String = "/".join(compos)
+		if par_galet > 2.1:
+			notes.append("! %.2f°/galet > 2,1°" % par_galet)
+		if h > bornes.y + 0.5:
+			notes.append("! trop haut (> %.0f m)" % bornes.y)
+		if d - prec < (5.0 if i == 0 else 8.0):
+			notes.append("! %.0f m du précédent" % (d - prec))
+		prec = d
+		# garde et survol de la portée qui suit
+		var d1: float = float(py[i + 1]["d"]) if i + 1 < py.size() else L
+		var garde: float = INF
+		var survol: float = 0.0
+		var au_dessus: float = 0.0            # longueur continue au-dessus du survol courant (15 m, siège)
+		var long_max: float = 0.0
+		var x: float = d
+		while x < d1:
+			var y: float = lg._y_chainette(x, true) - dessous
+			if minf(x, L - x) > 30.0:
+				garde = minf(garde, y - _sol(lg, x))
+			survol = maxf(survol, y - lg.terrain(x))
+			au_dessus = au_dessus + 2.0 if y - lg.terrain(x) > survol_max else 0.0
+			long_max = maxf(long_max, au_dessus)
+			x += 2.0
+		if garde < 2.0:
+			notes.append("! garde %.1f m" % garde)
+		# EN 12929-1 § 8.3 : siège à 15 m au plus, 25 m sur une courte dépression (100 m au plus d'un tenant)
+		if ouvert and (survol > 25.0 or long_max > 100.0):
+			notes.append("! survol %.0f m (%.0f m au-dessus de 15 m)" % [survol, long_max])
+		elif not ouvert and survol > survol_max:
+			notes.append("! survol %.0f m" % survol)
+		_defauts += notes.size()
+		print("  P%-2d d=%6.0f h=%5.1f %-9s dev %+5.2f°/%+5.2f° (%.2f°/galet)  portée suiv. garde %5.1f survol %5.1f  %s" % [
+			i + 1, d, h, nature, dm, dd, par_galet, garde, survol, " ".join(notes)])
+
+
+func _tick() -> void:
+	_f += 1
+	var relief = _main.get("relief")
+	if _f < 0 or relief == null or not relief.pret or _f < 30:
+		return
+	if _t0 == 0:
+		_t0 = _f
+		if not _main.mode_skieur:
+			_main.basculer_skieur()
+		return
+	if _f < _t0 + 60 or not _main.mode_skieur or _main.remontees == null or not _main.remontees.pret:
+		return
+	if not _lance:
+		_lance = true
+		for e in _main.remontees.lignes:
+			if _seules.is_empty() or String(e[0].name) in _seules:
+				_a_faire.append(e[0])
+		_suivante()
+		return
+	if _lg == null:
+		return
+	if not bool(_lg.get("pret")):
+		if Time.get_ticks_msec() - _debut > 300000:
+			print("[ECHEC] %s : pas prête après 300 s" % _lg.name)
+			_lg = null
+			_suivante()
+		return
+	_auditer(_lg)
+	_lg = null
+	_suivante()

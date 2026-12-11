@@ -177,14 +177,20 @@ func maintenant() -> float:
 
 # --- salon -----------------------------------------------------------------------------------------------
 
+## Station jouée (identifiant de son paquet, posé par la porte de Cimes ; vide : le domaine d'origine). Un salon est
+## lié à sa station : la liste ne montre que ceux de la même, le relais refuse d'y entrer depuis une autre (retour
+## d'utilisateur du 11/12/2026 : des joueurs de deux stations se seraient vus sur un relief qui n'est pas le leur).
+static var station_jeu: String = ""
+
+
 func creer() -> void:
-	_entree = {"t": "creer", "nom": nom, "c": [couleur.r, couleur.g, couleur.b]}
+	_entree = {"t": "creer", "nom": nom, "c": [couleur.r, couleur.g, couleur.b], "station": station_jeu}
 	_ouvrir()
 
 
 func rejoindre(code_saisi: String) -> void:
 	code = code_saisi.strip_edges().to_upper().replace("-", "").replace(" ", "")
-	_entree = {"t": "rejoindre", "code": code, "nom": nom, "c": [couleur.r, couleur.g, couleur.b]}
+	_entree = {"t": "rejoindre", "code": code, "nom": nom, "c": [couleur.r, couleur.g, couleur.b], "station": station_jeu}
 	_ouvrir()
 
 
@@ -245,7 +251,7 @@ func _poll_liste(delta: float) -> void:
 			if d is Dictionary and String((d as Dictionary).get("t", "")) == "liste" and (d as Dictionary).get("d") is Array:
 				salons_ouverts = []
 				for e in (d as Dictionary)["d"]:
-					if e is Dictionary and String(e.get("code", "")).length() == 8:
+					if e is Dictionary and String(e.get("code", "")).length() == 8 and String(e.get("station", "")) == station_jeu:
 						salons_ouverts.append({"code": String(e["code"]), "hote": String(e.get("hote", "?")).substr(0, 16),
 							"n": int(e.get("n", 1))})
 				liste_recue.emit(salons_ouverts)

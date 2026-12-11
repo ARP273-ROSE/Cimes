@@ -515,8 +515,15 @@ func _construire_corps() -> void:
 	# creux au calcul des têtes et saillant une fois les nez posés — P2 du TCD de la Daille, +1°)
 	_compressions_appuyees()
 	_imposer_tetes()
+	if balanciers_estimes:
+		await _optimiser_estimee()
+		_composer_estimee()
 	await _equilibrer_galets()
 	_galets_du_bon_cote()
+	if balanciers_estimes:
+		# (les retouches d'angle déplacent les têtes de quelques mètres : la garde sous les skis repasse en dernier)
+		_garde_au_sol(true)
+		_composer_estimee()
 	if teleski() or tricable():
 		await _construire_boucle(true)       # (magasin, départ, quais du 3S se posent dessus)
 	await _gare(true)
@@ -1546,7 +1553,15 @@ func _garde_exigee(d: float) -> float:
 	if gm > 0.0:
 		# (mesure GPS : jamais assez basse pour que le véhicule touche la neige)
 		return maxf(gm, lerpf(H_CABLE_GARE - 0.5, GARDE_VEHICULE, pres_gare))
-	return lerpf(H_CABLE_GARE - 0.5, GARDE, pres_gare)
+	# lignes sans hauteurs connues (stations déduites des cartes) : le bas du véhicule — skis, plancher — à 2,5 m au
+	# moins du sol (EN 12929-1 § 7.3 : 2,5 m entre véhicule et obstacle hors piste, d'après une note de calcul de ligne
+	# publiée) ; avec les 5 m de câble seuls, les skis d'un 6 places passaient à 1 m du rocher (retour d'utilisateur du
+	# 11/12/2026 : « P13 de Rosaël, les skis passent à 20 cm du rocher »)
+	var g: float = maxf(GARDE, H_CABLE_GARE + GARDE_SKIS) if balanciers_estimes else GARDE
+	return lerpf(H_CABLE_GARE - 0.5, g, pres_gare)
+
+
+const GARDE_SKIS: float = 2.5
 
 
 ## Les têtes relevées pour la garde dépassaient la réalité (jusqu'à +14 m en
@@ -1965,6 +1980,152 @@ func _seulement_support(i: int) -> bool:
 			if String(g[1]) != "S":
 				return false
 	return true
+
+
+## --- Lignes sans hauteurs ni balanciers connus (stations déduites des cartes) -------------------------------------
+## Demande d'utilisateur du 11/12/2026 : « ni trop haut ni trop bas », skis à 2 m au moins du rocher, pas de pylône géant
+## qui remet le câble à plat 50 m avant la gare, assez de galets pour l'angle. Canevas : outils/canevas_remontees.json.
+## Têtes réglées ensemble par descente de coordonnées sur un coût : angles au carré (une ligne lisse), garde manquante
+## (quasi interdite), survol au-delà de 15 m pour un siège (EN 12929-1 § 8.3.1), hauteur (le plus bas l'emporte à angle
+## égal), angle de sortie de gare au-delà de ce que ses galets absorbent (~11°, note de calcul de ligne publiée).
+const OPT_GARE_DEV: float = 11.0          # (°) déviation absorbée par la batterie du nez
+const OPT_PAS: float = 4.0                # (m) échantillonnage de la garde
+
+
+func _opt_portee(xa: float, ya: float, xb: float, yb: float, montee: bool) -> float:
+	return _a_portee(xa, ya, xb, yb, montee)
+
+
+## Pente (rad) de la chaînette de la portée a → b, à son départ (debut) ou à son arrivée.
+func _opt_pente(xa: float, ya: float, xb: float, yb: float, montee: bool, debut: bool) -> float:
+	var ap: float = _opt_portee(xa, ya, xb, yb, montee)
+	var e: float = minf(1.0, (xb - xa) * 0.25)
+	if debut:
+		return atan2(chainette(xa + e, xa, ya, xb, yb, ap) - ya, e)
+	return atan2(yb - chainette(xb - e, xa, ya, xb, yb, ap), e)
+
+
+func _opt_cout_local(i0: int, i1: int, pts: Array, seuils: Array, bornes: Array) -> float:
+	# portées i0..i1 (portée k : de pts[k] à pts[k+1]) et appuis i0..i1+1 qui les bornent
+	var c: float = 0.0
+	var ouvert: bool = famille.begins_with("siege")
+	var dessous: float = H_CABLE_GARE
+	var np: int = pts.size()
+	for k in range(maxi(i0, 0), mini(i1, np - 2) + 1):
+		var a: Array = pts[k]
+		var b: Array = pts[k + 1]
+		var ap: float = _opt_portee(a[0], a[1], b[0], b[1], true)
+		var g: PackedFloat64Array = seuils[k]
+		var pire: float = 0.0
+		var haut: float = 0.0
+		for j in range(g.size() / 3):
+			var x: float = g[3 * j]
+			var y: float = chainette(x, a[0], a[1], b[0], b[1], ap)
+			pire = maxf(pire, g[3 * j + 1] - y)
+			haut = maxf(haut, y - dessous - g[3 * j + 2])
+		c += 1.0e4 * pire * pire
+		if ouvert and haut > 15.0:
+			c += 30.0 * (haut - 15.0) * (haut - 15.0)
+	for k in range(maxi(i0, 0), mini(i1 + 1, np - 1) + 1):
+		for montee in [true, false]:
+			var dv: float
+			if k == 0 or k == np - 1:
+				# sortie de gare : pente du câble au nez (la gare est horizontale)
+				var s: float = _opt_pente(pts[0][0], pts[0][1], pts[1][0], pts[1][1], montee, true) if k == 0 \
+						else _opt_pente(pts[np - 2][0], pts[np - 2][1], pts[np - 1][0], pts[np - 1][1], montee, false)
+				dv = maxf(absf(rad_to_deg(s)) - OPT_GARE_DEV, 0.0) * 3.0
+			else:
+				var s0: float = _opt_pente(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1], montee, false)
+				var s1: float = _opt_pente(pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], montee, true)
+				dv = rad_to_deg(s0 - s1)
+				# galets donnés par une fiche (pas recomposés) : l'angle reste dans ce qu'ils portent, 1,5° chacun
+				var pk: Dictionary = pylones[k - 1]
+				if not bool(pk.get("compo_estimee", false)):
+					var n_f: int = 0
+					for g in pk.get("montee" if montee else "descente", []):
+						n_f += int(g[0]) if g[0] != null else 2
+					var trop: float = absf(dv) - 1.5 * float(maxi(n_f, 1))
+					if trop > 0.0:
+						c += 20.0 * trop * trop
+			c += 0.5 * dv * dv
+	for k in range(maxi(i0, 1), mini(i1 + 1, np - 2) + 1):
+		c += 0.4 * (float(pts[k][1]) - float(bornes[k - 1].x))
+	return c
+
+
+func _optimiser_estimee() -> void:
+	if tricable() or vaetvient() or teleski() or pylones.is_empty() or _tetes.size() != pylones.size():
+		return
+	var n: int = pylones.size()
+	var pts: Array = _points_appui()
+	var seuils: Array = []
+	for k in range(pts.size() - 1):
+		var g: PackedFloat64Array = PackedFloat64Array()
+		var xa: float = float(pts[k][0])
+		var xb: float = float(pts[k + 1][0])
+		var m: int = maxi(int((xb - xa) / OPT_PAS), 2)
+		for j in range(1, m):
+			var x: float = lerpf(xa, xb, float(j) / float(m))
+			var sol: float = maxf(terrain(x), maxf(_sol_ligne(voie * 0.5 + decalage_axe(x), -x), _sol_ligne(-voie * 0.5 + decalage_axe(x), -x)))
+			g.append(x)
+			g.append(sol + _garde_exigee(x))
+			g.append(terrain(x))
+		seuils.append(g)
+	var bornes: Array = []
+	for i in range(n):
+		var t: float = terrain(float(pylones[i]["d"]))
+		bornes.append(Vector2(t + h_min_pylone(i), t + h_max_pylone(i)))
+	for pas in [4.0, 2.0, 1.0, 0.5]:
+		for it in range(20):
+			await _pause("têtes des pylônes")
+			var bouge: bool = false
+			for i in range(n):
+				var p: Dictionary = pylones[i]
+				if p.has("alt_cable") or bool(p.get("croisement", false)):
+					continue
+				var k: int = i + 1
+				var y0: float = float(pts[k][1])
+				var c0: float = _opt_cout_local(k - 1, k, pts, seuils, bornes)
+				var meilleur: float = c0
+				var y_m: float = y0
+				for sg in [1.0, -1.0]:
+					var y: float = clampf(y0 + sg * pas, bornes[i].x, bornes[i].y)
+					if absf(y - y0) < 0.01:
+						continue
+					pts[k][1] = y
+					var c1: float = _opt_cout_local(k - 1, k, pts, seuils, bornes)
+					if c1 < meilleur - 1e-3:
+						meilleur = c1
+						y_m = y
+				pts[k][1] = y_m
+				if y_m != y0:
+					_tetes[i] = y_m
+					bouge = true
+			if not bouge:
+				break
+
+
+## Galets par brin d'après l'angle que le câble y fait : support ≤ 1,3° par galet, compression ≤ 1,0° (lignes réelles :
+## 0,5 à 2,1° — note de calcul de ligne publiée, 0,009 à 0,037 rad par galet), 4 à 24 galets (deux trains de 12 sur les grands pylônes de crête), nombre pair ; le sens
+## (support, compression) suit la courbure (_galets_du_bon_cote). Une batterie mixte ou relevée n'est pas touchée.
+func _composer_estimee() -> void:
+	if tricable() or vaetvient() or teleski() or _tetes.size() != pylones.size():
+		return
+	for i in range(pylones.size()):
+		if not bool((pylones[i] as Dictionary).get("compo_estimee", false)):
+			continue
+		var q: Dictionary = (pylones[i] as Dictionary).duplicate(true)
+		for montee in [true, false]:
+			var cle: String = "montee" if montee else "descente"
+			var compo: Array = q.get(cle, [])
+			if compo.size() != 1 or not String(compo[0][1]) in ["S", "C"]:
+				continue
+			var dv: float = deviation_pylone(i, montee)
+			var nat: String = "S" if dv >= 0.0 else "C"
+			var n_g: int = int(ceil(absf(rad_to_deg(dv)) / (1.3 if nat == "S" else 1.0)))
+			n_g = clampi(n_g + (n_g % 2), 4, 24)
+			q[cle] = [[n_g, nat]]
+		pylones[i] = q
 
 
 func _equilibrer_galets() -> void:

@@ -1165,3 +1165,40 @@ func _process_corps(delta: float) -> void:
 					(vt[0] as Node3D).position = (vt[1] as Vector3) + Vector3(0.0, 0.0, float(vt[2]) * Rame.L_PORTE * 0.5 * float(e["portes"]))
 				for cs in v["seuils"]:
 					(cs as CollisionShape3D).disabled = float(e["portes"]) > 0.6
+
+
+# --- plan des pistes -------------------------------------------------------------------------------------------------
+
+## Voies pour le plan des pistes (CartePistes) : [tracé (x, z) du monde tous les ~20 m, nom de la ligne, tunnels
+## (tracé par morceaux souterrains)]. Retour d'utilisateur du 11/12/2026 : « il n'y a pas les trains sur la carte ».
+func traces_carte() -> Array:
+	var res: Array = []
+	if not pret:
+		return res
+	for l in lignes:
+		var pts: PackedVector3Array = l["P"]
+		var ouvr: PackedByteArray = l["ouvr"]
+		var trace: PackedVector2Array = PackedVector2Array()
+		var sous: PackedByteArray = PackedByteArray()
+		var pas_i: int = maxi(int(20.0 / PAS), 1)
+		for i in range(0, pts.size(), pas_i):
+			var w: Vector3 = to_global(pts[i])
+			trace.append(Vector2(w.x, w.z))
+			sous.append(1 if i < ouvr.size() and ouvr[i] == 1 else 0)
+		var w1: Vector3 = to_global(pts[pts.size() - 1])
+		trace.append(Vector2(w1.x, w1.z))
+		sous.append(0)
+		res.append([trace, String(l["nom"]), sous])
+	return res
+
+
+## Rames en ce moment, pour le plan : position (x, z) du monde de leur première voiture.
+func rames_carte() -> PackedVector2Array:
+	var res: PackedVector2Array = PackedVector2Array()
+	for r in rames:
+		var v: Array = r["voitures"]
+		if v.is_empty() or not is_instance_valid(v[0]["noeud"]):
+			continue
+		var p: Vector3 = (v[0]["noeud"] as Node3D).global_position
+		res.append(Vector2(p.x, p.z))
+	return res

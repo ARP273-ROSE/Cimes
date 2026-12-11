@@ -105,5 +105,12 @@
   "tph131_saulire": "#141417#ededf0#141417",
   "tph36_preyerand": "#e66114#404247#404247"
  },
- "sources": "Cime Caron : cabines neuves, une rouge et une grise d'après la presse locale — les deux sont dessinées rouges. Saulire : cabines noires de 2024 (reportages télévisés) ; Preyerand orange (reportage de remontees-mecaniques.net)."
+ "sources": "Cime Caron : cabines neuves, une rouge et une grise d'après la presse locale — les deux sont dessinées rouges. Saulire : cabines noires de 2024 (reportages télévisés) ; Preyerand orange (reportage de remontees-mecaniques.net). ; téléphérique de la Cime Caron : un seul pylône, au milieu de la ligne (retour d'utilisateur du 11/12/2026) — le nœud noté pylône sur la carte à 22 m de la gare amont est la structure de la gare, retiré",
+ "lignes": {
+  "tph150_cime_caron": {
+   "pylones_retirer": [
+    1846
+   ]
+  }
+ }
 }

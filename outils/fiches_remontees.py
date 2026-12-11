@@ -14,6 +14,7 @@ jamais un texte ni une image de la source.
 import argparse
 import html
 import json
+import math
 import re
 import sys
 import unicodedata
@@ -290,6 +291,38 @@ def hauteur_profil(profil, d):
     return profil[-1][1]
 
 
+def completer_pylones(profil, ds, manquants: int, hauteur: float = 10.0, garde: float = 6.5, h_gare: float = 4.0,
+                      ecart: float = 40.0, besoin: float = 0.5):
+    """Pylônes relevés (abscisses `ds`) moins nombreux que ceux de la fiche : chacun des `manquants` est posé dans la
+    portée où un câble tendu en ligne droite (têtes à `hauteur` m, câble à `h_gare` m en gare, garde réduite à
+    l'approche des gares comme dans le jeu) passe le plus sous la garde, au point le plus bas, à `ecart` m au moins de
+    ses appuis — et seulement si la ligne en manque d'au moins `besoin` m : sinon rien n'est inventé (une fiche peut
+    compter un pylône de gare, ou être celle d'un autre appareil). ESTIMÉ."""
+    longueur = profil[-1][0]
+    ds = sorted(float(d) for d in ds)
+
+    def garde_en(x):
+        u = min(max(min(x, longueur - x) / 40.0, 0.0), 1.0)
+        return (h_gare - 0.5) + (garde - h_gare + 0.5) * u * u * (3.0 - 2.0 * u)
+
+    for _ in range(manquants):
+        pts = ([(0.0, hauteur_profil(profil, 0.0) + h_gare)] + [(d, hauteur_profil(profil, d) + hauteur) for d in ds]
+               + [(longueur, hauteur_profil(profil, longueur) + h_gare)])
+        meilleur, lieu = besoin, None
+        for k in range(len(pts) - 1):
+            (xa, ya), (xb, yb) = pts[k], pts[k + 1]
+            x = xa + ecart
+            while x <= xb - ecart:
+                manque = hauteur_profil(profil, x) + garde_en(x) - (ya + (yb - ya) * (x - xa) / (xb - xa))
+                if manque > meilleur:
+                    meilleur, lieu = manque, x
+                x += 2.0
+        if lieu is None:
+            break
+        ds = sorted(ds + [round(lieu, 2)])
+    return ds
+
+
 def placer_pylones(profil, natures, marge: float = 18.0, pas: float = 10.0):
     """Abscisses de `len(natures)` pylônes le long du profil [[d, h], …], de l'aval vers l'amont, quand leurs
     positions ne sont pas relevées. Règle : portées régulières, corrigées par le terrain — un pylône support va
@@ -446,6 +479,17 @@ def poser(fiches_json, releve, domaines):
             mode = "posés par la règle (%d, d'après la fiche)" % len(ds)
             if "position des pylônes" not in estime:
                 estime.append("position des pylônes")
+        elif nombre_fiche and len(releves) < nombre_fiche <= len(releves) + 3 and ligne.get("profil") \
+                and not str(ligne.get("famille", "")).startswith(("telepherique", "teleski")):
+            # quelques pylônes oubliés par la carte (retour d'utilisateur du 11/12/2026 : le dernier pylône de Rosaël,
+            # 21 à la fiche et 20 sur la carte, était un géant qui remettait le câble à plat bien avant la gare)
+            ds = completer_pylones(ligne["profil"], [q["d"] for q in releves], min(nombre_fiche - len(releves), 2))
+            anciens = {round(float(q["d"]), 2) for q in releves}
+            ajoutes = [d for d in ds if round(d, 2) not in anciens]
+            releves = sorted(releves + [{"d": d, "montee": [[8, "S"]], "descente": [[6, "S"]]} for d in ajoutes],
+                             key=lambda q: float(q["d"]))
+            ligne["pylones_ajoutes"] = ajoutes
+            mode = "relevés (%d) + %d posés là où la ligne en manque (fiche : %d)" % (len(anciens), len(ajoutes), nombre_fiche)
         elif nombre_fiche and len(releves) != nombre_fiche:
             mode = "relevés (%d) ≠ fiche (%d) : relevés gardés" % (len(releves), nombre_fiche)
         if detail and len(detail) == len(releves):
