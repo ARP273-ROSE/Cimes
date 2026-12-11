@@ -164,3 +164,19 @@ def test_boite_de_mise_a_jour_survit_au_clic(app, fenetre):
         app.processEvents()
         time.sleep(0.01)
     assert fenetre._boite_maj is None
+
+
+def test_decor_perime_mis_a_jour_tout_seul(app, fenetre, monkeypatch):
+    # (retour d'utilisateur du 11/12/2026 : la mise à jour automatique doit tout mettre à jour, décors compris)
+    from cimes_lanceur import packs
+    poses = []
+    monkeypatch.setattr(packs, "perimes", lambda donnees, cat: [i for i in cat if i not in poses])
+    monkeypatch.setattr(packs, "installer", lambda d, ident, entree, progres, arret: poses.append(ident))
+    fenetre._recevoir_catalogue({"alpha": {"taille": 10}, "beta": {"taille": 20}})
+    _attendre(app, lambda: poses == ["alpha", "beta"] and not fenetre._decor)
+    # jamais pendant une partie
+    fenetre._moteur = object()
+    fenetre._recevoir_catalogue({"gamma": {"taille": 5}})
+    app.processEvents()
+    assert poses == ["alpha", "beta"] and not fenetre._decor
+    fenetre._moteur = None

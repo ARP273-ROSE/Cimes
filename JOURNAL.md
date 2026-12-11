@@ -1,5 +1,14 @@
 # Journal de Cimes
 
+## 0.2.11 — la mise à jour automatique met tout à jour (11/12/2026)
+
+- **Stations** : au démarrage, le lanceur compare chaque station à celle publiée et télécharge celle qui a changé (ou
+  qui manque). Jusqu'ici la mise à jour automatique ne les transportait pas : un paquet corrigé (Chamonix, 0.2.10)
+  n'arrivait qu'avec l'installeur complet. Une station n'est posée que si sa taille et son empreinte sont celles
+  annoncées, puis sa signature est vérifiée comme toujours.
+- **Décors haute définition** : un décor installé puis remis en ligne est mis à jour tout seul, un à la fois, jamais
+  pendant une partie (interrompu si on lance une station, il reprend après).
+
 ## 0.2.10 — Tignes comme les autres stations, QUITTER, Lognan (10/12/2026)
 
 - **Tignes – Val d'Isère** (programme PC) : plein écran, écran de chargement de Cimes, plus d'aide ni de choix de rame :

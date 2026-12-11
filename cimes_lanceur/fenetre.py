@@ -464,10 +464,20 @@ class Fenetre(QtWidgets.QMainWindow):
     def _recevoir_catalogue(self, catalogue: dict):
         self._catalogue = catalogue or {}
         self._afficher_decor()
-        perimes = packs.perimes(self.donnees, self._catalogue)
+        self._maj_decors_auto()
+
+    def _maj_decors_auto(self):
+        """Décor déjà posé et remis en ligne : mis à jour sans qu'on le demande (retour d'utilisateur du 11/12/2026 :
+        « il faut que la mise à jour auto mette tout à jour »), un à la fois, jamais pendant une partie. Un décor qui a
+        échoué n'est pas retenté avant le prochain démarrage."""
+        if self._moteur is not None or self._decor or getattr(self, "_fermee", False):
+            return
+        echecs = getattr(self, "_decor_echecs", set())
+        perimes = [i for i in packs.perimes(self.donnees, self._catalogue) if i not in echecs]
         if perimes:
             noms = {s.identifiant: s.nom_affiche(langue()) for s in self.stations.values() if s.ok}
-            self.statusBar().showMessage(tr("decor.perimes", noms=", ".join(noms.get(i, i) for i in perimes)), 20000)
+            self.statusBar().showMessage(tr("decor.maj_auto", noms=noms.get(perimes[0], perimes[0])), 20000)
+            self._demarrer_decor(perimes[0], self._catalogue[perimes[0]], auto=True)
 
     def _afficher_decor(self):
         """État du décor haute définition de la station choisie : absent, proposé, en cours, installé."""
@@ -518,6 +528,7 @@ class Fenetre(QtWidgets.QMainWindow):
         ident = s.identifiant
         if self._decor.get("station") == ident:
             self._decor["arret"] = True                       # annuler : le fichier partiel reste pour la reprise
+            self._decor_echecs = getattr(self, "_decor_echecs", set()) | {ident}   # (pas relancé tout seul aussitôt)
             return
         entree = self._catalogue.get(ident)
         perime = entree is not None and not packs.a_jour(self.donnees, ident, entree)
@@ -530,7 +541,11 @@ class Fenetre(QtWidgets.QMainWindow):
             return
         if entree is None or self._decor:
             return
-        etat = {"station": ident, "fait": 0, "total": entree["taille"], "phase": "telechargement", "arret": False}
+        self._demarrer_decor(ident, entree)
+
+    def _demarrer_decor(self, ident: str, entree: dict, auto: bool = False):
+        etat = {"station": ident, "fait": 0, "total": entree["taille"], "phase": "telechargement", "arret": False,
+                "auto": auto}
         self._decor = etat
 
         def progres(fait, total, phase):
@@ -555,18 +570,32 @@ class Fenetre(QtWidgets.QMainWindow):
         self._afficher_decor()
 
     def _decor_termine(self, ident: str, code: str):
+        auto = bool(self._decor.get("auto"))
         self._minuteur_decor.stop()
         self._decor = {}
         self._afficher_decor()
         if code and code != "arret":
-            QtWidgets.QMessageBox.warning(self, tr("app.nom"), tr("decor.erreur." + code))
+            if auto:
+                self._decor_echecs = getattr(self, "_decor_echecs", set()) | {ident}
+                self.statusBar().showMessage(tr("decor.erreur." + code), 20000)
+            else:
+                QtWidgets.QMessageBox.warning(self, tr("app.nom"), tr("decor.erreur." + code))
         elif not code:
             self.statusBar().showMessage(tr("decor.pret"), 8000)
+        if code != "arret" or auto:
+            QtCore.QTimer.singleShot(0, self._maj_decors_auto)
 
     def lancer(self):
         s = self.station_choisie()
         if s is None or not s.ok or self._moteur is not None:
             return
+        if self._decor:
+            # (un décor qu'on pose pendant que le moteur le lit : fichiers verrouillés sous Windows, décor à moitié neuf)
+            if self._decor.get("phase", "telechargement") != "telechargement":
+                self.statusBar().showMessage(tr("decor.pose_en_cours"), 8000)
+                return
+            if self._decor.get("auto"):
+                self._decor["arret"] = True          # (le fichier partiel reste : reprise après la partie)
         commande = coeur.commande_moteur(s.chemin, langue(), developpement=self.developpement and not s.signe,
                                          packs=packs.racine_packs(self.donnees))
         if commande is None:
@@ -593,6 +622,7 @@ class Fenetre(QtWidgets.QMainWindow):
     def _moteur_fini(self, code: int, etat):
         normal = etat == QtCore.QProcess.ExitStatus.NormalExit and code == 0
         self._moteur = None
+        QtCore.QTimer.singleShot(1500, self._maj_decors_auto)
         if etat == QtCore.QProcess.ExitStatus.NormalExit and code == CODE_STATION_SANS_3D:
             # refus voulu du moteur, pas un plantage : on l'explique, sans rapport d'incident
             self.statusBar().showMessage(tr("etat.moteur_fini"), 10000)
