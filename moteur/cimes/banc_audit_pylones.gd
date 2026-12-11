@@ -52,6 +52,11 @@ func _auditer(lg: Node) -> void:
 	var bornes: Vector2 = LigneRemontee.bornes_hauteur(fam)
 	var L: float = lg.longueur_h()
 	print("LIGNE %s (%s) L=%.0f m, %d pylônes, temps de construction %.1f s" % [lg.name, fam, L, py.size(), (Time.get_ticks_msec() - _debut) / 1000.0])
+	if "--bouts" in OS.get_cmdline_user_args():
+		# (--bouts : câble chargé et sol sous les deux brins sur les 60 premiers et derniers mètres)
+		for t in [0.0, 10.0, 20.0, 30.0, 40.0, 60.0]:
+			for x in [t, L - t]:
+				print("  bout d=%6.0f câble %8.2f sol %8.2f terrain %8.2f" % [x, lg._y_chainette(x, true), _sol(lg, x), lg.terrain(x)])
 	if lg.teleski() or lg.tricable() or lg.vaetvient():
 		for i in range(py.size()):
 			var d0: float = float(py[i]["d"])
@@ -98,20 +103,22 @@ func _auditer(lg: Node) -> void:
 		# garde et survol de la portée qui suit
 		var d1: float = float(py[i + 1]["d"]) if i + 1 < py.size() else L
 		var garde: float = INF
+		var x_garde: float = 0.0
 		var survol: float = 0.0
 		var au_dessus: float = 0.0            # longueur continue au-dessus du survol courant (15 m, siège)
 		var long_max: float = 0.0
 		var x: float = d
 		while x < d1:
 			var y: float = lg._y_chainette(x, true) - dessous
-			if minf(x, L - x) > 30.0:
-				garde = minf(garde, y - _sol(lg, x))
+			if minf(x, L - x) > 30.0 and y - _sol(lg, x) < garde:
+				garde = y - _sol(lg, x)
+				x_garde = x
 			survol = maxf(survol, y - lg.terrain(x))
 			au_dessus = au_dessus + 2.0 if y - lg.terrain(x) > survol_max else 0.0
 			long_max = maxf(long_max, au_dessus)
 			x += 2.0
 		if garde < 2.0:
-			notes.append("! garde %.1f m" % garde)
+			notes.append("! garde %.1f m à d=%.0f" % [garde, x_garde])
 		# EN 12929-1 § 8.3 : siège à 15 m au plus, 25 m sur une courte dépression (100 m au plus d'un tenant)
 		if ouvert and (survol > 25.0 or long_max > 100.0):
 			notes.append("! survol %.0f m (%.0f m au-dessus de 15 m)" % [survol, long_max])

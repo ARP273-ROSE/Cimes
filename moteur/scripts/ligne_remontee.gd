@@ -515,14 +515,16 @@ func _construire_corps() -> void:
 	# creux au calcul des têtes et saillant une fois les nez posés — P2 du TCD de la Daille, +1°)
 	_compressions_appuyees()
 	_imposer_tetes()
-	if balanciers_estimes:
+	if balanciers_estimes and not pulsee():
 		await _optimiser_estimee()
 		_composer_estimee()
 	await _equilibrer_galets()
 	_galets_du_bon_cote()
-	if balanciers_estimes:
+	if balanciers_estimes and not pulsee() and _hauteurs_calculees():
 		# (les retouches d'angle déplacent les têtes de quelques mètres : la garde sous les skis repasse en dernier)
 		_garde_au_sol(true)
+		_composer_estimee()
+	elif balanciers_estimes and not pulsee():
 		_composer_estimee()
 	if teleski() or tricable():
 		await _construire_boucle(true)       # (magasin, départ, quais du 3S se posent dessus)
@@ -1557,11 +1559,20 @@ func _garde_exigee(d: float) -> float:
 	# moins du sol (EN 12929-1 § 7.3 : 2,5 m entre véhicule et obstacle hors piste, d'après une note de calcul de ligne
 	# publiée) ; avec les 5 m de câble seuls, les skis d'un 6 places passaient à 1 m du rocher (retour d'utilisateur du
 	# 11/12/2026 : « P13 de Rosaël, les skis passent à 20 cm du rocher »)
-	var g: float = maxf(GARDE, H_CABLE_GARE + GARDE_SKIS) if balanciers_estimes else GARDE
+	var g: float = maxf(GARDE, H_CABLE_GARE + GARDE_SKIS) if _garde_skis else GARDE
 	return lerpf(H_CABLE_GARE - 0.5, g, pres_gare)
 
 
 const GARDE_SKIS: float = 2.5
+var _garde_skis_lu: int = -1
+
+
+## (lignes aux hauteurs calculées seulement : celles qu'une source ou un complément donne restent telles quelles)
+var _garde_skis: bool:
+	get:
+		if _garde_skis_lu < 0:
+			_garde_skis_lu = 1 if balanciers_estimes and not pulsee() and _hauteurs_calculees() else 0
+		return _garde_skis_lu == 1
 
 
 ## Les têtes relevées pour la garde dépassaient la réalité (jusqu'à +14 m en
@@ -2053,8 +2064,16 @@ func _opt_cout_local(i0: int, i1: int, pts: Array, seuils: Array, bornes: Array)
 	return c
 
 
+func _hauteurs_calculees() -> bool:
+	for p in pylones:
+		if bool((p as Dictionary).get("h_calcul", false)):
+			return true
+	return false
+
+
 func _optimiser_estimee() -> void:
-	if tricable() or vaetvient() or teleski() or pylones.is_empty() or _tetes.size() != pylones.size():
+	if tricable() or vaetvient() or teleski() or pylones.is_empty() or _tetes.size() != pylones.size() \
+			or not _hauteurs_calculees():
 		return
 	var n: int = pylones.size()
 	var pts: Array = _points_appui()
@@ -2081,7 +2100,8 @@ func _optimiser_estimee() -> void:
 			var bouge: bool = false
 			for i in range(n):
 				var p: Dictionary = pylones[i]
-				if p.has("alt_cable") or bool(p.get("croisement", false)):
+				# (seulement les hauteurs inconnues : une hauteur donnée par une source ou un complément reste)
+				if not bool(p.get("h_calcul", false)) or p.has("alt_cable") or bool(p.get("croisement", false)):
 					continue
 				var k: int = i + 1
 				var y0: float = float(pts[k][1])
@@ -2662,6 +2682,14 @@ func _y_cable_brut(d: float, montee: bool = true) -> float:
 	if h > 0.0 and L - d < 2.0 * h:
 		var t: float = maxf(L - d, 0.0)
 		return terrain(L) + H_CABLE_GARE + _pente_nez(false, montee) * t * t / (4.0 * h)
+	if vaetvient() and (d > L or d < 0.0):
+		# gare en porte-à-faux (réglage « arrivee_pente ») : le câble y garde la pente de son arrivée jusqu'au quai
+		var ap: String = String(reglage("arrivee_pente", ""))
+		if (d > L and ap in ["amont", "les_deux"]) or (d < 0.0 and ap in ["aval", "les_deux"]):
+			var xe: float = L if d > L else 0.0
+			var e: float = 0.5 if d > L else -0.5
+			var ye: float = _y_chainette(xe, montee)
+			return ye + (ye - _y_chainette(xe - e, montee)) / e * (d - xe)
 	if vaetvient():
 		for p in pylones:
 			var a_p: float = float(p["d"])
@@ -7121,11 +7149,17 @@ func _porteur_pulse(parent: Node3D) -> void:
 static func chariot_pulse(v: VehiculeRemontee) -> void:
 	# (pince débrayable : sans objet ici ; sa tige de guidage n'est pas construite, sans_tige)
 	var pd: Node3D = v.get_node_or_null("Pince") as Node3D
-	if pd != null:
-		pd.visible = false
 	var ch: Node3D = Node3D.new()
 	ch.name = "ChariotPulse"
-	v.add_child(ch)
+	# (dans le nœud de la pince, qui suit la pente du câble — inclinaison() : retour d'utilisateur du 11/12/2026,
+	# « tes galets de cabine ne collent pas au câble porteur mais restent horizontaux ») ; ses pièces débrayables cachées
+	if pd != null:
+		for c in pd.get_children():
+			if c is Node3D:
+				(c as Node3D).visible = false
+		pd.add_child(ch)
+	else:
+		v.add_child(ch)
 	# deux galets noirs bien visibles au-dessus du porteur, l'un derrière l'autre (photos : Ø ≈ 0,3 m, ESTIMÉ)
 	var rg: float = 0.15
 	var yg: float = DY_PORTEUR_PULSE + R_PORTEUR_PULSE + rg
@@ -8583,8 +8617,10 @@ func charges_ponctuelles_actives() -> bool:
 ## un point fixe au passage des véhicules (corde contre parabole, P·e/8H) est de 3 à 20 cm — physique, et non un
 ## défaut. Monocâbles seulement : le 3S et les téléphériques ont leurs propres charges ponctuelles (cabine par
 ## cabine), les téléskis gardent le poids réparti.
+## (pulsée : ni flèche locale ni onde d'arrêt — portées de 2 à 3 km, les trains de cabines s'arrêtent à chaque cycle ;
+## retour d'utilisateur du 11/12/2026 au Panoramic : « ton câble tracteur bouge dans tous les sens »)
 func zone_locale() -> bool:
-	return not (tricable() or vaetvient() or teleski())
+	return not (tricable() or vaetvient() or teleski() or pulsee())
 
 
 var _w_ref: Array = [0.0, 0.0]         # charge de référence des véhicules / H (1/m), géométrie précalculée
@@ -9255,7 +9291,7 @@ var _onde_amp: float = 0.0
 
 
 func _exciter_onde(a: float) -> void:
-	if tricable() or vaetvient():
+	if tricable() or vaetvient() or pulsee():
 		return
 	_onde_a0 = clampf(a, 0.0, 1.3)
 	_onde_t = 0.0

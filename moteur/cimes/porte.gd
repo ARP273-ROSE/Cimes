@@ -405,6 +405,22 @@ static func _paliers(brut: PackedByteArray) -> Array:
 	return sortie
 
 
+## Couloirs sous le câble (moteur/gares.json : « couloirs_cable ») au format de la table COULOIRS_CABLE : [clé, aval ?,
+## longueur, pente, profondeur] ; une entrée hors bornes est ignorée.
+static func _couloirs_cable(brut: PackedByteArray) -> Array:
+	var sortie: Array = []
+	if brut.is_empty() or brut.size() > 65536:
+		return sortie
+	var j: Variant = JSON.parse_string(brut.get_string_from_utf8())
+	if not (j is Dictionary and (j as Dictionary).get("couloirs_cable") is Array):
+		return sortie
+	for c in j["couloirs_cable"]:
+		if c is Array and (c as Array).size() == 5 and c[0] is String and c[1] is bool and _nombre_dans(c[2], 5.0, 200.0) \
+				and _nombre_dans(c[3], -2.0, 2.0) and _nombre_dans(c[4], 0.0, 30.0):
+			sortie.append([c[0], c[1], float(c[2]), float(c[3]), float(c[4])])
+	return sortie
+
+
 ## Gares accrochées au versant (moteur/gares.json, outils/completer_station.py) : « clé:aval » ou « clé:amont ».
 static func _gares_accrochees(brut: PackedByteArray) -> Array:
 	var out: Array = []
@@ -443,6 +459,10 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			e["cavaliers"] = v["cavaliers"]
 		if (v as Dictionary).get("gare_batie") is String and String(v["gare_batie"]) in ["amont", "aval", "les_deux"]:
 			e["gare_batie"] = String(v["gare_batie"])
+		# téléphérique qui entre en gare à la pente de son câble, sans sabot cintré ni quai à plat (gare en porte-à-faux
+		# au-dessus du vide : Aiguille du Midi, retour d'utilisateur du 11/12/2026)
+		if (v as Dictionary).get("arrivee_pente") is String and String(v["arrivee_pente"]) in ["amont", "aval", "les_deux"]:
+			e["arrivee_pente"] = String(v["arrivee_pente"])
 		# marche pulsée (trains de cabines à pince fixe, arrêts en gare) : {"groupe", "trains", "ecart", "arret", "lent", "acc" (m/s²)}
 		var pu: Variant = (v as Dictionary).get("pulse")
 		if pu is Dictionary:
@@ -611,12 +631,13 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			# partout, il croyait les hauteurs connues et sautait ce calcul : pylône nain au-dessus d'un rocher, pylône
 			# géant avant l'arrivée (retour d'utilisateur du 11/12/2026, télésièges des 3 Vallées)
 			for k in range(pylones.size()):
-				if bool((t["pylones"] as Array)[k].get("h_estimee", false)):
+				if bool((t["pylones"] as Array)[k].get("h_estimee", false)) and not pulsee:
 					(pylones[k] as Dictionary).erase("h")
+					(pylones[k] as Dictionary)["h_calcul"] = true
 				# balanciers par défaut de l'importation (pas de fiche pylône par pylône) : le moteur les compose
 				# d'après l'angle du câble (LigneRemontee._composer_estimee) ; ceux d'une fiche restent tels quels
 				var pk: Dictionary = pylones[k]
-				if str(pk.get("montee", [])) == str([[8, "S"]]) and str(pk.get("descente", [])) == str([[6, "S"]]):
+				if not pulsee and str(pk.get("montee", [])) == str([[8, "S"]]) and str(pk.get("descente", [])) == str([[6, "S"]]):
 					pk["compo_estimee"] = true
 		lignes.append({"cle": f["cle"], "nom": f["nom"], "type": f["type"], "constructeur": f["constructeur"],
 			"annee": f["annee"], "station": f["secteur"], "quartier": t["quartier"], "vitesse": f["vitesse"],
@@ -656,6 +677,9 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	var paliers: Array = _paliers(ouverte.donnees_moteur("gares.json"))
 	if not paliers.is_empty():
 		tables["PALIERS"] = paliers
+	var couloirs: Array = _couloirs_cable(ouverte.donnees_moteur("gares.json"))
+	if not couloirs.is_empty():
+		tables["COULOIRS_CABLE"] = couloirs
 	var teintes: Dictionary = _livrees(ouverte.donnees_moteur("livrees.json"))
 	if not teintes.is_empty():
 		tables["TEINTES_CABINES"] = teintes

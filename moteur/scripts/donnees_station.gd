@@ -33,6 +33,7 @@ const SCHEMAS: Dictionary = {
 	"TEINTES_CABINES": ["d", "s", "s"],
 	"REPLATS": ["l", ["t", ["l", ["t", "s", "b", "f"]], "f", "f", "f"]],
 	"PALIERS": ["l", ["t", ["l", ["t", "s", "b", "f", "b"]], "f", "f", "f"]],
+	"COULOIRS_CABLE": ["l", ["t", "s", "b", "f", "f", "f"]],
 	"ARASEMENTS": ["l", ["t", "s", "f", "f", "f", "f"]],
 	"PLAFONDS_25": ["l", ["t", "s", "f", "f", "f", "f"]],
 	# lieu : origine du repère du jeu (latitude, longitude), point et altitude du bulletin météo
@@ -49,7 +50,7 @@ const SCHEMAS: Dictionary = {
 	"FILS_NEIGE": ["l", ["t", "s", ["t", "f", "f"], ["t", "f", "f"]]],
 	"TAPIS": ["l", ["t", "s", ["t", "f", "f"], ["t", "f", "f"]]],
 	# réglages par appareil (LigneRemontee.reglage) : tous facultatifs, le moteur a la valeur de la famille
-	"REGLAGES": ["d", "s", ["rf", {"gare_aval_funiculaire": "b", "tension_h": "f", "diametre_porteur": "f", "porteurs": "i", "cavaliers": "b", "chariot": "s", "pylones": "s", "gare_batie": "s", "pylones_batis": ["l", "i"], "pulse": ["rf", {"groupe": "i", "trains": "i", "ecart": "f", "arret": "f", "lent": "f", "acc": "f"}], "fut_pylone": ["l", "f"], "motrice_amont": "b", "voie_porteurs": "f",
+	"REGLAGES": ["d", "s", ["rf", {"gare_aval_funiculaire": "b", "tension_h": "f", "diametre_porteur": "f", "porteurs": "i", "cavaliers": "b", "chariot": "s", "pylones": "s", "gare_batie": "s", "arrivee_pente": "s", "pylones_batis": ["l", "i"], "pulse": ["rf", {"groupe": "i", "trains": "i", "ecart": "f", "arret": "f", "lent": "f", "acc": "f"}], "fut_pylone": ["l", "f"], "motrice_amont": "b", "voie_porteurs": "f",
 		"pas_galets": "f", "ea_tracteur": "f", "zeta_tracteur": "f", "places": "i",
 		"piques": ["d", "s", ["l", ["t", "s", "s"]]], "k_tracteur": "f", "a_tracteur": "f", "r_tracteur": "f",
 		"rouleaux_tracteur": ["l", ["t", "f", "f"]],

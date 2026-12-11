@@ -1666,6 +1666,7 @@ func _creuser_gares_corps() -> void:
 				_creuser_gare(bout[1], bout[2], demi, lg, SORTIE_FOSSE if _telecabine(String(D["famille"])) else 0.0)
 	_araser_cretes()
 	_poser_replats()
+	_creuser_couloirs_cable()
 
 
 ## Replats communs à plusieurs gares (remarque d'utilisateur, iPad du 08/11/2026 : « le socle de la gare amont du 3S
@@ -2332,6 +2333,44 @@ func _creuser_gare(o: Vector2, u: Vector2, demi: float, long_g: float, fosse_sor
 				var dxs: float = maxf(maxf(absf(xv) - demi - 1.0, 0.0) - m_c, 0.0)
 				_h[k] = minf(_h[k], y - 0.3 - fosse_sortie + maxf(devant - SORTIE_PLAT, 0.0) * SORTIE_PENTE + dxs * DEBLAI_TALUS) \
 					if absf(xv) < demi + 1.0 + m_c + 8.0 else _h[k]
+
+
+## Couloirs sous le câble (table COULOIRS_CABLE, vide sauf mention : [clé, aval ?, longueur, pente, profondeur]) : à la
+## sortie d'une gare perchée, la maille de 25 m remplit le vide que le câble franchit (retour d'utilisateur du
+## 11/12/2026 : « le Panoramic passe sous terre », à l'Aiguille du Midi et à la Pointe Helbronner). Le sol y est
+## abaissé sous la droite du câble — sol de la gare moins la profondeur, plus la pente fois la distance — sur la
+## largeur de la voie et un talus raide.
+func _creuser_couloirs_cable() -> void:
+	for c in DonneesStation.table("COULOIRS_CABLE"):
+		for D in RemonteesDonnees.LIGNES:
+			if String(D["cle"]) != String(c[0]):
+				continue
+			var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))
+			var b: Vector2 = RemonteesDomaine.monde(float(D["amont"][0]), float(D["amont"][1]))
+			var aval: bool = bool(c[1])
+			var o: Vector2 = a if aval else b
+			var u: Vector2 = ((b - a) if aval else (a - b)).normalized()
+			var lat: Vector2 = Vector2(-u.y, u.x)
+			var longueur: float = float(c[2])
+			var demi: float = float(D["voie"]) * 0.5 + 3.0
+			var y0: float = _hauteur_tri(o.x, o.y) - float(c[4])
+			var n: int = ReliefDonnees.NX
+			var r: float = longueur + demi + maxf(_dx, _dz) * _pas * 2.0
+			var j0: int = clampi(int((minf(o.x, o.x + u.x * longueur) - r * 0.5 - ReliefDonnees.X_OUEST) / _dx), 0, n - 1)
+			var j1: int = clampi(int((maxf(o.x, o.x + u.x * longueur) + r * 0.5 - ReliefDonnees.X_OUEST) / _dx) + 1, 0, n - 1)
+			var i0: int = clampi(int((minf(o.y, o.y + u.y * longueur) - r * 0.5 - ReliefDonnees.Z_NORD) / _dz), 0, ReliefDonnees.NZ - 1)
+			var i1: int = clampi(int((maxf(o.y, o.y + u.y * longueur) + r * 0.5 - ReliefDonnees.Z_NORD) / _dz) + 1, 0, ReliefDonnees.NZ - 1)
+			for i in range(i0, i1 + 1):
+				for j in range(j0, j1 + 1):
+					var v: Vector2 = Vector2(ReliefDonnees.X_OUEST + j * _dx, ReliefDonnees.Z_NORD + i * _dz) - o
+					var t: float = v.dot(u)
+					if t < 0.0 or t > longueur:
+						continue
+					# (toute la maille qui touche la voie, comme au déblai des gares : l'interpolation relevait le fond)
+					var dx: float = maxf(absf(v.dot(lat)) - demi - maxf(_dx, _dz) * _pas, 0.0)
+					var k: int = i * n + j
+					_h[k] = minf(_h[k], y0 + float(c[3]) * t + dx * DEBLAI_TALUS * 2.0)
+			break
 
 
 ## Distance d'un point à un polygone (0 dedans).

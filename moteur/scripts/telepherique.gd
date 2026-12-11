@@ -169,6 +169,12 @@ func _preparer_nez() -> void:
 	var p_a: float = (_y_chainette(0.5, true) - _y_chainette(0.0, true)) / 0.5
 	var p_b: float = (_y_chainette(L, true) - _y_chainette(L - 0.5, true)) / 0.5
 	_h_nez = [absf(p_a) * R_SABOT_GARE * 0.5, absf(p_b) * R_SABOT_GARE * 0.5]
+	# (gare en porte-à-faux : la cabine y entre à la pente du câble, pas de sabot — _y_cable_brut prolonge la pente)
+	var ap: String = String(reglage("arrivee_pente", ""))
+	if ap in ["aval", "les_deux"]:
+		_h_nez[0] = 0.0
+	if ap in ["amont", "les_deux"]:
+		_h_nez[1] = 0.0
 
 
 func regime() -> float:

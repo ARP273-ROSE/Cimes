@@ -142,6 +142,18 @@ def completer(releve: Path, complements: dict) -> dict:
                 raise SystemExit(f"paliers : {pl!r} n'est pas [[[clé, aval?, arrière, devant?], …], altitude, marge, raccord]")
         gares["paliers"] = paliers
         bilan["paliers"] = len(paliers)
+    # couloirs sous le câble, à la sortie d'une gare où le relief de la station (maille de 25 m) remplit un vide réel :
+    # [[clé, aval?, longueur m, pente du câble (m/m, + en s'éloignant de la gare), profondeur sous la gare m], …]
+    couloirs = complements.get("couloirs_cable")
+    if isinstance(couloirs, list) and couloirs:
+        for c in couloirs:
+            ok = isinstance(c, list) and len(c) == 5 and isinstance(c[0], str) and (releve / f"{c[0]}.json").is_file() \
+                and isinstance(c[1], bool) and all(isinstance(v, (int, float)) for v in c[2:]) \
+                and 5.0 <= c[2] <= 200.0 and -2.0 <= c[3] <= 2.0 and 0.0 <= c[4] <= 30.0
+            if not ok:
+                raise SystemExit(f"couloirs_cable : {c!r} n'est pas [clé, aval?, longueur 5-200, pente ±2, profondeur 0-30]")
+        gares["couloirs_cable"] = couloirs
+        bilan["couloirs_cable"] = len(couloirs)
     if gares:
         sortie_a.write_text(json.dumps(gares, ensure_ascii=False), encoding="utf-8")
     else:

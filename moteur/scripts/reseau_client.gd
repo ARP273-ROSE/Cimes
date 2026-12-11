@@ -251,7 +251,9 @@ func _poll_liste(delta: float) -> void:
 			if d is Dictionary and String((d as Dictionary).get("t", "")) == "liste" and (d as Dictionary).get("d") is Array:
 				salons_ouverts = []
 				for e in (d as Dictionary)["d"]:
-					if e is Dictionary and String(e.get("code", "")).length() == 8 and String(e.get("station", "")) == station_jeu:
+					if e is Dictionary and String(e.get("code", "")).length() == 8 \
+							and (not e.has("station") or String(e["station"]) == station_jeu):
+						# (relais d'avant les stations : il ne dit rien, le salon reste proposé)
 						salons_ouverts.append({"code": String(e["code"]), "hote": String(e.get("hote", "?")).substr(0, 16),
 							"n": int(e.get("n", 1))})
 				liste_recue.emit(salons_ouverts)
