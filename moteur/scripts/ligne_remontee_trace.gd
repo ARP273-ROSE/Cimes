@@ -270,9 +270,16 @@ func _calculer_tetes() -> void:
 	# géométrie calculée une fois pour toutes (outils/precalcul_geometrie.gd :
 	# capacité des galets, garde au sol, mesures GPS, réglés ensemble) : le
 	# jeu la reprend telle quelle (demande d'un utilisateur, 28/10/2026)
-	if not ignorer_precalcul and _precalcul_complet():
+	# (hauteurs données pour une partie des pylônes seulement — registre ou fiche incomplets — : elles sont tenues comme
+	# celles d'une ligne entièrement connue, les autres sont calculées entre elles ; avant, une seule hauteur manquante
+	# les faisait toutes ignorer et la ligne repartait de 9 m avec ses galets par défaut : Mossettes, 10 à 14 m au
+	# registre, montait à 25 m sur ses sept derniers pylônes, siège à 21-29 m du sol — audit du 12/12/2026)
+	var mixte: bool = _hauteurs_mixtes()
+	if not ignorer_precalcul and (mixte or _precalcul_complet()):
 		for p in pylones:
-			_tetes.append(terrain(float(p["d"])) + float(p["h"]))
+			_tetes.append(terrain(float(p["d"])) + float(p.get("h", 9.0)))
+		if mixte:
+			_relever_inconnues()
 		_bornes_tetes()
 		# (relief affiché : le précalcul ne le connaît pas tout à fait, et les véhicules passaient sous la
 		# neige entre deux pylônes, retour d'utilisateur, 04/11/2026 : P9-P10 des Pyramides)
@@ -280,7 +287,7 @@ func _calculer_tetes() -> void:
 		_garde_au_sol(true)
 		garde_pire_us = maxi(garde_pire_us, Time.get_ticks_usec() - t0_g)
 		_compressions_appuyees()
-		_angles_minimaux()
+		_angles_minimaux(true)
 		return
 	# lignes relevées au GPS : chaque tête part de la hauteur MESURÉE du câble
 	# au droit du pylône (siège mesuré + suspente) ; sinon 9 m
@@ -360,6 +367,53 @@ func _calculer_tetes() -> void:
 
 
 var _pylones_ajoutes_garde: int = 0
+
+
+## Ligne déduite des cartes (porte) : au moins un pylône de hauteur à calculer ou de galets à composer.
+func _ligne_deduite() -> bool:
+	for p in pylones:
+		if bool((p as Dictionary).get("h_calcul", false)) or bool((p as Dictionary).get("compo_estimee", false)):
+			return true
+	return false
+
+
+## Hauteurs connues pour une partie des pylônes, à calculer (h_calcul, posé par la porte) pour les autres. Seulement
+## si les galets des pylônes de hauteur connue sont à composer : ceux d'une fiche posée sur des positions estimées ne
+## vont pas avec les hauteurs d'un registre (Kumme P1-P2, compressions à la fiche, saillants au registre : essayé,
+## 30° sur une compression) — ces lignes gardent le calcul d'ensemble.
+func _hauteurs_mixtes() -> bool:
+	if teleski() or tricable() or vaetvient():
+		return false
+	var donnees: int = 0
+	var calculees: int = 0
+	for p in pylones:
+		if bool((p as Dictionary).get("h_calcul", false)):
+			calculees += 1
+		elif (p as Dictionary).has("h") and bool((p as Dictionary).get("compo_estimee", false)):
+			donnees += 1
+		else:
+			return false
+	return donnees > 0 and calculees > 0
+
+
+## Ligne aux hauteurs mixtes : un pylône de hauteur inconnue part de 9 m et monte seul, jusqu'au plafond de son type,
+## tant que l'une de ses deux portées passe sous la garde — avant que la garde d'ensemble (_garde_au_sol) ne relève
+## aussi ses voisins de hauteur connue. Le réglage fin vient ensuite (_optimiser_estimee, eux seuls).
+func _relever_inconnues() -> void:
+	for it in range(60):
+		var bouge: bool = false
+		for i in range(pylones.size()):
+			if not bool((pylones[i] as Dictionary).get("h_calcul", false)):
+				continue
+			var plafond: float = terrain(float(pylones[i]["d"])) + h_max_pylone(i)
+			if _tetes[i] >= plafond - 0.01:
+				continue
+			var m: float = minf(_garde_portee(i), _garde_portee(i + 1))
+			if m < -0.05:
+				_tetes[i] = minf(_tetes[i] + minf(-m, 2.0), plafond)
+				bouge = true
+		if not bouge:
+			break
 const GARDE_MANQUE_AJOUT: float = 0.5     # (m) manque de garde à partir duquel un pylône est intercalé
 const ECART_AJOUT: float = 25.0           # (m) d'un pylône ou d'un nez de gare, au moins
 const APPROCHE_GARE: float = 30.0         # (m) du nez : en deçà, le câble descend vers le quai, pas de garde à tenir
@@ -740,11 +794,14 @@ const GARDE_SKIS: float = 2.5
 var _garde_skis_lu: int = -1
 
 
-## (lignes aux hauteurs calculées seulement : celles qu'une source ou un complément donne restent telles quelles)
+## (lignes déduites des cartes : hauteurs calculées, ou données par un registre avec des galets à composer — une
+## hauteur donnée qui laisse le véhicule à moins de cela du relief chargé est relevée, elle aussi : hauteurs de
+## structure d'un registre sur un relief à 25 m, Cases 0,3 m et Furggsattel 1,1 m sous les sièges, audit du 12/12/2026)
 var _garde_skis: bool:
 	get:
 		if _garde_skis_lu < 0:
-			_garde_skis_lu = 1 if balanciers_estimes and not pulsee() and _hauteurs_calculees() else 0
+			_garde_skis_lu = 1 if balanciers_estimes and not pulsee() and (_hauteurs_calculees()
+				or (_ligne_deduite() and not (teleski() or tricable() or vaetvient()))) else 0
 		return _garde_skis_lu == 1
 
 
@@ -847,7 +904,7 @@ func _garde_au_sol(proteger_c: bool = false) -> bool:
 		var change: bool = false
 		if fin:
 			for j in range(pylones.size()):
-				if not bool((pylones[j] as Dictionary).get("h_calcul", false)) \
+				if not (bool((pylones[j] as Dictionary).get("h_calcul", false)) or bool((pylones[j] as Dictionary).get("compo_estimee", false))) \
 						or (j == 0 and _nez_par_pylone[0]) or (j == pylones.size() - 1 and _nez_par_pylone[1]):
 					continue
 				var dj: float = float(pylones[j]["d"])
@@ -898,7 +955,8 @@ func _garde_au_sol(proteger_c: bool = false) -> bool:
 				# brin montée (chargé) : la flèche la plus forte
 				var yc: float = a_p * cosh((d - xm) / a_p) + cc
 				pire = maxf(pire, gs[k - 1] - yc)
-			# (pire_fin : pour les têtes de hauteur calculée seulement ; une hauteur donnée garde le relevé d'avant)
+			# (pire_fin : pour les têtes de hauteur calculée, ou donnée avec des galets à composer ; une hauteur donnée
+			# avec les galets d'une fiche garde le relevé d'avant)
 			var pire_fin: float = pire
 			if fin:
 				var gf: PackedFloat64Array = sl[3]
@@ -921,7 +979,7 @@ func _garde_au_sol(proteger_c: bool = false) -> bool:
 					# (hauteur maximale du pylône — mesurée, sinon celle de son type, bornes_hauteur — : pas au-delà ; retour d'utilisateur, 26/11/2026 :
 					# Marais P2 relevé à 26 m pour la garde d'un sol qui monte dès la sortie de gare, réel ~10 m)
 					var plafond: float = terrain(float(pylones[j]["d"])) + h_max_pylone(j)
-					var pire_j: float = pire_fin if bool((pylones[j] as Dictionary).get("h_calcul", false)) else pire
+					var pire_j: float = pire_fin if bool((pylones[j] as Dictionary).get("h_calcul", false)) or bool((pylones[j] as Dictionary).get("compo_estimee", false)) else pire
 					if pire_j <= 0.05:
 						continue
 					var hn: float = minf(_tetes[j] + pire_j * f, maxf(plafond, _tetes[j]))
@@ -1019,6 +1077,139 @@ func _compressions_finales() -> void:
 		if not bouge:
 			break
 		_garde_au_sol(true)
+
+
+## Survol d'une portée par le siège chargé (m au-dessus du profil de l'axe), comme l'audit le relève
+## (cimes/banc_audit_pylones.gd) : [le plus haut, plus grande longueur d'un tenant au-dessus de SURVOL_REGLE].
+const SURVOL_REGLE: float = 15.0          # (m) siège au-dessus du sol, règle générale (EN 12929-1 § 8.3)
+const SURVOL_EXCEPTION: float = 25.0      # (m) sur une courte dépression…
+const SURVOL_LONGUEUR: float = 100.0      # (m) …d'un tenant au plus
+
+
+func _survol_portee(k: int) -> Vector2:
+	var pts: Array = _points_appui()
+	var a: Array = pts[k]
+	var b: Array = pts[k + 1]
+	var a_p: float = _a_portee(a[0], a[1], b[0], b[1], true)
+	var xc: Array = chainette_xm_c(a[0], a[1], b[0], b[1], a_p)
+	var haut: float = 0.0
+	var tenant: float = 0.0
+	var long_max: float = 0.0
+	var x: float = float(a[0])
+	while x < float(b[0]):
+		var h: float = a_p * cosh((x - float(xc[0])) / a_p) + float(xc[1]) - H_CABLE_GARE - terrain(x)
+		haut = maxf(haut, h)
+		tenant = tenant + 2.0 if h > SURVOL_REGLE else 0.0
+		long_max = maxf(long_max, tenant)
+		x += 2.0
+	return Vector2(haut, long_max)
+
+
+## Plus petite marge (m) du brin chargé au-dessus de la garde sur la portée k, relevée tous les GARDE_PAS_FIN m, sol
+## sous les deux brins compris ; rien à moins d'APPROCHE_GARE des gares (le câble y descend vers le quai).
+func _marge_fine(k: int) -> float:
+	var pts: Array = _points_appui()
+	var a: Array = pts[k]
+	var b: Array = pts[k + 1]
+	var a_p: float = _a_portee(a[0], a[1], b[0], b[1], true)
+	var xc: Array = chainette_xm_c(a[0], a[1], b[0], b[1], a_p)
+	var L: float = longueur_h()
+	var m: float = INF
+	var x: float = float(a[0])
+	while x <= float(b[0]):
+		if minf(x, L - x) >= APPROCHE_GARE:
+			var sol: float = maxf(terrain(x), maxf(_sol_ligne(voie * 0.5 + decalage_axe(x), -x), _sol_ligne(-voie * 0.5 + decalage_axe(x), -x)))
+			m = minf(m, a_p * cosh((x - float(xc[0])) / a_p) + float(xc[1]) - sol - _garde_exigee(x))
+		x += GARDE_PAS_FIN
+	return m
+
+
+## Galets du pylône i hors de ce que l'audit admet : plus de ANGLE_GALET_MAX par galet, ou câble qui décolle de galets
+## donnés par une fiche (des galets à composer suivent l'angle : seul leur nombre, 24 au plus, borne).
+func _galets_en_defaut(i: int) -> bool:
+	var p: Dictionary = pylones[i]
+	if bool(p.get("compo_estimee", false)):
+		return maxf(absf(deviation_pylone(i, true)), absf(deviation_pylone(i, false))) > 24.0 * DEV_PAR_GALET_S
+	if _angle_par_galet(i) > ANGLE_GALET_MAX:
+		return true
+	for montee in [true, false]:
+		var ns: int = 0
+		var nc: int = 0
+		for g in p.get("montee" if montee else "descente", []):
+			var n: int = int(g[0]) if g[0] != null else 2
+			match String(g[1]):
+				"S": ns += n
+				"C": nc += n
+				_:
+					ns += n / 2
+					nc += n / 2
+		var dv: float = deviation_pylone(i, montee)
+		if (nc == 0 and dv < DEVIATION_MIN * 0.4) or (ns == 0 and dv > -DEVIATION_MIN * 0.4):
+			return true
+	return false
+
+
+## Télésièges aux hauteurs calculées, dernière passe : une portée où le siège reste au-dessus de la règle (plus de
+## SURVOL_EXCEPTION m, ou plus de SURVOL_REGLE m sur plus de SURVOL_LONGUEUR m d'un tenant) alors que ses pylônes
+## peuvent descendre — le réglage d'ensemble pèse le survol contre les angles et laissait le siège à 16-24 m du sol sur
+## des portées sans vallon (Chamossière P2, Morclan P4, Portette P8, audit du 12/12/2026). Ses deux pylônes, s'ils sont
+## de hauteur calculée, descendent par pas de 0,5 m tant que la garde fine des portées voisines tient et qu'aucun
+## pylône voisin ne sort de ce que ses galets portent ; rien n'est gardé si la portée ne rentre pas dans la règle
+## (vallon réellement franchi, hauteurs données par un registre, galets d'une fiche déjà à leur limite).
+func _survols_finaux() -> void:
+	if not famille.begins_with("siege") or tricable() or vaetvient() or teleski() or _tetes.size() != pylones.size() \
+			or not _hauteurs_calculees():
+		return
+	var n: int = pylones.size()
+	for k in range(1, n + 1):
+		var s0: Vector2 = _survol_portee(k)
+		if s0.x <= SURVOL_EXCEPTION and s0.y <= SURVOL_LONGUEUR:
+			continue
+		var mobiles: Array = []
+		for j in [k - 1, k]:
+			if j < 0 or j >= n:
+				continue
+			var q: Dictionary = pylones[j]
+			if bool(q.get("h_calcul", false)) and not q.has("alt_cable") and not bool(q.get("croisement", false)) \
+					and not ((j == 0 and _nez_par_pylone[0]) or (j == n - 1 and _nez_par_pylone[1])):
+				mobiles.append(j)
+		if mobiles.is_empty():
+			continue
+		var avant: Array = _tetes.duplicate()
+		var regle: bool = false
+		for it in range(60):
+			var meilleur: int = -1
+			var s_m: Vector2 = _survol_portee(k)
+			for j in mobiles:
+				var h0: float = _tetes[j]
+				var hn: float = maxf(h0 - 0.5, terrain(float(pylones[j]["d"])) + h_min_pylone(j))
+				if hn > h0 - 0.01:
+					continue
+				var m0: Vector2 = Vector2(minf(_marge_fine(j), 0.0), minf(_marge_fine(j + 1), 0.0))
+				var g0: Array = []
+				for i in [j - 1, j, j + 1]:
+					g0.append(i >= 0 and i < n and _galets_en_defaut(i))
+				_tetes[j] = hn
+				var bon: bool = _marge_fine(j) >= m0.x - 0.01 and _marge_fine(j + 1) >= m0.y - 0.01
+				var r: int = 0
+				for i in [j - 1, j, j + 1]:
+					if bon and i >= 0 and i < n and not bool(g0[r]) and _galets_en_defaut(i):
+						bon = false
+					r += 1
+				if bon:
+					var s1: Vector2 = _survol_portee(k)
+					if s1.y < s_m.y - 0.01 or (s1.y <= s_m.y + 0.01 and s1.x < s_m.x - 0.01):
+						s_m = s1
+						meilleur = j
+				_tetes[j] = h0
+			if meilleur < 0:
+				break
+			_tetes[meilleur] = maxf(_tetes[meilleur] - 0.5, terrain(float(pylones[meilleur]["d"])) + h_min_pylone(meilleur))
+			if s_m.x <= SURVOL_EXCEPTION and s_m.y <= SURVOL_LONGUEUR:
+				regle = true
+				break
+		if not regle:
+			_tetes = avant
 
 
 ## Pylônes PORTEURS (galets sous le câble) : la ligne doit y faire un angle
@@ -1191,7 +1382,7 @@ const DEV_MIN_PAR_GALET_C: float = 0.45 * PI / 180.0
 const DEV_MIN_COURSE: float = 4.0
 
 
-func _angles_minimaux() -> void:
+func _angles_minimaux(hauteurs_donnees: bool = false) -> void:
 	if tricable() or vaetvient() or teleski() or _tetes.size() != pylones.size():
 		return
 	var imp: Dictionary = DonneesStation.table("TETES_IMPOSEES").get(String(name), {})
@@ -1202,6 +1393,11 @@ func _angles_minimaux() -> void:
 		for i in range(pylones.size()):
 			var p: Dictionary = pylones[i]
 			if imp.has(int(p.get("k", -1))) or p.has("alt_cable"):
+				continue
+			# (hauteur donnée, galets par défaut de l'importation — 8 et 6 en support, pas ceux de la ligne : ils sont
+			# composés ensuite d'après l'angle, _composer_estimee ; les prendre pour vrais relevait chaque tête de
+			# 3 à 4 m pour leur donner 4,4° : Cases, 15 à 19 m au registre, siège à 18-25 m du sol)
+			if hauteurs_donnees and bool(p.get("compo_estimee", false)):
 				continue
 			var n_s: int = 0
 			var n_c: int = 0
@@ -1457,7 +1653,9 @@ func _equilibrer_galets() -> void:
 	var fige: Array = []
 	for i in range(n):
 		var p: Dictionary = pylones[i]
+		# (hauteur donnée, galets à composer : la hauteur est la donnée, elle ne bouge pas pour des galets estimés)
 		fige.append(imp.has(int(p.get("k", -1))) or p.has("alt_cable") or bool(p.get("croisement", false))
+			or (p.has("h") and bool(p.get("compo_estimee", false)) and not bool(p.get("h_calcul", false)))
 			or (i == 0 and _nez_par_pylone[0] and not _seulement_support(i))
 			or (i == n - 1 and _nez_par_pylone[1] and not _seulement_support(i)))
 	var ex: Array = []

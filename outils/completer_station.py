@@ -187,6 +187,26 @@ def completer(releve: Path, complements: dict) -> dict:
                 lg["pylones"] = [q for q in lg.get("pylones", [])
                                  if not any(abs(float(q["d"]) - float(d)) <= 10.0 for d in regl["pylones_retirer"])]
                 change = change or len(lg["pylones"]) != avant
+            # pylônes de la carte à la place de ceux posés par la règle : une fiche annonce plus de pylônes que la carte
+            # n'en porte, le relevé les a alors tous posés à pas régulier (fiches_remontees.py) et ceux de la carte,
+            # réels, ne servaient plus. `pylones_carte` : leurs abscisses depuis la gare aval (m, de l'aval vers
+            # l'amont, source dans « sources »). Seulement si les galets du relevé sont ceux par défaut (une fiche
+            # pylône par pylône va avec ses positions). Rejouable : une fois posés, rien ne change.
+            if "pylones_carte" in regl:
+                ds = regl["pylones_carte"]
+                fin = float(lg["profil"][-1][0])
+                if not (isinstance(ds, list) and ds and all(isinstance(d, (int, float)) for d in ds)
+                        and all(b - a >= 10.0 for a, b in zip(ds, ds[1:])) and 5.0 <= ds[0] and ds[-1] <= fin - 5.0):
+                    raise SystemExit(f"ligne {cle} : pylones_carte = abscisses croissantes (m), à 10 m au moins l'une de l'autre")
+                defaut = {"montee": [[8, "S"]], "descente": [[6, "S"]]}
+                if any({k: q.get(k) for k in defaut} != defaut for q in lg.get("pylones", [])):
+                    raise SystemExit(f"ligne {cle} : pylones_carte ne remplace pas des pylônes aux galets relevés")
+                if [float(q["d"]) for q in lg.get("pylones", [])] != [round(float(d), 2) for d in ds]:
+                    lg["pylones"] = [dict({"d": round(float(d), 2)}, **defaut) for d in ds]
+                    change = True
+                if "position des pylônes" in lg.get("estime", []):
+                    lg["estime"] = [e for e in lg["estime"] if e != "position des pylônes"]
+                    change = True
             # hauteurs publiées des pylônes, de l'aval vers l'amont (une par pylône du relevé) ; « estimer » : hauteur
             # la plus faible qui garde le câble à GARDE_CABLE m au-dessus du relief (ESTIMÉ ; sinon 10 m par défaut,
             # et le câble d'un téléphérique plongeait vers un pylône nain)
