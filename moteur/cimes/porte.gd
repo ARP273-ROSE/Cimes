@@ -622,6 +622,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	var cote: float = maxf(e[2] - e[0], e[3] - e[1]) + 2.0 * (MARGE_LOINTAIN_RELEVE if releve_l else MARGE_LOINTAIN)
 	var n: int = int(ceil(cote / pas_l)) + 1
 	var tete_l: Dictionary = _tete_lointain(ouverte) if releve_l else {}
+	var couronne: Dictionary = {}
 	if tete_l.has("pas_moteur"):
 		# (carré centré sur le relief détaillé, tout entier dans le relevé lointain)
 		var cx: float = (e[0] + e[2]) * 0.5
@@ -637,13 +638,29 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			pas_l = pas_n
 			n = int(floor(cote_n / pas_l)) + 1
 			lointain_net = {"n": n, "pas": pas_l}
+			# anneau à deux mailles (relief_lointain.py --fin) : celui-ci devient la couronne grossière, l'anneau fin
+			# (relief_lointain_fin.*) le remplace près du relief détaillé
+			couronne = _deux_mailles(ouverte, e, tete_l, n, pas_l)
+			if not couronne.is_empty():
+				tete_l = couronne["tete_f"]
+				pas_l = couronne["pas_f"]
+				n = couronne["n_f"]
+				lointain_net = {"n": n, "pas": pas_l}
 	var xo: float = (e[0] + e[2]) * 0.5 - (n - 1) * pas_l * 0.5
 	var zn: float = (e[1] + e[3]) * 0.5 - (n - 1) * pas_l * 0.5
+	if not couronne.is_empty():
+		xo = couronne["xo_f"]
+		zn = couronne["zn_f"]
 	var h_ech_l: float = maxf(0.25, e[5] / 65000.0)
 	var h_loin: PackedFloat32Array = ouverte.grille_hauteurs(xo, zn, pas_l, n, n)
-	h_loin = _lointain_releve(ouverte, h_loin, xo, zn, n, e, pas_l)
-	for v_l in h_loin:
-		h_ech_l = maxf(h_ech_l, v_l / 65000.0)
+	h_loin = _lointain_releve(ouverte, h_loin, xo, zn, n, e, pas_l, "relief_lointain_fin" if not couronne.is_empty() else "relief_lointain")
+	if not couronne.is_empty():
+		h_loin = _raccorder_couronne(couronne, h_loin)
+	# (anneau à deux mailles : 0,25 m suffit jusqu'à 16 250 m, au-delà de tout relief terrestre — sans le parcours
+	# d'un million de nœuds)
+	if couronne.is_empty():
+		for v_l in h_loin:
+			h_ech_l = maxf(h_ech_l, v_l / 65000.0)
 	var lointain: PackedByteArray = _image_hauteurs(h_loin, n, n, 0.0, h_ech_l)
 	if relief.is_empty() or lointain.is_empty():
 		return {}
@@ -754,17 +771,40 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		tables["TEINTES_CABINES"] = teintes
 	var photo_l: PackedByteArray = PackedByteArray()
 	if not lointain_net.is_empty() and bool(tete_l.get("photo", false)):
-		photo_l = _photo_lointain(ouverte, tete_l, xo, zn, (n - 1) * pas_l)
+		photo_l = _photo_lointain(ouverte, tete_l, xo, zn, (n - 1) * pas_l,
+			"relief_lointain_fin_photo.jpg" if not couronne.is_empty() else "relief_lointain_photo.jpg")
 		lointain_net["photo"] = not photo_l.is_empty()
-	return {"domaine.json": JSON.stringify({"tables": tables}).to_utf8_buffer(), "lignes.bin": lignes_bin,
+	var sortie: Dictionary = {"domaine.json": PackedByteArray(), "lignes.bin": lignes_bin,
 		"relief_hauteurs.png": relief, "relief_lointain_hauteurs.png": lointain,
 		"relief_ortho.jpg": _image_teinte(h_relief, nx, nz, e[6]),
 		"relief_lointain.jpg": photo_l if not photo_l.is_empty() else _image_teinte(h_loin, n, n, pas_l)}
+	if not couronne.is_empty():
+		var n_c: int = couronne["n"]
+		var tete_c: Dictionary = couronne["tete_c"]
+		# photo du relevé grossier telle quelle (bords = bords du relevé) : la couronne y prend le cadre « uv », sans
+		# recadrer ni réencoder ici ; sans photo, la teinte selon l'altitude, cadre entier
+		var photo_c: PackedByteArray = ouverte.donnees_moteur("relief_lointain_photo.jpg") \
+			if bool(tete_c.get("photo", false)) else PackedByteArray()
+		var lx: float = (int(tete_c["nx"]) - 1) * float(tete_c["pas"])
+		var lz: float = (int(tete_c["nz"]) - 1) * float(tete_c["pas"])
+		var cote_c: float = (n_c - 1) * float(couronne["pas"])
+		var u0: float = (float(couronne["xo"]) - float(tete_c["x0"])) / lx
+		var v0: float = (float(couronne["zn"]) - float(tete_c["z0"])) / lz
+		var uv: Array = [u0, v0, u0 + cote_c / lx, v0 + cote_c / lz] if not photo_c.is_empty() else [0.0, 0.0, 1.0, 1.0]
+		tables["RELIEF_COURONNE"] = {"n": n_c, "x_ouest": couronne["xo"], "z_nord": couronne["zn"], "pas": couronne["pas"],
+			"trou": [couronne["a"], int(couronne["a"]) + int(couronne["m"])], "uv": uv}
+		sortie["relief_couronne.f32"] = (couronne["h"] as PackedFloat32Array).to_byte_array()
+		sortie["relief_couronne.jpg"] = photo_c if not photo_c.is_empty() \
+			else _image_teinte(couronne["h"], n_c, n_c, couronne["pas"])
+		lointain_net["couronne"] = {"n": n_c, "pas": couronne["pas"], "photo": not photo_c.is_empty()}
+	sortie["domaine.json"] = JSON.stringify({"tables": tables}).to_utf8_buffer()
+	return sortie
 
 
-## En-tête du relief lointain relevé (moteur/relief_lointain.json) ; {} s'il manque ou ne se lit pas.
-func _tete_lointain(ouverte: Object) -> Dictionary:
-	var brut_t: PackedByteArray = ouverte.donnees_moteur("relief_lointain.json")
+## En-tête du relief lointain relevé (moteur/relief_lointain.json, ou relief_lointain_fin.json) ; {} s'il manque ou ne
+## se lit pas.
+func _tete_lointain(ouverte: Object, nom: String = "relief_lointain") -> Dictionary:
+	var brut_t: PackedByteArray = ouverte.donnees_moteur(nom + ".json")
 	if brut_t.is_empty():
 		return {}
 	var tete: Variant = JSON.parse_string(brut_t.get_string_from_utf8())
@@ -778,10 +818,111 @@ func _tete_lointain(ouverte: Object) -> Dictionary:
 	return tete
 
 
+## Anneau à deux mailles (relief_lointain.py --fin) : l'anneau « net » de pas pas_c et n_c nœuds devient une couronne
+## grossière, et un anneau fin (relief_lointain_fin.*, pas pas_c / k) la remplace près du relief détaillé, sur un carré
+## de m mailles grossières entières posé sur les nœuds de la couronne (raccord sans fente : _raccorder_couronne).
+## {} sans relevé fin lisible ou si le carré fin ne déborde pas du relief détaillé : l'anneau net reste seul.
+func _deux_mailles(ouverte: Object, e: PackedFloat64Array, tete_c: Dictionary, n_c: int, pas_c: float) -> Dictionary:
+	var tete_f: Dictionary = _tete_lointain(ouverte, "relief_lointain_fin")
+	if tete_f.is_empty():
+		return {}
+	var brut_c: PackedByteArray = ouverte.donnees_moteur("relief_lointain.f32")
+	var nx_r: int = int(tete_c["nx"])
+	var nz_r: int = int(tete_c["nz"])
+	var p_r: float = float(tete_c["pas"])
+	var x0_r: float = float(tete_c["x0"])
+	var z0_r: float = float(tete_c["z0"])
+	if nx_r < 2 or nz_r < 2 or nx_r * nz_r > 4_000_000 or brut_c.size() != nx_r * nz_r * 4:
+		return {}
+	var k: int = maxi(2, int(round(pas_c / maxf(float(tete_f["pas"]), PAS_LOINTAIN_NET_MIN))))
+	var cx: float = (e[0] + e[2]) * 0.5
+	var cz: float = (e[1] + e[3]) * 0.5
+	var xo_c: float = cx - (n_c - 1) * pas_c * 0.5
+	var zn_c: float = cz - (n_c - 1) * pas_c * 0.5
+	# (couronne au pas du relevé : posée sur ses nœuds, ses hauteurs se recopient rangée par rangée)
+	var cale: bool = is_equal_approx(pas_c, p_r)
+	if cale:
+		var i0: int = int(round((xo_c - x0_r) / p_r))
+		var j0: int = int(round((zn_c - z0_r) / p_r))
+		n_c = mini(n_c, mini(nx_r - i0, nz_r - j0))
+		xo_c = x0_r + i0 * p_r
+		zn_c = z0_r + j0 * p_r
+	# carré fin : le plus grand carré de mailles grossières entières centré dans le relevé fin
+	var p_f: float = float(tete_f["pas"])
+	var x0_f: float = float(tete_f["x0"])
+	var z0_f: float = float(tete_f["z0"])
+	var demi_f: float = minf(minf(cx - x0_f, x0_f + (int(tete_f["nx"]) - 1) * p_f - cx),
+		minf(cz - z0_f, z0_f + (int(tete_f["nz"]) - 1) * p_f - cz))
+	var m: int = int(floor(2.0 * demi_f / pas_c))
+	if (n_c - 1 - m) % 2 != 0:
+		m -= 1
+	var a: int = (n_c - 1 - m) / 2
+	# (couronne calée à une demi-maille près du centre : le carré fin reste tout entier dans son relevé)
+	var x1_f: float = x0_f + (int(tete_f["nx"]) - 1) * p_f
+	var z1_f: float = z0_f + (int(tete_f["nz"]) - 1) * p_f
+	while m > 0 and (xo_c + a * pas_c < x0_f - 0.01 or zn_c + a * pas_c < z0_f - 0.01
+			or xo_c + (a + m) * pas_c > x1_f + 0.01 or zn_c + (a + m) * pas_c > z1_f + 0.01):
+		m -= 2
+		a += 1
+	var n_f: int = m * k + 1
+	if m * pas_c < maxf(e[2] - e[0], e[3] - e[1]) + 2000.0 or a < 2 or n_f > 16384:
+		return {}
+	var h_c: PackedFloat32Array = PackedFloat32Array()
+	var g: PackedFloat32Array = brut_c.to_float32_array()
+	if cale:
+		var i0_c: int = int(round((xo_c - x0_r) / p_r))
+		var j0_c: int = int(round((zn_c - z0_r) / p_r))
+		for j in range(n_c):
+			h_c.append_array(g.slice((j0_c + j) * nx_r + i0_c, (j0_c + j) * nx_r + i0_c + n_c))
+	else:
+		h_c.resize(n_c * n_c)
+		for j in range(n_c):
+			var fz: float = clampf((zn_c + j * pas_c - z0_r) / p_r, 0.0, nz_r - 1.001)
+			for i in range(n_c):
+				var fx: float = clampf((xo_c + i * pas_c - x0_r) / p_r, 0.0, nx_r - 1.001)
+				var ix: int = int(fx)
+				var iz: int = int(fz)
+				h_c[j * n_c + i] = lerpf(lerpf(g[iz * nx_r + ix], g[iz * nx_r + ix + 1], fx - ix),
+					lerpf(g[(iz + 1) * nx_r + ix], g[(iz + 1) * nx_r + ix + 1], fx - ix), fz - iz)
+	# (valeurs non finies : mises à 0 par couronne.gd, dans son fil)
+	return {"tete_c": tete_c, "tete_f": tete_f, "n": n_c, "pas": pas_c, "xo": xo_c, "zn": zn_c, "a": a, "m": m, "k": k,
+		"h": h_c, "n_f": n_f, "pas_f": pas_c / k, "xo_f": xo_c + a * pas_c, "zn_f": zn_c + a * pas_c}
+
+
+## Raccord de l'anneau fin et de la couronne : sur le bord du carré fin, les nœuds de la couronne prennent l'altitude
+## de l'anneau fin, et les nœuds fins entre deux d'entre eux la droite qui les joint — bords confondus, sans fente (la
+## couronne porte en plus une jupe, couronne.gd, contre l'arrondi au décimètre de l'image de hauteurs).
+static func _raccorder_couronne(c: Dictionary, h_f: PackedFloat32Array) -> PackedFloat32Array:
+	var h_c: PackedFloat32Array = c["h"]
+	var n_c: int = c["n"]
+	var a: int = c["a"]
+	var m: int = c["m"]
+	var k: int = c["k"]
+	var n_f: int = m * k + 1
+	# quatre côtés : (rangée ou colonne fine fixe, sens) ; t le long du côté, en mailles grossières
+	for cote in range(4):
+		var fixe_f: int = 0 if cote % 2 == 0 else n_f - 1
+		var fixe_c: int = a if cote % 2 == 0 else a + m
+		var rangee: bool = cote < 2
+		for t in range(m + 1):
+			var i_f: int = fixe_f * n_f + t * k if rangee else (t * k) * n_f + fixe_f
+			var i_c: int = fixe_c * n_c + a + t if rangee else (a + t) * n_c + fixe_c
+			h_c[i_c] = h_f[i_f]
+		for t in range(m):
+			var c0: float = h_c[fixe_c * n_c + a + t] if rangee else h_c[(a + t) * n_c + fixe_c]
+			var c1: float = h_c[fixe_c * n_c + a + t + 1] if rangee else h_c[(a + t + 1) * n_c + fixe_c]
+			for s in range(1, k):
+				var i_f2: int = fixe_f * n_f + t * k + s if rangee else (t * k + s) * n_f + fixe_f
+				h_f[i_f2] = lerpf(c0, c1, float(s) / k)
+	c["h"] = h_c
+	return h_f
+
+
 ## Photo aérienne de l'anneau (moteur/relief_lointain_photo.jpg : bords = bords du relevé lointain, ligne 0 au nord),
 ## recadrée sur le carré de l'anneau [xo, xo + cote] × [zn, zn + cote]. Vide si elle manque ou ne couvre pas le carré.
-func _photo_lointain(ouverte: Object, tete: Dictionary, xo: float, zn: float, cote: float) -> PackedByteArray:
-	var brut: PackedByteArray = ouverte.donnees_moteur("relief_lointain_photo.jpg")
+func _photo_lointain(ouverte: Object, tete: Dictionary, xo: float, zn: float, cote: float,
+		nom: String = "relief_lointain_photo.jpg") -> PackedByteArray:
+	var brut: PackedByteArray = ouverte.donnees_moteur(nom)
 	if brut.is_empty():
 		return PackedByteArray()
 	var img: Image = Image.new()
@@ -805,13 +946,13 @@ func _photo_lointain(ouverte: Object, tete: Dictionary, xo: float, zn: float, co
 ## il remplace le bord prolongé à plat — sans lui, une plaine blanche à l'horizon derrière les sommets du bord (essai à
 ## l'écran du 09/12/2026, Aiguilles d'Argentière et du Chardonnet). Dedans, le relief détaillé reste seul juge.
 func _lointain_releve(ouverte: Object, h: PackedFloat32Array, xo: float, zn: float, n: int, e: PackedFloat64Array,
-		pas_l: float) -> PackedFloat32Array:
+		pas_l: float, nom: String = "relief_lointain") -> PackedFloat32Array:
 	# (station sans relief lointain : rien à lire — JSON.parse_string d'un texte vide écrivait une ERREUR au journal)
-	var brut_t: PackedByteArray = ouverte.donnees_moteur("relief_lointain.json")
+	var brut_t: PackedByteArray = ouverte.donnees_moteur(nom + ".json")
 	if brut_t.is_empty():
 		return h
 	var tete: Variant = JSON.parse_string(brut_t.get_string_from_utf8())
-	var brut: PackedByteArray = ouverte.donnees_moteur("relief_lointain.f32")
+	var brut: PackedByteArray = ouverte.donnees_moteur(nom + ".f32")
 	if not (tete is Dictionary) or brut.is_empty():
 		return h
 	var t: Dictionary = tete
@@ -824,6 +965,10 @@ func _lointain_releve(ouverte: Object, h: PackedFloat32Array, xo: float, zn: flo
 		push_warning("Cimes : relief lointain du paquet illisible, bord prolongé à la place")
 		return h
 	var g: PackedFloat32Array = brut.to_float32_array()
+	if nom == "relief_lointain_fin":
+		var cale: PackedFloat32Array = _lointain_cale(h, g, nx, nz, x0, z0, pas, xo, zn, n, e, pas_l)
+		if not cale.is_empty():
+			return cale
 	# (fondu sur RACCORD_LOINTAIN m autour du relief détaillé : pas de marche au bord)
 	for k in range(n):
 		var z: float = zn + k * pas_l
@@ -846,6 +991,70 @@ func _lointain_releve(ouverte: Object, h: PackedFloat32Array, xo: float, zn: flo
 				h[k * n + i] = lerpf(h[k * n + i], v, clampf(dehors / RACCORD_LOINTAIN, 0.0, 1.0))
 	return h
 const RACCORD_LOINTAIN: float = 400.0
+
+
+## _lointain_releve pour un anneau posé sur les nœuds de son relevé, au même pas (anneau fin à deux mailles) : mêmes
+## hauteurs, mais rangées recopiées d'un bloc ; seuls les nœuds à moins de RACCORD_LOINTAIN du relief détaillé sont
+## calculés un à un (fondu), ceux du dedans gardent le relief détaillé. Vide si l'anneau n'est pas calé : la boucle
+## générale s'en charge. (Mesure du 12/12/2026 : la boucle générale, nœud par nœud en GDScript, coûtait ~1 s.)
+static func _lointain_cale(h: PackedFloat32Array, g: PackedFloat32Array, nx: int, nz: int, x0: float, z0: float,
+		pas: float, xo: float, zn: float, n: int, e: PackedFloat64Array, pas_l: float) -> PackedFloat32Array:
+	var vide: PackedFloat32Array = PackedFloat32Array()
+	var fi: float = (xo - x0) / pas
+	var fj: float = (zn - z0) / pas
+	var i0: int = int(round(fi))
+	var j0: int = int(round(fj))
+	if not is_equal_approx(pas, pas_l) or absf(fi - i0) > 1e-4 or absf(fj - j0) > 1e-4 or i0 < 0 or j0 < 0 \
+			or i0 + n > nx or j0 + n > nz:
+		return vide
+	# colonnes à traiter une à une : [ia, ja) à l'ouest et [jb, ib) à l'est du relief détaillé (fondu), [ja, jb) dedans
+	var ia: int = n
+	var ja: int = n
+	var jb: int = n
+	var ib: int = n
+	for i in range(n):
+		var dx: float = maxf(e[0] - (xo + i * pas_l), (xo + i * pas_l) - e[2])
+		if dx < RACCORD_LOINTAIN and ia == n:
+			ia = i
+		if dx <= 0.0 and ja == n:
+			ja = i
+		if dx > 0.0 and ja < n and jb == n:
+			jb = i
+		if dx >= RACCORD_LOINTAIN and ia < n and ib == n:
+			ib = i
+	if ja == n:
+		ja = ia
+		jb = ia
+	if jb == n:
+		jb = mini(ib, n)
+	var r: PackedFloat32Array = PackedFloat32Array()
+	for k in range(n):
+		var z: float = zn + k * pas_l
+		var dz: float = maxf(e[1] - z, z - e[3])
+		var deb: int = (j0 + k) * nx + i0
+		if dz >= RACCORD_LOINTAIN or ia >= n:
+			r.append_array(g.slice(deb, deb + n))
+			continue
+		r.append_array(g.slice(deb, deb + ia))
+		if dz > 0.0:
+			for i in range(ia, ib):
+				r.append(_fondu_cale(h[k * n + i], g[deb + i], maxf(maxf(e[0] - (xo + i * pas_l), (xo + i * pas_l) - e[2]), dz)))
+		else:
+			for i in range(ia, ja):
+				r.append(_fondu_cale(h[k * n + i], g[deb + i], maxf(e[0] - (xo + i * pas_l), (xo + i * pas_l) - e[2])))
+			r.append_array(h.slice(k * n + ja, k * n + jb))
+			for i in range(jb, ib):
+				r.append(_fondu_cale(h[k * n + i], g[deb + i], maxf(e[0] - (xo + i * pas_l), (xo + i * pas_l) - e[2])))
+		r.append_array(g.slice(deb + ib, deb + n))
+	return r if r.size() == n * n else vide
+
+
+## Fondu d'un nœud de l'anneau calé : relief détaillé dedans, relevé au-delà de RACCORD_LOINTAIN, entre les deux comme
+## _lointain_releve ; un relevé non fini laisse le relief détaillé.
+static func _fondu_cale(h_d: float, v: float, dehors: float) -> float:
+	if dehors <= 0.0 or not is_finite(v):
+		return h_d
+	return lerpf(h_d, v, clampf(dehors / RACCORD_LOINTAIN, 0.0, 1.0))
 
 
 ## Direction du soleil de la teinte déduite (x est, y haut, z sud).
@@ -957,6 +1166,7 @@ const TrainsDonnees: GDScript = preload("res://cimes/trains_donnees.gd")
 const TrainsDomaine: GDScript = preload("res://cimes/trains_domaine.gd")
 const EdificesDomaine: GDScript = preload("res://cimes/edifices_domaine.gd")
 const Horizon: GDScript = preload("res://cimes/horizon.gd")
+const Couronne: GDScript = preload("res://cimes/couronne.gd")
 
 
 var _guet_trains: Timer = null
@@ -976,6 +1186,11 @@ func _poser_trains(guet: Timer) -> void:
 			var edifices: Node3D = EdificesDomaine.new()
 			n.add_child(edifices)
 			edifices.preparer(n)
+			var couronne: Node3D = Couronne.new()
+			if couronne.preparer(relief):
+				n.add_child(couronne)
+			else:
+				couronne.free()
 			var horizon: Node3D = Horizon.new()
 			if horizon.preparer(func(nom: String) -> PackedByteArray: return DonneesStation.octets(nom, "")):
 				n.add_child(horizon)

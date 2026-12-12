@@ -41,6 +41,11 @@ const SCHEMAS: Dictionary = {
 	# altitudes (m) entre lesquelles la neige s'installe en hiver ; sans la table : 1 750 à 1 950 m
 	"ENNEIGEMENT": ["rf", {"bas": "f", "haut": "f"}],
 	"RELIEF_LOINTAIN": ["r", {"n": "i", "x_ouest": "f", "z_nord": "f", "pas": "f", "h_echelle": "f"}],
+	# couronne grossière d'un anneau lointain à deux mailles (cimes/couronne.gd) : carré de n nœuds, hauteurs dans
+	# relief_couronne.f32 ; nœuds [trou[0], trou[1]] en x et en z = carré de l'anneau fin (pas de couronne dessous) ;
+	# uv : cadre de la couronne dans relief_couronne.jpg (u0, v0, u1, v1)
+	"RELIEF_COURONNE": ["r", {"n": "i", "x_ouest": "f", "z_nord": "f", "pas": "f", "trou": ["t", "i", "i"],
+		"uv": ["t", "f", "f", "f", "f"]}],
 	"TUNNEL_PISTE": ["rf", {"a_lat": "f", "a_lon": "f", "b_lat": "f", "b_lon": "f", "ligne": "s", "devant": "f", "cote": "f"}],
 	"FUNICULAIRE": ["rf", {"modele": "s"}],
 	"DEPART_SKIEUR": ["rf", {"lat": "f", "lon": "f", "cap": "f"}],

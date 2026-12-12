@@ -94,8 +94,15 @@ func preparer(lire: Callable) -> bool:
 	mat.shader = sh
 	var cote_l: float = (ReliefLointainDonnees.N - 1) * ReliefLointainDonnees.PAS
 	var f: float = FONDU_ANNEAU if ReliefLointainDonnees.N > 2 else 0.0
-	mat.set_shader_parameter("anneau", Vector4(ReliefLointainDonnees.X_OUEST + f, ReliefLointainDonnees.Z_NORD + f,
-		ReliefLointainDonnees.X_OUEST + cote_l - f, ReliefLointainDonnees.Z_NORD + cote_l - f))
+	var x_l: float = ReliefLointainDonnees.X_OUEST
+	var z_l: float = ReliefLointainDonnees.Z_NORD
+	# (anneau à deux mailles : le relief lointain s'arrête au bord de sa couronne grossière, cimes/couronne.gd)
+	var c: Dictionary = DonneesStation.table("RELIEF_COURONNE")
+	if not c.is_empty():
+		x_l = float(c["x_ouest"])
+		z_l = float(c["z_nord"])
+		cote_l = (int(c["n"]) - 1) * float(c["pas"])
+	mat.set_shader_parameter("anneau", Vector4(x_l + f, z_l + f, x_l + cote_l - f, z_l + cote_l - f))
 	mat.set_shader_parameter("r_terre", R_TERRE_REFRACTEE)
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Horizon"

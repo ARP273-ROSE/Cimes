@@ -344,6 +344,43 @@
     de la photo sous la limite de neige (au-dessus, le nuanceur d'hiver la recouvre de neige). Ne remplace pas un essai à l'écran.
     RESTE : vérif à l'écran du PC ; déduction en GDScript (_lointain_releve, _image_hauteurs) à porter en Rust si
     50 m ; mosaïque régionale (1) au lieu des tuiles mondiales ; autres stations. 149 tests verts.
+    (3bis) ANNEAU À DEUX MAILLES 12/12 (branche `agent/anneau`, Chamonix seule, NON GÉNÉRALISÉ, NON VU À L'ÉCRAN) :
+    `relief_lointain.py --net --fin MARGE [--pas-fin 50]` écrit en plus `relief_lointain_fin.f32/.json` (+ sa photo
+    `relief_lointain_fin_photo.jpg`, 20 m/px ; la photo grossière passe à pas/4 = 50 m/px). La porte (`_deux_mailles`)
+    garde l'anneau net comme COURONNE grossière, posée sur les nœuds de son relevé, et met l'anneau fin (pas/k, k
+    entier) sur un carré de mailles grossières entières ; raccord (`_raccorder_couronne`) : nœuds du bord confondus,
+    nœuds fins intermédiaires sur la droite entre deux nœuds grossiers ; jupe de 40 m sous le bord du trou. Couronne :
+    table RELIEF_COURONNE (+ `relief_couronne.f32/.jpg` déduits), maillée dans un fil par `cimes/couronne.gd` (même
+    nuanceur que l'anneau, fondu au bord de la couronne ; horizon caché sous elle). `relief_builder.gd` non touché.
+    Sans `relief_lointain_fin.*` : fichiers déduits IDENTIQUES à l'octet (SHA-256) à avant, vérifié sur le paquet de
+    référence et sur l'essai 100 m / 30 km. Écart vertical au raccord mesuré au banc : 0,125 m (arrondi de l'image de
+    hauteurs au quart de mètre, couvert par la jupe). Paquet refait sans modification = rognon3 (manifeste et données
+    identiques, seule la signature diffère : paquet d'essai non signé). Mesures banc_lointain (deux passages ; un
+    autre moteur tournait en même temps sur la machine : écarts de ±20 %) :
+      essai                         paquet   déduction  prêt         sommets  triangles  mém. stat.  RSS max
+      250 m / 30 km (réf.)          58,5 Mo  1,6-1,7 s   8,1-8,7 s    143 k     247 k    824-951 Mo  1 190-1 770 Mo
+      100 m / 30 km + photo         64,4 Mo  2,4-3,3 s  10,4-14,3 s   834 k   1 446 k    932-967 Mo  1 350-1 610 Mo
+      50 m/10 km + 200 m/60 km +ph  67,7 Mo  2,0-2,6 s  10,3-12,6 s 1 351 k   2 245 k    962-1006 Mo 1 456-1 690 Mo
+    (deux mailles : anneau fin 1 017² nœuds à 50 m, 50,8 km de côté, 1,24 M triangles ; couronne 755² à 200 m,
+    151 km de côté, 1,01 M triangles, posée 340-380 ms après la demande, dans un fil.) Comparé aux essais d'hier :
+    50 m / 30 km = 5,8 M triangles, 100 m / 60 km = 4,3 M ; ici 50 m près et 60 km loin pour 2,2 M.
+    Déduction, détail (instrumentée, un passage) : grille fine + couronne 13 ms ; relevé fin 234 ms → 8 ms (anneau
+    calé sur son relevé : rangées recopiées, fondu seulement près du relief détaillé, `_lointain_cale`) ; image de
+    hauteurs de l'anneau fin ~470 ms (boucle ~85 ms + PNG ~275 ms : format imposé par relief_builder) ; photo fine
+    recadrée 113 ms ; photo de couronne 160-200 ms → 0 (prise telle quelle, cadre « uv »). Total propre à l'anneau
+    ~1,0 s → ~0,6 s. PORT EN RUST NON FAIT : ce qui reste est surtout de l'encodage natif (PNG, JPEG) imposé par le
+    format que lit relief_builder, la liaison Rust n'est pas versionnée (à recompiler Linux + Windows) et l'image de
+    compilation ne voit pas un worktree hors du dépôt. Le gros du « prêt » en plus est probablement dans relief_builder
+    (décodage + normales de l'anneau, GDScript dans son fil) : non mesuré séparément, fichier non touché.
+    Carte graphique ESTIMÉE (non mesurée, sans écran) : sommets+indices ≈ 65 Mo (1,35 M × 28 o + 2,2 M × 12 o) ;
+    photos 2 540² + 3 020 × 3 072 ≈ 34 + 49 Mo avec mipmaps (≈ 85 Mo pour la photo 3 982² de l'essai 100 m).
+    Capture logicielle (Xvfb, beau temps, caméra 3 000 m au-dessus du bord ouest du relief détaillé, vers le raccord
+    à 9 km ; non versionnée) : relief continu jusqu'à l'horizon, pas de fente visible. Ne remplace pas l'écran.
+    ATTENTION relevé à 60 km : minimum 198 m — les tuiles mondiales portent le fond des lacs (Léman) : lac « vidé »
+    au loin, à traiter (niveau de l'eau) avant de généraliser.
+    RECOMMANDATION : deux mailles 50 m / 10 km + 200 m / 60 km plutôt que 50 m ou 60 km d'une seule maille ; mesurer
+    images/s et mémoire vidéo sur le PC, regarder le raccord à l'écran, puis seulement généraliser.
+    150 tests verts (nouveau : test_anneau_lointain_a_deux_mailles).
 16bis. Funitel (11/12) : véhicule (cadre à 4 pinces sur 2 câbles, caisse Zeta), pylônes, deux boucles de tracteur,
     branché (porte « funitel » → cabine_funitel ; compléments 3 Vallées : Péclet, 3 Vallées, Grand Fond, Thorens).
     Construit sans erreur (Péclet 3 042 m, 11 pylônes). Reste : demi-tour des deux câbles, lanceurs à double pneu,
