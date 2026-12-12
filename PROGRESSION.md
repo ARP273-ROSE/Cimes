@@ -304,6 +304,30 @@
     selon l'altitude (porte.gd _image_teinte) → viser 50-100 m sur 30-60 km, pris sur la mosaïque, avec la photo
     aérienne (Sentinel-2 10 m ou SWISSIMAGE/BD ORTHO réduites) au lieu de la teinte ; horizon 1-1,5 km jusqu'à
     200 km. Coût moteur (mémoire, images/s) à MESURER avant de généraliser.
+    (3) ESSAI 12/12 (branche `agent/lointain`, Chamonix seule, NON GÉNÉRALISÉ, paquets d'essai non publiés) :
+    `relief_lointain.py --net --photo` (anneau maillé par le moteur au pas du relevé, jusqu'à son bord ; photo
+    Sentinel-2 2016 réduite, 22,8 m/px, à la place de la teinte) ; `porte.gd` lit « pas_moteur » et la photo
+    (`_tete_lointain`, `_photo_lointain`), rien ne change pour un relevé sans eux ; banc `banc_lointain.gd`.
+    Paquet refait sans modification = midi4 à l'octet près. Mesures (sans écran : carte graphique NON mesurée,
+    images/s sans signification) :
+      essai                 paquet   déduction   prêt         sommets  triangles  mém. statique   RSS max
+      250 m / 30 km (réf.)  58,5 Mo  1,6-1,7 s    9,0-9,8 s    143 k     247 k    834-925 Mo     1 174-1 555 Mo
+      100 m / 30 km + photo 64,4 Mo  2,4-3,0 s   10,8-11,9 s   834 k   1 446 k    919-962 Mo     1 316-1 558 Mo
+       50 m / 30 km + photo 74,6 Mo  4,2-4,9 s   15,6-16,1 s 3 323 k   5 789 k  1 062-1 098 Mo   1 631-1 780 Mo
+      100 m / 60 km + photo 71,1 Mo  3,7 s       13,5 s      2 289 k   4 347 k  1 097 Mo        1 621 Mo
+    (deux passages sauf 60 km ; la mémoire varie de ~90 Mo d'un passage à l'autre à paquet égal : écart réf. → 100 m
+    +37 à +86 Mo, → 50 m +173 à +228 Mo.)
+    Carte graphique ESTIMÉE (non mesurée) : photo 3 982 px non compressée ≈ 85 Mo avec mipmaps (2 048 px avec un
+    pack HD : ≈ 21 Mo) ; sommets+indices (~28 o/sommet, 12 o/triangle) ≈ 7 Mo (réf.), ≈ 40 Mo (100 m), ≈ 160 Mo
+    (50 m), ≈ 116 Mo (100 m / 60 km).
+    RECOMMANDATION : 100 m sur 30 km avec photo ; 50 m (4× les triangles de 100 m, +4 à 5 s de chargement sur le
+    NAS, et les tuiles mondiales viennent de modèles à 25-30 m) seulement avec un anneau à deux mailles (50 m près,
+    200 m loin) ; 60 km à 100 m : 3× les triangles de 30 km, même remarque. Mesurer images/s et mémoire vidéo sur le PC avant de généraliser.
+    Captures logicielles (Xvfb, beau temps, même caméra, captures non versionnées) : vue
+    surtout dans le relief détaillé ; au bord droit, l'anneau à 100 m montre des crêtes plus découpées et les forêts
+    de la photo sous la limite de neige (au-dessus, le nuanceur d'hiver la recouvre de neige). Ne remplace pas un essai à l'écran.
+    RESTE : vérif à l'écran du PC ; déduction en GDScript (_lointain_releve, _image_hauteurs) à porter en Rust si
+    50 m ; mosaïque régionale (1) au lieu des tuiles mondiales ; autres stations. 149 tests verts.
 16bis. Funitel (11/12) : véhicule (cadre à 4 pinces sur 2 câbles, caisse Zeta), pylônes, deux boucles de tracteur,
     branché (porte « funitel » → cabine_funitel ; compléments 3 Vallées : Péclet, 3 Vallées, Grand Fond, Thorens).
     Construit sans erreur (Péclet 3 042 m, 11 pylônes). Reste : demi-tour des deux câbles, lanceurs à double pneu,

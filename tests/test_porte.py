@@ -24,7 +24,9 @@ def porte(*options: str) -> tuple[int, dict]:
 def test_station_authentique(demo):
     code, verdict = porte(f"--station={demo}")
     assert code == 0 and verdict == {"ok": True, "station": "demo", "signe": True, "lignes": 12, "fils": verdict["fils"],
-                                     "moteur_3d": True, "donnees_3d_deduites": True, "lignes_3d": 12}
+                                     "moteur_3d": True, "donnees_3d_deduites": True, "lignes_3d": 12,
+                                     "deduction_ms": verdict["deduction_ms"]}
+    assert isinstance(verdict["deduction_ms"], int) and verdict["deduction_ms"] >= 0
 
 
 def test_station_falsifiee(demo):

@@ -81,7 +81,9 @@ func _ouvrir() -> String:
 	if domaine.is_empty():
 		DonneesStation.vider()       # (station sans exception : les données d'un autre lieu ne lui servent pas)
 		# station faite pour le cœur seul : ce que le moteur 3D exige est déduit de son relief et de ses lignes
+		var debut_d: int = Time.get_ticks_msec()
 		deduites = _deduire_3d(ouverte)
+		deduction_ms = Time.get_ticks_msec() - debut_d
 		if not deduites.is_empty() and not DonneesStation.charger_texte(
 				(deduites["domaine.json"] as PackedByteArray).get_string_from_utf8(), "données déduites du paquet"):
 			return "donnees_moteur"
@@ -145,6 +147,9 @@ func _ouvrir() -> String:
 	if not deduites.is_empty():
 		_verdict["donnees_3d_deduites"] = true
 		_verdict["lignes_3d"] = lignes_deduites
+		_verdict["deduction_ms"] = deduction_ms
+		if not lointain_net.is_empty():
+			_verdict["lointain"] = lointain_net
 	return ""
 
 
@@ -239,6 +244,13 @@ const PAS_LOINTAIN: float = 200.0
 ## Avec un relief lointain relevé (outils/relief_lointain.py, 30 km autour) : jusqu'à son bord, maille 250 m.
 const MARGE_LOINTAIN_RELEVE: float = 30000.0
 const PAS_LOINTAIN_RELEVE: float = 250.0
+## Relief lointain relevé « net » (outils/relief_lointain.py --net : « pas_moteur » dans son .json) : l'anneau prend
+## ce pas, borné ici, et va jusqu'au bord du relevé ; avec « photo », sa photo aérienne remplace la teinte.
+const PAS_LOINTAIN_NET_MIN: float = 50.0
+const COTE_LOINTAIN_NET_MAX: float = 160000.0
+## Durée de la déduction des données 3D (ms) et anneau net retenu ({n, pas, photo}) : rendus dans le verdict.
+var deduction_ms: int = 0
+var lointain_net: Dictionary = {}
 
 
 ## Modèle du moteur pour une famille du cœur ("" : pas dessinée sans réglages propres au lieu — téléphérique, 3S,
@@ -609,6 +621,22 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	var pas_l: float = PAS_LOINTAIN_RELEVE if releve_l else PAS_LOINTAIN
 	var cote: float = maxf(e[2] - e[0], e[3] - e[1]) + 2.0 * (MARGE_LOINTAIN_RELEVE if releve_l else MARGE_LOINTAIN)
 	var n: int = int(ceil(cote / pas_l)) + 1
+	var tete_l: Dictionary = _tete_lointain(ouverte) if releve_l else {}
+	if tete_l.has("pas_moteur"):
+		# (carré centré sur le relief détaillé, tout entier dans le relevé lointain)
+		var cx: float = (e[0] + e[2]) * 0.5
+		var cz: float = (e[1] + e[3]) * 0.5
+		var x0_l: float = float(tete_l["x0"])
+		var z0_l: float = float(tete_l["z0"])
+		var p_l: float = float(tete_l["pas"])
+		var demi: float = minf(minf(cx - x0_l, x0_l + (int(tete_l["nx"]) - 1) * p_l - cx),
+			minf(cz - z0_l, z0_l + (int(tete_l["nz"]) - 1) * p_l - cz))
+		var pas_n: float = clampf(float(tete_l["pas_moteur"]), PAS_LOINTAIN_NET_MIN, PAS_LOINTAIN_RELEVE)
+		var cote_n: float = minf(2.0 * demi, COTE_LOINTAIN_NET_MAX)
+		if cote_n > maxf(e[2] - e[0], e[3] - e[1]) + 2000.0:
+			pas_l = pas_n
+			n = int(floor(cote_n / pas_l)) + 1
+			lointain_net = {"n": n, "pas": pas_l}
 	var xo: float = (e[0] + e[2]) * 0.5 - (n - 1) * pas_l * 0.5
 	var zn: float = (e[1] + e[3]) * 0.5 - (n - 1) * pas_l * 0.5
 	var h_ech_l: float = maxf(0.25, e[5] / 65000.0)
@@ -724,9 +752,53 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	var teintes: Dictionary = _livrees(ouverte.donnees_moteur("livrees.json"))
 	if not teintes.is_empty():
 		tables["TEINTES_CABINES"] = teintes
+	var photo_l: PackedByteArray = PackedByteArray()
+	if not lointain_net.is_empty() and bool(tete_l.get("photo", false)):
+		photo_l = _photo_lointain(ouverte, tete_l, xo, zn, (n - 1) * pas_l)
+		lointain_net["photo"] = not photo_l.is_empty()
 	return {"domaine.json": JSON.stringify({"tables": tables}).to_utf8_buffer(), "lignes.bin": lignes_bin,
 		"relief_hauteurs.png": relief, "relief_lointain_hauteurs.png": lointain,
-		"relief_ortho.jpg": _image_teinte(h_relief, nx, nz, e[6]), "relief_lointain.jpg": _image_teinte(h_loin, n, n, pas_l)}
+		"relief_ortho.jpg": _image_teinte(h_relief, nx, nz, e[6]),
+		"relief_lointain.jpg": photo_l if not photo_l.is_empty() else _image_teinte(h_loin, n, n, pas_l)}
+
+
+## En-tête du relief lointain relevé (moteur/relief_lointain.json) ; {} s'il manque ou ne se lit pas.
+func _tete_lointain(ouverte: Object) -> Dictionary:
+	var brut_t: PackedByteArray = ouverte.donnees_moteur("relief_lointain.json")
+	if brut_t.is_empty():
+		return {}
+	var tete: Variant = JSON.parse_string(brut_t.get_string_from_utf8())
+	if not (tete is Dictionary):
+		return {}
+	for cle in ["nx", "nz", "x0", "z0", "pas"]:
+		if not ((tete as Dictionary).get(cle) is float):
+			return {}
+	if (tete as Dictionary).has("pas_moteur") and not ((tete as Dictionary)["pas_moteur"] is float):
+		(tete as Dictionary).erase("pas_moteur")
+	return tete
+
+
+## Photo aérienne de l'anneau (moteur/relief_lointain_photo.jpg : bords = bords du relevé lointain, ligne 0 au nord),
+## recadrée sur le carré de l'anneau [xo, xo + cote] × [zn, zn + cote]. Vide si elle manque ou ne couvre pas le carré.
+func _photo_lointain(ouverte: Object, tete: Dictionary, xo: float, zn: float, cote: float) -> PackedByteArray:
+	var brut: PackedByteArray = ouverte.donnees_moteur("relief_lointain_photo.jpg")
+	if brut.is_empty():
+		return PackedByteArray()
+	var img: Image = Image.new()
+	if img.load_jpg_from_buffer(brut) != OK or img.get_width() < 2 or img.get_height() < 2 or img.get_width() > 8192 \
+			or img.get_height() > 8192:
+		push_warning("Cimes : photo du relief lointain illisible, teinte à la place")
+		return PackedByteArray()
+	var p: float = float(tete["pas"])
+	var lx: float = (int(tete["nx"]) - 1) * p
+	var lz: float = (int(tete["nz"]) - 1) * p
+	var r: Rect2i = Rect2i(int(round((xo - float(tete["x0"])) / lx * img.get_width())),
+		int(round((zn - float(tete["z0"])) / lz * img.get_height())),
+		int(round(cote / lx * img.get_width())), int(round(cote / lz * img.get_height())))
+	if r.position.x < 0 or r.position.y < 0 or r.end.x > img.get_width() or r.end.y > img.get_height() or r.size.x < 2:
+		push_warning("Cimes : photo du relief lointain hors de l'anneau, teinte à la place")
+		return PackedByteArray()
+	return img.get_region(r).save_jpg_to_buffer(0.9)
 
 
 ## Relief lointain relevé (moteur/relief_lointain.f32 + .json, outils/relief_lointain.py) : hors du relief détaillé,
