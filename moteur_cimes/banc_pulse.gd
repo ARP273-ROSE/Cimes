@@ -165,29 +165,29 @@ func _tick() -> void:
 
 ## Téléphérique à tracteur libre : par voie, la cabine, l'écart maxi sous le porteur et la garde au sol mini.
 func _mesurer_tracteur() -> void:
-	for mi in _lg.find_children("TracteurLibre", "MeshInstance3D", true, false):
-		var m: ArrayMesh = (mi as MeshInstance3D).mesh
-		if m.get_surface_count() == 0:
-			continue
-		var vs: PackedVector3Array = m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	# (le tracteur libre est courbé par son nuanceur : sa hauteur dessinée est y_tracteur_libre, pas les sommets du tube)
+	var L: float = float(_lg.call("longueur_h"))
+	for montee in [true, false]:
+		var x: float = float(_lg.call("_x_brin", montee))
 		var ecart: float = 0.0
 		var d_e: float = 0.0
 		var garde: float = INF
 		var d_g: float = 0.0
-		for k in range(0, vs.size(), 6):
-			var q: Vector3 = vs[k]
-			var d: float = -q.z
-			var e: float = float(_lg.call("y_cable", d, true)) - q.y
+		var d: float = 0.0
+		while d <= L:
+			var y: float = float(_lg.call("y_tracteur_libre", d, montee))
+			var e: float = float(_lg.call("y_cable", d, montee)) - y
 			if e > ecart:
 				ecart = e
 				d_e = d
-			var g: float = q.y - float(_lg.call("_sol", q.x, q.z))
+			var g: float = y - float(_lg.call("_sol", x, -d))
 			if g < garde:
 				garde = g
 				d_g = d
+			d += 8.0
 		var vh: Array = _lg.get("_vehicules")
 		print("  tracteur %s : cabines à %.0f / %.0f m ; jusqu'à %.1f m sous le porteur (d = %.0f m) ; garde au sol mini %.1f m (d = %.0f m)" % [
-			mi.get_parent().name if mi.get_parent() != _lg else "", float(vh[0][1]), float(vh[1][1]), ecart, d_e, garde, d_g])
+			"montée" if montee else "descente", float(vh[0][1]), float(vh[1][1]), ecart, d_e, garde, d_g])
 
 
 ## Petites cabines du pulsé : 4 places (ligne et véhicule), 4 passagers dessinés au plus, intérieur réduit.

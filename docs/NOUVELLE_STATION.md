@@ -170,6 +170,15 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   (`[côté en tête, fruit]` : fût effilé dans le sens de la ligne, en mètres et mètres par mètre de hauteur).
   `gare_batie` (`"amont"`, `"aval"` ou `"les_deux"`) : la gare est dessinée par un édifice de la station, le moteur
   n'y pose que le quai (pas de bâtiment générique en doublon ; sur une boucle, la poulie seule).
+  `arrivee_pente` (`"amont"`, `"aval"` ou `"les_deux"`, téléphérique va-et-vient) : gare en porte-à-faux sur le vide —
+  le porteur garde jusqu'à son ancrage (4 m derrière la cabine à quai) la pente qu'il a au nez, sans sabot cintré ; la
+  cabine s'arrête au nez, plancher au niveau du quai ; quais de béton sur consoles de part et d'autre des baies,
+  débordant de 4 m au-dessus du vide, rien sous les baies, garde-corps et portillons (cotes ESTIMÉES). Le rocher d'un
+  édifice doit être creusé sous la pente de la cabine (Aiguille du Midi : `batisseurs/aiguille_du_midi.py`).
+  Banc : `moteur/cimes/banc_porte_a_faux.gd` (chariot dans la pente, caisse hors du décor solide, tracteur libre).
+  `quai_amont` (altitude, m) : quai de la gare amont à cette altitude, quand la gare est bâtie par un édifice hors du
+  relief affiché (le moteur pose sinon la gare sur le relief au bout de la ligne : 40 m sous la gare de l'Aiguille du
+  Midi avec le relief à 25 m). `lignes.<clé>.altitude_amont` ne change que le profil du relevé, pas celui du jeu.
   `pulse` (`{"groupe": 3, "trains": 12, "ecart": 3, "arret": 10, "lent": 2}`) : marche pulsée, quelle que soit la
   famille du relevé — petites cabines à pince fixe en trains de `groupe` (écart `ecart` m) répartis sur la boucle ; le
   câble s'arrête `arret` s quand un train est en gare et roule à `lent` m/s quand une cabine passe sur un pylône.

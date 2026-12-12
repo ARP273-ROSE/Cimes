@@ -12,6 +12,9 @@ extends Node3D
 ##   relief    c (centre, niveau 0), pas, n [nx, nz], h [nx·nz hauteurs, < 0 : trou], m (roche), m_plat (replats),
 ##             m_variante (taches de l'autre roche, étirées en hauteur comme des coulées) ;
 ##   garde_corps  c, r, h, m ;   barre  c, b (autre bout), r, m (câble ou barre droite, sans collision).     « solide » : false pour une pièce qu'on traverse (par défaut : boîtes et cylindres pleins).
+##   ascenseur  c (palier bas, au sol), b (palier haut), r (rayon des paliers, 0,5 à 5 m), m (encadrement des portes),
+##             vers (azimut de la sortie, degrés) : le skieur à pied qui attend ASC_ATTENTE s sur un palier est porté
+##             à l'autre (ascenseur dans le rocher, cabine non dessinée).
 
 const F: GDScript = preload("res://cimes/formes.gd")
 const FICHIER: String = "edifices.json"
@@ -24,6 +27,15 @@ const PORTEE: float = 9000.0
 var pret: bool = false
 var edifices: Array = []                   # {cle, noeud, pieces, triangles}
 var _mats: Dictionary = {}
+## Ascenseurs : [palier bas, palier haut (monde), rayon, direction de la sortie (monde)] ; _asc_local : ceux de l'édifice en
+## cours de lecture, dans son repère.
+var ascenseurs: Array = []
+var _asc_local: Array = []
+var _main: Node = null
+const ASC_ATTENTE: float = 3.0             # s à attendre sur le palier (portes, ESTIMÉ)
+var _asc_t: float = 0.0
+var _asc_k: int = -1                       # palier où l'on attend (2·i + 0 bas, + 1 haut)
+var _asc_quitte: bool = true               # descendu du palier depuis le dernier trajet
 
 
 static func _nombre(v: Variant, lo: float, hi: float) -> bool:
@@ -105,6 +117,7 @@ func preparer(main: Node, seul: int = -1) -> void:
 		pret = true
 		return
 	_matieres((lu as Dictionary).get("matieres"))
+	_main = main
 	var rang: int = -1
 	for e in ((lu as Dictionary)["edifices"] as Array).slice(0, EDIFICES_MAX):
 		rang += 1
@@ -120,6 +133,7 @@ func preparer(main: Node, seul: int = -1) -> void:
 		corps.collision_layer = CollisionsJeu.COUCHE_DECOR
 		corps.collision_mask = 0
 		var n_pieces: int = 0
+		_asc_local = []
 		for p in (d["pieces"] as Array).slice(0, PIECES_MAX):
 			if p is Dictionary and _piece(p, surfaces, corps):
 				n_pieces += 1
@@ -147,6 +161,9 @@ func preparer(main: Node, seul: int = -1) -> void:
 		noeud.add_child(mi)
 		noeud.add_child(corps)
 		add_child(noeud)
+		for a in _asc_local:
+			ascenseurs.append([noeud.transform * (a[0] as Vector3), noeud.transform * (a[1] as Vector3), a[2],
+				noeud.transform.basis * Vector3(cos(float(a[3])), 0.0, sin(float(a[3])))])
 		edifices.append({"cle": _nom(d.get("cle")), "noeud": noeud, "pieces": n_pieces, "triangles": F.triangles(surfaces)})
 	pret = true
 	var resume: Array = []
@@ -319,6 +336,68 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			for k in range(16):
 				var ak: float = TAU * k / 16.0
 				F.boite(m, Vector3(rg * cos(ak) - 0.03, 0.0, rg * sin(ak) - 0.03), Vector3(rg * cos(ak) + 0.03, hg, rg * sin(ak) + 0.03), xg)
+		"ascenseur":
+			var b2: Variant = _v3(p.get("b"), -400.0, 400.0)
+			if b2 == null or not _nombre(p.get("r"), 0.5, 5.0) or ((b2 as Vector3) - (c as Vector3)).length() < 3.0:
+				return false
+			var vers: float = deg_to_rad(float(p["vers"])) if _nombre(p.get("vers"), -360.0, 360.0) else 0.0
+			_asc_local.append([c, b2, float(p["r"]), vers])
+			# encadrement de porte à chaque palier, face à la sortie (sans collision)
+			var dehors3: Vector3 = Vector3(cos(vers), 0.0, sin(vers))
+			for q in [c, b2]:
+				var xa: Transform3D = Transform3D(Basis(Vector3.UP.cross(dehors3), Vector3.UP, dehors3), (q as Vector3) - dehors3 * float(p["r"]))
+				F.boite(m, Vector3(-0.75, 0.0, -0.1), Vector3(-0.6, 2.3, 0.1), xa)
+				F.boite(m, Vector3(0.6, 0.0, -0.1), Vector3(0.75, 2.3, 0.1), xa)
+				F.boite(m, Vector3(-0.75, 2.3, -0.1), Vector3(0.75, 2.5, 0.1), xa)
 		_:
 			return false
 	return true
+
+
+## Ascenseurs : le skieur à pied, immobile sur un palier, est porté à l'autre après ASC_ATTENTE s ; il faut sortir
+## du palier avant de reprendre l'ascenseur.
+func _process(delta: float) -> void:
+	if ascenseurs.is_empty() or _main == null:
+		return
+	var sk: Variant = _main.get("skieur")
+	if sk == null or not (sk is CharacterBody3D) or not sk.get("actif") or sk.get("embarque"):
+		_asc_t = 0.0
+		return
+	var pos: Vector3 = (sk as Node3D).global_position
+	var k_ici: int = -1
+	for i in range(ascenseurs.size()):
+		for haut in [0, 1]:
+			var q: Vector3 = ascenseurs[i][haut]
+			if Vector2(pos.x - q.x, pos.z - q.z).length() < float(ascenseurs[i][2]) and absf(pos.y - q.y) < 2.5:
+				k_ici = 2 * i + haut
+	if k_ici < 0:
+		_asc_quitte = true
+		_asc_t = 0.0
+		_asc_k = -1
+		return
+	if not _asc_quitte:
+		return
+	if k_ici != _asc_k:
+		_asc_k = k_ici
+		_asc_t = 0.0
+		_message("Ascenseur : départ dans %d s" % int(ceil(ASC_ATTENTE)))
+	_asc_t += delta
+	if _asc_t < ASC_ATTENTE:
+		return
+	var e: Array = ascenseurs[k_ici / 2]
+	var vers_haut: bool = k_ici % 2 == 0
+	var but: Vector3 = (e[1] if vers_haut else e[0]) as Vector3
+	var dehors: Vector3 = e[3]
+	if sk.has_method("activer"):
+		sk.call("activer", but + Vector3(0.0, 0.1, 0.0), atan2(-dehors.x, -dehors.z))
+	sk.set("refuge", but)
+	sk.set("dernier_sol", but)
+	_asc_quitte = false
+	_asc_t = 0.0
+	_message("Ascenseur : %s (%.0f m)" % ["en haut" if vers_haut else "en bas", absf((e[1] as Vector3).y - (e[0] as Vector3).y)])
+
+
+func _message(t: String) -> void:
+	var cs: Variant = _main.get("commandes_skieur")
+	if cs != null and (cs as Object).has_method("message"):
+		cs.call("message", t, 3.0)
