@@ -399,6 +399,38 @@ var _mat_terrain: ShaderMaterial = null
 var _mat_loin: ShaderMaterial = null
 var _tex_ortho: ImageTexture = null
 var _mat_trait: ShaderMaterial = null
+# --- couronne grossière d'un anneau lointain à deux mailles (table RELIEF_COURONNE, relief_couronne.f32 et .jpg,
+# déduits par la porte : cimes/porte.gd, _deux_mailles) : au-delà de l'anneau fin, jusqu'au bord du relevé lointain, à
+# la maille du relevé. Même nuanceur que l'anneau ; le fondu de bord passe de l'anneau fin au bord de la couronne.
+# Rien sans la table. Raccord : bords de l'anneau fin et du trou confondus (porte.gd, _raccorder_couronne), plus une
+# jupe de JUPE_COURONNE m sous le bord du trou contre les fentes d'arrondi. Préparée dans son fil, posée avant « prêt ».
+const JUPE_COURONNE: float = 40.0
+var _couronne: Dictionary = {}        # table RELIEF_COURONNE retenue ({} : pas de couronne)
+var _tache_couronne: int = -1
+var _tableaux_couronne: Array = []
+var _img_couronne: Image = null
+var _mat_couronne: ShaderMaterial = null
+var _t0_couronne: int = 0
+## Durée de la préparation de la couronne, de build() à sa pose (ms) : lue par les bancs. −1 sans couronne.
+var couronne_ms: int = -1
+var _couronne_fil_ms: float = 0.0
+## Anneau fin d'un anneau à deux mailles : ses hauteurs viennent en flottants (relief_lointain_hauteurs.f32, déduit
+## par la porte à la place de l'image 16 bits) — ni image à décoder, ni arrondi au raccord avec la couronne ; ses
+## sommets enfouis sous le relief détaillé, qu'aucun triangle ne prend, ne sont ni calculés ni envoyés
+## (_tableaux_lointain_direct). Faux pour toute autre station : chemin d'origine, inchangé.
+var _hl_direct: bool = false
+## Où part le temps de la construction (ms, par étape, « total » de build() à « prêt ») : lu par les bancs
+## (cimes/banc_lointain.gd). Étapes de la préparation comptées dans son fil ; sans fils (par tranches), elles
+## comprennent l'attente entre deux images.
+var temps_ms: Dictionary = {}
+var _t_build: int = 0
+var _t_etape: int = 0
+
+
+func _temps(nom: String) -> void:
+	var t: int = Time.get_ticks_usec()
+	temps_ms[nom] = float(temps_ms.get(nom, 0.0)) + (t - _t_etape) / 1000.0
+	_t_etape = t
 
 # --- aménagements des gares : pièces de terrain fines -------------------------
 ## Posé par main.gd avant la fin de la construction : une entrée par gare,
@@ -443,10 +475,21 @@ func build(t: TunnelBuilder, cran: int = 0) -> void:
 	# (photo au mètre du pack : celle-ci ne sert plus qu'au loin, à plus de 16 m par texel)
 	if ReliefFin.voulu(cran) and ReliefFin.niveau_hd() > 0 and FileAccess.file_exists(ReliefFin.dossier_pack().path_join("ortho.pnhd")):
 		_ortho_l = 2048
+	_t_build = Time.get_ticks_usec()
+	_t_etape = _t_build
 	_octets = _octets_png("res://textures/relief_hauteurs.png")
-	_octets_loin = _octets_png("res://textures/relief_lointain_hauteurs.png")
+	_temps("image_hauteurs")
+	if not DonneesStation.table("RELIEF_COURONNE").is_empty():
+		var hl: PackedFloat32Array = DonneesStation.octets("relief_lointain_hauteurs.f32", "").to_float32_array()
+		if hl.size() == ReliefLointainDonnees.N * ReliefLointainDonnees.N:
+			_hl = hl
+			_hl_direct = true
+	if not _hl_direct:
+		_octets_loin = _octets_png("res://textures/relief_lointain_hauteurs.png")
+	_temps("image_hauteurs_lointain")
 	_h.resize(ReliefDonnees.NX * ReliefDonnees.NZ)
-	_hl.resize(ReliefLointainDonnees.N * ReliefLointainDonnees.N)
+	if not _hl_direct:
+		_hl.resize(ReliefLointainDonnees.N * ReliefLointainDonnees.N)
 	_dx = (ReliefDonnees.X_EST - ReliefDonnees.X_OUEST) / float(ReliefDonnees.NX - 1)
 	_dz = (ReliefDonnees.Z_SUD - ReliefDonnees.Z_NORD) / float(ReliefDonnees.NZ - 1)
 	var i0: int = 0
@@ -465,6 +508,8 @@ func build(t: TunnelBuilder, cran: int = 0) -> void:
 			_tuiles.append([a * cl, mini((a + 1) * cl, nl - 1), b * cl, mini((b + 1) * cl, nl - 1), true])
 	_tableaux.resize(_tuiles.size())
 	visible = false
+	_couronne_lancer()
+	_temps("tuiles_listees")
 	if OS.has_feature("threads"):
 		_tache = WorkerThreadPool.add_task(_preparer_tout, false, "relief")
 	print("[Relief] maille %d m, orthophoto %d px, %d tuiles, préparation %s" % [
@@ -498,6 +543,9 @@ func _exit_tree() -> void:
 			OS.delay_msec(1)
 		WorkerThreadPool.wait_for_task_completion(_tache)
 		_tache = -1
+	if _tache_couronne >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tache_couronne)
+		_tache_couronne = -1
 
 
 func _process(delta: float) -> void:
@@ -550,10 +598,16 @@ func _preparer(fin_us: int) -> void:
 				for j in range(nx):
 					var o: int = 3 * (base + j)
 					_h[base + j] = h_base + float(int(_octets[o]) * 256 + int(_octets[o + 1])) * h_echelle
+			elif _hl_direct:
+				_raccorder_anneau_direct()
+				_k = nz + ReliefLointainDonnees.N - 1
 			else:
 				_decoder_ligne_lointaine(_k - nz)
 			_k += 1
+			if _k == nz:
+				_temps("decodage")
 			if _k >= nz + ReliefLointainDonnees.N:
+				_temps("decodage_lointain")
 				var seules: bool = ReliefFin.normales_voulues(_cran_depart)
 				var h0: PackedFloat32Array = _h.duplicate() if ReliefFin.voulu(_cran_depart) or seules else PackedFloat32Array()
 				# (les gares du funiculaire s'annoncent au fil principal après le départ de ce fil : sans les attendre,
@@ -578,15 +632,19 @@ func _preparer(fin_us: int) -> void:
 				_k = 0
 				_octets = PackedByteArray()
 				_octets_loin = PackedByteArray()
+				_temps("gares_et_relief_fin")
 		else:
 			var t: Array = _tuiles[_k]
-			_tableaux[_k] = _tableaux_lointain(t) if t[4] else _tableaux_tuile(t)
+			_tableaux[_k] = (_tableaux_lointain_direct(t) if _hl_direct else _tableaux_lointain(t)) if t[4] else _tableaux_tuile(t)
+			_temps("tuiles_lointaines" if t[4] else "tuiles")
 			_k += 1
 			if _k >= _tuiles.size():
 				# images de l'orthophoto préparées ici (fil de travail quand il
 				# y en a un) : au fil principal, l'envoi seul
 				_img_ortho = _image_ortho("res://textures/relief_ortho.jpg")
+				_temps("photo")
 				_img_loin = _image_ortho("res://textures/relief_lointain.jpg")
+				_temps("photo_lointaine")
 				_etape = 2
 				_k = 0
 		if Time.get_ticks_usec() > fin_us:
@@ -609,6 +667,39 @@ func _decoder_ligne_lointaine(i: int) -> void:
 				and z > ReliefDonnees.Z_NORD - pas and z < ReliefDonnees.Z_SUD + pas:
 			hh = _hauteur_bloc(x, z)
 		_hl[i * n + j] = hh
+
+
+## Anneau en flottants (_hl_direct) : hauteurs déjà dans _hl ; les non finies mises à 0, et seuls les nœuds à deux
+## mailles au plus du bord du bloc détaillé (dedans, et une maille dehors) prennent l'altitude du bloc, comme
+## _decoder_ligne_lointaine — plus au cœur, aucun triangle : la valeur déduite par la porte (le même relief) reste.
+func _raccorder_anneau_direct() -> void:
+	var n: int = ReliefLointainDonnees.N
+	var pas: float = ReliefLointainDonnees.PAS
+	var xo: float = ReliefLointainDonnees.X_OUEST
+	var zn: float = ReliefLointainDonnees.Z_NORD
+	for q in range(n * n):
+		if not is_finite(_hl[q]):
+			_hl[q] = 0.0
+	# (nœuds strictement à moins d'une maille hors du bloc, comme la condition d'origine)
+	var j_a: int = maxi(int(floor((ReliefDonnees.X_OUEST - pas - xo) / pas)) + 1, 0)
+	var j_b: int = mini(int(ceil((ReliefDonnees.X_EST + pas - xo) / pas)) - 1, n - 1)
+	var i_a: int = maxi(int(floor((ReliefDonnees.Z_NORD - pas - zn) / pas)) + 1, 0)
+	var i_b: int = mini(int(ceil((ReliefDonnees.Z_SUD + pas - zn) / pas)) - 1, n - 1)
+	# (au cœur d'une rangée : de la bande ouest on saute à la bande est)
+	var j_c: int = int(ceil((ReliefDonnees.X_OUEST + 2.0 * pas - xo) / pas))
+	var j_d: int = int(floor((ReliefDonnees.X_EST - 2.0 * pas - xo) / pas))
+	for i in range(i_a, i_b + 1):
+		var z: float = zn + i * pas
+		var au_coeur: bool = z > ReliefDonnees.Z_NORD + 2.0 * pas and z < ReliefDonnees.Z_SUD - 2.0 * pas and j_d > j_c
+		var j: int = j_a
+		while j <= j_b:
+			if au_coeur and j > j_c and j < j_d:
+				j = j_d
+			var x: float = xo + j * pas
+			if x > ReliefDonnees.X_OUEST - pas and x < ReliefDonnees.X_EST + pas \
+					and z > ReliefDonnees.Z_NORD - pas and z < ReliefDonnees.Z_SUD + pas:
+				_hl[i * n + j] = _hauteur_bloc(x, z)
+			j += 1
 
 
 func _tableaux_tuile(t: Array) -> Array:
@@ -770,6 +861,84 @@ func _tableaux_lointain(t: Array) -> Array:
 	return arr
 
 
+## _tableaux_lointain pour l'anneau en flottants (_hl_direct) : mêmes triangles, mais les sommets enfouis sous le
+## bloc détaillé (toutes leurs mailles sautées) ne sont pas faits — 40 % des sommets de l'anneau fin de Chamonix —,
+## tableaux remplis en place et normale calculée sur place (même formule que _normale_grille).
+func _tableaux_lointain_direct(t: Array) -> Array:
+	var n: int = ReliefLointainDonnees.N
+	var pas: float = ReliefLointainDonnees.PAS
+	var xo: float = ReliefLointainDonnees.X_OUEST
+	var zn: float = ReliefLointainDonnees.Z_NORD
+	var w: int = t[3] - t[2] + 1
+	var ht: int = t[1] - t[0] + 1
+	var verts: PackedVector3Array = PackedVector3Array()
+	var uvs: PackedVector2Array = PackedVector2Array()
+	var normales: PackedVector3Array = PackedVector3Array()
+	var idx: PackedInt32Array = PackedInt32Array()
+	var carte: PackedInt32Array = PackedInt32Array()     # nœud de la tuile → sommet (−1 : enfoui)
+	verts.resize(w * ht)
+	uvs.resize(w * ht)
+	normales.resize(w * ht)
+	carte.resize(w * ht)
+	idx.resize((w - 1) * (ht - 1) * 6)
+	# enfoui : les quatre mailles autour du nœud sont entièrement dans le bloc détaillé
+	var x_a: float = ReliefDonnees.X_OUEST + pas
+	var x_b: float = ReliefDonnees.X_EST - pas
+	var z_a: float = ReliefDonnees.Z_NORD + pas
+	var z_b: float = ReliefDonnees.Z_SUD - pas
+	var inv: float = 1.0 / (n - 1)
+	var m: int = 0
+	var c: int = 0
+	for ii in range(t[0], t[1] + 1):
+		var z: float = zn + ii * pas
+		var dans_z: bool = z >= z_a and z <= z_b
+		var i0: int = maxi(ii - 1, 0)
+		var i1: int = mini(ii + 1, n - 1)
+		var dz: float = pas * (i1 - i0)
+		var v: float = float(ii) * inv
+		var base: int = ii * n
+		for jj in range(t[2], t[3] + 1):
+			var x: float = xo + jj * pas
+			if dans_z and x >= x_a and x <= x_b:
+				carte[c] = -1
+				c += 1
+				continue
+			var j0: int = maxi(jj - 1, 0)
+			var j1: int = mini(jj + 1, n - 1)
+			carte[c] = m
+			c += 1
+			verts[m] = Vector3(x, _hl[base + jj], z)
+			uvs[m] = Vector2(float(jj) * inv, v)
+			normales[m] = Vector3(-(_hl[base + j1] - _hl[base + j0]) / (pas * (j1 - j0)), 1.0,
+				-(_hl[i1 * n + jj] - _hl[i0 * n + jj]) / dz).normalized()
+			m += 1
+	verts.resize(m)
+	uvs.resize(m)
+	normales.resize(m)
+	var k: int = 0
+	for a_i in range(ht - 1):
+		var z0: float = zn + (t[0] + a_i) * pas
+		var maille_z: bool = z0 >= ReliefDonnees.Z_NORD and z0 + pas <= ReliefDonnees.Z_SUD
+		for a_j in range(w - 1):
+			var x0: float = xo + (t[2] + a_j) * pas
+			if maille_z and x0 >= ReliefDonnees.X_OUEST and x0 + pas <= ReliefDonnees.X_EST:
+				continue
+			var a: int = a_i * w + a_j
+			var q1: int = carte[a + 1]
+			var q2: int = carte[a + w]
+			idx[k] = carte[a]; idx[k + 1] = q1; idx[k + 2] = q2
+			idx[k + 3] = q1; idx[k + 4] = carte[a + w + 1]; idx[k + 5] = q2
+			k += 6
+	idx.resize(k)
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = normales
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	return arr
+
+
 var _img_ortho: Image = null
 var _img_loin: Image = null
 
@@ -824,12 +993,16 @@ func _creer_maillages(fin_us: int) -> void:
 		_k += 1
 		if Time.get_ticks_usec() > fin_us:
 			return
+	if not _couronne.is_empty() and not _couronne_poser():
+		return
 	while not _finition_pas():
 		if Time.get_ticks_usec() > fin_us:
 			return
 	_tableaux.clear()
 	_etape = 3
 	pret = true
+	_temps("maillages_et_finitions")
+	temps_ms["total"] = (Time.get_ticks_usec() - _t_build) / 1000.0
 	print("[Relief] prêt")
 
 
@@ -880,13 +1053,152 @@ func _materiaux_pas() -> void:
 			_mat_loin.set_shader_parameter("bloc", Vector4(ReliefDonnees.X_OUEST, ReliefDonnees.Z_NORD,
 				ReliefDonnees.X_EST, ReliefDonnees.Z_SUD))
 			var cote_l: float = (ReliefLointainDonnees.N - 1) * ReliefLointainDonnees.PAS
+			# (anneau à deux mailles : l'anneau fin ne s'efface pas à son bord, c'est la couronne qui s'efface au sien)
 			_mat_loin.set_shader_parameter("anneau", Vector4(ReliefLointainDonnees.X_OUEST, ReliefLointainDonnees.Z_NORD,
-				ReliefLointainDonnees.X_OUEST + cote_l, ReliefLointainDonnees.Z_NORD + cote_l))
+				ReliefLointainDonnees.X_OUEST + cote_l, ReliefLointainDonnees.Z_NORD + cote_l) if _couronne.is_empty()
+				else _couronne_cadre())
 		5:
 			_hiver_mat(_mat_terrain, true)
 		6:
 			_hiver_mat(_mat_loin, false)
 	_pas_mat += 1
+
+
+## Couronne de l'anneau à deux mailles : table lue et vérifiée, maillage préparé dans son fil (sans fils : à la pose).
+func _couronne_lancer() -> void:
+	var t: Dictionary = DonneesStation.table("RELIEF_COURONNE")
+	if t.is_empty():
+		return
+	var n: int = int(t["n"])
+	var a: int = int(t["trou"][0])
+	var b: int = int(t["trou"][1])
+	var h: PackedFloat32Array = DonneesStation.octets("relief_couronne.f32", "").to_float32_array()
+	if n < 4 or n > 16384 or not (float(t["pas"]) > 0.0) or h.size() != n * n or a < 1 or b <= a or b >= n - 1:
+		push_warning("Relief : couronne du relief lointain illisible, laissée")
+		return
+	_couronne = t
+	_t0_couronne = Time.get_ticks_msec()
+	if OS.has_feature("threads"):
+		_tache_couronne = WorkerThreadPool.add_task(_couronne_preparer.bind(h), false, "couronne")
+	else:
+		_couronne_preparer(h)
+
+
+## Emprise de la couronne (x ouest, z nord, x est, z sud).
+func _couronne_cadre() -> Vector4:
+	var cote: float = (int(_couronne["n"]) - 1) * float(_couronne["pas"])
+	return Vector4(float(_couronne["x_ouest"]), float(_couronne["z_nord"]), float(_couronne["x_ouest"]) + cote,
+		float(_couronne["z_nord"]) + cote)
+
+
+## Fil de la couronne : sommets (n × n, plus la jupe), normales, coordonnées de la photo, triangles hors du trou ; et
+## sa photo décodée (relief_couronne.jpg, cadre « uv » de la table).
+func _couronne_preparer(h: PackedFloat32Array) -> void:
+	var n: int = int(_couronne["n"])
+	var pas: float = float(_couronne["pas"])
+	var xo: float = float(_couronne["x_ouest"])
+	var zn: float = float(_couronne["z_nord"])
+	var a: int = int(_couronne["trou"][0])
+	var b: int = int(_couronne["trou"][1])
+	var uv0: Vector2 = Vector2(float(_couronne["uv"][0]), float(_couronne["uv"][1]))
+	var uv1: Vector2 = Vector2(float(_couronne["uv"][2]), float(_couronne["uv"][3])) - uv0
+	var verts: PackedVector3Array = PackedVector3Array()
+	var normales: PackedVector3Array = PackedVector3Array()
+	var uvs: PackedVector2Array = PackedVector2Array()
+	var nb: int = n * n
+	var nj: int = 4 * (b - a)                  # sommets de la jupe : le tour du trou
+	verts.resize(nb + nj)
+	normales.resize(nb + nj)
+	uvs.resize(nb + nj)
+	var inv: float = 1.0 / (n - 1)
+	for q in range(nb):
+		if not is_finite(h[q]):
+			h[q] = 0.0
+	for j in range(n):
+		var j0: int = maxi(j - 1, 0)
+		var j1: int = mini(j + 1, n - 1)
+		var z: float = zn + j * pas
+		for i in range(n):
+			var i0: int = maxi(i - 1, 0)
+			var i1: int = mini(i + 1, n - 1)
+			var q: int = j * n + i
+			verts[q] = Vector3(xo + i * pas, h[q], z)
+			normales[q] = Vector3(-(h[j * n + i1] - h[j * n + i0]) / (pas * (i1 - i0)), 1.0,
+				-(h[j1 * n + i] - h[j0 * n + i]) / (pas * (j1 - j0))).normalized()
+			uvs[q] = uv0 + uv1 * Vector2(i * inv, j * inv)
+	var idx: PackedInt32Array = PackedInt32Array()
+	idx.resize(((n - 1) * (n - 1) - (b - a) * (b - a)) * 6 + nj * 6)
+	var m: int = 0
+	for j in range(n - 1):
+		var dans_j: bool = j >= a and j < b
+		for i in range(n - 1):
+			if dans_j and i >= a and i < b:
+				continue
+			var c: int = j * n + i
+			idx[m] = c; idx[m + 1] = c + 1; idx[m + 2] = c + n
+			idx[m + 3] = c + 1; idx[m + 4] = c + n + 1; idx[m + 5] = c + n
+			m += 6
+	# jupe : tour du trou (nord, est, sud, ouest), chaque sommet du bord recopié JUPE_COURONNE m plus bas
+	var tour: PackedInt32Array = PackedInt32Array()
+	for i in range(a, b):
+		tour.append(a * n + i)
+	for j in range(a, b):
+		tour.append(j * n + b)
+	for i in range(b, a, -1):
+		tour.append(b * n + i)
+	for j in range(b, a, -1):
+		tour.append(j * n + a)
+	for t in range(nj):
+		verts[nb + t] = verts[tour[t]] - Vector3(0.0, JUPE_COURONNE, 0.0)
+		normales[nb + t] = normales[tour[t]]
+		uvs[nb + t] = uvs[tour[t]]
+	for t in range(nj):
+		var u: int = (t + 1) % nj
+		idx[m] = tour[t]; idx[m + 1] = tour[u]; idx[m + 2] = nb + t
+		idx[m + 3] = tour[u]; idx[m + 4] = nb + u; idx[m + 5] = nb + t
+		m += 6
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = normales
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	_img_couronne = _image_ortho("res://textures/relief_couronne.jpg")
+	_tableaux_couronne = arr
+	_couronne_fil_ms = float(Time.get_ticks_msec() - _t0_couronne)
+
+
+## Fil principal : pose la couronne sous le relief dès que son fil a fini. Vrai quand elle est posée.
+func _couronne_poser() -> bool:
+	if couronne_ms >= 0:
+		return true
+	if _tache_couronne >= 0:
+		if not WorkerThreadPool.is_task_completed(_tache_couronne):
+			return false
+		WorkerThreadPool.wait_for_task_completion(_tache_couronne)
+		_tache_couronne = -1
+	_mat_couronne = _shader(SHADER_LOINTAIN)
+	_mat_couronne.set_shader_parameter("ortho", ImageTexture.create_from_image(_img_couronne))
+	_img_couronne = null
+	# (aucun trou découpé au nuanceur : le maillage n'a pas de triangle dans l'anneau fin, la jupe reste entière)
+	_mat_couronne.set_shader_parameter("bloc", Vector4(1e9, 1e9, -1e9, -1e9))
+	_mat_couronne.set_shader_parameter("anneau", _couronne_cadre())
+	_hiver_mat(_mat_couronne, false)
+	var am: ArrayMesh = ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _tableaux_couronne)
+	am.surface_set_material(0, _mat_couronne)
+	_tableaux_couronne = []
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = "Couronne"
+	mi.mesh = am
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = 1 | Cabin.LAYER_RELIEF
+	add_child(mi)
+	couronne_ms = Time.get_ticks_msec() - _t0_couronne
+	temps_ms["couronne_fil"] = _couronne_fil_ms
+	print("COURONNE ", JSON.stringify({"sommets": am.surface_get_array_len(0),
+		"triangles": am.surface_get_array_index_len(0) / 3, "pret_ms": couronne_ms}))
+	return true
 
 
 ## Fin du chargement, un morceau à la fois (ensemble : une image de 430 ms). Vrai quand tout est posé.

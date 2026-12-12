@@ -408,6 +408,44 @@
     RECOMMANDATION : deux mailles 50 m / 10 km + 200 m / 60 km plutôt que 50 m ou 60 km d'une seule maille ; mesurer
     images/s et mémoire vidéo sur le PC, regarder le raccord à l'écran, puis seulement généraliser.
     150 tests verts (nouveau : test_anneau_lointain_a_deux_mailles).
+    (3ter) SUITE 12/12 (branche `agent/couronne`, Chamonix seule, NON GÉNÉRALISÉ, NON VU À L'ÉCRAN) :
+    a) Couronne INTÉGRÉE à `relief_builder.gd` (`_couronne_lancer`, `_couronne_preparer` dans son fil,
+    `_couronne_poser` avant « prêt ») : `cimes/couronne.gd` supprimé, plus d'appel à des fonctions privées ni de
+    retouche de `_mat_loin` après coup (le fondu de bord est réglé à la création des matériaux).
+    b) Lacs : `relief_lointain.py --eau` (ou `--eau-osm FICHIER` pour rejouer une réponse) — emprise des lacs et
+    retenues d'OpenStreetMap (ODbL ; natural=water, water=lake|reservoir, ≥ 0,5 km², relations recousues, îles
+    retirées), relief REMONTÉ au niveau de l'eau, jamais abaissé ; niveau = « ele » du lac s'il est à moins de 40 m de
+    la rive relevée, sinon premier décile de la rive ; compte rendu dans le .json (« eau »). CONSTAT : le diagnostic
+    d'hier était faux — le minimum de 198 m du relevé à 60 km est la plaine du Piémont (coin sud-est), PAS le Léman,
+    que les tuiles portent plat à 371,0 m (remonté à 372 : 14 532 nœuds, 7,3 m au plus près des rives). Les vrais
+    creux sont des retenues relevées à l'étiage : Dix 59 m, Girotte 51 m, Tseuzier 35 m, Toules 28-32 m… Essai :
+    23 lacs dans l'emprise, 20 remontés (15 821 nœuds de la couronne, 714 de l'anneau fin) ; photos et horizon
+    inchangés à l'octet. Surface d'eau teintée : RIEN à ajouter avec la photo — le lac plat porte l'eau sombre de la
+    mosaïque Sentinel-2 (Léman : RVB moyen 8/32/44) ; sans photo (teinte selon l'altitude) le lac n'est pas teinté.
+    c) Temps « prêt », mesuré (`ReliefBuilder.temps_ms`, publié par banc_lointain : « relief_temps_ms ») : l'image
+    PNG ne coûtait presque rien à décoder (12 ms) ; le surcoût de l'anneau fin était le décodage nœud par nœud
+    (468 ms contre 82 ms pour la réf.), ses tuiles (888 ms contre 124 ms) et, à la porte, l'encodage de l'image
+    (~0,4 s). Fait, en GDScript, SEULEMENT pour l'anneau à deux mailles (`_hl_direct` ; le chemin d'origine n'est pas
+    touché) : hauteurs de l'anneau fin en flottants (`relief_lointain_hauteurs.f32` déduit à la place de l'image
+    16 bits), altitude du bloc reprise seulement sur deux mailles au bord du relief détaillé, tuiles remplies en
+    place avec normale sur place, sommets enfouis sous le relief détaillé ni calculés ni envoyés.
+      anneau à deux mailles     déduction     prêt           décod. anneau  tuiles anneau  sommets  raccord  RSS max
+      avant (2 passages)        2,0 s         10,05-10,16 s  468 ms         888 ms         1 351 k  0,125 m  1 474-1 493 Mo
+      après (3 passages)        1,6-2,0 s      9,17-10,14 s  41-42 ms       360-374 ms     1 194 k  0,0001 m 1 427-1 653 Mo
+      réf. 250 m / 30 km (4)    1,6-2,0 s      8,58-10,15 s  37-82 ms       124-154 ms       143 k  —        1 228-1 458 Mo
+    Gagné dans le fil du relief : ~0,95 s (mesure stable d'un passage à l'autre) ; reste propre à l'anneau fin :
+    ~0,25 s de tuiles + la couronne dans son propre fil (~0,4 s, en parallèle). Le « prêt » total varie de ±0,8 s
+    d'un passage à l'autre à paquet égal (un autre moteur tournait sur la machine : réf. de 8,6 à 10,2 s) : l'écart
+    deux mailles − réf. n'est plus distinguable du bruit ici. Triangles inchangés (2 245 k) ; mémoire statique
+    954-984 Mo (avant 967-993). Sans écran : carte graphique et images/s NON mesurées.
+    PREUVES : sans `relief_lointain_fin.*`, les 6 fichiers déduits sont IDENTIQUES (SHA-256) avant/après sur
+    essai31-vallee-de-chamonix et essai31-praz-de-lys-sommand ; banc_depart OK sur ces deux paquets, sur le paquet à
+    deux mailles et sur Tignes.
+    RESTE : voir à l'écran (raccord, lacs, images/s, mémoire vidéo) ; station cuite pour le web : l'anneau à deux
+    mailles n'a plus d'image de hauteurs (`relief_lointain_hauteurs.png` exigée par le chemin cuit) — à traiter si le
+    web doit le prendre ; lacs de l'horizon (`--horizon --eau` marche mais n'a pas été refait) ; lacs sans photo non
+    teintés ; généralisation aux autres stations NON faite. 151 tests (nouveau :
+    test_relief_lointain_lacs_remontes_au_niveau_de_l_eau).
 16bis. Funitel (11/12) : véhicule (cadre à 4 pinces sur 2 câbles, caisse Zeta), pylônes, deux boucles de tracteur,
     branché (porte « funitel » → cabine_funitel ; compléments 3 Vallées : Péclet, 3 Vallées, Grand Fond, Thorens).
     Construit sans erreur (Péclet 3 042 m, 11 pylônes). Reste : demi-tour des deux câbles, lanceurs à double pneu,
