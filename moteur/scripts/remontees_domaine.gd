@@ -311,8 +311,10 @@ func _croisements() -> void:
 			print("[Croisement] %s / %s : pas de croisement en ligne (t %.0f, u %.0f)" % [c[0], c[1], t, u])
 			continue
 		print("[Croisement] %s à %.0f m, %s à %.0f m" % [c[0], t, c[1], u])
-		_pylone_impose(lo, u, 0.0, H_MAX_DESSOUS)
-		_pylone_impose(hi, t, H_MAX_DESSOUS + ECART_CROISEMENT, 999.0)
+		# (dessous plafonné à H_MAX_DESSOUS, ou plus bas que sa famille le borne : téléski 9 m, le dessus à 16 m)
+		var h_dessous: float = minf(H_MAX_DESSOUS, LigneRemontee.bornes_hauteur(lo.famille).y)
+		_pylone_impose(lo, u, 0.0, h_dessous)
+		_pylone_impose(hi, t, h_dessous + ECART_CROISEMENT, 999.0)
 
 
 ## Pylône imposé à d (porteur), hauteur de câble au-dessus du sol bornée ;
@@ -322,7 +324,25 @@ func _pylone_impose(lg: LigneRemontee, d: float, h_min: float, h_max: float) -> 
 	for p in lg.pylones:
 		if absf(float(p["d"]) - d) >= 25.0:
 			py.append(p)
-	var n: Dictionary = {"d": d, "montee": [[8, "S"]], "descente": [[8, "S"]], "h_min": h_min, "h_max": h_max, "croisement": true}
+	var g: int = 4 if lg.teleski() else 8
+	var n: Dictionary = {"d": d, "montee": [[g, "S"]], "descente": [[g, "S"]], "h_min": h_min, "h_max": h_max, "croisement": true}
+	# (ligne aux galets composés d'après l'angle — stations importées — : celui-ci aussi, support ou compression selon
+	# que la tête imposée est au-dessus ou au-dessous de la corde de ses voisins ; en support d'office, le câble en
+	# décollait, audit des croisements du 12/12/2026)
+	for p in py:
+		if bool((p as Dictionary).get("compo_estimee", false)):
+			n["compo_estimee"] = true
+			break
+	# (axe coudé : écart à l'axe interpolé entre les voisins, comme PYLONES_AJOUTES)
+	if not py.is_empty() and (py[0] as Dictionary).has("x"):
+		var k: int = 0
+		while k < py.size() and float(py[k]["d"]) < d:
+			k += 1
+		var d0: float = float(py[k - 1]["d"]) if k > 0 else 0.0
+		var x0: float = float(py[k - 1]["x"]) if k > 0 else 0.0
+		var d1: float = float(py[k]["d"]) if k < py.size() else lg.longueur_h()
+		var x1: float = float(py[k]["x"]) if k < py.size() else 0.0
+		n["x"] = lerpf(x0, x1, clampf((d - d0) / maxf(d1 - d0, 0.01), 0.0, 1.0))
 	# hauteur précalculée (precalcul_geometrie.gd), retrouvée par la position
 	for e in lg.get_meta("h_croisements", []):
 		if absf(float(e[0]) - d) < 1.0:

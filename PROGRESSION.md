@@ -731,6 +731,33 @@
     là (dossiers temporaires) : annulé. Pour le Mont Rose au mètre : refaire le pack (swisstopo + VDA) sur la grille
     élargie. Même manque de relief lointain sur Portes du Soleil, 3 Vallées, Praz de Lys : à faire.
 
+20. Télésièges qui se croisent : pylône à deux étages (demande du 12/12). La table CROISEMENTS [dessus, dessous] n'existait
+    qu'à Tignes, écrite à la main. Recensement (banc_audit_pylones --croisements : paires de lignes qui se croisent en
+    plan entre leurs gares, altitude des deux câbles au croisement) : 3 Vallées 27, Portes du Soleil 5, Chamonix 5,
+    Zermatt 3 (+ une jonction de tronçons), Praz de Lys 0 ; dans le jeu, 23 paires à moins de 7 m d'écart, dont 9 où
+    les câbles se coupent ou se touchent (écart ≤ 0,6 m : Conches/Morclan, Mossettes 2/Léchère, Plan Joran/Lognan,
+    Caron/Moutière, Rhodos 2/Adret…). Carte : aucun pylône commun aux deux voies (nœud aerialway=pylon partagé) dans
+    les cinq relevés ; des `layer` isolés et contradictoires (un téléski « au-dessus » d'une télécabine) : rien
+    d'utilisable. Fait : `completer_station.py` déduit les croisements (gares.json « croisements », lus par la porte →
+    table CROISEMENTS) — paires télésiège / télécabine / téléski (pas deux téléskis), dessus par famille (télécabine >
+    TSD > TSF > téléski), à rang égal le câble naturel estimé le plus haut ; on ne s'en dispense que si l'écart naturel
+    estimé atteint 7 + 8 m (garde de 7 m ESTIMÉE = ECART_CROISEMENT ; la hauteur estimée en Python se trompe de -24 à +8 m
+    par ligne contre le jeu, d'où la marge ESTIMÉE de 8 m — elle ne dispense en pratique de rien). Complément
+    `croisements: {imposer: [[dessus, dessous]], interdire: [[a, b]]}`. Moteur : dessus à min(12 m, borne du dessous) +
+    7 m (téléski dessous → 16 m) ; tête du pylône de croisement retenue entre ses bornes après les retouches d'angle et
+    de compression (sur les lignes à hauteurs calculées, elle retombait : 0 à 3 m d'écart) ; galets composés d'après
+    l'angle sur les lignes importées (en support d'office, le câble décollait). Mesuré (paquets refaits, banc d'audit
+    avant → après) : 3 Vallées 23 croisements, écart mini des paires traitées -1,0 → 6,8 m ; Portes du Soleil 4,
+    -0,5 → 7,0 m ; Chamonix 3, -0,6 → 7,1 m ; Zermatt, Praz de Lys 0 (paquets identiques). Défauts d'audit des lignes
+    touchées 7 → 9 (Caron P1 compression qui décolle de 0,2°, Plein Sud P4 2,22°/galet, Parsa : un pylône de plus
+    à 2,5°/galet, ligne déjà à 3 défauts), garde mini 2,0 → 2,0 m, aucune négative. Tignes : données inchangées,
+    audit des 67 lignes identique avant/après. banc_station OK : tsd6_morclan, tsd6_menuires, tcd8_roc_1, tsd6_col_cornu.
+    Rien vu à l'écran (forme du pylône à deux étages sur un téléski non
+    vérifiée). Reste, hors table (pas de pylône imposable dans leur portée) : funitel de Péclet / TSD Lac Blanc
+    (câbles qui se coupent, -0,2 m), Préyerand / Tortollet (4,8 m), Brévent / Planpraz (6,0 m), deux paires de
+    téléskis (Corne 1/2, Bellecôte/Étoiles, < 1 m) — à imposer ou corriger à la main ; écart estimé à améliorer
+    (ou mesuré par le jeu) pour se passer des pylônes inutiles (Ariondaz/Granges : 26 m naturels).
+
 **11/12 matin** : essai du PC (session Claude du PC, en Remote Control) — version 0.2.10 posée, mais Chamonix restait
 l'ANCIEN paquet : la mise à jour par le lanceur (`*-app-*.zip`) exclut les stations (`exclus_de_la_maj`), seul
 l'installeur complet les apporte. La session du PC a posé le nouveau paquet dans `%LOCALAPPDATA%\Cimes\stations`.

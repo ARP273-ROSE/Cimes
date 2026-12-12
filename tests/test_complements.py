@@ -178,3 +178,34 @@ def test_gare_aval_decalee_en_travers_et_rejouable(tmp_path):
     for mauvais in (0.0, 25.0, "13"):
         with pytest.raises(SystemExit):
             completer_station.completer(r, {"lignes": {"tsd_essai": {"decalage_aval_droite": mauvais}}})
+
+
+def _ligne(r: Path, cle: str, famille: str, aval, amont, altitude: float) -> None:
+    """Ligne droite sur un plat, un pylône tous les 100 m."""
+    import math
+    lg = math.hypot((amont[0] - aval[0]) * 111_320.0, (amont[1] - aval[1]) * 111_320.0 * math.cos(math.radians(aval[0])))
+    (r / f"{cle}.json").write_text(json.dumps({
+        "cle": cle, "famille": famille, "aval": list(aval), "amont": list(amont), "altitude_aval": altitude,
+        "profil": [[0.0, 0.0], [lg, 0.0]], "pylones": [{"d": float(d)} for d in range(100, int(lg) - 50, 100)]}),
+        encoding="utf-8")
+
+
+def test_croisements_deduits_imposes_interdits(tmp_path):
+    r = releve(tmp_path)
+    # deux télésièges en croix sur un plat, câbles à la même hauteur au croisement : pylône à deux étages
+    _ligne(r, "tsd_a", "telesiege_debrayable", (45.0, 6.0), (45.0, 6.02), 1500.0)
+    _ligne(r, "tsd_b", "telesiege_debrayable", (44.995, 6.01), (45.005, 6.01), 1500.0)
+    # un téléski qui croise tsd_a au fond d'un creux de 30 m : écart naturel largement suffisant, rien
+    _ligne(r, "tk_c", "teleski", (44.996, 6.004), (45.004, 6.004), 1470.0)
+    paires, detail = completer_station.croisements(r, None)
+    assert len(detail) == 2
+    assert paires == [["tsd_a", "tsd_b"]] or paires == [["tsd_b", "tsd_a"]]
+    assert completer_station.croisements(r, {"interdire": [["tsd_b", "tsd_a"]]})[0] == []
+    assert sorted(completer_station.croisements(r, {"imposer": [["tk_c", "tsd_a"]]})[0]) == sorted(paires + [["tk_c", "tsd_a"]])
+    for mauvais in ({"imposer": [["tsd_a", "tph_essai"]]}, {"imposer": [["tsd_a", "absente"]]},
+                    {"imposer": [["tsd_a", "tsd_b"]], "interdire": [["tsd_b", "tsd_a"]]}, {"forcer": []}):
+        with pytest.raises(SystemExit):
+            completer_station.croisements(r, mauvais)
+    assert completer_station.completer(r, {})["croisements"] == 1
+    g = json.loads((r / "moteur" / "gares.json").read_text(encoding="utf-8"))
+    assert g["croisements"] == paires
