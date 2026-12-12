@@ -190,7 +190,36 @@ func vitesse_en(_s2: float) -> float:
 
 
 func _x_quai(aval: bool) -> float:
+	if porte_a_faux(aval):
+		return 0.0 if aval else longueur_h()
 	return -D_QUAI if aval else longueur_h() + D_QUAI
+
+
+## Gare en porte-à-faux sur le vide (réglage « arrivee_pente » : "amont", "aval" ou "les_deux" ; Aiguille du Midi,
+## retour d'utilisateur du 11/12/2026) : le porteur garde jusqu'à son ancrage la pente qu'il a au nez, sans sabot cintré
+## ni quai à plat ; la cabine s'arrête au nez, son chariot dans cette pente, et entre en gare au-dessus du vide (quais
+## de part et d'autre des baies, rien dessous).
+func porte_a_faux(aval: bool) -> bool:
+	var ap: String = String(reglage("arrivee_pente", ""))
+	return ap == "les_deux" or ap == ("aval" if aval else "amont")
+
+
+## Gare en porte-à-faux : le porteur entre dans son ancrage à PAF_ANCRAGE m derrière la cabine à quai, le tracteur
+## passe sur sa poulie de renvoi à PAF_RENVOI m (ESTIMÉS : le chariot à quai déborde de 1,9 m devant et derrière ;
+## au-delà, le porteur monté dans la pente sortait par le toit de la halle).
+const PAF_ANCRAGE: float = 4.0
+const PAF_RENVOI: float = 3.0
+
+
+## Porteur à vide en d, gares comprises : à plat à hauteur de quai au-delà des nez, ou dans la pente du nez
+## (porte-à-faux).
+func _y_porteur_gare(d: float, montee: bool) -> float:
+	var L: float = longueur_h()
+	if d <= 0.0 and not porte_a_faux(true):
+		return terrain(0.0) + H_CABLE_GARE
+	if d >= L and not porte_a_faux(false):
+		return terrain(L) + H_CABLE_GARE
+	return y_cable(d, montee)
 
 
 func zone_vehicule(i: int) -> String:
@@ -779,12 +808,7 @@ func _preparer_arcs() -> void:
 
 
 func _y_voie_vide(d: float, montee: bool) -> float:
-	var L: float = longueur_h()
-	if d <= 0.0:
-		return terrain(0.0) + H_CABLE_GARE
-	if d >= L:
-		return terrain(L) + H_CABLE_GARE
-	return y_cable(d, montee)
+	return _y_porteur_gare(d, montee)
 
 
 func _arc_de(d: float, k: int) -> float:
@@ -949,10 +973,8 @@ func _poser_paires(v: VehiculeRemontee, d: float, montee: bool, x0: float) -> vo
 ## Hauteur du chariot (le porteur, sous la charge) en d sur une voie.
 func _y_chariot(d: float, montee: bool) -> float:
 	var L: float = longueur_h()
-	if d <= 0.0:
-		return terrain(0.0) + H_CABLE_GARE
-	if d >= L:
-		return terrain(L) + H_CABLE_GARE
+	if d <= 0.0 or d >= L:
+		return _y_porteur_gare(d, montee)
 	return y_cable(d, montee) - _fleche(d, montee)
 
 
@@ -1039,6 +1061,12 @@ func _portillons_quai() -> void:
 				for sp in [-1.0, 1.0]:          # (portes des deux côtés de la cabine)
 					var xg: float = xv + sp * (TphGrandeMotte.DEMI_BAIE + TphGrandeMotte.RETRAIT_BARRIERE + 0.08)   # (côté quai de la barrière fixe)
 					segs.append([Vector3(xg, y_q, z_c - TphGrandeMotte.DEMI_PORTE), Vector3(xg, y_q, z_c + TphGrandeMotte.DEMI_PORTE)])
+			elif porte_a_faux(aval):
+				# porte-à-faux : portillon coulissant devant chaque porte, la cabine à quai au nez
+				var z_p: float = 0.0 if aval else -L
+				for spp in [-1.0, 1.0]:
+					var xgp: float = xv + spp * (TphGrandeMotte.DEMI_BAIE + TphGrandeMotte.RETRAIT_BARRIERE + 0.08)
+					segs.append([Vector3(xgp, y_q, z_p - TphGrandeMotte.DEMI_PORTE), Vector3(xgp, y_q, z_p + TphGrandeMotte.DEMI_PORTE)])
 			elif _modele_gares() == "fornet":
 				# Fornet : portillon coulissant devant la porte, comme à la Grande Motte
 				var z_cf: float = (D_QUAI) if aval else (-L - D_QUAI)
@@ -1068,7 +1096,7 @@ func _portillons_quai() -> void:
 					cs.position = (a + b) * 0.5 + Vector3(0, (h + 0.6) * 0.5, 0)
 					corps.add_child(cs)
 					formes.append(cs)
-			_portillons_tph.append([montee, aval, formes, vis, -1.0, gare_aval_existante or _modele_gares() == "fornet"])
+			_portillons_tph.append([montee, aval, formes, vis, -1.0, gare_aval_existante or _modele_gares() == "fornet" or porte_a_faux(aval)])
 
 
 ## Portillons de la voie de la cabine i. Grande Motte : ils coulissent avec les portes de la cabine (`porte`,
@@ -1179,10 +1207,18 @@ func _maj_lest() -> void:
 ## renvoi des gares, galets des pylônes, chariot, rouleaux posés au sol (« rouleaux_tracteur » : [[d, h]…], appui
 ## seulement si le câble passerait dessous) — bien plus bas que le porteur, beaucoup plus tendu (Aiguille du Midi :
 ## « flèche très importante », portique à rouleaux sur la grande portée du 1er tronçon pour qu'il ne touche pas le sol,
-## reportage RM.net 1000 ; « le tracteur n'est pas tendu », Le Dauphiné 2025). Retracé quand la cabine a avancé
-## de PAS_TRACTEUR (8 m entre deux sommets).
-var _tract: Array = []               # [MeshInstance3D, montée ?, d au dernier tracé]
-const PAS_TRACTEUR: float = 2.0
+## reportage RM.net 1000 ; « le tracteur n'est pas tendu », Le Dauphiné 2025). Le tube est posé une fois, droit
+## (anneaux tous les PAS_TUBE_TRACTEUR m) ; le nuanceur tracteur_libre.gdshader le courbe à chaque image entre les
+## appuis du moment, passés en uniformes (retour d'utilisateur du 11/12/2026, Aiguille du Midi : « tracteur visible
+## partout, sans à-coups » — refait sur le processeur tous les 2 m de cabine, le bout du tracteur restait jusqu'à 2 m
+## derrière le chariot puis le rattrapait d'un coup, six fois par seconde à 12,5 m/s ; le refaire à chaque image coûtait
+## 1,4 ms par voie, banc_porte_a_faux du 12/12/2026). Plus de plancher au sol affiché : le tracteur suit sa chaînette.
+var _tract: Array = []               # [MeshInstance3D, montée ?, d au dernier calcul, ShaderMaterial, appuis]
+const PAS_TUBE_TRACTEUR: float = 1.0
+## Calcul des appuis (bancs) : microsecondes cumulées, nombre de calculs, pire calcul.
+static var tracteur_us: int = 0
+static var tracteur_n: int = 0
+static var tracteur_pire_us: int = 0
 
 
 func tracteur_libre() -> bool:
@@ -1193,15 +1229,37 @@ func _poser_tracteur() -> void:
 	_tract.clear()
 	if not tracteur_libre():
 		return
+	var L: float = longueur_h()
+	var r: float = clampf(float(reglage("r_tracteur", 0.02)), 0.008, 0.04)
+	# boîte de visibilité : du plus bas du relief sous la ligne (le tracteur ne descend pas sous les rouleaux) au-dessus
+	# du plus haut porteur
+	var y_lo: float = INF
+	var y_hi: float = -INF
+	var dd: float = 0.0
+	while dd <= L:
+		y_lo = minf(y_lo, terrain(dd))
+		y_hi = maxf(y_hi, maxf(y_cable(dd, true), y_cable(dd, false)))
+		dd += 10.0
 	for montee in [true, false]:
+		var x: float = _x_brin(montee)
+		var pts: PackedVector3Array = PackedVector3Array()
+		var n: int = maxi(int(ceil(L / PAS_TUBE_TRACTEUR)), 2)
+		for k in range(n + 1):
+			pts.append(Vector3(x, 0.0, -L * float(k) / n))
+		var am: ArrayMesh = ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _tube_lest(pts, r))
+		var mat: ShaderMaterial = ShaderMaterial.new()
+		mat.shader = load("res://scripts/tracteur_libre.gdshader")
+		mat.set_shader_parameter("a_chainette", float(reglage("a_tracteur", 1000.0)))
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		mi.name = "TracteurLibre"
-		mi.mesh = ArrayMesh.new()
-		mi.material_override = RemonteeKit.mat("cable")
+		mi.mesh = am
+		mi.material_override = mat
+		mi.custom_aabb = AABB(Vector3(x - 1.0, y_lo - 20.0, -L - 1.0), Vector3(2.0, y_hi - y_lo + 30.0, L + 2.0))
 		mi.set_meta(MeshMerge.SANS_FUSION, true)
 		mi.set_meta("sans_collision", true)
 		_enfant(mi)
-		_tract.append([mi, montee, INF])
+		_tract.append([mi, montee, INF, mat, PackedVector4Array()])
 
 
 ## Appuis du tracteur d'une voie, cabine en d (Vector2(d, y) croissants ; true en z : tronçon tenu par le chariot).
@@ -1227,33 +1285,17 @@ func appuis_tracteur(d: float, montee: bool) -> Array:
 	return ap
 
 
-func _maj_tracteur() -> void:
-	if _tract.is_empty():
-		return
+## Appuis passés au nuanceur, rouleaux au sol compris (au plus un par portée, le plus enfoncé, s'il relève le câble) :
+## (d, y, droit, 0).
+func _appuis_nuanceur(d: float, montee: bool) -> PackedVector4Array:
 	var a: float = float(reglage("a_tracteur", 0.0))
-	var r: float = clampf(float(reglage("r_tracteur", 0.02)), 0.008, 0.04)
 	var rouleaux: Array = reglage("rouleaux_tracteur", [])
-	for e in _tract:
-		var mi: MeshInstance3D = e[0]
-		if not is_instance_valid(mi):
-			continue
-		var montee: bool = e[1]
-		var d: float = _vehicules[0 if montee else 1][1]
-		if absf(d - float(e[2])) < PAS_TRACTEUR:
-			continue
-		e[2] = d
-		var x: float = _x_brin(montee)
-		var ap: Array = appuis_tracteur(d, montee)
-		var pts: PackedVector3Array = PackedVector3Array()
-		for j in range(ap.size() - 1):
-			var a0: Vector3 = ap[j]
-			var a1: Vector3 = ap[j + 1]
-			if a1.z > 0.5:
-				# (sous le chariot : droit, d'un bout à l'autre)
-				pts.append(Vector3(x, a1.y, -a1.x))
-				continue
-			# rouleaux au sol dans cette portée, s'ils relèvent le câble (au plus un : le plus enfoncé)
-			var appuis: Array = [Vector2(a0.x, a0.y)]
+	var ap: Array = appuis_tracteur(d, montee)
+	var out: PackedVector4Array = PackedVector4Array([Vector4(ap[0].x, ap[0].y, 0.0, 0.0)])
+	for j in range(ap.size() - 1):
+		var a0: Vector3 = ap[j]
+		var a1: Vector3 = ap[j + 1]
+		if a1.z < 0.5:
 			var pire: float = 0.0
 			var rp: Vector2 = Vector2.ZERO
 			for ro in rouleaux:
@@ -1265,21 +1307,53 @@ func _maj_tracteur() -> void:
 						pire = yr - yc
 						rp = Vector2(dr, yr)
 			if pire > 0.0:
-				appuis.append(rp)
-			appuis.append(Vector2(a1.x, a1.y))
-			for k0 in range(appuis.size() - 1):
-				var b0: Vector2 = appuis[k0]
-				var b1: Vector2 = appuis[k0 + 1]
-				var n: int = clampi(int((b1.x - b0.x) / 8.0), 1, 400)
-				for k in range(0 if pts.is_empty() else 1, n + 1):
-					var dd: float = lerpf(b0.x, b1.x, float(k) / n)
-					var y: float = LigneRemontee.chainette(dd, b0.x, b0.y, b1.x, b1.y, a) if n > 1 else lerpf(b0.y, b1.y, float(k) / n)
-					y = maxf(y, _sol(x, -dd) + 1.0)
-					pts.append(Vector3(x, y, -dd))
-		var m: ArrayMesh = mi.mesh
-		m.clear_surfaces()
-		if pts.size() >= 2:
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _tube_lest(pts, r))
+				out.append(Vector4(rp.x, rp.y, 0.0, 0.0))
+		out.append(Vector4(a1.x, a1.y, 1.0 if a1.z > 0.5 else 0.0, 0.0))
+	return out.slice(0, 16)
+
+
+## Hauteur du tracteur libre dessiné en d (repère de la ligne), d'après les derniers appuis passés au nuanceur.
+func y_tracteur_libre(d: float, montee: bool) -> float:
+	for e in _tract:
+		if bool(e[1]) != montee:
+			continue
+		var ap: PackedVector4Array = e[4]
+		if ap.size() < 2:
+			return NAN
+		if d <= ap[0].x:
+			return ap[0].y
+		for i in range(1, ap.size()):
+			if d <= ap[i].x:
+				var p0: Vector4 = ap[i - 1]
+				var p1: Vector4 = ap[i]
+				if p1.z > 0.5:
+					return lerpf(p0.y, p1.y, (d - p0.x) / maxf(p1.x - p0.x, 0.01))
+				return LigneRemontee.chainette(d, p0.x, p0.y, p1.x, p1.y, float(reglage("a_tracteur", 1000.0)))
+		return ap[ap.size() - 1].y
+	return NAN
+
+
+func _maj_tracteur() -> void:
+	for e in _tract:
+		if not is_instance_valid(e[0]):
+			continue
+		var montee: bool = e[1]
+		var d: float = _vehicules[0 if montee else 1][1]
+		if absf(d - float(e[2])) < 0.002:
+			continue
+		e[2] = d
+		var t0_us: int = Time.get_ticks_usec()
+		var ap: PackedVector4Array = _appuis_nuanceur(d, montee)
+		e[4] = ap
+		var mat: ShaderMaterial = e[3]
+		var buf: PackedVector4Array = ap.duplicate()
+		buf.resize(16)
+		mat.set_shader_parameter("appuis", buf)
+		mat.set_shader_parameter("n_appuis", ap.size())
+		var dt_us: int = Time.get_ticks_usec() - t0_us
+		tracteur_us += dt_us
+		tracteur_n += 1
+		tracteur_pire_us = maxi(tracteur_pire_us, dt_us)
 
 
 ## Tube à 6 pans le long de pts (tableaux d'une surface).
@@ -1380,10 +1454,11 @@ func _cables_tph() -> void:
 		var x0: float = _x_brin(montee)
 		var por: PackedVector3Array = PackedVector3Array()
 		var tra: PackedVector3Array = PackedVector3Array()
-		var d: float = -D_QUAI - 6.0
-		while d <= L + D_QUAI + 6.0:
-			var dd: float = clampf(d, 0.0, L)
-			var y: float = y_cable(dd, montee) if d > 0.0 and d < L else terrain(0.0 if d <= 0.0 else L) + H_CABLE_GARE
+		# (porte-à-faux : le porteur s'arrête dans son ancrage, PAF_ANCRAGE m derrière la cabine à quai)
+		var d: float = -PAF_ANCRAGE if porte_a_faux(true) else -D_QUAI - 6.0
+		var d_fin: float = L + PAF_ANCRAGE if porte_a_faux(false) else L + D_QUAI + 6.0
+		while d <= d_fin:
+			var y: float = _y_porteur_gare(d, montee)
 			por.append(Vector3(0, y, -d))
 			if d >= -_lq_tph(true) - R_RENVOI_TPH and d <= L + _lq_tph(false) + R_RENVOI_TPH:
 				tra.append(Vector3(x0, y - Y_TRACTEUR_TPH, -d))
@@ -1441,12 +1516,12 @@ func _renvoi_tracteur(tra: PackedVector3Array, x0: float) -> PackedVector3Array:
 		var sens: float = -1.0 if aval else 1.0                 # vers le fond de la gare, en d
 		var dc: float = (-_lq_tph(true) - R_RENVOI_TPH) if aval else (L + _lq_tph(false) + R_RENVOI_TPH)
 		var y_st: float = terrain(0.0 if aval else L)
-		var yc: float = y_st + H_CABLE_GARE - Y_TRACTEUR_TPH - r
+		var yc: float = _y_porteur_gare(dc - sens * r, true) - Y_TRACTEUR_TPH - r
 		var b: PackedVector3Array = PackedVector3Array()
 		for k in range(9):
 			var a: float = PI * 0.5 * (1.0 - float(k) / 8.0)
 			b.append(Vector3(x0, yc + r * sin(a), -(dc + sens * r * cos(a))))
-		if not aval and _modele_gares() == "grande_motte":
+		if not aval and _modele_gares() == "grande_motte" and not porte_a_faux(false):
 			# gare amont : roue de tête au bout du support, descente presque d'aplomb le long de la tour jusqu'à la roue
 			# du bas, demi-tour en travers vers l'autre voie (renvoi_gm, photos de l'utilisateur du 01/12/2026)
 			b = renvoi_gm(x0)["pts"]
@@ -1474,6 +1549,9 @@ func _gare_tph(aval: bool) -> void:
 	var L: float = longueur_h()
 	g.position = Vector3(0, terrain(0.0 if aval else L), 0)
 	_enfant(g)
+	if porte_a_faux(aval):
+		_gare_porte_a_faux(g, aval)
+		return
 	var sg: float = 1.0 if aval else -1.0               # vers le fond de la gare
 	var z0: float = 0.0 if aval else -L
 	var hx: float = voie * 0.5 + 3.0
@@ -1525,6 +1603,98 @@ func _gare_tph(aval: bool) -> void:
 		RemonteeKit.boite_en(g, Vector3(2.0 * hx, 1.2, 8.0), Vector3(0, -0.6, za), "beton")
 		RemonteeKit.boite_en(g, Vector3(3.0, 2.6, 3.0), Vector3(hx - 1.5, 1.3, z0 + sg * (lq - 2.0)), "galva_pylone")
 		RemonteeKit.boite_en(g, Vector3(3.05, 0.8, 3.05), Vector3(hx - 1.5, 2.0, z0 + sg * (lq - 2.0)), "vitre_teintee")
+	MeshMerge.merge(g, [], "Gare")
+
+
+## Gare en porte-à-faux (porte_a_faux) : quais de béton de part et d'autre des deux baies, débordant de PAF_AVANCEE
+## devant le nez au-dessus du vide, sur des consoles d'acier ; rien sous les baies (la cabine y monte dans la pente du
+## câble) ; garde-corps au bord du vide et le long des baies, portillons devant les portes (_portillons_quai) ; massifs
+## d'ancrage des porteurs et poulies de renvoi du tracteur derrière les cabines à quai. Ni remblai ni bâtiment : la
+## gare elle-même est un édifice de la station (réglage « gare_batie »). Cotes ESTIMÉES.
+const PAF_AVANCEE: float = 4.0
+
+
+## Plan du quai en porte-à-faux, repère de la ligne (x, z = −d) : "dalles" (Rect2), "garde_corps" ([a, b] Vector2),
+## "portes" ([x, z] des portillons).
+func _plan_quai_paf(aval: bool) -> Dictionary:
+	var L: float = longueur_h()
+	var sg: float = 1.0 if aval else -1.0                  # vers le fond de la gare
+	var z0: float = 0.0 if aval else -L
+	var hx: float = voie * 0.5 + 3.0
+	var lq: float = 2.0 * D_QUAI + 2.0
+	var t_baie: float = _demi_caisse().y + 0.7             # fond des baies, derrière la cabine à quai
+	var bw: float = TphGrandeMotte.DEMI_BAIE
+	var rg: float = bw + TphGrandeMotte.RETRAIT_BARRIERE
+	var xb: Array = [minf(_x_brin(true), _x_brin(false)), maxf(_x_brin(true), _x_brin(false))]
+	var z_av: float = z0 - sg * PAF_AVANCEE
+	var z_fb: float = z0 + sg * t_baie
+	var z_fd: float = z0 + sg * lq
+	var rz := func(za: float, zb: float) -> Vector2:
+		return Vector2(minf(za, zb), absf(zb - za))
+	var dalles: Array = []
+	var xs: Array = [-hx, float(xb[0]) - bw, float(xb[0]) + bw, float(xb[1]) - bw, float(xb[1]) + bw, hx]
+	for k in range(0, xs.size(), 2):
+		var r: Vector2 = rz.call(z_av, z_fb)
+		dalles.append(Rect2(float(xs[k]), r.x, float(xs[k + 1]) - float(xs[k]), r.y))
+	var r2: Vector2 = rz.call(z_fb, z_fd)
+	dalles.append(Rect2(-hx, r2.x, 2.0 * hx, r2.y))
+	var gc: Array = []
+	var dp: float = TphGrandeMotte.DEMI_PORTE
+	# bord du vide devant chaque dalle, côtés du quai
+	for k2 in range(0, xs.size(), 2):
+		gc.append([Vector2(float(xs[k2]), z_av), Vector2(float(xs[k2 + 1]), z_av)])
+	for sx in [-1.0, 1.0]:
+		gc.append([Vector2(sx * hx, z_av), Vector2(sx * hx, z_fd)])
+	var portes: Array = []
+	for x in xb:
+		# le long des baies (ouvertes devant les portes : portillons), et au fond des baies
+		for s2 in [-1.0, 1.0]:
+			var xg: float = float(x) + s2 * rg
+			gc.append([Vector2(xg, z_av), Vector2(xg, z0 - sg * dp)])
+			gc.append([Vector2(xg, z0 + sg * dp), Vector2(xg, z_fb)])
+			portes.append([xg, z0])
+		gc.append([Vector2(float(x) - bw, z_fb), Vector2(float(x) + bw, z_fb)])
+	return {"dalles": dalles, "garde_corps": gc, "portes": portes, "z_avancee": z_av}
+
+
+func _gare_porte_a_faux(g: Node3D, aval: bool) -> void:
+	var L: float = longueur_h()
+	var z_g: float = 0.0
+	var PQ: Dictionary = _plan_quai_paf(aval)
+	var sg: float = 1.0 if aval else -1.0
+	for r in PQ["dalles"]:
+		var rc: Rect2 = r
+		RemonteeKit.boite_en(g, Vector3(rc.size.x, 0.5, rc.size.y), Vector3(rc.get_center().x, -0.25, rc.get_center().y - z_g), "beton")
+		# consoles d'acier sous la dalle, dans le sens de la ligne, plus hautes au fond qu'au bord du vide
+		var n: int = maxi(2, int(rc.size.x / 3.0) + 1)
+		for k in range(n):
+			var x: float = rc.position.x + 0.3 + (rc.size.x - 0.6) * float(k) / float(n - 1)
+			var za: float = rc.position.y
+			var zb: float = rc.end.y
+			var z_bord: float = za if sg > 0.0 else zb             # (bord côté ligne)
+			var z_fond: float = zb if sg > 0.0 else za
+			RemonteeKit.poutre(g, Vector3(x, -0.85, z_bord), Vector3(x, -1.9, z_fond), 0.25, 0.7, "peinture_anthracite")
+	for e in PQ["garde_corps"]:
+		var a: Vector2 = e[0]
+		var b: Vector2 = e[1]
+		if a.distance_to(b) < 0.05:
+			continue
+		for yy in [0.55, 1.1]:
+			RemonteeKit.barre(g, Vector3(a.x, yy, a.y), Vector3(b.x, yy, b.y), 0.025, "galva", 6)
+		var m: int = maxi(1, int(a.distance_to(b) / 2.0))
+		for k2 in range(m + 1):
+			var q: Vector2 = a.lerp(b, float(k2) / m)
+			RemonteeKit.barre(g, Vector3(q.x, 0.0, q.y), Vector3(q.x, 1.1, q.y), 0.03, "galva", 6)
+	# massifs d'ancrage des porteurs et poulies de renvoi du tracteur, dans la pente du câble
+	var y0: float = terrain(0.0 if aval else L)
+	for montee in [true, false]:
+		var x0: float = _x_brin(montee)
+		var da: float = (-PAF_ANCRAGE) if aval else L + PAF_ANCRAGE
+		var ya: float = _y_porteur_gare(da, montee) - y0
+		RemonteeKit.boite_en(g, Vector3(1.6, 2.4, 3.0), Vector3(x0, ya - 1.2, -(da - sg * 1.5)), "beton")
+		var dr: float = (-PAF_RENVOI - R_RENVOI_TPH) if aval else L + PAF_RENVOI + R_RENVOI_TPH
+		var yr: float = _y_porteur_gare(dr, montee) - y0 - Y_TRACTEUR_TPH - 0.02 - R_RENVOI_TPH
+		RemonteeKit.galet(g, Vector3(x0, yr, -dr), R_RENVOI_TPH)
 	MeshMerge.merge(g, [], "Gare")
 
 
@@ -1725,6 +1895,8 @@ const R_RENVOI_TPH: float = 0.30
 
 ## Du nez de gare au fond des rails des sabots.
 func _lq_tph(aval: bool) -> float:
+	if porte_a_faux(aval):
+		return PAF_RENVOI
 	if _modele_gares() == "grande_motte":
 		return (TphGrandeMotte.Z_NEZ - 0.6) if aval else (TphGrandeMotte.L_BAIE + 1.0)
 	return 2.0 * D_QUAI + 2.0
@@ -2021,6 +2193,24 @@ func _collisions_tph() -> void:
 		var y0: float = terrain(0.0 if aval else L)
 		if gare_aval_existante:
 			_collisions_grande_motte(corps, aval)
+			continue
+		if porte_a_faux(aval) and not gare_aval_existante:
+			var PP: Dictionary = _plan_quai_paf(aval)
+			for r3 in PP["dalles"]:
+				var rc3: Rect2 = r3
+				boite.call(Vector3(rc3.size.x, 0.5, rc3.size.y), Vector3(rc3.get_center().x, y0 - 0.25, rc3.get_center().y))
+			for e3 in PP["garde_corps"]:
+				var a3: Vector2 = e3[0]
+				var b3: Vector2 = e3[1]
+				var u3: Vector2 = b3 - a3
+				if u3.length() < 0.05:
+					continue
+				var cs3: CollisionShape3D = CollisionShape3D.new()
+				var bx3: BoxShape3D = BoxShape3D.new()
+				bx3.size = Vector3(0.12, 1.3, u3.length() + 0.1)
+				cs3.shape = bx3
+				cs3.transform = Transform3D(Basis(Vector3.UP, atan2(u3.x, u3.y)), Vector3((a3.x + b3.x) * 0.5, y0 + 0.65, (a3.y + b3.y) * 0.5))
+				corps.add_child(cs3)
 			continue
 		if _modele_gares() == "fornet":
 			var PQ: Dictionary = _plan_quai_fornet(aval)

@@ -91,6 +91,13 @@ BASE = 3600.0                                   # niveau 0 de la pièce « relie
 PAS = 2
 BORD = 12                                       # m de raccord au relief du jeu, au bord du relevé
 VOIE = 20.0                                     # écart des deux voies du 2e tronçon (reportage technique : « 20 m environ »)
+# gare en porte-à-faux (réglage « arrivee_pente » du complément) : la cabine monte jusqu'au nez dans la pente du câble et
+# s'y arrête, plancher au niveau du quai. Pente du câble au nez : 0,96 (9,59 m sur les 10 derniers mètres, câble à vide,
+# banc d'audit des pylônes sur le paquet essai30) ; caisse de 5,6 × 3,0 m (moteur : Telepherique._demi_caisse) ;
+# MARGE_CABINE sous le plancher (caisse et balancement) ESTIMÉE.
+PENTE_ARRIVEE = 0.96
+DEMI_CAISSE = 2.8
+MARGE_CABINE = 2.0
 
 
 def monde(lat: float, lon: float) -> tuple[float, float]:
@@ -119,9 +126,10 @@ def grossier(releve: Path):
     return h
 
 
-def aiguille(releve: Path, gare: tuple[float, float], axe: tuple[float, float]) -> tuple[list, list]:
+def aiguille(releve: Path, gare: tuple[float, float], axe: tuple[float, float], pano=None) -> tuple[list, list]:
     """(pièces du rocher et des bâtiments du piton nord, pièces du piton central), repère : centre du relevé, y = BASE.
-    `gare` : bout amont de la ligne ; `axe` : direction horizontale de la montée (unitaire)."""
+    `gare` : bout amont de la ligne ; `axe` : direction horizontale de la montée (unitaire) ; `pano` : (bout de la ligne
+    du Panoramic, direction de son départ, niveau de son quai) ou None."""
     a = lire_mns()
     cx, cz = monde(LAT0, LON0)
     sol = grossier(releve)
@@ -163,18 +171,40 @@ def aiguille(releve: Path, gare: tuple[float, float], axe: tuple[float, float]) 
             m = sum(brut[rr][cc] for rr in range(r - 3, r + 4) for cc in range(c - 3, c + 4)) / 49.0
             if abs(m - brut[r][c]) < 1.6:
                 h[r][c] = m
-    # 3. deux couloirs d'arrivée, un par voie : rien au-dessus du câble ni dans la gare
+    # 3. deux couloirs d'arrivée, un par voie, et la halle entre eux : rien au-dessus du câble ni dans la gare
     libre = [[False] * 300 for _ in range(300)]
     for r in range(60, 150):
         for c in range(100, 170):
             x, z = cx + c - 149.5 - gare[0], cz + r - 149.5 - gare[1]
             le_long = x * axe[0] + z * axe[1]                               # < 0 : avant l'arrivée
-            travers = abs(abs(x * axe[1] - z * axe[0]) - VOIE / 2)          # (écart à l'axe de la voie la plus proche)
-            if travers < 4.5 and -80.0 < le_long < 16.0:
+            lat = abs(x * axe[1] - z * axe[0])
+            travers = abs(lat - VOIE / 2)                                   # (écart à l'axe de la voie la plus proche)
+            # (et, dans la gare, toute la halle entre les deux voies : le quai central du moteur y passe)
+            if (travers < 4.5 or (lat < VOIE / 2 and le_long > -6.0)) and -120.0 < le_long < 16.0:
                 libre[r][c] = True
-                plafond = NIVEAU_QUAI - 0.4 + min(le_long + 14.0, 0.0) * 0.75 - (5.0 if le_long < -14.0 else 0.0)
+                # sous la caisse la plus basse qui couvre ce point (son centre DEMI_CAISSE plus bas dans la pente) ; derrière
+                # les cabines à quai, le sol de la gare
+                if le_long < DEMI_CAISSE + 0.7:
+                    plafond = NIVEAU_QUAI + PENTE_ARRIVEE * min(le_long - DEMI_CAISSE, 0.0) - MARGE_CABINE
+                else:
+                    plafond = NIVEAU_QUAI - 0.4
                 # (dans l'emprise bâtie, le fond du couloir est le quai ; ailleurs, le rocher s'efface sous le câble)
                 h[r][c] = plafond if bati[r][c] else min(h[r][c], plafond)
+    # 3 bis. gare du Panoramic : le relevé de surface y porte le toit de la vraie gare (3 783 à 3 784 m) ; laissé en
+    #    rocher, il remplissait la caisse de la gare au-dessus du quai du moteur et les cabines partaient dans la roche.
+    #    Sol de la gare au niveau du quai, puis vide sous le départ des cabines (pente de 1 pour 1 et 1 m de marge sous
+    #    le quai, ESTIMÉES), sur la voie et 3 m de part et d'autre.
+    if pano is not None:
+        (ppx, ppz), (pux, puz), y_pano, demi_pano = pano
+        for r in range(60, 240):
+            for c in range(60, 240):
+                x, z = cx + c - 149.5 - ppx, cz + r - 149.5 - ppz
+                t = x * pux + z * puz                                      # > 0 : vers le départ des cabines
+                lat = abs(x * puz - z * pux)
+                if -12.0 < t <= 0.5 and lat < 5.0:
+                    h[r][c] = min(h[r][c], y_pano - 0.5)
+                elif 0.5 < t < 70.0 and lat < demi_pano:
+                    h[r][c] = min(h[r][c], y_pano - 1.0 - (t - 0.5))
     # 4. raccord au relief du jeu sur les BORD derniers mètres du relevé : sans lui, le rocher fin finit en falaise
     #    au-dessus du relief du jeu (grande facette claire vue de l'est, essai du 09/12/2026)
     r0, r1, c0, c1 = 56, 244, 64, 236
@@ -247,6 +277,7 @@ def aiguille(releve: Path, gare: tuple[float, float], axe: tuple[float, float]) 
             c = d
     # passerelle en treillis, d'un bout à l'autre de la bande relevée
     pts = [pos(r, c) for r in range(300) for c in range(300) if pont[r][c]]
+    bouts = []
     if pts:
         mx, mz = sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts)
         sxx = sum((q[0] - mx) ** 2 for q in pts)
@@ -270,11 +301,21 @@ def aiguille(releve: Path, gare: tuple[float, float], axe: tuple[float, float]) 
             for k in range(n + 1):
                 d = -portee / 2 + portee * k / n
                 pieces.boite([bx + ux * d, y - 0.35, bz + uz * d], [0.09, 2.7, 0.09], "galva", solide=False)
+        bouts = [(mx + ux * s * (portee / 2 - 1.0), mz + uz * s * (portee / 2 - 1.0), -s * ux, -s * uz) for s in (-1, 1)]
         print("passerelle : %.1f m, cap %.0f°" % (portee, cap))
     # piton central : la flèche au point le plus haut du relevé
     rm, cm = max(((r, c) for r in range(160, 192) for c in range(144, 176)), key=lambda q: a[q[0]][q[1]])
     print("flèche : %.1f m au point (%d, %d) ; bâtiments nord : %d m²" % (a[rm][cm], rm, cm, sum(map(sum, bati))))
-    return pieces, pos(rm, cm)
+    fx, fz = pos(rm, cm)
+    if bouts:
+        # ascenseur du piton central : du bout sud de la passerelle (palier bas, sur le tablier) à la terrasse haute, à
+        # côté de la flèche (palier haut sur le toit de la salle vitrée, hors de la jupe et du local technique) ; puits
+        # dans le rocher, non dessiné ; sortie du palier bas vers la passerelle. Paliers ESTIMÉS.
+        bx, bz, vx, vz = min(bouts, key=lambda q: math.hypot(q[0] - fx, q[1] - fz))
+        pieces.append(dict(f="ascenseur", c=[round(bx, 2), NIVEAU_GARE - BASE, round(bz, 2)],
+                           b=[round(fx + 3.2, 2), NIVEAU_TERRASSE - BASE, round(fz + 4.2, 2)], r=1.5,
+                           vers=round(math.degrees(math.atan2(vz, vx)), 1), m="rouille"))
+    return pieces, (fx, fz)
 
 
 def main() -> None:
@@ -283,7 +324,17 @@ def main() -> None:
     gare = monde(45.8792938, 6.8869955)         # bouts de la ligne (relevé)
     aval = monde(45.9014593, 6.8848818)
     n = math.hypot(gare[0] - aval[0], gare[1] - aval[1])
-    pieces, fleche = aiguille(releve, gare, ((gare[0] - aval[0]) / n, (gare[1] - aval[1]) / n))
+    # Panoramic Mont-Blanc : bout de la ligne au piton central et départ vers Helbronner (relevé) ; quai au niveau que le
+    # moteur lui donne (altitude du bout du profil relevé)
+    ax, az = monde(45.8460038, 6.9316539)
+    px, pz = monde(45.8787696, 6.8879441)
+    n2 = math.hypot(ax - px, az - pz)
+    ux, uz = (ax - px) / n2, (az - pz) / n2
+    lp = json.loads((releve / "tph12_panoramic_mont_blanc.json").read_text(encoding="utf-8"))
+    prof = lp["profil"] if isinstance(lp["profil"], list) else json.loads(lp["profil"])
+    y_pano = float(lp["altitude_aval"]) + float(prof[-1][1])
+    pieces, fleche = aiguille(releve, gare, ((gare[0] - aval[0]) / n, (gare[1] - aval[1]) / n),
+                              ((px, pz), (ux, uz), y_pano, float(lp["voie"]) / 2 + 3.0))
     cx, cz = monde(LAT0, LON0)
     # le piton central dessiné à la main, la base de sa flèche (y = 5,45, z = -4,9) sur la terrasse relevée
     for q in piton_central():
@@ -291,28 +342,29 @@ def main() -> None:
         q["c"] = [round(q["c"][0] + fleche[0], 2), round(q["c"][1] + NIVEAU_TERRASSE - BASE - 5.45, 2), round(q["c"][2] + fleche[1] + 4.9, 2)]
         pieces.append(q)
     # gare d'arrivée du Panoramic Mont-Blanc, au bout amont de sa ligne (relevé), sur l'arête est du piton central :
-    # caisse blanche ouverte vers la ligne (photos de l'ouest : boîte claire à droite du piton) ; cotes ESTIMÉES,
-    # sol et toit d'après le relevé de surface (3 777 à 3 789 m)
-    ax, az = monde(45.8460038, 6.9316539)
-    px, pz = monde(45.8787696, 6.8879441)
-    n = math.hypot(ax - px, az - pz)
-    ux, uz = (ax - px) / n, (az - pz) / n
+    # caisse blanche ouverte vers la ligne et sur le vide (photos de l'ouest : boîte claire à droite du piton) ; cotes
+    # ESTIMÉES, toit d'après le relevé de surface (3 789 m), quai au niveau de celui du moteur (y_pano)
     cap = -math.degrees(math.atan2(ux, uz))
     gx, gz = px - ux * 5.0 - cx, pz - uz * 5.0 - cz
-    y0, y1 = NIVEAU_GARE - BASE - 4.0, 3789.0 - BASE
+    y0, y1 = y_pano - BASE - 4.0, 3789.0 - BASE
     vx, vz = uz, -ux                                                    # (en travers de la ligne)
     for s in (-1, 1):
         pieces.boite([gx + vx * s * 4.3, y0, gz + vz * s * 4.3], [0.4, y1 - y0, 12.0], "blanc_gris", cap=cap)
         pieces.boite([gx + vx * s * 4.52 + ux * 1.0, y1 - 4.0, gz + vz * s * 4.52 + uz * 1.0], [0.06, 1.4, 8.0], "vitre", cap=cap, solide=False)
     pieces.boite([gx - ux * 5.8, y0, gz - uz * 5.8], [9.0, y1 - y0, 0.4], "blanc_gris", cap=cap)
     pieces.boite([gx, y1, gz], [9.4, 0.5, 12.4], "alu", cap=cap)
-    pieces.boite([gx, y0 + 4.0, gz], [8.2, 0.3, 11.6], "beton", cap=cap)          # (quai d'embarquement)
+    pieces.boite([gx, y0 + 3.7, gz], [8.2, 0.3, 11.6], "beton", cap=cap)          # (quai d'embarquement, dessus au niveau y_pano)
     d.setdefault("matieres", {}).update(MATIERES)
     # (les édifices des autres bâtisseurs sont gardés)
     d["edifices"] = [{"cle": "aiguille_du_midi", "nom": "Aiguille du Midi — pitons nord et central", "x": round(cx, 1),
                       "z": round(cz, 1), "y": BASE, "cap": 0.0, "pieces": pieces}] \
         + [e for e in d.get("edifices", []) if e.get("cle") != "aiguille_du_midi"]
     d.setdefault("lignes", {}).setdefault("tph65_tph_aiguille_du_midi", {}).update({"altitude_amont": NIVEAU_QUAI, "sur": 120.0})
+    # (le moteur pose la gare sur le relief AFFICHÉ au bout de la ligne : 40 m sous la gare avec le relief à 25 m ; le
+    #  quai est imposé à son altitude, gare en porte-à-faux)
+    d.setdefault("cables", {}).setdefault("tph65_tph_aiguille_du_midi", {}).update({"quai_amont": NIVEAU_QUAI, "arrivee_pente": "amont"})
+    # (Panoramic : le relief à 25 m met son quai à 3 761,7 m, 12,7 m sous celui du profil relevé où la gare est bâtie)
+    d["cables"].setdefault("tph12_panoramic_mont_blanc", {})["quai_amont"] = round(y_pano, 2)
     COMPLEMENT.write_text(json.dumps(d, ensure_ascii=False, indent=None, separators=(",", ":")) + "\n", encoding="utf-8")
     print(len(pieces), "pièces")
 

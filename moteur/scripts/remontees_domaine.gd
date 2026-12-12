@@ -564,6 +564,10 @@ func _poser(D: Dictionary) -> void:
 				break
 			t2 += 1.0
 		rampes[k] = t2
+	# quai amont imposé par la station (réglage « quai_amont », altitude) : gare bâtie par un édifice hors du relief affiché
+	var qa: Variant = (DonneesStation.table("REGLAGES") as Dictionary).get(String(D["cle"]), {}).get("quai_amont")
+	if qa is float:
+		prof[prof.size() - 1] = Vector2(prof[prof.size() - 1].x, float(qa) - h0)
 	if not quai_tph.is_empty():
 		# quais à leur niveau réel : l'étage du bâtiment à l'aval, le
 		# caillebotis au-dessus du sommet à l'amont

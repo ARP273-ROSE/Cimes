@@ -58,6 +58,31 @@
 5. Aiguille du Midi : 2e tronçon — gare en porte-à-faux sur le vide, cabine qui entre à la pente du câble (pas
    d'arrondi), pas de montagne bricolée traversable ; piton nord (gare) → passerelle → piton central (ascenseur vers
    l'antenne) → gare du Panoramic sur le côté qui lance dans le vide. Tracteur : visible partout, sans à-coups.
+   ✅ en partie (12/12, branche `agent/midi`, NON VU À L'ÉCRAN ; paquet d'essai `build/midi4`, non publié).
+   CAUSE trouvée au banc : le moteur pose la gare sur le relief AFFICHÉ au bout de la ligne (`lignes.altitude_amont`
+   ne change que le profil du relevé) — avec le relief à 25 m, quai de l'Aiguille à 3 741 m, 40 m SOUS la gare bâtie
+   (3 781 m) : la cabine finissait dans le rocher (banc : caisse dans le décor dès 50 m du nez, garde −42 m) ; sous le
+   quai générique, un « remblai » de neige damée de 27 × 17 × 40 m sans collision (la montagne bricolée traversable).
+   Fait : réglage `quai_amont` (altitude imposée du quai, `cables` du complément ; Aiguille 3 781, Panoramic 3 774,46 =
+   profil relevé, au lieu de 3 761,7) ; gare en porte-à-faux (`arrivee_pente`) : porteur dans la pente du nez jusqu'à
+   un massif d'ancrage 4 m derrière la cabine, cabine arrêtée au nez, quais de béton sur consoles de part et d'autre des
+   baies débordant de 4 m sur le vide, rien sous les baies, garde-corps et portillons, plus de remblai (cotes ESTIMÉES) ;
+   rocher fin creusé sous la pente de la cabine (2 m sous la caisse la plus basse) et halle ouverte entre les deux voies ;
+   gare du Panoramic : rocher du relevé de surface (toit de la vraie gare, 3 783 m) retiré de la caisse, quai à
+   3 774,46, vide de 1 pour 1 sous le départ des cabines ; ascenseur du piton central (pièce d'édifice `ascenseur` :
+   3 s sur le palier du bout sud de la passerelle → terrasse haute à 3 841 m, et retour ; paliers ESTIMÉS) ; tracteur
+   libre courbé par un nuanceur (`tracteur_libre.gdshader`) entre ses appuis, recalculés à chaque image.
+   Mesures (`banc_porte_a_faux`, midi4) : chariot dans la pente du câble à 0,52° près, variation ≤ 0,19°/m sur les 80
+   derniers mètres (pince à quai 44,5°), plancher au quai à 0,00 m, caisse jamais dans le décor solide, garde sous la
+   caisse ≥ 1,2 m ; tracteur de nez à nez, collé au chariot à 0,07 m, à-coup le plus fort 0,028 m (0,27 m retracé sur le
+   processeur à chaque image, et retracé tous les 2 m avant), garde ≥ 9,4 m (−16 m dans le rocher avec le quai à 3 741),
+   41 µs par calcul d'appuis (1 439 µs par retracé de maillage). `banc_ascenseur` vert (64 m), `banc_relief_edifices`
+   vert (collision du rocher à 0,02 m du dessin), `banc_pulse` Panoramic vert (2 arrêts à 0,28 m) ; audit du Panoramic :
+   garde de la dernière portée 6,2 → 18,5 m, ses 5 défauts d'avant inchangés (galets de P1/P2).
+   RESTE : tout voir à l'écran (cabine, quais, tracteur de loin, ascenseur) ; décor HD à refaire (pack_hd_station
+   `decor`) et paquet à publier ; avec le pack HD le relief au mètre peut encore dépasser sous la gare (non mesuré) ;
+   cheminement à pied quai → passerelle non vérifié (blocs bâtis autour de la halle) ; cabines du Panoramic contre le
+   rocher fin non mesurées (seuls ses arrêts) ; quai à 3 781 toujours ESTIMÉ.
 6. Multijoueur : relais non livré dans Cimes (aucune adresse : fonction coupée) ; salon pas lié à la station ;
    Tignes au programme PC : le joueur au pupitre doit être l'hôte (sinon la rame saute). À rendre compatible.
    ✅ salons liés à la station (78a8ad7). ✅ (12/12 nuit) programme PC : le pupitre demande toujours la main du

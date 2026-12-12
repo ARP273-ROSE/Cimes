@@ -479,6 +479,12 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# au-dessus du vide : Aiguille du Midi, retour d'utilisateur du 11/12/2026)
 		if (v as Dictionary).get("arrivee_pente") is String and String(v["arrivee_pente"]) in ["amont", "aval", "les_deux"]:
 			e["arrivee_pente"] = String(v["arrivee_pente"])
+		# altitude du quai de la gare amont, quand une gare bâtie par un édifice est plus haut (ou plus bas) que le relief
+		# affiché au bout de la ligne (Aiguille du Midi : le relief à 25 m y est 40 m sous la gare, le relief au mètre
+		# sur le toit de la halle ; banc_porte_a_faux du 12/12/2026) — le profil de la ligne y prend cette altitude
+		var qa: Variant = (v as Dictionary).get("quai_amont")
+		if (qa is float or qa is int) and float(qa) > -500.0 and float(qa) < 9000.0:
+			e["quai_amont"] = float(qa)
 		# prises de son propres à l'appareil (moteur/sounds/remontees/<groupe>_*.wav) : liste fermée
 		if (v as Dictionary).get("groupe_son") is String and String(v["groupe_son"]) in ["pano"]:
 			e["groupe_son"] = String(v["groupe_son"])
