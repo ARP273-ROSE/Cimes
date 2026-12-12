@@ -244,7 +244,7 @@
     banc_station OK : tsd4_mossettes, tsd6_cases (Portes du Soleil), tcd8_matterhorn_express_3,
     tsd6_furggsattel_gletscherbahn (Zermatt), tsd6_signal (3 Vallées) ; 3s_thorens : ÉCHEC à l'embarquement (« rien
     en 60 s »), le même sur le paquet essai31 et sur le Funitel Péclet, non modifiés — les funitels ne se prennent
-    pas au banc, à voir à part.
+    pas au banc, à voir à part (vu : point 16bis, c'était le banc).
     ZERMATT, causes des 5 gardes (toutes réglées par la garde fine, sans toucher aux données) : Matterhorn Express
     2, 3 et 4 — `banc_altitude_gares` : gares amont 4,9, 4,7 et 6,1 m SOUS le relevé ; Schwarzsee porte deux gares au
     même point de la carte (arrivées de 2 et de 3, à 100° l'une de l'autre), chacune terrassée, la 2 se retrouve sous
@@ -553,6 +553,31 @@
     branché (porte « funitel » → cabine_funitel ; compléments 3 Vallées : Péclet, 3 Vallées, Grand Fond, Thorens).
     Construit sans erreur (Péclet 3 042 m, 11 pylônes). Reste : demi-tour des deux câbles, lanceurs à double pneu,
     vérification à l'écran.
+    EMBARQUEMENT (12/12, branche agent/funitel) — `banc_station` échouait sur les funitels (« rien en 60 s »). Cause :
+    le BANC, pas le jeu. Il pose le skieur dans le passage des cabines ; la paroi de bout de la cabine le pousse devant
+    elle (mesuré : il reste à 0,98 m du milieu d'une télécabine, 1,61 m de celui d'un funitel) et il n'est assis que
+    si le lanceur la lui fait traverser jusqu'à la demi-longueur intérieure — ce qui arrive aux télécabines (Moraine :
+    22,9 s, dans le lanceur) et au 3S de Tignes (25,3 s), jamais au funitel (paroi à 1,44 m, intérieur compté 0,80 m :
+    1,29 m au plus près, puis emmené 47 m hors de la gare). Le joueur, lui, entre par la porte : mesuré sur le code
+    d'origine, Thorens pris à pied en 1,2 s de marche depuis le quai, trajet, sortie à pied à l'arrivée.
+    Banc : `_a_pied` (funitel d'office ; `--par-la-porte` pour toute télécabine débrayable et le 3S) — attente sur le
+    quai, marche dans la cabine qui passe portes ouvertes (vraies collisions), trajet, puis sortie à pied manette
+    poussée vers les portes (sans commande le jeu garde le skieur dans la cabine) ; trois contrôles de plus (quai de
+    départ dégagé, entré dans la cabine visée, sorti sur le quai d'arrivée) ; les autres lignes gardent leur méthode.
+    Jeu : `demi_interieur()` du funitel = celle de la caisse du 3S (1,30 × 1,25 m, c'est la même caisse) au lieu de
+    celle d'une télécabine (1,15 × 0,80).
+    Mesuré (paquet essai31, rien vu à l'écran) : Thorens, Péclet, Grand Fond verts (pris par la porte en 1,2 s, 124 /
+    497 / 308 s de trajet, déposés à 20 m de la gare amont, sortis à pied en 0,5 s). FUNITEL 3 VALLÉES : ÉCHEC sur
+    « quai de départ dégagé » — la plate-forme de la gare aval du télésiège voisin tsd4_3_vallees (à 21 m, 1,62 m
+    plus haut, 26° de biais) recouvre tout le quai de départ à 1,57-1,62 m au-dessus du plancher des cabines, qui
+    passent dessous ; on n'y monte que par le quai d'arrivée (essayé : pris, 228 s, déposé, sorti). À régler avec
+    l'altitude des gares (deux gares accolées pas de plain-pied), pas dans le funitel.
+    Non-régression : 3 Vallées tcd10_moraine (437 s ; par la porte : 2,3 s pour entrer, sorti en 0,5 s), tsd6_signal,
+    tk_plateau_1 verts, banc_tph Cime Caron vert ; Tignes (aucune donnée touchée) 3S olympique (aussi par la porte),
+    tcd10_boisses, tsd6_bollin verts. Reste, relevé sans y toucher : le quai des télécabines est aussi construit au
+    funitel, mais 0,19 m SOUS le sol (calculé sur la suspente d'une télécabine) et à 1,25 m de l'axe pour une caisse
+    large de 1,50 m — invisible, sans effet ; pas de nez jaune au bord du passage. On ne marche pas dans la cabine du
+    funitel (réservé au 3S et aux téléphériques).
 17. Relief HD côté suisse moins beau que côté français (Portes du Soleil) : à améliorer si une source le permet.
 18. Zermatt : la zone s'arrête avant le Cervin (on ne le voit pas) — étendre jusqu'au Mont Rose inclus, Cervin en
     relief ultra détaillé dans la zone, montagnes du fond moins détaillées jusqu'à 100-200 km (relief lointain).

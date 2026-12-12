@@ -4494,7 +4494,8 @@ func demi_interieur() -> Vector2:
 	if pulsee() and not tricable():
 		# (petite cabine du pulsé : caisse réduite dans le plan)
 		return Vector2(1.15 * VehiculeRemontee.ECH_CAISSE_PULSE.x, 0.80 * VehiculeRemontee.ECH_CAISSE_PULSE.z)
-	return Vector2(1.30, 1.25) if tricable() else Vector2(1.15, 0.80)
+	# (funitel : même caisse que le 3S — parois à 1,50 et 1,44 m du milieu, VehiculeRemontee.formes_collision)
+	return Vector2(1.30, 1.25) if tricable() or funitel() else Vector2(1.15, 0.80)
 
 
 func _dessus_traverse() -> float:
