@@ -491,7 +491,7 @@
     dégagé (banc_station : « quai de départ dégagé » OK) mais le banc reste en ÉCHEC : le skieur qui attend sur le
     quai du funitel est pris par un siège du télésiège (véhicule 2 de tsd4_3_vallees), dont la zone d'embarquement
     couvre ce quai. À régler dans l'embarquement ou par la position d'une des deux gares (donnée à sourcer), pas
-    dans le relief.
+    dans le relief. → Réglé par la position (gare aval du télésiège écartée de 13 m, point 16bis).
     Bancs : banc_audit_pylones (référence re-mesurée avec le moteur de départ) Zermatt 11 → 11, 3 Vallées 19 → 19,
     Portes du Soleil 6 → 6, Praz de Lys 0 → 0, Chamonix 23 → 24 (NOUVEAU : Dolonne P10 2,33°/galet, gare amont
     relevée de 2,6 m ; Dzeleuna P14 4,42 → 4,86°/galet ; Plan Maison P21 3,46 → 3,01°/galet, garde 5,2 → 9,0 m) ;
@@ -699,6 +699,27 @@
     funitel, mais 0,19 m SOUS le sol (calculé sur la suspente d'une télécabine) et à 1,25 m de l'axe pour une caisse
     large de 1,50 m — invisible, sans effet ; pas de nez jaune au bord du passage. On ne marche pas dans la cabine du
     funitel (réservé au 3S et aux téléphériques).
+    QUAI DU FUNITEL 3 VALLÉES (12/12, branche agent/quai3v) — le skieur qui attendait sur le quai de départ était pris
+    par un siège de tsd4_3_vallees. Cause mesurée (sonde dans le suivi de banc_station) : le point d'embarquement du
+    télésiège était à 7,8 m du point d'attente du funitel (repère du funitel : 15,3 m à droite, 20,7 m en arrière,
+    contre 7,9 m et 23 m) ; le skieur se tenait dans le circuit des sièges en gare (repère du télésiège : 2,7 m à
+    gauche de l'axe, puis poussé jusqu'à 4,2 m à droite), et un siège le prenait au passage. Les deux gares du jeu
+    s'étendent derrière leur point de la carte (quai : voie / 2 + 5 m de part et d'autre, 34 m de long) et, à 21 m et
+    26° de biais, convergent l'une sur l'autre ; sur la carte, les deux bâtiments de gare sont côte à côte (lecture
+    seule du relevé). Fait, sur demande de l'utilisateur : `decalage_aval_droite` (nouveau réglage de ligne des
+    compléments, completer_station.py) — gare aval déplacée en travers, à droite en regardant l'amont (négatif : à
+    gauche), gare amont fixe, point de la carte gardé (`aval_releve`), altitude et profil relus sur le relief, pylônes
+    à la même fraction de ligne, « position de la gare aval » en estimé, rejouable (test_complements). Télésiège des
+    3 Vallées : 13 m (ESTIMÉ : le plus petit écart qui sépare les deux quais est 11 m, calculé sur les rectangles du
+    moteur ; plus 2 m de marge). Funitel inchangé (même point, même altitude). Le point d'embarquement du télésiège
+    est maintenant à 20,7 m du point d'attente et 6,4 m plus haut (pièces à nouveau séparées, chacune à son sol).
+    Mesuré (paquet refait avec le main du jour, mêmes outils, avant → après) : banc_station 3s_funitel_3_vallees
+    ÉCHEC (pris par le télésiège à 11,6 s) → OK (entré par la porte dans la cabine visée, 185 s, sorti à pied) ;
+    tsd4_3_vallees, tsd6_signal, tcd10_moraine, tk_plateau_1, 3s_thorens OK ; banc_audit_pylones tsd4_3_vallees
+    0 → 0 défaut (P1 : garde 3,9 → 3,1 m, 6S/4S → 4S/4C, 1,10 → 0,40°/galet ; autres pylônes à 1,2 m près).
+    Tignes (aucune donnée ni moteur touchés) : banc_station tsd6_bollin, tcd10_boisses, olympique OK. Rien vu à l'écran ; rien de publié. Reste :
+    la prise d'un siège ne regarde que le passage du siège à moins de 6 m du point d'embarquement — un piéton posé
+    dans le circuit des sièges est assis et chaussé d'office ; non borné ici (aucun autre cas mesuré).
 17. Relief HD côté suisse moins beau que côté français (Portes du Soleil) : à améliorer si une source le permet.
 18. Zermatt : la zone s'arrête avant le Cervin (on ne le voit pas) — étendre jusqu'au Mont Rose inclus, Cervin en
     relief ultra détaillé dans la zone, montagnes du fond moins détaillées jusqu'à 100-200 km (relief lointain).

@@ -139,3 +139,42 @@ def test_ligne_coupee_aux_gares_intermediaires_et_arrets(tmp_path):
     g = json.loads((r / "moteur" / "gares.json").read_text(encoding="utf-8"))
     assert bilan["angles"] == 1 and "arrets" not in g and g["angles"] == [["tcd_essai_1", "tcd_essai_2"]]
     assert g["jumelages"] == [["tcd_essai_1", "tcd_essai_2", "continu"]]
+
+
+def test_gare_aval_decalee_en_travers_et_rejouable(tmp_path):
+    """Gare aval déplacée en travers de la ligne (télésiège des 3 Vallées, quai sur celui du funitel voisin) : à droite
+    en regardant l'amont, amont fixe, altitude et profil relus sur le relief, pylônes à la même fraction ; rejouable."""
+    np = pytest.importorskip("numpy")
+    from releve_station import Repere
+    r = tmp_path / "releve"
+    (r / "moteur").mkdir(parents=True)
+    nx, nz, pas = 41, 41, 25.0
+    x0 = z0 = -500.0
+    xs = x0 + np.arange(nx) * pas
+    zs = z0 + np.arange(nz) * pas
+    relief = (1000.0 - 0.5 * zs[:, None] + 0.1 * xs[None, :]).astype("<f4")   # monte vers le nord et vers l'est
+    (r / "relief.f32").write_bytes(relief.tobytes())
+    (r / "relief.grille").write_text(json.dumps({"nx": nx, "nz": nz, "x0": x0, "z0": z0, "pas": pas}), encoding="utf-8")
+    (r / "station.json").write_text(json.dumps({"origine": {"lat": 45.0, "lon": 6.0}}), encoding="utf-8")
+    rep = Repere(45.0, 6.0)
+    (r / "tsd_essai.json").write_text(json.dumps({
+        "cle": "tsd_essai", "aval": list(rep.geo(0.0, 200.0)), "amont": list(rep.geo(0.0, -200.0)), "altitude_aval": 905.0,
+        "profil": [[0.0, 0.0], [400.0, 200.0]], "estime": [],
+        "pylones": [{"d": 100.0, "montee": [[8, "S"]], "descente": [[6, "S"]]}]}), encoding="utf-8")
+    regl = {"lignes": {"tsd_essai": {"decalage_aval_droite": 10.0}}}
+    completer_station.completer(r, regl)
+    lg = json.loads((r / "tsd_essai.json").read_text(encoding="utf-8"))
+    x, z = rep.local(*lg["aval"])
+    assert abs(x - 10.0) < 0.05 and abs(z - 200.0) < 0.05          # ligne vers le nord : la droite est l'est
+    assert lg["amont"] == list(rep.geo(0.0, -200.0)) and lg["aval_releve"] == list(rep.geo(0.0, 200.0))
+    assert abs(lg["altitude_aval"] - 906.0) < 0.05                   # 905 + 0,1 × 10 m vers l'est
+    longueur = (10.0 ** 2 + 400.0 ** 2) ** 0.5
+    assert abs(lg["profil"][-1][0] - longueur) < 0.05 and abs(lg["profil"][-1][1] - 199.0) < 0.05
+    assert abs(lg["pylones"][0]["d"] - 100.0 * longueur / 400.0) < 0.05
+    assert "position de la gare aval" in lg["estime"]
+    avant = (r / "tsd_essai.json").read_text(encoding="utf-8")
+    completer_station.completer(r, regl)
+    assert (r / "tsd_essai.json").read_text(encoding="utf-8") == avant
+    for mauvais in (0.0, 25.0, "13"):
+        with pytest.raises(SystemExit):
+            completer_station.completer(r, {"lignes": {"tsd_essai": {"decalage_aval_droite": mauvais}}})
