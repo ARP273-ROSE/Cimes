@@ -2301,6 +2301,12 @@ func _entrer_cabine(lg: LigneRemontee, p: Vector3) -> bool:
 		if (not _sortie_cabine.is_empty() and _sortie_cabine[0] == lg and int(_sortie_cabine[1]) == i) \
 				or (not _reste_cabine.is_empty() and _reste_cabine[0] == lg and int(_reste_cabine[1]) == i):
 			continue          # (la cabine qu'il quitte : rassis seulement quand elle sort de la gare, pas à quai)
+		# (resté immobile à l'intermédiaire : la cabine jumelle du tronçon voisin, qui prendra le relais, arrive au même
+		# endroit avant que la sienne sorte — assis dedans trop tôt, il repartait en descente ; banc du 12/12/2026,
+		# Jardin Alpin, tronçons 2 → 3)
+		if not _reste_cabine.is_empty() and is_instance_valid(_reste_cabine[0]) and _reste_cabine[0] != lg \
+				and lg in (_reste_cabine[0] as LigneRemontee).chaine():
+			continue
 		var v: VehiculeRemontee = lg.vehicule(i)
 		var loc: Vector3 = v.global_transform.affine_inverse() * p
 		var y_pl: float = v.place_assise(0).y
