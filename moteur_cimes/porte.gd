@@ -438,6 +438,23 @@ static func _couloirs_cable(brut: PackedByteArray) -> Array:
 	return sortie
 
 
+## Croisements de deux lignes (moteur/gares.json « croisements », outils/completer_station.py) au format de la table
+## CROISEMENTS : [clé du dessus, clé du dessous] ; une paire mal formée ou une ligne croisée deux fois avec elle-même
+## est ignorée.
+static func _croisements(brut: PackedByteArray) -> Array:
+	var out: Array = []
+	if brut.is_empty() or brut.size() > 65536:
+		return out
+	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
+	if not (lu is Dictionary and (lu as Dictionary).get("croisements") is Array):
+		return out
+	for c in lu["croisements"]:
+		if c is Array and (c as Array).size() == 2 and c[0] is String and c[1] is String and c[0] != c[1] \
+				and (c[0] as String).length() <= 80 and (c[1] as String).length() <= 80 and out.size() < 256:
+			out.append([String(c[0]), String(c[1])])
+	return out
+
+
 ## Gares accrochées au versant (moteur/gares.json, outils/completer_station.py) : « clé:aval » ou « clé:amont ».
 static func _gares_accrochees(brut: PackedByteArray) -> Array:
 	var out: Array = []
@@ -773,6 +790,10 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	var couloirs: Array = _couloirs_cable(ouverte.donnees_moteur("gares.json"))
 	if not couloirs.is_empty():
 		tables["COULOIRS_CABLE"] = couloirs
+	# croisements en plan de deux lignes : pylône à deux étages (RemonteesDomaine._croisements)
+	var croisements: Array = _croisements(ouverte.donnees_moteur("gares.json"))
+	if not croisements.is_empty():
+		tables["CROISEMENTS"] = croisements
 	var teintes: Dictionary = _livrees(ouverte.donnees_moteur("livrees.json"))
 	if not teintes.is_empty():
 		tables["TEINTES_CABINES"] = teintes

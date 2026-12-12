@@ -1285,6 +1285,7 @@ func _compressions_appuyees() -> void:
 				bouge = true
 		if not bouge:
 			break
+	_tenir_croisements()
 
 
 func _porteurs_convexes() -> void:
@@ -1442,6 +1443,21 @@ func _angles_minimaux(hauteurs_donnees: bool = false) -> void:
 			break
 	# (une compression abaissée rapproche du sol le câble chargé des portées voisines)
 	_garde_au_sol(true)
+	_tenir_croisements()
+
+
+## Pylône à deux étages d'un croisement (RemonteesDomaine._croisements) : tête ramenée entre ses bornes (h_min du
+## dessus, h_max du dessous) après les retouches d'angle et de compression, qui l'abaissaient (lignes à hauteurs
+## calculées : le dessus restait 0 à 7 m au-dessus du dessous, audit des croisements du 12/12/2026). Sans effet
+## quand elle y est déjà.
+func _tenir_croisements() -> void:
+	if teleski() or _tetes.size() != pylones.size():
+		return
+	for i in range(pylones.size()):
+		var p: Dictionary = pylones[i]
+		if bool(p.get("croisement", false)):
+			var t: float = terrain(float(p["d"]))
+			_tetes[i] = clampf(_tetes[i], t + float(p.get("h_min", 0.0)), t + float(p.get("h_max", 999.0)))
 
 
 ## Partage de l'angle entre pylônes voisins (retour d'essai PC/PWA du 02/12/2026 : Tovière, le dernier pylône pliait le

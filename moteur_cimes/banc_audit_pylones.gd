@@ -2,7 +2,10 @@
 ## chaque pylône — distance, hauteur sol → câble, nature (S/C), nombre de galets, déviation par galet sur les deux
 ## brins — et chaque portée — plus petite garde sous le véhicule chargé (sol sous les deux brins), plus grand survol.
 ## Les écarts au canevas (outils/canevas_remontees.json) sont marqués « ! ».
-##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_audit_pylones.gd -- --mode=normal --station=X.cimes [--lignes=a,b]
+## --croisements : à la fin, pour chaque paire de lignes auditées qui se croisent en plan entre leurs gares, altitude des
+## deux câbles au point de croisement (brins de montée et de descente, véhicule chargé), écart vertical entre le plus bas
+## câble du dessus et le plus haut du dessous, et pylône à deux étages (table CROISEMENTS) s'il y en a un.
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_audit_pylones.gd -- --mode=normal --station=X.cimes [--lignes=a,b] [--croisements]
 extends SceneTree
 
 var _main: Node = null
@@ -14,6 +17,7 @@ var _debut: int = 0
 var _seules: PackedStringArray = PackedStringArray()
 var _lance: bool = false
 var _defauts: int = 0
+var _faites: Array = []
 
 
 func _initialize() -> void:
@@ -27,6 +31,8 @@ func _initialize() -> void:
 
 func _suivante() -> void:
 	if _a_faire.is_empty():
+		if "--croisements" in OS.get_cmdline_user_args():
+			_croisements()
 		print("BANC_AUDIT_PYLONES fini : %d défaut(s)" % _defauts)
 		FinBanc.quitter(self, _main, 0)
 		_lance = false
@@ -189,5 +195,44 @@ func _tick() -> void:
 			_suivante()
 		return
 	_auditer(_lg)
+	_faites.append(_lg)
 	_lg = null
 	_suivante()
+
+
+## Câble d'un brin en repère monde, à d m de la gare aval de la ligne (axe).
+func _y_monde(lg: Node, d: float, montee: bool) -> float:
+	return (lg as Node3D).to_global(Vector3(0.0, lg._y_chainette(d, montee), -d)).y
+
+
+func _croisements() -> void:
+	var etages: Dictionary = {}
+	for c in DonneesStation.table("CROISEMENTS"):
+		etages["%s|%s" % [c[0], c[1]]] = true
+		etages["%s|%s" % [c[1], c[0]]] = true
+	for i in range(_faites.size()):
+		for j in range(i + 1, _faites.size()):
+			var a: Node3D = _faites[i]
+			var b: Node3D = _faites[j]
+			var a1: Vector2 = Vector2(a.global_transform.origin.x, a.global_transform.origin.z)
+			var d1: Vector2 = Vector2(-a.global_transform.basis.z.x, -a.global_transform.basis.z.z).normalized()
+			var a2: Vector2 = Vector2(b.global_transform.origin.x, b.global_transform.origin.z)
+			var d2: Vector2 = Vector2(-b.global_transform.basis.z.x, -b.global_transform.basis.z.z).normalized()
+			var den: float = d1.x * d2.y - d1.y * d2.x
+			if absf(den) < 0.01:
+				continue
+			var w: Vector2 = a2 - a1
+			var t: float = (w.x * d2.y - w.y * d2.x) / den
+			var u: float = (w.x * d1.y - w.y * d1.x) / den
+			if t <= 0.0 or t >= a.longueur_h() or u <= 0.0 or u >= b.longueur_h():
+				continue
+			var ya: Array = [_y_monde(a, t, true), _y_monde(a, t, false)]
+			var yb: Array = [_y_monde(b, u, true), _y_monde(b, u, false)]
+			var sa: float = a.to_global(Vector3(0.0, a.terrain(t), -t)).y
+			var sb: float = b.to_global(Vector3(0.0, b.terrain(u), -u)).y
+			var hi: Node3D = a if minf(ya[0], ya[1]) >= minf(yb[0], yb[1]) else b
+			var ecart: float = minf(ya[0], ya[1]) - maxf(yb[0], yb[1]) if hi == a else minf(yb[0], yb[1]) - maxf(ya[0], ya[1])
+			print("CROISEMENT %s d=%.0f/%.0f câble %.1f/%.1f (sol %.1f, h %.1f) × %s d=%.0f/%.0f câble %.1f/%.1f (sol %.1f, h %.1f) : dessus %s, écart %.1f m%s" % [
+				a.name, t, a.longueur_h(), ya[0], ya[1], sa, minf(ya[0], ya[1]) - sa, b.name, u, b.longueur_h(), yb[0], yb[1], sb,
+				minf(yb[0], yb[1]) - sb, hi.name, ecart,
+				" (pylône à deux étages)" if etages.has("%s|%s" % [a.name, b.name]) else ""])

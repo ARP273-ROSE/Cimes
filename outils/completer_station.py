@@ -6,6 +6,8 @@ cabines, édifices.
 
 Ajoute aux lignes de RELEVE/moteur/trains.json (outils/releve_trains.py) les champs « rame » et « catenaire » de leur
 clé, marque « batiment »: false les arrêts de ses « gares_modelisees » (noms d'arrêts dessinés en édifice), et écrit RELEVE/moteur/edifices.json et RELEVE/moteur/livrees.json (clé « cabines »). Le moteur contrôle chaque champ à la lecture ; ici, seulement la forme.
+Déduit aussi, d'après le relevé, les croisements de lignes à câble (pylône à deux étages : `croisements`) ; une station
+sans compléments les reçoit avec un fichier de compléments vide (`{}`).
 """
 import json
 import re
@@ -341,6 +343,14 @@ def completer(releve: Path, complements: dict) -> dict:
                 raise SystemExit(f"couloirs_cable : {c!r} n'est pas [clé, aval?, longueur 5-200, pente ±2, profondeur 0-30]")
         gares["couloirs_cable"] = couloirs
         bilan["couloirs_cable"] = len(couloirs)
+    # croisements en plan de deux lignes (pylône à deux étages, table CROISEMENTS du moteur) : déduits des hauteurs
+    # naturelles des câbles là où leur écart est sous la garde, ou imposés / interdits à la main :
+    # {"imposer": [[clé du dessus, clé du dessous], …], "interdire": [[clé, clé], …]}
+    crois, detail = croisements(releve, complements.get("croisements"))
+    if crois:
+        gares["croisements"] = crois
+        bilan["croisements"] = len(crois)
+    bilan["croisements_en_plan"] = len(detail)
     if gares:
         sortie_a.write_text(json.dumps(gares, ensure_ascii=False), encoding="utf-8")
     else:
@@ -361,14 +371,153 @@ def completer(releve: Path, complements: dict) -> dict:
     return bilan
 
 
+# Croisements (pylône à deux étages, RemonteesDomaine._croisements). GARDE_CROISEMENT : écart vertical minimal entre
+# le câble du dessus et celui du dessous au point de croisement (ESTIMÉ : véhicule du dessus 3,6 à 4,4 m sous son câble,
+# VehiculeRemontee.hauteur_cable_gare, plus 2,5 à 3,5 m de garde au-dessus du câble et des pinces du dessous ; c'est
+# l'écart que tient le pylône à deux étages, RemonteesDomaine.ECART_CROISEMENT).
+# Hauteur naturelle des câbles (cable_naturel) : pylônes du relevé à la hauteur la plus faible qui garde le véhicule au-
+# dessus du relief (estimer_hauteurs, réglages ESTIMÉS par famille ci-dessous). Comparée aux câbles du jeu au point de
+# croisement (banc_audit_pylones --croisements, 34 croisements des cinq stations importées, 12/12/2026), elle se trompe
+# de -24 à +8 m par ligne (p10 -7,6 m, p90 +3,9 m) : elle ne dit pas, à elle seule, si l'écart naturel suffit. On ne
+# s'en dispense donc que si elle donne un écart d'au moins GARDE_CROISEMENT + INCERTITUDE_CABLE (ESTIMÉ, l'erreur
+# d'une ligne entre p10 et p90).
+GARDE_CROISEMENT = 7.0
+INCERTITUDE_CABLE = 8.0
+# famille → (garde du câble au-dessus du relief m, hauteur minimale d'un pylône m, câble en gare m), ESTIMÉS
+REGLAGES_CABLE = {"teleski": (9.5, 6.0, 4.2), "telesiege_fixe": (9.5, 5.0, 4.0), "telesiege_debrayable": (9.5, 6.0, 4.0),
+                  "telecabine": (9.5, 7.0, 4.0)}
+FLECHE_CROISEMENT = 0.015
+# Qui passe dessus : le rang de la famille (le téléski jamais : sa perche doit atteindre le skieur, 9 m au plus ; le
+# télésiège sous la télécabine : siège évacué à la corde, 15 m du sol en règle générale) ; à rang égal, le câble
+# naturellement le plus haut. Deux téléskis ne se croisent pas sur un pylône à deux étages (rendus à part). Téléphérique,
+# 3S, funitel : un pylône imposé dans leur portée n'existe pas ; un croisement qui les touche se dit à la main.
+RANG_CROISEMENT = {"teleski": 0, "telesiege_fixe": 1, "telesiege_debrayable": 2, "telecabine": 3}
+M_PAR_DEGRE_LAT = 111_320.0
+
+
+def _sol_profil(profil: list, d: float) -> float:
+    for (d0, h0), (d1, h1) in zip(profil, profil[1:]):
+        if d0 <= d <= d1:
+            return h0 + (h1 - h0) * ((d - d0) / (d1 - d0) if d1 > d0 else 0.0)
+    return profil[0][1] if d < profil[0][0] else profil[-1][1]
+
+
+def cable_naturel(lg: dict, d: float, connues: dict = None) -> float:
+    """Altitude (m) du câble de la ligne à d m de la gare aval, sans croisement (ESTIMÉ) : pylônes à leur hauteur connue
+    (`connues` : {rang: m}, geometrie_*.json du relevé), sinon à celle d'estimer_hauteurs (REGLAGES_CABLE), câble droit
+    d'un appui à l'autre moins la flèche."""
+    profil = [(float(a), float(b)) for a, b in lg["profil"]]
+    garde, h_min, h_gare = REGLAGES_CABLE.get(lg.get("famille"), (GARDE_CABLE, 8.0, H_GARE_CABLE))
+    hs = estimer_hauteurs(lg, garde=garde, h_min=h_min, h_gare=h_gare, fleche=FLECHE_CROISEMENT, rampe_m=100.0)
+    connues = connues or {}
+    appuis = [(profil[0][0], profil[0][1] + h_gare)]
+    appuis += [(float(q["d"]), _sol_profil(profil, float(q["d"])) + float(connues.get(k, hs[k])))
+               for k, q in enumerate(lg.get("pylones", []))]
+    appuis.append((profil[-1][0], profil[-1][1] + h_gare))
+    for (a, ya), (b, yb) in zip(appuis, appuis[1:]):
+        if a <= d <= b:
+            t = (d - a) / (b - a) if b > a else 0.0
+            return float(lg["altitude_aval"]) + ya + (yb - ya) * t - 4.0 * FLECHE_CROISEMENT * (b - a) * t * (1.0 - t)
+    return float(lg["altitude_aval"]) + _sol_profil(profil, d) + h_gare
+
+
+def croisements(releve: Path, manuels) -> tuple:
+    """Paires [dessus, dessous] des lignes à câble du relevé qui se croisent en plan entre leurs gares (à 20 m au moins
+    de chacune, comme RemonteesDomaine._croisements), toutes deux de RANG_CROISEMENT et pas deux téléskis, sauf si
+    leurs câbles, à leur hauteur naturelle estimée (cable_naturel), sont à GARDE_CROISEMENT + INCERTITUDE_CABLE m au
+    moins l'un de l'autre ; dessus : RANG_CROISEMENT, puis le câble naturellement le plus haut. `manuels` : {"imposer": [[dessus, dessous]…], "interdire":
+    [[a, b]…]} l'emporte. Rend (paires, détail de chaque croisement en plan : [a, b, d_a, d_b, écart estimé, angle])."""
+    import math
+
+    lignes = {}
+    for f in sorted(releve.glob("*.json")):
+        try:
+            lg = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        if isinstance(lg, dict) and all(k in lg for k in ("cle", "aval", "amont", "profil", "altitude_aval")) \
+                and lg.get("famille") not in ("tapis", "funiculaire", "fil_neige") and len(lg["profil"]) >= 2:
+            lignes[lg["cle"]] = lg
+    manuels = manuels if isinstance(manuels, dict) else {}
+    for sorte in ("imposer", "interdire"):
+        for c in manuels.get(sorte, []):
+            if not (isinstance(c, list) and len(c) == 2 and c[0] != c[1] and all(x in lignes for x in c)):
+                raise SystemExit(f"croisements.{sorte} : {c!r} n'est pas [clé, clé] de deux lignes à câble du relevé")
+    if set(manuels) - {"imposer", "interdire"}:
+        raise SystemExit(f"croisements : « {sorted(set(manuels) - {'imposer', 'interdire'})} » ni imposer ni interdire")
+    interdits = {frozenset(c) for c in manuels.get("interdire", [])}
+    imposes = {frozenset(c): list(c) for c in manuels.get("imposer", [])}
+    if interdits & set(imposes):
+        raise SystemExit("croisements : une paire à la fois imposée et interdite")
+    if not lignes:
+        return [], []
+    # hauteurs connues des pylônes (registre, compléments) : {clé: {rang: m}}
+    connues: dict = {}
+    for f in sorted(releve.glob("geometrie_*.json")):
+        try:
+            g = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        for cle, pys in (g.items() if isinstance(g, dict) else ()):
+            for q in pys if isinstance(pys, list) else ():
+                if isinstance(q, dict) and isinstance(q.get("k"), int) and isinstance(q.get("h"), (int, float)):
+                    connues.setdefault(cle, {})[q["k"]] = float(q["h"])
+    lat0 = sum(lg["aval"][0] for lg in lignes.values()) / len(lignes)
+    lon0 = sum(lg["aval"][1] for lg in lignes.values()) / len(lignes)
+    m_lon = M_PAR_DEGRE_LAT * math.cos(math.radians(lat0))
+
+    def plan(p):
+        return (p[1] - lon0) * m_lon, (p[0] - lat0) * M_PAR_DEGRE_LAT
+
+    paires, detail = [], []
+    cles = sorted(lignes)
+    for i, a in enumerate(cles):
+        for b in cles[i + 1:]:
+            A, B = lignes[a], lignes[b]
+            (p1, p2), (q1, q2) = map(plan, (A["aval"], A["amont"])), map(plan, (B["aval"], B["amont"]))
+            u1, u2 = (p2[0] - p1[0], p2[1] - p1[1]), (q2[0] - q1[0], q2[1] - q1[1])
+            la, lb = math.hypot(*u1), math.hypot(*u2)
+            den = u1[0] * u2[1] - u1[1] * u2[0]
+            if la < 1.0 or lb < 1.0 or abs(den) < 1e-6 * la * lb:
+                continue
+            w = (q1[0] - p1[0], q1[1] - p1[1])
+            ta, tb = (w[0] * u2[1] - w[1] * u2[0]) / den, (w[0] * u1[1] - w[1] * u1[0]) / den
+            # (distances le long du profil de chaque ligne, sa longueur horizontale)
+            da, db = ta * float(A["profil"][-1][0]), tb * float(B["profil"][-1][0])
+            if not (20.0 <= da <= float(A["profil"][-1][0]) - 20.0 and 20.0 <= db <= float(B["profil"][-1][0]) - 20.0):
+                continue
+            ya, yb = cable_naturel(A, da, connues.get(a)), cable_naturel(B, db, connues.get(b))
+            angle = math.degrees(math.acos(min(1.0, abs(u1[0] * u2[0] + u1[1] * u2[1]) / (la * lb))))
+            # (téléphérique, 3S, funitel : au-dessus de tout, à leurs 20 à 100 m de portée)
+            ra, rb = RANG_CROISEMENT.get(A.get("famille"), 9), RANG_CROISEMENT.get(B.get("famille"), 9)
+            dessus, dessous = (a, b) if (ra, ya) >= (rb, yb) else (b, a)
+            ecart = (ya - yb) if dessus == a else (yb - ya)
+            detail.append([dessus, dessous, round(da if dessus == a else db, 1), round(db if dessus == a else da, 1),
+                           round(ecart, 1), round(angle)])
+            cle = frozenset((a, b))
+            if cle in imposes:
+                paires.append(imposes.pop(cle))
+            elif cle not in interdits and max(ra, rb) in (1, 2, 3) \
+                    and ecart < GARDE_CROISEMENT + INCERTITUDE_CABLE:
+                paires.append([dessus, dessous])
+    # (imposé sans croisement en plan entre les gares : le moteur le dirait « pas de croisement en ligne » et l'ignorerait)
+    if imposes:
+        raise SystemExit(f"croisements.imposer : ces lignes ne se croisent pas entre leurs gares : {list(imposes.values())}")
+    return paires, detail
+
+
 GARDE_CABLE = 20.0      # m sous le câble porteur, au plus près du relief (ESTIMÉ)
 FLECHE = 0.025          # flèche d'une portée chargée, rapportée à sa longueur (ESTIMÉ, câble porteur tendu)
 H_GARE_CABLE = 10.0     # m du sol au câble, en gare (ESTIMÉ)
 
 
-def estimer_hauteurs(lg: dict) -> list:
-    """Hauteur de chaque pylône : la plus faible (au moins 8 m) qui garde le câble, flèche comprise, à GARDE_CABLE m
-    au-dessus du relief du profil dans les deux portées voisines."""
+def estimer_hauteurs(lg: dict, garde: float = None, h_min: float = 8.0, h_gare: float = None, fleche: float = None,
+                     rampe_m: float = 250.0) -> list:
+    """Hauteur de chaque pylône : la plus faible (au moins h_min m) qui garde le câble, flèche comprise, à `garde` m
+    (GARDE_CABLE) au-dessus du relief du profil dans les deux portées voisines."""
+    garde = GARDE_CABLE if garde is None else garde
+    h_gare = H_GARE_CABLE if h_gare is None else h_gare
+    fleche = FLECHE if fleche is None else fleche
     profil = [(float(a), float(b)) for a, b in lg["profil"]]
 
     def sol(d: float) -> float:
@@ -378,7 +527,7 @@ def estimer_hauteurs(lg: dict) -> list:
         return profil[0][1] if d < profil[0][0] else profil[-1][1]
 
     ds = [profil[0][0]] + [float(q["d"]) for q in lg.get("pylones", [])] + [profil[-1][0]]
-    h = [H_GARE_CABLE] + [8.0] * (len(ds) - 2) + [H_GARE_CABLE]
+    h = [h_gare] + [h_min] * (len(ds) - 2) + [h_gare]
     for _ in range(200):
         bouge = False
         for i in range(len(ds) - 1):
@@ -387,11 +536,11 @@ def estimer_hauteurs(lg: dict) -> list:
             pire, t_pire = 0.0, 0.5
             for k in range(1, 64):
                 t = k / 64.0
-                y = ya + (yb - ya) * t - 4.0 * FLECHE * longueur * t * (1.0 - t)
+                y = ya + (yb - ya) * t - 4.0 * fleche * longueur * t * (1.0 - t)
                 x = a + t * longueur
                 # (près d'une gare, le câble y descend : la garde croît de 0 à GARDE_CABLE sur les 250 premiers mètres)
-                rampe = min(1.0, min(x - ds[0], ds[-1] - x) / 250.0)
-                manque = sol(x) + GARDE_CABLE * rampe - y
+                rampe = min(1.0, min(x - ds[0], ds[-1] - x) / rampe_m)
+                manque = sol(x) + garde * rampe - y
                 if manque > pire:
                     pire, t_pire = manque, t
             if pire > 0.05:
