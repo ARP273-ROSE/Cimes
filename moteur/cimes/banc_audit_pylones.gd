@@ -4,7 +4,7 @@
 ## Les écarts au canevas (outils/canevas_remontees.json) sont marqués « ! ».
 ## --croisements : à la fin, pour chaque paire de lignes auditées qui se croisent en plan entre leurs gares, altitude des
 ## deux câbles au point de croisement (brins de montée et de descente, véhicule chargé), écart vertical entre le plus bas
-## câble du dessus et le plus haut du dessous, et pylône à deux étages (table CROISEMENTS) s'il y en a un.
+## câble du dessus et le plus haut du dessous, et pylône à deux étages (posé par RemonteesDomaine._croisements) s'il y en a un.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_audit_pylones.gd -- --mode=normal --station=X.cimes [--lignes=a,b] [--croisements]
 extends SceneTree
 
@@ -207,7 +207,8 @@ func _y_monde(lg: Node, d: float, montee: bool) -> float:
 
 func _croisements() -> void:
 	var etages: Dictionary = {}
-	for c in DonneesStation.table("CROISEMENTS"):
+	# (posés par le domaine : la table CROISEMENTS, et les CROISEMENTS_CANDIDATS dont les câbles étaient trop près)
+	for c in _main.remontees.croisements_poses:
 		etages["%s|%s" % [c[0], c[1]]] = true
 		etages["%s|%s" % [c[1], c[0]]] = true
 	for i in range(_faites.size()):

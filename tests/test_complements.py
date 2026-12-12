@@ -192,20 +192,34 @@ def _ligne(r: Path, cle: str, famille: str, aval, amont, altitude: float) -> Non
 
 def test_croisements_deduits_imposes_interdits(tmp_path):
     r = releve(tmp_path)
-    # deux télésièges en croix sur un plat, câbles à la même hauteur au croisement : pylône à deux étages
+    # deux télésièges en croix sur un plat, câbles à la même hauteur au croisement : candidat, mesuré par le moteur
     _ligne(r, "tsd_a", "telesiege_debrayable", (45.0, 6.0), (45.0, 6.02), 1500.0)
     _ligne(r, "tsd_b", "telesiege_debrayable", (44.995, 6.01), (45.005, 6.01), 1500.0)
-    # un téléski qui croise tsd_a au fond d'un creux de 30 m : écart naturel largement suffisant, rien
+    # un téléski qui croise tsd_a au fond d'un creux de 30 m : candidat aussi (l'écart, c'est le moteur qui le mesure),
+    # téléski dessous
     _ligne(r, "tk_c", "teleski", (44.996, 6.004), (45.004, 6.004), 1470.0)
-    paires, detail = completer_station.croisements(r, None)
-    assert len(detail) == 2
-    assert paires == [["tsd_a", "tsd_b"]] or paires == [["tsd_b", "tsd_a"]]
-    assert completer_station.croisements(r, {"interdire": [["tsd_b", "tsd_a"]]})[0] == []
-    assert sorted(completer_station.croisements(r, {"imposer": [["tk_c", "tsd_a"]]})[0]) == sorted(paires + [["tk_c", "tsd_a"]])
+    paires, candidats, detail, hauteurs = completer_station.croisements(r, None)
+    assert hauteurs == []
+    assert len(detail) == 2 and paires == []
+    assert ["tsd_a", "tk_c"] in candidats and len(candidats) == 2
+    assert ["tsd_a", "tsd_b"] in candidats or ["tsd_b", "tsd_a"] in candidats
+    assert completer_station.croisements(r, {"interdire": [["tsd_b", "tsd_a"]]})[1] == [["tsd_a", "tk_c"]]
+    imp = completer_station.croisements(r, {"imposer": [["tk_c", "tsd_a"]]})
+    assert imp[0] == [["tk_c", "tsd_a"]] and len(imp[1]) == 1
     for mauvais in ({"imposer": [["tsd_a", "tph_essai"]]}, {"imposer": [["tsd_a", "absente"]]},
-                    {"imposer": [["tsd_a", "tsd_b"]], "interdire": [["tsd_b", "tsd_a"]]}, {"forcer": []}):
+                    {"imposer": [["tsd_a", "tsd_b"]], "interdire": [["tsd_b", "tsd_a"]]}, {"forcer": []},
+                    {"pylones": [["tsd_a", 99, 0, 10]]}, {"pylones": [["tsd_a", 0, 12, 10]]},
+                    {"pylones": [["absente", 0, 0, 10]]}, {"pylones": [["tsd_a", 0, 0]]}):
         with pytest.raises(SystemExit):
             completer_station.croisements(r, mauvais)
-    assert completer_station.completer(r, {})["croisements"] == 1
+    bilan = completer_station.completer(r, {})
+    assert bilan["croisements_candidats"] == 2 and "croisements" not in bilan
     g = json.loads((r / "moteur" / "gares.json").read_text(encoding="utf-8"))
-    assert g["croisements"] == paires
+    assert g["croisements_candidats"] == candidats and "croisements" not in g
+    completer_station.completer(r, {"croisements": {"imposer": [["tsd_a", "tsd_b"]]}})
+    g = json.loads((r / "moteur" / "gares.json").read_text(encoding="utf-8"))
+    assert g["croisements"] == [["tsd_a", "tsd_b"]] and g["croisements_candidats"] == [["tsd_a", "tk_c"]]
+    # hauteur bornée du pylône voisin d'un croisement
+    assert completer_station.completer(r, {"croisements": {"pylones": [["tsd_a", 1, 0, 9.5]]}})["hauteurs_croisement"] == 1
+    g = json.loads((r / "moteur" / "gares.json").read_text(encoding="utf-8"))
+    assert g["hauteurs_croisement"] == [["tsd_a", 1, 0.0, 9.5]]

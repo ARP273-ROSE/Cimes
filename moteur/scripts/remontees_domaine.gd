@@ -195,7 +195,7 @@ func construire(r: ReliefBuilder) -> void:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_usec()
 	_jumeler()
-	_croisements()
+	await _croisements()
 	LigneRemontee.prechauffer_maillages()
 	_caisses_au_chargement()
 	# double tapis de la tête de Solaise (demande d'utilisateur du 12/11/2026)
@@ -291,30 +291,201 @@ const H_MAX_DESSOUS: float = 12.0
 const ECART_CROISEMENT: float = 7.0
 
 
+## Croisements où un pylône à deux étages est posé (table CROISEMENTS, et candidats retenus) : [dessus, dessous].
+var croisements_poses: Array = []
+
+
+## Rang d'une famille pour passer dessus (outils/completer_station.py, RANG_CROISEMENT) : à rang égal, c'est le câble
+## calculé le plus haut qui passe dessus.
+static func _rang_croisement(fam: String) -> int:
+	if fam.begins_with("perche"):
+		return 0
+	if fam.begins_with("siege_fixe"):
+		return 1
+	if fam.begins_with("siege"):
+		return 2
+	if fam.begins_with("cabine"):
+		return 3
+	return 9
+
+
+## Point de croisement en plan [t, u] (m de la gare aval de chaque ligne), ou [] s'il n'y en a pas à 20 m au moins des
+## gares.
+static func _point_croisement(hi: LigneRemontee, lo: LigneRemontee) -> Array:
+	var a1: Vector2 = Vector2(hi.transform.origin.x, hi.transform.origin.z)
+	var d1: Vector2 = Vector2(-hi.transform.basis.z.x, -hi.transform.basis.z.z).normalized()
+	var a2: Vector2 = Vector2(lo.transform.origin.x, lo.transform.origin.z)
+	var d2: Vector2 = Vector2(-lo.transform.basis.z.x, -lo.transform.basis.z.z).normalized()
+	var den: float = d1.x * d2.y - d1.y * d2.x
+	if absf(den) < 0.01:
+		return []
+	var w: Vector2 = a2 - a1
+	var t: float = (w.x * d2.y - w.y * d2.x) / den
+	var u: float = (w.x * d1.y - w.y * d1.x) / den
+	if t < 20.0 or t > hi.longueur_h() - 20.0 or u < 20.0 or u > lo.longueur_h() - 20.0:
+		return [t, u, false]
+	return [t, u, true]
+
+
+## Ligne dont le câble se calcule à part (LigneRemontee.cable_calcule n'y vaut pas) : un candidat qui la touche est posé.
+static func _cable_a_part(lg: LigneRemontee) -> bool:
+	return lg is Telepherique or lg is Funival or lg.tricable() or lg.vaetvient()
+
+
+## Table CROISEMENTS (Tignes, écrite à la main ; compléments « imposer ») : pylône à deux étages posé.
+## Table CROISEMENTS_CANDIDATS (déduits de la carte, outils/completer_station.py) : les deux câbles sont d'abord
+## calculés sans pylône de croisement, comme le jeu les construira (LigneRemontee.cable_calcule) ; le pylône n'est posé
+## que si l'écart vertical au croisement — plus bas brin du dessus, plus haut brin du dessous, véhicules chargés — est
+## sous ECART_CROISEMENT (la hauteur estimée par la porte se trompait de -24 à +8 m par ligne : un pylône à chaque
+## croisement, même à 26 m d'écart naturel, Ariondaz / Granges, audit du 12/12/2026). Par tours : les lignes
+## retouchées par un pylône posé sont recalculées et leurs autres croisements remesurés, jusqu'à ce qu'aucun ne passe
+## sous la garde. À rang égal (_rang_croisement), le câble calculé le plus haut passe dessus.
 func _croisements() -> void:
+	croisements_poses = []
 	for c in DonneesStation.table("CROISEMENTS"):
+		_poser_croisement(_ligne_nommee(c[0]), _ligne_nommee(c[1]), [c[0], c[1]])
+	var candidats: Array = DonneesStation.table("CROISEMENTS_CANDIDATS")
+	if candidats.is_empty():
+		return
+	var t0: int = Time.get_ticks_usec()
+	# paires mesurables [dessus, dessous, t, u] ; les autres sont posées d'office (ligne à câble à part) ou dites
+	# sans croisement en ligne, comme une paire imposée
+	var paires: Array = []
+	var abscisses: Dictionary = {}        # ligne → abscisses de ses croisements
+	for c in candidats:
 		var hi: LigneRemontee = _ligne_nommee(c[0])
 		var lo: LigneRemontee = _ligne_nommee(c[1])
-		if hi == null or lo == null:
+		var pt: Array = [] if hi == null or lo == null else _point_croisement(hi, lo)
+		if pt.size() != 3 or not bool(pt[2]) or _cable_a_part(hi) or _cable_a_part(lo):
+			_poser_croisement(hi, lo, c)
 			continue
-		var a1: Vector2 = Vector2(hi.transform.origin.x, hi.transform.origin.z)
-		var d1: Vector2 = Vector2(-hi.transform.basis.z.x, -hi.transform.basis.z.z).normalized()
-		var a2: Vector2 = Vector2(lo.transform.origin.x, lo.transform.origin.z)
-		var d2: Vector2 = Vector2(-lo.transform.basis.z.x, -lo.transform.basis.z.z).normalized()
-		var den: float = d1.x * d2.y - d1.y * d2.x
-		if absf(den) < 0.01:
-			continue
-		var w: Vector2 = a2 - a1
-		var t: float = (w.x * d2.y - w.y * d2.x) / den
-		var u: float = (w.x * d1.y - w.y * d1.x) / den
-		if t < 20.0 or t > hi.longueur_h() - 20.0 or u < 20.0 or u > lo.longueur_h() - 20.0:
-			print("[Croisement] %s / %s : pas de croisement en ligne (t %.0f, u %.0f)" % [c[0], c[1], t, u])
-			continue
-		print("[Croisement] %s à %.0f m, %s à %.0f m" % [c[0], t, c[1], u])
-		# (dessous plafonné à H_MAX_DESSOUS, ou plus bas que sa famille le borne : téléski 9 m, le dessus à 16 m)
-		var h_dessous: float = minf(H_MAX_DESSOUS, LigneRemontee.bornes_hauteur(lo.famille).y)
-		_pylone_impose(lo, u, 0.0, h_dessous)
-		_pylone_impose(hi, t, h_dessous + ECART_CROISEMENT, 999.0)
+		paires.append([hi, lo, float(pt[0]), float(pt[1])])
+		for e in [[hi, float(pt[0])], [lo, float(pt[1])]]:
+			if not abscisses.has(e[0]):
+				abscisses[e[0]] = []
+			(abscisses[e[0]] as Array).append(e[1])
+	var cables: Dictionary = {}          # ligne → {abscisse: [montée, descente]}, repère du domaine
+	var ecarts: Array = []
+	ecarts.resize(paires.size())
+	var h_dessous_nat: Array = []        # hauteur du câble du dessous au-dessus du sol, au croisement, sans pylône
+	h_dessous_nat.resize(paires.size())
+	var h_dessus_nat: Array = []
+	h_dessus_nat.resize(paires.size())
+	var posees: Dictionary = {}
+	var n_calculs: int = 0
+	for tour in range(4):
+		# lignes à (re)calculer : celles d'une paire encore à décider, sans câble à jour — en parallèle sur les autres
+		# cœurs (0,1 à 0,5 s par ligne ; 36 lignes aux 3 Vallées : 7,4 s d'un bloc sur un seul fil) ; sans fils (PWA),
+		# une ligne par image
+		var a_calculer: Array = []
+		for k in range(paires.size()):
+			if posees.has(k):
+				continue
+			for lg in [paires[k][0], paires[k][1]]:
+				if not cables.has(lg) and not lg in a_calculer:
+					a_calculer.append(lg)
+		if a_calculer.is_empty():
+			break
+		await _calculer_cables(a_calculer, abscisses)
+		n_calculs += a_calculer.size()
+		for lg in a_calculer:
+			cables[lg] = _cables_par_d(lg, abscisses[lg])
+		var nouvelles: Array = []
+		for k in range(paires.size()):
+			if posees.has(k):
+				continue
+			var hi: LigneRemontee = paires[k][0]
+			var lo: LigneRemontee = paires[k][1]
+			var y_hi: Array = cables[hi][paires[k][2]]
+			var y_lo: Array = cables[lo][paires[k][3]]
+			var bas_hi: float = minf((y_hi[0] as Vector3).y, (y_hi[1] as Vector3).y)
+			var haut_hi: float = maxf((y_hi[0] as Vector3).y, (y_hi[1] as Vector3).y)
+			var bas_lo: float = minf((y_lo[0] as Vector3).y, (y_lo[1] as Vector3).y)
+			var haut_lo: float = maxf((y_lo[0] as Vector3).y, (y_lo[1] as Vector3).y)
+			if _rang_croisement(hi.famille) == _rang_croisement(lo.famille) and bas_lo - haut_hi > bas_hi - haut_lo:
+				paires[k] = [lo, hi, paires[k][3], paires[k][2]]
+				ecarts[k] = bas_lo - haut_hi
+				h_dessous_nat[k] = haut_hi - float(y_hi[2])
+				h_dessus_nat[k] = bas_lo - float(y_lo[2])
+			else:
+				ecarts[k] = bas_hi - haut_lo
+				h_dessous_nat[k] = haut_lo - float(y_lo[2])
+				h_dessus_nat[k] = bas_hi - float(y_hi[2])
+			if float(ecarts[k]) < ECART_CROISEMENT:
+				nouvelles.append(k)
+		if nouvelles.is_empty():
+			break
+		for k in nouvelles:
+			var hi2: LigneRemontee = paires[k][0]
+			var lo2: LigneRemontee = paires[k][1]
+			print("[Croisement] %s / %s : écart des câbles %.1f m (%.1f et %.1f m du sol), pylône à deux étages" % [
+				hi2.name, lo2.name, ecarts[k], h_dessus_nat[k], h_dessous_nat[k]])
+			_poser_croisement(hi2, lo2, [String(hi2.name), String(lo2.name)], float(h_dessous_nat[k]))
+			posees[k] = true
+			# (retouchées : recalculées au tour suivant pour leurs autres croisements)
+			cables.erase(hi2)
+			cables.erase(lo2)
+	for k in range(paires.size()):
+		if not posees.has(k):
+			print("[Croisement] %s / %s : écart des câbles %.1f m, pas de pylône à deux étages" % [
+				paires[k][0].name, paires[k][1].name, ecarts[k]])
+	print("[Croisement] %d candidat(s), %d posé(s), %d câble(s) calculé(s) en %d ms" % [candidats.size(),
+		croisements_poses.size(), n_calculs, (Time.get_ticks_usec() - t0) / 1000])
+
+
+## Câbles calculés (LigneRemontee.cable_calcule) des lignes, sur les autres cœurs quand il y en a.
+func _calculer_cables(lgs: Array, abscisses: Dictionary) -> void:
+	var fils: bool = OS.get_processor_count() > 1 and not OS.has_feature("web")
+	if not fils:
+		for lg in lgs:
+			await (lg as LigneRemontee).cable_calcule(abscisses[lg])
+			if DisplayServer.get_name() != "headless":
+				await get_tree().process_frame
+		return
+	var tache: int = WorkerThreadPool.add_group_task(func(i: int) -> void:
+		await (lgs[i] as LigneRemontee).cable_calcule(abscisses[lgs[i]]), lgs.size(), -1, true, "câbles des croisements")
+	if DisplayServer.get_name() != "headless":
+		while not WorkerThreadPool.is_group_task_completed(tache):
+			await get_tree().process_frame
+	WorkerThreadPool.wait_for_group_task_completion(tache)
+
+
+## Câble calculé d'une ligne, aux abscisses demandées : {abscisse: [montée, descente, sol]} (Vector3, Vector3, altitude ;
+## repère du domaine).
+static func _cables_par_d(lg: LigneRemontee, ds: Array) -> Dictionary:
+	var par_d: Dictionary = {}
+	for j in range(ds.size()):
+		var dj: float = float(ds[j])
+		par_d[dj] = [lg.transform * Vector3(0.0, float(lg.cable_mesure[j][0]), -dj),
+			lg.transform * Vector3(0.0, float(lg.cable_mesure[j][1]), -dj), (lg.transform * Vector3(0.0, lg.terrain(dj), -dj)).y]
+	return par_d
+
+
+## Dessous plafonné à H_MAX_DESSOUS (ou à la borne de sa famille), dessus ECART_CROISEMENT plus haut. Candidats (`h_lo` :
+## hauteur au-dessus du sol du câble du dessous calculé sans pylône de croisement) : un dessous qui passe plus bas n'est
+## pas relevé jusque-là (au moins à la borne basse de sa famille), le dessus monte d'autant moins (Caron se relevait de
+## 9 m au-dessus de la Moutière : compression qui décolle au P1, audit du 12/12/2026). (Écart manquant partagé moitié-
+## moitié entre les deux lignes : essayé, 4 défauts d'audit de plus aux 3 Vallées — Plein Sud abaissé de 7 m sous le
+## Cairn.)
+func _poser_croisement(hi: LigneRemontee, lo: LigneRemontee, c: Array, h_lo: float = INF) -> void:
+	if hi == null or lo == null:
+		return
+	var pt: Array = _point_croisement(hi, lo)
+	if pt.is_empty():
+		return
+	var t: float = float(pt[0])
+	var u: float = float(pt[1])
+	if not bool(pt[2]):
+		print("[Croisement] %s / %s : pas de croisement en ligne (t %.0f, u %.0f)" % [c[0], c[1], t, u])
+		return
+	print("[Croisement] %s à %.0f m, %s à %.0f m" % [c[0], t, c[1], u])
+	# (dessous plafonné à H_MAX_DESSOUS, ou plus bas que sa famille le borne : téléski 9 m, le dessus à 16 m)
+	var h_dessous: float = minf(H_MAX_DESSOUS, LigneRemontee.bornes_hauteur(lo.famille).y)
+	if h_lo < h_dessous:
+		h_dessous = maxf(h_lo, LigneRemontee.bornes_hauteur(lo.famille).x)
+	_pylone_impose(lo, u, 0.0, h_dessous)
+	_pylone_impose(hi, t, h_dessous + ECART_CROISEMENT, 999.0)
+	croisements_poses.append([String(c[0]), String(c[1])])
 
 
 ## Pylône imposé à d (porteur), hauteur de câble au-dessus du sol bornée ;
@@ -672,6 +843,13 @@ func _poser(D: Dictionary) -> void:
 			q["sans_retour"] = true
 		if (DonneesStation.table("HAUTEURS_MIN").get(cle_l, {}) as Dictionary).has(kp):
 			q["h_min"] = float(DonneesStation.table("HAUTEURS_MIN")[cle_l][kp])
+		# pylône voisin d'un croisement sans pylône à deux étages (portée d'un téléphérique, d'un funitel ; compléments
+		# « croisements.pylones ») : hauteur bornée (tenue comme un pylône de croisement — tête figée au premier calcul —,
+		# le P12 de Planpraz retombait de 19,8 à 10,3 m, en compression)
+		var hc: Dictionary = DonneesStation.table("HAUTEURS_CROISEMENT").get(cle_l, {})
+		if hc.has(kp):
+			q["h_min"] = float(hc[kp][0])
+			q["h_max"] = float(hc[kp][1])
 		if ci.has(kp):
 			# ([[n, type]] pour les deux brins, ou {"montee": …, "descente": …})
 			var cv: Variant = ci[kp]

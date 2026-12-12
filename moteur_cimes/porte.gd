@@ -438,20 +438,40 @@ static func _couloirs_cable(brut: PackedByteArray) -> Array:
 	return sortie
 
 
-## Croisements de deux lignes (moteur/gares.json « croisements », outils/completer_station.py) au format de la table
-## CROISEMENTS : [clé du dessus, clé du dessous] ; une paire mal formée ou une ligne croisée deux fois avec elle-même
-## est ignorée.
-static func _croisements(brut: PackedByteArray) -> Array:
+## Croisements de deux lignes (moteur/gares.json « croisements », imposés, ou « croisements_candidats », pylône posé
+## si les câbles sont trop près, outils/completer_station.py) au format des tables CROISEMENTS / CROISEMENTS_CANDIDATS :
+## [clé du dessus, clé du dessous] ; une paire mal formée ou une ligne croisée deux fois avec elle-même est ignorée.
+static func _croisements(brut: PackedByteArray, cle: String = "croisements") -> Array:
 	var out: Array = []
 	if brut.is_empty() or brut.size() > 65536:
 		return out
 	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
-	if not (lu is Dictionary and (lu as Dictionary).get("croisements") is Array):
+	if not (lu is Dictionary and (lu as Dictionary).get(cle) is Array):
 		return out
-	for c in lu["croisements"]:
+	for c in lu[cle]:
 		if c is Array and (c as Array).size() == 2 and c[0] is String and c[1] is String and c[0] != c[1] \
 				and (c[0] as String).length() <= 80 and (c[1] as String).length() <= 80 and out.size() < 256:
 			out.append([String(c[0]), String(c[1])])
+	return out
+
+
+## Hauteurs bornées des pylônes voisins d'un croisement sans pylône à deux étages (moteur/gares.json
+## « hauteurs_croisement », outils/completer_station.py : [[clé, rang, h_min, h_max]]) au format de la table
+## HAUTEURS_CROISEMENT : clé → {rang: [h_min, h_max]} ; une entrée mal formée est ignorée.
+static func _hauteurs_croisement(brut: PackedByteArray) -> Dictionary:
+	var out: Dictionary = {}
+	if brut.is_empty() or brut.size() > 65536:
+		return out
+	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
+	if not (lu is Dictionary and (lu as Dictionary).get("hauteurs_croisement") is Array):
+		return out
+	for h in lu["hauteurs_croisement"]:
+		if h is Array and (h as Array).size() == 4 and h[0] is String and (h[0] as String).length() <= 80 \
+				and _nombre_dans(h[1], 0.0, 999.0) and _nombre_dans(h[2], 0.0, 120.0) and _nombre_dans(h[3], 0.0, 120.0) \
+				and float(h[2]) < float(h[3]) and out.size() < 256:
+			if not out.has(h[0]):
+				out[h[0]] = {}
+			out[h[0]][int(h[1])] = [float(h[2]), float(h[3])]
 	return out
 
 
@@ -794,6 +814,12 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	var croisements: Array = _croisements(ouverte.donnees_moteur("gares.json"))
 	if not croisements.is_empty():
 		tables["CROISEMENTS"] = croisements
+	var candidats: Array = _croisements(ouverte.donnees_moteur("gares.json"), "croisements_candidats")
+	if not candidats.is_empty():
+		tables["CROISEMENTS_CANDIDATS"] = candidats
+	var hauteurs_crois: Dictionary = _hauteurs_croisement(ouverte.donnees_moteur("gares.json"))
+	if not hauteurs_crois.is_empty():
+		tables["HAUTEURS_CROISEMENT"] = hauteurs_crois
 	var teintes: Dictionary = _livrees(ouverte.donnees_moteur("livrees.json"))
 	if not teintes.is_empty():
 		tables["TEINTES_CABINES"] = teintes
