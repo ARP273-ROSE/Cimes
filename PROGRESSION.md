@@ -501,6 +501,9 @@ la rejette). Vérifié avant/après sur les mêmes paquets : audit des pylônes 
 banc_station / banc_pulse / banc_porte_a_faux verts aux mêmes trajets, empreinte des maillages identique (démonstration ;
 3 Vallées aux rails de traversée près, qui varient aussi d'un passage à l'autre de l'original), construction inchangée
 (Zermatt : 44–51 s avant, 44–46 s après).
+⚠️ Nouvelle classe globale : après un `git pull`, lancer une fois `godot --headless --path moteur --import`, sinon
+« Could not find base class LigneRemonteeTrace » (cache `.godot/global_script_class_cache.cfg` périmé ; vu au NAS à la
+fusion ; la fabrication Windows le fait déjà).
 
 | Indicateur | Valeur |
 |---|---|
