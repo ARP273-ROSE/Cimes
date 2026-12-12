@@ -22,7 +22,8 @@ var _lg: LigneRemontee = null
 var _y0: float = 0.0
 var _repris: bool = false
 var _debut_ligne: int = 0
-## Va-et-vient à quai fermé (funiculaire, téléphérique) : on y monte par leurs portes, pas à un point de la ligne.
+## Va-et-vient à quai fermé (funiculaire, téléphérique) : on y monte par leurs portes, pas à un point de la ligne
+## (hors du banc par modèle ; un téléphérique nommé par --lignes est pris dans sa cabine à quai, voir `_tph`).
 const NON_COUVERTES: Array = ["cabine_funi", "cabine_tph"]
 
 
@@ -81,6 +82,11 @@ func _arret_inter(rm: RemonteesDomaine) -> bool:
 		_arrets_vus[cle] = true
 		print("       %s : arrêt à la gare intermédiaire (%s), portes ouvertes, resté à bord après %.0f s" % [_lg.name, cle, _t])
 	return true
+
+
+## Téléphérique (hors Funival), pris seulement s'il est nommé par --lignes : embarqué dans la cabine à quai aval.
+func _tph(lg: LigneRemontee) -> bool:
+	return lg is Telepherique and not (lg is Funival)
 
 
 ## Ligne où le banc entre et sort à pied par la porte des cabines.
@@ -217,6 +223,27 @@ func _tick() -> void:
 				if Time.get_ticks_msec() - _debut_ligne > 300000:
 					_verif("%s (%s) : construite" % [_lg.name, _lg.famille], false, "pas prête après 300 s réelles — " + _etat())
 					_suivante()
+				return
+			# (téléphérique demandé par --lignes : pas de point d'embarquement sur un câble — ses tableaux de zones
+			# sont vides, point_embarquement sortait des bornes et le skieur n'était jamais à bord ; il est posé debout
+			# au milieu de la cabine à quai aval, portes ouvertes, où le jeu l'assoit)
+			if _tph(_lg):
+				var iq: int = -1
+				for i in range(_lg.nombre_vehicules()):
+					if _lg.zone_vehicule(i) == "gare_aval" and (_lg as Telepherique).portes_ouvertes():
+						iq = i
+				if iq < 0:
+					if _t > 900.0:
+						_verif("%s (%s) : cabine à quai aval" % [_lg.name, _lg.famille], false, "aucune portes ouvertes en 900 s — " + _etat())
+						_suivante()
+					return
+				var vq: VehiculeRemontee = _lg.vehicule(iq)
+				var qc: Vector3 = vq.global_transform * Vector3(0.0, vq.place_assise(0).y - 0.3, 0.0)
+				print("       %s : cabine %d à quai aval, portes ouvertes, après %.0f s — posé dedans" % [_lg.name, iq, _t])
+				sk.activer(qc, 0.0)
+				sk.dernier_sol = qc
+				_phase = 2
+				_t = 0.0
 				return
 			var q: Vector3 = _lg.global_transform * _lg.point_embarquement(true)
 			if _lg.famille.begins_with("perche"):
