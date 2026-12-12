@@ -504,7 +504,8 @@
     3S amont −6,2, Bec Carré amont −5,0, Schwarzsee −4,3 — la pièce de plain-pied mesure 8 à 12 m de dénivelée sous
     son emprise (versant ou crête derrière le quai) et se met à mi-hauteur : borne voulue de `TERRASSE_MAX` ; à
     reprendre par données (avance ou recul sourcé). Blauherd–Rothorn aval −6,5 : son emprise croise le bout du quai
-    de Sunnegga–Blauherd (liées, même sol) — positions réelles à relever. Lognan amont +5,3 : artefact de mesure,
+    de Sunnegga–Blauherd (liées, même sol) — positions réelles à relever. → Traitées par données, sauf Bec Carré
+    (juste d'après la fiche) et Schwarzsee : voir agent/gares5 ci-dessous. Lognan amont +5,3 : artefact de mesure,
     le quai est au niveau du point de la carte (−0,3 m), le nez a été reculé de 18 m par données.
     FUNITEL 3 VALLÉES (quai de départ sous la plate-forme du télésiège voisin, à 21 m et 26°) : les deux emprises se
     recouvrent ; pièces mises au même niveau (2 539,7 m : funitel −0,9 → +1,0, télésiège −3,6 → −3,2), le quai est
@@ -522,6 +523,30 @@
     lignes comme avec le moteur de départ : ordre du banc, non instruit) ; banc_porte_a_faux Chamonix OK ; banc_tph
     Zermatt et 3 Vallées OK, Chamonix : tph80 en échec comme avant (corrigé depuis par agent/skyway). Rien vu à l'écran ; paquets non refaits (aucune
     donnée modifiée).
+    (12/12, branche agent/gares5) GARES À 5-7 M RESTÉES (pièce à mi-hauteur, borne TERRASSE_MAX) : bâtiment situé par
+    rapport au point de la carte (relevé au mètre, emprise BD TOPO, photo du pack HD, fiche), corrigé par DONNÉES
+    (compléments ; valeurs ESTIMÉES et sourcées dans « sources »). Écart jeu − relevé au nez, avant → après :
+    Chamonix — Index aval −5,8 → −2,8 (point au milieu du bâtiment, replat LiDAR 1 886,5-1 887,6 m de −18 à +18 m,
+    pente derrière : avance 19 m ; quai posé à 1 887,5 m = replat au mètre, le reste de l'écart est le relevé à 25 m
+    pris 19 m plus haut sur la pente) ; Tabé aval −6,3 → −0,1 (bâtiment BD TOPO de −21 à +15 m, replat 1 882-1 884 m :
+    avance 15 m ; à 20 m le moteur reportait P1 à la sortie de gare et P2 survolait de 19 m). Portes du Soleil —
+    Planachaux aval −5,6 → −0,9 (déjà avancé de 15 m ; replat LiDAR 1 679,7-1 680,9 m sur 24 m derrière le nez,
+    arrondi en pente par la maille de 25 m : accrochée) ; Prodains 3S amont −6,2 → −0,3 (bâtiment de 15-23 m adossé à
+    la falaise, sol 1 735-1 746 m, plateau 1 768,7, publié 1 758 m ; la pièce à mi-hauteur mettait le quai à 1 747 m :
+    accrochée, quai au relevé 1 753,5 ; position NON corrigée, le bâtiment est devant le point, côté ligne, et l'altitude
+    du quai dedans n'est pas connue). Zermatt — Blauherd–Rothorn aval −6,5 → −0,2 (point au dos du bâtiment, photo :
+    avance 25 m sur le sol du bâtiment, swissALTI3D 2 566,7-2 568,1 m, publié 2 571 ; le déblai à 25 m de l'arrivée de
+    Sunnegga–Blauherd, 7 m plus bas, creusait toute son emprise : gare amont du télésiège accrochée, −0,1 → −0,3, replat
+    au mètre 2 559,1-2 560,0 m). NON TOUCHÉE : Bec Carré amont −5,0 — jeu 2 892,6 m pour 2 893 publiés (fiche) : la
+    gare est juste, c'est le relief à 25 m au point (2 897,6, une crête de 2 903 m à 15 m derrière dans le relief d'Aoste
+    à 2 m de 2005-2008, antérieur à l'appareil de 2006) qui ne l'est pas ; pas d'emprise ni de photo utilisable.
+    Gares à plus de 5 m : Chamonix 4 → 2 (Lognan amont, artefact connu ; Skyway amont +9,1, palier voulu), Portes du
+    Soleil 2 → 0, Zermatt 1 → 0 ; aucune autre gare ne bouge (banc_altitude_gares, toutes gares, mêmes paquets de base).
+    Bancs : banc_audit_pylones des lignes touchées 0 → 0 défaut partout (Chamonix Index, Tabé ; PdS Planachaux, Prodains ;
+    Zermatt Blauherd–Rothorn, Sunnegga–Blauherd), aucune garde négative ; banc_station OK : Index, Tabé, Planachaux,
+    Prodains 3S, Sunnegga–Blauherd ; Blauherd–Rothorn : banc_station en ÉCHEC avant comme après (« rien en 60 s » au
+    départ du téléphérique, non instruit), banc_tph OK avant et après (quai à quai). Tignes : aucune donnée ni moteur
+    touchés. Paquets refaits dans build/ (g5f-*, non publiés). Rien vu à l'écran.
     (12/12 matin) 3 Vallées (jardin01) 41 défauts : 0 garde négative, 9 gardes de 0,4 à 1,9 m (6 à 30-34 m d'une
     gare : approche du quai), 13 galets > 2,1°, 17 survols (dont 10 des funitels, limite 60 m des cabines fermées), 2
     compressions où le câble décolle. Chamonix (midi4) 35 : 0 garde négative, 5 gardes 0,3-2,0 m, 24 galets, 3 survols,
