@@ -192,3 +192,36 @@ def test_station_falsifiee_jamais_cuite(demo, tmp_path):
     demo.write_bytes(octets)
     cuite = tmp_path / "demo.cuit"
     assert cuire(demo, cuite) == 3 and not cuite.exists()
+
+
+def test_anneau_lointain_a_deux_mailles(demo, tmp_path):
+    """Relevé lointain « net » avec un relevé fin (outils/relief_lointain.py --net --fin) : la porte déduit un anneau
+    fin près du relief détaillé et une couronne grossière au-delà, posée sur ses nœuds ; sans le relevé fin, l'anneau
+    net reste seul (comportement inchangé)."""
+    import numpy as np
+    dossier = tmp_path / "moteur"
+    dossier.mkdir()
+
+    def releve(nom: str, x0: float, nx: int, pas: float, **tete) -> None:
+        xs = x0 + np.arange(nx) * pas
+        h = (1500.0 + 0.01 * xs[None, :] + 0.02 * xs[:, None]).astype("<f4")      # plan incliné
+        (dossier / (nom + ".f32")).write_bytes(h.tobytes())
+        (dossier / (nom + ".json")).write_text(json.dumps(dict({"nx": nx, "nz": nx, "x0": x0, "z0": x0, "pas": pas}, **tete)))
+
+    releve("relief_lointain", -40000.0, 401, 200.0, pas_moteur=200.0)
+
+    def joint(nom: str) -> dict:
+        sortie = tmp_path / nom
+        subprocess.run([str(next(c for c in (RACINE / "target" / "release" / "cimes", RACINE / "target" / "debug" / "cimes")
+                                 if c.exists())), "paquet", "joindre", str(demo), str(sortie), "--moteur", str(dossier), "--dev"],
+                       check=True, capture_output=True, timeout=120)
+        code, verdict = porte(f"--station={sortie}", "--dev")
+        assert code == 0 and verdict["ok"] is True and verdict["moteur_3d"] is True
+        return verdict
+
+    seul = joint("net.cimes")
+    assert "couronne" not in seul["lointain"] and seul["lointain"]["pas"] == 200.0
+    releve("relief_lointain_fin", -10000.0, 401, 50.0)
+    deux = joint("deux.cimes")
+    assert deux["lointain"]["pas"] == 50.0 and deux["lointain"]["couronne"]["pas"] == 200.0
+    assert deux["lointain"]["couronne"]["n"] > (deux["lointain"]["n"] - 1) // 4 + 1

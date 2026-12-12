@@ -18,6 +18,8 @@ moteur lit à la place du bord prolongé. Source : relief mondial en tuiles (tou
 il garde sa maille de 250 m sur 30 km. --photo : photo aérienne de l'anneau (moteur/relief_lointain_photo.jpg,
 ligne 0 au nord, bords = bords de la grille) prise à la mosaïque Sentinel-2 sans nuages de 2016 (10 m, EOX, CC BY 4.0),
 à la place de la teinte selon l'altitude ; --brut garde les réponses du service dans un dossier à part.
+--fin MARGE (avec --net) : anneau à deux mailles — relief_lointain_fin.f32/.json au pas --pas-fin sur MARGE autour
+du relief détaillé (et sa photo relief_lointain_fin_photo.jpg avec --photo), --pas au-delà jusqu'au bord.
 """
 import argparse
 import json
@@ -45,14 +47,15 @@ PHOTO_PAS_MIN = 20.0      # m par pixel : la mosaïque est à 10 m
 BLOC = 1024
 
 
-def photo(repere, x0: float, z0: float, x1: float, z1: float, sortie: Path, brut: str | None) -> None:
+def photo(repere, x0: float, z0: float, x1: float, z1: float, sortie: Path, brut: str | None,
+          px_min: float = PHOTO_PAS_MIN) -> None:
     """Photo aérienne de [x0, x1] × [z0, z1] (repère du relevé, bords de l'image = ces bords), en blocs de BLOC px."""
     import io
     import time
 
     from PIL import Image
     from releve_station import chercher
-    px = max((x1 - x0) / PHOTO_MAX, (z1 - z0) / PHOTO_MAX, PHOTO_PAS_MIN)
+    px = max((x1 - x0) / PHOTO_MAX, (z1 - z0) / PHOTO_MAX, px_min)
     w, h = int(round((x1 - x0) / px)), int(round((z1 - z0) / px))
     px_x, px_z = (x1 - x0) / w, (z1 - z0) / h
     image = Image.new("RGB", (w, h))
@@ -75,6 +78,38 @@ def photo(repere, x0: float, z0: float, x1: float, z1: float, sortie: Path, brut
     print("photo : %d × %d px, %.1f m/px, %d Ko" % (w, h, px_x, sortie.stat().st_size >> 10), file=sys.stderr)
 
 
+def releve(g: dict, repere, marge: float, pas: float):
+    """Relief mondial en tuiles sur la grille détaillée élargie de `marge` (m) de chaque côté, au pas `pas` (m)."""
+    x_min = float(g["x0"]) - marge
+    z_min = float(g["z0"]) - marge
+    x_max = float(g["x0"]) + (int(g["nx"]) - 1) * float(g["pas"]) + marge
+    z_max = float(g["z0"]) + (int(g["nz"]) - 1) * float(g["pas"]) + marge
+    nx = int(np.ceil((x_max - x_min) / pas)) + 1
+    nz = int(np.ceil((z_max - z_min) / pas)) + 1
+    xs = x_min + np.arange(nx) * pas
+    zs = z_min + np.arange(nz) * pas
+    g_nord, g_ouest = repere.geo(xs[0] - pas, zs[0] - pas)
+    g_sud, g_est = repere.geo(xs[-1] + pas, zs[-1] + pas)
+    pas_lat, pas_lon = pas / 2 / M_PAR_DEGRE, pas / 2 / repere.m_lon
+    # (zoom des tuiles : un pixel de tuile au plus égal à la demi-maille, sans dépasser 400 tuiles)
+    zoom = 13
+    while zoom > 8 and 40_075_000.0 * np.cos(np.radians(repere.lat)) / (256 * 2 ** (zoom - 1)) <= pas / 2:
+        zoom -= 1
+    brut = relief_terrarium(g_sud, g_ouest, g_nord, g_est, pas_lat, pas_lon, zoom, tuiles_max=1600)
+    trous = ~np.isfinite(brut) | (brut < -500.0) | (brut > 9000.0)
+    if trous.mean() > 0.2:
+        raise SystemExit("relief lointain : %d %% sans donnée" % round(100 * trous.mean()))
+    if trous.any():
+        brut = brut.copy()
+        brut[trous] = float(np.min(brut[~trous]))
+    lats = repere.lat - zs / M_PAR_DEGRE
+    lons = repere.lon + xs / repere.m_lon
+    fy = (g_nord - lats) / pas_lat
+    fx = (lons - g_ouest) / pas_lon
+    h = bilineaire(brut, fx[None, :].repeat(nz, 0), fy[:, None].repeat(nx, 1)).astype("<f4")
+    return h, x_min, z_min, nx, nz, xs, zs
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("releve")
@@ -84,6 +119,9 @@ def main() -> int:
                    help="silhouettes lointaines (du Mont Blanc on voit le Léman, les Écrins, Lyon) : 190 km, maille 1,5 km")
     p.add_argument("--net", action="store_true", help="le moteur maille l'anneau au pas du relevé, jusqu'à son bord")
     p.add_argument("--photo", action="store_true", help="photo aérienne réduite de l'anneau (Sentinel-2 2016)")
+    p.add_argument("--fin", type=float, default=0.0,
+                   help="avec --net : anneau à deux mailles, fin sur cette marge (m) au pas --pas-fin, --pas au-delà")
+    p.add_argument("--pas-fin", type=float, default=50.0, help="maille de l'anneau fin (m)")
     p.add_argument("--brut", help="dossier où garder les réponses du service de photo (données non vérifiées)")
     a = p.parse_args()
     dossier = Path(a.releve)
@@ -113,41 +151,31 @@ def main() -> int:
     repere = Repere(float(st["origine"]["lat"]), float(st["origine"]["lon"]))
     if not a.horizon and (not 50.0 <= a.pas <= 400.0 or not 1000.0 <= a.marge <= 60000.0):
         raise SystemExit("--pas de 50 à 400 m, --marge de 1 à 60 km")
-    x_min = float(g["x0"]) - a.marge
-    z_min = float(g["z0"]) - a.marge
-    x_max = float(g["x0"]) + (int(g["nx"]) - 1) * float(g["pas"]) + a.marge
-    z_max = float(g["z0"]) + (int(g["nz"]) - 1) * float(g["pas"]) + a.marge
-    nx = int(np.ceil((x_max - x_min) / a.pas)) + 1
-    nz = int(np.ceil((z_max - z_min) / a.pas)) + 1
-    xs = x_min + np.arange(nx) * a.pas
-    zs = z_min + np.arange(nz) * a.pas
-    g_nord, g_ouest = repere.geo(xs[0] - a.pas, zs[0] - a.pas)
-    g_sud, g_est = repere.geo(xs[-1] + a.pas, zs[-1] + a.pas)
-    pas_lat, pas_lon = a.pas / 2 / M_PAR_DEGRE, a.pas / 2 / repere.m_lon
-    # (zoom des tuiles : un pixel de tuile au plus égal à la demi-maille, sans dépasser 400 tuiles)
-    zoom = 13
-    while zoom > 8 and 40_075_000.0 * np.cos(np.radians(repere.lat)) / (256 * 2 ** (zoom - 1)) <= a.pas / 2:
-        zoom -= 1
-    brut = relief_terrarium(g_sud, g_ouest, g_nord, g_est, pas_lat, pas_lon, zoom, tuiles_max=1600)
-    trous = ~np.isfinite(brut) | (brut < -500.0) | (brut > 9000.0)
-    if trous.mean() > 0.2:
-        raise SystemExit("relief lointain : %d %% sans donnée" % round(100 * trous.mean()))
-    if trous.any():
-        brut = brut.copy()
-        brut[trous] = float(np.min(brut[~trous]))
-    lats = repere.lat - zs / M_PAR_DEGRE
-    lons = repere.lon + xs / repere.m_lon
-    fy = (g_nord - lats) / pas_lat
-    fx = (lons - g_ouest) / pas_lon
-    h = bilineaire(brut, fx[None, :].repeat(nz, 0), fy[:, None].repeat(nx, 1)).astype("<f4")
+    if a.fin and (a.horizon or not a.net or not 25.0 <= a.pas_fin <= a.pas / 2.0 or not 2000.0 <= a.fin <= a.marge - 2 * a.pas):
+        raise SystemExit("--fin : avec --net, --pas-fin de 25 m à la moitié de --pas, marge fine de 2 km à --marge moins 2 mailles")
+    h, x_min, z_min, nx, nz, xs, zs = releve(g, repere, a.marge, a.pas)
     (dossier / "moteur").mkdir(exist_ok=True)
     (dossier / "moteur" / (nom + ".f32")).write_bytes(h.tobytes())
     tete = {"nx": nx, "nz": nz, "x0": x_min, "z0": z_min, "pas": a.pas}
     if a.net and not a.horizon:
         tete["pas_moteur"] = a.pas
     if a.photo and not a.horizon:
-        photo(repere, xs[0], zs[0], xs[-1], zs[-1], dossier / "moteur" / "relief_lointain_photo.jpg", a.brut)
+        # (anneau à deux mailles : la photo de la couronne grossière n'a pas besoin de plus d'un pixel par quart de maille)
+        photo(repere, xs[0], zs[0], xs[-1], zs[-1], dossier / "moteur" / "relief_lointain_photo.jpg", a.brut,
+              a.pas / 4.0 if a.fin else PHOTO_PAS_MIN)
         tete["photo"] = True
+    if a.fin:
+        # anneau fin (relief_lointain_fin.f32 + .json, même format) : le moteur le maille à son pas près du relief
+        # détaillé, et la couronne grossière au-delà (porte.gd, _deduire_3d)
+        hf, xf, zf, nxf, nzf, xsf, zsf = releve(g, repere, a.fin, a.pas_fin)
+        (dossier / "moteur" / "relief_lointain_fin.f32").write_bytes(hf.tobytes())
+        tete_f = {"nx": nxf, "nz": nzf, "x0": xf, "z0": zf, "pas": a.pas_fin}
+        if a.photo:
+            photo(repere, xsf[0], zsf[0], xsf[-1], zsf[-1], dossier / "moteur" / "relief_lointain_fin_photo.jpg",
+                  a.brut + "_fin" if a.brut else None)
+            tete_f["photo"] = True
+        (dossier / "moteur" / "relief_lointain_fin.json").write_text(json.dumps(tete_f))
+        print(json.dumps(dict(tete_f, min=float(hf.min()), max=float(hf.max()))))
     (dossier / "moteur" / (nom + ".json")).write_text(json.dumps(tete))
     print(json.dumps({"nx": nx, "nz": nz, "x0": x_min, "z0": z_min, "pas": a.pas, "min": float(h.min()), "max": float(h.max())}))
     return 0
