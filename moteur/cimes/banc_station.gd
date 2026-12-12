@@ -2,6 +2,13 @@
 ## remontée de chaque modèle que la station porte — posé au point d'embarquement, emporté, déposé près de la gare
 ## amont, plus haut qu'au départ. Aucun nom de ligne ici : le banc lit ce que la station contient.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_station.gd -- --mode=normal --station=X.cimes
+## Cabines où l'on entre à pied (`_a_pied` : funitel d'office, toute télécabine débrayable et le 3S avec `--par-la-porte`) :
+## le skieur attend sur le quai, à côté du passage des cabines, MARCHE dans celle qui passe portes ouvertes (vraies
+## collisions : parois, vantaux, banquettes), fait le trajet, puis ressort à pied sur le quai d'arrivée. Posé dans le
+## passage des cabines, il est poussé par leur paroi de bout et n'entre que si le lanceur la lui fait traverser
+## (télécabines : paroi à 0,80 m du milieu) — jamais dans la grande caisse d'un funitel (paroi à 1,44 m).
+## Quai de départ sous un ouvrage (plate-forme d'une gare voisine) : relevé en échec, puis essai par le quai d'arrivée.
+## `--suivi` : toutes les 2 s d'attente, place du skieur et des cabines de la gare aval.
 extends SceneTree
 
 var _main: Node = null
@@ -28,6 +35,12 @@ var _relaye: bool = false
 ## `--descendre-inter` : avec --lignes, on demande la descente (bouton DESCENDRE ICI) : déposé à la 1re intermédiaire.
 var _descendre: bool = false
 var _lg_bord: LigneRemontee = null
+## `--par-la-porte` : toutes les cabines débrayables se prennent à pied, par la porte (voir l'en-tête).
+var _par_porte: bool = false
+var _cab_visee: int = -1
+var _cote_arrivee: bool = false
+var _but_sortie: Vector3 = Vector3.ZERO      # (sens de la sortie : vers le quai)
+var _cab_sortie: VehiculeRemontee = null
 var _saut: float = 0.0
 var _p_prec: Vector3 = Vector3.ZERO
 ## Gare d'angle (Grand Paradis) : vitesse du skieur à bord (m/s, d'une image à l'autre) dans la zone de la gare d'angle —
@@ -70,6 +83,46 @@ func _arret_inter(rm: RemonteesDomaine) -> bool:
 	return true
 
 
+## Ligne où le banc entre et sort à pied par la porte des cabines.
+func _a_pied(lg: LigneRemontee) -> bool:
+	return lg.famille.begins_with("cabine") and not lg.vaetvient() and not lg.pulsee() and (lg.funitel() or _par_porte)
+
+
+## Où il attend (repère de la ligne) : sur le quai, à `ecart` m du flanc des cabines, 2 m avant la ligne d'arrêt (les
+## portes se referment 1 m après elle) ; `_cote_arrivee` : le long du brin d'arrivée, 2,5 m après la fin du freinage
+## (les portes s'y ouvrent 1 m après elle), quand le quai de départ est encombré.
+func _attente_quai(lg: LigneRemontee, ecart: float) -> Vector3:
+	var l: float = lg.longueur_zone(true)
+	var s: float = lg.s_gare(true, (LigneRemontee.L_FREIN + 2.5) if _cote_arrivee else (lg.x_arret(l) - 2.0))
+	var p: Vector3 = lg._point_cable(s)[0]
+	var q: Vector3 = Vector3(p.x, 0.0, p.z) + lg._dehors(s) * (lg.demi_interieur().x + 0.35 + ecart)
+	return Vector3(q.x, lg.terrain(0.0) + 0.05 + (Machinerie3S.H_QUAI if lg.tricable() else 0.0), q.z)
+
+
+## Cabine de la gare aval, portes ouvertes, dont la baie est au droit du skieur : son numéro, ou -1.
+func _cabine_a_quai(lg: LigneRemontee, p: Vector3) -> int:
+	for i in range(lg.nombre_vehicules()):
+		var z: Array = lg.zone(float(lg._vehicules[i][1]))
+		if String(z[0]) != "gare_aval" or minf(float(z[1]), float(z[2]) - float(z[1])) < LigneRemontee.L_FREIN + 1.0 \
+				or (float(z[1]) < float(z[2]) * 0.5) != _cote_arrivee:
+			continue
+		var loc: Vector3 = lg.vehicule(i).global_transform.affine_inverse() * p
+		if absf(loc.z) < 0.45 and absf(loc.x) < 6.0:
+			return i
+	return -1
+
+
+## Ce qui encombre le quai au point d'attente `q` (monde) : [hauteur au-dessus du quai (m), chemin du nœud], ou [] —
+## le dessus d'un ouvrage à plus de 0,5 m au-dessus du plancher des cabines (plate-forme d'une gare voisine…).
+func _encombre(q: Vector3) -> Array:
+	var rq: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(q + Vector3.UP * 2.2, q + Vector3.DOWN * 1.0,
+		CollisionsJeu.COUCHE_DECOR | CollisionsJeu.COUCHE_RELIEF)
+	var hit: Dictionary = _main.get_world_3d().direct_space_state.intersect_ray(rq)
+	if hit.is_empty() or (hit["position"] as Vector3).y - q.y < 0.5:
+		return []
+	return [(hit["position"] as Vector3).y - q.y, str((hit["collider"] as Node).get_path())]
+
+
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--modeles="):
@@ -78,6 +131,8 @@ func _initialize() -> void:
 			_lignes = a.trim_prefix("--lignes=").split(",", false)
 		elif a == "--descendre-inter":
 			_descendre = true
+		elif a == "--par-la-porte":
+			_par_porte = true
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -103,6 +158,12 @@ func _suivante() -> void:
 	_angle = []
 	_arrets_vus = {}
 	_lg_bord = null
+	_cab_visee = -1
+	_cote_arrivee = false
+	_cab_sortie = null
+	if _main.skieur != null:
+		_main.skieur.chemin = []
+		_main.skieur.entree = Vector2.ZERO
 	if _a_faire.is_empty():
 		_fin()
 		return
@@ -161,14 +222,56 @@ func _tick() -> void:
 			if _lg.famille.begins_with("perche"):
 				q = _lg.global_transform * (_lg.point_embarquement(true) + Vector3(0, 0, 2.5))
 				q.y = _main.relief.hauteur_sol(q.x, q.z)
+			if _a_pied(_lg):
+				q = _lg.global_transform * _attente_quai(_lg, 1.5)
+				var enc: Array = _encombre(q) if not _repris else []
+				if not _repris:
+					_verif("%s : quai de départ dégagé" % _lg.name, enc.is_empty(), "" if enc.is_empty() else
+						"à %.2f m au-dessus du plancher des cabines : %s — on ne peut pas y monter ; essai par le quai d'arrivée" % [float(enc[0]), enc[1]])
+				if not enc.is_empty():
+					_cote_arrivee = true
+					q = _lg.global_transform * _attente_quai(_lg, 1.5)
+				sk.chemin = []
+				_cab_visee = -1
 			sk.activer(q + Vector3(0, 0.1, 0), 0.0)
 			sk.dernier_sol = q
 			_phase = 2
 			_t = 0.0
 		2:
+			if _a_pied(_lg) and rm.a_bord.is_empty() and int(_t * 60.0) % 120 == 0 and "--suivi" in OS.get_cmdline_user_args():
+				var lz: float = _lg.longueur_zone(true)
+				var txt: String = ""
+				for i in range(_lg.nombre_vehicules()):
+					var zz: Array = _lg.zone(float(_lg._vehicules[i][1]))
+					if String(zz[0]) == "gare_aval":
+						txt += " %d:%.1f%s" % [i, float(zz[1]), (_lg.vehicule(i).global_transform.affine_inverse() * sk.global_position).snappedf(0.1)]
+				print("       suivi %.0f s : skieur %s (ligne), zone %.1f m, arrêt %.1f, cabines en gare aval%s" % [_t,
+					(_lg.global_transform.affine_inverse() * sk.global_position).snappedf(0.1), lz, _lg.x_arret(lz), txt])
+			if _a_pied(_lg) and rm.a_bord.is_empty():
+				# (il vise le milieu de la cabine qui passe, tant que ses portes sont ouvertes)
+				if _cab_visee >= 0:
+					var zv: Array = _lg.zone(float(_lg._vehicules[_cab_visee][1]))
+					if String(zv[0]) != "gare_aval" or float(zv[2]) - float(zv[1]) < LigneRemontee.L_FREIN + 1.0:
+						print("       %s : portes refermées avant d'être assis (cabine %d), retour sur le quai" % [_lg.name, _cab_visee])
+						_cab_visee = -1
+						sk.chemin = [_lg.global_transform * _attente_quai(_lg, 1.5)]
+				if _cab_visee < 0 and (sk.chemin.is_empty() or _t < 0.5):
+					_cab_visee = _cabine_a_quai(_lg, sk.global_position)
+					if _cab_visee >= 0:
+						print("       %s : cabine %d au droit du quai, portes ouvertes, après %.1f s — il y marche" % [_lg.name, _cab_visee, _t])
+				if _cab_visee >= 0:
+					var vv: VehiculeRemontee = _lg.vehicule(_cab_visee)
+					var lv: Vector3 = vv.global_transform.affine_inverse() * sk.global_position
+					sk.chemin = [vv.global_transform * Vector3(0.0, lv.y, 0.0)]
 			if not rm.a_bord.is_empty():
 				_y0 = sk.global_position.y
-				print("       %s : à bord après %.1f s" % [_lg.name, _t])
+				sk.chemin = []
+				if _a_pied(_lg):
+					_verif("%s : entré à pied par la porte, dans la cabine visée" % _lg.name, int(rm.a_bord[1]) == _cab_visee and rm.a_bord[0] == _lg,
+						"cabine %d, visée %d" % [int(rm.a_bord[1]), _cab_visee])
+				var ab0: LigneRemontee = rm.a_bord[0]
+				print("       %s : à bord après %.1f s (%s, véhicule %d, zone %s, skieur à %s de la ligne)" % [_lg.name, _t, ab0.name, int(rm.a_bord[1]),
+					str(ab0.zone(float(ab0._vehicules[int(rm.a_bord[1])][1]))), (_lg.global_transform.affine_inverse() * sk.global_position).snappedf(0.1)])
 				_phase = 3
 				_t = 0.0
 			elif _t > 60.0 and not _repris:
@@ -232,7 +335,33 @@ func _tick() -> void:
 					not sk.embarque and d < 45.0 and sk.global_position.y > _y0 + 0.5 * (haut.y - _y0),
 					"%.0f s de trajet sur %.0f m, à %.1f m de la gare amont, +%.0f m, %.2f m du sol" % [_t, L, d,
 					sk.global_position.y - _y0, sk.global_position.y - sol])
+				if _a_pied(_lg) and not rm._reste_cabine.is_empty() and is_instance_valid(rm._reste_cabine[0]):
+					# (debout dans la cabine, portes ouvertes : il sort à pied sur le quai d'arrivée, manette poussée vers
+					# les portes — sans commande, le jeu le garde dans la cabine pour le retour ; la vue est tournée vers
+					# les portes par le banc, le jeu n'y tourne que le skieur)
+					var lr: LigneRemontee = rm._reste_cabine[0]
+					_cab_sortie = lr.vehicule(int(rm._reste_cabine[1]))
+					var cote: float = signf(lr._x_brin(true))
+					var vers: Vector3 = lr.global_transform.basis.x * cote
+					_but_sortie = vers
+					sk.cam_yaw = atan2(-vers.x, -vers.z)
+					sk.entree = Vector2(0.0, 0.9)
+					_phase = 4
+					_t = 0.0
+					return
 				_suivante()
 			elif _t > maxf(900.0, _lg.chaine().reduce(func(acc: float, l2: LigneRemontee) -> float: return acc + 1.6 * l2.longueur_h() / maxf(l2.vitesse, 0.5) + 120.0, 0.0)):
 				_verif("%s (%s) : déposé en haut" % [_lg.name, _lg.famille], false, "toujours à bord après 900 s")
+				_suivante()
+		4:
+			var lo: Vector3 = _cab_sortie.global_transform.affine_inverse() * sk.global_position
+			# (dehors : à 1 m au moins du flanc de la caisse, du côté du quai)
+			var ecart: float = (sk.global_position - _cab_sortie.global_position).dot(_but_sortie)
+			var dehors: bool = ecart > _lg.demi_interieur().x + 0.35 + 1.0
+			if dehors or _t > 20.0 or not rm.a_bord.is_empty():
+				var sol2: float = _main.relief.hauteur_sol(sk.global_position.x, sk.global_position.z)
+				_verif("%s (%s) : sorti à pied sur le quai d'arrivée" % [_lg.name, _lg.famille], dehors and rm.a_bord.is_empty() and not sk.embarque,
+					"%.1f s, à %.2f m de la cabine (en travers %.2f, en long %.2f), %.2f m du sol%s" % [_t, Vector2(lo.x, lo.z).length(), lo.x, lo.z,
+					sk.global_position.y - sol2, "" if rm.a_bord.is_empty() else ", rassis dans la cabine"])
+				sk.entree = Vector2.ZERO
 				_suivante()
