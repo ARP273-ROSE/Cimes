@@ -59,6 +59,7 @@ func _tick() -> void:
 		"couronne_triangles": couronne_triangles, "raccord_ecart_max_m": raccord, "rss_max_mo": _rss_max_mo(),
 		"photo_px": [tex.get_width(), tex.get_height()] if tex != null else [],
 		"memoire_mo": OS.get_static_memory_usage() / 1048576.0, "memoire_pic_mo": OS.get_static_memory_peak_usage() / 1048576.0,
+		"relief_temps_ms": r.get("temps_ms"), "couronne_ms": r.get("couronne_ms"),
 		"process_ms_moyen": 1000.0 * _process / IMAGES,
 		"image_ms_reel": (Time.get_ticks_usec() - _t_pret) / 1000.0 / IMAGES}))
 	quit(0)

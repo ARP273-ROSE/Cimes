@@ -133,6 +133,9 @@ func _ouvrir() -> String:
 	for nom_d in deduites:
 		fichiers[nom_d] = deduites[nom_d]
 	for requis in ENTREES_3D:
+		# (anneau à deux mailles : l'anneau fin vient en flottants, sans image de hauteurs)
+		if requis == "relief_lointain_hauteurs.png" and deduites.has("relief_lointain_hauteurs.f32"):
+			continue
 		if not noms.has(requis) and not deduites.has(requis) and requis != "domaine.json" \
 				or (requis == "domaine.json" and domaine.is_empty() and deduites.is_empty()):
 			manques_3d.append(requis)
@@ -661,8 +664,10 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	if couronne.is_empty():
 		for v_l in h_loin:
 			h_ech_l = maxf(h_ech_l, v_l / 65000.0)
-	var lointain: PackedByteArray = _image_hauteurs(h_loin, n, n, 0.0, h_ech_l)
-	if relief.is_empty() or lointain.is_empty():
+	# (anneau à deux mailles : hauteurs de l'anneau fin en flottants, relief_lointain_hauteurs.f32 — ni image 16 bits
+	# à encoder ici et à décoder par le relief, ni arrondi au raccord avec la couronne)
+	var lointain: PackedByteArray = _image_hauteurs(h_loin, n, n, 0.0, h_ech_l) if couronne.is_empty() else PackedByteArray()
+	if relief.is_empty() or (lointain.is_empty() and couronne.is_empty()):
 		return {}
 	var lignes: Array = []
 	var reglages: Dictionary = {}
@@ -781,6 +786,8 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		"relief_ortho.jpg": _image_teinte(h_relief, nx, nz, e[6]),
 		"relief_lointain.jpg": photo_l if not photo_l.is_empty() else _image_teinte(h_loin, n, n, pas_l)}
 	if not couronne.is_empty():
+		sortie.erase("relief_lointain_hauteurs.png")
+		sortie["relief_lointain_hauteurs.f32"] = h_loin.to_byte_array()
 		var n_c: int = couronne["n"]
 		var tete_c: Dictionary = couronne["tete_c"]
 		# photo du relevé grossier telle quelle (bords = bords du relevé) : la couronne y prend le cadre « uv », sans
@@ -886,14 +893,14 @@ func _deux_mailles(ouverte: Object, e: PackedFloat64Array, tete_c: Dictionary, n
 				var iz: int = int(fz)
 				h_c[j * n_c + i] = lerpf(lerpf(g[iz * nx_r + ix], g[iz * nx_r + ix + 1], fx - ix),
 					lerpf(g[(iz + 1) * nx_r + ix], g[(iz + 1) * nx_r + ix + 1], fx - ix), fz - iz)
-	# (valeurs non finies : mises à 0 par couronne.gd, dans son fil)
+	# (valeurs non finies : mises à 0 par le relief, dans le fil de la couronne — ReliefBuilder._couronne_preparer)
 	return {"tete_c": tete_c, "tete_f": tete_f, "n": n_c, "pas": pas_c, "xo": xo_c, "zn": zn_c, "a": a, "m": m, "k": k,
 		"h": h_c, "n_f": n_f, "pas_f": pas_c / k, "xo_f": xo_c + a * pas_c, "zn_f": zn_c + a * pas_c}
 
 
 ## Raccord de l'anneau fin et de la couronne : sur le bord du carré fin, les nœuds de la couronne prennent l'altitude
 ## de l'anneau fin, et les nœuds fins entre deux d'entre eux la droite qui les joint — bords confondus, sans fente (la
-## couronne porte en plus une jupe, couronne.gd, contre l'arrondi au décimètre de l'image de hauteurs).
+## couronne porte en plus une jupe de garde, ReliefBuilder.JUPE_COURONNE).
 static func _raccorder_couronne(c: Dictionary, h_f: PackedFloat32Array) -> PackedFloat32Array:
 	var h_c: PackedFloat32Array = c["h"]
 	var n_c: int = c["n"]
@@ -1168,7 +1175,6 @@ const TrainsDonnees: GDScript = preload("res://cimes/trains_donnees.gd")
 const TrainsDomaine: GDScript = preload("res://cimes/trains_domaine.gd")
 const EdificesDomaine: GDScript = preload("res://cimes/edifices_domaine.gd")
 const Horizon: GDScript = preload("res://cimes/horizon.gd")
-const Couronne: GDScript = preload("res://cimes/couronne.gd")
 
 
 var _guet_trains: Timer = null
@@ -1188,11 +1194,6 @@ func _poser_trains(guet: Timer) -> void:
 			var edifices: Node3D = EdificesDomaine.new()
 			n.add_child(edifices)
 			edifices.preparer(n)
-			var couronne: Node3D = Couronne.new()
-			if couronne.preparer(relief):
-				n.add_child(couronne)
-			else:
-				couronne.free()
 			var horizon: Node3D = Horizon.new()
 			if horizon.preparer(func(nom: String) -> PackedByteArray: return DonneesStation.octets(nom, "")):
 				n.add_child(horizon)

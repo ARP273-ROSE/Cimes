@@ -128,3 +128,50 @@ def test_relief_recale_sur_le_releve_au_metre(tmp_path):
     assert abs(colonne[-1] - 2000.0) < 1.0 and colonne[85] > 2030.0
     with pytest.raises(SystemExit):
         module.recaler_sur_hd(grossier, tmp_path / "vide")
+
+
+def test_relief_lointain_lacs_remontes_au_niveau_de_l_eau(tmp_path):
+    """relief_lointain.py --eau : dans l'emprise d'un lac d'OpenStreetMap, le fond relevé remonte au niveau de l'eau
+    (« ele » du lac s'il s'accorde avec la rive, sinon le bas de la rive), jamais abaissé ; île et rive intactes."""
+    pytest.importorskip("PIL", reason="l'emprise des lacs demande Pillow (outil hors du jeu)")
+    spec = importlib.util.spec_from_file_location("relief_lointain", RACINE / "outils" / "relief_lointain.py")
+    outil = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(outil)
+    repere = outil.Repere(46.0, 7.0)
+
+    def geo(points):
+        return [dict(zip(("lat", "lon"), repere.geo(x, z))) for x, z in points]
+
+    carre = [(2000.0, 2000.0), (8000.0, 2000.0), (8000.0, 8000.0), (2000.0, 8000.0)]
+    ile = [(4000.0, 4000.0), (5000.0, 4000.0), (5000.0, 5000.0), (4000.0, 5000.0), (4000.0, 4000.0)]
+    reponse = {"elements": [
+        # relation en deux tronçons à recoudre, avec une île ; « ele » accordé à la rive
+        {"type": "relation", "id": 1, "tags": {"natural": "water", "water": "lake", "ele": "372"}, "members": [
+            {"type": "way", "role": "outer", "geometry": geo(carre[:3])},
+            {"type": "way", "role": "outer", "geometry": geo([carre[0], carre[3], carre[2]])},
+            {"type": "way", "role": "inner", "geometry": geo(ile)}]},
+        # trop petit : laissé
+        {"type": "way", "id": 2, "tags": {"natural": "water", "water": "lake"},
+         "geometry": geo([(9000.0, 9000.0), (9300.0, 9000.0), (9300.0, 9300.0), (9000.0, 9000.0)])}]}
+    fichier = tmp_path / "eau.json"
+    fichier.write_text(json.dumps(reponse))
+    xs = np.arange(51) * 200.0
+    lacs = outil.lacs_osm(repere, 0.0, 0.0, 10000.0, 10000.0, str(fichier), None)
+    assert [lac["id"] for lac in lacs] == ["relation/1"] and abs(lacs[0]["surface"] - 35e6) < 1e4
+    # terrain à 372 m, cuvette de 150 m sous le lac, île à 380 m
+    gx, gz = np.meshgrid(xs, xs)
+    h = np.full((51, 51), 372.0, dtype="<f4")
+    dans = (gx > 2000) & (gx < 8000) & (gz > 2000) & (gz < 8000)
+    h[dans] = 222.0
+    sur_ile = (gx >= 4000) & (gx <= 5000) & (gz >= 4000) & (gz <= 5000)
+    h[sur_ile] = 380.0
+    h[0, 0] = 100.0                                   # creux hors du lac : laissé
+    outil.niveaux_eau(lacs, h, xs, xs, 200.0)
+    assert lacs[0]["niveau"] == 372.0 and lacs[0]["source"] == "ele"
+    faits = outil.remonter_eau(lacs, h, xs, xs, 200.0)
+    assert faits[0]["creux_max"] == 150.0 and faits[0]["noeuds"] > 700
+    assert h[dans & ~sur_ile].min() == 372.0 and h[sur_ile].min() == 380.0 and h[0, 0] == 100.0 and h.max() == 380.0
+    # « ele » aberrant : le bas de la rive relevée
+    lacs[0]["ele"] = 900.0
+    outil.niveaux_eau(lacs, h, xs, xs, 200.0)
+    assert lacs[0]["source"] == "rive" and abs(lacs[0]["niveau"] - 372.0) < 0.5

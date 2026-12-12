@@ -96,7 +96,7 @@ func preparer(lire: Callable) -> bool:
 	var f: float = FONDU_ANNEAU if ReliefLointainDonnees.N > 2 else 0.0
 	var x_l: float = ReliefLointainDonnees.X_OUEST
 	var z_l: float = ReliefLointainDonnees.Z_NORD
-	# (anneau à deux mailles : le relief lointain s'arrête au bord de sa couronne grossière, cimes/couronne.gd)
+	# (anneau à deux mailles : le relief lointain s'arrête au bord de sa couronne grossière, ReliefBuilder._couronne_lancer)
 	var c: Dictionary = DonneesStation.table("RELIEF_COURONNE")
 	if not c.is_empty():
 		x_l = float(c["x_ouest"])
