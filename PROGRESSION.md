@@ -448,6 +448,60 @@
     Blauherd–Rothorn aval −6,6, Plan Maison +7,9/−6,0, Prodains 3S amont −6,2 (gare sous la falaise d'Avoriaz),
     Matterhorn Express 4 amont, Bec Carré, Rosaël, Index, Tabé, Lognan (−5 à −6 m) ; Helbronner : relevé à 25 m
     (3 434 m) 20 m sous la gare réelle ; échec de banc_tph sur tph80 : corrigé (agent/skyway, ci-dessus).
+    (12/12, branche agent/voisines) GARES VOISINES : cause établie par `--liste-deblais` (nouvelle option du relief :
+    par gare, relief au nez et sous l'emprise avant tout déblai, niveau visé, sol après, gare qui la creuse) et
+    `--liste-plain-pied`, sur essai32. Trois mécanismes de `relief_builder.gd` : (a) ordre de traitement — chaque gare
+    mesurait son nez et son emprise sur le sol déjà creusé par les précédentes (Furi : nez du téléphérique relevé à
+    1 855,3 m pour 1 861,0 d'origine ; Trockener Steg, Matterhorn Express 4 amont 2 921,1 pour 2 927,6) ; (b) le
+    déblai le plus bas l'emportait sur toute la maille de 25 m autour de chaque emprise (Plan Maison : le téléphérique,
+    visé à 2 527 m, creusait la télécabine à 42 m, visée à 2 540 m, dont la pièce relevait en retour le téléphérique à
+    2 533 m ; Rosaël : sol derrière la gare abaissé de 5 m par l'arrivée de la télécabine d'Orelle, la pièce de
+    plain-pied descendait d'autant) ; (c) deux gares au même point visaient deux niveaux (Furi, Matterhorn Express 1
+    amont 1 859,9 et 2 aval 1 854,2 : le plus bas gagnait). Fait (moteur, quai au relevé seulement) : niveaux visés
+    pris sur le relief d'origine avant le premier déblai ; gares au même point (2 m) : un niveau, la moyenne ; un nœud
+    de la grille n'est creusé que par la gare la plus proche, sauf entre gares liées (le quai de l'une sur le quai ou
+    l'aire d'arrivée de l'autre ; téléski à moins de 12 m d'une gare plus haute : même sol, le plus bas l'emporte
+    comme avant — séparées, la plus basse était soulevée par la pièce de l'autre) ; téléphériques (sans pièce) tenus à
+    leur niveau visé sous leur emprise dans la pièce d'une voisine non liée ; emprises de quai qui se recouvrent en
+    plan (hors même point) : un seul niveau de pièce, la moyenne. Essayés puis RETIRÉS (mesurés) : le plus bas dans
+    les mailles disputées (pas de gain), mélange par l'inverse de la distance (pas mieux), niveau commun à toutes les
+    emprises qui se recouvrent dès le déblai (6 gares dégradées de 1 à 3 m), sol « à son tour » pour toute gare liée
+    (Verdons, Maison Vieille reperdaient leur gain).
+    Mesuré avant → après (essai32, mêmes paquets) : gares à plus de 5 m Zermatt 7 → 1, 3 Vallées 1 → 0, Chamonix
+    4 → 4, Portes du Soleil 2 → 2, Praz de Lys 0 → 0 ; |écart| moyen 1,18 → 0,85 / 0,89 → 0,84 / 0,87 → 0,78 /
+    0,68 → 0,59 / 0,56 → 0,53 m ; gares à ≤ 1 m 84 → 92 / 214 → 219 / 158 → 165 / 288 → 304 / 38 → 38.
+    Par gare : Plan Maison télécabine amont −6,0 → 0,0 et téléphérique amont +7,9 → +2,2 ; Matterhorn Express 4
+    amont −6,1 → −0,1 ; Furi téléphériques −6,3 → −4,5 et −5,7 → −2,7 (liées aux télécabines : même sol),
+    Matterhorn Express 1 amont −3,8 → −2,7, 2 aval −4,5 → −3,4, Riffelberg aval −3,0 → −1,9, Zermatt–Furi aval
+    −4,5 → −1,4 ; Rosaël aval −5,2 → −4,3 (liée à l'arrivée d'Orelle) ; Skyway 2 aval −9,4 → −7,8 ; aussi Verdons
+    aval −4,9 → −1,6, Rhodos 2 −3,2 → 0,0, Chavanette (téléskis) amont −4,8 → −0,7, Mouilles amont −3,5 → 0,0,
+    Plan de l'Aiguille −3,5 → −0,9.
+    DÉGRADÉES de plus de 0,5 m (7, toutes la gare basse d'une paire qui partage un sol, relevée quand la haute
+    retrouve son relevé) : Grangettes amont +0,3 → +2,3, Verdons amont +0,1 → +2,0, Vizelle aval −1,8 → −2,7,
+    téléphérique de la Saulire amont +2,9 → +3,7, Golf amont +0,1 → +0,7 ; Skyway 1 amont (Pavillon) −0,2 → +1,5,
+    Aretu amont +0,7 → +1,7. Non résolu sans données de position : ces paires se recouvrent en plan.
+    NON CORRIGÉES, cause prouvée, pas une voisine : Index aval −5,8, Tabé aval −6,3, Planachaux aval −5,6, Prodains
+    3S amont −6,2, Bec Carré amont −5,0, Schwarzsee −4,3 — la pièce de plain-pied mesure 8 à 12 m de dénivelée sous
+    son emprise (versant ou crête derrière le quai) et se met à mi-hauteur : borne voulue de `TERRASSE_MAX` ; à
+    reprendre par données (avance ou recul sourcé). Blauherd–Rothorn aval −6,5 : son emprise croise le bout du quai
+    de Sunnegga–Blauherd (liées, même sol) — positions réelles à relever. Lognan amont +5,3 : artefact de mesure,
+    le quai est au niveau du point de la carte (−0,3 m), le nez a été reculé de 18 m par données.
+    FUNITEL 3 VALLÉES (quai de départ sous la plate-forme du télésiège voisin, à 21 m et 26°) : les deux emprises se
+    recouvrent ; pièces mises au même niveau (2 539,7 m : funitel −0,9 → +1,0, télésiège −3,6 → −3,2), le quai est
+    dégagé (banc_station : « quai de départ dégagé » OK) mais le banc reste en ÉCHEC : le skieur qui attend sur le
+    quai du funitel est pris par un siège du télésiège (véhicule 2 de tsd4_3_vallees), dont la zone d'embarquement
+    couvre ce quai. À régler dans l'embarquement ou par la position d'une des deux gares (donnée à sourcer), pas
+    dans le relief.
+    Bancs : banc_audit_pylones (référence re-mesurée avec le moteur de départ) Zermatt 11 → 11, 3 Vallées 19 → 19,
+    Portes du Soleil 6 → 6, Praz de Lys 0 → 0, Chamonix 23 → 24 (NOUVEAU : Dolonne P10 2,33°/galet, gare amont
+    relevée de 2,6 m ; Dzeleuna P14 4,42 → 4,86°/galet ; Plan Maison P21 3,46 → 3,01°/galet, garde 5,2 → 9,0 m) ;
+    aucune garde négative. Tignes : banc_altitude_gares identique (134 gares, coupes comprises) ; audit 142 → 142,
+    mêmes lignes à 0,01° près sur 2 pylônes (Merles ou Grand Huit) et Lanches P21-P25, qui bascule déjà entre deux
+    passages du moteur de départ. banc_station OK sur 22 lignes dont une gare a bougé (3 Vallées 7, Zermatt 4,
+    Chamonix 4, Portes du Soleil 4, Praz de Lys 2 ; Riffelberg en échec dans une série de 4, vert rejoué à deux
+    lignes comme avec le moteur de départ : ordre du banc, non instruit) ; banc_porte_a_faux Chamonix OK ; banc_tph
+    Zermatt et 3 Vallées OK, Chamonix : tph80 en échec comme avant (corrigé depuis par agent/skyway). Rien vu à l'écran ; paquets non refaits (aucune
+    donnée modifiée).
     (12/12 matin) 3 Vallées (jardin01) 41 défauts : 0 garde négative, 9 gardes de 0,4 à 1,9 m (6 à 30-34 m d'une
     gare : approche du quai), 13 galets > 2,1°, 17 survols (dont 10 des funitels, limite 60 m des cabines fermées), 2
     compressions où le câble décolle. Chamonix (midi4) 35 : 0 garde négative, 5 gardes 0,3-2,0 m, 24 galets, 3 survols,

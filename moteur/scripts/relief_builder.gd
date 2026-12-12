@@ -1952,6 +1952,9 @@ func _creuser_gares() -> void:
 
 
 func _creuser_gares_corps() -> void:
+	var liste: bool = "--liste-deblais" in OS.get_cmdline_user_args()
+	var faits: Array = []
+	var chantier: Array = []        # [clé, aval ?, nez, sens vers l'arrière, demi-largeur, longueur, fosse de sortie, famille]
 	var interieur: Dictionary = {}
 	for j in DonneesStation.table("JUMELAGES"):
 		interieur[[j[0], false]] = true    # (tronçon bas : gare amont intermédiaire)
@@ -1975,10 +1978,31 @@ func _creuser_gares_corps() -> void:
 				# deux mailles autour (fusion_relief, mailles « tenues ») — jusqu'au quai du train du Montenvers, 09/12/2026
 				if "%s:%s" % [cle, "aval" if bool(bout[0]) else "amont"] in DonneesStation.table("GARES_ACCROCHEES"):
 					continue
-				var cle_b: Array = [cle, bool(bout[0])]
-				if _quai_releve_voulu() and not _y_nez0.has(cle_b):
-					_y_nez0[cle_b] = _hauteur_tri((bout[1] as Vector2).x, (bout[1] as Vector2).y)
-				_creuser_gare(bout[1], bout[2], demi, lg, SORTIE_FOSSE if _telecabine(String(D["famille"])) else 0.0, float(_y_nez0.get(cle_b, NAN)))
+				chantier.append([cle, bool(bout[0]), bout[1], bout[2], demi, lg, SORTIE_FOSSE if _telecabine(String(D["famille"])) else 0.0, String(D["famille"])])
+	# (quai au relevé : niveaux visés par toutes les gares pris sur le relief d'origine, avant le premier déblai)
+	var premier: bool = _quai_releve_voulu() and _viser_gares(chantier)
+	for c in chantier:
+		var cle_b: Array = [c[0], c[1]]
+		var vise: Array = _vise0.get(cle_b, [])
+		var voisines: Array = []
+		if not vise.is_empty():
+			for c2 in chantier:
+				if int((_vise0[[c2[0], c2[1]]] as Array)[3]) == int(vise[3]) or (c2[2] as Vector2).distance_to(c[2]) > VOISINE_PORTEE:
+					continue
+				# (gares liées : même sol, le plus bas l'emporte comme avant)
+				if not _liees(c, c2):
+					voisines.append(c2)
+				elif premier and float((_vise0[[c2[0], c2[1]]] as Array)[2]) < float(vise[2]) and (String(c2[7]).begins_with("perche") or String(c2[7]) == "cabine_tph"):
+					# liée à un téléski ou à un téléphérique plus bas (sans pièce : posé sur celle de la gare) : la pièce
+					# vise le sol tel qu'il est à son tour, comme avant — à son propre relevé, elle le soulevait (téléski
+					# de Truche sous l'arrivée de Chaux, +1,5 m ; téléphérique de la Saulire, +0,8 m)
+					_y_nez0[cle_b] = _hauteur_tri((c[2] as Vector2).x, (c[2] as Vector2).y)
+		var fait: Array = _creuser_gare(c[2], c[3], c[4], c[5], c[6], float(_y_nez0.get(cle_b, NAN)), vise, voisines)
+		if liste:
+			faits.append([c[0], c[1], c[2], c[3], c[4], c[5], fait, voisines])
+	_chantier0 = chantier
+	if liste:
+		_lister_deblais(faits)
 	_araser_cretes()
 	_poser_replats()
 	_creuser_couloirs_cable()
@@ -2038,6 +2062,8 @@ func _sur_replat(cle: String, aval: bool) -> bool:
 ## Pas pour : téléskis (pas de quai), téléphériques et Funival (bâtiments), replats et paliers communs, gares
 ## intermédiaires des lignes jumelées (une pièce pour les deux).
 const SEUIL_PLAIN_PIED: float = 2.0
+const SEUIL_TPH: float = 0.8           # sol au-dessus du niveau visé sous l'emprise d'un téléphérique : pièce à lui
+const FONDU_TPH: float = 12.0
 const SEUIL_REBORD: float = 0.6        # dévers sous une gare à partir duquel ses abords sont raccordés
 const SEUIL_CREUX: float = 1.2          # terrain des abords (à 8 m) au-dessus de la gare
 ## Longueur de l'aire d'arrivée à pied, à plat, derrière le bout du quai (m).
@@ -2149,7 +2175,27 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 	for D in RemonteesDonnees.LIGNES:
 		var cle: String = String(D["cle"])
 		var fam: String = String(D["famille"])
-		if fam.begins_with("perche") or fam == "cabine_funi" or fam == "cabine_tph":
+		if fam == "cabine_tph":
+			# (quai au relevé : le téléphérique garde son niveau visé sous son emprise — plat tenu, que ceux des voisines
+			# n'entament pas ; pièce à lui seulement quand le sol des voisines y dépasse ce niveau)
+			for c in _chantier0:
+				if String(c[0]) != cle or hors.has([cle, bool(c[1])]) or not _vise0.has([cle, bool(c[1])]):
+					continue
+				# (liée à une voisine : même sol qu'elle, comme avant)
+				if _chantier0.any(func(c2: Array) -> bool: return c2 != c and (c2[2] as Vector2).distance_to(c[2]) < VOISINE_PORTEE and _liees(c, c2)):
+					continue
+				var poly_t: PackedVector2Array = _poly_emprise(c)
+				var bb_t: Rect2 = _bb_poly(poly_t)
+				var e_t: Vector2 = _sol_emprise(c[2], c[3], c[4], c[5])
+				var v_t: Array = _vise0[[cle, bool(c[1])]]
+				var y_v: float = float(v_t[2]) - 0.3
+				if float(v_t[1]) - float(v_t[0]) < 1.0 or e_t.y - y_v <= SEUIL_TPH:
+					y_v = e_t.y                # (au plus haut du sol sous l'emprise, comme RemonteesDomaine la pose sans pièce)
+				cands.append({"rect": bb_t.grow(FONDU_TPH + 6.0), "plat": [poly_t, y_v, FONDU_TPH], "seul": e_t.y - y_v > SEUIL_TPH, "y_gare": e_t.y,
+					"replat": false, "rabot": [], "r_seule": bb_t.grow(FONDU_TPH + 6.0), "tient": true,
+					"nom": "%-26s %-5s sol %.1f à %.1f m → %.1f (téléphérique), raccord %.0f m" % [cle, "aval" if bool(c[1]) else "amont", e_t.x, e_t.y, y_v, FONDU_TPH]})
+			continue
+		if fam.begins_with("perche") or fam == "cabine_funi":
 			continue
 		var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))
 		var b: Vector2 = RemonteesDomaine.monde(float(D["amont"][0]), float(D["amont"][1]))
@@ -2270,7 +2316,37 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 					y_plat - SORTIE_FOSSE, 6.0]
 			cands.append({"rect": bb.grow(fondu + 6.0), "plat": [poly, y_plat, fondu], "seul": seul, "y_gare": y_gare, "replat": not is_nan(y_rp), "rabot": rabot,
 				"r_seule": pn.grow(fondu + 6.0),
+				"emprise": _poly_emprise([cle, aval, o, vers, float(D["voie"]) * 0.5 + 1.5, lgg + 2.0]) if _vise0.has([cle, aval]) and is_nan(y_rp) else PackedVector2Array(),
+				"point": o,
 				"nom": "%-26s %-5s sol %.1f à %.1f m → %.1f, raccord %.0f m" % [cle, "aval" if aval else "amont", mn, mx, y_plat, fondu]})
+	# gares dont les emprises se recouvrent en plan (quai au relevé) : une seule plate-forme, un seul niveau de pièce,
+	# la moyenne des leurs. Avec deux niveaux, la plate-forme de l'une couvrait le quai de l'autre (télésiège des
+	# 3 Vallées, à 21 m et 26° du funitel voisin, 1,6 m au-dessus du plancher de ses cabines : on ne pouvait pas y
+	# embarquer — banc_station)
+	var g_emp: Array = range(cands.size())
+	for i in range(cands.size()):
+		if (cands[i].get("emprise", PackedVector2Array()) as PackedVector2Array).is_empty():
+			continue
+		for j in range(i):
+			if (cands[j].get("emprise", PackedVector2Array()) as PackedVector2Array).is_empty() or g_emp[i] == g_emp[j]:
+				continue
+			# (pas les gares au même point : déjà posées au plus haut de leurs deux plats, comme avant)
+			if (cands[i]["rect"] as Rect2).intersects(cands[j]["rect"]) and (cands[i]["point"] as Vector2).distance_to(cands[j]["point"]) > MEME_POINT \
+					and not Geometry2D.intersect_polygons(cands[i]["emprise"], cands[j]["emprise"]).is_empty():
+				var g_i: int = g_emp[i]
+				for k in range(cands.size()):
+					if g_emp[k] == g_i:
+						g_emp[k] = g_emp[j]
+	var y_groupe: Dictionary = {}
+	for i in range(cands.size()):
+		var yg: Array = y_groupe.get(g_emp[i], [0.0, 0])
+		y_groupe[g_emp[i]] = [float(yg[0]) + float(cands[i]["plat"][1]), int(yg[1]) + 1]
+	for i in range(cands.size()):
+		var c: Dictionary = cands[i]
+		if int(y_groupe[g_emp[i]][1]) > 1:
+			c["plat"][1] = float(y_groupe[g_emp[i]][0]) / float(y_groupe[g_emp[i]][1])
+			if not (c["rabot"] as Array).is_empty():
+				c["rabot"][1] = float(c["plat"][1]) - SORTIE_FOSSE
 	# pas sur un aménagement déjà posé (palier du Fornet à côté du départ des Pyramides : le socle du Vallon se
 	# retrouvait à nu, 35 bords ouverts à bench_garde_fous)
 	var deja: Array = amenagements.duplicate()
@@ -2383,10 +2459,10 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 		# avait déjà sa pièce reste entier, l'autre est rogné ; mêlés, les deux quais restaient sur 4 m de remblai, et au
 		# même niveau, le câble de l'une changeait de profil (bench_profil_lignes)
 		for i in range(membres.size()):
-			if not bool(membres[i]["seule"]):
+			if not bool(membres[i]["seule"]) and not membres[i].has("tient"):
 				continue
 			for j in range(membres.size()):
-				if i == j or bool(membres[j]["seule"]):
+				if i == j or membres[j].has("tient") or (bool(membres[j]["seule"]) and not membres[i].has("tient")):
 					continue
 				var pj: PackedVector2Array = membres[j]["plat"][0]
 				if Geometry2D.intersect_polygons(membres[i]["plat"][0], pj).is_empty():
@@ -2622,10 +2698,62 @@ static func _quai_releve_voulu() -> bool:
 	return bool((DonneesStation.table("TERRASSEMENT_GARES") as Dictionary).get("quai_au_releve", false))
 
 
-func _creuser_gare(o: Vector2, u: Vector2, demi: float, long_g: float, fosse_sortie: float = 0.0, y_nez: float = NAN) -> void:
-	for am in amenagements:
-		if (am["rect"] as Rect2).grow(30.0).has_point(o):
-			return                         # gare du funiculaire
+## Gares voisines (quai au relevé seulement ; banc_altitude_gares et `--liste-deblais`, 12/12/2026) : les déblais se
+## faisaient l'un après l'autre, chaque gare mesurant son emprise et son nez sur le sol déjà creusé par les précédentes,
+## et le plus bas l'emportait partout — toute la maille de 25 m autour d'une emprise est mise à son niveau. Une gare à
+## 20-40 m d'une voisine plus basse se retrouvait 5 à 7 m sous le relevé (Furi : le départ du Matterhorn Express 2, à
+## 1 854 m, abaissait les deux téléphériques relevés à 1 860-1 861 m ; Trockener Steg, Blauherd, Plan Maison), et le sol
+## abaissé derrière elle faisait descendre sa pièce de plain-pied (Rosaël, derrière l'arrivée de la télécabine d'Orelle).
+## Désormais : 1. le niveau visé par chaque gare est pris sur le relief d'origine, avant le premier déblai ; 2. les
+## gares au même point de la carte (gare d'angle ou de passage : à moins de MEME_POINT m) visent un seul niveau, la
+## moyenne des leurs ; 3. un nœud de la grille n'est creusé que par la gare dont l'emprise est la plus proche — sauf
+## entre gares liées (quais et aires d'arrivée qui se recouvrent, _poly_large : elles partagent le même sol, le plus bas
+## l'emporte comme avant ; les séparer relevait l'une au niveau de l'autre — _liees). Le couloir de sortie des télécabines reste
+## creusé partout : garde des cabines. 4. un téléphérique (sans pièce de plain-pied) garde son niveau visé sous son
+## emprise dans la pièce d'une voisine, ou dans la sienne quand le sol y dépasse ce niveau (_amenagements_gares_plain_pied).
+const MEME_POINT: float = 2.0
+const VOISINE_PORTEE: float = 250.0
+var _vise0: Dictionary = {}         # [clé, aval ?] → [sol le plus bas, le plus haut sous l'emprise, niveau visé, groupe]
+var _chantier0: Array = []          # gares creusées (voir _creuser_gares_corps)
+
+
+func _viser_gares(chantier: Array) -> bool:
+	var nouvelles: Array = []
+	for c in chantier:
+		var cle_b: Array = [c[0], c[1]]
+		if _vise0.has(cle_b):
+			continue
+		var o: Vector2 = c[2]
+		var e: Vector2 = _sol_emprise(o, c[3], c[4], c[5])
+		_y_nez0[cle_b] = _hauteur_tri(o.x, o.y)
+		var y: float = e.x + (e.y - e.x) * DEBLAI_PART
+		y = clampf(float(_y_nez0[cle_b]), maxf(e.x, minf(y, e.y - TERRASSE_MAX)), minf(e.y, maxf(y, e.x + TERRASSE_MAX)))
+		_vise0[cle_b] = [e.x, e.y, y, _vise0.size()]
+		nouvelles.append(c)
+	for i in range(nouvelles.size()):
+		for j in range(i):
+			var vi: Array = _vise0[[nouvelles[i][0], nouvelles[i][1]]]
+			var vj: Array = _vise0[[nouvelles[j][0], nouvelles[j][1]]]
+			if vi[3] != vj[3] and (nouvelles[i][2] as Vector2).distance_to(nouvelles[j][2]) <= MEME_POINT:
+				var g_i: int = int(vi[3])
+				for c in nouvelles:
+					var vc: Array = _vise0[[c[0], c[1]]]
+					if int(vc[3]) == g_i:
+						vc[3] = vj[3]
+	var somme: Dictionary = {}
+	for c in nouvelles:
+		var v: Array = _vise0[[c[0], c[1]]]
+		var sg: Array = somme.get(v[3], [0.0, 0])
+		somme[v[3]] = [float(sg[0]) + float(v[2]), int(sg[1]) + 1]
+	for c in nouvelles:
+		var v: Array = _vise0[[c[0], c[1]]]
+		if int(somme[v[3]][1]) > 1:
+			v[2] = float(somme[v[3]][0]) / float(somme[v[3]][1])
+	return not nouvelles.is_empty()
+
+
+## Sol le plus bas (x) et le plus haut (y) sous l'emprise d'une gare.
+func _sol_emprise(o: Vector2, u: Vector2, demi: float, long_g: float) -> Vector2:
 	var lat: Vector2 = Vector2(-u.y, u.x)
 	var mi: float = INF
 	var ma: float = -INF
@@ -2637,10 +2765,86 @@ func _creuser_gare(o: Vector2, u: Vector2, demi: float, long_g: float, fosse_sor
 			mi = minf(mi, h)
 			ma = maxf(ma, h)
 		t += 3.0
+	return Vector2(mi, ma)
+
+
+## Emprise d'une gare du chantier (celle de son déblai), sens direct.
+static func _poly_emprise(c: Array) -> PackedVector2Array:
+	var o: Vector2 = c[2]
+	var u: Vector2 = c[3]
+	var lat: Vector2 = Vector2(-u.y, u.x) * float(c[4])
+	var poly: PackedVector2Array = PackedVector2Array([o - u * 2.0 - lat, o + u * float(c[5]) - lat, o + u * float(c[5]) + lat, o - u * 2.0 + lat])
+	if Geometry2D.is_polygon_clockwise(poly):
+		poly.reverse()
+	return poly
+
+
+## Gares liées : le quai de l'une est sur le quai ou l'aire d'arrivée de l'autre (même sol) ; un téléski (ni quai ni
+## pièce), dès qu'il est à portée du raccord de l'autre (MARGE_TELESKI) et vise plus bas : le sol relevé de sa
+## voisine le soulevait (Truche sous l'arrivée de Chaux, +1,8 m).
+const MARGE_TELESKI: float = 12.0
+
+
+func _liees(c: Array, c2: Array) -> bool:
+	if not Geometry2D.intersect_polygons(_poly_emprise(c), _poly_large(c2)).is_empty() \
+			or not Geometry2D.intersect_polygons(_poly_emprise(c2), _poly_large(c)).is_empty():
+		return true
+	var bas: Array = c if float((_vise0[[c[0], c[1]]] as Array)[2]) <= float((_vise0[[c2[0], c2[1]]] as Array)[2]) else c2
+	if not String(bas[7]).begins_with("perche"):
+		return false
+	var haut: Array = c2 if bas == c else c
+	var large: PackedVector2Array = _poly_large(haut)
+	for q in _poly_emprise(bas):
+		if _dist_poly(q, large) < MARGE_TELESKI:
+			return true
+	return false
+
+
+## Emprise large : quai, talus et aire d'arrivée à pied des gares à pièce de plain-pied (mêmes cotes que
+## _amenagements_gares_plain_pied), l'emprise du déblai pour les autres (téléskis, téléphériques, funiculaires).
+static func _poly_large(c: Array) -> PackedVector2Array:
+	var fam: String = c[7]
+	if fam.begins_with("perche") or fam == "cabine_funi" or fam == "cabine_tph":
+		return _poly_emprise(c)
+	var o: Vector2 = c[2]
+	var u: Vector2 = c[3]
+	var voie: float = (float(c[4]) - 1.5) * 2.0
+	var lgg: float = float(c[5]) - 2.0
+	var lat: Vector2 = Vector2(-u.y, u.x) * (voie * 0.5 + 8.0)
+	var t1: float = maxf(lgg + 10.0, lgg + voie * 0.25 + 8.25 + ACCES_PLAIN_PIED)
+	var poly: PackedVector2Array = PackedVector2Array([o - u * 6.0 - lat, o + u * t1 - lat, o + u * t1 + lat, o - u * 6.0 + lat])
+	if Geometry2D.is_polygon_clockwise(poly):
+		poly.reverse()
+	return poly
+
+
+## Distance d'un point à l'emprise d'une gare du chantier (0 dedans).
+static func _dist_emprise(q: Vector2, c: Array) -> float:
+	var v: Vector2 = q - (c[2] as Vector2)
+	var u: Vector2 = c[3]
+	var tv: float = v.dot(u)
+	return Vector2(maxf(maxf(-2.0 - tv, tv - float(c[5])), 0.0), maxf(absf(v.dot(Vector2(-u.y, u.x))) - float(c[4]), 0.0)).length()
+
+
+## Rend [sol le plus bas, le plus haut sous l'emprise avant ce déblai, niveau visé] ; vide : pas de déblai.
+## `vise` (quai au relevé) : [sol le plus bas, le plus haut, niveau visé] pris avant tout déblai (_viser_gares) ;
+## `voisines` : gares du chantier dont l'emprise garde les nœuds qui lui sont les plus proches.
+func _creuser_gare(o: Vector2, u: Vector2, demi: float, long_g: float, fosse_sortie: float = 0.0, y_nez: float = NAN,
+		vise: Array = [], voisines: Array = []) -> Array:
+	for am in amenagements:
+		if (am["rect"] as Rect2).grow(30.0).has_point(o):
+			return []                      # gare du funiculaire
+	var lat: Vector2 = Vector2(-u.y, u.x)
+	var e: Vector2 = _sol_emprise(o, u, demi, long_g) if vise.is_empty() else Vector2(float(vise[0]), float(vise[1]))
+	var mi: float = e.x
+	var ma: float = e.y
 	# (gare sur le plat : pas de déblai, mais le couloir de sortie, si le terrain monte devant le nez)
 	var plat: bool = ma - mi < 1.0
 	var y: float = mi + (ma - mi) * DEBLAI_PART
-	if not is_nan(y_nez):
+	if not vise.is_empty():
+		y = float(vise[2])
+		plat = plat and y >= mi        # (niveau commun de deux gares au même point, sous un sol plat : creusé)
+	elif not is_nan(y_nez):
 		y = clampf(y_nez, maxf(mi, minf(y, ma - TERRASSE_MAX)), minf(ma, maxf(y, mi + TERRASSE_MAX)))
 	var n: int = ReliefDonnees.NX
 	var m_c: float = maxf(_dx, _dz) * _pas
@@ -2658,15 +2862,48 @@ func _creuser_gare(o: Vector2, u: Vector2, demi: float, long_g: float, fosse_sor
 			var dt: float = maxf(maxf(-2.0 - tv, tv - long_g), 0.0)
 			var dx: float = maxf(absf(xv) - demi, 0.0)
 			# toute la maille qui touche l'emprise, puis le talus
-			var dist: float = maxf(Vector2(dt, dx).length() - m_c, 0.0)
+			var d_emp: float = Vector2(dt, dx).length()
+			var dist: float = maxf(d_emp - m_c, 0.0)
 			var k: int = i * n + j
-			if not plat:
-				_h[k] = minf(_h[k], y - 0.3 + dist * DEBLAI_TALUS)
+			if not plat and y - 0.3 + dist * DEBLAI_TALUS < _h[k]:
+				var mien: bool = true
+				for c2 in voisines:
+					if _dist_emprise(v + o, c2) < d_emp - 0.01:
+						mien = false
+						break
+				if mien:
+					_h[k] = y - 0.3 + dist * DEBLAI_TALUS
 			var devant: float = -2.0 - tv
 			if fosse_sortie > 0.0 and devant > 0.0 and devant < SORTIE_L:
 				var dxs: float = maxf(maxf(absf(xv) - demi - 1.0, 0.0) - m_c, 0.0)
 				_h[k] = minf(_h[k], y - 0.3 - fosse_sortie + maxf(devant - SORTIE_PLAT, 0.0) * SORTIE_PENTE + dxs * DEBLAI_TALUS) \
 					if absf(xv) < demi + 1.0 + m_c + 8.0 else _h[k]
+	return [mi, ma, NAN if plat else y]
+
+
+## `--liste-deblais` : par gare creusée, le relief au nez avant tout déblai, le sol sous l'emprise à son tour (le plus
+## bas, le plus haut), le niveau visé, le sol au nez après tous les déblais, et le déblai le plus bas qui atteint le nez
+## (le sien ou celui d'une voisine) : « DEBLAI clé bout nez0 … emprise … à … vise … sol … par clé bout (niveau) ».
+func _lister_deblais(faits: Array) -> void:
+	var m_c: float = maxf(_dx, _dz) * _pas
+	for f in faits:
+		var o: Vector2 = f[2]
+		var bas: float = INF
+		var par: String = "-"
+		for g in faits:
+			if (g[6] as Array).is_empty() or is_nan(float(g[6][2])):
+				continue
+			var d_g: float = _dist_emprise(o, g)
+			if (g[7] as Array).any(func(c2: Array) -> bool: return _dist_emprise(o, c2) < d_g - 0.01):
+				continue                   # (nez plus proche d'une autre emprise : cette gare ne le creuse pas)
+			var y_g: float = float(g[6][2]) - 0.3 + maxf(d_g - m_c, 0.0) * DEBLAI_TALUS
+			if y_g < bas:
+				bas = y_g
+				par = "%s %s (%.1f)" % [g[0], "aval" if bool(g[1]) else "amont", float(g[6][2])]
+		var e: Array = f[6]
+		print("DEBLAI %-34s %-5s nez0 %7.1f emprise %s vise %s sol %7.1f par %s" % [f[0], "aval" if bool(f[1]) else "amont",
+			float(_y_nez0.get([f[0], bool(f[1])], NAN)), "sautée" if e.is_empty() else "%7.1f à %7.1f" % [float(e[0]), float(e[1])],
+			"-" if e.is_empty() or is_nan(float(e[2])) else "%7.1f" % float(e[2]), _hauteur_tri(o.x, o.y), par])
 
 
 ## Couloirs sous le câble (table COULOIRS_CABLE, vide sauf mention : [clé, aval ?, longueur, pente, profondeur]) : à la
