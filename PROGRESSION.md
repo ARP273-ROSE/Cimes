@@ -151,9 +151,29 @@
     plancher), B montée à G2 → haut (2 relais, arrêt à G3, saut max 0,46 m), C sommet → bas (2 relais, 2 arrêts,
     0,84 m) ; descente de bout en bout (banc_arret C) Saulire Express (1 relais, 0,23 m) et Olympe (2 relais,
     0,25 m) OK ; banc_station Jardin, Saulire Express, Olympe OK ; banc_depart OK. Trajet complet 563 s au banc (réel
-    7 min 31 s = 451 s) : ~1 min de traversée lente à chaque intermédiaire, à régler. RESTE : skieurs du domaine
-    (PNJ) ni en file ni en sortie aux intermédiaires ; pas vu à l'écran (capture trop lente au NAS) ; un seul câble
-    réel, trois boucles au jeu.
+    7 min 31 s = 451 s) : ~1 min de traversée lente à chaque intermédiaire, à régler.
+    ✅ (12/12, branche agent/inter) temps de trajet et PNJ aux intermédiaires à arrêt. Cause : la zone de gare d'une
+    intermédiaire (57,4 m) avait la partie lente d'un terminus — 13,9 m à 0,25 m/s entre les deux lanceurs, 81,8 s
+    par intermédiaire contre 14,4 s à pleine vitesse. Les fiches RM.net donnent la longueur sur la vitesse à 0,5 s près
+    (médiane de 257 télécabines) ; le Jardin Alpin y passe de 59,5 s (1566 m à 4 m/s = 391,5 s pour 451 s) : ~30 s par
+    arrêt. Réglage (intermédiaires à arrêt seulement) : quai court QUAI_ARRET = 4 m à 0,25 m/s (ESTIMÉ), portes ouvertes
+    sur 0,5 m (ESTIMÉ), descente puis montée sur le quai, lanceur de sortie avancé d'autant (avance_lanceur par zone,
+    déjà transmise au noyau C++ : aucun changement du module) ; fenêtre d'arrivée, portes et fenêtres de
+    descente/montée (x_descente_cabine/x_montee_cabine) sur ce quai. Mesures : banc_station 563 → 489 s (arrivée au
+    quai → départ 61 → 31 s ; zone 81,8 → 44,5 s calculés, soit ~30 s de plus que la pleine vitesse par arrêt, comme
+    la fiche) ; banc_arret A/B/C verts (B 367 s, C 521 s) ; Olympe (banc_arret C 1481 s) et Saulire Express/Olympe
+    (--descendre-inter, 314 et 559 s) inchangés. Le reste de l'écart au banc (489 contre 451) : les deux terminus,
+    comptés au banc, pas dans la fiche.
+    PNJ : file et sortie aux intermédiaires à arrêt (SkieursPistes._quai_cabines) : une part descend (un sur trois,
+    ESTIMÉ) et repart à ski, d'autres montent dans le sens de la cabine ; au départ, la cabine a autant de passagers que
+    celle du tronçon voisin qui prend le relais (successeur_inter, prevus_sens) : pas de saut du nombre dessiné.
+    Traversée sans arrêt (Saulire, Olympe) : plus personne ne descend ni ne monte dans la cabine (avant, elle se vidait
+    puis se remplissait dans l'autre sens). Corrigé au passage : passagers() prenait le sens de la position de la cabine,
+    qui change de côté sur les pneus de la traversée — nouveau tirage à chaque image (19 850 « passages » comptés au
+    banc pour 80 cabines). Banc des arrêts : sonde PNJ (80 cabines à 11 h 18, 242 descendus, 230 montés, jusqu'à 6 à
+    pied près de la gare, 294 départs sans écart au relais).
+    RESTE : pas vu à l'écran (capture trop lente au NAS : PNJ du quai, portes, file) ; un seul câble réel, trois
+    boucles au jeu ; part qui descend et longueur du quai à confirmer (vidéo, exploitant).
     ✅ (11/12 soir, e0fe868) bâtiment d'intermédiaire d'un seul tenant : carénage Poma (classique et récent) prolongé
     d'une gare à l'autre par le toit continu de Bollin–Fresse, un seul chalet ; style du 1er tronçon sur toute la ligne
     (Saulire Express avait deux styles face à face). Banc vert (Saulire Express, Olympe), 156 tests. NON VU À L'ÉCRAN :
