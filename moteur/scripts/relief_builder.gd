@@ -1663,7 +1663,10 @@ func _creuser_gares_corps() -> void:
 				# deux mailles autour (fusion_relief, mailles « tenues ») — jusqu'au quai du train du Montenvers, 09/12/2026
 				if "%s:%s" % [cle, "aval" if bool(bout[0]) else "amont"] in DonneesStation.table("GARES_ACCROCHEES"):
 					continue
-				_creuser_gare(bout[1], bout[2], demi, lg, SORTIE_FOSSE if _telecabine(String(D["famille"])) else 0.0)
+				var cle_b: Array = [cle, bool(bout[0])]
+				if _quai_releve_voulu() and not _y_nez0.has(cle_b):
+					_y_nez0[cle_b] = _hauteur_tri((bout[1] as Vector2).x, (bout[1] as Vector2).y)
+				_creuser_gare(bout[1], bout[2], demi, lg, SORTIE_FOSSE if _telecabine(String(D["famille"])) else 0.0, float(_y_nez0.get(cle_b, NAN)))
 	_araser_cretes()
 	_poser_replats()
 	_creuser_couloirs_cable()
@@ -1887,6 +1890,8 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 			var seul: bool = denivelee >= SEUIL_PLAIN_PIED and cle not in DonneesStation.table("DEBLAI_NON") and is_nan(y_rp)
 			if not is_nan(y_rp):
 				y_plat = y_rp
+			elif _y_nez0.has([cle, aval]) and denivelee >= SEUIL_PLAIN_PIED and not double.has([cle, aval]):
+				y_plat = clampf(float(_y_nez0[[cle, aval]]), minf(y_plat, mx - TERRASSE_MAX), maxf(y_plat, mn + TERRASSE_MAX))
 			elif cle in DonneesStation.table("DEBLAI_NON"):
 				y_plat = mx
 			elif denivelee < SEUIL_PLAIN_PIED:
@@ -2290,7 +2295,22 @@ static func _telecabine(fam: String) -> bool:
 	return fam.begins_with("cabine") and not fam in ["cabine_tph", "cabine_3s", "cabine_funi", "cabine_funitel"]
 
 
-func _creuser_gare(o: Vector2, u: Vector2, demi: float, long_g: float, fosse_sortie: float = 0.0) -> void:
+## Quai au relevé (table TERRASSEMENT_GARES, « quai_au_releve » ; mise par la porte pour les stations dont les données
+## 3D sont déduites du paquet, absente à Tignes) : sur un versant, le déblai à DEBLAI_PART puis le plat à mi-hauteur
+## mettaient presque toutes les gares 5 à 7 m sous le profil relevé au nez (banc_altitude_gares, 12/12/2026 :
+## 20 gares sur 282 aux 3 Vallées, 17/198 à Chamonix). Le déblai et le plat visent alors le relief d'origine au nez,
+## avec au plus TERRASSE_MAX m de remblai (ou de déblai) sous l'emprise — la moitié de la dénivelée si elle est plus
+## grande, comme avant : au nez sans borne, le remblai sous l'aire d'arrivée allait jusqu'à 18,7 m aux 3 Vallées
+## (90 % des gares sous 7,2 m, contre 2,6 m avant) — les « terrassements où on est super haut » du 16/11/2026.
+const TERRASSE_MAX: float = 4.0
+var _y_nez0: Dictionary = {}        # [clé, aval ?] → relief au nez avant tout déblai
+
+
+static func _quai_releve_voulu() -> bool:
+	return bool((DonneesStation.table("TERRASSEMENT_GARES") as Dictionary).get("quai_au_releve", false))
+
+
+func _creuser_gare(o: Vector2, u: Vector2, demi: float, long_g: float, fosse_sortie: float = 0.0, y_nez: float = NAN) -> void:
 	for am in amenagements:
 		if (am["rect"] as Rect2).grow(30.0).has_point(o):
 			return                         # gare du funiculaire
@@ -2308,6 +2328,8 @@ func _creuser_gare(o: Vector2, u: Vector2, demi: float, long_g: float, fosse_sor
 	# (gare sur le plat : pas de déblai, mais le couloir de sortie, si le terrain monte devant le nez)
 	var plat: bool = ma - mi < 1.0
 	var y: float = mi + (ma - mi) * DEBLAI_PART
+	if not is_nan(y_nez):
+		y = clampf(y_nez, maxf(mi, minf(y, ma - TERRASSE_MAX)), minf(ma, maxf(y, mi + TERRASSE_MAX)))
 	var n: int = ReliefDonnees.NX
 	var m_c: float = maxf(_dx, _dz) * _pas
 	var r: float = maxf(long_g + demi + m_c * 2.0 + (ma - y) / DEBLAI_TALUS, SORTIE_L + demi + m_c * 2.0)

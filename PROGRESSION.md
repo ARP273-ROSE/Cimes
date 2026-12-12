@@ -251,6 +251,33 @@
     (point au milieu, bout côté ligne incertain), Saulire Express 2 amont −7,1 ; Portes du Soleil Pointe de Chéry
     aval −8,8 (chantier ?) ; les autres entre −5 et −7 m. Tignes : TKD 3000 amont −25,7 (profil relevé 26 m au-dessus
     du relief, amont déplacé), Fontaine Froide +14,1, Brévières +11 (gares déjà réglées). Paquets non publiés.
+    (12/12, branche agent/creuse) CAUSE GÉNÉRALE des gares sous le relevé, et réglage : historique (dépôt d'origine,
+    02/11 « gares creusées dans la pente » : posées au plus haut, jusqu'à 18 m au-dessus du sol côté aval → déblai à
+    35 % ; 16/11 « on arrive de plain-pied » : remblais jusqu'à 10 m → plat à mi-hauteur de la gare et de l'aire
+    d'arrivée). Sur un versant le nez est presque toujours au plus haut de l'emprise (aval : la gare s'étend vers le
+    bas derrière le nez ; amont sur une crête : au-delà) ; le déblai puis le plat à mi-hauteur la mettaient d'une
+    demi-dénivelée et plus sous le relief au nez (= profil relevé, même source à 25 m). Fait (moteur) : table
+    `TERRASSEMENT_GARES.quai_au_releve` — déblai et plat visent le relief d'origine au nez, remblai (ou déblai) sous
+    l'emprise borné à `TERRASSE_MAX` = 4 m (ou la demi-dénivelée d'avant si plus grande). Mise par la porte pour
+    toute station aux données 3D déduites du paquet ; absente de Tignes (domaine.json) → Tignes STRICTEMENT identique
+    (banc_altitude_gares, paquet stations/ et dossier du moteur : 134 gares et pièces identiques). Sans borne (quai
+    au nez pur, essayé) : 3 Vallées 2 gares > 5 m mais remblai p90 7,2 m, max 18,7 m (Thorens) — écarté.
+    Mesuré avant → après (mêmes paquets) : gares > 5 m du relevé 3 Vallées (jardin01) 20 → 4, Portes du Soleil
+    (alt02) 7 → 3, Zermatt (alt02) 14 → 10, Chamonix (midi4) 17 → 11 ; |écart| moyen 1,62 → 0,96 / 1,24 → 0,70 /
+    2,13 → 1,35 / 1,58 → 1,14 m ; gares à ≤ 1 m 160 → 213 / 219 → 287 / 54 → 82 / 121 → 155. Remblai sous les pièces
+    de plain-pied p90 2,6 → 4,0 m (3V), max inchangé (6,4 ; PdS 7,1 ; Zermatt 7,1 → 6,8 ; Chamonix 7,8 → 8,1).
+    banc_audit_pylones : 3V 40 → 35 (11 disparus dont gardes Funitel 1,6, Chenus 1,9, Roc Merlet 0,4 m ; 6 nouveaux :
+    gardes 0,7 m Suisses P14 à 32 m de l'arrivée, 1,9-2,0 m Saint-Martin Express P16-17 et Loze P5, compression
+    Mont de la Chambre P1, Bouchet P3 2,19°/galet), PdS 18 → 18 (Cubore P2 garde 1,8 m, Mossettes P16 survol),
+    Zermatt 19 → 19 (Kumme P2 2,13°/galet, Matterhorn Express 4 P13 garde 1,4 m), Chamonix 33 → 29 (Aretu garde 0,3 m,
+    Pra Neyron, Peindeint, Mélèzes P10 disparus ; compressions Chavanne P2 et Mélèzes P1 où le câble décolle).
+    banc_station OK : tcd6_jardin_alpin_1 et tsd6_plantrey (jardin01), tsf3_cubore et tk_sepaya_i (PdS),
+    tsd4_bettaforca et tsd6_sunnegga_blauherd (Zermatt) ; banc_depart OK (jardin01, Tignes). empreinte_moteur (sans
+    station et paquet Tignes) : seul tsd6_fresse diffère, déjà sans ce changement (base rejouée).
+    RESTE : téléphériques et 3S (pas de pièce de plain-pied : déblai seul, borné) — Brévent −15,5, Grands Montets 3S
+    −10,8, Thorens 3S amont −12,5, Skyway, Arp/Youla, Testa Grigia ; TSD à plus de 4 m de demi-dénivelée (Bruyères 1
+    −7,8, Pointe de Chéry −8,2, Évettes −10,4, Hirli −6,8) ; les nouveaux défauts de pylônes ci-dessus (gares
+    relevées de 2 à 4,3 m : les pylônes de nez à revoir) ; pas vu à l'écran ; paquets non publiés.
     (12/12 matin) 3 Vallées (jardin01) 41 défauts : 0 garde négative, 9 gardes de 0,4 à 1,9 m (6 à 30-34 m d'une
     gare : approche du quai), 13 galets > 2,1°, 17 survols (dont 10 des funitels, limite 60 m des cabines fermées), 2
     compressions où le câble décolle. Chamonix (midi4) 35 : 0 garde négative, 5 gardes 0,3-2,0 m, 24 galets, 3 survols,
