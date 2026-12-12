@@ -69,9 +69,28 @@
     deux relais, saut max 0,48 m, 1471 s, +830 m. Bollin, Saulire Express, Pas du Lac, 156 tests, banc_depart verts.
     Paquet 3V essai30 publié. (banc_station --lignes=tsd6_fresse échoue : embarquement fermé à l'intermédiaire en
     mode mixé, déjà le cas avant — limite du banc.)
-    RESTE : Jardin Alpin (pas remplacé d'après les sources : TCD6 Poma 1979, UNE ligne avec deux arrêts
-    intermédiaires → gares intermédiaires en ligne, autre chantier) ; descente volontaire à l'intermédiaire par un
-    bouton dédié.
+    RESTE : descente volontaire à l'intermédiaire par un bouton dédié (Olympe, Saulire Express, Pas du Lac).
+    ✅ (12/12, dbde218, branche agent/jardin) Jardin Alpin : TCD6 Poma 1979, UNE ligne, motorisation commune, câble dévié par
+    des galets à deux gares EN LIGNE à quai court où l'on descend et monte (RM.net, reportage 3469 : tronçons de 420,
+    410 et 756 m). Positions : nœuds aerialway=station G2 (324040122) et G3 (324232028) de la voie OSM 29409406, lus
+    dans le relevé Overpass déjà enregistré (non estimées) ; la ligne réelle fait deux coudes (G2 à 96 m de l'axe).
+    Approche : compléments `decoupes` (completer_station.decouper : la ligne coupée en tronçons droits d'une gare à
+    l'autre, profil relu sur relief.f32 comme releve_station — reproduction exacte du profil d'origine vérifiée —,
+    pylônes reportés, ligne entière gardée en `.json.avant_decoupe`, rejouable) → tcd6_jardin_alpin_1/2/3 (407, 413,
+    757 m) ; `troncons` [bas, haut, "arret"] → gares.json « arrets » (à part : un jeu plus ancien y voit une gare
+    traversée) → porte : JUMELAGES [bas, haut, "continu", "arret"] → `arret_amont`/`arret_aval`. Moteur : aux
+    intermédiaires à arrêt, portes ouvertes au quai d'arrivée (arrivee_cabine), on se lève ; on sort à pied, ou,
+    immobile, on se rassoit dans le MÊME sens quand la cabine repart (relais vers le tronçon suivant) ; embarquement
+    ouvert, sens donné par la cabine qui traverse (`monte_en_gare`) ; relais du skieur dans les deux sens (lignes
+    continues ; avant, en descendant, on repartait vers le haut) ; plus de saut de 61 m au rassis (la cabine sortie
+    n'est plus suivie). Saulire/Olympe/Pas du Lac inchangés (sans « arret »), Bollin inchangé (relais à la montée).
+    Bancs (paquet build/jardin01) : banc_arret.gd (nouveau) A descente à G2 (sorti à pied, sur le quai, −0,20 m du
+    plancher), B montée à G2 → haut (2 relais, arrêt à G3, saut max 0,46 m), C sommet → bas (2 relais, 2 arrêts,
+    0,84 m) ; descente de bout en bout (banc_arret C) Saulire Express (1 relais, 0,23 m) et Olympe (2 relais,
+    0,25 m) OK ; banc_station Jardin, Saulire Express, Olympe OK ; banc_depart OK. Trajet complet 563 s au banc (réel
+    7 min 31 s = 451 s) : ~1 min de traversée lente à chaque intermédiaire, à régler. RESTE : skieurs du domaine
+    (PNJ) ni en file ni en sortie aux intermédiaires ; pas vu à l'écran (capture trop lente au NAS) ; un seul câble
+    réel, trois boucles au jeu.
     ✅ (11/12 soir, e0fe868) bâtiment d'intermédiaire d'un seul tenant : carénage Poma (classique et récent) prolongé
     d'une gare à l'autre par le toit continu de Bollin–Fresse, un seul chalet ; style du 1er tronçon sur toute la ligne
     (Saulire Express avait deux styles face à face). Banc vert (Saulire Express, Olympe), 156 tests. NON VU À L'ÉCRAN :
