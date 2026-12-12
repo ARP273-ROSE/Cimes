@@ -1,6 +1,8 @@
 # Progression de Cimes
 
-**REPRENDRE ICI (12/12/2026, midi) — 0.2.14 PUBLIÉE** (0.2.13 retirée ; paquets `essai31` des 5 stations envoyés sur `stations` ; décors HD inchangés). Après l'étiquette, sur main, NON publiés : relief lointain à deux mailles + lacs (option, essai Chamonix, point 19). En cours : pylônes près des gares relevées, gares de téléphériques et de 3S sous le relevé (point 13). Rien de la 0.2.14 n'a été vu à l'écran.
+**REPRENDRE ICI (13/12/2026, nuit) — 0.2.15 PUBLIÉE** (0.2.14 retirée ; paquets `essai33` des 5 stations envoyés sur `stations` ; décors HD inchangés). Contenu : croisements (pylône à deux étages posé au chargement si câbles < 7 m, ESTIMÉ), Gros Rognon (cabines dans la salle des voies), Skyway (cabine ronde, Pavillon), gares recalées au relevé, TSD voisin du Funitel 3 Vallées écarté, survols des télésièges. Correction de dernière minute : relais des gares intermédiaires à arrêt (Jardin Alpin 2 → 3, skieur assis trop tôt dans la cabine jumelle). À surveiller : un plantage « double free » au chargement des 3 Vallées (une fois, non reproduit). Restes : Pavillon (étage ESTIMÉ, question à l'utilisateur), relief percé praticable à pied, Évettes P1, Lognan, Bec Carré, Schwarzsee −4,3, téléskis coudés, câble du funitel de Péclet après pylône intercalé, Blauherd–Rothorn au banc_station, coût de chargement des croisements (PWA). Rien de la 0.2.15 n'a été vu à l'écran.
+
+**Repère précédent (12/12/2026, midi) — 0.2.14 PUBLIÉE.**
 
 **Repère précédent (11/12/2026, midi) — 0.2.11 PUBLIÉE ; PLAN DU 11/12 ci-dessous, à dérouler dans l'ordre (cocher au fil de l'eau)** — ancien repère : version 0.2.5 publiée (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
 
