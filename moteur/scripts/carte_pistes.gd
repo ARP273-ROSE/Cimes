@@ -349,7 +349,8 @@ func _carte(q: Vector2, c: Vector2, o: Vector2) -> Vector2:
 ## Tout ce qui ne bouge pas (pistes, remontées, tracé du funiculaire) dans un seul maillage, refait au
 ## changement de zoom : tracé à la main, chaque trait, cercle ou piste recréait ses tampons graphiques
 ## à chaque dessin (3 900 tampons créés et détruits par seconde, carte ouverte, essai du 04/11/2026).
-var _traces_trains: Array = []          # [tracé (x, z) du monde, nom, souterrain par point] (TrainsDomaine)
+var _traces_trains: Array = []          # [tracé (x, z) du monde, nom, souterrain par point, arrêts] (TrainsDomaine)
+const ECHELLE_NOMS_ARRETS: float = 0.25  # px par mètre : noms des arrêts de train à partir de ce zoom
 var _fond: ArrayMesh = null
 var _cle_fond: String = ""
 var _noms_pistes: Array = []            # [cadre, nom, milieu (monde), couleur]
@@ -429,6 +430,12 @@ func _refaire_fond(remontees: Array) -> void:
 		for i in range(tp.size() - 1):
 			if sous[i] == 0 and i % 2 == 0:
 				_ajouter_trait(v, cols, tp[i] * echelle, tp[i + 1] * echelle, 2.0, Color(0.96, 0.96, 0.96, 0.95))
+	# arrêts des trains : pastille blanche cerclée de noir, par-dessus toutes les voies
+	for tr in _traces_trains:
+		if (tr as Array).size() > 3:
+			for ar in tr[3]:
+				_ajouter_disque(v, cols, (ar[0] as Vector2) * echelle, 5.5, Color(0.05, 0.05, 0.06, 0.95))
+				_ajouter_disque(v, cols, (ar[0] as Vector2) * echelle, 3.5, Color(0.98, 0.98, 0.98, 1.0))
 	if trace_funi.size() >= 2:
 		# en souterrain : tireté noir et jaune le long du vrai tracé
 		for i in range(trace_funi.size() - 1):
@@ -516,10 +523,26 @@ func _draw() -> void:
 			if Rect2(Vector2.ZERO, TAILLE).grow(-4.0).has_point(rp):
 				draw_rect(Rect2(rp - Vector2(5, 5), Vector2(10, 10)), Color(0.05, 0.05, 0.06, 0.95))
 				draw_rect(Rect2(rp - Vector2(3.5, 3.5), Vector2(7, 7)), Color(0.85, 0.12, 0.14, 1.0))
+	# nom de chaque ligne au point de sa voie le plus proche du centre de la carte (le milieu d'une voie de 30 km est
+	# rarement dans le cadre) ; noms des arrêts de près
+	var cadre_noms: Rect2 = Rect2(Vector2.ZERO, TAILLE).grow(-24.0)
 	for tr in _traces_trains:
 		var tp2: PackedVector2Array = tr[0]
 		if tp2.size() >= 2 and String(tr[1]) != "":
-			noms.append([String(tr[1]), _carte(tp2[tp2.size() / 2], c, o), Color(1, 1, 1)])
+			var meilleur: int = -1
+			var d_min: float = INF
+			for i in range(tp2.size()):
+				var q: Vector2 = _carte(tp2[i], c, o)
+				var d2: float = q.distance_squared_to(o)
+				if d2 < d_min and cadre_noms.has_point(q):
+					d_min = d2
+					meilleur = i
+			if meilleur >= 0:
+				noms.append([String(tr[1]), _carte(tp2[meilleur], c, o), Color(1, 1, 1)])
+		if echelle >= ECHELLE_NOMS_ARRETS and (tr as Array).size() > 3:
+			for ar in tr[3]:
+				if String(ar[1]) != "":
+					noms.append([String(ar[1]), _carte(ar[0], c, o) + Vector2(2, 14), Color(0.86, 0.86, 0.88)])
 	# skieurs automatiques : petits points gris clair, sans nom (sous les joueurs)
 	var cadre_pnj: Rect2 = Rect2(Vector2.ZERO, TAILLE).grow(-2.0)
 	for q in pnj:

@@ -121,7 +121,7 @@ les tunnels, tablier et piles sur les ponts, un quai par arrêt, et des rames de
 monte à pied par les portes ouvertes à l'arrêt, et on est emporté. L'horaire est fixe (calé sur l'heure réelle, la même pour tous les joueurs d'un salon) :
 les rames qui montent et celles qui descendent se croisent donc toujours aux mêmes endroits, où le moteur pose un
 évitement. **Estimé, faute de données par ligne** : la rame elle-même, sa vitesse (27 km/h à crémaillère, 50 km/h
-sinon), les temps d'arrêt, le nombre de rames (une toutes les dix minutes environ), la place des évitements. Banc :
+sinon), les temps d'arrêt, le nombre de rames (une toutes les cinq minutes environ par sens, seize au plus par ligne), la place des évitements. Banc :
 `cimes/banc_trains.gd` (horaire, croisements, piéton emporté d'un arrêt au suivant).
 
 Sans `--relief-hd`, l'altitude vient du relief à 25 m lissé sur 300 m (marquée estimée). Avec le dossier du pack

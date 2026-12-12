@@ -18,6 +18,28 @@
    seul pylône au milieu, pas de pylône avant l'arrivée).
 3. Trains de Chamonix : invisibles en jeu (5 lignes, 18 rames au banc) et absents du plan des pistes (Montenvers,
    Tramway du Mont-Blanc, Mont-Blanc Express). Horaire du petit train panoramique en échec au banc.
+   ✅ en partie (12/12, branche `agent/trains`, NON VU À L'ÉCRAN). Mesuré dans le jeu sans écran (paquet publié =
+   essai30, même SHA-256 ; pack HD) : le nœud Trains est sous Main, prêt, 18 rames ; toute rame à moins de 5 km de la
+   caméra du skieur est posée, visible dans l'arbre, couches 1|4 comprises dans le masque de la caméra (1048575), à
+   0 à 3 m au-dessus du sol affiché ; `banc_modele --modele=voie --s=rame` dessine la rame sur sa voie (moteur des
+   trains, rendu logiciel). AUCUNE cause de rendu trouvée. Ce qui est mesuré : depuis le départ du skieur et 28 des 62
+   gares aval à moins de 2 km d'une voie (Brévent, Index, 3S des Grands Montets…), une rame hors tunnel ne passait
+   JAMAIS à moins de 1 km (horaire réel sur 4 h) ; à 2-5 km, une rame de 33 m n'est qu'un point. Cadence portée de 10
+   à 5 min par sens (16 rames au plus, décision « trains rapides et fréquents » du 09/12) : 38 rames, présence à
+   moins de 2,5 km du départ 60 → 95 % du temps, à moins de 1 km de Planpraz 62 → 97 % ; les gares à plus de 1 km
+   d'une voie restent à 0 % (distance). Capture complète au NAS abandonnée (45 min sans image, images de 90 à 430 s).
+   Plan : voies et rames y étaient depuis 0.2.12 (78a8ad7) ; ajouté arrêts (pastille blanche cerclée de noir), nom
+   de ligne au point de la voie le plus proche du centre (le milieu d'une voie de 31 km sortait du cadre), noms des
+   arrêts dès 0,25 px/m ; les rames hors de portée n'y sont plus dessinées à l'origine du monde (nœud jamais posé).
+   Le petit train d'Émosson est hors de l'emprise du plan (0 point sur 49 : la carte est bornée aux remontées).
+   Petit train : l'échec était un faux positif du banc (seuil fixe 3 m/s ; 10 km/h = 2,78 m/s dans le complément,
+   cohérent avec 1,65 km en 10 min publiés par l'exploitant) — le seuil abaissé à 1 m/s le 11/12 est remplacé par
+   un contrôle plus strict : vitesse la plus forte = vitesse de ligne (ou celle que permet le plus long interarrêt)
+   à 3 % près. Bancs des trains verts Chamonix et Zermatt ; tests : 148 verts, 8 sautés. Horaire figé pour les captures lentes
+   (`TrainsDomaine.instant_fige`, utilisé par banc_modele). Paquets non refaits (moteur seul).
+   RESTE : voir une rame dans le jeu sur le PC (par ex. depuis la gare aval de Planpraz ou du TK « Mont Blanc », voie à 10 m) et le
+   plan zoomé sur Chamonix ; si une rame proche reste invisible sur le PC, la cause est ailleurs que ce qui est
+   mesuré ici (rendu Forward+). Voie du petit train relevée sur 942 m (1,65 km publiés).
 4. Panoramic Mont-Blanc : skieurs assis hors des petites cabines ; marche pulsée incompréhensible (expliquer ou
    lisser) ; Gros Rognon = bâtiment enterré où les deux voies entrent écartées et tournent (poulies, galets) ;
    pylône suspendu accroché à la paroi, une voie plus haute que l'autre, câble dans le pylône ; cabines sous terre.

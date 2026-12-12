@@ -92,6 +92,8 @@ func _initialize() -> void:
 		_trains = load("res://cimes/trains_domaine.gd").new()
 		racine.add_child(_trains)
 		_trains.preparer(Node.new())
+		# (horaire figé : en rendu logiciel, plusieurs secondes l'image — la rame visée quittait le cadre)
+		_trains.instant_fige = Time.get_unix_time_from_system()
 		_attente = 100000
 		_ligne = ligne
 	elif modele == "cabine":
