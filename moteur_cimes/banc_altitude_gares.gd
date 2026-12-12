@@ -7,7 +7,9 @@
 ##   e25     : relief à 25 m d'origine le plus bas / le plus haut sous l'emprise de la gare (quai et poulie, du nez vers
 ##             l'extérieur de la ligne) ; nez, sortie : position du nez (repère du jeu) et sens vers l'extérieur.
 ## « ! » : écart jeu − rel_nez de plus de --seuil m (5 par défaut).
-##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_altitude_gares.gd -- --mode=normal --station=X.cimes [--lignes=a,b] [--seuil=5]
+## --coupe : en plus, par gare, le sol des lignes (après terrassements) puis le relief à 25 m d'origine, tous les 6 m sur
+##   l'axe de −36 m (côté ligne) à +36 m (derrière la gare) : « COUPE clé bout sol … | g25 … ».
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_altitude_gares.gd -- --mode=normal --station=X.cimes [--lignes=a,b] [--seuil=5] [--coupe]
 extends SceneTree
 
 var _main: Node = null
@@ -117,6 +119,14 @@ func _mesurer() -> void:
 			print("GARE %-34s %-5s %8.1f %8.1f %8.1f %8.1f %8.1f %+7.1f %6.1f e25 %7.1f %7.1f nez %8.1f %8.1f sortie %+.4f %+.4f %s" % [
 				cle, "aval" if aval else "amont", y_jeu, r_nez, r_osm, _g25(nez), _g25(osm), ec, nez.distance_to(osm), e_mn, e_mx,
 				nez.x, nez.y, sortie.x, sortie.y, marque])
+			if "--coupe" in OS.get_cmdline_user_args():
+				var sol: String = ""
+				var g25: String = ""
+				for k in range(-6, 7):
+					var q: Vector2 = nez + sortie * (6.0 * k)
+					sol += " %7.1f" % float(_main.relief.hauteur_ligne(q.x, q.y))
+					g25 += " %7.1f" % _g25(q)
+				print("COUPE %-34s %-5s sol%s | g25%s" % [cle, "aval" if aval else "amont", sol, g25])
 	print("BANC_ALTITUDE_GARES fini : %d gare(s), %d à plus de %.0f m du relevé" % [n, hors, _seuil])
 
 
