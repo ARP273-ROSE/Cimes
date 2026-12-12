@@ -98,17 +98,28 @@ def appui_suspendu() -> dict:
 #   3 537 m sous la ligne, 12 à 16 m avant le nœud, côté Helbronner ; le relief du jeu à 25 m l'arrondit vers 3 528 m ;
 # - vidéos de la ligne (prises de l'utilisateur, hors dépôt) : petit bâtiment de béton gris à toit plat et garde-corps
 #   sur l'arête, charpente d'acier ouverte à côté où passent câbles et cabines.
-# ESTIMÉS : charpente de déviation (portiques, sabots des porteurs, galets des tracteurs), niveaux et fenêtres du
-# bâtiment, hauteur du câble au coude (celle que le moteur estime : la garde des cabines au rocher fin n'y est que de
-# 1,4 m, impossible de descendre le câble sans creuser le relief haute définition). Dans le vrai Gros Rognon, les
-# cabines passent dans le bâtiment, au niveau du rocher : ici elles passent au-dessus de son toit.
+# - utilisateur : les deux voies entrent dans le bâtiment, écartées, et y tournent (cabines sous le niveau du rocher).
+# ESTIMÉS : charpente de déviation (poteaux, sabots des porteurs, galets des tracteurs), niveaux et fenêtres du
+# bâtiment, salle des voies au sud de l'emprise relevée (la BD TOPO n'a que la partie nord), hauteur du câble au coude
+# (Y_GR_CABLE : la plus haute qui garde les cabines 0,6 m sous le dessous du toit, 3 537,4 m ; aucune cote publiée),
+# tranchée des voies dans le rocher (l'arête du MNT, 3 537 m 12 à 16 m avant le nœud, est au niveau du toit : les
+# cabines y passent 2,4 m au-dessus du fond creusé ; le relief de la station est caché dessous, pièce `relief` à
+# `percer`). Mesures au banc_gabarit_cabines (PROGRESSION, point 4).
 GROS_ROGNON = (45.868727, 6.904406)
 FLAMBEAUX = (45.849104, 6.927962)    # nœud OSM de l'appui suspendu (premier point de `axe_pylones`)
 D_GR = 3289.68                       # P2 du relevé (m de la gare aval)
-Y_GR_CABLE = 3551.54                 # tête du P2 : hauteur estimée par completer_station (garde au relief), figée
+Y_GR_CABLE_MOTEUR = 3551.54         # tête du P2 telle que le moteur l'estimait (garde au relief), profil PROFIL_GR
+Y_GR_CABLE = 3536.0                  # tête du P2 abaissée : cabines dans le bâtiment, sous son toit (ESTIMÉ)
+# salle des voies (ESTIMÉE : les deux voies entrent dans le bâtiment et y tournent, d'après l'utilisateur ; la BD TOPO
+# n'en donne que la partie nord, de x -13,6 à -5) : de x SALLE_X0 à SALLE_X1, z SALLE_Z0 à SALLE_Z1, toit au plus haut
+# du toit relevé (3 537,8 m), dessous du toit à SALLE_TOIT - 0,4 ; pignons percés d'un portail par voie
+SALLE_X0, SALLE_X1, SALLE_Z0, SALLE_Z1, SALLE_TOIT = -13.6, 4.5, -7.3, 6.2, 3537.8
+GARDE_TRANCHEE = 2.4                 # m sous la caisse la plus basse, au fond de la tranchée (garde d'avant : 2,35 m)
+PERCE = (-32.0, 16.0, -18.0, 22.0)   # relief de la station caché sous le rocher fin (x0, x1, z0, z1 ; hors raccord)
 Y_GR_SOL = 3528.0                    # sol du bâtiment (BD TOPO)
-# tracteur près du coude, relevé dans le moteur (sonde de banc du 12/12/2026, câble à Y_GR_CABLE) : abscisse le
-# long de la corde depuis P2 (m), altitude (m), voie montée ; la descente est 0,1 à 0,3 m plus bas
+# tracteur près du coude, relevé dans le moteur (sonde de banc du 12/12/2026, câble à Y_GR_CABLE_MOTEUR) : abscisse le
+# long de la corde depuis P2 (m), altitude (m), voie montée ; la descente est 0,1 à 0,3 m plus bas. Câble abaissé :
+# même profil décalé de Y_GR_CABLE - Y_GR_CABLE_MOTEUR (bas des cabines au banc --profil décalé de même à 6 cm près)
 PROFIL_GR = [(-44, 3530.9), (-36, 3534.6), (-28, 3538.3), (-20, 3542.1), (-14, 3544.9), (-10, 3546.8), (-6, 3548.7),
              (-4, 3549.6), (-2, 3550.6), (0, 3551.2), (2, 3551.3), (4, 3551.1), (8, 3550.6), (14, 3549.9), (20, 3549.2)]
 # enveloppe d'une cabine au passage (même sonde, 400 s de marche pulsée, balancement compris), autour du tracteur :
@@ -176,8 +187,8 @@ def gros_rognon(releve: Path) -> dict:
     def yc(x):                       # tracteur, altitude
         for (xa, ya), (xb, yb) in zip(PROFIL_GR, PROFIL_GR[1:]):
             if x <= xb:
-                return ya + (yb - ya) * min(max((x - xa) / (xb - xa), 0.0), 1.0)
-        return PROFIL_GR[-1][1]
+                return ya + (yb - ya) * min(max((x - xa) / (xb - xa), 0.0), 1.0) + Y_GR_CABLE - Y_GR_CABLE_MOTEUR
+        return PROFIL_GR[-1][1] + Y_GR_CABLE - Y_GR_CABLE_MOTEUR
 
     brut = array.array("f")
     brut.frombytes(MNT_GR.read_bytes())
@@ -229,19 +240,23 @@ def gros_rognon(releve: Path) -> dict:
             for x0, x1, z0, z1, toit in CORPS:
                 if x0 - pas < x < x1 + pas and z0 - pas < z < z1 + pas:
                     h = min(h, toit - 0.6)
+            if SALLE_X0 - pas < x < SALLE_X1 + pas and SALLE_Z0 - pas < z < SALLE_Z1 + pas:
+                h = min(h, Y_GR_SOL)
             for s in (-1, 1):
-                if abs(z - zv(s, x)) < CAB_DEMI + 2.0 and h > yc(x) - CAB_BAS - 0.6:
-                    h = yc(x) - CAB_BAS - 0.6
+                if abs(z - zv(s, x)) < CAB_DEMI + 2.0 and h > yc(x) - CAB_BAS - GARDE_TRANCHEE:
+                    h = yc(x) - CAB_BAS - GARDE_TRANCHEE
                     rabotes += 1
             hs.append(h)
     base = math.floor(min(hs)) - 1.0
+    # (relief de la station caché dessous hors du raccord : la tranchée des voies passe sous lui, jusqu'à 7 m)
     p.append(dict(f="relief", c=[round((xs[0] + xs[-1]) / 2, 2), y(base), round((zs[0] + zs[-1]) / 2, 2)], pas=pas,
-                  n=[len(xs), len(zs)], h=[round(h - base, 1) for h in hs], m="roche", m_plat="neige", m_variante="roche_grise"))
+                  n=[len(xs), len(zs)], h=[round(h - base, 1) for h in hs], m="roche", m_plat="neige", m_variante="roche_grise",
+                  percer=list(PERCE)))
     # 2. bâtiment technique, pris dans le rocher jusqu'à 2 m sous son sol
     emp = [local(projeter(la_, lo_)) for lo_, la_, _ in BATI_GR]
     assert all(-14.0 < q[0] < -4.5 and 2.0 < q[1] < 17.0 for q in emp), emp
     bas = y(Y_GR_SOL - 2.0)
-    for x0, x1, z0, z1, toit in CORPS:
+    for x0, x1, z0, z1, toit in CORPS[1:]:
         p.boite([(x0 + x1) / 2, bas, (z0 + z1) / 2], [x1 - x0, y(toit) - bas, z1 - z0], "beton")
         p.boite([(x0 + x1) / 2, y(toit), (z0 + z1) / 2], [x1 - x0 + 0.3, 0.25, z1 - z0 + 0.3], "beton", solide=False)
     # (le MNT, qui passe sur le bâtiment, ne le laisse dépasser que de 2 à 4 m : un rang de fenêtres côté Aiguille et
@@ -251,18 +266,40 @@ def gros_rognon(releve: Path) -> dict:
     p.boite([-5.16, y(3533.8), 7.6], [0.08, 2.1, 1.0], "acier_sombre", solide=False)
     p.garde_droit((-12.6, 16.6), (-5.1, 16.6), y(3534.65))
     p.garde_droit((-5.0, 9.6), (-5.0, 16.6), y(3534.65))
+    # salle des voies : toit, longs pans, pignons percés d'un portail par voie (cabine ± 0,5 m, balancement compris)
+    ep = 0.3
+    fond = min(yc(SALLE_X0) - CAB_BAS - 1.5, Y_GR_SOL - 2.0)
+    sx, sz = (SALLE_X0 + SALLE_X1) / 2, (SALLE_Z0 + SALLE_Z1) / 2
+    p.boite([sx, y(SALLE_TOIT - 0.4), sz], [SALLE_X1 - SALLE_X0 + 2 * ep, 0.4, SALLE_Z1 - SALLE_Z0 + 2 * ep], "beton")
+    p.boite([sx, y(SALLE_TOIT), sz], [SALLE_X1 - SALLE_X0 + 2 * ep + 0.3, 0.25, SALLE_Z1 - SALLE_Z0 + 2 * ep + 0.3], "beton",
+            solide=False)
+    for zm in (SALLE_Z0 - ep / 2, SALLE_Z1 + ep / 2):
+        p.boite([sx, y(fond), zm], [SALLE_X1 - SALLE_X0 + 2 * ep, SALLE_TOIT - 0.4 - fond, ep], "beton")
+    for xm in (SALLE_X0 - ep / 2, SALLE_X1 + ep / 2):
+        # (cabine longue de 2,5 m sur une voie en pente : bas et haut pris 1,5 m de part et d'autre du pignon)
+        portes = sorted((zv(s_, xm) - CAB_DEMI - 0.5, zv(s_, xm) + CAB_DEMI + 0.5,
+                         min(yc(xm - 1.5), yc(xm + 1.5)) - CAB_BAS - GARDE_TRANCHEE,
+                         max(yc(xm - 1.5), yc(xm + 1.5)) + CAB_HAUT + 0.5) for s_ in (-1, 1))
+        za = SALLE_Z0 - ep
+        haut = SALLE_TOIT - 0.4
+        for z0, z1, y0, y1 in portes + [(SALLE_Z1 + ep, SALLE_Z1 + ep, haut, haut)]:
+            if z0 > za:
+                p.boite([xm, y(fond), (za + z0) / 2], [ep, haut - fond, z0 - za], "beton")
+            if z1 > z0:
+                if y0 > fond:
+                    p.boite([xm, y(fond), (z0 + z1) / 2], [ep, y0 - fond, z1 - z0], "beton")
+                if y1 < haut:
+                    p.boite([xm, y(y1), (z0 + z1) / 2], [ep, haut - y1, z1 - z0], "beton")
+            za = z1
     # 3. charpente de déviation au coude (P2) : deux portiques en travers des deux voies, poteaux hors du gabarit des
     #    cabines (±2,1 m de chaque voie), traverses au-dessus des chariots ; console côté intérieur de chaque voie (le bras
     #    en C des cabines est à l'extérieur) portant le sabot du porteur et la batterie de galets rouges du tracteur, le
     #    long de la voie coudée. Le moteur ne dessine plus son pylône générique (pylones_batis).
     portiques = (-5.0, 3.5)
     for xp in portiques:
-        y_haut = yc(xp) + CAB_HAUT + 0.9
         zs_p = [zv(s, xp) + e for s in (-1, 1) for e in (-2.1, 2.1)]
-        for zp in zs_p:
-            pied = min(mnt(xp, zp), sol25(xp, zp)) - 1.0
-            barre([xp, y(pied), zp], [xp, y(y_haut + 0.4), zp], 0.2, "acier_gris")
-        barre([xp, y(y_haut + 0.3), min(zs_p) - 0.3], [xp, y(y_haut + 0.3), max(zs_p) + 0.3], 0.22, "acier_gris")
+        for zp in zs_p:                   # (poteaux du sol de la salle au dessous du toit, qui fait traverse)
+            barre([xp, y(Y_GR_SOL - 1.0), zp], [xp, y(SALLE_TOIT - 0.4), zp], 0.2, "acier_gris")
         for s in (-1, 1):
             zi = zv(s, xp) - s * 2.1
             for dy, r in ((DY_PORTEUR - 0.13, 0.07), (-0.45, 0.07)):
@@ -270,15 +307,8 @@ def gros_rognon(releve: Path) -> dict:
             # (croix de Saint-André dans le plan des poteaux, sous le gabarit des cabines)
             for e in (-2.1, 2.1):
                 ze = zv(s, xp) + e
-                barre([xp, y(min(mnt(xp, ze), sol25(xp, ze))), ze], [xp, y(yc(xp) - CAB_BAS - 0.8), zv(s, xp) - e], 0.1,
-                      "acier_gris")
+                barre([xp, y(Y_GR_SOL), ze], [xp, y(yc(xp) - CAB_BAS - 0.8), zv(s, xp) - e], 0.1, "acier_gris")
     for s in (-1, 1):
-        for e in (-2.1, 2.1):             # longerons hauts entre les deux portiques
-            a0, a1 = portiques
-            barre([a0, y(yc(a0) + CAB_HAUT + 1.2), zv(s, a0) + e], [0.0, y(yc(0.0) + CAB_HAUT + 1.2), zv(s, 0.0) + e], 0.15,
-                  "acier_gris")
-            barre([0.0, y(yc(0.0) + CAB_HAUT + 1.2), zv(s, 0.0) + e], [a1, y(yc(a1) + CAB_HAUT + 1.2), zv(s, a1) + e], 0.15,
-                  "acier_gris")
         # sabot du porteur (dessous, du côté intérieur) et poutre des galets, en deux tronçons de part et d'autre du coude
         for dy, dz, r, m in ((DY_PORTEUR - 0.13, -0.02, 0.08, "acier_sombre"), (-0.45, -0.25, 0.08, "acier_sombre")):
             pts = [portiques[0], 0.0, portiques[1]]

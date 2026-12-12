@@ -10,7 +10,9 @@ extends Node3D
 ##   boite     c, t [lx, ly, lz], m, cap ; cylindre  c, r, r2, h, m ; coupole  c, r, m, fente [azimut, largeur] ;
 ##   toit      c, t, retrait [rx, rz], m, dessus ; fenetres  c, vers, n, pas, l, h, m, cadre, volets, saillie ;
 ##   relief    c (centre, niveau 0), pas, n [nx, nz], h [nx·nz hauteurs, < 0 : trou], m (roche), m_plat (replats),
-##             m_variante (taches de l'autre roche, étirées en hauteur comme des coulées) ;
+##             m_variante (taches de l'autre roche, étirées en hauteur comme des coulées),
+##             percer [x0, x1, z0, z1] (repère de l'édifice : le relief de la station n'y est pas dessiné, le rocher fin
+##             le remplace — tranchée creusée sous le relief à 25 m ; ReliefBuilder.percer_volume, rendu seulement) ;
 ##   garde_corps  c, r, h, m ;   barre  c, b (autre bout), r, m (câble ou barre droite, sans collision).     « solide » : false pour une pièce qu'on traverse (par défaut : boîtes et cylindres pleins).
 ##   ascenseur  c (palier bas, au sol), b (palier haut), r (rayon des paliers, 0,5 à 5 m), m (encadrement des portes),
 ##             vers (azimut de la sortie, degrés) : le skieur à pied qui attend ASC_ATTENTE s sur un palier est porté
@@ -31,6 +33,7 @@ var _mats: Dictionary = {}
 ## cours de lecture, dans son repère.
 var ascenseurs: Array = []
 var _asc_local: Array = []
+var _percees_local: Array = []             # boîtes du relief de la station cachées, édifice en cours (Transform3D locales)
 var _main: Node = null
 const ASC_ATTENTE: float = 3.0             # s à attendre sur le palier (portes, ESTIMÉ)
 var _asc_t: float = 0.0
@@ -134,6 +137,7 @@ func preparer(main: Node, seul: int = -1) -> void:
 		corps.collision_mask = 0
 		var n_pieces: int = 0
 		_asc_local = []
+		_percees_local = []
 		for p in (d["pieces"] as Array).slice(0, PIECES_MAX):
 			if p is Dictionary and _piece(p, surfaces, corps):
 				n_pieces += 1
@@ -161,6 +165,11 @@ func preparer(main: Node, seul: int = -1) -> void:
 		noeud.add_child(mi)
 		noeud.add_child(corps)
 		add_child(noeud)
+		if not _percees_local.is_empty() and relief != null and seul < 0 and relief.has_method("percer_volume"):
+			var boites: Array = []
+			for b in _percees_local:
+				boites.append(noeud.transform * (b as Transform3D))
+			relief.call("percer_volume", "edifice_%s" % _nom(d.get("cle")), boites)
 		for a in _asc_local:
 			ascenseurs.append([noeud.transform * (a[0] as Vector3), noeud.transform * (a[1] as Vector3), a[2],
 				noeud.transform.basis * Vector3(cos(float(a[3])), 0.0, sin(float(a[3])))])
@@ -268,6 +277,18 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 				cs3.position = c
 				cs3.scale = Vector3(pas_r, pas_r, pas_r)
 				corps.add_child(cs3)
+			var pc: Variant = p.get("percer")
+			if pc is Array and (pc as Array).size() == 4 and _nombre(pc[0], -400.0, 400.0) and _nombre(pc[1], -400.0, 400.0) \
+					and _nombre(pc[2], -400.0, 400.0) and _nombre(pc[3], -400.0, 400.0) and float(pc[1]) > float(pc[0]) \
+					and float(pc[3]) > float(pc[2]):
+				# (de 30 m sous la base du rocher à 30 m au-dessus de son plus haut point)
+				var y0: float = (c as Vector3).y - 30.0
+				var y1: float = (c as Vector3).y + hs[0] + 30.0
+				for k in range(hs.size()):
+					y1 = maxf(y1, (c as Vector3).y + hs[k] + 30.0)
+				_percees_local.append(Transform3D(Basis(Vector3((float(pc[1]) - float(pc[0])) * 0.5, 0, 0), Vector3(0, (y1 - y0) * 0.5, 0),
+					Vector3(0, 0, (float(pc[3]) - float(pc[2])) * 0.5)), Vector3((float(pc[0]) + float(pc[1])) * 0.5, (y0 + y1) * 0.5,
+					(float(pc[2]) + float(pc[3])) * 0.5)))
 		"coupole":
 			if not _nombre(p.get("r"), 0.2, 60.0):
 				return false

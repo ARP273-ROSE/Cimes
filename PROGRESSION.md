@@ -73,6 +73,26 @@
    AU-DESSUS du toit (pas dans le bâtiment) ; le câble ne peut pas descendre sans creuser le relief HD (garde 1,45 m) ;
    charpente haute (~27 m au coude) ; voies à la même hauteur ; poulies non modélisées. Pas vu à l'écran. Le décor de
    midi4 n'est plus reproductible à l'identique (25 bâtiments à ±0,1–1,5 m : hauteurs du pack changées depuis).
+   ✅ cabines DANS le Gros Rognon (12/12, branche `agent/rognon`, paquet `build/v4` du worktree, NON VU À L'ÉCRAN).
+   Faits : toit BD TOPO 3 533,8–3 538 m, sol 3 528 m ; arête du MNT au mètre 3 537 m 12 à 16 m avant le nœud (au niveau
+   du toit), 3 527 m au nœud ; relief de la station (25 m) 3 527–3 529 m sous les voies de x −24 à 0 ; câble au coude
+   ESTIMÉ (aucune cote publiée), pente 0,47 côté Helbronner. Avant : haut des cabines 3 550,2 m dans l'emprise (12,2 m
+   au-dessus du faîte). Ce qui bornait la descente : le relief de la station, pas le rocher fin — câble 14,5 m plus bas,
+   les cabines passaient jusqu'à 5 m sous lui de x −28 à −8 (banc). Fait : câble au coude 3 551,54 → 3 536,0 m
+   (`alt_cables`, ESTIMÉ : le plus haut qui laisse 0,6 m sous le dessous du toit) ; salle des voies (ESTIMÉE au sud de
+   l'emprise relevée, de x −13,6 à +4,5, toit au faîte relevé) qui contient les deux voies et le coude, pignons percés
+   d'un portail par voie ; charpente de déviation dedans (poteaux du sol au toit, plus de traverses ni longerons au-dessus
+   des cabines) ; tranchée dans la pièce `relief` sous les voies (2,4 m sous la caisse la plus basse, de x ≈ −36 au
+   bâtiment) ; option générique `percer` de la pièce `relief` (`edifices_domaine.gd` → `ReliefBuilder.percer_volume`,
+   rendu seulement) : le relief de la station n'est plus dessiné sous le rocher fin (x −32 à +16). Bancs (v4) :
+   `banc_gabarit_cabines` 0 contact, garde 2,40 m (avant 2,35), cabines sous 3 537,4 m de x −13,6 à 4,5 (haut 3 536,79,
+   marge 0,61 m), nouvelles options `--sous=ALT,X0,X1` et `--profil` ; là où le relief est percé, le banc ne compte que
+   le décor (3 670 mesures sur 13 884). `banc_audit_pylones --lignes=tph12_panoramic_mont_blanc` 5 défauts comme
+   avant (les mêmes ; survols 178 → 167 et 148 → 135 m ; la portée percée est signalée et sa garde renvoyée au banc
+   de gabarit : sinon −4,3 m contre le relief caché). `banc_pulse --a-bord --duree=1200` vert (6 arrêts),
+   `banc_relief_edifices` et `banc_porte_a_faux` verts. RESTE : voir à l'écran (tranchée, portails, salle) ; à pied, la
+   collision du relief de la station reste au-dessus de la tranchée (percer ne cache que le rendu) ; voies à la même
+   hauteur, poulies non modélisées ; la salle au sud de l'emprise BD TOPO est une hypothèse (les deux voies y entrent).
 5. Aiguille du Midi : 2e tronçon — gare en porte-à-faux sur le vide, cabine qui entre à la pente du câble (pas
    d'arrondi), pas de montagne bricolée traversable ; piton nord (gare) → passerelle → piton central (ascenseur vers
    l'antenne) → gare du Panoramic sur le côté qui lance dans le vide. Tracteur : visible partout, sans à-coups.
