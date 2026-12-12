@@ -4,6 +4,7 @@
 ##       --heure-jeu=2026-02-15T11:00 --station=X.cimes
 ## Sortie : « [OK] / [ECHEC] … » par contrôle, puis « BANC_TRAINS OK » ou « BANC_TRAINS ECHEC ».
 extends SceneTree
+const TrainsDomaine: GDScript = preload("res://cimes/trains_domaine.gd")
 var _main: Node
 var _trains: Node = null
 var _ok: bool = true
@@ -118,12 +119,21 @@ func _tick() -> void:
 			_fin()
 
 
-## (vitesse plus forte au-delà d'1 m/s : le petit train d'Émosson roule à 10 km/h, 2,8 m/s — le seuil de 3 m/s le
-## donnait en échec à tort)
+## Vitesse la plus forte : celle de la ligne (description de la rame, sinon crémaillère/adhérence), ou celle que
+## permet le plus long intervalle entre deux arrêts s'il est trop court pour l'atteindre ; à 3 % près, plus ce que la
+## différence centrée sur une seconde perd au sommet d'un démarrage suivi d'un freinage (a/4). Avant : un seuil fixe
+## de 3 m/s, puis 1 m/s — le petit train d'Émosson, 10 km/h dans son complément, sortait en échec à 2,8 m/s alors que
+## son horaire était juste.
 func _controler_horaires() -> void:
 	for l in _trains.lignes:
 		var c: Dictionary = _trains.controler(l)
-		_verif("%s : horaire tenu" % l["cle"], not bool(c["hors"]) and float(c["v_max"]) > 1.0 and float(c["v_max"]) < 20.0,
-			"%d rames, cycle %.0f s, %d arrêts, %d évitements, %.1f m/s au plus" % [l["n_rames"], l["C"], (l["stops"] as Array).size(),
-				(l["boucles"] as Array).size(), c["v_max"]])
+		var stops: Array = l["stops"]
+		var plus_long: float = 0.0
+		for k in range(stops.size() - 1):
+			plus_long = maxf(plus_long, float(stops[k + 1]["s"]) - float(stops[k]["s"]))
+		var v_att: float = minf(float(l["v_ligne"]), sqrt(TrainsDomaine.ACCELERATION * plus_long))
+		var v_max: float = c["v_max"]
+		_verif("%s : horaire tenu" % l["cle"], not bool(c["hors"]) and absf(v_max - v_att) <= 0.03 * v_att + 0.25 * TrainsDomaine.ACCELERATION and v_max < 20.0,
+			"%d rames, cycle %.0f s, %d arrêts, %d évitements, %.2f m/s au plus pour %.2f m/s attendus" % [l["n_rames"], l["C"],
+				stops.size(), (l["boucles"] as Array).size(), v_max, v_att])
 		_verif("%s : croisements sur évitement" % l["cle"], String(c["conflit"]) == "", c["conflit"])

@@ -45,8 +45,11 @@ const V_ADHERENCE: float = 14.0            # m/s (50 km/h)
 const ACCELERATION: float = 0.6            # m/s²
 const ARRET_S: float = 25.0
 const TERMINUS_S: float = 50.0
-const CADENCE_S: float = 600.0             # une rame toutes les dix minutes environ, par sens
-const RAMES_MAX: int = 8
+# une rame toutes les cinq minutes environ, par sens (décision de l'utilisateur du 09/12/2026 : « trains rapides et
+# fréquents, pas l'horaire réel » ; à dix minutes, depuis la plupart des remontées de Chamonix, aucune rame ne passait
+# jamais à moins d'un kilomètre — retour du 11/12 : « on ne voit pas les trains »)
+const CADENCE_S: float = 300.0
+const RAMES_MAX: int = 16
 const DT_TABLE: float = 0.5
 # quais
 const LARGEUR_QUAI: float = 2.6
@@ -272,6 +275,7 @@ func _horaire(l: Dictionary) -> void:
 			t += ARRET_S
 	table.append(stops[stops.size() - 1]["s"])
 	l["table"] = table
+	l["v_ligne"] = v
 	l["T"] = (table.size() - 1) * DT_TABLE
 	l["arrets_t"] = arrets
 	l["C"] = 2.0 * (float(l["T"]) + TERMINUS_S)
@@ -1075,7 +1079,11 @@ func _poser_rames(l: Dictionary) -> void:
 ## même endroit, à l'écart de leurs horloges près. Pas l'heure de jeu : chacun peut la choisir et l'accélérer, et une
 ## rame à soixante fois sa vitesse n'emporterait plus personne.
 func instant() -> float:
-	return Time.get_unix_time_from_system()
+	return Time.get_unix_time_from_system() if is_nan(instant_fige) else instant_fige
+
+
+## (captures sur une machine lente, plusieurs secondes l'image : l'horaire est figé à cet instant — NAN : heure réelle)
+var instant_fige: float = NAN
 
 
 func _process(delta: float) -> void:
@@ -1170,7 +1178,8 @@ func _process_corps(delta: float) -> void:
 # --- plan des pistes -------------------------------------------------------------------------------------------------
 
 ## Voies pour le plan des pistes (CartePistes) : [tracé (x, z) du monde tous les ~20 m, nom de la ligne, tunnels
-## (tracé par morceaux souterrains)]. Retour d'utilisateur du 11/12/2026 : « il n'y a pas les trains sur la carte ».
+## (tracé par morceaux souterrains), arrêts [[(x, z) du monde, nom], …]]. Retour d'utilisateur du 11/12/2026 : « il n'y
+## a pas les trains sur la carte ».
 func traces_carte() -> Array:
 	var res: Array = []
 	if not pret:
@@ -1188,17 +1197,23 @@ func traces_carte() -> Array:
 		var w1: Vector3 = to_global(pts[pts.size() - 1])
 		trace.append(Vector2(w1.x, w1.z))
 		sous.append(0)
-		res.append([trace, String(l["nom"]), sous])
+		var arrets: Array = []
+		for st in l["stops"]:
+			var wa: Vector3 = to_global(_pt(l, float(st["s"])))
+			arrets.append([Vector2(wa.x, wa.z), String(st["nom"])])
+		res.append([trace, String(l["nom"]), sous, arrets])
 	return res
 
 
-## Rames en ce moment, pour le plan : position (x, z) du monde de leur première voiture.
+## Rames en ce moment, pour le plan : position (x, z) du monde du milieu de chaque rame, lue sur son horaire — une
+## rame hors de portée de la vue n'est pas posée (son nœud reste où il était, à l'origine s'il n'a jamais été vu : la
+## carte la dessinait là).
 func rames_carte() -> PackedVector2Array:
 	var res: PackedVector2Array = PackedVector2Array()
 	for r in rames:
-		var v: Array = r["voitures"]
-		if v.is_empty() or not is_instance_valid(v[0]["noeud"]):
+		var e: Dictionary = r["etat"]
+		if e.is_empty():
 			continue
-		var p: Vector3 = (v[0]["noeud"] as Node3D).global_position
+		var p: Vector3 = to_global(point_voie(r["ligne"], float(e["s"]), bool(e["evite"])))
 		res.append(Vector2(p.x, p.z))
 	return res
