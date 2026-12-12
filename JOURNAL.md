@@ -1,5 +1,20 @@
 # Journal de Cimes
 
+## 0.2.14 — lignes à plusieurs tronçons, Aiguille du Midi, gares au bon niveau (12/12/2026)
+
+- **3 Vallées, lignes à plusieurs tronçons** : Saulire Express, Olympe et Pas du Lac d'un seul tenant, une seule gare
+  aux intermédiaires ; on reste dans la cabine, ou bouton **DESCENDRE ICI** (touche N) pour y sortir.
+  **Jardin Alpin** : vrais arrêts aux deux gares intermédiaires (on y descend, on y monte, des skieurs aussi).
+- **Grand Paradis** (Portes du Soleil) : le virage avant l'arrivée, gare d'angle passée au ralenti sans s'arrêter.
+- **Aiguille du Midi** : gare d'arrivée à la bonne hauteur (elle était 40 m trop bas), en porte-à-faux au-dessus du
+  vide ; ascenseur vers la terrasse haute ; câble tracteur sans à-coups. **Gros Rognon** : rocher au mètre, bâtiment
+  technique, charpente de déviation des câbles.
+- **Trains de Chamonix** : une rame toutes les cinq minutes par sens ; arrêts et noms des lignes sur le plan.
+- **Gares au niveau du terrain** : la plupart étaient posées 5 à 7 m trop bas (terrassement) ; Furggsattel (Zermatt),
+  Bochasses, Planachaux, Sunnegga, Kumme, Plan de l'Eau recalées d'après la photo aérienne. **Pylônes** : galets des
+  pylônes de départ des télésièges, pylônes ajoutés là où le câble passait sous le sol.
+- Après une mise à jour depuis les sources : `godot --headless --path moteur --import` une fois (nouvelle classe).
+
 ## 0.2.13 — Panoramic d'après les vidéos, trains, montagnes au loin (11/12/2026)
 
 - **Panoramic Mont-Blanc** (d'après des vidéos de la ligne) : vrais sons — cabine en ligne, machinerie de Helbronner,
