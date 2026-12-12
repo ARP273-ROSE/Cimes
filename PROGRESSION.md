@@ -196,6 +196,21 @@
     32 m de l'arrivée laissé. Zermatt (essai28) : 5 pylônes ESTIMÉS intercalés (Pancheron, Lago–Goillet,
     Breitboden–Rosenritz ×3 où le câble passait 12 à 15 m sous le sol) ; 25 défauts restants, surtout galets
     > 2,1°/galet et une garde à −5,9 m. RESTE : Brochaux 2,8–3,3°/galet (P9, P11), survols, 3 Vallées et Chamonix à auditer.
+    (12/12 jour, branche agent/furgg) Furggsattel P17 : CAUSE PROUVÉE, ni la ligne ni le pack HD. Sources
+    concordantes jusqu'à la gare (swissALTI3D seul, ch_masque=1, aucun nœud italien ; relief.f32, _mnt.dat du pack
+    zc2 et profil relevé à ±1 m : 451,8 m relatif au point OSM). C'est le moteur : il met le NEZ de la gare au point
+    amont et la prolonge de 26 m au-delà, au-dessus du versant italien (60 m de chute en 30 m) ; le déblai
+    (`_creuser_gare`, 35 % de la dénivelée) aplanit la grille à 3346,1 m, puis la gare de plain-pied se met à
+    mi-hauteur (3312-3346 → 3329,1 m = 421 m relatif). Sonde moteur : _h plat à 3346,1 de −15 à +15 m du point.
+    Photo aérienne SWISSIMAGE (ortho du pack) : le point OSM est au MILIEU du bâtiment (toit ~23 m, de −15 à +8 m).
+    Correction de données (compléments Zermatt) : `gares_decalees.reculs_amont` 16 m (ESTIMÉ sur la photo, ±4 m) +
+    `gares_accrochees` amont (ni déblai ni plat ; rabot au niveau du relevé, 3359,8 m). Essayé recul seul : gare à
+    444 m relatif (plat à mi-hauteur encore sur la crête), P17 18/16 galets — écarté. Mesuré (paquet refait dans
+    build/ de la branche ; paquet de base identique à essai28, octet pour octet, rejoué = 25) : Zermatt 25 → 22
+    défauts ; Furggsattel 8 → 5 (P17 garde −5,9 → +6,8 m, galets 24/24 à 1,92° → 12/12 à 1,24°, survols P16 et P7
+    disparus), gare amont à 451,8 m relatif ; les 59 autres lignes strictement identiques (596 lignes d'audit).
+    Paquet non publié, pas vu à l'écran. RESTE : point amont OSM pris pour le nez — d'autres gares peuvent l'avoir
+    (audit en masse à faire : écart gare du jeu / profil relevé > 5 m).
     (12/12 matin) 3 Vallées (jardin01) 41 défauts : 0 garde négative, 9 gardes de 0,4 à 1,9 m (6 à 30-34 m d'une
     gare : approche du quai), 13 galets > 2,1°, 17 survols (dont 10 des funitels, limite 60 m des cabines fermées), 2
     compressions où le câble décolle. Chamonix (midi4) 35 : 0 garde négative, 5 gardes 0,3-2,0 m, 24 galets, 3 survols,
@@ -211,9 +226,8 @@
     RESTE, classé : (a) dernier porteur avant l'arrivée surchargé (Signal P16 4,1°, Bouchet P15, Tortollet P9,
     Brochaux P11, Dzeleuna P14, Charlanon P6, Chavanne P8, Pra Neyron, Peindeint, Évettes, Mélèzes) : relief convexe
     jusqu'au quai, galets de la fiche (4 à 12) — donnée à reprendre (position/altitude des gares, pylônes ; Brochaux :
-    positions ESTIMÉES tous les 80 m) ; ordre des galets de fiche aval/amont à vérifier sur Chavanne ; (b) Zermatt,
-    Furggsattel P17 garde −5,9 m : le relief fin du jeu tombe de 20 m dans les 40 derniers mètres (gare à 421 m
-    relatif contre 452 m au profil relevé) — couture du pack HD à la frontière à vérifier, pas la ligne ;
+    positions ESTIMÉES tous les 80 m) ; ordre des galets de fiche aval/amont à vérifier sur Chavanne ; (b) ✅ Zermatt,
+    Furggsattel P17 garde −5,9 m : réglé (voir 12/12 jour) ;
     (c) Portes du Soleil : Grand Paradis −1,8 m (point 16), Bochasses −0,6 m à 32 m de l'arrivée ; (d) survols des
     télésièges (PdS 15, 3V 7) ; (e) Glacier des Bossons P12 et Sources P6 > 18 m.
 14. ✅ (complément) Prodains Express (Avoriaz) : 3S et non téléphérique (Leitner-Poma 2013, 7 m/s, voie 10 m, 35 places).
