@@ -802,6 +802,43 @@
     (câbles qui se coupent, -0,2 m), Préyerand / Tortollet (4,8 m), Brévent / Planpraz (6,0 m), deux paires de
     téléskis (Corne 1/2, Bellecôte/Étoiles, < 1 m) — à imposer ou corriger à la main ; écart estimé à améliorer
     (ou mesuré par le jeu) pour se passer des pylônes inutiles (Ariondaz/Granges : 26 m naturels).
+    Suite (12/12, soir) — pylône seulement là où il faut, décidé sur les câbles du jeu : `completer_station.py` ne
+    décide plus ; chaque croisement en plan (télésiège / télécabine / téléski, pas deux téléskis, ni téléphérique /
+    3S / funitel) devient un CANDIDAT (gares.json « croisements_candidats » → table CROISEMENTS_CANDIDATS ; « croisements »
+    ne porte plus que les paires imposées à la main). Au chargement, `RemonteesDomaine._croisements` calcule les deux
+    câbles SANS pylône de croisement, exactement comme `construire()` les posera (`LigneRemontee.cable_calcule` :
+    `_geometrie()`, extraite de `_construire_corps`, sur une copie des pylônes rendue ensuite) et ne pose le pylône à
+    deux étages que si l'écart (plus bas brin du dessus − plus haut du dessous, véhicules chargés) est sous 7 m
+    (ECART_CROISEMENT, ESTIMÉ) ; par tours (lignes retouchées recalculées, leurs autres croisements remesurés) ; à rang
+    égal, le câble calculé le plus haut passe dessus ; un dessous qui passe naturellement sous 12 m n'est plus relevé à
+    12 m (le dessus monte d'autant moins). Écarts calculés = ceux de l'audit (Mont de la Chambre/Sunny 1,5 m,
+    Pionniers/Plein Sud 2,7 m). Coût au chargement : lignes calculées en parallèle sur les autres cœurs (sans fils, PWA :
+    une par image) — 3 Vallées 41 calculs en 3,2 s (7,4 s sur un seul fil ; les calculs se gênent entre fils, gain ×2
+    seulement), Portes du Soleil 0,9 s, Chamonix 0,5 s (sans écran, 12 cœurs). Tignes : table à la main inchangée, même
+    chemin (audit des 67 lignes : voir plus bas).
+    Mesuré (paquets refaits avec main → branche, audit des lignes qui se croisent, --croisements) : pylônes à deux étages
+    3 Vallées 23 → 14, Portes du Soleil 4 → 3, Chamonix 3 → 2 (Ariondaz/Granges 26,3 m, Pyramides 1-2/Roc Mugnier 12 m,
+    Chenus/Loze A-B, Praz/Épicéa, Jardin Alpin 1/Bellecôte, Adret/Côtes, Verdons/Sources, Croix/Tête des Crêts,
+    Bochard/Petit Marmottons : plus de pylône, écart naturel 7,1 à 26 m) ; écart mini des pylônes posés 6,8 → 6,8 m
+    (téléski dessous) ; écart mini des croisements sans pylône 7,1 m ; de tous les croisements en ligne hors deux
+    téléskis : 3 Vallées -0,2 → 6,8 m, Portes du Soleil 7,0 → 7,0 m, Chamonix 6,0 → 7,1 m. Défauts d'audit des lignes touchées : 3 Vallées 5 → 4 (Caron P1 disparu ; Tortollet P9, déjà
+    en défaut, 2,86 → 3,00°/galet), Portes du Soleil 0 → 0, Chamonix 4 → 4 ; garde mini inchangée (2,0 / 2,2 / 2,2 m),
+    aucune négative. Restent des 3 défauts apparus : Plein Sud P4 (2,22°/galet, Plein Sud plafonné sous le Cairn,
+    écart naturel -7,4 m) et Parsa (sous Col Cornu, -2,0 m) — partager l'écart manquant moitié-moitié entre les deux
+    lignes a été essayé : 4 défauts de plus (Plein Sud abaissé de 7 m), abandonné.
+    Cas à la main (compléments `croisements.pylones` : [clé, rang du pylône dans le relevé, h_min, h_max] → gares.json
+    « hauteurs_croisement » → table HAUTEURS_CROISEMENT ; `croisements.notes` : sources) : Préyerand / Tortollet
+    4,8 → 7,8 m (P7 du Tortollet, nœud OSM à 19 m du croisement, plafonné à 11,5 m au lieu de 14,8, ESTIMÉ) ; Brévent /
+    Planpraz 6,0 → 7,6 m (P12 de Planpraz, nœud OSM à 4 m du croisement, tenu entre 18 et 18,8 m au lieu de 19,8 ; un
+    plafond seul le faisait retomber à 15 m en compression, défaut au P13) ; funitel de Péclet / Lac Blanc -0,2 → 12,7 m
+    (P4 du funitel au moins 24 m au lieu de 23,5 ; sans cette borne le jeu intercale un pylône ESTIMÉ à 85 m et l'audit
+    lit le câble à 11 m du sol au croisement alors que la garde de la même portée P4-P5 est de 16,7 m : lecture du câble
+    du funitel après pylône intercalé À VÉRIFIER). La carte ne dit jamais qui passe dessus (pas de layer utile) : rang de
+    famille. Téléskis Corne 1/2 (-0,5 m) et Bellecôte/Étoiles (0,4 m) : les voies OSM ne se coupent PAS (Corne 2 coudé,
+    gares aval à 6 m l'une de l'autre ; Bellecôte courbe, 150 m au plus près d'Étoiles) — croisement dû au tracé droit
+    gare à gare du jeu ; non corrigé (suivre le coude des voies OSM). Tignes : audit des 67 lignes identique ligne à
+    ligne (142 défauts, mêmes 2 croisements). banc_station OK : tsd6_morclan, tcd8_roc_1. Zermatt, Praz de Lys : aucun
+    candidat (paquets inchangés). Rien vu à l'écran (chargement avec écran non mesuré).
 
 **11/12 matin** : essai du PC (session Claude du PC, en Remote Control) — version 0.2.10 posée, mais Chamonix restait
 l'ANCIEN paquet : la mise à jour par le lanceur (`*-app-*.zip`) exclut les stations (`exclus_de_la_maj`), seul

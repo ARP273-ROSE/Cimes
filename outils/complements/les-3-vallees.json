@@ -204,5 +204,13 @@
   ]
  },
  "gares_decalees": {"avances_aval": {"tsd6_plan_de_l_eau": 23.0, "tcd10_bruyeres_1": 20.0}, "reculs_amont": {"3s_thorens": 12.0}},
- "gares_accrochees": [["3s_thorens", "amont"]]
+ "gares_accrochees": [["3s_thorens", "amont"]],
+ "croisements": {
+  "pylones": [["tsf4_tortollet", 6, 0, 11.5],
+   ["3s_funitel_peclet", 3, 24, 90]],
+  "notes": [
+   "tsf4_tortollet rang 6 (P7, 19 m du croisement avec le téléphérique de Préyerand, nœud pylône OSM 9882950653 à 19 m) : plafonné pour passer 7 m sous son câble (ESTIMÉ, aucune hauteur publiée).",
+   "3s_funitel_peclet rang 3 (P4, nœud OSM ref 4 à 108 m du croisement avec le TSD du Lac Blanc) : au moins 24 m (23,5 m calculés, ESTIMÉ). Le funitel passe dessus (rang de famille ; la carte ne dit pas qui passe dessus). Sans cette borne, le jeu intercale un pylône ESTIMÉ à 85 m et l'audit lit le câble à 11 m du sol au croisement (-0,2 m d'écart) alors que la garde de la même portée P4-P5 est de 16,7 m : lecture du câble à vérifier ; avec elle, 13,4 m d'écart."
+  ]
+ }
 }

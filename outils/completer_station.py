@@ -6,7 +6,8 @@ cabines, édifices.
 
 Ajoute aux lignes de RELEVE/moteur/trains.json (outils/releve_trains.py) les champs « rame » et « catenaire » de leur
 clé, marque « batiment »: false les arrêts de ses « gares_modelisees » (noms d'arrêts dessinés en édifice), et écrit RELEVE/moteur/edifices.json et RELEVE/moteur/livrees.json (clé « cabines »). Le moteur contrôle chaque champ à la lecture ; ici, seulement la forme.
-Déduit aussi, d'après le relevé, les croisements de lignes à câble (pylône à deux étages : `croisements`) ; une station
+Déduit aussi, d'après le relevé, les croisements de lignes à câble (pylône à deux étages : `croisements_candidats`,
+mesurés par le moteur au chargement ; `croisements`, imposés à la main) ; une station
 sans compléments les reçoit avec un fichier de compléments vide (`{}`).
 """
 import json
@@ -343,13 +344,22 @@ def completer(releve: Path, complements: dict) -> dict:
                 raise SystemExit(f"couloirs_cable : {c!r} n'est pas [clé, aval?, longueur 5-200, pente ±2, profondeur 0-30]")
         gares["couloirs_cable"] = couloirs
         bilan["couloirs_cable"] = len(couloirs)
-    # croisements en plan de deux lignes (pylône à deux étages, table CROISEMENTS du moteur) : déduits des hauteurs
-    # naturelles des câbles là où leur écart est sous la garde, ou imposés / interdits à la main :
-    # {"imposer": [[clé du dessus, clé du dessous], …], "interdire": [[clé, clé], …]}
-    crois, detail = croisements(releve, complements.get("croisements"))
+    # croisements en plan de deux lignes (pylône à deux étages) : candidats (table CROISEMENTS_CANDIDATS du moteur,
+    # qui ne pose le pylône que si l'écart de ses câbles, calculés sans lui, est sous la garde), ou imposés (table
+    # CROISEMENTS) / interdits à la main : {"imposer": [[clé du dessus, clé du dessous], …], "interdire": [[clé, clé], …]} ;
+    # « pylones » : [[clé, rang du pylône dans le relevé, h_min, h_max], …] — hauteur (sol → câble) bornée du pylône voisin
+    # d'un croisement où aucun pylône à deux étages ne se pose (portée d'un téléphérique, d'un funitel), table
+    # HAUTEURS_CROISEMENT du moteur
+    crois, candidats, detail, hauteurs = croisements(releve, complements.get("croisements"))
+    if hauteurs:
+        gares["hauteurs_croisement"] = hauteurs
+        bilan["hauteurs_croisement"] = len(hauteurs)
     if crois:
         gares["croisements"] = crois
         bilan["croisements"] = len(crois)
+    if candidats:
+        gares["croisements_candidats"] = candidats
+        bilan["croisements_candidats"] = len(candidats)
     bilan["croisements_en_plan"] = len(detail)
     if gares:
         sortie_a.write_text(json.dumps(gares, ensure_ascii=False), encoding="utf-8")
@@ -371,18 +381,17 @@ def completer(releve: Path, complements: dict) -> dict:
     return bilan
 
 
-# Croisements (pylône à deux étages, RemonteesDomaine._croisements). GARDE_CROISEMENT : écart vertical minimal entre
-# le câble du dessus et celui du dessous au point de croisement (ESTIMÉ : véhicule du dessus 3,6 à 4,4 m sous son câble,
-# VehiculeRemontee.hauteur_cable_gare, plus 2,5 à 3,5 m de garde au-dessus du câble et des pinces du dessous ; c'est
-# l'écart que tient le pylône à deux étages, RemonteesDomaine.ECART_CROISEMENT).
+# Croisements (pylône à deux étages, RemonteesDomaine._croisements). Écart vertical minimal entre le câble du dessus et
+# celui du dessous au point de croisement : RemonteesDomaine.ECART_CROISEMENT, 7 m (ESTIMÉ : véhicule du dessus 3,6 à
+# 4,4 m sous son câble, VehiculeRemontee.hauteur_cable_gare, plus 2,5 à 3,5 m de garde au-dessus du câble et des pinces
+# du dessous).
 # Hauteur naturelle des câbles (cable_naturel) : pylônes du relevé à la hauteur la plus faible qui garde le véhicule au-
 # dessus du relief (estimer_hauteurs, réglages ESTIMÉS par famille ci-dessous). Comparée aux câbles du jeu au point de
 # croisement (banc_audit_pylones --croisements, 34 croisements des cinq stations importées, 12/12/2026), elle se trompe
-# de -24 à +8 m par ligne (p10 -7,6 m, p90 +3,9 m) : elle ne dit pas, à elle seule, si l'écart naturel suffit. On ne
-# s'en dispense donc que si elle donne un écart d'au moins GARDE_CROISEMENT + INCERTITUDE_CABLE (ESTIMÉ, l'erreur
-# d'une ligne entre p10 et p90).
-GARDE_CROISEMENT = 7.0
-INCERTITUDE_CABLE = 8.0
+# de -24 à +8 m par ligne (p10 -7,6 m, p90 +3,9 m) : elle ne dit pas si l'écart naturel suffit. Chaque croisement en
+# plan est donc un CANDIDAT : le moteur calcule au chargement les deux câbles sans pylône de croisement, comme il les
+# construira, et ne pose le pylône à deux étages que si leur écart est sous la garde. Elle ne sert ici qu'à départager
+# deux lignes de même rang (le moteur les départage ensuite sur ses propres câbles).
 # famille → (garde du câble au-dessus du relief m, hauteur minimale d'un pylône m, câble en gare m), ESTIMÉS
 REGLAGES_CABLE = {"teleski": (9.5, 6.0, 4.2), "telesiege_fixe": (9.5, 5.0, 4.0), "telesiege_debrayable": (9.5, 6.0, 4.0),
                   "telecabine": (9.5, 7.0, 4.0)}
@@ -422,11 +431,12 @@ def cable_naturel(lg: dict, d: float, connues: dict = None) -> float:
 
 
 def croisements(releve: Path, manuels) -> tuple:
-    """Paires [dessus, dessous] des lignes à câble du relevé qui se croisent en plan entre leurs gares (à 20 m au moins
-    de chacune, comme RemonteesDomaine._croisements), toutes deux de RANG_CROISEMENT et pas deux téléskis, sauf si
-    leurs câbles, à leur hauteur naturelle estimée (cable_naturel), sont à GARDE_CROISEMENT + INCERTITUDE_CABLE m au
-    moins l'un de l'autre ; dessus : RANG_CROISEMENT, puis le câble naturellement le plus haut. `manuels` : {"imposer": [[dessus, dessous]…], "interdire":
-    [[a, b]…]} l'emporte. Rend (paires, détail de chaque croisement en plan : [a, b, d_a, d_b, écart estimé, angle])."""
+    """Croisements des lignes à câble du relevé qui se croisent en plan entre leurs gares (à 20 m au moins de chacune,
+    comme RemonteesDomaine._croisements). Candidats [dessus, dessous] : toutes deux de RANG_CROISEMENT et pas deux
+    téléskis ; dessus : RANG_CROISEMENT, puis le câble naturellement le plus haut (cable_naturel, ESTIMÉ). `manuels` :
+    {"imposer": [[dessus, dessous]…], "interdire": [[a, b]…]} l'emporte ; "pylones": [[clé, rang, h_min, h_max]…] est
+    contrôlé. Rend (paires imposées, candidats, détail de chaque croisement en plan : [a, b, d_a, d_b, écart estimé,
+    angle], hauteurs bornées)."""
     import math
 
     lignes = {}
@@ -443,14 +453,24 @@ def croisements(releve: Path, manuels) -> tuple:
         for c in manuels.get(sorte, []):
             if not (isinstance(c, list) and len(c) == 2 and c[0] != c[1] and all(x in lignes for x in c)):
                 raise SystemExit(f"croisements.{sorte} : {c!r} n'est pas [clé, clé] de deux lignes à câble du relevé")
-    if set(manuels) - {"imposer", "interdire"}:
-        raise SystemExit(f"croisements : « {sorted(set(manuels) - {'imposer', 'interdire'})} » ni imposer ni interdire")
+    # (« notes » : texte libre, la source ou l'estimation de chaque entrée)
+    if set(manuels) - {"imposer", "interdire", "pylones", "notes"}:
+        raise SystemExit(f"croisements : « {sorted(set(manuels) - {'imposer', 'interdire', 'pylones', 'notes'})} » ni "
+                         "imposer, ni interdire, ni pylones, ni notes")
+    hauteurs = []
+    for h in manuels.get("pylones", []):
+        if not (isinstance(h, list) and len(h) == 4 and h[0] in lignes and isinstance(h[1], int)
+                and 0 <= h[1] < len(lignes[h[0]].get("pylones", []))
+                and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in h[2:])
+                and 0.0 <= h[2] < h[3] <= 120.0):
+            raise SystemExit(f"croisements.pylones : {h!r} n'est pas [clé, rang d'un pylône du relevé, h_min, h_max]")
+        hauteurs.append([h[0], h[1], float(h[2]), float(h[3])])
     interdits = {frozenset(c) for c in manuels.get("interdire", [])}
     imposes = {frozenset(c): list(c) for c in manuels.get("imposer", [])}
     if interdits & set(imposes):
         raise SystemExit("croisements : une paire à la fois imposée et interdite")
     if not lignes:
-        return [], []
+        return [], [], [], hauteurs
     # hauteurs connues des pylônes (registre, compléments) : {clé: {rang: m}}
     connues: dict = {}
     for f in sorted(releve.glob("geometrie_*.json")):
@@ -469,7 +489,7 @@ def croisements(releve: Path, manuels) -> tuple:
     def plan(p):
         return (p[1] - lon0) * m_lon, (p[0] - lat0) * M_PAR_DEGRE_LAT
 
-    paires, detail = [], []
+    paires, candidats, detail = [], [], []
     cles = sorted(lignes)
     for i, a in enumerate(cles):
         for b in cles[i + 1:]:
@@ -497,13 +517,12 @@ def croisements(releve: Path, manuels) -> tuple:
             cle = frozenset((a, b))
             if cle in imposes:
                 paires.append(imposes.pop(cle))
-            elif cle not in interdits and max(ra, rb) in (1, 2, 3) \
-                    and ecart < GARDE_CROISEMENT + INCERTITUDE_CABLE:
-                paires.append([dessus, dessous])
+            elif cle not in interdits and max(ra, rb) in (1, 2, 3):
+                candidats.append([dessus, dessous])
     # (imposé sans croisement en plan entre les gares : le moteur le dirait « pas de croisement en ligne » et l'ignorerait)
     if imposes:
         raise SystemExit(f"croisements.imposer : ces lignes ne se croisent pas entre leurs gares : {list(imposes.values())}")
-    return paires, detail
+    return paires, candidats, detail, hauteurs
 
 
 GARDE_CABLE = 20.0      # m sous le câble porteur, au plus près du relief (ESTIMÉ)

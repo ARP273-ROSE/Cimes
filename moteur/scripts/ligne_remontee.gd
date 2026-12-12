@@ -171,7 +171,7 @@ func construire() -> void:
 	for jm in voisines():
 		jm._synchro = false
 		jm._trav = {}
-	H_CABLE_GARE = VehiculeRemontee.hauteur_cable_gare(famille)
+	_reglages_trace()
 	# vitesse d'embarquement : 1 m/s aux sièges, 0,25 m/s aux cabines (on y
 	# entre à pied) — les véhicules se resserrent d'autant dans la partie
 	# lente : au moins deux dans le demi-tour, d'autres dans les lanceurs
@@ -182,9 +182,6 @@ func construire() -> void:
 		# leur longueur et se rentraient dedans en gare (retour d'utilisateur,
 		# 27/10/2026)
 		v_embarquement = V_EMBARQUEMENT_3S
-	l_gare = l_gare_pour(famille)
-	if jumelee != null and role == "bas" and not continu:
-		l_gare += ALLONGE_BAS            # double embarquement, puis le lanceur plus loin
 	if fixe():
 		v_embarquement = vitesse
 	contenu_prepare = false
@@ -355,7 +352,44 @@ func _fil_fini() -> void:
 	fil_pire_fin_ms = maxf(fil_pire_fin_ms, (Time.get_ticks_usec() - t1) / 1000.0)
 
 
-func _construire_corps() -> void:
+## Câble en gare et longueur des gares : ce dont dépend le tracé du câble (construire, cable_calcule).
+func _reglages_trace() -> void:
+	H_CABLE_GARE = VehiculeRemontee.hauteur_cable_gare(famille)
+	l_gare = l_gare_pour(famille)
+	if jumelee != null and role == "bas" and not continu:
+		l_gare += ALLONGE_BAS            # double embarquement, puis le lanceur plus loin
+
+
+## Câble de la ligne tel que construire() le posera (têtes, nez, retouches d'angle et de garde, pylônes intercalés),
+## calculé sans rien garder : altitude des deux brins (repère de la ligne, véhicules chargés comme pour la géométrie) à
+## chaque abscisse de `ds`, rangée dans `cable_mesure` : [[montée, descente], …]. Pour RemonteesDomaine._croisements,
+## au chargement, avant toute construction : pylônes (galets composés, pylônes intercalés) et compteur d'ajouts rendus
+## tels quels, d'un trait (sans pause). Ne touche qu'à la ligne : se lance sur un autre fil (comme _construire_fil).
+## Les lignes à construction propre (téléphérique, 3S, Funival) n'y passent pas.
+var cable_mesure: Array = []
+
+
+func cable_calcule(ds: Array) -> void:
+	var sauve_py: Array = pylones.duplicate(true)
+	var sauve_ajouts: int = _pylones_ajoutes_garde
+	var sauve_prog: bool = progressif
+	progressif = false
+	_reglages_trace()
+	await _geometrie()
+	var out: Array = []
+	for d in ds:
+		out.append([_y_chainette(float(d), true), _y_chainette(float(d), false)])
+	pylones = sauve_py
+	_pylones_ajoutes_garde = sauve_ajouts
+	progressif = sauve_prog
+	_tetes = []
+	_h_nez = [0.0, 0.0]
+	_nez_par_pylone = [false, false]
+	cable_mesure = out
+
+
+## Tracé du câble : têtes, nez, retouches d'angle et de garde.
+func _geometrie() -> void:
 	# (boucle : un pylône ESTIMÉ intercalé une fois la ligne réglée fait reprendre le réglage — hauteurs calculées
 	# seulement, _intercaler_pour_garde(true) ; une seule passe sinon)
 	while true:
@@ -389,6 +423,10 @@ func _construire_corps() -> void:
 		pylones = avant_nez
 		_h_nez = [0.0, 0.0]
 		_nez_par_pylone = [false, false]
+
+
+func _construire_corps() -> void:
+	await _geometrie()
 	if teleski() or tricable():
 		await _construire_boucle(true)       # (magasin, départ, quais du 3S se posent dessus)
 	await _gare(true)
