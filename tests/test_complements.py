@@ -108,3 +108,8 @@ def test_ligne_coupee_aux_gares_intermediaires_et_arrets(tmp_path):
     for mauvais in ({"troncons": [["tcd_essai_1", "tcd_essai_2", "vite"]]}, {"decoupes": {"tcd_absent": [list(gare)]}}):
         with pytest.raises(SystemExit):
             completer_station.completer(r, mauvais)
+    # gare d'angle (Grand Paradis) : « angles » à part, pas d'« arrets »
+    bilan = completer_station.completer(r, {"troncons": [["tcd_essai_1", "tcd_essai_2", "angle"]]})
+    g = json.loads((r / "moteur" / "gares.json").read_text(encoding="utf-8"))
+    assert bilan["angles"] == 1 and "arrets" not in g and g["angles"] == [["tcd_essai_1", "tcd_essai_2"]]
+    assert g["jumelages"] == [["tcd_essai_1", "tcd_essai_2", "continu"]]

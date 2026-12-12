@@ -206,6 +206,30 @@
 16. Grand Paradis (TSD, côté suisse des Portes du Soleil) : virage peu avant l'arrivée (relevé tout droit à tort) —
     gare d'angle comme l'intermédiaire de Bollin–Fresse, sans demi-tour ni débarquement : débrayage, passage à
     ~2 m/s dans l'arrondi, rembrayage.
+    ✅ (12/12, branche agent/angle) Position tirée du relevé Overpass déjà enregistré (pas de téléchargement) : la voie
+    OSM 24900087 tourne d'environ 35° au nœud aerialway=station 270540999 (46.1661878, 6.8464494), à 178 m de l'axe
+    droit, 416 m avant la gare amont. Compléments PdS : `decoupes` (tsd6_grand_paradis_1/2 : 1045 et 416 m, profil
+    relu sur le relief, pylônes reportés — exacts, ils sont alignés sur leur tronçon) + `troncons` [bas, haut, "angle"]
+    (nouveau) → gares.json « angles » (à part : un jeu plus ancien y voit une intermédiaire continue) → porte :
+    JUMELAGES [bas, haut, "continu", "angle"] → `angle_amont`/`angle_aval`. Moteur : jumelage continu existant (tous
+    les sièges traversent, arrondi de pneus de Bollin–Fresse) ; à la gare d'angle, vitesse basse V_ANGLE = 2 m/s
+    (ESTIMÉ) au lieu de 1 m/s (`v_min_zone` dans vitesse_en et _temps_boucle), ni portillons, ni montée, ni descente ;
+    carénage Garaventa continu (fût prolongé d'une poulie à l'autre par `_toit_continu`, sans dôme — forme ESTIMÉE).
+    Corrigé au passage (toutes les intermédiaires) : le cap du siège qui traverse prenait, à 1,5 m de la sortie, un
+    point de l'autre brin du même tronçon → le siège pivotait (pointe à 0,85 m/image puis 1,04 m au relais) ;
+    corde désormais bornée à la traversée (`_corde_jumele`).
+    Bancs (paquet build/angle01, relevé copié, rien écrit dans target/releves) : banc_station
+    `--lignes=tsd6_grand_paradis_1` OK — pris, relais au tronçon 2 à 300 s, saut max 0,15 m, déposé en haut (+632 m) ;
+    dans la gare d'angle 20,3 s, vitesse du skieur 4,3 → 1,87-2,0 m/s dans l'arrondi → 4,8 m/s. Trajet 394 s au banc
+    contre 382 s avec la ligne droite (essai27, même banc) ; réel ~320 s (OSM aerialway:duration 5,34 min) : écart
+    déjà là avant. banc_audit_pylones : ligne droite 3 défauts (garde −1,8 m à d=337, garde 1,9 m, survol 28 m) →
+    2 tronçons 2 défauts (gardes 1,9 et 2,0 m vers d=320-342, portée P2-P3 du 1er tronçon, loin de l'angle) ; plus de
+    garde négative. Non-régression : Bollin (Tignes, mode mixé) banc_station OK (167 s, déposé en haut de Bollin) ;
+    Saulire Express (jardin01) OK, relais à 370 s, saut max 0,13 m (0,7 m noté le 11/12 sur un autre paquet : pas
+    comparé au même banc, gain non affirmé). 149 tests verts.
+    NON VU À L'ÉCRAN (bâtiment, arrondi, sièges dans l'angle). Le module C++ garde 1 m/s dans sa vitesse de repli
+    (utilisée seulement avant la table de parcours). RESTE : photos de la gare d'angle réelle (forme du bâtiment) ;
+    vitesse dans l'angle à sourcer.
 19. Zone HD unique (idée de l'utilisateur, 11/12) : Praz de Lys–Sommand, Portes du Soleil et Chamonix sont
     voisins (Portes du Soleil et Chamonix à 3 km l'un de l'autre). Union des trois grilles : 46,1 × 64,7 km =
     2 981 km², contre 1 744 km² pour la somme des trois (1,7×) ; packs actuels 0,15 + 1,5 + 2,3 Go → ~6,5 Go estimé

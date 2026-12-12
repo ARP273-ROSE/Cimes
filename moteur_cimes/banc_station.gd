@@ -30,6 +30,9 @@ var _descendre: bool = false
 var _lg_bord: LigneRemontee = null
 var _saut: float = 0.0
 var _p_prec: Vector3 = Vector3.ZERO
+## Gare d'angle (Grand Paradis) : vitesse du skieur à bord (m/s, d'une image à l'autre) dans la zone de la gare d'angle —
+## [plus basse, plus haute, temps passé (s), nombre d'images].
+var _angle: Array = []
 
 
 ## Ce qu'on sait de la ligne attendue au moment d'un échec : prête ou non, lancée ou non, laquelle se construit, à
@@ -97,6 +100,7 @@ func _suivante() -> void:
 	_repris = false
 	_relaye = false
 	_saut = 0.0
+	_angle = []
 	_arrets_vus = {}
 	_lg_bord = null
 	if _a_faire.is_empty():
@@ -190,6 +194,20 @@ func _tick() -> void:
 					print("       saut de %.1f m à %.1f s sur %s, véhicule %d, zone %s, de %s à %s" % [dj, _t, ab.name, rm.a_bord[1],
 						str(ab.zone(ab._vehicules[rm.a_bord[1]][1])), _p_prec.snappedf(0.1), sk.global_position.snappedf(0.1)])
 				_saut = maxf(_saut, dj)
+				var ab2: LigneRemontee = rm.a_bord[0]
+				if ab2.angle_inter(ab2.zone_vehicule(rm.a_bord[1])):
+					if _angle.is_empty():
+						_angle = [INF, 0.0, 0.0, 0]
+					if _angle[3] % 30 == 0:
+						print("       gare d'angle : %.2f m/s à %.1f s, %s, zone %s" % [dj * 60.0, _t, ab2.name,
+							str(ab2.zone(ab2._vehicules[rm.a_bord[1]][1]))])
+					if dj * 60.0 > 8.0:
+						print("       pointe dans la gare d'angle : %.2f m en une image, %.1f s, %s véhicule %d, zone %s" % [dj, _t,
+							ab2.name, rm.a_bord[1], str(ab2.zone(ab2._vehicules[rm.a_bord[1]][1]))])
+					_angle[0] = minf(_angle[0], dj * 60.0)
+					_angle[1] = maxf(_angle[1], dj * 60.0)
+					_angle[2] += 1.0 / 60.0
+					_angle[3] += 1
 			_p_prec = sk.global_position
 			if rm.a_bord.is_empty() and _arret_inter(rm):
 				pass               # (gare intermédiaire à arrêt réel : debout, immobile, il reste dans la cabine)
@@ -200,6 +218,10 @@ func _tick() -> void:
 						"plus grand déplacement d'une image à l'autre : %.2f m" % _saut)
 				elif _lg.continu and _lg.lien(false) != null:
 					dest = _lg.chaine()[-1]
+					if _lg.angle_amont:
+						_verif("%s : gare d'angle passée sans arrêt" % _lg.name, not _angle.is_empty() and _angle[0] > 1.0,
+							"vitesse du skieur dans la gare d'angle : %.2f à %.2f m/s, %.1f s" % [_angle[0], _angle[1], _angle[2]]
+							if not _angle.is_empty() else "jamais vu dans la gare d'angle")
 					_verif("%s : resté à bord à la gare intermédiaire, sans saut" % _lg.name, _relaye and _saut < 1.0,
 						"plus grand déplacement d'une image à l'autre : %.2f m" % _saut)
 				var L: float = dest.longueur_h()
