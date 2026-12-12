@@ -725,6 +725,8 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		# (rien ne dit où s'arrête la neige d'une station déduite : elle est enneigée de bas en haut)
 		"ENNEIGEMENT": {"bas": h_base - 200.0, "haut": h_base - 100.0},
 		"RELIEF_LOINTAIN": {"n": n, "x_ouest": xo, "z_nord": zn, "pas": pas_l, "h_echelle": h_ech_l},
+		# (gares sur un versant : quai au relief d'origine au nez, terrassement borné — Relief.TERRASSE_MAX)
+		"TERRASSEMENT_GARES": {"quai_au_releve": true},
 	}
 	for cle_c in cables:
 		cables[cle_c].erase("alt_cables")         # (posées sur les pylônes, pas un réglage)

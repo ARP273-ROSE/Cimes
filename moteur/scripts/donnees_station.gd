@@ -36,6 +36,8 @@ const SCHEMAS: Dictionary = {
 	"COULOIRS_CABLE": ["l", ["t", "s", "b", "f", "f", "f"]],
 	"ARASEMENTS": ["l", ["t", "s", "f", "f", "f", "f"]],
 	"PLAFONDS_25": ["l", ["t", "s", "f", "f", "f", "f"]],
+	# terrassement des gares sur un versant (Relief._creuser_gare) : quai au relief d'origine au nez
+	"TERRASSEMENT_GARES": ["rf", {"quai_au_releve": "b"}],
 	# lieu : origine du repère du jeu (latitude, longitude), point et altitude du bulletin météo
 	"RELIEF": ["r", {"nx": "i", "nz": "i", "x_ouest": "f", "x_est": "f", "z_nord": "f", "z_sud": "f", "h_base": "f", "h_echelle": "f"}],
 	# altitudes (m) entre lesquelles la neige s'installe en hiver ; sans la table : 1 750 à 1 950 m
