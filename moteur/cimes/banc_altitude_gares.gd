@@ -9,7 +9,10 @@
 ## « ! » : écart jeu − rel_nez de plus de --seuil m (5 par défaut).
 ## --coupe : en plus, par gare, le sol des lignes (après terrassements) puis le relief à 25 m d'origine, tous les 6 m sur
 ##   l'axe de −36 m (côté ligne) à +36 m (derrière la gare) : « COUPE clé bout sol … | g25 … ».
-##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_altitude_gares.gd -- --mode=normal --station=X.cimes [--lignes=a,b] [--seuil=5] [--coupe]
+## --liste-deblais (option du relief, comme --liste-plain-pied) : par gare creusée, « DEBLAI clé bout nez0 … emprise … à …
+##   vise … sol … par … » — relief au nez et sous l'emprise avant tout déblai, niveau visé (commun aux gares au même
+##   point), sol au nez après les déblais et gare dont le déblai l'atteint le plus bas (elle-même ou une voisine liée).
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_altitude_gares.gd -- --mode=normal --station=X.cimes [--lignes=a,b] [--seuil=5] [--coupe] [--liste-deblais] [--liste-plain-pied]
 extends SceneTree
 
 var _main: Node = null
