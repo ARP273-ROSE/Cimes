@@ -68,7 +68,7 @@ def test_genre_publie_remplace_celui_de_la_carte(tmp_path):
 def test_ligne_coupee_aux_gares_intermediaires_et_arrets(tmp_path):
     """Une ligne de la carte à gares en ligne (Jardin Alpin) : coupée en tronçons droits d'une gare à l'autre, profil
     relu sur le relief, pylônes reportés ; arrêt réel déclaré à part dans gares.json ; rejouable."""
-    import numpy as np
+    np = pytest.importorskip("numpy")       # (la fabrication en ligne n'a pas numpy : test sauté là-bas)
     from releve_station import Repere
     r = tmp_path / "releve"
     (r / "moteur").mkdir(parents=True)
