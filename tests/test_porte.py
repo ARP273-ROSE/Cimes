@@ -198,7 +198,7 @@ def test_anneau_lointain_a_deux_mailles(demo, tmp_path):
     """Relevé lointain « net » avec un relevé fin (outils/relief_lointain.py --net --fin) : la porte déduit un anneau
     fin près du relief détaillé et une couronne grossière au-delà, posée sur ses nœuds ; sans le relevé fin, l'anneau
     net reste seul (comportement inchangé)."""
-    import numpy as np
+    np = pytest.importorskip("numpy")
     dossier = tmp_path / "moteur"
     dossier.mkdir()
 
