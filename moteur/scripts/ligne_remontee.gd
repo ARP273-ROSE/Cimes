@@ -356,24 +356,38 @@ func _fil_fini() -> void:
 
 
 func _construire_corps() -> void:
-	await _calculer_tetes()
-	_preparer_nez()
-	# (les nez des gares bougent les premières et dernières portées : le pylône de compression qui les suit était
-	# creux au calcul des têtes et saillant une fois les nez posés — P2 du TCD de la Daille, +1°)
-	_compressions_appuyees()
-	_imposer_tetes()
-	if balanciers_estimes and not pulsee():
-		await _optimiser_estimee()
-		_composer_estimee()
-	await _equilibrer_galets()
-	_galets_du_bon_cote()
-	if balanciers_estimes and not pulsee() and _hauteurs_calculees():
-		# (les retouches d'angle déplacent les têtes de quelques mètres : la garde sous les skis repasse en dernier)
-		_garde_au_sol(true)
-		_composer_estimee()
-	elif balanciers_estimes and not pulsee():
-		_composer_estimee()
-	_galets_nez_tsf()
+	# (boucle : un pylône ESTIMÉ intercalé une fois la ligne réglée fait reprendre le réglage — hauteurs calculées
+	# seulement, _intercaler_pour_garde(true) ; une seule passe sinon)
+	while true:
+		await _calculer_tetes()
+		var avant_nez: Array = pylones.duplicate(true) if _hauteurs_calculees() else []
+		_preparer_nez()
+		# (les nez des gares bougent les premières et dernières portées : le pylône de compression qui les suit était
+		# creux au calcul des têtes et saillant une fois les nez posés — P2 du TCD de la Daille, +1°)
+		_compressions_appuyees()
+		_imposer_tetes()
+		if balanciers_estimes and not pulsee():
+			await _optimiser_estimee()
+			_composer_estimee()
+		await _equilibrer_galets()
+		_galets_du_bon_cote()
+		if balanciers_estimes and not pulsee() and _hauteurs_calculees():
+			# (les retouches d'angle déplacent les têtes de quelques mètres : la garde sous les skis repasse en dernier)
+			_garde_fine = true
+			_garde_au_sol(true)
+			_compressions_finales()
+			_garde_fine = false
+			_composer_estimee()
+		elif balanciers_estimes and not pulsee():
+			_composer_estimee()
+		_galets_nez_tsf()
+		if avant_nez.is_empty() or not balanciers_estimes or pulsee() or _pylones_ajoutes_garde >= 3 \
+				or not _intercaler_pour_garde(true, avant_nez):
+			break
+		_pylones_ajoutes_garde += 1
+		pylones = avant_nez
+		_h_nez = [0.0, 0.0]
+		_nez_par_pylone = [false, false]
 	if teleski() or tricable():
 		await _construire_boucle(true)       # (magasin, départ, quais du 3S se posent dessus)
 	await _gare(true)

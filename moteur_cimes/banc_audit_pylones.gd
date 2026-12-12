@@ -125,8 +125,14 @@ func _auditer(lg: Node) -> void:
 		elif not ouvert and survol > survol_max:
 			notes.append("! survol %.0f m" % survol)
 		_defauts += notes.size()
-		print("  P%-2d d=%6.0f h=%5.1f %-9s dev %+5.2f°/%+5.2f° (%.2f°/galet)  portée suiv. garde %5.1f survol %5.1f  %s" % [
-			i + 1, d, h, nature, dm, dd, par_galet, garde, survol, " ".join(notes)])
+		# (--origine : h = hauteur calculée par le moteur, g = galets composés d'après l'angle, n = pylône de nez posé
+		# ou converti par le moteur, + = pylône intercalé ; sans lettre : hauteur et galets des données)
+		var origine: String = ""
+		if "--origine" in OS.get_cmdline_user_args():
+			origine = " [%s%s%s%s]" % ["h" if bool(py[i].get("h_calcul", false)) else "", "g" if bool(py[i].get("compo_estimee", false)) else "",
+				"n" if bool(py[i].get("galets_nez", false)) else "", "+" if bool(py[i].get("reconstitue", false)) else ""]
+		print("  P%-2d d=%6.0f h=%5.1f %-9s dev %+5.2f°/%+5.2f° (%.2f°/galet)  portée suiv. garde %5.1f survol %5.1f  %s%s" % [
+			i + 1, d, h, nature, dm, dd, par_galet, garde, survol, " ".join(notes), origine])
 
 
 func _tick() -> void:
