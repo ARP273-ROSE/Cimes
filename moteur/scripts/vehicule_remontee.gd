@@ -173,8 +173,10 @@ func constructeur() -> String:
 const VARIANTES: int = 8
 static var _numeros: Dictionary = {}      # type → numéros des variantes
 static var _modeles: Dictionary = {}      # type|numéro → [Node3D hors arbre, références, valeurs]
+## (_caisse_tph : sans elle, la caisse ronde d'un véhicule copié d'un modèle ne tournait pas — seule la première ligne
+## bâtie d'une même livrée tournait, pas le second tronçon)
 const REFS: Array = ["_machoire", "_gc", "_bulle", "_susp", "_pince", "_corde", "_perche_tige", "_bras", "_assiette",
-	"_ressort_tkd", "_bas_tkd", "_attache_tkd"]
+	"_ressort_tkd", "_bas_tkd", "_attache_tkd", "_caisse_tph"]
 const LISTES: Array = ["_ressorts", "_galets_roul", "_skis_ranges", "_coulisses", "_demi_chariots", "_paires_tph"]
 const VALEURS: Array = ["ecart_tkd", "places", "cabine", "pivot", "masse", "longueur_pendule", "_gc_releve", "_ressort_l0", "_etat_anim"]
 

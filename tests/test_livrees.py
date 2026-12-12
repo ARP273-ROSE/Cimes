@@ -53,3 +53,6 @@ def test_moteur_controle_les_livrees(tmp_path):
     assert (lu["ronde"]["teinte"], lu["ronde"]["caisse"], lu["ronde"]["lisere"], lu["ronde"]["toit"]) == ("#d9dbde#2b2d31/ronde", "d9dbde", "2b2d31", "")
     assert (lu["trois"]["caisse"], lu["trois"]["lisere"], lu["trois"]["toit"], lu["trois"]["vitre"]) == ("cc1a1f", "ededf0", "404247", "")
     assert (lu["une"]["caisse"], lu["une"]["lisere"], lu["une"]["toit"]) == ("101112", "", "")
+    # caisse ronde : le véhicule fabriqué et sa copie tirée du modèle (second tronçon d'une même livrée) tournent tous deux
+    rondes = [l for l in fait.stdout.splitlines() if l.startswith("CIMES_ESSAI_RONDE ")]
+    assert rondes and json.loads(rondes[-1][len("CIMES_ESSAI_RONDE "):]) == [1.0, 1.0], fait.stdout[-2000:]
