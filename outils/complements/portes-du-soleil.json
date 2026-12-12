@@ -37,7 +37,7 @@
   "tph125_champery_croix_de_culet": "#cc1a1f#ededf0#9ea3a8",
   "t3s_prodains_express_3s": "#1a2957#404247#1a2957"
  },
- "sources": "Champéry – Croix de Culet : cabine rouge (photo Wikimedia Commons). Prodains : cabine bleu nuit (vignette d'une vidéo publique). Prodains Express (Avoriaz) : tricâble 3S, pas un téléphérique — fiche de remontees-mecaniques.net (reportage 5845, lue le 11/12/2026) : groupement Leitner-Poma, 2013, 7 m/s, 1571 m développés, 2 pylônes, voie 10 m, cabines de 35 places. Grand Paradis : la voie OpenStreetMap 24900087 tourne d'environ 35° au nœud aerialway=station 270540999 (46.1661878, 6.8464494), à 416 m de la gare amont : gare d'angle, coupée là (lu dans le relevé Overpass déjà enregistré).",
+ "sources": "Champéry – Croix de Culet : cabine rouge (photo Wikimedia Commons). Prodains : cabine bleu nuit (vignette d'une vidéo publique). Prodains Express (Avoriaz) : tricâble 3S, pas un téléphérique — fiche de remontees-mecaniques.net (reportage 5845, lue le 11/12/2026) : groupement Leitner-Poma, 2013, 7 m/s, 1571 m développés, 2 pylônes, voie 10 m, cabines de 35 places. Grand Paradis : la voie OpenStreetMap 24900087 tourne d'environ 35° au nœud aerialway=station 270540999 (46.1661878, 6.8464494), à 416 m de la gare amont : gare d'angle, coupée là (lu dans le relevé Overpass déjà enregistré). Planachaux (aval) et Bochasses (aval, amont) : le point de la carte est dans le bâtiment de la gare (photo aérienne du pack haute définition : toit de Planachaux d'environ 15 m côté ligne à 8 m au-delà du point, Bochasses aval de 17 m côté ligne à 12 m au-delà, Bochasses amont de 9 m côté ligne à 22 m au-delà) ; le moteur y met le nez et prolongeait la gare au-delà, sur le versant, où déblai et mise de plain-pied l'abaissaient de 6 à 10 m sous le relevé : nez avancés de 15 et 16 m, reculé de 9 m (ESTIMÉ sur la photo, à 4 m près).",
  "lignes": {
   "t3s_prodains_express_3s": {
    "famille": "trois_s",
@@ -62,5 +62,6 @@
    "tsd6_grand_paradis_2",
    "angle"
   ]
- ]
+ ],
+ "gares_decalees": {"avances_aval": {"tsd6_planachaux": 15.0, "tsd6_bochasses": 16.0}, "reculs_amont": {"tsd6_bochasses": 9.0}}
 }
