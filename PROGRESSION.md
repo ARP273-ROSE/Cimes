@@ -207,6 +207,41 @@
     RESTE : forme du pylône (plus large) d'après photos de profil — `fut_pylone` [tête, fruit] existe déjà dans
     les compléments, à régler quand on aura les cotes (forum RM.net refuse l'accès automatique).
 13. Hauteurs des remontées sur TOUS les domaines sauf Tignes (point 2, en cours).
+    (12/12, branche agent/nez) DÉFAUTS DE PYLÔNES PRÈS DES GARES relevées au niveau du relevé — lignes aux hauteurs
+    calculées seulement ; un pylône dont la hauteur vient d'une fiche est relevé comme avant, ses galets ne changent
+    pas. Fait (moteur, `ligne_remontee_trace.gd`) : (1) garde sous les skis relevée tous les 2 m et au droit de chaque
+    pylône (dévers : sol sous un brin plus haut que sous l'axe) à la DERNIÈRE passe du réglage (`_garde_fine`,
+    `GARDE_PAS_FIN`) — 11 points par portée laissaient passer une bosse sur les portées de 200 à 300 m ; pas à moins
+    de 30 m d'un nez, pas les téléskis, 3S, va-et-vient ; (2) `_compressions_finales` : compression redevenue
+    saillante après le réglage d'ensemble — en ligne la tête descend ; au nez d'une gare elle reste à la hauteur du
+    câble en gare et c'est le porteur voisin qui monte (refusé s'il passe 2,1°/galet avec des galets de fiche) ;
+    (3) pylône de nez porteur borné à la hauteur de son type (`_caler_pylone_nez`), la batterie du nez de gare prend
+    le reste de l'angle ; (4) `_intercaler_pour_garde(true)` : pylône ESTIMÉ intercalé une fois la ligne réglée si le
+    câble posé reste à plus de 0,5 m sous la garde, relevé jusqu'à 30 m des nez (avant : rien à moins de 49 m), puis
+    réglage repris depuis les pylônes d'avant les nez (`_construire_corps` en boucle, 3 pylônes au plus par ligne).
+    Banc : `banc_audit_pylones --origine` (h hauteur calculée, g galets composés, n nez, + intercalé) ; banc_station
+    OK sur tsf2_glacier_des_bossons, tsf4_sources, tsf4_coupe_du_monde (Chamonix), tsd4_suisses et
+    tsd6_mont_de_la_chambre (3 Vallées).
+    Mesuré avant → après sur les paquets essai31 (référence re-mesurée le jour même) : 3 Vallées 35 → 25 (gardes
+    < 2 m 10 → 1 : Suisses 0,7 m réglé par un pylône ESTIMÉ à 49 m de l'arrivée, Saint-Martin Express, Loze, Moraine,
+    Pointe de la Masse, Roc 1, Chanrossa, Becca ; Mont de la Chambre P1 ne décolle plus), Chamonix 29 → 22 (gardes
+    3 → 0, compressions Chavanne P2 et Mélèzes P1, Bossons P12 et Sources P6 ramenés à 18 m), Portes du Soleil
+    18 → 15 (Cubore 1,8 m, Grand Paradis 1,9-2,0 m), Zermatt 19 → 18 (Plan Maison P10 1,1 m ; TSF du Col : garde
+    1,7 m réglée, P3 passe à 2,32°/galet), Praz de Lys 0 → 0. Aucune garde négative, aucun total en hausse ; un seul
+    pylône ajouté (Suisses) ; téléskis, 3S et téléphériques inchangés. Tignes : audit STRICTEMENT identique à celui
+    du code d'origine rejoué le même jour (67 lignes ; d'un lancement à l'autre tsd4_lanches bouge de 0,5-0,8 m en
+    P23-P24 selon qu'elle est construite avant l'audit ou pendant, avec ou sans ce changement).
+    Essayés puis RETIRÉS (mesurés) : garde fine à TOUTES les passes (le réglage d'ensemble part ailleurs : Brochaux
+    P6, Bettex P7 à 2,2-2,5°/galet, survol aux Chapelets, et les téléskis relevés de 1 à 3 m) ; manque de garde
+    cherché jusqu'à 30 m des nez AVANT le réglage (17 pylônes intercalés pour 3 défauts).
+    RESTE : Zermatt, gardes 1,0-1,6 m de Matterhorn Express 2-3-4 et Furggsattel P10-P11 — hauteurs de fiche, à 31-43 m
+    de l'arrivée pour les trois premières (remblai de la gare relevée) : donnée ou terrassement à reprendre ; Aiguille
+    du Fruit 2,0 m (juste sous le seuil) à 32 m de l'arrivée, tête au plafond (manque < 0,5 m : pas de pylône ajouté) ; Tortollet P1 brin
+    descente (le voisin à 4 galets de fiche passerait 2,1°) ; galets de fiche surchargés, inchangés (dernier porteur :
+    Signal P16, Bouchet P15, Tortollet P9, Brochaux P9/P11, Dzeleuna P14, Charlanon P6, Chavanne, Évettes, Pra Neyron,
+    Plan Maison, Salette, Kumme P1-P2 : positions réparties à pas constant ou relief convexe jusqu'au quai, l'angle
+    ne se partage pas sans passer sous la garde — positions réelles des pylônes à relever) ; survols > 15 m des
+    télésièges (Portes du Soleil 13, 3 Vallées 5) et des funitels ; pas vu à l'écran ; rien de publié.
     (12/12 nuit) audit `banc_audit_pylones` : Praz de Lys–Sommand 0 défaut ; Portes du Soleil 22 (survols > 15 m des
     télésièges surtout ; 3 gardes négatives). Pylône ESTIMÉ intercalé par le moteur là où le câble chargé reste sous la
     garde têtes au plafond (`_intercaler_pour_garde`, hauteurs calculées seulement, 3 au plus par ligne) : Têtes réglé
