@@ -207,6 +207,34 @@
     RESTE : forme du pylône (plus large) d'après photos de profil — `fut_pylone` [tête, fruit] existe déjà dans
     les compléments, à régler quand on aura les cotes (forum RM.net refuse l'accès automatique).
 13. Hauteurs des remontées sur TOUS les domaines sauf Tignes (point 2, en cours).
+    (12/12, branche agent/skyway) SKYWAY. A — banc_tph « caisse ronde, a tourné de 0° » sur `tph80` : le banc disait
+    vrai. `VehiculeRemontee` copie un modèle par type (famille, livrée, côté…) et ne reportait pas `_caisse_tph` dans la
+    copie (absente de REFS, depuis l'origine des cabines rondes, a140206) : les deux tronçons ont la même livrée, donc
+    seul le premier bâti dans la partie tournait, l'autre restait fixe (au banc : tph75 357°, tph80 0° ; en jeu, celui
+    des deux qu'on approche en second). Corrigé : `_caisse_tph` dans REFS ; essai_livrees (test_livrees) fabrique un
+    véhicule rond puis sa copie et les tourne (sans la correction : [1.0, 0.0]). Mesuré sur essai32 : banc_tph Chamonix
+    12 lignes OK (tph75 357°, tph80 356°), Zermatt 9 lignes OK, Tignes Fornet et Grande Motte OK.
+    B — Pavillon du Mont Fréty, PAR DONNÉES (compléments ; paquet `build/skyway1-vallee-de-chamonix.cimes`, non publié ;
+    paquet refait sans modification identique à essai32). Cause : le déblai de l'arrivée du 1er tronçon (à plat à
+    2 163,7 m sur 36 m derrière son nez, 11 m dans la pente) emportait le départ du 2e, 31 m derrière. Sources : un
+    seul bâtiment (OSM, voie 494249190, cadre de 64 × 63 m contenant les deux nez), 2 173 m sur le bâtiment et sur les
+    deux nœuds de gare, sol relevé 2 173,2 m au nez du 2e tronçon. Fait : les deux gares accrochées + palier à 2 173 m
+    sous le départ du 2e (raccord 25 m). Écart jeu − relevé : Skyway 2 aval −9,4 → −0,2 m ; Skyway 1 amont −0,2 →
+    +9,1 m par rapport au SOL relevé à son nez (côté aval du bâtiment), soit 2 173,0 m, l'altitude de la gare —
+    ESTIMÉ : arrivée du 1er au même étage que le départ du 2e (aucun plan des niveaux trouvé). Aucune autre des 198
+    gares ne bouge. Nouveau banc `cimes/banc_correspondance.gd` (--de, --vers : à pied du quai amont de l'une au quai
+    aval de l'autre) : OK avant comme après (12 s, 17,7 m, marche ≤ 0,08 m ; les quais étaient déjà au même niveau,
+    9 m trop bas). Garde sous le plancher de la cabine (banc_audit_pylones --bouts, câble − sol − 7,86 m) : départ
+    du 2e à 30 et 40 m du nez −0,9 et −2,6 m (la cabine traversait le talus du déblai) → +4,2 et +6,4 m (plus faible :
+    +1,9 m à 10 m) ; arrivée du 1er à 10 m du nez +0,5 → +5,5 m. Audit des pylônes des deux tronçons 0 → 0 défaut
+    (P3 du 1er, hauteur calculée, 19,5 → 13,0 m) ; banc_tph des deux tronçons OK ; banc_depose OK ; banc_porte_a_faux OK.
+    Variantes mesurées et écartées : 1er accroché seul (les deux quais à 2 168,6 m, −4,5 et +4,8 m) ; palier commun aux deux
+    gares (remblai de 11 m devant le nez du 1er, plancher de la cabine 0,1 m dans le remblai) ; sans palier (départ du
+    2e : plancher 0,4 m sous le terrain à 10 m).
+    RESTE : rien vu à l'écran ; l'étage d'arrivée du 1er tronçon à confirmer (photo ou plan) ; les deux gares restent
+    génériques et se recouvrent (les cabines à quai du 1er sont dans l'emprise du bâtiment générique du 2e, 16 à 34 m
+    derrière son nez — déjà le cas avant) : édifice à faire, il manque l'emprise réelle (le relevé OSM n'a que le
+    cadre) et des photos des façades et des niveaux ; quai du 1er posé sur un bloc de neige de 1 à 9 m (gare générique).
     (12/12 soir, branche agent/survol) SURVOLS DES TÉLÉSIÈGES, gardes de Zermatt, galets de fiche : causes établies
     ligne par ligne (`banc_audit_pylones --origine`, profils et nœuds `aerialway=pylon` des relevés). TROIS ERREURS DU
     MOTEUR (`ligne_remontee_trace.gd`), lignes déduites des cartes seulement :
@@ -416,11 +444,10 @@
     Grand Fond : « rien en 60 s » à l'embarquement, point 15).
     RESTE : rien vu à l'écran ; 3S Grands Montets amont : skieur déposé 7,8 m au-dessus du relief (0,25 avant) —
     plate-forme haute sur une crête étroite, il faudra un édifice quand la gare réelle sera finie ; Évettes P1 ;
-    Pavillon du Mont Fréty, Skyway 2 aval −9,4 NON touché (deux nez à 31 m sur une pente de 30 %, même niveau : édifice
-    à faire) ; non traités, autre cause (nœud de gares : déblais et pièces des voisines) : Furi −6,3/−5,7,
+    Pavillon du Mont Fréty, Skyway 2 aval −9,4 : traité par données (agent/skyway, ci-dessus), édifice à faire ; non traités, autre cause (nœud de gares : déblais et pièces des voisines) : Furi −6,3/−5,7,
     Blauherd–Rothorn aval −6,6, Plan Maison +7,9/−6,0, Prodains 3S amont −6,2 (gare sous la falaise d'Avoriaz),
     Matterhorn Express 4 amont, Bec Carré, Rosaël, Index, Tabé, Lognan (−5 à −6 m) ; Helbronner : relevé à 25 m
-    (3 434 m) 20 m sous la gare réelle ; échec de banc_tph sur tph80 à instruire.
+    (3 434 m) 20 m sous la gare réelle ; échec de banc_tph sur tph80 : corrigé (agent/skyway, ci-dessus).
     (12/12 matin) 3 Vallées (jardin01) 41 défauts : 0 garde négative, 9 gardes de 0,4 à 1,9 m (6 à 30-34 m d'une
     gare : approche du quai), 13 galets > 2,1°, 17 survols (dont 10 des funitels, limite 60 m des cabines fermées), 2
     compressions où le câble décolle. Chamonix (midi4) 35 : 0 garde négative, 5 gardes 0,3-2,0 m, 24 galets, 3 survols,
