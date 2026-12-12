@@ -323,8 +323,11 @@
     RECOMMANDATION : 100 m sur 30 km avec photo ; 50 m (4× les triangles de 100 m, +4 à 5 s de chargement sur le
     NAS, et les tuiles mondiales viennent de modèles à 25-30 m) seulement avec un anneau à deux mailles (50 m près,
     200 m loin) ; 60 km à 100 m : 3× les triangles de 30 km, même remarque. Mesurer images/s et mémoire vidéo sur le PC avant de généraliser.
+    Captures logicielles (Xvfb, beau temps, même caméra, captures non versionnées) : vue
+    surtout dans le relief détaillé ; au bord droit, l'anneau à 100 m montre des crêtes plus découpées et les forêts
+    de la photo sous la limite de neige (au-dessus, le nuanceur d'hiver la recouvre de neige). Ne remplace pas un essai à l'écran.
     RESTE : vérif à l'écran du PC ; déduction en GDScript (_lointain_releve, _image_hauteurs) à porter en Rust si
-    50 m ; mosaïque régionale (1) au lieu des tuiles mondiales ; autres stations.
+    50 m ; mosaïque régionale (1) au lieu des tuiles mondiales ; autres stations. 149 tests verts.
 16bis. Funitel (11/12) : véhicule (cadre à 4 pinces sur 2 câbles, caisse Zeta), pylônes, deux boucles de tracteur,
     branché (porte « funitel » → cabine_funitel ; compléments 3 Vallées : Péclet, 3 Vallées, Grand Fond, Thorens).
     Construit sans erreur (Péclet 3 042 m, 11 pylônes). Reste : demi-tour des deux câbles, lanceurs à double pneu,
