@@ -2316,7 +2316,37 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 					y_plat - SORTIE_FOSSE, 6.0]
 			cands.append({"rect": bb.grow(fondu + 6.0), "plat": [poly, y_plat, fondu], "seul": seul, "y_gare": y_gare, "replat": not is_nan(y_rp), "rabot": rabot,
 				"r_seule": pn.grow(fondu + 6.0),
+				"emprise": _poly_emprise([cle, aval, o, vers, float(D["voie"]) * 0.5 + 1.5, lgg + 2.0]) if _vise0.has([cle, aval]) and is_nan(y_rp) else PackedVector2Array(),
+				"point": o,
 				"nom": "%-26s %-5s sol %.1f à %.1f m → %.1f, raccord %.0f m" % [cle, "aval" if aval else "amont", mn, mx, y_plat, fondu]})
+	# gares dont les emprises se recouvrent en plan (quai au relevé) : une seule plate-forme, un seul niveau de pièce,
+	# la moyenne des leurs. Avec deux niveaux, la plate-forme de l'une couvrait le quai de l'autre (télésiège des
+	# 3 Vallées, à 21 m et 26° du funitel voisin, 1,6 m au-dessus du plancher de ses cabines : on ne pouvait pas y
+	# embarquer — banc_station)
+	var g_emp: Array = range(cands.size())
+	for i in range(cands.size()):
+		if (cands[i].get("emprise", PackedVector2Array()) as PackedVector2Array).is_empty():
+			continue
+		for j in range(i):
+			if (cands[j].get("emprise", PackedVector2Array()) as PackedVector2Array).is_empty() or g_emp[i] == g_emp[j]:
+				continue
+			# (pas les gares au même point : déjà posées au plus haut de leurs deux plats, comme avant)
+			if (cands[i]["rect"] as Rect2).intersects(cands[j]["rect"]) and (cands[i]["point"] as Vector2).distance_to(cands[j]["point"]) > MEME_POINT \
+					and not Geometry2D.intersect_polygons(cands[i]["emprise"], cands[j]["emprise"]).is_empty():
+				var g_i: int = g_emp[i]
+				for k in range(cands.size()):
+					if g_emp[k] == g_i:
+						g_emp[k] = g_emp[j]
+	var y_groupe: Dictionary = {}
+	for i in range(cands.size()):
+		var yg: Array = y_groupe.get(g_emp[i], [0.0, 0])
+		y_groupe[g_emp[i]] = [float(yg[0]) + float(cands[i]["plat"][1]), int(yg[1]) + 1]
+	for i in range(cands.size()):
+		var c: Dictionary = cands[i]
+		if int(y_groupe[g_emp[i]][1]) > 1:
+			c["plat"][1] = float(y_groupe[g_emp[i]][0]) / float(y_groupe[g_emp[i]][1])
+			if not (c["rabot"] as Array).is_empty():
+				c["rabot"][1] = float(c["plat"][1]) - SORTIE_FOSSE
 	# pas sur un aménagement déjà posé (palier du Fornet à côté du départ des Pyramides : le socle du Vallon se
 	# retrouvait à nu, 35 bords ouverts à bench_garde_fous)
 	var deja: Array = amenagements.duplicate()
