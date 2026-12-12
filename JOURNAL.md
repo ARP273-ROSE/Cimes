@@ -1,5 +1,17 @@
 # Journal de Cimes
 
+## 0.2.15 — câbles au bon endroit, croisements, Gros Rognon (12/12/2026)
+
+- **Télésièges qui se croisent** : pylône à deux étages au croisement, posé seulement si les câbles passeraient à
+  moins de 7 m l'un de l'autre (3 Vallées, Portes du Soleil, Chamonix).
+- **Gros Rognon** : les cabines du Panoramic passent dans la salle des voies du bâtiment, et non plus au-dessus du toit.
+- **Skyway** : la cabine ronde tourne aussi sur le second tronçon ; gare du Pavillon remise au niveau du terrain.
+- **Gares au niveau du terrain** : Brévent, Grands Montets, Helbronner, Thorens, Petit Cervin, Testa Grigia, Furi,
+  Plan Maison, Trockener Steg, Tabé, Planachaux, Prodains, Blauherd et d'autres recalées (de 5 à 15 m).
+- **Funitel 3 Vallées** : gare du télésiège voisin écartée, on embarque de nouveau au funitel.
+- **Pylônes** : télésièges moins hauts au-dessus du sol (hauteurs du registre respectées) ; câbles moins près du sol à
+  Zermatt.
+
 ## 0.2.14 — lignes à plusieurs tronçons, Aiguille du Midi, gares au bon niveau (12/12/2026)
 
 - **3 Vallées, lignes à plusieurs tronçons** : Saulire Express, Olympe et Pas du Lac d'un seul tenant, une seule gare
