@@ -351,6 +351,10 @@ func _jumeler() -> void:
 			if (j as Array).size() > 3 and String(j[3]) == "arret":
 				bas.arret_amont = true
 				haut.arret_aval = true
+			# (gare d'angle : passage débrayé sans arrêt, Grand Paradis)
+			if (j as Array).size() > 3 and String(j[3]) == "angle":
+				bas.angle_amont = true
+				haut.angle_aval = true
 		else:
 			bas.jumelee = haut
 			haut.jumelee = bas

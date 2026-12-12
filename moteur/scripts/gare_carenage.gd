@@ -602,6 +602,18 @@ func _garaventa(g: Node3D, znez: float, zc: float) -> void:
 	var blanc2 := func(_h: float, _p: float) -> String: return "blanc_plaque"
 	_balayer(prof, y0, z0, zc, blanc)
 	_face(prof, y0, z0, blanc)
+	# gare d'angle (Grand Paradis) : pas de dôme, le fût continue jusqu'à l'autre gare (_toit_continu) ; forme ESTIMÉE
+	if lg.gare_continue(sg > 0.0):
+		_dessous(y0, z0, zc, sg, R, Ro, zc, "blanc_plaque", false)
+		if sg < 0.0:
+			_toit_continu(g, y0, zc, prof, blanc)
+		_valider(g, "Capot")
+		for sx0 in [-1.0, 1.0]:
+			RemonteeKit.barre(g, Vector3(sx0 * (Ro + 0.02), y0 + 0.35, z0), Vector3(sx0 * (Ro + 0.02), y0 + 0.35, zc), 0.04, "rouge_val", 5)
+		_noms_flancs(g, Ro, y0 + 0.80, (z0 + zc) * 0.5, Color(0.62, 0.08, 0.10), false)
+		_poteau(g, zc, lg.H_CABLE_GARE - 0.35, "blanc_plaque", true, 0.60)
+		_poteau(g, z_colonne(znez, zc), y0, "blanc_plaque", true, 0.45)
+		return
 	_dessous(y0, z0, zc, sg, R, Ro, zc, "blanc_plaque")
 	# dôme : jupe droite puis calotte, tour complet, à facettes
 	var Rd: float = Ro + 0.45

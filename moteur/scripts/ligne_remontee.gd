@@ -576,11 +576,12 @@ func _construire_corps() -> void:
 	if not (famille.begins_with("cabine") or famille.begins_with("perche")):
 		# (Fresse, jumelé : on n'embarque pas à l'intermédiaire, les sièges
 		# arrivent pleins de Bollin)
-		if role != "haut":
+		# (gare d'angle : on n'y monte pas, pas de portillons)
+		if role != "haut" and not angle_aval:
 			await _portillons(true)
 			await _pause("portillons")
 		# (Bollin–Fresse, mode mixé : on n'embarque qu'en bas, pas à l'intermédiaire — 02/12/2026)
-		if role != "bas":
+		if role != "bas" and not angle_amont:
 			await _portillons(false)
 			await _pause("portillons")
 		if role == "bas":
@@ -2990,6 +2991,13 @@ var jum_amont: LigneRemontee = null
 ## deux sens. Sans elle (Saulire Express, Olympe, Pas du Lac), on reste à bord.
 var arret_aval: bool = false
 var arret_amont: bool = false
+## Gare d'ANGLE de ce côté (compléments `troncons` [bas, haut, "angle"] → gares.json « angles » ; Grand Paradis : le câble
+## tourne peu avant l'arrivée) : ni montée ni descente, pas de portillons ; les véhicules débrayés passent l'arrondi
+## sans s'arrêter, à V_ANGLE au lieu de la vitesse d'embarquement, puis rembrayent.
+var angle_aval: bool = false
+var angle_amont: bool = false
+## Vitesse des véhicules débrayés dans l'arrondi d'une gare d'angle (m/s, ESTIMÉ : « environ 2 m/s », pas de fiche).
+const V_ANGLE: float = 2.0
 
 
 func lien(aval: bool) -> LigneRemontee:
@@ -3029,6 +3037,16 @@ func _lie_zone(nz: String) -> bool:
 ## La gare de la zone `nz` est-elle une intermédiaire à arrêt réel (on y descend, on y monte) ?
 func arret_inter(nz: String) -> bool:
 	return _lie_zone(nz) and (arret_aval if nz == "gare_aval" else arret_amont)
+
+
+## La gare de la zone `nz` est-elle une gare d'angle (passage débrayé, sans arrêt) ?
+func angle_inter(nz: String) -> bool:
+	return _lie_zone(nz) and (angle_aval if nz == "gare_aval" else angle_amont)
+
+
+## Vitesse la plus basse dans la zone `nz` : celle de l'embarquement, ou du passage d'une gare d'angle.
+func v_min_zone(nz: String) -> float:
+	return maxf(v_embarquement, V_ANGLE) if angle_inter(nz) else v_embarquement
 
 
 ## Sens du véhicule i qui est dans la zone `nz` (vrai : il monte). À l'intermédiaire, le véhicule qui traverse garde
@@ -3129,6 +3147,7 @@ func _temps_boucle(v: float) -> float:
 		var x: float = 0.0
 		var l: float = 0.0
 		var av: float = 0.0
+		var vez: float = ve
 		var suivante: float = INF
 		for z in _zones:
 			var z0: float = z[0]
@@ -3138,6 +3157,8 @@ func _temps_boucle(v: float) -> float:
 				x = s2 - z0
 				l = z1 - z0
 				av = avance_lanceur(String(z[2]))
+				var vm: float = v_min_zone(String(z[2]))
+				vez = vv - vm * vm
 				break
 			if z0 > s2:
 				suivante = minf(suivante, z0)
@@ -3153,7 +3174,7 @@ func _temps_boucle(v: float) -> float:
 			continue
 		var tt: float = clampf(minf(x, maxf(l - x - av, 0.0)) / L_FREIN, 0.0, 1.0)
 		var lisse: float = profil_lanceur(tt)
-		s2 += sqrt(vv - ve * lisse) * 0.05
+		s2 += sqrt(vv - vez * lisse) * 0.05
 		t += 0.05
 	return t
 
@@ -3602,6 +3623,19 @@ func _pos_vehicule(i: int, s2: float) -> Vector3:
 	if traverse(i) and _lie_zone(z[0]) and lien(z[0] == "gare_aval").roule:
 		return _sur_traversee(float(z[1]) / maxf(float(z[2]), 0.01), z[0] == "gare_aval")
 	return p
+
+
+## Cap du véhicule i (tronçons jumelés) : corde de 3 m centrée sur lui. Sur la traversée de l'intermédiaire, corde prise
+## sur la traversée seule, bornée à la zone : à 1,5 m de la sortie, le bout de corde hors zone tombait sur l'autre brin
+## de ce tronçon et le siège pivotait (0,85 m d'une image à l'autre pour le skieur assis, gare d'angle du Grand Paradis,
+## banc du 12/12/2026).
+func _corde_jumele(i: int, s: float) -> Vector3:
+	var z: Array = zone(s)
+	if traverse(i) and _lie_zone(z[0]) and lien(z[0] == "gare_aval").roule:
+		var lz: float = maxf(float(z[2]), 0.01)
+		var av: bool = z[0] == "gare_aval"
+		return _sur_traversee(minf(float(z[1]) + 1.5, lz) / lz, av) - _sur_traversee(maxf(float(z[1]) - 1.5, 0.0) / lz, av)
+	return _pos_vehicule(i, s + 1.5) - _pos_vehicule(i, s - 1.5)
 
 
 ## Téléski en virage (TKD du 3000) : décalage latéral du brin MONTÉE au droit
@@ -4185,7 +4219,8 @@ func vitesse_en(s: float) -> float:
 	# au milieu du lanceur, pas près de l'entrée où la vitesse est grande)
 	var t: float = clampf(minf(x, maxf(l - x - avance_lanceur(String(z[0])), 0.0)) / L_FREIN, 0.0, 1.0)
 	var lisse: float = profil_lanceur(t)
-	return sqrt(vitesse * vitesse - (vitesse * vitesse - v_embarquement * v_embarquement) * lisse)
+	var vm: float = v_min_zone(String(z[0]))
+	return sqrt(vitesse * vitesse - (vitesse * vitesse - vm * vm) * lisse)
 
 
 ## Part de l'énergie cinétique perdue à la fraction t du lanceur : décélération constante au milieu,
@@ -4741,7 +4776,7 @@ func _mat_capot(nom: String) -> Material:
 ## (lignes continues : carénages Poma aussi, demande du 11/12/2026 ; le style est celui du premier tronçon, style_gare)
 func gare_continue(aval: bool) -> bool:
 	if continu:
-		return lien(aval) != null and style_gare() in ["doppelmayr_uni", "poma_classique", "poma_moderne"]
+		return lien(aval) != null and style_gare() in ["doppelmayr_uni", "poma_classique", "poma_moderne", "garaventa"]
 	return jumelee != null and style_gare() == "doppelmayr_uni" and jumelee.style_gare() == "doppelmayr_uni" and ((role == "bas" and not aval) or (role == "haut" and aval))
 
 
@@ -8634,7 +8669,7 @@ func _lod_pose(i: int) -> Transform3D:
 		pt[0] = point_porteur(s) if tricable() else p0 - Vector3(0, _fleche_affichee(-p0.z, _cote(p0) == signf(_x_brin(true))), 0)
 	var dirh: Vector3 = pt[1] if en_ligne else (point(s + 1.5)[0] as Vector3) - (point(s - 1.5)[0] as Vector3)
 	if jumele():
-		dirh = _pos_vehicule(i, s + 1.5) - _pos_vehicule(i, s - 1.5)
+		dirh = _corde_jumele(i, s)
 	dirh.y = 0.0
 	if dirh.length() < 0.001:
 		dirh = Vector3.FORWARD
@@ -9975,7 +10010,7 @@ func _placer(i: int) -> void:
 	# deux points de la corde)
 	var dirh: Vector3 = pt[1] if z[0] == "ligne" else (point(s + 1.5)[0] as Vector3) - (point(s - 1.5)[0] as Vector3)
 	if jumele():
-		dirh = _pos_vehicule(i, s + 1.5) - _pos_vehicule(i, s - 1.5)
+		dirh = _corde_jumele(i, s)
 	dirh.y = 0.0
 	if dirh.length() < 0.001:
 		dirh = Vector3.FORWARD

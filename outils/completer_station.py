@@ -229,18 +229,21 @@ def completer(releve: Path, complements: dict) -> dict:
     # lignes à plusieurs tronçons, gare intermédiaire continue (tous les véhicules la traversent) : [[clé du bas, clé du
     # haut], …] → table JUMELAGES du moteur, [bas, haut, "continu"]. [bas, haut, "arret"] : gare intermédiaire où les
     # cabines s'arrêtent vraiment (portes ouvertes, on y descend et on y monte dans les deux sens : Jardin Alpin) →
-    # « arrets » de gares.json, à part (un jeu plus ancien n'y voit qu'une gare traversée)
+    # « arrets » de gares.json, à part (un jeu plus ancien n'y voit qu'une gare traversée). [bas, haut, "angle"] : gare
+    # d'angle (le câble tourne, on n'y monte ni n'y descend ; les véhicules débrayés la passent sans s'arrêter : Grand
+    # Paradis) → « angles » de gares.json, à part de même
     jum = complements.get("troncons")
     if isinstance(jum, list) and jum:
         for j in jum:
             if not (isinstance(j, list) and len(j) in (2, 3) and all(isinstance(c, str) and (releve / f"{c}.json").is_file() for c in j[:2])
-                    and (len(j) == 2 or j[2] == "arret")):
-                raise SystemExit(f"troncons : {j!r} n'est pas [clé du tronçon bas, clé du tronçon haut(, « arret »)]")
+                    and (len(j) == 2 or j[2] in ("arret", "angle"))):
+                raise SystemExit(f"troncons : {j!r} n'est pas [clé du tronçon bas, clé du tronçon haut(, « arret » | « angle »)]")
         gares["jumelages"] = [[j[0], j[1], "continu"] for j in jum]
-        arrets = [[j[0], j[1]] for j in jum if len(j) == 3]
-        if arrets:
-            gares["arrets"] = arrets
-            bilan["arrets"] = len(arrets)
+        for sorte, nom in (("arret", "arrets"), ("angle", "angles")):
+            paires = [[j[0], j[1]] for j in jum if len(j) == 3 and j[2] == sorte]
+            if paires:
+                gares[nom] = paires
+                bilan[nom] = len(paires)
         bilan["troncons"] = len(jum)
     # gares voisines posées sur un palier commun à l'altitude donnée : [[[[clé, aval?, arrière m, devant?], …], altitude,
     # marge latérale m, raccord m], …] (table PALIERS du moteur)

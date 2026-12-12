@@ -37,7 +37,7 @@
   "tph125_champery_croix_de_culet": "#cc1a1f#ededf0#9ea3a8",
   "t3s_prodains_express_3s": "#1a2957#404247#1a2957"
  },
- "sources": "Champéry – Croix de Culet : cabine rouge (photo Wikimedia Commons). Prodains : cabine bleu nuit (vignette d'une vidéo publique). Prodains Express (Avoriaz) : tricâble 3S, pas un téléphérique — fiche de remontees-mecaniques.net (reportage 5845, lue le 11/12/2026) : groupement Leitner-Poma, 2013, 7 m/s, 1571 m développés, 2 pylônes, voie 10 m, cabines de 35 places.",
+ "sources": "Champéry – Croix de Culet : cabine rouge (photo Wikimedia Commons). Prodains : cabine bleu nuit (vignette d'une vidéo publique). Prodains Express (Avoriaz) : tricâble 3S, pas un téléphérique — fiche de remontees-mecaniques.net (reportage 5845, lue le 11/12/2026) : groupement Leitner-Poma, 2013, 7 m/s, 1571 m développés, 2 pylônes, voie 10 m, cabines de 35 places. Grand Paradis : la voie OpenStreetMap 24900087 tourne d'environ 35° au nœud aerialway=station 270540999 (46.1661878, 6.8464494), à 416 m de la gare amont : gare d'angle, coupée là (lu dans le relevé Overpass déjà enregistré).",
  "lignes": {
   "t3s_prodains_express_3s": {
    "famille": "trois_s",
@@ -47,5 +47,20 @@
    "annee": 2013,
    "constructeur": "Leitner-Poma"
   }
- }
+ },
+ "decoupes": {
+  "tsd6_grand_paradis": [
+   [
+    46.1661878,
+    6.8464494
+   ]
+  ]
+ },
+ "troncons": [
+  [
+   "tsd6_grand_paradis_1",
+   "tsd6_grand_paradis_2",
+   "angle"
+  ]
+ ]
 }
