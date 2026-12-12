@@ -10,10 +10,14 @@ reliés par une poutre ; les câbles partent du haut des cadres.
 Vidéos de la ligne (prises de l'utilisateur, hors dépôt) : un câble de retenue vertical, de l'appui au glacier.
 ESTIMÉS : dimensions des cadres et des sabots, écart des voies (celui de la ligne dans le jeu, 8 m), section des câbles.
 
-Usage : python3 outils/complements/batisseurs/panoramic.py (puis outils/completer_station.py).
+Usage : python3 outils/complements/batisseurs/panoramic.py [RELEVE] (puis outils/completer_station.py) ; RELEVE (relief
+à 25 m, pour raccorder le rocher du Gros Rognon) : target/releves/vallee-de-chamonix par défaut.
 """
+import array
 import json
 import math
+import sys
+from pathlib import Path
 
 from montenvers import COMPLEMENT, Pieces
 
@@ -83,61 +87,232 @@ def appui_suspendu() -> dict:
                 y=Y_APPUI, cap=0.0, pieces=p)
 
 
-# Gros Rognon : pylône de déviation de la carte (nœud OSM), câble à 3551 m dans le jeu (hauteur ESTIMÉE), rocher à
-# ~3533 m. Vidéos de la ligne (prises de l'utilisateur, hors dépôt, 11/12/2026) : petit bâtiment de béton gris de deux
-# niveaux, toit plat à garde-corps, perché sur l'arête ; à côté, une charpente d'acier ouverte où passent les câbles et
-# les cabines ; filets de protection sous la ligne. ESTIMÉS : toutes les cotes.
+# --- Gros Rognon : déviation du Panoramic sur l'arête rocheuse (coude de 8,9° de la ligne dans le jeu) ---------------
+# Sources :
+# - ligne : nœud OSM du pylône de déviation (complément `axe_pylones`), P2 du relevé à 3 289,68 m de la gare aval ;
+# - bâtiment technique : BD TOPO de l'IGN (licence ouverte), BATIMENT0000000067599271 : emprise, sol à 3 528 m, hauteur
+#   10 m, altitudes du toit aux sommets de l'emprise (3 533,8 à 3 538 m) ; un autre bâtiment de la BD TOPO, 25 m au
+#   sud-ouest de la ligne, reste celui du décor ;
+# - rocher : MNT du LiDAR HD de l'IGN (licence ouverte) au mètre, 120 × 120 points autour du nœud
+#   (donnees/gros_rognon_mnt.f32, tiré du pack haute définition de la station : `extraire_mnt`). L'arête culmine à
+#   3 537 m sous la ligne, 12 à 16 m avant le nœud, côté Helbronner ; le relief du jeu à 25 m l'arrondit vers 3 528 m ;
+# - vidéos de la ligne (prises de l'utilisateur, hors dépôt) : petit bâtiment de béton gris à toit plat et garde-corps
+#   sur l'arête, charpente d'acier ouverte à côté où passent câbles et cabines.
+# ESTIMÉS : charpente de déviation (portiques, sabots des porteurs, galets des tracteurs), niveaux et fenêtres du
+# bâtiment, hauteur du câble au coude (celle que le moteur estime : la garde des cabines au rocher fin n'y est que de
+# 1,4 m, impossible de descendre le câble sans creuser le relief haute définition). Dans le vrai Gros Rognon, les
+# cabines passent dans le bâtiment, au niveau du rocher : ici elles passent au-dessus de son toit.
 GROS_ROGNON = (45.868727, 6.904406)
-Y_GR_SOL = 3533.0
-Y_GR_CABLE = 3551.2
+FLAMBEAUX = (45.849104, 6.927962)    # nœud OSM de l'appui suspendu (premier point de `axe_pylones`)
+D_GR = 3289.68                       # P2 du relevé (m de la gare aval)
+Y_GR_CABLE = 3551.54                 # tête du P2 : hauteur estimée par completer_station (garde au relief), figée
+Y_GR_SOL = 3528.0                    # sol du bâtiment (BD TOPO)
+# tracteur près du coude, relevé dans le moteur (sonde de banc du 12/12/2026, câble à Y_GR_CABLE) : abscisse le
+# long de la corde depuis P2 (m), altitude (m), voie montée ; la descente est 0,1 à 0,3 m plus bas
+PROFIL_GR = [(-44, 3530.9), (-36, 3534.6), (-28, 3538.3), (-20, 3542.1), (-14, 3544.9), (-10, 3546.8), (-6, 3548.7),
+             (-4, 3549.6), (-2, 3550.6), (0, 3551.2), (2, 3551.3), (4, 3551.1), (8, 3550.6), (14, 3549.9), (20, 3549.2)]
+# enveloppe d'une cabine au passage (même sonde, 400 s de marche pulsée, balancement compris), autour du tracteur :
+# de 4,45 m dessous à 1,05 m dessus, 1,65 m de part et d'autre de la voie
+CAB_BAS, CAB_HAUT, CAB_DEMI = 4.45, 1.05, 1.65
+DY_PORTEUR = 0.55                    # porteur au-dessus du tracteur (moteur : LigneRemontee.DY_PORTEUR_PULSE)
+BATI_GR = [(6.90450609, 45.86868361, 3537.7), (6.90453736, 45.86870597, 3536.3), (6.90451339, 45.86873204, 3536.3),
+           (6.90460559, 45.86879467, 3533.8), (6.90466594, 45.86875381, 3534.2), (6.90463596, 45.86873141, 3534.6),
+           (6.90464575, 45.86872386, 3534.7), (6.90455857, 45.86865925, 3538.0)]
+MNT_GR = Path(__file__).resolve().parent.parent / "donnees" / "gros_rognon_mnt.f32"
+MNT_X0, MNT_Z0, MNT_N = 2991.5, 5091.0, 120     # coin nord-ouest dans le repère du jeu, pas de 1 m
+MAT_ROCHE = {"roche": {"c": [0.70, 0.57, 0.40], "rug": 0.95}, "roche_grise": {"c": [0.50, 0.48, 0.45], "rug": 0.95},
+             "neige": {"c": [0.94, 0.95, 0.98], "rug": 0.9}, "galets_rouges": {"c": [0.55, 0.12, 0.09], "rug": 0.6}}
 
 
-def gros_rognon() -> dict:
-    a, g, b = projeter(*AVAL), projeter(*GROS_ROGNON), projeter(*AMONT)
-    u1 = ((g[0] - a[0]) / math.dist(a, g), (g[1] - a[1]) / math.dist(a, g))
-    u2 = ((b[0] - g[0]) / math.dist(g, b), (b[1] - g[1]) / math.dist(g, b))
-    ux, uz = u1[0] + u2[0], u1[1] + u2[1]
-    cap = math.degrees(math.atan2(uz, ux))          # x local le long de la bissectrice (vers l'Aiguille), z en travers
+def extraire_mnt(pack: Path, releve: Path) -> None:
+    """Réécrit MNT_GR depuis le MNT au mètre du pack haute définition (_mnt.dat, grille du relevé divisée par 25)."""
+    g = json.loads((releve / "relief.grille").read_text(encoding="utf-8"))
+    nx = (int(g["nx"]) - 1) * 25 + 1
+    i0, j0 = int(MNT_X0 - g["x0"]), int(MNT_Z0 - g["z0"])
+    out = array.array("f")
+    with open(pack / "_mnt.dat", "rb") as f:
+        for j in range(MNT_N):
+            f.seek(((j0 + j) * nx + i0) * 4)
+            out.frombytes(f.read(MNT_N * 4))
+    MNT_GR.write_bytes(out.tobytes())
+
+
+def _repere_gr():
+    """Repère du coude, celui du moteur : origine au P2 posé par le moteur (abscisse du relevé, décalage latéral calculé
+    comme porte.gd), x le long de la corde vers l'Aiguille, z = +X de la ligne (côté de la voie montée)."""
+    a, b = projeter(*AVAL), projeter(*AMONT)
+    long_ = math.dist(a, b)
+    u = ((b[0] - a[0]) / long_, (b[1] - a[1]) / long_)
+    lat = (-u[1], u[0])
+    la, lo = AVAL
+    m_lon = 111320.0 * math.cos(math.radians(la))
+    ub = ((AMONT[1] - lo) * m_lon, -(AMONT[0] - la) * 111320.0)
+    nb = math.hypot(*ub)
+    lat_m = (-ub[1] / nb, ub[0] / nb)
+
+    def x_axe(p):
+        w = ((p[1] - lo) * m_lon, -(p[0] - la) * 111320.0)
+        return w[0] * lat_m[0] + w[1] * lat_m[1]
+    x1, x2 = x_axe(FLAMBEAUX), x_axe(GROS_ROGNON)
+    o = (a[0] + u[0] * D_GR + lat[0] * x2, a[1] + u[1] * D_GR + lat[1] * x2)
+    pente_av, pente_am = (x2 - x1) / (D_GR - D_APPUI), -x2 / (long_ - D_GR)
+    return o, u, lat, pente_av, pente_am
+
+
+def gros_rognon(releve: Path) -> dict:
+    o, u, lat, pente_av, pente_am = _repere_gr()
+    cap = math.degrees(math.atan2(u[1], u[0]))
+
+    def monde(x, z):
+        return o[0] + u[0] * x + lat[0] * z, o[1] + u[1] * x + lat[1] * z
+
+    def local(w):
+        dx, dz = w[0] - o[0], w[1] - o[1]
+        return dx * u[0] + dz * u[1], dx * lat[0] + dz * lat[1]
+
+    def zv(s, x):                    # axe de la voie (s = +1 montée, -1 descente)
+        return s * VOIE * 0.5 + (pente_av if x < 0.0 else pente_am) * x
+
+    def yc(x):                       # tracteur, altitude
+        for (xa, ya), (xb, yb) in zip(PROFIL_GR, PROFIL_GR[1:]):
+            if x <= xb:
+                return ya + (yb - ya) * min(max((x - xa) / (xb - xa), 0.0), 1.0)
+        return PROFIL_GR[-1][1]
+
+    brut = array.array("f")
+    brut.frombytes(MNT_GR.read_bytes())
+
+    def mnt(x, z):
+        wx, wz = monde(x, z)
+        fx, fz = wx - MNT_X0, wz - MNT_Z0
+        i, j = min(max(int(fx), 0), MNT_N - 2), min(max(int(fz), 0), MNT_N - 2)
+        a_, b_ = fx - i, fz - j
+        return ((brut[j * MNT_N + i] * (1 - a_) + brut[j * MNT_N + i + 1] * a_) * (1 - b_)
+                + (brut[(j + 1) * MNT_N + i] * (1 - a_) + brut[(j + 1) * MNT_N + i + 1] * a_) * b_)
+    g = json.loads((releve / "relief.grille").read_text(encoding="utf-8"))
+    r25 = array.array("f")
+    r25.frombytes((releve / "relief.f32").read_bytes())
+
+    def sol25(x, z):                 # relief du jeu à 25 m, celui qu'on voit sans pack haute définition
+        wx, wz = monde(x, z)
+        fx, fz = (wx - g["x0"]) / g["pas"], (wz - g["z0"]) / g["pas"]
+        i, j = int(fx), int(fz)
+        a_, b_ = fx - i, fz - j
+        n = int(g["nx"])
+        return ((r25[j * n + i] * (1 - a_) + r25[j * n + i + 1] * a_) * (1 - b_)
+                + (r25[(j + 1) * n + i] * (1 - a_) + r25[(j + 1) * n + i + 1] * a_) * b_)
+
     p = Pieces()
-    hc = Y_GR_CABLE - Y_GR_SOL                      # câble au-dessus du niveau 0
-    h_bas = hc - 6.6                                # sous les cabines (caisse ~4,5 m sous le câble, marge)
-    # socle de béton pris dans le rocher, puis le bâtiment entre les deux voies (les cabines passent de part et d'autre)
-    # (boîte : c = milieu de sa BASE)
-    p.boite([0.0, -6.0, 0.0], [13.0, 6.0, 4.2], "beton")
-    p.boite([0.0, 0.0, 0.0], [11.0, h_bas, 4.2], "beton")
-    for vers, z in ((90, 2.12), (270, -2.12)):
-        p.fenetres([0.0, h_bas - 2.4, z], vers, 3, 3.0, 1.4, 1.1)
-    p.boite([0.0, h_bas, 0.0], [11.4, 0.3, 4.6], "beton")
-    p.garde_droit((-5.6, -2.2), (5.6, -2.2), h_bas + 0.3)
-    p.garde_droit((-5.6, 2.2), (5.6, 2.2), h_bas + 0.3)
-    # charpente des voies : un portique à chaque bout de chaque voie, poteaux en dehors de la cabine (voie à ±4 m,
-    # cabine et bras en C à ±1,1 m de l'axe de la voie), poutres au-dessus du câble ; passerelle et garde-corps dehors
-    for sv in (-1.0, 1.0):
-        zi, ze = sv * 2.3, sv * 5.9
-        for x in (-5.0, 5.0):
-            for z in (zi, ze):
-                p.boite([x, 0.0, z], [0.3, hc + 2.0, 0.3], "acier_gris", solide=False)
-            p.boite([x, hc + 1.6, sv * 4.1], [0.35, 0.4, 4.0], "acier_gris", solide=False)
-        for z in (zi, ze):
-            p.boite([0.0, hc + 1.65, z], [10.3, 0.35, 0.3], "acier_gris", solide=False)
-        p.boite([0.0, hc - 5.0, sv * 6.4], [10.0, 0.12, 1.0], "acier_gris", solide=False)
-        p.garde_droit((-5.0, sv * 6.9), (5.0, sv * 6.9), hc - 5.0, m="acier_gris")
-        # filets sous la voie, de l'arête vers le vide
-        p.boite([0.0, 1.0, sv * 4.1], [10.0, 0.05, 3.2], "acier_sombre", solide=False)
-    return dict(cle="gare_gros_rognon", nom="Gros Rognon (déviation du Panoramic)", x=round(g[0], 2), z=round(g[1], 2),
-                y=Y_GR_SOL, cap=round(cap, 2), pieces=p)
+
+    def y(alt):
+        return alt - Y_GR_SOL
+
+    def barre(c, b_, r, m):
+        p.append(dict(f="barre", c=[round(v, 2) for v in c], b=[round(v, 2) for v in b_], r=r, m=m))
+
+    # 1. rocher émergé : MNT au mètre, un point sur 2 m, raccordé au relief du jeu sur les 8 m du bord ; sous le passage
+    #    des cabines (voie ± enveloppe + 2 m), jamais plus haut que 0,6 m sous la caisse la plus basse
+    # (bâtiment : emprise de la BD TOPO dans ce repère, de x -13,6 à -5,0, z 2,3 à 16,7 ; toit en gradins d'après les
+    #  altitudes de ses sommets ; le rocher fin passe sous ses toits, sinon il les perce — vu au banc_modele)
+    CORPS = ((-13.5, -8.8, 2.4, 6.2, 3537.8), (-13.2, -5.2, 6.2, 9.6, 3536.3), (-12.6, -5.1, 9.6, 16.5, 3534.4))
+    pas, bord = 2.0, 8.0
+    xs = [-40.0 + pas * i for i in range(33)]
+    zs = [-26.0 + pas * j for j in range(29)]
+    hs, rabotes = [], 0
+    for z in zs:
+        for x in xs:
+            h = mnt(x, z)
+            d = min(x - xs[0], xs[-1] - x, z - zs[0], zs[-1] - z)
+            if d < bord:
+                t = d / bord
+                h = sol25(x, z) + (h - sol25(x, z)) * t * t * (3 - 2 * t)
+            for x0, x1, z0, z1, toit in CORPS:
+                if x0 - pas < x < x1 + pas and z0 - pas < z < z1 + pas:
+                    h = min(h, toit - 0.6)
+            for s in (-1, 1):
+                if abs(z - zv(s, x)) < CAB_DEMI + 2.0 and h > yc(x) - CAB_BAS - 0.6:
+                    h = yc(x) - CAB_BAS - 0.6
+                    rabotes += 1
+            hs.append(h)
+    base = math.floor(min(hs)) - 1.0
+    p.append(dict(f="relief", c=[round((xs[0] + xs[-1]) / 2, 2), y(base), round((zs[0] + zs[-1]) / 2, 2)], pas=pas,
+                  n=[len(xs), len(zs)], h=[round(h - base, 1) for h in hs], m="roche", m_plat="neige", m_variante="roche_grise"))
+    # 2. bâtiment technique, pris dans le rocher jusqu'à 2 m sous son sol
+    emp = [local(projeter(la_, lo_)) for lo_, la_, _ in BATI_GR]
+    assert all(-14.0 < q[0] < -4.5 and 2.0 < q[1] < 17.0 for q in emp), emp
+    bas = y(Y_GR_SOL - 2.0)
+    for x0, x1, z0, z1, toit in CORPS:
+        p.boite([(x0 + x1) / 2, bas, (z0 + z1) / 2], [x1 - x0, y(toit) - bas, z1 - z0], "beton")
+        p.boite([(x0 + x1) / 2, y(toit), (z0 + z1) / 2], [x1 - x0 + 0.3, 0.25, z1 - z0 + 0.3], "beton", solide=False)
+    # (le MNT, qui passe sur le bâtiment, ne le laisse dépasser que de 2 à 4 m : un rang de fenêtres côté Aiguille et
+    #  côté nord-est, une porte côté Aiguille)
+    p.fenetres([-5.1, y(3532.5), 12.4], 0, 3, 2.3, 1.1, 1.0)
+    p.fenetres([-8.85, y(3532.5), 16.5], 90, 3, 2.3, 1.1, 1.0)
+    p.boite([-5.16, y(3533.8), 7.6], [0.08, 2.1, 1.0], "acier_sombre", solide=False)
+    p.garde_droit((-12.6, 16.6), (-5.1, 16.6), y(3534.65))
+    p.garde_droit((-5.0, 9.6), (-5.0, 16.6), y(3534.65))
+    # 3. charpente de déviation au coude (P2) : deux portiques en travers des deux voies, poteaux hors du gabarit des
+    #    cabines (±2,1 m de chaque voie), traverses au-dessus des chariots ; console côté intérieur de chaque voie (le bras
+    #    en C des cabines est à l'extérieur) portant le sabot du porteur et la batterie de galets rouges du tracteur, le
+    #    long de la voie coudée. Le moteur ne dessine plus son pylône générique (pylones_batis).
+    portiques = (-5.0, 3.5)
+    for xp in portiques:
+        y_haut = yc(xp) + CAB_HAUT + 0.9
+        zs_p = [zv(s, xp) + e for s in (-1, 1) for e in (-2.1, 2.1)]
+        for zp in zs_p:
+            pied = min(mnt(xp, zp), sol25(xp, zp)) - 1.0
+            barre([xp, y(pied), zp], [xp, y(y_haut + 0.4), zp], 0.2, "acier_gris")
+        barre([xp, y(y_haut + 0.3), min(zs_p) - 0.3], [xp, y(y_haut + 0.3), max(zs_p) + 0.3], 0.22, "acier_gris")
+        for s in (-1, 1):
+            zi = zv(s, xp) - s * 2.1
+            for dy, r in ((DY_PORTEUR - 0.13, 0.07), (-0.45, 0.07)):
+                barre([xp, y(yc(xp) + dy), zi], [xp, y(yc(xp) + dy), zv(s, xp) - s * 0.15], r, "acier_sombre")
+            # (croix de Saint-André dans le plan des poteaux, sous le gabarit des cabines)
+            for e in (-2.1, 2.1):
+                ze = zv(s, xp) + e
+                barre([xp, y(min(mnt(xp, ze), sol25(xp, ze))), ze], [xp, y(yc(xp) - CAB_BAS - 0.8), zv(s, xp) - e], 0.1,
+                      "acier_gris")
+    for s in (-1, 1):
+        for e in (-2.1, 2.1):             # longerons hauts entre les deux portiques
+            a0, a1 = portiques
+            barre([a0, y(yc(a0) + CAB_HAUT + 1.2), zv(s, a0) + e], [0.0, y(yc(0.0) + CAB_HAUT + 1.2), zv(s, 0.0) + e], 0.15,
+                  "acier_gris")
+            barre([0.0, y(yc(0.0) + CAB_HAUT + 1.2), zv(s, 0.0) + e], [a1, y(yc(a1) + CAB_HAUT + 1.2), zv(s, a1) + e], 0.15,
+                  "acier_gris")
+        # sabot du porteur (dessous, du côté intérieur) et poutre des galets, en deux tronçons de part et d'autre du coude
+        for dy, dz, r, m in ((DY_PORTEUR - 0.13, -0.02, 0.08, "acier_sombre"), (-0.45, -0.25, 0.08, "acier_sombre")):
+            pts = [portiques[0], 0.0, portiques[1]]
+            for xa, xb in zip(pts, pts[1:]):
+                barre([xa, y(yc(xa) + dy), zv(s, xa) + s * dz], [xb, y(yc(xb) + dy), zv(s, xb) + s * dz], r, m)
+        # galets rouges sous le tracteur, un tous les 0,9 m, axe en travers (vidéos : galets rouges des machineries)
+        xg = portiques[0] + 0.5
+        while xg < portiques[1] - 0.4:
+            zg = zv(s, xg) - s * 0.10
+            yg = y(yc(xg) - 0.19)
+            barre([xg, yg, zg - 0.07], [xg, yg, zg + 0.07], 0.12, "galets_rouges")
+            barre([xg, y(yc(xg) - 0.45), zv(s, xg) - s * 0.25], [xg, yg, zg], 0.03, "acier_sombre")
+            xg += 0.9
+    # bâti générique du décor (BD TOPO) retiré dans l'emprise du bâtiment
+    wx = [projeter(la_, lo_)[0] for lo_, la_, _ in BATI_GR]
+    wz = [projeter(la_, lo_)[1] for lo_, la_, _ in BATI_GR]
+    print("Gros Rognon : rocher %d × %d points (%d rabotés sous les cabines), base %.0f m ; repère (%.2f, %.2f), cap %.2f°"
+          % (len(xs), len(zs), rabotes, base, o[0], o[1], cap))
+    return dict(cle="gare_gros_rognon", nom="Gros Rognon (déviation du Panoramic)", x=round(o[0], 2), z=round(o[1], 2),
+                y=Y_GR_SOL, cap=round(cap, 3), pieces=p,
+                remplace=[[round(min(wx) - 1.5, 1), round(min(wz) - 1.5, 1), round(max(wx) + 1.5, 1), round(max(wz) + 1.5, 1)]])
 
 
 def main() -> None:
+    releve = Path(sys.argv[1]) if len(sys.argv) > 1 else COMPLEMENT.parents[2] / "target" / "releves" / "vallee-de-chamonix"
     d = json.loads(COMPLEMENT.read_text(encoding="utf-8"))
-    for k, v in MATIERES.items():
+    for k, v in list(MATIERES.items()) + list(MAT_ROCHE.items()):
         d.setdefault("matieres", {}).setdefault(k, v)
-    for neuf in (appui_suspendu(), gros_rognon()):
+    for neuf in (appui_suspendu(), gros_rognon(releve)):
         d["edifices"] = [e for e in d.get("edifices", []) if e.get("cle") != neuf["cle"]] + [neuf]
         print("%-28s %3d pièces" % (neuf["cle"], len(neuf["pieces"])))
     c = d.setdefault("cables", {}).setdefault(LIGNE, {})
-    c["pylones_batis"] = [0]
-    c["alt_cables"] = [[0, Y_APPUI]]          # câble à l'appui : 3489 m (plan) ; au Gros Rognon, hauteur estimée
+    c["pylones_batis"] = [0, 1]               # appui suspendu, charpente du Gros Rognon
+    c["alt_cables"] = [[0, Y_APPUI], [1, Y_GR_CABLE]]     # câble à l'appui : 3489 m (plan) ; au Gros Rognon, ESTIMÉ
     lg = d.setdefault("lignes", {}).setdefault(LIGNE, {})
     lg["hauteurs_pylones"] = "estimer"
     COMPLEMENT.write_text(json.dumps(d, ensure_ascii=False, indent=None, separators=(",", ":")) + "\n", encoding="utf-8")

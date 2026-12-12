@@ -55,6 +55,22 @@
    quai, départ dans N s » / « prochain train à quai dans N s » (dernier trajet mesuré : annoncé à 0,1 s près au banc).
    Sortie et montée seulement à l'arrêt (on sortait à 3,3 m/s, 10 m avant l'arrêt). `banc_pulse --a-bord` vert
    (trajet complet 716 s, 6 arrêts, joueur à 2 mm de sa place sur 42 957 mesures). Pas encore vu à l'écran.
+   ✅ en partie Gros Rognon (12/12, `batisseurs/panoramic.py`, paquet `build/rognon3` du worktree) : repère de l'édifice =
+   celui du moteur (P2 à 3 289,68 m, corde, coude de 8,9°). Rocher émergé (pièce `relief`, 33 × 29 points au pas de 2 m)
+   tiré du MNT LiDAR HD au mètre (`donnees/gros_rognon_mnt.f32`, 120 × 120 m ; l'arête culmine à 3 537 m 12 à 16 m
+   avant le nœud, le relief à 25 m l'arrondit à 3 528 m), raccordé au relief du jeu sur 8 m. Bâtiment technique d'après
+   la BD TOPO (BATIMENT…67599271 : emprise à 2,3 m de la voie montée, sol 3 528 m, toit en gradins 3 534–3 538 m), bâti
+   générique du décor retiré (`remplace`, décor refait sur la copie). Charpente de déviation au coude (ESTIMÉE) : deux
+   portiques hors gabarit, sabot du porteur et galets rouges du tracteur le long de la voie coudée, portés côté
+   intérieur (bras en C des cabines à l'extérieur, mesuré) ; pylône générique P2 caché (`pylones_batis` [0, 1]),
+   câble figé à sa hauteur estimée (`alt_cables` [1, 3551,54], profil identique au cm). Nouveau banc
+   `banc_gabarit_cabines --lignes=… --edifice=…` : 13 917 boîtes de cabines de x −60 à +60 m, 0 contact avec le décor,
+   garde au sol affiché 2,35 m ; hors banc : garde au MNT 1 m 1,45 m (x −19, voie descente), 1,96 m aux murs, 0,25 m
+   aux barres hors gabarit. banc_pulse vert (6 arrêts), audit des pylônes inchangé, banc_relief_edifices et
+   banc_porte_a_faux verts. Vue banc_modele : bâtiment, rocher, charpente. ÉCART AU RÉEL : les cabines passent 3 à 7 m
+   AU-DESSUS du toit (pas dans le bâtiment) ; le câble ne peut pas descendre sans creuser le relief HD (garde 1,45 m) ;
+   charpente haute (~27 m au coude) ; voies à la même hauteur ; poulies non modélisées. Pas vu à l'écran. Le décor de
+   midi4 n'est plus reproductible à l'identique (25 bâtiments à ±0,1–1,5 m : hauteurs du pack changées depuis).
 5. Aiguille du Midi : 2e tronçon — gare en porte-à-faux sur le vide, cabine qui entre à la pente du câble (pas
    d'arrondi), pas de montagne bricolée traversable ; piton nord (gare) → passerelle → piton central (ascenseur vers
    l'antenne) → gare du Panoramic sur le côté qui lance dans le vide. Tracteur : visible partout, sans à-coups.
