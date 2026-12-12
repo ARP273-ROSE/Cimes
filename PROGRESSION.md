@@ -1,6 +1,8 @@
 # Progression de Cimes
 
-**REPRENDRE ICI (11/12/2026, midi) — 0.2.11 PUBLIÉE ; PLAN DU 11/12 ci-dessous, à dérouler dans l'ordre (cocher au fil de l'eau)** — ancien repère : version 0.2.5 publiée (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
+**REPRENDRE ICI (12/12/2026, midi) — 0.2.14 PUBLIÉE** (0.2.13 retirée ; paquets `essai31` des 5 stations envoyés sur `stations` ; décors HD inchangés). Après l'étiquette, sur main, NON publiés : relief lointain à deux mailles + lacs (option, essai Chamonix, point 19). En cours : pylônes près des gares relevées, gares de téléphériques et de 3S sous le relevé (point 13). Rien de la 0.2.14 n'a été vu à l'écran.
+
+**Repère précédent (11/12/2026, midi) — 0.2.11 PUBLIÉE ; PLAN DU 11/12 ci-dessous, à dérouler dans l'ordre (cocher au fil de l'eau)** — ancien repère : version 0.2.5 publiée (étiquette `v0.2.5` ; 0.2.4 = commit 711c62d). Détail : `JOURNAL.md`.
 
 
 **PLAN DU 11/12** (demandes de l'utilisateur du 11/12, classées ; Tignes n'est PAS touché sauf mention) :
