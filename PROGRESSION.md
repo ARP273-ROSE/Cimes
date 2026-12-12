@@ -381,6 +381,46 @@
     −10,8, Thorens 3S amont −12,5, Skyway, Arp/Youla, Testa Grigia ; TSD à plus de 4 m de demi-dénivelée (Bruyères 1
     −7,8, Pointe de Chéry −8,2, Évettes −10,4, Hirli −6,8) ; les nouveaux défauts de pylônes ci-dessus (gares
     relevées de 2 à 4,3 m : les pylônes de nez à revoir) ; pas vu à l'écran ; paquets non publiés.
+    (12/12, branche agent/tph) GARES DE TÉLÉPHÉRIQUE ET DE 3S restées sous le relevé : cause établie gare par gare
+    (banc_altitude_gares, nouvelle option `--coupe` : sol des lignes et relief à 25 m tous les 6 m sur l'axe ; relevé au
+    mètre et photo du pack HD, emprises BD TOPO), corrigé par DONNÉES (compléments, valeurs ESTIMÉES et sourcées dans
+    « sources ») ; paquets refaits dans build/ (tph1-*, non publiés ; paquets de base identiques octet pour octet à
+    essai31). Écart jeu − relevé au nez, avant → après :
+    Chamonix — Brévent aval −15,5 → −1,4 m (point de la carte au milieu du bâtiment, au bord d'un ressaut de 55 m ;
+    le moteur prolongeait la gare au-dessus : `avances_aval` 20 m) ; 3S Grands Montets amont −10,8 → −0,3 (crête du col,
+    déblai puis plat à mi-hauteur : `gares_accrochees`) ; Pointe Helbronner, Panoramic aval −6,4 → −0,4 et Skyway amont
+    −6,9 → −0,9 (le couloir sous le câble du Panoramic abaissait le sol sous sa propre gare, dont la pièce de plain-pied
+    entraînait l'arrivée de la Skyway, 7 m sous le seuil de la gare bâtie : Panoramic aval accrochée) ; Arp aval et Youla
+    amont −7,3 → −2,4 (gare d'Arp étendue au-dessus du versant, son déblai creusait aussi l'arrivée de Youla à 6 m :
+    Arp aval accrochée) ; Évettes aval −10,4 → −2,7 (replat de 12 m devant le point, ressaut derrière : avance 10 m +
+    accrochée). 3 Vallées — Thorens amont −12,5 → +3,5 (point au dos du bâtiment, replat réel à 3 000-3 002 m arrondi
+    par la maille de 25 m : `reculs_amont` 12 m + accrochée ; Face Nord amont, voisine, −0,1 → +2,0 : le déblai de Thorens
+    ne la creuse plus) ; Bruyères 1 aval −7,8 → −0,6 (bâtiment de 31 m côté ligne à 6 m au-delà : avance 20 m).
+    Portes du Soleil — Pointe de Chéry aval −8,2 → −0,8 (replat du relevé au mètre, gare posée au-delà : avance 18 m).
+    Zermatt — Hirli aval −6,8 → −0,7 (point au milieu de la gare, fond au-dessus de la pente : avance 10 m + accrochée) ;
+    3S Testa Grigia aval −8,5 → −0,7 (point au dos d'un bâtiment de 50 m : avance 20 m ; quai 3 455,0 → 3 453,7 m, publié
+    3 458 : l'écart venait surtout du point de mesure) ; Petit Cervin, 3S amont −8,4 → −2,3 et Glacier Ride II amont
+    −3,6 → +2,8 (même bâtiment accroché à la paroi : accrochées + `paliers` commun à 3 821 m, sans relever le sol devant
+    le nez du second). Gares à plus de 5 m : Chamonix 11 → 4, 3 Vallées 3 → 1, Zermatt 10 → 7, Portes du Soleil 3 → 2 ;
+    aucune autre gare ne bouge ; Tignes identique (134 gares).
+    Moteur : pied du bâtiment aval des téléphériques déduits (`_batiment_aval_gm`) descendu sous le sol le plus bas de
+    son emprise (le fond restait en l'air sur un ressaut) ; rien d'autre (les téléphériques déduits sont déjà sur
+    poteaux : accrocher suffit, pas de quai imposé côté aval).
+    Bancs : audit des pylônes des lignes touchées — 3 Vallées 4 → 0 (Thorens : 4 survols de 70 à 83 m disparus, pylônes
+    de 76-78 m → 32-47 m, garde P6 2,7 → 7,9 m), Portes du Soleil 0 → 0, Zermatt 0 → 0, Chamonix 6 → 7 (NOUVEAU :
+    Évettes P1 1,89 → 2,64°/galet, 6 galets, pylône de 10 → 17 m sous la gare remontée de 10 m ; Panoramic inchangé) ;
+    banc_porte_a_faux OK (mêmes valeurs), banc_pulse Panoramic à bord 1200 s OK (6 arrêts) ; banc_tph Chamonix : 11
+    lignes OK, `tph80_skyway_monte_bianco` en ÉCHEC avant comme après (« caisse ronde, a tourné de 0° », ligne non
+    touchée) ; banc_tph Zermatt (Plateau Rosa, Petit Cervin) OK ; banc_station OK sur le 3S des Grands Montets et
+    les deux 3S de Zermatt ; Thorens : banc_station en échec avant comme après, comme les autres funitels (Péclet,
+    Grand Fond : « rien en 60 s » à l'embarquement, point 15).
+    RESTE : rien vu à l'écran ; 3S Grands Montets amont : skieur déposé 7,8 m au-dessus du relief (0,25 avant) —
+    plate-forme haute sur une crête étroite, il faudra un édifice quand la gare réelle sera finie ; Évettes P1 ;
+    Pavillon du Mont Fréty, Skyway 2 aval −9,4 NON touché (deux nez à 31 m sur une pente de 30 %, même niveau : édifice
+    à faire) ; non traités, autre cause (nœud de gares : déblais et pièces des voisines) : Furi −6,3/−5,7,
+    Blauherd–Rothorn aval −6,6, Plan Maison +7,9/−6,0, Prodains 3S amont −6,2 (gare sous la falaise d'Avoriaz),
+    Matterhorn Express 4 amont, Bec Carré, Rosaël, Index, Tabé, Lognan (−5 à −6 m) ; Helbronner : relevé à 25 m
+    (3 434 m) 20 m sous la gare réelle ; échec de banc_tph sur tph80 à instruire.
     (12/12 matin) 3 Vallées (jardin01) 41 défauts : 0 garde négative, 9 gardes de 0,4 à 1,9 m (6 à 30-34 m d'une
     gare : approche du quai), 13 galets > 2,1°, 17 survols (dont 10 des funitels, limite 60 m des cabines fermées), 2
     compressions où le câble décolle. Chamonix (midi4) 35 : 0 garde négative, 5 gardes 0,3-2,0 m, 24 galets, 3 survols,

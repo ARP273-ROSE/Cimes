@@ -2076,7 +2076,12 @@ func _batiment_aval_gm() -> void:
 	var hx: float = voie * 0.5 + 5.0
 	var prof: float = 16.0
 	var z_g: float = TphGrandeMotte.Z_NEZ
-	var y_bas: float = minf(_sol(-hx, z_g + prof * 0.5), _sol(hx, z_g + prof * 0.5)) - y_q - 1.0
+	# pied du bardage : sous le sol le plus bas de l'emprise, coins du fond compris (gare accrochée au bord d'un ressaut,
+	# Planpraz : pris au milieu seulement, le fond du bâtiment restait en l'air au-dessus de la pente)
+	var y_bas: float = INF
+	for zb in [0.3, prof * 0.5, prof + 0.3]:
+		y_bas = minf(y_bas, minf(_sol(-hx, z_g + zb), _sol(hx, z_g + zb)))
+	y_bas -= y_q + 1.0
 	var h: float = 5.0 - y_bas
 	var bat: Node3D = Node3D.new()
 	bat.name = "Batiment"
