@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Relief lointain d'un relevé : les montagnes autour du relief détaillé, à maille large, pour l'horizon.
 
-    relief_lointain.py RELEVE [--marge M] [--pas M]
+    relief_lointain.py RELEVE [--marge M] [--pas M] [--net] [--photo [--brut DOSSIER]]
     relief_lointain.py RELEVE --horizon        (silhouettes lointaines, maille 1 à 1,5 km : relief_horizon.*)
 
 Portée de l'horizon, calculée pour le lieu : du plus haut point où l'on monte (arrivée de la plus haute remontée,
@@ -13,6 +13,11 @@ Sans lui, le moteur prolonge le bord du relief détaillé à plat jusqu'à l'hor
 sommets du bord). Écrit RELEVE/moteur/relief_lointain.f32 (rangées du nord au sud, flottants 32 bits petit-boutistes)
 et RELEVE/moteur/relief_lointain.json ({"nx", "nz", "x0", "z0", "pas"} dans le repère du relevé), que la porte du
 moteur lit à la place du bord prolongé. Source : relief mondial en tuiles (toutes frontières), au pas demandé.
+
+--net : le moteur maille l'anneau au pas du relevé et jusqu'à son bord (« pas_moteur » dans le .json) ; sans lui,
+il garde sa maille de 250 m sur 30 km. --photo : photo aérienne de l'anneau (moteur/relief_lointain_photo.jpg,
+ligne 0 au nord, bords = bords de la grille) prise à la mosaïque Sentinel-2 sans nuages de 2016 (10 m, EOX, CC BY 4.0),
+à la place de la teinte selon l'altitude ; --brut garde les réponses du service dans un dossier à part.
 """
 import argparse
 import json
@@ -33,6 +38,43 @@ def grille(dossier: Path) -> dict:
     return g
 
 
+WMS_S2 = ("https://tiles.maps.eox.at/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:4326"
+          "&LAYERS=s2cloudless&FORMAT=image/jpeg")
+PHOTO_MAX = 4096          # px de côté : le moteur ne garde pas plus (relief_builder, _ortho_l)
+PHOTO_PAS_MIN = 20.0      # m par pixel : la mosaïque est à 10 m
+BLOC = 1024
+
+
+def photo(repere, x0: float, z0: float, x1: float, z1: float, sortie: Path, brut: str | None) -> None:
+    """Photo aérienne de [x0, x1] × [z0, z1] (repère du relevé, bords de l'image = ces bords), en blocs de BLOC px."""
+    import io
+    import time
+
+    from PIL import Image
+    from releve_station import chercher
+    px = max((x1 - x0) / PHOTO_MAX, (z1 - z0) / PHOTO_MAX, PHOTO_PAS_MIN)
+    w, h = int(round((x1 - x0) / px)), int(round((z1 - z0) / px))
+    px_x, px_z = (x1 - x0) / w, (z1 - z0) / h
+    image = Image.new("RGB", (w, h))
+    if brut:
+        Path(brut).mkdir(parents=True, exist_ok=True)
+    for j in range(0, h, BLOC):
+        for i in range(0, w, BLOC):
+            bw, bh = min(BLOC, w - i), min(BLOC, h - j)
+            nord, ouest = repere.geo(x0 + i * px_x, z0 + j * px_z)
+            sud, est = repere.geo(x0 + (i + bw) * px_x, z0 + (j + bh) * px_z)
+            octets = chercher("%s&BBOX=%.8f,%.8f,%.8f,%.8f&WIDTH=%d&HEIGHT=%d" % (WMS_S2, sud, ouest, nord, est, bw, bh))
+            if brut:
+                (Path(brut) / ("s2_%05d_%05d.jpg" % (j, i))).write_bytes(octets)
+            morceau = Image.open(io.BytesIO(octets))
+            if morceau.size != (bw, bh):
+                raise SystemExit("photo : bloc de taille inattendue")
+            image.paste(morceau.convert("RGB"), (i, j))
+            time.sleep(0.2)
+    image.save(sortie, "JPEG", quality=85)
+    print("photo : %d × %d px, %.1f m/px, %d Ko" % (w, h, px_x, sortie.stat().st_size >> 10), file=sys.stderr)
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("releve")
@@ -40,6 +82,9 @@ def main() -> int:
     p.add_argument("--pas", type=float, default=200.0, help="maille (m)")
     p.add_argument("--horizon", action="store_true",
                    help="silhouettes lointaines (du Mont Blanc on voit le Léman, les Écrins, Lyon) : 190 km, maille 1,5 km")
+    p.add_argument("--net", action="store_true", help="le moteur maille l'anneau au pas du relevé, jusqu'à son bord")
+    p.add_argument("--photo", action="store_true", help="photo aérienne réduite de l'anneau (Sentinel-2 2016)")
+    p.add_argument("--brut", help="dossier où garder les réponses du service de photo (données non vérifiées)")
     a = p.parse_args()
     dossier = Path(a.releve)
     nom = "relief_lointain"
@@ -83,7 +128,7 @@ def main() -> int:
     zoom = 13
     while zoom > 8 and 40_075_000.0 * np.cos(np.radians(repere.lat)) / (256 * 2 ** (zoom - 1)) <= a.pas / 2:
         zoom -= 1
-    brut = relief_terrarium(g_sud, g_ouest, g_nord, g_est, pas_lat, pas_lon, zoom)
+    brut = relief_terrarium(g_sud, g_ouest, g_nord, g_est, pas_lat, pas_lon, zoom, tuiles_max=1600)
     trous = ~np.isfinite(brut) | (brut < -500.0) | (brut > 9000.0)
     if trous.mean() > 0.2:
         raise SystemExit("relief lointain : %d %% sans donnée" % round(100 * trous.mean()))
@@ -97,8 +142,13 @@ def main() -> int:
     h = bilineaire(brut, fx[None, :].repeat(nz, 0), fy[:, None].repeat(nx, 1)).astype("<f4")
     (dossier / "moteur").mkdir(exist_ok=True)
     (dossier / "moteur" / (nom + ".f32")).write_bytes(h.tobytes())
-    (dossier / "moteur" / (nom + ".json")).write_text(
-        json.dumps({"nx": nx, "nz": nz, "x0": x_min, "z0": z_min, "pas": a.pas}))
+    tete = {"nx": nx, "nz": nz, "x0": x_min, "z0": z_min, "pas": a.pas}
+    if a.net and not a.horizon:
+        tete["pas_moteur"] = a.pas
+    if a.photo and not a.horizon:
+        photo(repere, xs[0], zs[0], xs[-1], zs[-1], dossier / "moteur" / "relief_lointain_photo.jpg", a.brut)
+        tete["photo"] = True
+    (dossier / "moteur" / (nom + ".json")).write_text(json.dumps(tete))
     print(json.dumps({"nx": nx, "nz": nz, "x0": x_min, "z0": z_min, "pas": a.pas, "min": float(h.min()), "max": float(h.max())}))
     return 0
 

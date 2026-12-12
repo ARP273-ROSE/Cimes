@@ -169,7 +169,7 @@ def recaler_sur_hd(relief: np.ndarray, tuiles: Path, portee_m: float = 500.0):
     return (relief + correction).astype("<f4"), bilan
 
 
-def relief_terrarium(sud, ouest, nord, est, pas_deg_lat, pas_deg_lon, z: int = 13) -> np.ndarray:
+def relief_terrarium(sud, ouest, nord, est, pas_deg_lat, pas_deg_lon, z: int = 13, tuiles_max: int = 400) -> np.ndarray:
     from PIL import Image
     n = 2 ** z
 
@@ -179,7 +179,7 @@ def relief_terrarium(sud, ouest, nord, est, pas_deg_lat, pas_deg_lon, z: int = 1
 
     x0, y0 = (int(v) for v in tuile(nord, ouest))
     x1, y1 = (int(v) for v in tuile(sud, est))
-    if (x1 - x0 + 1) * (y1 - y0 + 1) > 400:
+    if (x1 - x0 + 1) * (y1 - y0 + 1) > tuiles_max:
         raise SystemExit("emprise trop grande pour le relief en tuiles")
     mosaique = np.empty(((y1 - y0 + 1) * 256, (x1 - x0 + 1) * 256), dtype=np.float32)
     for ty in range(y0, y1 + 1):
