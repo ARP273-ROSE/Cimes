@@ -441,6 +441,18 @@ module C++ copié du dépôt d'origine), `godot --headless --path moteur --impor
 haute définition par `--pack-hd=dossier`. Le dépôt d'origine avance encore : ses changements se
 reportent par `outils/reprendre_moteur.sh [--essai] <dépôt> <commit>` (différence appliquée, plus de copie en bloc).
 
+Découpe de `ligne_remontee.gd` (12/12) : le fichier touchait le plafond de 450 000 octets par script
+(`tests/test_moteur_neutre.py`). Le tracé — profil, chaînette, têtes de pylônes, garde au sol, galets et balanciers,
+nez, courbe du câble entre les appuis, retour de téléski, tranches de construction, avec leurs variables et
+constantes — est passé tel quel dans `moteur/scripts/ligne_remontee_trace.gd`, classe de base `LigneRemonteeTrace`
+dont `LigneRemontee` hérite (449 383 → 349 454 octets ; base 100 851). Aucune ligne de calcul changée, mêmes
+noms (`LigneRemontee.chainette`, `.GARDE`, `.fermeture`… passent par l'héritage). Une différence du dépôt
+d'origine qui touche ces fonctions se reporte désormais dans le fichier de base (à la main si `reprendre_moteur.sh`
+la rejette). Vérifié avant/après sur les mêmes paquets : audit des pylônes (3 Vallées, Zermatt) identique,
+banc_station / banc_pulse / banc_porte_a_faux verts aux mêmes trajets, empreinte des maillages identique (démonstration ;
+3 Vallées aux rails de traversée près, qui varient aussi d'un passage à l'autre de l'original), construction inchangée
+(Zermatt : 44–51 s avant, 44–46 s après).
+
 | Indicateur | Valeur |
 |---|---|
 | Tests Rust | 62 verts (avec et sans parallélisme) ; clippy, fmt, deny, audit verts |
