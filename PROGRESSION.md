@@ -129,7 +129,9 @@
     télésièges surtout ; 3 gardes négatives). Pylône ESTIMÉ intercalé par le moteur là où le câble chargé reste sous la
     garde têtes au plafond (`_intercaler_pour_garde`, hauteurs calculées seulement, 3 au plus par ligne) : Têtes réglé
     (−6,5 m → plus de défaut), Grand Paradis −7,6 → −1,8 m (ligne relevée droite à tort, point 16), Bochasses −0,6 m à
-    32 m de l'arrivée laissé. RESTE : Brochaux 2,8–3,3°/galet (P9, P11), survols, 3 Vallées et Chamonix à auditer.
+    32 m de l'arrivée laissé. Zermatt (essai28) : 5 pylônes ESTIMÉS intercalés (Pancheron, Lago–Goillet,
+    Breitboden–Rosenritz ×3 où le câble passait 12 à 15 m sous le sol) ; 25 défauts restants, surtout galets
+    > 2,1°/galet et une garde à −5,9 m. RESTE : Brochaux 2,8–3,3°/galet (P9, P11), survols, 3 Vallées et Chamonix à auditer.
 14. ✅ (complément) Prodains Express (Avoriaz) : 3S et non téléphérique (Leitner-Poma 2013, 7 m/s, voie 10 m, 35 places).
 15. FUNITEL à apprendre au moteur (Péclet, Funitel 3 Vallées, Grand Fond, Thorens — aujourd'hui dessinés en 3S) : deux
     tracteurs par voie (Péclet : écartement 3,4 m, voie 7,2 m, câbles de 50 mm, 6,66 m/s, cabines à 4 pinces Städeli,
