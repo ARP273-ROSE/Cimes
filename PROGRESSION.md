@@ -211,6 +211,30 @@
     disparus), gare amont à 451,8 m relatif ; les 59 autres lignes strictement identiques (596 lignes d'audit).
     Paquet non publié, pas vu à l'écran. RESTE : point amont OSM pris pour le nez — d'autres gares peuvent l'avoir
     (audit en masse à faire : écart gare du jeu / profil relevé > 5 m).
+    (12/12, branche agent/altgares) AUDIT EN MASSE des altitudes de gares : nouveau banc `cimes/banc_altitude_gares.gd`
+    (quai posé par le domaine, sans construire les lignes, contre le profil relevé au nez posé et au point de la carte,
+    et le relief à 25 m d'origine sous l'emprise ; `--liste-plain-pied` donne en plus la pièce de chaque gare).
+    Gares à plus de 5 m du relevé (paquets furgg01, angle01, midi4, jardin01, essai27) : Zermatt 15/120, Portes du
+    Soleil 9/358, Chamonix 17/198, 3 Vallées 20/282, Praz de Lys 0/42 ; Tignes (audit seul) 15/134. Presque toutes
+    SOUS le relevé (−5 à −15,5 m) : gare sur un versant, déblai à 35 % puis plat à mi-hauteur de l'aire d'arrivée.
+    Photo aérienne du pack HD (vignettes graduées sur l'axe) : sur plusieurs gares le point de la carte est DANS le
+    bâtiment (milieu ou dos), et le moteur prolonge la gare au-delà, sur la pente. Corrigé par `gares_decalees`
+    (ESTIMÉ sur la photo, ±4 m ; paquets de base identiques octet pour octet aux références) : Planachaux aval +15 m
+    (−10,5 → −6,8 m), Bochasses aval +16 (−7,3 → −4,4) et amont −9 (−5,8 → −2,5), Sunnegga–Blauherd aval +18
+    (−8,5 → −2,9), Kumme aval +16 (−7,5 → −5,8 au nez, −2,4 au point de la carte), Plan de l'Eau aval +23
+    (−7,6 → −1,1) ; aucune autre gare ne bouge. banc_audit_pylones sur ces lignes : Bochasses 2 → 1 (garde −0,6 →
+    +3,1 m, le point (c) ci-dessous), Kumme 4 → 1 (gardes 1,9 m et P2 2,17°/galet disparus ; P1 3,08 → 3,31°/galet),
+    Sunnegga, Planachaux, Plan de l'Eau 0 → 0. Essayé puis RETIRÉ : Tabé aval +20 m (−7,5 → −1,1 m) — P1 à 42 m du
+    nez devient pylône de nez (< 45 m), P2 relevé à 23 m, survol de 122 m au-dessus de 15 m (0 → 1 défaut).
+    RESTE (photo ambiguë, antérieure à l'appareil, gare d'angle, édifice ou téléphérique) : Zermatt 3S Testa Grigia
+    aval −8,6 (point au dos du bâtiment ?), 3S Petit Cervin amont −8,8, Matterhorn Express Schwarzsee (angle) −7,4 à
+    −7,9, Furi (TPH) −6,9/−7,5, Blauherd–Rothorn aval −7,0, Plan Maison TPH amont +8,2, Hirli aval −7,6 (point au
+    nez : pente) ; Chamonix Brévent TPH aval −15,5 (point au dos du bâtiment, au-dessus d'un ressaut : probable),
+    Grands Montets 3S amont −10,8 (photo de chantier), Évettes aval −10,6 (TSF sur une pente de 45° à 25 m), Skyway,
+    Panoramic, Arp/Youla −8 à −9,7, Tabé (voir plus haut) ; 3 Vallées Thorens 3S amont −12,8, Bruyères 1 aval −8,5
+    (point au milieu, bout côté ligne incertain), Saulire Express 2 amont −7,1 ; Portes du Soleil Pointe de Chéry
+    aval −8,8 (chantier ?) ; les autres entre −5 et −7 m. Tignes : TKD 3000 amont −25,7 (profil relevé 26 m au-dessus
+    du relief, amont déplacé), Fontaine Froide +14,1, Brévières +11 (gares déjà réglées). Paquets non publiés.
     (12/12 matin) 3 Vallées (jardin01) 41 défauts : 0 garde négative, 9 gardes de 0,4 à 1,9 m (6 à 30-34 m d'une
     gare : approche du quai), 13 galets > 2,1°, 17 survols (dont 10 des funitels, limite 60 m des cabines fermées), 2
     compressions où le câble décolle. Chamonix (midi4) 35 : 0 garde négative, 5 gardes 0,3-2,0 m, 24 galets, 3 survols,
@@ -228,7 +252,8 @@
     jusqu'au quai, galets de la fiche (4 à 12) — donnée à reprendre (position/altitude des gares, pylônes ; Brochaux :
     positions ESTIMÉES tous les 80 m) ; ordre des galets de fiche aval/amont à vérifier sur Chavanne ; (b) ✅ Zermatt,
     Furggsattel P17 garde −5,9 m : réglé (voir 12/12 jour) ;
-    (c) Portes du Soleil : Grand Paradis −1,8 m (point 16), Bochasses −0,6 m à 32 m de l'arrivée ; (d) survols des
+    (c) Portes du Soleil : Grand Paradis −1,8 m (point 16), Bochasses −0,6 m à 32 m de l'arrivée (réglé, +3,1 m : gares
+    décalées, voir 12/12 agent/altgares) ; (d) survols des
     télésièges (PdS 15, 3V 7) ; (e) Glacier des Bossons P12 et Sources P6 > 18 m.
 14. ✅ (complément) Prodains Express (Avoriaz) : 3S et non téléphérique (Leitner-Poma 2013, 7 m/s, voie 10 m, 35 places).
 15. FUNITEL à apprendre au moteur (Péclet, Funitel 3 Vallées, Grand Fond, Thorens — aujourd'hui dessinés en 3S) : deux
