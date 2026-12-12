@@ -74,6 +74,54 @@ def decouper(releve: Path, cle: str, gares: list) -> list:
     return cles
 
 
+def decaler_aval(releve: Path, lg: dict, m) -> bool:
+    """Gare aval déplacée de `m` mètres en travers de la ligne (à droite en regardant l'amont, négatif : à gauche), la
+    gare amont fixe : deux gares voisines dont les quais se recouvrent dans le jeu (Funitel et télésiège des
+    3 Vallées). Point de la carte gardé dans `aval_releve`, altitude décalée de l'écart du relief entre les deux
+    points, profil relu sur le relief du relevé (comme decouper), pylônes reportés à la même fraction de la ligne.
+    Rejouable : recalculé depuis `aval_releve`, rien ne change à valeur égale. Rend True si la ligne a changé."""
+    import math
+
+    import numpy as np
+    from releve_station import Repere, bilineaire
+
+    if not isinstance(m, (int, float)) or not 0.0 < abs(float(m)) <= 20.0:
+        raise SystemExit(f"ligne {lg.get('cle')} : decalage_aval_droite = {m!r} (m, 0 < |m| ≤ 20)")
+    if lg.get("decalage_aval_droite") == float(m):
+        return False
+    grille = json.loads((releve / "relief.grille").read_text(encoding="utf-8"))
+    origine = json.loads((releve / "station.json").read_text(encoding="utf-8"))["origine"]
+    relief = np.fromfile(releve / "relief.f32", dtype="<f4").reshape(int(grille["nz"]), int(grille["nx"]))
+    rep = Repere(float(origine["lat"]), float(origine["lon"]))
+    pas = float(grille["pas"])
+
+    def hauteur(x: float, z: float) -> float:
+        return float(bilineaire(relief, np.array([[(x - grille["x0"]) / pas]]), np.array([[(z - grille["z0"]) / pas]]))[0, 0])
+
+    if "aval_releve" not in lg:
+        lg["aval_releve"] = list(lg["aval"])
+        lg["altitude_aval_releve"] = lg["altitude_aval"]
+    a0, b = rep.local(*lg["aval_releve"]), rep.local(*lg["amont"])
+    l0 = math.dist(a0, b)
+    # (x vers l'est, z vers le sud : la droite de (ux, uz) est (-uz, ux))
+    ux, uz = (b[0] - a0[0]) / l0, (b[1] - a0[1]) / l0
+    a = (a0[0] - uz * float(m), a0[1] + ux * float(m))
+    lk = math.dist(a, b)
+    h0 = hauteur(*a)
+    n = max(2, int(math.ceil(lk / pas)))
+    lg["profil"] = [[round(lk * j / n, 2), round(hauteur(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n) - h0, 2)]
+                    for j in range(n + 1)]
+    lg["altitude_aval"] = round(float(lg["altitude_aval_releve"]) + h0 - hauteur(*a0), 2)
+    l_avant = math.dist(rep.local(*lg["aval"]), b)
+    for q in lg.get("pylones", []):
+        q["d"] = round(float(q["d"]) * lk / l_avant, 2)
+    lg["aval"] = [round(v, 7) for v in rep.geo(*a)]
+    lg["decalage_aval_droite"] = float(m)
+    if "position de la gare aval" not in lg.get("estime", []):
+        lg["estime"] = lg.get("estime", []) + ["position de la gare aval"]
+    return True
+
+
 def completer(releve: Path, complements: dict) -> dict:
     bilan = {"trains": 0, "edifices": 0}
     # lignes à gares intermédiaires en ligne, coupées en tronçons (avant tout ce qui lit leurs clés)
@@ -135,6 +183,8 @@ def completer(releve: Path, complements: dict) -> dict:
                 raise SystemExit(f"ligne : « {cle} » n'est pas une ligne du relevé")
             lg = json.loads(f.read_text(encoding="utf-8"))
             change = False
+            if "decalage_aval_droite" in regl:
+                change = decaler_aval(releve, lg, regl["decalage_aval_droite"]) or change
             if "altitude_amont" in regl:
                 profil = lg["profil"]
                 ecart = float(regl["altitude_amont"]) - (float(lg["altitude_aval"]) + float(profil[-1][1]))
