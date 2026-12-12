@@ -42,6 +42,26 @@ func _sol(lg: Node, d: float) -> float:
 	return maxf(lg.terrain(d), maxf(lg._sol_ligne(v * 0.5 + lg.decalage_axe(d), -d), lg._sol_ligne(-v * 0.5 + lg.decalage_axe(d), -d)))
 
 
+## Les deux brins passent-ils, à l'abscisse d (altitude y du câble chargé, repère de la ligne), dans un volume où le
+## relief de la station n'est pas dessiné (ReliefBuilder.percer_volume : tranchée sous le rocher fin d'un édifice) ?
+## Là, la garde se lit sur le décor (banc_gabarit_cabines), pas sur ce relief.
+func _percee(lg: Node, d: float, y: float) -> bool:
+	var vols: Variant = _main.relief.get("_volumes")
+	if not (vols is Dictionary) or (vols as Dictionary).is_empty():
+		return false
+	var v: float = float(lg.get("voie"))
+	for s in [-1.0, 1.0]:
+		var w: Vector3 = (lg as Node3D).global_transform * Vector3(s * v * 0.5 + float(lg.decalage_axe(d)), y, -d)
+		var dedans: bool = false
+		for l in (vols as Dictionary).values():
+			for xf in l:
+				var q: Vector3 = (xf as Transform3D).affine_inverse() * w
+				dedans = dedans or (absf(q.x) <= 1.0 and absf(q.y) <= 1.0 and absf(q.z) <= 1.0)
+		if not dedans:
+			return false
+	return true
+
+
 func _auditer(lg: Node) -> void:
 	var fam: String = String(lg.get("famille"))
 	var py: Array = lg.get("pylones")
@@ -108,9 +128,12 @@ func _auditer(lg: Node) -> void:
 		var au_dessus: float = 0.0            # longueur continue au-dessus du survol courant (15 m, siège)
 		var long_max: float = 0.0
 		var x: float = d
+		var perce: Vector2 = Vector2(INF, -INF)
 		while x < d1:
 			var y: float = lg._y_chainette(x, true) - dessous
-			if minf(x, L - x) > 30.0 and y - _sol(lg, x) < garde:
+			if _percee(lg, x, y):
+				perce = Vector2(minf(perce.x, x), maxf(perce.y, x))
+			elif minf(x, L - x) > 30.0 and y - _sol(lg, x) < garde:
 				garde = y - _sol(lg, x)
 				x_garde = x
 			survol = maxf(survol, y - lg.terrain(x))
@@ -119,12 +142,15 @@ func _auditer(lg: Node) -> void:
 			x += 2.0
 		if garde < 2.0:
 			notes.append("! garde %.1f m à d=%.0f" % [garde, x_garde])
+		if perce.x < INF:
+			notes.append("(relief de la station percé de d=%.0f à %.0f : garde au banc_gabarit_cabines)" % [perce.x, perce.y])
 		# EN 12929-1 § 8.3 : siège à 15 m au plus, 25 m sur une courte dépression (100 m au plus d'un tenant)
 		if ouvert and (survol > 25.0 or long_max > 100.0):
 			notes.append("! survol %.0f m (%.0f m au-dessus de 15 m)" % [survol, long_max])
 		elif not ouvert and survol > survol_max:
 			notes.append("! survol %.0f m" % survol)
-		_defauts += notes.size()
+		for n in notes:
+			_defauts += 1 if String(n).begins_with("!") else 0
 		# (--origine : h = hauteur calculée par le moteur, g = galets composés d'après l'angle, n = pylône de nez posé
 		# ou converti par le moteur, + = pylône intercalé ; sans lettre : hauteur et galets des données)
 		var origine: String = ""
