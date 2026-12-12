@@ -13,8 +13,75 @@ import sys
 from pathlib import Path
 
 
+def decouper(releve: Path, cle: str, gares: list) -> list:
+    """Coupe la ligne `cle` du relevé en tronçons à ses gares intermédiaires (une seule ligne de la carte, des gares en
+    ligne où le câble est dévié : Jardin Alpin). `gares` : [[lat, lon], …] de l'aval vers l'amont. Écrit `cle_1`,
+    `cle_2`… (droites d'une gare à l'autre, profil relu sur le relief du relevé comme releve_station.py, pylônes
+    reportés sur leur tronçon) et met la ligne entière de côté (`cle.json.avant_decoupe`). Rejouable : une fois
+    coupée, rien ne change. Rend les clés des tronçons."""
+    import math
+
+    import numpy as np
+    from releve_station import Repere, bilineaire
+
+    cles = [f"{cle}_{k + 1}" for k in range(len(gares) + 1)]
+    f = releve / f"{cle}.json"
+    if not f.is_file():
+        if all((releve / f"{c}.json").is_file() for c in cles):
+            return cles
+        raise SystemExit(f"decoupes : « {cle} » n'est pas une ligne du relevé")
+    if not (isinstance(gares, list) and gares and all(isinstance(g, list) and len(g) == 2
+                                                       and all(isinstance(v, (int, float)) for v in g) for g in gares)):
+        raise SystemExit(f"decoupes.{cle} : [[lat, lon], …] attendu")
+    lg = json.loads(f.read_text(encoding="utf-8"))
+    grille = json.loads((releve / "relief.grille").read_text(encoding="utf-8"))
+    origine = json.loads((releve / "station.json").read_text(encoding="utf-8"))["origine"]
+    relief = np.fromfile(releve / "relief.f32", dtype="<f4").reshape(int(grille["nz"]), int(grille["nx"]))
+    rep = Repere(float(origine["lat"]), float(origine["lon"]))
+    pas = float(grille["pas"])
+
+    def hauteur(x: float, z: float) -> float:
+        return float(bilineaire(relief, np.array([[(x - grille["x0"]) / pas]]), np.array([[(z - grille["z0"]) / pas]]))[0, 0])
+
+    pts = [rep.local(*lg["aval"])] + [rep.local(float(g[0]), float(g[1])) for g in gares] + [rep.local(*lg["amont"])]
+    a, b = pts[0], pts[-1]
+    longueur = math.dist(a, b)
+    ux, uz = (b[0] - a[0]) / longueur, (b[1] - a[1]) / longueur
+    # (abscisses des gares projetées sur l'axe de la ligne entière : celles des pylônes du relevé)
+    ds = [(p[0] - a[0]) * ux + (p[1] - a[1]) * uz for p in pts]
+    if any(not 30.0 < d1 - d0 for d0, d1 in zip(ds, ds[1:])):
+        raise SystemExit(f"decoupes.{cle} : gares hors de la ligne ou dans le désordre ({[round(d) for d in ds]})")
+    for k, c in enumerate(cles):
+        p0, p1 = pts[k], pts[k + 1]
+        lk = math.dist(p0, p1)
+        h0 = hauteur(*p0)
+        m = max(2, int(math.ceil(lk / pas)))
+        profil = [[round(lk * j / m, 2), round(hauteur(p0[0] + (p1[0] - p0[0]) * j / m, p0[1] + (p1[1] - p0[1]) * j / m) - h0, 2)]
+                  for j in range(m + 1)]
+        # pylône relevé sur ce tronçon : la projection sur l'axe entier est affine le long du tronçon droit
+        pylones = []
+        for q in lg.get("pylones", []):
+            t = (float(q["d"]) - ds[k]) / (ds[k + 1] - ds[k])
+            if 0.0 < t < 1.0:
+                pylones.append(dict(q, d=round(t * lk, 2)))
+        t = dict(lg)
+        t.update({"cle": c, "nom": f"{lg.get('nom', cle)} {k + 1}",
+                  "aval": [round(v, 7) for v in rep.geo(*p0)], "amont": [round(v, 7) for v in rep.geo(*p1)],
+                  "altitude_aval": round(h0, 2), "profil": profil, "pylones": pylones,
+                  "source": f"{lg.get('source', '')} ; tronçon {k + 1} sur {len(cles)}, coupé aux gares intermédiaires"})
+        (releve / f"{c}.json").write_text(json.dumps(t, ensure_ascii=False, indent=1), encoding="utf-8")
+    f.rename(releve / f"{cle}.json.avant_decoupe")
+    return cles
+
+
 def completer(releve: Path, complements: dict) -> dict:
     bilan = {"trains": 0, "edifices": 0}
+    # lignes à gares intermédiaires en ligne, coupées en tronçons (avant tout ce qui lit leurs clés)
+    decoupes = complements.get("decoupes")
+    if isinstance(decoupes, dict) and decoupes:
+        for cle, gares in decoupes.items():
+            decouper(releve, cle, gares)
+        bilan["decoupes"] = len(decoupes)
     annexe = releve / "moteur" / "trains.json"
     if annexe.is_file() and isinstance(complements.get("trains"), dict):
         trains = json.loads(annexe.read_text(encoding="utf-8"))
@@ -160,13 +227,20 @@ def completer(releve: Path, complements: dict) -> dict:
             gares[sorte] = {c: float(m) for c, m in table.items()}
         bilan["gares_decalees"] = sum(len(t) for t in decalees.values())
     # lignes à plusieurs tronçons, gare intermédiaire continue (tous les véhicules la traversent) : [[clé du bas, clé du
-    # haut], …] → table JUMELAGES du moteur, [bas, haut, "continu"]
+    # haut], …] → table JUMELAGES du moteur, [bas, haut, "continu"]. [bas, haut, "arret"] : gare intermédiaire où les
+    # cabines s'arrêtent vraiment (portes ouvertes, on y descend et on y monte dans les deux sens : Jardin Alpin) →
+    # « arrets » de gares.json, à part (un jeu plus ancien n'y voit qu'une gare traversée)
     jum = complements.get("troncons")
     if isinstance(jum, list) and jum:
         for j in jum:
-            if not (isinstance(j, list) and len(j) == 2 and all(isinstance(c, str) and (releve / f"{c}.json").is_file() for c in j)):
-                raise SystemExit(f"troncons : {j!r} n'est pas [clé du tronçon bas, clé du tronçon haut]")
+            if not (isinstance(j, list) and len(j) in (2, 3) and all(isinstance(c, str) and (releve / f"{c}.json").is_file() for c in j[:2])
+                    and (len(j) == 2 or j[2] == "arret")):
+                raise SystemExit(f"troncons : {j!r} n'est pas [clé du tronçon bas, clé du tronçon haut(, « arret »)]")
         gares["jumelages"] = [[j[0], j[1], "continu"] for j in jum]
+        arrets = [[j[0], j[1]] for j in jum if len(j) == 3]
+        if arrets:
+            gares["arrets"] = arrets
+            bilan["arrets"] = len(arrets)
         bilan["troncons"] = len(jum)
     # gares voisines posées sur un palier commun à l'altitude donnée : [[[[clé, aval?, arrière m, devant?], …], altitude,
     # marge latérale m, raccord m], …] (table PALIERS du moteur)
