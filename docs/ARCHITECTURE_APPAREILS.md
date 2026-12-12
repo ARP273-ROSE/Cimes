@@ -58,6 +58,9 @@ tout appareil peut être conduit depuis son poste avec le même niveau de détai
    fin, décor, horizon, fiches. Reste : relief principal et orthophotos, sons, pack HD.
 4. **Découpe de `ligne_remontee`** selon les six briques ; le Perce-Neige et le Funival passent
    par la brique Tracé « voie » au lieu de leur pile à part.
+   ✅ 12/12, première pièce : la brique Tracé (profil, chaînette, têtes de pylônes, galets,
+   câble entre les appuis) sort dans `moteur/scripts/ligne_remontee_trace.gd`, classe de base
+   `LigneRemonteeTrace` dont `LigneRemontee` hérite — code déplacé sans changement, mêmes appels.
 5. **`main.gd` en coquille** ; pupitre et salle des machines pour tous.
 6. **Noms de lieux → données**, textes en deux langues.
 7. **Deuxième station** : la preuve.
