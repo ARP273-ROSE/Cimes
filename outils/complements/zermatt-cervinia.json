@@ -1,5 +1,5 @@
 {
- "sources": "Photographies publiées sur Wikimedia Commons (rames Bhe 4/6 de 2022, hôtel et observatoire du sommet), emprises d'OpenStreetMap, fiche de l'exploitant (crémaillère Abt, voie métrique, courant triphasé à deux fils de contact, trois paires de pantographes, 30 km/h). ESTIMÉ d'après photos : toutes les cotes des rames et des édifices.  Livrées de cabines : rouge et blanc du téléphérique du Petit Cervin (reportage de remontees-mecaniques.net), anthracite des cabines de 2012 du Plateau Rosa (photo Wikimedia Commons). Navette Täsch – Zermatt : rouge à bas blanc (photos Wikimedia Commons), cotes ESTIMÉES. Les autres téléphériques gardent la cabine commune, faute de source. Bleu des cabines Zermatt – Furi et Gant – Hohtälli, blanc à lettres vertes de Stafal – Sant'Anna (photos des reportages de remontees-mecaniques.net).",
+ "sources": "Photographies publiées sur Wikimedia Commons (rames Bhe 4/6 de 2022, hôtel et observatoire du sommet), emprises d'OpenStreetMap, fiche de l'exploitant (crémaillère Abt, voie métrique, courant triphasé à deux fils de contact, trois paires de pantographes, 30 km/h). ESTIMÉ d'après photos : toutes les cotes des rames et des édifices.  Livrées de cabines : rouge et blanc du téléphérique du Petit Cervin (reportage de remontees-mecaniques.net), anthracite des cabines de 2012 du Plateau Rosa (photo Wikimedia Commons). Navette Täsch – Zermatt : rouge à bas blanc (photos Wikimedia Commons), cotes ESTIMÉES. Les autres téléphériques gardent la cabine commune, faute de source. Bleu des cabines Zermatt – Furi et Gant – Hohtälli, blanc à lettres vertes de Stafal – Sant'Anna (photos des reportages de remontees-mecaniques.net). Furggsattel, gare amont : le point de la carte est au milieu du bâtiment, posé sur la crête (photo aérienne SWISSIMAGE de swisstopo : toit d'environ 23 m de 15 m en aval à 8 m en amont du point) ; le moteur y met le nez de la gare et la prolongeait de 26 m au-delà, au-dessus du versant italien (60 m de chute en 30 m), et son déblai puis sa mise de plain-pied, mesurés sur ce versant, la mettaient 30 m sous le relevé (garde de −5,9 m après P17) : nez reculé de 16 m (ESTIMÉ sur la photo, à 4 m près) et gare accrochée, au niveau du relief swissALTI3D au point de la carte (3359,8 m ; fiche remontees-mecaniques.net : 456 m de dénivelé, 451,8 m ici).",
  "trains": {
   "crem_r48_cc_zermatt_ggb_gornergrat": {
    "catenaire": {
@@ -2026,5 +2026,7 @@
   "tph100_zermatt_furi": "#5c8fc2#1f385c#5c8fc2",
   "tph125_gant_hohtalli": "#386bad#1a2e4c#386bad",
   "tph70_stafal_sant_anna": "#ededf0#268c4c#ededf0"
- }
+ },
+ "gares_decalees": {"reculs_amont": {"tsd6_furggsattel_gletscherbahn": 16.0}},
+ "gares_accrochees": [["tsd6_furggsattel_gletscherbahn", "amont"]]
 }
