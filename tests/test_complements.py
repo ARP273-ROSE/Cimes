@@ -63,3 +63,48 @@ def test_genre_publie_remplace_celui_de_la_carte(tmp_path):
     assert lu["estime"] == []
     with pytest.raises(SystemExit):
         completer_station.completer(r, {"lignes": {"tph_essai": {"famille": "fusee"}}})
+
+
+def test_ligne_coupee_aux_gares_intermediaires_et_arrets(tmp_path):
+    """Une ligne de la carte à gares en ligne (Jardin Alpin) : coupée en tronçons droits d'une gare à l'autre, profil
+    relu sur le relief, pylônes reportés ; arrêt réel déclaré à part dans gares.json ; rejouable."""
+    import numpy as np
+    from releve_station import Repere
+    r = tmp_path / "releve"
+    (r / "moteur").mkdir(parents=True)
+    nx, nz, pas = 41, 41, 25.0
+    x0 = z0 = -500.0
+    xs = x0 + np.arange(nx) * pas
+    zs = z0 + np.arange(nz) * pas
+    relief = (1000.0 - 0.5 * zs[:, None] + 0.0 * xs[None, :]).astype("<f4")      # pente vers le nord (z < 0)
+    (r / "relief.f32").write_bytes(relief.tobytes())
+    (r / "relief.grille").write_text(json.dumps({"nx": nx, "nz": nz, "x0": x0, "z0": z0, "pas": pas}), encoding="utf-8")
+    (r / "station.json").write_text(json.dumps({"origine": {"lat": 45.0, "lon": 6.0}}), encoding="utf-8")
+    rep = Repere(45.0, 6.0)
+    aval, gare, amont = rep.geo(0.0, 200.0), rep.geo(60.0, 0.0), rep.geo(0.0, -200.0)
+    (r / "tcd_essai.json").write_text(json.dumps({
+        "cle": "tcd_essai", "nom": "Essai", "aval": list(aval), "amont": list(amont), "altitude_aval": 900.0,
+        "profil": [[0.0, 0.0], [400.0, 200.0]],
+        "pylones": [{"d": 100.0, "montee": [[8, "S"]], "descente": [[6, "S"]]},
+                    {"d": 300.0, "montee": [[8, "S"]], "descente": [[6, "S"]]}]}), encoding="utf-8")
+    regl = {"decoupes": {"tcd_essai": [list(gare)]}, "troncons": [["tcd_essai_1", "tcd_essai_2", "arret"]]}
+    bilan = completer_station.completer(r, regl)
+    assert bilan["decoupes"] == 1 and bilan["arrets"] == 1
+    assert not (r / "tcd_essai.json").exists() and (r / "tcd_essai.json.avant_decoupe").is_file()
+    t1 = json.loads((r / "tcd_essai_1.json").read_text(encoding="utf-8"))
+    t2 = json.loads((r / "tcd_essai_2.json").read_text(encoding="utf-8"))
+    longueur = (60.0 ** 2 + 200.0 ** 2) ** 0.5
+    assert t1["nom"] == "Essai 1" and abs(t1["profil"][-1][0] - longueur) < 0.05
+    assert abs(t1["altitude_aval"] - 900.0) < 0.05 and abs(t1["profil"][-1][1] - 100.0) < 0.05
+    assert abs(t2["altitude_aval"] - 1000.0) < 0.05 and abs(t2["profil"][-1][1] - 100.0) < 0.05
+    # pylône à mi-tronçon sur l'axe entier → à mi-tronçon sur le tronçon droit
+    assert [abs(q["d"] - longueur / 2) < 0.05 for q in t1["pylones"] + t2["pylones"]] == [True, True]
+    assert t1["amont"] == t2["aval"]
+    g = json.loads((r / "moteur" / "gares.json").read_text(encoding="utf-8"))
+    assert g["jumelages"] == [["tcd_essai_1", "tcd_essai_2", "continu"]] and g["arrets"] == [["tcd_essai_1", "tcd_essai_2"]]
+    avant = (r / "tcd_essai_1.json").read_text(encoding="utf-8")
+    completer_station.completer(r, regl)
+    assert (r / "tcd_essai_1.json").read_text(encoding="utf-8") == avant
+    for mauvais in ({"troncons": [["tcd_essai_1", "tcd_essai_2", "vite"]]}, {"decoupes": {"tcd_absent": [list(gare)]}}):
+        with pytest.raises(SystemExit):
+            completer_station.completer(r, mauvais)

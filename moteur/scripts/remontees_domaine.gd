@@ -347,6 +347,10 @@ func _jumeler() -> void:
 			# (lignes à plusieurs tronçons : une ligne peut être le haut de l'une et le bas de l'autre — Olympe)
 			bas.continu = true
 			haut.continu = true
+			# (gare intermédiaire à arrêt réel : Jardin Alpin)
+			if (j as Array).size() > 3 and String(j[3]) == "arret":
+				bas.arret_amont = true
+				haut.arret_aval = true
 		else:
 			bas.jumelee = haut
 			haut.jumelee = bas
@@ -1801,7 +1805,7 @@ func _rejoindre_cabine(lg: LigneRemontee, i: int, v: VehiculeRemontee, p: Vector
 	var k: int = _place_libre(_places_prises(lg, i), v.places_banquette() if not lg.tricable() else 6)
 	if k < 0:
 		return false
-	_asseoir_cabine(lg, i, k, zn, not aval)
+	_asseoir_cabine(lg, i, k, zn, not lg.monte_en_gare(i, zn))
 	message.emit("Ensemble — %s" % lg.nom_ligne)
 	return true
 
@@ -2019,8 +2023,11 @@ func _surveiller_reste_cabine() -> void:
 		_reste_cabine.append(xf.affine_inverse() * skieur.global_position)
 		skieur.embarque = true
 	var loc: Vector3 = _reste_cabine[3]
-	skieur.global_position = xf * loc
+	# (sortie de gare d'abord : à l'intermédiaire, la cabine sortie est déjà reposée sur le brin de retour de son
+	# tronçon — la suivre jetait le skieur à 61 m, banc du 11/12/2026, Jardin Alpin ; le relais le pose dans celle
+	# du tronçon voisin, au même endroit)
 	if lg.zone_vehicule(i) != "ligne":
+		skieur.global_position = xf * loc
 		return
 	var aval: bool = _reste_cabine[2]
 	_reste_cabine = []
@@ -2102,7 +2109,7 @@ func _entrer_cabine(lg: LigneRemontee, p: Vector3) -> bool:
 			continue
 		# la cabine roule vers son −Z : en montant (gare aval), la banquette
 		# arrière regarde l'amont ; en descendant, la banquette avant
-		var avant: bool = zn == "gare_amont"
+		var avant: bool = not lg.monte_en_gare(i, zn)
 		var k: int = clampi(int(round(loc.x / 0.40 + 2.5)), 0, 5) if lg.tricable() else v.place_cabine(loc.x)
 		if lg.vaetvient():
 			k = clampi(int(round(loc.z / 1.0)) + 2, 0, 4)
@@ -2119,14 +2126,17 @@ func _asseoir_cabine(lg: LigneRemontee, i: int, k: int, zn: String, avant: bool)
 	var skis: bool = skieur.chausse
 	_guet = []
 	_etat_bord = lg.etat
-	var evt: String = "CHAUSSE" if skis else ("DESCENTE" if zn == "gare_amont" and not lg.vaetvient() else "")
+	# (à l'intermédiaire, le véhicule qui traverse garde son sens : LigneRemontee.monte_en_gare)
+	var monte: bool = lg.monte_en_gare(i, zn)
+	var evt: String = "CHAUSSE" if skis else ("DESCENTE" if not monte and not lg.vaetvient() else "")
 	if not _reste_cabine.is_empty() and _reste_cabine[0] == lg and _reste_cabine[1] == i:
 		evt = "RESTE"
 	_reste_cabine = []
 	if skis:
 		skieur.basculer_ski()
 	v.porte_skis(skis)
-	a_bord = [lg, i, k, zn == "gare_aval", avant]
+	a_bord = [lg, i, k, monte, avant]
+	_inter_embarque = [lg, i] if lg.traverse(i) and lg._lie_zone(zn) else []
 	_bord_cle = ""                     # (à sa place, pas au bout de la cabine du trajet d'avant)
 	_n_pulse = 0
 	_pulse_pique = false
@@ -2143,24 +2153,34 @@ func _asseoir_cabine(lg: LigneRemontee, i: int, k: int, zn: String, avant: bool)
 		_piquer(evt, lg)
 
 
+## Monté dans une cabine à une gare intermédiaire (arrêt réel) : [ligne, véhicule] tant qu'elle y est encore — son quai
+## d'arrivée, qu'elle longe, n'est pas une arrivée pour lui.
+var _inter_embarque: Array = []
+
+
 ## Assis dans un siège de Fresse sur le tronçon de Bollin : à la sortie de la
 ## gare intermédiaire, il continue dans le siège du tronçon haut qui en sort
 ## au même instant, au même endroit (les deux tronçons sont calés).
 ## Vrai si le relais attend : le siège du bas est sorti (posé sur sa descente) mais celui du haut pas encore — les deux
 ## sorties tombent parfois à une image d'écart ; le skieur reste alors une image sur place (il sautait de 61 m, banc de
 ## station du 11/12/2026, Pas du Lac).
+## Dans les deux sens (11/12/2026, Jardin Alpin : on descend aussi d'un bout à l'autre) : en montant (a_bord[3] vrai),
+## de la gare amont du tronçon vers la gare aval de celui du dessus ; en descendant, de sa gare aval vers la gare amont
+## de celui du dessous (les deux sorties de l'intermédiaire sont calées au même instant, `synchroniser`). Avant, le
+## relais ne regardait que la montée : en descendant, on repartait vers le haut sur le tronçon du dessus.
 func _relais_jumele() -> bool:
 	var lg: LigneRemontee = a_bord[0]
 	var i: int = a_bord[1]
-	var h: LigneRemontee = lg.lien(false)
-	if h == null or not lg.traverse(i) or not h.roule:
-		return false
+	var monte: bool = bool(a_bord[3])
+	var h: LigneRemontee = lg.lien(not monte)
+	if h == null or not lg.traverse(i) or not h.roule or (not monte and not lg.continu):
+		return false                   # (Bollin–Fresse : inchangé, relais à la montée seulement)
 	var s: float = lg._vehicules[i][1]
-	var fin: float = float(lg._zones[1][1])
+	var fin: float = float(lg._zones[1 if monte else 0][1])
 	var x: float = fposmod(s - fin, lg.longueur_boucle)
 	if x > 6.0:
 		return false                   # pas encore sorti de l'intermédiaire
-	var sortie: float = float(h._zones[0][1])
+	var sortie: float = float(h._zones[0 if monte else 1][1])
 	var best: int = -1
 	var dmin: float = 8.0
 	for j in range(h._vehicules.size()):
@@ -2171,6 +2191,7 @@ func _relais_jumele() -> bool:
 	if best < 0:
 		return true
 	a_bord = [h, best, a_bord[2], a_bord[3], a_bord[4]]
+	_inter_embarque = []
 	h._placer(best)
 	return false
 
@@ -2196,7 +2217,9 @@ func descente_inter_possible() -> bool:
 	if a_bord.size() != 5 or not is_instance_valid(a_bord[0]):
 		return false
 	var lg: LigneRemontee = a_bord[0]
-	return lg.continu and lg.lien(false) != null and bool(a_bord[3]) and lg.vehicule(a_bord[1]).cabine
+	# (gare intermédiaire à arrêt réel : la cabine s'y arrête déjà, rien à demander)
+	return lg.continu and lg.lien(false) != null and not lg.arret_inter("gare_amont") and bool(a_bord[3]) \
+			and lg.vehicule(a_bord[1]).cabine
 
 
 func basculer_descente_inter() -> void:
@@ -2862,6 +2885,12 @@ func _suivre_siege() -> void:
 	var arr: Array = lg.arrivee(i) if not v.cabine else lg.arrivee_cabine(i)
 	if arr.is_empty() and descente_inter and v.cabine and bool(a_bord[3]):
 		arr = lg.arrivee_intermediaire(i)
+	# monté à la gare intermédiaire (arrêt réel) : son quai d'arrivée n'est pas une arrivée pour lui
+	if not _inter_embarque.is_empty():
+		if _inter_embarque[0] != lg or int(_inter_embarque[1]) != i or lg.zone_vehicule(i) == "ligne":
+			_inter_embarque = []
+		else:
+			arr = []
 	if sur_toit and not arr.is_empty() and bool(arr[0]) != bool(a_bord[3]):
 		# arrivé, encore sur le toit : on redescend par la trappe avant de sortir
 		sur_toit = false
@@ -2892,11 +2921,14 @@ func _suivre_siege() -> void:
 			skieur.dernier_sol = pied
 			skieur.support = null
 			skieur._skis.visible = true
-			message.emit("Portes ouvertes — %s" % lg.nom_ligne)
+			# gare intermédiaire à arrêt réel : on sort, ou, resté immobile, on se rassoit dans le MÊME sens quand la
+			# cabine repart (elle passe au tronçon suivant par le relais)
+			var inter: bool = lg.arret_inter(lg.zone_vehicule(i))
+			message.emit(("Gare intermédiaire, portes ouvertes — %s (immobile : on continue)" if inter else "Portes ouvertes — %s") % lg.nom_ligne)
 			_t_loupe = _t          # en sortant, les cabines qui repartent ne sont pas « loupées »
-			if randf() < 0.33:
+			if randf() < 0.33 and not inter:
 				_piquer("ARRIVEE_BAS" if aval_arr else "ARRIVEE", lg)
-			_reste_cabine = [lg, i, aval_arr]
+			_reste_cabine = [lg, i, bool(a_bord[3]) if inter else aval_arr]
 			a_bord = []
 			_repos = 8.0          # le temps de sortir avant d'être rassis
 			return

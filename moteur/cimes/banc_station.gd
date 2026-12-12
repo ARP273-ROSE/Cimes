@@ -48,6 +48,25 @@ func _etat() -> String:
 		_main.skieur.is_physics_processing(), _main.skieur.global_position.snappedf(1.0), _main.skieur.velocity.length()]
 
 
+## Debout dans la cabine arrêtée à une gare intermédiaire à arrêt réel (Jardin Alpin) : resté immobile, on y est
+## rassis quand elle repart, dans le même sens.
+var _arrets_vus: Dictionary = {}
+
+
+func _arret_inter(rm: RemonteesDomaine) -> bool:
+	if rm._reste_cabine.is_empty() or not is_instance_valid(rm._reste_cabine[0]):
+		return false
+	var lg: LigneRemontee = rm._reste_cabine[0]
+	var zn: String = lg.zone_vehicule(int(rm._reste_cabine[1]))
+	if not lg.arret_inter(zn):
+		return false
+	var cle: String = "%s:%s" % [lg.name, zn]
+	if not _arrets_vus.has(cle):
+		_arrets_vus[cle] = true
+		print("       %s : arrêt à la gare intermédiaire (%s), portes ouvertes, resté à bord après %.0f s" % [_lg.name, cle, _t])
+	return true
+
+
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--modeles="):
@@ -78,6 +97,7 @@ func _suivante() -> void:
 	_repris = false
 	_relaye = false
 	_saut = 0.0
+	_arrets_vus = {}
 	_lg_bord = null
 	if _a_faire.is_empty():
 		_fin()
@@ -171,7 +191,9 @@ func _tick() -> void:
 						str(ab.zone(ab._vehicules[rm.a_bord[1]][1])), _p_prec.snappedf(0.1), sk.global_position.snappedf(0.1)])
 				_saut = maxf(_saut, dj)
 			_p_prec = sk.global_position
-			if rm.a_bord.is_empty():
+			if rm.a_bord.is_empty() and _arret_inter(rm):
+				pass               # (gare intermédiaire à arrêt réel : debout, immobile, il reste dans la cabine)
+			elif rm.a_bord.is_empty():
 				var dest: LigneRemontee = _lg
 				if _descendre and _lg.continu and _lg.lien(false) != null:
 					_verif("%s : descendu à la gare intermédiaire, sans relais" % _lg.name, not _relaye and _saut < 1.0,

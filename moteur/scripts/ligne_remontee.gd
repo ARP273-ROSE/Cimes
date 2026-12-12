@@ -2956,6 +2956,12 @@ var continu: bool = false
 ## restent ceux de Bollin–Fresse seul (double embarquement, un siège sur deux, mode séparé).
 var jum_aval: LigneRemontee = null
 var jum_amont: LigneRemontee = null
+## Gare intermédiaire à ARRÊT RÉEL de ce côté (compléments `troncons` [bas, haut, "arret"] → gares.json « arrets » ;
+## Jardin Alpin, Poma 1979 : une ligne, deux gares en ligne à quai court) : les cabines la traversent toujours, portes
+## ouvertes, mais on y descend (on se lève ; resté immobile, on se rassoit quand elle repart) et on y monte, dans les
+## deux sens. Sans elle (Saulire Express, Olympe, Pas du Lac), on reste à bord.
+var arret_aval: bool = false
+var arret_amont: bool = false
 
 
 func lien(aval: bool) -> LigneRemontee:
@@ -2990,6 +2996,19 @@ func chaine() -> Array:
 ## La gare de la zone `nz` est-elle une intermédiaire (tronçon voisin de ce côté) ?
 func _lie_zone(nz: String) -> bool:
 	return lien(nz == "gare_aval") != null if nz in ["gare_aval", "gare_amont"] else false
+
+
+## La gare de la zone `nz` est-elle une intermédiaire à arrêt réel (on y descend, on y monte) ?
+func arret_inter(nz: String) -> bool:
+	return _lie_zone(nz) and (arret_aval if nz == "gare_aval" else arret_amont)
+
+
+## Sens du véhicule i qui est dans la zone `nz` (vrai : il monte). À l'intermédiaire, le véhicule qui traverse garde
+## son sens : celui du tronçon du dessous y arrive par sa gare amont et monte vers le tronçon du dessus.
+func monte_en_gare(i: int, nz: String) -> bool:
+	if traverse(i) and _lie_zone(nz):
+		return nz == "gare_amont"
+	return nz == "gare_aval"
 const DECAL_CONTOUR: float = 3.6      # contour extérieur du double embarquement
 ## Gares de Bollin allongées : après les deux zones d'embarquement, le contour
 ## extérieur rejoint l'autre sur son rail, puis un seul lanceur (retour
@@ -5633,7 +5652,8 @@ const PORTILLONS_MOBILES: float = 60.0
 func embarquement_ouvert(aval: bool) -> bool:
 	# (séparé : on embarque en bas de Fresse)
 	if continu:
-		return not _lie_zone("gare_aval" if aval else "gare_amont")
+		var nz: String = "gare_aval" if aval else "gare_amont"
+		return not _lie_zone(nz) or arret_inter(nz)
 	return not ((role == "haut" and aval and not separe) or (role == "bas" and not aval))
 
 
@@ -5861,12 +5881,13 @@ func arrivee_cabine(i: int) -> Array:
 	var z: Array = zone(_vehicules[i][1])
 	if z[0] == "ligne":
 		return []
-	if traverse(i) and _lie_zone(z[0]):
+	if traverse(i) and _lie_zone(z[0]) and not arret_inter(z[0]):
 		return []             # elle traverse l'intermédiaire : on reste à bord (descendre : « quitter »)
 	if pulsee():
 		# (marche pulsée : la cabine traverse la fenêtre d'ouverture encore lancée — le joueur sortait à 3,3 m/s, banc
 		# du 11/12/2026 — et ne s'arrête qu'au milieu de la gare : portes ouvertes à l'arrêt seulement)
 		return [z[0] == "gare_aval"] if vitesse_reelle <= 0.0 else []
+	# (intermédiaire à arrêt réel : portes ouvertes au quai d'arrivée, comme au terminus)
 	var x: float = z[1]
 	if x > L_FREIN + 2.3 and x < L_FREIN + 5.0:
 		return [z[0] == "gare_aval"]

@@ -437,7 +437,9 @@ static func _gares_accrochees(brut: PackedByteArray) -> Array:
 	return out
 
 
-## Lignes à plusieurs tronçons (moteur/gares.json « jumelages », outils/completer_station.py) : [bas, haut, "continu"].
+## Lignes à plusieurs tronçons (moteur/gares.json « jumelages », outils/completer_station.py) : [bas, haut, "continu"],
+## suivi de "arret" quand la paire est aussi dans « arrets » (gare intermédiaire où les cabines s'arrêtent vraiment :
+## on y descend et on y monte, Jardin Alpin).
 static func _jumelages(brut: PackedByteArray) -> Array:
 	var out: Array = []
 	if brut.is_empty() or brut.size() > 65536:
@@ -445,9 +447,17 @@ static func _jumelages(brut: PackedByteArray) -> Array:
 	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
 	if not (lu is Dictionary and (lu as Dictionary).get("jumelages") is Array):
 		return out
+	var arrets: Dictionary = {}
+	if (lu as Dictionary).get("arrets") is Array:
+		for a in lu["arrets"]:
+			if a is Array and (a as Array).size() == 2 and a[0] is String and a[1] is String:
+				arrets["%s|%s" % [a[0], a[1]]] = true
 	for j in lu["jumelages"]:
 		if j is Array and (j as Array).size() == 3 and j[0] is String and j[1] is String and String(j[2]) == "continu":
-			out.append([String(j[0]), String(j[1]), "continu"])
+			var e: Array = [String(j[0]), String(j[1]), "continu"]
+			if arrets.has("%s|%s" % [j[0], j[1]]):
+				e.append("arret")
+			out.append(e)
 	return out
 
 
