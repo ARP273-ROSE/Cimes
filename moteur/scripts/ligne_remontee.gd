@@ -693,6 +693,11 @@ func passagers(i: int, montee: bool) -> int:
 	# (TKD : une perche ne part du magasin que pour un skieur — l'affluence règle la cadence des lancers)
 	if famille == "perche_debrayable":
 		return 1 if montee else 0
+	# (traversée d'une intermédiaire : sens du véhicule, pas de sa position — elle change de côté sur les pneus)
+	if jum_aval != null or jum_amont != null:
+		var nz: String = String(zone(float(_vehicules[i][1]))[0])
+		if nz != "ligne" and traverse(i) and _lie_zone(nz):
+			montee = monte_en_gare(i, nz)
 	var e: Array = _pax_veh.get(i, [])
 	if e.is_empty() or bool(e[0]) != montee:
 		var tour: int = (int(e[1]) + 1) if not e.is_empty() else int(OccupationRemontees.heure() * 6.0)
@@ -951,14 +956,66 @@ func _places_joueurs(i: int, v: VehiculeRemontee) -> Array:
 ## Télécabine, 3S en gare : passagers à bord de la cabine i. On sort un à un dans la première moitié de la gare, on entre
 ## un à un dans la seconde, portes ouvertes (retour d'essai PC/PWA du 02/12/2026). SkieursPistes dessine les mêmes gens
 ## sur le quai, aux mêmes abscisses (x_montee_cabine, x_descente_cabine).
-func x_descente_cabine(l: float) -> Vector2:
+## Intermédiaire à arrêt réel (nz) : les deux sur le quai court, portes ouvertes — on descend, puis on monte.
+func x_descente_cabine(l: float, nz: String = "") -> Vector2:
+	if nz != "" and arret_inter(nz):
+		return Vector2(L_FREIN + PORTES_ARRET, L_FREIN + QUAI_ARRET * 0.5)
 	var a: float = L_FREIN + 2.0
 	return Vector2(a, maxf(a + 1.0, minf(a + 6.0, l * 0.46)))
 
 
-func x_montee_cabine(l: float) -> Vector2:
+func x_montee_cabine(l: float, nz: String = "") -> Vector2:
+	if nz != "" and arret_inter(nz):
+		return Vector2(L_FREIN + QUAI_ARRET * 0.5, fin_quai_arret() - PORTES_ARRET)
 	var b: float = l - L_FREIN - 2.0
 	return Vector2(minf(b - 1.0, maxf(b - 6.0, l * 0.54)), b)
+
+
+## Passagers qu'aura le véhicule i au prochain départ dans ce sens, sans tirage (même calcul que passagers()).
+func prevus_sens(i: int, montee: bool) -> int:
+	var e: Array = _pax_veh.get(i, [])
+	if not e.is_empty() and bool(e[0]) == montee:
+		return int(e[2])
+	var tour: int = (int(e[1]) + 1) if not e.is_empty() else int(OccupationRemontees.heure() * 6.0)
+	return OccupationRemontees.occupants(self, places_vehicule(), i, tour, montee)
+
+
+## Véhicule du tronçon voisin qui sort de l'intermédiaire avec le véhicule i de la zone nz (`synchroniser`) : [ligne, i].
+func successeur_inter(i: int, nz: String) -> Array:
+	var aval: bool = nz == "gare_aval"
+	var h: LigneRemontee = lien(aval)
+	if h == null or _tab_s.is_empty() or h._tab_s.is_empty():
+		return []
+	var T: float = (_tab_s.size() - 1) * 0.05
+	var Th: float = (h._tab_s.size() - 1) * 0.05
+	var reste: float = fposmod(_t_de_s(float(_zones[0 if aval else 1][1])) - _t_de_s(float(_vehicules[i][1])), T)
+	var t_sortie_h: float = h._t_de_s(float(h._zones[1 if aval else 0][1]))
+	var best: int = -1
+	var dmin: float = 2.0
+	for j in range(h._vehicules.size()):
+		var d: float = absf(fposmod(t_sortie_h - h._t_de_s(float(h._vehicules[j][1])), Th) - reste)
+		if d < dmin:
+			dmin = d
+			best = j
+	return [h, best] if best >= 0 else []
+
+
+## Intermédiaire à arrêt réel, véhicule i qui la traverse dans la zone nz : [à bord en arrivant, restés à bord, à bord au
+## départ]. Une
+## part descend (un sur trois, ESTIMÉ), d'autres montent : au départ, autant que le véhicule du tronçon voisin qui prend
+## le relais (successeur_inter) — pas de saut du nombre de passagers dessinés au relais.
+func echange_inter(i: int, nz: String) -> Vector3i:
+	var monte: bool = monte_en_gare(i, nz)
+	var n_in: int = passagers(i, monte)
+	var e: Array = _pax_veh.get(i, [0, 0, 0])
+	var restent: int = 0
+	for k in range(n_in):
+		restent += int(posmod(hash([String(name), i, int(e[1]), k]), 3) != 0)
+	var n_out: int = restent
+	var suc: Array = successeur_inter(i, nz)
+	if not suc.is_empty():
+		n_out = (suc[0] as LigneRemontee).prevus_sens(int(suc[1]), monte)
+	return Vector3i(n_in, mini(restent, n_out), n_out)
 
 
 func a_bord_cabine(i: int) -> int:
@@ -966,6 +1023,17 @@ func a_bord_cabine(i: int) -> int:
 	var aval: bool = String(z[0]) == "gare_aval"
 	var x: float = float(z[1])
 	var l: float = float(z[2])
+	if traverse(i) and _lie_zone(z[0]):
+		var monte: bool = monte_en_gare(i, z[0])
+		if not arret_inter(z[0]):
+			return passagers(i, monte)          # (traversée sans arrêt : personne ne descend)
+		var ech: Vector3i = echange_inter(i, z[0])
+		var restent: int = ech.y
+		var dd: Vector2 = x_descente_cabine(l, z[0])
+		var mm: Vector2 = x_montee_cabine(l, z[0])
+		if x < mm.x:
+			return int(round(lerpf(float(ech.x), float(restent), clampf((x - dd.x) / (dd.y - dd.x), 0.0, 1.0))))
+		return int(round(lerpf(float(restent), float(ech.z), clampf((x - mm.x) / (mm.y - mm.x), 0.0, 1.0))))
 	if x < l * 0.5:
 		var d: Vector2 = x_descente_cabine(l)
 		return int(round(passagers(i, not aval) * (1.0 - clampf((x - d.x) / (d.y - d.x), 0.0, 1.0))))
@@ -2514,21 +2582,10 @@ func _galets_nez_tsf() -> void:
 		pylones[i] = q
 
 
-## Têtes imposées (altitude dans le repère de la ligne, origine au sol de la gare aval : la même avec le relief à 25 m et
-## le relief fin), par rang dans les données (« k ») : profils réglés à la main là où le
-## calcul ne trouve pas seul. Un pylône d'extrémité imposé n'est pas un pylône de nez (il reste à sa place).
-## TCD de la Daille (retour d'essai PC du 29/11/2026 : « pylônes 1, 2, 3 à refaire, le lancement doit déjà avoir la
-## même courbe, et trois compressions qui se suivent sur trois pylônes espacés ») : la garde des traces GPS (16 à 21 m,
-## altitude GPS à ±10 m) perchait P3 à 30 m en porteur. Profil en creux régulier (SageMath) : 5,7° de déviation au nez
-## de gare puis à P1, P2, P3, tous trois en compression ; pentes 5,7° / 11,5° / 17,2° / 22,9° jusqu'à P4 (inchangé,
-## porteur, −5,5°).
-## Vallon de l'Iseran (retours d'essai du 30/11 et du 01/12/2026 : cabines dans le sol entre P1 et P2 ; « les galets de
-## compression du pylône 1 sont quasi à plat comparés à ceux juste avant, qui font tout le travail, ça doit être mieux
-## réparti ») : P2 relevé (11,9 m, porteur) ; P1 à 6,4 m, la courbe de 24,4° partagée en deux (SageMath) : 12,2° à la
-## batterie du nez de gare, 12,2° à P1.
-## Cugnai, deux derniers pylônes (fiche : « 8S » tous deux, 5 à 9 m et 4 à 8 m) : le dernier avait été changé en
-## compression et l'avant-dernier montait 4 m au-dessus de la gare, 32° (03/12/2026). Fresse P2 : 1 m plus bas, l'angle
-## du brin montée partagé avec P3 (même audit).
+## Têtes imposées (altitude dans le repère de la ligne, origine au sol de la gare aval), par rang dans les données
+## (« k ») : profils réglés à la main là où le calcul ne trouve pas seul ; un pylône d'extrémité imposé reste à sa place.
+## Cas réglés (retours d'essai 29/11–03/12/2026, profils SageMath) : TCD de la Daille P1–P3 (creux régulier, 5,7° par
+## appui), Vallon de l'Iseran P1–P2 (24,4° partagés nez/P1), Cugnai (deux derniers pylônes), Fresse P2.
 
 
 func _imposer_tetes() -> void:
@@ -3156,7 +3213,7 @@ func _temps_boucle(v: float) -> float:
 				dans = true
 				x = s2 - z0
 				l = z1 - z0
-				av = avance_lanceur(String(z[2]))
+				av = avance_lanceur(String(z[2]), l)
 				var vm: float = v_min_zone(String(z[2]))
 				vez = vv - vm * vm
 				break
@@ -4193,13 +4250,28 @@ func zone(s: float) -> Array:
 static var _avance_possible: int = -1
 
 
-func avance_lanceur(nom_zone: String) -> float:
+func avance_lanceur(nom_zone: String, l: float = -1.0) -> float:
 	# (les deux tronçons : sur le rail commun, les sièges des deux files ont la même vitesse)
 	if not _lie_zone(nom_zone):
 		return 0.0
 	if _avance_possible < 0:
 		_avance_possible = int(not ClassDB.class_exists("NoyauRemontee") or ClassDB.class_has_method("NoyauRemontee", "set_avances"))
-	return ALLONGE_BAS * float(_avance_possible)
+	var a: float = ALLONGE_BAS
+	# intermédiaire à arrêt réel : quai court, la cabine repart dès la fin du quai (QUAI_ARRET)
+	if l > 0.0 and arret_inter(nom_zone):
+		a = maxf(a, l - L_FREIN - fin_quai_arret())
+	return a * float(_avance_possible)
+
+
+## Intermédiaire à ARRÊT RÉEL (Jardin Alpin, quai court) : partie lente réduite au quai (portes, descente puis montée),
+## la cabine repart aussitôt (avance_lanceur). Avant le 12/12/2026, celle d'un terminus : 82 s par arrêt, 563 s au banc
+## pour 451 réels (RM.net). ESTIMÉ, calé sur la fiche : 59,5 s au-delà de longueur / vitesse pour les deux arrêts.
+const QUAI_ARRET: float = 4.0          # m à vitesse d'embarquement après le freinage (ESTIMÉ)
+const PORTES_ARRET: float = 0.5        # m pour ouvrir, autant pour fermer (ESTIMÉ)
+
+
+func fin_quai_arret() -> float:
+	return L_FREIN + QUAI_ARRET
 
 
 ## Vitesse à l'abscisse s : pleine vitesse en ligne ; en gare, freinage à
@@ -4217,7 +4289,7 @@ func vitesse_en(s: float) -> float:
 	var l: float = z[2]
 	# (profil sur l'énergie cinétique v² : la décélération est la plus forte
 	# au milieu du lanceur, pas près de l'entrée où la vitesse est grande)
-	var t: float = clampf(minf(x, maxf(l - x - avance_lanceur(String(z[0])), 0.0)) / L_FREIN, 0.0, 1.0)
+	var t: float = clampf(minf(x, maxf(l - x - avance_lanceur(String(z[0]), l), 0.0)) / L_FREIN, 0.0, 1.0)
 	var lisse: float = profil_lanceur(t)
 	var vm: float = v_min_zone(String(z[0]))
 	return sqrt(vitesse * vitesse - (vitesse * vitesse - vm * vm) * lisse)
@@ -5950,8 +6022,11 @@ func arrivee_cabine(i: int) -> Array:
 		# (marche pulsée : la cabine traverse la fenêtre d'ouverture encore lancée — le joueur sortait à 3,3 m/s, banc
 		# du 11/12/2026 — et ne s'arrête qu'au milieu de la gare : portes ouvertes à l'arrêt seulement)
 		return [z[0] == "gare_aval"] if vitesse_reelle <= 0.0 else []
-	# (intermédiaire à arrêt réel : portes ouvertes au quai d'arrivée, comme au terminus)
+	# (intermédiaire à arrêt réel : portes ouvertes au quai court, avant ceux qui montent — x_descente_cabine)
 	var x: float = z[1]
+	if arret_inter(z[0]):
+		var d: Vector2 = x_descente_cabine(float(z[2]), z[0])
+		return [z[0] == "gare_aval"] if x > d.x and x < d.y else []
 	if x > L_FREIN + 2.3 and x < L_FREIN + 5.0:
 		return [z[0] == "gare_aval"]
 	return []
@@ -7667,7 +7742,7 @@ func _preparer_noyau() -> void:
 	if n.has_method("set_avances"):
 		var avs: PackedFloat32Array = PackedFloat32Array()
 		for z3 in _zones:
-			avs.append(avance_lanceur(String(z3[2])))
+			avs.append(avance_lanceur(String(z3[2]), float(z3[1]) - float(z3[0])))
 		n.set_avances(avs)
 	var xa: PackedFloat32Array = PackedFloat32Array()
 	for z2 in _zones:
@@ -8065,17 +8140,10 @@ static func _fondre_pieces(pieces: Array) -> Mesh:
 func lointains_au_repos() -> void:
 	for rid in _rids_loin:
 		RenderingServer.multimesh_set_visible_instances(rid, 0)
-	# chemin GDScript (PWA, sans module) : la ligne ne sera plus avancée — ses véhicules sont cachés, sinon ils
-	# restaient dessinés, figés où ils étaient (et ceux d'une ligne jamais avancée depuis sa construction, à leur place
-	# de départ) : « au loin, les sièges et les cabines s'empilent, certains restent figés » (retour d'essai PWA du
-	# 19/11/2026). Ils reparaissent à leur place quand la ligne reprend.
-	# (seulement les lignes avancées par _etape_gdscript, seule à les remontrer : le Funival et les téléphériques ont
-	# leur propre _process_corps — leurs rames et cabines restaient cachées pour de bon, « il est où le wagon ? » en
-	# gare amont du Funival, retour d'essai PC du 20/11/2026 ; bench_vehicules_retour)
-	# (avec le module C++ aussi : les nœuds proches à la mise au repos — ni cachés par le noyau, ni dans les
-	# MultiMesh — restaient affichés, figés, sièges de Bollin et des Merles au PC, bench_vehicules_lointains NOYAU=1 ;
-	# le noyau ne change la visibilité d'un nœud qu'au passage de sa limite : ceux-ci, visibles pour lui, sont
-	# remontrés par _process_corps à la reprise, ceux qu'il avait cachés ne sont pas touchés)
+	# chemin GDScript (PWA, sans module) : véhicules d'une ligne plus avancée cachés (ils restaient figés au loin,
+	# retour d'essai PWA du 19/11/2026), remontrés à la reprise par _etape_gdscript (Funival et téléphériques : leur
+	# _process_corps, bench_vehicules_retour) ; avec le noyau C++, seuls ceux qu'il voyait visibles sont remontrés
+	# (bench_vehicules_lointains NOYAU=1).
 	if _etape_gdscript_cache_loin():
 		for i in range(_vehicules.size()):
 			_cacher_loin(i, true)
@@ -8864,30 +8932,11 @@ func charges_ponctuelles_actives() -> bool:
 	return CHARGES_PONCTUELLES or tricable() or zone_locale()
 
 
-## Monocâbles (sièges, cabines, pinces fixes ou débrayables) : retour d'utilisateur du 18/11/2026 — « la courbe du
-## câble n'est pas affectée localement par le poids des cabines ou sièges présents à l'endroit avec leur poids
-## réel ». Près du point de vue, chaque véhicule fléchit le câble à sa place, de son poids (passagers dessinés
-## compris) ; la géométrie précalculée portant déjà la charge de référence répartie (_w_ref), elle est retirée
-## dans ces portées : en moyenne la même ligne, localement un câble cassé à chaque pince et relevé entre elles.
-## Plus loin, l'écart de charge réparti (_w_veh). Le câble dessiné (nuanceur), les pinces et les véhicules (noyau
-## C++ ou _fleche) suivent la même flèche — la raison qui avait fait couper les charges ponctuelles le 02/11
-## (« il oscillait sous les pinces, qui restaient fixes ») ne tient plus.
-##
-## COUPÉE le 19/11/2026 (retour d'utilisateur : « c'est relou ton oscillation verticale de 1 Hz de tous les câbles, tu
-## l'avais supprimée puis remise, enlève ce truc ») : en un point fixe, le câble cassé à chaque pince et relevé entre
-## elles montait et descendait à chaque passage de véhicule, ~1 Hz à la vitesse de ligne. Le code reste, éteint ici
-## (le noyau C++ reçoit l'indicateur par le dictionnaire de la ligne, « zone_locale ») ; l'onde d'arrêt d'urgence
-## (_exciter_onde) reste.
-##
-## RALLUMÉE le 24/11/2026 (retour d'utilisateur : « la cassure sous le poids d'une cabine ou d'un siège, selon son
-## poids réel et la tension, me paraît faible, surtout la différence chargé / vide » ; « physique parfaite ») : sans
-## elle, chaque véhicule portait le poids MOYEN de son brin. Calcul SageMath (physique_cables.sage, H = 300 kN) :
-## cassure P/H de 1,2° (siège de 6 vide) à 2,1° (plein), 1,6° à 3,1° pour une cabine de 10 ; la montée-descente en
-## un point fixe au passage des véhicules (corde contre parabole, P·e/8H) est de 3 à 20 cm — physique, et non un
-## défaut. Monocâbles seulement : le 3S et les téléphériques ont leurs propres charges ponctuelles (cabine par
-## cabine), les téléskis gardent le poids réparti.
-## (pulsée : ni flèche locale ni onde d'arrêt — portées de 2 à 3 km, les trains de cabines s'arrêtent à chaque cycle ;
-## retour d'utilisateur du 11/12/2026 au Panoramic : « ton câble tracteur bouge dans tous les sens »)
+## Monocâbles : près du point de vue, chaque véhicule fléchit le câble à sa place, de son poids réel (passagers
+## compris), la charge de référence répartie (_w_ref) retirée ; plus loin, l'écart de charge réparti (_w_veh). Câble,
+## pinces et véhicules suivent la même flèche. Coupée le 19/11/2026 (oscillation à ~1 Hz jugée gênante), rallumée le
+## 24/11 (« physique parfaite » ; physique_cables.sage, H = 300 kN : cassure 1,2° à 3,1°, 3 à 20 cm en un point fixe).
+## Pas le 3S ni les téléphériques (charges cabine par cabine), ni les téléskis, ni la marche pulsée (retour du 11/12).
 func zone_locale() -> bool:
 	return not (tricable() or vaetvient() or teleski() or pulsee())
 
@@ -10110,6 +10159,9 @@ func _placer(i: int) -> void:
 			var x2: float = z[1]
 			var l2: float = z[2]
 			porte = clampf((minf(x2, l2 - x2) - L_FREIN) / 2.0, 0.0, 1.0)
+			if traverse(i) and arret_inter(z[0]):
+				# (quai court de l'intermédiaire à arrêt : ouvertes le long du quai, fermées avant de repartir)
+				porte = clampf(minf(x2 - L_FREIN, fin_quai_arret() - x2) / PORTES_ARRET, 0.0, 1.0)
 		v.portes(porte)
 		if i < _corps.size() and _corps[i] != null:
 			for cs in _corps[i][1]:

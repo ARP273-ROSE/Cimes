@@ -449,8 +449,9 @@ func _gares_sieges(delta: float, pc: Vector3, n_c: Array) -> void:
 			continue
 		if lg.famille.begins_with("cabine"):
 			for aval in [true, false]:
-				if lg.lien(aval) != null:
-					continue           # (gare intermédiaire traversée : ni file ni sortie)
+				# (gare intermédiaire traversée sans arrêt : ni file ni sortie ; à arrêt réel, on y descend et l'on y monte)
+				if lg.lien(aval) != null and not lg.arret_inter("gare_aval" if aval else "gare_amont"):
+					continue
 				if (st0["aval" if aval else "amont"] as Vector3).distance_to(pc) < R_GARES:
 					if lg.vaetvient():
 						_quai_tph(lg as Telepherique, aval, n_c)
@@ -649,7 +650,11 @@ const GROUPE_VU: int = 8
 
 func _quai_cabines(lg: LigneRemontee, aval: bool, n_c: Array) -> void:
 	var l: float = lg.longueur_zone(aval)
-	var m: Vector2 = lg.x_montee_cabine(l)
+	var nz: String = "gare_aval" if aval else "gare_amont"
+	# gare intermédiaire à arrêt réel (Jardin Alpin) : quai court, on descend puis on monte dans le sens de la cabine,
+	# qui la traverse (LigneRemontee.echange_inter) ; ceux qui en sortent repartent à ski
+	var inter: bool = lg.arret_inter(nz)
+	var m: Vector2 = lg.x_montee_cabine(l, nz)
 	var s_m: float = lg.s_gare(aval, m.y)
 	var L: float = lg.longueur_h()
 	var y: float = (lg.global_transform * Vector3(0, lg.terrain(0.0 if aval else L) + 0.05, 0)).y
@@ -674,19 +679,25 @@ func _quai_cabines(lg: LigneRemontee, aval: bool, n_c: Array) -> void:
 			for k in range(int(_a_bord_prec[cle]) - n):
 				var p: Vector3 = v.global_position + o * 1.3
 				p.y = y
-				_sortir_a_pied(p, o, fond, 1.6, 10.0, not aval)
+				_sortir_a_pied(p, o, fond, 1.6, 10.0, not aval or inter)
 		_a_bord_prec[cle] = n
 	ordre.sort()
-	if ordre.is_empty() or OccupationRemontees.taux(lg, aval) <= 0.0:
+	# (à l'intermédiaire, on monte dans le sens de la cabine qui traverse : vers le haut au tronçon du dessous)
+	if ordre.is_empty() or OccupationRemontees.taux(lg, (not aval) if inter else aval) <= 0.0:
 		return
 	var course: float = m.y - m.x
-	var pm: Vector3 = lg.global_transform * (lg._point_cable(lg.s_gare(aval, (m.x + m.y) * 0.5))[0] as Vector3)
+	var s_mi: float = lg.s_gare(aval, (m.x + m.y) * 0.5)
+	# (intermédiaire : la cabine qui traverse quitte la boucle de sa ligne, la file suit son chemin — _pos_vehicule)
+	var pm: Vector3 = lg.global_transform * ((lg._pos_vehicule(int(ordre[0][1]), s_mi) if inter else lg._point_cable(s_mi)[0]) as Vector3)
 	var om: Vector3 = bg * lg._dehors(lg.s_gare(aval, (m.x + m.y) * 0.5))
 	var tm: Vector3 = om.cross(Vector3.UP)
 	var u0: float = clampf(1.0 - float(ordre[0][0]) / course, 0.0, 1.0)
 	for r in range(mini(2, ordre.size())):
 		var i2: int = ordre[r][1]
 		var n2: int = mini(_prevus_sens(lg, i2, aval), GROUPE_VU)
+		if inter:
+			var ech: Vector3i = lg.echange_inter(i2, nz)
+			n2 = mini(maxi(ech.z - ech.y, 0), GROUPE_VU)
 		var d2: float = float(ordre[r][0])
 		for k in range(n2):
 			var base: Vector3 = pm + om * (2.2 + 0.8 * float(k / 4) + 2.2 * (float(r) - (smoothstep(0.0, 1.0, u0) if r > 0 else 0.0))) + tm * ((float(k % 4) - 1.5) * 0.75 + 0.2 * float(k / 4))

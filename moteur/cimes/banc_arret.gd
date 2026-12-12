@@ -45,6 +45,7 @@ func _verif(label: String, cond: bool, detail: String = "") -> void:
 
 
 func _fin() -> void:
+	_bilan_pnj()
 	print("BANC_ARRET " + ("OK" if _ok else "ECHEC"))
 	FinBanc.quitter(self, get("_main"), 0 if _ok else 1)
 
@@ -90,7 +91,9 @@ func _cabine_a_quai(lg: LigneRemontee, nz: String) -> int:
 			continue
 		var x: float = z[1]
 		var l: float = z[2]
-		if x > LigneRemontee.L_FREIN + 7.0 and x < l - LigneRemontee.L_FREIN - 4.0:
+		# (intermédiaire à arrêt : quai court, la montée a sa fenêtre — LigneRemontee.x_montee_cabine)
+		var m: Vector2 = lg.x_montee_cabine(l, nz) if lg.arret_inter(nz) else Vector2(LigneRemontee.L_FREIN + 7.0, l - LigneRemontee.L_FREIN - 4.0)
+		if x > m.x and x < m.y:
 			return i
 	return -1
 
@@ -174,8 +177,58 @@ func _en_route(rm: RemonteesDomaine) -> bool:
 	return lg.arret_inter(lg.zone_vehicule(int(rm._reste_cabine[1])))
 
 
+## Skieurs du domaine (PNJ) aux intermédiaires à arrêt : passagers qui descendent, qui montent, PNJ sortis à pied près
+## de la gare, et nombre de passagers dessinés au départ égal à celui du véhicule qui prend le relais (pas de saut).
+var _pnj: Dictionary = {"descendus": 0, "montes": 0, "a_pied": 0, "departs": 0, "ecarts": 0, "cabines": {}}
+
+
+func _sonder_pnj() -> void:
+	if _chaine.size() < 2 or _n_arrets == 0:
+		return
+	var lg: LigneRemontee = _chaine[0]
+	if not lg.pret or not lg.arret_inter("gare_amont"):
+		return
+	for i in range(lg.nombre_vehicules()):
+		var z: Array = lg.zone(lg._vehicules[i][1])
+		if z[0] != "gare_amont":
+			continue
+		var x: float = z[1]
+		var l: float = z[2]
+		var ech: Vector3i = lg.echange_inter(i, "gare_amont")
+		var cle: String = "%d:%d" % [i, int(lg._pax_veh.get(i, [0, 0])[1])]
+		if not _pnj["cabines"].has(cle) and x > lg.fin_quai_arret():
+			_pnj["cabines"][cle] = true
+			_pnj["descendus"] += ech.x - ech.y
+			_pnj["montes"] += ech.z - ech.y
+		if x > l - 0.3:
+			var suc: Array = lg.successeur_inter(i, "gare_amont")
+			if not suc.is_empty():
+				_pnj["departs"] += 1
+				_pnj["ecarts"] += int(lg.a_bord_cabine(i) != (suc[0] as LigneRemontee).prevus_sens(int(suc[1]), true))
+	var sp: SkieursPistes = _main.domaine.skieurs if _main.domaine != null else null
+	if sp != null and _f % 30 == 0:
+		var g: Vector3 = _coude(0)
+		var n: int = 0
+		for d in sp._descendus:
+			if (d as Dictionary).has("pied") and ((d as Dictionary)["q"] as Vector2).distance_to(Vector2(g.x, g.z)) < 60.0:
+				n += 1
+		_pnj["a_pied"] = maxi(int(_pnj["a_pied"]), n)
+
+
+func _bilan_pnj() -> void:
+	if _n_arrets == 0:
+		return
+	print("       PNJ à la 1re intermédiaire : %d cabines vues, %d passagers descendus, %d montés, jusqu'à %d à pied près de la gare (heure %.1f, affluence %.2f) ; %d départs, %d écarts au relais" % [
+		_pnj["cabines"].size(), _pnj["descendus"], _pnj["montes"], _pnj["a_pied"], OccupationRemontees.heure(),
+		OccupationRemontees.affluence_pistes(), _pnj["departs"], _pnj["ecarts"]])
+	_verif("PNJ : nombre de passagers au départ de l'intermédiaire = celui du véhicule qui prend le relais",
+		_pnj["departs"] > 0 and _pnj["ecarts"] == 0, "%d départs, %d écarts" % [_pnj["departs"], _pnj["ecarts"]])
+
+
 func _tick() -> void:
 	_f += 1
+	if _etape != "init" and _etape != "construction":
+		_sonder_pnj()
 	var relief = _main.get("relief")
 	if relief == null or not relief.pret or _f < 30:
 		return
