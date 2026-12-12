@@ -526,6 +526,7 @@ func _construire_corps() -> void:
 		_composer_estimee()
 	elif balanciers_estimes and not pulsee():
 		_composer_estimee()
+	_galets_nez_tsf()
 	if teleski() or tricable():
 		await _construire_boucle(true)       # (magasin, départ, quais du 3S se posent dessus)
 	await _gare(true)
@@ -2468,13 +2469,14 @@ func _compressions_nez_tsf(L: float) -> void:
 			p["d"] = minf(float(p["d"]), d_c) if aval else maxf(float(p["d"]), d_c)
 			p["montee"] = compo
 			p["descente"] = compo.duplicate(true)
+			p["galets_nez"] = true
 			if p.has("x"):
 				p["x"] = decalage_montee(float(p["d"]))
 			pylones[i] = p
 			continue
 		# (k = −1 : pas dans les données ; precalcul_geometrie ne l'écrit pas comme un pylône de croisement)
 		var nv: Dictionary = {"d": d_c, "montee": compo, "descente": compo.duplicate(true), "h": H_CABLE_GARE, "reconstitue": true,
-			"k": -1}
+			"k": -1, "galets_nez": true}
 		if (pylones[0] as Dictionary).has("x"):
 			nv["x"] = decalage_montee(d_c)
 		if aval:
@@ -2483,6 +2485,32 @@ func _compressions_nez_tsf(L: float) -> void:
 		else:
 			pylones.append(nv)
 			_tetes.append(y_gare)
+
+
+## Galets des pylônes de compression posés au nez des TSF (_compressions_nez_tsf) : six par défaut, quelle que soit la
+## pente prise en quittant la gare — 26° sur 6 galets aux Grandes Combes et à la Dzeleuna, 4,5° par galet (audit des
+## 3 Vallées et de Chamonix, 12/12/2026). Lignes aux hauteurs calculées : nombre ESTIMÉ d'après l'angle du câble,
+## 1° par galet comme les compressions recomposées (_composer_estimee), nombre pair, 24 au plus (deux trains de 12) ;
+## jamais moins qu'avant.
+func _galets_nez_tsf() -> void:
+	if not _hauteurs_calculees() or _tetes.size() != pylones.size():
+		return
+	for i in range(pylones.size()):
+		var p: Dictionary = pylones[i]
+		if not bool(p.get("galets_nez", false)) or not _compression(p):
+			continue
+		var q: Dictionary = p.duplicate(true)
+		for montee in [true, false]:
+			var cle: String = "montee" if montee else "descente"
+			var compo: Array = q.get(cle, [])
+			if compo.size() != 1 or String(compo[0][1]) != "C":
+				continue
+			var n0: int = int(compo[0][0]) if compo[0][0] != null else 2
+			var n_g: int = int(ceil(absf(rad_to_deg(deviation_pylone(i, montee))) / 1.0))
+			n_g = mini(n_g + (n_g % 2), 24)
+			if n_g > n0:
+				q[cle] = [[n_g, "C"]]
+		pylones[i] = q
 
 
 ## Têtes imposées (altitude dans le repère de la ligne, origine au sol de la gare aval : la même avec le relief à 25 m et

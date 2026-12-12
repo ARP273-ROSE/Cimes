@@ -176,6 +176,26 @@
     32 m de l'arrivée laissé. Zermatt (essai28) : 5 pylônes ESTIMÉS intercalés (Pancheron, Lago–Goillet,
     Breitboden–Rosenritz ×3 où le câble passait 12 à 15 m sous le sol) ; 25 défauts restants, surtout galets
     > 2,1°/galet et une garde à −5,9 m. RESTE : Brochaux 2,8–3,3°/galet (P9, P11), survols, 3 Vallées et Chamonix à auditer.
+    (12/12 matin) 3 Vallées (jardin01) 41 défauts : 0 garde négative, 9 gardes de 0,4 à 1,9 m (6 à 30-34 m d'une
+    gare : approche du quai), 13 galets > 2,1°, 17 survols (dont 10 des funitels, limite 60 m des cabines fermées), 2
+    compressions où le câble décolle. Chamonix (midi4) 35 : 0 garde négative, 5 gardes 0,3-2,0 m, 24 galets, 3 survols,
+    3 trop hauts (Panoramic : 2 pylônes à 5-6°/galet, ligne à part). Fait (moteur) : galets des compressions posées au
+    nez des TSF (`_galets_nez_tsf`) d'après l'angle — 6 galets fixes portaient jusqu'à 27° ; nombre ESTIMÉ, 1°/galet,
+    pair, 24 au plus, jamais réduit, lignes aux hauteurs calculées seulement (Tignes inchangé). Mesuré avant/après
+    sur les mêmes paquets : 3 Vallées 41 → 40, Chamonix 35 → 33, Portes du Soleil (essai27) 22 → 20, Praz de Lys
+    (essai27) 1 → 0, Zermatt (essai28) 25 → 25 ; seules les compositions de ces pylônes changent (Lognan bouge de
+    0,3 m d'un passage à l'autre sans lien avec ce changement). Essayés puis RETIRÉS (mesurés, pas de gain) :
+    pylône de nez porteur abaissé pour donner l'angle à la batterie du nez de gare (bloqué par la garde du dernier
+    tronçon, 51 lignes modifiées aux 3 Vallées pour 0 défaut en moins) ; plafond du type (18 m TSF) dans
+    `_capacite_galets` (Bossons P12 restait trop haut, +2 défauts à Chamonix).
+    RESTE, classé : (a) dernier porteur avant l'arrivée surchargé (Signal P16 4,1°, Bouchet P15, Tortollet P9,
+    Brochaux P11, Dzeleuna P14, Charlanon P6, Chavanne P8, Pra Neyron, Peindeint, Évettes, Mélèzes) : relief convexe
+    jusqu'au quai, galets de la fiche (4 à 12) — donnée à reprendre (position/altitude des gares, pylônes ; Brochaux :
+    positions ESTIMÉES tous les 80 m) ; ordre des galets de fiche aval/amont à vérifier sur Chavanne ; (b) Zermatt,
+    Furggsattel P17 garde −5,9 m : le relief fin du jeu tombe de 20 m dans les 40 derniers mètres (gare à 421 m
+    relatif contre 452 m au profil relevé) — couture du pack HD à la frontière à vérifier, pas la ligne ;
+    (c) Portes du Soleil : Grand Paradis −1,8 m (point 16), Bochasses −0,6 m à 32 m de l'arrivée ; (d) survols des
+    télésièges (PdS 15, 3V 7) ; (e) Glacier des Bossons P12 et Sources P6 > 18 m.
 14. ✅ (complément) Prodains Express (Avoriaz) : 3S et non téléphérique (Leitner-Poma 2013, 7 m/s, voie 10 m, 35 places).
 15. FUNITEL à apprendre au moteur (Péclet, Funitel 3 Vallées, Grand Fond, Thorens — aujourd'hui dessinés en 3S) : deux
     tracteurs par voie (Péclet : écartement 3,4 m, voie 7,2 m, câbles de 50 mm, 6,66 m/s, cabines à 4 pinces Städeli,
