@@ -371,11 +371,12 @@ func _construire_corps() -> void:
 			_composer_estimee()
 		await _equilibrer_galets()
 		_galets_du_bon_cote()
-		if balanciers_estimes and not pulsee() and _hauteurs_calculees():
+		if balanciers_estimes and not pulsee() and _ligne_deduite():
 			# (les retouches d'angle déplacent les têtes de quelques mètres : la garde sous les skis repasse en dernier)
 			_garde_fine = true
 			_garde_au_sol(true)
 			_compressions_finales()
+			_survols_finaux()
 			_garde_fine = false
 			_composer_estimee()
 		elif balanciers_estimes and not pulsee():

@@ -207,6 +207,72 @@
     RESTE : forme du pylône (plus large) d'après photos de profil — `fut_pylone` [tête, fruit] existe déjà dans
     les compléments, à régler quand on aura les cotes (forum RM.net refuse l'accès automatique).
 13. Hauteurs des remontées sur TOUS les domaines sauf Tignes (point 2, en cours).
+    (12/12 soir, branche agent/survol) SURVOLS DES TÉLÉSIÈGES, gardes de Zermatt, galets de fiche : causes établies
+    ligne par ligne (`banc_audit_pylones --origine`, profils et nœuds `aerialway=pylon` des relevés). TROIS ERREURS DU
+    MOTEUR (`ligne_remontee_trace.gd`), lignes déduites des cartes seulement :
+    (1) hauteurs d'un registre données pour une PARTIE des pylônes : une seule manquante les faisait toutes ignorer
+    (`_precalcul_complet`), la ligne repartait de 9 m avec les galets par défaut de l'importation — Mossettes (16
+    hauteurs sur 17, 10 à 14 m au registre) montait à 25 m sur ses sept derniers pylônes, siège à 21-29 m du sol.
+    `_hauteurs_mixtes` : les hauteurs données sont tenues, les autres partent de 9 m, montent seules pour la garde
+    (`_relever_inconnues`) puis sont réglées entre elles (`_optimiser_estimee`) ; seulement si les galets sont à
+    composer (essayé avec des galets de fiche : Kumme P1-P2, compressions à la fiche et saillants au registre, 30° sur
+    une compression — ces lignes gardent le calcul d'ensemble) ; pas les téléskis, 3S, va-et-vient.
+    (2) hauteur donnée + galets par défaut (8 et 6 en support, à composer ensuite) : `_angles_minimaux` les prenait
+    pour vrais et relevait chaque tête de 3 à 4 m pour leur donner 4,4° (Cases, 15-19 m au registre, siège à 18-25 m),
+    `_equilibrer_galets` les déplaçait encore de 1 à 2 m — une hauteur donnée ne bouge plus pour des galets estimés.
+    Elle n'est plus relevée QUE pour la garde, et celle-ci devient celle des hauteurs calculées (2,5 m sous le
+    véhicule, relevée tous les 2 m et au droit du pylône, dernière passe) : avec 5 m de câble seulement, Cases P4
+    passait à 0,3 m une fois les hauteurs du registre tenues, Furggsattel P10-P11 à 1,1-1,6 m.
+    (3) télésièges aux hauteurs calculées, `_survols_finaux` (dernière passe) : portée où le siège reste hors règle
+    (> 25 m, ou > 15 m sur plus de 100 m) — ses deux pylônes descendent par pas de 0,5 m tant que la garde fine des
+    portées voisines tient et qu'aucun voisin ne sort de ce que ses galets portent ; rien n'est gardé si la portée ne
+    rentre pas dans la règle (le réglage d'ensemble pesait le survol contre les angles : Chamossière P2, Morclan P4,
+    Chaux Fleurie P6, Bettex P10, Signal P14 à 16-20 m sur des portées sans vallon).
+    DONNÉE (compléments, clé nouvelle `lignes.<clé>.pylones_carte`, `completer_station.py`) : Funitel de Thorens, 6
+    pylônes posés à pas régulier d'après le nombre de la fiche alors que la carte en porte 3 (253, 494, 715 m) — le
+    réglage montait quatre pylônes à 74-78 m pour arriver à plat sur la gare amont (4 survols de 70 à 83 m) ; les 3
+    de la carte posés (40, 44 et 11 m calculés, survol 56 m), les 3 autres non placés faute de source.
+    MESURÉ avant → après (paquets essai31, référence re-mesurée le jour même avec le moteur de la branche ; paquets
+    refaits sans modification identiques octet pour octet) : Portes du Soleil 15 → 6, Zermatt 18 → 11, 3 Vallées
+    25 → 19 (paquet survol01 : seule Thorens change dans les données), Chamonix 22 → 22, Praz de Lys 0 → 0 ; total
+    80 → 58. Aucune garde négative (mini Zermatt 1,0 → 2,0 m), aucun défaut nouveau ; lignes modifiées : 13 aux Portes
+    du Soleil, 10 à Zermatt, 3 aux 3 Vallées, 1 à Chamonix (Mer de Glace, hauteurs d'un complément, 0 défaut avant et
+    après) ; Signal P16 passe de 2,91 à 2,96°/galet (déjà en défaut). Tignes :
+    audit identique à celui du code d'origine rejoué le même jour (67 lignes, 142 notes de part et d'autre ; seule
+    tsd4_lanches diffère de 0,5-0,8 m en P23-P24, l'écart d'un lancement à l'autre déjà noté ci-dessous — les trois
+    changements ne s'appliquent qu'aux pylônes `h_calcul` / `compo_estimee`, posés par la porte).
+    banc_station OK : tsd4_mossettes, tsd6_cases (Portes du Soleil), tcd8_matterhorn_express_3,
+    tsd6_furggsattel_gletscherbahn (Zermatt), tsd6_signal (3 Vallées) ; 3s_thorens : ÉCHEC à l'embarquement (« rien
+    en 60 s »), le même sur le paquet essai31 et sur le Funitel Péclet, non modifiés — les funitels ne se prennent
+    pas au banc, à voir à part.
+    ZERMATT, causes des 5 gardes (toutes réglées par la garde fine, sans toucher aux données) : Matterhorn Express
+    2, 3 et 4 — `banc_altitude_gares` : gares amont 4,9, 4,7 et 6,1 m SOUS le relevé ; Schwarzsee porte deux gares au
+    même point de la carte (arrivées de 2 et de 3, à 100° l'une de l'autre), chacune terrassée, la 2 se retrouve sous
+    le plus bas de sa propre emprise (2579,2 m pour 2582,0-2585,3) ; Trockener Steg : 6,1 m sous une emprise qui n'en
+    varie que de 2 (déblai d'une gare voisine) ; le câble arrive alors à plat au-dessus du terrain naturel qui remonte
+    au niveau du quai (`--bouts`), cabine à 1,0-1,4 m du sol à 31-43 m du nez. Le point de la carte est dans le
+    bâtiment (boîtes englobantes des bâtiments d'OpenStreetMap : 30 × 49 m à Schwarzsee, 127 × 133 m à Trockener
+    Steg ; pas de contour dans le relevé) : nez réel 20 à 30 m avant, valeur non mesurable → ni `gares_decalees` ni
+    `gares_accrochees` posés (non prouvé ; le terrassement des gares voisines relève de `relief_builder.gd`, en cours
+    dans une autre branche). Dernier pylône relevé de 0,7 m (2), 5,7 m (3 : bosse de 2 m du relief 20-30 m avant le
+    point) et 1,5 m (4). Furggsattel P9 à P12 : hauteurs du registre de 1,2, 10,0, 5,7 et 7,2 m sur le glacier
+    (hauteur de structure au-dessus d'un sol qui n'est pas celui du relief ; un siège 6 places pend à 3,9 m du câble)
+    → relevées à 6,4, 13,4, 7,4 et 7,9 m.
+    RESTE, classé. SURVOLS RÉELS (pylônes de la carte tous posés, creux du profil sous la portée) : Télésiège des
+    Portes du Soleil P8 (portée de 328 m, creux de 24 m), Furggsattel P3 (257 m, 31 m) et P5 (184 m, 17 m), Findelbahn
+    Eja–Sunnegga P7 (dernière portée, 16 m), Suisses P6 (174 m, 15 m), Bouquetin P2 (179 m au pied de la pente, 15 m),
+    Funitel 3 Vallées (373 et 480 m, 31 et 64 m), Funitel Péclet P9 (719 m, 67 m), Lognan P5 (505 m, 61 m). HAUTEURS DU REGISTRE
+    (hauteur de la structure, potence comprise, prise pour celle du câble : écart non sourcé, rien retranché) : Cases
+    P6 et P12 (siège à 18-21 m sur 130-160 m), Bochasses P12. PYLÔNE PROBABLEMENT ABSENT DE LA CARTE : Portette P7-P8
+    au plafond de 25 m pour la garde d'une portée de 233 m sur une bosse (rien d'ajouté : la garde tient). GALETS DE
+    FICHE surchargés, inchangés — positions de la carte DÉJÀ utilisées pour Signal, Tortollet, Charlanon, Chavanne,
+    Évettes, Plan Maison, Salette (le défaut n'est pas la position : 4 à 10 galets de fiche pour 12 à 35° au dernier
+    porteur) ; carte incomplète pour Bouchet (11 pylônes sur 15), Pra Neyron (10/15), Dzeleuna (7/13), Brochaux
+    (5/11), Kumme (5/17) : leurs galets viennent d'une fiche pylône par pylône, on ne sait pas lequel de la fiche est
+    lequel de la carte — rien posé. Autres lignes posées à pas régulier dont la carte porte une partie des pylônes
+    (galets par défaut, `pylones_carte` possible, aucun défaut à l'audit donc rien changé) : Bruyères 1 (13/24), Mont
+    Vallon (23/32), Boismint, Olympic, Dent de Burgin, Croisette, Pléney, Essert, Lac Intrets, Prolays, Tour, Atray,
+    Plateau, Charamillon, La Herse, Bertolini, École, Bontadini. Pas vu à l'écran ; rien de publié.
     (12/12, branche agent/nez) DÉFAUTS DE PYLÔNES PRÈS DES GARES relevées au niveau du relevé — lignes aux hauteurs
     calculées seulement ; un pylône dont la hauteur vient d'une fiche est relevé comme avant, ses galets ne changent
     pas. Fait (moteur, `ligne_remontee_trace.gd`) : (1) garde sous les skis relevée tous les 2 m et au droit de chaque

@@ -51,6 +51,32 @@ def test_gares_decalees_et_palier(tmp_path):
     assert not (r / "moteur" / "gares.json").exists()
 
 
+def test_pylones_de_la_carte_a_la_place_de_ceux_de_la_regle(tmp_path):
+    r = releve(tmp_path)
+    une = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))
+    defaut = {"montee": [[8, "S"]], "descente": [[6, "S"]]}
+    une.update({"pylones": [dict(defaut, d=d) for d in (50.0, 100.0, 150.0, 200.0, 250.0)],
+                "estime": ["voie", "balanciers", "position des pylônes"]})
+    (r / "tph_essai.json").write_text(json.dumps(une), encoding="utf-8")
+    regl = {"lignes": {"tph_essai": {"pylones_carte": [82.5, 171.0, 262.25]}}}
+    completer_station.completer(r, regl)
+    lue = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))
+    assert [q["d"] for q in lue["pylones"]] == [82.5, 171.0, 262.25]
+    assert all(q["montee"] == [[8, "S"]] and q["descente"] == [[6, "S"]] for q in lue["pylones"])
+    assert lue["estime"] == ["voie", "balanciers"]
+    avant = (r / "tph_essai.json").read_text(encoding="utf-8")
+    completer_station.completer(r, regl)
+    assert (r / "tph_essai.json").read_text(encoding="utf-8") == avant
+    for mauvais in ([], [82.5, 85.0], [2.0, 100.0], [100.0, 299.0], ["a"]):
+        with pytest.raises(SystemExit):
+            completer_station.completer(r, {"lignes": {"tph_essai": {"pylones_carte": mauvais}}})
+    # (des galets relevés pylône par pylône vont avec leurs positions : pas de remplacement)
+    lue["pylones"][1]["montee"] = [[12, "C"]]
+    (r / "tph_essai.json").write_text(json.dumps(lue), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        completer_station.completer(r, regl)
+
+
 def test_genre_publie_remplace_celui_de_la_carte(tmp_path):
     r = releve(tmp_path)
     une = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))

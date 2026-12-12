@@ -206,6 +206,9 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   sur un même plat, à l'altitude donnée (même fichier).
 - `lignes` → par clé de ligne, `altitude_amont` (et `sur`, longueur de la rampe) : pose la gare d'arrivée à son altitude
   vraie quand le relief de la station l'écrase (gare taillée dans une paroi). La fin du profil est relevée en rampe.
+  `pylones_carte` (`[d, …]`, m depuis la gare aval) : pylônes de la carte gardés à la place de ceux que le relevé a
+  posés à pas régulier d'après le nombre d'une fiche (carte moins fournie que la fiche) — seulement si les galets sont
+  ceux par défaut ; le moteur en intercale un, ESTIMÉ, là où le câble passerait sous la garde.
 
 Les cotes non publiées sont **estimées** d'après photos ; le fichier de compléments cite ses sources. Pas de logo ni de
 marque sur les modèles. Pour voir un modèle sans lancer le jeu (3 s par image) :
