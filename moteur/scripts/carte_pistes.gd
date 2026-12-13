@@ -169,6 +169,13 @@ func _gui_input(ev: InputEvent) -> void:
 			if not _glisse:
 				# « aller à » : un toucher ou un clic sur une remontée dépose le
 				# skieur au pied de sa gare aval (retour d'utilisateur, 22/10/2026)
+				var dep: Array = _depart_sous(ev.position)
+				if not dep.is_empty():
+					main.aller_a_point(dep[0], dep[1], dep[2])
+					recentrer()
+					_glisse = false
+					accept_event()
+					return
 				var k_gare: int = _gare_funi_sous(ev.position)
 				if k_gare >= 0 and main != null and main.has_method("aller_a_gare_funiculaire"):
 					main.aller_a_gare_funiculaire(k_gare == 1)
@@ -292,6 +299,29 @@ func _remontees() -> Array:
 ## sinon le petit téléski au pied d'une grande ligne était inaccessible.
 var _dernier_toucher: Vector2 = Vector2(-999, -999)
 var _rang_toucher: int = 0
+
+
+## Points de départ des édifices (main.departs_edifices : [position, cap, nom]).
+func _departs() -> Array:
+	return main.departs_edifices() if main != null and main.has_method("departs_edifices") else []
+
+
+## Point de départ d'édifice sous le doigt (à 14 px), ou [] ; une gare aval de remontée plus proche garde la main.
+func _depart_sous(pos: Vector2) -> Array:
+	var c: Vector2 = _centre()
+	var o: Vector2 = TAILLE * 0.5
+	for dep in _departs():
+		var d: float = _carte(Vector2((dep[0] as Vector3).x, (dep[0] as Vector3).z), c, o).distance_to(pos)
+		if d >= 14.0:
+			continue
+		var prise: bool = true
+		for r in _remontees():
+			if _carte(r[1], c, o).distance_to(pos) < d:
+				prise = false
+				break
+		if prise:
+			return dep
+	return []
 
 
 ## Repère de gare du funiculaire sous le doigt : 0 aval, 1 amont, -1 aucun.
@@ -557,6 +587,17 @@ func _draw() -> void:
 		draw_string_outline(_police, pos + Vector2(4, -4), n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4,
 			Color(0, 0, 0, 0.85))
 		draw_string(_police, pos + Vector2(4, -4), n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1))
+	# points de départ des édifices : un losange blanc cerclé de noir, et leur nom
+	for dep in _departs():
+		var pd: Vector2 = _carte(Vector2((dep[0] as Vector3).x, (dep[0] as Vector3).z), c, o)
+		if not Rect2(Vector2.ZERO, TAILLE).has_point(pd):
+			continue
+		var lo: PackedVector2Array = PackedVector2Array([pd + Vector2(0, -7), pd + Vector2(7, 0), pd + Vector2(0, 7), pd + Vector2(-7, 0)])
+		draw_colored_polygon(lo, Color(1, 1, 1))
+		for i in range(4):
+			HUD.segment(self, lo[i], lo[(i + 1) % 4], Color(0, 0, 0), 1.5)
+		draw_string_outline(_police, pd + Vector2(10, 4), String(dep[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.9))
+		draw_string(_police, pd + Vector2(10, 4), String(dep[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1))
 	# le skieur : flèche dans sa direction (avant = −z local), à sa place sur
 	# la carte déplacée ; hors cadre, un repère sur le bord montre où il est
 	var cap: float = skieur._visuel.global_rotation.y if skieur.get("_visuel") != null else 0.0

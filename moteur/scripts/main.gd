@@ -1411,6 +1411,39 @@ func aller_a_gare_funiculaire(amont: bool) -> void:
 	commandes_skieur.message("Funiculaire : gare %s" % ("amont" if amont else "aval"), 4.0)
 
 
+## Points de départ des édifices de la station (pièce « depart » de l'annexe des édifices) : [[position, cap, nom]…].
+func departs_edifices() -> Array:
+	var ed: Node = get_node_or_null("Edifices")
+	return (ed.get("departs") as Array) if ed != null and ed.get("departs") is Array else []
+
+
+## Carte : un clic sur un point de départ d'édifice y dépose le skieur, à pied (demande du 13/12/2026 : un point de
+## départ au sommet d'un édifice, hors de toute gare aval).
+func aller_a_point(p: Vector3, cap: float, nom: String) -> void:
+	if skieur == null or not mode_skieur:
+		return
+	if skieur_auto != null:
+		skieur_auto.arreter()
+		skieur_auto = null
+		commandes_skieur.set_auto(false)
+	if remontees != null:
+		remontees.quitter()
+	if collisions != null:
+		collisions.assurer_autour(p)
+	p = _sol_d_arrivee(p, p.y)
+	skieur.activer(p, cap)
+	if skieur.chausse:
+		skieur.basculer_ski()
+	skieur.support = null
+	skieur.refuge = p
+	skieur.dernier_sol = p
+	_depose_remontee = null
+	_derniere_depose = null
+	_point_depose = p
+	_t_depose = 0.0
+	commandes_skieur.message(nom, 4.0)
+
+
 ## Après aller_a_remontee : la ligne prête, le skieur passe sur la surface
 ## de la gare (quai, talus) s'il était sous elle.
 func _poser_sur_gare() -> void:
@@ -1554,8 +1587,11 @@ func _assainir_depose() -> void:
 	# (il a déjà marché depuis la dépose — sur le pont du Funival, dans une gare en hauteur : c'est lui, on n'y touche pas)
 	if _point_depose != Vector3.ZERO and Vector2(p.x - _point_depose.x, p.z - _point_depose.z).length() > REGARD_ECART_MAX:
 		return
-	var perche: bool = p.y - relief.hauteur_sol(p.x, p.z) > PERCHE_MAX
-	var dedans: bool = skieur.enferme()
+	# (au niveau du quai de sa remontée, il n'est pas perché, même loin au-dessus du relief)
+	var y_q: float = _y_quai_depose()
+	var perche: bool = p.y - relief.hauteur_sol(p.x, p.z) > PERCHE_MAX and (is_nan(y_q) or absf(p.y - y_q) > 1.0)
+	# (dans un mur, ou sans la place de tenir debout là où il est : la tête dans le sol du dessus)
+	var dedans: bool = skieur.enferme() or (skieur.is_on_floor() and skieur.sols_debout(p.x, p.z, p.y + 0.5, p.y - 0.5, TETE_LIBRE).is_empty())
 	if not perche and not dedans:
 		return
 	var q: Vector3 = skieur.place_au_sol(relief, PERCHE_MAX, 30.0)
@@ -1571,20 +1607,59 @@ func _assainir_depose() -> void:
 	print("[Dépose] %s : reposé %.1f m plus loin, au sol" % ["perché" if perche else "dans un mur", Vector2(q.x - p.x, q.z - p.z).length()])
 
 
+## Hauteur d'arrivée d'une téléportation en (p.x, p.z), quand plusieurs sols se superposent (relief, plancher d'édifice,
+## quai, toit) : parmi ceux où le skieur tient debout, la tête libre de TETE_LIBRE m (SkieurJoueur.sols_debout), le plus
+## proche de la hauteur visée `y_vise`, cherché de y_haut à y_bas. Avant, le premier sol
+## trouvé sous un plafond de 3 m était pris sans regarder la place au-dessus : arrivé entre deux sols, la tête dans
+## celui du haut, on restait coincé (retour d'essai à l'écran du 13/12/2026). Vector3.INF si aucun sol ne convient.
+const TETE_LIBRE: float = 0.3          # m (ESTIMÉ : de quoi marcher sans se cogner)
+
+
+func _sol_debout(p: Vector3, y_haut: float, y_bas: float, y_vise: float) -> Vector3:
+	var mieux: float = INF
+	for y in skieur.sols_debout(p.x, p.z, y_haut, y_bas, TETE_LIBRE):
+		if absf(y - y_vise) < absf(mieux - y_vise):
+			mieux = y
+	return Vector3(p.x, mieux + 0.1, p.z) if mieux != INF else Vector3.INF
+
+
+## Point d'arrivée d'une téléportation visée en p, à la hauteur y_ref : le sol qui convient à la verticale
+## (_sol_debout, à 3 m près), sinon le plus proche autour, dans 30 m ; à défaut p.
+func _sol_d_arrivee(p: Vector3, y_ref: float) -> Vector3:
+	for r in [0.0, 1.5, 3.0, 4.5, 6.0, 8.0, 10.0, 13.0, 16.0, 20.0, 25.0, 30.0]:
+		var n: int = 1 if r == 0.0 else 16
+		for k in range(n):
+			var a: float = k * TAU / n
+			var q: Vector3 = _sol_debout(p + Vector3(cos(a) * r, 0.0, sin(a) * r), y_ref + 3.0, y_ref - 3.0, y_ref)
+			if q != Vector3.INF:
+				return q
+	return p
+
+
+## Altitude du quai aval de la remontée au pied de laquelle on vient d'être déposé (NAN : aucune, ou pas encore prête).
+func _y_quai_depose() -> float:
+	var lg: LigneRemontee = _derniere_depose if is_instance_valid(_derniere_depose) else null
+	if lg == null or not lg.pret:
+		return NAN
+	return (lg.global_transform * Vector3(0.0, lg.terrain(0.0), 0.0)).y
+
+
 func _remonter_skieur() -> void:
 	var p: Vector3 = skieur.global_position
-	var rq: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-		p + Vector3(0, 40, 0), p + Vector3(0, -2, 0), CollisionsJeu.COUCHE_DECOR | CollisionsJeu.COUCHE_RELIEF)
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(rq)
-	# pas plus de 3 m au-dessus des pieds : au-delà, c'est un toit ou le dessus d'un mur, pas le sol sur lequel il
-	# aurait dû être posé (posé sur le linteau d'une porte du Funival amont, 7 m plus haut, puis chute ; sur le toit
-	# du chalet de Solaise — sonde de parcours du 16/11/2026). Le premier impact au-dessous de cette hauteur.
-	if not hit.is_empty() and (hit["position"] as Vector3).y > p.y + 3.0:
-		var rq2: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-			p + Vector3(0, 3.0, 0), p + Vector3(0, -2, 0), CollisionsJeu.COUCHE_DECOR | CollisionsJeu.COUCHE_RELIEF)
-		hit = get_world_3d().direct_space_state.intersect_ray(rq2)
-	if not hit.is_empty() and (hit["position"] as Vector3).y > p.y + (0.15 if _depose_remontee == null else -0.05):
-		var q: Vector3 = (hit["position"] as Vector3) + Vector3(0, 0.1, 0)
+	# parmi les sols praticables à sa verticale (jamais plus bas que ses pieds) : le plus haut à moins de 3 m — au-delà,
+	# c'est un toit ou le dessus d'un mur, pas le sol sur lequel il aurait dû être posé (linteau d'une porte du Funival
+	# amont, 7 m plus haut, puis chute ; toit du chalet de Solaise — sonde de parcours du 16/11/2026) ; déposé au pied
+	# d'une remontée dont le quai est plus haut que lui, le plus proche du niveau de ce quai, jusqu'à 3 m au-dessus (un
+	# quai bâti à plus de 3 m du relief passait pour un toit : on restait dessous, entre le relief et lui — Helbronner,
+	# retour d'essai à l'écran du 13/12/2026)
+	var haut: float = p.y + 3.0
+	var vise: float = haut
+	var y_q: float = _y_quai_depose()
+	if not is_nan(y_q) and y_q > p.y + 0.15:
+		haut = y_q + 3.0
+		vise = y_q
+	var q: Vector3 = _sol_debout(p, haut, p.y - 2.0, vise)
+	if q != Vector3.INF and q.y - 0.1 > p.y + (0.15 if _depose_remontee == null else -0.05):
 		skieur.global_position = q
 		skieur.velocity = Vector3.ZERO
 		skieur.refuge = q

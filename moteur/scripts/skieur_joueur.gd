@@ -1459,6 +1459,40 @@ func _corps_enfonce() -> bool:
 	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
+## Sols superposés à la verticale de (x, z), de y_haut à y_bas (relief, plancher d'édifice, quai, toit…), du plus haut au
+## plus bas : ceux où le skieur tient debout, le corps hors de tout et `libre` m sans rien au-dessus de la tête.
+func sols_debout(x: float, z: float, y_haut: float, y_bas: float, libre: float) -> PackedFloat32Array:
+	var out: PackedFloat32Array = PackedFloat32Array()
+	var espace: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var c: CapsuleShape3D = CapsuleShape3D.new()
+	# (aminci de 5 cm, comme _corps_enfonce : un mur longé ne compte pas)
+	c.radius = RAYON - 0.05
+	c.height = TAILLE + libre - 0.12
+	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	q.shape = c
+	q.collision_mask = collision_mask
+	q.exclude = [get_rid()]
+	var y: float = y_haut
+	for _k in range(32):
+		if y <= y_bas:
+			break
+		var rq: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3(x, y, z), Vector3(x, y_bas, z), collision_mask, [get_rid()])
+		# (une plateforme de gare a sa face utile tournée vers le bas ; elle porte quand même)
+		rq.hit_back_faces = true
+		var h: Dictionary = espace.intersect_ray(rq)
+		if h.is_empty():
+			break
+		var sol: Vector3 = h["position"]
+		y = sol.y - 0.05
+		if (h["normal"] as Vector3).y < 0.7:
+			continue
+		# (capsule relevée de 12 cm : ni le sol ni sa pente ne comptent)
+		q.transform = Transform3D(Basis.IDENTITY, sol + Vector3.UP * (0.12 + c.height * 0.5))
+		if espace.intersect_shape(q, 1).is_empty():
+			out.append(sol.y)
+	return out
+
+
 ## Dans quelque chose : la capsule touche dès qu'on la bouge de 5 cm, de tous côtés (un mur d'un seul côté n'y suffit pas).
 func enferme() -> bool:
 	var xf: Transform3D = global_transform.translated(Vector3.UP * 0.08)
@@ -1491,8 +1525,10 @@ func place_au_sol(relief: Node, haut_max: float, rayon: float) -> Vector3:
 				continue
 			var sur: Vector3 = (h["position"] as Vector3) + Vector3.UP * 0.05
 			var xf: Transform3D = Transform3D(global_transform.basis, sur + Vector3.UP * 0.08)
+			# (et la tête libre : pas sous un plancher plus bas que lui)
 			if not test_move(xf, Vector3.UP * 0.01) and not test_move(xf, Vector3(0.05, 0.0, 0.0)) \
-					and not test_move(xf, Vector3(-0.05, 0.0, 0.0)) and not test_move(xf, Vector3(0.0, 0.0, 0.05)):
+					and not test_move(xf, Vector3(-0.05, 0.0, 0.0)) and not test_move(xf, Vector3(0.0, 0.0, 0.05)) \
+					and not sols_debout(x, z, sur.y + 0.3, sur.y - 0.3, 0.3).is_empty():
 				return sur
 	return Vector3.INF
 
