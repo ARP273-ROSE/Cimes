@@ -1417,8 +1417,14 @@ func departs_edifices() -> Array:
 	return (ed.get("departs") as Array) if ed != null and ed.get("departs") is Array else []
 
 
-## Carte : un clic sur un point de départ d'édifice y dépose le skieur, à pied (demande du 13/12/2026 : un point de
+## Points de départ des trains de la station : un par arrêt de chaque ligne, sur son quai (TrainsDomaine.departs).
+## Carte : un clic sur un point de départ d'édifice ou sur un arrêt de train y dépose le skieur, à pied (demande du 13/12/2026 : un point de
 ## départ au sommet d'un édifice, hors de toute gare aval).
+func departs_trains() -> Array:
+	var tr: Node = get_node_or_null("Trains")
+	return (tr.call("departs") as Array) if tr != null and tr.has_method("departs") and bool(tr.get("pret")) else []
+
+
 func aller_a_point(p: Vector3, cap: float, nom: String) -> void:
 	if skieur == null or not mode_skieur:
 		return
@@ -2559,12 +2565,23 @@ func _maj_skieur() -> void:
 				if fu != null:
 					ligne = fu
 					v_ms = absf(fu.vitesse_reelle)
+			# dans une rame de train (on y monte à pied, elle le porte) : la vitesse de la rame, pas celle de ses pas dans
+			# la voiture — « quand le train avance, en haut il y a marqué 0 km/h » (retour d'essai du 13/12/2026)
+			var nom_train: String = ""
+			var trains: Node = get_node_or_null("Trains")
+			if ligne == null and trains != null and trains.has_method("rame_de"):
+				var rame: Dictionary = trains.call("rame_de", skieur)
+				if not rame.is_empty():
+					v_ms = absf(float((rame["etat"] as Dictionary).get("v", 0.0)))
+					nom_train = String(rame["ligne"]["nom"])
 			var info: String = "%d km/h · %d m" % [roundi(v_ms * 3.6), roundi(skieur.global_position.y)]
 			# (charge en virage, à ski au-delà de 1,3 g : « je n'arrive pas à prendre 4 g en géant », 01/12/2026)
 			if ligne == null and skieur.chausse and skieur.charge_g > 1.3:
 				info += " · %.1f g" % skieur.charge_g
 			if ligne != null:
 				info += " · %s" % ligne.nom_ligne
+			elif nom_train != "":
+				info += " · %s" % nom_train
 			else:
 				var pi: Array = domaine.piste_sous(skieur.global_position, 1.0)
 				_sur_piste = not domaine.hors_piste(skieur.global_position)

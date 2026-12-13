@@ -306,13 +306,21 @@ func _departs() -> Array:
 	return main.departs_edifices() if main != null and main.has_method("departs_edifices") else []
 
 
+## Points de départ des arrêts de train (main.departs_trains : [position, cap, nom]) : un par arrêt, sur son quai.
+func _departs_trains() -> Array:
+	return main.departs_trains() if main != null and main.has_method("departs_trains") else []
+
+
 ## Point de départ d'édifice sous le doigt (à 14 px), ou [] ; une gare aval de remontée plus proche garde la main.
 func _depart_sous(pos: Vector2) -> Array:
 	var c: Vector2 = _centre()
 	var o: Vector2 = TAILLE * 0.5
-	for dep in _departs():
+	# (le plus proche du doigt : les arrêts de train se serrent sur une carte dézoomée)
+	var mieux: Array = []
+	var d_min: float = 14.0
+	for dep in _departs() + _departs_trains():
 		var d: float = _carte(Vector2((dep[0] as Vector3).x, (dep[0] as Vector3).z), c, o).distance_to(pos)
-		if d >= 14.0:
+		if d >= d_min:
 			continue
 		var prise: bool = true
 		for r in _remontees():
@@ -320,8 +328,9 @@ func _depart_sous(pos: Vector2) -> Array:
 				prise = false
 				break
 		if prise:
-			return dep
-	return []
+			mieux = dep
+			d_min = d
+	return mieux
 
 
 ## Repère de gare du funiculaire sous le doigt : 0 aval, 1 amont, -1 aucun.
@@ -598,6 +607,16 @@ func _draw() -> void:
 			HUD.segment(self, lo[i], lo[(i + 1) % 4], Color(0, 0, 0), 1.5)
 		draw_string_outline(_police, pd + Vector2(10, 4), String(dep[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.9))
 		draw_string(_police, pd + Vector2(10, 4), String(dep[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1))
+	# arrêts de train : le même losange, plus petit, sur le quai (cliquable : on y arrive debout) ; leur nom est écrit
+	# avec la voie, de près
+	for dep in _departs_trains():
+		var pt: Vector2 = _carte(Vector2((dep[0] as Vector3).x, (dep[0] as Vector3).z), c, o)
+		if not Rect2(Vector2.ZERO, TAILLE).has_point(pt):
+			continue
+		var lt: PackedVector2Array = PackedVector2Array([pt + Vector2(0, -5.5), pt + Vector2(5.5, 0), pt + Vector2(0, 5.5), pt + Vector2(-5.5, 0)])
+		draw_colored_polygon(lt, Color(1, 1, 1))
+		for i in range(4):
+			HUD.segment(self, lt[i], lt[(i + 1) % 4], Color(0, 0, 0), 1.5)
 	# le skieur : flèche dans sa direction (avant = −z local), à sa place sur
 	# la carte déplacée ; hors cadre, un repère sur le bord montre où il est
 	var cap: float = skieur._visuel.global_rotation.y if skieur.get("_visuel") != null else 0.0
