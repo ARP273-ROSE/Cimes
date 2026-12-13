@@ -1,5 +1,17 @@
 # Journal de Cimes
 
+## 0.2.16 — plantage au chargement corrigé, téléskis coudés (13/12/2026)
+
+- **Plantage au chargement des 3 Vallées** : corrigé (il venait du calcul des croisements de la 0.2.15, fait sur plusieurs
+  fils). Ce calcul est aussi 2 à 5 fois plus court.
+- **Téléskis coudés** : Bellecôte, Étoiles et Corne 2 suivent leur vrai tracé ; un faux croisement avec le Jardin Alpin
+  disparaît.
+- **Jardin Alpin** : en restant à bord à une gare intermédiaire, on ne repart plus en descente.
+- **Téléphériques** : on n'entre plus dans une cabine portes fermées.
+- **Gros Rognon** : on ne marche plus sur le rocher invisible sous le bâtiment.
+- **Gares au niveau du terrain** : Schwarzsee ; Pavillon du Mont Fréty à un seul étage.
+- **Évettes** : galets des pylônes repris d'après la fiche.
+
 ## 0.2.15 — câbles au bon endroit, croisements, Gros Rognon (12/12/2026)
 
 - **Télésièges qui se croisent** : pylône à deux étages au croisement, posé seulement si les câbles passeraient à
