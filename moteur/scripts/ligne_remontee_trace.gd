@@ -1764,6 +1764,38 @@ func _capacite_galets() -> bool:
 	if tricable() or vaetvient() or teleski():
 		return false
 	var a_bouge: bool = false
+	# (abscisses des appuis et capacités des galets : elles ne changent pas ici, seules les têtes bougent — relevées une
+	# fois, et la déviation prise sur les seules portées voisines du pylône quand ils sont rangés par abscisse : chaque
+	# pylône reparcourait toute la ligne six fois par passe, 4,4 s des 7,4 s du calcul des câbles de croisement des
+	# 3 Vallées sur un seul fil, 13/12/2026 ; mêmes valeurs au bit près)
+	var xs: PackedFloat64Array = PackedFloat64Array()
+	var caps: Array = []
+	var direct: bool = _retour_libre.is_empty()
+	for p in pylones:
+		var dp: float = float(p["d"])
+		if (p as Dictionary).has("appui_aval") or (not xs.is_empty() and dp < xs[xs.size() - 1]):
+			direct = false
+		xs.append(dp)
+		caps.append(_capacite(p))
+	var x_aval: float = _h_nez[0]
+	var x_amont: float = longueur_h() - _h_nez[1]
+	# (pylône dont les trois points de mesure, d − 3, d et d + 3 m, tiennent dans ses deux portées)
+	var n_p: int = xs.size()
+	var voisines: PackedByteArray = PackedByteArray()
+	voisines.resize(n_p)
+	for i in range(n_p):
+		voisines[i] = 1 if (i == 0 or xs[i] - 3.0 > xs[i - 1]) and (i + 1 == n_p or xs[i] + 3.0 <= xs[i + 1]) else 0
+	var vues: PackedByteArray = PackedByteArray()
+	vues.resize(n_p)
+	var v_av: PackedFloat64Array = PackedFloat64Array()
+	var v_i: PackedFloat64Array = PackedFloat64Array()
+	var v_am: PackedFloat64Array = PackedFloat64Array()
+	var v_dm: PackedFloat64Array = PackedFloat64Array()
+	var v_dd: PackedFloat64Array = PackedFloat64Array()
+	for v in [v_av, v_i, v_am, v_dm, v_dd]:
+		v.resize(n_p)
+	var sols: Array = []
+	sols.resize(n_p + 1)
 	for it in range(40):
 		# (une passe sur tous les pylônes par tranche : jusqu'à 45 ms d'un bloc pour les 40 passes au Vallon de
 		# l'Iseran, relevé du 07/11/2026)
@@ -1771,13 +1803,32 @@ func _capacite_galets() -> bool:
 			await _pause("têtes des pylônes")
 		var bouge: bool = false
 		for i in range(pylones.size()):
-			var pts: Array = _points_appui()
-			var cap: Array = _capacite(pylones[i])
-			var dm: float = deviation_pylone(i, true)
-			var dd: float = deviation_pylone(i, false)
-			var d: float = float(pylones[i]["d"])
-			var a: float = maxf(d - float(pts[i][0]), 1.0)
-			var b: float = maxf(float(pts[i + 2][0]) - d, 1.0)
+			var cap: Array = caps[i]
+			var dm: float
+			var dd: float
+			if direct:
+				# (la déviation ne dépend que de la tête et de ses deux voisines : gardée tant qu'aucune ne bouge)
+				var t_av: float = _tetes[i - 1] if i > 0 else 0.0
+				var t_am: float = _tetes[i + 1] if i + 1 < xs.size() else 0.0
+				if vues[i] == 1 and v_av[i] == t_av and v_i[i] == float(_tetes[i]) and v_am[i] == t_am:
+					dm = v_dm[i]
+					dd = v_dd[i]
+				else:
+					dm = _deviation_directe(i, true, xs)
+					dd = _deviation_directe(i, false, xs)
+					if voisines[i] == 1:
+						vues[i] = 1
+						v_av[i] = t_av
+						v_i[i] = _tetes[i]
+						v_am[i] = t_am
+						v_dm[i] = dm
+						v_dd[i] = dd
+			else:
+				dm = deviation_pylone(i, true)
+				dd = deviation_pylone(i, false)
+			var d: float = xs[i]
+			var a: float = maxf(d - (xs[i - 1] if i > 0 else x_aval), 1.0)
+			var b: float = maxf((xs[i + 1] if i + 1 < xs.size() else x_amont) - d, 1.0)
 			var k: float = 1.0 / a + 1.0 / b
 			var t: float = terrain(d)
 			var trop: float = maxf(dm, dd) - float(cap[0])
@@ -1786,7 +1837,8 @@ func _capacite_galets() -> bool:
 				# sinon relever les voisins (jamais sous la garde)
 				var h0: float = _tetes[i]
 				_tetes[i] = maxf(h0 - trop * 0.7 / k, t + 6.5)
-				if _tetes[i] < h0 - 0.01 and _garde_portee(i) >= 0.0 and _garde_portee(i + 1) >= 0.0:
+				if _tetes[i] < h0 - 0.01 and _garde_portee_relevee(i, xs, x_aval, x_amont, sols) >= 0.0 \
+						and _garde_portee_relevee(i + 1, xs, x_aval, x_amont, sols) >= 0.0:
 					bouge = true
 					continue
 				_tetes[i] = h0
@@ -1825,6 +1877,37 @@ func _garde_portee(k: int) -> float:
 	for j in range(1, 20):
 		var x: float = lerpf(a[0], b[0], float(j) / 20.0)
 		m = minf(m, a_p * cosh((x - float(xc[0])) / a_p) + float(xc[1]) - terrain(x) - _garde_exigee(x))
+	return m
+
+
+## _garde_portee pour _capacite_galets : abscisses des appuis (`xs`, gares en `x_aval` et `x_amont`) et sol sous la portée
+## (`sols` : par portée, [abscisses, terrain, garde exigée] des 19 points, relevés une fois) donnés. Même valeur.
+func _garde_portee_relevee(k: int, xs: PackedFloat64Array, x_aval: float, x_amont: float, sols: Array) -> float:
+	var n: int = xs.size()
+	var xa: float = xs[k - 1] if k > 0 else x_aval
+	var ya: float = float(_tetes[k - 1]) if k > 0 else terrain(0.0) + H_CABLE_GARE
+	var xb: float = xs[k] if k < n else x_amont
+	var yb: float = float(_tetes[k]) if k < n else terrain(longueur_h()) + H_CABLE_GARE
+	if sols[k] == null:
+		var px: PackedFloat64Array = PackedFloat64Array()
+		var pt: PackedFloat64Array = PackedFloat64Array()
+		var pg: PackedFloat64Array = PackedFloat64Array()
+		for j in range(1, 20):
+			var x: float = lerpf(xa, xb, float(j) / 20.0)
+			px.append(x)
+			pt.append(terrain(x))
+			pg.append(_garde_exigee(x))
+		sols[k] = [px, pt, pg]
+	var qx: PackedFloat64Array = sols[k][0]
+	var qt: PackedFloat64Array = sols[k][1]
+	var qg: PackedFloat64Array = sols[k][2]
+	var a_p: float = _a_portee(xa, ya, xb, yb, true)
+	var xc: Array = chainette_xm_c(xa, ya, xb, yb, a_p)
+	var xm: float = xc[0]
+	var c: float = xc[1]
+	var m: float = INF
+	for j in range(19):
+		m = minf(m, a_p * cosh((qx[j] - xm) / a_p) + c - qt[j] - qg[j])
 	return m
 
 
@@ -2417,6 +2500,38 @@ func _y_chainette(d: float, montee: bool = true) -> float:
 		xa = xb
 		ya = yb
 	return 0.0
+
+
+## _y_chainette quand les pylônes sont rangés par abscisse (`xs`), sans ouvrage à deux appuis ni retour libre : la portée
+## est cherchée à partir du pylône `k` au lieu de la gare aval. Même valeur.
+func _y_chainette_directe(d: float, montee: bool, xs: PackedFloat64Array, k: int) -> float:
+	var n: int = xs.size()
+	while k > 0 and d <= xs[k - 1]:
+		k -= 1
+	while k < n and d > xs[k]:
+		k += 1
+	var xa: float = xs[k - 1] if k > 0 else float(_h_nez[0])
+	var ya: float = float(_tetes[k - 1]) if k > 0 else terrain(0.0) + H_CABLE_GARE
+	var xb: float
+	var yb: float
+	if k < n:
+		xb = xs[k]
+		yb = _tetes[k]
+	else:
+		var L: float = longueur_h()
+		xb = L - _h_nez[1]
+		yb = terrain(L) + H_CABLE_GARE
+	return chainette(clampf(d, xa, xb), xa, ya, xb, yb, _a_portee(xa, ya, xb, yb, montee))
+
+
+## deviation_pylone par _y_chainette_directe.
+func _deviation_directe(i: int, montee: bool, xs: PackedFloat64Array) -> float:
+	var d: float = xs[i]
+	var e: float = 3.0
+	var y0: float = _y_chainette_directe(d - e, montee, xs, i)
+	var y1: float = _y_chainette_directe(d, montee, xs, i)
+	var y2: float = _y_chainette_directe(d + e, montee, xs, i)
+	return atan2(y1 - y0, e) - atan2(y2 - y1, e)
 
 
 func _x_brin(montee: bool) -> float:
