@@ -11,6 +11,7 @@ mesurés par le moteur au chargement ; `croisements`, imposés à la main) ; une
 sans compléments les reçoit avec un fichier de compléments vide (`{}`).
 """
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -155,6 +156,24 @@ def decaler_aval(releve: Path, lg: dict, m) -> bool:
 
 def completer(releve: Path, complements: dict) -> dict:
     bilan = {"trains": 0, "edifices": 0}
+    # ligne relevée deux fois (deux voies de la carte sur le même tracé) : {clé retirée: clé gardée}. Retirée seulement
+    # si ses deux gares sont à moins de 15 m de celles de la ligne gardée. Rejouable : rien si elle n'est plus là.
+    doublons = complements.get("doublons")
+    if isinstance(doublons, dict) and doublons:
+        for retiree, gardee in doublons.items():
+            f_r, f_g = releve / f"{retiree}.json", releve / f"{gardee}.json"
+            if not isinstance(gardee, str) or retiree == gardee or not f_g.is_file():
+                raise SystemExit(f"doublons : {retiree!r} → {gardee!r} (clé retirée → clé gardée, présente dans le relevé)")
+            if not f_r.is_file():
+                continue
+            a, b = json.loads(f_r.read_text(encoding="utf-8")), json.loads(f_g.read_text(encoding="utf-8"))
+            for bout in ("aval", "amont"):
+                ecart = math.hypot((float(a[bout][0]) - float(b[bout][0])) * 111195.0,
+                                   (float(a[bout][1]) - float(b[bout][1])) * 111195.0 * math.cos(math.radians(float(a[bout][0]))))
+                if ecart > 15.0:
+                    raise SystemExit(f"doublons : {retiree} n'est pas sur le tracé de {gardee} (gare {bout} à {ecart:.0f} m)")
+            f_r.unlink()
+        bilan["doublons"] = len(doublons)
     # lignes à gares intermédiaires en ligne, coupées en tronçons (avant tout ce qui lit leurs clés)
     decoupes = complements.get("decoupes")
     if isinstance(decoupes, dict) and decoupes:
