@@ -478,9 +478,16 @@ func _croisements() -> void:
 		croisements_poses.size(), n_calculs, (Time.get_ticks_usec() - t0) / 1000])
 
 
+## Pas plus de FILS_CABLES fils : au-delà ils se gênent (3 Vallées, 12 cœurs logiques, médiane de 3 chargements : 2,3 s
+## à 2 fils, 1,7 à 3, 1,5 à 4, 1,3 à 6, 1,2 à 8, 1,6 à 12 ; 3,6 s sur un seul ; 13/12/2026).
+const FILS_CABLES: int = 4
+## (bancs : --cables-sans-fils mesure le calcul sur un seul fil, comme la version web)
+static var cables_sans_fils: bool = "--cables-sans-fils" in OS.get_cmdline_user_args()
+
+
 ## Câbles calculés (LigneRemontee.cable_calcule) des lignes, sur les autres cœurs quand il y en a.
 func _calculer_cables(lgs: Array, abscisses: Dictionary) -> void:
-	var fils: bool = OS.get_processor_count() > 1 and not OS.has_feature("web")
+	var fils: bool = OS.get_processor_count() > 1 and not OS.has_feature("web") and not cables_sans_fils
 	if not fils:
 		for lg in lgs:
 			await (lg as LigneRemontee).cable_calcule(abscisses[lg])
@@ -488,7 +495,7 @@ func _calculer_cables(lgs: Array, abscisses: Dictionary) -> void:
 				await get_tree().process_frame
 		return
 	var tache: int = WorkerThreadPool.add_group_task(func(i: int) -> void:
-		await (lgs[i] as LigneRemontee).cable_calcule(abscisses[lgs[i]]), lgs.size(), -1, true, "câbles des croisements")
+		await (lgs[i] as LigneRemontee).cable_calcule(abscisses[lgs[i]]), lgs.size(), mini(FILS_CABLES, OS.get_processor_count()), true, "câbles des croisements")
 	if DisplayServer.get_name() != "headless":
 		while not WorkerThreadPool.is_group_task_completed(tache):
 			await get_tree().process_frame

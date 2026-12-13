@@ -374,8 +374,10 @@ func cable_calcule(ds: Array) -> void:
 	var sauve_ajouts: int = _pylones_ajoutes_garde
 	var sauve_prog: bool = progressif
 	progressif = false
+	_calcul_seul = true
 	_reglages_trace()
 	await _geometrie()
+	_calcul_seul = false
 	var out: Array = []
 	for d in ds:
 		out.append([_y_chainette(float(d), true), _y_chainette(float(d), false)])
