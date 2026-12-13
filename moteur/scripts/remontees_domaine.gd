@@ -312,6 +312,8 @@ static func _rang_croisement(fam: String) -> int:
 ## Point de croisement en plan [t, u] (m de la gare aval de chaque ligne), ou [] s'il n'y en a pas à 20 m au moins des
 ## gares.
 static func _point_croisement(hi: LigneRemontee, lo: LigneRemontee) -> Array:
+	if hi.axe_coude or lo.axe_coude:
+		return _point_croisement_coude(hi, lo)
 	var a1: Vector2 = Vector2(hi.transform.origin.x, hi.transform.origin.z)
 	var d1: Vector2 = Vector2(-hi.transform.basis.z.x, -hi.transform.basis.z.z).normalized()
 	var a2: Vector2 = Vector2(lo.transform.origin.x, lo.transform.origin.z)
@@ -325,6 +327,49 @@ static func _point_croisement(hi: LigneRemontee, lo: LigneRemontee) -> Array:
 	if t < 20.0 or t > hi.longueur_h() - 20.0 or u < 20.0 or u > lo.longueur_h() - 20.0:
 		return [t, u, false]
 	return [t, u, true]
+
+
+## Axe en plan d'une ligne, repère du domaine : [x, z, abscisse] de la gare aval, de chaque pylône d'une ligne coudée
+## (décalé de son « x »), de la gare amont.
+static func _axe_plan(lg: LigneRemontee) -> Array:
+	var pts: Array = [lg.transform * Vector3.ZERO]
+	var ds: Array = [0.0]
+	if lg.axe_coude:
+		for p in lg.pylones:
+			pts.append(lg.transform * Vector3(float((p as Dictionary).get("x", 0.0)), 0.0, -float(p["d"])))
+			ds.append(float(p["d"]))
+	pts.append(lg.transform * Vector3(0.0, 0.0, -lg.longueur_h()))
+	ds.append(lg.longueur_h())
+	var axe: Array = []
+	for k in range(pts.size()):
+		axe.append(Vector3((pts[k] as Vector3).x, (pts[k] as Vector3).z, float(ds[k])))
+	return axe
+
+
+## Ligne coudée (axe_coude : Bellecôte passe à 214 m de la droite de ses gares) : le croisement se cherche sur l'axe
+## coudé, portée par portée — sur la droite des gares, un pylône à deux étages était posé là où les lignes ne se
+## croisent pas. [] si les axes ne se coupent pas.
+static func _point_croisement_coude(hi: LigneRemontee, lo: LigneRemontee) -> Array:
+	var a: Array = _axe_plan(hi)
+	var b: Array = _axe_plan(lo)
+	for i in range(a.size() - 1):
+		var p: Vector2 = Vector2(a[i].x, a[i].y)
+		var d1: Vector2 = Vector2(a[i + 1].x, a[i + 1].y) - p
+		for j in range(b.size() - 1):
+			var q: Vector2 = Vector2(b[j].x, b[j].y)
+			var d2: Vector2 = Vector2(b[j + 1].x, b[j + 1].y) - q
+			var den: float = d1.x * d2.y - d1.y * d2.x
+			if absf(den) < 1e-6:
+				continue
+			var w: Vector2 = q - p
+			var s1: float = (w.x * d2.y - w.y * d2.x) / den
+			var s2: float = (w.x * d1.y - w.y * d1.x) / den
+			if s1 < 0.0 or s1 > 1.0 or s2 < 0.0 or s2 > 1.0:
+				continue
+			var t: float = lerpf(a[i].z, a[i + 1].z, s1)
+			var u: float = lerpf(b[j].z, b[j + 1].z, s2)
+			return [t, u, t >= 20.0 and t <= hi.longueur_h() - 20.0 and u >= 20.0 and u <= lo.longueur_h() - 20.0]
+	return []
 
 
 ## Ligne dont le câble se calcule à part (LigneRemontee.cable_calcule n'y vaut pas) : un candidat qui la touche est posé.
@@ -472,6 +517,8 @@ func _poser_croisement(hi: LigneRemontee, lo: LigneRemontee, c: Array, h_lo: flo
 		return
 	var pt: Array = _point_croisement(hi, lo)
 	if pt.is_empty():
+		if hi.axe_coude or lo.axe_coude:
+			print("[Croisement] %s / %s : pas de croisement sur l'axe coudé" % [c[0], c[1]])
 		return
 	var t: float = float(pt[0])
 	var u: float = float(pt[1])

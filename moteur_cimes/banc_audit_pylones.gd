@@ -86,7 +86,8 @@ func _auditer(lg: Node) -> void:
 	if lg.teleski() or lg.tricable() or lg.vaetvient():
 		for i in range(py.size()):
 			var d0: float = float(py[i]["d"])
-			print("  P%-2d d=%6.0f h=%5.1f" % [i + 1, d0, float(tetes[i]) - lg.terrain(d0)])
+			# (ligne coudée : écart latéral du pylône à la droite des deux gares)
+			print("  P%-2d d=%6.0f h=%5.1f%s" % [i + 1, d0, float(tetes[i]) - lg.terrain(d0), (" x=%7.1f" % float(py[i]["x"])) if (py[i] as Dictionary).has("x") else ""])
 		return
 	var prec: float = 0.0
 	for i in range(py.size()):
@@ -215,16 +216,12 @@ func _croisements() -> void:
 		for j in range(i + 1, _faites.size()):
 			var a: Node3D = _faites[i]
 			var b: Node3D = _faites[j]
-			var a1: Vector2 = Vector2(a.global_transform.origin.x, a.global_transform.origin.z)
-			var d1: Vector2 = Vector2(-a.global_transform.basis.z.x, -a.global_transform.basis.z.z).normalized()
-			var a2: Vector2 = Vector2(b.global_transform.origin.x, b.global_transform.origin.z)
-			var d2: Vector2 = Vector2(-b.global_transform.basis.z.x, -b.global_transform.basis.z.z).normalized()
-			var den: float = d1.x * d2.y - d1.y * d2.x
-			if absf(den) < 0.01:
+			# (même point que le jeu : sur l'axe coudé d'une ligne coudée, RemonteesDomaine._point_croisement)
+			var pt: Array = RemonteesDomaine._point_croisement(a as LigneRemontee, b as LigneRemontee)
+			if pt.is_empty():
 				continue
-			var w: Vector2 = a2 - a1
-			var t: float = (w.x * d2.y - w.y * d2.x) / den
-			var u: float = (w.x * d1.y - w.y * d1.x) / den
+			var t: float = float(pt[0])
+			var u: float = float(pt[1])
 			if t <= 0.0 or t >= a.longueur_h() or u <= 0.0 or u >= b.longueur_h():
 				continue
 			var ya: Array = [_y_monde(a, t, true), _y_monde(a, t, false)]

@@ -1,6 +1,8 @@
 ## Banc des rochers d'édifices (pièce « relief ») d'une station quelconque : la forme de collision doit être là où le
 ## rocher est dessiné. Pour des points tirés sur chaque grille, un rayon vertical sur la couche décor doit toucher à la
 ## hauteur dessinée (interpolée sur la grille) ; écart médian, écart le plus grand, rayons sans contact.
+## `--trous` : liste des points de l'emprise percée sans aucun sol affiché dessous.
+## Rocher à `percer` : dans l'emprise percée, le relief de la station (non dessiné) ne doit plus porter (`_percee`).
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_relief_edifices.gd -- --mode=normal --station=X.cimes
 extends SceneTree
 
@@ -21,6 +23,65 @@ func _verif(label: String, cond: bool, detail: String = "") -> void:
 	_ok = _ok and cond
 
 
+## Pièce `relief` à `percer` [x0, x1, z0, z1] : le relief de la station n'y est pas dessiné (ReliefBuilder.percer_volume),
+## il ne doit pas y porter non plus. Un rayon vertical par mètre dans l'emprise percée (à 1 m des bords), de 30 m
+## au-dessus du rocher à 30 m sous sa base : contacts du relief de la station (formes « relief » du décor, sol au
+## mètre), et hauteur du plus haut au-dessus du sol affiché juste dessous (contact du décor qui n'est pas ce relief).
+func _percee(e: Dictionary, p: Dictionary, noeud: Node3D, c: Vector3, etat: PhysicsDirectSpaceState3D) -> void:
+	var pc: Variant = p.get("percer")
+	if not (pc is Array) or (pc as Array).size() != 4:
+		return
+	var h_max: float = 0.0
+	for h in p["h"]:
+		h_max = maxf(h_max, float(h))
+	var points: int = 0
+	var caches: int = 0
+	var sans_sol: int = 0
+	var pire: float = -INF
+	var pire_q: Vector3 = Vector3.ZERO
+	var x: float = float(pc[0]) + 1.0
+	while x <= float(pc[1]) - 1.0:
+		var z: float = float(pc[2]) + 1.0
+		while z <= float(pc[3]) - 1.0:
+			var haut: Vector3 = noeud.global_transform * Vector3(x, c.y + h_max + 29.0, z)
+			var bas: Vector3 = noeud.global_transform * Vector3(x, c.y - 29.0, z)
+			var y_relief: float = -INF          # plus haut contact du relief de la station
+			var y_dessous: float = -INF         # sol affiché le plus proche sous ce contact
+			var affiche: bool = false
+			var de: Vector3 = haut
+			for k in range(16):
+				var r: Dictionary = etat.intersect_ray(PhysicsRayQueryParameters3D.create(de, bas, CollisionsJeu.COUCHE_DECOR | CollisionsJeu.COUCHE_RELIEF))
+				if r.is_empty():
+					break
+				var corps: CollisionObject3D = r["collider"]
+				var forme: Object = corps.shape_owner_get_owner(corps.shape_find_owner(int(r["shape"])))
+				var y: float = (r["position"] as Vector3).y
+				if (corps.collision_layer & CollisionsJeu.COUCHE_RELIEF) != 0 or (forme != null and forme.has_meta("relief")):
+					y_relief = maxf(y_relief, y)
+				elif (r["normal"] as Vector3).y > 0.02:      # (paroi raide comprise : elle arrête la chute)
+					affiche = true
+					if y_relief > -INF and y_dessous == -INF:
+						y_dessous = y
+				de = (r["position"] as Vector3) - Vector3(0.0, 0.05, 0.0)
+				if de.y <= bas.y:
+					break
+			points += 1
+			if not affiche:
+				sans_sol += 1
+				if "--trous" in OS.get_cmdline_user_args():
+					print("  sans sol affiché : x %.0f z %.0f (repère de l'édifice)" % [x, z])
+			if y_relief > -INF:
+				caches += 1
+				if y_dessous > -INF and y_relief - y_dessous > pire:
+					pire = y_relief - y_dessous
+					pire_q = Vector3(haut.x, y_relief, haut.z)
+			z += 1.0
+		x += 1.0
+	_verif("%s : relief percé non praticable" % e["cle"], caches == 0 and sans_sol == 0,
+		"%d points, %d sur le relief non dessiné%s, %d sans sol affiché dessous" % [points, caches,
+		(" (jusqu'à %+.1f m au-dessus du sol affiché, en %s)" % [pire, str(pire_q.round())]) if pire > -INF else "", sans_sol])
+
+
 func _tick() -> void:
 	_f += 1
 	var relief = _main.get("relief")
@@ -38,6 +99,10 @@ func _tick() -> void:
 		return
 	if _t0 == 0:
 		_t0 = _f
+		# (collisions du relief autour de chaque édifice, comme pour un joueur à pied qui s'y trouve)
+		if _main.collisions != null:
+			for x in ed.edifices:
+				_main.collisions.assurer_autour((x["noeud"] as Node3D).global_position)
 		return
 	if _f < _t0 + 10:
 		return
@@ -93,6 +158,7 @@ func _tick() -> void:
 			var med: float = ecarts[ecarts.size() / 2] if not ecarts.is_empty() else INF
 			_verif("%s : rocher touché où il est dessiné" % e["cle"], rates == 0 and med < 0.5,
 				"%d rayons, %d sans contact, écart médian %.2f m, le plus grand %+.1f m en %s" % [ecarts.size() + rates, rates, med, pire, str(pire_q.round())])
+			_percee(e, p, noeud, c, etat)
 	_verif("la station porte des rochers d'édifices", n_rel > 0, "%d" % n_rel)
 	print("BANC_RELIEF_EDIFICES " + ("OK" if _ok else "ECHEC"))
 	FinBanc.quitter(self, _main, 0 if _ok else 1)
