@@ -210,6 +210,8 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   `pylones_carte` (`[d, …]`, m depuis la gare aval) : pylônes de la carte gardés à la place de ceux que le relevé a
   posés à pas régulier d'après le nombre d'une fiche (carte moins fournie que la fiche) — seulement si les galets sont
   ceux par défaut ; le moteur en intercale un, ESTIMÉ, là où le câble passerait sous la garde.
+  `balanciers` (`[[montée, descente], …]`, un par pylône du relevé, chacun `[[nombre, "S" | "C"], …]`) : galets d'une
+  fiche qui compte plus de pylônes que la carte (pylônes de gare non cartographiés), posés dans l'ordre sur ceux du relevé.
 
 Les cotes non publiées sont **estimées** d'après photos ; le fichier de compléments cite ses sources. Pas de logo ni de
 marque sur les modèles. Pour voir un modèle sans lancer le jeu (3 s par image) :
