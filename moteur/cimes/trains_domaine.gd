@@ -441,7 +441,7 @@ var _tache_detail: int = -1
 var _detail_cuit: Array = []
 var _detail_cellule: int = -1
 var _t_detail: float = 0.0
-var _a_bord: bool = false
+var _bord: int = 0                # 0 à terre · 1 à bord, portes ouvertes · 2 à bord, portes fermées
 
 
 ## Morceaux de voie d'une ligne (TRONCON m), puis ses voies d'évitement ; cellules de détail.
@@ -1168,13 +1168,33 @@ func _process_corps(delta: float) -> void:
 		var sk: Node3D = _main.get("skieur")
 		joueur = sk.global_position
 		# à bord, le relief ne l'arrête plus : la voie passe en tunnel et en tranchée sous le sol affiché, qui
-		# traverserait le plancher et le pousserait dehors. Rendu dès qu'il a quitté la rame.
-		var sup: Variant = sk.get("support")
-		var a_bord: bool = sup != null and is_instance_valid(sup) and (sup as Node).has_meta("rame_de_train")
-		if a_bord != _a_bord:
-			_a_bord = a_bord
-			var masque: int = int(sk.get("collision_mask"))
-			sk.set("collision_mask", (masque & ~CollisionsJeu.COUCHE_RELIEF) if a_bord else (masque | CollisionsJeu.COUCHE_RELIEF))
+		# traverserait le plancher et le pousserait dehors. Portes fermées, le décor non plus (banc des trains du
+		# 13/12/2026) : le relief posé autour d'un point de départ ou d'une gare est sur la couche du décor, et la voie
+		# traverse des bâtiments — soulevé de 0,5 m puis sorti par le toit sous la pente du Tramway du Mont-Blanc (en
+		# descente, 160 m après l'arrêt) et au départ de Rotenboden, balayé jusqu'au bout de la voiture et dehors par le
+		# mur d'un bâtiment 185 m après le départ du Montenvers.
+		# Enfermé dans sa caisse, il ne lui faut que les véhicules ; le décor revient dès que les portes s'ouvrent (quai).
+		# « Dans sa caisse » : entre ses parois — au bord du quai, contre la rame, il garde la rame pour support (jusqu'à
+		# 1,70 m de l'axe) et passerait à travers le quai.
+		var bord: int = 0
+		var r_sk: Dictionary = rame_de(sk)
+		if not r_sk.is_empty():
+			bord = 1
+			var e_sk: Dictionary = r_sk["etat"]
+			if not e_sk.is_empty() and float(e_sk["portes"]) <= 0.0:
+				var l_sk: Dictionary = r_sk["ligne"]
+				var loc: Vector3 = (sk.get("support") as Node3D).to_local(sk.global_position)
+				if absf(loc.x) < float(l_sk["desc"]["largeur"]) * 0.5 and absf(loc.z) < float(l_sk["demi_rame"]) \
+						and loc.y > float(l_sk["plancher"]) - 0.5 and loc.y < float(l_sk["plancher"]) + 2.6:
+					bord = 2
+		if bord != _bord:
+			_bord = bord
+			var masque: int = int(sk.get("collision_mask")) | CollisionsJeu.COUCHE_RELIEF | CollisionsJeu.COUCHE_DECOR
+			if bord >= 1:
+				masque &= ~CollisionsJeu.COUCHE_RELIEF
+			if bord == 2:
+				masque &= ~CollisionsJeu.COUCHE_DECOR
+			sk.set("collision_mask", masque)
 	for r in rames:
 		var l: Dictionary = r["ligne"]
 		var e: Dictionary = etat(l, t + float(r["phase"]) - float(l["retard"]))
