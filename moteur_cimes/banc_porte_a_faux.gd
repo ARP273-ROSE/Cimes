@@ -5,7 +5,10 @@
 ##   - le plancher à quai contre le niveau du quai ;
 ##   - le tracteur libre (tel que le nuanceur le dessine) : à-coups (variation d'une image à l'autre de sa hauteur en des
 ##     points fixes, à plus de 15 m des chariots), écart entre lui et le chariot, tube de bout en bout et boîte de
-##     visibilité qui le contient, garde sous lui (relief affiché et décor solide), coût du calcul de ses appuis.
+##     visibilité qui le contient, garde sous lui (relief affiché et décor solide), coût du calcul de ses appuis ;
+##   - le tracteur libre vu de la cabine 0, à chaque image et relevé au départ, au quart, au croisement, aux trois
+##     quarts et à l'arrivée : chaque brin affiché (nœud visible, cabine dans sa portée de visibilité, comptée comme le
+##     moteur de rendu depuis le centre de sa boîte) et sa longueur. Le rendu lui-même n'est pas regardé (banc sans écran).
 ## Aucun nom de ligne ici.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_porte_a_faux.gd -- --mode=normal --station=X.cimes [--lignes=clé,clé]
 extends SceneTree
@@ -44,6 +47,9 @@ var _garde_tr_min: float = INF
 var _garde_tr_d: float = 0.0
 var _hors_boite: int = 0
 var _us0: int = 0
+var _cache: Array = [0, 0]
+var _etape: int = 0
+const ETAPES: Array = [0.0, 0.25, 0.5, 0.75, 0.995]
 var _n0: int = 0
 
 
@@ -88,6 +94,8 @@ func _suivante() -> void:
 	_trou_max = 0.0
 	_garde_tr_min = INF
 	_hors_boite = 0
+	_cache = [0, 0]
+	_etape = 0
 	_main.aller_a_remontee(_lg)
 
 
@@ -241,6 +249,29 @@ func _mesurer_tracteur() -> void:
 					_garde_tr_d = dd
 
 
+## Tracteur libre vu de la cabine 0 : pour chaque brin, affiché ou non (nœud visible et œil dans la portée de visibilité,
+## mesurée comme le fait le moteur de rendu : du centre de la boîte du maillage), relevé à cinq positions de la cabine.
+func _mesurer_vue(pos: float) -> void:
+	if not _lg.tracteur_libre():
+		return
+	var oeil: Vector3 = (_lg._vehicules[0][0] as Node3D).global_position - Vector3(0.0, _lg.H_CABLE_GARE - 1.7, 0.0)
+	var releve: bool = _etape < ETAPES.size() and pos >= float(ETAPES[_etape])
+	var txt: String = ""
+	for k in range(_lg._tract.size()):
+		var mi: MeshInstance3D = _lg._tract[k][0]
+		var centre: Vector3 = mi.global_transform * mi.custom_aabb.get_center()
+		var dist: float = oeil.distance_to(centre)
+		var portee: float = mi.visibility_range_end
+		var vu: bool = mi.is_visible_in_tree() and (portee <= 0.0 or dist <= portee)
+		if not vu:
+			_cache[k] += 1
+		txt += " ; brin %s %s (%.0f m de tube, centre à %.0f m, portée %s)" % ["montée" if bool(_lg._tract[k][1]) else "descente",
+			"affiché" if vu else "CACHÉ", mi.mesh.get_aabb().size.z, dist, "sans limite" if portee <= 0.0 else "%.0f m" % portee]
+	if releve:
+		print("  tracteur vu de la cabine à %.0f %% du trajet%s" % [pos * 100.0, txt])
+		_etape += 1
+
+
 func _tick() -> void:
 	_f += 1
 	var relief = _main.get("relief")
@@ -287,6 +318,7 @@ func _tick() -> void:
 				return
 			_mesurer_cabine()
 			_mesurer_tracteur()
+			_mesurer_vue(pos)
 			if (_lg._phase == "quai" and _lg._sens < 0.0) or _t > 2400.0:
 				var d: float = float(_lg._vehicules[0][1])
 				var bout: float = 0.0 if _aval_paf else L
@@ -305,6 +337,8 @@ func _tick() -> void:
 				print("  garde la plus faible sous la caisse (hors quai) : %.1f m à %.1f m du nez" % [_garde_min, _garde_d])
 				if _lg.tracteur_libre():
 					_verif("%s : tracteur de nez à nez" % _lg.name, _trou_max < 1.0, "manque %.1f m" % _trou_max)
+					_verif("%s : tracteur affiché tout le trajet, vu de la cabine" % _lg.name, int(_cache[0]) + int(_cache[1]) == 0 and _etape == ETAPES.size(),
+						"images où un brin est caché : montée %d, descente %d ; %d relevés sur %d" % [_cache[0], _cache[1], _etape, ETAPES.size()])
 					_verif("%s : tracteur dans sa boîte de visibilité" % _lg.name, _hors_boite == 0, "%d points hors" % _hors_boite)
 					_verif("%s : tracteur collé au chariot" % _lg.name, _bout_max < 0.3, "%.2f m" % _bout_max)
 					print("  tracteur : variation la plus forte d'une image à l'autre %.3f m, à-coup le plus fort %.3f m" % [_saut_max, _acoup_max])

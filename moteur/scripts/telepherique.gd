@@ -1258,6 +1258,10 @@ func _poser_tracteur() -> void:
 		mi.custom_aabb = AABB(Vector3(x - 1.0, y_lo - 20.0, -L - 1.0), Vector3(2.0, y_hi - y_lo + 30.0, L + 2.0))
 		mi.set_meta(MeshMerge.SANS_FUSION, true)
 		mi.set_meta("sans_collision", true)
+		# (portée des câbles, pas celle des détails : comptée du centre de la boîte, le milieu de la ligne, la portée des
+		# détails ne montrait le tracteur qu'aux abords du croisement des cabines — retour d'essai à l'écran du 13/12/2026,
+		# « visible seulement quand les cabines se croisent » ; banc_porte_a_faux, tracteur vu de la cabine)
+		mi.set_meta("portee_loin", true)
 		_enfant(mi)
 		_tract.append([mi, montee, INF, mat, PackedVector4Array()])
 
