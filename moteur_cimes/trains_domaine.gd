@@ -172,7 +172,8 @@ func _tracer(d: Dictionary) -> Dictionary:
 	var cotes: Dictionary = Rame.cotes(desc)
 	var l: Dictionary = {"cle": d["cle"], "nom": d["nom"], "cremaillere": d["cremaillere"], "ecartement": d["ecartement"],
 		"P": pts, "n": n, "L": (n - 1) * PAS, "ouvr": ouvr, "boucles": [], "desc": desc, "cotes": cotes,
-		"catenaire": d["catenaire"], "plancher": desc["plancher"], "demi_rame": cotes["demi_rame"]}
+		"catenaire": d["catenaire"], "plancher": desc["plancher"], "demi_rame": cotes["demi_rame"],
+		"marche": true, "cran": LigneRemontee.CRANS.size() - 1, "regime": 1.0, "retard": 0.0}
 	# arrêts : ceux du relevé, tenus à une demi-rame des bouts, plus les deux bouts s'ils n'en ont pas
 	var bas: float = float(l["demi_rame"]) + 4.0
 	var haut: float = float(l["L"]) - float(l["demi_rame"]) - 4.0
@@ -862,11 +863,15 @@ func _poser_quais(l: Dictionary) -> void:
 		var s: float = st["s"]
 		var e: float = _ecart(l, s)
 		var cote: float = -signf(e) if absf(e) > 0.5 else _cote_libre(l, s)
+		st["cote"] = cote
 		_quai(l, s, false, cote)
 		if absf(e) > 0.5:
 			_quai(l, s, true, signf(e))
+		# (derrière le quai de la voie principale. Avant : comptée depuis la voie d'évitement mais du côté de la voie
+		# principale — aux arrêts à évitement le bâtiment était posé SUR la voie principale et son quai ; on n'y tenait
+		# pas debout, banc_depart --trains du 13/12/2026 : Legendär, Findelbach, Riffelalp)
 		if String(st["nom"]) != "" and st.get("batiment", true):
-			_gare(l, s, absf(e) > 0.5, cote)
+			_gare(l, s, false, cote)
 
 
 ## Côté de la voie où le relief affiché est le plus près de la plateforme (+1 droite, −1 gauche).
@@ -879,6 +884,28 @@ func _cote_libre(l: Dictionary, s: float) -> float:
 	var hd: float = float(_relief.call("hauteur_sol", p.x + d.x, p.z + d.z))
 	var hg: float = float(_relief.call("hauteur_sol", p.x - d.x, p.z - d.z))
 	return 1.0 if absf(hd - p.y) <= absf(hg - p.y) else -1.0
+
+
+const PENTE_ACCES: float = 0.20            # rampe d'accès au quai depuis le sol (ESTIMÉ)
+const ACCES_MAX: float = 40.0              # m : au plus (8 m de dénivelé)
+
+
+## Longueur de la rampe d'accès à ajouter au bout d'un quai (abscisse s_bout, vers `sens`) pour qu'elle touche le sol
+## affiché, à x_mi de l'axe de la voie ; 0 si le sol est déjà au niveau du rail (à 0,25 m près) ou sans relief.
+func _acces_quai(l: Dictionary, s_bout: float, sens: float, evite: bool, x_mi: float) -> float:
+	if _relief == null:
+		return 0.0
+	var d: float = 0.0
+	while d <= ACCES_MAX:
+		var s2: float = s_bout + sens * d
+		if s2 < 1.0 or s2 > float(l["L"]) - 1.0:
+			return maxf(d - 2.0, 0.0)
+		var p: Vector3 = _repere(l, s2, evite) * Vector3(x_mi, -0.17 - PENTE_ACCES * d, 0.0)
+		var sol: float = float(_relief.call("hauteur_sol", p.x, p.z))
+		if not is_finite(sol) or p.y <= sol + (0.25 if d == 0.0 else 0.05):
+			return d
+		d += 2.0
+	return ACCES_MAX
 
 
 func _quai(l: Dictionary, s: float, evite: bool, cote: float) -> void:
@@ -895,14 +922,20 @@ func _quai(l: Dictionary, s: float, evite: bool, cote: float) -> void:
 	var xb: float = cote * (demi_l + JEU_QUAI + 0.30)
 	var x1: float = cote * (demi_l + JEU_QUAI + LARGEUR_QUAI)
 	var demi: float = float(l["demi_rame"]) + 3.0
-	var sa: float = clampf(s - demi - L_RAMPE, 1.0, float(l["L"]) - 1.0)
-	var fin: float = clampf(s + demi + L_RAMPE, 1.0, float(l["L"]) - 1.0)
+	# au pied de ses rampes, le quai est au niveau du rail — souvent 1 à 3 m au-dessus du sol affiché (voie en remblai) :
+	# on ne pouvait pas y monter à pied (banc_depart --trains --gagner du 13/12/2026, Riffelberg : revenu de la gare
+	# voisine, le piéton restait 1,5 m sous le quai). Chaque rampe est prolongée en pente jusqu'au sol.
+	var x_mi: float = cote * (demi_l + JEU_QUAI + LARGEUR_QUAI * 0.5)
+	var acces_a: float = _acces_quai(l, s - demi - L_RAMPE, -1.0, evite, x_mi)
+	var acces_b: float = _acces_quai(l, s + demi + L_RAMPE, 1.0, evite, x_mi)
+	var sa: float = clampf(s - demi - L_RAMPE - acces_a, 1.0, float(l["L"]) - 1.0)
+	var fin: float = clampf(s + demi + L_RAMPE + acces_b, 1.0, float(l["L"]) - 1.0)
 	while sa < fin - 0.01:
 		var sb: float = minf(sa + 2.0, fin)
 		var a: Transform3D = vers_local * _repere(l, sa, evite)
 		var b: Transform3D = vers_local * _repere(l, sb, evite)
-		var ha: float = _h_quai(sa - s, demi, h_quai)
-		var hb: float = _h_quai(sb - s, demi, h_quai)
+		var ha: float = _h_quai(sa - s, demi, h_quai) - PENTE_ACCES * maxf(absf(sa - s) - demi - L_RAMPE, 0.0)
+		var hb: float = _h_quai(sb - s, demi, h_quai) - PENTE_ACCES * maxf(absf(sb - s) - demi - L_RAMPE, 0.0)
 		var a0: Vector3 = a * Vector3(x0, ha, 0.0)
 		var ab: Vector3 = a * Vector3(xb, ha, 0.0)
 		var a1: Vector3 = a * Vector3(x1, ha, 0.0)
@@ -1116,6 +1149,15 @@ func _process_corps(delta: float) -> void:
 	if rames.is_empty():
 		return
 	var t: float = instant()
+	# pupitre : régime de chaque ligne (0 arrêtée … 1 pleine vitesse), mené par rampe vers sa consigne ; le temps que la
+	# ligne ne parcourt pas s'ajoute à son retard sur l'horaire. Toutes ses rames ensemble : les croisements restent sur
+	# les évitements. En heure réelle, comme l'horaire.
+	var dt_reel: float = clampf(t - _t_prec, 0.0, 0.5) if not is_nan(_t_prec) else 0.0
+	_t_prec = t
+	for l1 in lignes:
+		var cible: float = float(LigneRemontee.CRANS[int(l1["cran"])]) if bool(l1["marche"]) else 0.0
+		l1["regime"] = move_toward(float(l1["regime"]), cible, dt_reel / T_REGIME)
+		l1["retard"] = float(l1["retard"]) + (1.0 - float(l1["regime"])) * dt_reel
 	var vue: Vector3 = Vector3.ZERO
 	var camera: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null
 	if camera != null:
@@ -1135,7 +1177,8 @@ func _process_corps(delta: float) -> void:
 			sk.set("collision_mask", (masque & ~CollisionsJeu.COUCHE_RELIEF) if a_bord else (masque | CollisionsJeu.COUCHE_RELIEF))
 	for r in rames:
 		var l: Dictionary = r["ligne"]
-		var e: Dictionary = etat(l, t + float(r["phase"]))
+		var e: Dictionary = etat(l, t + float(r["phase"]) - float(l["retard"]))
+		e["v"] = float(e["v"]) * float(l["regime"])
 		r["etat"] = e
 		var centre: Vector3 = point_voie(l, e["s"], e["evite"])
 		var loin2: float = centre.distance_squared_to(vue)
@@ -1173,6 +1216,137 @@ func _process_corps(delta: float) -> void:
 					(vt[0] as Node3D).position = (vt[1] as Vector3) + Vector3(0.0, 0.0, float(vt[2]) * Rame.L_PORTE * 0.5 * float(e["portes"]))
 				for cs in v["seuils"]:
 					(cs as CollisionShape3D).disabled = float(e["portes"]) > 0.6
+
+
+# --- points de départ, à bord, pupitre ---------------------------------------------------------------------------------
+
+const T_REGIME: float = 8.0                # s : de la pleine vitesse à l'arrêt (et retour) au pupitre (ESTIMÉ)
+const PORTEE_PUPITRE: float = 60.0         # m : sur le quai ou aux abords d'un arrêt, le pupitre est celui de sa ligne
+var _t_prec: float = NAN
+var _departs: Array = []
+const SOUS_SOL_MAX: float = 1.5            # m : quai plus bas que cela sous le sol affiché → pas de point de départ (ESTIMÉ)
+
+
+## Points de départ : un par arrêt de chaque ligne, bouts compris, debout au milieu de son quai (côté voie principale),
+## le regard le long de la voie — [[position (monde), cap, nom, [les deux bouts du quai, au pied de ses rampes, et l'axe de la voie à l'arrêt]], …],
+## comme les points de départ des édifices (main.aller_a_point). Retour d'essai du 13/12/2026 : « on ne peut pas se téléporter à une gare de train ».
+func departs() -> Array:
+	if not _departs.is_empty() or lignes.is_empty():
+		return _departs
+	for l in lignes:
+		var demi_l: float = float(l["desc"]["largeur"]) * 0.5
+		var stops: Array = l["stops"]
+		for k in range(stops.size()):
+			var st: Dictionary = stops[k]
+			var x: Transform3D = _repere(l, float(st["s"]), false)
+			var p: Vector3 = to_global(x * Vector3(float(st.get("cote", 1.0)) * (demi_l + JEU_QUAI + LARGEUR_QUAI * 0.5),
+				float(l["plancher"]) + 0.05, 0.0))
+			# (quai sous le sol affiché — bout de ligne en tunnel ou hors du relief relevé : on y arriverait dans la montagne ;
+			# pas de point de départ là. banc_depart --trains du 13/12/2026 : deux bouts de ligne, 4 et 40 m sous le relief)
+			if _relief != null:
+				var lp: Vector3 = to_local(p)
+				var sol: float = float(_relief.call("hauteur_sol", lp.x, lp.z))
+				if is_finite(sol) and sol > lp.y + SOUS_SOL_MAX:
+					continue
+			var avant: Vector3 = -x.basis.z
+			var nom: String = String(st["nom"])
+			if nom == "":
+				nom = "bout de ligne" if k == 0 or k == stops.size() - 1 else "arrêt"
+			var bouts: Array = []
+			for sens in [-1.0, 1.0]:
+				var x_mi: float = float(st.get("cote", 1.0)) * (demi_l + JEU_QUAI + LARGEUR_QUAI * 0.5)
+				var s_pied: float = float(st["s"]) + sens * (float(l["demi_rame"]) + 3.0 + L_RAMPE)
+				var sb: float = clampf(s_pied + sens * (_acces_quai(l, s_pied, sens, false, x_mi) + 1.5), 1.0, float(l["L"]) - 1.0)
+				bouts.append(to_global(_repere(l, sb, false) * Vector3(x_mi, 0.0, 0.0)))
+			bouts.append(to_global(x.origin))
+			_departs.append([p, atan2(-avant.x, -avant.z), "%s — %s" % [nom, String(l["nom"])], bouts])
+	return _departs
+
+
+## La rame qui porte ce piéton (son support est l'une de ses voitures), ou {}.
+func rame_de(sk: Node) -> Dictionary:
+	var sup: Variant = sk.get("support") if sk != null else null
+	if sup == null or not is_instance_valid(sup) or not (sup as Node).has_meta("rame_de_train"):
+		return {}
+	for r in rames:
+		for v in r["voitures"]:
+			if v["noeud"] == sup:
+				return r
+	return {}
+
+
+## Ligne du pupitre pour ce piéton : celle de la rame où il est, sinon celle de l'arrêt le plus proche à moins de
+## `portee` (PORTEE_PUPITRE au plus) ; {} ailleurs.
+func ligne_pupitre(sk: Node3D, portee: float = PORTEE_PUPITRE) -> Dictionary:
+	var r: Dictionary = rame_de(sk)
+	if not r.is_empty():
+		return r["ligne"]
+	var p: Vector3 = to_local(sk.global_position)
+	var mieux: Dictionary = {}
+	var d_min: float = minf(portee, PORTEE_PUPITRE)
+	for l in lignes:
+		for st in l["stops"]:
+			var d: float = _pt(l, float(st["s"])).distance_to(p)
+			if d < d_min:
+				d_min = d
+				mieux = l
+	return mieux
+
+
+## La rame de la ligne la plus proche de ce point (monde), ou {}.
+func rame_proche(l: Dictionary, ou: Vector3) -> Dictionary:
+	var p: Vector3 = to_local(ou)
+	var mieux: Dictionary = {}
+	var d_min: float = INF
+	for r in rames:
+		if r["ligne"] != l or (r["etat"] as Dictionary).is_empty():
+			continue
+		var d: float = point_voie(l, float(r["etat"]["s"]), bool(r["etat"]["evite"])).distance_squared_to(p)
+		if d < d_min:
+			d_min = d
+			mieux = r
+	return mieux
+
+
+## Prochain arrêt d'une rame, dans son sens de marche (au terminus : le premier du retour) :
+## {nom, distance (m le long de la voie), altitude (m, du rail)}.
+func prochain_arret(r: Dictionary) -> Dictionary:
+	var l: Dictionary = r["ligne"]
+	var e: Dictionary = r["etat"]
+	if e.is_empty():
+		return {}
+	var stops: Array = l["stops"]
+	var s: float = e["s"]
+	var k: int = -1
+	if not bool(e["evite"]):
+		for i in range(stops.size()):
+			if float(stops[i]["s"]) > s + 1.0:
+				k = i
+				break
+		if k < 0:
+			k = stops.size() - 2
+	else:
+		for i in range(stops.size() - 1, -1, -1):
+			if float(stops[i]["s"]) < s - 1.0:
+				k = i
+				break
+		if k < 0:
+			k = 1
+	k = clampi(k, 0, stops.size() - 1)
+	var nom: String = String(stops[k]["nom"])
+	return {"nom": nom if nom != "" else "bout de ligne", "distance": absf(float(stops[k]["s"]) - s),
+		"altitude": to_global(_pt(l, float(stops[k]["s"]))).y}
+
+
+## Commande du pupitre d'une ligne : « demarrer », « arreter », « cran » (rang dans LigneRemontee.CRANS).
+func commander(l: Dictionary, nom: String, arg: Variant = null) -> void:
+	match nom:
+		"demarrer":
+			l["marche"] = true
+		"arreter":
+			l["marche"] = false
+		"cran":
+			l["cran"] = clampi(int(arg), 0, LigneRemontee.CRANS.size() - 1)
 
 
 # --- plan des pistes -------------------------------------------------------------------------------------------------

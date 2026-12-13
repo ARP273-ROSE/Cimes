@@ -14,6 +14,9 @@ var skieur: SkieurJoueur = null
 var main: Node = null
 var poste: PosteRemontee = null
 var _b_poste: Button = null
+## Pupitre des trains de la station (cimes/poste_train.gd), s'il y en a : à bord d'une rame ou sur un quai, le bouton
+## PUPITRE l'ouvre à la place du poste de remontée.
+var poste_train: PanelContainer = null
 ## Remontée du pupitre (celle où l'on est, ou la plus proche) : lue par main.gd pour la télémesure du PC.
 var ligne_suivie: LigneRemontee = null
 var _t_poste: float = 0.0
@@ -214,7 +217,10 @@ func _ready() -> void:
 	_b_poste.toggle_mode = true
 	_b_poste.visible = false
 	_b_poste.toggled.connect(func(on: bool) -> void:
-		poste.visible = on)
+		if poste_train != null and not (poste_train.get("ligne") as Dictionary).is_empty():
+			poste_train.visible = on
+		else:
+			poste.visible = on)
 	col.add_child(_b_poste)
 	poste = PosteRemontee.new()
 	poste.name = "PosteRemontee"
@@ -227,6 +233,14 @@ func _ready() -> void:
 	# ouvert, il replie le pupitre en surimpression du PC ; déplier celui-ci le ferme (fermer_poste)
 	GlisserPanneau.activer(poste)
 	poste.visibility_changed.connect(_poste_affiche)
+	if ResourceLoader.exists("res://cimes/poste_train.gd"):
+		poste_train = (load("res://cimes/poste_train.gd") as GDScript).new()
+		poste_train.name = "PosteTrain"
+		poste_train.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		poste_train.position = Vector2(16.0, 140.0)
+		poste_train.visible = false
+		_racine.add_child(poste_train)
+		GlisserPanneau.activer(poste_train)
 	_b_mesure = _bouton("MESURE", "Relevé de fluidité : une minute de mesures (images par seconde, à-coups), envoyé au développeur pour optimiser le jeu sur cet appareil (touche F10)", "F10")
 	_b_mesure.pressed.connect(func() -> void:
 		var pm: Node = main.get("perf_manager") if main != null else null
@@ -474,7 +488,24 @@ func _process_corps(delta: float) -> void:
 			lg = null
 		# PC : le pupitre de la fenêtre du simulateur est LE poste (cadrans, pannes au choix, évacuation) ; ce poste-ci
 		# faisait doublon (retour d'utilisateur du 24/11/2026) — il reste suivi pour le trajet de la télémesure
-		_b_poste.visible = lg != null and not bool(main.get("client_mode"))
+		# train : à bord d'une rame, ou sur un quai (à 15 m d'un arrêt près d'une remontée, 60 m sinon), le pupitre est
+		# celui de sa ligne — aussi sur le PC, dont la fenêtre n'a pas de pupitre de train
+		var l_train: Dictionary = {}
+		var trains: Node = main.get_node_or_null("Trains") if poste_train != null else null
+		if trains != null and bool(trains.get("pret")) and trains.has_method("ligne_pupitre") and (rm == null or rm.a_bord.is_empty()):
+			l_train = trains.call("ligne_pupitre", skieur, 15.0 if lg != null else 60.0)
+		if not l_train.is_empty():
+			lg = null
+		if poste_train != null:
+			poste_train.set("trains", trains)
+			poste_train.set("skieur", skieur)
+			poste_train.set("ligne", l_train)
+			if l_train.is_empty() and poste_train.visible:
+				poste_train.visible = false
+				_b_poste.set_pressed_no_signal(false)
+			if poste_train.visible:
+				GlisserPanneau.borner(poste_train)
+		_b_poste.visible = (lg != null and not bool(main.get("client_mode"))) or not l_train.is_empty()
 		poste.ligne = lg
 		# ligne suivie : pannes au hasard, télémesure vers le pupitre du PC
 		if lg != ligne_suivie:
@@ -510,7 +541,7 @@ func _process_corps(delta: float) -> void:
 		libeller(_b_ski, t_ski)
 		if lg == null and poste.visible:
 			poste.visible = false
-			_b_poste.set_pressed_no_signal(false)
+			_b_poste.set_pressed_no_signal(poste_train != null and poste_train.visible)
 		if poste.visible:
 			GlisserPanneau.borner(poste)       # (écran retaillé, plein écran)
 		# boutons en double sur le PC (retour d'utilisateur du 19/11/2026) : QUITTER = CONDUIRE de la barre du PC

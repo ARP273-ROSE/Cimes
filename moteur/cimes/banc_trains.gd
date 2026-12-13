@@ -17,6 +17,17 @@ var _attente: int = 0
 var _debut_ms: int = 0           # (les rames suivent l'heure réelle : les délais du banc aussi)
 var _pire_local: float = 0.0
 var _sortie: String = ""
+# ce que le joueur lit en haut de l'écran pendant le trajet (ligne d'information : « N km/h · N m · … »)
+var _kmh_max: int = 0
+var _alt_lue_0: int = -99999
+var _alt_lue: int = 0
+var _y_0: float = 0.0
+var _v_rame_max: float = 0.0
+var _info_vue: String = ""
+# pupitre : étapes en temps réel
+var _pup: int = 0
+var _pup_ms: int = 0
+var _s_arret: float = 0.0
 
 
 func _initialize() -> void:
@@ -92,6 +103,9 @@ func _tick() -> void:
 		_attente = 0
 		_debut_ms = Time.get_ticks_msec()
 		return
+	if _phase == 3:
+		_pupitre()
+		return
 	if _phase == 2:
 		_attente += 1
 		var sk2: Node3D = _main.skieur
@@ -107,16 +121,124 @@ func _tick() -> void:
 			_verif("le piéton tient sur le plancher", sk2.support == _voiture and absf(loc.y - float(_rame["ligne"]["plancher"])) < 0.3,
 				"support=%s, à %s dans la voiture, couche du corps %d, %d formes" % [sk2.support, loc.snappedf(0.01),
 					(_rame["voitures"][0]["corps"] as StaticBody3D).collision_layer, (_rame["voitures"][0]["corps"] as Node).get_child_count()])
+		# la ligne d'information du haut de l'écran, telle que le joueur la lit
+		var lu: Array = _lire_info()
+		if not lu.is_empty():
+			if _alt_lue_0 == -99999 and _attente > 60:
+				_alt_lue_0 = lu[1]
+				_y_0 = sk2.global_position.y
+			_alt_lue = lu[1]
+			if int(lu[0]) > _kmh_max:
+				_kmh_max = lu[0]
+				_info_vue = String(_main.commandes_skieur._info.text)
+		_v_rame_max = maxf(_v_rame_max, absf(float(e2["v"])))
 		# arrivé à l'arrêt suivant : parti d'au moins 100 m, portes rouvertes
 		if absf(float(e2["s"]) - _s_depart) > 100.0 and float(e2["portes"]) >= 1.0:
+			var dy: float = sk2.global_position.y - _y_0
+			_verif("vitesse affichée en haut de l'écran : celle de la rame", absf(_kmh_max - _v_rame_max * 3.6) <= 2.0,
+				"%d km/h lus au plus, la rame a roulé à %.0f km/h au plus ; texte lu : « %s »" % [_kmh_max, _v_rame_max * 3.6, _info_vue])
+			_verif("altitude affichée en haut de l'écran : elle suit le trajet", absf(float(_alt_lue - _alt_lue_0) - dy) <= 2.0,
+				"lue %d m au départ, %d m à l'arrivée ; le piéton a changé d'altitude de %+.1f m" % [_alt_lue_0, _alt_lue, dy])
 			_verif("emporté jusqu'à l'arrêt suivant", sk2.support == _voiture and _pire_local <= 0.0,
 				"%.0f m parcourus, support=%s, à %s dans la voiture, pire sortie %.2f m" % [
 					absf(float(e2["s"]) - _s_depart), sk2.support, loc.snappedf(0.01), _pire_local] + _sortie)
-			_fin()
+			_phase = 3
+			_debut_ms = Time.get_ticks_msec()
 			return
 		if Time.get_ticks_msec() - _debut_ms > 15 * 60 * 1000:
 			_verif("emporté jusqu'à l'arrêt suivant", false, "pas arrivé en 15 minutes, abscisse %.0f" % float(e2["s"]))
 			_fin()
+
+
+## Pupitre du train, par les gestes du joueur : à bord, le bouton PUPITRE est là ; pressé, il ouvre le pupitre de la
+## ligne de la rame ; rame lancée, il lit sa vitesse et son prochain arrêt ; ARRÊT l'immobilise, DÉPART la relance,
+## PETITE la tient à la petite vitesse. Délais en temps réel (les rames suivent l'heure réelle).
+func _pupitre() -> void:
+	var cs: Node = _main.get("commandes_skieur")
+	var pt: Node = cs.get("poste_train") if cs != null else null
+	var l: Dictionary = _rame["ligne"]
+	var e: Dictionary = _rame["etat"]
+	var v: float = absf(float(e["v"]))
+	var depuis: float = (Time.get_ticks_msec() - _pup_ms) / 1000.0
+	if Time.get_ticks_msec() - _debut_ms > 12 * 60 * 1000:
+		_verif("pupitre : essai terminé", false, "étape %d après 12 minutes" % _pup)
+		_fin()
+		return
+	match _pup:
+		0:
+			var b: Button = cs.get("_b_poste") if cs != null else null
+			if pt == null or b == null:
+				_verif("pupitre de train à bord", false, "pas de pupitre de train dans le jeu")
+				_fin()
+				return
+			# (le bouton suit le joueur deux fois par seconde)
+			if not b.visible and Time.get_ticks_msec() - _debut_ms < 3000:
+				return
+			_verif("à bord : le bouton PUPITRE est affiché", b.visible)
+			b.button_pressed = true
+			_verif("PUPITRE pressé : le pupitre du train s'ouvre, sur la ligne de la rame", pt.visible and pt.get("ligne") == l,
+				"visible %s, ligne « %s »" % [pt.visible, String((pt.get("ligne") as Dictionary).get("nom", ""))])
+			if not (b.visible and pt.visible):
+				_fin()
+				return
+			_pup = 1
+		1:
+			# rame lancée à sa vitesse de ligne
+			if v < 0.9 * float(l["v_ligne"]):
+				return
+			var lu: Dictionary = pt.call("lecture")
+			_verif("pupitre : vitesse de la rame et prochain arrêt", absf(float(lu["vitesse"]) - v) < 0.1 and String(lu["arret"]) != "" and bool(lu["a_bord"]),
+				"%.0f km/h, %s, « %s »" % [float(lu["vitesse"]) * 3.6, lu["etat"], lu["arret"]])
+			(pt.get("b_arret") as Button).pressed.emit()
+			_pup_ms = Time.get_ticks_msec()
+			_pup = 2
+		2:
+			if depuis < 11.0:
+				return
+			_s_arret = float(e["s"])
+			_pup_ms = Time.get_ticks_msec()
+			_pup = 3
+		3:
+			if depuis < 4.0:
+				return
+			var lu3: Array = _lire_info()
+			_verif("ARRÊT : la rame s'immobilise en pleine voie, le joueur à bord", v == 0.0 and absf(float(e["s"]) - _s_arret) < 0.01 and _main.skieur.support == _voiture
+					and not lu3.is_empty() and int(lu3[0]) == 0,
+				"vitesse %.2f m/s, %.2f m parcourus en 4 s, en haut de l'écran « %s », pupitre « %s »" % [v, absf(float(e["s"]) - _s_arret),
+					String(cs._info.text), (pt.call("lecture") as Dictionary)["etat"]])
+			(pt.get("b_depart") as Button).pressed.emit()
+			_pup_ms = Time.get_ticks_msec()
+			_pup = 4
+		4:
+			if depuis < 11.0:
+				return
+			_verif("DÉPART : la rame repart", v > 0.5 and _main.skieur.support == _voiture, "%.1f m/s onze secondes après" % v)
+			(pt.get("_crans")[0] as Button).pressed.emit()
+			_pup_ms = Time.get_ticks_msec()
+			_pup = 5
+		5:
+			# (hors d'un arrêt : la vitesse de l'horaire y passe par zéro)
+			if depuis < 11.0 or float(e["portes"]) > 0.0:
+				return
+			var v_att: float = float(l["v_ligne"]) * float(LigneRemontee.CRANS[0])
+			if v < 0.5 * v_att and depuis < 90.0:
+				return
+			var lu5: Array = _lire_info()
+			_verif("PETITE vitesse : la rame roule à la consigne", v <= v_att + 0.05 and v > 0.5 * v_att and not lu5.is_empty() and absf(int(lu5[0]) - v * 3.6) <= 1.0,
+				"%.1f km/h pour %.1f km/h au plus, en haut de l'écran « %s »" % [v * 3.6, v_att * 3.6, String(cs._info.text)])
+			(pt.get("_crans")[LigneRemontee.CRANS.size() - 1] as Button).pressed.emit()
+			_fin()
+
+
+## [km/h, altitude] lus dans la ligne d'information du haut de l'écran (« 27 km/h · 2 210 m · … ») ; [] si elle est vide.
+func _lire_info() -> Array:
+	var cs: Node = _main.get("commandes_skieur")
+	if cs == null or cs.get("_info") == null:
+		return []
+	var parts: PackedStringArray = String(cs._info.text).split(" · ")
+	if parts.size() < 2 or not parts[0].ends_with(" km/h") or not parts[1].ends_with(" m"):
+		return []
+	return [int(parts[0].trim_suffix(" km/h")), int(parts[1].trim_suffix(" m"))]
 
 
 ## Vitesse la plus forte : celle de la ligne (description de la rame, sinon crémaillère/adhérence), ou celle que
