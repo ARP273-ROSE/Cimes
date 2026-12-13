@@ -2970,16 +2970,53 @@ const MAX_VOLUMES: int = 16
 var _volumes: Dictionary = {}           # clé → [Transform3D]
 
 
-func percer_volume(cle: String, boites: Array) -> void:
+## `sans_sol` : le relief n'y porte plus non plus (CollisionsJeu retire ses triangles du volume) — à demander quand
+## autre chose y porte à sa place (rocher fin d'un édifice : on marchait sur le relief de la station, non dessiné,
+## au-dessus de la tranchée du Gros Rognon).
+var _volumes_sans_sol: Dictionary = {}  # clé → true
+signal volumes_modifies(rect: Rect2)
+
+
+func percer_volume(cle: String, boites: Array, sans_sol: bool = false) -> void:
 	_volumes[cle] = boites
 	for m in _mats_hiver:
 		_poser_volumes_sur(m)
+	if sans_sol:
+		_volumes_sans_sol[cle] = true
+		volumes_modifies.emit(_emprise_boites(boites))
 
 
 func reboucher_volume(cle: String) -> void:
+	var boites: Array = _volumes.get(cle, [])
 	if _volumes.erase(cle):
 		for m in _mats_hiver:
 			_poser_volumes_sur(m)
+		if _volumes_sans_sol.erase(cle):
+			volumes_modifies.emit(_emprise_boites(boites))
+
+
+## Emprise en plan (x, z) de boîtes orientées.
+static func _emprise_boites(boites: Array) -> Rect2:
+	var r: Rect2 = Rect2()
+	var premier: bool = true
+	for xf in boites:
+		for k in range(8):
+			var w: Vector3 = (xf as Transform3D) * Vector3(1.0 if k & 1 else -1.0, 1.0 if k & 2 else -1.0, 1.0 if k & 4 else -1.0)
+			if premier:
+				r = Rect2(Vector2(w.x, w.z), Vector2.ZERO)
+				premier = false
+			else:
+				r = r.expand(Vector2(w.x, w.z))
+	return r
+
+
+## Volumes où le relief ne porte pas : inverses des boîtes (un point p est dedans si |inv * p| ≤ 1 sur les trois axes).
+func volumes_sans_sol() -> Array:
+	var inv: Array = []
+	for cle in _volumes_sans_sol:
+		for xf in _volumes.get(cle, []):
+			inv.append((xf as Transform3D).affine_inverse())
+	return inv
 
 
 func _poser_volumes_sur(m: ShaderMaterial) -> void:
