@@ -1,5 +1,18 @@
 # Journal de Cimes
 
+## À venir (0.2.17, non publiée) — retours d'essai du 13/12/2026
+
+- **Aiguille du Midi** : le câble tracteur de retour reste visible tout le trajet ; au sommet, les portes ne clignotent
+  plus et on sort de la cabine par une galerie jusqu'à la passerelle ; point de départ sur la terrasse du sommet.
+- **Téléportation** : on n'arrive plus coincé entre deux sols (Helbronner et les autres points d'arrivée).
+- **Trains** : un point de départ à chaque arrêt, sur la carte ; pupitre de ligne (départ, arrêt, trois allures) ;
+  vitesse de la rame affichée à bord ; le passager n'est plus éjecté de la voiture en route ; rampes de quai jusqu'au sol.
+- **Mer de Glace** : gare amont remontée, chemin à pied jusqu'au quai du Montenvers.
+- **Matterhorn Express** : une seule télécabine de Zermatt à Trockener Steg ; de même Riffelberg Express, Kumme,
+  Findelbahn, Rhodos et Bruyères.
+- **Gares séparées** : Furi, Plan de l'Aiguille, Pavillon du Mont Fréty, Val Thorens, Courchevel et d'autres ne sont plus
+  l'une sur l'autre ; téléski de la Floria relevé en double retiré.
+
 ## 0.2.16 — plantage au chargement corrigé, téléskis coudés (13/12/2026)
 
 - **Plantage au chargement des 3 Vallées** : corrigé (il venait du calcul des croisements de la 0.2.15, fait sur plusieurs
