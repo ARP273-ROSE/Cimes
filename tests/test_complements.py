@@ -44,6 +44,24 @@ def test_ligne_retournee_et_rejouable(tmp_path):
         assert une["pylones"] == [{"d": 200.0, "montee": [[6, "S"]], "descente": [[8, "S"]]}] and une["sens_droite"] is True
 
 
+def test_doublon_retire_et_rejouable(tmp_path):
+    """Ligne relevée deux fois : la seconde est retirée si elle est sur le tracé de la première, pas sinon."""
+    r = releve(tmp_path)
+    lg = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))
+    lg.update({"aval": [45.0, 6.0], "amont": [45.002, 6.001]})
+    (r / "tph_essai.json").write_text(json.dumps(lg), encoding="utf-8")
+    (r / "tph_essai_2.json").write_text(json.dumps(dict(lg, cle="tph_essai_2")), encoding="utf-8")
+    (r / "tph_autre.json").write_text(json.dumps(dict(lg, cle="tph_autre", amont=[45.003, 6.001])), encoding="utf-8")
+    for _ in range(2):
+        completer_station.completer(r, {"doublons": {"tph_essai_2": "tph_essai"}})
+        assert not (r / "tph_essai_2.json").exists() and (r / "tph_essai.json").is_file()
+    with pytest.raises(SystemExit):
+        completer_station.completer(r, {"doublons": {"tph_autre": "tph_essai"}})
+    assert (r / "tph_autre.json").is_file()
+    with pytest.raises(SystemExit):
+        completer_station.completer(r, {"doublons": {"tph_autre": "tph_absent"}})
+
+
 def test_ligne_inconnue_refusee(tmp_path):
     with pytest.raises(SystemExit):
         completer_station.completer(releve(tmp_path), {"lignes": {"tph_absent": {"altitude_amont": 1.0}}})
