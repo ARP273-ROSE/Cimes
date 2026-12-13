@@ -94,11 +94,29 @@ static var tranches: Dictionary = {}       # étape → [pire durée (ms), famil
 var _t_mesure: int = 0
 
 
-static var derniere_etape: String = ""
+## Dernière étape passée (PerfManager : à quoi imputer une image longue). Écrite par les fils de construction et lue du fil
+## principal : sous verrou — une chaîne écrite de deux fils à la fois est libérée deux fois (« double free or corruption
+## (fasttop) » au chargement des 3 Vallées, 5 chargements sur 30, quand les câbles des croisements se calculaient sur
+## les autres cœurs, 13/12/2026).
+static var _derniere_etape: String = ""
+static var _etape_verrou: Mutex = Mutex.new()
+## Calcul de câble seul (cable_calcule, sur plusieurs fils à la fois) : ni étape notée, ni mesure, ni pause.
+var _calcul_seul: bool = false
+
+
+static func derniere_etape() -> String:
+	_etape_verrou.lock()
+	var e: String = _derniere_etape
+	_etape_verrou.unlock()
+	return e
 
 
 func _pause(etape: String = "") -> void:
-	derniere_etape = etape
+	if _calcul_seul:
+		return
+	_etape_verrou.lock()
+	_derniere_etape = etape
+	_etape_verrou.unlock()
 	if _chantier != null:
 		_pause_fil()
 		return
