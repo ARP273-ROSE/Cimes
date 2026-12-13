@@ -3,19 +3,19 @@
 **REPRENDRE ICI (13/12/2026, midi) — 0.2.16 PUBLIÉE** (0.2.15 retirée ; paquets `essai34` sur `stations` ; plantage au chargement corrigé, téléskis coudés, Schwarzsee, Bec Carré, relief percé ; suite : le RETOUR D'ESSAI ci-dessous). Repère d'avant : **0.2.15** (0.2.14 retirée ; paquets `essai33` des 5 stations envoyés sur `stations` ; décors HD inchangés). Contenu : croisements (pylône à deux étages posé au chargement si câbles < 7 m, ESTIMÉ), Gros Rognon (cabines dans la salle des voies), Skyway (cabine ronde, Pavillon), gares recalées au relevé, TSD voisin du Funitel 3 Vallées écarté, survols des télésièges. Correction de dernière minute : relais des gares intermédiaires à arrêt (Jardin Alpin 2 → 3, skieur assis trop tôt dans la cabine jumelle). À surveiller : un plantage « double free » au chargement des 3 Vallées (une fois, non reproduit). Restes : (Pavillon du Mont Fréty : même étage, les deux gares n'en font qu'une — confirmé par l'utilisateur le 13/12 ; édifice à faire), relief percé praticable à pied, Évettes P1, Lognan, Bec Carré, Schwarzsee −4,3, téléskis coudés (Péclet : câble calculé = câble posé, écart 0,000 m mesuré sur essai33), coût de chargement des croisements (PWA). Rien de la 0.2.15 n'a été vu à l'écran.
 
 **RETOUR D'ESSAI À L'ÉCRAN DU 13/12/2026 (utilisateur, sur la 0.2.15) — à traiter, cocher au fil de l'eau :**
-- [ ] A1. Aiguille du Midi : le brin de retour du câble tracteur n'est visible que lorsque les cabines se croisent ; il disparaît le reste du temps.
-- [ ] A2. Aiguille du Midi, arrivée du 2e tronçon : la gare est bien, mais on ne peut pas sortir de la cabine (on bute sur la sortie).
-- [ ] A3. Aiguille du Midi, en haut : les portes clignotent, ouvertes / fermées.
-- [ ] A4. Plan de l'Aiguille (intermédiaire) : les deux gares se chevauchent, la machinerie de l'une dépasse sur l'autre — à séparer.
-- [ ] A5. Point de départ (téléportation) à l'Aiguille du Midi.
-- [ ] B. Téléportation : à plusieurs endroits on arrive entre deux sols et on reste coincé (le sol du haut ne laisse pas passer la tête) — Helbronner, Aiguille du Midi ; à traiter partout.
+- [x] A1. Aiguille du Midi : le brin de retour du câble tracteur n'est visible que lorsque les cabines se croisent ; il disparaît le reste du temps.
+- [x] A2. Aiguille du Midi, arrivée du 2e tronçon : la gare est bien, mais on ne peut pas sortir de la cabine (on bute sur la sortie).
+- [x] A3. Aiguille du Midi, en haut : les portes clignotent, ouvertes / fermées.
+- [x] A4. Plan de l'Aiguille (intermédiaire) : les deux gares se chevauchent, la machinerie de l'une dépasse sur l'autre — à séparer.
+- [x] A5. Point de départ (téléportation) à l'Aiguille du Midi.
+- [x] B. Téléportation : à plusieurs endroits on arrive entre deux sols et on reste coincé (le sol du haut ne laisse pas passer la tête) — Helbronner, Aiguille du Midi ; à traiter partout.
 - [ ] C1. Trains : un point de départ à chaque arrêt de chaque gare (aucun aujourd'hui).
 - [ ] C2. Trains : points intermédiaires pour gagner les gares.
 - [ ] C3. Trains : pupitres.
 - [ ] C4. Trains : à bord, l'affichage reste à 0 km/h et l'altitude n'évolue pas alors que le train avance.
-- [ ] D. Télécabine de la Mer de Glace, en haut : impossible de rejoindre le Montenvers, on est trop bas, face à une falaise — remonter l'ensemble au bon niveau.
-- [ ] E1. Zermatt : à un endroit, 4 ou 5 télécabines et téléphériques ont leurs gares empilées au même point — à séparer.
-- [ ] E2. Zermatt : Matterhorn Express 2, 3, 4 — vérifier si ce sont des gares intermédiaires d'une même ligne (deux télécabines séparées qui se rentrent dedans) ; plus largement, les remontées collées les unes aux autres.
+- [x] D. Télécabine de la Mer de Glace, en haut : impossible de rejoindre le Montenvers, on est trop bas, face à une falaise — remonter l'ensemble au bon niveau.
+- [x] E1. Zermatt : à un endroit, 4 ou 5 télécabines et téléphériques ont leurs gares empilées au même point — à séparer.
+- [x] E2. Zermatt : Matterhorn Express 2, 3, 4 — vérifier si ce sont des gares intermédiaires d'une même ligne (deux télécabines séparées qui se rentrent dedans) ; plus largement, les remontées collées les unes aux autres.
 
 
 **Repère précédent (12/12/2026, midi) — 0.2.14 PUBLIÉE.**
