@@ -2116,7 +2116,8 @@ func _amenagements_arrets_trains() -> Dictionary:
 						or bb.position.y < ReliefDonnees.Z_NORD or bb.end.y > ReliefDonnees.Z_SUD:
 					break
 				# (le tracé relevé est la plateforme ; la terrasse 5 cm dessous)
-				amenagements.append({"rect": bb.grow(TERRASSE_RACCORD + 6.0), "plats": [[poly, q.y - 0.05, TERRASSE_RACCORD]], "masque": true})
+				var terrasse: Dictionary = {"rect": bb.grow(TERRASSE_RACCORD + 6.0), "plats": [[poly, q.y - 0.05, TERRASSE_RACCORD]], "masque": true}
+				amenagements.append(terrasse)
 				n += 1
 				# chemin à pied vers une gare de remontée voisine (Montenvers → TC Mer de Glace, 09/12/2026 : « tellement
 				# abrupt que j'y arrive pas ») : rampe continue du bord de la terrasse au quai de la gare
@@ -2134,6 +2135,12 @@ func _amenagements_arrets_trains() -> Dictionary:
 						var vers: Vector2 = (g - c) / maxf(dg, 0.01)
 						var bord: Vector2 = c + vers * minf(TERRASSE_LARGE * 0.5, dg * 0.5)
 						var bas: Vector3 = Vector3(g.x, y_quai_g, g.y)
+						# gare accrochée au versant (bâtiment en encorbellement, rien dessous) : la rampe part de derrière le
+						# bâtiment, au niveau du quai — partie du nez, elle montait dans la gare et laissait le vide derrière
+						# (TC Mer de Glace, retour d'essai du 13/12/2026 : « face à une falaise sans accès »)
+						if "%s:%s" % [String(D["cle"]), "aval" if bout[0] == D["aval"] else "amont"] in DonneesStation.table("GARES_ACCROCHEES"):
+							var pied: Vector2 = g - vers * minf(LigneRemontee.l_gare_pour(String(D["famille"])) + 2.0, dg * 0.5)
+							bas = Vector3(pied.x, y_quai_g, pied.y)
 						var haut: Vector3 = Vector3(bord.x, q.y - 0.05, bord.y)
 						if bas.y > haut.y:
 							var t: Vector3 = bas
@@ -2146,13 +2153,21 @@ func _amenagements_arrets_trains() -> Dictionary:
 							if ((am0 as Dictionary)["rect"] as Rect2).has_point(g):
 								hote = am0
 								break
-						if hote.is_empty():
-							amenagements.append({"rect": rr, "rampes": [[bas, haut, CHEMIN_DEMI, CHEMIN_RACCORD]], "masque": true})
+						# (la pièce de la gare, posée avant, s'étend alors jusqu'à l'arrêt et y cachait la terrasse du train :
+						# le relief d'origine y remontait 1,7 m au-dessus de la voie, Montenvers, 13/12/2026 — la terrasse
+						# est reprise dans cette pièce ; sans pièce de gare, la rampe va dans celle de la terrasse)
+						if hote.is_empty() or hote == terrasse:
+							hote = terrasse
 						else:
-							if not hote.has("rampes"):
-								hote["rampes"] = []
-							(hote["rampes"] as Array).append([bas, haut, CHEMIN_DEMI, CHEMIN_RACCORD])
-							hote["rect"] = (hote["rect"] as Rect2).merge(rr)
+							if not hote.has("plats"):
+								hote["plats"] = []
+							if not (terrasse["plats"][0] in (hote["plats"] as Array)):
+								(hote["plats"] as Array).append(terrasse["plats"][0])
+							hote["rect"] = (hote["rect"] as Rect2).merge(terrasse["rect"])
+						if not hote.has("rampes"):
+							hote["rampes"] = []
+						(hote["rampes"] as Array).append([bas, haut, CHEMIN_DEMI, CHEMIN_RACCORD])
+						hote["rect"] = (hote["rect"] as Rect2).merge(rr)
 						print("[Relief] chemin gare de train → %s : %.0f m, %.1f m de dénivelé" % [String(D["cle"]), dg, absf(bas.y - haut.y)])
 				break
 	if n > 0:

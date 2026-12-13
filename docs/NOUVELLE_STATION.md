@@ -205,6 +205,14 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   télécabine et départ du 3S à 31 m). Rangé dans `RELEVE/moteur/gares.json`.
 - `paliers` → `[[[[clé, aval?, arrière m, devant?], …], altitude, marge latérale m, raccord m], …]` : gares voisines posées
   sur un même plat, à l'altitude donnée (même fichier).
+- `decoupes` → `{clé: [[lat, lon], …]}` : ligne coupée en tronçons droits à ses gares intermédiaires (clés `clé_1`, `clé_2`…).
+  `troncons` → `[[clé du bas, clé du haut], …]` : tronçons d'une même ligne, les véhicules traversent la gare
+  intermédiaire (on y descend à la demande) ; troisième élément `"arret"` (arrêt réel, on y monte aussi) ou `"angle"`
+  (gare d'angle, ni montée ni descente). Les tronçons s'enchaînent gare amont → gare aval du suivant : un tronçon que
+  la carte a dessiné dans l'autre sens (ligne qui redescend avant de remonter : Matterhorn Express de Schwarzsee à
+  Furgg) se retourne par `lignes.<clé>.inverse: true`. Contrôle : `banc_station.gd --lignes=CLÉ_DU_BAS`, `banc_arret.gd
+  --ligne=CLÉ`. Gares l'une sur l'autre : `python outils/chevauchement_gares.py LOG RELEVE` sur la sortie de
+  `banc_altitude_gares.gd`.
 - `lignes` → par clé de ligne, `altitude_amont` (et `sur`, longueur de la rampe) : pose la gare d'arrivée à son altitude
   vraie quand le relief de la station l'écrase (gare taillée dans une paroi). La fin du profil est relevée en rampe.
   `pylones_carte` (`[d, …]`, m depuis la gare aval) : pylônes de la carte gardés à la place de ceux que le relevé a
