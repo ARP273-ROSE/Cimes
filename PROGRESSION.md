@@ -9,13 +9,16 @@
 - [x] A4. Plan de l'Aiguille (intermédiaire) : les deux gares se chevauchent, la machinerie de l'une dépasse sur l'autre — à séparer.
 - [x] A5. Point de départ (téléportation) à l'Aiguille du Midi.
 - [x] B. Téléportation : à plusieurs endroits on arrive entre deux sols et on reste coincé (le sol du haut ne laisse pas passer la tête) — Helbronner, Aiguille du Midi ; à traiter partout.
-- [ ] C1. Trains : un point de départ à chaque arrêt de chaque gare (aucun aujourd'hui).
-- [ ] C2. Trains : points intermédiaires pour gagner les gares.
-- [ ] C3. Trains : pupitres.
-- [ ] C4. Trains : à bord, l'affichage reste à 0 km/h et l'altitude n'évolue pas alors que le train avance.
+- [x] C1. Trains : un point de départ à chaque arrêt de chaque gare (aucun aujourd'hui).
+- [ ] C2. Trains : points intermédiaires pour gagner les gares. — PARTIEL (13/12) : rampes de quai prolongées jusqu'au sol ; OK au banc Riffelberg, Vallorcine (ligne de Saint-Gervais), col de Voza, Montenvers (banc_correspondance) ; ÉCHEC non corrigé : Les Planards ↔ télésiège (33 m plus haut), Vallorcine ligne de Martigny ↔ télécabine (voies à traverser). Sens de la demande à confirmer avec l'utilisateur.
+- [x] C3. Trains : pupitres.
+- [x] C4. Trains : à bord, l'affichage reste à 0 km/h et l'altitude n'évolue pas alors que le train avance.
 - [x] D. Télécabine de la Mer de Glace, en haut : impossible de rejoindre le Montenvers, on est trop bas, face à une falaise — remonter l'ensemble au bon niveau.
 - [x] E1. Zermatt : à un endroit, 4 ou 5 télécabines et téléphériques ont leurs gares empilées au même point — à séparer.
 - [x] E2. Zermatt : Matterhorn Express 2, 3, 4 — vérifier si ce sont des gares intermédiaires d'une même ligne (deux télécabines séparées qui se rentrent dedans) ; plus largement, les remontées collées les unes aux autres.
+- **État au 13/12 après-midi (main, non publié ; paquets `build/essai35-*`, pas encore sur `stations`)** : A, B, D, E et C1/C3/C4 fusionnés, 163 tests, tout MESURÉ AUX BANCS, RIEN VU À L'ÉCRAN. Bancs sur l'ensemble : 23 bancs de la 0.2.16 OK, `banc_sortie_tph` OK, `banc_depart --depart=domaine --tous` Chamonix 136/136, Zermatt 66/66, Tignes 69/69, Montenvers OK, Matterhorn Express OK.
+  - 🟡 **`banc_trains` intermittent (2 échecs sur 8 passages)** : « emporté jusqu'à l'arrêt suivant » — Chamonix une fois (passager à 3,02 m dans la voiture, pire sortie 1,92 m, AVANT la fusion des trains), Zermatt une fois (0,62 m pour 0,5 toléré). Cause non cherchée ; à bissecter (0.2.16 : 1 passage OK seulement).
+  - Réserves : galerie de l'Aiguille du Midi, positions des gares de Furi/Hohtälli/Laghi Cime Bianche/Plan de l'Aiguille, point de départ du sommet, rampes : ESTIMÉS. Pupitre de train : commande la LIGNE entière (toutes les rames), choix à valider ; retard local à chaque joueur (multijoueur désynchronisé après ARRÊT). Arrêts sans point de départ : bouts de ligne sous le relief (Vallorcine → Martigny, petit train panoramique) ; Gornergrat, Nid d'Aigle, départ du Montenvers sans nom dans les données ; Bellevue absent du relevé. Chevauchements de gares restants (`outils/chevauchement_gares.py`) : Chamonix 7, 3 Vallées 11 (Bruyères 1–2, Rhodos 1–2 non déclarées continues), Portes du Soleil 11, Zermatt 2. Kumme : 17 pylônes tous sur le 1er tronçon. `3s_funitel_3_vallees` : dépose 0,3 m sous le relief. `empreinte_moteur.py` non refait après `relief_builder.gd`. Clés renommées : `tcd8_matterhorn_express_2_1/_2_2`, `tcd8_riffelberg_express_1/_2`.
 
 
 **Repère précédent (12/12/2026, midi) — 0.2.14 PUBLIÉE.**
