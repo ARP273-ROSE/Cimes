@@ -6,7 +6,10 @@
 ##   décal   : distance du nez posé au point de la carte ;
 ##   e25     : relief à 25 m d'origine le plus bas / le plus haut sous l'emprise de la gare (quai et poulie, du nez vers
 ##             l'extérieur de la ligne) ; nez, sortie : position du nez (repère du jeu) et sens vers l'extérieur.
-## « ! » : écart jeu − rel_nez de plus de --seuil m (5 par défaut).
+## « ! » : écart jeu − rel_nez de plus de --seuil m (5 par défaut). Gare posée sur un palier des données (table PALIERS,
+##   altitude imposée, nez souvent déplacé sur son axe : le profil relevé au nez posé n'est plus sa référence — Lognan
+##   amont, reculée de 18 m sur un versant, +5,3 m au nez pour −0,3 m au point de la carte) : jugée sur jeu − palier,
+##   et la ligne finit par « palier A (écart) ».
 ## --coupe : en plus, par gare, le sol des lignes (après terrassements) puis le relief à 25 m d'origine, tous les 6 m sur
 ##   l'axe de −36 m (côté ligne) à +36 m (derrière la gare) : « COUPE clé bout sol … | g25 … ».
 ## --liste-deblais (option du relief, comme --liste-plain-pied) : par gare creusée, « DEBLAI clé bout nez0 … emprise … à …
@@ -72,6 +75,10 @@ func _mesurer() -> void:
 		donnees[String(D["cle"])] = D
 	var n: int = 0
 	var hors: int = 0
+	var paliers: Dictionary = {}          # [clé, aval?] → altitude imposée par les données
+	for pl in DonneesStation.table("PALIERS"):
+		for g in pl[0]:
+			paliers[[String(g[0]), bool(g[1])]] = float(pl[1])
 	print("GARE %-34s %-5s %8s %8s %8s %8s %8s %7s %6s" % ["ligne", "bout", "jeu", "rel_nez", "rel_osm", "g25_nez", "g25_osm", "écart", "décal"])
 	for e in _main.remontees.lignes:
 		var lg: Node = e[0]
@@ -116,7 +123,10 @@ func _mesurer() -> void:
 				t += 3.0
 			var ec: float = y_jeu - r_nez
 			var marque: String = "!" if absf(ec) > _seuil else ""
-			if marque != "":
+			if paliers.has([cle, aval]):
+				var y_pl: float = float(paliers[[cle, aval]])
+				marque = "palier %.1f (%+.1f)%s" % [y_pl, y_jeu - y_pl, " !" if absf(y_jeu - y_pl) > _seuil else ""]
+			if marque.ends_with("!"):
 				hors += 1
 			n += 1
 			print("GARE %-34s %-5s %8.1f %8.1f %8.1f %8.1f %8.1f %+7.1f %6.1f e25 %7.1f %7.1f nez %8.1f %8.1f sortie %+.4f %+.4f %s" % [

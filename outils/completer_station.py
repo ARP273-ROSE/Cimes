@@ -263,6 +263,21 @@ def completer(releve: Path, complements: dict) -> dict:
             # hauteurs publiées des pylônes, de l'aval vers l'amont (une par pylône du relevé) ; « estimer » : hauteur
             # la plus faible qui garde le câble à GARDE_CABLE m au-dessus du relief (ESTIMÉ ; sinon 10 m par défaut,
             # et le câble d'un téléphérique plongeait vers un pylône nain)
+            # balanciers d'une fiche qui compte plus de pylônes que la carte (pylônes de gare non cartographiés) : ceux
+            # de la fiche à poser sur les pylônes du relevé, dans l'ordre, de l'aval vers l'amont —
+            # `balanciers` : [[montée, descente], …], chacun [[nombre, « S » | « C »], …] ; source dans « sources »
+            if "balanciers" in regl:
+                bs = regl["balanciers"]
+                ok = isinstance(bs, list) and len(bs) == len(lg.get("pylones", [])) and all(
+                    isinstance(b, list) and len(b) == 2 and all(
+                        isinstance(c, list) and c and all(isinstance(g, list) and len(g) == 2 and isinstance(g[0], int)
+                                                          and g[0] > 0 and g[1] in ("S", "C") for g in c) for c in b) for b in bs)
+                if not ok:
+                    raise SystemExit(f"ligne {cle} : balanciers = [[montée, descente], …] pour chacun des {len(lg.get('pylones', []))} pylônes")
+                for q, b in zip(lg["pylones"], bs):
+                    if q.get("montee") != b[0] or q.get("descente") != b[1]:
+                        q["montee"], q["descente"] = b[0], b[1]
+                        change = True
             if regl.get("hauteurs_pylones") == "estimer":
                 geometrie[cle] = [{"k": k, "h": h} for k, h in enumerate(estimer_hauteurs(lg))]
             elif "hauteurs_pylones" in regl:
