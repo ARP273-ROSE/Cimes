@@ -18,6 +18,8 @@ extends Node3D
 ##   ascenseur  c (palier bas, au sol), b (palier haut), r (rayon des paliers, 0,5 à 5 m), m (encadrement des portes),
 ##             vers (azimut de la sortie, degrés) : le skieur à pied qui attend ASC_ATTENTE s sur un palier est porté
 ##             à l'autre (ascenseur dans le rocher, cabine non dessinée).
+##   depart    c (point au sol où le skieur arrive), vers (azimut du regard, degrés), nom (60 caractères au plus) : point
+##             de départ proposé sur la carte (rien n'est dessiné dans l'édifice).
 
 const F: GDScript = preload("res://cimes/formes.gd")
 const FICHIER: String = "edifices.json"
@@ -34,6 +36,9 @@ var _mats: Dictionary = {}
 ## cours de lecture, dans son repère.
 var ascenseurs: Array = []
 var _asc_local: Array = []
+var departs: Array = []                    # points de départ : [position (monde), cap du regard (rad), nom]
+var _dep_local: Array = []
+const DEPARTS_MAX: int = 24
 var _percees_solides: bool = true          # tous les rochers percés de l'édifice en cours portent (pièces `solide`)
 var _percees_local: Array = []             # boîtes du relief de la station cachées, édifice en cours (Transform3D locales)
 var _main: Node = null
@@ -139,6 +144,7 @@ func preparer(main: Node, seul: int = -1) -> void:
 		corps.collision_mask = 0
 		var n_pieces: int = 0
 		_asc_local = []
+		_dep_local = []
 		_percees_local = []
 		_percees_solides = true
 		for p in (d["pieces"] as Array).slice(0, PIECES_MAX):
@@ -177,6 +183,10 @@ func preparer(main: Node, seul: int = -1) -> void:
 		for a in _asc_local:
 			ascenseurs.append([noeud.transform * (a[0] as Vector3), noeud.transform * (a[1] as Vector3), a[2],
 				noeud.transform.basis * Vector3(cos(float(a[3])), 0.0, sin(float(a[3])))])
+		for dp in _dep_local:
+			if departs.size() < DEPARTS_MAX:
+				var vu: Vector3 = noeud.transform.basis * Vector3(cos(float(dp[1])), 0.0, sin(float(dp[1])))
+				departs.append([noeud.transform * (dp[0] as Vector3), atan2(-vu.x, -vu.z), dp[2]])
 		edifices.append({"cle": _nom(d.get("cle")), "noeud": noeud, "pieces": n_pieces, "triangles": F.triangles(surfaces)})
 	pret = true
 	var resume: Array = []
@@ -375,6 +385,11 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 				F.boite(m, Vector3(-0.75, 0.0, -0.1), Vector3(-0.6, 2.3, 0.1), xa)
 				F.boite(m, Vector3(0.6, 0.0, -0.1), Vector3(0.75, 2.3, 0.1), xa)
 				F.boite(m, Vector3(-0.75, 2.3, -0.1), Vector3(0.75, 2.5, 0.1), xa)
+		"depart":
+			if not (p.get("nom") is String) or String(p["nom"]).strip_edges() == "" or String(p["nom"]).length() > 60:
+				return false
+			_dep_local.append([c, deg_to_rad(float(p["vers"])) if _nombre(p.get("vers"), -360.0, 360.0) else 0.0,
+				String(p["nom"]).strip_edges()])
 		_:
 			return false
 	return true
