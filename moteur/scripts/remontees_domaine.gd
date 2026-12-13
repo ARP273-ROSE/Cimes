@@ -2307,6 +2307,10 @@ func _entrer_cabine(lg: LigneRemontee, p: Vector3) -> bool:
 		if not _reste_cabine.is_empty() and is_instance_valid(_reste_cabine[0]) and _reste_cabine[0] != lg \
 				and lg in (_reste_cabine[0] as LigneRemontee).chaine():
 			continue
+		# (téléphérique portes fermées : on n'y entre pas à travers la paroi — comme _rejoindre_cabine ; relevé au banc
+		# Blauherd–Rothorn du 13/12/2026)
+		if lg.vaetvient() and lg is Telepherique and not (lg as Telepherique).portes_ouvertes():
+			continue
 		var v: VehiculeRemontee = lg.vehicule(i)
 		var loc: Vector3 = v.global_transform.affine_inverse() * p
 		var y_pl: float = v.place_assise(0).y
