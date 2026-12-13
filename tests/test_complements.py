@@ -28,6 +28,22 @@ def test_gare_amont_relevee_en_rampe_et_rejouable(tmp_path):
     assert json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))["profil"] == une
 
 
+def test_ligne_retournee_et_rejouable(tmp_path):
+    """Tronçon descendant d'une ligne continue, dessiné à l'envers par la carte : bouts, profil et pylônes retournés."""
+    r = releve(tmp_path)
+    lg = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))
+    lg.update({"aval": [45.0, 6.0], "amont": [45.002, 6.001], "sens_droite": True,
+               "pylones": [{"d": 100.0, "montee": [[8, "S"]], "descente": [[6, "S"]]}]})
+    (r / "tph_essai.json").write_text(json.dumps(lg), encoding="utf-8")
+    regl = {"lignes": {"tph_essai": {"inverse": True}}}
+    for _ in range(2):
+        completer_station.completer(r, regl)
+        une = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))
+        assert une["aval"] == [45.002, 6.001] and une["amont"] == [45.0, 6.0] and une["altitude_aval"] == 1200.0
+        assert une["profil"] == [[0.0, 0.0], [100.0, -80.0], [200.0, -150.0], [300.0, -200.0]]
+        assert une["pylones"] == [{"d": 200.0, "montee": [[6, "S"]], "descente": [[8, "S"]]}] and une["sens_droite"] is True
+
+
 def test_ligne_inconnue_refusee(tmp_path):
     with pytest.raises(SystemExit):
         completer_station.completer(releve(tmp_path), {"lignes": {"tph_absent": {"altitude_amont": 1.0}}})

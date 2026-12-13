@@ -77,6 +77,34 @@ def decouper(releve: Path, cle: str, gares: list) -> list:
     return cles
 
 
+def inverser(lg: dict) -> bool:
+    """Ligne retournée : sa gare « aval » devient celle de la carte notée amont, et l'inverse. Pour un tronçon
+    DESCENDANT d'une ligne continue, que la carte a dessiné dans l'autre sens (Matterhorn Express : de Schwarzsee les
+    cabines descendent à Furgg avant de remonter) : les tronçons d'une ligne s'enchaînent gare amont → gare aval du
+    suivant. Profil et pylônes relus depuis l'autre bout, galets de montée et de descente échangés ; le côté de la
+    montée ne change pas (même brin, vu de l'autre bout, dans le nouveau sens de montée). Rejouable : rien si déjà
+    fait (`inverse` dans la ligne). Rend True si la ligne a changé."""
+    if lg.get("inverse") is True:
+        return False
+    profil = lg["profil"]
+    fin, haut = float(profil[-1][0]), float(profil[-1][1])
+    lg["altitude_aval"] = round(float(lg["altitude_aval"]) + haut, 2)
+    lg["profil"] = [[round(fin - float(d), 2), round(float(h) - haut, 2)] for d, h in reversed(profil)]
+    pylones = []
+    for q in reversed(lg.get("pylones", [])):
+        q = dict(q, d=round(fin - float(q["d"]), 2))
+        if "montee" in q and "descente" in q:
+            q["montee"], q["descente"] = q["descente"], q["montee"]
+        pylones.append(q)
+    lg["pylones"] = pylones
+    lg["aval"], lg["amont"] = lg["amont"], lg["aval"]
+    for k in ("aval_releve", "altitude_aval_releve", "decalage_aval_droite"):
+        if k in lg:
+            raise SystemExit(f"ligne {lg.get('cle')} : inverse après un décalage de la gare aval")
+    lg["inverse"] = True
+    return True
+
+
 def decaler_aval(releve: Path, lg: dict, m) -> bool:
     """Gare aval déplacée de `m` mètres en travers de la ligne (à droite en regardant l'amont, négatif : à gauche), la
     gare amont fixe : deux gares voisines dont les quais se recouvrent dans le jeu (Funitel et télésiège des
@@ -188,6 +216,8 @@ def completer(releve: Path, complements: dict) -> dict:
             change = False
             if "decalage_aval_droite" in regl:
                 change = decaler_aval(releve, lg, regl["decalage_aval_droite"]) or change
+            if regl.get("inverse") is True:
+                change = inverser(lg) or change
             if "altitude_amont" in regl:
                 profil = lg["profil"]
                 ecart = float(regl["altitude_amont"]) - (float(lg["altitude_aval"]) + float(profil[-1][1]))
