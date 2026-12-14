@@ -144,7 +144,9 @@
    "vitesse": 6.66
   },
   "3s_funitel_3_vallees": {
-   "famille": "funitel"
+   "famille": "funitel",
+   "hauteurs_pylones": [null, 14.0],
+   "source_hauteurs": "pylône de crête, portique bas à quatre jambes : environ 14 m d'après deux photos de l'utilisateur (14/12/2026), ESTIMÉ"
   },
   "3s_grand_fond": {
    "famille": "funitel"

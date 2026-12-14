@@ -330,10 +330,11 @@ def completer(releve: Path, complements: dict) -> dict:
             if regl.get("hauteurs_pylones") == "estimer":
                 geometrie[cle] = [{"k": k, "h": h} for k, h in enumerate(estimer_hauteurs(lg))]
             elif "hauteurs_pylones" in regl:
-                hauts = [float(h) for h in regl["hauteurs_pylones"]]
+                # (null : hauteur inconnue, calculée par le moteur entre les connues)
+                hauts = [None if h is None else float(h) for h in regl["hauteurs_pylones"]]
                 if len(hauts) != len(lg.get("pylones", [])):
                     raise SystemExit(f"ligne « {cle} » : {len(hauts)} hauteurs pour {len(lg.get('pylones', []))} pylônes")
-                geometrie[cle] = [{"k": k, "h": h} for k, h in enumerate(hauts)]
+                geometrie[cle] = [{"k": k, "h": h} for k, h in enumerate(hauts) if h is not None]
             if change:
                 f.write_text(json.dumps(lg, ensure_ascii=False), encoding="utf-8")
             bilan["lignes"] = bilan.get("lignes", 0) + 1
