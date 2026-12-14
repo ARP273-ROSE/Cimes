@@ -483,6 +483,15 @@ func _croisements() -> void:
 const FILS_CABLES: int = 4
 ## (bancs : --cables-sans-fils mesure le calcul sur un seul fil, comme la version web)
 static var cables_sans_fils: bool = "--cables-sans-fils" in OS.get_cmdline_user_args()
+## (bancs : --fils-cables=N remplace le plafond FILS_CABLES, pour le mesurer sur d'autres machines — audit du 14/12, I10)
+static var fils_cables: int = _fils_cables_demandes()
+
+
+static func _fils_cables_demandes() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--fils-cables="):
+			return maxi(1, int(a.trim_prefix("--fils-cables=")))
+	return FILS_CABLES
 
 
 ## Câbles calculés (LigneRemontee.cable_calcule) des lignes, sur les autres cœurs quand il y en a.
@@ -495,7 +504,7 @@ func _calculer_cables(lgs: Array, abscisses: Dictionary) -> void:
 				await get_tree().process_frame
 		return
 	var tache: int = WorkerThreadPool.add_group_task(func(i: int) -> void:
-		await (lgs[i] as LigneRemontee).cable_calcule(abscisses[lgs[i]]), lgs.size(), mini(FILS_CABLES, OS.get_processor_count()), true, "câbles des croisements")
+		await (lgs[i] as LigneRemontee).cable_calcule(abscisses[lgs[i]]), lgs.size(), mini(fils_cables, OS.get_processor_count()), true, "câbles des croisements")
 	if DisplayServer.get_name() != "headless":
 		while not WorkerThreadPool.is_group_task_completed(tache):
 			await get_tree().process_frame
