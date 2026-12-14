@@ -83,12 +83,27 @@ def url(couche, fmt, ti, tj, w, h):
     return '%s&LAYERS=%s&BBOX=%s&WIDTH=%d&HEIGHT=%d&FORMAT=%s' % (WMS, couche, bbox, w, h, fmt)
 
 
+REPONSE_MAX = 512 << 20              # octets : au-delà, la réponse d'un service est refusée (dalle la plus grosse : ~100 Mo)
+
+
+def _reponse(requete):
+    """Corps d'une réponse, borné : un service qui rend sans fin ne remplit pas la mémoire."""
+    adresse = requete if isinstance(requete, str) else requete.full_url
+    if not str(adresse).startswith('https://'):
+        raise RuntimeError('adresse refusée (https exigé) : %r' % str(adresse)[:120])
+    with urllib.request.urlopen(requete, timeout=240) as r:
+        d = r.read(REPONSE_MAX + 1)
+    if len(d) > REPONSE_MAX:
+        raise RuntimeError('réponse de plus de %d Mo refusée' % (REPONSE_MAX >> 20))
+    return d
+
+
 def lire(u, attendu=0):
     if not str(u).startswith('https://'):
         raise RuntimeError('adresse refusée (https exigé) : %r' % str(u)[:120])
     for essai in range(8):
         try:
-            d = urllib.request.urlopen(u, timeout=240).read()
+            d = _reponse(u)
             if attendu and len(d) != attendu:
                 raise ValueError('taille %d : %r' % (len(d), d[:120]))
             if not attendu and d[:2] != b'\xff\xd8':
@@ -430,7 +445,7 @@ def batiments(dossier):
              '&BBOX=%s,urn:ogc:def:crs:EPSG::4326' % (debut, bbox))
         for essai in range(6):
             try:
-                g = json.load(urllib.request.urlopen(u, timeout=240))
+                g = json.loads(_reponse(u))
                 break
             except Exception as e:
                 print(' reprise', str(e)[:120], flush=True)
@@ -578,7 +593,7 @@ def wfs(couche, cache):
              '&BBOX=%s,urn:ogc:def:crs:EPSG::4326' % (couche, debut, bbox))
         for essai in range(6):
             try:
-                g = json.load(urllib.request.urlopen(u, timeout=240))
+                g = json.loads(_reponse(u))
                 break
             except Exception as e:
                 print(' reprise', str(e)[:100], flush=True)
@@ -970,7 +985,7 @@ def lire_brut(u):
         raise RuntimeError('adresse refusée (https exigé) : %r' % str(u)[:120])
     for essai in range(6):
         try:
-            return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'cimes-releve/0.1'}), timeout=240).read()
+            return _reponse(urllib.request.Request(u, headers={'User-Agent': 'cimes-releve/0.1'}))
         except Exception as e:
             print('  reprise', essai, str(e)[:120], flush=True)
             time.sleep(5 + 15 * essai)
