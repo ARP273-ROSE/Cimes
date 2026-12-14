@@ -150,6 +150,12 @@ func _tick() -> void:
 					rates += 1
 					continue
 				var ec: float = (r["position"] as Vector3).y - w.y
+				# (rocher à « galeries » : la collision est le maillage dessiné lui-même, pas une carte de hauteurs — sur la
+				# diagonale de la maille, il passe à h00 + (h11 − h00) / 4 et non à la hauteur interpolée)
+				if p.has("galeries"):
+					var ec2: float = (r["position"] as Vector3).y - (noeud.global_transform * (o + Vector3((i + u) * pas, lerpf(h4[0], h4[3], u), (j + v) * pas))).y
+					if absf(ec2) < absf(ec):
+						ec = ec2
 				ecarts.append(absf(ec))
 				if absf(ec) > absf(pire):
 					pire = ec

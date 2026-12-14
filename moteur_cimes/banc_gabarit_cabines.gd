@@ -5,7 +5,9 @@
 ## garde au sol dessous (rayons vers le bas) doit rester positive. Là où le relief de la station est percé
 ## (ReliefBuilder.percer_volume : pièce `relief` d'édifice à `percer`, rien n'y est dessiné), seul le décor compte.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_gabarit_cabines.gd -- --mode=normal --station=X.cimes \
-##       --lignes=CLÉ --edifice=CLÉ [--duree=S] [--rayon=M] [--sous=ALT,X0,X1] [--profil]
+##       --lignes=CLÉ --edifice=CLÉ [--duree=S] [--rayon=M] [--sous=ALT,X0,X1] [--profil] [--gare]
+## --gare : l'édifice est une gare de la ligne — seules ses pièces comptent (la caisse y est au niveau du quai et du
+## sol), les pièces touchées sont listées, et les véhicules n'ont pas à passer de part et d'autre.
 ## Sortie : enveloppe des véhicules autour du câble (dessous, dessus, de part et d'autre) et garde la plus faible.
 ## --sous=ALT,X0,X1 : les véhicules dont le centre passe entre x = X0 et X1 (repère de l'édifice) restent entiers sous
 ## l'altitude ALT (faîte d'un bâtiment que la ligne traverse). --profil : bas et haut des boîtes par tranche de 4 m, relief de la station dessous
@@ -35,6 +37,9 @@ var _sous: Vector3 = Vector3(INF, 0.0, 0.0)     # altitude, x0, x1
 var _sous_n: int = 0
 var _sous_haut: float = -INF
 var _profil: bool = false
+var _gare: bool = false
+var _par_piece: Dictionary = {}
+var _ou_piece: Dictionary = {}
 var _n_perce: int = 0                           # mesures où le relief de la station est percé (décor seul)
 var _tranches: Dictionary = {}                  # tranche de 4 m → [bas le plus bas, haut le plus haut]
 
@@ -53,6 +58,8 @@ func _initialize() -> void:
 			var t: PackedStringArray = a.trim_prefix("--sous=").split(",")
 			if t.size() == 3:
 				_sous = Vector3(float(t[0]), float(t[1]), float(t[2]))
+		elif a == "--gare":
+			_gare = true
 		elif a == "--profil":
 			_profil = true
 	_main = load("res://scenes/main.tscn").instantiate()
@@ -138,10 +145,15 @@ func _tick() -> void:
 		_t_mes = _f
 		return
 	if _f - _t_mes > 60 * _duree:
-		_verif("véhicules passés près de l'édifice", _n > 100 and _x_min < -_rayon * 0.5 and _x_max > _rayon * 0.5,
+		_verif("véhicules passés près de l'édifice", _n > 100 and (_gare or (_x_min < -_rayon * 0.5 and _x_max > _rayon * 0.5)),
 			"%d mesures, de x = %.0f à %.0f m dans le repère de l'édifice" % [_n, _x_min, _x_max])
-		_verif("aucune boîte de véhicule dans une forme du décor ou du sol", _contacts == 0,
+		_verif("aucune boîte de véhicule dans une pièce de l'édifice" if _gare else "aucune boîte de véhicule dans une forme du décor ou du sol", _contacts == 0,
 			"%d contacts%s ; %d mesures sur relief percé (décor seul)" % [_contacts, (", le premier : " + _contact_1) if _contact_1 != "" else "", _n_perce])
+		if _gare:
+			var noms: Array = _par_piece.keys()
+			noms.sort_custom(func(a, b): return int(_par_piece[a]) > int(_par_piece[b]))
+			for nom in noms.slice(0, 8):
+				print("       pièce touchée (centre, taille, repère de l'édifice) : %s × %d" % [nom, _par_piece[nom]] + ", première boîte de véhicule " + String(_ou_piece.get(nom, "")))
 		if _sous.x < INF:
 			_verif("véhicules sous %.2f m entre x = %.1f et %.1f" % [_sous.x, _sous.y, _sous.z], _sous_n > 0 and _sous_haut < _sous.x,
 				"%d mesures, haut le plus haut %.2f m (marge %.2f m)" % [_sous_n, _sous_haut, _sous.x - _sous_haut])
@@ -151,7 +163,7 @@ func _tick() -> void:
 			for k in ks:
 				print("PROFIL x %4d .. %4d : bas %.2f  haut %.2f  relief de la station %.2f" % [k * 4, k * 4 + 4, _tranches[k][0],
 					_tranches[k][1], _tranches[k][2]])
-		_verif("garde au sol sous les véhicules", _garde > 0.0, "%.2f m au plus juste, en %s (monde)" % [_garde, str(_garde_ou.snapped(Vector3.ONE * 0.1))])
+		_verif("garde au sol sous les véhicules", _garde > 0.0 or _gare, "%.2f m au plus juste, en %s (monde)" % [_garde, str(_garde_ou.snapped(Vector3.ONE * 0.1))])
 		_fin()
 		return
 	var tr: Transform3D = _ed.global_transform
@@ -198,10 +210,12 @@ func _tick() -> void:
 				sol_st = maxf(sol_st, float(_main.relief.hauteur_sol(w2.x, w2.z)))
 			_tranches[k] = [minf(tv[0], y_bas), maxf(tv[1], y_haut), maxf(tv[2], sol_st)]
 		var boite: BoxShape3D = BoxShape3D.new()
-		boite.size = hi - lo
+		# (dans une gare, le dessous de la caisse est au niveau du quai : 60 cm de jeu sur le plancher, balancement compris)
+		var jeu: Vector3 = Vector3(0.0, 0.6, 0.0) if _gare else Vector3.ZERO
+		boite.size = hi - lo - jeu
 		var qs: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 		qs.shape = boite
-		qs.transform = tr * Transform3D(Basis.IDENTITY, (lo + hi) * 0.5)
+		qs.transform = tr * Transform3D(Basis.IDENTITY, (lo + hi + jeu) * 0.5)
 		var dessous: Array = [Vector2(lo.x, lo.z), Vector2(hi.x, lo.z), Vector2(lo.x, hi.z), Vector2(hi.x, hi.z)]
 		var perce: bool = true
 		for c in dessous:
@@ -211,7 +225,20 @@ func _tick() -> void:
 			_n_perce += 1
 		var touches: Array = []
 		for t in etat.intersect_shape(qs, 16):
-			if not (perce and _de_relief(t)):
+			if _gare:
+				# (dans une gare, la caisse est au niveau du quai de sa ligne et du sol : seules les pièces de l'édifice comptent)
+				var co: CollisionObject3D = t.get("collider") as CollisionObject3D
+				if co == null or not _ed.is_ancestor_of(co):
+					continue
+				var fo: CollisionShape3D = co.shape_owner_get_owner(co.shape_find_owner(int(t["shape"]))) as CollisionShape3D
+				if fo != null:
+					var nom: String = "%s %s" % [str((_ed.global_transform.affine_inverse() * fo.global_position).snappedf(0.1)),
+						str((fo.shape as BoxShape3D).size.snappedf(0.1)) if fo.shape is BoxShape3D else fo.shape.get_class()]
+					if not _par_piece.has(nom):
+						_ou_piece[nom] = "%s à %s" % [str(lo.snappedf(0.1)), str(hi.snappedf(0.1))]
+					_par_piece[nom] = int(_par_piece.get(nom, 0)) + 1
+				touches.append(t)
+			elif not (perce and _de_relief(t)):
 				touches.append(t)
 		if not touches.is_empty():
 			_contacts += 1
