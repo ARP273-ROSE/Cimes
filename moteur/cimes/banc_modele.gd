@@ -1,7 +1,7 @@
 ## Vue d'un modèle seul (rame, édifice), sans la scène du jeu : pour le mettre au point d'après photos, en quelques
 ## secondes par image même sans carte graphique.
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
-##       --modele=rame|edifice|voie|cabine|cabine_pulse|funitel [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--nacelle] [--lieu=NOM (funitel)] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
+##       --modele=rame|edifice|voie|cabine|cabine_pulse|funitel|faune [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--nacelle] [--lieu=NOM (funitel)] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
 ##       [--s=ABSCISSE|rame]   (voie : la ligne N de l'annexe, vue autour de cette abscisse ; --vise est relatif à ce point)
 ##       [--passagers]   (cabine_pulse, telecabine : toutes les places occupées, et contrôle que chaque occupant — passager
 ##                        dessiné, ou joueur assis à chaque place — reste dans la caisse ; code de sortie 1 sinon)
@@ -108,6 +108,22 @@ func _initialize() -> void:
 		v.style_chariot = "rouge" if "--chariot-rouge" in OS.get_cmdline_user_args() else ""
 		racine.add_child(v)
 		v.tourner_caisse.call_deferred(deg_to_rad(tour))
+	elif modele == "faune":
+		# les animaux côte à côte (marmotte, marmotte dressée, chamois, dahu, chocard)
+		var mat_f := StandardMaterial3D.new()
+		mat_f.vertex_color_use_as_albedo = true
+		mat_f.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat_f.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var x_f: float = -1.6
+		for mf in [Faune._marmotte(false), Faune._marmotte(true), Faune._quadrupede(false), Faune._quadrupede(true),
+				Faune._oiseau_corps(0.34, Color(0.05, 0.05, 0.06), Color(0.95, 0.80, 0.10))]:
+			var mi_f := MeshInstance3D.new()
+			mi_f.mesh = mf
+			mi_f.material_override = mat_f
+			mi_f.position = Vector3(x_f, 0, 0)
+			mi_f.rotation.y = -PI * 0.5
+			racine.add_child(mi_f)
+			x_f += 0.8 if x_f < 0.0 else 1.1
 	elif modele == "funitel":
 		# cabine de funitel : cadre à quatre pinces débrayables sur deux câbles écartés de E_FUNITEL
 		sol.position.y = -6.0

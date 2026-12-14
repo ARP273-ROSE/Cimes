@@ -242,3 +242,24 @@ def test_rapprochement_global_par_les_gares(tmp_path, capsys):
     assert pose["tcd6_jardin_alpin_3"] == 0
     assert set(bilan["sans_fiche_cles"]) == {"tk_chapelle_2", "3s_grands_montets", "tk_fontaines", "tk_petit_covagny",
                                              "tcd6_jardin_alpin_3"}
+
+
+def test_poser_recherche_par_cle(tmp_path):
+    """Fiche de recherche posée par clé ; places de la clé prioritaires ; lieu tiré de la station ; projet écarté."""
+    fr = F
+    rel = tmp_path / "rel"
+    rel.mkdir()
+    (rel / "tsf4_essai.json").write_text(json.dumps({"cle": "tsf4_essai", "nom": "Essai", "famille": "telesiege_fixe",
+                                                     "places": 4, "source": "carte"}), encoding="utf-8")
+    (rel / "tcd8_projet.json").write_text(json.dumps({"cle": "tcd8_projet", "nom": "Projet", "famille": "telecabine",
+                                                      "source": "carte"}), encoding="utf-8")
+    web = tmp_path / "web.json"
+    web.write_text(json.dumps({
+        "tsf4_essai": {"station": "Village (Domaine)", "constructeur": "Poma", "annee": 2002, "places": 2, "note": ""},
+        "tcd8_projet": {"station": "Ailleurs", "constructeur": "X", "annee": 2028, "note": "valeurs de projet"}}),
+        encoding="utf-8")
+    b = fr.poser_web(web, rel)
+    assert b["posees_web"] == ["tsf4_essai"] and b["ecartees_web"] == ["tcd8_projet"]
+    d = json.loads((rel / "tsf4_essai.json").read_text(encoding="utf-8"))
+    assert d["constructeur"] == "Poma" and d["annee"] == 2002 and d["places"] == 4 and d["quartier"] == "Village"
+    assert "fiche (recherche)" in d["source"]

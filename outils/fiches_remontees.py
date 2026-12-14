@@ -3,6 +3,7 @@
 
   fiches_remontees.py extraire SORTIE.json COPIE [COPIE …]   lit chaque copie (_manifest.json + reportages/*.html)
   fiches_remontees.py fiches BRUT.json SORTIE.json           une fiche chiffrée par reportage
+  fiches_remontees.py poser-recherche FICHES_WEB.json RELEVE   fiches trouvées ailleurs, déjà rattachées par clé
   fiches_remontees.py poser FICHES.json RELEVE --domaine MOT [--domaine MOT …]
                                                              rapproche les fiches des remontées d'un relevé (nom,
                                                              genre, places, longueur, altitudes des gares, tronçons
@@ -701,6 +702,37 @@ def poser(fiches_json, releve, domaines, complement=None):
     return bilan
 
 
+def poser_web(fiches_web, releve):
+    """Fiches trouvées hors des copies (recherche documentaire du 15/12/2026), déjà rattachées à une clé de remontée :
+    {clé: {champs de fiche…, "sources": {champ: url}, "certitude", "note"}}. Écartées : appareils en projet, tracé
+    du relevé qui n'est pas celui de l'appareil (« tracé » dans la note). Les places de la clé (tsf4…) priment."""
+    toutes = json.loads(Path(fiches_web).read_text(encoding="utf-8"))
+    bilan = {"posees_web": [], "ecartees_web": [], "pylones": [], "douteuses": []}
+    for cle, w in toutes.items():
+        chemin = Path(releve) / f"{cle}.json"
+        note = str(w.get("note", "")).lower()
+        if not chemin.exists() or "projet" in note or "tracé" in note:
+            bilan["ecartees_web"].append(cle)
+            continue
+        ligne = json.loads(chemin.read_text(encoding="utf-8"))
+        f = {k: v for k, v in w.items() if v is not None and k not in ("sources", "certitude", "note", "station", "nom_source")}
+        m = re.match(r"[a-z]+(\d+)_", cle)
+        if m and "places" in f and int(f["places"]) != int(m.group(1)):
+            f.pop("places")
+        lieu = re.sub(r"\s*\(.*?\)", "", str(w.get("station", ""))).split(" - ")[0].strip()
+        if lieu:
+            f["domaine"] = ["recherche", lieu]
+        f["nom"] = str(w.get("nom_source", cle))
+        appliquer(chemin, ligne, f, False, bilan)
+        ligne = json.loads(chemin.read_text(encoding="utf-8"))
+        if "fiche (recherche)" not in str(ligne.get("source", "")):
+            ligne["source"] = str(ligne.get("source", "")) + " ; fiche (recherche)"
+            chemin.write_text(json.dumps(ligne, ensure_ascii=False, indent=1), encoding="utf-8")
+        bilan["posees_web"].append(cle)
+    print(json.dumps({k: (len(v) if isinstance(v, list) else v) for k, v in bilan.items()}, ensure_ascii=False))
+    return bilan
+
+
 def lieu_fiche(f: dict) -> str:
     d = [str(x) for x in f.get("domaine", []) if str(x).strip()]
     if len(d) < 2:
@@ -816,11 +848,14 @@ def main() -> int:
     e = s.add_parser("extraire"); e.add_argument("sortie"); e.add_argument("copies", nargs="+")
     f = s.add_parser("fiches"); f.add_argument("brut"); f.add_argument("sortie")
     q = s.add_parser("poser"); q.add_argument("fiches"); q.add_argument("releve"); q.add_argument("--domaine", action="append", required=True)
+    w = s.add_parser("poser-recherche"); w.add_argument("fiches_web"); w.add_argument("releve")
     a = p.parse_args()
     if a.quoi == "extraire":
         extraire(a.copies, a.sortie)
     elif a.quoi == "fiches":
         fiches(a.brut, a.sortie)
+    elif a.quoi == "poser-recherche":
+        poser_web(a.fiches_web, a.releve)
     else:
         poser(a.fiches, a.releve, a.domaine)
     return 0
