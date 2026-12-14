@@ -71,3 +71,13 @@ def test_aucune_saisie_recopiee_dans_un_script():
                 assert not re.search(r"\$\{\{\s*(inputs|needs|github\.(event|head_ref|ref_name))\b", corps), \
                     f"{p.name} : valeur extérieure recopiée dans un script : {ligne.strip()[:80]}"
 
+
+
+def test_page_web_refus_de_station_reconnu():
+    """exporter_web.sh : seule la ligne de réussite de cuire_web.gd laisse continuer (un refus commence aussi par
+    « CUIRE_WEB »), et une station cuite d'un essai précédent est effacée avant."""
+    texte = _texte(RACINE / "outils" / "exporter_web.sh")
+    assert 'grep -E "^CUIRE_WEB \\{"' in texte and 'grep -E "^CUIRE_WEB"' not in texte
+    assert texte.index('rm -f "$copie.station.cuit"') < texte.index("cuire_web.gd -- --station")
+    cuire = _texte(RACINE / "moteur_cimes" / "cuire_web.gd")
+    assert 'print("CUIRE_WEB ", JSON.stringify(' in cuire and 'printerr("CUIRE_WEB refus' in cuire

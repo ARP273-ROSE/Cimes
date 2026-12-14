@@ -12,8 +12,12 @@ sortie=${2:-$ici/build/web}
 copie=$ici/target/moteur_web
 mkdir -p "$copie" "$sortie"
 sortie=$(realpath "$sortie")
+# (seule la ligne de réussite « CUIRE_WEB {…} » fait foi : un refus s'annonce aussi par « CUIRE_WEB refus », et une
+# station cuite restée d'un essai interrompu ne doit jamais tenir lieu de celle-ci)
+rm -f "$copie.station.cuit"
 godot --headless --path "$ici/moteur" -s res://cimes/cuire_web.gd -- --station="$station" \
-    --sortie="$copie.station.cuit" 2>&1 | grep -E "^CUIRE_WEB" || { echo "station refusée" >&2; exit 3; }
+    --sortie="$copie.station.cuit" 2>&1 | grep -E "^CUIRE_WEB \{" || { echo "station refusée" >&2; exit 3; }
+[ -s "$copie.station.cuit" ] || { echo "station refusée" >&2; exit 3; }
 python3 - "$ici/moteur" "$copie" <<'PY'
 import shutil, sys
 src, dst = sys.argv[1], sys.argv[2]
