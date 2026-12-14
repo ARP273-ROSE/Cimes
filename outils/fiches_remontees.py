@@ -4,17 +4,18 @@
   fiches_remontees.py extraire SORTIE.json COPIE [COPIE …]   lit chaque copie (_manifest.json + reportages/*.html)
   fiches_remontees.py fiches BRUT.json SORTIE.json           une fiche chiffrée par reportage
   fiches_remontees.py poser FICHES.json RELEVE --domaine MOT [--domaine MOT …]
-                                                             rapproche les fiches des remontées d'un relevé par le
-                                                             nom et le genre, et écrit les valeurs dans leurs fichiers
+                                                             rapproche les fiches des remontées d'un relevé (nom,
+                                                             genre, places, longueur, altitudes des gares, tronçons
+                                                             du complément de la station) et écrit les valeurs
 
 La copie n'est que lue ; rien n'est téléchargé. Les sorties restent hors du dépôt : seules des valeurs numériques
 (longueur, dénivelé, vitesse, débit, nombre de pylônes, année…) et des noms de remontées passent dans un paquet,
 jamais un texte ni une image de la source.
 """
 import argparse
+import difflib
 import html
 import json
-import math
 import re
 import sys
 import unicodedata
@@ -216,7 +217,7 @@ def fiche(brut: dict) -> dict:
     if "famille" not in f and sans_accent(titre).startswith("funiculaire"):
         f["famille"] = "funiculaire"
     # (le nom propre : ce qui suit le code entre parenthèses)
-    f["nom_court"] = re.sub(r"^\s*(?:du|de la|de l'|des|de|d'|le|la|les)\s+", "", re.sub(r"^.*?\)\s*", "", titre.replace("’", "'")), flags=re.I).strip()
+    f["nom_court"] = nom_propre(titre)
     for nom, valeur in brut.get("champs", {}).items():
         n = sans_accent(nom)
         if n in CHAMPS:
@@ -389,11 +390,60 @@ def fiches(brut_json, sortie):
 
 
 MOTS_VIDES = {"du", "de", "la", "le", "les", "des", "d", "l", "et", "a", "au", "aux", "express", "telesiege", "teleski", "telecabine",
-              "tk", "ts", "tc", "tsd", "tsf", "tkd", "tke", "tcd", "tph", "i", "ii", "1", "2"}
+              "tk", "ts", "tc", "tsd", "tsf", "tkd", "tke", "tcd", "tph", "ex"}
+
+
+# Noms de la carte écrits tout autrement que ceux des fiches (nom de la carte, sans accents → nom propre de la fiche).
+# Le rapprochement reste soumis au genre, aux places, à la longueur et aux altitudes : l'alias ne fait que remplacer
+# le nom. Source de chaque rapprochement : la fiche du même genre dont les deux gares et la longueur concordent.
+ALIAS = {
+    "tizaly": "Tzaly",                # Courmayeur, téléski : gares à 6 m près (1950/1988 m), 231 m pour 233 m
+    "preyerand": "Télépreyerand",     # Les Menuires, téléphérique pulsé 3x12 : 358 m pour 358 m, gares à 45 m
+}
+
+
+def nom_propre(titre: str) -> str:
+    """Nom propre d'une remontée d'après le titre de sa fiche : ce qui suit le code entre parenthèses (« (TSD6) »,
+    « (TPHP 3x4) », « (3S) »…), sans l'article. (La première parenthèse n'est pas toujours le code : « Téléphérique
+    (bicâble) à va-et-vient 125 places (TPH125) Hohtälli » — le nom pris jusqu'ici était « à va-et-vient 125 places
+    (TPH125) Hohtälli », et aucun téléphérique bicâble n'était rapproché.)"""
+    titre = titre.replace("’", "'")
+    code = re.search(r"\(\s*[A-Z0-9][A-Z0-9 /x]*\)", titre)
+    reste = titre[code.end():] if code else re.sub(r"^.*?\)\s*", "", titre)
+    return re.sub(r"^\s*(?:du|de la|de l'|des|de|d'|le|la|les)\s+", "", reste.strip(), flags=re.I).strip()
 
 
 def mots(t: str) -> set:
-    return {m for m in re.split(r"[^a-z0-9]+", sans_accent(t)) if m and m not in MOTS_VIDES}
+    """Mots significatifs d'un nom : sans accents ni articles, au singulier ; les numéros (« 2 », « II », « 2 2 ») n'en
+    sont pas — ils distinguent les tronçons ou les jumeaux, jamais deux remontées différentes (« Jardin Alpin 3 »
+    n'est pas « Plattières 3 »)."""
+    sortie = set()
+    for m in re.split(r"[^a-z0-9]+", sans_accent(t)):
+        if not m or m in MOTS_VIDES or re.fullmatch(r"\d{1,2}|[ivx]{1,4}", m):
+            continue
+        sortie.add(m[:-1] if len(m) > 3 and m[-1] in "sx" else m)
+    return sortie
+
+
+def proches(a: str, b: str) -> bool:
+    """Deux mots du même nom écrits autrement (« Breitboden » et « Breitenboden », « Findeln » et « Findelbahn »)."""
+    if a == b:
+        return True
+    if min(len(a), len(b)) < 7 or a[:5] != b[:5]:
+        return False
+    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.8
+
+
+def ressemblance(ma: set, mb: set) -> float:
+    """Part des mots communs (Jaccard, mots proches comptés communs)."""
+    if not ma or not mb:
+        return 0.0
+    # (un nom en un mot, l'autre en deux : « Cieloalto » et « Cielo Alto »)
+    for a, b in ((ma, mb), (mb, ma)):
+        if len(a) == 1 and len(b) == 2 and next(iter(a)) in ("".join(b), "".join(reversed(list(b)))):
+            return 1.0
+    commun = sum(1 for x in ma if any(proches(x, y) for y in mb))
+    return commun / max(len(ma) + len(mb) - commun, 1)
 
 
 def familles_proches(a: str, b: str) -> bool:
@@ -402,112 +452,330 @@ def familles_proches(a: str, b: str) -> bool:
         "trois_s" in (a, b) and {a, b} <= {"trois_s", "telecabine", "telepherique"})
 
 
-def poser(fiches_json, releve, domaines):
+def jumeaux(nom: str) -> int:
+    """Nombre d'appareils qu'une fiche décrit ensemble (« I & II », « I-II-III », « 1 & 2 », « A & B ») : 1 sinon."""
+    m = re.search(r"(?<![\w'])((?:[ivx]{1,3}|\d|[ab])(?:\s*(?:&|-|/|,|et)\s*(?:[ivx]{1,3}|\d|[ab]))+)\s*$",
+                  sans_accent(re.sub(r"\(.*?\)", "", nom)))
+    return min(len(re.findall(r"[ivx]{1,3}|\d|[ab]", m.group(1))), 4) if m else 1
+
+
+def altitudes_fiche(f: dict):
+    """(basse, haute) d'une fiche si ses deux altitudes sont plausibles, sinon None (« 2 → 3 m » sur certaines)."""
+    if "alt_aval" not in f or "alt_amont" not in f:
+        return None
+    bas, haut = sorted((float(f["alt_aval"]), float(f["alt_amont"])))
+    return (bas, haut) if bas >= 300.0 and haut - bas >= 3.0 else None
+
+
+def places_compatibles(ligne: dict, f: dict) -> bool:
+    """Places de la carte (non estimées) et du code de la fiche : un écart franc trahit un autre appareil du même nom
+    (le 3S de 24 places des Grands Montets n'est pas l'ancien téléphérique de 60)."""
+    p = int(ligne.get("places", 0) or 0)
+    if p <= 1 or "places" in ligne.get("estime", []) or ligne.get("famille") in ("teleski", "tapis", "funiculaire"):
+        return True
+    nombres = places_du_code(str(f.get("nom", "")))
+    if not nombres or p in nombres:
+        return True
+    return max(p, nombres[0]) / min(p, nombres[0]) <= 1.3
+
+
+def places_du_code(titre: str) -> list:
+    """Places annoncées par le code d'une fiche : « (TCD8/10) » → [8, 10], « (TPHP 3x4) » → [4, 3, 12], « (TPH125) » → [125] ;
+    « (3S) » n'en annonce pas. (« 3x4 » : 4, 3 ou 12.)"""
+    code = re.search(r"\(\s*([A-Z0-9][A-Z0-9 /x-]*)\)", titre)
+    if not code:
+        return []
+    c = code.group(1)
+    fois = re.search(r"\d+\s*x\s*(\d+)", c)     # (« 2x15 » : 2 cabines de 15 places ; la carte note l'un, l'autre ou le produit)
+    if fois:
+        n = int(re.match(r"\D*(\d+)", c).group(1))
+        return [int(fois.group(1)), n, n * int(fois.group(1))]
+    m = re.search(r"[A-Z]\s*(\d+)((?:\s*[/-]\s*\d+)*)", c)
+    return [int(m.group(1))] + [int(n) for n in re.findall(r"\d+", m.group(2))] if m else []
+
+
+ROMAINS = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5}
+
+
+def numeros(t: str) -> set:
+    """Numéros d'un nom (« Plateau Rosa 1 » → {1}, « Plateau Rosa II » → {2}, « Arare I & II » → {1, 2})."""
+    sortie = set()
+    for m in re.split(r"[^a-z0-9]+", sans_accent(re.sub(r"\(.*?\)", "", t))):
+        if re.fullmatch(r"\d", m):
+            sortie.add(int(m))
+        elif m in ROMAINS:
+            sortie.add(ROMAINS[m])
+    return sortie
+
+
+def note_rapprochement(nom: set, fam: str, bas_haut, longueur: float, ligne: dict, f: dict, mots_f: set):
+    """Note du rapprochement d'une remontée (ou d'une ligne à tronçons) avec une fiche, None s'il est exclu. Nom :
+    part des mots communs ; longueur et altitudes des gares, quand les deux côtés les donnent, l'appuient ou
+    l'écartent (deux appareils du même nom — l'ancien et l'actuel, un téléski et un télésiège — se trahissent par
+    leurs gares)."""
+    if "famille" in f and not familles_proches(fam, f["famille"]):
+        return None
+    if not places_compatibles(ligne, f):
+        return None
+    note = ressemblance(nom, mots_f)
+    if note <= 0.0:
+        return None
+    # départage d'appareils du même nom : même genre exact (TSD et non TSF), même numéro (« Rosa 1 » : « Rosa I »)
+    if f.get("famille") == fam:
+        note += 0.1
+    n_l, n_f = numeros(str(ligne.get("nom", ""))), numeros(nom_propre(str(f.get("nom", ""))))
+    if n_l and n_f:
+        note += 0.1 if n_l & n_f else -0.1
+    if longueur > 0 and "longueur" in f:
+        ecart = abs(f["longueur"] - longueur) / max(longueur, 1.0)
+        note += 0.5 if ecart < 0.08 else (0.2 if ecart < 0.2 else -0.4)
+    alt_f = altitudes_fiche(f)
+    if bas_haut and alt_f:
+        e = abs(bas_haut[0] - alt_f[0]) + abs(bas_haut[1] - alt_f[1])
+        if e > 300.0:
+            return None
+        note += (0.5 - e / 200.0) if e <= 60.0 else (0.1 if e <= 150.0 else -0.4)
+    return note
+
+
+def chaines_de(dossier: Path, cles: set, complement=None) -> list:
+    """Lignes à plusieurs tronçons du relevé (« troncons » du complément de la station — par défaut
+    complements/<nom du dossier du relevé>.json à côté de ce script) : listes de clés, de l'aval vers l'amont."""
+    chemin = Path(complement) if complement else Path(__file__).resolve().parent / "complements" / (dossier.name + ".json")
+    try:
+        paires = json.loads(chemin.read_text(encoding="utf-8")).get("troncons") or []
+    except (OSError, ValueError):
+        return []
+    suivant = {}
+    for p in paires:
+        if isinstance(p, list) and len(p) >= 2 and p[0] in cles and p[1] in cles:
+            suivant[p[0]] = p[1]
+    chaines = []
+    for debut in [k for k in suivant if k not in suivant.values()]:
+        chaine = [debut]
+        while chaine[-1] in suivant and suivant[chaine[-1]] not in chaine:
+            chaine.append(suivant[chaine[-1]])
+        chaines.append(chaine)
+    return chaines
+
+
+def anonyme(ligne: dict, cle: str) -> bool:
+    """Remontée sans nom sur la carte (son nom est sa clé, « tk_473347179 »)."""
+    nom = str(ligne.get("nom", cle))
+    return nom == cle or bool(re.fullmatch(r"[a-z0-9]+_\d{5,}", nom))
+
+
+def poser(fiches_json, releve, domaines, complement=None):
+    """Rapproche les fiches des remontées du relevé et y écrit leurs valeurs. Rapprochement global : chaque couple
+    (remontée, fiche) reçoit une note (nom, genre, places, longueur, altitudes des gares) et les meilleurs couples
+    passent d'abord — une fiche ne va plus à la première remontée du même nom dans l'ordre des fichiers.
+      · fiche de deux appareils (« I & II ») : donnée à chacun ;
+      · ligne à tronçons (complément « troncons ») : une fiche de la ligne entière (gares aux deux bouts) ou d'un
+        seul tronçon donne aux autres tronçons ce qui vaut pour toute la ligne (constructeur, année, vitesse,
+        places, débit), jamais ses pylônes ;
+      · fiche d'un autre domaine que ceux demandés (remontée voisine prise dans le relevé, domaine nommé autrement) :
+        seulement si le nom, les deux altitudes (à 40 m en tout) et la longueur (à 15 %) concordent ;
+      · remontée sans nom : la seule fiche du domaine du même genre dont les deux gares (à 15 m) et la longueur
+        (à 10 %) concordent."""
     toutes = json.loads(Path(fiches_json).read_text(encoding="utf-8"))
     cherche = [sans_accent(d) for d in domaines]
-    candidates = {k: f for k, f in toutes.items() if any(c in sans_accent(" ".join(f.get("domaine", []))) for c in cherche)}
+    du_domaine = {k for k, f in toutes.items() if any(c in sans_accent(" ".join(f.get("domaine", []))) for c in cherche)}
+    mots_f = {k: mots(nom_propre(str(f.get("nom", "")))) for k, f in toutes.items()}
     dossier = Path(releve)
-    bilan = {"fiches_du_domaine": len(candidates), "posees": [], "pylones": [], "sans_fiche": [], "douteuses": []}
-    prises = set()
+    bilan = {"fiches_du_domaine": len(du_domaine), "posees": [], "pylones": [], "sans_fiche": [], "sans_fiche_cles": [],
+             "douteuses": []}
+    lignes = {}
     for chemin in sorted(dossier.glob("*.json")):
         if chemin.stem == "station":
             continue
         ligne = json.loads(chemin.read_text(encoding="utf-8"))
-        nom_l, mots_l = str(ligne.get("nom", chemin.stem)), mots(str(ligne.get("nom", chemin.stem)))
-        long_l = float(ligne["profil"][-1][0]) if ligne.get("profil") else 0.0
-        meilleur, note_m = None, 0.0
-        for k, f in candidates.items():
-            if k in prises or not mots_l or ("famille" in f and not familles_proches(str(ligne.get("famille", "")), f["famille"])):
-                continue
-            commun = mots_l & mots(f.get("nom_court", ""))
-            if not commun:
-                continue
-            note = len(commun) / max(len(mots_l | mots(f.get("nom_court", ""))), 1)
-            if long_l > 0 and "longueur" in f:
-                ecart = abs(f["longueur"] - long_l) / max(long_l, 1.0)
-                note += 0.5 if ecart < 0.08 else (0.2 if ecart < 0.2 else -0.4)
-            if note > note_m:
-                meilleur, note_m = k, note
-        if meilleur is None or note_m < 0.5:
-            bilan["sans_fiche"].append(nom_l)
+        p = ligne.get("profil") or []
+        longueur = float(p[-1][0]) if p else 0.0
+        bas_haut = None
+        if p and float(ligne.get("altitude_aval", 0) or 0) > 300.0:
+            a = float(ligne["altitude_aval"])
+            bas_haut = tuple(sorted((a + float(p[0][1]), a + float(p[-1][1]))))
+        lignes[chemin.stem] = {"chemin": chemin, "ligne": ligne, "longueur": longueur, "bas_haut": bas_haut,
+                               "mots": mots(ALIAS.get(sans_accent(str(ligne.get("nom") or chemin.stem)),
+                                                         str(ligne.get("nom") or chemin.stem))), "fam": str(ligne.get("famille", ""))}
+    couples = []   # (note, [clés des remontées], clé de la fiche, mode)
+    for cle, l in lignes.items():
+        if anonyme(l["ligne"], cle):
+            proches_alt = []
+            for k in du_domaine:
+                f, alt_f = toutes[k], altitudes_fiche(toutes[k])
+                if (alt_f and l["bas_haut"] and l["longueur"] > 0 and "longueur" in f and f.get("famille") == l["fam"]
+                        and abs(alt_f[0] - l["bas_haut"][0]) <= 15.0 and abs(alt_f[1] - l["bas_haut"][1]) <= 15.0
+                        and abs(f["longueur"] - l["longueur"]) / l["longueur"] < 0.1):
+                    proches_alt.append(k)
+            if len(proches_alt) == 1:
+                couples.append((0.6, [cle], proches_alt[0], "altitudes"))
             continue
-        f = candidates[meilleur]
-        prises.add(meilleur)
-        estime = [e for e in ligne.get("estime", [])]
-        ligne.pop("fiche", None)
+        for k, f in toutes.items():
+            hors = k not in du_domaine
+            if hors:
+                alt_f = altitudes_fiche(f)
+                if not (alt_f and l["bas_haut"]) or abs(alt_f[0] - l["bas_haut"][0]) + abs(alt_f[1] - l["bas_haut"][1]) > 40.0 \
+                        or ressemblance(l["mots"], mots_f[k]) < 0.5 \
+                        or ("longueur" in f and l["longueur"] > 0 and abs(f["longueur"] - l["longueur"]) / l["longueur"] >= 0.15):
+                    continue
+            n = note_rapprochement(l["mots"], l["fam"], l["bas_haut"], l["longueur"], l["ligne"], f, mots_f[k])
+            if n is not None and hors:
+                n -= 0.3     # (une fiche du domaine qui concorde autant passe avant)
+            if n is None or n < 0.5:
+                continue
+            couples.append((n, [cle], k, "hors domaine" if hors else "nom"))
+    # lignes à tronçons, vues entières : nom de leurs tronçons, gares des deux bouts, longueur totale
+    chaines = chaines_de(dossier, set(lignes), complement)
+    for chaine in chaines:
+        membres = [lignes[c] for c in chaine]
+        nom = set().union(*(m["mots"] for m in membres))
+        bas_haut = None
+        if all(m["bas_haut"] for m in membres):
+            bas_haut = (min(m["bas_haut"][0] for m in membres), max(m["bas_haut"][1] for m in membres))
+        longueur = sum(m["longueur"] for m in membres)
+        for k in du_domaine:
+            n = note_rapprochement(nom, membres[0]["fam"], bas_haut, longueur, membres[0]["ligne"], toutes[k], mots_f[k])
+            if n is not None and n >= 0.5:
+                couples.append((n, list(chaine), k, "ligne entière"))
+    couples.sort(key=lambda c: (-c[0], c[3] != "ligne entière", c[1], c[2]))
+    pose, reste, noms_pris, ambigues = {}, {}, {}, set()
 
-        def sur(champ, valeur, marque=None):
-            ligne[champ] = valeur
-            if marque in estime:
-                estime.remove(marque)
+    def libre(k, cles, mode):
+        if k not in reste:
+            reste[k] = jumeaux(str(toutes[k].get("nom", ""))) if mode != "ligne entière" else 1
+        # (une fiche de jumeaux va à des remontées de noms différents : « Arare 1 » et « Arare 2 », pas deux morceaux
+        # d'« Arare 1 »)
+        return reste[k] > 0 and not any(sans_accent(str(lignes[c]["ligne"].get("nom", c))) in noms_pris.get(k, ()) for c in cles)
 
-        if "vitesse" in f:
-            sur("vitesse", f["vitesse"], "vitesse")
-        if "debit" in f:
-            sur("debit", f["debit"])
-        if "annee" in f:
-            sur("annee", int(f["annee"]))
-        if "constructeur" in f:
-            sur("constructeur", f["constructeur"])
-        if "cable_mm" in f:
-            sur("diametre_cable", f["cable_mm"], "diametre_cable")
-        if "sens" in f:
-            sur("sens_droite", f["sens"] == "droite")
-        if "places" in f and f.get("famille") != "teleski" and ligne.get("famille") not in ("telepherique", "funiculaire"):
-            sur("places", int(f["places"]), "places")
-        # espacement : celui de la fiche, sinon déduit du débit et de la vitesse (sièges et cabines en boucle)
-        if ligne.get("famille") not in ("telepherique", "funiculaire", "tapis"):
-            if "espacement" in f and 4.0 <= f["espacement"] <= 400.0:
-                sur("espacement", f["espacement"], "espacement")
-            elif "espacement_s" in f and 4.0 <= f["espacement_s"] * float(ligne.get("vitesse", 0.0)) <= 400.0:
-                sur("espacement", round(f["espacement_s"] * float(ligne["vitesse"]), 1), "espacement")
-            elif "debit" in f and "vitesse" in f:
-                sur("espacement", min(max(round(f["vitesse"] * 3600.0 * float(ligne.get("places", 1) or 1) / f["debit"], 1), 6.0), 400.0), "espacement")
-        # pylônes : balanciers de la fiche sur les positions relevées si le compte y est, sinon posés par la règle
-        detail = f.get("pylones_detail", [])
-        releves = ligne.get("pylones", [])
-        positions_estimees = "position des pylônes" in estime
-        nombre_fiche = len(detail) or int(f.get("pylones", 0))
-        mode = "relevés"
-        if detail and len(detail) == len(releves) and not positions_estimees:
-            mode = "relevés, balanciers de la fiche"
-        elif nombre_fiche and (positions_estimees or len(releves) < 0.7 * nombre_fiche) and ligne.get("profil"):
-            # (relevé absent ou très incomplet : moins de 7 pylônes sur 10 de la fiche)
-            natures = [nature_de(b) for b in detail] if detail else ["S"] * nombre_fiche
-            ds = placer_pylones(ligne["profil"], natures)
-            releves = [{"d": d, "montee": [[8, "S"]], "descente": [[6, "S"]]} for d in ds]
-            mode = "posés par la règle (%d, d'après la fiche)" % len(ds)
-            if "position des pylônes" not in estime:
-                estime.append("position des pylônes")
-        elif nombre_fiche and len(releves) < nombre_fiche <= len(releves) + 3 and ligne.get("profil") \
-                and not str(ligne.get("famille", "")).startswith(("telepherique", "teleski")):
-            # quelques pylônes oubliés par la carte (retour d'utilisateur du 11/12/2026 : le dernier pylône de Rosaël,
-            # 21 à la fiche et 20 sur la carte, était un géant qui remettait le câble à plat bien avant la gare)
-            ds = completer_pylones(ligne["profil"], [q["d"] for q in releves], min(nombre_fiche - len(releves), 2))
-            anciens = {round(float(q["d"]), 2) for q in releves}
-            ajoutes = [d for d in ds if round(d, 2) not in anciens]
-            releves = sorted(releves + [{"d": d, "montee": [[8, "S"]], "descente": [[6, "S"]]} for d in ajoutes],
-                             key=lambda q: float(q["d"]))
-            ligne["pylones_ajoutes"] = ajoutes
-            mode = "relevés (%d) + %d posés là où la ligne en manque (fiche : %d)" % (len(anciens), len(ajoutes), nombre_fiche)
-        elif nombre_fiche and len(releves) != nombre_fiche:
-            mode = "relevés (%d) ≠ fiche (%d) : relevés gardés" % (len(releves), nombre_fiche)
-        if detail and len(detail) == len(releves):
-            for py, b in zip(releves, detail):
-                py["montee"] = [[n or 8, t] for n, t in b["montee"]]
-                py["descente"] = [[n or 6, t] for n, t in b["descente"]]
-            if "balanciers" in estime:
-                estime.remove("balanciers")
-        ligne["pylones"] = releves
-        ligne["estime"] = estime
-        ligne["source"] = str(ligne.get("source", "")).split(" ; fiche")[0] + " ; fiche de la remontée"
-        chemin.write_text(json.dumps(ligne, ensure_ascii=False, indent=1), encoding="utf-8")
-        bilan["pylones"].append([nom_l, mode])
-        bilan["posees"].append([nom_l, f["nom"], round(note_m, 2)])
-        if long_l > 0 and "longueur" in f and abs(f["longueur"] - long_l) / long_l > 0.2:
-            bilan["douteuses"].append([nom_l, f["nom"], long_l, f["longueur"]])
+    def meme_appareil(a, b):
+        fa, fb = toutes[a], toutes[b]
+        return fa.get("famille") == fb.get("famille") and mots_f[a] == mots_f[b] and (
+            not altitudes_fiche(fa) or not altitudes_fiche(fb) or altitudes_fiche(fa) == altitudes_fiche(fb))
+
+    for i, (note, cles, k, mode) in enumerate(couples):
+        if any(c in pose or c in ambigues for c in cles) or not libre(k, cles, mode):
+            continue
+        # deux fiches libres d'appareils différents, aussi proches l'une que l'autre : rien plutôt qu'un pari
+        # (« Petit Covagny » : « Covagny » d'un village ou « Covagnys » du voisin, à 50 m d'altitude chacun). Deux
+        # fiches du même appareil (pages en double, ou l'ancien et l'actuel du même nom aux mêmes gares) : la plus
+        # récente.
+        rivales = [c for c in couples[i + 1:] if c[1] == cles and c[2] != k and c[0] >= note - 0.05 and libre(c[2], cles, c[3])]
+        if any(not meme_appareil(k, c[2]) for c in rivales):
+            ambigues.update(cles)
+            bilan.setdefault("ambigues", []).append([str(lignes[cles[0]]["ligne"].get("nom", cles[0])), toutes[k]["nom"]]
+                                                     + [toutes[c[2]]["nom"] for c in rivales])
+            continue
+        k = max([k] + [c[2] for c in rivales], key=lambda x: (toutes[x].get("annee", 0), x == k))
+        reste[k] -= 1
+        for c in cles:
+            pose[c] = (k, note, mode)
+            noms_pris.setdefault(k, set()).add(sans_accent(str(lignes[c]["ligne"].get("nom", c))))
+    # tronçons restés sans fiche d'une ligne dont un tronçon a la sienne : ce qui vaut pour toute la ligne
+    for chaine in chaines:
+        donneurs = [pose[c] for c in chaine if c in pose and pose[c][2] in ("nom", "hors domaine")]
+        if donneurs:
+            k, note, _ = max(donneurs, key=lambda d: d[1])
+            for c in chaine:
+                pose.setdefault(c, (k, note, "tronçon de la ligne"))
+    for cle, l in lignes.items():
+        nom_l = str(l["ligne"].get("nom", cle))
+        if cle not in pose:
+            bilan["sans_fiche"].append(nom_l)
+            bilan["sans_fiche_cles"].append(cle)
+            if " ; fiche" in str(l["ligne"].get("source", "")):
+                # (posée par une version antérieure du rapprochement, écartée aujourd'hui : ses valeurs restent dans le
+                # fichier — à vérifier, ou relevé à refaire depuis la carte)
+                bilan.setdefault("fiche_ecartee", []).append(cle)
+            continue
+        k, note, mode = pose[cle]
+        f = toutes[k]
+        partage = mode in ("ligne entière", "tronçon de la ligne")
+        appliquer(l["chemin"], l["ligne"], f, partage, bilan)
+        bilan["posees"].append([nom_l, f["nom"], round(note, 2)] + ([mode] if mode != "nom" else []))
+        if not partage and l["longueur"] > 0 and "longueur" in f and abs(f["longueur"] - l["longueur"]) / l["longueur"] > 0.2:
+            bilan["douteuses"].append([nom_l, f["nom"], l["longueur"], f["longueur"]])
     print(json.dumps(bilan, ensure_ascii=False, indent=1))
     return bilan
+
+
+def appliquer(chemin: Path, ligne: dict, f: dict, partage: bool, bilan: dict):
+    """Écrit les valeurs de la fiche `f` dans la remontée. `partage` : fiche d'une ligne à tronçons posée sur l'un
+    d'eux — seulement ce qui vaut pour toute la ligne (ni pylônes ni sens)."""
+    nom_l = str(ligne.get("nom", chemin.stem))
+    estime = [e for e in ligne.get("estime", [])]
+    ligne.pop("fiche", None)
+
+    def sur(champ, valeur, marque=None):
+        ligne[champ] = valeur
+        if marque in estime:
+            estime.remove(marque)
+
+    if "vitesse" in f:
+        sur("vitesse", f["vitesse"], "vitesse")
+    if "debit" in f:
+        sur("debit", f["debit"])
+    if "annee" in f:
+        sur("annee", int(f["annee"]))
+    if "constructeur" in f:
+        sur("constructeur", f["constructeur"])
+    if "cable_mm" in f:
+        sur("diametre_cable", f["cable_mm"], "diametre_cable")
+    if "sens" in f and not partage:
+        sur("sens_droite", f["sens"] == "droite")
+    if "places" in f and f.get("famille") != "teleski" and ligne.get("famille") not in ("telepherique", "funiculaire"):
+        sur("places", int(f["places"]), "places")
+    # espacement : celui de la fiche, sinon déduit du débit et de la vitesse (sièges et cabines en boucle)
+    if ligne.get("famille") not in ("telepherique", "funiculaire", "tapis"):
+        if "espacement" in f and 4.0 <= f["espacement"] <= 400.0:
+            sur("espacement", f["espacement"], "espacement")
+        elif "espacement_s" in f and 4.0 <= f["espacement_s"] * float(ligne.get("vitesse", 0.0)) <= 400.0:
+            sur("espacement", round(f["espacement_s"] * float(ligne["vitesse"]), 1), "espacement")
+        elif "debit" in f and "vitesse" in f:
+            sur("espacement", min(max(round(f["vitesse"] * 3600.0 * float(ligne.get("places", 1) or 1) / f["debit"], 1), 6.0), 400.0), "espacement")
+    # pylônes : balanciers de la fiche sur les positions relevées si le compte y est, sinon posés par la règle
+    detail = f.get("pylones_detail", [])
+    releves = ligne.get("pylones", [])
+    positions_estimees = "position des pylônes" in estime
+    nombre_fiche = len(detail) or int(f.get("pylones", 0))
+    mode = "relevés"
+    if partage:
+        mode = "relevés (fiche de la ligne entière : pylônes non repris)"
+    elif detail and len(detail) == len(releves) and not positions_estimees:
+        mode = "relevés, balanciers de la fiche"
+    elif nombre_fiche and (positions_estimees or len(releves) < 0.7 * nombre_fiche) and ligne.get("profil"):
+        # (relevé absent ou très incomplet : moins de 7 pylônes sur 10 de la fiche)
+        natures = [nature_de(b) for b in detail] if detail else ["S"] * nombre_fiche
+        ds = placer_pylones(ligne["profil"], natures)
+        releves = [{"d": d, "montee": [[8, "S"]], "descente": [[6, "S"]]} for d in ds]
+        mode = "posés par la règle (%d, d'après la fiche)" % len(ds)
+        if "position des pylônes" not in estime:
+            estime.append("position des pylônes")
+    elif nombre_fiche and len(releves) < nombre_fiche <= len(releves) + 3 and ligne.get("profil") \
+            and not str(ligne.get("famille", "")).startswith(("telepherique", "teleski")):
+        # quelques pylônes oubliés par la carte (retour d'utilisateur du 11/12/2026 : le dernier pylône de Rosaël,
+        # 21 à la fiche et 20 sur la carte, était un géant qui remettait le câble à plat bien avant la gare)
+        ds = completer_pylones(ligne["profil"], [q["d"] for q in releves], min(nombre_fiche - len(releves), 2))
+        anciens = {round(float(q["d"]), 2) for q in releves}
+        ajoutes = [d for d in ds if round(d, 2) not in anciens]
+        releves = sorted(releves + [{"d": d, "montee": [[8, "S"]], "descente": [[6, "S"]]} for d in ajoutes],
+                         key=lambda q: float(q["d"]))
+        ligne["pylones_ajoutes"] = ajoutes
+        mode = "relevés (%d) + %d posés là où la ligne en manque (fiche : %d)" % (len(anciens), len(ajoutes), nombre_fiche)
+    elif nombre_fiche and len(releves) != nombre_fiche:
+        mode = "relevés (%d) ≠ fiche (%d) : relevés gardés" % (len(releves), nombre_fiche)
+    if detail and len(detail) == len(releves) and not partage:
+        for py, b in zip(releves, detail):
+            py["montee"] = [[n or 8, t] for n, t in b["montee"]]
+            py["descente"] = [[n or 6, t] for n, t in b["descente"]]
+        if "balanciers" in estime:
+            estime.remove("balanciers")
+    ligne["pylones"] = releves
+    ligne["estime"] = estime
+    ligne["source"] = str(ligne.get("source", "")).split(" ; fiche")[0] + (
+        " ; fiche de la ligne (tronçons)" if partage else " ; fiche de la remontée")
+    chemin.write_text(json.dumps(ligne, ensure_ascii=False, indent=1), encoding="utf-8")
+    bilan["pylones"].append([nom_l, mode])
 
 
 def main() -> int:

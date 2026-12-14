@@ -140,3 +140,105 @@ def test_pylone_manquant_seulement_ou_la_ligne_en_manque():
     assert ajoutes and all(840.0 <= d <= 960.0 for d in ajoutes)
     tous = [0.0] + ds + [1000.0]
     assert min(abs(d - e) for d in ajoutes for e in tous if e != d) >= 40.0
+
+
+def test_noms_numeros_places_et_jumeaux_des_fiches():
+    # le code n'est pas toujours la première parenthèse (téléphériques « (bicâble) »)
+    assert F.nom_propre("Téléphérique (bicâble) à va-et-vient 125 places  (TPH125) Hohtälli") == "Hohtälli"
+    assert F.nom_propre("Télésiège débrayable 6 places  (TSD6) du Lac Blanc (ex Stade)") == "Lac Blanc (ex Stade)"
+    assert F.nom_propre("Téléphérique (bicâble) 3S (3S) Prodains Express") == "Prodains Express"
+    # numéros et pluriels : ni « 3 » ni « II » ne rapprochent deux remontées
+    assert F.mots("Jardin Alpin 3") == {"jardin", "alpin"} and F.mots("Plattières 3") == {"plattiere"}
+    assert F.mots("Pyramides 1") == F.mots("de la Pyramide I-II") == {"pyramide"}
+    assert F.ressemblance({"cieloalto"}, F.mots("Cielo Alto")) == 1.0
+    assert F.ressemblance(F.mots("Findelbahn Breitenboden"), F.mots("Findeln Breitboden")) == 1.0
+    assert F.ressemblance(F.mots("Chamois"), F.mots("Chamonix")) == 0.0
+    assert F.numeros("Plateau Rosa 1") == {1} and F.numeros("Arare I & II") == {1, 2}
+    assert F.places_du_code("Télécabine débrayable 8/10 places  (TCD8/10) des Bruyères") == [8, 10]
+    assert F.places_du_code("Téléphérique (bicâble) pulsé 3x4 places  (TPHP 3x4) Panoramic") == [4, 3, 12]
+    assert F.places_du_code("Téléphérique (bicâble) 3S (3S) Prodains Express") == []
+    assert F.jumeaux("d'Arare I & II") == 2 and F.jumeaux("Matterhorn Express I-II-III") == 3
+    assert F.jumeaux("des Prés 1 & 2") == 2 and F.jumeaux("Saint Martin 1") == 1 and F.jumeaux("du Lac Blanc") == 1
+
+
+def _ligne(cle, nom, famille, bas, haut, longueur, places=1, estime=()):
+    profil = [[d, (haut - bas) * d / longueur] for d in (0.0, longueur / 2, longueur)]
+    return {"cle": cle, "nom": nom, "famille": famille, "altitude_aval": bas, "profil": profil, "places": places,
+            "vitesse": 3.0, "annee": 0, "constructeur": "", "pylones": [], "source": "carte", "estime": list(estime)}
+
+
+def _fiche(titre, domaine, bas=None, haut=None, longueur=None, annee=1990, constructeur="Atelier"):
+    f = F.fiche({"titre": titre, "ariane": ["Région", domaine, "x"], "champs": {}})
+    for cle, v in (("alt_aval", bas), ("alt_amont", haut), ("longueur", longueur), ("annee", annee)):
+        if v is not None:
+            f[cle] = float(v)
+    f["constructeur"] = constructeur
+    return f
+
+
+def test_rapprochement_global_par_les_gares(tmp_path, capsys):
+    fiches = {
+        "s:1": _fiche("Téléski à perches débrayables (TKD) de la Chapelle", "Essai", 1820, 1874, 337, 1979),
+        "s:2": _fiche("Téléski à perches débrayables (TKD) d'Arare I & II", "Essai", 1939, 2171, 868, 1970),
+        "s:3": _fiche("Télésiège fixe 4 places  (TSF4) du Golf", "Essai", 1412, 1714, 1555, 1998),
+        "s:4": _fiche("Télésiège débrayable 4 places  (TSD4) du Golf", "Essai", 1412, 1714, 1524, 2009),
+        "s:5": _fiche("Téléphérique (bicâble) à va-et-vient 60 places  (TPH60) des Grands Montets", "Essai", 1965, 3278, 2920),
+        "s:6": _fiche("Téléski à enrouleurs (TKE) du Club", "Essai", 2326, 2408, 350, 2016),
+        "s:7": _fiche("Télécabine débrayable 12 places  (TCD12) des Rhodos", "Essai", 1448, 1912, 1543, 1989),
+        "s:8": _fiche("Téléski à perches débrayables (TKD) des Cascades", "Ailleurs", 777, 840, 396, 2001),
+        "s:9": _fiche("Téléski à perches fixes (TKF) du Covagny", "Essai", 1300, 1327, 165, 1983),
+        "s:10": _fiche("Téléski à perches fixes (TKF) des Covagnys", "Essai", 1292, 1325, 150, 1981),
+        "s:11": _fiche("Télécabine débrayable 6 places  (TCD6) des Plattières 3", "Essai", 2400, 2695, 741, 1984),
+        "s:12": _fiche("Téléski à perches débrayables (TKD) des Fontaines", "Ailleurs", 1200, 1230, 240, 1982),
+    }
+    chemin_fiches = tmp_path / "fiches.json"
+    chemin_fiches.write_text(json.dumps(fiches), encoding="utf-8")
+    releve = tmp_path / "essai"
+    releve.mkdir()
+    lignes = [
+        # deux « Chapelle » : la fiche va à celle dont les gares concordent, pas à la première des fichiers
+        _ligne("tk_chapelle", "Chapelle", "teleski", 1818, 1872, 323),
+        _ligne("tk_chapelle_2", "Chapelle", "teleski", 1646, 1660, 140),
+        # fiche de deux téléskis jumeaux : à chacun
+        _ligne("tk_arare_1", "Arare 1", "teleski", 1939, 2171, 860),
+        _ligne("tk_arare_2", "Arare 2", "teleski", 1934, 2158, 790),
+        # l'ancien TSF et l'actuel TSD aux mêmes gares : le genre départage
+        _ligne("tsd4_golf", "Golf", "telesiege_debrayable", 1418, 1717, 1509, 4),
+        # le 3S de 24 places n'est pas l'ancien téléphérique de 60
+        _ligne("3s_grands_montets", "3S des Grands Montets", "trois_s", 1964, 3248, 2615, 24),
+        # sans nom sur la carte : la seule fiche du genre aux mêmes gares et de même longueur
+        _ligne("tk_473347179", "tk_473347179", "teleski", 2326, 2405, 342),
+        # ligne à deux tronçons, fiche de la ligne entière
+        _ligne("tcd12_rhodos_1", "Rhodos 1", "telecabine", 1448, 1700, 700, 12),
+        _ligne("tcd12_rhodos_2", "Rhodos 2", "telecabine", 1700, 1905, 828, 12),
+        # remontée voisine prise dans le relevé : fiche d'un autre domaine, gares et longueur concordantes
+        _ligne("tk_cascades", "Cascades", "teleski", 774, 836, 390),
+        # même nom, autre domaine, autres gares : rien
+        _ligne("tk_fontaines", "Fontaines", "teleski", 807, 835, 243),
+        # deux fiches aussi proches l'une que l'autre : rien plutôt qu'un pari
+        _ligne("tk_petit_covagny", "Petit Covagny", "teleski", 1352, 1378, 156),
+        # un numéro commun ne fait pas un nom commun
+        _ligne("tcd6_jardin_alpin_3", "Jardin Alpin 3", "telecabine", 2400, 2690, 740, 6),
+    ]
+    for l in lignes:
+        (releve / (l["cle"] + ".json")).write_text(json.dumps(l), encoding="utf-8")
+    complement = tmp_path / "complement.json"
+    complement.write_text(json.dumps({"troncons": [["tcd12_rhodos_1", "tcd12_rhodos_2"]]}), encoding="utf-8")
+    bilan = F.poser(str(chemin_fiches), str(releve), ["Essai"], complement=str(complement))
+    pose = {}
+    for cle in [l["cle"] for l in lignes]:
+        lu = json.loads((releve / (cle + ".json")).read_text(encoding="utf-8"))
+        pose[cle] = lu["annee"]
+    assert pose["tk_chapelle"] == 1979 and pose["tk_chapelle_2"] == 0
+    assert pose["tk_arare_1"] == pose["tk_arare_2"] == 1970
+    assert pose["tsd4_golf"] == 2009
+    assert pose["3s_grands_montets"] == 0
+    assert pose["tk_473347179"] == 2016
+    assert pose["tcd12_rhodos_1"] == pose["tcd12_rhodos_2"] == 1989
+    rhodos = json.loads((releve / "tcd12_rhodos_2.json").read_text(encoding="utf-8"))
+    assert rhodos["pylones"] == [] and "fiche de la ligne" in rhodos["source"]      # pylônes de la ligne entière non repris
+    assert pose["tk_cascades"] == 2001 and pose["tk_fontaines"] == 0
+    assert pose["tk_petit_covagny"] == 0 and bilan["ambigues"][0][0] == "Petit Covagny"
+    assert pose["tcd6_jardin_alpin_3"] == 0
+    assert set(bilan["sans_fiche_cles"]) == {"tk_chapelle_2", "3s_grands_montets", "tk_fontaines", "tk_petit_covagny",
+                                             "tcd6_jardin_alpin_3"}
