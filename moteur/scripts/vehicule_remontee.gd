@@ -1078,6 +1078,11 @@ func _places_passagers() -> Array:
 		return out
 	if has_method("places_debout"):
 		return call("places_debout")
+	if famille == "cabine_tph" and nacelle_service:
+		var yn: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
+		for iz in range(3):
+			out.append([Transform3D(Basis.IDENTITY, Vector3(0.0, yn, -0.55 + 0.55 * iz)), false])
+		return out
 	if famille == "cabine_tph":
 		var yt: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
 		var ronde2: bool = est_ronde(teinte)
@@ -1247,6 +1252,8 @@ func poser_passagers(n: int, graine: int) -> void:
 ## Siège : place `i` ; cabine : banquette arrière, face à l'amont.
 ## `avant` : banquette avant d'une cabine, face à l'arrière (+Z).
 func place_assise(i: int = -1, avant: bool = false) -> Vector3:
+	if famille == "cabine_tph" and nacelle_service:
+		return Vector3(0.0, -H_SUSP_TPH - 0.08 - 2.70 + 0.12, (clampf(float(i if i >= 0 else 1), 0.0, 2.0) - 1.0) * 0.55)
 	if famille == "cabine_tph":
 		# debout, au milieu de la cabine (on tient la barre)
 		var yp2: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
@@ -1309,6 +1316,16 @@ func place_cabine(x: float) -> int:
 func formes_collision(cote_ext: float) -> Array:
 	var f: Array = []
 	if famille.begins_with("perche"):
+		return f
+	if famille == "cabine_tph" and nacelle_service:
+		# nacelle : plancher, toit, parois pleines jusqu'à la lisse ; portillon du côté du quai
+		var yn: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
+		f.append([Vector3(L_NACELLE_X, 0.10, L_NACELLE_Z), Vector3(0, yn - 0.05, 0), false])
+		f.append([Vector3(L_NACELLE_X, 0.08, L_NACELLE_Z), Vector3(0, yn + H_NACELLE, 0), false])
+		for sz in [-1.0, 1.0]:
+			f.append([Vector3(L_NACELLE_X, 1.10, 0.06), Vector3(0, yn + 0.55, sz * L_NACELLE_Z * 0.5), false])
+		f.append([Vector3(0.06, 1.10, L_NACELLE_Z), Vector3(cote_ext * L_NACELLE_X * 0.5, yn + 0.55, 0), false])
+		f.append([Vector3(0.06, 1.10, L_NACELLE_Z), Vector3(-cote_ext * L_NACELLE_X * 0.5, yn + 0.55, 0), true])
 		return f
 	if famille == "cabine_tph":
 		var yt: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
@@ -2513,6 +2530,68 @@ func _galet_plein_tph(pere: Node3D, c: Vector3, r: float) -> void:
 	_galets_roul.append(gn)
 
 
+## Nacelle de service : cage à claire-voie de 1,6 × 2,0 m, toit plat, portillon latéral ; petit chariot de deux paires
+## de galets par porteur, longue suspente en barre unique (le plancher reste au niveau du quai des grandes cabines :
+## les gares de la ligne sont celles d'un téléphérique). Dimensions ESTIMÉES : aucune cote publique trouvée.
+const L_NACELLE_X: float = 1.6
+const L_NACELLE_Z: float = 2.0
+const H_NACELLE: float = 2.05
+
+
+func _nacelle_service_tph() -> void:
+	pivot = Vector3.ZERO
+	var ch: Node3D = Node3D.new()
+	ch.name = "Pince"
+	add_child(ch)
+	var gris: String = "galva_pylone"
+	var rg: float = 0.12
+	var xr: float = 0.0 if porteur_unique else E_PORTEURS_TPH * 0.5
+	for sx in ([0.0] if porteur_unique else [-1.0, 1.0]):
+		for kz in [-1.0, 1.0]:
+			var pg: Node3D = _paire_tph(ch, sx * xr, kz * 0.45, 0.17)
+			for sj in [-1.0, 1.0]:
+				_galet_tph(pg, Vector3(0, rg + PyloneRemontee.R_CABLE, sj * 0.17), rg)
+			for sf in [-1.0, 1.0]:
+				RemonteeKit.boite_en(pg, Vector3(0.02, 0.12, 0.50), Vector3(sf * 0.075, rg + PyloneRemontee.R_CABLE, 0), gris)
+	# traverse du chariot au-dessus des câbles, et suspente : une barre, de la traverse au milieu du toit
+	var y_tr: float = rg * 2.0 + PyloneRemontee.R_CABLE + 0.10
+	RemonteeKit.boite_en(ch, Vector3(xr * 2.0 + 0.30, 0.10, 1.20), Vector3(0, y_tr, 0), gris)
+	var yn: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
+	var y_toit: float = yn + H_NACELLE
+	var c: float = cote_tph
+	var x_b: float = c * (xr + 0.30)
+	RemonteeKit.boite_en(ch, Vector3(0.16, 0.10, 0.30), Vector3(x_b * 0.5, y_tr, 0), gris)
+	RemonteeKit.barre(self, Vector3(x_b, y_tr, 0), Vector3(x_b, y_toit + 0.6, 0), 0.06, "peinture_anthracite", 10)
+	RemonteeKit.barre(self, Vector3(x_b, y_toit + 0.6, 0), Vector3(0, y_toit + 0.05, -0.7), 0.04, "peinture_anthracite", 8)
+	RemonteeKit.barre(self, Vector3(x_b, y_toit + 0.6, 0), Vector3(0, y_toit + 0.05, 0.7), 0.04, "peinture_anthracite", 8)
+	# cage : cadre, toit, tôle basse, claire-voie en barreaux, portillon côté quai (les deux côtés : va-et-vient)
+	var cab: Node3D = Node3D.new()
+	cab.name = "Caisse"
+	add_child(cab)
+	var lx: float = L_NACELLE_X
+	var lz: float = L_NACELLE_Z
+	RemonteeKit.boite_en(cab, Vector3(lx, 0.10, lz), Vector3(0, yn - 0.05, 0), "galva")
+	RemonteeKit.boite_en(cab, Vector3(lx + 0.10, 0.06, lz + 0.10), Vector3(0, y_toit, 0), "cabine_rouge")
+	for sx2 in [-1.0, 1.0]:
+		for sz2 in [-1.0, 1.0]:
+			RemonteeKit.barre(cab, Vector3(sx2 * lx * 0.5, yn, sz2 * lz * 0.5), Vector3(sx2 * lx * 0.5, y_toit, sz2 * lz * 0.5), 0.035, "galva", 6)
+	# bas de caisse plein (tôle) et lisse à 1,1 m ; barreaux entre les deux sur les bouts
+	for sz3 in [-1.0, 1.0]:
+		RemonteeKit.boite_en(cab, Vector3(lx, 0.45, 0.02), Vector3(0, yn + 0.225, sz3 * lz * 0.5), "cabine_rouge")
+		RemonteeKit.barre(cab, Vector3(-lx * 0.5, yn + 1.10, sz3 * lz * 0.5), Vector3(lx * 0.5, yn + 1.10, sz3 * lz * 0.5), 0.025, "galva", 6)
+		for k in range(1, 8):
+			var xk: float = -lx * 0.5 + lx * k / 8.0
+			RemonteeKit.barre(cab, Vector3(xk, yn + 0.45, sz3 * lz * 0.5), Vector3(xk, yn + 1.10, sz3 * lz * 0.5), 0.010, "galva", 4)
+	for sx3 in [-1.0, 1.0]:
+		RemonteeKit.barre(cab, Vector3(sx3 * lx * 0.5, yn + 1.10, -lz * 0.5), Vector3(sx3 * lx * 0.5, yn + 1.10, lz * 0.5), 0.025, "galva", 6)
+		# portillon (bas plein + lisse), qui coulisse comme les portes des cabines
+		var v: Node3D = Node3D.new()
+		cab.add_child(v)
+		RemonteeKit.boite_en(v, Vector3(0.02, 0.45, lz), Vector3(sx3 * lx * 0.5, yn + 0.225, 0), "cabine_rouge")
+		RemonteeKit.barre(v, Vector3(sx3 * lx * 0.5, yn + 0.80, -lz * 0.5), Vector3(sx3 * lx * 0.5, yn + 0.80, lz * 0.5), 0.015, "galva", 4)
+		_portes.append([v, Vector3.ZERO, Vector3(sx3 * 0.06, 0, 0.9)])
+
+
 ## Pose des balanciers (repère du chariot) ; vide = chariot droit.
 func articuler_paires_tph(poses: Array) -> void:
 	if poses.size() != _paires_tph.size():
@@ -2522,6 +2601,9 @@ func articuler_paires_tph(poses: Array) -> void:
 
 
 func _cabine_tph() -> void:
+	if nacelle_service:
+		_nacelle_service_tph()
+		return
 	pivot = Vector3(0, 0.0, 0)
 	var ch: Node3D = Node3D.new()
 	ch.name = "Pince"
@@ -2956,6 +3038,10 @@ var _caisse_tph: Node3D = null
 var style_chariot: String = ""
 ## Chariot sur un seul porteur (Telepherique.porteur_unique) : les deux rangées de galets n'en font qu'une, dans l'axe.
 var porteur_unique: bool = false
+## Téléphérique de service (ligne de trois ou quatre places, Telepherique.places_cabine) : petite nacelle technique
+## au lieu d'une grande cabine (retour d'utilisateur du 14/12/2026, ligne de service sous le 1er tronçon de
+## l'Aiguille du Midi : « c'est un petit téléphérique avec une nacelle technique, pas un énorme truc »).
+var nacelle_service: bool = false
 
 
 ## Tourne la caisse (pas le chariot ni la suspente) de `angle` radians autour de la verticale.

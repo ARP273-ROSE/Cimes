@@ -1,7 +1,7 @@
 ## Vue d'un modèle seul (rame, édifice), sans la scène du jeu : pour le mettre au point d'après photos, en quelques
 ## secondes par image même sans carte graphique.
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
-##       --modele=rame|edifice|voie|cabine|cabine_pulse [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
+##       --modele=rame|edifice|voie|cabine|cabine_pulse [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--nacelle] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
 ##       [--s=ABSCISSE|rame]   (voie : la ligne N de l'annexe, vue autour de cette abscisse ; --vise est relatif à ce point)
 ##       [--passagers]   (cabine_pulse, telecabine : toutes les places occupées, et contrôle que chaque occupant — passager
 ##                        dessiné, ou joueur assis à chaque place — reste dans la caisse ; code de sortie 1 sinon)
@@ -104,6 +104,7 @@ func _initialize() -> void:
 		v.teinte = teinte
 		v.inscription_tph = false
 		v.porteur_unique = "--porteur-unique" in OS.get_cmdline_user_args()
+		v.nacelle_service = "--nacelle" in OS.get_cmdline_user_args()
 		v.style_chariot = "rouge" if "--chariot-rouge" in OS.get_cmdline_user_args() else ""
 		racine.add_child(v)
 		v.tourner_caisse.call_deferred(deg_to_rad(tour))

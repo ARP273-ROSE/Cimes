@@ -490,6 +490,7 @@ func _construire_corps() -> void:
 		v.teinte = String(DonneesStation.table("TEINTES_CABINES").get(String(name), ""))
 		v.inscription_tph = not _modele_gares().is_empty()
 		v.porteur_unique = porteur_unique()
+		v.nacelle_service = places_cabine() <= 6
 		v.style_chariot = String(reglage("chariot", ""))
 		v.cote_tph = signf(_x_brin(k == 0))           # fût de la suspente vers l'extérieur de la ligne
 		_enfant(v)
