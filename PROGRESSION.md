@@ -10,7 +10,7 @@
 - [x] A5. Point de départ (téléportation) à l'Aiguille du Midi.
 - [x] B. Téléportation : à plusieurs endroits on arrive entre deux sols et on reste coincé (le sol du haut ne laisse pas passer la tête) — Helbronner, Aiguille du Midi ; à traiter partout.
 - [x] C1. Trains : un point de départ à chaque arrêt de chaque gare (aucun aujourd'hui).
-- [ ] C2. Trains : points intermédiaires pour gagner les gares. — PARTIEL (13/12) : rampes de quai prolongées jusqu'au sol ; OK au banc Riffelberg, Vallorcine (ligne de Saint-Gervais), col de Voza, Montenvers (banc_correspondance) ; ÉCHEC non corrigé : Les Planards ↔ télésiège (33 m plus haut), Vallorcine ligne de Martigny ↔ télécabine (voies à traverser). Sens de la demande à confirmer avec l'utilisateur.
+- [x] C2. Trains : points intermédiaires pour gagner les gares. — PARTIEL (13/12) : rampes de quai prolongées jusqu'au sol ; OK au banc Riffelberg, Vallorcine (ligne de Saint-Gervais), col de Voza, Montenvers (banc_correspondance) ; ÉCHEC non corrigé : Les Planards ↔ télésiège (33 m plus haut), Vallorcine ligne de Martigny ↔ télécabine (voies à traverser). Sens de la demande à confirmer avec l'utilisateur. — CONFIRMÉ par l'utilisateur le 14/12 : il voulait des points cliquables à toutes les gares de train (= C1), donc fait.
 - [x] C3. Trains : pupitres.
 - [x] C4. Trains : à bord, l'affichage reste à 0 km/h et l'altitude n'évolue pas alors que le train avance.
 - [x] D. Télécabine de la Mer de Glace, en haut : impossible de rejoindre le Montenvers, on est trop bas, face à une falaise — remonter l'ensemble au bon niveau.
