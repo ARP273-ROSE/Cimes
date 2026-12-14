@@ -17,6 +17,12 @@ from PyQt6.QtCore import Qt
 from . import __version__, coeur, emblemes, packs, stations_en_ligne
 from .i18n import LANGUES, definir_langue, langue, tr
 
+import os as _os
+import sys as _sys
+
+# Mode « développement » (paquets non signés) : ni dans un lanceur empaqueté, ni sans CIMES_DEV=1.
+_DEV_PERMIS = not getattr(_sys, "frozen", False) and _os.environ.get("CIMES_DEV") == "1"
+
 RACINE = Path(__file__).resolve().parent.parent
 
 
@@ -247,10 +253,13 @@ class Fenetre(QtWidgets.QMainWindow):
         except Exception:
             self.act_autoreport.setEnabled(False)
         self.act_autoreport.toggled.connect(self._basculer_rapports)
-        self.act_dev = aide.addAction(tr("menu.developpement"))
-        self.act_dev.setCheckable(True)
-        self.act_dev.setChecked(self.developpement)
-        self.act_dev.toggled.connect(self._basculer_developpement)
+        # paquets non signés : jamais dans le lanceur publié, seulement depuis les sources avec CIMES_DEV=1
+        # (audit du 14/12/2026, I8)
+        if _DEV_PERMIS:
+            self.act_dev = aide.addAction(tr("menu.developpement"))
+            self.act_dev.setCheckable(True)
+            self.act_dev.setChecked(self.developpement)
+            self.act_dev.toggled.connect(self._basculer_developpement)
         aide.addSeparator()
         aide.addAction(tr("menu.a_propos"), self._a_propos)
 
@@ -266,7 +275,7 @@ class Fenetre(QtWidgets.QMainWindow):
     # ------------------------------------------------------------------ réglages
     @property
     def developpement(self) -> bool:
-        return self.reglages.value("developpement", "false") == "true"
+        return _DEV_PERMIS and self.reglages.value("developpement", "false") == "true"
 
     def _basculer_developpement(self, coche: bool):
         self.reglages.setValue("developpement", "true" if coche else "false")

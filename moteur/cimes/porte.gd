@@ -50,6 +50,8 @@ func _ouvrir() -> String:
 		elif mot == "--dev":
 			developpement = true
 	var exporte: bool = OS.has_feature("template")
+	# (jeu exporté : --dev est ignoré — seule une station signée ouvre un jeu publié ; audit du 14/12/2026, I8)
+	developpement = developpement and not exporte
 	# Page web : pas de liaison native dans le navigateur. La station y arrive « cuite » dans la page par
 	# cimes/cuire_web.gd, qui l'a ouverte et authentifiée avec la liaison au moment de fabriquer la page ; ici on
 	# recontrôle l'empreinte de chaque fichier. Hors du web, ce chemin ne sert qu'aux essais (--station-cuite=),
