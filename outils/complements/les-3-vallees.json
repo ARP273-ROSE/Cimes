@@ -145,7 +145,7 @@
   },
   "3s_funitel_3_vallees": {
    "famille": "funitel",
-   "hauteurs_pylones": [null, 14.0],
+   "hauteurs_pylones": [6.0, 14.0],
    "source_hauteurs": "pylône de crête, portique bas à quatre jambes : environ 14 m d'après deux photos de l'utilisateur (14/12/2026), ESTIMÉ"
   },
   "3s_grand_fond": {
@@ -182,7 +182,7 @@
   "tk_bellecote": {"axe_pylones": [[45.4125983, 6.635554], [45.4118428, 6.6358674], [45.4110995, 6.6360553], [45.4101204, 6.6358652], [45.4094083, 6.6357269], [45.4086963, 6.6355887], [45.4078131, 6.6353448], [45.4071167, 6.6350431], [45.4063397, 6.6346377], [45.4056754, 6.6340022], [45.4050111, 6.6333667], [45.4041809, 6.6325717]]},
   "tk_etoiles": {"axe_pylones": [[45.4102221, 6.6333986], [45.4092671, 6.6326746], [45.4080281, 6.631921]]}
  },
- "gares_decalees": {"avances_aval": {"tsd6_plan_de_l_eau": 23.0, "tcd10_bruyeres_1": 20.0, "tcd10_pointe_de_la_masse": 12.0, "tsd4_doron": 14.0, "tcd8_cairn": 30.0, "tcd8_caron": 30.0, "tph150_cime_caron": 16.0, "tcd8_vizelle": 3.0}, "reculs_amont": {"3s_thorens": 12.0, "tcd8_caron": 15.0, "tcd8_saulire_express_2": 11.0, "tcd8_verdons": 3.0, "tsd6_marmottes": 4.0}},
+ "gares_decalees": {"avances_aval": {"tsd6_plan_de_l_eau": 23.0, "tcd10_bruyeres_1": 20.0, "tcd10_pointe_de_la_masse": 12.0, "tsd4_doron": 14.0, "tcd8_cairn": 30.0, "tcd8_caron": 30.0, "tph150_cime_caron": 16.0, "tcd8_vizelle": 3.0}, "reculs_amont": {"3s_funitel_3_vallees": 35.0, "3s_thorens": 12.0, "tcd8_caron": 15.0, "tcd8_saulire_express_2": 11.0, "tcd8_verdons": 3.0, "tsd6_marmottes": 4.0}},
  "gares_accrochees": [["3s_thorens", "amont"]],
  "croisements": {
   "pylones": [["tsf4_tortollet", 6, 0, 11.5],

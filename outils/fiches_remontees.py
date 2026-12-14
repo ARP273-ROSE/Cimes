@@ -16,6 +16,7 @@ import argparse
 import difflib
 import html
 import json
+import math
 import re
 import sys
 import unicodedata
@@ -695,8 +696,34 @@ def poser(fiches_json, releve, domaines, complement=None):
         bilan["posees"].append([nom_l, f["nom"], round(note, 2)] + ([mode] if mode != "nom" else []))
         if not partage and l["longueur"] > 0 and "longueur" in f and abs(f["longueur"] - l["longueur"]) / l["longueur"] > 0.2:
             bilan["douteuses"].append([nom_l, f["nom"], l["longueur"], f["longueur"]])
+    lieux_voisins(lignes, bilan)
     print(json.dumps(bilan, ensure_ascii=False, indent=1))
     return bilan
+
+
+def lieu_fiche(f: dict) -> str:
+    d = [str(x) for x in f.get("domaine", []) if str(x).strip()]
+    if len(d) < 2:
+        return ""
+    lieu = re.sub(r"\s*\(.*?\)", "", d[-1].split(" - ")[0]).strip()
+    return lieu if len(lieu) <= 24 else ""
+
+
+def lieux_voisins(lignes: dict, bilan: dict, rayon_m: float = 1500.0):
+    """Remontée sans lieu : celui de la remontée la plus proche (gare aval à moins de `rayon_m`), marqué « voisine »."""
+    connus = [(l["ligne"]["aval"], l["ligne"]["quartier"]) for l in lignes.values()
+              if l["ligne"].get("quartier") and l["ligne"].get("aval")]
+    for cle, l in lignes.items():
+        lg = l["ligne"]
+        if (lg.get("quartier") and lg.get("quartier_source") != "voisine") or not lg.get("aval") or not connus:
+            continue
+        a = lg["aval"]
+        m_lon = 111320.0 * math.cos(math.radians(a[0]))
+        dist, lieu = min((math.hypot((b[0] - a[0]) * 111320.0, (b[1] - a[1]) * m_lon), q) for b, q in connus)
+        if dist <= rayon_m and lg.get("quartier") != lieu:
+            lg["quartier"], lg["quartier_source"] = lieu, "voisine"
+            l["chemin"].write_text(json.dumps(lg, ensure_ascii=False, indent=1), encoding="utf-8")
+            bilan.setdefault("lieux_voisins", []).append([cle, lieu, round(dist)])
 
 
 def appliquer(chemin: Path, ligne: dict, f: dict, partage: bool, bilan: dict):
@@ -705,6 +732,11 @@ def appliquer(chemin: Path, ligne: dict, f: dict, partage: bool, bilan: dict):
     nom_l = str(ligne.get("nom", chemin.stem))
     estime = [e for e in ligne.get("estime", [])]
     ligne.pop("fiche", None)
+    # lieu (inscrit sur les cabines, portique d'entrée) : le dernier niveau du domaine de la fiche, sans le site
+    # (« Chamonix-Mont-Blanc - Brévent-Flégère » → « Chamonix-Mont-Blanc »)
+    lieu = lieu_fiche(f)
+    if lieu and (not ligne.get("quartier") or ligne.get("quartier_source") in ("fiche", "voisine")):
+        ligne["quartier"], ligne["quartier_source"] = lieu, "fiche"
 
     def sur(champ, valeur, marque=None):
         ligne[champ] = valeur

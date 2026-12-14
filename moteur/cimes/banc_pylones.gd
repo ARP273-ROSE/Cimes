@@ -1,6 +1,6 @@
 ## Banc des pylônes : pour chaque ligne demandée, construite dans le jeu, le nombre de pylônes des données et celui des
 ## pylônes posés (nœuds « P1 », « P2 »… de la ligne). Les deux doivent être égaux : le jeu n'en invente pas.
-##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_pylones.gd -- --mode=normal --station=X.cimes --lignes=clé,clé
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_pylones.gd -- --mode=normal --station=X.cimes --lignes=clé,clé [--positions]
 extends SceneTree
 
 var _main: Node = null
@@ -78,6 +78,20 @@ func _tick() -> void:
 	var bon: bool = poses <= donnees
 	print("%s %s : %d pylône(s) dans les données (reconstitués compris), %d posé(s) ; classe %s" % [
 		"[OK]  " if bon else "[ECHEC]", _lg.name, donnees, poses, _lg.get_class() if _lg.get_script() == null else String(_lg.get_script().get_global_name())])
+	# (--positions : chaque pylône posé, position dans le monde et hauteur, pour les captures)
+	if "--positions" in OS.get_cmdline_user_args():
+		if "--profil" in OS.get_cmdline_user_args() and _lg.has_method("y_cable"):
+			var L: float = float(_lg.call("longueur_h"))
+			var txt: String = ""
+			for k in range(0, 23):
+				var d: float = L * k / 22.0
+				txt += " %d:%.0f/%.0f" % [int(d), float(_lg.call("terrain", d)), float(_lg.call("y_cable", d))]
+			print("  %s profil (d:terrain/câble) %s" % [_lg.name, txt])
+			print("  %s données des pylônes %s" % [_lg.name, str(_lg.get("pylones")).left(900)])
+		for c in _lg.find_children("P*", "Node3D", false, false):
+			var pn: Node3D = c as Node3D
+			print("  %s %s : (%.1f, %.1f, %.1f) hauteur %.1f m" % [_lg.name, pn.name, pn.global_position.x, pn.global_position.y,
+				pn.global_position.z, float(pn.get("hauteur")) if pn.get("hauteur") != null else -1.0])
 	_ok = _ok and bon
 	_lg = null
 	_suivante()

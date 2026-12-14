@@ -70,6 +70,9 @@ var miroir: bool = false
 ## télécabines et du 3S — photo d'une cabine de l'Olympique, retour d'utilisateur,
 ## 25/10/2026). Posée par la ligne.
 var livree: String = ""
+## Lieu inscrit sur les cabines hors Tignes et Val d'Isère (secteur de la ligne, LigneRemontee.quartier : « Val Thorens »,
+## « Méribel »…) ; vide : rien d'écrit. Le nom seul, en lettres, jamais un logo.
+var lieu: String = ""
 var pince_a108: bool = false            # pince A-108 (Tommeuses, Bollin, Fresse)
 var teinte: String = ""                # caisse propre à la ligne : "gris", "noire" (sinon, celle de la famille)
 var _skis_ranges: Array = []
@@ -211,7 +214,7 @@ static func _ranger_modele(cle: String, md: Array) -> void:
 
 
 func _type() -> String:
-	return "%s|%s|%s|%s|%s|%s|%s" % [famille, str(miroir), livree, teinte, str(pince_a108), style_tph, str(cote_tph)] \
+	return "%s|%s|%s|%s|%s|%s|%s|%s" % [famille, str(miroir), livree, teinte, str(pince_a108), style_tph, str(cote_tph), lieu] \
 		+ ("|pulse" if sans_tige else "")
 
 
@@ -841,11 +844,25 @@ static func logo_elements(fam: String, livree_: String, fx: float) -> Array:
 				el.append(["nom", Vector3(sz * (w * 0.5 - ln * 0.5), y, sz * (b + 0.006)), rz, inc_z, ln, ln * 0.2])
 			else:
 				el.append(["nom", Vector3(0, y, sz * (b + 0.006)), rz, inc_z, minf(utile_z * 0.6, ln), ln * 0.2])
+	elif livree_ == "lieu":
+		# nom du lieu seul (retour d'essai du 14/12/2026 : « les bonnes inscriptions sur les cabines en fonction du
+		# lieu ») : sur la face sans portes et sur les deux bouts, sous les vitres
+		var ln2: float = clampf(utile_x * 0.75, 0.5, 1.6)
+		el.append(["nom", Vector3(fx * (a + 0.006), y, 0), rot_x, inc_x, ln2, ln2 * 0.16])
+		for sz in [1.0, -1.0]:
+			var rz2: float = 0.0 if sz > 0.0 else PI
+			var lz: float = clampf(utile_z * 0.7, 0.4, 1.4)
+			el.append(["nom", Vector3(0, y, sz * (b + 0.006)), rz2, inc_z, lz, lz * 0.16])
 	return el
 
 
 func _logo_station(cab: Node3D, face_portes: float) -> void:
 	if livree != "Val d'Isère" and livree != "Tignes":
+		if lieu.is_empty():
+			return
+		var encre_l: Color = Color(0.93, 0.93, 0.93) if teinte == "noire" or famille == "cabine_diamond" else Color(0.08, 0.10, 0.16)
+		for e in logo_elements(famille, "lieu", -face_portes):
+			_numero(cab, lieu, e[1], e[2], 64, _px_pour(lieu, e[4]), encre_l, e[3])
 		return
 	var nom: String = "TIGNES" if livree == "Tignes" else "Val d'Isère"
 	# encre : rouge à Tignes ; à Val d'Isère, claire sur les caisses noires (photos de Solaise et de la Daille)

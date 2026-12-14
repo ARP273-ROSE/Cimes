@@ -545,8 +545,6 @@ func _phases_funitel() -> Array:
 	var yc: float = hauteur_cable()
 	var yb: float = yc + H_TRAVERSE_FUNITEL
 	var xb: float = voie * 0.5 + ecart_funitel * 0.5 + X_SUSPENTE_FUNITEL + 0.45
-	var r1: float = 0.45
-	var r0: float = r1 + 0.05 + yb * 0.004
 	var base: Basis = Basis(Vector3.RIGHT, inclinaison)
 	var haut: Vector3 = Vector3(0, h, 0)
 	_xf_tete = Transform3D(base, haut - base * haut)
@@ -562,19 +560,21 @@ func _phases_funitel() -> Array:
 			for sx in [-1.0, 1.0]:
 				RemonteeKit.boite_en(self, Vector3(1.2, 0.5, 1.2), Vector3(sx * xb, 0.0, 0), "beton")
 				RemonteeKit.boite_en(self, Vector3(0.45, yb, 0.45), Vector3(sx * xb, yb * 0.5, 0), "galva_pylone")
-		else:
-			_n = self
-			_massif(r0)
+		elif yb <= H_PORTIQUE_FUNITEL:
 			_n = mat
-			_fut(r0, r1, yb - 0.35)
+			_portique_bas_funitel(xb, yb)
+			_n = self
+		else:
+			_n = mat
+			_tour_funitel(yb)
 			_n = self)
 	phases.append(func() -> void:
 		_n = mat if style != "gare" else self
-		# traverse en caisson, renforts du fût aux deux bras
-		RemonteeKit.boite_en(_n, Vector3(2.0 * xb + 0.5, 0.70, 0.75), Vector3(0, yb, 0), "galva_pylone")
-		if style != "gare":
-			for sx in [-1.0, 1.0]:
-				RemonteeKit.poutre(_n, Vector3(sx * r1 * 0.7, yb - 3.2, 0), Vector3(sx * xb * 0.55, yb - 0.35, 0), 0.40, 0.14, "galva_pylone", Vector3.UP)
+		if style == "gare":
+			# traverse en caisson
+			RemonteeKit.boite_en(_n, Vector3(2.0 * xb + 0.5, 0.70, 0.75), Vector3(0, yb, 0), "galva_pylone")
+		else:
+			_traverse_treillis_funitel(xb, yb)
 		# passerelle et garde-corps sur la traverse
 		for sz in [-1.0, 1.0]:
 			_passerelle(Vector3(0, yb + 0.37, sz * 0.75), Vector3(2.0 * xb, 0.0, 0.70))
@@ -593,6 +593,98 @@ func _phases_funitel() -> Array:
 				_ext_train = 0.0
 				_structure_funitel(c, x_voie, yb))
 	return phases
+
+
+## Pylônes de ligne des funitels (photos de l'utilisateur, Val Thorens, 14/12/2026) : bas, un portique à quatre jambes
+## tubulaires (deux cadres, jambes extérieures droites, jambes intérieures en V depuis le milieu) ; haut, une tour à
+## quatre membrures tubulaires entretoisées en croix. En tête, une large poutre en treillis à passerelle. Cotes ESTIMÉES.
+const H_PORTIQUE_FUNITEL: float = 18.0       # (m) traverse plus basse : portique ; au-dessus : tour
+const R_JAMBE_FUNITEL: float = 0.28
+
+
+func _portique_bas_funitel(xb: float, yb: float) -> void:
+	var y0: float = _y_pied
+	var yt: float = yb - 0.55                 # dessous de la membrure basse de la traverse
+	var xo: float = xb - 0.35
+	var xi: float = minf(xb * 0.42, voie * 0.5 - 1.6)     # (jambes en V hors du gabarit des cabines)
+	for sz in [-1.0, 1.0]:
+		var z: float = sz * 1.25
+		for sx in [-1.0, 1.0]:
+			# jambe extérieure, à peine inclinée vers le dedans ; jambe intérieure en V depuis le milieu
+			RemonteeKit.boite_en(_n, Vector3(1.3, 0.6, 1.3), Vector3(sx * (xo + 0.25), y0 + 0.05, z), "beton")
+			RemonteeKit.barre(_n, Vector3(sx * (xo + 0.25), y0 + 0.3, z), Vector3(sx * xo, yt, z), R_JAMBE_FUNITEL, "galva_pylone", 12)
+			RemonteeKit.boite_en(_n, Vector3(1.1, 0.6, 1.1), Vector3(sx * 1.0, y0 + 0.05, z), "beton")
+			RemonteeKit.barre(_n, Vector3(sx * 1.0, y0 + 0.3, z), Vector3(sx * xi, yt, z), R_JAMBE_FUNITEL * 0.9, "galva_pylone", 12)
+		# entretoise à mi-hauteur, d'une jambe extérieure à l'autre
+		var ym: float = lerpf(y0, yt, 0.55)
+		RemonteeKit.barre(_n, Vector3(-xo - 0.1, ym, z), Vector3(xo + 0.1, ym, z), 0.11, "galva_pylone", 8)
+	# liaisons entre les deux cadres, en tête et à mi-hauteur
+	for sx in [-1.0, 1.0]:
+		for x in [sx * xo, sx * xi]:
+			RemonteeKit.barre(_n, Vector3(x, yt - 0.3, -1.25), Vector3(x, yt - 0.3, 1.25), 0.10, "galva_pylone", 8)
+	_echelle_funitel(y0, yt, xi + 0.6)
+
+
+func _tour_funitel(yb: float) -> void:
+	var y0: float = _y_pied
+	var yt: float = yb - 0.55
+	var h: float = yt - y0
+	var a0: float = 1.1 + h * 0.035           # demi-largeur au pied (en travers)
+	var a1: float = 0.75                      # en tête
+	var b0: float = 0.9 + h * 0.025           # demi-profondeur au pied (le long de la ligne)
+	var b1: float = 0.65
+	var coin := func(sx: float, sz: float, t: float) -> Vector3:
+		return Vector3(sx * lerpf(a0, a1, t), lerpf(y0 + 0.3, yt, t), sz * lerpf(b0, b1, t))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			RemonteeKit.boite_en(_n, Vector3(1.2, 0.6, 1.2), Vector3(sx * a0, y0 + 0.05, sz * b0), "beton")
+			RemonteeKit.barre(_n, coin.call(sx, sz, 0.0), coin.call(sx, sz, 1.0), R_JAMBE_FUNITEL, "galva_pylone", 12)
+	# panneaux : ceinture horizontale et croix de Saint-André sur les quatre faces
+	var n: int = maxi(2, int(round(h / 4.5)))
+	for i in range(n + 1):
+		var t: float = float(i) / n
+		for f in [[1.0, 1.0, -1.0, 1.0], [1.0, -1.0, -1.0, -1.0], [1.0, 1.0, 1.0, -1.0], [-1.0, 1.0, -1.0, -1.0]]:
+			var pa: Vector3 = coin.call(f[0], f[1], t)
+			var pb: Vector3 = coin.call(f[2], f[3], t)
+			if i > 0:
+				RemonteeKit.barre(_n, pa, pb, 0.09, "galva_pylone", 8)
+			if i < n:
+				var t2: float = float(i + 1) / n
+				RemonteeKit.barre(_n, pa, coin.call(f[2], f[3], t2), 0.07, "galva_pylone", 6)
+				RemonteeKit.barre(_n, pb, coin.call(f[0], f[1], t2), 0.07, "galva_pylone", 6)
+	_echelle_funitel(y0, yt, 0.0)
+
+
+## Échelle de service, au milieu du pylône, côté +z (de la base à la traverse).
+func _echelle_funitel(y0: float, yt: float, x: float) -> void:
+	for sx in [-0.22, 0.22]:
+		RemonteeKit.boite_en(_n, Vector3(0.05, yt - y0, 0.05), Vector3(x + sx, (y0 + yt) * 0.5, 1.45), "galva_pylone")
+	var k: int = int((yt - y0) / 0.3)
+	for i in range(1, k):
+		RemonteeKit.boite_en(_n, Vector3(0.44, 0.03, 0.03), Vector3(x, y0 + i * 0.3, 1.45), "galva_pylone")
+
+
+## Traverse haute en treillis : deux poutres (z = ±0,55), membrures haute et basse, montants et diagonales.
+func _traverse_treillis_funitel(xb: float, yb: float) -> void:
+	var L: float = 2.0 * xb + 0.5
+	var yh: float = yb + 0.25
+	var ybas: float = yb - 0.55
+	var n: int = maxi(4, int(round(L / 1.6)))
+	for sz in [-1.0, 1.0]:
+		var z: float = sz * 0.55
+		RemonteeKit.boite_en(_n, Vector3(L, 0.22, 0.22), Vector3(0, yh, z), "galva_pylone")
+		RemonteeKit.boite_en(_n, Vector3(L, 0.24, 0.24), Vector3(0, ybas, z), "galva_pylone")
+		for i in range(n + 1):
+			var x: float = -L * 0.5 + L * float(i) / n
+			RemonteeKit.boite_en(_n, Vector3(0.10, yh - ybas, 0.10), Vector3(x, (yh + ybas) * 0.5, z), "galva_pylone")
+			if i < n:
+				var x2: float = -L * 0.5 + L * float(i + 1) / n
+				var montant: bool = (i < n / 2)
+				RemonteeKit.barre(_n, Vector3(x if montant else x2, ybas, z), Vector3(x2 if montant else x, yh, z), 0.05, "galva_pylone", 6)
+	# entretoises entre les deux poutres
+	for i in range(0, n + 1, 2):
+		var x: float = -L * 0.5 + L * float(i) / n
+		RemonteeKit.boite_en(_n, Vector3(0.10, 0.10, 1.10), Vector3(x, ybas, 0), "galva_pylone")
 
 
 ## Suspente d'un train de funitel : montant de la traverse haute jusque sous le train (côté extérieur du câble), bras

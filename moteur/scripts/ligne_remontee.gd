@@ -5405,6 +5405,7 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	v.ecart_funitel = E_FUNITEL if funitel() else 0.0
 	v.miroir = not sens_droite
 	v.livree = station
+	v.lieu = quartier if quartier != station else ""
 	v.teinte = DonneesStation.table("TEINTES_CABINES").get(String(name), "")
 	v.sans_tige = pulsee()
 	v.pince_a108 = String(name) in DonneesStation.table("LIGNES_A108")
