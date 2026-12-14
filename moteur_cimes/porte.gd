@@ -265,7 +265,7 @@ static func _modele(famille: String, places: int) -> String:
 		"telesiege_debrayable":
 			return "siege_doppelmayr_e98_8" if places >= 8 else ("siege_doppelmayr_e98_6" if places >= 5 else "siege_doppelmayr_e98_4")
 		"telesiege_fixe":
-			return "siege_fixe_3" if places <= 3 else "siege_fixe_4"
+			return "siege_fixe_2" if places <= 2 else ("siege_fixe_3" if places <= 3 else "siege_fixe_4")
 		"telecabine":
 			return "cabine_omega4"
 		"trois_s":

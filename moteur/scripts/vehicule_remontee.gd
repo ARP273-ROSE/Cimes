@@ -139,6 +139,7 @@ const DESCRIPTIONS: Dictionary = {
 	"siege_leitner_4": ["Leitner, 4 places", 4, "leitner"],
 	"siege_fixe_4": ["4 places à pince fixe", 4, "fixe"],
 	"siege_fixe_3": ["3 places à pince fixe", 3, "fixe"],
+	"siege_fixe_2": ["Biplace à pince fixe (arceau de rénovation)", 2, "fixe"],
 	"cabine_omega4": ["CWA Omega IV, 8-10 places (pince Doppelmayr)", 10, "doppelmayr"],
 	"cabine_diamond": ["Sigma Diamond EVO, 10 places (pince Poma)", 10, "poma"],
 	"cabine_symphony": ["Sigma Symphony, 10 places (pince Poma)", 10, "poma"],
@@ -1769,7 +1770,7 @@ func _couleurs_assise() -> Array:
 			return ["assise_bleue"]
 		"siege_doppelmayr_e98_6":
 			return ["assise_noire", "assise_bleue"]
-		"siege_fixe_4", "siege_fixe_3":
+		"siege_fixe_4", "siege_fixe_3", "siege_fixe_2":
 			return ["assise_bleue"]          # dossiers blancs (Almes)
 		_:
 			return ["assise_noire"]
