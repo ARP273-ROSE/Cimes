@@ -1,7 +1,7 @@
 ## Vue d'un modèle seul (rame, édifice), sans la scène du jeu : pour le mettre au point d'après photos, en quelques
 ## secondes par image même sans carte graphique.
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
-##       --modele=rame|edifice|voie|cabine|cabine_pulse [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--nacelle] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
+##       --modele=rame|edifice|voie|cabine|cabine_pulse|funitel [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--nacelle] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
 ##       [--s=ABSCISSE|rame]   (voie : la ligne N de l'annexe, vue autour de cette abscisse ; --vise est relatif à ce point)
 ##       [--passagers]   (cabine_pulse, telecabine : toutes les places occupées, et contrôle que chaque occupant — passager
 ##                        dessiné, ou joueur assis à chaque place — reste dans la caisse ; code de sortie 1 sinon)
@@ -108,6 +108,18 @@ func _initialize() -> void:
 		v.style_chariot = "rouge" if "--chariot-rouge" in OS.get_cmdline_user_args() else ""
 		racine.add_child(v)
 		v.tourner_caisse.call_deferred(deg_to_rad(tour))
+	elif modele == "funitel":
+		# cabine de funitel : cadre à quatre pinces débrayables sur deux câbles écartés de E_FUNITEL
+		sol.position.y = -6.0
+		var vf: VehiculeRemontee = VehiculeRemontee.new()
+		vf.famille = "cabine_3s"
+		vf.ecart_funitel = LigneRemontee.E_FUNITEL
+		vf.teinte = teinte
+		racine.add_child(vf)
+		_veh = vf
+		_attente = 60
+		for sx in [-0.5, 0.5]:
+			RemonteeKit.barre(racine, Vector3(sx * LigneRemontee.E_FUNITEL, 0, -12), Vector3(sx * LigneRemontee.E_FUNITEL, 0, 12), 0.026, "acier_noir", 8)
 	elif modele == "cabine_pulse" or modele == "telecabine":
 		# cabine d'une télécabine pulsée bicâble (Panoramic) : chariot sur le porteur, pince sur le tracteur ;
 		# telecabine : la même famille sur une ligne ordinaire (pince débrayable, tige de guidage)

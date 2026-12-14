@@ -23,6 +23,8 @@ extends Node3D
 
 var _machoire: Node3D
 var _ressorts: Array = []
+## (funitel : les mâchoires mobiles des quatre pinces ; ailleurs, _machoire seule)
+var _machoires: Array = []
 var _galets_roul: Array = []      # galets du chariot du 3S (axe local X)
 var _demi_chariots: Array = []    # 3S : demi-chariots avant et arrière (balanciers et galets), articulés en gare
 var _chariot_articule: bool = false
@@ -177,7 +179,7 @@ static var _modeles: Dictionary = {}      # type|numéro → [Node3D hors arbre,
 ## bâtie d'une même livrée tournait, pas le second tronçon)
 const REFS: Array = ["_machoire", "_gc", "_bulle", "_susp", "_pince", "_corde", "_perche_tige", "_bras", "_assiette",
 	"_ressort_tkd", "_bas_tkd", "_attache_tkd", "_caisse_tph"]
-const LISTES: Array = ["_ressorts", "_galets_roul", "_skis_ranges", "_coulisses", "_demi_chariots", "_paires_tph"]
+const LISTES: Array = ["_ressorts", "_galets_roul", "_skis_ranges", "_coulisses", "_demi_chariots", "_paires_tph", "_machoires"]
 const VALEURS: Array = ["ecart_tkd", "places", "cabine", "pivot", "masse", "longueur_pendule", "_gc_releve", "_ressort_l0", "_etat_anim"]
 
 
@@ -344,6 +346,7 @@ func _fabriquer_pince() -> void:
 	_galets_roul.clear()
 	_demi_chariots.clear()
 	_paires_tph.clear()
+	_machoires.clear()
 	_portes.clear()
 	_skis_ranges.clear()
 	_etat_anim = PackedFloat32Array([-1.0, -1.0, -1.0, -1.0])
@@ -410,7 +413,7 @@ func _a_garder() -> Array:
 	for n in [_machoire, _gc, _bulle, _corde, _perche_tige]:
 		if n != null:
 			garder.append(n)
-	for r in _ressorts:
+	for r in _ressorts + _machoires:
 		garder.append(r)
 	for g in _galets_roul:
 		garder.append(g)
@@ -460,7 +463,7 @@ func _fusion_pieces() -> void:
 	# pièces de détail, invisibles de loin (audit de fluidité, 26/10/2026 : 36 000
 	# objets à dessiner au pied des pistes, 7 sur 10 par siège sont ces pièces) ;
 	# les portes et la bulle restent : sans elles, la cabine serait trouée
-	for n in [_machoire, _gc] + _ressorts + _galets_roul + _skis_ranges:
+	for n in [_machoire, _gc] + _machoires + _ressorts + _galets_roul + _skis_ranges:
 		if n != null:
 			(n as Node).set_meta("detail", true)
 
@@ -522,6 +525,12 @@ func _pince_debrayable() -> void:
 	var p: Node3D = Node3D.new()
 	p.name = "Pince"
 	add_child(p)
+	_machoire = _pince_debrayable_dans(p)
+
+
+## Une pince débrayable (câble à l'origine, le long de z ; corps du côté +x) bâtie dans `p` ; rend sa mâchoire mobile.
+## Sert seule (télésièges, télécabines) et quatre fois sur le cadre du funitel.
+func _pince_debrayable_dans(p: Node3D) -> Node3D:
 	var corps_m: String = "acier_noir" if constructeur() == "poma" else "alu_pince"
 	var rc: String = "bleu_ressort" if pince_a108 else _couleur_ressorts()
 	if rc == "rouge_ressort" and constructeur() != "bartholet":
@@ -540,20 +549,20 @@ func _pince_debrayable() -> void:
 	# qui remonte entre les deux ressorts jusqu'au galet de came
 	var h: Vector3 = Vector3(A108_ARTICULATION.x, A108_ARTICULATION.y, 0)
 	RemonteeKit.cylindre(p, 0.018, 0.018, 0.26, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), h), "acier_noir", 10)
-	_machoire = Node3D.new()
-	_machoire.name = "MachoireMobile"
-	_machoire.position = h
-	p.add_child(_machoire)
-	_mors(_machoire, 1.0, -h, corps_m)
-	RemonteeKit.poutre(_machoire, Vector3(-0.06, 0.0, 0), Vector3(0.0, 0.0, 0), 0.04, 0.03, corps_m, Vector3.BACK)
+	var mach: Node3D = Node3D.new()
+	mach.name = "MachoireMobile"
+	mach.position = h
+	p.add_child(mach)
+	_mors(mach, 1.0, -h, corps_m)
+	RemonteeKit.poutre(mach, Vector3(-0.06, 0.0, 0), Vector3(0.0, 0.0, 0), 0.04, 0.03, corps_m, Vector3.BACK)
 	var dir: Vector3 = Vector3(0.68, 0.73, 0).normalized()
 	var haut_bras: Vector3 = dir * 0.40
-	RemonteeKit.poutre(_machoire, Vector3.ZERO, haut_bras, 0.04, 0.035, "galva_pylone", Vector3.BACK)
+	RemonteeKit.poutre(mach, Vector3.ZERO, haut_bras, 0.04, 0.035, "galva_pylone", Vector3.BACK)
 	# coupelle haute et galet de came Ø 160, sur la pièce articulée
-	RemonteeKit.poutre(_machoire, haut_bras - Vector3(0, 0, 0.17), haut_bras + Vector3(0, 0, 0.17), 0.06, 0.02, corps_m, Vector3.UP)
+	RemonteeKit.poutre(mach, haut_bras - Vector3(0, 0, 0.17), haut_bras + Vector3(0, 0, 0.17), 0.06, 0.02, corps_m, Vector3.UP)
 	# au sommet, la roue cylindrique sur laquelle appuie le rail d'ouverture du lanceur ;
 	# elle roule le long du câble (retour d'utilisateur, 02/11/2026)
-	RemonteeKit.cylindre(_machoire, A108_R_ROUE, A108_R_ROUE, 0.11, Transform3D(travers, A108_ROUE), "polyurethane", 18)
+	RemonteeKit.cylindre(mach, A108_R_ROUE, A108_R_ROUE, 0.11, Transform3D(travers, A108_ROUE), "polyurethane", 18)
 	# deux ressorts bleus côte à côte, assis sur le dos du corps, parallèles au bras
 	var pied: Vector3 = Vector3(0.175, 0.085, 0)
 	RemonteeKit.poutre(p, pied - Vector3(0, 0, 0.17), pied + Vector3(0, 0, 0.17), 0.09, 0.02, corps_m, Vector3.UP)
@@ -577,6 +586,7 @@ func _pince_debrayable() -> void:
 	RemonteeKit.boite_en(p, Vector3(0.10, 0.025, 0.72), Vector3(A108_X_PATIN, A108_Y_PATIN - 0.0125, 0), "noir_mat")
 	for sz in [-1.0, 1.0]:
 		RemonteeKit.poutre(p, Vector3(A108_X_PATIN, A108_Y_PATIN - 0.03, sz * 0.36), Vector3(A108_X_PATIN, 0.06, sz * 0.52), 0.07, 0.015, "noir_mat", Vector3.UP)
+	return mach
 
 
 ## Mors de la pince (retour d'essai du 03/12/2026 : « la pince est ronde pour matcher pile avec le diamètre du câble, et
@@ -883,6 +893,8 @@ func ouvrir_pince(t: float) -> void:
 	_etat_anim[0] = t
 	if _machoire != null:
 		_machoire.rotation.z = -0.45 * clampf(t, 0.0, 1.0)
+	for m in _machoires:
+		(m as Node3D).rotation.z = -0.45 * clampf(t, 0.0, 1.0)
 	for r in _ressorts:
 		(r as Node3D).scale = Vector3(1, 1.0 - 0.22 * clampf(t, 0.0, 1.0), 1)
 
@@ -2135,15 +2147,24 @@ func _funitel_cadre() -> void:
 	var e: float = ecart_funitel * 0.5
 	var zc: float = 1.15
 	var gris: String = "peinture_anthracite"
+	# (retour d'essai du 14/12/2026 : « mets 4 pinces par véhicule comme celles qu'on a déjà ») : chaque coin porte
+	# la pince débrayable des télécabines (mors rond, ressorts, galet de came, galets de rail, patin), corps tourné
+	# vers le dedans du cadre ; sa chape (A108_PIVOT) descend sur le longeron. Les quatre sont écartées de 2·zc le
+	# long du câble : rien ne se touche.
+	var xc: float = e - A108_PIVOT.x
 	for sx in [-1.0, 1.0]:
-		# longeron sous chaque câble, en dedans, et ses deux pinces
-		RemonteeKit.boite_en(ch, Vector3(0.14, 0.18, 2.0 * zc + 0.5), Vector3(sx * (e - 0.16), -0.34, 0), gris)
+		# longeron sous chaque câble, en dedans, au droit des chapes
+		RemonteeKit.boite_en(ch, Vector3(0.14, 0.18, 2.0 * zc + 0.5), Vector3(sx * xc, -0.34, 0), gris)
 		for sz in [-1.0, 1.0]:
-			# mâchoires serrées sur le câble, bras jusqu'au longeron
-			RemonteeKit.boite_en(ch, Vector3(0.10, 0.16, 0.42), Vector3(sx * e, -0.02, sz * zc), "acier_noir")
-			RemonteeKit.boite_en(ch, Vector3(0.12, 0.30, 0.20), Vector3(sx * (e - 0.08), -0.20, sz * zc), "acier_noir")
-			# galets de roulement en gare (sur les rails), en dehors des mâchoires
-			RemonteeKit.galet(ch, Vector3(sx * (e - 0.30), -0.18, sz * (zc + 0.28)), 0.10, 0.05)
+			var g: Node3D = Node3D.new()
+			g.name = "PinceFunitel"
+			g.position = Vector3(sx * e, 0, sz * zc)
+			if sx > 0.0:
+				g.basis = Basis(Vector3.UP, PI)
+			ch.add_child(g)
+			_machoires.append(_pince_debrayable_dans(g))
+			# jambe de la chape au longeron
+			RemonteeKit.boite_en(ch, Vector3(0.10, 0.30, 0.12), Vector3(sx * xc, A108_PIVOT.y - 0.17, sz * zc), gris)
 	# traverses du cadre
 	for sz in [-zc, 0.0, zc]:
 		RemonteeKit.boite_en(ch, Vector3(2.0 * e - 0.2, 0.16, 0.16), Vector3(0, -0.34, sz), gris)
