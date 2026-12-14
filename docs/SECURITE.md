@@ -49,6 +49,7 @@
 | 08/12/2026 | Pack haute définition : un fichier `.pnhd` posé dans le dossier sans figurer au bordereau signé (des arbres ajoutés à un pack authentique, par exemple) était lu par le moteur sans aucun contrôle | le pack entier est refusé si un `.pnhd` du dossier n'est pas au bordereau (test Rust) |
 | 08/12/2026 | Relais : les envois vers un joueur qui ne lit plus s'empilaient en mémoire jusqu'à la coupure par le ping (40 s) | 64 envois en attente au plus par joueur, puis coupure (test) |
 | 08/12/2026 | Outils de relevé : une adresse rendue par un service (page suivante, dalle) était suivie telle quelle, `file://` compris ; réponse des trains sans borne de taille | https exigé partout, page suivante tenue chez le même service, réponse bornée à 256 Mo |
+| 14/12/2026 | Revue complète (`AUDIT_2026-12-14.md`) : chaîne statique écrite par tous les fils de construction dans la fusion des maillages ; export de la page web qui prenait un refus de station pour une réussite ; actions et Godot de la fabrication sans empreinte ; réponses de serveurs lues sans borne (météo, collecte, outil du pack) | verrou ; filtre sur la seule ligne de réussite ; actions épinglées et empreintes SHA-512 de Godot contrôlées ; bornes — chacun avec son test. Restent ouverts : rapports de la page web envoyés sans accord, mode développement des exécutables publiés, gabarit `release.yml` |
 
 ## Ce que le moteur 3D reçoit de la station (05/12/2026)
 
@@ -109,8 +110,9 @@ Reste ouvert, par ordre d'importance :
   lire par ce moyen un fichier venu du réseau.
 - **Relais derrière un mandataire** (`RESEAU_PROXY=1`) : l'adresse du client est lue dans un en-tête. Le mandataire
   doit écraser `CF-Connecting-IP` et `X-Forwarded-For` venus du client, sinon la limite par adresse se contourne.
-- **Flux de fabrication** : actions épinglées par étiquette (`@v4`), pas par empreinte ; Godot téléchargé sans
-  contrôle d'empreinte. Risque de chaîne d'approvisionnement, courant, à durcir avant une vraie publication.
+- **Flux de fabrication** (14/12 : fait pour `binaires.yml` et `controle.yml` — actions par empreinte, Godot contrôlé
+  contre `outils/godot_empreintes.sha512`, test `test_flux_fabrication.py`) : reste `release.yml`, gabarit du kit, où
+  les actions sont encore suivies par étiquette et où l'étape de signature installe un paquet sans empreinte.
 - **`trains.json`** (fait le 08/12) : lue par `trains_donnees.gd` contre des bornes strictes — 4 Mo, 16 lignes,
   20 000 points par ligne, coordonnées et altitudes bornées, clés dans un alphabet fermé ; une ligne mal formée est
   écartée (test `test_trains_moteur.py`).
