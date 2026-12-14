@@ -1,5 +1,17 @@
 # Journal de Cimes
 
+## 0.2.18 — Chamonix à Courmayeur à pied et en cabine, chariot de l'Aiguille du Midi (14/12/2026)
+
+- **Aiguille du Midi, sommet** : une galerie dans le rocher mène de la passerelle au départ du Panoramic.
+- **Pointe Helbronner** : la gare du Panoramic est ouverte ; on y va à pied depuis la Skyway.
+- **Chamonix** : gare de départ du téléphérique du Plan de l'Aiguille dessinée (halle à pignon, grande baie).
+- **Chariot de l'Aiguille du Midi** : galets pleins à bandage orange qui ne se touchent plus ; le bras de la cabine
+  s'articule sur le côté du chariot.
+- **Téléphérique de service** : petite nacelle au lieu d'une grande cabine.
+- **Trains** : le passager garde sa place dans la voiture ; quai de la gare du Montenvers hors de la voie.
+- **Sécurité** : fabrication contrôlée par empreintes, réponses réseau bornées, un risque de plantage au chargement
+  corrigé ; la page web n'envoie plus de rapports ; le lanceur publié n'ouvre plus de paquets non signés.
+
 ## 0.2.17 — Aiguille du Midi, trains, gares séparées (14/12/2026)
 
 - **Aiguille du Midi** : le câble tracteur de retour reste visible tout le trajet ; au sommet, les portes ne clignotent
