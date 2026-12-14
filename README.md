@@ -38,3 +38,5 @@ python -m pytest tests
 
 Code sous licence MIT. Données des stations : © les contributeurs d'OpenStreetMap (ODbL 1.0) ;
 IGN — RGE ALTI (Licence Ouverte Etalab 2.0). Police Source Sans 3 (SIL OFL 1.1).
+Sifflements de marmotte (`moteur/sounds/marmotte_sifflement_*.wav`) : extraits de « Alpine marmot call », TanguyLoïs,
+Wikimedia Commons, CC BY-SA 4.0 (découpés, filtrés, normalisés ; mêmes conditions).

@@ -35,6 +35,10 @@ var _t_pique: float = 0.0
 var _vus: Dictionary = {}                # id de groupe → true (pique déjà dite)
 var _n_ids: int = 0
 var _t: float = 0.0
+## Sifflement d'alarme de la marmotte (enregistrement réel, Savoie ; crédits dans le README), joué à la colonie quand
+## elle se dresse à votre approche.
+var _siffle: AudioStreamPlayer3D = null
+const SONS_SIFFLE: Array = ["res://sounds/marmotte_sifflement_1.wav", "res://sounds/marmotte_sifflement_2.wav"]
 
 
 func preparer(r: ReliefBuilder) -> void:
@@ -341,7 +345,13 @@ func _marmottes(gr: Dictionary, pc: Vector3, delta: float) -> void:
 	var c: Vector3 = gr["c"]
 	# on approche : la colonie se dresse (sentinelles, sifflement = pique) ; tout près, chacune file à son terrier ;
 	# on s'éloigne : elles ressortent (avant : toute la colonie rentrait à 22 m, on ne les voyait jamais de près)
-	var proche: bool = Vector2(pc.x, pc.z).distance_to(Vector2(c.x, c.z)) < 30.0
+	var d_col: float = Vector2(pc.x, pc.z).distance_to(Vector2(c.x, c.z))
+	var proche: bool = d_col < 30.0
+	if proche and not bool(gr.get("a_siffle", false)):
+		gr["a_siffle"] = true
+		_siffler(c + Vector3(0, 0.5, 0))
+	elif d_col > 70.0:
+		gr["a_siffle"] = false
 	for m in gr["membres"]:
 		var q: Vector2 = m["q"]
 		var tout_pres: bool = Vector2(pc.x, pc.z).distance_to(q) < 9.0
@@ -368,6 +378,24 @@ func _marmottes(gr: Dictionary, pc: Vector3, delta: float) -> void:
 			_poser("marmotte_debout", Transform3D(b, p))
 		else:
 			_poser_marche("marmotte", Transform3D(b, p), m, 0.5, 0.35, delta, 0.0)
+
+
+func _siffler(p: Vector3) -> void:
+	if _siffle == null:
+		_siffle = AudioStreamPlayer3D.new()
+		_siffle.name = "SiffleMarmotte"
+		_siffle.top_level = true
+		_siffle.unit_size = 18.0
+		_siffle.max_distance = 260.0
+		_siffle.volume_db = -2.0
+		add_child(_siffle)
+	var st: AudioStream = load(SONS_SIFFLE[_rng.randi() % SONS_SIFFLE.size()])
+	if st == null:
+		return
+	_siffle.stream = st
+	_siffle.global_position = p
+	_siffle.pitch_scale = _rng.randf_range(0.94, 1.06)
+	_siffle.play()
 
 
 func _chamois(gr: Dictionary, pc: Vector3, delta: float) -> void:
