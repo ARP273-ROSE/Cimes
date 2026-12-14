@@ -3,6 +3,13 @@
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_trains.gd -- --mode=normal --depart=domaine \
 ##       --heure-jeu=2026-02-15T11:00 --station=X.cimes
 ## Sortie : « [OK] / [ECHEC] … » par contrôle, puis « BANC_TRAINS OK » ou « BANC_TRAINS ECHEC ».
+## Tour de ligne (au lieu de la première rame à quai, choisie par l'heure réelle) :
+##   … --ligne=CLÉ --tour      le piéton fait le tour complet de cette ligne dans une rame : chaque tronçon, montée puis
+##   … --toutes-lignes         descente ; ou de toutes les lignes de la station, l'une après l'autre
+##   … --pas=0.0333            seconde d'horaire par image (défaut 1/60 : un joueur à 60 images par seconde)
+## L'horaire est alors mené par le banc, image par image (horloge simulée : avec --fixed-fps le tour va aussi vite que la
+## machine calcule, et le résultat ne dépend plus de l'heure ni de la charge). Une ligne « TRONCON … » par tronçon :
+## mêmes seuils que le contrôle « emporté jusqu'à l'arrêt suivant », plus la dérive du piéton dans la voiture.
 extends SceneTree
 const TrainsDomaine: GDScript = preload("res://cimes/trains_domaine.gd")
 var _main: Node
@@ -28,6 +35,23 @@ var _info_vue: String = ""
 var _pup: int = 0
 var _pup_ms: int = 0
 var _s_arret: float = 0.0
+# tour de ligne (--tour, --toutes-lignes) : horloge de l'horaire menée par le banc
+var _tour: bool = false
+var _pas_sim: float = 1.0 / 60.0
+var _t_sim: float = 0.0
+var _a_faire: Array = []         # lignes dont le tour reste à faire
+var _etape: int = 0              # 0 approche · 1 posé, à quai · 2 en route
+var _n_troncons: int = 0
+var _fautifs: Array = []
+var _loc_depart: Vector3 = Vector3.ZERO
+var _loc_tour: Vector3 = Vector3.ZERO
+var _replace: int = 0            # fois où il a fallu le reposer dans la voiture pendant ce tour
+var _portes_prec: float = 1.0
+var _derive_max: float = 0.0
+var _f_tour: int = 0
+var _boite_decor: BoxShape3D = null
+var _requete_decor: PhysicsShapeQueryParameters3D = null
+var _decor_vu: Dictionary = {}   # « chemin du corps#forme » → [description, abscisse la plus basse, la plus haute]
 
 
 func _initialize() -> void:
@@ -48,7 +72,7 @@ func _fin() -> void:
 
 func _tick() -> void:
 	_f += 1
-	if Time.get_ticks_msec() > 40 * 60 * 1000:
+	if Time.get_ticks_msec() > (600 if _tour else 40) * 60 * 1000:
 		_verif("banc terminé dans le temps", false, "phase %d" % _phase)
 		_fin()
 		return
@@ -66,6 +90,10 @@ func _tick() -> void:
 			return
 		_controler_horaires()
 		_phase = 1
+		_preparer_tour()
+		return
+	if _phase == 10:
+		_tour_de_ligne()
 		return
 	if _phase == 1:
 		# une rame à quai, portes ouvertes : le piéton est posé dans sa première voiture
@@ -148,6 +176,210 @@ func _tick() -> void:
 		if Time.get_ticks_msec() - _debut_ms > 15 * 60 * 1000:
 			_verif("emporté jusqu'à l'arrêt suivant", false, "pas arrivé en 15 minutes, abscisse %.0f" % float(e2["s"]))
 			_fin()
+
+
+# --- tour de ligne ---------------------------------------------------------------------------------------------------
+
+func _preparer_tour() -> void:
+	var cle: String = ""
+	var toutes: bool = false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ligne="):
+			cle = a.trim_prefix("--ligne=")
+		elif a == "--toutes-lignes":
+			toutes = true
+		elif a.begins_with("--pas="):
+			_pas_sim = clampf(float(a.trim_prefix("--pas=")), 0.001, 0.2)
+	if not toutes and not (cle != "" and "--tour" in OS.get_cmdline_user_args()):
+		return
+	_tour = true
+	var cles: PackedStringArray = PackedStringArray()
+	for l in _trains.lignes:
+		cles.append(String(l["cle"]))
+		if toutes or String(l["cle"]) == cle:
+			_a_faire.append(l)
+	_verif("tour de ligne : ligne trouvée", not _a_faire.is_empty(), "« %s » ; lignes de la station : %s" % [cle, ", ".join(cles)])
+	if _a_faire.is_empty():
+		_fin()
+		return
+	_t_sim = Time.get_unix_time_from_system()
+	_phase = 10
+	_etape = -1
+
+
+## Le piéton (hors == 0 : dans la voiture) — même mesure et mêmes cotes que le contrôle « emporté jusqu'à l'arrêt suivant ».
+func _hors(loc: Vector3) -> float:
+	return maxf(absf(loc.x) - 1.35, maxf(maxf(loc.z - 6.7, -9.3 - loc.z), absf(loc.y - float(_rame["ligne"]["plancher"])) - 0.5))
+
+
+func _nom_arret(l: Dictionary, s: float) -> String:
+	var mieux: String = ""
+	var d: float = INF
+	for st in l["stops"]:
+		if absf(float(st["s"]) - s) < d:
+			d = absf(float(st["s"]) - s)
+			mieux = String(st["nom"])
+	return mieux if mieux != "" else "%.0f m" % s
+
+
+func _tour_de_ligne() -> void:
+	var sk: Node3D = _main.skieur
+	if _etape == -1:
+		# ligne suivante : sa première rame, mise au terminus bas, portes ouvertes (6 s après son arrivée)
+		if _a_faire.is_empty():
+			print("TOUR : %d tronçons parcourus, %d fautifs%s ; dérive la plus forte sur un tronçon %.3f m" % [_n_troncons, _fautifs.size(),
+				(" — " + " | ".join(_fautifs)) if not _fautifs.is_empty() else "", _derive_max])
+			_fin()
+			return
+		var l: Dictionary = _a_faire.pop_front()
+		_rame = {}
+		for r in _trains.rames:
+			if r["ligne"] == l:
+				_rame = r
+				break
+		if _rame.is_empty():
+			_verif("%s : une rame" % l["cle"], false, "aucune")
+			return
+		_voiture = _rame["voitures"][0]["noeud"]
+		_t_sim = 2.0 * float(l["T"]) + TrainsDomaine.TERMINUS_S + 6.0 - float(_rame["phase"]) + float(l["retard"])
+		_trains.instant_fige = _t_sim
+		_etape = 0
+		_attente = 0
+		_replace = 0
+		return
+	var l1: Dictionary = _rame["ligne"]
+	var e: Dictionary = _rame["etat"]
+	if _etape == 0:
+		# (une rame loin du joueur n'est ni posée ni solide : on s'en approche d'abord, l'horaire arrêté)
+		_attente += 1
+		if sk.chausse:
+			sk.chausse = false
+		sk.velocity = Vector3.ZERO
+		if e.is_empty() or not bool(_rame.get("vue", false)) or (_rame["voitures"][0]["corps"] as StaticBody3D).collision_layer == 0 \
+				or float(e["portes"]) < 1.0 or _attente < 30:
+			if not e.is_empty():
+				sk.global_position = _trains.point_voie(l1, float(e["s"]), e["evite"]) + Vector3(0.0, 12.0, 0.0)
+				sk.support = null
+				_main.collisions.assurer_autour(sk.global_position)
+			if _attente > 3600:
+				_verif("%s : rame posée au terminus" % l1["cle"], false, "pas en 3600 images")
+				_etape = -1
+			return
+		sk.global_position = _voiture.to_global(Vector3(0.0, float(l1["plancher"]) + 0.05, 0.0))
+		_main.collisions.assurer_autour(sk.global_position)
+		_etape = 1
+		_attente = 0
+		return
+	var loc: Vector3 = _voiture.to_local(sk.global_position)
+	if _etape == 1:
+		# posé : deux secondes pour tenir sur le plancher, l'horaire arrêté
+		_attente += 1
+		if _attente < 120:
+			return
+		_verif("%s : le piéton tient sur le plancher au terminus" % l1["cle"], sk.support == _voiture and absf(loc.y - float(l1["plancher"])) < 0.3,
+			"support=%s, à %s dans la voiture" % [sk.support, loc.snappedf(0.01)])
+		_etape = 2
+		_s_depart = float(e["s"])
+		_loc_depart = loc
+		_loc_tour = loc
+		_portes_prec = 1.0
+		_pire_local = 0.0
+		_sortie = ""
+		_attente = 0
+		_f_tour = 0
+		return
+	# en route : l'horaire avance d'un pas par image
+	_t_sim += _pas_sim
+	_trains.instant_fige = _t_sim
+	_f_tour += 1
+	var portes: float = float(e["portes"])
+	var hors: float = _hors(loc)
+	if _f_tour % 4 == 0:
+		_sonder_decor(float(e["s"]))
+	if portes <= 0.0:
+		if _portes_prec > 0.0:
+			# portes fermées : le tronçon commence
+			_s_depart = float(e["s"])
+			_loc_depart = loc
+			_pire_local = 0.0
+			_sortie = ""
+		if (hors > 0.0 or sk.support != _voiture) and _sortie == "":
+			_sortie = ", sorti à l'abscisse %.0f m : %s, support=%s" % [float(e["s"]), loc.snappedf(0.01), sk.support]
+		_pire_local = maxf(_pire_local, hors)
+	elif portes >= 1.0 and _portes_prec < 1.0 and absf(float(e["s"]) - _s_depart) > 1.0:
+		# portes rouvertes à l'arrêt suivant : le tronçon est jugé
+		_n_troncons += 1
+		var tenu: bool = sk.support == _voiture and _pire_local <= 0.0 and _sortie == ""
+		var sens: String = "montée" if float(e["s"]) > _s_depart else "descente"
+		var nom: String = "%s %s %s → %s (%.0f → %.0f m)" % [l1["cle"], sens, _nom_arret(l1, _s_depart), _nom_arret(l1, float(e["s"])), _s_depart, float(e["s"])]
+		var d: Vector3 = loc - _loc_depart
+		if tenu:
+			_derive_max = maxf(_derive_max, Vector2(d.x, d.z).length())
+		print("TRONCON %s : %s, dérive dans la voiture x %+.3f z %+.3f y %+.3f m (de %s à %s), pire sortie %.2f m%s" % [nom,
+			"tenu" if tenu else "FAUTIF", d.x, d.z, d.y, _loc_depart.snappedf(0.001), loc.snappedf(0.001), _pire_local, _sortie])
+		if not tenu:
+			_fautifs.append(nom)
+			_ok = false
+			# reposé dans la voiture, portes ouvertes : les tronçons suivants sont contrôlés aussi
+			sk.velocity = Vector3.ZERO
+			sk.global_position = _voiture.to_global(Vector3(0.0, float(l1["plancher"]) + 0.05, 0.0))
+			_main.collisions.assurer_autour(sk.global_position)
+			_replace += 1
+		if float(e["s"]) < float(l1["stops"][0]["s"]) + 1.0 and sens == "descente":
+			var dt: Vector3 = loc - _loc_tour
+			print("LIGNE %s : tour fait en %d images (%.0f s d'horaire), %d fois reposé dans la voiture, dérive sur le tour x %+.3f z %+.3f m%s" % [
+				l1["cle"], _f_tour, _f_tour * _pas_sim, _replace, dt.x, dt.z, "" if _replace == 0 else " (depuis le dernier tronçon tenu seulement : reposé)"])
+			_dire_decor(l1)
+			_etape = -1
+	_portes_prec = portes
+	if _f_tour * _pas_sim > float(l1["C"]) + 120.0:
+		_verif("%s : tour terminé" % l1["cle"], false, "pas revenu au terminus bas après un cycle, abscisse %.0f m" % float(e["s"]))
+		_etape = -1
+
+
+## Décor (couche du décor : édifices, gares, ouvrages) dans le gabarit de la voiture du piéton, de 0,05 à 2,3 m au-dessus
+## du plancher : relevé pour information (portes fermées, le décor n'arrête plus le passager) — une voie qui traverse un
+## bâtiment se lit ici, avec la clé de l'édifice et la pièce touchée.
+func _sonder_decor(s: float) -> void:
+	var l: Dictionary = _rame["ligne"]
+	if _boite_decor == null:
+		_boite_decor = BoxShape3D.new()
+		_requete_decor = PhysicsShapeQueryParameters3D.new()
+		_requete_decor.shape = _boite_decor
+		_requete_decor.collision_mask = CollisionsJeu.COUCHE_DECOR
+	_boite_decor.size = Vector3(float(l["desc"]["largeur"]) - 0.2, 2.25, 16.0)
+	_requete_decor.transform = _voiture.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, float(l["plancher"]) + 1.175, -1.3))
+	for h in _voiture.get_world_3d().direct_space_state.intersect_shape(_requete_decor, 16):
+		var co: CollisionObject3D = h["collider"] as CollisionObject3D
+		if co == null:
+			continue
+		var forme: Node = co.shape_owner_get_owner(co.shape_find_owner(int(h["shape"]))) as Node
+		var id: String = "%s#%d" % [co.get_path(), int(h["shape"])]
+		if _decor_vu.has(id):
+			_decor_vu[id][1] = minf(float(_decor_vu[id][1]), s)
+			_decor_vu[id][2] = maxf(float(_decor_vu[id][2]), s)
+			continue
+		var quoi: String = String(co.get_path())
+		var ed: Node = _main.get_node_or_null("Edifices")
+		if ed != null and ed.get("edifices") != null:
+			for x in ed.get("edifices"):
+				if x["noeud"] == co.get_parent():
+					quoi = "édifice « %s »" % x["cle"]
+		if forme is CollisionShape3D:
+			var cs: CollisionShape3D = forme
+			quoi += ", forme n° %d : %s au centre %s (repère du corps)" % [cs.get_index(), cs.shape.get_class(), cs.position.snappedf(0.01)]
+			if cs.shape is BoxShape3D:
+				quoi += ", boîte %s" % (cs.shape as BoxShape3D).size.snappedf(0.01)
+		_decor_vu[id] = [quoi, s, s]
+
+
+func _dire_decor(l: Dictionary) -> void:
+	for id in _decor_vu:
+		var d: Array = _decor_vu[id]
+		print("DECOR %s, abscisses %.0f à %.0f m : %s" % [l["cle"], d[1], d[2], d[0]])
+	if _decor_vu.is_empty():
+		print("DECOR %s : aucun décor dans le gabarit de la voiture" % l["cle"])
+	_decor_vu = {}
 
 
 ## Pupitre du train, par les gestes du joueur : à bord, le bouton PUPITRE est là ; pressé, il ouvre le pupitre de la
