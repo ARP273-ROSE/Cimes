@@ -302,7 +302,9 @@ def gare_bas() -> dict:
     for k in range(8):
         p.boite([x - HALLE["L"] / 2 + 1.0 + k * (HALLE["L"] - 2.0) / 7, 0, z + HALLE["W"] / 2 - 0.6], [0.3, e, 0.3], "acier_sombre")
     p.boite([x, e - 0.6, z + HALLE["W"] / 2 - 0.6], [HALLE["L"], 0.6, 0.3], "acier_sombre", solide=False)
-    p.boite([x, 0, z - 1.0], [HALLE["L"] - 2.0, 0.9, 3.5], "beton")                               # (quai)
+    # (quai : entre le bâtiment voyageurs et la voie — la voie du jeu passe dans l'axe de la halle, à 10,3–10,8 m de l'axe
+    #  du bâtiment ; posé 1 m avant l'axe de la halle, le quai était sur la voie et la rame le traversait sur 31 m)
+    p.boite([x, 0, z - 3.6], [HALLE["L"] - 2.0, 0.9, 3.5], "beton")
     remplace.append(emprise(HALLE["c"], GC["cap"], HALLE["L"], HALLE["W"]))
     # remise des rames (quatre voies) : longs pans de tôle, faîtage décalé (relevé), bandes vitrées en toiture
     x, z = en_local(GC["c"], GC["cap"], *REMISE["c"])
