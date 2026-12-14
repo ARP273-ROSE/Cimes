@@ -31,3 +31,41 @@ def test_module_de_calcul_cherche_sous_verrou():
     corps = _fonctions((SCRIPTS / "mesh_merge.gd").read_text(encoding="utf-8"))["_outils_cpp"]
     pose = corps.index("_outils = ClassDB.instantiate")
     assert corps.index("verrou.lock()") < pose < corps.index("_outils_cherche = true") < corps.index("verrou.unlock()")
+
+
+# Caches statiques remplis pendant la construction des lignes (sur un fil par ligne) : chaque lecture ou écriture sous
+# le verrou de son script (audit du 14/12/2026, I2).
+CACHES = {
+    "ligne_remontee.gd": ("_caches_verrou", ["_periodes", "_trou_vide", "_mats_capot", "_miroirs"]),
+    "vehicule_remontee.gd": ("_caches_verrou", ["_numeros", "_modeles", "_px_textes", "_mats_texte", "_cache_cabines"]),
+    "extrusion_voie.gd": ("_verrou", ["_cpp", "_cpp_cherche"]),
+}
+
+
+def _sous_verrou(corps: str, pos: int, verrou: str) -> bool:
+    avant = corps[:pos]
+    return avant.rfind(verrou + ".lock()") > avant.rfind(verrou + ".unlock()")
+
+
+def test_caches_des_remontees_sous_verrou():
+    for script, (verrou, noms) in CACHES.items():
+        texte = (SCRIPTS / script).read_text(encoding="utf-8")
+        assert f"static var {verrou}: Mutex = Mutex.new()" in texte
+        for fonction, corps in _fonctions(texte).items():
+            for nom in noms:
+                for m in re.finditer(rf"(?<![\w.]){nom}\b", corps):
+                    debut = corps.rfind("\n", 0, m.start()) + 1
+                    if corps[debut:m.start()].lstrip().startswith(("#", "##")) or corps[debut:].startswith("static var"):
+                        continue
+                    assert _sous_verrou(corps, m.start(), verrou), f"{script} : {fonction} touche {nom} sans verrou"
+
+
+def test_verrous_des_caches_sans_attente_ni_verrou_imbrique():
+    """Entre lock() et unlock() : ni await, ni autre verrou (pas d'interblocage possible)."""
+    for script, (verrou, _noms) in CACHES.items():
+        texte = (SCRIPTS / script).read_text(encoding="utf-8")
+        for fonction, corps in _fonctions(texte).items():
+            for m in re.finditer(rf"{verrou}\.lock\(\)", corps):
+                fin = corps.index(f"{verrou}.unlock()", m.end())
+                dessous = corps[m.end():fin]
+                assert "await" not in dessous and ".lock()" not in dessous, f"{script} : {fonction}"
