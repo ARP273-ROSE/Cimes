@@ -109,13 +109,13 @@ func _initialize() -> void:
 		racine.add_child(v)
 		v.tourner_caisse.call_deferred(deg_to_rad(tour))
 	elif modele == "faune":
-		# les animaux côte à côte (marmotte, marmotte dressée, chamois, dahu, chocard)
+		# les animaux côte à côte (marmotte, marmotte dressée, chamois, dahu, bouquetin, chocard)
 		var mat_f := StandardMaterial3D.new()
 		mat_f.vertex_color_use_as_albedo = true
 		mat_f.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat_f.cull_mode = BaseMaterial3D.CULL_DISABLED
 		var x_f: float = -1.6
-		for mf in [Faune._marmotte(false), Faune._marmotte(true), Faune._quadrupede(false), Faune._quadrupede(true),
+		for mf in [Faune._marmotte(false), Faune._marmotte(true), Faune._quadrupede(false), Faune._quadrupede(true), Faune._quadrupede(false, true),
 				Faune._oiseau_corps(0.34, Color(0.05, 0.05, 0.06), Color(0.95, 0.80, 0.10))]:
 			var mi_f := MeshInstance3D.new()
 			mi_f.mesh = mf
