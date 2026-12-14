@@ -175,6 +175,12 @@ func constructeur() -> String:
 const VARIANTES: int = 8
 static var _numeros: Dictionary = {}      # type → numéros des variantes
 static var _modeles: Dictionary = {}      # type|numéro → [Node3D hors arbre, références, valeurs]
+## Caches partagés par tous les véhicules (_numeros, _modeles, _px_textes, _mats_texte, _cache_cabines) : remplis pendant
+## la construction des lignes, qui tourne sur un fil par ligne (LigneRemontee.construction_en_fond) pendant que le fil
+## principal en bâtit d'autres. Deux écritures à la fois dans un dictionnaire le corrompent : lu et écrit sous ce verrou,
+## pour la seule recherche ou insertion (et le tirage des numéros : rien d'autre n'est appelé dessous, aucun autre verrou
+## pris, aucune attente).
+static var _caches_verrou: Mutex = Mutex.new()
 ## (_caisse_tph : sans elle, la caisse ronde d'un véhicule copié d'un modèle ne tournait pas — seule la première ligne
 ## bâtie d'une même livrée tournait, pas le second tronçon)
 const REFS: Array = ["_machoire", "_gc", "_bulle", "_susp", "_pince", "_corde", "_perche_tige", "_bras", "_assiette",
@@ -185,9 +191,23 @@ const VALEURS: Array = ["ecart_tkd", "places", "cabine", "pivot", "masse", "long
 
 ## Modèles libérés en quittant le jeu.
 static func vider_modeles() -> void:
-	for k in _modeles:
-		((_modeles[k] as Array)[0] as Node).free()
+	_caches_verrou.lock()
+	var l: Array = _modeles.values()
 	_modeles.clear()
+	_caches_verrou.unlock()
+	for md in l:
+		((md as Array)[0] as Node).free()
+
+
+## Range le modèle fabriqué ; une autre ligne a rangé le même type entre-temps (fil) : le sien est gardé, celui-ci libéré.
+static func _ranger_modele(cle: String, md: Array) -> void:
+	_caches_verrou.lock()
+	var deja: bool = _modeles.has(cle)
+	if not deja:
+		_modeles[cle] = md
+	_caches_verrou.unlock()
+	if deja:
+		(md[0] as Node).free()
 
 
 func _type() -> String:
@@ -201,7 +221,7 @@ func construire() -> void:
 		return
 	for f in _phases_fabrication():
 		(f as Callable).call()
-	_modeles[cle] = _modele()
+	_ranger_modele(cle, _modele())
 
 
 ## construire() en étapes (pince, corps, fin et fusion), `pause` attendue entre deux : la fabrication d'un modèle
@@ -213,7 +233,7 @@ func construire_par_tranches(pause: Callable) -> void:
 	for f in _phases_fabrication():
 		(f as Callable).call()
 		await pause.call()
-	_modeles[cle] = _modele()
+	_ranger_modele(cle, _modele())
 
 
 ## Vide le véhicule, tire son numéro ; copie le modèle s'il existe (rend ""), sinon rend la clé du modèle à fabriquer.
@@ -233,16 +253,22 @@ func _debut_construction() -> String:
 		numero = 1
 	if numero <= 0:
 		var ty: String = _type()
+		_caches_verrou.lock()
 		if not _numeros.has(ty):
 			var l: Array = []
 			for k in range(VARIANTES):
 				l.append(randi() % {"siege_bartholet_6": 81, "cabine_3s": 24}.get(famille, 120) + 1)
 			_numeros[ty] = l
-		numero = (_numeros[ty] as Array).pick_random()
+		var nums: Array = _numeros[ty]
+		_caches_verrou.unlock()
+		numero = nums.pick_random()
 	# (le numéro n'entre plus dans le modèle : il est posé à part, véhicule par véhicule — poser_numero)
 	var cle: String = "%s|%d" % [_type(), 0]
-	if _modeles.has(cle):
-		_copier(_modeles[cle])
+	_caches_verrou.lock()
+	var md: Array = _modeles.get(cle, [])
+	_caches_verrou.unlock()
+	if not md.is_empty():
+		_copier(md)
 		return ""
 	return cle
 
@@ -758,15 +784,21 @@ static var _px_textes: Dictionary = {}
 
 
 static func _px_pour(texte: String, largeur: float) -> float:
-	if not _px_textes.has(texte):
+	_caches_verrou.lock()
+	var px: Variant = _px_textes.get(texte)
+	_caches_verrou.unlock()
+	if px == null:
 		var tm: TextMesh = TextMesh.new()
 		tm.text = texte
 		tm.font_size = 64
 		tm.pixel_size = 0.01
 		tm.depth = 0.0
 		var l: float = tm.get_aabb().size.x
-		_px_textes[texte] = l / 0.01 if l > 0.001 else 40.0 * texte.length()
-	return largeur / float(_px_textes[texte])
+		px = l / 0.01 if l > 0.001 else 40.0 * texte.length()
+		_caches_verrou.lock()
+		_px_textes[texte] = px
+		_caches_verrou.unlock()
+	return largeur / float(px)
 
 
 ## Emplacement de chaque élément du logo sur la coque : [genre, point, rotation
@@ -861,12 +893,21 @@ static var _mats_texte: Dictionary = {}
 
 static func _mat_texte(c: Color) -> StandardMaterial3D:
 	var k: String = c.to_html()
+	_caches_verrou.lock()
+	var deja: StandardMaterial3D = _mats_texte.get(k)
+	_caches_verrou.unlock()
+	if deja != null:
+		return deja
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_color = c
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# (deux fils l'ont fabriqué à la fois : le premier rangé sert à tous)
+	_caches_verrou.lock()
 	if not _mats_texte.has(k):
-		var m: StandardMaterial3D = StandardMaterial3D.new()
-		m.albedo_color = c
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_mats_texte[k] = m
-	return _mats_texte[k]
+	var res: StandardMaterial3D = _mats_texte[k]
+	_caches_verrou.unlock()
+	return res
 
 
 func _pince_fixe() -> void:
@@ -3087,8 +3128,11 @@ static func couleur_livree(teinte_: String, nom: String) -> Variant:
 ## Couleurs : caisse (bas), cadre (pourtour noir), toit, liseré.
 static func _mat_cabine(nom: String, fam: String, teinte_: String = "") -> Material:
 	var cle: String = nom + "|" + fam + "|" + teinte_
-	if _cache_cabines.has(cle):
-		return _cache_cabines[cle]
+	_caches_verrou.lock()
+	var deja: Material = _cache_cabines.get(cle)
+	_caches_verrou.unlock()
+	if deja != null:
+		return deja
 	var base: String = nom
 	match nom:
 		"caisse":
@@ -3123,16 +3167,24 @@ static func _mat_cabine(nom: String, fam: String, teinte_: String = "") -> Mater
 			m2.metallic = 0.75
 			m2.roughness = 0.30
 		m = m2
-	_cache_cabines[cle] = m
-	return m
+	# (deux fils l'ont fabriqué à la fois : le premier rangé sert à tous)
+	_caches_verrou.lock()
+	if not _cache_cabines.has(cle):
+		_cache_cabines[cle] = m
+	var res: Material = _cache_cabines[cle]
+	_caches_verrou.unlock()
+	return res
 
 
 ## Maillages (partagés par famille) de la caisse, de son vitrage et des deux
 ## vantaux : surfaces lissées par anneaux, bande par bande.
 static func _maillage_cabine(fam: String, teinte_: String = "") -> Dictionary:
 	var cle_m: String = fam + "#" + teinte_
-	if _cache_cabines.has(cle_m):
-		return _cache_cabines[cle_m]
+	_caches_verrou.lock()
+	var deja: Dictionary = _cache_cabines.get(cle_m, {})
+	_caches_verrou.unlock()
+	if not deja.is_empty():
+		return deja
 	var prof: Array = _profil_cabine(fam)
 	var H: float = _h_cab(fam)
 	var y_haut_porte: float = -0.19 if fam != "cabine_3s" else -0.15
@@ -3234,7 +3286,11 @@ static func _maillage_cabine(fam: String, teinte_: String = "") -> Dictionary:
 	res["porte_vitre_p"] = _assembler(st_porte[1.0], fam, true, teinte_)
 	res["porte_coque_m"] = _assembler(st_porte[-1.0], fam, false, teinte_)
 	res["porte_vitre_m"] = _assembler(st_porte[-1.0], fam, true, teinte_)
-	_cache_cabines[cle_m] = res
+	_caches_verrou.lock()
+	if not _cache_cabines.has(cle_m):
+		_cache_cabines[cle_m] = res
+	res = _cache_cabines[cle_m]
+	_caches_verrou.unlock()
 	return res
 
 
