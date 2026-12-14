@@ -1,6 +1,6 @@
 # Journal de Cimes
 
-## À venir (0.2.17, non publiée) — retours d'essai du 13/12/2026
+## 0.2.17 — Aiguille du Midi, trains, gares séparées (14/12/2026)
 
 - **Aiguille du Midi** : le câble tracteur de retour reste visible tout le trajet ; au sommet, les portes ne clignotent
   plus et on sort de la cabine par une galerie jusqu'à la passerelle ; point de départ sur la terrasse du sommet.
