@@ -6,6 +6,8 @@
 ##       [--passagers]   (cabine_pulse, telecabine : toutes les places occupées, et contrôle que chaque occupant — passager
 ##                        dessiné, ou joueur assis à chaque place — reste dans la caisse ; code de sortie 1 sinon)
 ##   --modele=telecabine : la télécabine ordinaire de la même famille (témoin du contrôle des occupants).
+##   --modele=gare_funitel : une ligne de funitel courte (voie 7,2 m, trois pylônes), en marche ; --vise dans le repère
+##                           de la ligne (gare aval : z de 0 au fond) ; à la capture, l'angle de chaque poulie de gare.
 extends SceneTree
 const Rame: GDScript = preload("res://cimes/trains_rame.gd")
 const TrainsDonnees: GDScript = preload("res://cimes/trains_donnees.gd")
@@ -21,6 +23,7 @@ var _s: float = 500.0
 var _ligne: int = 0
 var _veh: VehiculeRemontee = null
 var _passagers: bool = false
+var _lf: LigneRemontee = null
 
 
 func _initialize() -> void:
@@ -120,7 +123,27 @@ func _initialize() -> void:
 		_attente = 60
 		for sx in [-0.5, 0.5]:
 			RemonteeKit.barre(racine, Vector3(sx * LigneRemontee.E_FUNITEL, 0, -12), Vector3(sx * LigneRemontee.E_FUNITEL, 0, 12), 0.026, "acier_noir", 8)
-	elif modele == "cabine_pulse" or modele == "telecabine":
+	elif modele == "gare_funitel":
+		sol.position.y = -0.06
+		var lf: LigneRemontee = LigneRemontee.new()
+		var prof: PackedVector2Array = PackedVector2Array()
+		for k in range(41):
+			prof.append(Vector2(k * 15.0, k * 15.0 * 0.25))
+		lf.profil = prof
+		lf.pylones = [{"d": 150.0}, {"d": 300.0}, {"d": 450.0}]
+		lf.voie = 7.2
+		lf.vitesse = 6.0
+		lf.espacement = 90.0
+		lf.famille = "cabine_funitel"
+		lf.prendre_reglages({"places": 24})
+		lf.sens_droite = true
+		lf.nom_ligne = "Banc"
+		lf.diametre_cable = 50.0
+		racine.add_child(lf)
+		lf.construire()
+		_lf = lf
+		_attente = 400
+
 		# cabine d'une télécabine pulsée bicâble (Panoramic) : chariot sur le porteur, pince sur le tracteur ;
 		# telecabine : la même famille sur une ligne ordinaire (pince débrayable, tige de guidage)
 		sol.position.y = -6.0
@@ -208,7 +231,18 @@ func _tick() -> void:
 		_cam.look_at_from_position(cible + x.basis * (Vector3(sin(az) * cos(si), sin(si), -cos(az) * cos(si)) * _vue.z), cible)
 		_attente = _f + 240
 		print("MODELE voie : %d lignes, %d rames, %d cellules" % [_trains.lignes.size(), _trains.rames.size(), _trains._cellules.size()])
+	if _lf != null and _f == _attente - 5 and "--sans-toit" in OS.get_cmdline_user_args():
+		# (gares vues par-dessus : toit, capot et parois hautes cachés ; poulies, câbles, véhicules restent)
+		for gn in ["GareAval", "GareAmont"]:
+			for c in _lf.get_node(gn).get_children():
+				var mi: MeshInstance3D = c as MeshInstance3D
+				if mi != null and mi.get_aabb().end.y > _lf.H_CABLE_GARE + 2.0 and not String(c.name).begins_with("Poulie"):
+					mi.visible = false
 	if _f == _attente:
+		if _lf != null:
+			print("GARE H_CABLE_GARE %.2f l_gare %.2f rayon_poulie %.2f rayon_tour %.2f" % [_lf.H_CABLE_GARE, _lf.l_gare, _lf.rayon_poulie(true), _lf.rayon_tour(true)])
+			for pl in _lf._poulies:
+				print("POULIE %s : angle %.3f rad, %.3f rad/s" % [(pl[0] as Node3D).get_path(), (pl[0] as Node3D).rotation.y, float(pl[1])])
 		get_root().get_texture().get_image().save_png(_sortie)
 		print("CAPTURE ", _sortie)
 		var code: int = 0

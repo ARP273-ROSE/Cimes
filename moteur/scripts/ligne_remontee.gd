@@ -2185,7 +2185,7 @@ func _gare(aval: bool) -> void:
 	g.name = "GareAval" if aval else "GareAmont"
 	var L: float = longueur_h()
 	var y0: float = terrain(0.0 if aval else L)
-	var zc: float = l_gare if aval else -L - l_gare     # axe de la poulie
+	var zc: float = z_poulie(aval)     # axe de la poulie (funitel : derrière le demi-tour des cabines)
 	var znez: float = 0.0 if aval else -L
 	g.position = Vector3(0, y0, 0)
 	if aval and rot_aval != 0.0:
@@ -2249,7 +2249,7 @@ func _gare(aval: bool) -> void:
 	# poulie de demi-tour (motrice en amont, retour-tension en aval)
 	var R: float = voie * 0.5
 	# la roue tourne (nœud à part) ; arbre et bâti restent dans la gare
-	var cp: Vector3 = Vector3(x_poulie(aval), H_CABLE_GARE, zc)
+	var cp: Vector3 = Vector3(x_poulie(aval), H_CABLE_GARE + (Y_HAUT_FUNITEL if funitel() else 0.0), zc)
 	var pivot: Node3D = g
 	var bas_roue: Basis = Basis.IDENTITY
 	if famille == "perche_debrayable":
@@ -2282,8 +2282,11 @@ func _gare(aval: bool) -> void:
 	# vitesse du câble en ligne, au rayon de la gorge ; sens de la boucle
 	_poulies.append([roue, signf(_x_brin(true)) * vitesse / rayon_poulie(aval)])
 	if funitel():
-		# deux poulies côte à côte, décalées de l'écart des câbles, la seconde un peu plus bas (_boucles_tracteur)
+		# deux poulies côte à côte, décalées de l'écart des câbles, la seconde un peu plus bas (_boucles_tracteur) ;
+		# arbre et bâti sur l'axe de la première
 		roue.position.x += E_FUNITEL * 0.5
+		for n2 in fixes:
+			(n2 as Node3D).position.x += E_FUNITEL * 0.5
 		var roue2: Node3D = roue.duplicate() as Node3D
 		roue2.name = "Poulie2"
 		roue2.position = roue.position + Vector3(-E_FUNITEL, -DY_POULIE_FUNITEL, 0.0)
@@ -2315,7 +2318,12 @@ func _gare(aval: bool) -> void:
 	# d'utilisateur du 06/11/2026)
 	if famille.begins_with("cabine"):
 		RemonteeKit.boite_en(g, Vector3(voie * 0.5 + 0.8, 0.02, 0.12), Vector3(xb * 0.6, 0.01, znez + signf(dz) * (l_th - x_arret(l_th) + 0.5)), "jaune_securite")
-	MeshMerge.merge(g, [g.get_node("Inclinaison") if g.has_node("Inclinaison") else g.get_node("Poulie")], "Gare")
+	# (funitel : la seconde poulie aussi hors de la fusion — fondue dans le maillage fixe de la gare, son nœud tournait
+	# à vide et elle restait immobile ; retour d'essai du 14/12/2026 : « il n'y en a qu'une qui tourne »)
+	var tournent: Array = [g.get_node("Inclinaison") if g.has_node("Inclinaison") else g.get_node("Poulie")]
+	if g.has_node("Poulie2"):
+		tournent.append(g.get_node("Poulie2"))
+	MeshMerge.merge(g, tournent, "Gare")
 
 
 ## Quais d'une télécabine débrayable (retour d'utilisateur du 28/11/2026 : « aux gares des TCD, il y a des quais à
@@ -2461,7 +2469,7 @@ func _terrassement(aval: bool) -> PackedVector3Array:
 		return _terrassements[aval]
 	var L: float = longueur_h()
 	var y0: float = terrain(0.0 if aval else L)
-	var zc: float = l_gare if aval else -L - l_gare
+	var zc: float = z_poulie(aval)
 	var znez: float = 0.0 if aval else -L
 	var dz: float = zc - znez
 	var zm: float = (zc + znez) * 0.5 + signf(dz) * 4.0
@@ -3262,7 +3270,7 @@ func _collisions_fixes() -> void:
 	var L: float = longueur_h()
 	for aval in [true, false]:
 		var y0: float = terrain(0.0 if aval else L)
-		var zc: float = l_gare if aval else -L - l_gare
+		var zc: float = z_poulie(aval)
 		var znez: float = 0.0 if aval else -L
 		var dz: float = zc - znez
 		var zm: float = (zc + znez) * 0.5 + signf(dz) * 4.0
@@ -3377,7 +3385,8 @@ var _portillons_gares: Array = []      # [aval, [vantaux], [formes de collision]
 func _arche_accueil(aval: bool) -> void:
 	var L: float = longueur_h()
 	var x: float = _x_brin(aval)
-	var z: float = (l_gare + 11.0) if aval else (-L - l_gare - 11.0)       # (à 5 m, sous le demi-tour des cabines)
+	# (à 5 m, sous le demi-tour des cabines ; funitel : derrière ses poulies reculées, z_poulie)
+	var z: float = z_poulie(aval) + (11.0 if aval else -11.0)
 	var ent: Node3D = Node3D.new()
 	ent.name = "ArcheAccueil"
 	ent.position = Vector3(x + signf(x) * 0.5, terrain(0.0 if aval else L), z)
@@ -4328,7 +4337,8 @@ func _lanceurs() -> void:
 		var k: int = 0
 		while k < poutre_haut.size():
 			var l_s: float = Y_CAPOT - (_y_plaque() + 2.0 * R_PNEU + 0.16)
-			RemonteeKit.barre(r_node, poutre_haut[k], poutre_haut[k] + Vector3(0, l_s, 0), 0.035, "galva_pylone", 6)
+			if not _sous_cable_funitel(poutre_haut[k], aval):
+				RemonteeKit.barre(r_node, poutre_haut[k], poutre_haut[k] + Vector3(0, l_s, 0), 0.035, "galva_pylone", 6)
 			k += 6
 		if guide_psi():
 			await _pause("lanceurs : rails")
@@ -4895,6 +4905,16 @@ func _cable() -> void:
 					for t3 in trace:
 						pts.append(t3 - Vector3(0, VehiculeRemontee.Y_TRACTEUR_3S, 0))
 				continue
+		if funitel() and maxf(q.z, -L - q.z) > 0.0:
+			# en gare : relevé au-dessus des pinces, puis derrière le demi-tour jusqu'aux poulies (_trace_funitel)
+			var dedans: float = maxf(q.z, -L - q.z)
+			var kf: int = 0 if q.z > 0.0 else 1
+			if dedans <= l_gare:
+				pts.append(q + Vector3(0, _leve_funitel(dedans), 0))
+			elif not faits[kf]:
+				faits[kf] = true
+				pts.append_array(_trace_funitel(kf == 0, signf(q.x), q.y))
+			continue
 		for st in [[0.0, l_gare], [-L, -L - l_gare]]:
 			var znez: float = st[0]
 			var zc: float = st[1]
@@ -4947,6 +4967,85 @@ func funitel() -> bool:
 	return famille == "cabine_funitel"
 
 
+## Poulies du funitel DERRIÈRE la boucle des cabines (retour d'essai du 14/12/2026 : « les roues de demi-tour, il faut
+## les mettre derrière le demi-tour des cabines, avec le câble qui passe au-dessus des chariots ») — comme aux funitels
+## débrayables réels (Péclet, Grand Fond, Funitel 3 Vallées), où les câbles lâchés par les pinces filent au-dessus de
+## la boucle vers les poulies du fond de la gare, sans jamais croiser la trajectoire des cabines. Le câble se relève de
+## Y_HAUT_FUNITEL dès que les pinces l'ont lâché (L_OUVERTURE), sur L_LEVE_FUNITEL ; il passe au-dessus des pinces
+## (dessus à ~0,45 m), des poutres des lanceurs (dessus à 0,91 m) et sous le carénage (Y_CAPOT = 1,25 m). Derrière la
+## boucle (JEU_POULIE_FUNITEL au-delà des pinces extérieures), sur L_DESCENTE_FUNITEL, il rentre au rayon de la poulie
+## et la seconde descend de DY_POULIE_FUNITEL. Cotes ESTIMÉES (pas de plan des gares réelles).
+const Y_HAUT_FUNITEL: float = 1.05
+const L_LEVE_FUNITEL: float = 4.0
+const JEU_POULIE_FUNITEL: float = 0.6
+const L_DESCENTE_FUNITEL: float = 3.0
+
+
+## Du centre du demi-tour des cabines au début de la descente du câble (funitel) : pinces extérieures, plus le jeu.
+func _fin_tour_funitel() -> float:
+	return maxf(rayon_tour(true), rayon_tour(false)) + E_FUNITEL * 0.5 + JEU_POULIE_FUNITEL
+
+
+## Recul de l'axe des poulies derrière le centre du demi-tour des cabines (0 hors funitel).
+func recul_poulie(aval: bool) -> float:
+	if not funitel():
+		return 0.0
+	return _fin_tour_funitel() + L_DESCENTE_FUNITEL + rayon_poulie(aval)
+
+
+## Axe de la poulie de demi-tour (z, repère de la ligne).
+func z_poulie(aval: bool) -> float:
+	return (l_gare + recul_poulie(true)) if aval else (-longueur_h() - l_gare - recul_poulie(false))
+
+
+## Relevé du câble du funitel à `dedans` m du nez de la gare.
+func _leve_funitel(dedans: float) -> float:
+	return Y_HAUT_FUNITEL * smoothstep(L_OUVERTURE, L_OUVERTURE + L_LEVE_FUNITEL, dedans)
+
+
+## Câble du funitel en gare, du bout du quai (l_gare) autour de la poulie reculée et retour, côté `sx` d'abord (axe
+## de la boucle : _boucles_tracteur le décale ensuite de ±e/2) ; y0 : hauteur du câble au quai.
+func _trace_funitel(aval: bool, sx: float, y0: float) -> PackedVector3Array:
+	var L: float = longueur_h()
+	var sg: float = 1.0 if aval else -1.0
+	var znez: float = 0.0 if aval else -L
+	var R: float = voie * 0.5
+	var Rp: float = rayon_poulie(aval)
+	var zp: float = l_gare + recul_poulie(aval)
+	var d1: float = l_gare + _fin_tour_funitel()
+	var y: float = y0 + Y_HAUT_FUNITEL
+	var out: PackedVector3Array = PackedVector3Array()
+	var n: int = int(ceil((zp - l_gare) / 0.5))
+	# (sans les deux bouts au quai : la boucle des véhicules y a déjà son point)
+	for k in range(1, n + 1):
+		var d: float = lerpf(l_gare, zp, float(k) / n)
+		out.append(Vector3(sx * lerpf(R, Rp, smoothstep(d1, d1 + L_DESCENTE_FUNITEL, d)), y, znez + sg * d))
+	for k in range(1, 48):
+		var a: float = PI * float(k) / 48.0
+		out.append(Vector3(sx * cos(a) * Rp, y, znez + sg * (zp + sin(a) * Rp)))
+	for k in range(n):
+		var d2: float = lerpf(zp, l_gare, float(k) / n)
+		out.append(Vector3(-sx * lerpf(R, Rp, smoothstep(d1, d1 + L_DESCENTE_FUNITEL, d2)), y, znez + sg * d2))
+	return out
+
+
+## Suspente du lanceur sur le passage d'un câble relevé du funitel (à moins de 0,6 m, à plat) : on ne la pose pas.
+func _sous_cable_funitel(p: Vector3, aval: bool) -> bool:
+	if not funitel():
+		return false
+	var L: float = longueur_h()
+	var znez: float = 0.0 if aval else -L
+	var sg: float = 1.0 if aval else -1.0
+	var dedans: float = (p.z - znez) * sg
+	if dedans < L_OUVERTURE:
+		return false
+	for sx in [-1.0, 1.0]:
+		for k in [-1.0, 1.0]:
+			if absf(p.x - (sx * voie * 0.5 + k * E_FUNITEL * 0.5)) < 0.6:
+				return true
+	return false
+
+
 func _boucles_tracteur(pts: PackedVector3Array) -> Array:
 	if not funitel():
 		return [pts]
@@ -4958,7 +5057,9 @@ func _boucles_tracteur(pts: PackedVector3Array) -> Array:
 		for i in range(pts.size()):
 			var p: Vector3 = pts[i]
 			var dedans: float = maxf(p.z, -L - p.z)          # (> 0 : au-delà du nez d'une gare)
-			var dy: float = -DY_POULIE_FUNITEL * clampf(dedans / 4.0, 0.0, 1.0) if k < 0.0 else 0.0
+			# (la seconde descend derrière le demi-tour des cabines, au-dessus de rien : _trace_funitel)
+			var d1: float = l_gare + _fin_tour_funitel()
+			var dy: float = -DY_POULIE_FUNITEL * smoothstep(d1, d1 + L_DESCENTE_FUNITEL, dedans) if k < 0.0 else 0.0
 			q[i] = p + Vector3(k * E_FUNITEL * 0.5, dy, 0.0)
 		out.append(q)
 	return out
