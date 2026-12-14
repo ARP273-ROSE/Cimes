@@ -96,6 +96,9 @@ const RETOUR_TILT_CORDE: float = 3.0       # 1/s : retour en douceur à la vue n
 ## Voiture qui porte le skieur (nœud de la voiture), ou null.
 var support: Node3D = null
 var _support_xf: Transform3D = Transform3D.IDENTITY
+var _ancre_support: Node3D = null    # voiture de train où il se tient immobile : sa place y est tenue (_porter)
+var _ancre_loc: Vector3 = Vector3.ZERO
+var _ancre_monde: Vector3 = Vector3.ZERO
 var _cap: float = 0.0
 var _phase: float = 0.0
 var _chute: float = 0.0
@@ -1238,6 +1241,17 @@ func _marcher_pas(delta: float, dir: Vector3, vite: bool) -> void:
 	if support != null and support.has_meta("funival") and dir.length() < 0.05 and is_on_floor():
 		velocity = Vector3.ZERO
 		return
+	# (immobile dans une voiture de train : pas de pas de physique non plus, et sa place dans la voiture est tenue — sur
+	# une voie en pente, chaque pas le remontait d'une fraction de millimètre vers le haut de la pente : 0,2 à 0,4 m par
+	# tronçon du Montenvers, à la montée comme à la descente, rien sur le plat — banc des trains, tour de ligne, 14/12/2026)
+	if support != null and support.has_meta("rame_de_train") and dir.length() < 0.05 and is_on_floor() and velocity.y <= 0.0:
+		velocity = Vector3.ZERO
+		if _ancre_support != support or global_position != _ancre_monde:
+			_ancre_support = support
+			_ancre_loc = support.global_transform.affine_inverse() * global_position
+			_ancre_monde = global_position
+		return
+	_ancre_support = null
 	var v_cible: Vector3 = dir * ((V_COURSE if sol_terrain and support == null and not approche_bati else V_COURSE_BATI)
 		if vite else V_MARCHE)
 	var vh0: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
@@ -1617,6 +1631,18 @@ func _porter() -> void:
 		support = null
 		return
 	var xf: Transform3D = support.global_transform
+	# immobile dans une voiture de train (_marcher_pas) : reposé à sa place dans la voiture, sans cumul d'une image à
+	# l'autre ; déplacé par autre chose entre-temps (point de départ, banc), il n'y est plus tenu
+	if _ancre_support == support and global_position == _ancre_monde and xf.origin.distance_to(_support_xf.origin) < 60.0:
+		var dl0: float = wrapf(atan2((xf.basis * _support_xf.basis.inverse()).z.x, (xf.basis * _support_xf.basis.inverse()).z.z), -PI, PI)
+		if is_finite(dl0):
+			cam_yaw += dl0
+			_cap += dl0
+		global_position = xf * _ancre_loc
+		_ancre_monde = global_position
+		_support_xf = xf
+		return
+	_ancre_support = null
 	# (par différences au support : à 5 km de l'origine, comme le Funival, composer les transformées en flottants 32 bits
 	# faisait dériver le skieur immobile de 2,5 cm/s vers les portes)
 	var d: Transform3D = Transform3D(xf.basis * _support_xf.basis.inverse(), Vector3.ZERO)
