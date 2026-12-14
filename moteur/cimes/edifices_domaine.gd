@@ -14,6 +14,10 @@ extends Node3D
 ##             percer [x0, x1, z0, z1] (repère de l'édifice : le relief de la station n'y est pas dessiné, le rocher fin
 ##             le remplace — tranchée creusée sous le relief à 25 m ; ReliefBuilder.percer_volume ; rocher `solide` :
 ##             le relief de la station n'y porte plus non plus) ;
+##             galeries [[x0, x1, y0, y1, z0, z1(, cap)], …] (16 au plus, repère de l'édifice ; cap : la boîte tournée
+##             autour de la verticale de son centre, comme une pièce boite) : le rocher n'est ni dessiné ni
+##             solide dans ces boîtes — bouche d'une galerie creusée dans le rocher, dont le sol, les parois et la voûte
+##             sont d'autres pièces (sous la surface du rocher on marche librement : elle n'arrête que d'un côté) ;
 ##   garde_corps  c, r, h, m ;   barre  c, b (autre bout), r, m (câble ou barre droite, sans collision).     « solide » : false pour une pièce qu'on traverse (par défaut : boîtes et cylindres pleins).
 ##   ascenseur  c (palier bas, au sol), b (palier haut), r (rayon des paliers, 0,5 à 5 m), m (encadrement des portes),
 ##             vers (azimut de la sortie, degrés) : le skieur à pied qui attend ASC_ATTENTE s sur un palier est porté
@@ -195,6 +199,28 @@ func preparer(main: Node, seul: int = -1) -> void:
 	print("CIMES_EDIFICES ", JSON.stringify(resume))
 
 
+## Boîtes « galeries » d'un rocher → inverses des boîtes (un point p est dedans si |inv · p| ≤ 1 sur les trois axes),
+## comme ReliefBuilder.volumes_sans_sol ; boîtes mal formées écartées.
+static func _galeries(v: Variant) -> Array:
+	var inv: Array = []
+	if not (v is Array):
+		return inv
+	for b in (v as Array).slice(0, 16):
+		if not (b is Array) or not ((b as Array).size() in [6, 7]):
+			continue
+		var bon: bool = true
+		for x in (b as Array):
+			bon = bon and _nombre(x, -400.0, 700.0)
+		if not bon or float(b[1]) <= float(b[0]) or float(b[3]) <= float(b[2]) or float(b[5]) <= float(b[4]):
+			continue
+		# (septième valeur : la boîte tourne de ce cap autour de la verticale de son centre, comme une pièce « boite »)
+		var tour: Basis = Basis(Vector3.UP, -deg_to_rad(float(b[6]))) if (b as Array).size() == 7 and absf(float(b[6])) <= 360.0 else Basis.IDENTITY
+		inv.append(Transform3D(tour * Basis(Vector3((float(b[1]) - float(b[0])) * 0.5, 0, 0), Vector3(0, (float(b[3]) - float(b[2])) * 0.5, 0),
+			Vector3(0, 0, (float(b[5]) - float(b[4])) * 0.5)), Vector3((float(b[0]) + float(b[1])) * 0.5, (float(b[2]) + float(b[3])) * 0.5,
+			(float(b[4]) + float(b[5])) * 0.5)).affine_inverse())
+	return inv
+
+
 ## Une pièce : ses faces dans `surfaces`, sa forme de collision dans `corps`. Faux si elle est mal formée.
 func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 	var c: Variant = _v3(p.get("c"), -400.0, 400.0)
@@ -261,6 +287,8 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			var plat: RefCounted = F.surf(surfaces, _mat(p.get("m_plat", p.get("m"))))
 			var autre: RefCounted = F.surf(surfaces, _mat(p.get("m_variante", p.get("m"))))
 			var o: Vector3 = (c as Vector3) - Vector3((nx - 1) * pas_r * 0.5, 0.0, (nz - 1) * pas_r * 0.5)
+			var gal: Array = _galeries(p.get("galeries"))
+			var faces: PackedVector3Array = PackedVector3Array()
 			for j in range(nz - 1):
 				for i in range(nx - 1):
 					var h00: float = hs[j * nx + i]
@@ -277,8 +305,24 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 						var nrm: Vector3 = ((t3[1] as Vector3) - (t3[0] as Vector3)).cross((t3[2] as Vector3) - (t3[0] as Vector3)).normalized()
 						var g: Vector3 = ((t3[0] as Vector3) + (t3[1] as Vector3) + (t3[2] as Vector3)) / 3.0
 						var raide: RefCounted = autre if _bruit(Vector3(g.x / 7.0, g.y / 26.0, g.z / 7.0)) > 0.56 else m
-						F.tri_vers(plat if absf(nrm.y) > 0.82 else raide, t3[0], t3[1], t3[2], Vector3.UP)
-			if solide:
+						if gal.is_empty():
+							F.tri_vers(plat if absf(nrm.y) > 0.82 else raide, t3[0], t3[1], t3[2], Vector3.UP)
+							continue
+						# (galeries : le triangle est redécoupé au bord des boîtes, ce qui reste est dessiné et porte)
+						var reste: PackedVector3Array = CollisionsJeu.hors_volumes(PackedVector3Array([t3[0], t3[1], t3[2]]), gal)
+						for k3 in range(0, reste.size() - 2, 3):
+							F.tri_vers(plat if absf(nrm.y) > 0.82 else raide, reste[k3], reste[k3 + 1], reste[k3 + 2], Vector3.UP)
+						faces.append_array(reste)
+			if solide and not gal.is_empty():
+				# (une carte de hauteurs ne se troue pas : maillage de collision, des deux côtés — un rocher percé se
+				# touche aussi par l'intérieur de la bouche)
+				var trous: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+				trous.backface_collision = true
+				trous.set_faces(faces)
+				var cs4: CollisionShape3D = CollisionShape3D.new()
+				cs4.shape = trous
+				corps.add_child(cs4)
+			elif solide:
 				var carte: HeightMapShape3D = HeightMapShape3D.new()
 				carte.map_width = nx
 				carte.map_depth = nz

@@ -153,7 +153,7 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   coordonnées et tournés de leur cap (`moteur_cimes/edifices_domaine.gd`). Le moteur ne connaît que les pièces.
   Une pièce `relief` porte un rocher levé finement (aiguille, piton) que la maille large du relief écrase : grille de
   hauteurs au pas de 0,25 à 20 m, trouée là où le relief de la station suffit. `percer` [x0, x1, z0, z1] (repère de
-  l'édifice) y cache le relief de la station, pour une tranchée creusée sous lui (rendu seulement, pas la collision). Un édifice trop long pour être écrit à
+  l'édifice) y cache le relief de la station, pour une tranchée creusée sous lui (rendu seulement, pas la collision). `galeries` [[x0, x1, y0, y1, z0, z1(, cap)], …] : boîtes où ce rocher fin n'est ni dessiné ni solide (bouche d'une galerie, halle adossée : sol, parois et voûte sont d'autres pièces ; Aiguille du Midi, de la passerelle à la gare du Panoramic). Un édifice trop long pour être écrit à
   la main se génère : `outils/complements/batisseurs/aiguille_du_midi.py` découpe un relevé de surface au pas de 1 m
   (IGN, licence ouverte, rangé dans `outils/complements/donnees/`) en rocher, blocs bâtis à leur hauteur relevée et
   passerelle, puis écrit `edifices`, `matieres` et `lignes` dans le complément.
