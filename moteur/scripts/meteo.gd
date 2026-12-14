@@ -28,6 +28,8 @@ static func url() -> String:
 		String(lieu["fuseau"]).uri_encode()]
 
 const PERIODE_S: float = 900.0
+## Taille au-delà de laquelle la réponse du service météo est refusée (octets).
+const REPONSE_MAX: int = 65536
 ## Densité du brouillard × visibilité : 1 % de contraste à la visibilité (e^-4,6)
 const DENSITE_VIS: float = 4.6
 ## Visibilité par temps clair (m, ESTIMÉ) : l'air sec d'hiver en montagne porte à plus de 100 km ; le service météo
@@ -108,6 +110,9 @@ func _ready() -> void:
 		return
 	_http = HTTPRequest.new()
 	_http.timeout = 15.0
+	# (la réponse du service fait un kilo-octet : au-delà de REPONSE_MAX elle est abandonnée, pas gardée en mémoire)
+	_http.body_size_limit = REPONSE_MAX
+	_http.max_redirects = 2
 	add_child(_http)
 	_http.request_completed.connect(_recu)
 	_demander()
@@ -132,7 +137,7 @@ func _recu(result: int, code: int, _entetes: PackedStringArray, corps: PackedByt
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		return
 	var j: Variant = JSON.parse_string(corps.get_string_from_utf8())
-	if not (j is Dictionary) or not (j as Dictionary).has("current"):
+	if not (j is Dictionary) or not ((j as Dictionary).get("current") is Dictionary):
 		return
 	var c: Dictionary = j["current"]
 	var heure: String = String(c.get("time", ""))

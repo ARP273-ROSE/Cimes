@@ -43,7 +43,7 @@ jobs:
           - { os: windows-latest, systeme: windows, dossier: windows }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Compiler la liaison Rust et l'outil
@@ -68,12 +68,18 @@ jobs:
           set -euo pipefail
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
           mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          # (empreinte SHA-512 publiée par Godot, notée dans outils/godot_empreintes.sha512 : un binaire différent arrête tout)
+          controler() { echo "$(tr -d '\r' < "$GITHUB_WORKSPACE/outils/godot_empreintes.sha512" | awk -v f="$2" '$2 == f { print $1 }')  $1" | sha512sum -c -; }
           case "${{ matrix.systeme }}" in
             linux)
-              curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" && unzip -q g.zip
+              curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+              controler g.zip "Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+              unzip -q g.zip
               echo "GODOT=$PWD/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV" ;;
             windows)
-              curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_win64.exe.zip" && python -m zipfile -e g.zip .
+              curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_win64.exe.zip"
+              controler g.zip "Godot_v${GODOT_VERSION}_win64.exe.zip"
+              python -m zipfile -e g.zip .
               echo "GODOT=$PWD/Godot_v${GODOT_VERSION}_win64_console.exe" >> "$GITHUB_ENV" ;;
           esac
       # La liaison chargée par Godot ouvre la station de démonstration (signature, empreintes,
@@ -98,7 +104,7 @@ jobs:
           sortie/bin/cimes* paquet verifier --cle-publique "$CLE" stations/demo.cimes > verdict.txt 2>&1 || { cat verdict.txt; exit 1; }
           head -c 400 verdict.txt
           grep -q '"ok": *true' verdict.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: liaison-${{ matrix.dossier }}
           path: sortie/
@@ -113,20 +119,20 @@ jobs:
           - { os: windows-latest, systeme: windows, arch: x86_64 }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: godotengine/godot-cpp
-          ref: godot-4.5-stable
+          ref: e83fd0904c13356ed1d4c3d09f8bb9132bdc6b77 # godot-4.5-stable
           path: moteur_cpp/godot-cpp
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - run: pip install scons==4.9.1
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: moteur_cpp/godot-cpp/bin
           key: godot-cpp-4.5-${{ matrix.systeme }}-${{ matrix.arch }}-v1
@@ -140,7 +146,7 @@ jobs:
             scons platform=${{ matrix.systeme }} arch=${{ matrix.arch }} target=$cible -j4
           done
           ls -l bin_local/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: module-${{ matrix.systeme }}
           path: |
@@ -154,20 +160,24 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Version
         id: version
         shell: bash
+        env:
+          VERSION_DEMANDEE: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          V="${{ inputs.version }}"
+          # (la valeur saisie arrive par l'environnement, jamais recopiée dans le script, et sa forme est contrôlée)
+          V="$VERSION_DEMANDEE"
           if [ -z "$V" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then V="${GITHUB_REF_NAME#v}"; fi
           [ -n "$V" ] || V=$(tr -d ' \r\n' < VERSION)
+          printf '%s' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$' || { echo "::error::version mal formée"; exit 1; }
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "Version : $V"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: recu
       - name: Bibliothèques dans le projet
@@ -184,9 +194,14 @@ jobs:
           set -euo pipefail
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
           mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
-          curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" && unzip -q g.zip
+          # (empreinte SHA-512 publiée par Godot, notée dans outils/godot_empreintes.sha512 : un binaire différent arrête tout)
+          controler() { echo "$(tr -d '\r' < "$GITHUB_WORKSPACE/outils/godot_empreintes.sha512" | awk -v f="$2" '$2 == f { print $1 }')  $1" | sha512sum -c -; }
+          curl -sSfL -o g.zip "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          controler g.zip "Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q g.zip
           echo "GODOT=$PWD/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
           curl -sSfL -o modeles.tpz "$base/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          controler modeles.tpz "Godot_v${GODOT_VERSION}_export_templates.tpz"
           dossier="$HOME/.local/share/godot/export_templates/${GODOT_VERSION%-stable}.stable"
           mkdir -p "$dossier"
           unzip -q -j modeles.tpz 'templates/version.txt' 'templates/linux_*x86_64' 'templates/windows_*x86_64*' -d "$dossier"
@@ -252,7 +267,7 @@ jobs:
           grep "CIMES_PORTE" jeu.txt | tail -1 | grep -q '"ok":true' || exit 1
           grep "CIMES_PORTE" jeu.txt | tail -1 | grep -q '"signe":true' || exit 1
           if grep -q "SCRIPT ERROR" jeu.txt; then grep -A3 "SCRIPT ERROR" jeu.txt | head -30; exit 1; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cimes-binaires
           path: sortie/
@@ -277,8 +292,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Ranger la page de la version
         env:
           GH_TOKEN: ${{ github.token }}
-        run: sh outils/ranger_release.sh "$GITHUB_REPOSITORY" "${{ needs.exporter.outputs.version }}"
+          VERSION_PUBLIEE: ${{ needs.exporter.outputs.version }}
+        run: sh outils/ranger_release.sh "$GITHUB_REPOSITORY" "$VERSION_PUBLIEE"

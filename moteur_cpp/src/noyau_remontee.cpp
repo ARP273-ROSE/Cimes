@@ -89,9 +89,15 @@ static inline float demi_flottant(uint16_t v) {
 Array NoyauRemontee::fusion_relief(const PackedFloat32Array &h, const PackedFloat32Array &h0, const PackedByteArray &ecart,
 		int nx, int nz, int k, const PackedFloat32Array &rects, double x0, double z0, double dx, double dz) const {
 	Array sortie;
+	// (grille d'au moins deux nœuds par côté : en dessous, « nx - 2 » plus bas devient un indice négatif ;
+	// tailles comparées sur 64 bits : nx * nz en entier court pouvait déborder)
+	if (k < 1 || nx < 2 || nz < 2) {
+		return sortie;
+	}
 	const int64_t nj = int64_t(nx - 1) * k + 1;
 	const int64_t ni = int64_t(nz - 1) * k + 1;
-	if (k < 1 || h.size() != nx * nz || h0.size() != nx * nz || ecart.size() != ni * nj * 2) {
+	const int64_t noeuds = int64_t(nx) * nz;
+	if (h.size() != noeuds || h0.size() != noeuds || ecart.size() != ni * nj * 2) {
 		return sortie;
 	}
 	const float *ph = h.ptr();

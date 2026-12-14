@@ -1104,6 +1104,7 @@ func _envoyer_releve(r: PackedStringArray) -> void:
 	var req: HTTPRequest = HTTPRequest.new()
 	add_child(req)
 	req.timeout = 20.0
+	req.body_size_limit = 65536          # (seul le code de la réponse sert : son corps n'est pas gardé au-delà)
 	req.request_completed.connect(func(_res: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
 		req.queue_free()
 		var ok: bool = code >= 200 and code < 300
