@@ -1067,7 +1067,9 @@ func _caler(d: Dictionary, id: int) -> void:
 		# (marche pulsée : les véhicules se ressemblent d'un train au suivant, pas d'un espacement au suivant)
 		var esp: float = lg._pas_pulse() if lg.pulsee() else lg.espacement
 		var sh: float = float(e[1]) + vh * age
-		var ecart: float = wrapf(sh - float(lg._vehicules[k][1]), -esp * 0.5, esp * 0.5) if k >= 0 else 0.0
+		var ecart: float = 0.0
+		if k >= 0:
+			ecart = wrapf(sh - float(lg._vehicules[k][1]), -esp * 0.5, esp * 0.5) if lg.pulsee() else ecart_proche(lg, sh, esp)
 		if k >= 0 and absf(v) < 0.05 and absf(vh) < 0.05:
 			# arrêtées toutes deux : la marche du temps n'y peut rien. Première fois depuis sa construction (on arrive
 			# à une ligne arrêtée par un autre) : ses véhicules sont posés d'un coup à la place de ceux du pilote
@@ -1371,6 +1373,26 @@ func _place_a_bord(id: int, ref: Dictionary, t: float) -> Vector3:
 	if nv.position.distance_to(pc) > 3.0:
 		return lg.global_transform * pc + nv.global_transform.basis * o
 	return nv.global_transform * o
+
+
+## Écart (signé, le long de la boucle) entre l'abscisse `sh` du véhicule de référence du pilote et le plus proche de
+## nos véhicules en ligne. Pris modulo l'espacement, il était faux là où les véhicules en ligne ne sont pas à
+## l'espacement de la ligne : 3S des Grands Montets, 319,8 m en ligne pour 313,9 m d'espacement — 5,9 m d'erreur par
+## véhicule d'écart entre la référence du pilote et la nôtre, une ligne qui s'éloignait de 30 m au lieu de se caler
+## (essai à deux du 15/12/2026). Sans véhicule en ligne : modulo l'espacement, comme avant.
+static func ecart_proche(lg: LigneRemontee, sh: float, esp: float) -> float:
+	var L: float = lg.longueur_boucle
+	var best: float = INF
+	for j in range(lg._vehicules.size()):
+		if lg.zone_vehicule(j) != "ligne":
+			continue
+		var d: float = wrapf(sh - float(lg._vehicules[j][1]), -L * 0.5, L * 0.5)
+		if absf(d) < absf(best):
+			best = d
+	if best == INF:
+		var k: int = _reference(lg)
+		return wrapf(sh - float(lg._vehicules[k][1]), -esp * 0.5, esp * 0.5) if k >= 0 else 0.0
+	return best
 
 
 ## Écart entre deux véhicules voisins : l'espacement, ou en marche pulsée l'écart des cabines d'un même train (gardé à
