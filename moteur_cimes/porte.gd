@@ -802,6 +802,8 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		cables[cle_c].erase("axe_pylones")
 		if reglages.has(cle_c):                   # (les téléphériques et les lignes pulsées seulement)
 			(reglages[cle_c] as Dictionary).merge(cables[cle_c], true)
+		elif (cables[cle_c] as Dictionary).has("modele_gares"):   # (modèle des gares d'un télésiège fixe : Bossons)
+			reglages[cle_c] = {"modele_gares": cables[cle_c]["modele_gares"]}
 	if not reglages.is_empty():
 		tables["REGLAGES"] = reglages
 	var accrochees: Array = _gares_accrochees(ouverte.donnees_moteur("gares.json"))
