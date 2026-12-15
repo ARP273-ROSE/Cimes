@@ -1318,8 +1318,8 @@ func _place_a_bord(id: int, ref: Dictionary, t: float) -> Vector3:
 		return Vector3.INF
 	var o0: Vector3 = Vector3(ref["o"][0], ref["o"][1], ref["o"][2])
 	if String(ref["l"]).begins_with(PREFIXE_TRAIN):
-		var vt: Node3D = _voiture_train(String(ref["l"]), int(ref["i"]))
-		return vt.global_transform * o0 if vt != null else Vector3.INF
+		var xt: Variant = repere_voiture_train(String(ref["l"]), int(ref["i"]))
+		return (xt as Transform3D) * o0 if xt != null else Vector3.INF
 	if String(ref["l"]) == PN:
 		# (rames du funiculaire calées : la même rame, à la même place)
 		var rame: Node3D = _rame_locale(int(ref["i"]))
@@ -2077,6 +2077,11 @@ func _recevoir_train(n: String, e: Array, age: float) -> void:
 	var l: Dictionary = _ligne_train(n)
 	if l.is_empty():
 		return
+	# (geste au pupitre d'ici pas encore relevé par _suivre_trains : l'état du pilote l'effaçait avant qu'il parte —
+	# arrêt perdu une fois sur cinq, essai du 15/12/2026 ; il part au prochain tour, la main demandée)
+	var n_vus: Array = _trains_vus.get(n, [])
+	if not n_vus.is_empty() and [bool(l["marche"]), int(l["cran"])] != n_vus:
+		return
 	l["marche"] = int(e[4]) == 0
 	l["cran"] = clampi(int(e[5]), 0, LigneRemontee.CRANS.size() - 1)
 	var reg: float = clampf(float(e[3]), 0.0, 1.0)
@@ -2114,16 +2119,31 @@ func _a_bord_train(sk: SkieurJoueur, p: Vector3, e: Dictionary) -> bool:
 	return false
 
 
-func _voiture_train(n: String, i: int) -> Node3D:
+## Repère (monde) de la voiture `i` (rang de la rame dans sa ligne × 2 + voiture) d'une ligne de train, ou null. Rame
+## hors de portée chez nous (TrainsDomaine.PORTEE_RAME) : son nœud n'est plus déplacé, le passager y restait figé loin
+## de sa vraie place — le repère est alors refait depuis l'horaire, comme TrainsDomaine le pose.
+func repere_voiture_train(n: String, i: int) -> Variant:
 	var l: Dictionary = _ligne_train(n)
-	if l.is_empty():
+	if l.is_empty() or i < 0:
 		return null
+	var tr: Node = _trains()
 	var rang: int = 0
-	for r in _trains().get("rames"):
+	for r in tr.get("rames"):
 		if not is_same(r["ligne"], l):
 			continue
 		if rang == i / 2:
 			var voitures: Array = r["voitures"]
-			return voitures[i % 2]["noeud"] if i % 2 < voitures.size() else null
+			if i % 2 >= voitures.size():
+				return null
+			var noeud: Node3D = voitures[i % 2]["noeud"]
+			var e: Dictionary = r["etat"]
+			if bool(r.get("vue", true)) or e.is_empty() or not tr.has_method("point_voie"):
+				return noeud.global_transform
+			var sens: float = 1.0 if i % 2 == 0 else -1.0
+			var pa: Vector3 = tr.call("point_voie", l, float(e["s"]), bool(e["evite"]))
+			var pb: Vector3 = tr.call("point_voie", l, float(e["s"]) + sens * float(l["cotes"]["appui_dehors"]), bool(e["evite"]))
+			if (pb - pa).length() < 0.01:
+				return noeud.global_transform
+			return Transform3D(Basis.looking_at((pb - pa).normalized(), Vector3.UP), (pa + pb) * 0.5)
 		rang += 1
 	return null

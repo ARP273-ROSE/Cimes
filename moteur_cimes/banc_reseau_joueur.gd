@@ -29,6 +29,7 @@ var _vu: Array = []              # (B) [tc, x, y, z, à bord ?, retard d'afficha
 var _evts: Dictionary = {}
 var _refus: String = ""
 var _t_lignes: float = 0.0
+var _rame: int = -1
 const OFFSET_TRAIN: Vector3 = Vector3(0.3, 1.2, 1.5)
 
 
@@ -184,7 +185,20 @@ func _jouer_a(sk: SkieurJoueur) -> void:
 			break
 	var tr: Node = _trains()
 	if tr != null and _t > 50.0 and _t < 75.0 and not (tr.rames as Array).is_empty():
-		var noeud: Node3D = tr.rames[0]["voitures"][0]["noeud"]
+		if _rame < 0:
+			# la rame la plus proche (elle passe là où l'on est) ; B la retrouve par sa ligne et son rang
+			var dmin: float = INF
+			for k in range((tr.rames as Array).size()):
+				var d: float = (tr.rames[k]["voitures"][0]["noeud"] as Node3D).global_position.distance_to(sk.global_position)
+				if d < dmin:
+					dmin = d
+					_rame = k
+			var rang: int = 0
+			for k in range(_rame):
+				if is_same(tr.rames[k]["ligne"], tr.rames[_rame]["ligne"]):
+					rang += 1
+			_ecrire("rame.txt", "%s %d" % [ReseauClient.nom_train(String(tr.rames[_rame]["ligne"]["cle"])), rang])
+		var noeud: Node3D = tr.rames[_rame]["voitures"][0]["noeud"]
 		sk.set_physics_process(false)
 		sk.support = noeud
 		sk.embarque = true
@@ -219,9 +233,14 @@ func _jouer_b() -> void:
 		if _t > 70.0 and not _evts.has("train_marche_B"):
 			tr.commander(tr.lignes[0], "demarrer")
 			_evt("train_marche_B")
+	# (place de A dans la même rame chez B : repère de sa voiture, refait depuis l'horaire si la rame est hors de portée)
 	var attendu: Vector3 = Vector3.INF
-	if tr != null and not (tr.rames as Array).is_empty():
-		attendu = (tr.rames[0]["voitures"][0]["noeud"] as Node3D).global_transform * OFFSET_TRAIN
+	var fr: String = _sortie.path_join("rame.txt")
+	if tr != null and FileAccess.file_exists(fr):
+		var mots: PackedStringArray = FileAccess.get_file_as_string(fr).split(" ")
+		var xt: Variant = _rc.repere_voiture_train(mots[0], int(mots[1]) * 2) if mots.size() == 2 else null
+		if xt != null:
+			attendu = (xt as Transform3D) * OFFSET_TRAIN
 	for id in _rc.pairs:
 		var e: Dictionary = _rc.pairs[id]["rendu"]
 		if e.is_empty():

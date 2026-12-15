@@ -145,7 +145,7 @@ def main():
                     "séparées par des virgules : moins de mémoire")
     a = ap.parse_args()
     os.makedirs(a.sortie, exist_ok=True)
-    for f in ("code.txt", "A.json", "B.json"):
+    for f in ("code.txt", "A.json", "B.json", "rame.txt"):
         if os.path.exists(os.path.join(a.sortie, f)):
             os.remove(os.path.join(a.sortie, f))
     port = random.randint(18800, 19500)

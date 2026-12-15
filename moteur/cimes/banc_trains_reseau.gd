@@ -69,6 +69,7 @@ func _initialize() -> void:
 	tra.lignes[0]["retard"] = 42.0
 	tra.lignes[0]["regime"] = 0.0
 	trb.lignes[0]["marche"] = true
+	b._trains_vus[n] = [true, 2]           # (B a vu son train repartir : aucun geste en attente)
 	var pub: Array = a._lignes_a_publier()
 	var e: Array = []
 	for x in pub:
@@ -85,6 +86,19 @@ func _initialize() -> void:
 	trb.lignes[0]["retard"] = 0.0
 	b._caler({"t": "lignes", "id": 3, "tc": b.maintenant(), "d": [e]}, 3)
 	_verif("état d'un joueur qui n'est pas le pilote ignoré", float(trb.lignes[0]["retard"]) == 0.0)
+	# --- course : B arrête au pupitre, l'état de l'hôte (en marche) arrive avant que le geste soit relevé
+	trb.lignes[0]["marche"] = true
+	trb.lignes[0]["cran"] = 2
+	b._trains_vus[n] = [true, 2]
+	b._prise.clear()
+	trb.commander(trb.lignes[0], "arreter")
+	var e2: Array = e.duplicate()
+	e2[4] = 0
+	e2[5] = 2
+	b._caler({"t": "lignes", "id": 1, "tc": b.maintenant(), "d": [e2]}, 1)
+	_verif("geste au pupitre pas effacé par l'état du pilote arrivé avant son relevé", not bool(trb.lignes[0]["marche"]))
+	b._suivre_trains()
+	_verif("puis relevé (ordre parti, main demandée)", b._trains_vus[n] == [false, 2] and b._prise.has(n))
 	# --- noms au format du relais
 	var re := RegEx.create_from_string(RE_LIGNE)
 	var long: String = "tramway_du_mont_blanc_saint_gervais_le_fayet_nid_d_aigle"
