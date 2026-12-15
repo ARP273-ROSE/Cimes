@@ -224,10 +224,23 @@ func _tracer(d: Dictionary) -> Dictionary:
 			tries.append(stops[k])
 	# bout de ligne dont le quai tombe en tunnel (relevé : le Nid d'Aigle) : reculé jusqu'à 120 m pour sortir au jour —
 	# le quai, la gare et son auvent étaient dessinés contre la voûte (image du 15/12/2026)
+	# Si la voûte n'y mord que de 40 m au plus (Nid d'Aigle : le relevé finit 20 m après la sortie du tunnel), c'est
+	# la tête du tunnel qui recule (ESTIMÉ), pas l'arrêt.
 	var demi_q: float = float(l["demi_rame"]) + 3.0 + L_RAMPE
 	for k in [0, tries.size() - 1]:
 		var sens: float = 1.0 if k == 0 else -1.0
 		var s0: float = tries[k]["s"]
+		var i0: int = maxi(int((s0 - demi_q) / PAS), 0)
+		var i1: int = mini(int((s0 + demi_q) / PAS) + 1, n)
+		var mordus: int = 0
+		for i in range(i0, i1):
+			mordus += 1 if ouvr[i] == 1 else 0
+		if mordus > 0 and mordus * PAS <= 40.0:
+			for i in range(i0, i1):
+				if ouvr[i] == 1:
+					ouvr[i] = 0
+			l["ouvr"] = ouvr
+			continue
 		for pas_d in range(61):
 			var s1: float = s0 + sens * pas_d * PAS
 			if s1 < bas or s1 > haut:
