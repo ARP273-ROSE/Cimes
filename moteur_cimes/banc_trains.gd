@@ -7,6 +7,9 @@
 ##   … --ligne=CLÉ --tour      le piéton fait le tour complet de cette ligne dans une rame : chaque tronçon, montée puis
 ##   … --toutes-lignes         descente ; ou de toutes les lignes de la station, l'une après l'autre
 ##   … --pas=0.0333            seconde d'horaire par image (défaut 1/60 : un joueur à 60 images par seconde)
+## Toujours : profil en long sans cassure (rayon de raccordement vertical), quais et bâtiments hors du gabarit de toutes
+## les voies, et — si le décor a des routes — un passage à niveau traversé par une rame : barrières levées et feux
+## éteints avant, feux et sonnerie puis barrières baissées à l'approche, baissées au passage, relevées après.
 ## L'horaire est alors mené par le banc, image par image (horloge simulée : avec --fixed-fps le tour va aussi vite que la
 ## machine calcule, et le résultat ne dépend plus de l'heure ni de la charge). Une ligne « TRONCON … » par tronçon :
 ## mêmes seuils que le contrôle « emporté jusqu'à l'arrêt suivant », plus la dérive du piéton dans la voiture.
@@ -89,8 +92,16 @@ func _tick() -> void:
 			_fin()
 			return
 		_controler_horaires()
-		_phase = 1
-		_preparer_tour()
+		_controler_voie()
+		_phase = 30
+		_debut_ms = Time.get_ticks_msec()
+		return
+	if _phase == 30 or _phase == 31:
+		if _essai_passage():
+			_phase = 1
+			_debut_ms = 0
+			_trains.instant_fige = NAN
+			_preparer_tour()
 		return
 	if _phase == 10:
 		_tour_de_ligne()
@@ -491,3 +502,108 @@ func _controler_horaires() -> void:
 			"%d rames, cycle %.0f s, %d arrêts, %d évitements, %.2f m/s au plus pour %.2f m/s attendus" % [l["n_rames"], l["C"],
 				stops.size(), (l["boucles"] as Array).size(), v_max, v_att])
 		_verif("%s : croisements sur évitement" % l["cle"], String(c["conflit"]) == "", c["conflit"])
+
+
+# --- voie, quais, passages à niveau ------------------------------------------------------------------------------------
+
+## Profil en long : rayon de raccordement vertical le plus court (sur ±10 m) au moins celui de la ligne, et pas de
+## cassure d'un pas au suivant (essai à l'écran du 15/12/2026 : « tes rails forment des angles quand il y a une
+## variation de pente »). Quais et bâtiments : hors du gabarit de toutes les voies.
+func _controler_voie() -> void:
+	for l in _trains.lignes:
+		var r_min: float = TrainsDomaine.RAYON_MIN_CREM if l["cremaillere"] else TrainsDomaine.RAYON_MIN_ADH
+		var rv: Array = _trains.rayon_vertical_min(l)
+		var cm: Array = _trains.cassure_max(l)
+		_verif("%s : profil en long sans cassure" % l["cle"], float(rv[0]) >= r_min and float(cm[0]) <= 1.5 * TrainsDomaine.PAS / r_min,
+			"rayon vertical le plus court %.0f m (abscisse %.0f, %.0f m demandés), plus forte cassure %.4f (abscisse %.0f)" % [
+				float(rv[0]), float(rv[1]), r_min, float(cm[0]), float(cm[1])])
+	var fautes: Array = _trains.controler_quais()
+	var det: PackedStringArray = PackedStringArray()
+	for f in fautes:
+		det.append("%s : %.2f m en %s" % [f[0], float(f[1]), (f[2] as Vector3).snappedf(0.1)])
+	_verif("quais et bâtiments hors du gabarit des voies", fautes.is_empty(),
+		("%d contrôlés" % _trains._geo_quais.size()) if fautes.is_empty() else "; ".join(det))
+	for q in _trains.quais_corriges:
+		print("        (corrigé) ", q)
+
+
+var _pn: Dictionary = {}
+var _pn_t: Array = []            # [entrée de la rame sur le passage, sortie, fin de l'essai]
+var _pn_vu: Dictionary = {}
+
+
+## Un passage à niveau traversé par une rame, l'horaire mené par le banc (0,25 s par image). Rend vrai une fois fini.
+func _essai_passage() -> bool:
+	if _phase == 30:
+		if not _trains.passages_cherches:
+			if Time.get_ticks_msec() - _debut_ms > 4 * 60 * 1000:
+				_verif("passages à niveau cherchés", not DecorPC.disponible(), "routes du décor pas lues en 4 minutes")
+				return true
+			return false
+		_verif("passages à niveau posés", true, "%d" % _trains.passages.size())
+		if _trains.passages.is_empty():
+			return true
+		# la première entrée d'une rame sur le passage, au moins une annonce et 20 s plus tard, sans demande 12 s avant
+		# l'annonce
+		var maintenant: float = Time.get_unix_time_from_system()
+		for pn in _trains.passages:
+			var l: Dictionary = pn["l"]
+			for r in _trains.rames:
+				if r["ligne"] != l:
+					continue
+				for iv in pn["occupe"]:
+					var t_e: float = float(iv[0]) - float(r["phase"]) + float(l["retard"])
+					while t_e < maintenant + 60.0:
+						t_e += float(l["C"])
+					var t_s: float = t_e + float(iv[1]) - float(iv[0])
+					if not _trains._pn_demande(pn, t_e - TrainsDomaine.PN_ANNONCE_S - 12.0) and _pn.is_empty():
+						_pn = pn
+						_pn_t = [t_e, t_s, t_s + TrainsDomaine.PN_COURSE + 8.0]
+		if _pn.is_empty():
+			_verif("passage à niveau : une rame le traverse", false, "aucune entrée libre sur un cycle")
+			return true
+		# le piéton à côté du passage : la caméra y est, les nœuds y sont animés
+		var sk: Node3D = _main.skieur
+		sk.global_position = (_pn["p"] as Vector3) + Vector3(12.0, 2.0, 12.0)
+		_main.collisions.assurer_autour(sk.global_position)
+		# (10 s de plus : l'état d'avant, à l'heure réelle, a le temps de retomber)
+		_trains.instant_fige = float(_pn_t[0]) - TrainsDomaine.PN_ANNONCE_S - 22.0
+		_pn_vu = {"avant": [], "annonce": false, "au_passage": [], "apres": [], "son": false, "bras_bas": INF}
+		_phase = 31
+		return false
+	var t: float = _trains.instant_fige
+	var t_e: float = _pn_t[0]
+	var t_s: float = _pn_t[1]
+	if t >= t_e - TrainsDomaine.PN_ANNONCE_S - 11.0 and (_pn_vu["avant"] as Array).is_empty():
+		_pn_vu["avant"] = [_pn["barre"], _pn["feux_on"], _pn["sonne"]]
+	if t > t_e - TrainsDomaine.PN_ANNONCE_S + 0.5 and t < t_e - TrainsDomaine.PN_ANNONCE_S + TrainsDomaine.PN_RETARD_BARRIERE - 0.5:
+		if bool(_pn["feux_on"]) and bool(_pn["sonne"]) and float(_pn["barre"]) == 0.0:
+			_pn_vu["annonce"] = true
+		if (_pn["son"] as AudioStreamPlayer3D).playing:
+			_pn_vu["son"] = true
+	if t >= (t_e + t_s) * 0.5 and (_pn_vu["au_passage"] as Array).is_empty():
+		var s_rame: float = INF
+		for r in _trains.rames:
+			if r["ligne"] == _pn["l"] and not (r["etat"] as Dictionary).is_empty():
+				s_rame = minf(s_rame, absf(float(r["etat"]["s"]) - float(_pn["s"])))
+		var b: Basis = (_pn["bras"][0][0] as Node3D).basis
+		_pn_vu["au_passage"] = [_pn["barre"], _pn["feux_on"], s_rame]
+		_pn_vu["bras_bas"] = absf(b.x.y)          # bras à plat : son axe x horizontal
+	if t >= float(_pn_t[2]):
+		_pn_vu["apres"] = [_pn["barre"], _pn["feux_on"], _pn["sonne"]]
+		var av: Array = _pn_vu["avant"]
+		var pa: Array = _pn_vu["au_passage"]
+		var ap: Array = _pn_vu["apres"]
+		var lieu: String = "%s, abscisse %.0f m" % [_pn["l"]["cle"], float(_pn["s"])]
+		_verif("passage à niveau : avant, barrières levées, feux éteints, sonnerie muette", float(av[0]) == 0.0 and not bool(av[1]) and not bool(av[2]),
+			"%s : barre %.2f, feux %s, sonnerie %s" % [lieu, float(av[0]), av[1], av[2]])
+		_verif("passage à niveau : à l'approche, feux et sonnerie, puis les barrières", bool(_pn_vu["annonce"]) and bool(_pn_vu["son"]),
+			"feux et sonnerie barrières levées : %s ; son 3D joué : %s" % [_pn_vu["annonce"], _pn_vu["son"]])
+		_verif("passage à niveau : au passage de la rame, barrières baissées, feux", float(pa[0]) >= 0.999 and bool(pa[1]) \
+			and float(pa[2]) < float(_pn["l"]["demi_rame"]) + 1.0 and float(_pn_vu["bras_bas"]) < 0.06,
+			"barre %.2f, feux %s, rame à %.1f m du passage, bras %.3f" % [float(pa[0]), pa[1], float(pa[2]), float(_pn_vu["bras_bas"])])
+		_verif("passage à niveau : après, tout relevé et éteint", float(ap[0]) == 0.0 and not bool(ap[1]) and not bool(ap[2]),
+			"barre %.2f, feux %s, sonnerie %s" % [float(ap[0]), ap[1], ap[2]])
+		return true
+	_trains.instant_fige = t + 0.25
+	return false
