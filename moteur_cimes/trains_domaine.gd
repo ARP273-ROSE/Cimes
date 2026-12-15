@@ -235,11 +235,19 @@ func _tracer(d: Dictionary) -> Dictionary:
 		var mordus: int = 0
 		for i in range(i0, i1):
 			mordus += 1 if ouvr[i] == 1 else 0
-		if mordus > 0 and mordus * PAS <= 40.0:
+		# (et seulement si le relief n'y passe pas au-dessus de la voie : sinon c'est un vrai tunnel, l'arrêt y reste —
+		# aux Montuires, le piéton posé à bord était soulevé par la montagne, banc du 15/12/2026)
+		var a_ciel: bool = true
+		for i in range(i0, i1):
+			if ouvr[i] == 1 and _relief != null:
+				var hs: float = float(_relief.call("hauteur_sol", pts[i].x, pts[i].z))
+				a_ciel = a_ciel and (not is_finite(hs) or hs < pts[i].y + 1.0)
+		if mordus > 0 and mordus * PAS <= 40.0 and a_ciel:
 			for i in range(i0, i1):
 				if ouvr[i] == 1:
 					ouvr[i] = 0
 			l["ouvr"] = ouvr
+			quais_corriges.append("%s, bout à %.0f m : tête de tunnel reculée de %.0f m (quai au jour)" % [l["cle"], s0, mordus * PAS])
 			continue
 		for pas_d in range(61):
 			var s1: float = s0 + sens * pas_d * PAS
@@ -250,6 +258,8 @@ func _tracer(d: Dictionary) -> Dictionary:
 				sous_voute = sous_voute or ouvr[i] == 1
 			if not sous_voute:
 				tries[k]["s"] = s1
+				if pas_d > 0:
+					quais_corriges.append("%s, bout à %.0f m : arrêt reculé de %.0f m hors du tunnel" % [l["cle"], s0, pas_d * PAS])
 				break
 	l["stops"] = tries
 	return l
