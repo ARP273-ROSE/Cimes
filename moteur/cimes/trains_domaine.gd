@@ -1148,6 +1148,12 @@ func _nommer_bouts() -> void:
 				if String(st3["nom"]) == cand:
 					cand = ""
 			st["nom"] = cand
+		# bout de ligne nommé comme un arrêt de la même ligne (Montenvers : voie de garage 220 m au-delà de la gare de
+		# Chamonix-Montenvers, relevé du 15/12/2026) : le train y retourne, mais pas de second point de départ homonyme
+		for k in [0, stops.size() - 1]:
+			for k2 in range(stops.size()):
+				if k2 != k and String(stops[k2]["nom"]) != "" and stops[k2]["nom"] == stops[k]["nom"]:
+					stops[k]["garage"] = true
 
 
 var _edifices_lus: Array = []
@@ -2233,6 +2239,8 @@ func departs() -> Array:
 		var stops: Array = l["stops"]
 		for k in range(stops.size()):
 			var st: Dictionary = stops[k]
+			if st.get("garage", false):
+				continue
 			var x: Transform3D = _repere(l, float(st["s"]), false)
 			var larg_q: float = float(st.get("largeur", LARGEUR_QUAI))
 			var p: Vector3 = to_global(x * Vector3(float(st.get("cote", 1.0)) * (demi_l + JEU_QUAI + larg_q * 0.5),
@@ -2244,6 +2252,10 @@ func departs() -> Array:
 				var sol: float = float(_relief.call("hauteur_sol", lp.x, lp.z))
 				if is_finite(sol) and sol > lp.y + SOUS_SOL_MAX:
 					continue
+				# quai sous le sol affiché de moins de SOUS_SOL_MAX (versant qui monte à côté de la voie : terminus
+				# d'Émosson, 0,48 m, banc du 15/12/2026) : le piéton est posé sur ce sol, là où il atterrit de toute façon
+				if is_finite(sol) and sol > lp.y:
+					p = to_global(Vector3(lp.x, sol + 0.05, lp.z))
 			var avant: Vector3 = -x.basis.z
 			var nom: String = String(st["nom"])
 			if nom == "":
