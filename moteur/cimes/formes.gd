@@ -3,10 +3,12 @@ extends RefCounted
 ## cylindres, coupoles, profils extrudés. Rien ici ne touche à la scène : utilisable hors du fil principal.
 
 
-## Une surface en construction (sommets et normales, trois par triangle).
+## Une surface en construction (sommets et normales, trois par triangle ; couleurs de sommets facultatives : une par
+## sommet, ou aucune).
 class Surf:
 	var v: PackedVector3Array = PackedVector3Array()
 	var n: PackedVector3Array = PackedVector3Array()
+	var c: PackedColorArray = PackedColorArray()
 
 
 ## Surface de la matière `nom` dans `d` (créée au besoin).
@@ -137,10 +139,18 @@ static func maillage(d: Dictionary, mats: Dictionary) -> ArrayMesh:
 		a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = s.v
 		a[Mesh.ARRAY_NORMAL] = s.n
+		if s.c.size() == s.v.size():
+			a[Mesh.ARRAY_COLOR] = s.c
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		if mats.has(nom):
 			m.surface_set_material(m.get_surface_count() - 1, mats[nom])
 	return m
+
+
+## Couleur `col` aux sommets de `s` qui n'en ont pas encore (ceux posés depuis la dernière teinte).
+static func teindre(s: Surf, col: Color) -> void:
+	for _i in range(s.v.size() - s.c.size()):
+		s.c.append(col)
 
 
 ## Nombre de triangles des surfaces `d`.
