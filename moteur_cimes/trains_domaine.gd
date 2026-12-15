@@ -1386,10 +1386,13 @@ func _equiper(l: Dictionary, k: int, rang: int, cote: float, larg: float, d: Dic
 	var u1: float = u0 + larg
 	var demi: float = float(l["demi_rame"]) + 3.0
 	var bois: String = "bois_sombre" if style == "vallee" else "bois"
+	# arrêt sous la voûte d'un tunnel (relevé : le Nid d'Aigle) : ni bâtiment, ni auvent, ni abri contre la roche
+	var ouvr: PackedByteArray = l["ouvr"]
+	var sous_voute: bool = ouvr[clampi(int(round(s / PAS)), 0, ouvr.size() - 1)] == 1
 	# lampadaires : tous les 12 m au fond du quai (sous l'auvent, des lampes pendues à sa charpente)
 	# (panneau à la longueur du nom : 0,2 m par lettre, de 2,9 à 5,2 m ; aux grandes gares, un à chaque bout de l'auvent)
 	var dp: float = clampf(nom.length() * 0.1 + 0.3, 1.45, 2.6)
-	var l_auvent: float = clampf(demi - 1.5 - 2.0 * dp, 4.0, 15.0) if rang == 2 else 0.0
+	var l_auvent: float = clampf(demi - 1.5 - 2.0 * dp, 4.0, 15.0) if rang == 2 and not sous_voute else 0.0
 	var z_panneaux: Array = [-(l_auvent + 0.8 + dp), l_auvent + 0.8 + dp] if rang == 2 else ([-6.5] if rang == 1 else [])
 	var z: float = -demi + 1.0
 	while z <= demi - 0.9:
@@ -1414,6 +1417,10 @@ func _equiper(l: Dictionary, k: int, rang: int, cote: float, larg: float, d: Dic
 		_bg(F.surf(d, "panneau_cadre"), xp, u1 - 0.32, u1 - 0.28, h + 2.15, h + 2.85, -dp, dp)
 		_bg(F.surf(d, "panneau"), xp, u1 - 0.33, u1 - 0.32, h + 2.20, h + 2.80, -dp + 0.05, dp - 0.05)
 		_etiquette(corps, origine, xp * Vector3(u1 - 0.335, h + 2.5, 0.0), xp.basis.x * -1.0, nom, 0.36, 2.0 * dp - 0.2)
+	if sous_voute:
+		_banc(d, _repere_gare(l, s, 4.0, cote, origine), u1 - 0.55, h, bois)
+		quais_corriges.append("%s %s : arrêt sous la voûte, ni bâtiment ni auvent" % [l["cle"], nom])
+		return
 	if rang == 2:
 		var n_int: int = _auvent(d, l, s, cote, origine, u0, u1, h, l_auvent, style)
 		var pas_p: float = 2.0 * l_auvent / n_int
