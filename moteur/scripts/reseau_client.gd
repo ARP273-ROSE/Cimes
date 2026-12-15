@@ -244,7 +244,8 @@ func _poll_liste(delta: float) -> void:
 		_t_liste -= delta
 		if _t_liste <= 0.0:
 			_t_liste = PERIODE_LISTE
-			_ws_liste.send_text(JSON.stringify({"t": "liste"}))
+			# (avec la station : le relais ne donne que ses salons ; un relais d'avant l'ignore, le tri ci-dessous reste)
+			_ws_liste.send_text(JSON.stringify({"t": "liste", "station": station_jeu}))
 		# (un bouton de la liste peut fermer cette connexion pendant liste_recue : on s'arrête là)
 		while _ws_liste != null and _ws_liste.get_available_packet_count() > 0:
 			var d: Variant = JSON.parse_string(_ws_liste.get_packet().get_string_from_utf8())
