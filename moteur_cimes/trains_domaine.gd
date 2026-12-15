@@ -351,8 +351,8 @@ func _cap(l: Dictionary, s: float) -> Vector3:
 func _ecart(l: Dictionary, s: float) -> float:
 	for b in l["boucles"]:
 		var a: float = absf(s - float(b[0]))
-		if a < DEMI_PLAT + RACCORD:
-			return float(b[1]) * ECART_VOIES * (1.0 - smoothstep(DEMI_PLAT, DEMI_PLAT + RACCORD, a))
+		if a < float(b[2]) + RACCORD:
+			return float(b[1]) * ECART_VOIES * (1.0 - smoothstep(float(b[2]), float(b[2]) + RACCORD, a))
 	return 0.0
 
 
@@ -482,10 +482,20 @@ func _evitements(l: Dictionary) -> void:
 			avant = f
 			u += DT_TABLE
 	lieux.sort()
-	var boucles: Array = []
+	# (plein écart sur au moins 3 demi-rames de part et d'autre du croisement : la rame qui attend à un arrêt est croisée
+	# par une autre qui se range sur la seconde voie à une rame d'écart, sa queue encore une demi-rame plus loin)
+	var demi: float = maxf(DEMI_PLAT, 3.0 * float(l["demi_rame"]) + 3.0)
+	# (croisements à moins de 2 demi-longueurs l'un de l'autre : un seul évitement, centré sur le groupe et allongé de
+	# la moitié de son étendue — avant, il restait centré sur le premier et le second croisement tombait au bout)
+	var groupes: Array = []
 	for s in lieux:
-		if boucles.is_empty() or float(s) - float(boucles[boucles.size() - 1][0]) > 2.0 * DEMI_PLAT:
-			boucles.append([float(s), 1.0])
+		if groupes.is_empty() or float(s) - float(groupes[groupes.size() - 1][1]) > 2.0 * demi:
+			groupes.append([float(s), float(s)])
+		else:
+			groupes[groupes.size() - 1][1] = float(s)
+	var boucles: Array = []
+	for g in groupes:
+		boucles.append([(float(g[0]) + float(g[1])) * 0.5, 1.0, demi + (float(g[1]) - float(g[0])) * 0.5])
 	for b in boucles:
 		var ecarts: Array = [0.0, 0.0]
 		for ds in [-30.0, 0.0, 30.0]:
@@ -528,7 +538,12 @@ func controler(l: Dictionary) -> Dictionary:
 						if absf(_ecart(l, float(ea["s"]) + ds)) < 3.6:
 							libre = false
 					if not libre and conflit == "":
-						conflit = "instant %.0f s, abscisses %.0f et %.0f" % [u, float(etats[a]["s"]), float(etats[b]["s"])]
+						var proche: Array = [NAN, 0.0]
+						for bo in l["boucles"]:
+							if is_nan(float(proche[0])) or absf(float(bo[0]) - float(ea["s"])) < absf(float(proche[0]) - float(ea["s"])):
+								proche = [float(bo[0]), float(bo[2])]
+						conflit = "instant %.0f s, abscisses %.0f et %.0f (évitement %s / %s, le plus proche à %.0f ± %.0f m)" % [u,
+							float(etats[a]["s"]), float(etats[b]["s"]), etats[a]["evite"], etats[b]["evite"], float(proche[0]), float(proche[1])]
 		u += 1.0
 	return {"hors": hors, "v_max": v_max, "conflit": conflit}
 
@@ -601,7 +616,7 @@ func _prevoir_voie(l: Dictionary) -> void:
 		_a_cuire.append([l, s, minf(s + TRONCON, longueur), false])
 		s += TRONCON
 	for b in l["boucles"]:
-		_a_cuire.append([l, maxf(float(b[0]) - DEMI_PLAT - RACCORD, 0.0), minf(float(b[0]) + DEMI_PLAT + RACCORD, longueur), true])
+		_a_cuire.append([l, maxf(float(b[0]) - float(b[2]) - RACCORD, 0.0), minf(float(b[0]) + float(b[2]) + RACCORD, longueur), true])
 	for e in _a_cuire:
 		if e[0] != l:
 			continue
@@ -1042,8 +1057,8 @@ func _relever_axes() -> void:
 		for i in range(pts.size() - 1):
 			_ajouter_axe(pts[i], pts[i + 1], dg)
 		for b in l["boucles"]:
-			var s: float = maxf(float(b[0]) - DEMI_PLAT - RACCORD, 0.0)
-			var fin: float = minf(float(b[0]) + DEMI_PLAT + RACCORD, float(l["L"]) - 1.0)
+			var s: float = maxf(float(b[0]) - float(b[2]) - RACCORD, 0.0)
+			var fin: float = minf(float(b[0]) + float(b[2]) + RACCORD, float(l["L"]) - 1.0)
 			while s < fin:
 				if absf(_ecart(l, s)) > 0.4 or absf(_ecart(l, s + 1.0)) > 0.4:
 					_ajouter_axe(point_voie(l, s, true), point_voie(l, s + 1.0, true), dg)
