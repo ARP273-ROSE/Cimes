@@ -190,8 +190,14 @@ func creer() -> void:
 
 func rejoindre(code_saisi: String) -> void:
 	code = code_saisi.strip_edges().to_upper().replace("-", "").replace(" ", "")
-	_entree = {"t": "rejoindre", "code": code, "nom": nom, "c": [couleur.r, couleur.g, couleur.b], "station": station_jeu}
+	_entree = entree_rejoindre(code)
 	_ouvrir()
+
+
+## Message d'entrée dans un salon : le même au premier essai et aux reconnexions. (La reconnexion l'écrivait sans la
+## station : sur une station de Cimes, le relais la refusait — « autre station » — et l'on restait dehors.)
+func entree_rejoindre(c: String) -> Dictionary:
+	return {"t": "rejoindre", "code": c, "nom": nom, "c": [couleur.r, couleur.g, couleur.b], "station": station_jeu}
 
 
 ## Liste des salons ouverts, redemandée toutes les PERIODE_LISTE s jusqu'à arreter_liste() (panneau fermé, salon
@@ -366,17 +372,25 @@ func _process(delta: float) -> void:
 		var raison: String = _ws.get_close_reason()
 		_ws = null
 		_fin()
+		# Entrée refusée par le relais (fermeture « salon » : autre station, salon plein ou inconnu ; son message
+		# « erreur », envoyé juste avant, est perdu avec la fermeture) : rien à retenter — on retentait cinq fois en vain
+		# sans jamais dire pourquoi (audit du 15/12/2026).
+		if raison == "salon" or raison.begins_with("salon:"):
+			_voulu = false
+			var pourquoi: String = raison.trim_prefix("salon").trim_prefix(":").strip_edges()
+			_statut("Refusé : " + (pourquoi if pourquoi != "" else "salon introuvable, plein ou d'une autre station"))
 		if _voulu and code != "" and _reconnexions < RECONNEXIONS_MAX:
 			_reconnexions += 1
 			_t_reconnexion = 2.0 * pow(2.0, _reconnexions - 1)
-			_entree = {"t": "rejoindre", "code": code, "nom": nom, "c": [couleur.r, couleur.g, couleur.b]}
+			_entree = entree_rejoindre(code)
 			if jeton != "":
 				_entree["jeton"] = jeton
 			_statut("Coupé (%s) — reconnexion…" % raison)
 			guet.signaler("COUPURE", temps_local())
 		else:
 			_voulu = false
-			_statut("Déconnecté" + ((" (%s)" % raison) if raison != "" else ""))
+			if not statut.begins_with("Refusé"):
+				_statut("Déconnecté" + ((" (%s)" % raison) if raison != "" else ""))
 			set_process(_ws_liste != null)
 
 

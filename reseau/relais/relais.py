@@ -138,7 +138,8 @@ async def gerer(ws, registre: S.Registre) -> None:
             except S.Refus as e:
                 COMPTEURS["refus"] += 1
                 await _envoyer(ws, json.dumps({"t": "erreur", "raison": str(e)}))
-                await ws.close(1008, "salon")
+                # (la raison aussi dans la fermeture : le message « erreur » qui la précède est souvent perdu avec elle)
+                await ws.close(1008, ("salon: " + str(e))[:120])
                 salon = None
                 return
         else:
