@@ -4372,6 +4372,9 @@ func _lanceurs() -> void:
 		# les galets du chariot quittent les porteurs pour un rail de même voie, à la même hauteur
 		y_rail = 0.0
 		x_rail = VehiculeRemontee.E_PORTEURS_3S * 0.5
+	if pulsee() and not tricable():
+		await _rail_pulse()
+		return
 	for aval in [true, false]:
 		var s0: float = s_gare(aval, 0.0)
 		var l: float = longueur_zone(aval)
@@ -4457,6 +4460,34 @@ func _lanceurs() -> void:
 		await _pause("lanceurs : fourches")
 		_pneus_fixes(pneus_zone, aval)
 		await _pause("lanceurs : pneus fixes")
+
+
+## Marche pulsée : en gare, les deux galets du chariot (chariot_pulse) roulent sur un rail de demi-tour jaune, dans le
+## prolongement du porteur (même hauteur au-dessus du tracteur), suspendu à la charpente ; ni pneus ni convoyeur.
+func _rail_pulse() -> void:
+	for aval in [true, false]:
+		var s0: float = s_gare(aval, 0.0)
+		var l: float = longueur_zone(aval)
+		var rail: PackedVector3Array = PackedVector3Array()
+		var x: float = -1.0
+		while x <= l + 1.0:
+			rail.append(point(s0 + x)[0] + Vector3(0, DY_PORTEUR_PULSE, 0))
+			x += 0.5
+		var r_node: Node3D = Node3D.new()
+		r_node.name = "Rail" + ("Aval" if aval else "Amont")
+		_enfant(r_node)
+		RemonteeKit.tube(r_node, rail, 0.05, "jaune_poulie", 8)
+		# suspentes du rail à la charpente, tous les 3 m, côté extérieur (les cabines passent dessous, le chariot dessus)
+		var k: int = 0
+		while k < rail.size():
+			var o: Vector3 = _dehors(s0 - 1.0 + 0.5 * k)
+			var pied: Vector3 = rail[k] + o * 0.12
+			RemonteeKit.barre(r_node, rail[k], pied, 0.03, "jaune_poulie", 6)
+			RemonteeKit.barre(r_node, pied, pied + Vector3(0, maxf(Y_CAPOT - DY_PORTEUR_PULSE, 0.5), 0), 0.035, "galva_pylone", 6)
+			k += 6
+		await _pause("rail de demi-tour")
+		MeshMerge.merge(r_node, [], "Rail")
+		await _pause("rail de demi-tour : fusion")
 
 
 ## Pneus d'un lanceur en MultiMesh, un appel par pièce. PC : immobiles, de plus loin qu'on ne les voit
@@ -5516,20 +5547,21 @@ static func chariot_pulse(v: VehiculeRemontee) -> void:
 		pd.add_child(ch)
 	else:
 		v.add_child(ch)
-	# deux galets au-dessus du porteur, l'un derrière l'autre : garnitures orangées, flasques grises (vidéos de la ligne,
-	# 11/12/2026 ; Ø ≈ 0,3 m, ESTIMÉ)
+	# deux galets au-dessus du porteur, l'un derrière l'autre (Ø ≈ 0,3 m, ESTIMÉ). Chariot, flasques et pince SOMBRES
+	# et sans reflet métallique (photos et vidéos de la ligne : chariots noirs ; retour d'essai du 15/12/2026 : gris
+	# clair et métal à 0,3-0,85, ils renvoyaient le ciel et paraissaient blancs sur la page web)
 	var rg: float = 0.15
 	var yg: float = DY_PORTEUR_PULSE + R_PORTEUR_PULSE + rg
 	for zg in [-0.21, 0.21]:
-		RemonteeKit.barre(ch, Vector3(-0.045, yg, zg), Vector3(0.045, yg, zg), rg, "cuivre_garniture", 16)
-		RemonteeKit.barre(ch, Vector3(-0.055, yg, zg), Vector3(-0.045, yg, zg), rg + 0.02, "peinture_gris", 16)
-		RemonteeKit.barre(ch, Vector3(0.045, yg, zg), Vector3(0.055, yg, zg), rg + 0.02, "peinture_gris", 16)
-		RemonteeKit.barre(ch, Vector3(0.0, yg, zg), Vector3(0.10, yg, zg), 0.03, "galva", 8)
+		RemonteeKit.barre(ch, Vector3(-0.045, yg, zg), Vector3(0.045, yg, zg), rg, "caoutchouc", 16)
+		RemonteeKit.barre(ch, Vector3(-0.055, yg, zg), Vector3(-0.045, yg, zg), rg + 0.02, "noir_mat", 16)
+		RemonteeKit.barre(ch, Vector3(0.045, yg, zg), Vector3(0.055, yg, zg), rg + 0.02, "noir_mat", 16)
+		RemonteeKit.barre(ch, Vector3(0.0, yg, zg), Vector3(0.10, yg, zg), 0.03, "noir_mat", 8)
 	# flasque : des axes des galets jusque sous le tracteur, à côté des deux câbles
-	RemonteeKit.boite_en(ch, Vector3(0.025, 0.12, 0.56), Vector3(0.09, yg, 0), "peinture_gris")
-	RemonteeKit.boite_en(ch, Vector3(0.03, yg + 0.12, 0.14), Vector3(0.09, (yg - 0.12) * 0.5, 0), "peinture_gris")
+	RemonteeKit.boite_en(ch, Vector3(0.025, 0.12, 0.56), Vector3(0.09, yg, 0), "noir_mat")
+	RemonteeKit.boite_en(ch, Vector3(0.03, yg + 0.12, 0.14), Vector3(0.09, (yg - 0.12) * 0.5, 0), "noir_mat")
 	# pince fixe : mâchoires serrées sur le tracteur, sous le milieu des galets
-	RemonteeKit.boite_en(ch, Vector3(0.10, 0.12, 0.30), Vector3(0.035, 0.0, 0), "acier_noir")
+	RemonteeKit.boite_en(ch, Vector3(0.10, 0.12, 0.30), Vector3(0.035, 0.0, 0), "noir_mat")
 
 
 const A108_PIVOT_PULSE: Vector3 = VehiculeRemontee.A108_PIVOT
@@ -7338,6 +7370,50 @@ var _pulse_ref: float = 0.0                  # abscisse du véhicule 0 quand le 
 ## trains étant répartis au même pas sur la boucle).
 var _pulse_t_trajet: float = 0.0
 var _pulse_duree_trajet: float = -1.0
+var _pulse_t_arret: float = 0.0               # durée de l'arrêt en cours (prolongé pour un joueur sur le quai)
+## Arrêt en gare : 3 à 4 s (retour d'essai du 15/12/2026 ; réglage « arret » borné à ARRET_PULSE_COURT), prolongé tant
+## qu'un joueur est sur le quai, au plus ARRET_PULSE_MAX s en tout. Démarrage plus doux que le freinage. ESTIMÉS.
+const ARRET_PULSE_COURT: float = 4.0
+const ARRET_PULSE_MAX: float = 45.0
+const A_DEMARRAGE_PULSE: float = 0.3          # m/s² (0 → 10 m/s en 33 s)
+## Rayon (à plat, autour du milieu d'une cabine en gare) et écart de hauteur où un joueur compte « sur le quai ».
+const R_QUAI_PULSE: float = 14.0
+
+
+func _duree_arret_pulse() -> float:
+	return clampf(_pulse("arret", 3.5), 0.0, ARRET_PULSE_COURT)
+
+
+## Un joueur (le nôtre ou un du salon) à pied sur le quai d'une gare où une cabine est à l'arrêt, et pas à bord ?
+func _joueur_quai_pulse() -> bool:
+	if not is_inside_tree():
+		return false
+	var pts: Array = []
+	var mn: Node = get_tree().current_scene
+	var sk: Node3D = mn.get("skieur") as Node3D if mn != null else null
+	var rd: RemonteesDomaine = get_parent() as RemonteesDomaine
+	if sk != null and bool(sk.get("actif")) and (rd == null or rd.a_bord.is_empty()):
+		pts.append(sk.global_position)
+	if RemonteesDomaine.autres_joueurs.is_valid():
+		for j in RemonteesDomaine.autres_joueurs.call():
+			if String(j[1]) == "":
+				pts.append(j[0] as Vector3)
+	if pts.is_empty():
+		return false
+	var locs: Array = []
+	for p in pts:
+		locs.append(to_local(p as Vector3))
+	for e in _vehicules:
+		var sv: float = float(e[1])
+		if String(zone(sv)[0]) == "ligne":
+			continue
+		var pv: Vector3 = point(sv)[0]
+		for lp in locs:
+			var d: Vector3 = (lp as Vector3) - pv
+			# (sous le chariot : le plancher de la cabine est quelques mètres sous le câble)
+			if Vector2(d.x, d.z).length() < R_QUAI_PULSE and d.y > -9.0 and d.y < 2.0:
+				return true
+	return false
 
 
 func _pulse(cle: String, defaut: float) -> float:
@@ -7370,7 +7446,8 @@ func _peupler_pulse() -> void:
 			var z1: float = -_boucle[k + 1].z
 			if (z0 - d) * (z1 - d) <= 0.0 and absf(z1 - z0) > 1e-4 and zone(_cumul[k])[0] == "ligne":
 				_pulse_appuis.append(lerpf(_cumul[k], _cumul[k + 1], (d - z0) / (z1 - z0)))
-	_pulse_attente = _pulse("arret", 30.0)
+	_pulse_attente = _duree_arret_pulse()
+	_pulse_t_arret = 0.0
 	_pinces_tracteur()
 
 
@@ -7435,6 +7512,11 @@ func _marche_pulsee(delta: float, cible: float) -> void:
 		vitesse_reelle = 0.0
 	if _pulse_attente > 0.0:
 		_pulse_attente -= delta
+		_pulse_t_arret += delta
+		# (arrêt prolongé tant qu'un joueur — nous ou un joueur du salon — est sur le quai d'une gare où un train
+		# attend, pas encore monté ; borné à ARRET_PULSE_MAX — retour d'essai du 15/12/2026)
+		if _pulse_attente <= 0.0 and _pulse_t_arret < ARRET_PULSE_MAX and _joueur_quai_pulse():
+			_pulse_attente = 0.25
 		vitesse_reelle = 0.0
 		return
 	_pulse_t_trajet += delta
@@ -7450,22 +7532,18 @@ func _marche_pulsee(delta: float, cible: float) -> void:
 	if _pulse_parti and reste < 0.3 and vitesse_reelle < 0.8:
 		# un train est en gare (et celui d'en face dans l'autre) : arrêt
 		_pulse_parti = false
-		_pulse_attente = _pulse("arret", 30.0)
+		_pulse_attente = _duree_arret_pulse()
+		_pulse_t_arret = 0.0
 		vitesse_reelle = 0.0
 		_pulse_duree_trajet = _pulse_t_trajet
 		_pulse_t_trajet = 0.0
 		return
 	var v: float = minf(cible, sqrt(2.0 * _pulse("acc", A_PULSE) * maxf(reste, 0.0)) + 0.15)
-	var lent: float = _pulse("lent", 2.0)
-	for dec in _pulse_decalages:
-		var sv: float = s0 + dec
-		for sa in _pulse_appuis:
-			var avant: float = fposmod(sa - sv + PRES_APPUI, longueur_boucle)   # (0 à 2·PRES : sur le pylône)
-			if avant <= 2.0 * PRES_APPUI:
-				v = minf(v, lent)
-			elif avant < 400.0:
-				v = minf(v, sqrt(lent * lent + 2.0 * _pulse("acc", A_PULSE) * (avant - 2.0 * PRES_APPUI)))
-	vitesse_reelle = move_toward(vitesse_reelle, v, _pulse("acc", A_PULSE) * delta) if v > vitesse_reelle else v
+	# (plus de ralenti au passage des pylônes : pleine vitesse d'une gare à l'autre, on ne ralentit que pour s'arrêter
+	# en gare — retour d'essai du 15/12/2026, « pas de 10 → 5 → 10 m/s » ; le réglage « lent » est ignoré)
+	# démarrage doux (A_DEMARRAGE_PULSE), freinage au réglage « acc » (arrêt au bon endroit)
+	var a_dem: float = minf(_pulse("acc", A_PULSE), A_DEMARRAGE_PULSE)
+	vitesse_reelle = move_toward(vitesse_reelle, v, a_dem * delta) if v > vitesse_reelle else v
 
 
 ## Régime visé par la ligne seule (consigne, exploitation ; 0 hors marche).
