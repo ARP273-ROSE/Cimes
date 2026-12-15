@@ -561,6 +561,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			e["cavaliers"] = v["cavaliers"]
 		if (v as Dictionary).get("gare_batie") is String and String(v["gare_batie"]) in ["amont", "aval", "les_deux"]:
 			e["gare_batie"] = String(v["gare_batie"])
+		# poulie motrice portée par le chariot de tension, arbre vertical à cardans (outils/completer_station.py) : liste fermée
+		if (v as Dictionary).get("entrainement") is String and String(v["entrainement"]) in ["cardan_aval", "cardan_amont"]:
+			e["entrainement"] = String(v["entrainement"])
 		# téléphérique qui entre en gare à la pente de son câble, sans sabot cintré ni quai à plat (gare en porte-à-faux
 		# au-dessus du vide : Aiguille du Midi, retour d'utilisateur du 11/12/2026)
 		if (v as Dictionary).get("arrivee_pente") is String and String(v["arrivee_pente"]) in ["amont", "aval", "les_deux"]:
@@ -821,8 +824,14 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		cables[cle_c].erase("axe_pylones")
 		if reglages.has(cle_c):                   # (les téléphériques et les lignes pulsées seulement)
 			(reglages[cle_c] as Dictionary).merge(cables[cle_c], true)
-		elif (cables[cle_c] as Dictionary).has("modele_gares"):   # (modèle des gares d'un télésiège fixe : Bossons)
-			reglages[cle_c] = {"modele_gares": cables[cle_c]["modele_gares"]}
+		else:
+			# modèle des gares d'un télésiège fixe (Bossons), entraînement à cardans d'un débrayable (completer_station.py)
+			var r: Dictionary = {}
+			for k in ["modele_gares", "entrainement"]:
+				if (cables[cle_c] as Dictionary).has(k):
+					r[k] = cables[cle_c][k]
+			if not r.is_empty():
+				reglages[cle_c] = r
 	if not reglages.is_empty():
 		tables["REGLAGES"] = reglages
 	var accrochees: Array = _gares_accrochees(ouverte.donnees_moteur("gares.json"))

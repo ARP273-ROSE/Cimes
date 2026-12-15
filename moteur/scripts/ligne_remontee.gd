@@ -4103,12 +4103,34 @@ func _poulie_debrayable(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 	RemonteeKit.cylindre(g, 0.20, 0.20, 0.30, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.38, 0)), "acier", 16)
 	if not (famille == "perche_debrayable" and aval):       # (TKD au départ : réducteur posé sur la roue — TeleskiGare)
 		RemonteeKit.boite_en(g, Vector3(1.8, 0.7, 2.0), c + Vector3(0, 0.88, 0), "galva_pylone")
+	# entraînement (réglage « entrainement », outils/completer_station.py) : « cardan_aval » / « cardan_amont » quand la
+	# fiche met motrice et tension dans la même gare et que l'appareil date d'avant 2010 (ESTIMÉ : entraînements directs
+	# fréquents ensuite) — la poulie motrice est portée par le chariot de tension, le réducteur reste fixe au sol et lui
+	# transmet le couple par un arbre vertical à cardans (photos de la gare amont de Super-Morzine, 15/12/2026) ; l'autre
+	# gare n'a qu'un retour simple. Sans réglage : motrice en amont (réducteur sur la poulie), tension en aval.
+	var entr: String = String(reglage("entrainement", ""))
+	var ici: String = "cardan_" + ("aval" if aval else "amont")
 	if teleski():
 		pass         # (TKD : moteur sur la charpente du départ, contrepoids au fût de l'arrivée — TeleskiGare)
-	elif aval:
+	elif entr.begins_with("cardan_") and entr != ici:
+		pass         # retour simple
+	elif aval or entr == ici:
 		for sx in [-0.8, 0.8]:
 			RemonteeKit.poutre(g, c + Vector3(sx, 1.30, -1.6), c + Vector3(sx, 1.30, 2.6), 0.18, 0.22, "galva_pylone")
 		RemonteeKit.cylindre(g, 0.09, 0.09, 1.6, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), c + Vector3(0, 1.0, 1.9)), "acier", 12)
+		if entr == ici:
+			# socle et réducteur bleus au sol, à 1,3 m du moyeu vers le fond de la gare (hors du pilier central, en deçà
+			# des caisses qui tournent à ~1,9 m de l'axe) ; arbre incliné du réducteur au moyeu, un cardan à chaque bout
+			# (ESTIMÉ : cotes ; le sol de la gare est au niveau du quai, 0)
+			var q_red: Vector3 = Vector3(c.x, 0.0, c.z + (1.3 if aval else -1.3))
+			RemonteeKit.boite_en(g, Vector3(0.8, 0.40, 0.8), q_red + Vector3(0, 0.20, 0), "bleu_reducteur")
+			RemonteeKit.boite_en(g, Vector3(0.6, 0.70, 0.6), q_red + Vector3(0, 0.75, 0), "bleu_reducteur")
+			var j0: Vector3 = q_red + Vector3(0, 1.25, 0)
+			var j1: Vector3 = Vector3(c.x, c.y - 0.35, c.z)
+			if j1.y - j0.y > 0.8:
+				RemonteeKit.barre(g, j0, j1, 0.07, "acier", 10)
+				for j in [j0, j1]:
+					RemonteeKit.boite_en(g, Vector3(0.24, 0.16, 0.24), j, "bleu_reducteur")
 	else:
 		RemonteeKit.boite_en(g, Vector3(1.4, 0.9, 1.4), c + Vector3(0, 1.68, 0), "peinture_anthracite")
 		RemonteeKit.cylindre(g, 0.42, 0.42, 1.5, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), c + Vector3(1.3, 1.68, 0)), "peinture_anthracite", 20)

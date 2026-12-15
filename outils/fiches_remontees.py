@@ -785,6 +785,10 @@ def appliquer(chemin: Path, ligne: dict, f: dict, partage: bool, bilan: dict):
         sur("constructeur", f["constructeur"])
     if "cable_mm" in f:
         sur("diametre_cable", f["cable_mm"], "diametre_cable")
+    # gares motrice et tension de la fiche (« aval » / « amont ») : entraînement de la poulie (completer_station.py)
+    for champ in ("motrice", "tension"):
+        if f.get(champ) in ("aval", "amont"):
+            sur(champ, f[champ])
     if "sens" in f and not partage:
         sur("sens_droite", f["sens"] == "droite")
     if "places" in f and f.get("famille") != "teleski" and ligne.get("famille") not in ("telepherique", "funiculaire"):

@@ -17,6 +17,31 @@ import sys
 from pathlib import Path
 
 
+ANNEE_CARDAN = 2010     # ESTIMÉ : après, entraînements directs fréquents
+
+
+def entrainements_cardan(releve: Path) -> dict:
+    """Entraînement des débrayables (télécabines, télésièges débrayables) d'après les gares motrice et tension de leur
+    fiche (fiches_remontees.py poser) : même gare (aval ou amont) et appareil d'avant ANNEE_CARDAN → « cardan_<gare> »
+    (poulie motrice portée par le chariot de tension, réducteur fixe au sol, arbre vertical à cardans) ; gares
+    différentes → rien (réducteur accouplé directement à la poulie, le dessin par défaut) ; fiche muette (motrice ou
+    tension absente) → rien. {clé de ligne: réglage}."""
+    out = {}
+    for f in sorted(releve.glob("*.json")):
+        if f.name == "station.json" or f.name.startswith("geometrie"):
+            continue
+        try:
+            lg = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(lg, dict) or lg.get("famille") not in ("telecabine", "telesiege_debrayable"):
+            continue
+        m, t, a = lg.get("motrice"), lg.get("tension"), lg.get("annee") or 0
+        if m in ("aval", "amont") and m == t and 0 < int(a) < ANNEE_CARDAN and lg.get("cle"):
+            out[lg["cle"]] = "cardan_" + m
+    return out
+
+
 def decouper(releve: Path, cle: str, gares: list) -> list:
     """Coupe la ligne `cle` du relevé en tronçons à ses gares intermédiaires (une seule ligne de la carte, des gares en
     ligne où le câble est dévié : Jardin Alpin). `gares` : [[lat, lon], …] de l'aval vers l'amont. Écrit `cle_1`,
@@ -202,7 +227,10 @@ def completer(releve: Path, complements: dict) -> dict:
     # livrées des cabines : {clé de ligne: "#caisse#liseré#toit"} (hexadécimal, les deux dernières facultatives)
     cabines = complements.get("cabines")
     sortie = releve / "moteur" / "livrees.json"
-    if isinstance(cabines, dict) and cabines:
+    entrainements = entrainements_cardan(releve)
+    bilan["cardans"] = len(entrainements)
+    if (isinstance(cabines, dict) and cabines) or entrainements:
+        cabines = cabines if isinstance(cabines, dict) else {}
         connues = {json.loads(f.read_text(encoding="utf-8")).get("cle") for f in releve.glob("*.json")
                    if f.name not in ("station.json",) and not f.name.startswith("geometrie")}
         for cle in cabines:
@@ -216,8 +244,12 @@ def completer(releve: Path, complements: dict) -> dict:
             for cle in cables:
                 if cle not in connues:
                     raise SystemExit("câbles d'une ligne absente du relevé : %s" % cle)
-            annexe_c["cables"] = cables
             bilan["cables"] = len(cables)
+        cables = {k: dict(v) for k, v in (cables or {}).items()}
+        for cle, entr in entrainements.items():
+            cables.setdefault(cle, {}).setdefault("entrainement", entr)
+        if cables:
+            annexe_c["cables"] = cables
         sortie.write_text(json.dumps(annexe_c, ensure_ascii=False), encoding="utf-8")
         bilan["cabines"] = len(cabines)
     else:
