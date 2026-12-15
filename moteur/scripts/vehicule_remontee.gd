@@ -725,11 +725,23 @@ func _numero(parent: Node3D, texte: String, pos: Vector3, rot: float, taille: in
 ## station sur la caisse : face opposée aux portes et faces avant/arrière,
 ## au milieu du panneau sous les vitres.
 static var _tex_aigle: ImageTexture = null
+## (caches statiques remplis depuis les fils de construction : sous verrou — relevé du simulateur du funiculaire,
+## 15/12/2026, en plus de ceux de l'audit I2 ; aucun await ni autre verrou dessous)
+static var _aigle_verrou: Mutex = Mutex.new()
+static var _pax_verrou: Mutex = Mutex.new()
 
 
 static func _aigle() -> ImageTexture:
-	if _tex_aigle != null:
-		return _tex_aigle
+	_aigle_verrou.lock()
+	var t: ImageTexture = _tex_aigle
+	if t == null:
+		t = _aigle_fabriquer()
+		_tex_aigle = t
+	_aigle_verrou.unlock()
+	return t
+
+
+static func _aigle_fabriquer() -> ImageTexture:
 	var n: int = 128
 	var img: Image = Image.create(n, n, false, Image.FORMAT_RGBA8)
 	img.fill(Color(1, 1, 1, 0))      # (blanc transparent : pas de liseré sombre une fois adouci)
@@ -760,8 +772,7 @@ static func _aigle() -> ImageTexture:
 	# agrandi en interpolation cubique : bords adoucis (en 128 px nets, l'aigle du Funival était crénelé de près)
 	img.resize(512, 512, Image.INTERPOLATE_CUBIC)
 	img.generate_mipmaps()
-	_tex_aigle = ImageTexture.create_from_image(img)
-	return _tex_aigle
+	return ImageTexture.create_from_image(img)
 
 
 ## Panneau sous les vitres, au milieu du premier tronçon de caisse (repère de
@@ -1120,8 +1131,16 @@ var _pax_places: int = 0
 
 
 static func _maillages_passagers() -> Dictionary:
-	if not _pax_maillages.is_empty():
-		return _pax_maillages
+	_pax_verrou.lock()
+	var d: Dictionary = _pax_maillages
+	if d.is_empty():
+		d = _maillages_passagers_fabriquer()
+		_pax_maillages = d
+	_pax_verrou.unlock()
+	return d
+
+
+static func _maillages_passagers_fabriquer() -> Dictionary:
 	var mat: ShaderMaterial = SkieurMesh.materiau()
 	var m: Dictionary = {}
 	for pose in ["assis", "skis"]:
@@ -1129,7 +1148,6 @@ static func _maillages_passagers() -> Dictionary:
 			m["p:%s:%s" % [pose, coiffe]] = SkieurMesh.passager(pose, coiffe, mat)
 	m["g:skis_pieds"] = SkieurMesh.skis_aux_pieds(mat)
 	m["g:skis"] = SkieurMesh.skis(mat)
-	_pax_maillages = m
 	return m
 
 
