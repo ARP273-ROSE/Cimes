@@ -8,6 +8,8 @@
 ##       [--passagers]   (cabine_pulse, telecabine : toutes les places occupées, et contrôle que chaque occupant — passager
 ##                        dessiné, ou joueur assis à chaque place — reste dans la caisse ; code de sortie 1 sinon)
 ##   --modele=telecabine : la télécabine ordinaire de la même famille (témoin du contrôle des occupants).
+##       [--famille=FAMILLE] (cabine_omega4 par défaut : cabine_sigma_diamond, cabine_ancienne…) [--places=N] (places de la
+##       fiche, VehiculeRemontee.places_cabine : 4 à 16 ; caisse à la taille)
 ##   --modele=gare_funitel : une ligne de funitel courte (voie 7,2 m, trois pylônes), en marche ; --vise dans le repère
 ##                           de la ligne (gare aval : z de 0 au fond) ; à la capture, l'angle de chaque poulie de gare.
 extends SceneTree
@@ -168,12 +170,17 @@ func _initialize() -> void:
 		lf.construire()
 		_lf = lf
 		_attente = 400
-
+	elif modele == "cabine_pulse" or modele == "telecabine":
 		# cabine d'une télécabine pulsée bicâble (Panoramic) : chariot sur le porteur, pince sur le tracteur ;
 		# telecabine : la même famille sur une ligne ordinaire (pince débrayable, tige de guidage)
 		sol.position.y = -6.0
 		var v2: VehiculeRemontee = VehiculeRemontee.new()
 		v2.famille = "cabine_omega4"
+		for a3 in OS.get_cmdline_user_args():
+			if a3.begins_with("--famille="):
+				v2.famille = a3.trim_prefix("--famille=")
+			elif a3.begins_with("--places=") and "places_cabine" in v2:
+				v2.set("places_cabine", int(a3.trim_prefix("--places=")))
 		v2.cabine = true
 		v2.teinte = teinte
 		v2.sans_tige = modele == "cabine_pulse"
@@ -278,17 +285,20 @@ func _tick() -> void:
 
 
 ## Occupants dans la caisse : chaque sommet du maillage d'un occupant, ramené dans le repère de la coque (non mise à
-## l'échelle), doit tenir dans le profil de la coque à sa hauteur (|x| et |z| maxi des sommets de la coque dans une
+## l'échelle), doit tenir dans le profil de la coque à sa hauteur (|x| et |z| maxi des sommets de la coque et des vitres dans une
 ## tranche de 5 cm). Occupants : les passagers dessinés (toutes les places) et, à chaque place assise de la cabine,
 ## le même passager assis posé comme le joueur (place_assise, tourné vers la banquette d'en face, bassin reculé de
 ## SkieurJoueur.RECUL_ASSIS). Repère du véhicule au repos (balancement nul).
 func _occupants_dans_la_caisse(v: VehiculeRemontee) -> bool:
-	var coque: Mesh = VehiculeRemontee._maillage_cabine(v.famille, v.teinte)["coque"]
+	var mailles: Dictionary = VehiculeRemontee._maillage_cabine(v.famille, v.teinte)
+	var coque: Mesh = mailles["coque"]
 	var ech: Vector3 = v.echelle_caisse() if v.has_method("echelle_caisse") else (Vector3(0.78, 1.0, 0.82) if v.sans_tige else Vector3.ONE)
 	var o_caisse: Vector3 = Vector3(0.0, -VehiculeRemontee.H_SUSP_CABINE - 0.10, 0.0)
 	var tr: float = 0.05
 	var prof: Dictionary = {}
+	# (coque et vitrage : entre deux bandes de cadre, la coque seule n'a de sommets qu'aux arêtes des angles)
 	var cv: PackedVector3Array = coque.get_faces()
+	cv.append_array((mailles["vitres"] as Mesh).get_faces())
 	var bb: AABB = AABB(cv[0], Vector3.ZERO)
 	for q in cv:
 		bb = bb.expand(q)

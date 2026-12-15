@@ -205,7 +205,7 @@ func _parametres_chainette() -> void:
 	# téléskis : les fiches gardent souvent le 47 mm par défaut ; un câble de téléski fait 14-20 mm
 	var d_c: float = 16.0 if teleski() and diametre_cable >= 30.0 else diametre_cable
 	var w_cable: float = 0.0039 * d_c * d_c * g                            # N/m
-	var places: int = VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[1]
+	var places: int = places_tc() if places_tc() > 0 else VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[1]
 	var m_v: float = masse_vehicule()                                      # kg à vide, pince comprise
 	var e: float = maxf(espacement, 8.0)
 	var w_desc: float = w_cable + m_v * g / e
@@ -234,6 +234,14 @@ var reglages: Dictionary = {}
 
 func reglage(cle: String, defaut: Variant) -> Variant:
 	return reglages.get(cle, defaut)
+
+
+## Places de la fiche d'une télécabine des stations de la porte (réglage « places_cabine », mis par la porte ; 0
+## ailleurs : la caisse de la famille, VehiculeRemontee.places_cabine).
+func places_tc() -> int:
+	if not famille.begins_with("cabine") or famille in ["cabine_3s", "cabine_tph", "cabine_funitel"]:
+		return 0
+	return int(reglage("places_cabine", 0))
 
 
 func masse_vehicule() -> float:

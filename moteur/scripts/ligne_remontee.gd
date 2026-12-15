@@ -544,6 +544,8 @@ func occupation(montee: bool) -> float:
 func places_vehicule() -> int:
 	if pulsee() and famille.begins_with("cabine"):
 		return VehiculeRemontee.PLACES_PULSE          # (petite cabine du pulsé : VehiculeRemontee.petite_cabine)
+	if places_tc() > 0:
+		return places_tc()
 	return VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[1]
 
 
@@ -4576,6 +4578,10 @@ func demi_interieur() -> Vector2:
 	if pulsee() and not tricable():
 		# (petite cabine du pulsé : caisse réduite dans le plan)
 		return Vector2(1.15 * VehiculeRemontee.ECH_CAISSE_PULSE.x, 0.80 * VehiculeRemontee.ECH_CAISSE_PULSE.z)
+	if places_tc() > 0 and not tricable() and not funitel():
+		# (caisse à la taille des places de la fiche)
+		var e: Vector3 = VehiculeRemontee.echelle_places(places_tc())
+		return Vector2(1.15 * e.x, 0.80 * e.z)
 	# (funitel : même caisse que le 3S — parois à 1,50 et 1,44 m du milieu, VehiculeRemontee.formes_collision)
 	return Vector2(1.30, 1.25) if tricable() or funitel() else Vector2(1.15, 0.80)
 
@@ -5515,6 +5521,7 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	v.lieu = quartier if quartier != station else ""
 	v.teinte = DonneesStation.table("TEINTES_CABINES").get(String(name), "")
 	v.sans_tige = pulsee()
+	v.places_cabine = places_tc()
 	v.pince_a108 = String(name) in DonneesStation.table("LIGNES_A108")
 	_enfant(v)
 	await v.construire_par_tranches(_pause.bind("véhicules : fabrication"))
@@ -5698,7 +5705,7 @@ func _preparer_noyau() -> void:
 	n.set_portillons(xa)
 	n.set_appuis(_appuis if _n_appuis >= 2 else PackedFloat32Array())
 	var v0: VehiculeRemontee = _vehicules[0][0]
-	var places: int = VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[1]
+	var places: int = places_vehicule()
 	n.set_constantes({
 		"vitesse": vitesse, "v_embarquement": v_embarquement, "l_frein": L_FREIN, "l_ouverture": L_OUVERTURE,
 		"fixe": fixe(), "sens_droite": sens_droite, "signe_montee": signf(_x_brin(true)),

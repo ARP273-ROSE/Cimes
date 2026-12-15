@@ -106,6 +106,11 @@ const ECH_CAISSE_PULSE: Vector3 = Vector3(0.78, 1.0, 0.82)
 const PLACES_PULSE: int = 4
 ## Largeur d'une place assise de cabine (m).
 const PAS_PLACE_CABINE: float = 0.46
+## Places de la fiche d'une télécabine des stations ouvertes par la porte (réglage « places_cabine » de la ligne ;
+## 0 : la caisse de 10 places de la famille, comme à Tignes et Val d'Isère). La caisse est alors mise à la taille
+## (echelle_places) : banquettes de places/2, caisse plus ou moins longue en travers du câble, plus large au-delà de
+## 10 places (retour d'utilisateur du 15/12/2026 : « leur capacité n'est pas toujours la même »).
+var places_cabine: int = 0
 var masse: float = 650.0
 var longueur_pendule: float = 2.6
 ## Pince → toit de la télécabine, mesuré en vidéo : Daille 1,46, Tovière 1,45, Solaise 1,65.
@@ -143,6 +148,10 @@ const DESCRIPTIONS: Dictionary = {
 	"cabine_omega4": ["CWA Omega IV, 8-10 places (pince Doppelmayr)", 10, "doppelmayr"],
 	"cabine_diamond": ["Sigma Diamond EVO, 10 places (pince Poma)", 10, "poma"],
 	"cabine_symphony": ["Sigma Symphony, 10 places (pince Poma)", 10, "poma"],
+	# (stations de la porte : formes propres, 4 à 12 places — VehiculeRemontee.places_cabine)
+	"cabine_sigma_diamond": ["Sigma Diamond, 4-12 places (pince Poma)", 10, "poma"],
+	"cabine_sigma_symphony": ["Sigma Symphony, 4-10 places (pince Poma)", 10, "poma"],
+	"cabine_ancienne": ["Cabine de 4-6 places des années 1970-1990 (pince débrayable)", 6, "poma"],
 	"cabine_3s": ["CWA Zeta, 30 places (3S Doppelmayr)", 30, "3s"],
 	"cabine_tph": ["Cabine de téléphérique va-et-vient (Von Roll), 80-115 places", 80, "tph"],
 	"perche_enrouleur": ["Perche à enrouleur (téléski TKE)", 1, "fixe"],
@@ -216,7 +225,7 @@ static func _ranger_modele(cle: String, md: Array) -> void:
 
 func _type() -> String:
 	return "%s|%s|%s|%s|%s|%s|%s|%s" % [famille, str(miroir), livree, teinte, str(pince_a108), style_tph, str(cote_tph), lieu] \
-		+ ("|pulse" if sans_tige else "")
+		+ ("|pulse" if sans_tige else "") + ("|%d" % places_cabine if places_cabine > 0 else "")
 
 
 func construire() -> void:
@@ -384,6 +393,8 @@ func _fabriquer_pince() -> void:
 	cabine = famille.begins_with("cabine")
 	if petite_cabine():
 		places = PLACES_PULSE
+	elif cabine and places_cabine > 0:
+		places = places_cabine
 	if famille.begins_with("perche") or famille == "cabine_3s" or famille == "cabine_tph":
 		return
 	if constructeur() == "fixe":
@@ -872,7 +883,8 @@ func _logo_station(cab: Node3D, face_portes: float) -> void:
 	if livree != "Val d'Isère" and livree != "Tignes":
 		if lieu.is_empty():
 			return
-		var encre_l: Color = Color(0.93, 0.93, 0.93) if teinte == "noire" or famille == "cabine_diamond" else Color(0.08, 0.10, 0.16)
+		var encre_l: Color = Color(0.93, 0.93, 0.93) if teinte == "noire" or est_diamond(famille) or famille == "cabine_ancienne" \
+			else Color(0.08, 0.10, 0.16)
 		for e in logo_elements(famille, "lieu", -face_portes):
 			_numero(cab, lieu, e[1], e[2], 64, _px_pour(lieu, e[4]), encre_l, e[3])
 		return
@@ -1192,9 +1204,15 @@ func _places_passagers() -> Array:
 				out.append([Transform3D(Basis.IDENTITY, Vector3(-0.85 + 0.34 * ix, yp, -0.36 + 0.36 * iz)), false])
 		return out
 	if cabine:
+		var nb: int = places_banquette()
 		for avant in [false, true]:
-			for i in range(places / 2):
+			for i in range(nb):
 				out.append([Transform3D(Basis(Vector3.UP, PI) if avant else Basis.IDENTITY, place_assise(i, avant)), true])
+		# (15-16 places : le reste debout entre les banquettes, en travers)
+		var debout: int = places - 2 * nb
+		for k in range(maxi(0, debout)):
+			var yd: float = -H_SUSP_CABINE - 0.10 - 2.25 + 0.15
+			out.append([Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3((float(k) - (debout - 1) * 0.5) * 0.42, yd, 0.0)), false])
 		return out
 	for k in range(places):
 		out.append([Transform3D(Basis.IDENTITY, place_assise(k)), true])
@@ -1377,16 +1395,67 @@ func petite_cabine() -> bool:
 	return sans_tige and famille.begins_with("cabine") and famille != "cabine_3s" and famille != "cabine_tph"
 
 
-## Échelle de la caisse dans le repère du véhicule (1 sauf la petite cabine du pulsé).
+## Échelle de la caisse dans le repère du véhicule (1 sauf la petite cabine du pulsé et les places de la fiche).
 func echelle_caisse() -> Vector3:
-	return ECH_CAISSE_PULSE if petite_cabine() else Vector3.ONE
+	if petite_cabine():
+		return ECH_CAISSE_PULSE
+	if cabine and places_cabine > 0:
+		return echelle_places(places_cabine)
+	return Vector3.ONE
 
 
-## Places par banquette d'une télécabine (5 ; 2 dans la petite cabine du pulsé ; 6 au 3S).
+## Caisse d'une télécabine de `n` places, relative à celle de 10 places (Omega V : 2,46 m en travers du câble, 1,68 m
+## dans son sens, 2,25 m de haut ; banquettes de 5 places de 46 cm). La hauteur ne change pas (plancher au niveau du
+## quai) ; en travers, la longueur des banquettes (n/2 places de PAS_PLACE_CABINE et le jeu des bouts) ; dans le sens
+## du câble, l'espace entre les banquettes. Cotes ESTIMÉES (pas de cotes publiées trouvées, 15/12/2026 :
+## documentation de travail hors du dépôt) : 4 places comme l'Omega III du pulsé (photos), 12 places à banquettes de
+## 6, 15-16 places « presque carrées » (CWA : 10 assis, 5 debout) — banquettes de 5, caisse élargie pour les debout.
+static func echelle_places(n: int) -> Vector3:
+	if n <= 0:
+		return Vector3.ONE
+	if n <= 10 and n >= 9:
+		return Vector3(1.02, 1.0, 1.0)          # (les coudes des places des bouts touchaient les flancs)
+	if n <= 4:
+		return Vector3(0.66, 1.0, 0.80)
+	if n <= 6:
+		return Vector3(0.78, 1.0, 0.86)
+	if n <= 8:
+		return Vector3(0.90, 1.0, 0.93)
+	if n <= 12:
+		return Vector3(1.23, 1.0, 1.08)
+	return Vector3(1.06, 1.0, 1.36)
+
+
+## Places par banquette d'une télécabine (5 ; 2 dans la petite cabine du pulsé ; 6 au 3S ; la moitié des places de
+## la fiche, arrondie au-dessus — 5 places : 3 + 3 —, 5 au-delà de 12 : le reste debout).
 func places_banquette() -> int:
 	if famille == "cabine_3s":
 		return 6
+	if cabine and places_cabine > 0 and not petite_cabine():
+		return 5 if places > 12 else maxi(1, (places + 1) / 2)
 	return maxi(1, places / 2)
+
+
+## Sigma Diamond (Tignes : « cabine_diamond » ; stations de la porte : « cabine_sigma_diamond »).
+static func est_diamond(fam: String) -> bool:
+	return fam == "cabine_diamond" or fam == "cabine_sigma_diamond"
+
+
+## Formes de caisse propres aux stations de la porte (Tignes et Val d'Isère gardent les leurs).
+static func forme_propre(fam: String) -> bool:
+	return fam == "cabine_sigma_diamond" or fam == "cabine_sigma_symphony" or fam == "cabine_ancienne"
+
+
+## Demi-largeurs (x en travers, z dans le sens du câble) de la coque à `d` m sous le toit, entre deux anneaux.
+static func _demi_coque(fam: String, d: float) -> Vector2:
+	var pr: Array = _profil_cabine(fam)
+	for i in range(pr.size() - 1):
+		var d0: float = -float(pr[i][0])
+		var d1: float = -float(pr[i + 1][0])
+		if d >= d0 and d <= d1:
+			var t: float = (d - d0) / maxf(d1 - d0, 1e-4)
+			return Vector2(lerpf(float(pr[i][1]), float(pr[i + 1][1]), t), lerpf(float(pr[i][2]), float(pr[i + 1][2]), t))
+	return Vector2(float(pr[pr.size() - 1][1]), float(pr[pr.size() - 1][2]))
 
 
 ## Place (rang sur la banquette) la plus proche de l'abscisse `x` (m, en travers, repère du véhicule) d'une
@@ -1448,11 +1517,12 @@ func formes_collision(cote_ext: float) -> Array:
 		f.append([Vector3(0.06, 2.2, 1.6), Vector3(cote_ext * 1.17, yb + 1.15, 0), true])    # côté portes
 		f.append([Vector3(2.2, 0.45, 0.40), Vector3(0, yb + 0.37, BANC_Z), false])      # banquettes
 		f.append([Vector3(2.2, 0.45, 0.40), Vector3(0, yb + 0.37, -BANC_Z), false])
-		if petite_cabine():
-			# (caisse réduite dans le plan : parois et banquettes avec elle)
+		var ech: Vector3 = echelle_caisse()
+		if ech != Vector3.ONE:
+			# (caisse réduite ou agrandie dans le plan : parois et banquettes avec elle)
 			for e in f:
-				e[0] = (e[0] as Vector3) * ECH_CAISSE_PULSE
-				e[1] = (e[1] as Vector3) * ECH_CAISSE_PULSE
+				e[0] = (e[0] as Vector3) * ech
+				e[1] = (e[1] as Vector3) * ech
 		return f
 	var W: float = _largeur_siege()
 	var y_s: float = -_haut_suspente() - 0.12 - 0.98
@@ -2070,8 +2140,9 @@ func _cabine() -> void:
 	var cab: Node3D = Node3D.new()
 	cab.name = "Caisse"
 	cab.position = Vector3(0, -hs - 0.10, 0)
-	if sans_tige:
-		cab.scale = ECH_CAISSE_PULSE        # Omega III de 4 places (photos) : plancher et quai inchangés
+	# (Omega III de 4 places du pulsé, photos ; caisse à la taille des places de la fiche : plancher et quai inchangés,
+	# la hauteur ne change pas)
+	cab.scale = echelle_caisse()
 	add_child(cab)
 	var H: float = _CAB_H
 	var mailles: Dictionary = _maillage_cabine(famille, teinte)
@@ -2109,9 +2180,11 @@ func _cabine() -> void:
 		_skis_ranges.append(sk)
 		_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * PORTE_DEMI)])
 	# tampons de caoutchouc aux quatre angles, à hauteur du bas des vitres
+	# (formes propres des stations de la porte : posés sur la coque à cette hauteur)
+	var ab_t: Vector2 = Vector2(1.24, 0.66) if not forme_propre(famille) else _demi_coque(famille, 1.12) + Vector2(0.03, -0.20)
 	for sx in [-1.0, 1.0]:
 		for sz2 in [-1.0, 1.0]:
-			var tp: Vector3 = Vector3(sx * 1.24, -1.12, sz2 * 0.66)
+			var tp: Vector3 = Vector3(sx * ab_t.x, -1.12, sz2 * ab_t.y)
 			RemonteeKit.coussin(cab, Vector3(0.10, 0.42, 0.16), Transform3D(Basis.IDENTITY, tp), "noir_mat", 0.045)
 	# intérieur : plancher, deux banquettes de 5 places (46 cm) face à face,
 	# dossiers contre les faces longues, plafonnier
@@ -2120,7 +2193,7 @@ func _cabine() -> void:
 	RemonteeKit.boite_en(cab, Vector3(2.00, 0.03, 0.95), Vector3(0, yp + 0.005, 0), "noir_mat")
 	for k in range(-3, 4):
 		RemonteeKit.boite_en(cab, Vector3(1.90, 0.012, 0.02), Vector3(0, yp + 0.025, k * 0.14), "acier")
-	var sieges: String = "assise_grise" if famille != "cabine_diamond" else "assise_noire"
+	var sieges: String = "assise_grise" if not est_diamond(famille) else "assise_noire"
 	# (petite cabine du pulsé : 2 places par banquette, aux abscisses des occupants — place_assise —, coussins de
 	# 0,44 m réels malgré la caisse réduite ; sinon 5 places de 46 cm)
 	var ech: Vector3 = echelle_caisse()
@@ -2131,18 +2204,22 @@ func _cabine() -> void:
 		for i in range(nb):
 			var xi: float = (i - (nb - 1) * 0.5) * PAS_PLACE_CABINE / ech.x
 			var lc: float = 0.44 / ech.x
-			RemonteeKit.coussin(cab, Vector3(lc, 0.09, 0.42), Transform3D(Basis(Vector3.RIGHT, -sz * 0.06), Vector3(xi, yp + 0.41, zb)), sieges, 0.035)
-			RemonteeKit.coussin(cab, Vector3(lc, 0.50, 0.07), Transform3D(Basis(Vector3.RIGHT, sz * 0.12), Vector3(xi, yp + 0.76, sz * (BANC_Z + 0.22))), sieges, 0.03)
+			# (profondeur réelle des coussins dans une caisse élargie : 15 places)
+			var pz: float = 1.0 if ech.z <= 1.0 else ech.z
+			RemonteeKit.coussin(cab, Vector3(lc, 0.09, 0.42 / pz), Transform3D(Basis(Vector3.RIGHT, -sz * 0.06), Vector3(xi, yp + 0.41, zb)), sieges, 0.035)
+			RemonteeKit.coussin(cab, Vector3(lc, 0.50, 0.07 / pz), Transform3D(Basis(Vector3.RIGHT, sz * 0.12),
+				Vector3(xi, yp + 0.76, sz * (BANC_Z + 0.22 / pz))), sieges, 0.03)
 	RemonteeKit.boite_en(cab, Vector3(1.20, 0.02, 0.50), Vector3(0, -0.22, 0), "blanc_plaque")
 	# numéro de la cabine (le même que sur la pince), en blanc dans le cadre
 	# noir sous le toit, sur les quatre faces (retour d'utilisateur, 23/10/2026 :
 	# « pas de numéro sur les cabines »)
 	var no: String = "%02d" % numero
 	# (cadre noir entre le toit et le haut des vitres, au-dessus des portes)
-	for f in [[Vector3(0, -0.16, 0.515), 0.0], [Vector3(0, -0.16, -0.515), PI], [Vector3(1.005, -0.16, 0.0), PI * 0.5],
-			[Vector3(-1.005, -0.16, 0.0), -PI * 0.5]]:
+	var ab_n: Vector2 = Vector2(1.005, 0.515) if not forme_propre(famille) else _demi_coque(famille, 0.16) + Vector2(0.02, 0.02)
+	for f in [[Vector3(0, -0.16, ab_n.y), 0.0], [Vector3(0, -0.16, -ab_n.y), PI], [Vector3(ab_n.x, -0.16, 0.0), PI * 0.5],
+			[Vector3(-ab_n.x, -0.16, 0.0), -PI * 0.5]]:
 		_numero(cab, no, f[0], f[1], 56, 0.0018, Color(1, 1, 1), 0.0, "%02d")
-	if famille == "cabine_diamond":
+	if est_diamond(famille):
 		# porte-skis extérieurs sur la face opposée aux portes : deux paniers
 		for sz in [-1.0, 1.0]:
 			var zp: float = sz * 0.45
@@ -3040,6 +3117,10 @@ static func _profil_cabine(fam: String) -> Array:
 		]:
 			anneaux.append([-float(c[0]), c[1], c[2], c[3], c[4]])
 		return anneaux
+	if forme_propre(fam):
+		for c in _cotes_propres(fam):
+			anneaux.append([-float(c[0]), c[1], c[2], c[3], c[4]])
+		return anneaux
 	var cotes: Array = [
 		# d,    a,    b,    bande
 		[0.00, 0.80, 0.40, "toit"],
@@ -3067,6 +3148,63 @@ static func _profil_cabine(fam: String) -> Array:
 		var b: float = c[2]
 		anneaux.append([-float(c[0]), a, b, minf(0.34, b * 0.55), c[3]])
 	return anneaux
+
+
+## Formes propres aux stations de la porte (caisse de 10 places, mise ensuite à la taille : echelle_places), d'après
+## photos et fiches de constructeurs (POMA, Sigma ; documentation de travail hors du dépôt). Cotes ESTIMÉES sur photos,
+## même enveloppe que l'Omega (2,46 × 1,68 × 2,25 m) pour garder plancher, quai, porte et banquettes ; rayon d'angle
+## limité aux portes (la baie est prise sur le pan droit de la face X+). Teintes neutres, sans marque.
+##   Diamond (Sigma, depuis 2003) : coque à facettes (angles coupés en pans droits), flancs presque droits, vitrage
+##     panoramique jusqu'à 0,6 m du plancher, toit plat débordant, caisse gris anthracite.
+##   Symphony (Sigma, années 1990-2000) : coque ronde et bombée (ventre plus large que le toit et le fond), toit en
+##     dôme clair, grandes vitres galbées, bas de caisse clair qui se resserre en coupelle.
+##   Ancienne (années 1970-1990, toutes marques : Poma, Montaz Mautino, Gimar, Agudio…) : caisse anguleuse, flancs
+##     droits, petits angles, toit plat clair à rebord, bandeau de vitres plus étroit, bas de caisse coloré.
+static func _cotes_propres(fam: String) -> Array:
+	match fam:
+		"cabine_sigma_diamond":
+			return [
+				# d,    a,    b,    r,    bande
+				[0.00, 1.02, 0.62, 0.20, "toit"],
+				[0.07, 1.14, 0.74, 0.24, "toit"],
+				[0.11, 1.12, 0.72, 0.24, "cadre"],
+				[0.19, 1.13, 0.74, 0.26, "vitre"],
+				[0.80, 1.19, 0.81, 0.30, "vitre"],
+				[1.52, 1.23, 0.84, 0.32, "cadre"],
+				[1.60, 1.23, 0.84, 0.32, "caisse"],
+				[1.92, 1.17, 0.77, 0.30, "caisse"],
+				[2.12, 1.06, 0.63, 0.24, "caisse"],
+				[2.25, 0.94, 0.50, 0.18, ""],
+			]
+		"cabine_sigma_symphony":
+			return [
+				[0.00, 0.74, 0.38, 0.30, "toit"],
+				[0.06, 0.92, 0.52, 0.34, "toit"],
+				[0.13, 1.03, 0.63, 0.34, "cadre"],
+				[0.19, 1.09, 0.69, 0.34, "vitre"],
+				[0.50, 1.19, 0.79, 0.34, "vitre"],
+				[0.95, 1.25, 0.86, 0.36, "vitre"],
+				[1.30, 1.24, 0.85, 0.36, "cadre"],
+				[1.36, 1.23, 0.84, 0.36, "liseré"],
+				[1.42, 1.22, 0.83, 0.36, "caisse"],
+				[1.75, 1.19, 0.79, 0.34, "caisse"],
+				[2.00, 1.13, 0.70, 0.32, "caisse"],
+				[2.17, 1.04, 0.56, 0.30, "caisse"],
+				[2.25, 0.88, 0.44, 0.28, ""],
+			]
+		_:
+			return [
+				[0.00, 1.10, 0.74, 0.06, "toit"],
+				[0.06, 1.20, 0.84, 0.08, "toit"],
+				[0.14, 1.18, 0.82, 0.08, "cadre"],          # (numéros blancs sur le bandeau sombre)
+				[0.24, 1.18, 0.82, 0.08, "cadre"],
+				[0.30, 1.18, 0.82, 0.08, "vitre"],
+				[1.12, 1.18, 0.82, 0.08, "cadre"],
+				[1.18, 1.18, 0.82, 0.08, "caisse"],
+				[2.02, 1.18, 0.82, 0.08, "caisse"],
+				[2.15, 1.12, 0.76, 0.07, "caisse"],
+				[2.25, 1.02, 0.66, 0.06, ""],
+			]
 
 
 ## Points du contour (rectangle à coins arrondis), toujours dans le même
@@ -3172,17 +3310,19 @@ static func _mat_cabine(nom: String, fam: String, teinte_: String = "") -> Mater
 	var base: String = nom
 	match nom:
 		"caisse":
-			base = {"cabine_diamond": "cabine_noire", "cabine_symphony": "cabine_blanche", "cabine_3s": "cabine_blanche", "cabine_tph": "cabine_blanche"}.get(fam, "cabine_rouge")
+			base = {"cabine_diamond": "cabine_noire", "cabine_symphony": "cabine_blanche", "cabine_3s": "cabine_blanche", "cabine_tph": "cabine_blanche",
+				"cabine_sigma_diamond": "peinture_anthracite", "cabine_sigma_symphony": "cabine_blanche", "cabine_ancienne": "cabine_bleue"}.get(fam, "cabine_rouge")
 		"jupe":
 			base = "blanc_plaque"                # tôle perforée de la jupe
 		"liseré":
-			base = {"cabine_diamond": "acier", "cabine_symphony": "cabine_bleue", "cabine_3s": "cabine_noire", "cabine_tph": "cabine_bleue"}.get(fam, "cabine_rouge")
+			base = {"cabine_diamond": "acier", "cabine_symphony": "cabine_bleue", "cabine_3s": "cabine_noire", "cabine_tph": "cabine_bleue",
+				"cabine_sigma_diamond": "acier", "cabine_sigma_symphony": "peinture_gris", "cabine_ancienne": "cabine_blanche"}.get(fam, "cabine_rouge")
 		"toit":
-			base = "cabine_blanche" if fam == "cabine_tph" or fam == "cabine_3s" else "cabine_noire"
+			base = "cabine_blanche" if fam in ["cabine_tph", "cabine_3s", "cabine_sigma_symphony", "cabine_ancienne"] else "cabine_noire"
 		"cadre":
 			base = "cabine_noire"
 		"vitre":
-			base = {"cabine_tph": "vitre_bleue", "cabine_3s": "vitre_bleu_clair"}.get(fam, "vitre_teintee")
+			base = {"cabine_tph": "vitre_bleue", "cabine_3s": "vitre_bleu_clair", "cabine_ancienne": "vitre"}.get(fam, "vitre_teintee")
 	if nom == "vitre" and fam == "cabine_tph" and teinte_.begins_with("#"):
 		base = "vitre_teintee"                   # (livrée propre : vitrage sombre des cabines récentes, d'après photos)
 	if teinte_ == "noire" and (nom == "caisse" or nom == "liseré" or nom == "toit"):
@@ -3257,7 +3397,7 @@ static func _maillage_cabine(fam: String, teinte_: String = "") -> Dictionary:
 			var rr: float = R_RONDE * float(r[1]) / 1.52
 			anneaux.append(_contour(rr, rr, maxf(rr - PLAT_RONDE, 0.05)))
 			continue
-		anneaux.append(_contour(r[1], r[2], r[3] + (R_PANS_FORNET if pans else 0.0), pans))
+		anneaux.append(_contour(r[1], r[2], r[3] + (R_PANS_FORNET if pans else 0.0), pans or fam == "cabine_sigma_diamond"))
 	var n: int = anneaux[0].size()
 	var st: Dictionary = {}
 	var st_porte: Dictionary = {1.0: {}, -1.0: {}}
@@ -3300,6 +3440,9 @@ static func _maillage_cabine(fam: String, teinte_: String = "") -> Dictionary:
 			if dans_baie:
 				var cote: float = 1.0 if s_mid > 0.0 else -1.0
 				var mp: String = "vitre" if y1 > -H + 0.45 else "cadre"
+				if fam == "cabine_ancienne":
+					# (vantaux à vitre haute et panneau bas à la couleur de la caisse, sous le bandeau de vitres)
+					mp = "vitre" if y1 > -1.13 else "caisse"
 				# montants des vantaux : bords de la baie et jonction centrale
 				if absf(s_mid) > s_porte - 0.05 or absf(s_mid) < 0.06:
 					mp = "cadre"
