@@ -309,6 +309,10 @@ func _ouvrir() -> void:
 func _fin() -> void:
 	connecte = false
 	pairs.clear()
+	var tr0: Node = _trains()
+	if tr0 != null:
+		tr0.set("instant_fige", NAN)
+	_trains_vus.clear()
 	for lg in _cal_lignes:
 		if is_instance_valid(lg):
 			(lg as LigneRemontee).facteur_temps = 1.0
@@ -365,6 +369,7 @@ func _process(delta: float) -> void:
 		while _ws.get_available_packet_count() > 0:
 			_recevoir(_ws.get_packet().get_string_from_utf8())
 		if connecte:
+			_horloge_trains()
 			_journal(delta)
 			_envoyer(delta)
 			_dessiner()
@@ -1970,3 +1975,24 @@ func _cacher_cordes(vues: Array) -> void:
 				if is_instance_valid(mi2):
 					(mi2 as Node).queue_free()
 			_cordes_mi.erase(id2)
+
+
+# --- trains d'une station (Cimes, TrainsDomaine) -----------------------------------------------------------------
+
+## Les rames suivent un horaire fonction de l'heure (TrainsDomaine.instant : l'heure UTC de l'appareil). Dans un salon,
+## c'est l'heure du relais (temps commun) : deux appareils dont l'horloge diffère d'une seconde voyaient la même rame à
+## une seconde de trajet l'une de l'autre (audit du 15/12/2026). TrainsDomaine.instant_fige, posé à chaque image, revient
+## à l'heure de l'appareil (NAN) à la sortie du salon.
+const PREFIXE_TRAIN: String = "trn_"
+var _trains_vus: Dictionary = {}           # nom réseau → [marche, cran] (dernier état publié, reçu ou vu)
+
+
+func _trains() -> Node:
+	var tr: Node = main.get_node_or_null("Trains") if main != null and is_instance_valid(main) else null
+	return tr if tr != null and tr.get("lignes") is Array and tr.has_method("commander") else null
+
+
+func _horloge_trains() -> void:
+	var tr: Node = _trains()
+	if tr != null:
+		tr.set("instant_fige", maintenant())
