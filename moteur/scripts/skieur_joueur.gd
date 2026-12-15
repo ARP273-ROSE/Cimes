@@ -2319,10 +2319,18 @@ func _camera() -> void:
 func dehors(relief: ReliefBuilder) -> bool:
 	if relief == null or support != null:
 		return false
-	var h: float = relief.hauteur(global_position.x, global_position.z)
-	var tp: Array = relief.terrain_piece(global_position.x, global_position.z)
+	return lieu_dehors(relief, global_position)
+
+
+## Ce point est-il à l'air libre (ni sous le relief, ni dans un bâtiment) ? Sert aussi pour la caméra : skieur dans
+## une gare ou à bord d'un train, caméra en orbite dehors.
+static func lieu_dehors(relief: ReliefBuilder, p: Vector3) -> bool:
+	if relief == null:
+		return false
+	var h: float = relief.hauteur(p.x, p.z)
+	var tp: Array = relief.terrain_piece(p.x, p.z)
 	if not is_nan(float(tp[0])):
 		if bool(tp[1]):
 			return false          # dans un bâtiment
 		h = float(tp[0])
-	return global_position.y > h - 3.0
+	return p.y > h - 3.0

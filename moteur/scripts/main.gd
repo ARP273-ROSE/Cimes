@@ -909,6 +909,14 @@ func _suite_process(delta: float) -> void:
 	# skieur : à l'air libre, c'est le jour (relief, ciel, soleil) ; dans
 	# une rame en plein tunnel, le relief ne sert à rien
 	var dehors: bool = mode_skieur and skieur != null and skieur.dehors(relief)
+	# skieur dans une gare ou à bord d'un train, caméra dehors (orbite, 3e personne) : le jour et la brume du dehors,
+	# pas le brouillard « tunnel » (0,004/m + volumétrique) qui voilait tout l'écran d'une teinte bleutée selon
+	# l'angle (retour d'essai iPad du 15/12/2026). Pas dans les rames du funiculaire (Perce-Neige, Funival).
+	if not dehors and mode_skieur and skieur != null and relief != null and relief.pret \
+			and not (skieur.support != null and skieur.support.get_parent() is Cabin) and not _skieur_en_tunnel():
+		var cam_d: Camera3D = get_viewport().get_camera_3d()
+		if cam_d != null and SkieurJoueur.lieu_dehors(relief, cam_d.global_position):
+			dehors = true
 	_maj_jour(delta, dehors)
 	if mode_skieur or (skieur != null and skieur.actif):
 		_maj_nuit(delta, dehors)
