@@ -816,6 +816,10 @@ static func calable(lg: LigneRemontee) -> bool:
 
 
 static func _reference(lg: LigneRemontee) -> int:
+	# (marche pulsée : le véhicule 0, tête de son train — un autre véhicule en ligne pouvait être la 2e ou 3e cabine
+	# d'un train chez l'un et la 1re chez l'autre, et les trains restaient décalés de l'écart des cabines)
+	if lg.pulsee() and not lg._vehicules.is_empty():
+		return 0
 	for k in range(lg._vehicules.size()):
 		if lg.zone_vehicule(k) == "ligne":
 			return k
@@ -1060,7 +1064,8 @@ func _caler(d: Dictionary, id: int) -> void:
 		var v: float = lg.vitesse_reelle
 		var f: float = 1.0
 		var k: int = _reference(lg)
-		var esp: float = lg.espacement
+		# (marche pulsée : les véhicules se ressemblent d'un train au suivant, pas d'un espacement au suivant)
+		var esp: float = lg._pas_pulse() if lg.pulsee() else lg.espacement
 		var sh: float = float(e[1]) + vh * age
 		var ecart: float = wrapf(sh - float(lg._vehicules[k][1]), -esp * 0.5, esp * 0.5) if k >= 0 else 0.0
 		if k >= 0 and absf(v) < 0.05 and absf(vh) < 0.05:
@@ -1348,7 +1353,7 @@ func _place_a_bord(id: int, ref: Dictionary, t: float) -> Vector3:
 		pr["choix"] = cle
 		pr["veh"] = int(ab[1])
 	elif cur >= 0 and cur < lg._vehicules.size() and absf(wrapf(float(lg._vehicules[cur][1]) - s,
-			-lg.longueur_boucle * 0.5, lg.longueur_boucle * 0.5)) < lg.espacement * 0.35:
+			-lg.longueur_boucle * 0.5, lg.longueur_boucle * 0.5)) < ecart_voisins(lg) * 0.35:
 		pass
 	elif int(pv[0]) < 0 or float(pv[1]) > lg.espacement:
 		return Vector3.INF
@@ -1366,6 +1371,12 @@ func _place_a_bord(id: int, ref: Dictionary, t: float) -> Vector3:
 	if nv.position.distance_to(pc) > 3.0:
 		return lg.global_transform * pc + nv.global_transform.basis * o
 	return nv.global_transform * o
+
+
+## Écart entre deux véhicules voisins : l'espacement, ou en marche pulsée l'écart des cabines d'un même train (gardé à
+## l'espacement de la ligne, un joueur restait dessiné dans la cabine voisine de la sienne, 6 m plus loin).
+static func ecart_voisins(lg: LigneRemontee) -> float:
+	return clampf(lg._pulse("ecart", 6.0), 3.0, 40.0) if lg.pulsee() else lg.espacement
 
 
 ## Notre véhicule le plus proche de l'abscisse `s` d'une ligne : [indice, distance] ([-1, INF] sans véhicule).
