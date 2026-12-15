@@ -1078,6 +1078,27 @@ func _nommer_bouts() -> void:
 			if String(st["nom"]) != "":
 				continue
 			var p: Vector3 = _pt(l, float(st["s"]))
+			# une gare modélisée en édifice à moins de 300 m : son nom, pas de second bâtiment — d'abord celle dont le nom
+			# reprend un mot du nom de la ligne (« Gare de Chamonix-Montenvers » pour le Montenvers, pas la gare voisine)
+			var m_ed: float = 300.0
+			var mots: PackedStringArray = PackedStringArray()
+			for mot in String(l["nom"]).replace("-", " ").replace(":", " ").split(" ", false):
+				if mot.length() > 4:
+					mots.append(mot.to_lower())
+			for ed in _edifices():
+				var de: float = Vector2(p.x - float(ed[0].x), p.z - float(ed[0].y)).length()
+				if de >= 300.0:
+					continue
+				for mot2 in mots:
+					if String(ed[1]).to_lower().contains(mot2):
+						de -= 1000.0
+						break
+				if String(ed[1]).begins_with("Gare d") and de < m_ed:
+					m_ed = de
+					st["nom"] = String(ed[1]).trim_prefix("Gare de ").trim_prefix("Gare du ").trim_prefix("Gare d'")
+					st["batiment"] = false
+			if String(st["nom"]) != "":
+				continue
 			var mieux: float = 300.0
 			for l2 in lignes:
 				if l2 == l:
@@ -1102,6 +1123,26 @@ func _nommer_bouts() -> void:
 				if String(st3["nom"]) == cand:
 					cand = ""
 			st["nom"] = cand
+
+
+var _edifices_lus: Array = []
+var _edifices_cherches: bool = false
+
+
+## Édifices modélisés de la station (annexe edifices.json) : [[Vector2 (x, z), nom], …].
+func _edifices() -> Array:
+	if _edifices_cherches:
+		return _edifices_lus
+	_edifices_cherches = true
+	if DonneesStation.fichiers == null:
+		return _edifices_lus
+	var brut: PackedByteArray = DonneesStation.octets("edifices.json", "")
+	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8()) if not brut.is_empty() else null
+	if lu is Dictionary and (lu as Dictionary).get("edifices") is Array:
+		for e in lu["edifices"]:
+			if e is Dictionary and (e as Dictionary).has("x") and (e as Dictionary).has("z"):
+				_edifices_lus.append([Vector2(float(e["x"]), float(e["z"])), String(e.get("nom", ""))])
+	return _edifices_lus
 
 
 ## Rang d'un arrêt : 2 grande gare (liste, ou bout de ligne nommé), 1 halte nommée, 0 arrêt sans nom.
@@ -1491,6 +1532,12 @@ func _batiment(l: Dictionary, st: Dictionary, cote: float, u1: float, h: float, 
 			emprise.append(x * Vector3(uu, h + 1.0, zz) + origine)
 			uu += 1.0
 		zz += 1.0
+	# (un édifice modélisé à moins de 35 m du bâtiment — la vraie gare du Montenvers — : pas de bâtiment générique)
+	var c_bat: Vector3 = x * Vector3((ua + ub) * 0.5, 0.0, 0.0) + origine
+	for ed in _edifices():
+		if Vector2(c_bat.x - float(ed[0].x), c_bat.z - float(ed[0].y)).length() < 35.0:
+			quais_corriges.append("%s %s : bâtiment voyageurs générique non posé (édifice modélisé « %s » à côté)" % [l["cle"], st["nom"], ed[1]])
+			return
 	if _degagement_min(emprise) < 0.3:
 		quais_corriges.append("%s %s : bâtiment voyageurs non posé (gabarit d'une autre voie à %.2f m)" % [l["cle"], st["nom"], _degagement_min(emprise)])
 		return
