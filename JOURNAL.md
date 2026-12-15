@@ -1,5 +1,22 @@
 # Journal de Cimes
 
+## 0.2.19 — Le Fayet, trains, télécabines, jeu à plusieurs (15/12/2026)
+
+- **Vallée de Chamonix** : le relief va jusqu'à Saint-Gervais-les-Bains – Le Fayet ; le Tramway du Mont-Blanc et le
+  Mont-Blanc Express partent de la gare du Fayet ; le tramway s'arrête aussi à Saint-Gervais-les-Bains et à Bellevue.
+  Décor haute définition refait.
+- **Trains** : voie sans cassure aux changements de pente, quais hors de la voie, gares dessinées ligne par ligne,
+  passages à niveau avec barrières, feux et sonnerie ; intérieur propre au Montenvers, au Tramway du Mont-Blanc et au
+  Mont-Blanc Express ; croisements mieux placés sur les évitements.
+- **Télécabines** : caisse à la capacité de chaque appareil (4 à 16 places) ; cabines Poma de leur propre dessin,
+  anciennes petites cabines pour les vieux appareils.
+- **Glacier des Bossons** : télésiège biplace à pince fixe, station motrice en bas, renvoi sur estacade en bois en haut.
+- **Funitels** : quatre vraies pinces par cabine, poulies de gare qui tournent, pylônes d'après photos.
+- **Jeu à plusieurs** : trains et cabines à l'heure commune, pupitre des trains partagé, passagers à leur place chez
+  les autres, salons séparés par station, reconnexion.
+- **Faune** : marmottes plus nombreuses, avec leur vrai sifflement d'alarme ; chamois plus proches.
+- **Stabilité** : constructions des remontées en parallèle mieux protégées.
+
 ## 0.2.18 — Chamonix à Courmayeur à pied et en cabine, chariot de l'Aiguille du Midi (14/12/2026)
 
 - **Aiguille du Midi, sommet** : une galerie dans le rocher mène de la passerelle au départ du Panoramic.
