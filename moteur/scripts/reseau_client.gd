@@ -678,6 +678,7 @@ func _envoyer(delta: float) -> void:
 		_gestes_locaux()
 		_places_perche()
 		_suivre_drapeaux()
+		_suivre_trains()
 	_t_lignes -= delta
 	if _t_lignes <= 0.0:
 		_t_lignes = PERIODE_LIGNES
@@ -748,6 +749,8 @@ func etat_local() -> Dictionary:
 				e["av"] = int(rd.get("ensemble_id"))
 	elif sk.embarque and sk.support != null:
 		e["po"] = 3
+		if _a_bord_train(sk, p, e):
+			return e
 		# dans une rame du funiculaire : sa place dans la rame (même rame chez les autres, calée)
 		var rame: Node3D = main.call("_rame_du_skieur") if main.has_method("_rame_du_skieur") else null
 		if rame != null and main.get("physics") != null:
@@ -870,6 +873,13 @@ func _lignes_a_publier() -> Array:
 		out.push_front([NOM_SOL, 0.0, 0.0, 0.0, 0, 0, 0.0, sol])
 	if _drap >= 0:
 		out.push_front([PN_CMD, float(_drap_seq), 0.0, 0.0, 0, clampi(_drap, 0, 9), 0.0, []])
+	var tr: Node = _trains()
+	if tr != null:
+		for l in tr.get("lignes"):
+			var nt: String = nom_train(String(l["cle"]))
+			if pilote_de(nt) == mon_id:
+				out.append([nt, clampf(float(l["retard"]), 0.0, 99999.0), 0.0, clampf(float(l["regime"]), 0.0, 1.0),
+					0 if bool(l["marche"]) else 2, clampi(int(l["cran"]), 0, 9), 1.0, []])
 	var ph: Variant = main.get("physics") if main != null else null
 	if ph != null and pilote_de(PN) == mon_id:
 		var c: Array = _pn_commun(float(ph.s), float(ph.v), int(ph.direction))
@@ -1014,6 +1024,9 @@ func _caler(d: Dictionary, id: int) -> void:
 			continue
 		if pilote_de(n) != id or (_prise.has(n) and tl - float(_prise[n]) < ATTENTE_PRISE):
 			continue
+		if n.begins_with(PREFIXE_TRAIN):
+			_recevoir_train(n, e, age)
+			continue
 		if n == PN:
 			var x0: Array = e[7]
 			if x0.size() >= 2 and main != null:
@@ -1146,6 +1159,11 @@ func _geste_ligne(lg: LigneRemontee, ordre: String = "", arg: Variant = null) ->
 ## Commande d'une remontée faite par un autre joueur : exécutée ici comme au poste (construite ou pas).
 func _executer_ordre(d: Dictionary) -> void:
 	var o: String = String(d.get("o", ""))
+	var lt: Dictionary = _ligne_train(String(d.get("l", "")))
+	if not lt.is_empty() and o in ["demarrer", "arreter", "cran"]:
+		_trains().call("commander", lt, o, int(d.get("k", lt["cran"])))
+		_trains_vus[String(d["l"])] = [bool(lt["marche"]), int(lt["cran"])]
+		return
 	var rd: Node = main.get("remontees") if main != null else null
 	if not (o in ORDRES) or rd == null:
 		return
@@ -1294,6 +1312,9 @@ func _place_a_bord(id: int, ref: Dictionary, t: float) -> Vector3:
 	if rd == null:
 		return Vector3.INF
 	var o0: Vector3 = Vector3(ref["o"][0], ref["o"][1], ref["o"][2])
+	if String(ref["l"]).begins_with(PREFIXE_TRAIN):
+		var vt: Node3D = _voiture_train(String(ref["l"]), int(ref["i"]))
+		return vt.global_transform * o0 if vt != null else Vector3.INF
 	if String(ref["l"]) == PN:
 		# (rames du funiculaire calées : la même rame, à la même place)
 		var rame: Node3D = _rame_locale(int(ref["i"]))
@@ -1996,3 +2017,102 @@ func _horloge_trains() -> void:
 	var tr: Node = _trains()
 	if tr != null:
 		tr.set("instant_fige", maintenant())
+
+
+## Nom réseau d'une ligne de train (au format des lignes du relais : [a-z0-9_], 40 caractères au plus) ; les versions
+## d'avant ne connaissent pas ces noms : elles les ignorent (« lignes », « cmd ») ou ne dessinent que la position
+## (« etat »).
+static func nom_train(cle: String) -> String:
+	var n: String = PREFIXE_TRAIN + cle
+	return n if n.length() <= 40 else PREFIXE_TRAIN + cle.sha256_text().left(24)
+
+
+func _ligne_train(n: String) -> Dictionary:
+	var tr: Node = _trains()
+	if tr == null or not n.begins_with(PREFIXE_TRAIN):
+		return {}
+	for l in tr.get("lignes"):
+		if nom_train(String(l["cle"])) == n:
+			return l
+	return {}
+
+
+## Pupitre (PosteTrain → TrainsDomaine.commander) : un changement de marche ou de cran que nous n'avons pas reçu est un
+## geste d'ici — on demande la main sur la ligne et l'ordre part à tout le salon, comme au poste d'une remontée (le
+## pupitre d'un joueur n'arrêtait que ses propres rames, audit du 15/12/2026).
+func _suivre_trains() -> void:
+	var tr: Node = _trains()
+	if tr == null:
+		return
+	for l in tr.get("lignes"):
+		var n: String = nom_train(String(l["cle"]))
+		var vu: Array = [bool(l["marche"]), int(l["cran"])]
+		if not _trains_vus.has(n):
+			_trains_vus[n] = vu
+			continue
+		var av: Array = _trains_vus[n]
+		if vu == av:
+			continue
+		_trains_vus[n] = vu
+		_demander(n)
+		var ordre: String = "cran" if bool(av[0]) == bool(vu[0]) else ("demarrer" if bool(vu[0]) else "arreter")
+		_envoyer_txt(JSON.stringify({"t": "cmd", "l": n, "a": 2, "o": ordre, "k": clampi(int(vu[1]), 0, 9),
+			"tc": maintenant()}), true)
+
+
+## État d'une ligne de train publié par son pilote : marche, cran, régime ; le retard sur l'horaire (temps que la ligne
+## n'a pas parcouru) est repris, avancé de l'âge du message — les rames reviennent aux places de celles du pilote.
+func _recevoir_train(n: String, e: Array, age: float) -> void:
+	var l: Dictionary = _ligne_train(n)
+	if l.is_empty():
+		return
+	l["marche"] = int(e[4]) == 0
+	l["cran"] = clampi(int(e[5]), 0, LigneRemontee.CRANS.size() - 1)
+	var reg: float = clampf(float(e[3]), 0.0, 1.0)
+	l["regime"] = reg
+	var retard: float = float(e[1]) + (1.0 - reg) * clampf(age, 0.0, 2.0)
+	l["retard"] = retard if absf(float(l["retard"]) - retard) > 2.0 else lerpf(float(l["retard"]), retard, 0.5)
+	_trains_vus[n] = [bool(l["marche"]), int(l["cran"])]
+	calages += 1
+
+
+## Dans une rame de train : ligne (nom réseau), rang de la voiture (rame dans sa ligne × 2 + voiture), place dans la
+## voiture — les autres le posent dans LEUR rame (calée par l'horaire commun) au lieu de sa position d'il y a
+## DELAI_RENDU, quelques mètres derrière une rame lancée (audit du 15/12/2026).
+func _a_bord_train(sk: SkieurJoueur, p: Vector3, e: Dictionary) -> bool:
+	var tr: Node = _trains()
+	var r: Dictionary = tr.call("rame_de", sk) if tr != null else {}
+	if r.is_empty():
+		return false
+	var rang: int = 0
+	for r2 in tr.get("rames"):
+		if is_same(r2, r):
+			break
+		if is_same(r2["ligne"], r["ligne"]):
+			rang += 1
+	var voitures: Array = r["voitures"]
+	for c in range(voitures.size()):
+		var noeud: Node3D = voitures[c]["noeud"]
+		if noeud == sk.support:
+			var o: Vector3 = noeud.global_transform.affine_inverse() * p
+			e["l"] = nom_train(String(r["ligne"]["cle"]))
+			e["i"] = clampi(rang * 2 + c, 0, 2000)
+			e["s"] = clampf(float((r["etat"] as Dictionary).get("s", 0.0)), 0.0, 99999.0)
+			e["o"] = [_borne(o.x, 39.9), _borne(o.y, 39.9), _borne(o.z, 39.9)]
+			return true
+	return false
+
+
+func _voiture_train(n: String, i: int) -> Node3D:
+	var l: Dictionary = _ligne_train(n)
+	if l.is_empty():
+		return null
+	var rang: int = 0
+	for r in _trains().get("rames"):
+		if not is_same(r["ligne"], l):
+			continue
+		if rang == i / 2:
+			var voitures: Array = r["voitures"]
+			return voitures[i % 2]["noeud"] if i % 2 < voitures.size() else null
+		rang += 1
+	return null
