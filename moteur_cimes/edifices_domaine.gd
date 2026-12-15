@@ -40,6 +40,10 @@ var _mats: Dictionary = {}
 ## cours de lecture, dans son repère.
 var ascenseurs: Array = []
 var _asc_local: Array = []
+## Inscriptions en texte simple (pièce « texte » : nom d'une gare, altitudes…), jamais de logo : [transform local, texte,
+## hauteur des lettres (m), couleur] de l'édifice en cours, posées en Label3D sur son nœud.
+var _textes_local: Array = []
+const TEXTE_MAX: int = 60
 var departs: Array = []                    # points de départ : [position (monde), cap du regard (rad), nom]
 var _dep_local: Array = []
 const DEPARTS_MAX: int = 24
@@ -148,6 +152,7 @@ func preparer(main: Node, seul: int = -1) -> void:
 		corps.collision_mask = 0
 		var n_pieces: int = 0
 		_asc_local = []
+		_textes_local = []
 		_dep_local = []
 		_percees_local = []
 		_percees_solides = true
@@ -184,6 +189,18 @@ func preparer(main: Node, seul: int = -1) -> void:
 				boites.append(noeud.transform * (b as Transform3D))
 			# (rocher solide : il porte à la place du relief de la station, qui ne porte plus dans le volume)
 			relief.call("percer_volume", "edifice_%s" % _nom(d.get("cle")), boites, _percees_solides)
+		for tx in _textes_local:
+			var lab: Label3D = Label3D.new()
+			lab.text = tx[1]
+			lab.font_size = 96
+			lab.pixel_size = float(tx[2]) / 96.0
+			lab.modulate = tx[3]
+			lab.outline_size = 0
+			lab.shaded = true
+			lab.double_sided = false
+			lab.transform = tx[0]
+			lab.visibility_range_end = PORTEE
+			noeud.add_child(lab)
 		for a in _asc_local:
 			ascenseurs.append([noeud.transform * (a[0] as Vector3), noeud.transform * (a[1] as Vector3), a[2],
 				noeud.transform.basis * Vector3(cos(float(a[3])), 0.0, sin(float(a[3])))])
@@ -404,6 +421,24 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 					for cote in [-1.0, 1.0]:
 						var xv: float = xk + cote * (l * 0.5 + 0.12 + l * 0.22)
 						F.boite(F.surf(surfaces, volets), Vector3(xv - l * 0.22, 0.0, -0.05), Vector3(xv + l * 0.22, hf, 0.05), xr)
+		"texte":
+			# inscription en texte simple, posée sur un mur : « vers » = direction (degrés, comme « fenetres ») vers
+			# laquelle elle se lit ; « h » = hauteur des lettres ; « couleur » [r, g, b]. Caractères de contrôle retirés.
+			if not (p.get("t") is String) or not _nombre(p.get("vers"), -360.0, 360.0) or not _nombre(p.get("h"), 0.05, 10.0):
+				return false
+			var txt: String = ""
+			for ch in String(p["t"]).substr(0, TEXTE_MAX):
+				if ch.unicode_at(0) >= 32:
+					txt += ch
+			if txt.strip_edges().is_empty():
+				return false
+			var col: Color = Color(0.9, 0.9, 0.9)
+			var cv: Variant = _v3(p.get("couleur"), 0.0, 1.0)
+			if cv != null:
+				col = Color((cv as Vector3).x, (cv as Vector3).y, (cv as Vector3).z)
+			var az3: float = deg_to_rad(float(p["vers"]))
+			var d3: Vector3 = Vector3(cos(az3), 0.0, sin(az3))
+			_textes_local.append([Transform3D(Basis(Vector3.UP.cross(d3), Vector3.UP, d3), c), txt, float(p["h"]), col])
 		"garde_corps":
 			if not _nombre(p.get("r"), 0.3, 100.0):
 				return false

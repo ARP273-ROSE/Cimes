@@ -5,7 +5,8 @@ copié) : haut corps à pignon, toit à deux pans de faible pente débordant ver
 montants de maçonnerie sombre de part et d'autre d'une grande baie ouverte sur toute la hauteur ; dans la baie, une
 charpente d'acier gris (portiques, croix de contreventement) porte les sabots et les câbles, les cabines sortent par
 le bas de la baie ; de chaque côté, une aile basse à l'enduit crème sous un toit de faible pente ; devant, deux
-portiques d'acier inclinés vers la ligne. Aucune inscription ni enseigne n'est reproduite.
+portiques d'acier inclinés vers la ligne. Inscriptions en texte simple seulement (nom de la ligne, altitudes de départ et
+d'arrivée), sans logo ni nom d'exploitant.
 Mesuré : bout aval de la ligne et son axe (relevé de la carte), niveau du quai du jeu (1 031,29 m, sol affiché presque
 plat autour : 1 030,8 à 1 031,3 m sur 50 m).
 ESTIMÉS (aucun plan ; proportions lues sur la photographie, puis élargies : les deux voies du jeu sont à 8 m l'une de
@@ -131,6 +132,16 @@ def gare() -> dict:
         barre([(xi + xe) / 2, 9.5, -7.0], [s * (W - 0.3), 15.5, -1.4], 0.07, "enduit_creme")
         for x in (xi, xe):
             p.boite([x, -0.4, -4.0], [0.8, 0.6, 0.8], "beton")
+    # inscriptions en texte simple sur la traverse de façade, au-dessus de la baie, lisibles depuis la ligne (lettres
+    # rouges comme sur la photographie ; texte, hauteur et place ESTIMÉS ; aucun logo ni nom d'exploitant)
+    rouge = [0.78, 0.10, 0.08]
+    for t, y, h in (("TÉLÉPHÉRIQUE", EGOUT - 1.0, 1.0), ("AIGUILLE DU MIDI", EGOUT - 2.6, 1.4), ("3842 m", EGOUT - 4.3, 1.2)):
+        p.append(dict(f="texte", c=[0.0, round(y, 2), -0.35], t=t, vers=-90.0, h=h, couleur=rouge, m="acier_gris"))
+    # départ, intermédiaire et arrivée, en petits caractères clairs sous l'altitude
+    p.append(dict(f="texte", c=[0.0, round(EGOUT - 5.6, 2), -0.35], t="Départ 1035 m · Plan de l'Aiguille 2317 m · Arrivée 3842 m",
+                  vers=-90.0, h=0.35, couleur=[0.93, 0.92, 0.88], m="acier_gris"))
+    # bandeau sombre derrière les lettres (traverse de la charpente, pleine en façade)
+    p.boite([0, EGOUT - 6.1, -0.15], [2 * W - 1.0, 5.9, 0.2], "tole_toit", solide=False)
     cap = cap_edifice()
     a = math.radians(cap)
     # (centre du rectangle retiré du bâti générique : 9 m derrière le nez, ailes comprises)
@@ -142,7 +153,8 @@ def gare() -> dict:
 
 SOURCE = (" Gare de départ du téléphérique de l'Aiguille du Midi (Chamonix) : silhouette d'après une photographie de la"
           " façade (référence hors dépôt) — pignon, toit débordant à sous-face de bois, deux montants de maçonnerie sombre,"
-          " baie ouverte, charpente d'acier, ailes basses, deux portiques inclinés ; aucune inscription reproduite ; toutes"
+          " baie ouverte, charpente d'acier, ailes basses, deux portiques inclinés ; inscriptions en texte simple"
+          " (nom, altitudes), sans logo ; toutes"
           " les cotes ESTIMÉES (baie élargie à l'écart des voies du jeu, 8 m, lui-même estimé).")
 
 
