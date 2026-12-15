@@ -97,8 +97,9 @@ func _tick() -> void:
 		attente = "trains"
 	for n in _suivies:
 		var lg0: LigneRemontee = _main.remontees._ligne_nommee(n)
-		if lg0 == null or not lg0.pret:
-			attente += " " + n + ("?" if lg0 == null else "")
+		# (ligne absente de cette station — essai de deux stations : pas attendue)
+		if lg0 != null and not lg0.pret:
+			attente += " " + n
 	if attente.strip_edges() == "trains" and _t_lignes == 0.0:
 		_t_lignes = _t_total
 	if attente != "":

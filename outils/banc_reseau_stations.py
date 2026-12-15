@@ -167,6 +167,12 @@ def main():
         pb = lancer_joueur("B", a.station_b or a.station, url, a.sortie, a.lignes, a.duree, code, extra)
         procs.append(pb)
         ok_b = attendre(os.path.join(a.sortie, "B.json"), [pb], 1800)
+        if ok_b and json.load(open(os.path.join(a.sortie, "B.json")))["refus"]:
+            # (B refusé : A attendrait un autre joueur jusqu'au bout)
+            B = json.load(open(os.path.join(a.sortie, "B.json")))
+            out.append("stations : A %s, B %s" % (os.path.basename(a.station), B["station"]))
+            out.append("B refusé : %s" % B["refus"])
+            return 0
         ok_a = attendre(os.path.join(a.sortie, "A.json"), [pa], 600)
         if not (ok_a and ok_b):
             out.append("ÉCHEC : journaux manquants (A %s, B %s)" % (ok_a, ok_b))
