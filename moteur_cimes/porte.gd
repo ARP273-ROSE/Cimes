@@ -260,13 +260,17 @@ var lointain_net: Dictionary = {}
 
 ## Modèle du moteur pour une famille du cœur ("" : pas dessinée sans réglages propres au lieu — téléphérique, 3S,
 ## funiculaire, funitel… demandent une loi de marche, des câbles porteurs, une voie).
-static func _modele(famille: String, places: int) -> String:
+static func _modele(famille: String, places: int, constructeur: String = "", annee: int = 0) -> String:
 	match famille:
 		"telesiege_debrayable":
 			return "siege_doppelmayr_e98_8" if places >= 8 else ("siege_doppelmayr_e98_6" if places >= 5 else "siege_doppelmayr_e98_4")
 		"telesiege_fixe":
 			return "siege_fixe_2" if places <= 2 else ("siege_fixe_3" if places <= 3 else "siege_fixe_4")
 		"telecabine":
+			# (retour d'utilisateur du 15/12/2026 : « les cabines Poma, c'est pas le même design » — Sigma Diamond
+			# depuis les années 2010, Symphony avant ; les autres constructeurs gardent la CWA Omega)
+			if constructeur.to_lower().find("poma") >= 0:
+				return "cabine_diamond" if annee >= 2012 else "cabine_symphony"
 			return "cabine_omega4"
 		"trois_s":
 			return "cabine_3s"
@@ -554,6 +558,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# prises de son propres à l'appareil (moteur/sounds/remontees/<groupe>_*.wav) : liste fermée
 		if (v as Dictionary).get("groupe_son") is String and String(v["groupe_son"]) in ["pano"]:
 			e["groupe_son"] = String(v["groupe_son"])
+		# modèle des gares d'un télésiège fixe (GareCarenage._fixe) : liste fermée
+		if (v as Dictionary).get("modele_gares") is String and String(v["modele_gares"]) in ["delta_estacade"]:
+			e["modele_gares"] = String(v["modele_gares"])
 		# marche pulsée (trains de cabines à pince fixe, arrêts en gare) : {"groupe", "trains", "ecart", "arret", "lent", "acc" (m/s²)}
 		var pu: Variant = (v as Dictionary).get("pulse")
 		if pu is Dictionary:
@@ -714,7 +721,8 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	for rang in range(int(ouverte.nombre_lignes())):
 		var f: Dictionary = ouverte.ligne(rang)
 		var t: Dictionary = ouverte.trace_ligne(rang)
-		var modele: String = _modele(String(f.get("famille", "")), int(f.get("places", 0)))
+		var modele: String = _modele(String(f.get("famille", "")), int(f.get("places", 0)), String(f.get("constructeur", "")),
+			int(f.get("annee", 0)))
 		# marche pulsée : petites cabines (CWA Omega, 4 places) en trains sur une boucle, quelle que soit la famille du relevé
 		var pulsee: bool = (cables.get(String(f.get("cle", "")), {}) as Dictionary).has("pulse")
 		if pulsee:

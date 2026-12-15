@@ -33,6 +33,8 @@ var _st: Dictionary = {}          # [matériau, plat] → SurfaceTool
 ## Élargissement du carénage (double embarquement de Bollin) : les sièges du
 ## contour extérieur passent jusqu'à elarg m plus loin de l'axe.
 var elarg: float = 0.0
+## Gare du bas (true) ou du haut : certaines lignes ont deux gares de modèles différents (réglage « modele_gares »).
+var aval: bool = true
 
 
 func _init(ligne: LigneRemontee) -> void:
@@ -833,6 +835,12 @@ func batiment(g: Node3D, aval: bool) -> void:
 ## boucle ; poulie à l'air sous un bâti d'acier noir porté par un poteau,
 ## local blanc vitré de la motrice au-dessus de la poulie.
 func _fixe(g: Node3D, znez: float, zc: float) -> void:
+	if String(lg.reglage("modele_gares", "")) == "delta_estacade":
+		if aval:
+			_fixe_delta(g, znez, zc)
+		else:
+			_fixe_estacade(g, znez, zc)
+		return
 	var sg: float = signf(zc - znez)
 	var R: float = lg.voie * 0.5
 	var yb: float = lg.H_CABLE_GARE + 0.75           # dessus de la poutre maîtresse
@@ -855,3 +863,89 @@ func _fixe(g: Node3D, znez: float, zc: float) -> void:
 	_poteau(g, zp, yb - 0.7, "acier_noir", false, 0.32)
 	# jambe de force inclinée vers la poulie
 	RemonteeKit.poutre(g, Vector3(0, 0.0, zp + sg * 2.5), Vector3(0, yb - 0.7, zp + sg * 6.0), 0.30, 0.30, "acier_noir")
+
+
+## Station motrice-tension Poma « Delta » d'un vieux télésiège fixe (Glacier des Bossons : Delta HEA 260 posée en 1994,
+## chalet en bois du guichet et du poste de conduite à côté ; fiche de remontees-mecaniques.net, reportage 353). Aucune
+## photo regardée : forme générale d'après la famille de stations, cotes ESTIMÉES. Poulie horizontale à l'air libre
+## sur un chariot de tension, porté par un chevalet triangulaire (le « delta ») ; groupe moteur sous la poulie.
+func _fixe_delta(g: Node3D, znez: float, zc: float) -> void:
+	var sg: float = signf(zc - znez)
+	var R: float = lg.voie * 0.5
+	var yb: float = lg.H_CABLE_GARE + 0.55            # dessous du chariot
+	var zp: float = z_colonne(znez, zc)
+	# chariot de tension : cadre en caisson autour de l'axe de la poulie, rails de glissement vers l'arrière
+	RemonteeKit.boite_en(g, Vector3(1.6, 0.50, 3.2), Vector3(0, yb + 0.25, zc + sg * 0.4), "acier_noir")
+	for sx in [-1.0, 1.0]:
+		RemonteeKit.boite_en(g, Vector3(0.22, 0.30, 5.0), Vector3(sx * 0.55, yb - 0.10, zc + sg * 1.2), "acier_noir")
+	# réducteur et moteur sous la poulie (caissons bleu-gris), frein
+	RemonteeKit.boite_en(g, Vector3(1.1, 0.9, 1.1), Vector3(0, yb - 0.75, zc), "bleu_reducteur")
+	RemonteeKit.boite_en(g, Vector3(0.7, 0.7, 1.3), Vector3(0.0, yb - 0.75, zc + sg * 1.25), "bleu_moteur")
+	# le delta : deux chevalets en A (vus de profil, un triangle) sous les rails, contreventés
+	var z_av: float = zp + sg * 0.5
+	var z_ar: float = zc + sg * 3.6
+	var y_t: float = yb - 0.25
+	for sx in [-1.0, 1.0]:
+		var x: float = sx * 0.55
+		var pied_av: Vector3 = Vector3(sx * 1.6, 0.0, z_av)
+		var pied_ar: Vector3 = Vector3(sx * 1.6, 0.0, z_ar)
+		var tete: Vector3 = Vector3(x, y_t, (zc + z_ar) * 0.5)
+		RemonteeKit.poutre(g, pied_av, tete, 0.26, 0.26, "acier_noir")
+		RemonteeKit.poutre(g, pied_ar, tete, 0.26, 0.26, "acier_noir")
+		RemonteeKit.poutre(g, Vector3(sx * 1.3, 1.2, lerpf(z_av, z_ar, 0.18)), Vector3(sx * 1.3, 1.2, lerpf(z_av, z_ar, 0.82)), 0.14, 0.14, "acier_noir")
+		RemonteeKit.boite_en(g, Vector3(0.7, 0.25, 0.7), pied_av + Vector3(0, 0.12, 0), "beton")
+		RemonteeKit.boite_en(g, Vector3(0.7, 0.25, 0.7), pied_ar + Vector3(0, 0.12, 0), "beton")
+	RemonteeKit.poutre(g, Vector3(-1.3, 1.2, (z_av + z_ar) * 0.5), Vector3(1.3, 1.2, (z_av + z_ar) * 0.5), 0.14, 0.14, "acier_noir")
+	# chalet du guichet et du poste de conduite, à côté du quai (bois, toit à deux pans)
+	var xc: float = R + 3.6
+	var c: Vector3 = Vector3(xc, 0.0, zp - sg * 1.0)
+	var t: Vector3 = Vector3(3.0, 2.5, 3.6)
+	RemonteeKit.boite_en(g, Vector3(t.x, 0.5, t.z), c + Vector3(0, 0.25, 0), "pierre")
+	RemonteeKit.boite_en(g, Vector3(t.x - 0.1, t.y - 0.5, t.z - 0.1), c + Vector3(0, 0.5 + (t.y - 0.5) * 0.5, 0), "bois_meleze")
+	for sx in [-1.0, 1.0]:
+		var b: Basis = Basis(Vector3.BACK, -sx * 0.55)
+		RemonteeKit.boite(g, Vector3(t.x * 0.5 / cos(0.55) + 0.6, 0.16, t.z + 1.0),
+			Transform3D(b, c + Vector3(sx * (t.x * 0.25 + 0.15), t.y + t.x * 0.25 * tan(0.55) - 0.05, 0)), "toit_bardeaux")
+	# baie du poste tournée vers le quai, guichet sur le pignon
+	RemonteeKit.boite_en(g, Vector3(0.06, 1.0, t.z * 0.7), c + Vector3(-(t.x * 0.5 + 0.01), 1.65, 0), "vitrage_sombre")
+	RemonteeKit.boite_en(g, Vector3(1.0, 0.8, 0.06), c + Vector3(0, 1.45, -sg * (t.z * 0.5 + 0.01)), "vitrage_sombre")
+	RemonteeKit.boite_en(g, Vector3(1.4, 0.08, 0.35), c + Vector3(0, 1.02, -sg * (t.z * 0.5 + 0.17)), "bois_fonce")
+	_nom(g, lg.nom_court(), c + Vector3(0, t.y + 0.35, -sg * (t.z * 0.5 + 0.55)), 0.0 if sg < 0.0 else PI, Color(0.95, 0.92, 0.85), 0.0026)
+
+
+## Gare de renvoi du haut du Glacier des Bossons : poulie fixe sur une structure métallique, posée dans un
+## décaissement tenu par un mur de soutènement, quai sur une estacade en bois en pleine pente (même fiche). Cotes ESTIMÉES.
+func _fixe_estacade(g: Node3D, znez: float, zc: float) -> void:
+	var sg: float = signf(zc - znez)
+	var R: float = lg.voie * 0.5
+	var yb: float = lg.H_CABLE_GARE + 0.55
+	var zp: float = z_colonne(znez, zc)
+	# bâti de la poulie : poutre en caisson sur deux poteaux, jambes de force
+	RemonteeKit.boite_en(g, Vector3(1.2, 0.45, absf(zc - zp) + 2.2), Vector3(0, yb + 0.2, (zc + zp) * 0.5 + sg * 0.6), "acier_noir")
+	_poteau(g, zc + sg * 0.9, yb, "acier_noir", false, 0.34)
+	_poteau(g, zp, yb, "acier_noir", false, 0.30)
+	for sx in [-1.0, 1.0]:
+		RemonteeKit.poutre(g, Vector3(sx * 1.8, 0.0, zc + sg * 0.9), Vector3(sx * 0.5, yb - 0.1, zc + sg * 0.9), 0.20, 0.20, "acier_noir")
+	# mur de soutènement derrière la poulie (pierre), en arc de la largeur de la voie
+	var zm: float = zc + sg * (R * 0.25 + 3.2)
+	RemonteeKit.boite_en(g, Vector3(lg.voie + 5.0, 3.2, 0.7), Vector3(0, 1.0, zm), "pierre")
+	RemonteeKit.boite_en(g, Vector3(lg.voie + 5.2, 0.2, 0.9), Vector3(0, 2.65, zm), "beton")
+	# estacade : plancher de madriers de chaque côté de la voie, sur pieux et longrines, garde-corps
+	var z0: float = znez - sg * 4.0
+	var z1: float = zc + sg * 1.0
+	var lz: float = absf(z1 - z0)
+	var zm2: float = (z0 + z1) * 0.5
+	for sx in [-1.0, 1.0]:
+		var xq: float = sx * (R + 1.4)
+		RemonteeKit.boite_en(g, Vector3(2.6, 0.12, lz), Vector3(xq, 0.30, zm2), "bois_grise")
+		var n: int = maxi(2, int(lz / 1.8))
+		for k in range(n + 1):
+			var z: float = lerpf(z0, z1, float(k) / float(n))
+			RemonteeKit.boite_en(g, Vector3(2.7, 0.10, 0.14), Vector3(xq, 0.22, z), "bois_fonce")
+			for dx in [-1.15, 1.15]:
+				RemonteeKit.boite_en(g, Vector3(0.20, 2.6, 0.20), Vector3(xq + dx, -1.0, z), "bois_fonce")
+			RemonteeKit.boite_en(g, Vector3(0.09, 1.05, 0.09), Vector3(xq + sx * 1.25, 0.85, z), "bois_fonce")
+		RemonteeKit.boite_en(g, Vector3(0.08, 0.10, lz), Vector3(xq + sx * 1.25, 1.35, zm2), "bois_meleze")
+		RemonteeKit.boite_en(g, Vector3(0.06, 0.08, lz), Vector3(xq + sx * 1.25, 0.85, zm2), "bois_meleze")
+		RemonteeKit.poutre(g, Vector3(xq - 1.15, -2.2, z0), Vector3(xq + 1.15, 0.2, z1), 0.12, 0.12, "bois_fonce")
+
