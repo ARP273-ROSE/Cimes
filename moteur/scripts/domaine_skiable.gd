@@ -29,6 +29,8 @@ const ENFONCE: float = 1.2                # le poteau descend 1,2 m sous le sol 
                                            # « flottait dans l'air » (retour d'utilisateur, 08/10/2026)
 const R_DISQUE: float = 0.45
 var n_panneaux: int = 0
+var n_panneaux_directions: int = 0
+const PanneauxDirections: GDScript = preload("res://scripts/panneaux_directions.gd")
 var _piquets: Dictionary = {}           # piste → [côté −, côté +] : [[pied, tangente de l'axe]…]
 const R_DEPART: float = 40.0
 const R_ARRIVEE: float = 200.0
@@ -181,6 +183,10 @@ func construire(r: ReliefBuilder) -> void:
 	await _construire_panneaux()
 	if _abandon:
 		return
+	# flèches indicatrices aux départs et aux croisements (photos du 15/12/2026)
+	await PanneauxDirections.new(self).construire()
+	if _abandon:
+		return
 	await _tranche()
 	if _abandon:
 		return
@@ -245,7 +251,7 @@ func construire(r: ReliefBuilder) -> void:
 	faune.preparer(relief)
 	add_child(faune)
 	faune.croise.connect(func(t: String) -> void: skieur_croise.emit(t))
-	print("[Domaine] %d jalons, %d panneaux, %d fantômes" % [n, n_panneaux, FantomesDonnees.DESCENTES.size()])
+	print("[Domaine] %d jalons, %d panneaux, %d flèches indicatrices, %d fantômes" % [n, n_panneaux, n_panneaux_directions, FantomesDonnees.DESCENTES.size()])
 	pret = true
 	# (graphe des itinéraires de la BOUCLE, en fond : il coûtait 80 ms d'un bloc au départ de la descente)
 	await _preparer_graphe()

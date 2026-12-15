@@ -1081,6 +1081,63 @@ var tkd: bool = false
 var dy_retour: float = 0.0
 var dirs_cable: Dictionary = {}
 const DESSUS_BRAS_TELESKI: float = 0.75   # bras au-dessus du câble
+## TKD dessiné d'après les photos du 15/12/2026 (LigneRemontee.tkd_dessin_2026) : détails du fût en plus.
+var tkd_2026: bool = false
+
+
+## Pylône de TKD d'après des photos prises sur place (15/12/2026) : fût galvanisé en sections emboîtées (bagues aux
+## emboîtements), platine boulonnée sur le massif, échelle le long du fût, une passerelle grillagée sous chaque bras
+## (entre le fût et la poulie, hors du chemin des perches), crosse de guidage au-dessus du fût. Cotes ESTIMÉES.
+func _details_tkd_2026(h_fut: float) -> void:
+	# sections emboîtées : la section du bas, plus grosse, recouvre le pied du fût ; bagues aux deux emboîtements
+	RemonteeKit.cylindre(self, 0.20, 0.19, h_fut * 0.38, Transform3D(Basis.IDENTITY, Vector3(x_fut, h_fut * 0.19, 0)), "galva", 14)
+	for f in [0.38, 0.70]:
+		var r: float = lerpf(0.17, 0.13, f) + 0.04
+		RemonteeKit.cylindre(self, r, r - 0.02, 0.22, Transform3D(Basis.IDENTITY, Vector3(x_fut, h_fut * f, 0)), "galva", 14)
+	# platine boulonnée
+	RemonteeKit.boite_en(self, Vector3(0.62, 0.05, 0.62), Vector3(x_fut, 0.175, 0), "galva")
+	for k in range(8):
+		var a: float = TAU * (k + 0.5) / 8.0
+		RemonteeKit.cylindre(self, 0.025, 0.025, 0.09, Transform3D(Basis.IDENTITY, Vector3(x_fut + cos(a) * 0.26, 0.22, sin(a) * 0.26)), "acier", 6)
+	# échelle côté amont du fût (−z), de 2 m jusqu'au-dessus de la plus haute passerelle
+	var y_haut: float = 2.6
+	for mt in [true, false]:
+		if (cote == 0 or mt == (cote == 1)) and genre_poulie_tkd(mt) != "":
+			y_haut = maxf(y_haut, _y_centre_poulie_tkd(mt) - 1.0 + 1.1)
+	for dx in [-0.19, 0.19]:
+		RemonteeKit.barre(self, Vector3(x_fut + dx, 2.0, -0.32), Vector3(x_fut + dx, y_haut, -0.32), 0.018, "galva", 5)
+	var y: float = 2.2
+	while y < y_haut - 0.1:
+		RemonteeKit.barre(self, Vector3(x_fut - 0.19, y, -0.32), Vector3(x_fut + 0.19, y, -0.32), 0.013, "galva", 4)
+		y += 0.30
+	for yf in [2.4, (2.0 + y_haut) * 0.5, y_haut - 0.3]:
+		RemonteeKit.barre(self, Vector3(x_fut, yf, -0.15), Vector3(x_fut, yf, -0.32), 0.02, "galva", 4)
+	# passerelles grillagées, une par poulie, garde-corps sur trois côtés ; crosse au-dessus du fût vers chaque brin
+	for mt in [true, false]:
+		if (cote != 0 and mt != (cote == 1)) or genre_poulie_tkd(mt) == "":
+			continue
+		var xb: float = _x_brin(mt)
+		var s: float = signf(xb - x_fut) if absf(xb - x_fut) > 0.01 else 1.0
+		var x1: float = xb - s * 0.45
+		if absf(x1 - x_fut) < 0.5:
+			continue
+		var yp: float = _y_centre_poulie_tkd(mt) - 1.0
+		var xm: float = (x_fut + x1) * 0.5
+		var lx: float = absf(x1 - x_fut)
+		RemonteeKit.boite_en(self, Vector3(lx, 0.04, 0.9), Vector3(xm, yp, 0), "caillebotis")
+		RemonteeKit.boite_en(self, Vector3(lx, 0.08, 0.06), Vector3(xm, yp - 0.06, 0.45), "galva")
+		RemonteeKit.boite_en(self, Vector3(lx, 0.08, 0.06), Vector3(xm, yp - 0.06, -0.45), "galva")
+		RemonteeKit.poutre(self, Vector3(x_fut, yp - 0.9, 0), Vector3(lerpf(x_fut, x1, 0.75), yp - 0.08, 0), 0.06, 0.06, "galva")
+		for z in [-0.45, 0.45]:
+			RemonteeKit.barre(self, Vector3(x_fut + s * 0.2, yp + 1.0, z), Vector3(x1, yp + 1.0, z), 0.018, "galva", 5)
+			RemonteeKit.barre(self, Vector3(x1, yp, z), Vector3(x1, yp + 1.0, z), 0.018, "galva", 5)
+		RemonteeKit.barre(self, Vector3(x1, yp + 1.0, -0.45), Vector3(x1, yp + 1.0, 0.45), 0.018, "galva", 5)
+		var pts: PackedVector3Array = PackedVector3Array([Vector3(x_fut, h_fut - 0.1, 0)])
+		for k in range(9):
+			var a: float = PI * k / 8.0
+			pts.append(Vector3(x_fut + s * (0.35 - 0.35 * cos(a)), h_fut + 0.55 + 0.35 * sin(a), 0))
+		pts.append(Vector3(x_fut + s * 0.7, h_fut + 0.25, 0))
+		RemonteeKit.tube(self, pts, 0.035, "galva", 6)
 
 
 const BRAS_TKD: float = 0.45      # hauteur du treillis du bras des TKD (membrure basse sous le dessus)
@@ -1374,6 +1431,8 @@ func _construire_teleski() -> void:
 	if tkd:
 		RemonteeKit.cylindre(self, 0.14, 0.14, 0.04, Transform3D(Basis.IDENTITY, Vector3(x_fut, h_fut + 0.02, 0)), "galva", 14)
 		RemonteeKit.boite_en(self, Vector3(0.14, 0.14, 0.01), Vector3(x_fut, h - 1.3, -0.16), "jaune_securite")
+		if tkd_2026:
+			_details_tkd_2026(h_fut)
 	var y: float = 2.2
 	while y < h - 0.4 and not tkd:
 		RemonteeKit.barre(self, Vector3(x_fut - 0.18, y, 0.15), Vector3(x_fut + 0.18, y, 0.15), 0.012, "galva", 5)

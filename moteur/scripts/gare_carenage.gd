@@ -841,6 +841,9 @@ func _fixe(g: Node3D, znez: float, zc: float) -> void:
 		else:
 			_fixe_estacade(g, znez, zc)
 		return
+	if not aval and lg.retour_en_potence():
+		_fixe_potence(g, znez, zc)
+		return
 	var sg: float = signf(zc - znez)
 	var R: float = lg.voie * 0.5
 	var yb: float = lg.H_CABLE_GARE + 0.75           # dessus de la poutre maîtresse
@@ -863,6 +866,85 @@ func _fixe(g: Node3D, znez: float, zc: float) -> void:
 	_poteau(g, zp, yb - 0.7, "acier_noir", false, 0.32)
 	# jambe de force inclinée vers la poulie
 	RemonteeKit.poutre(g, Vector3(0, 0.0, zp + sg * 2.5), Vector3(0, yb - 0.7, zp + sg * 6.0), 0.30, 0.30, "acier_noir")
+
+
+## Retour d'un télésiège fixe en potence, à la gare du HAUT (photos d'un retour de TSF prises sur place le
+## 15/12/2026, au sommet de la ligne : motrice en bas sur ces appareils) : la poulie
+## horizontale (LigneRemontee._poulie, rouge orangé) pend au bout d'une potence en caisson gris, portée par une
+## colonne en A inclinée vers la ligne ; passerelle à garde-corps sur la potence, échelle le long de la jambe avant ;
+## anneau de garde (rail circulaire) sous la jante, tenu par des suspentes qui descendent à l'EXTÉRIEUR du chemin des
+## pinces ; bras en porte-à-faux vers la ligne avec une petite poulie de déviation et sa plate-forme, haubané depuis
+## un mâtereau ; matelas rouges au pied. L'abri de vigie en bois est la cabine du conducteur (LigneRemontee).
+## Toutes les cotes sont ESTIMÉES sur les photos (aucun plan) ; la colonne et ses pieds restent dans la boucle du
+## câble, à moins de 0,6 m de l'axe (les sièges passent à ±voie/2).
+func _fixe_potence(g: Node3D, znez: float, zc: float) -> void:
+	var sg: float = signf(zc - znez)
+	var R: float = lg.voie * 0.5
+	var H: float = lg.H_CABLE_GARE
+	var xp: float = lg.x_poulie(false)
+	var y_bati: float = H + 1.62                     # dessus du bâti de l'arbre (LigneRemontee._poulie)
+	var yb: float = y_bati + 0.35                     # milieu de la potence
+	var zt: float = zc - sg * (R * 0.55 + 1.2)        # tête de la colonne, côté ligne
+	# potence en caisson, de la tête de la colonne jusqu'au-delà de l'arbre ; platine sur le bâti
+	RemonteeKit.boite_en(g, Vector3(0.60, 0.70, absf(zc - zt) + 1.4), Vector3(xp, yb, (zc + zt) * 0.5 + sg * 0.5), "peinture_gris")
+	RemonteeKit.boite_en(g, Vector3(1.2, 0.08, 1.2), Vector3(xp, y_bati + 0.04, zc), "peinture_gris")
+	# colonne en A vue de profil : jambe avant inclinée vers la ligne, jambe arrière presque droite ; chacune
+	# en deux caissons qui s'écartent en travers au pied (A de face aussi)
+	var pieds: Array = [zt - sg * 1.7, zt + sg * 1.3]
+	for zf in pieds:
+		for sx in [-1.0, 1.0]:
+			RemonteeKit.poutre(g, Vector3(xp + sx * 0.32, 0.0, zf), Vector3(xp + sx * 0.16, yb - 0.3, zt), 0.28, 0.28, "peinture_gris")
+		RemonteeKit.boite_en(g, Vector3(1.1, 0.30, 0.8), Vector3(xp, 0.12, zf), "beton")
+		# matelas de protection rouges autour du pied
+		RemonteeKit.boite_en(g, Vector3(1.2, 1.1, 1.0), Vector3(xp, 0.55, zf), "mousse_rouge")
+	RemonteeKit.poutre(g, Vector3(xp, 1.8, lerpf(pieds[0], zt, 0.4)), Vector3(xp, 1.8, lerpf(pieds[1], zt, 0.4)), 0.16, 0.16, "peinture_gris")
+	# échelle le long de la jambe avant, sur sa face côté ligne (dans l'axe : hors du chemin des sièges)
+	var e0: Vector3 = Vector3(xp, 0.0, pieds[0] - sg * 0.35)
+	var e1: Vector3 = Vector3(xp, yb + 0.35, zt - sg * 0.45)
+	for dx in [-0.2, 0.2]:
+		RemonteeKit.barre(g, e0 + Vector3(dx, 0, 0), e1 + Vector3(dx, 0, 0), 0.022, "galva", 5)
+	var n_ech: int = int((e1.y - e0.y) / 0.3)
+	for k in range(1, n_ech):
+		var p: Vector3 = e0.lerp(e1, float(k) / n_ech)
+		RemonteeKit.barre(g, p + Vector3(-0.2, 0, 0), p + Vector3(0.2, 0, 0), 0.014, "galva", 4)
+	# passerelle en caillebotis sur la potence, garde-corps des deux côtés
+	var yw: float = yb + 0.38
+	var za: float = zt - sg * 0.4
+	var zb: float = zc + sg * 1.1
+	RemonteeKit.boite_en(g, Vector3(1.0, 0.05, absf(zb - za)), Vector3(xp, yw, (za + zb) * 0.5), "caillebotis")
+	for sx in [-1.0, 1.0]:
+		var x: float = xp + sx * 0.5
+		for y in [yw + 0.55, yw + 1.05]:
+			RemonteeKit.barre(g, Vector3(x, y, za), Vector3(x, y, zb), 0.022, "galva", 5)
+		var n_pot: int = maxi(2, int(absf(zb - za) / 1.2))
+		for k in range(n_pot + 1):
+			var z: float = lerpf(za, zb, float(k) / n_pot)
+			RemonteeKit.barre(g, Vector3(x, yw, z), Vector3(x, yw + 1.05, z), 0.022, "galva", 5)
+	RemonteeKit.barre(g, Vector3(xp - 0.5, yw + 1.05, zb), Vector3(xp + 0.5, yw + 1.05, zb), 0.022, "galva", 5)
+	# anneau de garde sous la jante : rail circulaire à R + 0,30, suspentes extérieures au chemin des pinces
+	var Ra: float = R + 0.30
+	var ya: float = H - 0.45
+	var ca: Vector3 = Vector3(xp, ya, zc)
+	RemonteeKit.tube(g, RemonteeKit.arc(ca, Vector3.RIGHT, Vector3.BACK, Ra, 0.0, TAU, 48), 0.045, "peinture_gris", 6)
+	for k in range(6):
+		var a: float = TAU * (k + 0.5) / 6.0
+		var u: Vector3 = Vector3(cos(a), 0, sin(a))
+		var haut: Vector3 = Vector3(xp, H + 0.95, zc) + u * Ra
+		RemonteeKit.barre(g, ca + u * Ra, haut, 0.03, "peinture_gris", 5)
+		RemonteeKit.barre(g, haut, Vector3(xp, H + 0.95, zc) + u * 0.9, 0.03, "peinture_gris", 5)
+	# bras en porte-à-faux vers la ligne : petite poulie de déviation (axe en travers) et sa plate-forme ;
+	# mâtereau au-dessus de la colonne, haubans vers le bout du bras et vers le bout de la potence
+	var zbras: float = zt - sg * 3.0
+	var ybr: float = yb - 0.1
+	RemonteeKit.boite_en(g, Vector3(0.30, 0.30, absf(zt - zbras)), Vector3(xp, ybr, (zt + zbras) * 0.5), "peinture_gris")
+	RemonteeKit.boite_en(g, Vector3(0.10, 0.9, 0.10), Vector3(xp, ybr - 0.55, zbras), "peinture_gris")
+	RemonteeKit.cylindre(g, 0.30, 0.30, 0.10, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(xp, ybr - 1.0, zbras)), "peinture_anthracite", 16)
+	RemonteeKit.boite_en(g, Vector3(1.0, 0.05, 0.8), Vector3(xp, ybr - 1.45, zbras + sg * 0.2), "caillebotis")
+	RemonteeKit.barre(g, Vector3(xp, ybr - 1.45, zbras - sg * 0.2), Vector3(xp, ybr - 0.15, zbras - sg * 0.2), 0.02, "galva", 4)
+	var mat: Vector3 = Vector3(xp, yb + 2.0, zt)
+	RemonteeKit.barre(g, Vector3(xp, yb + 0.35, zt), mat, 0.07, "peinture_gris", 8)
+	RemonteeKit.barre(g, mat, Vector3(xp, ybr + 0.15, zbras), 0.025, "galva", 5)
+	RemonteeKit.barre(g, mat, Vector3(xp, yb + 0.35, zc + sg * 1.1), 0.025, "galva", 5)
 
 
 ## Station motrice-tension Poma « Delta » d'un vieux télésiège fixe (Glacier des Bossons : Delta HEA 260 posée en 1994,

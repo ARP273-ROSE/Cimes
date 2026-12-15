@@ -2856,6 +2856,33 @@ func titre() -> String:
 
 ## Famille de carénage des gares, d'après le constructeur et l'année
 ## (photos des gares du domaine, reportages remontees-mecaniques.net).
+## Gare du haut d'un télésiège fixe dessinée en retour à potence (GareCarenage._fixe_potence, photos du 15/12/2026,
+## prises au sommet d'une ligne dont la motrice est en bas) : constructeurs alpins hors de ceux dont les gares fixes ont été dessinées sur leurs propres photos
+## (Montaval, Skirail, GMM, Ingélo, Poma, Liftengineering : poutre noire et local de la motrice, inchangés), et sans
+## modèle de gares imposé par la station.
+func retour_en_potence() -> bool:
+	if not famille.begins_with("siege_fixe") or String(reglage("modele_gares", "")) != "":
+		return false
+	var c: String = constructeur.to_lower()
+	for k in ["montaval", "skirail", "gmm", "montaz", "ingelo", "ingélo", "poma", "liftengineering"]:
+		if c.contains(k):
+			return false
+	return true
+
+
+## TKD dessiné d'après les photos du 15/12/2026 (retour suspendu : TeleskiGare._retour_suspendu ; pylônes :
+## PyloneRemontee._details_tkd_2026) : constructeurs hors de ceux dont les TKD ont été dessinés sur leurs propres
+## photos (Montaval, Transcâble, Montaz-Mautino, Ingélo, Bühler : inchangés).
+func tkd_dessin_2026() -> bool:
+	if famille != "perche_debrayable":
+		return false
+	var c: String = constructeur.to_lower()
+	for k in ["montaval", "transc", "montaz", "ingelo", "ingélo", "bühler"]:
+		if c.contains(k):
+			return false
+	return true
+
+
 func style_gare() -> String:
 	# ligne continue : un seul appareil, le style du premier tronçon partout (les tronçons du haut n'ont souvent ni
 	# constructeur ni année relevés : deux styles se faisaient face à l'intermédiaire de Saulire Express)
@@ -3970,6 +3997,10 @@ func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 		return
 	# (téléskis Montaval : poulie blanche, photos du TKE2 du Montet)
 	var m: String = "blanc_plaque" if teleski() and constructeur.to_lower().contains("montaval") else "jaune_poulie"
+	# retour en potence d'un TSF (GareCarenage._fixe_potence) : roue rouge orangé, flasque pleine sur le dessus
+	var potence: bool = not aval and not teleski() and retour_en_potence()
+	if potence:
+		m = "orange_sabot"
 	var n: int = 48
 	# gorge garnie SOUS le câble (qui s'enroule au rayon R) et joues de la jante plus basses que lui : le câble reste
 	# visible dans le demi-tour (retour d'essai PC du 29/11/2026, « dans les grosses poulies de demi-tour on voit pas le
@@ -3997,6 +4028,8 @@ func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 				"acier_noir", 10)
 	# anneau raidisseur à mi-rayon
 	RemonteeKit.tube(g, RemonteeKit.arc(c, Vector3.RIGHT, Vector3.BACK, R * 0.55, 0.0, TAU, 32), 0.05, m, 6)
+	if potence:
+		RemonteeKit.cylindre(g, R - 0.2, R - 0.2, 0.02, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.17, 0)), m, n)
 	# moyeu, arbre et bâti
 	RemonteeKit.cylindre(g, 0.48, 0.48, 0.50, Transform3D(Basis.IDENTITY, c), m, 24)
 	_coupe_poulie = g.get_child_count()          # la suite (arbre, bâti) ne tourne pas
@@ -4011,8 +4044,8 @@ func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 		for sx in [-0.8, 0.8]:
 			RemonteeKit.poutre(g, c + Vector3(sx, 1.65, -1.8), c + Vector3(sx, 1.65, 2.6), 0.18, 0.22, "galva_pylone")
 		RemonteeKit.cylindre(g, 0.09, 0.09, 1.6, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), c + Vector3(0, 1.30, 1.9)), "acier", 12)
-	else:
-		# réducteur et moteur
+	elif not potence:
+		# réducteur et moteur (retour en potence : la motrice est en bas)
 		RemonteeKit.boite_en(g, Vector3(1.4, 1.0, 1.4), c + Vector3(0, 2.1, 0), "peinture_anthracite")
 		RemonteeKit.cylindre(g, 0.45, 0.45, 1.6, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), c + Vector3(1.4, 2.1, 0)), "peinture_anthracite", 20)
 
@@ -4705,6 +4738,7 @@ func _poser_pylones_teleski() -> void:
 			py.dessus_traverse = -PyloneRemontee.DESSUS_BRAS_TELESKI
 			py.cote = cote
 			py.tkd = famille == "perche_debrayable"
+			py.tkd_2026 = py.tkd and tkd_dessin_2026()
 			py.en_t = not constructeur.to_lower().contains("poma") and not py.tkd
 			py.compo_montee = p.get("montee", [[4, "S"]])
 			py.compo_descente = p.get("descente", [[4, "S"]])

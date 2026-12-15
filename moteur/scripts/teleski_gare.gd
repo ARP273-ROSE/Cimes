@@ -56,6 +56,9 @@ func construire(g: Node3D, aval: bool, znez: float, zc: float) -> void:
 		elif lsp():
 			_arrivee_lsp(g, zc)
 			_anneau_guidage(g, zc)
+		elif lg.tkd_dessin_2026():
+			_retour_suspendu(g, zc)
+			_anneau_guidage(g, zc)
 		else:
 			_mat_poma(g, aval, zc)
 			_anneau_guidage(g, zc)
@@ -522,6 +525,54 @@ func _jambe_et_contrepoids(g: Node3D, zc: float, y0: float) -> void:
 		RemonteeKit.barre(g, Vector3(xc, y0 + 0.4, zc + dz), Vector3(xc, H - 0.4, zc + dz), 0.035, "galva", 6)
 	RemonteeKit.boite_en(g, Vector3(0.7, 1.5, 0.55), Vector3(xc, yc, zc), "beton")
 	RemonteeKit.barre(g, Vector3(xc, yc + 0.75, zc), Vector3(xc, H - 0.3, zc), 0.012, "cable", 5)
+
+
+## Retour suspendu d'un TKD (photo d'un retour prise sur place, 15/12/2026) : la roue à rayons, inclinée dans le
+## plan du câble qui arrive, n'est pas posée sur un mât mais PEND sous un bras horizontal au sommet d'un mât
+## tubulaire planté derrière elle (hors du tour des perches) ; jambe de force du mât au bras, contrepoids de tension
+## le long du mât ; une petite poulie de déviation sur poteau sous chaque brin, côté ligne. Cotes ESTIMÉES.
+func _retour_suspendu(g: Node3D, zc: float) -> void:
+	var R: float = lg.voie * 0.5
+	var a: float = atan(lg.pente_arrivee_tkd())
+	var bas: Basis = Basis(Vector3.RIGHT, a)
+	var cp: Vector3 = Vector3(lg.x_poulie(false), lg.H_CABLE_GARE + lg.dz_arrivee_tkd(), zc)
+	var dessus: Vector3 = cp + bas * Vector3(0, 1.62, 0)     # dessus du bâti de l'arbre (LigneRemontee._poulie)
+	var y_bras: float = dessus.y + 1.1
+	var zm: float = zc - (R + 1.7)                            # mât derrière la roue (−z : à l'opposé de la ligne)
+	var y0: float = _gy(g, 0.0, zm)
+	RemonteeKit.boite_en(g, Vector3(1.4, 0.5, 1.4), Vector3(0, y0 - 0.15, zm), "beton")
+	RemonteeKit.boite_en(g, Vector3(0.8, 0.05, 0.8), Vector3(0, y0 + 0.12, zm), "galva")
+	var hm: float = y_bras + 0.35 - y0
+	RemonteeKit.cylindre(g, 0.26, 0.20, hm, Transform3D(Basis.IDENTITY, Vector3(0, y0 + hm * 0.5, zm)), "galva", 18)
+	for f in [0.35, 0.7]:
+		RemonteeKit.cylindre(g, 0.30, 0.30, 0.06, Transform3D(Basis.IDENTITY, Vector3(0, y0 + hm * f, zm)), "galva", 18)
+	RemonteeKit.cylindre(g, 0.40, 0.40, 1.7, Transform3D(Basis.IDENTITY, Vector3(0, y0 + 0.85, zm)), "mousse_orange", 16)
+	var y: float = y0 + 2.2
+	while y < y_bras - 0.3:
+		RemonteeKit.barre(g, Vector3(-0.2, y, zm - 0.30), Vector3(0.2, y, zm - 0.30), 0.015, "galva", 5)
+		y += 0.32
+	# bras jusqu'au-dessus de l'arbre, suspente jusqu'au bâti, jambe de force
+	RemonteeKit.poutre(g, Vector3(0, y_bras, zm), Vector3(dessus.x, y_bras, dessus.z + 0.4), 0.26, 0.34, "galva")
+	RemonteeKit.poutre(g, Vector3(dessus.x, y_bras, dessus.z), dessus, 0.30, 0.30, "galva")
+	RemonteeKit.poutre(g, Vector3(0, y_bras - 2.4, zm), Vector3(0, y_bras - 0.1, lerpf(zm, dessus.z, 0.55)), 0.18, 0.18, "galva")
+	# contrepoids de tension entre deux rails, derrière le mât
+	var zc2: float = zm - 0.75
+	for dx in [-0.32, 0.32]:
+		RemonteeKit.barre(g, Vector3(dx, y0 + 0.4, zc2), Vector3(dx, y_bras - 0.6, zc2), 0.035, "galva", 6)
+	var yc: float = lerpf(y0, y_bras, 0.45)
+	RemonteeKit.boite_en(g, Vector3(0.55, 1.5, 0.7), Vector3(0, yc, zc2), "beton")
+	RemonteeKit.barre(g, Vector3(0, yc + 0.75, zc2), Vector3(0, y_bras - 0.2, zc2), 0.012, "cable", 5)
+	# poulies de déviation sur poteaux, sous chaque brin, côté ligne (axe en travers, dans le plan de la roue)
+	for montee in [true, false]:
+		var xb: float = lg._x_brin(montee)
+		var pt: Vector3 = cp + bas * Vector3(xb - cp.x, 0.0, R + 2.5)
+		var c: Vector3 = pt - Vector3(0, 0.27, 0)
+		var xpo: float = xb + signf(xb) * 0.95          # (hors du couloir du skieur tracté)
+		var yp: float = _gy(g, xpo, c.z)
+		RemonteeKit.cylindre(g, 0.25, 0.25, 0.08, Transform3D(Basis(Vector3.BACK, PI * 0.5), c), "peinture_anthracite", 16)
+		RemonteeKit.boite_en(g, Vector3(absf(xpo - xb) + 0.1, 0.10, 0.10), Vector3((xpo + xb) * 0.5, c.y, c.z), "galva")
+		RemonteeKit.cylindre(g, 0.09, 0.08, c.y + 0.05 - yp, Transform3D(Basis.IDENTITY, Vector3(xpo, (c.y + yp) * 0.5, c.z)), "galva", 10)
+		RemonteeKit.cylindre(g, 0.22, 0.22, 1.5, Transform3D(Basis.IDENTITY, Vector3(xpo, yp + 0.75, c.z)), "mousse_orange", 12)
 
 
 ## Anneau de guidage de la gare amont Poma : les perches tournent avec le
