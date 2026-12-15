@@ -3,7 +3,7 @@ extends RefCounted
 ## champ par champ, avant que rien n'en soit dessiné. Une ligne mal formée est écartée, pas corrigée.
 ##   {"trains": [{"cle", "nom", "cremaillere", "ecartement", "trace": [[x, z, y], …], "arrets": [{"nom", "d", "batiment"}],
 ##                "tunnels": [[d0, d1], …], "ponts": [[d0, d1], …], "viaducs": [[d0, d1], …] (ponts de maçonnerie à arches),
-##                "rame": {dimensions, couleurs, girouette, pantographes}, "catenaire": {fils, hauteur, ecart, portee}}]}
+##                "rame": {dimensions, couleurs, girouette, pantographes, aménagement}, "catenaire": {fils, hauteur, ecart, portee}}]}
 ## « rame » et « catenaire » sont facultatifs (outils/completer_station.py) : chaque champ est borné, les autres ignorés.
 
 const FICHIER: String = "trains.json"
@@ -138,6 +138,8 @@ static func _ligne(t: Variant) -> Variant:
 	var catenaire: Dictionary = _catenaire(d.get("catenaire"))
 	var rame: Dictionary = _rame(d.get("rame"))
 	rame["ecartement"] = ecartement
+	# rampe moyenne du tracé, signée (montée par mètre en allant vers son bout) : le sens des gradins du plancher
+	rame["pente_ligne"] = clampf((pts[pts.size() - 1].y - pts[0].y) / longueur, -0.5, 0.5)
 	if not catenaire.is_empty():
 		rame["hauteur_fil"] = catenaire["hauteur"]
 		rame["ecart_fils"] = catenaire["ecart"] if int(catenaire["fils"]) == 2 else 0.0
@@ -148,8 +150,11 @@ static func _ligne(t: Variant) -> Variant:
 
 
 const BORNES_RAME: Dictionary = {"longueur_caisse": Vector2(9.0, 26.0), "largeur": Vector2(2.2, 3.2), "hauteur": Vector2(3.0, 4.3),
-	"plancher": Vector2(0.3, 1.3), "pantographes": Vector2(0.0, 4.0), "vitesse_kmh": Vector2(5.0, 120.0)}
-const COULEURS_RAME: Array = ["caisse", "bas", "toit", "filet", "vitrage", "interieur", "sieges", "sol"]
+	"plancher": Vector2(0.3, 1.3), "pantographes": Vector2(0.0, 4.0), "vitesse_kmh": Vector2(5.0, 120.0),
+	"allege": Vector2(0.45, 1.0), "gradins": Vector2(0.0, 0.30)}
+const COULEURS_RAME: Array = ["caisse", "bas", "toit", "filet", "vitrage", "interieur", "sieges", "sol",
+	"haut", "caisse_2", "appuie_tete", "barres", "cloison"]
+const AMENAGEMENTS: Array = ["2+2", "2+1"]
 
 
 ## Description d'une rame : seuls les champs connus, bornés ; une valeur hors bornes est ignorée (valeur par défaut).
@@ -165,6 +170,8 @@ static func _rame(v: Variant) -> Dictionary:
 		var c: Variant = _couleur(d.get(k))
 		if c != null:
 			out[k] = c
+	if d.get("amenagement") in AMENAGEMENTS:
+		out["amenagement"] = String(d["amenagement"])
 	if d.get("girouette") is String:
 		var txt: String = ""
 		for i in range(mini(String(d["girouette"]).length(), 24)):

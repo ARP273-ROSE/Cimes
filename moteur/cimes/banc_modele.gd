@@ -2,6 +2,8 @@
 ## secondes par image même sans carte graphique.
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
 ##       --modele=rame|edifice|voie|cabine|cabine_pulse|funitel|faune [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--nacelle] [--lieu=NOM (funitel)] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
+##       [--fov=DEGRÉS]   (angle de la caméra, 32° par défaut ; vue intérieure d'une rame : --fov=70 --vue=180,4,11
+##                         --vise=0.3,1.2,-13, la caméra dans la première caisse, regard vers son nez)
 ##       [--s=ABSCISSE|rame]   (voie : la ligne N de l'annexe, vue autour de cette abscisse ; --vise est relatif à ce point)
 ##       [--passagers]   (cabine_pulse, telecabine : toutes les places occupées, et contrôle que chaque occupant — passager
 ##                        dessiné, ou joueur assis à chaque place — reste dans la caisse ; code de sortie 1 sinon)
@@ -32,6 +34,7 @@ func _initialize() -> void:
 	var ligne: int = 0
 	var teinte: String = ""
 	var tour: float = 0.0
+	var fov: float = 32.0
 	var vue: Vector3 = Vector3(35.0, 12.0, 26.0)
 	var vise: Vector3 = Vector3(0.0, 1.8, 0.0)
 	_passagers = "--passagers" in OS.get_cmdline_user_args()
@@ -50,6 +53,8 @@ func _initialize() -> void:
 			_s = -1.0 if a == "--s=rame" else float(a.trim_prefix("--s="))
 		elif a.begins_with("--ligne="):
 			ligne = int(a.trim_prefix("--ligne="))
+		elif a.begins_with("--fov="):
+			fov = clampf(float(a.trim_prefix("--fov=")), 10.0, 120.0)
 		elif a.begins_with("--vue=") or a.begins_with("--vise="):
 			var q: PackedStringArray = a.get_slice("=", 1).split(",")
 			if q.size() == 3:
@@ -190,7 +195,8 @@ func _initialize() -> void:
 	var cam: Camera3D = Camera3D.new()
 	racine.add_child(cam)
 	cam.far = 2000.0
-	cam.fov = 32.0
+	cam.fov = fov
+	cam.near = 0.05
 	var az: float = deg_to_rad(vue.x)
 	var si: float = deg_to_rad(vue.y)
 	cam.look_at_from_position(vise + Vector3(sin(az) * cos(si), sin(si), -cos(az) * cos(si)) * vue.z, vise)
