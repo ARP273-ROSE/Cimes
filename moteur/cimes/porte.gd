@@ -260,6 +260,13 @@ var lointain_net: Dictionary = {}
 
 ## Modèle du moteur pour une famille du cœur ("" : pas dessinée sans réglages propres au lieu — téléphérique, 3S,
 ## funiculaire, funitel… demandent une loi de marche, des câbles porteurs, une voie).
+const ANNEE_CABINES_RECENTES: int = 1992    # ESTIMÉ (voir _modele)
+const ANNEE_DIAMOND: int = 2003             # POMA, page « The Diamond cabin »
+## Places d'une caisse de télécabine dessinée (VehiculeRemontee.echelle_places).
+const PLACES_TC_MINI: int = 4
+const PLACES_TC_MAXI: int = 16
+
+
 static func _modele(famille: String, places: int, constructeur: String = "", annee: int = 0) -> String:
 	match famille:
 		"telesiege_debrayable":
@@ -267,10 +274,19 @@ static func _modele(famille: String, places: int, constructeur: String = "", ann
 		"telesiege_fixe":
 			return "siege_fixe_2" if places <= 2 else ("siege_fixe_3" if places <= 3 else "siege_fixe_4")
 		"telecabine":
-			# (retour d'utilisateur du 15/12/2026 : « les cabines Poma, c'est pas le même design » — Sigma Diamond
-			# depuis les années 2010, Symphony avant ; les autres constructeurs gardent la CWA Omega)
+			# (retour d'utilisateur du 15/12/2026 : « les cabines Poma, c'est pas le même design », « leur capacité
+			# n'est pas toujours la même ») : formes propres aux stations de la porte (Tignes garde les siennes), caisse
+			# à la taille des places de la fiche (réglage places_cabine). Seuils ESTIMÉS :
+			# - petite cabine ancienne (4-6 places, toutes marques) avant 1992 : les Symphony de Sigma arrivent au
+			#   début des années 1990 (date d'apparition ESTIMÉE, pas de source datée trouvée) ;
+			# - Poma : Sigma Diamond à partir de 2003 (POMA : « plus de 13 000 cabines Diamond depuis 2003 »),
+			#   Symphony avant ;
+			# - Doppelmayr, Garaventa, Leitner et les autres : CWA Omega (Leitner pose aussi des Diamond et des
+			#   cabines Sigma : rien de plus fin dans les relevés pour les distinguer).
+			if annee > 0 and annee < ANNEE_CABINES_RECENTES and places > 0 and places <= 6:
+				return "cabine_ancienne"
 			if constructeur.to_lower().find("poma") >= 0:
-				return "cabine_diamond" if annee >= 2012 else "cabine_symphony"
+				return "cabine_sigma_diamond" if annee >= ANNEE_DIAMOND else "cabine_sigma_symphony"
 			return "cabine_omega4"
 		"trois_s":
 			return "cabine_3s"
@@ -728,6 +744,9 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		if pulsee:
 			modele = "cabine_omega4"
 			reglages[String(f["cle"])] = {"places": 4}
+		elif String(f.get("famille", "")) == "telecabine" and int(f.get("places", 0)) > 0:
+			# (caisse à la taille des places de la fiche : VehiculeRemontee.places_cabine)
+			reglages[String(f["cle"])] = {"places_cabine": clampi(int(f.get("places", 0)), PLACES_TC_MINI, PLACES_TC_MAXI)}
 		var profil: Array = []
 		var brut: PackedFloat32Array = t.get("profil", PackedFloat32Array())
 		for k in range(0, brut.size() - 1, 2):
