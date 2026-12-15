@@ -4126,10 +4126,10 @@ func _poulie_debrayable(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 			RemonteeKit.poutre(g, c + Vector3(sx, 1.30, -1.6), c + Vector3(sx, 1.30, 2.6), 0.18, 0.22, "galva_pylone")
 		RemonteeKit.cylindre(g, 0.09, 0.09, 1.6, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), c + Vector3(0, 1.0, 1.9)), "acier", 12)
 		if entr == ici:
-			# socle et réducteur bleus au sol, à 1,3 m du moyeu vers le fond de la gare (hors du pilier central, en deçà
+			# socle et réducteur bleus au sol, à 1,3 m du moyeu en travers de la ligne (hors du pilier central, en deçà
 			# des caisses qui tournent à ~1,9 m de l'axe) ; arbre incliné du réducteur au moyeu, un cardan à chaque bout
-			# (ESTIMÉ : cotes ; le sol de la gare est au niveau du quai, 0)
-			var q_red: Vector3 = Vector3(c.x, 0.0, c.z + (1.3 if aval else -1.3))
+			# (ESTIMÉ : cotes ; c est le centre de la roue, le sol de la gare — niveau du quai — est H_CABLE_GARE plus bas)
+			var q_red: Vector3 = Vector3(c.x + 1.3, c.y - H_CABLE_GARE, c.z)
 			RemonteeKit.boite_en(g, Vector3(0.8, 0.40, 0.8), q_red + Vector3(0, 0.20, 0), "bleu_reducteur")
 			RemonteeKit.boite_en(g, Vector3(0.6, 0.70, 0.6), q_red + Vector3(0, 0.75, 0), "bleu_reducteur")
 			var j0: Vector3 = q_red + Vector3(0, 1.25, 0)
