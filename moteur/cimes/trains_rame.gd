@@ -21,7 +21,7 @@ static func description(d: Dictionary) -> Dictionary:
 	var r: Dictionary = {"longueur_caisse": 15.4, "largeur": 2.65, "hauteur": 3.70, "plancher": 0.60, "hauteur_fil": 4.60,
 		"ecart_fils": 0.0, "pantographes": 0, "girouette": "",
 		"caisse": Color(0.60, 0.12, 0.10), "bas": Color(0.30, 0.31, 0.33), "toit": Color(0.62, 0.64, 0.66),
-		"filet": Color(0.80, 0.81, 0.82), "vitrage": Color(0.06, 0.08, 0.10, 0.55), "interieur": Color(0.82, 0.81, 0.78),
+		"filet": Color(0.80, 0.81, 0.82), "vitrage": Color(0.80, 0.86, 0.90, 0.14), "interieur": Color(0.82, 0.81, 0.78),
 		"sieges": Color(0.22, 0.26, 0.34), "sol": Color(0.26, 0.27, 0.29), "barres": Color(0.92, 0.74, 0.10),
 		"amenagement": "2+2", "gradins": 0.0, "pente_ligne": 0.0, "allege": 0.82}
 	for k in d:
@@ -49,7 +49,9 @@ static func _matieres(r: Dictionary) -> Dictionary:
 	m["bas"] = F.matiere(r["bas"], 0.6, 0.3)
 	m["toit"] = F.matiere(r["toit"], 0.6, 0.3)
 	m["filet"] = F.matiere(r["filet"], 0.35, 0.15)
-	m["vitrage"] = F.matiere(r["vitrage"], 0.05, 0.4)
+	# (verre clair, presque sans reflet : teinté et métallique à 0,4, il renvoyait le ciel en bleu fumé et l'on ne
+	# voyait rien devant depuis la voiture — retour d'essai iPad du 15/12/2026)
+	m["vitrage"] = F.matiere(r["vitrage"], 0.05, 0.0)
 	m["haut"] = F.matiere(r["haut"], 0.35, 0.25)
 	# aménagement intérieur : une seule surface en couleurs de sommets (parois, sol, sièges, barres, cloison…)
 	var dedans: StandardMaterial3D = F.matiere(Color.WHITE, 0.85)
@@ -145,7 +147,12 @@ static func caisse(r0: Dictionary, pantographes: int, rang: int = -1) -> Diction
 			var nb: int = maxi(int(round((float(iv[1]) - float(iv[0])) / 1.9)), 1)
 			for k in range(nb + 1):
 				var fk: float = clampf(lerpf(iv[0], iv[1], float(k) / nb), float(iv[0]) + 0.05, float(iv[1]) - 0.05)
-				_bf(F.surf(d, "noir"), cote * (w - ep), cote * (w + 0.005), y_c, y_w, fk - 0.05, fk + 0.05, fm)
+				# montants entre les baies : noirs, ou de la couleur donnée par la ligne (verts au Tramway du Mont-Blanc)
+				if r.has("montants"):
+					_bf(sd, cote * (w - ep), cote * (w + 0.005), y_c, y_w, fk - 0.05, fk + 0.05, fm)
+					F.teindre(sd, r["montants"])
+				else:
+					_bf(F.surf(d, "noir"), cote * (w - ep), cote * (w + 0.005), y_c, y_w, fk - 0.05, fk + 0.05, fm)
 		# linteau au-dessus des portes : déjà la rive (segment 3) ; montant dedans, du haut des baies au plafond
 		F.quad_vers(sd, _p(cote * (w - ep), y_w, 0.0, fm), _p(cote * (w - ep), y_w, f_nez, fm),
 			_p(cote * (w - ep), y_plaf, f_nez, fm), _p(cote * (w - ep), y_plaf, 0.0, fm), -dehors)

@@ -153,7 +153,7 @@ const BORNES_RAME: Dictionary = {"longueur_caisse": Vector2(9.0, 26.0), "largeur
 	"plancher": Vector2(0.3, 1.3), "pantographes": Vector2(0.0, 4.0), "vitesse_kmh": Vector2(5.0, 120.0),
 	"allege": Vector2(0.45, 1.0), "gradins": Vector2(0.0, 0.30)}
 const COULEURS_RAME: Array = ["caisse", "bas", "toit", "filet", "vitrage", "interieur", "sieges", "sol",
-	"haut", "caisse_2", "appuie_tete", "barres", "cloison"]
+	"haut", "caisse_2", "appuie_tete", "barres", "cloison", "montants"]
 const AMENAGEMENTS: Array = ["2+2", "2+1"]
 
 
