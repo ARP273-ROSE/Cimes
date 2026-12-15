@@ -582,26 +582,31 @@ const TIRES_MAX: int = 48
 ## Maillages des skieurs tirés, communs à tous les téléskis : chaque ligne refaisait les siens (squelette et
 ## niveaux de détail), 15 à 30 ms d'une image à sa première image près de la caméra (relevé du cœur, 17/11/2026).
 static var _tires_maillages: Array = []
+static var _tires_verrou: Mutex = Mutex.new()   # (rempli depuis les fils de construction : sous verrou, 15/12/2026)
+
+
+static func _maillages_tires() -> Array:
+	_tires_verrou.lock()
+	var a: Array = _tires_maillages
+	if a.is_empty():
+		var mat: ShaderMaterial = SkieurMesh.materiau()
+		var sq: Dictionary = SkieurMesh.squelette_glisse()
+		a = [SkieurMesh.passager_squelette(sq, "skis", "casque", mat),
+			SkieurMesh.passager_squelette(sq, "skis", "bonnet", mat), SkieurMesh.skis_aux_pieds(mat)]
+		_tires_maillages = a
+	_tires_verrou.unlock()
+	return a
 
 
 ## Maillages des skieurs tirés et des passagers faits d'avance, à la préparation du domaine (écran d'attente du
 ## skieur) : leur première fabrication faisait encore une image de 17 à 38 ms près de la première ligne.
 static func prechauffer_maillages() -> void:
-	if _tires_maillages.is_empty():
-		var mat: ShaderMaterial = SkieurMesh.materiau()
-		var sq: Dictionary = SkieurMesh.squelette_glisse()
-		_tires_maillages = [SkieurMesh.passager_squelette(sq, "skis", "casque", mat),
-			SkieurMesh.passager_squelette(sq, "skis", "bonnet", mat), SkieurMesh.skis_aux_pieds(mat)]
+	_maillages_tires()
 	VehiculeRemontee._maillages_passagers()
 
 
 func _preparer_tires() -> void:
-	if _tires_maillages.is_empty():
-		var mat: ShaderMaterial = SkieurMesh.materiau()
-		var sq: Dictionary = SkieurMesh.squelette_glisse()
-		_tires_maillages = [SkieurMesh.passager_squelette(sq, "skis", "casque", mat),
-			SkieurMesh.passager_squelette(sq, "skis", "bonnet", mat), SkieurMesh.skis_aux_pieds(mat)]
-	var mesh: Array = _tires_maillages
+	var mesh: Array = _maillages_tires()
 	for k in range(3):
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -2228,6 +2233,7 @@ func _gare(aval: bool) -> void:
 		# carénage du constructeur (Doppelmayr, Poma, Garaventa, fixes…)
 		var gc: GareCarenage = GareCarenage.new(self)
 		gc.elarg = elargissement(aval)
+		gc.aval = aval
 		gc.construire(g, znez, zc, style_gare())
 		if famille.begins_with("cabine"):
 			# (intermédiaire d'une ligne continue : un seul bâtiment, celui du tronçon du dessous)
