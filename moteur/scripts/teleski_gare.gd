@@ -536,7 +536,7 @@ func _retour_suspendu(g: Node3D, zc: float) -> void:
 	var a: float = atan(lg.pente_arrivee_tkd())
 	var bas: Basis = Basis(Vector3.RIGHT, a)
 	var cp: Vector3 = Vector3(lg.x_poulie(false), lg.H_CABLE_GARE + lg.dz_arrivee_tkd(), zc)
-	var dessus: Vector3 = cp + bas * Vector3(0, 1.62, 0)     # dessus du bâti de l'arbre (LigneRemontee._poulie)
+	var dessus: Vector3 = cp + bas * Vector3(0, 1.32, 0)     # dessus du palier de l'arbre (LigneRemontee._poulie)
 	var y_bras: float = dessus.y + 1.1
 	var zm: float = zc - (R + 1.7)                            # mât derrière la roue (−z : à l'opposé de la ligne)
 	var y0: float = _gy(g, 0.0, zm)

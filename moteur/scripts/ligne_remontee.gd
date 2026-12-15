@@ -3992,11 +3992,15 @@ var _poulies_3s: Array = []     # renvois et motrice du 3S (axe local Y)
 
 
 func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
-	if not VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[2] == "fixe":
+	# (retour suspendu d'un TKD, photo du 15/12/2026 : roue à rayons galvanisée, comme celle d'un TSF)
+	var rayons_tkd: bool = not aval and tkd_dessin_2026()
+	if not VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[2] == "fixe" and not rayons_tkd:
 		_poulie_debrayable(g, c, R, aval)
 		return
 	# (téléskis Montaval : poulie blanche, photos du TKE2 du Montet)
 	var m: String = "blanc_plaque" if teleski() and constructeur.to_lower().contains("montaval") else "jaune_poulie"
+	if rayons_tkd:
+		m = "galva"
 	# retour en potence d'un TSF (GareCarenage._fixe_potence) : roue rouge orangé, flasque pleine sur le dessus
 	var potence: bool = not aval and not teleski() and retour_en_potence()
 	if potence:
@@ -4035,7 +4039,10 @@ func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 	_coupe_poulie = g.get_child_count()          # la suite (arbre, bâti) ne tourne pas
 	RemonteeKit.cylindre(g, 0.20, 0.20, 0.30, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.38, 0)), "acier", 16)
 	RemonteeKit.cylindre(g, 0.55, 0.55, 0.20, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.62, 0)), "galva_pylone", 24)
-	if not (aval and famille == "perche_debrayable"):           # (TKD : tête du fût, TeleskiGare)
+	if rayons_tkd:
+		# (retour suspendu : palier compact sous la suspente, dessus à 1,32 m — TeleskiGare._retour_suspendu)
+		RemonteeKit.boite_en(g, Vector3(0.9, 0.6, 0.9), c + Vector3(0, 1.02, 0), "galva_pylone")
+	elif not (aval and famille == "perche_debrayable"):           # (TKD : tête du fût, TeleskiGare)
 		RemonteeKit.boite_en(g, Vector3(2.0, 0.9, 2.2), c + Vector3(0, 1.17, 0), "galva_pylone")
 	if teleski():
 		pass         # (TKD : moteur sur la charpente du départ, contrepoids au fût de l'arrivée — TeleskiGare)

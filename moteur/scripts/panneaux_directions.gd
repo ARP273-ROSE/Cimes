@@ -146,7 +146,7 @@ func _poteau(racine: Node3D, p: Vector3, fleches: Array) -> void:
 			(c as GeometryInstance3D).visibility_range_end = PORTEE
 	for t in textes:
 		var nom: String = t[0]
-		var px: float = minf(0.0026, (L_FLECHE - 0.40) / (maxf(nom.length(), 1) * 0.55 * 48.0))
+		var px: float = minf(0.0026, (L_FLECHE - 0.40) / (maxf(nom.length(), 1) * 0.62 * 48.0))
 		var mi: MeshInstance3D = RemonteeKit.texte_fige(n, nom, 48, px, t[2])
 		mi.transform = t[1]
 		mi.visibility_range_end = 120.0

@@ -2,6 +2,8 @@
 ## secondes par image même sans carte graphique.
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
 ##       --modele=rame|edifice|voie|cabine|cabine_pulse|funitel|faune [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--nacelle] [--lieu=NOM (funitel)] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
+##   --modele=ligne [--famille=F] [--constructeur=C] : une ligne courte (gares, pylônes) de la famille F.
+##   --modele=panneau : un poteau de flèches indicatrices de pistes (PanneauxDirections).
 ##       [--fov=DEGRÉS]   (angle de la caméra, 32° par défaut ; vue intérieure d'une rame : --fov=70 --vue=180,4,11
 ##                         --vise=0.3,1.2,-13, la caméra dans la première caisse, regard vers son nez)
 ##       [--s=ABSCISSE|rame]   (voie : la ligne N de l'annexe, vue autour de cette abscisse ; --vise est relatif à ce point)
@@ -170,6 +172,42 @@ func _initialize() -> void:
 		lf.construire()
 		_lf = lf
 		_attente = 400
+	elif modele == "ligne":
+		# une ligne courte de la famille --famille (siege_fixe_4 par défaut ; perche_debrayable…), constructeur
+		# --constructeur (vide par défaut), 600 m à 25 %, trois pylônes : gares et pylônes au point d'après photos sans
+		# charger de station ; --vise dans le repère de la ligne (gare aval au nez z = 0, gare amont vers z = −600)
+		sol.position.y = -0.06
+		var ll: LigneRemontee = LigneRemontee.new()
+		var prof2: PackedVector2Array = PackedVector2Array()
+		for k in range(41):
+			prof2.append(Vector2(k * 15.0, k * 15.0 * 0.25))
+		ll.profil = prof2
+		ll.pylones = [{"d": 150.0}, {"d": 300.0}, {"d": 450.0}]
+		ll.famille = "siege_fixe_4"
+		for a4 in OS.get_cmdline_user_args():
+			if a4.begins_with("--famille="):
+				ll.famille = a4.trim_prefix("--famille=")
+			elif a4.begins_with("--constructeur="):
+				ll.constructeur = a4.trim_prefix("--constructeur=")
+		var perche: bool = ll.famille.begins_with("perche")
+		ll.voie = 3.0 if perche else 5.0
+		ll.vitesse = 3.0 if perche else 2.3
+		ll.espacement = 12.0
+		ll.sens_droite = true
+		ll.nom_ligne = "Banc"
+		ll.diametre_cable = 16.0 if perche else 34.0
+		racine.add_child(ll)
+		ll.construire()
+		_lf = ll
+		_attente = 400
+	elif modele == "panneau":
+		# flèches indicatrices d'un départ de pistes (PanneauxDirections), quatre pistes d'essai : bleue, rouge, noire,
+		# liaison sans couleur
+		sol.position.y = 0.0
+		var Pan: GDScript = load("res://scripts/panneaux_directions.gd")
+		Pan.new(null)._poteau(racine, Vector3.ZERO, [["Bleue d'essai", 1, Vector2(1, 0)], ["Rouge d'essai", 2, Vector2(-0.7, 0.7).normalized()],
+			["Noire", 3, Vector2(0.6, -0.8)], ["Liaison", -1, Vector2(-1, 0)]])
+		_attente = 30
 	elif modele == "cabine_pulse" or modele == "telecabine":
 		# cabine d'une télécabine pulsée bicâble (Panoramic) : chariot sur le porteur, pince sur le tracteur ;
 		# telecabine : la même famille sur une ligne ordinaire (pince débrayable, tige de guidage)
