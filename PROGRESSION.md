@@ -16,14 +16,14 @@
   - réducteur sous la poulie hors cardan ; motrice toujours dessinée à l'amont.
 
 **DEMANDES DU 15/12/2026 SOIR (essai iPad, page web, Chamonix) — à cocher :**
-- [ ] G1. Aiguille du Midi : correspondance 1er → 2e tronçon (le 2e part ~1 min après l'arrivée du 1er, ou attend que le joueur soit sorti de la cabine).
-- [ ] G2. Aiguille du Midi : suspente chariot → cabine articulée sur un axe (balancement au passage du pylône) ; aujourd'hui rigide, elle « arrache tout ». Voir photos dans l'axe de la ligne.
-- [ ] G3. Aiguille du Midi, gare aval : refaire d'après la photo de l'utilisateur, avec les inscriptions (nom, altitudes départ/arrivée…), sans logo d'exploitant.
-- [ ] G4. Câble en sortie de gare : pas d'arrondi sans appui, départ droit dans la pente.
-- [ ] G5. Téléphérique de service sous le 1er tronçon de l'Aiguille du Midi : trop gros, pylônes trop hauts (plus hauts que le vrai en haut) ; tout réduire.
-- [ ] G6. Panoramic Mont-Blanc : rester à 10 m/s, ne ralentir qu'aux arrêts en gare (pas de 5 → 10) ; arrêt 3-4 s prolongé si le joueur (ou un joueur en réseau) est en gare ; accélération plus douce ; pas de pneus en gare (télécabine fixe pulsée), rail de demi-tour jaune, gare plus courte (photos et vidéos) ; pinces et 2 galets blancs (vus sur la page web).
-- [ ] G7. Train (intérieur) : montants verts, sièges en bois (photos de l'utilisateur), vitres non teintées (aujourd'hui bleu fumé, on ne voit rien devant).
-- [ ] G8. Page web : en orbite, selon l'angle, la teinte fumée couvre tout l'écran (caméra dans/derrière une vitre ?).
+- [x] G1. Aiguille du Midi : correspondance 1er → 2e tronçon (le 2e part ~1 min après l'arrivée du 1er, ou attend que le joueur soit sorti de la cabine). — fait 67e4303, rien vu à l'écran.
+- [x] G2. Aiguille du Midi : suspente chariot → cabine articulée sur un axe (balancement au passage du pylône) ; aujourd'hui rigide, elle « arrache tout ». Voir photos dans l'axe de la ligne. — fait 67e4303 (axe entraîne la suspente, couplage ESTIMÉ), rien vu à l'écran.
+- [ ] G3. Aiguille du Midi, gare aval : refaire d'après la photo de l'utilisateur, avec les inscriptions (nom, altitudes départ/arrivée…), sans logo d'exploitant. — EN PARTIE b64c6da : bandeau d'inscriptions seulement, forme du bâtiment inchangée, lettres rouges trop sombres.
+- [x] G4. Câble en sortie de gare : pas d'arrondi sans appui, départ droit dans la pente. — fait 67e4303, rien vu à l'écran.
+- [x] G5. Téléphérique de service sous le 1er tronçon de l'Aiguille du Midi : trop gros, pylônes trop hauts (plus hauts que le vrai en haut) ; tout réduire. — fait 67e4303+76270b1 (pylônes 8-24,5 m ESTIMÉS), rien vu à l'écran.
+- [ ] G6. Panoramic Mont-Blanc : rester à 10 m/s, ne ralentir qu'aux arrêts en gare (pas de 5 → 10) ; arrêt 3-4 s prolongé si le joueur (ou un joueur en réseau) est en gare ; accélération plus douce ; pas de pneus en gare (télécabine fixe pulsée), rail de demi-tour jaune, gare plus courte (photos et vidéos) ; pinces et 2 galets blancs (vus sur la page web). — EN PARTIE f06fc92+76270b1 : 10 m/s, arrêt 3,5 s prolongé (45 s max) si joueur à quai, démarrage 0,3 m/s², rail jaune sans pneus, chariot sombre ; gare courte retirée (cassait Helbronner) ; suspente encore gris clair ; attente 172-192 s au quai au banc_traversee non analysée.
+- [x] G7. Train (intérieur) : montants verts, sièges en bois (photos de l'utilisateur), vitres non teintées (aujourd'hui bleu fumé, on ne voit rien devant). — fait 122af4b+76270b1 (Tramway du Mont-Blanc), vu sur la rame seule.
+- [x] G8. Page web : en orbite, selon l'angle, la teinte fumée couvre tout l'écran (caméra dans/derrière une vitre ?). — fait 5370193 (brouillard de tunnel appliqué hors gare), cause déduite du code, rien vu à l'écran.
 
 **Repère précédent (14/12/2026, 10 h) — 0.2.18 PUBLIÉE** (Chamonix→Courmayeur, chariot AdM, nacelle, audit I4/I8). Depuis, sur main : funitel à 4 vraies pinces débrayables, fiches de remontées 353→408 (bicâbles, jumeaux, tronçons, garde-fous), kit de publication verrouillé (I6), option --fils-cables=N (I10, mesure à faire sur le Ryzen). Paquets essai39 en ligne (`stations`) et sur cimes.giff.re. Reste : départ 3s_funitel_3_vallees −0,3 m (seuil), I2/I3/I9 (agent en cours, branche `fils`), 79 fiches absentes des copies, 17 applis à reposer après preuve du kit, défaut du poseur (test_confidentialite / kit.json de Cimes).
 
