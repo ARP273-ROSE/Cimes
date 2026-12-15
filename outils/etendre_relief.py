@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Élargit le relief d'un relevé sans refaire le relevé : bandes ajoutées à l'est, à l'ouest, au nord ou au sud.
 
-    etendre_relief.py RELEVE [--est M] [--ouest M] [--nord M] [--sud M] [--source ign|terrarium]
+    etendre_relief.py RELEVE [--est M] [--ouest M] [--nord M] [--sud M] [--source ign|terrarium] [--bande-exacte]
 
 Le repère (origine du relevé) ne bouge pas : les remontées, pistes, bâtiments et édifices gardent leurs coordonnées.
 Seuls changent relief.f32, relief.grille et le masque des pistes (moteur/pistes_masque.png), complété de vide pour
 garder exactement la même correspondance pixel / mètre. Chaque bande est arrondie au multiple qui le permet.
+--bande-exacte : chaque bande fait le nombre de cases demandé (arrondi à la case), le masque est complété d'un
+nombre de pixels arrondi ; la correspondance pixel / mètre change alors un peu, l'écart le plus grand sur l'ancien
+masque est donné (« decalage_masque_m ») et doit rester sous un pixel, sinon refus. Utile quand le multiple est
+grand (Chamonix : 177 cases, 4,4 km, pour 2 km demandés).
 Les hauteurs viennent de la même source que le relevé (IGN au pas du relief, valeur au centre de chaque case) ;
 hors de France (IGN sans donnée), du relief mondial en tuiles. Une copie de l'ancien relief est gardée à côté
 (relief.f32.avant-extension, relief.grille.avant-extension, pistes_masque.png.avant-extension, hors de moteur/).
@@ -56,6 +60,8 @@ def main() -> int:
     for cote in ("est", "ouest", "nord", "sud"):
         p.add_argument("--" + cote, type=float, default=0.0, help="largeur ajoutée de ce côté (m), au moins")
     p.add_argument("--source", choices=["ign", "terrarium"], default="")
+    p.add_argument("--bande-exacte", action="store_true",
+                   help="bandes au nombre de cases demandé ; marge du masque arrondie au pixel, décalage signalé")
     a = p.parse_args()
     dossier = Path(a.releve)
     g = json.loads((dossier / "relief.grille").read_text())
@@ -75,6 +81,8 @@ def main() -> int:
     if masque is not None:
         pas_x = (nx - 1) // math.gcd(masque.width, nx - 1)
         pas_z = (nz - 1) // math.gcd(masque.height, nz - 1)
+    if a.bande_exacte:
+        pas_x, pas_z = 1, 1
 
     def cases(m: float, q: int) -> int:
         return 0 if m <= 0 else q * math.ceil(m / pas / q)
@@ -87,6 +95,21 @@ def main() -> int:
     x02, z02 = x0 - o * pas, z0 - n * pas
     if max(nx2, nz2) * pas > 60000.0:
         raise SystemExit("relief de plus de 60 km de côté")
+    decalage_m = 0.0
+    if masque is not None:
+        # marges du masque en pixels : exactes au multiple, arrondies sinon (--bande-exacte)
+        rx, rz = masque.width / (nx - 1), masque.height / (nz - 1)
+        mo, me, mn, ms = round(o * rx), round(e * rx), round(n * rz), round(s * rz)
+        w2, h2 = masque.width + mo + me, masque.height + mn + ms
+
+        def ecart(m0, w, n_av, n_ap, w_n, debut):
+            # écart (m) entre la place d'un pixel de l'ancien masque dans la nouvelle emprise et sa vraie place
+            px = np.arange(w + 1, dtype="f8")
+            return float(np.abs((m0 + px) * (n_ap - 1) / w_n - (debut + px * (n_av - 1) / w)).max() * pas)
+
+        decalage_m = max(ecart(mo, masque.width, nx, nx2, w2, o), ecart(mn, masque.height, nz, nz2, h2, n))
+        if decalage_m > pas * min(1.0 / rx, 1.0 / rz) + 1e-6:
+            raise SystemExit("masque des pistes : décalage de %.1f m, plus d'un pixel" % decalage_m)
     xs = x02 + np.arange(nx2) * pas
     zs = z02 + np.arange(nz2) * pas
     neuf = np.empty((nz2, nx2), dtype="<f4")
@@ -129,12 +152,11 @@ def main() -> int:
         if not (dossier / (f_masque.name + ".avant-extension")).exists():
             shutil.copy2(f_masque, dossier / (f_masque.name + ".avant-extension"))
         from PIL import Image
-        kx, kz = masque.width // ((nx - 1) // pas_x), masque.height // ((nz - 1) // pas_z)
-        m2 = Image.new(masque.mode, (masque.width + (e + o) // pas_x * kx, masque.height + (n + s) // pas_z * kz), 0)
-        m2.paste(masque, (o // pas_x * kx, n // pas_z * kz))
+        m2 = Image.new(masque.mode, (w2, h2), 0)
+        m2.paste(masque, (mo, mn))
         m2.save(f_masque, optimize=True)
     print(json.dumps({"nx": nx2, "nz": nz2, "x0": x02, "z0": z02, "pas": pas, "ajoute_m": [e * pas, o * pas, n * pas, s * pas],
-                      "source": source}))
+                      "source": source, "decalage_masque_m": round(decalage_m, 2)}))
     return 0
 
 
