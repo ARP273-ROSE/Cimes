@@ -126,6 +126,11 @@ var psi0_joueur: float = NAN
 var psi0: float = 0.0
 var limite_psi: float = INF
 var _dphi: float = 0.0
+## Téléphérique : la suspente est articulée sur un axe en travers au flanc du chariot (retour d'essai du 15/12/2026 :
+## « rigide, elle arrache tout ; elle doit pivoter sur un axe ») ; le frottement de l'axe l'entraîne un peu quand le
+## chariot bascule sur le sabot d'un pylône, puis elle balance d'elle-même. Amortissement réduit de ce couplage : ESTIMÉ.
+const COUPLAGE_AXE_TPH: float = 0.35
+var _rx_prec: float = NAN
 var _dpsi: float = 0.0
 var _p_prec: Vector3 = Vector3.ZERO
 var _v_prec: Vector3 = Vector3.ZERO
@@ -1042,6 +1047,7 @@ func pendule_repos() -> void:
 	_dphi = 0.0
 	_dpsi = 0.0
 	_n_mes = 0
+	_rx_prec = NAN
 	if _susp != null:
 		_susp.rotation = Vector3.ZERO
 
@@ -1082,8 +1088,19 @@ func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 	var zeta: float = 0.7 if en_gare and not libre else clampf(amortissement() / masse, 0.02, 0.30)
 	var n: int = maxi(1, int(ceil(dt / 0.008)))
 	var h: float = dt / n
+	# (téléphérique : vitesse de bascule du chariot, qui entraîne la suspente par le frottement de son axe)
+	var dth: float = 0.0
+	var k_axe: float = 0.0
+	if famille == "cabine_tph" and _pince != null and not en_gare:
+		if not is_nan(_rx_prec):
+			dth = clampf((_pince.rotation.x - _rx_prec) / dt, -1.0, 1.0)
+			k_axe = COUPLAGE_AXE_TPH
+		_rx_prec = _pince.rotation.x
+	else:
+		_rx_prec = NAN
 	for k in range(n):
-		var ddphi: float = -(g2 / L) * sin(phi) - (-la.z / L) * cos(phi) - 2.0 * zeta * w0 * _dphi
+		var ddphi: float = -(g2 / L) * sin(phi) - (-la.z / L) * cos(phi) - 2.0 * zeta * w0 * _dphi \
+			- 2.0 * k_axe * w0 * (_dphi - dth)
 		var ddpsi: float = -(g2 / L) * sin(psi - psi0) - (la.x / L) * cos(psi) - 2.0 * zeta * w0 * _dpsi
 		_dphi += ddphi * h
 		_dpsi += ddpsi * h
@@ -1180,7 +1197,7 @@ func _places_passagers() -> Array:
 	if has_method("places_debout"):
 		return call("places_debout")
 	if famille == "cabine_tph" and nacelle_service:
-		var yn: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
+		var yn: float = -H_CABLE_NACELLE
 		for iz in range(3):
 			out.append([Transform3D(Basis.IDENTITY, Vector3(0.0, yn, -0.55 + 0.55 * iz)), false])
 		return out
@@ -1360,7 +1377,7 @@ func poser_passagers(n: int, graine: int) -> void:
 ## `avant` : banquette avant d'une cabine, face à l'arrière (+Z).
 func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 	if famille == "cabine_tph" and nacelle_service:
-		return Vector3(0.0, -H_SUSP_TPH - 0.08 - 2.70 + 0.12, (clampf(float(i if i >= 0 else 1), 0.0, 2.0) - 1.0) * 0.55)
+		return Vector3(0.0, -H_CABLE_NACELLE, (clampf(float(i if i >= 0 else 1), 0.0, 2.0) - 1.0) * 0.55)
 	if famille == "cabine_tph":
 		# debout, au milieu de la cabine (on tient la barre)
 		var yp2: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
@@ -1477,7 +1494,7 @@ func formes_collision(cote_ext: float) -> Array:
 		return f
 	if famille == "cabine_tph" and nacelle_service:
 		# nacelle : plancher, toit, parois pleines jusqu'à la lisse ; portillon du côté du quai
-		var yn: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
+		var yn: float = -H_CABLE_NACELLE
 		f.append([Vector3(L_NACELLE_X, 0.10, L_NACELLE_Z), Vector3(0, yn - 0.05, 0), false])
 		f.append([Vector3(L_NACELLE_X, 0.08, L_NACELLE_Z), Vector3(0, yn + H_NACELLE, 0), false])
 		for sz in [-1.0, 1.0]:
@@ -2724,6 +2741,9 @@ func _galet_plein_tph(pere: Node3D, c: Vector3, r: float) -> void:
 const L_NACELLE_X: float = 1.6
 const L_NACELLE_Z: float = 2.0
 const H_NACELLE: float = 2.05
+## Câble → plancher de la nacelle de service : courte suspente sous le chariot (retour d'essai du 15/12/2026 : « trop
+## gros » ; elle pendait de 7,9 m comme un grand téléphérique). ESTIMÉ.
+const H_CABLE_NACELLE: float = 3.6
 
 
 func _nacelle_service_tph() -> void:
@@ -2744,7 +2764,7 @@ func _nacelle_service_tph() -> void:
 	# traverse du chariot au-dessus des câbles, et suspente : une barre, de la traverse au milieu du toit
 	var y_tr: float = rg * 2.0 + PyloneRemontee.R_CABLE + 0.10
 	RemonteeKit.boite_en(ch, Vector3(xr * 2.0 + 0.30, 0.10, 1.20), Vector3(0, y_tr, 0), gris)
-	var yn: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
+	var yn: float = -H_CABLE_NACELLE
 	var y_toit: float = yn + H_NACELLE
 	var c: float = cote_tph
 	var x_b: float = c * (xr + 0.30)

@@ -169,12 +169,26 @@ func _preparer_nez() -> void:
 	var p_a: float = (_y_chainette(0.5, true) - _y_chainette(0.0, true)) / 0.5
 	var p_b: float = (_y_chainette(L, true) - _y_chainette(L - 0.5, true)) / 0.5
 	_h_nez = [absf(p_a) * R_SABOT_GARE * 0.5, absf(p_b) * R_SABOT_GARE * 0.5]
+	# gare sans sabot cintré dessiné (gare générique, gare bâtie par la station) : le porteur part DROIT du nez dans la
+	# pente de la ligne — il décrivait l'arc du sabot en l'air, sans rien dessous (retour d'essai du 15/12/2026, « arrondi
+	# sans appui en sortie de gare »)
+	for k in range(2):
+		if not (self is Funival) and not _a_sabot(k == 0):
+			_h_nez[k] = 0.0
 	# (gare en porte-à-faux : la cabine y entre à la pente du câble, pas de sabot — _y_cable_brut prolonge la pente)
 	var ap: String = String(reglage("arrivee_pente", ""))
 	if ap in ["aval", "les_deux"]:
 		_h_nez[0] = 0.0
 	if ap in ["amont", "les_deux"]:
 		_h_nez[1] = 0.0
+
+
+## La gare porte-t-elle un sabot cintré dessiné (_sabots_tph) ? Mêmes choix que _construire_corps.
+func _a_sabot(aval: bool) -> bool:
+	if gare_aval_existante or _modele_gares() == "fornet":
+		return true
+	var batie: String = String(reglage("gare_batie", ""))
+	return _modele_gares() == "grande_motte" and not (batie == "les_deux" or batie == ("aval" if aval else "amont"))
 
 
 func regime() -> float:
@@ -319,6 +333,91 @@ func _groupe_incomplet() -> bool:
 	return false
 
 
+## Correspondance entre deux téléphériques dont deux gares se touchent (Aiguille du Midi : Chamonix → Plan de
+## l'Aiguille → sommet ; retour d'essai du 15/12/2026, « le 2e tronçon part ~1 min après l'arrivée du 1er, ou attend
+## que le joueur soit sorti de la cabine ») : portes ouvertes, la ligne attend tant qu'un joueur (le nôtre ou un du
+## salon) est à bord d'une cabine de l'autre ligne qui va vers la gare voisine, puis T_CORRESP s après qu'il en est
+## sorti (le temps de passer d'une gare à l'autre) ; au plus T_CORRESP_MAX s à quai en tout. Le pilote de la ligne voit
+## les joueurs du salon (autres_joueurs) : même départ pour tous.
+const T_CORRESP: float = 60.0
+const T_CORRESP_MAX: float = 900.0
+const R_CORRESP: float = 150.0             # m (à plat) entre deux gares pour qu'elles se répondent
+var _corresp: Array = []                   # [[autre ligne, sa gare aval ?, notre gare aval ?], …]
+var _corresp_pret: bool = false
+var _corresp_jusqua: int = 0                # Time.get_ticks_msec() jusqu'où l'on attend
+
+
+func _point_gare(aval: bool) -> Vector3:
+	var L: float = longueur_h()
+	return to_global(Vector3(0.0, terrain(0.0 if aval else L), 0.0 if aval else -L))
+
+
+func _chercher_correspondances() -> void:
+	_corresp_pret = true
+	_corresp = []
+	if self is Funival or get_parent() == null:
+		return
+	for n in get_parent().get_children():
+		var l1: Telepherique = n as Telepherique
+		if l1 == null or l1 == self or l1 is Funival or not l1.vaetvient():
+			continue
+		for a1 in [true, false]:
+			for a2 in [true, false]:
+				var p1: Vector3 = l1._point_gare(a1)
+				var p2: Vector3 = _point_gare(a2)
+				if Vector2(p1.x - p2.x, p1.z - p2.z).length() < R_CORRESP and absf(p1.y - p2.y) < 60.0:
+					_corresp.append([l1, a1, a2])
+
+
+## Cabine i de cette ligne : va vers sa gare aval (a = true) ou amont, ou y est déjà à quai.
+func cabine_vers(i: int, a: bool) -> int:
+	if zone_vehicule(i) == ("gare_aval" if a else "gare_amont"):
+		return 2                               # à quai à cette gare
+	if _phase == "quai":
+		return 0
+	var sg: float = _sens if i == 0 else -_sens
+	return 1 if (sg > 0.0) != a else 0         # en route vers elle
+
+
+func _correspondance_attend() -> bool:
+	if not is_inside_tree() or not pret:
+		return false
+	if not _corresp_pret:
+		_chercher_correspondances()
+	if _corresp.is_empty():
+		return false
+	var rd: Node = get_parent()
+	var ab: Array = rd.get("a_bord") if rd != null and rd.get("a_bord") != null else []
+	var autres: Array = RemonteesDomaine.autres_joueurs.call() if RemonteesDomaine.autres_joueurs.is_valid() else []
+	var now: int = Time.get_ticks_msec()
+	for c in _corresp:
+		var l1: Telepherique = c[0]
+		if not is_instance_valid(l1) or not l1.pret or l1._vehicules.size() < 2:
+			continue
+		var a1: bool = c[1]
+		var cabines: Array = []                  # cabines de l1 où un joueur est à bord
+		if ab.size() >= 2 and ab[0] == l1:
+			cabines.append(int(ab[1]))
+		for j in autres:
+			if String(j[1]) == String(l1.name):
+				var p: Vector3 = j[0]
+				var d0: float = (l1._vehicules[0][0] as Node3D).global_position.distance_to(p)
+				var d1: float = (l1._vehicules[1][0] as Node3D).global_position.distance_to(p)
+				cabines.append(0 if d0 <= d1 else 1)
+		for i in cabines:
+			var v: int = l1.cabine_vers(int(i), a1)
+			# en route vers la gare voisine ; ou arrivée à quai, le joueur encore dedans (attente déjà engagée)
+			if v == 1 or (v == 2 and now < _corresp_jusqua):
+				_corresp_jusqua = now + int(T_CORRESP * 1000.0)
+	if now >= _corresp_jusqua:
+		return false
+	# (notre joueur déjà monté chez nous et personne d'autre en route : on n'attend plus que le cycle normal)
+	if ab.size() >= 2 and ab[0] == self and autres.is_empty() and _corresp_jusqua - now < int(T_CORRESP * 1000.0) - 500:
+		_corresp_jusqua = now
+		return false
+	return true
+
+
 ## Demi-largeur et demi-longueur de la caisse (embrasure des portes).
 func _demi_caisse() -> Vector2:
 	return Vector2(1.51, 1.51) if _ronde() else Vector2(1.51, 2.80)
@@ -444,6 +543,8 @@ func construire() -> void:
 	voie = float(reglage("voie_porteurs", VOIE_TPH))
 	espacement = longueur_h() * 4.0
 	H_CABLE_GARE = VehiculeRemontee.hauteur_cable_gare(famille)
+	if places_cabine() <= 6:
+		H_CABLE_GARE = VehiculeRemontee.H_CABLE_NACELLE     # (nacelle de service : courte suspente, quai au plancher)
 	contenu_prepare = false
 	_noyau_fil = false
 	xf_monde = global_transform if is_inside_tree() else transform
@@ -581,8 +682,10 @@ func _process_corps(delta: float) -> void:
 				_phase = "route"
 		elif etat == "marche" and not depart_refuse():
 			_t_quai_tot += delta
-			# (portes encore ouvertes et skieur qui arrive : on l'attend)
-			if not (_t_quai - delta < 2.0 and _t_quai_tot < T_QUAI_MAX and _attendre_skieur(delta)):
+			# (portes encore ouvertes et skieur qui arrive : on l'attend ; correspondance d'un tronçon à l'autre : on
+			# attend le joueur qui arrive par l'autre ligne — _correspondance_attend)
+			var corresp: bool = _t_quai - delta < 2.0 and _t_quai_tot < T_CORRESP_MAX and _correspondance_attend()
+			if not corresp and not (_t_quai - delta < 2.0 and _t_quai_tot < T_QUAI_MAX and _attendre_skieur(delta)):
 				_t_quai -= delta
 			if _t_quai <= 0.0:
 				_phase = "route"
@@ -1580,8 +1683,11 @@ func _gare_tph(aval: bool) -> void:
 	if batie == "les_deux" or batie == ("aval" if aval else "amont"):
 		MeshMerge.merge(g, [], "Gare")
 		return
-	# portique en A au-dessus des baies (il dévie porteurs et tracteur)
-	var hp: float = H_CABLE_GARE + 6.0
+	# portique en A au-dessus des baies (il dévie porteurs et tracteur) ; ligne de service (nacelle) : gare réduite —
+	# portique bas, petit local, tambours réduits (retour d'essai du 15/12/2026 « trop gros » ; cotes ESTIMÉES)
+	var petit: bool = places_cabine() <= 6
+	var kb: float = 0.4 if petit else 1.0
+	var hp: float = H_CABLE_GARE + (2.5 if petit else 6.0)
 	for sx in [-1.0, 1.0]:
 		var xb: float = sx * voie * 0.5
 		for sz in [-1.0, 1.0]:
@@ -1592,16 +1698,20 @@ func _gare_tph(aval: bool) -> void:
 	if aval:
 		# bâtiment à bardage gris derrière le quai, bandeau vitré, enseigne
 		var zb: float = z0 + sg * (lq + 9.0)
-		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 4.0, 12.0, 18.0), Vector3(0, 6.0 - 3.0, zb), "galva_pylone")
-		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 4.1, 1.6, 18.1), Vector3(0, 6.5, zb), "vitre_teintee")
-		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 4.6, 0.4, 18.6), Vector3(0, 9.2, zb), "peinture_anthracite")
+		if petit:
+			zb = z0 + sg * (lq + 3.0)
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 4.0 * kb, 12.0 * kb, 18.0 * kb), Vector3(0, (6.0 - 3.0) * kb, zb), "galva_pylone")
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 4.1 * kb, 1.6 * kb, 18.1 * kb), Vector3(0, 6.5 * kb, zb), "vitre_teintee")
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 4.6 * kb, 0.4, 18.6 * kb), Vector3(0, 9.2 * kb, zb), "peinture_anthracite")
 		var lab: Label3D = Label3D.new()
 		lab.text = nom_ligne.to_upper()        # (gare générique : celle du Fornet portait le nom de la Grande Motte)
 		lab.font_size = 120
 		lab.pixel_size = 0.004
 		lab.modulate = Color(0.1, 0.12, 0.16)
 		lab.outline_size = 0
-		lab.position = Vector3(0, 8.4, zb + 9.06)
+		lab.position = Vector3(0, 8.4 * kb, zb + 9.06 * kb)
+		if petit:
+			lab.font_size = 60
 		g.add_child(lab)
 		# escalier d'accès sur le côté
 		for k in range(10):
@@ -1610,8 +1720,8 @@ func _gare_tph(aval: bool) -> void:
 		# tambours d'ancrage des porteurs, inclinés, et poste de vigie
 		var za: float = z0 + sg * (lq + 6.0)
 		for sx in [-1.0, 1.0]:
-			RemonteeKit.cylindre(g, 2.2, 2.2, 0.9, Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(sx * voie * 0.5, 1.6, za)), "peinture_anthracite", 32)
-			RemonteeKit.cylindre(g, 0.4, 0.4, 1.0, Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(sx * voie * 0.5, 1.6, za)), "acier", 16)
+			RemonteeKit.cylindre(g, 2.2 * kb, 2.2 * kb, 0.9 * kb, Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(sx * voie * 0.5, 1.6 * kb, za)), "peinture_anthracite", 32)
+			RemonteeKit.cylindre(g, 0.4 * kb, 0.4 * kb, 1.0 * kb, Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(sx * voie * 0.5, 1.6 * kb, za)), "acier", 16)
 		RemonteeKit.boite_en(g, Vector3(2.0 * hx, 1.2, 8.0), Vector3(0, -0.6, za), "beton")
 		RemonteeKit.boite_en(g, Vector3(3.0, 2.6, 3.0), Vector3(hx - 1.5, 1.3, z0 + sg * (lq - 2.0)), "galva_pylone")
 		RemonteeKit.boite_en(g, Vector3(3.05, 0.8, 3.05), Vector3(hx - 1.5, 2.0, z0 + sg * (lq - 2.0)), "vitre_teintee")
