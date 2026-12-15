@@ -370,3 +370,24 @@ def test_salon_lie_a_sa_station():
     with pytest.raises(S.Refus):
         r.trouver(s3v.code, "")
     assert r.ouverts()[0]["station"] == "les-3-vallees"
+
+
+def test_liste_filtree_par_station():
+    # vingt salons d'une autre station ne masquent plus ceux de la sienne ; sans station demandée : tous (anciens clients)
+    assert S.valider(json.dumps({"t": "liste"})) == {"t": "liste"}
+    assert S.valider(json.dumps({"t": "liste", "station": "praz-de-lys"})) == {"t": "liste", "station": "praz-de-lys"}
+    assert S.valider(json.dumps({"t": "liste", "station": ""})) == {"t": "liste", "station": ""}
+    with pytest.raises(S.Refus):
+        S.valider(json.dumps({"t": "liste", "station": "../x"}))
+    r = S.Registre(b"k" * 32)
+    for k in range(S.LISTE_MAX + 5):
+        s = r.creer("les-3-vallees")
+        s.entrer(k + 1, "A", [1, 0, 0], None, hote=True)
+    mien = r.creer("praz-de-lys")
+    mien.entrer(100, "B", [1, 0, 0], None, hote=True)
+    # (le plus récent d'abord : on le vieillit pour qu'il sorte du lot des vingt)
+    mien.cree -= 1000.0
+    assert mien.code not in [e["code"] for e in r.ouverts()]
+    assert [e["code"] for e in r.ouverts("praz-de-lys")] == [mien.code]
+    assert len(r.ouverts("les-3-vallees")) == S.LISTE_MAX
+    assert r.ouverts("") == []

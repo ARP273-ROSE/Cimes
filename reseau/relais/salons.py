@@ -231,7 +231,12 @@ def valider(brut: str | bytes) -> dict:
     if t == "liste":
         # salons ouverts (avant d'entrer) : rejoindre d'un bouton, sans taper de code (retour d'utilisateur du
         # 21/11/2026 : « impossible de rentrer le code, fais un truc simple »)
-        return {"t": "liste"}
+        # (avec sa station : seuls les salons de celle-ci — vingt salons d'autres stations masquaient les siens ;
+        # sans : tous, comme avant)
+        o = {"t": "liste"}
+        if m.get("station") is not None:
+            o["station"] = station_propre(m["station"])
+        return o
     raise Refus("type inconnu")
 
 
@@ -322,11 +327,12 @@ class Registre:
             raise Refus("autre station")
         return s
 
-    def ouverts(self) -> list:
+    def ouverts(self, station: str | None = None) -> list:
         """Salons où l'on peut entrer (au moins un joueur, pas pleins), les plus récents d'abord : code, nom de
-        l'hôte, nombre de joueurs — rien d'autre."""
+        l'hôte, nombre de joueurs — rien d'autre. Station donnée : ceux de cette station seulement."""
         self.purger()
-        out = [s for s in self.salons.values() if s.membres and len(s.membres) < JOUEURS_MAX]
+        out = [s for s in self.salons.values() if s.membres and len(s.membres) < JOUEURS_MAX
+               and (station is None or s.station == station)]
         out.sort(key=lambda s: s.cree, reverse=True)
         return [{"code": s.code, "hote": s.membres[s.hote]["nom"] if s.hote in s.membres else "?",
                  "n": len(s.membres), "station": s.station} for s in out[:LISTE_MAX]]

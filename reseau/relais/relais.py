@@ -115,7 +115,7 @@ async def gerer(ws, registre: S.Registre) -> None:
                 if n_listes > S.LISTES_PAR_CONNEXION or not seau.prendre():
                     raise S.Refus("trop de listes")
                 COMPTEURS["listes"] += 1
-                await ws.send(json.dumps({"t": "liste", "d": registre.ouverts()}, ensure_ascii=False))
+                await ws.send(json.dumps({"t": "liste", "d": registre.ouverts(m.get("station"))}, ensure_ascii=False))
         except (asyncio.TimeoutError, S.Refus):
             COMPTEURS["refus"] += 1
             await ws.close(1008, "entree")
@@ -138,7 +138,8 @@ async def gerer(ws, registre: S.Registre) -> None:
             except S.Refus as e:
                 COMPTEURS["refus"] += 1
                 await _envoyer(ws, json.dumps({"t": "erreur", "raison": str(e)}))
-                await ws.close(1008, "salon")
+                # (la raison aussi dans la fermeture : le message « erreur » qui la précède est souvent perdu avec elle)
+                await ws.close(1008, ("salon: " + str(e))[:120])
                 salon = None
                 return
         else:
