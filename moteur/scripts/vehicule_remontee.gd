@@ -2167,10 +2167,18 @@ func _cabine() -> void:
 		# porte-skis sur le vantail, à l'extérieur : deux berceaux en U et
 		# la paire de skis du passager quand il l'y a rangée
 		var zr: float = sz * 0.28
-		for yk in [-H + 0.55, -H + 1.45]:
-			RemonteeKit.boite_en(v, Vector3(0.14, 0.04, 0.22), Vector3(1.34, yk, zr), "acier_noir")
-			for dz in [-0.10, 0.10]:
-				RemonteeKit.boite_en(v, Vector3(0.02, 0.10, 0.02), Vector3(1.40, yk + 0.05, zr + dz), "acier_noir")
+		if famille == "cabine_ancienne":
+			# (photos de Super-Morzine, 15/12/2026 : panier de tôle à trois alvéoles au bas du vantail, ESTIMÉ 0,30 × 0,45 m)
+			for xk in [1.31, 1.47]:
+				RemonteeKit.boite_en(v, Vector3(0.02, 0.45, 0.32), Vector3(xk, -H + 0.32, zr), "acier")
+			for k in range(4):
+				RemonteeKit.boite_en(v, Vector3(0.18, 0.45, 0.015), Vector3(1.39, -H + 0.32, zr - 0.16 + k * 0.107), "acier")
+			RemonteeKit.boite_en(v, Vector3(0.18, 0.02, 0.32), Vector3(1.39, -H + 0.10, zr), "acier")
+		else:
+			for yk in [-H + 0.55, -H + 1.45]:
+				RemonteeKit.boite_en(v, Vector3(0.14, 0.04, 0.22), Vector3(1.34, yk, zr), "acier_noir")
+				for dz in [-0.10, 0.10]:
+					RemonteeKit.boite_en(v, Vector3(0.02, 0.10, 0.02), Vector3(1.40, yk + 0.05, zr + dz), "acier_noir")
 		var sk: Node3D = Node3D.new()
 		sk.name = "SkisRanges"
 		sk.visible = false
@@ -2185,7 +2193,12 @@ func _cabine() -> void:
 	for sx in [-1.0, 1.0]:
 		for sz2 in [-1.0, 1.0]:
 			var tp: Vector3 = Vector3(sx * ab_t.x, -1.12, sz2 * ab_t.y)
-			RemonteeKit.coussin(cab, Vector3(0.10, 0.42, 0.16), Transform3D(Basis.IDENTITY, tp), "noir_mat", 0.045)
+			if famille == "cabine_ancienne":
+				# (petites cabines Poma des années 1980, photos de Super-Morzine, 15/12/2026 : gros butoirs noirs en demi-boule
+				# aux quatre coins ; ESTIMÉ : Ø 0,36 m)
+				RemonteeKit.coussin(cab, Vector3(0.20, 0.36, 0.36), Transform3D(Basis.IDENTITY, tp + Vector3(sx * 0.04, 0, 0)), "noir_mat", 0.10)
+			else:
+				RemonteeKit.coussin(cab, Vector3(0.10, 0.42, 0.16), Transform3D(Basis.IDENTITY, tp), "noir_mat", 0.045)
 	# intérieur : plancher, deux banquettes de 5 places (46 cm) face à face,
 	# dossiers contre les faces longues, plafonnier
 	var yp: float = -H + 0.15
