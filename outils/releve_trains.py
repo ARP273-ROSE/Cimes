@@ -175,14 +175,16 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
         t = e.get("tags", {})
         if e.get("type") == "way" and t.get("railway") in VOIES and "geometry" in e:
             voies[e["id"]] = e
-        elif e.get("type") == "node" and t.get("railway") in ("station", "halt", "tram_stop", "stop") and t.get("name"):
-            arrets_carte.append((local(e["lat"], e["lon"]), texte(t["name"], 60)))
+        elif e.get("type") == "node" and (t.get("railway") in ("station", "halt", "tram_stop", "stop")
+                                          or t.get("public_transport") == "stop_position") and t.get("name"):
+            # (rang : 0 gare de la carte, 1 position d'arrêt d'une ligne — la gare donne son nom quand les deux y sont)
+            arrets_carte.append((local(e["lat"], e["lon"]), texte(t["name"], 60), 0 if t.get("railway") in ("station", "halt") else 1))
     for e in osm.get("elements", []):
         t = e.get("tags", {})
         if e.get("type") == "way" and (t.get("railway") == "platform" or t.get("public_transport") == "platform") and t.get("name") \
                 and e.get("geometry"):
             g = [local(q["lat"], q["lon"]) for q in e["geometry"]]
-            arrets_carte.append(((sum(q[0] for q in g) / len(g), sum(q[1] for q in g) / len(g)), texte(t["name"], 60)))
+            arrets_carte.append(((sum(q[0] for q in g) / len(g), sum(q[1] for q in g) / len(g)), texte(t["name"], 60), 2))
     lignes = []
     for rel in sorted((e for e in osm.get("elements", []) if e.get("type") == "relation"), key=lambda e: e["id"]):
         membres = [voies[m["ref"]] for m in rel.get("members", []) if m.get("type") == "way" and m.get("ref") in voies
@@ -340,11 +342,18 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
             tunnels, ponts, viaducs = ([[round(float(d[-1]) - b, 1), round(float(d[-1]) - a, 1)] for a, b in o[::-1]] for o in (tunnels, ponts, viaducs))
         pts = [[fin[k][0], fin[k][1], float(y[k]), float(d[k])] for k in range(len(fin))]
         gardes = simplifier(pts, 0.3 if metre else 1.0)
-        arrets = []
-        for (ax, az), nom in arrets_carte:
+        # arrêts : gares d'abord, puis la plus proche de la voie ; un seul arrêt à moins de 200 m, un seul d'un même nom
+        # à moins de 500 m (deux positions d'arrêt d'une gare, une par sens)
+        candidats = []
+        for (ax, az), nom, rang in arrets_carte:
             k = int(np.argmin([(q[0] - ax) ** 2 + (q[1] - az) ** 2 for q in pts]))
-            if math.dist(pts[k][:2], (ax, az)) < 60.0 and all(abs(a["d"] - pts[k][3]) > 150.0 for a in arrets):
-                arrets.append({"nom": nom, "d": round(pts[k][3], 1)})
+            ecart = math.dist(pts[k][:2], (ax, az))
+            if ecart < 60.0:
+                candidats.append((rang, ecart, nom, pts[k][3]))
+        arrets = []
+        for _, _, nom, ou in sorted(candidats, key=lambda c: (c[0], c[1])):
+            if all(abs(a["d"] - ou) > 200.0 and (a["nom"] != nom or abs(a["d"] - ou) > 500.0) for a in arrets):
+                arrets.append({"nom": nom, "d": round(ou, 1)})
         arrets.sort(key=lambda a: a["d"])
         cle = ("crem_" if l["cremaillere"] else "train_") + cle_de(l["nom"])
         while cle in cles:
@@ -379,8 +388,11 @@ def main() -> None:
         dz = (int(g["nz"]) - 1) * float(g["pas"]) / 2 / M_PAR_DEGRE
         dx = (int(g["nx"]) - 1) * float(g["pas"]) / 2 / (M_PAR_DEGRE * math.cos(math.radians(lat_o)))
         boite = "%f,%f,%f,%f" % (lat_o - dz, lon_o - dx, lat_o + dz, lon_o + dx)
-        demande = ('[out:json][timeout:120];relation["route"~"^(train|railway|tram|light_rail)$"](%s);out body;'
-                   'way(r)["railway"];out tags geom;node["railway"~"^(station|halt|tram_stop)$"](%s);out body;') % (boite, boite)
+        # (arrêts nommés des relations en plus des gares : le TMB à Saint-Gervais-les-Bains n'est qu'une position
+        # d'arrêt de sa ligne, sans gare sur la carte)
+        demande = ('[out:json][timeout:120];relation["route"~"^(train|railway|tram|light_rail)$"](%s)->.r;.r out body;'
+                   'way(r.r)["railway"];out tags geom;node(r.r)["name"]["public_transport"="stop_position"];out body;'
+                   'node["railway"~"^(station|halt|tram_stop)$"](%s);out body;') % (boite, boite)
         for essai in range(6):
             try:
                 osm = json.loads(chercher(OVERPASS[essai % len(OVERPASS)], urllib.parse.urlencode({"data": demande}).encode()))
