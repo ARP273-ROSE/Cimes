@@ -21,6 +21,13 @@ const F: GDScript = preload("res://cimes/formes.gd")
 
 const PAS: float = 2.0                     # m : maille de la voie
 const LISSE_VIRAGE: float = 12.0           # m : demi-largeur du lissage à plat du tracé (trois passes)
+# raccordements verticaux (ESTIMÉ) : demi-largeur des moyennes glissantes du profil en long. Rayon obtenu pour une
+# cassure de pente Δg : ≈ 8·D/(3·Δg) — crémaillère D = 12 m : ~640 m pour 5 % de cassure (les lignes à crémaillère
+# acceptent des raccords courts, quelques centaines de mètres) ; adhérence D = 32 m : ~2 800 m pour 3 %.
+const DEMI_RACCORD_CREM: float = 12.0
+const DEMI_RACCORD_ADH: float = 32.0
+const RAYON_MIN_CREM: float = 250.0        # bancs : rayon vertical le plus court toléré (ESTIMÉ)
+const RAYON_MIN_ADH: float = 700.0
 const PAS_MAILLAGE: float = 4.0            # la voie est dessinée tous les 4 m
 const TRONCON: float = 200.0               # longueur d'un morceau de maillage
 const PORTEE_VOIE: float = 3000.0          # m : au-delà, la voie n'est plus dessinée
@@ -55,9 +62,6 @@ const DT_TABLE: float = 0.5
 const LARGEUR_QUAI: float = 2.6
 const JEU_QUAI: float = 0.10
 const L_RAMPE: float = 6.0
-const GARE_LONG: float = 26.0              # m : bâtiment de gare d'un arrêt nommé (ESTIMÉ)
-const GARE_PROF: float = 9.0
-const GARE_H: float = 5.0
 
 var pret: bool = false
 var lignes: Array = []
@@ -83,6 +87,8 @@ func preparer(main: Node) -> void:
 		_horaire(l)
 		_evitements(l)
 		lignes.append(l)
+	_relever_axes()
+	_nommer_bouts()
 	for l in lignes:
 		_poser_quais(l)
 		_poser_rames(l)
@@ -93,6 +99,8 @@ func preparer(main: Node) -> void:
 		resume.append({"cle": l["cle"], "longueur": snappedf(l["L"], 1.0), "arrets": (l["stops"] as Array).size(),
 			"rames": l["n_rames"], "evitements": (l["boucles"] as Array).size(), "trajet_s": snappedf(l["T"], 1.0)})
 	print("CIMES_TRAINS ", JSON.stringify(resume))
+	for q in quais_corriges:
+		print("CIMES_TRAINS quai : ", q)
 
 
 # --- voie : points, ouvrages, arrêts -------------------------------------------------------------------------------
@@ -143,31 +151,56 @@ func _tracer(d: Dictionary) -> Dictionary:
 	# porte pas) : la voie est levée jusqu'à lui, hors ouvrages, sur une bosse large — jamais abaissée (un remblai est
 	# dessiné dessous). Aussi avec le sol au mètre : au Montenvers, la voie disparaissait sous la neige (essai à
 	# l'écran du 09/12/2026) ; là où le sol suit la plateforme, il n'y a rien à lever.
+	# profil en long : le relevé donne l'altitude par segments droits, et la voie cassait à chaque changement de pente
+	# (essai à l'écran du 15/12/2026 : « tes rails forment des angles quand il y a une variation de pente »). Le profil
+	# est lissé par raccordements verticaux (_lisser_profil : trois moyennes glissantes = raccord parabolique), et la
+	# levée au-dessus du sol affiché est elle-même une bosse lisse ajoutée au profil — avant, `maxf(levée lissée, levée
+	# brute)` remettait une cassure au pied de chaque bosse.
+	var ys: PackedFloat32Array = PackedFloat32Array()
+	ys.resize(n)
+	for i in range(n):
+		ys[i] = pts[i].y
+	var w_raccord: int = int(round((DEMI_RACCORD_CREM if d["cremaillere"] else DEMI_RACCORD_ADH) / PAS))
+	ys = _lisser_profil(ys, w_raccord)
 	if _relief != null:
-		var leve: PackedFloat32Array = PackedFloat32Array()
-		leve.resize(n)
-		leve.fill(0.0)
+		var cible: PackedFloat32Array = PackedFloat32Array()
+		cible.resize(n)
+		cible.fill(-INF)
 		for i in range(n):
 			if ouvr[i] == 0:
 				var h: float = float(_relief.call("hauteur_sol", pts[i].x, pts[i].z))
 				if is_finite(h):
-					leve[i] = clampf(h + 0.12 - pts[i].y, 0.0, 30.0)
-		var large: PackedFloat32Array = leve.duplicate()
-		for i in range(n):
-			for k in range(maxi(i - 6, 0), mini(i + 7, n)):
-				large[i] = maxf(large[i], leve[k])
-		for passe in range(2):
-			var lisse: PackedFloat32Array = large.duplicate()
+					cible[i] = minf(h + 0.12, ys[i] + 30.0)
+		# deux reprises : la bosse ajoutée est lissée (elle s'étale et perd un peu de hauteur au sommet), le reste dû
+		# est relevé à la seconde
+		for reprise in range(3):
+			var manque: PackedFloat32Array = PackedFloat32Array()
+			manque.resize(n)
+			var reste: float = 0.0
 			for i in range(n):
-				var somme: float = 0.0
-				var nb: int = 0
-				for k in range(maxi(i - 8, 0), mini(i + 9, n)):
-					somme += large[k]
-					nb += 1
-				lisse[i] = maxf(somme / nb, leve[i])
-			large = lisse
-		for i in range(n):
-			pts[i].y += large[i]
+				manque[i] = maxf(cible[i] - ys[i], 0.0)
+				reste = maxf(reste, manque[i])
+			if reste < 0.02:
+				break
+			# bosse : chaque point à lever étalé en parabole de rayon r_bosse (enveloppe), puis lissée sur une
+			# largeur double — ses pieds et ses creux ne cassent pas plus que le reste du profil
+			var r_bosse: float = RAYON_MIN_CREM * 1.6 if d["cremaillere"] else RAYON_MIN_ADH * 1.6
+			var large: PackedFloat32Array = PackedFloat32Array()
+			large.resize(n)
+			large.fill(0.0)
+			for jb in range(n):
+				var hj: float = manque[jb]
+				if hj <= 0.0:
+					continue
+				var portee: int = int(ceil(sqrt(2.0 * hj * r_bosse) / PAS))
+				for i in range(maxi(jb - portee, 0), mini(jb + portee + 1, n)):
+					var ds: float = (i - jb) * PAS
+					large[i] = maxf(large[i], hj - ds * ds / (2.0 * r_bosse))
+			large = _lisser_profil(large, 2 * w_raccord, false)
+			for i in range(n):
+				ys[i] += large[i]
+	for i in range(n):
+		pts[i].y = ys[i]
 	var desc: Dictionary = Rame.description(d["rame"])
 	var cotes: Dictionary = Rame.cotes(desc)
 	var l: Dictionary = {"cle": d["cle"], "nom": d["nom"], "cremaillere": d["cremaillere"], "ecartement": d["ecartement"],
@@ -189,8 +222,88 @@ func _tracer(d: Dictionary) -> Dictionary:
 	for k in range(1, stops.size()):
 		if float(stops[k]["s"]) - float(tries[tries.size() - 1]["s"]) > 120.0:
 			tries.append(stops[k])
+	# bout de ligne dont le quai tombe en tunnel (relevé : le Nid d'Aigle) : reculé jusqu'à 120 m pour sortir au jour —
+	# le quai, la gare et son auvent étaient dessinés contre la voûte (image du 15/12/2026)
+	var demi_q: float = float(l["demi_rame"]) + 3.0 + L_RAMPE
+	for k in [0, tries.size() - 1]:
+		var sens: float = 1.0 if k == 0 else -1.0
+		var s0: float = tries[k]["s"]
+		for pas_d in range(61):
+			var s1: float = s0 + sens * pas_d * PAS
+			if s1 < bas or s1 > haut:
+				break
+			var sous_voute: bool = false
+			for i in range(maxi(int((s1 - demi_q) / PAS), 0), mini(int((s1 + demi_q) / PAS) + 1, n)):
+				sous_voute = sous_voute or ouvr[i] == 1
+			if not sous_voute:
+				tries[k]["s"] = s1
+				break
 	l["stops"] = tries
 	return l
+
+
+## Profil en long lissé : trois moyennes glissantes de demi-largeur w points (une cassure de pente Δg devient un
+## raccord de 6·w·PAS m de long, rayon le plus court ≈ 8·w·PAS / (3·Δg)). Calcul en sommes cumulées (O(n) par passe).
+## `tenir_bouts` : la courbe est prolongée en ligne droite au-delà des bouts (sinon à niveau : une bosse ajoutée).
+static func _lisser_profil(y: PackedFloat32Array, w: int, tenir_bouts: bool = true) -> PackedFloat32Array:
+	var n: int = y.size()
+	if w < 1 or n < 3:
+		return y
+	# (bouts tenus : la courbe est prolongée en ligne droite au-delà de chaque bout, lissée, puis recoupée — resserrer
+	# la moyenne aux bouts y laissait une cassure, banc du 15/12/2026)
+	var marge: int = 3 * w + 2
+	# (sans tenir les bouts — une bosse ajoutée — : prolongée à niveau)
+	var cour: PackedFloat32Array = PackedFloat32Array()
+	var k0: int = mini(w, n - 1)
+	var g0: float = (y[k0] - y[0]) / float(k0) if tenir_bouts else 0.0
+	var g1: float = (y[n - 1] - y[n - 1 - k0]) / float(k0) if tenir_bouts else 0.0
+	for i in range(marge, 0, -1):
+		cour.append(y[0] - g0 * i)
+	cour.append_array(y)
+	for i in range(1, marge + 1):
+		cour.append(y[n - 1] + g1 * i)
+	var nn: int = cour.size()
+	for passe in range(3):
+		var cumul: PackedFloat64Array = PackedFloat64Array()
+		cumul.resize(nn + 1)
+		cumul[0] = 0.0
+		for i in range(nn):
+			cumul[i + 1] = cumul[i] + cour[i]
+		var sortie: PackedFloat32Array = cour.duplicate()
+		for i in range(nn):
+			var r: int = mini(w, mini(i, nn - 1 - i))
+			sortie[i] = float((cumul[i + r + 1] - cumul[i - r]) / float(2 * r + 1))
+		cour = sortie
+	return cour.slice(marge, marge + n)
+
+
+## Rayon de raccordement vertical le plus court de la ligne (m), et son abscisse : pente comparée sur ±10 m (bancs).
+func rayon_vertical_min(l: Dictionary) -> Array:
+	var pts: PackedVector3Array = l["P"]
+	var k: int = int(10.0 / PAS)
+	var r_min: float = INF
+	var s_min: float = 0.0
+	for i in range(k, pts.size() - k):
+		var g0: float = (pts[i].y - pts[i - k].y) / (k * PAS)
+		var g1: float = (pts[i + k].y - pts[i].y) / (k * PAS)
+		var dg: float = absf(g1 - g0)
+		if dg > 1e-6 and k * PAS / dg < r_min:
+			r_min = k * PAS / dg
+			s_min = i * PAS
+	return [r_min, s_min]
+
+
+## Plus forte cassure de pente d'un pas au suivant (sans raccord : la voie y fait un angle), et son abscisse.
+func cassure_max(l: Dictionary) -> Array:
+	var pts: PackedVector3Array = l["P"]
+	var pire: float = 0.0
+	var s_pire: float = 0.0
+	for i in range(1, pts.size() - 1):
+		var dg: float = absf((pts[i + 1].y - pts[i].y) - (pts[i].y - pts[i - 1].y)) / PAS
+		if dg > pire:
+			pire = dg
+			s_pire = i * PAS
+	return [pire, s_pire]
 
 
 func _sol_au_metre() -> bool:
@@ -408,7 +521,20 @@ func _materiaux() -> void:
 		"beton": F.matiere(Color(0.62, 0.61, 0.58), 0.9), "pierre": F.matiere(Color(0.47, 0.45, 0.42), 0.95),
 		"tunnel": F.matiere(Color(0.20, 0.19, 0.18), 0.95, 0.0, 0.0, true), "quai": F.matiere(Color(0.55, 0.55, 0.55), 0.9),
 		"bord_quai": F.matiere(Color(0.92, 0.92, 0.88), 0.8),
-		"toit_gare": F.matiere(Color(0.24, 0.24, 0.26), 0.8), "vitrage_gare": F.matiere(Color(0.10, 0.12, 0.15), 0.2, 0.3)}
+		"toit_gare": F.matiere(Color(0.24, 0.24, 0.26), 0.8), "vitrage_gare": F.matiere(Color(0.10, 0.12, 0.15), 0.2, 0.3),
+		# gares (15/12/2026)
+		"jaune": F.matiere(Color(0.95, 0.78, 0.10), 0.7), "bois": F.matiere(Color(0.50, 0.32, 0.17), 0.85),
+		"bois_sombre": F.matiere(Color(0.30, 0.19, 0.11), 0.85), "crepi": F.matiere(Color(0.86, 0.80, 0.66), 0.95),
+		"pierre_claire": F.matiere(Color(0.72, 0.69, 0.62), 0.9), "granit": F.matiere(Color(0.55, 0.54, 0.52), 0.95),
+		"ardoise": F.matiere(Color(0.22, 0.24, 0.28), 0.7), "lauze": F.matiere(Color(0.36, 0.35, 0.34), 0.95),
+		"tuile": F.matiere(Color(0.45, 0.22, 0.14), 0.85), "toit_tole": F.matiere(Color(0.30, 0.33, 0.34), 0.5, 0.4),
+		"sous_toit": F.matiere(Color(0.40, 0.30, 0.20), 0.9), "volet": F.matiere(Color(0.25, 0.36, 0.24), 0.8),
+		"fonte": F.matiere(Color(0.17, 0.22, 0.20), 0.6, 0.5), "panneau": F.matiere(Color(0.95, 0.95, 0.93), 0.6),
+		"panneau_cadre": F.matiere(Color(0.14, 0.18, 0.22), 0.6), "lampe": F.matiere(Color(1.0, 0.86, 0.62), 0.4, 0.0, 2.0),
+		# passages à niveau
+		"platelage": F.matiere(Color(0.18, 0.18, 0.19), 0.95), "rouge": F.matiere(Color(0.78, 0.08, 0.07), 0.6),
+		"blanc": F.matiere(Color(0.93, 0.93, 0.92), 0.6), "feu_eteint": F.matiere(Color(0.22, 0.04, 0.04), 0.3),
+		"feu_allume": F.matiere(Color(1.0, 0.12, 0.08), 0.3, 0.0, 6.0)}
 
 
 ## Repère de la voie en s : origine sur le dessus du rail (axe de la voie), x à droite, y vertical, −z vers l'avant.
@@ -597,9 +723,18 @@ func _cuire_morceau(l: Dictionary, s0: float, s1: float, evite: bool) -> Diction
 		var sp: float = ceil(s0 / portee) * portee
 		while sp < s1:
 			if ouvr[clampi(int(round(sp / PAS)), 0, ouvr.size() - 1)] != 1:
-				_poteau(gros, l, vers_local * _repere(l, sp, false), _ecart(l, sp), cat)
+				_poteau(gros, l, vers_local * _repere(l, sp, false), _ecart(l, sp), cat, _poteau_hors_quai(l, sp))
 			sp += portee
 	return {"centre": centre, "gros": gros, "fin": fin}
+
+
+## [côté, distance à l'axe] du fond du quai qui longe la voie en s (poteau de la ligne de contact à reculer), [] sinon.
+func _poteau_hors_quai(l: Dictionary, s: float) -> Array:
+	var demi_l: float = float(l["desc"]["largeur"]) * 0.5
+	for st in l["stops"]:
+		if st.has("cote") and absf(s - float(st["s"])) < float(l["demi_rame"]) + 3.0 + L_RAMPE + 1.0:
+			return [float(st["cote"]), demi_l + JEU_QUAI + float(st.get("largeur", LARGEUR_QUAI)) + 0.7]
+	return []
 
 
 ## Tête de tunnel : deux piédroits et un bandeau de pierre autour de la voûte.
@@ -612,10 +747,13 @@ func _tete_de_tunnel(d: Dictionary, x: Transform3D) -> void:
 
 
 ## Poteau de la ligne de contact : fût, console tirée par un hauban, pendules et isolateurs au-dessus de chaque fil.
-func _poteau(d: Dictionary, l: Dictionary, x: Transform3D, ecart_evitement: float, cat: Dictionary) -> void:
+func _poteau(d: Dictionary, l: Dictionary, x: Transform3D, ecart_evitement: float, cat: Dictionary, hors_quai: Array = []) -> void:
 	var e: float = float(l["ecartement"]) * 0.5
 	var cote: float = -signf(ecart_evitement) if absf(ecart_evitement) > 0.5 else 1.0
 	var xm: float = cote * (e + 2.25)
+	# (le long d'un quai de ce côté : derrière lui, pas au milieu)
+	if not hors_quai.is_empty() and float(hors_quai[0]) == cote:
+		xm = cote * maxf(e + 2.25, float(hors_quai[1]))
 	var yf: float = cat["hauteur"]
 	var bout: float = -cote * (float(cat["ecart"]) * 0.5 + 0.35) + (ecart_evitement if absf(ecart_evitement) > 0.5 else 0.0)
 	F.boite(F.surf(d, "galva"), Vector3(xm - 0.09, -1.2, -0.09), Vector3(xm + 0.09, yf + 1.9, 0.09), x)
@@ -854,24 +992,204 @@ func _exit_tree() -> void:
 		_tache_detail = -1
 
 
-# --- quais -----------------------------------------------------------------------------------------------------------
+# --- quais et gares --------------------------------------------------------------------------------------------------
 
-## Un quai par arrêt, à hauteur de plancher, rampes aux deux bouts ; un second de l'autre côté de la voie d'évitement
-## s'il y en a une à cet arrêt. Maillage et corps de collision (décor).
+# Gares (essai à l'écran du 15/12/2026 : « améliore grandement le design de chaque gare, et évite que le quai se trouve
+# sur la voie »). Chaque arrêt : un quai à bordure blanche et ligne jaune, rampes d'accès aux deux bouts ; aux grandes
+# gares un bâtiment voyageurs et un auvent sur le quai, aux haltes un abri ; bancs, lampadaires, panneau au nom du
+# lieu. Style selon la ligne : gare de vallée (pierre de taille, étage crépi, toit à quatre pans d'ardoise) pour le
+# train de la vallée, granit et lauzes au Montenvers, chalet de bois à tuiles brunes au Tramway du Mont-Blanc. Toutes
+# les cotes sont ESTIMÉES (la carte ne donne ni la place ni la forme des gares). Un maillage fusionné par arrêt.
+const LARGEUR_GRANDE: float = 4.0          # m : quai d'une grande gare (ESTIMÉ ; 2,6 m aux haltes)
+const GRANDES_GARES: Array = ["chamonix", "montenvers", "saint-gervais", "saint gervais", "fayet", "nid d", "vallorcine", "argenti"]
+const DEGAGEMENT_MIN: float = 0.05         # m : entre le quai (ou le bâtiment) et le gabarit d'une rame d'une autre voie
+const CASE_AXE: float = 8.0
+var _axes: Dictionary = {}                 # Vector2i → [[a, b, demi-largeur de la rame], …] : axes de toutes les voies
+var quais_corriges: Array = []             # (bancs, journal) arrêts dont le côté, la largeur ou le bâtiment a été changé
+var _geo_quais: Array = []                 # (bancs) [nom, points du dessus du quai et de l'emprise des bâtiments, seuil]
+
+
+## Axes de toutes les voies de la station (voies principales, voies d'évitement là où elles s'écartent), en
+## segments de PAS m rangés par cases : le gabarit que ni un quai ni un bâtiment ne doivent toucher.
+func _relever_axes() -> void:
+	_axes.clear()
+	for l in lignes:
+		var dg: float = float(l["desc"]["largeur"]) * 0.5
+		var pts: PackedVector3Array = l["P"]
+		for i in range(pts.size() - 1):
+			_ajouter_axe(pts[i], pts[i + 1], dg)
+		for b in l["boucles"]:
+			var s: float = maxf(float(b[0]) - DEMI_PLAT - RACCORD, 0.0)
+			var fin: float = minf(float(b[0]) + DEMI_PLAT + RACCORD, float(l["L"]) - 1.0)
+			while s < fin:
+				if absf(_ecart(l, s)) > 0.4 or absf(_ecart(l, s + 1.0)) > 0.4:
+					_ajouter_axe(point_voie(l, s, true), point_voie(l, s + 1.0, true), dg)
+				s += 1.0
+
+
+func _ajouter_axe(a: Vector3, b: Vector3, dg: float) -> void:
+	var m: Vector3 = (a + b) * 0.5
+	var k: Vector2i = Vector2i(floori(m.x / CASE_AXE), floori(m.z / CASE_AXE))
+	if not _axes.has(k):
+		_axes[k] = []
+	(_axes[k] as Array).append([a, b, dg])
+
+
+## Distance en plan du point p au gabarit de rame le plus proche (bord de caisse), parmi les voies à moins de 5 m de
+## hauteur de lui ; INF s'il n'y en a pas à 8 m.
+func degagement(p: Vector3) -> float:
+	var k: Vector2i = Vector2i(floori(p.x / CASE_AXE), floori(p.z / CASE_AXE))
+	var q: Vector2 = Vector2(p.x, p.z)
+	var mieux: float = INF
+	for di in range(-1, 2):
+		for dj in range(-1, 2):
+			for sg in _axes.get(k + Vector2i(di, dj), []):
+				var a: Vector3 = sg[0]
+				var b: Vector3 = sg[1]
+				if absf(p.y - (a.y + b.y) * 0.5) > 5.0:
+					continue
+				var d: float = Geometry2D.get_closest_point_to_segment(q, Vector2(a.x, a.z), Vector2(b.x, b.z)).distance_to(q)
+				mieux = minf(mieux, d - float(sg[2]))
+	return mieux
+
+
+## Bouts de ligne sans nom dans le relevé (la gare du bas du Montenvers, Le Fayet, le Nid d'Aigle) : le nom de l'arrêt
+## nommé d'une autre ligne à moins de 300 m ; sinon celui que donne le nom de la ligne « A → B » (ou « A => B ») — le
+## relevé la parcourt de B vers A (Mont-Blanc-Express, Tramway du Mont-Blanc) —, s'il n'est pas déjà un arrêt de la
+## ligne. Nom DÉDUIT, pas relevé.
+func _nommer_bouts() -> void:
+	for l in lignes:
+		var stops: Array = l["stops"]
+		for k in [0, stops.size() - 1]:
+			var st: Dictionary = stops[k]
+			if String(st["nom"]) != "":
+				continue
+			var p: Vector3 = _pt(l, float(st["s"]))
+			var mieux: float = 300.0
+			for l2 in lignes:
+				if l2 == l:
+					continue
+				for st2 in l2["stops"]:
+					var dd: float = _pt(l2, float(st2["s"])).distance_to(p)
+					if String(st2["nom"]) != "" and dd < mieux:
+						mieux = dd
+						st["nom"] = st2["nom"]
+						st["batiment"] = st2.get("batiment", true)     # (gare modélisée en édifice : pas de second bâtiment)
+			if String(st["nom"]) != "":
+				continue
+			var nom_l: String = String(l["nom"])
+			var parts: PackedStringArray = PackedStringArray()
+			for fl in ["=>", "→"]:
+				if nom_l.contains(fl):
+					parts = nom_l.substr(nom_l.find(":") + 1).split(fl)
+			if parts.size() != 2:
+				continue
+			var cand: String = parts[1 if k == 0 else 0].strip_edges()
+			for st3 in stops:
+				if String(st3["nom"]) == cand:
+					cand = ""
+			st["nom"] = cand
+
+
+## Rang d'un arrêt : 2 grande gare (liste, ou bout de ligne nommé), 1 halte nommée, 0 arrêt sans nom.
+func _rang(l: Dictionary, k: int) -> int:
+	var stops: Array = l["stops"]
+	var nom: String = String(stops[k]["nom"]).to_lower()
+	if nom == "":
+		return 0
+	for g in GRANDES_GARES:
+		if nom.contains(g):
+			return 2
+	return 2 if k == 0 or k == stops.size() - 1 else 1
+
+
+## Style des gares de la ligne : "granit" (Montenvers), "chalet" (Tramway du Mont-Blanc), "vallee" (les autres).
+static func _style(l: Dictionary) -> String:
+	var c: String = String(l["cle"])
+	if c.contains("montenvers"):
+		return "granit"
+	if c.contains("tramway"):
+		return "chalet"
+	return "vallee"
+
+
+## Abscisses du corps du quai (sans les rampes d'accès) et ses bords en travers (inner, outer), pour les contrôles.
+func _points_quai(l: Dictionary, s: float, evite: bool, cote: float, larg: float, avec_acces: bool) -> PackedVector3Array:
+	var demi_l: float = float(l["desc"]["largeur"]) * 0.5
+	var demi: float = float(l["demi_rame"]) + 3.0 + (L_RAMPE if avec_acces else 0.0)
+	var h_q: float = float(l["plancher"]) - 0.03
+	var out: PackedVector3Array = PackedVector3Array()
+	var z: float = -demi
+	while z <= demi + 0.01:
+		var sz: float = clampf(s + z, 1.0, float(l["L"]) - 1.0)
+		var x: Transform3D = _repere(l, sz, evite)
+		var h: float = _h_quai(z, float(l["demi_rame"]) + 3.0, h_q)
+		for u in [demi_l + JEU_QUAI + 0.02, demi_l + JEU_QUAI + larg * 0.5, demi_l + JEU_QUAI + larg]:
+			out.append(x * Vector3(cote * float(u), h, 0.0))
+		z += 1.0
+	return out
+
+
+func _degagement_min(pts: PackedVector3Array) -> float:
+	var m: float = INF
+	for p in pts:
+		m = minf(m, degagement(p))
+	return m
+
+
+## Un quai par arrêt (un second de l'autre côté de la voie d'évitement s'il y en a une), son équipement et, aux
+## grandes gares, le bâtiment voyageurs : un maillage et un corps de collision par arrêt. Côté du quai : celui où le
+## relief est le plus près de la plateforme, sauf s'il touche le gabarit d'une autre voie (autre ligne, évitement) —
+## alors l'autre côté, puis un quai plus étroit (contrôle : controler_quais).
 func _poser_quais(l: Dictionary) -> void:
-	for st in l["stops"]:
+	var stops: Array = l["stops"]
+	for k in range(stops.size()):
+		var st: Dictionary = stops[k]
 		var s: float = st["s"]
 		var e: float = _ecart(l, s)
-		var cote: float = -signf(e) if absf(e) > 0.5 else _cote_libre(l, s)
+		var rang: int = _rang(l, k)
+		var force: bool = absf(e) > 0.5
+		var libre: float = _cote_libre(l, s)
+		var essais: Array = []
+		for larg in ([LARGEUR_GRANDE, LARGEUR_QUAI] if rang == 2 else [LARGEUR_QUAI]):
+			for c in ([-signf(e)] if force else [libre, -libre]):
+				essais.append([c, larg])
+		var choix: Array = essais[0]
+		var mieux: float = -INF
+		for es in essais:
+			var dg: float = _degagement_min(_points_quai(l, s, false, float(es[0]), float(es[1]), true))
+			if dg >= DEGAGEMENT_MIN:
+				choix = es
+				mieux = dg
+				break
+			if dg > mieux:
+				mieux = dg
+				choix = es
+		if choix != essais[0]:
+			quais_corriges.append("%s %s : quai %s, %.1f m (gabarit d'une autre voie à %.2f m du côté %s)" % [l["cle"], st["nom"],
+				"à droite" if float(choix[0]) > 0.0 else "à gauche", float(choix[1]),
+				_degagement_min(_points_quai(l, s, false, float(essais[0][0]), float(essais[0][1]), true)),
+				"droit" if float(essais[0][0]) > 0.0 else "gauche"])
+		var cote: float = choix[0]
+		var larg: float = choix[1]
 		st["cote"] = cote
-		_quai(l, s, false, cote)
-		if absf(e) > 0.5:
-			_quai(l, s, true, signf(e))
-		# (derrière le quai de la voie principale. Avant : comptée depuis la voie d'évitement mais du côté de la voie
-		# principale — aux arrêts à évitement le bâtiment était posé SUR la voie principale et son quai ; on n'y tenait
-		# pas debout, banc_depart --trains du 13/12/2026 : Legendär, Findelbach, Riffelalp)
-		if String(st["nom"]) != "" and st.get("batiment", true):
-			_gare(l, s, false, cote)
+		st["largeur"] = larg
+		var d: Dictionary = {}
+		var corps: StaticBody3D = StaticBody3D.new()
+		corps.collision_layer = CollisionsJeu.COUCHE_DECOR
+		corps.collision_mask = 0
+		var origine: Vector3 = point_voie(l, s, false)
+		corps.position = origine
+		_quai(l, s, false, cote, larg, d, corps, origine, String(st["nom"]))
+		if force:
+			_quai(l, s, true, signf(e), LARGEUR_QUAI, d, corps, origine, String(st["nom"]) + " (évitement)")
+		_equiper(l, k, rang, cote, larg, d, corps, origine)
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
+		mi.mesh = F.maillage(d, _mats)
+		mi.visibility_range_end = PORTEE_VOIE
+		corps.add_child(mi)
+		add_child(corps)
 
 
 ## Côté de la voie où le relief affiché est le plus près de la plateforme (+1 droite, −1 gauche).
@@ -891,8 +1209,9 @@ const ACCES_MAX: float = 40.0              # m : au plus (8 m de dénivelé)
 
 
 ## Longueur de la rampe d'accès à ajouter au bout d'un quai (abscisse s_bout, vers `sens`) pour qu'elle touche le sol
-## affiché, à x_mi de l'axe de la voie ; 0 si le sol est déjà au niveau du rail (à 0,25 m près) ou sans relief.
-func _acces_quai(l: Dictionary, s_bout: float, sens: float, evite: bool, x_mi: float) -> float:
+## affiché, à x_mi de l'axe de la voie ; 0 si le sol est déjà au niveau du rail (à 0,25 m près) ou sans relief. Elle
+## s'arrête avant le gabarit d'une autre voie (évitement qui se rapproche, autre ligne).
+func _acces_quai(l: Dictionary, s_bout: float, sens: float, evite: bool, x_mi: float, demi_larg: float = LARGEUR_QUAI * 0.5) -> float:
 	if _relief == null:
 		return 0.0
 	var d: float = 0.0
@@ -900,7 +1219,12 @@ func _acces_quai(l: Dictionary, s_bout: float, sens: float, evite: bool, x_mi: f
 		var s2: float = s_bout + sens * d
 		if s2 < 1.0 or s2 > float(l["L"]) - 1.0:
 			return maxf(d - 2.0, 0.0)
-		var p: Vector3 = _repere(l, s2, evite) * Vector3(x_mi, -0.17 - PENTE_ACCES * d, 0.0)
+		var x: Transform3D = _repere(l, s2, evite)
+		var p: Vector3 = x * Vector3(x_mi, -0.17 - PENTE_ACCES * d, 0.0)
+		if d > 0.0 and not _axes.is_empty():
+			for u in [-demi_larg + 0.02, demi_larg]:
+				if degagement(x * Vector3(x_mi + signf(x_mi) * float(u), p.y - x.origin.y, 0.0)) < DEGAGEMENT_MIN:
+					return maxf(d - 2.0, 0.0)
 		var sol: float = float(_relief.call("hauteur_sol", p.x, p.z))
 		if not is_finite(sol) or p.y <= sol + (0.25 if d == 0.0 else 0.05):
 			return d
@@ -908,28 +1232,27 @@ func _acces_quai(l: Dictionary, s_bout: float, sens: float, evite: bool, x_mi: f
 	return ACCES_MAX
 
 
-func _quai(l: Dictionary, s: float, evite: bool, cote: float) -> void:
-	var d: Dictionary = {}
-	var corps: StaticBody3D = StaticBody3D.new()
-	corps.collision_layer = CollisionsJeu.COUCHE_DECOR
-	corps.collision_mask = 0
-	var centre: Vector3 = point_voie(l, s, evite)
-	corps.position = centre
-	var vers_local: Transform3D = Transform3D(Basis.IDENTITY, -centre)
+## Le quai (dessus, bordure blanche, ligne jaune d'éveil, faces), ses rampes d'accès, sa dalle de collision ; dans d
+## (coordonnées comptées depuis `origine`).
+func _quai(l: Dictionary, s: float, evite: bool, cote: float, larg: float, d: Dictionary, corps: StaticBody3D, origine: Vector3, nom: String) -> void:
+	var vers_local: Transform3D = Transform3D(Basis.IDENTITY, -origine)
 	var demi_l: float = float(l["desc"]["largeur"]) * 0.5
 	var h_quai: float = float(l["plancher"]) - 0.03
 	var x0: float = cote * (demi_l + JEU_QUAI)
 	var xb: float = cote * (demi_l + JEU_QUAI + 0.30)
-	var x1: float = cote * (demi_l + JEU_QUAI + LARGEUR_QUAI)
+	var xj0: float = cote * (demi_l + JEU_QUAI + 0.50)
+	var xj1: float = cote * (demi_l + JEU_QUAI + 0.58)
+	var x1: float = cote * (demi_l + JEU_QUAI + larg)
 	var demi: float = float(l["demi_rame"]) + 3.0
 	# au pied de ses rampes, le quai est au niveau du rail — souvent 1 à 3 m au-dessus du sol affiché (voie en remblai) :
 	# on ne pouvait pas y monter à pied (banc_depart --trains --gagner du 13/12/2026, Riffelberg : revenu de la gare
 	# voisine, le piéton restait 1,5 m sous le quai). Chaque rampe est prolongée en pente jusqu'au sol.
-	var x_mi: float = cote * (demi_l + JEU_QUAI + LARGEUR_QUAI * 0.5)
-	var acces_a: float = _acces_quai(l, s - demi - L_RAMPE, -1.0, evite, x_mi)
-	var acces_b: float = _acces_quai(l, s + demi + L_RAMPE, 1.0, evite, x_mi)
+	var x_mi: float = cote * (demi_l + JEU_QUAI + larg * 0.5)
+	var acces_a: float = _acces_quai(l, s - demi - L_RAMPE, -1.0, evite, x_mi, larg * 0.5)
+	var acces_b: float = _acces_quai(l, s + demi + L_RAMPE, 1.0, evite, x_mi, larg * 0.5)
 	var sa: float = clampf(s - demi - L_RAMPE - acces_a, 1.0, float(l["L"]) - 1.0)
 	var fin: float = clampf(s + demi + L_RAMPE + acces_b, 1.0, float(l["L"]) - 1.0)
+	var controle: PackedVector3Array = PackedVector3Array()
 	while sa < fin - 0.01:
 		var sb: float = minf(sa + 2.0, fin)
 		var a: Transform3D = vers_local * _repere(l, sa, evite)
@@ -946,95 +1269,652 @@ func _quai(l: Dictionary, s: float, evite: bool, cote: float) -> void:
 		var dehors: Vector3 = (a1 - a0).normalized()
 		F.quad_vers(F.surf(d, "bord_quai"), a0, b0, bb, ab, Vector3.UP)
 		F.quad_vers(F.surf(d, "quai"), ab, bb, b1, a1, Vector3.UP)
+		if absf(sa - s) < demi and absf(sb - s) < demi + 0.01:
+			var lift: Vector3 = Vector3(0.0, 0.004, 0.0)
+			F.quad_vers(F.surf(d, "jaune"), a * Vector3(xj0, ha, 0.0) + lift, b * Vector3(xj0, hb, 0.0) + lift,
+				b * Vector3(xj1, hb, 0.0) + lift, a * Vector3(xj1, ha, 0.0) + lift, Vector3.UP)
 		F.quad_vers(F.surf(d, "quai"), a0 + bas, b0 + bas, b0, a0, -dehors)
 		F.quad_vers(F.surf(d, "quai"), a1, b1, b1 + bas, a1 + bas, dehors)
+		for p in [a0 + dehors * 0.02, a1, b0 + dehors * 0.02, b1]:
+			controle.append((p as Vector3) + origine)
 		# corps : une dalle de 30 cm sous le dessus du quai, orientée comme lui
-		var milieu: Vector3 = (a0 + a1 + b0 + b1) * 0.25
+		var milieu: Vector3 = (a0 + a1 + b0 + b1) * 0.25 - (corps.position - origine)
 		var avant: Vector3 = ((b0 + b1) - (a0 + a1)) * 0.5
 		var haut: Vector3 = (a1 - a0).cross(avant).normalized()
 		if haut.y < 0.0:
 			haut = -haut
 		var forme: BoxShape3D = BoxShape3D.new()
-		forme.size = Vector3(LARGEUR_QUAI, 0.30, avant.length() + 0.05)
+		forme.size = Vector3(larg, 0.30, avant.length() + 0.05)
 		var cs: CollisionShape3D = CollisionShape3D.new()
 		cs.shape = forme
 		cs.transform = Transform3D(Basis(haut.cross(avant.normalized()).normalized(), haut, avant.normalized()), milieu - haut * 0.15)
 		corps.add_child(cs)
 		sa = sb
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
-	mi.mesh = F.maillage(d, _mats)
-	mi.visibility_range_end = PORTEE_VOIE
-	corps.add_child(mi)
-	add_child(corps)
+	_geo_quais.append([String(l["cle"]) + " " + nom, controle, DEGAGEMENT_MIN])
 
 
-## Bâtiment de gare d'un arrêt nommé, derrière le quai (côté `cote`), au niveau du quai : murs de pierre, toit à
-## deux pans dans l'axe de la voie, fenêtres et porte côté quai, fondations jusque sous le sol. Générique (ESTIMÉ :
-## 26 × 9 m, 5 m sous gouttière) — la carte ne donne ni la place ni la forme des gares ; ses bâtiments sont écartés
-## autour des arrêts (TrainsDonnees.points_gares). Essai à l'écran du 09/12/2026 : « les gares on les voit pas ».
-func _gare(l: Dictionary, s: float, evite: bool, cote: float) -> void:
-	var d: Dictionary = {}
-	var x: Transform3D = _repere(l, s, evite)
-	var centre: Vector3 = x.origin
-	var h_q: float = float(l["plancher"]) - 0.03
+# --- équipement et bâtiments des gares ---------------------------------------------------------------------------------
+
+## Repère à plat d'un arrêt, compté depuis `origine` : x en travers vers le quai (cote), y vertical, z le long de la
+## voie (+z : abscisses décroissantes), à l'abscisse s + dz, hauteur du rail en ce point.
+func _repere_gare(l: Dictionary, s: float, dz: float, cote: float, origine: Vector3) -> Transform3D:
+	var x: Transform3D = _repere(l, clampf(s + dz, 1.0, float(l["L"]) - 1.0), false)
+	x.origin -= origine
+	if cote < 0.0:
+		x.basis = Basis(-x.basis.x, x.basis.y, -x.basis.z)
+	return x
+
+
+## Boîte en coordonnées de gare (u en travers vers le quai, y, z le long de la voie) dans le repère x.
+static func _bg(sf: F.Surf, x: Transform3D, u0: float, u1: float, y0: float, y1: float, z0: float, z1: float) -> void:
+	F.boite(sf, Vector3(minf(u0, u1), minf(y0, y1), minf(z0, z1)), Vector3(maxf(u0, u1), maxf(y0, y1), maxf(z0, z1)), x)
+
+
+## Bancs, lampadaires, panneaux au nom du lieu, auvent ou abri, bâtiment voyageurs.
+func _equiper(l: Dictionary, k: int, rang: int, cote: float, larg: float, d: Dictionary, corps: StaticBody3D, origine: Vector3) -> void:
+	var st: Dictionary = (l["stops"] as Array)[k]
+	var s: float = st["s"]
+	var nom: String = st["nom"]
+	var style: String = _style(l)
 	var demi_l: float = float(l["desc"]["largeur"]) * 0.5
-	var x_mur: float = cote * (demi_l + JEU_QUAI + LARGEUR_QUAI + 0.3)
-	var x_fond: float = x_mur + cote * GARE_PROF
-	var xa: float = minf(x_mur, x_fond)
-	var xb: float = maxf(x_mur, x_fond)
-	var dl: float = GARE_LONG * 0.5
-	var bas: float = h_q - 6.0
-	var toit: float = h_q + GARE_H
-	# (repère à plat, orienté comme la voie : un bâtiment ne penche pas avec la rampe)
-	var avant: Vector3 = Vector3(-x.basis.z.x, 0.0, -x.basis.z.z).normalized()
-	var b: Basis = Basis(Vector3(-avant.z, 0.0, avant.x), Vector3.UP, -avant)
-	var xf: Transform3D = Transform3D(b, Vector3.ZERO)
-	F.boite(F.surf(d, "pierre"), Vector3(xa, bas, -dl), Vector3(xb, toit, dl), xf)
-	# toit à deux pans, débord de 0,6 m
-	var m: float = (xa + xb) * 0.5
-	var fa: Vector3 = Vector3(xa - 0.6, toit - 0.2, -dl - 0.6)
-	var fb: Vector3 = Vector3(xb + 0.6, toit - 0.2, -dl - 0.6)
-	var ga: Vector3 = Vector3(xa - 0.6, toit - 0.2, dl + 0.6)
-	var gb: Vector3 = Vector3(xb + 0.6, toit - 0.2, dl + 0.6)
-	var fc: Vector3 = Vector3(m, toit + GARE_PROF * 0.42, -dl - 0.6)
-	var gc: Vector3 = Vector3(m, toit + GARE_PROF * 0.42, dl + 0.6)
-	var st: F.Surf = F.surf(d, "toit_gare")
-	F.quad_vers(st, xf * fa, xf * ga, xf * gc, xf * fc, xf.basis * Vector3(-1, 1, 0))
-	F.quad_vers(st, xf * fc, xf * gc, xf * gb, xf * fb, xf.basis * Vector3(1, 1, 0))
-	F.tri_vers(F.surf(d, "pierre"), xf * Vector3(xa, toit, -dl), xf * Vector3(xb, toit, -dl), xf * Vector3(m, toit + GARE_PROF * 0.42 - 0.1, -dl), xf.basis * Vector3(0, 0, -1))
-	F.tri_vers(F.surf(d, "pierre"), xf * Vector3(xa, toit, dl), xf * Vector3(xb, toit, dl), xf * Vector3(m, toit + GARE_PROF * 0.42 - 0.1, dl), xf.basis * Vector3(0, 0, 1))
-	# fenêtres et porte côté quai (vitrages sombres en léger relief)
-	var xv: float = x_mur - cote * 0.06
-	var nf: int = 6
-	for k in range(nf):
-		var z0: float = -dl + 2.0 + k * (GARE_LONG - 4.0) / (nf - 1) - 0.7
-		var porte: bool = k == nf / 2
-		var y0: float = h_q + (0.0 if porte else 1.0)
-		F.boite(F.surf(d, "vitrage_gare"), Vector3(minf(xv, x_mur), y0, z0), Vector3(maxf(xv, x_mur), h_q + 2.6, z0 + 1.4), xf)
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.layers = 1 | Cabin.LAYER_VOIE
-	mi.mesh = F.maillage(d, _mats)
-	mi.visibility_range_end = PORTEE_VOIE
-	var corps: StaticBody3D = StaticBody3D.new()
-	corps.collision_layer = CollisionsJeu.COUCHE_DECOR
-	corps.collision_mask = 0
-	corps.position = centre
+	var h: float = float(l["plancher"]) - 0.03
+	var u0: float = demi_l + JEU_QUAI
+	var u1: float = u0 + larg
+	var demi: float = float(l["demi_rame"]) + 3.0
+	var bois: String = "bois_sombre" if style == "vallee" else "bois"
+	# lampadaires : tous les 12 m au fond du quai (sous l'auvent, des lampes pendues à sa charpente)
+	# (panneau à la longueur du nom : 0,2 m par lettre, de 2,9 à 5,2 m ; aux grandes gares, un à chaque bout de l'auvent)
+	var dp: float = clampf(nom.length() * 0.1 + 0.3, 1.45, 2.6)
+	var l_auvent: float = clampf(demi - 1.5 - 2.0 * dp, 4.0, 15.0) if rang == 2 else 0.0
+	var z_panneaux: Array = [-(l_auvent + 0.8 + dp), l_auvent + 0.8 + dp] if rang == 2 else ([-6.5] if rang == 1 else [])
+	var z: float = -demi + 1.0
+	while z <= demi - 0.9:
+		var libre: bool = absf(z) > l_auvent + 0.5 and (rang != 1 or absf(z - 6.0) > 3.0)
+		for zp0 in z_panneaux:
+			libre = libre and absf(z - float(zp0)) > 2.9
+		if libre:
+			var x: Transform3D = _repere_gare(l, s, z, cote, origine)
+			_bg(F.surf(d, "fonte"), x, u1 - 0.33, u1 - 0.21, h, h + 4.2, -0.06, 0.06)
+			_bg(F.surf(d, "fonte"), x, u1 - 0.95, u1 - 0.21, h + 4.1, h + 4.2, -0.04, 0.04)
+			_bg(F.surf(d, "fonte"), x, u1 - 1.25, u1 - 0.85, h + 3.98, h + 4.12, -0.14, 0.14)
+			_bg(F.surf(d, "lampe"), x, u1 - 1.21, u1 - 0.89, h + 3.95, h + 3.98, -0.11, 0.11)
+		z += 12.0
+	if rang == 0:
+		_banc(d, _repere_gare(l, s, 4.0, cote, origine), u1 - 0.55, h, bois)
+		return
+	# panneaux au nom du lieu (fond blanc, cadre sombre, sur deux poteaux, face à la voie)
+	for zp in z_panneaux:
+		var xp: Transform3D = _repere_gare(l, s, zp, cote, origine)
+		for zz in [-dp + 0.25, dp - 0.25]:
+			_bg(F.surf(d, "fonte"), xp, u1 - 0.40, u1 - 0.32, h, h + 2.95, zz - 0.04, zz + 0.04)
+		_bg(F.surf(d, "panneau_cadre"), xp, u1 - 0.32, u1 - 0.28, h + 2.15, h + 2.85, -dp, dp)
+		_bg(F.surf(d, "panneau"), xp, u1 - 0.33, u1 - 0.32, h + 2.20, h + 2.80, -dp + 0.05, dp - 0.05)
+		_etiquette(corps, origine, xp * Vector3(u1 - 0.335, h + 2.5, 0.0), xp.basis.x * -1.0, nom, 0.36, 2.0 * dp - 0.2)
+	if rang == 2:
+		var n_int: int = _auvent(d, l, s, cote, origine, u0, u1, h, l_auvent, style)
+		var pas_p: float = 2.0 * l_auvent / n_int
+		for kb in {0: true, n_int / 2: true, n_int - 1: true}:
+			_banc(d, _repere_gare(l, s, -l_auvent + pas_p * (int(kb) + 0.5), cote, origine), u1 - 0.75, h, bois)
+	else:
+		_abri(d, _repere_gare(l, s, 6.0, cote, origine), u1, h, style)
+		_banc(d, _repere_gare(l, s, -2.5, cote, origine), u1 - 0.55, h, bois)
+	if rang == 2 and st.get("batiment", true):
+		_batiment(l, st, cote, u1, h, d, corps, origine, style)
+
+
+## Texte du lieu (Label3D, pas de logo), posé en p (coordonnées de l'arrêt), lisible depuis `vers`.
+func _etiquette(corps: StaticBody3D, origine: Vector3, p: Vector3, vers: Vector3, texte: String, hauteur: float, largeur: float) -> void:
+	var lb: Label3D = Label3D.new()
+	lb.text = texte
+	lb.font_size = 64
+	lb.outline_size = 0
+	lb.modulate = Color(0.08, 0.10, 0.14)
+	lb.double_sided = false
+	lb.pixel_size = hauteur / 64.0
+	lb.width = largeur / lb.pixel_size
+	lb.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var zf: Vector3 = Vector3(vers.x, 0.0, vers.z).normalized()
+	lb.transform = Transform3D(Basis(Vector3.UP.cross(zf), Vector3.UP, zf), p - (corps.position - origine) + zf * 0.01)
+	# (un nom long : réduit pour tenir dans le panneau — 0,55 × hauteur par caractère, à peu près)
+	var n: int = maxi(texte.length(), 1)
+	if n * hauteur * 0.55 > largeur:
+		lb.pixel_size *= largeur / (n * hauteur * 0.55)
+	lb.visibility_range_end = 160.0
+	corps.add_child(lb)
+
+
+## Banc de bois sur deux piètements de fonte, dossier côté fond du quai (x : repère de gare, u : son milieu).
+static func _banc(d: Dictionary, x: Transform3D, u: float, h: float, bois: String) -> void:
+	for zz in [-0.75, 0.75]:
+		_bg(F.surf(d, "fonte"), x, u - 0.22, u + 0.22, h, h + 0.45, zz - 0.03, zz + 0.03)
+		_bg(F.surf(d, "fonte"), x, u + 0.16, u + 0.22, h + 0.45, h + 0.9, zz - 0.03, zz + 0.03)
+	_bg(F.surf(d, bois), x, u - 0.24, u + 0.20, h + 0.43, h + 0.48, -0.95, 0.95)
+	_bg(F.surf(d, bois), x, u + 0.20, u + 0.24, h + 0.55, h + 0.88, -0.95, 0.95)
+
+
+## Auvent du quai d'une grande gare : poteaux au fond du quai tous les 6 m, consoles, toiture à un pan qui avance
+## jusqu'à 0,7 m du bord (hors gabarit de la rame), lampes pendues. Fonte et tôle en vallée, bois ailleurs.
+func _auvent(d: Dictionary, l: Dictionary, s: float, cote: float, origine: Vector3, u0: float, u1: float, h: float, demi_a: float, style: String) -> int:
+	var poteau: String = "fonte" if style == "vallee" else "bois"
+	var couv: String = {"vallee": "toit_tole", "granit": "lauze", "chalet": "tuile"}[style]
+	var up: float = u1 - 0.45
+	var n_int: int = maxi(1, int(round(2.0 * demi_a / 6.0)))
+	var pas_p: float = 2.0 * demi_a / n_int
+	for kp in range(n_int + 1):
+		var z: float = -demi_a + kp * pas_p
+		var x: Transform3D = _repere_gare(l, s, z, cote, origine)
+		var r: float = 0.08 if style == "vallee" else 0.10
+		_bg(F.surf(d, poteau), x, up - r, up + r, h, h + 3.35, -r, r)
+		_bg(F.surf(d, "pierre"), x, up - 0.18, up + 0.18, h, h + 0.25, -0.18, 0.18)
+		# console : de la tête du poteau vers l'avant, contre-fiche dessous
+		Rame._poutre(F.surf(d, poteau), x * Vector3(up, h + 3.35, 0.0), x * Vector3(u0 + 0.75, h + 3.55, 0.0), 0.07, 0.10)
+		Rame._poutre(F.surf(d, poteau), x * Vector3(up, h + 2.55, 0.0), x * Vector3(lerpf(up, u0 + 0.75, 0.55), h + 3.43, 0.0), 0.05, 0.05)
+		if kp < n_int:
+			var xm: Transform3D = _repere_gare(l, s, z + pas_p * 0.5, cote, origine)
+			_bg(F.surf(d, "fonte"), xm, (u0 + up) * 0.5 - 0.15, (u0 + up) * 0.5 + 0.15, h + 3.05, h + 3.25, -0.15, 0.15)
+			_bg(F.surf(d, "lampe"), xm, (u0 + up) * 0.5 - 0.12, (u0 + up) * 0.5 + 0.12, h + 3.02, h + 3.05, -0.12, 0.12)
+	# toiture : un pan, de 3,55 m à l'avant à 3,30 m au fond, débord de 0,4 m au fond et aux bouts
+	var za: float = -demi_a - 0.8
+	while za < demi_a + 0.8 - 0.01:
+		var zb: float = minf(za + 2.0, demi_a + 0.8)
+		var a: Transform3D = _repere_gare(l, s, za, cote, origine)
+		var b: Transform3D = _repere_gare(l, s, zb, cote, origine)
+		var pa0: Vector3 = a * Vector3(u0 + 0.7, h + 3.60, 0.0)
+		var pa1: Vector3 = a * Vector3(u1 + 0.4, h + 3.30, 0.0)
+		var pb0: Vector3 = b * Vector3(u0 + 0.7, h + 3.60, 0.0)
+		var pb1: Vector3 = b * Vector3(u1 + 0.4, h + 3.30, 0.0)
+		var ep: Vector3 = Vector3(0.0, 0.12, 0.0)
+		F.quad_vers(F.surf(d, couv), pa0 + ep, pb0 + ep, pb1 + ep, pa1 + ep, Vector3.UP)
+		F.quad_vers(F.surf(d, "sous_toit"), pa0, pb0, pb1, pa1, Vector3.DOWN)
+		F.quad_vers(F.surf(d, "sous_toit"), pa0, pb0, pb0 + ep, pa0 + ep, (pa0 - pa1).normalized())
+		za = zb
+	return n_int
+
+
+## Abri d'une halte : fond et joues de bois (ou de pierre au Montenvers), toit à un pan, banc dedans.
+static func _abri(d: Dictionary, x: Transform3D, u1: float, h: float, style: String) -> void:
+	var mur: String = "pierre" if style == "granit" else ("bois" if style == "chalet" else "bois_sombre")
+	var couv: String = {"vallee": "toit_tole", "granit": "lauze", "chalet": "tuile"}[style]
+	var uf: float = u1 - 0.15
+	var ua: float = u1 - 1.75
+	_bg(F.surf(d, mur), x, uf - 0.12, uf, h, h + 2.55, -2.0, 2.0)
+	for zz in [-2.0, 2.0]:
+		_bg(F.surf(d, mur), x, ua + 0.6, uf, h, h + 2.45, zz - 0.06, zz + 0.06)
+		_bg(F.surf(d, "bois"), x, ua - 0.06, ua + 0.06, h, h + 2.35, zz - 0.06, zz + 0.06)
+	_bg(F.surf(d, "vitrage_gare"), x, ua + 0.6, uf - 0.12, h + 1.0, h + 2.0, -1.98, -1.96)
+	_bg(F.surf(d, "vitrage_gare"), x, ua + 0.6, uf - 0.12, h + 1.0, h + 2.0, 1.96, 1.98)
+	# toit : de 2,45 m devant à 2,65 m au fond, débord 0,3 m
+	var a0: Vector3 = x * Vector3(ua - 0.35, h + 2.40, -2.3)
+	var a1: Vector3 = x * Vector3(uf + 0.3, h + 2.70, -2.3)
+	var b0: Vector3 = x * Vector3(ua - 0.35, h + 2.40, 2.3)
+	var b1: Vector3 = x * Vector3(uf + 0.3, h + 2.70, 2.3)
+	var ep: Vector3 = Vector3(0.0, 0.10, 0.0)
+	F.quad_vers(F.surf(d, couv), a0 + ep, b0 + ep, b1 + ep, a1 + ep, Vector3.UP)
+	F.quad_vers(F.surf(d, "sous_toit"), a0, b0, b1, a1, Vector3.DOWN)
+	_banc(d, x, uf - 0.45, h, "bois")
+
+
+## Bâtiment voyageurs d'une grande gare, derrière le quai, au niveau du quai, fondations jusqu'à 6 m dessous. S'il
+## touche le gabarit d'une autre voie (gare de bifurcation), il n'est pas posé (journal : quais_corriges).
+func _batiment(l: Dictionary, st: Dictionary, cote: float, u1: float, h: float, d: Dictionary, corps: StaticBody3D, origine: Vector3, style: String) -> void:
+	var s: float = st["s"]
+	# cotes ESTIMÉES : [longueur, profondeur, hauteur sous gouttière]
+	var dims: Array = {"vallee": [22.0, 9.0, 7.2], "granit": [18.0, 9.5, 6.0], "chalet": [14.0, 9.0, 5.6]}[style]
+	var lg: float = dims[0]
+	var pf: float = dims[1]
+	var hg: float = dims[2]
+	var ua: float = u1 + 0.3
+	var ub: float = ua + pf
+	# repère à plat au milieu de l'arrêt : un bâtiment ne penche pas avec la rampe
+	var x0: Transform3D = _repere_gare(l, s, 0.0, cote, origine)
+	var av: Vector3 = Vector3(x0.basis.z.x, 0.0, x0.basis.z.z).normalized()
+	var x: Transform3D = Transform3D(Basis(Vector3.UP.cross(av).normalized(), Vector3.UP, av), x0.origin)
+	# emprise : contrôlée contre le gabarit de toutes les voies
+	var emprise: PackedVector3Array = PackedVector3Array()
+	var zz: float = -lg * 0.5
+	while zz <= lg * 0.5 + 0.01:
+		var uu: float = ua
+		while uu <= ub + 0.01:
+			emprise.append(x * Vector3(uu, h + 1.0, zz) + origine)
+			uu += 1.0
+		zz += 1.0
+	if _degagement_min(emprise) < 0.3:
+		quais_corriges.append("%s %s : bâtiment voyageurs non posé (gabarit d'une autre voie à %.2f m)" % [l["cle"], st["nom"], _degagement_min(emprise)])
+		return
+	_geo_quais.append([String(l["cle"]) + " " + String(st["nom"]) + " (bâtiment)", emprise, 0.3])
+	var bas: float = h - 6.0
+	var dl: float = lg * 0.5
+	var um: float = (ua + ub) * 0.5
+	match style:
+		"vallee":
+			# rez-de-chaussée de pierre de taille, étage crépi, bandeau, toit à quatre pans d'ardoise
+			_bg(F.surf(d, "pierre"), x, ua, ub, bas, h + 3.9, -dl, dl)
+			_bg(F.surf(d, "crepi"), x, ua + 0.05, ub - 0.05, h + 3.9, h + hg, -dl + 0.05, dl - 0.05)
+			_bg(F.surf(d, "pierre_claire"), x, ua - 0.08, ub + 0.08, h + 3.75, h + 3.95, -dl - 0.08, dl + 0.08)
+			_bg(F.surf(d, "pierre_claire"), x, ua - 0.12, ub + 0.12, h + hg - 0.2, h + hg, -dl - 0.12, dl + 0.12)
+			_toit_quatre_pans(d, x, ua - 0.7, ub + 0.7, -dl - 0.7, dl + 0.7, h + hg, 3.4, "ardoise")
+			for zc in [-dl * 0.55, dl * 0.55]:
+				_bg(F.surf(d, "crepi"), x, um + 1.0, um + 1.7, h + hg + 1.5, h + hg + 4.3, zc - 0.35, zc + 0.35)
+			# baies du rez-de-chaussée (portes au milieu), fenêtres de l'étage, encadrements clairs
+			var nb: int = 6
+			for i in range(nb):
+				var zc: float = -dl + 2.2 + i * (lg - 4.4) / (nb - 1)
+				var porte: bool = i == 2 or i == 3
+				_bg(F.surf(d, "pierre_claire"), x, ua - 0.10, ua, h + (0.0 if porte else 0.8) - 0.1, h + 3.0, zc - 0.85, zc + 0.85)
+				_bg(F.surf(d, "vitrage_gare"), x, ua - 0.12, ua - 0.10, h + (0.0 if porte else 0.9), h + 2.9, zc - 0.7, zc + 0.7)
+				_bg(F.surf(d, "pierre_claire"), x, ua - 0.08, ua + 0.05, h + 4.5, h + 6.4, zc - 0.65, zc + 0.65)
+				_bg(F.surf(d, "vitrage_gare"), x, ua - 0.10, ua - 0.08, h + 4.6, h + 6.3, zc - 0.5, zc + 0.5)
+				for cv in [-1.0, 1.0]:
+					_bg(F.surf(d, "volet"), x, ua - 0.10, ua - 0.04, h + 4.6, h + 6.3, zc + cv * 0.65, zc + cv * 1.15)
+			_etiquette(corps, origine, x * Vector3(ua - 0.10, h + 4.2, 0.0), -x.basis.x, String(st["nom"]), 0.42, lg - 6.0)
+		"granit":
+			# granit en moellons, toit à deux pans de lauzes dans l'axe de la voie, pignons bardés de mélèze
+			_bg(F.surf(d, "granit"), x, ua, ub, bas, h + hg, -dl, dl)
+			_bg(F.surf(d, "bois"), x, ua - 0.04, ub + 0.04, h + hg - 1.1, h + hg, -dl - 0.04, dl + 0.04)
+			_toit_deux_pans(d, x, ua - 0.8, ub + 0.8, -dl - 0.8, dl + 0.8, h + hg, pf * 0.6, "lauze", "bois", true)
+			for zc in [-dl * 0.4, dl * 0.4]:
+				_bg(F.surf(d, "granit"), x, um - 0.4, um + 0.4, h + hg + 2.0, h + hg + pf * 0.6 + 0.8, zc - 0.4, zc + 0.4)
+			var nb2: int = 5
+			for i in range(nb2):
+				var zc2: float = -dl + 2.4 + i * (lg - 4.8) / (nb2 - 1)
+				var porte2: bool = i == 2
+				_bg(F.surf(d, "bois"), x, ua - 0.10, ua, h + (0.0 if porte2 else 0.9) - 0.12, h + 2.75, zc2 - 0.78, zc2 + 0.78)
+				_bg(F.surf(d, "vitrage_gare"), x, ua - 0.12, ua - 0.10, h + (0.0 if porte2 else 1.0), h + 2.65, zc2 - 0.62, zc2 + 0.62)
+				if not porte2:
+					for cv2 in [-1.0, 1.0]:
+						_bg(F.surf(d, "volet"), x, ua - 0.10, ua - 0.04, h + 1.0, h + 2.65, zc2 + cv2 * 0.8, zc2 + cv2 * 1.35)
+			# fenêtres de l'étage, au-dessus de l'auvent du quai
+			for i in range(5):
+				var zc3: float = -dl + 3.0 + i * (lg - 6.0) / 4.0
+				_bg(F.surf(d, "bois"), x, ua - 0.06, ua, h + 4.0, h + 4.9, zc3 - 0.58, zc3 + 0.58)
+				_bg(F.surf(d, "vitrage_gare"), x, ua - 0.08, ua - 0.06, h + 4.08, h + 4.82, zc3 - 0.48, zc3 + 0.48)
+			_etiquette(corps, origine, x * Vector3(ua - 0.02, h + 3.68, 0.0), -x.basis.x, String(st["nom"]), 0.38, lg - 5.0)
+		_:
+			# chalet : soubassement de pierre, madriers de mélèze, pignon vers la voie, grand débord, tuiles brunes
+			_bg(F.surf(d, "pierre"), x, ua, ub, bas, h + 0.9, -dl, dl)
+			_bg(F.surf(d, "bois"), x, ua + 0.03, ub - 0.03, h + 0.9, h + hg, -dl + 0.03, dl - 0.03)
+			_toit_deux_pans(d, x, ua - 1.3, ub + 1.0, -dl - 1.1, dl + 1.1, h + hg, lg * 0.42, "tuile", "bois", false)
+			_bg(F.surf(d, "pierre"), x, um + 1.5, um + 2.2, h + hg + 1.0, h + hg + lg * 0.42 + 0.6, 1.0, 1.7)
+			for i in range(4):
+				var zc4: float = -dl + 2.0 + i * (lg - 4.0) / 3.0
+				var porte4: bool = i == 1
+				_bg(F.surf(d, "bois_sombre"), x, ua - 0.08, ua, h + (0.0 if porte4 else 0.9) - 0.1, h + 2.5, zc4 - 0.75, zc4 + 0.75)
+				_bg(F.surf(d, "vitrage_gare"), x, ua - 0.10, ua - 0.08, h + (0.0 if porte4 else 1.0), h + 2.4, zc4 - 0.6, zc4 + 0.6)
+				_bg(F.surf(d, "vitrage_gare"), x, ua - 0.06, ua - 0.04, h + 4.1, h + 5.1, zc4 - 0.5, zc4 + 0.5)
+			_etiquette(corps, origine, x * Vector3(ua - 0.02, h + 3.65, 0.0), -x.basis.x, String(st["nom"]), 0.36, lg - 3.0)
 	var forme: BoxShape3D = BoxShape3D.new()
-	forme.size = Vector3(xb - xa, toit - bas, GARE_LONG)
+	forme.size = Vector3(pf, hg + 6.0, lg)
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	cs.shape = forme
-	cs.transform = Transform3D(b, b * Vector3(m, (toit + bas) * 0.5, 0.0))
+	cs.transform = Transform3D(x.basis, x * Vector3(um, (bas + h + hg) * 0.5, 0.0) - (corps.position - origine))
 	corps.add_child(cs)
-	mi.position = Vector3.ZERO
-	corps.add_child(mi)
-	add_child(corps)
+
+
+## Toit à quatre pans sur le rectangle [ua, ub] × [za, zb] (repère de gare), égout à y0, faîtage f m plus haut.
+static func _toit_quatre_pans(d: Dictionary, x: Transform3D, ua: float, ub: float, za: float, zb: float, y0: float, f: float, mat: String) -> void:
+	var um: float = (ua + ub) * 0.5
+	var demi_p: float = (ub - ua) * 0.5
+	var fa: Vector3 = x * Vector3(um, y0 + f, za + demi_p)
+	var fb: Vector3 = x * Vector3(um, y0 + f, zb - demi_p)
+	var c00: Vector3 = x * Vector3(ua, y0, za)
+	var c10: Vector3 = x * Vector3(ub, y0, za)
+	var c01: Vector3 = x * Vector3(ua, y0, zb)
+	var c11: Vector3 = x * Vector3(ub, y0, zb)
+	var sf: F.Surf = F.surf(d, mat)
+	F.quad_vers(sf, c00, c01, fb, fa, x.basis * Vector3(-f, demi_p, 0.0))
+	F.quad_vers(sf, c10, fa, fb, c11, x.basis * Vector3(f, demi_p, 0.0))
+	F.tri_vers(sf, c00, fa, c10, x.basis * Vector3(0.0, demi_p, -f))
+	F.tri_vers(sf, c01, c11, fb, x.basis * Vector3(0.0, demi_p, f))
+	F.quad_vers(F.surf(d, "sous_toit"), c00, c10, c11, c01, Vector3.DOWN)
+
+
+## Toit à deux pans : faîtage le long de la voie (`long` vrai) ou en travers (pignon vers la voie). Pignons fermés de
+## `pignon` (bois) sous le toit.
+static func _toit_deux_pans(d: Dictionary, x: Transform3D, ua: float, ub: float, za: float, zb: float, y0: float, f: float, mat: String, pignon: String, long: bool) -> void:
+	var sf: F.Surf = F.surf(d, mat)
+	var ep: Vector3 = Vector3(0.0, 0.18, 0.0)
+	if long:
+		var um: float = (ua + ub) * 0.5
+		var fa: Vector3 = x * Vector3(um, y0 + f, za)
+		var fb: Vector3 = x * Vector3(um, y0 + f, zb)
+		for c in [[ua, -1.0], [ub, 1.0]]:
+			var ea: Vector3 = x * Vector3(float(c[0]), y0, za)
+			var eb: Vector3 = x * Vector3(float(c[0]), y0, zb)
+			var n: Vector3 = x.basis * Vector3(float(c[1]) * f, (ub - ua) * 0.5, 0.0)
+			F.quad_vers(sf, ea + ep, eb + ep, fb + ep, fa + ep, n)
+			F.quad_vers(F.surf(d, "sous_toit"), ea, eb, fb, fa, -n)
+		var ia: float = ua + 0.8
+		var ib: float = ub - 0.8
+		for zc in [za + 0.8, zb - 0.8]:
+			F.tri_vers(F.surf(d, pignon), x * Vector3(ia, y0, zc), x * Vector3(ib, y0, zc), x * Vector3(um, y0 + f * (ib - ia) / (ub - ua), zc),
+				x.basis * Vector3(0.0, 0.0, signf(zc)))
+	else:
+		var zm: float = (za + zb) * 0.5
+		var fa2: Vector3 = x * Vector3(ua, y0 + f, zm)
+		var fb2: Vector3 = x * Vector3(ub, y0 + f, zm)
+		for c2 in [[za, -1.0], [zb, 1.0]]:
+			var ea2: Vector3 = x * Vector3(ua, y0, float(c2[0]))
+			var eb2: Vector3 = x * Vector3(ub, y0, float(c2[0]))
+			var n2: Vector3 = x.basis * Vector3(0.0, (zb - za) * 0.5, float(c2[1]) * f)
+			F.quad_vers(sf, ea2 + ep, eb2 + ep, fb2 + ep, fa2 + ep, n2)
+			F.quad_vers(F.surf(d, "sous_toit"), ea2, eb2, fb2, fa2, -n2)
+		var ja: float = za + 1.1
+		var jb: float = zb - 1.1
+		for uc in [ua + 1.3, ub - 1.0]:
+			F.tri_vers(F.surf(d, pignon), x * Vector3(uc, y0, ja), x * Vector3(uc, y0, jb), x * Vector3(uc, y0 + f * (jb - ja) / (zb - za), zm),
+				x.basis * Vector3(signf(uc - (ua + ub) * 0.5), 0.0, 0.0))
+
+
+## (bancs) Quais et bâtiments qui touchent le gabarit d'une voie : [description, dégagement le plus faible (m)], [] si
+## aucun.
+func controler_quais() -> Array:
+	var fautes: Array = []
+	for g in _geo_quais:
+		var m: float = INF
+		var ou: Vector3 = Vector3.ZERO
+		for p in (g[1] as PackedVector3Array):
+			var dg: float = degagement(p)
+			if dg < m:
+				m = dg
+				ou = p
+		if m < float(g[2]) - 0.01:
+			fautes.append([String(g[0]), m, ou])
+	return fautes
 
 
 ## Hauteur du dessus du quai au-dessus du rail, à la distance dz du milieu : à hauteur de plancher, puis la rampe.
 static func _h_quai(dz: float, demi: float, h: float) -> float:
 	var hors: float = maxf(absf(dz) - demi, 0.0)
 	return lerpf(h, -0.17, clampf(hors / L_RAMPE, 0.0, 1.0))
+
+
+# --- passages à niveau -----------------------------------------------------------------------------------------------
+
+# Là où la voie croise une route dessinée du décor (DecorPC.routes_lues) au niveau du sol — ni tunnel, ni pont, rail et
+# chaussée à moins de PN_ECART_H l'un de l'autre —, un passage à niveau : platelage, deux demi-barrières (une de chaque
+# côté de la voie, sur la voie de droite de la route), un feu rouge clignotant sur chaque poteau, croix de Saint-André,
+# sonnerie (son 3D synthétisé : outils/son_passage_a_niveau.sh). Retour d'essai du 15/12/2026 : « mets les passages à
+# niveau fonctionnels, avec barrière, lumière et sonnerie, là où il faut ».
+# Fonctionnement (ESTIMÉ, d'après les passages à niveau automatiques à demi-barrières) : PN_ANNONCE_S s avant l'arrivée
+# de la rame, feux et sonnerie ; PN_RETARD_BARRIERE s plus tard, les barrières descendent en PN_COURSE s et la sonnerie
+# se tait ; la rame passée (son dernier bout à PN_DEGAGE m), elles remontent et les feux s'éteignent.
+const PN_ANNONCE_S: float = 25.0
+const PN_RETARD_BARRIERE: float = 7.0
+const PN_COURSE: float = 8.0
+const PN_DEGAGE: float = 4.0
+const PN_ECART_H: float = 1.2              # m : rail et chaussée à moins de cela → au niveau du sol
+const PN_ANGLE_MIN: float = 0.42           # rad (24°) : une route plus rasante longe la voie, elle ne la croise pas
+const PN_ENTRE: float = 30.0               # m : deux croisements plus proches que cela le long de la voie → un seul
+const PN_PORTEE_VUE: float = 700.0
+const SON_PN: String = "res://sounds/passage_a_niveau.wav"
+var passages: Array = []                   # {l, s, p, noeud, bras, feux, son, occupe, demande, t_dem, barre, feux_on, sonne}
+var passages_cherches: bool = false
+var _son_pn: AudioStream = null
+
+
+## Cherche les passages à niveau quand le décor a lu ses routes (une fois) ; sans décor (PWA), aucun.
+func _chercher_passages_si_pret() -> void:
+	if passages_cherches or _main == null:
+		return
+	var decor: Variant = _main.get("decor")
+	if decor == null or not is_instance_valid(decor) or not bool((decor as Object).get("routes_pretes")):
+		return
+	passages_cherches = true
+	poser_passages((decor as Object).get("routes_lues"))
+
+
+## Pose les passages à niveau aux croisements des routes [[points (x, z), profil en long, gardés, largeur], …] avec
+## les voies principales (bancs : aussi appelé avec des routes d'essai).
+func poser_passages(routes: Array) -> void:
+	var ecartes: Dictionary = {"croisements": 0, "rasants": 0, "ouvrage": 0, "dénivelé": 0, "quai ou évitement": 0, "doublon": 0}
+	for l in lignes:
+		var pts: PackedVector3Array = l["P"]
+		var ouvr: PackedByteArray = l["ouvr"]
+		var cases: Dictionary = {}
+		for i in range(pts.size() - 1):
+			var k: Vector2i = Vector2i(floori(pts[i].x / 50.0), floori(pts[i].z / 50.0))
+			if not cases.has(k):
+				cases[k] = []
+			(cases[k] as Array).append(i)
+		var trouves: Array = []
+		for r in routes:
+			var fin: PackedVector2Array = r[0]
+			var yl: PackedFloat32Array = r[1]
+			var ok: Array = r[2]
+			for k2 in range(fin.size() - 1):
+				if not ok[k2] or not ok[k2 + 1]:
+					ecartes["non dessinés"] = int(ecartes.get("non dessinés", 0)) + 1
+					continue
+				var a: Vector2 = fin[k2]
+				var b: Vector2 = fin[k2 + 1]
+				ecartes["segments"] = int(ecartes.get("segments", 0)) + 1
+				var vus: Dictionary = {}
+				for c in [a, b]:
+					var kc: Vector2i = Vector2i(floori((c as Vector2).x / 50.0), floori((c as Vector2).y / 50.0))
+					for di in range(-1, 2):
+						for dj in range(-1, 2):
+							for i in cases.get(kc + Vector2i(di, dj), []):
+								vus[i] = true
+				for i in vus:
+					var pa: Vector2 = Vector2(pts[i].x, pts[i].z)
+					var pb: Vector2 = Vector2(pts[i + 1].x, pts[i + 1].z)
+					var x: Variant = Geometry2D.segment_intersects_segment(a, b, pa, pb)
+					if x == null:
+						continue
+					ecartes["croisements"] += 1
+					var s: float = (i + clampf(pa.distance_to(x) / maxf(pa.distance_to(pb), 0.001), 0.0, 1.0)) * PAS
+					var dr: Vector2 = (b - a).normalized()
+					var dt: Vector2 = (pb - pa).normalized()
+					var sin_a: float = absf(dr.x * dt.y - dr.y * dt.x)
+					if sin_a < sin(PN_ANGLE_MIN):
+						ecartes["rasants"] += 1
+						continue
+					var y_route: float = lerpf(yl[k2], yl[k2 + 1], clampf(a.distance_to(x) / maxf(a.distance_to(b), 0.001), 0.0, 1.0))
+					trouves.append([s, dr, float(r[3]), y_route, sin_a])
+		trouves.sort_custom(func(p, q) -> bool: return float(p[0]) < float(q[0]))
+		var poses: Array = []
+		for tr in trouves:
+			var s: float = tr[0]
+			if not poses.is_empty() and s - float(poses[poses.size() - 1]) < PN_ENTRE:
+				ecartes["doublon"] += 1
+				continue
+			# au niveau du sol : hors ouvrage sur ±12 m, rail et chaussée à moins de PN_ECART_H
+			var hors_ouvrage: bool = true
+			for j in range(maxi(int(s / PAS) - 6, 0), mini(int(s / PAS) + 7, ouvr.size())):
+				hors_ouvrage = hors_ouvrage and ouvr[j] == 0
+			var y_rail: float = _pt(l, s).y
+			if not hors_ouvrage:
+				ecartes["ouvrage"] += 1
+				continue
+			if absf(y_rail - 0.15 - float(tr[3])) > PN_ECART_H:
+				ecartes["dénivelé"] += 1
+				continue
+			# pas sur un quai ni sur un évitement (aiguillages)
+			var libre: bool = absf(_ecart(l, s)) < 0.01
+			for st in l["stops"]:
+				libre = libre and absf(s - float(st["s"])) > float(l["demi_rame"]) + 3.0 + L_RAMPE + 4.0
+			if not libre:
+				ecartes["quai ou évitement"] += 1
+				continue
+			poses.append(s)
+			_poser_passage(l, s, tr[1], maxf(float(tr[2]), 4.0), float(tr[4]))
+	var resume: Array = []
+	for pn in passages:
+		resume.append("%s %.0f m" % [pn["l"]["cle"], pn["s"]])
+	print("CIMES_TRAINS passages à niveau : %d — %s (%d routes ; %s)" % [passages.size(), ", ".join(resume), routes.size(), JSON.stringify(ecartes)])
+
+
+## Un passage à niveau en s de la ligne l, route de direction dr (à plat), largeur larg, angle de croisement (sinus).
+func _poser_passage(l: Dictionary, s: float, dr: Vector2, larg: float, sin_a: float) -> void:
+	var p: Vector3 = point_voie(l, s, false)
+	var noeud: Node3D = Node3D.new()
+	noeud.name = "PassageANiveau"
+	noeud.position = p
+	add_child(noeud)
+	var d: Dictionary = {}
+	var e: float = float(l["ecartement"]) * 0.5
+	var hb: float = e + 0.62
+	var av: Vector3 = Vector3(dr.x, 0.0, dr.y)
+	var droite: Vector3 = av.cross(Vector3.UP)
+	var xr: Basis = Basis(droite, Vector3.UP, -av)          # repère de la route : x en travers, −z le long
+	var demi_w: float = larg * 0.5 + 0.5
+	# platelage : la largeur de la route, sur toute la plateforme (en biais si la route croise en biais), 5 mm sous
+	# le dessus du rail — les rails restent visibles
+	var demi_long: float = (hb + 0.8) / sin_a
+	F.boite(F.surf(d, "platelage"), Vector3(-demi_w, -0.30, -demi_long), Vector3(demi_w, -0.005, demi_long), Transform3D(xr, Vector3.ZERO))
+	# barrières : de chaque côté de la voie, poteau à droite de la route pour qui arrive vers la voie
+	var dist: float = (hb + 2.4) / sin_a
+	var bras: Array = []
+	var feux: Array = []
+	var mesh_bras: ArrayMesh = _maillage_bras(larg * 0.5 + 0.2)
+	var mesh_feu: ArrayMesh = _maillage_feu()
+	for cote in [-1.0, 1.0]:
+		# cote −1 : l'automobiliste vient des z positifs du repère de la route et roule vers −z ; +1 l'inverse
+		var vers_voie: Vector3 = av if cote < 0.0 else -av
+		var sa_droite: Vector3 = vers_voie.cross(Vector3.UP)
+		var base: Vector3 = -vers_voie * dist + sa_droite * (larg * 0.5 + 0.7)
+		var y_sol: float = -0.17
+		var xp: Transform3D = Transform3D(Basis(-sa_droite, Vector3.UP, vers_voie), base)   # −z : face à l'automobiliste, x vers la route
+		# fût, coffret du mécanisme, socle
+		F.boite(F.surf(d, "blanc"), Vector3(-0.06, y_sol, -0.06), Vector3(0.06, y_sol + 3.3, 0.06), xp)
+		F.boite(F.surf(d, "beton"), Vector3(-0.35, y_sol - 0.4, -0.35), Vector3(0.35, y_sol + 0.08, 0.35), xp)
+		F.boite(F.surf(d, "blanc"), Vector3(0.08, y_sol + 0.08, -0.22), Vector3(0.42, y_sol + 1.15, 0.22), xp)
+		# feu : écran noir, visière, la lampe à part (allumée ou éteinte)
+		F.boite(F.surf(d, "acier"), Vector3(-0.28, y_sol + 2.05, -0.14), Vector3(0.28, y_sol + 2.61, -0.08), xp)
+		F.boite(F.surf(d, "acier"), Vector3(-0.17, y_sol + 2.48, -0.32), Vector3(0.17, y_sol + 2.52, -0.14), xp)
+		var feu: MeshInstance3D = MeshInstance3D.new()
+		feu.mesh = mesh_feu
+		feu.material_override = _mats["feu_eteint"]
+		feu.layers = 1 | Cabin.LAYER_VOIE
+		feu.transform = xp * Transform3D(Basis.IDENTITY, Vector3(0.0, y_sol + 2.33, -0.15))
+		feu.visibility_range_end = PN_PORTEE_VUE
+		noeud.add_child(feu)
+		feux.append(feu)
+		# croix de Saint-André : deux planches blanches bordées de rouge, face à l'automobiliste
+		for ang in [PI * 0.25, -PI * 0.25]:
+			var xc: Transform3D = xp * Transform3D(Basis(Vector3(0, 0, 1), ang), Vector3(0.0, y_sol + 3.05, -0.10))
+			F.boite(F.surf(d, "rouge"), Vector3(-0.62, -0.10, -0.015), Vector3(0.62, 0.10, 0.0), xc)
+			F.boite(F.surf(d, "blanc"), Vector3(-0.56, -0.06, -0.025), Vector3(0.56, 0.06, -0.015), xc)
+		# bras : pivot sur le coffret, vers le milieu de la route ; tourne autour de l'axe de la route
+		var pivot: Node3D = Node3D.new()
+		var b0: Basis = Basis(-sa_droite, Vector3.UP, (-sa_droite).cross(Vector3.UP))
+		pivot.position = base + Vector3(0.0, y_sol + 0.95, 0.0) - sa_droite * 0.25 - vers_voie * 0.3
+		pivot.basis = b0 * Basis(Vector3(0, 0, 1), PI * 0.5 * 0.97)
+		var mb: MeshInstance3D = MeshInstance3D.new()
+		mb.mesh = mesh_bras
+		mb.layers = 1 | Cabin.LAYER_VOIE
+		mb.visibility_range_end = PN_PORTEE_VUE
+		pivot.add_child(mb)
+		noeud.add_child(pivot)
+		bras.append([pivot, b0])
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.layers = 1 | Cabin.LAYER_VOIE
+	mi.mesh = F.maillage(d, _mats)
+	mi.visibility_range_end = PN_PORTEE_VUE
+	noeud.add_child(mi)
+	var son: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+	son.stream = _sonnerie()
+	son.position = Vector3(0.0, 2.5, 0.0)
+	son.unit_size = 6.0
+	son.max_distance = 300.0
+	son.volume_db = -4.0
+	son.bus = "Master"
+	noeud.add_child(son)
+	# occupation sur un cycle de l'horaire (rame de phase 0) : [début, fin] où l'une de ses voitures est sur le passage
+	var occupe: Array = []
+	var u: float = 0.0
+	var debut: float = NAN
+	var portee: float = float(l["demi_rame"]) + PN_DEGAGE
+	while u <= float(l["C"]) + 0.5:
+		var dedans: bool = absf(float(etat(l, u)["s"]) - s) < portee
+		if dedans and is_nan(debut):
+			debut = u
+		elif not dedans and not is_nan(debut):
+			occupe.append([debut, u])
+			debut = NAN
+		u += 0.5
+	if not is_nan(debut):
+		occupe.append([debut, u])
+	passages.append({"l": l, "s": s, "p": p, "noeud": noeud, "bras": bras, "feux": feux, "son": son, "occupe": occupe,
+		"demande": false, "t_dem": 0.0, "barre": 0.0, "feux_on": false, "sonne": false, "allume": false})
+
+
+## Bras de demi-barrière : de 0 à longueur le long de x, bandes rouges et blanches de 0,5 m, lanterne rouge au bout.
+func _maillage_bras(longueur: float) -> ArrayMesh:
+	var d: Dictionary = {}
+	var x: float = 0.1
+	var k: int = 0
+	F.boite(F.surf(d, "acier"), Vector3(-0.35, -0.08, -0.08), Vector3(0.1, 0.08, 0.08))      # contrepoids
+	while x < longueur - 0.01:
+		var x1: float = minf(x + 0.5, longueur)
+		F.boite(F.surf(d, "rouge" if k % 2 == 0 else "blanc"), Vector3(x, -0.045, -0.035), Vector3(x1, 0.045, 0.035))
+		x = x1
+		k += 1
+	return F.maillage(d, _mats)
+
+
+func _maillage_feu() -> ArrayMesh:
+	var d: Dictionary = {}
+	F.cylindre(F.surf(d, "feu_eteint"), Transform3D(Basis(Vector3(1, 0, 0), PI * 0.5), Vector3.ZERO), 0.13, 0.13, -0.02, 0.02, 16)
+	return F.maillage(d, _mats)
+
+
+func _sonnerie() -> AudioStream:
+	if _son_pn == null and ResourceLoader.exists(SON_PN):
+		_son_pn = load(SON_PN)
+		if _son_pn is AudioStreamWAV:
+			var w: AudioStreamWAV = (_son_pn as AudioStreamWAV).duplicate()
+			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			w.loop_begin = 0
+			w.loop_end = maxi(int(w.get_length() * w.mix_rate) - 1, 0)
+			_son_pn = w
+	return _son_pn
+
+
+## Un passage à niveau est-il demandé à l'instant t : une rame de sa ligne l'occupe, ou l'occupera dans PN_ANNONCE_S s
+## (son horaire est connu d'avance) ?
+func _pn_demande(pn: Dictionary, t: float) -> bool:
+	var l: Dictionary = pn["l"]
+	var cycle: float = l["C"]
+	for r in rames:
+		if r["ligne"] != l:
+			continue
+		var u: float = fposmod(t + float(r["phase"]) - float(l["retard"]), cycle)
+		for iv in pn["occupe"]:
+			for w in [u, u + cycle, u - cycle]:
+				if float(w) >= float(iv[0]) - PN_ANNONCE_S and float(w) <= float(iv[1]):
+					return true
+	return false
+
+
+## Les passages à niveau à l'instant t (dt : temps écoulé depuis l'appel précédent) : demande, barrières, feux,
+## sonnerie ; les nœuds sont mis à jour près de la caméra seulement.
+func maj_passages(t: float, dt: float, vue: Vector3) -> void:
+	for pn in passages:
+		var dem: bool = _pn_demande(pn, t)
+		pn["demande"] = dem
+		pn["t_dem"] = float(pn["t_dem"]) + dt if dem else 0.0
+		var cible: float = 1.0 if dem and float(pn["t_dem"]) >= PN_RETARD_BARRIERE else 0.0
+		pn["barre"] = move_toward(float(pn["barre"]), cible, dt / PN_COURSE)
+		pn["feux_on"] = dem or float(pn["barre"]) > 0.0
+		pn["sonne"] = dem and float(pn["barre"]) < 1.0
+		var pres: bool = (pn["p"] as Vector3).distance_squared_to(vue) < PN_PORTEE_VUE * PN_PORTEE_VUE
+		var son: AudioStreamPlayer3D = pn["son"]
+		if bool(pn["sonne"]) and pres:
+			if not son.playing and son.stream != null:
+				son.play()
+		elif son.playing:
+			son.stop()
+		if not pres:
+			continue
+		var angle: float = PI * 0.5 * 0.97 * (1.0 - float(pn["barre"]))
+		for b in pn["bras"]:
+			(b[0] as Node3D).basis = (b[1] as Basis) * Basis(Vector3(0, 0, 1), angle)
+		var allume: bool = bool(pn["feux_on"]) and fposmod(t, 1.0) < 0.55
+		if allume != bool(pn["allume"]):
+			pn["allume"] = allume
+			for f in pn["feux"]:
+				(f as MeshInstance3D).material_override = _mats["feu_allume" if allume else "feu_eteint"]
 
 
 # --- rames -----------------------------------------------------------------------------------------------------------
@@ -1146,6 +2026,8 @@ func _process_corps(delta: float) -> void:
 			pret = true
 	elif not _cellules.is_empty():
 		_avancer_details(delta)
+	if pret:
+		_chercher_passages_si_pret()
 	if rames.is_empty():
 		return
 	var t: float = instant()
@@ -1195,6 +2077,7 @@ func _process_corps(delta: float) -> void:
 			if bord == 2:
 				masque &= ~CollisionsJeu.COUCHE_DECOR
 			sk.set("collision_mask", masque)
+	maj_passages(t, dt_reel, vue)
 	for r in rames:
 		var l: Dictionary = r["ligne"]
 		var e: Dictionary = etat(l, t + float(r["phase"]) - float(l["retard"]))
@@ -1259,7 +2142,8 @@ func departs() -> Array:
 		for k in range(stops.size()):
 			var st: Dictionary = stops[k]
 			var x: Transform3D = _repere(l, float(st["s"]), false)
-			var p: Vector3 = to_global(x * Vector3(float(st.get("cote", 1.0)) * (demi_l + JEU_QUAI + LARGEUR_QUAI * 0.5),
+			var larg_q: float = float(st.get("largeur", LARGEUR_QUAI))
+			var p: Vector3 = to_global(x * Vector3(float(st.get("cote", 1.0)) * (demi_l + JEU_QUAI + larg_q * 0.5),
 				float(l["plancher"]) + 0.05, 0.0))
 			# (quai sous le sol affiché — bout de ligne en tunnel ou hors du relief relevé : on y arriverait dans la montagne ;
 			# pas de point de départ là. banc_depart --trains du 13/12/2026 : deux bouts de ligne, 4 et 40 m sous le relief)
@@ -1274,9 +2158,9 @@ func departs() -> Array:
 				nom = "bout de ligne" if k == 0 or k == stops.size() - 1 else "arrêt"
 			var bouts: Array = []
 			for sens in [-1.0, 1.0]:
-				var x_mi: float = float(st.get("cote", 1.0)) * (demi_l + JEU_QUAI + LARGEUR_QUAI * 0.5)
+				var x_mi: float = float(st.get("cote", 1.0)) * (demi_l + JEU_QUAI + larg_q * 0.5)
 				var s_pied: float = float(st["s"]) + sens * (float(l["demi_rame"]) + 3.0 + L_RAMPE)
-				var sb: float = clampf(s_pied + sens * (_acces_quai(l, s_pied, sens, false, x_mi) + 1.5), 1.0, float(l["L"]) - 1.0)
+				var sb: float = clampf(s_pied + sens * (_acces_quai(l, s_pied, sens, false, x_mi, larg_q * 0.5) + 1.5), 1.0, float(l["L"]) - 1.0)
 				bouts.append(to_global(_repere(l, sb, false) * Vector3(x_mi, 0.0, 0.0)))
 			bouts.append(to_global(x.origin))
 			_departs.append([p, atan2(-avant.x, -avant.z), "%s — %s" % [nom, String(l["nom"])], bouts])

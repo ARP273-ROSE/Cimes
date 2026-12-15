@@ -126,9 +126,15 @@ func construire(r: ReliefBuilder) -> void:
 	_n_barrages = nba
 	_t_routes = Time.get_ticks_msec() - t_debut
 	_routes_boite = [null]
+	routes_lues = a_tracer
+	routes_pretes = true
 	_routes_tache = WorkerThreadPool.add_task(_calculer_routes.bind(a_tracer, _routes_boite))
 
 
+## Routes dessinées, telles que _route_preparer les rend ([points, profil en long, gardés, largeur]) : les passages à
+## niveau des trains (Cimes) se posent à leurs croisements avec la voie. `routes_pretes` : toutes lues.
+var routes_lues: Array = []
+var routes_pretes: bool = false
 var _routes_tache: int = -1
 var _routes_boite: Array = [null]
 var _routes_a_poser: Array = []                # [[carré, tableaux], …]
