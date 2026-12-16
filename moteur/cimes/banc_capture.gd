@@ -189,7 +189,9 @@ func _tick() -> void:
 		c.global_position = v.global_position + b.x * _recul * 0.75 - b.z * _recul * 0.65 + Vector3(0.0, _recul * 0.30, 0.0)
 		c.look_at(v.global_position + Vector3(0.0, 1.8, 0.0) + b.z * 6.0)
 		var vx: Transform3D = v.global_transform
-		c.make_current()
+		if _vue_rame_mode != "":
+			_cam_forcee = c
+			trains.set("vue_banc", c)
 		if _vue_rame_mode == "nez":
 			var l_r: Dictionary = trains.rames[_rame]["ligne"]
 			var z_nez: float = float(l_r["cotes"]["milieu"]) - float(l_r["desc"]["longueur_caisse"])

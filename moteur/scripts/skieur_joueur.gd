@@ -69,6 +69,7 @@ var assis: bool = false
 ## À bord d'une remontée (siège ou cabine) : posé chaque image par
 ## RemonteesDomaine, il ne marche ni ne glisse (retour d'utilisateur, 22/10/2026)
 var embarque: bool = false
+var _rame_exclue: Variant = null          # (caméra : caisses du train où l'on est, exclues du bras)
 ## Grande cabine où l'on marche (posé par RemonteesDomaine) ; pas voulu à bord (monde, m/s relatif), lu par lui.
 var marche_a_bord: bool = false
 var pas_a_bord: Vector3 = Vector3.ZERO
@@ -2283,6 +2284,19 @@ func _camera() -> void:
 	if not is_instance_valid(support):
 		support = null
 	var sup_cam: Node3D = support as Node3D
+	# à bord d'un train, la caméra en orbite sort de la voiture et tourne autour de la rame : les caisses de SA rame
+	# sont exclues du bras (retour d'essai du 16/12/2026 : « la caméra reste coincée dans la voiture ») ; les autres
+	# véhicules, le décor et le relief (tunnels) l'arrêtent toujours. Vue intérieure : la 1re personne.
+	var rame_cam: Variant = sup_cam.get_meta("corps_rame") if sup_cam != null and sup_cam.has_meta("corps_rame") else null
+	if rame_cam != _rame_exclue:
+		bras.clear_excluded_objects()
+		bras.add_excluded_object(get_rid())
+		if rame_cam != null:
+			for rid in rame_cam:
+				bras.add_excluded_object(rid)
+		_rame_exclue = rame_cam
+	if rame_cam != null:
+		bras.collision_mask &= ~CollisionsJeu.COUCHE_CAMERA_BORD
 	var decal_voulu: Vector3 = Vector3.ZERO
 	if sup_cam != null and not embarque and not premiere_personne:
 		var x_loc: float = sup_cam.to_local(global_position).x

@@ -160,7 +160,20 @@ func _tick() -> void:
 			_verif("le piéton tient sur le plancher", sk2.support == _voiture and absf(loc.y - float(_rame["ligne"]["plancher"])) < 0.3,
 				"support=%s, à %s dans la voiture, couche du corps %d, %d formes" % [sk2.support, loc.snappedf(0.01),
 					(_rame["voitures"][0]["corps"] as StaticBody3D).collision_layer, (_rame["voitures"][0]["corps"] as Node).get_child_count()])
-		# la ligne d'information du haut de l'écran, telle que le joueur la lit
+		# caméra en orbite (3e personne) : elle sort de la voiture, les caisses de sa rame ne l'arrêtent pas
+		# (retour d'essai du 16/12/2026)
+		if _attente == 150:
+			sk2.set("premiere_personne", false)
+			sk2.set("cam_dist", 9.0)
+			sk2.set("cam_pitch", -0.25)
+		if _attente == 420:
+			var cam: Camera3D = sk2.get("camera")
+			var lc: Vector3 = _voiture.to_local(cam.global_position)
+			var dehors: bool = absf(lc.x) > float(_rame["ligne"]["desc"]["largeur"]) * 0.5 + 0.05 or lc.y > float(_rame["ligne"]["desc"]["hauteur"]) + 0.05 \
+				or absf(lc.z) > float(_rame["ligne"]["desc"]["longueur_caisse"]) * 0.7
+			var bras: SpringArm3D = sk2.get("bras")
+			_verif("caméra en orbite hors de la voiture", dehors,
+				"caméra à %s dans la voiture, bras %.1f m sur 9" % [lc.snappedf(0.01), bras.get_hit_length()])
 		var lu: Array = _lire_info()
 		if not lu.is_empty():
 			if _alt_lue_0 == -99999 and _attente > 60:

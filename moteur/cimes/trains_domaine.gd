@@ -2201,6 +2201,10 @@ func _poser_rames(l: Dictionary) -> void:
 			var v: Dictionary = _voiture(l, c)
 			add_child(v["noeud"])
 			voitures.append(v)
+		# (caméra du skieur : les caisses de la rame où il est ne l'arrêtent pas — SkieurJoueur._camera)
+		var rids: Array = [(voitures[0]["corps"] as StaticBody3D).get_rid(), (voitures[1]["corps"] as StaticBody3D).get_rid()]
+		for v2 in voitures:
+			(v2["noeud"] as Node3D).set_meta("corps_rame", rids)
 		rames.append({"ligne": l, "phase": k * float(l["C"]) / int(l["n_rames"]), "voitures": voitures, "etat": {}})
 
 
@@ -2418,6 +2422,8 @@ var _ecrans_rame: Dictionary = {}
 var _t_ecrans: float = 0.0
 ## Annonce en cours dans la rame (sons_trains.gd, à l'approche d'un arrêt) : elle défile sur le dernier rang des écrans.
 var annonce: String = ""
+## (captures : la caméra du banc, qui ne reste la caméra courante qu'au moment du dessin — null : celle de la vue)
+var vue_banc: Node3D = null
 
 
 ## Écran d'information voyageurs (retour d'essai du 16/12/2026, « à la suisse ») : direction et heure, arrêt où l'on
@@ -2429,6 +2435,8 @@ func _maj_ecrans(delta: float, vue: Vector3) -> void:
 	if _t_ecrans > 0.0:
 		return
 	_t_ecrans = 0.5
+	if vue_banc != null and is_instance_valid(vue_banc):
+		vue = vue_banc.global_position
 	var proche: Dictionary = {}
 	var d_min: float = PORTEE_ECRANS * PORTEE_ECRANS
 	for r in rames:
