@@ -314,6 +314,8 @@ func _initialize() -> void:
 				v2.livree = a3.trim_prefix("--livree=")
 			elif a3.begins_with("--lieu="):
 				v2.lieu = a3.trim_prefix("--lieu=")
+			elif a3.begins_with("--modele-cabine="):
+				v2.modele_cabine = a3.trim_prefix("--modele-cabine=")
 		v2.cabine = true
 		v2.teinte = teinte
 		v2.sans_tige = modele == "cabine_pulse"

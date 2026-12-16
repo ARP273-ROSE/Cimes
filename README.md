@@ -43,4 +43,6 @@ Wikimedia Commons, CC BY-SA 4.0 (découpés, filtrés, normalisés ; mêmes cond
 Modèle 3D de dameuse : auteur cgjoe (2020), commande privée, utilisé avec autorisation.
 Modèle 3D de cabine de télécabine (8 et 10 places) : HOSP Creative Design, licence achetée (modèle modifié, logo retiré ; fichier hors dépôt, utilisé s'il est présent).
 Modèle 3D de siège de télésiège 4 places : licence achetée (modèle modifié ; auteur non indiqué dans le fichier ; hors dépôt, utilisé s'il est présent).
+Maquettes 3D à imprimer de la cabine du téléphérique de l'Aiguille du Midi, de la télécabine « œuf » et du siège « goutte d'eau » : Idest Design, fichiers achetés (remis à l'échelle réelle, assemblés, siège adapté en 2 places ; hors dépôt, utilisés s'ils sont présents).
+Modèles 3D de la cabine Omega V, du pylône de 3S (découpé en tête, module de treillis et ancrage) et des skis et chaussures : licences achetées (modèles modifiés, textures de marque non reprises ; auteurs non indiqués ; hors dépôt, utilisés s'ils sont présents).
 Enregistrements sonores de la ligne du Gornergrat (roulement de la crémaillère à trois vitesses, arrêt ; `modeles_prives/sons/`) : commande privée, utilisés avec autorisation (hors dépôt, utilisés s'ils sont présents ; sinon sons synthétisés).
