@@ -37,7 +37,7 @@ python -m pytest tests
 ## Licence et données
 
 Code sous licence MIT. Données des stations : © les contributeurs d'OpenStreetMap (ODbL 1.0) ;
-IGN — RGE ALTI (Licence Ouverte Etalab 2.0). Police Source Sans 3 (SIL OFL 1.1).
+IGN — RGE ALTI (Licence Ouverte Etalab 2.0). Polices Source Sans 3, Liberation Sans et Nunito (SIL OFL 1.1).
 Sifflements de marmotte (`moteur/sounds/marmotte_sifflement_*.wav`) : extraits de « Alpine marmot call », TanguyLoïs,
 Wikimedia Commons, CC BY-SA 4.0 (découpés, filtrés, normalisés ; mêmes conditions).
 Modèle 3D de dameuse : auteur cgjoe (2020), commande privée, utilisé avec autorisation.
