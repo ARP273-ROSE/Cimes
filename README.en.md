@@ -44,5 +44,5 @@ Modèle 3D de dameuse : auteur cgjoe (2020), commande privée, utilisé avec aut
 3D model of the gondola cabin (8 and 10 seats): HOSP Creative Design, purchased licence (modified model, logo removed; file not in the repository, used when present).
 3D model of the 4-seat chairlift chair: purchased licence (modified model; author not stated in the file; not in the repository, used when present).
 Printable 3D kits of the Aiguille du Midi cable car cabin, the "egg" gondola and the "water drop" chair: Idest Design, purchased files (rescaled to real size, assembled, chair adapted to 2 seats; not in the repository, used when present).
-3D models of the Omega V cabin, the 3S tower (cut into head, lattice module and anchor) and the skis and boots: purchased licences (modified models, brand textures not used; authors not stated; not in the repository, used when present).
+3D models of the Omega V cabin, the 3S cabin and tower (cut into head, lattice module and anchor) and the skis and boots: purchased licences (modified models, brand textures not used; authors not stated; not in the repository, used when present).
 Sound recordings of the Gornergrat line (rack-railway rolling at three speeds, stop; `modeles_prives/sons/`): private commission, used with permission (outside the repository, used when present; synthesised sounds otherwise).
