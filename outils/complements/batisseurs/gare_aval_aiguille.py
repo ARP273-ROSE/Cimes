@@ -4,15 +4,20 @@ Silhouette d'après une photographie de la façade avant (prise de face, hors d�
 copié) : haut corps à pignon, toit à deux pans de faible pente débordant vers la ligne, sous-face en bois ; deux
 montants de maçonnerie sombre de part et d'autre d'une grande baie ouverte sur toute la hauteur ; dans la baie, une
 charpente d'acier gris (portiques, croix de contreventement) porte les sabots et les câbles, les cabines sortent par
-le bas de la baie ; de chaque côté, une aile basse à l'enduit crème sous un toit de faible pente ; devant, deux
-portiques d'acier inclinés vers la ligne. Inscriptions en texte simple seulement (nom de la ligne, altitudes de départ et
+le bas de la baie ; de chaque côté, une aile basse à l'enduit crème sous un toit à un seul pan (haut contre le corps,
+bas vers l'extérieur) ; dans la baie, au-dessus du passage de chaque quai, une salle haute crème en encorbellement ;
+devant, deux portiques d'acier inclinés vers la ligne, garde-corps verts au bord du quai. Inscriptions en texte simple seulement (nom de la ligne, altitudes de départ et
 d'arrivée), sans logo ni nom d'exploitant.
 Mesuré : bout aval de la ligne et son axe (relevé de la carte), niveau du quai du jeu (1 031,29 m, sol affiché presque
 plat autour : 1 030,8 à 1 031,3 m sur 50 m).
 ESTIMÉS (aucun plan ; proportions lues sur la photographie, puis élargies : les deux voies du jeu sont à 8 m l'une de
 l'autre, ESTIMÉ lui aussi, la baie doit laisser passer les deux cabines) : toutes les cotes — largeur de la baie (18 m),
 montants (1,8 m), égout (17 m) et faîte (19,8 m), profondeur du corps (27 m), ailes (11,5 × 14 m, 4,6 m à l'égout),
-place et sections de la charpente et des portiques, portes latérales au fond de la halle.
+place et sections de la charpente et des portiques, portes latérales au fond de la halle ; ajoutés le 16/12/2026 : pan
+des ailes (15°, 3,2 m de montée), façade vitrée des ailes vers la ligne (mur-rideau de 3,6 m), salles hautes (2 × 11 m,
+plancher à 4,2 m) couvrant le passage du quai et prolongées d'un auvent, coursive et escalier contre le mur du fond
+(marches de 0,3 m), parvis dallé de plain-pied devant les ailes. Le quai, les voies, les cabines et la ligne de service
+ne bougent pas : tout est hors du gabarit des cabines (|x| > 7 m dans la baie).
 Le moteur ne pose plus que le quai (réglage « gare_batie » : « aval ») ; la halle est vide au gabarit des cabines et
 des câbles (rien de plein entre les montants, charpente sans collision).
 
@@ -32,7 +37,8 @@ MONTANT = 1.8
 FOND = 27.0                      # mur du fond, depuis le nez
 EGOUT, FAITE = 17.0, 19.8
 DEBORD = 2.6                     # débord du toit vers la ligne
-AILE = dict(l=11.5, z0=2.0, z1=16.0, h=4.6)
+AILE = dict(l=11.5, z0=2.0, z1=16.0, h=4.6, monte=3.2, gradins=6)   # toit à un pan de 15° (photo), mur en 6 gradins
+MEZZ = dict(l=2.0, y=4.2, h=4.0, z0=1.0, z1=12.0)   # salle haute au-dessus du passage du quai, de chaque côté
 PORTE = (18.0, 22.0)             # portes latérales de la halle, derrière les ailes
 MAT = {
     "pierre_sombre": {"c": [0.27, 0.22, 0.20], "rug": 0.95},
@@ -75,26 +81,81 @@ def gare() -> dict:
         p.boite([x, -1.0, (1.6 + PORTE[0]) / 2], [0.6, EGOUT + 1.0, PORTE[0] - 1.6], "pierre_sombre")
         p.boite([x, -1.0, (PORTE[1] + FOND) / 2], [0.6, EGOUT + 1.0, FOND - PORTE[1]], "pierre_sombre")
         p.boite([x, 2.6, (PORTE[0] + PORTE[1]) / 2], [0.6, EGOUT - 2.6, PORTE[1] - PORTE[0]], "pierre_sombre")
-        # aile basse à l'enduit crème, toit de faible pente, bandeau de fenêtres vers la ligne
-        xa = s * (W + 0.6 + AILE["l"] / 2)
+        # aile basse à l'enduit crème sous un toit à un seul pan, haut contre le corps, bas vers l'extérieur (photo) ;
+        # mur du pignon en gradins sous le pan, rives de bois en biais devant et derrière
+        x0a, l = s * (W + 0.6), AILE["l"]
+        xa = s * (W + 0.6 + l / 2)
         za, la = (AILE["z0"] + AILE["z1"]) / 2, AILE["z1"] - AILE["z0"]
-        p.boite([xa, -1.0, za], [AILE["l"], AILE["h"] + 1.0, la], "enduit_creme")
-        p.toit([xa, AILE["h"], za], [AILE["l"] + 1.0, 1.3, la + 1.2], [(AILE["l"] + 1.0) / 2, 0.0], "tole_toit")
-        p.fenetres([xa, 1.4, AILE["z0"]], -90.0, 4, 2.4, 1.3, 1.5, "vitre")
-    # mur du fond et son pignon (trois assises en retrait sous le toit)
+        p.boite([xa, -1.0, za], [l, AILE["h"] + 1.0, la], "enduit_creme")
+        n = AILE["gradins"]
+        for k in range(n):
+            # (largeur telle que le haut du gradin reste 5 cm sous le pan, qui fait 12,5 m)
+            lk = 12.5 * (AILE["monte"] - 0.25 - (k + 1) * AILE["monte"] / n) / AILE["monte"]
+            if lk < 0.5:
+                break
+            p.boite([x0a + s * lk / 2, AILE["h"] + k * AILE["monte"] / n, za], [lk, AILE["monte"] / n, la], "enduit_creme")
+        # pan du toit : nappe de 2 × NZ points au pas de 2,5 m (pièce « relief », dessinée seule, sans collision)
+        nz = int(round((la + 1.6) / 2.5)) + 1
+        bas, haut = AILE["h"] - 0.2, AILE["h"] + AILE["monte"] - 0.2
+        lt_a = 2.5 * 5                                  # 12,5 m : débord de 1 m vers l'extérieur
+        h = []
+        for j in range(nz):
+            for i in range(6):
+                u = i / 5 if s > 0 else 1 - i / 5        # 0 contre le corps, 1 au bord extérieur
+                h.append(round(haut - (haut - bas) * u, 2))
+        p.append(dict(f="relief", c=[round(x0a + s * lt_a / 2, 2), 0.0, round(za, 2)], pas=2.5, n=[6, nz], h=h,
+                      m="tole_toit", solide=False))
+        for zr in (za - 2.5 * (nz - 1) / 2, za + 2.5 * (nz - 1) / 2):
+            barre([x0a, haut + 0.05, zr], [x0a + s * lt_a, bas + 0.05, zr], 0.22, "bois_toit")
+        # façade vitrée du hall, vers la ligne : mur-rideau sur toute la hauteur de l'aile, meneaux d'acier
+        p.fenetres([xa, 0.3, AILE["z0"]], -90.0, 5, 2.2, 2.0, 3.6, "verre", cadre="acier_sombre", saillie=0.12)
+        # salle haute en encorbellement dans la baie, au-dessus du passage, vitrée vers le quai (photo : volume
+        # crème à affiches au-dessus du quai de droite, même chose à gauche) ; elle couvre le passage du quai
+        xs = s * (W - MEZZ["l"] / 2)
+        zs, ls = (MEZZ["z0"] + MEZZ["z1"]) / 2, MEZZ["z1"] - MEZZ["z0"]
+        p.boite([xs, MEZZ["y"], zs], [MEZZ["l"], MEZZ["h"], ls], "enduit_creme")
+        p.fenetres([s * (W - MEZZ["l"]), MEZZ["y"] + 1.4, zs], 180.0 if s > 0 else 0.0, 4, 3.0, 2.2, 1.6, "verre",
+                   cadre="acier_sombre", saillie=0.1)
+        # panneau d'affichage uni (sans image ni texte) sur la face de la salle tournée vers la ligne
+        p.boite([xs, MEZZ["y"] + 1.2, MEZZ["z0"] - 0.08], [MEZZ["l"] - 0.6, 2.6, 0.08], "verre_bleu", solide=False)
+        # coursive le long du mur, du palier de l'escalier à la salle haute, au-dessus des portes latérales
+        zc0, zc1 = MEZZ["z1"], FOND - 2.4
+        p.boite([s * (W - 0.7), MEZZ["y"] - 0.3, (zc0 + zc1) / 2], [1.4, 0.3, zc1 - zc0], "platelage")
+        p.garde_droit((s * (W - 1.4), zc0), (s * (W - 1.4), zc1), MEZZ["y"], "treillis_vert")
+        # escalier contre le mur du fond, du centre de la halle à la coursive (marches de 0,3 m, ESTIMÉES)
+        nm = int(round(MEZZ["y"] / 0.3))
+        foulee = (W - 1.4 - 1.0) / nm
+        for k in range(nm):
+            xk = s * (1.0 + foulee * (k + 0.5))
+            p.boite([xk, 0.0, FOND - 1.5], [foulee + 0.02, 0.3 * (k + 1), 1.6], "beton")
+        p.boite([s * (W - 0.7), 0.0, FOND - 1.5], [1.4, MEZZ["y"], 1.6], "beton")
+        barre([s * 1.0, 1.05, FOND - 2.3], [s * (W - 1.4), MEZZ["y"] + 1.05, FOND - 2.3], 0.03, "treillis_vert")
+        for k in range(0, nm + 1, 3):
+            xk = s * (1.0 + foulee * k)
+            barre([xk, 0.3 * k, FOND - 2.3], [xk, 0.3 * k + 1.05, FOND - 2.3], 0.025, "treillis_vert")
+        # garde-corps vert au bord du quai, devant le passage (photo)
+        p.garde_droit((s * 7.2, 0.4), (s * 7.2, 6.0), 0.0, "treillis_vert")
+        # parvis de plain-pied devant l'aile et le portique : dalle au niveau du quai, rebord de béton
+        xp0, xp1 = s * 7.4, s * (W + 0.6 + l + 0.5)
+        p.boite([(xp0 + xp1) / 2, -0.6, -3.5], [abs(xp1 - xp0), 0.6, 11.0], "dalles")
+        p.garde_droit((xp0, -9.0), (xp1, -9.0), 0.0, "treillis_vert")
+        # auvent du quai couvert : prolonge la salle haute au-dessus du passage, jusqu'au portique
+        p.boite([s * (W - 0.4), MEZZ["y"] + MEZZ["h"] - 0.25, (MEZZ["z0"] - 3.5) / 2], [2.6, 0.25, MEZZ["z0"] + 3.5],
+                "tole_toit", solide=False)
+    # mur du fond et son pignon triangulaire (pièce « toit » de 0,6 m d'épaisseur, faîte au milieu)
     p.boite([0, -1.0, FOND + 0.3], [2 * W + 1.2, EGOUT + 1.0, 0.6], "pierre_sombre")
-    for k in range(3):
-        h = (FAITE - EGOUT) / 3
-        p.boite([0, EGOUT + k * h, FOND + 0.3], [(2 * W + 1.2) * (1 - (k + 0.5) / 3), h, 0.6], "pierre_sombre")
+    p.toit([0, EGOUT, FOND + 0.3], [2 * W + 1.2, FAITE - EGOUT - 0.05, 0.6], [W + 0.6, 0.0], "pierre_sombre")
     # toit à deux pans, faîte dans l'axe de la ligne, débordant vers la ligne ; sous-face en bois
     lt, zt = FOND + 0.8 + DEBORD, (FOND + 0.8 - DEBORD) / 2
     wt = 2 * (W + MONTANT) + 1.6
     p.boite([0, EGOUT - 0.18, zt], [wt, 0.18, lt], "bois_toit", solide=False)
     p.toit([0, EGOUT, zt], [wt, FAITE - EGOUT, lt], [wt / 2, 0.0], "tole_toit")
-    for k in range(4):
-        # (le moteur ferme le pignon dans la matière du toit : habillage de bois devant, en quatre assises)
-        h = (FAITE - EGOUT) / 4
-        p.boite([0, EGOUT + k * h, zt - lt / 2 - 0.06], [wt * (1 - (k + 0.5) / 4), h, 0.1], "bois_toit", solide=False)
+    # (le moteur ferme le pignon dans la matière du toit : habillage de bois devant, triangle de 0,12 m, et planche de
+    # rive en biais sur chaque rampant)
+    p.toit([0, EGOUT - 0.18, zt - lt / 2 - 0.07], [wt + 0.1, FAITE - EGOUT + 0.2, 0.12], [wt / 2 + 0.05, 0.0], "bois_toit",
+           solide=False)
+    for s in (-1, 1):
+        barre([s * (wt / 2 + 0.05), EGOUT - 0.1, zt - lt / 2 - 0.1], [0.0, FAITE + 0.02, zt - lt / 2 - 0.1], 0.2, "bois_toit")
     # charpente d'acier dans la baie (sans collision : rien de plein au gabarit des cabines)
     for z in (0.4, 4.4):
         # palée centrale entre les deux voies, palées de rive le long des murs
@@ -154,7 +215,8 @@ def gare() -> dict:
 SOURCE = (" Gare de départ du téléphérique de l'Aiguille du Midi (Chamonix) : silhouette d'après une photographie de la"
           " façade (référence hors dépôt) — pignon, toit débordant à sous-face de bois, deux montants de maçonnerie sombre,"
           " baie ouverte, charpente d'acier, ailes basses, deux portiques inclinés ; inscriptions en texte simple"
-          " (nom, altitudes), sans logo ; toutes"
+          " (nom, altitudes), sans logo ; ailes à toit d'un seul pan et façade vitrée, salles hautes au-dessus du passage"
+          " des quais, auvent, coursive et escalier au fond de la halle, parvis ; toutes"
           " les cotes ESTIMÉES (baie élargie à l'écart des voies du jeu, 8 m, lui-même estimé).")
 
 
