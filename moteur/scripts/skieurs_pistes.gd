@@ -57,6 +57,7 @@ var _dossards: Array = []                 # Node3D par coureur dessiné : plastr
 static func coureurs_par_parcours() -> int:
 	return 12 if (PerfManager.allege or OS.has_feature("web")) else 30
 const MM_SKIS: int = 4
+const MEMBRES: Array = ["skis", "cuisses", "tibias"]     # clés des poses, dans l'ordre de MM_SKIS, MM_CUISSES, MM_TIBIAS
 const MM_CUISSES: int = 5
 const MM_TIBIAS: int = 6
 const MM_POSES: int = 7                   # skis posés à côté des skieurs tombés, skis portés à la main
@@ -1441,26 +1442,40 @@ func _dessiner(ag2: Dictionary, p2: Vector2, cap: float, roll: float, n_c: Array
 	var cle: int = (0 if bool(ag2["casque"]) else 1) + (2 if bool(ag2["fille"]) else 0)
 	if n_c[cle] >= (_mmi[cle] as MultiMeshInstance3D).multimesh.instance_count or 2 * n_c[4] + 2 > (_mmi[MM_SKIS] as MultiMeshInstance3D).multimesh.instance_count:
 		return {}
-	_ecrire(_tampons[cle], n_c[cle], tc.basis, tc.origin)
+	# (tampons pris une fois dans des variables typées : mêmes tableaux, sans repasser par le tableau des tampons à
+	# chaque écriture)
+	var tp_c: PackedFloat32Array = _tampons[cle]
+	var nc: int = n_c[cle]
+	_ecrire(tp_c, nc, tc.basis, tc.origin)
+	var ko: int = nc * 16 + 12
 	# (couleurs propres au skieur, pas à sa place dans le tampon : il gardait sinon les habits d'un autre quand l'ordre changeait)
 	if ag2.has("id"):
 		var gr: int = hash(int(ag2["id"]) * 7919 + 13)
-		_tampons[cle][n_c[cle] * 16 + 12] = float(gr & 0xFF) / 255.0
-		_tampons[cle][n_c[cle] * 16 + 13] = float((gr >> 8) & 0xFF) / 255.0
-		_tampons[cle][n_c[cle] * 16 + 14] = float((gr >> 16) & 0xFF) / 255.0
-	_tampons[cle][n_c[cle] * 16 + 15] = float(CODE.get(typ, 1.0))
+		tp_c[ko] = float(gr & 0xFF) / 255.0
+		tp_c[ko + 1] = float((gr >> 8) & 0xFF) / 255.0
+		tp_c[ko + 2] = float((gr >> 16) & 0xFF) / 255.0
+	tp_c[ko + 3] = float(CODE.get(typ, 1.0))
 	# (jambes à la couleur du corps : le pantalon vient de la graine de la place)
-	var ko: int = n_c[cle] * 16 + 12
+	var c0: float = tp_c[ko]
+	var c1: float = tp_c[ko + 1]
+	var c2: float = tp_c[ko + 2]
+	var c3: float = tp_c[ko + 3]
+	var n4: int = n_c[4]
 	for k5 in range(3):
+		var tp_k: PackedFloat32Array = _tampons[MM_SKIS + k5]
+		var membres: Array = r[MEMBRES[k5]]
 		for i5 in range(2):
-			var j5: int = n_c[4] * 2 + i5
-			var t5: Transform3D = tvc * (r[["skis", "cuisses", "tibias"][k5]][i5] as Transform3D)
+			var j5: int = n4 * 2 + i5
+			var t5: Transform3D = tvc * (membres[i5] as Transform3D)
 			if tombe and k5 == 0:
 				t5 = Transform3D(Basis(), Vector3(0, -1000, 0))        # (skis aux pieds : non, posés à côté)
-			_ecrire(_tampons[MM_SKIS + k5], j5, t5.basis, t5.origin)
+			_ecrire(tp_k, j5, t5.basis, t5.origin)
 			if k5 > 0:
-				for c5 in range(4):
-					_tampons[MM_SKIS + k5][j5 * 16 + 12 + c5] = _tampons[cle][ko + c5]
+				var kj: int = j5 * 16 + 12
+				tp_k[kj] = c0
+				tp_k[kj + 1] = c1
+				tp_k[kj + 2] = c2
+				tp_k[kj + 3] = c3
 	if tombe and n_c[5] < TOMBES_MAX:
 		for i6 in range(2):
 			var t6: Transform3D = Transform3D(bv * Basis(Vector3.UP, 0.4 + 1.1 * i6), pos + bv * Vector3(0.9 + 0.5 * i6, 0.02, 1.2 - 2.6 * i6))
@@ -1488,25 +1503,41 @@ func _dessiner_pied(ag: Dictionary, pos: Vector3, cap: float, phase: float, allu
 	else:
 		r = SkieurMesh.poser_marche(_pose, phase, allure)
 	var tc: Transform3D = tv * (r["corps"] as Transform3D)
-	_ecrire(_tampons[cle], n_c[cle], tc.basis, tc.origin)
+	var tp_c: PackedFloat32Array = _tampons[cle]
+	_ecrire(tp_c, n_c[cle], tc.basis, tc.origin)
 	var gr: int = hash(int(ag["id"]) * 7919 + 13)
-	var coul: Array = [float(gr & 0xFF) / 255.0, float((gr >> 8) & 0xFF) / 255.0, float((gr >> 16) & 0xFF) / 255.0, float(CODE.get(String(ag["type"]), 1.0))]
-	for c in range(4):
-		_tampons[cle][n_c[cle] * 16 + 12 + c] = coul[c]
+	var c0: float = float(gr & 0xFF) / 255.0
+	var c1: float = float((gr >> 8) & 0xFF) / 255.0
+	var c2: float = float((gr >> 16) & 0xFF) / 255.0
+	var c3: float = float(CODE.get(String(ag["type"]), 1.0))
+	var ko: int = n_c[cle] * 16 + 12
+	tp_c[ko] = c0
+	tp_c[ko + 1] = c1
+	tp_c[ko + 2] = c2
+	tp_c[ko + 3] = c3
+	var tp_skis: PackedFloat32Array = _tampons[MM_SKIS]
+	var tp_bottes: PackedFloat32Array = _tampons[MM_BOTTES]
+	var tp_poses: PackedFloat32Array = _tampons[MM_POSES]
+	var cap_bottes: bool = 2 * n_c[6] + 2 <= (_mmi[MM_BOTTES] as MultiMeshInstance3D).multimesh.instance_count
+	var cap_poses: bool = 2 * n_c[5] + 2 <= (_mmi[MM_POSES] as MultiMeshInstance3D).multimesh.instance_count
 	for i in range(2):
 		var j: int = n_c[4] * 2 + i
-		_ecrire(_tampons[MM_SKIS], j, Basis(), Vector3(0, -1000, 0))
-		for k in [MM_CUISSES, MM_TIBIAS]:
-			var t: Transform3D = tv * (r["cuisses" if k == MM_CUISSES else "tibias"][i] as Transform3D)
-			_ecrire(_tampons[k], j, t.basis, t.origin)
-			for c in range(4):
-				_tampons[k][j * 16 + 12 + c] = coul[c]
-		if 2 * n_c[6] + 2 <= (_mmi[MM_BOTTES] as MultiMeshInstance3D).multimesh.instance_count:
+		_ecrire(tp_skis, j, Basis(), Vector3(0, -1000, 0))
+		for k in range(MM_CUISSES, MM_TIBIAS + 1):
+			var tp_k: PackedFloat32Array = _tampons[k]
+			var t: Transform3D = tv * (r[MEMBRES[k - MM_SKIS]][i] as Transform3D)
+			_ecrire(tp_k, j, t.basis, t.origin)
+			var kj: int = j * 16 + 12
+			tp_k[kj] = c0
+			tp_k[kj + 1] = c1
+			tp_k[kj + 2] = c2
+			tp_k[kj + 3] = c3
+		if cap_bottes:
 			var tb: Transform3D = tv * (r["bottes"][i] as Transform3D)
-			_ecrire(_tampons[MM_BOTTES], n_c[6] * 2 + i, tb.basis, tb.origin)
-		if 2 * n_c[5] + 2 <= (_mmi[MM_POSES] as MultiMeshInstance3D).multimesh.instance_count:
+			_ecrire(tp_bottes, n_c[6] * 2 + i, tb.basis, tb.origin)
+		if cap_poses:
 			var ts: Transform3D = tv * (r["skis"][i] as Transform3D)
-			_ecrire(_tampons[MM_POSES], n_c[5] * 2 + i, ts.basis, ts.origin)
+			_ecrire(tp_poses, n_c[5] * 2 + i, ts.basis, ts.origin)
 	n_c[cle] += 1
 	n_c[4] += 1
 	if 2 * n_c[6] + 2 <= (_mmi[MM_BOTTES] as MultiMeshInstance3D).multimesh.instance_count:
