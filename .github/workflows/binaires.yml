@@ -163,6 +163,18 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      - name: Modèles 3D privés (dépôt privé, licences sans redistribution ; absents → dessin procédural)
+        shell: bash
+        env:
+          MODELES_CLE: ${{ secrets.MODELES_CLE_SSH }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MODELES_CLE}" ]; then echo "pas de clé : modèles privés absents"; exit 0; fi
+          k="$RUNNER_TEMP/cle_modeles"; umask 077; printf '%s\n' "$MODELES_CLE" > "$k"
+          GIT_SSH_COMMAND="ssh -i $k -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
+            git clone --depth 1 -q git@github.com:ARP273-ROSE/Cimes-modeles.git moteur/modeles_prives
+          rm -f "$k"; rm -rf moteur/modeles_prives/.git
+          find moteur/modeles_prives -name '*.glb' | wc -l
       - name: Version
         id: version
         shell: bash
