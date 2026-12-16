@@ -23,7 +23,7 @@ static func description(d: Dictionary) -> Dictionary:
 		"caisse": Color(0.60, 0.12, 0.10), "bas": Color(0.30, 0.31, 0.33), "toit": Color(0.62, 0.64, 0.66),
 		"filet": Color(0.80, 0.81, 0.82), "vitrage": Color(0.80, 0.86, 0.90, 0.14), "interieur": Color(0.82, 0.81, 0.78),
 		"sieges": Color(0.22, 0.26, 0.34), "sol": Color(0.26, 0.27, 0.29), "barres": Color(0.92, 0.74, 0.10),
-		"amenagement": "2+2", "gradins": 0.0, "pente_ligne": 0.0, "allege": 0.82}
+		"amenagement": "2+2", "gradins": 0.0, "pente_ligne": 0.0, "allege": 0.82, "sieges_bois": false}
 	for k in d:
 		r[k] = d[k]
 	# (sans valeur donnée : le haut de caisse de la couleur de la caisse, appuie-tête et cloison d'après sièges et parois)
@@ -65,6 +65,8 @@ static func _matieres(r: Dictionary) -> Dictionary:
 	m["phare"] = F.matiere(Color(1.0, 0.97, 0.88), 0.3, 0.0, 2.5)
 	m["feu"] = F.matiere(Color(0.85, 0.06, 0.04), 0.3, 0.0, 1.2)
 	m["affichage"] = F.matiere(Color(0.02, 0.02, 0.02), 0.4)
+	# écran d'information voyageurs : fond bleu nuit mat (le texte est posé dessus par trains_domaine.gd)
+	m["ipv"] = F.matiere(Color(0.015, 0.03, 0.08), 0.7, 0.0, 0.15)
 	return m
 
 
@@ -262,6 +264,19 @@ static func caisse(r0: Dictionary, pantographes: int, rang: int = -1) -> Diction
 	# --- aménagement : plancher (à plat ou en gradins), sièges, barres, porte-skis, plafond, cloison et pupitre -------
 	var plancher: Array = _amenagement(sd, d, r, rang, fm, y_c, y_w, y_plaf)
 
+	# --- écrans d'information voyageurs : pendus au plafond, l'un devant la cloison de la cabine (tourné vers la
+	# voiture), l'autre au-dessus du passage du bout intérieur (tourné vers le nez). Repère d'un écran : origine au
+	# milieu de sa face, +z vers les voyageurs. 0,80 × 0,36 m, bas à 1,88 m du plancher (cotes ESTIMÉES).
+	var ecrans: Array = []
+	var f_cl: float = lc - L_CABINE - 0.05
+	for ec in [[f_cl - 0.07, 0.0], [0.20, PI]]:
+		var xe: Transform3D = Transform3D(Basis(Vector3.UP, float(ec[1])), Vector3(0.0, y_plaf - 0.24, fm - float(ec[0])))
+		F.boite(F.surf(d, "noir"), Vector3(-0.42, -0.20, -0.03), Vector3(0.42, 0.20, 0.0), xe)
+		F.boite(F.surf(d, "ipv"), Vector3(-0.40, -0.18, 0.0), Vector3(0.40, 0.18, 0.004), xe)
+		for xt in [-0.30, 0.30]:
+			F.boite(F.surf(d, "acier"), Vector3(xt - 0.012, 0.20, -0.027), Vector3(xt + 0.012, 0.24, -0.003), xe)
+		ecrans.append(xe * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.006)))
+
 	# --- vantail de porte (repère : bas du vantail, milieu de sa largeur, x vers l'extérieur) --------------------------
 	var v: Dictionary = {}
 	var lv: float = L_PORTE * 0.5
@@ -297,9 +312,9 @@ static func caisse(r0: Dictionary, pantographes: int, rang: int = -1) -> Diction
 	var girouette: Array = []
 	if String(r["girouette"]) != "":
 		girouette = [Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -incl), (g0 + g1) * 0.5 + Vector3(0.0, 0.0, -0.06)),
-			String(r["girouette"]), (g1 - g0).length()]
+			String(r["girouette"]), (g1 - g0).length(), wf * 1.56]
 	return {"mesh": F.maillage(d, mats), "vantail": F.maillage(v, mats), "portes": portes, "boites": boites, "seuils": seuils,
-		"girouette": girouette, "triangles": F.triangles(d)}
+		"girouette": girouette, "ecrans": ecrans, "triangles": F.triangles(d)}
 
 
 ## Aménagement intérieur d'une caisse, dans la surface `sd` (couleurs de sommets) ; vitres et plafonnier dans leurs
@@ -320,6 +335,7 @@ static func _amenagement(sd: F.Surf, d: Dictionary, r: Dictionary, rang: int, fm
 	var c_sol: Color = r["sol"]
 	var c_sie: Color = r["sieges"]
 	var c_at: Color = r["appuie_tete"]
+	var bois: bool = bool(r["sieges_bois"])
 	var c_bar: Color = r["barres"]
 	var c_clo: Color = r["cloison"]
 	var c_pied: Color = Color(0.20, 0.21, 0.23)
@@ -386,7 +402,7 @@ static func _amenagement(sd: F.Surf, d: Dictionary, r: Dictionary, rang: int, fm
 			# repère du palier : horizontal quand la caisse penche de la rampe nominale
 			var xp: Transform3D = Transform3D(Basis(Vector3.RIGHT, -atan(p)), Vector3(0.0, yp, fm - fr))
 			for rangee in [[fa, 1.0], [fb, -1.0]]:
-				_rangee(sd, xp, places, couloir, float(rangee[0]) - fr, float(rangee[1]), mur, c_sie, c_at, c_bar, c_pied)
+				_rangee(sd, xp, places, couloir, float(rangee[0]) - fr, float(rangee[1]), mur, c_sie, c_at, c_bar, c_pied, bois)
 			# tablette sous la baie, entre les deux rangées
 			for cote in [-1.0, 1.0]:
 				_bt(sd, c_clo.darkened(0.25), xp, cote * mur, cote * (mur - 0.28), 0.70, 0.73, (fa + fb) * 0.5 - fr - 0.20, (fa + fb) * 0.5 - fr + 0.20)
@@ -495,13 +511,32 @@ static func _amenagement(sd: F.Surf, d: Dictionary, r: Dictionary, rang: int, fm
 ## Une rangée de sièges dans le repère `x` d'un palier (y = 0 : le palier ; z = −(f − f de référence)) : dossier à
 ## `u` (f relatif), assise vers +f si `sens` > 0 ; une place par intervalle de `places`. Pied, assise, dossier
 ## incliné, appuie-tête, poignée au bord du couloir.
+## `bois` : banquette à lattes de bois vernis (assise et dossier à claire-voie, sans appuie-tête), réservée aux voitures
+## anciennes (Tramway du Mont-Blanc, Montenvers — retour d'essai du 16/12/2026) ; sinon siège rembourré moderne.
 static func _rangee(sd: F.Surf, x: Transform3D, places: Array, couloir: Array, u: float, sens: float, mur: float,
-		c_sie: Color, c_at: Color, c_bar: Color, c_pied: Color) -> void:
+		c_sie: Color, c_at: Color, c_bar: Color, c_pied: Color, bois: bool = false) -> void:
 	var ua: float = u + sens * 0.04            # pied du dossier
 	var xd: Transform3D = x * Transform3D(Basis(Vector3.RIGHT, sens * 0.17), Vector3(0.0, 0.44, -(ua + sens * 0.04)))
 	for pl in places:
 		var x0: float = float(pl[0]) + 0.015
 		var x1: float = float(pl[1]) - 0.015
+		if bois:
+			# assise : cinq lattes le long de la rangée, jours de 2 cm ; dossier : cinq lattes, main courante de bois sombre
+			for kl in range(5):
+				var ul: float = ua + sens * (0.06 + kl * 0.088)
+				_bt(sd, c_sie if kl % 2 == 0 else c_sie.darkened(0.08), x, x0, x1, 0.42, 0.45, ul, ul + sens * 0.068)
+			_bt(sd, c_at, x, x0 + 0.03, x1 - 0.03, 0.36, 0.42, ua + sens * 0.10, ua + sens * 0.14)
+			_bt(sd, c_at, x, x0 + 0.03, x1 - 0.03, 0.36, 0.42, ua + sens * 0.42, ua + sens * 0.46)
+			for kd in range(5):
+				var yl: float = 0.06 + kd * 0.12
+				F.boite(sd, Vector3(x0, yl, -0.015), Vector3(x1, yl + 0.085, 0.015), xd)
+				F.teindre(sd, c_sie if kd % 2 == 0 else c_sie.darkened(0.08))
+			for xm in [x0, x1 - 0.04]:
+				F.boite(sd, Vector3(xm, 0.0, 0.015), Vector3(xm + 0.04, 0.70, 0.045), xd)
+				F.teindre(sd, c_at)
+			F.boite(sd, Vector3(x0, 0.66, -0.025), Vector3(x1, 0.72, 0.035), xd)
+			F.teindre(sd, c_at)
+			continue
 		_bt(sd, c_sie, x, x0, x1, 0.38, 0.47, ua + sens * 0.06, ua + sens * 0.50)
 		_bt(sd, c_sie.darkened(0.15), x, x0 + 0.02, x1 - 0.02, 0.36, 0.38, ua + sens * 0.10, ua + sens * 0.46)
 		F.boite(sd, Vector3(x0, 0.0, -0.045), Vector3(x1, 0.60, 0.045), xd)

@@ -170,6 +170,8 @@ static func _rame(v: Variant) -> Dictionary:
 		var c: Variant = _couleur(d.get(k))
 		if c != null:
 			out[k] = c
+	if d.get("sieges_bois") is bool:
+		out["sieges_bois"] = bool(d["sieges_bois"])
 	if d.get("amenagement") in AMENAGEMENTS:
 		out["amenagement"] = String(d["amenagement"])
 	if d.get("girouette") is String:
