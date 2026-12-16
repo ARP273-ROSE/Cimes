@@ -376,9 +376,9 @@ static func _calculer_apparence(d: Dictionary) -> void:
 	d["chasse"] = chausses[2]
 	d["poussee"] = chausses.slice(3)
 	d["genoux"] = genoux
-	d["skis_pieds"] = SkieurMesh.skis_aux_pieds(mat)
-	d["skis_pieds_v"] = SkieurMesh.skis_aux_pieds(mat, SkieurMesh.CHASSE_ANGLE)
-	d["ski_chausse"] = SkieurMesh.skis_aux_pieds(mat, 0.0, true, true)
+	d["skis_pieds"] = SkieurMesh.skis_aux_pieds(mat, 0.0, false, false, true)
+	d["skis_pieds_v"] = SkieurMesh.skis_aux_pieds(mat, SkieurMesh.CHASSE_ANGLE, false, false, true)
+	d["ski_chausse"] = SkieurMesh.skis_aux_pieds(mat, 0.0, true, true, true)
 	d["tibia"] = SkieurMesh.tibia(mat)
 	d["cuisse"] = SkieurMesh.cuisse(mat)
 	d["baton"] = SkieurMesh.baton(mat)

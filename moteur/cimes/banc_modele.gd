@@ -247,6 +247,48 @@ func _initialize() -> void:
 			tri_d += (ar_f[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if ar_f[Mesh.ARRAY_INDEX] != null else (ar_f[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 		print("MODELE dameuse : %d triangles (corps, chenilles, flèche)" % tri_d)
 		_attente = 30
+	elif modele == "skis":
+		# skis chaussés du skieur jouable : à gauche le dessin, à droite le détail (modèle 3D s'il est là) ; devant,
+		# un ski seul chaussé (les deux variantes) ; derrière, la paire en chasse-neige
+		sol.position.y = 0.0
+		var mats: Material = SkieurMesh.materiau()
+		for e in [[false, -0.6], [true, 0.6]]:
+			for f2 in [[SkieurMesh.skis_aux_pieds(mats, 0.0, false, false, e[0]), 0.0],
+					[SkieurMesh.skis_aux_pieds(mats, 0.0, true, true, e[0]), -2.2],
+					[SkieurMesh.skis_aux_pieds(mats, SkieurMesh.CHASSE_ANGLE, false, false, e[0]), 2.2]]:
+				var mi2: MeshInstance3D = MeshInstance3D.new()
+				mi2.mesh = f2[0]
+				mi2.position = Vector3(float(e[1]), 0.0, float(f2[1]))
+				racine.add_child(mi2)
+				print("SKIS detail=%s triangles %d" % [e[0], (f2[0] as ArrayMesh).surface_get_array_index_len(0) / 3])
+		_attente = 30
+	elif modele == "pylone_3s":
+		# pylônes du 3S hors ouvrage : 12 m (plots bas) et 24 m (plots), sol en pente de 30 % en travers et 20 % le long
+		sol.position.y = -40.0
+		for e in [[12.0, "plots_bas", -9.0], [24.0, "plots", 9.0]]:
+			var py: PyloneTreillis = PyloneTreillis.new()
+			py.hauteur = float(e[0])
+			py.forme = String(e[1])
+			var ox: float = float(e[2])
+			py.sol_xz = func(x: float, z: float) -> float: return 0.30 * (x + ox) + 0.20 * z
+			py.position = Vector3(float(e[2]), 0, 0)
+			racine.add_child(py)
+			py.construire()
+			# silhouette de 1,80 m sur le sol, à côté
+			var hb: MeshInstance3D = MeshInstance3D.new()
+			var bx: BoxMesh = BoxMesh.new()
+			bx.size = Vector3(0.45, 1.80, 0.25)
+			hb.mesh = bx
+			hb.position = Vector3(float(e[2]) + 6.5, 0.90 + 0.30 * (float(e[2]) + 6.5), 0)
+			racine.add_child(hb)
+		# sol en pente (repère de sol)
+		var pl: MeshInstance3D = MeshInstance3D.new()
+		var pm: PlaneMesh = PlaneMesh.new()
+		pm.size = Vector2(40, 30)
+		pl.mesh = pm
+		pl.basis = Basis(Vector3(1, 0.30, 0).normalized(), Vector3(-0.30, 1, -0.20).normalized(), Vector3(0, 0.20, 1).normalized())
+		racine.add_child(pl)
+		_attente = 30
 	elif modele == "panneau":
 		# flèches indicatrices d'un départ de pistes (PanneauxDirections), quatre pistes d'essai : bleue, rouge, noire,
 		# liaison sans couleur
