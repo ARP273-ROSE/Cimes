@@ -47,6 +47,10 @@ PORTE = (0.0, 3.0)                 # porte entre les deux halles (w), face nord-
 AVANCE = 30.0
 PANO = dict(l_nez=-56.1, w=(-3.0, 17.0), h=8.0, baies=[(3.1, 7.3), (11.1, 15.3)], h_baie=7.0)
 L_AV0, L_AV1 = 8.0, 20.5
+# Caisse claire de la gare du Panoramic (G6, « gare trop longue ») : 17 m depuis la façade, plus haute de 1,5 m ;
+# derrière, jusqu'au mur de la Skyway, la partie qui abrite le demi-tour des cabines (poulie du jeu à 24 m du nez)
+# est une halle basse de pierre, au même gabarit intérieur. Le quai, la porte et le sol ne bougent pas. ESTIMÉ.
+L_CAISSE, H_CAISSE_PLUS = 17.0, 1.5
 MATIERES_GARE = {
     "acier_blanc": {"c": [0.90, 0.91, 0.92], "rug": 0.45, "metal": 0.3},
     "verre_bleu": {"c": [0.30, 0.42, 0.50], "rug": 0.08, "metal": 0.6},
@@ -133,25 +137,31 @@ def halle_panoramic(p: Pieces, l_fond: float) -> None:
     bord (hors dépôt). La halle va du nez de la gare du jeu au mur de la gare de la Skyway ; les cabines y font
     demi-tour (poulie à 24 m du nez)."""
     la, lb = PANO["l_nez"] - 1.0, l_fond
+    lc = la + L_CAISSE                   # bout de la caisse claire ; derrière, la partie basse de pierre
     wa, wb = PANO["w"]
     y0, y1 = Y_PANO, Y_PANO + PANO["h"]
+    y2 = y1 + H_CAISSE_PLUS              # toit de la caisse claire, plus haut que celui de l'arrière
     boite(p, la - 0.6, lb, wa - 0.6, wb + 0.6, -14.0, y0 - 0.6, "moellons")
     boite(p, la, lb, wa, wb, y0 - 0.6, y0, "beton")
-    boite(p, la, lb, wa - 0.4, wa, y0, y1, "blanc_gris")
-    boite(p, la, lb, wb, wb + 0.4, y0, y1, "blanc_gris")
+    for w0, w1 in ((wa - 0.4, wa), (wb, wb + 0.4)):
+        boite(p, la, lc, w0, w1, y0, y2, "blanc_gris")
+        boite(p, lc, lb, w0, w1, y0, y1, "moellons")
     # façade vers la ligne : deux baies, trumeau entre elles, linteau
     bords = [wa - 0.4] + [v for b in PANO["baies"] for v in b] + [wb + 0.4]
     for k in range(0, len(bords), 2):
-        boite(p, la - 0.4, la, bords[k], bords[k + 1], y0, y1, "blanc_gris")
+        boite(p, la - 0.4, la, bords[k], bords[k + 1], y0, y2, "blanc_gris")
     for b in PANO["baies"]:
-        boite(p, la - 0.4, la, b[0], b[1], y0 + PANO["h_baie"], y1, "blanc_gris")
+        boite(p, la - 0.4, la, b[0], b[1], y0 + PANO["h_baie"], y2, "blanc_gris")
         boite(p, la - 0.46, la - 0.4, b[0] - 0.25, b[1] + 0.25, y0 + PANO["h_baie"], y0 + PANO["h_baie"] + 0.3, "acier_sombre", solide=False)
         for w in (b[0] - 0.25, b[1]):
             boite(p, la - 0.46, la - 0.4, w, w + 0.25, y0, y0 + PANO["h_baie"], "acier_sombre", solide=False)
-    # toit plat, acrotère, garde-corps de la terrasse technique
-    boite(p, la - 0.6, lb, wa - 0.6, wb + 0.6, y1, y1 + 0.4, "blanc_gris")
-    for a, b in (((la - 0.5, wa - 0.5), (lb, wa - 0.5)), ((la - 0.5, wb + 0.5), (lb, wb + 0.5)), ((la - 0.5, wa - 0.5), (la - 0.5, wb + 0.5))):
-        p.garde_droit(a, b, y1 + 0.4)
+    # toits plats : caisse claire (acrotère, garde-corps de la terrasse technique), arrière de pierre plus bas, mur
+    # de pignon de la caisse au-dessus de lui
+    boite(p, la - 0.6, lc, wa - 0.6, wb + 0.6, y2, y2 + 0.4, "blanc_gris")
+    boite(p, lc, lb, wa - 0.6, wb + 0.6, y1, y1 + 0.4, "pierre_sombre")
+    boite(p, lc - 0.4, lc, wa - 0.4, wb + 0.4, y1, y2, "blanc_gris")
+    for a, b in (((la - 0.5, wa - 0.5), (lc, wa - 0.5)), ((la - 0.5, wb + 0.5), (lc, wb + 0.5)), ((la - 0.5, wa - 0.5), (la - 0.5, wb + 0.5))):
+        p.garde_droit(a, b, y2 + 0.4)
     # annexe bardée de bois, en encorbellement sur le côté nord-est
     ax0, ax1 = la + 2.0, la + 9.0
     boite(p, ax0, ax1, wa - 4.4, wa - 0.4, y0 + 0.4, y0 + 4.4, "planches_grises")
@@ -181,7 +191,7 @@ def main() -> None:
     for k, v in MATIERES_GARE.items():
         d.setdefault("matieres", {})[k] = v
     neuf = gare()
-    for k in ("blanc_gris", "moellons", "planches_grises", "acier_sombre"):
+    for k in ("blanc_gris", "moellons", "planches_grises", "acier_sombre", "pierre_sombre"):
         d["matieres"].setdefault(k, MATIERES.get(k, {"c": [0.82, 0.83, 0.82], "rug": 0.6}))
     # (même place dans la liste : l'ordre des édifices ne change pas)
     rang = next((i for i, e in enumerate(d.get("edifices", [])) if e.get("cle") == neuf["cle"]), len(d.get("edifices", [])))
