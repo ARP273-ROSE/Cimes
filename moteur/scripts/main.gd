@@ -197,6 +197,7 @@ var _decor_sol: Color = Color(1, 1, 1)
 var _lumiere_dehors: float = 1.2      # énergie de la lumière du skieur dehors (Soleil ou Lune)
 var eclairages_nuit: EclairagesNuit = null
 var dameuses: Dameuses = null
+var dameuse_pilote: DameusePilote = null     # la dameuse que le joueur conduit (E près d'une dameuse)
 var _frontale: Frontale = null
 var _t_piste_nuit: float = 0.0
 var _atlas_ombres: int = 0
@@ -1168,6 +1169,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_F9 or (not client_mode and not mode_skieur and event.keycode == KEY_K):
 			basculer_skieur()
 			return
+		# au poste de la dameuse : L lame, F fraise, T treuil, G gyrophare, H phares, B leviers, V caméra
+		if mode_skieur and dameuse_pilote != null and dameuse_pilote.a_bord and dameuse_pilote.touche(event.keycode):
+			get_viewport().set_input_as_handled()
+			return
 		if mode_skieur and event.keycode == KEY_E:
 			agir()
 			return
@@ -1689,6 +1694,9 @@ func _remonter_skieur() -> void:
 func agir() -> void:
 	if skieur == null or not mode_skieur:
 		return
+	if dameuse_pilote != null and dameuse_pilote.a_bord:
+		dameuse_pilote.descendre()
+		return
 	if remontees != null and remontees.sur_perche():
 		basculer_ski()
 		return
@@ -1705,6 +1713,9 @@ func agir() -> void:
 	if skieur.sur_echelle() or (not skieur.chausse and remontees != null and not skieur.embarque
 			and remontees.echelle_proche(skieur.global_position) != null):
 		basculer_echelle()
+		return
+	if dameuse_pilote != null and dameuse_pilote.peut_monter():
+		dameuse_pilote.monter()
 		return
 	basculer_ski()
 
@@ -1768,6 +1779,8 @@ func basculer_echelle() -> void:
 
 
 func basculer_ski() -> void:
+	if dameuse_pilote != null and dameuse_pilote.a_bord:
+		return
 	# sur une perche de téléski : E (ou LÂCHER) lâche la perche
 	if remontees != null and remontees.sur_perche():
 		remontees.lacher_perche()
@@ -2945,6 +2958,9 @@ func _maj_nuit(delta: float, dehors: bool) -> void:
 		dameuses = Dameuses.new()
 		add_child(dameuses)
 		dameuses.preparer(relief)
+		dameuse_pilote = DameusePilote.new()
+		add_child(dameuse_pilote)
+		dameuse_pilote.preparer(self)
 	if dameuses != null:
 		dameuses.actives = damage
 		dameuses.niveau_feux = ecl
@@ -3022,7 +3038,7 @@ func _maj_nuit(delta: float, dehors: bool) -> void:
 		return
 	var lang: String = challenge.lang if challenge != null else "fr"
 	# câble de treuil : le toucher, c'est la chute ; s'en approcher, une pique
-	if dameuses != null and not skieur.a_terre():
+	if dameuses != null and not skieur.a_terre() and not (dameuse_pilote != null and dameuse_pilote.a_bord):
 		var pied: Vector3 = skieur.global_position + Vector3(0.0, 0.25, 0.0)
 		var dc: float = dameuses.distance_cable(pied)
 		if dc < 0.45:

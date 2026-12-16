@@ -605,6 +605,9 @@ func _process(delta: float) -> void:
 		n_voulu = maxi(n_max(), _n_forcees) if actives else 0
 		for k in range(engins.size() - 1, -1, -1):
 			var pk: Vector3 = engins[k]["noeud"].global_position
+			# (dameuse pilotée par le joueur, DameusePilote : jamais retirée sous lui)
+			if bool(engins[k].get("a_bord", false)):
+				continue
 			if k >= n_voulu or Vector2(pk.x, pk.z).distance_to(Vector2(pc.x, pc.z)) > RETRAIT:
 				_retirer(k)
 		if actives and engins.size() < n_voulu:
@@ -613,7 +616,8 @@ func _process(delta: float) -> void:
 				var e0: Array = ech[_rng.randi_range(0, ech.size() - 1)]
 				_creer(int(e0[0]), float(e0[1]), 1.0 if _rng.randf() < 0.5 else -1.0)
 	for e in engins:
-		_poser(e, delta)
+		if not bool(e.get("pilote", false)):     # pilotée ou laissée là par le joueur : DameusePilote la pose
+			_poser(e, delta)
 	_phares(pc)
 	_maj_lointaines(delta, pc)
 
@@ -799,7 +803,7 @@ func _phares(pc: Vector3) -> void:
 			proche = e
 	for e in engins:
 		var ph: Array = e["phares"]
-		var voulu: int = phares_max if e == proche else 0
+		var voulu: int = phares_max if e == proche and not bool(e.get("phares_off", false)) else 0
 		while ph.size() < voulu:
 			var sp := SpotLight3D.new()
 			sp.light_color = Color(1.0, 0.97, 0.90)
