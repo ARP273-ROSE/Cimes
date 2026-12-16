@@ -1,0 +1,252 @@
+## Banc des pinces (chantier « mécanismes réels », étapes 1 et 2), sans écran :
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_pinces.gd [-- --famille-ligne=F]
+## 1. Cinématique (PinceCable) : t = 0 → 1 → 0, continuité (aucun saut > 2 cm par pas de 0,05), mors fermé à t = 0,
+##    ouverture du mors, course du galet, compression des ressorts dans les ordres de grandeur (§ 2 du plan).
+## 2. Véhicules (télésièges, télécabines, funitel, pinces fixes) : la pose réelle des pièces suit la cinématique
+##    (galet de came, ressorts), rien sous la génératrice basse du câble au droit du câble (|x| < 3 cm), pince fixe
+##    immobile ; triangles de la pince.
+## 3. Une ligne courte débrayable (600 m) : marche, arrêt normal, reprise, ARRÊT D'URGENCE, reprise ; à chaque image,
+##    pour chaque véhicule en gare, centre du galet de came (pose réelle du véhicule) − rail d'ouverture dessiné : le
+##    rail doit rester posé sur le galet (écart au contact < 1 cm) ; en ligne, pince fermée. Code de sortie 1 sinon.
+extends SceneTree
+
+var _ok: bool = true
+var _f: int = 0
+var _vs: Array = []
+var _ll: LigneRemontee = null
+var _phase: String = "construction"
+var _tp: int = 0
+var _err_rail: float = 0.0
+var _n_mesures: int = 0
+var _n_ouvertes_en_ligne: int = 0
+var _ou: String = ""
+
+
+func _initialize() -> void:
+	_cinematique()
+	var fams: Array = ["siege_doppelmayr_e98_6", "siege_poma_ocr6", "siege_leitner_4", "cabine_omega4", "cabine_diamond",
+		"cabine_ancienne", "siege_fixe_4", "siege_fixe_2"]
+	var x: float = 0.0
+	for fam in fams:
+		var v: VehiculeRemontee = VehiculeRemontee.new()
+		v.famille = fam
+		v.cabine = fam.begins_with("cabine")
+		v.position = Vector3(x, 0, 0)
+		x += 6.0
+		get_root().add_child(v)
+		_vs.append(v)
+	var vf: VehiculeRemontee = VehiculeRemontee.new()
+	vf.famille = "cabine_3s"
+	vf.ecart_funitel = LigneRemontee.E_FUNITEL
+	vf.position = Vector3(x, 0, 0)
+	get_root().add_child(vf)
+	_vs.append(vf)
+	var ll: LigneRemontee = LigneRemontee.new()
+	var prof: PackedVector2Array = PackedVector2Array()
+	for k in range(41):
+		prof.append(Vector2(k * 15.0, k * 15.0 * 0.25))
+	ll.profil = prof
+	ll.pylones = [{"d": 150.0}, {"d": 300.0}, {"d": 450.0}]
+	ll.famille = "siege_doppelmayr_e98_6"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--famille-ligne="):
+			ll.famille = a.trim_prefix("--famille-ligne=")
+	ll.voie = 5.0
+	ll.vitesse = 5.0
+	ll.espacement = 12.0
+	ll.sens_droite = true
+	ll.nom_ligne = "Banc"
+	ll.diametre_cable = 47.0
+	ll.position = Vector3(0, 0, 50)
+	get_root().add_child(ll)
+	ll.construire()
+	_ll = ll
+
+
+func _echec(msg: String) -> void:
+	print("[ECHEC] ", msg)
+	_ok = false
+
+
+func _cinematique() -> void:
+	var g_prec: Vector2 = PinceCable.galet(0.0)
+	var l_prec: float = PinceCable.longueur_ressort(0.0)
+	var t: float = 0.0
+	for k in range(41):
+		t = float(k) / 20.0 if k <= 20 else float(40 - k) / 20.0
+		var g: Vector2 = PinceCable.galet(t)
+		var l: float = PinceCable.longueur_ressort(t)
+		if (g - g_prec).length() > 0.02 or absf(l - l_prec) > 0.02:
+			_echec("saut de la cinématique à t = %.2f" % t)
+		g_prec = g
+		l_prec = l
+	var ouv: float = PinceCable.ouverture_mors(1.0)
+	var course: float = (PinceCable.galet(1.0) - PinceCable.galet(0.0)).length()
+	var comp: float = 1.0 - PinceCable.longueur_ressort(1.0) / PinceCable.longueur_ressort(0.0)
+	print("CINEMATIQUE mors %.1f mm (t=1), galet %.0f mm, ressorts −%.0f %%, angle %.1f°, mors à t=0 : %.2f mm" % [
+		ouv * 1000.0, course * 1000.0, comp * 100.0, rad_to_deg(PinceCable.ANGLE_MAX), PinceCable.ouverture_mors(0.0) * 1000.0])
+	if ouv < 0.010 or ouv > 0.016 or course < 0.05 or course > 0.15 or comp < 0.12 or comp > 0.25 or PinceCable.ouverture_mors(0.0) != 0.0:
+		_echec("cinématique hors des ordres de grandeur")
+
+
+func _tri(n: Node) -> int:
+	var tot: int = 0
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m: Mesh = (mi as MeshInstance3D).mesh
+		if m == null:
+			continue
+		for k in range(m.get_surface_count()):
+			var ar: Array = m.surface_get_arrays(k)
+			tot += (ar[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if ar[Mesh.ARRAY_INDEX] != null else (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return tot
+
+
+## Plus bas sommet de la pince au droit du câble (|x| < 3 cm), repère de la pince.
+func _plus_bas(p: Node3D) -> float:
+	var y_min: float = 1.0
+	for mi in p.find_children("*", "MeshInstance3D", true, false):
+		var m: Mesh = (mi as MeshInstance3D).mesh
+		if m == null or not (mi as Node3D).is_visible_in_tree():
+			continue
+		var xf: Transform3D = LigneRemontee._relatif(p, mi)
+		for k in range(m.get_surface_count()):
+			for v in (m.surface_get_arrays(k)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				var w: Vector3 = xf * v
+				if absf(w.x) < 0.03 and absf(w.z) < 0.6:
+					y_min = minf(y_min, w.y)
+	return y_min
+
+
+func _vehicules() -> void:
+	for v in _vs:
+		var vh: VehiculeRemontee = v
+		var p: Node3D = vh._pince
+		if p == null or vh._machoire == null:
+			# funitel : quatre pinces sur le cadre
+			var e_f: float = 0.0
+			for k2 in range(21):
+				vh.ouvrir_pince(float(k2) / 20.0)
+				for m in vh._machoires:
+					var ro: Vector3 = (m as Node3D).transform * VehiculeRemontee.A108_ROUE
+					e_f = maxf(e_f, Vector2(ro.x, ro.y).distance_to(PinceCable.galet(float(k2) / 20.0)))
+			vh.ouvrir_pince(0.0)
+			print("VEHICULE funitel : %d pinces, galet−cinématique %.1f mm, ressorts %d, galets %d" % [vh._machoires.size(), e_f * 1000.0, vh._ressorts.size(), vh._galets_roul.size()])
+			if vh._machoires.size() != 4 or e_f > 0.001:
+				_echec("funitel : pose des pinces")
+			continue
+		var fixe: bool = vh.constructeur() == "fixe"
+		var avant: Array = p.find_children("*", "Node3D", true, false).map(func(n: Node3D) -> Transform3D: return n.transform)
+		var err_g: float = 0.0
+		var err_r: float = 0.0
+		var bas: float = 1.0
+		for k in range(21):
+			var t: float = float(k) / 20.0
+			vh.ouvrir_pince(t)
+			if not fixe:
+				var mach: Node3D = vh._machoire
+				var roue: Vector3 = mach.transform * (VehiculeRemontee.A108_ROUE)
+				var gl: Vector2 = PinceCable.galet(t)
+				err_g = maxf(err_g, Vector2(roue.x, roue.y).distance_to(gl))
+				for r in vh._ressorts:
+					var l: float = (r as Node3D).basis.y.length() * PinceCable.L_RESSORT
+					err_r = maxf(err_r, absf(l - PinceCable.longueur_ressort(t)))
+			if k == 0 or k == 20:
+				bas = minf(bas, _plus_bas(p))
+		var bouge: bool = false
+		if fixe:
+			var apres: Array = p.find_children("*", "Node3D", true, false).map(func(n: Node3D) -> Transform3D: return n.transform)
+			bouge = apres != avant
+		vh.ouvrir_pince(0.0)
+		print("VEHICULE %-24s pince %5d triangles, galet−cinématique %.1f mm, ressorts %.1f mm, plus bas au droit du câble %.1f mm (génératrice −23,5), ressorts %d, galets %d%s" % [
+			vh.famille + (" (funitel)" if vh.ecart_funitel > 0.0 else ""), _tri(p), err_g * 1000.0, err_r * 1000.0, bas * 1000.0,
+			vh._ressorts.size(), vh._galets_roul.size(), ", FIXE immobile" if fixe and not bouge else ""])
+		if err_g > 0.001 or err_r > 0.001 or bas < -0.0236 or bouge:
+			_echec("%s : pose de la pince" % vh.famille)
+
+
+func _mesurer() -> void:
+	var l_tot: int = _ll._vehicules.size()
+	for i in range(l_tot):
+		var v: VehiculeRemontee = _ll._vehicules[i][0]
+		var s: float = float(_ll._vehicules[i][1])
+		var z: Array = _ll.zone(s)
+		if String(z[0]) == "ligne":
+			if v._machoire != null and v._machoire.rotation.z != 0.0:
+				_n_ouvertes_en_ligne += 1
+			continue
+		if v._machoire == null or not v.visible:
+			continue
+		var aval: bool = String(z[0]) == "gare_aval"
+		var x: float = float(z[1])
+		var l: float = float(z[2])
+		if minf(x, l - x) > LigneRemontee.L_OUVERTURE + LigneRemontee.L_REFERMETURE + 0.4:
+			continue           # (pas de rail d'ouverture au milieu de la gare)
+		# rail dessiné à cette place (même formule que LigneRemontee._rail_ouverture)
+		var s0: float = _ll.s_gare(aval, 0.0)
+		var gl: Vector2 = LigneRemontee.galet_a108(_ll.ouverture_pince(clampf(x, 0.0, l), l))
+		var rail: Vector3 = _ll.global_transform * ((_ll.point(s0 + x)[0] as Vector3) + _ll._dehors(s0 + x) * gl.x
+			+ Vector3(0, gl.y + VehiculeRemontee.A108_R_ROUE + 0.024, 0))
+		var roue: Vector3 = v._pince.global_transform * (v._machoire.transform * VehiculeRemontee.A108_ROUE)
+		var e: float = absf(roue.distance_to(rail) - (VehiculeRemontee.A108_R_ROUE + 0.024))
+		if e > _err_rail:
+			_err_rail = e
+			_ou = "%s x=%.2f/%.2f t=%.2f roue %s rail %s" % [z[0], x, l, _ll.ouverture_pince(clampf(x, 0.0, l), l), str(roue), str(rail)]
+		_n_mesures += 1
+
+
+func _process(_d: float) -> bool:
+	_f += 1
+	_tp += 1
+	if _f == 90:
+		_vehicules()
+	match _phase:
+		"construction":
+			if _tp > 60 and _ll._vehicules.size() > 0 and _ll.vitesse_reelle > 0.5 * _ll.vitesse:
+				_changer("marche")
+			elif _tp > 60 * 200:
+				_echec("ligne jamais lancée")
+				return _fin()
+		"marche":
+			_mesurer()
+			if _tp >= 60 * 20:
+				print("  t=%.0f s : arrêt normal" % (_f / 60.0))
+				_ll.arreter()
+				_changer("arret")
+		"arret":
+			_mesurer()
+			if _tp >= 60 * 12:
+				_ll.demarrer()
+				_changer("reprise")
+		"reprise":
+			_mesurer()
+			if _tp >= 60 * 15:
+				print("  t=%.0f s : ARRÊT D'URGENCE à %.2f m/s" % [_f / 60.0, _ll.vitesse_reelle])
+				_ll.arret_urgence()
+				_changer("urgence")
+		"urgence":
+			_mesurer()
+			if _tp >= 60 * 10:
+				_ll.rearmer()
+				_ll.demarrer()
+				_changer("reprise2")
+		"reprise2":
+			_mesurer()
+			if _tp >= 60 * 15:
+				return _fin()
+	return false
+
+
+func _changer(p: String) -> void:
+	_phase = p
+	_tp = 0
+
+
+func _fin() -> bool:
+	print("LIGNE %s : %d mesures en gare, galet − rail d'ouverture : écart au contact maxi %.1f mm ; pinces ouvertes en ligne : %d" % [
+		_ll.famille, _n_mesures, _err_rail * 1000.0, _n_ouvertes_en_ligne])
+	print("  écart maxi : ", _ou)
+	if _n_mesures < 100 or _err_rail > 0.01 or _n_ouvertes_en_ligne > 0:
+		_echec("galet et rail d'ouverture")
+	print("BANC_PINCES ", "OK" if _ok else "ECHEC")
+	quit(0 if _ok else 1)
+	return true
