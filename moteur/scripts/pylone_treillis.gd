@@ -20,6 +20,9 @@ extends Node3D
 ## Va-et-vient : matière du fût et de la tête, et côtés du fût dans le sens de la ligne (pied, tête), en mètres.
 ## Défaut : acier galvanisé, fût presque droit (Grande Motte). Réglages de ligne « pylones » et « fut_pylone ».
 var matiere_fut: String = "galva_pylone"
+## Va-et-vient : portique bas à deux poteaux au lieu du pylône en treillis (réglage de ligne « pylones » : « portiques »,
+## ligne de service de l'Aiguille du Midi).
+var portique: bool = false
 var fut_ligne: Vector2 = Vector2(10.0, 9.0)
 ## Sol sous un point (0, ?, z) du pylône, relatif à sa base (tours accolées
 ## d'un long sabot, sur la crête) ; posé par la ligne.
@@ -100,7 +103,7 @@ func _debut_construction() -> Array:
 	mobiles.clear()
 	_galets.clear()
 	if va_et_vient:
-		return [_construire_vav]
+		return [_construire_portique] if portique else [_construire_vav]
 	return _phases_3s()
 
 
@@ -652,6 +655,97 @@ func _construire_vav() -> void:
 			# entretoise sous la fente, d'une joue à l'autre, puis la jambe jusqu'à la tête
 			RemonteeKit.boite_en(sab, Vector3(2.0 * e_j + 0.22, 0.14, 0.30), Vector3(x0b, -0.97 - kappa * sz6 * sz6 * 0.5, sz6), m)
 			RemonteeKit.poutre(sab, Vector3(x0b, -0.98 - kappa * sz6 * sz6 * 0.5, sz6), Vector3(x0b, (y_s - yc) * cos(pente), sz6), 0.30, 0.30, m)
+
+
+## Portique de la ligne de service de l'Aiguille du Midi (photo d'utilisateur du 16/12/2026, hors dépôt ; toutes les cotes
+## ESTIMÉES) : deux poteaux en profilé de part et d'autre des deux voies, traverse haute au-dessus des chariots, sous elle
+## un balancier de galets doubles par voie (le porteur sur deux galets, le tracteur sur deux galets plus bas, entre deux
+## joues suspendues côté intérieur) ; traverse basse sous le passage des nacelles portant deux galets, croix de
+## contreventement sous elle, jambes de force dans le sens de la ligne, massifs au ras du sol.
+## Gabarit gardé libre : chariot (|x − x0| < 0,2 m au-dessus du câble), barre de suspente (x0 + 0,3 m vers l'extérieur),
+## nacelle (|x − x0| < 0,8 m, jusqu'à 3,8 m sous le câble, plus la pente sur sa demi-longueur).
+func _construire_portique() -> void:
+	var m: String = matiere_fut
+	var yc: float = hauteur_porteurs()
+	var x0: float = voie * 0.5
+	var xp: float = x0 + 1.8                          # axe des poteaux
+	var y_top: float = yc + 1.1                       # traverse haute
+	var tg: float = absf(tan(pente))
+	var y_low: float = yc - 3.9 - 1.1 * tg - 0.3      # traverse basse, sous la nacelle à 1 m du plan du portique
+	var basse: bool = y_low > 1.0
+	var pieds: Array = []
+	for sx in [-1.0, 1.0]:
+		var y_b: float = _sol(sx * xp, 0.0)
+		pieds.append(y_b)
+		# poteau en profilé (âme et deux semelles), massif de béton au ras du sol
+		RemonteeKit.boite_en(self, Vector3(0.30, y_top + 0.15 - y_b, 0.04), Vector3(sx * xp, (y_top + 0.15 + y_b) * 0.5, 0), m)
+		for sf in [-1.0, 1.0]:
+			RemonteeKit.boite_en(self, Vector3(0.04, y_top + 0.15 - y_b, 0.30), Vector3(sx * xp + sf * 0.15, (y_top + 0.15 + y_b) * 0.5, 0), m)
+		RemonteeKit.boite_en(self, Vector3(1.2, 1.0, 1.2), Vector3(sx * xp, y_b - 0.2, 0), "beton")
+		RemonteeKit.boite_en(self, Vector3(0.6, 0.06, 0.6), Vector3(sx * xp, y_b + 0.33, 0), m)
+		# jambes de force dans le sens de la ligne, vers l'amont et vers l'aval
+		var y_j: float = (y_low if basse else yc - 4.0)
+		y_j = maxf(y_j, y_b + 1.0)
+		for sz in [-1.0, 1.0]:
+			var zj: float = sz * clampf((y_j - y_b) * 0.45, 1.0, 2.5)
+			var yj0: float = _sol(sx * xp, zj)
+			RemonteeKit.poutre(self, Vector3(sx * xp, yj0 + 0.2, zj), Vector3(sx * xp, y_j, sz * 0.15), 0.14, 0.14, m)
+			RemonteeKit.boite_en(self, Vector3(0.7, 0.6, 0.7), Vector3(sx * xp, yj0 - 0.05, zj), "beton")
+	# traverse haute (au-dessus des chariots), goussets aux angles
+	RemonteeKit.boite_en(self, Vector3(2.0 * xp + 0.6, 0.36, 0.30), Vector3(0, y_top, 0), m)
+	for sx2 in [-1.0, 1.0]:
+		RemonteeKit.poutre(self, Vector3(sx2 * xp, y_top - 1.0, 0), Vector3(sx2 * (xp - 1.0), y_top - 0.18, 0), 0.10, 0.10, m)
+	# balanciers de galets doubles, suspendus sous la traverse haute, un par voie
+	var sab: Node3D = Node3D.new()
+	sab.position = Vector3(0, yc, 0)
+	sab.rotation.x = pente
+	add_child(sab)
+	var rc: float = PyloneRemontee.R_CABLE
+	for sx3 in [-1.0, 1.0]:
+		var xv: float = sx3 * x0
+		var si: float = -sx3                              # côté intérieur (la barre de suspente est à l'extérieur)
+		# suspente du balancier : deux tirants côté intérieur, de la traverse au niveau des galets
+		for sz2 in [-0.35, 0.35]:
+			RemonteeKit.barre(self, Vector3(xv + si * 0.32, y_top - 0.18, sz2 * 0.3), Vector3(xv + si * 0.32, yc - 0.15 + sz2 * 0.3 * tan(pente), sz2 * 0.3), 0.04, m, 6)
+		RemonteeKit.boite_en(sab, Vector3(0.24, 0.10, 0.50), Vector3(xv + si * 0.22, -0.15, 0), m)
+		# deux joues de 2,4 m, porteur et tracteur entre elles
+		# (joues ajourées : deux flasques étroits à la hauteur des axes, les galets restent visibles)
+		for sj in [-1.0, 1.0]:
+			RemonteeKit.boite_en(sab, Vector3(0.03, 0.14, 2.0), Vector3(xv + sj * 0.12, -rc - 0.15, 0), m)
+			RemonteeKit.boite_en(sab, Vector3(0.03, 0.12, 2.0), Vector3(xv + sj * 0.12, -0.57, 0), m)
+			for kz2 in [-0.95, 0.0, 0.95]:
+				RemonteeKit.boite_en(sab, Vector3(0.03, 0.50, 0.10), Vector3(xv + sj * 0.12, -0.38, kz2), m)
+		for kz in [-0.7, 0.7]:
+			# galet du porteur, juste sous le câble ; galet du tracteur dessous (Y_TRACTEUR 0,45 m), qui tourne
+			var r_p: float = 0.15
+			RemonteeKit.cylindre(sab, r_p, r_p, 0.12, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(xv, -rc - r_p, kz)), "acier_noir", 12)
+			RemonteeKit.cylindre(sab, 0.025, 0.025, 0.26, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(xv, -rc - r_p, kz)), "acier_noir", 6)
+			var r_t: float = 0.10
+			var yg: float = -0.45 - 0.02 - r_t
+			if _maillage_galet == null:
+				_maillage_galet = RollerMesh.build_galet(true)
+			var kg: float = r_t / RollerMesh.R_BANDE
+			var gmi: MeshInstance3D = MeshInstance3D.new()
+			gmi.name = "GaletTracteur"
+			gmi.mesh = _maillage_galet
+			gmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			gmi.transform = Transform3D(Basis(Vector3.FORWARD, PI * 0.5).scaled(Vector3(kg, kg, kg)), Vector3(xv, yg, kz))
+			sab.add_child(gmi)
+			mobiles.append(gmi)
+			_galets.append([gmi, sx3, r_t])
+			RemonteeKit.cylindre(sab, 0.02, 0.02, 0.26, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(xv, yg, kz)), "acier_noir", 6)
+	# traverse basse à mi-hauteur, sous le passage des nacelles : deux sabots à galet ; croix de contreventement dessous
+	if basse:
+		RemonteeKit.boite_en(self, Vector3(2.0 * xp, 0.28, 0.26), Vector3(0, y_low, 0), m)
+		for sx4 in [-1.0, 1.0]:
+			RemonteeKit.boite_en(self, Vector3(0.30, 0.22, 0.9), Vector3(sx4 * x0, y_low + 0.25, 0), m)
+			RemonteeKit.cylindre(self, 0.16, 0.16, 0.12, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(sx4 * x0, y_low + 0.45, 0)), "acier_noir", 12)
+		var yb0: float = maxf(float(pieds[0]), float(pieds[1])) + 0.5
+		if y_low - yb0 > 1.0:
+			RemonteeKit.poutre(self, Vector3(-xp, float(pieds[0]) + 0.5, 0), Vector3(xp, y_low - 0.14, 0), 0.10, 0.10, m)
+			RemonteeKit.poutre(self, Vector3(xp, float(pieds[1]) + 0.5, 0), Vector3(-xp, y_low - 0.14, 0), 0.10, 0.10, m)
+	# échelle sur la face extérieure d'un poteau, jusqu'à la traverse haute ; prenable
+	_echelle(Vector3(xp + 0.45, float(pieds[1]) + 0.4, 0), Vector3(xp + 0.45, y_top + 0.2, 0))
 
 
 ## Hauteur (locale) d'appui des porteurs.

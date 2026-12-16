@@ -304,13 +304,14 @@ var portees_tph: Dictionary = {}
 const TENSION_TPH_MINI: float = 1100000.0
 const TENSION_TPH_MAXI: float = 3000000.0
 const GARDE_TPH: float = 18.0               # du porteur au sol sous la cabine chargée, loin des gares (m)
+const GARDE_NACELLE: float = 6.0            # ligne de service (nacelle) : ESTIMÉ
 const PRES_GARE_TPH: float = 150.0          # la garde croît de 0 à GARDE_TPH sur cette distance depuis chaque gare
 const H_PYLONE_TPH_MAXI: float = 95.0
 
 
 ## Tension la plus faible qui tient la cabine chargée à `garde` m du sol sur chaque portée (corde entre appuis moins
 ## la flèche du câble et de la charge ponctuelle), et le plus grand manque là où la corde elle-même passe trop bas.
-static func _tension_requise(profil: Array, appuis: Array, masse_kg: float, poids_lin: float) -> Vector2:
+static func _tension_requise(profil: Array, appuis: Array, masse_kg: float, poids_lin: float, garde_loin: float = GARDE_TPH) -> Vector2:
 	var L: float = float(profil[profil.size() - 1][0])
 	var requis: float = 0.0
 	var manque: float = 0.0
@@ -327,7 +328,7 @@ static func _tension_requise(profil: Array, appuis: Array, masse_kg: float, poid
 				k += 1
 			var t: float = clampf((x - float(profil[k][0])) / maxf(float(profil[k + 1][0]) - float(profil[k][0]), 0.001), 0.0, 1.0)
 			var sol: float = lerpf(float(profil[k][1]), float(profil[k + 1][1]), t)
-			var garde: float = GARDE_TPH * minf(1.0, minf(x, L - x) / PRES_GARE_TPH)
+			var garde: float = garde_loin * minf(1.0, minf(x, L - x) / PRES_GARE_TPH)
 			var marge: float = a.y + (b.y - a.y) * (x - a.x) / l - sol - garde
 			var u: float = x - a.x
 			if marge <= 1.0:
@@ -344,6 +345,13 @@ func _regler_tph(cle: String, profil: Array, pylones: Array, places: int) -> Dic
 	var h_gare: float = VehiculeRemontee.hauteur_cable_gare("cabine_tph")
 	var L: float = float(profil[profil.size() - 1][0])
 	var masse: float = 4500.0 + 80.0 * float(places)
+	var garde_loin: float = GARDE_TPH
+	if places > 0 and places <= 6:
+		# nacelle de service (Telepherique.places_cabine() <= 6) : courte suspente, portiques bas — garde réduite à la
+		# nacelle (3,6 m de suspente + 2,4 m sous son plancher) et masse d'une nacelle (ESTIMÉES)
+		h_gare = VehiculeRemontee.H_CABLE_NACELLE
+		masse = 600.0 + 80.0 * float(places)
+		garde_loin = GARDE_NACELLE
 	var poids_lin: float = 2.0 * 0.0056 * 50.0 * 50.0 * 9.81
 	var sols: Array = []
 	for p in pylones:
@@ -362,7 +370,7 @@ func _regler_tph(cle: String, profil: Array, pylones: Array, places: int) -> Dic
 		for k in range(pylones.size()):
 			appuis.append(Vector2(float(pylones[k]["d"]), float(sols[k]) + float(pylones[k]["h"])))
 		appuis.append(Vector2(L, float(profil[profil.size() - 1][1]) + h_gare))
-		res = _tension_requise(profil, appuis, masse, poids_lin)
+		res = _tension_requise(profil, appuis, masse, poids_lin, garde_loin)
 		if (res.y <= 0.0 and res.x <= TENSION_TPH_MAXI) or pylones.is_empty():
 			break
 		var monte: bool = false
@@ -580,6 +588,12 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# modèle des gares d'un télésiège fixe (GareCarenage._fixe) : liste fermée
 		if (v as Dictionary).get("modele_gares") is String and String(v["modele_gares"]) in ["delta_estacade"]:
 			e["modele_gares"] = String(v["modele_gares"])
+		# supports d'un téléphérique : portiques bas à deux poteaux (ligne de service de l'Aiguille du Midi) : liste fermée
+		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) in ["portiques"]:
+			e["pylones"] = String(v["pylones"])
+		# véhicule d'une télécabine imposé (retour d'essai du 16/12/2026 : les cabines d'avant pour Planpraz) : liste fermée
+		if (v as Dictionary).get("vehicule") is String and String(v["vehicule"]) in ["cabine_omega4"]:
+			e["vehicule"] = String(v["vehicule"])
 		# marche pulsée (trains de cabines à pince fixe, arrêts en gare) : {"groupe", "trains", "ecart", "arret", "lent", "acc" (m/s²)}
 		var pu: Variant = (v as Dictionary).get("pulse")
 		if pu is Dictionary:
@@ -744,7 +758,11 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			int(f.get("annee", 0)))
 		# marche pulsée : petites cabines (CWA Omega, 4 places) en trains sur une boucle, quelle que soit la famille du relevé
 		var pulsee: bool = (cables.get(String(f.get("cle", "")), {}) as Dictionary).has("pulse")
-		if pulsee:
+		var impose: String = String((cables.get(String(f.get("cle", "")), {}) as Dictionary).get("vehicule", ""))
+		if String(f.get("famille", "")) == "telecabine" and not impose.is_empty() and not pulsee:
+			# cabine d'avant le choix par constructeur et année (CWA Omega à sa taille d'origine, sans places_cabine)
+			modele = impose
+		elif pulsee:
 			modele = "cabine_omega4"
 			reglages[String(f["cle"])] = {"places": 4}
 		elif String(f.get("famille", "")) == "telecabine" and int(f.get("places", 0)) > 0:
@@ -822,6 +840,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	for cle_c in cables:
 		cables[cle_c].erase("alt_cables")         # (posées sur les pylônes, pas un réglage)
 		cables[cle_c].erase("axe_pylones")
+		cables[cle_c].erase("vehicule")            # (choisi plus haut, pas un réglage)
 		if reglages.has(cle_c):                   # (les téléphériques et les lignes pulsées seulement)
 			(reglages[cle_c] as Dictionary).merge(cables[cle_c], true)
 		else:

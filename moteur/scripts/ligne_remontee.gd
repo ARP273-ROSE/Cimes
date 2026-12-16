@@ -7824,6 +7824,11 @@ func _poser_pylones_treillis() -> void:
 			py.l_sabot = SABOT_TPH
 			if String(reglage("pylones", "")) == "sombres":
 				py.matiere_fut = "peinture_anthracite"
+			elif String(reglage("pylones", "")) == "portiques":
+				# portiques bas de la ligne de service de l'Aiguille du Midi (PyloneTreillis._construire_portique)
+				py.portique = true
+				py.sol_xz = func(x: float, z: float) -> float:
+					return _sol(x, -d + z) - t
 		# sabots : 7 m, plus longs sur un pylône à grande déviation (le P3
 		# de l'Olympique porte 40 galets par voie)
 		py.l_sabot = SABOT_TPH if vaetvient() else l_sabot_3s(p)
