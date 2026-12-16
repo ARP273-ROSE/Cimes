@@ -94,6 +94,7 @@ func preparer(main: Node) -> void:
 		_poser_rames(l)
 		_prevoir_voie(l)
 	_lancer_voie()
+	add_child(load("res://cimes/affichage_gares.gd").new())   # écrans des départs et plaques au nom des gares
 	var resume: Array = []
 	for l in lignes:
 		resume.append({"cle": l["cle"], "longueur": snappedf(l["L"], 1.0), "arrets": (l["stops"] as Array).size(),
