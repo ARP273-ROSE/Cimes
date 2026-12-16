@@ -2,7 +2,7 @@
 ## remontée de chaque modèle que la station porte — posé au point d'embarquement, emporté, déposé près de la gare
 ## amont, plus haut qu'au départ. Aucun nom de ligne ici : le banc lit ce que la station contient.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_station.gd -- --mode=normal --station=X.cimes
-## Cabines où l'on entre à pied (`_a_pied` : funitel d'office, toute télécabine débrayable et le 3S avec `--par-la-porte`) :
+## Cabines où l'on entre à pied (`_a_pied` : funitel et 3S d'office, toute télécabine débrayable avec `--par-la-porte`) :
 ## le skieur attend sur le quai, à côté du passage des cabines, MARCHE dans celle qui passe portes ouvertes (vraies
 ## collisions : parois, vantaux, banquettes), fait le trajet, puis ressort à pied sur le quai d'arrivée. Posé dans le
 ## passage des cabines, il est poussé par leur paroi de bout et n'entre que si le lanceur la lui fait traverser
@@ -90,8 +90,12 @@ func _tph(lg: LigneRemontee) -> bool:
 
 
 ## Ligne où le banc entre et sort à pied par la porte des cabines.
+## (3S : ses cabines ont de vraies parois — posé dans leur passage, il n'était à bord que si une cabine arrivait pile sur
+## lui ; sinon la suivante le poussait, ou la dépose le remettait sur son toit : « rien en 60 s », au hasard de l'heure
+## d'arrivée, banc du 16/12/2026 à Zermatt et aux 3 Vallées)
 func _a_pied(lg: LigneRemontee) -> bool:
-	return lg.famille.begins_with("cabine") and not lg.vaetvient() and not lg.pulsee() and (lg.funitel() or _par_porte)
+	return lg.famille.begins_with("cabine") and not lg.vaetvient() and not lg.pulsee() \
+		and (lg.funitel() or lg.tricable() or _par_porte)
 
 
 ## Où il attend (repère de la ligne) : sur le quai, à `ecart` m du flanc des cabines, 2 m avant la ligne d'arrêt (les
