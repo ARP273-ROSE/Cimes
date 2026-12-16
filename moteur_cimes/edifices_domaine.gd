@@ -196,7 +196,7 @@ func preparer(main: Node, seul: int = -1) -> void:
 			lab.pixel_size = float(tx[2]) / 96.0
 			lab.modulate = tx[3]
 			lab.outline_size = 0
-			lab.shaded = true
+			lab.shaded = not bool(tx[4])
 			lab.double_sided = false
 			lab.transform = tx[0]
 			lab.visibility_range_end = PORTEE
@@ -423,7 +423,7 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 						F.boite(F.surf(surfaces, volets), Vector3(xv - l * 0.22, 0.0, -0.05), Vector3(xv + l * 0.22, hf, 0.05), xr)
 		"texte":
 			# inscription en texte simple, posée sur un mur : « vers » = direction (degrés, comme « fenetres ») vers
-			# laquelle elle se lit ; « h » = hauteur des lettres ; « couleur » [r, g, b]. Caractères de contrôle retirés.
+			# laquelle elle se lit ; « h » = hauteur des lettres ; « couleur » [r, g, b] ; « lumineux » : true. Caractères de contrôle retirés.
 			if not (p.get("t") is String) or not _nombre(p.get("vers"), -360.0, 360.0) or not _nombre(p.get("h"), 0.05, 10.0):
 				return false
 			var txt: String = ""
@@ -438,7 +438,9 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 				col = Color((cv as Vector3).x, (cv as Vector3).y, (cv as Vector3).z)
 			var az3: float = deg_to_rad(float(p["vers"]))
 			var d3: Vector3 = Vector3(cos(az3), 0.0, sin(az3))
-			_textes_local.append([Transform3D(Basis(Vector3.UP.cross(d3), Vector3.UP, d3), c), txt, float(p["h"]), col])
+			# (« lumineux » : lettres éclairées de l'intérieur, sans ombrage — visibles la nuit)
+			_textes_local.append([Transform3D(Basis(Vector3.UP.cross(d3), Vector3.UP, d3), c), txt, float(p["h"]), col,
+				p.get("lumineux", false) == true])
 		"garde_corps":
 			if not _nombre(p.get("r"), 0.3, 100.0):
 				return false
