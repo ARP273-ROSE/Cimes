@@ -18,3 +18,6 @@ build/
 outils/local.env
 moteur_exporte/
 dist/
+
+# Modèles 3D achetés (licence : pas de redistribution) : seulement dans la copie de travail
+moteur/modeles_prives/

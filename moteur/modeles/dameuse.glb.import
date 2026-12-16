@@ -8,7 +8,7 @@ path="res://.godot/imported/dameuse.glb-7df92354e82f102f8708431046577aa9.scn"
 
 [deps]
 
-source_file="res://modeles/leger/dameuse.glb"
+source_file="res://modeles/dameuse.glb"
 dest_files=["res://.godot/imported/dameuse.glb-7df92354e82f102f8708431046577aa9.scn"]
 
 [params]

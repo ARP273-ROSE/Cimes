@@ -3,6 +3,7 @@
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
 ##       --modele=rame|edifice|voie|cabine|cabine_pulse|funitel|faune [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--nacelle] [--lieu=NOM (funitel)] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
 ##   --modele=ligne [--famille=F] [--constructeur=C] : une ligne courte (gares, pylônes) de la famille F.
+##   --modele=glb --fichier=CHEMIN.glb : un modèle 3D brut (sol à y = 0), nombre de triangles.
 ##   --modele=dameuse : la dameuse de nuit (corps, chenilles, flèche du treuil ; --tour : angle de la flèche).
 ##   --modele=panneau : un poteau de flèches indicatrices de pistes (PanneauxDirections).
 ##       [--fov=DEGRÉS]   (angle de la caméra, 32° par défaut ; vue intérieure d'une rame : --fov=70 --vue=180,4,11
@@ -11,7 +12,7 @@
 ##       [--passagers]   (cabine_pulse, telecabine : toutes les places occupées, et contrôle que chaque occupant — passager
 ##                        dessiné, ou joueur assis à chaque place — reste dans la caisse ; code de sortie 1 sinon)
 ##   --modele=telecabine : la télécabine ordinaire de la même famille (témoin du contrôle des occupants).
-##       [--famille=FAMILLE] (cabine_omega4 par défaut : cabine_sigma_diamond, cabine_ancienne…) [--places=N] (places de la
+##       [--famille=FAMILLE] (cabine_omega4 par défaut : cabine_sigma_diamond, cabine_ancienne…) [--places=N] [--livree=Tignes|Val d'Isère] [--lieu=NOM] (places de la
 ##       fiche, VehiculeRemontee.places_cabine : 4 à 16 ; caisse à la taille)
 ##   --modele=gare_funitel : une ligne de funitel courte (voie 7,2 m, trois pylônes), en marche ; --vise dans le repère
 ##                           de la ligne (gare aval : z de 0 au fond) ; à la capture, l'angle de chaque poulie de gare.
@@ -201,6 +202,24 @@ func _initialize() -> void:
 		ll.construire()
 		_lf = ll
 		_attente = 400
+	elif modele == "glb":
+		# --fichier=CHEMIN.glb : un modèle 3D brut (mise au point de l'export : repère, taille, pièces), sol à y = 0
+		sol.position.y = 0.0
+		var chemin_g: String = ""
+		for a4 in OS.get_cmdline_user_args():
+			if a4.begins_with("--fichier="):
+				chemin_g = a4.trim_prefix("--fichier=")
+		var doc := GLTFDocument.new()
+		var etat := GLTFState.new()
+		if doc.append_from_file(chemin_g, etat) == OK:
+			var sc_g: Node = doc.generate_scene(etat)
+			racine.add_child(sc_g)
+			var tri_g: int = 0
+			for mi_g in sc_g.find_children("*", "MeshInstance3D", true, false):
+				for k_g in range((mi_g as MeshInstance3D).mesh.get_surface_count()):
+					var ar_g: Array = (mi_g as MeshInstance3D).mesh.surface_get_arrays(k_g)
+					tri_g += (ar_g[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if ar_g[Mesh.ARRAY_INDEX] != null else (ar_g[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+			print("GLB %s : %d triangles" % [chemin_g, tri_g])
 	elif modele == "dameuse":
 		# dameuse de nuit (Dameuses) : corps et flèche du treuil (modèle 3D), chenilles animées ; --tour=DEGRÉS fait
 		# tourner la flèche (0 : au repos, bec vers l'arrière)
@@ -247,6 +266,10 @@ func _initialize() -> void:
 				v2.famille = a3.trim_prefix("--famille=")
 			elif a3.begins_with("--places=") and "places_cabine" in v2:
 				v2.set("places_cabine", int(a3.trim_prefix("--places=")))
+			elif a3.begins_with("--livree="):
+				v2.livree = a3.trim_prefix("--livree=")
+			elif a3.begins_with("--lieu="):
+				v2.lieu = a3.trim_prefix("--lieu=")
 		v2.cabine = true
 		v2.teinte = teinte
 		v2.sans_tige = modele == "cabine_pulse"
@@ -365,12 +388,28 @@ func _occupants_dans_la_caisse(v: VehiculeRemontee) -> bool:
 	# (coque et vitrage : entre deux bandes de cadre, la coque seule n'a de sommets qu'aux arêtes des angles)
 	var cv: PackedVector3Array = coque.get_faces()
 	cv.append_array((mailles["vitres"] as Mesh).get_faces())
+	if not v._glb_caisse().is_empty():
+		# (caisse d'après un modèle 3D : ses faces, vitrage compris)
+		cv = (VehiculeRemontee._maillages_glb(v._glb_caisse(), v.famille, v.teinte)["caisse"] as Mesh).get_faces()
 	var bb: AABB = AABB(cv[0], Vector3.ZERO)
 	for q in cv:
 		bb = bb.expand(q)
 		var b: int = int(floor(q.y / tr))
 		var e: Vector2 = prof.get(b, Vector2.ZERO)
 		prof[b] = Vector2(maxf(e.x, absf(q.x)), maxf(e.y, absf(q.z)))
+	if not v._glb_caisse().is_empty():
+		# (modèle 3D : grandes vitres sans sommets entre leurs angles — les faces coupées à chaque tranche)
+		for k in range(0, cv.size(), 3):
+			var tri3: Array = [cv[k], cv[k + 1], cv[k + 2]]
+			for j in range(3):
+				var qa: Vector3 = tri3[j]
+				var qb: Vector3 = tri3[(j + 1) % 3]
+				for b2 in range(int(floor(minf(qa.y, qb.y) / tr)) + 1, int(floor(maxf(qa.y, qb.y) / tr)) + 1):
+					var u: float = (b2 * tr - qa.y) / (qb.y - qa.y)
+					var qi: Vector3 = qa.lerp(qb, u)
+					for b3 in [b2 - 1, b2]:
+						var e2: Vector2 = prof.get(b3, Vector2.ZERO)
+						prof[b3] = Vector2(maxf(e2.x, absf(qi.x)), maxf(e2.y, absf(qi.z)))
 	var cles: Array = prof.keys()
 	cles.sort()
 	print("OCCUPANTS caisse : %s, échelle %s ; coque %s (repère de la coque) ; %d places (%d par banquette)" % [

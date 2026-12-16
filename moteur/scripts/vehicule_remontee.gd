@@ -1400,6 +1400,9 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 		# (bassin au-dessus de l'assise : 4 cm au-delà de son milieu ; dans la petite cabine, au milieu — la tête
 		# touchait la paroi, qui se resserre vers le toit)
 		var zs: float = BANC_Z * echelle_caisse().z + (0.0 if petite_cabine() else 0.04) - 0.42
+		if not _glb_caisse().is_empty():
+			zs = BANC_Z_GLB + 0.04 - 0.42
+			y_banc += DY_ASSISE_GLB
 		return Vector3(xi, y_banc - 0.45, -zs if avant else zs)
 	var W: float = _largeur_siege()
 	var k: int = i if i >= 0 else maxi(0, places / 2 - 1)
@@ -1417,6 +1420,8 @@ func petite_cabine() -> bool:
 func echelle_caisse() -> Vector3:
 	if petite_cabine():
 		return ECH_CAISSE_PULSE
+	if not _glb_caisse().is_empty():
+		return Vector3.ONE                      # (le modèle est déjà à ses places)
 	if cabine and places_cabine > 0:
 		return echelle_places(places_cabine)
 	return Vector3.ONE
@@ -1536,6 +1541,11 @@ func formes_collision(cote_ext: float) -> Array:
 		f.append([Vector3(2.2, 0.45, 0.40), Vector3(0, yb + 0.37, BANC_Z), false])      # banquettes
 		f.append([Vector3(2.2, 0.45, 0.40), Vector3(0, yb + 0.37, -BANC_Z), false])
 		var ech: Vector3 = echelle_caisse()
+		if not _glb_caisse().is_empty():
+			# (caisse du modèle : 2,28 ou 2,71 m en travers, 2,05 m dans le sens du câble, banquettes à ±0,59 m)
+			ech = Vector3(0.97 if _glb_caisse() == "telecabine_8" else 1.16, 1.0, 1.25)
+			f[6][1] = Vector3(0, yb + 0.37 + DY_ASSISE_GLB, BANC_Z_GLB / 1.25)
+			f[7][1] = Vector3(0, yb + 0.37 + DY_ASSISE_GLB, -BANC_Z_GLB / 1.25)
 		if ech != Vector3.ONE:
 			# (caisse réduite ou agrandie dans le plan : parois et banquettes avec elle)
 			for e in f:
@@ -2155,6 +2165,9 @@ func _cabine() -> void:
 	RemonteeKit.poutre(self, Vector3(0.26, -hs + 0.10, 0), Vector3(-0.42, -hs + 0.12, 0), 0.12, 0.07, sus_m)
 	for xp in [-0.30, 0.14]:
 		RemonteeKit.boite_en(self, Vector3(0.07, 0.20, 0.10), Vector3(xp, -hs + 0.0, 0), sus_m)
+	if not _glb_caisse().is_empty():
+		_caisse_glb(_glb_caisse(), hs)
+		return
 	var cab: Node3D = Node3D.new()
 	cab.name = "Caisse"
 	cab.position = Vector3(0, -hs - 0.10, 0)
@@ -2258,6 +2271,104 @@ func _cabine() -> void:
 				RemonteeKit.boite_en(cab, Vector3(0.20, 0.06, 0.30), Vector3(-1.36, yk, zp), "acier_noir")
 			for dz in [-0.12, 0.12]:
 				RemonteeKit.barre(cab, Vector3(-1.45, -H + 0.62, zp + dz), Vector3(-1.45, -H + 1.62, zp + dz), 0.015, "acier_noir", 6)
+
+
+## Caisse d'après un modèle 3D acheté, s'il est là (Modeles3D, res://modeles_prives/ : « telecabine_8 », « telecabine_10 » — cabine à facettes vitrée tout autour,
+## 8 ou 10 places, modèle acheté, logo retiré ; 8 places : une place de moins par banquette, caisse raccourcie d'autant)
+## pour les Sigma Diamond de 8 et 10 places ; "" sinon (caisse dessinée). Pince et suspente restent celles du moteur ;
+## plancher au niveau de celui de la caisse dessinée (quais inchangés).
+func _glb_caisse() -> String:
+	var nom: String = ""
+	if famille == "cabine_sigma_diamond" and not petite_cabine() and places_cabine in [8, 10]:
+		nom = "telecabine_%d" % places_cabine
+	elif famille == "cabine_diamond" and not petite_cabine() and places_cabine in [0, 10]:
+		nom = "telecabine_10"                   # (Diamond EVO de 10 places : Vallon de l'Iseran)
+	# (modèle acheté, hors dépôt : absent, la caisse dessinée)
+	return nom if not nom.is_empty() and Modeles3D.existe(nom) else ""
+
+
+## Banquettes de la caisse du modèle : milieu des assises (de part et d'autre), assise 7 cm plus haute que la dessinée.
+const BANC_Z_GLB: float = 0.59
+const DY_ASSISE_GLB: float = 0.07
+## Hauteur des inscriptions de la station sur la caisse du modèle (bandeau plein du bas, où le modèle portait le logo retiré ; repère de la caisse).
+const Y_INSCRIPTION_GLB: float = -2.13
+
+
+func _caisse_glb(nom: String, hs: float) -> void:
+	var cab: Node3D = Node3D.new()
+	cab.name = "Caisse"
+	cab.position = Vector3(0, -hs - 0.10, 0)
+	add_child(cab)
+	var mm: Dictionary = _maillages_glb(nom, famille, teinte)
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = "Coque"
+	mi.mesh = mm.get("caisse")
+	cab.add_child(mi)
+	# portes : deux vantaux qui coulissent vers l'extérieur, le long des faces (comme la caisse dessinée)
+	for sz in [-1.0, 1.0]:
+		var v: Node3D = Node3D.new()
+		v.name = "Vantail%s" % ("Avant" if sz < 0 else "Arriere")
+		cab.add_child(v)
+		var mp: MeshInstance3D = MeshInstance3D.new()
+		mp.mesh = mm.get("porte_m" if sz < 0 else "porte_p")
+		v.add_child(mp)
+		var sk: Node3D = Node3D.new()
+		sk.name = "SkisRanges"
+		sk.visible = false
+		v.add_child(sk)
+		for dz2 in [-0.04, 0.04]:
+			RemonteeKit.boite_en(sk, Vector3(0.03, 1.55, 0.075), Vector3(1.24, -1.10, sz * 0.25 + dz2), "assise_bleue")
+		_skis_ranges.append(sk)
+		_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * PORTE_DEMI)])
+	# numéro sur le bandeau du haut, aux quatre faces
+	var no: String = "%02d" % numero
+	var ax: float = 1.16 if nom == "telecabine_8" else 1.375
+	for f in [[Vector3(0, -0.04, 1.045), 0.0], [Vector3(0, -0.04, -1.045), PI], [Vector3(ax, -0.04, 0.0), PI * 0.5],
+			[Vector3(-ax, -0.04, 0.0), -PI * 0.5]]:
+		_numero(cab, no, f[0], f[1], 56, 0.0018, Color(1, 1, 1), 0.0, "%02d")
+	# nom de la station (livrée, lieu) : placé pour la caisse dessinée, reporté sur les faces droites du modèle
+	var lg: Node3D = Node3D.new()
+	lg.name = "Inscriptions"
+	cab.add_child(lg)
+	_logo_station(lg, 1.0)
+	for c in lg.get_children():
+		if c is Node3D:
+			var n3: Node3D = c
+			var p3: Vector3 = n3.position
+			# (réduites à la hauteur du bandeau, 0,2 m)
+			if absf(p3.x) > absf(p3.z):
+				p3 = Vector3(signf(p3.x) * (ax + 0.012), Y_INSCRIPTION_GLB, p3.z * 0.55)
+			else:
+				p3 = Vector3(p3.x * 0.55, Y_INSCRIPTION_GLB, signf(p3.z) * 1.040)
+			n3.position = p3
+			n3.rotation.x = 0.0
+			n3.scale *= 0.55
+
+
+## Maillages habillés du modèle (matières du moteur, livrée de la ligne), partagés par modèle, famille et teinte.
+static func _maillages_glb(nom: String, fam: String, teinte_: String) -> Dictionary:
+	var cle: String = "glb|" + nom + "|" + fam + "|" + teinte_
+	_caches_verrou.lock()
+	var deja: Dictionary = _cache_cabines.get(cle, {})
+	_caches_verrou.unlock()
+	if not deja.is_empty():
+		return deja
+	var res: Dictionary = {}
+	var src: Dictionary = Modeles3D.maillages(nom)
+	var habit: Callable = func(k: String) -> Material:
+		if k in ["caisse", "vitre", "toit", "cadre", "liseré"]:
+			return _mat_cabine(k, fam, teinte_)
+		var m: StandardMaterial3D = RemonteeKit.mat(k if not k.is_empty() else "noir_mat").duplicate()
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		return m
+	for k in src:
+		res[k] = Modeles3D.habiller(src[k], habit)
+	_caches_verrou.lock()
+	if not _cache_cabines.has(cle):
+		_cache_cabines[cle] = res
+	res = _cache_cabines[cle]
+	_caches_verrou.unlock()
+	return res
 
 
 ## Écart des deux câbles porteurs d'une voie du 3S (axe à axe) et hauteur

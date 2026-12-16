@@ -1,23 +1,35 @@
 class_name Modeles3D
-## Modèles 3D importés (res://modeles/, GLB allégés, sans texture, sans marque ni logo ni inscription), en deux variantes
+## Modèles 3D importés (res://modeles/ et res://modeles_prives/, GLB allégés, sans texture, sans marque ni logo ni inscription), en deux variantes
 ## du même nom de fichier :
 ##   res://modeles/complet/NOM.glb — PC : détail d'origine ou presque (seul l'inutile retiré : logos, intérieurs cachés,
 ##       débris), niveaux de détail automatiques à l'import pour la distance ;
 ##   res://modeles/leger/NOM.glb — page web et iPad (et PC allégé) : allègement pièce par pièce selon la surface.
-## La page web n'embarque pas les versions complètes (filtre d'export « modeles/complet/* » du préréglage Web).
+## La page web n'embarque pas les versions complètes (filtres d'export « modeles/complet/* » et
+## « modeles_prives/complet/* » du préréglage Web). Sans le modèle, l'appelant garde son dessin procédural.
 ## Chaque surface porte le nom d'une matière du moteur (« caisse », « vitre », « acier »…), remplacée au chargement.
 
 static var _cache: Dictionary = {}
 static var _verrou: Mutex = Mutex.new()
 
 
-## Variante à charger : la légère sur la page web et en mode allégé, sinon la complète si elle est là.
+## Variante à charger : la légère sur la page web et en mode allégé, sinon la complète si elle est là. Modèles achetés :
+## res://modeles_prives/ (hors dépôt, .gitignore — leur licence interdit de les redistribuer), cherchés d'abord ;
+## modèles du dépôt : res://modeles/ (variantes complet/ et leger/, ou le fichier seul). "" : aucun (dessin du moteur).
 static func chemin(nom: String) -> String:
-	var leger: String = "res://modeles/leger/%s.glb" % nom
-	if OS.has_feature("web") or PerfManager.allege:
-		return leger
-	var complet: String = "res://modeles/complet/%s.glb" % nom
-	return complet if ResourceLoader.exists(complet) else leger
+	var leger_seul: bool = OS.has_feature("web") or PerfManager.allege
+	for base in ["res://modeles_prives/", "res://modeles/"]:
+		var l: Array = [base + "leger/%s.glb" % nom, base + "%s.glb" % nom]
+		if not leger_seul:
+			l.push_front(base + "complet/%s.glb" % nom)
+		for c in l:
+			if ResourceLoader.exists(c):
+				return c
+	return ""
+
+
+## Le modèle est-il là (modèles achetés : seulement dans une copie de travail qui les a) ?
+static func existe(nom: String) -> bool:
+	return not chemin(nom).is_empty()
 
 
 ## Maillages du modèle, par nom de nœud (partagés ; chargés une fois, sous verrou : les lignes se bâtissent sur des fils).
@@ -28,7 +40,8 @@ static func maillages(nom: String) -> Dictionary:
 	if not deja.is_empty():
 		return deja
 	var res: Dictionary = {}
-	var sc: PackedScene = load(chemin(nom))
+	var ch: String = chemin(nom)
+	var sc: PackedScene = load(ch) if not ch.is_empty() else null
 	if sc != null:
 		var inst: Node = sc.instantiate()
 		var pile: Array = [inst]
