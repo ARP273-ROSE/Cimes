@@ -1,0 +1,134 @@
+## Panneaux de la station ouverte, sans la scène du jeu (16/12/2026) : faces des panneaux ronds de piste (une verte,
+## une bleue, une rouge, une noire, tirées des pistes de la station) par le chemin de la page web (atlas dessiné à
+## l'exécution, DomaineSkiable._faces_atlas) ou par celui du PC (--pc : une face par piste), et la plaque « lâchez la
+## perche » des téléskis de face et de dos (TeleskiGare.plaque). Compte les textures et cibles de rendu créées.
+##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_panneaux.gd -- SORTIE (sans .png) \
+##       --station=X.cimes [--pc]
+## Sorties : SORTIE_faces.png, SORTIE_perche.png ; ligne « BANC_PANNEAUX … » ; code 1 si une face manque.
+extends SceneTree
+
+var _sortie: String = ""
+var _pc: bool = false
+var _dom: DomaineSkiable = null
+var _cam: Camera3D = null
+var _etape: int = 0
+var _f: int = 0
+var _sv_crees: int = 0
+var _choisies: Array = []
+var _total: int = 0
+var _perche: Node3D = null
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if not a.begins_with("--"):
+			_sortie = a
+		elif a == "--pc":
+			_pc = true
+	if _sortie == "":
+		_sortie = "res://../build/banc_panneaux"
+	node_added.connect(func(n: Node) -> void:
+		if n is SubViewport:
+			_sv_crees += 1)
+	var env: WorldEnvironment = WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color(0.55, 0.68, 0.85)
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.6, 0.6, 0.6)
+	root.add_child(env)
+	var sol: DirectionalLight3D = DirectionalLight3D.new()
+	sol.rotation = Vector3(-0.8, 0.5, 0.0)
+	root.add_child(sol)
+	_cam = Camera3D.new()
+	_cam.fov = 40.0
+	_cam.position = Vector3(0, 0, 4.2)
+	root.add_child(_cam)
+
+
+func _process(_d: float) -> bool:
+	_f += 1
+	if _etape == 0:
+		if _f < 3:
+			return false
+		var porte: Node = root.get_node_or_null("CimesPorte")
+		if porte != null and not String(porte.get("code_refus")).is_empty():
+			printerr("BANC_PANNEAUX refus de la porte : ", porte.get("code_refus"))
+			quit(2)
+			return true
+		# une piste nommée de chaque couleur
+		var vues: Dictionary = {}
+		for ip in range(PistesDonnees.PISTES.size()):
+			var c: int = PistesDonnees.PISTES[ip][1]
+			if c >= 0 and String(PistesDonnees.PISTES[ip][0]) != "" and not vues.has(c):
+				vues[c] = ip
+		var par_piste: Dictionary = {}
+		var k: int = 0
+		for ip in range(PistesDonnees.PISTES.size()):
+			var c2: int = PistesDonnees.PISTES[ip][1]
+			if c2 < 0 or String(PistesDonnees.PISTES[ip][0]) == "":
+				continue
+			# toutes les pistes de la station passent dans l'atlas (taille réelle) ; quatre seulement sont vues
+			var xs: Array = []
+			if vues.get(c2, -1) == ip:
+				xs.append(Transform3D(Basis.IDENTITY, Vector3(-1.65 + 1.1 * c2, 0.0, 0.0)))
+				_choisies.append([ip, String(PistesDonnees.PISTES[ip][0]), PistesDonnees.NOMS_COULEURS[c2],
+						DomaineSkiable.station_de_piste(ip)])
+			else:
+				xs.append(Transform3D(Basis.IDENTITY, Vector3(0.0, -1000.0, 0.0)))
+			par_piste[ip] = [PistesDonnees.PISTES[ip][0], c2, xs]
+			k += 1
+		print("BANC_PANNEAUX station=%s nom=%s pistes=%d" % [DonneesStation.id_station, DonneesStation.nom_station, k])
+		for e in _choisies:
+			print("  face : piste %d « %s » %s — %s" % e)
+		_total = k
+		DomaineSkiable.atlas_force = not _pc
+		_dom = DomaineSkiable.new()
+		root.add_child(_dom)
+		_dom._faces_panneaux(par_piste)
+		_etape = 1
+		_f = 0
+		return false
+	if _etape == 1:
+		var faces: Array = _dom.find_children("*", "MultiMeshInstance3D", false, false)
+		if faces.size() < _total and _f < 2000:
+			return false
+		var textures: Dictionary = {}
+		for mi in faces:
+			var m: StandardMaterial3D = (mi as MultiMeshInstance3D).material_override
+			if m != null and m.albedo_texture != null:
+				textures[m.albedo_texture.get_rid()] = true
+		_dom._maj_panneaux(_dom._case_numero(Vector3.ZERO))     # (pose les instances autour de la caméra, comme en jeu)
+		print("BANC_PANNEAUX chemin=%s faces=%d textures_faces=%d sous_fenetres=%d atlas=%s vram_textures=%.1f Mo" % [
+				"pc" if _pc else "atlas", faces.size(), textures.size(), _sv_crees, DomaineSkiable.atlas_taille,
+				Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0])
+		if faces.is_empty():
+			quit(1)
+			return true
+		_etape = 2
+		_f = 0
+		return false
+	if _etape == 2:
+		if _f < 4:
+			return false
+		root.get_texture().get_image().save_png(_sortie + "_faces.png")
+		_dom.visible = false
+		_perche = Node3D.new()
+		root.add_child(_perche)
+		var g1: Node3D = Node3D.new()
+		g1.position = Vector3(-0.85, 0, 0)
+		_perche.add_child(g1)
+		TeleskiGare.plaque(g1, "LÂCHEZ\nLA PERCHE", 48, Color(0.65, 0.06, 0.08), Vector3(0, 0.15, 0), -1.5)
+		var g2: Node3D = Node3D.new()           # la même, vue de dos
+		g2.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0.85, 0, 0))
+		_perche.add_child(g2)
+		TeleskiGare.plaque(g2, "LÂCHEZ\nLA PERCHE", 48, Color(0.65, 0.06, 0.08), Vector3(0, 0.15, 0), -1.5)
+		_etape = 3
+		_f = 0
+		return false
+	if _f < 4:
+		return false
+	root.get_texture().get_image().save_png(_sortie + "_perche.png")
+	print("BANC_PANNEAUX_OK")
+	quit(0)
+	return true

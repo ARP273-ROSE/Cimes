@@ -101,6 +101,8 @@ func _ouvrir() -> String:
 	var id_station: String = String((ouverte.call("descripteur") as Dictionary).get("id", "")).to_lower()
 	var re_id: RegEx = RegEx.create_from_string("^[a-z0-9-]{1,48}$")
 	ReseauClient.station_jeu = id_station if re_id.search(id_station) != null else ""
+	DonneesStation.id_station = ReseauClient.station_jeu
+	DonneesStation.nom_station = String((ouverte.call("descripteur") as Dictionary).get("nom_fr", "")).left(80)
 	# fichiers de la station : les petits gardés en mémoire, tous déposés dans un dossier propre à ce lancement pour
 	# les lecteurs qui ouvrent un fichier (relief fin, décor…). Déposés à chaque lancement depuis le paquet qui vient
 	# d'être vérifié : rien n'est relu d'un lancement précédent.
@@ -224,6 +226,11 @@ func _ouvrir_cuite(chemin: String) -> String:
 	DonneesStation.vider()
 	if not DonneesStation.charger_texte((fichiers["domaine.json"] as PackedByteArray).get_string_from_utf8(), "station cuite"):
 		return "donnees_moteur"
+	# (identifiant et nom affiché, pour les panneaux de piste ; une station cuite avant le nom : son identifiant)
+	var id_c: String = String((sommaire as Dictionary).get("station", "")).to_lower()
+	DonneesStation.id_station = id_c if RegEx.create_from_string("^[a-z0-9-]{1,48}$").search(id_c) != null else ""
+	var nom_c: Variant = (sommaire as Dictionary).get("nom", "")
+	DonneesStation.nom_station = (nom_c as String).left(80) if nom_c is String else ""
 	ReliefDonnees.prendre()
 	ReliefLointainDonnees.prendre()
 	ReliefFin.caler()

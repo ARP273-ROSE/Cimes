@@ -819,8 +819,7 @@ func _depart(g: Node3D, znez: float, zc: float) -> void:
 	RemonteeKit.boite_en(g, Vector3(0.22, 0.22, 0.16), Vector3(xf, yf + 1.15, zf), "jaune_securite")
 	RemonteeKit.cylindre(g, 0.06, 0.06, 0.05, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(xf, yf + 1.15, zf + 0.09)), "rouge_val", 12)
 	# panneau « départ » sur le poteau du couloir
-	var lab: MeshInstance3D = RemonteeKit.texte_fige(g, "DÉPART\n%s" % lg.nom_court(), 56, 0.004, Color(0.08, 0.20, 0.55))
-	lab.position = Vector3(c_ext, _gy(g, c_ext, q.z + 9.0) + 1.6, q.z + 9.0)
+	plaque(g, "DÉPART\n%s" % lg.nom_court(), 56, Color(0.08, 0.20, 0.55), Vector3(c_ext, _gy(g, c_ext, q.z + 9.0) + 1.6, q.z + 9.0))
 	_cabane(g, Vector3(xb + sx * x_cabane(), 0, q.z + 2.5), sx)
 
 
@@ -835,9 +834,28 @@ func _arrivee(g: Node3D, zc: float) -> void:
 		var yp: float = _gy(g, x, zz)
 		RemonteeKit.barre(g, Vector3(x, yp - 0.2, zz), Vector3(x, yp + 1.6, zz), 0.022, "jaune_securite", 5)
 		RemonteeKit.boite_en(g, Vector3(0.02, 0.30, 0.42), Vector3(x, yp + 1.4, zz - 0.21), "rouge_val")
-	var lab: MeshInstance3D = RemonteeKit.texte_fige(g, "LÂCHEZ\nLA PERCHE", 48, 0.004, Color(0.65, 0.06, 0.08))
-	lab.position = Vector3(xb + signf(xb) * 1.4, _gy(g, xb + signf(xb) * 1.4, z + 6.0) + 2.2, z + 6.0 + 0.1)
+	var xl: float = xb + signf(xb) * 1.4
+	plaque(g, "LÂCHEZ\nLA PERCHE", 48, Color(0.65, 0.06, 0.08), Vector3(xl, _gy(g, xl, z + 6.0) + 2.2, z + 6.0 + 0.1),
+			_gy(g, xl, z + 6.0) - 0.2)
 	_cabane(g, Vector3(-signf(xb) * (lg.voie * 0.5 + 3.0), 0, zc + 3.0), -signf(xb))
+
+
+## Panneau : plaque blanche opaque cernée de rouge, texte des deux côtés (lisible de face comme de dos), face vers
+## +Z ; poteau gris jusqu'à `y_pied` s'il est donné. Le texte seul, sans plaque, flottait et paraissait transparent
+## (retour d'utilisateur, 16/12/2026 : panneau « lâchez la perche » transparent).
+static func plaque(g: Node3D, texte: String, taille: int, coul: Color, pos: Vector3, y_pied: float = NAN) -> void:
+	var av: MeshInstance3D = RemonteeKit.texte_fige(g, texte, taille, 0.004, coul)
+	av.position = pos
+	var bb: AABB = av.mesh.get_aabb()
+	var t: Vector3 = Vector3(bb.size.x + 0.18, bb.size.y + 0.14, 0.03)
+	var zc: float = pos.z + bb.position.z - 0.004 - t.z * 0.5
+	var c: Vector3 = Vector3(pos.x + bb.get_center().x, pos.y + bb.get_center().y, zc)
+	RemonteeKit.boite_en(g, t, c, "blanc_plaque")
+	RemonteeKit.boite_en(g, Vector3(t.x + 0.06, t.y + 0.06, t.z * 0.6), c, "rouge_val")
+	var ar: MeshInstance3D = RemonteeKit.texte_fige(g, texte, taille, 0.004, coul)
+	ar.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(c.x + bb.get_center().x, pos.y, zc - t.z * 0.5 - 0.004 + bb.position.z))
+	if not is_nan(y_pied):
+		RemonteeKit.barre(g, Vector3(c.x, y_pied, zc), Vector3(c.x, c.y - t.y * 0.5, zc), 0.035, "peinture_gris", 6)
 
 
 ## Cabane du perchman : planches vertes, grandes vitres, toit d'un pan. Montaval (photos du Signal et du

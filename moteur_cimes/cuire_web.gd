@@ -37,6 +37,7 @@ func _process(_duree: float) -> bool:
 		corps.append(contenu)
 		total += contenu.size()
 	var sommaire: PackedByteArray = JSON.stringify({"station": porte.station.descripteur().get("id", ""),
+			"nom": porte.station.descripteur().get("nom_fr", ""),
 			"signe": porte.station.est_signe(), "lignes": porte.station.nombre_lignes(), "fichiers": entrees}).to_utf8_buffer()
 	var f: FileAccess = FileAccess.open(sortie, FileAccess.WRITE)
 	if f == null:

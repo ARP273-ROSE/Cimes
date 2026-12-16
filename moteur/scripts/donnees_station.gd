@@ -147,6 +147,10 @@ static var porte_passee: bool = false
 ## Dossier où la porte a déposé les fichiers de la station ouverte (un par lancement), ou "".
 static var dossier_pose: String = ""
 static var noms_poses: PackedStringArray = PackedStringArray()
+## Station ouverte par la porte : identifiant et nom affiché (descripteur du paquet, ou sommaire de la station cuite
+## pour la page web) ; vides avec les données intégrées au moteur (Tignes – Val d'Isère). Écrits sur les panneaux.
+static var id_station: String = ""
+static var nom_station: String = ""
 
 
 ## Chemin du fichier de station `nom`, pour les lecteurs qui ouvrent un fichier : celui que la porte a déposé depuis
