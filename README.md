@@ -43,3 +43,4 @@ Wikimedia Commons, CC BY-SA 4.0 (découpés, filtrés, normalisés ; mêmes cond
 Modèle 3D de dameuse : auteur cgjoe (2020), commande privée, utilisé avec autorisation.
 Modèle 3D de cabine de télécabine (8 et 10 places) : HOSP Creative Design, licence achetée (modèle modifié, logo retiré ; fichier hors dépôt, utilisé s'il est présent).
 Modèle 3D de siège de télésiège 4 places : licence achetée (modèle modifié ; auteur non indiqué dans le fichier ; hors dépôt, utilisé s'il est présent).
+Enregistrements sonores de la ligne du Gornergrat (roulement de la crémaillère à trois vitesses, arrêt ; `modeles_prives/sons/`) : commande privée, utilisés avec autorisation (hors dépôt, utilisés s'ils sont présents ; sinon sons synthétisés).

@@ -162,6 +162,31 @@ func _courbes() -> void:
 		"roulement %.1f dB, traction %.1f dB" % [float(res["arret"][2]), float(res["arret"][0])])
 	_verif("Crémaillère : hauteur du roulement = vitesse (30 km/h → 1,0)", absf(float(res["montee"][3]) - 1.0) < 0.02 and absf(float(res["descente"][3]) - 1.0) < 0.02)
 	print("  écran défilant : « %s »" % SonsTrains.defiler(SonsTrains.texte_annonce("Riffelberg", false), 3000))
+	# boucles de roulement à plusieurs vitesses : fondu croisé à puissance constante, hauteur = vitesse vraie
+	var rap: Array = [0.70, 0.88, 1.0]
+	var ok_m: bool = true
+	print("PALIERS (lent 0,70 · moyen 0,88 · plein 1,0) : rapport de vitesse → [poids, hauteur] par boucle")
+	for k in range(0, 13):
+		var vr: float = 0.1 * k
+		var m: Array = SonsTrains.melange_paliers(vr, rap)
+		var pw: float = 0.0
+		for j in range(3):
+			pw += float(m[j][0]) * float(m[j][0])
+			if float(m[j][0]) > 0.0 and vr >= 0.15 * float(rap[j]) and vr <= 1.6 * float(rap[j]) and absf(float(m[j][1]) * float(rap[j]) - vr) > 1e-4:
+				ok_m = false
+		ok_m = ok_m and absf(pw - 1.0) < 1e-4
+		print("  %.1f  %s" % [vr, str(m.map(func(e): return [snappedf(float(e[0]), 0.01), snappedf(float(e[1]), 0.01)]))])
+	_verif("paliers : puissance constante et hauteur rendant la vitesse vraie", ok_m)
+	var seule: Array = SonsTrains.melange_paliers(0.5, [1.0])
+	_verif("paliers : une seule boucle → poids 1, hauteur = rapport", absf(float(seule[0][0]) - 1.0) < 1e-6 and absf(float(seule[0][1]) - 0.5) < 1e-6)
+	# chargement réel : boucles présentes (prises privées s'il y en a, sinon le son synthétisé)
+	var st: Node = SonsTrains.new()
+	st._ready()
+	var noms: Array = st._a_paliers.map(func(e): return String(e[1]))
+	var prive: String = String((st._sons["train_cremaillere"] as Resource).resource_path) if st._sons.has("train_cremaillere") else "?"
+	print("  boucles de roulement chargées : %s ; pleine vitesse depuis %s" % [str(noms), prive])
+	_verif("roulement chargé (au moins la boucle de pleine vitesse)", "train_cremaillere" in noms)
+	st.free()
 
 
 # --- en station --------------------------------------------------------------------------------------------------------
@@ -368,5 +393,5 @@ func _tick_train() -> void:
 		_verif("traction plus forte en montée qu'en descente", float(par_phase["montee"][2]) > float(par_phase["descente"][2]))
 		_verif("hauteur du roulement = vitesse dans les deux sens", absf(float(par_phase["montee"][1]) - float(par_phase["descente"][1])) < 0.05)
 	_verif("à l'arrêt : roulement coupé", par_phase.has("arret") and float(par_phase["arret"][0]) <= -59.0)
-	_verif("trois voix au plus", voix_max <= 3, str(voix_max))
+	_verif("quatre voix au plus", voix_max <= 4, str(voix_max))
 	_fin()

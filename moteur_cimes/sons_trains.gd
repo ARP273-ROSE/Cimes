@@ -6,9 +6,10 @@
 ## Sons : synthétisés (outils/sons_trains.py → res://sounds/trains/*.wav) ; s'ils sont là, des prises privées du même nom
 ## (res://modeles_prives/sons/{leger,complet}/NOM.ogg, hors dépôt) passent devant. Rien ne manque sans elles.
 ##
-## Trois voix au plus (budget de la page web) : A, le roulement et la crémaillère (rame où l'on est, ou la plus proche) ;
-## B, la traction à bord ou la foule sur le quai ; C, les sons brefs (gong, portes, départ, arrêt). À bord d'un train,
-## les voix de bord des remontées (SonsRemontees : ligne, lanceur, skis) sont éteintes : pas plus de voix qu'avant.
+## Quatre voix au plus (budget de la page web ; 5 à bord du Panoramic) : A, le roulement et la crémaillère (rame où l'on
+## est, ou la plus proche) — deux boucles de vitesse à la fois au plus, en fondu croisé ; B, la traction à bord ou la foule
+## sur le quai ; C, les sons brefs (gong, portes, départ, arrêt). À bord d'un train, les voix de bord des remontées
+## (SonsRemontees : ligne, lanceur, skis) sont éteintes.
 ##
 ## Repères sourcés : ligne de 9,34 km, 1 485 m de dénivelé, 200 ‰ au plus, crémaillère Abt, triphasé 725 V 50 Hz,
 ## freinage par récupération (moteurs asynchrones en survitesse à la descente) — de.wikipedia « Gornergratbahn » ; arrêts
@@ -18,8 +19,12 @@
 extends Node
 
 const DOSSIER: String = "res://sounds/trains/"
-const NOMS: Array = ["train_cremaillere", "train_traction", "train_gong", "train_portes", "train_depart", "train_arret", "quai_foule"]
-const BOUCLES: Array = ["train_cremaillere", "train_traction", "quai_foule"]
+const NOMS: Array = ["train_cremaillere", "train_cremaillere_lent", "train_cremaillere_moyen", "train_traction", "train_gong", "train_portes", "train_depart", "train_arret", "quai_foule"]
+const BOUCLES: Array = ["train_cremaillere", "train_cremaillere_lent", "train_cremaillere_moyen", "train_traction", "quai_foule"]
+## Boucles de roulement à plusieurs vitesses (prises privées de la descente, si elles sont là) : [nom, vitesse de la prise
+## rapportée à la pleine, V_PRISE]. Rapports lus sur la raie d'engrènement des prises (128, 162, 184 Hz) : 0,70 et 0,88 ;
+## pleine vitesse de la prise = 30 km/h ESTIMÉ. Sans elles : la boucle unique (prise privée ou synthétisée).
+const PALIERS: Array = [["train_cremaillere_lent", 0.70], ["train_cremaillere_moyen", 0.88], ["train_cremaillere", 1.0]]
 const PAS_ABT: float = 0.12               # m : pas de la crémaillère Abt (deux lames décalées d'un demi-pas)
 const V_PRISE: float = 8.333              # m/s : vitesse à laquelle les boucles sont jouées à hauteur 1 (30 km/h)
 const G: float = 9.81
@@ -31,7 +36,8 @@ const DUREE_ANNONCE: float = 22.0         # s : l'annonce reste à l'écran
 
 var td: Node = null
 var _sons: Dictionary = {}
-var _a: AudioStreamPlayer = null
+var _a: AudioStreamPlayer = null           # roulement à pleine vitesse (train_cremaillere)
+var _a_paliers: Array = []                 # [joueur, nom, rapport] des boucles présentes, du plus lent au plus rapide
 var _b: AudioStreamPlayer = null
 var _c: AudioStreamPlayer = null
 var _rame_prec: Dictionary = {}
@@ -70,6 +76,9 @@ func _ready() -> void:
 		if st != null:
 			_sons[nom] = st
 	_a = _joueur()
+	for pl in PALIERS:
+		if _sons.has(pl[0]):
+			_a_paliers.append([_a if String(pl[0]) == "train_cremaillere" else _joueur(), pl[0], float(pl[1])])
 	_b = _joueur()
 	_c = _joueur()
 
@@ -166,7 +175,7 @@ func _process_corps(delta: float) -> void:
 
 
 func _eteindre(delta: float) -> void:
-	for p in [_a, _b]:
+	for p in _joueurs_boucles():
 		if p.playing:
 			p.volume_db = move_toward(p.volume_db, -60.0, delta * 60.0)
 			if p.volume_db <= -59.0:
@@ -187,6 +196,61 @@ func _boucle(p: AudioStreamPlayer, nom: String, db: float, h: float, delta: floa
 	p.pitch_scale = clampf(move_toward(p.pitch_scale, h, delta * 1.5), 0.1, 4.0)
 	if db <= -59.0 and p.volume_db <= -59.0 and p.playing:
 		p.stop()
+
+
+func _joueurs_boucles() -> Array:
+	var l: Array = [_a, _b]
+	for e in _a_paliers:
+		if e[0] != _a:
+			l.append(e[0])
+	return l
+
+
+## Poids et hauteurs des boucles de roulement au rapport de vitesse vr (vitesse / V_PRISE), `rapports` : ceux des boucles
+## présentes, croissants. Entre deux paliers, fondu croisé à puissance constante, chacune rejouée à la hauteur qui rend
+## la vitesse vraie (vr / rapport de sa prise) ; sous le plus lent ou au-dessus du plus rapide, celle-là seule. Une seule
+## boucle : poids 1, hauteur vr. [[poids (0…1), hauteur], …] dans l'ordre de `rapports` (pur : lu par les bancs).
+static func melange_paliers(vr: float, rapports: Array) -> Array:
+	var out: Array = []
+	var n: int = rapports.size()
+	for k in range(n):
+		out.append([0.0, clampf(vr / float(rapports[k]), 0.15, 1.6)])
+	if n == 0:
+		return out
+	if vr <= float(rapports[0]):
+		out[0][0] = 1.0
+	elif vr >= float(rapports[n - 1]):
+		out[n - 1][0] = 1.0
+	else:
+		for k in range(n - 1):
+			var a: float = rapports[k]
+			var b: float = rapports[k + 1]
+			if vr >= a and vr <= b:
+				var u: float = (vr - a) / (b - a)
+				out[k][0] = cos(u * PI * 0.5)
+				out[k + 1][0] = sin(u * PI * 0.5)
+	return out
+
+
+## Roulement : volume `db` (courbe_roulement), réparti entre les boucles de vitesse présentes. Ligne à adhérence : la
+## boucle de pleine vitesse seule, une octave plus bas (comme avant).
+func _roulement(db: float, vr: float, cremaillere: bool, delta: float) -> void:
+	if _a_paliers.is_empty():
+		return
+	var rapports: Array = _a_paliers.map(func(e): return float(e[2]))
+	var m: Array = melange_paliers(vr, rapports) if cremaillere else []
+	for k in range(_a_paliers.size()):
+		var e: Array = _a_paliers[k]
+		var w: float = 0.0
+		var h: float = 1.0
+		if cremaillere:
+			w = float(m[k][0])
+			h = float(m[k][1])
+		elif String(e[1]) == "train_cremaillere":
+			w = 1.0
+			h = clampf(vr * 0.5, 0.15, 1.6)
+		var d: float = db + 20.0 * log(w) / log(10.0) if w > 0.01 else -60.0
+		_boucle(e[0], e[1], maxf(d, -60.0), h, delta)
 
 
 func _bref(nom: String, db: float, apres: float = 0.0) -> void:
@@ -232,9 +296,10 @@ func _a_bord(delta: float, r: Dictionary) -> void:
 	var cr: bool = bool(l["cremaillere"])
 	var ro: Array = courbe_roulement(v, _effort, cr)
 	var tr: Array = courbe_traction(v, _effort)
-	_boucle(_a, "train_cremaillere", ro[0], ro[1], delta)
+	_roulement(float(ro[0]), absf(v) / V_PRISE, cr, delta)
 	_boucle(_b, "train_traction", tr[0], tr[1], delta)
-	mesure = {"v": v, "pente": pente, "effort": _effort, "roul_db": _a.volume_db, "roul_h": _a.pitch_scale,
+	var dom: AudioStreamPlayer = _dominant()
+	mesure = {"v": v, "pente": pente, "effort": _effort, "roul_db": _db_total(), "roul_h": dom.pitch_scale, "roul_boucle": _nom_dominant(),
 		"trac_db": _b.volume_db, "trac_h": _b.pitch_scale, "portes": float(e["portes"]), "voix": _voix()}
 	# arrêt : desserrage d'air
 	if absf(_v_prec) > 0.3 and absf(v) < 0.05:
@@ -278,9 +343,34 @@ func _bandeau(txt: String) -> void:
 		hud.call("flash", txt, 6.0)
 
 
+func _dominant() -> AudioStreamPlayer:
+	var mx: AudioStreamPlayer = _a
+	for e in _a_paliers:
+		if (e[0] as AudioStreamPlayer).volume_db > mx.volume_db:
+			mx = e[0]
+	return mx
+
+
+func _nom_dominant() -> String:
+	for e in _a_paliers:
+		if e[0] == _dominant():
+			return String(e[1])
+	return "train_cremaillere"
+
+
+## Volume cumulé des boucles de roulement (somme des puissances, dB).
+func _db_total() -> float:
+	var pw: float = 0.0
+	for e in _a_paliers:
+		var p: AudioStreamPlayer = e[0]
+		if p.playing:
+			pw += pow(10.0, p.volume_db / 10.0)
+	return maxf(10.0 * log(maxf(pw, 1e-6)) / log(10.0), -60.0)
+
+
 func _voix() -> int:
 	var n: int = 0
-	for p in [_a, _b, _c]:
+	for p in _joueurs_boucles() + [_c]:
 		if p.playing:
 			n += 1
 	return n
@@ -321,13 +411,13 @@ func _a_pied(delta: float, sk: Node3D) -> void:
 			dp = d2
 			proche = r
 	if proche.is_empty():
-		_boucle(_a, "train_cremaillere", -60.0, 1.0, delta)
+		_roulement(-60.0, 0.0, true, delta)
 	else:
 		var e2: Dictionary = proche["etat"]
 		var l2: Dictionary = proche["ligne"]
 		var v2: float = float(e2["v"])
 		var ro: Array = courbe_roulement(v2, effort_norme(v2, _pente(l2, float(e2["s"])), 0.0), bool(l2["cremaillere"]))
-		_boucle(_a, "train_cremaillere", float(ro[0]) + 4.0 - 20.0 * log(maxf(dp, 6.0) / 6.0) / log(10.0), ro[1], delta)
+		_roulement(float(ro[0]) + 4.0 - 20.0 * log(maxf(dp, 6.0) / 6.0) / log(10.0), absf(v2) / V_PRISE, bool(l2["cremaillere"]), delta)
 		# portes et départ de la rame à quai, entendus depuis le quai
 		var p: float = float(e2["portes"])
 		var p0: float = float(proche.get("portes_son", p))
@@ -338,7 +428,7 @@ func _a_pied(delta: float, sk: Node3D) -> void:
 				_bref("train_depart", -10.0, 0.6)
 		proche["portes_son"] = p
 	_boucle(_b, "quai_foule", -18.0 if not _quai.is_empty() else -60.0, 1.0, delta, 20.0)
-	mesure = {"v": float(proche["etat"]["v"]) if not proche.is_empty() else 0.0, "roul_db": _a.volume_db, "roul_h": _a.pitch_scale,
+	mesure = {"v": float(proche["etat"]["v"]) if not proche.is_empty() else 0.0, "roul_db": _db_total(), "roul_h": _dominant().pitch_scale,
 		"foule_db": _b.volume_db, "quai": not _quai.is_empty(), "voix": _voix()}
 
 
