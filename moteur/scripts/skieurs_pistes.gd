@@ -82,6 +82,8 @@ var positions: PackedVector3Array = PackedVector3Array()     # pieds des skieurs
 ## Tampons des MultiMesh (12 flottants de transformée + 4 de couleur par place), écrits d'un coup à chaque image :
 ## deux set_instance_transform par skieur pesaient autant que le reste (relevé du cœur, 17/11/2026).
 var _tampons: Array = []
+var _carve_debout: Array = [null, null]   # poses debout sans roulis (pose, chasse-neige), invalidées avec _pose
+var _marche_immobile: Dictionary = {}     # pose à pied immobile
 ## Nuit (0..1, posé par main : CycleJour « eclairage ») : pistes fermées, mais un ou deux skieurs nocturnes, rares,
 ## descendent quand même, frontale allumée (19/11/2026).
 var nuit: float = 0.0
@@ -151,6 +153,8 @@ func preparer(r: ReliefBuilder) -> void:
 	var sqc: Dictionary = SkieurMesh.squelette_chasse()
 	sqc["sans_tibias"] = true
 	_pose_chasse = SkieurMesh.pose_chaussee(sqc)
+	_carve_debout = [null, null]
+	_marche_immobile = {}
 	var maill: Array = [SkieurMesh.passager_squelette(sq, "skis", "casque", mat),
 		SkieurMesh.passager_squelette(sq, "skis", "bonnet", mat),
 		SkieurMesh.passager_squelette(sq, "skis", "casque_f", mat),
@@ -1417,8 +1421,17 @@ func _dessiner(ag2: Dictionary, p2: Vector2, cap: float, roll: float, n_c: Array
 	var ech: float = float(ag2["ech"])
 	var tv: Transform3D = Transform3D(bv * Basis.from_scale(Vector3.ONE * ech), pos)
 	var tombe: bool = typ == "tombe"
-	var r: Dictionary = SkieurMesh.poser_carve(_pose_chasse if typ == "debutant" else _pose,
-		(bi * n).normalized(), (bi * Vector3.UP).normalized(), 0.0 if tombe else roll)
+	var roll_e: float = 0.0 if tombe else roll
+	var r: Dictionary
+	if n == Vector3.UP and roll_e == 0.0:
+		# (debout sur le plat, sans roulis — files des gares : la pose ne dépend que du gabarit, calculée une fois)
+		var kd: int = 1 if typ == "debutant" else 0
+		if _carve_debout[kd] == null:
+			_carve_debout[kd] = SkieurMesh.poser_carve(_pose_chasse if kd == 1 else _pose, Vector3.UP, Vector3.UP, 0.0)
+		r = _carve_debout[kd]
+	else:
+		r = SkieurMesh.poser_carve(_pose_chasse if typ == "debutant" else _pose,
+			(bi * n).normalized(), (bi * Vector3.UP).normalized(), roll_e)
 	var tvc: Transform3D = tv
 	if tombe:
 		# couché sur le flanc, en travers de la pente, déchaussé : ses skis à côté de lui
@@ -1466,7 +1479,14 @@ func _dessiner_pied(ag: Dictionary, pos: Vector3, cap: float, phase: float, allu
 	if n_c[cle] >= (_mmi[cle] as MultiMeshInstance3D).multimesh.instance_count or 2 * n_c[4] + 2 > (_mmi[MM_SKIS] as MultiMeshInstance3D).multimesh.instance_count:
 		return
 	var tv: Transform3D = Transform3D(Basis(Vector3.UP, cap) * Basis.from_scale(Vector3.ONE * float(ag["ech"])), pos)
-	var r: Dictionary = SkieurMesh.poser_marche(_pose, phase, allure)
+	var r: Dictionary
+	if allure == 0.0:
+		# (immobile : la pose ne dépend pas de la phase — quais, calculée une fois)
+		if _marche_immobile.is_empty():
+			_marche_immobile = SkieurMesh.poser_marche(_pose, 0.0, 0.0)
+		r = _marche_immobile
+	else:
+		r = SkieurMesh.poser_marche(_pose, phase, allure)
 	var tc: Transform3D = tv * (r["corps"] as Transform3D)
 	_ecrire(_tampons[cle], n_c[cle], tc.basis, tc.origin)
 	var gr: int = hash(int(ag["id"]) * 7919 + 13)
