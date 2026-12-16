@@ -52,6 +52,12 @@ const MODELE_GLB: String = "dameuse"            # Modeles3D : complète (PC) ou 
 ## Flèche du treuil : pivot de la tourelle sur le capot, sortie du câble (œil de guidage) dans le repère de la flèche.
 const PIVOT_FLECHE := Vector3(-0.016, 2.67, -0.496)
 const BOUT_FLECHE := Vector3(0.0, 0.107, -2.686)
+## Sans le modèle 3D (dépôt public du funiculaire, qui ne l'embarque pas) : la dameuse dessinée d'avant (25/11/2026),
+## sa flèche en col de cygne sur le tambour du capot, bec vers l'avant au repos. Posés par modele().
+static var procedurale: bool = false
+static var pivot_fleche: Vector3 = PIVOT_FLECHE
+static var bout_fleche: Vector3 = BOUT_FLECHE
+static var repos_fleche: float = PI
 static var _maillage_fleche: ArrayMesh = null
 static var _maillage_ancre: ArrayMesh = null
 static var _cyl_cable: CylinderMesh = null
@@ -139,6 +145,39 @@ static func _mat_std(c: Color, rough: float, metal: float = 0.0) -> StandardMate
 	m.roughness = rough
 	m.metallic = metal
 	return m
+
+
+## (dessin d'avant, sans le modèle 3D) lame : largeur du centre, des ailes, position.
+const LAME_CENTRE: float = 4.0
+const LAME_AILE: float = 0.80
+const LAME_Z: float = -3.05
+
+
+## Lattes du versoir : [centre (z, y), longueur, angle autour de X], sur un arc creux vers l'avant (centre à 0,9 m
+## devant, du couteau à 0,04 m à la rive à 1,17 m).
+static func _versoir() -> Array:
+	var c := Vector2(LAME_Z - 0.9, 0.62)
+	var l: Array = []
+	var n: int = 7
+	for k in range(n):
+		var f0: float = deg_to_rad(lerpf(-40.0, 38.0, float(k) / n))
+		var f1: float = deg_to_rad(lerpf(-40.0, 38.0, float(k + 1) / n))
+		var p0: Vector2 = c + 0.9 * Vector2(cos(f0), sin(f0))
+		var p1: Vector2 = c + 0.9 * Vector2(cos(f1), sin(f1))
+		var d: Vector2 = p1 - p0
+		l.append([(p0 + p1) * 0.5, d.length() + 0.02, atan2(d.x, d.y)])
+	return l
+
+
+## Poutre de section carrée de a à b.
+static func _poutre(st: SurfaceTool, a: Vector3, b: Vector3, e: float) -> void:
+	var d: Vector3 = b - a
+	var y: Vector3 = d.normalized()
+	var x: Vector3 = (Vector3.UP if absf(y.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT).cross(y).normalized()
+	var z: Vector3 = x.cross(y)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(e, d.length(), e)
+	st.append_from(bm, 0, Transform3D(Basis(x, y, z), (a + b) * 0.5))
 
 
 static func _boite(st: SurfaceTool, taille: Vector3, xf: Transform3D) -> void:
@@ -408,7 +447,10 @@ void fragment() {
 	# Corps et flèche du treuil : modèle 3D (res://modeles/{complet,leger}/dameuse.glb, allégé, sans marque ni logo ; chenilles et galets
 	# à part, animés par _train()). Chaque surface porte le nom d'une matière ci-dessus, remplacée ici par la nôtre
 	# (vitres éclairées, gyrophares clignotants, phares).
-	var mm: Dictionary = Modeles3D.maillages(MODELE_GLB)
+	var mm: Dictionary = Modeles3D.maillages(MODELE_GLB) if Modeles3D.existe(MODELE_GLB) else {}
+	if not (mm.get("corps") is ArrayMesh and mm.get("fleche") is ArrayMesh):
+		_modele_dessine(mats)
+		return _maillage
 	_maillage = (mm["corps"] as ArrayMesh).duplicate()
 	_maillage_fleche = (mm["fleche"] as ArrayMesh).duplicate()
 	# (pièces minces du modèle, tôles et grilles : vues des deux côtés)
@@ -420,6 +462,133 @@ void fragment() {
 			var m0: Material = (am as ArrayMesh).surface_get_material(k2)
 			var nom: String = m0.resource_name if m0 != null else "noir"
 			(am as ArrayMesh).surface_set_material(k2, mats.get(nom, mats["noir"]))
+	_ancrage_et_cable()
+	return _maillage
+
+
+## Dameuse dessinée (sans le modèle 3D) : corps, lame, fraise, flèche — le dessin d'avant le modèle (25/11/2026).
+static func _modele_dessine(mats: Dictionary) -> void:
+	procedurale = true
+	pivot_fleche = Vector3(0.0, 3.05, 1.45)
+	bout_fleche = Vector3(0.0, 0.0, -1.9)
+	repos_fleche = 0.0
+	var sts: Dictionary = {}
+	for k in mats:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		sts[k] = st
+	# (chenilles, barbotins, poulies et galets : train de roulement animé, _train())
+	# Silhouette d'une dameuse moderne (demande d'utilisateur du 25/11/2026 : « une dameuse moderne rouge, que ce soit
+	# joli » ; photos libres de Wikimedia Commons, sans marque ni logo) : châssis noir bas entre les chenilles, nez
+	# rouge à calandre noire et phares, poste avancé tout vitré à pare-brise penché vers l'avant, montants noirs, toit
+	# rouge débordant à rampe de phares, capot moteur rouge en gradins derrière, ouïes noires, échappement ; lame noire
+	# à grille ; fraise et finisseur noirs à l'arrière ; tambour de treuil et bras rouge en arc sur le capot.
+	_boite(sts["noir"], Vector3(2.1, 0.55, 4.3), _xf(Vector3(0.0, 0.92, 0.0)))                 # châssis
+	_boite(sts["caisse"], Vector3(2.25, 0.62, 0.95), _xf(Vector3(0.0, 1.38, -1.62)))           # nez
+	_boite(sts["caisse"], Vector3(2.1, 0.20, 0.30), _xf(Vector3(0.0, 1.62, -2.05), deg_to_rad(-25.0)))
+	_boite(sts["noir"], Vector3(1.3, 0.34, 0.04), _xf(Vector3(0.0, 1.30, -2.11)))              # calandre
+	for kg in range(6):
+		_boite(sts["acier"], Vector3(1.2, 0.02, 0.05), _xf(Vector3(0.0, 1.17 + kg * 0.055, -2.13)))
+	_boite(sts["caisse"], Vector3(2.3, 0.55, 3.0), _xf(Vector3(0.0, 1.40, 0.55)))              # caisse basse
+	_boite(sts["noir"], Vector3(2.32, 0.10, 4.15), _xf(Vector3(0.0, 1.10, -0.05)))             # liseré bas
+	# poste : verrière (côtés et arrière), pare-brise penché, montants, toit
+	_boite(sts["vitre"], Vector3(2.0, 1.30, 1.55), _xf(Vector3(0.0, 2.32, -0.55)))
+	_boite(sts["vitre"], Vector3(2.0, 1.42, 0.05), _xf(Vector3(0.0, 2.30, -1.38), deg_to_rad(-14.0)))
+	for px in [-1.02, 1.02]:
+		_boite(sts["noir"], Vector3(0.10, 1.44, 0.10), _xf(Vector3(px, 2.30, -1.38), deg_to_rad(-14.0)))
+		_boite(sts["noir"], Vector3(0.10, 1.32, 0.12), _xf(Vector3(px, 2.32, 0.22)))
+		_boite(sts["noir"], Vector3(0.06, 1.30, 0.08), _xf(Vector3(px, 2.32, -0.55)))        # montant milieu
+		_boite(sts["noir"], Vector3(0.05, 0.36, 0.30), _xf(Vector3(px * 1.12, 2.55, -1.20)))  # rétroviseurs
+	_boite(sts["noir"], Vector3(2.06, 0.12, 1.75), _xf(Vector3(0.0, 1.70, -0.58)))             # bas de verrière
+	_boite(sts["caisse"], Vector3(2.22, 0.16, 2.0), _xf(Vector3(0.0, 3.03, -0.60)))            # toit
+	_boite(sts["caisse"], Vector3(2.10, 0.10, 0.35), _xf(Vector3(0.0, 3.00, -1.70), deg_to_rad(10.0)))  # visière
+	_boite(sts["noir"], Vector3(1.7, 0.12, 0.14), _xf(Vector3(0.0, 3.16, -1.45)))              # rampe de phares
+	# capot moteur en gradins, ouïes, échappement
+	_boite(sts["caisse"], Vector3(2.15, 0.85, 1.75), _xf(Vector3(0.0, 2.08, 1.12)))
+	_boite(sts["caisse"], Vector3(1.85, 0.22, 1.45), _xf(Vector3(0.0, 2.58, 1.20)))
+	_boite(sts["caisse"], Vector3(2.15, 0.30, 0.30), _xf(Vector3(0.0, 1.78, 2.05), deg_to_rad(30.0)))
+	for sdv in [-1.0, 1.0]:
+		for kv in range(5):
+			_boite(sts["noir"], Vector3(0.03, 0.05, 0.9), _xf(Vector3(sdv * 1.08, 1.90 + kv * 0.09, 1.20)))
+	_cyl(sts["noir"], 0.07, 0.75, _xf(Vector3(0.72, 3.0, 0.62)), 8)          # échappement
+	# lame à l'avant (retour d'utilisateur du 25/11/2026 : « le râteau devant est pas bien fait ») : versoir bombé (creux
+	# vers l'avant) en lattes sur un arc, deux ailes repliées vers l'avant, couteau d'acier en bas, rive rouge en haut,
+	# raidisseurs au dos ; cadre de poussée (deux bras) et deux vérins de levage depuis le châssis
+	var lattes: Array = _versoir()
+	for lt in lattes:
+		_boite(sts["lame"], Vector3(LAME_CENTRE, lt[1], 0.06), _xf(Vector3(0.0, lt[0].y, lt[0].x), lt[2]))
+	for sd2 in [-1.0, 1.0]:
+		var charn := Transform3D(Basis(Vector3.UP, sd2 * deg_to_rad(32.0)), Vector3(sd2 * LAME_CENTRE * 0.5, 0.0, LAME_Z))
+		for lt in lattes:
+			var loc := _xf(Vector3(sd2 * LAME_AILE * 0.5, lt[0].y, lt[0].x - LAME_Z), lt[2])
+			_boite(sts["lame"], Vector3(LAME_AILE, lt[1], 0.06), charn * loc)
+		# couteau et rive de l'aile
+		_boite(sts["acier"], Vector3(LAME_AILE, 0.07, 0.10), charn * _xf(Vector3(sd2 * LAME_AILE * 0.5, 0.06, -0.20)))
+		_boite(sts["noir"], Vector3(LAME_AILE, 0.08, 0.16), charn * _xf(Vector3(sd2 * LAME_AILE * 0.5, 1.17, -0.18)))
+		# bras de poussée, du châssis au dos de la lame
+		var a0 := Vector3(sd2 * 0.85, 0.78, -1.75)
+		var a1 := Vector3(sd2 * 1.05, 0.42, LAME_Z + 0.22)
+		_poutre(sts["noir"], a0, a1, 0.16)
+		# vérin de levage : corps noir, tige d'acier
+		var v0 := Vector3(sd2 * 0.55, 1.45, -1.95)
+		var v1 := Vector3(sd2 * 0.70, 0.98, LAME_Z + 0.20)
+		_poutre(sts["noir"], v0, v0.lerp(v1, 0.6), 0.11)
+		_poutre(sts["acier"], v0.lerp(v1, 0.55), v1, 0.06)
+	_boite(sts["acier"], Vector3(LAME_CENTRE, 0.07, 0.10), _xf(Vector3(0.0, 0.06, LAME_Z - 0.20)))
+	_boite(sts["noir"], Vector3(LAME_CENTRE, 0.08, 0.16), _xf(Vector3(0.0, 1.17, LAME_Z - 0.18)))
+	# grille du haut de la lame (photos : moitié haute ajourée) : barreaux verticaux devant le versoir
+	for kb in range(-16, 17):
+		_boite(sts["noir"], Vector3(0.035, 0.50, 0.05), _xf(Vector3(kb * 0.12, 0.92, LAME_Z - 0.17)))
+	_boite(sts["noir"], Vector3(LAME_CENTRE, 0.04, 0.06), _xf(Vector3(0.0, 0.68, LAME_Z - 0.10)))
+	for kx in range(-3, 4):
+		_boite(sts["noir"], Vector3(0.07, 0.70, 0.12), _xf(Vector3(kx * 0.62, 0.55, LAME_Z + 0.08)))
+	_boite(sts["noir"], Vector3(LAME_CENTRE * 0.8, 0.12, 0.12), _xf(Vector3(0.0, 0.55, LAME_Z + 0.16)))
+	# fraise, capot de fraise et peigne (velours côtelé)
+	_cyl(sts["noir"], 0.30, 4.2, _xf(Vector3(0.0, 0.34, 2.75), 0.0, 0.0, PI * 0.5), 10)
+	# capot de la fraise jaune, joues jaunes (retour d'utilisateur du 25/11/2026 : « la fraise à l'arrière, normalement
+	# il y a une partie jaune »)
+	_boite(sts["jaune"], Vector3(4.3, 0.10, 1.05), _xf(Vector3(0.0, 0.72, 2.75), deg_to_rad(6.0)))
+	_boite(sts["jaune"], Vector3(4.3, 0.32, 0.08), _xf(Vector3(0.0, 0.58, 3.27), deg_to_rad(-20.0)))
+	_boite(sts["jaune"], Vector3(0.12, 0.55, 1.0), _xf(Vector3(-2.12, 0.45, 2.75)))
+	_boite(sts["jaune"], Vector3(0.12, 0.55, 1.0), _xf(Vector3(2.12, 0.45, 2.75)))
+	_boite(sts["lame"], Vector3(4.2, 0.03, 0.85), _xf(Vector3(0.0, 0.10, 3.55), deg_to_rad(10.0)))
+	_boite(sts["noir"], Vector3(0.6, 0.18, 0.7), _xf(Vector3(0.0, 0.82, 2.2)))           # attelage
+	# phares : rampe sur le toit, feux de châssis, feux arrière
+	_boite(sts["phare"], Vector3(1.5, 0.07, 0.05), _xf(Vector3(0.0, 3.16, -1.53)))
+	for sd3 in [-0.85, 0.85]:
+		_boite(sts["phare"], Vector3(0.36, 0.14, 0.05), _xf(Vector3(sd3, 1.50, -2.12)))
+		_boite(sts["phare"], Vector3(0.22, 0.12, 0.05), _xf(Vector3(sd3 * 1.1, 2.85, 0.32)))
+	# gyrophares
+	for sd4 in [-0.72, 0.72]:
+		_cyl(sts["gyro"], 0.085, 0.17, _xf(Vector3(sd4, 3.20, -0.10)), 10)
+	# treuil : tambour et sa platine sur le capot
+	_boite(sts["noir"], Vector3(1.1, 0.18, 0.62), _xf(Vector3(0.0, 2.75, 1.45)))
+	_cyl(sts["noir"], 0.30, 0.95, _xf(Vector3(0.0, 3.0, 1.45), 0.0, 0.0, PI * 0.5), 12)
+	var am := ArrayMesh.new()
+	for k2 in mats:
+		var st2: SurfaceTool = sts[k2]
+		st2.generate_normals()
+		var n0: int = am.get_surface_count()
+		st2.commit(am)
+		# (matière sans pièce : pas de surface — sa matière allait sur la précédente, la lame peinte en blanc)
+		if am.get_surface_count() > n0:
+			am.surface_set_material(am.get_surface_count() - 1, mats[k2])
+	_maillage = am
+	# flèche du treuil (tourne vers l'ancrage) : bras le long de −Z, extrémité à 1,9 m
+	var stf := SurfaceTool.new()
+	stf.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# bras en arc (photos : col de cygne rouge), bout à 1,9 m vers l'ancrage, poulie au bout
+	var arc: Array = [Vector3(0, 0, 0), Vector3(0, 0.65, -0.45), Vector3(0, 0.80, -1.10), Vector3(0, 0.45, -1.70), Vector3(0, 0, -1.9)]
+	for ka in range(arc.size() - 1):
+		_poutre(stf, arc[ka], arc[ka + 1], 0.20)
+	_cyl(stf, 0.12, 0.26, _xf(Vector3(0.0, 0.0, -1.9), 0.0, 0.0, PI * 0.5), 8)
+	stf.generate_normals()
+	_maillage_fleche = stf.commit()
+	_maillage_fleche.surface_set_material(0, mats["caisse"])
+	_ancrage_et_cable()
+
+
+static func _ancrage_et_cable() -> void:
 	# ancrage : piquet balisé orange et blanc
 	var sta := SurfaceTool.new()
 	sta.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -444,7 +613,7 @@ void fragment() {
 	_mat_cable.emission = Color(0.55, 0.58, 0.62)
 	_mat_cable.emission_energy_multiplier = 0.25
 	_cyl_cable.material = _mat_cable
-	return _maillage
+
 
 
 ## Bruit de diesel de synthèse : 1 s en boucle (36 cycles d'allumage, harmoniques, bouffées filtrées, cliquetis
@@ -504,8 +673,8 @@ func _creer(i: int, s: float, sens: float) -> Dictionary:
 	racine.add_child(tr)
 	var piv := Node3D.new()
 	piv.name = "Fleche"
-	piv.position = PIVOT_FLECHE
-	piv.rotation = Vector3(0.0, PI, 0.0)          # au repos, bec vers l'arrière
+	piv.position = pivot_fleche
+	piv.rotation = Vector3(0.0, repos_fleche, 0.0)          # au repos, bec vers l'arrière (modèle 3D)
 	racine.add_child(piv)
 	var mf := MeshInstance3D.new()
 	mf.mesh = _maillage_fleche
@@ -723,13 +892,13 @@ func _lacher(e: Dictionary) -> void:
 	e["pts"] = PackedVector3Array()
 	((e["cable"] as MultiMeshInstance3D).multimesh).visible_instance_count = 0
 	(e["ancre_mi"] as MeshInstance3D).visible = false
-	(e["fleche"] as Node3D).rotation = Vector3(0.0, PI, 0.0)
+	(e["fleche"] as Node3D).rotation = Vector3(0.0, repos_fleche, 0.0)
 
 
 ## Câble tendu de la flèche à l'ancrage, droit, posé sur la neige là où le relief dépasse la ligne droite.
 func _tendre(e: Dictionary) -> void:
 	var piv: Node3D = e["fleche"]
-	var a: Vector3 = piv.global_transform * BOUT_FLECHE
+	var a: Vector3 = piv.global_transform * bout_fleche
 	var b: Vector3 = e["ancre"]
 	var pts := PackedVector3Array()
 	pts.resize(N_SEG + 1)

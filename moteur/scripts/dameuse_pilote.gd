@@ -73,6 +73,11 @@ static var _corps_seul: ArrayMesh = null
 static var _m_lame: ArrayMesh = null
 static var _m_fraise: ArrayMesh = null
 static var _mat_noir: StandardMaterial3D = null
+const OEIL_DESSINE := Vector3(0.0, 2.45, -0.80)   # poste de la dameuse dessinée (sans le modèle 3D)
+
+
+static func oeil() -> Vector3:
+	return OEIL_DESSINE if Dameuses.procedurale else OEIL
 static var _mat_vitre_int: StandardMaterial3D = null
 
 
@@ -120,9 +125,9 @@ static func _decouper() -> void:
 		for t in range(0, idx.size(), 3):
 			var c: Vector3 = (vs[idx[t]] + vs[idx[t + 1]] + vs[idx[t + 2]]) / 3.0
 			var tri := PackedInt32Array([idx[t], idx[t + 1], idx[t + 2]])
-			if c.y < 1.3 and c.z < Z_LAME:
+			if c.y < (1.5 if Dameuses.procedurale else 1.3) and c.z < (-2.6 if Dameuses.procedurale else Z_LAME):
 				t1.append_array(tri)
-			elif c.y < 1.3 and c.z > Z_FRAISE:
+			elif c.y < (1.0 if Dameuses.procedurale else 1.3) and c.z > (2.15 if Dameuses.procedurale else Z_FRAISE):
 				t2.append_array(tri)
 			else:
 				t0.append_array(tri)
@@ -630,7 +635,7 @@ func _conduire(dt: float) -> void:
 	var sk: SkieurJoueur = _skieur()
 	if sk != null:
 		var racine: Node3D = e["noeud"]
-		sk.global_position = racine.global_transform * (OEIL - Vector3(0.0, 1.6, 0.0))
+		sk.global_position = racine.global_transform * (oeil() - Vector3(0.0, 1.6, 0.0))
 		sk.velocity = Vector3.ZERO
 	var cs: CommandesSkieur = main.get("commandes_skieur")
 	if cs != null:
@@ -751,7 +756,7 @@ func _camera() -> void:
 		_regler_vitres()
 	if sk.premiere_personne:
 		var bl: Basis = Basis.from_euler(Vector3(clampf(sk.cam_pitch, -1.2, 1.0), sk.cam_yaw - _yaw0, 0.0))
-		_cam.global_transform = Transform3D(racine.global_basis.orthonormalized() * bl, racine.global_transform * OEIL)
+		_cam.global_transform = Transform3D(racine.global_basis.orthonormalized() * bl, racine.global_transform * oeil())
 		_cam.fov = 70.0
 	else:
 		var dist: float = clampf(sk.cam_dist * 3.0, 8.0, 45.0)
