@@ -882,14 +882,15 @@ func _reconstruire_trace() -> void:
 		_mat_trace = ShaderMaterial.new()
 		var sh := Shader.new()
 		sh.code = """shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, depth_draw_never;
 void fragment() {
-	// velours de la fraise : sillons fins dans le sens de la marche (UV.x : travers, 0..1 sur 4,2 m)
+	// velours de la fraise : sillons fins dans le sens de la marche (UV.x : travers, 0..1 sur 4,2 m), voile posé sur la
+	// neige du relief (opaque, il était bien plus sombre qu'elle la nuit : capture du 16/12/2026)
 	float r = 0.5 + 0.5 * sin(UV.x * 4.2 / 0.11 * 6.2832);
 	float bord = smoothstep(0.0, 0.03, UV.x) * smoothstep(1.0, 0.97, UV.x);
-	ALBEDO = vec3(0.86, 0.89, 0.93) * mix(0.86, 1.0, r);
-	ROUGHNESS = 0.85;
-	NORMAL_MAP = vec3(0.5 + 0.35 * cos(UV.x * 4.2 / 0.11 * 6.2832) * bord, 0.5, 1.0);
+	ALBEDO = vec3(0.78, 0.82, 0.88) * mix(0.55, 1.0, r);
+	ROUGHNESS = 0.9;
+	ALPHA = (0.12 + 0.28 * (1.0 - r)) * bord;
 }
 """
 		_mat_trace.shader = sh

@@ -58,8 +58,9 @@ func _aller(n: int) -> void:
 func _cap(nom: String) -> void:
 	if _capture == "" or DisplayServer.get_name() == "headless":
 		return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_capture).get_base_dir())
 	var img: Image = get_root().get_texture().get_image()
-	img.save_png(_capture + "_" + nom + ".png")
+	img.save_png(ProjectSettings.globalize_path(_capture) + "_" + nom + ".png")
 	print("CAPTURE " + _capture + "_" + nom + ".png")
 
 
