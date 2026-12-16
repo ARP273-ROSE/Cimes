@@ -537,6 +537,9 @@ func _exit_tree() -> void:
 		if get_tree().process_frame.is_connected(_emettre_image_piece):
 			get_tree().process_frame.disconnect(_emettre_image_piece)
 		_image_piece.emit()
+	for t in _pieces_taches:
+		WorkerThreadPool.wait_for_task_completion(int(t))
+	_pieces_taches.clear()
 	if _tache >= 0:
 		while not WorkerThreadPool.is_task_completed(_tache):
 			RenderingServer.force_sync()
@@ -1208,6 +1211,56 @@ var _pieces_pire_us: int = 0
 var _piece_en_cours: bool = false
 var _t_piece: int = 0
 const PIECE_US: int = 6000
+## Pièces fines sur les autres cœurs (16/12/2026) : chaque pièce calculée par une tâche (_piece_donnees, sans pause),
+## posée sur le fil principal dans l'ordre des aménagements, une par image, dès qu'elle est prête ; mêmes tableaux
+## qu'en une fois sur le fil principal (banc_pieces_fils). Page web, machine à un cœur ou --pieces-fils=1 : comme
+## avant, étalées sur le fil principal.
+const FILS_PIECES_MAX: int = 8
+static var fils_pieces_imposes: int = -1
+var _pieces_taches: PackedInt64Array = PackedInt64Array()
+var _pieces_boites: Array = []
+var _pieces_lancees: int = 0
+
+
+static func fils_pieces() -> int:
+	if fils_pieces_imposes > 0:
+		return fils_pieces_imposes
+	for mot in OS.get_cmdline_user_args():
+		if mot.begins_with("--pieces-fils="):
+			return maxi(1, int(mot.trim_prefix("--pieces-fils=")))
+	if OS.has_feature("web") or OS.get_processor_count() < 2:
+		return 1
+	return clampi(OS.get_processor_count() - 1, 1, FILS_PIECES_MAX)
+
+
+## Lance les tâches des pièces suivantes (au plus fils_pieces() en cours) ; pose la prochaine dans l'ordre si elle
+## est prête. Vrai quand toutes sont posées.
+func _pieces_en_fond() -> bool:
+	while _pieces_lancees < amenagements.size() and _pieces_lancees - _k_fin < fils_pieces():
+		var boite: Array = [null]
+		_pieces_boites.append(boite)
+		_pieces_taches.append(WorkerThreadPool.add_task(_piece_donnees.bind(amenagements[_pieces_lancees], Callable(),
+			boite), false, "relief : pièce fine"))
+		_pieces_lancees += 1
+	if _k_fin >= amenagements.size():
+		return true
+	if not WorkerThreadPool.is_task_completed(_pieces_taches[_k_fin]):
+		return false
+	var t0: int = Time.get_ticks_usec()
+	WorkerThreadPool.wait_for_task_completion(_pieces_taches[_k_fin])
+	var d: Variant = (_pieces_boites[_k_fin] as Array)[0]
+	_pieces_boites[_k_fin] = null
+	if d != null:
+		_poser_piece(d)
+	var dt: int = Time.get_ticks_usec() - t0
+	_pieces_us += dt
+	_pieces_pire_us = maxi(_pieces_pire_us, dt)
+	_k_fin += 1
+	if _k_fin >= amenagements.size():
+		_pieces_taches.clear()
+		_pieces_boites.clear()
+		return true
+	return false
 
 
 var couloirs: CouloirsTkd = null
@@ -1300,6 +1353,8 @@ func _finition_pas() -> bool:
 		1:
 			if _piece_en_cours:
 				return false
+			if fils_pieces() > 1 and not _pieces_en_fond():
+				return false
 			if _k_fin < amenagements.size():
 				# étalée sur plusieurs images (PIECE_US au plus par image) : la pièce commune de cinq gares voisines
 				# prenait 109 ms d'un bloc sur ce PC
@@ -1308,7 +1363,9 @@ func _finition_pas() -> bool:
 				_piece_etalee(amenagements[_k_fin])
 				_k_fin += 1
 				return false
-			print("[Relief] pièces fines : %d, %.0f ms en tout, pire tranche %.1f ms" % [amenagements.size(), _pieces_us / 1000.0, _pieces_pire_us / 1000.0])
+			print("[Relief] pièces fines : %d, %.0f ms en tout, pire tranche %.1f ms%s" % [amenagements.size(),
+				_pieces_us / 1000.0, _pieces_pire_us / 1000.0,
+				(" (pose sur le fil principal ; calcul sur %d fils)" % fils_pieces()) if fils_pieces() > 1 else ""])
 			_poser_trous()
 			_bandes_couloirs = couloirs.maillages() if couloirs != null else []
 			_k_fin = 0
@@ -3175,6 +3232,16 @@ var _h25: PackedFloat32Array = PackedFloat32Array()
 ## posée en jeu sur le fil principal (gare amont du Funival : 28 ms d'un bloc, relevé du 12/11/2026). Sans elle,
 ## tout se fait d'un bloc, comme avant.
 func _build_piece(am: Dictionary, pause: Callable = Callable()) -> void:
+	var boite: Array = [null]
+	await _piece_donnees(am, pause, boite)
+	if boite[0] != null:
+		_poser_piece(boite[0])
+
+
+## Tableaux d'une pièce fine, sans toucher à la scène : sur le fil principal (étalée par `pause`) ou, sans `pause`,
+## sur un fil de travail (lit le relief, la voie du tunnel et la grille fine, n'écrit que dans ses propres tableaux).
+## Résultat dans boite[0] : [rect, au masque, nx, nz, tableaux, masque des bâtiments, recalage] (null si abandon).
+func _piece_donnees(am: Dictionary, pause: Callable, boite: Array) -> void:
 	# (maille à 50 m : le fondu vers les tuiles ne doit pas atteindre les ouvrages, ici 8 m d'écart entre les grilles)
 	var r: Rect2 = (am["rect"] as Rect2).grow(GRANDI_PIECE if _pas > 1 else 0.0)
 	var au_masque: bool = bool(am.get("masque", false))
@@ -3325,8 +3392,6 @@ func _build_piece(am: Dictionary, pause: Callable = Callable()) -> void:
 	arr[Mesh.ARRAY_INDEX] = idx
 	if pause.is_valid():
 		await pause.call()
-	var mesh: ArrayMesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	# masque des bâtiments (0,25 m par pixel)
 	# (pièce sans bâtiment : masque d'un pixel, une texture de moins par gare)
 	var mw: int = 1 if am.get("trous", []).is_empty() else int(ceil(r.size.x * 4.0))
@@ -3349,8 +3414,23 @@ func _build_piece(am: Dictionary, pause: Callable = Callable()) -> void:
 					img.set_pixel(j, i, Color.WHITE)
 	if pause.is_valid():
 		await pause.call()
+	boite[0] = [r, au_masque, nx, nz, arr, img, recal]
+
+
+## Pose d'une pièce fine (fil principal) : maillage, matériau, emprise, index des pièces.
+func _poser_piece(d: Array) -> void:
 	if _pieces_abandon:
 		return
+	var r: Rect2 = d[0]
+	var au_masque: bool = d[1]
+	var nx: int = d[2]
+	var nz: int = d[3]
+	var arr: Array = d[4]
+	var img: Image = d[5]
+	var recal: Variant = d[6]
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	mesh.surface_set_material(0, _materiau_piece(r, img))
 	var mi_p: MeshInstance3D = _instance(mesh, "PieceGare")
 	if au_masque:
