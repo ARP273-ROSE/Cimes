@@ -25,6 +25,19 @@
 - [x] G7. Train (intérieur) : montants verts, sièges en bois (photos de l'utilisateur), vitres non teintées (aujourd'hui bleu fumé, on ne voit rien devant). — fait 122af4b+76270b1 (Tramway du Mont-Blanc), vu sur la rame seule.
 - [x] G8. Page web : en orbite, selon l'angle, la teinte fumée couvre tout l'écran (caméra dans/derrière une vitre ?). — fait 5370193 (brouillard de tunnel appliqué hors gare), cause déduite du code, rien vu à l'écran.
 
+**DEMANDES DU 16/12/2026 (essai Zermatt/Chamonix) — à cocher :**
+- [ ] H1. Sièges bois seulement TMB et Montenvers ; autres trains modernes.
+- [ ] H2. Nid d'Aigle : quai entièrement hors tunnel, tunnel au bas du quai.
+- [ ] H3. Girouette frontale selon le sens (Gornergrat/Zermatt, Vallorcine/Saint-Gervais…).
+- [ ] H4. Écran voyageurs dans la rame (arrêt actuel, suivant, temps restant, liste défilante, heure d'arrivée).
+- [ ] H5. « CAPITALE DU SKI D'ÉTÉ » seulement Grande Motte ; ailleurs inscription propre à chaque appareil (texte simple, sans marque).
+- [ ] H6. Planpraz : cabines refaites jugées laides → remettre les anciennes (vrai modèle plus tard, cotes publiques).
+- [ ] H7. Ligne de service de l'Aiguille du Midi : portiques bas (deux poteaux, traverse, balanciers), pas de pylônes en treillis (photo de l'utilisateur, privée).
+
+**MODÈLES 3D DÉPOSÉS (16/12/2026 ; sources hors git ; .glb des modèles achetés dans le dépôt privé « Cimes-modeles », récupéré par la fabrication dans `moteur/modeles_prives/`) :**
+- [x] Dameuse (5501f08). [ ] Dameuse pilotable (entrer dans la cabine, conduire, lame et fraise) : À FAIRE après l'agent trains.
+- [ ] Cabine Diamond (Planpraz) · siège 4 places · pylônes de 3S (pylônes seulement) · cabine de 3S · cabine Omega · pack pylônes/sièges · skis, bâtons, chaussures : agent en cours, dans cet ordre.
+
 **Repère précédent (14/12/2026, 10 h) — 0.2.18 PUBLIÉE** (Chamonix→Courmayeur, chariot AdM, nacelle, audit I4/I8). Depuis, sur main : funitel à 4 vraies pinces débrayables, fiches de remontées 353→408 (bicâbles, jumeaux, tronçons, garde-fous), kit de publication verrouillé (I6), option --fils-cables=N (I10, mesure à faire sur le Ryzen). Paquets essai39 en ligne (`stations`) et sur cimes.giff.re. Reste : départ 3s_funitel_3_vallees −0,3 m (seuil), I2/I3/I9 (agent en cours, branche `fils`), 79 fiches absentes des copies, 17 applis à reposer après preuve du kit, défaut du poseur (test_confidentialite / kit.json de Cimes).
 
 **DEMANDES DU 14/12/2026 (utilisateur, essai fait sur la page web seulement) — à cocher au fil de l'eau :**
