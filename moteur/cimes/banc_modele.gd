@@ -5,6 +5,11 @@
 ##   --modele=ligne [--famille=F] [--constructeur=C] : une ligne courte (gares, pylônes) de la famille F.
 ##   --modele=glb --fichier=CHEMIN.glb : un modèle 3D brut (sol à y = 0), nombre de triangles.
 ##   --modele=dameuse : la dameuse de nuit (corps, chenilles, flèche du treuil ; --tour : angle de la flèche).
+##       Avec --etat (et le modèle articulé, DameuseArticulee) : pièces mobiles posées —
+##       --etat=lame:H,fraise:H,ailes:0|1 (en marche),porte:T,av:M (avance des chenilles),lacet:RAD/S,devers:RAD,cable:M
+##   --etat=pince:T,portes:T,gc:T,bulle:T,rouler:M,phi:RAD,psi:RAD : état du véhicule (cabine, telecabine, funitel…)
+##       appliqué avant la capture (sans --etat : rendu inchangé).
+##   --modele=pince [--famille=F] : la pince seule, en gros plan (véhicule de la famille F ; --etat=pince:T l'ouvre).
 ##   --modele=skis : skis chaussés du skieur jouable, dessin et détail (modèle 3D) côte à côte.
 ##   --modele=pylone_3s : deux pylônes du 3S (12 et 24 m) sur un sol en pente, une silhouette de 1,80 m à côté.
 ##   --modele=panneau : un poteau de flèches indicatrices de pistes (PanneauxDirections).
@@ -34,6 +39,10 @@ var _ligne: int = 0
 var _veh: VehiculeRemontee = null
 var _passagers: bool = false
 var _lf: LigneRemontee = null
+var _etat: Dictionary = {}                 # --etat=clé:valeur,…
+var _art: Dictionary = {}                  # dameuse articulée (--modele=dameuse --etat=…)
+var _pince_seule: bool = false
+var _vue_pince: Vector3 = Vector3(35.0, 10.0, 1.6)
 
 
 func _initialize() -> void:
@@ -61,6 +70,10 @@ func _initialize() -> void:
 			_s = -1.0 if a == "--s=rame" else float(a.trim_prefix("--s="))
 		elif a.begins_with("--ligne="):
 			ligne = int(a.trim_prefix("--ligne="))
+		elif a.begins_with("--etat="):
+			for kv in a.trim_prefix("--etat=").split(","):
+				if kv.contains(":"):
+					_etat[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
 		elif a.begins_with("--fov="):
 			fov = clampf(float(a.trim_prefix("--fov=")), 10.0, 120.0)
 		elif a.begins_with("--vue=") or a.begins_with("--vise="):
@@ -247,6 +260,19 @@ func _initialize() -> void:
 		for k_f in range(Dam._maillage_fleche.get_surface_count()):
 			var ar_f: Array = Dam._maillage_fleche.surface_get_arrays(k_f)
 			tri_d += (ar_f[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if ar_f[Mesh.ARRAY_INDEX] != null else (ar_f[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		if not _etat.is_empty() and DameuseArticulee.disponible():
+			var mi_c: MeshInstance3D = n_d.get_child(0)
+			(n_d.get_child(1) as Node3D).visible = false
+			_art = DameuseArticulee.construire(n_d, mi_c)
+			tri_d = DameuseArticulee.triangles(_art) + tri_d - _tri_maille(Dam._train()) - _tri_maille(Dam.modele())
+			var et_d: Dictionary = {"lame_h": _etat.get("lame", 1.0), "fraise_h": _etat.get("fraise", 1.0),
+				"en_marche": _etat.get("ailes", 0.0) > 0.5, "porte": _etat.get("porte", 0.0), "av_g": _etat.get("av", 0.0),
+				"av_d": _etat.get("av", 0.0), "lacet": _etat.get("lacet", 0.0), "lame_devers": _etat.get("devers", 0.0),
+				"fraise_devers": _etat.get("devers", 0.0), "cable": 0.0, "dt": 0.0}
+			DameuseArticulee.animer(_art, et_d)
+			et_d["cable"] = _etat.get("cable", 0.0)
+			DameuseArticulee.animer(_art, et_d)
+			print("MODELE dameuse articulée : %d pièces, état %s" % [(_art["n"] as Dictionary).size(), str(_etat)])
 		print("MODELE dameuse : %d triangles (corps, chenilles, flèche)" % tri_d)
 		_attente = 30
 	elif modele == "skis":
@@ -299,7 +325,11 @@ func _initialize() -> void:
 		Pan.new(null)._poteau(racine, Vector3.ZERO, [["Bleue d'essai", 1, Vector2(1, 0)], ["Rouge d'essai", 2, Vector2(-0.7, 0.7).normalized()],
 			["Noire", 3, Vector2(0.6, -0.8)], ["Liaison", -1, Vector2(-1, 0)]])
 		_attente = 30
-	elif modele == "cabine_pulse" or modele == "telecabine":
+	elif modele == "pince":
+		_pince_seule = true
+		_vue_pince = vue if "--vue=" in " ".join(OS.get_cmdline_user_args()) else _vue_pince
+		modele = "telecabine"
+	if modele == "cabine_pulse" or modele == "telecabine":
 		# cabine d'une télécabine pulsée bicâble (Panoramic) : chariot sur le porteur, pince sur le tracteur ;
 		# telecabine : la même famille sur une ligne ordinaire (pince débrayable, tige de guidage)
 		sol.position.y = -6.0
@@ -406,6 +436,14 @@ func _tick() -> void:
 				var mi: MeshInstance3D = c as MeshInstance3D
 				if mi != null and mi.get_aabb().end.y > _lf.H_CABLE_GARE + 2.0 and not String(c.name).begins_with("Poulie"):
 					mi.visible = false
+	if _f == _attente - 3 and _veh != null and not _etat.is_empty():
+		_appliquer_etat(_veh)
+	if _f == _attente - 2 and _pince_seule and _veh != null:
+		var pn: Node3D = _veh.get("_pince")
+		var c_p: Vector3 = pn.global_position if pn != null else _veh.global_position
+		var az_p: float = deg_to_rad(_vue_pince.x)
+		var si_p: float = deg_to_rad(_vue_pince.y)
+		_cam.look_at_from_position(c_p + Vector3(sin(az_p) * cos(si_p), sin(si_p), -cos(az_p) * cos(si_p)) * _vue_pince.z, c_p)
 	if _f == _attente:
 		if _lf != null:
 			print("GARE H_CABLE_GARE %.2f l_gare %.2f rayon_poulie %.2f rayon_tour %.2f" % [_lf.H_CABLE_GARE, _lf.l_gare, _lf.rayon_poulie(true), _lf.rayon_tour(true)])
@@ -522,3 +560,32 @@ func _profil_a(prof: Dictionary, cles: Array, yb: float) -> Vector2:
 	if bas == -1000000 or haut == 1000000:
 		return Vector2(-1.0, -1.0)
 	return (prof[bas] as Vector2).lerp(prof[haut], (yb - bas) / float(haut - bas))
+
+
+## --etat appliqué à un véhicule de remontée (pince, portes, garde-corps, bulle, roulement, balancement).
+func _appliquer_etat(v: VehiculeRemontee) -> void:
+	if _etat.has("pince"):
+		v.ouvrir_pince(_etat["pince"])
+	if _etat.has("portes"):
+		v.portes(_etat["portes"])
+	if _etat.has("gc"):
+		v.garde_corps(_etat["gc"])
+	if _etat.has("bulle"):
+		v.bulle(_etat["bulle"])
+	if _etat.has("rouler"):
+		v.rouler(_etat["rouler"])
+	if _etat.has("phi") or _etat.has("psi"):
+		v.phi = _etat.get("phi", 0.0)
+		v.psi = _etat.get("psi", 0.0)
+		var su: Node3D = v.get("_susp")
+		if su != null:
+			su.rotation = Vector3(v.phi, 0.0, v.psi)
+	print("ETAT appliqué : ", _etat)
+
+
+static func _tri_maille(m: Mesh) -> int:
+	var t: int = 0
+	for k in range(m.get_surface_count()):
+		var a: Array = m.surface_get_arrays(k)
+		t += (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if a[Mesh.ARRAY_INDEX] != null else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return t
