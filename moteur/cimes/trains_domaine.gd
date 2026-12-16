@@ -249,6 +249,23 @@ func _tracer(d: Dictionary) -> Dictionary:
 			l["ouvr"] = ouvr
 			quais_corriges.append("%s, bout à %.0f m : tête de tunnel reculée de %.0f m (quai au jour)" % [l["cle"], s0, mordus * PAS])
 			continue
+		# Bout de ligne qui sort du tunnel sous son quai, le relief passant au-dessus (Nid d'Aigle : le relevé finit 20 m
+		# après la sortie, la maille du relief y porte encore 8 à 12 m de roche) : retour d'essai du 16/12/2026, « le quai
+		# est entièrement hors du tunnel ; le tunnel commence au bas du quai ». La tête du tunnel est reculée au bas du quai
+		# et le quai posé dans une tranchée à ciel ouvert (relief percé, murs de soutènement : _tranchee). ESTIMÉ.
+		var dedans_i: int = i0 if k > 0 else i1 - 1
+		var dehors_i: int = n - 1 if k > 0 else 0
+		var sorties: int = 0
+		for i in range(mini(dedans_i, dehors_i), maxi(dedans_i, dehors_i)):
+			sorties += 1 if ouvr[i] != ouvr[i + 1] else 0
+		if mordus > 0 and not a_ciel and ouvr[dedans_i] == 1 and ouvr[dehors_i] != 1 and sorties == 1:
+			for i in range(i0, i1):
+				if ouvr[i] == 1:
+					ouvr[i] = 0
+			l["ouvr"] = ouvr
+			tries[k]["tranchee"] = -1.0 if k > 0 else 1.0
+			quais_corriges.append("%s, bout à %.0f m : tête de tunnel reculée de %.0f m au bas du quai, quai en tranchée" % [l["cle"], s0, mordus * PAS])
+			continue
 		for pas_d in range(61):
 			var s1: float = s0 + sens * pas_d * PAS
 			if s1 < bas or s1 > haut:
@@ -454,7 +471,9 @@ func etat(l: Dictionary, u: float) -> Dictionary:
 	var s: float = _s_table(l, tau)
 	var vit: float = (_s_table(l, tau + 0.5) - _s_table(l, tau - 0.5)) * (-1.0 if descente else 1.0) \
 		if tau > 0.0 and tau < duree else 0.0
-	return {"s": s, "evite": descente, "portes": a_quai, "v": vit}
+	# sens de marche affiché (girouette, écrans) : vers le début du tracé dès l'arrivée au bout, jusqu'au retour au début
+	var vers_debut: bool = u >= duree and u < 2.0 * duree + TERMINUS_S
+	return {"s": s, "evite": descente, "portes": a_quai, "v": vit, "u": u, "vers_debut": vers_debut}
 
 
 ## Portes : ouvertes 3 s après l'arrêt, refermées 4 s avant le départ (1,5 s de course).
@@ -1269,12 +1288,106 @@ func _poser_quais(l: Dictionary) -> void:
 		if force:
 			_quai(l, s, true, signf(e), LARGEUR_QUAI, d, corps, origine, String(st["nom"]) + " (évitement)")
 		_equiper(l, k, rang, cote, larg, d, corps, origine)
+		if st.has("tranchee"):
+			_tranchee(l, st, cote, larg, d, corps, origine)
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		mi.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
 		mi.mesh = F.maillage(d, _mats)
 		mi.visibility_range_end = PORTEE_VOIE
 		corps.add_child(mi)
 		add_child(corps)
+
+
+## Tranchée d'un quai de bout de ligne sorti du tunnel (_tracer : « tranchee », côté du tunnel −1 / +1 en abscisse) :
+## une boîte inclinée comme la voie, du pied de la tête du tunnel au bout du quai, où le relief n'est ni dessiné ni
+## porteur (relief.percer_volume) ; dedans, un fond de neige 0,4 m sous le rail, des murs de soutènement de pierre le long
+## des deux bords jusqu'au sol affiché, et un mur de front autour de la tête du tunnel. Cotes ESTIMÉES.
+func _tranchee(l: Dictionary, st: Dictionary, cote: float, larg: float, d: Dictionary, corps: StaticBody3D, origine: Vector3) -> void:
+	if _relief == null or not _relief.has_method("percer_volume"):
+		return
+	var demi_q: float = float(l["demi_rame"]) + 3.0 + L_RAMPE
+	var s0: float = st["s"]
+	var sa: float = maxf(s0 - demi_q, 1.0)
+	var sb: float = minf(s0 + demi_q, float(l["L"]) - 1.0)
+	var pa: Vector3 = point_voie(l, sa, false)
+	var pb: Vector3 = point_voie(l, sb, false)
+	var zv: Vector3 = (pb - pa).normalized()
+	var longueur: float = pa.distance_to(pb)
+	var yv: Vector3 = (Vector3.UP - zv * Vector3.UP.dot(zv)).normalized()
+	var xv: Vector3 = yv.cross(zv).normalized()
+	if xv.dot(_repere(l, s0, false).basis.x) < 0.0:
+		xv = -xv
+	var demi_l: float = float(l["desc"]["largeur"]) * 0.5
+	var u_q: float = cote * maxf(4.2, demi_l + JEU_QUAI + larg + 1.5)
+	var u_min: float = minf(-cote * 4.2, u_q)
+	var u_max: float = maxf(-cote * 4.2, u_q)
+	var y_fond: float = -0.40
+	# sol affiché au-dessus du plan de la voie, par tranche de 2 m, sur les deux bords et au milieu
+	var n: int = maxi(int(ceil(longueur / 2.0)), 1)
+	var hauts: Array = []                   # [bord u_min, milieu, bord u_max] pour z = longueur * i / n
+	var h_max: float = 0.0
+	for i in range(n + 1):
+		var z: float = longueur * i / n
+		var rang_h: Array = []
+		for u in [u_min, 0.0, u_max]:
+			var p: Vector3 = pa + zv * z + xv * float(u)
+			var hs: float = float(_relief.call("hauteur_sol", p.x, p.z))
+			var hy: float = (hs - p.y) * yv.y if is_finite(hs) else -10.0
+			rang_h.append(hy)
+			h_max = maxf(h_max, hy)
+		hauts.append(rang_h)
+	var y_haut: float = h_max + 3.0
+	var y_bas: float = y_fond - 0.25
+	var centre: Vector3 = pa + zv * (longueur * 0.5) + xv * ((u_min + u_max) * 0.5) + yv * ((y_bas + y_haut) * 0.5)
+	var boite: Transform3D = Transform3D(Basis(xv * ((u_max - u_min) * 0.5), yv * ((y_haut - y_bas) * 0.5), zv * (longueur * 0.5 + 0.5)), centre)
+	_relief.call("percer_volume", "tranchee_" + String(l["cle"]) + "_" + str(int(s0)), [boite], true)
+	var q: Callable = func(u: float, y: float, z: float) -> Vector3: return pa + xv * u + yv * y + zv * z - origine
+	var sf_mur: F.Surf = F.surf(d, "pierre")
+	var sf_fond: F.Surf = F.surf(d, "neige")
+	for i in range(n):
+		var za: float = longueur * i / n
+		var zb: float = longueur * (i + 1) / n
+		var ha: Array = hauts[i]
+		var hb: Array = hauts[i + 1]
+		if maxf(maxf(float(ha[0]), float(ha[2])), maxf(float(hb[0]), float(hb[2]))) > y_fond - 0.2 or maxf(float(ha[1]), float(hb[1])) > y_fond - 0.2:
+			F.quad_vers(sf_fond, q.call(u_min, y_fond, za), q.call(u_min, y_fond, zb), q.call(u_max, y_fond, zb), q.call(u_max, y_fond, za), yv)
+		for jb in [0, 2]:
+			var top: float = maxf(float(ha[jb]), float(hb[jb])) + 0.4
+			if top <= y_fond + 0.1:
+				continue
+			var u: float = u_min if jb == 0 else u_max
+			var dedans: Vector3 = xv * (1.0 if jb == 0 else -1.0)
+			F.quad_vers(sf_mur, q.call(u, y_fond, za), q.call(u, y_fond, zb), q.call(u, top, zb), q.call(u, top, za), dedans)
+			# couronnement (dessus du mur, 0,4 m d'épaisseur, côté terre)
+			F.quad_vers(sf_mur, q.call(u, top, za), q.call(u, top, zb), q.call(u - dedans.dot(xv) * 0.4, top, zb), q.call(u - dedans.dot(xv) * 0.4, top, za), yv)
+	# mur de front, au bout où la voie entre sous terre : de part et d'autre de la tête du tunnel, et au-dessus
+	var z_f: float = 0.0 if float(st["tranchee"]) < 0.0 else longueur
+	var hf: Array = hauts[0 if z_f == 0.0 else n]
+	var top_f: float = maxf(float(hf[0]), maxf(float(hf[1]), float(hf[2]))) + 0.5
+	var vers_quai: Vector3 = zv * (1.0 if z_f == 0.0 else -1.0)
+	for piece in [[u_min, -3.9, y_fond], [3.9, u_max, y_fond], [-3.9, 3.9, 6.0]]:
+		if float(piece[1]) - float(piece[0]) < 0.05 or top_f <= float(piece[2]):
+			continue
+		F.quad_vers(sf_mur, q.call(piece[0], piece[2], z_f), q.call(piece[1], piece[2], z_f), q.call(piece[1], top_f, z_f), q.call(piece[0], top_f, z_f), vers_quai)
+	# corps : fond, murs des bords, mur de front (le relief n'y porte plus)
+	var bt: Basis = Basis(xv, yv, zv)
+	var boites: Array = [[Vector3(u_max - u_min, 0.3, longueur), Vector3((u_min + u_max) * 0.5, y_fond - 0.15, longueur * 0.5)]]
+	for u2 in [u_min - 0.2, u_max + 0.2]:
+		boites.append([Vector3(0.4, y_haut - y_fond, longueur), Vector3(u2, (y_haut + y_fond) * 0.5, longueur * 0.5)])
+	for piece2 in [[u_min, -3.9], [3.9, u_max]]:
+		if float(piece2[1]) - float(piece2[0]) > 0.05:
+			boites.append([Vector3(float(piece2[1]) - float(piece2[0]), y_haut - y_fond, 0.4),
+				Vector3((float(piece2[0]) + float(piece2[1])) * 0.5, (y_haut + y_fond) * 0.5, z_f - vers_quai.dot(zv) * 0.2)])
+	for b in boites:
+		var forme: BoxShape3D = BoxShape3D.new()
+		forme.size = b[0]
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		cs.shape = forme
+		var c: Vector3 = b[1]
+		cs.transform = Transform3D(bt, pa + xv * c.x + yv * c.y + zv * c.z - corps.position)
+		corps.add_child(cs)
+	quais_corriges.append("%s %s : quai en tranchée, %.0f m, murs jusqu'à %.1f m au-dessus du rail (milieu x %.0f z %.0f, cap %.0f°)" % [l["cle"], st["nom"],
+		longueur, h_max, centre.x, centre.z, rad_to_deg(atan2(zv.x, zv.z))])
 
 
 ## Côté de la voie où le relief affiché est le plus près de la plateforme (+1 droite, −1 gauche).
@@ -1450,7 +1563,7 @@ func _equiper(l: Dictionary, k: int, rang: int, cote: float, larg: float, d: Dic
 	else:
 		_abri(d, _repere_gare(l, s, 6.0, cote, origine), u1, h, style)
 		_banc(d, _repere_gare(l, s, -2.5, cote, origine), u1 - 0.55, h, bois)
-	if rang == 2 and st.get("batiment", true):
+	if rang == 2 and st.get("batiment", true) and not st.has("tranchee"):
 		_batiment(l, st, cote, u1, h, d, corps, origine, style)
 
 
@@ -2032,6 +2145,7 @@ func _voiture(l: Dictionary, rang: int) -> Dictionary:
 	mi.visibility_range_end = PORTEE_RAME
 	v.add_child(mi)
 	var vantaux: Array = []
+	var girouette: Array = []
 	for p in m["portes"]:
 		var mv: MeshInstance3D = MeshInstance3D.new()
 		mv.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
@@ -2051,6 +2165,7 @@ func _voiture(l: Dictionary, rang: int) -> Dictionary:
 		lb.transform = m["girouette"][0]
 		lb.visibility_range_end = 250.0
 		v.add_child(lb)
+		girouette = [lb, float(m["girouette"][2]) * 0.62 / 32.0, float(m["girouette"][3])]
 	var corps: StaticBody3D = StaticBody3D.new()
 	corps.name = "CollisionRame"
 	corps.collision_layer = CollisionsJeu.COUCHE_VEHICULE
@@ -2064,7 +2179,8 @@ func _voiture(l: Dictionary, rang: int) -> Dictionary:
 		var cs: CollisionShape3D = _forme(b2[0], b2[1])
 		corps.add_child(cs)
 		seuils.append(cs)
-	return {"noeud": v, "corps": corps, "vantaux": vantaux, "seuils": seuils, "portes": -1.0}
+	return {"noeud": v, "corps": corps, "vantaux": vantaux, "seuils": seuils, "portes": -1.0, "girouette": girouette,
+		"ecrans": m["ecrans"]}
 
 
 static func _forme(taille: Vector3, centre: Vector3) -> CollisionShape3D:
@@ -2176,11 +2292,15 @@ func _process_corps(delta: float) -> void:
 				masque &= ~CollisionsJeu.COUCHE_DECOR
 			sk.set("collision_mask", masque)
 	maj_passages(t, dt_reel, vue)
+	_maj_ecrans(delta, vue)
 	for r in rames:
 		var l: Dictionary = r["ligne"]
 		var e: Dictionary = etat(l, t + float(r["phase"]) - float(l["retard"]))
 		e["v"] = float(e["v"]) * float(l["regime"])
 		r["etat"] = e
+		if r.get("vers_debut") != e["vers_debut"]:
+			r["vers_debut"] = e["vers_debut"]
+			_girouette(r)
 		var centre: Vector3 = point_voie(l, e["s"], e["evite"])
 		var loin2: float = centre.distance_squared_to(vue)
 		var voitures: Array = r["voitures"]
@@ -2217,6 +2337,234 @@ func _process_corps(delta: float) -> void:
 					(vt[0] as Node3D).position = (vt[1] as Vector3) + Vector3(0.0, 0.0, float(vt[2]) * Rame.L_PORTE * 0.5 * float(e["portes"]))
 				for cs in v["seuils"]:
 					(cs as CollisionShape3D).disabled = float(e["portes"]) > 0.6
+
+
+# --- girouette et écrans d'information voyageurs ----------------------------------------------------------------------
+
+## Terminus vers lequel roule la rame (nom de l'arrêt du bout ; à défaut, la girouette de la description).
+func terminus(r: Dictionary) -> String:
+	var l: Dictionary = r["ligne"]
+	var stops: Array = l["stops"]
+	var nom: String = String(stops[0 if bool(r.get("vers_debut", false)) else stops.size() - 1]["nom"])
+	return nom if nom != "" else String(l["desc"]["girouette"])
+
+
+## Girouette des deux caisses : le terminus du sens de marche, changé au rebroussement (retour d'essai du 16/12/2026 :
+## « Gornergrat en montée, Zermatt en descente »). Texte réduit pour tenir dans la largeur du bandeau.
+func _girouette(r: Dictionary) -> void:
+	var txt: String = terminus(r)
+	for v in r["voitures"]:
+		var g: Array = v["girouette"]
+		if g.is_empty():
+			continue
+		var lb: Label3D = g[0]
+		lb.text = txt
+		var px: float = g[1]
+		var larg: float = _largeur_texte(txt, lb.font_size) * px
+		lb.pixel_size = px * minf(1.0, float(g[2]) * 0.94 / maxf(larg, 0.001))
+
+
+static func _largeur_texte(txt: String, taille: int) -> float:
+	return ThemeDB.fallback_font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+
+
+## Passages de la rame dans son sens de marche, à partir de l'instant u de son cycle : arrêt où elle est (ou ""), et
+## arrêts à venir [[nom, secondes d'ici l'arrivée], …] jusqu'au terminus (voies de garage et arrêts sans nom omis).
+func passages_rame(r: Dictionary) -> Dictionary:
+	var l: Dictionary = r["ligne"]
+	var e: Dictionary = r["etat"]
+	if e.is_empty():
+		return {}
+	var stops: Array = l["stops"]
+	var n: int = stops.size()
+	var duree: float = l["T"]
+	var cycle: float = l["C"]
+	var u: float = e["u"]
+	var tab: Dictionary = {}
+	for a in l["arrets_t"]:
+		tab[int(a[2])] = [float(a[0]), float(a[1])]
+	var seq: Array = []                     # [rang, arrivée, départ] (instants du cycle)
+	if not bool(e["vers_debut"]):
+		if u >= 2.0 * duree + TERMINUS_S:
+			u -= cycle
+		seq.append([0, -TERMINUS_S, 0.0])
+		for k in range(1, n - 1):
+			seq.append([k, tab[k][0], tab[k][1]])
+		seq.append([n - 1, duree, duree + TERMINUS_S])
+	else:
+		var t_d: float = duree + TERMINUS_S
+		seq.append([n - 1, duree, t_d])
+		for k2 in range(n - 2, 0, -1):
+			seq.append([k2, t_d + duree - float(tab[k2][1]), t_d + duree - float(tab[k2][0])])
+		seq.append([0, t_d + duree, cycle])
+	var actuel: String = ""
+	var liste: Array = []
+	var lent: float = maxf(float(l["regime"]), 0.05)
+	for p in seq:
+		var st: Dictionary = stops[int(p[0])]
+		if u >= float(p[1]) - 0.5 and u <= float(p[2]) + 0.5:
+			actuel = String(st["nom"])
+		elif float(p[1]) > u and String(st["nom"]) != "" and not bool(st.get("garage", false)):
+			liste.append([String(st["nom"]), (float(p[1]) - u) / lent])
+	return {"actuel": actuel, "liste": liste, "terminus": terminus(r)}
+
+
+const PORTEE_ECRANS: float = 35.0          # m : les écrans d'une rame s'allument quand la caméra en est si près
+const N_LISTE: int = 3                     # lignes de la liste des arrêts suivants, défilante
+var _ecrans: Array = []                    # écrans posés dans la rame la plus proche : [{noeud, rangs…}]
+var _ecrans_rame: Dictionary = {}
+var _t_ecrans: float = 0.0
+
+
+## Écran d'information voyageurs (retour d'essai du 16/12/2026, « à la suisse ») : direction et heure, arrêt où l'on
+## est ou prochain arrêt, temps restant et heure d'arrivée, puis les arrêts suivants qui défilent avec leur heure
+## d'arrivée. Heures : horloge du jeu (HeureJeu), le trajet compté en temps réel (l'horaire des trains). Texte simple,
+## sans logo. Un seul jeu d'étiquettes, posé dans la rame la plus proche de la caméra (quatre écrans : deux par caisse).
+func _maj_ecrans(delta: float, vue: Vector3) -> void:
+	_t_ecrans -= delta
+	if _t_ecrans > 0.0:
+		return
+	_t_ecrans = 0.5
+	var proche: Dictionary = {}
+	var d_min: float = PORTEE_ECRANS * PORTEE_ECRANS
+	for r in rames:
+		if (r["etat"] as Dictionary).is_empty():
+			continue
+		var d2: float = point_voie(r["ligne"], float(r["etat"]["s"]), bool(r["etat"]["evite"])).distance_squared_to(vue)
+		if d2 < d_min:
+			d_min = d2
+			proche = r
+	if proche.is_empty():
+		for ec in _ecrans:
+			(ec["noeud"] as Node3D).visible = false
+		_ecrans_rame = {}
+		return
+	if _ecrans.is_empty():
+		for i in range(4):
+			_ecrans.append(_creer_ecran())
+	if proche != _ecrans_rame:
+		_ecrans_rame = proche
+		var i2: int = 0
+		for v in proche["voitures"]:
+			for xe in v["ecrans"]:
+				if i2 < _ecrans.size():
+					var nd: Node3D = _ecrans[i2]["noeud"]
+					if nd.get_parent() != null:
+						nd.get_parent().remove_child(nd)
+					(v["noeud"] as Node3D).add_child(nd)
+					nd.transform = xe
+					nd.visible = true
+				i2 += 1
+	var pa: Dictionary = passages_rame(proche)
+	if pa.is_empty():
+		return
+	var t_jeu: float = HeureJeu.unix_utc()
+	var loc: float = t_jeu + float(HeureJeu.decalage_paris(t_jeu))
+	var acc: float = HeureJeu.acceleration if HeureJeu.choisie else 1.0
+	var liste: Array = pa["liste"]
+	var lignes_txt: Array = []
+	lignes_txt.append(["Direction " + String(pa["terminus"]), _hhmm(loc)])
+	var suite: Array = liste
+	if String(pa["actuel"]) != "":
+		lignes_txt.append("Arrêt")
+		lignes_txt.append(String(pa["actuel"]))
+		if liste.is_empty():
+			lignes_txt.append("Terminus")
+		else:
+			lignes_txt.append("Prochain arrêt : %s, %s" % [liste[0][0], _hhmm(loc + float(liste[0][1]) * acc)])
+			suite = liste.slice(1)
+	elif not liste.is_empty():
+		lignes_txt.append("Prochain arrêt")
+		lignes_txt.append(String(liste[0][0]))
+		var mn: int = maxi(int(ceil(float(liste[0][1]) / 60.0)), 1)
+		lignes_txt.append("dans %d min, arrivée %s" % [mn, _hhmm(loc + float(liste[0][1]) * acc)])
+		suite = liste.slice(1)
+	else:
+		lignes_txt.append("")
+		lignes_txt.append("")
+		lignes_txt.append("")
+	# liste défilante : fenêtre de N_LISTE arrêts, avancée d'un rang toutes les 3 s quand ils ne tiennent pas
+	var rangs: Array = []
+	if suite.size() <= N_LISTE:
+		rangs = suite
+	else:
+		var d0: int = int(Time.get_ticks_msec() / 3000) % suite.size()
+		for j in range(N_LISTE):
+			rangs.append(suite[(d0 + j) % suite.size()])
+	for ec2 in _ecrans:
+		_remplir_ecran(ec2, lignes_txt, rangs, loc, acc)
+
+
+static func _hhmm(loc: float) -> String:
+	var m: int = int(fposmod(loc, 86400.0) / 60.0)
+	return "%02d:%02d" % [m / 60, m % 60]
+
+
+## Étiquettes d'un écran : [gauche ou centre, y, hauteur des lettres (m), couleur]. Face de 0,80 × 0,36 m.
+const ECRAN_RANGS: Array = [[0.152, 0.030, Color(1.0, 1.0, 1.0)], [0.108, 0.024, Color(0.62, 0.68, 0.78)],
+	[0.064, 0.052, Color(1.0, 1.0, 1.0)], [0.016, 0.026, Color(0.85, 0.88, 0.94)]]
+const ECRAN_X0: float = -0.37
+const ECRAN_LARG: float = 0.74
+
+
+func _creer_ecran() -> Dictionary:
+	var nd: Node3D = Node3D.new()
+	nd.name = "EcranVoyageurs"
+	var lbs: Array = []
+	for i in range(ECRAN_RANGS.size() + 1 + 2 * N_LISTE):
+		var lb: Label3D = Label3D.new()
+		lb.font_size = 48
+		lb.outline_size = 0
+		lb.shaded = false
+		lb.double_sided = false
+		lb.layers = 1 | Cabin.LAYER_VOIE
+		lb.visibility_range_end = PORTEE_ECRANS + 5.0
+		nd.add_child(lb)
+		lbs.append(lb)
+	# filet entre l'en-tête et la liste
+	var filet: MeshInstance3D = MeshInstance3D.new()
+	var bm: BoxMesh = BoxMesh.new()
+	bm.size = Vector3(ECRAN_LARG, 0.003, 0.001)
+	filet.mesh = bm
+	filet.material_override = F.matiere(Color(0.45, 0.52, 0.65), 0.8, 0.0, 0.6)
+	filet.position = Vector3(0.0, -0.010, 0.0005)
+	nd.add_child(filet)
+	return {"noeud": nd, "labels": lbs}
+
+
+## Pose un texte à gauche à x0 (ou à droite contre x0 + larg si `droite`), lettres de `haut` m, réduit pour tenir dans `larg`.
+static func _poser_texte(lb: Label3D, txt: String, x0: float, y: float, haut: float, larg: float, col: Color, droite: bool = false) -> void:
+	lb.text = txt
+	lb.modulate = col
+	if txt == "":
+		return
+	var px: float = haut / float(lb.font_size)
+	var w: float = _largeur_texte(txt, lb.font_size) * px
+	if w > larg:
+		px *= larg / w
+		w = larg
+	lb.pixel_size = px
+	lb.position = Vector3((x0 + larg - w * 0.5) if droite else (x0 + w * 0.5), y, 0.0)
+
+
+func _remplir_ecran(ec: Dictionary, lignes_txt: Array, rangs: Array, loc: float, acc: float) -> void:
+	var lbs: Array = ec["labels"]
+	var tete: Array = lignes_txt[0]
+	var w_h: float = _largeur_texte(String(tete[1]), 48) * float(ECRAN_RANGS[0][1]) / 48.0
+	_poser_texte(lbs[0], String(tete[0]), ECRAN_X0, ECRAN_RANGS[0][0], ECRAN_RANGS[0][1], ECRAN_LARG - w_h - 0.04, ECRAN_RANGS[0][2])
+	_poser_texte(lbs[ECRAN_RANGS.size()], String(tete[1]), ECRAN_X0, ECRAN_RANGS[0][0], ECRAN_RANGS[0][1], ECRAN_LARG, ECRAN_RANGS[0][2], true)
+	for i in range(1, ECRAN_RANGS.size()):
+		var rg: Array = ECRAN_RANGS[i]
+		_poser_texte(lbs[i], String(lignes_txt[i]), ECRAN_X0, rg[0], rg[1], ECRAN_LARG, rg[2])
+	var b: int = ECRAN_RANGS.size() + 1
+	for j in range(N_LISTE):
+		var y: float = -0.045 - j * 0.045
+		if j < rangs.size():
+			_poser_texte(lbs[b + 2 * j], _hhmm(loc + float(rangs[j][1]) * acc), ECRAN_X0, y, 0.026, 0.12, Color(0.98, 0.85, 0.35))
+			_poser_texte(lbs[b + 2 * j + 1], String(rangs[j][0]), ECRAN_X0 + 0.14, y, 0.026, ECRAN_LARG - 0.14, Color(1.0, 1.0, 1.0))
+		else:
+			_poser_texte(lbs[b + 2 * j], "", 0.0, y, 0.026, 0.1, Color.WHITE)
+			_poser_texte(lbs[b + 2 * j + 1], "", 0.0, y, 0.026, 0.1, Color.WHITE)
 
 
 # --- points de départ, à bord, pupitre ---------------------------------------------------------------------------------

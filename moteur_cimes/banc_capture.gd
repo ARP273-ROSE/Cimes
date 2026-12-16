@@ -2,6 +2,8 @@
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_capture.gd -- SORTIE.png \
 ##       --mode=normal --depart=domaine --heure-jeu=2026-02-15T11:00 [--station=X.cimes] [--cap=DEGRÉS] [--haut=M] [--images=N]
 ##       [--rame=N [--recul=M] --trains-d-un-coup]   la rame N des trains de la station, vue de trois quarts
+##       [--rame=N --vue-rame=nez|dedans]   devant le nez de sa première caisse (girouette), ou dedans, face à
+##       l'écran d'information voyageurs de la cloison de cabine
 ##       [--camera=X,H,Z --vise=X,H,Z]   caméra libre en un point du monde (H : hauteur au-dessus du sol affiché)
 ##       [--attendre-ligne=CLÉ]   (caméra libre) capture seulement quand cette remontée est construite
 ##       [--cabine=LIGNE[:N|:milieu] --camera=X,0,Z [--recul=D]]   le véhicule N (défaut 1 ; « milieu » : le plus loin
@@ -18,6 +20,7 @@ var _vers: Vector2 = Vector2.INF
 var _rame: int = -1
 var _recul: float = 26.0
 var _vue_rame: int = 0
+var _vue_rame_mode: String = ""   # (--vue-rame=nez|dedans)
 var _camera: Vector3 = Vector3.INF
 var _vise: Vector3 = Vector3.INF
 var _pose: int = 0
@@ -50,6 +53,8 @@ func _initialize() -> void:
 			_images = maxi(int(a.trim_prefix("--images=")), 3)
 		elif a.begins_with("--rame="):
 			_rame = int(a.trim_prefix("--rame="))
+		elif a.begins_with("--vue-rame="):
+			_vue_rame_mode = a.trim_prefix("--vue-rame=")
 		elif a.begins_with("--recul="):
 			_recul = float(a.trim_prefix("--recul="))
 			_recul_cabine = clampf(_recul, 3.0, 2000.0)
@@ -183,8 +188,20 @@ func _tick() -> void:
 		var b: Basis = v.global_transform.basis
 		c.global_position = v.global_position + b.x * _recul * 0.75 - b.z * _recul * 0.65 + Vector3(0.0, _recul * 0.30, 0.0)
 		c.look_at(v.global_position + Vector3(0.0, 1.8, 0.0) + b.z * 6.0)
+		var vx: Transform3D = v.global_transform
+		c.make_current()
+		if _vue_rame_mode == "nez":
+			var l_r: Dictionary = trains.rames[_rame]["ligne"]
+			var z_nez: float = float(l_r["cotes"]["milieu"]) - float(l_r["desc"]["longueur_caisse"])
+			c.global_position = vx * Vector3(1.2, 3.0, z_nez - 7.0)
+			c.look_at(vx * Vector3(0.0, 2.9, z_nez), vx.basis.y)
+		elif _vue_rame_mode == "dedans":
+			var xe: Transform3D = trains.rames[_rame]["voitures"][0]["ecrans"][0]
+			c.near = 0.05
+			c.global_position = vx * (xe * Vector3(0.25, -0.55, 2.0))
+			c.look_at(vx * xe.origin, vx.basis.y)
 		_vue_rame += 1
-		if _vue_rame >= 4:
+		if _vue_rame >= (8 if _vue_rame_mode != "" else 4):
 			get_root().get_texture().get_image().save_png(_sortie)
 			print("CAPTURE ", _sortie, " rame à l'abscisse ", trains.rames[_rame]["etat"]["s"])
 			quit(0)
