@@ -86,7 +86,7 @@
      0.57,
      0.6
     ],
-    "girouette": "ZERMATT",
+    "girouette": "ZERMATT", "vers_debut": "Brig",
     "pantographes": 1
    },
    "catenaire": {
@@ -1894,7 +1894,7 @@
   },
   {
    "cle": "gare_du_sommet",
-   "nom": "Gare du sommet",
+   "nom": "Gare du Gornergrat",
    "x": 6362.0,
    "z": -4257.4,
    "cap": 39.0,

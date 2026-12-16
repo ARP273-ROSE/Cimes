@@ -8,6 +8,8 @@
 extends SceneTree
 
 const INTERDITS: Array = ["SNCF", "TER ", "COTEP", "MBC", "CFF", "SBB", "BVZ", "MGB", "GORNERGRAT BAHN", " GGB", "TMR", "INOUI"]
+const GENERIQUES: Array = ["sommet", "gare", "aval", "amont", "haut", "bas", "terminus", "station", "arrêt", "gare haute",
+	"gare basse", "gare amont", "gare aval", "départ", "arrivée", ""]
 var _main: Node
 var _trains: Node = null
 var _aff: Node = null
@@ -96,6 +98,19 @@ func _tick() -> void:
 		_verif("un écran par arrêt nommé", sans_ecran.is_empty(), ", ".join(sans_ecran))
 		_verif("des plaques à chaque arrêt nommé", sans_plaque.is_empty(), "%d plaques ; sans : %s" % [n_pl, ", ".join(sans_plaque)])
 		_verif("des départs à chaque écran", sans_depart.is_empty(), ", ".join(sans_depart))
+		# terminus et gares au nom générique (« sommet », « gare »…) : un nom de lieu à mettre dans les données de la station
+		var generiques: Array = []
+		for ga3 in _aff.gares:
+			var stops3: Array = ga3["l"]["stops"]
+			var desc3: Dictionary = ga3["l"]["desc"]
+			var b0: String = _aff.nom_public(String(stops3[0]["nom"]))
+			var b1: String = _aff.nom_public(String(stops3[stops3.size() - 1]["nom"]))
+			for nm in [ga3["nom"], b0 if b0 != "" else String(desc3.get("vers_debut", "")), b1 if b1 != "" else String(desc3.get("vers_fin", ""))]:
+				var nl: String = String(nm).to_lower().strip_edges()
+				var lu: String = "%s « %s »" % [ga3["l"]["cle"], nm]
+				if (GENERIQUES.has(nl) or nl.begins_with("départ") or nl.begins_with("arrivée")) and not generiques.has(lu):
+					generiques.append(lu)
+		_verif("aucun terminus ni gare au nom générique", generiques.is_empty(), ", ".join(generiques))
 		_verif("gare « %s » trouvée" % _gare_mot, _i >= 0)
 		if _i < 0:
 			_fin()
@@ -115,6 +130,12 @@ func _tick() -> void:
 		# (plaque : depuis le quai, 1,3 m devant elle côté voie et 4,5 m plus loin le long du quai)
 		_vues.append([px.origin + px.basis.z * 1.3 + px.basis.x * 4.5 - Vector3(0.0, 0.75, 0.0), px.origin, "plaque"])
 		_vues.append([px.origin + px.basis.z * 1.5 + px.basis.x * 12.0 - Vector3(0.0, 0.4, 0.0), (px.origin + fx.origin) * 0.5, "quai"])
+		# tout le quai : en hauteur au-dessus de la voie, à 30 m au-delà du centre, regard vers le centre du quai
+		var centre_g: Vector3 = ga2["centre"]
+		var le_long: Vector3 = (px.origin - centre_g)
+		le_long.y = 0.0
+		var dir_l: Vector3 = px.basis.x if px.basis.x.dot(le_long) >= 0.0 else -px.basis.x
+		_vues.append([centre_g + dir_l * 30.0 + px.basis.z * 3.0 + Vector3(0.0, 4.5, 0.0), centre_g + Vector3(0.0, 2.0, 0.0) - px.basis.z * 2.0, "quai_long"])
 		# le piéton, derrière l'écran (hors des vues)
 		_sk_pos = fx.origin - fx.basis.z * 1.5 - Vector3(0.0, 2.2, 0.0)
 		_etape = 1

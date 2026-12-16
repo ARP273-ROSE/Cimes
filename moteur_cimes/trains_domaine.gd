@@ -1545,14 +1545,7 @@ func _equiper(l: Dictionary, k: int, rang: int, cote: float, larg: float, d: Dic
 	if rang == 0:
 		_banc(d, _repere_gare(l, s, 4.0, cote, origine), u1 - 0.55, h, bois)
 		return
-	# panneaux au nom du lieu (fond blanc, cadre sombre, sur deux poteaux, face à la voie)
-	for zp in z_panneaux:
-		var xp: Transform3D = _repere_gare(l, s, zp, cote, origine)
-		for zz in [-dp + 0.25, dp - 0.25]:
-			_bg(F.surf(d, "fonte"), xp, u1 - 0.40, u1 - 0.32, h, h + 2.95, zz - 0.04, zz + 0.04)
-		_bg(F.surf(d, "panneau_cadre"), xp, u1 - 0.32, u1 - 0.28, h + 2.15, h + 2.85, -dp, dp)
-		_bg(F.surf(d, "panneau"), xp, u1 - 0.33, u1 - 0.32, h + 2.20, h + 2.80, -dp + 0.05, dp - 0.05)
-		_etiquette(corps, origine, xp * Vector3(u1 - 0.335, h + 2.5, 0.0), xp.basis.x * -1.0, nom, 0.36, 2.0 * dp - 0.2)
+	# (panneaux au nom du lieu : plaques bleues d'affichage_gares.gd, posées d'abord aux places z_panneaux)
 	if sous_voute:
 		_banc(d, _repere_gare(l, s, 4.0, cote, origine), u1 - 0.55, h, bois)
 		quais_corriges.append("%s %s : arrêt sous la voûte, ni bâtiment ni auvent" % [l["cle"], nom])

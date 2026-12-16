@@ -181,6 +181,11 @@ static func _rame(v: Variant) -> Dictionary:
 			if (o >= 65 and o <= 90) or (o >= 97 and o <= 122) or (o >= 48 and o <= 57) or o == 32 or o == 45:
 				txt += char(o)
 		out["girouette"] = txt
+	# terminus hors du relevé, par sens (« vers_debut », « vers_fin ») : le nom du lieu où va le train quand le bout de
+	# la ligne relevée n'est pas une gare (affichage des départs, affichage_gares.gd) ; texte simple, 40 caractères
+	for k2 in ["vers_debut", "vers_fin"]:
+		if d.get(k2) is String:
+			out[k2] = String(d[k2]).strip_edges().left(40)
 	return out
 
 

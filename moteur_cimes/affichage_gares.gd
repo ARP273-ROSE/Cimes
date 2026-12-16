@@ -12,7 +12,7 @@ extends Node3D
 ## au plus, et une étiquette n'est réécrite que si son texte change. Coût mesuré : cout_moyen_us, cout_max_us.
 ## Plaques au nom de la gare : bleu nuit, liseré clair, nom en capitales blanches, recto-verso, sur poteau bleu,
 ## plusieurs le long du quai ; étiquettes fixes, éteintes au-delà de PORTEE_PLAQUES.
-## Cotes ESTIMÉES (écran 1,30 × 0,76 m à 1,95 m du quai, plaques 0,42 m de haut à 2,30 m).
+## Cotes ESTIMÉES (écran 1,30 × 0,78 m à 2,30 m du quai, plaques 0,42 m de haut à 2,30 m).
 
 const F: GDScript = preload("res://cimes/formes.gd")
 
@@ -24,7 +24,7 @@ const TAILLE_POLICE: int = 48
 # écran : boîtier (u en travers du quai, y), face lumineuse (repère de la face : x à droite, y vers le haut)
 const E_LARG: float = 1.30
 const E_HAUT: float = 0.78
-const E_BAS: float = 1.95                  # m au-dessus du quai
+const E_BAS: float = 2.30                  # m au-dessus du quai : un skieur passe dessous (ESTIMÉ)
 const E_EP: float = 0.09
 const FACE_L: float = 1.22
 const FACE_H: float = 0.70
@@ -61,6 +61,7 @@ var rangs_affiches: Array = []
 var cout_moyen_us: float = 0.0
 var cout_max_us: int = 0
 var _n_images: int = 0
+var _z_panneaux: Array = []   # places des anciens panneaux au nom du lieu (trains_domaine : sans lampadaire), d'abord prises
 
 
 func _ready() -> void:
@@ -127,11 +128,10 @@ func _encombrement(l: Dictionary, k: int, demi: float, larg: float) -> Array:
 	var ouvr: PackedByteArray = l["ouvr"]
 	var sous_voute: bool = ouvr[clampi(int(round(s / 2.0)), 0, ouvr.size() - 1)] == 1
 	var dp: float = clampf(nom.length() * 0.1 + 0.3, 1.45, 2.6)
-	var l_auvent: float = clampf(demi - 1.5 - 2.0 * dp, 4.0, 15.0) if rang == 2 and not sous_voute else 0.0
+	var l_auvent: float = clampf(demi - 1.5 - 2.0 * dp, 4.0, 15.0) if rang == 2 and not sous_voute and not st.has("tranchee") else 0.0
 	var z_panneaux: Array = [-(l_auvent + 0.8 + dp), l_auvent + 0.8 + dp] if rang == 2 else ([-6.5] if rang == 1 else [])
 	var occ: Array = []
-	for zp in z_panneaux:
-		occ.append([float(zp), dp + 0.1])
+	_z_panneaux = z_panneaux
 	var z: float = -demi + 1.0
 	while z <= demi - 0.9:
 		var libre: bool = absf(z) > l_auvent + 0.5 and (rang != 1 or absf(z - 6.0) > 3.0)
@@ -193,7 +193,10 @@ func _equiper(ga: Dictionary) -> void:
 	if not is_nan(ze):
 		var x: Transform3D = _tr._repere_gare(l, s, ze, cote, origine)
 		var uc: float = u1 - 0.20 - E_LARG * 0.5
-		_boite(d, "poteau", x, uc - 0.05, uc + 0.05, h, h + E_BAS + 0.1, -0.05, 0.05)
+		# pied : le poteau s'arrête sous le boîtier, fixé par une platine — tous deux plus minces que lui, jamais sur
+		# une face (retour d'essai du 16/12/2026 : le poteau passait devant la dernière ligne)
+		_boite(d, "poteau", x, uc - 0.04, uc + 0.04, h, h + E_BAS - 0.04, -0.035, 0.035)
+		_boite(d, "poteau", x, uc - 0.14, uc + 0.14, h + E_BAS - 0.04, h + E_BAS, -0.035, 0.035)
 		_boite(d, "poteau", x, uc - 0.25, uc + 0.25, h, h + 0.03, -0.18, 0.18)
 		_boite(d, "boitier", x, uc - E_LARG * 0.5, uc + E_LARG * 0.5, h + E_BAS, h + E_BAS + E_HAUT, -E_EP * 0.5, E_EP * 0.5)
 		var yc: float = h + E_BAS + E_HAUT * 0.5
@@ -211,8 +214,10 @@ func _equiper(ga: Dictionary) -> void:
 	var wp: float = clampf(_largeur_texte(nom, 64) * (0.24 / 64.0) + 0.45, 1.3, 3.2)
 	var n: int = maxi(2, int(round(2.0 * demi / 14.0)) + 1)
 	var labels: Array = []
+	var cibles: Array = _z_panneaux.duplicate()
 	for i in range(n):
-		var cible: float = lerpf(-demi + 1.5 + wp * 0.5, demi - 1.5 - wp * 0.5, float(i) / float(n - 1))
+		cibles.append(lerpf(-demi + 1.5 + wp * 0.5, demi - 1.5 - wp * 0.5, float(i) / float(n - 1)))
+	for cible in cibles:
 		var zp: float = _z_libre(occ, cible, wp * 0.5 + 0.3, demi - 0.5, 0.1)
 		if is_nan(zp) or absf(zp - cible) > 8.0:
 			continue
@@ -437,8 +442,8 @@ func departs_gare(i: int) -> Array:
 				var reste: float = fposmod(float(sv[0]) - float(e["u"]), cycle)
 				var vers_debut: bool = sv[1]
 				var dest: String = nom_public(String(stops[0 if vers_debut else n - 1]["nom"]))
-				if dest == "":
-					dest = String(l["desc"].get("girouette", ""))
+				if dest == "":       # bout de ligne qui n'est pas une gare : le terminus des données de la station
+					dest = String(l["desc"].get("vers_debut" if vers_debut else "vers_fin", l["desc"].get("girouette", "")))
 				var arrets: Array = []
 				var kk: int = k + (-1 if vers_debut else 1)
 				while kk > 0 and kk < n - 1:
