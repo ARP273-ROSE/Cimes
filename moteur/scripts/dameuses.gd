@@ -1,6 +1,6 @@
 ## Dameuses de nuit (19/11/2026) : le soir et la nuit, de la fermeture des pistes (17 h 30) au matin, une ou deux
 ## dameuses travaillent sur les pistes balisées autour de la caméra (PistesDonnees, comme les skieurs IA). Corps et
-## flèche du treuil : modèle 3D (moteur/modeles/dameuse.glb, allégé, sans marque ni logo ni inscription) ; lame à
+## flèche du treuil : modèle 3D (moteur/modeles/{complet,leger}/dameuse.glb, allégé, sans marque ni logo ni inscription) ; lame à
 ## l'avant, fraise à l'arrière, cabine éclairée, gyrophares orange, phares ; chenilles animées dessinées ici.
 ## Sur une pente raide (> 38 %), la dameuse est treuillée : un câble d'acier tendu court de la flèche du treuil à
 ## un ancrage en amont, posé sur la neige là où le relief le soulève. Câble DANGEREUX : le skieur qui le touche
@@ -48,7 +48,7 @@ var phares_max: int = 2
 
 static var _maillage: ArrayMesh = null
 ## Modèle 3D (corps, flèche du treuil) : voir modele().
-const MODELE_GLB: String = "res://modeles/dameuse.glb"
+const MODELE_GLB: String = "dameuse"            # Modeles3D : complète (PC) ou légère (web, iPad)
 ## Flèche du treuil : pivot de la tourelle sur le capot, sortie du câble (œil de guidage) dans le repère de la flèche.
 const PIVOT_FLECHE := Vector3(-0.016, 2.67, -0.496)
 const BOUT_FLECHE := Vector3(0.0, 0.107, -2.686)
@@ -405,16 +405,12 @@ void fragment() {
 }
 """
 	(mats["gyro"] as ShaderMaterial).shader = sh
-	# Corps et flèche du treuil : modèle 3D (res://modeles/dameuse.glb, allégé, sans marque ni logo ; chenilles et galets
+	# Corps et flèche du treuil : modèle 3D (res://modeles/{complet,leger}/dameuse.glb, allégé, sans marque ni logo ; chenilles et galets
 	# à part, animés par _train()). Chaque surface porte le nom d'une matière ci-dessus, remplacée ici par la nôtre
 	# (vitres éclairées, gyrophares clignotants, phares).
-	var sc: PackedScene = load(MODELE_GLB)
-	var inst: Node = sc.instantiate()
-	var mc: MeshInstance3D = inst.find_child("corps", true, false)
-	var mfl: MeshInstance3D = inst.find_child("fleche", true, false)
-	_maillage = mc.mesh
-	_maillage_fleche = mfl.mesh
-	inst.free()
+	var mm: Dictionary = Modeles3D.maillages(MODELE_GLB)
+	_maillage = (mm["corps"] as ArrayMesh).duplicate()
+	_maillage_fleche = (mm["fleche"] as ArrayMesh).duplicate()
 	# (pièces minces du modèle, tôles et grilles : vues des deux côtés)
 	for k3 in mats:
 		if mats[k3] is StandardMaterial3D:
