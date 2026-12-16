@@ -589,7 +589,10 @@ func _construire_corps() -> void:
 			v.style_tph = "fornet"
 		# (livrée et forme propres à la ligne, données par la station ; sans modèle de gares, pas d'inscription)
 		v.teinte = String(DonneesStation.table("TEINTES_CABINES").get(String(name), ""))
-		v.inscription_tph = not _modele_gares().is_empty()
+		# inscription de la Grande Motte (et « VAL D'ISÈRE » du Fornet) : sur ces deux lignes seulement ; les autres
+		# téléphériques, qui empruntent les gares de la Grande Motte, n'ont pas d'inscription connue (retour d'essai du
+		# 16/12/2026 : le slogan de Tignes s'affichait à Zermatt) — rien plutôt qu'une inscription inventée
+		v.inscription_tph = _modele_gares() == "fornet" or (_modele_gares() == "grande_motte" and String(name).contains("grande_motte"))
 		v.porteur_unique = porteur_unique()
 		v.nacelle_service = places_cabine() <= 6
 		v.style_chariot = String(reglage("chariot", ""))

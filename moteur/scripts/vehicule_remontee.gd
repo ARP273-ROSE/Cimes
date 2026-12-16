@@ -230,7 +230,8 @@ static func _ranger_modele(cle: String, md: Array) -> void:
 
 func _type() -> String:
 	return "%s|%s|%s|%s|%s|%s|%s|%s" % [famille, str(miroir), livree, teinte, str(pince_a108), style_tph, str(cote_tph), lieu] \
-		+ ("|pulse" if sans_tige else "") + ("|%d" % places_cabine if places_cabine > 0 else "")
+		+ ("|pulse" if sans_tige else "") + ("|%d" % places_cabine if places_cabine > 0 else "") \
+		+ ("|sans_inscription" if famille == "cabine_tph" and not inscription_tph else "")
 
 
 func construire() -> void:
