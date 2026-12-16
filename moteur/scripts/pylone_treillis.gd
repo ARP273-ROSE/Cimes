@@ -136,6 +136,12 @@ func _phases_3s() -> Array:
 			a_echelle = true
 			echelle_bas = Vector3(0, _sol(0.0, z_e) + 0.2, z_e)
 			echelle_haut = Vector3(0, float(y_c.call(z_e)) - 1.0, z_e))
+	elif Modeles3D.existe(MODELE_PYLONE_3S):
+		ph.append(func() -> void: _pylone_3s_glb(y_c, m))
+		# (tête du modèle : traverses, plate-forme et portique ; échelle du fût jusque sous la plate-forme)
+		ph.append(func() -> void:
+			_echelle(Vector3(0, _sol(0.0, 0.3) + 0.3, 0.3), Vector3(0, float(y_c.call(0.0)) + Y_BAS_TETE_3S, 0.3)))
+		return ph
 	else:
 		ph.append(func() -> void: _fut_3s(y_c, m))
 		ph.append(func() -> void:
@@ -343,6 +349,111 @@ func _escalier(z: float, y_c: Callable, m: String) -> void:
 
 
 ## P1 et P2 : fût à quatre montants, sur ses plots.
+## Pylône de 3S d'après un modèle 3D acheté (Modeles3D, res://modeles_prives/, hors dépôt ; sans lui, le dessin) :
+## treillis à 4 pieds ancrés, découpé en trois pièces — tête (traverses, plate-forme, portique ; les poutres de sabot
+## restent celles du moteur, qui suivent le câble), module (une travée en croix du fût, 2,70 m) et ancrage (pied d'une
+## membrure). Fût : modules empilés en nombre entier depuis la tête, le dernier ajusté (0,5 à 1,5 fois) et tiré
+## jusqu'aux ancrages, chacun sur le relief à sa propre altitude ; membrures écartées avec la descente (fruit du modèle).
+const MODELE_PYLONE_3S: String = "pylone_3s"
+const H_MODULE_3S: float = 2.70
+## Bas de la tête sous le câble (haut du fût).
+const Y_BAS_TETE_3S: float = -3.54
+const H_ANCRAGE_3S: float = 0.60
+## Membrures en haut du fût (demi-écarts, x en travers, z le long) et fruit (élargissement des demi-écarts par mètre
+## de descente), mesurés sur le modèle.
+const MEMBRURE_3S: Vector2 = Vector2(2.15, 1.70)
+const FRUIT_3S: Vector2 = Vector2(0.094, 0.138)
+
+
+func _ecart_3s(d: float) -> Vector2:
+	return MEMBRURE_3S + FRUIT_3S * maxf(d, 0.0)
+
+
+func _pylone_3s_glb(y_c: Callable, m: String) -> void:
+	var mm: Dictionary = Modeles3D.maillages(MODELE_PYLONE_3S)
+	var mat: Material = RemonteeKit.mat(m)
+	var habille := func(nom: String) -> ArrayMesh:
+		return Modeles3D.habiller(mm[nom], func(_n: String) -> Material: return mat)
+	var y0: float = float(y_c.call(0.0))
+	var yh: float = y0 + Y_BAS_TETE_3S
+	var tete: MeshInstance3D = MeshInstance3D.new()
+	tete.name = "Tete3S"
+	tete.mesh = habille.call("tete")
+	tete.position = Vector3(0, y0, 0)
+	add_child(tete)
+	# coins : position selon la descente, descente selon le sol au coin (deux passes)
+	var plots: bool = forme == "plots"
+	var coins: Array = []
+	var d_moy: float = yh - _sol(0.0, 0.0)
+	for passe in range(2):
+		coins.clear()
+		var somme: float = 0.0
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				var e: Vector2 = _ecart_3s(d_moy)
+				var x: float = sx * e.x
+				var z: float = sz * e.y
+				var y_b: float = _sol(x, z)
+				var y_a: float = y_b + (3.8 if plots else 0.5)          # dessus du plot ou du massif
+				coins.append([x, z, y_b, y_a])
+				somme += yh - (y_a + H_ANCRAGE_3S)
+		d_moy = somme / 4.0
+	# massifs (comme le dessin) et ancrages du modèle
+	var anc: ArrayMesh = habille.call("ancrage")
+	for c in coins:
+		var x: float = c[0]
+		var z: float = c[1]
+		if plots:
+			RemonteeKit.cylindre(self, 0.72, 0.72, 4.3, Transform3D(Basis.IDENTITY, Vector3(x, float(c[2]) + 1.65, z)), "beton", 14)
+			RemonteeKit.cylindre(self, 0.86, 0.86, 2.3, Transform3D(Basis.IDENTITY, Vector3(x, float(c[2]) + 0.65, z)), "matelas_piste", 14)
+		else:
+			RemonteeKit.cylindre(self, 0.75, 0.75, 1.0, Transform3D(Basis.IDENTITY, Vector3(x, float(c[2]), z)), "beton", 12)
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.mesh = anc
+		mi.transform = Transform3D(Basis.from_scale(Vector3(signf(x), 1.0, signf(z))), Vector3(x, float(c[3]), z))
+		add_child(mi)
+	# fût : modules empilés depuis la tête, le dernier tiré jusqu'au haut des ancrages (interpolation des 4 coins)
+	var n: int = maxi(1, roundi(d_moy / H_MODULE_3S))
+	var src: Array = (mm["module"] as Mesh).surface_get_arrays(0)
+	var V0: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+	var N0: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
+	var I0: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+	var V: PackedVector3Array = PackedVector3Array()
+	var N: PackedVector3Array = PackedVector3Array()
+	var I: PackedInt32Array = PackedInt32Array()
+	for k in range(n):
+		var y_haut: float = yh - k * H_MODULE_3S
+		var base: int = V.size()
+		for i in range(V0.size()):
+			var p: Vector3 = V0[i]
+			var t: float = p.y / H_MODULE_3S                  # 0 en bas du module, 1 en haut
+			var y: float = y_haut - (1.0 - t) * H_MODULE_3S
+			if k == n - 1:
+				# bas du dernier module sur le haut des ancrages, coin par coin
+				var u: float = clampf(0.5 + 0.5 * p.x / MEMBRURE_3S.x, 0.0, 1.0)
+				var w: float = clampf(0.5 + 0.5 * p.z / MEMBRURE_3S.y, 0.0, 1.0)
+				var g: float = lerpf(lerpf(float(coins[0][3]), float(coins[1][3]), w),
+					lerpf(float(coins[2][3]), float(coins[3][3]), w), u) + H_ANCRAGE_3S
+				y = lerpf(g, y_haut, t)
+			var e: Vector2 = _ecart_3s(yh - y)
+			V.append(Vector3(p.x * e.x / MEMBRURE_3S.x, y, p.z * e.y / MEMBRURE_3S.y))
+			N.append(N0[i])
+		for j in I0:
+			I.append(base + j)
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V
+	arr[Mesh.ARRAY_NORMAL] = N
+	arr[Mesh.ARRAY_INDEX] = I
+	var am: ArrayMesh = ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	am.surface_set_material(0, mat)
+	var fut: MeshInstance3D = MeshInstance3D.new()
+	fut.name = "Fut3S"
+	fut.mesh = am
+	add_child(fut)
+
+
 func _fut_3s(y_c: Callable, m: String) -> void:
 	var b0: float = 5.5
 	var y_t: float = float(y_c.call(0.0)) - DESSOUS_POUTRE - 0.25

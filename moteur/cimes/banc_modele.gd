@@ -5,6 +5,8 @@
 ##   --modele=ligne [--famille=F] [--constructeur=C] : une ligne courte (gares, pylônes) de la famille F.
 ##   --modele=glb --fichier=CHEMIN.glb : un modèle 3D brut (sol à y = 0), nombre de triangles.
 ##   --modele=dameuse : la dameuse de nuit (corps, chenilles, flèche du treuil ; --tour : angle de la flèche).
+##   --modele=skis : skis chaussés du skieur jouable, dessin et détail (modèle 3D) côte à côte.
+##   --modele=pylone_3s : deux pylônes du 3S (12 et 24 m) sur un sol en pente, une silhouette de 1,80 m à côté.
 ##   --modele=panneau : un poteau de flèches indicatrices de pistes (PanneauxDirections).
 ##       [--fov=DEGRÉS]   (angle de la caméra, 32° par défaut ; vue intérieure d'une rame : --fov=70 --vue=180,4,11
 ##                         --vise=0.3,1.2,-13, la caméra dans la première caisse, regard vers son nez)
@@ -12,7 +14,7 @@
 ##       [--passagers]   (cabine_pulse, telecabine : toutes les places occupées, et contrôle que chaque occupant — passager
 ##                        dessiné, ou joueur assis à chaque place — reste dans la caisse ; code de sortie 1 sinon)
 ##   --modele=telecabine : la télécabine ordinaire de la même famille (témoin du contrôle des occupants).
-##       [--famille=FAMILLE] (cabine_omega4 par défaut : cabine_sigma_diamond, cabine_ancienne…) [--places=N] [--livree=Tignes|Val d'Isère] [--lieu=NOM] (places de la
+##       [--famille=FAMILLE] (cabine_omega4 par défaut : cabine_sigma_diamond, cabine_ancienne…) [--places=N] [--livree=Tignes|Val d'Isère] [--lieu=NOM] [--modele-cabine=telecabine_oeuf] (places de la
 ##       fiche, VehiculeRemontee.places_cabine : 4 à 16 ; caisse à la taille)
 ##   --modele=gare_funitel : une ligne de funitel courte (voie 7,2 m, trois pylônes), en marche ; --vise dans le repère
 ##                           de la ligne (gare aval : z de 0 au fond) ; à la capture, l'angle de chaque poulie de gare.
