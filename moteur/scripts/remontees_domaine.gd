@@ -479,8 +479,11 @@ func _croisements() -> void:
 
 
 ## Pas plus de FILS_CABLES fils : au-delà ils se gênent (3 Vallées, 12 cœurs logiques, médiane de 3 chargements : 2,3 s
-## à 2 fils, 1,7 à 3, 1,5 à 4, 1,3 à 6, 1,2 à 8, 1,6 à 12 ; 3,6 s sur un seul ; 13/12/2026).
-const FILS_CABLES: int = 4
+## à 2 fils, 1,7 à 3, 1,5 à 4, 1,3 à 6, 1,2 à 8, 1,6 à 12 ; 3,6 s sur un seul ; 13/12/2026). Seconde machine (Windows,
+## 24 cœurs logiques, 38 câbles des 3 Vallées, médiane de 3) : 5,0 s sur un seul, 1,7 à 4, 1,5 à 6, 1,9 à 8, 3,4 à 12,
+## 4,4 à 16, 5,6 à 23 — au-delà de 6 le temps remonte jusqu'à dépasser le calcul sur un seul fil (16/12/2026). 6 est
+## au plus près du meilleur sur les deux machines. Et deux cœurs laissés au fil principal et au rendu.
+const FILS_CABLES: int = 6
 ## (bancs : --cables-sans-fils mesure le calcul sur un seul fil, comme la version web)
 static var cables_sans_fils: bool = "--cables-sans-fils" in OS.get_cmdline_user_args()
 ## (bancs : --fils-cables=N remplace le plafond FILS_CABLES, pour le mesurer sur d'autres machines — audit du 14/12, I10)
@@ -494,6 +497,12 @@ static func _fils_cables_demandes() -> int:
 	return FILS_CABLES
 
 
+## Fils pour les câbles des croisements : le plafond (ou --fils-cables=N), sans prendre les deux cœurs du fil principal
+## et du rendu ; au moins un.
+static func fils_cables_retenus() -> int:
+	return clampi(OS.get_processor_count() - 2, 1, fils_cables)
+
+
 ## Câbles calculés (LigneRemontee.cable_calcule) des lignes, sur les autres cœurs quand il y en a.
 func _calculer_cables(lgs: Array, abscisses: Dictionary) -> void:
 	var fils: bool = OS.get_processor_count() > 1 and not OS.has_feature("web") and not cables_sans_fils
@@ -504,7 +513,7 @@ func _calculer_cables(lgs: Array, abscisses: Dictionary) -> void:
 				await get_tree().process_frame
 		return
 	var tache: int = WorkerThreadPool.add_group_task(func(i: int) -> void:
-		await (lgs[i] as LigneRemontee).cable_calcule(abscisses[lgs[i]]), lgs.size(), mini(fils_cables, OS.get_processor_count()), true, "câbles des croisements")
+		await (lgs[i] as LigneRemontee).cable_calcule(abscisses[lgs[i]]), lgs.size(), fils_cables_retenus(), true, "câbles des croisements")
 	if DisplayServer.get_name() != "headless":
 		while not WorkerThreadPool.is_group_task_completed(tache):
 			await get_tree().process_frame
