@@ -28,6 +28,7 @@ var _pire: Dictionary = {}           # phase -> [écart maxi, détail]
 var _base_vv: Dictionary = {}        # va-et-vient : écart véhicule − porteur en marche, par véhicule
 var _capture: String = ""
 var _diag: int = 0
+var _capture_gare: String = ""   # dossier : vues des deux gares de la ligne (avant la marche)
 var _n_mes: Dictionary = {}          # phase -> nombre de mesures
 var _debut: int = 0
 
@@ -38,6 +39,8 @@ func _initialize() -> void:
 			_seules = a.trim_prefix("--lignes=").split(",", false)
 		elif a == "--sans-noyau":
 			LigneRemontee.noyau_desactive = true
+		elif a.begins_with("--capture-gare="):
+			_capture_gare = a.trim_prefix("--capture-gare=")
 		elif a.begins_with("--capture="):
 			_capture = a.trim_prefix("--capture=")
 	_main = load("res://scenes/main.tscn").instantiate()
@@ -113,6 +116,8 @@ func _tick() -> void:
 			var lance: bool = v >= 0.9 * _lg.vitesse
 			if _lg.pulsee():
 				lance = lance and _lg._pulse_t_trajet > 15.0
+			if _tp == 30 and _capture_gare != "":
+				_capturer_gare()
 			if lance:
 				_changer("marche")
 			elif _tp > 60 * 400:
@@ -228,8 +233,12 @@ func _mesurer() -> void:
 	var sm: float = signf(_lg._x_brin(true))
 	for i in range(_lg._vehicules.size()):
 		var v: VehiculeRemontee = _lg._vehicules[i][0]
-		# (véhicules lointains : nœud caché mais posé, le MultiMesh les dessine à la même place — mesurés aussi)
-		if v == null:
+		# (véhicules dessinés par nœud seulement : au loin, le nœud est caché et n'est plus posé — chemin GDScript — ou
+		# posé sans être vu — noyau : les instances du MultiMesh prennent la même pose)
+		if v == null or not v.visible:
+			continue
+		# (chemin GDScript : au-delà de 250 m du point de vue, posé une image sur quatre)
+		if _lg.vue_active and Vector2(v.position.x - _lg.point_vue.x, v.position.z - _lg.point_vue.z).length() > 240.0:
 			continue
 		var d: float = -v.position.z
 		if d < 3.0 or d > L - 3.0:
@@ -290,15 +299,15 @@ func _mesurer() -> void:
 			_noter(absf(v.position.y - y_c), "véhicule %d (d = %.0f m) : pince − câble %+.3f m" % [i, d, v.position.y - y_c])
 
 
-## Vue de côté, à 9 m, de la cabine en ligne la plus proche du milieu de la ligne, pendant la phase en cours.
+## Vue de côté, à 9 m, de la cabine en ligne dessinée la plus proche de la gare aval, pendant la phase en cours.
 func _capturer(nom: String) -> void:
 	var L: float = _lg.longueur_h()
 	var best: int = -1
 	var bd: float = INF
 	for i in range(_lg._vehicules.size()):
 		var v: Node3D = _lg._vehicules[i][0]
-		var e: float = absf(-v.position.z - L * 0.35)
-		if v.visible and e < bd:
+		var e: float = -v.position.z
+		if v.visible and e > 20.0 and e < L - 20.0 and e < bd:
 			bd = e
 			best = i
 	if best < 0:
@@ -320,3 +329,27 @@ func _capturer(nom: String) -> void:
 		img.save_png("%s/%s_%s.png" % [_capture, _lg.name, nom])
 		print("  capture %s/%s_%s.png (véhicule %d)" % [_capture, _lg.name, nom, best])
 	cam.queue_free()
+
+
+## Vues des deux gares de la ligne, de trois quarts au-dessus du nez (--capture-gare=dossier).
+func _capturer_gare() -> void:
+	var L: float = _lg.longueur_h()
+	var xf: Transform3D = _lg.global_transform
+	DirAccess.make_dir_recursive_absolute(_capture_gare)
+	for g in [["amont", L, -1.0], ["aval", 0.0, 1.0]]:
+		var d: float = float(g[1])
+		var sens: float = float(g[2])     # vers la ligne
+		var y: float = _lg.y_cable(d, true)
+		var cam: Camera3D = Camera3D.new()
+		get_root().add_child(cam)
+		cam.global_position = xf * Vector3(28.0, y + 14.0, -(d + sens * 30.0))
+		cam.look_at(xf * Vector3(0.0, y - 3.0, -(d - sens * 8.0)), Vector3.UP)
+		cam.fov = 60.0
+		cam.make_current()
+		for k in range(4):
+			await process_frame
+		var img: Image = get_root().get_texture().get_image()
+		if img != null:
+			img.save_png("%s/%s_gare_%s.png" % [_capture_gare, _lg.name, String(g[0])])
+			print("  capture %s/%s_gare_%s.png" % [_capture_gare, _lg.name, String(g[0])])
+		cam.queue_free()
