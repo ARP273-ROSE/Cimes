@@ -1573,6 +1573,9 @@ func _siege() -> void:
 	# Marmottes Express (« le but de faire les tests sur Marmottes c'est
 	# d'utiliser les mêmes sièges partout » — retour d'utilisateur, 24/10/2026) ;
 	# seules les couleurs, le nombre de places et la bulle changent
+	if famille == "siege_leitner_4" and Modeles3D.existe("siege_4"):
+		_siege_glb("siege_4")
+		return
 	if famille.begins_with("siege"):
 		_siege_bmf()
 		if famille.ends_with("_bulle"):
@@ -1607,6 +1610,28 @@ func _siege() -> void:
 	_garde_corps(siege, W, sus_m)
 	if famille.ends_with("_bulle"):
 		_bulle_siege(siege, W)
+
+
+## Siège 4 places d'après un modèle 3D acheté, s'il est là (Modeles3D « siege_4 », res://modeles_prives/) : assise, dossier, cadre en C et
+## suspente, étirée par l'export de son coude jusqu'au pivot de la pince ; pince, tige de guidage et garde-corps animé
+## du moteur. Mêmes cotes que les autres sièges (haut de l'assise, places, garde-corps : place_assise, _garde_corps_bmf).
+func _siege_glb(nom: String) -> void:
+	var hs: float = _haut_suspente()
+	_tige_guidage()
+	pivot = Vector3(A108_PIVOT.x, A108_PIVOT.y, 0)
+	var siege: Node3D = Node3D.new()
+	siege.name = "Siege"
+	siege.position = Vector3(0.0, -hs - 0.12, 0)
+	add_child(siege)
+	var mm: Dictionary = _maillages_glb(nom, famille, teinte)
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = "Ossature"
+	mi.mesh = mm.get("siege")
+	siege.add_child(mi)
+	# numéro sur la traverse haute du cadre, des deux côtés
+	_numero(siege, str(numero), Vector3(0.0, -0.10, 0.12), PI, 52, 0.0016, Color(0.93, 0.93, 0.93), 0.0, "%d")
+	_numero(siege, str(numero), Vector3(0.0, -0.10, 0.28), 0.0, 52, 0.0016, Color(0.93, 0.93, 0.93), 0.0, "%d")
+	_garde_corps(siege, _largeur_siege(), "acier_noir")
 
 
 ## Siège BMF 6 places du Marmottes Express, d'après les photos de la ligne

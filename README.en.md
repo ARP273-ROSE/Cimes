@@ -41,4 +41,5 @@ IGN — RGE ALTI (Licence Ouverte Etalab 2.0). Source Sans 3 typeface (SIL OFL 1
 Marmot whistles (`moteur/sounds/marmotte_sifflement_*.wav`): excerpts of “Alpine marmot call”, TanguyLoïs,
 Wikimedia Commons, CC BY-SA 4.0 (cut, filtered, normalised; same terms).
 Modèle 3D de dameuse : auteur cgjoe (2020), commande privée, utilisé avec autorisation.
-3D model of the gondola cabin (8 and 10 seats): HOSP Creative Design, purchased licence (modified model, logo removed).
+3D model of the gondola cabin (8 and 10 seats): HOSP Creative Design, purchased licence (modified model, logo removed; file not in the repository, used when present).
+3D model of the 4-seat chairlift chair: purchased licence (modified model; author not stated in the file; not in the repository, used when present).

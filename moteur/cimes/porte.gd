@@ -270,6 +270,9 @@ const PLACES_TC_MAXI: int = 16
 static func _modele(famille: String, places: int, constructeur: String = "", annee: int = 0) -> String:
 	match famille:
 		"telesiege_debrayable":
+			# (4 places Leitner : siège d'après le modèle 3D du siège Leitner, VehiculeRemontee._siege_glb)
+			if places == 4 and constructeur.to_lower().contains("leitner"):
+				return "siege_leitner_4"
 			return "siege_doppelmayr_e98_8" if places >= 8 else ("siege_doppelmayr_e98_6" if places >= 5 else "siege_doppelmayr_e98_4")
 		"telesiege_fixe":
 			return "siege_fixe_2" if places <= 2 else ("siege_fixe_3" if places <= 3 else "siege_fixe_4")
