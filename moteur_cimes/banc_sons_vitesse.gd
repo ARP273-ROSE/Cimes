@@ -1,0 +1,372 @@
+## Banc des sons liés à la vitesse (demande du 16/12/2026) : relève volume (dB) et hauteur (pitch_scale) contre la vitesse.
+##   --courbes : sans station, profils de vitesse aux constantes du jeu passés par les courbes pures (SonsRemontees.accord,
+##       sons_trains.gd), avec le lissage du jeu. Panoramic : démarrage, croisière, arrêt d'urgence ; train à crémaillère :
+##       montée, arrêt, descente.
+##   --station=X --ligne=CLÉ : à bord d'une cabine (comme banc_pulse --a-bord), joueurs RÉELS de SonsRemontees relevés à
+##       chaque demi-seconde ; démarrage, croisière, puis arrêt d'urgence ; coût par image (Prof) et voix jouées.
+##   --station=X --train=CLÉ : une rame de la ligne, l'horaire avancé par le banc (0,25 s par pas), sons_trains.gd mené
+##       sur cette rame (comme à bord) : montée, arrêt, descente ; gong et annonce ; coût par appel ; voix.
+## On ne peut pas écouter : ce banc ne dit que des nombres.
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_sons_vitesse.gd -- --courbes
+extends SceneTree
+
+const SonsTrains: GDScript = preload("res://cimes/sons_trains.gd")
+
+var _ok: bool = true
+var _main: Node = null
+var _f: int = 0
+var _station: bool = false
+var _ligne_cle: String = ""
+var _train_cle: String = ""
+var _etape: int = 0
+var _lg: Node = null
+var _t: float = 0.0
+var _t_ech: float = 0.0
+var _bord: bool = false
+var _urgence_t: float = -1.0
+var _croisiere: float = 0.0
+var _releves: Array = []
+var _voix_max: int = 0
+var _f_mes: int = 0
+var _t0_ms: int = 0
+
+
+func _initialize() -> void:
+	var courbes: bool = false
+	for a in OS.get_cmdline_user_args():
+		if a == "--courbes":
+			courbes = true
+		elif a.begins_with("--ligne="):
+			_ligne_cle = a.trim_prefix("--ligne=")
+		elif a.begins_with("--train="):
+			_train_cle = a.trim_prefix("--train=")
+		elif a.begins_with("--station="):
+			_station = true
+	if courbes:
+		_courbes()
+		print("BANC_SONS_VITESSE " + ("OK" if _ok else "ECHEC"))
+		quit(0 if _ok else 1)
+		return
+	print("BANC_SONS_VITESSE : départ (ligne « %s », train « %s »)" % [_ligne_cle, _train_cle])
+	_main = load("res://scenes/main.tscn").instantiate()
+	get_root().add_child(_main)
+	process_frame.connect(_tick)
+
+
+func _verif(txt: String, c: bool, detail: String = "") -> void:
+	print(("[OK] " if c else "[ECHEC] ") + txt + ((" — " + detail) if detail != "" else ""))
+	_ok = _ok and c
+
+
+static func _db(x: float) -> float:
+	return 20.0 * log(maxf(x, 1e-6)) / log(10.0)
+
+
+# --- courbes seules ----------------------------------------------------------------------------------------------------
+
+func _courbes() -> void:
+	# Panoramic : vitesse 10 m/s, démarrage A_DEMARRAGE_PULSE, arrêt d'urgence au frein de poulie (LigneRemontee.A_URGENCE)
+	var vn: float = 10.0
+	var v: float = 0.0
+	var dt: float = 1.0 / 60.0
+	var vol: float = -50.0
+	var h: float = 1.0
+	var t: float = 0.0
+	var phase: String = "démarrage"
+	var prec: Array = []
+	print("PANORAMIC (pano_ligne, à bord) : t (s), phase, v (m/s), volume (dB), hauteur")
+	var mono_ok: bool = true
+	var t_urg: float = -1.0
+	while t < 75.0:
+		if phase == "démarrage" and v >= vn:
+			phase = "croisière"
+		if phase == "croisière" and t > 45.0:
+			phase = "urgence"
+			t_urg = t
+		if phase == "démarrage":
+			v = minf(vn, v + LigneRemontee.A_DEMARRAGE_PULSE * dt)
+		elif phase == "urgence":
+			v = maxf(0.0, v - LigneRemontee.A_URGENCE * dt)
+		var r: float = v / vn
+		var ac: Array = SonsRemontees.accord("pano_ligne", r)
+		var cible: float = -4.0 + SonsRemontees.GAIN_AMBIANCE + float(ac[0])
+		cible = maxf(cible, -24.0 + SonsRemontees.GAIN_AMBIANCE)
+		vol = move_toward(vol, cible, dt * 20.0)
+		h = lerpf(1.0, float(ac[1]), clampf(r / 0.1, 0.0, 1.0))
+		if fmod(t + 1e-6, 3.0) < dt:
+			print("  %5.1f  %-10s %5.2f  %6.1f  %.2f" % [t, phase, v, vol, h])
+			if phase == "démarrage" and v > 0.5 and not prec.is_empty() and (vol < float(prec[0]) - 0.01 or h < float(prec[1]) - 0.001):
+				mono_ok = false
+			prec = [vol, h] if v > 0.5 else []
+		t += dt
+	var ac_g: Array = SonsRemontees.accord("pano_gare", 0.5)
+	_verif("Panoramic : volume et hauteur croissent au démarrage", mono_ok)
+	_verif("Panoramic : à 5 m/s, au moins 5 dB sous la croisière et hauteur < 0,85", SonsRemontees.accord("pano_ligne", 0.5)[0] <= -5.0
+		and SonsRemontees.accord("pano_ligne", 0.5)[1] < 0.85, str(SonsRemontees.accord("pano_ligne", 0.5)))
+	_verif("Panoramic : machinerie de gare à mi-vitesse −6 dB, hauteur 0,75", absf(float(ac_g[0]) + 6.02) < 0.1 and absf(float(ac_g[1]) - 0.75) < 0.01, str(ac_g))
+	_verif("Panoramic : arrêt d'urgence de 10 m/s en %.1f s, à l'arrêt silence relatif (%.1f dB)" % [vn / LigneRemontee.A_URGENCE, vol],
+		vol <= -17.9 and t_urg > 0.0)
+	# Téléphériques : plus de prise à vitesse fixe
+	_verif("Téléphérique : machinerie de gare et ligne suivent la vitesse", SonsRemontees.accord("tph_gare_marche", 0.3)[0] < -9.0
+		and SonsRemontees.accord("tph_ligne", 0.3)[1] < 0.9, "%s %s" % [str(SonsRemontees.accord("tph_gare_marche", 0.3)), str(SonsRemontees.accord("tph_ligne", 0.3))])
+	# Train à crémaillère, 30 km/h, 0,6 m/s² : montée à 200 ‰, arrêt, descente à 200 ‰
+	print("CRÉMAILLÈRE : t (s), phase, v (m/s), effort, roulement dB / hauteur, traction dB / hauteur")
+	var vmax: float = SonsTrains.V_PRISE
+	var acc: float = 0.6
+	var rv: float = -50.0
+	var rh: float = 1.0
+	var tv: float = -50.0
+	var th: float = 0.35
+	t = 0.0
+	v = 0.0
+	var res: Dictionary = {}
+	while t < 100.0:
+		var a_c: float = 0.0
+		var pente: float = 0.2
+		var sgn: float = 1.0
+		if t < 14.0:
+			a_c = acc
+		elif t < 30.0:
+			a_c = 0.0
+		elif t < 44.0:
+			a_c = -acc
+		elif t < 56.0:
+			a_c = 0.0                # arrêt
+		else:
+			sgn = -1.0               # descente
+			a_c = acc if t < 70.0 else 0.0
+		var vabs: float = clampf(absf(v) + a_c * dt, 0.0, vmax) if not (t >= 44.0 and t < 56.0) else 0.0
+		if t >= 44.0 and t < 56.0:
+			vabs = 0.0
+		v = vabs * sgn
+		var ef: float = SonsTrains.effort_norme(v, pente, a_c if vabs > 0.0 else 0.0)
+		var ro: Array = SonsTrains.courbe_roulement(v, ef, true)
+		var tr: Array = SonsTrains.courbe_traction(v, ef)
+		rv = move_toward(rv, float(ro[0]), dt * 40.0)
+		rh = move_toward(rh, float(ro[1]), dt * 1.5)
+		tv = move_toward(tv, float(tr[0]), dt * 40.0)
+		th = move_toward(th, float(tr[1]), dt * 1.5)
+		if fmod(t + 1e-6, 4.0) < dt:
+			var ph: String = "montée" if t < 44.0 else ("arrêt" if t < 56.0 else "descente")
+			print("  %5.1f  %-8s %+6.2f  %+5.2f  %6.1f / %.2f   %6.1f / %.2f" % [t, ph, v, ef, rv, rh, tv, th])
+		if absf(t - 28.0) < dt * 0.5:
+			res["montee"] = [tv, th, rv, rh]
+		if absf(t - 54.0) < dt * 0.5:
+			res["arret"] = [tv, th, rv, rh]
+		if absf(t - 90.0) < dt * 0.5:
+			res["descente"] = [tv, th, rv, rh]
+		t += dt
+	_verif("Crémaillère : traction plus forte en montée qu'en descente (récupération)", float(res["montee"][0]) > float(res["descente"][0]) + 0.5,
+		"%.1f contre %.1f dB" % [float(res["montee"][0]), float(res["descente"][0])])
+	_verif("Crémaillère : à l'arrêt, roulement coupé et traction aux auxiliaires", float(res["arret"][2]) <= -59.0 and float(res["arret"][0]) <= -29.0,
+		"roulement %.1f dB, traction %.1f dB" % [float(res["arret"][2]), float(res["arret"][0])])
+	_verif("Crémaillère : hauteur du roulement = vitesse (30 km/h → 1,0)", absf(float(res["montee"][3]) - 1.0) < 0.02 and absf(float(res["descente"][3]) - 1.0) < 0.02)
+	print("  écran défilant : « %s »" % SonsTrains.defiler(SonsTrains.texte_annonce("Riffelberg", false), 3000))
+
+
+# --- en station --------------------------------------------------------------------------------------------------------
+
+func _tick() -> void:
+	_f += 1
+	if Time.get_ticks_msec() > 12 * 60 * 1000:
+		_verif("banc fini dans le temps", false, "étape %d" % _etape)
+		_fin()
+		return
+	var relief = _main.get("relief")
+	if relief == null or not relief.pret or _f < 30:
+		return
+	if _etape == 0:
+		if not _main.mode_skieur:
+			_main.basculer_skieur()
+		_etape = 1
+		_f_mes = _f
+		return
+	# (comme banc_pulse : une seconde en skieur avant d'aller à la remontée)
+	if _etape == 1 and (_f < _f_mes + 60 or not _main.mode_skieur):
+		return
+	if _etape == 1:
+		_etape = 2
+		_t0_ms = Time.get_ticks_msec()
+		print("en skieur à l'image %d" % _f)
+	if _ligne_cle != "" and not _bord and _etape == 2 and Time.get_ticks_msec() - _t0_ms > 120000:
+		_verif("à bord en moins de 120 s après l'entrée en skieur", false, "ligne %s, prête %s" % [_ligne_cle,
+			str(_lg.get("pret")) if _lg != null else "introuvable"])
+		_fin()
+		return
+	if _ligne_cle != "":
+		_tick_remontee()
+	elif _train_cle != "":
+		_tick_train()
+
+
+func _fin() -> void:
+	print("BANC_SONS_VITESSE " + ("OK" if _ok else "ECHEC"))
+	FinBanc.quitter(self, _main, 0 if _ok else 1)
+	_etape = 99
+
+
+func _voix() -> int:
+	var n: int = 0
+	for p in _main.find_children("*", "AudioStreamPlayer", true, false):
+		if (p as AudioStreamPlayer).playing:
+			n += 1
+	for p3 in _main.find_children("*", "AudioStreamPlayer3D", true, false):
+		if (p3 as AudioStreamPlayer3D).playing:
+			n += 1
+	return n
+
+
+func _tick_remontee() -> void:
+	if _etape == 99:
+		return
+	if _main.remontees == null or not _main.remontees.pret:
+		return
+	var rd: RemonteesDomaine = _main.remontees
+	if _lg == null:
+		for e in rd.lignes:
+			if String(e[0].name) == _ligne_cle:
+				_lg = e[0]
+		if _lg == null:
+			_verif("ligne %s trouvée" % _ligne_cle, false)
+			_fin()
+			return
+		_main.aller_a_remontee(_lg)
+		print("aller à %s" % _ligne_cle)
+		return
+	if not bool(_lg.get("pret")):
+		if _f % 600 == 0:
+			print("  (attente : ligne pas prête, image %d)" % _f)
+		return
+	var sons: SonsRemontees = rd.sons
+	var vs: Array = _lg.get("_vehicules")
+	if not _bord:
+		# (comme banc_pulse --a-bord : une cabine du train arrêté au milieu de la gare aval)
+		if _f % 600 == 0:
+			print("  (attente d'un train en gare aval : câble %.2f m/s, reprise %.1f s)" % [float(_lg.get("vitesse_reelle")), float(_lg.call("pulse_reprise"))])
+		if float(_lg.call("pulse_reprise")) <= 1.0:
+			return
+		for i in range(vs.size()):
+			if _lg.zone_vehicule(i) == "gare_aval":
+				var zv: Array = _lg.zone(float(vs[i][1]))
+				if absf(float(zv[1]) - float(zv[2]) * 0.5) < 1.0:
+					rd._asseoir_cabine(_lg, i, 0, "gare_aval", false)
+					_bord = true
+					Prof.actif = true
+					Prof.t.clear()
+					_f_mes = _f
+					print("assis dans la cabine %d ; t (s), zone, câble (m/s), cabine (m/s), prise, volume (dB), hauteur, voix" % i)
+					return
+		return
+	_t += 1.0 / 60.0
+	var i_b: int = int(rd.a_bord[1]) if not rd.a_bord.is_empty() else 0
+	var vc: float = float(_lg.get("vitesse_reelle"))
+	var vv: float = sons._v_vehicule(_lg, i_b)
+	_voix_max = maxi(_voix_max, _voix())
+	if vc > float(_lg.get("vitesse")) * 0.97:
+		_croisiere += 1.0 / 60.0
+	if _urgence_t < 0.0 and _croisiere > 5.0:
+		_urgence_t = _t
+		_lg.call("arret_urgence")
+		print("  — arrêt d'urgence à t=%.1f s —" % _t)
+	_t_ech -= 1.0 / 60.0
+	if _t_ech <= 0.0:
+		_t_ech = 0.5
+		var nom: String = String(sons._ligne.stream.resource_path.get_file().get_basename()) if sons._ligne.stream != null else "-"
+		print("  %6.1f  %-10s %5.2f  %5.2f  %-10s %6.1f  %.2f  %d" % [_t, _lg.zone_vehicule(i_b), vc, vv, nom, sons._ligne.volume_db,
+			sons._ligne.pitch_scale, _voix()])
+		_releves.append([_t, vv, sons._ligne.volume_db, sons._ligne.pitch_scale, nom])
+	if _urgence_t > 0.0 and _t - _urgence_t > 12.0:
+		var n_img: int = maxi(_f - _f_mes, 1)
+		var us: float = float(Prof.t.get("sons_remontees", 0)) / n_img
+		print("coût SonsRemontees : %.1f µs par image en moyenne (%d images) ; voix jouées au plus : %d" % [us, n_img, _voix_max])
+		# contrôles : en ligne, le volume monte avec la vitesse de la cabine ; après l'urgence, silence relatif
+		var lignes: Array = _releves.filter(func(x): return String(x[4]) == "pano_ligne")
+		var lent: Array = lignes.filter(func(x): return float(x[1]) > 1.0 and float(x[1]) < 5.0 and float(x[0]) < _urgence_t)
+		var vite: Array = lignes.filter(func(x): return float(x[1]) > 9.5 and float(x[0]) < _urgence_t)
+		if not lent.is_empty() and not vite.is_empty():
+			_verif("en ligne : plus fort et plus aigu à 10 m/s qu'entre 1 et 5 m/s", float(vite[-1][2]) > float(lent[0][2]) + 3.0 and float(vite[-1][3]) > float(lent[0][3]) + 0.1,
+				"%.1f dB / %.2f contre %.1f dB / %.2f" % [float(vite[-1][2]), float(vite[-1][3]), float(lent[0][2]), float(lent[0][3])])
+		else:
+			print("  (pas de relevé en ligne lent et rapide : départ en gare, voir le tableau)")
+		var dernier: Array = _releves[-1]
+		_verif("arrêt d'urgence : cabine arrêtée, silence relatif", float(dernier[1]) < 0.3 and float(dernier[2]) <= -15.0,
+			"%.2f m/s, %.1f dB" % [float(dernier[1]), float(dernier[2])])
+		_fin()
+
+
+func _tick_train() -> void:
+	if _etape == 99:
+		return
+	var td: Node = _main.get_node_or_null("Trains")
+	if td == null or not bool(td.get("pret")) or (td.get("rames") as Array).is_empty():
+		return
+	var l: Dictionary = {}
+	for l0 in td.get("lignes"):
+		if String(l0["cle"]) == _train_cle:
+			l = l0
+	if l.is_empty():
+		_verif("ligne de train %s trouvée" % _train_cle, false)
+		_fin()
+		return
+	var r: Dictionary = {}
+	for r0 in td.get("rames"):
+		if r0["ligne"] == l:
+			r = r0
+			break
+	var sons: Node = null
+	for c in td.get_children():
+		if c.get_script() == SonsTrains:
+			sons = c
+	_verif("sons des trains posés", sons != null)
+	if sons == null:
+		_fin()
+		return
+	sons.set_process(false)
+	# cycle entier (montée, terminus, descente) à pas de 0,25 s : l'état de la rame à u, la rame passée à sons_trains
+	var duree: float = float(l["T"])
+	var cycle: float = float(l["C"])
+	var dt: float = 0.25
+	var u: float = 0.0
+	var t_aff: float = 0.0
+	var annonces: Array = []
+	var us_tot: int = 0
+	var n: int = 0
+	var voix_max: int = 0
+	var par_phase: Dictionary = {}
+	print("%s : %.0f m, montée en %.0f s, %d arrêts ; u (s), s (m), v (m/s), pente, effort, roulement dB / hauteur, traction dB / hauteur, voix" % [
+		_train_cle, float(l["L"]), duree, (l["stops"] as Array).size()])
+	while u < cycle - 1.0:
+		var e: Dictionary = td.etat(l, u)
+		e["v"] = float(e["v"]) * float(l["regime"])
+		r["etat"] = e
+		var t0: int = Time.get_ticks_usec()
+		sons._t += dt
+		sons._a_bord(dt, r)
+		sons._jouer_file()
+		us_tot += Time.get_ticks_usec() - t0
+		n += 1
+		var an: String = String(td.get("annonce"))
+		if an != "" and (annonces.is_empty() or annonces[-1] != an):
+			annonces.append(an)
+		var m: Dictionary = sons.mesure
+		voix_max = maxi(voix_max, int(m.get("voix", 0)))
+		var ph: String = "arret" if absf(float(m["v"])) < 0.05 else ("montee" if float(m["v"]) > 0.0 else "descente")
+		if absf(float(m["v"])) > 0.95 * float(l["v_ligne"]) or ph == "arret":
+			par_phase[ph] = [float(m["roul_db"]), float(m["roul_h"]), float(m["trac_db"]), float(m["trac_h"]), float(m["pente"]), float(m["effort"])]
+		t_aff -= dt
+		if t_aff <= 0.0:
+			t_aff = 30.0
+			print("  %6.0f  %6.0f  %+5.2f  %+.3f  %+5.2f  %6.1f / %.2f  %6.1f / %.2f  %d" % [u, float(e["s"]), float(m["v"]), float(m["pente"]),
+				float(m["effort"]), float(m["roul_db"]), float(m["roul_h"]), float(m["trac_db"]), float(m["trac_h"]), int(m["voix"])])
+		u += dt
+	print("relevés à pleine vitesse et à l'arrêt [roulement dB, hauteur, traction dB, hauteur, pente, effort] : " + str(par_phase))
+	print("annonces : %d — %s" % [annonces.size(), " | ".join(annonces)])
+	print("coût sons_trains : %.1f µs par appel (%d appels) ; voix au plus : %d" % [float(us_tot) / maxi(n, 1), n, voix_max])
+	var arrets: int = (l["stops"] as Array).filter(func(st): return String(st["nom"]) != "" and not bool(st.get("garage", false))).size()
+	_verif("une annonce par arrêt et par sens (%d arrêts nommés)" % arrets, annonces.size() >= 2 * (arrets - 1), "%d annonces" % annonces.size())
+	if par_phase.has("montee") and par_phase.has("descente"):
+		_verif("traction plus forte en montée qu'en descente", float(par_phase["montee"][2]) > float(par_phase["descente"][2]))
+		_verif("hauteur du roulement = vitesse dans les deux sens", absf(float(par_phase["montee"][1]) - float(par_phase["descente"][1])) < 0.05)
+	_verif("à l'arrêt : roulement coupé", par_phase.has("arret") and float(par_phase["arret"][0]) <= -59.0)
+	_verif("trois voix au plus", voix_max <= 3, str(voix_max))
+	_fin()

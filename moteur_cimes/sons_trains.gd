@@ -1,0 +1,361 @@
+## Sons des trains (crémaillère et adhérence), enfant de TrainsDomaine. Demande d'utilisateur du 16/12/2026 (ligne du
+## Gornergrat, Zermatt ↔ Gornergrat) : le roulement et la traction suivent la vitesse et la pente RÉELLES de la rame ;
+## gong et annonce texte (écran défilant de la rame, bandeau) à l'approche de chaque arrêt ; portes et signal de départ
+## en gare ; ambiance de quai (foule légère, annonce en gare).
+##
+## Sons : synthétisés (outils/sons_trains.py → res://sounds/trains/*.wav) ; s'ils sont là, des prises privées du même nom
+## (res://modeles_prives/sons/{leger,complet}/NOM.ogg, hors dépôt) passent devant. Rien ne manque sans elles.
+##
+## Trois voix au plus (budget de la page web) : A, le roulement et la crémaillère (rame où l'on est, ou la plus proche) ;
+## B, la traction à bord ou la foule sur le quai ; C, les sons brefs (gong, portes, départ, arrêt). À bord d'un train,
+## les voix de bord des remontées (SonsRemontees : ligne, lanceur, skis) sont éteintes : pas plus de voix qu'avant.
+##
+## Repères sourcés : ligne de 9,34 km, 1 485 m de dénivelé, 200 ‰ au plus, crémaillère Abt, triphasé 725 V 50 Hz,
+## freinage par récupération (moteurs asynchrones en survitesse à la descente) — de.wikipedia « Gornergratbahn » ; arrêts
+## Zermatt, Findelbach, Riffelalp, Riffelberg, Rotenboden, Gornergrat (même source et en.wikipedia) ; descente filmée en
+## ~33 min arrêts compris (chapitres de la vidéo de référence, cabine de conduite, 01/03/2024). ESTIMÉS : tout le reste
+## (langues et tournure des annonces, notes du gong, avance de l'annonce, niveaux, courbes volume/hauteur).
+extends Node
+
+const DOSSIER: String = "res://sounds/trains/"
+const NOMS: Array = ["train_cremaillere", "train_traction", "train_gong", "train_portes", "train_depart", "train_arret", "quai_foule"]
+const BOUCLES: Array = ["train_cremaillere", "train_traction", "quai_foule"]
+const PAS_ABT: float = 0.12               # m : pas de la crémaillère Abt (deux lames décalées d'un demi-pas)
+const V_PRISE: float = 8.333              # m/s : vitesse à laquelle les boucles sont jouées à hauteur 1 (30 km/h)
+const G: float = 9.81
+const PENTE_REF: float = 0.20             # 200 ‰ : effort de traction « plein » (pente la plus forte de la ligne)
+const T_ANNONCE: float = 35.0             # s avant l'arrivée : gong puis annonce (ESTIMÉ)
+const R_QUAI: float = 30.0                # m : au-delà, on n'est plus « sur le quai » (ESTIMÉ)
+const PORTEE_RAME: float = 90.0           # m : roulement d'une rame entendu à pied jusque-là
+const DUREE_ANNONCE: float = 22.0         # s : l'annonce reste à l'écran
+
+var td: Node = null
+var _sons: Dictionary = {}
+var _a: AudioStreamPlayer = null
+var _b: AudioStreamPlayer = null
+var _c: AudioStreamPlayer = null
+var _rame_prec: Dictionary = {}
+var _portes_prec: float = -1.0
+var _v_prec: float = 0.0
+var _acc: float = 0.0
+var _t: float = 0.0
+var _t_lent: float = 0.0
+var _annonces: Dictionary = {}            # clé (rame, arrêt, sens) → instant
+var _file: Array = []                     # [instant, nom, volume dB]
+var _t_annonce: float = -100.0
+var _quai: Array = []                     # [ligne, arrêt] où l'on est à pied, ou []
+var _effort: float = 0.0                  # (bancs) effort normalisé du moment : +1 montée à 200 ‰, −1 freinage
+var mesure: Dictionary = {}               # (bancs) dernier relevé : v, pente, effort, volumes, hauteurs
+
+
+func _ready() -> void:
+	td = get_parent()
+	var web: bool = OS.has_feature("web")
+	for nom in NOMS:
+		var st: AudioStream = null
+		for base in ["res://modeles_prives/sons/" + ("leger/" if web else "complet/"), "res://modeles_prives/sons/"]:
+			if ResourceLoader.exists(base + nom + ".ogg"):
+				st = load(base + nom + ".ogg")
+				if st is AudioStreamOggVorbis and nom in BOUCLES:
+					(st as AudioStreamOggVorbis).loop = true
+				break
+		if st == null and ResourceLoader.exists(DOSSIER + nom + ".wav"):
+			st = load(DOSSIER + nom + ".wav")
+			if st is AudioStreamWAV and nom in BOUCLES:
+				var w: AudioStreamWAV = (st as AudioStreamWAV).duplicate()
+				w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				w.loop_begin = 0
+				w.loop_end = maxi(int(w.get_length() * w.mix_rate) - 1, 0)
+				st = w
+		if st != null:
+			_sons[nom] = st
+	_a = _joueur()
+	_b = _joueur()
+	_c = _joueur()
+
+
+func _joueur() -> AudioStreamPlayer:
+	var p: AudioStreamPlayer = AudioStreamPlayer.new()
+	p.bus = "Master"
+	p.volume_db = -60.0
+	if PNConstants.safari_web():
+		p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	add_child(p)
+	return p
+
+
+func _process(delta: float) -> void:
+	if Prof.actif:
+		var t0_prof: int = Time.get_ticks_usec()
+		_process_corps(delta)
+		Prof.ajouter("sons_trains", t0_prof)
+	else:
+		_process_corps(delta)
+
+
+# --- courbes (pures : lues par les bancs) ------------------------------------------------------------------------------
+
+## Roulement et crémaillère : [volume dB, hauteur]. La hauteur EST la vitesse (engrènements de la roue dentée au pas Abt :
+## 139 Hz à 30 km/h) ; le volume ~v² en puissance (20·log du rapport), +2 dB au freinage (dents chargées) — ESTIMÉ.
+## Ligne à adhérence : la même boucle, une octave plus bas et 6 dB sous (pas de dents) — ESTIMÉ.
+static func courbe_roulement(v: float, effort: float, cremaillere: bool) -> Array:
+	var vr: float = absf(v) / V_PRISE
+	if absf(v) < 0.05:
+		return [-60.0, 1.0]
+	var db: float = -6.0 + 20.0 * log(maxf(vr, 0.03)) / log(10.0) + (2.0 if effort < -0.2 else 0.0)
+	var h: float = clampf(vr, 0.15, 1.6)
+	if not cremaillere:
+		return [db - 6.0, clampf(h * 0.5, 0.15, 1.6)]
+	return [db, h]
+
+
+## Traction (moteurs, convertisseur) : la hauteur suit la vitesse (fréquence statorique), le volume suit l'effort — pente
+## et accélération : plein à la montée à 200 ‰, un peu moins en récupération à la descente, auxiliaires seuls à l'arrêt.
+static func courbe_traction(v: float, effort: float) -> Array:
+	var vr: float = absf(v) / V_PRISE
+	if absf(v) < 0.05:
+		return [-30.0, 0.35]           # (auxiliaires : ventilation, compresseur — silence relatif)
+	var e: float = absf(effort) * (1.0 if effort >= 0.0 else 0.8)
+	var db: float = -9.0 + 10.0 * log(0.06 + e) / log(10.0) + 6.0 * log(maxf(vr, 0.1)) / log(10.0)
+	return [db, lerpf(0.35, 1.15, clampf(vr, 0.0, 1.3))]
+
+
+## Effort normalisé à la jante (−1 … +1 environ) : composante du poids le long de la voie et accélération, dans le sens de
+## marche ; 1 = rame à vitesse constante à la montée à 200 ‰ ; négatif : freinage électrique (récupération).
+static func effort_norme(v: float, pente: float, acc: float) -> float:
+	var u: float = signf(v) if absf(v) > 0.05 else 0.0
+	return (acc * u + G * pente * u) / (G * PENTE_REF)
+
+
+## Texte qui défile dans une largeur de `n` lettres (écran de la rame), avancé de 2 lettres toutes les 0,5 s.
+static func defiler(txt: String, ms: int, n: int = 34) -> String:
+	if txt.length() <= n:
+		return txt
+	var boucle: String = txt + "     "
+	var d: int = (ms / 500 * 2) % boucle.length()
+	return (boucle + boucle).substr(d, n)
+
+
+## Annonce à bord (ESTIMÉ : allemand, anglais, français, l'usage des lignes de montagne suisses ; aucune transcription
+## publique de la vidéo) : « prochain arrêt », ou « terminus » pour le dernier.
+static func texte_annonce(nom: String, terminus: bool) -> String:
+	if terminus:
+		return "Endstation %s · Final stop %s · Terminus %s" % [nom, nom, nom]
+	return "Nächster Halt %s · Next stop %s · Prochain arrêt %s" % [nom, nom, nom]
+
+
+# --- image ------------------------------------------------------------------------------------------------------------
+
+func _process_corps(delta: float) -> void:
+	_t += delta
+	if td == null or not bool(td.get("pret")) or (td.get("rames") as Array).is_empty():
+		_eteindre(delta)
+		return
+	var mn: Node = td.get("_main")
+	var sk: Node3D = mn.get("skieur") as Node3D if mn != null else null
+	if sk == null or not bool(sk.get("actif")):
+		_eteindre(delta)
+		return
+	var r: Dictionary = td.rame_de(sk)
+	if not r.is_empty():
+		_quai = []
+		_a_bord(delta, r)
+	else:
+		_a_pied(delta, sk)
+	_jouer_file()
+
+
+func _eteindre(delta: float) -> void:
+	for p in [_a, _b]:
+		if p.playing:
+			p.volume_db = move_toward(p.volume_db, -60.0, delta * 60.0)
+			if p.volume_db <= -59.0:
+				p.stop()
+
+
+func _boucle(p: AudioStreamPlayer, nom: String, db: float, h: float, delta: float, vitesse_db: float = 40.0) -> void:
+	if not _sons.has(nom):
+		return
+	if p.stream != _sons[nom]:
+		p.stream = _sons[nom]
+		p.volume_db = -60.0
+		p.stop()
+	if db > -59.0 and not p.playing:
+		p.volume_db = -60.0
+		p.play(randf() * 1.5)
+	p.volume_db = move_toward(p.volume_db, db, delta * vitesse_db)
+	p.pitch_scale = clampf(move_toward(p.pitch_scale, h, delta * 1.5), 0.1, 4.0)
+	if db <= -59.0 and p.volume_db <= -59.0 and p.playing:
+		p.stop()
+
+
+func _bref(nom: String, db: float, apres: float = 0.0) -> void:
+	if _sons.has(nom):
+		_file.append([_t + apres, nom, db])
+
+
+func _jouer_file() -> void:
+	var reste: Array = []
+	for c in _file:
+		if float(c[0]) > _t:
+			reste.append(c)
+			continue
+		_c.stream = _sons[c[1]]
+		_c.volume_db = float(c[2])
+		_c.pitch_scale = 1.0
+		_c.play()
+	_file = reste
+
+
+## Pente (dy/ds, + vers la fin du tracé) de la voie en s.
+func _pente(l: Dictionary, s: float) -> float:
+	var a: Vector3 = td._pt(l, s - 4.0)
+	var b: Vector3 = td._pt(l, s + 4.0)
+	return (b.y - a.y) / maxf(Vector2(b.x - a.x, b.z - a.z).length(), 0.5)
+
+
+func _a_bord(delta: float, r: Dictionary) -> void:
+	var l: Dictionary = r["ligne"]
+	var e: Dictionary = r["etat"]
+	if e.is_empty():
+		return
+	var v: float = float(e["v"])
+	if not is_same(r, _rame_prec):
+		_rame_prec = r
+		_v_prec = v
+		_portes_prec = float(e["portes"])
+		_acc = 0.0
+	var a_inst: float = (absf(v) - absf(_v_prec)) / maxf(delta, 1e-3)
+	_acc = lerpf(_acc, a_inst, clampf(delta * 3.0, 0.0, 1.0))
+	var pente: float = _pente(l, float(e["s"]))
+	_effort = effort_norme(v, pente, _acc)
+	var cr: bool = bool(l["cremaillere"])
+	var ro: Array = courbe_roulement(v, _effort, cr)
+	var tr: Array = courbe_traction(v, _effort)
+	_boucle(_a, "train_cremaillere", ro[0], ro[1], delta)
+	_boucle(_b, "train_traction", tr[0], tr[1], delta)
+	mesure = {"v": v, "pente": pente, "effort": _effort, "roul_db": _a.volume_db, "roul_h": _a.pitch_scale,
+		"trac_db": _b.volume_db, "trac_h": _b.pitch_scale, "portes": float(e["portes"]), "voix": _voix()}
+	# arrêt : desserrage d'air
+	if absf(_v_prec) > 0.3 and absf(v) < 0.05:
+		_bref("train_arret", -8.0)
+	# portes : ouverture, fermeture (bips) ; une fois fermées à quai, le signal de départ
+	var p: float = float(e["portes"])
+	if _portes_prec <= 0.0 and p > 0.0:
+		_bref("train_portes", -6.0)
+	elif _portes_prec >= 1.0 and p < 1.0:
+		_bref("train_portes", -6.0)
+	elif _portes_prec > 0.0 and p <= 0.0:
+		_bref("train_depart", -10.0, 0.6)
+	_portes_prec = p
+	_v_prec = v
+	# approche d'un arrêt : gong puis annonce (texte à l'écran de la rame et au bandeau)
+	_t_lent -= delta
+	if _t_lent > 0.0:
+		return
+	_t_lent = 0.25
+	var pa: Dictionary = td.passages_rame(r)
+	if pa.is_empty():
+		return
+	var liste: Array = pa["liste"]
+	if String(pa["actuel"]) == "" and not liste.is_empty() and float(liste[0][1]) < T_ANNONCE and absf(v) > 0.5:
+		var cle: String = "%s:%s:%s:%s" % [String(l["cle"]), str(r["phase"]), String(liste[0][0]), str(e["vers_debut"])]
+		if not _annonces.has(cle) or _t - float(_annonces[cle]) > 120.0:
+			_annonces[cle] = _t
+			_bref("train_gong", -4.0)
+			var txt: String = texte_annonce(String(liste[0][0]), liste.size() == 1)
+			td.set("annonce", txt)
+			_t_annonce = _t
+			_bandeau(txt)
+	if _t - _t_annonce > DUREE_ANNONCE and String(td.get("annonce")) != "":
+		td.set("annonce", "")
+
+
+func _bandeau(txt: String) -> void:
+	var mn: Node = td.get("_main")
+	var hud: Object = mn.get("hud") if mn != null else null
+	if hud != null and hud.has_method("flash"):
+		hud.call("flash", txt, 6.0)
+
+
+func _voix() -> int:
+	var n: int = 0
+	for p in [_a, _b, _c]:
+		if p.playing:
+			n += 1
+	return n
+
+
+## À pied : la rame la plus proche s'entend (roulement atténué par la distance) ; sur un quai, la foule légère, l'annonce
+## d'entrée en gare (gong et bandeau), les bips des portes et le signal de départ de la rame à quai.
+func _a_pied(delta: float, sk: Node3D) -> void:
+	if String(td.get("annonce")) != "":
+		td.set("annonce", "")
+	_rame_prec = {}
+	var ici: Vector3 = td.to_local(sk.global_position)
+	_t_lent -= delta
+	if _t_lent <= 0.0:
+		_t_lent = 0.5
+		_quai = []
+		var d_min: float = R_QUAI
+		for l in td.get("lignes"):
+			for k in range((l["stops"] as Array).size()):
+				var st: Dictionary = l["stops"][k]
+				if String(st["nom"]) == "":
+					continue
+				var d: float = (td._pt(l, float(st["s"])) as Vector3).distance_to(ici)
+				if d < d_min:
+					d_min = d
+					_quai = [l, k]
+		if not _quai.is_empty():
+			_annonce_quai()
+	# rame la plus proche, à portée
+	var proche: Dictionary = {}
+	var dp: float = PORTEE_RAME
+	for r in td.get("rames"):
+		var e: Dictionary = r["etat"]
+		if e.is_empty():
+			continue
+		var d2: float = (td.point_voie(r["ligne"], float(e["s"]), bool(e["evite"])) as Vector3).distance_to(ici)
+		if d2 < dp:
+			dp = d2
+			proche = r
+	if proche.is_empty():
+		_boucle(_a, "train_cremaillere", -60.0, 1.0, delta)
+	else:
+		var e2: Dictionary = proche["etat"]
+		var l2: Dictionary = proche["ligne"]
+		var v2: float = float(e2["v"])
+		var ro: Array = courbe_roulement(v2, effort_norme(v2, _pente(l2, float(e2["s"])), 0.0), bool(l2["cremaillere"]))
+		_boucle(_a, "train_cremaillere", float(ro[0]) + 4.0 - 20.0 * log(maxf(dp, 6.0) / 6.0) / log(10.0), ro[1], delta)
+		# portes et départ de la rame à quai, entendus depuis le quai
+		var p: float = float(e2["portes"])
+		var p0: float = float(proche.get("portes_son", p))
+		if dp < R_QUAI:
+			if p0 >= 1.0 and p < 1.0:
+				_bref("train_portes", -12.0)
+			elif p0 > 0.0 and p <= 0.0:
+				_bref("train_depart", -10.0, 0.6)
+		proche["portes_son"] = p
+	_boucle(_b, "quai_foule", -18.0 if not _quai.is_empty() else -60.0, 1.0, delta, 20.0)
+	mesure = {"v": float(proche["etat"]["v"]) if not proche.is_empty() else 0.0, "roul_db": _a.volume_db, "roul_h": _a.pitch_scale,
+		"foule_db": _b.volume_db, "quai": not _quai.is_empty(), "voix": _voix()}
+
+
+## Annonce en gare : une rame arrive à cet arrêt dans moins de 40 s (ESTIMÉ) → gong du quai et bandeau.
+func _annonce_quai() -> void:
+	var l: Dictionary = _quai[0]
+	var nom: String = String(l["stops"][int(_quai[1])]["nom"])
+	for r in td.get("rames"):
+		if r["ligne"] != l:
+			continue
+		var pa: Dictionary = td.passages_rame(r)
+		if pa.is_empty() or (pa["liste"] as Array).is_empty():
+			continue
+		if String(pa["liste"][0][0]) == nom and float(pa["liste"][0][1]) < 40.0:
+			var cle: String = "quai:%s:%s:%s" % [String(l["cle"]), str(r["phase"]), nom]
+			if not _annonces.has(cle) or _t - float(_annonces[cle]) > 120.0:
+				_annonces[cle] = _t
+				_bref("train_gong", -10.0)
+				var dest: String = String(pa["terminus"])
+				_bandeau("Zug nach %s · Train to %s · Train pour %s — entre en gare" % [dest, dest, dest])

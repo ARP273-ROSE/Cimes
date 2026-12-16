@@ -94,6 +94,7 @@ func preparer(main: Node) -> void:
 		_poser_rames(l)
 		_prevoir_voie(l)
 	_lancer_voie()
+	add_child(load("res://cimes/sons_trains.gd").new())       # roulement, traction, gong, portes, quai (sons_trains.gd)
 	add_child(load("res://cimes/affichage_gares.gd").new())   # écrans des départs et plaques au nom des gares
 	var resume: Array = []
 	for l in lignes:
@@ -2415,6 +2416,8 @@ const N_LISTE: int = 3                     # lignes de la liste des arrêts suiv
 var _ecrans: Array = []                    # écrans posés dans la rame la plus proche : [{noeud, rangs…}]
 var _ecrans_rame: Dictionary = {}
 var _t_ecrans: float = 0.0
+## Annonce en cours dans la rame (sons_trains.gd, à l'approche d'un arrêt) : elle défile sur le dernier rang des écrans.
+var annonce: String = ""
 
 
 ## Écran d'information voyageurs (retour d'essai du 16/12/2026, « à la suisse ») : direction et heure, arrêt où l'on
@@ -2484,6 +2487,8 @@ func _maj_ecrans(delta: float, vue: Vector3) -> void:
 		lignes_txt.append("")
 		lignes_txt.append("")
 		lignes_txt.append("")
+	if annonce != "":
+		lignes_txt[3] = preload("res://cimes/sons_trains.gd").defiler(annonce, Time.get_ticks_msec())
 	# liste défilante : fenêtre de N_LISTE arrêts, avancée d'un rang toutes les 3 s quand ils ne tiennent pas
 	var rangs: Array = []
 	if suite.size() <= N_LISTE:
