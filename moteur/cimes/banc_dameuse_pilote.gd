@@ -5,6 +5,8 @@
 ## Avant, le jour : une dameuse garée, montée, conduite, laissée ; la nuit elles rentrent. Ensuite : un mur posé
 ## devant (couche du décor) l'arrête sans qu'elle le traverse ; deux leviers en sens contraires la font pivoter sur
 ## place ; un autre joueur simulé qui pilote une dameuse : elle est dessinée chez nous, on ne peut pas y monter.
+## --obstacles : de vrais objets de la station, abordés de face à mi-vitesse — un arbre de la forêt (pack HD, rendu
+##   requis : --pack-hd=…), un bâtiment du décor, un pylône et une gare d'une remontée ; chacun doit l'arrêter net.
 ## --capture=BASE : parcours court (rendu), fraise baissée : captures du poste en marche et de l'orbite.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_dameuse_pilote.gd [-- --station=X.cimes]
 ##   capture du poste de conduite et de l'orbite (rendu requis) :
@@ -28,12 +30,21 @@ var _capture: String = ""
 var _p_arret: Vector3 = Vector3.ZERO
 var _mur: StaticBody3D = null
 var _garee: Dictionary = {}
+var _obstacles: bool = false
+var _cibles: Array = []                     # [nom, centre (Vector3), rayon, sorte attendue]
+var _ci: int = 0
+var _dmin: float = INF
+var _vu_bloque: bool = false
+var _quoi: String = ""
+var _av0: Array = [0.0, 0.0]                # (articulée) écart initial crampons / avance cumulée du pilote
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--capture="):
 			_capture = a.trim_prefix("--capture=")
+		if a == "--obstacles":
+			_obstacles = true
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -77,7 +88,7 @@ func _suivre() -> void:
 
 func _tick() -> void:
 	_f += 1
-	if _f > 60 * 400:
+	if _f > 60 * (1500 if _obstacles else 900):
 		_verif("délai", false)
 		_fin()
 		return
@@ -196,6 +207,8 @@ func _tick() -> void:
 				_dam = en                       # (une autre a pu passer plus près)
 			_main.agir()                          # E
 			_verif("E : à bord, au poste de conduite", _pil.a_bord and _main.skieur.embarque and not _main.skieur.visible)
+			if _dam.has("art"):
+				_av0 = [float(_dam["art"]["vis"][0]) - _pil._av_g, float(_dam["art"]["vis"][1]) - _pil._av_d]
 			_aller(5)
 		5:
 			if _f - _t < 20:
@@ -204,6 +217,9 @@ func _tick() -> void:
 			var r2: Node3D = _dam["noeud"]
 			_verif("arrêtée sous la main (leviers au neutre)", absf(_pil.vitesse) < 0.05, "%.2f m/s" % _pil.vitesse)
 			_p0 = r2.global_position
+			if _obstacles:
+				_aller(50)
+				return
 			if _capture != "":
 				_pil.commande("fraise")
 				_pil.commande_banc = Vector2(0.0, 0.7)
@@ -245,6 +261,18 @@ func _tick() -> void:
 				return
 			_verif("fraise et lame baissées à l'arrêt", _pil._fraise_h < 0.01 and _pil._lame_h < 0.01,
 				"fraise %.2f lame %.2f" % [_pil._fraise_h, _pil._lame_h])
+			if _dam.has("art"):
+				# modèle articulé : outils posés sur la neige, chenilles et roues à l'avance vraie de chaque chenille
+				var art: Dictionary = _dam["art"]
+				_verif("articulée : lame et fraise baissées posées sur la neige (bas de lame à ±0,15 m, de fraise à ±0,25 m du relief, points ESTIMÉS)",
+					absf(_pil.ecart_lame) < 0.15 and absf(_pil.ecart_fraise) < 0.25,
+					"lame %.3f m, fraise %.3f m" % [_pil.ecart_lame, _pil.ecart_fraise])
+				var ag: float = float(art["vis"][0]) - float(_av0[0])
+				var ad: float = float(art["vis"][1]) - float(_av0[1])
+				_verif("articulée : crampons à l'avance vraie des chenilles", absf(ag - _pil._av_g) < 0.01
+					and absf(ad - _pil._av_d) < 0.01, "gauche %.2f / %.2f m, droite %.2f / %.2f m" % [ag, _pil._av_g, ad, _pil._av_d])
+				print("       articulée : %d pièces, %d triangles (crampons comptés), flou %.2f" % [(art["n"] as Dictionary).size(),
+					DameuseArticulee.triangles(art), float(art["flou"])])
 			_pil.commande_banc = Vector2(0.0, 0.6)
 			_aller(9)
 		9:
@@ -358,6 +386,55 @@ func _tick() -> void:
 			print("       trace : %d segments" % _pil.n_trace())
 			_cap("orbite")
 			_fin()
+		50:
+			# le décor du PC lu (jusqu'à 90 s)
+			var dc: Node = _main.get("decor")
+			if not (dc != null and bool(dc.get("_lus"))) and _f - _t < 60 * 90:
+				return
+			_cibles = _chercher_cibles(_main.skieur.global_position)
+			for c in _cibles:
+				print("       cible %s à (%.0f, %.0f), rayon %.1f m" % [c[0], (c[1] as Vector3).x, (c[1] as Vector3).z, c[2]])
+			_verif("obstacles réels trouvés (arbre, bâtiment, pylône, gare ; cabine du conducteur si bâtie)", _cibles.size() >= 4
+				and _cibles.any(func(c: Array) -> bool: return String(c[3]) == "arbre"),
+				", ".join(_cibles.map(func(c: Array) -> String: return String(c[0]))))
+			_ci = 0
+			_aller(51)
+		51:
+			if _ci >= _cibles.size():
+				_fin()
+				return
+			var cb: Array = _cibles[_ci]
+			var st: Vector3 = cb[4]
+			_pil._pos = Vector3(st.x, relief.hauteur_sol(st.x, st.z), st.z)
+			_pil._yaw = float(cb[5])
+			_pil.vg = 0.0
+			_pil.vd = 0.0
+			_pil._poser(0.0)
+			_pil.commande_banc = Vector2(0.0, 0.0)
+			_dmin = INF
+			_vu_bloque = false
+			_quoi = ""
+			_aller(52)
+		52:
+			if _f - _t < 30:
+				return
+			var cb2: Array = _cibles[_ci]
+			var ct: Vector3 = cb2[1]
+			var rn: Node3D = _pil.e["noeud"]
+			_pil.commande_banc = Vector2(0.0, 0.5)
+			_dmin = minf(_dmin, Vector2(rn.global_position.x - ct.x, rn.global_position.z - ct.z).length())
+			if _pil.bloque:
+				_vu_bloque = true
+				_quoi = _pil.heurt_quoi
+			if _f - _t < 30 + 60 * 14:
+				return
+			_pil.commande_banc = Vector2(0.0, 0.0)
+			_verif("%s : arrêtée net, sans le traverser" % cb2[0], _vu_bloque and _quoi == String(cb2[3]) and _dmin > float(cb2[6]),
+				"heurt « %s », au plus près %.2f m du centre (rayon %.1f, plancher %.2f), départ à %.1f m, pente %.0f°" % [_quoi,
+				_dmin, cb2[2], cb2[6], Vector2(ct.x - (cb2[4] as Vector3).x, ct.z - (cb2[4] as Vector3).z).length(), _pil.pente_long])
+			_cap("obstacle_%d" % _ci)
+			_ci += 1
+			_aller(51)
 		11:
 			if _f - _t < 90:
 				return
@@ -418,3 +495,152 @@ func _tick() -> void:
 				return
 			_verif("réseau : l'autre parti, sa dameuse retirée", _pil.n_distantes() == 0)
 			_fin()
+
+
+# --- obstacles réels (--obstacles) ---------------------------------------------------------------------------------
+
+## Sol peu pentu entre deux points (la dameuse grimpe 33°, mais on veut un heurt, pas une glissade).
+func _plat(a: Vector3, b: Vector3) -> bool:
+	var rel = _main.relief
+	var ha: float = rel.hauteur_sol(a.x, a.z)
+	var hb: float = rel.hauteur_sol(b.x, b.z)
+	return absf(ha - hb) < Vector2(a.x - b.x, a.z - b.z).length() * 0.25
+
+
+## Une approche dégagée vers `c` (rayon r) : départ à r + 16 m, rien ne doit la heurter avant r + marge.
+## [départ, cap] ou [].
+func _approche(c: Vector3, r: float, marge: float, dirs: Array = []) -> Array:
+	if dirs.is_empty():
+		for k in range(16):
+			dirs.append(Vector2(cos(TAU * k / 16.0), sin(TAU * k / 16.0)))
+	for d in dirs:
+		var dv: Vector2 = (d as Vector2).normalized()
+		var s: Vector3 = c + Vector3(dv.x, 0.0, dv.y) * (r + 16.0)
+		if not _plat(s, c):
+			continue
+		var yaw: float = atan2(dv.x, dv.y)
+		var libre: bool = true
+		var dist: float = r + 16.0
+		while dist > r + marge and libre:
+			var p: Vector3 = c + Vector3(dv.x, 0.0, dv.y) * dist
+			p.y = _main.relief.hauteur_sol(p.x, p.z)
+			if _pil._heurte(p, yaw):
+				libre = false
+			dist -= 1.0
+		if libre:
+			return [s, yaw]
+	return []
+
+
+func _chercher_cibles(c0: Vector3) -> Array:
+	var out: Array = []
+	var bx: float = DameusePilote.BOITE.x * 0.5
+	var bz: float = DameusePilote.BOITE.z * 0.5
+	# 1. un arbre de la forêt, à l'orée (approche dégagée), le plus près du skieur
+	var rel = _main.relief
+	if rel.fin != null and rel.fin.foret != null:
+		var fo: ReliefForet = rel.fin.foret
+		var trouve: bool = false
+		for anneau in range(0, 12):
+			if trouve:
+				break
+			for k in range(maxi(1, anneau * 8)):
+				var a: float = TAU * k / maxi(1, anneau * 8)
+				var q: Vector2 = Vector2(c0.x, c0.z) + Vector2(cos(a), sin(a)) * anneau * 150.0
+				var t: PackedFloat32Array = fo.troncs_pres(q, 60.0)
+				for i in range(0, mini(t.size(), 400), 2):
+					var ct: Vector3 = Vector3(t[i], 0.0, t[i + 1])
+					ct.y = rel.hauteur_sol(ct.x, ct.z)
+					var ap: Array = _approche(ct, DameusePilote.R_TRONC, bz + 0.6)
+					if not ap.is_empty():
+						out.append(["arbre", ct, DameusePilote.R_TRONC, "arbre", ap[0], ap[1], bx - 0.2])
+						trouve = true
+						break
+				if trouve:
+					break
+	# 2. un bâtiment du décor du PC
+	var dc: Node = _main.get("decor")
+	if dc != null:
+		var meilleur: Array = []
+		var dmin: float = INF
+		var cases: Dictionary = dc.get("_cases_det")
+		for kc in cases:
+			if ((Vector2(kc) + Vector2(0.5, 0.5)) * DecorPC.CASE_DET).distance_to(Vector2(c0.x, c0.z)) > 2500.0:
+				continue
+			for bt in cases[kc]:
+				var pts: PackedVector2Array = bt[0]
+				var cen: Vector2 = Vector2.ZERO
+				for p in pts:
+					cen += p
+				cen /= pts.size()
+				var rr: float = 0.0
+				for p in pts:
+					rr = maxf(rr, p.distance_to(cen))
+				var dd: float = cen.distance_to(Vector2(c0.x, c0.z))
+				if rr > 4.0 and rr < 25.0 and dd < dmin:
+					var cb: Vector3 = Vector3(cen.x, rel.hauteur_sol(cen.x, cen.y), cen.y)
+					var ap2: Array = _approche(cb, rr, bz + 0.6)
+					if not ap2.is_empty():
+						dmin = dd
+						# plancher : le centre de la dameuse ne doit pas entrer dans le contour (ni y être près)
+						meilleur = ["bâtiment", cb, rr, "bati", ap2[0], ap2[1], 1.0]
+		if not meilleur.is_empty():
+			out.append(meilleur)
+	# 3 et 4. un pylône (au milieu d'une ligne) et la gare aval d'un télésiège ou d'une télécabine
+	var py_ok: bool = false
+	var ga_ok: bool = false
+	var lignes: Array = (_main.remontees.lignes as Array).duplicate()
+	lignes.sort_custom(func(a: Array, b: Array) -> bool:
+		return (a[1] as Vector3).distance_to(c0) < (b[1] as Vector3).distance_to(c0))
+	for e in lignes:
+		var lg: Node3D = e[0]
+		if not (lg is LigneRemontee) or (lg as LigneRemontee).teleski():
+			continue
+		var lr: LigneRemontee = lg
+		if not py_ok:
+			for i in range(1, lr.pylones.size() - 1):
+				var d: float = float(lr.pylones[i]["d"])
+				var pp: Vector3 = lr.global_transform * Vector3(0.0, 0.0, -d)
+				pp.y = rel.hauteur_sol(pp.x, pp.z)
+				var ax: Vector3 = lr.global_basis.x
+				var ap3: Array = _approche(pp, 1.3, bz + 0.6, [Vector2(ax.x, ax.z), Vector2(-ax.x, -ax.z)])
+				if not ap3.is_empty():
+					out.append(["pylône %s P%d" % [lr.nom_ligne, lr.numero_pylone(i)], pp, 1.3, "decor", ap3[0], ap3[1], bx - 0.2])
+					py_ok = true
+					break
+		if not ga_ok:
+			# la gare aval sous son carénage (à 3,9 m au Bollin : la boîte de heurt monte au-dessus de la flèche), abordée
+			# de côté ou par l'avant ; puis la cabine du conducteur
+			var pc: Vector3 = lr.global_transform * Vector3(0.0, 0.0, minf(lr.L_FREIN, lr.l_gare * 0.4))
+			pc.y = rel.hauteur_sol(pc.x, pc.z)
+			var bx2: Vector3 = lr.global_basis.x
+			var bz2: Vector3 = lr.global_basis.z
+			var ap5: Array = _approche(pc, 5.0, bz + 0.6, [Vector2(bx2.x, bx2.z), Vector2(-bx2.x, -bx2.z), Vector2(-bz2.x, -bz2.z)])
+			if not ap5.is_empty():
+				out.append(["gare aval %s (sous le carénage)" % lr.nom_ligne, pc, 5.0, "decor", ap5[0], ap5[1], 1.0])
+			var pg: Vector3 = lr.global_transform * lr._pos_cabine_conducteur(true)
+			pg.y = rel.hauteur_sol(pg.x, pg.z)
+			if not _bati_en(pg + Vector3(0.0, 1.5, 0.0)):
+				print("       (gare aval %s : pas de cabine du conducteur bâtie à sa place)" % lr.nom_ligne)
+				pg = Vector3.INF
+			var ax2: Vector3 = lr.global_basis.x
+			var az2: Vector3 = lr.global_basis.z
+			var ap4: Array = [] if pg == Vector3.INF else _approche(pg, 1.8, bz + 0.6, [Vector2(ax2.x, ax2.z), Vector2(-ax2.x, -ax2.z), Vector2(az2.x, az2.z),
+				Vector2(-az2.x, -az2.z)])
+			if not ap4.is_empty() and pg != Vector3.INF:
+				out.append(["gare aval %s (cabine du conducteur)" % lr.nom_ligne, pg, 1.8, "decor", ap4[0], ap4[1], 1.0])
+				ga_ok = true
+		if py_ok and ga_ok:
+			break
+	return out
+
+
+## Un corps du décor (CollisionsJeu.COUCHE_DECOR) dans un cube de 1 m autour de p ?
+func _bati_en(p: Vector3) -> bool:
+	var f := BoxShape3D.new()
+	f.size = Vector3.ONE
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = f
+	q.transform = Transform3D(Basis.IDENTITY, p)
+	q.collision_mask = CollisionsJeu.COUCHE_DECOR
+	return not (_dam["noeud"] as Node3D).get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
