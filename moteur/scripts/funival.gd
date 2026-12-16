@@ -3113,6 +3113,7 @@ func _process_corps(delta: float) -> void:
 		if etat == "arret_normal" and va <= 0.0:
 			etat = "arret"
 	vitesse_reelle = absf(_v)
+	_rebond(delta)          # câble élastique (tracteur + câble inférieur)
 	_maj_positions()
 	_maj_corps_skieur()
 	_dt = 0.0
@@ -3260,13 +3261,41 @@ const A_CHAINETTE_INF: float = 600.0
 const D_INFERIEUR: float = 0.025       # câble tracteur aval 25 mm, 42 870 daN, Tréfileurope 1987 (funiculaires-france.fr)
 
 
-## Câble tenu pour RIGIDE : le câble inférieur tient chaque véhicule de l'autre côté, et l'utilisateur a constaté à
-## bord qu'il n'y a ni recul ni rebond à l'arrêt (remarque du 08/11/2026). Essai du 05/12/2026 avec la brique commune
-## CimesEntrainement et des rigidités ESTIMÉES d'après les diamètres (tracteur 1,2e8 N, inférieur 2,5e7 N, ζ 0,15) :
-## 32 cm d'écart en route et 11 cm de rebond à quai sur un trajet complet — contraire à l'observation, donc non
-## retenu. À rouvrir seulement avec des valeurs mesurées (rigidité réelle, prétension du câble inférieur).
+## Câble élastique, adapté au funiculaire à deux véhicules : chaque rame pend au tracteur (vers la poulie motrice de
+## la gare amont) ET au câble inférieur (vers la poulie de tension de la gare aval), deux ressorts en parallèle
+## (EntrainementCable : raideur EA/L du tracteur + EA_inf/L_inf). L'utilisateur a constaté à bord qu'il n'y a ni
+## recul ni rebond sensibles à l'arrêt (remarque du 08/11/2026) ; l'essai du 05/12/2026 à ζ 0,15 donnait 32 cm
+## d'écart en route et 11 cm de rebond à quai. Retenu ici (consigne du 16/12/2026 : « le modèle de calcul pour tous
+## les câbles, adapté à chaque type, partout sans exception ») avec un amortissement fort — rames sur rails, galets et
+## câble inférieur tenu par un contrepoids, qui absorbent — : ζ 0,9 (presque critique : retour sans oscillation) et les rigidités d'après les diamètres. Toutes
+## ces valeurs sont ESTIMÉES (réglages de ligne « ea_tracteur », « zeta_tracteur », « ea_retour ») ; à reprendre
+## avec des valeurs mesurées (rigidité réelle, prétension du câble inférieur).
+const EA_TRACTEUR_FUNIVAL: float = 1.2e8     # N, tracteur 52 mm — ESTIMÉ
+const EA_INFERIEUR: float = 2.5e7            # N, câble inférieur 25 mm — ESTIMÉ
+const ZETA_FUNIVAL: float = 0.9              # ESTIMÉ
+
+
 func cable_elastique() -> bool:
-	return false
+	return true
+
+
+func ea_tracteur() -> float:
+	return float(reglage("ea_tracteur", EA_TRACTEUR_FUNIVAL))
+
+
+func zeta_tracteur() -> float:
+	return float(reglage("zeta_tracteur", ZETA_FUNIVAL))
+
+
+func ea_retour() -> float:
+	return float(reglage("ea_retour", EA_INFERIEUR))
+
+
+## Câble inférieur qui tient la rame `i` : de son bout aval à la poulie de tension de la gare aval, puis jusqu'à
+## l'autre rame (les deux rames sont sur le même câble inférieur).
+func _longueur_retour(_i: int) -> float:
+	var d1: float = _s_cab1 if is_finite(_s_cab1) else longueur_h() - _s
+	return maxf(_s, 0.0) + maxf(d1, 0.0) + 50.0
 
 
 func _maj_positions() -> void:

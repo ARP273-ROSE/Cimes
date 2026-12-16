@@ -790,8 +790,8 @@ func appliquer_reseau(x: Array, age: float) -> void:
 ## oscille quelques secondes (Grande Motte : T ≈ 3,6 s, ~0,5 m à 1,5 m/s² ; Fornet : ~2,6 s, ~0,25 m).
 ## Le calcul est celui du cœur de Cimes (CimesEntrainement), le même pour tous les appareils tirés par un câble :
 ## intégration exacte, indépendante de la cadence d'affichage. Écart de rendu le long de la voie, borné à 1,5 m.
-const EA_TRACTEUR: float = 1.5e8        # N (tracteur à torons, deux brins)
-const ZETA_TRACTEUR: float = 0.08
+const EA_TRACTEUR: float = 1.5e8        # N (tracteur à torons, deux brins) — ESTIMÉ (réglage de ligne « ea_tracteur »)
+const ZETA_TRACTEUR: float = 0.08       # ESTIMÉ (réglage de ligne « zeta_tracteur »)
 const M_CABLE_ENTRAINE: float = 6000.0  # kg : part du câble entraînée avec la cabine
 var _u: PackedFloat32Array = PackedFloat32Array([0.0, 0.0])
 var _v_prec: float = 0.0
@@ -800,6 +800,10 @@ var _entrainement_refuse: bool = false
 ## Plus grands écarts élastiques vus (m), en route et à quai : lus par les bancs.
 var ecart_max_route: float = 0.0
 var ecart_max_quai: float = 0.0
+## Rebond à quai (m) : plus grand dépassement de l'autre côté de la position de repos, après l'arrêt (l'écart du
+## véhicule à l'arrivée change de signe) ; lu par les bancs.
+var rebond_max_quai: float = 0.0
+var _signe_quai: PackedFloat32Array = PackedFloat32Array([0.0, 0.0])
 
 
 func _motrice_amont() -> bool:
@@ -844,10 +848,10 @@ func _rebond(delta: float) -> void:
 	if delta <= 0.0 or _entrainement_refuse or not cable_elastique():
 		return
 	if _entrainement == null:
-		if ClassDB.class_exists(&"CimesEntrainement"):
-			_entrainement = ClassDB.instantiate(&"CimesEntrainement")
-		if _entrainement == null or not _entrainement.regler(ea_tracteur(), zeta_tracteur(), ea_retour(), 2):
-			push_error("[%s] entraînement élastique indisponible : câble tenu pour rigide" % name)
+		# (module du cœur s'il est là, sinon le même calcul en GDScript : page web, moteur sans bibliothèque)
+		_entrainement = EntrainementCable.creer()
+		if not _entrainement.regler(ea_tracteur(), zeta_tracteur(), ea_retour(), 2):
+			push_error("[%s] réglage du câble élastique refusé : câble tenu pour rigide" % name)
 			_entrainement = null
 			_entrainement_refuse = true
 			return
@@ -860,7 +864,11 @@ func _rebond(delta: float) -> void:
 		_u[i] = clampf(u, -1.5, 1.5)
 		if _phase == "quai":
 			ecart_max_quai = maxf(ecart_max_quai, absf(u))
+			if _signe_quai[i] == 0.0:
+				_signe_quai[i] = signf(u) if absf(u) > 1e-4 else 1.0
+			rebond_max_quai = maxf(rebond_max_quai, -_signe_quai[i] * u)
 		else:
+			_signe_quai[i] = 0.0
 			ecart_max_route = maxf(ecart_max_route, absf(u))
 
 

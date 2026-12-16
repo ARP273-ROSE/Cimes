@@ -206,6 +206,7 @@ void NoyauRemontee::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_sieges_vides", "vides"), &NoyauRemontee::set_sieges_vides);
 	ClassDB::bind_method(D_METHOD("set_vent", "vent", "k_aire"), &NoyauRemontee::set_vent);
 	ClassDB::bind_method(D_METHOD("set_vitesse", "vitesse"), &NoyauRemontee::set_vitesse);
+	ClassDB::bind_method(D_METHOD("set_elastique", "q", "s_motrice", "longueur"), &NoyauRemontee::set_elastique);
 	ClassDB::bind_method(D_METHOD("set_temps", "tab_s"), &NoyauRemontee::set_temps);
 	ClassDB::bind_method(D_METHOD("set_ligne", "ligne"), &NoyauRemontee::set_ligne);
 	ClassDB::bind_method(D_METHOD("etape", "dt", "regime", "vue", "vue_active", "corps_actifs", "onde_amp", "onde_t",
@@ -765,7 +766,12 @@ PackedFloat64Array NoyauRemontee::etape(double dt, double regime, const Vector3 
 		if (v == nullptr) {
 			continue;
 		}
-		const double s = s_veh[i];
+		double s = s_veh[i];
+		// câble élastique : le véhicule pincé sur le câble (pince fixe partout, débrayable en ligne) suit son écart
+		if (el_q != 0.0 && el_l > 1.0 && (fixe || zone(s).idx < 0)) {
+			const double d = std::fmod(std::fmod(s - el_s0, el_l) + el_l, el_l);
+			s = std::fmod(std::fmod(s + el_q * std::sin(Math_PI * d / el_l), longueur) + longueur, longueur);
+		}
 		Vector3 p, d3;
 		point_cable(s, p, d3);
 		bool proche = true;

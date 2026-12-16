@@ -5721,6 +5721,7 @@ func _process_corps(delta: float) -> void:
 	if _exploit != null:
 		_exploit.avancer(delta)
 	_regler_vitesse(delta)
+	_maj_elastique(delta)
 	_maj_onde(delta)
 	_maj_portillons(delta)
 	_dt = delta
@@ -7321,6 +7322,98 @@ func regime() -> float:
 	return vitesse_reelle / maxf(vitesse, 0.01) if vitesse_reelle >= 0.0 else 1.0
 
 
+# --- câble élastique des boucles ------------------------------------------------------
+## Le câble d'une boucle (télésièges, télécabines, téléskis, 3S, funitels, marche pulsée) est élastique : quand la
+## poulie motrice accélère ou freine, le câble et ses véhicules prennent du retard ou continuent sur leur élan, puis
+## oscillent quelques secondes (consigne d'utilisateur du 16/12/2026 : « le modèle de calcul pour tous les câbles,
+## adapté à chaque type, partout sans exception »). Adapté à la boucle : la masse est répartie le long du câble
+## (câble + véhicules + charge), la boucle tenue aux deux bouts par la motrice : premier mode longitudinal d'une
+## corde fixée aux deux bouts, déplacement u(d) = q·sin(π·d/L) (d : câble depuis la motrice, L : boucle), pulsation
+## ω = (π/L)·√(EA/μ), forçage modal (4/π)·a_poulie. Un seul oscillateur par ligne (pas un par véhicule), intégré
+## EXACTEMENT par EntrainementCable.pas_d (même calcul que la brique commune du cœur). Ordre de grandeur, télésiège
+## débrayable de 1,5 km à l'arrêt d'urgence (1,5 m/s²) : ~0,5 m au retour, période ~3 s.
+## Rigidité EA (N) et amortissement : réglages de ligne « ea_cable » et « zeta_cable » ; sans réglage, EA d'après le
+## diamètre du câble (4,8e4 N/mm², câble d'acier à torons) et ζ par famille — valeurs ESTIMÉES, aucune mesure.
+const EA_PAR_MM2: float = 4.8e4                 # N/mm² de diamètre au carré — ESTIMÉ
+const KG_PAR_M_MM2: float = 0.0038              # masse linéique du câble (kg/m par mm²) — ESTIMÉ
+const ZETA_BOUCLE: float = 0.15                 # ESTIMÉ (télésièges, télécabines, 3S, funitels ; comme le funiculaire)
+const ZETA_TELESKI: float = 0.20                # ESTIMÉ (perches traînées dans la neige : plus amorti)
+const ECART_BOUCLE_MAX: float = 3.0             # m, borne de rendu
+var _el: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # [q (m), q' (m/s)]
+var _el_v_prec: float = -1.0
+var _el_s0: float = 0.0                         # abscisse de la motrice sur la boucle
+var _el_w: float = -1.0                         # pulsation du premier mode (rad/s ; -1 : à calculer)
+
+
+func ea_cable() -> float:
+	return float(reglage("ea_cable", EA_PAR_MM2 * diametre_cable * diametre_cable))
+
+
+func zeta_cable() -> float:
+	return float(reglage("zeta_cable", ZETA_TELESKI if teleski() else ZETA_BOUCLE))
+
+
+## Motrice dans la gare aval ? Téléskis (moteur au départ), retour en potence d'un TSF (motrice en bas), réglage
+## « entrainement » (cardan_aval / cardan_amont) ou « motrice_amont » ; sinon en amont.
+func motrice_aval() -> bool:
+	if teleski() or retour_en_potence():
+		return true
+	var entr: String = String(reglage("entrainement", ""))
+	if entr.begins_with("cardan_"):
+		return entr == "cardan_aval"
+	return not bool(reglage("motrice_amont", true))
+
+
+## Pulsation du premier mode longitudinal de la boucle (rad/s), et abscisse de la motrice ; 0 : sans objet.
+func _el_preparer() -> void:
+	_el_w = 0.0
+	if longueur_boucle < 20.0 or _vehicules.is_empty() or vaetvient():
+		return
+	var cote: String = "gare_aval" if motrice_aval() else "gare_amont"
+	for z in _zones:
+		if String(z[2]) == cote:
+			_el_s0 = (float(z[0]) + float(z[1])) * 0.5
+			break
+	var v0: VehiculeRemontee = _vehicules[0][0]
+	var charge: float = OccupationRemontees.PAX_KG * places_vehicule() * occupation(true) * 0.5
+	var mu: float = KG_PAR_M_MM2 * diametre_cable * diametre_cable \
+		+ float(_vehicules.size()) * (v0.masse + charge) / longueur_boucle
+	var ea: float = ea_cable()
+	if mu > 0.0 and ea > 0.0:
+		_el_w = PI / longueur_boucle * sqrt(ea / mu)
+
+
+## Avance l'oscillateur de la boucle d'un pas (accélération de la poulie : celle de la vitesse du câble).
+func _maj_elastique(delta: float) -> void:
+	if delta <= 0.0 or vaetvient():
+		return
+	if _el_w < 0.0:
+		_el_preparer()
+	var v: float = maxf(vitesse_reelle, 0.0)
+	if _el_v_prec < 0.0:
+		_el_v_prec = v
+	var a: float = (v - _el_v_prec) / delta
+	_el_v_prec = v
+	if _el_w <= 0.0:
+		return
+	_el = EntrainementCable.pas_d(_el[0], _el[1], _el_w, zeta_cable(), 4.0 / PI * a, delta)
+	_el[0] = clampf(_el[0], -ECART_BOUCLE_MAX, ECART_BOUCLE_MAX)
+	if _noyau != null and _noyau.has_method("set_elastique"):
+		_noyau.set_elastique(_el[0], _el_s0, longueur_boucle)
+
+
+## Écart élastique (m, dans le sens de marche) du câble à l'abscisse `s` de la boucle.
+func ecart_elastique(s: float) -> float:
+	if _el_w <= 0.0 or _el[0] == 0.0:
+		return 0.0
+	return _el[0] * sin(PI * fposmod(s - _el_s0, longueur_boucle) / longueur_boucle)
+
+
+## Plus grand écart élastique vu (m) : lu par les bancs.
+func ecart_elastique_max() -> float:
+	return absf(_el[0])
+
+
 ## Téléski : pas de démarrage progressif, des crans de moteur (retour d'essai du 03/12/2026 : « les redémarrages de téléski
 ## sont assez brutaux et par à-coups, vitesse maxi en 8 s, pas la même mécanique que les autres remontées ») : quatre
 ## poussées de 0,8 s, une toutes les 2 s. Durées entre les poussées : estimées.
@@ -8139,6 +8232,10 @@ func ecart_guides_tkd(d: float, montee: bool) -> float:
 func _placer(i: int) -> void:
 	var v: VehiculeRemontee = _vehicules[i][0]
 	var s: float = _vehicules[i][1]
+	# câble élastique : le véhicule pincé sur le câble suit son écart (pas au rail du magasin des téléskis, ni débrayé
+	# en gare)
+	if _el_w > 0.0 and (_au_magasin.is_empty() or _au_magasin[i] < 0.0) and (fixe() or zone(s)[0] == "ligne"):
+		s = fposmod(s + ecart_elastique(s), longueur_boucle)
 	var pt: Array = point(s)
 	var z: Array = zone(s)
 	if jumele():

@@ -54,7 +54,11 @@ func _pente_max_voie() -> float:
 
 func _fin() -> void:
 	if _lg != null:
-		_verif("Funival : câble rigide, ni recul ni rebond (observation à bord)", not _lg.cable_elastique() and _lg.ecart_max_route == 0.0 and _lg.ecart_max_quai == 0.0)
+		# câble élastique adapté au funiculaire (tracteur + câble inférieur, fort amortissement, valeurs ESTIMÉES) : à
+		# quai, rien de sensible à bord (observation de l'utilisateur du 08/11/2026 : ni recul ni rebond)
+		# (à quai, la rame finit de rattraper son retard de freinage sans repasser de l'autre côté)
+		_verif("Funival : câble élastique, sans rebond à quai (< 1 cm de l'autre côté)", _lg.cable_elastique() and _lg.rebond_max_quai < 0.01,
+			"en route %.1f cm, à quai %.1f cm, rebond %.1f cm" % [_lg.ecart_max_route * 100.0, _lg.ecart_max_quai * 100.0, _lg.rebond_max_quai * 100.0])
 	print("BENCH_FUNIVAL " + ("OK" if _ok else "ECHEC"))
 	FinBanc.quitter(self, get("_main"), 0 if _ok else 1)
 
