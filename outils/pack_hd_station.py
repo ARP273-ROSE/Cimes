@@ -115,6 +115,15 @@ def lire(u, attendu=0):
     raise RuntimeError(u)
 
 
+def _taille_image(f):
+    from PIL import Image
+    try:
+        with Image.open(f) as im:
+            return im.size
+    except OSError:
+        return None
+
+
 def telecharger(dossier, nom):
     import numpy as np
     couche, fmt, ext = COUCHES[nom]
@@ -127,7 +136,7 @@ def telecharger(dossier, nom):
             f = os.path.join(dossier, nom, '%05d_%05d.%s' % (ti, tj, ext))
             w, h = min(T, NJ - tj), min(T, NI - ti)
             # (tuile d'une grille d'avant, plus étroite au bord : grille du relevé élargie, 09/12/2026)
-            if os.path.exists(f) and (ext != 'bin' or os.path.getsize(f) == w * h * 4):
+            if os.path.exists(f) and (os.path.getsize(f) == w * h * 4 if ext == 'bin' else _taille_image(f) == (w, h)):
                 continue
             t0 = time.time()
             d = lire(url(couche, fmt, ti, tj, w, h), w * h * 4 if ext == 'bin' else 0)
@@ -168,9 +177,25 @@ def mnt_lambert(dossier):
     W, H = e1 - e0, n1 - n0
     # tuiles d'une autre emprise (grille du relevé élargie : elles seraient décalées) : retirées
     emprise = os.path.join(dossier, 'mnt_l93', '_emprise.json')
+    # (tuiles sans emprise notée, d'avant ce contrôle : alignement inconnu, toutes retirées ; même coin nord-ouest,
+    #  emprise seulement agrandie : les tuiles restent alignées, seules celles du bord, trop petites, sont redemandées)
+    if not os.path.exists(emprise) and os.listdir(os.path.join(dossier, 'mnt_l93')):
+        with open(emprise, 'w') as s_e:
+            json.dump([0, 0, 0, 0], s_e)
     if os.path.exists(emprise) and json.load(open(emprise)) != [e0, n1, W, H]:
+        avant = json.load(open(emprise))
+        meme_coin = avant[:2] == [e0, n1] and avant[2] <= W and avant[3] <= H
         for t in os.listdir(os.path.join(dossier, 'mnt_l93')):
-            os.remove(os.path.join(dossier, 'mnt_l93', t))
+            m_t = re.fullmatch(r'(\d{5})_(\d{5})\.bin', t)
+            if meme_coin and m_t:
+                ty, tx = int(m_t.group(1)), int(m_t.group(2))
+                if os.path.getsize(os.path.join(dossier, 'mnt_l93', t)) == min(T, W - tx) * min(T, H - ty) * 4:
+                    continue
+                for s_t in (t, t[:-4] + '.sec.npy'):
+                    if os.path.exists(os.path.join(dossier, 'mnt_l93', s_t)):
+                        os.remove(os.path.join(dossier, 'mnt_l93', s_t))
+            elif not meme_coin:
+                os.remove(os.path.join(dossier, 'mnt_l93', t))
     with open(emprise, 'w') as s_e:
         json.dump([e0, n1, W, H], s_e)
     m = np.memmap(os.path.join(dossier, '_l93.dat'), '<f4', 'w+', shape=(H, W))

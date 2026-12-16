@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from releve_station import M_PAR_DEGRE, Repere, bilineaire, relief_ign, relief_terrarium  # noqa: E402
+from releve_station import MASQUE_MAX, M_PAR_DEGRE, Repere, bilineaire, relief_ign, relief_terrarium  # noqa: E402
 
 
 RACCORD = 40                   # cases sur lesquelles l'écart au bord de l'ancien relief s'éteint
@@ -154,6 +154,10 @@ def main() -> int:
         from PIL import Image
         m2 = Image.new(masque.mode, (w2, h2), 0)
         m2.paste(masque, (mo, mn))
+        if max(m2.size) > MASQUE_MAX:
+            # (même plafond que le relevé : l'image entière est réduite, elle couvre toujours toute l'emprise)
+            k = MASQUE_MAX / max(m2.size)
+            m2 = m2.resize((round(m2.width * k), round(m2.height * k)), Image.LANCZOS)
         m2.save(f_masque, optimize=True)
     print(json.dumps({"nx": nx2, "nz": nz2, "x0": x02, "z0": z02, "pas": pas, "ajoute_m": [e * pas, o * pas, n * pas, s * pas],
                       "source": source, "decalage_masque_m": round(decalage_m, 2)}))
