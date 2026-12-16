@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d06tfi5slqmxg"
-path="res://.godot/imported/dameuse.glb-7df92354e82f102f8708431046577aa9.scn"
+path="res://.godot/imported/dameuse.glb-46acf1848eebc955fa177865a5b83b46.scn"
 
 [deps]
 
 source_file="res://modeles/dameuse.glb"
-dest_files=["res://.godot/imported/dameuse.glb-7df92354e82f102f8708431046577aa9.scn"]
+dest_files=["res://.godot/imported/dameuse.glb-46acf1848eebc955fa177865a5b83b46.scn"]
 
 [params]
 
