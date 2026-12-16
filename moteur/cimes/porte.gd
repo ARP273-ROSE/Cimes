@@ -643,6 +643,15 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			e["pylones_batis"] = rangs
 		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) == "sombres":
 			e["pylones"] = "sombres"
+		# tête de chaque pylône d'un va-et-vient, depuis la gare aval (PyloneTreillis.tete_midi) : liste fermée
+		var tp: Variant = (v as Dictionary).get("tetes_pylones")
+		if tp is Array and (tp as Array).size() <= 64:
+			var tetes: Array = []
+			for t in tp:
+				if t is String and String(t) in ["", "console", "table", "portique"]:
+					tetes.append(String(t))
+			if tetes.size() == (tp as Array).size():
+				e["tetes_pylones"] = tetes
 		var fu: Variant = (v as Dictionary).get("fut_pylone")           # ([côté en tête (m), fruit (m/m)])
 		if fu is Array and (fu as Array).size() == 2 and (fu[0] is float or fu[0] is int) and (fu[1] is float or fu[1] is int) \
 				and float(fu[0]) >= 2.0 and float(fu[0]) <= 12.0 and float(fu[1]) >= 0.0 and float(fu[1]) <= 0.4:
