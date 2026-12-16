@@ -475,7 +475,47 @@ def completer(releve: Path, complements: dict) -> dict:
         bilan["edifices"] = len(edifices)
     else:
         sortie.unlink(missing_ok=True)
+    bilan["secteurs"] = secteurs(releve, complements.get("secteurs"))
     return bilan
+
+
+def secteurs(releve: Path, table) -> int:
+    """Domaines nommés de la station, inscrits en bas des panneaux de piste (DomaineSkiable.station_de_piste ;
+    « LES GRANDS MONTETS » sur le panneau photographié) :
+    {"NOM COURT": ["clé de remontée", "quartier:Quartier de la fiche", …], …}. Chaque remontée nommée (ou de ce quartier,
+    si elle n'est pas nommée ailleurs) donne au secteur les deux bouts de sa ligne ; une piste prend le secteur du bout de
+    remontée le plus proche du milieu de son axe. Écrit RELEVE/moteur/secteurs.json : [[nom, x, z], …]."""
+    sortie = releve / "moteur" / "secteurs.json"
+    if not isinstance(table, dict) or not table:
+        sortie.unlink(missing_ok=True)
+        return 0
+    from releve_station import Repere
+    origine = json.loads((releve / "station.json").read_text(encoding="utf-8"))["origine"]
+    rep = Repere(float(origine["lat"]), float(origine["lon"]))
+    lignes = {}
+    for f in sorted(releve.glob("*.json")):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        if isinstance(d, dict) and "famille" in d and "aval" in d and "amont" in d:
+            lignes[d["cle"]] = d
+    nommees = {c: nom for nom, cles in table.items() for c in cles if not c.startswith("quartier:")}
+    for c in nommees:
+        if c not in lignes:
+            raise SystemExit(f"secteurs : remontée {c!r} absente du relevé")
+    points = []
+    for nom, cles in table.items():
+        if not isinstance(nom, str) or not 0 < len(nom) <= 24 or not isinstance(cles, list):
+            raise SystemExit(f"secteurs : {nom!r} → [clé ou « quartier:… », …] (nom de 24 caractères au plus)")
+        quartiers = {c[9:] for c in cles if c.startswith("quartier:")}
+        for c, d in lignes.items():
+            if nommees.get(c) == nom or (c not in nommees and d.get("quartier") in quartiers):
+                for bout in ("aval", "amont"):
+                    x, z = rep.local(float(d[bout][0]), float(d[bout][1]))
+                    points.append([nom, round(x, 1), round(z, 1)])
+    sortie.parent.mkdir(parents=True, exist_ok=True)
+    sortie.write_text(json.dumps(points, ensure_ascii=False), encoding="utf-8")
+    return len(points)
+
+
 
 
 # Croisements (pylône à deux étages, RemonteesDomaine._croisements). Écart vertical minimal entre le câble du dessus et
