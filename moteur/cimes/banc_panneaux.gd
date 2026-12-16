@@ -3,12 +3,13 @@
 ## l'exécution, DomaineSkiable._faces_atlas) ou par celui du PC (--pc : une face par piste), et la plaque « lâchez la
 ## perche » des téléskis de face et de dos (TeleskiGare.plaque). Compte les textures et cibles de rendu créées.
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_panneaux.gd -- SORTIE (sans .png) \
-##       --station=X.cimes [--pc]
+##       --station=X.cimes [--pc] [--longs]   (--longs : planche des 10 noms de piste les plus longs, 5 × 2)
 ## Sorties : SORTIE_faces.png, SORTIE_perche.png ; ligne « BANC_PANNEAUX … » ; code 1 si une face manque.
 extends SceneTree
 
 var _sortie: String = ""
 var _pc: bool = false
+var _longs: bool = false
 var _dom: DomaineSkiable = null
 var _cam: Camera3D = null
 var _etape: int = 0
@@ -25,6 +26,8 @@ func _initialize() -> void:
 			_sortie = a
 		elif a == "--pc":
 			_pc = true
+		elif a == "--longs":
+			_longs = true
 	if _sortie == "":
 		_sortie = "res://../build/banc_panneaux"
 	node_added.connect(func(n: Node) -> void:
@@ -62,6 +65,22 @@ func _process(_d: float) -> bool:
 			var c: int = PistesDonnees.PISTES[ip][1]
 			if c >= 0 and String(PistesDonnees.PISTES[ip][0]) != "" and not vues.has(c):
 				vues[c] = ip
+		var poses: Dictionary = {}           # ip → position de la face vue
+		if _longs:
+			var rangs: Array = []
+			var noms_vus: Dictionary = {}       # (un nom par face : les tronçons d'une même piste en portent le même)
+			for ip in range(PistesDonnees.PISTES.size()):
+				var nm: String = String(PistesDonnees.PISTES[ip][0])
+				if int(PistesDonnees.PISTES[ip][1]) >= 0 and nm != "" and not noms_vus.has(nm):
+					noms_vus[nm] = true
+					rangs.append(ip)
+			rangs.sort_custom(func(x: int, y: int) -> bool:
+				return String(PistesDonnees.PISTES[x][0]).length() > String(PistesDonnees.PISTES[y][0]).length())
+			for q in range(mini(10, rangs.size())):
+				poses[rangs[q]] = Vector3(-2.2 + 1.1 * (q % 5), 0.56 - 1.12 * (q / 5), 0.0)
+		else:
+			for c0 in vues:
+				poses[vues[c0]] = Vector3(-1.65 + 1.1 * c0, 0.0, 0.0)
 		var par_piste: Dictionary = {}
 		var k: int = 0
 		for ip in range(PistesDonnees.PISTES.size()):
@@ -70,8 +89,8 @@ func _process(_d: float) -> bool:
 				continue
 			# toutes les pistes de la station passent dans l'atlas (taille réelle) ; quatre seulement sont vues
 			var xs: Array = []
-			if vues.get(c2, -1) == ip:
-				xs.append(Transform3D(Basis.IDENTITY, Vector3(-1.65 + 1.1 * c2, 0.0, 0.0)))
+			if poses.has(ip):
+				xs.append(Transform3D(Basis.IDENTITY, poses[ip]))
 				_choisies.append([ip, String(PistesDonnees.PISTES[ip][0]), PistesDonnees.NOMS_COULEURS[c2],
 						DomaineSkiable.station_de_piste(ip)])
 			else:
