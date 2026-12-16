@@ -3078,12 +3078,21 @@ func _cabine_tph() -> void:
 	if ronde:
 		_caisse_tph = cab
 	var H: float = _h_cab(famille)
-	var mailles: Dictionary = _maillage_cabine(famille, PANS_FORNET if fornet else teinte)
-	for cle in ["coque", "vitres"]:
+	var glb_midi: bool = trapeze and Modeles3D.existe("cabine_midi")
+	if glb_midi:
+		# cabine de l'Aiguille du Midi d'après un modèle 3D fourni, s'il est là (res://modeles_prives/, hors dépôt) :
+		# caisse à la taille de la caisse trapèze (5,60 × 3,04 × 2,70 m), couleurs de la livrée par bandes (toit, vitrage,
+		# liseré bas, caisse) ; portes fixes (dessinées dans la caisse)
+		var mg: MeshInstance3D = MeshInstance3D.new()
+		mg.name = "Coque"
+		mg.mesh = _maillages_glb("cabine_midi", famille, teinte).get("caisse")
+		cab.add_child(mg)
+	var mailles: Dictionary = {} if glb_midi else _maillage_cabine(famille, PANS_FORNET if fornet else teinte)
+	for cle in ([] if glb_midi else ["coque", "vitres"]):
 		var mc: MeshInstance3D = MeshInstance3D.new()
 		mc.mesh = mailles[cle]
 		cab.add_child(mc)
-	for sz in [-1.0, 1.0]:
+	for sz in ([] if glb_midi else [-1.0, 1.0]):
 		var v: Node3D = Node3D.new()
 		cab.add_child(v)
 		for cle2 in ["porte_coque", "porte_vitre"]:
