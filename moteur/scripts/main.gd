@@ -1185,6 +1185,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mode_skieur and event.keycode == KEY_G:
 			basculer_echelle()
 			return
+		# P : rejoindre un autre joueur du salon (J allume le tunnel du funiculaire)
+		if mode_skieur and event.keycode == KEY_P and commandes_skieur != null:
+			commandes_skieur.rejoindre()
+			return
 		if event.keycode == KEY_F10 and perf_manager != null:
 			perf_manager.releve()
 			return

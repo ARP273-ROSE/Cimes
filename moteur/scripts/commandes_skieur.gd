@@ -58,6 +58,17 @@ var _carte_masquee: bool = false
 var _carte_a_pied: bool = false
 var _chausse: bool = false
 var _b_carte: Button = null
+var _b_rejoindre: Button = null
+const Rejoindre = preload("res://scripts/rejoindre_joueur.gd")
+
+
+## Touche P, bouton REJOINDRE (RejoindreJoueur).
+func rejoindre() -> void:
+	if main == null:
+		return
+	var m: String = Rejoindre.demander(main, self)
+	if m != "":
+		message(m, 3.0)
 ## Station sans funiculaire : ni service automatique, ni retour à la conduite.
 ## (QUITTER d'une station Cimes lancée seule reste : il ramène au lanceur.)
 func retirer_funiculaire() -> void:
@@ -261,6 +272,11 @@ func _ready() -> void:
 		if main != null:
 			PanneauReseau.ouvrir(self, main.reseau_client()))
 	col.add_child(b_r)
+	# se poser à côté d'un autre joueur du salon (16/12/2026) : visible en salon, avec au moins un autre joueur
+	_b_rejoindre = _bouton("REJOINDRE", "Se poser à côté d'un autre joueur du salon, où qu'il soit — sur la piste, dans son siège, sa cabine, sa rame (touche P)", "P")
+	_b_rejoindre.pressed.connect(rejoindre)
+	_b_rejoindre.visible = false
+	col.add_child(_b_rejoindre)
 	_b_vue = _bouton("CAMÉRA", "Changer de caméra : par les yeux du skieur, ou derrière lui (touche V)", "V")
 	_b_vue.pressed.connect(basculer_vue)
 	col.add_child(_b_vue)
@@ -530,6 +546,9 @@ func _process_corps(delta: float) -> void:
 			var t_m: String = "MESURE…" if bool(pm2.call("releve_en_cours")) else "MESURE"
 			libeller(_b_mesure, t_m)
 		_b_corde.visible = rm != null and rm.corde_possible()
+		var rj: bool = not Rejoindre.cibles(main.get("reseau")).is_empty()
+		if _b_rejoindre != null and _b_rejoindre.visible != rj:
+			_b_rejoindre.visible = rj
 		var inter: bool = rm != null and rm.descente_inter_possible()
 		if _b_inter.visible != inter:
 			_b_inter.visible = inter

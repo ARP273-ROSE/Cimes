@@ -1736,7 +1736,7 @@ static func _evt_exploitation(evt: String) -> bool:
 
 
 func _piquer(evt: String, lg: LigneRemontee) -> void:
-	if not is_instance_valid(lg):
+	if not is_instance_valid(lg) or _muet:
 		return
 	if evt == "DESCENTE" and String(lg.name) in DonneesStation.table("DEUX_SENS"):
 		return
@@ -2124,6 +2124,93 @@ func _prendre_archet(lg: LigneRemontee, i: int) -> void:
 	_perche_vs = 0.0
 	_suivre_perche()
 	message.emit("Ensemble — %s" % lg.nom_ligne)
+
+
+## Touche REJOINDRE (RejoindreJoueur, demande d'utilisateur du 16/12/2026) : à bord de la ligne `lg`, avec le joueur
+## `id` qui y est (ReseauClient.compagnons_a_bord : son véhicule chez nous) — sa place libre, sinon le véhicule suivant ;
+## au téléski, la perche suivante, ou la place libre de son archet biplace. Nom de la ligne, ou "" si impossible.
+var _muet: bool = false                  # (pas de pique pendant un saut de REJOINDRE)
+
+
+func rejoindre_a_bord(lg: LigneRemontee, id: int) -> String:
+	if skieur == null or lg == null or not lg.pret or lg._vehicules.is_empty() or not compagnons.is_valid():
+		return ""
+	var iv: int = -1
+	for e in compagnons.call(lg):
+		if e.size() > 3 and int(e[3]) == id:
+			iv = int(e[0])
+	if iv < 0 or iv >= lg.nombre_vehicules():
+		return ""
+	_muet = true
+	quitter()
+	skieur.support = null
+	skieur.embarque = false
+	_t_depose = _t                       # (comme une dépose depuis la carte : ni fraude ni piéton)
+	var monte: bool = _brin_montant(lg, iv)
+	var j: int = iv
+	if lg.teleski():
+		if VehiculeRemontee.DESCRIPTIONS.get(lg.famille, ["", 1, ""])[1] < 2 or _places_prises(lg, iv).size() >= 2:
+			j = _vehicule_suivant(lg, iv)
+		if j < 0:
+			_muet = false
+			return ""
+		if not skieur.chausse:
+			skieur.basculer_ski(true)
+		_attente_tk = null
+		_prendre_archet(lg, j)
+	else:
+		var v: VehiculeRemontee = lg.vehicule(iv)
+		var cab: bool = v.cabine or lg.vaetvient()
+		var n: int = (5 if lg.vaetvient() else (6 if lg.tricable() else v.places_banquette())) if cab else v.places
+		var k: int = _place_libre(_places_prises(lg, iv), n)
+		if k < 0:
+			# complet : le suivant (un va-et-vient n'en a pas : debout, dans la foule)
+			j = iv if lg.vaetvient() else _vehicule_suivant(lg, iv)
+			k = 0 if j != iv else n / 2
+		if j < 0:
+			_muet = false
+			return ""
+		if cab:
+			var zn: String = lg.zone_vehicule(j)
+			_asseoir_cabine(lg, j, k, zn, not monte)
+			a_bord[3] = monte
+		else:
+			if not skieur.chausse:
+				skieur.basculer_ski(true)
+			_asseoir_siege(lg, j, k, monte)
+	ensemble_id = id if j == iv else -1
+	_muet = false
+	return lg.nom_ligne
+
+
+## Le véhicule i est-il sur le brin montant (de la gare aval à la gare amont) ?
+func _brin_montant(lg: LigneRemontee, i: int) -> bool:
+	var zn: String = lg.zone_vehicule(i)
+	if zn != "ligne":
+		return lg.monte_en_gare(i, zn)
+	if lg is Telepherique:
+		# (_sens : +1, la cabine 0 monte ; la 1 descend alors)
+		return (lg as Telepherique)._sens * (1.0 if i == 0 else -1.0) > 0.0
+	var s: float = fposmod(float(lg._vehicules[i][1]), maxf(lg.longueur_boucle, 1.0))
+	for z in lg._zones:
+		if String(z[2]) == "gare_amont":
+			return s < float(z[0])
+	return true
+
+
+## Véhicule qui suit le véhicule i sur la boucle (juste derrière lui), -1 sans.
+func _vehicule_suivant(lg: LigneRemontee, i: int) -> int:
+	if lg.vaetvient() or lg.longueur_boucle <= 0.0:
+		return -1
+	var si: float = float(lg._vehicules[i][1])
+	var best: int = -1
+	var dmin: float = INF
+	for j in range(lg._vehicules.size()):
+		var d: float = fposmod(si - float(lg._vehicules[j][1]), lg.longueur_boucle)
+		if j != i and d > 0.5 and d < dmin and lg.vehicule_a_jour(j):
+			dmin = d
+			best = j
+	return best
 
 
 ## Le skieur est-il à la place du siège `i` qui arrive ? Si oui, il s'assoit.
