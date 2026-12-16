@@ -78,6 +78,16 @@ func _ouvrir() -> String:
 		if nom != "domaine.json":
 			push_error("Cimes : %s lu avant l'ouverture de la station" % nom)
 			return "ordre_chargement"
+	# fichiers de la station : les petits gardés en mémoire, tous déposés dans un dossier propre à ce lancement pour
+	# les lecteurs qui ouvrent un fichier (relief fin, décor…). Déposés à chaque lancement depuis le paquet qui vient
+	# d'être vérifié : rien n'est relu d'un lancement précédent. Contenus tirés du paquet ici, sur ce fil ; l'écriture
+	# sur le disque part en fond pendant la déduction qui suit (_deposer), reprise avant d'aller plus loin.
+	var dossier: String = _dossier_de_pose()
+	var a_poser: Array = []
+	for nom_p in ouverte.noms_moteur():
+		if String(nom_p).is_valid_filename() and nom_p != TEMOIN:
+			a_poser.append([nom_p, ouverte.donnees_moteur(nom_p)])
+	var pose: Array = _en_fond(_deposer.bind(dossier, a_poser)) if not dossier.is_empty() else [-1, [false]]
 	var domaine: PackedByteArray = ouverte.donnees_moteur("domaine.json")
 	var deduites: Dictionary = {}
 	if domaine.is_empty():
@@ -88,9 +98,11 @@ func _ouvrir() -> String:
 		deduction_ms = Time.get_ticks_msec() - debut_d
 		if not deduites.is_empty() and not DonneesStation.charger_texte(
 				(deduites["domaine.json"] as PackedByteArray).get_string_from_utf8(), "données déduites du paquet"):
+			_attendre_pose(pose)
 			return "donnees_moteur"
 	elif not DonneesStation.charger_texte(domaine.get_string_from_utf8(), "moteur/domaine.json du paquet"):
 		# (données refusées par leur schéma : la station est refusée, on ne lance pas un lieu à moitié décrit)
+		_attendre_pose(pose)
 		return "donnees_moteur"
 	# (l'emprise du relief suit les données qui viennent d'être chargées)
 	ReliefDonnees.prendre()
@@ -103,25 +115,14 @@ func _ouvrir() -> String:
 	ReseauClient.station_jeu = id_station if re_id.search(id_station) != null else ""
 	DonneesStation.id_station = ReseauClient.station_jeu
 	DonneesStation.nom_station = String((ouverte.call("descripteur") as Dictionary).get("nom_fr", "")).left(80)
-	# fichiers de la station : les petits gardés en mémoire, tous déposés dans un dossier propre à ce lancement pour
-	# les lecteurs qui ouvrent un fichier (relief fin, décor…). Déposés à chaque lancement depuis le paquet qui vient
-	# d'être vérifié : rien n'est relu d'un lancement précédent.
-	var dossier: String = _dossier_de_pose()
-	if dossier.is_empty():
+	if not _attendre_pose(pose):
 		return "es"
 	var fichiers: Dictionary = {}
 	var noms: PackedStringArray = PackedStringArray()
-	for nom in ouverte.noms_moteur():
-		var contenu: PackedByteArray = ouverte.donnees_moteur(nom)
-		if not String(nom).is_valid_filename() or nom == TEMOIN:
-			continue
-		var f: FileAccess = FileAccess.open(dossier.path_join(nom), FileAccess.WRITE)
-		if f == null or not f.store_buffer(contenu):
-			return "es"
-		f.close()
-		noms.append(nom)
-		if contenu.size() <= MEMOIRE_MAX:
-			fichiers[nom] = contenu
+	for e_p in a_poser:
+		noms.append(e_p[0])
+		if (e_p[1] as PackedByteArray).size() <= MEMOIRE_MAX:
+			fichiers[e_p[0]] = e_p[1]
 	# pack haute définition : gros fichiers à côté du paquet, admis seulement si leur bordereau signé (pack_hd.cimes,
 	# dans le même dossier) les reconnaît un par un. Refusé : le jeu tourne sans le pack.
 	ReliefFin.station_pack = String(station.descripteur().get("id", ""))
@@ -707,7 +708,11 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	var h_base: float = floorf(e[4]) - 1.0
 	var h_ech: float = maxf(0.1, (e[5] - h_base) / 65000.0)
 	var h_relief: PackedFloat32Array = ouverte.grille_hauteurs(e[0], e[1], e[6], nx, nz)
-	var relief: PackedByteArray = _image_hauteurs(h_relief, nx, nz, h_base, h_ech)
+	# (encodages PNG et JPEG du relief, dans le moteur de Godot sur un seul fil : partis en fond pendant la suite de la
+	# déduction, repris à la fin — _en_fond / _attendre)
+	var oct_relief: PackedByteArray = _octets_hauteurs(h_relief, nx, nz, h_base, h_ech)
+	var f_relief: Array = _en_fond(_encoder.bind(oct_relief, nx, nz, false))
+	var f_ortho: Array = _en_fond(_encoder.bind(_octets_teinte(h_relief, nx, nz, e[6]), nx, nz, true))
 	# (relief lointain relevé : l'anneau va jusqu'à son bord, plus loin que le bord prolongé à plat)
 	var releve_l: bool = not ouverte.donnees_moteur("relief_lointain.f32").is_empty()
 	var pas_l: float = PAS_LOINTAIN_RELEVE if releve_l else PAS_LOINTAIN
@@ -755,8 +760,12 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			h_ech_l = maxf(h_ech_l, v_l / 65000.0)
 	# (anneau à deux mailles : hauteurs de l'anneau fin en flottants, relief_lointain_hauteurs.f32 — ni image 16 bits
 	# à encoder ici et à décoder par le relief, ni arrondi au raccord avec la couronne)
-	var lointain: PackedByteArray = _image_hauteurs(h_loin, n, n, 0.0, h_ech_l) if couronne.is_empty() else PackedByteArray()
-	if relief.is_empty() or (lointain.is_empty() and couronne.is_empty()):
+	var oct_loin: PackedByteArray = _octets_hauteurs(h_loin, n, n, 0.0, h_ech_l) if couronne.is_empty() else PackedByteArray()
+	var f_loin: Array = _en_fond(_encoder.bind(oct_loin, n, n, false))
+	if oct_relief.is_empty() or (oct_loin.is_empty() and couronne.is_empty()):
+		_attendre(f_relief)
+		_attendre(f_ortho)
+		_attendre(f_loin)
 		return {}
 	var lignes: Array = []
 	var reglages: Dictionary = {}
@@ -898,8 +907,8 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			"relief_lointain_fin_photo.jpg" if not couronne.is_empty() else "relief_lointain_photo.jpg")
 		lointain_net["photo"] = not photo_l.is_empty()
 	var sortie: Dictionary = {"domaine.json": PackedByteArray(), "lignes.bin": lignes_bin,
-		"relief_hauteurs.png": relief, "relief_lointain_hauteurs.png": lointain,
-		"relief_ortho.jpg": _image_teinte(h_relief, nx, nz, e[6]),
+		"relief_hauteurs.png": _attendre(f_relief), "relief_lointain_hauteurs.png": _attendre(f_loin),
+		"relief_ortho.jpg": _attendre(f_ortho),
 		"relief_lointain.jpg": photo_l if not photo_l.is_empty() else _image_teinte(h_loin, n, n, pas_l)}
 	if not couronne.is_empty():
 		sortie.erase("relief_lointain_hauteurs.png")
@@ -1189,13 +1198,25 @@ const SOLEIL_TEINTE: Vector3 = Vector3(0.5, 0.7071, 0.5)
 ## Teinte du sol d'une station sans photo aérienne (JPEG) : neige, et roche là où la pente dépasse ce que la neige
 ## tient (fondu de 35° à 50°). Aucune prétention de ressemblance : c'est une lecture du relief.
 static func _image_teinte(h: PackedFloat32Array, nx: int, nz: int, pas: float) -> PackedByteArray:
+	return _encoder(_octets_teinte(h, nx, nz, pas), nx, nz, true)
+
+
+## Teinte selon la pente et l'ombrage (RGB, 3 octets par nœud), avant encodage ; vide si la grille est mal formée.
+static func _octets_teinte(h: PackedFloat32Array, nx: int, nz: int, pas: float) -> PackedByteArray:
 	if nx < 2 or nz < 2 or h.size() != nx * nz:
 		return PackedByteArray()
+	return _par_bandes(func(j0: int, j1: int) -> PackedByteArray:
+		return _teinte_rangs(h, nx, nz, pas, j0, j1), nz)
+
+
+## Teinte des rangs j0 à j1 - 1 (RGB, 3 octets par nœud) : chaque nœud ne dépend que de ses voisins dans `h`, lue
+## seulement — mêmes octets quel que soit le découpage en bandes.
+static func _teinte_rangs(h: PackedFloat32Array, nx: int, nz: int, pas: float, ja: int, jb: int) -> PackedByteArray:
 	var octets: PackedByteArray = PackedByteArray()
-	octets.resize(nx * nz * 3)
+	octets.resize(nx * (jb - ja) * 3)
 	var t35: float = tan(deg_to_rad(35.0))
 	var t50: float = tan(deg_to_rad(50.0))
-	for j in range(nz):
+	for j in range(ja, jb):
 		var j0: int = maxi(j - 1, 0)
 		var j1: int = mini(j + 1, nz - 1)
 		for i in range(nx):
@@ -1208,24 +1229,102 @@ static func _image_teinte(h: PackedFloat32Array, nx: int, nz: int, pas: float) -
 			# (essai Windows du 05/12/2026 : « sol gris uniforme, sans horizon, les quais flottent »). 1 à plat.
 			var eclat: float = Vector3(-px, 1.0, -pz).normalized().dot(SOLEIL_TEINTE) / SOLEIL_TEINTE.y
 			eclat = clampf(0.30 + 0.70 * eclat, 0.38, 1.12)
-			var k: int = 3 * (j * nx + i)
+			var k: int = 3 * ((j - ja) * nx + i)
 			octets[k] = clampi(int(lerpf(222.0, 112.0, roche) * eclat), 0, 255)
 			octets[k + 1] = clampi(int(lerpf(228.0, 106.0, roche) * eclat), 0, 255)
 			octets[k + 2] = clampi(int(lerpf(238.0, 100.0, roche) * eclat), 0, 255)
-	return Image.create_from_data(nx, nz, false, Image.FORMAT_RGB8, octets).save_jpg_to_buffer(0.9)
+	return octets
 
 
 ## Image de hauteurs au format des fichiers de station (PNG, altitude = base + (256·R + G) × échelle), ligne 0 au nord.
 static func _image_hauteurs(h: PackedFloat32Array, nx: int, nz: int, base: float, echelle: float) -> PackedByteArray:
+	return _encoder(_octets_hauteurs(h, nx, nz, base, echelle), nx, nz, false)
+
+
+static func _octets_hauteurs(h: PackedFloat32Array, nx: int, nz: int, base: float, echelle: float) -> PackedByteArray:
 	if nx < 2 or nz < 2 or h.size() != nx * nz:
 		return PackedByteArray()
+	return _par_bandes(func(j0: int, j1: int) -> PackedByteArray:
+		return _hauteurs_rangs(h, nx, base, echelle, j0, j1), nz)
+
+
+## Octets RGB encodés en JPEG (qualité 0,9) ou en PNG ; vide reste vide.
+static func _encoder(octets: PackedByteArray, nx: int, nz: int, jpeg: bool) -> PackedByteArray:
+	if octets.is_empty():
+		return PackedByteArray()
+	var im: Image = Image.create_from_data(nx, nz, false, Image.FORMAT_RGB8, octets)
+	return im.save_jpg_to_buffer(0.9) if jpeg else im.save_png_to_buffer()
+
+
+## Calcul lancé en fond (un seul fil : fait tout de suite, sur le fil appelant) ; son résultat se reprend par
+## _attendre, qui attend la fin de la tâche (c'est cette attente qui rend le résultat lisible ici). La tâche ne touche
+## qu'aux données qu'on lui passe, jamais à l'arbre de scène. Chaque tâche lancée est attendue.
+static func _en_fond(f: Callable) -> Array:
+	if fils_porte() <= 1:
+		return [-1, [f.call()]]
+	var boite: Array = [null]
+	var tache: int = WorkerThreadPool.add_task(func() -> void:
+		boite[0] = f.call(), true, "porte : encodage d'une image")
+	return [tache, boite]
+
+
+static func _attendre(p: Array) -> PackedByteArray:
+	if int(p[0]) >= 0:
+		WorkerThreadPool.wait_for_task_completion(int(p[0]))
+		p[0] = -1
+	return p[1][0]
+
+
+static func _hauteurs_rangs(h: PackedFloat32Array, nx: int, base: float, echelle: float, ja: int, jb: int) -> PackedByteArray:
 	var octets: PackedByteArray = PackedByteArray()
-	octets.resize(nx * nz * 3)
-	for i in range(nx * nz):
-		var v: int = clampi(int(round((h[i] - base) / echelle)), 0, 65535)
+	octets.resize(nx * (jb - ja) * 3)
+	var i0: int = ja * nx
+	for i in range(nx * (jb - ja)):
+		var v: int = clampi(int(round((h[i0 + i] - base) / echelle)), 0, 65535)
 		octets[3 * i] = v >> 8
 		octets[3 * i + 1] = v & 255
-	return Image.create_from_data(nx, nz, false, Image.FORMAT_RGB8, octets).save_png_to_buffer()
+	return octets
+
+
+## Fils pour les calculs de la porte (images déduites du relief) : tous les cœurs sauf un, plafonnés ; 1 sur la page
+## web (exportée sans fils) ou sur une machine à un seul cœur. --porte-fils=N les impose (bancs : 1 = chemin du web).
+const FILS_PORTE_MAX: int = 12
+static var fils_porte_imposes: int = -1
+
+
+static func fils_porte() -> int:
+	if fils_porte_imposes > 0:
+		return fils_porte_imposes
+	for mot in OS.get_cmdline_user_args():
+		if mot.begins_with("--porte-fils="):
+			return maxi(1, int(mot.trim_prefix("--porte-fils=")))
+	if OS.has_feature("web") or OS.get_processor_count() < 2:
+		return 1
+	return clampi(OS.get_processor_count() - 1, 1, FILS_PORTE_MAX)
+
+
+## Rangs 0 à n - 1 traités par bandes, `bande.call(j0, j1)` rendant les octets des rangs j0 à j1 - 1, mis bout à bout
+## dans l'ordre. Sur un seul fil : une seule bande, sur le fil appelant (même fonction, mêmes octets). Sinon les bandes
+## partent sur les autres cœurs ; chacune écrit son propre tableau (aucun tableau partagé n'est écrit par deux fils),
+## rangé sous verrou, et rien ne touche à l'arbre de scène.
+static func _par_bandes(bande: Callable, n: int) -> PackedByteArray:
+	var fils: int = fils_porte()
+	if fils <= 1 or n < 64:
+		return bande.call(0, n)
+	var nb: int = mini(fils * 4, n)
+	var morceaux: Array = []
+	morceaux.resize(nb)
+	var verrou: Mutex = Mutex.new()
+	var tache: int = WorkerThreadPool.add_group_task(func(b: int) -> void:
+		var r: PackedByteArray = bande.call(b * n / nb, (b + 1) * n / nb)
+		verrou.lock()
+		morceaux[b] = r
+		verrou.unlock(), nb, fils, true, "porte : images du relief")
+	WorkerThreadPool.wait_for_group_task_completion(tache)
+	var octets: PackedByteArray = PackedByteArray()
+	for m in morceaux:
+		octets.append_array(m)
+	return octets
 
 
 ## Dossier vide pour les fichiers de ce lancement (user://station/<processus>) ; ceux des lancements finis sont
@@ -1252,6 +1351,24 @@ func _dossier_de_pose() -> String:
 	if DirAccess.make_dir_recursive_absolute(dossier) != OK or not _temoigner(dossier):
 		return ""
 	return dossier
+
+
+## Écrit les fichiers [[nom, octets], …] dans le dossier de pose ; false au premier échec. Sur un fil de travail :
+## ne touche qu'au disque et aux données passées.
+static func _deposer(dossier: String, a_poser: Array) -> bool:
+	for e in a_poser:
+		var f: FileAccess = FileAccess.open(dossier.path_join(e[0]), FileAccess.WRITE)
+		if f == null or not f.store_buffer(e[1]):
+			return false
+		f.close()
+	return true
+
+
+static func _attendre_pose(p: Array) -> bool:
+	if int(p[0]) >= 0:
+		WorkerThreadPool.wait_for_task_completion(int(p[0]))
+		p[0] = -1
+	return bool(p[1][0])
 
 
 static func _temoigner(dossier: String) -> bool:
