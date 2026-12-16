@@ -40,3 +40,4 @@ Code under the MIT license. Resort data: © OpenStreetMap contributors (ODbL 1.0
 IGN — RGE ALTI (Licence Ouverte Etalab 2.0). Source Sans 3 typeface (SIL OFL 1.1).
 Marmot whistles (`moteur/sounds/marmotte_sifflement_*.wav`): excerpts of “Alpine marmot call”, TanguyLoïs,
 Wikimedia Commons, CC BY-SA 4.0 (cut, filtered, normalised; same terms).
+Modèle 3D de dameuse : auteur cgjoe (2020), commande privée, utilisé avec autorisation.

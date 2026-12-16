@@ -3,6 +3,7 @@
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
 ##       --modele=rame|edifice|voie|cabine|cabine_pulse|funitel|faune [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--nacelle] [--lieu=NOM (funitel)] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
 ##   --modele=ligne [--famille=F] [--constructeur=C] : une ligne courte (gares, pylônes) de la famille F.
+##   --modele=dameuse : la dameuse de nuit (corps, chenilles, flèche du treuil ; --tour : angle de la flèche).
 ##   --modele=panneau : un poteau de flèches indicatrices de pistes (PanneauxDirections).
 ##       [--fov=DEGRÉS]   (angle de la caméra, 32° par défaut ; vue intérieure d'une rame : --fov=70 --vue=180,4,11
 ##                         --vise=0.3,1.2,-13, la caméra dans la première caisse, regard vers son nez)
@@ -200,6 +201,33 @@ func _initialize() -> void:
 		ll.construire()
 		_lf = ll
 		_attente = 400
+	elif modele == "dameuse":
+		# dameuse de nuit (Dameuses) : corps et flèche du treuil (modèle 3D), chenilles animées ; --tour=DEGRÉS fait
+		# tourner la flèche (0 : au repos, bec vers l'arrière)
+		sol.position.y = 0.0
+		var Dam: GDScript = load("res://scripts/dameuses.gd")
+		var n_d := Node3D.new()
+		racine.add_child(n_d)
+		var tri_d: int = 0
+		for mm_d in [Dam.modele(), Dam._train()]:
+			var mi_d := MeshInstance3D.new()
+			mi_d.mesh = mm_d
+			n_d.add_child(mi_d)
+			for k_d in range((mm_d as ArrayMesh).get_surface_count()):
+				var ar_d: Array = (mm_d as ArrayMesh).surface_get_arrays(k_d)
+				tri_d += (ar_d[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if ar_d[Mesh.ARRAY_INDEX] != null else (ar_d[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		var piv_d := Node3D.new()
+		piv_d.position = Dam.PIVOT_FLECHE
+		piv_d.rotation.y = PI + deg_to_rad(tour)
+		n_d.add_child(piv_d)
+		var mf_d := MeshInstance3D.new()
+		mf_d.mesh = Dam._maillage_fleche
+		piv_d.add_child(mf_d)
+		for k_f in range(Dam._maillage_fleche.get_surface_count()):
+			var ar_f: Array = Dam._maillage_fleche.surface_get_arrays(k_f)
+			tri_d += (ar_f[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if ar_f[Mesh.ARRAY_INDEX] != null else (ar_f[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		print("MODELE dameuse : %d triangles (corps, chenilles, flèche)" % tri_d)
+		_attente = 30
 	elif modele == "panneau":
 		# flèches indicatrices d'un départ de pistes (PanneauxDirections), quatre pistes d'essai : bleue, rouge, noire,
 		# liaison sans couleur
