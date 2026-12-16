@@ -1,0 +1,322 @@
+## Banc de l'accroche des véhicules à leurs câbles pendant un arrêt d'urgence (retour d'essai du 16/12/2026, Panoramic
+## Mont-Blanc sur la page web : après l'arrêt d'urgence, le tracteur traversait les cabines en diagonale, loin des
+## pinces). Par ligne : pleine marche, ARRÊT D'URGENCE en ligne, arrêt, reprise ; à chaque image, véhicule par véhicule
+## en ligne, l'écart entre ce qui tient le véhicule et le câble dessiné :
+##   - marche pulsée : pince − tracteur dessiné (flèche + chute du tracteur entre pinces, comme le nuanceur), galets −
+##     dessus du porteur dessiné (vertical et latéral) ;
+##   - 3S : demi-chariots articulés − leur place nominale sous le véhicule (le long du porteur) ;
+##   - autres boucles : pince − câble dessiné (flèche du câble à l'abscisse du véhicule) ;
+##   - va-et-vient : véhicule − porteur dessiné (variation depuis la marche).
+## Échec au-delà de SEUIL m (après soustraction de l'écart déjà présent en marche pour les va-et-vient).
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_accroche.gd -- --mode=normal --station=X.cimes
+##       --lignes=clé1,clé2 [--sans-noyau] [--capture=dossier]   (capture : vue de côté d'une cabine pendant l'arrêt)
+extends SceneTree
+
+const SEUIL: float = 0.08
+
+var _main: Node = null
+var _f: int = 0
+var _t0: int = 0
+var _ok: bool = true
+var _seules: PackedStringArray = PackedStringArray()
+var _a_faire: Array = []
+var _lg: LigneRemontee = null
+var _lance: bool = false
+var _phase: String = ""
+var _tp: int = 0                     # images dans la phase
+var _pire: Dictionary = {}           # phase -> [écart maxi, détail]
+var _base_vv: Dictionary = {}        # va-et-vient : écart véhicule − porteur en marche, par véhicule
+var _capture: String = ""
+var _diag: int = 0
+var _n_mes: Dictionary = {}          # phase -> nombre de mesures
+var _debut: int = 0
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lignes="):
+			_seules = a.trim_prefix("--lignes=").split(",", false)
+		elif a == "--sans-noyau":
+			LigneRemontee.noyau_desactive = true
+		elif a.begins_with("--capture="):
+			_capture = a.trim_prefix("--capture=")
+	_main = load("res://scenes/main.tscn").instantiate()
+	get_root().add_child(_main)
+	process_frame.connect(_tick)
+
+
+func _suivante() -> void:
+	if _lg != null:
+		_bilan()
+	if _a_faire.is_empty():
+		print("BANC_ACCROCHE " + ("OK" if _ok else "ECHEC"))
+		FinBanc.quitter(self, _main, 0 if _ok else 1)
+		_lance = false
+		_f = -1000000
+		_lg = null
+		return
+	_lg = _a_faire.pop_front()
+	_phase = "attente"
+	_tp = 0
+	_pire = {}
+	_n_mes = {}
+	_base_vv = {}
+	_debut = Time.get_ticks_msec()
+	_main.aller_a_remontee(_lg)
+
+
+func _tick() -> void:
+	_f += 1
+	var relief = _main.get("relief")
+	if _f < 0 or relief == null or not relief.pret or _f < 30:
+		return
+	if _t0 == 0:
+		_t0 = _f
+		if not _main.mode_skieur:
+			_main.basculer_skieur()
+		return
+	if _f < _t0 + 60 or not _main.mode_skieur or _main.remontees == null or not _main.remontees.pret:
+		return
+	if not _lance:
+		_lance = true
+		for e in _main.remontees.lignes:
+			if String(e[0].name) in _seules:
+				_a_faire.append(e[0])
+		if _a_faire.size() != _seules.size():
+			print("[ECHEC] lignes trouvées : %d sur %d" % [_a_faire.size(), _seules.size()])
+			_ok = false
+		_suivante()
+		return
+	if _lg == null:
+		return
+	if not _lg.pret:
+		if Time.get_ticks_msec() - _debut > 300000:
+			print("[ECHEC] %s : pas prête après 300 s" % _lg.name)
+			_ok = false
+			_lg = null
+			_suivante()
+		return
+	_tp += 1
+	var v: float = _lg.vitesse_reelle
+	match _phase:
+		"attente":
+			if _tp == 1:
+				print("%s : %d véhicules, %s, noyau %s" % [_lg.name, _lg._vehicules.size(), _genre(), str(_lg._noyau != null and _lg._noyau_valide())])
+				if _lg.pulsee():
+					var m: ShaderMaterial = _lg._mat_cable
+					print("  tracteur : réglage k = %s, nuanceur k = %s, pinces %s / %s, appuis %s" % [str(_lg.reglage("k_tracteur", 0.0)),
+						str(m.get_shader_parameter("k_tracteur") if m != null else "?"), str(m.get_shader_parameter("n_pinces_m") if m != null else "?"),
+						str(m.get_shader_parameter("n_pinces_d") if m != null else "?"), str(m.get_shader_parameter("n_appuis") if m != null else "?")])
+				if _lg.etat != "marche":
+					_lg.etat = "marche"
+			# pleine marche, véhicules lancés en ligne (pulsé : 15 s après un départ de gare)
+			var lance: bool = v >= 0.9 * _lg.vitesse
+			if _lg.pulsee():
+				lance = lance and _lg._pulse_t_trajet > 15.0
+			if lance:
+				_changer("marche")
+			elif _tp > 60 * 400:
+				print("[ECHEC] %s : jamais lancée à pleine vitesse" % _lg.name)
+				_ok = false
+				_suivante()
+				return
+		"marche":
+			_mesurer()
+			if _tp >= 120:
+				print("  t=%.1f s : ARRÊT D'URGENCE à %.2f m/s" % [_f / 60.0, v])
+				_lg.arret_urgence()
+				_changer("urgence")
+		"urgence":
+			_mesurer()
+			if _tp == 60 * 3:
+				var nv: int = 0
+				var nl: int = 0
+				for e in _lg._vehicules:
+					nv += 1 if (e[0] as Node3D).visible else 0
+					nl += 1 if String(_lg.zone(float(e[1]))[0]) == "ligne" else 0
+				print("  pendant l'arrêt : %d véhicules visibles, %d en ligne" % [nv, nl])
+			if _tp == 60 * 6 and _capture != "":
+				_capturer("urgence")
+			if _tp >= 60 * 12:
+				print("  à l'arrêt : v = %.2f m/s, écart élastique maxi vu %.3f m" % [v, _lg.ecart_elastique_max()])
+				if not _lg.rearmer():
+					print("[ECHEC] %s : réarmement refusé (état %s, v = %.2f m/s)" % [_lg.name, _lg.etat, v])
+					_ok = false
+				_lg.demarrer()
+				_changer("reprise")
+		"reprise":
+			_mesurer()
+			if _tp == 60 * 20 and _capture != "":
+				_capturer("reprise")
+			if _tp >= 60 * 25:
+				print("  reprise : v = %.2f m/s, état %s" % [v, _lg.etat])
+				if v < 0.5:
+					print("[ECHEC] %s : ne repart pas après l'arrêt d'urgence" % _lg.name)
+					_ok = false
+				_suivante()
+
+
+func _changer(p: String) -> void:
+	_phase = p
+	_tp = 0
+
+
+func _genre() -> String:
+	if _lg.pulsee():
+		return "pulsée"
+	if _lg.tricable():
+		return "3S"
+	if _lg.vaetvient():
+		return "va-et-vient"
+	return "boucle"
+
+
+func _noter(ecart: float, detail: String) -> void:
+	_n_mes[_phase] = int(_n_mes.get(_phase, 0)) + 1
+	var p: Array = _pire.get(_phase, [-1.0, ""])
+	if ecart > float(p[0]):
+		_pire[_phase] = [ecart, detail]
+
+
+func _bilan() -> void:
+	for ph in ["marche", "urgence", "reprise"]:
+		var p: Array = _pire.get(ph, [INF, "(aucune mesure)"])
+		var bon: bool = float(p[0]) <= SEUIL
+		print("  %s %-8s : %d mesures, écart maxi %.3f m  %s" % ["[OK]   " if bon else "[ECHEC]", ph, int(_n_mes.get(ph, 0)), float(p[0]), String(p[1])])
+		_ok = _ok and bon
+
+
+## Chute du tracteur du pulsé entre deux pinces : même calcul que cable_shader.chute_tracteur, d'après les uniformes
+## posés sur le matériau du câble.
+func _chute(d: float, montee: bool) -> float:
+	var m: ShaderMaterial = _lg._mat_cable
+	if m == null:
+		return 0.0
+	var k: float = float(m.get_shader_parameter("k_tracteur") if m.get_shader_parameter("k_tracteur") != null else 0.0)
+	var na: int = int(m.get_shader_parameter("n_appuis") if m.get_shader_parameter("n_appuis") != null else 0)
+	if k <= 0.0 or na < 2:
+		return 0.0
+	var ap: PackedVector4Array = m.get_shader_parameter("appuis")
+	var appuis: Array = []
+	for j in range(na):
+		var c: Vector4 = ap[j / 4]
+		appuis.append([c.x, c.y, c.z, c.w][j % 4])
+	var x1: float = appuis[0]
+	var x2: float = appuis[na - 1]
+	if d <= x1 or d >= x2:
+		return 0.0
+	for i in range(na - 1):
+		if d >= float(appuis[i]) and d <= float(appuis[i + 1]):
+			x1 = appuis[i]
+			x2 = appuis[i + 1]
+			break
+	var n: int = int(m.get_shader_parameter("n_pinces_m" if montee else "n_pinces_d"))
+	var pk: PackedVector4Array = m.get_shader_parameter("pinces_m" if montee else "pinces_d")
+	for j in range(n):
+		var c2: Vector4 = pk[j / 4]
+		var p: float = [c2.x, c2.y, c2.z, c2.w][j % 4]
+		if p <= d:
+			x1 = maxf(x1, p)
+		else:
+			x2 = minf(x2, p)
+	return k * (d - x1) * (x2 - d) * 0.5
+
+
+func _mesurer() -> void:
+	var L: float = _lg.longueur_h()
+	var inv: Transform3D = _lg.global_transform.affine_inverse()
+	var sm: float = signf(_lg._x_brin(true))
+	for i in range(_lg._vehicules.size()):
+		var v: VehiculeRemontee = _lg._vehicules[i][0]
+		# (véhicules lointains : nœud caché mais posé, le MultiMesh les dessine à la même place — mesurés aussi)
+		if v == null:
+			continue
+		var d: float = -v.position.z
+		if d < 3.0 or d > L - 3.0:
+			continue
+		if not _lg.vaetvient() and String(_lg.zone(float(_lg._vehicules[i][1]))[0]) != "ligne":
+			continue
+		var montee: bool = _lg._cote(v.position) == sm
+		if _lg.pulsee():
+			var ch: Node3D = v.get_node_or_null("Pince/ChariotPulse")
+			if ch == null:
+				continue
+			var pp: Vector3 = inv * ch.global_position
+			var dp: float = -pp.z
+			var y_tr: float = _lg.y_cable(dp, montee) - _lg._fleche(dp, montee) - _chute(dp, montee)
+			var e_tr: float = absf(pp.y - y_tr)
+			_noter(e_tr, "véhicule %d (d = %.0f m) : pince − tracteur %+.3f m" % [i, dp, pp.y - y_tr])
+			if e_tr > 1.0 and _diag < 3:
+				_diag += 1
+				var m: ShaderMaterial = _lg._mat_cable
+				var ls: Array = []
+				for nom in ["pinces_m", "pinces_d"]:
+					var pk: PackedVector4Array = m.get_shader_parameter(nom)
+					var l: Array = []
+					for c in pk:
+						l.append_array([snappedf(c.x, 1), snappedf(c.y, 1), snappedf(c.z, 1), snappedf(c.w, 1)])
+					ls.append(l)
+				print("  DIAG %s : véhicule %d s %.1f d %.1f, brin %s, x %.2f (x_brin %.2f / %.2f), zone %s, chute %.2f, flèche %.2f ; pinces m %s ; d %s" % [
+					_phase, i, float(_lg._vehicules[i][1]), dp, "montée" if montee else "descente", pp.x, _lg._x_brin(true), _lg._x_brin(false),
+					str(_lg.zone(float(_lg._vehicules[i][1]))), _chute(dp, montee), _lg._fleche(dp, montee), str(ls[0]), str(ls[1])])
+			var yg: float = LigneRemontee.DY_PORTEUR_PULSE + LigneRemontee.R_PORTEUR_PULSE + 0.15
+			for zg in [-0.21, 0.21]:
+				var g: Vector3 = inv * (ch.global_transform * Vector3(0.0, yg - 0.15, zg))
+				var dg: float = -g.z
+				var y_top: float = _lg.y_cable(dg, montee) + LigneRemontee.DY_PORTEUR_PULSE - _lg._fleche(dg, montee) + LigneRemontee.R_PORTEUR_PULSE
+				var x_p: float = _lg._x_brin(montee) + _lg.decalage_axe(dg)
+				var e_g: float = Vector2(g.y - y_top, g.x - x_p).length()
+				_noter(e_g, "véhicule %d (d = %.0f m) : galet − porteur %+.3f m vertical, %+.3f m latéral" % [i, dg, g.y - y_top, g.x - x_p])
+		elif _lg.tricable():
+			# (les demi-chariots sont posés sur le porteur dessiné ; leur milieu doit rester au droit de la pince du
+			# véhicule, quel que soit le balancement)
+			var dch: Array = v._demi_chariots
+			if dch.size() != 2 or not v._chariot_articule or v._pince == null:
+				continue
+			var tc: Transform3D = v.transform * v._pince.transform
+			var dm: float = 0.0
+			for k in range(2):
+				dm += -(tc * (dch[k] as Node3D).position).z * 0.5
+			var dpi: float = -tc.origin.z
+			_noter(absf(dm - dpi), "véhicule %d (d = %.0f m) : milieu du chariot − pince %+.3f m le long de la ligne" % [i, d, dm - dpi])
+		elif _lg.vaetvient():
+			var e_v: float = v.position.y - _lg.y_porteur_dessine(d, montee)
+			if _phase == "marche" and not _base_vv.has(i):
+				_base_vv[i] = e_v
+			if _base_vv.has(i):
+				_noter(absf(e_v - float(_base_vv[i])), "véhicule %d (d = %.0f m) : véhicule − porteur %+.3f m (marche %+.3f)" % [i, d, e_v, float(_base_vv[i])])
+		else:
+			var y_c: float = _lg.y_cable(d, montee) - _lg._fleche(d, montee)
+			_noter(absf(v.position.y - y_c), "véhicule %d (d = %.0f m) : pince − câble %+.3f m" % [i, d, v.position.y - y_c])
+
+
+## Vue de côté, à 9 m, de la cabine en ligne la plus proche du milieu de la ligne, pendant la phase en cours.
+func _capturer(nom: String) -> void:
+	var L: float = _lg.longueur_h()
+	var best: int = -1
+	var bd: float = INF
+	for i in range(_lg._vehicules.size()):
+		var v: Node3D = _lg._vehicules[i][0]
+		var e: float = absf(-v.position.z - L * 0.35)
+		if v.visible and e < bd:
+			bd = e
+			best = i
+	if best < 0:
+		return
+	var vn: Node3D = _lg._vehicules[best][0]
+	var cam: Camera3D = Camera3D.new()
+	get_root().add_child(cam)
+	var c: Vector3 = vn.global_position + Vector3(0, -1.2, 0)
+	cam.global_position = c + vn.global_transform.basis.x.normalized() * 9.0 + Vector3(0, 1.0, 0)
+	cam.look_at(c, Vector3.UP)
+	cam.fov = 50.0
+	cam.make_current()
+	await process_frame
+	await process_frame
+	await process_frame
+	DirAccess.make_dir_recursive_absolute(_capture)
+	var img: Image = get_root().get_texture().get_image()
+	if img != null:
+		img.save_png("%s/%s_%s.png" % [_capture, _lg.name, nom])
+		print("  capture %s/%s_%s.png (véhicule %d)" % [_capture, _lg.name, nom, best])
+	cam.queue_free()

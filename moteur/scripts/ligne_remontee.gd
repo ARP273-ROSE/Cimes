@@ -5740,6 +5740,11 @@ func _process_corps(delta: float) -> void:
 	else:
 		_etape_gdscript(delta)
 	_dt = 0.0
+	if pulsee() and not _vehicules.is_empty():
+		# (pinces du tracteur reposées dans TOUS les états, après la pose des véhicules : à l'arrêt d'urgence, les
+		# trains glissent encore de plusieurs mètres ; elles n'étaient reposées qu'en marche et le tracteur pendait des
+		# anciennes places, en travers des cabines — retour d'essai du 16/12/2026, page web)
+		_pinces_tracteur()
 	# (pylônes allégés : les deux chemins — avec le noyau, PC allégé, ils ne basculaient jamais)
 	_pyl_maj(delta)
 	_galets()
@@ -7060,7 +7065,7 @@ func _charges_ponctuelles() -> void:
 	var listes: Array = [[], []]
 	var en_ligne: Array = []          # [d, brin, poids / H]
 	for i0 in range(_vehicules.size()):
-		var s: float = _vehicules[i0][1]
+		var s: float = s_pose(i0)
 		if zone(s)[0] != "ligne":
 			continue
 		var p: Vector3 = _point_cable(s)[0]
@@ -7413,6 +7418,22 @@ func ecart_elastique(s: float) -> float:
 	return _el[0] * sin(PI * fposmod(s - _el_s0, longueur_boucle) / longueur_boucle)
 
 
+## Abscisse où le véhicule i est POSÉ : la sienne sur la boucle, plus l'écart élastique du câble s'il y est pincé (pince
+## fixe partout, débrayable en ligne, pas au rail du magasin). Tout ce qui se dessine à la place du véhicule (pinces du
+## tracteur du pulsé, charges du câble, chariot du 3S) la lit, comme _placer et le noyau C++ (set_elastique) : sinon,
+## l'écart montant à l'arrêt d'urgence, le véhicule se décollait de son câble. Noyau sans set_elastique (module
+## antérieur) : il pose sans l'écart, on fait de même.
+func s_pose(i: int) -> float:
+	var s: float = _vehicules[i][1]
+	if _el_w <= 0.0 or _el[0] == 0.0:
+		return s
+	if _noyau != null and _noyau_valide() and not _noyau.has_method("set_elastique"):
+		return s
+	if (_au_magasin.is_empty() or _au_magasin[i] < 0.0) and (fixe() or zone(s)[0] == "ligne"):
+		return fposmod(s + ecart_elastique(s), longueur_boucle)
+	return s
+
+
 ## Plus grand écart élastique vu (m) : lu par les bancs.
 func ecart_elastique_max() -> float:
 	return absf(_el[0])
@@ -7558,14 +7579,15 @@ func _pinces_tracteur() -> void:
 	var k: float = float(reglage("k_tracteur", 0.0))
 	if _mat_cable == null or k <= 0.0:
 		return
-	var s0: float = float(_vehicules[0][1]) if not _vehicules.is_empty() else 0.0
+	# (pinces à leur place POSÉE, écart élastique compris : s_pose)
+	var s0: float = s_pose(0) if not _vehicules.is_empty() else 0.0
 	if s0 == _pinces_prec:
 		return
 	_pinces_prec = s0
 	var listes: Array = [PackedFloat32Array(), PackedFloat32Array()]
 	var sm: float = signf(_x_brin(true))
-	for e in _vehicules:
-		var sv: float = float(e[1])
+	for iv in range(_vehicules.size()):
+		var sv: float = s_pose(iv)
 		if String(zone(sv)[0]) != "ligne":
 			continue
 		var p: Vector3 = point(sv)[0]
@@ -7604,7 +7626,6 @@ func pulse_prochain_arret() -> float:
 ## Vitesse du câble en marche pulsée : la plus basse des limites (pleine vitesse, freinage jusqu'au prochain arrêt,
 ## ralenti avant et sur chaque pylône), à l'arrêt en gare pendant `arret` s.
 func _marche_pulsee(delta: float, cible: float) -> void:
-	_pinces_tracteur()
 	if vitesse_reelle < 0.0:
 		vitesse_reelle = 0.0
 	if _pulse_attente > 0.0:
@@ -8151,7 +8172,7 @@ func _roues_proches(delta: float) -> void:
 ## au-dessus du porteur au fil du passage du creux d'un sommet à l'autre.
 func _articuler_chariot_3s(i: int) -> void:
 	var v: VehiculeRemontee = _vehicules[i][0]
-	var s: float = _vehicules[i][1]
+	var s: float = s_pose(i)
 	if not v.visible or v._pince == null:
 		v.articuler_chariot([])
 		return
@@ -8235,11 +8256,8 @@ func ecart_guides_tkd(d: float, montee: bool) -> float:
 
 func _placer(i: int) -> void:
 	var v: VehiculeRemontee = _vehicules[i][0]
-	var s: float = _vehicules[i][1]
-	# câble élastique : le véhicule pincé sur le câble suit son écart (pas au rail du magasin des téléskis, ni débrayé
-	# en gare)
-	if _el_w > 0.0 and (_au_magasin.is_empty() or _au_magasin[i] < 0.0) and (fixe() or zone(s)[0] == "ligne"):
-		s = fposmod(s + ecart_elastique(s), longueur_boucle)
+	# câble élastique : le véhicule pincé sur le câble suit son écart (s_pose)
+	var s: float = s_pose(i)
 	var pt: Array = point(s)
 	var z: Array = zone(s)
 	if jumele():
