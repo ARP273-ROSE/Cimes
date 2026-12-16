@@ -94,6 +94,7 @@ static var _corps_seul: ArrayMesh = null
 static var _m_lame: ArrayMesh = null
 static var _m_fraise: ArrayMesh = null
 static var _mat_noir: StandardMaterial3D = null
+static var _mat_dos_phare: StandardMaterial3D = null
 const OEIL_DESSINE := Vector3(0.0, 2.45, -0.80)   # poste de la dameuse dessinée (sans le modèle 3D)
 
 
@@ -190,6 +191,9 @@ static func _decouper() -> void:
 	_mat_noir = StandardMaterial3D.new()
 	_mat_noir.albedo_color = Color(0.12, 0.10, 0.08)
 	_mat_noir.roughness = 0.4
+	_mat_dos_phare = StandardMaterial3D.new()
+	_mat_dos_phare.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_dos_phare.albedo_color = Color(0.025, 0.025, 0.03)
 	# vitres vues du poste : teintées, transparentes
 	_mat_vitre_int = StandardMaterial3D.new()
 	_mat_vitre_int.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -496,6 +500,15 @@ func _appliquer_feux() -> void:
 	if e.is_empty() or not is_instance_valid(e["noeud"]):
 		return
 	_feux(e, gyro, phares)
+	# vus du poste, les deux phares du capot (x ±1,0, y 2,0, z −2,8 du modèle) montraient leur verre blanc, sans
+	# ombrage, comme deux carrés blancs en bas du pare-brise : de dedans, on n'en voit que le dos, sombre — et sans
+	# ombrage lui aussi (un dos ombré, collé contre le projecteur du phare, en recevait toute la lumière : blanc encore)
+	var sk: SkieurJoueur = _skieur()
+	if a_bord and sk != null and sk.premiere_personne:
+		var mi: MeshInstance3D = e["corps"]
+		for k in range(mi.mesh.get_surface_count()):
+			if _genre(mi.mesh.surface_get_material(k)) == "phare":
+				mi.set_surface_override_material(k, _mat_dos_phare)
 
 
 static func _feux(en: Dictionary, gyro: bool, phares: bool) -> void:
