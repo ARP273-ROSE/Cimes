@@ -34,6 +34,12 @@
 - [ ] H6. Planpraz : cabines refaites jugées laides → remettre les anciennes (vrai modèle plus tard, cotes publiques).
 - [ ] H7. Ligne de service de l'Aiguille du Midi : portiques bas (deux poteaux, traverse, balanciers), pas de pylônes en treillis (photo de l'utilisateur, privée).
 
+**CHANTIERS EN COURS (16/12/2026, après-midi) :**
+- Multijoueur en ligne : relais dédié à Cimes derrière cimes.giff.re/reseau ; REJOINDRE (P), e509abd. Version PC : serveurs.cfg à ajouter au paquet de publication.
+- File GPU sur le PC de l'utilisateur (build/pc_travaux), optimisation et multi-cœur faites sur le PC, rendues en patchs (build/pc_travaux/patchs).
+- Agents : modèles 3D (œuf, Omega V, goutte, 3S, pack), chevauchements de gares (outil automatique), affichage des gares de train, caméra à bord des trains, Dents du Midi (Portes du Soleil élargi à l'est, pack HD).
+- Session du funiculaire : calcul élastique des câbles pour tous les appareils (patch attendu ; ne pas toucher à _rebond/_avancer ni aux positions dans ligne_remontee).
+
 **MODÈLES 3D DÉPOSÉS (16/12/2026 ; sources hors git ; .glb des modèles achetés dans le dépôt privé « Cimes-modeles », récupéré par la fabrication dans `moteur/modeles_prives/`) :**
 - [x] Dameuse (5501f08). [ ] Dameuse pilotable (entrer dans la cabine, conduire, lame et fraise) : À FAIRE après l'agent trains.
 - [ ] Cabine Diamond (Planpraz) · siège 4 places · pylônes de 3S (pylônes seulement) · cabine de 3S · cabine Omega · pack pylônes/sièges · skis, bâtons, chaussures : agent en cours, dans cet ordre.
