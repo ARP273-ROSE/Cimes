@@ -21,7 +21,8 @@ const PENTE_LIBRE: float = 33.0            # ° ESTIMÉ, sans treuil
 const PENTE_TREUIL: float = 45.0           # ° ESTIMÉ, treuillée
 const RAMPE: float = 4.0                   # ° : les chenilles perdent l'adhérence sur les derniers degrés
 const DIST_MONTER: float = 3.5             # m de la caisse
-const OEIL := Vector3(0.0, 2.38, -1.50)    # poste de conduite (repère de la dameuse) ESTIMÉ
+const OEIL := Vector3(0.0, 2.47, -1.70)    # poste de conduite (repère de la dameuse) ESTIMÉ
+const LUMIERE_CABINE := Vector3(0.0, 2.85, -1.55)
 const DESCENTE := Vector3(-3.3, 0.0, -1.2) # on descend côté gauche
 const CONTACTS: Array = [-1.9, 0.0, 1.9]   # z des points de contact (chenilles à x = ±CH_X)
 const Z_LAME: float = -2.95
@@ -30,6 +31,15 @@ const PIVOT_LAME := Vector3(0.0, 0.85, -2.7)
 const PIVOT_FRAISE := Vector3(0.0, 0.95, 2.6)
 const TRACE_MAX: int = 700
 const TRACE_PAS: float = 1.5
+## Dameuses garées le jour (ESTIMÉ) : en bas des pistes, une aire par zone (au moins ZONE m entre deux), deux engins
+## côte à côte, à l'écart de la piste ; dessinées à moins de Dameuses.RETRAIT de la caméra.
+const ZONE: float = 2500.0
+const ZONES_MAX: int = 12
+const ECART_PISTE: float = 16.0
+const ENTRE_GAREES: float = 7.5
+## Boîte de heurt du décor (bâtiments, gares, pylônes : CollisionsJeu.COUCHE_DECOR), de 0,8 à 3,0 m au-dessus des
+## chenilles (le relief et les bosses n'arrêtent pas).
+const BOITE := Vector3(5.0, 2.2, 8.4)
 
 var main: Node = null
 var a_bord: bool = false
@@ -68,6 +78,17 @@ var _quads: Array = []
 var _bord_prec: Array = []
 var _d_trace: float = 0.0
 var _mat_trace: ShaderMaterial = null
+var bloque: bool = false                   # heurté un obstacle du décor à la dernière image
+var _places: Array = []                    # [Vector2, cap] des dameuses garées
+var _places_faites: bool = false
+var _t_garees: float = 0.0
+var _distantes: Dictionary = {}            # id du joueur → engin dessiné (dameuse pilotée par un autre)
+var _forme: BoxShape3D = null
+var _lum: OmniLight3D = null
+var _lev: Array = [0.0, 0.0]               # curseurs tactiles des deux leviers (−1..1)
+var _doigts_lev: Array = [-1, -1]
+var _curseurs: Array = []
+var _b_leviers: Button = null
 
 static var _corps_seul: ArrayMesh = null
 static var _m_lame: ArrayMesh = null
@@ -277,6 +298,13 @@ func _equiper(en: Dictionary) -> void:
 		_equiper_train(tr)
 		en["train"] = tr
 	en["pilote"] = true
+	_poser_outils(en, float(en.get("lame_h", 1.0)), float(en.get("fraise_h", 1.0)))
+
+
+static func _poser_outils(en: Dictionary, lh: float, fh: float) -> void:
+	(en["lame"] as Node3D).transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-8.0) * lh),
+		PIVOT_LAME + Vector3(0.0, 0.45 * lh, 0.0))
+	(en["fraise"] as Node3D).transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-13.0) * fh), PIVOT_FRAISE)
 
 
 # --- monter, descendre --------------------------------------------------------------------------------------------
@@ -289,9 +317,9 @@ func dameuse_proche() -> Dictionary:
 		return {}
 	var best: Dictionary = {}
 	var dmin: float = DIST_MONTER
-	for en in dm.engins:
+	for en in dm.engins + dm.garees:
 		var racine: Node3D = en["noeud"]
-		if not is_instance_valid(racine):
+		if not is_instance_valid(racine) or bool(en.get("prise", false)):
 			continue
 		var l: Vector3 = racine.global_transform.affine_inverse() * sk.global_position
 		var dx: float = maxf(absf(l.x) - Dameuses.DEMI_LARG, 0.0)
@@ -313,10 +341,24 @@ func monter(en: Dictionary = {}) -> bool:
 	var sk: SkieurJoueur = _skieur()
 	if en.is_empty() or sk == null:
 		return false
+	var autre: String = pilote_distant_pres((en["noeud"] as Node3D).global_position)
+	if autre != "":
+		_msg("Déjà pilotée par " + autre, 3.0)
+		return false
 	if sk.chausse and main.has_method("basculer_ski"):
 		main.basculer_ski()                    # déchausser (les skis vont dans la cabine)
+	if not e.is_empty():
+		e["lame_h"] = _lame_h
+		e["fraise_h"] = _fraise_h
 	e = en
 	_equiper(e)
+	_lame_h = float(e.get("lame_h", 1.0))
+	_fraise_h = float(e.get("fraise_h", 1.0))
+	gyro = true
+	phares = true
+	var son: AudioStreamPlayer3D = e["son"]
+	if not son.playing:
+		son.play()
 	a_bord = true
 	e["a_bord"] = true
 	var racine: Node3D = e["noeud"]
@@ -350,6 +392,8 @@ func descendre() -> void:
 	a_bord = false
 	if not e.is_empty():
 		e["a_bord"] = false
+	if _lum != null:
+		_lum.visible = false
 	vg = 0.0
 	vd = 0.0
 	vitesse = 0.0
@@ -451,8 +495,13 @@ func _msg(t: String, d: float) -> void:
 func _appliquer_feux() -> void:
 	if e.is_empty() or not is_instance_valid(e["noeud"]):
 		return
-	e["phares_off"] = not phares
-	var mi: MeshInstance3D = e["corps"]
+	_feux(e, gyro, phares)
+
+
+static func _feux(en: Dictionary, gyro: bool, phares: bool) -> void:
+	en["phares_off"] = not phares
+	en["gyro"] = gyro
+	var mi: MeshInstance3D = en["corps"]
 	var m: Mesh = mi.mesh
 	for k in range(m.get_surface_count()):
 		var g: String = _genre(m.surface_get_material(k))
@@ -567,6 +616,8 @@ func ancrage_proche() -> Vector3:
 
 func _process(delta: float) -> void:
 	_maj_boutons(delta)
+	_maj_garees(delta)
+	_maj_distantes(delta)
 	if e.is_empty() or not is_instance_valid(e.get("noeud")):
 		if a_bord:
 			a_bord = false
@@ -580,9 +631,10 @@ func _process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	_lame_h = move_toward(_lame_h, 1.0 if lame_levee else 0.0, dt / 1.5)
 	_fraise_h = move_toward(_fraise_h, 1.0 if fraise_levee else 0.0, dt / 1.8)
-	(e["lame"] as Node3D).transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-8.0) * _lame_h),
-		PIVOT_LAME + Vector3(0.0, 0.45 * _lame_h, 0.0))
-	(e["fraise"] as Node3D).transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-13.0) * _fraise_h), PIVOT_FRAISE)
+	_poser_outils(e, _lame_h, _fraise_h)
+	e["lame_h"] = _lame_h
+	e["fraise_h"] = _fraise_h
+	_lumiere_cabine()
 	if a_bord:
 		if not bool(main.get("mode_skieur")):
 			descendre()
@@ -613,7 +665,7 @@ func _commandes() -> Vector2:
 	if leviers:
 		var g: float = float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 		var d: float = float(Input.is_physical_key_pressed(KEY_UP)) - float(Input.is_physical_key_pressed(KEY_DOWN))
-		return Vector2(g, d)
+		return Vector2(clampf(g + float(_lev[0]), -1.0, 1.0), clampf(d + float(_lev[1]), -1.0, 1.0))
 	var c: Vector2 = sk._clavier() if sk != null else Vector2.ZERO
 	if c.length() == 0.0 and sk != null:
 		c = sk.entree
@@ -662,18 +714,40 @@ func _avancer(dt: float) -> void:
 		if d2 > Dameuses.CABLE_MAX and d2 > Vector2(_pos.x - anc.x, _pos.z - anc.z).length():
 			p2 = _pos                       # câble au bout
 			v = 0.0
+	var yaw2: float = wrapf(_yaw + w * dt, -PI, PI)
+	bloque = false
+	if (p2 != _pos or yaw2 != _yaw) and _heurte(p2, yaw2) and not _heurte(_pos, _yaw):
+		# obstacle du décor : arrêt net, on ne traverse pas (on peut reculer ou braquer pour s'en dégager)
+		p2 = _pos
+		yaw2 = _yaw
+		v = 0.0
+		vg = 0.0
+		vd = 0.0
+		bloque = true
 	vitesse = v
 	_pos = p2
-	_yaw = wrapf(_yaw + w * dt, -PI, PI)
+	_yaw = yaw2
 	_poser(dt)
+	if bloque and a_bord:
+		_msg("Obstacle !", 1.0)
 	(e["son"] as AudioStreamPlayer3D).pitch_scale = clampf(0.85 + 0.45 * absf(vitesse) / V_MAX + (0.15 if patine else 0.0), 0.8, 1.4)
 
 
 ## Pose sur le relief : plan des 6 points de contact (moindres carrés), relevé du plus grand enfoncement.
-func _poser(dt: float) -> void:
+func _poser(_dt: float) -> void:
+	var r: Array = _pose(e, _pos, _yaw)
+	_pos.y = float(r[0])
+	pente_long = float(r[1])
+	devers = float(r[2])
+	penetration_max = float(r[3])
+	ecart_min = float(r[4])
+
+
+## Pose un engin (x, z, cap) : [y, pente en long °, dévers °, enfoncement max, écart min au sol].
+func _pose(en: Dictionary, pos: Vector3, yaw: float) -> Array:
 	var dm: Dameuses = _dm()
-	var droite_h: Vector3 = Vector3(cos(_yaw), 0.0, -sin(_yaw))
-	var arriere_h: Vector3 = Vector3(sin(_yaw), 0.0, cos(_yaw))
+	var droite_h: Vector3 = Vector3(cos(yaw), 0.0, -sin(yaw))
+	var arriere_h: Vector3 = Vector3(sin(yaw), 0.0, cos(yaw))
 	var hs: Array = []
 	var sh: float = 0.0
 	var sxh: float = 0.0
@@ -682,7 +756,7 @@ func _poser(dt: float) -> void:
 	var szz: float = 0.0
 	for x in [-Dameuses.CH_X, Dameuses.CH_X]:
 		for z in CONTACTS:
-			var q: Vector3 = _pos + droite_h * float(x) + arriere_h * float(z)
+			var q: Vector3 = pos + droite_h * float(x) + arriere_h * float(z)
 			var h: float = dm._h(Vector2(q.x, q.z))
 			hs.append([float(x), float(z), h])
 			sh += h
@@ -701,11 +775,9 @@ func _poser(dt: float) -> void:
 	var az: Vector3 = (arriere_h + Vector3.UP * c).normalized()
 	var ay: Vector3 = az.cross(ax).normalized()
 	az = ax.cross(ay).normalized()
-	_pos.y = a
-	pente_long = rad_to_deg(atan(-c))
-	devers = rad_to_deg(atan(b))
-	var racine: Node3D = e["noeud"]
-	racine.global_transform = Transform3D(Basis(ax, ay, az), _pos)
+	pos.y = a
+	var racine: Node3D = en["noeud"]
+	racine.global_transform = Transform3D(Basis(ax, ay, az), pos)
 	# (banc) tenue au sol, mesurée sur la pose réelle
 	var pen: float = -INF
 	var ecart: float = INF
@@ -714,8 +786,7 @@ func _poser(dt: float) -> void:
 		var hg: float = dm._h(Vector2(pw.x, pw.z))
 		pen = maxf(pen, hg - pw.y)
 		ecart = minf(ecart, pw.y - hg)
-	penetration_max = pen
-	ecart_min = ecart
+	return [a, rad_to_deg(atan(-c)), rad_to_deg(atan(b)), pen, ecart]
 
 
 func _maj_treuil(dt: float) -> void:
@@ -879,6 +950,15 @@ func _maj_boutons(delta: float) -> void:
 			b.pressed.connect(func() -> void: commande(nom))
 			cs._col.add_child(b)
 			_b_outils.append(b)
+		_b_leviers = cs._bouton("2 LEVIERS", "Conduite à deux leviers : un curseur par chenille (touche B)", "B")
+		_b_leviers.toggle_mode = true
+		_b_leviers.visible = false
+		_b_leviers.toggled.connect(func(on: bool) -> void:
+			if on != leviers:
+				commande("leviers"))
+		cs._col.add_child(_b_leviers)
+		_b_outils.append(_b_leviers)
+		_creer_curseurs(cs)
 	var proche: bool = a_bord or peut_monter()
 	if _b_monter.visible != proche:
 		_b_monter.visible = proche
@@ -886,9 +966,316 @@ func _maj_boutons(delta: float) -> void:
 	for b2 in _b_outils:
 		if (b2 as Button).visible != a_bord:
 			(b2 as Button).visible = a_bord
+	if _b_leviers.button_pressed != leviers:
+		_b_leviers.set_pressed_no_signal(leviers)
+	var cur: bool = a_bord and leviers and DisplayServer.is_touchscreen_available()
+	for c in _curseurs:
+		if (c as Control).visible != cur:
+			(c as Control).visible = cur
+	if not (a_bord and leviers):
+		_lev = [0.0, 0.0]
 	if a_bord:
 		for b3 in [cs._b_ski, cs._b_courir]:
 			if b3 != null and (b3 as Button).visible:
 				(b3 as Button).visible = false
 				if not b3 in _caches:
 					_caches.append(b3)
+
+
+# --- heurts avec le décor -----------------------------------------------------------------------------------------
+
+func _heurte(pos: Vector3, yaw: float) -> bool:
+	var racine: Node3D = e["noeud"]
+	if not racine.is_inside_tree():
+		return false
+	if _forme == null:
+		_forme = BoxShape3D.new()
+		_forme.size = BOITE
+	var b0: Basis = racine.global_basis.orthonormalized()
+	var b: Basis = Basis(Vector3.UP, yaw - _yaw) * b0
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _forme
+	q.transform = Transform3D(b, pos + b.y * (0.8 + BOITE.y * 0.5))
+	q.collision_mask = CollisionsJeu.COUCHE_DECOR
+	return not racine.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+# --- éclairage de la cabine ---------------------------------------------------------------------------------------
+
+## Plafonnier doux, la nuit, au poste (PC seulement : la PWA n'a pas de vraies lumières, voir Frontale).
+func _lumiere_cabine() -> void:
+	var dm: Dameuses = _dm()
+	var voulu: bool = a_bord and dm != null and dm.niveau_feux > 0.1 and Frontale.lumiere_reelle()
+	if not voulu:
+		if _lum != null:
+			_lum.visible = false
+		return
+	if _lum == null:
+		_lum = OmniLight3D.new()
+		_lum.name = "PlafonnierCabine"
+		_lum.light_color = Color(1.0, 0.84, 0.62)
+		_lum.omni_range = 2.4
+		_lum.omni_attenuation = 1.4
+		_lum.shadow_enabled = false
+		_lum.light_specular = 0.1
+	var racine: Node3D = e["noeud"]
+	if _lum.get_parent() != racine:
+		if _lum.get_parent() != null:
+			_lum.get_parent().remove_child(_lum)
+		racine.add_child(_lum)
+		_lum.position = LUMIERE_CABINE
+	_lum.light_energy = 0.35 * clampf(dm.niveau_feux, 0.0, 1.0)
+	_lum.visible = true
+
+
+# --- dameuses garées (le jour) ------------------------------------------------------------------------------------
+
+func _calculer_places() -> void:
+	var dm: Dameuses = _dm()
+	var bouts: Array = []
+	for i in range(dm._axes.size()):
+		var L: float = dm._long(i)
+		if L < 250.0:
+			continue
+		var q0: Vector2 = dm._point(i, 8.0)
+		var q1: Vector2 = dm._point(i, L - 8.0)
+		var h0: float = dm._h(q0)
+		var h1: float = dm._h(q1)
+		if not is_finite(h0) or not is_finite(h1):
+			return                                  # relief pas prêt : plus tard
+		var bas_debut: bool = h0 < h1
+		var qb: Vector2 = q0 if bas_debut else q1
+		var qn: Vector2 = dm._point(i, 30.0 if bas_debut else L - 30.0)
+		var tg: Vector2 = (qn - qb).normalized()      # vers l'amont
+		bouts.append([minf(h0, h1), qb, tg])
+	bouts.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var zones: Array = []
+	for bt in bouts:
+		var q: Vector2 = bt[1]
+		var loin: bool = true
+		for z in zones:
+			if (z as Vector2).distance_to(q) < ZONE:
+				loin = false
+				break
+		if not loin:
+			continue
+		zones.append(q)
+		var tg2: Vector2 = bt[2]
+		var nrm: Vector2 = Vector2(-tg2.y, tg2.x)
+		var yaw: float = atan2(-tg2.x, -tg2.y)        # nez vers l'amont
+		for k in range(2):
+			_places.append([q + nrm * (ECART_PISTE + ENTRE_GAREES * k), yaw])
+		if zones.size() >= ZONES_MAX:
+			break
+	_places_faites = true
+
+
+func n_places() -> int:
+	return _places.size()
+
+
+func place(k: int) -> Vector3:
+	var q: Vector2 = _places[k][0]
+	var dm: Dameuses = _dm()
+	return Vector3(q.x, dm._h(q), q.y)
+
+
+## Un engin de Dameuses hors de sa liste (garé ou distant), équipé (lame, fraise, chenilles), arrêté.
+func _engin_libre() -> Dictionary:
+	var dm: Dameuses = _dm()
+	var en: Dictionary = dm._creer(0, 5.0, 1.0)
+	dm.engins.remove_at(dm.engins.size() - 1)
+	_equiper(en)
+	return en
+
+
+func _maj_garees(delta: float) -> void:
+	var dm: Dameuses = _dm()
+	if dm == null or not dm._prete:
+		return
+	_t_garees -= delta
+	if _t_garees > 0.0:
+		return
+	_t_garees = 1.0
+	if not _places_faites:
+		_calculer_places()
+		if not _places_faites:
+			return
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var pc: Vector2 = Vector2(cam.global_position.x, cam.global_position.z)
+	var presentes: Dictionary = {}
+	for k in range(dm.garees.size() - 1, -1, -1):
+		var g: Dictionary = dm.garees[k]
+		var gn: Node3D = g["noeud"]
+		var garder: bool = bool(g.get("a_bord", false)) or (not dm.actives and is_instance_valid(gn)
+			and Vector2(gn.global_position.x, gn.global_position.z).distance_to(pc) < Dameuses.RETRAIT + 300.0)
+		if not garder:
+			if is_instance_valid(gn):
+				gn.queue_free()
+			dm.garees.remove_at(k)
+		else:
+			presentes[int(g["garee"])] = true
+	if dm.actives:
+		return                                          # la nuit, rien ne change : les dameuses travaillent
+	for k2 in range(_places.size()):
+		if presentes.has(k2):
+			continue
+		var q: Vector2 = _places[k2][0]
+		if q.distance_to(pc) > Dameuses.RETRAIT:
+			continue
+		var en: Dictionary = _engin_libre()
+		en["garee"] = k2
+		dm.garees.append(en)
+		(en["son"] as AudioStreamPlayer3D).stop()
+		_feux(en, false, false)
+		_pose(en, Vector3(q.x, 0.0, q.y), float(_places[k2][1]))
+
+
+# --- multijoueur --------------------------------------------------------------------------------------------------
+
+## État envoyé avec celui du joueur (ReseauClient) : [x, y, z, cap, lame, fraise, gyrophare, place garée, phares].
+func etat_reseau() -> Array:
+	return [snappedf(_pos.x, 0.01), snappedf(_pos.y, 0.01), snappedf(_pos.z, 0.01), snappedf(_yaw, 0.001),
+		snappedf(_lame_h, 0.01), snappedf(_fraise_h, 0.01), 1 if gyro else 0, int(e.get("garee", -1)), 1 if phares else 0]
+
+
+static func _dam_ok(x: Variant) -> bool:
+	if not (x is Array) or (x as Array).size() < 9:
+		return false
+	for v in x:
+		if not ((v is float or v is int) and is_finite(float(v))):
+			return false
+	return absf(float(x[0])) < 40000.0 and absf(float(x[2])) < 40000.0
+
+
+## Dernier état « dameuse » de chaque autre joueur : {id: [nom, état]}.
+func _pilotes_distants() -> Dictionary:
+	var out: Dictionary = {}
+	var rc: Node = main.get("reseau") if main != null else null
+	if rc == null:
+		return out
+	var pairs: Dictionary = rc.get("pairs")
+	for id in pairs:
+		var sn: Array = pairs[id].get("snaps", [])
+		if sn.is_empty():
+			continue
+		var d: Dictionary = sn[sn.size() - 1]
+		if _dam_ok(d.get("dam")):
+			out[id] = [String(pairs[id].get("nom", "?")), d["dam"]]
+	return out
+
+
+## Nom d'un autre joueur qui pilote une dameuse à moins de 8 m de p ("" sinon) : un seul pilote à la fois.
+func pilote_distant_pres(p: Vector3) -> String:
+	var pd: Dictionary = _pilotes_distants()
+	for id in pd:
+		var d: Array = pd[id][1]
+		if Vector2(float(d[0]) - p.x, float(d[2]) - p.z).length() < 8.0:
+			return pd[id][0]
+	return ""
+
+
+## Dameuses pilotées par les autres : dessinées, lissées ; leur place garée cachée chez nous.
+func _maj_distantes(delta: float) -> void:
+	var dm: Dameuses = _dm()
+	if dm == null or not dm._prete:
+		return
+	var pd: Dictionary = _pilotes_distants()
+	for id in _distantes.keys():
+		if not pd.has(id):
+			var n0: Node3D = (_distantes[id] as Dictionary)["noeud"]
+			if is_instance_valid(n0):
+				n0.queue_free()
+			_distantes.erase(id)
+	var prises: Dictionary = {}
+	for id2 in pd:
+		var d: Array = pd[id2][1]
+		prises[int(d[7])] = true
+		var en: Dictionary = _distantes.get(id2, {})
+		var neuf: bool = en.is_empty()
+		if neuf:
+			en = _engin_libre()
+			en["distant"] = id2
+			en["pos"] = Vector3(float(d[0]), float(d[1]), float(d[2]))
+			en["yaw"] = float(d[3])
+			_distantes[id2] = en
+		var k: float = 1.0 if neuf else clampf(delta * 8.0, 0.0, 1.0)
+		var cible: Vector3 = Vector3(float(d[0]), float(d[1]), float(d[2]))
+		var p: Vector3 = (en["pos"] as Vector3).lerp(cible, k)
+		var y: float = lerp_angle(float(en["yaw"]), float(d[3]), k)
+		en["pos"] = p
+		en["yaw"] = y
+		_pose(en, p, y)
+		_poser_outils(en, clampf(float(d[4]), 0.0, 1.0), clampf(float(d[5]), 0.0, 1.0))
+		if bool(en.get("gyro", true)) != (int(d[6]) != 0) or bool(en.get("phares_off", false)) != (int(d[8]) == 0):
+			_feux(en, int(d[6]) != 0, int(d[8]) != 0)
+	for g in dm.garees:
+		var prise: bool = prises.has(int(g["garee"])) and not bool(g.get("a_bord", false))
+		g["prise"] = prise
+		(g["noeud"] as Node3D).visible = not prise
+
+
+func n_distantes() -> int:
+	return _distantes.size()
+
+
+# --- deux leviers au doigt ---------------------------------------------------------------------------------------
+
+const CURSEUR := Vector2(96.0, 300.0)
+
+
+func _creer_curseurs(cs: CommandesSkieur) -> void:
+	for k in range(2):
+		var b := Button.new()
+		b.flat = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		b.position = Vector2(36.0 + k * (CURSEUR.x + 40.0), -36.0 - CURSEUR.y)
+		b.size = CURSEUR
+		b.visible = false
+		var kk: int = k
+		b.draw.connect(func() -> void:
+			var c: Vector2 = CURSEUR * 0.5
+			b.draw_rect(Rect2(Vector2(c.x - 10.0, 10.0), Vector2(20.0, CURSEUR.y - 20.0)), Color(0.10, 0.13, 0.20, 0.55))
+			b.draw_line(Vector2(8.0, c.y), Vector2(CURSEUR.x - 8.0, c.y), Color(0.55, 0.75, 1.0, 0.7), 2.0)
+			var y: float = c.y - float(_lev[kk]) * (CURSEUR.y * 0.5 - 24.0)
+			b.draw_rect(Rect2(Vector2(8.0, y - 18.0), Vector2(CURSEUR.x - 16.0, 36.0)), Color(0.55, 0.75, 1.0, 0.75))
+			b.draw_string(ThemeDB.fallback_font, Vector2(c.x - 6.0, CURSEUR.y + 22.0), "G" if kk == 0 else "D",
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 20))
+		cs._racine.add_child(b)
+		cs._boutons.append(b)                        # (CommandesSkieur : ni joystick ni vue sous ce doigt)
+		_curseurs.append(b)
+
+
+func _input(event: InputEvent) -> void:
+	if not a_bord or not leviers or _curseurs.is_empty() or not (_curseurs[0] as Control).visible:
+		return
+	if event is InputEventScreenTouch:
+		var t: InputEventScreenTouch = event
+		if t.pressed:
+			for k in range(2):
+				if (_curseurs[k] as Control).get_global_rect().has_point(t.position):
+					_doigts_lev[k] = t.index
+					_regler_levier(k, t.position)
+		else:
+			for k2 in range(2):
+				if _doigts_lev[k2] == t.index:
+					_doigts_lev[k2] = -1
+					_lev[k2] = 0.0                   # levier lâché : retour au neutre (homme mort)
+					(_curseurs[k2] as Control).queue_redraw()
+	elif event is InputEventScreenDrag:
+		var d: InputEventScreenDrag = event
+		for k3 in range(2):
+			if _doigts_lev[k3] == d.index:
+				_regler_levier(k3, d.position)
+
+
+func _regler_levier(k: int, p: Vector2) -> void:
+	var r: Rect2 = (_curseurs[k] as Control).get_global_rect()
+	_lev[k] = clampf(-(p.y - r.get_center().y) / (r.size.y * 0.5 - 24.0), -1.0, 1.0)
+	if absf(float(_lev[k])) < 0.08:
+		_lev[k] = 0.0
+	(_curseurs[k] as Control).queue_redraw()

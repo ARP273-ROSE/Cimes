@@ -759,6 +759,10 @@ func etat_local() -> Dictionary:
 			e["i"] = _rame_commune(rame)
 			e["s"] = clampf(_pn_commun(float(main.physics.s), 0.0, 0)[0], 0.0, 99999.0)
 			e["o"] = [_borne(o2.x, 39.9), _borne(o2.y, 39.9), _borne(o2.z, 39.9)]
+	# au poste d'une dameuse : elle, chez les autres (DameusePilote.etat_reseau, lu par leur DameusePilote)
+	var dp: Node = main.get("dameuse_pilote")
+	if dp != null and bool(dp.get("a_bord")):
+		e["dam"] = dp.call("etat_reseau")
 	return e
 
 

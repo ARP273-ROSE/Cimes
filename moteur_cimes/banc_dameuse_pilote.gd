@@ -2,6 +2,10 @@
 ## du skieur ; à pied à côté, AGIR (E) fait monter au poste ; elle avance de 100 m, braque, baisse la fraise (trace
 ## damée), lame, gyrophare, phares ; AGIR fait descendre et elle reste arrêtée. Vérifie la position, l'absence de chute,
 ## la tenue au sol (aucun point de contact enfoncé, aucun flottement), la vitesse (≤ 20 km/h).
+## Avant, le jour : une dameuse garée, montée, conduite, laissée ; la nuit elles rentrent. Ensuite : un mur posé
+## devant (couche du décor) l'arrête sans qu'elle le traverse ; deux leviers en sens contraires la font pivoter sur
+## place ; un autre joueur simulé qui pilote une dameuse : elle est dessinée chez nous, on ne peut pas y monter.
+## --capture=BASE : parcours court (rendu), fraise baissée : captures du poste en marche et de l'orbite.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_dameuse_pilote.gd [-- --station=X.cimes]
 ##   capture du poste de conduite et de l'orbite (rendu requis) :
 ##   xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 60 --path moteur -s cimes/banc_dameuse_pilote.gd -- --capture=/chemin/base
@@ -22,6 +26,8 @@ var _v_max: float = 0.0
 var _chute: bool = false
 var _capture: String = ""
 var _p_arret: Vector3 = Vector3.ZERO
+var _mur: StaticBody3D = null
+var _garee: Dictionary = {}
 
 
 func _initialize() -> void:
@@ -80,14 +86,69 @@ func _tick() -> void:
 	var dm: Dameuses = _main.dameuses
 	match _etape:
 		0:
-			HeureJeu.regler(2026, 2, 15, 22, 0, 1.0, false)
+			HeureJeu.regler(2026, 2, 15, 11, 0, 1.0, false)
 			_main.basculer_skieur()
-			_aller(1)
-		1:
-			if _main.remontees == null or not _main.remontees.pret or not _main.mode_skieur or _f - _t < 60:
+			_aller(20)
+		20:
+			if _main.remontees == null or not _main.remontees.pret or not _main.mode_skieur or _f - _t < 120:
 				return
+			_pil = _main.dameuse_pilote
+			_verif("le jour : dameuses et pilote créés", dm != null and _pil != null and not dm.actives)
+			if _pil == null:
+				_fin()
+				return
+			_verif("le jour : aires de dameuses garées (ESTIMÉ)", _pil.n_places() >= 2, "%d places" % _pil.n_places())
+			if _capture != "" or _pil.n_places() == 0:
+				HeureJeu.regler(2026, 2, 15, 22, 0, 1.0, false)
+				_main._t_jour = 0.0
+				_aller(2)
+				return
+			var c0: Vector3 = _main.skieur.global_position
+			var kb: int = 0
+			for k in range(_pil.n_places()):
+				if _pil.place(k).distance_to(c0) < _pil.place(kb).distance_to(c0):
+					kb = k
+			var pk: Vector3 = _pil.place(kb)
+			_main.skieur.global_position = pk + Vector3(0.0, 1.0, 12.0)
+			_aller(21)
+		21:
+			if _f - _t < 150:
+				return
+			_verif("le jour : dameuses garées autour du skieur", dm.garees.size() >= 2 and dm.engins.is_empty(),
+				"%d garées, %d au travail" % [dm.garees.size(), dm.engins.size()])
+			if dm.garees.is_empty():
+				_aller(23)
+				return
+			_garee = dm.garees[0]
+			var gr: Node3D = _garee["noeud"]
+			var pg: Vector3 = gr.global_transform * Vector3(-3.6, 0.0, -1.0)
+			pg.y = relief.hauteur_sol(pg.x, pg.z) + 0.05
+			_main.skieur.global_position = pg
+			_aller(22)
+		22:
+			if _f - _t == 5:
+				_main.agir()
+				_verif("le jour : à bord d'une dameuse garée", _pil.a_bord and _pil.e == _garee)
+				_p0 = (_garee["noeud"] as Node3D).global_position
+				_pil.commande_banc = Vector2(0.0, 1.0)
+			if _f - _t < 245:
+				return
+			_pil.commande_banc = Vector2(0.0, 0.0)
+			var dg: float = (_garee["noeud"] as Node3D).global_position.distance_to(_p0)
+			_verif("le jour : elle roule", dg > 10.0, "%.1f m en 4 s" % dg)
+			_main.agir()
+			_verif("le jour : descendu", not _pil.a_bord)
+			HeureJeu.regler(2026, 2, 15, 22, 0, 1.0, false)
 			_main._t_jour = 0.0
+			_aller(23)
+		23:
+			if _f - _t < 240:
+				return
+			_verif("la nuit : les garées rentrent (rien ne change la nuit)", dm.garees.is_empty() and dm.actives,
+				"%d garées" % dm.garees.size())
 			_aller(2)
+		1:
+			pass
 		2:
 			if _f - _t < 90:
 				return
@@ -141,8 +202,12 @@ func _tick() -> void:
 			_verif("caméra du poste de conduite", _main.get_viewport().get_camera_3d() == _pil._cam and _main.skieur.premiere_personne)
 			var r2: Node3D = _dam["noeud"]
 			_verif("arrêtée sous la main (leviers au neutre)", absf(_pil.vitesse) < 0.05, "%.2f m/s" % _pil.vitesse)
-			_cap("poste_arret")
 			_p0 = r2.global_position
+			if _capture != "":
+				_pil.commande("fraise")
+				_pil.commande_banc = Vector2(0.0, 0.7)
+				_aller(30)
+				return
 			_yaw0 = _pil._yaw
 			_pil.commande_banc = Vector2(0.0, 1.0)
 			_pen = -INF
@@ -187,6 +252,64 @@ func _tick() -> void:
 				return
 			_verif("trace damée derrière la fraise", _pil.n_trace() > 5, "%d segments" % _pil.n_trace())
 			_pil.commande_banc = Vector2(0.0, 0.0)
+			_pil.commande("fraise")
+			_pil.commande("lame")
+			# un mur du décor à 14 m devant
+			var rm: Node3D = _dam["noeud"]
+			_mur = StaticBody3D.new()
+			_mur.collision_layer = CollisionsJeu.COUCHE_DECOR
+			_mur.collision_mask = 0
+			var cs_m := CollisionShape3D.new()
+			var bx := BoxShape3D.new()
+			bx.size = Vector3(14.0, 6.0, 1.0)
+			cs_m.shape = bx
+			_mur.add_child(cs_m)
+			_main.add_child(_mur)
+			var fw: Vector3 = Vector3(-sin(_pil._yaw), 0.0, -cos(_pil._yaw))
+			_mur.global_transform = Transform3D(Basis(Vector3.UP, _pil._yaw), rm.global_position + fw * 14.0 + Vector3(0.0, 2.0, 0.0))
+			_pil.commande_banc = Vector2(0.0, 1.0)
+			_aller(40)
+		40:
+			_suivre()
+			if _f - _t < 300:
+				return
+			var rm2: Node3D = _dam["noeud"]
+			var l: Vector3 = _mur.global_transform.affine_inverse() * rm2.global_position
+			_verif("mur du décor : arrêtée devant, sans le traverser", _pil.bloque and l.z > 0.5 + Dameuses.DEMI_LONG - 0.3,
+				"à %.2f m du mur (centre), bloquée %s" % [l.z, str(_pil.bloque)])
+			_pil.commande_banc = Vector2(0.0, -0.5)
+			_p_arret = Vector3(0.0, 0.0, l.z)
+			_aller(41)
+		41:
+			if _f - _t < 60:
+				return
+			var rm3: Node3D = _dam["noeud"]
+			var l2: Vector3 = _mur.global_transform.affine_inverse() * rm3.global_position
+			_verif("on s'en dégage en reculant", not _pil.bloque and l2.z > _p_arret.z + 0.6, "%.2f → %.2f m" % [_p_arret.z, l2.z])
+			_mur.queue_free()
+			# deux leviers en sens contraires : pivot sur place
+			_pil.commande_banc = Vector2.INF
+			_pil.commande("leviers")
+			_pil._lev = [1.0, -1.0]
+			_pil.vg = 0.0
+			_pil.vd = 0.0
+			_yaw0 = _pil._yaw
+			_p0 = rm3.global_position
+			_aller(42)
+		42:
+			if _f - _t < 120:
+				return
+			var rm4: Node3D = _dam["noeud"]
+			var dy2: float = wrapf(_pil._yaw - _yaw0, -PI, PI)
+			_verif("deux leviers opposés : pivot sur place", dy2 < -deg_to_rad(40.0) and Vector2(rm4.global_position.x - _p0.x,
+				rm4.global_position.z - _p0.z).length() < 0.5, "%.0f° en 2 s, %.2f m" % [rad_to_deg(dy2),
+				Vector2(rm4.global_position.x - _p0.x, rm4.global_position.z - _p0.z).length()])
+			_pil._lev = [0.0, 0.0]
+			_pil.commande("leviers")
+			_pil.commande_banc = Vector2(0.0, 0.0)
+			_aller(43)
+		43:
+			_pil.commande_banc = Vector2(0.0, 0.0)
 			_pil.commande("gyro")
 			_pil.commande("phares")
 			_verif("gyrophare et phares éteints", not _pil.gyro and bool(_dam.get("phares_off", false)))
@@ -217,6 +340,23 @@ func _tick() -> void:
 				and _main.get_viewport().get_camera_3d() == sk.camera)
 			_p_arret = (_dam["noeud"] as Node3D).global_position
 			_aller(11)
+		30:
+			if _f - _t < 420:
+				return
+			_cap("poste_marche")
+			_pil.commande_banc = Vector2(0.0, 0.0)
+			_main.commandes_skieur.basculer_vue()
+			_aller(31)
+		31:
+			if _f - _t == 5:
+				# orbite de trois quarts arrière, en surplomb : la trace damée derrière la fraise
+				_main.skieur.cam_yaw = _pil._yaw + 0.6
+				_main.skieur.cam_pitch = -0.55
+			if _f - _t < 60:
+				return
+			print("       trace : %d segments" % _pil.n_trace())
+			_cap("orbite")
+			_fin()
 		11:
 			if _f - _t < 90:
 				return
@@ -251,4 +391,29 @@ func _tick() -> void:
 			_cap("treuil")
 			_main.agir()
 			_verif("descendu", not _pil.a_bord)
+			# un autre joueur (simulé) pilote une dameuse à 30 m : dessinée ici, pas pour nous
+			var rc: ReseauClient = _main.reseau_client()
+			var pd: Vector3 = _main.skieur.global_position + Vector3(30.0, 0.0, 0.0)
+			pd.y = relief.hauteur_sol(pd.x, pd.z)
+			rc.pairs[987] = {"nom": "Essai", "c": Color(1, 1, 1), "snaps": [{"tc": 0.0, "p": [pd.x, pd.y, pd.z],
+				"dam": [pd.x, pd.y, pd.z, 0.5, 0.0, 1.0, 1, -1, 1]}], "rendu": {}, "choix": ""}
+			_p0 = pd
+			_aller(13)
+		13:
+			if _f - _t < 30:
+				return
+			var rc2: ReseauClient = _main.reseau_client()
+			var dd: Dictionary = _pil._distantes.get(987, {})
+			_verif("réseau : la dameuse pilotée par l'autre est dessinée chez nous", not dd.is_empty()
+				and (dd["noeud"] as Node3D).global_position.distance_to(_p0) < 0.5)
+			_main.skieur.global_position = (dd["noeud"] as Node3D).global_transform * Vector3(-3.6, 0.0, 0.0) if not dd.is_empty() else _p0
+			_verif("réseau : un seul pilote (pas de place pour nous)", not _pil.peut_monter() and not _pil.monter(dd))
+			var et: Array = _pil.etat_reseau()
+			_verif("réseau : état envoyé (position, cap, lame, fraise, gyrophare)", et.size() == 9)
+			rc2.pairs.erase(987)
+			_aller(14)
+		14:
+			if _f - _t < 10:
+				return
+			_verif("réseau : l'autre parti, sa dameuse retirée", _pil.n_distantes() == 0)
 			_fin()

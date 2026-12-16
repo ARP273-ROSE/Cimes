@@ -29,6 +29,7 @@ var relief: ReliefBuilder = null
 var actives: bool = false
 var n_voulu: int = 0
 var engins: Array = []                    # Dictionary par dameuse
+var garees: Array = []                    # garées le jour, pilotables (DameusePilote les pose et les retire)
 var _axes: Array = []
 var _longs: Array = []
 var _ech_cases: Dictionary = {}
@@ -943,7 +944,7 @@ func distance_cable(p: Vector3) -> float:
 ## Distance (m) du point p à la caisse de la dameuse la plus proche (boîte hors tout) ; INF sans dameuse.
 func distance_dameuse(p: Vector3) -> float:
 	var best: float = INF
-	for e in engins:
+	for e in engins + garees:
 		var racine: Node3D = e["noeud"]
 		var l: Vector3 = racine.global_transform.affine_inverse() * p
 		var dx: float = maxf(absf(l.x) - DEMI_LARG, 0.0)
@@ -965,12 +966,12 @@ func treuil_actif() -> bool:
 func _phares(pc: Vector3) -> void:
 	var proche: Dictionary = {}
 	var dmin: float = 250.0
-	for e in engins:
+	for e in engins + garees:
 		var d: float = (e["noeud"] as Node3D).global_position.distance_to(pc)
 		if d < dmin:
 			dmin = d
 			proche = e
-	for e in engins:
+	for e in engins + garees:
 		var ph: Array = e["phares"]
 		var voulu: int = phares_max if e == proche and not bool(e.get("phares_off", false)) else 0
 		while ph.size() < voulu:

@@ -2954,7 +2954,8 @@ func _maj_nuit(delta: float, dehors: bool) -> void:
 		eclairages_nuit.regler(ecl if mode_skieur else 0.0, pc, delta, sup2, tete, n_plaf if mode_skieur else -1.0)
 		eclairages_nuit.regler_funival(n_funi if mode_skieur else 0.0)
 	var damage: bool = mode_skieur and CycleJour.heure_damage(HeureJeu.heure())
-	if dameuses == null and damage and domaine != null and domaine.pret:
+	# (aussi le jour : dameuses garées, pilotables — DameusePilote)
+	if dameuses == null and mode_skieur and domaine != null and domaine.pret:
 		dameuses = Dameuses.new()
 		add_child(dameuses)
 		dameuses.preparer(relief)
