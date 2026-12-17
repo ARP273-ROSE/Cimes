@@ -1227,6 +1227,11 @@ func zeta_propre() -> float:
 func zeta_fixe() -> float:
 	if famille == "cabine_tph" or famille.begins_with("cabine_3s"):
 		return -1.0
+	# perches de téléski : selon la masse comme avant (ζ 0,30 pour 25 kg) — à 0,01, la perche du TKD, pendue au
+	# balancier, oscillait jusqu'à 0,13 rad et l'assiette quittait le skieur tiré de 0,6 m (bench_charge_remontees_3d,
+	# 17/12/2026)
+	if famille.begins_with("perche"):
+		return -1.0
 	if cabine or famille.begins_with("cabine"):
 		return ZETA_TELECABINE
 	return ZETA_SIEGE
