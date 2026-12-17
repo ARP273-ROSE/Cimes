@@ -2845,6 +2845,12 @@ func _skieur_marche_en_gare() -> bool:
 ## À bord (on y marche librement, porté comme dans le Perce-Neige) : dans la caisse d'un véhicule, le skieur a toujours
 ## ce véhicule pour support dès qu'il roule, et n'en traverse jamais le plancher (à 12 m/s, un à-coup d'images sur iPad
 ## suffisait — essai du 08/11/2026).
+## Bornes du piéton dans la caisse (repère du véhicule, pieds) : face intérieure des parois de bout (formes_funi) et des
+## flancs, moins le rayon du skieur (0,14 m), avec quelques centimètres de jeu.
+const Z_PIETON: float = VehiculeFunival.DEMI_L - VehiculeFunival.NEZ_RECUL - 0.15 - 0.10
+const X_PIETON: float = VehiculeFunival.DEMI_LARGEUR - 0.05 - 0.10
+
+
 func _garde_plancher(cb: CharacterBody3D) -> void:
 	if not collisions_actives or not cb.get("actif"):
 		return
@@ -2853,13 +2859,29 @@ func _garde_plancher(cb: CharacterBody3D) -> void:
 			continue
 		var v: VehiculeFunival = _vehicules[i][0]
 		var loc: Vector3 = v.global_transform.affine_inverse() * cb.global_position
-		if absf(loc.x) > VehiculeFunival.DEMI_LARGEUR - 0.02 or absf(loc.z) > VehiculeFunival.DEMI_L - 0.2:
+		# (en route : jusqu'au nez, pour rattraper celui qu'une paroi de bout, déplacée de 0,2 m par image à 12 m/s,
+		# aurait traversé — bench_funival_3d du 17/12/2026 : sorti par le bout dans le tunnel, la ligne gelée)
+		var roule: bool = absf(_v) > 0.01
+		var z_max: float = VehiculeFunival.DEMI_L if roule else VehiculeFunival.DEMI_L - 0.2
+		if absf(loc.x) > VehiculeFunival.DEMI_LARGEUR - 0.02 or absf(loc.z) > z_max:
 			continue
-		var y_pl: float = VehiculeFunival.y_plancher(loc.z)
+		var y_pl: float = VehiculeFunival.y_plancher(clampf(loc.z, -Z_PIETON, Z_PIETON))
 		if loc.y < y_pl - 1.5 or loc.y > y_pl + 3.0:
 			continue
+		# en route, le piéton reste dans la caisse : entre les parois de bout et les flancs (portes closes), quoi qu'il
+		# arrive à la physique d'une image
+		var borne: bool = false
+		if roule and absf(loc.z) > Z_PIETON:
+			loc.z = signf(loc.z) * Z_PIETON
+			borne = true
+		if roule and _phase == "route" and absf(loc.x) > X_PIETON:
+			loc.x = signf(loc.x) * X_PIETON
+			borne = true
 		if loc.y < y_pl - 0.25:
 			loc.y = y_pl + 0.03
+			borne = true
+		if borne:
+			loc.y = maxf(loc.y, y_pl + 0.03)
 			cb.global_position = v.global_transform * loc
 			cb.velocity = Vector3.ZERO
 		var corps: Node3D = _corps[i][0]
