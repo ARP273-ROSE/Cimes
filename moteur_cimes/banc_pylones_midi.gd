@@ -5,7 +5,9 @@
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_pylones_midi.gd -- --mode=normal --station=X.cimes \
 ##       --lignes=clé [--tetes=a,b,c] [--duree=S]
 ## Sortie : par pylône, garde la plus faible (m) entre une pièce de véhicule et un gabarit, et balancement latéral
-## de caisse le plus fort relevé à son passage (degrés).
+## de caisse le plus fort relevé à son passage (degrés). Galets du chariot (GaletChariot, méta r) : écart au porteur
+## dessiné (Telepherique._x_porteur, y_porteur_dessine), en hauteur (axe du galet − porteur − rayons, perpendiculaire au
+## câble) et en travers, en ligne et à moins de 14 m d'un pylône ; échec au-delà de 0,02 m.
 extends SceneTree
 
 var _main: Node = null
@@ -22,6 +24,7 @@ var _garde: Dictionary = {}       # pylône -> garde mini (m)
 var _balan: Dictionary = {}       # pylône -> balancement mini/maxi (degrés)
 var _contacts: int = 0
 var _vus: Dictionary = {}         # pylône -> passages mesurés (images)
+var _galets: Dictionary = {}      # "ligne" | "pylône" -> [écart vertical maxi, écart latéral maxi, mesures]
 
 
 func _initialize() -> void:
@@ -44,6 +47,12 @@ func _fin() -> void:
 			float(_garde.get(n + "|écrans", INF)), float(_garde.get(n + "|tête", INF)), int(_vus.get(n, 0)), float(_balan.get(n, 0.0))])
 		if int(_vus.get(n, 0)) == 0:
 			print("[ECHEC] %s : aucun véhicule mesuré au passage" % n)
+			_ok = false
+	for k in _galets:
+		var gk: Array = _galets[k]
+		print("GALETS %s : galet − porteur dessiné %.4f m en hauteur, %.4f m en travers au pire (%d mesures, seuil 0,02)" % [k, gk[0], gk[1], gk[2]])
+		if float(gk[0]) > 0.02 or float(gk[1]) > 0.02:
+			print("[ECHEC] galets du chariot hors du porteur (%s)" % k)
 			_ok = false
 	print("BANC_PYLONES_MIDI " + ("OK" if _ok else "ECHEC"))
 	Engine.time_scale = 1.0
@@ -97,10 +106,13 @@ func _tick() -> void:
 	if _t_jeu > _duree:
 		_fin()
 		return
+	var iv: int = -1
 	for e in _lg.get("_vehicules"):
 		var v: Node3D = e[0]
+		iv += 1
 		if not v.visible:
 			continue
+		_mesurer_galets(v, iv == 0)
 		for py in _pyl:
 			var p: PyloneTreillis = py
 			var inv: Transform3D = p.global_transform.affine_inverse()
@@ -137,6 +149,28 @@ func _tick() -> void:
 							if _contacts <= 5:
 								print("[ECHEC] %s : %s touche un gabarit (%s / %s)" % [n, m.name, str(paire[0]), str(g)])
 							_ok = false
+
+
+func _mesurer_galets(v: Node3D, montee: bool) -> void:
+	var lg: Node3D = _lg as Node3D
+	var L: float = float(_lg.call("longueur_h"))
+	var xp: float = float(_lg.call("_x_porteur", montee)) if _lg.has_method("_x_porteur") else float(_lg.call("_x_brin", montee))
+	var r_c: float = PyloneRemontee.R_CABLE
+	for g in v.find_children("GaletChariot", "Node3D", true, false):
+		var q: Vector3 = lg.to_local((g as Node3D).global_position)
+		var d: float = -q.z
+		if d < 5.0 or d > L - 5.0:
+			continue
+		var yd: float = float(_lg.call("y_porteur_dessine", d, montee))
+		var pente: float = (float(_lg.call("y_porteur_dessine", d - 0.05, montee)) - float(_lg.call("y_porteur_dessine", d + 0.05, montee))) / 0.1
+		var ev: float = absf((q.y - yd) * cos(atan(pente)) - (float(g.get_meta("r", 0.0)) + r_c))
+		var el: float = absf(q.x - xp)
+		var k: String = "ligne"
+		for py in _pyl:
+			if absf(-(py as Node3D).position.z - d) < 14.0:
+				k = "pylône"
+		var a: Array = _galets.get(k, [0.0, 0.0, 0])
+		_galets[k] = [maxf(a[0], ev), maxf(a[1], el), int(a[2]) + 1]
 
 
 ## Point du repère du pylône dans celui de la tête sans son inclinaison (PyloneTreillis : th_ inversé).

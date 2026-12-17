@@ -55,6 +55,29 @@ func porteur_unique() -> bool:
 	return int(reglage("porteurs", 2)) == 1
 
 
+## Aiguille du Midi avec le chariot du modèle 3D (ChariotMidi, s'il est là ; mêmes conditions que
+## VehiculeRemontee._cabine_tph) : le mât de suspente y est vertical, fixé au flanc du chariot, la caisse centrée sous le
+## mât et non sous le câble. Les cabines restant au milieu des quais (_x_brin), le porteur, le tracteur et leurs sabots
+## passent ChariotMidi.DX_SUSPENTE m en dedans de l'axe des cabines (mât vers l'extérieur de la ligne, comme le bras
+## de suspente dessiné) ; 0 sur les autres lignes.
+var _dx_porteur: float = NAN
+
+
+func dx_porteur_tph() -> float:
+	if is_nan(_dx_porteur):
+		var t: String = String(DonneesStation.table("TEINTES_CABINES").get(String(name), ""))
+		var midi: bool = porteur_unique() and places_cabine() > 6 and _modele_gares() != "fornet" \
+			and VehiculeRemontee.est_trapeze(t) and ChariotMidi.existe()
+		_dx_porteur = ChariotMidi.DX_SUSPENTE if midi else 0.0
+	return _dx_porteur
+
+
+## Axe du porteur (et du tracteur) d'une voie : _x_brin, ou en dedans de dx_porteur_tph.
+func _x_porteur(montee: bool) -> float:
+	var x: float = _x_brin(montee)
+	return x - signf(x) * dx_porteur_tph()
+
+
 ## Tension horizontale d'une voie (deux porteurs, contrepoids aval) : 1,2 MN donnent une flèche de 4 à 6 %
 ## de la portée, cabine chargée à mi-portée, comme sur les photos ; ajustée sur le profil en long des montées
 ## enregistrées (traces GPS barométriques d'avril 2026) : Grande Motte 1,3 MN (4 montées, écart moyen 2,7 m,
@@ -1310,7 +1333,7 @@ func _maj_lest() -> void:
 		var db: float = d - 2.6                       # bout aval du chariot
 		if db - da < 2.0:
 			continue
-		var x: float = _x_brin(montee)
+		var x: float = _x_porteur(montee)
 		var y_gare: float = terrain(0.0) + H_CABLE_GARE - 1.3
 		# appuis : la poulie de tension, les pylônes franchis (le lest y passe sur ses galets, sous le sabot), le bout
 		# du chariot ; entre deux, une corde à 2 % de flèche (retour d'utilisateur du 26/11/2026 : « en aval d'une des
@@ -1377,7 +1400,7 @@ func _poser_tracteur() -> void:
 		y_hi = maxf(y_hi, maxf(y_cable(dd, true), y_cable(dd, false)))
 		dd += 10.0
 	for montee in [true, false]:
-		var x: float = _x_brin(montee)
+		var x: float = _x_porteur(montee)
 		var pts: PackedVector3Array = PackedVector3Array()
 		var n: int = maxi(int(ceil(L / PAS_TUBE_TRACTEUR)), 2)
 		for k in range(n + 1):
@@ -1591,7 +1614,7 @@ func _cables_tph() -> void:
 	var n_cav: int = 0 if not bool(reglage("cavaliers", true)) or tracteur_libre() else (4 if fornet else 8)
 	var L: float = longueur_h()
 	for montee in [true, false]:
-		var x0: float = _x_brin(montee)
+		var x0: float = _x_porteur(montee)
 		var por: PackedVector3Array = PackedVector3Array()
 		var tra: PackedVector3Array = PackedVector3Array()
 		# (porte-à-faux : le porteur s'arrête dans son ancrage, PAF_ANCRAGE m derrière la cabine à quai)
@@ -1835,7 +1858,7 @@ func _gare_porte_a_faux(g: Node3D, aval: bool) -> void:
 	# massifs d'ancrage des porteurs et poulies de renvoi du tracteur, dans la pente du câble
 	var y0: float = terrain(0.0 if aval else L)
 	for montee in [true, false]:
-		var x0: float = _x_brin(montee)
+		var x0: float = _x_porteur(montee)
 		var da: float = (-PAF_ANCRAGE) if aval else L + PAF_ANCRAGE
 		var ya: float = _y_porteur_gare(da, montee) - y0
 		RemonteeKit.boite_en(g, Vector3(1.6, 2.4, 3.0), Vector3(x0, ya - 1.2, -(da - sg * 1.5)), "beton")
@@ -2069,7 +2092,7 @@ func _sabots_tph(g: Node3D, aval: bool, y0: float, z_g: float, lq: float, m_pout
 	var z_loc := func(t: float) -> float:
 		return -(t if aval else L - t) - z_g
 	for montee in [true, false]:
-		var x0: float = _x_brin(montee)
+		var x0: float = _x_porteur(montee)
 		var dedans: float = -signf(x0)                          # côté intérieur de la ligne
 		var pts: Array = []
 		for k in range(25):

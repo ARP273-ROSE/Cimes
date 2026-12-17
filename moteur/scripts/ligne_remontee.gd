@@ -8086,6 +8086,11 @@ func puissance_kw() -> float:
 
 ## Galets mobiles : la pince qui passe sur un train de galets fait descendre
 ## (support) ou monter (compression) chaque paire selon sa surépaisseur.
+## Va-et-vient : porteur en dedans de l'axe des cabines (Telepherique) ; 0 ici.
+func dx_porteur_tph() -> float:
+	return 0.0
+
+
 func _poser_pylones_treillis() -> void:
 	for i in range(pylones.size()):
 		var p: Dictionary = pylones[i]
@@ -8100,6 +8105,7 @@ func _poser_pylones_treillis() -> void:
 			py.porteurs_par_voie = 1 if int(reglage("porteurs", 2)) == 1 else 2
 			py.ecart_porteurs = VehiculeRemontee.E_PORTEURS_TPH
 			py.va_et_vient = true
+			py.dx_porteur = dx_porteur_tph()
 			py.l_sabot = SABOT_TPH
 			if String(reglage("pylones", "")) == "sombres":
 				py.matiere_fut = "peinture_anthracite"
