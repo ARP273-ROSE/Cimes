@@ -708,6 +708,56 @@ static func _maille_mors(cote: float) -> ArrayMesh:
 	return st.commit()
 
 
+## Attache de la suspente sous une pince débrayable : au bout du bras de la pince du modèle (PinceCable.tete), comme
+## sur le modèle (elle partait de A108_PIVOT, sous le milieu du corps : retour d'essai du 17/12/2026) ; sans le modèle,
+## A108_PIVOT. C'est aussi le centre du balancement (pivot).
+func _attache_debrayable() -> Vector3:
+	var t: Vector3 = PinceCable.tete(constructeur())
+	return t if t.is_finite() else A108_PIVOT
+
+
+## Haut d'une suspente qui part du bout du bras de la pince `a` : elle descend en s'écartant un peu, puis tombe jusqu'à
+## y_bas (au-dessus du coude), 5 cm plus loin du câble que l'attache.
+static func _haut_suspente_tete(a: Vector3, y_bas: float) -> PackedVector3Array:
+	return PackedVector3Array([a, a + Vector3(0.05, -0.12, 0), Vector3(a.x + 0.07, -0.35, 0), Vector3(a.x + 0.05, y_bas, 0)])
+
+
+## Suspente du siège du modèle `m` (export : du coude jusqu'à A108_PIVOT) reportée au bout du bras de la pince `att`
+## (repère du véhicule ; siège posé en y0) : au-dessus de 1 m sous l'œil, la tige s'incline vers le bras, l'œil suit en
+## bloc. Le reste du siège ne bouge pas.
+static var _sus_reportees: Dictionary = {}
+
+
+static func _suspente_reportee(m: Mesh, att: Vector3, y0: float) -> Mesh:
+	var d: Vector3 = att - A108_PIVOT
+	if m == null or d.length() < 0.01:
+		return m
+	var cle: String = "%d|%.3f|%.3f|%.3f" % [m.get_instance_id(), att.x, att.y, y0]
+	_caches_verrou.lock()
+	var deja: Mesh = _sus_reportees.get(cle)
+	_caches_verrou.unlock()
+	if deja != null:
+		return deja
+	var y_oeil: float = A108_PIVOT.y - y0
+	var nm: ArrayMesh = ArrayMesh.new()
+	for s in range(m.get_surface_count()):
+		var arr: Array = m.surface_get_arrays(s)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for k in range(vs.size()):
+			var q: Vector3 = vs[k]
+			if q.y > y_oeil - 1.2 and q.x > 0.10:
+				vs[k] = q + d * smoothstep(y_oeil - 1.0, y_oeil - 0.2, q.y)
+		arr[Mesh.ARRAY_VERTEX] = vs
+		nm.add_surface_from_arrays(m.surface_get_primitive_type(s), arr)
+		nm.surface_set_material(s, m.surface_get_material(s))
+	_caches_verrou.lock()
+	if not _sus_reportees.has(cle):
+		_sus_reportees[cle] = nm
+	var r: Mesh = _sus_reportees[cle]
+	_caches_verrou.unlock()
+	return r
+
+
 ## Sur la partie suspendue : épaule du bras, tige galvanisée vers l'extérieur, peigne noir et roulement.
 ## Fusionnée avec le reste du véhicule : aucun objet à dessiner de plus.
 func _tige_guidage() -> void:
@@ -1694,7 +1744,7 @@ func _siege_glb(nom: String) -> void:
 		pivot = Vector3(0.17, 0.02, 0)          # (monopince, comme _siege_bmf)
 	else:
 		_tige_guidage()
-		pivot = Vector3(A108_PIVOT.x, A108_PIVOT.y, 0)
+		pivot = _attache_debrayable()
 	var siege: Node3D = Node3D.new()
 	siege.name = "Siege"
 	siege.position = Vector3(0.0, -hs - 0.12, 0)
@@ -1703,6 +1753,9 @@ func _siege_glb(nom: String) -> void:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Ossature"
 	mi.mesh = mm.get("siege")
+	if constructeur() != "fixe" and nom == "siege_4":
+		# (suspente de l'export arrêtée à A108_PIVOT : reportée au bout du bras de la pince du modèle)
+		mi.mesh = _suspente_reportee(mi.mesh, pivot, siege.position.y)
 	siege.add_child(mi)
 	# numéro sur la traverse haute du cadre, des deux côtés
 	_numero(siege, str(numero), Vector3(0.0, -0.10, 0.12), PI, 52, 0.0016, Color(0.93, 0.93, 0.93), 0.0, "%d")
@@ -1722,8 +1775,9 @@ func _siege_bmf() -> void:
 	var hs: float = _haut_suspente()
 	var m_alu: String = "alu_pince"
 	var fixe: bool = constructeur() == "fixe"
-	var x_att: float = A108_PIVOT.x if not fixe else 0.17      # bras de la pince, ou monopince
-	var y_att: float = A108_PIVOT.y if not fixe else 0.02
+	var att: Vector3 = _attache_debrayable() if not fixe else Vector3(0.17, 0.02, 0)      # bras de la pince, ou monopince
+	var x_att: float = att.x
+	var y_att: float = att.y
 	if not fixe:
 		_tige_guidage()
 	pivot = Vector3(x_att, y_att, 0)
@@ -1731,13 +1785,20 @@ func _siege_bmf() -> void:
 	# de la ligne), la bulle ouverte se loge dessous → poutre remontée
 	var dp: float = 0.55 if famille.ends_with("_bulle") else 0.0
 	var pts: PackedVector3Array = PackedVector3Array()
-	pts.append(Vector3(x_att, y_att, 0))
-	pts.append(Vector3(0.44, y_att - 0.06, 0))
-	pts.append(Vector3(0.50, -0.30, 0))
-	pts.append(Vector3(0.50, -hs + 0.75 + dp, 0))
+	# rayon (en x) du coude du bas : jusqu'à la tige qui descend du bras de la pince
+	var rx: float = 0.38
+	if not fixe and not att.is_equal_approx(A108_PIVOT):
+		# (pince du modèle : la suspente part du bout de son bras, retour d'essai du 17/12/2026)
+		pts = _haut_suspente_tete(att, -hs + 0.75 + dp)
+		rx = att.x + 0.05 - 0.12
+	else:
+		pts.append(Vector3(x_att, y_att, 0))
+		pts.append(Vector3(0.44, y_att - 0.06, 0))
+		pts.append(Vector3(0.50, -0.30, 0))
+		pts.append(Vector3(0.50, -hs + 0.75 + dp, 0))
 	# (le bas revient vers l'arrière, jusque dans l'attache de la poutre de tête, posée à z = 0,18 derrière le
 	# câble : tombé tout droit, le bras s'arrêtait 8 cm devant elle, sans la toucher)
-	var arc_bas: PackedVector3Array = RemonteeKit.arc(Vector3(0.12, -hs + 0.75 + dp, 0), Vector3.RIGHT, Vector3.DOWN, 0.38, 0.0, PI * 0.5, 8)
+	var arc_bas: PackedVector3Array = RemonteeKit.arc(Vector3(0.12, -hs + 0.75 + dp, 0), Vector3.RIGHT * (rx / 0.38), Vector3.DOWN, 0.38, 0.0, PI * 0.5, 8)
 	var z_att: float = 0.18
 	for i in range(arc_bas.size()):
 		var q: Vector3 = arc_bas[i]
@@ -2238,7 +2299,7 @@ func bulle(t: float) -> void:
 # --- cabines -------------------------------------------------------------------------
 
 func _cabine() -> void:
-	pivot = A108_PIVOT
+	pivot = _attache_debrayable() if not sans_tige else A108_PIVOT
 	if not sans_tige:
 		_tige_guidage()
 	var sus_m: String = "acier_noir" if famille != "cabine_omega4" else "galva"
@@ -2262,9 +2323,10 @@ func _cabine() -> void:
 		RemonteeKit.tube(self, arc_c, 0.06, "peinture_gris", 12)
 	else:
 		var arc: PackedVector3Array = PackedVector3Array()
-		var p0: Vector3 = A108_PIVOT
-		var p1: Vector3 = Vector3(0.66, -0.10, 0)
-		var p2: Vector3 = Vector3(0.70, -hs + 0.05, 0)
+		# (du bout du bras de la pince du modèle s'il est là : PinceCable.tete ; sinon de A108_PIVOT)
+		var p0: Vector3 = pivot
+		var p1: Vector3 = Vector3(maxf(0.66, p0.x + 0.06), p0.y - 0.13, 0)
+		var p2: Vector3 = Vector3(maxf(0.70, p0.x + 0.10), -hs + 0.05, 0)
 		var p3: Vector3 = Vector3(0.22, -hs + 0.10, 0)
 		for k in range(17):
 			var t: float = float(k) / 16.0
@@ -4281,6 +4343,14 @@ func assiette_monde() -> Vector3:
 ## Perche tendue vers `cible` (repère du véhicule) : la rondelle ou l'archet
 ## y arrive, corde et perche dans l'axe pince → cible.
 var _bras: Node3D = null
+
+
+## Bout de la perche au repos (rondelle, archet ou assiette ; repère du véhicule) : corde rentrée, ou canne télescopique
+## rentrée, pendue sous son articulation.
+func bout_perche_repos() -> Vector3:
+	if _bras == null:
+		return Vector3.ZERO
+	return _bras.position + Vector3.DOWN * (TKD_REPOS if famille == "perche_debrayable" else 0.25 + 1.15)
 
 
 func tendre_perche(cible: Vector3) -> void:

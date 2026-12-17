@@ -7,6 +7,9 @@
 ##   godot --fixed-fps 60 --path moteur -s cimes/banc_teleski.gd -- --famille=F --capture=DOSSIER
 ##       (captures : perche à vide, perche tenue en montée — comme par le joueur, de T_PRISE à T_LACHER —, la même
 ##       0,8 s après le lâcher, gare amont, arrêt d'urgence)
+##   ... -- --famille=F --camera=aval|amont [--capture=DOSSIER] : caméra fixe sur le départ (prise de la perche par les
+##       skieurs tirés) ou sur l'arrivée (rail de décrochage) ; avec --capture, une série d'images (une toutes les 0,4 s).
+## Relevé « saut max par endroit » : prise (2·recul de course depuis le nez aval), ligne, gare amont.
 ## --strict : code de sortie 1 si un saut dépasse SAUT_MAX ou si une perche libre dépasse ANGLE_MAX (sinon relevé).
 extends SceneTree
 const F: GDScript = preload("res://cimes/formes.gd")
@@ -34,6 +37,8 @@ var _repos_ok: int = 0
 var _repos_ko: int = 0
 var _l_repos: Dictionary = {}         # i → longueur pivot-bout au repos (relevée à la première image libre au départ)
 var _cible: int = -1
+var _vue_fixe: String = ""             # "", "aval", "amont"
+var _saut_endroit: Dictionary = {}     # endroit → saut max (m)
 var _pose_cam: Array = []
 
 
@@ -44,6 +49,8 @@ func _initialize() -> void:
 			fam = a.trim_prefix("--famille=")
 		elif a.begins_with("--capture="):
 			_capture = a.trim_prefix("--capture=")
+		elif a.begins_with("--camera="):
+			_vue_fixe = a.trim_prefix("--camera=")
 	_strict = "--strict" in OS.get_cmdline_user_args()
 	if _capture != "":
 		DirAccess.make_dir_recursive_absolute(_capture)
@@ -99,6 +106,14 @@ func _initialize() -> void:
 	_cam.fov = 40.0
 	racine.add_child(_cam)
 	_cam.look_at_from_position(Vector3(14.0, 300.0 * 0.25 + 6.0, -290.0), Vector3(0.0, 300.0 * 0.25 + 2.0, -300.0))
+	var xm: float = ll._x_brin(true)
+	if _vue_fixe == "aval":
+		var vis: Vector3 = Vector3(xm, ll.terrain(3.0) + 1.6, -3.0)
+		_cam.look_at_from_position(vis + Vector3(signf(xm) * 7.0, 1.5, 3.5), vis)
+	elif _vue_fixe == "amont":
+		var lh: float = ll.longueur_h()
+		var vis2: Vector3 = Vector3(xm, ll.terrain(lh) + 1.8, -(lh + 1.0))
+		_cam.look_at_from_position(vis2 + Vector3(signf(xm) * 7.0, 1.2, 4.5), vis2)
 	_cam.current = true
 
 
@@ -140,6 +155,11 @@ func _process(dt: float) -> bool:
 			_l_repos[i] = rel.length()
 		if t > 5.0 and _prec.has(i) and not au_rail:
 			var d: float = (rel - (_prec[i][0] as Vector3)).length()
+			var s_i: float = float(veh[i][1])
+			var endroit: String = String(_ll.zone(s_i)[0])
+			if endroit == "ligne" and _ll.course_prise(s_i) < 2.0 * RemonteesDomaine.RECUL_PERCHE + 1.0:
+				endroit = "prise"
+			_saut_endroit[endroit] = maxf(float(_saut_endroit.get(endroit, 0.0)), d)
 			if d > _saut_max:
 				_saut_max = d
 				_saut_ou = "perche %d à %.1f s, %s, %s → %s" % [i, t, String(_ll.zone(float(veh[i][1]))[0]),
@@ -180,6 +200,10 @@ func _process(dt: float) -> bool:
 		print("TELESKI %s : %d perches, sauts > %.2f m : %d (max %.2f m), lâchers %d, revenues au repos 6 s après : %d / %d, angle libre max en marche %.1f°, pendant l'arrêt d'urgence %.1f°, NaN %d" % [
 			_ll.famille, veh.size(), SAUT_MAX, _sauts, _saut_max, _lachers, _repos_ok, _repos_ok + _repos_ko, _ang_marche, _ang_urgence, _nan])
 		print("TELESKI sauts par zone et état : %s" % str(_types))
+		var se: Array = []
+		for k in _saut_endroit:
+			se.append("%s %.3f m" % [k, float(_saut_endroit[k])])
+		print("TELESKI saut max par endroit : %s" % ", ".join(se))
 		print("TELESKI plus grand saut : %s ; plus grand angle libre en marche : %s" % [_saut_ou, _ang_ou])
 		print("BANC_TELESKI %s" % ("ECHEC" if echec else "OK"))
 		quit(1 if echec else 0)
@@ -248,6 +272,14 @@ func _choisir(veh: Array, tendues: Dictionary, montee: bool, libre_montee: bool 
 
 
 func _captures(t: float, veh: Array, tendues: Dictionary) -> void:
+	if _vue_fixe != "":
+		# caméra fixe : une image toutes les 0,4 s, de 8 à 20 s (plusieurs perches prises ou lâchées)
+		var n: int = int(round((t - 8.0) / 0.4))
+		if t >= 8.0 - 0.5 / 60.0 and t <= 20.0 and absf(t - (8.0 + n * 0.4)) < 0.5 / 60.0:
+			var chemin0: String = _capture.path_join("%s_%s_%02d.png" % [_ll.famille, _vue_fixe, n])
+			get_root().get_texture().get_image().save_png(chemin0)
+			print("CAPTURE %s (%.1f s)" % [chemin0, t])
+		return
 	# [instant, nom, perche en montée ?] ; la caméra est posée 3 images avant la prise
 	for c in [[20.0, "vide", false], [24.0, "chargee", true], [T_LACHER + 0.8, "lacher", true], [28.0, "amont", false],
 			[T_URGENCE + 1.2, "urgence", false]]:
