@@ -1098,17 +1098,50 @@ func _masse_base() -> float:
 
 ## Freinage d'urgence (m/s²) : le frein donne A_URGENCE à la charge de référence (OCCUPATION en montée, vide en
 ## descente) ; plus chargée en montée, la ligne s'arrête plus court (la pesanteur aide), plus lourde, plus long.
+## Au-dessus de A_GENOU_FREIN, frein régulé : jamais plus de A_DECEL_MAX (il allait jusqu'à 2 × A_URGENCE, 3 m/s²).
 func a_urgence() -> float:
 	if teleski() or _vehicules.is_empty():
 		return A_URGENCE
+	var fr: Array = _forces_freinage()
+	var f_frein: float = A_URGENCE * float(fr[0]) - float(fr[1])
+	return a_regulee(maxf((f_frein + float(fr[2])) / masse_en_mouvement(), 0.5 * A_URGENCE))
+
+
+## [masse en mouvement de référence (kg), force de la pesanteur sur la charge de référence qui pousse le câble en
+## avant (N), force de la pesanteur sur la charge du moment qui le retient (N)] — brin montant plein à OCCUPATION,
+## brin descendant vide pour la référence.
+func _forces_freinage() -> Array:
 	var L: float = longueur_h()
 	var dh: float = terrain(L) - terrain(0.0)
 	var sin_p: float = dh / maxf(sqrt(L * L + dh * dh), 1.0)
 	var pax_brin: float = OccupationRemontees.PAX_KG * places_vehicule() * _n_par_brin()      # kg, brin plein
-	var m_ref: float = _masse_base() + pax_brin * OCCUPATION
-	var f_frein: float = A_URGENCE * m_ref - pax_brin * OCCUPATION * 9.81 * sin_p
-	var f_g: float = pax_brin * (occupation(true) - occupation(false)) * 9.81 * sin_p
-	return clampf((f_frein + f_g) / masse_en_mouvement(), 0.5 * A_URGENCE, 2.0 * A_URGENCE)
+	return [_masse_base() + pax_brin * OCCUPATION, pax_brin * OCCUPATION * 9.81 * sin_p,
+		pax_brin * (occupation(true) - occupation(false)) * 9.81 * sin_p]
+
+
+## Décélération régulée : telle quelle jusqu'à a_max − (A_DECEL_MAX − A_GENOU_FREIN), puis rapprochée de a_max sans
+## l'atteindre (croissante : plus de charge en montée freine toujours un peu plus).
+static func a_regulee(a: float, a_max: float = A_DECEL_MAX) -> float:
+	var b: float = A_DECEL_MAX - A_GENOU_FREIN
+	var genou: float = a_max - b
+	if a <= genou:
+		return a
+	return genou + b * tanh((a - genou) / b)
+
+
+## Arrêt normal (m/s²) : rampe A_ARRET du variateur, tenue tant que la force de freinage qu'elle demande reste sous
+## CAPACITE_ARRET fois celle de la référence ; sinon (charge lourde en descente : la pesanteur pousse le câble) la
+## décélération que donne la pleine capacité, au moins 0,15 m/s². En montée chargée, le variateur retient : A_ARRET.
+func a_arret() -> float:
+	if teleski() or _vehicules.is_empty():
+		return A_ARRET
+	var fr: Array = _forces_freinage()
+	var m: float = masse_en_mouvement()
+	var f_cap: float = CAPACITE_ARRET * maxf(A_ARRET * float(fr[0]) - float(fr[1]), A_ARRET * float(fr[0]) * 0.5)
+	var f_voulue: float = A_ARRET * m - float(fr[2])
+	if f_voulue <= f_cap:
+		return A_ARRET
+	return clampf((f_cap + float(fr[2])) / m, 0.15, A_ARRET)
 
 
 ## Vent (audit du 14/11/2026 : seules les accélérations faisaient pencher les véhicules) : un vent de
@@ -7483,6 +7516,19 @@ const NOMS_CRANS: Array = ["PETITE", "MOYENNE", "GRANDE"]
 const T_DEMARRAGE: float = 50.0
 const A_ARRET: float = 0.4                     # frein de service
 const A_URGENCE: float = 1.5                   # frein de poulie
+## Décélération du câble bornée (chantier « mécanismes réels », étape 8) : 5 ft/s² = 1,52 m/s² au plus (ANSI B77.1,
+## repris par la réglementation des remontées du Colorado, 3 CCR 718-1, section des débrayables) — au-delà, les
+## véhicules balancent trop et les pinces glissent. Le frein d'urgence est régulé au-dessus de A_GENOU_FREIN (il
+## relâche quand la décélération monte) : la décélération croît encore avec la charge, sans jamais dépasser la borne.
+const A_DECEL_MAX: float = 1.52
+const A_GENOU_FREIN: float = 1.2               # ESTIMÉ
+## Va-et-vient (téléphériques, Funival) : le frein de la poulie ne doit pas décélérer au-delà de 8 ft/s² = 2,44 m/s²
+## sous toutes les charges prévues (ANSI B77.1-2011, téléphériques à va-et-vient).
+const A_DECEL_MAX_VV: float = 2.44
+## Arrêt normal : rampe du variateur à A_ARRET, tenue quelle que soit la charge tant que la force de freinage voulue
+## reste sous la capacité de la motorisation — CAPACITE_ARRET fois celle de la rampe à la charge de référence (ESTIMÉ) ;
+## au-delà (ligne lourde en descente), le câble ralentit moins vite.
+const CAPACITE_ARRET: float = 1.5
 var etat: String = "marche"                    # marche, arret_normal, arret, urgence
 var cran: int = 2
 var vitesse_reelle: float = -1.0               # m/s au câble (-1 : pas encore réglée)
@@ -7624,7 +7670,7 @@ func _regler_vitesse(delta: float) -> void:
 		return
 	for jm in _voisines_couplees():
 		cible = minf(cible, vitesse * (jm as LigneRemontee)._cible_regime())
-	var a: float = (_a_demarrage_teleski(delta) if teleski() else vitesse / T_DEMARRAGE) if cible > vitesse_reelle else (a_urgence() if etat == "urgence" else A_ARRET)
+	var a: float = (_a_demarrage_teleski(delta) if teleski() else vitesse / T_DEMARRAGE) if cible > vitesse_reelle else (a_urgence() if etat == "urgence" else a_arret())
 	vitesse_reelle = move_toward(vitesse_reelle, cible, a * delta)
 	if etat == "arret_normal" and vitesse_reelle <= 0.0:
 		etat = "arret"

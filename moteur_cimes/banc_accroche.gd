@@ -40,6 +40,11 @@ var _n_mes: Dictionary = {}          # phase -> nombre de mesures
 var _debut: int = 0
 var _reduites: bool = false
 var _reduites_a: String = ""
+## Freinage d'urgence (chantier « mécanismes réels », étape 8) : vitesse au déclenchement, image de l'arrêt, et
+## balancement longitudinal maxi des véhicules en ligne (φ, degrés) en marche et pendant l'arrêt — relevés, sans seuil.
+var _v_urg: float = 0.0
+var _t_arret_urg: float = -1.0
+var _phi_max: Dictionary = {}
 
 
 func _initialize() -> void:
@@ -75,6 +80,7 @@ func _suivante() -> void:
 		_lg = null
 		return
 	_lg = _a_faire.pop_front()
+	_phi_max = {}
 	if _reduites and _reduites_a != "":
 		_main.remontees.set_portees_reduites(false)    # (une bascule par ligne)
 	_phase = "attente"
@@ -155,11 +161,18 @@ func _tick() -> void:
 			if _capture_quai != "" and not _quai_occupe:
 				_capturer_quai()
 			if _tp >= 120 and (_capture_quai == "" or _quai_faits.size() >= 4 or _tp > 60 * 120):
-				print("  t=%.1f s : ARRÊT D'URGENCE à %.2f m/s" % [_f / 60.0, v])
+				print("  t=%.1f s : ARRÊT D'URGENCE à %.2f m/s (décélération du frein attendue %.2f m/s², charge : montée %.2f, descente %.2f)" % [
+					_f / 60.0, v, _a_urg_attendue(), _lg.occupation(true), _lg.occupation(false)])
+				_v_urg = v
+				_t_arret_urg = -1.0
 				_lg.arret_urgence()
 				_changer("urgence")
 		"urgence":
 			_mesurer()
+			if _t_arret_urg < 0.0 and v <= 0.0:
+				_t_arret_urg = _tp / 60.0
+				print("  arrêté en %.2f s : décélération moyenne %.2f m/s² ; balancement longitudinal maxi en marche %.1f°, au freinage %.1f°" % [
+					_t_arret_urg, _v_urg / maxf(_t_arret_urg, 0.001), float(_phi_max.get("marche", 0.0)), float(_phi_max.get("urgence", 0.0))])
 			if _tp == 60 * 3:
 				var nv: int = 0
 				var nl: int = 0
@@ -260,8 +273,18 @@ func _chute(d: float, montee: bool) -> float:
 	return k * (d - x1) * (x2 - d) * 0.5
 
 
+## Décélération que donne le frein d'urgence de la ligne, selon sa charge (LigneRemontee.a_urgence, ou celle du
+## va-et-vient), au déclenchement ; la mesurée suit à l'arrêt.
+func _a_urg_attendue() -> float:
+	return float(_lg.call("a_urgence"))
+
+
 func _mesurer() -> void:
 	var L: float = _lg.longueur_h()
+	for e in _lg._vehicules:
+		var vh: VehiculeRemontee = e[0]
+		if vh != null and (_lg.vaetvient() or String(_lg.zone(float(e[1]))[0]) == "ligne"):
+			_phi_max[_phase] = maxf(float(_phi_max.get(_phase, 0.0)), rad_to_deg(absf(vh.phi)))
 	var inv: Transform3D = _lg.global_transform.affine_inverse()
 	var sm: float = signf(_lg._x_brin(true))
 	for i in range(_lg._vehicules.size()):

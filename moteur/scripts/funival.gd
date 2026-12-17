@@ -3066,8 +3066,10 @@ func _process_corps(delta: float) -> void:
 		var va: float = absf(_v)
 		var arrive: bool = false
 		if etat == "urgence":
-			va = move_toward(va, 0.0, A_URGENCE * delta)
-			_a = -A_URGENCE if va > 0.0 else 0.0
+			# (frein d'urgence selon la charge des deux voitures, Telepherique.a_urgence)
+			var a_u: float = a_urgence()
+			va = move_toward(va, 0.0, a_u * delta)
+			_a = -a_u if va > 0.0 else 0.0
 			sr += _sens * va * delta
 		elif etat == "marche" and reste <= _r_arret() and va >= _v_arret(_tau_arret(reste)) - 0.02:
 			# arrêt final, dans le temps : la loi d'arrêt est suivie exactement jusqu'à v = 0 et a = 0
