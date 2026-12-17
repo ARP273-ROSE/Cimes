@@ -109,6 +109,63 @@ func _attente_quai(lg: LigneRemontee, ecart: float) -> Vector3:
 	return Vector3(q.x, lg.terrain(0.0) + 0.05 + (Machinerie3S.H_QUAI if lg.tricable() else 0.0), q.z)
 
 
+## Marche pulsée (Panoramic) : petites cabines fermées en trains, arrêtées quelques secondes en gare (prolongé tant
+## qu'un joueur est sur le quai), un train toutes les deux minutes environ. Comme un joueur : laissé où « Aller à » l'a
+## déposé, il marche jusqu'au quai, attend en face de la cabine arrêtée la plus proche et y entre par le côté.
+## (Posé au point d'embarquement — sur l'axe de la voie, au pied du quai — et attendu 60 s, il n'était jamais pris : pas
+## de train à quai dans ces 60 s, et aucune cabine ne s'arrête sur ce point ; banc du 16/12/2026, t57 à t59.)
+const T_PULSE: float = 420.0
+var _att: Vector3 = Vector3.INF
+
+
+## Attente au départ avant de se replacer (s de jeu).
+func _attente_max() -> float:
+	return T_PULSE if _pulse(_lg) else 60.0
+
+
+func _pulse(lg: LigneRemontee) -> bool:
+	return lg.pulsee() and lg.famille.begins_with("cabine") and not lg.vaetvient()
+
+
+## Point du quai de départ (monde), à 1,8 m de l'axe de la voie au droit du point d'arrêt (comme banc_traversee).
+func _quai_pulse(lg: LigneRemontee) -> Vector3:
+	var p: Vector3 = lg.point_embarquement(true)
+	return lg.global_transform * (p + Vector3(signf(p.x) * 1.8 if absf(p.x) > 0.05 else 1.8, 0.0, 0.0))
+
+
+## Centre de la boucle de la gare (aval : vrai), monde.
+func _ctr_pulse(lg: LigneRemontee, aval: bool) -> Vector3:
+	return lg.global_transform * Vector3(0.0, 0.0, lg.l_gare if aval else -(lg.longueur_h() + lg.l_gare))
+
+
+## Cabine du train arrêté en gare aval la plus proche du skieur (à moins de 30 m), ou -1. (L'arrêt est prolongé par
+## quarts de seconde tant qu'il est sur le quai : pulse_reprise reste sous 1 s, on ne s'y fie pas.)
+func _cabine_pulse(lg: LigneRemontee, p: Vector3) -> int:
+	if lg.vitesse_reelle > 0.0:
+		return -1
+	var best: int = -1
+	var dm: float = 30.0
+	for i in range(lg.nombre_vehicules()):
+		if lg.zone_vehicule(i) != "gare_aval":
+			continue
+		var d: float = lg.vehicule(i).global_position.distance_to(p)
+		if d < dm:
+			dm = d
+			best = i
+	return best
+
+
+## Côté extérieur de la boucle pour la cabine `v` (gare aval : vrai), vecteur unitaire à plat, monde.
+func _dehors_pulse(lg: LigneRemontee, v: VehiculeRemontee, aval: bool) -> Vector3:
+	var ya: float = v.place_assise(0).y
+	var q: Vector3 = v.vers_monde(Vector3(0.0, ya, 0.0))
+	var ctr: Vector3 = _ctr_pulse(lg, aval)
+	var e1: Vector3 = v.vers_monde(Vector3(2.3, ya, 0.0))
+	var e2: Vector3 = v.vers_monde(Vector3(-2.3, ya, 0.0))
+	var e: Vector3 = e1 if Vector2(e1.x - ctr.x, e1.z - ctr.z).length() > Vector2(e2.x - ctr.x, e2.z - ctr.z).length() else e2
+	return Vector3(e.x - q.x, 0.0, e.z - q.z).normalized()
+
+
 ## Cabine de la gare aval, portes ouvertes, dont la baie est au droit du skieur : son numéro, ou -1.
 func _cabine_a_quai(lg: LigneRemontee, p: Vector3) -> int:
 	for i in range(lg.nombre_vehicules()):
@@ -249,6 +306,25 @@ func _tick() -> void:
 				_phase = 2
 				_t = 0.0
 				return
+			if _pulse(_lg):
+				# (première fois : là où « Aller à » l'a laissé, une fois la dépose finie ; après un échec, sur le quai)
+				if _main.get("_depose_remontee") != null or _t < 11.0:
+					return
+				var qp: Vector3 = _quai_pulse(_lg)
+				_main.collisions.assurer_autour(qp)
+				if _repris:
+					sk.activer(qp + Vector3(0, 0.1, 0), sk.cam_yaw)
+					sk.dernier_sol = qp
+				else:
+					var dq: float = Vector2(qp.x - sk.global_position.x, qp.z - sk.global_position.z).length()
+					_verif("%s : déposé par « Aller à » sur le quai de départ" % _lg.name, dq < 3.0 and absf(qp.y - sk.global_position.y) < 1.0,
+						"en %s, quai en %s (%.1f m, %+.1f m)" % [str(sk.global_position.snappedf(0.1)), str(qp.snappedf(0.1)), dq,
+						qp.y - sk.global_position.y])
+				sk.chemin = [qp]
+				_att = Vector3.INF
+				_phase = 2
+				_t = 0.0
+				return
 			var q: Vector3 = _lg.global_transform * _lg.point_embarquement(true)
 			if _lg.famille.begins_with("perche"):
 				q = _lg.global_transform * (_lg.point_embarquement(true) + Vector3(0, 0, 2.5))
@@ -294,6 +370,29 @@ func _tick() -> void:
 					var vv: VehiculeRemontee = _lg.vehicule(_cab_visee)
 					var lv: Vector3 = vv.global_transform.affine_inverse() * sk.global_position
 					sk.chemin = [vv.global_transform * Vector3(0.0, lv.y, 0.0)]
+			if _pulse(_lg) and rm.a_bord.is_empty():
+				# (train arrêté : il va en face de la cabine la plus proche, à 2,8 m d'elle côté extérieur de la boucle, en
+				# contournant la poulie, puis y entre par le côté ; les trains suivants s'arrêtent au même endroit)
+				var ip: int = _cabine_pulse(_lg, sk.global_position)
+				if ip >= 0:
+					var v2: VehiculeRemontee = _lg.vehicule(ip)
+					var q2: Vector3 = v2.vers_monde(Vector3(0.0, v2.place_assise(0).y, 0.0))
+					if _att == Vector3.INF:
+						var ctr: Vector3 = _ctr_pulse(_lg, true)
+						_att = Vector3(q2.x, sk.global_position.y, q2.z) + _dehors_pulse(_lg, v2, true) * 2.8
+						var mi: Vector3 = (sk.global_position + _att) * 0.5 - ctr
+						mi.y = 0.0
+						sk.chemin = [ctr + mi.normalized() * maxf(mi.length(), 7.5), _att]
+						_cab_visee = ip
+						print("       %s : train à quai après %.0f s, attente en face de la cabine %d en %s (skieur en %s)" % [_lg.name, _t, ip,
+							str(_att.snappedf(0.1)), str(sk.global_position.snappedf(0.1))])
+					elif sk.chemin.is_empty() and Vector2(sk.global_position.x - q2.x, sk.global_position.z - q2.z).length() < 4.2:
+						sk.chemin = [Vector3(q2.x, sk.global_position.y, q2.z)]
+						_cab_visee = ip
+				elif _att != Vector3.INF and sk.chemin.size() <= 1 \
+						and Vector2(sk.global_position.x - _att.x, sk.global_position.z - _att.z).length() > 0.6 \
+						and (sk.chemin.is_empty() or (sk.chemin[0] as Vector3).distance_to(_att) > 0.1):
+					sk.chemin = [_att]          # (le train est reparti sans lui : retour au point d'attente)
 			if not rm.a_bord.is_empty():
 				_y0 = sk.global_position.y
 				sk.chemin = []
@@ -305,13 +404,13 @@ func _tick() -> void:
 					str(ab0.zone(float(ab0._vehicules[int(rm.a_bord[1])][1]))), (_lg.global_transform.affine_inverse() * sk.global_position).snappedf(0.1)])
 				_phase = 3
 				_t = 0.0
-			elif _t > 60.0 and not _repris:
+			elif _t > _attente_max() and not _repris:
 				# (comme un joueur qui a raté le véhicule : on se replace une fois)
-				print("       %s : rien en 60 s, replacé au point d'embarquement" % _lg.name)
+				print("       %s : rien en %.0f s, replacé au point d'embarquement" % [_lg.name, _attente_max()])
 				_repris = true
 				_phase = 1
-			elif _t > 60.0:
-				_verif("%s (%s) : pris au départ" % [_lg.name, _lg.famille], false, "rien en 60 s, deux fois — " + _etat())
+			elif _t > _attente_max():
+				_verif("%s (%s) : pris au départ" % [_lg.name, _lg.famille], false, "rien en %.0f s, deux fois — %s" % [_attente_max(), _etat()])
 				_suivante()
 		3:
 			if _descendre and not rm.descente_inter and rm.descente_inter_possible():
@@ -366,7 +465,7 @@ func _tick() -> void:
 					not sk.embarque and d < 45.0 and sk.global_position.y > _y0 + 0.5 * (haut.y - _y0),
 					"%.0f s de trajet sur %.0f m, à %.1f m de la gare amont, +%.0f m, %.2f m du sol" % [_t, L, d,
 					sk.global_position.y - _y0, sk.global_position.y - sol])
-				if _a_pied(_lg) and not rm._reste_cabine.is_empty() and is_instance_valid(rm._reste_cabine[0]):
+				if (_a_pied(_lg) or _pulse(_lg)) and not rm._reste_cabine.is_empty() and is_instance_valid(rm._reste_cabine[0]):
 					# (debout dans la cabine, portes ouvertes : il sort à pied sur le quai d'arrivée, manette poussée vers
 					# les portes — sans commande, le jeu le garde dans la cabine pour le retour ; la vue est tournée vers
 					# les portes par le banc, le jeu n'y tourne que le skieur)
@@ -374,6 +473,8 @@ func _tick() -> void:
 					_cab_sortie = lr.vehicule(int(rm._reste_cabine[1]))
 					var cote: float = signf(lr._x_brin(true))
 					var vers: Vector3 = lr.global_transform.basis.x * cote
+					if _pulse(lr):
+						vers = _dehors_pulse(lr, _cab_sortie, false)          # (côté extérieur de la boucle)
 					_but_sortie = vers
 					sk.cam_yaw = atan2(-vers.x, -vers.z)
 					sk.entree = Vector2(0.0, 0.9)

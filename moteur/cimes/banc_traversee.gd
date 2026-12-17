@@ -195,7 +195,9 @@ func _candidat(partout: bool = false) -> int:
 		var tp: Telepherique = _lg
 		if tp._phase != "quai" or not tp.portes_ouvertes():
 			return -1
-	elif _lg.pulsee() and (_lg.vitesse_reelle > 0.0 or float(_lg.call("pulse_reprise")) <= 2.0):
+	elif _lg.pulsee() and _lg.vitesse_reelle > 0.0:
+		# (arrêt prolongé par quarts de seconde tant qu'il est sur le quai : pulse_reprise reste sous 1 s, on ne s'y fie
+		# pas — il n'allait vers la cabine qu'aux premières secondes de l'arrêt)
 		return -1
 	for i in range(_lg.nombre_vehicules()):
 		if _lg.zone_vehicule(i) != zone:
@@ -427,6 +429,18 @@ func _tick() -> void:
 					var f: Vector3 = _lg.global_transform.affine_inverse() * arr
 					var xe: float = _x_dehors(_cab)
 					_sortie = [_lg.global_transform * Vector3(xe, loc.y, loc.z), _lg.global_transform * Vector3(xe, loc.y, f.z)]
+				elif _lg.pulsee():
+					# (debout dans la cabine arrêtée — le train attend tant qu'il est sur le quai : il sort par la porte, côté
+					# extérieur de la boucle, avant de suivre son chemin ; vers ce chemin d'abord, il butait sur la paroi pleine)
+					var vc: VehiculeRemontee = _lg.vehicule(_cab)
+					var ya: float = vc.place_assise(0).y
+					var qc: Vector3 = vc.vers_monde(Vector3(0.0, ya, 0.0))
+					var ca: Vector3 = _lg.global_transform * Vector3(0.0, 0.0, -(_lg.longueur_h() + _lg.l_gare) if _monte else _lg.l_gare)
+					var e1: Vector3 = vc.vers_monde(Vector3(2.3, ya, 0.0))
+					var e2: Vector3 = vc.vers_monde(Vector3(-2.3, ya, 0.0))
+					var e: Vector3 = e1 if Vector2(e1.x - ca.x, e1.z - ca.z).length() > Vector2(e2.x - ca.x, e2.z - ca.z).length() else e2
+					var r: Vector3 = Vector3(e.x - qc.x, 0.0, e.z - qc.z).normalized()
+					_sortie = [Vector3(qc.x, sk.global_position.y, qc.z) + r * 2.5]
 				_k += 1
 				if _k >= _etapes.size():
 					_lancer_marche(arr if vias.is_empty() else _au_sol((vias[-1] as Vector2).x, (vias[-1] as Vector2).y, arr.y), vias.slice(0, maxi(vias.size() - 1, 0)), _sortie)
