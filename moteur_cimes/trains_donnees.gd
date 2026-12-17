@@ -200,12 +200,12 @@ static func _couleur(v: Variant) -> Variant:
 	return Color(float(v[0]), float(v[1]), float(v[2]), float(v[3]) if (v as Array).size() == 4 else 1.0)
 
 
-## Ligne de contact : {fils (1 ou 2), hauteur, ecart, portee}, ou {} sans ligne de contact.
+## Ligne de contact : {fils (1 ou 2), hauteur, ecart, portee, poteaux_bois (« poteaux » : « bois »)}, ou {} sans ligne de contact.
 static func _catenaire(v: Variant) -> Dictionary:
 	if not (v is Dictionary) or not _nombre((v as Dictionary).get("fils"), 1.0, 2.0):
 		return {}
 	var d: Dictionary = v
-	return {"fils": int(d["fils"]),
+	return {"fils": int(d["fils"]), "poteaux_bois": str(d.get("poteaux")) == "bois",
 		"hauteur": float(d["hauteur"]) if _nombre(d.get("hauteur"), 3.8, 7.0) else 4.6,
 		"ecart": float(d["ecart"]) if _nombre(d.get("ecart"), 0.2, 1.6) else 0.9,
 		"portee": float(d["portee"]) if _nombre(d.get("portee"), 15.0, 80.0) else 35.0}

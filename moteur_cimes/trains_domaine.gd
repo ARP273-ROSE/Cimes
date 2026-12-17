@@ -818,8 +818,12 @@ func _poteau(d: Dictionary, l: Dictionary, x: Transform3D, ecart_evitement: floa
 		xm = cote * maxf(e + 2.25, float(hors_quai[1]))
 	var yf: float = cat["hauteur"]
 	var bout: float = -cote * (float(cat["ecart"]) * 0.5 + 0.35) + (ecart_evitement if absf(ecart_evitement) > 0.5 else 0.0)
-	F.boite(F.surf(d, "galva"), Vector3(xm - 0.09, -1.2, -0.09), Vector3(xm + 0.09, yf + 1.9, 0.09), x)
-	F.boite(F.surf(d, "beton"), Vector3(xm - 0.30, -1.6, -0.30), Vector3(xm + 0.30, -0.05, 0.30), x)
+	if bool(cat.get("poteaux_bois", false)):
+		# poteau de bois (Tramway du Mont-Blanc, d'après photo : fût brut grisé, consoles d'acier), planté sans massif
+		F.cylindre(F.surf(d, "poteau_bois"), x * Transform3D(Basis.IDENTITY, Vector3(xm, 0.0, 0.0)), 0.14, 0.11, -1.2, yf + 2.0, 8, 0)
+	else:
+		F.boite(F.surf(d, "galva"), Vector3(xm - 0.09, -1.2, -0.09), Vector3(xm + 0.09, yf + 1.9, 0.09), x)
+		F.boite(F.surf(d, "beton"), Vector3(xm - 0.30, -1.6, -0.30), Vector3(xm + 0.30, -0.05, 0.30), x)
 	Rame._poutre(F.surf(d, "galva"), x * Vector3(xm, yf + 0.75, 0.0), x * Vector3(bout, yf + 0.55, 0.0), 0.06, 0.06)
 	Rame._poutre(F.surf(d, "galva"), x * Vector3(xm, yf + 1.75, 0.0), x * Vector3(lerpf(xm, bout, 0.72), yf + 0.62, 0.0), 0.025, 0.025)
 	var axes: Array = [0.0]
@@ -1531,7 +1535,7 @@ func _equiper(l: Dictionary, k: int, rang: int, cote: float, larg: float, d: Dic
 	# lampadaires : tous les 12 m au fond du quai (sous l'auvent, des lampes pendues à sa charpente)
 	# (panneau à la longueur du nom : 0,2 m par lettre, de 2,9 à 5,2 m ; aux grandes gares, un à chaque bout de l'auvent)
 	var dp: float = clampf(nom.length() * 0.1 + 0.3, 1.45, 2.6)
-	var l_auvent: float = clampf(demi - 1.5 - 2.0 * dp, 4.0, 15.0) if rang == 2 and not sous_voute else 0.0
+	var l_auvent: float = clampf(demi - 1.5 - 2.0 * dp, 4.0, 15.0) if rang == 2 and not sous_voute and not st.has("tranchee") else 0.0
 	var z_panneaux: Array = [-(l_auvent + 0.8 + dp), l_auvent + 0.8 + dp] if rang == 2 else ([-6.5] if rang == 1 else [])
 	var z: float = -demi + 1.0
 	while z <= demi - 0.9:
@@ -1549,6 +1553,20 @@ func _equiper(l: Dictionary, k: int, rang: int, cote: float, larg: float, d: Dic
 		_banc(d, _repere_gare(l, s, 4.0, cote, origine), u1 - 0.55, h, bois)
 		return
 	# (panneaux au nom du lieu : plaques bleues d'affichage_gares.gd, posées d'abord aux places z_panneaux)
+	if st.has("tranchee"):
+		# quai de gravier au pied du tunnel (Nid d'Aigle, d'après photo) : ni auvent ni bâtiment, une barrière de bois
+		# au fond du quai — poteaux ronds tous les 2 m, deux lisses (cotes ESTIMÉES)
+		var zb: float = -demi
+		while zb <= demi + 0.01:
+			var xb: Transform3D = _repere_gare(l, s, zb, cote, origine)
+			F.cylindre(F.surf(d, "bois"), xb * Transform3D(Basis.IDENTITY, Vector3(u1 - 0.12, 0.0, 0.0)), 0.06, 0.06, h - 0.3, h + 1.15, 6, 1)
+			if zb + 2.0 <= demi + 0.01:
+				var xb2: Transform3D = _repere_gare(l, s, zb + 2.0, cote, origine)
+				for yl in [h + 0.55, h + 1.05]:
+					Rame._poutre(F.surf(d, "bois"), xb * Vector3(u1 - 0.12, yl, 0.0), xb2 * Vector3(u1 - 0.12, yl, 0.0), 0.05, 0.08)
+			zb += 2.0
+		_banc(d, _repere_gare(l, s, 4.0, cote, origine), u1 - 0.75, h, bois)
+		return
 	if sous_voute:
 		_banc(d, _repere_gare(l, s, 4.0, cote, origine), u1 - 0.55, h, bois)
 		quais_corriges.append("%s %s : arrêt sous la voûte, ni bâtiment ni auvent" % [l["cle"], nom])
