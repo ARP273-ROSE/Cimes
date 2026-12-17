@@ -2874,7 +2874,9 @@ func _garde_plancher(cb: CharacterBody3D) -> void:
 		if roule and absf(loc.z) > Z_PIETON:
 			loc.z = signf(loc.z) * Z_PIETON
 			borne = true
-		if roule and _phase == "route" and absf(loc.x) > X_PIETON:
+		# (et dès que les portes se ferment à quai : celui qui s'est arrêté contre un flanc, dans la caisse, est ramené
+		# dedans au lieu de bloquer le départ — voir _skieur_dans_porte)
+		if ((roule and _phase == "route") or _portes_se_ferment()) and absf(loc.x) > X_PIETON:
 			loc.x = signf(loc.x) * X_PIETON
 			borne = true
 		if loc.y < y_pl - 0.25:
@@ -2889,6 +2891,35 @@ func _garde_plancher(cb: CharacterBody3D) -> void:
 			cb.set("support", corps)
 			cb.set("_support_xf", corps.global_transform)
 		return
+
+
+## Portes en train de se fermer (ou fermées) à quai, avant le départ.
+func _portes_se_ferment() -> bool:
+	if _phase != "quai":
+		return false
+	if portes_manu:
+		return _porte_cible <= 0.0 and _porte_anim < 1.0
+	return _t_quai < T_FERMETURE + T_PORTES
+
+
+## Skieur dans l'embrasure d'une porte (Telepherique._skieur_dans_porte) : pour le Funival, caisse étroite (2,15 m)
+## à vantaux extérieurs, seulement celui dont le centre est au droit du flanc ou au-delà. Plus loin dedans, il est à bord :
+## _garde_plancher le ramène dans la caisse quand les portes se ferment. Avant (bande de 0,55 m en dedans du flanc, faite
+## pour les téléphériques), un piéton arrêté contre le flanc, à bord, retenait la rame à quai jusqu'à T_QUAI_MAX
+## (bench_attente_vaetvient_3d du 17/12/2026 : à 0,98 m de l'axe, pas reparti en 60 s).
+func _skieur_dans_porte() -> bool:
+	if not is_inside_tree():
+		return false
+	var mn: Node = get_tree().current_scene if get_tree().current_scene != null else get_tree().root.get_node_or_null("Main")
+	var sk: Node = mn.get("skieur") if mn != null else null
+	if sk == null or not (sk is CharacterBody3D) or not sk.get("actif"):
+		return false
+	for e in _vehicules:
+		var loc: Vector3 = (e[0] as Node3D).global_transform.affine_inverse() * (sk as Node3D).global_position
+		if absf(loc.z) < VehiculeFunival.DEMI_L and absf(loc.x) > VehiculeFunival.DEMI_LARGEUR - 0.02 \
+				and absf(loc.x) < VehiculeFunival.DEMI_LARGEUR + 0.75 and loc.y > -10.0 and loc.y < 4.0:
+			return true
+	return false
 
 
 ## Caméra dans le souterrain : le relief y est masqué (main._skieur_en_tunnel), pas les gares des lignes voisines : celle
