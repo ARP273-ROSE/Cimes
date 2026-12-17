@@ -6003,6 +6003,7 @@ func _preparer_noyau() -> void:
 		"zone_locale": zone_locale(), "w_ref_montee": float(_w_ref[0]), "w_ref_descente": float(_w_ref[1]),
 		"sabots_impairs": tricable() or sabots_tph(),
 		"amort": v0.amortissement(), "zeta_propre": v0.zeta_fixe(), "dv_pince": dv_pince(),
+		"zeta_marche": v0.zeta_marche(),
 	})
 	_noyau_vehicules(n)
 	if n.has_method("set_charges"):

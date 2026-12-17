@@ -348,6 +348,7 @@ void NoyauRemontee::set_constantes(const Dictionary &c) {
 	w_ref[1] = c.get("w_ref_descente", w_ref[1]);
 	amort = c.get("amort", amort);
 	zeta_propre = c.get("zeta_propre", zeta_propre);
+	zeta_marche = c.get("zeta_marche", zeta_marche);
 	dv_pince = c.get("dv_pince", dv_pince);
 }
 
@@ -895,7 +896,10 @@ PackedFloat64Array NoyauRemontee::etape(double dt, double regime, const Vector3 
 					const double g2 = 9.81 + a_f[i].y;
 					const double L = longueur_pendule;
 					const double w0 = std::sqrt(9.81 / L);
-					const double zeta = guide ? 0.7 : (zeta_propre >= 0.0 ? zeta_propre : std::clamp(amort / m, 0.02, 0.30));
+					const double z_repos = zeta_propre >= 0.0 ? zeta_propre : std::clamp(amort / m, 0.02, 0.30);
+					// (télécabine : de la mesure au repos à la valeur en marche selon la vitesse, VehiculeRemontee.zeta_en_marche)
+					const double z_l = zeta_marche >= 0.0 ? z_repos + (zeta_marche - z_repos) * std::clamp((double)vel.length() / 3.0, 0.0, 1.0) : z_repos;
+					const double zeta = guide ? 0.7 : z_l;
 					// pince qui s'ouvre ou se ferme : échelon de vitesse au point d'attache, comme VehiculeRemontee.balancer
 					const int8_t g_now = en_gare ? 1 : 0;
 					if (i < gare_prec.size()) {

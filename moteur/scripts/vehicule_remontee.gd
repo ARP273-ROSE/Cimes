@@ -1141,7 +1141,7 @@ func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 	var L: float = longueur_pendule
 	var w0: float = sqrt(9.81 / L)
 	# amortissement propre (articulation) ; l'air s'y ajoute plus bas (zeta_propre)
-	var zeta: float = 0.7 if en_gare and not libre else zeta_propre()
+	var zeta: float = 0.7 if en_gare and not libre else zeta_en_marche(v.length())
 	# pince qui s'ouvre (arrivée : les pneus du ralentisseur reprennent le véhicule un peu moins vite que le câble) ou
 	# se ferme (départ : le câble, un peu plus rapide que le lanceur, l'emporte) : échelon de vitesse dv_pince au point
 	# d'attache, soit dphi = ± dv / L ; le lissage de l'accélération (3 /s en gare) l'effaçait
@@ -1214,6 +1214,14 @@ func amortissement() -> float:
 ##  - cabines de téléphérique et de 3S : inchangé, clamp(90 / masse, 0,02, 0,30) (pas de mesure trouvée ; chariots
 ##    à plusieurs galets et freins de balancement selon les installations).
 const ZETA_TELECABINE: float = 0.0035
+## Télécabine en marche (câble qui défile, pince sur ses galets, air) : 0,03. La mesure de 0,0035 est faite pendue à un
+## point fixe ; en marche, aucune mesure publiée trouvée. 0,03 : la plus petite valeur, par pas de 0,005, qui
+## garde l'amortissement demandé par le retour d'utilisateur du 22/10/2026 (« se balance et s'amortit selon sa
+## masse », bench_remontee_dynamique_3d : −30 % en 20 s pour la TCD10 de 850 kg, malgré les pylônes). Avec 0,0035 en
+## marche, la cabine gardait 7,8° 20 s après le lanceur (6,8° à la sortie). Le passage de l'un à l'autre suit la
+## vitesse du véhicule (V_ZETA_MARCHE) : à l'arrêt d'urgence et au lâcher, câble arrêté, on retrouve la mesure.
+const ZETA_TELECABINE_MARCHE: float = 0.03
+const V_ZETA_MARCHE: float = 3.0     # m/s : en dessous, ζ passe linéairement de la valeur en marche à celle au repos
 const AIR_MAX: float = 30.0          # m/s, air relatif pris en compte au plus
 const ZETA_SIEGE: float = 0.01
 
@@ -1221,6 +1229,23 @@ const ZETA_SIEGE: float = 0.01
 func zeta_propre() -> float:
 	var z: float = zeta_fixe()
 	return z if z >= 0.0 else clampf(amortissement() / masse, 0.02, 0.30)
+
+
+## ζ en marche pour un véhicule qui va à `vitesse` m/s (télécabines : de ZETA_TELECABINE à l'arrêt à
+## ZETA_TELECABINE_MARCHE dès V_ZETA_MARCHE ; les autres : zeta_propre). Même calcul dans le noyau C++.
+func zeta_en_marche(vitesse: float) -> float:
+	var z: float = zeta_propre()
+	var zm: float = zeta_marche()
+	if zm < 0.0:
+		return z
+	return lerpf(z, zm, clampf(vitesse / V_ZETA_MARCHE, 0.0, 1.0))
+
+
+## ζ des télécabines en marche ; -1 : sans objet (passé au noyau C++).
+func zeta_marche() -> float:
+	if zeta_fixe() == ZETA_TELECABINE:
+		return ZETA_TELECABINE_MARCHE
+	return -1.0
 
 
 ## ζ propre indépendant de la masse ; -1 : selon la masse (téléphérique, 3S). Passé tel quel au noyau C++.

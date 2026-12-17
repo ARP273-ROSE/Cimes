@@ -56,7 +56,8 @@ class NoyauRemontee : public RefCounted {
 	bool sabots_impairs = false;
 	double amort = 90.0;            // ζ = amort / masse (téléphériques et 3S : cabines 90)
 	double dv_pince = 0.0;          // secousse de la pince débrayable (m/s), LigneRemontee.dv_pince
-	double zeta_propre = -1.0;      // ζ de l'articulation, fixe (télécabines, sièges) ; < 0 : amort / masse
+	double zeta_propre = -1.0;
+	double zeta_marche = -1.0;      // ζ des télécabines en marche (VehiculeRemontee.zeta_en_marche) ; < 0 : sans objet      // ζ de l'articulation, fixe (télécabines, sièges) ; < 0 : amort / masse
 	Vector3 vent;
 	double k_aire = 0.0;   // appuis aux bouts des sabots (3S, téléphériques)
 	bool sens_droite = true;
