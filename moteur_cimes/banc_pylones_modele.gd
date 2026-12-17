@@ -1,10 +1,9 @@
 ## Pylônes de télésiège / télécabine d'après le modèle 3D acheté (PyloneRemontee, mode modèle) — ou le dessin, avec
 ## --sans-pylone-modele —, par ligne demandée, une fois construite et en marche :
 ##   - galets ↔ câble : pour chaque galet de chaque paire, le skieur posé au pied de chaque pylône (galets calés sur le
-##     câble affiché), écart entre la jante du galet dessiné (sommets du maillage du modèle, dans le plan du câble ; le
-##     dessin : cercle de rayon R_GALET) et la surface du câble, perpendiculairement au câble ; échec au-delà de 0,02 m ;
-##   - balanciers : écart entre les axes des paires et les attaches de leur balancier (et des poutres), angle du
-##     balancier moins l'angle de la corde de ses deux attaches ;
+##     câble affiché), écart entre la jante du galet (galets du moteur : cercle de rayon R_GALET) et la surface du câble,
+##     perpendiculairement au câble ; échec au-delà de 0,02 m ;
+##   - consoles (mode modèle) : pivot du bout de traverse de la tête du modèle au-dessus du câble (échec sous 0,3 m) ;
 ##   - coût : pour les pylônes de la ligne (nœuds P1, P2…), nombre de maillages, de surfaces (appels de dessin) et de
 ##     triangles comptés sur la scène construite ;
 ##   - --capture=DOSSIER : pylône --pylone=N (défaut : celui du milieu) en entier, sa tête en gros plan, puis la tête au
@@ -34,8 +33,7 @@ var _pire: float = 0.0
 var _n_gal: int = 0
 var _n_hors: int = 0
 var _n_cales: int = 0
-var _pire_bal: float = 0.0
-var _pire_ang: float = 0.0
+var _pire_bal: float = INF     # pivot de traverse le plus bas au-dessus du câble (mode modèle)
 
 
 func _initialize() -> void:
@@ -69,8 +67,7 @@ func _suivante() -> void:
 	_n_gal = 0
 	_n_hors = 0
 	_n_cales = 0
-	_pire_bal = 0.0
-	_pire_ang = 0.0
+	_pire_bal = INF
 	_debut = Time.get_ticks_msec()
 	_main.aller_a_remontee(_lg)
 
@@ -151,22 +148,12 @@ func _poser_skieur(py: PyloneRemontee) -> void:
 		(sk as CharacterBody3D).velocity = Vector3.ZERO
 
 
-## Jante d'un galet, repère de sa paire : sommets du maillage du modèle (dans le plan du câble), ou cercle du dessin.
-func _jante(s: float, z: float, modele: bool) -> PackedVector3Array:
+## Jante d'un galet (dessin du moteur), repère de sa paire.
+func _jante(s: float, z: float) -> PackedVector3Array:
 	var out: PackedVector3Array = PackedVector3Array()
-	if modele:
-		var g: Array = PyloneRemontee.tsd_galet()
-		var k: float = PyloneRemontee.R_GALET / float(g[0])
-		var m: ArrayMesh = PyloneRemontee._tsd_maille("galet", "moyeu")
-		for si in range(m.get_surface_count()):
-			for v in (MeshMerge.tableaux(m, si)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
-				var q: Vector3 = (v - (g[1] as Vector3)) * k
-				if absf(q.x) < 0.02:
-					out.append(q + Vector3(0, -s * 0.11, z))
-	else:
-		for i in range(96):
-			var a: float = TAU * i / 96.0
-			out.append(Vector3(0, -s * 0.11 + cos(a) * PyloneRemontee.R_GALET, z + sin(a) * PyloneRemontee.R_GALET))
+	for i in range(96):
+		var a: float = TAU * i / 96.0
+		out.append(Vector3(0, -s * 0.11 + cos(a) * PyloneRemontee.R_GALET, z + sin(a) * PyloneRemontee.R_GALET))
 	return out
 
 
@@ -192,7 +179,7 @@ func _mesurer(py: PyloneRemontee, d: float) -> void:
 			var xf: Transform3D = tete.transform * piv.transform
 			for dz in ([-demi, demi] if absf(demi) > 0.001 else [0.0]):
 				var g: float = INF
-				for q in _jante(s, dz, py._tsd):
+				for q in _jante(s, dz):
 					var v: Vector3 = xf * q
 					var y0: float = yc.call(v.z)
 					var ca: float = cos(atan2(float(yc.call(v.z + 0.5)) - float(yc.call(v.z - 0.5)), 1.0))
@@ -203,30 +190,23 @@ func _mesurer(py: PyloneRemontee, d: float) -> void:
 					_n_hors += 1
 				if absf(g) > absf(pire_py):
 					pire_py = g
-		# balanciers (mode modèle) : attaches sur les axes des paires, angle sur leur corde
-		for b in py._bal_tsd[brin]:
-			var n: Node3D = b[0]
-			var A: Vector3 = py._tsd_point(b[1])
-			var B: Vector3 = py._tsd_point(b[2])
-			# (la base du nœud contient le retournement et l'allongement : attaches du modèle telles quelles)
-			var a2: Vector3 = n.transform * Vector3(0, float(b[5]), float(b[3]))
-			var b2: Vector3 = n.transform * Vector3(0, float(b[5]), float(b[4]))
-			_pire_bal = maxf(_pire_bal, maxf(a2.distance_to(A), b2.distance_to(B)))
-			var ang: float = atan2(a2.y - b2.y, a2.z - b2.z) - atan2(A.y - B.y, A.z - B.z)
-			_pire_ang = maxf(_pire_ang, absf(rad_to_deg(wrapf(ang, -PI, PI))))
+		# (mode modèle) consoles : pivot du bout de traverse au-dessus du câble
+		if py._tsd:
+			var P: Vector3 = tete.transform.affine_inverse() * (py._xf_tete * py._tsd_bras(tete, py._y_h_tsd))
+			_pire_bal = minf(_pire_bal, P.y)
 	if absf(pire_py) > absf(_pire):
 		_pire = pire_py
 	print("  %s %s d=%.0f %s : pire écart galet ↔ câble %+.4f m" % [_lg.name, py.name, d, "calé" if cale else "repos", pire_py])
 
 
 func _bilan() -> void:
-	print("%s : %d galets mesurés sur %d pylônes (%d calés), pire écart %+.4f m, %d au-delà de %.2f m ; balanciers : attache ≤ %.4f m, angle ≤ %.2f°" % [
-		_lg.name, _n_gal, _lg._pyl.size(), _n_cales, _pire, _n_hors, SEUIL, _pire_bal, _pire_ang])
+	print("%s : %d galets mesurés sur %d pylônes (%d calés), pire écart %+.4f m, %d au-delà de %.2f m ; pivots de traverse ≥ %+.3f m au-dessus du câble" % [
+		_lg.name, _n_gal, _lg._pyl.size(), _n_cales, _pire, _n_hors, SEUIL, _pire_bal])
 	if _n_hors > 0 or _n_gal == 0:
 		print("[ECHEC] %s : %d galets à plus de %.2f m du câble" % [_lg.name, _n_hors, SEUIL])
 		_ok = false
-	if _pire_bal > 0.005:
-		print("[ECHEC] %s : balancier décroché de %.3f m" % [_lg.name, _pire_bal])
+	if _pire_bal < 0.3:
+		print("[ECHEC] %s : pivot de traverse à %+.3f m du câble (consoles)" % [_lg.name, _pire_bal])
 		_ok = false
 
 
