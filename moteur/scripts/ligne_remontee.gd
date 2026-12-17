@@ -5943,6 +5943,8 @@ func _etape_noyau(delta: float) -> void:
 		_onde_amp, _onde_t, _a_montee, actives)
 	for i in range(mini(ss.size(), _vehicules.size())):
 		_vehicules[i][1] = ss[i]
+	if teleski():
+		PercheMeca.etape_noyau(self)      # (perches : pendule et rappel, sur les véhicules posés par le noyau)
 	if tricable() and _corps_proche:
 		for i3 in range(mini(ss.size(), _vehicules.size())):
 			_articuler_chariot_3s(i3)
@@ -8331,28 +8333,9 @@ func _placer(i: int) -> void:
 	v.transform = Transform3D(bv, pt[0])
 	# (brin de montée : la place du véhicule ne change plus d'ici la fin)
 	var montee_v: bool = _cote((pt[0] as Vector3)) == signe_montee
-	if famille == "perche_debrayable":
-		v.ecarter_tkd(ecart_guides_tkd(-(pt[0] as Vector3).z, montee_v) \
-			if z[0] == "ligne" and not au_rail else 0.0)
-		# perche sans skieur (retour, demi-tours) : pendule — menée par les guides, poussée dehors par la centrifuge
-		# dans le demi-tour, libre ensuite (VehiculeRemontee.balancer_perche)
-		var en_montee: bool = montee_v and z[0] == "ligne"
-		if _dt > 0.0 and not au_rail and not en_montee and i != perche_joueur and not _tires_tendues.has(i):
-			var a_lat: float = 0.0
-			if z[0] != "ligne":
-				# courbure du chemin en plan (demi-tour : 1/R ; parties droites de la gare : 0)
-				var t0: Vector3 = _point_cable(s - 0.5)[1]
-				var t1: Vector3 = _point_cable(s + 0.5)[1]
-				t0.y = 0.0
-				t1.y = 0.0
-				var kappa: float = t0.normalized().angle_to(t1.normalized()) if t0.length() > 1e-4 and t1.length() > 1e-4 else 0.0
-				var vv: float = vitesse_en(s) * regime()
-				a_lat = vv * vv * kappa
-			# gare motrice (aval) : les guides en U sous la roue (TeleskiGare._guides_tkd, tube du bas à 1,4 m sous
-			# le câble, 0,22 m dehors de l'articulation) retiennent la perche que la centrifuge pousse dehors (retour
-			# d'essai PC du 29/11/2026 : « le guide du demi-tour ne marche pas, les perches dépassent »)
-			var plafond: float = PLAFOND_GUIDE_TKD if z[0] == "gare_aval" else 1.2
-			v.balancer_perche(_dt, v.ecart_tkd, a_lat, plafond)
+	if teleski():
+		# perches : guides des pylônes (TKD), pendule sans skieur, rappel amorti au lâcher (PercheMeca)
+		PercheMeca.placer(self, v, i, String(z[0]), s, pt[0], montee_v, au_rail, _corps_proche)
 	# la pince suit la pente du câble ; la partie suspendue balance
 	var d3: Vector3 = pt[1]
 	v.inclinaison(atan2(d3.y, Vector2(d3.x, d3.z).length()))

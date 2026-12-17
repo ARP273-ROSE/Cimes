@@ -4120,12 +4120,35 @@ func _suspente_tkd() -> void:
 func longueur_perche(d: float) -> void:
 	if _perche_tige == null:
 		return
+	if d <= 0.0 and meca_perche != null and meca_perche.anime():
+		return              # lâchée près de la caméra : rappel amorti et balancement (PercheMeca), pas de repli d'un coup
 	if d <= 0.0 and _bras != null:
 		_bras.rotation = Vector3.ZERO
 	if famille == "perche_debrayable":
 		_telescoper(d if d > 0.0 else TKD_REPOS)
 		return
 	deroule(0.0 if d <= 0.0 else (d - 0.45 - 1.12 - 0.25) / (3.6 - 0.25))
+
+
+var meca_perche: PercheMeca = null       # pendule et rappel de la perche (chantier « mécanismes réels », étape 6)
+
+
+## Perche au repos d'un coup (PercheMeca.repos : au loin, au magasin).
+func _poser_repos() -> void:
+	if _bras != null:
+		_bras.rotation = Vector3.ZERO
+	if famille == "perche_debrayable":
+		_telescoper(TKD_REPOS)
+	else:
+		deroule(0.0)
+
+
+## Enrouleur : corde de longueur l (m) sous le bras, perche au bout (PercheMeca).
+func deroule_longueur(l: float) -> void:
+	if _corde == null:
+		return
+	_corde.scale = Vector3(1, l, 1)
+	_perche_tige.position = Vector3(0, -l, 0)
 
 
 func deroule(t: float) -> void:
