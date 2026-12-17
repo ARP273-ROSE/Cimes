@@ -362,8 +362,6 @@ func _modele_siege() -> String:
 ## Câble en gare et longueur des gares : ce dont dépend le tracé du câble (construire, cable_calcule).
 func _reglages_trace() -> void:
 	H_CABLE_GARE = VehiculeRemontee.hauteur_cable_gare(famille)
-	if Modeles3D.existe(_modele_siege()):
-		H_CABLE_GARE += VehiculeRemontee.HS_GOUTTE - 2.05      # (siège goutte : suspente du modèle, plus courte)
 	l_gare = l_gare_pour(famille)
 	if jumelee != null and role == "bas" and not continu:
 		l_gare += ALLONGE_BAS            # double embarquement, puis le lanceur plus loin
