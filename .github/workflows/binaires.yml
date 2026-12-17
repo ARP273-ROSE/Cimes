@@ -241,6 +241,20 @@ jobs:
             test -s "sortie/windows/moteur_exporte/$f" || { echo "::error::$f absente de l'export Windows"; exit 1; }
           done
           chmod +x sortie/linux-x86_64/moteur_exporte/cimes_3d.x86_64
+      # Adresses des serveurs (moteur/scripts/serveurs.gd) : jamais dans le dépôt, seulement dans le secret du dépôt ;
+      # posées à côté de l'exécutable. Secret absent : jeu à plusieurs et collecte coupés, comme avant.
+      - name: Réglages des serveurs
+        shell: bash
+        env:
+          SERVEURS_CFG: ${{ secrets.CIMES_SERVEURS_CFG }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SERVEURS_CFG}" ]; then echo "pas de réglages de serveurs : fonction coupée"; exit 0; fi
+          for d in sortie/linux-x86_64/moteur_exporte sortie/windows/moteur_exporte; do
+            printf '%s\n' "$SERVEURS_CFG" > "$d/serveurs.cfg"
+          done
+          grep -q '^\[serveurs\]' sortie/windows/moteur_exporte/serveurs.cfg || { echo "::error::serveurs.cfg sans [serveurs]"; exit 1; }
+          echo "serveurs.cfg posé ($(grep -c '=' sortie/windows/moteur_exporte/serveurs.cfg) adresse(s))"
       - name: Outil et stations
         shell: bash
         env:
