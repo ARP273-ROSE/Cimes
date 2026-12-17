@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Pack haute définition d'une station (ordinateurs) : relief au mètre, arbres et photo aérienne de l'IGN
-(LiDAR HD et BD ORTHO, Licence Ouverte Etalab 2.0) en France, de swisstopo (swissALTI3D, SWISSIMAGE) en Suisse. Repris de l'outil du simulateur de
+(LiDAR HD et BD ORTHO, Licence Ouverte Etalab 2.0) en France, de swisstopo (swissALTI3D, swissSURFACE3D Raster, SWISSIMAGE,
+données ouvertes OGD) en Suisse. Repris de l'outil du simulateur de
 Tignes – Val d'Isère, rendu indépendant du lieu : la grille est celle du relevé (outils/releve_station.py).
 
   pack_hd_station.py RELEVE telecharger DOSSIER [mnt|mnh|ortho …]
@@ -10,9 +11,11 @@ Tignes – Val d'Isère, rendu indépendant du lieu : la grille est celle du rel
   pack_hd_station.py RELEVE ortho_secours DOSSIER  là où aucune source n'a de relief au mètre : photo satellite à 10 m
   pack_hd_station.py RELEVE relief DOSSIER       pyramide d'altitudes 1/2/4/8 m : DOSSIER/relief.pnhd
   pack_hd_station.py RELEVE relief_fin DOSSIER   sol à 5 m des données du paquet : RELEVE/moteur/relief_fin.bin
+  pack_hd_station.py RELEVE mnh_suisse DOSSIER   en Suisse, hauteur de végétation de swissSURFACE3D, à lancer après « suisse »
   pack_hd_station.py RELEVE arbres DOSSIER       arbres de la hauteur de végétation : DOSSIER/arbres.pnhd
   pack_hd_station.py RELEVE decor DOSSIER        bâtiments en 3D, routes, barrages (BD TOPO) : RELEVE/moteur/decor.bin
   pack_hd_station.py RELEVE batiments DOSSIER    bâtiments BD TOPO, puis retire les arbres qui tombent dessus
+  pack_hd_station.py RELEVE batiments_osm DOSSIER  de même avec les bâtiments OSM (Suisse, hors BD TOPO)
   pack_hd_station.py RELEVE tout DOSSIER         toutes les étapes dans l'ordre
 
 RELEVE est le dossier du relevé (station.json, relief.grille, relief.f32). Puis la photo aérienne :
@@ -491,8 +494,33 @@ def batiments(dossier):
         json.dump(sortie, s)
 
 
+def batiments_osm(dossier):
+    """Emprises des bâtiments d'OpenStreetMap (ODbL), là où la BD TOPO ne va pas (Suisse) : DOSSIER/batiments_osm.json,
+    même format que batiments.json. Réponse brute gardée dans DOSSIER/osm/batiments.json (reprise sans re-télécharger)."""
+    import json
+    import urllib.parse
+    os.makedirs(os.path.join(dossier, 'osm'), exist_ok=True)
+    brut = os.path.join(dossier, 'osm', 'batiments.json')
+    if not os.path.exists(brut):
+        sud, ouest, nord, est = emprise_geo()
+        q = '[out:json][timeout:600];way["building"](%.6f,%.6f,%.6f,%.6f);out geom;' % (sud, ouest, nord, est)
+        d = lire_brut('https://overpass-api.de/api/interpreter?' + urllib.parse.urlencode({'data': q}))
+        with open(brut + '.tmp', 'wb') as s:
+            s.write(d)
+        os.replace(brut + '.tmp', brut)
+    sortie = []
+    for e in json.load(open(brut, encoding='utf-8')).get('elements', []):
+        g = e.get('geometry')
+        if e.get('type') != 'way' or not isinstance(g, list) or len(g) < 3:
+            continue
+        sortie.append([[round((float(p['lon']) - LON_O) * M_LON, 1), round((LAT_O - float(p['lat'])) * M_LAT, 1)] for p in g])
+    print('bâtiments OSM', len(sortie), flush=True)
+    with open(os.path.join(dossier, 'batiments_osm.json'), 'w') as s:
+        json.dump(sortie, s)
+
+
 def nettoyer_arbres(dossier, marge=6.0):
-    """Retire de arbres.pnhd ce qui tombe sur un bâtiment (un toit vu comme un sommet)."""
+    """Retire de arbres.pnhd ce qui tombe sur un bâtiment (un toit vu comme un sommet) : BD TOPO, et OSM s'il est là."""
     import json
     import numpy as np
     import struct
@@ -502,8 +530,10 @@ def nettoyer_arbres(dossier, marge=6.0):
     pas = 2.0
     im = Image.new('1', (int((X1 - X0) / pas) + 1, int((Z1 - Z0) / pas) + 1))
     d = ImageDraw.Draw(im)
-    for r in json.load(open(os.path.join(dossier, 'batiments.json'))):
-        d.polygon([((x - X0) / pas, (z - Z0) / pas) for x, z in r], fill=1)
+    for nom in ('batiments.json', 'batiments_osm.json'):          # (BD TOPO en France, OSM en Suisse)
+        if os.path.exists(os.path.join(dossier, nom)):
+            for r in json.load(open(os.path.join(dossier, nom))):
+                d.polygon([((x - X0) / pas, (z - Z0) / pas) for x, z in r], fill=1)
     bati = ndimage.binary_dilation(np.asarray(im), iterations=int(marge / pas))
     print('bâti %.2f %%' % (bati.mean() * 100), flush=True)
     f = os.path.join(dossier, 'arbres.pnhd')
@@ -811,6 +841,27 @@ def emprise_geo():
     return LAT_O - Z1 / M_LAT, LON_O + X0 / M_LON, LAT_O - Z0 / M_LAT, LON_O + X1 / M_LON      # sud, ouest, nord, est
 
 
+def dalles_ch(stac, gsd):
+    """Dalles d'un kilomètre de swisstopo qui touchent le domaine : {« EEEE-NNNN » : (identifiant, adresse du GeoTIFF)},
+    la plus récente de chaque dalle."""
+    sud, ouest, nord, est = emprise_geo()
+    dalles, u = {}, '%s?bbox=%.5f,%.5f,%.5f,%.5f&limit=100' % (stac, ouest, sud, est, nord)
+    while u and len(dalles) < 20000:
+        g = json.loads(lire_brut(u))
+        for f in g.get('features', []):
+            cle = str(f.get('id', '')).split('_')[-1]
+            if not re.fullmatch(r'\d{4}-\d{4}', cle):
+                continue
+            for nom, a in f.get('assets', {}).items():
+                if nom.endswith('.tif') and a.get('eo:gsd') == gsd and str(a.get('href', '')).startswith('https://data.geo.admin.ch/'):
+                    if cle not in dalles or str(f['id']) > dalles[cle][0]:          # (la plus récente)
+                        dalles[cle] = (str(f['id']), a['href'])
+        u = next((l.get('href') for l in g.get('links', []) if l.get('rel') == 'next'), None)
+        if u and not str(u).startswith('https://data.geo.admin.ch/'):       # (la page suivante reste chez le même service)
+            u = None
+    return dalles
+
+
 def suisse(dossier):
     """Là où le relevé français n'a rien : le relief suisse à 2 m, rééchantillonné sur la grille du jeu. Écrit dans
     les tuiles de DOSSIER/mnt (créées si la France n'est pas une source) et garde, tuile par tuile, le masque des
@@ -821,21 +872,7 @@ def suisse(dossier):
     from scipy import ndimage
     for d in ('ch_mnt', 'ch_masque', 'mnt'):
         os.makedirs(os.path.join(dossier, d), exist_ok=True)
-    sud, ouest, nord, est = emprise_geo()
-    dalles, u = {}, '%s?bbox=%.5f,%.5f,%.5f,%.5f&limit=100' % (STAC_CH, ouest, sud, est, nord)
-    while u and len(dalles) < 20000:
-        g = json.loads(lire_brut(u))
-        for f in g.get('features', []):
-            cle = str(f.get('id', '')).split('_')[-1]
-            if not re.fullmatch(r'\d{4}-\d{4}', cle):
-                continue
-            for nom, a in f.get('assets', {}).items():
-                if nom.endswith('.tif') and a.get('eo:gsd') == PAS_CH and str(a.get('href', '')).startswith('https://data.geo.admin.ch/'):
-                    if cle not in dalles or str(f['id']) > dalles[cle][0]:          # (la plus récente)
-                        dalles[cle] = (str(f['id']), a['href'])
-        u = next((l.get('href') for l in g.get('links', []) if l.get('rel') == 'next'), None)
-        if u and not str(u).startswith('https://data.geo.admin.ch/'):       # (la page suivante reste chez le même service)
-            u = None
+    dalles = dalles_ch(STAC_CH, PAS_CH)
     print('dalles suisses', len(dalles), flush=True)
     if not dalles:
         return
@@ -893,6 +930,80 @@ def suisse(dossier):
                     sortie.write(a.astype('<f4').tobytes())
                 os.replace(f + '.tmp', f)
     print('nœuds pris au relief suisse : %d (%.1f %%)' % (pris, 100.0 * pris / (NI * NJ)), flush=True)
+
+
+STAC_MNS_CH = 'https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swisssurface3d-raster/items'
+
+
+def mnh_suisse(dossier):
+    """Hauteur de végétation en Suisse, faite comme le MNH de l'IGN : modèle de surface swissSURFACE3D Raster (0,5 m,
+    swisstopo, données ouvertes OGD) moins le relief du jeu, sur les seuls nœuds venus de Suisse (DOSSIER/ch_masque,
+    voir suisse()) : un nœud n'a qu'une source, pas d'arbre en double à la frontière. Écrit dans les tuiles de
+    DOSSIER/mnh (créées s'il n'y en a pas) ; « arbres » les détecte ensuite comme en France. À lancer après « suisse »."""
+    import numpy as np
+    import tifffile
+    from pyproj import Transformer
+    from scipy import ndimage
+    for d in ('ch_mns', 'mnh'):
+        os.makedirs(os.path.join(dossier, d), exist_ok=True)
+    dalles = dalles_ch(STAC_MNS_CH, 0.5)
+    print('dalles de surface suisses', len(dalles), flush=True)
+    if not dalles:
+        return
+    pas = 1.0                         # (0,5 m réduit à 1 m par le maximum de 2 × 2 : le sommet d'un arbre reste)
+    es = [int(c.split('-')[0]) for c in dalles]
+    ns = [int(c.split('-')[1]) for c in dalles]
+    e0, n1 = min(es) * 1000.0, (max(ns) + 1) * 1000.0
+    W, H = int((max(es) + 1 - min(es)) * 1000 / pas), int((max(ns) + 1 - min(ns)) * 1000 / pas)
+    m = np.memmap(os.path.join(dossier, '_ch_mns.dat'), '<f4', 'w+', shape=(H, W))
+    m[:] = np.nan
+    cote = int(1000 / pas)
+    for k, (cle, (_, href)) in enumerate(sorted(dalles.items())):
+        f = os.path.join(dossier, 'ch_mns', cle + '.tif')
+        if not os.path.exists(f):
+            d = lire_brut(href)
+            with open(f + '.tmp', 'wb') as sortie:
+                sortie.write(d)
+            os.replace(f + '.tmp', f)
+            time.sleep(0.05)
+        a = tifffile.TiffFile(f).pages[0].asarray().astype('f4')
+        if a.shape != (2 * cote, 2 * cote):
+            continue
+        a[(a < -500.0) | (a > 9000.0)] = np.nan
+        a = a.reshape(cote, 2, cote, 2).max(axis=(1, 3))
+        c, r = int((int(cle.split('-')[0]) * 1000.0 - e0) / pas), int((n1 - (int(cle.split('-')[1]) + 1) * 1000.0) / pas)
+        m[r:r + cote, c:c + cote] = a
+        if k % 50 == 0:
+            print('dalle', k, '/', len(dalles), flush=True)
+    vers = Transformer.from_crs(4326, 2056, always_xy=True)
+    pg = 200
+    jg, ig = np.meshgrid(np.arange(0, NJ + pg, pg), np.arange(0, NI + pg, pg))
+    ec, nc = vers.transform(LON_O + (X0 + jg * PX) / M_LON, LAT_O - (Z0 + ig * PZ) / M_LAT)
+    pris = 0
+    for ti in range(0, NI, T):
+        for tj in range(0, NJ, T):
+            h, w = min(T, NI - ti), min(T, NJ - tj)
+            fm = os.path.join(dossier, 'ch_masque', '%05d_%05d.npy' % (ti, tj))
+            if not os.path.exists(fm):
+                continue
+            masque = np.unpackbits(np.load(fm))[:h * w].reshape(h, w).astype(bool)
+            if not masque.any():
+                continue
+            sol = np.fromfile(os.path.join(dossier, 'mnt', '%05d_%05d.bin' % (ti, tj)), '<f4').reshape(h, w)
+            f = os.path.join(dossier, 'mnh', '%05d_%05d.bin' % (ti, tj))
+            a = np.fromfile(f, '<f4').reshape(h, w).copy() if os.path.exists(f) else np.full((h, w), -9999.0, 'f4')
+            jj, ii = np.meshgrid(np.arange(tj, tj + w) / pg, np.arange(ti, ti + h) / pg)
+            e = ndimage.map_coordinates(ec, [ii, jj], order=1)
+            n = ndimage.map_coordinates(nc, [ii, jj], order=1)
+            r = ndimage.map_coordinates(m, [(n1 - n) / pas - 0.5, (e - e0) / pas - 0.5], order=1, mode='constant', cval=np.nan)
+            v = r - sol
+            v = np.where(np.isfinite(v), v, -9999.0)
+            a[masque] = v[masque]
+            pris += int((masque & (v > 2.0)).sum())
+            with open(f + '.tmp', 'wb') as sortie:
+                sortie.write(a.astype('<f4').tobytes())
+            os.replace(f + '.tmp', f)
+    print('nœuds suisses de plus de 2 m de végétation ou de bâti : %d' % pris, flush=True)
 
 
 VDA = ''                              # --vda=FICHIER : relief d'Aoste converti (u16 en décimètres + FICHIER.json)
@@ -1121,6 +1232,8 @@ if __name__ == '__main__':
     if quoi == 'suisse' or (quoi == 'tout' and ch):
         suisse(dossier)
         ortho_suisse(dossier)
+    if quoi == 'mnh_suisse' or (quoi == 'tout' and ch):
+        mnh_suisse(dossier)
     if quoi == 'aoste' or (quoi == 'tout' and 'vda' in SOURCES):
         aoste(dossier)
     if quoi == 'ortho_secours' or (quoi == 'tout' and (ch or 'vda' in SOURCES)):
@@ -1129,11 +1242,14 @@ if __name__ == '__main__':
         carreler_altitudes(dossier, os.path.join(dossier, 'relief.pnhd'))
     if quoi in ('relief_fin', 'tout'):
         relief_fin(dossier, os.path.join(RELEVE, 'moteur', 'relief_fin.bin'))
-    if quoi == 'arbres' or (quoi == 'tout' and fr):
+    if quoi == 'arbres' or (quoi == 'tout' and (fr or ch)):
         arbres(dossier, os.path.join(dossier, 'arbres.pnhd'))
     if quoi == 'decor' or (quoi == 'tout' and fr):
         decor(dossier, os.path.join(RELEVE, 'moteur', 'decor.bin'))
     if quoi == 'batiments' or (quoi == 'tout' and fr):
         batiments(dossier)
+    if quoi == 'batiments_osm' or (quoi == 'tout' and ch):
+        batiments_osm(dossier)
+    if quoi in ('batiments', 'batiments_osm') or (quoi == 'tout' and (fr or ch)):
         nettoyer_arbres(dossier)
     print(json.dumps({'ni': NI, 'nj': NJ}))
