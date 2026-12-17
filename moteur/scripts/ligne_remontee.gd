@@ -470,6 +470,8 @@ func _construire_corps() -> void:
 	await _construire_table()
 	await _pause("table de parcours")
 	await _peupler()
+	# cames des portes, rampes des garde-corps (géométrie du véhicule : après le peuplement)
+	CommandesGare.rails(self)
 	if _chantier == null:
 		# (pendant le fil, la ligne reste « à l'arrêt » pour le reste du jeu
 		# jusqu'au rattachement : sons, niveaux de détail lisent `roule`)

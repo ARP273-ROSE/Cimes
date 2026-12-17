@@ -10,6 +10,8 @@
 ## Échec au-delà de SEUIL m (après soustraction de l'écart déjà présent en marche pour les va-et-vient).
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_accroche.gd -- --mode=normal --station=X.cimes
 ##       --lignes=clé1,clé2 [--sans-noyau] [--capture=dossier]   (capture : vue de côté d'une cabine pendant l'arrêt)
+##       [--capture-quai=dossier]   (en marche, gare aval : vues de côté d'un véhicule au passage de quatre places — pince
+##       qui s'ouvre, portes ou garde-corps qui bougent, quai, sortie —, vues depuis le quai, côté portes)
 extends SceneTree
 
 const SEUIL: float = 0.08
@@ -29,6 +31,9 @@ var _base_vv: Dictionary = {}        # va-et-vient : écart véhicule − porteu
 var _capture: String = ""
 var _diag: int = 0
 var _capture_gare: String = ""   # dossier : vues des deux gares de la ligne (avant la marche)
+var _capture_quai: String = ""   # dossier : vues d'un véhicule à quatre places de la gare aval (en marche)
+var _quai_faits: Dictionary = {}
+var _quai_occupe: bool = false
 var _n_mes: Dictionary = {}          # phase -> nombre de mesures
 var _debut: int = 0
 
@@ -39,6 +44,8 @@ func _initialize() -> void:
 			_seules = a.trim_prefix("--lignes=").split(",", false)
 		elif a == "--sans-noyau":
 			LigneRemontee.noyau_desactive = true
+		elif a.begins_with("--capture-quai="):
+			_capture_quai = a.trim_prefix("--capture-quai=")
 		elif a.begins_with("--capture-gare="):
 			_capture_gare = a.trim_prefix("--capture-gare=")
 		elif a.begins_with("--capture="):
@@ -51,6 +58,7 @@ func _initialize() -> void:
 func _suivante() -> void:
 	if _lg != null:
 		_bilan()
+	_quai_faits.clear()
 	if _a_faire.is_empty():
 		print("BANC_ACCROCHE " + ("OK" if _ok else "ECHEC"))
 		FinBanc.quitter(self, _main, 0 if _ok else 1)
@@ -127,7 +135,9 @@ func _tick() -> void:
 				return
 		"marche":
 			_mesurer()
-			if _tp >= 120:
+			if _capture_quai != "" and not _quai_occupe:
+				_capturer_quai()
+			if _tp >= 120 and (_capture_quai == "" or _quai_faits.size() >= 4 or _tp > 60 * 120):
 				print("  t=%.1f s : ARRÊT D'URGENCE à %.2f m/s" % [_f / 60.0, v])
 				_lg.arret_urgence()
 				_changer("urgence")
@@ -353,3 +363,55 @@ func _capturer_gare() -> void:
 			img.save_png("%s/%s_gare_%s.png" % [_capture_gare, _lg.name, String(g[0])])
 			print("  capture %s/%s_gare_%s.png" % [_capture_gare, _lg.name, String(g[0])])
 		cam.queue_free()
+
+
+## Vues de côté d'un véhicule de la gare aval au passage de quatre places (--capture-quai=dossier) : « pince » (le
+## rail d'ouverture appuie sur le galet), « portes » (fin de la décélération : portes, garde-corps, bulle en mouvement),
+## « quai » (portes ouvertes), « sortie » (début du lanceur de sortie). Caméra sur le quai, côté portes (dehors).
+func _capturer_quai() -> void:
+	# (régulateur de performance figé, détail des remontées au plus haut : la lecture des images fait des saccades,
+	# il baissait la portée des véhicules et ceux du bout de la ligne n'étaient plus posés — faux écart pince − câble
+	# de 0,1 à 0,2 m, file PC, 17/12/2026)
+	var pm = _main.get("perf_manager") if _main != null else null
+	if pm != null and (pm as Node).is_processing():
+		(pm as Node).set_process(false)
+	var rm = _main.get("remontees") if _main != null else null
+	if rm != null and int(rm.get("niveau_detail")) > 0:
+		rm.call("set_niveau_detail", 0)
+	var l_f: float = LigneRemontee.L_FREIN
+	for i in range(_lg._vehicules.size()):
+		var vn: Node3D = _lg._vehicules[i][0]
+		var z: Array = _lg.zone(float(_lg._vehicules[i][1]))
+		if not vn.visible or String(z[0]) != "gare_aval":
+			continue
+		var x: float = float(z[1])
+		var l: float = float(z[2])
+		for c in [["pince", 1.2, 0.12], ["portes", l_f + 1.0, 0.05], ["quai", l_f + 5.0, 0.05], ["sortie", l - l_f + 1.0, 0.05]]:
+			if _quai_faits.has(c[0]) or absf(x - float(c[1])) > float(c[2]):
+				continue
+			_quai_faits[c[0]] = true
+			_quai_occupe = true
+			var cab: Node3D = vn.find_child("Caisse", true, false)
+			if cab == null:
+				cab = vn.find_child("Siege", true, false)
+			var pi_: Node3D = vn.get("_pince")
+			var cible: Vector3 = (pi_.global_position if c[0] == "pince" and pi_ != null else
+				(cab.global_position + Vector3(0, -0.9, 0) if cab != null else vn.global_position + Vector3(0, -2.0, 0)))
+			var d: float = 2.4 if c[0] == "pince" else 5.5
+			var cam: Camera3D = Camera3D.new()
+			get_root().add_child(cam)
+			cam.global_position = cible + vn.global_transform.basis.x.normalized() * d + Vector3(0, 0.5 if c[0] == "pince" else 0.9, 0) \
+				+ vn.global_transform.basis.z.normalized() * (0.8 if c[0] == "pince" else 1.5)
+			cam.look_at(cible, Vector3.UP)
+			cam.fov = 55.0
+			cam.make_current()
+			for k in range(3):
+				await process_frame
+			DirAccess.make_dir_recursive_absolute(_capture_quai)
+			var img: Image = get_root().get_texture().get_image()
+			if img != null:
+				img.save_png("%s/%s_quai_%s.png" % [_capture_quai, _lg.name, String(c[0])])
+				print("  capture %s/%s_quai_%s.png (véhicule %d, x = %.2f / %.2f)" % [_capture_quai, _lg.name, String(c[0]), i, x, l])
+			cam.queue_free()
+			_quai_occupe = false
+			return
