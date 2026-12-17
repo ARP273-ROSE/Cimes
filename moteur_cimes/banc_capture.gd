@@ -4,6 +4,8 @@
 ##       [--rame=N [--recul=M] --trains-d-un-coup]   la rame N des trains de la station, vue de trois quarts
 ##       [--rame=N --vue-rame=nez|dedans]   devant le nez de sa première caisse (girouette), ou dedans, face à
 ##       l'écran d'information voyageurs de la cloison de cabine
+##       [--rame-pres=X,Z[,D]]   (au lieu de --rame=N) la rame la plus proche de X,Z ; avec D, attend qu'une rame y soit
+##       arrêtée à moins de D m (en gare). Capture --images images (défaut 8) après la fin du chargement.
 ##       [--camera=X,H,Z --vise=X,H,Z]   caméra libre en un point du monde (H : hauteur au-dessus du sol affiché)
 ##       [--attendre-ligne=CLÉ]   (caméra libre) capture seulement quand cette remontée est construite
 ##       [--cabine=LIGNE[:N|:milieu] --camera=X,0,Z [--recul=D]]   le véhicule N (défaut 1 ; « milieu » : le plus loin
@@ -19,8 +21,11 @@ var _haut: float = 0.0
 var _vers: Vector2 = Vector2.INF
 var _rame: int = -1
 var _recul: float = 26.0
-var _vue_rame: int = 0
 var _vue_rame_mode: String = ""   # (--vue-rame=nez|dedans)
+var _rame_pres: Vector3 = Vector3.INF   # (--rame-pres=X,Z[,D] : x, z, distance maxi)
+var _cam_rame: Camera3D = null
+var _images_donne: bool = false
+var _sans_annexes: int = -1    # image où relief et domaine sont prêts sans nœud Trains ni Edifices
 var _camera: Vector3 = Vector3.INF
 var _vise: Vector3 = Vector3.INF
 var _pose: int = 0
@@ -51,6 +56,11 @@ func _initialize() -> void:
 			_cap = deg_to_rad(float(a.trim_prefix("--cap=")))
 		elif a.begins_with("--images="):
 			_images = maxi(int(a.trim_prefix("--images=")), 3)
+			_images_donne = true
+		elif a.begins_with("--rame-pres="):
+			var qr: PackedStringArray = a.trim_prefix("--rame-pres=").split(",")
+			if qr.size() >= 2:
+				_rame_pres = Vector3(float(qr[0]), float(qr[1]), float(qr[2]) if qr.size() > 2 else INF)
 		elif a.begins_with("--rame="):
 			_rame = int(a.trim_prefix("--rame="))
 		elif a.begins_with("--vue-rame="):
@@ -144,9 +154,7 @@ func _tick() -> void:
 		# seule fois, le scénario le ramenait au départ et la ligne lointaine ne se construisait jamais : pc23b à e)
 		if _attendre_ligne != "" and _pose == 1 and _f % 30 == 0 and _main.relief != null:
 			_main.skieur.global_position = Vector3(_vise.x, _main.relief.hauteur_sol(_vise.x, _vise.z) + 1.0, _vise.z)
-		var tr: Node = _main.get_node_or_null("Trains")
-		var ed: Node = _main.get_node_or_null("Edifices")
-		if _pose == 1 and tr != null and tr.pret and ed != null and ed.pret and not _voile_pose() and _ligne_prete():
+		if _pose == 1 and _annexes_pretes() and not _voile_pose() and _ligne_prete():
 			_pose = _f + _images
 		if _pose > 1 and _f >= _pose:
 			var fichier: String = _sortie if _n_vue == 0 else "%s_%d.png" % [_sortie.get_basename(), _n_vue + 1]
@@ -171,42 +179,8 @@ func _tick() -> void:
 				Vector3(v0.x, _main.relief.hauteur_sol(v0.x, v0.z) + v0.y, v0.z))
 			_pose = _f + _images * 3
 		return
-	if _rame >= 0:
-		# la rame demandée : caméra posée à côté d'elle dès que les trains sont prêts, capture trois images après
-		var trains: Node = _main.get_node_or_null("Trains")
-		if trains == null or not trains.pret or trains.rames.size() <= _rame or (trains.rames[_rame]["etat"] as Dictionary).is_empty():
-			return
-		var v: Node3D = trains.rames[_rame]["voitures"][0]["noeud"]
-		if _vue_rame == 0:
-			var cam2: Camera3D = Camera3D.new()
-			get_root().add_child(cam2)
-			cam2.far = 250000.0
-			cam2.make_current()
-			_main.skieur.global_position = v.global_position + Vector3(0.0, 300.0, 0.0)
-			set_meta("cam_rame", cam2)
-		var c: Camera3D = get_meta("cam_rame")
-		var b: Basis = v.global_transform.basis
-		c.global_position = v.global_position + b.x * _recul * 0.75 - b.z * _recul * 0.65 + Vector3(0.0, _recul * 0.30, 0.0)
-		c.look_at(v.global_position + Vector3(0.0, 1.8, 0.0) + b.z * 6.0)
-		var vx: Transform3D = v.global_transform
-		if _vue_rame_mode != "":
-			_cam_forcee = c
-			trains.set("vue_banc", c)
-		if _vue_rame_mode == "nez":
-			var l_r: Dictionary = trains.rames[_rame]["ligne"]
-			var z_nez: float = float(l_r["cotes"]["milieu"]) - float(l_r["desc"]["longueur_caisse"])
-			c.global_position = vx * Vector3(1.2, 3.0, z_nez - 7.0)
-			c.look_at(vx * Vector3(0.0, 2.9, z_nez), vx.basis.y)
-		elif _vue_rame_mode == "dedans":
-			var xe: Transform3D = trains.rames[_rame]["voitures"][0]["ecrans"][0]
-			c.near = 0.05
-			c.global_position = vx * (xe * Vector3(0.25, -0.55, 2.0))
-			c.look_at(vx * xe.origin, vx.basis.y)
-		_vue_rame += 1
-		if _vue_rame >= (8 if _vue_rame_mode != "" else 4):
-			get_root().get_texture().get_image().save_png(_sortie)
-			print("CAPTURE ", _sortie, " rame à l'abscisse ", trains.rames[_rame]["etat"]["s"])
-			quit(0)
+	if _rame >= 0 or _rame_pres.is_finite():
+		_vue_rame_tick()
 		return
 	if _f == _entre + _images:
 		get_root().get_texture().get_image().save_png(_sortie)
@@ -250,6 +224,104 @@ var _cabine_choisie: bool = false
 var _nv_prec: int = -1
 var _nv_depuis: int = 0
 var _ligne_vue: int = -1
+
+
+## Trains et édifices posés. Une station sans annexe trains.json ni edifices.json (les 3 Vallées) n'a jamais ces
+## nœuds : la porte ne les crée pas (gb/gb2/gb3_*_saulire du 17/12 attendaient « Trains » une heure, code 124). Ils
+## sont créés au plus une seconde après relief et domaine prêts : sans eux 180 images plus tard, on ne les attend plus.
+func _annexes_pretes() -> bool:
+	var tr: Node = _main.get_node_or_null("Trains")
+	var ed: Node = _main.get_node_or_null("Edifices")
+	if tr == null and ed == null:
+		var r: Variant = _main.get("relief")
+		var d: Variant = _main.get("domaine")
+		if r == null or d == null or not bool(r.get("pret")) or not bool(d.get("pret")):
+			return false
+		if _sans_annexes < 0:
+			_sans_annexes = _f
+			print("ATTENTE image %d : relief et domaine prêts, pas (encore) de trains ni d'édifices" % _f)
+		return _f > _sans_annexes + 180
+	return (tr == null or bool(tr.get("pret"))) and (ed == null or bool(ed.get("pret")))
+
+
+## --rame / --rame-pres : caméra sur, devant ou dans la rame, recalée à chaque image (elle roule) ; capture quand le
+## chargement est fini (écran d'attente retiré, trains et édifices posés), puis --images images (défaut 8). Avant le
+## 17/12 : capture 4 ou 8 images après « trains prêts », sous l'écran de chargement (t51/t52_*_tmb), --images ignoré.
+func _vue_rame_tick() -> void:
+	var trains: Node = _main.get_node_or_null("Trains")
+	if _f > _entre + 30000:
+		print("RAME ÉCHEC : pas de rame %s" % (str(_rame) if _rame >= 0 else "près de " + str(_rame_pres)))
+		quit(1)
+		return
+	if trains == null or not trains.pret or (trains.rames as Array).is_empty():
+		return
+	if _rame_pres.is_finite() and _pose <= 1:
+		# la plus proche (à plat) ; avec D, seulement une rame arrêtée à moins de D m
+		var meilleure: int = -1
+		var dm: float = INF
+		for k in range((trains.rames as Array).size()):
+			var e: Dictionary = trains.rames[k]["etat"]
+			if e.is_empty():
+				continue
+			var q: Vector3 = trains.point_voie(trains.rames[k]["ligne"], float(e["s"]), e["evite"])
+			var dk: float = Vector2(q.x - _rame_pres.x, q.z - _rame_pres.y).length()
+			if is_finite(_rame_pres.z) and (dk > _rame_pres.z or absf(float(e["v"])) > 0.05):
+				continue
+			if dk < dm:
+				dm = dk
+				meilleure = k
+		if meilleure < 0:
+			if _f % 600 == 0:
+				print("RAME attente image %d : aucune rame arrêtée à moins de %.0f m" % [_f, _rame_pres.z])
+			return
+		if meilleure != _rame:
+			print("RAME %d choisie, à %.0f m de %.0f,%.0f" % [meilleure, dm, _rame_pres.x, _rame_pres.y])
+		_rame = meilleure
+	if _rame >= (trains.rames as Array).size() or (trains.rames[_rame]["etat"] as Dictionary).is_empty():
+		return
+	# (une rame à plus de PORTEE_RAME de la caméra n'est pas posée : son nœud garde une place périmée — t53 du 17/12,
+	# skieur et caméra posés loin d'elle. Sa place vient donc de l'horaire, la voie au point s.)
+	var r: Dictionary = trains.rames[_rame]
+	var centre: Vector3 = trains.point_voie(r["ligne"], float(r["etat"]["s"]), r["etat"]["evite"])
+	var v: Node3D = r["voitures"][0]["noeud"]
+	if _cam_rame == null:
+		_cam_rame = Camera3D.new()
+		get_root().add_child(_cam_rame)
+		_cam_rame.far = 250000.0
+		# (la caméra du skieur reprend la main dans les _process : remise avant chaque dessin, cf. _initialize)
+		_cam_forcee = _cam_rame
+		trains.set("vue_banc", _cam_rame)
+	# le skieur haut au-dessus de la rame (le décor se charge autour de lui, hors champ), reposé toutes les 30 images
+	if _pose == 0 or _f % 30 == 0:
+		_main.skieur.global_position = centre + Vector3(0.0, 300.0, 0.0)
+		_pose = maxi(_pose, 1)
+	var c: Camera3D = _cam_rame
+	if not bool(r.get("vue", false)) or v.global_position.distance_to(centre) > 50.0:
+		c.look_at_from_position(centre + Vector3(20.0, 15.0, 20.0), centre)
+		return
+	var vx: Transform3D = v.global_transform
+	var b: Basis = vx.basis
+	if _vue_rame_mode == "nez":
+		var l_r: Dictionary = trains.rames[_rame]["ligne"]
+		var z_nez: float = float(l_r["cotes"]["milieu"]) - float(l_r["desc"]["longueur_caisse"])
+		c.global_position = vx * Vector3(1.2, 3.0, z_nez - 7.0)
+		c.look_at(vx * Vector3(0.0, 2.9, z_nez), b.y)
+	elif _vue_rame_mode == "dedans":
+		var xe: Transform3D = trains.rames[_rame]["voitures"][0]["ecrans"][0]
+		c.near = 0.05
+		c.global_position = vx * (xe * Vector3(0.25, -0.55, 2.0))
+		c.look_at(vx * xe.origin, b.y)
+	else:
+		c.global_position = v.global_position + b.x * _recul * 0.75 - b.z * _recul * 0.65 + Vector3(0.0, _recul * 0.30, 0.0)
+		c.look_at(v.global_position + Vector3(0.0, 1.8, 0.0) + b.z * 6.0)
+	if _pose == 1 and _annexes_pretes() and not _voile_pose():
+		_pose = _f + (_images if _images_donne else 8)
+	if _pose == 1 and _f % 600 == 0:
+		print("RAME attente image %d : écran de chargement %s, rame %d posée à %s" % [_f, "posé" if _voile_pose() else "retiré", _rame, str(v.global_position)])
+	if _pose > 1 and _f >= _pose:
+		get_root().get_texture().get_image().save_png(_sortie)
+		print("CAPTURE ", _sortie, " rame %d à l'abscisse " % _rame, trains.rames[_rame]["etat"]["s"])
+		quit(0)
 
 
 func _voile_pose() -> bool:
@@ -345,9 +417,7 @@ func _suivre_cabine() -> void:
 		_cam_cabine.far = 250000.0
 		_cam_forcee = _cam_cabine
 		_pose = 1
-	var tr: Node = _main.get_node_or_null("Trains")
-	var ed: Node = _main.get_node_or_null("Edifices")
-	if _pose == 1 and tr != null and tr.pret and ed != null and ed.pret and not _voile_pose():
+	if _pose == 1 and _annexes_pretes() and not _voile_pose():
 		_pose = _f + _images
 	_cam_cabine.make_current()       # (la caméra du skieur se reprend la main en chemin)
 	_cam_cabine.look_at_from_position(cp, p + Vector3(0, -1.0, 0))
