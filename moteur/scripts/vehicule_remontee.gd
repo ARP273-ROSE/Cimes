@@ -2161,13 +2161,16 @@ func _gc_modele() -> String:
 	return nom if not nom.is_empty() and Modeles3D.existe(nom) else ""
 
 
-## Goutte : axe à l'œil du modèle (repère Siege, ESTIMÉ : bras posés sur le cadre de côté du dossier, 0,21 m au-dessus de
-## l'assise, 0,20 m derrière le bassin), pièce du modèle telle quelle ; relevé de 90° (barre debout au-dessus des
-## têtes, 5 cm au-dessus du skieur assis du moteur ; 80° la laissait au niveau des visages, au-delà de 90° elle vient
-## sur le dossier de la goutte 2 places). banc_mecanismes : en baissant, la barre frôle les têtes entre 65° et 85° et
-## le repose-pieds baissé tombe dans les tibias du skieur assis du moteur (jambes pendantes, sans skis levés).
-const GC_AXE_GOUTTE: Vector3 = Vector3(0.0, -0.721, 0.2025)
-const GC_RELEVE_GOUTTE: float = 1.5708          # 90°
+## Goutte : axe HAUT, sur l'arceau de la suspente au-dessus des épaules (décision du 17/12/2026, comme les sièges à
+## garde-corps relevable : pivot sur le cadre) : 0,10 m au-dessus du haut de l'arceau de l'assise, dans son plan (z = 0),
+## soit 1,035 m au-dessus de l'assise ; barre à 0,92 m de l'axe, au-dessus des casques sur tout le relevage. Pièce du
+## modèle réduite à la barre, aux tiges et au repose-pieds (Cimes-modeles m24_gc_goutte_barre.py ; repère : l'ancien
+## œil bas, GC_OEIL_GOUTTE) ; bras dessinés de l'axe aux bouts de la barre, dans le plan x = ±GC_X_BRAS_GOUTTE (entre
+## les passagers et l'arceau), broche jusqu'à l'arceau. Écart mesuré aux passagers : 4 cm au plus près (0 à 120°).
+const GC_AXE_GOUTTE: Vector3 = Vector3(0.0, 0.10, 0.0)
+const GC_OEIL_GOUTTE: Vector3 = Vector3(0.0, -0.721, 0.2025)
+const GC_BOUT_BARRE_GOUTTE: Vector3 = Vector3(0.0, -0.751, -0.345)        # bout de la barre du modèle (repère Siege)
+const GC_RELEVE_GOUTTE: float = 1.4835          # 85° (milieu de la pièce à 0,78 m de l'axe : 1,9 cm par pas au banc)
 ## 4 places : le modèle n'a ni bras ni axe (barre et repose-pieds seuls, posés au ras de l'assise dans l'original,
 ## à travers les cuisses). Axe du dessin (tube du cadre en C, 0,54 m au-dessus de l'assise), barre 0,30 m au-dessus
 ## de l'assise et 0,50 m devant le bassin (repose-pieds 0,12 m sous l'assise, 0,72 m devant : devant les tibias, les
@@ -2186,6 +2189,16 @@ func _garde_corps_glb(siege: Node3D, nom: String, xe: float) -> void:
 	if est_goutte():
 		_gc.position = GC_AXE_GOUTTE
 		_gc_releve = GC_RELEVE_GOUTTE
+		mi.position = GC_OEIL_GOUTTE - GC_AXE_GOUTTE
+		var xa: float = 0.665 if places >= 3 else 0.48            # (bras entre les passagers et l'arceau)
+		var xb: float = 0.67 if places >= 3 else 0.44             # (bouts de la barre du modèle)
+		var bb: Vector3 = GC_BOUT_BARRE_GOUTTE - GC_AXE_GOUTTE
+		for sx in [-1.0, 1.0]:
+			RemonteeKit.tube(_gc, PackedVector3Array([Vector3(sx * xa, 0, 0), Vector3(sx * xa, bb.y, bb.z + 0.11),
+				Vector3(sx * xb, bb.y, bb.z - 0.01)]), 0.018, "peinture_gris", 8)
+			# broche : du bras à l'arceau
+			RemonteeKit.cylindre(siege, 0.025, 0.025, 0.10, Transform3D(Basis(Vector3.FORWARD, PI * 0.5),
+				GC_AXE_GOUTTE + Vector3(sx * (xa + 0.04), 0, 0)), "peinture_gris", 10)
 		return
 	mi.position = GC4_BARRE - GC4_BARRE_MODELE
 	var xb: float = xe + 0.10
