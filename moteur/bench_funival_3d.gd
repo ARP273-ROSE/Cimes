@@ -64,6 +64,13 @@ func _fin() -> void:
 	FinBanc.quitter(self, get("_main"), 0 if _ok else 1)
 
 
+func _journal4(rm: RemonteesDomaine, sk: SkieurJoueur, loc: Vector3) -> void:
+	print("[Funival4] t %.0f s : phase %s, etat %s, s %.0f m, v %.1f m/s, t_quai %.1f (tot %.1f), portes %.2f, refus «%s», actif %s, sous terre %s, dedans %s, skieur local (%.2f, %.2f, %.2f)" % [
+		_t, _lg._phase, _lg.etat, _lg._s, _lg._v, _lg._t_quai, _lg._t_quai_tot, _lg.ouverture_portes(),
+		_lg._exploit.refus_depart() if _lg._exploit != null else "", str(_lg.is_processing()), str(rm._sous_terre),
+		str(_lg.skieur_dedans(sk.global_position)), loc.x, loc.y, loc.z])
+
+
 func _tick() -> void:
 	_f += 1
 	var relief = _main.get("relief")
@@ -210,6 +217,9 @@ func _tick() -> void:
 			# à bord, on marche librement (porté par le véhicule, comme dans le Perce-Neige)
 			var v4: VehiculeFunival = _lg.vehicule(_i_veh)
 			var loc4: Vector3 = v4.global_transform.affine_inverse() * sk.global_position
+			# journal toutes les 20 s de jeu (et à l'échec) : de quoi voir où la rame s'attarde quand la machine est chargée
+			if fmod(_t, 20.0) < 1.0 / 60.0 or _t > 700.0:
+				_journal4(rm, sk, loc4)
 			if _t > 1.0 and _t < 1.0 + 1.0 / 60.0:
 				_z_bord = loc4.z
 				var av4: Vector3 = v4.global_transform.basis.z * -1.0
