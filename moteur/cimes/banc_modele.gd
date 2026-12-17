@@ -438,6 +438,8 @@ func _tick() -> void:
 					mi.visible = false
 	if _f == _attente - 3 and _veh != null and not _etat.is_empty():
 		_appliquer_etat(_veh)
+		if _pince_seule and "--gare" in OS.get_cmdline_user_args():
+			_decor_gare(_veh, float(_etat.get("pince", 0.0)))
 	if _f == _attente - 2 and _pince_seule and _veh != null:
 		var pn: Node3D = _veh.get("_pince")
 		var c_p: Vector3 = pn.global_position if pn != null else _veh.global_position
@@ -563,6 +565,40 @@ func _profil_a(prof: Dictionary, cles: Array, yb: float) -> Vector2:
 
 
 ## --etat appliqué à un véhicule de remontée (pince, portes, garde-corps, bulle, roulement, balancement).
+## --modele=pince --gare : câble, et autour de la pince ce que la gare lui oppose, au gabarit du moteur (rail
+## d'ouverture au contact du galet de came pour l'ouverture t, rails des galets de roulement, un pneu du lanceur sur
+## la plaque de friction). Gabarit par famille (PinceCable.geo) s'il existe, sinon les constantes du moteur.
+func _decor_gare(v: VehiculeRemontee, t: float) -> void:
+	var p: Node3D = v.get("_pince")
+	if p == null:
+		return
+	var d: Node3D = Node3D.new()
+	p.add_child(d)
+	var le_long: Basis = Basis(Vector3.RIGHT, PI * 0.5)
+	var travers: Basis = Basis(Vector3.FORWARD, PI * 0.5)
+	var g: Dictionary = {}
+	var pc: RefCounted = PinceCable.new()
+	if pc.has_method("geo"):
+		g = pc.call("geo", v.constructeur())
+	var r_c: float = float(g.get("r_cable", 0.0235))
+	RemonteeKit.cylindre(d, r_c, r_c, 3.0, Transform3D(le_long, Vector3.ZERO), "acier_noir", 16)
+	if v.constructeur() == "fixe":
+		return
+	var gl: Vector2 = pc.call("galet", t, g) if not g.is_empty() else PinceCable.galet(t)
+	var r_r: float = float(g.get("r_roue", VehiculeRemontee.A108_R_ROUE))
+	var pts: PackedVector3Array = PackedVector3Array()
+	for k in range(13):
+		pts.append(Vector3(gl.x, gl.y + r_r + 0.024, -0.6 + 0.1 * k))
+	RemonteeKit.tube(d, pts, 0.022, "jaune_securite", 8)
+	var gx: float = float(g.get("x_galet", VehiculeRemontee.A108_X_GALET))
+	var gy: float = float(g.get("y_galet", VehiculeRemontee.A108_Y_GALET))
+	var gr: float = float(g.get("r_galet", VehiculeRemontee.A108_R_GALET))
+	RemonteeKit.barre(d, Vector3(gx, gy - gr - 0.047, -0.8), Vector3(gx, gy - gr - 0.047, 0.8), 0.035, "acier", 8)
+	var px: float = float(g.get("x_plaque", VehiculeRemontee.A108_X_PATIN))
+	var py: float = float(g.get("y_plaque", VehiculeRemontee.A108_Y_PATIN))
+	RemonteeKit.cylindre(d, 0.20, 0.20, 0.10, Transform3D(travers, Vector3(px, py + 0.20, 0.0)), "noir_mat", 24)
+
+
 func _appliquer_etat(v: VehiculeRemontee) -> void:
 	if _etat.has("pince"):
 		v.ouvrir_pince(_etat["pince"])

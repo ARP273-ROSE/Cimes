@@ -1531,7 +1531,9 @@ func _convoyeur(n: Node3D, chemin: PackedVector3Array, dehors: Array) -> void:
 func _aiguillage(n: Node3D, p: Vector3, t: Vector3, o: Vector3, jonction: bool) -> void:
 	t.y = 0.0
 	t = t.normalized()
-	var r: Vector3 = p + o * VehiculeRemontee.A108_X_GALET + Vector3(0, VehiculeRemontee.A108_Y_GALET - VehiculeRemontee.A108_R_GALET - 0.047, 0)
+	var gp: Dictionary = PinceCable.geo_ligne(self)
+	var r: Vector3 = p + o * float(gp.get("x_galet", VehiculeRemontee.A108_X_GALET)) + Vector3(0, float(gp.get("y_galet",
+		VehiculeRemontee.A108_Y_GALET)) - float(gp.get("r_galet", VehiculeRemontee.A108_R_GALET)) - 0.047, 0)
 	var sens: float = -1.0 if jonction else 1.0
 	var bout_droit: Vector3 = r + t * 3.0 * sens
 	var bout_devie: Vector3 = r + t * 3.0 * sens + o * 0.35
@@ -4206,6 +4208,7 @@ func _rail_ouverture(aval: bool) -> void:
 	var y_toit: float = terrain(0.0 if aval else longueur_h()) + H_CABLE_GARE + Y_CAPOT
 	# seulement aux deux bouts du lanceur, de part et d'autre du point de débrayage
 	var bout: float = L_OUVERTURE + L_REFERMETURE + 0.4
+	var gp: Dictionary = PinceCable.geo_ligne(self)      # (gabarit des pinces de la famille)
 	var sortie: PackedVector3Array = PackedVector3Array()
 	for tr in [[-0.8, bout], [l - bout, l + 0.8]]:
 		var pts: PackedVector3Array = PackedVector3Array()
@@ -4213,8 +4216,8 @@ func _rail_ouverture(aval: bool) -> void:
 		while x <= float(tr[1]) + 0.001:
 			var p: Vector3 = point(s0 + x)[0]
 			var o: Vector3 = _dehors(s0 + x)
-			var gl: Vector2 = galet_a108(ouverture_pince(clampf(x, 0.0, l), l))
-			pts.append(p + o * gl.x + Vector3(0, gl.y + VehiculeRemontee.A108_R_ROUE + 0.024, 0))
+			var gl: Vector2 = PinceCable.galet(ouverture_pince(clampf(x, 0.0, l), l), gp)
+			pts.append(p + o * gl.x + Vector3(0, gl.y + float(gp.get("r_roue", VehiculeRemontee.A108_R_ROUE)) + 0.024, 0))
 			x += 0.2
 		RemonteeKit.tube(r_node, pts, 0.022, "acier", 6)
 		for k in [0, pts.size() / 2, pts.size() - 1]:
@@ -4393,8 +4396,9 @@ func _lanceurs() -> void:
 	_pneus.clear()
 	if famille.begins_with("perche") or fixe():
 		return
-	var y_rail: float = VehiculeRemontee.A108_Y_GALET - VehiculeRemontee.A108_R_GALET - 0.047
-	var x_rail: float = VehiculeRemontee.A108_X_GALET
+	var gp: Dictionary = PinceCable.geo_ligne(self)
+	var y_rail: float = float(gp.get("y_galet", VehiculeRemontee.A108_Y_GALET)) - float(gp.get("r_galet", VehiculeRemontee.A108_R_GALET)) - 0.047
+	var x_rail: float = float(gp.get("x_galet", VehiculeRemontee.A108_X_GALET))
 	if tricable():
 		# les galets du chariot quittent les porteurs pour un rail de même voie, à la même hauteur
 		y_rail = 0.0

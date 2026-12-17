@@ -69,24 +69,57 @@ func _echec(msg: String) -> void:
 
 
 func _cinematique() -> void:
-	var g_prec: Vector2 = PinceCable.galet(0.0)
-	var l_prec: float = PinceCable.longueur_ressort(0.0)
-	var t: float = 0.0
-	for k in range(41):
-		t = float(k) / 20.0 if k <= 20 else float(40 - k) / 20.0
-		var g: Vector2 = PinceCable.galet(t)
-		var l: float = PinceCable.longueur_ressort(t)
-		if (g - g_prec).length() > 0.02 or absf(l - l_prec) > 0.02:
-			_echec("saut de la cinématique à t = %.2f" % t)
-		g_prec = g
-		l_prec = l
-	var ouv: float = PinceCable.ouverture_mors(1.0)
-	var course: float = (PinceCable.galet(1.0) - PinceCable.galet(0.0)).length()
-	var comp: float = 1.0 - PinceCable.longueur_ressort(1.0) / PinceCable.longueur_ressort(0.0)
-	print("CINEMATIQUE mors %.1f mm (t=1), galet %.0f mm, ressorts −%.0f %%, angle %.1f°, mors à t=0 : %.2f mm" % [
-		ouv * 1000.0, course * 1000.0, comp * 100.0, rad_to_deg(PinceCable.ANGLE_MAX), PinceCable.ouverture_mors(0.0) * 1000.0])
-	if ouv < 0.010 or ouv > 0.016 or course < 0.05 or course > 0.15 or comp < 0.12 or comp > 0.25 or PinceCable.ouverture_mors(0.0) != 0.0:
-		_echec("cinématique hors des ordres de grandeur")
+	# gabarit du moteur, puis celui de chaque famille du modèle privé (s'il est là)
+	var gs: Array = [["moteur", {}]]
+	for c in ["doppelmayr", "leitner", "poma"]:
+		var g0: Dictionary = PinceCable.geo(c)
+		if not g0.is_empty():
+			gs.append([PinceCable.nom_glb(c), g0])
+	for e in gs:
+		var g: Dictionary = e[1]
+		var g_prec: Vector2 = PinceCable.galet(0.0, g)
+		var l_prec: float = PinceCable.longueur_ressort(0.0, g)
+		var t: float = 0.0
+		for k in range(41):
+			t = float(k) / 20.0 if k <= 20 else float(40 - k) / 20.0
+			var gl: Vector2 = PinceCable.galet(t, g)
+			var l: float = PinceCable.longueur_ressort(t, g)
+			if (gl - g_prec).length() > 0.02 or absf(l - l_prec) > 0.02:
+				_echec("%s : saut de la cinématique à t = %.2f" % [e[0], t])
+			g_prec = gl
+			l_prec = l
+		var ouv: float = PinceCable.ouverture_mors(1.0, g)
+		var course: float = (PinceCable.galet(1.0, g) - PinceCable.galet(0.0, g)).length()
+		var comp: float = 1.0 - PinceCable.longueur_ressort(1.0, g) / PinceCable.longueur_ressort(0.0, g)
+		# physique du ressort : effort au mors = raideur × écrasement × rapport de levier ; tenue au glissement sur le
+		# câble, frottement acier sur câble graissé MU (ESTIMÉ), deux faces de mors, pour le véhicule chargé le plus lourd
+		# (cabine de 10 places, 1 900 kg ESTIMÉ) sur une pente de 100 % (45°) en arrêt d'urgence (1,5 m/s²)
+		var f_mors: float = PinceCable.effort_ressorts(0.0, g) * PinceCable.rapport_levier(g)
+		var tenue: float = 2.0 * MU * f_mors
+		var besoin: float = 1900.0 * (9.81 * sin(PI / 4.0) + 1.5)
+		print("CINEMATIQUE %-10s mors %.1f mm (t=1), galet %.0f mm, ressorts −%.1f %%, angle %.1f°, mors à t=0 : %.2f mm ; levier %.2f, raideur %.0f kN/m, ressorts %.1f → %.1f kN, serrage %.1f kN, tenue %.1f kN pour %.1f kN (×%.1f)" % [
+			e[0], ouv * 1000.0, course * 1000.0, comp * 100.0, rad_to_deg(PinceCable.angle(1.0, g)), PinceCable.ouverture_mors(0.0, g) * 1000.0,
+			PinceCable.rapport_levier(g), PinceCable.raideur(g) / 1000.0, PinceCable.effort_ressorts(0.0, g) / 1000.0,
+			PinceCable.effort_ressorts(1.0, g) / 1000.0, f_mors / 1000.0, tenue / 1000.0, besoin / 1000.0, tenue / besoin])
+		var c_min: float = 0.04 if not g.is_empty() else 0.12
+		if ouv < 0.010 or ouv > 0.016 or course < 0.05 or course > 0.15 or comp < c_min or comp > 0.25 or PinceCable.ouverture_mors(0.0, g) > 1e-6:
+			_echec("%s : cinématique hors des ordres de grandeur" % e[0])
+		if tenue < 3.0 * besoin:
+			_echec("%s : tenue au glissement insuffisante" % e[0])
+
+
+## Frottement des mors sur le câble graissé (ESTIMÉ : acier sur câble, 0,2 à 0,3).
+const MU: float = 0.25
+
+
+## Centre du galet de came d'une pièce mobile (repère de la pince) et rayon, d'après son gabarit.
+func _roue(m: Node3D) -> Vector2:
+	var g: Dictionary = m.get_meta("geo", {})
+	var r0: Vector3 = VehiculeRemontee.A108_ROUE
+	if g.has("pivot"):
+		r0 = Vector3(float(g["roue"][0]) - float(g["pivot"][0]), float(g["roue"][1]) - float(g["pivot"][1]), 0)
+	var w: Vector3 = m.transform * r0
+	return Vector2(w.x, w.y)
 
 
 func _tri(n: Node) -> int:
@@ -127,8 +160,7 @@ func _vehicules() -> void:
 			for k2 in range(21):
 				vh.ouvrir_pince(float(k2) / 20.0)
 				for m in vh._machoires:
-					var ro: Vector3 = (m as Node3D).transform * VehiculeRemontee.A108_ROUE
-					e_f = maxf(e_f, Vector2(ro.x, ro.y).distance_to(PinceCable.galet(float(k2) / 20.0)))
+					e_f = maxf(e_f, _roue(m).distance_to(PinceCable.galet(float(k2) / 20.0, (m as Node3D).get_meta("geo", {}))))
 			vh.ouvrir_pince(0.0)
 			print("VEHICULE funitel : %d pinces, galet−cinématique %.1f mm, ressorts %d, galets %d" % [vh._machoires.size(), e_f * 1000.0, vh._ressorts.size(), vh._galets_roul.size()])
 			if vh._machoires.size() != 4 or e_f > 0.001:
@@ -144,12 +176,14 @@ func _vehicules() -> void:
 			vh.ouvrir_pince(t)
 			if not fixe:
 				var mach: Node3D = vh._machoire
-				var roue: Vector3 = mach.transform * (VehiculeRemontee.A108_ROUE)
-				var gl: Vector2 = PinceCable.galet(t)
-				err_g = maxf(err_g, Vector2(roue.x, roue.y).distance_to(gl))
+				var g: Dictionary = mach.get_meta("geo", {})
+				err_g = maxf(err_g, _roue(mach).distance_to(PinceCable.galet(t, g)))
 				for r in vh._ressorts:
-					var l: float = (r as Node3D).basis.y.length() * PinceCable.L_RESSORT
-					err_r = maxf(err_r, absf(l - PinceCable.longueur_ressort(t)))
+					var l: float = (r as Node3D).basis.y.length() * float(g.get("l_ressort", PinceCable.L_RESSORT))
+					if g.has("tige"):
+						var at: Vector2 = PinceCable._v2(g["tige"]["attache"])
+						l = float(g["l_ressort"]) + (Vector2((r as Node3D).position.x, (r as Node3D).position.y) - at).dot(PinceCable._v2(g["tige"]["axe"]))
+					err_r = maxf(err_r, absf(l - PinceCable.longueur_ressort(t, g)))
 			if k == 0 or k == 20:
 				bas = minf(bas, _plus_bas(p))
 		var bouge: bool = false
@@ -160,7 +194,8 @@ func _vehicules() -> void:
 		print("VEHICULE %-24s pince %5d triangles, galet−cinématique %.1f mm, ressorts %.1f mm, plus bas au droit du câble %.1f mm (génératrice −23,5), ressorts %d, galets %d%s" % [
 			vh.famille + (" (funitel)" if vh.ecart_funitel > 0.0 else ""), _tri(p), err_g * 1000.0, err_r * 1000.0, bas * 1000.0,
 			vh._ressorts.size(), vh._galets_roul.size(), ", FIXE immobile" if fixe and not bouge else ""])
-		if err_g > 0.001 or err_r > 0.001 or bas < -0.0236 or bouge:
+		# (génératrice basse d'un câble de 47 mm, 1,5 mm de tolérance : mors des modèles faits pour 42 à 50 mm, allégés)
+		if err_g > 0.001 or err_r > 0.001 or bas < -0.025 or bouge:
 			_echec("%s : pose de la pince" % vh.famille)
 
 
@@ -183,11 +218,14 @@ func _mesurer() -> void:
 			continue           # (pas de rail d'ouverture au milieu de la gare)
 		# rail dessiné à cette place (même formule que LigneRemontee._rail_ouverture)
 		var s0: float = _ll.s_gare(aval, 0.0)
-		var gl: Vector2 = LigneRemontee.galet_a108(_ll.ouverture_pince(clampf(x, 0.0, l), l))
+		var gp: Dictionary = PinceCable.geo_ligne(_ll)
+		var rr: float = float(gp.get("r_roue", VehiculeRemontee.A108_R_ROUE))
+		var gl: Vector2 = PinceCable.galet(_ll.ouverture_pince(clampf(x, 0.0, l), l), gp)
 		var rail: Vector3 = _ll.global_transform * ((_ll.point(s0 + x)[0] as Vector3) + _ll._dehors(s0 + x) * gl.x
-			+ Vector3(0, gl.y + VehiculeRemontee.A108_R_ROUE + 0.024, 0))
-		var roue: Vector3 = v._pince.global_transform * (v._machoire.transform * VehiculeRemontee.A108_ROUE)
-		var e: float = absf(roue.distance_to(rail) - (VehiculeRemontee.A108_R_ROUE + 0.024))
+			+ Vector3(0, gl.y + rr + 0.024, 0))
+		var r2: Vector2 = _roue(v._machoire)
+		var roue: Vector3 = v._pince.global_transform * Vector3(r2.x, r2.y, 0)
+		var e: float = absf(roue.distance_to(rail) - (rr + 0.024))
 		if e > _err_rail:
 			_err_rail = e
 			_ou = "%s x=%.2f/%.2f t=%.2f roue %s rail %s" % [z[0], x, l, _ll.ouverture_pince(clampf(x, 0.0, l), l), str(roue), str(rail)]

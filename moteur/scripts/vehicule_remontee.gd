@@ -711,6 +711,8 @@ static func _maille_mors(cote: float) -> ArrayMesh:
 ## Sur la partie suspendue : épaule du bras, tige galvanisée vers l'extérieur, peigne noir et roulement.
 ## Fusionnée avec le reste du véhicule : aucun objet à dessiner de plus.
 func _tige_guidage() -> void:
+	if PinceCable.geo(constructeur()).has("pivot"):
+		return          # (pince du modèle privé : son bras va jusqu'à la tête de suspente, rien du dessin du moteur par-dessus)
 	var t: Node3D = Node3D.new()
 	t.name = "Tige"
 	add_child(t)
@@ -995,7 +997,9 @@ func ouvrir_pince(t: float) -> void:
 		return
 	_etat_anim[0] = t
 	# pièce mobile (mors et bras) tournée autour de l'articulation ; ressorts entre leurs coupelles (PinceCable)
-	var a: float = PinceCable.angle(t) if not _ressorts.is_empty() else 0.0     # (pince fixe : rien ne bouge)
+	# (pince fixe : rien ne bouge ; gabarit de la famille sur la pièce mobile, PinceCable.geo)
+	var mm: Node3D = _machoire if _machoire != null or _machoires.is_empty() else _machoires[0]
+	var a: float = PinceCable.angle(t, mm.get_meta("geo", {}) if mm != null else {}) if not _ressorts.is_empty() else 0.0
 	if _machoire != null:
 		_machoire.rotation.z = -a
 	for m in _machoires:
