@@ -104,6 +104,10 @@ func _initialize() -> void:
 
 func _tick() -> void:
 	_f += 1
+	# (aucune pique d'humour sur les captures : « Trou noir… » couvrait la vue de la rame TMB, 17/12)
+	var cs: Object = _main.get("commandes_skieur") if _main != null else null
+	if cs != null:
+		cs.set("pique_coupee", true)
 	if _prof:
 		var maintenant: int = Time.get_ticks_msec()
 		if _t_image > 0 and maintenant - _t_image > 5000 and Prof.actif:
