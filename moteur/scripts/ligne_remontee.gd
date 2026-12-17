@@ -6002,7 +6002,7 @@ func _preparer_noyau() -> void:
 		"w_montee": float(_w_veh[0]), "w_descente": float(_w_veh[1]),
 		"zone_locale": zone_locale(), "w_ref_montee": float(_w_ref[0]), "w_ref_descente": float(_w_ref[1]),
 		"sabots_impairs": tricable() or sabots_tph(),
-		"amort": v0.amortissement(),
+		"amort": v0.amortissement(), "zeta_propre": v0.zeta_fixe(),
 	})
 	_noyau_vehicules(n)
 	if n.has_method("set_charges"):
@@ -7552,7 +7552,11 @@ func regime() -> float:
 ## diamètre du câble (4,8e4 N/mm², câble d'acier à torons) et ζ par famille — valeurs ESTIMÉES, aucune mesure.
 const EA_PAR_MM2: float = 4.8e4                 # N/mm² de diamètre au carré — ESTIMÉ
 const KG_PAR_M_MM2: float = 0.0038              # masse linéique du câble (kg/m par mm²) — ESTIMÉ
-const ZETA_BOUCLE: float = 0.15                 # ESTIMÉ (télésièges, télécabines, 3S, funitels ; comme le funiculaire)
+## ζ des boucles : 0,15 avant le chantier « mécanismes réels » (0014b). Avec l'amortissement mesuré des cabines
+## (ζ 0,0035), le premier mode de la boucle (période ~3,3 s à Lognan) résonnait avec le pendule (3,47 s) : la cabine
+## montait à la butée de calcul (0,6 rad) à chaque arrêt d'urgence ; sans mode élastique, 21°. 0,5 : un seul petit
+## rebond du câble (16 %), 31° au pire — toujours ESTIMÉ (tendeur hydraulique, galets, pendules des véhicules).
+const ZETA_BOUCLE: float = 0.5                  # ESTIMÉ (télésièges, télécabines, 3S, funitels)
 const ZETA_TELESKI: float = 0.20                # ESTIMÉ (perches traînées dans la neige : plus amorti)
 const ECART_BOUCLE_MAX: float = 3.0             # m, borne de rendu
 var _el: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # [q (m), q' (m/s)]
@@ -8554,9 +8558,9 @@ func _placer(i: int) -> void:
 		v.psi0 = 0.0
 		if z[0] == "ligne" or not guide_psi():
 			v.psi0 = v.psi0_joueur if not is_nan(v.psi0_joueur) else (v.psi0_tire if montee_v else 0.0)
-		if z[0] == "ligne" and _k_aire > 0.0:
-			var vx: float = (v.transform.basis.inverse() * _vent_local).x
-			v.psi0 += atan(_k_aire * vx * absf(vx) / (v.masse * 9.81))
+		# (air : traînée dans le pendule, en ligne seulement — en gare, abrité)
+		v.vent_ligne = _vent_local
+		v.k_aire = _k_aire if z[0] == "ligne" else 0.0
 		v.limite_psi = limite_guide(s)
 		# siège à pince fixe : pas de guide en gare, il balance librement autour de la poulie
 		v.balancer(_dt, z[0] != "ligne", fixe())

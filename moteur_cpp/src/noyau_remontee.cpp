@@ -347,6 +347,7 @@ void NoyauRemontee::set_constantes(const Dictionary &c) {
 	w_ref[0] = c.get("w_ref_montee", w_ref[0]);
 	w_ref[1] = c.get("w_ref_descente", w_ref[1]);
 	amort = c.get("amort", amort);
+	zeta_propre = c.get("zeta_propre", zeta_propre);
 }
 
 void NoyauRemontee::set_poids_vehicules(const PackedFloat32Array &p) {
@@ -890,7 +891,7 @@ PackedFloat64Array NoyauRemontee::etape(double dt, double regime, const Vector3 
 					const double g2 = 9.81 + a_f[i].y;
 					const double L = longueur_pendule;
 					const double w0 = std::sqrt(9.81 / L);
-					const double zeta = guide ? 0.7 : std::clamp(amort / m, 0.02, 0.30);
+					const double zeta = guide ? 0.7 : (zeta_propre >= 0.0 ? zeta_propre : std::clamp(amort / m, 0.02, 0.30));
 					const int ns = std::max(1, (int)std::ceil(dt_i / 0.008));
 					const double h = dt_i / ns;
 					double cible = 0.0;
@@ -901,14 +902,21 @@ PackedFloat64Array NoyauRemontee::etape(double dt, double regime, const Vector3 
 							cible = psi0_tire[i];
 						}
 					}
-					// vent de travers, en ligne : la caisse penche sous le vent, atan(F / (m·g))
-					if (!en_gare && k_aire > 0.0) {
-						const double vx = bv.inverse().xform(vent).x;
-						cible += std::atan(k_aire * vx * std::abs(vx) / (m * 9.81));
-					}
+					// air relatif (vent − vitesse du véhicule), en ligne : traînée dans le pendule, comme
+					// VehiculeRemontee.balancer (vent de travers et de face, rafales, amortissement aérodynamique)
+					const double k_ml = (!en_gare && k_aire > 0.0) ? k_aire / (m * L) : 0.0;
+					// (borné à 30 m/s, VehiculeRemontee.AIR_MAX : la vitesse mesurée saute quand le véhicule n'a pas été posé
+					// à chaque image)
+					const Vector3 air = k_ml > 0.0 ? bv.inverse().xform(vent - vel).limit_length(30.0) : Vector3();
 					for (int k = 0; k < ns; k++) {
-						const double ddphi = -(g2 / L) * m_sin(phi[i]) - (-la.z / L) * m_cos(phi[i]) - 2.0 * zeta * w0 * dphi[i];
-						const double ddpsi = -(g2 / L) * m_sin(psi[i] - cible) - (la.x / L) * m_cos(psi[i]) - 2.0 * zeta * w0 * dpsi[i];
+						double ddphi = -(g2 / L) * m_sin(phi[i]) - (-la.z / L) * m_cos(phi[i]) - 2.0 * zeta * w0 * dphi[i];
+						double ddpsi = -(g2 / L) * m_sin(psi[i] - cible) - (la.x / L) * m_cos(psi[i]) - 2.0 * zeta * w0 * dpsi[i];
+						if (k_ml > 0.0) {
+							const double ux = air.x - L * dpsi[i] * m_cos(psi[i]);
+							const double uz = air.z + L * dphi[i] * m_cos(phi[i]);
+							ddpsi += k_ml * ux * std::abs(ux) * m_cos(psi[i]);
+							ddphi -= k_ml * uz * std::abs(uz) * m_cos(phi[i]);
+						}
 						dphi[i] += ddphi * h;
 						dpsi[i] += ddpsi * h;
 						phi[i] += dphi[i] * h;
