@@ -8058,13 +8058,13 @@ func arreter() -> void:
 	sonnerie_t = -1.0
 	if etat == "marche":
 		etat = "arret_normal"
-		_exciter_onde(0.06 * vitesse_reelle)
+		_exciter_onde(amplitude_onde(a_arret()))
 
 
 func arret_urgence() -> void:
 	sonnerie_t = -1.0
 	if etat != "urgence":
-		_exciter_onde(0.25 * vitesse_reelle)
+		_exciter_onde(amplitude_onde(a_urgence()))
 	etat = "urgence"
 
 
@@ -8075,7 +8075,16 @@ func arret_urgence() -> void:
 ## poulie lance une onde dans chaque portée : mode fondamental, de pulsation
 ## ω = π·c / l avec c = √(g·a) (a = H / w, paramètre de chaînette), amorti en
 ## quelques secondes. Même formule ici (véhicules) et dans cable_shader.
-const TAU_ONDE: float = 5.0          # s, amortissement (e⁻¹)
+## Amplitude (amplitude_onde, chantier « mécanismes réels », 0014c ; avant : 0,25 × la vitesse à l'urgence, 0,06 × à
+## l'arrêt normal, sans la charge ni la ligne) : la décélération du câble change sa tension de la force d'inertie
+## des brins, ΔT = (w / g)·L·a (w : poids linéique câble + véhicules + passagers du moment, L : longueur de la
+## ligne) ; la flèche d'une portée, f = w·l² / (8·H), varie d'autant (f ∝ 1 / H) : l'onde part avec
+## f·ΔT / H, au milieu de la portée moyenne. Plus la ligne est chargée, longue ou freinée fort, plus le câble
+## rebondit ; une rampe d'arrêt normal (0,4 m/s²) le fait 3 à 4 fois moins qu'un arrêt d'urgence. La force vient
+## d'un coup (échelon) : la portée, peu amortie, dépasse son nouvel équilibre d'autant (facteur 2, AMPLI_ECHELON).
+const TAU_ONDE: float = 5.0          # s, amortissement (e⁻¹) — ESTIMÉ, inchangé
+const ONDE_MAX: float = 2.0          # m, borne de rendu
+const AMPLI_ECHELON: float = 2.0     # réponse d'un oscillateur peu amorti à un échelon : 2 × l'écart statique
 var _onde_a0: float = 0.0             # m, amplitude initiale au milieu des portées
 var _onde_t: float = 0.0
 var _onde_amp: float = 0.0
@@ -8084,8 +8093,27 @@ var _onde_amp: float = 0.0
 func _exciter_onde(a: float) -> void:
 	if tricable() or vaetvient() or pulsee():
 		return
-	_onde_a0 = clampf(a, 0.0, 1.3)
+	_onde_a0 = clampf(a, 0.0, ONDE_MAX)
 	_onde_t = 0.0
+
+
+## Amplitude initiale de l'onde (m) pour une décélération `a_frein` du câble (voir TAU_ONDE).
+func amplitude_onde(a_frein: float) -> float:
+	var H: float = tension_h()
+	var e: float = maxf(espacement, 8.0)
+	var d_c: float = 16.0 if teleski() and diametre_cable >= 30.0 else diametre_cable
+	var w_d: float = 0.0039 * d_c * d_c * 9.81 + masse_vehicule() * 9.81 / e
+	# (téléskis : le skieur glisse sur la neige, son poids ne charge pas le câble)
+	var pax: float = 0.0 if teleski() else OccupationRemontees.PAX_KG * places_vehicule() * 9.81 / e
+	var w_m: float = w_d + pax * occupation(true)
+	w_d += pax * occupation(false)
+	# portée moyenne entre pylônes (et gares)
+	if H <= 0.0 or longueur_h() <= 0.0:
+		return 0.0
+	var l: float = longueur_h() / float(pylones.size() + 1)
+	var f: float = w_m * l * l / (8.0 * H)
+	var dT: float = 0.5 * (w_m + w_d) / 9.81 * longueur_h() * maxf(a_frein, 0.0)
+	return AMPLI_ECHELON * f * dT / H
 
 
 func _maj_onde(delta: float) -> void:
