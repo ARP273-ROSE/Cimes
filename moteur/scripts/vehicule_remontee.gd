@@ -2397,6 +2397,8 @@ func _cabine() -> void:
 			var w: float = 1.0 - t
 			arc_c.append(c0 * w * w * w + c1 * 3.0 * w * w * t + c2 * 3.0 * w * t * t + c3 * t * t * t)
 		RemonteeKit.tube(self, arc_c, 0.06, "peinture_gris", 12)
+	elif _suspente_modele(hs):
+		pass
 	else:
 		var arc: PackedVector3Array = PackedVector3Array()
 		# (de l'attache du modèle du vendeur s'il est là : PinceCable.attache_suspente ; sinon de A108_PIVOT)
@@ -2418,9 +2420,10 @@ func _cabine() -> void:
 			commande.merge(CommandesGare.levier_portes(self, self, _pivot_levier_mi(), 0.70, -hs - 0.10, _commandes, _mi_suspente))
 	if sans_tige:
 		sus_m = "peinture_gris"
-	RemonteeKit.poutre(self, Vector3(0.26, -hs + 0.10, 0), Vector3(-0.42, -hs + 0.12, 0), 0.12, 0.07, sus_m)
-	for xp in [-0.30, 0.14]:
-		RemonteeKit.boite_en(self, Vector3(0.07, 0.20, 0.10), Vector3(xp, -hs + 0.0, 0), sus_m)
+	if not has_node("SuspenteModele"):
+		RemonteeKit.poutre(self, Vector3(0.26, -hs + 0.10, 0), Vector3(-0.42, -hs + 0.12, 0), 0.12, 0.07, sus_m)
+		for xp in [-0.30, 0.14]:
+			RemonteeKit.boite_en(self, Vector3(0.07, 0.20, 0.10), Vector3(xp, -hs + 0.0, 0), sus_m)
 	if not _glb_caisse().is_empty():
 		_caisse_glb(_glb_caisse(), hs)
 		return
@@ -2683,6 +2686,68 @@ func _caisse_oeuf(hs: float) -> void:
 		RemonteeKit.boite_en(cab, Vector3(0.70, h_b, 0.18), Vector3(0, y_pl + h_b * 0.5, sz2 * BANC_Z * ech.z * 0.80), "noir_mat")
 	_numero(cab, "%02d" % numero, Vector3(0.835, -0.55, 0.0), PI * 0.5, 56, 0.0016, Color(0.08, 0.08, 0.10), 0.0, "%02d")
 	_numero(cab, "%02d" % numero, Vector3(-0.835, -0.55, 0.0), -PI * 0.5, 56, 0.0016, Color(0.08, 0.08, 0.10), 0.0, "%02d")
+
+
+## Suspente d'après le modèle acheté, s'il est là (Modeles3D, hors dépôt ; Cimes-modeles m26_suspente_diamond.py,
+## m27_suspente_omega.py) : palonnier du toit tel quel (repère de la caisse) et bras du modèle (cintre, commande des
+## portes) ramené du toit (y0) à l'attache de pince_c (pivot) : hauteur mise à l'échelle, haut décalé en x par un
+## cisaillement nul au toit (le bras des modèles pend de 2,2 m (Diamond) ou 1,4 m (Omega) ; la caisse du moteur, 1,5 m
+## sous le câble, H_SUSP_CABINE). Cotes (repère de la caisse) : [modèle, y0 bas du bras, y1 haut du bras, x du haut].
+## false : suspente dessinée.
+const SUSP_MODELES: Dictionary = {
+	"telecabine_10": ["suspente_diamond", 0.55, 2.77, 0.216],
+	"telecabine_omega5": ["suspente_omega", 0.22, 1.63, 0.555],
+}
+
+
+## Œuf (m28_suspente_oeuf.py) : bras seul, œil en 0 et patin à (0, −L) ; tourné et mis à l'échelle (uniforme) de
+## l'attache de pince_c au haut de la coque (y = 0 de la caisse), cintre vers l'extérieur.
+const SUSP_OEUF_L: float = 1.969
+
+
+func _suspente_modele(hs: float) -> bool:
+	if _glb_caisse().is_empty() and modele_cabine == "telecabine_oeuf" and Modeles3D.existe(modele_cabine) \
+			and Modeles3D.existe("suspente_oeuf"):
+		var mo: Mesh = _maillages_glb("suspente_oeuf", famille, teinte).get("bras")
+		if mo == null:
+			return false
+		var v: Vector3 = Vector3(0, -hs - 0.10 + 0.02, 0) - pivot
+		var a: float = atan2(v.x, -v.y)                                # angle de (0, −1) vers v, autour de z
+		var bo: MeshInstance3D = MeshInstance3D.new()
+		bo.name = "SuspenteModele"
+		bo.mesh = mo
+		bo.transform = Transform3D(Basis(Vector3.BACK, a).scaled(Vector3.ONE * (v.length() / SUSP_OEUF_L)), pivot)
+		add_child(bo)
+		_mi_suspente = pivot + v * 0.45 + Vector3(0.30, 0, 0)
+		if constructeur() != "fixe":
+			commande.merge(CommandesGare.levier_portes(self, self, _pivot_levier_mi(), 0.70, -hs - 0.10, _commandes, _mi_suspente))
+		return true
+	var c: Array = SUSP_MODELES.get(_glb_caisse(), [])
+	if c.is_empty() or not Modeles3D.existe(c[0]):
+		return false
+	var mm: Dictionary = _maillages_glb(c[0], famille, teinte)
+	if mm.get("palonnier") == null or mm.get("bras") == null:
+		return false
+	var y0: float = c[1]
+	var n: Node3D = Node3D.new()
+	n.name = "SuspenteModele"
+	n.position = Vector3(0, -hs - 0.10, 0)
+	add_child(n)
+	var pal: MeshInstance3D = MeshInstance3D.new()
+	pal.mesh = mm.get("palonnier")
+	n.add_child(pal)
+	var y_att: float = pivot.y + hs + 0.10                        # attache de la pince, repère de la caisse
+	var k: float = (y_att - y0) / (float(c[2]) - y0)
+	var sh: float = (pivot.x - float(c[3])) / (float(c[2]) - y0)   # décalage du haut, nul au toit
+	var br: MeshInstance3D = MeshInstance3D.new()
+	br.mesh = mm.get("bras")
+	br.transform = Transform3D(Basis(Vector3.RIGHT, Vector3(sh, k, 0.0), Vector3.BACK), Vector3(-sh * y0, y0 * (1.0 - k), 0))
+	n.add_child(br)
+	# levier de commande des portes : sur le cintre du bras
+	_mi_suspente = Vector3(0.70, -hs - 0.10 + y0 + (y_att - y0) * 0.38, 0)
+	if constructeur() != "fixe":
+		commande.merge(CommandesGare.levier_portes(self, self, _pivot_levier_mi(), 0.70, -hs - 0.10, _commandes, _mi_suspente))
+	return true
 
 
 ## Maillages habillés du modèle (matières du moteur, livrée de la ligne), partagés par modèle, famille et teinte.
