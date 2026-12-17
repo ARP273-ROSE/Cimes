@@ -1423,7 +1423,7 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 		# banquettes de 6 places face à face (z = ±0,95), plancher 0,20 m
 		# au-dessus du bas de la caisse
 		var yp: float = -_hs3() - 0.08 - _h_cab("cabine_3s") + 0.22
-		# (caisse du modèle, à l'échelle 0,70 du chariot : places de 0,43 m, assise à 0,36 m du plancher, banquettes à
+		# (caisse du modèle, à l'échelle 0,70 du chariot : places de 0,43 m, assise à 0,45 m du plancher, banquettes à
 		# 1,10 m du milieu, mesurés dans le modèle)
 		var g3: bool = _caisse_3s_modele()
 		var xi: float = (clampf(float(i if i >= 0 else 2), 0.0, 5.0) - 2.5) * (0.43 if g3 else 0.45)
@@ -1570,9 +1570,9 @@ func formes_collision(cote_ext: float) -> Array:
 		var yb: float = -_hs3() - 0.08 - _h_cab("cabine_3s") + 0.22
 		f.append([Vector3(2.9, 0.15, 2.8), Vector3(0, yb - 0.075, 0), false])           # plancher
 		f.append([Vector3(2.8, 0.10, 2.7), Vector3(0, -_hs3() - 0.10, 0), false])    # toit
-		# (caisse du modèle : 3,02 × 2,93 m, banquettes de 0,36 m de haut ; caisse dessinée : 2,93 × 2,83 m)
+		# (caisse du modèle : 3,02 × 2,93 m, banquettes de 0,45 m de haut ; caisse dessinée : 2,93 × 2,83 m)
 		var k3: float = 1.033 if _caisse_3s_modele() else 1.0
-		var hb3: float = 0.36 if _caisse_3s_modele() else 0.42
+		var hb3: float = 0.45 if _caisse_3s_modele() else 0.42
 		f.append([Vector3(2.9, 2.45, 0.06), Vector3(0, yb + 1.22, -1.44 * k3), false])
 		f.append([Vector3(2.9, 2.45, 0.06), Vector3(0, yb + 1.22, 1.44 * k3), false])
 		f.append([Vector3(0.06, 2.45, 2.8), Vector3(-cote_ext * 1.50 * k3, yb + 1.22, 0), false])
@@ -2848,8 +2848,9 @@ const MODELE_CABINE_3S: String = "cabine_3s"
 ## Caisse du modèle (cabine_3s.glb, Cimes-modeles/outils/m20_cabine_3s.py) à UNE échelle, 0,70, celle du chariot
 ## (Chariot3S.S) : porte de 1,50 m (brochure CWA cabins 2023, Atria), caisse 3,02 × 2,93 × 2,20 m, plancher à 2,08 m
 ## sous le toit (comme la caisse dessinée : quais et gares inchangés), plafond 2,01 m au-dessus ; assises du modèle à
-## 0,36 m du plancher (0,48 m pour la caisse dessinée).
-const DY_ASSISE_3S: float = -0.12
+## 0,45 m du plancher (0,36 m à l'échelle 0,70, remontées de 0,09 m par m20_cabine_3s.py ; 0,48 m pour la caisse
+## dessinée).
+const DY_ASSISE_3S: float = -0.03
 
 
 func _caisse_3s_modele() -> bool:
