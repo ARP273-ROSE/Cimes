@@ -123,13 +123,17 @@ func _quai(lg: LigneRemontee, aval: bool, x: float = 0.0) -> Vector3:
 
 
 ## Dernier point avant le quai d'un va-et-vient : au fond du quai, à l'écart de l'axe où le skieur se trouve déjà (les
-## baies des cabines coupent le quai dans sa longueur). Vide pour les autres lignes, ou si l'on est loin.
+## baies des cabines coupent le quai dans sa longueur). Vide pour les autres lignes, ou si l'on est loin — à plus de
+## 40 m en long, ou en travers au-delà des quais extérieurs (voie / 2 + caisse + 3 m) : le point « au fond du quai, à
+## son écart » tombait alors hors de la gare, derrière un mur (traversée retour du Midi, 17/12/2026 : sorti de la cabine
+## du premier tronçon à 20 m de l'axe du second, envoyé contre le mur ouest de la gare du Plan de l'Aiguille).
 func _approche(lg: LigneRemontee, aval: bool) -> Array:
 	if not (lg is Telepherique and lg.vaetvient()):
 		return []
 	var loc: Vector3 = lg.global_transform.affine_inverse() * (_main.skieur as Node3D).global_position
 	var q: Vector3 = lg.global_transform.affine_inverse() * _quai(lg, aval)
-	if absf(loc.x) < 2.0 or absf(loc.x) > 40.0 or absf(loc.z - q.z) > 40.0:
+	var x_max: float = minf(40.0, absf(lg._x_brin(true)) + (lg as Telepherique)._demi_caisse().x + 3.0)
+	if absf(loc.x) < 2.0 or absf(loc.x) > x_max or absf(loc.z - q.z) > 40.0:
 		return []
 	var p: Vector3 = _quai(lg, aval, loc.x)
 	return [Vector2(p.x, p.z)]
