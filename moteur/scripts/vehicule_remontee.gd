@@ -1230,9 +1230,35 @@ static func _maillages_passagers_fabriquer() -> Dictionary:
 	for pose in ["assis", "skis"]:
 		for coiffe in ["casque", "bonnet", "casque_f", "bonnet_f"]:
 			m["p:%s:%s" % [pose, coiffe]] = SkieurMesh.passager(pose, coiffe, mat)
+	for coiffe in ["casque", "bonnet", "casque_f", "bonnet_f"]:
+		m["p:assis_g:%s" % coiffe] = SkieurMesh.passager_squelette(squelette_goutte(), "assis", coiffe, mat)
 	m["g:skis_pieds"] = SkieurMesh.skis_aux_pieds(mat)
 	m["g:skis"] = SkieurMesh.skis(mat)
 	return m
+
+
+## Passager assis sur la goutte (banquette de 1,54 m pour 3, garde-corps du modèle : bras à 0,634 m du milieu, tiges
+## du repose-pieds à 0,21-0,24 m, repose-pieds 0,56 m devant le bassin, au ras des semelles) : bras serrés
+## (coudes au corps, mains sur les cuisses), genoux rapprochés, pieds ramenés de 0,18 m sous le siège (pointes des
+## chaussures derrière le repose-pieds) ; corps à KX_GOUTTE en largeur, places à PAS_GOUTTE_2/3. Skis sous le
+## repose-pieds (4 cm), pas posés dessus : posés dessus, il les traverserait en se relevant (banc_mecanismes).
+const KX_GOUTTE: float = 0.85
+const PAS_GOUTTE_2: float = 0.38
+const PAS_GOUTTE_3: float = 0.42
+const SKIS_GOUTTE: Vector3 = Vector3(0.0, 0.06, -0.20)
+
+
+static func squelette_goutte() -> Dictionary:
+	var s: Dictionary = SkieurMesh.squelette("assis")
+	for sx in [-1.0, 1.0]:
+		var c: String = "d" if sx > 0.0 else "g"
+		s["genou_" + c] = Vector3(sx * 0.085, 0.54, -0.40)
+		s["cheville_" + c] = Vector3(sx * 0.09, 0.11, -0.25)
+		s["epaule_" + c] = Vector3(sx * 0.17, 1.035, 0.03)
+		s["coude_" + c] = Vector3(sx * 0.17, 0.80, -0.04)
+		s["poignet_" + c] = Vector3(sx * 0.15, 0.63, -0.26)
+		s["main_" + c] = Vector3(sx * 0.12, 0.61, -0.35)
+	return s
 
 
 ## Distance d'affichage des passagers (m) : moins loin sur les petites machines et le Web.
@@ -1313,6 +1339,7 @@ func _creer_passagers(graine: int) -> void:
 		cu[cle] = []
 		_pax_pre[cle] = [0]
 	var siege: bool = not cabine
+	var goutte: bool = siege and est_goutte()
 	for pl in places_d:
 		var t0: Transform3D = pl[0]
 		t0.origin -= pivot if _susp != null else Vector3.ZERO
@@ -1327,16 +1354,19 @@ func _creer_passagers(graine: int) -> void:
 		if code == 4.0 and siege:
 			taille = 0.74
 		var base: Transform3D = t0 * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * taille), Vector3.ZERO)
+		if goutte and assis:
+			base = t0 * Transform3D(Basis.IDENTITY.scaled(Vector3(taille * KX_GOUTTE, taille, taille)), Vector3.ZERO)
 		if not assis:
 			# (peu tourné : les skis tenus à la main, 0,34 m sur le côté, ne doivent pas sortir des parois)
 			base = base * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)), Vector3.ZERO)
-		var cle_p: String = "p:%s:%s" % ["assis" if assis else "skis", ("casque" if rng.randf() < 0.72 or code > 1.5 else "bonnet") + ("_f" if rng.randf() < 0.45 else "")]
+		var cle_p: String = "p:%s:%s" % [("assis_g" if goutte else "assis") if assis else "skis", ("casque" if rng.randf() < 0.72 or code > 1.5 else "bonnet") + ("_f" if rng.randf() < 0.45 else "")]
 		(xf[cle_p] as Array).append(base)
 		(cu[cle_p] as Array).append(Color(rng.randf(), rng.randf(), rng.randf(), code))
 		var g_mat: Color = Color(rng.randf(), rng.randf(), rng.randf(), 1.0)
 		if siege:
 			# skis aux pieds, sous le siège (chevilles du skieur assis : 0,11 m de haut, 0,43 m devant)
-			(xf["g:skis_pieds"] as Array).append(base * Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(0.0, 0.06, -0.38)))
+			# (goutte : pieds en retrait, skis sous le repose-pieds baissé : SKIS_GOUTTE)
+			(xf["g:skis_pieds"] as Array).append(base * Transform3D(Basis(Vector3.RIGHT, -0.25), SKIS_GOUTTE if goutte else Vector3(0.0, 0.06, -0.38)))
 			(cu["g:skis_pieds"] as Array).append(g_mat)
 		elif not assis and rng.randf() < 0.75:
 			(xf["g:skis"] as Array).append(base * Transform3D(Basis.IDENTITY, SkieurMesh.ANCRE_SKIS))
@@ -1466,8 +1496,10 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 	var W: float = _largeur_siege()
 	var k: int = i if i >= 0 else maxi(0, places / 2 - 1)
 	var cx: float = -W * 0.5 + (0.10 + 0.50 * (k + 0.5)) * _ech_siege()
+	if est_goutte():
+		cx = (k - (places - 1) * 0.5) * (PAS_GOUTTE_2 if places <= 2 else PAS_GOUTTE_3)
 	var y_assise: float = -_haut_suspente() - 0.12 - 0.98 + 0.045
-	return Vector3(cx, y_assise - 0.45, -0.42)
+	return Vector3(cx, y_assise - 0.45, -0.42 + _dz_siege())
 
 
 ## Petite cabine de télécabine pulsée (caisse réduite, PLACES_PULSE places).
@@ -1713,6 +1745,7 @@ func _siege() -> void:
 ## du moteur. Mêmes cotes que les autres sièges (haut de l'assise, places, garde-corps : place_assise, _garde_corps_bmf).
 func _siege_glb(nom: String) -> void:
 	var hs: float = _haut_suspente()
+	var dz: float = _dz_siege()
 	if constructeur() == "fixe":
 		pivot = Vector3(0.17, 0.02, 0)          # (monopince, comme _siege_bmf)
 	else:
@@ -1721,7 +1754,7 @@ func _siege_glb(nom: String) -> void:
 		_mi_suspente = Vector3(0.26, (pivot.y - hs - 0.12 + 0.30) * 0.5, 0.17)     # (montant droit du modèle, x 0,21–0,31)
 	var siege: Node3D = Node3D.new()
 	siege.name = "Siege"
-	siege.position = Vector3(0.0, -hs - 0.12, 0)
+	siege.position = Vector3(0.0, -hs - 0.12, dz)
 	add_child(siege)
 	var mm: Dictionary = _maillages_glb(nom, famille, teinte)
 	var mi: MeshInstance3D = MeshInstance3D.new()
@@ -1732,6 +1765,16 @@ func _siege_glb(nom: String) -> void:
 	_numero(siege, str(numero), Vector3(0.0, -0.10, 0.12), PI, 52, 0.0016, Color(0.93, 0.93, 0.93), 0.0, "%d")
 	_numero(siege, str(numero), Vector3(0.0, -0.10, 0.28), 0.0, 52, 0.0016, Color(0.93, 0.93, 0.93), 0.0, "%d")
 	_garde_corps(siege, _largeur_siege(), "acier_noir")
+
+
+## Siège 4 places du modèle sur une ligne à pinces fixes : le haut de sa suspente est à 0,17 m derrière l'axe de la
+## pince (z 0,14 à 0,20, bras de la pince débrayable), à côté du collier de la pince fixe, posé à z = 0 ; le siège
+## (passagers et garde-corps compris) avance d'autant pour que la suspente monte dans l'oreille du collier.
+const DZ_SIEGE_4_FIXE: float = -0.17
+
+
+func _dz_siege() -> float:
+	return DZ_SIEGE_4_FIXE if not cabine and constructeur() == "fixe" and modele_siege == "siege_4" and Modeles3D.existe("siege_4") else 0.0
 
 
 ## Siège BMF 6 places du Marmottes Express, d'après les photos de la ligne
@@ -2113,7 +2156,7 @@ func _gc_modele() -> String:
 	var nom: String = ""
 	if est_goutte():
 		nom = "garde_corps_" + modele_siege.trim_prefix("siege_")
-	elif famille == "siege_leitner_4" and Modeles3D.existe("siege_4"):
+	elif (famille == "siege_leitner_4" or modele_siege == "siege_4") and Modeles3D.existe("siege_4"):
 		nom = "garde_corps_siege_4"
 	return nom if not nom.is_empty() and Modeles3D.existe(nom) else ""
 
