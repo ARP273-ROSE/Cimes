@@ -28,6 +28,8 @@ var _machoires: Array = []
 var _galets_roul: Array = []      # galets du chariot du 3S (axe local X)
 var _demi_chariots: Array = []    # 3S : demi-chariots avant et arrière (balanciers et galets), articulés en gare
 var _chariot_articule: bool = false
+## 3S d'après le modèle acheté (Chariot3S) : pièces animées des deux pinces, [levier, ressort, porte-galets, mors] × 2.
+var _pieces_3s: Array = []
 
 
 ## 3S : pose des deux demi-chariots dans le repère du chariot (« Pince ») : [Transform3D, Transform3D] dans
@@ -213,7 +215,7 @@ static var _caches_verrou: Mutex = Mutex.new()
 const REFS: Array = ["_machoire", "_gc", "_bulle", "_susp", "_pince", "_corde", "_perche_tige", "_bras", "_assiette",
 	"_ressort_tkd", "_bas_tkd", "_attache_tkd", "_caisse_tph"]
 const LISTES: Array = ["_ressorts", "_galets_roul", "_skis_ranges", "_coulisses", "_demi_chariots", "_paires_tph", "_machoires",
-	"_commandes"]
+	"_commandes", "_pieces_3s"]
 const VALEURS: Array = ["ecart_tkd", "places", "cabine", "pivot", "masse", "longueur_pendule", "_gc_releve", "_ressort_l0", "_etat_anim",
 	"commande"]
 
@@ -409,6 +411,7 @@ func _fabriquer_pince() -> void:
 	_portes.clear()
 	_skis_ranges.clear()
 	_commandes.clear()
+	_pieces_3s.clear()
 	commande = {}
 	_etat_anim = PackedFloat32Array([-1.0, -1.0, -1.0, -1.0])
 	places = DESCRIPTIONS.get(famille, ["", 6, ""])[1]
@@ -486,7 +489,7 @@ func _a_garder() -> Array:
 		garder.append(pt)
 	for p in _portes:
 		garder.append(p[0])
-	for c in _commandes:
+	for c in _commandes + _pieces_3s:
 		garder.append(c)
 	# (caisse ronde : elle tourne d'un bloc, portes comprises ; fusionnée dans les pièces fixes, seules les portes tournaient)
 	if _caisse_tph != null and is_instance_valid(_caisse_tph):
@@ -998,6 +1001,8 @@ func ouvrir_pince(t: float) -> void:
 		(m as Node3D).rotation.z = -a
 	for r in _ressorts:
 		PinceCable.poser_ressort(r as Node3D, t)
+	for k in range(0, _pieces_3s.size() - 3, 4):
+		Chariot3S.poser(_pieces_3s.slice(k, k + 4), t)
 
 
 # --- suspente et siège -------------------------------------------------------------
@@ -2631,6 +2636,16 @@ func _zeta_chariot() -> void:
 		ch.add_child(dc)
 		_demi_chariots.append(dc)
 		demis[bz0] = dc
+	if Chariot3S.existe():
+		# chariot, balanciers, galets, pinces et articulation du modèle acheté ; poutres des pneus du lanceur et bras
+		# de l'articulation : dessin du moteur (gabarit des gares inchangé)
+		var r3: Array = Chariot3S.construire(ch, demis, e, Z_BALANCIER_3S, ENTRAXE_GALETS_3S, Vector3(X_PIVOT_3S, Y_PIVOT_3S, 0))
+		_galets_roul.append_array(r3[0])
+		for a3 in r3[1]:
+			_pieces_3s.append_array(a3)
+		_poutres_pneus_3s(ch, gris)
+		RemonteeKit.poutre(ch, Vector3(0.10, Y_PINCE_3S + Y_CORPS_3S, 0), Vector3(X_PIVOT_3S, Y_PIVOT_3S, 0), 0.40, 0.14, gris, Vector3.BACK)
+		return
 	# quatre balanciers bleus de deux galets : un à chaque bout de chaque porteur
 	for sx in [-1.0, 1.0]:
 		var x: float = sx * e
@@ -2669,12 +2684,7 @@ func _zeta_chariot() -> void:
 			RemonteeKit.poutre(ch, Vector3(sx * 0.15, Y_PINCE_3S + Y_CORPS_3S, sz * 0.50), Vector3(sx * 0.15, Y_POUTRES_3S, sz * 0.50), 0.09, 0.20, gris, Vector3.BACK)
 			# cale claire en bout de poutre
 			RemonteeKit.boite_en(ch, Vector3(0.13, 0.10, 0.10), Vector3(sx * 0.15, Y_POUTRES_3S + 0.03, sz * 0.92), "polyurethane")
-	# deux poutres carrées à semelle noire crantée : les pneus du lanceur roulent dessus
-	for sx in [-1.0, 1.0]:
-		RemonteeKit.boite_en(ch, Vector3(0.11, 0.09, 1.80), Vector3(sx * 0.15, Y_POUTRES_3S + 0.03, 0), "alu_pince")
-		RemonteeKit.boite_en(ch, Vector3(0.11, 0.02, 1.10), Vector3(sx * 0.15, 0.45, 0), "noir_mat")
-		for k in range(7):
-			RemonteeKit.boite_en(ch, Vector3(0.11, 0.012, 0.05), Vector3(sx * 0.15, 0.462, -0.48 + k * 0.16), "noir_mat")
+	_poutres_pneus_3s(ch, gris)
 	# mâchoires empilées autour du tracteur, entre les deux porteurs
 	for k in range(3):
 		var zm: float = (k - 1.0) * 0.27
@@ -2712,6 +2722,15 @@ func _zeta_chariot() -> void:
 	RemonteeKit.cylindre(ch, 0.07, 0.07, 0.28, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(X_PIVOT_3S, Y_PIVOT_3S, 0)), "acier_noir", 12)
 
 
+## Deux poutres carrées à semelle noire crantée : les pneus du lanceur roulent dessus.
+func _poutres_pneus_3s(ch: Node3D, _gris: String) -> void:
+	for sx in [-1.0, 1.0]:
+		RemonteeKit.boite_en(ch, Vector3(0.11, 0.09, 1.80), Vector3(sx * 0.15, Y_POUTRES_3S + 0.03, 0), "alu_pince")
+		RemonteeKit.boite_en(ch, Vector3(0.11, 0.02, 1.10), Vector3(sx * 0.15, 0.45, 0), "noir_mat")
+		for k in range(7):
+			RemonteeKit.boite_en(ch, Vector3(0.11, 0.012, 0.05), Vector3(sx * 0.15, 0.462, -0.48 + k * 0.16), "noir_mat")
+
+
 ## Suspente, caisse, intérieur et baies de la Zeta (après le chariot).
 func _zeta_caisse() -> void:
 	var gris: String = "peinture_anthracite"
@@ -2728,8 +2747,11 @@ func _zeta_caisse() -> void:
 		var w: float = 1.0 - t
 		arc_z.append(q0 * w * w * w + q1 * 3.0 * w * w * t + q2 * 3.0 * w * t * t + q3 * t * t * t)
 	if ecart_funitel <= 0.0:
-		RemonteeKit.caisson(self, arc_z, 0.22, 0.30, 0.30, gris, Vector3.BACK)
-		RemonteeKit.boite_en(self, Vector3(0.50, 0.12, 0.70), Vector3(0, -hs - 0.02, 0), gris)
+		if Chariot3S.existe():
+			Chariot3S.suspente(self, Vector3(X_PIVOT_3S, Y_PIVOT_3S, 0), -hs - 0.08)
+		else:
+			RemonteeKit.caisson(self, arc_z, 0.22, 0.30, 0.30, gris, Vector3.BACK)
+			RemonteeKit.boite_en(self, Vector3(0.50, 0.12, 0.70), Vector3(0, -hs - 0.02, 0), gris)
 		# levier de commande des portes sur la suspente, côté portes, 0,57 m sous l'articulation du balancement (la
 		# cabine balance en travers dans la gare : plus bas, le galet quittait la came de 3 cm), tige jusqu'au toit
 		# (CommandesGare)
