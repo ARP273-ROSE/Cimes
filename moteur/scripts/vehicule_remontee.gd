@@ -1423,9 +1423,12 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 		# banquettes de 6 places face à face (z = ±0,95), plancher 0,20 m
 		# au-dessus du bas de la caisse
 		var yp: float = -_hs3() - 0.08 - _h_cab("cabine_3s") + 0.22
-		var xi: float = (clampf(float(i if i >= 0 else 2), 0.0, 5.0) - 2.5) * 0.45
-		var zs: float = 1.06 - 0.42
-		return Vector3(xi, yp + 0.44 + 0.045 - 0.45, -zs if avant else zs)
+		# (caisse du modèle, à l'échelle 0,70 du chariot : places de 0,43 m, assise à 0,36 m du plancher, banquettes à
+		# 1,10 m du milieu, mesurés dans le modèle)
+		var g3: bool = _caisse_3s_modele()
+		var xi: float = (clampf(float(i if i >= 0 else 2), 0.0, 5.0) - 2.5) * (0.43 if g3 else 0.45)
+		var zs: float = (1.10 if g3 else 1.06) - 0.42
+		return Vector3(xi, yp + 0.44 + 0.045 - 0.45 + (DY_ASSISE_3S if g3 else 0.0), -zs if avant else zs)
 	if cabine:
 		# (petite cabine du pulsé : 2 places par banquette, banquettes rapprochées avec la caisse réduite)
 		var hs: float = H_SUSP_CABINE
@@ -1567,12 +1570,15 @@ func formes_collision(cote_ext: float) -> Array:
 		var yb: float = -_hs3() - 0.08 - _h_cab("cabine_3s") + 0.22
 		f.append([Vector3(2.9, 0.15, 2.8), Vector3(0, yb - 0.075, 0), false])           # plancher
 		f.append([Vector3(2.8, 0.10, 2.7), Vector3(0, -_hs3() - 0.10, 0), false])    # toit
-		f.append([Vector3(2.9, 2.45, 0.06), Vector3(0, yb + 1.22, -1.44), false])
-		f.append([Vector3(2.9, 2.45, 0.06), Vector3(0, yb + 1.22, 1.44), false])
-		f.append([Vector3(0.06, 2.45, 2.8), Vector3(-cote_ext * 1.50, yb + 1.22, 0), false])
-		f.append([Vector3(0.06, 2.45, 2.8), Vector3(cote_ext * 1.50, yb + 1.22, 0), true])     # côté portes
-		f.append([Vector3(2.7, 0.42, 0.40), Vector3(0, yb + 0.21, 1.09), false])
-		f.append([Vector3(2.7, 0.42, 0.40), Vector3(0, yb + 0.21, -1.09), false])
+		# (caisse du modèle : 3,02 × 2,93 m, banquettes de 0,36 m de haut ; caisse dessinée : 2,93 × 2,83 m)
+		var k3: float = 1.033 if _caisse_3s_modele() else 1.0
+		var hb3: float = 0.36 if _caisse_3s_modele() else 0.42
+		f.append([Vector3(2.9, 2.45, 0.06), Vector3(0, yb + 1.22, -1.44 * k3), false])
+		f.append([Vector3(2.9, 2.45, 0.06), Vector3(0, yb + 1.22, 1.44 * k3), false])
+		f.append([Vector3(0.06, 2.45, 2.8), Vector3(-cote_ext * 1.50 * k3, yb + 1.22, 0), false])
+		f.append([Vector3(0.06, 2.45, 2.8), Vector3(cote_ext * 1.50 * k3, yb + 1.22, 0), true])     # côté portes
+		f.append([Vector3(2.7, hb3, 0.40), Vector3(0, yb + hb3 * 0.5, 1.09 * k3), false])
+		f.append([Vector3(2.7, hb3, 0.40), Vector3(0, yb + hb3 * 0.5, -1.09 * k3), false])
 		return f
 	if cabine:
 		var hs: float = H_SUSP_CABINE
@@ -2839,6 +2845,15 @@ func _zeta_caisse() -> void:
 ## plancher et assises aux cotes dessinées : mêmes places, passagers et collisions. Livrée de la ligne : matières
 ## « caisse » (bandeau bas compris : les inscriptions s'y lisent) et « vitre » (_mat_cabine, teinte de TEINTES_CABINES) ; numéros et inscriptions du moteur.
 const MODELE_CABINE_3S: String = "cabine_3s"
+## Caisse du modèle (cabine_3s.glb, Cimes-modeles/outils/m20_cabine_3s.py) à UNE échelle, 0,70, celle du chariot
+## (Chariot3S.S) : porte de 1,50 m (brochure CWA cabins 2023, Atria), caisse 3,02 × 2,93 × 2,20 m, plancher à 2,08 m
+## sous le toit (comme la caisse dessinée : quais et gares inchangés), plafond 2,01 m au-dessus ; assises du modèle à
+## 0,36 m du plancher (0,48 m pour la caisse dessinée).
+const DY_ASSISE_3S: float = -0.12
+
+
+func _caisse_3s_modele() -> bool:
+	return famille == "cabine_3s" and ecart_funitel <= 0.0 and Modeles3D.existe(MODELE_CABINE_3S)
 
 
 func _caisse_3s_glb(hs: float) -> void:
@@ -2859,10 +2874,10 @@ func _caisse_3s_glb(hs: float) -> void:
 		var mp: MeshInstance3D = MeshInstance3D.new()
 		mp.mesh = mm.get("porte_m" if sz < 0 else "porte_p")
 		v.add_child(mp)
-		_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * 0.62)])
+		_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * 0.64)])
 	var no: String = "%d" % numero
-	for f in [[Vector3(-0.55, -1.13, 1.435), 0.0], [Vector3(0.55, -1.13, -1.435), PI], [Vector3(1.47, -1.13, -0.95), PI * 0.5],
-			[Vector3(-1.47, -1.13, -0.55), -PI * 0.5]]:
+	for f in [[Vector3(-0.57, -1.08, 1.485), 0.0], [Vector3(0.57, -1.08, -1.485), PI], [Vector3(1.53, -1.08, -0.98), PI * 0.5],
+			[Vector3(-1.53, -1.08, -0.57), -PI * 0.5]]:
 		_numero(cab, no, f[0], f[1], 56, 0.0034, Color(1, 1, 1), 0.0, "%d")
 
 
