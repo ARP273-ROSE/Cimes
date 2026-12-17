@@ -3279,6 +3279,9 @@ func _cabine_tph() -> void:
 	var fornet: bool = style_tph == "fornet"
 	var ronde: bool = est_ronde(teinte) and not fornet
 	var trapeze: bool = est_trapeze(teinte) and not fornet
+	# Aiguille du Midi : chariot et suspente du modèle 3D de la cabine, s'il est là (ChariotMidi) ; balancement autour de
+	# leur articulation
+	var glb_chariot: bool = trapeze and porteur_unique and ChariotMidi.existe()
 	# chariot (fiches RM.net) : deux porteurs par voie, une rangée de 12 galets sur chacun, et un frein par porteur, en amont des galets ; galets
 	# par paires sur balanciers, joues de part et d'autre, poutre-caisson en travers des deux rangées,
 	# attaches du tracteur aux deux bouts. Châssis rouge au Fornet (photos).
@@ -3295,6 +3298,9 @@ func _cabine_tph() -> void:
 	var xr: float = 0.0 if porteur_unique else E_PORTEURS_TPH * 0.5
 	for sx in ([1.0] if porteur_unique else [-1.0, 1.0]):
 		# (plus de joues sur toute la longueur : elles cachaient les galets ; balanciers par paire, photos)
+		if glb_chariot:
+			pivot = ChariotMidi.poser(self, ch, style_chariot == "rouge", cote_tph)
+			continue
 		if porteur_unique:
 			# chariot à un porteur (photo d'utilisateur du 2e tronçon de l'Aiguille du Midi, reportage technique) : UNE
 			# rangée de huit grands galets à rayons garnis d'orange, par paires sur balanciers, les paires deux à deux
@@ -3387,10 +3393,12 @@ func _cabine_tph() -> void:
 	# (retour d'utilisateur du 19/11/2026 : « il y a une attache, elle est au milieu, et c'est un peu plus haut »)
 	var yt: float = -Telepherique.Y_TRACTEUR_TPH
 	var y_haut: float = rg + 0.12 - 0.18
-	RemonteeKit.boite_en(ch, Vector3(0.20, y_haut - (yt - 0.05), 0.50), Vector3(0, (y_haut + yt - 0.05) * 0.5, 0), gris)
-	RemonteeKit.cylindre(ch, 0.055, 0.055, 0.60, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, yt, 0)), "acier", 10)
+	if not glb_chariot:
+		RemonteeKit.boite_en(ch, Vector3(0.20, y_haut - (yt - 0.05), 0.50), Vector3(0, (y_haut + yt - 0.05) * 0.5, 0), gris)
+		RemonteeKit.cylindre(ch, 0.055, 0.055, 0.60, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, yt, 0)), "acier", 10)
 	var hs: float = H_SUSP_TPH
-	_suspente_tph(hs, "peinture_anthracite" if ronde else ("peinture_gris" if trapeze else ("alu_pince" if fornet else gris)), coul,
+	if not glb_chariot:
+		_suspente_tph(hs, "peinture_anthracite" if ronde else ("peinture_gris" if trapeze else ("alu_pince" if fornet else gris)), coul,
 		1.55 if fornet else (0.85 if ronde else 2.55), fornet, ronde or trapeze, trapeze)
 	# caisse
 	var cab: Node3D = Node3D.new()
@@ -3557,7 +3565,9 @@ func _cabine_tph() -> void:
 		if miroir:
 			l.scale = Vector3(-1, 1, 1)
 	if trapeze and midi_altitudes.size() == 2:
-		LivreeMidi.poser(cab, vantaux, midi_altitudes, miroir)
+		LivreeMidi.poser(cab, vantaux, midi_altitudes, miroir, demi_largeur_tph(teinte) / DEMI_LARGEUR_TPH)
+	if glb_midi:
+		LivreeMidi.interieur(cab, demi_largeur_tph(teinte))
 
 
 ## Caisse d'après les plans CWA de l'Omega V (Wikimedia Commons, CC BY-SA) et
