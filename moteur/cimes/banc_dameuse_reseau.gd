@@ -1,5 +1,7 @@
-## Banc de la dameuse pilotée à plusieurs, sur le VRAI relais (16/12/2026) : deux joueurs sans affichage, dans un salon
+## Banc de la dameuse pilotée à plusieurs, sur un vrai relais (16/12/2026) : deux joueurs sans affichage, dans un salon
 ## de test à part (station « banc-dameuse » : il n'apparaît dans la liste d'aucune vraie station).
+## Relais LOCAL par défaut (outils/banc_dameuse_reseau.sh lance reseau/relais/relais.py sur 127.0.0.1) : une adresse
+## qui n'est pas locale (127.0.0.1, localhost) est refusée sans --relais-public — jamais le relais public par défaut.
 ##   A crée le salon (écrit son code dans DOSSIER/code.txt), monte dans la dameuse garée la plus proche du départ,
 ##     roule 8 s, s'arrête, reste au poste 30 s, descend, quitte.
 ##   B rejoint (--code=…), se poste à 20 m de la même place : il voit la dameuse de A (sa place garée cachée chez
@@ -7,14 +9,15 @@
 ##     elle n'est plus dessinée comme pilotée.
 ## Chacun écrit DOSSIER/A.json ou B.json ; tous deux quittent le relais à la fin (ou meurent du délai : la connexion
 ## tombe avec eux). Lancé par outils/banc_dameuse_reseau.sh :
-##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_dameuse_reseau.gd -- --role=A|B --url=wss://…
-##   --sortie=DOSSIER [--code=…]
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_dameuse_reseau.gd -- --role=A|B --url=ws://127.0.0.1:PORT
+##   --sortie=DOSSIER [--code=…] [--relais-public (avec --url=wss://… : relais public, choix explicite)]
 extends SceneTree
 
 var _main: Node = null
 var _f: int = 0
 var _role: String = "A"
 var _url: String = ""
+var _public: bool = false
 var _sortie: String = "/tmp/banc_dameuse_reseau"
 var _code: String = ""
 var _rc: ReseauClient = null
@@ -41,6 +44,8 @@ func _initialize() -> void:
 			_sortie = a.trim_prefix("--sortie=")
 		elif a.begins_with("--code="):
 			_code = a.trim_prefix("--code=")
+		elif a == "--relais-public":
+			_public = true
 	ReseauClient.station_jeu = "banc-dameuse"
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
@@ -60,6 +65,14 @@ func _ecrire(nom: String, contenu: String) -> void:
 	if f != null:
 		f.store_string(contenu)
 		f.close()
+
+
+## Adresse du relais admise pour le banc : locale (127.0.0.1, localhost) ; une autre seulement avec --relais-public.
+static func url_admise(u: String, public: bool) -> bool:
+	if u == "":
+		return false
+	var h: String = u.get_slice("://", 1).get_slice("/", 0).get_slice(":", 0)
+	return h in ["127.0.0.1", "localhost"] or public
 
 
 func _fin() -> void:
@@ -134,6 +147,10 @@ func _tick() -> void:
 				var pg: Vector3 = gr.global_transform * Vector3(-3.6, 0.0, -1.0)
 				pg.y = relief.hauteur_sol(pg.x, pg.z) + 0.05
 				_main.skieur.global_position = pg
+			if not url_admise(_url, _public):
+				_verif("relais du banc", false, "« %s » : relais local seulement (--url=ws://127.0.0.1:PORT, lancé par outils/banc_dameuse_reseau.sh) ; un relais public exige --relais-public" % _url)
+				_fin()
+				return
 			_rc = _main.reseau_client()
 			_rc.url = _url
 			_rc.nom = "Banc dameuse " + _role
