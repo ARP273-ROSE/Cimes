@@ -17,7 +17,7 @@ python outils/releve_station.py --id ma-station --nom "Ma station" --pays FR \
 | `station.json` | nom, pays, origine du repère, fuseau, crédits | la ligne de commande |
 | `relief.f32` | altitudes sur une grille de 25 m, avec 600 m de marge | RGE ALTI de l'IGN en France, tuiles de relief libres ailleurs (`--relief`) |
 | `<clé>.json` | une remontée : genre, places, tracé, profil du sol, pylônes | OpenStreetMap |
-| `moteur/pistes.json`, `moteur/pistes_masque.png` | pistes balisées et itinéraires (nom, couleur, axe) et neige damée | OpenStreetMap |
+| `moteur/pistes.json`, `moteur/pistes_masque.png` | pistes balisées et itinéraires (nom, couleur, axe) et neige damée | OpenStreetMap ; itinéraires (4) : voies freeride à numéro ou en relation de piste, plus `itineraires_inclus` du complément ; haute montagne (5) : `haute_montagne` du complément |
 | `moteur/bati.bin` | bâtiments (position, taille) | OpenStreetMap |
 
 C'est le seul outil du projet qui parle au réseau. `--garder-osm` enregistre la réponse du service des
@@ -165,6 +165,18 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   qu'à la fabrication du décor : après tout nouvel édifice, relancer `outils/completer_station.py` PUIS
   `outils/pack_hd_station.py RELEVE decor DOSSIER` (sinon un chalet générique recouvre l'édifice, vu le 10/12 au refuge
   du Plan de l'Aiguille).
+- `itineraires_inclus` et `haute_montagne` → lus par `outils/releve_station.py` (pas par `completer_station.py`),
+  `--complement STATION.json`, par défaut `outils/complements/<id>.json` : listes d'identifiants de voies
+  OpenStreetMap `piste:type=downhill`. Le relevé ne garde de lui-même comme itinéraire (couleur 4, jaune à bords en
+  tirets) qu'une voie `piste:difficulty=freeride` à numéro (`ref`, `piste:ref`) ou membre d'une relation
+  `route=piste` ; un nom seul ne suffit pas (hors-piste). `itineraires_inclus` garde en plus les voies listées
+  (itinéraire du plan officiel des pistes sans numéro sur la carte : Tronchey à Torgon). `haute_montagne` les passe
+  en couleur 5 (Vallée Blanche, couloirs : ni balisées ni sécurisées ni damées) : tracé noir à bords en pointillés
+  orange et légende « haute montagne : non balisé, non sécurisé » sur la carte, « NON SÉCURISÉ » sur le panneau rond,
+  ni dameuse ni skieur automatique ; seule entrée de la couleur 5, la carte ne la distingue pas du hors-piste. Chaque
+  identifiant doit figurer dans `sources` avec sa justification, sinon le relevé s'arrête ; une voie dans les deux
+  listes est refusée. Une voie `abandoned`, `disused`, `piste:abandoned` ou `piste:disused` reste écartée même
+  listée. Ex. `"itineraires_inclus": [45815043]`.
 - `cabines` → annexe `RELEVE/moteur/livrees.json` : par clé de ligne, la livrée des cabines d'un téléphérique,
   `#caisse#liseré#toit#cadre` en hexadécimal (les trois dernières facultatives), suivie de `/ronde` pour une cabine ronde
   qui fait un tour sur elle-même entre les deux quais. `/trapeze` : caisse à bouts inclinés, arêtes au liseré. `/bas` : liseré en bas de caisse (le haut prend la couleur du

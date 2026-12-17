@@ -105,7 +105,7 @@ def test_releve_puis_paquet(tmp_path, monkeypatch, capsys, besoin_outil):
 
 
 def test_itineraires_balises_gardes_hors_piste_ecarte(tmp_path):
-    """Freeride balisé (nom, numéro ou relation route=piste) : itinéraire, couleur 4, tracé sans neige damée.
+    """Freeride balisé (numéro ou relation route=piste) : itinéraire, couleur 4, tracé sans neige damée.
     Freeride sans rien, ou abandonné : écarté."""
     releve = _releve()
     osm = json.loads(_osm(tmp_path).read_text(encoding="utf-8"))
@@ -127,6 +127,58 @@ def test_itineraires_balises_gardes_hors_piste_ecarte(tmp_path):
     assert releve.itineraire({"piste:difficulty": "freeride", "piste:ref": "7"}, 1, {})
     assert not releve.itineraire({"piste:difficulty": "freeride", "name": "X", "disused": "yes"}, 1, {})
     assert not releve.itineraire({"piste:difficulty": "freeride", "name": "X", "piste:grooming": "classic"}, 1, {})
+
+
+def test_itineraire_numero_ou_relation_nom_seul_refuse():
+    """Un nom seul ne fait plus un itinéraire (Vallée Blanche) ; un numéro, une relation de piste ou une inclusion
+    du complément, si ; abandonnée ou désaffectée, jamais, même incluse."""
+    releve = _releve()
+    fr = {"piste:difficulty": "freeride"}
+    assert not releve.itineraire({**fr, "name": "Vallée Blanche"}, 1, {})
+    assert not releve.itineraire({**fr, "piste:name": "Envers du Plan"}, 1, {})
+    assert releve.itineraire({**fr, "name": "Triftji", "ref": "33"}, 1, {})
+    assert releve.itineraire({**fr, "piste:ref": "7"}, 1, {})
+    assert releve.itineraire(fr, 1, {1: "Grieschumme"})
+    assert releve.itineraire({**fr, "name": "Gazelle"}, 1, {}, frozenset({1}))
+    assert not releve.itineraire({**fr, "name": "Gazelle"}, 2, {}, frozenset({1}))
+    for hs in ({"abandoned": "yes"}, {"disused": "yes"}, {"abandoned": "abandoned"}, {"piste:abandoned": "yes"}):
+        assert not releve.itineraire({**fr, "name": "Stockhorn", **hs}, 1, {}, frozenset({1})), hs
+
+
+def test_complement_inclus_et_haute_montagne(tmp_path):
+    """« itineraires_inclus » et « haute_montagne » du complément : identifiants justifiés dans « sources » ; une
+    voie de haute montagne devient couleur 5 (tracé sans neige damée), une abandonnée reste écartée."""
+    releve = _releve()
+    assert releve.voies_du_complement(tmp_path / "absent.json") == {"itineraires_inclus": frozenset(), "haute_montagne": frozenset()}
+    c = tmp_path / "c.json"
+    c.write_text(json.dumps({"sources": "voie 201 : plan des pistes ; voie 203 : topo", "itineraires_inclus": [201],
+                             "haute_montagne": [203]}), encoding="utf-8")
+    assert releve.voies_du_complement(c) == {"itineraires_inclus": frozenset({201}), "haute_montagne": frozenset({203})}
+    for mauvais in ({"sources": "voie 2011", "itineraires_inclus": [201]},          # sans source (2011 n'est pas 201)
+                    {"sources": "201", "haute_montagne": ["201"]},                   # pas un entier
+                    {"sources": "201", "itineraires_inclus": 201},                   # pas une liste
+                    {"sources": "201", "itineraires_inclus": [201], "haute_montagne": [201]}):
+        c.write_text(json.dumps(mauvais), encoding="utf-8")
+        with pytest.raises(SystemExit):
+            releve.voies_du_complement(c)
+    osm = json.loads(_osm(tmp_path).read_text(encoding="utf-8"))
+    repere = releve.Repere(46.01, 6.005)
+    # 201 (freeride sans rien) incluse : itinéraire ; 203 (abandonnée) incluse : toujours écartée
+    bilan = releve.annexes_moteur(osm, repere, tmp_path / "m1", -1500.0, -1500.0, 3000.0, 3000.0, frozenset({201, 203}))
+    pistes = json.loads((tmp_path / "m1" / "pistes.json").read_text(encoding="utf-8"))
+    assert sorted((q[0], q[1]) for q in pistes) == [("", 4), ("Grieschumme", 4), ("La Combe", 2), ("Triftji", 4)]
+    assert bilan["itineraires"] == 3 and bilan["haute_montagne"] == 0
+    # haute montagne : 201 en couleur 5 ; 203 abandonnée, écartée même là
+    bilan = releve.annexes_moteur(osm, repere, tmp_path / "m2", -1500.0, -1500.0, 3000.0, 3000.0,
+                                  haute_montagne=frozenset({201, 203}))
+    pistes = json.loads((tmp_path / "m2" / "pistes.json").read_text(encoding="utf-8"))
+    assert sorted((q[0], q[1]) for q in pistes) == [("", 5), ("Grieschumme", 4), ("La Combe", 2), ("Triftji", 4)]
+    assert bilan["itineraires"] == 2 and bilan["haute_montagne"] == 1
+    from PIL import Image
+    masque = np.asarray(Image.open(tmp_path / "m2" / "pistes_masque.png"))
+    hm = next(q for q in pistes if q[1] == 5)
+    x, z = hm[2][0], (hm[2][1] + hm[2][3]) / 2
+    assert masque[int((z + 1500.0) * masque.shape[0] / 3000.0), int((x + 1500.0) * masque.shape[1] / 3000.0)] == 0
 
 
 def test_releve_refuse_les_entrees_douteuses(tmp_path, monkeypatch):

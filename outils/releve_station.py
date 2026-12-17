@@ -207,9 +207,14 @@ def bilineaire(grille: np.ndarray, fx: np.ndarray, fy: np.ndarray) -> np.ndarray
 
 LARGEUR_PISTE = 30.0        # m, largeur damée d'une piste donnée par son axe (OpenStreetMap ne donne que l'axe)
 COULEURS = {"novice": 0, "easy": 1, "intermediate": 2, "advanced": 3, "expert": 3}
-# Itinéraire : descente balisée et sécurisée mais non damée (piste:difficulty=freeride portant un nom, un numéro ou
-# membre d'une relation route=piste) — Stockhorn, Triftji, Grieschumme à Zermatt. Couleur 4 dans pistes.json.
+# Itinéraire : descente balisée et sécurisée mais non damée (piste:difficulty=freeride portant un numéro ou membre
+# d'une relation route=piste) — Stockhorn, Triftji, Grieschumme à Zermatt. Couleur 4 dans pistes.json. Un nom seul ne
+# suffit pas : à Chamonix, les voies freeride nommées sont la Vallée Blanche, les couloirs, l'arête de l'Aiguille du
+# Midi (haute montagne, ni balisée ni sécurisée : couleur 5 par la clé « haute_montagne » du complément).
 ITINERAIRE = 4
+# Haute montagne : descente ni balisée ni sécurisée ni damée (Vallée Blanche, couloirs de l'Aiguille du Midi), couleur 5.
+# Seulement par la clé « haute_montagne » du complément : la carte ne la distingue pas du hors-piste.
+HAUTE_MONTAGNE = 5
 MASQUE_MAX = 4096
 
 
@@ -244,17 +249,55 @@ def en_relation_piste(osm: dict) -> dict:
             for m in e.get("members", []) if m.get("type") == "way"}
 
 
-def itineraire(tags: dict, voie: int, en_relation: dict) -> bool:
-    """Voie « freeride » non damée que l'on garde comme itinéraire : balisée (nom, numéro ou relation de piste) et
-    toujours en service. Sans aucun de ces signes, c'est du hors-piste : écartée."""
+def hors_service(tags: dict) -> bool:
+    """Voie abandonnée ou désaffectée (aussi « piste:abandoned » : Gazelle aux Portes du Soleil)."""
+    return any(tags.get(c) in ("yes", "disused", "abandoned")
+               for c in ("disused", "abandoned", "piste:disused", "piste:abandoned"))
+
+
+def itineraire(tags: dict, voie: int, en_relation: dict, inclus=frozenset()) -> bool:
+    """Voie « freeride » non damée que l'on garde comme itinéraire : balisée (numéro de la carte de la station, ou
+    membre d'une relation de piste) ou incluse à la main (« itineraires_inclus » du complément), et toujours en
+    service. Sans aucun de ces signes, c'est du hors-piste : écartée, même nommée. Abandonnée ou désaffectée :
+    écartée, même incluse."""
     if tags.get("piste:difficulty") != "freeride" or tags.get("piste:grooming", "").startswith(("classic", "mogul")):
         return False
-    if any(tags.get(c) in ("yes", "disused", "abandoned") for c in ("disused", "abandoned")):
+    if hors_service(tags):
         return False
-    return any(texte(tags.get(c)) for c in ("name", "piste:name", "ref", "piste:ref")) or voie in en_relation
+    return any(texte(tags.get(c)) for c in ("ref", "piste:ref")) or voie in en_relation or voie in inclus
 
 
-def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: float, cote_x: float, cote_z: float) -> dict:
+def voies_du_complement(chemin) -> dict:
+    """Voies OpenStreetMap classées à la main dans le complément de la station : « itineraires_inclus » (gardées
+    comme itinéraires malgré la règle) et « haute_montagne » (couleur 5), listes d'identifiants de voie, chacun
+    justifié dans « sources » où il doit figurer. Fichier ou clé absents : aucune."""
+    voies = {"itineraires_inclus": frozenset(), "haute_montagne": frozenset()}
+    if not chemin or not Path(chemin).is_file():
+        return voies
+    try:
+        complement = json.loads(Path(chemin).read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise SystemExit("complément illisible : %s (%s)" % (chemin, e))
+    if not isinstance(complement, dict):
+        return voies
+    sources = complement.get("sources", "")
+    for cle in voies:
+        liste = complement.get(cle, [])
+        if not isinstance(liste, list) or not all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in liste):
+            raise SystemExit("%s : liste d'identifiants de voie OpenStreetMap (entiers positifs) attendue" % cle)
+        sans_source = [v for v in liste if not isinstance(sources, str) or not re.search(r"(?<!\d)%d(?!\d)" % v, sources)]
+        if sans_source:
+            raise SystemExit("%s : voie(s) %s sans source (identifiant absent de « sources »)"
+                             % (cle, ", ".join(map(str, sans_source))))
+        voies[cle] = frozenset(liste)
+    deux = voies["itineraires_inclus"] & voies["haute_montagne"]
+    if deux:
+        raise SystemExit("voie(s) %s à la fois dans itineraires_inclus et haute_montagne" % ", ".join(map(str, sorted(deux))))
+    return voies
+
+
+def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: float, cote_x: float, cote_z: float,
+                   inclus=frozenset(), haute_montagne=frozenset()) -> dict:
     """Fichiers que le moteur 3D lit en plus du relief et des lignes, dans ses formats : pistes (tracés et neige
     damée) et bâtiments. Tout vient de la carte ; rien n'est écrit pour ce qu'elle ne porte pas."""
     from PIL import Image, ImageDraw, ImageFilter
@@ -270,7 +313,7 @@ def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: fl
 
     masque = Image.new("L", (larg_px, haut_px), 0)
     dessin = ImageDraw.Draw(masque)
-    pistes, surfaces, batiments, itineraires = [], 0, bytearray(), 0
+    pistes, surfaces, batiments, itineraires, hautes = [], 0, bytearray(), 0, 0
     en_relation = en_relation_piste(osm)
     for e in osm.get("elements", []):
         tags = e.get("tags", {})
@@ -278,7 +321,8 @@ def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: fl
             continue
         # (hors-piste écarté ; mais une voie damée notée « freeride » est une piste : le milieu du Point de Vue aux
         #  Grands Montets l'est sur la carte, la piste s'interrompait ; et une voie freeride balisée est un itinéraire)
-        balise = tags.get("piste:type") == "downhill" and itineraire(tags, e.get("id"), en_relation)
+        haute = tags.get("piste:type") == "downhill" and e.get("id") in haute_montagne and not hors_service(tags)
+        balise = haute or (tags.get("piste:type") == "downhill" and itineraire(tags, e.get("id"), en_relation, inclus))
         if tags.get("piste:type") == "downhill" and (balise or tags.get("piste:difficulty") != "freeride"
                                                      or tags.get("piste:grooming", "").startswith(("classic", "mogul"))):
             pts = [repere.local(q["lat"], q["lon"]) for q in e.get("geometry", []) if isinstance(q, dict) and "lat" in q]
@@ -290,9 +334,10 @@ def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: fl
                 # (non damé : tracé seul, pas de neige damée dans le masque ; une surface n'a pas d'axe, écartée)
                 nv = e.get("nodes") or [0, 1]
                 if not (len(nv) > 2 and nv[0] == nv[-1] and tags.get("area") == "yes"):
-                    pistes.append([texte(tags.get("name") or tags.get("piste:name") or en_relation.get(e.get("id")) or "", 80), ITINERAIRE,
-                                   [round(v, 1) for q in axe for v in q]])
-                    itineraires += 1
+                    pistes.append([texte(tags.get("name") or tags.get("piste:name") or en_relation.get(e.get("id")) or "", 80),
+                                   HAUTE_MONTAGNE if haute else ITINERAIRE, [round(v, 1) for q in axe for v in q]])
+                    hautes += haute
+                    itineraires += not haute
                 continue
             noeuds_voie = e.get("nodes", [])
             if len(noeuds_voie) > 2 and noeuds_voie[0] == noeuds_voie[-1] and tags.get("area") == "yes":
@@ -316,7 +361,7 @@ def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: fl
             if abs(x - x0 - cote_x / 2) < cote_x / 2 and abs(z - z0 - cote_z / 2) < cote_z / 2 and len(batiments) < 6 * 200_000:
                 batiments += int(round(x)).to_bytes(2, "little", signed=True) + int(round(z)).to_bytes(2, "little", signed=True) \
                     + (2 if (xb - xa) * (zb - za) > 400.0 else 1).to_bytes(2, "little", signed=True)
-    bilan = {"pistes": len(pistes), "itineraires": itineraires, "surfaces_damees": surfaces, "batiments": len(batiments) // 6}
+    bilan = {"pistes": len(pistes), "itineraires": itineraires, "haute_montagne": hautes, "surfaces_damees": surfaces, "batiments": len(batiments) // 6}
     if pistes or surfaces:
         pistes.sort(key=lambda q: (q[0] == "", q[0], q[1]))
         (dossier / "pistes.json").write_text(json.dumps(pistes, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -345,6 +390,8 @@ def main() -> int:
     p.add_argument("--nommer", action="append", default=[], metavar="VOIE=NOM",
                    help="nom d'une remontée que la carte ne nomme pas (numéro de voie OpenStreetMap)")
     p.add_argument("--version", default="2026.12.1")
+    p.add_argument("--complement", default="", metavar="STATION.json",
+                   help="complément de la station (clés « itineraires_inclus », « haute_montagne ») ; défaut : outils/complements/<id>.json s'il existe")
     a = p.parse_args()
     a.noms = dict(v.split("=", 1) for v in a.nommer if "=" in v)
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", a.id) or len(a.id) > 48:
@@ -524,7 +571,11 @@ def main() -> int:
         (dossier / (cle + ".json")).write_text(json.dumps(fiche, ensure_ascii=False, indent=1), encoding="utf-8")
         faites.append((cle, famille, round(longueur), round(profil[-1][1]), len(pylones)))
 
-    annexes = annexes_moteur(osm, repere, dossier / "moteur", x0, z0, (nx - 1) * a.pas, (nz - 1) * a.pas)
+    if a.complement and not Path(a.complement).is_file():
+        raise SystemExit("--complement : fichier introuvable : " + a.complement)
+    voies = voies_du_complement(a.complement or Path(__file__).resolve().parent / "complements" / (a.id + ".json"))
+    annexes = annexes_moteur(osm, repere, dossier / "moteur", x0, z0, (nx - 1) * a.pas, (nz - 1) * a.pas,
+                             voies["itineraires_inclus"], voies["haute_montagne"])
 
     credits = [{"source": "© les contributeurs d'OpenStreetMap", "licence": "ODbL 1.0"},
                {"source": "IGN — RGE ALTI", "licence": "Licence Ouverte Etalab 2.0"} if source == "ign" else

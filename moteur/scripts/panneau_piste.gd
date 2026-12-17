@@ -78,6 +78,12 @@ func _draw() -> void:
 	if couleur.get_luminance() > 0.6:
 		encre = Color(0.06, 0.06, 0.07)
 		contour = couleur.lightened(0.45)
+	# (haute montagne : « NON SÉCURISÉ » en orange à la place du domaine)
+	var bas: String = station
+	var encre_bas: Color = encre
+	if couleur.is_equal_approx(DomaineSkiable.COULEURS[PistesDonnees.HAUTE_MONTAGNE]):
+		bas = "NON SÉCURISÉ"
+		encre_bas = Color(1.0, 0.58, 0.12)
 	if numero != "":
 		var grasse: Font = police_arrondie(800)
 		var fs: int = int(t * 0.53)
@@ -98,7 +104,7 @@ func _draw() -> void:
 	var phi: float = _demi_ouverture(y_nom, r_nom, r * 0.90)
 	_arc(police_arrondie(700), nom, Vector2(c.x, c.y + y_nom + r_nom), r_nom, true, encre, int(t * 0.15), 2.0 * phi,
 			contour, 0.88, true)
-	_arc(police_arrondie(700), station, c, r * 0.84, false, encre, int(t * 0.092), deg_to_rad(140.0), contour)
+	_arc(police_arrondie(700), bas, c, r * 0.84, false, encre_bas, int(t * 0.092), deg_to_rad(140.0), contour)
 
 
 ## Demi-angle d'un arc de rayon ra dont le sommet est à y_haut du centre du disque (centre de l'arc dessous), jusqu'où
