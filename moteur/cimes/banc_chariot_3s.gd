@@ -118,7 +118,7 @@ func _tick() -> void:
 	_mesurer()
 	if _cap != "":
 		_captures(t)
-	if t >= 60 * 170 and (_cap == "" or _faites.size() >= 7 or t > 60 * 200):
+	if t >= 60 * 170 and (_cap == "" or _faites.size() >= 9 or t > 60 * 200):
 		_bilan()
 
 
@@ -183,20 +183,17 @@ func _mesurer() -> void:
 				_contact[ph][1] += 1
 				if cle == "pylone":
 					_contact[ph][2] = maxf(_contact[ph][2], ec2)
-		# galets d'ouverture (modèle) : dessus du galet − dessous du rail, à la consigne de la place en gare
+		# galets d'ouverture : écart des galets blancs au rail de commande, à la consigne de la place en gare
 		var p3: Array = v.get("_pieces_3s") if v.get("_pieces_3s") != null else []
 		if p3.size() >= 4 and cle == "gare" and _c3 != null:
 			var z: Array = _ll.zone(s0)
 			var ouv: float = _ll.ouverture_pince(clampf(z[1], 0.0, z[2]), z[2])
 			var x_bout: float = minf(z[1], z[2] - z[1])
 			if x_bout > -0.8 and x_bout < LigneRemontee.L_OUVERTURE + LigneRemontee.L_REFERMETURE + 0.4:
-				var g2: Vector2 = _c3.galet(ouv)
-				var r_bas: float = _c3.Y_RAIL_BAS + _c3.COURSE_RAIL * (1.0 - ouv)
-				var lev: Node3D = p3[0]
-				var pg: Node3D = p3[2]
-				var reel2: Vector2 = Vector2((lev.transform * (pg.position + Vector3(_c3.DECALAGE_GALETS.x, _c3.DECALAGE_GALETS.y, 0))).x,
-						(lev.transform * (pg.position + Vector3(_c3.DECALAGE_GALETS.x, _c3.DECALAGE_GALETS.y, 0))).y)
-				var ec: float = maxf(absf(r_bas - (reel2.y + _c3.R_GALET_OUV)), (reel2 - g2).length())
+				# (les deux galets blancs de chaque levier au contact du rail, Chariot3S.ecart_rail)
+				var ec: float = 0.0
+				for k3 in range(0, p3.size() - 1, 2):
+					ec = maxf(ec, _c3.ecart_rail([p3[k3], p3[k3 + 1], k3 / 2], ouv))
 				_rail[0] = maxf(_rail[0], ec)
 				_rail[1] += 1
 
@@ -240,6 +237,11 @@ func _captures(t: int) -> void:
 			choix = ["pylone", Vector3(4.5, 0.6, -0.4), Vector3(0, 0.0, 0)]
 		elif not _faites.has("pylone_dessous") and z[0] == "ligne" and absf(d - 150.0) < 0.6 and montee:
 			choix = ["pylone_dessous", Vector3(-3.4, 0.9, -2.2), Vector3(0, -0.1, 0)]
+		elif not _faites.has("cible_ligne") and z[0] == "ligne" and absf(d - 340.0) < 3.0 and montee:
+			# (angle de la vue du modèle : côté des leviers, de haut)
+			choix = ["cible_ligne", Vector3(-2.3, 1.1, -1.4), Vector3(-0.45, -0.15, 0)]
+		elif not _faites.has("cible_gare") and z[0] == "gare_aval" and float(v2._etat_anim[0]) > 0.95:
+			choix = ["cible_gare", Vector3(-2.3, 1.1, -1.4), Vector3(-0.45, -0.15, 0)]
 		elif not _faites.has("demi_tour") and z[0] == "gare_aval" and absf(p.x) < 0.6:
 			choix = ["demi_tour", Vector3(1.9, 0.8, 2.4), Vector3(0, 0.0, 0)]
 		elif not _faites.has("portes") and z[0] == "gare_aval" and float(v2._etat_anim[3]) > 0.9:

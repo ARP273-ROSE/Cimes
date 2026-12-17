@@ -52,9 +52,10 @@ func articuler_chariot(poses: Array) -> void:
 ## Abscisse nominale (repère du chariot) du demi-chariot k.
 func z_demi_chariot(k: int) -> float:
 	return -Z_BALANCIER_3S if k == 0 else Z_BALANCIER_3S
-## Rayon de roulement du galet, au fond de la gorge ; flasques à R_FLASQUE_CHARIOT (estimés sur photo).
-const R_GALET_CHARIOT: float = 0.19
-const R_FLASQUE_CHARIOT: float = 0.22
+## Rayon de roulement du galet du 3S, au fond de la gorge ; flasques à R_FLASQUE_CHARIOT : galets du modèle de la
+## cabine 3S à l'échelle du chariot (Chariot3S.S, ESTIMÉE ; 0,19 et 0,22 estimés sur photo avant).
+const R_GALET_CHARIOT: float = Chariot3S.R_GORGE_M * Chariot3S.S
+const R_FLASQUE_CHARIOT: float = Chariot3S.R_FLASQUE_M * Chariot3S.S
 
 
 ## Le chariot a avancé de `ds` m sur les porteurs : ses galets tournent.
@@ -1001,8 +1002,8 @@ func ouvrir_pince(t: float) -> void:
 		(m as Node3D).rotation.z = -a
 	for r in _ressorts:
 		PinceCable.poser_ressort(r as Node3D, t)
-	for k in range(0, _pieces_3s.size() - 3, 4):
-		Chariot3S.poser(_pieces_3s.slice(k, k + 4), t)
+	if not _pieces_3s.is_empty():
+		Chariot3S.poser(_pieces_3s, t)
 
 
 # --- suspente et siège -------------------------------------------------------------
@@ -2516,29 +2517,40 @@ static func _maillages_glb(nom: String, fam: String, teinte_: String) -> Diction
 ## Écart des deux câbles porteurs d'une voie du 3S (axe à axe) et hauteur
 ## du tracteur sous eux, dans le repère du chariot (origine : milieu des
 ## porteurs).
-## Chariot du 3S : cotes estimées sur photo, d'après le Ø connu des porteurs (57 mm), incertitude ±15 %.
-const E_PORTEURS_3S: float = 0.80
+## Chariot du 3S : cotes du chariot du modèle de la cabine 3S, à l'échelle Chariot3S.S (ESTIMÉE ; voie 0,96 m, galets
+## de gorge 0,104 m ; avant : 0,80 m et 0,19 m estimés sur photo) — mêmes cotes pour le chariot dessiné (sans modèle).
+const E_PORTEURS_3S: float = 2.0 * Chariot3S.DEMI_VOIE_M * Chariot3S.S
 ## Téléphériques va-et-vient (Fornet, Grande Motte) : deux porteurs par voie (fiches RM.net) ; écart estimé
 ## sur les photos du chariot (deux rangées de galets, une poutre entre elles).
 const E_PORTEURS_TPH: float = 0.70
 ## Caisse du Fornet (CWA, photos) : bouts à trois pans, coins coupés (rayon de la Grande Motte + 0,60 m, estimé sur photo).
 const PANS_FORNET: String = "pans_fornet"
 const R_PANS_FORNET: float = 0.60
-const ENTRAXE_GALETS_3S: float = 0.62
-const Z_BALANCIER_3S: float = 0.80        # du milieu du chariot au milieu d'un balancier
+const ENTRAXE_GALETS_3S: float = Chariot3S.ENTRAXE_M * Chariot3S.S
+const Z_BALANCIER_3S: float = Chariot3S.Z_BALANCIER_M * Chariot3S.S        # du milieu du chariot au milieu d'un balancier
 const Y_POUTRES_3S: float = 0.40
-const X_PIVOT_3S: float = 0.68
+const X_PIVOT_3S: float = Chariot3S.ARTIC_M.x * Chariot3S.S
 ## Articulation de la suspente au niveau des axes des galets du chariot, entre les balanciers avant et arrière
 ## (retour d'utilisateur du 11/11/2026 : « le bras qui porte la cabine s'accroche au niveau des galets entre les deux
 ## de devant et les deux de derrière, et pas en dessous » ; elle était à 0,22 m sous le plan des porteurs).
-const Y_PIVOT_3S: float = 0.19 + 0.0285
+const Y_PIVOT_3S: float = R_GALET_CHARIOT + 0.0285 + Chariot3S.ARTIC_M.y * Chariot3S.S
+## Levier des portes sur le chariot (CommandesGare.levier_portes) : à sa place d'avant le chariot du modèle (came des
+## gares inchangée).
+const LEVIER_PORTES_3S: Vector3 = Vector3(0.98, 0.0185, 0.45)
 ## Pince du tracteur, remontée (retour d'utilisateur du 11/11/2026 : « diminue la longueur des bras du V de 2/5 pour
 ## remonter la pince d'accroche du tracteur, ça ira mieux pour passer au-dessus des galets ») : le V des poutres au
 ## corps, de Y_POUTRES_3S au corps, raccourci de 2/5 ; la pince soulève le tracteur d'autant au-dessus des galets.
-const Y_TRACTEUR_3S: float = -0.42         # tracteur posé sur les galets (cavaliers, pylônes, gares)
-const Y_PINCE_3S: float = Y_TRACTEUR_3S + 0.4 * (0.40 - (Y_TRACTEUR_3S + 0.13))
+## Tracteur posé sur ses galets (cavaliers, pylônes, gares) : 6 cm sous la pince (ESTIMÉ ; -0,42 avant le chariot du
+## modèle, pince à -0,14).
+const Y_TRACTEUR_3S: float = Y_PINCE_3S - 0.06
+## Tracteur serré sous l'auge du chariot du modèle (pris par en dessous, comme sur les 3S réels ; avant : soulevé
+## dans une pince au milieu du chariot) : il ne se lève que de quelques centimètres au-dessus de ses galets.
+const Y_PINCE_3S: float = R_GALET_CHARIOT + 0.0285 + Chariot3S.Y_AUGE_M * Chariot3S.S - Chariot3S.R_TRACTEUR
 const Y_CORPS_3S: float = 0.13          # corps de la pince, au-dessus du tracteur
-const H_SUSP_3S: float = 2.63        # du chariot au toit de la cabine (mesuré en vidéo : 2,6-2,7 ; 2,63 depuis que l'articulation est au niveau des galets, 11/11/2026 : le pendule plus long descendait le coin de la cabine de 1 cm au pire balancement)
+## Du chariot (axe des porteurs) au toit de la cabine : suspente du modèle intacte, de l'articulation au toit
+## (Chariot3S.SUSP_TOIT_M à l'échelle Chariot3S.S), moins le jeu de 0,08 m du toit (2,63 avant, mesuré en vidéo 2,6-2,7
+## avec le chariot dessiné).
+const H_SUSP_3S: float = Chariot3S.SUSP_TOIT_M * Chariot3S.S - Y_PIVOT_3S - 0.08
 
 
 ## Galet du chariot, axe X : deux flasques d'aluminium, bandage clair entre elles, moyeu, et de quoi le voir tourner.
@@ -2639,12 +2651,9 @@ func _zeta_chariot() -> void:
 	if Chariot3S.existe():
 		# chariot, balanciers, galets, pinces et articulation du modèle acheté ; poutres des pneus du lanceur et bras
 		# de l'articulation : dessin du moteur (gabarit des gares inchangé)
-		var r3: Array = Chariot3S.construire(ch, demis, e, Z_BALANCIER_3S, ENTRAXE_GALETS_3S, Vector3(X_PIVOT_3S, Y_PIVOT_3S, 0))
+		var r3: Array = Chariot3S.construire(ch, demis)
 		_galets_roul.append_array(r3[0])
-		for a3 in r3[1]:
-			_pieces_3s.append_array(a3)
-		_poutres_pneus_3s(ch, gris)
-		RemonteeKit.poutre(ch, Vector3(0.10, Y_PINCE_3S + Y_CORPS_3S, 0), Vector3(X_PIVOT_3S, Y_PIVOT_3S, 0), 0.40, 0.14, gris, Vector3.BACK)
+		_pieces_3s.append_array(r3[1])
 		return
 	# quatre balanciers bleus de deux galets : un à chaque bout de chaque porteur
 	for sx in [-1.0, 1.0]:
@@ -2700,22 +2709,8 @@ func _zeta_chariot() -> void:
 		# petit amortisseur rouge
 		RemonteeKit.boite_en(ch, Vector3(0.05, 0.22, 0.05), Vector3(0.21, 0.10, sz * 0.36), "cabine_rouge")
 		RemonteeKit.cylindre(ch, 0.03, 0.03, 0.15, Transform3D(Basis.IDENTITY, Vector3(0.21, 0.10, sz * 0.36)), "noir_mat", 8)
-		# ouverture de la pince, côté intérieur de la boucle : bras sous le porteur, ressort incliné à disques,
-		# paire de galets clairs en bout (ils portent sur le rail courbe de la gare)
-		var zp: float = sz * 0.17
-		var pied: Vector3 = Vector3(-0.60, -0.10, zp)
-		RemonteeKit.poutre(ch, Vector3(-0.12, Y_PINCE_3S + 0.05, zp), pied, 0.05, 0.11, "alu_pince", Vector3.BACK)
-		var d_r: Vector3 = Vector3(-0.72, 0.69, 0).normalized()
-		var r: Node3D = Node3D.new()
-		r.position = pied
-		r.basis = Basis(d_r.cross(Vector3.BACK).normalized(), d_r, Vector3.BACK)
-		ch.add_child(r)
-		RemonteeKit.ressort(r, Vector3.ZERO, Vector3.UP, 0.30, 0.085, 0.016, 9, "ressort_gris")
-		_ressorts.append(r)
-		var bout: Vector3 = pied + d_r * 0.34
-		RemonteeKit.boite_en(ch, Vector3(0.07, 0.07, 0.24), bout, "alu_pince")
-		for dz in [-0.11, 0.11]:
-			RemonteeKit.cylindre(ch, 0.09, 0.09, 0.07, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), bout + Vector3(-0.07, 0.02, dz)), "polyurethane", 16)
+	# leviers d'ouverture à galets blancs et ressorts : ceux du modèle, dessinés (même rail de gare)
+	_pieces_3s.append_array(Chariot3S.pince_dessin(ch))
 	# grosse articulation ronde, sur le flanc du corps, sous le plan du porteur
 	RemonteeKit.poutre(ch, Vector3(0.10, Y_PINCE_3S + Y_CORPS_3S, 0), Vector3(X_PIVOT_3S, Y_PIVOT_3S, 0), 0.40, 0.14, gris, Vector3.BACK)
 	RemonteeKit.cylindre(ch, 0.17, 0.17, 0.26, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(X_PIVOT_3S, Y_PIVOT_3S, 0)), gris, 18)
@@ -2755,7 +2750,7 @@ func _zeta_caisse() -> void:
 		# levier de commande des portes sur la suspente, côté portes, 0,57 m sous l'articulation du balancement (la
 		# cabine balance en travers dans la gare : plus bas, le galet quittait la came de 3 cm), tige jusqu'au toit
 		# (CommandesGare)
-		commande.merge(CommandesGare.levier_portes(self, get_node("Pince"), Vector3(X_PIVOT_3S + 0.30, Y_PIVOT_3S - 0.20, 0.45), 1.10, -hs - 0.08, _commandes))
+		commande.merge(CommandesGare.levier_portes(self, get_node("Pince"), LEVIER_PORTES_3S, 1.10, -hs - 0.08, _commandes))
 	if ecart_funitel <= 0.0 and Modeles3D.existe(MODELE_CABINE_3S):
 		_caisse_3s_glb(hs)
 		return

@@ -4240,8 +4240,11 @@ func _rail_ouverture_3s(aval: bool) -> void:
 	# dessus des galets (rayon 0,09) et demi-épaisseur du fer
 	var gx: float = -0.915
 	var gy: float = 0.155 + 0.09 + 0.022
+	var modele: bool = true          # (rail de Chariot3S, chariot du modèle ou dessiné : mêmes leviers)
 	for tr in [[-0.8, bout], [l - bout, l + 0.8]]:
 		var pts: PackedVector3Array = PackedVector3Array()
+		var haut: Array = []
+		var dehors: Array = []
 		var x: float = tr[0]
 		while x <= float(tr[1]) + 0.001:
 			var p: Vector3 = point(s0 + x)[0]
@@ -4253,11 +4256,27 @@ func _rail_ouverture_3s(aval: bool) -> void:
 			if not sens_droite:
 				b = b * Basis.from_scale(Vector3(-1, 1, 1))
 			var ouv: float = ouverture_pince(clampf(x, 0.0, l), l)
-			pts.append(p + b * Vector3(gx, gy + 0.06 * (1.0 - ouv), 0))
+			if modele:
+				# (chariot du modèle : lame entre le galet haut et le galet bas des leviers, Chariot3S.rail)
+				var rl: Array = Chariot3S.rail(ouv)
+				pts.append(p + b * Vector3(rl[0], rl[1], 0))
+				haut.append(rl[2])
+				dehors.append(b * Vector3(-1, 0, 0))
+			else:
+				pts.append(p + b * Vector3(gx, gy + 0.06 * (1.0 - ouv), 0))
 			x += 0.2
-		RemonteeKit.tube(r_node, pts, 0.022, "acier", 6)
-		for k in [0, pts.size() / 2, pts.size() - 1]:
-			RemonteeKit.barre(r_node, pts[k], pts[k] + Vector3(0, 0.9, 0), 0.018, "galva_pylone", 6)
+		if modele:
+			for k in range(pts.size() - 1):
+				RemonteeKit.poutre(r_node, pts[k], pts[k + 1], Chariot3S.L_RAIL, (float(haut[k]) + float(haut[k + 1])) * 0.5, "acier")
+			# consoles : de la lame vers le dehors, entre les galets, puis montant
+			for k in [0, pts.size() / 2, pts.size() - 1]:
+				var c: Vector3 = pts[k] + (dehors[k] as Vector3) * 0.22
+				RemonteeKit.barre(r_node, pts[k], c, 0.018, "galva_pylone", 6)
+				RemonteeKit.barre(r_node, c, c + Vector3(0, 0.9, 0), 0.018, "galva_pylone", 6)
+		else:
+			RemonteeKit.tube(r_node, pts, 0.022, "acier", 6)
+			for k in [0, pts.size() / 2, pts.size() - 1]:
+				RemonteeKit.barre(r_node, pts[k], pts[k] + Vector3(0, 0.9, 0), 0.018, "galva_pylone", 6)
 	MeshMerge.merge(r_node, [], "Rail")
 
 
@@ -4359,11 +4378,15 @@ func _guide_entonnoir(parent: Node3D, s_bord: float, sens: float) -> void:
 ## Appui des pneus du lanceur (repère du véhicule : dehors, haut) : la
 ## plaque de friction de la pince ; au 3S, le dessus du chariot.
 func _x_plaque() -> float:
-	return 0.0 if tricable() else VehiculeRemontee.A108_X_PATIN
+	if tricable():
+		return Chariot3S.CREMAILLERE_M.x * Chariot3S.S if Chariot3S.existe() else 0.0      # (crémaillère extérieure du modèle)
+	return float(PinceCable.geo_ligne(self).get("x_plaque", VehiculeRemontee.A108_X_PATIN))
 
 
 func _y_plaque() -> float:
-	return 0.46 if tricable() else VehiculeRemontee.A108_Y_PATIN
+	if tricable():
+		return Chariot3S.y_galet() + Chariot3S.CREMAILLERE_M.y * Chariot3S.S if Chariot3S.existe() else 0.46
+	return float(PinceCable.geo_ligne(self).get("y_plaque", VehiculeRemontee.A108_Y_PATIN))
 
 
 func _lanceurs() -> void:

@@ -1,72 +1,94 @@
 class_name Chariot3S
 extends RefCounted
-## Chariot, pince et suspente de la cabine 3S d'après le modèle acheté (hors dépôt, Cimes-modeles : chariot_3s.glb,
-## outils/m14_chariot_3s.py), pièce par pièce, posées sur le gabarit du chariot du moteur (étape 5 du chantier
-## « mécanismes réels »). Sans le modèle : le chariot dessiné de VehiculeRemontee._zeta_chariot.
+## Chariot, pinces et suspente de la cabine 3S d'après le modèle acheté (hors dépôt, Cimes-modeles : chariot_3s.glb,
+## outils/m16_chariot_3s.py), PIÈCE PAR PIÈCE et SANS DÉFORMATION : toutes les pièces à la même échelle S (étape 5 du
+## chantier « mécanismes réels »). Sans le modèle : le chariot dessiné de VehiculeRemontee._zeta_chariot, aux mêmes
+## cotes (voie, galets, pivot, pince : VehiculeRemontee.*_3S, tirées d'ici).
 ##
-## Repère : celui du nœud « Pince » du véhicule (x en travers, porteurs à ±E_PORTEURS_3S/2 et y = 0, z le long de la
-## voie). La voie du modèle (1,50 m) n'est pas celle du jeu (0,80 m) et son tracteur passe à l'extérieur des porteurs :
-##   - balanciers (4) à l'échelle 1 et galets (8) agrandis à la gorge du moteur (ECH_GALET), sur les porteurs du jeu ; galets au contact du porteur (fond de
-##     gorge R_GORGE × ECH_GALET), tournant à v / R_GALET_CHARIOT (VehiculeRemontee.rouler) ;
-##   - les deux balanciers d'un bout et la traverse qui les relie sont dans le demi-chariot de ce bout : ils suivent le
-##     porteur dessiné en ligne (pylônes compris) et la courbe du demi-tour en gare (poses de
-##     LigneRemontee._articuler_chariot_3s, inchangées) ;
-##   - cadre en V et traverses ramenés en travers à la voie du jeu (ECH_TRAVERS), en long à l'échelle 1 ;
-##   - pinces tandem (deux, à ±Z_PINCES) : corps et mors du modèle au droit du tracteur du jeu, levier à galets
-##     d'ouverture sous le rail d'ouverture de la gare (LigneRemontee._rail_ouverture_3s, inchangé), ressort du modèle
-##     entre le levier et le porte-galets, comprimé à l'ouverture ;
-##   - articulation de la suspente (moyeux du modèle) au pivot du jeu, suspente du modèle aux échelles de la caisse
-##     (cabine_3s.glb), cisaillée de quelques centimètres pour que son articulation tombe sur le pivot.
-## Cotes d'adaptation (voie, levier, course, angle des mors) : ESTIMÉES.
+## Échelle (ESTIMÉE, choix de l'utilisateur du 17/12/2026) : le modèle est dessiné environ 1,4 fois trop grand (caisse :
+## 2,87 m sous plafond, porte de 2,8 m, gorge des galets de 10 cm pour un porteur de 57 mm ; sa caisse est posée à 0,679
+## en plan et 0,733 en hauteur, cabine_3s.glb) : S = 0,70, voie 1,05 m (aucune cote publique trouvée ; pylône du même
+## vendeur : 14,9 diamètres de câble, 0,83 à 0,92 m). La suspente du modèle, intacte, fixe la hauteur de la caisse sous
+## le chariot (VehiculeRemontee.H_SUSP_3S, gares recalées par hauteur_cable_gare).
+##
+## Repère : celui du nœud « Pince » du véhicule (x en travers, dehors de la boucle vers +x ; y en haut, 0 à l'axe des
+## porteurs ; z le long de la voie). Une pièce du modèle de pivot p (PIVOTS, repère du chariot du modèle à l'échelle 1 :
+## y depuis les axes des galets) est posée en (S·p.x, Y_GALET + S·p.y, S·p.z), à l'échelle S.
+##   - galets (8), au contact du porteur dessiné : axe à R_GALET_CHARIOT + rayon du porteur (0,0285) au-dessus de lui,
+##     tournant à v / R_GALET_CHARIOT (VehiculeRemontee.rouler) ;
+##   - balanciers (4) et chapes de bout du cadre : dans le demi-chariot de leur bout ; ils suivent le porteur dessiné
+##     en ligne (pylônes compris) et la courbe du demi-tour en gare (LigneRemontee._articuler_chariot_3s) ;
+##   - cadre (corps, barres en U, crémaillères, poignées, auge) et articulation de la suspente : fixes sur « Pince » ;
+##   - deux pinces tandem : levier (fourche, deux galets blancs, leurs axes) tournant autour de son axe ; le rail de
+##     commande de la gare passe ENTRE le galet haut et le galet bas de chaque levier (LigneRemontee._rail_ouverture_3s,
+##     rail()) : il monte de COURSE et fait tourner le levier de −A_OUV ; le ressort (spire et tige du modèle), entre sa
+##     chape fixe sur le corps et la fourche du levier, se comprime d'autant ; le mors (dessiné : absent du modèle),
+##     au bout du levier, s'écarte du flanc du tracteur. Serrage en ligne : serrage().
+##   - tracteur serré sous l'auge (VehiculeRemontee.Y_PINCE_3S : sous le plan des galets, comme sur les 3S réels).
 
 const MODELE: String = "chariot_3s"
-## Galet : rayon au fond de la gorge (mesuré sur le modèle : 0,163 m ; flasques 0,218 m).
-const R_GORGE: float = 0.163
-## Galet du modèle (gorge 0,163 m) agrandi à la gorge des galets du moteur (VehiculeRemontee.R_GALET_CHARIOT, 0,19 m) :
-## axe à R_GALET_CHARIOT + rayon du porteur au-dessus du porteur dessiné, comme le chariot dessiné (bancs des galets
-## du 3S : contact au porteur dessiné à 2 cm près, à vide et sous charge).
-const ECH_GALET: float = VehiculeRemontee.R_GALET_CHARIOT / R_GORGE
-const Y_GALET: float = VehiculeRemontee.R_GALET_CHARIOT + 0.0285
-## Ramené en travers (voie du jeu / voie du modèle) pour le cadre et les traverses.
-const ECH_TRAVERS: float = 0.80 / 1.50
-## Écart des galets d'un balancier dans le modèle (0,6025 m) : balancier étiré à l'entraxe du jeu.
-const ENTRAXE_MODELE: float = 0.6025
-## Traverse d'extrémité : du milieu du balancier vers le bout du chariot (modèle : 1,0175 − 0,8694 m).
-const Z_TRAVERSE: float = 0.148
-## Traverse d'extrémité (en V, 0,70 m sous les axes des galets dans le modèle) : ramenée en hauteur pour passer au-dessus
-## du tracteur soulevé par la pince (VehiculeRemontee.Y_PINCE_3S) et loin des galets du tracteur aux pylônes.
-const ECH_TRAVERSE_H: float = 0.40
-## Cadre : son origine (axes des galets du modèle) posée à Y_CADRE, échelle ECH_TRAVERS en travers et en hauteur
-## (le V descend jusqu'au-dessus des mors, il ne passe pas sous le tracteur).
-const Y_CADRE: float = 0.33
-## Pinces tandem (modèle : x = ±0,192 m).
-const Z_PINCES: float = 0.192
-## Corps de pince à l'échelle ECH_PINCE, tourné d'un demi-tour (mors en bas, sur le tracteur ; corps vers le haut).
-const ECH_PINCE: float = 0.45
-## Levier d'ouverture : articulation, pied du ressort (levier fermé), axe du ressort, longueur libre, compression.
-const PIVOT_LEVIER: Vector2 = Vector2(-0.12, -0.094)
-const PIED: Vector2 = Vector2(-0.60, -0.10)
-const DIR_RESSORT: Vector2 = Vector2(-0.7222, 0.6917)
-const L_RESSORT: float = 0.30
-const COMPRESSION: float = 0.03
-## Galets d'ouverture : au bout du porte-galets (0,04 m au-delà du ressort), décalés comme le dessin du moteur.
-const DECALAGE_GALETS: Vector2 = Vector2(-0.07, 0.02)
-## Galet d'ouverture du modèle (rayon 0,111 m) ramené au rayon des galets dessinés (0,09 m) : rail inchangé.
-const ECH_GALET_OUV: float = 0.80
-const R_GALET_OUV: float = 0.111 * ECH_GALET_OUV
-## Rail d'ouverture de la gare (LigneRemontee._rail_ouverture_3s) : dessous du fer à 0,245 + 0,06·(1 − t) ; le galet
-## (R_GALET_OUV) y reste au contact sur toute la longueur du rail.
-const Y_RAIL_BAS: float = 0.245
-const COURSE_RAIL: float = 0.06
-## Mors : rotation à l'ouverture autour d'une charnière au-dessus du tracteur (≈ 1,5 cm au droit du câble). ESTIMÉ.
-const ANGLE_MORS: float = 0.15
-const CHARNIERE_MORS: Vector2 = Vector2(-0.10, 0.06)
-## Ressort du modèle : longueur et rayon (m14_chariot_3s.py) ; posé à L_RESSORT, rayon ramené à R_RESSORT.
-const MOD_L_RESSORT: float = 0.7914
-const MOD_R_RESSORT: float = 0.1132
-const R_RESSORT: float = 0.08
-## Suspente : articulation dans le repère de la pièce (toit de la caisse à y = 0).
-const SUSP_ARTIC: Vector2 = Vector2(0.7645, 2.9046)
+## Échelle unique du modèle dans le jeu (voir plus haut). ESTIMÉE.
+const S: float = 0.70
+## Cotes du modèle à l'échelle 1 (m) : gorge et flasques des galets, demi-voie (axes des gorges), entraxe des galets
+## d'un balancier, milieu d'un balancier, articulation de la suspente (x, y depuis les axes des galets), dessous de
+## l'auge (le tracteur y est serré par en dessous), dessus des crémaillères (appui des pneus des lanceurs : x, y).
+const R_GORGE_M: float = 0.1631
+const R_FLASQUE_M: float = 0.218
+const DEMI_VOIE_M: float = 0.7514
+const ENTRAXE_M: float = 0.6025
+const Z_BALANCIER_M: float = 0.8694
+const ARTIC_M: Vector2 = Vector2(1.1240, -0.4930)
+const Y_AUGE_M: float = -0.7506
+const CREMAILLERE_M: Vector2 = Vector2(0.5263, 0.4954)
+## Suspente : de l'articulation au toit de la caisse (m, échelle 1).
+const SUSP_TOIT_M: float = 3.9626
+## Rayon du tracteur serré (Ø 52 mm). ESTIMÉ.
+const R_TRACTEUR: float = 0.026
+## Levier : rotation de la pince ouverte (rad ; ≈ 2,6 cm au droit du mors, 1,5 cm de compression du ressort, galets
+## blancs levés de 3,8 cm) ; ressort : effort pince fermée et raideur ; frottement mors-câble. ESTIMÉS (ordre de
+## grandeur des pinces débrayables lourdes : 50 à 100 kN de serrage par pince).
+const A_OUV: float = 0.10
+const F_RESSORT_FERME: float = 50000.0
+const K_RESSORT: float = 2.5e6
+const MU_MORS: float = 0.20
+
+## Pivots des pièces du chariot du modèle (repère du chariot à l'échelle 1 : x en travers, y en haut depuis les
+## axes des galets, z le long de la voie ; mètres) — écrit par Cimes-modeles/outils/m16_chariot_3s.py.
+const PIVOTS: Dictionary = {
+	"articulation": Vector3(1.1240, -0.4930, -0.0014),
+	"balancier_0": Vector3(0.7514, -0.0000, 0.8694),
+	"balancier_1": Vector3(0.7514, -0.0000, -0.8694),
+	"balancier_2": Vector3(-0.7514, -0.0000, 0.8694),
+	"balancier_3": Vector3(-0.7514, -0.0000, -0.8694),
+	"bout_ar": Vector3(-0.0000, 0.0000, 0.8694),
+	"bout_av": Vector3(-0.0000, 0.0000, -0.8694),
+	"cadre": Vector3(-0.0000, 0.0000, -0.0000),
+	"galet_0": Vector3(0.7514, -0.0000, 1.1707),
+	"galet_1": Vector3(0.7514, -0.0000, 0.5682),
+	"galet_2": Vector3(0.7514, -0.0000, -0.5682),
+	"galet_3": Vector3(0.7514, -0.0000, -1.1707),
+	"galet_4": Vector3(-0.7514, -0.0000, 1.1707),
+	"galet_5": Vector3(-0.7514, -0.0000, 0.5682),
+	"galet_6": Vector3(-0.7514, -0.0000, -0.5682),
+	"galet_7": Vector3(-0.7514, -0.0000, -1.1707),
+	"galet_bas_0": Vector3(-1.1568, -0.2663, -0.1922),
+	"galet_bas_1": Vector3(-1.1568, -0.2663, 0.1922),
+	"galet_haut_0": Vector3(-1.2305, 0.2218, -0.1922),
+	"galet_haut_1": Vector3(-1.2305, 0.2218, 0.1922),
+	"levier_0": Vector3(-0.4140, -0.6146, -0.1916),
+	"levier_1": Vector3(-0.4140, -0.6146, 0.1916),
+	"ressort_0": Vector3(-0.4209, -0.2140, -0.1899),
+	"ressort_0_haut": Vector3(-1.0464, 0.3124, -0.1933),
+	"ressort_1": Vector3(-0.4209, -0.2140, 0.1899),
+	"ressort_1_haut": Vector3(-1.0464, 0.3124, 0.1933),
+	"suspente": Vector3(1.1240, -0.4930, -0.0014),
+}
+## Galets blancs du modèle : rayon (m, échelle 1).
+const R_GALET_BLANC_M: float = 0.1114
+## Rail de commande : jeu total entre le rail et les deux galets blancs (m).
+const JEU_RAIL: float = 0.004
+## Largeur de la lame du rail de commande (m) : les axes des deux galets d'un levier, décalés de 5 cm en travers, y passent.
+const L_RAIL: float = 0.07
 
 static var _mailles: Dictionary = {}
 static var _verrou: Mutex = Mutex.new()
@@ -74,6 +96,16 @@ static var _verrou: Mutex = Mutex.new()
 
 static func existe() -> bool:
 	return Modeles3D.existe(MODELE)
+
+
+## Hauteur des axes des galets au-dessus de l'axe des porteurs.
+static func y_galet() -> float:
+	return R_GORGE_M * S + 0.0285
+
+
+## Point du modèle (repère du chariot à l'échelle 1) dans le repère « Pince ».
+static func au_jeu(p: Vector3) -> Vector3:
+	return Vector3(S * p.x, y_galet() + S * p.y, S * p.z)
 
 
 ## Maillages habillés (matières du moteur), partagés.
@@ -86,8 +118,7 @@ static func mailles() -> Dictionary:
 	var res: Dictionary = {}
 	var src: Dictionary = Modeles3D.maillages(MODELE)
 	var habit: Callable = func(n: String) -> Material:
-		var m: StandardMaterial3D = RemonteeKit.mat({"ressort": "ressort_gris"}.get(n, n if not n.is_empty() else "noir_mat"))
-		return m
+		return RemonteeKit.mat(n if not n.is_empty() else "noir_mat")
 	for k in src:
 		res[k] = Modeles3D.habiller(src[k], habit)
 	_verrou.lock()
@@ -98,129 +129,205 @@ static func mailles() -> Dictionary:
 	return res
 
 
-static func _piece(parent: Node3D, m: Dictionary, nom: String, xf: Transform3D) -> MeshInstance3D:
+static func _piece(parent: Node3D, m: Dictionary, nom: String, pos: Vector3) -> MeshInstance3D:
 	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.name = nom.capitalize().replace(" ", "")
+	mi.name = nom.to_pascal_case()
 	mi.mesh = m.get(nom)
-	mi.transform = xf
+	mi.transform = Transform3D(Basis.from_scale(Vector3.ONE * S), pos)
 	parent.add_child(mi)
 	return mi
 
 
-## Chariot du modèle : galets et balanciers dans les demi-chariots ({-1 : avant, +1 : arrière}), cadre, pinces et
-## articulation sur `ch` (« Pince »). Rend les galets (à faire tourner) et les pièces animées des pinces
-## ([levier, ressort, porte-galets, mors] par pince).
-static func construire(ch: Node3D, demis: Dictionary, x_porteur: float, z_balancier: float, entraxe: float,
-		pivot: Vector3) -> Array:
+## Chariot du modèle : galets, balanciers et chapes de bout dans les demi-chariots ({-1 : z < 0, +1 : z > 0}), cadre,
+## pinces et articulation sur `ch` (« Pince »). Rend [galets (à faire tourner), pièces animées des pinces : [levier,
+## ressort] × 2, liste plate].
+static func construire(ch: Node3D, demis: Dictionary) -> Array:
 	var m: Dictionary = mailles()
 	var galets: Array = []
 	var anim: Array = []
-	var ez: float = entraxe / ENTRAXE_MODELE
-	for bz in [-1.0, 1.0]:
-		var dc: Node3D = demis[bz]
-		for sx in [-1.0, 1.0]:
-			# (pièce du modèle : côté x < 0, bout z < 0 — miroirs pour les autres)
-			var b: Basis = Basis.from_scale(Vector3(-sx, 1.0, -bz * ez))
-			_piece(dc, m, "balancier", Transform3D(b, Vector3(sx * x_porteur, Y_GALET, 0)))
-			for gz in [-0.5, 0.5]:
-				var g: Node3D = Node3D.new()
-				g.name = "GaletChariot"
-				g.position = Vector3(sx * x_porteur, Y_GALET, gz * entraxe)
-				g.set_meta("r", VehiculeRemontee.R_GALET_CHARIOT)
-				dc.add_child(g)
-				_piece(g, m, "galet", Transform3D(Basis.from_scale(Vector3.ONE * ECH_GALET), Vector3.ZERO))
-				galets.append(g)
-		_piece(dc, m, "traverse", Transform3D(Basis.from_scale(Vector3(ECH_TRAVERS, ECH_TRAVERSE_H, -bz)), Vector3(0, Y_GALET, bz * Z_TRAVERSE)))
-	_piece(ch, m, "cadre", Transform3D(Basis.from_scale(Vector3(ECH_TRAVERS, ECH_TRAVERS, 1.0)), Vector3(0, Y_CADRE, 0)))
-	var y_t: float = VehiculeRemontee.Y_PINCE_3S
-	for sz in [-1.0, 1.0]:
-		var zp: float = sz * Z_PINCES
-		# corps : demi-tour autour du câble (mors en bas), à l'échelle de la pince
-		var bc: Basis = Basis(Vector3.BACK, PI).scaled(Vector3(ECH_PINCE, ECH_PINCE, ECH_PINCE * -sz))
-		_piece(ch, m, "pince_corps", Transform3D(bc, Vector3(0, y_t, zp)))
-		var mors: Node3D = Node3D.new()
-		mors.name = "MorsPince3S"
-		mors.position = Vector3(CHARNIERE_MORS.x, y_t + CHARNIERE_MORS.y, zp)
-		ch.add_child(mors)
-		_piece(mors, m, "pince_mors", Transform3D(bc, Vector3(-CHARNIERE_MORS.x, -CHARNIERE_MORS.y, 0)))
-		# levier : barre de l'articulation au pied du ressort (dessinée), ressort du modèle, porte-galets
+	for nom in PIVOTS:
+		var n: String = nom
+		var p: Vector3 = au_jeu(PIVOTS[n])
+		if n.begins_with("galet_") and n.length() == 7:
+			var dc: Node3D = demis[signf(p.z)]
+			var g: Node3D = Node3D.new()
+			g.name = "GaletChariot"
+			g.position = p - dc.position
+			g.set_meta("r", R_GORGE_M * S)
+			dc.add_child(g)
+			_piece(g, m, n, Vector3.ZERO)
+			galets.append(g)
+		elif n.begins_with("balancier_") or n.begins_with("bout_"):
+			var dc2: Node3D = demis[signf(p.z)]
+			_piece(dc2, m, n, p - dc2.position)
+		elif n == "cadre" or n == "articulation":
+			_piece(ch, m, n, p)
+	for k in range(2):
 		var lev: Node3D = Node3D.new()
 		lev.name = "LevierPince3S"
-		lev.position = Vector3(PIVOT_LEVIER.x, PIVOT_LEVIER.y, zp)
+		lev.position = au_jeu(PIVOTS["levier_%d" % k])
 		ch.add_child(lev)
-		var pied: Vector3 = Vector3(PIED.x - PIVOT_LEVIER.x, PIED.y - PIVOT_LEVIER.y, 0)
-		RemonteeKit.poutre(lev, Vector3.ZERO, pied, 0.05, 0.10, "alu_pince", Vector3.BACK)
-		RemonteeKit.cylindre(lev, 0.045, 0.045, 0.16, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO), "acier", 12)
-		var res: Node3D = Node3D.new()
+		_piece(lev, m, "levier_%d" % k, Vector3.ZERO)
+		_mors(lev)
+		var res: MeshInstance3D = MeshInstance3D.new()
 		res.name = "RessortPince3S"
-		res.position = pied
-		lev.add_child(res)
-		_piece(res, m, "ressort", Transform3D.IDENTITY)
-		var pg: Node3D = Node3D.new()
-		pg.name = "GaletsPince3S"
-		lev.add_child(pg)
-		var d3: Vector3 = Vector3(DIR_RESSORT.x, DIR_RESSORT.y, 0)
-		RemonteeKit.boite_en(pg, Vector3(0.07, 0.07, 0.30), -d3 * 0.02, "alu_pince")
-		for dz in [-0.11, 0.11]:
-			_piece(pg, m, "galet_ouv", Transform3D(Basis.from_scale(Vector3.ONE * ECH_GALET_OUV), Vector3(DECALAGE_GALETS.x, DECALAGE_GALETS.y, dz)))
-		anim.append([lev, res, pg, mors])
-	# articulation de la suspente : moyeux du modèle, axe le long de la voie (comme le dessin du moteur)
-	_piece(ch, m, "articulation", Transform3D(Basis(Vector3.UP, PI * 0.5), pivot))
-	for a in anim:
-		poser(a, 0.0)
+		res.mesh = m.get("ressort_%d" % k)
+		ch.add_child(res)
+		poser_pince([lev, res, k], 0.0)
+		anim.append_array([lev, res])
 	return [galets, anim]
 
 
-## Suspente du modèle sous le pivot, toit de la caisse en `y_toit` (repère du véhicule).
-static func suspente(v: Node3D, pivot: Vector3, y_toit: float) -> void:
-	var cible: Vector2 = Vector2(pivot.x, pivot.y - y_toit)
-	var sh: float = (cible.x - SUSP_ARTIC.x) / SUSP_ARTIC.y
-	var b: Basis = Basis(Vector3.RIGHT, Vector3(sh, cible.y / SUSP_ARTIC.y, 0), Vector3.BACK)
-	_piece(v, mailles(), "suspente", Transform3D(b, Vector3(0, y_toit, 0)))
+## Mors (absents du modèle, dessinés) : le tracteur est serré de côté, à hauteur de son axe (rien sous sa génératrice
+## basse : les galets de sabot des pylônes passent dessous), entre un mors fixe sous l'auge (côté +x, sur `ch`) et le
+## mors mobile au bout d'un bras du levier (côté −x) ; à l'ouverture le levier tourne et le mors mobile s'écarte et
+## descend. Repère du levier (non tourné) ; pince fermée, les deux mors touchent le tracteur.
+static func _mors(lev: Node3D) -> void:
+	var c: Vector3 = Vector3(-R_TRACTEUR - 0.02, VehiculeRemontee.Y_PINCE_3S, 0) - Vector3(lev.position.x, lev.position.y, 0)
+	RemonteeKit.boite_en(lev, Vector3(0.04, 0.06, 0.16), c, "acier_noir")
+	RemonteeKit.poutre(lev, Vector3(0, 0, 0), c + Vector3(-0.02, 0.0, 0), 0.05, 0.05, "acier_noir", Vector3.BACK)
+	var ch: Node3D = lev.get_parent()
+	var f: Vector3 = Vector3(R_TRACTEUR + 0.02, VehiculeRemontee.Y_PINCE_3S, lev.position.z)
+	RemonteeKit.boite_en(ch, Vector3(0.04, 0.06, 0.16), f, "acier_noir")
 
 
-static func _tourne(v: Vector2, a: float) -> Vector2:
-	return Vector2(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a))
+## Pince dessinée (sans le modèle) : mêmes leviers, galets blancs, ressorts et cinématique que le modèle (le rail de la
+## gare est le même), en poutres et cylindres. Rend [levier, ressort] × 2.
+static func pince_dessin(ch: Node3D) -> Array:
+	var anim: Array = []
+	for k in range(2):
+		var lev: Node3D = Node3D.new()
+		lev.name = "LevierPince3S"
+		var o: Vector3 = PIVOTS["levier_%d" % k]
+		lev.position = au_jeu(o)
+		ch.add_child(lev)
+		var gb: Vector3 = ((PIVOTS["galet_bas_%d" % k] as Vector3) - o) * S
+		var gh: Vector3 = ((PIVOTS["galet_haut_%d" % k] as Vector3) - o) * S
+		var fh: Vector3 = ((PIVOTS["ressort_%d_haut" % k] as Vector3) - o) * S
+		gb.z = 0.0
+		gh.z = 0.0
+		fh.z = 0.0
+		RemonteeKit.poutre(lev, Vector3.ZERO, gb, 0.05, 0.05, "alu_pince", Vector3.BACK)
+		RemonteeKit.poutre(lev, Vector3.ZERO, fh, 0.05, 0.05, "alu_pince", Vector3.BACK)
+		RemonteeKit.poutre(lev, fh, gh, 0.05, 0.05, "alu_pince", Vector3.BACK)
+		_mors(lev)
+		for g in [gb, gh]:
+			RemonteeKit.cylindre(lev, R_GALET_BLANC_M * S, R_GALET_BLANC_M * S, 0.06, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), g), "polyurethane", 16)
+		var res: Node3D = Node3D.new()
+		res.name = "RessortPince3S"
+		ch.add_child(res)
+		var l0: float = ((PIVOTS["ressort_%d_haut" % k] as Vector3) - (PIVOTS["ressort_%d" % k] as Vector3)).length()
+		RemonteeKit.ressort(res, Vector3.ZERO, Vector3.UP, l0, 0.10, 0.02, 9, "bleu_ressort")
+		poser_pince([lev, res, k], 0.0)
+		anim.append_array([lev, res])
+	return anim
 
 
-## Longueur du ressort pour une consigne t (0 serrée, 1 ouverte).
-static func longueur_ressort(t: float) -> float:
-	return L_RESSORT - COMPRESSION * clampf(t, 0.0, 1.0)
+## Suspente du modèle (à l'échelle S), pendue à l'articulation (`pivot`, repère du véhicule). `y_toit` : contrôle
+## seulement (toit de la caisse).
+static func suspente(v: Node3D, pivot: Vector3, _y_toit: float) -> void:
+	var mi: MeshInstance3D = _piece(v, mailles(), "suspente", pivot)
+	mi.name = "Suspente3S"
 
 
-## Centre des galets d'ouverture (repère de la pince), levier tourné de `a`, ressort de longueur `l`.
-static func _galet(a: float, l: float) -> Vector2:
-	var loc: Vector2 = (PIED - PIVOT_LEVIER) + DIR_RESSORT * (l + 0.04) + DECALAGE_GALETS
-	return PIVOT_LEVIER + _tourne(loc, a)
-
-
-## Rotation du levier pour une consigne t : le galet au contact du dessous du rail (dichotomie).
+## Angle du levier pour l'ouverture t (0 fermée, 1 ouverte).
 static func angle_levier(t: float) -> float:
-	var l: float = longueur_ressort(t)
-	var cible: float = Y_RAIL_BAS + COURSE_RAIL * (1.0 - clampf(t, 0.0, 1.0)) - R_GALET_OUV
-	var a0: float = -0.5
-	var a1: float = 0.5
-	for _k in range(32):
-		var am: float = (a0 + a1) * 0.5
-		# (le galet monte quand le levier tourne dans le sens horaire : a négatif)
-		if _galet(am, l).y > cible:
-			a0 = am
-		else:
-			a1 = am
-	return (a0 + a1) * 0.5
+	return -A_OUV * clampf(t, 0.0, 1.0)
 
 
-## Centre des galets d'ouverture pour une consigne t.
-static func galet(t: float) -> Vector2:
-	return _galet(angle_levier(t), longueur_ressort(t))
+static func _tourne(p: Vector3, a: float) -> Vector3:
+	return Vector3(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a), p.z)
 
 
-## Pose des pièces d'une pince : [levier, ressort, porte-galets, mors].
-static func poser(a: Array, t: float) -> void:
-	var l: float = longueur_ressort(t)
-	(a[0] as Node3D).rotation.z = angle_levier(t)
-	var d: Vector2 = DIR_RESSORT
-	var k: float = R_RESSORT / MOD_R_RESSORT
-	(a[1] as Node3D).basis = Basis(Vector3(d.y, -d.x, 0) * k, Vector3(d.x, d.y, 0) * (l / MOD_L_RESSORT), Vector3.BACK * k)
-	(a[2] as Node3D).position = Vector3(PIED.x - PIVOT_LEVIER.x, PIED.y - PIVOT_LEVIER.y, 0) + Vector3(d.x, d.y, 0) * (l + 0.04)
-	(a[3] as Node3D).rotation.z = ANGLE_MORS * clampf(t, 0.0, 1.0)
+## Point du levier k (pivot du modèle `nom`) dans le repère « Pince », levier tourné pour l'ouverture t.
+static func point_levier(k: int, nom: String, t: float) -> Vector3:
+	var o: Vector3 = PIVOTS["levier_%d" % k]
+	return au_jeu(o) + _tourne(((PIVOTS[nom] as Vector3) - o) * S, angle_levier(t))
+
+
+## Extrémités du ressort k (chape fixe, chape de la fourche) pour l'ouverture t.
+static func ressort(k: int, t: float) -> Array:
+	return [au_jeu(PIVOTS["ressort_%d" % k]), point_levier(k, "ressort_%d_haut" % k, t)]
+
+
+static func longueur_ressort(t: float) -> float:
+	var r: Array = ressort(0, t)
+	return (r[0] as Vector3).distance_to(r[1])
+
+
+## Pose d'une pince ([levier, ressort, k]) pour l'ouverture t.
+static func poser_pince(a: Array, t: float) -> void:
+	var lev: Node3D = a[0]
+	var res: Node3D = a[1]
+	var k: int = a[2]
+	lev.rotation = Vector3(0, 0, angle_levier(t))
+	var r: Array = ressort(k, t)
+	var b: Vector3 = r[0]
+	var d: Vector3 = (r[1] as Vector3) - b
+	var l: float = d.length()
+	d /= l
+	var e3: Vector3 = (Vector3.BACK - d * d.z).normalized()
+	var e1: Vector3 = d.cross(e3)
+	var l0: float = ((PIVOTS["ressort_%d_haut" % k] as Vector3) - (PIVOTS["ressort_%d" % k] as Vector3)).length()
+	res.transform = Transform3D(Basis(e1 * S, d * (l / l0), e3 * S), b)
+
+
+## Pose des deux pinces d'un véhicule (VehiculeRemontee._pieces_3s : [levier, ressort] × 2, liste plate de nœuds,
+## copiée par indices avec le véhicule).
+static func poser(pieces: Array, t: float) -> void:
+	for i in range(0, pieces.size() - 1, 2):
+		poser_pince([pieces[i], pieces[i + 1], i / 2], t)
+
+
+## Rail de commande de la gare pour l'ouverture t, repère « Pince » : [x, y du milieu, hauteur] (lame verticale entre
+## le galet haut et le galet bas des leviers, au contact des deux à JEU_RAIL près).
+static func rail(t: float) -> Array:
+	var b: Vector3 = point_levier(0, "galet_bas_0", t)
+	var h: Vector3 = point_levier(0, "galet_haut_0", t)
+	var r: float = R_GALET_BLANC_M * S
+	var y0: float = b.y + r
+	var y1: float = h.y - r
+	return [(b.x + h.x) * 0.5, (y0 + y1) * 0.5, y1 - y0 - JEU_RAIL]
+
+
+## Écart (m) entre les galets blancs d'une pince posée ([levier, ressort, k]) et le rail de l'ouverture t : 0 si
+## chaque galet touche le rail (au jeu près).
+static func ecart_rail(a: Array, t: float) -> float:
+	var lev: Node3D = a[0]
+	var k: int = a[2]
+	var o: Vector3 = PIVOTS["levier_%d" % k]
+	var rl: Array = rail(t)
+	var r: float = R_GALET_BLANC_M * S
+	var e: float = 0.0
+	for nom in ["galet_bas_%d" % k, "galet_haut_%d" % k]:
+		var g: Vector3 = lev.transform * (((PIVOTS[nom] as Vector3) - o) * S)
+		var bord: float = float(rl[1]) + (-1.0 if nom.begins_with("galet_bas") else 1.0) * float(rl[2]) * 0.5
+		e = maxf(e, absf(absf(g.y - bord) - r) - JEU_RAIL * 0.5)
+		e = maxf(e, absf(g.x - float(rl[0])) - L_RAIL * 0.5)      # (axe du galet au droit de la lame)
+	return e
+
+
+## Effort du ressort (N) et serrage du mors sur le tracteur (N) pour l'ouverture t : ressort précomprimé
+## (F_RESSORT_FERME, K_RESSORT), moment autour de l'axe du levier, porté sur le mors (bras horizontal axe → tracteur).
+static func efforts(t: float) -> Vector2:
+	var r0: Array = ressort(0, 0.0)
+	var r: Array = ressort(0, t)
+	var l0: float = (r0[0] as Vector3).distance_to(r0[1])
+	var l: float = (r[0] as Vector3).distance_to(r[1])
+	var f: float = F_RESSORT_FERME + K_RESSORT * (l0 - l)
+	var o: Vector3 = au_jeu(PIVOTS["levier_0"])
+	var d: Vector3 = ((r[1] as Vector3) - (r[0] as Vector3)).normalized()
+	var w: Vector3 = (r[0] as Vector3) - o
+	var bras_r: float = absf(w.x * d.y - w.y * d.x)
+	var bras_m: float = absf(o.y - VehiculeRemontee.Y_PINCE_3S)      # (serrage horizontal : bras vertical)
+	return Vector2(f, f * bras_r / bras_m if t <= 0.0 else 0.0)
+
+
+## Serrage d'une pince en ligne (N).
+static func serrage() -> float:
+	return efforts(0.0).y
+
+
+## Effort longitudinal que les deux pinces tiennent sans glisser (N) : deux faces de serrage par pince (mors et auge).
+static func tenue() -> float:
+	return 2.0 * 2.0 * MU_MORS * serrage()
