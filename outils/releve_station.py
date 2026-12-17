@@ -207,6 +207,9 @@ def bilineaire(grille: np.ndarray, fx: np.ndarray, fy: np.ndarray) -> np.ndarray
 
 LARGEUR_PISTE = 30.0        # m, largeur damée d'une piste donnée par son axe (OpenStreetMap ne donne que l'axe)
 COULEURS = {"novice": 0, "easy": 1, "intermediate": 2, "advanced": 3, "expert": 3}
+# Itinéraire : descente balisée et sécurisée mais non damée (piste:difficulty=freeride portant un nom, un numéro ou
+# membre d'une relation route=piste) — Stockhorn, Triftji, Grieschumme à Zermatt. Couleur 4 dans pistes.json.
+ITINERAIRE = 4
 MASQUE_MAX = 4096
 
 
@@ -233,6 +236,24 @@ def simplifier(pts, tol):
     return [q for q, g in zip(pts, garder) if g]
 
 
+def en_relation_piste(osm: dict) -> dict:
+    """Voies membres d'une relation route=piste de la réponse → nom de la relation (un itinéraire balisé peut n'être
+    nommé que là)."""
+    return {m.get("ref"): texte(e.get("tags", {}).get("name") or e.get("tags", {}).get("piste:name") or "", 80)
+            for e in osm.get("elements", []) if e.get("type") == "relation" and e.get("tags", {}).get("route") == "piste"
+            for m in e.get("members", []) if m.get("type") == "way"}
+
+
+def itineraire(tags: dict, voie: int, en_relation: dict) -> bool:
+    """Voie « freeride » non damée que l'on garde comme itinéraire : balisée (nom, numéro ou relation de piste) et
+    toujours en service. Sans aucun de ces signes, c'est du hors-piste : écartée."""
+    if tags.get("piste:difficulty") != "freeride" or tags.get("piste:grooming", "").startswith(("classic", "mogul")):
+        return False
+    if any(tags.get(c) in ("yes", "disused", "abandoned") for c in ("disused", "abandoned")):
+        return False
+    return any(texte(tags.get(c)) for c in ("name", "piste:name", "ref", "piste:ref")) or voie in en_relation
+
+
 def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: float, cote_x: float, cote_z: float) -> dict:
     """Fichiers que le moteur 3D lit en plus du relief et des lignes, dans ses formats : pistes (tracés et neige
     damée) et bâtiments. Tout vient de la carte ; rien n'est écrit pour ce qu'elle ne porte pas."""
@@ -249,18 +270,29 @@ def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: fl
 
     masque = Image.new("L", (larg_px, haut_px), 0)
     dessin = ImageDraw.Draw(masque)
-    pistes, surfaces, batiments = [], 0, bytearray()
+    pistes, surfaces, batiments, itineraires = [], 0, bytearray(), 0
+    en_relation = en_relation_piste(osm)
     for e in osm.get("elements", []):
         tags = e.get("tags", {})
         if e.get("type") != "way":
             continue
         # (hors-piste écarté ; mais une voie damée notée « freeride » est une piste : le milieu du Point de Vue aux
-        #  Grands Montets l'est sur la carte, la piste s'interrompait)
-        if tags.get("piste:type") == "downhill" and (tags.get("piste:difficulty") != "freeride"
+        #  Grands Montets l'est sur la carte, la piste s'interrompait ; et une voie freeride balisée est un itinéraire)
+        balise = tags.get("piste:type") == "downhill" and itineraire(tags, e.get("id"), en_relation)
+        if tags.get("piste:type") == "downhill" and (balise or tags.get("piste:difficulty") != "freeride"
                                                      or tags.get("piste:grooming", "").startswith(("classic", "mogul"))):
             pts = [repere.local(q["lat"], q["lon"]) for q in e.get("geometry", []) if isinstance(q, dict) and "lat" in q]
             pts = [q for q in pts if abs(q[0]) < 60_000 and abs(q[1]) < 60_000]
             if len(pts) < 2:
+                continue
+            axe = simplifier(pts, 4.0)
+            if balise:
+                # (non damé : tracé seul, pas de neige damée dans le masque ; une surface n'a pas d'axe, écartée)
+                nv = e.get("nodes") or [0, 1]
+                if not (len(nv) > 2 and nv[0] == nv[-1] and tags.get("area") == "yes"):
+                    pistes.append([texte(tags.get("name") or tags.get("piste:name") or en_relation.get(e.get("id")) or "", 80), ITINERAIRE,
+                                   [round(v, 1) for q in axe for v in q]])
+                    itineraires += 1
                 continue
             noeuds_voie = e.get("nodes", [])
             if len(noeuds_voie) > 2 and noeuds_voie[0] == noeuds_voie[-1] and tags.get("area") == "yes":
@@ -272,7 +304,6 @@ def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: fl
             for q in (pts[0], pts[-1]):
                 u, v = pix(q)
                 dessin.ellipse((u - largeur / 2, v - largeur / 2, u + largeur / 2, v + largeur / 2), fill=255)
-            axe = simplifier(pts, 4.0)
             pistes.append([texte(tags.get("name") or tags.get("piste:name") or "", 80), COULEURS.get(tags.get("piste:difficulty"), -1),
                            [round(v, 1) for q in axe for v in q]])
         elif "building" in tags and isinstance(e.get("bounds"), dict):
@@ -285,7 +316,7 @@ def annexes_moteur(osm: dict, repere: "Repere", dossier: Path, x0: float, z0: fl
             if abs(x - x0 - cote_x / 2) < cote_x / 2 and abs(z - z0 - cote_z / 2) < cote_z / 2 and len(batiments) < 6 * 200_000:
                 batiments += int(round(x)).to_bytes(2, "little", signed=True) + int(round(z)).to_bytes(2, "little", signed=True) \
                     + (2 if (xb - xa) * (zb - za) > 400.0 else 1).to_bytes(2, "little", signed=True)
-    bilan = {"pistes": len(pistes), "surfaces_damees": surfaces, "batiments": len(batiments) // 6}
+    bilan = {"pistes": len(pistes), "itineraires": itineraires, "surfaces_damees": surfaces, "batiments": len(batiments) // 6}
     if pistes or surfaces:
         pistes.sort(key=lambda q: (q[0] == "", q[0], q[1]))
         (dossier / "pistes.json").write_text(json.dumps(pistes, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -369,7 +400,8 @@ def main() -> int:
     r_sud, r_est = repere.geo(xs[-1], zs[-1])
     large = "%f,%f,%f,%f" % (r_sud, r_ouest, r_nord, r_est)
     demande = ('[out:json][timeout:90];(way["aerialway"](%s);way["railway"="funicular"](%s););out body;>;out body qt;'
-               'way["piste:type"="downhill"](%s);out body geom;way["building"](%s);out tags bb;') % (boite, boite, large, large)
+               'way["piste:type"="downhill"](%s);out body geom;way._["piste:difficulty"="freeride"];rel(bw)["route"="piste"];out body;'
+               'way["building"](%s);out tags bb;') % (boite, boite, large, large)
     osm = None
     if a.osm:                        # (réponse déjà enregistrée : relevé rejouable sans réseau)
         osm = json.loads(Path(a.osm).read_bytes())

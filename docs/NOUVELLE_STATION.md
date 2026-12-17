@@ -17,7 +17,7 @@ python outils/releve_station.py --id ma-station --nom "Ma station" --pays FR \
 | `station.json` | nom, pays, origine du repère, fuseau, crédits | la ligne de commande |
 | `relief.f32` | altitudes sur une grille de 25 m, avec 600 m de marge | RGE ALTI de l'IGN en France, tuiles de relief libres ailleurs (`--relief`) |
 | `<clé>.json` | une remontée : genre, places, tracé, profil du sol, pylônes | OpenStreetMap |
-| `moteur/pistes.json`, `moteur/pistes_masque.png` | pistes balisées (nom, couleur, axe) et neige damée | OpenStreetMap |
+| `moteur/pistes.json`, `moteur/pistes_masque.png` | pistes balisées et itinéraires (nom, couleur, axe) et neige damée | OpenStreetMap |
 | `moteur/bati.bin` | bâtiments (position, taille) | OpenStreetMap |
 
 C'est le seul outil du projet qui parle au réseau. `--garder-osm` enregistre la réponse du service des

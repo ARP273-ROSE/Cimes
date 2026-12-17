@@ -35,8 +35,19 @@ def _osm(tmp_path: Path) -> Path:
         {"type": "way", "id": 103, "nodes": [8, 9], "tags": {"aerialway": "gondola", "name": "Loin"}},
         {"type": "way", "id": 200, "nodes": [20, 21], "tags": {"piste:type": "downhill", "piste:difficulty": "intermediate", "name": "La Combe"},
          "geometry": [{"lat": 46.015, "lon": 6.001}, {"lat": 46.010, "lon": 6.002}, {"lat": 46.005, "lon": 6.001}]},
-        {"type": "way", "id": 201, "nodes": [22, 23], "tags": {"piste:type": "downhill", "piste:difficulty": "freeride", "name": "Hors piste"},
+        {"type": "way", "id": 201, "nodes": [22, 23], "tags": {"piste:type": "downhill", "piste:difficulty": "freeride"},
          "geometry": [{"lat": 46.015, "lon": 6.003}, {"lat": 46.005, "lon": 6.003}]},
+        # itinéraires : freeride balisé (nom et numéro), ancien tracé abandonné, tronçon sans nom d'une relation de piste
+        {"type": "way", "id": 202, "nodes": [24, 25], "tags": {"piste:type": "downhill", "piste:difficulty": "freeride", "name": "Triftji",
+                                                              "ref": "33"},
+         "geometry": [{"lat": 46.015, "lon": 6.005}, {"lat": 46.010, "lon": 6.006}, {"lat": 46.005, "lon": 6.005}]},
+        {"type": "way", "id": 203, "nodes": [26, 27], "tags": {"piste:type": "downhill", "piste:difficulty": "freeride", "name": "Stockhorn",
+                                                              "abandoned": "yes"},
+         "geometry": [{"lat": 46.015, "lon": 6.007}, {"lat": 46.005, "lon": 6.007}]},
+        {"type": "way", "id": 204, "nodes": [28, 29], "tags": {"piste:type": "downhill", "piste:difficulty": "freeride"},
+         "geometry": [{"lat": 46.015, "lon": 6.008}, {"lat": 46.005, "lon": 6.008}]},
+        {"type": "relation", "id": 900, "tags": {"type": "route", "route": "piste", "name": "Grieschumme"},
+         "members": [{"type": "way", "ref": 204, "role": ""}, {"type": "way", "ref": 200, "role": ""}]},
         {"type": "way", "id": 300, "tags": {"building": "yes"}, "bounds": {"minlat": 46.0050, "minlon": 6.0050, "maxlat": 46.0053, "maxlon": 6.0054}},
         {"type": "way", "id": 301, "tags": {"building": "yes"}, "bounds": {"minlat": "x"}},
         {"type": "way", "id": 104, "nodes": [1, 2], "tags": {"aerialway": "canopy", "name": "Autre"}},
@@ -72,9 +83,9 @@ def test_releve_puis_paquet(tmp_path, monkeypatch, capsys, besoin_outil):
     assert perche["nom"] == "École" and "position des pylônes" in perche["estime"]
     assert "Court" in sortie and "hors du relief" in sortie and "canopy" in sortie
 
-    # annexes du moteur 3D : la piste balisée (pas l'itinéraire hors piste), sa neige damée, le bâtiment bien formé
+    # annexes du moteur 3D : la piste et les itinéraires balisés (pas le hors-piste), sa neige damée, le bâtiment bien formé
     pistes = json.loads((dossier / "moteur" / "pistes.json").read_text(encoding="utf-8"))
-    assert [(q[0], q[1], len(q[2])) for q in pistes] == [("La Combe", 2, 6)]
+    assert [(q[0], q[1], len(q[2])) for q in pistes] == [("Grieschumme", 4, 4), ("La Combe", 2, 6), ("Triftji", 4, 6)]
     assert (dossier / "moteur" / "pistes_masque.png").stat().st_size > 100
     assert (dossier / "moteur" / "bati.bin").stat().st_size == 6
 
@@ -91,6 +102,31 @@ def test_releve_puis_paquet(tmp_path, monkeypatch, capsys, besoin_outil):
     assert resume["lignes"] == 2 and resume["moteur"] == 3
     verif = subprocess.run([str(besoin_outil), "paquet", "verifier", str(paquet), "--dev"], capture_output=True, text=True, timeout=60)
     assert verif.returncode == 0 and "essai-crete" in verif.stdout
+
+
+def test_itineraires_balises_gardes_hors_piste_ecarte(tmp_path):
+    """Freeride balisé (nom, numéro ou relation route=piste) : itinéraire, couleur 4, tracé sans neige damée.
+    Freeride sans rien, ou abandonné : écarté."""
+    releve = _releve()
+    osm = json.loads(_osm(tmp_path).read_text(encoding="utf-8"))
+    repere = releve.Repere(46.01, 6.005)
+    x0, z0, cote = -1500.0, -1500.0, 3000.0
+    bilan = releve.annexes_moteur(osm, repere, tmp_path / "moteur", x0, z0, cote, cote)
+    pistes = json.loads((tmp_path / "moteur" / "pistes.json").read_text(encoding="utf-8"))
+    assert [(q[0], q[1]) for q in pistes] == [("Grieschumme", 4), ("La Combe", 2), ("Triftji", 4)]
+    assert bilan["itineraires"] == 2 and bilan["pistes"] == 3
+    # neige damée : la piste seule ; l'axe des itinéraires reste sans neige
+    from PIL import Image
+    masque = np.asarray(Image.open(tmp_path / "moteur" / "pistes_masque.png"))
+    for q in pistes:
+        x, z = q[2][2], q[2][3]                                          # deuxième point de l'axe
+        px = masque[int((z - z0) * masque.shape[0] / cote), int((x - x0) * masque.shape[1] / cote)]
+        assert (px > 0) == (q[1] != releve.ITINERAIRE), q[0]
+    # un itinéraire relevé sans relation ni nom ni numéro n'est pas gardé
+    assert not releve.itineraire({"piste:difficulty": "freeride"}, 1, {})
+    assert releve.itineraire({"piste:difficulty": "freeride", "piste:ref": "7"}, 1, {})
+    assert not releve.itineraire({"piste:difficulty": "freeride", "name": "X", "disused": "yes"}, 1, {})
+    assert not releve.itineraire({"piste:difficulty": "freeride", "name": "X", "piste:grooming": "classic"}, 1, {})
 
 
 def test_releve_refuse_les_entrees_douteuses(tmp_path, monkeypatch):
