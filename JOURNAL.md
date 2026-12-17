@@ -1,5 +1,20 @@
 # Journal de Cimes
 
+## 0.2.20 — Remontées d'après modèles, 3S, Aiguille du Midi, Dents du Midi (17/12/2026)
+
+- **Remontées** : une seule pince débrayable pour tous les appareils, suspentes, sièges et garde-corps d'après les
+  modèles 3D ; pylônes d'après le pack de modèles ; 3S à l'échelle 1:1.
+- **Aiguille du Midi** : cabine et chariot refaits ; porte de la télécabine en œuf.
+- **Physique** : freinage selon la charge, balancement amorti, onde le long du câble, secousse de la pince à
+  l'accrochage et au décrochage.
+- **Funival** : le piéton reste dans la caisse pendant le trajet.
+- **Pistes** : itinéraires balisés (Zermatt) et descentes de haute montagne non balisées, non sécurisées (Chamonix).
+- **Portes du Soleil** : Dents du Midi et forêts côté suisse dans le décor haute définition.
+- **Jeu à plusieurs** : relais en ligne réglé dans la version pour ordinateur.
+- **Corrections** : balancement des cabines chargées amorti en marche, Funival qui repart après l'arrêt du skieur,
+  perches de téléski débrayable, bras de suspente de la cabine Diamond posé sur la pince, dépose « Aller à » hors du
+  terrassement des gares voisines (Plan Checrouit).
+
 ## 0.2.19 — Le Fayet, trains, télécabines, jeu à plusieurs (15/12/2026)
 
 - **Vallée de Chamonix** : le relief va jusqu'à Saint-Gervais-les-Bains – Le Fayet ; le Tramway du Mont-Blanc et le
