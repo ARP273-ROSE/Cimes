@@ -16,7 +16,7 @@
 extends SceneTree
 
 const FAMILLES: Array = ["cabine_omega4", "cabine_diamond", "cabine_sigma_diamond", "cabine_ancienne", "siege_leitner_4",
-	"siege_doppelmayr_e98", "siege_poma_ocr6", "siege_fixe_3:siege_goutte_3", "siege_fixe_2:siege_goutte_2"]
+	"siege_doppelmayr_e98", "siege_poma_ocr6", "siege_fixe_3:siege_goutte_3", "siege_fixe_2:siege_goutte_2", "cabine_ancienne:telecabine_oeuf"]
 const COMMANDES: Array = ["pince", "portes", "gc", "bulle"]
 const N_PAS: int = 60
 const SAUT_MAX: float = 0.02

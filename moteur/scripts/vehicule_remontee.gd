@@ -2354,9 +2354,9 @@ func _cabine() -> void:
 			arc.append(p0 * u * u * u + p1 * 3.0 * u * u * t + p2 * 3.0 * u * t * t + p3 * t * t * t)
 		RemonteeKit.tube(self, arc, 0.058, sus_m, 12)
 		# levier de commande des portes (galet sur la came de gare) et boîtier du toit (CommandesGare)
-		# (pas sur l'œuf du modèle 3D : ses portes sont dans la coque, sans vantail qui bouge)
+		# (œuf du modèle 3D : seulement si ses vantaux sont des pièces séparées, Cimes-modeles m23_porte_oeuf.py)
 		var oeuf: bool = _glb_caisse().is_empty() and not modele_cabine.is_empty() and Modeles3D.existe(modele_cabine)
-		if constructeur() != "fixe" and not oeuf:
+		if constructeur() != "fixe" and (not oeuf or Modeles3D.maillages(modele_cabine).has("porte_av")):
 			# (au milieu de la suspente : retour d'utilisateur du 17/12/2026)
 			_mi_suspente = arc[8]
 			commande.merge(CommandesGare.levier_portes(self, self, _pivot_levier_mi(), 0.70, -hs - 0.10, _commandes, _mi_suspente))
@@ -2575,7 +2575,16 @@ func _caisse_glb(nom: String, hs: float) -> void:
 ## Télécabine « œuf » 4 places (Poma, années 1960-1970) d'après un modèle 3D (kit fourni, remis à l'échelle réelle :
 ## 2,2 m de haut, 1,65 m en travers, 2,0 m dans le sens du câble) : coque en deux demi-coques, vitrage, pare-chocs en
 ## anneau ; à l'intérieur, plancher et banquettes du moteur (places, passagers et collisions de la petite cabine).
-## Portes : dans la coque (pas de vantaux animés).
+## Porte sur la face x+ (côté quai), fendue au joint des deux demi-coques : deux vantaux de 0,35 m, du bas de la coque
+## au-dessous de la tige du toit, pièces séparées du modèle (« porte_av », « porte_ar » : Cimes-modeles,
+## m23_porte_oeuf.py) ; ils se déboîtent de PORTE_OEUF_DEBOITE puis coulissent de PORTE_OEUF_COURSE par-dessus la coque
+## et s'arrêtent avant les attaches du pare-chocs (passage de 0,64 m). banc_mecanismes : 4,5 cm de la coque à
+## mi-course, bords des vantaux au ras des bords de la découpe au déboîtement (8 cm : la coque est plus large au-dessus
+## de la porte). Modèle sans ces pièces : porte dans la coque, immobile.
+const PORTE_OEUF_DEBOITE: float = 0.08
+const PORTE_OEUF_COURSE: float = 0.32
+
+
 func _caisse_oeuf(hs: float) -> void:
 	var cab: Node3D = Node3D.new()
 	cab.name = "Caisse"
@@ -2583,18 +2592,25 @@ func _caisse_oeuf(hs: float) -> void:
 	add_child(cab)
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Coque"
-	mi.mesh = _maillages_glb(modele_cabine, famille, teinte).get("caisse")
+	var mm: Dictionary = _maillages_glb(modele_cabine, famille, teinte)
+	mi.mesh = mm.get("caisse")
 	cab.add_child(mi)
 	for sz in [-1.0, 1.0]:
 		var v: Node3D = Node3D.new()
 		v.name = "Vantail%s" % ("Avant" if sz < 0 else "Arriere")
 		cab.add_child(v)
+		var mp: Mesh = mm.get("porte_av" if sz < 0 else "porte_ar")
+		if mp != null:
+			var mv: MeshInstance3D = MeshInstance3D.new()
+			mv.name = "Porte"
+			mv.mesh = mp
+			v.add_child(mv)
 		var sk: Node3D = Node3D.new()
 		sk.name = "SkisRanges"
 		sk.visible = false
 		v.add_child(sk)
 		_skis_ranges.append(sk)
-		_portes.append([v, Vector3.ZERO, Vector3.ZERO])
+		_portes.append([v, Vector3.ZERO, Vector3(PORTE_OEUF_DEBOITE, 0, sz * PORTE_OEUF_COURSE) if mp != null else Vector3.ZERO])
 	var ech: Vector3 = echelle_caisse()
 	var yp: float = -_CAB_H + 0.15
 	# plancher remonté dans le fond arrondi de la coque (0,9 × 1,0 m à 0,26 m du bas)
