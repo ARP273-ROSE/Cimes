@@ -6,10 +6,15 @@ extends SceneTree
 ##   balanciers : angle de chaque demi-chariot par rapport au corps du chariot (en ligne, au pylône, en gare) ;
 ##   galets d'ouverture des pinces (modèle) : le dessus du galet contre le dessous du rail d'ouverture ;
 ##   mors : rien sous la génératrice basse du tracteur au droit du câble.
-## Captures en gros plan (avec --captures=DOSSIER, sous xvfb, opengl3) : chariot sur les porteurs en ligne, pince,
+## Captures en gros plan (avec --captures=DOSSIER, sous xvfb, opengl3) : chariot sur les porteurs en ligne, galets sur
+## le porteur (de côté, à hauteur d'axe), pince,
 ## passage d'un pylône, demi-tour en gare aval, flanc des portes à quai.
 ##   godot [--headless] --fixed-fps 60 --path moteur -s cimes/banc_chariot_3s.gd -- [--captures=DOSSIER] [--sans-modeles]
-## Code de sortie 1 si un galet quitte son porteur de plus de 8 cm (ou s'y enfonce : le porteur dessiné, sommets tous
+##   contact galet ↔ porteur DESSINÉ (critère des bancs bench_galets_3s du simulateur jumeau) : en ligne (pylônes
+##     compris), perpendiculairement au porteur dessiné (y_porteur_dessine : sommets creusés par le nuanceur), axe
+##     du galet à R_GALET_CHARIOT + 0,0285 m ; à vide (occupation nulle, 0 à 100 s) puis sous charge (heure de
+##     pointe, de 135 s — régime revenu à 1 après la reprise d'urgence — à 170 s) ; seuil 2 cm.
+## Code de sortie 1 si le contact au porteur dessiné dépasse 2 cm, si un galet quitte son porteur de plus de 8 cm (ou s'y enfonce : le porteur dessiné, sommets tous
 ## les 4 m creusés sous les cabines, s'écarte de ±5 cm du chariot, relevé du 17/12/2026), ou si un galet d'ouverture
 ## s'écarte du rail de plus de 5 mm.
 
@@ -25,6 +30,7 @@ var _angles: Dictionary = {"ligne": 0.0, "pylone": 0.0, "gare": 0.0}
 var _rail: Array = [0.0, 0]
 var _phase: String = "marche"
 var _pyl: Array = []
+var _contact: Dictionary = {"vide": [0.0, 0, 0.0], "charge": [0.0, 0, 0.0]}   # [pire, relevés, pire au pylône]
 var _c3: GDScript = null           # Chariot3S (absent d'une copie antérieure à l'étape 5)
 
 
@@ -34,6 +40,7 @@ func _initialize() -> void:
 			_cap = a.trim_prefix("--captures=")
 			DirAccess.make_dir_recursive_absolute(_cap)
 	Modeles3D.sans_modeles = "--sans-modeles" in OS.get_cmdline_user_args()
+	OccupationRemontees.heure_forcee = 5.0          # (à vide : remontées fermées, occupation nulle)
 	if ResourceLoader.exists("res://scripts/chariot_3s.gd"):
 		_c3 = load("res://scripts/chariot_3s.gd")
 	var racine: Node3D = Node3D.new()
@@ -101,10 +108,17 @@ func _tick() -> void:
 		_phase = "reprise2"
 		_ll.rearmer()
 		_ll.demarrer()
+	elif t % (60 * 10) == 0:
+		print("  t %d s : état %s, régime %.2f, %.2f m/s, phase %s" % [t / 60, _ll.etat, _ll.regime(), _ll.vitesse_reelle, _phase])
+	if t == 60 * 135:
+		_phase = "charge"
+		OccupationRemontees.heure_forcee = 10.25    # (pointe du matin : cabines montantes presque pleines)
+		_ll._occ_t = 1e6
+		_ll._pax_veh.clear()
 	_mesurer()
 	if _cap != "":
 		_captures(t)
-	if t >= 60 * 100 and (_cap == "" or _faites.size() >= 6 or t > 60 * 160):
+	if t >= 60 * 170 and (_cap == "" or _faites.size() >= 7 or t > 60 * 200):
 		_bilan()
 
 
@@ -154,6 +168,21 @@ func _mesurer() -> void:
 			var k: String = _cle(sg)
 			_ecarts[k][0] = minf(_ecarts[k][0], e)
 			_ecarts[k][1] = maxf(_ecarts[k][1], e)
+		# contact au porteur dessiné (bench_galets_3s_3d du jumeau), en ligne
+		if String(_ll.zone(s0)[0]) == "ligne" and _ll.regime() > 0.99 and _ll.etat == "marche":
+			var ph: String = "charge" if _phase == "charge" else "vide"
+			var xm: float = signf(_ll._x_brin(true))
+			for g2 in v._galets_roul:
+				var q: Vector3 = _ll.to_local((g2 as Node3D).global_position)
+				var dq: float = -q.z
+				var mt: bool = signf(q.x) == xm
+				var yd: float = _ll.y_porteur_dessine(dq, mt)
+				var pente: float = (_ll.y_porteur_dessine(dq - 0.05, mt) - _ll.y_porteur_dessine(dq + 0.05, mt)) / 0.1
+				var ec2: float = absf((q.y - yd) * cos(atan(pente)) - (VehiculeRemontee.R_GALET_CHARIOT + 0.0285))
+				_contact[ph][0] = maxf(_contact[ph][0], ec2)
+				_contact[ph][1] += 1
+				if cle == "pylone":
+					_contact[ph][2] = maxf(_contact[ph][2], ec2)
 		# galets d'ouverture (modèle) : dessus du galet − dessous du rail, à la consigne de la place en gare
 		var p3: Array = v.get("_pieces_3s") if v.get("_pieces_3s") != null else []
 		if p3.size() >= 4 and cle == "gare" and _c3 != null:
@@ -203,6 +232,8 @@ func _captures(t: int) -> void:
 		var choix: Array = []
 		if not _faites.has("chariot") and z[0] == "ligne" and absf(d - 225.0) < 3.0 and montee:
 			choix = ["chariot", Vector3(2.4, 0.9, -2.6), Vector3(0, 0.1, 0)]
+		elif not _faites.has("galets") and z[0] == "ligne" and absf(d - 262.0) < 3.0 and montee:
+			choix = ["galets", Vector3(2.6, 0.12, -0.9), Vector3(0.40, 0.12, -0.80)]
 		elif not _faites.has("pince") and z[0] == "ligne" and absf(d - 375.0) < 3.0 and montee:
 			choix = ["pince", Vector3(-1.9, -0.35, -1.0), Vector3(-0.4, 0.0, 0)]
 		elif not _faites.has("pylone") and z[0] == "ligne" and absf(d - 300.0) < 0.6 and montee:
@@ -224,6 +255,11 @@ func _bilan() -> void:
 		var e: Array = _ecarts[k]
 		print("GALETS %s : écart à l'axe du porteur %+.4f … %+.4f m ; demi-chariot / corps %.2f°" % [k, e[0], e[1], rad_to_deg(_angles[k])])
 		if e[0] < 1e8 and (e[0] < -0.08 or e[1] > 0.08):
+			code = 1
+	for ph in ["vide", "charge"]:
+		var c: Array = _contact[ph]
+		print("CONTACT %s : galets ↔ porteur dessiné %.4f m au pire (%.4f au pylône, %d relevés, seuil 0,02)" % [ph, c[0], c[2], c[1]])
+		if c[1] < 100 or c[0] > 0.02:
 			code = 1
 	if _rail[1] > 0:
 		print("GALETS D'OUVERTURE : écart au rail max %.4f m (%d mesures)" % [_rail[0], _rail[1]])

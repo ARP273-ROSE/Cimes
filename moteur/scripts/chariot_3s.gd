@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## Repère : celui du nœud « Pince » du véhicule (x en travers, porteurs à ±E_PORTEURS_3S/2 et y = 0, z le long de la
 ## voie). La voie du modèle (1,50 m) n'est pas celle du jeu (0,80 m) et son tracteur passe à l'extérieur des porteurs :
-##   - galets (8) et balanciers (4) à l'échelle 1, sur les porteurs du jeu ; galets au contact du porteur (fond de
-##     gorge R_GORGE), tournant à v / R_GORGE (VehiculeRemontee.rouler) ;
+##   - balanciers (4) à l'échelle 1 et galets (8) agrandis à la gorge du moteur (ECH_GALET), sur les porteurs du jeu ; galets au contact du porteur (fond de
+##     gorge R_GORGE × ECH_GALET), tournant à v / R_GALET_CHARIOT (VehiculeRemontee.rouler) ;
 ##   - les deux balanciers d'un bout et la traverse qui les relie sont dans le demi-chariot de ce bout : ils suivent le
 ##     porteur dessiné en ligne (pylônes compris) et la courbe du demi-tour en gare (poses de
 ##     LigneRemontee._articuler_chariot_3s, inchangées) ;
@@ -22,8 +22,11 @@ extends RefCounted
 const MODELE: String = "chariot_3s"
 ## Galet : rayon au fond de la gorge (mesuré sur le modèle : 0,163 m ; flasques 0,218 m).
 const R_GORGE: float = 0.163
-## Axe des galets au-dessus de l'axe du porteur (fond de gorge + rayon du porteur, Ø 57 mm).
-const Y_GALET: float = R_GORGE + 0.0285
+## Galet du modèle (gorge 0,163 m) agrandi à la gorge des galets du moteur (VehiculeRemontee.R_GALET_CHARIOT, 0,19 m) :
+## axe à R_GALET_CHARIOT + rayon du porteur au-dessus du porteur dessiné, comme le chariot dessiné (bancs des galets
+## du 3S : contact au porteur dessiné à 2 cm près, à vide et sous charge).
+const ECH_GALET: float = VehiculeRemontee.R_GALET_CHARIOT / R_GORGE
+const Y_GALET: float = VehiculeRemontee.R_GALET_CHARIOT + 0.0285
 ## Ramené en travers (voie du jeu / voie du modèle) pour le cadre et les traverses.
 const ECH_TRAVERS: float = 0.80 / 1.50
 ## Écart des galets d'un balancier dans le modèle (0,6025 m) : balancier étiré à l'entraxe du jeu.
@@ -123,9 +126,9 @@ static func construire(ch: Node3D, demis: Dictionary, x_porteur: float, z_balanc
 				var g: Node3D = Node3D.new()
 				g.name = "GaletChariot"
 				g.position = Vector3(sx * x_porteur, Y_GALET, gz * entraxe)
-				g.set_meta("r", R_GORGE)
+				g.set_meta("r", VehiculeRemontee.R_GALET_CHARIOT)
 				dc.add_child(g)
-				_piece(g, m, "galet", Transform3D.IDENTITY)
+				_piece(g, m, "galet", Transform3D(Basis.from_scale(Vector3.ONE * ECH_GALET), Vector3.ZERO))
 				galets.append(g)
 		_piece(dc, m, "traverse", Transform3D(Basis.from_scale(Vector3(ECH_TRAVERS, ECH_TRAVERSE_H, -bz)), Vector3(0, Y_GALET, bz * Z_TRAVERSE)))
 	_piece(ch, m, "cadre", Transform3D(Basis.from_scale(Vector3(ECH_TRAVERS, ECH_TRAVERS, 1.0)), Vector3(0, Y_CADRE, 0)))
