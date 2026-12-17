@@ -722,42 +722,6 @@ static func _haut_suspente_tete(a: Vector3, y_bas: float) -> PackedVector3Array:
 	return PackedVector3Array([a, a + Vector3(0.05, -0.12, 0), Vector3(a.x + 0.07, -0.35, 0), Vector3(a.x + 0.05, y_bas, 0)])
 
 
-## Suspente du siège du modèle `m` (export : du coude jusqu'à A108_PIVOT) reportée au bout du bras de la pince `att`
-## (repère du véhicule ; siège posé en y0) : au-dessus de 1 m sous l'œil, la tige s'incline vers le bras, l'œil suit en
-## bloc. Le reste du siège ne bouge pas.
-static var _sus_reportees: Dictionary = {}
-
-
-static func _suspente_reportee(m: Mesh, att: Vector3, y0: float) -> Mesh:
-	var d: Vector3 = att - A108_PIVOT
-	if m == null or d.length() < 0.01:
-		return m
-	var cle: String = "%d|%.3f|%.3f|%.3f" % [m.get_instance_id(), att.x, att.y, y0]
-	_caches_verrou.lock()
-	var deja: Mesh = _sus_reportees.get(cle)
-	_caches_verrou.unlock()
-	if deja != null:
-		return deja
-	var y_oeil: float = A108_PIVOT.y - y0
-	var nm: ArrayMesh = ArrayMesh.new()
-	for s in range(m.get_surface_count()):
-		var arr: Array = m.surface_get_arrays(s)
-		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		for k in range(vs.size()):
-			var q: Vector3 = vs[k]
-			if q.y > y_oeil - 1.2 and q.x > 0.10:
-				vs[k] = q + d * smoothstep(y_oeil - 1.0, y_oeil - 0.2, q.y)
-		arr[Mesh.ARRAY_VERTEX] = vs
-		nm.add_surface_from_arrays(m.surface_get_primitive_type(s), arr)
-		nm.surface_set_material(s, m.surface_get_material(s))
-	_caches_verrou.lock()
-	if not _sus_reportees.has(cle):
-		_sus_reportees[cle] = nm
-	var r: Mesh = _sus_reportees[cle]
-	_caches_verrou.unlock()
-	return r
-
-
 ## Sur la partie suspendue : épaule du bras, tige galvanisée vers l'extérieur, peigne noir et roulement.
 ## Fusionnée avec le reste du véhicule : aucun objet à dessiner de plus.
 func _tige_guidage() -> void:
@@ -1736,7 +1700,7 @@ func _siege() -> void:
 
 
 ## Siège 4 places d'après un modèle 3D acheté, s'il est là (Modeles3D « siege_4 », res://modeles_prives/) : assise, dossier, cadre en C et
-## suspente, étirée par l'export de son coude jusqu'au pivot de la pince ; pince, tige de guidage et garde-corps animé
+## suspente, refaite à l'export jusqu'au bout du bras de la pince pince_b (Cimes-modeles, m22_suspente_siege_4.py) ; pince, tige de guidage et garde-corps animé
 ## du moteur. Mêmes cotes que les autres sièges (haut de l'assise, places, garde-corps : place_assise, _garde_corps_bmf).
 func _siege_glb(nom: String) -> void:
 	var hs: float = _haut_suspente()
@@ -1753,9 +1717,6 @@ func _siege_glb(nom: String) -> void:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Ossature"
 	mi.mesh = mm.get("siege")
-	if constructeur() != "fixe" and nom == "siege_4":
-		# (suspente de l'export arrêtée à A108_PIVOT : reportée au bout du bras de la pince du modèle)
-		mi.mesh = _suspente_reportee(mi.mesh, pivot, siege.position.y)
 	siege.add_child(mi)
 	# numéro sur la traverse haute du cadre, des deux côtés
 	_numero(siege, str(numero), Vector3(0.0, -0.10, 0.12), PI, 52, 0.0016, Color(0.93, 0.93, 0.93), 0.0, "%d")
