@@ -1431,7 +1431,7 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 		var hs: float = H_SUSP_CABINE
 		var y_banc: float = -hs - 0.10 - 2.25 + 0.15 + 0.46
 		var nb: int = places_banquette()
-		var xi: float = (clampf(float(i if i >= 0 else nb / 2), 0.0, float(nb - 1)) - (nb - 1) * 0.5) * PAS_PLACE_CABINE
+		var xi: float = (clampf(float(i if i >= 0 else nb / 2), 0.0, float(nb - 1)) - (nb - 1) * 0.5) * pas_place() + _x0_places()
 		# (bassin au-dessus de l'assise : 4 cm au-delà de son milieu ; dans la petite cabine, au milieu — la tête
 		# touchait la paroi, qui se resserre vers le toit)
 		var zs: float = BANC_Z * echelle_caisse().z + (0.0 if petite_cabine() else 0.04) - 0.42
@@ -1520,9 +1520,19 @@ static func _demi_coque(fam: String, d: float) -> Vector2:
 ## télécabine : places de PAS_PLACE_CABINE centrées sur l'axe (rang impair : une place au milieu).
 func place_cabine(x: float) -> int:
 	var nb: int = places_banquette()
+	var u: float = (x - _x0_places()) / pas_place()
 	if nb % 2 == 1:
-		return clampi(int(round(x / PAS_PLACE_CABINE)) + nb / 2, 0, nb - 1)
-	return clampi(int(floor(x / PAS_PLACE_CABINE)) + nb / 2, 0, nb - 1)
+		return clampi(int(round(u)) + nb / 2, 0, nb - 1)
+	return clampi(int(floor(u)) + nb / 2, 0, nb - 1)
+
+
+## Pas des places d'une banquette de télécabine (m) : celui des banquettes du modèle 3D de la caisse s'il est là.
+func pas_place() -> float:
+	return float(_cotes_glb().get("pas", PAS_PLACE_CABINE)) if not _glb_caisse().is_empty() else PAS_PLACE_CABINE
+
+
+func _x0_places() -> float:
+	return float(_cotes_glb().get("x0", 0.0)) if not _glb_caisse().is_empty() else 0.0
 
 
 ## Formes de collision (repère NON MIROIR du véhicule, extérieur de la
@@ -2384,12 +2394,15 @@ const Y_INSCRIPTION_GLB: float = -2.13
 
 ## Cotes de la caisse du modèle (repère de la caisse) : milieu des banquettes, surélévation de l'assise, échelle des
 ## formes de collision dessinées, demi-largeurs des faces (numéros, inscriptions), hauteurs du numéro et des
-## inscriptions. Omega V : modèle à la caisse dessinée dans le sens du câble (1,75 m) et à 2,62 m en travers (places du
-## bout des banquettes de 5 au ras du fond arrondi), banquettes à ±0,50 m.
+## inscriptions ; pas des places et milieu des banquettes en travers (pas, x0). Omega V : modèle à UNE échelle, 0,89
+## (porte de 0,90 m de la brochure CWA ; caisse 2,40 × 1,70 × 2,27 m, plans CWA 2,46 × 1,68 × 2,25) : intérieur de
+## 2,04 m en travers (paroi du fond à −1,12, vantaux à +0,92), banquettes de 1,90 m (x de −1,00 à +0,90), cinq places
+## de 0,38 m, assise à 0,42 m du plancher, banquettes à ±0,49 m.
 func _cotes_glb() -> Dictionary:
 	match _glb_caisse():
 		"telecabine_omega5":
-			return {"banc_z": 0.50, "dy": 0.0, "ech": Vector3(1.077, 1.0, 1.0), "ax": 1.31, "az": 0.875, "y_no": -0.16, "y_ins": -1.98}
+			return {"banc_z": 0.49, "dy": -0.03, "ech": Vector3(0.957, 1.0, 0.978), "ax": 1.20, "az": 0.856, "y_no": -0.20,
+				"y_ins": -1.98, "pas": 0.38, "x0": -0.05}
 		"telecabine_8":
 			return {"banc_z": BANC_Z_GLB, "dy": DY_ASSISE_GLB, "ech": Vector3(0.97, 1.0, 1.25), "ax": 1.16, "az": 1.045,
 				"y_no": -0.04, "y_ins": Y_INSCRIPTION_GLB}
