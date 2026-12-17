@@ -2071,6 +2071,10 @@ func _garde_corps_bmf(siege: Node3D, W: float, m: String, xe: float) -> void:
 			commande.merge(CommandesGare.levier_gc(self, self, siege.position.y, _commandes, _pivot_levier_mi(), _mi_suspente))
 		else:
 			commande.merge(CommandesGare.levier_gc(self, get_node("Pince"), siege.position.y, _commandes))
+	var gcm: String = _gc_modele()
+	if not gcm.is_empty():
+		_garde_corps_glb(siege, gcm, xe)
+		return
 	for sx in [-1.0, 1.0]:
 		# chape de l'axe sur la coque du dossier
 		RemonteeKit.boite_en(siege, Vector3(0.06, 0.10, 0.09), axe + Vector3(sx * (xe + 0.02), -0.02, -0.02), m)
@@ -2101,6 +2105,52 @@ func _garde_corps_bmf(siege: Node3D, W: float, m: String, xe: float) -> void:
 		# patin en T : traverse et semelle caoutchouc, pour deux paires de skis
 		RemonteeKit.poutre(_gc, Vector3(cx - demi_t, pied.y, pied.z), Vector3(cx + demi_t, pied.y, pied.z), 0.05, 0.025, m_t)
 		RemonteeKit.boite_en(_gc, Vector3(demi_t * 2.0 - 0.02, 0.02, 0.13), Vector3(cx, pied.y + 0.02, pied.z + 0.01), "caoutchouc")
+
+
+## Garde-corps d'après le modèle du siège (pièce séparée « garde_corps », baissée, origine à son axe : Cimes-modeles,
+## m13_garde_corps.py), s'il est là ; "" : le dessin.
+func _gc_modele() -> String:
+	var nom: String = ""
+	if est_goutte():
+		nom = "garde_corps_" + modele_siege.trim_prefix("siege_")
+	elif famille == "siege_leitner_4" and Modeles3D.existe("siege_4"):
+		nom = "garde_corps_siege_4"
+	return nom if not nom.is_empty() and Modeles3D.existe(nom) else ""
+
+
+## Goutte : axe à l'œil du modèle (repère Siege, ESTIMÉ : bras posés sur le cadre de côté du dossier, 0,21 m au-dessus de
+## l'assise, 0,20 m derrière le bassin), pièce du modèle telle quelle ; relevé de 90° (barre debout au-dessus des
+## têtes, 5 cm au-dessus du skieur assis du moteur ; 80° la laissait au niveau des visages, au-delà de 90° elle vient
+## sur le dossier de la goutte 2 places). banc_mecanismes : en baissant, la barre frôle les têtes entre 65° et 85° et
+## le repose-pieds baissé tombe dans les tibias du skieur assis du moteur (jambes pendantes, sans skis levés).
+const GC_AXE_GOUTTE: Vector3 = Vector3(0.0, -0.721, 0.2025)
+const GC_RELEVE_GOUTTE: float = 1.5708          # 90°
+## 4 places : le modèle n'a ni bras ni axe (barre et repose-pieds seuls, posés au ras de l'assise dans l'original,
+## à travers les cuisses). Axe du dessin (tube du cadre en C, 0,54 m au-dessus de l'assise), barre 0,30 m au-dessus
+## de l'assise et 0,50 m devant le bassin (repose-pieds 0,12 m sous l'assise, 0,72 m devant : devant les tibias, les
+## montants passent devant les genoux) ; bras dessinés hors du cadre (à 0,10 m de lui, sinon ils le traversaient
+## entre 70° et 95° de relevage), coudés vers les bouts de la barre.
+const GC4_BARRE: Vector3 = Vector3(0.0, -0.24, -0.81)          # milieu de la barre, repère de l'axe
+const GC4_BARRE_MODELE: Vector3 = Vector3(0.0, -0.025, -0.665) # le même dans le repère du modèle
+const GC4_DEMI_BARRE: float = 0.82
+
+
+func _garde_corps_glb(siege: Node3D, nom: String, xe: float) -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = "GardeCorpsModele"
+	mi.mesh = _maillages_glb(nom, famille, teinte).get("garde_corps")
+	_gc.add_child(mi)
+	if est_goutte():
+		_gc.position = GC_AXE_GOUTTE
+		_gc_releve = GC_RELEVE_GOUTTE
+		return
+	mi.position = GC4_BARRE - GC4_BARRE_MODELE
+	var xb: float = xe + 0.10
+	for sx in [-1.0, 1.0]:
+		# axe : broche du tube du cadre au bras
+		RemonteeKit.cylindre(siege, 0.03, 0.03, 0.14, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), _gc.position + Vector3(sx * (xe + 0.05), 0, 0)), "acier_noir", 10)
+		RemonteeKit.tube(_gc, PackedVector3Array([Vector3(sx * xb, 0, 0), Vector3(sx * xb, GC4_BARRE.y, GC4_BARRE.z + 0.11),
+			Vector3(sx * GC4_DEMI_BARRE, GC4_BARRE.y, GC4_BARRE.z)]), 0.022, "acier_noir", 8)
 
 
 ## 0 : relevé (au-dessus des têtes) ; 1 : baissé.

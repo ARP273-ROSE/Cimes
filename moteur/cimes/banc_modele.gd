@@ -20,7 +20,8 @@
 ##                        dessiné, ou joueur assis à chaque place — reste dans la caisse ; code de sortie 1 sinon)
 ##   --modele=telecabine : la télécabine ordinaire de la même famille (témoin du contrôle des occupants).
 ##       [--famille=FAMILLE] (cabine_omega4 par défaut : cabine_sigma_diamond, cabine_ancienne…) [--places=N] [--livree=Tignes|Val d'Isère] [--lieu=NOM] [--modele-cabine=telecabine_oeuf] (places de la
-##       fiche, VehiculeRemontee.places_cabine : 4 à 16 ; caisse à la taille)
+##       fiche, VehiculeRemontee.places_cabine : 4 à 16 ; caisse à la taille) ; --famille=siege_… : un siège de télésiège
+##       ([--places=N] [--modele-siege=siege_goutte_3] ; --etat=gc:T)
 ##   --modele=gare_funitel : une ligne de funitel courte (voie 7,2 m, trois pylônes), en marche ; --vise dans le repère
 ##                           de la ligne (gare aval : z de 0 au fond) ; à la capture, l'angle de chaque poulie de gare.
 extends SceneTree
@@ -351,7 +352,14 @@ func _initialize() -> void:
 				v2.lieu = a3.trim_prefix("--lieu=")
 			elif a3.begins_with("--modele-cabine="):
 				v2.modele_cabine = a3.trim_prefix("--modele-cabine=")
-		v2.cabine = true
+			elif a3.begins_with("--modele-siege="):
+				v2.modele_siege = a3.trim_prefix("--modele-siege=")
+		# (télésiège : --famille=siege_…, --places=N, --modele-siege=siege_goutte_3 ; passagers sans contrôle de caisse)
+		v2.cabine = not v2.famille.begins_with("siege")
+		if not v2.cabine:
+			for a4 in OS.get_cmdline_user_args():
+				if a4.begins_with("--places="):
+					v2.places = int(a4.trim_prefix("--places="))
 		v2.teinte = teinte
 		v2.sans_tige = modele == "cabine_pulse"
 		racine.add_child(v2)
@@ -361,7 +369,7 @@ func _initialize() -> void:
 			create_timer(1.5).timeout.connect(LigneRemontee.chariot_pulse.bind(v2))
 		if _passagers:
 			create_timer(1.6).timeout.connect(func() -> void: v2.poser_passagers(1000, 7))
-		_attente = 60
+		_attente = 60 if v2.cabine or not _passagers else 140
 		for dy in [0.0, LigneRemontee.DY_PORTEUR_PULSE]:
 			RemonteeKit.barre(racine, Vector3(0, dy, -12), Vector3(0, dy, 12), 0.025, "acier_noir", 8)
 	elif modele == "edifice":
@@ -459,7 +467,7 @@ func _tick() -> void:
 		get_root().get_texture().get_image().save_png(_sortie)
 		print("CAPTURE ", _sortie)
 		var code: int = 0
-		if _passagers and _veh != null and not _occupants_dans_la_caisse(_veh):
+		if _passagers and _veh != null and _veh.cabine and not _occupants_dans_la_caisse(_veh):
 			code = 1
 		quit(code)
 
