@@ -2577,6 +2577,24 @@ func _cotes_glb() -> Dictionary:
 		"y_no": -0.04, "y_ins": Y_INSCRIPTION_GLB}
 
 
+## Vantail du modèle du côté `sz` du câble (z de son milieu) : chaque vantail coulisse vers l'extérieur, sur la face
+## de son côté. (Avant le 17/12/2026, « porte_m » / « porte_p » pris dans l'ordre : sur l'Omega V, dont le vantail
+## « porte_m » est côté +z, les deux vantaux se croisaient au milieu de la baie et traversaient la caisse.)
+static func _vantail_glb(mm: Dictionary, sz: float) -> Mesh:
+	for k in ["porte_m", "porte_p"]:
+		var m: Mesh = mm.get(k)
+		if m != null and signf(m.get_aabb().get_center().z) == signf(sz):
+			return m
+	return mm.get("porte_m" if sz < 0 else "porte_p")
+
+
+## Omega V (modèle) : le bas du vantail court dans le rail du seuil (lèvre extérieure à 2,5 cm du vantail fermé) ;
+## déboîté de 6,4 cm, il passe entre la lèvre et la caisse ; ouvert de 0,42 m (baie de 0,90 m : 3 cm de vantail
+## restent dans la baie de chaque côté) : au-delà, le coin bas du vantail atteint le bas de caisse évasé.
+const PORTE_OMEGA_DEBOITE: float = 0.064
+const PORTE_OMEGA_COURSE: float = 0.42
+
+
 func _caisse_glb(nom: String, hs: float) -> void:
 	var cab: Node3D = Node3D.new()
 	cab.name = "Caisse"
@@ -2593,7 +2611,7 @@ func _caisse_glb(nom: String, hs: float) -> void:
 		v.name = "Vantail%s" % ("Avant" if sz < 0 else "Arriere")
 		cab.add_child(v)
 		var mp: MeshInstance3D = MeshInstance3D.new()
-		mp.mesh = mm.get("porte_m" if sz < 0 else "porte_p")
+		mp.mesh = _vantail_glb(mm, sz)
 		v.add_child(mp)
 		var sk: Node3D = Node3D.new()
 		sk.name = "SkisRanges"
@@ -2602,7 +2620,9 @@ func _caisse_glb(nom: String, hs: float) -> void:
 		for dz2 in [-0.04, 0.04]:
 			RemonteeKit.boite_en(sk, Vector3(0.03, 1.55, 0.075), Vector3(1.24, -1.10, sz * 0.25 + dz2), "assise_bleue")
 		_skis_ranges.append(sk)
-		_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * PORTE_DEMI)])
+		var omega: bool = nom.begins_with("telecabine_omega")
+		_portes.append([v, Vector3.ZERO, Vector3(PORTE_OMEGA_DEBOITE if omega else 0.06, 0,
+			sz * (PORTE_OMEGA_COURSE if omega else PORTE_DEMI))])
 	# numéro sur le bandeau du haut, aux quatre faces
 	var no: String = "%02d" % numero
 	var cg: Dictionary = _cotes_glb()
@@ -2638,9 +2658,9 @@ func _caisse_glb(nom: String, hs: float) -> void:
 ## au-dessous de la tige du toit, pièces séparées du modèle (« porte_av », « porte_ar » : Cimes-modeles,
 ## m23_porte_oeuf.py) ; ils se déboîtent de PORTE_OEUF_DEBOITE puis coulissent de PORTE_OEUF_COURSE par-dessus la coque
 ## et s'arrêtent avant les attaches du pare-chocs (passage de 0,64 m). banc_mecanismes : 4,5 cm de la coque à
-## mi-course, bords des vantaux au ras des bords de la découpe au déboîtement (8 cm : la coque est plus large au-dessus
+## mi-course, bords des vantaux au ras des bords de la découpe au déboîtement (9 cm : la coque est plus large au-dessus
 ## de la porte). Modèle sans ces pièces : porte dans la coque, immobile.
-const PORTE_OEUF_DEBOITE: float = 0.08
+const PORTE_OEUF_DEBOITE: float = 0.09         # (0,08 : le haut du vantail frôlait le galbe de la coque au début du coulissement)
 const PORTE_OEUF_COURSE: float = 0.32
 
 
