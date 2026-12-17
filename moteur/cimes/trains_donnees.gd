@@ -121,9 +121,10 @@ static func _ligne(t: Variant) -> Variant:
 	if d.get("arrets") is Array:
 		for a in (d["arrets"] as Array).slice(0, ARRETS_MAX):
 			if a is Dictionary and (a as Dictionary).get("nom") is String and _nombre((a as Dictionary).get("d"), -1.0, 1e6):
-				# (« batiment » : false — la gare est dessinée à part, en édifice : pas de bâtiment générique)
+				# (« batiment » : false — la gare est dessinée à part, en édifice : pas de bâtiment générique ; « pavillon » :
+				# petit pavillon de bois peint à la place du bâtiment ou de l'abri, trains_domaine._pavillon)
 				arrets.append({"nom": String(a["nom"]).left(60), "d": clampf(float(a["d"]), 0.0, longueur),
-					"batiment": (a as Dictionary).get("batiment", true) != false})
+					"batiment": "pavillon" if str((a as Dictionary).get("batiment")) == "pavillon" else str((a as Dictionary).get("batiment", true)) != "false"})
 	var tunnels: Variant = _intervalles(d.get("tunnels"), longueur)
 	var ponts: Variant = _intervalles(d.get("ponts"), longueur)
 	if tunnels == null or ponts == null:

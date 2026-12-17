@@ -583,7 +583,10 @@ func _materiaux() -> void:
 		"toit_gare": F.matiere(Color(0.24, 0.24, 0.26), 0.8), "vitrage_gare": F.matiere(Color(0.10, 0.12, 0.15), 0.2, 0.3),
 		# gares (15/12/2026)
 		"jaune": F.matiere(Color(0.95, 0.78, 0.10), 0.7), "bois": F.matiere(Color(0.50, 0.32, 0.17), 0.85),
-		"bois_sombre": F.matiere(Color(0.30, 0.19, 0.11), 0.85), "crepi": F.matiere(Color(0.86, 0.80, 0.66), 0.95),
+		"bois_sombre": F.matiere(Color(0.30, 0.19, 0.11), 0.85),
+		"pavillon_bleu": F.matiere(Color(0.36, 0.40, 0.58), 0.8), "pavillon_clair": F.matiere(Color(0.52, 0.56, 0.74), 0.8),
+		"menuiserie": F.matiere(Color(0.92, 0.92, 0.94), 0.6),
+		"poteau_bois": F.matiere(Color(0.40, 0.33, 0.26), 0.95), "crepi": F.matiere(Color(0.86, 0.80, 0.66), 0.95),
 		"pierre_claire": F.matiere(Color(0.72, 0.69, 0.62), 0.9), "granit": F.matiere(Color(0.55, 0.54, 0.52), 0.95),
 		"ardoise": F.matiere(Color(0.22, 0.24, 0.28), 0.7), "lauze": F.matiere(Color(0.36, 0.35, 0.34), 0.95),
 		"tuile": F.matiere(Color(0.45, 0.22, 0.14), 0.85), "toit_tole": F.matiere(Color(0.30, 0.33, 0.34), 0.5, 0.4),
@@ -1556,9 +1559,12 @@ func _equiper(l: Dictionary, k: int, rang: int, cote: float, larg: float, d: Dic
 		for kb in {0: true, n_int / 2: true, n_int - 1: true}:
 			_banc(d, _repere_gare(l, s, -l_auvent + pas_p * (int(kb) + 0.5), cote, origine), u1 - 0.75, h, bois)
 	else:
-		_abri(d, _repere_gare(l, s, 6.0, cote, origine), u1, h, style)
+		if str(st.get("batiment", "")) != "pavillon":
+			_abri(d, _repere_gare(l, s, 6.0, cote, origine), u1, h, style)
 		_banc(d, _repere_gare(l, s, -2.5, cote, origine), u1 - 0.55, h, bois)
-	if rang == 2 and st.get("batiment", true) and not st.has("tranchee"):
+	if str(st.get("batiment", "")) == "pavillon":
+		_pavillon(l, st, cote, u1, h, d, origine)
+	elif rang == 2 and str(st.get("batiment", true)) == "true" and not st.has("tranchee"):
 		_batiment(l, st, cote, u1, h, d, corps, origine, style)
 
 
@@ -1772,6 +1778,107 @@ static func _toit_quatre_pans(d: Dictionary, x: Transform3D, ua: float, ub: floa
 	F.tri_vers(sf, c00, fa, c10, x.basis * Vector3(0.0, demi_p, -f))
 	F.tri_vers(sf, c01, c11, fb, x.basis * Vector3(0.0, demi_p, f))
 	F.quad_vers(F.surf(d, "sous_toit"), c00, c10, c11, c01, Vector3.DOWN)
+
+
+## Pavillon de bois peint d'une halte (annexe trains.json : arrêt « batiment » = « pavillon » ; la gare historique du
+## Tramway du Mont-Blanc au Fayet, d'après photo, retour d'essai du 16/12/2026) : socle clair, murs de planches
+## bleu lavande à pilastres plus clairs, façade tournée vers la voie à deux grandes baies et porte vitrée sous impostes
+## à petits bois blancs, fenêtres hautes aux pignons, toit d'ardoise à quatre pans au fort débord, fronton au-dessus
+## de la porte avec son oculus, lanterneau d'aération au faîte. Sans inscription. Toutes cotes ESTIMÉES.
+func _pavillon(l: Dictionary, st: Dictionary, cote: float, u1: float, h: float, d: Dictionary, origine: Vector3) -> void:
+	var s: float = st["s"]
+	var lg: float = 7.6                    # le long de la voie
+	var pf: float = 5.4                    # en travers
+	var x0: Transform3D = _repere_gare(l, s, 0.0, cote, origine)
+	var av: Vector3 = Vector3(x0.basis.z.x, 0.0, x0.basis.z.z).normalized()
+	var x: Transform3D = Transform3D(Basis(Vector3.UP.cross(av).normalized(), Vector3.UP, av), x0.origin)
+	var ua: float = u1 + 2.0                # (un passage de 2 m entre le quai et la façade)
+	var ub: float = ua + pf
+	var dl: float = lg * 0.5
+	var emprise: PackedVector3Array = PackedVector3Array()
+	for zz in [-dl, 0.0, dl]:
+		for uu in [ua, (ua + ub) * 0.5, ub]:
+			emprise.append(x * Vector3(uu, h + 1.0, zz) + origine)
+	if _degagement_min(emprise) < 0.3:
+		quais_corriges.append("%s %s : pavillon non posé (gabarit d'une autre voie à %.2f m)" % [l["cle"], st["nom"], _degagement_min(emprise)])
+		return
+	_geo_quais.append([String(l["cle"]) + " " + String(st["nom"]) + " (pavillon)", emprise, 0.3])
+	var y_s: float = h + 0.45               # dessus du socle (plancher)
+	var y_g: float = y_s + 3.7              # gouttière
+	# socle et marches devant la porte
+	_bg(F.surf(d, "beton"), x, ua, ub, h - 3.0, y_s, -dl, dl)
+	for km in range(2):
+		_bg(F.surf(d, "beton"), x, ua - 0.35 * (km + 1), ua - 0.35 * km, h - 0.5, y_s - 0.15 * (km + 1), -0.9, 0.9)
+	# murs de planches, bandeau sous la gouttière, pilastres d'angle et de part et d'autre de la porte
+	_bg(F.surf(d, "pavillon_bleu"), x, ua, ub, y_s, y_g, -dl, dl)
+	_bg(F.surf(d, "pavillon_clair"), x, ua - 0.04, ub + 0.04, y_g - 0.55, y_g - 0.40, -dl - 0.04, dl + 0.04)
+	for zp in [-dl, -1.05, 1.05, dl]:
+		for up in [ua, ub]:
+			_bg(F.surf(d, "pavillon_clair"), x, up - 0.08, up + 0.08, y_s, y_g, float(zp) - 0.14, float(zp) + 0.14)
+	for zp2 in [-dl, dl]:
+		_bg(F.surf(d, "pavillon_clair"), x, (ua + ub) * 0.5 - 0.12, (ua + ub) * 0.5 + 0.12, y_s, y_g, float(zp2) - 0.08, float(zp2) + 0.08)
+	# baies de la façade : allège, vitrage sombre, cadre et impostes à petits bois blancs
+	var mn: F.Surf = F.surf(d, "menuiserie")
+	for baie in [[-dl + 0.55, -1.45, y_s + 0.55], [-0.62, 0.62, y_s], [1.45, dl - 0.55, y_s + 0.55]]:
+		var z0: float = baie[0]
+		var z1: float = baie[1]
+		var yb: float = baie[2]
+		var yh: float = y_s + 3.0
+		_bg(F.surf(d, "vitrage_gare"), x, ua - 0.03, ua, yb, yh, z0, z1)
+		_bg(mn, x, ua - 0.06, ua - 0.02, yb - 0.08, yb, z0 - 0.08, z1 + 0.08)
+		_bg(mn, x, ua - 0.06, ua - 0.02, yh, yh + 0.08, z0 - 0.08, z1 + 0.08)
+		for zc in [z0 - 0.08, z1]:
+			_bg(mn, x, ua - 0.06, ua - 0.02, yb, yh, zc, zc + 0.08)
+		# imposte : traverse à 0,75 m du haut, petits bois
+		_bg(mn, x, ua - 0.06, ua - 0.02, yh - 0.80, yh - 0.74, z0, z1)
+		var nb: int = maxi(int(round((z1 - z0) / 0.32)), 2)
+		for kb in range(1, nb):
+			var zb2: float = lerpf(z0, z1, float(kb) / nb)
+			_bg(mn, x, ua - 0.05, ua - 0.02, yh - 0.74, yh, zb2 - 0.02, zb2 + 0.02)
+		_bg(mn, x, ua - 0.05, ua - 0.02, yh - 0.39, yh - 0.35, z0, z1)
+	# fenêtres hautes des pignons (bouts du pavillon)
+	for zf in [-dl, dl]:
+		var sg: float = signf(zf)
+		_bg(F.surf(d, "vitrage_gare"), x, (ua + ub) * 0.5 - 0.7, (ua + ub) * 0.5 + 0.7, y_s + 1.0, y_s + 2.9, zf + sg * 0.0, zf + sg * 0.03)
+		_bg(mn, x, (ua + ub) * 0.5 - 0.78, (ua + ub) * 0.5 + 0.78, y_s + 0.92, y_s + 1.0, zf, zf + sg * 0.06)
+		_bg(mn, x, (ua + ub) * 0.5 - 0.78, (ua + ub) * 0.5 + 0.78, y_s + 2.9, y_s + 2.98, zf, zf + sg * 0.06)
+	# toit d'ardoise à quatre pans, débord de 0,7 m ; chéneau
+	_toit_quatre_pans(d, x, ua - 0.7, ub + 0.7, -dl - 0.7, dl + 0.7, y_g, 2.3, "ardoise")
+	_bg(F.surf(d, "pavillon_bleu"), x, ua - 0.78, ub + 0.78, y_g - 0.12, y_g, -dl - 0.78, dl + 0.78)
+	# fronton au-dessus de la porte : pignon en saillie, deux pans d'ardoise jusqu'au toit, oculus
+	var zf0: float = -1.35
+	var zf1: float = 1.35
+	var y_f: float = y_g + 1.9
+	var sfb: F.Surf = F.surf(d, "pavillon_bleu")
+	var g0: Vector3 = x * Vector3(ua - 0.35, y_g - 0.6, zf0)
+	var g1: Vector3 = x * Vector3(ua - 0.35, y_g - 0.6, zf1)
+	var gs: Vector3 = x * Vector3(ua - 0.35, y_f, 0.0)
+	F.quad_vers(sfb, x * Vector3(ua - 0.35, y_g - 1.0, zf0), x * Vector3(ua - 0.35, y_g - 1.0, zf1), g1, g0, -x.basis.x)
+	F.tri_vers(sfb, g0, g1, gs, -x.basis.x)
+	var sfa: F.Surf = F.surf(d, "ardoise")
+	var r0: Vector3 = x * Vector3(ua - 0.55, y_g - 0.75, zf0 - 0.25)
+	var r1: Vector3 = x * Vector3(ua - 0.55, y_g - 0.75, zf1 + 0.25)
+	var rs: Vector3 = x * Vector3(ua - 0.55, y_f + 0.15, 0.0)
+	var rf: Vector3 = x * Vector3(ua + 1.9, y_f + 0.15, 0.0)
+	F.quad_vers(sfa, r0, rs, rf, x * Vector3(ua + 1.9, y_g + 0.2, zf0 - 0.25), x.basis * Vector3(0.0, 1.0, -0.8))
+	F.quad_vers(sfa, r1, x * Vector3(ua + 1.9, y_g + 0.2, zf1 + 0.25), rf, rs, x.basis * Vector3(0.0, 1.0, 0.8))
+	_bg(F.surf(d, "vitrage_gare"), x, ua - 0.40, ua - 0.36, y_g + 0.15, y_g + 0.75, -0.45, 0.45)
+	_bg(mn, x, ua - 0.42, ua - 0.38, y_g + 0.10, y_g + 0.15, -0.50, 0.50)
+	# consoles sous le débord, aux pilastres de la façade
+	for zk in [-dl, -1.05, 1.05, dl]:
+		_bg(F.surf(d, "pavillon_clair"), x, ua - 0.45, ua, y_g - 0.9, y_g - 0.1, float(zk) - 0.06, float(zk) + 0.06)
+	# lanterneau d'aération au faîte : caisson à persiennes, petit toit pyramidal
+	var um: float = (ua + ub) * 0.5
+	var y_l: float = y_g + 2.3 - 0.3
+	_bg(F.surf(d, "pavillon_bleu"), x, um - 0.5, um + 0.5, y_l, y_l + 1.1, -0.5, 0.5)
+	for kp in range(4):
+		var yp: float = y_l + 0.25 + kp * 0.2
+		_bg(F.surf(d, "pavillon_clair"), x, um - 0.53, um + 0.53, yp, yp + 0.06, -0.53, 0.53)
+	_toit_quatre_pans(d, x, um - 0.75, um + 0.75, -0.75, 0.75, y_l + 1.1, 0.55, "ardoise")
+	var c_p: Vector3 = x * Vector3(ua, y_s, 0.0) + origine
+	var n_p: Vector3 = -x.basis.x
+	quais_corriges.append("%s %s : pavillon de bois peint (gare historique, cotes ESTIMÉES ; façade x %.0f z %.0f, vers %.2f %.2f)" % [l["cle"], st["nom"],
+		c_p.x, c_p.z, n_p.x, n_p.z])
 
 
 ## Toit à deux pans : faîtage le long de la voie (`long` vrai) ou en travers (pignon vers la voie). Pignons fermés de

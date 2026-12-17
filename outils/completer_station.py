@@ -215,13 +215,16 @@ def completer(releve: Path, complements: dict) -> dict:
                     if isinstance(c.get(champ), dict):
                         t[champ] = c[champ]
                 modelisees = c.get("gares_modelisees", [])
+                pavillons = c.get("gares_pavillon", [])
                 for a in t.get("arrets", []):
                     a.pop("batiment", None)
                     if a.get("nom") in modelisees:
                         a["batiment"] = False
-                manque = set(modelisees) - {a.get("nom") for a in t.get("arrets", [])}
+                    elif a.get("nom") in pavillons:
+                        a["batiment"] = "pavillon"
+                manque = (set(modelisees) | set(pavillons)) - {a.get("nom") for a in t.get("arrets", [])}
                 if manque:
-                    raise SystemExit("gares_modelisees : arrêt absent de « %s » : %s" % (t.get("cle"), sorted(manque)))
+                    raise SystemExit("gares_modelisees / gares_pavillon : arrêt absent de « %s » : %s" % (t.get("cle"), sorted(manque)))
                 bilan["trains"] += 1
         annexe.write_text(json.dumps(trains, ensure_ascii=False), encoding="utf-8")
     # livrées des cabines : {clé de ligne: "#caisse#liseré#toit"} (hexadécimal, les deux dernières facultatives)
