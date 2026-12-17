@@ -469,12 +469,19 @@ func _occupants_dans_la_caisse(v: VehiculeRemontee) -> bool:
 	var coque: Mesh = mailles["coque"]
 	var ech: Vector3 = v.echelle_caisse() if v.has_method("echelle_caisse") else (Vector3(0.78, 1.0, 0.82) if v.sans_tige else Vector3.ONE)
 	var o_caisse: Vector3 = Vector3(0.0, -VehiculeRemontee.H_SUSP_CABINE - 0.10, 0.0)
+	var c3s: bool = v._caisse_3s_modele()
+	if c3s:
+		# (3S : caisse du modèle, déjà à ses cotes, pendue à la suspente du 3S — VehiculeRemontee._caisse_3s_glb)
+		ech = Vector3.ONE
+		o_caisse = Vector3(0.0, -v._hs3() - 0.08, 0.0)
 	var tr: float = 0.05
 	var prof: Dictionary = {}
 	# (coque et vitrage : entre deux bandes de cadre, la coque seule n'a de sommets qu'aux arêtes des angles)
 	var cv: PackedVector3Array = coque.get_faces()
 	cv.append_array((mailles["vitres"] as Mesh).get_faces())
-	if not v._glb_caisse().is_empty():
+	if c3s:
+		cv = (VehiculeRemontee._maillages_glb(VehiculeRemontee.MODELE_CABINE_3S, v.famille, v.teinte)["caisse"] as Mesh).get_faces()
+	elif not v._glb_caisse().is_empty():
 		# (caisse d'après un modèle 3D : ses faces, vitrage compris)
 		cv = (VehiculeRemontee._maillages_glb(v._glb_caisse(), v.famille, v.teinte)["caisse"] as Mesh).get_faces()
 	var bb: AABB = AABB(cv[0], Vector3.ZERO)
@@ -483,7 +490,7 @@ func _occupants_dans_la_caisse(v: VehiculeRemontee) -> bool:
 		var b: int = int(floor(q.y / tr))
 		var e: Vector2 = prof.get(b, Vector2.ZERO)
 		prof[b] = Vector2(maxf(e.x, absf(q.x)), maxf(e.y, absf(q.z)))
-	if not v._glb_caisse().is_empty():
+	if c3s or not v._glb_caisse().is_empty():
 		# (modèle 3D : grandes vitres sans sommets entre leurs angles — les faces coupées à chaque tranche)
 		for k in range(0, cv.size(), 3):
 			var tri3: Array = [cv[k], cv[k + 1], cv[k + 2]]
