@@ -38,6 +38,7 @@ python -m pytest tests
 
 Code under the MIT license. Resort data: © OpenStreetMap contributors (ODbL 1.0);
 IGN — RGE ALTI (Licence Ouverte Etalab 2.0). Source Sans 3, Liberation Sans and Nunito typefaces (SIL OFL 1.1).
+High-definition pack, Swiss side: swissALTI3D, swissSURFACE3D Raster and SWISSIMAGE, source: Federal Office of Topography swisstopo ("© swisstopo", open government data OGD, geo.admin.ch terms of use).
 Marmot whistles (`moteur/sounds/marmotte_sifflement_*.wav`): excerpts of “Alpine marmot call”, TanguyLoïs,
 Wikimedia Commons, CC BY-SA 4.0 (cut, filtered, normalised; same terms).
 Modèle 3D de dameuse : auteur cgjoe (2020), commande privée, utilisé avec autorisation.
