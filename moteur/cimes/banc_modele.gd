@@ -137,6 +137,11 @@ func _initialize() -> void:
 		v.style_chariot = "rouge" if "--chariot-rouge" in OS.get_cmdline_user_args() else ""
 		racine.add_child(v)
 		v.tourner_caisse.call_deferred(deg_to_rad(tour))
+		_veh = v
+		if _passagers:
+			# (--passagers : toutes les places debout occupées, puis contrôle des occupants dans la caisse)
+			create_timer(1.6).timeout.connect(func() -> void: v.poser_passagers(1000, 7))
+			_attente = 140
 	elif modele == "faune":
 		# les animaux côte à côte (marmotte, marmotte dressée, chamois, dahu, bouquetin, chocard)
 		var mat_f := StandardMaterial3D.new()
@@ -474,6 +479,11 @@ func _occupants_dans_la_caisse(v: VehiculeRemontee) -> bool:
 		# (3S : caisse du modèle, déjà à ses cotes, pendue à la suspente du 3S — VehiculeRemontee._caisse_3s_glb)
 		ech = Vector3.ONE
 		o_caisse = Vector3(0.0, -v._hs3() - 0.08, 0.0)
+	var tph: bool = v.famille == "cabine_tph"
+	if tph:
+		# (téléphérique : caisse sous la suspente du TPH, à ses cotes ; Aiguille du Midi : celle du modèle)
+		ech = Vector3.ONE
+		o_caisse = Vector3(0.0, -VehiculeRemontee.H_SUSP_TPH - 0.08, 0.0)
 	var tr: float = 0.05
 	var prof: Dictionary = {}
 	# (coque et vitrage : entre deux bandes de cadre, la coque seule n'a de sommets qu'aux arêtes des angles)
@@ -481,6 +491,8 @@ func _occupants_dans_la_caisse(v: VehiculeRemontee) -> bool:
 	cv.append_array((mailles["vitres"] as Mesh).get_faces())
 	if c3s:
 		cv = (VehiculeRemontee._maillages_glb(VehiculeRemontee.MODELE_CABINE_3S, v.famille, v.teinte)["caisse"] as Mesh).get_faces()
+	elif tph and VehiculeRemontee.caisse_midi_modele(v.teinte):
+		cv = (VehiculeRemontee._maillages_glb("cabine_midi", v.famille, v.teinte)["caisse"] as Mesh).get_faces()
 	elif not v._glb_caisse().is_empty():
 		# (caisse d'après un modèle 3D : ses faces, vitrage compris)
 		cv = (VehiculeRemontee._maillages_glb(v._glb_caisse(), v.famille, v.teinte)["caisse"] as Mesh).get_faces()
@@ -490,7 +502,7 @@ func _occupants_dans_la_caisse(v: VehiculeRemontee) -> bool:
 		var b: int = int(floor(q.y / tr))
 		var e: Vector2 = prof.get(b, Vector2.ZERO)
 		prof[b] = Vector2(maxf(e.x, absf(q.x)), maxf(e.y, absf(q.z)))
-	if c3s or not v._glb_caisse().is_empty():
+	if c3s or not v._glb_caisse().is_empty() or (tph and VehiculeRemontee.caisse_midi_modele(v.teinte)):
 		# (modèle 3D : grandes vitres sans sommets entre leurs angles — les faces coupées à chaque tranche)
 		for k in range(0, cv.size(), 3):
 			var tri3: Array = [cv[k], cv[k + 1], cv[k + 2]]
@@ -519,7 +531,8 @@ func _occupants_dans_la_caisse(v: VehiculeRemontee) -> bool:
 		for k in range(mm.instance_count):
 			occ.append(["passager %s #%d" % [mi.name, k], Transform3D(Basis.IDENTITY, v.pivot) * mm.get_instance_transform(k), mm.mesh])
 	var n_banc: int = v.places_banquette() if v.has_method("places_banquette") else 5
-	for avant in [false, true]:
+	# (téléphérique : on y voyage debout, les passagers dessinés suffisent)
+	for avant in ([] if tph else [false, true]):
 		for k2 in range(n_banc):
 			var b2: Basis = Basis(Vector3.UP, PI) if avant else Basis.IDENTITY
 			var p: Vector3 = v.place_assise(k2, avant) + b2 * Vector3(0.0, 0.0, SkieurJoueur.RECUL_ASSIS)

@@ -1254,9 +1254,11 @@ func _places_passagers() -> Array:
 	if famille == "cabine_tph":
 		var yt: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
 		var ronde2: bool = est_ronde(teinte)
+		# (rangées en travers resserrées dans une caisse plus étroite : même marge de 0,52 m au bord)
+		var kx: float = (demi_largeur_tph(teinte) - 0.52) / (DEMI_LARGEUR_TPH - 0.52)
 		for iz in range(6 if ronde2 else 12):
 			for ix in range(6):
-				var q: Vector3 = Vector3(-1.0 + 0.40 * ix, yt, (-1.0 if ronde2 else -2.2) + 0.40 * iz)
+				var q: Vector3 = Vector3((-1.0 + 0.40 * ix) * kx, yt, (-1.0 if ronde2 else -2.2) + 0.40 * iz)
 				if ronde2 and Vector2(q.x, q.z).length() > R_RONDE - 0.30:
 					continue
 				out.append([Transform3D(Basis.IDENTITY, q), false])
@@ -1573,12 +1575,14 @@ func formes_collision(cote_ext: float) -> Array:
 	if famille == "cabine_tph":
 		var yt: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12
 		var lz: float = 3.0 if est_ronde(teinte) else 5.6          # (caisse ronde : boîte au diamètre de la caisse)
-		f.append([Vector3(3.0, 0.15, lz), Vector3(0, yt - 0.075, 0), false])
-		f.append([Vector3(3.0, 0.10, lz), Vector3(0, -H_SUSP_TPH - 0.12, 0), false])
-		f.append([Vector3(3.0, 2.5, 0.06), Vector3(0, yt + 1.25, -lz * 0.5 + 0.01), false])
-		f.append([Vector3(3.0, 2.5, 0.06), Vector3(0, yt + 1.25, lz * 0.5 - 0.01), false])
-		f.append([Vector3(0.06, 2.5, lz), Vector3(-cote_ext * 1.51, yt + 1.25, 0), true])      # (portes des deux côtés)
-		f.append([Vector3(0.06, 2.5, lz), Vector3(cote_ext * 1.51, yt + 1.25, 0), true])
+		var dl: float = demi_largeur_tph(teinte) - 0.01           # (parois : 1,51 m ; Aiguille du Midi : 1,30 m)
+		var lx: float = 2.0 * dl - 0.02
+		f.append([Vector3(lx, 0.15, lz), Vector3(0, yt - 0.075, 0), false])
+		f.append([Vector3(lx, 0.10, lz), Vector3(0, -H_SUSP_TPH - 0.12, 0), false])
+		f.append([Vector3(lx, 2.5, 0.06), Vector3(0, yt + 1.25, -lz * 0.5 + 0.01), false])
+		f.append([Vector3(lx, 2.5, 0.06), Vector3(0, yt + 1.25, lz * 0.5 - 0.01), false])
+		f.append([Vector3(0.06, 2.5, lz), Vector3(-cote_ext * dl, yt + 1.25, 0), true])      # (portes des deux côtés)
+		f.append([Vector3(0.06, 2.5, lz), Vector3(cote_ext * dl, yt + 1.25, 0), true])
 		return f
 	if famille == "cabine_3s":
 		var yb: float = -_hs3() - 0.08 - _h_cab("cabine_3s") + 0.22
@@ -3326,7 +3330,7 @@ func _cabine_tph() -> void:
 	var glb_midi: bool = trapeze and Modeles3D.existe("cabine_midi")
 	if glb_midi:
 		# cabine de l'Aiguille du Midi d'après un modèle 3D fourni, s'il est là (res://modeles_prives/, hors dépôt) :
-		# caisse à la taille de la caisse trapèze (5,60 × 3,04 × 2,70 m), couleurs de la livrée par bandes (toit, vitrage,
+		# caisse de 5,60 × 2,62 × 2,70 m (largeur à l'échelle 0,40 du modèle, DEMI_LARGEUR_MIDI), couleurs de la livrée par bandes (toit, vitrage,
 		# liseré bas, caisse) ; portes fixes (dessinées dans la caisse)
 		var mg: MeshInstance3D = MeshInstance3D.new()
 		mg.name = "Coque"
@@ -3696,6 +3700,22 @@ const SUFFIXE_TRAPEZE: String = "/trapeze"
 
 static func est_trapeze(teinte_: String) -> bool:
 	return teinte_.ends_with(SUFFIXE_TRAPEZE)
+
+
+## Caisse de l'Aiguille du Midi d'après le modèle 3D fourni (livrée trapèze, modèle présent dans res://modeles_prives/).
+static func caisse_midi_modele(teinte_: String) -> bool:
+	return est_trapeze(teinte_) and Modeles3D.existe("cabine_midi")
+
+
+## Demi-largeur hors tout de la caisse d'un téléphérique (en travers de la voie, côtés des portes). Aiguille du Midi
+## d'après le modèle : 1,31 m (modèle à l'échelle 0,40 en largeur, 2,62 m hors tout : bout de cabine mesuré sur
+## photo, largeur / hauteur jusqu'au bandeau rouge 1,04-1,08, soit 2,3-2,75 m, ESTIMÉ) ; caisse dessinée : 1,52 m.
+const DEMI_LARGEUR_TPH: float = 1.52
+const DEMI_LARGEUR_MIDI: float = 1.31
+
+
+static func demi_largeur_tph(teinte_: String) -> float:
+	return DEMI_LARGEUR_MIDI if caisse_midi_modele(teinte_) else DEMI_LARGEUR_TPH
 
 
 var _caisse_tph: Node3D = null

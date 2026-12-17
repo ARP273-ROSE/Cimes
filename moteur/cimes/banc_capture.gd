@@ -10,6 +10,7 @@
 ##       [--attendre-ligne=CLÉ]   (caméra libre) capture seulement quand cette remontée est construite
 ##       [--cabine=LIGNE[:N|:milieu] --camera=X,0,Z [--recul=D]]   le véhicule N (défaut 1 ; « milieu » : le plus loin
 ##       des deux gares) de LIGNE suivi à D m (défaut 8,6) ; le skieur attend en X,Z
+##       [--a-quai] (va-et-vient : capture quand ce véhicule est à quai) [--cabine-dy=DY] (caméra et visée relevées de DY m)
 extends SceneTree
 
 var _main: Node = null
@@ -37,6 +38,8 @@ var _prof: bool = false
 var _cabine: String = ""       # (--cabine=LIGNE[:N])
 var _cabine_n: int = 1
 var _cabine_milieu: bool = false   # (--cabine=LIGNE:milieu : le véhicule le plus loin des deux gares)
+var _cabine_quai: bool = false     # (--a-quai : téléphérique, capture quand le véhicule suivi est à quai)
+var _cabine_dy: float = 0.0        # (--cabine-dy=DY : caméra et point visé décalés de DY m en hauteur — caisse sous le chariot)
 var _recul_cabine: float = 8.6    # (--recul=D en --cabine : distance de la caméra au véhicule suivi, m)
 var _cam_cabine: Camera3D = null
 var _ligne_cabine: Node = null
@@ -83,6 +86,10 @@ func _initialize() -> void:
 			if qc.size() > 1:
 				_cabine_milieu = qc[1] == "milieu"
 				_cabine_n = 0 if _cabine_milieu else int(qc[1])
+		elif a == "--a-quai":
+			_cabine_quai = true
+		elif a.begins_with("--cabine-dy="):
+			_cabine_dy = float(a.trim_prefix("--cabine-dy="))
 		elif a == "--prof":
 			_prof = true
 		elif a.begins_with("--suite="):
@@ -362,7 +369,7 @@ func _suivre_cabine() -> void:
 	var n_v: int = _n_vehicules(l)
 	if _f % 600 == 0:
 		print("CABINE attente image %d : ligne %s, %d véhicules" % [_f, "trouvée" if l != null else "absente", n_v])
-	if _f > _entre + 6000 and _pose <= 1:
+	if _f > _entre + (40000 if _cabine_quai else 6000) and _pose <= 1:
 		print("CABINE ÉCHEC : véhicule %d de %s introuvable (%d véhicules)" % [_cabine_n, _cabine, n_v])
 		quit(1)
 		return
@@ -421,10 +428,14 @@ func _suivre_cabine() -> void:
 		_cam_cabine.far = 250000.0
 		_cam_forcee = _cam_cabine
 		_pose = 1
-	if _pose == 1 and _annexes_pretes() and not _voile_pose():
+	# (--a-quai : va-et-vient, on attend que le véhicule suivi soit à quai, portes ouvertes)
+	var a_quai: bool = not _cabine_quai or not l.has_method("zone_vehicule") or String(l.call("zone_vehicule", _cabine_n)) != "ligne"
+	if _pose == 1 and _annexes_pretes() and not _voile_pose() and a_quai:
 		_pose = _f + _images
+		if _cabine_quai:
+			print("CABINE à quai : %s, image %d" % [String(l.call("zone_vehicule", _cabine_n)) if l.has_method("zone_vehicule") else "?", _f])
 	_cam_cabine.make_current()       # (la caméra du skieur se reprend la main en chemin)
-	_cam_cabine.look_at_from_position(cp, p + Vector3(0, -1.0, 0))
+	_cam_cabine.look_at_from_position(cp + Vector3(0, _cabine_dy, 0), p + Vector3(0, -1.0 + _cabine_dy, 0))
 	if _pose > 1 and _f >= _pose:
 		get_root().get_texture().get_image().save_png(_sortie)
 		print("CAPTURE ", _sortie)

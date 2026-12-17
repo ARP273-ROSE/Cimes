@@ -421,7 +421,18 @@ func _correspondance_attend() -> bool:
 
 ## Demi-largeur et demi-longueur de la caisse (embrasure des portes).
 func _demi_caisse() -> Vector2:
-	return Vector2(1.51, 1.51) if _ronde() else Vector2(1.51, 2.80)
+	return Vector2(1.51, 1.51) if _ronde() else Vector2(_demi_largeur_caisse() - 0.01, 2.80)
+
+
+## Demi-largeur hors tout de la caisse (Aiguille du Midi d'après le modèle : 1,31 m ; sinon 1,52 m).
+func _demi_largeur_caisse() -> float:
+	return VehiculeRemontee.demi_largeur_tph(String(DonneesStation.table("TEINTES_CABINES").get(String(name), "")))
+
+
+## Demi-largeur des baies du quai : le jeu de 4 cm entre quai et caisse gardé pour une caisse plus étroite (Aiguille du
+## Midi : 1,35 m au lieu de 1,56).
+func demi_baie() -> float:
+	return TphGrandeMotte.DEMI_BAIE - (VehiculeRemontee.DEMI_LARGEUR_TPH - _demi_largeur_caisse())
 
 
 ## Cabines rondes qui tournent sur elles-mêmes (livrée de la ligne suivie de « /ronde »).
@@ -1184,19 +1195,19 @@ func _portillons_quai() -> void:
 				var z_g: float = TphGrandeMotte.Z_NEZ if aval else -L
 				var z_c: float = ((-TphGrandeMotte.Z_NEZ + D_QUAI) if aval else -D_QUAI) + z_g
 				for sp in [-1.0, 1.0]:          # (portes des deux côtés de la cabine)
-					var xg: float = xv + sp * (TphGrandeMotte.DEMI_BAIE + TphGrandeMotte.RETRAIT_BARRIERE + 0.08)   # (côté quai de la barrière fixe)
+					var xg: float = xv + sp * (demi_baie() + TphGrandeMotte.RETRAIT_BARRIERE + 0.08)   # (côté quai de la barrière fixe)
 					segs.append([Vector3(xg, y_q, z_c - TphGrandeMotte.DEMI_PORTE), Vector3(xg, y_q, z_c + TphGrandeMotte.DEMI_PORTE)])
 			elif porte_a_faux(aval):
 				# porte-à-faux : portillon coulissant devant chaque porte, la cabine à quai au nez
 				var z_p: float = 0.0 if aval else -L
 				for spp in [-1.0, 1.0]:
-					var xgp: float = xv + spp * (TphGrandeMotte.DEMI_BAIE + TphGrandeMotte.RETRAIT_BARRIERE + 0.08)
+					var xgp: float = xv + spp * (demi_baie() + TphGrandeMotte.RETRAIT_BARRIERE + 0.08)
 					segs.append([Vector3(xgp, y_q, z_p - TphGrandeMotte.DEMI_PORTE), Vector3(xgp, y_q, z_p + TphGrandeMotte.DEMI_PORTE)])
 			elif _modele_gares() == "fornet":
 				# Fornet : portillon coulissant devant la porte, comme à la Grande Motte
 				var z_cf: float = (D_QUAI) if aval else (-L - D_QUAI)
 				for spf in [-1.0, 1.0]:
-					var xgf: float = xv + spf * (TphGrandeMotte.DEMI_BAIE + TphGrandeMotte.RETRAIT_BARRIERE + 0.08)
+					var xgf: float = xv + spf * (demi_baie() + TphGrandeMotte.RETRAIT_BARRIERE + 0.08)
 					segs.append([Vector3(xgf, y_q, z_cf - TphGrandeMotte.DEMI_PORTE), Vector3(xgf, y_q, z_cf + TphGrandeMotte.DEMI_PORTE)])
 			if segs.is_empty():
 				continue
@@ -1759,7 +1770,7 @@ func _plan_quai_paf(aval: bool) -> Dictionary:
 	var hx: float = voie * 0.5 + 3.0
 	var lq: float = 2.0 * D_QUAI + 2.0
 	var t_baie: float = _demi_caisse().y + 0.7             # fond des baies, derrière la cabine à quai
-	var bw: float = TphGrandeMotte.DEMI_BAIE
+	var bw: float = demi_baie()
 	var rg: float = bw + TphGrandeMotte.RETRAIT_BARRIERE
 	var xb: Array = [minf(_x_brin(true), _x_brin(false)), maxf(_x_brin(true), _x_brin(false))]
 	var z_av: float = z0 - sg * PAF_AVANCEE
@@ -1960,7 +1971,7 @@ func _plan_quai_fornet(aval: bool) -> Dictionary:
 	var x0: float = absf(_x_brin(true))
 	var W: float = voie * 0.5 + 3.0
 	var lq: float = 2.0 * D_QUAI + 2.0
-	var db: float = TphGrandeMotte.DEMI_BAIE
+	var db: float = demi_baie()
 	var bi: float = x0 - db
 	var be: float = x0 + db
 	var u_ar: float = D_QUAI + TphGrandeMotte.DEMI_CAISSE_LONG + 0.05
@@ -2398,7 +2409,7 @@ func _collisions_grande_motte(corps: StaticBody3D, aval: bool) -> void:
 	# quai d'après son plan (TphGrandeMotte.plan_quai, le même que le dessin) : dalles, garde-corps et
 	# barrières de baie en murs de 1,3 m, rampes des escaliers avec leur garde-corps extérieur
 	var P: Dictionary = TphGrandeMotte.plan_quai(aval, [_x_brin(true), _x_brin(false)] if _x_brin(true) < 0.0 else [_x_brin(false), _x_brin(true)],
-		(-TphGrandeMotte.Z_NEZ + D_QUAI) if aval else -D_QUAI)
+		(-TphGrandeMotte.Z_NEZ + D_QUAI) if aval else -D_QUAI, demi_baie())
 	for r in P["dalles"]:
 		var rc: Rect2 = r
 		boite.call(Vector3(rc.size.x, 0.4, rc.size.y), Vector3(rc.get_center().x, -0.2, rc.get_center().y))
