@@ -4,6 +4,9 @@
 ##       [--a-bord]   (le skieur monte dans une cabine du premier train arrêté en gare aval et fait le trajet : texte de
 ##                     la ligne d'état à chaque seconde, place du joueur assis dans la caisse, vitesse de la cabine
 ##                     quand il en sort ; la ligne doit aussi donner 4 places à ses petites cabines)
+##       [--quai]     (le skieur reste à pied sur le quai de départ sans monter : chaque seconde d'arrêt, le texte de la
+##                     ligne d'état et le délai annoncé ; au départ du train, chaque délai annoncé contre le départ réel —
+##                     écart de plus de 1,5 s : échec ; arrêt prolongé pour lui, au plus ARRET_PULSE_MAX s)
 extends SceneTree
 
 var _t_mes: int = 0
@@ -24,6 +27,10 @@ var _a_bord: bool = false
 var _bord: Dictionary = {}           # suivi du trajet à bord
 var _txt_prec: String = ""
 var _estime: Array = []              # [image de l'estimation, secondes annoncées avant le prochain arrêt]
+var _quai: bool = false
+var _annonces: Array = []            # arrêt en cours, à quai : [t, secondes annoncées, texte]
+var _pire_quai: float = 0.0
+var _arrets_quai: int = 0
 
 
 func _initialize() -> void:
@@ -34,6 +41,8 @@ func _initialize() -> void:
 			_duree = int(a.trim_prefix("--duree="))
 		elif a == "--a-bord":
 			_a_bord = true
+		elif a == "--quai":
+			_quai = true
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -146,6 +155,8 @@ func _tick() -> void:
 			_lg = null
 			_suivante()
 		return
+	if _quai:
+		_suivre_quai(v)
 	if (_f - _t_mes) % 600 == 0:
 		print("t=%.0f s  v=%.2f m/s" % [(_f - _t_mes) / 60.0, v])
 		if bool(_lg.get("axe_coude")):
@@ -157,7 +168,12 @@ func _tick() -> void:
 		if _lg.has_method("tracteur_libre") and bool(_lg.call("tracteur_libre")):
 			_mesurer_tracteur()
 	if _f - _t_mes > 60 * _duree:
-		_ok = _ok and _arrets >= 2 and _vmax > 6.5
+		# (à quai, chaque arrêt dure ARRET_PULSE_MAX s : un arrêt compté suffit)
+		_ok = _ok and _arrets >= (1 if _quai else 2) and _vmax > 6.5
+		if _quai:
+			var bon: bool = _arrets_quai > 0 and _pire_quai <= 1.5
+			print("%s à quai : %d arrêts suivis, écart maxi annonce − départ réel %.2f s" % ["[OK]  " if bon else "[ECHEC]", _arrets_quai, _pire_quai])
+			_ok = _ok and bon
 		print("%s %s : %d arrêts en %d s, vitesse maxi %.2f m/s" % ["[OK]  " if _ok else "[ECHEC]", _lg.name, _arrets, _duree, _vmax])
 		_lg = null
 		_suivante()
@@ -256,3 +272,31 @@ func _suivre_a_bord() -> void:
 		_bord["hors"] = int(_bord["hors"]) + 1
 	if (_f - _t_mes) % 600 == 0 or not dedans and int(_bord["hors"]) < 4:
 		print("    bassin du joueur (repère du véhicule) %s, attendu %s, %s" % [str(q.snapped(Vector3.ONE * 0.01)), str(att.snapped(Vector3.ONE * 0.01)), "dans la caisse" if dedans else "HORS DE LA CAISSE"])
+
+
+## À pied sur le quai, sans monter : texte de la ligne d'état chaque seconde d'arrêt ; au départ, chaque délai annoncé
+## (« dans N s », arrondi à la seconde au-dessus) contre le temps réellement écoulé jusqu'au départ.
+func _suivre_quai(v: float) -> void:
+	var rd: RemonteesDomaine = _main.remontees
+	var t: float = (_f - _t_mes) / 60.0
+	if v <= 0.0:
+		if (_f - _t_mes) % 60 == 0:
+			var txt: String = rd.texte_pulse()
+			var m: RegExMatch = RegEx.create_from_string("dans (\\d+) s").search(txt)
+			print("  t=%.0f s, arrêt depuis %.1f s, joueur sur le quai %s : « %s »" % [t, float(_lg.get("_pulse_t_arret")),
+				str(_lg.call("_joueur_quai_pulse")), txt])
+			if m != null:
+				_annonces.append([t, int(m.get_string(1)), txt])
+		return
+	if _annonces.is_empty():
+		return
+	# (départ : le train roule depuis cette image) ; annoncé N : départ attendu entre N − 1 et N s plus tard
+	var pire: float = 0.0
+	for a in _annonces:
+		var reel: float = t - float(a[0])
+		pire = maxf(pire, maxf(reel - float(a[1]), float(a[1]) - 1.0 - reel))
+	print("  départ à t=%.1f s : %d annonces pendant l'arrêt, première « %s » à t=%.0f s ; écart maxi %.2f s" % [t, _annonces.size(),
+		String(_annonces[0][2]), float(_annonces[0][0]), pire])
+	_pire_quai = maxf(_pire_quai, pire)
+	_arrets_quai += 1
+	_annonces = []

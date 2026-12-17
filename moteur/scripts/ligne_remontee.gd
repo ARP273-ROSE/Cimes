@@ -7770,10 +7770,20 @@ func _pinces_tracteur() -> void:
 
 
 ## Marche pulsée, pour le joueur : secondes avant la reprise (trains à l'arrêt) ; 0 en marche, −1 hors marche pulsée.
+## Joueur à pied sur le quai : le vrai temps restant, jusqu'à ARRET_PULSE_MAX (l'arrêt est reconduit pour lui par
+## quarts de seconde, _pulse_attente restait sous 0,25 s et l'on affichait « départ dans 1 s » pendant 40 s).
 func pulse_reprise() -> float:
 	if not pulsee() or etat != "marche":
 		return -1.0
+	if pulse_attend_joueur():
+		return maxf(_pulse_attente, ARRET_PULSE_MAX - _pulse_t_arret)
 	return maxf(0.0, _pulse_attente)
+
+
+## Marche pulsée : train à l'arrêt qu'un joueur, à pied sur le quai, fait attendre (l'arrêt sera prolongé pour lui : il
+## part dès qu'il est monté, ou à ARRET_PULSE_MAX).
+func pulse_attend_joueur() -> bool:
+	return pulsee() and etat == "marche" and _pulse_attente > 0.0 and _pulse_t_arret < ARRET_PULSE_MAX and _joueur_quai_pulse()
 
 
 ## Marche pulsée, pour le joueur : secondes avant le prochain arrêt (trains à quai dans les deux gares), d'après la
