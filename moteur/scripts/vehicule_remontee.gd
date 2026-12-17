@@ -1441,7 +1441,7 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 		return Vector3(xi, y_banc - 0.45, -zs if avant else zs)
 	var W: float = _largeur_siege()
 	var k: int = i if i >= 0 else maxi(0, places / 2 - 1)
-	var cx: float = -W * 0.5 + 0.10 + 0.50 * (k + 0.5)
+	var cx: float = -W * 0.5 + (0.10 + 0.50 * (k + 0.5)) * _ech_siege()
 	var y_assise: float = -_haut_suspente() - 0.12 - 0.98 + 0.045
 	return Vector3(cx, y_assise - 0.45, -0.42)
 
@@ -1606,11 +1606,29 @@ func formes_collision(cote_ext: float) -> Array:
 
 
 func _largeur_siege() -> float:
-	return 0.50 * places + 0.20
+	return (0.50 * places + 0.20) * _ech_siege()
+
+
+## Siège « goutte d'eau » d'après le modèle 3D (kit à l'échelle G, 1/22,5, posé à cette seule échelle) : pince → haut
+## de l'assise (136 − 8,5) mm × 22,5 = 2,87 m, soit une suspente HS_GOUTTE (0,235 m de moins que les sièges dessinés
+## de 2 à 4 places : câble en gare abaissé d'autant, LigneRemontee._reglages_trace) ; places de 0,462 m (banquette de
+## 3 places : 1,54 m).
+const HS_GOUTTE: float = 1.815
+const ECH_GOUTTE: float = 22.5 / 24.35
+
+
+func est_goutte() -> bool:
+	return modele_siege.begins_with("siege_goutte") and Modeles3D.existe(modele_siege)
+
+
+func _ech_siege() -> float:
+	return ECH_GOUTTE if est_goutte() else 1.0
 
 
 func _haut_suspente() -> float:
 	# pince → assise mesuré en vidéo : TSD4 3,1 m, TSD6 3,2 m, TSD8 3,9 m (±0,4)
+	if est_goutte():
+		return HS_GOUTTE
 	return 2.85 if places >= 8 else (2.35 if places >= 6 else 2.05)
 
 
