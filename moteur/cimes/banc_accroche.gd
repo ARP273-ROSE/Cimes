@@ -10,6 +10,8 @@
 ## Échec au-delà de SEUIL m (après soustraction de l'écart déjà présent en marche pour les va-et-vient).
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_accroche.gd -- --mode=normal --station=X.cimes
 ##       --lignes=clé1,clé2 [--sans-noyau] [--capture=dossier]   (capture : vue de côté d'une cabine pendant l'arrêt)
+##       [--portees-reduites[=marche|urgence|reprise]]   (dernier cran du régulateur imposé, dès le départ ou au début
+##       de la phase : la bascule en cours de passage montrait une image les véhicules lointains à leur ancienne place)
 ##       [--capture-quai=dossier]   (en marche, gare aval : vues de côté d'un véhicule au passage de quatre places — pince
 ##       qui s'ouvre, portes ou garde-corps qui bougent, quai, sortie —, vues depuis le quai, côté portes)
 extends SceneTree
@@ -36,12 +38,18 @@ var _quai_faits: Dictionary = {}
 var _quai_occupe: bool = false
 var _n_mes: Dictionary = {}          # phase -> nombre de mesures
 var _debut: int = 0
+var _reduites: bool = false
+var _reduites_a: String = ""
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lignes="):
 			_seules = a.trim_prefix("--lignes=").split(",", false)
+		elif a.begins_with("--portees-reduites"):
+			# (sans valeur : dès le début ; =urgence ou =reprise : au début de cette phase, comme le régulateur sous charge)
+			_reduites = true
+			_reduites_a = a.trim_prefix("--portees-reduites").trim_prefix("=")
 		elif a == "--sans-noyau":
 			LigneRemontee.noyau_desactive = true
 		elif a.begins_with("--capture-quai="):
@@ -67,6 +75,8 @@ func _suivante() -> void:
 		_lg = null
 		return
 	_lg = _a_faire.pop_front()
+	if _reduites and _reduites_a != "":
+		_main.remontees.set_portees_reduites(false)    # (une bascule par ligne)
 	_phase = "attente"
 	_tp = 0
 	_pire = {}
@@ -90,6 +100,13 @@ func _tick() -> void:
 		return
 	if not _lance:
 		_lance = true
+		if _reduites and _reduites_a == "":
+			# (dernier cran du régulateur, « remontées proches seulement », imposé : il n'y venait que sous charge)
+			var pm = _main.get("perf_manager")
+			if pm != null:
+				(pm as Node).set_process(false)
+			_main.remontees.set_portees_reduites(true)
+			print("portées réduites imposées : véhicules jusqu'à %.0f m" % float(_main.remontees.VEHICULES_JUSQUA))
 		for e in _main.remontees.lignes:
 			if String(e[0].name) in _seules:
 				_a_faire.append(e[0])
@@ -174,6 +191,12 @@ func _tick() -> void:
 func _changer(p: String) -> void:
 	_phase = p
 	_tp = 0
+	if _reduites and _reduites_a == p:
+		var pm = _main.get("perf_manager")
+		if pm != null:
+			(pm as Node).set_process(false)
+		_main.remontees.set_portees_reduites(true)
+		print("  portées réduites imposées en %s : véhicules jusqu'à %.0f m" % [p, float(_main.remontees.VEHICULES_JUSQUA)])
 
 
 func _genre() -> String:
@@ -307,6 +330,18 @@ func _mesurer() -> void:
 		else:
 			var y_c: float = _lg.y_cable(d, montee) - _lg._fleche(d, montee)
 			_noter(absf(v.position.y - y_c), "véhicule %d (d = %.0f m) : pince − câble %+.3f m" % [i, d, v.position.y - y_c])
+			# (au-delà du seuil : place du véhicule − place attendue de son abscisse ; non nulle = véhicule montré sans être
+			# reposé, cause des échecs au hasard du 17/12/2026 — portée changée par le régulateur en cours de passage)
+			if absf(v.position.y - y_c) > SEUIL and _diag < 6:
+				_diag += 1
+				var sp: float = _lg.s_pose(i)
+				var pa: Vector3 = _lg.point(sp)[0]
+				var q: Vector3 = _lg._point_cable(float(_lg._vehicules[i][1]))[0]
+				var pv: Vector3 = _lg.point_vue
+				print("  DIAG %s f=%d v%d d=%.2f s=%.2f s_pose=%.2f | pos−attendu xz %.3f | v→vue %.1f q→vue %.1f jusqua %.0f pas_lod %d lod_k %d cache %s" % [
+					_phase, _f, i, d, float(_lg._vehicules[i][1]), sp, Vector2(v.position.x - pa.x, v.position.z - pa.z).length(),
+					Vector2(v.position.x - pv.x, v.position.z - pv.z).length(), Vector2(q.x - pv.x, q.z - pv.z).length(),
+					_lg._vehicules_jusqua, _lg.pas_lod, _lg._lod_k, str(_lg._caches_loin[i] if i < _lg._caches_loin.size() else -1)])
 
 
 ## Vue de côté, à 9 m, de la cabine en ligne dessinée la plus proche de la gare aval, pendant la phase en cours.
