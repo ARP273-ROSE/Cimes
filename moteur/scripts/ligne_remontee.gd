@@ -6002,7 +6002,7 @@ func _preparer_noyau() -> void:
 		"w_montee": float(_w_veh[0]), "w_descente": float(_w_veh[1]),
 		"zone_locale": zone_locale(), "w_ref_montee": float(_w_ref[0]), "w_ref_descente": float(_w_ref[1]),
 		"sabots_impairs": tricable() or sabots_tph(),
-		"amort": v0.amortissement(), "zeta_propre": v0.zeta_fixe(),
+		"amort": v0.amortissement(), "zeta_propre": v0.zeta_fixe(), "dv_pince": dv_pince(),
 	})
 	_noyau_vehicules(n)
 	if n.has_method("set_charges"):
@@ -8097,6 +8097,18 @@ func _exciter_onde(a: float) -> void:
 	_onde_t = 0.0
 
 
+## Secousse à l'accrochage et au décrochage des pinces débrayables (chantier « mécanismes réels », 0014d) : le lanceur
+## amène le véhicule à la vitesse du câble à quelques pour cent près, la pince se ferme sur cet écart ; à l'arrivée, le
+## ralentisseur le reprend de même. Échelon de vitesse DV_PINCE au point d'attache — ESTIMÉ (2,5 % de 6 m/s ; aucune
+## tolérance publiée trouvée) : balancement de dv / √(g·L), 1,6° pour une cabine de 3 m. Pinces fixes, pulsées,
+## téléskis, va-et-vient : rien (pas de pince qui s'ouvre en marche).
+const DV_PINCE: float = 0.15
+
+
+func dv_pince() -> float:
+	return 0.0 if fixe() or pulsee() or teleski() or vaetvient() else DV_PINCE
+
+
 ## Amplitude initiale de l'onde (m) pour une décélération `a_frein` du câble (voir TAU_ONDE).
 func amplitude_onde(a_frein: float) -> float:
 	var H: float = tension_h()
@@ -8589,6 +8601,7 @@ func _placer(i: int) -> void:
 		# (air : traînée dans le pendule, en ligne seulement — en gare, abrité)
 		v.vent_ligne = _vent_local
 		v.k_aire = _k_aire if z[0] == "ligne" else 0.0
+		v.dv_pince = dv_pince()
 		v.limite_psi = limite_guide(s)
 		# siège à pince fixe : pas de guide en gare, il balance librement autour de la poulie
 		v.balancer(_dt, z[0] != "ligne", fixe())

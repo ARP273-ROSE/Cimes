@@ -143,6 +143,10 @@ var limite_psi: float = INF
 ## aérodynamique (quadratique, d'autant plus fort que le balancement est grand).
 var vent_ligne: Vector3 = Vector3.ZERO
 var k_aire: float = 0.0
+## Secousse de la pince débrayable (m/s, écart de vitesse câble / pneus du lanceur ou du ralentisseur quand la pince se
+## ferme ou s'ouvre) ; 0 : pince fixe, pulsée. Posée par la ligne (DV_PINCE).
+var dv_pince: float = 0.0
+var _gare_prec: int = -1
 var _dphi: float = 0.0
 ## Téléphérique : la suspente est articulée sur un axe en travers au flanc du chariot (retour d'essai du 15/12/2026 :
 ## « rigide, elle arrache tout ; elle doit pivoter sur un axe ») ; le frottement de l'axe l'entraîne un peu quand le
@@ -1096,6 +1100,7 @@ func pendule_repos() -> void:
 	_dphi = 0.0
 	_dpsi = 0.0
 	_n_mes = 0
+	_gare_prec = -1
 	_rx_prec = NAN
 	if _susp != null:
 		_susp.rotation = Vector3.ZERO
@@ -1137,6 +1142,13 @@ func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 	var w0: float = sqrt(9.81 / L)
 	# amortissement propre (articulation) ; l'air s'y ajoute plus bas (zeta_propre)
 	var zeta: float = 0.7 if en_gare and not libre else zeta_propre()
+	# pince qui s'ouvre (arrivée : les pneus du ralentisseur reprennent le véhicule un peu moins vite que le câble) ou
+	# se ferme (départ : le câble, un peu plus rapide que le lanceur, l'emporte) : échelon de vitesse dv_pince au point
+	# d'attache, soit dphi = ± dv / L ; le lissage de l'accélération (3 /s en gare) l'effaçait
+	var g_now: int = 1 if en_gare else 0
+	if _gare_prec >= 0 and g_now != _gare_prec and dv_pince > 0.0 and not libre:
+		_dphi += (dv_pince if en_gare else -dv_pince) / longueur_pendule
+	_gare_prec = g_now
 	var n: int = maxi(1, int(ceil(dt / 0.008)))
 	var h: float = dt / n
 	# (téléphérique : vitesse de bascule du chariot, qui entraîne la suspente par le frottement de son axe)

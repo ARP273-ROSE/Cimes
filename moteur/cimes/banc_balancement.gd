@@ -64,6 +64,7 @@ func _suivante() -> void:
 func _changer(p: String) -> void:
 	_phase = p
 	_tp = 0
+	_prec = {}
 	_m = {"phi": 0.0, "psi": 0.0, "phi_pyl": 0.0, "psi_pyl": 0.0, "gare": 0.0, "n": 0, "s_psi": 0.0, "s_phi": 0.0,
 		"s_vent": 0.0, "butee": 0, "nan": 0}
 
@@ -121,8 +122,11 @@ func _tick() -> void:
 		"calme":
 			_mesurer()
 			if _tp >= 60 * 40:
-				print("  marche sans vent (40 s) : phi maxi %.2f° (près des pylônes %.2f°), psi maxi %.2f° (près des pylônes %.2f°) ; en gare (guidés) maxi %.2f°" % [
-					_m["phi"], _m["phi_pyl"], _m["psi"], _m["psi_pyl"], _m["gare"]])
+				print("  marche sans vent (40 s) : phi maxi %.2f° (près des pylônes %.2f°, à moins de 25 m des gares %.2f°), psi maxi %.2f° (près des pylônes %.2f°) ; en gare (guidés) maxi %.2f°" % [
+					_m["phi"], _m["phi_pyl"], float(_m.get("phi_bout", 0.0)), _m["psi"], _m["psi_pyl"], _m["gare"]])
+				var np: int = int(_m.get("n_pince", 0))
+				print("  passages gare / ligne : %d ; saut de dphi au passage moyen %.4f rad/s, maxi %.4f rad/s (sans noyau seulement)" % [
+					np, float(_m.get("s_saut", 0.0)) / maxi(np, 1), float(_m.get("saut_pince", 0.0))])
 				_bornes("marche sans vent")
 				LigneRemontee.vent_actif = true
 				_changer("vent")
@@ -180,6 +184,9 @@ func _periode(vh: VehiculeRemontee) -> float:
 	return TAU * sqrt(vh.longueur_pendule / 9.81)
 
 
+var _prec: Dictionary = {}
+
+
 func _mesurer() -> void:
 	var pyl: PackedFloat32Array = PackedFloat32Array()      # (distances horizontales des pylônes depuis la gare aval)
 	for p in _lg.pylones:
@@ -194,7 +201,16 @@ func _mesurer() -> void:
 			continue
 		var ph: float = rad_to_deg(absf(vh.phi))
 		var ps: float = rad_to_deg(absf(vh.psi))
-		if String(_lg.zone(s)[0]) != "ligne":
+		# (sans noyau C++ : saut de la vitesse angulaire du pendule au passage gare / ligne — secousse de la pince)
+		var zg: bool = String(_lg.zone(s)[0]) != "ligne"
+		var dp: float = float(vh.get("_dphi"))
+		if _prec.has(i) and bool(_prec[i][0]) != zg:
+			var saut: float = absf(dp - float(_prec[i][1]))
+			_m["n_pince"] = int(_m.get("n_pince", 0)) + 1
+			_m["saut_pince"] = maxf(float(_m.get("saut_pince", 0.0)), saut)
+			_m["s_saut"] = float(_m.get("s_saut", 0.0)) + saut
+		_prec[i] = [zg, dp]
+		if zg:
 			_m["gare"] = maxf(float(_m["gare"]), maxf(ph, ps))
 			continue
 		if absf(vh.phi) >= 0.599 or absf(vh.psi) >= 0.599:
@@ -204,6 +220,10 @@ func _mesurer() -> void:
 			if absf(-vh.position.z - a) < 12.0:
 				pres = true
 				break
+		# (sortie et entrée de gare, à moins de 25 m du bout de la ligne : secousse de la pince)
+		var dz: float = -vh.position.z
+		if dz < 25.0 or dz > _lg.longueur_h() - 25.0:
+			_m["phi_bout"] = maxf(float(_m.get("phi_bout", 0.0)), ph)
 		if pres:
 			_m["phi_pyl"] = maxf(float(_m["phi_pyl"]), ph)
 			_m["psi_pyl"] = maxf(float(_m["psi_pyl"]), ps)

@@ -348,6 +348,7 @@ void NoyauRemontee::set_constantes(const Dictionary &c) {
 	w_ref[1] = c.get("w_ref_descente", w_ref[1]);
 	amort = c.get("amort", amort);
 	zeta_propre = c.get("zeta_propre", zeta_propre);
+	dv_pince = c.get("dv_pince", dv_pince);
 }
 
 void NoyauRemontee::set_poids_vehicules(const PackedFloat32Array &p) {
@@ -386,6 +387,7 @@ void NoyauRemontee::set_vehicules(const Array &p_vehicules, const Array &p_pince
 	phi.assign(n, 0.0);
 	psi.assign(n, 0.0);
 	dphi.assign(n, 0.0);
+	gare_prec.assign(n, -1);
 	dpsi.assign(n, 0.0);
 	p_prec.assign(n, Vector3());
 	v_prec.assign(n, Vector3());
@@ -824,6 +826,7 @@ PackedFloat64Array NoyauRemontee::etape(double dt, double regime, const Vector3 
 				}
 				dt_i = 0.0;
 				n_mes[i] = 0;          // (mesure reprise à zéro, comme le GDScript : sinon vitesse aberrante au retour)
+				gare_prec[i] = -1;
 			}
 		}
 		const Zone z = zone(s);
@@ -856,6 +859,7 @@ PackedFloat64Array NoyauRemontee::etape(double dt, double regime, const Vector3 
 		pose_veh[i] = Transform3D(bv, p);
 		if (loin) {
 			n_mes[i] = 0;
+			gare_prec[i] = -1;
 			continue;
 		}
 		double t0s = maintenant_us();
@@ -892,6 +896,14 @@ PackedFloat64Array NoyauRemontee::etape(double dt, double regime, const Vector3 
 					const double L = longueur_pendule;
 					const double w0 = std::sqrt(9.81 / L);
 					const double zeta = guide ? 0.7 : (zeta_propre >= 0.0 ? zeta_propre : std::clamp(amort / m, 0.02, 0.30));
+					// pince qui s'ouvre ou se ferme : échelon de vitesse au point d'attache, comme VehiculeRemontee.balancer
+					const int8_t g_now = en_gare ? 1 : 0;
+					if (i < gare_prec.size()) {
+						if (gare_prec[i] >= 0 && g_now != gare_prec[i] && dv_pince > 0.0 && !fixe) {
+							dphi[i] += (en_gare ? dv_pince : -dv_pince) / longueur_pendule;
+						}
+						gare_prec[i] = g_now;
+					}
 					const int ns = std::max(1, (int)std::ceil(dt_i / 0.008));
 					const double h = dt_i / ns;
 					double cible = 0.0;
