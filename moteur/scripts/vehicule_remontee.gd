@@ -1232,6 +1232,7 @@ static func _maillages_passagers_fabriquer() -> Dictionary:
 			m["p:%s:%s" % [pose, coiffe]] = SkieurMesh.passager(pose, coiffe, mat)
 	for coiffe in ["casque", "bonnet", "casque_f", "bonnet_f"]:
 		m["p:assis_g:%s" % coiffe] = SkieurMesh.passager_squelette(squelette_goutte(), "assis", coiffe, mat)
+		m["p:assis_t:%s" % coiffe] = SkieurMesh.passager_squelette(squelette_t(), "assis", coiffe, mat)
 	m["g:skis_pieds"] = SkieurMesh.skis_aux_pieds(mat)
 	m["g:skis"] = SkieurMesh.skis(mat)
 	return m
@@ -1246,6 +1247,30 @@ const KX_GOUTTE: float = 0.85
 const PAS_GOUTTE_2: float = 0.38
 const PAS_GOUTTE_3: float = 0.42
 const SKIS_GOUTTE: Vector3 = Vector3(0.0, 0.06, -0.20)
+
+
+## Passager des sièges à repose-pieds en T dessinés (Doppelmayr E98, Poma OCR 6 : _garde_corps_bmf ; T 4,5 à 8,8 cm
+## sous les semelles, 0,42 à 0,55 m devant le bassin) : même solution que la goutte (décision du 17/12/2026). Le T
+## se relève vers l'avant et le haut ; posés dessus (skis inclinés de 14°), les skis étaient forcément traversés
+## (banc_mecanismes, 5 à 10° de relevage). Pieds ramenés de 0,21 m et descendus de 8 cm (genoux 8 cm plus bas) :
+## pointes des chaussures derrière le T ; skis inclinés de 29°, la semelle 4 cm sous le T là où il passe.
+const SKIS_T: Vector3 = Vector3(0.0, -0.02, -0.17)
+const INCL_SKIS_T: float = 0.50
+
+
+static func squelette_t() -> Dictionary:
+	var s: Dictionary = SkieurMesh.squelette("assis")
+	for sx in [-1.0, 1.0]:
+		var c: String = "d" if sx > 0.0 else "g"
+		s["genou_" + c] = Vector3(sx * 0.105, 0.46, -0.38)
+		s["cheville_" + c] = Vector3(sx * 0.11, 0.03, -0.22)
+	return s
+
+
+## Repose-pieds en T dessiné (pas de garde-corps de modèle) : pose squelette_t.
+func pieds_sous_t() -> bool:
+	return not cabine and famille in ["siege_doppelmayr_e98", "siege_poma_ocr6"] and _gc_modele().is_empty() \
+			and not est_goutte()
 
 
 static func squelette_goutte() -> Dictionary:
@@ -1340,6 +1365,7 @@ func _creer_passagers(graine: int) -> void:
 		_pax_pre[cle] = [0]
 	var siege: bool = not cabine
 	var goutte: bool = siege and est_goutte()
+	var sous_t: bool = siege and pieds_sous_t()
 	for pl in places_d:
 		var t0: Transform3D = pl[0]
 		t0.origin -= pivot if _susp != null else Vector3.ZERO
@@ -1359,14 +1385,17 @@ func _creer_passagers(graine: int) -> void:
 		if not assis:
 			# (peu tourné : les skis tenus à la main, 0,34 m sur le côté, ne doivent pas sortir des parois)
 			base = base * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)), Vector3.ZERO)
-		var cle_p: String = "p:%s:%s" % [("assis_g" if goutte else "assis") if assis else "skis", ("casque" if rng.randf() < 0.72 or code > 1.5 else "bonnet") + ("_f" if rng.randf() < 0.45 else "")]
+		var cle_p: String = "p:%s:%s" % [("assis_g" if goutte else ("assis_t" if sous_t else "assis")) if assis else "skis", ("casque" if rng.randf() < 0.72 or code > 1.5 else "bonnet") + ("_f" if rng.randf() < 0.45 else "")]
 		(xf[cle_p] as Array).append(base)
 		(cu[cle_p] as Array).append(Color(rng.randf(), rng.randf(), rng.randf(), code))
 		var g_mat: Color = Color(rng.randf(), rng.randf(), rng.randf(), 1.0)
 		if siege:
 			# skis aux pieds, sous le siège (chevilles du skieur assis : 0,11 m de haut, 0,43 m devant)
 			# (goutte : pieds en retrait, skis sous le repose-pieds baissé : SKIS_GOUTTE)
-			(xf["g:skis_pieds"] as Array).append(base * Transform3D(Basis(Vector3.RIGHT, -0.25), SKIS_GOUTTE if goutte else Vector3(0.0, 0.06, -0.38)))
+			if sous_t:
+				(xf["g:skis_pieds"] as Array).append(base * Transform3D(Basis(Vector3.RIGHT, -INCL_SKIS_T), SKIS_T))
+			else:
+				(xf["g:skis_pieds"] as Array).append(base * Transform3D(Basis(Vector3.RIGHT, -0.25), SKIS_GOUTTE if goutte else Vector3(0.0, 0.06, -0.38)))
 			(cu["g:skis_pieds"] as Array).append(g_mat)
 		elif not assis and rng.randf() < 0.75:
 			(xf["g:skis"] as Array).append(base * Transform3D(Basis.IDENTITY, SkieurMesh.ANCRE_SKIS))
@@ -2164,7 +2193,7 @@ func _gc_modele() -> String:
 ## Goutte : axe HAUT, sur l'arceau de la suspente au-dessus des épaules (décision du 17/12/2026, comme les sièges à
 ## garde-corps relevable : pivot sur le cadre) : 0,10 m au-dessus du haut de l'arceau de l'assise, dans son plan (z = 0),
 ## soit 1,035 m au-dessus de l'assise ; barre à 0,92 m de l'axe, au-dessus des casques sur tout le relevage. Pièce du
-## modèle réduite à la barre, aux tiges et au repose-pieds (Cimes-modeles m24_gc_goutte_barre.py ; repère : l'ancien
+## modèle réduite à la barre, aux tiges et au repose-pieds (Cimes-modeles m29_gc_goutte_barre.py ; repère : l'ancien
 ## œil bas, GC_OEIL_GOUTTE) ; bras dessinés de l'axe aux bouts de la barre, dans le plan x = ±GC_X_BRAS_GOUTTE (entre
 ## les passagers et l'arceau), broche jusqu'à l'arceau. Écart mesuré aux passagers : 4 cm au plus près (0 à 120°).
 const GC_AXE_GOUTTE: Vector3 = Vector3(0.0, 0.10, 0.0)
