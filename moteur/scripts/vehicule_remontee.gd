@@ -3427,7 +3427,10 @@ func _cabine_tph() -> void:
 			if absf(sin((a0c + a1c) * 0.5)) < 0.36:
 				continue
 			RemonteeKit.barre(cab, Vector3(rc * cos(a0c), ypr + 1.0, rc * sin(a0c)), Vector3(rc * cos(a1c), ypr + 1.0, rc * sin(a1c)), 0.022, "acier", 6)
-	else:
+	elif not glb_midi:
+		# (caisse du modèle de l'Aiguille du Midi : intérieur de LivreeMidi.interieur ; celui-ci, à la largeur de la caisse
+		# dessinée — main courante à 1,38 m, plinthes et retours à 1,44, plancher de 2,85 m, échelle à 1,34 —, sortait
+		# des flancs de la caisse de 2,62 m)
 		RemonteeKit.boite_en(cab, Vector3(0.8, 0.06, 0.8), Vector3(-0.5, 0.03, -1.6), "galva_pylone")
 		# la même trappe vue de dedans : cadre jaune, panneau, poignée, et l'échelle qui y mène (demande du 03/12/2026)
 		RemonteeKit.boite_en(cab, Vector3(0.74, 0.02, 0.74), Vector3(-0.5, -0.30, -1.6), "galva_pylone")
