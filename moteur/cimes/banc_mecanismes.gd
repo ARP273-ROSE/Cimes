@@ -1,6 +1,6 @@
 ## Banc des mécanismes (chantier « mécanismes réels », étape 0, 16/12/2026), sans écran : pour chaque famille de
 ## véhicule, dessinée et d'après modèle 3D (s'il est là), balaie chaque commande t = 0 → 1 → 0 (pince, portes,
-## garde-corps, bulle) en 60 pas et vérifie :
+## garde-corps, bulle) en N_PAS pas (90) et vérifie :
 ##   continuité : aucune pièce ne saute de plus de 2 cm d'un pas à l'autre (centre de sa boîte) ;
 ##   retour exact : revenue à t = 0, chaque pièce reprend sa place d'origine (< 0,1 mm) ;
 ##   triangles du véhicule (relevés).
@@ -10,15 +10,19 @@
 ## écart le plus court des sommets du garde-corps à ceux des passagers (> 1 cm) et du siège (> 5 mm, hors 0,12 m
 ## autour de l'axe et hors position baissée, où il repose sur le siège). Famille « F:MODELE » : siège du modèle MODELE
 ## (siege_fixe_3:siege_goutte_3), ou caisse du modèle MODELE (cabine_ancienne:telecabine_oeuf).
+## Famille « F|TEINTE » : véhicule de teinte TEINTE (cabine_tph|…/trapeze : cabine de l'Aiguille du Midi, du modèle s'il est là).
 ## Portes coulissantes d'une caisse du modèle : une fois déboîtés, vantaux à plus de 5 mm de la caisse (sommets).
 ##   godot --headless --path moteur -s cimes/banc_mecanismes.gd [-- --familles=a,b] [--sans-modeles]
 ## Code de sortie 1 au premier écart.
 extends SceneTree
 
 const FAMILLES: Array = ["cabine_omega4", "cabine_diamond", "cabine_sigma_diamond", "cabine_ancienne", "siege_leitner_4",
-	"siege_doppelmayr_e98", "siege_poma_ocr6", "siege_fixe_3:siege_goutte_3", "siege_fixe_2:siege_goutte_2", "cabine_ancienne:telecabine_oeuf"]
+	"siege_doppelmayr_e98", "siege_poma_ocr6", "siege_fixe_3:siege_goutte_3", "siege_fixe_2:siege_goutte_2", "cabine_ancienne:telecabine_oeuf",
+	"cabine_tph|#1b1c20#c8181c#1b1c20/trapeze"]
 const COMMANDES: Array = ["pince", "portes", "gc", "bulle"]
-const N_PAS: int = 60
+## (90 pas : 60 avant le 18/12/2026 ; les vantaux de 0,90 m de course du Midi coulissent de 2,8 cm au pas le plus
+## rapide de la loi CommandesGare.coulisse en 60 pas, 1,9 cm en 90 — saut de pas, pas d'à-coup)
+const N_PAS: int = 90
 const SAUT_MAX: float = 0.02
 
 var _ok: bool = true
@@ -58,7 +62,9 @@ func _tick() -> void:
 		var q: Array = _file.pop_front()
 		Modeles3D.sans_modeles = bool(q[1])
 		_veh = VehiculeRemontee.new()
-		_veh.famille = String(q[0]).get_slice(":", 0)
+		_veh.famille = String(q[0]).get_slice(":", 0).get_slice("|", 0)
+		if "|" in String(q[0]):
+			_veh.teinte = String(q[0]).get_slice("|", 1)
 		var mod: String = String(q[0]).get_slice(":", 1) if ":" in String(q[0]) else ""
 		if _veh.famille.begins_with("cabine"):
 			_veh.modele_cabine = mod
@@ -137,7 +143,7 @@ func _mesurer(v: VehiculeRemontee) -> void:
 			"saut max %.4f m, retour %.6f m, course %.3f m" % [saut, retour, course])
 	if not v.cabine and v._gc != null:
 		_traversee_gc(v, nom)
-	if v.cabine and not v.modele_cabine.is_empty():
+	if v.cabine and (not v.modele_cabine.is_empty() or VehiculeRemontee.caisse_midi_modele(v.teinte)):
 		_traversee_portes(v, nom)
 
 

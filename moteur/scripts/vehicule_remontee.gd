@@ -3688,14 +3688,37 @@ func _cabine_tph() -> void:
 		_caisse_tph = cab
 	var H: float = _h_cab(famille)
 	var glb_midi: bool = trapeze and Modeles3D.existe("cabine_midi")
+	var vantaux_midi: Dictionary = {}      # sz -> nœud des inscriptions du vantail du modèle (LivreeMidi)
 	if glb_midi:
 		# cabine de l'Aiguille du Midi d'après un modèle 3D fourni, s'il est là (res://modeles_prives/, hors dépôt) :
 		# caisse de 5,60 × 2,62 × 2,70 m (largeur à l'échelle 0,40 du modèle, DEMI_LARGEUR_MIDI), couleurs de la livrée par bandes (toit, vitrage,
-		# liseré bas, caisse) ; portes fixes (dessinées dans la caisse)
+		# liseré bas, caisse) ; porte sur la face x− : deux vantaux du modèle (vantail_m, vantail_p, rangés ouverts de
+		# part et d'autre de la baie) qui glissent le long de la caisse — fermés bord contre bord au milieu de la baie,
+		# ouverts à leur place du modèle, 4 cm plus loin de la caisse (rail de la baie : 2,3 cm devant le dos du vantail)
 		var mg: MeshInstance3D = MeshInstance3D.new()
 		mg.name = "Coque"
-		mg.mesh = _maillages_glb("cabine_midi", famille, teinte).get("caisse")
+		var mmid: Dictionary = _maillages_glb("cabine_midi", famille, teinte)
+		mg.mesh = mmid.get("caisse")
 		cab.add_child(mg)
+		for sz in [-1.0, 1.0]:
+			var mv: Mesh = mmid.get("vantail_m" if sz < 0 else "vantail_p")
+			if mv == null:
+				continue
+			var v: Node3D = Node3D.new()
+			v.name = "Vantail%s" % ("Avant" if sz < 0 else "Arriere")
+			cab.add_child(v)
+			var mp: MeshInstance3D = MeshInstance3D.new()
+			mp.mesh = mv
+			v.add_child(mp)
+			var dz: float = _jour_vantail(mv, sz)
+			v.position = Vector3(0, 0, -sz * dz)
+			_portes.append([v, v.position, Vector3(-PORTE_MIDI_DEBOITE, 0, sz * dz)])
+			# inscriptions de la livrée posées sur ce vantail (LivreeMidi) : repère de la caisse, vantail fermé
+			var lv: Node3D = Node3D.new()
+			lv.name = "LivreeVantail"
+			lv.position = Vector3(0, 0, sz * dz)
+			v.add_child(lv)
+			vantaux_midi[sz] = lv
 	var mailles: Dictionary = {} if glb_midi else _maillage_cabine(famille, PANS_FORNET if fornet else teinte)
 	for cle in ([] if glb_midi else ["coque", "vitres"]):
 		var mc: MeshInstance3D = MeshInstance3D.new()
@@ -3844,7 +3867,7 @@ func _cabine_tph() -> void:
 		if miroir:
 			l.scale = Vector3(-1, 1, 1)
 	if trapeze and midi_altitudes.size() == 2:
-		LivreeMidi.poser(cab, vantaux, midi_altitudes, miroir, demi_largeur_tph(teinte) / DEMI_LARGEUR_TPH)
+		LivreeMidi.poser(cab, vantaux, midi_altitudes, miroir, demi_largeur_tph(teinte) / DEMI_LARGEUR_TPH, vantaux_midi)
 	if glb_midi:
 		LivreeMidi.interieur(cab, demi_largeur_tph(teinte))
 
@@ -4077,6 +4100,9 @@ static func caisse_midi_modele(teinte_: String) -> bool:
 ## photo, largeur / hauteur jusqu'au bandeau rouge 1,04-1,08, soit 2,3-2,75 m, ESTIMÉ) ; caisse dessinée : 1,52 m.
 const DEMI_LARGEUR_TPH: float = 1.52
 const DEMI_LARGEUR_MIDI: float = 1.31
+## Vantaux du modèle de l'Aiguille du Midi : déboîtés de 4 cm vers l'extérieur avant de glisser (rail de la baie :
+## 2,3 cm devant le dos du vantail fermé dans le complet, 3,2 cm dans le léger).
+const PORTE_MIDI_DEBOITE: float = 0.04
 
 
 static func demi_largeur_tph(teinte_: String) -> float:
