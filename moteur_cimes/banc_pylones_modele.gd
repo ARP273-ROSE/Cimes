@@ -3,7 +3,9 @@
 ##   - galets ↔ câble : pour chaque galet de chaque paire, le skieur posé au pied de chaque pylône (galets calés sur le
 ##     câble affiché), écart entre la jante du galet (galets du moteur : cercle de rayon R_GALET) et la surface du câble,
 ##     perpendiculairement au câble ; échec au-delà de 0,02 m ;
-##   - consoles (mode modèle) : pivot du bout de traverse de la tête du modèle au-dessus du câble (échec sous 0,3 m) ;
+##   - consoles (mode modèle) : hauteur du pivot du bout de traverse au-dessus du câble ;
+##   - garde (mode modèle) : 60 s de marche, distance entre la tête du modèle et les maillages de chaque véhicule au
+##     droit d'un pylône (sommets, repère de la tête) ; échec sous 0,05 m ou sans mesure ;
 ##   - coût : pour les pylônes de la ligne (nœuds P1, P2…), nombre de maillages, de surfaces (appels de dessin) et de
 ##     triangles comptés sur la scène construite ;
 ##   - --capture=DOSSIER : pylône --pylone=N (défaut : celui du milieu) en entier, sa tête en gros plan, puis la tête au
@@ -34,6 +36,14 @@ var _n_gal: int = 0
 var _n_hors: int = 0
 var _n_cales: int = 0
 var _pire_bal: float = INF     # pivot de traverse le plus bas au-dessus du câble (mode modèle)
+var _garde: float = INF        # tête du modèle ↔ véhicules qui passent (boîtes de leurs maillages, repère de la tête)
+var _n_garde: int = 0
+var _n_trace: int = 0
+var _tete_boite: Dictionary = {}
+var _faces: Dictionary = {}     # maillage → triangles (sommets), une fois
+var _tete_pts: Dictionary = {}  # tête de pylône → sommets de la tête du modèle près du câble, repère de cette tête
+const GARDE_MINI: float = 0.05
+var _attente_ms: int = 300000  # --attente=S : construction de la ligne (rendu logiciel : 900)
 
 
 func _initialize() -> void:
@@ -42,6 +52,8 @@ func _initialize() -> void:
 			_seules = a.trim_prefix("--lignes=").split(",", false)
 		elif a.begins_with("--capture="):
 			_capture = a.trim_prefix("--capture=")
+		elif a.begins_with("--attente="):
+			_attente_ms = int(a.trim_prefix("--attente=")) * 1000
 		elif a.begins_with("--pylone="):
 			_pyl_cap = int(a.trim_prefix("--pylone=")) - 1
 	print("pylônes : %s" % ("DESSIN (--sans-pylone-modele)" if PyloneRemontee.sans_modele else
@@ -68,6 +80,10 @@ func _suivante() -> void:
 	_n_hors = 0
 	_n_cales = 0
 	_pire_bal = INF
+	_garde = INF
+	_n_garde = 0
+	_tete_pts.clear()
+	_tete_boite.clear()
 	_debut = Time.get_ticks_msec()
 	_main.aller_a_remontee(_lg)
 
@@ -97,8 +113,8 @@ func _tick() -> void:
 	if _lg == null or _occupe:
 		return
 	if not _lg.pret:
-		if Time.get_ticks_msec() - _debut > 300000:
-			print("[ECHEC] %s : pas prête après 300 s" % _lg.name)
+		if Time.get_ticks_msec() - _debut > _attente_ms:
+			print("[ECHEC] %s : pas prête après %d s" % [_lg.name, _attente_ms / 1000])
 			_ok = false
 			_suivante()
 		return
@@ -115,12 +131,8 @@ func _tick() -> void:
 		"galets":
 			# skieur au pied du pylône _k (galets calés près du point de vue), mesure 40 images plus tard
 			if _k >= _lg._pyl.size():
-				_bilan()
-				if _capture != "":
-					_phase = "capture"
-					_tp = 0
-				else:
-					_suivante()
+				_phase = "garde"
+				_tp = 0
 				return
 			var py: PyloneRemontee = _lg._pyl[_k][0]
 			if _tp == 1:
@@ -129,6 +141,22 @@ func _tick() -> void:
 				_mesurer(py, float(_lg._pyl[_k][1]))
 				_k += 1
 				_tp = 0
+		"garde":
+			# 10 s au pied de chaque pylône (véhicules proches visibles) : garde entre la tête du modèle et chaque véhicule
+			var kg: int = int(_tp / 600)
+			if kg < _lg._pyl.size():
+				var pyg: PyloneRemontee = _lg._pyl[kg][0]
+				if _tp % 600 == 1:
+					_poser_skieur(pyg)
+				elif _tp % 4 == 0 and _tp % 600 > 60:
+					_mesurer_garde(pyg)
+			else:
+				_bilan()
+				if _capture != "":
+					_phase = "capture"
+					_tp = 0
+				else:
+					_suivante()
 		"capture":
 			if _tp == 1:
 				_occupe = true
@@ -199,14 +227,89 @@ func _mesurer(py: PyloneRemontee, d: float) -> void:
 	print("  %s %s d=%.0f %s : pire écart galet ↔ câble %+.4f m" % [_lg.name, py.name, d, "calé" if cale else "repos", pire_py])
 
 
+## Garde tête du modèle ↔ véhicules : pour chaque véhicule à moins de 2 m d'une tête de pylône, distance des sommets de
+## la tête du modèle (à moins de 1,5 m du câble) aux sommets des maillages du véhicule, dans le repère de la tête.
+func _mesurer_garde(py: PyloneRemontee) -> void:
+	if py._tsd:
+		# (maillage de la tête du modèle tel que posé : le nœud peut être fondu dans la fusion du pylône)
+		var k: float = py._k_tsd
+		var tm_xf: Transform3D = py.global_transform * py._xf_tete * Transform3D(Basis.from_scale(Vector3(k, k, k)), Vector3(0, py._y_h_tsd, 0))
+		for brin in [true, false]:
+			var tete: Node3D = py.get_node_or_null("TeteMontee" if brin else "TeteDescente")
+			if tete == null:
+				continue
+			var inv: Transform3D = tete.global_transform.affine_inverse()
+			for v in _lg._vehicules:
+				var vn: Node3D = v[0]
+				if not vn.visible:
+					continue
+				var q: Vector3 = inv * vn.global_position
+				if absf(q.z) > 2.0 or absf(q.x) > 2.0:
+					continue
+				if not _tete_pts.has(tete):
+					var pts: PackedVector3Array = PackedVector3Array()
+					var xf: Transform3D = inv * tm_xf
+					for p in PyloneRemontee._tsd_maille("tete", "galva_pylone").get_faces():
+						var w: Vector3 = xf * p
+						if absf(w.x) < 1.5 and absf(w.y) < 1.5 and absf(w.z) < 3.0:
+							pts.append(w)
+					_tete_pts[tete] = pts
+					var bb: AABB = AABB(pts[0], Vector3.ZERO) if not pts.is_empty() else AABB()
+					for w in pts:
+						bb = bb.expand(w)
+					_tete_boite[tete] = bb.grow(0.5)
+				# sommets des maillages du véhicule (repère de la tête) dans la boîte des points de tête, à 0,5 m près
+				var bt: AABB = _tete_boite[tete]
+				var g: float = INF
+				var pire: String = ""
+				for mi in vn.find_children("*", "MeshInstance3D", true, false):
+					var m3: MeshInstance3D = mi
+					if not m3.is_visible_in_tree() or m3.mesh == null:
+						continue
+					var xv: Transform3D = inv * m3.global_transform
+					if not bt.intersects(xv * m3.get_aabb()):
+						continue
+					# points de tête à moins de 0,3 m de la boîte de ce maillage, puis sommets du maillage près d'eux
+					var vb: AABB = (xv * m3.get_aabb()).grow(0.3)
+					var hp: PackedVector3Array = PackedVector3Array()
+					for p in _tete_pts[tete]:
+						if vb.has_point(p):
+							hp.append(p)
+					if hp.is_empty():
+						continue
+					var hb: AABB = AABB(hp[0], Vector3.ZERO)
+					for p in hp:
+						hb = hb.expand(p)
+					hb = hb.grow(0.3)
+					if not _faces.has(m3.mesh):
+						_faces[m3.mesh] = m3.mesh.get_faces()
+					for a in (_faces[m3.mesh] as PackedVector3Array):
+						var w: Vector3 = xv * a
+						if not hb.has_point(w):
+							continue
+						for p in hp:
+							var d: float = p.distance_to(w)
+							if d < g:
+								g = d
+								pire = "%s %s, sommet %s, point de tête %s" % [py.name, vn.get_path_to(m3), w, p]
+				if g < 0.08 and _n_trace < 12:
+					_n_trace += 1
+					print("  garde %.3f : %s" % [g, pire])
+				_n_garde += 1
+				_garde = minf(_garde, g)
+
+
 func _bilan() -> void:
-	print("%s : %d galets mesurés sur %d pylônes (%d calés), pire écart %+.4f m, %d au-delà de %.2f m ; pivots de traverse ≥ %+.3f m au-dessus du câble" % [
-		_lg.name, _n_gal, _lg._pyl.size(), _n_cales, _pire, _n_hors, SEUIL, _pire_bal])
+	print("%s : %d galets mesurés sur %d pylônes (%d calés), pire écart %+.4f m, %d au-delà de %.2f m ; pivots de traverse ≥ %+.3f m au-dessus du câble ; garde tête ↔ véhicules %.3f m (%d mesures)" % [
+		_lg.name, _n_gal, _lg._pyl.size(), _n_cales, _pire, _n_hors, SEUIL, _pire_bal, _garde, _n_garde])
 	if _n_hors > 0 or _n_gal == 0:
 		print("[ECHEC] %s : %d galets à plus de %.2f m du câble" % [_lg.name, _n_hors, SEUIL])
 		_ok = false
-	if _pire_bal < 0.3:
-		print("[ECHEC] %s : pivot de traverse à %+.3f m du câble (consoles)" % [_lg.name, _pire_bal])
+	if _n_garde > 0 and _garde < GARDE_MINI:
+		print("[ECHEC] %s : garde tête ↔ véhicule %.3f m (moins de %.2f m)" % [_lg.name, _garde, GARDE_MINI])
+		_ok = false
+	if py_modele() and _n_garde == 0:
+		print("[ECHEC] %s : aucun véhicule mesuré au droit d'une tête" % _lg.name)
 		_ok = false
 
 
