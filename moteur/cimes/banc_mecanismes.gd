@@ -71,6 +71,8 @@ func _tick() -> void:
 			_veh.places = int(_veh.famille.trim_prefix("siege_fixe_"))
 		if _veh.famille == "siege_doppelmayr_e98" or _veh.famille == "siege_poma_ocr6":
 			_veh.places = 6
+		elif not _veh.cabine and VehiculeRemontee.DESCRIPTIONS.has(_veh.famille) and not _veh.famille.begins_with("siege_fixe_"):
+			_veh.places = int((VehiculeRemontee.DESCRIPTIONS[_veh.famille] as Array)[1])     # (e98_8, bartholet_6…)
 		if mod == "telecabine_oeuf":
 			_veh.places = 4                       # (l'œuf : 4 places au plus, LigneRemontee)
 		_veh.set_meta("banc", "%s %s" % [q[0], "dessinée" if q[1] else "modèle"])

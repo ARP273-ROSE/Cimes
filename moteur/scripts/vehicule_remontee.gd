@@ -2272,8 +2272,9 @@ func _gc_modele() -> String:
 	var nom: String = ""
 	if est_goutte():
 		nom = "garde_corps_" + modele_siege.trim_prefix("siege_")
-	elif (famille == "siege_leitner_4" or modele_siege == "siege_4") and Modeles3D.existe("siege_4"):
-		nom = "garde_corps_siege_4"
+	elif (famille == "siege_leitner_4" or modele_siege == "siege_4" or famille.begins_with("siege_doppelmayr_e98")
+			or famille == "siege_bartholet_6") and Modeles3D.existe("siege_4"):
+		nom = "garde_corps_siege_4"          # (débrayables : à l'échelle de la banquette, _garde_corps_glb)
 	return nom if not nom.is_empty() and Modeles3D.existe(nom) else ""
 
 
@@ -2316,13 +2317,19 @@ func _garde_corps_glb(siege: Node3D, nom: String, xe: float) -> void:
 			RemonteeKit.cylindre(siege, 0.025, 0.025, 0.10, Transform3D(Basis(Vector3.FORWARD, PI * 0.5),
 				GC_AXE_GOUTTE + Vector3(sx * (xa + 0.04), 0, 0)), "peinture_gris", 10)
 		return
-	mi.position = GC4_BARRE - GC4_BARRE_MODELE
-	var xb: float = xe + 0.10
+	# pièce à l'échelle de la banquette (retour d'essai 0.2.20 : barre de 1,64 m sur toutes les banquettes) : siège du
+	# modèle, bras hors du cadre en C (xe + 0,10) et barre jusqu'à 0,14 m du bord ; siège dessiné (6 et 8 places, bulle),
+	# bras dans le plan du garde-corps dessiné (xe, en dedans des cadres latéraux) et barre jusqu'à eux
+	var sur_modele: bool = siege.get_node_or_null("Ossature") != null
+	var xb: float = xe + 0.10 if sur_modele else xe
+	var demi: float = xe - 0.08 if sur_modele else xe
+	mi.scale = Vector3(demi / GC4_DEMI_BARRE, 1.0, 1.0)
+	mi.position = GC4_BARRE - GC4_BARRE_MODELE * mi.scale
 	for sx in [-1.0, 1.0]:
 		# axe : broche du tube du cadre au bras
 		RemonteeKit.cylindre(siege, 0.03, 0.03, 0.14, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), _gc.position + Vector3(sx * (xe + 0.05), 0, 0)), "acier_noir", 10)
 		RemonteeKit.tube(_gc, PackedVector3Array([Vector3(sx * xb, 0, 0), Vector3(sx * xb, GC4_BARRE.y, GC4_BARRE.z + 0.11),
-			Vector3(sx * GC4_DEMI_BARRE, GC4_BARRE.y, GC4_BARRE.z)]), 0.022, "acier_noir", 8)
+			Vector3(sx * demi, GC4_BARRE.y, GC4_BARRE.z)]), 0.022, "acier_noir", 8)
 
 
 ## 0 : relevé (au-dessus des têtes) ; 1 : baissé.
