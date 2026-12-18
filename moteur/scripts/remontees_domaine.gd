@@ -839,6 +839,12 @@ func _poser(D: Dictionary) -> void:
 	var qa: Variant = (DonneesStation.table("REGLAGES") as Dictionary).get(String(D["cle"]), {}).get("quai_amont")
 	if qa is float:
 		prof[prof.size() - 1] = Vector2(prof[prof.size() - 1].x, float(qa) - h0)
+	# quai aval relevé au-dessus du sol (réglage « rehausse_quai_aval », m) : gare aval en porte-à-faux dans un bâtiment
+	# dont le quai est à l'étage (Chamonix, téléphérique de l'Aiguille du Midi : cabine à quai au-dessus de la rue, rampe
+	# d'accès ; photo de référence) — le sol passe sous les baies, pas sous le plancher des cabines
+	var rqa: Variant = (DonneesStation.table("REGLAGES") as Dictionary).get(String(D["cle"]), {}).get("rehausse_quai_aval")
+	if rqa is float:
+		prof[0] = Vector2(prof[0].x, prof[0].y + float(rqa))
 	if not quai_tph.is_empty():
 		# quais à leur niveau réel : l'étage du bâtiment à l'aval, le
 		# caillebotis au-dessus du sommet à l'amont
