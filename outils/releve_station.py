@@ -506,7 +506,10 @@ def main() -> int:
             famille, prefixe, vitesse, largeur, cable = "trois_s", "3s", 7.5, 10.0, 56.0
             if not dit_3s:
                 estime.append("tricâble (déduit des places)")
-        if genre == "chair_lift" and (tags.get("aerialway:detachable") == "yes" or tags.get("aerialway:bubble") == "yes" or places >= 6):
+        # (detachable=no de la carte prime sur les places et les bulles ; la fiche de la remontée prime sur tout :
+        # fiches_remontees.py poser)
+        if genre == "chair_lift" and tags.get("aerialway:detachable") != "no" and (
+                tags.get("aerialway:detachable") == "yes" or tags.get("aerialway:bubble") == "yes" or places >= 6):
             famille, prefixe, vitesse = "telesiege_debrayable", "tsd", 5.0
             if tags.get("aerialway:detachable") != "yes":
                 estime.append("débrayable (déduit des places ou des bulles)")

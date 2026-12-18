@@ -758,6 +758,13 @@ def lieux_voisins(lignes: dict, bilan: dict, rayon_m: float = 1500.0):
             bilan.setdefault("lieux_voisins", []).append([cle, lieu, round(dist)])
 
 
+def places_releve(cle: str, ligne: dict) -> int:
+    """Places de la remontée d'après la carte : celles de sa clé (« tsd6_brochaux » : 6), que les fiches posées
+    n'ont pas réécrites, sinon celles de la ligne."""
+    m = re.match(r"ts[df](\d+)_", cle)
+    return int(m.group(1)) if m else int(ligne.get("places") or 0)
+
+
 def appliquer(chemin: Path, ligne: dict, f: dict, partage: bool, bilan: dict):
     """Écrit les valeurs de la fiche `f` dans la remontée. `partage` : fiche d'une ligne à tronçons posée sur l'un
     d'eux — seulement ce qui vaut pour toute la ligne (ni pylônes ni sens)."""
@@ -775,6 +782,24 @@ def appliquer(chemin: Path, ligne: dict, f: dict, partage: bool, bilan: dict):
         if marque in estime:
             estime.remove(marque)
 
+    # genre fixe / débrayable : celui de la fiche (code TSD / TSF du titre) prime sur la carte, qui note souvent un
+    # débrayable « chair_lift » sans plus (retour d'essai du 18/12/2026 : gares de fixe sur Tête de Balme, Autannes à
+    # Vallorcine / Le Tour). Seulement à places égales : une fiche d'un appareil remplacé du même nom (TSF3 des
+    # Brochaux pour le débrayable 6 places d'aujourd'hui) ne change pas le genre. La clé reste (compléments, parties) ;
+    # vitesse hors des bornes du genre → estimée.
+    fam_f = {"TSD": "telesiege_debrayable", "TSF": "telesiege_fixe"}.get(str(f.get("code", ""))[:3])
+    if fam_f and ligne.get("famille") in ("telesiege_fixe", "telesiege_debrayable") and ligne["famille"] != fam_f \
+            and int(f.get("places") or 0) == places_releve(chemin.stem, ligne):
+        bilan.setdefault("genres_fiche", []).append([chemin.stem, ligne["famille"], fam_f])
+        ligne["famille"] = fam_f
+        ligne["type"] = "télésiège %s %d places" % ("débrayable" if fam_f.endswith("debrayable") else "fixe",
+                                                      int(f.get("places") or ligne.get("places") or 4))
+        estime = [e for e in estime if not e.startswith(("débrayable (déduit", "fixe (déduit"))]
+        v = float(ligne.get("vitesse", 0.0))
+        if "vitesse" not in f and not (3.3 <= v <= 6.0 if fam_f.endswith("debrayable") else 1.5 <= v <= 2.8):
+            ligne["vitesse"] = 5.0 if fam_f.endswith("debrayable") else 2.3
+            if "vitesse" not in estime:
+                estime.append("vitesse")
     if "vitesse" in f:
         sur("vitesse", f["vitesse"], "vitesse")
     if "debit" in f:
