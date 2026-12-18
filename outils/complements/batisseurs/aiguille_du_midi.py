@@ -362,10 +362,7 @@ def main() -> None:
     d.setdefault("lignes", {}).setdefault("tph65_tph_aiguille_du_midi", {}).update({"altitude_amont": NIVEAU_QUAI, "sur": 120.0})
     # (le moteur pose la gare sur le relief AFFICHÉ au bout de la ligne : 40 m sous la gare avec le relief à 25 m ; le
     #  quai est imposé à son altitude, gare en porte-à-faux)
-    # (gare aval du Plan de l'Aiguille aussi en porte-à-faux : sans sabot ni portique — gare bâtie —, le porteur filait à
-    #  plat au-dessus du quai puis cassait au nez, « arrondi fantôme » en sortie, et la dalle pleine passait sous les
-    #  cabines à quai, « posées par terre » ; retour d'essai de la 0.2.20)
-    d.setdefault("cables", {}).setdefault("tph65_tph_aiguille_du_midi", {}).update({"quai_amont": NIVEAU_QUAI, "arrivee_pente": "les_deux"})
+    d.setdefault("cables", {}).setdefault("tph65_tph_aiguille_du_midi", {}).update({"quai_amont": NIVEAU_QUAI, "arrivee_pente": "amont"})
     # (Panoramic : le relief à 25 m met son quai à 3 761,7 m, 12,7 m sous celui du profil relevé où la gare est bâtie)
     d["cables"].setdefault("tph12_panoramic_mont_blanc", {})["quai_amont"] = round(y_pano, 2)
     COMPLEMENT.write_text(json.dumps(d, ensure_ascii=False, indent=None, separators=(",", ":")) + "\n", encoding="utf-8")
