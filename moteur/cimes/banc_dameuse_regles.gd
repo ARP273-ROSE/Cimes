@@ -2,7 +2,8 @@
 ## travail (descendante) ; le joueur à pied se poste 12 m devant elle : elle ralentit et s'arrête sans l'atteindre ;
 ## à côté de la cabine on monte (E). Au poste : marche avant en descente (vitesse vraie ≤ Dameuses.V_AV), marche
 ## arrière (≤ V_AR) ; un mur du décor devant : arrêt net et pique de collision (DAMEUSE_HEURT_OBJET).
-##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_dameuse_regles.gd
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_dameuse_regles.gd [-- --etape=mur]
+##   --etape=mur : version courte, sitôt à bord, seulement le mur et la pique de collision.
 extends SceneTree
 
 var _main: Node = null
@@ -17,9 +18,11 @@ var _v_av: float = 0.0
 var _v_ar: float = 0.0
 var _pente_max: float = 0.0
 var _mur: StaticBody3D = null
+var _mur_seul: bool = false
 
 
 func _initialize() -> void:
+	_mur_seul = "--etape=mur" in OS.get_cmdline_user_args()
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -117,6 +120,9 @@ func _tick() -> void:
 			_verif("E : à bord", _pil.a_bord and _main.skieur.embarque)
 			if not _pil.a_bord:
 				_fin()
+				return
+			if _mur_seul:
+				_aller(7)
 				return
 			_pil.commande_banc = Vector2(0.0, 1.0)
 			_aller(5)
