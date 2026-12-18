@@ -2696,6 +2696,15 @@ func _cotes_glb() -> Dictionary:
 ## Vantail du modèle du côté `sz` du câble (z de son milieu) : chaque vantail coulisse vers l'extérieur, sur la face
 ## de son côté. (Avant le 17/12/2026, « porte_m » / « porte_p » pris dans l'ordre : sur l'Omega V, dont le vantail
 ## « porte_m » est côté +z, les deux vantaux se croisaient au milieu de la baie et traversaient la caisse.)
+## Jour entre le bord intérieur d'un vantail du modèle (côté `sz`) et le milieu de la baie (z = 0), 0 s'ils se croisent.
+## Cabine 3S : 0,215 m (vantaux du modèle entrouverts) ; Diamond, Omega V : 0 à 2 mm près.
+static func _jour_vantail(m: Mesh, sz: float) -> float:
+	if m == null:
+		return 0.0
+	var bb: AABB = m.get_aabb()
+	return maxf(bb.position.z if sz > 0.0 else -bb.end.z, 0.0)
+
+
 static func _vantail_glb(mm: Dictionary, sz: float) -> Mesh:
 	for k in ["porte_m", "porte_p"]:
 		var m: Mesh = mm.get(k)
@@ -3232,9 +3241,13 @@ func _caisse_3s_glb(hs: float) -> void:
 		v.name = "Vantail%s" % ("Avant" if sz < 0 else "Arriere")
 		cab.add_child(v)
 		var mp: MeshInstance3D = MeshInstance3D.new()
-		mp.mesh = mm.get("porte_m" if sz < 0 else "porte_p")
+		mp.mesh = _vantail_glb(mm, sz)
 		v.add_child(mp)
-		_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * 0.64)])
+		# (vantaux du modèle posés entrouverts : 0,43 m de jour au milieu de la baie, portes « jamais fermées ») : fermé,
+		# chaque vantail ramené bord contre bord au milieu ; ouvert, à la même place qu'avant
+		var dz: float = _jour_vantail(mp.mesh, sz)
+		v.position = Vector3(0, 0, -sz * dz)
+		_portes.append([v, v.position, Vector3(0.06, 0, sz * (0.64 + dz))])
 	var no: String = "%d" % numero
 	for f in [[Vector3(-0.57, -1.08, 1.485), 0.0], [Vector3(0.57, -1.08, -1.485), PI], [Vector3(1.53, -1.08, -0.98), PI * 0.5],
 			[Vector3(-1.53, -1.08, -0.57), -PI * 0.5]]:
