@@ -2,7 +2,7 @@
 ## fait monter au poste de conduite ; de nouveau, on en descend et elle reste arrêtée là.
 ##   Conduite sur chenilles, braquage par différentiel : mode simplifié (Z/S avancer-reculer, Q/D braquer ; joystick
 ##   tactile) ou à deux leviers (B : Z/S = chenille gauche, flèches haut/bas = chenille droite). Vitesse vraie (le long
-##   de la pente, descente comprise) plafonnée : Dameuses.V_AV, V_TREUIL treuillée, V_AR en marche arrière.
+##   de la pente, descente comprise) plafonnée : V_JOUEUR_AV, Dameuses.V_TREUIL treuillée, V_JOUEUR_AR en arrière.
 ##   La nuit, la dameuse au travail la plus proche s'arrête pour le joueur à pied (Dameuses._retenir) ; on monte
 ##   quand elle est arrêtée. Piques (DAMEUSE_*, PiquesNuit) : heurts, montée refusée, pente, outils, phares.
 ##   Pentes (ESTIMÉ) : 33° sans treuil, 45° treuillée ; au-delà, les chenilles patinent. Le châssis suit le relief :
@@ -18,7 +18,11 @@
 class_name DameusePilote
 extends Node
 
-const ACC: float = 2.2                     # m/s² par chenille (transmission hydrostatique)
+const ACC: float = 2.5                     # m/s² par chenille : 0 → 40 km/h en 4,4 s (ESTIMÉ, choix de jeu)
+## Plafonds du joueur : CHOIX DE JEU (retour d'essai du 19/12/2026 : « 21 km/h c'est trop lent ») — 40 km/h en avant,
+## 15 en arrière ; treuillée, Dameuses.V_TREUIL (câble). Les dameuses de l'IA restent à la valeur réelle (Dameuses.V_AV).
+const V_JOUEUR_AV: float = 40.0 / 3.6
+const V_JOUEUR_AR: float = 15.0 / 3.6
 const VOIE: float = 2.56                   # entraxe des chenilles (2 × Dameuses.CH_X)
 const W_MAX: float = 0.75                  # rad/s
 const PENTE_LIBRE: float = 33.0            # ° ESTIMÉ, sans treuil
@@ -716,7 +720,9 @@ func _process(delta: float) -> void:
 				sk0.camera.make_current()
 		e = {}
 		return
-	var dt: float = minf(delta, 0.05)
+	var dt: float = minf(delta, 0.25)
+	var n_pas: int = ceili(dt / 0.05)          # sous-pas de 0,05 s au plus (à 10 images/s, elle roulait deux fois moins vite)
+	var dts: float = dt / float(n_pas)
 	_lame_h = move_toward(_lame_h, 1.0 if lame_levee else 0.0, dt / 1.5)
 	_fraise_h = move_toward(_fraise_h, 1.0 if fraise_levee else 0.0, dt / 1.8)
 	if not e.has("art"):
@@ -728,14 +734,18 @@ func _process(delta: float) -> void:
 		if not bool(main.get("mode_skieur")):
 			descendre()
 			return
-		_conduire(dt)
+		for k in range(n_pas):
+			_conduire(dts)
+			_av_g += vg * dts
+			_av_d += vd * dts
 	else:
-		vg = move_toward(vg, 0.0, ACC * 2.0 * dt)
-		vd = move_toward(vd, 0.0, ACC * 2.0 * dt)
-		if absf(vg) + absf(vd) > 0.01:
-			_avancer(dt)
-	_av_g += vg * dt
-	_av_d += vd * dt
+		for k in range(n_pas):
+			vg = move_toward(vg, 0.0, ACC * 2.0 * dts)
+			vd = move_toward(vd, 0.0, ACC * 2.0 * dts)
+			if absf(vg) + absf(vd) > 0.01:
+				_avancer(dts)
+			_av_g += vg * dts
+			_av_d += vd * dts
 	var tr: MeshInstance3D = e.get("train")
 	if tr != null:
 		for k in range(tr.mesh.get_surface_count()):
@@ -820,8 +830,8 @@ var commande_banc: Vector2 = Vector2.INF
 
 func _conduire(dt: float) -> void:
 	var lv: Vector2 = _commandes()
-	vg = move_toward(vg, lv.x * (Dameuses.V_AV if lv.x >= 0.0 else Dameuses.V_AR), ACC * dt)
-	vd = move_toward(vd, lv.y * (Dameuses.V_AV if lv.y >= 0.0 else Dameuses.V_AR), ACC * dt)
+	vg = move_toward(vg, lv.x * (V_JOUEUR_AV if lv.x >= 0.0 else V_JOUEUR_AR), ACC * dt)
+	vd = move_toward(vd, lv.y * (V_JOUEUR_AV if lv.y >= 0.0 else V_JOUEUR_AR), ACC * dt)
 	_avancer(dt)
 	_piques_conduite(dt)
 	var sk: SkieurJoueur = _skieur()
@@ -848,7 +858,7 @@ func _avancer(dt: float) -> void:
 	v *= f
 	# plafond de vitesse vraie (le long de la pente) : en descente, la transmission hydrostatique retient
 	var cosp: float = cos(deg_to_rad(minf(absf(pente_long), 80.0)))
-	var vcap: float = ((Dameuses.V_TREUIL if bool(e["treuil"]) else Dameuses.V_AV) if v >= 0.0 else Dameuses.V_AR) * cosp
+	var vcap: float = ((Dameuses.V_TREUIL if bool(e["treuil"]) else V_JOUEUR_AV) if v >= 0.0 else V_JOUEUR_AR) * cosp
 	if absf(v) > vcap:
 		var kf: float = vcap / absf(v)
 		v *= kf
@@ -890,7 +900,7 @@ func _avancer(dt: float) -> void:
 		_msg("Obstacle !", 1.0)
 		_pique(String({"arbre": "DAMEUSE_HEURT_ARBRE", "bati": "DAMEUSE_HEURT_BATI",
 			"dameuse": "DAMEUSE_HEURT_DAMEUSE"}.get(heurt_quoi, "DAMEUSE_HEURT_OBJET")))
-	(e["son"] as AudioStreamPlayer3D).pitch_scale = clampf(0.85 + 0.45 * absf(vitesse) / Dameuses.V_AV + (0.15 if patine else 0.0), 0.8, 1.4)
+	(e["son"] as AudioStreamPlayer3D).pitch_scale = clampf(0.85 + 0.45 * absf(vitesse) / V_JOUEUR_AV + (0.15 if patine else 0.0), 0.8, 1.4)
 
 
 ## Pose sur le relief : plan des 6 points de contact (moindres carrés), relevé du plus grand enfoncement.
@@ -1158,7 +1168,14 @@ func _heurte(pos: Vector3, yaw: float) -> bool:
 	q.shape = _forme
 	q.transform = Transform3D(b, pos + b.y * (H_CHOC + BOITE.y * 0.5))
 	q.collision_mask = CollisionsJeu.COUCHE_DECOR
-	if not racine.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+	# (le relief est aussi dans le corps du décor, CollisionsJeu._forme_relief : une rupture de pente n'est pas un mur
+	# — retour d'essai du 19/12/2026, « Obstacle ! » au passage du plat à la pente ; la pente, c'est _avancer)
+	for h in racine.get_world_3d().direct_space_state.intersect_shape(q, 32):
+		var co: Object = h.get("collider")
+		if co is CollisionObject3D:
+			var ow: Object = (co as CollisionObject3D).shape_owner_get_owner((co as CollisionObject3D).shape_find_owner(int(h.get("shape", 0))))
+			if ow is Node and (ow as Node).has_meta("relief"):
+				continue
 		heurt_quoi = "decor"
 		return true
 	return _heurte_arbre(pos, yaw) or _heurte_bati(pos, yaw) or _heurte_dameuse(pos, yaw)

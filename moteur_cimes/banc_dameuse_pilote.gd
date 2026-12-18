@@ -1,7 +1,7 @@
 ## Banc de la dameuse pilotée (DameusePilote, 16/12/2026) : la nuit, une dameuse posée sur une piste peu pentue près
 ## du skieur ; à pied à côté, AGIR (E) fait monter au poste ; elle avance de 100 m, braque, baisse la fraise (trace
 ## damée), lame, gyrophare, phares ; AGIR fait descendre et elle reste arrêtée. Vérifie la position, l'absence de chute,
-## la tenue au sol (aucun point de contact enfoncé, aucun flottement), la vitesse (≤ Dameuses.V_AV).
+## la tenue au sol (aucun point de contact enfoncé, aucun flottement), la vitesse (≤ DameusePilote.V_JOUEUR_AV).
 ## Avant, le jour : une dameuse garée, montée, conduite, laissée ; la nuit elles rentrent. Ensuite : un mur posé
 ## devant (couche du décor) l'arrête sans qu'elle le traverse ; deux leviers en sens contraires la font pivoter sur
 ## place ; un autre joueur simulé qui pilote une dameuse : elle est dessinée chez nous, on ne peut pas y monter.
@@ -243,7 +243,7 @@ func _tick() -> void:
 			_verif("avancé de 100 m", d >= 100.0, "%.1f m en %.1f s, pente %.0f°" % [d, (_f - _t) / 60.0, _pil.pente_long])
 			_verif("cap tenu en ligne droite", absf(wrapf(_pil._yaw - _yaw0, -PI, PI)) < deg_to_rad(1.0),
 				"%.2f°" % rad_to_deg(wrapf(_pil._yaw - _yaw0, -PI, PI)))
-			_verif("vitesse ≤ %.0f km/h" % (Dameuses.V_AV * 3.6), _v_max <= Dameuses.V_AV + 0.01 and _v_max * 3.6 > 18.0, "%.1f km/h" % (_v_max * 3.6))
+			_verif("vitesse ≤ %.0f km/h" % (DameusePilote.V_JOUEUR_AV * 3.6), _v_max <= DameusePilote.V_JOUEUR_AV + 0.01 and _v_max * 3.6 > 18.0, "%.1f km/h" % (_v_max * 3.6))
 			_pil.commande_banc = Vector2(1.0, 0.5)       # braquer à droite en avançant
 			_yaw0 = _pil._yaw
 			_aller(7)
@@ -271,8 +271,10 @@ func _tick() -> void:
 					"lame %.3f m, fraise %.3f m" % [_pil.ecart_lame, _pil.ecart_fraise])
 				var ag: float = float(art["vis"][0]) - float(_av0[0])
 				var ad: float = float(art["vis"][1]) - float(_av0[1])
-				_verif("articulée : crampons à l'avance vraie des chenilles", absf(ag - _pil._av_g) < 0.01
-					and absf(ad - _pil._av_d) < 0.01, "gauche %.2f / %.2f m, droite %.2f / %.2f m" % [ag, _pil._av_g, ad, _pil._av_d])
+				# (au-delà d'un pas apparent par image — 40 km/h, choix de jeu —, DameuseArticulee plafonne le défilement
+				# visible et fond les crampons en bande : avance vue ≤ vraie, au moins la moitié)
+				_verif("articulée : crampons à l'avance vraie des chenilles (plafonnée à grande vitesse)",
+					ag <= _pil._av_g + 0.01 and ad <= _pil._av_d + 0.01 and ag >= 0.5 * _pil._av_g and ad >= 0.5 * _pil._av_d, "gauche %.2f / %.2f m, droite %.2f / %.2f m" % [ag, _pil._av_g, ad, _pil._av_d])
 				print("       articulée : %d pièces, %d triangles (crampons comptés), flou %.2f" % [(art["n"] as Dictionary).size(),
 					DameuseArticulee.triangles(art), float(art["flou"])])
 			_pil.commande_banc = Vector2(0.0, 0.6)
