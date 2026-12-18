@@ -10,7 +10,8 @@
 ##     quarts et à l'arrivée : chaque brin affiché (nœud visible, cabine dans sa portée de visibilité, comptée comme le
 ##     moteur de rendu depuis le centre de sa boîte) et sa longueur. Le rendu lui-même n'est pas regardé (banc sans écran).
 ## Aucun nom de ligne ici.
-##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_porte_a_faux.gd -- --mode=normal --station=X.cimes [--lignes=clé,clé]
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_porte_a_faux.gd -- --mode=normal --station=X.cimes [--lignes=clé,clé] [--bout=aval]
+##   (--bout=aval : gares en porte-à-faux aux deux bouts, mesure à la gare aval au lieu de l'amont)
 extends SceneTree
 
 var _main: Node = null
@@ -25,6 +26,7 @@ var _debut: int = 0
 var _partie: bool = false
 var _seules: PackedStringArray = PackedStringArray()
 var _aval_paf: bool = false
+var _bout_aval: bool = false
 # mesures
 var _d_prec: float = NAN
 var _p_prec: float = NAN
@@ -57,6 +59,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lignes="):
 			_seules = a.trim_prefix("--lignes=").split(",", false)
+		elif a == "--bout=aval":
+			_bout_aval = true
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -305,7 +309,7 @@ func _tick() -> void:
 					_verif("%s : construit" % _lg.name, false, "pas prêt après 300 s réelles")
 					_suivante()
 				return
-			_aval_paf = _lg.porte_a_faux(true) and not _lg.porte_a_faux(false)
+			_aval_paf = _lg.porte_a_faux(true) and (_bout_aval or not _lg.porte_a_faux(false))
 			_phase = 2
 			_t = 0.0
 			_us0 = Telepherique.tracteur_us
