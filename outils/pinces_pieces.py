@@ -54,6 +54,11 @@ def seg(n):
     return max(6, int(round(n * S)))
 
 
+# galets (pièces rondes vues de près, qui tournent) : assez de côtés pour rester ronds, même allégés (au lieu de seg(12) :
+# 7 côtés allégé, 12 complet ; retour d'utilisateur du 18/12/2026 : roulements « hexagonaux »)
+N_GALET = 16 if LEGER else 32
+
+
 class Piece:
     def __init__(self, nom, pivot=(0, 0, 0)):
         self.nom, self.pivot = nom, Vector(pivot)
@@ -199,7 +204,7 @@ Y = (0, 1, 0)
 # --- pièces communes -------------------------------------------------------------------------------------------------
 def galet_roulement(st):
     pc = Piece("galet_roulement")
-    n = seg(12)
+    n = N_GALET
     e = 0.042
     # bandage en polyuréthane bombé, jante, voile et moyeu (axe x)
     tour(pc, [(0.046, -e / 2), (R_GALET - 0.003, -e / 2), (R_GALET, -e / 2 + 0.008), (R_GALET, e / 2 - 0.008),
@@ -219,7 +224,7 @@ def galet_roulement(st):
 def galet_came():
     pc = Piece("galet_came", (ROUE[0], ROUE[1], 0))
     c = (ROUE[0], ROUE[1], 0)
-    n = seg(12)
+    n = N_GALET
     e = 0.075
     tour(pc, [(0.040, -e / 2), (R_ROUE - 0.006, -e / 2), (R_ROUE, -e / 2 + 0.010), (R_ROUE, e / 2 - 0.010),
               (R_ROUE - 0.006, e / 2), (0.040, e / 2)], c, X, n, "polyurethane")
