@@ -1,7 +1,7 @@
 ## Banc de la dameuse pilotée (DameusePilote, 16/12/2026) : la nuit, une dameuse posée sur une piste peu pentue près
 ## du skieur ; à pied à côté, AGIR (E) fait monter au poste ; elle avance de 100 m, braque, baisse la fraise (trace
 ## damée), lame, gyrophare, phares ; AGIR fait descendre et elle reste arrêtée. Vérifie la position, l'absence de chute,
-## la tenue au sol (aucun point de contact enfoncé, aucun flottement), la vitesse (≤ 20 km/h).
+## la tenue au sol (aucun point de contact enfoncé, aucun flottement), la vitesse (≤ Dameuses.V_AV).
 ## Avant, le jour : une dameuse garée, montée, conduite, laissée ; la nuit elles rentrent. Ensuite : un mur posé
 ## devant (couche du décor) l'arrête sans qu'elle le traverse ; deux leviers en sens contraires la font pivoter sur
 ## place ; un autre joueur simulé qui pilote une dameuse : elle est dessinée chez nous, on ne peut pas y monter.
@@ -199,7 +199,9 @@ func _tick() -> void:
 			_main.skieur.velocity = Vector3.ZERO
 			_aller(4)
 		4:
-			if _f - _t < 5:
+			# (elle s'arrête pour le piéton, Dameuses._retenir : on monte une fois arrêtée)
+			var en0: Dictionary = _pil.dameuse_proche()
+			if _f - _t < 5 or (_f - _t < 600 and not en0.is_empty() and en0 in dm.engins and not Dameuses.arretee(en0)):
 				return
 			_verif("à côté de la dameuse : on peut monter", _pil.peut_monter())
 			var en: Dictionary = _pil.dameuse_proche()
@@ -241,7 +243,7 @@ func _tick() -> void:
 			_verif("avancé de 100 m", d >= 100.0, "%.1f m en %.1f s, pente %.0f°" % [d, (_f - _t) / 60.0, _pil.pente_long])
 			_verif("cap tenu en ligne droite", absf(wrapf(_pil._yaw - _yaw0, -PI, PI)) < deg_to_rad(1.0),
 				"%.2f°" % rad_to_deg(wrapf(_pil._yaw - _yaw0, -PI, PI)))
-			_verif("vitesse ≤ 20 km/h", _v_max * 3.6 <= 20.05 and _v_max * 3.6 > 18.0, "%.1f km/h" % (_v_max * 3.6))
+			_verif("vitesse ≤ %.0f km/h" % (Dameuses.V_AV * 3.6), _v_max <= Dameuses.V_AV + 0.01 and _v_max * 3.6 > 18.0, "%.1f km/h" % (_v_max * 3.6))
 			_pil.commande_banc = Vector2(1.0, 0.5)       # braquer à droite en avançant
 			_yaw0 = _pil._yaw
 			_aller(7)
@@ -453,6 +455,7 @@ func _tick() -> void:
 				return
 			var en2: Dictionary = dm.forcer(int(pr[0]), float(pr[1]), 1.0)
 			_main.skieur.global_position = (en2["noeud"] as Node3D).global_transform * Vector3(-3.6, 0.0, 0.0)
+			en2["frein"] = 0.0                       # (arrêtée pour le piéton : Dameuses._retenir, banc des règles)
 			_verif("monter dans une autre dameuse", _pil.monter(en2))
 			_dam = en2
 			if bool(en2["treuil"]):
