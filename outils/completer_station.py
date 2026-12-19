@@ -272,6 +272,14 @@ def completer(releve: Path, complements: dict) -> dict:
                 change = decaler_aval(releve, lg, regl["decalage_aval_droite"]) or change
             if regl.get("inverse") is True:
                 change = inverser(lg) or change
+            # côté du brin montant, vu de la gare aval vers l'amont (« droite » | « gauche »), à la place de celui de la
+            # fiche ou, sans fiche, du défaut (droite) : il fixe le sens de rotation de la boucle. Source dans « sources ».
+            if "sens" in regl:
+                if regl["sens"] not in ("droite", "gauche"):
+                    raise SystemExit(f"ligne {cle} : sens = « droite » ou « gauche »")
+                if lg.get("sens_droite") != (regl["sens"] == "droite"):
+                    lg["sens_droite"] = regl["sens"] == "droite"
+                    change = True
             if "altitude_amont" in regl:
                 profil = lg["profil"]
                 ecart = float(regl["altitude_amont"]) - (float(lg["altitude_aval"]) + float(profil[-1][1]))
