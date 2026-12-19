@@ -290,9 +290,11 @@ def completer(releve: Path, complements: dict) -> dict:
                         pt[1] = round(pt[1] + ecart * min(max((pt[0] - (fin - sur)) / sur, 0.0), 1.0), 2)
                     change = True
             # genre et caractéristiques publiés, à la place de ceux de la carte (ex. un 3S relevé comme téléphérique) :
-            # famille, voie (m), places, constructeur, année, diamètre du câble (mm), débit (p/h)
+            # famille, voie (m), places, constructeur, année, diamètre du câble (mm), débit (p/h), espacement (m) ; télésiège :
+            # appareil remplacé encore sur la carte, et dont la fiche du même nom n'a pas été rapprochée (Parsa)
             genres = {"telepherique": "téléphérique", "trois_s": "téléporté tricâble (3S)", "funitel": "funitel",
-                      "telecabine": "télécabine"}
+                      "telecabine": "télécabine", "telesiege_debrayable": "télésiège débrayable",
+                      "telesiege_fixe": "télésiège fixe"}
             if "famille" in regl:
                 if regl["famille"] not in genres:
                     raise SystemExit(f"ligne {cle} : famille « {regl['famille']} » inconnue ({', '.join(genres)})")
@@ -301,7 +303,7 @@ def completer(releve: Path, complements: dict) -> dict:
                     lg["estime"] = [e for e in lg.get("estime", []) if "relevé comme" not in e and "déduit des places" not in e]
                     change = True
             for champ, bornes in (("voie", (1.0, 40.0)), ("places", (1, 300)), ("annee", (1900, 2100)),
-                                  ("diametre_cable", (10.0, 90.0)), ("debit", (50.0, 9000.0))):
+                                  ("diametre_cable", (10.0, 90.0)), ("debit", (50.0, 9000.0)), ("espacement", (4.0, 400.0))):
                 if champ in regl:
                     v = regl[champ]
                     if not isinstance(v, (int, float)) or not bornes[0] <= v <= bornes[1]:
