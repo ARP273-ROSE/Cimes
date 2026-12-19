@@ -5107,6 +5107,12 @@ func _batterie_gare(aval: bool) -> void:
 	var dev: float = -pente_ligne if aval else pente_ligne
 	var nat: String = "C" if dev < 0.0 else "S"
 	var n: int = _galets_batterie(dev)
+	if axe_coude:
+		# batterie tournée : la tête d'un brin avance de voie/2·sin(cap) vers la gare, son dernier galet passait le
+		# nez, où le câble se redresse dans l'axe de la gare (39 mm à côté, banc_batteries) — reculée d'autant
+		var dl: float = absf(voie * 0.5 * sin(cap_axe(d)))
+		d += dl if aval else -dl
+		y_c = y_cable(d, true)
 	var py: PyloneRemontee = PyloneRemontee.new()
 	py.construit_par_la_ligne = true
 	py.style = "gare"
@@ -5127,17 +5133,31 @@ func _batterie_gare(aval: bool) -> void:
 	py.position = Vector3(dx, sol_b, -d)
 	if axe_coude:
 		py.rotation.y = -cap_axe(d)
+		# (les deux brins sont dessinés à ±voie/2 en x du repère de la ligne : en biais, ils ne sont plus qu'à
+		# voie·cos(cap) l'un de l'autre perpendiculairement — à voie, les galets débordaient de 21 mm, banc_batteries)
+		py.voie = voie * cos(py.rotation.y)
 	py.name = "Batterie%s" % ("Aval" if aval else "Amont")
 	var y_b0: float = py.position.y + py.hauteur_cable()
 	for brin in [true, false]:
 		py.cable_repos[brin] = func(z: float) -> float:
-			return y_cable(d - z, brin) - y_b0
+			return y_cable(_d_calage(py, d, z, brin), brin) - y_b0
 	_enfant(py)
 	py.construire()
 	MeshMerge.merge(py, py.mobiles, "Batterie")
 	for m in py.mobiles:
 		MeshMerge.fusion_partagee(m, "Paire")
 	_pyl.append([py, d])
+
+
+## Abscisse de la ligne sous le point `z` (repère du pylône, le long de l'axe) de la tête du brin, pylône posé en `d` :
+## d − z sauf sur un pylône tourné (ligne coudée, Panoramic) — la tête d'un brin, à x = ±voie/2, y est alors avancée
+## ou reculée de x·sin(cap) le long de la ligne. Lue en d − z, la pente du câble décalait ses galets : jusqu'à 15 cm
+## dans le câble à un bout de la batterie amont du Panoramic, 15 cm au-dessus de l'autre côté (banc_batteries, 19/12/2026).
+func _d_calage(py: Node3D, d: float, z: float, montee: bool) -> float:
+	var th: float = py.rotation.y
+	if th == 0.0 or not (py is PyloneRemontee):
+		return d - z
+	return d - z * cos(th) + (py as PyloneRemontee)._x_brin(montee) * sin(th)
 
 
 ## Demi-écartement du câble à `dz` m du nez, en gare : de la voie de ligne
@@ -6115,7 +6135,7 @@ func _precalculer_calages() -> void:
 			var t: PackedFloat32Array = PackedFloat32Array()
 			t.resize(n)
 			for j in range(n):
-				t[j] = y_cable(d0 + j * CALAGE_PAS, montee)
+				t[j] = y_cable(_d_calage(py, float(_pyl[k][1]), float(_pyl[k][1]) - d0 - j * CALAGE_PAS, montee), montee)
 				if j % 120 == 119:
 					await _pause("calage des galets")
 			tabs.append(t)
@@ -8407,7 +8427,7 @@ func _caler_galets() -> void:
 		else:
 			for montee in [true, false]:
 				py.caler(montee, func(z: float) -> float:
-					var dp: float = d - z
+					var dp: float = _d_calage(py, d, z, montee)
 					return y_cable(dp, montee) - _fleche(dp, montee) - y_t)
 		_cales_vues[py] = true
 
@@ -8429,7 +8449,7 @@ func _preparer_calage(k: int, py: PyloneRemontee, d: float, y_t: float, tabs_fai
 			var t: PackedFloat32Array = PackedFloat32Array()
 			t.resize(n)
 			for j in range(n):
-				t[j] = y_cable(d0 + j * CALAGE_PAS, montee)
+				t[j] = y_cable(_d_calage(py, d, d - d0 - j * CALAGE_PAS, montee), montee)
 			tabs.append(t)
 	var pp: Array = []
 	var pentes: Array = []
