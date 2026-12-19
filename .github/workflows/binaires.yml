@@ -30,8 +30,9 @@ permissions:
 
 env:
   GODOT_VERSION: "4.6.3-stable"
-  # programme PC des stations à funiculaire (pupitre du Simulateur Perce-Neige), version figée
-  PERCE_NEIGE_VERSION: "v1.92.0"
+  # programme PC des stations à funiculaire (pupitre du Simulateur Perce-Neige) : sa dernière Release publiée
+  # (le dépôt n'en garde qu'une, une étiquette figée disparaît à la publication suivante)
+  PERCE_NEIGE_VERSION: "latest"
 
 jobs:
   liaison:

@@ -3,10 +3,16 @@
 # version figée de son dépôt public. Cimes le lance pour les stations à funiculaire, avec son propre moteur 3D.
 # Jamais dans le dépôt (certificat racine et clé publique de l'autre programme) : la fabrication le pose dans
 # sortie/commun/, d'où l'installeur le copie dans app/programme_pc/perce_neige.
-#   sh outils/vendre_programme_pc.sh v1.89.0 DOSSIER_PARENT
+#   sh outils/vendre_programme_pc.sh latest|v1.92.0 DOSSIER_PARENT
 set -eu
 REF="${1:?version du Simulateur Perce-Neige (étiquette git)}"
 PARENT="${2:?dossier où poser perce_neige/}"
+# « latest » : étiquette de la dernière Release publiée (le dépôt n'en garde qu'une, les anciennes étiquettes disparaissent)
+if [ "$REF" = latest ]; then
+    REF=$(curl -fsSL https://api.github.com/repos/ARP273-ROSE/perce-neige-sim/releases/latest \
+        | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'])")
+    echo "Simulateur Perce-Neige : dernière Release $REF"
+fi
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 git clone -q --depth 1 --branch "$REF" https://github.com/ARP273-ROSE/perce-neige-sim.git "$TMP/pn"
