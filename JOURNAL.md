@@ -1,5 +1,10 @@
 # Journal de Cimes
 
+## 0.2.24 — Télécabine « œuf » (19/12/2026)
+
+- **Télécabine « œuf »** : plus de portes découpées ; les deux demi-coques entières pivotent sur leur charnière
+  verticale et s'ouvrent de part et d'autre à quai.
+
 ## 0.2.23 — Panoramic, galets, carte des trains, télécabines en œuf (19/12/2026)
 
 - **Panoramic Mont-Blanc** : de nouveau à 10 m/s ; câble posé dans la gorge des galets des gares et des pylônes du coude.
