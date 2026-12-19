@@ -1,5 +1,17 @@
 # Journal de Cimes
 
+## 0.2.21 — Portes des cabines, garde-corps, dameuse, gares de Vallorcine et du Tour (19/12/2026)
+
+- **Cabines** : portes du 3S fermées bord contre bord ; portes du téléphérique de l'Aiguille du Midi mobiles, avec
+  leurs inscriptions ; bras de suspente posé sur la pince ; sièges en goutte redessinés.
+- **Télésièges** : garde-corps à l'échelle, barre en trop retirée, barre relevée au-dessus des têtes.
+- **Mécanique** : galets et roulements ronds ; traverse des pylônes au ras des galets.
+- **Dameuse** : 40 km/h pilotée, 21 km/h conduite par le jeu ; arrêt de nuit pour monter à bord ; piques ; une pente
+  n'est plus prise pour un obstacle.
+- **Vallée de Chamonix** : Panoramic Mont-Blanc dans l'autre sens ; gares débrayables à Vallorcine et au Tour ;
+  télésiège de la Parsa (6 places, débrayable).
+- **Corrections** des bancs d'essai.
+
 ## 0.2.20 — Remontées d'après modèles, 3S, Aiguille du Midi, Dents du Midi (17/12/2026)
 
 - **Remontées** : une seule pince débrayable pour tous les appareils, suspentes, sièges et garde-corps d'après les
