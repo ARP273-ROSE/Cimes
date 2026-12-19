@@ -13,6 +13,7 @@
 ##       [--cabine=LIGNE[:N|:milieu] --camera=X,0,Z [--recul=D]]   le véhicule N (défaut 1 ; « milieu » : le plus loin
 ##       des deux gares) de LIGNE suivi à D m (défaut 8,6) ; le skieur attend en X,Z
 ##       [--a-quai] (va-et-vient : capture quand ce véhicule est à quai) [--cabine-dy=DY] (caméra et visée relevées de DY m)
+##       [--portes-ouvertes] (avec --a-quai, télécabine débrayable : capture quand ce véhicule est à quai portes ouvertes)
 ##       [--profil] (--cabine : caméra de côté, dans l'axe des places, à --recul m)
 extends SceneTree
 
@@ -44,6 +45,7 @@ var _cabine: String = ""       # (--cabine=LIGNE[:N])
 var _cabine_n: int = 1
 var _cabine_milieu: bool = false   # (--cabine=LIGNE:milieu : le véhicule le plus loin des deux gares)
 var _cabine_quai: bool = false     # (--a-quai : téléphérique, capture quand le véhicule suivi est à quai)
+var _portes_ouvertes: bool = false  # (--portes-ouvertes : avec --a-quai, attend LigneRemontee.arrivee_cabine non vide)
 var _profil: bool = false        # (--profil en --cabine : caméra de côté, dans l'axe des places, à hauteur du véhicule)
 var _cabine_dy: float = 0.0        # (--cabine-dy=DY : caméra et point visé décalés de DY m en hauteur — caisse sous le chariot)
 var _recul_cabine: float = 8.6    # (--recul=D en --cabine : distance de la caméra au véhicule suivi, m)
@@ -97,6 +99,8 @@ func _initialize() -> void:
 			if qc.size() > 1:
 				_cabine_milieu = qc[1] == "milieu"
 				_cabine_n = 0 if _cabine_milieu else int(qc[1])
+		elif a == "--portes-ouvertes":
+			_portes_ouvertes = true
 		elif a == "--a-quai":
 			_cabine_quai = true
 		elif a == "--profil":
@@ -466,6 +470,11 @@ func _suivre_cabine() -> void:
 		_pose = 1
 	# (--a-quai : va-et-vient, on attend que le véhicule suivi soit à quai, portes ouvertes)
 	var a_quai: bool = not _cabine_quai or not l.has_method("zone_vehicule") or String(l.call("zone_vehicule", _cabine_n)) != "ligne"
+	if a_quai and _cabine_quai and _portes_ouvertes and l.has_method("arrivee_cabine"):
+		a_quai = not (l.call("arrivee_cabine", _cabine_n) as Array).is_empty()
+	# (--portes-ouvertes : le véhicule peut aller jusqu'à l'autre gare ; le skieur le suit, le décor se charge autour)
+	if _portes_ouvertes and _pose == 1 and _f % 30 == 0:
+		_main.skieur.global_position = Vector3(cp.x, _main.relief.hauteur_sol(cp.x, cp.z) + 1.0, cp.z)
 	if _pose == 1 and _annexes_pretes() and not _voile_pose() and a_quai:
 		_pose = _f + _images
 		if _cabine_quai:

@@ -137,6 +137,11 @@ var h_susp_cabine: float = H_SUSP_CABINE
 
 static func h_susp_cabine_ligne(nom: String) -> float:
 	return float(H_SUSP_CABINE_LIGNES.get(nom, H_SUSP_CABINE))
+## Lignes à télécabines « œuf » 4 places (modèle acheté telecabine_oeuf), quelles que soient famille, année et places
+## (demande d'utilisateur du 19/12/2026, « pas grave si ce n'est pas conforme ») : Chenus (Courchevel) et les TCD6 des
+## Portes du Soleil Super Morzine, Panthiaz, Abondance (Essert) et Grande Terche. Caisse de 4 places dessinées
+## (4 passagers au plus) ; débit de la ligne inchangé.
+const OEUF_LIGNES: Array = ["tcd10_chenus", "tcd6_super_morzine", "tcd6_panthiaz", "tcd6_essert", "tcd6_grande_terche"]
 var _susp: Node3D = null
 var _pince: Node3D = null
 var phi: float = 0.0

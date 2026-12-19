@@ -5877,6 +5877,11 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	if famille == "cabine_ancienne" and constructeur.to_lower().contains("poma") and annee > 0 and annee < 1980 \
 			and places_tc() <= 4:
 		v.modele_cabine = "telecabine_oeuf"
+	# (lignes choisies par l'utilisateur, VehiculeRemontee.OEUF_LIGNES : œuf de 4 places sur une ligne de 6 ou 10)
+	if String(name) in VehiculeRemontee.OEUF_LIGNES:
+		v.famille = "cabine_ancienne"
+		v.places_cabine = 4
+		v.modele_cabine = "telecabine_oeuf"
 	_enfant(v)
 	await v.construire_par_tranches(_pause.bind("véhicules : fabrication"))
 	if pulsee():
