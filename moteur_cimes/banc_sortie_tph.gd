@@ -9,11 +9,14 @@
 ##   - pendant tout l'arrêt à quai, on compte les changements d'état des portes (ouvertes / fermées) : un arrêt en compte
 ##     deux, une ouverture et une fermeture ; la cabine ne doit pas changer de zone (gare / ligne) pendant l'arrêt.
 ## Aucun nom de ligne ici.
-##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_sortie_tph.gd -- --mode=normal --station=X.cimes --lignes=clé,clé
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_sortie_tph.gd -- --mode=normal --station=X.cimes --lignes=clé,clé [--embarquer]
+## (--embarquer : le skieur, à pied, n'est pas posé dans la cabine mais au sol à D_EMBARQUER m derrière le nez aval, dans
+##  l'axe de la ligne, et marche vers la cabine à quai : il doit y monter seul — quai relevé, marche, portillon)
 extends SceneTree
 
 const T_IMMOBILE: float = 6.0
 const D_SORTIE: float = 22.0
+const D_EMBARQUER: float = 22.0
 
 var _main: Node = null
 var _f: int = 0
@@ -46,12 +49,17 @@ var _p_cap: Vector3 = Vector3.ZERO
 var _virages: int = 0
 var _d_min: float = INF
 var _d_max: float = -INF
+var _embarquer: bool = false
+var _t_emb: float = -1.0
+var _y_emb: float = 0.0
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lignes="):
 			_seules = a.trim_prefix("--lignes=").split(",", false)
+		elif a == "--embarquer":
+			_embarquer = true
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -91,6 +99,7 @@ func _suivante() -> void:
 	_virages = 0
 	_d_min = INF
 	_d_max = -INF
+	_t_emb = -1.0
 	_main.skieur.entree = Vector2.ZERO
 	_main.aller_a_remontee(_lg)
 	_aller("construction")
@@ -177,10 +186,52 @@ func _tick() -> void:
 			# une cabine au quai aval, portes ouvertes : le skieur y est posé debout, à pied ; le jeu l'y assoit
 			if not rm.a_bord.is_empty() and rm.a_bord[0] == _lg:
 				_cab = int(rm.a_bord[1])
+				if _embarquer:
+					sk.entree = Vector2.ZERO
+					_verif("%s : monté seul dans la cabine depuis le sol" % _lg.name, true, "en %.1f s de marche, %.2f m plus haut qu'au départ" % [
+						_t - _t_emb, sk.global_position.y - _y_emb])
 				_aller("trajet")
 			elif _t > 900.0:
 				_verif("%s : pris au quai aval" % _lg.name, false, "rien en 900 s, skieur à %s" % str(sk.global_position.snappedf(0.1)))
 				_suivante()
+			elif _embarquer and _pose:
+				# vers la cabine à quai, entrée poussée à fond
+				var vc: Node3D = _lg.vehicule(0) if _lg.zone_vehicule(0) == "gare_aval" else _lg.vehicule(1)
+				var dv: Vector3 = vc.global_position - sk.global_position
+				sk.cam_yaw = atan2(-dv.x, -dv.z)
+				sk.entree = Vector2(0, 1)
+				var h2: String = _heurt(sk)
+				if int(round((_t - _t_emb) * 60.0)) % 120 == 1:
+					print("       vers la cabine %2.0f s : skieur %s (+%.2f m), à %.1f m de la cabine, au sol %s%s" % [_t - _t_emb, str(sk.global_position.snappedf(0.01)),
+						sk.global_position.y - _y_emb, Vector2(dv.x, dv.z).length(), sk.is_on_floor(), (" ; heurte " + h2) if h2 != "" else ""])
+				if _t - _t_emb > 60.0:
+					sk.entree = Vector2.ZERO
+					var hs2: PackedStringArray = PackedStringArray()
+					for k in _heurts:
+						hs2.append("%s × %d" % [k, _heurts[k]])
+					_verif("%s : monté seul dans la cabine depuis le sol" % _lg.name, false, "pas à bord après 60 s, skieur %s (+%.2f m), quai à %.2f m ; heurté : %s" % [
+						str(sk.global_position.snappedf(0.01)), sk.global_position.y - _y_emb, (_lg.global_transform * Vector3(0, _lg.terrain(0.0), 0)).y,
+						", ".join(hs2) if not hs2.is_empty() else "rien"])
+					_suivante()
+			elif _lg._phase == "quai" and _lg.portes_ouvertes() and rm.a_bord.is_empty() and not _pose and _embarquer:
+				# au sol, derrière le nez aval dans l'axe de la ligne
+				var pl: Vector3 = _lg.global_transform * Vector3(0.0, 0.0, D_EMBARQUER)
+				pl.y = float(_main.relief.hauteur_sol(pl.x, pl.z)) + 0.1
+				var rq2 := PhysicsRayQueryParameters3D.create(pl + Vector3(0, 60, 0), pl, sk.collision_mask)
+				var rh2: Dictionary = sk.get_world_3d().direct_space_state.intersect_ray(rq2)
+				if not rh2.is_empty():
+					print("       (point de départ sous un décor : %s à %.2f m)" % [str((rh2["collider"] as Node).get_path()), (rh2["position"] as Vector3).y])
+				_main.collisions.assurer_autour(pl)
+				sk.activer(pl, 0.0)
+				if sk.chausse:
+					sk.basculer_ski()
+				sk.support = null
+				sk.dernier_sol = pl
+				_pose = true
+				_t_emb = _t
+				_y_emb = pl.y
+				_heurts = {}
+				print("       posé au sol à %s, quai aval à %.2f m" % [str(pl.snappedf(0.01)), (_lg.global_transform * Vector3(0, _lg.terrain(0.0), 0)).y])
 			elif _lg._phase == "quai" and _lg.portes_ouvertes() and rm.a_bord.is_empty() and not _pose:
 				for i in range(_lg.nombre_vehicules()):
 					if _lg.zone_vehicule(i) == "gare_aval":

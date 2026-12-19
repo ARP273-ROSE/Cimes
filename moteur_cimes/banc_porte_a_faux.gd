@@ -43,6 +43,7 @@ var _y_fixes: Array = [PackedFloat32Array(), PackedFloat32Array()]
 var _dy_fixes: Array = [PackedFloat32Array(), PackedFloat32Array()]
 var _saut_max: float = 0.0
 var _acoup_max: float = 0.0
+var _acoup_ou: String = ""
 var _bout_max: float = 0.0
 var _trou_max: float = 0.0
 var _garde_tr_min: float = INF
@@ -94,6 +95,7 @@ func _suivante() -> void:
 	_dy_fixes = [PackedFloat32Array(), PackedFloat32Array()]
 	_saut_max = 0.0
 	_acoup_max = 0.0
+	_acoup_ou = ""
 	_bout_max = 0.0
 	_trou_max = 0.0
 	_garde_tr_min = INF
@@ -219,7 +221,11 @@ func _mesurer_tracteur() -> void:
 				dys[j2] = ys[j2] - prec[j2]
 				_saut_max = maxf(_saut_max, absf(dys[j2]))
 				if dprec.size() == N_FIXES and not is_nan(dprec[j2]):
-					_acoup_max = maxf(_acoup_max, absf(dys[j2] - dprec[j2]))
+					var ac: float = absf(dys[j2] - dprec[j2])
+					if ac > _acoup_max:
+						_acoup_max = ac
+						_acoup_ou = "point à %.0f m, brin %s, cabines à %.1f et %.1f m, phase %s" % [L * (j2 + 0.5) / N_FIXES,
+							"montée" if montee else "descente", float(dv[0]), float(dv[1]), _lg._phase]
 		_y_fixes[k] = ys
 		_dy_fixes[k] = dys
 		# bout tenu par le chariot : écart du tracteur dessiné au point d'attache
@@ -269,6 +275,16 @@ func _mesurer_vue(pos: float) -> void:
 		var vu: bool = mi.is_visible_in_tree() and (portee <= 0.0 or dist <= portee)
 		if not vu:
 			_cache[k] += 1
+			if _cache[k] == 1 or int(_cache[k]) % 3600 == 0:
+				var qui: String = "portée"
+				var nd: Node = mi
+				while nd != null and nd is Node3D:
+					if not (nd as Node3D).visible:
+						qui = "nœud caché : %s" % str(nd.get_path())
+						break
+					nd = nd.get_parent()
+				print("  brin %d caché (%d images) à %.1f %% du trajet, phase %s, d cabine %.1f m — %s" % [k, _cache[k], pos * 100.0, _lg._phase,
+					float(_lg._vehicules[0][1]), qui])
 		txt += " ; brin %s %s (%.0f m de tube, centre à %.0f m, portée %s)" % ["montée" if bool(_lg._tract[k][1]) else "descente",
 			"affiché" if vu else "CACHÉ", mi.mesh.get_aabb().size.z, dist, "sans limite" if portee <= 0.0 else "%.0f m" % portee]
 	if releve:
@@ -324,9 +340,14 @@ func _tick() -> void:
 			_mesurer_tracteur()
 			_mesurer_vue(pos)
 			if (_lg._phase == "quai" and _lg._sens < 0.0) or _t > 2400.0:
-				var d: float = float(_lg._vehicules[0][1])
+				# (va-et-vient : la cabine 0 vient d'arriver en haut ; au bout aval, c'est l'autre qui est à quai — la cabine 0
+				# était comparée au nez aval, d − nez ≈ longueur de la ligne)
+				var ia: int = 0
+				if _aval_paf:
+					ia = 0 if absf(float(_lg._vehicules[0][1])) < absf(float(_lg._vehicules[1][1])) else 1
+				var d: float = float(_lg._vehicules[ia][1])
 				var bout: float = 0.0 if _aval_paf else L
-				var y_pl: float = _lg._y_chariot(d, true) - _lg.H_CABLE_GARE
+				var y_pl: float = _lg._y_chariot(d, ia == 0) - _lg.H_CABLE_GARE
 				var n: int = maxi(Telepherique.tracteur_n - _n0, 1)
 				print("LIGNE %s L=%.0f m, %d mesures à moins de 80 m du nez en porte-à-faux, montée en %.0f s" % [_lg.name, L, _mesures, _t])
 				_verif("%s : cabine à quai au nez" % _lg.name, absf(d - bout) < 0.3, "d − nez = %.2f m" % (d - bout))
@@ -334,7 +355,7 @@ func _tick() -> void:
 					"%.2f m" % (y_pl - _lg.terrain(bout)))
 				_verif("%s : chariot dans la pente du câble" % _lg.name, _ecart_pente_max < 1.0,
 					"écart le plus grand %.2f°, variation la plus forte %.3f°/m à %.1f m du nez, pince à quai %.1f°" % [
-					_ecart_pente_max, _courbure_max, _courbure_d, rad_to_deg((_lg._vehicules[0][0] as VehiculeRemontee)._pince.rotation.x)])
+					_ecart_pente_max, _courbure_max, _courbure_d, rad_to_deg((_lg._vehicules[ia][0] as VehiculeRemontee)._pince.rotation.x)])
 				_verif("%s : pas d'arrondi à l'entrée" % _lg.name, _courbure_max < 0.5, "%.3f°/m" % _courbure_max)
 				_verif("%s : caisse hors du décor solide" % _lg.name, _chevauche == 0,
 					"%d images, la première à %.1f m du nez" % [_chevauche, _chevauche_d] if _chevauche > 0 else "")
@@ -345,7 +366,7 @@ func _tick() -> void:
 						"images où un brin est caché : montée %d, descente %d ; %d relevés sur %d" % [_cache[0], _cache[1], _etape, ETAPES.size()])
 					_verif("%s : tracteur dans sa boîte de visibilité" % _lg.name, _hors_boite == 0, "%d points hors" % _hors_boite)
 					_verif("%s : tracteur collé au chariot" % _lg.name, _bout_max < 0.3, "%.2f m" % _bout_max)
-					print("  tracteur : variation la plus forte d'une image à l'autre %.3f m, à-coup le plus fort %.3f m" % [_saut_max, _acoup_max])
+					print("  tracteur : variation la plus forte d'une image à l'autre %.3f m, à-coup le plus fort %.3f m (%s)" % [_saut_max, _acoup_max, _acoup_ou])
 					_verif("%s : tracteur sans à-coups" % _lg.name, _acoup_max < 0.25, "%.3f m" % _acoup_max)
 					_verif("%s : tracteur hors du sol et du rocher" % _lg.name, _garde_tr_min > 0.0,
 						"garde la plus faible %.1f m à d = %.0f m" % [_garde_tr_min, _garde_tr_d])
