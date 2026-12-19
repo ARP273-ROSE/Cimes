@@ -1,5 +1,14 @@
 # Journal de Cimes
 
+## 0.2.23 — Panoramic, galets, carte des trains, télécabines en œuf (19/12/2026)
+
+- **Panoramic Mont-Blanc** : de nouveau à 10 m/s ; câble posé dans la gorge des galets des gares et des pylônes du coude.
+- **Aiguille du Midi** : galets du chariot refaits d'après photo, ronds, bandage affiné, qui tournent à la vitesse du
+  chariot.
+- **Carte des pistes** : étendue aux arrêts de train, jusqu'à Saint-Gervais – Le Fayet.
+- **Portes du Soleil** : télécabine « œuf » 4 places sur Chenus, Super Morzine, Panthiaz, Essert et Grande Terche.
+- **Bancs d'essai** : sièges en goutte, batteries de galets, chariot de l'Aiguille du Midi, carte.
+
 ## 0.2.22 — Pinces, suspentes et galets (19/12/2026)
 
 - **Pinces débrayables** : bras de suspente accroché sous le bras du galet de guidage ; ressorts recentrés et détaillés.
