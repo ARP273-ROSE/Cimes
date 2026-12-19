@@ -139,7 +139,8 @@ func _mesurer(v: VehiculeRemontee) -> void:
 			course = maxf(course, _ecart_max(c0, c))
 			prec = c
 		var retour: float = _ecart_max(c0, prec)
-		_verif("%s, %s : continu, retour exact" % [nom, cmd], saut <= SAUT_MAX and retour < 1e-4,
+		# (grande course, coques de l'œuf : 2 m en N_PAS pas ; un saut, c'est plus de 2,5 fois le pas moyen)
+		_verif("%s, %s : continu, retour exact" % [nom, cmd], saut <= maxf(SAUT_MAX, 2.5 * course / N_PAS) and retour < 1e-4,
 			"saut max %.4f m, retour %.6f m, course %.3f m" % [saut, retour, course])
 	if not v.cabine and v._gc != null:
 		_traversee_gc(v, nom)
@@ -154,7 +155,7 @@ func _traversee_portes(v: VehiculeRemontee, nom: String) -> void:
 	var vantaux: Array = v._portes.map(func(e: Array) -> Node: return e[0])
 	var mobiles: int = 0
 	for e in v._portes:
-		if (e[2] as Vector3).length() > 0.0:
+		if (e[2] as Vector3).length() > 0.0 or (e[0] as Node).has_meta("oeuf_sz"):     # (œuf : coques pivotantes)
 			mobiles += 1
 	# (caisse fusionnée dans le véhicule : tout le véhicule sauf vantaux, commandes et passagers)
 	var fixe: PackedVector3Array = PackedVector3Array()
@@ -292,6 +293,8 @@ func _dedans(pts: PackedVector3Array, pos: PackedVector3Array, nrm: PackedVector
 		if bi >= 0:
 			m2 = minf(m2, best)
 			if best < 0.0009 and nrm[bi] != Vector3.ZERO and (p - pos[bi]).dot(nrm[bi]) < -0.01:
+				if n_in < 3:
+					print("  DEDANS %s (pièce fixe : %s, normale %s)" % [p, pos[bi], nrm[bi]])
 				n_in += 1
 	return [sqrt(m2), n_in]
 
