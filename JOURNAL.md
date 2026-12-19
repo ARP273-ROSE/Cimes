@@ -1,5 +1,14 @@
 # Journal de Cimes
 
+## 0.2.22 — Pinces, suspentes et galets (19/12/2026)
+
+- **Pinces débrayables** : bras de suspente accroché sous le bras du galet de guidage ; ressorts recentrés et détaillés.
+- **Sièges en goutte** : suspente du bon côté du câble.
+- **Télécabine de Planpraz** : suspente rallongée, gares remontées.
+- **3S** : galets du chariot dessinés, qui tournent à la vitesse du câble.
+- **Versions légères (navigateur)** : cabine et chariot de l'Aiguille du Midi et du 3S dessinés nettement.
+- **Panoramic Mont-Blanc** : galets de sortie de gare alignés sur le câble.
+
 ## 0.2.21 — Portes des cabines, garde-corps, dameuse, gares de Vallorcine et du Tour (19/12/2026)
 
 - **Cabines** : portes du 3S fermées bord contre bord ; portes du téléphérique de l'Aiguille du Midi mobiles, avec
