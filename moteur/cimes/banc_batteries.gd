@@ -3,7 +3,7 @@
 ## radial (+ : câble décollé du galet, − : câble dans le galet) et latéral (le long de l'axe du galet). Galets calés
 ## comme près du point de vue (LigneRemontee._caler_galets). Échoue au-delà de --seuil (m, défaut 0,010).
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_batteries.gd -- --mode=normal --station=X.cimes
-##       --lignes=clé,clé | --monocables   [--pylones] [--seuil=0.01]
+##       --lignes=clé,clé | --monocables   [--pylones] [--seuil=0.01] [--calage-gd] (calage GDScript, pas le noyau)
 extends SceneTree
 
 var _main: Node = null
@@ -27,6 +27,8 @@ func _initialize() -> void:
 			_lignes = a.trim_prefix("--lignes=").split(",", false)
 		elif a == "--monocables":
 			_monocables = true
+		elif a == "--calage-gd":
+			LigneRemontee.calage_noyau = false
 		elif a == "--pylones":
 			_pylones = true
 		elif a.begins_with("--seuil="):
@@ -83,13 +85,14 @@ func _suivante() -> void:
 
 ## Hauteur du câble tracé (boucle) au droit de d, brin donné (comme bench_galets_lignes_3d).
 func _y_trace(lg: LigneRemontee, d: float, montee: bool) -> float:
-	var x: float = lg._x_brin(montee)
+	# (segment du brin : x à 0,5 m de celui du brin en d — ligne coudée, l'axe décalé peut passer le brin de l'autre côté)
+	var x: float = lg._point_brin(d, montee).x
 	var b: PackedVector3Array = lg._boucle
 	var n: int = b.size()
 	for i in range(n):
 		var a: Vector3 = b[i]
 		var c: Vector3 = b[(i + 1) % n]
-		if absf(a.x - c.x) > 0.5 or signf(a.x) != signf(x):
+		if absf(a.x - c.x) > 0.5 or absf(a.x - x) > 0.5:
 			continue
 		var z0: float = minf(-a.z, -c.z)
 		var z1: float = maxf(-a.z, -c.z)
@@ -122,6 +125,9 @@ func _mesurer(lg: LigneRemontee) -> void:
 			var tete: Node3D = py.get_node_or_null("TeteMontee" if montee else "TeteDescente")
 			if tete == null:
 				continue
+			var dq: float = float(q[1])
+			print("   %s %s d=%.1f : tracé − y_cable %+.0f mm, flèche affichée %+.0f mm, flèche %+.0f mm" % [py.name, "montée" if montee else "descente", dq,
+				(_y_trace(lg, dq, montee) - lg.y_cable(dq, montee)) * 1000.0, lg._fleche_affichee(dq, montee) * 1000.0, lg._fleche(dq, montee) * 1000.0])
 			var k: int = 0
 			var rad: Array = []
 			var lat: Array = []
@@ -129,7 +135,8 @@ func _mesurer(lg: LigneRemontee) -> void:
 				var s: float = e[5]
 				var zp: float = (e[1] as Vector3).z
 				var b: Array = py._base_paire(e)
-				var xf_p: Transform3D = Transform3D(Basis(Vector3.RIGHT, float(b[1])), b[0])
+				# (lacet de la paire posé à la construction sur une ligne coudée, PyloneRemontee.cable_lat)
+				var xf_p: Transform3D = Transform3D(Basis.from_euler(Vector3(float(b[1]), (e[0] as Node3D).rotation.y, 0.0)), b[0])
 				var xf: Transform3D = py.transform * tete.transform * xf_p
 				for za in ([float(e[3])] if float(e[3]) == float(e[4]) else [float(e[3]), float(e[4])]):
 					var c: Vector3 = xf * Vector3(0.0, -s * 0.11, za - zp)

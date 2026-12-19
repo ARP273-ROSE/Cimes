@@ -4939,7 +4939,9 @@ func _poser_pylones() -> void:
 		var y_t0: float = py.position.y + py.hauteur_cable()
 		for brin in [true, false]:
 			py.cable_repos[brin] = func(z: float) -> float:
-				return y_cable(d - z, brin) - y_t0
+				return y_cable(_d_calage(py, d, z, brin), brin) - y_t0
+			if axe_coude:
+				py.cable_lat[brin] = _lat_cable(py, d, brin)
 		_enfant(py)
 		# (pièces, puis fusion : 12 ms en moyenne d'un bloc par pylône, 22 au pire, relevé du 07/11/2026)
 		await py.construire_par_tranches(_pause.bind("pylônes : pièces"))
@@ -5141,6 +5143,8 @@ func _batterie_gare(aval: bool) -> void:
 	for brin in [true, false]:
 		py.cable_repos[brin] = func(z: float) -> float:
 			return y_cable(_d_calage(py, d, z, brin), brin) - y_b0
+		if axe_coude:
+			py.cable_lat[brin] = _lat_cable(py, d, brin)
 	_enfant(py)
 	py.construire()
 	MeshMerge.merge(py, py.mobiles, "Batterie")
@@ -5158,6 +5162,14 @@ func _d_calage(py: Node3D, d: float, z: float, montee: bool) -> float:
 	if th == 0.0 or not (py is PyloneRemontee):
 		return d - z
 	return d - z * cos(th) + (py as PyloneRemontee)._x_brin(montee) * sin(th)
+
+
+## Écart latéral du câble à l'axe de la tête du brin (repère du pylône), au point `z` de la tête : ligne coudée.
+func _lat_cable(py: PyloneRemontee, d: float, montee: bool) -> Callable:
+	var inv: Transform3D = py.transform.affine_inverse()
+	var xt: float = py._x_brin(montee)
+	return func(z: float) -> float:
+		return (inv * _point_brin(_d_calage(py, d, z, montee), montee)).x - xt
 
 
 ## Demi-écartement du câble à `dz` m du nez, en gare : de la voie de ligne
