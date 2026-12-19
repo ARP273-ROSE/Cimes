@@ -5113,14 +5113,20 @@ func _batterie_gare(aval: bool) -> void:
 	py.voie = voie
 	py.ecart_funitel = E_FUNITEL if funitel() else 0.0
 	py.sens_montee_droite = sens_droite
+	# ligne coudée (Panoramic : dernier pylône décalé, le câble arrive en biais au nez de la gare amont) : batterie sur
+	# l'axe décalé et tournée sur son cap, comme les pylônes — droite dans l'axe de la gare, le câble passait à côté
+	# des galets, de travers (retour d'essai du 19/12/2026)
+	var dx: float = decalage_axe(d)
 	# (poteau jusqu'au sol réel, pas celui du profil de l'axe : batterie à 4 m du sol à Fresse)
-	var sol_b: float = minf(terrain(d), _sol(0.0, -d))
+	var sol_b: float = minf(terrain(d), _sol(dx, -d))
 	py.hauteur = y_c - sol_b - PyloneRemontee.DESSUS_TRAVERSE_CABLE
 	py.compo_montee = [[n, nat]]
 	py.compo_descente = [[n, nat]]
 	py.pente = pente_ligne * 0.5
 	py.deviation = dev
-	py.position = Vector3(0, sol_b, -d)
+	py.position = Vector3(dx, sol_b, -d)
+	if axe_coude:
+		py.rotation.y = -cap_axe(d)
 	py.name = "Batterie%s" % ("Aval" if aval else "Amont")
 	var y_b0: float = py.position.y + py.hauteur_cable()
 	for brin in [true, false]:

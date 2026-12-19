@@ -8,6 +8,8 @@
 ##       arrêtée à moins de D m (en gare). Capture --images images (défaut 8) après la fin du chargement.
 ##       [--camera=X,H,Z --vise=X,H,Z]   caméra libre en un point du monde (H : hauteur au-dessus du sol affiché)
 ##       [--attendre-ligne=CLÉ]   (caméra libre) capture seulement quand cette remontée est construite
+##       [--batterie=amont|aval[,X,Y,Z]]   (avec --attendre-ligne) la caméra, une fois la ligne prête, se pose près de la
+##       batterie de galets de ce nez de gare, en (X, Y, Z) dans son repère, Y depuis le câble (défaut 7,3,±12, côté ligne), regard sur elle
 ##       [--cabine=LIGNE[:N|:milieu] --camera=X,0,Z [--recul=D]]   le véhicule N (défaut 1 ; « milieu » : le plus loin
 ##       des deux gares) de LIGNE suivi à D m (défaut 8,6) ; le skieur attend en X,Z
 ##       [--a-quai] (va-et-vient : capture quand ce véhicule est à quai) [--cabine-dy=DY] (caméra et visée relevées de DY m)
@@ -32,6 +34,8 @@ var _camera: Vector3 = Vector3.INF
 var _vise: Vector3 = Vector3.INF
 var _pose: int = 0
 var _attendre_ligne: String = ""   # (--attendre-ligne=CLÉ : caméra libre, capture seulement une fois cette ligne construite)
+var _batterie: String = ""         # (--batterie=amont|aval : caméra posée près de la batterie de galets de ce nez)
+var _batterie_cam: Vector3 = Vector3.INF
 var _suite: Array = []         # vues suivantes de la même séance : [caméra, visée] (--suite=x,h,z,x,h,z;…)
 var _n_vue: int = 0
 var _t_image: int = 0          # (--prof : systèmes chronométrés des images de plus de 5 s)
@@ -82,6 +86,11 @@ func _initialize() -> void:
 					_vise = Vector3(float(q3[0]), float(q3[1]), float(q3[2]))
 		elif a.begins_with("--attendre-ligne="):
 			_attendre_ligne = a.trim_prefix("--attendre-ligne=")
+		elif a.begins_with("--batterie="):
+			var qb: PackedStringArray = a.trim_prefix("--batterie=").split(",")
+			_batterie = qb[0]
+			if qb.size() == 4:
+				_batterie_cam = Vector3(float(qb[1]), float(qb[2]), float(qb[3]))
 		elif a.begins_with("--cabine="):
 			var qc: PackedStringArray = a.trim_prefix("--cabine=").split(":")
 			_cabine = qc[0]
@@ -171,6 +180,8 @@ func _tick() -> void:
 			_main.skieur.global_position = Vector3(_vise.x, _main.relief.hauteur_sol(_vise.x, _vise.z) + 1.0, _vise.z)
 		if _pose == 1 and _annexes_pretes() and not _voile_pose() and _ligne_prete():
 			_pose = _f + _images
+			if _batterie != "":
+				_viser_batterie()
 		if _pose > 1 and _f >= _pose:
 			var fichier: String = _sortie if _n_vue == 0 else "%s_%d.png" % [_sortie.get_basename(), _n_vue + 1]
 			get_root().get_texture().get_image().save_png(fichier)
@@ -231,6 +242,25 @@ func _ligne_prete() -> bool:
 		print("LIGNE ÉCHEC : %s pas construite" % _attendre_ligne)
 		quit(1)
 	return ok
+
+
+## --batterie : caméra posée près de la batterie de galets du nez de gare demandé de la ligne attendue (nœud
+## « BatterieAmont » / « BatterieAval », LigneRemontee._batterie_gare), dans son repère ; sa place et son cap imprimés.
+func _viser_batterie() -> void:
+	var nom: String = "BatterieAmont" if _batterie == "amont" else "BatterieAval"
+	var b: Node3D = null
+	if _lg_attendue != null and is_instance_valid(_lg_attendue):
+		b = _lg_attendue.find_child(nom, true, false) as Node3D
+	if b == null:
+		print("BATTERIE absente : ", nom)
+		return
+	var loc: Vector3 = _batterie_cam if _batterie_cam.is_finite() else Vector3(7.0, 3.0, 12.0 if _batterie == "amont" else -12.0)
+	# (repère : origine au pied, au sol ; caméra et visée comptées depuis la hauteur du câble sur la batterie)
+	var hc: float = float(b.call("hauteur_cable")) if b.has_method("hauteur_cable") else 4.0
+	var cible: Vector3 = b.global_transform * Vector3(0.0, hc, 0.0)
+	var cam: Camera3D = get_root().get_camera_3d()
+	cam.look_at_from_position(b.global_transform * (loc + Vector3(0.0, hc, 0.0)), cible)
+	print("BATTERIE %s : position %s, cap %.2f°" % [nom, b.global_position, rad_to_deg(b.rotation.y)])
 
 
 var _lg_attendue: Node = null
