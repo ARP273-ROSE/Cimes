@@ -309,7 +309,8 @@ func _tick() -> void:
 		0:
 			for e in _main.remontees.lignes:
 				if e[0] is Telepherique and (_seules.is_empty() or String(e[0].name) in _seules) \
-						and String((e[0] as Telepherique).reglage("arrivee_pente", "")) != "":
+						and (String((e[0] as Telepherique).reglage("arrivee_pente", "")) != "" or not _seules.is_empty()):
+				# (ligne nommée par --lignes : mesurée même sans porte-à-faux, pour comparer à une version d'avant)
 					_a_faire.append(e[0])
 			_verif("la station porte des téléphériques à gare en porte-à-faux", not _a_faire.is_empty(), "%d" % _a_faire.size())
 			# (gares bâties par un édifice : altitude des quais posés par le moteur, à comparer aux édifices)
