@@ -11,6 +11,7 @@
 ##       [--cabine=LIGNE[:N|:milieu] --camera=X,0,Z [--recul=D]]   le véhicule N (défaut 1 ; « milieu » : le plus loin
 ##       des deux gares) de LIGNE suivi à D m (défaut 8,6) ; le skieur attend en X,Z
 ##       [--a-quai] (va-et-vient : capture quand ce véhicule est à quai) [--cabine-dy=DY] (caméra et visée relevées de DY m)
+##       [--profil] (--cabine : caméra de côté, dans l'axe des places, à --recul m)
 extends SceneTree
 
 var _main: Node = null
@@ -39,6 +40,7 @@ var _cabine: String = ""       # (--cabine=LIGNE[:N])
 var _cabine_n: int = 1
 var _cabine_milieu: bool = false   # (--cabine=LIGNE:milieu : le véhicule le plus loin des deux gares)
 var _cabine_quai: bool = false     # (--a-quai : téléphérique, capture quand le véhicule suivi est à quai)
+var _profil: bool = false        # (--profil en --cabine : caméra de côté, dans l'axe des places, à hauteur du véhicule)
 var _cabine_dy: float = 0.0        # (--cabine-dy=DY : caméra et point visé décalés de DY m en hauteur — caisse sous le chariot)
 var _recul_cabine: float = 8.6    # (--recul=D en --cabine : distance de la caméra au véhicule suivi, m)
 var _cam_cabine: Camera3D = null
@@ -88,6 +90,8 @@ func _initialize() -> void:
 				_cabine_n = 0 if _cabine_milieu else int(qc[1])
 		elif a == "--a-quai":
 			_cabine_quai = true
+		elif a == "--profil":
+			_profil = true
 		elif a.begins_with("--cabine-dy="):
 			_cabine_dy = float(a.trim_prefix("--cabine-dy="))
 		elif a == "--prof":
@@ -416,6 +420,8 @@ func _suivre_cabine() -> void:
 	var p: Vector3 = v.global_position
 	var b: Basis = v.global_basis
 	var cp: Vector3 = p + (b.x.normalized() * 7.0 + b.z.normalized() * 5.0) * (_recul_cabine / 8.6) + Vector3(0, 1.5, 0)
+	if _profil:
+		cp = p + b.x.normalized() * _recul_cabine + Vector3(0, -1.0, 0)
 	if _pose == 0:
 		# (ce qu'on photographie : pc27b du 10/12 montrait une cabine claire là où la ligne porte une livrée sombre)
 		var cs: Node = v.find_child("Caisse", true, false)

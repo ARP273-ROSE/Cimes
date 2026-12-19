@@ -1331,7 +1331,7 @@ static func _maillages_passagers_fabriquer() -> Dictionary:
 ## chaussures derrière le repose-pieds) ; corps à KX_GOUTTE en largeur, places à PAS_GOUTTE_2/3. Skis sous le
 ## repose-pieds (4 cm), pas posés dessus : posés dessus, il les traverserait en se relevant (banc_mecanismes).
 const KX_GOUTTE: float = 0.85
-const PAS_GOUTTE_2: float = 0.38
+const PAS_GOUTTE_2: float = 0.36          # (0,38 avant le 19/12/2026 : arceaux resserrés, bras du garde-corps à 0,39 côté x+)
 const PAS_GOUTTE_3: float = 0.42
 const SKIS_GOUTTE: Vector3 = Vector3(0.0, 0.06, -0.20)
 
@@ -2307,11 +2307,15 @@ func _garde_corps_glb(siege: Node3D, nom: String, xe: float) -> void:
 		_gc.position = GC_AXE_GOUTTE
 		_gc_releve = GC_RELEVE_GOUTTE
 		mi.position = GC_OEIL_GOUTTE - GC_AXE_GOUTTE
-		var xa: float = 0.665 if places >= 3 else 0.48            # (bras entre les passagers et l'arceau)
 		var xb: float = 0.67 if places >= 3 else 0.44             # (bouts de la barre du modèle)
 		var bb: Vector3 = GC_BOUT_BARRE_GOUTTE - GC_AXE_GOUTTE
 		for sx in [-1.0, 1.0]:
-			RemonteeKit.tube(_gc, PackedVector3Array([Vector3(sx * xa, 0, 0), Vector3(sx * xa, bb.y, bb.z + 0.11),
+			# (bras entre les passagers et l'arceau ; 2 places : arceaux resserrés au rapport des montants depuis le
+			# 19/12/2026, faces internes à l'axe −0,498 et +0,419 — côté x+ la goutte rentre déjà)
+			# (côté x+ : 0,39 à l'axe, sous l'arceau qui rentre, puis 0,43 au coude, hors des épaules des passagers)
+			var xa: float = 0.665 if places >= 3 else (0.39 if sx > 0.0 else 0.46)
+			var xc: float = 0.43 if places < 3 and sx > 0.0 else xa
+			RemonteeKit.tube(_gc, PackedVector3Array([Vector3(sx * xa, 0, 0), Vector3(sx * xc, bb.y, bb.z + 0.11),
 				Vector3(sx * xb, bb.y, bb.z - 0.01)]), 0.018, "peinture_gris", 8)
 			# broche : du bras à l'arceau
 			RemonteeKit.cylindre(siege, 0.025, 0.025, 0.10, Transform3D(Basis(Vector3.FORWARD, PI * 0.5),
