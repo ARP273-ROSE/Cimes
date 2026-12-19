@@ -14,6 +14,7 @@ extends SceneTree
 ##     compris), perpendiculairement au porteur dessiné (y_porteur_dessine : sommets creusés par le nuanceur), axe
 ##     du galet à R_GALET_CHARIOT + 0,0285 m ; à vide (occupation nulle, 0 à 100 s) puis sous charge (heure de
 ##     pointe, de 135 s — régime revenu à 1 après la reprise d'urgence — à 170 s) ; seuil 2 cm.
+## Rotation des galets : angle tourné d'un galet contre l'avance du véhicule (ds / R), à 5 % près.
 ## Code de sortie 1 si le contact au porteur dessiné dépasse 2 cm, si un galet quitte son porteur de plus de 8 cm (ou s'y enfonce : le porteur dessiné, sommets tous
 ## les 4 m creusés sous les cabines, s'écarte de ±5 cm du chariot, relevé du 17/12/2026), ou si un galet d'ouverture
 ## s'écarte du rail de plus de 5 mm.
@@ -32,6 +33,7 @@ var _phase: String = "marche"
 var _pyl: Array = []
 var _contact: Dictionary = {"vide": [0.0, 0, 0.0], "charge": [0.0, 0, 0.0]}   # [pire, relevés, pire au pylône]
 var _c3: GDScript = null           # Chariot3S (absent d'une copie antérieure à l'étape 5)
+var _rot: Array = [0.0, 0.0, null, Basis(), 0.0, 0]   # rotation des galets : [Σ|dθ|, Σ ds/R, véhicule, base, s, relevés]
 
 
 func _initialize() -> void:
@@ -157,6 +159,20 @@ func _mesurer() -> void:
 		var s0: float = _ll.s_pose(i)
 		var cle: String = _cle(s0)
 		var inv_c: Basis = v._pince.global_transform.basis.orthonormalized().inverse()
+		# rotation d'un galet (repère de son demi-chariot) contre l'avance du véhicule : dθ = ds / R attendu
+		if not v._galets_roul.is_empty() and (_rot[2] == null or _rot[2] == v):
+			var gr: Node3D = v._galets_roul[0]
+			var bg: Basis = gr.transform.basis.orthonormalized()
+			if _rot[2] == v:
+				var dsr: float = absf(s0 - float(_rot[4]))
+				if dsr > 0.001 and dsr < 0.5 and cle == "ligne":
+					var q: Basis = (_rot[3] as Basis).inverse() * bg
+					_rot[0] = float(_rot[0]) + absf(atan2(q.y.z, q.y.y))
+					_rot[1] = float(_rot[1]) + dsr / float(gr.get_meta("r", VehiculeRemontee.R_GALET_CHARIOT))
+					_rot[5] = int(_rot[5]) + 1
+			_rot[2] = v
+			_rot[3] = bg
+			_rot[4] = s0
 		for dc in v._demi_chariots:
 			var bd: Basis = inv_c * (dc as Node3D).global_transform.basis.orthonormalized()
 			_angles[cle] = maxf(_angles[cle], absf(bd.get_euler().x))
@@ -263,6 +279,11 @@ func _bilan() -> void:
 		print("CONTACT %s : galets ↔ porteur dessiné %.4f m au pire (%.4f au pylône, %d relevés, seuil 0,02)" % [ph, c[0], c[2], c[1]])
 		if c[1] < 100 or c[0] > 0.02:
 			code = 1
+	var rapport: float = float(_rot[0]) / maxf(float(_rot[1]), 1e-6)
+	print("ROTATION des galets : %.1f rad tournés pour %.1f rad attendus (ds/R, R %.4f m), rapport %.3f, %d relevés" % [_rot[0],
+		_rot[1], VehiculeRemontee.R_GALET_CHARIOT, rapport, _rot[5]])
+	if int(_rot[5]) < 100 or absf(rapport - 1.0) > 0.05:
+		code = 1
 	if _rail[1] > 0:
 		print("GALETS D'OUVERTURE : écart au rail max %.4f m (%d mesures)" % [_rail[0], _rail[1]])
 		if _rail[0] > 0.005:
