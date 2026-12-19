@@ -10,6 +10,7 @@
 ##   --etat=pince:T,portes:T,gc:T,bulle:T,rouler:M,phi:RAD,psi:RAD : état du véhicule (cabine, telecabine, funitel…)
 ##       appliqué avant la capture (sans --etat : rendu inchangé).
 ##   --modele=pince [--famille=F] : la pince seule, en gros plan (véhicule de la famille F ; --etat=pince:T l'ouvre).
+##   [--allege] : modèles 3D légers (page web, iPad), comme PerfManager.allege en jeu.
 ##   --modele=skis : skis chaussés du skieur jouable, dessin et détail (modèle 3D) côte à côte.
 ##   --modele=pylone_3s : deux pylônes du 3S (12 et 24 m) sur un sol en pente, une silhouette de 1,80 m à côté.
 ##   --modele=panneau : un poteau de flèches indicatrices de pistes (PanneauxDirections).
@@ -47,6 +48,7 @@ var _vue_pince: Vector3 = Vector3(35.0, 10.0, 1.6)
 
 
 func _initialize() -> void:
+	PerfManager.allege = "--allege" in OS.get_cmdline_user_args()
 	var modele: String = "rame"
 	var annexe: String = ""
 	var ligne: int = 0
