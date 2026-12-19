@@ -2287,7 +2287,10 @@ func _gc_modele() -> String:
 const GC_AXE_GOUTTE: Vector3 = Vector3(0.0, 0.10, 0.0)
 const GC_OEIL_GOUTTE: Vector3 = Vector3(0.0, -0.721, 0.2025)
 const GC_BOUT_BARRE_GOUTTE: Vector3 = Vector3(0.0, -0.751, -0.345)        # bout de la barre du modèle (repère Siege)
-const GC_RELEVE_GOUTTE: float = 1.4835          # 85° (milieu de la pièce à 0,78 m de l'axe : 1,9 cm par pas au banc)
+## Relevé à 132° (85° avant le 19/12/2026 : barre à l'horizontale devant, à hauteur des têtes — sièges vides
+## « à l'envers » à l'essai 0.2.20) : barre 0,74 m au-dessus de l'axe, au-dessus des têtes, comme le e98 (137°) ;
+## plafonné à 132° pour 2 cm au plus par pas au banc (milieu de la pièce à 0,78 m de l'axe).
+const GC_RELEVE_GOUTTE: float = 2.30
 ## 4 places : le modèle n'a ni bras ni axe (barre et repose-pieds seuls, posés au ras de l'assise dans l'original,
 ## à travers les cuisses). Axe du dessin (tube du cadre en C, 0,54 m au-dessus de l'assise), barre 0,30 m au-dessus
 ## de l'assise et 0,50 m devant le bassin (repose-pieds 0,12 m sous l'assise, 0,72 m devant : devant les tibias, les
