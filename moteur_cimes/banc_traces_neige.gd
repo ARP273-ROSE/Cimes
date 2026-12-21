@@ -4,7 +4,8 @@
 ##   à l'écran : … -- --dossier=DOSSIER --mode=normal --station=X [--traces-legeres]   captures, et coût carte et processeur avec et sans
 extends SceneTree
 
-const CHARGE_MAX_MS: int = 80 * 1000
+## Attente du chargement ; --patience=20 pour une machine sans carte graphique (les contrôles ne changent pas).
+var _charge_max_ms: int = 80 * 1000
 
 ## Erreurs de script de la séance (tous fils) : une seule fait échouer le banc.
 class Guet extends Logger:
@@ -36,6 +37,8 @@ var _vise: Vector3 = Vector3.ZERO
 func _initialize() -> void:
 	OS.add_logger(_guet)
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--patience="):
+			_charge_max_ms = 80000 * maxi(1, int(a.trim_prefix("--patience=")))
 		if a.begins_with("--dossier="):
 			_dossier = a.trim_prefix("--dossier=")
 	_main = load("res://scenes/main.tscn").instantiate()
@@ -59,8 +62,8 @@ func _images(n: int) -> void:
 func _corps() -> void:
 	while _main.relief == null or not _main.relief.pret or not _main.mode_skieur or _main.traces_neige == null \
 			or _main.domaine == null or not _main.domaine.pret:
-		if Time.get_ticks_msec() > CHARGE_MAX_MS:
-			print("[ECHEC] station chargée en moins de %d s\nBANC_TRACES_NEIGE ECHEC" % (CHARGE_MAX_MS / 1000))
+		if Time.get_ticks_msec() > _charge_max_ms:
+			print("[ECHEC] station chargée en moins de %d s\nBANC_TRACES_NEIGE ECHEC" % (_charge_max_ms / 1000))
 			quit(1)
 			return
 		if _main.relief != null and _main.relief.pret and not _main.mode_skieur:
