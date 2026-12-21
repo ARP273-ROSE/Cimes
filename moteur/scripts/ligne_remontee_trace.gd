@@ -699,7 +699,11 @@ func _tetes_teleski() -> void:
 ## Têtes des pylônes de téléski à _h_teleski() au-dessus du sol, relevées (jusqu'au plafond) là où le câble chargé
 ## passe sous la garde.
 ## TKD : têtes fixées par la trace damée, terrassée pour elles (CouloirsTkd.tete) ; false sans trace.
+var tetes_trace: bool = false
+
+
 func _tetes_de_la_trace() -> bool:
+	tetes_trace = false
 	if famille != "perche_debrayable" or not tete_trace.is_valid():
 		return false
 	_tetes.clear()
@@ -709,6 +713,7 @@ func _tetes_de_la_trace() -> bool:
 			_tetes.clear()
 			return false
 		_tetes.append(y)
+	tetes_trace = true
 	return true
 
 
@@ -2141,6 +2146,10 @@ func _galets_nez_tsf() -> void:
 func _imposer_tetes() -> void:
 	if teleski() and _tetes.size() == pylones.size():
 		for it in range(pylones.size()):
+			# (tête fixée par la trace : la hauteur minimale y est déjà comptée au-dessus du relief d'origine, et la neige
+			# remontée d'autant ; comptée une seconde fois au-dessus de la trace, elle met le câble hors de portée)
+			if tetes_trace and not bool((pylones[it] as Dictionary).get("croisement", false)):
+				continue
 			if (pylones[it] as Dictionary).has("h_min"):
 				_tetes[it] = maxf(_tetes[it], _sol_teleski(float(pylones[it]["d"])) + float(pylones[it]["h_min"]))
 	var imp: Dictionary = DonneesStation.table("TETES_IMPOSEES").get(String(name), {})

@@ -18,20 +18,33 @@ const TETE: float = 4.6
 ## d'utilisateur du 18/11/2026 : « enlève les pylônes sup bidons » ; à 3 m, il en fallait 9)
 const BORNE: float = 8.0
 ## Hauteur du câble que la perche peut suivre : 5,6 m sur le plat, moins en pente (LigneRemontee._plafond_tk : même règle).
-## Le creux est remblayé jusque-là. Près de l'arrivée, le retour descend au niveau de la montée : 4 m au moins, pour que
-## les perches vides passent (essai du 21/12/2026 : elles traînaient dans une bosse à 16 m de l'arrivée).
-const L_ARRIVEE: float = 60.0
-const DEGAGE_ARRIVEE: float = 4.0
+## Le creux est remblayé jusque-là. Près de l'arrivée, le retour descend au niveau de la montée : la neige y laisse passer
+## les perches vides (essai du 21/12/2026 : elles traînaient dans une bosse à 16 m de l'arrivée), à la mesure de ce que le
+## retour a perdu de sa surhausse. 4 m d'un coup sur les 60 derniers mètres : sur une arrivée raide, le skieur, plus bas que
+## sa pince, était hors de portée (Signal, Combe Folle), avec une marche de 0,6 m au début.
+const L_ARRIVEE: float = 60.0               # (banc : longueur d'arrivée relevée)
+const DEGAGE_ARRIVEE: float = 4.05          # au plus (PENDANT là où la pente laisse le skieur à portée)
+const PENDANT: float = VehiculeRemontee.TKD_ATTACHE + VehiculeRemontee.TKD_REPOS + 0.2      # perche vide sous son câble, 0,2 m de marge
 const DEGAGE: float = 3.4                   # ailleurs : garde du câble (3 m) et creux entre deux points
+const DEGAGE_MIN: float = 3.1               # en pente forte, là où DEGAGE mettrait le skieur hors de portée
+## Pente du câble au plus : au-delà, 3 m de garde et la portée de la perche sont incompatibles (62 % : 5,3 m de la pince au
+## skieur, perche à 51° ; 73 % : 5,7 m, 55°). Le pied du raide est remblayé, têtes relevées de HAUSSE_MAX au plus (réglé hors
+## du jeu sur les 161 débrayables de six stations, 21/12/2026).
+const PENTE_CABLE: float = 0.62
 const BOUT_AVAL: float = 2.0                # m, du nez de la gare de départ à la trace
 const PORTEE: float = 5.0                   # câble au-dessus de la neige du skieur, au plus (5,6 m possibles : marge des à-coups)
 const RECUL: float = 3.5                    # skieur derrière sa pince
 const DZ_MAX: float = 4.0
 const HAUSSE_MAX: float = 3.0
-const PENTE_PIECE: float = 0.35             # raccord de la trace au sol de cette pièce : un skieur, une dameuse y passent
-const BORD_PIECE: float = 1.0               # m, de la trace au bord d'une pièce de terrain d'une autre gare
+const HAUSSE_PENTE: float = 4.0             # pour PENTE_CABLE (3 m : portée du 3000 encore à 65 %, canne à fond au pylône suivant)
+const PENTE_PIECE: float = 0.5              # raccord de la trace au sol de cette pièce : un skieur, une dameuse y passent
+                                            # (0,35 : la neige restait trop bas au départ de Stade 2, 21/12/2026)
+const RACCORD_FIXE: float = 1.0             # m, du bord de l'ouvrage à la trace (2 m : la neige y restait 0,5 m trop bas, Chavanette 2)
+const PENTE_TETE: float = 0.35              # idem, pour la hauteur des têtes : plus douce, le câble garde de la marge au-dessus du sol fixe
+const BORD_PIECE: float = 0.5               # m, de la trace au bord d'une pièce de terrain d'une autre gare
 const DEGAGE_SEUL: float = 4.2              # ligne sans pylône
 const TETE_MIN: float = 4.2                 # tête de pylône au plus bas, en pente raide
+const CREUX_CROISEMENT: float = 1.0         # m, dont la trace s'abaisse au plus sous un croisement qui ne sera peut-être pas posé
 const PENTE_TALUS: float = 3.0              # largeur du talus par mètre de neige déplacée (4 m au moins, TALUS au plus)
 
 
@@ -76,51 +89,112 @@ func _base(x: float, z: float) -> float:
 	return relief.hauteur_sol_fenetre(x, z)
 
 
+## Appuis du brin retour : les sommets de la ligne, premier pylône compris (LigneRemontee._enveloppe_retour).
+static func _enveloppe(appuis: Array) -> Array:
+	var ap: Array = appuis.duplicate()
+	var k: int = 2
+	while k < ap.size() - 1:
+		var pe: float = (float(ap[k][1]) - float(ap[k - 1][1])) / maxf(float(ap[k][0]) - float(ap[k - 1][0]), 0.01)
+		var ps: float = (float(ap[k + 1][1]) - float(ap[k][1])) / maxf(float(ap[k + 1][0]) - float(ap[k][0]), 0.01)
+		if ps > pe + 1e-4:
+			ap.remove_at(k)
+			k = maxi(k - 1, 2)
+		else:
+			k += 1
+	return ap
+
+
+## Clés d'une pièce de terrain dont chaque ouvrage est connu ; avec une autre (quais souterrains, remblais), tout son
+## rectangle est fixe.
+const PIECE_DETAILLEE: Array = ["rect", "plats", "rabots", "rampes", "trous", "masque", "melange"]
+
+
+## Emprise d'une rampe [bas, haut, demi-largeur, raccord].
+static func _poly_rampe(rp: Array) -> PackedVector2Array:
+	var p0: Vector2 = Vector2((rp[0] as Vector3).x, (rp[0] as Vector3).z)
+	var p1: Vector2 = Vector2((rp[1] as Vector3).x, (rp[1] as Vector3).z)
+	var n: Vector2 = (p1 - p0).normalized().orthogonal() * float(rp[2])
+	return PackedVector2Array([p0 - n, p0 + n, p1 + n, p1 - n])
+
+
+## Sol `h` au point q mis à la pente d'une rampe (même calcul que ReliefBuilder._piece_donnees).
+static func _sur_rampe(rp: Array, q: Vector2, h: float) -> float:
+	var ra: Vector3 = rp[0]
+	var rb: Vector3 = rp[1]
+	var ab: Vector2 = Vector2(rb.x - ra.x, rb.z - ra.z)
+	var lab: float = ab.length()
+	var tr: float = (q - Vector2(ra.x, ra.z)).dot(ab) / maxf(lab * lab, 0.01)
+	var tc: float = clampf(tr, 0.0, 1.0)
+	var lat: float = q.distance_to(Vector2(ra.x, ra.z) + ab * tc)
+	var dehors: float = maxf(maxf(-tr, tr - 1.0) * lab, 0.0)
+	var w: float = (1.0 - smoothstep(float(rp[2]), float(rp[2]) + float(rp[3]), lat)) * (1.0 - smoothstep(0.0, float(rp[3]), dehors))
+	return lerpf(h, lerpf(ra.y, rb.y, tc), w)
+
+
 func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 	var cle: String = String(D["cle"])
 	var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))
 	var b: Vector2 = RemonteesDomaine.monde(float(D["amont"][0]), float(D["amont"][1]))
-	var a0: Vector2 = a
 	var L: float = (b - a).length()
 	if L < 60.0:
 		return
 	var dirh: Vector2 = (b - a) / L
 	var lat_m: Vector2 = Vector2(-dirh.y, dirh.x)
+	# (axe du brin de MONTÉE, celui des skieurs : LigneRemontee.decalage_montee. Au 3000, dont le retour va droit, la trace
+	# suivait la droite des gares, jusqu'à 23 m à côté du câble — 21/12/2026)
+	var places: Array = RemonteesDomaine.pylones_places(D, a, dirh, L)
 	var coude: Array = []
-	if bool(D.get("axe_coude", false)):
+	if not (D["pylones"] as Array).is_empty() and (D["pylones"] as Array).all(func(p: Dictionary) -> bool: return p.has("x")):
 		coude.append(Vector2(0.0, 0.0))
-		for pc in D["pylones"]:
-			coude.append(Vector2(float(pc["d"]), float((pc as Dictionary).get("x", 0.0))))
+		for pl in places:
+			if int(pl[1]) >= 0:
+				coude.append(Vector2(float(pl[0]), float(D["pylones"][int(pl[1])]["x"])))
 		coude.append(Vector2(L, 0.0))
 	var pt := func(d: float) -> Vector2:
 		return a + dirh * d + lat_m * RemonteesDomaine._x_coude(coude, d)
 	# pièces de terrain d'autres gares sur le chemin : elles portent la trace (ReliefBuilder._build_piece), sauf aux abords
 	# de leurs ouvrages, dont le sol ne bouge pas
 	var pieces: Array = []
-	var fixes: Array = []
+	var fixes: Array = []                       # [polygone, raccord] : le sol n'y bouge pas
+	var reliefs: Array = []                     # sol mis à niveau par ces pièces, dans l'ordre de leur construction
 	var emprise: Rect2 = Rect2(a, Vector2.ZERO).expand(b).grow(60.0)
 	for am in amenagements:
 		var rp: Rect2 = am["rect"]
 		if not rp.intersects(emprise):
 			continue
 		pieces.append(rp)
-		if (am as Dictionary).keys().all(func(c: String) -> bool: return c in ["rect", "plats", "rabots", "masque", "melange"]):
-			for g in ["plats", "rabots"]:
-				for pl in am.get(g, []):
-					fixes.append([pl[0], 2.0, pl[1], pl[2], g == "rabots"])
+		if (am as Dictionary).keys().all(func(c: String) -> bool: return c in PIECE_DETAILLEE):
+			# (rampe et bâtiment compris : une pièce qui en avait un était fixe tout entière, à 40 m de ses ouvrages ; la
+			# trace du 3000 s'arrêtait à 110 m de l'arrivée, câble à 6,4 m de la neige — 21/12/2026)
+			for pl in am.get("plats", []):
+				fixes.append([pl[0], RACCORD_FIXE])
+				reliefs.append(["plat", pl])
+			for rp2 in am.get("rampes", []):
+				reliefs.append(["rampe", rp2])
+				# (rampe posée pour la montée de cette ligne : c'est sa trace, qui peut la reprendre)
+				if (rp2 as Array).size() < 5 or String(rp2[4]) != cle:
+					fixes.append([_poly_rampe(rp2), RACCORD_FIXE])
+			for rb in am.get("rabots", []):
+				fixes.append([rb[0], RACCORD_FIXE])
+				reliefs.append(["rabot", rb])
+			for tr in am.get("trous", []):
+				fixes.append([tr, RACCORD_FIXE])
 		else:
 			fixes.append([PackedVector2Array([rp.position, Vector2(rp.end.x, rp.position.y), rp.end, Vector2(rp.position.x, rp.end.y)]), 4.0])
-	# sol de départ : le relief et les plats de ces gares, raccords compris
+	# sol de départ : le relief et les ouvrages de ces gares, raccords compris (mêmes raccords que ReliefBuilder._piece_donnees)
 	var sol := func(q: Vector2) -> float:
 		var h: float = _base(q.x, q.y)
-		for fx in fixes:
-			if (fx as Array).size() > 2:
-				var hp: float = lerpf(h, float(fx[2]), 1.0 - smoothstep(0.0, float(fx[3]), ReliefBuilder._dist_poly(q, fx[0])))
-				h = minf(h, hp) if fx[4] else hp
+		for rl in reliefs:
+			var o: Array = rl[1]
+			if String(rl[0]) == "rampe":
+				h = _sur_rampe(o, q, h)
+				continue
+			var hp: float = lerpf(h, float(o[1]), 1.0 - smoothstep(0.0, float(o[2]), ReliefBuilder._dist_poly(q, o[0])))
+			h = minf(h, hp) if String(rl[0]) == "rabot" else hp
 		return h
 	# appuis du câble : nez des gares et pylônes RÉELS (à leur place, comme RemonteesDomaine._poser). La ligne reprend ces
 	# têtes telles quelles (tete()) : la trace peut alors se déformer jusqu'au pied des pylônes sans que le câble la suive.
-	var Ld: float = float(D["profil"][D["profil"].size() - 1][0])
+	var h_min: Dictionary = DonneesStation.table("HAUTEURS_MIN").get(cle, {})
 	var appuis: Array = []
 	# (gare au plus haut du sol sous son emprise, comme RemonteesDomaine._poser)
 	var y_gare: Array = [0.0, 0.0]
@@ -136,18 +210,18 @@ func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 			tg += 3.0
 		y_gare[bout] = hg
 		appuis.append([0.0 if bout == 0 else L, hg + VehiculeRemontee.hauteur_cable_gare("perche_debrayable")])
-	for p in D["pylones"]:
-		var w: Vector2 = a0 + dirh * (float(p["d"]) * L / maxf(Ld, 1.0))
-		var dp: float = (w - a).dot(dirh)
+	for p in places:
+		var dp: float = p[0]
 		if dp > 0.5 and dp < L - 0.5:
 			var q1: Vector2 = pt.call(dp)
 			var qb: Vector2 = pt.call(maxf(dp - 4.0, 0.0))
 			var g1: float = sol.call(q1)
-			appuis.append([dp, g1 + clampf(plafond((g1 - float(sol.call(qb))) / 4.0), TETE_MIN, TETE)])
+			appuis.append([dp, g1 + maxf(clampf(plafond((g1 - float(sol.call(qb))) / 4.0), TETE_MIN, TETE), float(h_min.get(int(p[1]), 0.0)))])
 	appuis.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
 	var e: float = maxf(float(D.get("espacement", 12.0)), 8.0)
 	var w_l: float = 0.0039 * 16.0 * 16.0 * 9.81 + (25.0 + LigneRemontee.CHARGE_TIRE * 0.7) * 9.81 / e
 	var a_c: float = 30000.0 / w_l
+	var a_r: float = 30000.0 / (w_l - LigneRemontee.CHARGE_TIRE * 0.7 * 9.81 / e)          # (retour : perches vides)
 	var g0: float = _base(a.x, a.y)
 	var gL: float = _base(b.x, b.y)
 	var cos_moy: float = cos(atan2(gL - g0, maxf(L, 1.0)))
@@ -155,18 +229,27 @@ func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 	# (même chaînette que la ligne, paramètre corrigé de l'altitude de la portée comme LigneRemontee._a_portee : la
 	# tension baisse vers le bas de la ligne, le câble s'y creuse davantage — avec une flèche constante, la trace
 	# laissait le câble à 2,8 m de la neige au bas du 3000, 18/11/2026)
-	var cable := func(x: float) -> float:
+	var portee := func(ap: Array, x: float, a_p: float) -> float:
 		var k: int = 0
-		while k < appuis.size() - 2 and x > float(appuis[k + 1][0]):
+		while k < ap.size() - 2 and x > float(ap[k + 1][0]):
 			k += 1
-		var x1: float = appuis[k][0]
-		var x2: float = appuis[k + 1][0]
-		var y1: float = float(appuis[k][1])
-		var y2: float = float(appuis[k + 1][1])
+		var x1: float = ap[k][0]
+		var x2: float = ap[k + 1][0]
+		var y1: float = float(ap[k][1])
+		var y2: float = float(ap[k + 1][1])
 		if x <= x1 or x >= x2:
 			return y1 if x <= x1 else y2
 		var cos_p: float = cos(atan2(y2 - y1, maxf(x2 - x1, 0.1)))
-		return LigneRemontee.chainette(x, x1, y1, x2, y2, maxf((a_c / cos_moy + 0.5 * (y1 + y2) - y_moy) * cos_p, 0.3 * a_c))
+		return LigneRemontee.chainette(x, x1, y1, x2, y2, maxf((a_p / cos_moy + 0.5 * (y1 + y2) - y_moy) * cos_p, 0.3 * a_p))
+	# (appuis pour chaque pylône de croisement qui remplacerait ses voisins, une fois connus ; la trace suit alors le plus
+	# bas de ces câbles : le P4 des Côtes, 11 m plus bas que prévu, laissait les perches vides toucher la neige après lui)
+	var ap_x: Array = []
+	var cable := func(x: float) -> float:
+		var yc: float = portee.call(appuis, x, a_c)
+		var ym: float = yc
+		for ap in ap_x:
+			ym = minf(ym, portee.call(ap, x, a_c))
+		return maxf(ym, yc - CREUX_CROISEMENT)
 	# bosse que le déblai seul raserait de plus de DZ_MAX : pylônes voisins plus hauts (la neige remonte à leur pied d'autant)
 	var ds: PackedFloat32Array = PackedFloat32Array()
 	var pts: PackedVector2Array = PackedVector2Array()
@@ -196,7 +279,7 @@ func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 				kp += 1
 			if ds[i] > 12.0 and ds[i] < L - 12.0:
 				# (dans une pièce, aucun déblai : tout le dégagement vient du câble)
-				pire[kp] = maxf(pire[kp], gs[i] - float(cable.call(ds[i])) + degage + maxf(DZ_MAX - PENTE_PIECE * jeu[i], 0.0))
+				pire[kp] = maxf(pire[kp], gs[i] - float(cable.call(ds[i])) + degage + maxf(DZ_MAX - PENTE_TETE * jeu[i], 0.0))
 		for k in range(appuis.size() - 1):
 			if pire[k] > DZ_MAX + 0.05:
 				for i in [k, k + 1]:
@@ -207,6 +290,41 @@ func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 							bouge = true
 		if not bouge:
 			break
+	for k in range(appuis.size() - 2, 0, -1):
+		var y_p: float = float(appuis[k + 1][1]) - PENTE_CABLE * (float(appuis[k + 1][0]) - float(appuis[k][0]))
+		appuis[k][1] = maxf(float(appuis[k][1]), minf(y_p, float(y0[k]) + HAUSSE_PENTE))
+	var croises: Array = []                     # [d, tête] des pylônes de croisement possibles
+	for d_x in _croisements_possibles(D, pt, L):
+		if not appuis.slice(1, -1).any(func(ap: Array) -> bool: return absf(float(ap[0]) - d_x) < 25.0):
+			continue
+		# (à mi-hauteur entre le câble prévu là et ce prolongement : ni skieur hors de portée au pylône, ni creux après lui)
+		var y_n: float = portee.call(appuis, d_x, a_c)
+		croises.append([d_x, 0.5 * (y_n + _tete_prolongee(appuis, d_x, y_n))])
+	# (un par un : les autres ne seront peut-être pas posés)
+	var cas: Array = []
+	for cr in croises:
+		var ap1: Array = appuis.filter(func(ap: Array) -> bool: return float(ap[0]) <= 0.0 or float(ap[0]) >= L or absf(float(ap[0]) - float(cr[0])) >= 25.0)
+		ap1.append(cr)
+		ap1.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+		cas.append(ap1)
+	ap_x.append_array(cas)
+	# début de la descente du retour vers la gare amont (LigneRemontee.surhausse_retour_tkd)
+	var kr: int = appuis.size() - 2
+	while kr > 1 and L - float(appuis[kr][0]) < LigneRemontee.RACCORD_RETOUR_MIN:
+		kr -= 1
+	var d_r: float = float(appuis[kr][0])
+	for ap2 in ap_x:
+		var kx: int = ap2.size() - 2
+		while kx > 1 and L - float(ap2[kx][0]) < LigneRemontee.RACCORD_RETOUR_MIN:
+			kx -= 1
+		d_r = minf(d_r, float(ap2[kx][0]))
+	# brin retour : il ne porte que sur les sommets de la ligne et survole les creux (LigneRemontee._enveloppe_retour), donc
+	# jusqu'à 10 m au-dessus de la montée ; compté 1,5 m au-dessus d'elle partout, il réservait aux perches vides une neige
+	# trop basse pour le skieur (Corbeau, Gers — 21/12/2026). Le premier pylône le porte toujours.
+	var retours: Array = [_enveloppe(appuis)]
+	for ap3 in ap_x:
+		retours.append(_enveloppe(ap3))
+	var retour_droit: bool = not coude.is_empty() and not bool(D.get("axe_coude", false))
 	# niveau permis de la neige : assez haut pour le skieur, 3 à 5 m derrière sa pince, assez bas pour la garde du câble et
 	# des perches vides ; au nez des gares rien ne bouge, la neige s'en écarte peu à peu
 	# (à l'arrivée, la neige monte au niveau de la gare, puis redescend sur le relief derrière elle)
@@ -214,10 +332,34 @@ func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 	var bas: PackedFloat32Array = PackedFloat32Array()
 	var haut: PackedFloat32Array = PackedFloat32Array()
 	var t: PackedFloat32Array = PackedFloat32Array()
+	var cable_ds: PackedFloat32Array = PackedFloat32Array()
+	var dx_m: float = (0.5 if bool(D["sens_droite"]) else -0.5) * float(D["voie"])       # brin de montée, à côté de l'axe
 	for i in range(ds.size()):
-		var c0: float = cable.call(ds[i])
-		var h: float = c0 - (maxf(DEGAGE_ARRIVEE, degage) if ds[i] > L - L_ARRIVEE else degage)
-		var b0: float = minf(maxf(c0, float(cable.call(minf(ds[i] + RECUL, L)))) - PORTEE, h)
+		cable_ds.append(cable.call(ds[i]))
+		# (dans un biais, le niveau est constant en travers de la trace, pas en travers de la ligne : à 1,3 m de l'axe, les
+		# deux brins y passent un peu avant et un peu après — 0,4 m au Corbeau, 0,28 m de neige en moins sous le skieur)
+		var px: float = 0.0
+		if not coude.is_empty():
+			px = (RemonteesDomaine._x_coude(coude, minf(ds[i] + 1.0, L)) - RemonteesDomaine._x_coude(coude, maxf(ds[i] - 1.0, 0.0))) * 0.5
+		var biais: float = dx_m * px / (1.0 + px * px)
+		var d_m: float = clampf(ds[i] - biais, 0.0, L)
+		var c0: float = cable.call(d_m)
+		var c_p: float = cable.call(minf(d_m + RECUL, L))          # (à la pince du skieur qui est là)
+		var dg: float = degage
+		if appuis.size() > 2:
+			dg = clampf(PORTEE - (c_p - c0), DEGAGE_MIN, degage)
+			# (retour qui va droit, loin du virage de la montée : il a son propre sol)
+			if not retour_droit or absf(RemonteesDomaine._x_coude(coude, ds[i])) < 2.0 * DEMI_TRACE:
+				var sur: float = LigneRemontee.DY_RETOUR_TKD * clampf((L - ds[i]) / maxf(L - d_r, 1.0), 0.0, 1.0)
+				var d_v: float = clampf(ds[i] + (0.0 if retour_droit else biais), 0.0, L)
+				var y_v: float = INF
+				for ap4 in retours:
+					y_v = minf(y_v, portee.call(ap4, d_v, a_r))
+				var vide: float = PENDANT - sur + c0 - maxf(float(cable.call(d_v)), y_v)
+				dg = maxf(dg, minf(vide, clampf(PORTEE - (c_p - c0), DEGAGE_ARRIVEE, PENDANT)))
+				dg = maxf(dg, minf(vide + 0.1, PORTEE - (c_p - c0)))          # (un peu plus de marge là où la pente le permet)
+		var h: float = c0 - dg
+		var b0: float = minf(maxf(c0, c_p) - PORTEE, h)
 		var av: float = 0.6 * (ds[i] - BOUT_AVAL)
 		var am: float = maxf(L - ds[i], 0.0)
 		var pc: float = PENTE_PIECE * maxf(jeu[i] - BORD_PIECE, 0.0)
@@ -285,7 +427,7 @@ func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 		bb = bb.expand(v)
 	var ic: int = couloirs.size()
 	couloirs.append({"cle": cle, "pts": pts, "t": t, "rect": bb.grow(DEMI_TRACE + TALUS + 1.0), "a": a, "dir": dirh,
-		"L": L, "coude": coude, "troncons": [], "appuis": appuis, "dz": dz, "pieces": pieces, "fixes": fixes, "y_gare": y_gare})
+		"L": L, "coude": coude, "troncons": [], "appuis": appuis, "dz": dz, "gs": gs, "cable": cable_ds, "croises": croises, "pieces": pieces, "fixes": fixes, "y_gare": y_gare})
 	resume.append([cle, l_rel, rel])
 	for s in range(pts.size() - 1):
 		var sa: Rect2 = Rect2(pts[s], Vector2.ZERO).expand(pts[s + 1]).grow(DEMI_TRACE + 1.0)
@@ -369,7 +511,76 @@ func gare(cle: String, aval: bool) -> float:
 	return NAN
 
 
-## Altitude de la tête du pylône de la ligne `cle` posé en (x, z), ou NAN : la même pour la ligne et pour la trace.
+## Tête d'un pylône posé après la trace, en d : celle prévue pour un pylône de croisement, sinon à hauteur du câble prévu
+## là, relevée comme lui (_tete_prolongee) sans dépasser ce que la perche atteint au-dessus de la trace.
+func _tete_inconnue(c: Dictionary, d: float) -> float:
+	for cr in c["croises"]:
+		if absf(d - float(cr[0])) < 1.0:
+			return float(cr[1])
+	var y: float = _au_droit(c["cable"], d)
+	var neige: float = _au_droit(c["gs"], d) + _au_droit(c["dz"], d)
+	var pente: float = (neige - _au_droit(c["gs"], d - 4.0) - _au_droit(c["dz"], d - 4.0)) / 4.0
+	return maxf(y, minf(_tete_prolongee(c["appuis"], d, y), neige + plafond(pente)))
+
+
+## Un pylône de croisement remplace ses voisins à moins de 25 m (RemonteesDomaine._pylone_impose) : hauteur en d, à partir
+## de y, pour que le câble repasse à la hauteur de leur tête.
+static func _tete_prolongee(ap: Array, d: float, y: float) -> float:
+	var haut: float = y
+	for k in range(1, ap.size() - 1):
+		var dk: float = ap[k][0]
+		if absf(dk - d) >= 25.0:
+			continue
+		var k2: int = k + (1 if dk > d else -1)          # appui gardé, de l'autre côté du pylône remplacé
+		while k2 > 0 and k2 < ap.size() - 1 and absf(float(ap[k2][0]) - d) < 25.0:
+			k2 += 1 if dk > d else -1
+		var df: float = ap[k2][0]
+		if absf(dk - df) > 1.0:
+			haut = maxf(haut, float(ap[k2][1]) + (float(ap[k][1]) - float(ap[k2][1])) * (d - df) / (dk - df))
+	return haut
+
+
+## Distances des croisements avec d'autres remontées où un pylône à deux étages peut être posé (tables CROISEMENTS et
+## CROISEMENTS_CANDIDATS ; RemonteesDomaine._croisements en décide plus tard, câbles calculés), axe `pt` de longueur L.
+static func _croisements_possibles(D: Dictionary, pt: Callable, L: float) -> Array:
+	var out: Array = []
+	var cle: String = String(D["cle"])
+	for t in ["CROISEMENTS", "CROISEMENTS_CANDIDATS"]:
+		for c in DonneesStation.table(t):
+			if String(c[0]) != cle and String(c[1]) != cle:
+				continue
+			var autre: String = String(c[1]) if String(c[0]) == cle else String(c[0])
+			for E in RemonteesDonnees.LIGNES:
+				if String(E["cle"]) != autre:
+					continue
+				var axe: PackedVector2Array = RemonteesDomaine.axe_de(E)
+				# (croisement cherché sur la droite des gares pour une ligne non coudée, comme _point_croisement)
+				if not bool(E.get("axe_coude", false)):
+					axe = PackedVector2Array([axe[0], axe[-1]])
+				var d: float = 0.0
+				while d < L:
+					var d2: float = minf(d + PAS, L)
+					for k in range(axe.size() - 1):
+						var p0: Vector2 = pt.call(d)
+						var p1: Vector2 = pt.call(d2)
+						var x: Variant = Geometry2D.segment_intersects_segment(p0, p1, axe[k], axe[k + 1])
+						if x != null:
+							var dx: float = d + (d2 - d) * p0.distance_to(x) / maxf(p0.distance_to(p1), 0.01)
+							if dx >= 20.0 and dx <= L - 20.0:
+								out.append(dx)
+					d = d2
+	return out
+
+
+## Valeur en d d'un tableau relevé tous les PAS m le long de la trace.
+static func _au_droit(v: PackedFloat32Array, d: float) -> float:
+	var f: float = clampf((d - BOUT_AVAL) / PAS, 0.0, v.size() - 1.0)
+	return lerpf(v[int(f)], v[mini(int(f) + 1, v.size() - 1)], f - floorf(f))
+
+
+## Altitude de la tête du pylône de la ligne `cle` posé en (x, z) : la même pour la ligne et pour la trace. Pylône que la
+## trace ne connaît pas (croisement posé après elle) : à hauteur du câble qu'elle a prévu là — une seule tête inconnue
+## faisait refaire celles de toute la ligne, sur une trace terrassée pour d'autres. NAN sans trace.
 func tete(cle: String, x: float, z: float) -> float:
 	for c in couloirs:
 		if String(c["cle"]) == cle:
@@ -377,6 +588,7 @@ func tete(cle: String, x: float, z: float) -> float:
 			for ap in c["appuis"]:
 				if absf(d - float(ap[0])) < 1.0:
 					return float(ap[1])
+			return _tete_inconnue(c, d)
 	return NAN
 
 

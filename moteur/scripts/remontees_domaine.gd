@@ -249,11 +249,56 @@ static func axe_de(D: Dictionary) -> PackedVector2Array:
 	var a: Vector2 = monde(float(D["aval"][0]), float(D["aval"][1]))
 	var b: Vector2 = monde(float(D["amont"][0]), float(D["amont"][1]))
 	var out: PackedVector2Array = PackedVector2Array([a])
-	if bool(D.get("axe_coude", false)) and a.distance_to(b) > 1.0:
+	# (téléski dont seule la montée suit le virage, le retour allant droit : l'axe de la montée, où sont les skieurs)
+	var tk_x: bool = String(D["famille"]).begins_with("perche") and not (D["pylones"] as Array).is_empty() \
+			and (D["pylones"] as Array).all(func(p: Dictionary) -> bool: return p.has("x"))
+	if (bool(D.get("axe_coude", false)) or tk_x) and a.distance_to(b) > 1.0:
 		var u: Vector2 = (b - a).normalized()
 		for p in D["pylones"]:
 			out.append(a + u * float(p["d"]) + Vector2(-u.y, u.x) * float((p as Dictionary).get("x", 0.0)))
 	out.append(b)
+	return out
+
+
+## Distances à la gare aval posée en `a` (axe `dirh`, longueur L) des pylônes des données, dans leur ordre : à leur place au
+## sol, écartés des gares.
+static func distances_pylones(D: Dictionary, a: Vector2, dirh: Vector2, L: float) -> PackedFloat32Array:
+	var a0: Vector2 = monde(float(D["aval"][0]), float(D["aval"][1]))
+	var b0: Vector2 = monde(float(D["amont"][0]), float(D["amont"][1]))
+	var Ld: float = float(D["profil"][D["profil"].size() - 1][0])
+	var L0: float = (b0 - a0).length()
+	var u0: Vector2 = (b0 - a0) / maxf(L0, 1.0)
+	var ds: PackedFloat32Array = PackedFloat32Array()
+	var reportes_aval: int = 0
+	for p in D["pylones"]:
+		var w: Vector2 = a0 + u0 * (float(p["d"]) * L0 / maxf(Ld, 1.0))
+		var d: float = (w - a).dot(dirh)
+		# tombé dans une gare reportée : gardé juste au sortir de celle-ci, sinon le pylône manque et tout
+		# le schéma de la ligne glisse d'un cran (retour d'utilisateur, 04/11/2026 : P1 du Vallon)
+		if d < PYLONE_SORTIE_GARE:
+			d = PYLONE_SORTIE_GARE + 12.0 * reportes_aval
+			reportes_aval += 1
+		elif d > L - PYLONE_SORTIE_GARE:
+			d = L - PYLONE_SORTIE_GARE
+		ds.append(d)
+	# (plusieurs reportés côté amont : espacés depuis le dernier)
+	for ip in range(ds.size() - 2, -1, -1):
+		if ds[ip] > ds[ip + 1] - 12.0 and ds[ip + 1] >= L - PYLONE_SORTIE_GARE - 60.0:
+			ds[ip] = ds[ip + 1] - 12.0
+	return ds
+
+
+## Pylônes tels que _poser les met sur la ligne, ceux ajoutés compris : [[distance, rang dans les données ou −1], …], du bas
+## vers le haut. La trace damée des TKD s'appuie sur eux (CouloirsTkd) : même liste des deux côtés, sinon la ligne ne
+## reconnaît pas ses têtes (dernier pylône des Signal, pylônes ajoutés du 3000 — 21/12/2026).
+static func pylones_places(D: Dictionary, a: Vector2, dirh: Vector2, L: float) -> Array:
+	var out: Array = []
+	var ds: PackedFloat32Array = distances_pylones(D, a, dirh, L)
+	for kp in range(ds.size()):
+		out.append([ds[kp], kp])
+	for e_a in DonneesStation.table("PYLONES_AJOUTES").get(String(D["cle"]), []):
+		out.append([float(e_a["f"]) * L, -1])
+	out.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
 	return out
 
 
@@ -917,6 +962,7 @@ func _poser(D: Dictionary) -> void:
 	var Ld: float = float(D["profil"][D["profil"].size() - 1][0])
 	var L0: float = (b0 - a0).length()
 	var u0: Vector2 = (b0 - a0) / maxf(L0, 1.0)
+	var places: PackedFloat32Array = distances_pylones(D, a, dirh, L)
 	var py: Array = []
 	# 4 galets au moins : télécabines et télésièges, sauf les fixes pour débutants ;
 	# téléskis non concernés (retour d'utilisateur, 02/11/2026)
@@ -930,7 +976,6 @@ func _poser(D: Dictionary) -> void:
 			fines[int(e_f["k"])] = float(e_f["h"])
 		else:
 			croisements_fins.append([float(e_f["croisement_d"]), float(e_f["h"])])
-	var reportes_aval: int = 0
 	for kp in range((D["pylones"] as Array).size()):
 		var p: Dictionary = D["pylones"][kp]
 		var q: Dictionary = p.duplicate()
@@ -961,20 +1006,8 @@ func _poser(D: Dictionary) -> void:
 			q.erase("compo_estimee")
 			q["montee"] = ((cv as Dictionary)["montee"] if cv is Dictionary else cv as Array).duplicate(true)
 			q["descente"] = ((cv as Dictionary)["descente"] if cv is Dictionary else cv as Array).duplicate(true)
-		var w: Vector2 = a0 + u0 * (float(p["d"]) * L0 / maxf(Ld, 1.0))
-		q["d"] = (w - a).dot(dirh)
-		# tombé dans une gare reportée : gardé juste au sortir de celle-ci, sinon le pylône manque et tout
-		# le schéma de la ligne glisse d'un cran (retour d'utilisateur, 04/11/2026 : P1 du Vallon)
-		if float(q["d"]) < PYLONE_SORTIE_GARE:
-			q["d"] = PYLONE_SORTIE_GARE + 12.0 * reportes_aval
-			reportes_aval += 1
-		elif float(q["d"]) > L - PYLONE_SORTIE_GARE:
-			q["d"] = L - PYLONE_SORTIE_GARE
+		q["d"] = places[kp]
 		py.append(q)
-	# (plusieurs reportés côté amont : espacés depuis le dernier)
-	for ip in range(py.size() - 2, -1, -1):
-		if float(py[ip]["d"]) > float(py[ip + 1]["d"]) - 12.0 and float(py[ip + 1]["d"]) >= L - PYLONE_SORTIE_GARE - 60.0:
-			py[ip]["d"] = float(py[ip + 1]["d"]) - 12.0
 	for e_a in DonneesStation.table("PYLONES_AJOUTES").get(cle_l, []):
 		var d_a: float = float(e_a["f"]) * L
 		var i_a: int = 0

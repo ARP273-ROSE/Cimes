@@ -40,7 +40,10 @@ func _initialize() -> void:
 func _suivante() -> void:
 	_lg = null
 	if _a_faire.is_empty():
-		print("BANC_PERCHES_LIGNE " + ("OK" if _ok else "ECHEC"))
+		if "--profils" in OS.get_cmdline_user_args():
+			print("BANC_PERCHES_LIGNE relevé seulement, rien n'est jugé")
+		else:
+			print("BANC_PERCHES_LIGNE " + ("OK" if _ok else "ECHEC"))
 		_f = -1000000
 		FinBanc.quitter(self, _main, 0 if _ok else 1)
 		return
@@ -103,7 +106,7 @@ func _coupe() -> void:
 			continue
 		var l: String = "   coupe à %4.0f m :" % d
 		for m in range(-5, 6):
-			var q: Vector3 = _lg.global_transform * Vector3(4.0 * m + _lg.decalage_axe(d), 0.0, -d)
+			var q: Vector3 = _lg.global_transform * Vector3(4.0 * m + _lg.decalage_montee(d), 0.0, -d)
 			l += " %.1f/%.1f%s" % [relief._h_reel(q.x, q.z) if relief.has_method("_h_reel") else relief._hauteur_tri(q.x, q.z),
 				relief.hauteur_sol(q.x, q.z), "P" if not is_nan(float(relief.terrain_piece(q.x, q.z)[0])) else ""]
 		print(l)
@@ -115,7 +118,7 @@ func _cable(d: float) -> float:
 
 
 func _neige(d: float) -> float:
-	return _lg._sol(_lg._x_brin(true) + _lg.decalage_axe(d), -d)
+	return _lg._sol(_lg._x_brin(true) + _lg.decalage_montee(d), -d)
 
 
 ## Montée entière : [pires valeurs]. `img` : images par seconde.
@@ -231,7 +234,7 @@ func _ligne() -> void:
 	var relief: ReliefBuilder = _main.get("relief")
 	var q: float = 10.0
 	while q < _lg.longueur_h() - 5.0:
-		var vx: Vector3 = _lg.global_transform * Vector3(_lg._x_brin(true) + _lg.decalage_axe(q), 0.0, -q)
+		var vx: Vector3 = _lg.global_transform * Vector3(_lg._x_brin(true) + _lg.decalage_montee(q), 0.0, -q)
 		var hs: float = relief.hauteur_sol(vx.x, vx.z) - _lg.global_position.y
 		hm[0] += _cable(q) - _neige(q)
 		hm[1] += _cable(q) - _lg.terrain(q)
@@ -267,6 +270,22 @@ func _ligne() -> void:
 			g_r = [c_r, q]
 		q += 1.0
 	var pend: float = (VehiculeRemontee.TKD_ATTACHE + VehiculeRemontee.TKD_REPOS) if tkd else (VehiculeRemontee.TKE_REPOS + VehiculeRemontee.TKE_PERCHE)
+	if tkd:
+		# têtes : celles de la trace ? (sinon la ligne les refait sur une trace terrassée pour d'autres)
+		var inconnus: int = 0
+		var ec_t: float = 0.0
+		var ct: CouloirsTkd = (_main.get("relief") as ReliefBuilder).couloirs
+		for e_c in (ct.couloirs if ct != null else []):
+			if String(e_c["cle"]) != String(_lg.name):
+				continue
+			for i_t in range(_lg.pylones.size()):
+				var vu: bool = false
+				for ap in e_c["appuis"]:
+					if absf(float(ap[0]) - float(_lg.pylones[i_t]["d"])) < 1.0:
+						vu = true
+						ec_t = maxf(ec_t, absf(float(ap[1]) - _lg._tetes[i_t] - _lg.global_position.y))
+				inconnus += 0 if vu else 1
+		print("   têtes : %d pylônes, %d inconnus de la trace, écart %.2f m au plus avec ses appuis" % [_lg.pylones.size(), inconnus, ec_t])
 	print("   garde : câble de montée au plus bas %.2f m à %.0f m ; retour %.2f m à %.0f m, perche vide à %.2f m de la neige" % [g_m[0], g_m[1], g_r[0], g_r[1], float(g_r[0]) - pend])
 	if float(g_r[0]) - pend < 0.1:
 		print("[ECHEC] %s : perche vide dans la neige au retour" % _lg.name)
@@ -318,18 +337,22 @@ func _profil() -> void:
 		if String(e["cle"]) == j["cle"]:
 			for ap in e["appuis"]:
 				(j["appuis"] as Array).append([snappedf(float(ap[0]), 0.01), snappedf(float(ap[1]), 0.001)])
+			j["gs"] = Array(e["gs"]).map(func(v: float) -> float: return snappedf(v, 0.001))
+			j["dz"] = Array(e["dz"]).map(func(v: float) -> float: return snappedf(v, 0.001))
+			j["y_gare"] = e["y_gare"]
+			j["coude"] = Array(e["coude"]).map(func(v: Vector2) -> Array: return [snappedf(v.x, 0.01), snappedf(v.y, 0.01)])
 			j["t"] = Array(e["t"]).map(func(v: float) -> Variant: return null if is_nan(v) else snappedf(v, 0.01))
 	j["jeu"] = []
 	for e2 in (c.couloirs if c != null else []):
 		if String(e2["cle"]) == j["cle"]:
 			for d2 in range(int(_lg.longueur_h()) + 1):
-				var w2: Vector3 = _lg.global_transform * Vector3(_lg.decalage_axe(d2), 0.0, -d2)
+				var w2: Vector3 = _lg.global_transform * Vector3(_lg.decalage_montee(d2), 0.0, -d2)
 				var dm: float = 999.0
 				dm = CouloirsTkd.dist_fixes(e2["fixes"], Vector2(w2.x, w2.z))
 				j["jeu"].append(snappedf(dm, 0.1))
 	var y0: float = _lg.global_position.y
 	for d in range(int(_lg.longueur_h()) + 1):
-		var xm: float = _lg._x_brin(true) + _lg.decalage_axe(d)
+		var xm: float = _lg._x_brin(true) + _lg.decalage_montee(d)
 		var xr: float = _lg._x_brin(false) + _lg.decalage_descente(d) + _lg.decalage_axe(d)
 		j["cable"].append(snappedf(_cable(d) + y0, 0.01))
 		j["neige"].append(snappedf(_neige(d) + y0, 0.01))
@@ -337,7 +360,7 @@ func _profil() -> void:
 		j["neige_r"].append(snappedf(_lg._sol(xr, -d) + y0, 0.01))
 		if c != null:
 			var k: int = 0
-			for x in [_lg.decalage_axe(d), xm, xr]:
+			for x in [_lg.decalage_montee(d), xm, xr]:
 				var q: Vector3 = _lg.global_transform * Vector3(x, 0.0, -d)
 				j[["base", "base_m", "base_r"][k]].append(snappedf(c._base(q.x, q.z), 0.01))
 				k += 1
@@ -358,14 +381,14 @@ func _bords_pieces() -> void:
 			var prec: Vector3 = Vector3.INF
 			var dedans: bool = false
 			while d < _lg.longueur_h():
-				var q: Vector3 = _lg.global_transform * Vector3(x + _lg.decalage_axe(d), 0.0, -d)
+				var q: Vector3 = _lg.global_transform * Vector3(x + _lg.decalage_montee(d), 0.0, -d)
 				q.y = relief.hauteur_sol(q.x, q.z)
 				var ici: bool = CouloirsTkd._dans(e["pieces"], Vector2(q.x, q.z))
 				if prec != Vector3.INF and ici != dedans:
 					nb += 1
 					# (saut au passage, pente ordinaire retirée : pentes juste avant et juste après)
-					var q0: Vector3 = _lg.global_transform * Vector3(x + _lg.decalage_axe(d - 1.0), 0.0, -d + 1.0)
-					var q2: Vector3 = _lg.global_transform * Vector3(x + _lg.decalage_axe(d + 0.5), 0.0, -d - 0.5)
+					var q0: Vector3 = _lg.global_transform * Vector3(x + _lg.decalage_montee(d - 1.0), 0.0, -d + 1.0)
+					var q2: Vector3 = _lg.global_transform * Vector3(x + _lg.decalage_montee(d + 0.5), 0.0, -d - 0.5)
 					var pa: float = prec.y - relief.hauteur_sol(q0.x, q0.z)
 					var pb: float = relief.hauteur_sol(q2.x, q2.z) - q.y
 					var m: float = absf(q.y - prec.y - 0.5 * (pa + pb))
@@ -452,7 +475,7 @@ func _croisements() -> void:
 ## Un skieur tiré qui passe au pire endroit : vue de côté.
 func _prendre() -> void:
 	var xf: Transform3D = _lg.global_transform
-	var x: float = _lg._x_brin(true) + _lg.decalage_axe(_pire_d)
+	var x: float = _lg._x_brin(true) + _lg.decalage_montee(_pire_d)
 	var c: Vector3 = xf * Vector3(x, _neige(_pire_d) + 2.2, -_pire_d + 1.5)
 	var cote: float = signf(_lg._x_brin(true))
 	var cam: Camera3D = Camera3D.new()
