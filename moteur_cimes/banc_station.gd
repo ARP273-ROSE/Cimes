@@ -42,6 +42,7 @@ var _lg_bord: LigneRemontee = null
 ## `--par-la-porte` : toutes les cabines débrayables se prennent à pied, par la porte (voir l'en-tête).
 var _par_porte: bool = false
 var _etape: int = 0
+var _pas: Array = []                     # (derniers pas de l'essai de poussée)
 var _creux: Array = []
 var _cab_visee: int = -1
 var _cote_arrivee: bool = false
@@ -319,15 +320,35 @@ func _essais_quai(sk: SkieurJoueur, rm: RemonteesDomaine) -> void:
 				_etape = 1
 		1:
 			sk.chemin = [a.call(x_f, 0.0, 0.0)]
+			# (seconde moitié : il essaie aussi SE HISSER, une fois par seconde)
+			if _t > 30.0 and fmod(_t, 1.0) < 1.0 / 60.0:
+				sk.hisser()
 			# (ramené s'il glisse le long du bord vers les portes ouvertes)
 			var d0: Vector3 = a.call(x_f, 2.2, gm.y_quai() + 0.1)
-			if Vector2(sk.global_position.x - d0.x, sk.global_position.z - d0.z).length() > 0.8 and e > gm.E_BORD:
+			# (0,4 m le long du quai : au-delà, il entre dans la zone des portes ouvertes et monte dans une cabine, au hasard
+			# de son passage — Grangettes, 21/12/2026 ; en travers, il doit pouvoir atteindre le bord)
+			var le_long: Vector3 = (a.call(x_f + 1.0, 2.2, 0.0) as Vector3) - (a.call(x_f, 2.2, 0.0) as Vector3)
+			le_long.y = 0.0
+			if absf((sk.global_position - d0).dot(le_long.normalized())) > 0.4 and e > gm.E_BORD:
 				poser.call(d0, a.call(x_f, 0.0, 0.0))
+			# (derniers pas avant le bord : d'où vient un franchissement barrière fermée)
+			var tch: Array = []
+			var gf1: Node = _lg.find_children("GardeFosse", "", true, false).filter(func(n0: Node) -> bool: return n0.get("aval"))[0]
+			for ic in range(sk.get_slide_collision_count()):
+				var kc: KinematicCollision3D = sk.get_slide_collision(ic)
+				tch.append("%s %s" % [(kc.get_collider() as Node).name if kc.get_collider() != null else "?", kc.get_normal().snappedf(0.01)])
+			_pas.append("%.3f s %s e=%.3f %s dégagé=%d barrière %s couche %d ramené %d %s" % [_t, (loc - Vector3(0, y10, 0)).snappedf(0.001), e, sk.debug_marche, sk.degagements, gf1.ferme, gf1.corps.collision_layer, gf1.retenus, tch])
+			if _pas.size() > 14:
+				_pas.pop_front()
 			if _t > 0.05:
+				if e < gm.E_BORD and float(_creux[1]) >= gm.E_BORD:
+					print("       derniers pas :\n         " + "\n         ".join(_pas))
 				_noter_creux(loc, y10, e)
-			if _t > 10.0:
+			# (60 s : une quinzaine de cabines passent, portes fermées, devant lui)
+			if _t > 60.0 or not rm.a_bord.is_empty():
 				_verif("%s : poussé vers la fosse, il reste sur le quai (à pied)" % _lg.name,
-					float(_creux[0]) == INF and rm.a_bord.is_empty() and float(_creux[1]) < gm.E_BORD + 0.35 and loc.y - y10 > gm.y_quai() - 0.1, _dire_creux(loc))
+					float(_creux[0]) == INF and rm.a_bord.is_empty() and float(_creux[1]) < gm.E_BORD + 0.35 and loc.y - y10 > gm.y_quai() - 0.1,
+					"%s, ramené %d fois" % [_dire_creux(loc), gf1.retenus])
 				poser.call(a.call(x_a, gm.E_PLAT + gm.L_PLAN + 0.15, 0.0), a.call(x_a, 0.0, 0.0))
 				sk.chemin = [xf * _attente_quai(_lg, 1.5)]
 				_etape = 2
@@ -358,6 +379,7 @@ func _essais_quai(sk: SkieurJoueur, rm: RemonteesDomaine) -> void:
 				_t = 0.0
 				_phase = 2
 				if rm.a_bord.is_empty():
+					sk.chemin = []
 					poser.call(xf * _attente_quai(_lg, 1.5), a.call(x_a, 0.0, 0.0))
 				else:
 					_cab_visee = int(rm.a_bord[1])

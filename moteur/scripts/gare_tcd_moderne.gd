@@ -20,6 +20,7 @@ const RELEVE: float = H_QUAI + Y_DALLE - Y_QUAI_AVANT
 ## Écarts au chemin des cabines, vers le dehors (m).
 const E_BORD: float = LigneRemontee.QUAI_DEMI_CABINE + LigneRemontee.QUAI_JEU + 0.03      # (les coins du seuil balaient l'arc)
 const E_PLAT: float = E_BORD + 1.70
+const H_GARDE: float = 2.7                   # barrière invisible au-dessus du quai : plus haut que SkieurJoueur.HISSER_MAX
 const L_PLAN: float = 1.80                   # plan incliné le long des brins ; le double derrière la poulie
 ## Poutre de guidage, du côté intérieur : face vers la cabine, largeur, hauteur, dessus sous le niveau du quai.
 const GUIDE_E: float = 1.22
@@ -183,9 +184,9 @@ static func quais(l: LigneRemontee, g: Node3D, aval: bool) -> void:
 	# (boîtes : une nappe de triangles vue de dos n'arrêtait pas le joueur à ski, SkieurJoueur._mur_devant)
 	var segs: Array = []
 	for i in range(0, n, 4):
-		segs.append([mur[i], mur[mini(i + 4, n)]])
+		segs.append([mur[i], mur[mini(i + 4, n)], l._dehors(s0 + lerpf(x0, lz - x0, (i + mini(i + 4, n)) * 0.5 / n))])
 	for bt in bouts:
-		_mur(corps, bt[0], bt[1], 0.0, yq + 1.15)
+		_mur(corps, bt[0], bt[1], 0.0, yq + H_GARDE)
 	var garde: Garde = Garde.new()
 	garde.name = "GardeFosse"
 	garde.lg = l
@@ -195,7 +196,7 @@ static func quais(l: LigneRemontee, g: Node3D, aval: bool) -> void:
 	garde.corps.collision_layer = CollisionsJeu.COUCHE_DECOR
 	garde.corps.collision_mask = 0
 	for sg in segs:
-		_mur(garde.corps, sg[0], sg[1], yq - 0.02, yq + 1.5)
+		_mur(garde.corps, sg[0], sg[1], yq - 0.02, yq + H_GARDE, 0.6, sg[2] * -0.26)
 	garde.add_child(garde.corps)
 	garde.pied = StaticBody3D.new()
 	garde.pied.name = "Pied"
@@ -207,13 +208,15 @@ static func quais(l: LigneRemontee, g: Node3D, aval: bool) -> void:
 	g.add_child(garde)
 
 
-## Boîte de 8 cm d'épaisseur dressée de `a` à `b`, entre les hauteurs y0 et y1.
-static func _mur(corps: StaticBody3D, a: Vector3, b: Vector3, y0: float, y1: float) -> void:
+## Boîte dressée de `a` à `b` entre les hauteurs y0 et y1, de 8 cm d'épaisseur, ou de `ep` décalée de `dec`. (Bord du
+## quai : 60 cm vers la fosse, même face côté quai ; pris entre une cabine qui avance et une paroi de 8 cm, le joueur
+## pouvait être repoussé du mauvais côté.)
+static func _mur(corps: StaticBody3D, a: Vector3, b: Vector3, y0: float, y1: float, ep: float = 0.08, dec: Vector3 = Vector3.ZERO) -> void:
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var bx: BoxShape3D = BoxShape3D.new()
-	bx.size = Vector3(0.08, y1 - y0, a.distance_to(b) + 0.05)
+	bx.size = Vector3(ep, y1 - y0, a.distance_to(b) + 0.05)
 	cs.shape = bx
-	cs.transform = Transform3D(Basis(Vector3.UP, atan2(b.x - a.x, b.z - a.z)), (a + b) * 0.5 + Vector3(0, (y0 + y1) * 0.5, 0))
+	cs.transform = Transform3D(Basis(Vector3.UP, atan2(b.x - a.x, b.z - a.z)), (a + b) * 0.5 + dec + Vector3(0, (y0 + y1) * 0.5, 0))
 	corps.add_child(cs)
 
 
@@ -249,8 +252,13 @@ class Garde extends Node3D:
 	var pied: StaticBody3D = null            # au pied du plan incliné, pour qui est à skis
 	var ferme: bool = true
 	var reposes: int = 0                     # (banc : fois où il a fallu le reposer sur le quai)
+	var retenus: int = 0                     # (banc : fois où il a franchi le bord fermé et y a été ramené)
+	var _sur: Vector3 = Vector3.INF          # dernière place sur le quai, bord fermé (repère de la ligne)
 	var _t: float = 0.0
 	var _t_fosse: float = 0.0
+
+	func _ready() -> void:
+		process_priority = 110                 # après SkieurJoueur (100)
 
 	func _process(d: float) -> void:
 		_t -= d
@@ -268,6 +276,16 @@ class Garde extends Node3D:
 			return
 		var gare: GDScript = LigneRemontee.GareTcdModerne
 		var e: float = gare.ecart(lg, aval, p).x
+		# (bord fermé une image plus tôt et le voilà de l'autre côté, d'un pas : ramené où il était)
+		if ferme and _sur != Vector3.INF and sk.actif and not sk.embarque and e < E_BORD and gare.au_droit(lg, aval, p) \
+				and Vector2(p.x - _sur.x, p.z - _sur.z).length() < 1.0:
+			sk.global_position = lg.global_transform * _sur
+			sk.velocity = Vector3.ZERO
+			retenus += 1
+			return
+		_sur = lg.global_transform.affine_inverse() * sk.global_position if e >= E_BORD and p.y > H_QUAI - 0.25 and p.y < H_QUAI + 0.2 and not sk.embarque else Vector3.INF
+		if not sk.embarque and p.y > -0.6 and p.y < 3.0 and gare.au_droit(lg, aval, p) and e < gare.e_pied(lg, aval, p):
+			sk.quai_garde = Engine.get_process_frames()
 		var a_skis: bool = sk.chausse and not sk.embarque and p.y > -0.6 and gare.au_droit(lg, aval, p)
 		if sk.chausse and sk.has_meta("skis_main"):
 			sk.remove_meta("skis_main")
