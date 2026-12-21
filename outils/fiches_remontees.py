@@ -473,12 +473,39 @@ def places_compatibles(ligne: dict, f: dict) -> bool:
     """Places de la carte (non estimées) et du code de la fiche : un écart franc trahit un autre appareil du même nom
     (le 3S de 24 places des Grands Montets n'est pas l'ancien téléphérique de 60)."""
     p = int(ligne.get("places", 0) or 0)
+    cle = places_releve(str(ligne.get("cle", "")), {})
+    if cle and cle in places_du_code(str(f.get("nom", ""))):
+        # (la clé garde les places de la carte ; celles de la ligne ont pu être réécrites par la fiche d'un appareil
+        # remplacé, et la fiche de l'appareil actuel était alors refusée à chaque pose suivante)
+        return True
     if p <= 1 or "places" in ligne.get("estime", []) or ligne.get("famille") in ("teleski", "tapis", "funiculaire"):
         return True
     nombres = places_du_code(str(f.get("nom", "")))
     if not nombres or p in nombres:
         return True
     return max(p, nombres[0]) / min(p, nombres[0]) <= 1.3
+
+
+def appareil_actuel(k: str, cle: str, toutes: dict, mots_f: dict, reste: dict) -> str:
+    """Fiche de l'appareil en service quand `k` est celle d'un appareil remplacé : même nom, même domaine, genre
+    proche, plus récente, et les places de la clé — ou, si aucune fiche du nom ne les a, `k` inchangée. (Le TSF3 des
+    Brochaux de 1980 allait au débrayable 6 places de 2015 : sa longueur était plus proche de 20 m.)"""
+    places, f = places_releve(cle, {}), toutes[k]
+    if not places or places in places_du_code(str(f.get("nom", ""))):
+        return k
+    alt = altitudes_fiche(f)
+    choix = []
+    for q, g in toutes.items():
+        if q == k or mots_f[q] != mots_f[k] or not familles_proches(f.get("famille", ""), g.get("famille", "")) \
+                or places not in places_du_code(str(g.get("nom", ""))) or g.get("annee", 0) <= f.get("annee", 0) \
+                or g.get("domaine", [])[:2] != f.get("domaine", [])[:2] or reste.get(q, 1) <= 0 \
+                or numeros(nom_propre(str(g.get("nom", "")))) != numeros(nom_propre(str(f.get("nom", "")))):
+            continue
+        alt_g = altitudes_fiche(g)
+        if alt and alt_g and abs(alt[0] - alt_g[0]) + abs(alt[1] - alt_g[1]) > 150.0:
+            continue
+        choix.append(q)
+    return max(choix, key=lambda q: toutes[q].get("annee", 0)) if choix else k
 
 
 def places_du_code(titre: str) -> list:
@@ -663,16 +690,24 @@ def poser(fiches_json, releve, domaines, complement=None):
         # fiches du même appareil (pages en double, ou l'ancien et l'actuel du même nom aux mêmes gares) : la plus
         # récente.
         rivales = [c for c in couples[i + 1:] if c[1] == cles and c[2] != k and c[0] >= note - 0.05 and libre(c[2], cles, c[3])]
+        k = appareil_actuel(k, cles[0], toutes, mots_f, reste)
+        rivales = [c for c in rivales if c[2] != k and appareil_actuel(c[2], cles[0], toutes, mots_f, reste) != k]
         if any(not meme_appareil(k, c[2]) for c in rivales):
             ambigues.update(cles)
             bilan.setdefault("ambigues", []).append([str(lignes[cles[0]]["ligne"].get("nom", cles[0])), toutes[k]["nom"]]
                                                      + [toutes[c[2]]["nom"] for c in rivales])
             continue
         k = max([k] + [c[2] for c in rivales], key=lambda x: (toutes[x].get("annee", 0), x == k))
+        libre(k, cles, mode)
         reste[k] -= 1
         for c in cles:
             pose[c] = (k, note, mode)
             noms_pris.setdefault(k, set()).add(sans_accent(str(lignes[c]["ligne"].get("nom", c))))
+    # fiche imposée (remontees_actuelles.json) : appareil dont la clé ne dit pas les places actuelles
+    actuelles = json.loads((Path(__file__).resolve().parent / "remontees_actuelles.json").read_text(encoding="utf-8"))
+    for c, r in actuelles["remontees"].get(dossier.name, {}).items():
+        if c in lignes and r.get("fiche") in toutes:
+            pose[c] = (r["fiche"], 9.0, "imposée")
     # tronçons restés sans fiche d'une ligne dont un tronçon a la sienne : ce qui vaut pour toute la ligne
     for chaine in chaines:
         donneurs = [pose[c] for c in chaine if c in pose and pose[c][2] in ("nom", "hors domaine")]
@@ -761,7 +796,7 @@ def lieux_voisins(lignes: dict, bilan: dict, rayon_m: float = 1500.0):
 def places_releve(cle: str, ligne: dict) -> int:
     """Places de la remontée d'après la carte : celles de sa clé (« tsd6_brochaux » : 6), que les fiches posées
     n'ont pas réécrites, sinon celles de la ligne."""
-    m = re.match(r"ts[df](\d+)_", cle)
+    m = re.match(r"(?:ts[df]|tcd)(\d+)_", cle)
     return int(m.group(1)) if m else int(ligne.get("places") or 0)
 
 
@@ -776,6 +811,11 @@ def appliquer(chemin: Path, ligne: dict, f: dict, partage: bool, bilan: dict):
     lieu = lieu_fiche(f)
     if lieu and (not ligne.get("quartier") or ligne.get("quartier_source") in ("fiche", "voisine")):
         ligne["quartier"], ligne["quartier_source"] = lieu, "fiche"
+
+    # code du téléski (TKD perches débrayables, TKE / TKE2 enrouleurs, TKF perches fixes) : choix du véhicule dessiné
+    # (vitesses_remontees.vehicules_teleskis)
+    if ligne.get("famille") == "teleski" and str(f.get("code", "")).startswith("TK"):
+        ligne["code_fiche"] = str(f["code"])
 
     def sur(champ, valeur, marque=None):
         ligne[champ] = valeur
@@ -885,6 +925,8 @@ def main() -> int:
         fiches(a.brut, a.sortie)
     elif a.quoi == "poser-recherche":
         poser_web(a.fiches_web, a.releve)
+        import vitesses_remontees       # (dernière étape des stations sans complément ; sans effet la seconde fois)
+        print(json.dumps({"vitesses": vitesses_remontees.regler_releve(Path(a.releve))}))
     else:
         poser(a.fiches, a.releve, a.domaine)
     return 0

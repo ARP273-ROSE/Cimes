@@ -732,6 +732,9 @@ def main() -> None:
     if len(sys.argv) != 3:
         raise SystemExit(__doc__)
     print(json.dumps(completer(Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")))))
+    # vitesses nominales et appareils en service (jamais sous la vitesse du 21/12/2026)
+    import vitesses_remontees
+    print(json.dumps({"vitesses": vitesses_remontees.regler_releve(Path(sys.argv[1]))}))
 
 
 if __name__ == "__main__":

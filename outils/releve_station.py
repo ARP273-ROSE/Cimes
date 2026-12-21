@@ -529,10 +529,11 @@ def main() -> int:
         profil = [[round(longueur * k / m, 2), round(hauteur(a_xz[0] + ux * longueur * k / m, a_xz[1] + uz * longueur * k / m) - h_aval, 2)]
                   for k in range(m + 1)]
         duree = nombre(tags.get("aerialway:duration") or tags.get("duration"), 0.3, 60)
-        if duree and 0.5 <= longueur / (duree * 60.0) <= 12.0:
+        # (longueur / durée : une moyenne, gares comprises, toujours sous la vitesse nominale — un plancher au plus, pas
+        # une vitesse ; prise telle quelle, elle donnait des débrayables à 4,39 m/s et des fixes à 1,64)
+        if duree and vitesse < longueur / (duree * 60.0) <= 12.0:
             vitesse = round(longueur / (duree * 60.0), 2)
-        else:
-            estime.append("vitesse")
+        estime.append("vitesse")
         debit = nombre(tags.get("aerialway:capacity"), 50, 20000) or 0.0
         if debit and famille not in ("telepherique", "funiculaire", "tapis"):
             espacement = min(max(round(vitesse * 3600.0 * places / debit, 1), 6.0), 400.0)
