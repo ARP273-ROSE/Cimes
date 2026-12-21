@@ -1,5 +1,18 @@
 # Journal de Cimes
 
+## 0.2.25 — Télécabine « œuf », cabines, câbles et sièges (21/12/2026)
+
+- **Télécabine « œuf »** : redessinée avec toutes ses pièces (levier du toit, banquettes, joints, pince) ; les deux
+  coques s'ouvrent de 30° ; porte-skis garnis selon le nombre de passagers.
+- **Aiguille du Midi** : cabine redessinée, dedans comme dehors.
+- **Télécabines Diamond de 8 et 10 places** : suspente plus longue, à ses vraies proportions.
+- **Petites télécabines anciennes** : cabines rouges au lieu des bleues.
+- **Téléphériques** : câbles sans arrondi ni cassure en sortie de gare ; câble tracteur qui pend naturellement.
+- **Télésièges** : siège choisi selon l'appareil et son époque (répartition estimée) ; garde-corps et repose-pieds
+  écartés des passagers.
+- **À venir** : les vitesses corrigées de 59 remontées et le nouveau rocher du sommet de l'Aiguille du Midi sont dans
+  les paquets de stations ; ils arriveront avec les paquets de la prochaine version.
+
 ## 0.2.24 — Télécabine « œuf » (19/12/2026)
 
 - **Télécabine « œuf »** : plus de portes découpées ; les deux demi-coques entières pivotent sur leur charnière
