@@ -524,6 +524,10 @@ func _a_garder() -> Array:
 			garder.append(n)
 	for r in _ressorts + _machoires:
 		garder.append(r)
+	# (pince des œufs : les galets de levier roulent sous la came, GareOeuf)
+	for m in _machoires + [_machoire]:
+		if m != null and (m as Node3D).get_meta("geo", {}).has("z_leviers") and m.has_node("GaletCame"):
+			garder.append(m.get_node("GaletCame"))
 	for g in _galets_roul:
 		garder.append(g)
 	for dc in _demi_chariots:
@@ -651,6 +655,8 @@ func _pince_debrayable_dans(p: Node3D) -> Node3D:
 	if not pg.is_empty():
 		_ressorts.append_array(pg[1])
 		_galets_roul.append_array(pg[2])
+		if pg.size() > 3:
+			_machoires.append_array(pg[3])
 		return pg[0]
 	var L: float = 0.30
 	var travers: Basis = Basis(Vector3.FORWARD, PI * 0.5)

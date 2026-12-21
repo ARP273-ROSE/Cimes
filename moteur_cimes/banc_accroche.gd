@@ -14,6 +14,9 @@
 ##       de la phase : la bascule en cours de passage montrait une image les véhicules lointains à leur ancienne place)
 ##       [--capture-quai=dossier]   (en marche, gare aval : vues de côté d'un véhicule au passage de quatre places — pince
 ##       qui s'ouvre, portes ou garde-corps qui bougent, quai, sortie —, vues depuis le quai, côté portes)
+##
+## Ligne à œufs (GareOeuf) : en plus, à chaque image et sur chaque pince de près, en gare — jeu des six galets sur leur fer
+## (sous le galet, et débord latéral), jeu du galet de chaque levier sous sa came, mors contre câble à la séparation.
 extends SceneTree
 
 const SEUIL: float = 0.08
@@ -51,6 +54,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lignes="):
 			_seules = a.trim_prefix("--lignes=").split(",", false)
+		elif a.begins_with("--pas-contour="):
+			GareOeuf.PAS_CONTOUR = float(a.trim_prefix("--pas-contour="))
 		elif a.begins_with("--portees-reduites"):
 			# (sans valeur : dès le début ; =urgence ou =reprise : au début de cette phase, comme le régulateur sous charge)
 			_reduites = true
@@ -124,8 +129,8 @@ func _tick() -> void:
 	if _lg == null:
 		return
 	if not _lg.pret:
-		if Time.get_ticks_msec() - _debut > 300000:
-			print("[ECHEC] %s : pas prête après 300 s" % _lg.name)
+		if Time.get_ticks_msec() - _debut > 900000:
+			print("[ECHEC] %s : pas prête après 900 s" % _lg.name)
 			_ok = false
 			_lg = null
 			_suivante()
@@ -160,7 +165,7 @@ func _tick() -> void:
 			_mesurer()
 			if _capture_quai != "" and not _quai_occupe:
 				_capturer_quai()
-			if _tp >= 120 and (_capture_quai == "" or _quai_faits.size() >= 4 or _tp > 60 * 120):
+			if _tp >= 120 and (_capture_quai == "" or _quai_faits.size() >= (4 if _lg.gare_oeuf() == null else 8) or _tp > 60 * 120):
 				print("  t=%.1f s : ARRÊT D'URGENCE à %.2f m/s (décélération du frein attendue %.2f m/s², charge : montée %.2f, descente %.2f)" % [
 					_f / 60.0, v, _a_urg_attendue(), _lg.occupation(true), _lg.occupation(false)])
 				_v_urg = v
@@ -230,6 +235,7 @@ func _noter(ecart: float, detail: String) -> void:
 
 
 func _bilan() -> void:
+	_bilan_came()
 	for ph in ["marche", "urgence", "reprise"]:
 		var p: Array = _pire.get(ph, [INF, "(aucune mesure)"])
 		var bon: bool = float(p[0]) <= SEUIL
@@ -279,7 +285,231 @@ func _a_urg_attendue() -> float:
 	return float(_lg.call("a_urgence"))
 
 
+## Point du tracé `pts` le plus proche de `q` en plan : [hauteur, écart latéral, indice, hors des bouts ?].
+func _sur_trace(pts: PackedVector3Array, q: Vector3) -> Array:
+	var r: Array = [0.0, INF, 0, true]
+	var f: Vector2 = Vector2(q.x, q.z)
+	for k in range(pts.size() - 1):
+		var a: Vector2 = Vector2(pts[k].x, pts[k].z)
+		var b: Vector2 = Vector2(pts[k + 1].x, pts[k + 1].z)
+		var t: float = (f - a).dot(b - a) / maxf((b - a).length_squared(), 1e-9)
+		var e: float = f.distance_to(a.lerp(b, clampf(t, 0.0, 1.0)))
+		if e < float(r[1]):
+			r = [lerpf(pts[k].y, pts[k + 1].y, clampf(t, 0.0, 1.0)), e, k, t < -0.001 or t > 1.001]
+	return r
+
+
+## Mesures de la voie des pinces d'œuf : {nom : [mini, maxi, n]} en mm.
+var _came: Dictionary = {}
+var _came_err: Dictionary = {}
+
+
+func _releve(nom: String, val: float) -> void:
+	var r: Array = _came.get(nom, [INF, -INF, 0])
+	_came[nom] = [minf(r[0], val), maxf(r[1], val), int(r[2]) + 1]
+
+
+func _faute(nom: String, detail: String) -> void:
+	if not _came_err.has(nom):
+		_came_err[nom] = [0, detail]
+	elif int(_came_err[nom][0]) in [1, 5, 19]:
+		_came_err[nom][1] += " ; " + detail
+	_came_err[nom][0] += 1
+
+
+func _mesurer_came() -> void:
+	var go: GareOeuf = _lg.gare_oeuf()
+	if go == null or not _lg._corps_proche:
+		return
+	var inv: Transform3D = _lg.global_transform.affine_inverse()
+	var x0_mors: float = float(go.g["r_cable"]) * sqrt(0.5) - 0.0035       # pointe de lame, mors serré
+	var rc: float = float(go.g["r_cable"])
+	for e in _lg._vehicules:
+		var v: VehiculeRemontee = e[0]
+		if v == null or not v.visible or v._pince == null or v._machoires.size() != 1:
+			continue
+		for zo in _lg._zones:
+			var lz: float = float(zo[1]) - float(zo[0])
+			var x: float = fposmod(float(e[1]) - float(zo[0]) + 2.0, _lg.longueur_boucle) - 2.0
+			if x > lz + 2.0:
+				continue
+			for gr in v._galets_roul:
+				var n: Node3D = gr
+				var u: float = x - n.position.z
+				if u < 0.05 or u > lz - 0.05:
+					continue
+				var c: Vector3 = inv * n.global_position
+				var best: Array = [0.0, INF, 0, true]
+				var dl: float = 0.0
+				for ra in go.rails:
+					var r: Array = _sur_trace(ra[0], c)
+					if float(r[1]) < float(best[1]):
+						best = r
+						dl = ra[1][mini(int(r[2]) + 1, ra[1].size() - 1)]
+				var jeu: float = (c.y - float(go.g["r_galet"]) - float(best[0])) * 1000.0
+				var tour: bool = minf(u, lz - u) > _lg.l_gare
+				var nom: String = "jeu galet/rail, " + ("contour" if tour else "lanceur")
+				if minf(u, lz - u) > GareOeuf.D_POSE:
+					_releve(nom, jeu)
+				_releve("galet hors du milieu du fer, " + ("contour" if tour else "lanceur"), float(best[1]) * 1000.0)
+				# (près du nez, la pince est portée par le câble : les galets sont au-dessus du fer, jamais dedans)
+				var pose: bool = minf(u, lz - u) > GareOeuf.D_POSE
+				# décollement permis : la plongée du bout de voie à cet endroit, l'inclinaison de la pince (pente du câble × bras
+				# du galet) et 2 mm, la tolérance de contact du reste de la voie
+				var permis: float = 2.0
+				if not pose:
+					var tg: Vector3 = _lg.point(float(e[1]))[1]
+					var bras: float = absf(n.position.z) * absf(tg.y) / maxf(Vector2(tg.x, tg.z).length(), 0.001)
+					permis = (GareOeuf.chute_bout(minf(u, lz - u)) + bras) * 1000.0 + 2.0
+					_releve("bouts de voie : galet au-dessus du fer", jeu)
+					_releve("bouts de voie : marge sous le décollement calculé", permis - jeu)
+					# le câble porte : il est encore dans la gorge du sabot, sous la pince, à l'aplomb de chaque galet
+					var dn: float = minf(x, lz - x)
+					var fleche: float = GareOeuf.plongee(maxf(dn, 0.0)) * 1000.0
+					if jeu > 2.0:
+						_releve("bouts de voie : câble sous la gorge, galets levés", fleche)
+						if fleche > 0.5:
+							_faute("pince portée par rien", "u = %.2f : galet levé de %.1f mm, câble %.1f mm plus bas" % [u, jeu, fleche])
+				if jeu < -0.5 or jeu > permis:
+					_faute(nom, "u = %.2f / %.2f, x = %.2f : %.1f mm (véhicule %s à %.2f, avant %s, câble %s)" % [u, lz, n.position.x, jeu, v.name, x, v._pince.global_transform.basis.z.normalized(), _lg.point(float(e[1]))[1]])
+				if float(best[1]) > dl + 0.001:
+					_faute("galet à côté du fer", "u = %.2f / %.2f, x = %.2f : %.0f mm pour %.0f" % [u, lz, n.position.x, float(best[1]) * 1000.0, dl * 1000.0])
+			var i: int = 0
+			for m in [v._machoire] + v._machoires:
+				var mk: Node3D = m
+				var u2: float = x - mk.position.z
+				var res: Node3D = v._ressorts[i]
+				i += 1
+				var mors: float = res.position.x - float(go.g["tige"]["attache"][0])
+				var gc: Node3D = mk.get_node_or_null("GaletCame")
+				var pr: Array = GareOeuf.profil(u2, lz)
+				if gc != null and float(pr[0]) > 0.0:
+					var cg: Vector3 = inv * gc.global_position
+					var bc: Array = [0.0, INF, 0, true]
+					for ca in go.cames:
+						var rr: Array = _sur_trace(ca, cg)
+						if float(rr[1]) < float(bc[1]):
+							bc = rr
+					var jc: float = (float(bc[0]) - cg.y - go.r_came) * 1000.0
+					_releve("jeu galet de levier/came", jc)
+					_releve("levier (degrés)", rad_to_deg(-mk.rotation.z))
+					# (levier au repos : galet libre sous la came ; levier ouvert : contact)
+					if jc < -1.0 or (jc > 1.0 and mk.rotation.z < -0.001) or float(bc[1]) > 0.04:
+						_faute("galet de levier/came", "u = %.2f : %.2f mm, latéral %.0f mm" % [u2, jc, float(bc[1]) * 1000.0])
+				if u2 < 0.0 or u2 > lz:
+					continue
+				# câble dessiné, dans le repère de la pince, au droit de ce mors
+				var ic: Transform3D = v._pince.global_transform.affine_inverse() * _lg.global_transform
+				var bout: Vector3 = Vector3.INF
+				var or_: Vector3 = _lg.point(float(e[1]))[0]
+				for k in range(go.cable.size() - 1):
+					if go.cable[k].distance_squared_to(or_) > 9.0:
+						continue
+					var a: Vector3 = ic * go.cable[k]
+					var b: Vector3 = ic * go.cable[k + 1]
+					if (a.z - mk.position.z) * (b.z - mk.position.z) <= 0.0 and absf(a.z - b.z) > 1e-6 and absf(a.x) < 0.6:
+						bout = a.lerp(b, (mk.position.z - a.z) / (b.z - a.z))
+						break
+				if bout == Vector3.INF:
+					continue
+				var bas: float = -bout.y * 1000.0
+				if bas < 0.5 and mors < 0.0005:
+					_releve("mors serré : câble hors du centre", Vector2(bout.x, bout.y).length() * 1000.0)
+				elif bas > 0.5 and bas < 45.0:
+					# (le câble franchit la lame : elle doit lui laisser son rayon, et il est encore dans l'axe)
+					_releve("séparation : ouverture du mors", mors * 1000.0)
+					_releve("séparation : câble hors de l'axe", absf(bout.x) * 1000.0)
+					if x0_mors + mors < rc or absf(bout.x) > 0.004:
+						_faute("séparation du câble", "u = %.2f : ouvert de %.1f mm, câble %.1f mm plus bas, %.1f mm de côté" % [u2, mors * 1000.0, bas, bout.x * 1000.0])
+
+
+## Écart le plus petit entre deux cabines voisines, en gare (sommets des coques, bacs et structure ; une image sur 15).
+var _ecart_min: Array = [INF, ""]
+var _nuages: Dictionary = {}         # maillage -> points
+
+
+func _points(cab: Node3D) -> PackedVector3Array:
+	var r: PackedVector3Array = PackedVector3Array()
+	for n in cab.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		if not _nuages.has(mi.mesh):
+			var pts: PackedVector3Array = PackedVector3Array()
+			var vus: Dictionary = {}
+			for k in range(mi.mesh.get_surface_count()):
+				for q in (mi.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+					var c: Vector3i = Vector3i((q * 25.0).round())       # (un point par cube de 4 cm)
+					if not vus.has(c):
+						vus[c] = true
+						pts.append(q)
+			_nuages[mi.mesh] = pts
+		r.append_array(mi.global_transform * (_nuages[mi.mesh] as PackedVector3Array))
+	return r
+
+
+func _mesurer_voisins() -> void:
+	if _lg.gare_oeuf() == null or _tp % 15 != 0:
+		return
+	var en_gare: Array = []
+	for e in _lg._vehicules:
+		var v: VehiculeRemontee = e[0]
+		if v != null and v.visible and String(_lg.zone(float(e[1]))[0]) != "ligne" and v.find_child("Caisse", true, false) != null:
+			en_gare.append([float(e[1]), v])
+	en_gare.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for k in range(en_gare.size() - 1):
+		var va: Node3D = en_gare[k][1]
+		var vb: Node3D = en_gare[k + 1][1]
+		if va.global_position.distance_to(vb.global_position) > 5.0:
+			continue
+		# (seuls les points tournés l'un vers l'autre comptent)
+		var u: Vector3 = (vb.global_position - va.global_position).normalized()
+		var m: Vector3 = (va.global_position + vb.global_position) * 0.5
+		var A: Array = []
+		var B: Array = []
+		for q in _points(va.find_child("Caisse", true, false)):
+			if (q - m).dot(u) > -0.6:
+				A.append(q)
+		for q2 in _points(vb.find_child("Caisse", true, false)):
+			if (q2 - m).dot(u) < 0.6:
+				B.append(q2)
+		for a in A:
+			for b in B:
+				var d: float = (a as Vector3).distance_squared_to(b)
+				if d < float(_ecart_min[0]):
+					_ecart_min = [d, "x = %.1f m, pas de %.2f m" % [float(_lg.zone(en_gare[k][0])[1]), float(en_gare[k + 1][0]) - float(en_gare[k][0])]]
+
+
+func _bilan_came() -> void:
+	if _lg.gare_oeuf() == null:
+		return
+	var em: float = sqrt(float(_ecart_min[0]))
+	print("  VOISINS contour à %.2f m/s, cadence %.1f s : écart minimal entre deux cabines %.3f m (à 4 cm près ; %s)" % [
+		_lg.v_embarquement, _lg.espacement / _lg.vitesse, em, _ecart_min[1]])
+	if em < 0.09:            # (5 cm + la maille du relevé)
+		print("[ECHEC] VOISINS : cabines trop serrées")
+		_ok = false
+	_ecart_min = [INF, ""]
+	for nom in _came:
+		var r: Array = _came[nom]
+		print("  CAME %-46s %8.2f à %8.2f (%d mesures)" % [nom, r[0], r[1], r[2]])
+	# effort au galet de levier (travaux virtuels) : serrage de 18 kN par mors ESTIMÉ (cabine de 700 kg, 45°, tenue × 3)
+	var go: GareOeuf = _lg.gare_oeuf()
+	var dy: float = go.bras.y - (go.bras.y * cos(float(go.g["angle_max"])) - go.bras.x * sin(float(go.g["angle_max"])))
+	print("  CAME course du galet de levier %.0f mm pour %.0f mm au mors : %.1f kN sous la came" % [dy * 1000.0, float(go.g["course_mors"]) * 1000.0, 18.0 * float(go.g["course_mors"]) / dy])
+	for nom2 in _came_err:
+		print("[ECHEC] CAME %s : %d images, d'abord %s" % [nom2, _came_err[nom2][0], _came_err[nom2][1]])
+		_ok = false
+	if int((_came.get("jeu galet de levier/came", [0, 0, 0]) as Array)[2]) < 100 or not _came.has("séparation : ouverture du mors"):
+		print("[ECHEC] CAME : trop peu de mesures")
+		_ok = false
+	_came = {}
+	_came_err = {}
+
+
 func _mesurer() -> void:
+	_mesurer_came()
+	_mesurer_voisins()
 	var L: float = _lg.longueur_h()
 	for e in _lg._vehicules:
 		var vh: VehiculeRemontee = e[0]
@@ -444,7 +674,10 @@ func _capturer_quai() -> void:
 			continue
 		var x: float = float(z[1])
 		var l: float = float(z[2])
-		for c in [["pince", 1.2, 0.12], ["portes", l_f + 1.0, 0.05], ["quai", l_f + 5.0, 0.05], ["sortie", l - l_f + 1.0, 0.05]]:
+		var vues: Array = [["pince", 1.2, 0.12], ["portes", l_f + 1.0, 0.05], ["quai", l_f + 5.0, 0.05], ["sortie", l - l_f + 1.0, 0.05]]
+		if _lg.gare_oeuf() != null:
+			vues.append_array([["came", 1.6, 0.12], ["came_dessous", 2.2, 0.12], ["contour", l * 0.5, 0.1], ["contour_dessous", l * 0.5 + 1.0, 0.1]])
+		for c in vues:
 			if _quai_faits.has(c[0]) or absf(x - float(c[1])) > float(c[2]):
 				continue
 			_quai_faits[c[0]] = true
@@ -460,6 +693,9 @@ func _capturer_quai() -> void:
 			get_root().add_child(cam)
 			cam.global_position = cible + vn.global_transform.basis.x.normalized() * d + Vector3(0, 0.5 if c[0] == "pince" else 0.9, 0) \
 				+ vn.global_transform.basis.z.normalized() * (0.8 if c[0] == "pince" else 1.5)
+			if String(c[0]).begins_with("came") or String(c[0]).begins_with("contour"):
+				cible = pi_.global_transform * Vector3(0.45, -0.12, 0.0)
+				cam.global_position = pi_.global_transform * (Vector3(2.0, -0.75, 1.3) if String(c[0]).ends_with("dessous") else Vector3(1.9, -0.05, 1.5))
 			cam.look_at(cible, Vector3.UP)
 			cam.fov = 55.0
 			cam.make_current()

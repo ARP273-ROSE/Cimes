@@ -184,6 +184,8 @@ func construire() -> void:
 		# leur longueur et se rentraient dedans en gare (retour d'utilisateur,
 		# 27/10/2026)
 		v_embarquement = V_EMBARQUEMENT_3S
+	elif famille.begins_with("cabine") and PinceCable.ligne_oeuf(self):
+		v_embarquement = GareOeuf.vitesse_contour(espacement / maxf(vitesse, 0.5))
 	if fixe():
 		v_embarquement = vitesse
 	contenu_prepare = false
@@ -2409,6 +2411,8 @@ func _gare(aval: bool) -> void:
 	var R: float = voie * 0.5
 	# la roue tourne (nœud à part) ; arbre et bâti restent dans la gare
 	var cp: Vector3 = Vector3(x_poulie(aval), H_CABLE_GARE + (Y_HAUT_FUNITEL if funitel() else 0.0), zc)
+	if gare_oeuf() != null:
+		cp.y -= GareOeuf.CHUTE          # (câble plongé sous les pinces ouvertes)
 	var pivot: Node3D = g
 	var bas_roue: Basis = Basis.IDENTITY
 	if famille == "perche_debrayable":
@@ -2458,7 +2462,8 @@ func _gare(aval: bool) -> void:
 			var zd: float = znez + signf(dz) * (Z_DEVIATION + 0.7 * k)
 			# sous le câble, côté intérieur : là où il s'enroule (convexe)
 			var xd: float = sx * (_x_rentre(Z_DEVIATION + 0.7 * k, aval) - 0.21 - diametre_cable * 0.0005)
-			RemonteeKit.galet(g, Vector3(xd, H_CABLE_GARE, zd), 0.21)
+			var yd: float = H_CABLE_GARE - (GareOeuf.plongee(Z_DEVIATION + 0.7 * k) if gare_oeuf() != null else 0.0)
+			RemonteeKit.galet(g, Vector3(xd, yd, zd), 0.21)
 			(g.get_child(g.get_child_count() - 1) as Node3D).transform.basis = Basis(Vector3.FORWARD, 0.0).scaled(Vector3.ONE * 0.21 / RollerMesh.R_BANDE)
 			RemonteeKit.boite_en(g, Vector3(0.22, 0.04, 0.30), Vector3(xd, H_CABLE_GARE + 0.16, zd), "galva_pylone")
 			RemonteeKit.boite_en(g, Vector3(0.10, 1.4, 0.10), Vector3(xd, H_CABLE_GARE + 0.86, zd), "galva_pylone")
@@ -4380,11 +4385,28 @@ static func galet_a108(t: float) -> Vector2:
 	return PinceCable.galet(t)
 
 
+## Rails, cames et guide propres à la pince des télécabines œuf ; null pour toutes les autres lignes.
+var _gare_oeuf: GareOeuf = null
+var _gare_oeuf_vu: bool = false
+
+
+func gare_oeuf() -> GareOeuf:
+	if not _gare_oeuf_vu:
+		_gare_oeuf_vu = true
+		if not fixe() and not teleski() and not tricable() and not vaetvient() and not pulsee() and PinceCable.ligne_oeuf(self) \
+				and PinceCable.geo_ligne(self).has("z_leviers"):
+			_gare_oeuf = GareOeuf.new(self)
+	return _gare_oeuf
+
+
 ## Rail d'ouverture des pinces : un fer plat au-dessus de la roue, à chaque bout du lanceur
 ## seulement : pente descendante (la roue descend, les ressorts se compriment, le mors
 ## s'ouvre), compression maximale au débrayage, puis pente inverse plus raide (le mors se
 ## referme à vide). Suspendu au carénage.
 func _rail_ouverture(aval: bool) -> void:
+	if gare_oeuf() != null:
+		gare_oeuf().dessiner(aval)
+		return
 	var s0: float = s_gare(aval, 0.0)
 	var l: float = longueur_zone(aval)
 	var r_node: Node3D = Node3D.new()
@@ -4607,7 +4629,8 @@ func _lanceurs() -> void:
 		var r_node: Node3D = Node3D.new()
 		r_node.name = "Rail" + ("Aval" if aval else "Amont")
 		_enfant(r_node)
-		RemonteeKit.tube(r_node, rail, 0.03 if tricable() else 0.045, "acier", 6)
+		if gare_oeuf() == null:
+			RemonteeKit.tube(r_node, rail, 0.03 if tricable() else 0.045, "acier", 6)
 		if tricable():
 			var rail2: PackedVector3Array = PackedVector3Array()
 			var ame1: PackedVector3Array = PackedVector3Array()
@@ -4629,7 +4652,7 @@ func _lanceurs() -> void:
 			if not _sous_cable_funitel(poutre_haut[k], aval):
 				RemonteeKit.barre(r_node, poutre_haut[k], poutre_haut[k] + Vector3(0, l_s, 0), 0.035, "galva_pylone", 6)
 			k += 6
-		if guide_psi():
+		if guide_psi() and gare_oeuf() == null:
 			await _pause("lanceurs : rails")
 			_guide_entonnoir(r_node, s0, -1.0)
 			_guide_entonnoir(r_node, s0 + l, 1.0)
@@ -4643,6 +4666,9 @@ func _lanceurs() -> void:
 		var pneus_zone: Array = []
 		x = 0.3
 		while x < l - 0.3:
+			if gare_oeuf() != null and x > l_gare and x < l - l_gare:
+				x += 0.62
+				continue          # (œufs : demi-tour à chaîne, GareOeuf)
 			var s2: float = s0 + x
 			var pt: Array = point(s2)
 			var p2: Vector3 = pt[0]
@@ -5293,8 +5319,12 @@ func _cable() -> void:
 				if r.length() > 0.01:
 					r = r.normalized() * rayon_poulie(znez == 0.0)
 					q = Vector3(r.x, q.y, zc + r.z)
+		if gare_oeuf() != null:
+			q.y -= GareOeuf.plongee(maxf(q.z, -L - q.z))
 		pts.append(q)
 	pts.append(pts[0])
+	if gare_oeuf() != null:
+		gare_oeuf().cable = pts
 	var c: Node3D = Node3D.new()
 	c.name = "Cable"
 	_enfant(c)

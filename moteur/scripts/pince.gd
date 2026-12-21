@@ -303,29 +303,39 @@ static func _corps_glb(p: Node3D, g: Dictionary) -> void:
 
 ## Pince débrayable du modèle privé (gabarit « geo » de la famille : pièces à leurs vraies cotes, pivot, galets) : corps,
 ## levier portant le mors mobile et le galet de came, ressorts (ou tige du paquet logé dans le corps), galets de
-## roulement. Rien du dessin du moteur par-dessus. Rend [pièce mobile, ressorts, galets de roulement].
+## roulement. Rien du dessin du moteur par-dessus. Rend [pièce mobile, ressorts, galets de roulement, autres pièces mobiles].
 static func _debrayable_reel(p: Node3D, g: Dictionary, geo_f: Dictionary) -> Array:
 	_corps_glb(p, g)
 	var pv: Vector2 = _v2(geo_f["pivot"])
-	var mach: Node3D = Node3D.new()
-	mach.name = "MachoireMobile"
-	mach.position = Vector3(pv.x, pv.y, 0)
-	mach.set_meta("geo", geo_f)
-	p.add_child(mach)
-	_piece(mach, g["levier"], Transform3D.IDENTITY)
 	var ro: Vector2 = _v2(geo_f["roue"]) - pv
-	if g.has("galet_came"):
-		_piece(mach, g["galet_came"], Transform3D(Basis.IDENTITY, Vector3(ro.x, ro.y, 0)))
 	var ressorts: Array = []
-	if geo_f.has("tige"):
-		var at: Vector2 = _v2(geo_f["tige"]["attache"])
-		var r0: Node3D = Node3D.new()
-		r0.position = Vector3(at.x, at.y, 0)
-		r0.set_meta("geo", geo_f)
-		p.add_child(r0)
-		_piece(r0, g["ressort"], Transform3D.IDENTITY)
-		ressorts.append(r0)
-	else:
+	var leviers: Array = []
+	# (pince_d : deux leviers indépendants, chacun son mors, gabarit « z_leviers » ; les autres : un seul, au milieu)
+	for z in geo_f.get("z_leviers", [0.0]):
+		var mk: Node3D = Node3D.new()
+		mk.name = "MachoireMobile" if leviers.is_empty() else "MachoireMobile2"
+		mk.position = Vector3(pv.x, pv.y, float(z))
+		mk.set_meta("geo", geo_f)
+		p.add_child(mk)
+		_piece(mk, g["levier"], Transform3D.IDENTITY)
+		if g.has("galet_came"):
+			var gc: Node3D = Node3D.new()
+			gc.name = "GaletCame"
+			gc.position = Vector3(ro.x, ro.y, 0)
+			mk.add_child(gc)
+			_piece(gc, g["galet_came"], Transform3D.IDENTITY)
+		leviers.append(mk)
+		if geo_f.has("tige"):
+			var at: Vector2 = _v2(geo_f["tige"]["attache"])
+			var r0: Node3D = Node3D.new()
+			r0.position = Vector3(at.x, at.y, float(z))
+			r0.set_meta("geo", geo_f)
+			p.add_child(r0)
+			_piece(r0, g["ressort"], Transform3D.IDENTITY)
+			ressorts.append(r0)
+	var mach: Node3D = leviers[0]
+	var autres: Array = leviers.slice(1)
+	if not geo_f.has("tige"):
 		var pd: Vector2 = pied(geo_f)
 		for z in geo_f["z_ressorts"]:
 			var r: Node3D = Node3D.new()
@@ -343,7 +353,7 @@ static func _debrayable_reel(p: Node3D, g: Dictionary, geo_f: Dictionary) -> Arr
 		p.add_child(gr)
 		_piece(gr, g["galet_roulement"], Transform3D.IDENTITY)
 		galets.append(gr)
-	return [mach, ressorts, galets]
+	return [mach, ressorts, galets, autres]
 
 
 ## Pince débrayable d'après le modèle à pièces : rend [pièce mobile, ressorts, galets de roulement], ou [] sans le
@@ -540,6 +550,8 @@ static func rouler_en_gare(l: LigneRemontee, dt: float) -> void:
 	if dt <= 0.0 or not l._corps_proche or l.tricable() or l.fixe() or l.famille.begins_with("perche"):
 		return
 	var reg: float = l.regime()
+	if l.gare_oeuf() != null:
+		l.gare_oeuf().suivre(dt * reg)
 	if reg == 0.0:
 		return
 	for i in range(l._vehicules.size()):
