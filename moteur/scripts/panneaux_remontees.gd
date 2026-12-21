@@ -199,6 +199,16 @@ func d_lacher() -> float:
 	return lg.longueur_h() + lg.x_debarquement(false) - 1.0 - RemonteesDomaine.RECUL_PERCHE
 
 
+## Rang du pylône posé à la distance d. (Pas d'après le nom du nœud : sur une ligne reconstruite, le moteur renomme les
+## pylônes tant que les anciens ne sont pas effacés, et les panneaux suivants manquaient.)
+func _indice(d: float) -> int:
+	var r: int = 0
+	for i in range(lg.pylones.size()):
+		if absf(float(lg.pylones[i]["d"]) - d) < absf(float(lg.pylones[r]["d"]) - d):
+			r = i
+	return r
+
+
 ## Sens du virage de la ligne au pylône i (> 0 : vers la droite en montant).
 func _virage(i: int) -> float:
 	var P: Array = lg.pylones
@@ -314,7 +324,7 @@ func _teleski() -> void:
 	for e in lg._pyl:
 		var py: PyloneRemontee = e[0]
 		var l: RefCounted = _lot("Panneaux_%s" % py.name)
-		var i: int = int(String(py.name).trim_prefix("P")) - 1       # (« P3m », « P3d » : potences d'un côté)
+		var i: int = _indice(float(e[1]))
 		var h_fut: float = py.hauteur if py.haut_fut <= 0.0 else py.haut_fut
 		var y_num: float = INF
 		var T: Transform3D = _repere_pylone(py, float(e[1]))
