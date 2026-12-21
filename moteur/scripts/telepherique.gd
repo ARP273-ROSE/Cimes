@@ -2542,6 +2542,16 @@ func _collisions_tph() -> void:
 		boite.call(Vector3(2.0 * hx, 6.0, lq), Vector3(0, y0 - 3.0, z0 + sg * lq * 0.5))
 	for i in range(pylones.size()):
 		var d: float = float(pylones[i]["d"])
+		if String(reglage("pylones", "")) == "portiques":
+			# portique bas (PyloneTreillis._construire_portique) : ses deux poteaux et leurs massifs, au sol de chacun ; rien
+			# au milieu, où passent les nacelles (un bloc plein de 4 m y arrêtait le marcheur sans rien de visible)
+			for sx in [-1.0, 1.0]:
+				var xp: float = sx * (voie * 0.5 + 1.8)
+				var y_p: float = _sol(xp, -d)
+				var y_h: float = maxf(y_cable(d) + 1.1, y_p + 1.0)
+				boite.call(Vector3(0.4, y_h - y_p, 0.4), Vector3(xp, (y_h + y_p) * 0.5, -d))
+				boite.call(Vector3(1.2, 1.0, 1.2), Vector3(xp, y_p - 0.2, -d))
+			continue
 		var t: float = terrain(d)
 		var h: float = _tetes[i] - t - 3.0
 		boite.call(Vector3(clampf(h * 0.22, 4.0, 12.0), h, clampf(h * 0.22, 4.0, 12.0) * 0.6), Vector3(0, t + h * 0.5, -d))
