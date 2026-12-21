@@ -212,7 +212,8 @@ func _parametres_chainette() -> void:
 	# 70 % d'occupation en montée, comme le pendule et la puissance (audit du 14/11/2026 : 100 % ici)
 	# (Funival : câble sur galets, géométrie calée telle quelle — inchangé)
 	var occ: float = 1.0 if self is Funival else OCCUPATION
-	var w_mont: float = w_desc + 80.0 * places * occ * g / e
+	# (téléski : la neige porte le skieur ; le câble ne reprend que la part verticale de la traction)
+	var w_mont: float = w_desc + (CHARGE_TIRE if teleski() else 80.0) * places * occ * g / e
 	var H: float = tension_h()
 	if tricable():
 		# les véhicules roulent sur les porteurs (57 mm, 2 par voie) ; leur poids est compté à part, en
@@ -224,6 +225,7 @@ func _parametres_chainette() -> void:
 
 
 ## Masse d'un véhicule à vide (kg), pince ou chariot compris.
+const CHARGE_TIRE: float = 25.0        # kg par skieur tiré : 220 à 370 N de traction moyenne calculée, à 45° (ESTIMÉ)
 const OCCUPATION: float = 0.7          # passagers en montée, part des places : référence de la géométrie précalculée
 
 ## Réglages propres à l'appareil, lus dans les données de la station (DonneesStation, table REGLAGES : clé de la
@@ -589,7 +591,9 @@ const GARDE_TELESKI: float = 3.8
 ## (17/11/2026 ; avant, câble jusqu'à 9 m et perche de 10,4 m).
 const H_TKD: float = 4.6
 const GARDE_TKD: float = 3.0
-const PLAFOND_TKD: float = 6.5
+## Plafond : ce que la perche tirée à fond (5,97 m, plus l'attache) atteint sans se redresser contre le corps du skieur
+## (TractionTeleski.COT_CONTACT, 51°), appui à 0,66 m : 5,6 m au lieu de 6,5 (essai du 21/12/2026).
+const PLAFOND_TKD: float = 5.6
 const MIN_TKD: float = 4.0
 ## Brin retour d'un TKD au-dessus de son sol : perche au repos (articulation et perche) et 0,3 m (3,6 m avant les
 ## perches allongées du 01/12/2026).
@@ -604,6 +608,13 @@ func _plafond_teleski() -> float:
 	return PLAFOND_TKD if famille == "perche_debrayable" else 9.0
 
 
+## Plafond au droit de d : pour les TKD, il baisse avec la pente, le skieur tiré étant 4 m derrière la pince, donc plus bas.
+func _plafond_tk(d: float) -> float:
+	if famille != "perche_debrayable":
+		return _plafond_teleski()
+	return CouloirsTkd.plafond((sol_montee_tkd(d) - sol_montee_tkd(maxf(d - 4.0, 0.0))) / 4.0)
+
+
 func _garde_teleski() -> float:
 	return GARDE_TKD if famille == "perche_debrayable" else GARDE_TELESKI
 
@@ -614,6 +625,8 @@ func _tetes_teleski() -> void:
 	# (TKD : aucun pylône intercalé, la trace damée terrassée tient le câble — retour d'utilisateur du 18/11/2026)
 	var n_ajouts: int = 0 if famille == "perche_debrayable" else 6
 	for ajout in range(n_ajouts + 1):
+		if _tetes_de_la_trace():
+			return
 		await _relever_tetes_teleski()
 		if ajout == n_ajouts:
 			break               # (têtes refaites après le dernier pylône intercalé : autant de têtes que de pylônes)
@@ -666,15 +679,30 @@ func _tetes_teleski() -> void:
 		pylones.insert(j, nv)
 	for i in range(_tetes.size()):
 		var t: float = _base_tete_tk(float(pylones[i]["d"]))
-		_tetes[i] = clampf(_tetes[i], t + (MIN_TKD if famille == "perche_debrayable" else 4.5), t + _plafond_teleski())
+		var pl: float = _plafond_tk(float(pylones[i]["d"]))
+		_tetes[i] = clampf(_tetes[i], t + minf(MIN_TKD if famille == "perche_debrayable" else 4.5, pl), t + pl)
 
 
 ## Têtes des pylônes de téléski à _h_teleski() au-dessus du sol, relevées (jusqu'au plafond) là où le câble chargé
 ## passe sous la garde.
+## TKD : têtes fixées par la trace damée, terrassée pour elles (CouloirsTkd.tete) ; false sans trace.
+func _tetes_de_la_trace() -> bool:
+	if famille != "perche_debrayable" or not tete_trace.is_valid():
+		return false
+	_tetes.clear()
+	for p in pylones:
+		var y: float = tete_trace.call(-float(p["d"]))
+		if is_nan(y):
+			_tetes.clear()
+			return false
+		_tetes.append(y)
+	return true
+
+
 func _relever_tetes_teleski() -> void:
 	_tetes.clear()
 	for p in pylones:
-		_tetes.append(_base_tete_tk(float(p["d"])) + _h_teleski())
+		_tetes.append(_base_tete_tk(float(p["d"])) + minf(_h_teleski(), _plafond_tk(float(p["d"]))))
 	for it in range(15):
 		# (une pause par passe : jusqu'à 15 ms d'un bloc au Col du Palet, relevé du 12/11/2026)
 		await _pause("têtes des pylônes")
@@ -685,7 +713,7 @@ func _relever_tetes_teleski() -> void:
 			if r[0] > 0.05:
 				for i in [k - 1, k]:
 					if i >= 0 and i < _tetes.size():
-						var plafond: float = _base_tete_tk(float(pylones[i]["d"])) + _plafond_teleski()
+						var plafond: float = _base_tete_tk(float(pylones[i]["d"])) + _plafond_tk(float(pylones[i]["d"]))
 						if _tetes[i] < plafond - 0.01:
 							_tetes[i] = minf(_tetes[i] + r[0] + 0.1, plafond)
 							bouge = true
@@ -914,6 +942,10 @@ var _garde_fine: bool = false             # (dernière passe de la construction 
 ## compression n'est pas relevée (sa ligne doit rester creuse), c'est
 ## l'autre bout de la portée qui l'est. Renvoie vrai si une tête a bougé.
 func _garde_au_sol(proteger_c: bool = false) -> bool:
+	# (téléskis : leur garde et leur plafond sont ceux de _tetes_teleski ; celle des sièges relevait les pylônes des lignes
+	# déduites des cartes jusqu'à 9 m, hors de portée des perches — essai du 21/12/2026)
+	if teleski():
+		return false
 	var a_bouge: bool = false
 	# (sol et garde exigée aux points d'échantillonnage : ils ne dépendent que des abscisses des appuis, pas des
 	# têtes — relevés une fois par portée, pas à chacune des 80 passes ; ~1 ms par appel au Vallon de l'Iseran)
@@ -2785,6 +2817,8 @@ var axe_coude: bool = false
 var sol_local: Callable = Callable()
 ## Sol de calcul de la ligne (voir ReliefBuilder.hauteur_ligne) ; _sol : le sol affiché.
 var sol_garde: Callable = Callable()
+## TKD : tête du pylône posé en z (repère de la ligne), fixée par sa trace damée (CouloirsTkd.tete) ou NAN.
+var tete_trace: Callable = Callable()
 
 
 func _sol_ligne(x: float, z: float) -> float:

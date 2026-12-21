@@ -9,6 +9,7 @@
 ##       0,8 s après le lâcher, gare amont, arrêt d'urgence)
 ##   ... -- --famille=F --camera=aval|amont [--capture=DOSSIER] : caméra fixe sur le départ (prise de la perche par les
 ##       skieurs tirés) ou sur l'arrivée (rail de décrochage) ; avec --capture, une série d'images (une toutes les 0,4 s).
+##       (et l'attache de près, de côté et de dessous, à vide et tirée)
 ## Relevé « saut max par endroit » : prise (2·recul de course depuis le nez aval), ligne, gare amont.
 ## --strict : code de sortie 1 si un saut dépasse SAUT_MAX ou si une perche libre dépasse ANGLE_MAX (sinon relevé).
 extends SceneTree
@@ -115,6 +116,43 @@ func _initialize() -> void:
 		var vis2: Vector3 = Vector3(xm, ll.terrain(lh) + 1.8, -(lh + 1.0))
 		_cam.look_at_from_position(vis2 + Vector3(signf(xm) * 7.0, 1.2, 4.5), vis2)
 	_cam.current = true
+	if "--vues" in OS.get_cmdline_user_args():
+		_photos.call_deferred()
+	var v0: VehiculeRemontee = ll.get("_vehicules")[0][0]
+	var tri: int = 0
+	for mi in v0.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).mesh != null:
+			tri += (mi as MeshInstance3D).mesh.get_faces().size() / 3
+	print("TELESKI %s : %d triangles par perche" % [fam, tri])
+
+
+## --vues : gares et pylône, plusieurs angles, puis fin.
+func _photos() -> void:
+	var xm: float = _ll._x_brin(true)
+	var sm: float = signf(xm)
+	var lh: float = _ll.longueur_h()
+	var ya: float = _ll.terrain(0.0)
+	var yb: float = _ll.terrain(lh)
+	var vues: Dictionary = {
+		"depart_profil": [Vector3(xm + sm * 11.0, ya + 2.6, 2.5), Vector3(xm, ya + 3.0, 3.2)],
+		"depart_avant": [Vector3(xm + sm * 5.0, ya + 2.4, -5.5), Vector3(xm, ya + 3.2, 2.0)],
+		"depart_lacheur": [Vector3(xm + sm * 2.4, ya + 4.6, -0.6), Vector3(xm + sm * 0.1, ya + 4.6, 1.3)],
+		"depart_arriere": [Vector3(xm + sm * 6.0, ya + 6.5, 13.0), Vector3(xm, ya + 4.2, 5.0)],
+		"retour_profil": [Vector3(xm + sm * 13.0, yb + 3.0, -(lh + 6.0)), Vector3(0, yb + 3.0, -(lh + 6.0))],
+		"retour_avant": [Vector3(xm + sm * 5.0, yb + 2.5, -(lh - 6.0)), Vector3(0, yb + 3.4, -(lh + 5.0))],
+		"retour_arriere": [Vector3(-sm * 6.0, yb + 5.5, -(lh + 18.0)), Vector3(0, yb + 3.4, -(lh + 6.0))],
+		"pylone": [Vector3(xm + sm * 5.5, _ll.terrain(150.0) + 2.6, -141.0), Vector3(0, _ll.terrain(150.0) + 3.6, -150.0)],
+	}
+	for k in range(400):
+		await process_frame
+	for nom in vues:
+		_cam.fov = 58.0
+		_cam.look_at_from_position(vues[nom][0], vues[nom][1])
+		for k in range(4):
+			await process_frame
+		get_root().get_texture().get_image().save_png("%s/%s_%s.png" % [_capture, _ll.famille, nom])
+	print("TELESKI vues : %d images" % vues.size())
+	quit(0)
 
 
 ## Articulation et bout de la perche du véhicule (monde), longueur articulation-bout.
@@ -239,12 +277,10 @@ func _tenir(t: float, veh: Array) -> void:
 	var arriere: Vector3 = v.global_transform.basis.z
 	arriere.y = 0.0
 	arriere = arriere.normalized()
-	var pos: Vector3 = v.global_position + arriere * RemonteesDomaine.RECUL_PERCHE
-	var sol: float = maxf(-_ll.to_local(pos).z, 0.0) * 0.25
-	var rec: float = _ll.recul_perche(v.global_position.y, sol)
-	pos = v.global_position + arriere * rec
-	pos.y = maxf(-_ll.to_local(pos).z, 0.0) * 0.25 + (0.62 if _ll.famille == "perche_tbar" else 0.72)
-	v.tendre_perche(v.to_local(pos))
+	var tr: TractionTeleski = _ll.suivre_traction(v, float(veh[_tenu][1]), null, 1, INF)
+	var pos: Vector3 = v.global_position + arriere * tr.x
+	pos.y = maxf(-_ll.to_local(pos).z, 0.0) * 0.25 + 0.02
+	v.tendre_perche(v.to_local(pos + arriere * TractionTeleski.RETRAIT + Vector3.UP * TractionTeleski.HAUTEUR))
 
 
 var _lache: int = -1
@@ -282,7 +318,8 @@ func _captures(t: float, veh: Array, tendues: Dictionary) -> void:
 		return
 	# [instant, nom, perche en montée ?] ; la caméra est posée 3 images avant la prise
 	for c in [[20.0, "vide", false], [24.0, "chargee", true], [T_LACHER + 0.8, "lacher", true], [28.0, "amont", false],
-			[T_URGENCE + 1.2, "urgence", false]]:
+			[T_URGENCE + 1.2, "urgence", false],
+			[20.4, "vide_pres", false], [24.4, "chargee_pres", true], [20.8, "vide_dessous", false], [24.8, "chargee_dessous", true]]:
 		var t0: float = float(c[0])
 		var avance: float = 3.0 / 60.0
 		if absf(t - (t0 - avance)) < 0.5 / 60.0:
@@ -290,7 +327,7 @@ func _captures(t: float, veh: Array, tendues: Dictionary) -> void:
 				var lh: float = _ll.longueur_h()
 				var vis: Vector3 = _ll.global_transform * Vector3(0.0, _ll.terrain(lh - 6.0) + 2.5, -(lh - 6.0))
 				_cam.look_at_from_position(vis + Vector3(16.0, 7.0, 14.0), vis)
-			elif c[1] == "chargee":
+			elif String(c[1]).begins_with("chargee"):
 				_cible = _tenu
 			elif c[1] == "lacher":
 				_cible = _lache
@@ -303,6 +340,10 @@ func _captures(t: float, veh: Array, tendues: Dictionary) -> void:
 				var mil: Vector3 = ((p[0] as Vector3) + (p[1] as Vector3)) * 0.5
 				var cote: Vector3 = Vector3(9.0, -1.0, 3.0) if c[1] in ["chargee", "lacher"] else Vector3(6.5, -0.5, 2.5)
 				_cam.look_at_from_position(mil + cote, mil)
+				if String(c[1]).ends_with("_pres") or String(c[1]).ends_with("_dessous"):
+					# l'attache de près (de côté, en contrebas) ; du point de vue du skieur tiré
+					var att: Vector3 = v.global_position + Vector3(0, -0.45 if String(c[1]).ends_with("_pres") else -0.35, 0.05)
+					_cam.look_at_from_position(att + (Vector3(1.9, -0.55, 1.1) if String(c[1]).ends_with("_pres") else Vector3(0.25, -1.5, 1.3)), att)
 		if absf(t - t0) < 0.5 / 60.0:
 			var chemin: String = _capture.path_join("%s_%s.png" % [_ll.famille, c[1]])
 			get_root().get_texture().get_image().save_png(chemin)

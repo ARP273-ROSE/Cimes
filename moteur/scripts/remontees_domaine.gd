@@ -838,6 +838,11 @@ func _poser(D: Dictionary) -> void:
 				var q2: Vector2 = o + dirh * (t * float(bout[2])) + lat * x
 				haut = maxf(haut, relief.hauteur_ligne(q2.x, q2.y) - h0)
 			t += 3.0
+		# (TKD : le niveau que sa trace damée a prévu ; la trace d'un téléski voisin relevait la gare de 2 m)
+		if String(D["famille"]) == "perche_debrayable" and relief.couloirs != null and av <= 0.0 and rc <= 0.0:
+			var yg: float = relief.couloirs.gare(String(D["cle"]), bout[0] == 0)
+			if not is_nan(yg):
+				haut = yg - h0
 		prof[bout[0]] = Vector2(prof[bout[0]].x, haut)
 	# rampe d'accès derrière chaque gare (côté portillons) : jusqu'où faut-il
 	# aller, en descendant de 10 %, pour retrouver la piste ?
@@ -899,6 +904,9 @@ func _poser(D: Dictionary) -> void:
 	lg.sol_garde = func(x: float, z: float) -> float:
 		var w: Vector3 = xf0 * Vector3(x, 0.0, z)
 		return relief.hauteur_ligne(w.x, w.z) - h0
+	lg.tete_trace = func(z: float) -> float:
+		var w: Vector3 = xf0 * Vector3(0.0, 0.0, z)
+		return relief.couloirs.tete(lg.name, w.x, w.z) - h0 if relief.couloirs != null else NAN
 	# pylônes : à leur place au sol (distance des données ramenée à la longueur
 	# gare-à-gare des données), puis projetés sur la ligne posée. Avant, la
 	# distance était mise à l'échelle de la ligne posée : quand une gare était
@@ -2189,7 +2197,8 @@ func _prendre_archet(lg: LigneRemontee, i: int) -> void:
 	lg.perche_joueur = i
 	_etat_bord = lg.etat
 	_perche_x = RECUL_PERCHE
-	_perche_vs = 0.0
+	_perche_prise = true
+	_perche_u = 2.0             # (archet déjà tendu par le compagnon)
 	_suivre_perche()
 	message.emit("Ensemble — %s" % lg.nom_ligne)
 
@@ -2799,7 +2808,8 @@ func _attendre_perche() -> void:
 			lg.perche_joueur = i
 			_etat_bord = lg.etat
 			_perche_x = 0.3
-			_perche_vs = 0.0
+			_perche_prise = true
+			_perche_u = 0.0
 			_suivre_perche()
 			message.emit("Perche prise — %s" % lg.nom_ligne)
 			return
@@ -2851,13 +2861,10 @@ func _choisir_place_perche(lg: LigneRemontee, i: int) -> int:
 	return 0
 ## Départ à l'enrouleur (audit du 14/11/2026 : le skieur passait de 0 à la vitesse du câble en une
 ## image) : la corde se déroule, son ressort et le frein du tambour l'emmènent en ~2 s (1,6 m/s² au
-## plus), puis il se tient à RECUL_PERCHE derrière la pince, où le ressort équilibre la pente.
-## Ressort-amortisseur sur l'écart à cette place : x'' = −ω²·e − 2ζω·e', e = recul − RECUL_PERCHE.
-const PERCHE_W: float = 1.32
-const PERCHE_ZETA: float = 0.7
-const PERCHE_A_MAX: float = 1.6
+## plus), puis il se tient où la traction équilibre la pente, le frottement et l'élan (TractionTeleski).
 var _perche_x: float = RECUL_PERCHE     # recul du skieur derrière la pince (m)
-var _perche_vs: float = -1.0            # vitesse du skieur (m/s) ; < 0 : régime établi
+var _perche_prise: bool = false        # vient de prendre sa perche : départ arrêté
+var _perche_u: float = 0.0              # course de la pince depuis la prise (m)
 
 
 func _suivre_perche() -> void:
@@ -2874,25 +2881,15 @@ func _suivre_perche() -> void:
 	# du Montet, retour d'utilisateur, 25/10/2026 — il était presque sous le câble,
 	# perche verticale et archet devant lui)
 	var dt_p: float = get_process_delta_time()
-	# (TKD sous un câble haut : la perche à fond se redresse, la place d'équilibre se rapproche de la pince)
-	var y_sol_p: float = relief.hauteur_sol(pc.x + arriere.x * RECUL_PERCHE, pc.z + arriere.z * RECUL_PERCHE) if relief != null else pc.y - 5.0
-	var recul_c: float = lg.recul_perche(pc.y, y_sol_p)
-	if _perche_vs >= 0.0 and dt_p > 0.0:
-		var vc: float = maxf(lg.vitesse_reelle, 0.0)
-		var nsp: int = maxi(1, int(ceil(dt_p / 0.01)))
-		var hp: float = dt_p / nsp
-		for _k in range(nsp):
-			var a_s: float = PERCHE_W * PERCHE_W * (_perche_x - recul_c) + 2.0 * PERCHE_ZETA * PERCHE_W * (vc - _perche_vs)
-			a_s = clampf(a_s, -3.8, PERCHE_A_MAX)
-			if _perche_vs <= 0.0 and a_s < 0.0:
-				a_s = 0.0                   # (il ne recule pas sur la neige à l'arrêt)
-			_perche_vs += a_s * hp
-			_perche_x = clampf(_perche_x + (vc - _perche_vs) * hp, 0.0, 6.0)
-		if absf(_perche_x - recul_c) < 0.02 and absf(_perche_vs - vc) < 0.02:
-			_perche_vs = -1.0               # établi : on suit la pince
-			_perche_x = recul_c
-	elif _perche_vs < 0.0:
-		_perche_x = move_toward(_perche_x, recul_c, 1.0 * dt_p)     # établi : la place suit la hauteur du câble
+	# (écart et traction calculés : TractionTeleski, comme pour les skieurs dessinés ; prise : départ arrêté)
+	if _perche_prise:
+		_perche_prise = false
+		v.traction = TractionTeleski.new()
+		v.traction.partir(_perche_x)
+		v.traction.image = Engine.get_process_frames() - 1
+	var n_t: int = 2 if lg.famille == "perche_tbar" and lg.passagers(i, true) > 1 else 1
+	_perche_x = lg.suivre_traction(v, float(lg._vehicules[i][1]), relief, n_t, INF).x
+	_perche_u += maxf(lg.vitesse_reelle, 0.0) * dt_p
 	var pos: Vector3 = pc + arriere * _perche_x
 	# sa place sur l'archet biplace : de côté, en travers de la ligne
 	var travers: Vector3 = v.global_transform.basis.x
@@ -2918,7 +2915,10 @@ func _suivre_perche() -> void:
 	# archet sous les fesses, rondelle entre les jambes
 	# (l'archet reste au milieu des deux places : le manche ne suit pas le skieur sur le côté)
 	centre.y = pos.y
-	v.tendre_perche(v.to_local(centre + Vector3.UP * (0.62 if lg.famille == "perche_tbar" else 0.72)))
+	# (à la prise, l'appui part de sa place au repos)
+	var pris: float = smoothstep(0.0, 1.5, _perche_u)
+	v.tendre_perche(v.bout_perche_repos().lerp(v.to_local(centre + arriere * TractionTeleski.RETRAIT
+		+ Vector3.UP * TractionTeleski.HAUTEUR), pris), pris)
 	# en haut, on lâche la perche avant la poulie et l'on s'écarte en
 	# traversée lente, sans élan vers l'avant : lancé à 2 m/s vers l'avant, au
 	# 3000 il passait la crête et dévalait dans le vallon de l'Iseran sans

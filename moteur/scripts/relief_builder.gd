@@ -1342,10 +1342,10 @@ func _finition_pas() -> bool:
 			amenageurs.clear()
 			_rects_pieces.clear()
 			_rects_masque.clear()
-			# traces damées des TKD (couloirs le long de leur axe), hors des pièces des gares
+			# traces damées des TKD (couloirs le long de leur axe) ; dans les pièces des gares, c'est la pièce qui les porte
 			var t0_c: int = Time.get_ticks_usec()
 			couloirs = CouloirsTkd.new()
-			couloirs.preparer(self, amenagements.map(func(am0: Dictionary) -> Rect2: return am0["rect"]))
+			couloirs.preparer(self, amenagements)
 			_couloirs_us = Time.get_ticks_usec() - t0_c
 			_couloirs_pire_us = _couloirs_us
 			_k_fin = 0
@@ -3370,6 +3370,14 @@ func _piece_donnees(am: Dictionary, pause: Callable, boite: Array) -> void:
 					if h > rb[1]:
 						var w3: float = 1.0 - smoothstep(0.0, rb[2], _dist_poly(q, rb[0]))
 						h = lerpf(h, rb[1], w3)
+			# trace damée d'un TKD qui passe dans cette pièce : même hauteur que dehors ; elle est calculée sur ces plats et
+			# ne bouge rien à leur emprise (CouloirsTkd, « fixes »)
+			if couloirs != null:
+				var h_t: float = couloirs.hauteur(x, z, h)
+				if not is_nan(h_t):
+					if recal != null and k_bloc > 0.001:
+						recal["k"][-1] *= clampf(couloirs.hauteur(x, z, h + 1.0) - h_t, 0.0, 1.0)
+					h = h_t
 			verts.append(Vector3(x, h, z))
 			uvs.append(Vector2((x - ReliefDonnees.X_OUEST) / (ReliefDonnees.X_EST - ReliefDonnees.X_OUEST),
 				(z - ReliefDonnees.Z_NORD) / (ReliefDonnees.Z_SUD - ReliefDonnees.Z_NORD)))

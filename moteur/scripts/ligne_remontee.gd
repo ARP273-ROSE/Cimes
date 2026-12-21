@@ -711,24 +711,66 @@ func course_amont(s: float) -> float:
 
 
 ## Point du rail de décrochage (repère de la ligne) à la fraction k : 0, aux hanches du skieur tiré au nez de la gare
-## (RECUL_PERCHE derrière la pince) ; 1, rondelle au repos sous la pince en fin de rail (articulation 0,45 m sous la
-## pince, corde rentrée 0,25 m, perche 1,15 m).
-func point_rail_lacher(k: float) -> Vector3:
+## (RECUL_PERCHE derrière la pince) ; 1, rondelle au repos sous la pince en fin de rail (perche rentrée dans la
+## goulotte de l'enrouleur : VehiculeRemontee.TKE_REPOS, puis la perche, TKE_PERCHE).
+func point_rail_lacher(k: float, recul: float = RemonteesDomaine.RECUL_PERCHE) -> Vector3:
 	var L: float = longueur_h()
 	var xm: float = _x_brin(true)
 	var lr: float = l_rail_lacher()
-	var za: float = -L + RemonteesDomaine.RECUL_PERCHE
-	var a: Vector3 = Vector3(xm, _sol(xm, za) + 0.02 + (0.62 if famille == "perche_tbar" else 0.72), za)
-	var b: Vector3 = Vector3(xm, terrain(L) + H_CABLE_GARE + pente_arrivee_tkd() * lr - 0.45 - 0.25 - 1.15, -L - lr)
+	var za: float = -L + recul + TractionTeleski.RETRAIT
+	var a: Vector3 = Vector3(xm, _sol(xm, za) + 0.02 + TractionTeleski.HAUTEUR, za)
+	var b: Vector3 = Vector3(xm, terrain(L) + H_CABLE_GARE + pente_arrivee_tkd() * lr - VehiculeRemontee.TKE_REPOS - VehiculeRemontee.TKE_PERCHE, -L - lr)
 	return a.lerp(b, clampf(k, 0.0, 1.0))
 
 
 ## Fraction du rail parcourue par la rondelle après une course w de la pince : elle rattrape la pince (écart R → 0),
 ## à la vitesse de la pince au début et à la fin du rail.
-func k_rail_lacher(w: float) -> float:
+func k_rail_lacher(w: float, r: float = RemonteesDomaine.RECUL_PERCHE) -> float:
 	var lr: float = l_rail_lacher()
-	var r: float = RemonteesDomaine.RECUL_PERCHE
 	return clampf((w + r * smoothstep(0.0, lr, w)) / (lr + r), 0.0, 1.0)
+
+
+func _sol_skieur(p: Vector3, relief: ReliefBuilder) -> float:
+	if relief != null:
+		return relief.hauteur_sol(p.x, p.z)
+	var loc: Vector3 = global_transform.affine_inverse() * p
+	return (global_transform * Vector3(loc.x, terrain(clampf(-loc.z, 0.0, longueur_h())), loc.z)).y
+
+
+## Skieur(s) tiré(s) par la perche `v` à l'abscisse s : état avancé une fois par image (skieurs dessinés, joueur). `u` :
+## course depuis la prise. Vue pour la première fois en pleine ligne : équilibre établi.
+func suivre_traction(v: VehiculeRemontee, s: float, relief: ReliefBuilder, n: int, u: float) -> TractionTeleski:
+	var tkd: bool = famille == "perche_debrayable"
+	var tr: TractionTeleski = v.traction
+	if tr == null:
+		tr = TractionTeleski.new()
+		v.traction = tr
+	var img: int = Engine.get_process_frames()
+	if tr.image == img:
+		return tr
+	if img - tr.image > 8:
+		tr.pret = false
+	tr.image = img
+	var arriere: Vector3 = v.global_transform.basis.z
+	arriere.y = 0.0
+	arriere = arriere.normalized()
+	var tg: Vector3 = (_point_cable(s)[1] as Vector3).normalized()
+	var vr: float = vitesse_en(s) * regime()
+	var vh: float = vr * Vector2(tg.x, tg.z).length()
+	var pc: Vector3 = v.global_position
+	var ha: float = TractionTeleski.HAUTEUR + 0.02
+	if not tr.pret:
+		var y0: float = _sol_skieur(pc, relief)
+		var pe: float = clampf((y0 - _sol_skieur(pc + arriere * 3.0, relief)) / 3.0, -0.6, 1.2)
+		if u < 6.0:
+			tr.partir(ecart_prise(u, RemonteesDomaine.RECUL_PERCHE))
+			tr.vs = vh * clampf(u / (2.0 * RemonteesDomaine.RECUL_PERCHE), 0.0, 1.0)
+		else:
+			tr.etablir(pc.y - y0 - ha, pe, vh, tkd, n)
+	var p: Vector3 = pc + arriere * tr.x
+	var pente: float = clampf((_sol_skieur(p - arriere * 0.8, relief) - _sol_skieur(p + arriere * 0.8, relief)) / 1.6, -0.6, 1.2)
+	tr.pas(get_process_delta_time(), vh, vr * tg.y, pc.y - _sol_skieur(p, relief) - ha, pente, tkd, n)
+	return tr
 
 
 func _maj_skieurs_perches() -> void:
@@ -752,6 +794,11 @@ func _maj_skieurs_perches() -> void:
 	tires_positions.clear()
 	tires_pinces.clear()
 	tires_indices.clear()
+	var autres: Dictionary = {}          # véhicule -> recul d'un autre joueur sur cette perche
+	if RemonteesDomaine.compagnons.is_valid():
+		for c in RemonteesDomaine.compagnons.call(self):
+			if float(c[2]) > 0.2:
+				autres[int(c[0])] = float(c[2])
 	for i in range(_vehicules.size()):
 		if i == perche_joueur:
 			continue
@@ -768,7 +815,9 @@ func _maj_skieurs_perches() -> void:
 			if z_s == "gare_amont" and _tires_tendues.has(i) and rail_lacher():
 				var w: float = course_amont(s)
 				if w >= 0.0 and w < l_rail_lacher():
-					v.tendre_perche(v.to_local(global_transform * point_rail_lacher(k_rail_lacher(w))))
+					var rl: float = v.traction.x if v.traction != null and v.traction.pret else RemonteesDomaine.RECUL_PERCHE
+					var kr: float = k_rail_lacher(w, rl)
+					v.tendre_perche(v.to_local(global_transform * point_rail_lacher(kr, rl)), 1.0 - smoothstep(0.0, 0.4, kr))
 					vues[i] = true
 			continue
 		# brin MONTANT seulement (retour d'utilisateur, 23/11/2026 : « des skieurs auto en descente de TKE et TKD,
@@ -782,6 +831,13 @@ func _maj_skieurs_perches() -> void:
 			continue
 		if not _au_magasin.is_empty() and float(_au_magasin[i]) >= 0.0:
 			continue
+		if autres.has(i):
+			# autre joueur du salon : son corps est dessiné par le réseau, la perche se tend jusque derrière lui
+			var pa: Vector3 = v.global_transform * Vector3(0, 0, float(autres[i]))
+			pa.y = _sol_skieur(pa, relief) + 0.02 + TractionTeleski.HAUTEUR
+			v.tendre_perche(v.to_local(pa) + Vector3(0, 0, TractionTeleski.RETRAIT))
+			vues[i] = true
+			continue
 		var n: int = passagers(i, true)
 		if n <= 0:
 			continue
@@ -789,28 +845,16 @@ func _maj_skieurs_perches() -> void:
 		var arriere: Vector3 = v.global_transform.basis.z
 		arriere.y = 0.0
 		arriere = arriere.normalized()
-		var pos: Vector3 = v.global_position + arriere * RemonteesDomaine.RECUL_PERCHE
-		var loc: Vector3 = global_transform.affine_inverse() * pos
-		pos.y = (global_transform * Vector3(loc.x, terrain(clampf(-loc.z, 0.0, longueur_h())), loc.z)).y
-		if relief != null:
-			pos.y = relief.hauteur_sol(pos.x, pos.z)
-		# (TKD sous un câble haut : perche redressée, skieur plus près sous la pince ; sous un câble bas, plus loin — la
-		# perche ne rentre pas sous sa longueur au repos, 3,65 m depuis le 01/12/2026)
-		var recul: float = recul_perche(v.global_position.y, pos.y)
-		# prise (retour d'essai du 17/12/2026 : la perche apparaissait déjà tendue, le skieur déjà à son recul) : au
-		# départ de la ligne, le skieur attend sous la pince, tire la perche à lui (la corde se déroule), puis
-		# l'enrouleur le met en marche : écart pince − skieur u − u²/4R sur 2R de course de la pince (accélération
-		# constante, de l'arrêt à la vitesse du câble), R = son recul
+		# écart et traction calculés (TractionTeleski) ; prise (retour d'essai du 17/12/2026) : au départ, le skieur attend
+		# sous la pince, tire la perche à lui, puis l'agrès le met en marche
 		var u: float = course_prise(s)
-		var ecart: float = ecart_prise(u, recul)
-		if absf(ecart - RemonteesDomaine.RECUL_PERCHE) > 0.01:
-			pos = v.global_position + arriere * ecart
-			pos.y = relief.hauteur_sol(pos.x, pos.z) if relief != null else pos.y
-		pos.y += 0.02
-		var cible: Vector3 = v.to_local(pos + Vector3.UP * (0.62 if tbar else 0.72))
-		# la rondelle (archet, assiette) part de sa place au repos : tirée jusqu'aux hanches sur les premiers mètres
-		cible = v.bout_perche_repos().lerp(cible, smoothstep(0.0, PRISE_TIRE * recul, u))
-		v.tendre_perche(cible)
+		var tr: TractionTeleski = suivre_traction(v, s, relief, n if tbar else 1, u)
+		var pos: Vector3 = v.global_position + arriere * tr.x
+		pos.y = _sol_skieur(pos, relief) + 0.02
+		var cible: Vector3 = v.to_local(pos + arriere * TractionTeleski.RETRAIT + Vector3.UP * TractionTeleski.HAUTEUR)
+		# (l'appui part de sa place au repos : tiré jusque sous les fesses sur les premiers mètres)
+		var pris: float = smoothstep(0.0, PRISE_TIRE * RemonteesDomaine.RECUL_PERCHE, u)
+		v.tendre_perche(v.bout_perche_repos().lerp(cible, pris), pris)
 		vues[i] = true
 		var cap: float = atan2(arriere.x, arriere.z)
 		var lat: Vector3 = Vector3(cos(cap), 0.0, -sin(cap))
@@ -2465,8 +2509,8 @@ func _gare(aval: bool) -> void:
 			var yd: float = H_CABLE_GARE - (GareOeuf.plongee(Z_DEVIATION + 0.7 * k) if gare_oeuf() != null else 0.0)
 			RemonteeKit.galet(g, Vector3(xd, yd, zd), 0.21)
 			(g.get_child(g.get_child_count() - 1) as Node3D).transform.basis = Basis(Vector3.FORWARD, 0.0).scaled(Vector3.ONE * 0.21 / RollerMesh.R_BANDE)
-			RemonteeKit.boite_en(g, Vector3(0.22, 0.04, 0.30), Vector3(xd, H_CABLE_GARE + 0.16, zd), "galva_pylone")
-			RemonteeKit.boite_en(g, Vector3(0.10, 1.4, 0.10), Vector3(xd, H_CABLE_GARE + 0.86, zd), "galva_pylone")
+			RemonteeKit.boite_en(g, Vector3(0.22, 0.04, 0.30), Vector3(xd, yd + 0.16, zd), "galva_pylone")
+			RemonteeKit.boite_en(g, Vector3(0.10, 1.4, 0.10), Vector3(xd, yd + 0.86, zd), "galva_pylone")
 	# ligne d'embarquement (bande jaune) côté montée en aval, côté descente en amont
 	if teleski():
 		# (et les poulies verticales des TKD, qui tournent : TeleskiGare._poulie_verticale)
@@ -8645,7 +8689,8 @@ func ecart_guides_tkd(d: float, montee: bool) -> float:
 		return 0.0
 	var gx: float = x_guide_tkd(best) + 0.025
 	# levier : point (x0, −h) tourné de θ autour du câble → x = x0 cos θ + h sin θ ; θ le plus petit qui passe
-	var x0: float = VehiculeRemontee.TKD_X_ATTACHE
+	# (levier incliné : à cette hauteur sous le câble)
+	var x0: float = VehiculeRemontee.TKD_X_LEVIER
 	var h: float = float(GUIDE_TKD_Y[0])
 	if x0 >= gx:
 		return 0.0
