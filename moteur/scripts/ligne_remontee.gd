@@ -7213,7 +7213,7 @@ func _preparer_charges() -> void:
 	_appuis = PackedFloat32Array()
 	for p in _points_appui():
 		_appuis.append(float(p[0]))
-	if tricable() or sabots_tph():
+	if tricable() or (vaetvient() and not (self is Funival)):
 		# le porteur repose sur tout le sabot : pas de flèche sur sa longueur. Téléphériques aussi (audit
 		# du 14/11/2026 : appuyée au centre du pylône, la flèche passait le chariot 0,59 m sous le sabot et
 		# le chemin de la cabine y faisait un coude de 2P/H = 8,7°, 4-5° de balancement parasite)
@@ -7227,7 +7227,7 @@ func _preparer_charges() -> void:
 		for p2 in pylones:
 			# (3S : les bouts réels de la poutre, décentrée sur l'ouvrage — l_aval / l_amont ; centrés, les appuis
 			# laissaient un bout du sabot dans la portée, porteurs et tracteur creusés jusqu'à 0,48 m sous lui)
-			var bs2: Vector2 = bouts_sabot_3s(p2) if tricable() else Vector2(float(p2["d"]) - SABOT_TPH * 0.5, float(p2["d"]) + SABOT_TPH * 0.5)
+			var bs2: Vector2 = bouts_sabot_3s(p2) if tricable() else Vector2(float(p2["d"]) - sabot_vv() * 0.5, float(p2["d"]) + sabot_vv() * 0.5)
 			_appuis.append(bs2.x)
 			_appuis.append(bs2.y)
 		_appuis.append(longueur_h() - (NEZ_3S + 1.0 if tricable() else bout_sabot_nez(false)))
@@ -8298,7 +8298,6 @@ func _poser_pylones_treillis() -> void:
 			py.ecart_porteurs = VehiculeRemontee.E_PORTEURS_TPH
 			py.va_et_vient = true
 			py.dx_porteur = dx_porteur_tph()
-			py.l_sabot = SABOT_TPH
 			if String(reglage("pylones", "")) == "sombres":
 				py.matiere_fut = "peinture_anthracite"
 			var tm: Variant = reglage("tetes_pylones", null)
@@ -8311,7 +8310,7 @@ func _poser_pylones_treillis() -> void:
 					return _sol(x, -d + z) - t
 		# sabots : 7 m, plus longs sur un pylône à grande déviation (le P3
 		# de l'Olympique porte 40 galets par voie)
-		py.l_sabot = SABOT_TPH if vaetvient() else l_sabot_3s(p)
+		py.l_sabot = sabot_vv() if vaetvient() else l_sabot_3s(p)
 		if tricable():
 			var bs: Vector2 = bouts_sabot_3s(p)
 			py.forme = String(p.get("forme", "plots_bas"))
