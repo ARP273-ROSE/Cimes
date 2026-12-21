@@ -230,9 +230,14 @@ static func construire(py: PyloneRemontee) -> void:
 	for yf in [2.4, (2.0 + y_haut) * 0.5, y_haut + 0.7]:
 		RemonteeKit.barre(py, Vector3(0, yf, -r_f), Vector3(0, yf, ze), 0.02, g, 4)
 	# matelas rouge : gaine carrée évasée vers le bas, rabat en haut
-	RemonteeKit.coussin(py, Vector3(0.74, 1.10, 0.70), Transform3D(Basis.IDENTITY, Vector3(0, 0.50, 0)), "matelas_piste", 0.05)
-	RemonteeKit.coussin(py, Vector3(0.66, 1.00, 0.62), Transform3D(Basis.IDENTITY, Vector3(0, 1.45, 0)), "matelas_piste", 0.05)
-	RemonteeKit.boite_en(py, Vector3(0.78, 0.07, 0.72), Vector3(0, 1.93, 0), "matelas_piste")
+	# (axe très de biais : le câble passe à moins d'un mètre du fût, le matelas s'amincit)
+	var dl: float = INF
+	for m in brins:
+		dl = minf(dl, absf((py.virage_tkd[m]["c"] as Vector3).x))
+	var lm: float = clampf((dl - 0.47) * 2.0, 0.56, 0.78)
+	RemonteeKit.coussin(py, Vector3(lm - 0.04, 1.10, 0.70), Transform3D(Basis.IDENTITY, Vector3(0, 0.50, 0)), "matelas_piste", 0.05)
+	RemonteeKit.coussin(py, Vector3(lm - 0.12, 1.00, 0.62), Transform3D(Basis.IDENTITY, Vector3(0, 1.45, 0)), "matelas_piste", 0.05)
+	RemonteeKit.boite_en(py, Vector3(lm, 0.07, 0.72), Vector3(0, 1.93, 0), "matelas_piste")
 	py.haut_fut = h
 
 

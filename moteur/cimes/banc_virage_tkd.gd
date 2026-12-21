@@ -32,6 +32,7 @@ func _initialize() -> void:
 			_attente_ms = int(a.trim_prefix("--attente=")) * 1000
 		elif a.begins_with("--dossier="):
 			_dossier = a.trim_prefix("--dossier=")
+	LigneRemontee.fusion_pylones = false   # (la fusion lointaine sort les pièces fixes du pylône : elles échappaient aux jeux)
 	if "--essai" in OS.get_cmdline_user_args():
 		_essai()
 		return
@@ -446,6 +447,10 @@ func _jeux(py: PyloneRemontee, m: bool) -> void:
 		if dd < dm:
 			dm = dd
 			s0 = _lg._cumul[k]
+	var h_fixe: float = 0.0
+	for q in t[1]:
+		h_fixe = maxf(h_fixe, (q as Vector3).y)
+	_verif("%s : pièces fixes du pylône présentes" % ou, h_fixe > c.y - 0.6 and (t[1] as PackedVector3Array).size() > 900, "%d triangles, haut %.2f m" % [(t[1] as PackedVector3Array).size() / 3, h_fixe])
 	var pire: Dictionary = {"attache-poulie": [INF, ""], "attache-reste": [INF, ""], "vide-poulie": [INF, ""], "vide-reste": [INF, ""], "skieur-poulie": [INF, ""], "skieur-reste": [INF, ""]}
 	for ia in range(-22, 23):
 		var a: float = ia * 0.07 * (1.0 if absi(ia) < 12 else 1.8)
