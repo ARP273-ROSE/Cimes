@@ -36,25 +36,26 @@ Code des formes : rond rouge barré = interdit ; rond bleu = obligation ; triang
 | Arrivée à X m | disque bleu sur piquet jaune | près du dernier pylône [PH] | idem, distance ronde jusqu'au point de lâcher |
 | Lâchez ici | rond bleu | arrivée, B.2.x [REX] ; [PH] | au point où le jeu lâche la perche |
 | Dégagement, passage interdit | disques bleus | arrivée [NI], [PH] | 2,6 m après le lâcher, à côté du fût, flèche du côté de la sortie |
-| Forte pente, avec la pente et la longueur du passage | triangle jaune à coin noir, cadre blanc | sur le fût, sous le numéro [PH] | téléskis à perches débrayables : dernier pylône avant un passage d'au moins 45 % sur 30 m ou plus (seuils ESTIMÉS), valeurs calculées sur la trace |
+| Forte pente « >50% » et longueur du passage | plaque jaune d'un seul tenant : triangle à liseré noir (coin de pente, skieur à la perche) prolongé par une bande | jalon jaune et noir planté contre le pylône, côté aval, à l'opposé de la trace [PH] | téléskis à perches débrayables : dernier pylône avant un passage de plus de 50 % (valeur écrite sur la plaque) sur 30 m ou plus (ESTIMÉ) ; sans pylône dans les 120 m avant, jalon seul au bord de la trace ; longueur calculée sur la trace, à 10 m près |
 | Arrêt d'urgence (bouton, consignes en cinq langues) | rectangle vert et blanc | arrivée, B 4.1 [REX], [PH] ; en haut des téléskis à perches et à enrouleurs seulement, confirmé sur place | un en haut, sur son propre poteau (profilé en H, matelas rouge sombre), à hauteur du lâcher, du côté opposé à la sortie, tourné de 25° vers le skieur, dégagé de la gare (place précise ESTIMÉE) |
 | Sens interdit (dos de « lâchez ici ») | disque rouge | ESTIMÉ | pour qui descendrait dans la trace |
 | Banderole bleue à chevrons | — | file d'attente [PH] | dans le prolongement de la file |
 
 ### Forte pente : nombre de panneaux
 
-Comptes sur les profils des données (seuils ESTIMÉS : 45 % sur 30 m).
+Comptés sur les lignes construites par `banc_panneaux_remontees --teleskis --parmi=99` (plus de 50 % sur 30 m).
 
 | Domaine | Téléskis à perches débrayables | dont avec panneau | Panneaux |
 |---|---|---|---|
-| 3 Vallées | 39 | 9 | 17 |
-| Vallée de Chamonix | 41 | 8 | 13 |
-| Portes du Soleil | 85 | 18 | 23 |
-| Praz de Lys Sommand | 15 | 6 | 8 |
-| Tignes | 7 | 6 | 9 |
+| 3 Vallées | 39 | 5 | 10 |
+| Vallée de Chamonix | 41 | 5 | 7 |
+| Portes du Soleil | 85 | 15 | 17 |
+| Praz de Lys Sommand | 15 | 4 | 4 |
+| Tignes | 7 | 4 | 6 |
 | Zermatt-Cervinia | 2 | 0 | 0 |
 
-Six passages raides commencent avant le premier pylône : aucun panneau ne peut les précéder.
+Un seul de ces panneaux est au bord de la trace, sans pylône : le passage commence à plus de 120 m du dernier pylône, ou ce pylône
+en annonce déjà un autre. Aucun passage de plus de 50 % ne commence avant le premier pylône.
 
 ## Télésièges (pinces fixes et débrayables)
 
@@ -76,7 +77,9 @@ Six passages raides commencent avant le premier pylône : aucun panneau ne peut 
 pas s'appuyer sur les portes ; en gare : flèches de circulation et sens interdits. **Pas posés** (caisses et gares
 dessinées ailleurs) : seuls les numéros de pylône le sont. Rien d'ajouté aux 3S, téléphériques, funitels et funiculaires.
 
-Numéro de pylône : blanc sur bleu, en tête de fût [PH], sur toutes les lignes ci-dessus.
+Numéro de pylône : blanc sur bleu, en tête de fût [PH] ; téléskis à perches débrayables : chiffre noir peint sur le fût [PH],
+sous la passerelle, ou en tête de fût quand elle est trop basse. Matelas de ces téléskis : panneau plat rouge derrière le
+fût, côté amont, tenu par un cordon noir lacé en zigzag [PH].
 
 ## Pistes et abords
 
@@ -95,5 +98,5 @@ faible enneigement, piétons, enneigeur, crevasses, falaises [MPH] ; poste de se
 ## ESTIMÉ
 
 Dimensions des plaques (0,42 × 0,56 m aux téléskis, 0,56 × 0,75 m ailleurs, disques de 0,48 m, triangles de 0,46 et
-0,80 m), hauteurs de pose, longueur des flèches, distances d'annonce des panneaux de piste, teintes. Les textes courts sous
+0,80 m, forte pente 0,46 × 0,57 m sur un jalon de 1,95 m, bas de plaque à 1,10 m), hauteurs de pose, longueur des flèches, distances d'annonce des panneaux de piste, teintes. Les textes courts sous
 les pictogrammes sont une rédaction maison.

@@ -11,6 +11,7 @@ extends SceneTree
 
 const Pan: GDScript = preload("res://scripts/panneaux_remontees.gd")
 const Atlas: GDScript = preload("res://scripts/panneaux_atlas.gd")
+const Matelas: GDScript = preload("res://scripts/matelas_pylone.gd")
 var _ecarts: int = 0
 var _sortie: String = ""
 var _vues: PackedStringArray = PackedStringArray()
@@ -124,30 +125,37 @@ func _controle() -> void:
 		if f in ["cabine_funi", "cabine_tph", "cabine_3s"] or int(par.get(f, 0)) >= int(_arg("parmi", "3")):
 			continue
 		par[f] = int(par.get(f, 0)) + 1
-		var lg: LigneRemontee = LigneRemontee.new()
-		var prof: PackedVector2Array = PackedVector2Array()
-		var y0: float = float(D["profil"][0][1])
-		for e in D["profil"]:
-			prof.append(Vector2(float(e[0]), float(e[1]) - y0))
-		lg.profil = prof
-		lg.pylones = (D["pylones"] as Array).duplicate(true)
-		lg.name = String(D["cle"])
-		lg.famille = String(D["famille"])
-		lg.constructeur = String(D.get("constructeur", ""))
-		lg.axe_coude = bool(D.get("axe_coude", false))
-		lg.voie = float(D["voie"])
-		lg.vitesse = float(D["vitesse"])
-		lg.espacement = float(D["espacement"])
-		lg.sens_droite = bool(D["sens_droite"])
-		lg.nom_ligne = String(D["nom"])
+		var lg: LigneRemontee = _ligne_de(D)
 		root.add_child(lg)
 		lg.construire()
+		_donnees = D
 		_verifier(lg)
 		lg.free()
 	_ecarts += _fautes()
 	print("GARES ", par.keys())
 	print("BANC_PANNEAUX_REMONTEES %d lignes, %d écarts, %.1f s" % [par.values().reduce(func(a, b): return a + b, 0), _ecarts, (Time.get_ticks_msec() - t0) / 1000.0])
 	quit(1 if _ecarts > 0 else 0)
+
+
+## Ligne des données, à construire.
+func _ligne_de(D: Dictionary) -> LigneRemontee:
+	var lg: LigneRemontee = LigneRemontee.new()
+	var prof: PackedVector2Array = PackedVector2Array()
+	var y0: float = float(D["profil"][0][1])
+	for e in D["profil"]:
+		prof.append(Vector2(float(e[0]), float(e[1]) - y0))
+	lg.profil = prof
+	lg.pylones = (D["pylones"] as Array).duplicate(true)
+	lg.name = String(D["cle"])
+	lg.famille = String(D["famille"])
+	lg.constructeur = String(D.get("constructeur", ""))
+	lg.axe_coude = bool(D.get("axe_coude", false))
+	lg.voie = float(D["voie"])
+	lg.vitesse = float(D["vitesse"])
+	lg.espacement = float(D["espacement"])
+	lg.sens_droite = bool(D["sens_droite"])
+	lg.nom_ligne = String(D["nom"])
+	return lg
 
 
 func _verifier(lg: LigneRemontee) -> void:
@@ -170,25 +178,23 @@ func _verifier(lg: LigneRemontee) -> void:
 		raide_vu[roundi(dp)] = true
 		if lg.famille != "perche_debrayable":
 			_ecart("%s : forte pente hors d'un téléski débrayable" % nom)
-		# sur les 160 m qui suivent, un tronçon de la longueur annoncée a la pente annoncée (à l'arrondi près)
+		# sur les 160 m qui suivent, un tronçon de la longueur annoncée monte à plus de 50 % (à l'arrondi près)
 		var lo: float = float(e["longueur"])
-		var ecart: float = INF
-		for a in range(int(dp) - 3, int(dp) + 160):
-			ecart = minf(ecart, absf((lg.terrain(a + lo) - lg.terrain(a)) / lo * 100.0 - float(e["valeur"])))
-		if ecart > 3.5 or float(e["valeur"]) < Pan.PENTE_RAIDE * 100.0 - 2.5:
-			_ecart("%s : forte pente %.0f %% sur %.0f m à d %.0f, écart %.1f" % [nom, e["valeur"], lo, dp, ecart])
-		else:
-			print("  %s : forte pente %.0f %% sur %.0f m, annoncée à d %.0f" % [nom, e["valeur"], lo, dp])
+		var pmax: float = 0.0
+		for a in range(int(dp) - 6, int(dp) + 160):
+			pmax = maxf(pmax, (lg.terrain(a + lo) - lg.terrain(a)) / lo * 100.0)
+		if pmax < float(e["valeur"]) - 2.5:
+			_ecart("%s : forte pente sur %.0f m à d %.0f, %.0f %% au mieux" % [nom, lo, dp, pmax])
+		_jalon_degage(lg, nom, e, pmax)
 	if lg.famille == "perche_debrayable":
-		# (passage commencé avant le premier pylône : rien ne le précède, pas de panneau)
-		var depuis_le_bas: Callable = func(a: int) -> bool:
-			return Pan.passages_raides(lg.terrain, d_fin).any(func(q: Array) -> bool:
-				return float(q[1]) > a and float(q[0]) + 2.0 < float(lg.pylones[0]["d"]))
 		for a in range(0, int(d_fin) - 40):
 			if (lg.terrain(a + 40.0) - lg.terrain(a)) / 40.0 < Pan.PENTE_RAIDE + 0.03:
 				continue
+			# (le raide commence plus loin que a : on y viendra)
+			if (lg.terrain(a + 20.0) - lg.terrain(a)) / 20.0 < Pan.PENTE_RAIDE:
+				continue
 			# dernier pylône avant ce point : lui, ou un précédent s'ils sont dans le même passage
-			var bon: bool = lg.pylones.is_empty() or float(lg.pylones[0]["d"]) > a or depuis_le_bas.call(a) or raide_vu.keys().any(func(q: int) -> bool: return q <= a + 3)
+			var bon: bool = raide_vu.keys().any(func(q: int) -> bool: return q <= maxi(a + 3, 16))
 			if not bon:
 				_ecart("%s : plus de %.0f %% à d %d sans panneau avant" % [nom, Pan.PENTE_RAIDE * 100.0, a])
 				break
@@ -197,8 +203,15 @@ func _verifier(lg: LigneRemontee) -> void:
 		genres[g] = int(genres.get(g, 0)) + 1
 		var p: Vector3 = e["p"]
 		var d: float = -p.z
-		if g != "sens_interdit" and (e["n"] as Vector3).z < (0.70 if g == "stop" else 0.85):
-			_ecart("%s : %s ne regarde pas le passager qui monte (%s)" % [nom, g, e["n"]])
+		# (ligne à virage : face au tronçon par lequel on arrive, pas à l'axe des gares)
+		var face: float = (e["n"] as Vector3).z
+		if lg.axe_coude and tk and d > 2.0 and d < L:
+			var tr: Vector3 = lg._point_brin(d, true) - lg._point_brin(maxf(d - 8.0, 0.0), true)
+			face = -(e["n"] as Vector3).dot(Vector3(tr.x, 0, tr.z).normalized())
+		if g != "sens_interdit" and face < (0.70 if g == "stop" else 0.85):
+			_ecart("%s : %s ne regarde pas le passager qui monte (%s, à %.0f° du tronçon d'arrivée)" % [nom, g, e["n"], rad_to_deg(acos(clampf(face, -1.0, 1.0)))])
+		elif lg.axe_coude and tk and (e["n"] as Vector3).z < 0.85:
+			print("  COUDE %s : %s à d %.0f, à %.1f° du tronçon d'arrivée, %.0f° de l'axe des gares" % [nom, g, d, rad_to_deg(acos(clampf(face, -1.0, 1.0))), rad_to_deg(acos(clampf((e["n"] as Vector3).z, -1.0, 1.0)))])
 		if d > -0.5 and d < L + 0.5:
 			for m in [true, false]:
 				var c: Vector3 = lg._point_brin(clampf(d, 0.0, L), m)
@@ -209,11 +222,11 @@ func _verifier(lg: LigneRemontee) -> void:
 					continue
 				if libre < mini_:
 					_ecart("%s : %s à d %.0f, %.2f m du brin %s (gabarit %.2f)" % [nom, g, d, libre, "montée" if m else "descente", mini_])
-		if g == "numero" or bool(e["gare"]):
+		if g == "numero" or (bool(e["gare"]) and g != "forte_pente"):
 			continue
 		if tk:
 			var h: float = p.y - lg._sol(lg._point_brin(clampf(d, 0.0, L), true).x, p.z)
-			if h < 1.2 or h > (3.8 if g == "forte_pente" else 3.4):
+			if h < (1.05 if g == "forte_pente" else 1.2) or h > (1.8 if g == "forte_pente" else 3.4):
 				_ecart("%s : %s à d %.0f, %.2f m au-dessus de la trace" % [nom, g, d, h])
 		else:
 			var yeux: float = p.y - lg.y_cable(clampf(d, 0.0, L)) + 2.7
@@ -242,6 +255,9 @@ func _verifier(lg: LigneRemontee) -> void:
 			_ecart("%s : arrêt d'urgence à %.2f m du skieur qui vient de lâcher" % [nom, ap])
 	if tk:
 		_gare_degagee(lg, nom, d_fin)
+	if lg.famille == "perche_debrayable":
+		_pylones_tkd(lg, nom, P)
+	_faces_libres(lg, nom, P)
 	var numeros: int = int(genres.get("numero", 0))
 	if numeros < lg.pylones.size():
 		_ecart("%s : %d numéros pour %d pylônes" % [nom, numeros, lg.pylones.size()])
@@ -252,6 +268,90 @@ func _verifier(lg: LigneRemontee) -> void:
 		if not genres.has(g):
 			_ecart("%s : pas de « %s »" % [nom, g])
 	print("LIGNE %s : %d pylônes, %d appels, %d triangles, %s" % [nom, lg.pylones.size(), cout[0], cout[1], genres])
+
+
+## Rien (patte, collier, poteau) ne traverse la face d'une plaque : aucun sommet des panneaux de 16 à 80 mm devant elle.
+func _faces_libres(lg: LigneRemontee, nom: String, P: Array) -> void:
+	for mi in lg.find_children("Panneaux_*", "MeshInstance3D", true, false):
+		var arr: Array = MeshMerge.tableaux((mi as MeshInstance3D).mesh, 0)
+		var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var boite: AABB = AABB(mi.position, Vector3.ZERO)
+		for v in V:
+			boite = boite.expand(mi.position + v)
+		for e in P:
+			if e["genre"] in ["numero", "stop"] or not boite.grow(0.1).has_point(e["p"]):
+				continue
+			var n: Vector3 = e["n"]
+			var t: Vector3 = Vector3.UP.cross(n).normalized()
+			for v in V:
+				var q: Vector3 = mi.position + v - (e["p"] as Vector3)
+				if q.dot(n) > 0.016 and q.dot(n) < 0.08 and absf(q.dot(t)) < float(e["w"]) * 0.47 and absf(q.y) < float(e["h"]) * 0.47:
+					_ecart("%s : %s à d %.0f, face traversée par une pièce" % [nom, e["genre"], -(e["p"] as Vector3).z])
+					break
+
+
+var _donnees: Dictionary = {}
+
+
+## Jalon de forte pente : contre le fût (hors de lui, à l'opposé de la trace, à moins de 0,6 m : la dameuse contourne déjà
+## le pylône), ou seul au bord de la trace, hors de la bande damée des pistes (écart d'axe et demi-machine de Dameuses).
+func _jalon_degage(lg: LigneRemontee, nom: String, e: Dictionary, pmax: float) -> void:
+	var p: Vector3 = e["p"]
+	var pres: float = INF
+	var haut: float = 0.0
+	for q in lg._pyl:
+		var f: Vector3 = (q[0] as PyloneRemontee).transform * Vector3((q[0] as PyloneRemontee).x_fut, 0, 0)
+		var dq: float = Vector2(f.x - p.x, f.z - p.z).length()
+		if dq < pres:
+			pres = dq
+			haut = absf(f.x - lg._point_brin(-f.z, true).x) - absf(p.x - lg._point_brin(-p.z, true).x)
+	if pres < 1.0:
+		if pres < 0.25 or pres > 0.6 or haut > 0.0:
+			_ecart("%s : jalon à %.2f m du fût, %.2f m plus près de la trace" % [nom, pres, haut])
+		print("  JALON %s : %.0f m à plus de 50 %% (%.0f %%), contre le pylône à d %.0f" % [nom, e["longueur"], pmax, -p.z])
+		return
+	var A: Vector2 = RemonteesDomaine.monde(float(_donnees["aval"][0]), float(_donnees["aval"][1]))
+	var u: Vector2 = (RemonteesDomaine.monde(float(_donnees["amont"][0]), float(_donnees["amont"][1])) - A).normalized()
+	var m: Vector2 = A + u * -p.z + Vector2(-u.y, u.x) * p.x
+	var piste: float = INF
+	for i in range(PistesDonnees.PISTES.size()):
+		var ax: PackedVector2Array = PistesDonnees.axe(i)
+		for k in range(ax.size() - 1):
+			piste = minf(piste, m.distance_to(Geometry2D.get_closest_point_to_segment(m, ax[k], ax[k + 1])))
+	var bande: float = 0.32 * PistesDonnees.LARGEUR + Dameuses.DEMI_LARG
+	print("  JALON %s : %.0f m à plus de 50 %% (%.0f %%), seul à d %.0f, axe de piste à %.0f m" % [nom, e["longueur"], pmax, -p.z, piste])
+	if piste < bande + 0.3:
+		_ecart("%s : jalon seul dans la bande damée (axe de piste à %.1f m, bande %.1f)" % [nom, piste, bande])
+
+
+## Téléskis à perches débrayables : numéro sous la passerelle, aucune plaque dessus ; matelas hors du gabarit des skieurs.
+func _pylones_tkd(lg: LigneRemontee, nom: String, P: Array) -> void:
+	for q in lg._pyl:
+		var py: PyloneRemontee = q[0]
+		if not py.visible:
+			continue
+		for m in [true, false]:
+			if py.cote != 0 and m != (py.cote == 1):
+				continue
+			var libre: float = absf(py._x_brin(m) - py.x_fut) - Matelas.LARGE_LACE * 0.5 - 0.08
+			if libre < (0.50 if m else 0.30):
+				_ecart("%s : %s, matelas à %.2f m du brin %s" % [nom, py.name, libre, "montée" if m else "descente"])
+		for e in P:
+			var fut: Vector3 = py.transform * Vector3(py.x_fut, 0, 0)
+			if e["genre"] != "numero" or Vector2((e["p"] as Vector3).x - fut.x, (e["p"] as Vector3).z - fut.z).length() > 0.6:
+				continue
+			var y: float = (e["p"] as Vector3).y - py.position.y
+			for m in [true, false]:
+				if (py.cote == 0 or m == (py.cote == 1)) and py.genre_poulie_tkd(m) != "" and y + 0.11 > py._y_centre_poulie_tkd(m) - 1.10:
+					# (au-dessus d'une passerelle trop basse : compté)
+					if y - 0.11 > py._y_centre_poulie_tkd(m) - 0.85:
+						print("  NUMERO_TETE %s %s : passerelle à %.2f m" % [nom, py.name, py._y_centre_poulie_tkd(m) - 1.0])
+						continue
+					_ecart("%s : %s, numéro à la hauteur de la passerelle" % [nom, py.name])
+			for f in P:
+				if f["genre"] != "numero" and Vector2((f["p"] as Vector3).x - (e["p"] as Vector3).x, (f["p"] as Vector3).z - (e["p"] as Vector3).z).length() < 0.6 \
+						and absf((f["p"] as Vector3).y - (e["p"] as Vector3).y) < 0.11 + float(f["h"]) * 0.5:
+					_ecart("%s : %s, numéro couvert par « %s »" % [nom, py.name, f["genre"]])
 
 
 ## Aucune pièce (gare, câble, autres plaques) dans le volume du panneau d'arrêt d'urgence, ni entre le bouton et le joueur
@@ -369,34 +469,40 @@ func _images() -> void:
 	_cam.make_current()
 	Atlas.matiere()
 	if _arg("famille", "") != "":
-		_lg = LigneRemontee.new()
-		var prof: PackedVector2Array = PackedVector2Array()
-		for k in range(41):
-			prof.append(Vector2(k * 9.0, _alt_essai(k * 9.0)))
-		_lg.profil = prof
-		_lg.famille = _arg("famille", "")
-		_lg.constructeur = _arg("constructeur", "")
-		var perche: bool = _lg.famille.begins_with("perche")
-		_lg.pylones = [{"d": 45.0}, {"d": 130.0}, {"d": 215.0}, {"d": 290.0}, {"d": 335.0}]
-		if "--virage" in OS.get_cmdline_user_args():
-			_lg.axe_coude = true
-			for q in [[0, 0.0], [1, 6.0], [2, 10.0], [3, 5.0], [4, 1.5]]:
-				_lg.pylones[q[0]]["x"] = q[1]
-		_lg.voie = 3.0 if perche else 5.6
-		_lg.vitesse = 3.0 if perche else 2.3
-		_lg.espacement = 12.0
-		_lg.sens_droite = true
-		_lg.nom_ligne = "Essai"
-		_lg.diametre_cable = 16.0 if perche else 34.0
+		var reelle: String = _arg("ligne", "")       # (nom d'une ligne de la station : elle remplace la ligne d'essai)
+		if reelle != "":
+			for D in RemonteesDonnees.LIGNES:
+				if String(D["nom"]) == reelle and String(D["famille"]) == _arg("famille", ""):
+					_lg = _ligne_de(D)
+		else:
+			_lg = LigneRemontee.new()
+			var prof: PackedVector2Array = PackedVector2Array()
+			for k in range(41):
+				prof.append(Vector2(k * 9.0, _alt_essai(k * 9.0)))
+			_lg.profil = prof
+			_lg.famille = _arg("famille", "")
+			_lg.constructeur = _arg("constructeur", "")
+			var perche: bool = _lg.famille.begins_with("perche")
+			_lg.pylones = [{"d": 45.0}, {"d": 130.0}, {"d": 215.0}, {"d": 290.0}, {"d": 335.0}]
+			if "--virage" in OS.get_cmdline_user_args():
+				_lg.axe_coude = true
+				for q in [[0, 0.0], [1, 6.0], [2, 10.0], [3, 5.0], [4, 1.5]]:
+					_lg.pylones[q[0]]["x"] = q[1]
+			_lg.voie = 3.0 if perche else 5.6
+			_lg.vitesse = 3.0 if perche else 2.3
+			_lg.espacement = 12.0
+			_lg.sens_droite = true
+			_lg.nom_ligne = "Essai"
+			_lg.diametre_cable = 16.0 if perche else 34.0
 		root.add_child(_lg)
 		_lg.construire()
 		# neige : le profil, en long ruban
 		var st: SurfaceTool = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for k in range(-6, 47):
+		for k in range(-6, int(_lg.longueur_h() / 9.0) + 7):
 			for q in [Vector2(-60, k), Vector2(60, k), Vector2(60, k + 1), Vector2(-60, k), Vector2(60, k + 1), Vector2(-60, k + 1)]:
 				st.set_normal(Vector3.UP)
-				st.add_vertex(Vector3(q.x, _alt_essai(clampf(q.y, 0, 40) * 9.0) - 0.02, -q.y * 9.0))
+				st.add_vertex(Vector3(q.x, _lg.terrain(clampf(q.y * 9.0, 0.0, _lg.longueur_h())) - 0.02, -q.y * 9.0))
 		var sol: MeshInstance3D = MeshInstance3D.new()
 		sol.mesh = st.commit()
 		var ms: StandardMaterial3D = StandardMaterial3D.new()

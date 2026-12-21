@@ -1466,7 +1466,7 @@ func _construire_teleski() -> void:
 			x_loin = x
 	# mousse de protection au pied du fût (vidéos de la ligne)
 	if tkd:
-		Matelas.ouvert(self, Vector3(x_fut, 0.0, 0), 0.34, 1.8, "matelas_piste" if tkd_2026 else "mousse_orange")
+		Matelas.lace(self, Vector3(x_fut, 0.10, 0), 0.20 if tkd_2026 else 0.17, 1.95, "matelas_piste" if tkd_2026 else "mousse_orange")
 	else:
 		Matelas.ouvert(self, Vector3(x_fut, 0.0, 0), 0.32, 1.8, "matelas_piste")
 	if tkd:

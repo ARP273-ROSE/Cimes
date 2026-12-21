@@ -11,10 +11,10 @@ const CASES: Array = ["bande_a", "bande_b", "unis", "0", "1", "2", "3", "4", "5"
 	"pas_lever", "batons", "abaisser", "relever", "spatules", "debarquez", "asseyez", "lachez", "paralleles", "enfants",
 	"attendez", "stop_vert", "fleche_g", "fleche_d", "interdit", "sens_interdit", "virage_g", "virage_d", "par1", "par2",
 	"par3", "par4", "par5", "par6", "par8", "chevron", "danger", "croisement", "croisement_tk", "avalanche",
-	"hors_piste", "forte_pente", "petits_noirs", "petits_jaunes", "petits_numero",
+	"hors_piste", "forte_pente", "petits_noirs",
 	"stop_en", "stop_de", "stop_es", "stop_fr", "stop_it"]
 ## Petits caractères, quatre par rang dans une case (« petits_… ») : valeurs écrites sur les plaques.
-const PETITS: String = "0123456789m%"
+const PETITS: String = "0123456789m"
 const COL: int = 10
 const LIG: int = 6
 const UNITE: Vector2 = Vector2(96, 128)
@@ -447,21 +447,23 @@ func _case(nom: String) -> void:
 			for q in [Vector2(56, 52), Vector2(63, 60), Vector2(58, 66), Vector2(68, 70), Vector2(60, 75), Vector2(74, 77)]:
 				draw_circle(q, 4.0, NOIR)
 		"forte_pente":
-			_fond(BLANC, GRIS)
-			draw_colored_polygon(PackedVector2Array([Vector2(48, 6), Vector2(92, 82), Vector2(4, 82)]), NOIR)
-			draw_colored_polygon(PackedVector2Array([Vector2(48, 16), Vector2(84, 78), Vector2(12, 78)]), JAUNE)
-			# coin de pente, qui monte vers la droite, et le skieur tiré dessus
-			draw_colored_polygon(PackedVector2Array([Vector2(12, 78), Vector2(70, 48), Vector2(84, 78)]), NOIR)
-			draw_set_transform_matrix(_repere() * Transform2D(-0.30, Vector2(42, 53)))
-			_debout(Vector2.ZERO, 0.42, NOIR)
-			_l([Vector2(-9, 7.5), Vector2(10, 7.5)], NOIR, 1.8)
-			draw_set_transform_matrix(_repere())
-			_l([Vector2(12, 89), Vector2(84, 89), Vector2(84, 119), Vector2(12, 119), Vector2(12, 89)], NOIR, 1.4)
-		"petits_noirs", "petits_jaunes", "petits_numero":
-			draw_rect(Rect2(0, 0, 96, 128), {"petits_noirs": BLANC, "petits_jaunes": NOIR, "petits_numero": NUIT}[nom])
-			var cc: Color = NOIR if nom == "petits_noirs" else JAUNE
-			for k in range(PETITS.length() if nom != "petits_numero" else 10):
-				_texte(PETITS[k], (k / 4) * 42.0 + 35.0, 40.0, cc, (k % 4) * 24.0 + 12.0, 21.0)
+			# plaque jaune entière (photo) : triangle à liseré noir, coin de pente, skieur à la perche ; longueur écrite dessous
+			draw_rect(Rect2(0, 0, 96, 128), JAUNE)
+			_l([Vector2(48, 11), Vector2(84, 82), Vector2(12, 82), Vector2(48, 11)], NOIR, 5.0)
+			draw_colored_polygon(PackedVector2Array([Vector2(18, 82), Vector2(68.5, 48), Vector2(84, 82)]), NOIR)
+			_l([Vector2(49, 58.5), Vector2(65, 47.7)], NOIR, 1.1)
+			_l([Vector2(57.5, 20), Vector2(54, 38)], NOIR, 1.1)
+			draw_circle(Vector2(47.3, 33.5), 2.4, NOIR)
+			_l([Vector2(48, 38.5), Vector2(54, 37.5)], NOIR, 1.9)
+			_l([Vector2(48, 38.5), Vector2(49.8, 46.5)], NOIR, 3.0)
+			_l([Vector2(49.8, 46.5), Vector2(54, 48), Vector2(56.5, 54)], NOIR, 2.2)
+			_texte(">50%", 76, 10.5, JAUNE, 62.0, 24.0)
+			for v in [Vector2(41, 62), Vector2(60, 66)]:
+				draw_circle(v, 1.5, GRIS)
+		"petits_noirs":
+			draw_rect(Rect2(0, 0, 96, 128), JAUNE)
+			for k in range(PETITS.length()):
+				_texte(PETITS[k], (k / 4) * 42.0 + 35.0, 40.0, NOIR, (k % 4) * 24.0 + 12.0, 21.0)
 		"hors_piste":
 			_fond(JAUNE, NOIR)
 			_texte("HORS-PISTE", 26, 17, NOIR)
@@ -610,8 +612,8 @@ class Lot extends RefCounted:
 			I.append_array([j, j + 2, j + 1, j + 1, j + 2, j + 3] if g.dot(n) > 0.0 else [j, j + 1, j + 2, j + 1, j + 3, j + 2])
 
 	## Collier : bande de rayon r et de hauteur h autour de l'axe Y de b (12 pans, extérieur seul).
-	func collier(b: Transform3D, r: float, h: float) -> void:
-		var uvk: Vector2 = uv_uni(5)
+	func collier(b: Transform3D, r: float, h: float, coul: int = 5) -> void:
+		var uvk: Vector2 = uv_uni(coul)
 		var j: int = V.size()
 		for k in range(13):
 			var a: float = TAU * k / 12.0
@@ -624,6 +626,41 @@ class Lot extends RefCounted:
 
 	func triangles() -> int:
 		return I.size() / 3
+
+	## Contour de la plaque « forte pente », de largeur w, centrée : triangle à pointe ronde prolongé par une bande à coins
+	## ronds (case de 96 × HAUT_PENTE).
+	const HAUT_PENTE: float = 118.0
+	func plaque_pente(b: Transform3D, c: int, w: float) -> void:
+		var pts: PackedVector2Array = PackedVector2Array()
+		var uvs: PackedVector2Array = PackedVector2Array()
+		for q in [[48.0, 6.5, 6.0, 153.0, 27.0], [89.5, 88.0, 6.0, 27.0, 0.0], [87.5, 109.5, 8.0, 0.0, -90.0], [8.5, 109.5, 8.0, -90.0, -180.0], [6.5, 88.0, 6.0, -180.0, -207.0]]:
+			for k in range(4):
+				var a: float = deg_to_rad(lerpf(q[3], q[4], k / 3.0))
+				var u: Vector2 = Vector2(q[0] + cos(a) * q[2], q[1] - sin(a) * q[2])
+				pts.append(Vector2(u.x - 48.0, HAUT_PENTE * 0.5 - u.y) * w / 96.0)
+				uvs.append(Lot.uv(c, u.x, u.y))
+		contour(b, pts, uvs, 0.012, 5)
+
+	## Jalon rond planté en p : bandes [bas, haut, rang d'UNIS] (m au-dessus de p).
+	func jalon(p: Vector3, r: float, bandes: Array) -> void:
+		for e in bandes:
+			collier(Transform3D(Basis.IDENTITY, p + Vector3(0, (float(e[0]) + float(e[1])) * 0.5, 0)), r, float(e[1]) - float(e[0]), e[2])
+		bouton(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), p + Vector3(0, float(bandes[-1][1]) - 0.004, 0)), bandes[-1][2], r, 0.004)
+
+	## Maillage plat (texte) enroulé sur un tube d'axe Y de b, de rayon r : peinture unie de rang k, face vers +Z.
+	func peinture(b: Transform3D, arr: Array, r: float, k: int) -> void:
+		if arr.size() <= Mesh.ARRAY_VERTEX or arr[Mesh.ARRAY_VERTEX] == null:
+			return
+		var j: int = V.size()
+		for v in (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			var n: Vector3 = Vector3(sin(v.x / r), 0, cos(v.x / r))
+			_p(b * (n * r + Vector3(0, v.y, 0)), (b.basis * n).normalized(), uv_uni(k))
+		if arr[Mesh.ARRAY_INDEX] != null and not (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+			for i in (arr[Mesh.ARRAY_INDEX] as PackedInt32Array):
+				I.append(j + i)
+		else:
+			for i in range(V.size() - j):
+				I.append(j + i)
 
 	## Rectangle plat d'une région `r` (fractions) d'un autre atlas.
 	func quad_uv(b: Transform3D, r: Rect2, w: float, h: float) -> void:

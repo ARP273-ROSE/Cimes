@@ -18,12 +18,17 @@ const GAB_DESCENTE_TK: float = 0.32       # perche vide qui redescend
 const JEU_SIEGE: float = 0.30             # entre une plaque et le bord d'un siège qui balance
 const D_CONSIGNES: float = 70.0           # au-delà, garde-corps et spatules quittent le dernier pylône pour un poteau
 const D_ANNONCE: float = 150.0            # dernier pylône plus loin que cela : distance annoncée sur le poteau des consignes
-## Téléskis à perches débrayables, passage raide annoncé au pylône qui le précède (photo) : pente de la trace mesurée sur
+## Téléskis à perches débrayables, passage raide annoncé au pylône qui le précède (photos) : pente de la trace mesurée sur
 ## PAS_PENTE m, au moins PENTE_RAIDE sur au moins L_RAIDE m. Seuils ESTIMÉS (aucun texte trouvé) : docs/SIGNALETIQUE.md.
-const PENTE_RAIDE: float = 0.45
+const PENTE_RAIDE: float = 0.50             # (« >50% » écrit sur la plaque photographiée)
 const PAS_PENTE: float = 20.0
 const L_RAIDE: float = 30.0
-const D_RAIDE: float = 120.0              # pylône plus loin que cela du passage : pas de panneau
+const D_RAIDE: float = 120.0              # pylône plus loin que cela du passage : jalon au bord de la trace
+const D_JALON_MIN: float = 6.0            # du point de départ
+## Plaque et jalon, proportions des photos ; hauteurs au-dessus de la neige (ESTIMÉ).
+const L_PENTE: float = 0.46
+const BAS_PENTE: float = 1.10
+const H_JALON: float = 1.95
 const VIRAGE_MINI: float = 0.05           # rad : triangle de virage (3°)
 
 var lg: LigneRemontee
@@ -144,7 +149,7 @@ func _empiler(l: RefCounted, b: Transform3D, x_fut: float, r: float, c0: Transfo
 func _patte(l: RefCounted, b: Transform3D, x_fut: float, r: float, c0: Transform3D, y: float, w: float) -> void:
 	l.collier(b * Transform3D(Basis.IDENTITY, Vector3(x_fut, y, 0)), r + 0.012, 0.055)
 	var d: Transform3D = c0.translated(Vector3(0, y, 0))
-	l.barre(b * (d * Vector3(-w * 0.46, 0, -0.012)), b * (d * Vector3(w * 0.46, 0, -0.012)), 0.05, 0.02, 5)
+	l.barre(b * (d * Vector3(-w * 0.46, 0, -0.012)), b * (d * Vector3(w * 0.46, 0, -0.012)), 0.05, 0.02, 5, b.basis.y.normalized())
 	var ec: Vector3 = d * Vector3(0, 0, -0.012)
 	for s in [-0.12, 0.12]:
 		var p: Vector3 = d * Vector3(s * w, 0, -0.012)
@@ -212,8 +217,9 @@ static func passages_raides(sol: Callable, d_fin: float, seuil: float = PENTE_RA
 	var d: float = 0.0
 	while d + PAS_PENTE <= d_fin:
 		if (float(sol.call(d + PAS_PENTE)) - float(sol.call(d))) / PAS_PENTE >= seuil:
-			# (deux passages séparés de moins de 20 m n'en font qu'un)
-			if not r.is_empty() and d - float(r[-1][1]) < 20.0:
+			# (deux passages séparés de moins de 20 m n'en font qu'un, si la pente moyenne reste au-dessus du seuil)
+			if not r.is_empty() and (d <= float(r[-1][1]) or (d - float(r[-1][1]) < 20.0
+					and float(sol.call(d + PAS_PENTE)) - float(sol.call(r[-1][0])) >= seuil * (d + PAS_PENTE - float(r[-1][0])))):
 				r[-1][1] = d + PAS_PENTE
 			else:
 				r.append([d, d + PAS_PENTE, 0.0])
@@ -237,21 +243,51 @@ static func pylones_raides(pylones: Array, raides: Array) -> Dictionary:
 	return r
 
 
-## Plaque « forte pente » : pente et longueur du passage, calculées sur la trace, arrondies à 5 % et à 10 m.
-func _forte_pente(l: RefCounted, b: Transform3D, w: float, e: Array) -> void:
-	var h: float = w * 4.0 / 3.0
-	var pct: int = roundi(float(e[2]) * 20.0) * 5
+## Panneau « forte pente » (photos) : plaque « >50% » et longueur du passage (calculée sur la trace, à 10 m près), sur un jalon
+## jaune et noir planté dans la neige en (x, z).
+func _forte_pente(l: RefCounted, x: float, z: float, e: Array) -> void:
+	var p: Vector3 = Vector3(x, lg._sol(x, z), z)
+	l.jalon(p, 0.024, [[-0.6, 0.09, 4], [0.09, 0.50, 3], [0.50, 0.84, 4], [0.84, H_JALON, 3]])
+	var h: float = L_PENTE * Atlas.Lot.HAUT_PENTE / 96.0
+	var b: Transform3D = Transform3D(Basis.IDENTITY, p + Vector3(0, BAS_PENTE + h * 0.5, 0.026))
 	var m: int = roundi((float(e[1]) - float(e[0])) / 10.0) * 10
-	l.plaque(b, Atlas.rang("forte_pente"), w, h)
-	l.petits(b * Transform3D(Basis.IDENTITY, Vector3(w * 20.0 / 96.0, -w * 6.0 / 96.0, 0.0145)), "%d%%" % pct, "petits_jaunes", w * 15.0 / 96.0)
-	l.petits(b * Transform3D(Basis.IDENTITY, Vector3(0, -w * 40.0 / 96.0, 0.0145)), "%dm" % m, "petits_noirs", w * 25.0 / 96.0)
-	_noter("forte_pente", b, w, h, pct, false, 0)
+	l.plaque_pente(b, Atlas.rang("forte_pente"), L_PENTE)
+	l.petits(b * Transform3D(Basis.IDENTITY, Vector3(0, -L_PENTE * 42.5 / 96.0, 0.0145)), "%dm" % m, "petits_noirs", L_PENTE * 31.0 / 96.0)
+	_noter("forte_pente", b, L_PENTE, h, 50, true, 3)
+	# (de loin : le bas de la plaque, dans son épaisseur, sans dépasser des côtés du triangle)
+	_loin.quad(b * Transform3D(Basis.IDENTITY, Vector3(0, -h * 0.2, 0.006)), 2, Rect2(62, 42, 20, 12), L_PENTE * 0.6, h * 0.45, true)
 	poses[-1]["longueur"] = m
 
 
-## Hauteur du numéro d'un téléski à perches débrayables : sous le bras, à portée de vue.
-static func _y_numero(h_fut: float) -> float:
-	return clampf(h_fut - 1.55, 2.9, 3.9)
+## Hauteur du numéro d'un téléski à perches débrayables, là où rien ne le cache : sous la passerelle et au-dessus des plaques ;
+## en tête de fût si la passerelle est trop basse pour cela (moins de `mini`, câble en compression).
+static func _y_numero(py: PyloneRemontee, h_fut: float, mini_: float) -> float:
+	var Y: Array = []
+	for mt in [true, false]:
+		if (py.cote == 0 or mt == (py.cote == 1)) and py.genre_poulie_tkd(mt) != "":
+			Y.append(py._y_centre_poulie_tkd(mt) - 1.0)
+	var y: float = h_fut - 1.55
+	for yp in Y:
+		y = minf(y, yp - 0.35)
+	# (à côté de la bague d'emboîtement, PyloneRemontee._details_tkd_2026)
+	for f in [0.70, 0.38]:
+		if absf(y - h_fut * f) < 0.23:
+			y = h_fut * f + (0.23 if y + 0.13 >= h_fut * f + 0.23 else -0.23)
+	if y >= mini_:
+		return y
+	y = h_fut - 0.32
+	return y if Y.all(func(yp: float) -> bool: return y - 0.13 > yp + 0.15) else mini_
+
+
+## Repère du pylône tourné autour du fût vers le skieur qui arrive par le tronçon d'avant, là où la ligne vire beaucoup (le
+## pylône suit la bissectrice).
+func _repere_pylone(py: PyloneRemontee, d: float) -> Transform3D:
+	var v: Vector3 = lg._point_brin(d, true) - lg._point_brin(maxf(d - 8.0, 0.0), true)
+	var a: float = wrapf(atan2(-v.x, -v.z) - atan2(py.transform.basis.z.x, py.transform.basis.z.z), -PI, PI)
+	if absf(a) < 0.35 or d < 2.0:
+		return py.transform
+	var f: Vector3 = Vector3(py.x_fut, 0, 0)
+	return py.transform * Transform3D(Basis(Vector3.UP, a), f - Basis(Vector3.UP, a) * f)
 
 
 func _teleski() -> void:
@@ -266,23 +302,30 @@ func _teleski() -> void:
 			i_arr = i
 	var raides: Dictionary = {}
 	if lg.famille == "perche_debrayable":
-		raides = pylones_raides(lg.pylones, passages_raides(lg.terrain, dl))
+		var R: Array = passages_raides(lg.terrain, dl)
+		raides = pylones_raides(lg.pylones, R)
+		# passage sans pylône juste avant : jalon seul au bord de la trace, là où elle se redresse
+		var lj: RefCounted = _lot("Panneaux_pente") if R.size() > raides.size() else null
+		for r in R:
+			if not raides.values().has(r):
+				var d: float = clampf(float(r[0]) - 4.0, D_JALON_MIN - lg.point_depart_teleski().z, dl)
+				_forte_pente(lj, lg._point_brin(d, true).x + _s * (GAB_MONTEE_TK + L_PENTE * 0.5 + 0.15), -d, r)
 	for e in lg._pyl:
 		var py: PyloneRemontee = e[0]
 		var l: RefCounted = _lot("Panneaux_%s" % py.name)
 		var i: int = int(String(py.name).trim_prefix("P")) - 1       # (« P3m », « P3d » : potences d'un côté)
 		var h_fut: float = py.hauteur if py.haut_fut <= 0.0 else py.haut_fut
+		var y_num: float = INF
+		var T: Transform3D = _repere_pylone(py, float(e[1]))
 		if lg.famille != "perche_debrayable":
 			_numero(l, py.transform * Transform3D(Basis.IDENTITY, Vector3(py.x_fut, h_fut + 0.20, 0)), py.numero, 0.26)
 		else:
-			# (perches débrayables : chiffres jaunes sur bleu nuit, contre le fût sous le bras, face à la montée — photo)
-			var tn: String = str(py.numero)
-			var wn: float = maxf(0.18, 0.145 * tn.length() + 0.05)
-			var bn: Transform3D = py.transform * Transform3D(Basis.IDENTITY, Vector3(py.x_fut, _y_numero(h_fut), 0.185))
-			l.barre(bn * Vector3(0, -0.17, 0), bn * Vector3(0, 0.17, 0), wn + 0.03, 0.02, 0, bn.basis.x.normalized())
-			l.quad(bn * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.012)), Atlas.rang("petits_numero"), Rect2(50, 88, 44, 36), wn, 0.31)
-			l.petits(bn * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0145)), tn, "petits_numero", 0.26)
-			_noter("numero", bn, wn + 0.03, 0.34, py.numero, false, 1)
+			# (perches débrayables : chiffre noir peint sur le fût, face à la montée — photos)
+			y_num = _y_numero(py, h_fut, 2.60 if absf(py.virage) > VIRAGE_MINI else 2.0)
+			var rn: float = (lerpf(0.20, 0.19, y_num / (h_fut * 0.38)) if py.tkd_2026 and y_num < h_fut * 0.38 else lerpf(0.17, 0.13, y_num / h_fut)) + 0.007
+			var bn: Transform3D = T * Transform3D(Basis.IDENTITY, Vector3(py.x_fut, y_num, 0))
+			l.peinture(bn, MeshMerge.tableaux(RemonteeKit.maillage_texte(str(py.numero), 64, 0.0045, 4.0, HORIZONTAL_ALIGNMENT_CENTER, true), 0), rn, 4)
+			_noter("numero", bn * Transform3D(Basis.IDENTITY, Vector3(0, 0, rn)), 0.15 * str(py.numero).length(), 0.22, py.numero, true, 1)
 		if py.cote == -1 or not py.visible:
 			continue
 		# au plus près du brin de montée sans entrer dans le gabarit des perches (des deux brins)
@@ -304,11 +347,12 @@ func _teleski() -> void:
 		# (angle réel du pylône posé, PyloneRemontee.virage ; le sens seul vient des pylônes voisins)
 		var v: float = py.virage * signf(_virage(i))
 		if absf(v) > VIRAGE_MINI:
+			y = minf(y, maxf(y_num - 1.02, 1.45))
 			# juste au-dessus du matelas (photos), les consignes au-dessus de lui
-			var bt: Transform3D = py.transform * Transform3D(Basis.IDENTITY, Vector3(x, y, z))
+			var bt: Transform3D = T * Transform3D(Basis.IDENTITY, Vector3(x, y, z))
 			l.triangle(bt, Atlas.rang("virage_d" if v > 0.0 else "virage_g"), 0.46)
-			_patte(l, py.transform, py.x_fut, r_f, Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), y - 0.08, 0.30)
-			_noter("virage_d" if v > 0.0 else "virage_g", bt, 0.46, 0.40, v, false, 3, 0.45)
+			_patte(l, T, py.x_fut, r_f, Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), y - 0.08, 0.30)
+			_noter("virage_d" if v > 0.0 else "virage_g", bt, 0.46, 0.40, v, false, 3, 0.37)
 			y += 0.54
 		var genres: Array = []
 		if i == 0:
@@ -316,16 +360,15 @@ func _teleski() -> void:
 		elif i != i_arr or n <= 2:
 			genres = ["slalom" if alt % 2 == 0 else "pas_lacher"]
 			alt += 1
+		if y_num < INF:
+			# (sous le numéro)
+			y = minf(y, y_num - 0.18 - L_TK * 2.0 / 3.0)
 		if raides.has(i):
-			# passage raide après ce pylône : cette plaque remplace la consigne du moment (photo : une seule plaque)
-			var bp: Transform3D = Transform3D(Basis.IDENTITY, Vector3(x, 0, z))
-			# (juste sous le numéro)
-			y = maxf(y, _y_numero(h_fut) - 0.17 - 0.10 - L_TK * 2.0 / 3.0)
-			_forte_pente(l, py.transform * bp.translated(Vector3(0, y, 0)), L_TK, raides[i])
-			for dy in [-0.17, 0.17]:
-				_patte(l, py.transform, py.x_fut, r_f, bp, y + dy, L_TK)
+			# passage raide après ce pylône : jalon contre le fût, côté aval, à l'opposé de la trace (photos) ; pas d'autre plaque
+			var pj: Vector3 = T * Vector3(py.x_fut - s * 0.17, 0, 0.42)
+			_forte_pente(l, pj.x, pj.z, raides[i])
 		elif not genres.is_empty():
-			_empiler(l, py.transform, py.x_fut, r_f, Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), y + L_TK * 2.0 / 3.0, genres, L_TK)
+			_empiler(l, T, py.x_fut, r_f, Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), y + L_TK * 2.0 / 3.0, genres, L_TK)
 	# disque « arrivée à X m » sur piquet jaune, entre le dernier pylône et la trace, à une distance RONDE du lâcher
 	if n > 0 and i_arr >= 0:
 		var dp: float = float(lg.pylones[i_arr]["d"])
