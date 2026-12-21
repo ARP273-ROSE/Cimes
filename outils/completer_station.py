@@ -482,6 +482,8 @@ def completer(releve: Path, complements: dict) -> dict:
         for e in edifices:
             if not re.fullmatch(r"[a-z0-9_]{1,24}", str(e.get("cle", ""))):
                 raise SystemExit("clé d'édifice refusée par le moteur (24 caractères au plus, a-z 0-9 _) : %r" % e.get("cle"))
+        # (pièce à « fichier » : ses champs volumineux — maillage d'un rocher — sont dans outils/complements/donnees)
+        edifices = [dict(e, pieces=[piece_complete(p) for p in e.get("pieces", [])]) for e in edifices]
         sortie.parent.mkdir(parents=True, exist_ok=True)
         sortie.write_text(json.dumps({"matieres": complements.get("matieres", {}), "edifices": edifices}, ensure_ascii=False),
                           encoding="utf-8")
@@ -490,6 +492,17 @@ def completer(releve: Path, complements: dict) -> dict:
         sortie.unlink(missing_ok=True)
     bilan["secteurs"] = secteurs(releve, complements.get("secteurs"))
     return bilan
+
+
+def piece_complete(p):
+    """Une pièce d'édifice, ses champs de « fichier » (JSON de outils/complements/donnees) ajoutés."""
+    if not isinstance(p, dict) or "fichier" not in p:
+        return p
+    nom = str(p["fichier"])
+    if not re.fullmatch(r"[a-z0-9_]+\.json", nom):
+        raise SystemExit("fichier de pièce refusé : %r" % nom)
+    lu = json.loads((Path(__file__).resolve().parent / "complements" / "donnees" / nom).read_text(encoding="utf-8"))
+    return {**lu, **{k: v for k, v in p.items() if k != "fichier"}}
 
 
 def secteurs(releve: Path, table) -> int:

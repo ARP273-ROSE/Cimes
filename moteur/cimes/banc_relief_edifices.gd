@@ -32,8 +32,12 @@ func _percee(e: Dictionary, p: Dictionary, noeud: Node3D, c: Vector3, etat: Phys
 	if not (pc is Array) or (pc as Array).size() != 4:
 		return
 	var h_max: float = 0.0
-	for h in p["h"]:
+	var h_min: float = 0.0
+	for h in p.get("h", []):
 		h_max = maxf(h_max, float(h))
+	if String(p["f"]) == "rocher":
+		h_max = float(p["hi"][1])
+		h_min = float(p["lo"][1])
 	var points: int = 0
 	var caches: int = 0
 	var sans_sol: int = 0
@@ -44,7 +48,7 @@ func _percee(e: Dictionary, p: Dictionary, noeud: Node3D, c: Vector3, etat: Phys
 		var z: float = float(pc[2]) + 1.0
 		while z <= float(pc[3]) - 1.0:
 			var haut: Vector3 = noeud.global_transform * Vector3(x, c.y + h_max + 29.0, z)
-			var bas: Vector3 = noeud.global_transform * Vector3(x, c.y - 29.0, z)
+			var bas: Vector3 = noeud.global_transform * Vector3(x, c.y + h_min - 29.0, z)
 			var y_relief: float = -INF          # plus haut contact du relief de la station
 			var y_dessous: float = -INF         # sol affiché le plus proche sous ce contact
 			var affiche: bool = false
@@ -58,7 +62,7 @@ func _percee(e: Dictionary, p: Dictionary, noeud: Node3D, c: Vector3, etat: Phys
 				var y: float = (r["position"] as Vector3).y
 				if (corps.collision_layer & CollisionsJeu.COUCHE_RELIEF) != 0 or (forme != null and forme.has_meta("relief")):
 					y_relief = maxf(y_relief, y)
-				elif (r["normal"] as Vector3).y > 0.02:      # (paroi raide comprise : elle arrête la chute)
+				elif (r["normal"] as Vector3).y > 0.0:       # (paroi presque verticale comprise : elle arrête la chute ; le dessous d'un surplomb, non)
 					affiche = true
 					if y_relief > -INF and y_dessous == -INF:
 						y_dessous = y
@@ -119,6 +123,11 @@ func _tick() -> void:
 		if noeud == null:
 			continue
 		for p in e["pieces"]:
+			if String(p["f"]) == "rocher" and p.get("solide", true) != false:
+				# (maillage dessiné = maillage de collision : reste à vérifier qu'il couvre toute l'emprise percée)
+				n_rel += 1
+				_percee(e, p, noeud, Vector3(float(p["c"][0]), float(p["c"][1]), float(p["c"][2])), etat)
+				continue
 			if String(p["f"]) != "relief" or p.get("solide", true) == false:
 				continue
 			n_rel += 1

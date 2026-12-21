@@ -2143,17 +2143,8 @@ func _demi_batterie(dev: float) -> float:
 func _pente_nez(aval: bool, montee: bool) -> float:
 	var L: float = longueur_h()
 	if aval:
-		return (_y_chainette(_h_nez[0] + 0.5, montee) - _y_nez(true)) / 0.5
-	return (_y_chainette(L - _h_nez[1] - 0.5, montee) - _y_nez(false)) / 0.5
-
-
-## Hauteur du câble au nez d'une gare : à hauteur de quai, plus la levée d'un sabot cintré placé DANS la gare
-## (téléphériques, Telepherique._preparer_nez) ; 0 ailleurs.
-var _leve_nez: Array = [0.0, 0.0]
-
-
-func _y_nez(aval: bool) -> float:
-	return terrain(0.0 if aval else longueur_h()) + H_CABLE_GARE + float(_leve_nez[0 if aval else 1])
+		return (_y_chainette(_h_nez[0] + 0.5, montee) - (terrain(0.0) + H_CABLE_GARE)) / 0.5
+	return (_y_chainette(L - _h_nez[1] - 0.5, montee) - (terrain(L) + H_CABLE_GARE)) / 0.5
 
 
 # --- 3S : câbles raccordés sur les sabots et aux nez des gares ---------------------
@@ -2309,16 +2300,6 @@ static func _y_arc(d: float, a: Array) -> float:
 ## Hauteur du câble (chaînette) à la distance d, brin montée ou descente ;
 ## aux nez, raccord parabolique sur 2 h (l'arc de la batterie de galets).
 const SABOT_TPH: float = 16.0   # sabot de pylône des va-et-vient (photo de profil de la Grande Motte : ~17 m)
-const SABOT_PORTIQUE: float = 2.4   # portiques bas (PyloneTreillis._construire_portique) : balancier à deux galets
-var _sabot_vv: float = 0.0
-
-
-## Longueur du sabot des pylônes de cette ligne à va-et-vient : le câble n'y est courbé que là où il est vraiment porté (sur
-## les portiques de la ligne de service, l'arc de 16 m d'un grand sabot flottait de part et d'autre de deux galets).
-func sabot_vv() -> float:
-	if _sabot_vv <= 0.0:
-		_sabot_vv = SABOT_PORTIQUE if String(reglage("pylones", "")) == "portiques" else SABOT_TPH
-	return _sabot_vv
 
 
 func y_cable(d: float, montee: bool = true) -> float:
@@ -2357,12 +2338,11 @@ func _y_cable_brut(d: float, montee: bool = true) -> float:
 	if vaetvient():
 		for p in pylones:
 			var a_p: float = float(p["d"])
-			var ls: float = sabot_vv()
-			if absf(d - a_p) < ls * 0.5:
-				var d0: float = a_p - ls * 0.5
-				var d1: float = a_p + ls * 0.5
-				return _hermite((d - d0) / ls, _y_chainette(d0, montee), _y_chainette(d1, montee),
-					_pente_chainette(d0 - 0.3, montee), _pente_chainette(d1 + 0.3, montee), ls)
+			if absf(d - a_p) < SABOT_TPH * 0.5:
+				var d0: float = a_p - SABOT_TPH * 0.5
+				var d1: float = a_p + SABOT_TPH * 0.5
+				return _hermite((d - d0) / SABOT_TPH, _y_chainette(d0, montee), _y_chainette(d1, montee),
+					_pente_chainette(d0 - 0.3, montee), _pente_chainette(d1 + 0.3, montee), SABOT_TPH)
 	for r in _raccords[0 if montee else 1]:
 		if d < r[0] - r[1]:
 			break
@@ -2502,7 +2482,7 @@ var _ligne_moy: Vector2 = Vector2.ZERO        # cos de la pente moyenne, altitud
 func _y_chainette(d: float, montee: bool = true) -> float:
 	var n: int = pylones.size()
 	var xa: float = _h_nez[0]
-	var ya: float = _y_nez(true)
+	var ya: float = terrain(0.0) + H_CABLE_GARE
 	for i in range(n + 1):
 		if i < n and not montee and _retour_libre.has(i):
 			continue
@@ -2519,7 +2499,7 @@ func _y_chainette(d: float, montee: bool = true) -> float:
 		else:
 			var L: float = longueur_h()
 			xb = L - _h_nez[1]
-			yb = _y_nez(false)
+			yb = terrain(L) + H_CABLE_GARE
 		if d <= xb or i == n:
 			return chainette(clampf(d, xa, xb), xa, ya, xb, yb, _a_portee(xa, ya, xb, yb, montee))
 		if i < n:
@@ -2539,7 +2519,7 @@ func _y_chainette_directe(d: float, montee: bool, xs: PackedFloat64Array, k: int
 	while k < n and d > xs[k]:
 		k += 1
 	var xa: float = xs[k - 1] if k > 0 else float(_h_nez[0])
-	var ya: float = float(_tetes[k - 1]) if k > 0 else _y_nez(true)
+	var ya: float = float(_tetes[k - 1]) if k > 0 else terrain(0.0) + H_CABLE_GARE
 	var xb: float
 	var yb: float
 	if k < n:
@@ -2548,7 +2528,7 @@ func _y_chainette_directe(d: float, montee: bool, xs: PackedFloat64Array, k: int
 	else:
 		var L: float = longueur_h()
 		xb = L - _h_nez[1]
-		yb = _y_nez(false)
+		yb = terrain(L) + H_CABLE_GARE
 	return chainette(clampf(d, xa, xb), xa, ya, xb, yb, _a_portee(xa, ya, xb, yb, montee))
 
 

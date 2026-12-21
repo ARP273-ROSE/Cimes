@@ -7,6 +7,7 @@
 ##       [--rame-pres=X,Z[,D]]   (au lieu de --rame=N) la rame la plus proche de X,Z ; avec D, attend qu'une rame y soit
 ##       arrêtée à moins de D m (en gare). Capture --images images (défaut 8) après la fin du chargement.
 ##       [--camera=X,H,Z --vise=X,H,Z]   caméra libre en un point du monde (H : hauteur au-dessus du sol affiché)
+##       [--absolu]   (caméra libre, --suite) H est une altitude (intérieur d'un édifice, galerie)
 ##       [--attendre-ligne=CLÉ]   (caméra libre) capture seulement quand cette remontée est construite
 ##       [--batterie=amont|aval[,X,Y,Z]]   (avec --attendre-ligne) la caméra, une fois la ligne prête, se pose près de la
 ##       batterie de galets de ce nez de gare, en (X, Y, Z) dans son repère, Y depuis le câble (défaut 7,3,±12, côté ligne), regard sur elle
@@ -37,6 +38,7 @@ var _pose: int = 0
 var _attendre_ligne: String = ""   # (--attendre-ligne=CLÉ : caméra libre, capture seulement une fois cette ligne construite)
 var _batterie: String = ""         # (--batterie=amont|aval : caméra posée près de la batterie de galets de ce nez)
 var _batterie_cam: Vector3 = Vector3.INF
+var _absolu: bool = "--absolu" in OS.get_cmdline_user_args()   # H des caméras libres : altitude, et non hauteur au-dessus du sol
 var _suite: Array = []         # vues suivantes de la même séance : [caméra, visée] (--suite=x,h,z,x,h,z;…)
 var _n_vue: int = 0
 var _t_image: int = 0          # (--prof : systèmes chronométrés des images de plus de 5 s)
@@ -52,6 +54,10 @@ var _recul_cabine: float = 8.6    # (--recul=D en --cabine : distance de la cam�
 var _cam_cabine: Camera3D = null
 var _ligne_cabine: Node = null
 var _images: int = 40          # images attendues après l'entrée (rendu logiciel : jusqu'à plusieurs minutes l'image)
+
+
+func _sol_cam(x: float, z: float) -> float:
+	return 0.0 if _absolu else float(_main.relief.hauteur_sol(x, z))
 
 
 func _initialize() -> void:
@@ -173,8 +179,8 @@ func _tick() -> void:
 			var cam3: Camera3D = Camera3D.new()
 			get_root().add_child(cam3)
 			cam3.far = 250000.0
-			cam3.look_at_from_position(Vector3(_camera.x, _main.relief.hauteur_sol(_camera.x, _camera.z) + _camera.y, _camera.z),
-				Vector3(_vise.x, _main.relief.hauteur_sol(_vise.x, _vise.z) + _vise.y, _vise.z))
+			cam3.look_at_from_position(Vector3(_camera.x, _sol_cam(_camera.x, _camera.z) + _camera.y, _camera.z),
+				Vector3(_vise.x, _sol_cam(_vise.x, _vise.z) + _vise.y, _vise.z))
 			cam3.make_current()
 			_cam_forcee = cam3
 			_pose = 1
@@ -205,8 +211,8 @@ func _tick() -> void:
 			var v0: Vector3 = cv[1]
 			var rc: Vector3 = Vector3(c0.x - v0.x, 0.0, c0.z - v0.z).normalized() * 25.0
 			_main.skieur.global_position = Vector3(c0.x + rc.x, _main.relief.hauteur_sol(c0.x + rc.x, c0.z + rc.z) + 1.0, c0.z + rc.z)
-			get_root().get_camera_3d().look_at_from_position(Vector3(c0.x, _main.relief.hauteur_sol(c0.x, c0.z) + c0.y, c0.z),
-				Vector3(v0.x, _main.relief.hauteur_sol(v0.x, v0.z) + v0.y, v0.z))
+			get_root().get_camera_3d().look_at_from_position(Vector3(c0.x, _sol_cam(c0.x, c0.z) + c0.y, c0.z),
+				Vector3(v0.x, _sol_cam(v0.x, v0.z) + v0.y, v0.z))
 			_pose = _f + _images * 3
 		return
 	if _rame >= 0 or _rame_pres.is_finite():

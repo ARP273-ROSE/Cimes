@@ -95,6 +95,8 @@ def test_edifices_controles(tmp_path):
             {"f": "toit", "c": [0, 6, 0], "t": [10, 3, 8], "retrait": [5, 0], "m": "mur"},
             {"f": "fenetres", "c": [0, 2, 4.01], "vers": 90, "n": 3, "pas": 3, "l": 1, "h": 1.5, "m": "mur", "cadre": "mur", "volets": "mur"},
             {"f": "garde_corps", "c": [8, 12, 0], "r": 3.5, "m": "mur"},
+            {"f": "prisme", "c": [0, 0, 0], "pts": [[0, 0], [6, 0, 5], [4, 4], [0, 6]], "h": 3, "m": "mur"},
+            {"f": "prisme", "c": [0, 0, 0], "pts": [[0, 0], [6, "x"], [4, 4]], "h": 3},
             {"f": "boite", "c": [0, 0, 1e9], "t": [1, 1, 1]},              # hors bornes
             {"f": "boite", "c": [0, 0, 0], "t": [1, "x", 1]},
             {"f": "cylindre", "c": [0, 0, 0], "r": -4, "h": 2},
@@ -104,13 +106,13 @@ def test_edifices_controles(tmp_path):
         {"cle": "sans_pieces", "x": 0, "z": 0}, "pas un édifice"]}
     bilan = essai(tmp_path, [], annexe)
     assert [e["cle"] for e in bilan] == ["refuge"]
-    assert bilan[0]["pieces"] == 6 and 300 < bilan[0]["triangles"] < 5000
+    assert bilan[0]["pieces"] == 7 and 300 < bilan[0]["triangles"] < 5000
     assert essai(tmp_path, [], "pas du json") == []
     assert essai(tmp_path, [], {"edifices": "non"}) == []
     # trop d'édifices, trop de pièces : coupés aux bornes
-    foule = {"edifices": [{"cle": f"e{k}", "x": 0, "z": 0, "pieces": [bonne] * 400} for k in range(20)]}
+    foule = {"edifices": [{"cle": f"e{k}", "x": 0, "z": 0, "pieces": [bonne] * 700} for k in range(30)]}
     bilan = essai(tmp_path, [], foule)
-    assert len(bilan) == 16 and all(e["pieces"] == 300 for e in bilan)
-    # annexe de plus de deux mébioctets : ignorée en entier
+    assert len(bilan) == 24 and all(e["pieces"] == 600 for e in bilan)
+    # annexe de plus de quatre mébioctets : ignorée en entier
     foule["edifices"] = foule["edifices"] * 8
     assert essai(tmp_path, [], foule) == []

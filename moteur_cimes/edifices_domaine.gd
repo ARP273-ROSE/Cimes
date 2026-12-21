@@ -18,20 +18,111 @@ extends Node3D
 ##             autour de la verticale de son centre, comme une pièce boite) : le rocher n'est ni dessiné ni
 ##             solide dans ces boîtes — bouche d'une galerie creusée dans le rocher, dont le sol, les parois et la voûte
 ##             sont d'autres pièces (sous la surface du rocher on marche librement : elle n'arrête que d'un côté) ;
+##   rocher    c (origine), lo, hi (boîte des sommets), complet et leger {nv, nt, d}, percer (comme « relief ») : maillage
+##             fermé tiré d'un nuage de points (parois et surplombs compris, ce qu'une grille de hauteurs ne sait pas
+##             faire) ; d : base64 d'un bloc compressé (zlib) — nv × 3 u16 (place dans la boîte), nv × 3 i8 (normale),
+##             nv × 3 u8 (clarté relevée, creux, neige), nt × 3 u16 (sommets) ; « leger » sert aux machines allégées ;
+##   prisme    c (origine), pts [[x, z(, hauteur)], …] (3 à 32 sommets, contour simple), h (hauteur des autres), m (murs),
+##             dessus (toit) : volume droit à toit plat ou en pente ;
+##   (matière : « lames » : largeur en m d'un bardage à lames verticales, dessiné par le calcul)
 ##   garde_corps  c, r, h, m ;   barre  c, b (autre bout), r, m (câble ou barre droite, sans collision).     « solide » : false pour une pièce qu'on traverse (par défaut : boîtes et cylindres pleins).
 ##   ascenseur  c (palier bas, au sol), b (palier haut), r (rayon des paliers, 0,5 à 5 m), m (encadrement des portes),
 ##             vers (azimut de la sortie, degrés) : le skieur à pied qui attend ASC_ATTENTE s sur un palier est porté
-##             à l'autre (ascenseur dans le rocher, cabine non dessinée).
+##             à l'autre (ascenseur dans le rocher, cabine non dessinée). « cabine » : true (paliers à la verticale l'un
+##             de l'autre), « noms » [bas, haut] : cabine vitrée qui monte vraiment (ascenseur_cabine.gd) ; c et b au
+##             centre de la gaine (3,1 × 3,1 m).
+##   chemin    nom, pts [[x, y, z], …] : trajet à pied que le banc banc_chemin_pied.gd parcourt (rien n'est dessiné) ;
 ##   depart    c (point au sol où le skieur arrive), vers (azimut du regard, degrés), nom (60 caractères au plus) : point
 ##             de départ proposé sur la carte (rien n'est dessiné dans l'édifice).
 
 const F: GDScript = preload("res://cimes/formes.gd")
 const FICHIER: String = "edifices.json"
-const TAILLE_MAX: int = 2 * 1024 * 1024
-const EDIFICES_MAX: int = 16
-const PIECES_MAX: int = 300
-const MATIERES_MAX: int = 48
+const TAILLE_MAX: int = 4 * 1024 * 1024
+const EDIFICES_MAX: int = 24
+const PIECES_MAX: int = 600
+const MATIERES_MAX: int = 96
 const PORTEE: float = 9000.0
+const ROCHER_TRI_MAX: int = 120000
+## Rocher tiré d'un nuage de points : même loi de lumière et de neige que le relief de la station (ReliefBuilder,
+## en_hiver), pour qu'il s'y fonde ; granite gris à coulées dorées, clarté et creux portés par les sommets, grain de
+## près calculé (aucune photographie).
+const SHADER_ROCHER: String = """shader_type spatial;
+render_mode unshaded, fog_disabled, cull_back;
+uniform float gamma = 1.0;
+uniform float leger = 0.0;
+uniform sampler2D ortho : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec4 emprise_ortho = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float avec_ortho = 0.0;
+global uniform vec3 pn_soleil;
+global uniform vec3 pn_jour;
+global uniform vec4 pn_meteo;
+varying vec3 pw;
+varying vec3 pl;
+varying vec3 nw;
+varying vec4 teinte;
+void vertex() {
+	pl = VERTEX;
+	pw = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	nw = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	teinte = COLOR;
+}
+float hache(vec3 p) {
+	p = fract(p * 0.1031);
+	p += dot(p, p.zyx + 31.32);
+	return fract((p.x + p.y) * p.z);
+}
+float bruit(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hache(i), hache(i + vec3(1.0, 0.0, 0.0)), f.x),
+		mix(hache(i + vec3(0.0, 1.0, 0.0)), hache(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+		mix(mix(hache(i + vec3(0.0, 0.0, 1.0)), hache(i + vec3(1.0, 0.0, 1.0)), f.x),
+		mix(hache(i + vec3(0.0, 1.0, 1.0)), hache(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+void fragment() {
+	vec3 cam = CAMERA_POSITION_WORLD;
+	float d = distance(pw, cam);
+	vec3 n = nw / max(length(nw), 1e-4);
+	vec3 q = pl + 500.0;
+	// coulées : taches étirées dans la hauteur
+	float coulee = bruit(q * vec3(0.13, 0.035, 0.13));
+	// (granite ocre au soleil : faces sud et ouest et piton ; gris-brun au nord et en bas)
+	float ocre = smoothstep(0.38, 0.72, coulee) * mix(0.35, 1.0, clamp(max(n.z, -n.x) * 0.9 + 0.35 + (pl.y - 175.0) / 60.0, 0.0, 1.0));
+	vec3 roche = mix(vec3(0.225, 0.21, 0.195), vec3(0.335, 0.27, 0.19), ocre);
+	roche *= 0.62 + 0.76 * teinte.x;
+	float grain = 0.0;
+	float pres = clamp(1.0 - d / 220.0, 0.0, 1.0) * (1.0 - leger);
+	if (pres > 0.0) {
+		// joints du granite (étirés dans la hauteur) et cristaux
+		grain = (bruit(q * vec3(1.1, 0.22, 1.1)) - 0.5) * 0.45 + (bruit(q * vec3(3.1, 0.8, 3.1)) - 0.5) * 0.35
+			+ (bruit(q * 7.3) - 0.5) * 0.22;
+		grain *= pres;
+	}
+	roche *= 1.0 + grain;
+	float neige = smoothstep(0.35, 0.65, teinte.z + 0.25 * (coulee - 0.5) + 0.25 * grain);
+	vec3 s = normalize(pn_soleil);
+	// neige ventée : bosses de 25, 6 et 1,5 m qui accrochent la lumière, et ciel qui éclaire l'ombre
+	vec3 nn = n;
+	if (leger < 0.5 && neige > 0.0) {
+		vec3 b1 = vec3(bruit(q * 0.04), bruit(q * 0.04 + 31.0), bruit(q * 0.04 + 67.0)) - 0.5;
+		vec3 b2 = vec3(bruit(q * vec3(0.17, 0.17, 0.11)), 0.5, bruit(q * vec3(0.17, 0.17, 0.11) + 47.0)) - 0.5;
+		vec3 b3 = vec3(bruit(q * vec3(0.7, 0.7, 0.4)), 0.5, bruit(q * vec3(0.7, 0.7, 0.4) + 19.0)) - 0.5;
+		nn = normalize(n + b1 * 0.50 + b2 * 0.34 + b3 * 0.22 * clamp(1.0 - d / 400.0, 0.0, 1.0));
+	}
+	float l = 0.36 + 0.74 * max(dot(n, s), 0.0);
+	float ln = 0.36 + 0.74 * max(dot(nn, s), 0.0) + 0.20 * clamp(nn.y + 0.35 * dot(nn, s), 0.0, 1.0) * (1.0 - smoothstep(0.0, 0.5, dot(nn, s)));
+	vec3 poudre = vec3(0.74, 0.79, 0.88) * 1.06;
+	vec3 c = mix(roche * l, poudre * ln, neige) * mix(0.45, 1.0, teinte.y);
+	// bord : la loi du terrain de la station (ReliefBuilder, en_hiver), sur sa teinte
+	if (teinte.a < 0.999 && avec_ortho > 0.5) {
+		vec3 o = texture(ortho, (pw.xz - emprise_ortho.xy) / (emprise_ortho.zw - emprise_ortho.xy)).rgb;
+		vec3 blanc = vec3(0.74, 0.79, 0.88) * (0.74 + 0.36 * dot(o, vec3(0.30, 0.59, 0.11)));
+		c = mix(mix(o * 0.80, blanc, smoothstep(0.62, 0.80, n.y)) * l, c, smoothstep(0.0, 1.0, teinte.a));
+	}
+	ALBEDO = pow(max(mix(c, pn_meteo.yzw, 1.0 - exp(-d * pn_meteo.x)) * pn_jour, vec3(0.0)), vec3(gamma));
+}
+"""
 
 var pret: bool = false
 var edifices: Array = []                   # {cle, noeud, pieces, triangles}
@@ -40,15 +131,22 @@ var _mats: Dictionary = {}
 ## cours de lecture, dans son repère.
 var ascenseurs: Array = []
 var _asc_local: Array = []
+const AscenseurCabine: GDScript = preload("res://cimes/ascenseur_cabine.gd")
+var _asc_cabines: Array = []               # édifice en cours : [bas, course, azimut de la sortie, noms]
+var cabines: Array = []                    # nœuds AscenseurCabine posés
 ## Inscriptions en texte simple (pièce « texte » : nom d'une gare, altitudes…), jamais de logo : [transform local, texte,
 ## hauteur des lettres (m), couleur] de l'édifice en cours, posées en Label3D sur son nœud.
 var _textes_local: Array = []
 const TEXTE_MAX: int = 60
 var departs: Array = []                    # points de départ : [position (monde), cap du regard (rad), nom]
 var _dep_local: Array = []
+var chemins: Array = []                    # pièces « chemin » (bancs) : [nom, [points, monde]]
+var origine_chemins: Vector3 = Vector3.ZERO
+var _chem_local: Array = []
 const DEPARTS_MAX: int = 24
 var _percees_solides: bool = true          # tous les rochers percés de l'édifice en cours portent (pièces `solide`)
 var _percees_local: Array = []             # boîtes du relief de la station cachées, édifice en cours (Transform3D locales)
+var _rochers_local: Array = []             # maillages des pièces « rocher » de l'édifice en cours : [ArrayMesh, position, triangles]
 var _main: Node = null
 const ASC_ATTENTE: float = 3.0             # s à attendre sur le palier (portes, ESTIMÉ)
 var _asc_t: float = 0.0
@@ -114,6 +212,30 @@ func _matieres(v: Variant) -> void:
 		_mats[nom] = F.matiere(Color(float(c[0]), float(c[1]), float(c[2]), float(c[3]) if (c as Array).size() == 4 else 1.0),
 			float(d["rug"]) if _nombre(d.get("rug"), 0.0, 1.0) else 0.85, float(d["metal"]) if _nombre(d.get("metal"), 0.0, 1.0) else 0.0,
 			float(d["emission"]) if _nombre(d.get("emission"), 0.0, 8.0) else 0.0)
+		if _nombre(d.get("lames"), 0.1, 5.0):
+			var ma: StandardMaterial3D = _mats[nom]
+			ma.albedo_texture = _texture_lames()
+			ma.uv1_triplanar = true
+			ma.uv1_triplanar_sharpness = 8.0
+			ma.uv1_scale = Vector3(1.0, 0.5, 1.0) / (float(d["lames"]) * 4.0)
+			ma.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+
+## Bardage à lames verticales, calculé : quatre lames de clartés un peu différentes, joints creux, un joint horizontal.
+static var _lames: ImageTexture = null
+static func _texture_lames() -> ImageTexture:
+	if _lames == null:
+		var im: Image = Image.create(128, 128, true, Image.FORMAT_RGB8)
+		var clartes: Array = [0.96, 0.86, 1.0, 0.90]
+		for x in range(128):
+			for y in range(128):
+				var v: float = clartes[(x / 32 + (1 if y >= 64 else 0) * 2) % 4]
+				v *= 0.55 if x % 32 < 3 else (1.0 if x % 32 > 5 else 0.85)
+				v *= 0.7 if y % 64 < 1 else 1.0
+				im.set_pixel(x, y, Color(v, v, v))
+		im.generate_mipmaps()
+		_lames = ImageTexture.create_from_image(im)
+	return _lames
 
 
 func _mat(v: Variant) -> String:
@@ -152,10 +274,14 @@ func preparer(main: Node, seul: int = -1) -> void:
 		corps.collision_mask = 0
 		var n_pieces: int = 0
 		_asc_local = []
+		_asc_cabines = []
 		_textes_local = []
 		_dep_local = []
+		_chem_local = []
 		_percees_local = []
+		_rochers_local = []
 		_percees_solides = true
+		_origine_ed = Vector3(float(d["x"]), float(d["y"]) if seul < 0 and _nombre(d.get("y"), -500.0, 9000.0) and not _nombre(d.get("cap"), 0.01, 360.0) else NAN, float(d["z"]))
 		for p in (d["pieces"] as Array).slice(0, PIECES_MAX):
 			if p is Dictionary and _piece(p, surfaces, corps):
 				n_pieces += 1
@@ -181,6 +307,15 @@ func preparer(main: Node, seul: int = -1) -> void:
 		mi.mesh = F.maillage(surfaces, _mats)
 		mi.visibility_range_end = PORTEE
 		noeud.add_child(mi)
+		var tri_rochers: int = 0
+		for ro in _rochers_local:
+			var mr: MeshInstance3D = MeshInstance3D.new()
+			mr.layers = mi.layers
+			mr.mesh = ro[0]
+			mr.position = ro[1]
+			mr.visibility_range_end = PORTEE
+			noeud.add_child(mr)
+			tri_rochers += int(ro[2])
 		noeud.add_child(corps)
 		add_child(noeud)
 		if not _percees_local.is_empty() and relief != null and seul < 0 and relief.has_method("percer_volume"):
@@ -204,11 +339,25 @@ func preparer(main: Node, seul: int = -1) -> void:
 		for a in _asc_local:
 			ascenseurs.append([noeud.transform * (a[0] as Vector3), noeud.transform * (a[1] as Vector3), a[2],
 				noeud.transform.basis * Vector3(cos(float(a[3])), 0.0, sin(float(a[3])))])
+		for ac in _asc_cabines:
+			var cab: Node3D = AscenseurCabine.new()
+			cab.name = "Ascenseur"
+			noeud.add_child(cab)
+			var dz: Vector3 = Vector3(cos(float(ac[2])), 0.0, sin(float(ac[2])))
+			cab.transform = Transform3D(Basis(Vector3.UP.cross(dz), Vector3.UP, dz), ac[0])
+			cab.preparer(main, float(ac[1]), ac[3], y + (ac[0] as Vector3).y, _mats)
+			cabines.append(cab)
+		for ch in _chem_local:
+			var mondiaux: Array = []
+			for q4 in ch[1]:
+				mondiaux.append(noeud.transform * (q4 as Vector3))
+			chemins.append([ch[0], mondiaux])
+			origine_chemins = noeud.position
 		for dp in _dep_local:
 			if departs.size() < DEPARTS_MAX:
 				var vu: Vector3 = noeud.transform.basis * Vector3(cos(float(dp[1])), 0.0, sin(float(dp[1])))
 				departs.append([noeud.transform * (dp[0] as Vector3), atan2(-vu.x, -vu.z), dp[2]])
-		edifices.append({"cle": _nom(d.get("cle")), "noeud": noeud, "pieces": n_pieces, "triangles": F.triangles(surfaces)})
+		edifices.append({"cle": _nom(d.get("cle")), "noeud": noeud, "pieces": n_pieces, "triangles": F.triangles(surfaces) + tri_rochers})
 	pret = true
 	var resume: Array = []
 	for ed in edifices:
@@ -236,6 +385,155 @@ static func _galeries(v: Variant) -> Array:
 			Vector3(0, 0, (float(b[5]) - float(b[4])) * 0.5)), Vector3((float(b[0]) + float(b[1])) * 0.5, (float(b[2]) + float(b[3])) * 0.5,
 			(float(b[4]) + float(b[5])) * 0.5)).affine_inverse())
 	return inv
+
+
+## Volume percé dans le relief de la station par un rocher : `pc` [x0, x1, z0, z1] (repère de l'édifice), de y0 à y1.
+func _percer(pc: Variant, y0: float, y1: float, solide: bool) -> void:
+	if not (pc is Array) or (pc as Array).size() != 4:
+		return
+	for v in (pc as Array):
+		if not _nombre(v, -400.0, 400.0):
+			return
+	if float(pc[1]) <= float(pc[0]) or float(pc[3]) <= float(pc[2]):
+		return
+	_percees_solides = _percees_solides and solide
+	_percees_local.append(Transform3D(Basis(Vector3((float(pc[1]) - float(pc[0])) * 0.5, 0, 0), Vector3(0, (y1 - y0) * 0.5, 0),
+		Vector3(0, 0, (float(pc[3]) - float(pc[2])) * 0.5)), Vector3((float(pc[0]) + float(pc[1])) * 0.5, (y0 + y1) * 0.5,
+		(float(pc[2]) + float(pc[3])) * 0.5)))
+
+
+## Pièce « rocher » (voir en tête) : maillage et collision (le maillage lui-même). Faux si elle est mal formée.
+## Bord d'un rocher fondu dans le terrain AFFICHÉ (maille fine du PC ou grille large de la version légère : seule la
+## station ouverte la connaît) : sur FONDU m, coins arrondis, hauteurs et normales passent de l'un à l'autre ; la part du
+## rocher va dans l'alpha des sommets, et le nuanceur fond de même les teintes.
+const FONDU: float = 28.0
+const FONDU_COIN: float = 60.0
+var _origine_ed: Vector3 = Vector3(0.0, NAN, 0.0)      # édifice en cours (NAN : sans altitude propre, pas de fondu)
+
+
+func _fondre(v: PackedVector3Array, n: PackedVector3Array, t: PackedColorArray, c: Vector3, pc: Variant) -> void:
+	var relief: Object = _main.get("relief") if _main != null else null
+	if relief == null or not is_finite(_origine_ed.y) or not (pc is Array) or (pc as Array).size() != 4:
+		return
+	var o: Vector3 = _origine_ed + c
+	for k in range(v.size()):
+		var dx: float = minf(v[k].x - float(pc[0]), float(pc[1]) - v[k].x)
+		var dz: float = minf(v[k].z - float(pc[2]), float(pc[3]) - v[k].z)
+		var d: float = minf(dx, dz)
+		if dx < FONDU_COIN and dz < FONDU_COIN:
+			d = minf(d, FONDU_COIN - Vector2(FONDU_COIN - dx, FONDU_COIN - dz).length())
+		if d >= FONDU:
+			continue
+		var w: float = smoothstep(0.0, FONDU, d - 0.5)
+		var h: float = float(relief.call("hauteur_sol", o.x + v[k].x, o.z + v[k].z))
+		if not is_finite(h):
+			continue
+		v[k].y = lerpf(h - o.y, v[k].y, w)
+		n[k] = (relief.call("normale_sol", o.x + v[k].x, o.z + v[k].z) as Vector3).lerp(n[k], w).normalized()
+		t[k].a = w
+
+
+## Terrain autour d'un rocher : la teinte de la station y est presque noire dans les parois (ombre comptée deux fois) ; la
+## roche y est ramenée au gris-brun du granite jusqu'à ECLAIRCI m, en fondu. La neige (bleutée) n'est pas touchée.
+const ECLAIRCI: float = 1500.0
+
+
+func _eclaircir_roche(tex: ImageTexture, centre: Vector2) -> void:
+	if tex.has_meta("roche_eclaircie"):
+		return
+	tex.set_meta("roche_eclaircie", true)
+	var im: Image = tex.get_image()
+	if im == null or im.is_empty() or im.is_compressed():
+		return
+	var mips: bool = im.has_mipmaps()
+	var pas: Vector2 = Vector2(ReliefDonnees.X_EST - ReliefDonnees.X_OUEST, ReliefDonnees.Z_SUD - ReliefDonnees.Z_NORD) / Vector2(im.get_size())
+	if pas.x <= 0.0 or pas.y <= 0.0:
+		return
+	var q: Vector2 = (centre - Vector2(ReliefDonnees.X_OUEST, ReliefDonnees.Z_NORD)) / pas
+	var zone: Rect2i = Rect2i(Vector2i(q - Vector2.ONE * ECLAIRCI / pas), Vector2i(Vector2.ONE * 2.0 * ECLAIRCI / pas)).intersection(Rect2i(Vector2i.ZERO, im.get_size()))
+	for j in range(zone.position.y, zone.end.y):
+		for i in range(zone.position.x, zone.end.x):
+			var f: float = 1.0 - smoothstep(ECLAIRCI * 0.4, ECLAIRCI, ((Vector2(i, j) + Vector2(0.5, 0.5) - q) * pas).length())
+			var col: Color = im.get_pixel(i, j)
+			f *= clampf((1.05 - col.b / maxf(col.r, 0.01)) / 0.14, 0.0, 1.0)
+			if f > 0.0:
+				im.set_pixel(i, j, col.lerp(Color(0.545, 0.515, 0.475), f * 0.9))
+	if mips:
+		im.generate_mipmaps()
+	tex.update(im)
+
+
+func _rocher(p: Dictionary, c: Vector3, solide: bool, corps: StaticBody3D) -> bool:
+	var lo: Variant = _v3(p.get("lo"), -600.0, 600.0)
+	var hi: Variant = _v3(p.get("hi"), -600.0, 600.0)
+	var e: Variant = p.get("leger") if PerfManager.allege and p.get("leger") is Dictionary else p.get("complet")
+	if lo == null or hi == null or not (e is Dictionary) or not ((e as Dictionary).get("d") is String) \
+			or not _nombre((e as Dictionary).get("nv"), 3.0, 65535.0) or not _nombre((e as Dictionary).get("nt"), 1.0, float(ROCHER_TRI_MAX)):
+		return false
+	var nv: int = int(e["nv"])
+	var nt: int = int(e["nt"])
+	var brut: PackedByteArray = Marshalls.base64_to_raw(e["d"]).decompress(nv * 12 + nt * 6, FileAccess.COMPRESSION_DEFLATE)
+	if brut.size() != nv * 12 + nt * 6:
+		return false
+	var ech: Vector3 = ((hi as Vector3) - (lo as Vector3)) / 65535.0
+	var v: PackedVector3Array = PackedVector3Array()
+	var n: PackedVector3Array = PackedVector3Array()
+	var t: PackedColorArray = PackedColorArray()
+	var ind: PackedInt32Array = PackedInt32Array()
+	v.resize(nv)
+	n.resize(nv)
+	t.resize(nv)
+	ind.resize(nt * 3)
+	for k in range(nv):
+		v[k] = (lo as Vector3) + ech * Vector3(brut.decode_u16(k * 6), brut.decode_u16(k * 6 + 2), brut.decode_u16(k * 6 + 4))
+		var a: int = nv * 6 + k * 3
+		n[k] = Vector3(brut.decode_s8(a), brut.decode_s8(a + 1), brut.decode_s8(a + 2)).normalized()
+		a = nv * 9 + k * 3
+		t[k] = Color(brut[a] / 255.0, brut[a + 1] / 255.0, brut[a + 2] / 255.0)
+	_fondre(v, n, t, c, p.get("percer"))
+	var base: int = nv * 12
+	for k in range(nt * 3):
+		var i: int = brut.decode_u16(base + k * 2)
+		if i >= nv:
+			return false
+		ind[k] = i
+	var tab: Array = []
+	tab.resize(Mesh.ARRAY_MAX)
+	tab[Mesh.ARRAY_VERTEX] = v
+	tab[Mesh.ARRAY_NORMAL] = n
+	tab[Mesh.ARRAY_COLOR] = t
+	tab[Mesh.ARRAY_INDEX] = ind
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
+	var sh: Shader = Shader.new()
+	sh.code = SHADER_ROCHER
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("gamma", ReliefBuilder.GAMMA_WEB if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.0)
+	mat.set_shader_parameter("leger", 1.0 if PerfManager.allege else 0.0)
+	var relief: Object = _main.get("relief") if _main != null else null
+	var ortho: Variant = relief.get("_tex_ortho") if relief != null and is_finite(_origine_ed.y) else null
+	if ortho is ImageTexture:
+		_eclaircir_roche(ortho as ImageTexture, Vector2(_origine_ed.x + c.x, _origine_ed.z + c.z))
+		mat.set_shader_parameter("ortho", ortho)
+		mat.set_shader_parameter("emprise_ortho", Vector4(ReliefDonnees.X_OUEST, ReliefDonnees.Z_NORD, ReliefDonnees.X_EST, ReliefDonnees.Z_SUD))
+		mat.set_shader_parameter("avec_ortho", 1.0)
+	mesh.surface_set_material(0, mat)
+	_rochers_local.append([mesh, c, nt])
+	if solide:
+		var faces: PackedVector3Array = PackedVector3Array()
+		faces.resize(nt * 3)
+		for k in range(nt * 3):
+			faces[k] = v[ind[k]]
+		var forme: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+		forme.backface_collision = true
+		forme.set_faces(faces)
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		cs.shape = forme
+		cs.position = c
+		corps.add_child(cs)
+	_percer(p.get("percer"), c.y + (lo as Vector3).y - 30.0, c.y + (hi as Vector3).y + 30.0, solide)
+	return true
 
 
 ## Une pièce : ses faces dans `surfaces`, sa forme de collision dans `corps`. Faux si elle est mal formée.
@@ -273,6 +571,44 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 				cs2.shape = cyl
 				cs2.position = (c as Vector3) + Vector3(0.0, float(p["h"]) * 0.5, 0.0)
 				corps.add_child(cs2)
+		"prisme":
+			# volume droit sur un contour quelconque, toit à une ou plusieurs pentes (une hauteur par sommet)
+			var ct: PackedVector2Array = PackedVector2Array()
+			var ht: Array = []
+			if not (p.get("pts") is Array) or (p["pts"] as Array).size() < 3 or (p["pts"] as Array).size() > 32:
+				return false
+			for q5 in (p["pts"] as Array):
+				if not (q5 is Array) or (q5 as Array).size() < 2 or not _nombre(q5[0], -400.0, 400.0) or not _nombre(q5[1], -400.0, 400.0):
+					return false
+				var hq: Variant = q5[2] if (q5 as Array).size() > 2 else p.get("h")
+				if not _nombre(hq, 0.01, 300.0):
+					return false
+				ct.append(Vector2(float(q5[0]), float(q5[1])))
+				ht.append(float(hq))
+			var it: PackedInt32Array = Geometry2D.triangulate_polygon(ct)
+			if it.is_empty():
+				return false
+			var md: RefCounted = F.surf(surfaces, _mat(p.get("dessus", p.get("m"))))
+			var bas := func(k: int) -> Vector3: return (c as Vector3) + Vector3(ct[k].x, 0.0, ct[k].y)
+			var haut := func(k: int) -> Vector3: return (c as Vector3) + Vector3(ct[k].x, float(ht[k]), ct[k].y)
+			var faces: PackedVector3Array = PackedVector3Array()
+			for k in range(0, it.size(), 3):
+				F.tri_vers(md, haut.call(it[k]), haut.call(it[k + 1]), haut.call(it[k + 2]), Vector3.UP)
+				F.tri_vers(m, bas.call(it[k]), bas.call(it[k + 1]), bas.call(it[k + 2]), Vector3.DOWN)
+				faces.append_array([haut.call(it[k]), haut.call(it[k + 1]), haut.call(it[k + 2])])
+			var sens: float = -1.0 if Geometry2D.is_polygon_clockwise(ct) else 1.0
+			for k in range(ct.size()):
+				var k1: int = (k + 1) % ct.size()
+				var ar: Vector2 = ct[k1] - ct[k]
+				F.quad_vers(m, bas.call(k), bas.call(k1), haut.call(k1), haut.call(k), Vector3(ar.y, 0.0, -ar.x) * sens)
+				faces.append_array([bas.call(k), bas.call(k1), haut.call(k1), bas.call(k), haut.call(k1), haut.call(k)])
+			if solide:
+				var cc: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+				cc.backface_collision = true
+				cc.set_faces(faces)
+				var cs5: CollisionShape3D = CollisionShape3D.new()
+				cs5.shape = cc
+				corps.add_child(cs5)
 		"barre":
 			# barre ou câble droit de c à b (haubans, câbles de suspension) : sans collision
 			var b: Variant = _v3(p.get("b"), -400.0, 400.0)
@@ -352,19 +688,13 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 				cs3.position = c
 				cs3.scale = Vector3(pas_r, pas_r, pas_r)
 				corps.add_child(cs3)
-			var pc: Variant = p.get("percer")
-			if pc is Array and (pc as Array).size() == 4 and _nombre(pc[0], -400.0, 400.0) and _nombre(pc[1], -400.0, 400.0) \
-					and _nombre(pc[2], -400.0, 400.0) and _nombre(pc[3], -400.0, 400.0) and float(pc[1]) > float(pc[0]) \
-					and float(pc[3]) > float(pc[2]):
-				# (de 30 m sous la base du rocher à 30 m au-dessus de son plus haut point)
-				var y0: float = (c as Vector3).y - 30.0
-				var y1: float = (c as Vector3).y + hs[0] + 30.0
-				for k in range(hs.size()):
-					y1 = maxf(y1, (c as Vector3).y + hs[k] + 30.0)
-				_percees_solides = _percees_solides and solide
-				_percees_local.append(Transform3D(Basis(Vector3((float(pc[1]) - float(pc[0])) * 0.5, 0, 0), Vector3(0, (y1 - y0) * 0.5, 0),
-					Vector3(0, 0, (float(pc[3]) - float(pc[2])) * 0.5)), Vector3((float(pc[0]) + float(pc[1])) * 0.5, (y0 + y1) * 0.5,
-					(float(pc[2]) + float(pc[3])) * 0.5)))
+			# (de 30 m sous la base du rocher à 30 m au-dessus de son plus haut point)
+			var y1: float = (c as Vector3).y + 30.0
+			for k in range(hs.size()):
+				y1 = maxf(y1, (c as Vector3).y + hs[k] + 30.0)
+			_percer(p.get("percer"), (c as Vector3).y - 30.0, y1, solide)
+		"rocher":
+			return _rocher(p, c, solide, corps)
 		"coupole":
 			if not _nombre(p.get("r"), 0.2, 60.0):
 				return false
@@ -458,6 +788,12 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			if b2 == null or not _nombre(p.get("r"), 0.5, 5.0) or ((b2 as Vector3) - (c as Vector3)).length() < 3.0:
 				return false
 			var vers: float = deg_to_rad(float(p["vers"])) if _nombre(p.get("vers"), -360.0, 360.0) else 0.0
+			if p.get("cabine", false) == true and Vector2((b2 as Vector3).x - (c as Vector3).x, (b2 as Vector3).z - (c as Vector3).z).length() < 0.05:
+				var nn2: PackedStringArray = PackedStringArray(["", ""])
+				if p.get("noms") is Array and (p["noms"] as Array).size() == 2:
+					nn2 = PackedStringArray([String(str(p["noms"][0])).substr(0, TEXTE_MAX), String(str(p["noms"][1])).substr(0, TEXTE_MAX)])
+				_asc_cabines.append([c, (b2 as Vector3).y - (c as Vector3).y, vers, nn2])
+				return true
 			_asc_local.append([c, b2, float(p["r"]), vers])
 			# encadrement de porte à chaque palier, face à la sortie (sans collision)
 			var dehors3: Vector3 = Vector3(cos(vers), 0.0, sin(vers))
@@ -466,6 +802,16 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 				F.boite(m, Vector3(-0.75, 0.0, -0.1), Vector3(-0.6, 2.3, 0.1), xa)
 				F.boite(m, Vector3(0.6, 0.0, -0.1), Vector3(0.75, 2.3, 0.1), xa)
 				F.boite(m, Vector3(-0.75, 2.3, -0.1), Vector3(0.75, 2.5, 0.1), xa)
+		"chemin":
+			if not (p.get("pts") is Array) or not (p.get("nom") is String) or (p["pts"] as Array).size() > 600:
+				return false
+			var suite: Array = []
+			for q3 in (p["pts"] as Array):
+				var v3: Variant = _v3(q3, -400.0, 400.0)
+				if v3 == null:
+					return false
+				suite.append(v3)
+			_chem_local.append([String(p["nom"]).substr(0, TEXTE_MAX), suite])
 		"depart":
 			if not (p.get("nom") is String) or String(p["nom"]).strip_edges() == "" or String(p["nom"]).length() > 60:
 				return false
