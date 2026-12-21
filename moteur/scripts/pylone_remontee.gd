@@ -1445,15 +1445,18 @@ func _construire_teleski() -> void:
 			if (cote == 0 or mt == (cote == 1)) and genre_poulie_tkd(mt) != "":
 				h_fut = maxf(h_fut, _y_centre_poulie_tkd(mt) + 0.02 + BRAS_TKD + 0.6)
 		h_fut = maxf(h_fut, 2.6)
-	RemonteeKit.cylindre(self, 0.17, 0.13, h_fut, Transform3D(Basis.IDENTITY, Vector3(x_fut, h_fut * 0.5, 0)), "galva", 14)
+	if not tkd:
+		# (enrouleurs : caisson effilé, photos du 21/12/2026)
+		RetourTeleski.caisson(self, Vector3(x_fut, 0, 0), Vector3(x_fut, h_fut, 0), Vector2(0.30, 0.36), Vector2(0.24, 0.26), "galva")
 	if tkd:
+		RemonteeKit.cylindre(self, 0.17, 0.13, h_fut, Transform3D(Basis.IDENTITY, Vector3(x_fut, h_fut * 0.5, 0)), "galva", 14)
 		RemonteeKit.cylindre(self, 0.14, 0.14, 0.04, Transform3D(Basis.IDENTITY, Vector3(x_fut, h_fut + 0.02, 0)), "galva", 14)
 		RemonteeKit.boite_en(self, Vector3(0.14, 0.14, 0.01), Vector3(x_fut, h - 1.3, -0.16), "jaune_securite")
 		if tkd_2026:
 			_details_tkd_2026(h_fut)
 	var y: float = 2.2
 	while y < h - 0.4 and not tkd:
-		RemonteeKit.barre(self, Vector3(x_fut - 0.18, y, 0.15), Vector3(x_fut + 0.18, y, 0.15), 0.012, "galva", 5)
+		RemonteeKit.barre(self, Vector3(x_fut - 0.18, y, 0.19), Vector3(x_fut + 0.18, y, 0.19), 0.012, "galva", 5)
 		y += 0.32
 	# bras jusqu'au-delà du brin le plus loin, jambe de force en triangle
 	var xs: Array = []
