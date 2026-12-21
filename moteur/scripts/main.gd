@@ -11,6 +11,7 @@ const PHYSICS_DT: float = 1.0 / PHYSICS_HZ
 # Disponible à la demande via le bouton ANNONCES.
 const AUTO_EXIT_ANNOUNCE: bool = false
 
+const ArretUsager: GDScript = preload("res://scripts/arret_usager.gd")
 ## Le funiculaire : son état et ses fonctions sont dans Funiculaire ; les noms ci-dessous y renvoient.
 var funi: Funiculaire = Funiculaire.new()
 var physics: TrainPhysics:
@@ -1774,6 +1775,8 @@ func agir() -> void:
 	if remontees != null and remontees.sur_perche():
 		basculer_ski()
 		return
+	if arret_usager():
+		return
 	var cs: CommandesSkieur = commandes_skieur
 	if cs != null and cs.pilotage_possible():
 		piloter()
@@ -1792,6 +1795,19 @@ func agir() -> void:
 		dameuse_pilote.monter()
 		return
 	basculer_ski()
+
+
+## Bouton d'arrêt d'urgence des usagers, s'il est à portée (touche E, bouton STOP).
+func arret_usager() -> bool:
+	var lg: LigneRemontee = ArretUsager.du_skieur(remontees, skieur)
+	if lg == null:
+		return false
+	var m: String = ArretUsager.appuyer(lg, [
+		domaine.skieurs.a_terre if domaine != null and domaine.skieurs != null else [],
+		reseau.dessin.a_terre if reseau != null and reseau.dessin != null else []])
+	if commandes_skieur != null:
+		commandes_skieur.message(m, 4.0)
+	return true
 
 
 ## PILOTER : prendre les commandes — au poste du Perce-Neige, on s'y assoit et on conduit ; à bord d'un va-et-vient
@@ -2293,7 +2309,8 @@ func _poser_remontees() -> void:
 		if paire.is_empty():
 			return
 		var lang: String = challenge.lang if challenge != null else "fr"
-		if not commandes_skieur.pique(String(paire[1]) if lang == "en" else String(paire[0])):
+		# (« STOP_… » : réponse à un appui du joueur sur le bouton d'arrêt d'urgence, dite sans attendre le délai des piques)
+		if not commandes_skieur.pique(String(paire[1]) if lang == "en" else String(paire[0]), 6.0, evt.begins_with("STOP_") and evt != "STOP_REPRISE"):
 			return
 		# le pupitre du PC l'affiche aussi, dans sa langue (les deux sont envoyées)
 		if state_receiver != null and state_receiver.has_method("envoyer"):

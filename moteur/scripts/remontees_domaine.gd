@@ -1794,7 +1794,7 @@ static func vitesse_ligne(lg: LigneRemontee) -> float:
 
 
 static func _evt_exploitation(evt: String) -> bool:
-	return evt.begins_with("PANNE_") or evt in ["REPRISE", "SECOURS", "REMISE", "DEPANNAGE", "REFUS"]
+	return evt.begins_with("PANNE_") or evt in ["REPRISE", "SECOURS", "REMISE", "DEPANNAGE", "REFUS", "STOP_REPRISE"]
 
 
 func _piquer(evt: String, lg: LigneRemontee) -> void:

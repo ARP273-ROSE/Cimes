@@ -37,6 +37,7 @@ Code des formes : rond rouge barré = interdit ; rond bleu = obligation ; triang
 | Lâchez ici | rond bleu | arrivée, B.2.x [REX] ; [PH] | au point où le jeu lâche la perche |
 | Dégagement, passage interdit | disques bleus | arrivée [NI], [PH] | 2,6 m après le lâcher, à côté du fût, flèche du côté de la sortie |
 | Forte pente, avec la pente et la longueur du passage | triangle jaune à coin noir, cadre blanc | sur le fût, sous le numéro [PH] | téléskis à perches débrayables : dernier pylône avant un passage d'au moins 45 % sur 30 m ou plus (seuils ESTIMÉS), valeurs calculées sur la trace |
+| Arrêt d'urgence (bouton, consignes en cinq langues) | rectangle vert et blanc | arrivée, B 4.1 [REX], [PH] ; en haut des téléskis à perches et à enrouleurs seulement, confirmé sur place | un en haut, sur son propre poteau (profilé en H, matelas rouge sombre), à hauteur du lâcher, du côté opposé à la sortie, tourné de 25° vers le skieur, dégagé de la gare (place précise ESTIMÉE) |
 | Sens interdit (dos de « lâchez ici ») | disque rouge | ESTIMÉ | pour qui descendrait dans la trace |
 | Banderole bleue à chevrons | — | file d'attente [PH] | dans le prolongement de la file |
 

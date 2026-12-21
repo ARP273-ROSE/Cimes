@@ -245,7 +245,7 @@ func _verifier(lg: LigneRemontee) -> void:
 	var numeros: int = int(genres.get("numero", 0))
 	if numeros < lg.pylones.size():
 		_ecart("%s : %d numéros pour %d pylônes" % [nom, numeros, lg.pylones.size()])
-	for g in (["lachez", "batons", "arrivee"] if tk else (["arrivee", "debarquez", "abaisser", "relever", "spatules"] if lg.famille.begins_with("siege") else [])):
+	for g in (["lachez", "stop", "batons", "arrivee"] if tk else (["arrivee", "debarquez", "abaisser", "relever", "spatules"] if lg.famille.begins_with("siege") else [])):
 		# (aucun pylône à 12 m au moins du lâcher, tapis de quelques dizaines de mètres : rien à annoncer)
 		if g == "arrivee" and tk and not lg.pylones.any(func(q: Dictionary) -> bool: return d_fin - float(q["d"]) >= 12.0):
 			continue

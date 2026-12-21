@@ -378,6 +378,34 @@ func _gare_aval_teleski() -> void:
 		v = p
 
 
+## Arrêt d'urgence à la disposition des usagers, à l'arrivée des téléskis (photos) : panneau à liseré et carré verts, consignes en cinq langues, bouton
+## coup-de-poing en relief ; poteau à deux ailes qui dépasse, matelas dessous. Le bouton agit : ArretUsager.
+func _stop(l: RefCounted, x: float, z: float, a: float) -> void:
+	var y: float = lg._sol(x, z)
+	var o: Transform3D = Transform3D(Basis(Vector3.UP, a), Vector3(x, y, z))
+	var dx: Vector3 = o.basis.x
+	# profilé en H : deux ailes, l'âme en retrait
+	for s in [-0.035, 0.035]:
+		l.barre(o * Vector3(s, -0.6, 0), o * Vector3(s, 1.98, 0), 0.014, 0.06, 5, dx)
+	l.barre(o * Vector3(0, -0.6, 0), o * Vector3(0, 1.94, 0), 0.06, 0.012, 5, dx)
+	l.barre(o * Vector3(0, 0.05, 0), o * Vector3(0, 1.06, 0), 0.30, 0.26, 7, dx)
+	l.quad(o * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 1.06, 0)), Atlas.rang("unis"), Rect2(62, 106, 20, 12), 0.30, 0.26)
+	var b: Transform3D = o * Transform3D(Basis.IDENTITY, Vector3(0, 1.47, 0.035))
+	var w: float = 0.50
+	var h: float = 0.78
+	# (repère de la photo : 790 × 1230, origine en haut à gauche ; couches de 1,5 mm)
+	var u: float = w / 790.0
+	l.barre(b * Vector3(0, -h * 0.5, 0.006), b * Vector3(0, h * 0.5, 0.006), w, 0.012, 0, dx)
+	for e in [[395.0, 24.0, 740.0, 18.0], [395.0, 1206.0, 740.0, 18.0], [24.0, 615.0, 18.0, 1200.0], [766.0, 615.0, 18.0, 1200.0]]:
+		_carreau(l, b, u, e, "unis", Rect2(14, 106, 20, 12), 0.0145)
+	_carreau(l, b, u, [400.0, 442.0, 600.0, 735.0], "stop_vert", Rect2(0, 0, 96, 117.6), 0.0145)
+	for e in [["stop_en", 165.0, 912.0], ["stop_de", 640.0, 912.0], ["stop_es", 165.0, 1097.0], ["stop_fr", 402.0, 1097.0], ["stop_it", 640.0, 1097.0]]:
+		_carreau(l, b, u, [e[1], e[2], 222.0, 162.0], e[0], Rect2(0.5, 0.5, 95, 69), 0.0145)
+	l.bouton(b * Transform3D(Basis.IDENTITY, Vector3(5.0 * u, (615.0 - 925.0) * u, 0.012)), 2, 64.0 * u, 0.035)
+	_noter("stop", b, w, h, NAN, true, 0)
+	stops.append(Vector3(x, y, z))
+
+
 ## Rectangle d'une case, placé en unités de la photo : [centre x, centre y, largeur, hauteur].
 func _carreau(l: RefCounted, b: Transform3D, u: float, e: Array, nom: String, r: Rect2, dz: float) -> void:
 	l.quad(b * Transform3D(Basis.IDENTITY, Vector3((float(e[0]) - 395.0) * u, (615.0 - float(e[1])) * u, dz)), Atlas.rang(nom), r, float(e[2]) * u, float(e[3]) * u)
@@ -398,6 +426,9 @@ func _gare_amont_teleski(_L: float, dl: float) -> void:
 	_poteau(l, x2, z2, y2 + 2.25)
 	_disque(l, "fleche_d" if _s > 0.0 else "fleche_g", Transform3D(Basis.IDENTITY, Vector3(x2, y2 + 2.02, z2 + 0.032)), 0.24, true)
 	_disque(l, "interdit", Transform3D(Basis.IDENTITY, Vector3(x2, y2 + 1.51, z2 + 0.032)), 0.24, true)
+	# arrêt d'urgence, en haut seulement : sur son poteau, à la hauteur du lâcher, du côté opposé à la sortie, tourné de
+	# 25° vers le skieur ; en deçà du massif de la gare, qui commence 0,5 m plus haut au plus près (place ESTIMÉE)
+	_stop(_lot("Panneaux_stop"), _xb - _s * minf(1.10, absf(_xb) - 0.30), -dl - 0.05, _s * deg_to_rad(25.0))
 
 
 # --- télésièges ------------------------------------------------------------------------------------------------------

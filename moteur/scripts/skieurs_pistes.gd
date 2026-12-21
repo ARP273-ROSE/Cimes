@@ -80,6 +80,7 @@ var _t_maj: float = 0.0
 var n_voulu: int = 0
 var _n_ids: int = 0
 var positions: PackedVector3Array = PackedVector3Array()     # pieds des skieurs dessinés (bancs)
+var a_terre: Array = []                 # pieds des skieurs tombés dessinés à cette image (ArretUsager)
 ## Tampons des MultiMesh (12 flottants de transformée + 4 de couleur par place), écrits d'un coup à chaque image :
 ## deux set_instance_transform par skieur pesaient autant que le reste (relevé du cœur, 17/11/2026).
 var _tampons: Array = []
@@ -1004,6 +1005,7 @@ func _process_corps(delta: float) -> void:
 	_cos_champ = cos(minf(atan(tan(deg_to_rad(cam.fov) * 0.5) * sqrt(1.0 + format * format)) + MARGE_CHAMP, PI))
 	_t_pique -= delta
 	positions.clear()
+	a_terre.clear()
 	var n_front: int = 0
 	var d_front: float = 160.0
 	var front_proche: int = -1
@@ -1486,6 +1488,8 @@ func _dessiner(ag2: Dictionary, p2: Vector2, cap: float, roll: float, n_c: Array
 	n_c[cle] += 1
 	n_c[4] += 1
 	positions.append(pos)
+	if tombe:
+		a_terre.append(pos)
 	return {"pos": pos, "tc": tc}
 
 ## Skieur à pied, skis à la main : ag {id, casque, fille, ech}, pieds en `pos` (monde), `allure` 0..1, `phase` (m).

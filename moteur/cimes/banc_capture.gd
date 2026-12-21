@@ -35,6 +35,7 @@ var _sans_annexes: int = -1    # image où relief et domaine sont prêts sans n�
 var _camera: Vector3 = Vector3.INF
 var _vise: Vector3 = Vector3.INF
 var _pose: int = 0
+var couper_piques: bool = true     # (faux : banc qui contrôle les piques, banc_arret_jeu)
 var _attendre_ligne: String = ""   # (--attendre-ligne=CLÉ : caméra libre, capture seulement une fois cette ligne construite)
 var _batterie: String = ""         # (--batterie=amont|aval : caméra posée près de la batterie de galets de ce nez)
 var _batterie_cam: Vector3 = Vector3.INF
@@ -137,7 +138,7 @@ func _tick() -> void:
 	# (aucune pique d'humour sur les captures : « Trou noir… » couvrait la vue de la rame TMB, 17/12)
 	var cs: Object = _main.get("commandes_skieur") if _main != null else null
 	if cs != null:
-		cs.set("pique_coupee", true)
+		cs.set("pique_coupee", couper_piques)
 	if _prof:
 		var maintenant: int = Time.get_ticks_msec()
 		if _t_image > 0 and maintenant - _t_image > 5000 and Prof.actif:

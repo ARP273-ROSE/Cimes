@@ -36,6 +36,15 @@ const P: Dictionary = {
 		"faire": ["Réduire à petite vitesse ; surveiller l'anémomètre, arrêter si le seuil d'arrêt est atteint.",
 			"Drop to low speed; watch the anemometer, stop if the stop threshold is reached."],
 		"interdit": ["Vitesse supérieure à la moitié du nominal.", "Speed above half the rated speed."]},
+	# bouton des usagers (ArretUsager) : la minute écrite sur le panneau, dont 4 s d'agent et 5 s de sonnerie avant la marche
+	# (ExploitationRemontee.T_DEMARRER_AUTO, LigneRemontee.T_SONNERIE)
+	"arret_usager": {"g": ["tk", "tkd"], "grav": "arret", "cap": 0.0, "stop": "urgence", "duree": 51.0, "voyant": "secu_ligne",
+		"poids": 0.0, "nom": ["Arrêt d'urgence actionné par un usager", "Emergency stop pressed by a passenger"],
+		"quoi": ["Un usager a appuyé sur le bouton d'arrêt d'urgence de la gare : ligne arrêtée une minute.",
+			"A passenger pressed the station emergency stop: line stopped for one minute."],
+		"faire": ["Vérifier que la piste de montée et la gare sont dégagées, puis réarmer et redémarrer.",
+			"Check that the track and the station are clear, then reset and restart."],
+		"interdit": ["Redémarrage avant la fin de la minute.", "Restart before the minute is over."]},
 	"tempete": {"g": AERIENS, "grav": "arret", "cap": 0.0, "stop": "normal", "duree": 150.0, "voyant": "vent",
 		"poids": 1.0, "nom": ["Seuil d'arrêt du vent", "Wind stop threshold"],
 		"quoi": ["Rafales au-delà du seuil d'arrêt : la ligne est arrêtée, véhicules en ligne.",
