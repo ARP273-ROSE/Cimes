@@ -2821,7 +2821,7 @@ func _caisse_glb(nom: String, hs: float) -> void:
 ## sont jamais traversés. Modèle sans ces pièces : coque immobile.
 const OEUF_HX: float = 34.79 * 0.0225          # trou de goupille du kit (y -34,79 ; z 1,60 mm ; 1 mm = 22,5 mm)
 const OEUF_HZ: float = 1.60 * 0.0225
-const OEUF_OUVERTURE: float = deg_to_rad(80.0)
+const OEUF_OUVERTURE: float = deg_to_rad(40.0)
 
 
 func _caisse_oeuf(hs: float) -> void:
