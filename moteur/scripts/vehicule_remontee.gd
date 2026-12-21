@@ -135,8 +135,19 @@ const H_SUSP_CABINE_LIGNES: Dictionary = {"tcd10_planpraz": 2.20}
 var h_susp_cabine: float = H_SUSP_CABINE
 
 
-static func h_susp_cabine_ligne(nom: String) -> float:
+## Diamond de 8 et 10 places : 2,35 m, mesuré sur des photos presque de profil (retour d'essai du 21/12/2026) : du
+## câble au haut des montants d'angle, 0,77 fois (0,73 à 0,79) la hauteur de la caisse du modèle, montants compris
+## (2,65 m, montants 0,40 m au-dessus de l'origine de la caisse) ; bras du modèle à 0,9 fois sa longueur environ.
+const H_SUSP_DIAMOND: float = 2.35
+
+
+static func h_susp_cabine_ligne(nom: String, fam: String = "", places: int = 0) -> float:
+	if nom not in OEUF_LIGNES and ((fam == "cabine_sigma_diamond" and places in [8, 10])
+			or (fam == "cabine_diamond" and places in [0, 10])):
+		return H_SUSP_DIAMOND
 	return float(H_SUSP_CABINE_LIGNES.get(nom, H_SUSP_CABINE))
+
+
 ## Lignes à télécabines « œuf » 4 places (modèle acheté telecabine_oeuf), quelles que soient famille, année et places
 ## (demande d'utilisateur du 19/12/2026, « pas grave si ce n'est pas conforme ») : Chenus (Courchevel) et les TCD6 des
 ## Portes du Soleil Super Morzine, Panthiaz, Abondance (Essert) et Grande Terche. Caisse de 4 places dessinées

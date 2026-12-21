@@ -73,6 +73,9 @@ func _auditer(lg: Node) -> void:
 	var py: Array = lg.get("pylones")
 	var tetes: Array = lg.get("_tetes")
 	var dessous: float = VehiculeRemontee.hauteur_cable_gare(fam)
+	if fam.begins_with("cabine") and fam not in ["cabine_3s", "cabine_tph", "cabine_funitel"]:
+		# (suspente propre à la caisse ou à la ligne : le plancher pend d'autant plus bas)
+		dessous += VehiculeRemontee.h_susp_cabine_ligne(String(lg.name), fam, lg.call("places_tc")) - VehiculeRemontee.H_SUSP_CABINE
 	var ouvert: bool = fam.begins_with("siege")
 	var survol_max: float = 15.0 if ouvert else 60.0
 	var bornes: Vector2 = LigneRemontee.bornes_hauteur(fam)

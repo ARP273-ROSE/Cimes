@@ -364,6 +364,7 @@ func _initialize() -> void:
 					v2.places = int(a4.trim_prefix("--places="))
 		v2.teinte = teinte
 		v2.sans_tige = modele == "cabine_pulse"
+		v2.h_susp_cabine = VehiculeRemontee.h_susp_cabine_ligne("", v2.famille, v2.places_cabine)
 		racine.add_child(v2)
 		_veh = v2
 		# (la cabine se construit sur plusieurs images : chariot posé ensuite, capture plus tard)
@@ -483,7 +484,7 @@ func _occupants_dans_la_caisse(v: VehiculeRemontee) -> bool:
 	var mailles: Dictionary = VehiculeRemontee._maillage_cabine(v.famille, v.teinte)
 	var coque: Mesh = mailles["coque"]
 	var ech: Vector3 = v.echelle_caisse() if v.has_method("echelle_caisse") else (Vector3(0.78, 1.0, 0.82) if v.sans_tige else Vector3.ONE)
-	var o_caisse: Vector3 = Vector3(0.0, -VehiculeRemontee.H_SUSP_CABINE - 0.10, 0.0)
+	var o_caisse: Vector3 = Vector3(0.0, -v.h_susp_cabine - 0.10, 0.0)
 	var c3s: bool = v._caisse_3s_modele()
 	if c3s:
 		# (3S : caisse du modèle, déjà à ses cotes, pendue à la suspente du 3S — VehiculeRemontee._caisse_3s_glb)
