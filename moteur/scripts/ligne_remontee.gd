@@ -1557,11 +1557,12 @@ func _construire_table() -> void:
 		n += 1
 		if n % 1500 == 0:
 			await _pause("table de parcours")
-	if d_crete > 0.0:
-		# (le dernier pas, plus court que les autres, faisait sauter chaque siège de quelques cm par tour : boucle ramenée
-		# à un nombre entier de pas, soit moins de 0,01 % sur la vitesse)
+	# (le dernier pas, plus court que les autres, faisait sauter chaque véhicule de quelques cm par tour au raccord :
+	# boucle ramenée à un nombre entier de pas, au plus un pas — 5 à 30 cm — réparti sur tout le tour)
+	if s2 > 0.0:
+		var k: float = longueur_boucle / s2
 		for q in range(tab.size()):
-			tab[q] *= longueur_boucle / s2
+			tab[q] *= k
 	tab.append(longueur_boucle)
 	_tab_s = tab
 	if _noyau != null and _noyau.has_method("set_temps"):
