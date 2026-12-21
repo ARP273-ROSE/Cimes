@@ -570,6 +570,7 @@ def main() -> int:
             "diametre_cable": cable, "sens_droite": True,
             "aval": [round(v, 7) for v in repere.geo(*a_xz)], "amont": [round(v, 7) for v in repere.geo(*b_xz)],
             "altitude_aval": round(h_aval, 2), "profil": profil, "pylones": pylones,
+            "axe": [[round(q["lat"], 7), round(q["lon"], 7)] for q in pts],     # (virages : outils/axes_remontees.py)
             "source": "OpenStreetMap, voie %d" % voie["id"], "estime": estime,
         }
         (dossier / (cle + ".json")).write_text(json.dumps(fiche, ensure_ascii=False, indent=1), encoding="utf-8")

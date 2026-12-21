@@ -2224,10 +2224,10 @@ func _pique_choc(_v: float) -> void:
 			if not is_instance_valid(lg) or not lg.pret:
 				continue
 			var l: Vector3 = lg.to_local(p)
-			if absf(l.x) > 30.0 or -l.z < -40.0 or -l.z > lg.longueur_h() + 40.0:
+			if absf(l.x - lg.decalage_axe(-l.z)) > 30.0 or -l.z < -40.0 or -l.z > lg.longueur_h() + 40.0:
 				continue
 			for py in lg.pylones:
-				if absf(-l.z - float(py["d"])) < 4.0 and absf(l.x) < 4.0:
+				if absf(-l.z - float(py["d"])) < 4.0 and absf(l.x - float((py as Dictionary).get("x", 0.0))) < 4.0:
 					cle = "choc_pylone"
 			if cle == "choc" and not lg.vaetvient():
 				for aval in [true, false]:

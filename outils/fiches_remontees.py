@@ -927,7 +927,12 @@ def main() -> int:
         poser_web(a.fiches_web, a.releve)
         import vitesses_remontees       # (dernière étape des stations sans complément ; sans effet la seconde fois)
         print(json.dumps({"vitesses": vitesses_remontees.regler_releve(Path(a.releve))}))
+        if not (Path(__file__).resolve().parent / "complements" / (Path(a.releve).name + ".json")).is_file():
+            import axes_remontees               # (sinon : à la fin de completer_station.py)
+            print(json.dumps({"virages": axes_remontees.poser_axes(Path(a.releve))}))
     else:
+        import axes_remontees
+        axes_remontees.restaurer_releve(Path(a.releve))     # (fiches posées sur la ligne sans ses virages)
         poser(a.fiches, a.releve, a.domaine)
     return 0
 

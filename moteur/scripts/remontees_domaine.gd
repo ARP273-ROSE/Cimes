@@ -232,6 +232,31 @@ static func _x_coude(coude: Array, d: float) -> float:
 	return 0.0
 
 
+## Points [d, x] de l'axe d'une remontée coudée des données (pour _x_coude), vide si elle est droite.
+static func coude_de(D: Dictionary) -> Array:
+	if not bool(D.get("axe_coude", false)):
+		return []
+	var out: Array = [Vector2.ZERO]
+	for p in D["pylones"]:
+		out.append(Vector2(float(p["d"]), float((p as Dictionary).get("x", 0.0))))
+	out.append(Vector2(monde(float(D["aval"][0]), float(D["aval"][1])).distance_to(monde(float(D["amont"][0]), float(D["amont"][1]))), 0.0))
+	return out
+
+
+## Axe en plan (monde) d'une remontée des données : de la gare aval à la gare amont, par chaque pylône décalé d'une ligne
+## coudée ; ses deux gares sinon.
+static func axe_de(D: Dictionary) -> PackedVector2Array:
+	var a: Vector2 = monde(float(D["aval"][0]), float(D["aval"][1]))
+	var b: Vector2 = monde(float(D["amont"][0]), float(D["amont"][1]))
+	var out: PackedVector2Array = PackedVector2Array([a])
+	if bool(D.get("axe_coude", false)) and a.distance_to(b) > 1.0:
+		var u: Vector2 = (b - a).normalized()
+		for p in D["pylones"]:
+			out.append(a + u * float(p["d"]) + Vector2(-u.y, u.x) * float((p as Dictionary).get("x", 0.0)))
+	out.append(b)
+	return out
+
+
 func _ligne_nommee(cle: String) -> LigneRemontee:
 	for e in lignes:
 		if (e[0] as Node).name == cle:

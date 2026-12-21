@@ -1863,7 +1863,9 @@ func _raffiner_gares() -> void:
 		# bords tombaient en falaises et la ligne sur un autre sol (« avec tes doubles sols on skie quasiment en haut
 		# du pylône » à la Combe Folle, PWA, 28/11/2026)
 		if String(D["famille"]) == "perche_debrayable":
-			_marquer_raffine(w, a, b, CouloirsTkd.DEMI_TRACE + CouloirsTkd.TALUS + RAFFINE_PLEIN, exclus)
+			var axe: PackedVector2Array = RemonteesDomaine.axe_de(D)          # (virages compris)
+			for k in range(1, axe.size()):
+				_marquer_raffine(w, axe[k - 1], axe[k], CouloirsTkd.DEMI_TRACE + CouloirsTkd.TALUS + RAFFINE_PLEIN, exclus)
 		# sous la ligne : la ligne est calée sur le sol à 25 m (hauteur_ligne) ; là où le sol affiché à 50 m
 		# passe au-dessus, la cabine frôle le sol (3S : 1,70 m de garde au lieu de 3 m). Redécoupé là seulement.
 		var L: float = a.distance_to(b)
@@ -1872,8 +1874,10 @@ func _raffiner_gares() -> void:
 		var n_s: int = maxi(int(L / RAFFINE_ECHANT), 2)
 		var debut: Vector2 = Vector2.INF                # points consécutifs au-dessus : un seul segment
 		var fin: Vector2 = Vector2.INF
+		var coude: Array = RemonteesDomaine.coude_de(D)
 		for k in range(1, n_s + 1):
-			var c: Vector2 = a + u * (L * float(k) / float(n_s))
+			var dk: float = L * float(k) / float(n_s)
+			var c: Vector2 = a + u * dk + nrm * RemonteesDomaine._x_coude(coude, dk)
 			var au_dessus: bool = false
 			if k < n_s:
 				for off in [-bord, 0.0, bord]:
