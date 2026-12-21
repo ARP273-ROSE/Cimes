@@ -1,5 +1,23 @@
 # Journal de Cimes
 
+## 0.2.26 — Téléskis, signalétique, Aiguille du Midi et vitesses (21/12/2026)
+
+- **Téléskis** : la perche tire toujours le skieur par derrière ; sa longueur, le ressort et la corde sont calculés pour
+  chaque ligne. Le tracé suit les virages de la carte. Gares de départ et d'arrivée, pylônes et perches redessinés.
+  Sur les 144 téléskis essayés (3 Vallées, Portes du Soleil, Praz de Lys – Sommand), 130 sont sans défaut ; les 14
+  autres gardent un petit défaut : Loze A et B, Poucet, Raffort, Stade 2 et Gros Murger ; Chavanette 2,
+  Contrebandiers, Corbeau, Corne 2, Ripaille 1 et 2 et Surf ; Écherus.
+- **Arrêt d'urgence** : en haut des téléskis, un bouton arrête la ligne pendant une minute (touche E ou bouton STOP).
+- **Signalétique** : consignes et numéros sur les pylônes et aux gares, panneaux de forte pente, directions aux
+  croisements, dangers, zones de ralentissement et matelas de protection.
+- **Vitesses** : 59 remontées roulent plus vite, d'après les fiches des appareils en service (une partie est estimée).
+- **Aiguille du Midi** : rocher du sommet d'après un relevé au laser, ascenseur du piton central, sortie à ski vers la
+  Vallée Blanche ; gares de Chamonix et du Plan de l'Aiguille aménagées.
+- **Super Morzine** : gare de départ refaite, avec sa tour d'ascenseur et sa passerelle à parcourir à pied.
+- **Télécabines « œuf »** : la pince est guidée par un rail en gare, et les cabines ne se touchent plus portes ouvertes.
+- **Sons de gare** : vrais sons des télécabines modernes et du 3S, qui suivent la vitesse du câble.
+- **Dameuse** : l'altitude est affichée avec la vitesse.
+
 ## 0.2.25 — Télécabine « œuf », cabines, câbles et sièges (21/12/2026)
 
 - **Télécabine « œuf »** : redessinée avec toutes ses pièces (levier du toit, banquettes, joints, pince) ; les deux
