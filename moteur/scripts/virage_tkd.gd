@@ -493,7 +493,7 @@ static func abords(lg: LigneRemontee, py: PyloneRemontee, d: float) -> void:
 	var ext: Vector3 = Vector3((pm["ext"] as Vector3).x, 0, (pm["ext"] as Vector3).z).normalized()
 	var bord: float = CouloirsTkd.DEMI_TRACE + 0.45
 	var c: Vector3 = pm["c"]
-	var W: Vector3 = lg.transform * (py.transform * (c + ext * (bord + 1.5)))
+	var W: Vector3 = lg._xf_domaine * (py.transform * (c + ext * (bord + 1.5)))
 	if lg._sur_une_piste(d, py.position.y) or _autre_ligne(lg, W, 4.0):
 		return
 	var q0: Vector3 = Vector3.INF
@@ -509,14 +509,14 @@ static func abords(lg: LigneRemontee, py: PyloneRemontee, d: float) -> void:
 		q0 = q
 
 
-## Une autre remontée passe-t-elle à moins de `m` du point p (repère du domaine) ?
+## Une autre remontée passe-t-elle à moins de `m` du point p (repère du domaine) ? (lignes et repères relevés sur
+## le fil principal au lancement de la construction : elle peut tourner sur un autre fil)
 static func _autre_ligne(lg: LigneRemontee, p: Vector3, m: float) -> bool:
-	if lg.get_parent() == null:
-		return false
-	for o in lg.get_parent().get_children():
-		if o == lg or not (o is LigneRemontee):
+	for e in lg.autres_lignes:
+		if not is_instance_valid(e[0]):
 			continue
-		var q: Vector3 = (o as LigneRemontee).transform.affine_inverse() * p
+		var o: LigneRemontee = e[0]
+		var q: Vector3 = (e[1] as Transform3D) * p
 		if q.z < 15.0 and q.z > -(o as LigneRemontee).longueur_h() - 15.0 \
 				and absf(q.x - (o as LigneRemontee).decalage_axe(clampf(-q.z, 0.0, (o as LigneRemontee).longueur_h()))) < (o as LigneRemontee).voie * 0.5 + m:
 			return true

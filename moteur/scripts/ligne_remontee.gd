@@ -202,6 +202,8 @@ func construire() -> void:
 	xf_monde = global_transform if is_inside_tree() else transform      # (bancs : ligne hors de la scène)
 	for jm in voisines():
 		jm.xf_monde = jm.global_transform if jm.is_inside_tree() else jm.transform
+	_xf_domaine = transform
+	_releve_voisinage(dom)
 	if construction_en_fond and progressif and _fil_possible():
 		# le contenu se construit d'un bloc sur un autre cœur, hors de la scène ;
 		# le fil principal le rattache ensuite par paquets (_fil_fini)
@@ -245,6 +247,25 @@ static var _image_rattaches: int = -1
 ## Repère monde de la ligne, relevé sur le fil principal (global_transform ne
 ## se lit pas depuis un autre fil ; les lignes ne bougent pas).
 var xf_monde: Transform3D = Transform3D.IDENTITY
+## Même relevé pour ce que la construction lit du voisinage (abords des pylônes de virage, matelas) :
+## repère de la ligne dans le domaine, domaine skiable de la scène, autres lignes [ligne, repère inverse].
+## Lus depuis le fil de construction, transform et get_children() rendaient l'identité et une liste vide
+## (PC, carte graphique — le NAS sans écran construit sur le fil principal et ne le voyait pas).
+var _xf_domaine: Transform3D = Transform3D.IDENTITY
+var _domaine_pistes: DomaineSkiable = null
+var autres_lignes: Array = []
+
+
+func _releve_voisinage(dom: Node) -> void:
+	_domaine_pistes = null
+	if is_inside_tree() and get_tree().current_scene != null:
+		_domaine_pistes = get_tree().current_scene.get("domaine") as DomaineSkiable
+	autres_lignes.clear()
+	if dom == null:
+		return
+	for o in dom.get_children():
+		if o != self and o is LigneRemontee:
+			autres_lignes.append([o, (o as LigneRemontee).transform.affine_inverse()])
 
 
 ## (Pas sans écran : le rendu factice des bancs ne crée pas de maillages
@@ -2707,10 +2728,8 @@ var _terrassements: Dictionary = {}
 
 ## Le pied du pylône en d est-il sur une piste ? (faux hors du jeu : cuissons, bancs sans domaine)
 func _sur_une_piste(d: float, t: float) -> bool:
-	if not is_inside_tree() or get_tree().current_scene == null:
-		return false
-	var dom: Variant = get_tree().current_scene.get("domaine")
-	return dom != null and not (dom as DomaineSkiable).hors_piste(global_transform * Vector3(0, t, -d))
+	# (appelé pendant la construction, parfois sur un autre fil : domaine et repère relevés au lancement)
+	return _domaine_pistes != null and not _domaine_pistes.hors_piste(xf_monde * Vector3(0, t, -d))
 
 
 ## Terrassement d'une gare (triangles, repère de la ligne) : dessus du quai
