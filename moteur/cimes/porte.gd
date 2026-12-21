@@ -275,6 +275,14 @@ const PLACES_TC_MINI: int = 4
 const PLACES_TC_MAXI: int = 16
 
 
+## Ligne à cabines « œuf » du modèle acheté (mêmes conditions que LigneRemontee._ajouter_vehicule), modèle présent.
+static func _oeuf(f: Dictionary) -> bool:
+	if not Modeles3D.existe("telecabine_oeuf"):
+		return false
+	return String(f.get("cle", "")) in VehiculeRemontee.OEUF_LIGNES or (int(f.get("annee", 0)) < 1980 and int(f.get("places", 0)) <= 4
+		and String(f.get("constructeur", "")).to_lower().contains("poma"))
+
+
 static func _modele(famille: String, places: int, constructeur: String = "", annee: int = 0) -> String:
 	match famille:
 		"telesiege_debrayable":
@@ -784,6 +792,11 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		var t: Dictionary = ouverte.trace_ligne(rang)
 		var modele: String = _modele(String(f.get("famille", "")), int(f.get("places", 0)), String(f.get("constructeur", "")),
 			int(f.get("annee", 0)))
+		# petite cabine ancienne : gardée où le modèle « œuf » la dessine (lignes choisies, ou Poma d'avant 1980 à
+		# 4 places) ; ailleurs, la cabine rouge du moteur à la taille de la fiche (retour d'essai du 21/12/2026 :
+		# « des cabines moches bleues faites maison, tu les enlèves »)
+		if modele == "cabine_ancienne" and not _oeuf(f):
+			modele = "cabine_omega4"
 		# marche pulsée : petites cabines (CWA Omega, 4 places) en trains sur une boucle, quelle que soit la famille du relevé
 		var pulsee: bool = (cables.get(String(f.get("cle", "")), {}) as Dictionary).has("pulse")
 		var impose: String = String((cables.get(String(f.get("cle", "")), {}) as Dictionary).get("vehicule", ""))
