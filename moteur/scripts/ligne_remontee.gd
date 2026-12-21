@@ -360,13 +360,18 @@ func _fil_fini() -> void:
 	fil_pire_fin_ms = maxf(fil_pire_fin_ms, (Time.get_ticks_usec() - t1) / 1000.0)
 
 
-## Siège d'après un modèle 3D acheté, choisi au nombre de places (consigne du 17/12/2026 : un modèle pour chaque
-## siège qui en a un) : 2 ou 3 places, la « goutte d'eau » ; 4 places, le siège 4 places (débrayable ou fixe), sauf
-## la bulle des Lanches (dessinée d'après la ligne) ; "" : le dessin (6 et 8 places).
+## Siège d'après un modèle 3D acheté, là où il ressemble au siège de la ligne (retour d'essai du 21/12/2026 : « le
+## nouveau modèle n'est pas forcément adapté pour tous »). Répartition ESTIMÉE d'après constructeur et année :
+## - 2 ou 3 places, la « goutte d'eau » : pinces fixes Poma d'avant 1995 ;
+## - 4 places, le siège du modèle (de type Leitner) : lignes Leitner, débrayables ou fixes ;
+## "" : le siège dessiné (tous les autres, dont ceux sans constructeur relevé).
 func _modele_siege() -> String:
+	var cons: String = constructeur.to_lower()
 	if famille in ["siege_fixe_2", "siege_fixe_3"]:
-		return "siege_goutte_%d" % (2 if famille == "siege_fixe_2" else 3)
-	if famille.begins_with("siege") and not famille.ends_with("_bulle") \
+		if cons.contains("poma") and annee > 0 and annee < 1995:
+			return "siege_goutte_%d" % (2 if famille == "siege_fixe_2" else 3)
+		return ""
+	if cons.contains("leitner") and famille.begins_with("siege") and not famille.ends_with("_bulle") \
 			and int((VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 0]) as Array)[1]) == 4:
 		return "siege_4"
 	return ""

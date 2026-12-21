@@ -2279,7 +2279,8 @@ func _garde_corps_bmf(siege: Node3D, W: float, m: String, xe: float) -> void:
 	var ventre: Vector3 = Vector3(0, -0.24, -0.71)
 	# repose-skis au niveau des pieds du passager assis (0,45 m sous
 	# l'assise) : les skis reposent dessus au lieu de pendre dessous
-	var pied: Vector3 = Vector3(0, -1.06, -0.80)
+	# (sous l'avant des chaussures, -0,98 et non -0,80 : relevé, le patin ne touche plus les semelles)
+	var pied: Vector3 = Vector3(0, -1.06, -0.98)
 	for sx in [-1.0, 1.0]:
 		RemonteeKit.tube(_gc, PackedVector3Array([Vector3(sx * xe, 0, 0), Vector3(sx * xe, 0.02, -0.28),
 			Vector3(sx * xe, -0.10, -0.56), Vector3(sx * xe, ventre.y, ventre.z)]), 0.022, m, 8)
