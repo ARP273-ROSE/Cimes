@@ -355,7 +355,6 @@
      "d_pas": 6.0
     },
     "modele_gares": "grande_motte",
-    "son_ligne": "tph_gm_ligne",
     "gare_aval_funiculaire": true
    },
    "tcd10_boisses": {

@@ -67,7 +67,7 @@ const NOMS: Array = ["gare_debrayable", "gare_fixe", "lanceur", "ligne_siege", "
 	"tsf_ruisseau",
 	"tsd_forfait", "tsd_gare", "tsd_portillons", "tsd_embarquement", "tsd_pyl_cc", "tsd_pyl_s", "tsd_ligne", "tsd_arret", "tsd_arrete", "tsd_redemarrage", "tsd_arrivee", "tsd_debarquement", "tsd_gare_haut", "boisses_gare", "boisses_lanceur_acc", "boisses_ligne", "boisses_pyl_s", "boisses_lanceur_dec", "file_huees",
 	"tke_gare", "tke_depart", "tke_ligne", "tke_pyl_s", "tke_pyl_c", "tke_arrivee",
-	"tph_quai", "tph_croisement", "tph_arrivee", "tph_gare_marche", "tph_gm_ligne",
+	"tph_quai", "tph_croisement",
 	# Téléphérique va-et-vient : prises réelles, quai et cabine (outils/sons_tph_reels.py ; source au README)
 	"tph_cabine", "tph_quai_marche", "tph_quai_effort",
 	"skis_teleski", "perche_retour",
@@ -96,7 +96,7 @@ func _ready() -> void:
 		var st: AudioStream = load(DOSSIER + nom + ".wav")
 		if st is AudioStreamWAV and nom in ["gare_debrayable", "gare_fixe", "lanceur", "ligne_siege", "ligne_cabine",
 				"ligne_3s", "teleski", "3s_gare", "3s_ligne", "3s_motrice", "tcd_gare", "tcd_ligne", "tkd_gare", "tkd_ligne", "tsf_motrice", "tsf_arrivee", "tsf_ligne", "tsf_ruisseau",
-				"tsd_gare", "tsd_ligne", "tsd_arrete", "tsd_gare_haut", "boisses_gare", "boisses_ligne", "tke_gare", "tke_ligne", "tph_quai", "tph_gare_marche", "tph_gm_ligne", "skis_teleski",
+				"tsd_gare", "tsd_ligne", "tsd_arrete", "tsd_gare_haut", "boisses_gare", "boisses_ligne", "tke_gare", "tke_ligne", "tph_quai", "skis_teleski",
 				"tph_cabine", "tph_quai_marche", "tph_quai_effort",
 				"pano_ligne", "pano_gare", "tcdm_gare", "tcdm_ligne", "tcdm_gare_dehors", "tcdm_gare_effort", "3s_gare_dehors", "tsft_gare", "tsft_motrice"]:
 			var w: AudioStreamWAV = (st as AudioStreamWAV).duplicate()
@@ -1107,37 +1107,24 @@ func _tph_reste(tp: Telepherique) -> float:
 
 
 ## Téléphérique (va-et-vient) : quai à l'arrêt, ligne en route ; croisement des
-## deux cabines au milieu ; approche de la gare d'arrivée.
+## deux cabines au milieu.
 var _tph_crois: float = -100.0
-var _tph_arr: float = -100.0
 
 
 func _a_bord_tph(delta: float, lg: LigneRemontee) -> void:
 	var tp: Telepherique = lg as Telepherique
-	var en_route: bool = tp._phase == "route"
-	# (Grande Motte : sa propre prise en ligne, sans voix ; à quai, la marche de la machine, éteinte à l'arrêt.
-	# Les autres : la prise réelle de la cabine en croisière, en route comme à quai — un seul son qui suit la vitesse
-	# vraie de la cabine, sans bascule au départ ; à quai, la gare entendue par les portes : _maj_gares, _etouffe)
-	var ligne_tph: String = String(lg.reglage("son_ligne", "tph_cabine"))
-	_ambiance(delta, lg, ligne_tph if (en_route or ligne_tph == "tph_cabine") else "tph_gare_marche", -2.0)
-	if not en_route:
-		_tph_arr = -100.0
+	# (tous les téléphériques va-et-vient, Grande Motte comprise depuis le 22/12/2026 — « on entend du vent » sur sa
+	# prise de ligne : la prise réelle de la cabine en croisière, en route comme à quai, un seul son qui suit la vitesse
+	# vraie de la cabine, sans bascule au départ ; à quai, la gare entendue par les portes : _maj_gares, _etouffe. Le
+	# freinage s'y entend à la vitesse vraie : plus de prise de synthèse de l'approche, qui baissait l'ambiance de 14 dB)
+	_ambiance(delta, lg, "tph_cabine", -2.0)
+	if tp._phase != "route":
 		return
 	var d1: float = tp._vehicules[0][1]
 	var d2: float = tp._vehicules[1][1]
 	if absf(d1 - d2) < 40.0 and _t - _tph_crois > 30.0:
 		_tph_crois = _t
 		_coup(lg, "tph_croisement")
-	var ab: Array = domaine.a_bord
-	var d: float = tp._vehicules[ab[1]][1]
-	var monte: bool = (tp._sens > 0.0) == (int(ab[1]) == 0)
-	var but: float = tp._x_quai(not monte)
-	# (prise réelle de cabine : le freinage s'y entend déjà, à la vitesse vraie, la prise de synthèse de l'approche — qui baissait
-	# l'ambiance de 14 dB — n'est plus jouée. Ailleurs, une fois par trajet : au pas d'entrée en gare, plus de 40 s à moins
-	# de 90 m du quai, elle repartait — banc_sons_tph, Aiguille du Midi, 22/12/2026)
-	if ligne_tph != "tph_cabine" and absf(but - d) < 90.0 and absf(tp._v) > 0.5 and _tph_arr < -50.0:
-		_tph_arr = _t
-		_coup(lg, "tph_arrivee")
 
 
 ## Véhicule où est le skieur : assis (domaine.a_bord) ou debout dans un véhicule du Funival (retour d'utilisateur du
