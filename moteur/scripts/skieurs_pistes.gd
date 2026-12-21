@@ -546,6 +546,14 @@ func _file_aval(lg: LigneRemontee, rangs_max: int, n_c: Array) -> void:
 	var f: Vector3 = lg.global_transform.basis * Vector3(0, 0, -1)
 	var cap: float = atan2(-f.x, -f.z)
 	var passes: int = int(_rangs_passes.get(cle, 0))
+	if lg.tapis != null:
+		# (tapis roulant : chaque rang est là où la bande l'a porté, pieds à l'aplomb de sa place)
+		for e in lg.tapis.rangs(ordre, rangs_max):
+			var np: int = _prevus(lg, int(ordre[int(e[0])][1]))
+			for k in range(np):
+				var gt: Vector3 = lg.global_transform * Vector3(lg.tapis.x + (float(k) - 0.5 * float(np - 1)) * 0.50, 0, float(e[1]))
+				_dessiner(_profil_skieur(hash([cle, passes + int(e[0]), k])).merged({"n": Vector3.UP, "qn": Vector2(gt.x, gt.z)}), Vector2(gt.x, gt.z), cap, 0.0, n_c)
+		return
 	for r in range(mini(rangs_max + 1, ordre.size())):
 		var n: int = _prevus(lg, int(ordre[r][1]))
 		var centre: Vector3

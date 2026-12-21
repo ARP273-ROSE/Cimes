@@ -68,3 +68,11 @@ def test_fiche_de_l_appareil_actuel():
     assert F.appareil_actuel("a", "tsf3_brochaux", toutes, noms, {}) == "a"
     # places de la ligne déjà réécrites par l'ancienne fiche : l'actuelle n'est plus refusée
     assert F.places_compatibles({"cle": "tsd6_brochaux", "places": 3, "famille": "telesiege_debrayable"}, toutes["b"])
+
+
+def test_seraussaix_debrayable_malgre_l_ancienne_fiche():
+    r = json.loads(V.TABLE.read_text(encoding="utf-8"))["remontees"]["portes-du-soleil"]["tsf4_seraussaix"]
+    d = ligne("telesiege_fixe", 2.3, debit=1490.0, espacement=22.2, annee=1987, estime=["fixe (déduit de la vitesse)"])
+    assert V.regler(d, r, 2.3) and not V.regler(d, r, 2.3)
+    assert (d["famille"], d["places"], d["annee"], d["vitesse"], d["espacement"]) == ("telesiege_debrayable", 6, 2014, 5.5, 45.7)
+    assert not d["estime"]

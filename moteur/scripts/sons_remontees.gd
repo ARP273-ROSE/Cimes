@@ -75,7 +75,9 @@ const NOMS: Array = ["gare_debrayable", "gare_fixe", "lanceur", "ligne_siege", "
 	"tcdm_gare", "tcdm_ligne", "tcdm_gare_dehors", "tcdm_gare_effort", "tcdm_cabine_a", "tcdm_cabine_b",
 	"tcdm_lanceur_acc", "tcdm_lanceur_dec", "tcdm_portes_ouvre", "tcdm_portes_ferme",
 	# 3S : la gare depuis le quai et une cabine qui arrive (outils/sons_gare_3s.py)
-	"3s_gare_dehors", "3s_cabine_a", "3s_cabine_b"]
+	"3s_gare_dehors", "3s_cabine_a", "3s_cabine_b",
+	# Télésiège fixe à tapis : prises réelles, portillons adaptés (outils/sons_tapis_tsf.py)
+	"tsft_forfait", "tsft_gare", "tsft_motrice", "tsft_galets", "tsft_portillon_ouvre", "tsft_portillon_ferme"]
 
 
 ## Chargement d'avance, en tâche de fond, dès le démarrage (PC) : à l'entrée en skieur, load() les trouve prêts
@@ -93,7 +95,7 @@ func _ready() -> void:
 		if st is AudioStreamWAV and nom in ["gare_debrayable", "gare_fixe", "lanceur", "ligne_siege", "ligne_cabine",
 				"ligne_3s", "teleski", "3s_gare", "3s_ligne", "3s_motrice", "tcd_gare", "tcd_ligne", "tkd_gare", "tkd_ligne", "tsf_motrice", "tsf_arrivee", "tsf_ligne", "tsf_ruisseau",
 				"tsd_gare", "tsd_ligne", "tsd_arrete", "tsd_gare_haut", "boisses_gare", "boisses_ligne", "tke_gare", "tke_ligne", "tph_quai", "tph_ligne", "tph_gare_marche", "tph_gm_ligne", "skis_teleski",
-				"pano_ligne", "pano_gare", "tcdm_gare", "tcdm_ligne", "tcdm_gare_dehors", "tcdm_gare_effort", "3s_gare_dehors"]:
+				"pano_ligne", "pano_gare", "tcdm_gare", "tcdm_ligne", "tcdm_gare_dehors", "tcdm_gare_effort", "3s_gare_dehors", "tsft_gare", "tsft_motrice"]:
 			var w: AudioStreamWAV = (st as AudioStreamWAV).duplicate()
 			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			w.loop_begin = 0
@@ -124,6 +126,9 @@ func _ready() -> void:
 	_reglage_web3d(_repos)
 	add_child(_repos)
 	_repos.stream = _sons["funi_machines_repos"]
+	_tapis_tsf = SonsTapisTsf.new()
+	_tapis_tsf.sons = self
+	add_child(_tapis_tsf)
 	_ligne = _joueur()
 	_lanceur = _joueur()
 	_lanceur.stream = _sons["lanceur"]
@@ -219,6 +224,7 @@ func _process_corps(delta: float) -> void:
 	_sonneries(sk)
 	_cabines_en_gare(sk, delta)
 	_a_bord(delta)
+	_tapis_tsf.maj(delta, sk)
 	_pylone_proche()
 	_arrets()
 	_jouer_file()
@@ -296,6 +302,7 @@ func _tout_couper() -> void:
 	_ligne.stop()
 	_lanceur.stop()
 	_skis.stop()
+	_tapis_tsf.couper()
 
 
 # --- gares ------------------------------------------------------------------------------
@@ -323,7 +330,7 @@ func _choisir_gares(sk: Vector3) -> void:
 		var lg2: LigneRemontee = cand[k][1]
 		var son: String = "gare_fixe" if (lg2.fixe() or lg2.vaetvient()) else "gare_debrayable"
 		if _prises(lg2) == "tsf":
-			son = "tsf_motrice" if bool(cand[k][3]) else "tsf_arrivee"
+			son = SonsTapisTsf.ambiance(lg2, bool(cand[k][3]), "tsf_motrice" if bool(cand[k][3]) else "tsf_arrivee")
 		elif _prises(lg2) == "tph":
 			son = "tph_gare_marche"
 		elif _prises(lg2) == "funi":
@@ -447,6 +454,8 @@ func _maj_gares(delta: float) -> void:
 			p3.pitch_scale = clampf(r, 0.12, 1.1)
 		elif _gare_quai(p3):
 			p3.pitch_scale = float(accord("tcdm_gare_dehors", r)[1])
+		elif p3.stream == _sons["tsft_gare"]:
+			p3.pitch_scale = float(accord("tsft_gare", r)[1])
 		else:
 			p3.pitch_scale = lerpf(0.55, 1.0, r)
 
@@ -468,6 +477,7 @@ var _r_gare: Dictionary = {}             # ligne → régime au dernier pas
 var _t_cab: float = 0.0
 var _portes_bord: float = 0.0
 var _portes_dit: int = 0                 # 0 : rien de dit, 1 : ouverture dite, 2 : fermeture dite
+var _tapis_tsf: SonsTapisTsf = null      # télésièges fixes à tapis roulant
 static var journal: Array = []           # bancs : [t, son, ligne, véhicule, x, longueur de zone]
 static var journaliser: bool = false
 
@@ -666,7 +676,7 @@ func _portiques(sk: Vector3) -> void:
 		for n in domaine._portiques(lg):          # (en cache : find_children à chaque image coûtait 3 ms)
 			var c: Vector3 = (n as Node3D).global_position
 			if Vector2(sk.x - c.x, sk.z - c.z).length() < 1.6 and absf(sk.y - c.y) < 3.0:
-				_une_fois(n, "tsd_forfait", 8.0)
+				_une_fois(n, "tsft_forfait" if lg.tapis != null else "tsd_forfait", 8.0)
 		if _prises(lg) == "tsd":
 			for aval in [true, false]:
 				var q: Vector3 = lg.global_transform * lg.position_portillons(aval)
@@ -1302,6 +1312,9 @@ static func accord(son: String, r: float) -> Array:
 		return [maxf(20.0 * log(maxf(r, 0.05)) / log(10.0), -26.0), lerpf(0.5, 1.0, r)]
 	if son.begins_with("tcdm_gare") or son == "3s_gare_dehors":
 		# (mesuré sur la prise en accélération : la note suit la vitesse, 340 → 750 Hz ; le niveau change peu. Pente ESTIMÉE)
+		return [maxf(10.0 * log(maxf(r, 0.02)) / log(10.0), -17.0), clampf(r, 0.15, 1.1)]
+	if son.begins_with("tsft_"):
+		# (raies de la prise toutes multiples de 39,8 Hz : hauteur proportionnelle à la vitesse ; niveau ESTIMÉ)
 		return [maxf(10.0 * log(maxf(r, 0.02)) / log(10.0), -17.0), clampf(r, 0.15, 1.1)]
 	if son.begins_with("funi_"):
 		# (mesuré sur la vidéo, du freinage à l'arrêt : 20·log(v), −5 dB à 7 m/s, −9 à 4,5 m/s)

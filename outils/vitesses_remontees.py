@@ -45,6 +45,8 @@ def regler(d: dict, regl: dict, plancher: float) -> bool:
         if champ in regl:
             d[champ] = regl[champ]
             marquer(False, champ)
+    if "famille" in regl:
+        marquer(False, "fixe (déduit de la vitesse)")
     if ("places" in regl or "famille" in regl) and d.get("famille") in GENRES:
         d["type"] = GENRES[d["famille"]] % int(d["places"])
     v = v0
@@ -110,6 +112,8 @@ def regler_releve(releve: Path, table: Path = TABLE) -> dict:
             bilan["reglees"] += 1
         bilan["sous_plancher"] += d["vitesse"] < planchers.get(cle, 0.0)
     bilan["teleskis"] = vehicules_teleskis(releve)
+    from tapis_remontees import poser               # (tapis d'embarquement sourcés, appareils remplacés)
+    bilan["tapis"] = poser(releve)
     return bilan
 
 

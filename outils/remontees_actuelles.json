@@ -20,6 +20,7 @@
    "tsd6_chamossiere_express": {"debit": 2100, "source": "https://www.remontees-mecaniques.net/bdd/reportage-4071.html ; débit de la carte"},
    "tsd8_crosets": {"debit": 4000, "source": "https://www.remontees-mecaniques.net/bdd/reportage-2672.html ; débit de la carte"},
    "tsd6_proclou": {"debit": 3400, "source": "https://www.remontees-mecaniques.net/bdd/reportage-5410.html ; débit de la carte"},
+   "tsf4_seraussaix": {"famille": "telesiege_debrayable", "places": 6, "annee": 2014, "constructeur": "Poma", "vitesse": 5.5, "debit": 2600, "source": "https://www.remontees-mecaniques.net/bdd/reportage-5416.html"},
    "tsf4_troncs_express": {"famille": "telesiege_debrayable", "places": 6, "source": "https://www.remontees-mecaniques.net/bdd/reportage-4656.html"},
    "tsd4_gabelou": {"vitesse": 5.0, "estime": true, "source": "ESTIMÉ ; https://www.remontees-mecaniques.net/bdd/reportage-5404.html donne 4,6 m/s mais 992 m en 180 s, soit 5,5 de moyenne"},
    "tcd6_chavannes": {"moyenne": true},

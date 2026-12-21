@@ -113,6 +113,7 @@ func demolir(poubelle: Array) -> void:
 	_pneus.clear()
 	_vider_pneus_conv()
 	_portillons_gares.clear()
+	tapis = null
 	_ouv_portillons.clear()
 	_terrassements.clear()
 	_lointains.clear()             # (déjà à la poubelle : ne pas les libérer deux fois)
@@ -163,6 +164,7 @@ func construire() -> void:
 	_cales_vues.clear()
 	_corps.clear()
 	_portillons_gares.clear()
+	tapis = null
 	_ouv_portillons.clear()
 	_pneus.clear()
 	_vider_pneus_conv()
@@ -3643,6 +3645,7 @@ func _corps_vehicule(i: int) -> void:
 
 # --- portillons ---------------------------------------------------------------------
 
+var tapis: TapisTsf = null              # tapis roulant d'embarquement de la gare aval (réglage « tapis_embarquement »)
 var _portillons_gares: Array = []      # [aval, [vantaux], [formes de collision], t depuis passage, x précédent]
 
 
@@ -3693,6 +3696,9 @@ func _portillons(aval: bool) -> void:
 	_enfant(g)
 	var places: int = VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[1]
 	var W: float = 0.50 * places + 0.20
+	if TapisTsf.voulu(self, aval):
+		await TapisTsf.construire(self, g, places, W)
+		return
 	# un portillon par place (retour d'utilisateur, 24/10/2026), par paires : une
 	# borne tous les deux vantaux, l'un pivote à gauche, l'autre à droite
 	var n: int = maxi(1, places)
@@ -3875,6 +3881,9 @@ func _maj_portillons(delta: float) -> void:
 	for ip in range(_portillons_gares.size()):
 		var pg: Array = _portillons_gares[ip]
 		var aval: bool = pg[0]
+		if aval and tapis != null:
+			tapis.avancer(delta)
+			continue
 		var l: float = longueur_zone(aval)
 		# ouverts quand un siège termine son demi-tour (il est alors passé
 		# devant eux) : on traverse derrière lui jusqu'à la ligne d'arrêt

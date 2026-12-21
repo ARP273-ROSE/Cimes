@@ -1,0 +1,50 @@
+{
+ "sources": "Tapis roulants d'embarquement des télésièges fixes, posés par outils/tapis_remontees.py (dernière étape de vitesses_remontees.py). Un tapis seulement où une fiche le dit (champ « tapis d'embarquement » / « aide à l'embarquement », ou option technique « Tapis d'embarquement ou de positionnement ») ; une vitesse élevée n'est qu'un indice (« douteux »), jamais un tapis. Aucune vitesse n'est changée. « remplacements » : appareil remplacé encore dans le relevé.",
+ "tapis": {
+  "les-3-vallees": {
+   "tsf4_grandes_combes": "https://www.remontees-mecaniques.net/bdd/reportage-7348.html (option technique)"
+  },
+  "portes-du-soleil": {
+   "tsf4_aiguille_des_champeys": "remontees-mecaniques.net, Suisse, reportage 9377 (option technique)",
+   "tsf4_chaux": "remontees-mecaniques.net, Suisse, reportage 7077 (option technique)",
+   "tsf4_folliets_du_golf": "https://www.remontees-mecaniques.net/bdd/reportage-5010.html (option technique, photo « l'embarquement, avec le tapis »)",
+   "tsf4_mouilles": "https://www.remontees-mecaniques.net/bdd/reportage-5091.html (dispositif d'aide à l'embarquement : oui)",
+   "tsf4_tetes": "https://www.remontees-mecaniques.net/bdd/reportage-5026.html (option technique)",
+   "tsf4_tetes_2": "https://www.remontees-mecaniques.net/bdd/reportage-6075.html (option technique)"
+  },
+  "praz-de-lys-sommand": {
+   "tsf4_pierre_rouge": "https://www.remontees-mecaniques.net/bdd/reportage-1015.html (tapis d'embarquement : oui)"
+  },
+  "vallee-de-chamonix": {
+   "tsf2_peindeint": "remontees-mecaniques.net, Italie, reportage 1274 (aide à l'embarquement : tapis)",
+   "tsf4_barmus": "https://www.remontees-mecaniques.net/bdd/reportage-8973.html (aide au départ : tapis)",
+   "tsf4_kandahar": "https://www.remontees-mecaniques.net/bdd/reportage-762.html (option technique)"
+  },
+  "zermatt-cervinia": {
+   "tsf3_becca_d_aran": "remontees-mecaniques.net, Italie, reportage 5677 (aide au départ : tapis)",
+   "tsf4_campetto": "remontees-mecaniques.net, Italie, reportage 931 (aide au départ : tapis)",
+   "tsf4_motta": "remontees-mecaniques.net, Italie, reportage 1315 (aide au départ : tapis)"
+  }
+ },
+ "douteux": {
+  "portes-du-soleil": {"tsf4_pointe_de_l_au": "2,6 m/s (2013), au-delà des 2,3 m/s sans tapis d'un catalogue de constructeur ; la fiche (suisse 9378) ne parle pas de tapis"},
+  "praz-de-lys-sommand": {"tsf4_bresy": "appareil de 2003 déplacé en 2026 : ni la fiche d'origine (906) ni les annonces ne parlent de tapis"},
+  "vallee-de-chamonix": {"tsf4_crozat": "2,7 m/s (1994) ; la fiche (887) ne parle pas de tapis"},
+  "zermatt-cervinia": {
+   "tsf4_falinere": "2,8 m/s (2005), pas de fiche trouvée",
+   "tsf2_moos": "2,5 m/s (2023), pas de fiche trouvée",
+   "tsf4_lago_lod_teppa": "2,5 m/s (1988), pas de fiche trouvée"
+  }
+ },
+ "remplacements": {
+  "praz-de-lys-sommand": {
+   "tk_bresy": {
+    "cle": "tsf4_bresy", "nom": "Brésy", "places": 4, "vitesse": 2.3, "debit": 2200, "annee": 2026, "constructeur": "Doppelmayr",
+    "sens_droite": false, "diametre_cable": 38.0, "portee": 66.0,
+    "aval": [46.138027, 6.5907826], "amont": [46.1412154, 6.581871],
+    "source": "https://www.openstreetmap.org/way/258351795 (télésiège 4 places, 2200 p/h, tracé, relevé du 17/12/2026 d'après le nouveau plan des pistes) ; skiresort.info, remontée l124700 (nouveauté 2026-2027, gare amont déplacée, appareil venu de La Plagne) ; https://www.remontees-mecaniques.net/bdd/reportage-906.html (appareil d'origine : 2,3 m/s, 2200 p/h, montée à gauche, câble de 38 mm, un pylône tous les 66 m)",
+    "estime": ["vitesse", "position des pylônes", "nombre de pylônes", "hauteur des pylônes", "balanciers", "voie", "sens de montée", "diamètre du câble"]
+   }
+  }
+ }
+}

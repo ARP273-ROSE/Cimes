@@ -607,6 +607,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# modèle des gares d'un télésiège fixe (GareCarenage._fixe) : liste fermée
 		if (v as Dictionary).get("modele_gares") is String and String(v["modele_gares"]) in ["delta_estacade"]:
 			e["modele_gares"] = String(v["modele_gares"])
+		# tapis roulant d'embarquement d'un télésiège fixe (outils/tapis_embarquement.json, TapisTsf)
+		if (v as Dictionary).get("tapis_embarquement") is bool:
+			e["tapis_embarquement"] = v["tapis_embarquement"]
 		# supports d'un téléphérique : portiques bas à deux poteaux (ligne de service de l'Aiguille du Midi) : liste fermée
 		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) in ["portiques"]:
 			e["pylones"] = String(v["pylones"])
@@ -890,7 +893,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		else:
 			# modèle des gares d'un télésiège fixe (Bossons), entraînement à cardans d'un débrayable (completer_station.py)
 			var r: Dictionary = {}
-			for k in ["modele_gares", "entrainement"]:
+			for k in ["modele_gares", "entrainement", "tapis_embarquement"]:
 				if (cables[cle_c] as Dictionary).has(k):
 					r[k] = cables[cle_c][k]
 			if not r.is_empty():
