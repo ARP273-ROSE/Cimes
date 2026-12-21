@@ -288,6 +288,7 @@ func _poulie(py: PyloneRemontee, m: bool, i: int) -> void:
 			_verif("%s : tourne avec le câble" % ou, absf(dep.dot(sens) - 0.01) < 0.0001, "" if absf(dep.dot(sens) - 0.01) < 0.0001 else "%.2f mm pour 10" % (dep.dot(sens) * 1000.0))
 
 
+var _mats: Dictionary = {}               # premier sommet d'un triangle -> matériau
 var _plaques: Dictionary = {}              # premiers sommets des triangles des plaques (le reste : pylône)
 
 
@@ -296,6 +297,7 @@ var _plaques: Dictionary = {}              # premiers sommets des triangles des 
 func _triangles(py: PyloneRemontee, boite: AABB) -> Array:
 	var r: Array = [PackedVector3Array(), PackedVector3Array()]
 	_plaques = {}
+	_mats = {}
 	var noeuds: Array = [py]
 	var pan: Node = _lg.find_child("Panneaux_%s" % py.name, true, false)
 	if pan != null:
@@ -316,20 +318,39 @@ func _triangles(py: PyloneRemontee, boite: AABB) -> Array:
 				continue
 			if racine != py:
 				xf = py.transform.affine_inverse() * (racine as Node3D).transform * xf
-			var f: PackedVector3Array = (mi as MeshInstance3D).mesh.get_faces()
-			for k in range(0, f.size() - 2, 3):
-				var a: Vector3 = xf * f[k]
-				var b: Vector3 = xf * f[k + 1]
-				var c: Vector3 = xf * f[k + 2]
-				var bb: AABB = AABB(a, Vector3.ZERO).expand(b).expand(c)
-				if bb.intersects(boite):
-					var g2: int = 0 if genre == 1 and racine == py and _sur_roue(py, a) and _sur_roue(py, b) and _sur_roue(py, c) else genre
-					if g2 == 1 and racine == py and _sur_galet(py, a) and _sur_galet(py, b) and _sur_galet(py, c):
-						continue
-					r[g2].append_array(PackedVector3Array([a, b, c]))
-					if racine != py:
-						_plaques[a] = true
+			var me: Mesh = (mi as MeshInstance3D).mesh
+			for sf in range(me.get_surface_count()):
+				var f: PackedVector3Array = _faces(me, sf)
+				var mt: Material = (mi as MeshInstance3D).get_active_material(sf)
+				var nom_m: String = String(mt.resource_name).trim_prefix("remontee_") if mt != null else "?"
+				for k in range(0, f.size() - 2, 3):
+					var a: Vector3 = xf * f[k]
+					var b: Vector3 = xf * f[k + 1]
+					var c: Vector3 = xf * f[k + 2]
+					var bb: AABB = AABB(a, Vector3.ZERO).expand(b).expand(c)
+					if bb.intersects(boite):
+						var g2: int = 0 if genre == 1 and racine == py and _sur_roue(py, a) and _sur_roue(py, b) and _sur_roue(py, c) else genre
+						if g2 == 1 and racine == py and _sur_galet(py, a) and _sur_galet(py, b) and _sur_galet(py, c):
+							continue
+						r[g2].append_array(PackedVector3Array([a, b, c]))
+						_mats[a] = nom_m
+						if racine != py:
+							_plaques[a] = true
 	return r
+
+
+## Triangles d'une surface (sommets à plat, indices dépliés).
+static func _faces(me: Mesh, sf: int) -> PackedVector3Array:
+	var ar: Array = me.surface_get_arrays(sf)
+	var vx: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+	var ix: Variant = ar[Mesh.ARRAY_INDEX]
+	if ix == null or (ix as PackedInt32Array).is_empty():
+		return vx
+	var f: PackedVector3Array = PackedVector3Array()
+	f.resize((ix as PackedInt32Array).size())
+	for n in range(f.size()):
+		f[n] = vx[(ix as PackedInt32Array)[n]]
+	return f
 
 
 ## Version allégée : la roue est fondue dans le pylône, on la reconnaît à sa place.
@@ -391,7 +412,7 @@ func _jeu(billes: Array, t: PackedVector3Array, borne: float) -> Array:
 			if d < best:
 				best = d
 				ou = p
-				_contre = "%s, triangle %s" % ["plaque" if _plaques.has(a) else "pylône", (a + t[k + 1] + t[k + 2]) / 3.0]
+				_contre = "%s %s, triangle %s, bille %s" % ["plaque" if _plaques.has(a) else "pylône", _mats.get(a, "?"), (a + t[k + 1] + t[k + 2]) / 3.0, p]
 				lim = best + r
 	return [best, ou]
 

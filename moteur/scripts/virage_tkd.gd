@@ -21,6 +21,7 @@ const L_GUIDE: float = 1.3                # demi-longueur où l'attache tourne
 const L_PLEIN: float = 0.35               # tournée à fond au droit de la poulie
 const ANGLE_ATTACHE: float = deg_to_rad(153.0)       # de la direction du centre à celle du levier : col sous la jante
 const R_FUT: float = 0.225
+const CORNE_ANNEAU: float = 0.10          # remontée de la lisse basse de l'anneau-guide à ses bouts, ESTIMÉ
 const Y_PANNEAUX: float = 3.40            # (PanneauxRemontees : le numéro est en tête, le triangle juste au-dessus du matelas)
 
 
@@ -414,6 +415,10 @@ static func _anneau(py: PyloneRemontee, p: Dictionary, y_console: float, l: bool
 	var L: float = 0.52
 	var evase: float = 0.20
 	var k_v: float = tan(float(p["th"]) * 0.5)             # (le câble s'écarte de la tangente, vers la poulie)
+	# la lisse basse remonte vers ses bouts (cornes d'entrée et de sortie) : la perche tirée par un skieur resté en arrière
+	# passe sous la pointe aval (tk_esserailloux P6 : 29 mm, 21/12/2026)
+	var corne: float = CORNE_ANNEAU
+	var y_bas := func(z: float) -> float: return a1.y + corne * z * z / (L * L)
 	var pts: PackedVector3Array = PackedVector3Array()
 	var N: int = 6 if l else 10
 	for k in range(N + 1):
@@ -421,11 +426,11 @@ static func _anneau(py: PyloneRemontee, p: Dictionary, y_console: float, l: bool
 		var o: float = a0.x + evase * z * z / (L * L) + k_v * absf(z)
 		pts.append(c + v * o + haut * a0.y + t * z)
 	var bout: float = (a0.x + a1.x) * 0.5 + evase * 1.25 + k_v * L
-	pts.append(c + v * bout + haut * ((a0.y + a1.y) * 0.5) + t * (L + 0.10))
+	pts.append(c + v * bout + haut * ((a0.y + a1.y + corne) * 0.5) + t * (L + 0.10))
 	for k in range(N + 1):
 		var z2: float = lerpf(L, -L, float(k) / N)
-		pts.append(c + v * (a1.x + evase * z2 * z2 / (L * L) + k_v * absf(z2)) + haut * a1.y + t * z2)
-	pts.append(c + v * bout + haut * ((a0.y + a1.y) * 0.5) - t * (L + 0.10))
+		pts.append(c + v * (a1.x + evase * z2 * z2 / (L * L) + k_v * absf(z2)) + haut * float(y_bas.call(z2)) + t * z2)
+	pts.append(c + v * bout + haut * ((a0.y + a1.y + corne) * 0.5) - t * (L + 0.10))
 	pts.append(pts[0])
 	RemonteeKit.tube(py, pts, 0.014, "acier", 4 if l else 6)
 	# support : du bas de l'axe de la poulie, ou des poutres de la console quand elle est dessous
@@ -435,7 +440,7 @@ static func _anneau(py: PyloneRemontee, p: Dictionary, y_console: float, l: bool
 		bas += v * maxf(0.42 - (bas - c).dot(v), 0.0)
 	for z3 in [-0.22, 0.22]:
 		RemonteeKit.barre(py, bas, c + v * (a0.x + evase * 0.15 + k_v * 0.22) + haut * a0.y + t * z3, 0.014, "galva", 4)
-		RemonteeKit.barre(py, c + v * (a0.x + evase * 0.15 + k_v * 0.22) + haut * a0.y + t * z3, c + v * (a1.x + evase * 0.15 + k_v * 0.22) + haut * a1.y + t * z3, 0.012, "galva", 4)
+		RemonteeKit.barre(py, c + v * (a0.x + evase * 0.15 + k_v * 0.22) + haut * a0.y + t * z3, c + v * (a1.x + evase * 0.15 + k_v * 0.22) + haut * float(y_bas.call(z3)) + t * z3, 0.012, "galva", 4)
 	if d:
 		RemonteeKit.barre(py, bas, p["op"], 0.03, "acier_noir", 6)
 
