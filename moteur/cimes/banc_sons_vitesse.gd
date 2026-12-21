@@ -107,8 +107,8 @@ func _courbes() -> void:
 	_verif("Panoramic : arrêt d'urgence de 10 m/s en %.1f s, à l'arrêt silence relatif (%.1f dB)" % [vn / LigneRemontee.A_URGENCE, vol],
 		vol <= -17.9 and t_urg > 0.0)
 	# Téléphériques : plus de prise à vitesse fixe
-	_verif("Téléphérique : machinerie de gare et ligne suivent la vitesse", SonsRemontees.accord("tph_gare_marche", 0.3)[0] < -9.0
-		and SonsRemontees.accord("tph_ligne", 0.3)[1] < 0.9, "%s %s" % [str(SonsRemontees.accord("tph_gare_marche", 0.3)), str(SonsRemontees.accord("tph_ligne", 0.3))])
+	_verif("Téléphérique : machinerie de gare et ligne suivent la vitesse", SonsRemontees.accord("tph_quai_marche", 0.3)[0] < -9.0
+		and SonsRemontees.accord("tph_cabine", 0.3)[1] < 0.9, "%s %s" % [str(SonsRemontees.accord("tph_quai_marche", 0.3)), str(SonsRemontees.accord("tph_cabine", 0.3))])
 	# Train à crémaillère, 30 km/h, 0,6 m/s² : montée à 200 ‰, arrêt, descente à 200 ‰
 	print("CRÉMAILLÈRE : t (s), phase, v (m/s), effort, roulement dB / hauteur, traction dB / hauteur")
 	var vmax: float = SonsTrains.V_PRISE
