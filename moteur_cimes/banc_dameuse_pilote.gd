@@ -243,6 +243,11 @@ func _tick() -> void:
 			_verif("avancé de 100 m", d >= 100.0, "%.1f m en %.1f s, pente %.0f°" % [d, (_f - _t) / 60.0, _pil.pente_long])
 			_verif("cap tenu en ligne droite", absf(wrapf(_pil._yaw - _yaw0, -PI, PI)) < deg_to_rad(1.0),
 				"%.2f°" % rad_to_deg(wrapf(_pil._yaw - _yaw0, -PI, PI)))
+			var lu: String = String((_main.commandes_skieur as CommandesSkieur)._info.text)
+			var alt: float = (_dam["noeud"] as Node3D).global_position.y
+			var morceaux: PackedStringArray = lu.split(" · ")
+			_verif("altitude affichée en haut de l'écran", morceaux.size() > 2 and morceaux[1].ends_with(" m")
+				and absf(float(morceaux[1].trim_suffix(" m")) - alt) <= 1.0, "« %s », dameuse à %.1f m" % [lu, alt])
 			_verif("vitesse ≤ %.0f km/h" % (DameusePilote.V_JOUEUR_AV * 3.6), _v_max <= DameusePilote.V_JOUEUR_AV + 0.01 and _v_max * 3.6 > 18.0, "%.1f km/h" % (_v_max * 3.6))
 			_pil.commande_banc = Vector2(1.0, 0.5)       # braquer à droite en avançant
 			_yaw0 = _pil._yaw
