@@ -553,35 +553,37 @@ const MARGE_MASQUE: float = 0.5
 ## (32 : une station de téléskis en a plus de 8 — à 8, le sol restait sous les traces suivantes : « on est sous
 ## terre entre deux couches », essai à l'écran d'une station relevée, 06/12/2026 ; même nombre dans le nuanceur)
 const MAX_TKD: int = 32
+## Rangées de l'atlas au plus (taille de texture admise partout, tablettes comprises).
+const HAUT_ATLAS: int = 4096
 
 
+## Toutes les traces ont leur bande, moins fine au-delà de 42 (74 aux Portes du Soleil : 0,87 m par rangée au lieu
+## de 0,50) ; le nuanceur reçoit les MAX_TKD plus proches du joueur (proches).
 func masque() -> Array:
-	var nb: int = mini(couloirs.size(), MAX_TKD)
+	var nb: int = couloirs.size()
 	if nb == 0:
 		return []
-	var img: Image = Image.create(LONG_MASQUE, LARG_MASQUE * nb, false, Image.FORMAT_L8)
+	var larg: int = mini(LARG_MASQUE, floori(float(HAUT_ATLAS) / float(nb)))
+	var img: Image = Image.create(LONG_MASQUE, larg * nb, false, Image.FORMAT_L8)
 	var axes: Array = []
 	var dims: Array = []
-	var px_t: float = 2.0 * DEMI_MASQUE / LARG_MASQUE
-	# (plus de traces que de places : les plus creusées d'abord, un remblai recouvre le relief sans le percer)
-	var ordre: Array = range(couloirs.size())
-	var creux: Array = couloirs.map(func(c0: Dictionary) -> float:
-		var m: float = 0.0
-		for v in c0["dz"]:
-			m = maxf(m, -v)
-		return m)
-	ordre.sort_custom(func(i: int, j: int) -> bool: return creux[i] > creux[j] if creux[i] != creux[j] else i < j)
 	for ic in range(nb):
-		var c: Dictionary = couloirs[ordre[ic]]
+		var c: Dictionary = couloirs[ic]
 		var a: Vector2 = c["a"]
 		var dirh: Vector2 = c["dir"]
 		var L: float = c["L"]
 		var lat_m: Vector2 = Vector2(-dirh.y, dirh.x)
 		var pts: PackedVector2Array = c["pts"]
 		var px_s: float = L / LONG_MASQUE
-		var y0: int = ic * LARG_MASQUE
+		var y0: int = ic * larg
+		# (tracé à coudes : l'axe droit s'écarte de la trace, la bande s'élargit d'autant)
+		var demi: float = DEMI_TRACE + TALUS - MARGE_MASQUE
+		var demi_m: float = DEMI_MASQUE
+		for q in pts:
+			demi_m = maxf(demi_m, absf((q - a).dot(lat_m)) + demi + 1.0)
+		var px_t: float = 2.0 * demi_m / larg
 		axes.append(Vector4(a.x, a.y, dirh.x, dirh.y))
-		dims.append(Vector4(L, DEMI_MASQUE, float(y0) / float(LARG_MASQUE * nb), float(y0 + LARG_MASQUE) / float(LARG_MASQUE * nb)))
+		dims.append(Vector4(L, demi_m, float(y0) / float(larg * nb), float(y0 + larg) / float(larg * nb)))
 		var t_c: PackedFloat32Array = c["t"]
 		for tr in c["troncons"]:
 			# axe du couloir en coordonnées d'axe : (s, décalage en travers) aux points de la polyligne
@@ -604,9 +606,24 @@ func masque() -> Array:
 				var sb: float = (pts[k + 1] - a).dot(dirh)
 				var u: float = clampf((sj - sa) / maxf(sb - sa, 0.01), 0.0, 1.0)
 				var xc: float = lerpf((pts[k] - a).dot(lat_m), (pts[k + 1] - a).dot(lat_m), u)
-				var demi: float = DEMI_TRACE + TALUS - MARGE_MASQUE
-				var r0: int = clampi(int(ceil((xc - demi + DEMI_MASQUE) / px_t)), 0, LARG_MASQUE - 1)
-				var r1: int = clampi(int(floor((xc + demi + DEMI_MASQUE) / px_t)), 0, LARG_MASQUE - 1)
+				var r0: int = clampi(int(ceil((xc - demi + demi_m) / px_t)), 0, larg - 1)
+				var r1: int = clampi(int(floor((xc + demi + demi_m) / px_t)), 0, larg - 1)
 				if r1 >= r0:
 					img.fill_rect(Rect2i(j, y0 + r0, 1, r1 - r0 + 1), Color.WHITE)
 	return [img, axes, dims]
+
+
+## Numéros des MAX_TKD traces les plus proches de p (distance au segment de leur axe), dans l'ordre des numéros.
+static func proches(axes: Array, dims: Array, p: Vector2) -> Array:
+	var ordre: Array = range(axes.size())
+	if ordre.size() <= MAX_TKD:
+		return ordre
+	var dist: Array = ordre.map(func(i: int) -> float:
+		var ax: Vector4 = axes[i]
+		var a: Vector2 = Vector2(ax.x, ax.y)
+		var u: Vector2 = Vector2(ax.z, ax.w)
+		return (a + u * clampf((p - a).dot(u), 0.0, float(dims[i].x))).distance_squared_to(p))
+	ordre.sort_custom(func(i: int, j: int) -> bool: return dist[i] < dist[j] if dist[i] != dist[j] else i < j)
+	ordre = ordre.slice(0, MAX_TKD)
+	ordre.sort()
+	return ordre

@@ -3174,8 +3174,19 @@ func _poser_masque_tkd() -> void:
 		if m.is_empty():
 			return
 		_masque_tkd = [ImageTexture.create_from_image(m[0]), m[1], m[2]]
-	var axes: Array = (_masque_tkd[1] as Array).duplicate()
-	var dims: Array = (_masque_tkd[2] as Array).duplicate()
+		if (m[1] as Array).size() > CouloirsTkd.MAX_TKD:
+			# (plus de traces que le nuanceur n'en reçoit : les plus proches du joueur, revues chaque seconde)
+			var tm: Timer = Timer.new()
+			tm.wait_time = 1.0
+			tm.autostart = true
+			tm.timeout.connect(_maj_traces_proches)
+			add_child(tm)
+	_traces_posees = _traces_proches()
+	var axes: Array = []
+	var dims: Array = []
+	for i in _traces_posees:
+		axes.append(_masque_tkd[1][i])
+		dims.append(_masque_tkd[2][i])
 	var n: int = axes.size()
 	while axes.size() < CouloirsTkd.MAX_TKD:
 		axes.append(Vector4.ZERO)
@@ -3183,11 +3194,27 @@ func _poser_masque_tkd() -> void:
 	var mats: Array = [_mat_terrain]
 	if fin != null and fin.anneaux != null:
 		mats.append_array(fin.anneaux.get("_mats"))
+	if fin != null and fin.get("_mat") != null:
+		mats.append(fin.get("_mat"))           # (la grille fine a sa copie du matériau, prise à sa création)
 	for mt in mats:
 		(mt as ShaderMaterial).set_shader_parameter("masque_tkd", _masque_tkd[0])
 		(mt as ShaderMaterial).set_shader_parameter("tkd_axe", axes)
 		(mt as ShaderMaterial).set_shader_parameter("tkd_dim", dims)
 		(mt as ShaderMaterial).set_shader_parameter("n_tkd", n)
+
+
+var _traces_posees: Array = []
+
+
+func _traces_proches() -> Array:
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	var p: Vector3 = cam.global_position if cam != null else Vector3.ZERO
+	return CouloirsTkd.proches(_masque_tkd[1], _masque_tkd[2], Vector2(p.x, p.z))
+
+
+func _maj_traces_proches() -> void:
+	if not _masque_tkd.is_empty() and _traces_proches() != _traces_posees:
+		_poser_masque_tkd()
 
 
 func _poser_trous() -> void:
