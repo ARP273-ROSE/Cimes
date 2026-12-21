@@ -372,7 +372,7 @@ func _initialize() -> void:
 			create_timer(1.5).timeout.connect(LigneRemontee.chariot_pulse.bind(v2))
 		if _passagers:
 			create_timer(1.6).timeout.connect(func() -> void: v2.poser_passagers(1000, 7))
-		_attente = 60 if v2.cabine or not _passagers else 140
+		_attente = 140 if _passagers else 60
 		for dy in [0.0, LigneRemontee.DY_PORTEUR_PULSE]:
 			RemonteeKit.barre(racine, Vector3(0, dy, -12), Vector3(0, dy, 12), 0.025, "acier_noir", 8)
 	elif modele == "edifice":
@@ -610,7 +610,7 @@ func _decor_gare(v: VehiculeRemontee, t: float) -> void:
 	var g: Dictionary = {}
 	var pc: RefCounted = PinceCable.new()
 	if pc.has_method("geo"):
-		g = pc.call("geo", v.constructeur())
+		g = pc.call("geo", v.cle_pince())
 	var r_c: float = float(g.get("r_cable", 0.0235))
 	RemonteeKit.cylindre(d, r_c, r_c, 3.0, Transform3D(le_long, Vector3.ZERO), "acier_noir", 16)
 	if v.constructeur() == "fixe":

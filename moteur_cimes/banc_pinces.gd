@@ -26,10 +26,16 @@ func _initialize() -> void:
 	_cinematique()
 	var fams: Array = ["siege_doppelmayr_e98_6", "siege_poma_ocr6", "siege_leitner_4", "cabine_omega4", "cabine_diamond",
 		"cabine_ancienne", "siege_fixe_4", "siege_fixe_2"]
+	if Modeles3D.existe("telecabine_oeuf"):
+		fams.append("cabine_ancienne:telecabine_oeuf")       # (pince de son kit, pince_d)
 	var x: float = 0.0
-	for fam in fams:
+	for f_m in fams:
+		var fam: String = String(f_m).get_slice(":", 0)
 		var v: VehiculeRemontee = VehiculeRemontee.new()
 		v.famille = fam
+		if ":" in String(f_m):
+			v.modele_cabine = String(f_m).get_slice(":", 1)
+			v.places_cabine = 4
 		v.cabine = fam.begins_with("cabine")
 		v.position = Vector3(x, 0, 0)
 		x += 6.0
@@ -71,7 +77,7 @@ func _echec(msg: String) -> void:
 func _cinematique() -> void:
 	# gabarit du moteur, puis celui de chaque famille du modèle privé (s'il est là)
 	var gs: Array = [["moteur", {}]]
-	for c in ["doppelmayr", "leitner", "poma"]:
+	for c in ["doppelmayr", "leitner", "poma", "oeuf"]:
 		var g0: Dictionary = PinceCable.geo(c)
 		if not g0.is_empty():
 			gs.append([PinceCable.nom_glb(c), g0])

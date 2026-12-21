@@ -233,6 +233,11 @@ func constructeur() -> String:
 	return DESCRIPTIONS.get(famille, ["", 6, "doppelmayr"])[2]
 
 
+## Pince de ce véhicule (PinceCable.nom_glb) : celle de son constructeur ; œuf du kit complet : la sienne.
+func cle_pince() -> String:
+	return "oeuf" if oeuf_complet() and Modeles3D.existe("pince_d") else constructeur()
+
+
 ## Modèles : un véhicule coûtait ~33 ms à fabriquer (pièces, fusion des
 ## maillages) — une image entière, et des centaines à l'approche des lignes
 ## (audit de fluidité, 26/10/2026). Chaque type (famille, miroir, livrée) a
@@ -760,14 +765,14 @@ func _pivot_levier_mi() -> Vector3:
 ## Attache de la suspente sous une pince débrayable : celle du modèle du vendeur (PinceCable.attache_suspente, sous le
 ## corps) ; sans le modèle, A108_PIVOT. C'est aussi le centre du balancement (pivot).
 func _attache_debrayable() -> Vector3:
-	var t: Vector3 = PinceCable.attache_suspente(constructeur())
+	var t: Vector3 = PinceCable.attache_suspente(cle_pince())
 	return t if t.is_finite() else A108_PIVOT
 
 
 ## Sur la partie suspendue : épaule du bras, tige galvanisée vers l'extérieur, peigne noir et roulement.
 ## Fusionnée avec le reste du véhicule : aucun objet à dessiner de plus.
 func _tige_guidage() -> void:
-	if PinceCable.geo(constructeur()).has("pivot"):
+	if PinceCable.geo(cle_pince()).has("pivot"):
 		return          # (pince du modèle privé : son bras va jusqu'à la tête de suspente, rien du dessin du moteur par-dessus)
 	var t: Node3D = Node3D.new()
 	t.name = "Tige"
@@ -1599,6 +1604,8 @@ func poser_passagers(n: int, graine: int) -> void:
 	_pax_n = n
 	for cle in _pax_mmi:
 		(_pax_mmi[cle] as MultiMeshInstance3D).multimesh.visible_instance_count = int(_pax_pre[cle][n])
+	if not _skis_ranges.is_empty() and cabine and oeuf_complet():
+		_maj_skis_ranges()
 
 
 ## Où poser le skieur assis (repère du véhicule) : origine aux pieds, 0,42 m
@@ -1635,6 +1642,8 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 		if not _glb_caisse().is_empty():
 			zs = float(_cotes_glb().banc_z) + 0.04 - 0.42
 			y_banc += float(_cotes_glb().dy)
+		elif oeuf_complet():
+			y_banc += OEUF_DY_BANC
 		return Vector3(xi, y_banc - 0.45, -zs if avant else zs)
 	var W: float = _largeur_siege()
 	var k: int = i if i >= 0 else maxi(0, places / 2 - 1)
@@ -2572,7 +2581,7 @@ func _cabine() -> void:
 		# levier de commande des portes (galet sur la came de gare) et boîtier du toit (CommandesGare)
 		# (œuf du modèle 3D : seulement si ses demi-coques sont des pièces séparées, Cimes-modeles m23_porte_oeuf.py)
 		var oeuf: bool = _glb_caisse().is_empty() and not modele_cabine.is_empty() and Modeles3D.existe(modele_cabine)
-		if constructeur() != "fixe" and (not oeuf or Modeles3D.maillages(modele_cabine).has("coque_av")):
+		if constructeur() != "fixe" and not oeuf_complet() and (not oeuf or Modeles3D.maillages(modele_cabine).has("coque_av")):
 			# (au milieu de la suspente : retour d'utilisateur du 17/12/2026)
 			_mi_suspente = arc[8]
 			# (œuf : boîtier du toit sur les goupilles des charnières, fixe ; les coques tournent dessous)
@@ -2831,8 +2840,81 @@ func _caisse_glb(nom: String, hs: float) -> void:
 ## convexe qui tourne autour d'un point de son bord ne balaie pas son intérieur : plancher, banquettes et passagers ne
 ## sont jamais traversés. Modèle sans ces pièces : coque immobile.
 const OEUF_HX: float = 34.79 * 0.0225          # trou de goupille du kit (y -34,79 ; z 1,60 mm ; 1 mm = 22,5 mm)
-const OEUF_HZ: float = 1.60 * 0.0225
+const OEUF_HZ: float = 2.60 * 0.0225          # paumelles du gousset (±2,6 mm : 1 mm de jeu de chaque côté du joint)
 const OEUF_OUVERTURE: float = deg_to_rad(30.0)
+## Kit complet (Cimes-modeles, m39_oeuf_complet.py ; pièce « structure » du modèle) : montant côté charnière, gousset,
+## paumelles, chape du toit, plancher, banquettes à dossier et leurs pieds, fixes ; sur chaque coque : joints, vitrage,
+## branche du pare-chocs et porte-skis. (Maquette : pare-chocs et porte-skis tiennent au plancher et ne s'ouvrent pas ;
+## à 30° les coques les traverseraient : ils suivent leur coque.) Levier vertical du toit : la came de gare pousse sa tête
+## vers le dehors, deux biellettes ouvrent les coques. ESTIMÉ : course du levier. Assise 0,11 m plus haut que la banquette
+## dessinée (cote du kit).
+const OEUF_LEVIER: Vector3 = Vector3(-0.7268, -0.3218, 0.0)      # axe du levier (repère de la caisse)
+const OEUF_LEVIER_L: float = 0.578                               # de l'axe à la gorge de la tête
+const OEUF_LEVIER_A: float = 0.30
+const OEUF_BIELLE_L: float = 0.315                               # trou oblong des biellettes, depuis l'axe
+const OEUF_TROU: Vector3 = Vector3(0.02, 0.035, 0.115)           # attache sur la coque arrière (z miroir à l'avant)
+const OEUF_DY_BANC: float = 0.11
+## Numéro : [point de la coque, normale], côté quai (coque arrière) et côté charnière (coque avant), sur le bandeau
+## peint entre les baies et la ceinture (relevé sur la surface du modèle, m39).
+const OEUF_NUMERO: Dictionary = {1.0: [Vector3(0.780, -1.143, 0.315), Vector3(0.969, -0.049, 0.241)],
+	-1.0: [Vector3(-0.749, -1.142, -0.316), Vector3(-0.969, -0.048, -0.243)]}
+
+
+## Télécabine « œuf » avec toutes les pièces du kit.
+func oeuf_complet() -> bool:
+	return modele_cabine == "telecabine_oeuf" and _glb_caisse().is_empty() and Modeles3D.existe(modele_cabine) \
+		and Modeles3D.maillages(modele_cabine).has("structure")
+
+
+static func _piece_mi(parent: Node3D, nom: String, m: Mesh, pos: Vector3 = Vector3.ZERO) -> void:
+	if m == null:
+		return
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = nom
+	mi.mesh = m
+	mi.position = pos
+	parent.add_child(mi)
+
+
+## Structure fixe, levier du toit et ses biellettes ; consigne de la came (CommandesGare, angle de repos : debout).
+func _oeuf_structure(cab: Node3D, mm: Dictionary) -> void:
+	_piece_mi(cab, "Structure", mm.get("structure"))
+	var lev: Node3D = Node3D.new()
+	lev.name = "LevierToit"
+	lev.position = OEUF_LEVIER
+	lev.rotation.z = PI * 0.5
+	lev.set_meta("cmd", "oeuf_levier")
+	_piece_mi(lev, "Levier", mm.get("levier"))
+	cab.add_child(lev)
+	_commandes.append(lev)
+	for sz in [-1.0, 1.0]:
+		var b: Node3D = Node3D.new()
+		b.name = "Biellette"
+		b.set_meta("cmd", "oeuf_bielle")
+		b.set_meta("sz", sz)
+		RemonteeKit.cylindre(b, 0.009, 0.009, 1.0, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(0.5, 0, 0)), "acier", 6)
+		cab.add_child(b)
+		_poser_bielle(b, 0.0)
+		_commandes.append(b)
+	if constructeur() != "fixe":
+		commande.merge({"portes": [cab.position + OEUF_LEVIER, OEUF_LEVIER_L, OEUF_LEVIER_A, PI * 0.5]})
+
+
+static func _angle_coque(t: float) -> float:
+	return OEUF_OUVERTURE * smoothstep(0.0, 1.0, clampf(t, 0.0, 1.0))
+
+
+## Biellette tendue du trou oblong du levier à l'attache de sa coque.
+func _poser_bielle(b: Node3D, t: float) -> void:
+	var sz: float = float(b.get_meta("sz"))
+	var a: float = PI * 0.5 + OEUF_LEVIER_A * clampf(t, 0.0, 1.0)
+	var p: Vector3 = OEUF_LEVIER + Vector3(cos(a), sin(a), 0.0) * OEUF_BIELLE_L + Vector3(0, 0, sz * 0.035)
+	var h: Vector3 = Vector3(-OEUF_HX, 0, sz * OEUF_HZ)
+	var q: Vector3 = h + Basis(Vector3.UP, -sz * _angle_coque(t)) * (OEUF_TROU * Vector3(1, 1, sz) - h)
+	var d: Vector3 = q - p
+	var x: Vector3 = d.normalized()
+	var z: Vector3 = x.cross(Vector3.UP).normalized()
+	b.transform = Transform3D(Basis(d, z.cross(x), z), p)
 
 
 func _caisse_oeuf(hs: float) -> void:
@@ -2846,6 +2928,7 @@ func _caisse_oeuf(hs: float) -> void:
 		mi.name = "Coque"
 		mi.mesh = mm.get("caisse")
 		cab.add_child(mi)
+	var complet: bool = oeuf_complet()
 	for sz in [-1.0, 1.0]:
 		var v: Node3D = Node3D.new()
 		v.name = "Coque%s" % ("Avant" if sz < 0 else "Arriere")
@@ -2859,19 +2942,27 @@ func _caisse_oeuf(hs: float) -> void:
 			mv.mesh = mp
 			mv.position = -v.position
 			v.add_child(mv)
-			# goupille de la charnière, du bas de la charnière au boîtier du toit (fixe)
-			RemonteeKit.tube(cab, PackedVector3Array([Vector3(-OEUF_HX, -1.55, sz * OEUF_HZ),
-				Vector3(-OEUF_HX, 0.10, sz * OEUF_HZ)]), 0.011, "peinture_gris", 8)
-			# numéro sur chaque coque, près du joint (x+ sur l'arrière, x− sur l'avant)
-			_numero(v, "%02d" % numero, Vector3(sz * 0.82, -0.55, sz * 0.12) - v.position, sz * PI * 0.5, 56, 0.0016,
-				Color(0.08, 0.08, 0.10), 0.0, "%02d")
+			var nu: Array = OEUF_NUMERO[sz]
+			var no: Vector3 = nu[1]
+			_numero(v, "%02d" % numero, (nu[0] as Vector3) + no * 0.006 - v.position, atan2(no.x, no.z), 56, 0.0024,
+				Color(0.95, 0.95, 0.95), asin(-no.y), "%02d")
+			if complet:
+				# attache de la biellette, sur le toit de la coque
+				RemonteeKit.cylindre(v, 0.012, 0.012, 0.09, Transform3D(Basis.IDENTITY,
+					OEUF_TROU * Vector3(1, 1, sz) - Vector3(0, 0.035, 0) - v.position), "acier", 6)
 		cab.add_child(v)
 		var sk: Node3D = Node3D.new()
 		sk.name = "SkisRanges"
 		sk.visible = false
+		if complet:
+			# deux paires debout dans le porte-skis de la coque
+			_piece_mi(sk, "Skis", mm.get("skis_av" if sz < 0 else "skis_ar"), -v.position)
 		v.add_child(sk)
 		_skis_ranges.append(sk)
 		_portes.append([v, v.position, Vector3.ZERO])
+	if complet:
+		_oeuf_structure(cab, mm)
+		return
 	var ech: Vector3 = echelle_caisse()
 	var yp: float = -_CAB_H + 0.15
 	# plancher remonté dans le fond arrondi de la coque (0,76 × 0,86 m à 0,26 m du bas) ; plancher et assises tiennent
@@ -2904,28 +2995,19 @@ const SUSP_MODELES: Dictionary = {
 }
 
 
-## Œuf (m28_suspente_oeuf.py) : bras seul, œil en 0 et patin à (0, −L) ; tourné et mis à l'échelle (uniforme) de
-## l'attache de pince_c au haut de la coque (y = 0 de la caisse), cintre vers l'extérieur.
-const SUSP_OEUF_L: float = 1.969
-
-
 func _suspente_modele(hs: float) -> bool:
-	if _glb_caisse().is_empty() and modele_cabine == "telecabine_oeuf" and Modeles3D.existe(modele_cabine) \
-			and Modeles3D.existe("suspente_oeuf"):
+	if oeuf_complet() and Modeles3D.existe("suspente_oeuf"):
 		var mo: Mesh = _maillages_glb("suspente_oeuf", famille, teinte).get("bras")
 		if mo == null:
 			return false
-		var v: Vector3 = Vector3(0, -hs - 0.10 + 0.02, 0) - pivot
-		var a: float = atan2(v.x, -v.y)                                # angle de (0, −1) vers v, autour de z
-		var bo: MeshInstance3D = MeshInstance3D.new()
-		bo.name = "SuspenteModele"
-		bo.mesh = mo
-		bo.transform = Transform3D(Basis(Vector3.BACK, a).scaled(Vector3.ONE * (v.length() / SUSP_OEUF_L)), pivot)
-		add_child(bo)
-		_mi_suspente = pivot + v * 0.45 + Vector3(0.30, 0, 0)
-		if constructeur() != "fixe":
-			# (boîtier du toit sur les goupilles des charnières : fixe, les coques tournent dessous)
-			commande.merge(CommandesGare.levier_portes(self, self, _pivot_levier_mi(), -OEUF_HX, -hs - 0.10, _commandes, _mi_suspente))
+		# (bras redessiné dans le repère du véhicule : douille boulonnée sur la poutre de pince_d, œil dans la chape du
+		# toit, OEUF_HS sous le câble ; hauteur mise à l'échelle au-dessous de l'attache pour une autre suspente)
+		var bk: MeshInstance3D = MeshInstance3D.new()
+		bk.name = "SuspenteModele"
+		bk.mesh = mo
+		var ky: float = (hs + pivot.y) / (H_SUSP_CABINE + pivot.y)
+		bk.transform = Transform3D(Basis.from_scale(Vector3(1, ky, 1)), Vector3(0, pivot.y * (1.0 - ky), 0))
+		add_child(bk)
 		return true
 	var c: Array = SUSP_MODELES.get(_glb_caisse(), [])
 	if c.is_empty() or not Modeles3D.existe(c[0]):
@@ -4212,7 +4294,7 @@ static func _mat_cabine(nom: String, fam: String, teinte_: String = "") -> Mater
 	match nom:
 		"caisse":
 			base = {"cabine_diamond": "cabine_noire", "cabine_symphony": "cabine_blanche", "cabine_3s": "cabine_blanche", "cabine_tph": "cabine_blanche",
-				"cabine_sigma_diamond": "peinture_anthracite", "cabine_sigma_symphony": "cabine_blanche", "cabine_ancienne": "cabine_bleue"}.get(fam, "cabine_rouge")
+				"cabine_sigma_diamond": "peinture_anthracite", "cabine_sigma_symphony": "cabine_blanche"}.get(fam, "cabine_rouge")
 		"jupe":
 			base = "blanc_plaque"                # tôle perforée de la jupe
 		"liseré":
@@ -4390,10 +4472,21 @@ static func _assembler(dico: Dictionary, fam: String, vitres: bool, teinte_: Str
 	return mesh
 
 
-## Skis du passager au porte-skis (cabines) : affichés sur le premier vantail.
+## Skis du passager au porte-skis (cabines) : affichés sur le premier vantail ; œuf du kit : deux paires par bac, selon
+## le nombre de skieurs à bord (passagers dessinés et joueur).
+var _skis_joueur: bool = false
+
+
 func porte_skis(oui: bool) -> void:
+	_skis_joueur = oui
+	_maj_skis_ranges()
+
+
+func _maj_skis_ranges() -> void:
+	var bacs: bool = cabine and oeuf_complet()
+	var n: int = (_pax_n if bacs else 0) + (1 if _skis_joueur else 0)
 	for k in range(_skis_ranges.size()):
-		(_skis_ranges[k] as Node3D).visible = oui and k == 0
+		(_skis_ranges[k] as Node3D).visible = n > 2 * k if bacs else _skis_joueur and k == 0
 
 
 func portes(t: float) -> void:
@@ -4405,12 +4498,16 @@ func portes(t: float) -> void:
 		CommandesGare.poser_vantail(p[0] as Node3D, p[1] as Vector3, p[2] as Vector3, t)
 		if (p[0] as Node3D).has_meta("oeuf_sz"):
 			# (œuf : demi-coque qui pivote sur sa charnière, de son côté)
-			(p[0] as Node3D).rotation.y = -float((p[0] as Node3D).get_meta("oeuf_sz")) * OEUF_OUVERTURE * smoothstep(0.0, 1.0, clampf(t, 0.0, 1.0))
+			(p[0] as Node3D).rotation.y = -float((p[0] as Node3D).get_meta("oeuf_sz")) * _angle_coque(t)
 	for c in _commandes:
 		var n: Node3D = c
 		match String(n.get_meta("cmd", "")):
 			"portes_rz":
 				n.rotation.z = CommandesGare.angle_portes(t)
+			"oeuf_levier":
+				n.rotation.z = PI * 0.5 + OEUF_LEVIER_A * clampf(t, 0.0, 1.0)
+			"oeuf_bielle":
+				_poser_bielle(n, t)
 
 
 # --- téléskis ----------------------------------------------------------------------
