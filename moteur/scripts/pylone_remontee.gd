@@ -75,6 +75,7 @@ var cable_repos: Dictionary = {}
 ## ligne coudée, où le câble s'arrondit en plan sur le train ; les paires y sont décalées et tournées d'autant.
 var cable_lat: Dictionary = {}
 
+const Matelas: GDScript = preload("res://scripts/matelas_pylone.gd")
 const R_GALET: float = 0.21                # Ø 420 mm, la norme des débrayables
 const PAS_GALET: float = 0.52              # entraxe de deux galets d'un même balancier
 const R_CABLE: float = 0.0235              # Ø 47 mm (Tufs)
@@ -227,7 +228,7 @@ func _debut_construction() -> Array:
 			_massif(r0)
 			if matelas:
 				# sur la piste : matelas de protection autour du pied
-				RemonteeKit.cylindre(_n, r0 + 0.20, r0 + 0.20, 2.4, Transform3D(Basis.IDENTITY, Vector3(0, 1.4, 0)), "matelas_piste", 14)
+				Matelas.poser(_n, Vector3(0, 0.2, 0), r0 + 0.20, 2.4, "matelas_piste")
 			_n = mat
 			_fut(r0, r1, y_tete),
 		func() -> void:
@@ -1065,18 +1066,16 @@ func _base_paire(e: Array) -> Array:
 
 ## Plaque bleue du numéro (comme sur les lignes Doppelmayr) et panneaux de
 ## consignes sous la tête, face aval.
-func _plaques(r0: float, r1: float, y_tete: float) -> void:
+func _plaques(_r0: float, r1: float, y_tete: float) -> void:
+	# (en ligne : numéro et consignes posés par PanneauxRemontees, d'après la place du pylône et le côté de la montée)
+	if construit_par_la_ligne and ecart_funitel <= 0.0:
+		return
 	var yp: float = y_tete - 1.0
 	var z: float = r1 + 0.012
 	RemonteeKit.boite_en(_n, Vector3(0.36, 0.30, 0.02), Vector3(0.42, yp, z - 0.06), "plaque_bleue")
 	var lab: MeshInstance3D = RemonteeKit.texte_fige(_n, str(numero), 110, 0.0022, Color(1, 1, 1))
 	lab.position = Vector3(0.42, yp, z - 0.045)
 	lab.name = "Numero"
-	# panneau de consigne (pictogramme bleu sur fond blanc)
-	var y2: float = y_tete - 2.2
-	var r2: float = lerpf(r0, r1, (y2 - _y_pied - 0.31) / (y_tete - _y_pied - 0.31))
-	RemonteeKit.boite_en(_n, Vector3(0.40, 0.45, 0.015), Vector3(-0.05, y2, r2 + 0.01), "blanc_plaque")
-	RemonteeKit.cylindre(_n, 0.15, 0.15, 0.01, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-0.05, y2 + 0.03, r2 + 0.02)), "plaque_bleue", 20)
 
 
 ## Pylône de téléski en potence (photos Commons « Plan du Jeu POMA ») : fût
@@ -1084,6 +1083,7 @@ func _plaques(r0: float, r1: float, y_tete: float) -> void:
 ## deux brins avec sa jambe de force en triangle, trains de galets pendus
 ## sous le bras ; le câble roule sur les galets. Virage : potence d'un seul
 ## côté (cote ≠ 0). `hauteur` : du sol au dessus du bras.
+var haut_fut: float = 0.0       # dessus du fût d'un téléski (repère du pylône)
 var x_fut: float = 0.0          # position du fût (repère du pylône)
 ## Pylône en T (fût entre les deux brins, traverse des deux côtés) : téléskis
 ## autres que Poma (vidéos des Montets et du Col du Palet) ; sinon potence.
@@ -1466,9 +1466,9 @@ func _construire_teleski() -> void:
 			x_loin = x
 	# mousse de protection au pied du fût (vidéos de la ligne)
 	if tkd:
-		RemonteeKit.cylindre(self, 0.27, 0.27, 1.7, Transform3D(Basis.IDENTITY, Vector3(x_fut, 0.85, 0)), "mousse_orange", 14)
+		Matelas.ouvert(self, Vector3(x_fut, 0.0, 0), 0.34, 1.8, "matelas_piste" if tkd_2026 else "mousse_orange")
 	else:
-		RemonteeKit.cylindre(self, 0.26, 0.26, 1.8, Transform3D(Basis.IDENTITY, Vector3(x_fut, 0.9, 0)), "mousse_rouge", 14)
+		Matelas.ouvert(self, Vector3(x_fut, 0.0, 0), 0.32, 1.8, "matelas_piste")
 	if tkd:
 		# un bras par poulie, de part et d'autre du fût (celui du retour plus haut), aucun là où le retour passe
 		# libre ; poulie dans l'axe de la potence : le bras s'arrête au bout de l'axe, côté fût, son milieu au
@@ -1478,10 +1478,12 @@ func _construire_teleski() -> void:
 				continue
 			var xb: float = _x_brin(mt)
 			_bras_treillis_tkd(_y_centre_poulie_tkd(mt) + 0.02 + BRAS_TKD * 0.5, xb + signf(x_fut - xb) * (0.065 + 0.30), [])
-	if tkd:
-		# panneau rond d'interdiction sur le fût, face à la montée
+	if tkd and not construit_par_la_ligne:
+		# panneau rond d'interdiction sur le fût, face à la montée (en ligne : PanneauxRemontees)
 		RemonteeKit.cylindre(self, 0.20, 0.20, 0.015, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x_fut, 2.35, 0.16)), "blanc_plaque", 20)
 		RemonteeKit.tube(self, RemonteeKit.arc(Vector3(x_fut, 2.35, 0.17), Vector3.RIGHT, Vector3.UP, 0.18, 0.0, TAU, 24), 0.018, "mousse_rouge", 5)
+	if tkd:
+		pass
 	elif cote == 0 and en_t:
 		# traverse en T, des deux côtés du fût, au-delà des deux brins
 		var xt: float = voie * 0.5 + 0.25
@@ -1589,8 +1591,7 @@ func _construire_teleski() -> void:
 		fl.rotation.x = -pente_t
 		var y_bras: float = h + dyb - BRAS_TKD if tkd else h - 0.16
 		RemonteeKit.boite_en(self, Vector3(0.08, y_bras - (yg - 0.1), 0.10), Vector3(xi, (y_bras + yg - 0.1) * 0.5, 0), "galva")
-	var lab: MeshInstance3D = RemonteeKit.texte_fige(self, str(numero), 64, 0.003, Color(0.05, 0.05, 0.05))
-	lab.position = Vector3(x_fut, minf(3.0, h * 0.5), 0.18)
+	haut_fut = h_fut                  # (le numéro se pose en tête de fût : PanneauxRemontees)
 
 
 # --- pylône d'après le modèle 3D acheté --------------------------------------------------------------------------
@@ -1746,7 +1747,7 @@ func _fut_tsd(mat: Node3D, y1: float) -> void:
 	var y_sol: float = _y_pied + 0.25
 	_tsd_mi(mat, _tsd_maille("massif", m), Transform3D(kk, Vector3(0, y_sol, 0)))
 	if matelas:
-		RemonteeKit.cylindre(mat, TSD_R_TUBE_BAS * k + 0.30, TSD_R_TUBE_BAS * k + 0.30, 2.4, Transform3D(Basis.IDENTITY, Vector3(0, _y_pied + 1.4, 0)), "matelas_piste", 14)
+		Matelas.poser(mat, Vector3(0, _y_pied + 0.2, 0), TSD_R_TUBE_BAS * k + 0.30, 2.4, "matelas_piste")
 	var y0: float = y_sol + TSD_PIED * k
 	_tsd_mi(mat, _tsd_maille("pied", m), Transform3D(kk, Vector3(0, y0, 0)))
 	var L: float = y1 - y0
@@ -1809,11 +1810,12 @@ func _fut_tsd(mat: Node3D, y1: float) -> void:
 		for sx in [-1.0, 1.0]:
 			RemonteeKit.poutre(_n, Vector3(sx * TSD_ECH_X * k * 0.6, yp, rr - 0.03), Vector3(sx * TSD_ECH_X * k, yp, ze + 0.02), 0.04, 0.012, m)
 		yp += 1.5
-	# plaque du numéro, face aval sous la tête
-	var y_pl: float = y1 - 1.2
-	var r_pl: float = TSD_R_TUBE_HAUT * k + 0.012
-	RemonteeKit.boite_en(mat, Vector3(0.36, 0.30, 0.02), Vector3(0.42, y_pl, r_pl - 0.06), "plaque_bleue")
-	var lab: MeshInstance3D = RemonteeKit.texte_fige(mat, str(numero), 110, 0.0022, Color(1, 1, 1))
-	lab.position = Vector3(0.42, y_pl, r_pl - 0.045)
-	lab.name = "Numero"
+	# plaque du numéro, face aval sous la tête (en ligne : PanneauxRemontees)
+	if not construit_par_la_ligne:
+		var y_pl: float = y1 - 1.2
+		var r_pl: float = TSD_R_TUBE_HAUT * k + 0.012
+		RemonteeKit.boite_en(mat, Vector3(0.36, 0.30, 0.02), Vector3(0.42, y_pl, r_pl - 0.06), "plaque_bleue")
+		var lab: MeshInstance3D = RemonteeKit.texte_fige(mat, str(numero), 110, 0.0022, Color(1, 1, 1))
+		lab.position = Vector3(0.42, y_pl, r_pl - 0.045)
+		lab.name = "Numero"
 	_n = self

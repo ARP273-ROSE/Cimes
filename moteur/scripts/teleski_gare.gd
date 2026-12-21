@@ -834,9 +834,7 @@ func _arrivee(g: Node3D, zc: float) -> void:
 		var yp: float = _gy(g, x, zz)
 		RemonteeKit.barre(g, Vector3(x, yp - 0.2, zz), Vector3(x, yp + 1.6, zz), 0.022, "jaune_securite", 5)
 		RemonteeKit.boite_en(g, Vector3(0.02, 0.30, 0.42), Vector3(x, yp + 1.4, zz - 0.21), "rouge_val")
-	var xl: float = xb + signf(xb) * 1.4
-	plaque(g, "LÂCHEZ\nLA PERCHE", 48, Color(0.65, 0.06, 0.08), Vector3(xl, _gy(g, xl, z + 6.0) + 2.2, z + 6.0 + 0.1),
-			_gy(g, xl, z + 6.0) - 0.2)
+	# (« lâchez ici », flèche de dégagement, arrêt d'urgence : PanneauxRemontees)
 	_cabane(g, Vector3(-signf(xb) * (lg.voie * 0.5 + 3.0), 0, zc + 3.0), -signf(xb))
 	_rail_lacher(g)
 

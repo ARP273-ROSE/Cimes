@@ -1,0 +1,98 @@
+# Signalétique des remontées et des pistes
+
+Plaques dessinées par le moteur (`moteur/scripts/panneaux_atlas.gd`), posées par le calcul : remontées
+(`panneaux_remontees.gd`), mâts de directions (`panneaux_directions.gd`), sécurité des pistes (`panneaux_securite.gd`).
+Pictogrammes redessinés, sans marque ni logo.
+
+## Sources
+
+- **[RM1]** STRMTG, *Guide technique exploitation, modification et maintenance des téléphériques*, version 5 du
+  12/07/2023, A.4.1.1 (télésièges) et A.4.1.2 (télécabines), articles 29 à 31 de l'arrêté du 7 août 2009 :
+  <https://www.gart.org/wp-content/uploads/2023/07/Guide-RM1_v5.pdf>
+- **[REX]** Règlement d'exploitation d'un téléski (modèle SNTF 2007-2), articles 6 à 8, avec les codes de la NF X05-100 :
+  <https://sgs.col-dornon.com/sgs/v3/doc/Ch3_Art3_1_REX_Clos_de_la_Mure_v2_02.pdf>
+- **[NI]** STRMTG, note d'information du 18/02/2019 sur les téléskis à câble bas (guide RM3) :
+  <https://sgs.col-dornon.com/sgs/v3/recomm/20190218_Note_Info_18fev2019_cable_bas_signee.pdf>
+- **[MPH]** *Mémento prévention hiver*, services de l'État (signalisation des pistes ; consignes des remontées) :
+  <https://www.pyrenees-atlantiques.gouv.fr/index.php/contenu/telechargement/46894/348023/file/Mémento%20Prévention%20Hiver.pdf>
+- **[AM]** Arrêté municipal de sécurité des pistes, articles 4 et 5 (triangles jaunes à dessin noir, jalons jaunes et
+  noirs) : <https://skipass.montgenevre.com/media/download/montgenevreb2c/cms/media/refont-2022/pdf/2.%20ARRETE%20GENERAL%20PRATIQUE%20DU%20SKI%20ALPIN%20MTG.pdf>
+- **[PH]** Photos prises sur place en décembre 2026 (référence privée, jamais dans le dépôt).
+- Normes citées, textes payants **non consultés** : NF X05-100 (octobre 2003, symboles pour l'usage des remontées),
+  NF S52-102 (balisage et signalisation des pistes), NF S52-112 (mai 2020, risque d'avalanche).
+
+Code des formes : rond rouge barré = interdit ; rond bleu = obligation ; triangle jaune = danger ; rectangle = information.
+
+## Téléskis (à perches ou à enrouleurs)
+
+| Panneau | Forme | Où, selon la source | Dans le jeu |
+|---|---|---|---|
+| Bâtons dans la même main | rond bleu | départ, C 2.1 [REX], de part et d'autre de l'accès [PH] | deux poteaux à l'entrée de la file |
+| Ne pas lâcher ou prendre un agrès en route | rouge barré | départ, B.1.2 [REX] ; pylônes [PH] | poteau du départ, puis un pylône sur deux |
+| Ne pas quitter la piste de montée | rouge barré | départ, B.1.1 [REX] | premier pylône |
+| Ne pas slalomer | rouge barré | pylônes [PH] ; consigne [MPH] | un pylône sur deux |
+| Skis parallèles | rond bleu | ESTIMÉ (usage courant) | poteau du départ, côté extérieur |
+| Virage de la ligne | triangle jaune, flèche coudée | juste au-dessus du matelas [PH] | seulement si la ligne tourne de plus de 3° |
+| Arrivée à X m | disque bleu sur piquet jaune | près du dernier pylône [PH] | idem, distance ronde jusqu'au point de lâcher |
+| Lâchez ici | rond bleu | arrivée, B.2.x [REX] ; [PH] | au point où le jeu lâche la perche |
+| Dégagement, passage interdit | disques bleus | arrivée [NI], [PH] | 2,6 m après le lâcher, à côté du fût, flèche du côté de la sortie |
+| Forte pente, avec la pente et la longueur du passage | triangle jaune à coin noir, cadre blanc | sur le fût, sous le numéro [PH] | téléskis à perches débrayables : dernier pylône avant un passage d'au moins 45 % sur 30 m ou plus (seuils ESTIMÉS), valeurs calculées sur la trace |
+| Sens interdit (dos de « lâchez ici ») | disque rouge | ESTIMÉ | pour qui descendrait dans la trace |
+| Banderole bleue à chevrons | — | file d'attente [PH] | dans le prolongement de la file |
+
+### Forte pente : nombre de panneaux
+
+Comptes sur les profils des données (seuils ESTIMÉS : 45 % sur 30 m).
+
+| Domaine | Téléskis à perches débrayables | dont avec panneau | Panneaux |
+|---|---|---|---|
+| 3 Vallées | 39 | 9 | 17 |
+| Vallée de Chamonix | 41 | 8 | 13 |
+| Portes du Soleil | 85 | 18 | 23 |
+| Praz de Lys Sommand | 15 | 6 | 8 |
+| Tignes | 7 | 6 | 9 |
+| Zermatt-Cervinia | 2 | 0 | 0 |
+
+Six passages raides commencent avant le premier pylône : aucun panneau ne peut les précéder.
+
+## Télésièges (pinces fixes et débrayables)
+
+| Panneau | Forme | Où, selon la source | Dans le jeu |
+|---|---|---|---|
+| Présentez-vous N par N | rectangle bleu | avant les portillons [RM1] | poteau 3,2 m avant les portillons |
+| Bâtons dans une main ; enfants de moins de 1,25 m accompagnés | ronds bleus | avant les portillons [RM1] | même poteau |
+| Attendez ici | rond bleu | ESTIMÉ | aux portillons |
+| Asseyez-vous ici | rond bleu | au droit de l'embarquement [RM1] | suspendue sous le capot (débrayables) ou à une potence à platine (pinces fixes) |
+| Abaissez le garde-corps | rond bleu | entre embarquement et fin de zone [RM1] | potence au nez de la gare |
+| Ne pas se balancer | rouge barré | 1er ou 2e pylône [RM1] | premier pylône |
+| Ne pas se lever du siège | rouge barré | au cas par cas [RM1] | pylône où le câble est le plus haut (au moins 9 m) |
+| Arrivée à X m, puis relevez le garde-corps, puis levez les spatules | plaque bleue et deux ronds bleus | trois plaques empilées sur le dernier pylône [PH] ; juste avant l'aire de débarquement [RM1] | idem ; à plus de 70 m de la gare, le pylône ne porte que la distance (à plus de 150 m, plus rien : la distance passe aussi sur le poteau) et les deux consignes vont sur un poteau avant l'endroit où le jeu relève le garde-corps |
+| Débarquez ici | rond bleu | au droit du débarquement [RM1], plaque suspendue [PH] | suspendue sous le capot ou à une potence, au point où le jeu fait descendre |
+
+## Télécabines et autres
+
+[RM1] demande dans chaque cabine : ne pas la faire balancer, ne rien jeter, ne pas fumer, ne pas pousser sur les vitres, ne
+pas s'appuyer sur les portes ; en gare : flèches de circulation et sens interdits. **Pas posés** (caisses et gares
+dessinées ailleurs) : seuls les numéros de pylône le sont. Rien d'ajouté aux 3S, téléphériques, funitels et funiculaires.
+
+Numéro de pylône : blanc sur bleu, en tête de fût [PH], sur toutes les lignes ci-dessus.
+
+## Pistes et abords
+
+| Panneau | Source | Dans le jeu |
+|---|---|---|
+| Croisement (triangle jaune, croix) | [MPH], [AM] | 38 m avant l'intersection de deux axes de pistes, hors jonctions |
+| Croisement d'un téléski | [MPH] | 38 m avant une ligne de téléski qui traverse la piste |
+| Ralentir (banderole rouge) | [MPH] | 70 m avant le bas d'une piste qui finit à une gare de départ |
+| Zone débutants | forme ESTIMÉE | haut des vertes de moins de 700 m desservies par un téléski |
+| Hors-piste non sécurisé et risque d'avalanche | principe [AM] ; forme ESTIMÉE | tête des itinéraires de haute montagne |
+| Flèches de direction, languette de la couleur de la piste, chapeau de secteur | [PH], flèche au départ de chaque piste [AM] | départs, croisements, arrivées de remontées |
+
+Connus mais **non posés**, faute de raison dans les données : piste fermée (le jeu n'en ferme pas), engins de damage,
+faible enneigement, piétons, enneigeur, crevasses, falaises [MPH] ; poste de secours et limite de domaine (position inconnue).
+
+## ESTIMÉ
+
+Dimensions des plaques (0,42 × 0,56 m aux téléskis, 0,56 × 0,75 m ailleurs, disques de 0,48 m, triangles de 0,46 et
+0,80 m), hauteurs de pose, longueur des flèches, distances d'annonce des panneaux de piste, teintes. Les textes courts sous
+les pictogrammes sont une rédaction maison.

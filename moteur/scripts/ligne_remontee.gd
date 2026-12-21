@@ -55,6 +55,8 @@ func fixe() -> bool:
 	return famille.begins_with("siege_fixe") or teleski()
 
 
+const PanneauxRemontees: GDScript = preload("res://scripts/panneaux_remontees.gd")
+var panneaux: Array = []              # [plaques posées, appels, triangles, arrêts d'urgence] (PanneauxRemontees)
 const L_FREIN: float = 18.0           # longueur du lanceur (freinage / accélération)
 var _boucle: PackedVector3Array = PackedVector3Array()   # chemin des véhicules
 var _cumul: PackedFloat32Array = PackedFloat32Array()
@@ -528,6 +530,7 @@ func _construire_corps() -> void:
 		# les TC il n'y a pas l'arche d'accueil, comme aux TS »)
 		for aval in [true, false]:
 			await _arche_accueil(aval)
+	await PanneauxRemontees.poser(self)
 	if avec_collisions:
 		_collisions_fixes()
 		await _pause("collisions fixes")

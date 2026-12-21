@@ -1135,6 +1135,8 @@ func _portee_noeud(e: Array, file: Array) -> void:
 	# pneus qui tournent : de près (au-delà, PneusFixes ; la marge couvre la longueur du lanceur)
 	if c.has_meta("pneu_tourne"):
 		pn = minf(pn, LigneRemontee.PNEUS_JUSQUA + 30.0)
+	if c.has_meta("portee_max"):
+		pn = minf(pn, float(c.get_meta("portee_max")))
 	if n.has_meta("portillon_mobile"):
 		pn = minf(pn, LigneRemontee.PORTILLONS_MOBILES + 8.0)
 	# paires de galets des pylônes (un objet chacune, pour s'animer au

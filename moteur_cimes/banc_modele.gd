@@ -330,8 +330,13 @@ func _initialize() -> void:
 		# liaison sans couleur
 		sol.position.y = 0.0
 		var Pan: GDScript = load("res://scripts/panneaux_directions.gd")
-		Pan.new(null)._poteau(racine, Vector3.ZERO, [["Bleue d'essai", 1, Vector2(1, 0)], ["Rouge d'essai", 2, Vector2(-0.7, 0.7).normalized()],
-			["Noire", 3, Vector2(0.6, -0.8)], ["Liaison", -1, Vector2(-1, 0)]])
+		var pan: RefCounted = Pan.new(null)
+		pan._mat_faces = Pan.Atlas.matiere_vide("essai")
+		var fl: Array = []
+		for e in [["Bleue d'essai", 1, Vector2(1, 0)], ["Rouge d'essai", 2, Vector2(-0.7, 0.7).normalized()], ["Noire", 3, Vector2(0.6, -0.8)], ["Liaison", -1, Vector2(-1, 0)]]:
+			fl.append([pan._bande(["piste", "Remontée", "siege", e[0], e[1]]), e[2], -1])
+		pan._preparer_atlas()
+		pan._poteau(racine, Vector3.ZERO, fl, -1)
 		_attente = 30
 	elif modele == "pince":
 		_pince_seule = true
