@@ -203,7 +203,7 @@ func _portique_tkd(g: Node3D, zc: float) -> void:
 	RemonteeKit.poutre(g, Vector3(cx - 0.30, yr - 0.32, zc + 0.35), Vector3(cx + 0.30, yr - 0.32, zc + 0.35), 0.12, 0.12, m)
 	RemonteeKit.cylindre(g, 0.09, 0.09, 0.40, Transform3D(b, c - u * 0.18), "acier", 10)                # fusée de la roue
 	RemonteeKit.boite(g, Vector3(0.60, 0.45, 0.60), Transform3D(b, c + u * 0.55), "blanc_plaque")      # réducteur
-	RemonteeKit.cylindre(g, 0.19, 0.19, 0.70, Transform3D(b * Basis(Vector3.RIGHT, PI * 0.5), c + u * 0.55 + b * Vector3(0, 0, 0.62)), "bleu_doppelmayr", 16)
+	RemonteeKit.coussin(g, Vector3(0.50, 0.55, 0.82), Transform3D(b, c + u * 0.56 + b * Vector3(0, 0, 0.72)), "assise_grise", 0.10)     # bâche du moteur
 	RemonteeKit.barre(g, pb + Vector3(0, 1.05, 0), tete, 0.03, m, 6)
 	var arceau: PackedVector3Array = PackedVector3Array()
 	for k7 in range(13):
@@ -243,13 +243,7 @@ func _portique_tkd(g: Node3D, zc: float) -> void:
 	var Rv: float = PyloneRemontee.R_POULIE_PYL_TKD
 	var pv: Vector3 = Vector3(xm, lg.y_cable(0.0) - g.position.y + Rv + 0.02, 0.0)
 	_poulie_verticale(g, pv, Rv)
-	var xa: float = xm + sm * 0.55
-	var ya: float = pv.y + Rv + 0.35
-	RemonteeKit.cylindre(g, 0.04, 0.04, absf(xa - xm), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3((xa + xm) * 0.5, pv.y, 0.0)), "acier", 8)
-	RemonteeKit.poutre(g, Vector3(xa, _gy(g, xa, 0.0) - 0.2, 0.0), Vector3(xa, ya, 0.0), 0.14, 0.14, m)
-	RemonteeKit.poutre(g, Vector3(xa, ya, 0.0), Vector3(xm + sm * 0.12, ya, 0.0), 0.10, 0.10, m)
-	RemonteeKit.barre(g, Vector3(xa, pv.y - 0.9, 0.0), Vector3(xa, pv.y, 0.0), 0.02, m, 5)
-	RemonteeKit.boite_en(g, Vector3(0.03, 0.30, 0.30), Vector3(xm + sm * 0.12, pv.y, 0.0), m)
+	DepartTeleski.charpente(self, g, zc, pv)
 	# panneau de la ligne sur le portique avant, face au départ
 	var lab: MeshInstance3D = RemonteeKit.texte_fige(g, lg.nom_court().to_upper(), 64, 0.004, Color(0.08, 0.20, 0.55))
 	var xs: float = cx - sm * xp
@@ -345,7 +339,8 @@ func _guides_tkd(g: Node3D, zc: float) -> void:
 		var c: Vector3 = c0 - b * Vector3.UP * niv
 		var pts: PackedVector3Array = PackedVector3Array()
 		# brin montée (côté sm) : 1,5 m le long du brin ; demi-cercle derrière la roue ; brin retour : 3 m
-		var l_m: float = 1.5
+		# (tube du bas : goulotte noire tout le long du magasin, tenue par le poteau côté piste)
+		var l_m: float = 1.5 if niv < 1.0 else zc - DepartTeleski.Z_AVANT + 0.6
 		var l_d: float = 3.0
 		pts.append(c + ex * (sm * r) - ez * l_m)
 		var n: int = 16
@@ -353,10 +348,16 @@ func _guides_tkd(g: Node3D, zc: float) -> void:
 			var a: float = PI * float(k) / float(n)
 			pts.append(c + ex * (sm * r * cos(a)) + ez * (r * sin(a)))
 		pts.append(c - ex * (sm * r) - ez * l_d)
-		RemonteeKit.tube(g, pts, 0.03, "galva", 8)
+		RemonteeKit.tube(g, pts, 0.035, "noir_mat", 8)
 		# suspentes : aux bouts et au sommet du U, jusqu'au niveau du câble + 0,3 (charpente)
 		for q in [pts[0], pts[n / 2 + 1], pts[pts.size() - 1]]:
 			var qq: Vector3 = q
+			if niv > 1.0 and qq == pts[0]:
+				for po in DepartTeleski.poteaux(lg, zc):
+					var zp: float = (po as Vector2).y
+					var qp: Vector3 = pts[0].lerp(pts[1], clampf((zp - pts[0].z) / maxf(pts[1].z - pts[0].z, 0.01), 0.0, 1.0))
+					RemonteeKit.barre(g, qp, Vector3((po as Vector2).x, qp.y, zp), 0.018, "galva", 6)
+				continue
 			RemonteeKit.barre(g, qq, Vector3(qq.x, H + lg.dz_roue_tkd() * 0.5 + 0.3, qq.z), 0.018, "galva", 6)
 
 
@@ -459,11 +460,9 @@ func _glissiere(g: Node3D, zc: float) -> void:
 		z_cons = p2.z
 		RemonteeKit.poutre(g, Vector3(xl, p2.y + 0.035, p2.z), Vector3(p2.x - sm * 0.05, p2.y + 0.035, p2.z), 0.05, 0.03, "galva")
 		RemonteeKit.barre(g, Vector3(xl, _y_passerelle(p2.z) - 0.08, p2.z), Vector3(xl, p2.y + 0.035, p2.z), 0.016, "galva", 5)
-	# déclencheur : boîtier jaune et ses deux couteaux au bout du rail, pendu au bout de la poutre
+	# lâcheur, au bout du rail
 	var pl: Vector3 = pts[nb]
-	RemonteeKit.boite_en(g, Vector3(0.22, 0.30, 0.40), pl + Vector3(sm * 0.20, 0.10, 0.0), "jaune_securite")
-	RemonteeKit.barre(g, pl + Vector3(sm * 0.10, -0.02, 0.15), pl + Vector3(-sm * 0.05, -0.02, 0.15), 0.012, "acier_noir", 4)
-	RemonteeKit.barre(g, pl + Vector3(sm * 0.10, -0.02, -0.12), pl + Vector3(-sm * 0.05, -0.02, -0.12), 0.012, "acier_noir", 4)
+	DepartTeleski.lacheur(g, pl, sm)
 	# le bout du rail, au-delà de la passerelle, tenu par une console depuis le haut de l'escalier
 	RemonteeKit.barre(g, Vector3(xl, _y_passerelle(Z_ESCALIER) + 0.5, Z_ESCALIER), pl + Vector3(0, 0.05, 0), 0.02, "galva", 5)
 	RemonteeKit.barre(g, Vector3(xl, _y_passerelle(Z_ESCALIER) - 0.08, Z_ESCALIER), pl + Vector3(0, 0.05, 0), 0.02, "galva", 5)
@@ -908,6 +907,10 @@ func x_cabane() -> float:
 	return DECALE_FILE_TKD + 3.3 if tkd() else 3.2
 
 
+func xb0_bois() -> float:
+	return lg._x_brin(true) + signf(lg._x_brin(true)) * 0.49
+
+
 ## Emprises à protéger d'une collision (centres, tailles) dans le repère de
 ## la ligne : mât ou jambes, cabane.
 func collisions(aval: bool) -> Array:
@@ -923,6 +926,13 @@ func collisions(aval: bool) -> Array:
 			var ys3: float = _sol_g(cx, zp)
 			r.append([Vector3(L_PASSERELLE + 0.2, H - ys3 + y0, 0.3), Vector3(cx, (ys3 + y0 + H) * 0.5, zp)])
 		r.append_array(_collisions_escalier(y0, zc))
+		var pos: Array = DepartTeleski.poteaux(lg, zc)
+		for po in pos:
+			var yp5: float = _sol_g(po.x, po.y)
+			r.append([Vector3(0.26, 3.0, 0.28), Vector3(po.x, yp5 + 1.5, po.y)])
+		var xb5: float = xb0_bois()
+		var zm5: float = (pos[0].y + pos[1].y) * 0.5
+		r.append([Vector3(0.08, 0.9, pos[1].y - pos[0].y), Vector3(xb5, _sol_g(xb5, zm5) + 0.42, zm5)])
 	elif lg.famille != "perche_debrayable" and montaval():
 		var pts3: Array = [Vector2(-(R + 0.9), zc + 1.2), Vector2(R + 0.9, zc + 1.2), Vector2(0.0, zc - 1.4)] if aval \
 			else [Vector2(0.0, zc - Z_COLONNES_ARRIVEE), Vector2(0.0, zc + Z_COLONNES_ARRIVEE)]
