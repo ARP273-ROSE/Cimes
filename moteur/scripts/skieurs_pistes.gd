@@ -629,6 +629,9 @@ func _marcher(d: Dictionary, delta: float, n_c: Array) -> bool:
 			return true
 		var loc_f: Vector3 = lf.global_transform.affine_inverse() * Vector3(q.x, 0.0, q.y)
 		d["y"] = (lf.global_transform * Vector3(0, VehiculeFunival.y_plancher_monde(lf, clampf(-loc_f.z, 0.0, lf.longueur_h())), 0)).y
+	# (télécabine moderne : du quai au-dessus de sa fosse au sol, par le plan incliné)
+	if d.has("quai") and is_instance_valid(d["quai"][0]):
+		d["y"] = float(d["quai"][2]) + LigneRemontee.GareTcdModerne.haut_monde(d["quai"][0], d["quai"][1], Vector3(q.x, 0.0, q.y))
 	# (téléphérique : au fond du quai, on passe la porte du bâtiment ou l'escalier — hors de vue)
 	if d.has("tph") and float(d["e"]) > float(d["e1"]) + float(d["e_quai"]):
 		return true
@@ -674,6 +677,7 @@ func _quai_cabines(lg: LigneRemontee, aval: bool, n_c: Array) -> void:
 	var s_m: float = lg.s_gare(aval, m.y)
 	var L: float = lg.longueur_h()
 	var y: float = (lg.global_transform * Vector3(0, lg.terrain(0.0 if aval else L) + 0.05, 0)).y
+	var moderne: bool = LigneRemontee.GareTcdModerne.ligne(lg)
 	var bg: Basis = lg.global_transform.basis
 	var fond: Vector3 = bg * Vector3(0, 0, 1.0 if aval else -1.0)      # vers le bout de la gare, loin de la ligne
 	var ordre: Array = []
@@ -695,7 +699,10 @@ func _quai_cabines(lg: LigneRemontee, aval: bool, n_c: Array) -> void:
 			for k in range(int(_a_bord_prec[cle]) - n):
 				var p: Vector3 = v.global_position + o * 1.3
 				p.y = y
+				var n_d: int = _descendus.size()
 				_sortir_a_pied(p, o, fond, 1.6, 10.0, not aval or inter)
+				if moderne and _descendus.size() > n_d:
+					_descendus[-1]["quai"] = [lg, aval, y]
 		_a_bord_prec[cle] = n
 	ordre.sort()
 	# (à l'intermédiaire, on monte dans le sens de la cabine qui traverse : vers le haut au tronçon du dessous)
@@ -726,7 +733,7 @@ func _quai_cabines(lg: LigneRemontee, aval: bool, n_c: Array) -> void:
 				var vc: VehiculeRemontee = lg.vehicule(i2)
 				but = vc.global_position + bg * lg._dehors(float(lg._vehicules[i2][1])) * 0.9
 			var p2: Vector3 = base.lerp(but, u)
-			p2.y = y
+			p2.y = y + (LigneRemontee.GareTcdModerne.haut_monde(lg, aval, p2) if moderne else 0.0)
 			var f: Vector3 = (but - base) if u > 0.0 else -om
 			_dessiner_pied(_profil_skieur(hash([lg.get_instance_id(), i2, k, int(lg._pax_veh.get(i2, [0, 0])[1])])), p2,
 				atan2(-f.x, -f.z), u * base.distance_to(but), 1.0 if (u > 0.0 or (r == 1 and u0 > 0.0)) else 0.0, n_c)

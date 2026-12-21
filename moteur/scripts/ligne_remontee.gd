@@ -391,6 +391,8 @@ func _reglages_trace() -> void:
 	if famille.begins_with("cabine") and famille not in ["cabine_3s", "cabine_tph", "cabine_funitel"]:
 		# (suspente plus longue sur cette ligne : câble en gare relevé d'autant, plancher au niveau du quai)
 		H_CABLE_GARE += VehiculeRemontee.h_susp_cabine_ligne(String(name), famille, places_tc()) - VehiculeRemontee.H_SUSP_CABINE
+		if GareTcdModerne.ligne(self):
+			H_CABLE_GARE += GareTcdModerne.RELEVE      # (quai au-dessus de sa fosse)
 	l_gare = l_gare_pour(famille)
 	if jumelee != null and role == "bas" and not continu:
 		l_gare += ALLONGE_BAS            # double embarquement, puis le lanceur plus loin
@@ -2526,7 +2528,7 @@ func _gare(aval: bool) -> void:
 	var l_th: float = 2.0 * l_gare + PI * voie * 0.5
 	# (télésièges : plus de bande jaune, c'est le tapis et son « STOP » qui marquent l'arrêt — demande
 	# d'utilisateur du 06/11/2026)
-	if famille.begins_with("cabine"):
+	if famille.begins_with("cabine") and not GareTcdModerne.ligne(self):
 		RemonteeKit.boite_en(g, Vector3(voie * 0.5 + 0.8, 0.02, 0.12), Vector3(xb * 0.6, 0.01, znez + signf(dz) * (l_th - x_arret(l_th) + 0.5)), "jaune_securite")
 	# (funitel : la seconde poulie aussi hors de la fusion — fondue dans le maillage fixe de la gare, son nœud tournait
 	# à vide et elle restait immobile ; retour d'essai du 14/12/2026 : « il n'y en a qu'une qui tourne »)
@@ -2542,6 +2544,7 @@ func _gare(aval: bool) -> void:
 ## plancher des cabines, à l'EXTÉRIEUR de leur chemin (côté portes), de la fin du freinage au lanceur, autour du
 ## demi-tour compris ; nez jaune côté cabines, à QUAI_JEU de leur flanc.
 const QUAI_DEMI_CABINE: float = 1.10
+const GareTcdModerne: GDScript = preload("res://scripts/gare_tcd_moderne.gd")      # télécabines modernes : quai et fosse
 const QUAI_JEU: float = 0.15
 const QUAI_LARGEUR: float = 3.2
 const QUAI_NEZ: float = 0.30
@@ -2549,6 +2552,9 @@ const QUAI_NEZ: float = 0.30
 
 func _quais_cabine(g: Node3D, aval: bool) -> void:
 	if tricable() or famille == "cabine_tph" or famille == "cabine_funi":
+		return
+	if GareTcdModerne.ligne(self):
+		GareTcdModerne.quais(self, g, aval)
 		return
 	var s0: float = s_gare(aval, 0.0)
 	var l: float = longueur_zone(aval)
@@ -4205,6 +4211,11 @@ func point_embarquement(aval: bool) -> Vector3:
 	if teleski() and aval:
 		return point_depart_teleski()
 	var p: Vector3 = _point_cable(s_gare(aval, x_arret(longueur_zone(aval))))[0]
+	if GareTcdModerne.ligne(self):
+		# (sur le quai : le chemin des cabines passe au-dessus de la fosse)
+		p += _dehors(s_gare(aval, x_arret(longueur_zone(aval)))) * 2.1
+		p.y = terrain(0.0 if aval else longueur_h()) + 0.05
+		return p + Vector3(0, GareTcdModerne.hauteur(self, aval, p), 0)
 	return Vector3(p.x, terrain(0.0 if aval else longueur_h()) + 0.05, p.z)
 
 
@@ -5969,6 +5980,8 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	if famille == "cabine_omega4" and (cons.contains("doppelmayr") or cons.contains("garaventa")) and annee >= 2018 \
 			and places_tc() in [0, 10]:
 		v.modele_cabine = "telecabine_omega5"
+	if GareTcdModerne.ligne(self):
+		v.modele_cabine = GareTcdModerne.Cab.cle(places_tc())
 	# télécabines « œuf » 4 places des années 1960-1970 (Poma), d'après un modèle 3D s'il est là
 	if famille == "cabine_ancienne" and constructeur.to_lower().contains("poma") and annee > 0 and annee < 1980 \
 			and places_tc() <= 4:

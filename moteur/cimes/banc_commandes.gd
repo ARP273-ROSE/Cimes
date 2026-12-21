@@ -7,6 +7,9 @@
 ##    chaque image, pour chaque véhicule en gare, galet (pose réelle, balancement compris) − came dessinée
 ##    (CommandesGare.fers) : le galet ne traverse jamais la came (écart > −1 cm) et, s'il suit la consigne, il reste au
 ##    contact (|écart| < 1,5 cm). Code de sortie 1 sinon.
+## --moderne[=8|10] : télécabine moderne (CabineModerne, GareTcdModerne) à la place : galet entre ses deux rampes, et jeux
+##    de la cabine réelle (sommets de la caisse et des vantaux, balancement compris) avec la fosse, la poutre de guidage
+##    et le quai, relevés sur leurs maillages ; skis dans les fentes, dans la caisse.
 extends SceneTree
 
 var _ok: bool = true
@@ -20,6 +23,12 @@ var _pire_contact: float = 0.0
 var _pire_traverse: float = 0.0
 var _n_mesures: int = 0
 var _ou: String = ""
+const Gare: GDScript = preload("res://scripts/gare_tcd_moderne.gd")
+const Cab: GDScript = preload("res://scripts/cabine_moderne.gd")
+var _moderne: int = 0
+var _e_min: float = INF
+var _jeux: Dictionary = {"fosse": [INF, ""], "guide": [INF, ""], "quai (vantaux, au-dessus)": [INF, ""], "quai (caisse, à côté)": [INF, ""]}
+var _pts_cab: Array = []          # points extrêmes [nœud d'attache, point local]
 const TOL_CONTACT: float = 0.015
 const TOL_TRAVERSE: float = 0.010
 
@@ -47,6 +56,11 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--famille-ligne="):
 			ll.famille = a.trim_prefix("--famille-ligne=")
+		elif a.begins_with("--moderne"):
+			_moderne = 8 if a.ends_with("=8") else 10
+			ll.famille = "cabine_sigma_diamond"
+			ll.annee = 2018
+			ll.reglages["places_cabine"] = _moderne
 	ll.voie = 5.0
 	ll.vitesse = 5.0
 	ll.espacement = 12.0 if not ll.famille.begins_with("cabine") else 30.0
@@ -119,6 +133,10 @@ static func galet_reel(v: VehiculeRemontee) -> Array:
 		for c in v._commandes:
 			if String((c as Node3D).get_meta("cmd", "")) == "gc_rz":
 				out.append(["gc", (c as Node3D).global_transform * Vector3(CommandesGare.GC_L, 0, 0)])
+	if v.commande.has("portes_rampe"):
+		for c in v._commandes:
+			if String((c as Node3D).get_meta("cmd", "")) == "portes_rx":
+				out.append(["portes_rampe", (c as Node3D).global_transform * Vector3(0.012, 0, Cab.LEVIER_L)])
 	return out
 
 
@@ -162,7 +180,117 @@ static func _dist(p: Vector3, pts: PackedVector3Array) -> float:
 	return d
 
 
+## Télécabine moderne : galet entre les deux rampes (jeu à chacune), jeux de la cabine dans sa gare.
+func _mesurer_moderne() -> void:
+	var xf: Transform3D = _ll.global_transform
+	if _fers.is_empty():
+		if not Gare.ligne(_ll):
+			_echec("la ligne n'est pas une télécabine moderne")
+		for aval in [true, false]:
+			for ps in Gare.passages(_ll, aval):
+				_fers.append([aval, ps, Gare.courbes(_ll, aval, ps[0], ps[1])])
+		_skis_dedans(_ll._vehicules[0][0])
+	for i in range(_ll._vehicules.size()):
+		var v: VehiculeRemontee = _ll._vehicules[i][0]
+		var z: Array = _ll.zone(float(_ll._vehicules[i][1]))
+		if String(z[0]) == "ligne" or not v.visible:
+			continue
+		var aval: bool = String(z[0]) == "gare_aval"
+		var x: float = float(z[1])
+		for g in galet_reel(v):
+			for f in _fers:
+				if bool(f[0]) != aval or x < float(f[1][0]) - Gare.L_EVASE or x > float(f[1][1]) + Gare.L_EVASE:
+					continue
+				var coeur: bool = x > float(f[1][0]) and x < float(f[1][1])
+				for c in ["bas", "haut"]:
+					var pts: PackedVector3Array = PackedVector3Array()
+					for q in f[2][c]:
+						pts.append(xf * (q as Vector3))
+					var e: float = _dist(g[1], pts) - Cab.R_GALET
+					var t: String = "rampe %s %s x=%.2f écart %.1f mm φ=%.3f ψ=%.3f" % [c, z[0], x, e * 1000.0, v.phi, v.psi]
+					if -e > _pire_traverse:
+						_pire_traverse = -e
+						_ou = t
+					if coeur:
+						_e_min = minf(_e_min, e)
+						_pire_contact = maxf(_pire_contact, e - Gare.JEU_GALET)
+				_n_mesures += 1
+		_jeux_cabine(v, aval, x)
+
+
+## Sommets extrêmes de la caisse et des vantaux de `v` face au quai, à la poutre et à la fosse (cotes de leurs
+## maillages : GareTcdModerne), balancement compris.
+func _jeux_cabine(v: VehiculeRemontee, aval: bool, x: float) -> void:
+	var lz: float = _ll.longueur_zone(aval)
+	if x < LigneRemontee.L_FREIN - 1.0 or x > lz - LigneRemontee.L_FREIN + 1.0:
+		return
+	var caisse: Node3D = v.find_child("Caisse", true, false)
+	if _pts_cab.is_empty():
+		var mm: Dictionary = Cab.maillages(Cab.cle(_moderne), v.famille, v.teinte)
+		for cle in ["caisse", "porte_m", "porte_p"]:
+			var vus: Dictionary = {}
+			for q in (mm[cle] as Mesh).get_faces():
+				if q.y < -1.0 and (absf(q.x) > 0.8 or q.y < -2.2):
+					vus[q.snappedf(0.001)] = true
+			_pts_cab.append([cle, vus.keys()])
+	var inv: Transform3D = _ll.global_transform.affine_inverse()
+	var y0: float = _ll.terrain(0.0 if aval else _ll.longueur_h())
+	var yq: float = Gare.y_quai()
+	for e in _pts_cab:
+		var tf: Transform3D = inv * caisse.global_transform
+		if e[0] != "caisse":
+			var p: Array = v._portes[0 if e[0] == "porte_m" else 1]
+			tf = tf * Transform3D(Basis.IDENTITY, (p[0] as Node3D).position)
+		for q in e[1]:
+			var w: Vector3 = tf * (q as Vector3)
+			var y: float = w.y - y0
+			var ec: float = Gare.ecart(_ll, aval, w).x
+			var ici: String = "%s x=%.1f %s" % ["aval" if aval else "amont", x, e[0]]
+			_noter("fosse", y - Gare.Y_DALLE, ici)
+			var yg: float = yq - Gare.GUIDE_DY
+			_noter("guide", Vector2(maxf(maxf(ec + Gare.GUIDE_E, -Gare.GUIDE_E - Gare.GUIDE_L - ec), 0.0), maxf(maxf(y - yg, yg - Gare.GUIDE_H - y), 0.0)).length(), ici)
+			if e[0] == "caisse":
+				if y < yq + 0.01:
+					_noter("quai (caisse, à côté)", Gare.E_BORD - ec, ici)
+			elif ec > Gare.E_BORD - 0.02:
+				_noter("quai (vantaux, au-dessus)", y - yq, ici)
+
+
+func _noter(cle: String, d: float, ici: String) -> void:
+	if d < float(_jeux[cle][0]):
+		_jeux[cle] = [d, ici]
+
+
+## Skis debout dans les fentes : au ras du plancher ils passent dans l'ouverture, et ils restent dans la caisse.
+func _skis_dedans(v: VehiculeRemontee) -> void:
+	var nom: String = Cab.cle(_moderne)
+	var k: float = Cab.kx(nom)
+	var f: PackedVector3Array = (Cab.maillages(nom, v.famille, v.teinte)["skis"] as Mesh).get_faces()
+	var dehors: float = -INF
+	var fente: float = -INF
+	for i in range(Cab.N_FENTES):
+		var tf: Transform3D = Cab.pose_skis(i, k)
+		var c: Vector3 = Cab.fente(i, k)
+		for q0 in f:
+			var q: Vector3 = tf * q0
+			var d: Vector2 = Cab.demi(clampf(q.y, -2.05, Cab.Y_TOIT), k)
+			if q.y > Cab.Y_PL:
+				dehors = maxf(dehors, maxf(absf(q.x) - d.x, absf(q.z) - d.y))
+				dehors = maxf(dehors, q.y - Cab.Y_PLAFOND)
+			else:
+				dehors = maxf(dehors, Cab.Y_CAISSON - q.y)
+			if q0.y < 0.3:
+				var u: Vector3 = Basis(Vector3.UP, Cab.A_FENTE) * (q - c)
+				fente = maxf(fente, maxf(absf(u.x) - Cab.FENTE.x * 0.5, absf(u.z) - Cab.FENTE.y * 0.5))
+	print("SKIS dans la caisse : au plus près à %.0f mm des parois ; talons à %.0f mm du bord de leur fente" % [-dehors * 1000.0, -fente * 1000.0])
+	if dehors > 0.0 or fente > 0.0:
+		_echec("skis hors de la caisse ou de leur fente")
+
+
 func _mesurer() -> void:
+	if _moderne > 0:
+		_mesurer_moderne()
+		return
 	if _fers.is_empty():
 		_fers = CommandesGare.fers(_ll)
 		if _fers.is_empty():
@@ -270,6 +398,12 @@ func _fin() -> bool:
 	print("  pire : ", _ou)
 	if _n_mesures < 100 or _pire_contact > TOL_CONTACT or _pire_traverse > TOL_TRAVERSE:
 		_echec("galets et cames de gare")
+	if _moderne > 0:
+		print("  galet entre ses rampes : %.1f mm au moins à chacune" % (_e_min * 1000.0))
+		for c in _jeux:
+			print("  jeu cabine – %s : %.0f mm (%s)" % [c, float(_jeux[c][0]) * 1000.0, _jeux[c][1]])
+			if not float(_jeux[c][0]) > 0.0:
+				_echec("la cabine touche : " + c)
 	print("BANC_COMMANDES ", "OK" if _ok else "ECHEC")
 	quit(0 if _ok else 1)
 	return true

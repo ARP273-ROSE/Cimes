@@ -2566,7 +2566,10 @@ func _asseoir_cabine(lg: LigneRemontee, i: int, k: int, zn: String, avant: bool)
 	var v: VehiculeRemontee = lg.vehicule(i)
 	# on monte en cabine à pied : chaussé, on déchausse et les skis vont
 	# au porte-skis, sur les vantaux des portes (retour d'utilisateur, 23/10/2026)
-	var skis: bool = skieur.chausse
+	# (télécabine moderne : déjà déchaussé au pied du quai, skis à la main — GareTcdModerne.Garde)
+	var skis: bool = skieur.chausse or skieur.has_meta("skis_main") and LigneRemontee.GareTcdModerne.ligne(lg)
+	if skieur.has_meta("skis_main"):
+		skieur.remove_meta("skis_main")
 	_guet = []
 	_etat_bord = lg.etat
 	# (à l'intermédiaire, le véhicule qui traverse garde son sens : LigneRemontee.monte_en_gare)
@@ -2575,7 +2578,7 @@ func _asseoir_cabine(lg: LigneRemontee, i: int, k: int, zn: String, avant: bool)
 	if not _reste_cabine.is_empty() and _reste_cabine[0] == lg and _reste_cabine[1] == i:
 		evt = "RESTE"
 	_reste_cabine = []
-	if skis:
+	if skieur.chausse:
 		skieur.basculer_ski()
 	v.porte_skis(skis)
 	a_bord = [lg, i, k, monte, avant]

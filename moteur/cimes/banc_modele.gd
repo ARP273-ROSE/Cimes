@@ -214,10 +214,18 @@ func _initialize() -> void:
 				ll.famille = a4.trim_prefix("--famille=")
 			elif a4.begins_with("--constructeur="):
 				ll.constructeur = a4.trim_prefix("--constructeur=")
+			elif a4.begins_with("--annee="):
+				ll.annee = int(a4.trim_prefix("--annee="))
+			elif a4.begins_with("--places="):
+				ll.reglages["places_cabine"] = int(a4.trim_prefix("--places="))
 		var perche: bool = ll.famille.begins_with("perche")
 		ll.voie = 3.0 if perche else 5.0
 		ll.vitesse = 3.0 if perche else 2.3
 		ll.espacement = 12.0
+		if ll.places_tc() > 0:
+			ll.voie = 6.6                       # (télécabine : --famille=cabine_sigma_diamond --places=10 --annee=2018)
+			ll.vitesse = 6.0
+			ll.espacement = 60.0
 		ll.sens_droite = true
 		ll.nom_ligne = "Banc"
 		ll.diametre_cable = 16.0 if perche else 34.0
@@ -636,6 +644,8 @@ func _decor_gare(v: VehiculeRemontee, t: float) -> void:
 
 
 func _appliquer_etat(v: VehiculeRemontee) -> void:
+	if _etat.has("neige"):
+		VehiculeRemontee.CabineModerne.maj_temps(1.0, _etat["neige"])     # (température, °C)
 	if _etat.has("pince"):
 		v.ouvrir_pince(_etat["pince"])
 	if _etat.has("portes"):

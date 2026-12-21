@@ -245,6 +245,9 @@ static func fers(l: LigneRemontee) -> Array:
 
 ## Cames et rampes dessinées dans les deux gares (après le peuplement de la ligne).
 static func rails(l: LigneRemontee) -> void:
+	if LigneRemontee.GareTcdModerne.ligne(l):
+		LigneRemontee.GareTcdModerne.rampes(l)      # (deux paires de rampes, levier à deux positions)
+		return
 	var fs: Array = fers(l)
 	if fs.is_empty():
 		return

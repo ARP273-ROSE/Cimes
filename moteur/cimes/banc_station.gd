@@ -33,11 +33,16 @@ var _seuls: PackedStringArray = PackedStringArray()
 ## doit rester à bord à la gare intermédiaire et être déposé en haut du tronçon haut.
 var _lignes: PackedStringArray = PackedStringArray()
 var _relaye: bool = false
+## Télécabine moderne (GareTcdModerne : quai au-dessus d'une fosse) : on y entre et on en sort toujours à pied ; avant, le
+## skieur essaie le quai (_essais_quai). `--a-ski` : il arrive skis aux pieds et les retrouve dans la cabine ;
+## `--modernes` : liste celles de la station et essaie les deux premières.
 ## `--descendre-inter` : avec --lignes, on demande la descente (bouton DESCENDRE ICI) : déposé à la 1re intermédiaire.
 var _descendre: bool = false
 var _lg_bord: LigneRemontee = null
 ## `--par-la-porte` : toutes les cabines débrayables se prennent à pied, par la porte (voir l'en-tête).
 var _par_porte: bool = false
+var _etape: int = 0
+var _creux: Array = []
 var _cab_visee: int = -1
 var _cote_arrivee: bool = false
 var _but_sortie: Vector3 = Vector3.ZERO      # (sens de la sortie : vers le quai)
@@ -95,7 +100,7 @@ func _tph(lg: LigneRemontee) -> bool:
 ## d'arrivée, banc du 16/12/2026 à Zermatt et aux 3 Vallées)
 func _a_pied(lg: LigneRemontee) -> bool:
 	return lg.famille.begins_with("cabine") and not lg.vaetvient() and not lg.pulsee() \
-		and (lg.funitel() or lg.tricable() or _par_porte)
+		and (lg.funitel() or lg.tricable() or _par_porte or LigneRemontee.GareTcdModerne.ligne(lg))
 
 
 ## Où il attend (repère de la ligne) : sur le quai, à `ecart` m du flanc des cabines, 2 m avant la ligne d'arrêt (les
@@ -106,7 +111,8 @@ func _attente_quai(lg: LigneRemontee, ecart: float) -> Vector3:
 	var s: float = lg.s_gare(true, (LigneRemontee.L_FREIN + 2.5) if _cote_arrivee else (lg.x_arret(l) - 2.0))
 	var p: Vector3 = lg._point_cable(s)[0]
 	var q: Vector3 = Vector3(p.x, 0.0, p.z) + lg._dehors(s) * (lg.demi_interieur().x + 0.35 + ecart)
-	return Vector3(q.x, lg.terrain(0.0) + 0.05 + (Machinerie3S.H_QUAI if lg.tricable() else 0.0), q.z)
+	return Vector3(q.x, lg.terrain(0.0) + 0.05 + (Machinerie3S.H_QUAI if lg.tricable() else 0.0)
+		+ (LigneRemontee.GareTcdModerne.hauteur(lg, true, q) if LigneRemontee.GareTcdModerne.ligne(lg) else 0.0), q.z)
 
 
 ## Marche pulsée (Panoramic) : petites cabines fermées en trains, arrêtées quelques secondes en gare (prolongé tant
@@ -202,7 +208,9 @@ func _initialize() -> void:
 			_par_porte = true
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
-	process_frame.connect(_tick)
+	process_frame.connect(func() -> void:
+		_tick()
+		_piloter_ski())
 
 
 func _verif(label: String, cond: bool, detail: String = "") -> void:
@@ -241,6 +249,151 @@ func _suivante() -> void:
 	_main.collisions.assurer_autour(_lg.global_transform.origin)
 
 
+## Télécabine moderne, skis aux pieds : conduit par la manette vers le point de `chemin` (le pilote à ski du jeu tient un
+## dernier point pour atteint à moins de 4 m : il ne bougeait pas).
+var _cible_ski: Vector3 = Vector3.INF
+
+
+func _piloter_ski() -> void:
+	var sk: SkieurJoueur = _main.get("skieur") if _main != null else null
+	if sk == null or _lg == null or not (_phase in [2, 10]) or not sk.chausse or sk.embarque or not LigneRemontee.GareTcdModerne.ligne(_lg):
+		if _cible_ski != Vector3.INF:
+			_cible_ski = Vector3.INF
+			sk.entree = Vector2.ZERO
+		return
+	if not sk.chemin.is_empty():
+		_cible_ski = sk.chemin[0]
+		sk.chemin = []
+	if _cible_ski == Vector3.INF:
+		return
+	var d: Vector3 = _cible_ski - sk.global_position
+	d.y = 0.0
+	if d.length() < 0.4:
+		_cible_ski = Vector3.INF
+		sk.entree = Vector2.ZERO
+		return
+	sk.cam_yaw = atan2(-d.x, -d.z)
+	# (allure de la marche : chasse-neige au-dessus de 1,6 m/s)
+	# (à ski, la manette est un volant : elle tourne le cap des skis, la vue ne compte pas)
+	var tour: float = wrapf(sk.cam_yaw - sk._cap_ski, -PI, PI)
+	sk.entree = Vector2(clampf(-2.0 * tour, -0.7, 0.7), -0.6 if sk.velocity.length() > 1.6 else (0.7 if absf(tour) < 0.6 else 0.0))
+
+
+## Télécabine moderne, avant l'embarquement. À pied : poussé vers la fosse là où les portes sont fermées, du sol au quai
+## par le plan incliné, puis le long du bord jusqu'aux portes ouvertes. `--a-ski` : arrive vite au pied du plan incliné
+## (il y est arrêté), puis lentement (déchaussé tout seul), et monte à pied.
+func _essais_quai(sk: SkieurJoueur, rm: RemonteesDomaine) -> void:
+	var gm: GDScript = LigneRemontee.GareTcdModerne
+	var xf: Transform3D = _lg.global_transform
+	var y10: float = _lg.terrain(0.0)
+	var lz: float = _lg.longueur_zone(true)
+	var loc: Vector3 = xf.affine_inverse() * sk.global_position
+	var e: float = gm.ecart(_lg, true, loc).x
+	var a: Callable = func(x: float, ec: float, y: float) -> Vector3:
+		var c: Vector3 = _lg._point_cable(_lg.s_gare(true, x))[0]
+		return xf * (Vector3(c.x, y10 + y, c.z) + _lg._dehors(_lg.s_gare(true, x)) * ec)
+	var poser: Callable = func(q: Vector3, regard: Vector3) -> void:
+		q.y = maxf(q.y, _main.relief.hauteur_sol(q.x, q.z) + 0.05)
+		sk.activer(q, atan2(q.x - regard.x, q.z - regard.z))
+		sk.dernier_sol = q
+	var x_f: float = LigneRemontee.L_FREIN - 0.4
+	var x_a: float = _lg.x_arret(lz) - 2.0
+	var ski: bool = "--a-ski" in OS.get_cmdline_user_args()
+	var pied: float = gm.e_pied(_lg, true, xf.affine_inverse() * (a.call(lz * 0.5, 2.0, 0.0) as Vector3))
+	match _etape:
+		0:
+			_creux = [INF, INF, Vector3.ZERO]
+			_t = 0.0
+			if ski:
+				# (derrière la poulie, d'où l'on vient des pistes)
+				poser.call(a.call(lz * 0.5, pied + 3.5, 0.0), a.call(lz * 0.5, 0.0, 0.0))
+				if not sk.chausse:
+					sk.basculer_ski(true)
+				var v0: Vector3 = a.call(lz * 0.5, 0.0, 0.0) - sk.global_position
+				v0.y = 0.0
+				sk._cap_ski = atan2(-v0.x, -v0.z)
+				sk._v_ski = v0.normalized() * 6.0
+				_etape = 5
+			else:
+				poser.call(a.call(x_f, 2.2, gm.y_quai() + 0.1), a.call(x_f, 0.0, 0.0))
+				_etape = 1
+		1:
+			sk.chemin = [a.call(x_f, 0.0, 0.0)]
+			# (ramené s'il glisse le long du bord vers les portes ouvertes)
+			var d0: Vector3 = a.call(x_f, 2.2, gm.y_quai() + 0.1)
+			if Vector2(sk.global_position.x - d0.x, sk.global_position.z - d0.z).length() > 1.5 and e > gm.E_BORD:
+				poser.call(d0, a.call(x_f, 0.0, 0.0))
+			if _t > 1.0:
+				_noter_creux(loc, y10, e)
+			if _t > 10.0:
+				_verif("%s : poussé vers la fosse, il reste sur le quai (à pied)" % _lg.name,
+					float(_creux[0]) == INF and rm.a_bord.is_empty() and float(_creux[1]) < gm.E_BORD + 0.35 and loc.y - y10 > gm.y_quai() - 0.1, _dire_creux(loc))
+				poser.call(a.call(x_a, gm.E_PLAT + gm.L_PLAN + 0.15, 0.0), a.call(x_a, 0.0, 0.0))
+				sk.chemin = [xf * _attente_quai(_lg, 1.5)]
+				_etape = 2
+				_t = 0.0
+		2:
+			if (e < gm.E_PLAT + 0.1 and _t > 0.1) or _t > 15.0:
+				_verif("%s : du sol au quai par le plan incliné" % _lg.name, loc.y - y10 > gm.y_quai() - 0.06 and e > gm.E_BORD,
+					"%.1f s, à %.2f m du sol, à %.2f m du chemin des cabines, sol %s%s" % [_t, loc.y - y10, e, sk.nom_sol, "" if not sk.has_meta("skis_main") else ", skis à la main"])
+				_t = 0.0
+				_creux = [INF, INF, Vector3.ZERO]
+				if ski:
+					_etape = 0
+					_phase = 2
+				else:
+					poser.call(a.call(x_f, 2.2, gm.y_quai() + 0.1), a.call(x_f, 0.0, 0.0))
+					_etape = 3
+		3:
+			var x12: float = minf(x_f + 1.3 * _t, lz * 0.45) + 1.0
+			sk.chemin = [a.call(x12, 1.0, 0.0)]
+			if rm.a_bord.is_empty():
+				_noter_creux(loc, y10, e)
+			if _t > 14.0 or not rm.a_bord.is_empty():
+				var gf: Node = _lg.find_children("GardeFosse", "", true, false).filter(func(n0: Node) -> bool: return n0.get("aval"))[0]
+				_verif("%s : glisse le long du quai jusqu'aux portes ouvertes, jamais dans la fosse (à pied)" % _lg.name,
+					float(_creux[0]) > gm.y_quai() - 0.25 and int(gf.reposes) == 0, "%.1f s, %s, reposé %d fois%s" % [_t, _dire_creux(loc),
+					gf.reposes, "" if rm.a_bord.is_empty() else ", entré dans une cabine"])
+				_etape = 0
+				_t = 0.0
+				_phase = 2
+				if rm.a_bord.is_empty():
+					poser.call(xf * _attente_quai(_lg, 1.5), a.call(x_a, 0.0, 0.0))
+				else:
+					_cab_visee = int(rm.a_bord[1])
+		5, 6:
+			if sk.chausse:
+				_creux[1] = minf(_creux[1], e - gm.e_pied(_lg, true, loc))
+				if _etape == 6:
+					sk.chemin = [a.call(lz * 0.5, gm.E_PLAT, 0.0)]
+			if not sk.chausse or _t > 25.0:
+				_verif("%s : %s" % [_lg.name, "arrive vite à skis : arrêté au pied du plan incliné" if _etape == 5 else "arrive lentement à skis : déchaussé tout seul"],
+					not sk.chausse and float(_creux[1]) > 0.0 and sk.has_meta("skis_main"),
+					"%.1f s, à skis au plus près à %.2f m du pied, fini en %s" % [_t, _creux[1], loc.snappedf(0.01)])
+				_creux[1] = INF
+				_t = 0.0
+				if _etape == 5:
+					poser.call(a.call(lz * 0.5, pied + 2.5, 0.0), a.call(lz * 0.5, 0.0, 0.0))
+					sk.basculer_ski(true)
+					_etape = 6
+				else:
+					sk.chemin = [a.call(lz * 0.5, gm.E_PLAT - 0.5, 0.0), xf * _attente_quai(_lg, 1.5)]
+					_etape = 2
+
+
+## Hauteur relevée seulement de l'autre côté du bord (dans la fosse), avec l'endroit ; écart le plus petit partout.
+func _noter_creux(loc: Vector3, y0: float, e: float) -> void:
+	_creux[1] = minf(_creux[1], e)
+	if e < LigneRemontee.GareTcdModerne.E_BORD and loc.y - y0 < float(_creux[0]):
+		_creux[0] = loc.y - y0
+		_creux[2] = loc
+
+
+func _dire_creux(loc: Vector3) -> String:
+	return "au plus près à %.2f m du chemin des cabines (bord à %.2f), %s, fini en %s" % [_creux[1], LigneRemontee.GareTcdModerne.E_BORD,
+		"jamais passé le bord" if float(_creux[0]) == INF else "passé le bord, au plus bas à %.2f m du sol en %s" % [_creux[0], (_creux[2] as Vector3).snappedf(0.01)], loc.snappedf(0.01)]
+
+
 func _tick() -> void:
 	_f += 1
 	var relief = _main.get("relief")
@@ -264,6 +417,12 @@ func _tick() -> void:
 			var vus: Dictionary = {}
 			for e in rm.lignes:
 				var lg: LigneRemontee = e[0]
+				if "--modernes" in OS.get_cmdline_user_args():
+					if LigneRemontee.GareTcdModerne.ligne(lg):
+						print("       télécabine moderne : %s (%s, %d, %d places, %.0f m)" % [lg.name, lg.famille, lg.annee, lg.places_tc(), lg.longueur_h()])
+						if _a_faire.size() < 2:
+							_a_faire.append(lg)
+					continue
 				if not _lignes.is_empty():
 					if String(lg.name) in _lignes:
 						_a_faire.append(lg)
@@ -344,6 +503,13 @@ func _tick() -> void:
 			sk.dernier_sol = q
 			_phase = 2
 			_t = 0.0
+			if LigneRemontee.GareTcdModerne.ligne(_lg):
+				if sk.chausse:
+					sk.basculer_ski(true)
+				if not _repris:
+					_phase = 10
+		10:
+			_essais_quai(sk, rm)
 		2:
 			if _a_pied(_lg) and rm.a_bord.is_empty() and int(_t * 60.0) % 120 == 0 and "--suivi" in OS.get_cmdline_user_args():
 				var lz: float = _lg.longueur_zone(true)
@@ -399,6 +565,10 @@ func _tick() -> void:
 				if _a_pied(_lg):
 					_verif("%s : entré à pied par la porte, dans la cabine visée" % _lg.name, int(rm.a_bord[1]) == _cab_visee and rm.a_bord[0] == _lg,
 						"cabine %d, visée %d" % [int(rm.a_bord[1]), _cab_visee])
+				if "--a-ski" in OS.get_cmdline_user_args() and LigneRemontee.GareTcdModerne.ligne(_lg):
+					var vs: VehiculeRemontee = (rm.a_bord[0] as LigneRemontee).vehicule(int(rm.a_bord[1]))
+					_verif("%s : ses skis dans les fentes de la cabine" % _lg.name, vs.skis_fentes.visible and vs._skis_joueur,
+						"%d paire(s) pour %d passager(s)" % [vs.skis_fentes.multimesh.visible_instance_count, vs._pax_n])
 				var ab0: LigneRemontee = rm.a_bord[0]
 				print("       %s : à bord après %.1f s (%s, véhicule %d, zone %s, skieur à %s de la ligne)" % [_lg.name, _t, ab0.name, int(rm.a_bord[1]),
 					str(ab0.zone(float(ab0._vehicules[int(rm.a_bord[1])][1]))), (_lg.global_transform.affine_inverse() * sk.global_position).snappedf(0.1)])

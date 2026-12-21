@@ -81,6 +81,9 @@ var lieu: String = ""
 var modele_siege: String = ""
 ## Caisse de télécabine d'après un modèle 3D acheté (« telecabine_oeuf »), choisie par la ligne ; "" : la dessinée.
 var modele_cabine: String = ""
+## Télécabine moderne dessinée (CabineModerne, choisie par la ligne) : skis debout dans les fentes du plancher.
+const CabineModerne: GDScript = preload("res://scripts/cabine_moderne.gd")
+var skis_fentes: MultiMeshInstance3D = null
 var pince_a108: bool = false            # pince A-108 (Tommeuses, Bollin, Fresse)
 var teinte: String = ""                # caisse propre à la ligne : "gris", "noire" (sinon, celle de la famille)
 var _skis_ranges: Array = []
@@ -255,7 +258,7 @@ static var _caches_verrou: Mutex = Mutex.new()
 ## (_caisse_tph : sans elle, la caisse ronde d'un véhicule copié d'un modèle ne tournait pas — seule la première ligne
 ## bâtie d'une même livrée tournait, pas le second tronçon)
 const REFS: Array = ["_machoire", "_gc", "_bulle", "_susp", "_pince", "_corde", "_perche_tige", "_bras", "_assiette",
-	"_ressort_tkd", "_bas_tkd", "_attache_tkd", "_levier_tkd", "_caisse_tph"]
+	"_ressort_tkd", "_bas_tkd", "_attache_tkd", "_levier_tkd", "_caisse_tph", "skis_fentes"]
 const LISTES: Array = ["_ressorts", "_galets_roul", "_skis_ranges", "_coulisses", "_demi_chariots", "_paires_tph", "_machoires",
 	"_commandes", "_pieces_3s"]
 const VALEURS: Array = ["ecart_tkd", "places", "cabine", "pivot", "masse", "longueur_pendule", "_gc_releve", "_ressort_l0", "_etat_anim",
@@ -453,6 +456,7 @@ func _fabriquer_pince() -> void:
 	_machoires.clear()
 	_portes.clear()
 	_skis_ranges.clear()
+	skis_fentes = null
 	_commandes.clear()
 	_pieces_3s.clear()
 	commande = {}
@@ -1614,7 +1618,7 @@ func poser_passagers(n: int, graine: int) -> void:
 	_pax_n = n
 	for cle in _pax_mmi:
 		(_pax_mmi[cle] as MultiMeshInstance3D).multimesh.visible_instance_count = int(_pax_pre[cle][n])
-	if not _skis_ranges.is_empty() and cabine and oeuf_complet():
+	if skis_fentes != null or not _skis_ranges.is_empty() and cabine and oeuf_complet():
 		_maj_skis_ranges()
 
 
@@ -2722,6 +2726,8 @@ func _cabine() -> void:
 ## plancher au niveau de celui de la caisse dessinée (quais inchangés).
 func _glb_caisse() -> String:
 	var nom: String = ""
+	if CabineModerne.est(modele_cabine) and not petite_cabine():
+		return modele_cabine
 	if modele_cabine.begins_with("telecabine_omega") and not petite_cabine():
 		nom = modele_cabine                     # (Omega V : choisie par la ligne, constructeur et année)
 	elif famille == "cabine_sigma_diamond" and not petite_cabine() and places_cabine in [8, 10]:
@@ -2746,6 +2752,8 @@ const Y_INSCRIPTION_GLB: float = -2.13
 ## 2,04 m en travers (paroi du fond à −1,12, vantaux à +0,92), banquettes de 1,90 m (x de −1,00 à +0,90), cinq places
 ## de 0,38 m, assise à 0,42 m du plancher, banquettes à ±0,49 m.
 func _cotes_glb() -> Dictionary:
+	if CabineModerne.est(_glb_caisse()):
+		return CabineModerne.cotes(_glb_caisse())
 	match _glb_caisse():
 		"telecabine_omega5":
 			return {"banc_z": 0.49, "dy": -0.03, "ech": Vector3(0.957, 1.0, 0.978), "ax": 1.20, "az": 0.856, "y_no": -0.20,
@@ -2785,6 +2793,9 @@ const PORTE_OMEGA_COURSE: float = 0.42
 
 
 func _caisse_glb(nom: String, hs: float) -> void:
+	if CabineModerne.est(nom):
+		CabineModerne.poser(self, nom, hs)
+		return
 	var cab: Node3D = Node3D.new()
 	cab.name = "Caisse"
 	cab.position = Vector3(0, -hs - 0.10, 0)
@@ -3007,6 +3018,9 @@ const SUSP_MODELES: Dictionary = {
 
 
 func _suspente_modele(hs: float) -> bool:
+	if CabineModerne.est(_glb_caisse()):
+		CabineModerne.suspente(self, hs)
+		return true
 	if oeuf_complet() and Modeles3D.existe("suspente_oeuf"):
 		var mo: Mesh = _maillages_glb("suspente_oeuf", famille, teinte).get("bras")
 		if mo == null:
@@ -3050,6 +3064,8 @@ func _suspente_modele(hs: float) -> bool:
 
 ## Maillages habillés du modèle (matières du moteur, livrée de la ligne), partagés par modèle, famille et teinte.
 static func _maillages_glb(nom: String, fam: String, teinte_: String) -> Dictionary:
+	if CabineModerne.est(nom):
+		return CabineModerne.maillages(nom, fam, teinte_)
 	var cle: String = "glb|" + nom + "|" + fam + "|" + teinte_
 	_caches_verrou.lock()
 	var deja: Dictionary = _cache_cabines.get(cle, {})
@@ -4494,6 +4510,9 @@ func porte_skis(oui: bool) -> void:
 
 
 func _maj_skis_ranges() -> void:
+	if skis_fentes != null:
+		CabineModerne.maj_skis(self)
+		return
 	var bacs: bool = cabine and oeuf_complet()
 	var n: int = (_pax_n if bacs else 0) + (1 if _skis_joueur else 0)
 	for k in range(_skis_ranges.size()):
@@ -4515,6 +4534,8 @@ func portes(t: float) -> void:
 		match String(n.get_meta("cmd", "")):
 			"portes_rz":
 				n.rotation.z = CommandesGare.angle_portes(t)
+			"portes_rx":
+				n.rotation.x = -CabineModerne.angle_levier(t)
 			"oeuf_levier":
 				n.rotation.z = PI * 0.5 + OEUF_LEVIER_A * clampf(t, 0.0, 1.0)
 			"oeuf_bielle":
