@@ -611,7 +611,7 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) in ["portiques"]:
 			e["pylones"] = String(v["pylones"])
 		# véhicule d'une télécabine imposé (retour d'essai du 16/12/2026 : les cabines d'avant pour Planpraz) : liste fermée
-		if (v as Dictionary).get("vehicule") is String and String(v["vehicule"]) in ["cabine_omega4"]:
+		if (v as Dictionary).get("vehicule") is String and String(v["vehicule"]) in ["cabine_omega4", "perche_enrouleur", "perche_tbar", "perche_debrayable"]:
 			e["vehicule"] = String(v["vehicule"])
 		# marche pulsée (trains de cabines à pince fixe, arrêts en gare) : {"groupe", "trains", "ecart", "arret", "lent", "acc" (m/s²)}
 		var pu: Variant = (v as Dictionary).get("pulse")
@@ -800,8 +800,11 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		# marche pulsée : petites cabines (CWA Omega, 4 places) en trains sur une boucle, quelle que soit la famille du relevé
 		var pulsee: bool = (cables.get(String(f.get("cle", "")), {}) as Dictionary).has("pulse")
 		var impose: String = String((cables.get(String(f.get("cle", "")), {}) as Dictionary).get("vehicule", ""))
-		if String(f.get("famille", "")) == "telecabine" and not impose.is_empty() and not pulsee:
+		if String(f.get("famille", "")) == "telecabine" and impose.begins_with("cabine_") and not pulsee:
 			# cabine d'avant le choix par constructeur et année (CWA Omega à sa taille d'origine, sans places_cabine)
+			modele = impose
+		elif String(f.get("famille", "")) == "teleski" and impose in ["perche_enrouleur", "perche_tbar", "perche_debrayable"]:
+			# téléski à enrouleurs ou à perches débrayables : dit par la fiche (TKE, TKD), les places ne suffisent pas
 			modele = impose
 		elif pulsee:
 			modele = "cabine_omega4"
