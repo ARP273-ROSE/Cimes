@@ -89,14 +89,17 @@ func _base(x: float, z: float) -> float:
 	return relief.hauteur_sol_fenetre(x, z)
 
 
-## Appuis du brin retour : les sommets de la ligne, premier pylône compris (LigneRemontee._enveloppe_retour).
-static func _enveloppe(appuis: Array) -> Array:
-	var ap: Array = appuis.duplicate()
+## Appuis du brin retour : les sommets de la ligne, premier pylône compris (LigneRemontee._enveloppe_retour), et les
+## pylônes `portants` (rangs dans `appuis`). Chaque appui rendu porte son rang en troisième place.
+static func _enveloppe(appuis: Array, portants: Dictionary = {}) -> Array:
+	var ap: Array = []
+	for i in range(appuis.size()):
+		ap.append([appuis[i][0], appuis[i][1], i])
 	var k: int = 2
 	while k < ap.size() - 1:
 		var pe: float = (float(ap[k][1]) - float(ap[k - 1][1])) / maxf(float(ap[k][0]) - float(ap[k - 1][0]), 0.01)
 		var ps: float = (float(ap[k + 1][1]) - float(ap[k][1])) / maxf(float(ap[k + 1][0]) - float(ap[k][0]), 0.01)
-		if ps > pe + 1e-4:
+		if ps > pe + 1e-4 and not portants.has(int(ap[k][2])):
 			ap.remove_at(k)
 			k = maxi(k - 1, 2)
 		else:
@@ -321,9 +324,32 @@ func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 	# brin retour : il ne porte que sur les sommets de la ligne et survole les creux (LigneRemontee._enveloppe_retour), donc
 	# jusqu'à 10 m au-dessus de la montée ; compté 1,5 m au-dessus d'elle partout, il réservait aux perches vides une neige
 	# trop basse pour le skieur (Corbeau, Gers — 21/12/2026). Le premier pylône le porte toujours.
-	var retours: Array = [_enveloppe(appuis)]
+	# (même règle que la ligne, LigneRemontee._calculer_retour_libre : un pylône survolé de moins de GARDE_RETOUR_LIBRE
+	# porte le retour. Sans elle, la trace comptait le retour jusqu'à 0,3 m trop haut et y montait la neige d'autant :
+	# Signal 1 sur le relief fin du PC, perche vide 7 cm dans la neige à 15 m de l'arrivée, 21/12/2026)
+	var retour_porte := func(ap5: Array) -> Array:
+		var portants: Dictionary = {}
+		for _it in range(ap5.size()):
+			var env: Array = _enveloppe(ap5, portants)
+			var gardes: Dictionary = {}
+			for e5 in env:
+				gardes[int(e5[2])] = true
+			var pire: int = -1
+			var g_min: float = LigneRemontee.GARDE_RETOUR_LIBRE
+			for i5 in range(1, ap5.size() - 1):
+				if gardes.has(i5):
+					continue
+				var g5: float = float(portee.call(env, float(ap5[i5][0]), a_r)) - float(ap5[i5][1])
+				if g5 < g_min:
+					g_min = g5
+					pire = i5
+			if pire < 0:
+				return env
+			portants[pire] = true
+		return _enveloppe(ap5, portants)
+	var retours: Array = [retour_porte.call(appuis)]
 	for ap3 in ap_x:
-		retours.append(_enveloppe(ap3))
+		retours.append(retour_porte.call(ap3))
 	var retour_droit: bool = not coude.is_empty() and not bool(D.get("axe_coude", false))
 	# niveau permis de la neige : assez haut pour le skieur, 3 à 5 m derrière sa pince, assez bas pour la garde du câble et
 	# des perches vides ; au nez des gares rien ne bouge, la neige s'en écarte peu à peu

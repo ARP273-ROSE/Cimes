@@ -287,6 +287,17 @@ func _ligne() -> void:
 				inconnus += 0 if vu else 1
 		print("   têtes : %d pylônes, %d inconnus de la trace, écart %.2f m au plus avec ses appuis" % [_lg.pylones.size(), inconnus, ec_t])
 	print("   garde : câble de montée au plus bas %.2f m à %.0f m ; retour %.2f m à %.0f m, perche vide à %.2f m de la neige" % [g_m[0], g_m[1], g_r[0], g_r[1], float(g_r[0]) - pend])
+	# (au pire endroit du retour : d'où vient la neige — pièce d'une gare, trace damée, relief ; relief fin ou à 25 m)
+	var d_w: float = float(g_r[1])
+	var x_w: float = _lg._x_brin(false) + _lg.decalage_descente(d_w) + _lg.decalage_axe(d_w)
+	var w_r: Vector3 = _lg.global_transform * Vector3(x_w, 0.0, -d_w)
+	var rl: ReliefBuilder = _main.get("relief")
+	var h_b: float = rl._hauteur_tri(w_r.x, w_r.z)
+	print("   retour au pire : neige %.2f (pièce %s, trace %.2f, relief %.2f, relief fin %s), câble %.2f" % [
+		_lg._sol(x_w, -d_w) + _lg.global_position.y, "oui" if not is_nan(float(rl.terrain_piece(w_r.x, w_r.z)[0])) else "non",
+		rl.couloirs.hauteur(w_r.x, w_r.z, h_b) if rl.couloirs != null else NAN, h_b, "oui" if rl.fin != null else "non", _lg.y_cable(d_w, false) + _lg.global_position.y])
+	print("   montée au même endroit : câble %.2f, à la pince d'un skieur 3,5 m derrière %.2f" % [_cable(d_w) + _lg.global_position.y,
+		_cable(minf(d_w + 3.5, _lg.longueur_h())) + _lg.global_position.y])
 	if float(g_r[0]) - pend < 0.1:
 		print("[ECHEC] %s : perche vide dans la neige au retour" % _lg.name)
 		_ok = false
