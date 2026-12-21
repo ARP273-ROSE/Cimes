@@ -3535,7 +3535,11 @@ func _collisions_fixes() -> void:
 		if not teleski():
 			boite.call(Vector3(1.0, H_CABLE_GARE, 1.0), Vector3(0, y0 + H_CABLE_GARE * 0.5, zc))
 			boite.call(Vector3(1.0, H_CABLE_GARE + Y_CAPOT, 1.0), Vector3(0, y0 + (H_CABLE_GARE + Y_CAPOT) * 0.5, GareCarenage.z_colonne(znez, zc)))
-		if famille.begins_with("cabine") and style_gare() != "bmf":
+		# (gare déjà bâtie par la station, réglage « gare_batie » : ni chalet ni cabine du conducteur n'y sont dessinés)
+		var batie: String = String(reglage("gare_batie", ""))
+		if batie == "les_deux" or batie == ("aval" if aval else "amont"):
+			pass
+		elif famille.begins_with("cabine") and style_gare() != "bmf":
 			var e: Array = GareCarenage.emprise_batiment(self, aval)
 			var t: Vector3 = e[1]
 			boite.call(Vector3(t.x, t.y + 4.0, t.z), (e[0] as Vector3) + Vector3(0, y0 + (t.y - 4.0) * 0.5, 0))
