@@ -321,9 +321,9 @@ func _essais_quai(sk: SkieurJoueur, rm: RemonteesDomaine) -> void:
 			sk.chemin = [a.call(x_f, 0.0, 0.0)]
 			# (ramené s'il glisse le long du bord vers les portes ouvertes)
 			var d0: Vector3 = a.call(x_f, 2.2, gm.y_quai() + 0.1)
-			if Vector2(sk.global_position.x - d0.x, sk.global_position.z - d0.z).length() > 1.5 and e > gm.E_BORD:
+			if Vector2(sk.global_position.x - d0.x, sk.global_position.z - d0.z).length() > 0.8 and e > gm.E_BORD:
 				poser.call(d0, a.call(x_f, 0.0, 0.0))
-			if _t > 1.0:
+			if _t > 0.05:
 				_noter_creux(loc, y10, e)
 			if _t > 10.0:
 				_verif("%s : poussé vers la fosse, il reste sur le quai (à pied)" % _lg.name,
@@ -383,6 +383,15 @@ func _essais_quai(sk: SkieurJoueur, rm: RemonteesDomaine) -> void:
 
 ## Hauteur relevée seulement de l'autre côté du bord (dans la fosse), avec l'endroit ; écart le plus petit partout.
 func _noter_creux(loc: Vector3, y0: float, e: float) -> void:
+	if e < LigneRemontee.GareTcdModerne.E_BORD and float(_creux[1]) >= LigneRemontee.GareTcdModerne.E_BORD:
+		var t: String = ""
+		for i in range(_lg.nombre_vehicules()):
+			var z: Array = _lg.zone(float(_lg._vehicules[i][1]))
+			if String(z[0]) == "gare_aval":
+				t += " %d à %.2f m portes %.2f" % [i, float(z[1]), _lg.vehicule(i)._etat_anim[3]]
+		var gf: Node = _lg.find_children("GardeFosse", "", true, false).filter(func(n0: Node) -> bool: return n0.get("aval"))[0]
+		print("       bord passé à %.2f s en %s, barrière %s, à bord : %s, sol %s, zone de %.2f m ; cabines :%s" % [_t, loc.snappedf(0.01),
+			"fermée" if gf.ferme else "levée", str(_main.remontees.a_bord.slice(1)), _main.skieur.nom_sol, _lg.longueur_zone(true), t])
 	_creux[1] = minf(_creux[1], e)
 	if e < LigneRemontee.GareTcdModerne.E_BORD and loc.y - y0 < float(_creux[0]):
 		_creux[0] = loc.y - y0
