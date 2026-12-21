@@ -2236,6 +2236,9 @@ func _amenagements_arrets_trains() -> Dictionary:
 	return {}
 
 
+const FONDU_CRETE: float = 14.0         # m, raccord du replat au versant — ESTIMÉ (photos : talus raide au bord)
+
+
 func _amenagements_gares_plain_pied() -> Dictionary:
 	var hors: Dictionary = {}
 	# gare intermédiaire de deux lignes jumelées : une seule pièce, sous les deux gares dos à dos
@@ -2295,6 +2298,12 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 		var t1: float = maxf(lgg + 10.0, bq + ACCES_PLAIN_PIED)
 		var hln: float = float(D["voie"]) * 0.5 + 4.0                # emprise de la gare seule
 		var t1n: float = lgg + 10.0
+		# télésiège qui passe une crête : replat du sommet, comme une gare de plain-pied
+		var rs: Array = LigneRemontee.TelesiegeCrete.replat(D, a, b, _hauteur_tri)
+		if not rs.is_empty():
+			var bb_s: Rect2 = _bb_poly(rs[0]).grow(FONDU_CRETE + 6.0)
+			cands.append({"rect": bb_s, "plat": [rs[0], rs[1], FONDU_CRETE], "seul": true, "y_gare": rs[1], "replat": true, "rabot": [], "r_seule": bb_s,
+				"emprise": PackedVector2Array(), "point": rs[2], "nom": "%-26s sommet → %.1f m, raccord %.0f m" % [cle, rs[1], FONDU_CRETE]})
 		for aval in [true, false]:
 			if hors.has([cle, aval]):
 				continue

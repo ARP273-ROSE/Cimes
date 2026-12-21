@@ -52,8 +52,7 @@ Lindarets, Tronchey, Pionniers, Tête de Balme), Jardin Alpin (4,0), fixes à 2,
 | tsd8_crosets | 4,56 | 5,0 | https://www.remontees-mecaniques.net/bdd/reportage-2672.html ; débit de la carte |
 | tsd8_rosta | 4,32 | 6,0 | https://www.remontees-mecaniques.net/bdd/reportage-9344.html |
 | tsf2_planeys | 2,04 | 2,3 | ESTIMÉ (usage du type) |
-| tsf3_cubore | 2,09 | 2,3 | ESTIMÉ (usage du type) |
-| tsf3_cubore_2 | 2,08 | 2,3 | ESTIMÉ (usage du type) |
+| tsf3_cubore (une seule ligne par-dessus la crête) | 2,09 | 2,3 | fiche lift-world.info 7363 |
 | tsf3_fys | 1,8 | 2,3 | ESTIMÉ (usage du type) |
 | tsf4_chargeau | 1,64 | 2,3 | ESTIMÉ (usage du type) |
 | tsf4_chaux | 1,71 | 2,3 | ESTIMÉ (usage du type) |

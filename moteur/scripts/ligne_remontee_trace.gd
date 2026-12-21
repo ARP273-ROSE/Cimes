@@ -221,7 +221,8 @@ func _parametres_chainette() -> void:
 		w_desc = 2.0 * 0.0039 * 57.0 * 57.0 * g
 		w_mont = w_desc
 	_a_montee = H / w_mont
-	_a_descente = H / w_desc
+	# (par-dessus une crête, chaque brin monte chargé d'un côté et redescend vide de l'autre : charge de référence partout)
+	_a_descente = H / (w_mont if d_crete > 0.0 else w_desc)
 
 
 ## Masse d'un véhicule à vide (kg), pince ou chariot compris.
@@ -444,6 +445,18 @@ func _relever_inconnues() -> void:
 			break
 const GARDE_MANQUE_AJOUT: float = 0.5     # (m) manque de garde à partir duquel un pylône est intercalé
 const ECART_AJOUT: float = 25.0           # (m) d'un pylône ou d'un nez de gare, au moins
+## Télésiège qui passe par-dessus une crête (TelesiegeCrete) : distance du sommet depuis la gare aval, < 0 ailleurs. Le
+## câble y redescend à hauteur de quai, sur DEMI_CRETE m de part et d'autre, comme aux gares.
+const DEMI_CRETE: float = 13.0
+var d_crete: float = -1.0
+
+
+## Distance de d à l'endroit le plus proche où le câble est à hauteur de quai (gares, sommet).
+func _d_quai(d: float) -> float:
+	var m: float = minf(d, longueur_h() - d)
+	return m if d_crete <= 0.0 else minf(m, maxf(absf(d - d_crete) - DEMI_CRETE, 0.0))
+
+
 const APPROCHE_GARE: float = 30.0         # (m) du nez : en deçà, le câble descend vers le quai, pas de garde à tenir
 
 
@@ -476,7 +489,7 @@ func _intercaler_pour_garde(final: bool = false, cible: Array = []) -> bool:
 			while d <= minf(xs[i + 1] - 10.0, L - APPROCHE_GARE):
 				var sol_f: float = maxf(terrain(d), maxf(_sol_ligne(voie * 0.5 + decalage_axe(d), -d), _sol_ligne(-voie * 0.5 + decalage_axe(d), -d)))
 				var manque_f: float = sol_f + _garde_exigee(d) - _y_chainette(d, true)
-				if manque_f > pire:
+				if manque_f > pire and _d_quai(d) >= APPROCHE_GARE:
 					pire = manque_f
 					d_pire = clampf(d, d_bas, d_haut)
 				d += GARDE_PAS_FIN
@@ -830,7 +843,7 @@ var _garde_sol_seul: bool = false
 
 func _garde_exigee(d: float) -> float:
 	var gm: float = _garde_mesuree(d)
-	var pres_gare: float = smoothstep(0.0, 40.0, minf(d, longueur_h() - d))
+	var pres_gare: float = smoothstep(0.0, 40.0, _d_quai(d))
 	if gm > 0.0 and _garde_sol_seul:
 		return lerpf(H_CABLE_GARE - 0.5, GARDE_VEHICULE, pres_gare)
 	if gm > 0.0:
@@ -966,7 +979,7 @@ func _garde_au_sol(proteger_c: bool = false) -> bool:
 						or (j == 0 and _nez_par_pylone[0]) or (j == pylones.size() - 1 and _nez_par_pylone[1]):
 					continue
 				var dj: float = float(pylones[j]["d"])
-				if minf(dj, L_f - dj) < APPROCHE_GARE:
+				if _d_quai(dj) < APPROCHE_GARE:
 					continue
 				if not bas_pylone.has(j):
 					bas_pylone[j] = maxf(terrain(dj), maxf(_sol_ligne(voie * 0.5 + decalage_axe(dj), -dj), _sol_ligne(-voie * 0.5 + decalage_axe(dj), -dj))) + _garde_exigee(dj)
@@ -1000,7 +1013,7 @@ func _garde_au_sol(proteger_c: bool = false) -> bool:
 				var g_f: PackedFloat64Array = PackedFloat64Array()
 				for k0 in range(1, n_f):
 					var d0: float = lerpf(a[0], b[0], float(k0) / float(n_f))
-					if minf(d0, L_f - d0) < APPROCHE_GARE:
+					if _d_quai(d0) < APPROCHE_GARE:
 						g_f.append(-INF)
 						continue
 					g_f.append(maxf(terrain(d0), maxf(_sol_ligne(voie * 0.5 + decalage_axe(d0), -d0), _sol_ligne(-voie * 0.5 + decalage_axe(d0), -d0))) + _garde_exigee(d0))
@@ -1175,7 +1188,7 @@ func _marge_fine(k: int) -> float:
 	var m: float = INF
 	var x: float = float(a[0])
 	while x <= float(b[0]):
-		if minf(x, L - x) >= APPROCHE_GARE:
+		if _d_quai(x) >= APPROCHE_GARE:
 			var sol: float = maxf(terrain(x), maxf(_sol_ligne(voie * 0.5 + decalage_axe(x), -x), _sol_ligne(-voie * 0.5 + decalage_axe(x), -x)))
 			m = minf(m, a_p * cosh((x - float(xc[0])) / a_p) + float(xc[1]) - sol - _garde_exigee(x))
 		x += GARDE_PAS_FIN

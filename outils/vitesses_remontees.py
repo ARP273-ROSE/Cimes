@@ -114,6 +114,8 @@ def regler_releve(releve: Path, table: Path = TABLE) -> dict:
     bilan["teleskis"] = vehicules_teleskis(releve)
     from tapis_remontees import poser               # (tapis d'embarquement sourcés, appareils remplacés)
     bilan["tapis"] = poser(releve)
+    from cretes_remontees import poser as poser_cretes     # (deux lignes relevées, un seul câble par-dessus une crête)
+    bilan["cretes"] = poser_cretes(releve)
     return bilan
 
 

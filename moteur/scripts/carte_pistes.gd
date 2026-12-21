@@ -497,7 +497,13 @@ func _refaire_fond(remontees: Array) -> void:
 					_ajouter_disque(v, cols, r[3][k] * echelle, float(t[0]) * 0.5, t[1])      # (coude sans encoche)
 		_ajouter_disque(v, cols, a, 6.5, Color(1, 1, 1, 0.95))
 		_ajouter_disque(v, cols, a, 5.0, Color(0.78, 0.06, 0.18, 1.0))
-		if String((r[0] as Node).name) in DonneesStation.table("DEUX_SENS"):
+		var d_som: float = (r[0] as LigneRemontee).d_crete
+		if d_som > 0.0:
+			# (télésiège qui passe une crête : le sommet, où tout le monde descend)
+			var som: Vector2 = a.lerp(b, d_som / maxf((r[0] as LigneRemontee).longueur_h(), 1.0))
+			_ajouter_disque(v, cols, som, 5.0, Color(1, 1, 1, 0.95))
+			_ajouter_disque(v, cols, som, 3.5, Color(0.08, 0.08, 0.10, 1.0))
+		if d_som > 0.0 or String((r[0] as Node).name) in DonneesStation.table("DEUX_SENS"):
 			# on embarque aux deux bouts (Leissières) : une gare de départ à chaque extrémité
 			_ajouter_disque(v, cols, b, 6.5, Color(1, 1, 1, 0.95))
 			_ajouter_disque(v, cols, b, 5.0, Color(0.78, 0.06, 0.18, 1.0))

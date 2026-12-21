@@ -54,8 +54,13 @@ static func remontees() -> Array:
 	for D in RemonteesDonnees.LIGNES:
 		var f: String = String(D["famille"])
 		var g: String = "perche" if f.begins_with("perche") else ("siege" if f.begins_with("siege") else "cabine")
-		out.append([String(D["nom"]), g, RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1])),
-				RemonteesDomaine.monde(float(D["amont"][0]), float(D["amont"][1]))])
+		var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))
+		var b: Vector2 = RemonteesDomaine.monde(float(D["amont"][0]), float(D["amont"][1]))
+		# (télésiège qui passe une crête : on part des deux gares, on arrive au sommet)
+		var haut: Vector2 = LigneRemontee.TelesiegeCrete.point(D, a, b)
+		out.append([String(D["nom"]), g, a, haut])
+		if haut != b:
+			out.append([String(D["nom"]), g, b, haut])
 	return out
 
 

@@ -1,0 +1,17 @@
+{
+ "_": "Télésièges à un seul câble qui passent par-dessus une crête, débarquement obligatoire au sommet, relevés en deux lignes sur la carte. sud : ligne gardée (sa gare aval devient la gare aval) ; nord : ligne relevée depuis l'autre versant, retournée puis retirée. bord_sommet : distance du sommet aux deux pylônes du replat.",
+ "portes-du-soleil": {
+  "tsf3_cubore": {
+   "autre": "tsf3_cubore_2",
+   "gare_alpha": "aval",
+   "bord_sommet": 15.7,
+   "sens_droite": false,
+   "vitesse": 2.3,
+   "debit": 1350,
+   "annee": "1975",
+   "constructeur": "Poma",
+   "source": "lift-world.info, remontée 7363 (1975, 307 m de dénivelé, 1350 p/h, 2,3 m/s, montée à gauche) ; photos du sommet : passionportesdusoleil.com, page des remontées d'Avoriaz (deux pylônes au bord d'un replat, abri en bois)",
+   "estime": ["place du pylône du bord sud du sommet", "place et hauteur des quais du sommet"]
+  }
+ }
+}

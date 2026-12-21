@@ -3124,6 +3124,8 @@ func _maj_nuit(delta: float, dehors: bool) -> void:
 					var lg: LigneRemontee = e[0]
 					if is_instance_valid(lg) and lg.is_inside_tree():
 						l.append(lg.global_transform * Vector3(0, lg.terrain(0.0), 0))
+						if lg.d_crete > 0.0:
+							l.append(lg.global_transform * Vector3(0, lg.terrain(lg.d_crete), -lg.d_crete))
 						l.append(lg.global_transform * Vector3(0, lg.terrain(lg.longueur_h()), -lg.longueur_h()))
 				return l
 	# frontale du joueur : la nuit, à l'air libre

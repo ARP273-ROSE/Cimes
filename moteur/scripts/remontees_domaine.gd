@@ -1023,6 +1023,12 @@ func _poser(D: Dictionary) -> void:
 	lg.quartier = String(D.get("quartier", ""))
 	lg.altitude_aval = float(D.get("altitude_aval", 0.0))
 	lg.debit = float(D.get("debit", 0.0))
+	# télésiège à un seul câble par-dessus une crête : le sommet, à sa place au sol comme les pylônes
+	if lg.fixe() and lg.reglages.has("crete"):
+		var ws: Vector2 = a0 + u0 * (float(lg.reglages["crete"]) * L0 / maxf(Ld, 1.0))
+		LigneRemontee.TelesiegeCrete.preparer(lg, (ws - a).dot(dirh), func(ds: float) -> float:
+			var qs: Vector2 = a + dirh * ds
+			return relief.hauteur_ligne(qs.x, qs.y) - h0)
 	# repère : origine au sol de la gare aval, −Z local vers l'amont
 	var fwd: Vector3 = Vector3(dirh.x, 0.0, dirh.y)
 	lg.transform = Transform3D(Basis.looking_at(fwd, Vector3.UP), Vector3(a.x, h0, a.y))
@@ -1784,6 +1790,10 @@ func _pres_des_gares(lg: LigneRemontee, p: Vector3, portee: float = PORTEE_GARES
 	var a: Vector3 = c[1]
 	var b: Vector3 = c[2]
 	var r2: float = portee * portee
+	if lg.d_crete > 0.0:
+		var s: Vector3 = g * Vector3(0, 0, -lg.d_crete)
+		if Vector2(p.x - s.x, p.z - s.z).length_squared() < r2:
+			return true
 	return Vector2(p.x - a.x, p.z - a.z).length_squared() < r2 or Vector2(p.x - b.x, p.z - b.z).length_squared() < r2
 var _t_loupe: float = -1000.0
 var _etat_bord: String = "marche"
@@ -2317,7 +2327,7 @@ func _asseoir_siege(lg: LigneRemontee, i: int, k: int, aval: bool) -> void:
 		skieur.basculer_ski(true)
 		if evt == "" and not _depose_recente():
 			evt = "PIETON"
-	if evt == "" and not aval:
+	if evt == "" and not aval and lg.d_crete <= 0.0:        # (crête : la gare amont est au bas de l'autre versant)
 		evt = "RESTE" if not _arrivee_siege.is_empty() and _arrivee_siege[0] == lg \
 				and _t - float(_arrivee_siege[1]) < 90.0 else "DESCENTE"
 	_guet = []
@@ -3254,6 +3264,16 @@ func lacher_perche() -> void:
 		_lacher_perche(true)
 
 
+## Descendu au sommet d'un télésiège de crête (TelesiegeCrete) ; `pique` : arrivée ordinaire, sans arrêt de la ligne.
+func descendu_au_sommet(lg: LigneRemontee, pique: bool) -> void:
+	_t_loupe = _t
+	if pique and randf() < 0.33:
+		_piquer("ARRIVEE", lg)
+	_arrivee_siege = [lg, _t]
+	a_bord = []
+	_repos = 6.0
+
+
 ## Pas fait à bord d'une grande cabine, depuis la place (repère du véhicule), et le véhicule où il vaut.
 var _bord_off: Vector3 = Vector3.ZERO
 var _bord_cle: String = ""
@@ -3342,6 +3362,8 @@ func _suivre_siege() -> void:
 	# arrivée à l'autre gare : il se lève sur la rampe, devant le siège ;
 	# en cabine, seulement portes ouvertes (il était éjecté avant —
 	# retour d'utilisateur, 23/10/2026)
+	if lg.crete != null and lg.crete.suivre(self, i, bool(a_bord[3])):
+		return
 	var arr: Array = lg.arrivee(i) if not v.cabine else lg.arrivee_cabine(i)
 	if arr.is_empty() and descente_inter and v.cabine and bool(a_bord[3]):
 		arr = lg.arrivee_intermediaire(i)

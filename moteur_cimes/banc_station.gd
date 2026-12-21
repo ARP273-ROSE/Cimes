@@ -636,7 +636,7 @@ func _tick() -> void:
 							if not _angle.is_empty() else "jamais vu dans la gare d'angle")
 					_verif("%s : resté à bord à la gare intermédiaire, sans saut" % _lg.name, _relaye and _saut < 1.0,
 						"plus grand déplacement d'une image à l'autre : %.2f m" % _saut)
-				var L: float = dest.longueur_h()
+				var L: float = dest.d_crete if dest.d_crete > 0.0 else dest.longueur_h()      # (télésiège de crête : le sommet)
 				var haut: Vector3 = dest.global_transform * Vector3(0, dest.terrain(L), -L)
 				var d: float = Vector2(sk.global_position.x - haut.x, sk.global_position.z - haut.z).length()
 				var sol: float = _main.relief.hauteur_sol(sk.global_position.x, sk.global_position.z)

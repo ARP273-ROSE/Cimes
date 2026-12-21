@@ -330,7 +330,9 @@ func _choisir_gares(sk: Vector3) -> void:
 		var lg2: LigneRemontee = cand[k][1]
 		var son: String = "gare_fixe" if (lg2.fixe() or lg2.vaetvient()) else "gare_debrayable"
 		if _prises(lg2) == "tsf":
-			son = SonsTapisTsf.ambiance(lg2, bool(cand[k][3]), "tsf_motrice" if bool(cand[k][3]) else "tsf_arrivee")
+			# (gare alpha : le moteur est du côté que donne la fiche ; sinon la prise d'origine, motrice en bas)
+			var mot: bool = bool(cand[k][3]) == (lg2.motrice_aval() if lg2.reglages.has("gare_alpha") else true)
+			son = SonsTapisTsf.ambiance(lg2, bool(cand[k][3]), "tsf_motrice" if mot else "tsf_arrivee")
 		elif _prises(lg2) == "tph":
 			son = "tph_gare_marche"
 		elif _prises(lg2) == "funi":

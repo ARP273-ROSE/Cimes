@@ -114,6 +114,8 @@ func demolir(poubelle: Array) -> void:
 	_vider_pneus_conv()
 	_portillons_gares.clear()
 	tapis = null
+	alpha = null
+	crete = null
 	_ouv_portillons.clear()
 	_terrassements.clear()
 	_lointains.clear()             # (déjà à la poubelle : ne pas les libérer deux fois)
@@ -165,6 +167,8 @@ func construire() -> void:
 	_corps.clear()
 	_portillons_gares.clear()
 	tapis = null
+	alpha = null
+	crete = null
 	_ouv_portillons.clear()
 	_pneus.clear()
 	_vider_pneus_conv()
@@ -467,6 +471,8 @@ func _geometrie() -> void:
 
 func _construire_corps() -> void:
 	await _geometrie()
+	if d_crete > 0.0:
+		crete = TelesiegeCrete.new(self)
 	if teleski() or tricable():
 		await _construire_boucle(true)       # (magasin, départ, quais du 3S se posent dessus)
 	await _gare(true)
@@ -493,6 +499,8 @@ func _construire_corps() -> void:
 		await _pause("charpente 3S")
 	await _cable()
 	await _pause("câble")
+	if crete != null:
+		await crete.construire()
 	await _lanceurs()
 	if not famille.begins_with("perche") and VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[2] != "fixe" \
 			and famille != "cabine_3s" and famille != "cabine_tph" and not funitel():
@@ -600,6 +608,8 @@ func passagers(i: int, montee: bool) -> int:
 		var nz: String = String(zone(float(_vehicules[i][1]))[0])
 		if nz != "ligne" and traverse(i) and _lie_zone(nz):
 			montee = monte_en_gare(i, nz)
+	if crete != null:
+		return crete.passagers(i, montee)
 	var e: Array = _pax_veh.get(i, [])
 	if e.is_empty() or bool(e[0]) != montee:
 		var tour: int = (int(e[1]) + 1) if not e.is_empty() else int(OccupationRemontees.heure() * 6.0)
@@ -950,7 +960,8 @@ func _maj_passagers_dessines(delta: float) -> void:
 			# (télésiège, en haut : assis jusqu'au point où l'on se lève — SkieursPistes._sortie_amont y pose les mêmes)
 			if montee and not famille.begins_with("cabine") and not vaetvient() and float(zone(float(_vehicules[i][1]))[1]) < x_debarquement(false):
 				n = passagers(i, true)
-		elif z == "gare_aval" and montee and not famille.begins_with("cabine") and not vaetvient():
+		elif ((z == "gare_aval" and montee) or (crete != null and z == "gare_amont" and not montee)) \
+				and not famille.begins_with("cabine") and not vaetvient():
 			# en bas : assis une fois la ligne d'arrêt passée, quand le rang de la file y arrive
 			var zv: Array = zone(float(_vehicules[i][1]))
 			if float(zv[1]) < x_arret(float(zv[2])):
@@ -1080,10 +1091,21 @@ func _maj_occupation(delta: float) -> void:
 	_occ_t = 0.0
 	var om: float = OccupationRemontees.taux(self, true)
 	var od: float = OccupationRemontees.taux(self, false)
+	if crete != null:
+		# (affluence d'une montée depuis chaque gare, sur la part du brin où l'on est assis)
+		od = om * crete.part(false)
+		om *= crete.part(true)
 	if absf(om - float(_occ[0])) < 0.005 and absf(od - float(_occ[1])) < 0.005:
 		return
 	_occ = [om, od]
 	_occupation_changee()
+
+
+## Part des places occupées à la distance d de la gare aval, sur ce brin (GareAlpha : longueur de câble prise par la charge).
+func occupation_en(d: float, montee: bool) -> float:
+	if crete == null:
+		return occupation(montee)
+	return occupation(montee) / maxf(crete.part(montee), 0.01) if crete.chargee_en(d, montee) else 0.0
 
 
 ## Nouvelle occupation moyenne : la flèche des brins (nuanceur du câble, pinces) et le noyau C++ (pendule,
@@ -1118,7 +1140,7 @@ func _w_charge() -> Array:
 		return [0.0, 0.0]
 	var k: float = OccupationRemontees.PAX_KG * places_vehicule() * 9.81 / maxf(espacement, 8.0)
 	var dwm: float = minf(k * (occupation(true) - OCCUPATION), float(_dw_max[0]))
-	var dwd: float = minf(k * occupation(false), float(_dw_max[1]))
+	var dwd: float = minf(k * (occupation(false) - (OCCUPATION if d_crete > 0.0 else 0.0)), float(_dw_max[1]))
 	# (comptée vers le HAUT dans _fleche, le nuanceur et le noyau : f = −w·(d − x1)(x2 − d)/2 ; un surcroît de
 	# charge relevait le câble au lieu de le creuser, 18/11/2026)
 	return [-dwm / _tension, -dwd / _tension]
@@ -1176,6 +1198,10 @@ func _forces_freinage() -> Array:
 	var dh: float = terrain(L) - terrain(0.0)
 	var sin_p: float = dh / maxf(sqrt(L * L + dh * dh), 1.0)
 	var pax_brin: float = OccupationRemontees.PAX_KG * places_vehicule() * _n_par_brin()      # kg, brin plein
+	if crete != null:
+		# (chaque versant chargé retient le câble : les deux dénivelés s'ajoutent)
+		var k: float = pax_brin * 9.81 * crete.denivele() / maxf(L, 1.0)
+		return [_masse_base() + pax_brin * OCCUPATION, k * OCCUPATION, k * (occupation(true) + occupation(false))]
 	return [_masse_base() + pax_brin * OCCUPATION, pax_brin * OCCUPATION * 9.81 * sin_p,
 		pax_brin * (occupation(true) - occupation(false)) * 9.81 * sin_p]
 
@@ -1531,6 +1557,11 @@ func _construire_table() -> void:
 		n += 1
 		if n % 1500 == 0:
 			await _pause("table de parcours")
+	if d_crete > 0.0:
+		# (le dernier pas, plus court que les autres, faisait sauter chaque siège de quelques cm par tour : boucle ramenée
+		# à un nombre entier de pas, soit moins de 0,01 % sur la vitesse)
+		for q in range(tab.size()):
+			tab[q] *= longueur_boucle / s2
 	tab.append(longueur_boucle)
 	_tab_s = tab
 	if _noyau != null and _noyau.has_method("set_temps"):
@@ -2485,9 +2516,13 @@ func _gare(aval: bool) -> void:
 	var fixes: Array = roue.get_children().slice(_coupe_poulie)
 	for n in fixes:
 		roue.remove_child(n)
+		if alpha != null and alpha.aval == aval:
+			continue
 		pivot.add_child(n)
 		if pivot == g:
 			(n as Node3D).position += cp
+	if alpha != null and alpha.aval == aval:
+		alpha.prendre_poulie(roue, fixes)
 	MeshMerge.merge(roue, [], "Roue")
 	await _pause("gare : poulie")
 	# vitesse du câble en ligne, au rayon de la gorge ; sens de la boucle
@@ -2535,6 +2570,8 @@ func _gare(aval: bool) -> void:
 	var tournent: Array = [g.get_node("Inclinaison") if g.has_node("Inclinaison") else g.get_node("Poulie")]
 	if g.has_node("Poulie2"):
 		tournent.append(g.get_node("Poulie2"))
+	if g.has_node("ChariotAlpha"):
+		tournent.append(g.get_node("ChariotAlpha"))
 	MeshMerge.merge(g, tournent, "Gare")
 
 
@@ -3397,11 +3434,14 @@ func _charpente_3s(aval: bool) -> void:
 
 ## Cabine du conducteur en pierre (photos des deux gares) : à côté du quai
 ## d'embarquement, côté extérieur, toit à deux pans en bardeaux sombres.
-func _cabine_conducteur(g: Node3D, znez: float, dz: float, aval: bool) -> void:
-	var sg: float = signf(dz)
-	var xb: float = signf(_x_brin(aval))
-	var c: Vector3 = _pos_cabine_conducteur(aval) - Vector3(0, 0, 0)
+func _cabine_conducteur(g: Node3D, _znez: float, dz: float, aval: bool) -> void:
+	var c: Vector3 = _pos_cabine_conducteur(aval)
 	c.y = 0.0
+	_chalet(g, c, signf(_x_brin(aval)), signf(dz))
+
+
+## Chalet du conducteur (gares) ou du perchman (sommet d'un télésiège de crête) : vitre du côté opposé à xb.
+func _chalet(g: Node3D, c: Vector3, xb: float, sg: float) -> void:
 	# petit chalet de bois (retour d'utilisateur, 04/11/2026) : soubassement de pierre, bardage, toit à deux pans
 	const LX: float = 3.0
 	const LZ: float = 3.6
@@ -3597,7 +3637,7 @@ func _collisions_fixes() -> void:
 			continue
 		# colonnes du carénage et cabine du conducteur (téléski : portique
 		# hors de la trace, pas de colonne)
-		if not teleski():
+		if not teleski() and not (alpha != null and alpha.aval == aval):       # (gare alpha : rien sous la poulie)
 			boite.call(Vector3(1.0, H_CABLE_GARE, 1.0), Vector3(0, y0 + H_CABLE_GARE * 0.5, zc))
 			boite.call(Vector3(1.0, H_CABLE_GARE + Y_CAPOT, 1.0), Vector3(0, y0 + (H_CABLE_GARE + Y_CAPOT) * 0.5, GareCarenage.z_colonne(znez, zc)))
 		# (gare déjà bâtie par la station, réglage « gare_batie » : ni chalet ni cabine du conducteur n'y sont dessinés)
@@ -3612,6 +3652,9 @@ func _collisions_fixes() -> void:
 			boite.call(Vector3(3.0, 2.5, 3.6), _pos_cabine_conducteur(aval) + Vector3(0, 1.25, 0))
 		if not teleski():
 			boite.call(Vector3(2.2, 1.0, 2.6), Vector3(0, y0 + H_CABLE_GARE + 1.9, zc))
+		if alpha != null and alpha.aval == aval:
+			for q in alpha.collisions():
+				boite.call(q[0], (q[1] as Vector3) + Vector3(0, y0, 0))
 
 
 ## Corps de collision d'un véhicule : À PART du véhicule (qui peut être en
@@ -3651,6 +3694,10 @@ func _corps_vehicule(i: int) -> void:
 
 # --- portillons ---------------------------------------------------------------------
 
+const TelesiegeCrete: GDScript = preload("res://scripts/telesiege_crete.gd")
+const GareAlpha: GDScript = preload("res://scripts/gare_alpha.gd")
+var crete: RefCounted = null            # TelesiegeCrete : la ligne passe par-dessus une crête (d_crete)
+var alpha: RefCounted = null            # GareAlpha : motrice et tension sur un chariot (réglage « gare_alpha »)
 var tapis: TapisTsf = null              # tapis roulant d'embarquement de la gare aval (réglage « tapis_embarquement »)
 var _portillons_gares: Array = []      # [aval, [vantaux], [formes de collision], t depuis passage, x précédent]
 
@@ -4305,6 +4352,8 @@ func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 		RemonteeKit.boite_en(g, Vector3(2.0, 0.9, 2.2), c + Vector3(0, 1.17, 0), "galva_pylone")
 	if teleski():
 		pass         # (TKD : moteur sur la charpente du départ, contrepoids au fût de l'arrivée — TeleskiGare)
+	elif GareAlpha.cote(self) != "":
+		pass         # (gare alpha : moteur et vérins sur son chariot ; à l'autre bout, simple renvoi)
 	elif aval:
 		# chariot de tension : glissières et vérin vers l'arrière de la gare
 		for sx in [-0.8, 0.8]:
@@ -6132,6 +6181,8 @@ func _process_corps(delta: float) -> void:
 		(pl[0] as Node3D).rotation.y = fposmod((pl[0] as Node3D).rotation.y + float(pl[1]) * regime() * delta, TAU)
 	for pl2 in _poulies_3s:
 		(pl2[0] as Node3D).rotate_object_local(Vector3.UP, float(pl2[1]) * regime() * delta)
+	if alpha != null:
+		alpha.avancer(delta)
 	# (après la pose des véhicules : la perche tendue vers un skieur dessiné n'est plus reprise par la ligne)
 	_maj_passagers_dessines(delta)
 
@@ -7440,6 +7491,8 @@ func _maj_sieges_vides(delta: float) -> void:
 	for i in range(_vehicules.size()):
 		var pc: Vector3 = _point_cable(float(_vehicules[i][1]))[0]
 		o[i] = 1 if passagers(i, _cote(pc) == xm) == 0 else 0
+		if crete != null and crete.avance(i, _cote(pc) == xm) > -TelesiegeCrete.LEVE_GARDE_CORPS:
+			o[i] = 1             # (relevé avant le quai du sommet ; vide ensuite)
 	_noyau.set_sieges_vides(o)
 
 
@@ -7770,6 +7823,8 @@ func zeta_cable() -> float:
 func motrice_aval() -> bool:
 	if teleski() or retour_en_potence():
 		return true
+	if GareAlpha.cote(self) != "":
+		return GareAlpha.ici(self, true)
 	var entr: String = String(reglage("entrainement", ""))
 	if entr.begins_with("cardan_"):
 		return entr == "cardan_aval"
@@ -8370,6 +8425,10 @@ func puissance_kw() -> float:
 	for c in _charges[1]:
 		pd += (c as Vector2).y * _tension
 	var n_brin: float = long_c / maxf(espacement, 8.0)
+	if crete != null:
+		# (les deux versants chargés montent ensemble : leurs dénivelés s'ajoutent, à la charge de leur part chargée)
+		var p_v: float = OccupationRemontees.PAX_KG * places_vehicule() * 9.81 / maxf(espacement, 8.0) * crete.denivele()
+		return (p_v * occupation_en(0.0, true) * vitesse_reelle + 0.1 * p_v * OCCUPATION * vitesse * regime()) / 1000.0
 	var p_nom: float = (_poids_vehicule(true) - _poids_vehicule(false)) * n_brin * dh / long_c * vitesse
 	# pertes : un dixième de la puissance nominale (charge de référence, OCCUPATION en montée), même à vide
 	var p_ref: float = OccupationRemontees.PAX_KG * places_vehicule() * OCCUPATION * 9.81 * n_brin * dh / long_c * vitesse
@@ -8827,6 +8886,8 @@ func _placer(i: int) -> void:
 	# siège sans bulle : ce sont les passagers qui baissent le garde-corps — un siège vide monte et redescend
 	# garde-corps relevé (retour d'utilisateur du 24/11/2026 ; sièges à bulle inchangés : la bulle est automatique)
 	if not v.cabine and v._bulle == null and not teleski() and is_nan(v.psi0_joueur) and passagers(i, montee_v) == 0:
+		gc = 0.0
+	if crete != null and crete.avance(i, montee_v) > -TelesiegeCrete.LEVE_GARDE_CORPS:
 		gc = 0.0
 	v.ouvrir_pince(ouverture)
 	v.garde_corps(gc)

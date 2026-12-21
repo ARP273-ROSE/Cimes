@@ -495,7 +495,43 @@ func x_releve() -> float:
 	return lg.x_debarquement(false) - 3.0 if lg.fixe() else LigneRemontee.L_FREIN - 2.0
 
 
+## Télésiège qui passe une crête (TelesiegeCrete) : consignes d'embarquement aux deux gares, d'arrivée avant le quai de
+## chaque brin ; la plaque « débarquement obligatoire » est posée avec les quais du sommet.
+func _telesiege_crete() -> void:
+	for e in lg._pyl:
+		var py: PyloneRemontee = e[0]
+		if py.visible and py.style != "gare":
+			_numero_fut(_lot("Panneaux_%s" % py.name), py, py.transform * py._xf_tete)
+	var C: GDScript = LigneRemontee.TelesiegeCrete
+	var L: float = lg.longueur_h()
+	for montee in [true, false]:
+		_xb = lg._x_brin(montee)
+		_s = signf(_xb)
+		_inv = not montee
+		var sens: float = 1.0 if montee else -1.0
+		var n: String = "" if montee else "_amont"
+		var la: RefCounted = _lot("Panneaux_debarquement" + n)
+		var dq: float = lg.d_crete - sens * float(C.RECUL_QUAI)
+		# (au pied du replat, avant que le garde-corps se relève ; la potence passe à côté du pylône du bord)
+		var dc: float = dq - sens * 11.0
+		_potence(la, -dc, lg.y_cable(dc, montee) + _yeux() + 0.8, ["arrivee", "relever", "spatules"], false, 0.0, arrondi(absf(dq - dc)))
+		_potence(la, -dq, lg.terrain(dq) + 3.0, ["debarquez"], true, 1.5)
+		var lp: RefCounted = _lot("Panneaux_embarquement" + n)
+		var d0: float = 1.5 if montee else L - 1.5
+		_potence(lp, -d0, lg.y_cable(d0, montee) + _yeux() + 0.45, ["abaisser"], true, 0.0)
+		_potence(lp, lg.point_embarquement(montee).z, lg.terrain(0.0 if montee else L) + 3.0, ["asseyez"], true, 1.5)
+	_xb = lg._x_brin(true)
+	_s = signf(_xb)
+	_inv = false
+
+
+var _inv: bool = false                    # plaques tournées vers la gare amont
+
+
 func _telesiege() -> void:
+	if lg.crete != null:
+		_telesiege_crete()
+		return
 	var L: float = lg.longueur_h()
 	var dd: float = L + lg.x_debarquement(false)
 	var arrive: bool = not (lg.jumelee != null and lg.role == "bas" and lg.continu)
@@ -601,7 +637,7 @@ func _potence(l: RefCounted, z: float, y_haut: float, genres: Array, gare: bool,
 		l.barre(Vector3(xp, y_haut + 0.09, z), Vector3(x - _s * w * 0.4, y_haut + 0.09, z), 0.06, 0.06, 5)
 	var y: float = y_haut - w * 2.0 / 3.0
 	for g in genres:
-		var b: Transform3D = Transform3D(Basis.IDENTITY, Vector3(x, y, z + 0.045))
+		var b: Transform3D = Transform3D(Basis(Vector3.UP, PI) if _inv else Basis.IDENTITY, Vector3(x, y, z + (-0.045 if _inv else 0.045)))
 		if String(g) == "arrivee":
 			_arrivee(l, b, metres, true)
 		else:

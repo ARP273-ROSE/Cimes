@@ -307,6 +307,12 @@ const P: Dictionary = {
 		"quoi": ["Un bouton d'arrêt a été actionné en gare.", "A station stop button was pressed."],
 		"faire": ["Trouver qui a appuyé et pourquoi, RÉARMER, puis DÉMARRER.", "Find who pressed it and why, RESET, then START."],
 		"interdit": ["Réarmement avant d'avoir vérifié.", "Reset before checking."]},
+	# portique de non-débarquement (sommet d'un télésiège de crête, TelesiegeCrete) : jamais au hasard
+	"non_debarquement": {"g": ["tsf"], "grav": "arret", "cap": 0.0, "stop": "urgence", "duree": 20.0, "voyant": "secu_ligne",
+		"poids": 0.0, "nom": ["Portique de non-débarquement", "Failure-to-unload gate"],
+		"quoi": ["Un passager est resté assis après le quai : le portique a arrêté la ligne.", "A passenger stayed seated past the ramp: the gate stopped the line."],
+		"faire": ["Faire descendre le passager, RÉARMER, puis DÉMARRER.", "Get the passenger off, RESET, then START."],
+		"interdit": ["Démarrage avec un passager au-delà du quai.", "Start with a passenger beyond the ramp."]},
 	"chute_debarquement": {"g": ["tsd", "tsf"], "grav": "arret", "cap": 0.0, "stop": "normal", "duree": 30.0, "voyant": "secu_ligne",
 		"poids": 3.0, "nom": ["Chute au débarquement", "Fall at unloading"],
 		"quoi": ["Un skieur est tombé en descendant du siège : l'agent a arrêté la ligne.", "A skier fell getting off the chair: the attendant stopped the line."],
