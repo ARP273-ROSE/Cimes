@@ -137,6 +137,7 @@ var sons_ski: SonsSki = null             # skis sur la neige, vent de dehors sel
 ## pistes balisées, fantôme des descentes d'un utilisateur (à ski)
 var domaine: DomaineSkiable = null
 var remontees: RemonteesDomaine = null    # remontées mécaniques posées sur le domaine
+var traces_neige: TracesNeige = null     # neige fraîche : couloirs du décor, trace des skis
 var _skiertest: int = 0                    # --skiertest : 1 = attendre le relief, 2 = fait
 ## la boucle toute seule (bouton AUTO du skieur, touche X)
 var skieur_auto: SkieurAuto = null
@@ -2034,6 +2035,9 @@ func _creer_skieur() -> void:
 	sons_ski.skieur = skieur
 	sons_ski.domaine = domaine
 	add_child(sons_ski)
+	traces_neige = TracesNeige.new()
+	traces_neige.preparer(self)
+	add_child(traces_neige)
 	skieur.conduite_demandee.connect(_skieur_conduit)
 	skieur.chute.connect(func() -> void:
 		if commandes_skieur != null:

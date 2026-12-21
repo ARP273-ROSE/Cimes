@@ -3610,7 +3610,7 @@ func _shader(code: String) -> ShaderMaterial:
 	var sh: Shader = _shaders_code.get(code)
 	if sh == null:
 		sh = Shader.new()
-		sh.code = code
+		sh.code = TracesNeige.injecter(code)
 		_shaders_code[code] = sh
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = sh
@@ -3719,9 +3719,12 @@ func _hiver_mat(m: ShaderMaterial, pistes_ok: bool) -> void:
 				var im_p: Image = DonneesStation.image("pistes_masque.png", "") if DonneesStation.chemin("pistes_masque.png", "") != "" else null
 				if im_p != null:
 					_tex_pistes = ImageTexture.create_from_image(im_p)
+					TracesNeige.garder_masque(im_p)
 			else:
 				_tex_pistes = load("res://textures/web/pistes_masque.png" if OS.has_feature("web")
 					else "res://textures/pistes_masque.png") as Texture2D
+				if _tex_pistes != null:
+					TracesNeige.garder_masque(_tex_pistes.get_image())
 		if _tex_pistes != null:
 			m.set_shader_parameter("pistes", _tex_pistes)
 			m.set_shader_parameter("avec_pistes", 1.0)

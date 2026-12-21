@@ -1899,6 +1899,9 @@ func _glisser(delta: float, cmd: Vector2, schuss: bool) -> void:
 	# neige et air ; chasse-neige
 	vit = v.length()
 	var dec: float = MU_NEIGE * G * n.y + (K_AIR_SCHUSS if schuss else K_AIR) * vit * vit
+	# (neige fraîche : le travail de tassement sous les skis, de l'enfoncement qui fait aussi la trace)
+	if chemin.is_empty():
+		dec += TracesNeige.deceleration
 	if cmd.y < -0.2:
 		dec += (DEC_DERAPAGE if expert else DEC_CHASSE) * minf(1.0, -cmd.y)
 	if vit > 1e-3:
