@@ -18,6 +18,8 @@ extends Node3D
 ##             autour de la verticale de son centre, comme une pièce boite) : le rocher n'est ni dessiné ni
 ##             solide dans ces boîtes — bouche d'une galerie creusée dans le rocher, dont le sol, les parois et la voûte
 ##             sont d'autres pièces (sous la surface du rocher on marche librement : elle n'arrête que d'un côté) ;
+##   percement c, t [lx, ly, lz], cap : le relief de la station n'est pas dessiné dans cette boîte (il porte toujours) —
+##             sol d'une halle posé au ras du terrain, que la neige perçait par plaques ;
 ##   rocher    c (origine), lo, hi (boîte des sommets), complet et leger {nv, nt, d}, percer (comme « relief ») : maillage
 ##             fermé tiré d'un nuage de points (parois et surplombs compris, ce qu'une grille de hauteurs ne sait pas
 ##             faire) ; d : base64 d'un bloc compressé (zlib) — nv × 3 u16 (place dans la boîte), nv × 3 i8 (normale),
@@ -618,7 +620,7 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			var y: Vector3 = axe.normalized()
 			var x0: Vector3 = (Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).cross(y).normalized()
 			var bz: Basis = Basis(x0, y, x0.cross(y))
-			F.cylindre(m, Transform3D(bz, c), float(p["r"]), float(p["r"]), 0.0, axe.length(), 6)
+			F.cylindre(m, Transform3D(bz, c), float(p["r"]), float(p["r"]), 0.0, axe.length(), 6 if float(p["r"]) < 0.25 else 24)
 		"relief":
 			# rocher levé finement (aiguille, piton) : hauteurs au-dessus de c, rangées du nord au sud, d'ouest en est ;
 			# une valeur négative est un trou (le relief de la station y reste seul). Facettes peu pentues : « m_plat ».
@@ -695,6 +697,14 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			_percer(p.get("percer"), (c as Vector3).y - 30.0, y1, solide)
 		"rocher":
 			return _rocher(p, c, solide, corps)
+		"percement":
+			var tp: Variant = _v3(p.get("t"), 0.1, 300.0)
+			if tp == null or _percees_local.size() >= 8:
+				return false
+			var ap: float = -deg_to_rad(float(p["cap"])) if _nombre(p.get("cap"), -360.0, 360.0) else 0.0
+			_percees_solides = false
+			_percees_local.append(Transform3D(Basis(Vector3.UP, ap) * Basis.from_scale((tp as Vector3) * 0.5),
+				(c as Vector3) + Vector3(0.0, (tp as Vector3).y * 0.5, 0.0)))
 		"coupole":
 			if not _nombre(p.get("r"), 0.2, 60.0):
 				return false

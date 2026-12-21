@@ -3,7 +3,7 @@
 ## il y attend d'être monté. Le chemin est lu dans l'annexe des édifices : pièces « chemin » {"nom", "pts": [[x, y, z], …]}
 ## dans le repère de l'édifice (rien n'en est dessiné). Contrôles : chaque point atteint à moins de TOL m, à sa hauteur, sans
 ## repêchage (chute sous le sol) ; un chemin nommé « mur … » finit derrière un mur visible, qui DOIT arrêter le skieur ; ascenseur : portes, trajet, arrivée debout.
-##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_chemin_pied.gd -- --mode=normal --station=X.cimes [--nom=N]
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_chemin_pied.gd -- --mode=normal --station=X.cimes [--nom=N] [--sonde] [--poteaux=LIGNE]
 extends SceneTree
 
 const TOL: float = 0.45
@@ -24,12 +24,16 @@ var _y_asc: float = 0.0
 var _n_asc: int = 0
 var _nom: String = ""
 var _fini: bool = false
+var _sonde: int = -1
+var _ligne_poteaux: String = ""
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--nom="):
 			_nom = a.trim_prefix("--nom=")
+		elif a.begins_with("--poteaux="):
+			_ligne_poteaux = a.trim_prefix("--poteaux=")
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -53,7 +57,11 @@ func _suivant() -> void:
 	_d_min = INF
 	_asc = false
 	if _c >= _chemins.size():
-		_finir()
+		# (les poteaux en dernier, skieur resté au bout du dernier chemin : la ligne la plus proche est alors construite)
+		_main.skieur.entree = Vector2.ZERO
+		_t = 0.0
+		if _ligne_poteaux == "":
+			_finir()
 		return
 	var sk: Node = _main.skieur
 	var p: Vector3 = _chemins[_c][1][0]
@@ -66,6 +74,59 @@ func _suivant() -> void:
 	sk.refuge = p
 	sk.dernier_sol = p
 	print("chemin « %s » : %d points, départ %s" % [_chemins[_c][0], (_chemins[_c][1] as Array).size(), str(p.round())])
+
+
+## Sous un point : sol affiché (hauteur_sol) et tout ce qui porte à moins de 60 m, de haut en bas (rayons).
+func _sonder(p: Vector3) -> String:
+	var l: PackedStringArray = PackedStringArray()
+	var de: Vector3 = p + Vector3(0.0, 60.0, 0.0)
+	var bas: Vector3 = p - Vector3(0.0, 60.0, 0.0)
+	var etat: PhysicsDirectSpaceState3D = _main.get_world_3d().direct_space_state
+	for k in range(12):
+		var r: Dictionary = etat.intersect_ray(PhysicsRayQueryParameters3D.create(de, bas, CollisionsJeu.COUCHE_DECOR | CollisionsJeu.COUCHE_RELIEF))
+		if r.is_empty():
+			break
+		l.append("%.2f %s" % [(r["position"] as Vector3).y, "relief" if ((r["collider"] as CollisionObject3D).collision_layer & CollisionsJeu.COUCHE_RELIEF) != 0
+			else String((r["collider"] as Node).name)])
+		de = (r["position"] as Vector3) - Vector3(0.0, 0.05, 0.0)
+	return "point à %.2f, sol affiché %.2f, porte : %s" % [p.y, _main.relief.hauteur_sol(p.x, p.z), "rien" if l.is_empty() else ", ".join(l)]
+
+
+## `--poteaux=LIGNE` : portiques bas d'un téléphérique de service (réglage « portiques »). Pour chacun, un rayon à 1,2 m du sol,
+## 0,5 m de part et d'autre du plan du portique, doit toucher « CollisionsLigne » sur chaque poteau dessiné et rien au milieu.
+func _poteaux(cle: String) -> void:
+	var lg: Node3D = null
+	for e in _main.remontees.lignes:
+		if String(e[0].name) == cle:
+			lg = e[0]
+	if lg == null or not lg.is_inside_tree():
+		_verif("poteaux : ligne %s" % cle, false, "introuvable")
+		return
+	var etat: PhysicsDirectSpaceState3D = _main.get_world_3d().direct_space_state
+	var bons: int = 0
+	var milieux: int = 0
+	var faux: PackedStringArray = PackedStringArray()
+	for p in lg.pylones:
+		var d: float = float(p["d"])
+		for sx in [-1.0, 0.0, 1.0]:
+			var x: float = sx * (float(lg.voie) * 0.5 + 1.8)
+			var g: Vector3 = lg.to_global(Vector3(x, 0.0, -d))
+			g.y = _main.relief.hauteur_sol(g.x, g.z) + 1.2
+			var dz: Vector3 = lg.global_transform.basis.z.normalized() * 0.5
+			var touche: bool = false
+			for s in [-1.0, 1.0]:
+				var r: Dictionary = etat.intersect_ray(PhysicsRayQueryParameters3D.create(g - dz * s, g + dz * s, CollisionsJeu.COUCHE_DECOR))
+				touche = touche or (not r.is_empty() and String((r["collider"] as Node).name) == "CollisionsLigne")
+			if sx == 0.0 and not touche:
+				milieux += 1
+			elif sx != 0.0 and touche:
+				bons += 1
+			else:
+				faux.append("d %.0f, x %.1f" % [d, x])
+	var n: int = lg.pylones.size()
+	_verif("%s : poteaux des portiques solides, passage libre au milieu" % cle, n > 0 and faux.is_empty(),
+		"%d portiques, voie de %.1f m, %d poteaux touchés sur %d, %d milieux libres%s" % [n, float(lg.voie), bons, 2 * n, milieux,
+		"" if faux.is_empty() else " ; faux : " + ", ".join(faux)])
 
 
 func _heurte() -> String:
@@ -102,6 +163,8 @@ func _tick() -> void:
 		return
 	var sk: CharacterBody3D = _main.skieur
 	if _ed == null:
+		if _main.remontees == null or not _main.remontees.pret:
+			return
 		_ed = get_root().find_child("Edifices", true, false)
 		if _ed == null or not _ed.get("pret"):
 			_ed = null
@@ -116,8 +179,21 @@ func _tick() -> void:
 		sk.repeche.connect(func() -> void: _repeches += 1)
 		_suivant()
 		return
+	if _c >= _chemins.size():
+		_t += 1.0 / 60.0
+		var construite: bool = false
+		for e in _main.remontees.lignes:
+			construite = construite or (String(e[0].name) == _ligne_poteaux and bool(e[0].get("pret")) and e[0].find_child("CollisionsLigne", true, false) != null)
+		if (construite and _t > 1.0) or _t > 120.0:
+			_poteaux(_ligne_poteaux)
+			_finir()
+		return
 	var pts: Array = _chemins[_c][1]
 	var but: Vector3 = pts[_k]
+	if "--sonde" in OS.get_cmdline_user_args() and _sonde != _c:
+		_sonde = _c
+		for q in [pts[0], pts[-1]]:
+			print("       sonde (%.1f, %.1f) : %s" % [q.x, q.z, _sonder(q)])
 	var p: Vector3 = sk.global_position
 	var plan: Vector2 = Vector2(but.x - p.x, but.z - p.z)
 	_t += 1.0 / 60.0

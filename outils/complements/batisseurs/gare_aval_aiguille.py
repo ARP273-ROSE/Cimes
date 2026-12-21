@@ -173,14 +173,6 @@ def gare() -> dict:
     p.boite([0, 13.1, 2.4], [2 * W - 1.0, 0.12, 4.4], "acier_sombre", solide=False)
     for z in (0.3, 4.5):
         barre([-(W - 0.5), 14.2, z], [W - 0.5, 14.2, z], 0.035)
-    # escalier raide entre les deux voies (|x| < 0,5 m), du sol de la halle à la passerelle
-    ne, z_bas = 16, 15.0
-    for s in (-1, 1):
-        barre([s * 0.5, 0.0, z_bas], [s * 0.5, 13.1, 4.4], 0.06)
-    for k in range(ne):
-        yk = 13.1 * (k + 1) / (ne + 1)
-        zk = z_bas - (z_bas - 4.4) * (k + 1) / (ne + 1)
-        p.boite([0, yk - 0.05, zk], [1.0, 0.05, 0.35], "acier_sombre", solide=False)
     # poutres des sabots au-dessus de chaque voie, pendues aux traverses hautes, et butons vers le fond
     for s in (-1, 1):
         barre([s * 4.0, 10.6, -1.6], [s * 4.0, 10.6, 9.0], 0.20)
@@ -242,7 +234,7 @@ def acces(p: Pieces) -> None:
         p.boite([(xd + d) / 2, 3.9 + 0.45 * k, z1 + 1.12], [d - xd - 0.4, 0.14, 0.1], "bois_rouge", solide=False)
     # toit plat en porte-à-faux : dalle fine, débord de 7 m vers la place et de 4 m sur les côtés, sous-face claire
     p.boite([0, hc + 0.6, (z0 + z1 + 7.0) / 2], [2 * d + 8.0, 0.55, z1 - z0 + 7.0 + 1.0], "blanc_gris")
-    p.boite([0, hc + 0.6, z0 - 0.5], [2 * d + 8.0, 0.6, 1.0], "blanc_gris")
+    p.boite([0, hc + 0.6, z0 + 0.15], [2 * d + 8.0, 0.6, 0.3], "blanc_gris")       # (il traversait le mur du fond de la halle)
     p.boite([0, hc, zc], [2 * d, 0.6, z1 - z0], "blanc_gris")
     # inscriptions de lieu, lettres sombres au-dessus de la baie (vers la place)
     sombre = [0.16, 0.15, 0.14]

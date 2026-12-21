@@ -67,11 +67,13 @@ def arrivee_t1() -> dict:
     p = P()
     L, D, H = 13.0, 9.0, 15.5           # longueur jusqu'à la halle de correspondance, demi-largeur, égout du toit
     HAUT = H + 2.2                     # toit à un pan, haut vers la ligne
+    # (le mur de droite est serré contre le quai : la ligne de service passe à 11,2 m de l'axe, nacelles jusqu'à 8,7 m)
+    MUR = {-1: -D - 0.3, 1: 7.9}
     for s in (-1, 1):
         # murs latéraux de béton clair, montants de façade
-        p.boite([s * (D + 0.3), -1.5, L / 2 - 0.5], [0.6, H + 1.5, L + 1.0], BETON_CLAIR)
-        p.boite([s * (D + 0.3), H, L / 2 - 0.5], [0.6, 1.2, L + 1.0], BETON_CLAIR)
-        p.boite([s * (D + 1.1), -1.5, -0.5], [1.6, HAUT + 1.0, 1.4], BETON_CLAIR)
+        p.boite([MUR[s], -1.5, L / 2 - 0.5], [0.6, H + 1.5, L + 1.0], BETON_CLAIR)
+        p.boite([MUR[s], H, L / 2 - 0.5], [0.6, 1.2, L + 1.0], BETON_CLAIR)
+        p.boite([s * (D + 1.1) if s < 0 else 8.0, -1.5, -0.5], [1.6 if s < 0 else 0.9, HAUT + 1.0, 1.4], BETON_CLAIR)
         # garde-corps turquoise au bord du quai, de part et d'autre des voies
         p.garde_droit((s * 7.0, -0.8), (s * 7.0, 10.0), 0.0, "turquoise")
         # arcs-guides : tube courbe (trois segments) qui reçoit la cabine de chaque côté de l'entrée
@@ -81,10 +83,10 @@ def arrivee_t1() -> dict:
         p.barre([s * 7.6, 0.0, 0.0], [s * 7.6, 0.6, 0.0], 0.11, "galva")
     # passerelles d'entretien suspendues au-dessus de la baie, deux niveaux, garde-corps (au-dessus des chariots)
     for y, z0, z1 in ((10.6, 0.5, 4.5), (13.2, 2.5, 7.5)):
-        p.boite([0, y, (z0 + z1) / 2], [2 * D - 0.6, 0.12, z1 - z0], "galva", solide=False)
+        p.boite([-0.6, y, (z0 + z1) / 2], [16.2, 0.12, z1 - z0], "galva", solide=False)
         for zz in (z0, z1):
-            p.barre([-(D - 0.3), y + 1.1, zz], [D - 0.3, y + 1.1, zz], 0.035, "galva")
-        for x in (-(D - 0.3), -3.0, 3.0, D - 0.3):
+            p.barre([-(D - 0.3), y + 1.1, zz], [7.5, y + 1.1, zz], 0.035, "galva")
+        for x in (-(D - 0.3), -3.0, 3.0, 7.5):
             p.barre([x, y, (z0 + z1) / 2], [x, HAUT - 0.4, (z0 + z1) / 2], 0.05, "galva")
     for s in (-1, 1):
         # poutres des sabots au-dessus de chaque voie
@@ -106,11 +108,11 @@ def arrivee_t1() -> dict:
     p.escalier(xg - 0.6, 8.6, 3.6, 4.5, 9.0)
     p.boite([xg - 0.6, 4.4, 8.3], [1.2, 0.1, 0.8], "galva", solide=False)
     p.boite([xg - 0.6, 8.9, 3.3], [1.2, 0.1, 0.8], "galva", solide=False)
-    # à droite : mât d'antennes en treillis, paraboles (disques) et panneaux
-    xm = D + 1.9
+    # à droite : mât d'antennes en treillis sur le toit, paraboles (disques) et panneaux
+    xm = 8.0
     for dz in (0.0, 0.6):
-        p.barre([xm, 0.0, 6.0 + dz], [xm, HAUT + 5.0, 6.0 + dz], 0.05, "galva")
-    for y in (HAUT - 3.0, HAUT, HAUT + 2.5):
+        p.barre([xm, H, 6.0 + dz], [xm, HAUT + 5.0, 6.0 + dz], 0.05, "galva")
+    for y in (HAUT + 1.0, HAUT + 2.5):
         p.cyl([xm + 0.5, y, 6.3], 0.45, 0.15, "blanc_gris", solide=False)
     p.boite([xm + 0.2, HAUT + 3.2, 6.3], [0.3, 1.4, 0.5], "blanc_gris", solide=False)
     return p
@@ -123,8 +125,12 @@ def depart_t2() -> list:
     D, H, F = 15.5, 12.0, 41.0         # demi-largeur, plafond de la halle basse, fond de la halle de correspondance
     for s in (-1, 1):
         # murs latéraux : soubassement de béton clair, bardage nervuré au-dessus
-        p.boite([s * (D + 0.3), -1.5, (F - 1.0) / 2], [0.6, 4.5, F + 1.0], BETON_CLAIR)
-        p.boite([s * (D + 0.3), 3.0, (F - 1.0) / 2], [0.6, H - 3.0, F + 1.0], BARDAGE)
+        # (à l'ouest, baie de z = 15 à 35 m : la ligne de service la traverse de biais, gare_service_plan.py)
+        for z0, z1 in (((-1.0, F),) if s > 0 else ((-1.0, 15.0), (35.0, F))):
+            p.boite([s * (D + 0.3), -1.5, (z0 + z1) / 2], [0.6, 4.5, z1 - z0], BETON_CLAIR)
+            p.boite([s * (D + 0.3), 3.0, (z0 + z1) / 2], [0.6, H - 3.0, z1 - z0], BARDAGE)
+        if s < 0:
+            p.boite([s * (D + 0.3), 7.3, 25.0], [0.6, H - 7.3, 20.0], BARDAGE)
         p.fenetres([s * (D + 0.62), 3.0, (F - 1.0) / 2], 0.0 if s > 0 else 180.0, 60, 0.68, 0.06, H - 3.0, "galva",
                    saillie=0.05)
         # pignon triangulaire vitré au-dessus de chaque voie, toit à deux pans dans l'axe de la voie
@@ -157,18 +163,23 @@ def depart_t2() -> list:
     p.boite([0, H, (16.0 + F) / 2], [2 * D + 1.2, 0.5, F - 16.0], BETON_CLAIR)
     # halle de correspondance : sol au niveau des quais, mur du fond ouvert vers l'arrivée du tronçon 1
     p.boite([0, -0.6, (16.0 + F) / 2], [2 * D, 0.6, F - 16.0], "beton")
-    p.boite([-(D + 3.0) / 2 - 1.5, -1.5, F + 0.3], [D - 3.0, H + 1.5, 0.6], BETON_CLAIR)
+    # (baie des nacelles de la ligne de service dans ce mur, x de -11,4 à -2,8 m : elles la passent de biais, plancher
+    # presque au ras du sol ; linteau à 6 m)
+    p.boite([-14.2, -1.5, F + 0.3], [5.6, 4.5, 0.6], BETON_CLAIR)
+    p.boite([-14.2, 3.0, F + 0.3], [5.6, 3.0, 0.6], BARDAGE)
+    p.boite([-9.7, 6.0, F + 0.3], [14.6, H - 6.0, 0.6], BARDAGE)
+    p.boite([-2.6, -1.5, F + 0.3], [0.4, 7.5, 0.6], BETON_CLAIR)
     # deux puits de contrepoids sous la halle : margelle, grille, garde-corps ; contrepoids visible au fond
     for s in (-1, 1):
-        c = [s * 10.0, 0.0, 30.0]
+        c = [s * 9.0, 0.0, 20.5]        # (hors du couloir de la ligne de service)
         p.cyl([c[0], -24.0, c[2]], 3.4, 24.0, "beton", solide=False)
         p.cyl([c[0], -6.0, c[2]], 2.5, 3.0, "acier_sombre", solide=False)
         p.cyl([c[0], -0.02, c[2]], 3.0, 0.04, "galva", solide=False)
         p.append(dict(f="garde_corps", c=c, r=3.2, h=1.1, m="turquoise"))
-    # escalier et passerelle le long du mur ouest de la halle, vers la salle de la machinerie
-    p.escalier(-(D - 1.0), 18.0, 26.0, 0.0, 4.2)
-    p.boite([-(D - 1.0), 4.1, 32.0], [1.6, 0.15, 12.0], "galva", solide=False)
-    p.garde_droit((-(D - 1.8), 26.0), (-(D - 1.8), 38.0), 4.2, "turquoise")
+    # escalier et passerelle le long du mur est de la halle, vers la salle de la machinerie
+    p.escalier(D - 1.0, 18.0, 26.0, 0.0, 4.2)
+    p.boite([D - 1.0, 4.1, 32.0], [1.6, 0.15, 12.0], "galva", solide=False)
+    p.garde_droit((D - 1.8, 26.0), (D - 1.8, 38.0), 4.2, "turquoise")
     # niveau haut : salle de la machinerie du tronçon 2 au-dessus de la halle de correspondance, façade vitrée vers les
     # quais ; poulies motrices (roues rouges couchées), réducteurs et moteurs, poulie de renvoi verte
     zm0, zm1, hm = 17.0, 36.0, 8.0
@@ -185,10 +196,8 @@ def depart_t2() -> list:
     # terrasse côté aval (vers la vallée, -x) : dalle, garde-corps turquoise
     p.boite([-(D + 6.0), -1.2, 30.0], [12.0, 1.2, 20.0], BETON_CLAIR)
     p.garde_droit((-(D + 12.0), 20.0), (-(D + 12.0), 40.0), 0.0, "turquoise")
-    p.garde_droit((-(D + 12.0), 20.0), (-(D + 0.6), 20.0), 0.0, "turquoise")
+    p.garde_droit((-(D + 12.0), 20.0), (-(D + 9.2), 20.0), 0.0, "turquoise")
     p.garde_droit((-(D + 12.0), 40.0), (-(D + 0.6), 40.0), 0.0, "turquoise")
-    # porte du mur ouest vers la terrasse
-    p.boite([-(D + 0.66), 0.0, 30.0], [0.1, 2.4, 2.0], "brun_sombre", solide=False)
     return p
 
 
