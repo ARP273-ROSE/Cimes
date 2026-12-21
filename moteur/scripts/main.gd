@@ -133,6 +133,7 @@ var avec_funiculaire: bool = String((DonneesStation.table("FUNICULAIRE") as Dict
 ## vue 3D embarquée dans le PC : sons du quai et du dehors (le PC joue ceux
 ## de la rame), dernier état du skieur envoyé au PC
 var sons_skieur: SonsSkieur = null
+var sons_ski: SonsSki = null             # skis sur la neige, vent de dehors selon l'allure
 ## pistes balisées, fantôme des descentes d'un utilisateur (à ski)
 var domaine: DomaineSkiable = null
 var remontees: RemonteesDomaine = null    # remontées mécaniques posées sur le domaine
@@ -1991,6 +1992,8 @@ func _poser_domaine() -> void:
 	domaine = DomaineSkiable.new()
 	domaine.name = "DomaineSkiable"
 	add_child(domaine)
+	if sons_ski != null:
+		sons_ski.domaine = domaine
 	# piques quand on croise un moniteur ESF et ses élèves, un compétiteur, un débutant, un skieur à terre
 	domaine.skieur_croise.connect(func(t: String) -> void:
 		if not mode_skieur or commandes_skieur == null:
@@ -2026,6 +2029,11 @@ func _creer_skieur() -> void:
 	skieur.name = "Skieur"
 	add_child(skieur)
 	skieur.relief = relief
+	sons_ski = SonsSki.new()
+	sons_ski.name = "SonsSki"
+	sons_ski.skieur = skieur
+	sons_ski.domaine = domaine
+	add_child(sons_ski)
 	skieur.conduite_demandee.connect(_skieur_conduit)
 	skieur.chute.connect(func() -> void:
 		if commandes_skieur != null:
