@@ -607,7 +607,9 @@ func masque() -> Array:
 				var u: float = clampf((sj - sa) / maxf(sb - sa, 0.01), 0.0, 1.0)
 				var xc: float = lerpf((pts[k] - a).dot(lat_m), (pts[k + 1] - a).dot(lat_m), u)
 				var r0: int = clampi(int(ceil((xc - demi + demi_m) / px_t)), 0, larg - 1)
-				var r1: int = clampi(int(floor((xc + demi + demi_m) / px_t)), 0, larg - 1)
+				# (rangées ENTIÈRES dans la trace : une rangée à cheval perçait le relief au-delà du maillage, une bande vide
+				# de 40 cm se voyait le long de la trace)
+				var r1: int = clampi(int(floor((xc + demi + demi_m) / px_t)) - 1, 0, larg - 1)
 				if r1 >= r0:
 					img.fill_rect(Rect2i(j, y0 + r0, 1, r1 - r0 + 1), Color.WHITE)
 	return [img, axes, dims]

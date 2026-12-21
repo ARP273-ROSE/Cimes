@@ -69,7 +69,21 @@ func _mesurer(relief: ReliefBuilder) -> bool:
 		c.couloirs.size(), img.get_width(), img.get_height(), n, CREUX, perces, 100.0 * perces / maxf(n, 1.0), absents, CouloirsTkd.MAX_TKD])
 	for k in mal:
 		print("   non percé : %s, %d points" % [k, mal[k]])
-	var ok: bool = img.get_height() <= CouloirsTkd.HAUT_ATLAS and absents == 0 and perces >= 0.99 * n
+	# au bord du maillage de chaque trace, le relief ne doit PAS être percé par elle (bande vide)
+	var bords: int = 0
+	var vides: int = 0
+	for ic in range(c.couloirs.size()):
+		var co: Dictionary = c.couloirs[ic]
+		var pts: PackedVector2Array = co["pts"]
+		var lat: Vector2 = Vector2(-(co["dir"] as Vector2).y, (co["dir"] as Vector2).x)
+		for tr in co["troncons"]:
+			for i in range(int(tr[0]) + 1, int(tr[1])):
+				for cote in [-1.0, 1.0]:
+					bords += 1
+					if _blanc(img, m[1][ic], m[2][ic], pts[i] + lat * cote * (CouloirsTkd.DEMI_TRACE + CouloirsTkd.TALUS - 0.05)):
+						vides += 1
+	print("bords des traces : %d points, %d percés au-delà du maillage" % [bords, vides])
+	var ok: bool = vides == 0 and img.get_height() <= CouloirsTkd.HAUT_ATLAS and absents == 0 and perces >= 0.99 * n
 	# et dans le jeu : les traces du matériau sont celles qui entourent la caméra
 	relief._maj_traces_proches()
 	var recus: int = int((relief._mat_terrain as ShaderMaterial).get_shader_parameter("n_tkd"))
