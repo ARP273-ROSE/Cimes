@@ -4634,8 +4634,9 @@ var serrage_tkd: float = 0.0                    # 0 : douille droite sur le câb
 
 
 ## Écart de la perche sous les guides : elle pend à ses maillons, une partie seulement du basculement de l'attache.
+## (attache tournée sous une poulie de virage, écart < 0 : la perche pend droit)
 func ecart_perche() -> float:
-	return ecart_tkd * 0.36
+	return maxf(ecart_tkd, 0.0) * 0.36
 
 
 ## Douille à la pente du câble, écartée par les guides et basculée par la traction ; levier dans l'axe de la perche ;

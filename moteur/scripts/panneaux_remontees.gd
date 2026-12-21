@@ -7,6 +7,7 @@ extends RefCounted
 ## la ligne en un seul maillage. Construit avec la ligne, sur son fil.
 
 const Atlas: GDScript = preload("res://scripts/panneaux_atlas.gd")
+const VirageTkd: GDScript = preload("res://scripts/virage_tkd.gd")
 
 const PORTEE: float = 85.0                # faces (m)
 const PORTEE_WEB: float = 55.0
@@ -319,6 +320,10 @@ func _teleski() -> void:
 		var T: Transform3D = _repere_pylone(py, float(e[1]))
 		if lg.famille != "perche_debrayable":
 			_numero(l, py.transform * Transform3D(Basis.IDENTITY, Vector3(py.x_fut, h_fut + 0.20, 0)), py.numero, 0.26)
+		elif not py.virage_tkd.is_empty():
+			# (pylône de virage : plaque en tête du fût, le triangle juste au-dessus du matelas — photos)
+			y_num = VirageTkd.Y_PANNEAUX
+			_numero(l, py.transform * Transform3D(Basis.IDENTITY, Vector3(0, h_fut + 0.17, 0)), py.numero, 0.30)
 		else:
 			# (perches débrayables : chiffre noir peint sur le fût, face à la montée — photos)
 			y_num = _y_numero(py, h_fut, 2.60 if absf(py.virage) > VIRAGE_MINI else 2.0)
@@ -339,8 +344,8 @@ func _teleski() -> void:
 			var g: float = (GAB_MONTEE_TK if m else GAB_DESCENTE_TK) + L_TK * 0.5
 			if absf(x - xc) < g:
 				x = xc + (signf(py.x_fut - xc) if absf(py.x_fut - xc) > 0.01 else -_s) * g
-		var r_f: float = 0.20 if py.tkd_2026 else 0.165
-		var z: float = 0.24
+		var r_f: float = VirageTkd.R_FUT if not py.virage_tkd.is_empty() else (0.20 if py.tkd_2026 else 0.165)
+		var z: float = 0.36 if not py.virage_tkd.is_empty() else 0.24
 		# (dévers : hauteur comptée depuis la neige de la trace, pas depuis le pied du fût)
 		var y: float = maxf(Y_TK, Y_TK + lg._sol(lg._point_brin(float(e[1]), true).x, py.position.z) - py.position.y)
 		y = clampf(y, 2.15, maxf(2.15, py.hauteur - PyloneRemontee.DESSUS_BRAS_TELESKI - 0.95))

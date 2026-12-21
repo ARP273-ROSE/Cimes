@@ -56,6 +56,7 @@ func fixe() -> bool:
 
 
 const PanneauxRemontees: GDScript = preload("res://scripts/panneaux_remontees.gd")
+const VirageTkd: GDScript = preload("res://scripts/virage_tkd.gd")
 var panneaux: Array = []              # [plaques posées, appels, triangles, arrêts d'urgence] (PanneauxRemontees)
 const L_FREIN: float = 18.0           # longueur du lanceur (freinage / accélération)
 var _boucle: PackedVector3Array = PackedVector3Array()   # chemin des véhicules
@@ -2030,6 +2031,7 @@ func _construire_boucle(pauses: bool = false) -> void:
 		# brin retour : du nez (relevé : leve_retour_tkd) jusque sous la grande poulie de renvoi, dans le plan du brin,
 		# qui le remet dans le plan incliné de la roue
 		_retour_tkd_c = Vector2(NAN, NAN)
+		virages_tkd = {}
 		var a_in: float = atan(_pente_retour_tkd())
 		_ajouter(Vector3(_x_brin(false) + decalage_descente(0.0), y_cable(0.0, false), 0.0))
 		for k in range(0, 7):
@@ -2089,11 +2091,11 @@ func _boucle_ligne(pauses: bool, L: float, xm: float, xd: float, yb: float, R: f
 		var dm: PackedFloat64Array = _yc_boucle[0]
 		var ym: PackedFloat64Array = _yc_boucle[1]
 		for j in range(dm.size()):
-			_ajouter(Vector3(xm + decalage_montee(dm[j]), ym[j], -dm[j]))
+			_ajouter(VirageTkd.point(self, true, dm[j], Vector3(xm + decalage_montee(dm[j]), ym[j], -dm[j])))
 	else:
 		var n_m: int = 0
 		while d < L:
-			_ajouter(Vector3(xm + decalage_montee(d), y_cable(d), -d))
+			_ajouter(VirageTkd.point(self, true, d, Vector3(xm + decalage_montee(d), y_cable(d), -d)))
 			d += _pas_ligne(d)
 			n_m += 1
 			if pauses and n_m % 8 == 0:
@@ -2112,17 +2114,17 @@ func _boucle_ligne(pauses: bool, L: float, xm: float, xd: float, yb: float, R: f
 	_ajouter(Vector3(xd, yb, -L))
 	_zones.append([s1, _longueur(), "gare_amont"])
 	# 4. brin descente, jusqu'au nez de la gare aval (le point de départ)
-	d = L - _pas_ligne(L)
+	d = L - _pas_ligne(L, -1.0)
 	if _yc_boucle.size() == 4:
 		var dd: PackedFloat64Array = _yc_boucle[2]
 		var yd: PackedFloat64Array = _yc_boucle[3]
 		for j2 in range(dd.size()):
-			_ajouter(Vector3(xd + decalage_descente(dd[j2]) + decalage_axe(dd[j2]), yd[j2], -dd[j2]))
+			_ajouter(VirageTkd.point(self, false, dd[j2], Vector3(xd + decalage_descente(dd[j2]) + decalage_axe(dd[j2]), yd[j2], -dd[j2])))
 	else:
 		var n_d: int = 0
 		while d > 0.0:
-			_ajouter(Vector3(xd + decalage_descente(d) + decalage_axe(d), y_cable(d, false), -d))
-			d -= _pas_ligne(d)
+			_ajouter(VirageTkd.point(self, false, d, Vector3(xd + decalage_descente(d) + decalage_axe(d), y_cable(d, false), -d)))
+			d -= _pas_ligne(d, -1.0)
 			n_d += 1
 			if pauses and n_d % 8 == 0:
 				await _pause("boucle : tracé")
@@ -2136,6 +2138,7 @@ var _yc_boucle: Array = []
 
 func _precalculer_boucle() -> void:
 	_yc_boucle = []
+	virages_tkd = {}
 	var L: float = longueur_h()
 	var dm: PackedFloat64Array = PackedFloat64Array()
 	var ym: PackedFloat64Array = PackedFloat64Array()
@@ -2148,18 +2151,28 @@ func _precalculer_boucle() -> void:
 		d += _pas_ligne(d)
 		if ym.size() % 150 == 0:
 			await _pause("boucle")
-	d = L - _pas_ligne(L)
+	d = L - _pas_ligne(L, -1.0)
 	while d > 0.0:
 		dd.append(d)
 		yd.append(y_cable(d, false))
-		d -= _pas_ligne(d)
+		d -= _pas_ligne(d, -1.0)
 		if yd.size() % 150 == 0:
 			await _pause("boucle")
 	_yc_boucle = [dm, ym, dd, yd]
 
 
+## Poulies de virage des téléskis à perches débrayables (VirageTkd._table) : refaites à chaque tracé de la boucle.
+var virages_tkd: Dictionary = {}
+
+
+## Pas du tracé de la boucle ; `sens` +1 : en montant, −1 : en descendant (TKD : arrêté sur les points des poulies de virage).
+func _pas_ligne(d: float, sens: float = 1.0) -> float:
+	var p: float = _pas_ligne_ordinaire(d)
+	return VirageTkd.pas(self, d, sens, p) if famille == "perche_debrayable" else p
+
+
 ## Pas d'échantillonnage du câble en ligne : fin dans les raccords des nez.
-func _pas_ligne(d: float) -> float:
+func _pas_ligne_ordinaire(d: float) -> float:
 	var L: float = longueur_h()
 	if tricable():
 		if d < NEZ_3S + 1.0 or d > L - NEZ_3S - 1.0:
@@ -5227,8 +5240,10 @@ func _poser_pylones_teleski() -> void:
 					var pb: Vector3 = _point_brin(minf(d + 3.0, L), brin)
 					py.dirs_cable[brin] = [inv * (pm - pa), inv * (pb - pm)]
 			py.name = "P%d%s" % [i + 1, "" if cote == 0 else ("m" if cote == 1 else "d")]
+			VirageTkd.preparer(self, py, i)
 			_enfant(py)
 			py.construire()
+			VirageTkd.abords(self, py, d)
 			# roues et galets qui tournent hors de la fusion (retour du 27/11/2026 : « aucune poulie de TKD ne
 			# tourne » — fusionnées avec le pylône, elles restaient figées et leurs nœuds tournaient à vide)
 			var tournants: Array = []
@@ -8754,6 +8769,9 @@ static func x_guide_tkd(dz: float) -> float:
 func ecart_guides_tkd(d: float, montee: bool) -> float:
 	if _pyl.is_empty():
 		return 0.0
+	var av: float = VirageTkd.attache(self, d, montee)
+	if not is_nan(av):
+		return av
 	# (calculée une fois les pylônes posés : les perches sont placées avant)
 	if _d_guides.size() != 3 or int(_d_guides[2]) != _pyl.size():
 		_d_guides = [[], [], _pyl.size()]

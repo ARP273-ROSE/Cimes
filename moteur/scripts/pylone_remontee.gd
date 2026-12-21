@@ -76,6 +76,7 @@ var cable_repos: Dictionary = {}
 var cable_lat: Dictionary = {}
 
 const Matelas: GDScript = preload("res://scripts/matelas_pylone.gd")
+const VirageTkd: GDScript = preload("res://scripts/virage_tkd.gd")
 const R_GALET: float = 0.21                # Ø 420 mm, la norme des débrayables
 const PAS_GALET: float = 0.52              # entraxe de deux galets d'un même balancier
 const R_CABLE: float = 0.0235              # Ø 47 mm (Tufs)
@@ -1221,7 +1222,7 @@ func genre_poulie_tkd(montee: bool) -> String:
 
 ## Brin d'un TKD posé sur une poulie porteuse (le câble dessus : guides de perche).
 func _poulie_tkd_porteuse(montee: bool) -> bool:
-	return genre_poulie_tkd(montee) == "S"
+	return genre_poulie_tkd(montee) == "S" and not virage_tkd.has(montee)
 
 
 ## Grande poulie de pylône d'un TKD sous le câble (point d'appui `c`), dans le plan vertical de la ligne,
@@ -1419,7 +1420,14 @@ func _securite_poulie_tkd(n: Node3D, o: Vector3, R: float, si: float, sens: floa
 		RemonteeKit.barre(n, Vector3(xp, pt.y, pt.z), Vector3(xp, o.y, 0.0), 0.02, "galva", 6)
 
 
+## Pylône de virage d'un TKD (VirageTkd.preparer) : poulie de déviation par brin (true : montée) ; vide : pylône ordinaire.
+var virage_tkd: Dictionary = {}
+
+
 func _construire_teleski() -> void:
+	if not virage_tkd.is_empty():
+		VirageTkd.construire(self)
+		return
 	var h: float = hauteur
 	var yc: float = h - DESSUS_BRAS_TELESKI        # câble
 	if cote == 0 and not en_t and not tkd:

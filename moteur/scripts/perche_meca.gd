@@ -126,7 +126,7 @@ static func etape_noyau(lg: LigneRemontee) -> void:
 ## TKD sans skieur, en travers : menée par les guides, poussée dehors par la centrifuge dans les demi-tours, retenue
 ## par les guides en U de la gare motrice (VehiculeRemontee.balancer_perche).
 static func _balancer_tkd(lg: LigneRemontee, v: VehiculeRemontee, z0: String, s: float, dt: float) -> void:
-	var a_lat: float = 0.0
+	var a_lat: float = LigneRemontee.VirageTkd.a_travers(lg, s, -v.position.z, lg._cote(v.position) == signf(lg._x_brin(true))) if z0 == "ligne" else 0.0
 	if z0 != "ligne":
 		# courbure du chemin en plan (demi-tour : 1/R ; parties droites de la gare : 0)
 		var t0: Vector3 = lg._point_cable(s - 0.5)[1]
