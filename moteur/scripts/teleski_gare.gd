@@ -62,6 +62,8 @@ func construire(g: Node3D, aval: bool, znez: float, zc: float) -> void:
 		else:
 			_mat_poma(g, aval, zc)
 			_anneau_guidage(g, zc)
+	elif retour_photo(aval):
+		RetourTeleski.enrouleurs(self, g, zc)
 	else:
 		_gare_enrouleurs(g, aval, zc)
 	_tension_ou_motrice(g, aval, zc)
@@ -69,6 +71,11 @@ func construire(g: Node3D, aval: bool, znez: float, zc: float) -> void:
 		_depart(g, znez, zc)
 	else:
 		_arrivee(g, zc)
+
+
+## Retour d'un téléski à enrouleurs sur caisson incliné (RetourTeleski) : toutes les lignes, sauf le dessin Montaval.
+func retour_photo(aval: bool) -> bool:
+	return not aval and lg.famille != "perche_debrayable" and not montaval()
 
 
 # --- structures ---------------------------------------------------------------------
@@ -527,40 +534,13 @@ func _jambe_et_contrepoids(g: Node3D, zc: float, y0: float) -> void:
 
 
 ## Retour suspendu d'un TKD (photo d'un retour prise sur place, 15/12/2026) : la roue à rayons, inclinée dans le
-## plan du câble qui arrive, n'est pas posée sur un mât mais PEND sous un bras horizontal au sommet d'un mât
-## tubulaire planté derrière elle (hors du tour des perches) ; jambe de force du mât au bras, contrepoids de tension
-## le long du mât ; une petite poulie de déviation sur poteau sous chaque brin, côté ligne. Cotes ESTIMÉES.
+## plan du câble qui arrive, FLOTTE au bout du câble : un moufle la tire vers la tête d'un fût incliné planté derrière elle
+## (hors du tour des perches), où pend le contrepoids (RetourTeleski.contrepoids, photos du 21/12/2026) ; une petite poulie de déviation sur poteau sous chaque brin, côté ligne. Cotes ESTIMÉES.
 func _retour_suspendu(g: Node3D, zc: float) -> void:
+	RetourTeleski.contrepoids(self, g, zc)
 	var R: float = lg.voie * 0.5
-	var a: float = atan(lg.pente_arrivee_tkd())
-	var bas: Basis = Basis(Vector3.RIGHT, a)
+	var bas: Basis = Basis(Vector3.RIGHT, atan(lg.pente_arrivee_tkd()))
 	var cp: Vector3 = Vector3(lg.x_poulie(false), lg.H_CABLE_GARE + lg.dz_arrivee_tkd(), zc)
-	var dessus: Vector3 = cp + bas * Vector3(0, 1.32, 0)     # dessus du palier de l'arbre (LigneRemontee._poulie)
-	var y_bras: float = dessus.y + 1.1
-	var zm: float = zc - (R + 1.7)                            # mât derrière la roue (−z : à l'opposé de la ligne)
-	var y0: float = _gy(g, 0.0, zm)
-	RemonteeKit.boite_en(g, Vector3(1.4, 0.5, 1.4), Vector3(0, y0 - 0.15, zm), "beton")
-	RemonteeKit.boite_en(g, Vector3(0.8, 0.05, 0.8), Vector3(0, y0 + 0.12, zm), "galva")
-	var hm: float = y_bras + 0.35 - y0
-	RemonteeKit.cylindre(g, 0.26, 0.20, hm, Transform3D(Basis.IDENTITY, Vector3(0, y0 + hm * 0.5, zm)), "galva", 18)
-	for f in [0.35, 0.7]:
-		RemonteeKit.cylindre(g, 0.30, 0.30, 0.06, Transform3D(Basis.IDENTITY, Vector3(0, y0 + hm * f, zm)), "galva", 18)
-	RemonteeKit.cylindre(g, 0.40, 0.40, 1.7, Transform3D(Basis.IDENTITY, Vector3(0, y0 + 0.85, zm)), "mousse_orange", 16)
-	var y: float = y0 + 2.2
-	while y < y_bras - 0.3:
-		RemonteeKit.barre(g, Vector3(-0.2, y, zm - 0.30), Vector3(0.2, y, zm - 0.30), 0.015, "galva", 5)
-		y += 0.32
-	# bras jusqu'au-dessus de l'arbre, suspente jusqu'au bâti, jambe de force
-	RemonteeKit.poutre(g, Vector3(0, y_bras, zm), Vector3(dessus.x, y_bras, dessus.z + 0.4), 0.26, 0.34, "galva")
-	RemonteeKit.poutre(g, Vector3(dessus.x, y_bras, dessus.z), dessus, 0.30, 0.30, "galva")
-	RemonteeKit.poutre(g, Vector3(0, y_bras - 2.4, zm), Vector3(0, y_bras - 0.1, lerpf(zm, dessus.z, 0.55)), 0.18, 0.18, "galva")
-	# contrepoids de tension entre deux rails, derrière le mât
-	var zc2: float = zm - 0.75
-	for dx in [-0.32, 0.32]:
-		RemonteeKit.barre(g, Vector3(dx, y0 + 0.4, zc2), Vector3(dx, y_bras - 0.6, zc2), 0.035, "galva", 6)
-	var yc: float = lerpf(y0, y_bras, 0.45)
-	RemonteeKit.boite_en(g, Vector3(0.55, 1.5, 0.7), Vector3(0, yc, zc2), "beton")
-	RemonteeKit.barre(g, Vector3(0, yc + 0.75, zc2), Vector3(0, y_bras - 0.2, zc2), 0.012, "cable", 5)
 	# poulies de déviation sur poteaux, sous chaque brin, côté ligne (axe en travers, dans le plan de la roue)
 	for montee in [true, false]:
 		var xb: float = lg._x_brin(montee)
@@ -939,6 +919,9 @@ func collisions(aval: bool) -> Array:
 		for p3 in pts3:
 			var ys4: float = _sol_g(p3.x, p3.y)
 			r.append([Vector3(0.75, 2.4, 0.75), Vector3(p3.x, ys4 + 1.2, p3.y)])
+	elif retour_photo(aval) or (not aval and tkd() and lg.tkd_dessin_2026() and not lsp()):
+		for e2 in RetourTeleski.boites(self, zc):
+			r.append(e2)
 	elif lg.famille == "perche_debrayable":
 		var ys: float = _sol_g(0.0, zc)
 		var lt: float = 0.84                            # mât de l'arrivée (le départ : poteaux de la charpente, plus haut)

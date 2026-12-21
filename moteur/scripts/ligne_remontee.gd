@@ -4231,7 +4231,8 @@ var _poulies_3s: Array = []     # renvois et motrice du 3S (axe local Y)
 
 func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 	# (retour suspendu d'un TKD, photo du 15/12/2026 : roue à rayons galvanisée, comme celle d'un TSF)
-	var rayons_tkd: bool = not aval and tkd_dessin_2026()
+	# (retour d'un téléski à enrouleurs : même roue, au bout de sa poutre — RetourTeleski)
+	var rayons_tkd: bool = not aval and (tkd_dessin_2026() or (teleski() and TeleskiGare.new(self).retour_photo(false)))
 	if not VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[2] == "fixe" and not rayons_tkd:
 		_poulie_debrayable(g, c, R, aval)
 		return
