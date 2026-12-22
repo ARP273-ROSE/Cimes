@@ -1,5 +1,20 @@
 # Journal de Cimes
 
+## 0.2.27 — Tapis d'embarquement, sons réels, dameuse à plusieurs et funiculaire souterrain (22/12/2026)
+
+- **Tapis d'embarquement** : 14 télésièges fixes ont leur tapis roulant au départ, comme sur leur fiche ; portillons
+  et sièges s'y règlent.
+- **Nouveaux sièges et cabines** : télésiège fixe 4 places à grand arceau, avec garde-corps articulé et repose-skis ;
+  télécabines modernes de 8 et 10 places dessinées d'après photos ; skieurs bien assis sur tous les sièges.
+- **Remontées** : télésiège de Cuboré en une seule ligne par-dessus la crête ; à Praz de Lys, le télésiège de Brésy
+  remplace le téléski ; 3S de Prodains avec ses 12 cabines ; pylônes refaits à Ripaille 1 et 2, Le Greye et Savoy ;
+  pylône de virage des téléskis à perches débrayables d'après photos ; le câble sort des gares à l'horizontale.
+- **Funiculaire de Zermatt – Sunnegga** : tout en souterrain, avec ses portails et ses tranchées.
+- **Sons** : vrais sons des skis (glisse, virage, dérapage, freinage) et des téléphériques va-et-vient.
+- **Neige** : traces dans la neige fraîche ; canons à neige déplaçables et perches fixes en bord des pistes basses.
+- **Dameuse** : places pour les passagers, aussi à plusieurs en réseau, et changement de conducteur sans descendre.
+- **Nuit** : vitres des télécabines récentes et des trains éclairées.
+
 ## 0.2.26 — Téléskis, signalétique, Aiguille du Midi et vitesses (21/12/2026)
 
 - **Téléskis** : la perche tire toujours le skieur par derrière ; sa longueur, le ressort et la corde sont calculés pour
