@@ -1774,6 +1774,9 @@ func agir() -> void:
 	if dameuse_pilote != null and dameuse_pilote.a_bord:
 		dameuse_pilote.descendre()
 		return
+	if dameuse_pilote != null and dameuse_pilote.passager:
+		dameuse_pilote.descendre_passager()
+		return
 	if remontees != null and remontees.sur_perche():
 		basculer_ski()
 		return
@@ -1871,7 +1874,7 @@ func basculer_echelle() -> void:
 
 
 func basculer_ski() -> void:
-	if dameuse_pilote != null and dameuse_pilote.a_bord:
+	if dameuse_pilote != null and (dameuse_pilote.a_bord or dameuse_pilote.passager):
 		return
 	# sur une perche de téléski : E (ou LÂCHER) lâche la perche
 	if remontees != null and remontees.sur_perche():
@@ -3146,7 +3149,7 @@ func _maj_nuit(delta: float, dehors: bool) -> void:
 		return
 	var lang: String = challenge.lang if challenge != null else "fr"
 	# câble de treuil : le toucher, c'est la chute ; s'en approcher, une pique
-	if dameuses != null and not skieur.a_terre() and not (dameuse_pilote != null and dameuse_pilote.a_bord):
+	if dameuses != null and not skieur.a_terre() and not (dameuse_pilote != null and (dameuse_pilote.a_bord or dameuse_pilote.passager)):
 		var pied: Vector3 = skieur.global_position + Vector3(0.0, 0.25, 0.0)
 		var dc: float = dameuses.distance_cable(pied)
 		if dc < 0.45:

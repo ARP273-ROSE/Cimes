@@ -130,6 +130,8 @@ func preparer(m: Node) -> void:
 	_cam.near = 0.05
 	_cam.far = 60000.0
 	add_child(_cam)
+	# (après Dameuses, qui pose les dameuses de nuit : un passager suit la sienne à l'image près)
+	process_priority = 10
 
 
 func _dm() -> Dameuses:
@@ -360,7 +362,7 @@ func dameuse_proche() -> Dictionary:
 		return {}
 	var best: Dictionary = {}
 	var dmin: float = DIST_MONTER
-	for en in dm.engins + dm.garees:
+	for en in dm.engins + dm.garees + _distantes.values():
 		var racine: Node3D = en["noeud"]
 		if not is_instance_valid(racine) or bool(en.get("prise", false)):
 			continue
@@ -382,17 +384,19 @@ func monter(en: Dictionary = {}) -> bool:
 	if en.is_empty():
 		en = dameuse_proche()
 	var sk: SkieurJoueur = _skieur()
-	if en.is_empty() or sk == null:
+	if en.is_empty() or sk == null or passager:
 		return false
+	# conduite par un autre joueur : on monte à côté de lui (places passagers)
+	if en.has("distant"):
+		return monter_passager(en, int(en["distant"]))
 	var dm0: Dameuses = _dm()
 	if dm0 != null and en in dm0.engins and not bool(en.get("pilote", false)) and not Dameuses.arretee(en):
 		if bool(en.get("treuil", false)):
 			_msg("Treuil tendu : attendez qu'elle s'arrête", 2.5)
 			_pique("DAMEUSE_TREUIL_TENDU")
-		else:
-			_msg("Dameuse en manœuvre : attendez qu'elle s'arrête", 2.5)
-			_pique("DAMEUSE_EN_MANOEUVRE")
-		return false
+			return false
+		# dameuse de nuit en marche : le dameur vous emmène, à la place passager
+		return monter_passager(en, -1)
 	var autre: String = pilote_distant_pres((en["noeud"] as Node3D).global_position)
 	if autre != "":
 		_msg("Déjà pilotée par " + autre, 3.0)
@@ -480,7 +484,9 @@ func descendre() -> void:
 	var cs: CommandesSkieur = main.get("commandes_skieur")
 	if cs != null:
 		cs.set_info("")
-	_msg("Descendu de la dameuse", 2.0)
+	_msg("Descendu de la dameuse" + (" — vos passagers descendent aussi" if not _passagers_vus.is_empty() else ""), 2.0)
+	_passagers_vus.clear()
+	_fraise_auto = false
 
 
 # --- commandes ----------------------------------------------------------------------------------------------------
@@ -523,10 +529,14 @@ func commande(nom: String) -> String:
 				_pique("DAMEUSE_OUTILS")       # lame baissée lancée à pleine vitesse
 			t = "Lame levée" if lame_levee else "Lame baissée"
 		"fraise":
-			fraise_levee = not fraise_levee
-			if not fraise_levee and vitesse < -0.3:
-				_pique("DAMEUSE_OUTILS")       # fraise baissée en marche arrière
-			t = "Fraise levée" if fraise_levee else "Fraise baissée"
+			_fraise_auto = false
+			if fraise_levee and a_bord and _en_arriere():
+				# (relevée d'office en marche arrière : la baisser attend la marche avant)
+				_fraise_auto = true
+				t = "Marche arrière : la fraise reste levée, elle se baissera en marche avant"
+			else:
+				fraise_levee = not fraise_levee
+				t = "Fraise levée" if fraise_levee else "Fraise baissée"
 		"treuil":
 			t = basculer_treuil()
 		"gyro":
@@ -710,6 +720,7 @@ func _process(delta: float) -> void:
 	_maj_pieton()
 	_maj_garees(delta)
 	_maj_distantes(delta)
+	_maj_passager(delta)
 	if e.is_empty() or not is_instance_valid(e.get("noeud")):
 		if a_bord:
 			a_bord = false
@@ -738,6 +749,7 @@ func _process(delta: float) -> void:
 			_conduire(dts)
 			_av_g += vg * dts
 			_av_d += vd * dts
+		_suivre_passagers(dt)
 	else:
 		for k in range(n_pas):
 			vg = move_toward(vg, 0.0, ACC * 2.0 * dts)
@@ -830,6 +842,7 @@ var commande_banc: Vector2 = Vector2.INF
 
 func _conduire(dt: float) -> void:
 	var lv: Vector2 = _commandes()
+	_fraise_marche_arriere(lv)
 	vg = move_toward(vg, lv.x * (V_JOUEUR_AV if lv.x >= 0.0 else V_JOUEUR_AR), ACC * dt)
 	vd = move_toward(vd, lv.y * (V_JOUEUR_AV if lv.y >= 0.0 else V_JOUEUR_AR), ACC * dt)
 	_avancer(dt)
@@ -837,13 +850,14 @@ func _conduire(dt: float) -> void:
 	var sk: SkieurJoueur = _skieur()
 	if sk != null:
 		var racine: Node3D = e["noeud"]
-		sk.global_position = racine.global_transform * (oeil() - Vector3(0.0, 1.6, 0.0))
+		sk.global_position = racine.global_transform * (oeil() - Vector3(0.0, OEIL_ASSIS, 0.0))   # assis au poste
 		sk.velocity = Vector3.ZERO
 	var cs: CommandesSkieur = main.get("commandes_skieur")
 	if cs != null:
 		cs.set_info("DAMEUSE  %d km/h · %d m · pente %d° · lame %s · fraise %s%s%s" % [roundi(absf(vitesse_vraie) * 3.6), roundi((e["noeud"] as Node3D).global_position.y),
 			roundi(absf(pente_long)), "↑" if lame_levee else "↓", "↑" if fraise_levee else "↓",
-			" · TREUIL" if bool(e["treuil"]) else "", " · PATINE" if patine else ""])
+			" · TREUIL" if bool(e["treuil"]) else "", " · PATINE" if patine else ""]
+			+ ("" if _passagers_vus.is_empty() else " · %d passager%s" % [_passagers_vus.size(), "s" if _passagers_vus.size() > 1 else ""]))
 
 
 ## Avance d'un pas : chenilles → vitesse et lacet, limite de pente, câble, puis pose sur le relief.
@@ -980,24 +994,31 @@ func _maj_treuil(dt: float) -> void:
 # --- caméra -------------------------------------------------------------------------------------------------------
 
 func _camera() -> void:
+	_camera_vers(e["noeud"], oeil(), _yaw)
+
+
+## Caméra du poste (ou d'une place passager : œil `o` dans le repère de la dameuse) ; 3e personne : orbite autour.
+func _camera_vers(racine: Node3D, o: Vector3, yaw: float) -> void:
 	var sk: SkieurJoueur = _skieur()
 	if sk == null:
 		return
 	if get_viewport().get_camera_3d() != _cam:
 		_cam.make_current()
-	var racine: Node3D = e["noeud"]
 	if sk.premiere_personne != _pp_prec:
 		_pp_prec = sk.premiere_personne
 		if sk.premiere_personne:
 			_yaw0 = sk.cam_yaw
 			sk.cam_pitch = -0.12
 		else:
-			sk.cam_yaw = _yaw
+			sk.cam_yaw = yaw
 			sk.cam_pitch = -0.35
-		_regler_vitres()
+		if passager:
+			_vitres_passager(sk.premiere_personne)
+		else:
+			_regler_vitres()
 	if sk.premiere_personne:
 		var bl: Basis = Basis.from_euler(Vector3(clampf(sk.cam_pitch, -1.2, 1.0), sk.cam_yaw - _yaw0, 0.0))
-		_cam.global_transform = Transform3D(racine.global_basis.orthonormalized() * bl, racine.global_transform * oeil())
+		_cam.global_transform = Transform3D(racine.global_basis.orthonormalized() * bl, racine.global_transform * o)
 		_cam.fov = 70.0
 	else:
 		var dist: float = clampf(sk.cam_dist * 3.0, 8.0, 45.0)
@@ -1102,10 +1123,12 @@ func _maj_boutons(delta: float) -> void:
 	if cs == null or cs._col == null:
 		return
 	if _b_monter == null:
-		_b_monter = cs._bouton("DAMEUSE", "Monter dans la dameuse toute proche, ou en descendre (touche E)", "E")
+		_b_monter = cs._bouton("DAMEUSE", "Monter dans la dameuse toute proche (au poste, ou passager si elle est conduite), ou en descendre (touche E)", "E")
 		_b_monter.visible = false
 		_b_monter.pressed.connect(func() -> void:
-			if a_bord:
+			if passager:
+				descendre_passager()
+			elif a_bord:
 				descendre()
 			else:
 				monter())
@@ -1130,10 +1153,11 @@ func _maj_boutons(delta: float) -> void:
 		cs._col.add_child(_b_leviers)
 		_b_outils.append(_b_leviers)
 		_creer_curseurs(cs)
-	var proche: bool = a_bord or peut_monter()
+	var dedans: bool = a_bord or passager
+	var proche: bool = dedans or peut_monter()
 	if _b_monter.visible != proche:
 		_b_monter.visible = proche
-	cs.libeller(_b_monter, "DESCENDRE" if a_bord else "DAMEUSE")
+	cs.libeller(_b_monter, "DESCENDRE" if dedans else "DAMEUSE")
 	for b2 in _b_outils:
 		if (b2 as Button).visible != a_bord:
 			(b2 as Button).visible = a_bord
@@ -1145,7 +1169,7 @@ func _maj_boutons(delta: float) -> void:
 			(c as Control).visible = cur
 	if not (a_bord and leviers):
 		_lev = [0.0, 0.0]
-	if a_bord:
+	if dedans:
 		for b3 in [cs._b_ski, cs._b_courir]:
 			if b3 != null and (b3 as Button).visible:
 				(b3 as Button).visible = false
@@ -1313,7 +1337,9 @@ func _heurte_bati(pos: Vector3, yaw: float) -> bool:
 ## Plafonnier doux, la nuit, au poste (PC seulement : la PWA n'a pas de vraies lumières, voir Frontale).
 func _lumiere_cabine() -> void:
 	var dm: Dameuses = _dm()
-	var voulu: bool = a_bord and dm != null and dm.niveau_feux > 0.1 and Frontale.lumiere_reelle()
+	var en: Dictionary = e if a_bord else _p_en
+	var voulu: bool = ((a_bord or passager) and dm != null and dm.niveau_feux > 0.1 and Frontale.lumiere_reelle()
+		and not en.is_empty() and is_instance_valid(en.get("noeud")))
 	if not voulu:
 		if _lum != null:
 			_lum.visible = false
@@ -1326,7 +1352,7 @@ func _lumiere_cabine() -> void:
 		_lum.omni_attenuation = 1.4
 		_lum.shadow_enabled = false
 		_lum.light_specular = 0.1
-	var racine: Node3D = e["noeud"]
+	var racine: Node3D = en["noeud"]
 	if _lum.get_parent() != racine:
 		if _lum.get_parent() != null:
 			_lum.get_parent().remove_child(_lum)
@@ -1554,6 +1580,8 @@ func _maj_distantes(delta: float) -> void:
 		_poser_outils(en, clampf(float(d[4]), 0.0, 1.0), clampf(float(d[5]), 0.0, 1.0))
 		if bool(en.get("gyro", true)) != (int(d[6]) != 0) or bool(en.get("phares_off", false)) != (int(d[8]) == 0):
 			_feux(en, int(d[6]) != 0, int(d[8]) != 0)
+			if passager and is_same(en, _p_en):
+				_vitres_passager(_skieur() != null and _skieur().premiere_personne)
 	for g in dm.garees:
 		var prise: bool = prises.has(int(g["garee"])) and not bool(g.get("a_bord", false))
 		g["prise"] = prise
@@ -1562,6 +1590,329 @@ func _maj_distantes(delta: float) -> void:
 
 func n_distantes() -> int:
 	return _distantes.size()
+
+
+# --- passagers (demande d'utilisateur du 22/12/2026 : « en réseau, on peut monter à plusieurs dans la même dameuse ? ») ---
+## Cabine de dameuse de série : le conducteur au milieu, une place de chaque côté, un peu en retrait (cotes ESTIMÉES).
+## Le passager ne touche à rien, le conducteur garde seul les commandes. On monte (E, DAMEUSE) à côté d'une dameuse
+## conduite par un autre joueur, d'une dameuse de nuit en marche (le dameur vous emmène), ou par REJOINDRE ; on regarde
+## depuis sa place ou de dehors (CAMÉRA, V : la même orbite qu'au poste) ; E fait descendre de son côté. Conducteur
+## descendu, parti ou déconnecté, dameuse de nuit rentrée : ses passagers descendent aussi.
+## Réseau, sans changer le relais : le passager publie la « ligne » dameuse_<id du conducteur>, sa place (i) et ses pieds
+## dans le repère de la dameuse (o), assis (po 2). Les autres le posent dans LEUR dessin de cette dameuse
+## (ReseauClient.etat_pair) ; un client plus ancien, qui ne connaît pas cette ligne, le dessine assis à la position publiée.
+const PREFIXE_RESEAU: String = "dameuse_"
+const SIEGES: Array = [Vector3(0.62, -0.03, 0.15), Vector3(-0.62, -0.03, 0.15)]   # œil passager − œil conducteur ESTIMÉ
+const NOMS_SIEGES: Array = ["droite", "gauche"]
+const OEIL_ASSIS: float = 1.25              # m, œil au-dessus des pieds, assis (SkieurMesh, pose « assis »)
+const AGE_PASSAGER: float = 5.0             # s sans nouvelles du conducteur : on descend
+var passager: bool = false
+var _p_en: Dictionary = {}                  # engin où l'on est assis
+var _p_place: int = 0
+var _p_cond: int = -1                       # id réseau du conducteur ; −1 : dameuse de nuit du jeu
+var _p_xf: Transform3D = Transform3D.IDENTITY
+var _p_pp_avant: bool = false
+var _p_dist0: float = 5.0
+var _passagers_vus: Dictionary = {}         # (au poste) id du passager → place
+var _t_pass: float = 0.0
+
+
+static func oeil_passager(k: int) -> Vector3:
+	return oeil() + (SIEGES[clampi(k, 0, SIEGES.size() - 1)] as Vector3)
+
+
+static func pieds_passager(k: int) -> Vector3:
+	return oeil_passager(k) - Vector3(0.0, OEIL_ASSIS, 0.0)
+
+
+static func _yaw_de(xf: Transform3D) -> float:
+	var bz: Vector3 = xf.basis.z
+	return atan2(bz.x, bz.z)
+
+
+func _rc() -> Node:
+	return main.get("reseau") if main != null else null
+
+
+func _mon_id() -> int:
+	var rc: Node = _rc()
+	return int(rc.get("mon_id")) if rc != null else -1
+
+
+## Places prises dans la dameuse du conducteur `id` par les autres joueurs : {place: id du passager} (deux sur la même
+## place : le plus petit id la garde).
+func places_prises(id: int) -> Dictionary:
+	var out: Dictionary = {}
+	var rc: Node = _rc()
+	if rc == null or id < 0:
+		return out
+	var l: String = PREFIXE_RESEAU + str(id)
+	var pairs: Dictionary = rc.get("pairs")
+	for pid in pairs:
+		var sn: Array = pairs[pid].get("snaps", [])
+		if sn.is_empty():
+			continue
+		var d: Dictionary = sn[sn.size() - 1]
+		if String(d.get("l", "")) != l:
+			continue
+		if bool(rc.get("connecte")) and float(rc.call("maintenant")) - float(d.get("tc", 0.0)) > AGE_PASSAGER:
+			continue
+		var k: int = clampi(int(d.get("i", 0)), 0, SIEGES.size() - 1)
+		if not out.has(k) or int(pid) < int(out[k]):
+			out[k] = int(pid)
+	return out
+
+
+## Repère, chez nous, de la dameuse que conduit le joueur `id` (la nôtre si c'est nous), ou null.
+func repere_conducteur(id: int) -> Variant:
+	if a_bord and id >= 0 and id == _mon_id() and not e.is_empty() and is_instance_valid(e.get("noeud")):
+		return (e["noeud"] as Node3D).global_transform
+	var en: Dictionary = _distantes.get(id, {})
+	if not en.is_empty() and is_instance_valid(en.get("noeud")):
+		return (en["noeud"] as Node3D).global_transform
+	return null
+
+
+## Ce que le passager met dans son état (ReseauClient.etat_local) ; {} s'il n'est pas passager.
+func etat_passager() -> Dictionary:
+	if not passager:
+		return {}
+	var out: Dictionary = {"po": 2, "cap": wrapf(_yaw_de(_p_xf), -PI, PI)}
+	if _p_cond >= 0:
+		var o: Vector3 = pieds_passager(_p_place)
+		out.merge({"l": PREFIXE_RESEAU + str(_p_cond), "i": _p_place, "s": 0.0,
+			"o": [snappedf(o.x, 0.01), snappedf(o.y, 0.01), snappedf(o.z, 0.01)]})
+	return out
+
+
+func _nom_pair(id: int) -> String:
+	var rc: Node = _rc()
+	if rc == null:
+		return "?"
+	var pairs: Dictionary = rc.get("pairs")
+	return String(pairs[id].get("nom", "?")) if pairs.has(id) else "?"
+
+
+## Monte à une place passager de `en` (conduite par le joueur `id`, −1 : dameuse de nuit). Faux si c'est plein.
+func monter_passager(en: Dictionary, id: int) -> bool:
+	var sk: SkieurJoueur = _skieur()
+	if sk == null or en.is_empty() or a_bord or passager or not is_instance_valid(en.get("noeud")):
+		return false
+	var prises: Dictionary = places_prises(id)
+	var k: int = -1
+	for k2 in range(SIEGES.size()):
+		if not prises.has(k2):
+			k = k2
+			break
+	var de: String = ("de " + _nom_pair(id)) if id >= 0 else "de nuit"
+	if k < 0:
+		_msg("Dameuse %s : plus de place (%d passagers au plus)" % [de, SIEGES.size()], 3.0)
+		return false
+	if sk.chausse and main.has_method("basculer_ski"):
+		main.basculer_ski()                    # déchausser (les skis vont dans la cabine)
+	passager = true
+	_p_en = en
+	_p_place = k
+	_p_cond = id
+	_p_xf = (en["noeud"] as Node3D).global_transform
+	vitesse_passager = 0.0
+	if id < 0:
+		en["a_bord"] = true                    # (dameuse de nuit : jamais retirée sous nous, Dameuses)
+	sk.lever()
+	sk.embarque = true
+	sk.support = null
+	sk.velocity = Vector3.ZERO
+	sk.visible = false
+	sk.global_position = _p_xf * pieds_passager(k)
+	_p_pp_avant = sk.premiere_personne
+	sk.premiere_personne = true
+	_pp_prec = true
+	_yaw0 = sk.cam_yaw
+	sk.cam_pitch = -0.12
+	_p_dist0 = sk.cam_dist
+	_cam.make_current()
+	_vitres_passager(true)
+	_msg("Passager de la dameuse %s, place de %s — CAMÉRA (V) : vue de dehors ; E : descendre" % [de, NOMS_SIEGES[k]], 5.0)
+	return true
+
+
+## Descend de sa place, de son côté de la cabine ; `t` : message ("" : aucun).
+func descendre_passager(t: String = "Descendu de la dameuse") -> void:
+	if not passager:
+		return
+	passager = false
+	var en: Dictionary = _p_en
+	_p_en = {}
+	var racine: Node3D = null
+	if not en.is_empty() and is_instance_valid(en.get("noeud")):
+		racine = en["noeud"]
+		_vitres_passager(false, en)
+		if _p_cond < 0:
+			en["a_bord"] = false
+	if _lum != null:
+		_lum.visible = false
+	var xf: Transform3D = racine.global_transform if racine != null else _p_xf
+	var sk: SkieurJoueur = _skieur()
+	if sk != null:
+		var cote: float = signf((SIEGES[_p_place] as Vector3).x)
+		var p: Vector3 = xf * Vector3(cote * absf(DESCENTE.x), 0.0, DESCENTE.z)
+		var r: ReliefBuilder = main.get("relief")
+		if r != null:
+			var h: float = r.hauteur_sol(p.x, p.z)
+			if is_finite(h):
+				p.y = h + 0.05
+		sk.embarque = false
+		sk.velocity = Vector3.ZERO
+		sk._poser_sans_balayage(p)
+		sk.dernier_sol = p
+		sk.visible = true
+		sk.premiere_personne = _p_pp_avant
+		sk.cam_yaw = _yaw_de(xf)
+		sk.cam_dist = _p_dist0
+		sk.entree = Vector2.ZERO
+		sk.camera.make_current()
+	for b in _caches:
+		if is_instance_valid(b):
+			(b as Control).visible = true
+	_caches.clear()
+	var cs: CommandesSkieur = main.get("commandes_skieur")
+	if cs != null:
+		cs.set_info("")
+	if t != "":
+		_msg(t, 3.0)
+
+
+## Vitres transparentes et dos des phares vus de la place passager (comme au poste) ; d'origine de dehors.
+func _vitres_passager(dedans: bool, en: Dictionary = {}) -> void:
+	if en.is_empty():
+		en = _p_en
+	if en.is_empty() or not is_instance_valid(en.get("noeud")):
+		return
+	for mi in _mis(en):
+		for k in range((mi as MeshInstance3D).mesh.get_surface_count()):
+			var g: String = _genre((mi as MeshInstance3D).mesh.surface_get_material(k))
+			if g == "vitre":
+				mi.set_surface_override_material(k, _mat_vitre_int if dedans else null)
+			elif g == "phare" and not bool(en.get("phares_off", false)):
+				mi.set_surface_override_material(k, _mat_dos_phare if dedans else null)
+
+
+func _engin_de_nuit(en: Dictionary) -> bool:
+	var dm: Dameuses = _dm()
+	if dm == null:
+		return false
+	for x in dm.engins:
+		if is_same(x, en):
+			return true
+	return false
+
+
+## Chaque image, assis : suivre sa dameuse, descendre si elle n'est plus conduite.
+var vitesse_passager: float = 0.0          # m/s, celle de la dameuse où l'on est assis (lissée)
+
+
+func _maj_passager(delta: float) -> void:
+	if not passager:
+		return
+	var perdu: String = ""
+	if _p_cond >= 0:
+		var en2: Dictionary = _distantes.get(_p_cond, {})
+		var rc: Node = _rc()
+		if en2.is_empty():
+			perdu = "Le conducteur a quitté la dameuse : vous descendez aussi"
+		else:
+			_p_en = en2                         # (redessinée : la même dameuse, un autre dictionnaire)
+			var pairs: Dictionary = rc.get("pairs")
+			var sn: Array = pairs[_p_cond].get("snaps", []) if pairs.has(_p_cond) else []
+			if bool(rc.get("connecte")) and (sn.is_empty()
+					or float(rc.call("maintenant")) - float((sn[sn.size() - 1] as Dictionary).get("tc", 0.0)) > AGE_PASSAGER):
+				perdu = "Plus de nouvelles du conducteur : vous descendez"
+			else:
+				# deux joueurs montés ensemble sur la même place : le plus petit id la garde, l'autre prend la suivante
+				var prises: Dictionary = places_prises(_p_cond)
+				var moi: int = _mon_id()
+				if prises.has(_p_place) and moi >= 0 and int(prises[_p_place]) < moi:
+					var libre: int = -1
+					for k in range(SIEGES.size()):
+						if not prises.has(k):
+							libre = k
+							break
+					if libre < 0:
+						perdu = "Plus de place dans la dameuse : vous descendez"
+					else:
+						_p_place = libre
+	elif not _engin_de_nuit(_p_en) or not is_instance_valid(_p_en.get("noeud")):
+		perdu = "La dameuse est rentrée : vous descendez"
+	if perdu == "" and not bool(main.get("mode_skieur")):
+		perdu = "Descendu de la dameuse"
+	if perdu != "":
+		descendre_passager(perdu)
+		return
+	var racine: Node3D = _p_en["noeud"]
+	if delta > 0.0:
+		var v_img: float = (racine.global_position - _p_xf.origin).length() / delta
+		vitesse_passager = lerpf(vitesse_passager, minf(v_img, 30.0), clampf(delta * 3.0, 0.0, 1.0))
+	_p_xf = racine.global_transform
+	var sk: SkieurJoueur = _skieur()
+	if sk == null:
+		return
+	sk.global_position = _p_xf * pieds_passager(_p_place)
+	sk.velocity = Vector3.ZERO
+	_lumiere_cabine()
+	_camera_vers(racine, oeil_passager(_p_place), _yaw_de(_p_xf))
+	var cs: CommandesSkieur = main.get("commandes_skieur")
+	if cs != null:
+		var v: float = vitesse_passager
+		cs.set_info("PASSAGER · dameuse %s · place de %s%s" % [("de " + _nom_pair(_p_cond)) if _p_cond >= 0 else "de nuit",
+			NOMS_SIEGES[_p_place], (" · %d km/h" % roundi(v * 3.6)) if v > 0.0 else ""])
+
+
+## (au poste) Qui monte, qui descend : un mot à l'écran.
+func _suivre_passagers(dt: float) -> void:
+	_t_pass -= dt
+	if _t_pass > 0.0:
+		return
+	_t_pass = 0.5
+	var pr: Dictionary = places_prises(_mon_id())
+	var vus: Dictionary = {}
+	for k in pr:
+		vus[int(pr[k])] = int(k)
+		if not _passagers_vus.has(int(pr[k])):
+			_msg("%s monte à bord (place de %s)" % [_nom_pair(int(pr[k])), NOMS_SIEGES[int(k)]], 3.0)
+	for id in _passagers_vus:
+		if not vus.has(id):
+			_msg("%s est descendu" % _nom_pair(int(id)), 3.0)
+	_passagers_vus = vus
+
+
+# --- fraise relevée d'office en marche arrière (demande d'utilisateur du 22/12/2026) ---------------------------------
+## Reculer fraise au sol la bourre de neige et l'abîme : comme sur les machines récentes (manuel d'utilisation d'une
+## dameuse de série : « relevage automatique de la fraise en marche arrière », outil arrière relevé et centré, arbres de
+## fraise arrêtés), elle se relève d'elle-même dès qu'on recule, au pas de son vérin (1,8 s de course, ESTIMÉ, celui de
+## la commande F) ; en marche avant elle se repose si c'est le système qui l'avait relevée (choix de jeu : le manuel ne
+## dit pas qu'elle redescend seule). La lame, elle, reste où on l'a mise : on recule lame baissée pour tirer la neige.
+var _fraise_auto: bool = false              # relevée par le système : à reposer en marche avant
+var fraise_relevee_auto: int = 0            # (banc) relevages d'office
+var _fraise_dit: bool = false
+
+
+func _en_arriere(lv: Vector2 = Vector2.INF) -> bool:
+	if lv == Vector2.INF:
+		lv = _commandes()
+	return lv.x + lv.y < -0.2 or vitesse < -0.3
+
+
+func _fraise_marche_arriere(lv: Vector2) -> void:
+	if not fraise_levee and _en_arriere(lv):
+		fraise_levee = true
+		_fraise_auto = true
+		fraise_relevee_auto += 1
+		if not _fraise_dit:
+			_fraise_dit = true
+			_msg("Marche arrière : fraise relevée d'office (elle se repose en marche avant)", 3.5)
+	elif _fraise_auto and lv.x + lv.y > 0.2 and vitesse > -0.1:
+		fraise_levee = false
+		_fraise_auto = false
 
 
 # --- deux leviers au doigt ---------------------------------------------------------------------------------------

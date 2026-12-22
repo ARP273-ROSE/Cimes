@@ -5,8 +5,8 @@
 ##   A crée le salon (écrit son code dans DOSSIER/code.txt), monte dans la dameuse garée la plus proche du départ,
 ##     roule 8 s, s'arrête, reste au poste 30 s, descend, quitte.
 ##   B rejoint (--code=…), se poste à 20 m de la même place : il voit la dameuse de A (sa place garée cachée chez
-##     lui), la voit bouger, puis, à côté d'elle, ne peut pas y monter (un seul pilote à la fois) ; quand A descend,
-##     elle n'est plus dessinée comme pilotée.
+##     lui), la voit bouger, puis, à côté d'elle, y monte PASSAGER (22/12/2026 : place à côté du conducteur, sans les
+##     commandes) ; A le voit assis dans SA cabine ; quand A descend, B descend aussi et elle n'est plus dessinée.
 ## Chacun écrit DOSSIER/A.json ou B.json ; tous deux quittent le relais à la fin (ou meurent du délai : la connexion
 ## tombe avec eux). Lancé par outils/banc_dameuse_reseau.sh :
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_dameuse_reseau.gd -- --role=A|B --url=ws://127.0.0.1:PORT
@@ -32,6 +32,7 @@ var _p_vu: Vector3 = Vector3.INF
 var _vu_bouger: float = 0.0
 var _id_a: int = -1
 var _p_place: Vector3 = Vector3.ZERO
+var _passager_vu: bool = false
 
 
 func _initialize() -> void:
@@ -193,9 +194,20 @@ func _tick() -> void:
 			_phase = "a_attend"
 			_t = 0.0
 		"a_attend":
-			# au poste, à l'arrêt, le temps que B essaie d'y monter (ou qu'il parte)
+			# au poste, à l'arrêt, le temps que B monte passager (ou qu'il parte)
+			var pr: Dictionary = _pil.places_prises(_rc.mon_id)
+			if not _passager_vu and not pr.is_empty():
+				_passager_vu = true
+				var idb: int = int(pr.values()[0])
+				var eb: Dictionary = _rc.etat_pair(idb, _rc.maintenant() - _rc.delai(idb))
+				var lb: Vector3 = (_pil.e["noeud"] as Node3D).global_transform.affine_inverse() * (eb.get("p", Vector3.INF) as Vector3)
+				_verif("A voit B passager, assis dans sa cabine", int(eb.get("po", -1)) == 2 and absf(lb.x) < 1.2
+					and absf(lb.y - DameusePilote.pieds_passager(0).y) < 0.3, "B à (%.2f, %.2f, %.2f) dans la dameuse" % [lb.x, lb.y, lb.z])
+				_t = 25.0
 			if _t < 30.0 and not _rc.pairs.is_empty():
 				return
+			if not _passager_vu:
+				_verif("A voit B passager, assis dans sa cabine", false)
 			_main.agir()
 			_verif("descendu", not _pil.a_bord)
 			_phase = "a_fin"
@@ -236,19 +248,17 @@ func _tick() -> void:
 		"b_essaie":
 			if _t < 1.0:
 				return
-			var dd2: Dictionary = _pil._distantes.get(_id_a, {})
 			var pres: String = _pil.pilote_distant_pres(_main.skieur.global_position)
-			_verif("B à côté : déjà pilotée par « %s »" % pres, pres != "")
-			_verif("B ne peut pas la prendre", not _pil.peut_monter() and not dd2.is_empty() and not _pil.monter(dd2)
-				and not _pil.a_bord)
-			_main.agir()                               # le geste du joueur (E) : rien ne doit se passer
-			_verif("E à côté : toujours à pied", not _pil.a_bord and not _main.skieur.embarque)
+			_verif("B à côté : pilotée par « %s »" % pres, pres != "")
+			_main.agir()                               # le geste du joueur (E) : place passager
+			_verif("E à côté : B passager, sans les commandes", _pil.passager and not _pil.a_bord and _main.skieur.embarque)
 			_phase = "b_depart"
 			_t = 0.0
 		"b_depart":
 			# A descend : elle n'est plus pilotée
 			if not _pil._distantes.has(_id_a) or _rc.pairs.is_empty():
 				_verif("A descendu : plus dessinée comme pilotée chez B", true)
+				_verif("A descendu : B descendu aussi, à pied", not _pil.passager and not _main.skieur.embarque)
 				_fin()
 				return
 			if _t > 60.0:

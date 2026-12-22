@@ -4,7 +4,7 @@
 ## la tenue au sol (aucun point de contact enfoncé, aucun flottement), la vitesse (≤ DameusePilote.V_JOUEUR_AV).
 ## Avant, le jour : une dameuse garée, montée, conduite, laissée ; la nuit elles rentrent. Ensuite : un mur posé
 ## devant (couche du décor) l'arrête sans qu'elle le traverse ; deux leviers en sens contraires la font pivoter sur
-## place ; un autre joueur simulé qui pilote une dameuse : elle est dessinée chez nous, on ne peut pas y monter.
+## place ; un autre joueur simulé qui pilote une dameuse : elle est dessinée chez nous, on y monte passager.
 ## --obstacles : de vrais objets de la station, abordés de face à mi-vitesse — un arbre de la forêt (pack HD, rendu
 ##   requis : --pack-hd=…), un bâtiment du décor, un pylône et une gare d'une remontée ; chacun doit l'arrêter net.
 ## --capture=BASE : parcours court (rendu), fraise baissée : captures du poste en marche et de l'orbite.
@@ -495,7 +495,11 @@ func _tick() -> void:
 			_verif("réseau : la dameuse pilotée par l'autre est dessinée chez nous", not dd.is_empty()
 				and (dd["noeud"] as Node3D).global_position.distance_to(_p0) < 0.5)
 			_main.skieur.global_position = (dd["noeud"] as Node3D).global_transform * Vector3(-3.6, 0.0, 0.0) if not dd.is_empty() else _p0
-			_verif("réseau : un seul pilote (pas de place pour nous)", not _pil.peut_monter() and not _pil.monter(dd))
+			# (22/12/2026) à côté de la dameuse d'un autre : on monte à une place passager, sans les commandes
+			_verif("réseau : à côté de la dameuse d'un autre, place passager", _pil.peut_monter() and _pil.monter(dd)
+				and _pil.passager and not _pil.a_bord)
+			_pil.descendre_passager("")
+			_verif("réseau : passager redescendu à pied", not _pil.passager and not _main.skieur.embarque)
 			var et: Array = _pil.etat_reseau()
 			_verif("réseau : état envoyé (position, cap, lame, fraise, gyrophare)", et.size() == 9)
 			rc2.pairs.erase(987)

@@ -40,6 +40,14 @@ def test_etat_dameuse():
             S.valider(_etat(dam=faux))
 
 
+def test_etat_passager_dameuse():
+    # passager d'une dameuse (DameusePilote.etat_passager, 22/12/2026) : la « ligne » dameuse_<id du conducteur>, sa place,
+    # ses pieds dans le repère de la dameuse, assis — passe le relais tel quel (pas de changement du relais), même avec
+    # un identifiant de conducteur au-delà de la borne de « i »
+    m = S.valider(_etat(po=2, l="dameuse_123456", i=1, s=0.0, o=[-0.62, 1.19, -1.55]))
+    assert m["l"] == "dameuse_123456" and m["i"] == 1 and m["po"] == 2 and m["o"] == [-0.62, 1.19, -1.55]
+
+
 def test_trop_gros_et_types():
     with pytest.raises(S.Refus):
         S.valider("x" * (S.TAILLE_MAX + 1))
