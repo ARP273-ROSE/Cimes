@@ -103,16 +103,21 @@ de `pickle` ni d'archive extraite sans contrôle dans le code propre à Cimes.
 
 Reste ouvert, par ordre d'importance :
 
-- **`--dev` reste accepté par un jeu exporté** : il admet un paquet non signé. Il faut le taper soi-même sur sa
-  machine ; à retirer des exécutables publiés le jour où l'on distribue hors essais.
 - **Fichiers de réglages lus par `ConfigFile`** (`serveurs.cfg`, `user://reseau.cfg`) : ce format de Godot sait
   décrire des objets. Les deux fichiers sont locaux (posés par celui qui distribue, écrits par le jeu) ; ne jamais
   lire par ce moyen un fichier venu du réseau.
 - **Relais derrière un mandataire** (`RESEAU_PROXY=1`) : l'adresse du client est lue dans un en-tête. Le mandataire
   doit écraser `CF-Connecting-IP` et `X-Forwarded-For` venus du client, sinon la limite par adresse se contourne.
-- **Flux de fabrication** (14/12 : fait pour `binaires.yml` et `controle.yml` — actions par empreinte, Godot contrôlé
-  contre `outils/godot_empreintes.sha512`, test `test_flux_fabrication.py`) : reste `release.yml`, gabarit du kit, où
-  les actions sont encore suivies par étiquette et où l'étape de signature installe un paquet sans empreinte.
+  Le relais ne retient de `X-Forwarded-For` que le dernier élément, celui du mandataire ; son port ne doit être
+  joignable que par lui.
+- **Salons du relais** (audit du 22/12/2026) : fait — six créations de salon au plus par adresse en dix minutes ; le
+  jeu refuse une liste trop longue ou mal formée venue d'un relais. Reste : tout salon ouvert figure dans la liste,
+  donc un inconnu peut y entrer et gêner (arrêts d'urgence répétés, prise de main sur une remontée après 60 s) ;
+  il manque un salon privé hors liste et l'exclusion d'un membre par l'hôte.
+- **Flux de fabrication** : fait — actions suivies par empreinte dans les trois flux, Godot contrôlé contre
+  `outils/godot_empreintes.sha512`, signature installée avec `--require-hashes`. Reste mineur : `release.yml` écrit
+  `inputs.version` et `inputs.ref` directement dans un script (à passer par `env:`), utile seulement à qui a déjà le
+  droit d'écrire dans le dépôt.
 - **`trains.json`** (fait le 08/12) : lue par `trains_donnees.gd` contre des bornes strictes — 4 Mo, 16 lignes,
   20 000 points par ligne, coordonnées et altitudes bornées, clés dans un alphabet fermé ; une ligne mal formée est
   écartée (test `test_trains_moteur.py`).

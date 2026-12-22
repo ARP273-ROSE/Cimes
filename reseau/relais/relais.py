@@ -40,7 +40,8 @@ _ouverts: set = set()          # connexions en cours (ping médian et pire dans 
 def _adresse(ws) -> str:
     if os.environ.get("RESEAU_PROXY") == "1":
         h = ws.request.headers
-        a = h.get("CF-Connecting-IP") or (h.get("X-Forwarded-For") or "").split(",")[0].strip()
+        # (X-Forwarded-For : le DERNIER élément, ajouté par notre mandataire ; le premier est écrit par le client)
+        a = h.get("CF-Connecting-IP") or (h.get("X-Forwarded-For") or "").split(",")[-1].strip()
         if a:
             return a[:64]
     ra = ws.remote_address
@@ -122,7 +123,7 @@ async def gerer(ws, registre: S.Registre) -> None:
             return
         if m["t"] == "creer":
             try:
-                salon = registre.creer(m["station"])
+                salon = registre.creer(m["station"], ip)
             except S.Refus as e:
                 COMPTEURS["refus"] += 1
                 await _envoyer(ws, json.dumps({"t": "erreur", "raison": str(e)}))

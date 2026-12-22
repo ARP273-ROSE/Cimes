@@ -20,6 +20,8 @@ LONGUEUR_CODE = 8
 JOUEURS_MAX = 8
 SALONS_MAX = 200
 EXPIRATION_VIDE_S = 600.0
+CREATIONS_PAR_ORIGINE = 6      # salons créés par une même adresse…
+CREATIONS_FENETRE_S = 600.0    # … sur cette durée
 TAILLE_MAX = 1024              # octets par message
 DEBIT_PAR_S = 20.0             # messages par seconde (seau de jetons)
 RAFALE = 30.0
@@ -314,9 +316,20 @@ class Registre:
         self.cle = cle
         self.h = horloge
         self.salons: dict = {}
+        self.creations: dict = {}      # origine → instants de ses dernières créations
 
-    def creer(self, station: str = "") -> Salon:
+    def creer(self, station: str = "", origine: str = "") -> Salon:
         self.purger()
+        # (une même origine ne remplit pas le registre en ouvrant puis fermant des salons : un salon vide vit
+        # EXPIRATION_VIDE_S, et la limite par adresse du relais ne compte que les connexions simultanées)
+        if origine:
+            t = self.h()
+            for o in [o for o, l in self.creations.items() if l[-1] < t - CREATIONS_FENETRE_S]:
+                del self.creations[o]
+            recents = [x for x in self.creations.get(origine, []) if x >= t - CREATIONS_FENETRE_S]
+            if len(recents) >= CREATIONS_PAR_ORIGINE:
+                raise Refus("trop de salons")
+            self.creations[origine] = recents + [t]
         if len(self.salons) >= SALONS_MAX:
             raise Refus("trop de salons")
         for _ in range(20):

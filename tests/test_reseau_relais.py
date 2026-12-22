@@ -408,3 +408,16 @@ def test_liste_filtree_par_station():
     assert [e["code"] for e in r.ouverts("praz-de-lys")] == [mien.code]
     assert len(r.ouverts("les-3-vallees")) == S.LISTE_MAX
     assert r.ouverts("") == []
+
+
+def test_creations_limitees_par_origine():
+    t = [0.0]
+    r = S.Registre(b"k" * 32, horloge=lambda: t[0])
+    for _ in range(S.CREATIONS_PAR_ORIGINE):
+        r.creer("", "a")
+    with pytest.raises(S.Refus):
+        r.creer("", "a")
+    r.creer("", "b")                       # une autre adresse n'est pas gênée
+    t[0] += S.CREATIONS_FENETRE_S + 1.0
+    r.creer("", "a")                       # la fenêtre passée, elle peut de nouveau
+    assert list(r.creations) == ["a"]      # les adresses anciennes sont oubliées
