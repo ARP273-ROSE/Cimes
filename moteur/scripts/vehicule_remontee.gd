@@ -2071,6 +2071,9 @@ func _siege() -> void:
 	if not modele_siege.is_empty() and Modeles3D.existe(modele_siege):
 		_siege_glb(modele_siege)
 		return
+	if modele_siege == "siege_fixe_4b":
+		_siege_fixe_4b()
+		return
 	if famille.begins_with("siege"):
 		_siege_bmf()
 		if famille.ends_with("_bulle"):
@@ -2291,6 +2294,113 @@ func _siege_bmf() -> void:
 	_garde_corps(siege, W, m_alu)
 
 
+## Siège fixe 4 places « 4b » (photos de lignes à pinces fixes, 21/12/2026 ; cotes ESTIMÉES) : grand arceau en tube
+## galvanisé cintré (haut plat, angles très arrondis) dans le plan du dossier, qui descend de chaque côté et se cintre
+## sous l'assise ; pas de poutre de tête. Suspente : un tube unique décalé sur le côté, presque droit, coudé en bas
+## vers l'intérieur jusqu'au milieu de l'arceau, où un bloc noir boulonné porte la plaque blanche du numéro. Dossier
+## ajouré (3 lisses fines sur 5 montants), assise en tôle, boudin noir au bord avant, accoudoirs en boucle. Mêmes
+## cotes d'assise et de dossier que le siège dessiné (_siege_bmf) : postures, places et skis inchangés.
+const Z_ARCEAU_4B: float = 0.27          # plan de l'arceau, derrière le dossier
+const Y_ARCEAU_4B: float = 0.10          # haut plat de l'arceau (repère Siege)
+const R_ARCEAU_4B: float = 0.28          # rayon des angles du haut
+
+
+func _siege_fixe_4b() -> void:
+	var hs: float = _haut_suspente()
+	var m: String = "galva"
+	pivot = Vector3(0.17, 0.02, 0)          # (monopince, comme _siege_bmf)
+	var y_s: float = -hs - 0.12               # repère Siege dans le véhicule
+	var za: float = Z_ARCEAU_4B
+	var yt: float = Y_ARCEAU_4B
+	# suspente : sort de la pince vers l'extérieur, descend presque droit en reculant jusqu'au plan de l'arceau, puis
+	# se coude vers l'intérieur jusqu'au bloc, au milieu du haut de l'arceau
+	var y_coude: float = y_s + yt + 0.46
+	var pts: PackedVector3Array = PackedVector3Array([pivot, Vector3(0.40, -0.10, 0.0), Vector3(0.44, -0.30, 0.02)])
+	pts.append(Vector3(0.44, y_coude, za - 0.02))
+	for p in RemonteeKit.arc(Vector3(0.12, y_coude, za), Vector3.RIGHT, Vector3.DOWN, 0.32, 0.0, PI * 0.5, 8):
+		pts.append(p)
+	pts.append(Vector3(0.0, y_s + yt + 0.10, za))
+	RemonteeKit.tube(self, pts, 0.045, m, 12)
+	var siege: Node3D = Node3D.new()
+	siege.name = "Siege"
+	siege.position = Vector3(0.0, y_s, 0)
+	add_child(siege)
+	var W: float = _largeur_siege()
+	var xb: float = W * 0.5 + 0.03
+	var rc: float = R_ARCEAU_4B
+	# arceau : de l'avant sous l'assise à gauche, haut plat, jusqu'à l'avant sous l'assise à droite
+	var arc_pts: PackedVector3Array = PackedVector3Array([Vector3(-xb, -1.03, -0.30), Vector3(-xb, -1.05, 0.05)])
+	var bas_g: PackedVector3Array = RemonteeKit.arc(Vector3(-xb, -0.85, 0.07), Vector3.BACK, Vector3.DOWN, 0.20, 0.0, PI * 0.5, 6)
+	bas_g.reverse()
+	arc_pts.append_array(bas_g)
+	arc_pts.append_array(RemonteeKit.arc(Vector3(-xb + rc, yt - rc, za), Vector3.LEFT, Vector3.UP, rc, 0.0, PI * 0.5, 8))
+	arc_pts.append_array(RemonteeKit.arc(Vector3(xb - rc, yt - rc, za), Vector3.UP, Vector3.RIGHT, rc, 0.0, PI * 0.5, 8))
+	arc_pts.append_array(RemonteeKit.arc(Vector3(xb, -0.85, 0.07), Vector3.BACK, Vector3.DOWN, 0.20, 0.0, PI * 0.5, 6))
+	arc_pts.append_array(PackedVector3Array([Vector3(xb, -1.05, 0.05), Vector3(xb, -1.03, -0.30)]))
+	RemonteeKit.tube(siege, arc_pts, 0.03, m, 10)
+	# bloc noir boulonné au milieu de l'arceau, plaque blanche du numéro des deux côtés
+	RemonteeKit.boite_en(siege, Vector3(0.20, 0.16, 0.11), Vector3(0.0, yt + 0.03, za), "acier_noir")
+	for dx in [-0.06, 0.06]:
+		for dz in [-1.0, 1.0]:
+			RemonteeKit.cylindre(siege, 0.012, 0.012, 0.02, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(dx, yt + 0.09, za + dz * 0.06)), "acier", 6)
+	var no: String = str(numero)
+	for dz in [-1.0, 1.0]:
+		RemonteeKit.boite_en(siege, Vector3(0.17, 0.09, 0.008), Vector3(0.0, yt + 0.01, za + dz * 0.059), "blanc_plaque")
+		_numero(siege, no, Vector3(0.0, yt + 0.01, za + dz * 0.066), PI if dz < 0.0 else 0.0, 64, 0.0016, Color(0.05, 0.05, 0.06), 0.0, "%d")
+	# assise : tôle sur deux traverses, boudin noir au bord avant
+	var t_assise: Transform3D = Transform3D(Basis(Vector3.RIGHT, 0.06), Vector3(0, -0.975, -0.08))
+	var a: MeshInstance3D = RemonteeKit.coussin(siege, Vector3(W - 0.18, 0.03, 0.48), t_assise * Transform3D(Basis(), Vector3(0, 0.0275, 0)), "peinture_gris", 0.01)
+	a.name = "Assise0"
+	RemonteeKit.cylindre(siege, 0.025, 0.025, W - 0.16, t_assise * Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(0, 0.0175, -0.245)), "caoutchouc", 10)
+	for z in [-0.26, 0.10]:
+		RemonteeKit.barre(siege, Vector3(-xb, -1.03 + (0.0 if z < 0.0 else -0.02), z), Vector3(xb, -1.03 + (0.0 if z < 0.0 else -0.02), z), 0.022, m, 8)
+	# dossier ajouré : 3 lisses fines devant 5 montants, dans le plan du dossier dessiné (face avant z 0,16 au milieu,
+	# incliné de −0,10 rad) ; les lisses rejoignent l'arceau
+	var y_dos: float = -0.67
+	for y in [-0.75, -0.62, -0.49]:
+		var zl: float = 0.16 - 0.0998 * (y - y_dos) + 0.016
+		RemonteeKit.tube(siege, PackedVector3Array([Vector3(-xb, y, za), Vector3(-xb + 0.12, y, zl), Vector3(xb - 0.12, y, zl), Vector3(xb, y, za)]), 0.016, m, 8)
+	for x in [-0.95, -0.475, 0.0, 0.475, 0.95]:
+		var z1: float = 0.16 - 0.0998 * (-0.45 - y_dos) + 0.048
+		var z2: float = 0.16 - 0.0998 * (-0.95 - y_dos) + 0.048
+		RemonteeKit.tube(siege, PackedVector3Array([Vector3(x, -0.45, z1), Vector3(x, -0.95, z2), Vector3(x, -1.01, 0.10)]), 0.016, m, 6)
+	# accoudoirs en boucle, de l'arceau vers l'avant et retour sous l'assise
+	for sx in [-1.0, 1.0]:
+		var acc: PackedVector3Array = PackedVector3Array([Vector3(sx * xb, -0.58, za), Vector3(sx * xb, -0.70, 0.08)])
+		acc.append_array(RemonteeKit.arc(Vector3(sx * xb, -0.84, -0.16), Vector3.UP, Vector3.FORWARD, 0.14, 0.0, PI, 8))
+		acc.append(Vector3(sx * xb, -1.0, -0.06))
+		acc.append(Vector3(sx * xb, -1.045, 0.04))
+		RemonteeKit.tube(siege, acc, 0.02, m, 8)
+	_garde_corps(siege, W, m)
+
+
+## Garde-corps du siège « 4b » : cadre en U renversé en tube coudé, articulé sur l'arceau de chaque côté, juste au-dessus
+## du dossier, bras hors de l'arceau ; relevé (100°), il passe au-dessus des têtes et de l'arceau, vers l'arrière (essai
+## du 22/12/2026 : à 80°, bras en dedans de l'arceau, il restait devant, à hauteur des têtes) ; deux poignées en T vers le haut sur la barre ventrale, une barre
+## repose-pieds sur toute la largeur. Cotes de la barre et du repose-pieds : celles du garde-corps dessiné (_garde_corps_bmf).
+func _garde_corps_4b(siege: Node3D, W: float, m: String) -> void:
+	var axe: Vector3 = Vector3(0, -0.40, Z_ARCEAU_4B)
+	_gc.position = axe
+	_gc_releve = 1.75
+	var xb: float = W * 0.5 + 0.03
+	var xe: float = xb + 0.06               # (bras hors de l'arceau : il ne bute plus sur ses angles en se relevant)
+	for sx in [-1.0, 1.0]:
+		RemonteeKit.cylindre(siege, 0.028, 0.028, xe - xb + 0.06, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), axe + Vector3(sx * (xe + xb) * 0.5, 0, 0)), "acier_noir", 10)
+	var ventre: Vector3 = Vector3(0, -0.24, -0.70)
+	var pied: Vector3 = Vector3(0, -1.06, -0.98)
+	for sx in [-1.0, 1.0]:
+		# bras de l'axe à la barre, puis montant jusqu'au repose-pieds : un seul tube coudé de chaque côté
+		RemonteeKit.tube(_gc, PackedVector3Array([Vector3(sx * xe, 0, 0), Vector3(sx * xe, 0.02, -0.28), Vector3(sx * xe, -0.10, -0.56),
+			Vector3(sx * xe, ventre.y, ventre.z), Vector3(sx * xe, (ventre.y + pied.y) * 0.5, ventre.z - 0.12), Vector3(sx * xe, pied.y, pied.z)]), 0.022, m, 8)
+	RemonteeKit.barre(_gc, Vector3(-xe, ventre.y, ventre.z), Vector3(xe, ventre.y, ventre.z), 0.024, m, 10)
+	RemonteeKit.barre(_gc, Vector3(-xe, pied.y, pied.z), Vector3(xe, pied.y, pied.z), 0.022, m, 8)
+	# poignées en T : tige courte vers le haut, un peu vers l'avant, traverse le long de la barre
+	for x in [-0.50, 0.50]:
+		var h: Vector3 = Vector3(x, ventre.y + 0.10, ventre.z - 0.04)
+		RemonteeKit.barre(_gc, Vector3(x, ventre.y, ventre.z), h, 0.014, m, 6)
+		RemonteeKit.barre(_gc, h + Vector3(-0.07, 0, 0), h + Vector3(0.07, 0, 0), 0.016, "noir_mat", 6)
+
+
 ## Fronton du 8 places : tôle en triangle au-dessus de la poutre, deux grandes
 ## lumières triangulaires de part et d'autre de l'attache de la suspente.
 func _fronton_d8(g: Node3D, xb: float, yb0: float, yb1: float, zb: float, ep: float, m: String) -> void:
@@ -2445,6 +2555,9 @@ func _garde_corps(siege: Node3D, W: float, m: String) -> void:
 	var ventre: Vector3 = Vector3(0, -0.73, -0.75)
 	var pied: Vector3 = Vector3(0, -1.50, -0.62)
 	var xe: float = W * 0.5 - 0.06
+	if modele_siege == "siege_fixe_4b":
+		_garde_corps_4b(siege, W, m)
+		return
 	if famille.begins_with("siege"):
 		_garde_corps_bmf(siege, W, m, xe)
 		return

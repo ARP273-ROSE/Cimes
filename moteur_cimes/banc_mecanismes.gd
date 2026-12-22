@@ -17,7 +17,7 @@
 extends SceneTree
 
 const FAMILLES: Array = ["cabine_omega4", "cabine_diamond", "cabine_sigma_diamond", "cabine_ancienne", "siege_leitner_4",
-	"siege_doppelmayr_e98", "siege_poma_ocr6", "siege_fixe_3:siege_goutte_3", "siege_fixe_2:siege_goutte_2", "cabine_ancienne:telecabine_oeuf",
+	"siege_doppelmayr_e98", "siege_poma_ocr6", "siege_fixe_3:siege_goutte_3", "siege_fixe_2:siege_goutte_2", "siege_fixe_4:siege_fixe_4b", "cabine_ancienne:telecabine_oeuf",
 	"cabine_tph|#1b1c20#c8181c#1b1c20/trapeze"]
 const COMMANDES: Array = ["pince", "portes", "gc", "bulle"]
 ## (90 pas : 60 avant le 18/12/2026 ; les vantaux de 0,90 m de course du Midi coulissent de 2,8 cm au pas le plus

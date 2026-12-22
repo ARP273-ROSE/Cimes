@@ -31,13 +31,15 @@ func _initialize() -> void:
 	# accroche du bras à la pince (BRAS) : chaque modèle de caisse et de suspente — famille:modèle:places
 	fams.append_array(["cabine_diamond:cabine_moderne_10:10", "cabine_sigma_diamond:cabine_moderne_8:8",
 		"cabine_diamond::10", "cabine_sigma_diamond::8", "cabine_omega4:telecabine_omega5:10", "siege_poma_ocr6",
-		"siege_doppelmayr_e98_4", "siege_fixe_3"])
+		"siege_doppelmayr_e98_4", "siege_fixe_3", "siege_fixe_4:siege_fixe_4b"])
 	var x: float = 0.0
 	for f_m in fams:
 		var fam: String = String(f_m).get_slice(":", 0)
 		var v: VehiculeRemontee = VehiculeRemontee.new()
 		v.famille = fam
-		if ":" in String(f_m):
+		if ":" in String(f_m) and not fam.begins_with("cabine"):
+			v.modele_siege = String(f_m).get_slice(":", 1)          # (siège d'un modèle : famille:modèle)
+		elif ":" in String(f_m):
 			v.modele_cabine = String(f_m).get_slice(":", 1)
 			v.places_cabine = 4 if String(f_m).get_slice_count(":") < 3 else int(String(f_m).get_slice(":", 2))
 		v.cabine = fam.begins_with("cabine")

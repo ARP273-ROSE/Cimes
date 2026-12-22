@@ -26,6 +26,7 @@ const TYPES: Array = [
 	["TSF 3 dessiné", "siege_fixe_3", "", 0, ""],
 	["TSF 4 dessiné (Skirail…)", "siege_fixe_4", "", 0, ""],
 	["TSF 4 siège modèle", "siege_fixe_4", "siege_4", 0, ""],
+	["TSF 4 à grand arceau", "siege_fixe_4", "siege_fixe_4b", 0, ""],
 	["TSD nouveau siège 4", "siege_leitner_4", "", 0, ""],
 	["TSD E98 4", "siege_doppelmayr_e98_4", "", 0, ""],
 	["TSD E98 4 bulle", "siege_doppelmayr_e98_4_bulle", "", 0, ""],
