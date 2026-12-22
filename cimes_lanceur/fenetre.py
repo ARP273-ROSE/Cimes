@@ -24,6 +24,7 @@ import sys as _sys
 _DEV_PERMIS = not getattr(_sys, "frozen", False) and _os.environ.get("CIMES_DEV") == "1"
 
 RACINE = Path(__file__).resolve().parent.parent
+MANUEL_EN_LIGNE = "https://github.com/ARP273-ROSE/Cimes/blob/main/docs/{nom}"
 
 
 def _html(t: str) -> str:
@@ -690,7 +691,10 @@ class Fenetre(QtWidgets.QMainWindow):
                 return
         except Exception:
             pass
-        QtWidgets.QMessageBox.information(self, "Cimes", tr("manuel.absent"))
+        # pas de PDF dans l'installation : le manuel en ligne, toujours celui de la dernière version
+        adresse = MANUEL_EN_LIGNE.format(nom="MANUEL.md" if langue() == "fr" else "MANUAL.en.md")
+        if not QtGui.QDesktopServices.openUrl(QtCore.QUrl(adresse)):
+            QtWidgets.QMessageBox.information(self, "Cimes", tr("manuel.absent", adresse=adresse))
 
     def _a_propos(self):
         boite = QtWidgets.QMessageBox(self)
