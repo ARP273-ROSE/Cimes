@@ -82,18 +82,40 @@ const NOMS: Array = ["gare_debrayable", "gare_fixe", "lanceur", "ligne_siege", "
 	"tsft_forfait", "tsft_gare", "tsft_motrice", "tsft_galets", "tsft_portillon_ouvre", "tsft_portillon_ferme"]
 
 
+## Prises qui peuvent venir du dossier privé (hors dépôt, comme celles des trains : SonsTrains) plutôt que des sons du
+## moteur, et ce qui les remplace si elles ne sont nulle part ("" : rien, la prise se tait).
+const PRISES_PRIVEES: Dictionary = {"tph_cabine": "", "tph_quai_marche": "tph_quai", "tph_quai_effort": ""}
+
+
+## Fichier du son `nom` : dossier privé d'abord pour PRISES_PRIVEES, puis sons du moteur, puis remplaçant ("" : aucun).
+static func _chemin(nom: String) -> String:
+	if not PRISES_PRIVEES.has(nom):
+		return DOSSIER + nom + ".wav"
+	for base in ["res://modeles_prives/sons/" + ("leger/" if OS.has_feature("web") else "complet/"), DOSSIER]:
+		if ResourceLoader.exists(base + nom + ".wav"):
+			return base + nom + ".wav"
+	var rep: String = PRISES_PRIVEES[nom]
+	return DOSSIER + rep + ".wav" if rep != "" else ""
+
+
 ## Chargement d'avance, en tâche de fond, dès le démarrage (PC) : à l'entrée en skieur, load() les trouve prêts
 ## (58 ms d'un bloc sur le fil principal sinon, relevé du 10/11/2026). Mêmes ressources.
 static func precharger() -> void:
 	for nom in NOMS:
-		ResourceLoader.load_threaded_request(DOSSIER + nom + ".wav")
+		var ch: String = _chemin(nom)
+		if ch != "":
+			ResourceLoader.load_threaded_request(ch)
 	for e in SONS_FUNI:
 		ResourceLoader.load_threaded_request("res://sounds/%s.wav" % e[1])
 
 
 func _ready() -> void:
 	for nom in NOMS:
-		var st: AudioStream = load(DOSSIER + nom + ".wav")
+		var ch: String = _chemin(nom)
+		if ch == "":
+			_sons[nom] = null
+			continue
+		var st: AudioStream = load(ch)
 		if st is AudioStreamWAV and nom in ["gare_debrayable", "gare_fixe", "lanceur", "ligne_siege", "ligne_cabine",
 				"ligne_3s", "teleski", "3s_gare", "3s_ligne", "3s_motrice", "tcd_gare", "tcd_ligne", "tkd_gare", "tkd_ligne", "tsf_motrice", "tsf_arrivee", "tsf_ligne", "tsf_ruisseau",
 				"tsd_gare", "tsd_ligne", "tsd_arrete", "tsd_gare_haut", "boisses_gare", "boisses_ligne", "tke_gare", "tke_ligne", "tph_quai", "skis_teleski",
@@ -533,6 +555,9 @@ func _maj_efforts(delta: float) -> void:
 			continue
 		p.global_position = (_gares[k][0] as AudioStreamPlayer3D).global_position
 		var nom_ef: String = "tph_quai_effort" if pf == "tph" else "tcdm_gare_effort"
+		if _sons[nom_ef] == null:         # (prise absente : PRISES_PRIVEES)
+			p.stop()
+			continue
 		var ac: Array = accord(nom_ef, r)
 		p.volume_db = -8.0 + GAIN_AMBIANCE + float(ac[0]) + 20.0 * log(_part[k]) / log(10.0) - _etouffe()
 		p.pitch_scale = float(ac[1])
@@ -1256,6 +1281,12 @@ func _sans_ambiance(delta: float) -> void:
 
 
 func _ambiance(delta: float, lg: LigneRemontee, son: String, base: float) -> void:
+	if _sons[son] == null:                # (prise absente : PRISES_PRIVEES)
+		if _ligne.playing:
+			_ligne.volume_db = move_toward(_ligne.volume_db, -50.0, delta * 80.0)
+			if _ligne.volume_db <= -49.0:
+				_ligne.stop()
+		return
 	var cible: float = base + GAIN_AMBIANCE
 	if _coup3s.playing or _coup3s_b.playing:
 		cible = base - 14.0
