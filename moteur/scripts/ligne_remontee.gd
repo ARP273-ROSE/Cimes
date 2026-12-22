@@ -4556,6 +4556,15 @@ func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 	# (retour suspendu d'un TKD, photo du 15/12/2026 : roue à rayons galvanisée, comme celle d'un TSF)
 	# (retour d'un téléski à enrouleurs : même roue, au bout de sa poutre — RetourTeleski)
 	var rayons_tkd: bool = not aval and (tkd_dessin_2026() or (teleski() and TeleskiGare.new(self).retour_photo(false)))
+	if famille == "perche_debrayable":
+		# téléski débrayable : sa roue à lui aux deux bouts (photos de la tête motrice et du retour) ; le bâti reste
+		# celui de chaque dessin de gare
+		_roue_tkd(g, c, R, "galva" if rayons_tkd else _couleur_poulie_tkd())
+		if rayons_tkd:
+			_bati_fixe(g, c, aval, true, false)
+		else:
+			_bati_debrayable(g, c, aval)
+		return
 	if not VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[2] == "fixe" and not rayons_tkd:
 		_poulie_debrayable(g, c, R, aval)
 		return
@@ -4679,8 +4688,48 @@ func _gorge_poulie(g: Node3D, c: Vector3, R: float, m: String, n: int) -> void:
 	RemonteeKit.cylindre(g, R - 0.06, R - 0.06, 0.13, Transform3D(Basis.IDENTITY, c), m, n)
 
 
+## Roue de demi-tour d'un téléski débrayable (photos d'une tête motrice et d'un retour à contrepoids, 12/2026) : roue
+## légère en tôle — jante à gorge garnie de noir, couronne plate, seize rayons en fers plats groupés par deux en V
+## depuis un disque central nervuré, moyeu cylindrique dessous. (ESTIMÉ : cotes, rapportées au rayon.)
+func _roue_tkd(g: Node3D, c: Vector3, R: float, m: String) -> void:
+	var rc: float = diametre_cable * 0.0005
+	var n: int = 48
+	# gorge : garniture sous le câble, joues plus basses que lui
+	RemonteeKit.tube(g, RemonteeKit.arc(c, Vector3.RIGHT, Vector3.BACK, R - rc - 0.025, 0.0, TAU, n), 0.025, "caoutchouc", 8)
+	for dy in [-1.0, 1.0]:
+		RemonteeKit.tube(g, RemonteeKit.arc(c + Vector3(0, dy * (rc + 0.018), 0), Vector3.RIGHT, Vector3.BACK,
+			R - 0.010, 0.0, TAU, n), 0.014, m, 6)
+	var yb: float = -0.045                   # plan des rayons, sous la gorge
+	var rj: float = R - 0.05                 # âme de la jante
+	var lc: float = R * 0.09                 # largeur de la couronne plate
+	for k in range(n):
+		var a0: float = TAU * k / n
+		var a1: float = TAU * (k + 1) / n
+		var u0: Vector3 = Vector3(cos(a0), 0, sin(a0))
+		var u1: Vector3 = Vector3(cos(a1), 0, sin(a1))
+		RemonteeKit.poutre(g, c + u0 * rj, c + u1 * rj, 0.014, 0.10, m)
+		RemonteeKit.poutre(g, c + u0 * (rj - lc * 0.5) + Vector3(0, yb, 0), c + u1 * (rj - lc * 0.5) + Vector3(0, yb, 0), lc, 0.010, m)
+	# disque central et ses nervures
+	var rd: float = R * 0.33
+	RemonteeKit.cylindre(g, rd, rd, 0.010, Transform3D(Basis.IDENTITY, c + Vector3(0, yb, 0)), m, 32)
+	for k in range(16):
+		var a: float = TAU * k / 16.0
+		var d3: Vector3 = Vector3(cos(a), 0, sin(a))
+		RemonteeKit.poutre(g, c + d3 * R * 0.13 + Vector3(0, yb - 0.018, 0), c + d3 * rd + Vector3(0, yb - 0.018, 0), 0.010, 0.030, m)
+	# huit paires de fers plats en V, du bord du disque à la couronne
+	for k in range(8):
+		var a2: float = TAU * (k + 0.5) / 8.0
+		var p_in: Vector3 = c + Vector3(cos(a2), 0, sin(a2)) * (rd - 0.03) + Vector3(0, yb, 0)
+		for sg in [-1.0, 1.0]:
+			var a3: float = a2 + sg * TAU / 32.0
+			RemonteeKit.poutre(g, p_in, c + Vector3(cos(a3), 0, sin(a3)) * (rj - lc * 0.5) + Vector3(0, yb, 0), 0.050, 0.010, m)
+	# moyeu : bossage dessus, palier cylindrique dessous
+	RemonteeKit.cylindre(g, R * 0.15, R * 0.15, 0.10, Transform3D(Basis.IDENTITY, c), m, 20)
+	RemonteeKit.cylindre(g, R * 0.12, R * 0.12, 0.12, Transform3D(Basis.IDENTITY, c + Vector3(0, yb - 0.07, 0)), "galva", 20)
+
+
 ## Poulies des TKD selon le constructeur (photos RM.net) : Montaval bleue (Signal), Ingélo rouge (3000),
-## Montaz-Mautino blanche (Pays Désert, Combe Folle), les autres anthracite.
+## Montaz-Mautino blanche (Pays Désert, Combe Folle), les autres blanches, comme sur les photos de 12/2026.
 func _couleur_poulie_tkd() -> String:
 	if not teleski():
 		return "peinture_anthracite"
@@ -4691,7 +4740,7 @@ func _couleur_poulie_tkd() -> String:
 		return "rouge_val"
 	if c.contains("montaz"):
 		return "blanc_plaque"
-	return "peinture_anthracite"
+	return "blanc_plaque"          # (constructeur inconnu : la roue blanche des photos de 12/2026)
 
 
 ## Poulie d'une gare DÉBRAYABLE (retour d'utilisateur, 22/10/2026 : la roue à rayons
