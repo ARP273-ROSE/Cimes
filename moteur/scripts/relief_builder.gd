@@ -441,7 +441,7 @@ func _temps(nom: String) -> void:
 ## remonté à y, jamais abaissé),
 ## "rabots": [[PackedVector2Array, y, fondu]] (terrasse : terrain rasé
 ## au-dessous de y),
-## "rampes": [[Vector3 bas, Vector3 haut, demi_largeur, fondu]] (tapis couverts : terrain mis à la pente continue
+## "rampes": [[Vector3 bas, Vector3 haut, demi_largeur, fondu(, "chemin")]] (tapis couverts : terrain mis à la pente continue
 ## du bas au haut dans le couloir, raccordé sur `fondu` m),
 ## "couloirs": [[s0, s1, demi_largeur, couverture, fondu = 10 m]] (quais
 ## souterrains : terrain relevé à au moins `couverture` m au-dessus du
@@ -2227,7 +2227,8 @@ func _amenagements_arrets_trains() -> Dictionary:
 							hote["rect"] = (hote["rect"] as Rect2).merge(terrasse["rect"])
 						if not hote.has("rampes"):
 							hote["rampes"] = []
-						(hote["rampes"] as Array).append([bas, haut, CHEMIN_DEMI, CHEMIN_RACCORD])
+						# (« chemin » : à pied, il traverse la trace damée d'un TKD à son niveau — CouloirsTkd)
+						(hote["rampes"] as Array).append([bas, haut, CHEMIN_DEMI, CHEMIN_RACCORD, "chemin"])
 						hote["rect"] = (hote["rect"] as Rect2).merge(rr)
 						print("[Relief] chemin gare de train → %s : %.0f m, %.1f m de dénivelé" % [String(D["cle"]), dg, absf(bas.y - haut.y)])
 				break
