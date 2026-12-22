@@ -25,6 +25,7 @@ const L_PALIER: float = 6.0                  # palier en bout de salle, de plain
 const DEMI_GAL: float = 1.6                  # galerie à pied : 3,2 m de large, 3,0 m de haut (ESTIMÉ)
 const H_GAL: float = 3.0
 const L_GALERIE_MAX: float = 250.0
+const PENTE_RAMPE_GAL: float = 0.12                # rampe de la tranchée, du terrain au portail (ESTIMÉ, pente douce)
 const COUCHE_RELIEF_MINI: float = 1.0        # roche au-dessus de la galerie : en deçà, bouche percée dans le relief
 
 var prof_aval: float = 17.6       # rails sous le relief au bout aval (gare à 1 620 m : panneau ; ESTIMÉ)
@@ -328,13 +329,21 @@ func _galerie(o: Vector3, u: Vector3) -> Array:
 		lb += 1.0
 	if lb >= l - 1.0:
 		lb = l
+	# entrée de la tranchée : là où la rampe, montant du portail à PENTE_RAMPE_GAL, rejoint le terrain
+	var le: float = lb
+	while le < l:
+		var q3: Vector3 = o + u * le
+		# (0,4 m de marge : le relief de collision, en triangles, s'écarte de _sol, bilinéaire, jusqu'à ~0,4 m)
+		if _sol(q3.x, q3.z) <= o.y + PENTE_RAMPE_GAL * (le - lb) - 0.4:
+			break
+		le += 0.5
 	var lp: float = 0.0
 	while lp < lb:
 		var q2: Vector3 = o + u * (lb - lp)
 		if _sol(q2.x, q2.z) > o.y + H_GAL + 0.4 + COUCHE_RELIEF_MINI:
 			break
 		lp += 1.0
-	return [o, u, l, minf(lp + 2.0, lb), lb]
+	return [o, u, le, minf(lp + 2.0, lb), lb]
 
 
 func _galeries() -> void:
@@ -376,28 +385,75 @@ func _portail_galerie(g: Node3D, gl: Array) -> void:
 	var lb: float = gl[4]
 	var bx: Callable = func(t: Vector3, c: Vector3, m: String) -> void:
 		RemonteeKit.boite(g, t, xg * Transform3D(Basis.IDENTITY, c), m)
-	# mur de tête : jusqu'au relief + 0,8 m (au moins 1 m au-dessus de la voûte), large de 3 m de part et d'autre
-	var ht: float = maxf(_haut_tranchee(gl, lb - 1.0, lb + 1.0) + 0.8, H_GAL + 1.0)
+	# mur de tête : au ras du relief (au moins 0,4 m au-dessus de la voûte), large de 3 m de part et d'autre
 	var la: float = 3.0
+	var ht: float = maxf(_ras_tranchee(gl, lb - 0.6, lb, DEMI_GAL + la), H_GAL + 0.4)
 	for sx in [-1.0, 1.0]:
 		bx.call(Vector3(la, ht + 0.6, 0.6), Vector3(sx * (DEMI_GAL + la * 0.5), ht * 0.5 - 0.3, -lb - 0.3), "beton")
 	bx.call(Vector3(2.0 * DEMI_GAL, ht - H_GAL, 0.6), Vector3(0, (ht + H_GAL) * 0.5, -lb - 0.3), "beton")
-	bx.call(Vector3(2.0 * (DEMI_GAL + la) + 0.2, 0.25, 0.8), Vector3(0, ht + 0.12, -lb - 0.3), "beton")         # couronnement
 	# encadrement sombre de l'ouverture
 	bx.call(Vector3(2.0 * DEMI_GAL + 0.5, 0.3, 0.2), Vector3(0, H_GAL + 0.15, -lb - 0.68), "peinture_anthracite")
 	for sx2 in [-1.0, 1.0]:
 		bx.call(Vector3(0.25, H_GAL + 0.3, 0.2), Vector3(sx2 * (DEMI_GAL + 0.12), (H_GAL + 0.3) * 0.5, -lb - 0.68), "peinture_anthracite")
 	if lg - lb < 0.5:
 		return
-	# tranchée : dalle et murs de soutènement (le relief + 0,4 m, au moins 0,6 m), par tronçons de 2 m
+	# tranchée creusée : rampe du terrain au portail, murs de soutènement au ras du relief, par tronçons de 2 m
+	for rp in _rampes_gal():
+		if (rp[2] as Array) == gl:
+			# (dalle vue mince, 6 cm, dessus au même niveau : là où le terrain est plus bas, pas de bord épais en l'air)
+			var tr: Transform3D = rp[1]
+			var t0: Vector3 = rp[0]
+			RemonteeKit.boite(g, Vector3(t0.x, 0.06, t0.z), tr * Transform3D(Basis.IDENTITY, Vector3(0, t0.y * 0.5 - 0.03, 0)), "beton")
 	var e: float = lb + 0.6
-	while e < lg + 0.99:
-		var e1: float = minf(e + 2.0, lg + 1.0)
-		var hm: float = maxf(_haut_tranchee(gl, e, e1) + 0.4, 0.6)
-		for sx3 in [-1.0, 1.0]:
-			bx.call(Vector3(0.35, hm + 0.4, e1 - e + 0.02), Vector3(sx3 * (DEMI_GAL + 0.18), hm * 0.5 - 0.2, -(e + e1) * 0.5), "beton")
-			bx.call(Vector3(0.5, 0.12, e1 - e + 0.02), Vector3(sx3 * (DEMI_GAL + 0.2), hm + 0.06, -(e + e1) * 0.5), "beton")
+	while e < lg - 0.01:
+		var e1: float = minf(e + 2.0, lg)
+		var y_bas: float = PENTE_RAMPE_GAL * (e - lb) - 0.6
+		var y_haut: float = _ras_tranchee(gl, e, e1, DEMI_GAL + 0.4)
+		if y_haut - PENTE_RAMPE_GAL * (e1 - lb) > 0.15:
+			for sx3 in [-1.0, 1.0]:
+				bx.call(Vector3(0.35, y_haut - y_bas, e1 - e + 0.02), Vector3(sx3 * (DEMI_GAL + 0.18), (y_haut + y_bas) * 0.5, -(e + e1) * 0.5), "beton")
 		e = e1
+
+
+## Relief au plus bas (au-dessus du sol de la galerie) le long des deux murs à ±x, de l0 à l1 : le haut des murs y
+## est posé, au ras du terrain.
+func _ras_tranchee(gl: Array, l0: float, l1: float, x: float) -> float:
+	var o: Vector3 = gl[0]
+	var u: Vector3 = gl[1]
+	var h: float = INF
+	var e: float = l0
+	while e <= l1 + 0.01:
+		for sx in [-1.0, 1.0]:
+			var q: Vector3 = o + u * e + u.cross(Vector3.UP) * (sx * x)
+			h = minf(h, _sol(q.x, q.z) - o.y)
+		e += 0.5
+	return h
+
+
+## Rampes des tranchées [taille, repère (ligne), galerie] : dalle inclinée à PENTE_RAMPE_GAL du portail à l'entrée, son
+## dessus sur la ligne du sol de marche.
+func _rampes_gal() -> Array:
+	var r: Array = []
+	for gl in _gal:
+		var lg: float = gl[2]
+		var lb: float = gl[4]
+		if lg - lb < 0.5:
+			continue
+		var a: float = atan(PENTE_RAMPE_GAL)
+		var lr: float = (lg - lb) / cos(a) + 0.1
+		var c: Vector3 = Vector3(0, PENTE_RAMPE_GAL * (lg - lb) * 0.5, -(lb + lg) * 0.5) - Vector3(0, cos(a), sin(a)) * 0.2
+		r.append([Vector3(2.0 * DEMI_GAL + 0.4, 0.4, lr), _xf_galerie(gl) * Transform3D(Basis(Vector3.RIGHT, a), c), gl])
+		# seuil : dalle qui redescend dans le terrain au-delà de l'entrée (pas de marche ni de bord en l'air)
+		var a2: float = -atan(0.35)
+		var y_e: float = PENTE_RAMPE_GAL * (lg - lb)
+		var c2: Vector3 = Vector3(0, y_e - 0.35 * 1.6, -(lg + 1.6)) - Vector3(0, cos(a2), sin(a2)) * 0.2
+		r.append([Vector3(2.0 * DEMI_GAL + 0.4, 0.4, 3.4), _xf_galerie(gl) * Transform3D(Basis(Vector3.RIGHT, a2), c2), gl])
+	return r
+
+
+## Sol de marche d'une galerie à la distance e (repère de la ligne, y) : plat jusqu'au portail, puis la rampe.
+func y_sol_galerie(gl: Array, e: float) -> float:
+	return float((gl[0] as Vector3).y) + PENTE_RAMPE_GAL * clampf(e - float(gl[4]), 0.0, float(gl[2]) - float(gl[4]))
 
 
 ## Repère d'une galerie : x de côté, y vers le haut, −z le long d'elle (vers la bouche).
@@ -589,8 +645,8 @@ func _sols() -> Array:
 	r.append([Vector3(2.0 * hx, _y_pal[1] - (y_m + BAS_SALLE), L_PALIER - 0.5), Vector3(0, (_y_pal[1] + y_m + BAS_SALLE) * 0.5, -(L + 0.5 + (L_PALIER - 0.5) * 0.5))])
 	for gl in _gal:
 		var u: Vector3 = gl[1]
-		var lg: float = float(gl[2]) + 2.0
-		var c: Vector3 = (gl[0] as Vector3) + u * (lg * 0.5) + Vector3(0, -0.2, 0)
+		var lg: float = float(gl[4]) + 1.0 if float(gl[2]) - float(gl[4]) > 0.5 else float(gl[2]) + 2.0
+		var c: Vector3 = (gl[0] as Vector3) + u * (lg * 0.5 - 1.0) + Vector3(0, -0.2, 0)
 		var t: Vector3 = Vector3(2.0 * DEMI_GAL, 0.4, lg) if absf(u.z) > 0.5 else Vector3(lg, 0.4, 2.0 * DEMI_GAL)
 		r.append([t, c])
 	return r
@@ -669,10 +725,11 @@ func _volumes_bouches() -> Array:
 		var bs: Basis = Basis.from_scale(Vector3(DEMI_GAL - 0.02, H_GAL * 0.5 + 0.15, lp * 0.5 + 0.5))
 		l.append(xf * xg * Transform3D(bs, c))
 		# tranchée : à ciel ouvert, entre ses murs de soutènement
-		if lg - lb > 0.5:
+		if lg - lb > 1.0:
 			var ht: float = _haut_tranchee(gl, lb, lg) + 1.0
-			var ct: Vector3 = Vector3(0, ht * 0.5 - 0.2, -(lb + lg) * 0.5 - 0.3)
-			var bt: Basis = Basis.from_scale(Vector3(DEMI_GAL + 0.15, ht * 0.5 + 0.2, (lg - lb) * 0.5 + 0.8))
+			var l1: float = lg + 0.1           # (jusqu'au bout de la rampe, qui y rejoint le terrain)
+			var ct: Vector3 = Vector3(0, ht * 0.5 - 0.2, -(lb - 0.3 + l1) * 0.5)
+			var bt: Basis = Basis.from_scale(Vector3(DEMI_GAL + 0.15, ht * 0.5 + 0.2, (l1 - lb + 0.3) * 0.5))
 			l.append(xf * xg * Transform3D(bt, ct))
 	return l
 
@@ -719,6 +776,8 @@ func _collisions_funi() -> void:
 				boite.call(corps, e[0], Transform3D(Basis(Vector3.RIGHT, float(e[2])) if (e as Array).size() > 2 else Basis.IDENTITY, e[1] as Vector3))
 	for b in _sols():
 		boite.call(corps, b[0], Transform3D(Basis.IDENTITY, b[1] as Vector3))
+	for rp in _rampes_gal():
+		boite.call(corps, rp[0], rp[1])
 	# fond de la fosse et radier de la voie, du palier aval au palier amont ; dans le tube, parois et voûte
 	var dv: float = -0.5
 	while dv < L + 0.5:

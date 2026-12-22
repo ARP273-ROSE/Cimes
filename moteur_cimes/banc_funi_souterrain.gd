@@ -129,8 +129,9 @@ func _controles() -> void:
 		var gl: Array = lg._gal[k]
 		var xg: Transform3D = lg._xf_galerie(gl)
 		var l: float = gl[2]
-		for e in [1.0, l * 0.5, l - 1.0, l + 1.0]:
-			pts.append(["galerie %d à %.0f m" % [k, e], lg.global_transform * (xg * Vector3(0.0, 0.0, -e)), float((gl[0] as Vector3).y)])
+		var lb: float = gl[4]
+		for e in [1.0, lb * 0.5, lb - 1.0, (lb + l) * 0.5, l - 1.0]:
+			pts.append(["galerie %d à %.0f m" % [k, e], lg.global_transform * (xg * Vector3(0.0, 0.0, -e)), lg.y_sol_galerie(gl, e)])
 	pts.append(["palier aval", _m(-2.0, 0.0, -3.0), lg._y_pal[0]])
 	pts.append(["palier amont", _m(2.0, 0.0, L + 3.0), lg._y_pal[1]])
 	for aval in [true, false]:
