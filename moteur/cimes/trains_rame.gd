@@ -52,6 +52,8 @@ static func _matieres(r: Dictionary) -> Dictionary:
 	# (verre clair, presque sans reflet : teinté et métallique à 0,4, il renvoyait le ciel en bleu fumé et l'on ne
 	# voyait rien devant depuis la voiture — retour d'essai iPad du 15/12/2026)
 	m["vitrage"] = F.matiere(r["vitrage"], 0.05, 0.0)
+	# la nuit, lueur de l'intérieur éclairé, comme les vitres des cabines (EclairagesNuit ; 22/12/2026)
+	EclairagesNuit.inscrire_vitre(m["vitrage"], 0.30)
 	m["haut"] = F.matiere(r["haut"], 0.35, 0.25)
 	# aménagement intérieur : une seule surface en couleurs de sommets (parois, sol, sièges, barres, cloison…)
 	var dedans: StandardMaterial3D = F.matiere(Color.WHITE, 0.85)

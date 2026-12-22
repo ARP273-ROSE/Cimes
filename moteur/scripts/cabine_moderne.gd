@@ -273,10 +273,14 @@ static func _mat_vitre(fam: String, teinte: String) -> StandardMaterial3D:
 	var src: StandardMaterial3D = VehiculeRemontee._mat_cabine("vitre", fam, teinte)
 	var c: String = src.albedo_color.to_html()
 	_verrou.lock()
-	if not _vitres.has(c):
+	var neuve: bool = not _vitres.has(c)
+	if neuve:
 		_vitres[c] = [src.duplicate(), src.albedo_color]
 	var r: StandardMaterial3D = _vitres[c][0]
 	_verrou.unlock()
+	if neuve:
+		# (copie de la vitre du kit : lueur de l'intérieur la nuit, comme elle — EclairagesNuit)
+		EclairagesNuit.inscrire_vitre(r, float(EclairagesNuit.VITRES.get("vitre_teintee", 0.34)))
 	return r
 
 

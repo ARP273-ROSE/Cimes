@@ -21,6 +21,27 @@ const RAYON_CHOIX: float = 320.0
 const VITRES: Dictionary = {"vitre": 0.32, "vitre_bleue": 0.30, "vitre_bleu_clair": 0.30, "vitre_teintee": 0.34,
 	"vitrage_sombre": 0.22, "#funi": 0.30}
 const VITRES_DEDANS: float = 0.0
+## Vitres des seuls bâtiments des gares (éteintes sous leur toit : on y est dedans).
+const VITRES_GARES: Array = ["vitrage_sombre"]
+## Vitres propres à un véhicule (copie d'une matière du kit : livrée, givre…), inscrites par leur dessin
+## (inscrire_vitre) : même lueur que celles du kit, la nuit (22/12/2026 : vitres des Diamond récentes noires la nuit).
+## Clé : identifiant de la matière ; valeur : [référence faible, force de sa lueur] (une rame déchargée la libère).
+static var _inscrites: Dictionary = {}
+static var _verrou_inscr: Mutex = Mutex.new()
+
+
+## Inscrit une vitre propre à un dessin de véhicule. Son émission est activée tout de suite, à 0 (pas de variante de
+## nuanceur à compiler à la tombée de la nuit) ; EclairagesNuit la règle ensuite comme celles du kit.
+static func inscrire_vitre(m: StandardMaterial3D, force: float) -> void:
+	if m == null:
+		return
+	if not m.emission_enabled:
+		m.emission_enabled = true
+		m.emission = COULEUR
+		m.emission_energy_multiplier = float(niveau_courant) * force
+	_verrou_inscr.lock()
+	_inscrites[m.get_instance_id()] = [weakref(m), force]
+	_verrou_inscr.unlock()
 
 var relief: ReliefBuilder = null
 var remontees: RemonteesDomaine = null
@@ -41,7 +62,7 @@ func sous_un_toit(p: Vector3) -> bool:
 		if absf(l.x) < float(g[1]) and absf(l.z) < float(g[2]) and l.y > float(g[3]) and l.y < float(g[4]):
 			return true
 	return false
-var _dedans: bool = false
+var _dedans: int = 0                     # 0 dehors, 1 sous le toit d'une gare, 2 dans un véhicule
 ## Caméra dans une rame du Funival (on y entre à pied : pas de support ni de « à bord ») — retour d'utilisateur du
 ## 21/11/2026, vidéo iPad : de nuit, les vitres de la rame, lueur de l'intérieur vue de dehors, couvraient toute la
 ## vue de grands aplats gris dans leurs cadres ; de dedans, elles doivent être transparentes comme ailleurs.
@@ -166,7 +187,13 @@ func regler(n: float, cam_pos: Vector3, dt: float, support: Node3D = null, tete:
 	niveau_courant = n
 	# (plafonnier de la cabine où l'on est : la nuit, ou allumé / éteint à la main — commande ÉCLAIRAGE, 24/11/2026)
 	var np: float = n if n_plafond < 0.0 else n_plafond
-	var dedans: bool = support != null or dans_rame
+	# dans un véhicule (2), sous le toit d'une gare seulement (1), dehors (0) : sous un toit, seules les vitres des
+	# gares s'éteignent ; les cabines qui y passent restent éclairées (22/12/2026 : banc_nuit_vehicules, toutes les
+	# cabines noires vues du quai — `dans_rame` comprend aussi « sous un toit »)
+	# Assis dans une cabine (support) : seules SES vitres s'éteignent (copies sans lueur posées sur ses surfaces,
+	# _vitres_du_support) ; les autres cabines, vues de la sienne, restent éclairées. Rame du Funival : à l'ancienne.
+	var toit: bool = support == null and sous_un_toit(tete)
+	var dedans: int = 2 if support == null and dans_rame and not toit else (1 if support == null and (dans_rame or toit) else 0)
 	if dedans != _dedans:
 		_dedans = dedans
 		_n_applique = -1.0
@@ -179,6 +206,7 @@ func regler(n: float, cam_pos: Vector3, dt: float, support: Node3D = null, tete:
 		if _mat_tete != null:
 			_mat_tete.albedo_color = Color(0.12, 0.12, 0.12).lerp(Color(1.6, 1.3, 0.9), n)
 		_regler_vitres(n)
+	_vitres_du_support(support if n > 0.02 else null)
 	n_lumieres_max = lumieres_max()
 	if not allume:
 		for l in _lumieres:
@@ -229,10 +257,11 @@ func _regler_vitres(n: float) -> void:
 	if n <= 0.0 and not _vitres_pretes:
 		return
 	var mats: Array = []
-	var k_d: float = VITRES_DEDANS if _dedans else 1.0
+	var k_d: float = VITRES_DEDANS if _dedans == 2 else 1.0
 	for nom in VITRES:
 		var mk: StandardMaterial3D = VehiculeFunival.vitre_funi() if nom == "#funi" else RemonteeKit.mat(nom)
-		mats.append([mk, float(VITRES[nom]) * k_d])
+		var k_g: float = VITRES_DEDANS if _dedans == 1 and nom in VITRES_GARES else k_d
+		mats.append([mk, float(VITRES[nom]) * k_g])
 	# copies des lignes cuites (vues de loin) : mêmes couleurs que celles du kit
 	LigneCuite._verrou.lock()
 	for m in LigneCuite._materiaux_communs.values():
@@ -242,8 +271,16 @@ func _regler_vitres(n: float) -> void:
 				continue
 			for nom2 in VITRES:
 				if nom2 != "#funi" and sm.albedo_color.is_equal_approx(RemonteeKit.mat(nom2).albedo_color):
-					mats.append([sm, float(VITRES[nom2]) * k_d])
+					mats.append([sm, float(VITRES[nom2]) * (VITRES_DEDANS if _dedans == 1 and nom2 in VITRES_GARES else k_d)])
 	LigneCuite._verrou.unlock()
+	_verrou_inscr.lock()
+	for id in _inscrites.keys():
+		var m4: Variant = (_inscrites[id][0] as WeakRef).get_ref()
+		if m4 == null:
+			_inscrites.erase(id)
+		else:
+			mats.append([m4, float(_inscrites[id][1]) * k_d])
+	_verrou_inscr.unlock()
 	for e in mats:
 		var m2: StandardMaterial3D = e[0]
 		if not m2.emission_enabled:
@@ -254,6 +291,54 @@ func _regler_vitres(n: float) -> void:
 		m2.emission_energy_multiplier = float(e[1]) * n
 	if n > 0.0:
 		_vitres_pretes = true
+
+
+## Vitres de la cabine où l'on est : copies sans lueur posées sur ses surfaces (reprises en partant). Une copie
+## par matière, partagée ; couleur et texture (givre, gouttes) reprises de la matière d'origine à chaque réglage.
+var _sup_vitres: Node3D = null
+var _surcharges: Array = []              # [MeshInstance3D, surface, ancienne surcharge]
+static var _sans_lueur: Dictionary = {}  # identifiant de la matière d'origine → copie sans lueur
+
+
+func _vitres_du_support(support: Node3D) -> void:
+	if support == _sup_vitres and (support == null or is_instance_valid(support)):
+		for e in _surcharges:
+			_suivre_copie(e[3])
+		return
+	for e in _surcharges:
+		if is_instance_valid(e[0]):
+			(e[0] as MeshInstance3D).set_surface_override_material(int(e[1]), e[2])
+	_surcharges.clear()
+	_sup_vitres = support if support != null and is_instance_valid(support) else null
+	if _sup_vitres == null:
+		return
+	for n in _sup_vitres.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n
+		if mi.mesh == null:
+			continue
+		for k in range(mi.mesh.get_surface_count()):
+			var m: Material = mi.get_active_material(k)
+			if not (m is StandardMaterial3D):
+				continue
+			var sm: StandardMaterial3D = m
+			if sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED or not sm.emission_enabled \
+					or sm.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+				continue
+			var id: int = sm.get_instance_id()
+			if not _sans_lueur.has(id):
+				var c: StandardMaterial3D = sm.duplicate()
+				c.emission_energy_multiplier = 0.0
+				c.set_meta("origine", sm)
+				_sans_lueur[id] = c
+			_surcharges.append([mi, k, mi.get_surface_override_material(k), _sans_lueur[id]])
+			mi.set_surface_override_material(k, _sans_lueur[id])
+
+
+static func _suivre_copie(c: StandardMaterial3D) -> void:
+	var o: Variant = c.get_meta("origine", null)
+	if o is StandardMaterial3D:
+		c.albedo_color = (o as StandardMaterial3D).albedo_color
+		c.albedo_texture = (o as StandardMaterial3D).albedo_texture
 
 
 ## Plafonnier dans la cabine où le skieur est assis (une seule petite lumière).
@@ -270,7 +355,7 @@ func _regler_plafonnier(support: Node3D, n: float, tete: Vector3) -> void:
 		_plafonnier = OmniLight3D.new()
 		_plafonnier.name = "PlafonnierNuit"
 		_plafonnier.light_color = Color(1.0, 0.88, 0.70)
-		_plafonnier.omni_range = 3.6
+		_plafonnier.omni_range = 4.2
 		_plafonnier.shadow_enabled = false
 		support.add_child(_plafonnier)
 		# au plafond de la caisse : le haut de la boîte des vitres (sinon au-dessus de la tête de la caméra)
@@ -282,7 +367,31 @@ func _regler_plafonnier(support: Node3D, n: float, tete: Vector3) -> void:
 			_plafonnier.position = c_loc
 		else:
 			_plafonnier.position = support.to_local(tete + Vector3(0.0, 0.55, 0.0))
-	_plafonnier.light_energy = 1.6 * n
+			# (caisse d'un modèle 3D ou dessinée sans « Vitres » : au milieu de la caisse, sous son toit — avant, au-dessus
+			# de la tête du passager, le fond de la cabine restait noir ; 22/12/2026, banc_nuit_vehicules)
+			var ca: Node3D = support.get_node_or_null("Caisse") as Node3D
+			if ca != null:
+				var bb2: AABB = _boite_locale(support, ca)
+				if bb2.size.y > 1.0 and bb2.size.y < 4.0:
+					var t_loc: Vector3 = support.to_local(tete)
+					_plafonnier.position = Vector3(bb2.get_center().x, clampf(bb2.end.y - 0.35, t_loc.y + 0.2, t_loc.y + 0.9),
+						bb2.get_center().z)
+	_plafonnier.light_energy = 2.4 * n
+
+
+## Boîte des maillages de `ca` dans le repère de `support`.
+static func _boite_locale(support: Node3D, ca: Node3D) -> AABB:
+	var bb: AABB = AABB()
+	var premier: bool = true
+	var inv: Transform3D = support.global_transform.affine_inverse()
+	for n in ca.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n
+		if mi.mesh == null:
+			continue
+		var b: AABB = (inv * mi.global_transform) * mi.get_aabb()
+		bb = b if premier else bb.merge(b)
+		premier = false
+	return bb
 
 
 ## Têtes de candélabres les plus proches (lampes du décor : la neige éclairée autour des gares).

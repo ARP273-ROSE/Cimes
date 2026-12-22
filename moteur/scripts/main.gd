@@ -1071,6 +1071,8 @@ func _suite_process(delta: float) -> void:
 		if not _env.ambient_light_color.is_equal_approx(coul):
 			_env.ambient_light_color = coul
 		_env.ambient_light_energy = move_toward(_env.ambient_light_energy, amb, delta * 1.5)
+	elif _env != null:
+		_abri_sans_funiculaire(delta)
 	funi._funi_salle_visible()
 	if _skieur_en_attente and collisions != null:
 		# (domaine et remontées se posent sur plusieurs images : on entre quand tout est là)
@@ -3241,6 +3243,31 @@ func _lieu_lumiere(dehors: bool) -> int:
 	if dehors and eclairages_nuit != null and eclairages_nuit.sous_un_toit(skieur.global_position + Vector3(0, 1.0, 0)):
 		return 1
 	return 0 if dehors else 1
+
+
+## Stations sans le Perce-Neige (ni rame, ni tunnel, ni physique du funiculaire) : le bloc de l'ambiante ci-dessus
+## n'y tourne pas, `lieu_lumiere` y restait à 2 et, la nuit, l'intérieur des cabines et des gares couvertes restait
+## sous l'ambiante grise de la nuit (banc_nuit_vehicules du 22/12/2026 : Chamonix, 3 Vallées, Portes du Soleil). On y
+## règle seulement l'abri la nuit (mêmes valeurs qu'à Tignes) ; ailleurs, l'ambiante d'avant est rendue telle quelle.
+var _amb_hors_abri: Array = []           # [couleur, énergie] d'avant l'abri
+
+
+func _abri_sans_funiculaire(delta: float) -> void:
+	var ecl: float = float(etat_jour.get("eclairage", 0.0)) if not etat_jour.is_empty() else 0.0
+	lieu_lumiere = _lieu_lumiere(_soleil_skieur)
+	if lieu_lumiere == 1 and ecl > 0.0:
+		if _amb_hors_abri.is_empty():
+			_amb_hors_abri = [_env.ambient_light_color, _env.ambient_light_energy]
+		var a0: float = float(_amb_hors_abri[1])
+		var a_nuit: float = AMBIENT_ABRI_NUIT * (9.0 if cabine_du_skieur() != null else 1.3) if _compat \
+			else AMBIENT_ABRI_NUIT * (3.0 if cabine_du_skieur() != null else 1.2)
+		_env.ambient_light_color = (_amb_hors_abri[0] as Color).lerp(AMBIANCE_ABRI_WEB if _compat else AMBIANCE_ABRI, ecl)
+		_env.ambient_light_energy = move_toward(_env.ambient_light_energy, lerpf(a0, a_nuit, ecl), delta * 1.5)
+	elif not _amb_hors_abri.is_empty():
+		_env.ambient_light_color = _amb_hors_abri[0]
+		_env.ambient_light_energy = move_toward(_env.ambient_light_energy, float(_amb_hors_abri[1]), delta * 1.5)
+		if is_equal_approx(_env.ambient_light_energy, float(_amb_hors_abri[1])):
+			_amb_hors_abri = []
 
 
 ## Cabine fermée (télécabine, 3S, téléphérique, Funival) où le skieur est à bord, sinon null. (À bord, le skieur n'a
