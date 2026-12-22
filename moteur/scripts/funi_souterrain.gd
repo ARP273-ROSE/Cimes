@@ -38,7 +38,8 @@ var d_couverture_min: float = 0.0
 var pente_maxi_voie: float = 0.0
 var _k_pente: float = 1.0
 var _y_pal: Array = [0.0, 0.0]    # sol des paliers de bout [aval, amont]
-## Galeries : [origine du sol (repère de la ligne), direction horizontale, longueur, longueur percée depuis la bouche]
+## Galeries : [origine du sol (repère de la ligne), direction horizontale, longueur jusqu'à la bouche (relief au niveau
+## du sol), longueur de la coque percée avant le portail, distance du portail (au-delà : tranchée à ciel ouvert)]
 var _gal: Array = []
 var _mat_voute: StandardMaterial3D = null
 
@@ -318,13 +319,22 @@ func _galerie(o: Vector3, u: Vector3) -> Array:
 			break
 		l += 1.0
 	l += 1.0
+	# portail : là où le relief ne passe plus au-dessus de la voûte ; au-delà, tranchée à ciel ouvert jusqu'à la bouche
+	var lb: float = 4.0
+	while lb < l - 1.0:
+		var q1: Vector3 = o + u * lb
+		if _sol(q1.x, q1.z) < o.y + H_GAL + 1.0:
+			break
+		lb += 1.0
+	if lb >= l - 1.0:
+		lb = l
 	var lp: float = 0.0
-	while lp < l:
-		var q2: Vector3 = o + u * (l - lp)
+	while lp < lb:
+		var q2: Vector3 = o + u * (lb - lp)
 		if _sol(q2.x, q2.z) > o.y + H_GAL + 0.4 + COUCHE_RELIEF_MINI:
 			break
 		lp += 1.0
-	return [o, u, l, minf(lp + 2.0, l)]
+	return [o, u, l, minf(lp + 2.0, lb), lb]
 
 
 func _galeries() -> void:
@@ -340,8 +350,54 @@ func _galeries() -> void:
 	else:
 		_gal.append(_galerie(Vector3(0.0, _y_pal[1], -(L + L_PALIER)), Vector3(0, 0, -1)))
 	for g in _gal:
-		print("FUNI_SOUTERRAIN %s : galerie de %.0f m, bouche en %s, percée sur %.0f m" % [name, g[2],
+		print("FUNI_SOUTERRAIN %s : galerie de %.0f m, portail à %.0f m, bouche en %s, coque percée sur %.0f m" % [name, g[2], g[4],
 			((g[0] as Vector3) + (g[1] as Vector3) * float(g[2])).snappedf(0.1), g[3]])
+
+
+## Hauteur du relief au-dessus du sol de la galerie, au plus haut entre l0 et l1 (repère de la galerie).
+func _haut_tranchee(gl: Array, l0: float, l1: float) -> float:
+	var o: Vector3 = gl[0]
+	var u: Vector3 = gl[1]
+	var h: float = 0.0
+	var e: float = l0
+	while e <= l1 + 0.01:
+		for x in [-DEMI_GAL - 0.4, 0.0, DEMI_GAL + 0.4]:
+			var q: Vector3 = o + u * e + u.cross(Vector3.UP) * x
+			h = maxf(h, _sol(q.x, q.z) - o.y)
+		e += 1.0
+	return h
+
+
+## Portail de béton encastré dans la pente là où le relief ne couvre plus la voûte : mur de tête percé, encadrement
+## sombre, puis tranchée à ciel ouvert jusqu'à la bouche (dalle et murs de soutènement suivant le relief, par 2 m).
+func _portail_galerie(g: Node3D, gl: Array) -> void:
+	var xg: Transform3D = _xf_galerie(gl)
+	var lg: float = gl[2]
+	var lb: float = gl[4]
+	var bx: Callable = func(t: Vector3, c: Vector3, m: String) -> void:
+		RemonteeKit.boite(g, t, xg * Transform3D(Basis.IDENTITY, c), m)
+	# mur de tête : jusqu'au relief + 0,8 m (au moins 1 m au-dessus de la voûte), large de 3 m de part et d'autre
+	var ht: float = maxf(_haut_tranchee(gl, lb - 1.0, lb + 1.0) + 0.8, H_GAL + 1.0)
+	var la: float = 3.0
+	for sx in [-1.0, 1.0]:
+		bx.call(Vector3(la, ht + 0.6, 0.6), Vector3(sx * (DEMI_GAL + la * 0.5), ht * 0.5 - 0.3, -lb - 0.3), "beton")
+	bx.call(Vector3(2.0 * DEMI_GAL, ht - H_GAL, 0.6), Vector3(0, (ht + H_GAL) * 0.5, -lb - 0.3), "beton")
+	bx.call(Vector3(2.0 * (DEMI_GAL + la) + 0.2, 0.25, 0.8), Vector3(0, ht + 0.12, -lb - 0.3), "beton")         # couronnement
+	# encadrement sombre de l'ouverture
+	bx.call(Vector3(2.0 * DEMI_GAL + 0.5, 0.3, 0.2), Vector3(0, H_GAL + 0.15, -lb - 0.68), "peinture_anthracite")
+	for sx2 in [-1.0, 1.0]:
+		bx.call(Vector3(0.25, H_GAL + 0.3, 0.2), Vector3(sx2 * (DEMI_GAL + 0.12), (H_GAL + 0.3) * 0.5, -lb - 0.68), "peinture_anthracite")
+	if lg - lb < 0.5:
+		return
+	# tranchée : dalle et murs de soutènement (le relief + 0,4 m, au moins 0,6 m), par tronçons de 2 m
+	var e: float = lb + 0.6
+	while e < lg + 0.99:
+		var e1: float = minf(e + 2.0, lg + 1.0)
+		var hm: float = maxf(_haut_tranchee(gl, e, e1) + 0.4, 0.6)
+		for sx3 in [-1.0, 1.0]:
+			bx.call(Vector3(0.35, hm + 0.4, e1 - e + 0.02), Vector3(sx3 * (DEMI_GAL + 0.18), hm * 0.5 - 0.2, -(e + e1) * 0.5), "beton")
+			bx.call(Vector3(0.5, 0.12, e1 - e + 0.02), Vector3(sx3 * (DEMI_GAL + 0.2), hm + 0.06, -(e + e1) * 0.5), "beton")
+		e = e1
 
 
 ## Repère d'une galerie : x de côté, y vers le haut, −z le long d'elle (vers la bouche).
@@ -404,20 +460,18 @@ func _salles() -> void:
 	for gl in _gal:
 		var xg: Transform3D = _xf_galerie(gl)
 		var lg: float = gl[2]
+		var lb: float = gl[4]
 		var cg: PackedVector2Array = _rect(DEMI_GAL, 0.0, H_GAL)
 		for k in range(cg.size()):
 			var a0: Vector2 = cg[k]
 			var a1: Vector2 = cg[(k + 1) % cg.size()]
-			_quad_st(st, xg * Vector3(a0.x, a0.y, 0.0), xg * Vector3(a1.x, a1.y, 0.0), xg * Vector3(a1.x, a1.y, -lg), xg * Vector3(a0.x, a0.y, -lg))
+			_quad_st(st, xg * Vector3(a0.x, a0.y, 0.0), xg * Vector3(a1.x, a1.y, 0.0), xg * Vector3(a1.x, a1.y, -lb), xg * Vector3(a0.x, a0.y, -lb))
 		var lp: float = gl[3]
-		for f in [[Vector3(0.35, H_GAL + 0.6, lp), Vector3(-(DEMI_GAL + 0.18), H_GAL * 0.5, -(lg - lp * 0.5))],
-				[Vector3(0.35, H_GAL + 0.6, lp), Vector3(DEMI_GAL + 0.18, H_GAL * 0.5, -(lg - lp * 0.5))],
-				[Vector3(2.0 * DEMI_GAL + 0.7, 0.35, lp), Vector3(0, H_GAL + 0.18, -(lg - lp * 0.5))]]:
+		for f in [[Vector3(0.35, H_GAL + 0.6, lp), Vector3(-(DEMI_GAL + 0.18), H_GAL * 0.5, -(lb - lp * 0.5))],
+				[Vector3(0.35, H_GAL + 0.6, lp), Vector3(DEMI_GAL + 0.18, H_GAL * 0.5, -(lb - lp * 0.5))],
+				[Vector3(2.0 * DEMI_GAL + 0.7, 0.35, lp), Vector3(0, H_GAL + 0.18, -(lb - lp * 0.5))]]:
 			RemonteeKit.boite(g, f[0], xg * Transform3D(Basis.IDENTITY, f[1] as Vector3), "beton")
-		# cadre de la bouche
-		RemonteeKit.boite(g, Vector3(2.0 * DEMI_GAL + 1.2, 0.6, 0.5), xg * Transform3D(Basis.IDENTITY, Vector3(0, H_GAL + 0.3, -lg + 0.25)), "peinture_anthracite")
-		for sx2 in [-1.0, 1.0]:
-			RemonteeKit.boite(g, Vector3(0.6, H_GAL + 0.6, 0.5), xg * Transform3D(Basis.IDENTITY, Vector3(sx2 * (DEMI_GAL + 0.3), (H_GAL + 0.6) * 0.5 - 0.3, -lg + 0.25)), "peinture_anthracite")
+		_portail_galerie(g, gl)
 	var mi: MeshInstance3D = _maillage(st, _mat_salle(), "Voutes", false)
 	mi.reparent(g, false)
 	# sols : paliers, galeries, fond de fosse de la voie dans les salles
@@ -454,7 +508,7 @@ func _salles() -> void:
 	for gl2 in _gal:
 		var xg2: Transform3D = _xf_galerie(gl2)
 		var e: float = 2.0
-		while e < float(gl2[2]) - 1.0:
+		while e < float(gl2[4]) - 1.0:
 			_boite_st(lampes, Vector3(0.2, 0.05, 1.8), xg2 * Vector3(0, H_GAL - 0.04, -e))
 			e += 6.0
 	var ml: MeshInstance3D = _maillage(lampes, mat_funi("lampe"), "Lampes", false)
@@ -610,9 +664,16 @@ func _volumes_bouches() -> Array:
 		var xg: Transform3D = _xf_galerie(gl)
 		var lg: float = gl[2]
 		var lp: float = gl[3]
-		var c: Vector3 = Vector3(0, H_GAL * 0.5 + 0.1, -(lg - lp * 0.5))
+		var lb: float = gl[4]
+		var c: Vector3 = Vector3(0, H_GAL * 0.5 + 0.1, -(lb - lp * 0.5))
 		var bs: Basis = Basis.from_scale(Vector3(DEMI_GAL - 0.02, H_GAL * 0.5 + 0.15, lp * 0.5 + 0.5))
 		l.append(xf * xg * Transform3D(bs, c))
+		# tranchée : à ciel ouvert, entre ses murs de soutènement
+		if lg - lb > 0.5:
+			var ht: float = _haut_tranchee(gl, lb, lg) + 1.0
+			var ct: Vector3 = Vector3(0, ht * 0.5 - 0.2, -(lb + lg) * 0.5 - 0.3)
+			var bt: Basis = Basis.from_scale(Vector3(DEMI_GAL + 0.15, ht * 0.5 + 0.2, (lg - lb) * 0.5 + 0.8))
+			l.append(xf * xg * Transform3D(bt, ct))
 	return l
 
 
@@ -715,9 +776,10 @@ func _collisions_funi() -> void:
 	for gl in _gal:
 		var xg: Transform3D = _xf_galerie(gl)
 		var lg: float = gl[2]
+		var lb: float = gl[4]
 		for f3 in [[Vector3(0.4, H_GAL + 1.0, lg), Vector3(-(DEMI_GAL + 0.2), H_GAL * 0.5, -lg * 0.5)],
 				[Vector3(0.4, H_GAL + 1.0, lg), Vector3(DEMI_GAL + 0.2, H_GAL * 0.5, -lg * 0.5)],
-				[Vector3(2.0 * DEMI_GAL + 0.8, 0.4, lg), Vector3(0, H_GAL + 0.2, -lg * 0.5)]]:
+				[Vector3(2.0 * DEMI_GAL + 0.8, 0.4, lb), Vector3(0, H_GAL + 0.2, -lb * 0.5)]]:
 			boite.call(murs, f3[0], xg * Transform3D(Basis.IDENTITY, f3[1] as Vector3))
 
 
@@ -725,7 +787,7 @@ func _collisions_funi() -> void:
 
 func _dans_galerie(loc: Vector3, gl: Array, marge: float, bout: float = 0.0) -> bool:
 	var q: Vector3 = _xf_galerie(gl).affine_inverse() * loc
-	return q.z <= marge and q.z >= -(float(gl[2]) + bout) and absf(q.x) < DEMI_GAL + marge \
+	return q.z <= marge and q.z >= -(float(gl[4]) + bout) and absf(q.x) < DEMI_GAL + marge \
 		and q.y > -0.5 - marge and q.y < H_GAL + 0.2 + marge
 
 
@@ -771,7 +833,7 @@ func sous_la_roche(p: Vector3) -> bool:
 	var loc: Vector3 = global_transform.affine_inverse() * p
 	for gl in _gal:
 		var q: Vector3 = _xf_galerie(gl).affine_inverse() * loc
-		if absf(q.x) < DEMI_GAL + 0.6 and q.z < -(float(gl[2]) - 12.0) and q.z > -(float(gl[2]) + 1.0):
+		if absf(q.x) < DEMI_GAL + 0.6 and q.z < -(float(gl[4]) - 12.0) and q.z > -(float(gl[2]) + 1.0):
 			return false
 	return true
 

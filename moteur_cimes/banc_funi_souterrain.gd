@@ -81,9 +81,10 @@ func _poser() -> void:
 			p = _m(-0.9, lg.y_voie(d0) + 2.2, d0)
 			c = _m(0.0, lg.y_voie(dv) + 1.8, dv)
 		"evitement":
+			# (du haut de l'évitement, au-dessus de l'entrevoie : les deux voies qui s'écartent puis se rejoignent vers l'aval)
 			var ce: float = lg.centre_evitement()
-			p = _m(0.0, lg.y_voie(ce - 50.0) + 2.6, ce - 50.0)
-			c = _m(0.0, lg.y_voie(ce) + 1.5, ce)
+			p = _m(0.0, lg.y_voie(ce + 30.0) + 3.4, ce + 30.0)
+			c = _m(0.0, lg.y_voie(ce - 30.0) + 0.3, ce - 30.0)
 		"gare_amont":
 			var L: float = lg.longueur_h()
 			p = _m(-2.6, lg._y_pal[1] + 1.7, L + 4.0)
@@ -92,8 +93,9 @@ func _poser() -> void:
 			var gl: Array = lg._gal[0 if String(_vue[0]) == "bouche_aval" else 1]
 			var xg: Transform3D = lg._xf_galerie(gl)
 			var l: float = gl[2]
-			p = lg.global_transform * (xg * Vector3(3.0, 2.2, -(l + 9.0)))
-			c = lg.global_transform * (xg * Vector3(0.0, 1.5, -(l - 2.0)))
+			var lb: float = gl[4]
+			p = lg.global_transform * (xg * Vector3(5.0, 4.5, -(l + 10.0)))
+			c = lg.global_transform * (xg * Vector3(0.0, 1.8, -lb))
 	_cam.fov = 60.0 if String(_vue[0]) != "dedans" else 75.0
 	_cam.look_at_from_position(p, c, Vector3.UP)
 

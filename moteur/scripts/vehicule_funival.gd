@@ -45,8 +45,8 @@ static var _mat_vitre: StandardMaterial3D = null
 var demi_ecart: float = ECART_ROUES
 static var _mats_livree: Dictionary = {}
 const TEINTES_FACETTES: Dictionary = {
-	"bleu_nuit": Color(0.055, 0.10, 0.19), "petrole": Color(0.06, 0.22, 0.28), "bleu_vert": Color(0.50, 0.74, 0.74),
-	"gris_brun": Color(0.40, 0.37, 0.33), "noir": Color(0.045, 0.05, 0.055), "toit": Color(0.46, 0.48, 0.50)}
+	"bleu_nuit": Color(0.10, 0.18, 0.36), "petrole": Color(0.09, 0.36, 0.45), "bleu_vert": Color(0.58, 0.84, 0.82),
+	"gris_brun": Color(0.58, 0.52, 0.45), "noir": Color(0.05, 0.055, 0.06), "toit": Color(0.52, 0.54, 0.56)}
 ## Matières des boîtes changées par la livrée (barres inox, planchers gris).
 const MATS_FACETTES: Dictionary = {"rouge_val": "acier", "caillebotis": "galva_sombre"}
 
@@ -58,7 +58,7 @@ static func mat_livree(nom: String) -> StandardMaterial3D:
 		m.resource_name = "funi_" + nom
 		m.albedo_color = TEINTES_FACETTES[nom]
 		m.roughness = 0.40 if nom != "toit" else 0.45
-		m.metallic = 0.55 if nom == "toit" else 0.15
+		m.metallic = 0.55 if nom == "toit" else 0.0      # (peinture : pas de métal, sinon presque noire sous les lampes du tunnel)
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_mats_livree[nom] = m
 	return _mats_livree[nom]
@@ -757,13 +757,12 @@ func _portes_funi() -> void:
 			RemonteeKit.boite_en(p, Vector3(0.05, 0.08, L_PORTE), Vector3(0, hl - 0.04, 0), "cabine_noire")
 			RemonteeKit.boite_en(p, Vector3(0.05, 0.08, L_PORTE), Vector3(0, yv, 0), "cabine_noire")
 			# bas noir et vagues (continues avec celles des panneaux, porte fermée)
-			RemonteeKit.boite_en(p, Vector3(0.03, yv + hl, L_PORTE - 0.04), Vector3(0, (yv - hl) * 0.5, 0), "cabine_noire")
 			if livree == "":
+				RemonteeKit.boite_en(p, Vector3(0.03, yv + hl, L_PORTE - 0.04), Vector3(0, (yv - hl) * 0.5, 0), "cabine_noire")
 				_vagues(p, Basis.IDENTITY, sx * 0.02, z - ll + 0.05, z + ll - 0.05, z, y_ctr, Y_VITRE - 0.08)
 			else:
-				# (livrée : une facette bleu-vert en biais sur le bas du vantail)
-				RemonteeKit.boite(p, Vector3(0.012, 0.16, L_PORTE * 0.9), Transform3D(Basis(Vector3.RIGHT, 0.32 * (1.0 if k % 2 == 0 else -1.0)),
-					Vector3(sx * 0.022, (yv - hl) * 0.5, 0)), "bleu_moteur")
+				# (livrée : bas du vantail bleu pétrole, trois facettes en biais, de teintes alternées)
+				_vantail_livree(p, sx, k, yv, hl)
 			# vitrage, traverses boulonnées
 			var hv: float = hl - 0.08 - yv
 			var ymv: float = (hl - 0.08 + yv) * 0.5
@@ -776,6 +775,9 @@ func _portes_funi() -> void:
 				for zb in [-ll + 0.10, ll - 0.10]:
 					RemonteeKit.boite_en(p, Vector3(0.012, 0.025, 0.025), Vector3(sx * 0.035, yt, zb), "acier")
 			var garder: Array = [v]
+			for ml in p.get_children():
+				if String(ml.name).begins_with("Livree_"):
+					garder.append(ml)
 			if livree == "":
 				var lab: MeshInstance3D = RemonteeKit.texte_fige(p, "Val d'Isère", 64, 0.0026, Color(0.93, 0.93, 0.93))
 				lab.transform = Transform3D(Basis(Vector3.UP, sx * PI * 0.5), Vector3(sx * 0.035, (y_tr[0] + y_tr[1]) * 0.5, 0))
@@ -788,6 +790,23 @@ func _portes_funi() -> void:
 			p.basis = b
 			p.position = ferme
 			_portes.append([p, ferme, Vector3(0, 0, COURSE_PORTE)])      # (vers l'aval)
+
+
+## Bas d'un vantail de la livrée (repère du vantail, y de −hl à yv) : aplat bleu pétrole et trois facettes en biais
+## (bleu-vert, gris-brun, noir — ordre décalé d'une porte à l'autre), 5 mm devant.
+func _vantail_livree(p: Node3D, sx: float, k: int, yv: float, hl: float) -> void:
+	var h: float = yv + hl
+	var fond: MeshInstance3D = RemonteeKit.boite_en(p, Vector3(0.034, h, L_PORTE - 0.04), Vector3(0, (yv - hl) * 0.5, 0), "cabine_noire")
+	fond.name = "Livree_fond"
+	fond.material_override = mat_livree("petrole")
+	var ordre: Array = ["bleu_vert", "gris_brun", "noir"]
+	for j in range(3):
+		var nm: String = ordre[(j + k) % 3]
+		var a: float = (0.55 if (j + k) % 2 == 0 else -0.55)
+		var f: MeshInstance3D = RemonteeKit.boite(p, Vector3(0.008, h * 0.30, L_PORTE * 0.42), Transform3D(Basis(Vector3.RIGHT, a),
+			Vector3(sx * 0.021, -hl + h * (0.2 + 0.3 * float(j)), (float(j) - 1.0) * L_PORTE * 0.22)), "cabine_noire")
+		f.name = "Livree_f%d" % j
+		f.material_override = mat_livree(nm)
 
 
 ## Debout au milieu du compartiment i, sur son plancher.
