@@ -7,10 +7,11 @@
 ##   dos    : dossier (ou paroi) − dos du buste, dans le sens du dos (cm) ;
 ##   pieds  : semelles − plancher (cabines, debout : cm ; sièges : repose-pieds ou rien sous les pieds) ;
 ##   dedans : sommets du corps passés à travers une pièce (rayon de l'os le plus proche jusqu'au sommet coupé par un
-##            triangle), au-delà de 1,5 cm : nombre, profondeur la plus grande, partie du corps ;
-##   recouvrement : sommets d'un passager dans un autre (places voisines) ;
+##            triangle), plus de 1,5 cm sous la face traversée (à angle droit) : nombre, profondeur la plus grande, partie du corps et où (repère du corps) ;
+##   recouvrement : sommets d'un passager à plus de 1,5 cm dans le corps d'un autre (même mesure que « dedans ») ;
 ##   sens : regard (−Z du corps) dans le sens de la marche du véhicule (−Z) — sièges ; banquette avant des cabines : +Z.
-## Tolérances (ESTIMÉ, ce qui se voit de près) : fesses −2 à +2 cm, dos −3 à +8 cm (au plus près des trois hauteurs du
+## Tolérances (ESTIMÉ, ce qui se voit de près) : fesses au contact −2 à +2 cm (le plus bas des six points) et bord des
+## fesses à +6 cm au plus (assises creusées : goutte, coques), dos −3 à +8 cm (au plus près des trois hauteurs du
 ## dos, s'il y a un dossier à moins de 30 cm), pieds au sol −2 à +3 cm (cabines), dedans 0, recouvrement 0.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_posture.gd [-- --types=a,b] [--sans-modeles]
 ## Sortie : un tableau « POSTURE | type | qui | … » puis BANC_POSTURE OK / ECHEC (code 1).
@@ -53,6 +54,7 @@ const TYPES: Array = [
 
 const FESSES_MIN: float = -0.02
 const FESSES_MAX: float = 0.02
+const FESSES_BORD: float = 0.06         # (assise creusée — goutte, coques : le bord des fesses au-dessus du creux)
 const DOS_MIN: float = -0.03
 const DOS_MAX: float = 0.08
 const SOL_MIN: float = -0.02
@@ -64,6 +66,7 @@ var _f: int = 0
 var _file: Array = []
 var _veh: VehiculeRemontee = null
 var _corps_phys: StaticBody3D = null
+var _pax_phys: Dictionary = {}          # « clé:k » → corps statique du passager (calque 2), pour le recouvrement
 var _racine: Node3D = null
 var _nom: String = ""
 var _joueur: Mesh = null
@@ -126,12 +129,86 @@ func _tick() -> void:
 			_veh.bulle(1.0)
 	if _f == 30:
 		_corps_phys = _physique(_veh)
+		_pax_phys = _physique_passagers(_veh)
 	if _f < 36:
 		return
 	_mesurer(_veh)
 	_corps_phys.queue_free()
+	for b in _pax_phys.values():
+		(b as Node).queue_free()
+	_pax_phys = {}
 	_veh.queue_free()
 	_veh = null
+
+
+## Un corps statique par passager dessiné (calque 2 ; ses triangles, repère du véhicule) : recouvrement mesuré comme
+## « dedans », de ses os à ses sommets à travers le corps d'un autre.
+func _physique_passagers(v: VehiculeRemontee) -> Dictionary:
+	var out: Dictionary = {}
+	var inv: Transform3D = v.global_transform.affine_inverse()
+	for cle in v._pax_mmi:
+		if not String(cle).begins_with("p:"):
+			continue
+		var mi: MultiMeshInstance3D = v._pax_mmi[cle]
+		var faces0: PackedVector3Array = mi.multimesh.mesh.get_faces()
+		var base: Transform3D = inv * mi.global_transform
+		for k in range(mini(int((v._pax_pre[cle] as Array)[v._pax_n]), 14)):
+			var x: Transform3D = base * (v._pax_xf[cle][k] as Transform3D)
+			var faces: PackedVector3Array = PackedVector3Array()
+			faces.resize(faces0.size())
+			for i in range(faces0.size()):
+				faces[i] = x * faces0[i]
+			var sh: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+			sh.backface_collision = true
+			sh.set_faces(faces)
+			var cs: CollisionShape3D = CollisionShape3D.new()
+			cs.shape = sh
+			var b: StaticBody3D = StaticBody3D.new()
+			b.collision_layer = 2
+			b.collision_mask = 0
+			b.add_child(cs)
+			_racine.add_child(b)
+			b.global_transform = v.global_transform
+			out["%s:%d" % [cle, k]] = b
+	return out
+
+
+## Recouvrement d'un passager par les autres : ses sommets à plus de DEDANS sous la surface d'un autre corps (rayons de
+## ses os à ses sommets, son propre corps exclu) : [nombre, profondeur la plus grande].
+func _recouvrement(m: Mesh, pose: String, x: Transform3D, soi: StaticBody3D) -> Array:
+	var os: Array = _os(_squelette(pose))
+	var n: int = 0
+	var pmax: float = 0.0
+	var ou: String = ""
+	var sauf: Array[RID] = [soi.get_rid()]
+	for p2 in _sommets_corps(m):
+		var best: float = INF
+		var q0: Vector3 = Vector3.ZERO
+		var part: String = ""
+		for o in os:
+			var c: Vector3 = Geometry3D.get_closest_point_to_segment(p2, o[1], o[2])
+			var d: float = c.distance_squared_to(p2)
+			if d < best:
+				best = d
+				q0 = c
+				part = o[0]
+		var a: Vector3 = x * q0
+		var b2: Vector3 = x * p2
+		if a.distance_to(b2) < 0.005:
+			continue
+		var h: Dictionary = _rayon(a, b2, 2, sauf)
+		if h.is_empty():
+			continue
+		var prof: float = (h["position"] as Vector3).distance_to(b2)
+		var nf: Vector3 = h["normal"]
+		if nf.length_squared() > 0.5:
+			prof = minf(prof, absf(nf.dot(b2 - (h["position"] as Vector3))))
+		if prof > DEDANS:
+			n += 1
+			if prof > pmax:
+				pmax = prof
+				ou = "%s au corps (%.2f, %.2f, %.2f)" % [part, p2.x, p2.y, p2.z]
+	return [n, pmax, ou]
 
 
 ## Corps statique fait des triangles visibles du véhicule (passagers exclus), dans le repère du véhicule (= monde ici) :
@@ -168,14 +245,15 @@ func _physique(v: VehiculeRemontee) -> StaticBody3D:
 	return b
 
 
-func _rayon(a: Vector3, b: Vector3) -> Dictionary:
+func _rayon(a: Vector3, b: Vector3, masque: int = 1, sauf: Array[RID] = []) -> Dictionary:
 	var g: Transform3D = _veh.global_transform
-	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(g * a, g * b)
+	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(g * a, g * b, masque, sauf)
 	q.hit_back_faces = true
 	q.hit_from_inside = true
 	var r: Dictionary = get_root().find_world_3d().direct_space_state.intersect_ray(q)
 	if not r.is_empty():
 		r["position"] = g.affine_inverse() * (r["position"] as Vector3)
+		r["normal"] = (g.basis.inverse() * (r["normal"] as Vector3)).normalized()
 		var piece: String = "?"
 		if r.get("collider") == _corps_phys:
 			var own: int = _corps_phys.shape_find_owner(int(r["shape"]))
@@ -188,13 +266,8 @@ func _rayon(a: Vector3, b: Vector3) -> Dictionary:
 
 ## Squelette de la pose d'une clé de maillage de passager (« p:assis_g:casque_f » → squelette de la goutte).
 func _squelette(pose: String) -> Dictionary:
-	match pose:
-		"assis_g":
-			return VehiculeRemontee.squelette_goutte()
-		"assis_t":
-			return VehiculeRemontee.squelette_t()
-		"assis":
-			return SkieurMesh.squelette("assis")
+	if pose.begins_with("assis"):
+		return VehiculeRemontee.squelette_assis(pose)
 	return SkieurMesh.squelette("skis")
 
 
@@ -298,7 +371,12 @@ func _corps(m: Mesh, pose: String, x: Transform3D) -> Dictionary:
 		var h4: Dictionary = _rayon(a, b2)
 		if h4.is_empty():
 			continue
+		# (profondeur sous la face traversée, à angle droit : le long d'un rayon rasant — orteil sous un plancher à
+		# 1 cm —, la distance au point d'entrée la grossissait jusqu'à 6 fois)
 		var prof: float = (h4["position"] as Vector3).distance_to(b2)
+		var nf: Vector3 = h4["normal"]
+		if nf.length_squared() > 0.5:
+			prof = minf(prof, absf(nf.dot(b2 - (h4["position"] as Vector3))))
 		if prof > DEDANS:
 			var pc: Dictionary = r.get_or_add("pieces", {})
 			pc[h4["piece"]] = int(pc.get(h4["piece"], 0)) + 1
@@ -306,6 +384,8 @@ func _corps(m: Mesh, pose: String, x: Transform3D) -> Dictionary:
 			if prof > float(r["prof"]):
 				r["prof"] = prof
 				r["partie"] = part
+				r["ou"] = p2
+				r["ou_v"] = b2
 	return r
 
 
@@ -316,7 +396,10 @@ func _fmt(r: Dictionary) -> String:
 		fs = "%+.1f…%+.1f" % [100.0 * f.min(), 100.0 * f.max()]
 	var ds: String = "—" if is_nan(float(r["dos"])) else "%+.1f" % (100.0 * float(r["dos"]))
 	var ps: String = "—" if is_nan(float(r["pieds"])) else "%+.1f" % (100.0 * float(r["pieds"]))
-	var di: String = "0" if int(r["n_in"]) == 0 else "%d (%.1f cm, %s)" % [r["n_in"], 100.0 * float(r["prof"]), r["partie"]]
+	var di: String = "0" if int(r["n_in"]) == 0 else "%d (%.1f cm, %s au corps (%.2f, %.2f, %.2f))" % [r["n_in"],
+			100.0 * float(r["prof"]), r["partie"], (r["ou"] as Vector3).x, (r["ou"] as Vector3).y, (r["ou"] as Vector3).z]
+	if r.has("ou_v") and int(r["n_in"]) > 0:
+		di += " véhicule %s" % [(r["ou_v"] as Vector3).snapped(Vector3.ONE * 0.01)]
 	if r.has("pieces"):
 		di += " dans %s" % str(r["pieces"])
 	if r.has("assise") or r.has("dossier") or r.has("sol"):
@@ -330,7 +413,8 @@ func _conforme(r: Dictionary, assis: bool, cabine: bool) -> bool:
 	var ok: bool = int(r["n_in"]) == 0 and int(r.get("skis", 0)) == 0
 	if assis:
 		var f: Array = r["fesses"]
-		ok = ok and not f.is_empty() and float(f.min()) >= FESSES_MIN and float(f.max()) <= FESSES_MAX
+		ok = ok and not f.is_empty() and float(f.min()) >= FESSES_MIN and float(f.min()) <= FESSES_MAX \
+				and float(f.max()) <= FESSES_BORD
 		if not is_nan(float(r["dos"])):
 			ok = ok and float(r["dos"]) >= DOS_MIN and float(r["dos"]) <= DOS_MAX
 	if cabine:
@@ -347,6 +431,7 @@ func _mesurer(v: VehiculeRemontee) -> void:
 	_profil(v)
 	# --- passagers dessinés
 	var corps: Array = []            # [pose, monde, x]
+	var recouv: int = 0              # sommets d'un passager à plus de DEDANS dans un autre
 	var pire: Dictionary = {}
 	var skis_n: int = 0
 	var skis_tot: int = 0
@@ -368,6 +453,11 @@ func _mesurer(v: VehiculeRemontee) -> void:
 			var x: Transform3D = base * (v._pax_xf[cle][k] as Transform3D)
 			var r: Dictionary = _corps(mi.multimesh.mesh, pose, x)
 			corps.append([pose, r["monde"], x])
+			var rc: Array = _recouvrement(mi.multimesh.mesh, pose, x, _pax_phys["%s:%d" % [cle, k]])
+			if int(rc[0]) > 0:
+				recouv += int(rc[0])
+				print("  RECOUVREMENT %s %s à %s : %d sommets dans un voisin, jusqu'à %.1f cm (%s)" % [_nom, pose, x.origin, rc[0],
+						100.0 * float(rc[1]), rc[2]])
 			var cabine: bool = v.cabine
 			var ok: bool = _conforme(r, pose.begins_with("assis"), cabine)
 			# sens : sièges, face à −Z ; cabines, face à ±Z (banquettes face à face)
@@ -381,13 +471,6 @@ func _mesurer(v: VehiculeRemontee) -> void:
 			if not ok:
 				print("  PASSAGER %s %s à %s : %s, sens %.2f" % [_nom, pose, x.origin, _fmt(r), fz])
 			_ok = _ok and ok
-	# recouvrement entre passagers (sommets de l'un à moins de 1 cm d'un sommet de l'autre, places voisines)
-	var recouv: int = 0
-	for i in range(corps.size()):
-		for j in range(i + 1, corps.size()):
-			if (corps[i][2] as Transform3D).origin.distance_to((corps[j][2] as Transform3D).origin) > 0.9:
-				continue
-			recouv += _proches(corps[i][1], corps[j][1])
 	for cle_p in pire:
 		var e: Array = pire[cle_p]
 		_lignes.append("POSTURE | %s | passagers (%d) | %s | %s | %d | %s%s" % [_nom, e[3], cle_p.trim_prefix("pax:"), _fmt(e[0]),
@@ -423,7 +506,7 @@ func _mesurer(v: VehiculeRemontee) -> void:
 		if not tph and pose_j != "assis":
 			m = SkieurMesh.passager_squelette(_squelette(pose_j), "assis", "casque", SkieurMesh.materiau())
 		if not tph:
-			x2 = x2 * Transform3D(Basis.IDENTITY.scaled(v.call("echelle_assise") if v.has_method("echelle_assise") else Vector3.ONE), Vector3.ZERO)
+			x2 = x2 * v.xf_assise()            # (comme SkieurJoueur.asseoir : échelle et inclinaison du siège)
 		var r2: Dictionary = _corps(m, pose_j, x2)
 		if not v.cabine:
 			var xs: Transform3D = v.call("skis_assis") if v.has_method("skis_assis") else Transform3D(Basis.IDENTITY, Vector3(0, 0, -SkieurJoueur.RECUL_ASSIS))
@@ -470,15 +553,35 @@ func _skis(m: Mesh, x: Transform3D, paire: bool) -> int:
 		var b: Vector3 = c
 		a[ax] = bb.position[ax] + 0.05
 		b[ax] = bb.end[ax] - 0.05
-		if not _rayon(x * a, x * b).is_empty() or not _rayon(x * b, x * a).is_empty():
+		var h: Dictionary = _rayon(x * a, x * b)
+		if h.is_empty():
+			h = _rayon(x * b, x * a)
+		if not h.is_empty():
 			n += 1
+			print("  SKIS %s : traversent %s en %s (skis de %s à %s)" % [_nom, h["piece"], h["position"], x * a, x * b])
 	return n
+
+
+## Plancher libre de la cabine (où poser des passagers debout) : carte tous les 10 cm, « . » si un rayon vertical de
+## 1,80 m à 6 cm au-dessus du plancher ne touche rien, « # » sinon ; plancher : les pieds de la place 0 (TPH : debout).
+func _plancher_libre(v: VehiculeRemontee) -> void:
+	var y0: float = v.place_assise(0).y
+	var ex: float = 3.2 if v.famille == "cabine_tph" else 1.6
+	print("  PLANCHER %s (x de %.1f à %.1f en colonnes, z en lignes) :" % [_nom, -1.6, 1.6])
+	for iz in range(-int(ex * 10.0), int(ex * 10.0) + 1):
+		var l: String = ""
+		for ix in range(-16, 17):
+			var q: Vector3 = Vector3(ix * 0.1, y0, iz * 0.1)
+			l += "." if _rayon(q + Vector3(0, 1.80, 0), q + Vector3(0, 0.06, 0)).is_empty() else "#"
+		print("  PL %+.1f %s" % [iz * 0.1, l])
 
 
 ## Profil du siège sous la place 1 (repère du corps qui s'y assoit : origine sous le bassin, avant −Z) : pour z de −0,70 à
 ## +0,50, hauteur du premier dessus rencontré en descendant de 0,75 m ; puis, à hauteur de buste (y 0,7 à 1,0), distance du
 ## premier obstacle vers l'arrière depuis z = 0. Pour régler les places d'après la géométrie.
 func _profil(v: VehiculeRemontee) -> void:
+	if v.cabine or v.famille == "cabine_3s" or v.famille == "cabine_tph":
+		_plancher_libre(v)
 	if v.famille == "cabine_tph":
 		return
 	var k: int = mini(1, (v.places_banquette() if v.cabine else v.places) - 1)
@@ -488,31 +591,14 @@ func _profil(v: VehiculeRemontee) -> void:
 		var z: float = iz * 0.05
 		var h: Dictionary = _rayon(o + Vector3(0, 0.75, z), o + Vector3(0, -0.3, z))
 		l += " %+.2f:%s" % [z, "%+.2f" % ((h["position"] as Vector3).y - o.y) if not h.is_empty() else "—"]
+	var av: String = ""
+	for y in [0.03, 0.12, 0.25, 0.38]:
+		var h3: Dictionary = _rayon(o + Vector3(0, y, -0.30), o + Vector3(0, y, -1.6))
+		av += " y%.2f:%s" % [y, "%.2f" % ((h3["position"] as Vector3).z - o.z) if not h3.is_empty() else "—"]
+	l += " ; devant, depuis 0,30 m (z du premier obstacle) :" + av
 	var d: String = ""
 	for y in [0.55, 0.70, 0.85, 1.00]:
 		var h2: Dictionary = _rayon(o + Vector3(0, y, 0), o + Vector3(0, y, 0.6))
 		d += " y%.2f:%s" % [y, "%.2f" % ((h2["position"] as Vector3).z - o.z) if not h2.is_empty() else "—"]
 	print("  PROFIL %s place %d (z:dessus, cm près ; bassin à z +0,03, fesses à y 0,45) :%s ; dossier :%s" % [_nom, k, l, d])
 
-
-## Sommets de `a` à moins de 1 cm d'un sommet de `b`.
-static func _proches(a: PackedVector3Array, b: PackedVector3Array) -> int:
-	var g: Dictionary = {}
-	for p in b:
-		var k: Vector3i = Vector3i((p / 0.02).floor())
-		if not g.has(k):
-			g[k] = []
-		(g[k] as Array).append(p)
-	var n: int = 0
-	for p in a:
-		var k2: Vector3i = Vector3i((p / 0.02).floor())
-		var d: bool = false
-		for dx in [-1, 0, 1]:
-			for dy in [-1, 0, 1]:
-				for dz in [-1, 0, 1]:
-					for q in g.get(k2 + Vector3i(dx, dy, dz), []):
-						if (q as Vector3).distance_squared_to(p) < 0.0001:
-							d = true
-		if d:
-			n += 1
-	return n

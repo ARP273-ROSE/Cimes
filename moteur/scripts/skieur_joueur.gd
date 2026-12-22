@@ -561,7 +561,7 @@ var skis_assis_xf: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -
 var _images_assises: Dictionary = {}
 
 
-func asseoir(cap: float, skis_aux_pieds: bool = false, pose: String = "assis", ech: Vector3 = Vector3.ONE,
+func asseoir(cap: float, skis_aux_pieds: bool = false, pose: String = "assis", xf_corps: Transform3D = Transform3D.IDENTITY,
 		skis_xf: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -RECUL_ASSIS))) -> void:
 	if assis or (chausse and not skis_aux_pieds):
 		return
@@ -579,7 +579,7 @@ func asseoir(cap: float, skis_aux_pieds: bool = false, pose: String = "assis", e
 	cam_pitch = 0.10               # regard vers l'amont (la pente remplissait l'écran)
 	velocity = Vector3.ZERO
 	_corps.multimesh.mesh = image
-	_corps.transform = Transform3D(Basis.IDENTITY.scaled(ech), Vector3.ZERO)
+	_corps.transform = xf_corps
 	skis_assis_xf = skis_xf
 	# au télésiège, chaussé : skis aux pieds, sous les pieds pendants (ils
 	# disparaissaient — retour d'utilisateur, 23/10/2026) ; sinon posés

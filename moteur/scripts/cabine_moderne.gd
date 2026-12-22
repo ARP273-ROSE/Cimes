@@ -728,8 +728,16 @@ static func maj_skis(v: VehiculeRemontee) -> void:
 	var n: int = mini((v._pax_n * 3 + 2) / 4 + (1 if v._skis_joueur else 0), N_FENTES)
 	if n > 0 and not v.skis_fentes.has_meta("a_lui"):
 		# (véhicule copié d'un modèle : ses skis à lui, à la première occupation)
-		var mu: MultiMesh = v.skis_fentes.multimesh.duplicate()
-		for i in range(N_FENTES):
+		# (refait instance par instance : duplicate() recopie le tampon avant le nombre d'instances — « Cannot set a
+		# buffer on a Multimesh that is a different size »)
+		var m0: MultiMesh = v.skis_fentes.multimesh
+		var mu: MultiMesh = MultiMesh.new()
+		mu.transform_format = MultiMesh.TRANSFORM_3D
+		mu.use_colors = true
+		mu.mesh = m0.mesh
+		mu.instance_count = m0.instance_count
+		for i in range(mu.instance_count):
+			mu.set_instance_transform(i, m0.get_instance_transform(i))
 			mu.set_instance_color(i, COULEURS_SKIS[(i + v.numero * 5) % COULEURS_SKIS.size()])
 		v.skis_fentes.multimesh = mu
 		v.skis_fentes.set_meta("a_lui", true)

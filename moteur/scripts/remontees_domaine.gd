@@ -2368,8 +2368,7 @@ func _asseoir_siege(lg: LigneRemontee, i: int, k: int, aval: bool) -> void:
 	_etat_bord = lg.etat
 	skieur.support = null
 	skieur.embarque = true
-	skieur.asseoir(_cap(v), true, v.pose_assise(), v.echelle_assise(),
-			Transform3D(Basis.IDENTITY.scaled(v.echelle_assise()), Vector3.ZERO) * v.skis_assis())
+	skieur.asseoir(_cap(v), true, v.pose_assise(), v.xf_assise(), v.xf_assise() * v.skis_assis())
 	_suivre_siege()
 	var dest: String = lg.jumelee.nom_ligne if (aval and lg.role == "bas" and lg.traverse(i)) else lg.nom_ligne
 	message.emit("Assis — %s" % dest)
@@ -2525,7 +2524,7 @@ func _rasseoir_reste(lg: LigneRemontee, i: int, aval: bool, loc: Vector3) -> voi
 	skieur.support = null
 	skieur.embarque = true
 	if not lg.vaetvient():
-		skieur.asseoir(_cap(v, not aval), true)
+		skieur.asseoir(_cap(v, not aval), true, v.pose_assise(), v.xf_assise())
 	else:
 		skieur.velocity = Vector3.ZERO
 	skieur._skis.visible = false
@@ -2634,7 +2633,7 @@ func _asseoir_cabine(lg: LigneRemontee, i: int, k: int, zn: String, avant: bool)
 	skieur.support = null
 	skieur.embarque = true
 	if not lg.vaetvient():
-		skieur.asseoir(_cap(v, avant), true)
+		skieur.asseoir(_cap(v, avant), true, v.pose_assise(), v.xf_assise())
 	else:
 		skieur.velocity = Vector3.ZERO          # debout, à la barre
 	skieur._skis.visible = false        # skis au porte-skis, ou à ses pieds

@@ -446,7 +446,7 @@ static func passager_squelette(s: Dictionary, pose: String, coiffe: String, mat:
 		var ha: Vector3 = s["hanche_" + c]
 		if sans_tibias:
 			continue            # (cuisses et bas de jambe : SkieurJoueur._poser_jambes, chaque image)
-		_chaussure(b, ch, sx, k, sx * float(s.get("chasse", 0.0)))
+		_chaussure(b, ch, sx, k, sx * float(s.get("chasse", 0.0)), float(s.get("dy_pieds", 0.0)))
 		var bas: Vector3 = ch + Vector3(0.0, 0.13 * k, -0.01 * k)
 		var mi_tibia: Vector3 = bas.lerp(ge, 0.5)
 		var mi_cuisse: Vector3 = ge.lerp(ha, 0.5) + Vector3(0.0, 0.0, -0.01 * k)
@@ -569,13 +569,14 @@ static func passager_squelette(s: Dictionary, pose: String, coiffe: String, mat:
 
 ## `lacet` : rotation (rad) de la chaussure autour de la verticale de la
 ## cheville — pointe rentrée en chasse-neige, comme le ski.
-static func _chaussure(b: Bati, ch: Vector3, sx: float, k: float, lacet: float = 0.0) -> void:
+## `dy` : chaussure remontée (pieds ramenés sous le siège, VehiculeRemontee.squelette_assis).
+static func _chaussure(b: Bati, ch: Vector3, sx: float, k: float, lacet: float = 0.0, dy: float = 0.0) -> void:
 	var kk: float = maxf(k, 0.80)    # pointure : les chaussures d'enfant restent grosses
 	var z_pied: float = ch.z - 0.075 * kk
 	var rot: Basis = Basis(Vector3.UP, lacet)
 	var piv: Vector3 = Vector3(ch.x, 0.0, ch.z)
 	var tp: Callable = func(p: Vector3) -> Vector3:
-		return piv + rot * (p - piv)
+		return piv + rot * (p - piv) + Vector3(0.0, dy, 0.0)
 	# semelle, coque du pied, tige avec inclinaison vers l'avant
 	_boite(b, tp.call(Vector3(ch.x, 0.016 * kk, z_pied)), Vector3(0.056, 0.016, 0.158) * kk, rot, P_SEMELLE)
 	_ellipsoide(b, tp.call(Vector3(ch.x, 0.066 * kk, z_pied - 0.01 * kk)), Vector3(0.060, 0.052, 0.150) * kk,
