@@ -1789,6 +1789,19 @@ func _construire_table() -> void:
 		n += 1
 		if n % 1500 == 0:
 			await _pause("table de parcours")
+	# Période imposée (tronçons jumelés) : la table dure EXACTEMENT un nombre entier de périodes. _caler_periode s'arrête à
+	# la vitesse où le nombre de pas bascule : 1 mm de boucle en plus ou en moins (Bollin, 22/12/2026) y ajoutait un pas
+	# de 0,05 s, et les sièges des deux tronçons se décalaient à l'échange (0,45 m, un peu plus à chaque siège).
+	if periode_imposee > 0.0:
+		var pas_p: float = periode_imposee / 0.05
+		var n_vise: int = int(round(roundf(tab.size() / pas_p) * pas_p))
+		if n_vise > 1 and n_vise != tab.size() and absi(n_vise - tab.size()) <= 4:
+			while tab.size() < n_vise:
+				tab.append(s2)
+				s2 += vitesse * 0.05
+			if tab.size() > n_vise:
+				s2 = tab[n_vise]
+				tab.resize(n_vise)
 	# (le dernier pas, plus court que les autres, faisait sauter chaque véhicule de quelques cm par tour au raccord :
 	# boucle ramenée à un nombre entier de pas, au plus un pas — 5 à 30 cm — réparti sur tout le tour)
 	if s2 > 0.0:
@@ -6225,6 +6238,15 @@ func _peupler() -> void:
 	# un véhicule toutes les `espacement / vitesse` secondes : on parcourt la
 	# boucle avec le profil de vitesse et l'on en dépose un à chaque intervalle
 	var dt_v: float = espacement / vitesse
+	# tronçons jumelés : chaque véhicule à son instant exact dans la table de parcours. Posés au pas de 0,05 s, ils étaient
+	# jusqu'à un pas en retard chacun, et synchroniser() ne cale que le premier à sortir : à l'échange de Bollin – Fresse,
+	# les deux sièges se croisaient à 0,45 m au lieu de se confondre (22/12/2026)
+	if periode_imposee > 0.0 and _tab_s.size() > 1:
+		var t_tab: float = (_tab_s.size() - 1) * 0.05
+		for k in range(maxi(1, int(round(t_tab / periode_imposee)))):
+			await _ajouter_vehicule(_s_de_t(k * periode_imposee))
+			await _pause("véhicules")
+		return
 	var s: float = 0.0
 	var t: float = 0.0
 	var prochain: float = 0.0
