@@ -48,6 +48,8 @@ Praz de Lys – Sommand.
 The controls are always at hand: the buttons on the right of the screen, and the **AIDE** button, which sums them up by
 topic.
 
+(The AIDE button, and the manual opened from the launcher's *Help* menu, come with the version after 0.2.27.)
+
 ![The in-game help panel](captures/aide.jpg)
 
 In the game, buttons are labelled in French; this manual gives those labels in capitals. Movement keys keep their

@@ -50,6 +50,8 @@ lourdes pour un navigateur : commencez par Praz de Lys – Sommand.
 Les commandes sont toujours à portée de main : les boutons à droite de l'écran, et le bouton **AIDE**, qui les résume
 par rubriques.
 
+(Le bouton AIDE, et le manuel ouvert depuis le menu *Aide* du lanceur, arrivent avec la version qui suit la 0.2.27.)
+
 ![Le panneau d'aide du jeu](captures/aide.jpg)
 
 Les touches de déplacement gardent leur **place** sur le clavier : là où ce manuel écrit Z Q S D, un
