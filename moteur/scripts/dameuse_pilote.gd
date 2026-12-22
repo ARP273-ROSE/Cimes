@@ -439,7 +439,7 @@ func monter(en: Dictionary = {}) -> bool:
 	_dist0 = sk.cam_dist
 	_cam.make_current()
 	_regler_vitres()
-	_msg("Aux commandes de la dameuse — Z/S Q/D, L lame, F fraise, T treuil, G gyrophare, H phares, E descendre", 5.0)
+	_msg("Aux commandes de la dameuse — Z/S Q/D, L lame, F fraise, T treuil, G gyrophare, H phares, K canon à neige, E descendre", 5.0)
 	return true
 
 
@@ -508,6 +508,8 @@ func touche(kc: int) -> bool:
 			commande("phares")
 		KEY_B:
 			commande("leviers")
+		KEY_K:
+			commande("canon")
 		KEY_V:
 			# (V passe déjà par le funiculaire quand la station en a un : CommandesSkieur.basculer_vue)
 			if bool(main.get("avec_funiculaire")) and is_instance_valid(main.get("funi")):
@@ -539,6 +541,8 @@ func commande(nom: String) -> String:
 				t = "Fraise levée" if fraise_levee else "Fraise baissée"
 		"treuil":
 			t = basculer_treuil()
+		"canon":
+			t = basculer_canon()
 		"gyro":
 			gyro = not gyro
 			t = "Gyrophare allumé" if gyro else "Gyrophare éteint"
@@ -624,6 +628,48 @@ func _regler_vitres() -> void:
 			if _genre(m.surface_get_material(k)) == "vitre":
 				mi.set_surface_override_material(k, _mat_vitre_int if dedans else null)
 	_appliquer_feux()
+
+
+# --- canon à neige attelé (Enneigement, 22/12/2026) ---------------------------------------------------------------
+## K : à l'arrêt, les crochets en C du canon à moins de 3 m du milieu de la lame, il s'y accroche ; il est porté devant
+## la lame, soulevé de 0,35 m lame levée (posé à 5 cm lame baissée), débranché ; K de nouveau : posé de niveau sur ses
+## béquilles, rebranché s'il est à moins de 5 m de son regard.
+var canon_attele: Dictionary = {}
+
+
+func _enneigement() -> Enneigement:
+	var dom: Node = main.get("domaine") if main != null else null
+	return dom.get("enneigement") if dom != null else null
+
+
+func basculer_canon() -> String:
+	var en: Enneigement = _enneigement()
+	var racine: Node3D = e.get("noeud")
+	if en == null or racine == null:
+		return "Pas de canon à neige ici"
+	if not canon_attele.is_empty():
+		en.poser(canon_attele)
+		var branche: bool = canon_attele["branche"]
+		canon_attele = {}
+		return "Canon à neige posé" + (", rebranché à son regard" if branche else " (loin de son regard : débranché)")
+	if absf(vitesse) > 0.5:
+		return "Arrêter la dameuse pour atteler le canon"
+	var c: Dictionary = en.canon_a_atteler(racine.global_transform * Vector3(0, 0.6, Dameuses.LAME_Z), 3.0)
+	if c.is_empty():
+		return "Aucun canon à neige devant la lame (crochets à moins de 3 m)"
+	canon_attele = c
+	_porter_canon()
+	return "Canon à neige attelé (K pour le poser)"
+
+
+func _porter_canon() -> void:
+	var en: Enneigement = _enneigement()
+	var racine: Node3D = e.get("noeud")
+	if en == null or racine == null:
+		canon_attele = {}
+		return
+	en.porter(canon_attele, racine.global_transform * Transform3D(Basis(Vector3.UP, PI),
+		Vector3(0.0, 0.35 if lame_levee else 0.05, Dameuses.LAME_Z - 1.45)))
 
 
 # --- treuil -------------------------------------------------------------------------------------------------------
@@ -767,6 +813,8 @@ func _process(delta: float) -> void:
 				m.set_shader_parameter("avance_d", _av_d)
 				m.set_shader_parameter("flou", Dameuses.flou_crampons(maxf(absf(vg), absf(vd)), delta, 0.30))
 	_maj_treuil(dt)
+	if not canon_attele.is_empty():
+		_porter_canon()
 	if e.has("art"):
 		_animer_art(e, dt)
 	_maj_trace(dt)
