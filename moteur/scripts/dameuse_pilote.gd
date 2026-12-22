@@ -390,7 +390,7 @@ func monter(en: Dictionary = {}) -> bool:
 	if en.has("distant"):
 		return monter_passager(en, int(en["distant"]))
 	var dm0: Dameuses = _dm()
-	if dm0 != null and en in dm0.engins and not bool(en.get("pilote", false)) and not Dameuses.arretee(en):
+	if dm0 != null and not _reprise and en in dm0.engins and not bool(en.get("pilote", false)) and not Dameuses.arretee(en):
 		if bool(en.get("treuil", false)):
 			_msg("Treuil tendu : attendez qu'elle s'arrête", 2.5)
 			_pique("DAMEUSE_TREUIL_TENDU")
@@ -484,8 +484,15 @@ func descendre() -> void:
 	var cs: CommandesSkieur = main.get("commandes_skieur")
 	if cs != null:
 		cs.set_info("")
-	_msg("Descendu de la dameuse" + (" — vos passagers descendent aussi" if not _passagers_vus.is_empty() else ""), 2.0)
+	var suiv: int = -1
+	for pid in _passagers_vus:
+		if suiv < 0 or int(pid) < suiv:
+			suiv = int(pid)
+	_msg("Descendu de la dameuse" + ((" — %s prend le volant" % _nom_pair(suiv)) if suiv >= 0 else ""), 2.5)
 	_passagers_vus.clear()
+	_demandes_vues.clear()
+	_offre_a = -1
+	_refus_a = -1
 	_fraise_auto = false
 
 
@@ -493,9 +500,18 @@ func descendre() -> void:
 
 ## Touche pendant la conduite : rend vrai si elle est prise.
 func touche(kc: int) -> bool:
+	if passager:
+		if kc == KEY_C:
+			demander_volant()
+			return true
+		return false
 	if not a_bord:
 		return false
 	match kc:
+		KEY_C:
+			ceder()
+		KEY_X:
+			refuser()
 		KEY_L:
 			commande("lame")
 		KEY_F:
@@ -767,6 +783,8 @@ func _process(delta: float) -> void:
 	_maj_garees(delta)
 	_maj_distantes(delta)
 	_maj_passager(delta)
+	if a_bord:
+		_maj_volant_conducteur(delta)
 	if e.is_empty() or not is_instance_valid(e.get("noeud")):
 		if a_bord:
 			a_bord = false
@@ -870,6 +888,8 @@ func _animer_art(en: Dictionary, dt: float) -> void:
 
 
 func _commandes() -> Vector2:
+	if _offre_a >= 0:
+		return Vector2.ZERO                    # (volant cédé : arrêt doux avant l'échange)
 	var sk: SkieurJoueur = _skieur()
 	if leviers:
 		var g: float = float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
@@ -1201,6 +1221,18 @@ func _maj_boutons(delta: float) -> void:
 		cs._col.add_child(_b_leviers)
 		_b_outils.append(_b_leviers)
 		_creer_curseurs(cs)
+		_b_ceder = cs._bouton("CÉDER", "Céder le volant à un passager : il prend le poste, vous prenez sa place (touche C)", "C")
+		_b_ceder.visible = false
+		_b_ceder.pressed.connect(ceder)
+		cs._col.add_child(_b_ceder)
+		_b_refuser = cs._bouton("REFUSER", "Garder le volant : refuser la demande du passager (touche X)", "X")
+		_b_refuser.visible = false
+		_b_refuser.pressed.connect(refuser)
+		cs._col.add_child(_b_refuser)
+		_b_volant = cs._bouton("VOLANT", "Demander le volant au conducteur ; la dameuse de nuit : son dameur vous le laisse (touche C)", "C")
+		_b_volant.visible = false
+		_b_volant.pressed.connect(demander_volant)
+		cs._col.add_child(_b_volant)
 	var dedans: bool = a_bord or passager
 	var proche: bool = dedans or peut_monter()
 	if _b_monter.visible != proche:
@@ -1209,6 +1241,14 @@ func _maj_boutons(delta: float) -> void:
 	for b2 in _b_outils:
 		if (b2 as Button).visible != a_bord:
 			(b2 as Button).visible = a_bord
+	var v_ceder: bool = a_bord and _mon_id() >= 0 and not _passagers_vus.is_empty()
+	if _b_ceder.visible != v_ceder:
+		_b_ceder.visible = v_ceder
+	var v_refus: bool = a_bord and not _demandes_vues.is_empty()
+	if _b_refuser.visible != v_refus:
+		_b_refuser.visible = v_refus
+	if _b_volant.visible != passager:
+		_b_volant.visible = passager
 	if _b_leviers.button_pressed != leviers:
 		_b_leviers.set_pressed_no_signal(leviers)
 	var cur: bool = a_bord and leviers and DisplayServer.is_touchscreen_available()
@@ -1567,7 +1607,7 @@ func _pilotes_distants() -> Dictionary:
 	var pairs: Dictionary = rc.get("pairs")
 	for id in pairs:
 		var sn: Array = pairs[id].get("snaps", [])
-		if sn.is_empty():
+		if sn.is_empty() or _ignorer.has(id):
 			continue
 		var d: Dictionary = sn[sn.size() - 1]
 		if _dam_ok(d.get("dam")):
@@ -1593,6 +1633,10 @@ func _maj_distantes(delta: float) -> void:
 	var pd: Dictionary = _pilotes_distants()
 	for id in _distantes.keys():
 		if not pd.has(id):
+			# conducteur parti, déconnecté ou qui nous cède le volant : le premier passager prend le poste
+			if passager and int(id) == _p_cond and _successeur() < 0 and _je_reprends(int(id)):
+				_prendre_volant(_distantes[id], int(id))
+				continue
 			var n0: Node3D = (_distantes[id] as Dictionary)["noeud"]
 			if is_instance_valid(n0):
 				n0.queue_free()
@@ -1604,7 +1648,9 @@ func _maj_distantes(delta: float) -> void:
 		var en: Dictionary = _distantes.get(id2, {})
 		var neuf: bool = en.is_empty()
 		if neuf:
-			en = _engin_libre()
+			en = _fusion(Vector3(float(d[0]), float(d[1]), float(d[2])))
+			if en.is_empty():
+				en = _engin_libre()
 			en["distant"] = id2
 			en["pos"] = Vector3(float(d[0]), float(d[1]), float(d[2]))
 			en["yaw"] = float(d[3])
@@ -1728,7 +1774,7 @@ func etat_passager() -> Dictionary:
 	var out: Dictionary = {"po": 2, "cap": wrapf(_yaw_de(_p_xf), -PI, PI)}
 	if _p_cond >= 0:
 		var o: Vector3 = pieds_passager(_p_place)
-		out.merge({"l": PREFIXE_RESEAU + str(_p_cond), "i": _p_place, "s": 0.0,
+		out.merge({"l": PREFIXE_RESEAU + str(_p_cond), "i": _p_place, "s": 1.0 if _demande_t > 0.0 else 0.0,
 			"o": [snappedf(o.x, 0.01), snappedf(o.y, 0.01), snappedf(o.z, 0.01)]})
 	return out
 
@@ -1742,16 +1788,15 @@ func _nom_pair(id: int) -> String:
 
 
 ## Monte à une place passager de `en` (conduite par le joueur `id`, −1 : dameuse de nuit). Faux si c'est plein.
-func monter_passager(en: Dictionary, id: int) -> bool:
+func monter_passager(en: Dictionary, id: int, voulue: int = -1) -> bool:
 	var sk: SkieurJoueur = _skieur()
 	if sk == null or en.is_empty() or a_bord or passager or not is_instance_valid(en.get("noeud")):
 		return false
 	var prises: Dictionary = places_prises(id)
-	var k: int = -1
+	var k: int = voulue if voulue >= 0 and voulue < SIEGES.size() and not prises.has(voulue) else -1
 	for k2 in range(SIEGES.size()):
-		if not prises.has(k2):
+		if k < 0 and not prises.has(k2):
 			k = k2
-			break
 	var de: String = ("de " + _nom_pair(id)) if id >= 0 else "de nuit"
 	if k < 0:
 		_msg("Dameuse %s : plus de place (%d passagers au plus)" % [de, SIEGES.size()], 3.0)
@@ -1764,6 +1809,9 @@ func monter_passager(en: Dictionary, id: int) -> bool:
 	_p_cond = id
 	_p_xf = (en["noeud"] as Node3D).global_transform
 	vitesse_passager = 0.0
+	_p_v_av = 0.0
+	_demande_t = -1.0
+	_successeur_t = 0.0
 	if id < 0:
 		en["a_bord"] = true                    # (dameuse de nuit : jamais retirée sous nous, Dameuses)
 	sk.lever()
@@ -1789,6 +1837,7 @@ func descendre_passager(t: String = "Descendu de la dameuse") -> void:
 	if not passager:
 		return
 	passager = false
+	_demande_t = -1.0
 	var en: Dictionary = _p_en
 	_p_en = {}
 	var racine: Node3D = null
@@ -1800,25 +1849,7 @@ func descendre_passager(t: String = "Descendu de la dameuse") -> void:
 	if _lum != null:
 		_lum.visible = false
 	var xf: Transform3D = racine.global_transform if racine != null else _p_xf
-	var sk: SkieurJoueur = _skieur()
-	if sk != null:
-		var cote: float = signf((SIEGES[_p_place] as Vector3).x)
-		var p: Vector3 = xf * Vector3(cote * absf(DESCENTE.x), 0.0, DESCENTE.z)
-		var r: ReliefBuilder = main.get("relief")
-		if r != null:
-			var h: float = r.hauteur_sol(p.x, p.z)
-			if is_finite(h):
-				p.y = h + 0.05
-		sk.embarque = false
-		sk.velocity = Vector3.ZERO
-		sk._poser_sans_balayage(p)
-		sk.dernier_sol = p
-		sk.visible = true
-		sk.premiere_personne = _p_pp_avant
-		sk.cam_yaw = _yaw_de(xf)
-		sk.cam_dist = _p_dist0
-		sk.entree = Vector2.ZERO
-		sk.camera.make_current()
+	_poser_au_sol(xf, signf((SIEGES[_p_place] as Vector3).x), _p_pp_avant, _p_dist0)
 	for b in _caches:
 		if is_instance_valid(b):
 			(b as Control).visible = true
@@ -1828,6 +1859,29 @@ func descendre_passager(t: String = "Descendu de la dameuse") -> void:
 		cs.set_info("")
 	if t != "":
 		_msg(t, 3.0)
+
+
+## Le skieur posé au sol à côté de la dameuse (repère xf), côté `cote` (+1 droite, −1 gauche).
+func _poser_au_sol(xf: Transform3D, cote: float, pp: bool, dist: float) -> void:
+	var sk: SkieurJoueur = _skieur()
+	if sk == null:
+		return
+	var p: Vector3 = xf * Vector3(cote * absf(DESCENTE.x), 0.0, DESCENTE.z)
+	var r: ReliefBuilder = main.get("relief")
+	if r != null:
+		var h: float = r.hauteur_sol(p.x, p.z)
+		if is_finite(h):
+			p.y = h + 0.05
+	sk.embarque = false
+	sk.velocity = Vector3.ZERO
+	sk._poser_sans_balayage(p)
+	sk.dernier_sol = p
+	sk.visible = true
+	sk.premiere_personne = pp
+	sk.cam_yaw = _yaw_de(xf)
+	sk.cam_dist = dist
+	sk.entree = Vector2.ZERO
+	sk.camera.make_current()
 
 
 ## Vitres transparentes et dos des phares vus de la place passager (comme au poste) ; d'origine de dehors.
@@ -1867,9 +1921,28 @@ func _maj_passager(delta: float) -> void:
 		var en2: Dictionary = _distantes.get(_p_cond, {})
 		var rc: Node = _rc()
 		if en2.is_empty():
+			# un autre a pris le poste (volant cédé, conducteur parti) : on reste assis, dans SA dameuse
+			var suiv: int = _successeur()
+			if suiv >= 0:
+				var de0: String = _nom_pair(_p_cond)
+				_p_cond = suiv
+				en2 = _distantes[suiv]
+				_successeur_t = 0.0
+				_msg("%s a pris le volant%s" % [_nom_pair(suiv), (" (" + de0 + " l'a laissé)") if de0 != "?" else ""], 3.0)
+		if en2.is_empty():
+			if _successeur_t <= 0.0:
+				_successeur_t = ATTENTE_SUCCESSEUR
+			_successeur_t -= delta
+			if _successeur_t > 0.0:
+				_suivre_place()
+				return
 			perdu = "Le conducteur a quitté la dameuse : vous descendez aussi"
 		else:
 			_p_en = en2                         # (redessinée : la même dameuse, un autre dictionnaire)
+			_successeur_t = 0.0
+			_signaux_conducteur(delta)
+			if not passager:
+				return                          # (on vient de prendre le volant)
 			var pairs: Dictionary = rc.get("pairs")
 			var sn: Array = pairs[_p_cond].get("snaps", []) if pairs.has(_p_cond) else []
 			if bool(rc.get("connecte")) and (sn.is_empty()
@@ -1898,8 +1971,11 @@ func _maj_passager(delta: float) -> void:
 		return
 	var racine: Node3D = _p_en["noeud"]
 	if delta > 0.0:
-		var v_img: float = (racine.global_position - _p_xf.origin).length() / delta
+		var dp_img: Vector3 = racine.global_position - _p_xf.origin
+		var v_img: float = dp_img.length() / delta
 		vitesse_passager = lerpf(vitesse_passager, minf(v_img, 30.0), clampf(delta * 3.0, 0.0, 1.0))
+		var av_img: float = dp_img.dot(-racine.global_basis.z.normalized()) / delta
+		_p_v_av = lerpf(_p_v_av, clampf(av_img, -V_JOUEUR_AR, V_JOUEUR_AV), clampf(delta * 3.0, 0.0, 1.0))
 	_p_xf = racine.global_transform
 	var sk: SkieurJoueur = _skieur()
 	if sk == null:
@@ -1931,6 +2007,371 @@ func _suivre_passagers(dt: float) -> void:
 		if not vus.has(id):
 			_msg("%s est descendu" % _nom_pair(int(id)), 3.0)
 	_passagers_vus = vus
+
+
+# --- changer de conducteur (demande d'utilisateur du 22/12/2026 : « si l'autre veut conduire, il peut ») ---------------
+## Le passager demande le volant (VOLANT, C) ; le conducteur voit « X demande le volant » : CÉDER (C) ou REFUSER (X) ;
+## sans réponse en 10 s, la demande expire. Le conducteur peut aussi céder de lui-même (CÉDER ; deux passagers : on
+## choisit). Il cède : la dameuse s'arrête en douceur (leviers au neutre), puis il publie l'offre ; le passager prend le
+## poste dans la dameuse telle qu'il la voit, l'ancien conducteur s'assied à la place libérée, sans descendre. Le
+## conducteur descend ou se déconnecte : le passager au plus petit identifiant prend le poste, les autres restent assis.
+## Deux conducteurs dans la même dameuse (demandes croisées, réseau lent) : le plus petit identifiant garde le volant,
+## l'autre devient passager. Dameuse de nuit : le dameur vous laisse le volant aussitôt.
+## Réseau, sans changer le relais : la demande est le champ « s » du passager (1) ; l'offre et le refus, la « ligne »
+## du conducteur (volant_<id>, garde_<id>), qu'un client plus ancien ignore.
+const SIGNAL_OFFRE: String = "volant_"
+const SIGNAL_REFUS: String = "garde_"
+const DEMANDE_S: float = 10.0               # s : demande du volant sans réponse, expirée
+const OFFRE_S: float = 8.0                  # s : volant cédé mais pas pris, repris
+const ATTENTE_SUCCESSEUR: float = 2.0       # s : conducteur parti, on attend que le premier passager prenne le poste
+const IGNORER_S: float = 8.0
+const PRES_M: float = 8.0                   # m : la même dameuse vue des deux côtés (retard du réseau compris)
+var _demande_t: float = -1.0                # (passager) temps restant de sa demande ; < 0 : aucune
+var _offre_a: int = -1                      # (conducteur) passager à qui l'on cède le volant
+var _offre_t: float = 0.0
+var _offre_place: int = -1
+var _refus_a: int = -1
+var _refus_t: float = 0.0
+var _demandes_vues: Dictionary = {}         # (conducteur) id → ms de la demande
+var _ignorer: Dictionary = {}               # id → s : sa dameuse est devenue la nôtre (il la publie encore un instant)
+var _successeur_t: float = 0.0
+var _p_v_av: float = 0.0                    # m/s, vitesse en marche avant de la dameuse où l'on est assis
+var _p_dam: Array = []                      # dernier état de la dameuse du conducteur
+var _reprise: bool = false
+var _b_ceder: Button = null
+var _b_refuser: Button = null
+var _b_volant: Button = null
+var volant_pris: int = 0                    # (banc)
+var volant_cede: int = 0
+
+
+func _dernier(id: int) -> Dictionary:
+	var rc: Node = _rc()
+	if rc == null:
+		return {}
+	var pairs: Dictionary = rc.get("pairs")
+	if not pairs.has(id):
+		return {}
+	var sn: Array = pairs[id].get("snaps", [])
+	return sn[sn.size() - 1] if not sn.is_empty() else {}
+
+
+## Ce que le conducteur ajoute à son état : l'offre du volant (dameuse arrêtée) ou un refus ; {} sinon.
+func signal_conducteur() -> Dictionary:
+	var l: String = ""
+	if _offre_a >= 0 and absf(vitesse) < 0.3:
+		l = SIGNAL_OFFRE + str(_offre_a)
+	elif _refus_a >= 0:
+		l = SIGNAL_REFUS + str(_refus_a)
+	if l == "":
+		return {}
+	return {"l": l, "i": 0, "s": 0.0, "o": [0.0, 0.0, 0.0]}
+
+
+## (passager) VOLANT, C.
+func demander_volant() -> void:
+	if not passager:
+		return
+	if _p_cond < 0:
+		if _prendre_volant(_p_en, -1):
+			_msg("Le dameur s'arrête et vous laisse le volant", 3.0)
+		return
+	if _demande_t > 0.0:
+		_msg("Volant déjà demandé à %s" % _nom_pair(_p_cond), 2.0)
+		return
+	_demande_t = DEMANDE_S
+	_msg("Volant demandé à %s…" % _nom_pair(_p_cond), 3.0)
+
+
+## (passager) Ce que dit le conducteur : offre (on prend le poste), refus ; l'expiration de sa demande.
+func _signaux_conducteur(delta: float) -> void:
+	var d: Dictionary = _dernier(_p_cond)
+	if _dam_ok(d.get("dam")):
+		_p_dam = d["dam"]
+	var l: String = String(d.get("l", ""))
+	var moi: int = _mon_id()
+	if moi >= 0 and l == SIGNAL_OFFRE + str(moi):
+		var de: String = _nom_pair(_p_cond)
+		if _prendre_volant(_p_en, _p_cond):
+			_msg("%s vous cède le volant — à vous de conduire" % de, 3.5)
+		return
+	if _demande_t > 0.0:
+		if moi >= 0 and l == SIGNAL_REFUS + str(moi):
+			_demande_t = -1.0
+			_msg("%s garde le volant" % _nom_pair(_p_cond), 3.0)
+			return
+		_demande_t -= delta
+		if _demande_t <= 0.0:
+			_demande_t = -1.0
+			_msg("Pas de réponse : demande du volant expirée", 3.0)
+
+
+## Sommes-nous le passager qui prend le poste du conducteur `id` (le plus petit identifiant de ses passagers) ?
+func _je_reprends(id: int) -> bool:
+	var moi: int = _mon_id()
+	if moi < 0:
+		return false
+	for pid in places_prises(id).values():
+		if int(pid) < moi:
+			return false
+	return true
+
+
+## Un autre joueur conduit maintenant la dameuse où l'on est assis : son id (−1 : personne).
+func _successeur() -> int:
+	for id in _distantes:
+		var en: Dictionary = _distantes[id]
+		if int(id) != _p_cond and is_instance_valid(en.get("noeud")) \
+				and (en["noeud"] as Node3D).global_position.distance_to(_p_xf.origin) < PRES_M:
+			return int(id)
+	return -1
+
+
+## En attendant un successeur : rester assis où l'on était.
+func _suivre_place() -> void:
+	var sk: SkieurJoueur = _skieur()
+	if sk != null:
+		sk.global_position = _p_xf * pieds_passager(_p_place)
+		sk.velocity = Vector3.ZERO
+
+
+## Une dameuse garée que l'on conduit maintenant (prise à un autre) : à sa place dans la liste, sans double.
+func _adopter(en: Dictionary) -> void:
+	var dm: Dameuses = _dm()
+	var k: int = int(en.get("garee", -1))
+	if dm == null or k < 0:
+		return
+	for j in range(dm.garees.size() - 1, -1, -1):
+		var g: Dictionary = dm.garees[j]
+		if is_same(g, en):
+			return
+		if int(g.get("garee", -2)) == k:
+			if is_instance_valid(g.get("noeud")):
+				(g["noeud"] as Node3D).queue_free()
+			dm.garees.remove_at(j)
+	dm.garees.append(en)
+
+
+## Notre dameuse rendue à la liste des engins dessinés pour d'autres (elle quitte celles de Dameuses).
+func _rendre(en: Dictionary) -> void:
+	var dm: Dameuses = _dm()
+	if dm != null:
+		for l in [dm.garees, dm.engins]:
+			for j in range((l as Array).size() - 1, -1, -1):
+				if is_same(l[j], en):
+					(l as Array).remove_at(j)
+	en["a_bord"] = false
+	en.erase("garee")
+	en.erase("prise")
+	var r: Node3D = en["noeud"]
+	r.visible = true
+	en["pos"] = r.global_position
+	en["yaw"] = _yaw_de(r.global_transform)
+
+
+## La dameuse que nous venons de quitter (à l'arrêt, à moins de PRES_M) est celle qu'un autre conduit maintenant : on
+## la lui rend au lieu d'en dessiner une seconde au même endroit ; {} sinon.
+func _fusion(p: Vector3) -> Dictionary:
+	if a_bord or passager or e.is_empty() or not is_instance_valid(e.get("noeud")) or bool(e.get("a_bord", false)):
+		return {}
+	if (e["noeud"] as Node3D).global_position.distance_to(p) > PRES_M:
+		return {}
+	var en: Dictionary = e
+	e = {}
+	_rendre(en)
+	return en
+
+
+## Passager → conducteur, sans descendre : la dameuse `en` (celle du joueur `depuis`, ou de nuit : −1) devient la nôtre.
+func _prendre_volant(en: Dictionary, depuis: int) -> bool:
+	var sk: SkieurJoueur = _skieur()
+	if sk == null or en.is_empty() or not is_instance_valid(en.get("noeud")):
+		return false
+	var v_av: float = _p_v_av
+	if depuis >= 0:
+		_ignorer[depuis] = IGNORER_S
+		_distantes.erase(depuis)
+		en.erase("distant")
+		if _p_dam.size() >= 9:
+			en["lame_h"] = clampf(float(_p_dam[4]), 0.0, 1.0)
+			en["fraise_h"] = clampf(float(_p_dam[5]), 0.0, 1.0)
+			if int(_p_dam[7]) >= 0:
+				en["garee"] = int(_p_dam[7])
+				_adopter(en)
+	# quitter sa place sans descendre
+	passager = false
+	_demande_t = -1.0
+	_vitres_passager(false, en)
+	_p_en = {}
+	sk.premiere_personne = _p_pp_avant
+	sk.cam_dist = _p_dist0
+	_reprise = true
+	var ok: bool = monter(en)
+	_reprise = false
+	if not ok:
+		_poser_au_sol((en["noeud"] as Node3D).global_transform, 1.0, _p_pp_avant, _p_dist0)
+		return false
+	# (elle roulait : elle garde sa vitesse, leviers au neutre elle s'arrête en douceur — ni saut ni recul)
+	vg = v_av
+	vd = v_av
+	vitesse = v_av
+	volant_pris += 1
+	return true
+
+
+## Conducteur → passager du joueur `id`, qui conduit maintenant notre dameuse.
+func _devenir_passager_de(id: int) -> void:
+	var en: Dictionary = e
+	if en.is_empty() or not is_instance_valid(en.get("noeud")):
+		return
+	var place: int = _offre_place if _offre_a == id else -1
+	_offre_a = -1
+	_refus_a = -1
+	_demandes_vues.clear()
+	_passagers_vus.clear()
+	_rendre(en)
+	en["distant"] = id
+	var deja: Dictionary = _distantes.get(id, {})
+	if not deja.is_empty() and not is_same(deja, en) and is_instance_valid(deja.get("noeud")):
+		(deja["noeud"] as Node3D).queue_free()      # (dessinée une image en double : la nôtre reste)
+	_distantes[id] = en
+	a_bord = false
+	vg = 0.0
+	vd = 0.0
+	vitesse = 0.0
+	e = {}
+	if _lum != null:
+		_lum.visible = false
+	var sk: SkieurJoueur = _skieur()
+	if sk != null:
+		sk.premiere_personne = _pp_avant
+		sk.cam_dist = _dist0
+	volant_cede += 1
+	if monter_passager(en, id, place):
+		_msg("%s prend le volant : vous voilà passager" % _nom_pair(id), 3.5)
+	else:
+		_poser_au_sol((en["noeud"] as Node3D).global_transform, -1.0, _pp_avant, _dist0)
+		_msg("%s prend le volant ; plus de place : vous descendez" % _nom_pair(id), 3.5)
+
+
+## (au poste) Demandes, refus, offre en cours ; deux conducteurs dans la même dameuse.
+func _maj_volant_conducteur(dt: float) -> void:
+	var moi: int = _mon_id()
+	for id in _ignorer.keys():
+		_ignorer[id] = float(_ignorer[id]) - dt
+		if float(_ignorer[id]) <= 0.0 or not _dam_ok(_dernier(int(id)).get("dam")):
+			_ignorer.erase(id)
+	if moi < 0 or e.is_empty() or not is_instance_valid(e.get("noeud")):
+		return
+	var ici: Vector3 = (e["noeud"] as Node3D).global_position
+	var pr: Dictionary = places_prises(moi)
+	var dem: Dictionary = {}
+	for pid in pr.values():
+		if float(_dernier(int(pid)).get("s", 0.0)) >= 0.5:
+			dem[int(pid)] = _demandes_vues.get(int(pid), Time.get_ticks_msec())
+			if not _demandes_vues.has(int(pid)):
+				_msg("%s demande le volant — CÉDER (C) ou REFUSER (X)" % _nom_pair(int(pid)), 5.0)
+	_demandes_vues = dem
+	if _refus_a >= 0:
+		_refus_t -= dt
+		if _refus_t <= 0.0 or not dem.has(_refus_a):
+			_refus_a = -1
+	if _offre_a >= 0:
+		_offre_t -= dt
+		var d: Dictionary = _dernier(_offre_a)
+		if _dam_ok(d.get("dam")) and Vector3(float(d["dam"][0]), float(d["dam"][1]), float(d["dam"][2])).distance_to(ici) < PRES_M:
+			_devenir_passager_de(_offre_a)
+			return
+		if _offre_t <= 0.0 or d.is_empty():
+			_msg("%s n'a pas pris le volant : vous le gardez" % _nom_pair(_offre_a), 3.0)
+			_offre_a = -1
+	# deux conducteurs dans la même dameuse : le plus petit identifiant garde le volant
+	var pd: Dictionary = _pilotes_distants()
+	for id in pd:
+		var d2: Array = pd[id][1]
+		if int(id) < moi and Vector3(float(d2[0]), float(d2[1]), float(d2[2])).distance_to(ici) < 3.0:
+			_devenir_passager_de(int(id))
+			return
+
+
+## (au poste) CÉDER, C : au demandeur, au seul passager, sinon on choisit.
+func ceder() -> void:
+	if not a_bord:
+		return
+	var pr: Dictionary = places_prises(_mon_id())
+	if pr.is_empty() or _mon_id() < 0:
+		_msg("Aucun passager à qui céder le volant", 2.5)
+		return
+	var cible: int = -1
+	for pid in _demandes_vues:
+		if cible < 0 or int(_demandes_vues[pid]) < int(_demandes_vues[cible]) \
+				or (int(_demandes_vues[pid]) == int(_demandes_vues[cible]) and int(pid) < cible):
+			cible = int(pid)
+	if cible < 0 and pr.size() == 1:
+		cible = int(pr.values()[0])
+	if cible < 0:
+		_choisir_passager(pr)
+		return
+	ceder_a(cible)
+
+
+func ceder_a(id: int) -> void:
+	var pr: Dictionary = places_prises(_mon_id())
+	_offre_place = -1
+	for k in pr:
+		if int(pr[k]) == id:
+			_offre_place = int(k)
+	if _offre_place < 0:
+		_msg("%s n'est plus à bord" % _nom_pair(id), 2.5)
+		return
+	_offre_a = id
+	_offre_t = OFFRE_S
+	_refus_a = -1
+	_msg("Volant cédé à %s : arrêt, puis échange des places" % _nom_pair(id), 3.0)
+
+
+## (au poste) REFUSER, X : la plus ancienne demande.
+func refuser() -> void:
+	var cible: int = -1
+	for pid in _demandes_vues:
+		if cible < 0 or int(_demandes_vues[pid]) < int(_demandes_vues[cible]):
+			cible = int(pid)
+	if cible < 0:
+		return
+	_refus_a = cible
+	_refus_t = 3.0
+	_msg("Vous gardez le volant", 2.0)
+
+
+## Deux passagers : à qui céder (un bouton par nom).
+func _choisir_passager(pr: Dictionary) -> void:
+	var cl := CanvasLayer.new()
+	cl.name = "PanneauCeder"
+	cl.layer = 96
+	var voile: ColorRect = ColorRect.new()
+	voile.color = Color(0.0, 0.0, 0.0, 0.5)
+	voile.set_anchors_preset(Control.PRESET_FULL_RECT)
+	voile.mouse_filter = Control.MOUSE_FILTER_STOP
+	cl.add_child(voile)
+	var boite: VBoxContainer = VBoxContainer.new()
+	boite.set_anchors_preset(Control.PRESET_CENTER)
+	boite.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	boite.grow_vertical = Control.GROW_DIRECTION_BOTH
+	boite.add_theme_constant_override("separation", 12)
+	voile.add_child(boite)
+	boite.add_child(PanneauHeure.etiquette("CÉDER LE VOLANT À", 16))
+	for k in pr:
+		var id: int = int(pr[k])
+		var b: Button = PanneauReseau._gros_bouton("%s (place de %s)" % [_nom_pair(id), NOMS_SIEGES[int(k)]], Vector2(420, 64))
+		b.pressed.connect(func() -> void:
+			ceder_a(id)
+			cl.queue_free())
+		boite.add_child(b)
+	var b_f: Button = PanneauHeure.bouton("GARDER", Vector2(170, 56))
+	b_f.toggle_mode = false
+	b_f.pressed.connect(func() -> void: cl.queue_free())
+	boite.add_child(b_f)
+	add_child(cl)
 
 
 # --- fraise relevée d'office en marche arrière (demande d'utilisateur du 22/12/2026) ---------------------------------

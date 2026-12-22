@@ -6,7 +6,8 @@
 ##     roule 8 s, s'arrête, reste au poste 30 s, descend, quitte.
 ##   B rejoint (--code=…), se poste à 20 m de la même place : il voit la dameuse de A (sa place garée cachée chez
 ##     lui), la voit bouger, puis, à côté d'elle, y monte PASSAGER (22/12/2026 : place à côté du conducteur, sans les
-##     commandes) ; A le voit assis dans SA cabine ; quand A descend, B descend aussi et elle n'est plus dessinée.
+##     commandes) ; A le voit assis dans SA cabine ; quand A descend, B prend le poste (elle n'est plus dessinée comme
+##     pilotée par A).
 ## Chacun écrit DOSSIER/A.json ou B.json ; tous deux quittent le relais à la fin (ou meurent du délai : la connexion
 ## tombe avec eux). Lancé par outils/banc_dameuse_reseau.sh :
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_dameuse_reseau.gd -- --role=A|B --url=ws://127.0.0.1:PORT
@@ -258,7 +259,9 @@ func _tick() -> void:
 			# A descend : elle n'est plus pilotée
 			if not _pil._distantes.has(_id_a) or _rc.pairs.is_empty():
 				_verif("A descendu : plus dessinée comme pilotée chez B", true)
-				_verif("A descendu : B descendu aussi, à pied", not _pil.passager and not _main.skieur.embarque)
+				_verif("A descendu : B, seul passager, prend le poste sans descendre", _pil.a_bord and not _pil.passager)
+				if _pil.a_bord:
+					_main.agir()
 				_fin()
 				return
 			if _t > 60.0:

@@ -1,4 +1,4 @@
-## Banc des places passagers de la dameuse et de la fraise relevée en marche arrière (22/12/2026), sans relais : un
+## Banc des places passagers de la dameuse, du changement de conducteur et de la fraise relevée en marche arrière (22/12/2026), sans relais : un
 ## seul jeu joue les deux rôles, l'autre joueur est simulé dans ReseauClient.pairs (ce que le relais lui transmettrait).
 ##   1. CONDUCTEUR (nous) : une dameuse garée, le jour ; un passager simulé publie la ligne « dameuse_<notre id> », place 0 :
 ##      il est posé assis dans NOTRE cabine, au poste on le compte ; elle roule, il suit ; fraise baissée, marche arrière :
@@ -7,7 +7,12 @@
 ##   2. PASSAGER (nous) : un conducteur simulé, une place déjà prise par un troisième : E à côté de sa dameuse nous assoit
 ##      à l'autre place, sans les commandes ; état publié (ligne, place, assis) ; elle roule, on suit ; places pleines :
 ##      refusé ; REJOINDRE le conducteur : passager ; le conducteur descend : nous aussi, au sol ; il se déconnecte : idem.
-##   3. LOCAL : la nuit, E à côté d'une dameuse de nuit en marche : passager, elle continue, on suit ; descente.
+##   4. VOLANT : demande, refus, expiration (10 s), volant cédé (nous au poste, la même dameuse sans saut), l'ancien
+##      conducteur assis demande à son tour, CÉDER, échange ; conducteur parti : le seul passager prend le poste ;
+##      deux au même poste : le plus petit identifiant le garde ; conducteur parti avec un passager avant nous : il le
+##      prend, nous restons assis dans sa dameuse.
+##   3. LOCAL : la nuit, E à côté d'une dameuse de nuit en marche : passager, elle continue, on suit ; VOLANT : le
+##      dameur le laisse, elle garde sa vitesse puis s'arrête en douceur ; descente.
 ## --capture=BASE (rendu requis) : vue de dehors à deux zooms (conducteur, passager simulé assis), vue du passager.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_dameuse_passager.gd [-- --capture=/chemin/base]
 extends SceneTree
@@ -33,6 +38,10 @@ var _yd: float = 0.3
 var _lame0: bool = true
 var _ecart_suivi: float = 0.0
 var _nuit: Dictionary = {}
+var _n_avant: Node3D = null
+var _x_avant: Transform3D = Transform3D.IDENTITY
+const PETIT: int = 40                       # identifiant plus petit que le nôtre
+const GRAND: int = 90
 
 
 func _initialize() -> void:
@@ -86,11 +95,21 @@ func _pair_passager(id: int, nom: String, cond: int, k: int, xf: Transform3D) ->
 		"l": DameusePilote.PREFIXE_RESEAU + str(cond), "i": k, "s": 0.0, "o": [o.x, o.y, o.z]})
 
 
-func _pair_conducteur(avec_dameuse: bool) -> void:
+## Un autre joueur simulé au poste d'une dameuse posée en xf.
+func _pair_dam(id: int, nom: String, xf: Transform3D) -> void:
+	var y: float = DameusePilote._yaw_de(xf)
+	var o: Vector3 = xf * (DameusePilote.oeil() - Vector3(0.0, DameusePilote.OEIL_ASSIS, 0.0))
+	_pair(id, nom, {"t": "etat", "p": [o.x, o.y, o.z], "cap": y, "po": 2,
+		"dam": [xf.origin.x, xf.origin.y, xf.origin.z, y, 1.0, 1.0, 1, -1, 1]})
+
+
+func _pair_conducteur(avec_dameuse: bool, signal_l: String = "") -> void:
 	var o: Vector3 = Transform3D(Basis(Vector3.UP, _yd), _pd) * (DameusePilote.oeil() - Vector3(0.0, DameusePilote.OEIL_ASSIS, 0.0))
 	var e: Dictionary = {"t": "etat", "p": [o.x, o.y, o.z], "cap": _yd, "po": 2 if avec_dameuse else 1}
 	if avec_dameuse:
 		e["dam"] = [_pd.x, _pd.y, _pd.z, _yd, 1.0, 1.0, 1, -1, 1]
+	if signal_l != "":
+		e.merge({"l": signal_l, "i": 0, "s": 0.0, "o": [0.0, 0.0, 0.0]})
 	_pair(CONDUCTEUR, "Conducteur", e)
 
 
@@ -314,14 +333,23 @@ func _tick() -> void:
 			_pair_conducteur(false)              # il descend
 			if _f - _t < 40:
 				return
-			_verif("conducteur descendu : le passager descend aussi, au sol", not _pil.passager and not sk.embarque
-				and sk.visible and _pil.n_distantes() == 0)
+			_verif("conducteur descendu : le passager (seul) prend le poste, sans descendre", _pil.a_bord and not _pil.passager
+				and _pil.n_distantes() == 0 and _pil.volant_pris == 1)
+			_main.agir()
+			_verif("descendu du poste repris", not _pil.a_bord and not sk.embarque)
+			# il remonte au poste de la dameuse que nous venons de laisser : la même (pas de double chez nous)
+			var r15: Node3D = _pil.e["noeud"]
+			_n_avant = r15
+			_pd = r15.global_position
+			_yd = DameusePilote._yaw_de(r15.global_transform)
 			_pair_conducteur(true)
 			_aller(16)
 		16:
 			_pair_conducteur(true)
 			if _f - _t < 20:
 				return
+			_verif("la dameuse laissée, reprise par l'autre : une seule, la même", _pil.n_distantes() == 1 and _pil.e.is_empty()
+				and is_same((_pil._distantes[CONDUCTEUR] as Dictionary)["noeud"], _n_avant), "%d dessinée(s)" % _pil.n_distantes())
 			var dd4: Dictionary = _pil._distantes.get(CONDUCTEUR, {})
 			_verif("remonté passager", not dd4.is_empty() and _pil.monter_passager(dd4, CONDUCTEUR))
 			_rc.pairs.erase(CONDUCTEUR)          # il se déconnecte
@@ -329,7 +357,143 @@ func _tick() -> void:
 		17:
 			if _f - _t < 10:
 				return
-			_verif("conducteur déconnecté : le passager descend", not _pil.passager and not sk.embarque)
+			_verif("conducteur déconnecté : le passager prend le poste", _pil.a_bord and not _pil.passager and _pil.volant_pris == 2)
+			_main.agir()
+			_aller(30)
+		# --- 4. changer de conducteur ---
+		30:
+			if _f - _t < 20:
+				return
+			_pd = _a_cote(_garee["noeud"], 1.0) + (_garee["noeud"] as Node3D).global_basis.x * 40.0
+			_pd.y = relief.hauteur_sol(_pd.x, _pd.z)
+			_yd = 0.3
+			_pair_conducteur(true)
+			_aller(31)
+		31:
+			_pair_conducteur(true)
+			if _f - _t < 20:
+				return
+			var dd: Dictionary = _pil._distantes.get(CONDUCTEUR, {})
+			_verif("volant : passager du conducteur", not dd.is_empty() and _pil.monter_passager(dd, CONDUCTEUR))
+			_pil.demander_volant()
+			_verif("volant : demande publiée (s = 1)", float(_rc.etat_local().get("s", 0.0)) == 1.0)
+			_aller(32)
+		32:
+			_pair_conducteur(true, "garde_%d" % MOI)     # il refuse
+			if _f - _t < 10:
+				return
+			_verif("volant : refus reçu, toujours passager", _pil._demande_t < 0.0 and _pil.passager
+				and float(_rc.etat_local().get("s", 0.0)) == 0.0)
+			_pil.demander_volant()
+			_aller(33)
+		33:
+			_pair_conducteur(true)                        # il ne répond pas
+			if _f - _t < 60 * 10 + 30:
+				return
+			_verif("volant : sans réponse en 10 s, demande expirée", _pil._demande_t < 0.0 and _pil.passager)
+			_pil.demander_volant()
+			_n_avant = (_pil._p_en["noeud"] as Node3D)
+			_x_avant = _n_avant.global_transform
+			_aller(34)
+		34:
+			_pair_conducteur(true, "volant_%d" % MOI)    # il cède
+			if _f - _t < 5:
+				return
+			_verif("volant cédé : nous au poste, sans descendre", _pil.a_bord and not _pil.passager and sk.embarque
+				and _pil.volant_pris == 3)
+			var rn: Node3D = _pil.e.get("noeud")
+			_verif("volant cédé : la même dameuse, ni saut ni recul", is_same(rn, _n_avant)
+				and rn.global_position.distance_to(_x_avant.origin) < 0.05, "%.3f m" % rn.global_position.distance_to(_x_avant.origin))
+			_verif("volant cédé : sa dameuse pas dessinée en double", _pil.n_distantes() == 0)
+			var el: Dictionary = _rc.etat_local()
+			_verif("volant cédé : nous publions la dameuse", el.has("dam"))
+			_aller(35)
+		35:
+			# l'ancien conducteur s'assied à la place libérée, et demande le volant
+			_pair_passager(CONDUCTEUR, "Conducteur", MOI, 0, (_pil.e["noeud"] as Node3D).global_transform)
+			_rc.pairs[CONDUCTEUR]["snaps"][0]["s"] = 1.0
+			if _f - _t < 20:
+				return
+			_verif("conducteur : l'ancien conducteur assis, sa demande vue", _pil._passagers_vus.has(CONDUCTEUR)
+				and _pil._demandes_vues.has(CONDUCTEUR) and (_pil._b_refuser == null or _pil._b_refuser.visible))
+			_pil.ceder()
+			_verif("conducteur : CÉDER au demandeur", _pil._offre_a == CONDUCTEUR)
+			_aller(36)
+		36:
+			_pair_passager(CONDUCTEUR, "Conducteur", MOI, 0, (_pil.e["noeud"] as Node3D).global_transform)
+			if _f - _t < 30:
+				return
+			var el2: Dictionary = _rc.etat_local()
+			_verif("conducteur : offre publiée, dameuse arrêtée", String(el2.get("l", "")) == "volant_%d" % CONDUCTEUR
+				and absf(_pil.vitesse) < 0.3, String(el2.get("l", "")))
+			_n_avant = _pil.e["noeud"]
+			_x_avant = _n_avant.global_transform
+			_pd = _x_avant.origin
+			_yd = DameusePilote._yaw_de(_x_avant)
+			_aller(37)
+		37:
+			_pair_conducteur(true)                        # il prend le poste
+			if _f - _t < 5:
+				return
+			_verif("échange : nous passager de l'autre, à la place qu'il a libérée", _pil.passager and not _pil.a_bord
+				and _pil._p_cond == CONDUCTEUR and _pil._p_place == 0 and _pil.volant_cede == 1)
+			_verif("échange : la même dameuse, une seule", _pil.n_distantes() == 1
+				and is_same((_pil._distantes[CONDUCTEUR] as Dictionary)["noeud"], _n_avant))
+			_aller(38)
+		38:
+			# demandes croisées : deux autres publient la même dameuse ; le plus petit identifiant garde le volant
+			if _f - _t == 1:
+				_pair_conducteur(false)               # il descend : nous (seul passager) prenons le poste
+			if _f - _t < 10:
+				return
+			_verif("conducteur descendu : nous au poste", _pil.a_bord and _pil.volant_pris == 4)
+			var x: Transform3D = (_pil.e["noeud"] as Node3D).global_transform
+			_pair_dam(GRAND, "Grand", x)
+			_aller(39)
+		39:
+			_pair_dam(GRAND, "Grand", (_pil.e["noeud"] as Node3D).global_transform if not _pil.e.is_empty() else _x_avant)
+			if _f - _t < 10:
+				return
+			_verif("deux au poste, identifiant plus grand que le nôtre : nous gardons le volant", _pil.a_bord)
+			_rc.pairs.erase(GRAND)
+			_x_avant = (_pil.e["noeud"] as Node3D).global_transform
+			_aller(40)
+		40:
+			_pair_dam(PETIT, "Petit", _x_avant)
+			if _f - _t < 10:
+				return
+			_verif("deux au poste, identifiant plus petit : il garde le volant, nous passager", _pil.passager and _pil._p_cond == PETIT
+				and not _pil.a_bord)
+			# un autre passager, plus petit que nous, et le conducteur part : il prend le poste, nous restons assis
+			_pair_passager(GRAND - 50 + 1, "Avant", PETIT, 1 - _pil._p_place, _x_avant)
+			_aller(41)
+		41:
+			_pair_passager(GRAND - 50 + 1, "Avant", PETIT, 1 - _pil._p_place, _x_avant)
+			if _f - _t < 10:
+				_pair_dam(PETIT, "Petit", _x_avant)
+				return
+			if _f - _t == 10:
+				_rc.pairs.erase(PETIT)                # il se déconnecte
+			if _f - _t < 20:
+				return
+			_verif("conducteur parti, un passager avant nous : nous restons assis, sans prendre le poste",
+				_pil.passager and not _pil.a_bord)
+			_rc.pairs.erase(GRAND - 50 + 1)
+			_pair_dam(41, "Avant", _x_avant)            # il prend le poste
+			_aller(42)
+		42:
+			_pair_dam(41, "Avant", _x_avant)
+			if _f - _t < 10:
+				return
+			_verif("son successeur au poste : nous dans SA dameuse", _pil.passager and _pil._p_cond == 41)
+			_rc.pairs.erase(41)
+			_aller(43)
+		43:
+			if _f - _t < 10:
+				return
+			if _pil.a_bord:
+				_main.agir()
+			_verif("fin des échanges : à pied", not _pil.a_bord and not _pil.passager)
 			HeureJeu.regler(2026, 2, 15, 22, 0, 1.0, false)
 			_main._t_jour = 0.0
 			_aller(18)
@@ -362,6 +526,16 @@ func _tick() -> void:
 				_verif("la nuit : plafonnier de la cabine allumé", _pil._lum != null and _pil._lum.visible)
 			else:
 				print("       (rendu sans lumière réelle : plafonnier non vérifié)")
+			var x0: Vector3 = (_nuit["noeud"] as Node3D).global_position
+			_pil.demander_volant()
+			_verif("la nuit : VOLANT, le dameur vous le laisse ; la même, sans saut", _pil.a_bord and is_same(_pil.e, _nuit)
+				and (_nuit["noeud"] as Node3D).global_position.distance_to(x0) < 0.05 and _pil.vitesse > 1.0,
+				"%.1f km/h" % (_pil.vitesse * 3.6))
+			_aller(20)
+		20:
+			if _f - _t < 180:
+				return
+			_verif("la nuit : leviers au neutre, elle s'arrête en douceur", absf(_pil.vitesse) < 0.05)
 			_main.agir()
-			_verif("la nuit : descendu, elle peut rentrer", not _pil.passager and not bool(_nuit.get("a_bord", false)))
+			_verif("la nuit : descendu", not _pil.a_bord and not _pil.passager)
 			_fin()

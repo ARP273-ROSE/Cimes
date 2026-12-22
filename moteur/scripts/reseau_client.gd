@@ -769,6 +769,7 @@ func etat_local() -> Dictionary:
 	var dp: Node = main.get("dameuse_pilote")
 	if dp != null and bool(dp.get("a_bord")):
 		e["dam"] = dp.call("etat_reseau")
+		e.merge(dp.call("signal_conducteur"), true)   # (volant offert ou refusé à un passager : sa « ligne »)
 		e["po"] = 2
 		e["cap"] = wrapf(float((e["dam"] as Array)[3]), -PI, PI)
 	elif dp != null and bool(dp.get("passager")):

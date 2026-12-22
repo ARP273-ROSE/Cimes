@@ -1189,7 +1189,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			basculer_skieur()
 			return
 		# au poste de la dameuse : L lame, F fraise, T treuil, G gyrophare, H phares, B leviers, V caméra
-		if mode_skieur and dameuse_pilote != null and dameuse_pilote.a_bord and dameuse_pilote.touche(event.keycode):
+		if mode_skieur and dameuse_pilote != null and (dameuse_pilote.a_bord or dameuse_pilote.passager) and dameuse_pilote.touche(event.keycode):
 			get_viewport().set_input_as_handled()
 			return
 		if mode_skieur and event.keycode == KEY_E:
