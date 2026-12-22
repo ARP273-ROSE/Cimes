@@ -339,20 +339,26 @@ def completer(releve: Path, complements: dict) -> dict:
             # réels, ne servaient plus. `pylones_carte` : leurs abscisses depuis la gare aval (m, de l'aval vers
             # l'amont, source dans « sources »). Seulement si les galets du relevé sont ceux par défaut (une fiche
             # pylône par pylône va avec ses positions). Rejouable : une fois posés, rien ne change.
-            if "pylones_carte" in regl:
-                ds = regl["pylones_carte"]
+            # `pylones_estimes` : de même, mais positions ESTIMÉES (aucun relevé : placées sur le profil, aux ruptures de
+            # pente) ; la ligne reste marquée « position des pylônes » estimée. Avec `balanciers` (fiche pylône par
+            # pylône), les galets relevés peuvent être remplacés : ceux de la fiche sont reposés juste après.
+            cle_pos = "pylones_carte" if "pylones_carte" in regl else "pylones_estimes"
+            if cle_pos in regl:
+                ds = regl[cle_pos]
                 fin = float(lg["profil"][-1][0])
                 if not (isinstance(ds, list) and ds and all(isinstance(d, (int, float)) for d in ds)
                         and all(b - a >= 10.0 for a, b in zip(ds, ds[1:])) and 5.0 <= ds[0] and ds[-1] <= fin - 5.0):
-                    raise SystemExit(f"ligne {cle} : pylones_carte = abscisses croissantes (m), à 10 m au moins l'une de l'autre")
+                    raise SystemExit(f"ligne {cle} : {cle_pos} = abscisses croissantes (m), à 10 m au moins l'une de l'autre")
                 defaut = {"montee": [[8, "S"]], "descente": [[6, "S"]]}
-                if any({k: q.get(k) for k in defaut} != defaut for q in lg.get("pylones", [])):
-                    raise SystemExit(f"ligne {cle} : pylones_carte ne remplace pas des pylônes aux galets relevés")
+                if "balanciers" not in regl and any({k: q.get(k) for k in defaut} != defaut for q in lg.get("pylones", [])):
+                    raise SystemExit(f"ligne {cle} : {cle_pos} ne remplace pas des pylônes aux galets relevés")
                 if [float(q["d"]) for q in lg.get("pylones", [])] != [round(float(d), 2) for d in ds]:
                     lg["pylones"] = [dict({"d": round(float(d), 2)}, **defaut) for d in ds]
                     change = True
-                if "position des pylônes" in lg.get("estime", []):
-                    lg["estime"] = [e for e in lg["estime"] if e != "position des pylônes"]
+                estimee = cle_pos == "pylones_estimes"
+                if estimee != ("position des pylônes" in lg.get("estime", [])):
+                    lg["estime"] = [e for e in lg.get("estime", []) if e != "position des pylônes"] + (
+                        ["position des pylônes"] if estimee else [])
                     change = True
             # hauteurs publiées des pylônes, de l'aval vers l'amont (une par pylône du relevé) ; « estimer » : hauteur
             # la plus faible qui garde le câble à GARDE_CABLE m au-dessus du relief (ESTIMÉ ; sinon 10 m par défaut,
