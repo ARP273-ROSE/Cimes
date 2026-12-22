@@ -33,6 +33,11 @@ var _debut: int = 0
 var _mesures: Array = []          # [cpu ms, gpu ms, appels de dessin] des dernières images de la vue
 var _sans_annexes: int = -1
 var _retente: bool = false
+var _avec_train: bool = false
+var _train: String = ""               # (--train[=CLÉ] : une voiture de train, le joueur à bord, à quai)
+var _rame: Dictionary = {}
+var _voiture: Node3D = null
+var _attente: int = 0
 
 
 func _initialize() -> void:
@@ -44,6 +49,9 @@ func _initialize() -> void:
 			_auto = false
 		elif a.begins_with("--max="):
 			_max = int(a.trim_prefix("--max="))
+		elif a.begins_with("--train"):
+			_train = a.trim_prefix("--train").trim_prefix("=")
+			_avec_train = true
 		elif a.begins_with("--images="):
 			_images = maxi(8, int(a.trim_prefix("--images=")))
 	if _dossier != "":
@@ -172,6 +180,17 @@ static func lueur_vitres(v: Node3D) -> Array:
 
 
 func _poser_camera() -> void:
+	if _voiture != null and is_instance_valid(_voiture):
+		var pl: float = float(_rame["ligne"]["plancher"])
+		if _vue == "dehors":
+			_cam.fov = 50.0
+			_cam.look_at_from_position(_voiture.to_global(Vector3(7.0, pl + 2.2, 6.0)), _voiture.to_global(Vector3(0, pl + 1.2, 0)),
+				Vector3.UP)
+		else:
+			_cam.fov = 75.0
+			_cam.look_at_from_position(_voiture.to_global(Vector3(0.3, pl + 1.55, 1.5)), _voiture.to_global(Vector3(-0.4, pl + 1.2, -4.0)),
+				Vector3.UP)
+		return
 	if _lg == null or not is_instance_valid(_lg) or _i < 0:
 		return
 	var v: Node3D = _lg._vehicules[_i][0]
@@ -189,6 +208,9 @@ func _poser_camera() -> void:
 		var sk: SkieurJoueur = _main.skieur
 		var oeil: Vector3 = sk._visuel.global_transform * Vector3(0, 1.25, 0) if sk.assis or not _main.remontees.a_bord.is_empty() \
 			else c
+		if v is VehiculeRemontee:
+			# (milieu de la caisse à hauteur d'assise : la boîte des maillages comprend la suspente)
+			c = v.to_global(Vector3(0.0, (v as VehiculeRemontee).place_assise(1).y + 0.4, 0.0))
 		var vers: Vector3 = Vector3(c.x - oeil.x, 0.0, c.z - oeil.z)
 		if vers.length() < 0.3:
 			vers = -b.z
@@ -278,6 +300,10 @@ func _tick() -> void:
 					print("NUIT_TYPE %s : %s" % [ty2, vus[ty2]])
 					if _cles.size() < _max:
 						_cles.append(vus[ty2])
+			if _avec_train:
+				_avec_train = false
+				_aller("train")
+				return
 			if _cles.is_empty():
 				_fin()
 				return
@@ -295,6 +321,8 @@ func _tick() -> void:
 			_main.aller_a_remontee(_lg)
 			_debut = Time.get_ticks_msec()
 			_aller("construction")
+		"train":
+			_etape_train(sk)
 		"construction":
 			_main.collisions.assurer_autour(_lg.global_transform.origin)
 			if _lg.pret and _lg.roule and _t > 3.0 and not _voile_pose() and _annexes_pretes():
@@ -363,6 +391,24 @@ func _tick() -> void:
 				print("NUIT_VEH %s lieu : sous Funival %s, Perce-Neige %s, tunnel %s, souterrain %s, cabine %s" % [_cle,
 					_main._camera_sous_funival(), _main.skieur_au_perce_neige(), _main._skieur_en_tunnel(),
 					_main.camera_souterrain_funival(), _main.cabine_du_skieur() != null])
+				if pl != null and "--sonde" in OS.get_cmdline_user_args():
+					for n9 in (v2 as Node3D).find_children("*", "MeshInstance3D", true, false):
+						var mi9: MeshInstance3D = n9
+						if mi9.mesh == null or not mi9.is_visible_in_tree():
+							continue
+						var ms: Array = []
+						for k9 in range(mi9.mesh.get_surface_count()):
+							var m9: Material = mi9.get_active_material(k9)
+							if m9 is StandardMaterial3D:
+								var sm9: StandardMaterial3D = m9
+								ms.append("%s a%.2f sh%d cull%d" % [sm9.resource_name, sm9.albedo_color.v, sm9.shading_mode, sm9.cull_mode])
+							else:
+								ms.append(str(m9))
+						print("NUIT_SONDE %s : %s calques %d, à %.2f m du plafonnier, %s" % [mi9.name, mi9.get_path(), mi9.layers,
+							(mi9.global_transform * mi9.get_aabb().get_center()).distance_to(pl.global_position), ms])
+				if pl != null:
+					print("NUIT_VEH %s plafonnier en %s (repère du véhicule), assise en %s" % [_cle, (v2 as Node3D).to_local(pl.global_position).snappedf(0.01),
+						(v2 as VehiculeRemontee).place_assise(1).snappedf(0.01) if v2 is VehiculeRemontee else "-"])
 				print("NUIT_VEH %s dedans : à bord %s, lieu %d, ambiante %.2f, plafonnier %s, lumières du véhicule %s" % [_cle,
 					a_bord, int(_main.lieu_lumiere), ambiance, "oui (%.2f)" % pl.light_energy if pl != null else "non", lum_veh])
 				if nuit2 > 0.5:
@@ -380,3 +426,90 @@ func _tick() -> void:
 				sk.embarque = false
 				sk.lever()
 				_aller("init")
+
+
+## Voiture de train, le joueur debout dedans, la rame arrêtée au terminus (comme banc_trains) : vue de dedans et de
+## dehors, plafonnier et lieu de lumière.
+func _etape_train(sk: SkieurJoueur) -> void:
+	var tr: Node = _main.get_node_or_null("Trains")
+	if _rame.is_empty():
+		if tr == null or not bool(tr.get("pret")):
+			if _t > 300.0:
+				_verif("trains posés", false)
+				_aller("init")
+			return
+		for r in tr.rames:
+			if _train == "" or String(r["ligne"]["cle"]) == _train:
+				_rame = r
+				break
+		if _rame.is_empty():
+			_verif("train « %s »" % _train, false, "absent")
+			_aller("init")
+			return
+		_cle = "train_" + String(_rame["ligne"]["cle"])
+		_voiture = _rame["voitures"][0]["noeud"]
+		var l: Dictionary = _rame["ligne"]
+		tr.instant_fige = 2.0 * float(l["T"]) + float(tr.get("TERMINUS_S") if tr.get("TERMINUS_S") != null else 50.0) + 6.0 - float(_rame["phase"]) + float(l["retard"])
+		_attente = 0
+		return
+	var l1: Dictionary = _rame["ligne"]
+	var e: Dictionary = _rame["etat"]
+	_attente += 1
+	if _cam == null:
+		_cam = Camera3D.new()
+		_cam.near = 0.05
+		_cam.far = 250000.0
+		get_root().add_child(_cam)
+	if _vue == "":
+		if sk.chausse:
+			sk.chausse = false
+		sk.velocity = Vector3.ZERO
+		if e.is_empty() or not bool(_rame.get("vue", false)) or (_rame["voitures"][0]["corps"] as StaticBody3D).collision_layer == 0 \
+				or float(e["portes"]) < 1.0 or _attente < 30:
+			if not e.is_empty():
+				sk.global_position = tr_point(l1, e) + Vector3(0.0, 12.0, 0.0)
+				sk.support = null
+				_main.collisions.assurer_autour(sk.global_position)
+			if _attente > 7200:
+				_verif("%s : rame posée au terminus" % _cle, false)
+				_voiture = null
+				_aller("init")
+			return
+		if _voile_pose():
+			return
+		sk.global_position = _voiture.to_global(Vector3(0.0, float(l1["plancher"]) + 0.05, 0.0))
+		_main.collisions.assurer_autour(sk.global_position)
+		_vue = "dedans"
+		_f_vue = _f
+		return
+	if _f - _f_vue < _images + 60:
+		return
+	var nuit: float = float(_main.etat_jour.get("eclairage", 0.0))
+	if _vue == "dedans":
+		var lum: Array = []
+		for o in _voiture.find_children("*", "Light3D", true, false):
+			if (o as Light3D).visible and (o as Light3D).light_energy > 0.05:
+				lum.append(o.name)
+		print("NUIT_VEH %s dedans : support %s, lieu %d, ambiante %.2f, lumières de la voiture %s" % [_cle,
+			sk.support == _voiture, int(_main.lieu_lumiere), _main._env.ambient_light_energy, lum])
+		_verif("%s : le joueur à bord" % _cle, sk.support == _voiture)
+		if nuit > 0.5:
+			_verif("%s : lumière dans la voiture la nuit" % _cle, (EclairagesNuit.lumieres_max() == 0 or not lum.is_empty())
+				and int(_main.lieu_lumiere) == 1, "lumières %s, lieu %d" % [lum, int(_main.lieu_lumiere)])
+		else:
+			_verif("%s : voiture éteinte de jour" % _cle, lum.is_empty(), str(lum))
+		_capture("dedans")
+		_vue = "dehors"
+		_f_vue = _f
+		return
+	var lv: Array = lueur_vitres(_voiture)
+	print("NUIT_VEH %s dehors : %d vitres, lueur %.2f à %.2f" % [_cle, lv[0], lv[1], lv[2]])
+	_capture("dehors")
+	_vue = ""
+	_voiture = null
+	_aller("init")
+
+
+static func tr_point(l: Dictionary, e: Dictionary) -> Vector3:
+	var tr: Node = (Engine.get_main_loop() as SceneTree).root.find_child("Trains", true, false)
+	return tr.point_voie(l, float(e["s"]), e["evite"])
