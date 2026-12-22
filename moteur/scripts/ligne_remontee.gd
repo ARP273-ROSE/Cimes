@@ -4559,16 +4559,49 @@ func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 	if not VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[2] == "fixe" and not rayons_tkd:
 		_poulie_debrayable(g, c, R, aval)
 		return
-	# roue ajourée partout (« tu la mets partout en adaptant sa taille et couleur si t'as l'info », 22/12/2026) ; couleurs
-	# connues : téléskis Montaval à poulie blanche (photos du TKE2 du Montet), retour suspendu d'un TKD galvanisé (photo
-	# du 15/12/2026) ; sinon le rouge de la photo de la roue
-	var m: String = "rouge_poulie"
+	if not teleski():
+		_poulie_ajouree(g, c, R, aval)
+		return
+	# (téléskis Montaval : poulie blanche, photos du TKE2 du Montet)
+	var m: String = "blanc_plaque" if teleski() and constructeur.to_lower().contains("montaval") else "jaune_poulie"
 	if rayons_tkd:
 		m = "galva"
-	elif teleski() and constructeur.to_lower().contains("montaval"):
-		m = "blanc_plaque"
-	_roue_ajouree(g, c, R, m)
-	_bati_fixe(g, c, aval, rayons_tkd, not aval and not teleski() and retour_en_potence())
+	# retour en potence d'un TSF (GareCarenage._fixe_potence) : roue rouge orangé, flasque pleine sur le dessus
+	var potence: bool = not aval and not teleski() and retour_en_potence()
+	if potence:
+		m = "orange_sabot"
+	var n: int = 48
+	# gorge garnie SOUS le câble (qui s'enroule au rayon R) et joues de la jante plus basses que lui : le câble reste
+	# visible dans le demi-tour (retour d'essai PC du 29/11/2026, « dans les grosses poulies de demi-tour on voit pas le
+	# câble, il disparaît dans la roue » — la garniture, à R + 3 cm, l'enfermait)
+	_gorge_poulie(g, c, R, m, n)
+	for k in range(n):
+		var a0: float = TAU * k / n
+		var a1: float = TAU * (k + 1) / n
+		var p0: Vector3 = c + Vector3(cos(a0), 0, sin(a0)) * (R - 0.13)
+		var p1: Vector3 = c + Vector3(cos(a1), 0, sin(a1)) * (R - 0.13)
+		RemonteeKit.poutre(g, p0, p1, 0.02, 0.24, m)                                   # âme de la jante
+	# huit rayons en caisson : semelles haute et basse, deux âmes, trous d'allègement
+	for k in range(8):
+		var a: float = TAU * (k + 0.5) / 8.0
+		var d3: Vector3 = Vector3(cos(a), 0, sin(a))
+		var t3: Vector3 = Vector3(-sin(a), 0, cos(a))
+		var p_in: Vector3 = c + d3 * 0.48
+		var p_out: Vector3 = c + d3 * (R - 0.13)
+		for dy in [-0.16, 0.16]:
+			RemonteeKit.poutre(g, p_in + Vector3(0, dy, 0), p_out + Vector3(0, dy * 0.6, 0), 0.24, 0.02, m)
+		for sx in [-0.10, 0.10]:
+			RemonteeKit.poutre(g, p_in + t3 * sx, p_out + t3 * sx * 0.8, 0.015, 0.30, m, t3)
+		for f in [0.35, 0.55, 0.75]:
+			RemonteeKit.cylindre(g, 0.06, 0.06, 0.24, Transform3D(Basis(d3, PI * 0.5), c + d3 * (0.48 + (R - 0.38) * f)),
+				"acier_noir", 10)
+	# anneau raidisseur à mi-rayon
+	RemonteeKit.tube(g, RemonteeKit.arc(c, Vector3.RIGHT, Vector3.BACK, R * 0.55, 0.0, TAU, 32), 0.05, m, 6)
+	if potence:
+		RemonteeKit.cylindre(g, R - 0.2, R - 0.2, 0.02, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.17, 0)), m, n)
+	# moyeu, arbre et bâti
+	RemonteeKit.cylindre(g, 0.48, 0.48, 0.50, Transform3D(Basis.IDENTITY, c), m, 24)
+	_bati_fixe(g, c, aval, rayons_tkd, potence)
 
 
 ## Arbre et bâti d'une poulie de ligne à pince fixe : ne tournent pas (tout ce qui suit _coupe_poulie).
@@ -4596,27 +4629,25 @@ func _bati_fixe(g: Node3D, c: Vector3, aval: bool, rayons_tkd: bool, potence: bo
 		RemonteeKit.cylindre(g, 0.45, 0.45, 1.6, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), c + Vector3(1.4, 2.1, 0)), "peinture_anthracite", 20)
 
 
-## Roue ajourée de toutes les lignes (photos d'une poulie de retour, 22/12/2026 : « tes poulies de demi-tour
+## Roue ajourée des télésièges et télécabines (photos d'une poulie de retour, 22/12/2026 : « tes poulies de demi-tour
 ## de TSF, TSD, TCD, tu les fais sur ce design-là ») : disque rouge épais à dix fenêtres identiques, dix rayons
 ## égaux bordés de deux files de boulons, gros palier sombre sous le moyeu ; la gorge garnie porte le
 ## câble au rayon R. (ESTIMÉ : cotes, rapportées au rayon.)
-func _roue_ajouree(g: Node3D, c: Vector3, R: float, m: String = "rouge_poulie") -> void:
+func _roue_ajouree(g: Node3D, c: Vector3, R: float) -> void:
+	var m: String = "rouge_poulie"
 	var rc: float = diametre_cable * 0.0005
-	var n: int = 72 if R > 1.2 else 48
-	# épaisseurs à l'échelle de la roue (pleine taille à 2,1 m de rayon ; les petites roues de téléski s'amincissent)
-	var e: float = clampf(R / 2.1, 0.45, 1.0)
+	var n: int = 72
 	# gorge : garniture sous le câble, joues plus basses que lui (le câble reste visible dans le demi-tour)
 	RemonteeKit.tube(g, RemonteeKit.arc(c, Vector3.RIGHT, Vector3.BACK, R - rc - 0.03, 0.0, TAU, n), 0.03, "caoutchouc", 8)
 	for dy in [-1.0, 1.0]:
 		RemonteeKit.tube(g, RemonteeKit.arc(c + Vector3(0, dy * (rc + 0.022), 0), Vector3.RIGHT, Vector3.BACK,
 			R - 0.012, 0.0, TAU, n), 0.018, m, 6)
 	var re: float = R - 0.055
-	var h: float = 0.16 * e
-	RemonteeKit.roue_ajouree(g, re, h, Transform3D(Basis.IDENTITY, c), m)
+	RemonteeKit.roue_ajouree(g, re, 0.16, Transform3D(Basis.IDENTITY, c), m)
 	# filet de la couronne, dessous
-	RemonteeKit.tube(g, RemonteeKit.arc(c + Vector3(0, -h * 0.5, 0), Vector3.RIGHT, Vector3.BACK, re * 0.93, 0.0, TAU, n), 0.012 * e, m, 5)
+	RemonteeKit.tube(g, RemonteeKit.arc(c + Vector3(0, -0.08, 0), Vector3.RIGHT, Vector3.BACK, re * 0.93, 0.0, TAU, n), 0.012, m, 5)
 	# boulons : une file le long de chaque bord des dix rayons (dessous seulement, le dessus est sous le bâti)
-	var tb: Vector3 = Vector3(0.045, 0.02, 0.045) * e
+	var tb: Vector3 = Vector3(0.045, 0.02, 0.045)
 	for k in range(RemonteeKit.N_RAYONS_ROUE):
 		var a: float = TAU * k / float(RemonteeKit.N_RAYONS_ROUE)
 		var d3: Vector3 = Vector3(cos(a), 0, sin(a))
@@ -4624,11 +4655,28 @@ func _roue_ajouree(g: Node3D, c: Vector3, R: float, m: String = "rouge_poulie") 
 		for sx in [-1.0, 1.0]:
 			for i in range(6):
 				RemonteeKit.boite(g, tb, Transform3D(Basis(Vector3.UP, -a),
-					c + d3 * re * (0.34 + 0.088 * i) + t3 * sx * re * 0.042 + Vector3(0, -h * 0.5 - tb.y * 0.4, 0)), m)
-	# moyeu : bossage de la couleur de la roue, palier sombre et son chapeau en dessous
-	RemonteeKit.cylindre(g, re * 0.20, re * 0.20, 0.24 * e, Transform3D(Basis.IDENTITY, c), m, 24)
-	RemonteeKit.cylindre(g, re * 0.115, re * 0.125, 0.20 * e, Transform3D(Basis.IDENTITY, c + Vector3(0, -0.20 * e, 0)), "peinture_anthracite", 24)
-	RemonteeKit.cylindre(g, re * 0.075, re * 0.085, 0.07 * e, Transform3D(Basis.IDENTITY, c + Vector3(0, -0.33 * e, 0)), "acier_noir", 18)
+					c + d3 * re * (0.34 + 0.088 * i) + t3 * sx * re * 0.042 + Vector3(0, -0.088, 0)), m)
+	# moyeu : bossage rouge, palier sombre et son chapeau en dessous
+	RemonteeKit.cylindre(g, re * 0.20, re * 0.20, 0.24, Transform3D(Basis.IDENTITY, c), m, 24)
+	RemonteeKit.cylindre(g, re * 0.115, re * 0.125, 0.20, Transform3D(Basis.IDENTITY, c + Vector3(0, -0.20, 0)), "peinture_anthracite", 24)
+	RemonteeKit.cylindre(g, re * 0.075, re * 0.085, 0.07, Transform3D(Basis.IDENTITY, c + Vector3(0, -0.33, 0)), "acier_noir", 18)
+
+
+func _poulie_ajouree(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
+	_roue_ajouree(g, c, R)
+	_bati_fixe(g, c, aval, false, not aval and retour_en_potence())
+
+
+## Jante d'une poulie de demi-tour autour du câble enroulé au rayon R (rayon du câble ~2,4 cm) : garniture de
+## caoutchouc au fond de la gorge, juste sous le câble, joues de part et d'autre dont le bord reste 1 cm sous le
+## dessus du câble, et bandeau de jante plus à l'intérieur.
+func _gorge_poulie(g: Node3D, c: Vector3, R: float, m: String, n: int) -> void:
+	var rc: float = diametre_cable * 0.0005
+	RemonteeKit.tube(g, RemonteeKit.arc(c, Vector3.RIGHT, Vector3.BACK, R - rc - 0.03, 0.0, TAU, n), 0.03, "caoutchouc", 8)
+	for dy in [-1.0, 1.0]:
+		RemonteeKit.tube(g, RemonteeKit.arc(c + Vector3(0, dy * (rc + 0.022), 0), Vector3.RIGHT, Vector3.BACK,
+			R - 0.012, 0.0, TAU, n), 0.018, m, 6)
+	RemonteeKit.cylindre(g, R - 0.06, R - 0.06, 0.13, Transform3D(Basis.IDENTITY, c), m, n)
 
 
 ## Poulies des TKD selon le constructeur (photos RM.net) : Montaval bleue (Signal), Ingélo rouge (3000),
@@ -4646,11 +4694,32 @@ func _couleur_poulie_tkd() -> String:
 	return "peinture_anthracite"
 
 
-## Poulie d'une gare débrayable : la roue ajourée, enfermée sous la charpente de la gare sur son bâti (chariot de
-## tension en aval, réducteur et moteur en amont) — les pinces débrayées passent en dehors, sur le rail.
+## Poulie d'une gare DÉBRAYABLE (retour d'utilisateur, 22/10/2026 : la roue à rayons
+## « c'est pour un TS à pince fixe ») : disque plein en deux flasques soudées
+## avec trous d'allègement, jante à gorge garnie, gros moyeu, enfermée sous
+## la charpente de la gare sur son bâti (chariot de tension en aval,
+## réducteur et moteur en amont) — les pinces débrayées passent en dehors,
+## sur le rail.
 func _poulie_debrayable(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
-	# (téléskis : couleur du constructeur quand elle est connue, anthracite sinon — _couleur_poulie_tkd)
-	_roue_ajouree(g, c, R, _couleur_poulie_tkd() if teleski() else "rouge_poulie")
+	if not teleski():
+		_roue_ajouree(g, c, R)
+		_bati_debrayable(g, c, aval)
+		return
+	var m: String = _couleur_poulie_tkd()
+	_gorge_poulie(g, c, R, m, 56)
+	for dy in [-0.10, 0.10]:
+		RemonteeKit.cylindre(g, R - 0.10, R - 0.30, 0.02, Transform3D(Basis.IDENTITY, c + Vector3(0, dy * 1.4, 0)), m, 56)
+	# trous d'allègement (deux couronnes), vus comme des disques sombres sur les flasques
+	for couronne in [[0.62, 10, 0.32], [0.36, 6, 0.20]]:
+		for k in range(int(couronne[1])):
+			var a: float = TAU * (k + 0.5) / float(couronne[1])
+			var q: Vector3 = c + Vector3(cos(a), 0, sin(a)) * R * float(couronne[0])
+			for dy2 in [-0.155, 0.155]:
+				RemonteeKit.cylindre(g, couronne[2], couronne[2], 0.006, Transform3D(Basis.IDENTITY, q + Vector3(0, dy2, 0)), "noir_mat", 18)
+	RemonteeKit.cylindre(g, 0.50, 0.50, 0.46, Transform3D(Basis.IDENTITY, c), m, 24)
+	for k in range(12):
+		var a2: float = TAU * k / 12.0
+		RemonteeKit.cylindre(g, 0.025, 0.025, 0.50, Transform3D(Basis.IDENTITY, c + Vector3(cos(a2), 0, sin(a2)) * 0.40), "acier", 6)
 	_bati_debrayable(g, c, aval)
 
 
