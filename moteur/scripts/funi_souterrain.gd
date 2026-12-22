@@ -897,6 +897,31 @@ func sous_la_roche(p: Vector3) -> bool:
 	return true
 
 
+# --- quais (appels communs des remontées : jeu, PNJ, bancs) -----------------------------------
+# Pas de boucle de câble ici (_zones, _boucle et _cumul restent vides) : ces appels de LigneRemontee y sortaient des
+# bornes (banc_station, pub27 : « rien en 60 s »). Repère de la voie : abscisse = distance en plan d le long des rails.
+
+## Point d'attente sur le palier de bout (aval : au pied des escaliers ; amont : en haut), repère de la ligne.
+func point_embarquement(aval: bool) -> Vector3:
+	var L: float = longueur_h()
+	return Vector3(-2.0, _y_pal[0], 3.0) if aval else Vector3(2.0, _y_pal[1], -(L + 3.0))
+
+
+func s_gare(aval: bool, x: float) -> float:
+	return x if aval else longueur_h() - L_GARE_SOUT + x
+
+
+func longueur_zone(_aval: bool) -> float:
+	return L_GARE_SOUT
+
+
+func _point_cable(s: float) -> Array:
+	if not _boucle.is_empty():
+		return super._point_cable(s)
+	var d: float = clampf(s, 0.0, longueur_h())
+	return [Vector3(0.0, y_voie(d), -d), Vector3(0.0, pente_voie(d), -1.0)]
+
+
 ## Où déposer le piéton qui va prendre ce funiculaire : dehors, devant la bouche de la galerie aval (repère monde).
 func depose_a_pied() -> Vector3:
 	if _gal.is_empty():

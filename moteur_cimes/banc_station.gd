@@ -21,6 +21,7 @@ var _a_faire: Array = []
 var _lg: LigneRemontee = null
 var _y0: float = 0.0
 var _repris: bool = false
+var _i_funi: int = -1            # rame du funiculaire souterrain où il est posé
 var _debut_ligne: int = 0
 ## Va-et-vient à quai fermé (funiculaire, téléphérique) : on y monte par leurs portes, pas à un point de la ligne
 ## (hors du banc par modèle ; un téléphérique nommé par --lignes est pris dans sa cabine à quai, voir `_tph`).
@@ -91,8 +92,9 @@ func _arret_inter(rm: RemonteesDomaine) -> bool:
 
 
 ## Téléphérique (hors Funival), pris seulement s'il est nommé par --lignes : embarqué dans la cabine à quai aval.
+## (Funiculaire tout souterrain nommé par --lignes : de même, posé dans la rame à quai aval, portes ouvertes.)
 func _tph(lg: LigneRemontee) -> bool:
-	return lg is Telepherique and not (lg is Funival)
+	return lg is Telepherique and (not (lg is Funival) or lg is FuniSouterrain)
 
 
 ## Ligne où le banc entre et sort à pied par la porte des cabines.
@@ -490,7 +492,10 @@ func _tick() -> void:
 					return
 				var vq: VehiculeRemontee = _lg.vehicule(iq)
 				var qc: Vector3 = vq.global_transform * Vector3(0.0, vq.place_assise(0).y - 0.3, 0.0)
+				if _lg is FuniSouterrain:
+					qc = vq.global_transform * (vq.place_assise(4) + Vector3(0.0, 0.1, 0.0))     # (debout, au milieu de la rame)
 				print("       %s : cabine %d à quai aval, portes ouvertes, après %.0f s — posé dedans" % [_lg.name, iq, _t])
+				_i_funi = iq
 				sk.activer(qc, 0.0)
 				sk.dernier_sol = qc
 				_phase = 2
@@ -542,6 +547,22 @@ func _tick() -> void:
 		10:
 			_essais_quai(sk, rm)
 		2:
+			# funiculaire souterrain : porté par le plancher de la rame (pas de siège, rm.a_bord reste vide) — pris quand
+			# la rame part avec lui à bord, puis emporté jusqu'au quai amont ; la rame attend son heure au quai (600 s)
+			if _lg is FuniSouterrain:
+				var sup: Node3D = sk.support
+				var porte: bool = sup != null and is_instance_valid(sup) and sup.has_meta("funival")
+				if _phase == 2 and _lg.zone_vehicule(_i_funi) == "ligne":
+					_verif("%s (%s) : pris au départ, dans la rame" % [_lg.name, _lg.famille], porte, "après %.0f s" % _t)
+					_phase = 20 if porte else 2
+					_t = 0.0
+					if not porte:
+						_suivante()
+					return
+				if _phase == 2 and _t > 600.0:
+					_verif("%s (%s) : pris au départ" % [_lg.name, _lg.famille], false, "rame pas partie en 600 s — " + _etat())
+					_suivante()
+				return
 			if _a_pied(_lg) and rm.a_bord.is_empty() and int(_t * 60.0) % 120 == 0 and "--suivi" in OS.get_cmdline_user_args():
 				var lz: float = _lg.longueur_zone(true)
 				var txt: String = ""
@@ -613,6 +634,14 @@ func _tick() -> void:
 			elif _t > _attente_max():
 				_verif("%s (%s) : pris au départ" % [_lg.name, _lg.famille], false, "rien en %.0f s, deux fois — %s" % [_attente_max(), _etat()])
 				_suivante()
+		20:
+			# (funiculaire souterrain : emporté jusqu'au quai amont, toujours dans la rame)
+			var sup2: Node3D = sk.support
+			var porte2: bool = sup2 != null and is_instance_valid(sup2) and sup2.has_meta("funival")
+			if _lg.zone_vehicule(_i_funi) == "gare_amont" or not porte2 or _t > 1200.0:
+				_verif("%s : emporté jusqu'en gare amont, dans la rame" % _lg.name, porte2 and _lg.zone_vehicule(_i_funi) == "gare_amont",
+					"après %.0f s, zone %s, dans la rame %s" % [_t, _lg.zone_vehicule(_i_funi), porte2])
+				_suivante()
 		3:
 			if _descendre and not rm.descente_inter and rm.descente_inter_possible():
 				rm.basculer_descente_inter()
@@ -662,7 +691,9 @@ func _tick() -> void:
 				var haut: Vector3 = dest.global_transform * Vector3(0, dest.terrain(L), -L)
 				var d: float = Vector2(sk.global_position.x - haut.x, sk.global_position.z - haut.z).length()
 				var sol: float = _main.relief.hauteur_sol(sk.global_position.x, sk.global_position.z)
-				_verif("%s (%s) : pris, emporté, déposé en haut" % [_lg.name, _lg.famille],
+				# (siège dessiné, s'il n'est pas celui de la famille : réglage « siege » de la ligne)
+				var ms: String = _lg._modele_siege() if _lg.famille.begins_with("siege") else _lg.famille
+				_verif("%s (%s) : pris, emporté, déposé en haut" % [_lg.name, _lg.famille + ("" if ms == _lg.famille else " → " + ms)],
 					not sk.embarque and d < 45.0 and sk.global_position.y > _y0 + 0.5 * (haut.y - _y0),
 					"%.0f s de trajet sur %.0f m, à %.1f m de la gare amont, +%.0f m, %.2f m du sol" % [_t, L, d,
 					sk.global_position.y - _y0, sk.global_position.y - sol])
