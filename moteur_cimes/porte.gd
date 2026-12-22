@@ -620,8 +620,29 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) in ["portiques"]:
 			e["pylones"] = String(v["pylones"])
 		# véhicule d'une télécabine imposé (retour d'essai du 16/12/2026 : les cabines d'avant pour Planpraz) : liste fermée
-		if (v as Dictionary).get("vehicule") is String and String(v["vehicule"]) in ["cabine_omega4", "perche_enrouleur", "perche_tbar", "perche_debrayable"]:
+		if (v as Dictionary).get("vehicule") is String and String(v["vehicule"]) in ["cabine_omega4", "perche_enrouleur", "perche_tbar", "perche_debrayable", "cabine_funi"]:
 			e["vehicule"] = String(v["vehicule"])
+		# funiculaire à la rame du Funival (FuniSouterrain) : tout souterrain, rails sous le relief aux deux bouts (m),
+		# forme du profil [[d, pente]…], galerie amont (+1 à droite, −1 à gauche, 0 dans l'axe), livrée, écartement (m)
+		if (v as Dictionary).get("souterrain") is bool:
+			e["souterrain"] = v["souterrain"]
+		for k_p in ["profondeur_aval", "profondeur_amont"]:
+			if _nombre_dans((v as Dictionary).get(k_p), 0.0, 80.0):
+				e[k_p] = float(v[k_p])
+		if _nombre_dans((v as Dictionary).get("sortie_amont"), -1.0, 1.0):
+			e["sortie_amont"] = float(v["sortie_amont"])
+		if _nombre_dans((v as Dictionary).get("ecartement"), 0.6, 1.6):
+			e["ecartement"] = float(v["ecartement"])
+		if (v as Dictionary).get("livree") is String and String(v["livree"]) in ["facettes"]:
+			e["livree"] = String(v["livree"])
+		var pf: Variant = (v as Dictionary).get("pentes")
+		if pf is Array and (pf as Array).size() >= 2 and (pf as Array).size() <= 64:
+			var np_f: Array = []
+			for q in pf:
+				if q is Array and (q as Array).size() == 2 and _nombre_dans(q[0], 0.0, 20000.0) and _nombre_dans(q[1], 0.05, 0.7):
+					np_f.append([float(q[0]), float(q[1])])
+			if np_f.size() == (pf as Array).size():
+				e["pentes"] = np_f
 		# marche pulsée (trains de cabines à pince fixe, arrêts en gare) : {"groupe", "trains", "ecart", "arret", "lent", "acc" (m/s²)}
 		var pu: Variant = (v as Dictionary).get("pulse")
 		if pu is Dictionary:
@@ -815,6 +836,11 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		elif String(f.get("famille", "")) == "teleski" and impose in ["perche_enrouleur", "perche_tbar", "perche_debrayable"]:
 			# téléski à enrouleurs ou à perches débrayables : dit par la fiche (TKE, TKD), les places ne suffisent pas
 			modele = impose
+		elif String(f.get("famille", "")) == "funiculaire" and impose == "cabine_funi":
+			# funiculaire à la rame du Funival, réglé par les compléments de la station (souterrain, gares, pentes,
+			# livrée, écartement : FuniSouterrain), sinon pas dessiné
+			modele = impose
+			reglages[String(f["cle"])] = {}
 		elif pulsee:
 			modele = "cabine_omega4"
 			reglages[String(f["cle"])] = {"places": 4}

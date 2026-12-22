@@ -1394,6 +1394,9 @@ func aller_a_remontee(lg: LigneRemontee) -> void:
 		for k in range(8):
 			essais.append(essais[0] + Vector3(cos(k * TAU / 8.0), 0.0, sin(k * TAU / 8.0)) * r)
 	var p: Vector3 = _depose_hors_gares(lg, xf, essais)
+	# funiculaire tout souterrain : devant la bouche de la galerie de la gare aval (la gare est sous le relief)
+	if lg is FuniSouterrain:
+		p = (lg as FuniSouterrain).depose_a_pied()
 	# 3S : la gare (machinerie, fosse du contrepoids) s'étend jusqu'à FOND_GARE derrière le demi-tour ; à 6 m,
 	# à côté de la voie, le skieur tombait dans le bâtiment, sous son plancher (essai à l'écran du 09/12/2026,
 	# départ des Grands Montets) : déposé derrière la gare, dans l'axe

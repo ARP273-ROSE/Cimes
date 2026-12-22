@@ -64,7 +64,9 @@ const SCHEMAS: Dictionary = {
 		"rouleaux_tracteur": ["l", ["t", "f", "f"]],
 		"tapis_embarquement": "b", "crete": "f", "gare_alpha": "s", "modele_gares": "s", "son_ligne": "s", "groupe_son": "s",
 		"marche": ["rf", {"pts": ["l", ["t", "f", "f"]], "a_dem": "f", "a_frein": "f", "v_pas": "f", "d_pas": "f",
-			"v_pylone": "f", "garde_apres_pylone": "b"}]}]],
+			"v_pylone": "f", "garde_apres_pylone": "b"}],
+		"souterrain": "b", "profondeur_aval": "f", "profondeur_amont": "f", "sortie_amont": "f", "ecartement": "f",
+		"livree": "s", "pentes": ["l", ["t", "f", "f"]]}]],
 }
 
 ## Origine du repère du jeu (table LIEU), tenue à jour à chaque chargement : lue à chaque conversion de coordonnées.

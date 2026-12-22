@@ -923,7 +923,8 @@ func _poser(D: Dictionary) -> void:
 	# libérée, et le programme plantait à la fermeture — trouvé par le PC, 08/11/2026)
 	var lg: LigneRemontee = null
 	if String(D["famille"]) == "cabine_funi":
-		lg = Funival.new()
+		# (funiculaire tout souterrain : réglage « souterrain » de la ligne, données de la station)
+		lg = FuniSouterrain.new() if bool(LigneRemontee.reglages_de(String(D["cle"])).get("souterrain", false)) else Funival.new()
 		(lg as Funival).portail_d = float(D.get("portail_d", 496.2))
 	else:
 		lg = Telepherique.new() if String(D["famille"]) == "cabine_tph" else LigneRemontee.new()

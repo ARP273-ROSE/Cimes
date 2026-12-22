@@ -2,7 +2,7 @@
 ## télécabines (vieille 4 places, œuf, Diamond récentes, Omega V…), 3S, funitel, téléphériques, pulsé, Funival.
 ## Pour chaque ligne : (1) de dehors, la nuit, les vitres d'un véhicule en ligne luisent (émission > 0) ; (2) assis
 ## dedans, la lumière de la cabine est là (plafonnier : une vraie lumière accrochée au véhicule, PC ; ambiante d'abri
-## sinon) ; (3) lancé à midi (--heure-jeu=…T12:00), tout éteint. Avec un DOSSIER, une capture de dehors et une de
+## sinon) ; (3) lancé à midi (--heure-jeu=…T12:00), tout éteint (sauf l'intérieur d'un funiculaire tout souterrain). Avec un DOSSIER, une capture de dehors et une de
 ## dedans (nom : <clé>_dehors.png, <clé>_dedans.png), et le coût de l'image (temps CPU/GPU, appels de dessin).
 ## Sans liste, une ligne par type de véhicule de la station (catalogue imprimé : « NUIT_TYPE »).
 ##   godot --path moteur -s cimes/banc_nuit_vehicules.gd -- [DOSSIER] --mode=normal --depart=domaine --station=X.cimes \
@@ -411,7 +411,9 @@ func _tick() -> void:
 						(v2 as VehiculeRemontee).place_assise(1).snappedf(0.01) if v2 is VehiculeRemontee else "-"])
 				print("NUIT_VEH %s dedans : à bord %s, lieu %d, ambiante %.2f, plafonnier %s, lumières du véhicule %s" % [_cle,
 					a_bord, int(_main.lieu_lumiere), ambiance, "oui (%.2f)" % pl.light_energy if pl != null else "non", lum_veh])
-				if nuit2 > 0.5:
+				# (funiculaire tout souterrain : dans le tunnel, la rame est éclairée dedans à toute heure, comme la nuit)
+				var toujours: bool = _lg is Funival and (_lg as Funival).tout_souterrain
+				if nuit2 > 0.5 or toujours:
 					if v2 is VehiculeRemontee:
 						_verif("%s : à bord" % _cle, a_bord)
 					_verif("%s : lumière dans la cabine la nuit" % _cle, (not reel or not lum_veh.is_empty())

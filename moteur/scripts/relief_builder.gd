@@ -2460,7 +2460,8 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 	# ni sur le haut du Funival, aménagé plus tard en jeu par la ligne elle-même (salle rasée, bâtiment : 7 bords
 	# ouverts à bench_garde_fous quand la pièce commune du sommet de Bellevarde l'atteignait)
 	for D2 in RemonteesDonnees.LIGNES:
-		if String(D2["famille"]) == "cabine_funi":
+		# (pas un funiculaire tout souterrain : rien de lui ne touche le relief au-dessus de sa gare amont)
+		if String(D2["famille"]) == "cabine_funi" and not bool(LigneRemontee.reglages_de(String(D2["cle"])).get("souterrain", false)):
 			var bf: Vector2 = RemonteesDomaine.monde(float(D2["amont"][0]), float(D2["amont"][1]))
 			cands = cands.filter(func(c: Dictionary) -> bool:
 				var hors_funi: bool = not Rect2(bf - Vector2.ONE * 75.0, Vector2.ONE * 150.0).grow(GRANDI_PIECE).intersects(c["rect"])

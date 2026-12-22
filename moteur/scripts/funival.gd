@@ -70,6 +70,8 @@ var _y_amont: float = 0.0
 var _y_aval: float = 0.0
 var _prof: PackedFloat32Array = PackedFloat32Array()      # dessus des rails tous les PAS_PROFIL m
 static var _mats_funi: Dictionary = {}
+## Tout sous terre (FuniSouterrain) : la rame est éclairée dedans à toute heure, comme la nuit (main._maj_nuit).
+var tout_souterrain: bool = false
 
 
 func masse_vehicule() -> float:
