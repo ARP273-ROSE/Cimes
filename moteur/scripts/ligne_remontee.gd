@@ -4559,6 +4559,9 @@ func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 	if not VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 6, ""])[2] == "fixe" and not rayons_tkd:
 		_poulie_debrayable(g, c, R, aval)
 		return
+	if not teleski():
+		_poulie_ajouree(g, c, R, aval)
+		return
 	# (téléskis Montaval : poulie blanche, photos du TKE2 du Montet)
 	var m: String = "blanc_plaque" if teleski() and constructeur.to_lower().contains("montaval") else "jaune_poulie"
 	if rayons_tkd:
@@ -4598,7 +4601,12 @@ func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 		RemonteeKit.cylindre(g, R - 0.2, R - 0.2, 0.02, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.17, 0)), m, n)
 	# moyeu, arbre et bâti
 	RemonteeKit.cylindre(g, 0.48, 0.48, 0.50, Transform3D(Basis.IDENTITY, c), m, 24)
-	_coupe_poulie = g.get_child_count()          # la suite (arbre, bâti) ne tourne pas
+	_bati_fixe(g, c, aval, rayons_tkd, potence)
+
+
+## Arbre et bâti d'une poulie de ligne à pince fixe : ne tournent pas (tout ce qui suit _coupe_poulie).
+func _bati_fixe(g: Node3D, c: Vector3, aval: bool, rayons_tkd: bool, potence: bool) -> void:
+	_coupe_poulie = g.get_child_count()
 	RemonteeKit.cylindre(g, 0.20, 0.20, 0.30, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.38, 0)), "acier", 16)
 	RemonteeKit.cylindre(g, 0.55, 0.55, 0.20, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.62, 0)), "galva_pylone", 24)
 	if rayons_tkd:
@@ -4619,6 +4627,49 @@ func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 		# réducteur et moteur (retour en potence : la motrice est en bas)
 		RemonteeKit.boite_en(g, Vector3(1.4, 1.0, 1.4), c + Vector3(0, 2.1, 0), "peinture_anthracite")
 		RemonteeKit.cylindre(g, 0.45, 0.45, 1.6, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), c + Vector3(1.4, 2.1, 0)), "peinture_anthracite", 20)
+
+
+## Roue ajourée des télésièges et télécabines (photos d'une poulie de retour, 22/12/2026 : « tes poulies de demi-tour
+## de TSF, TSD, TCD, tu les fais sur ce design-là ») : disque rouge épais à douze fenêtres, six rayons larges à deux
+## files de boulons, six nervures, couronne boulonnée, gros palier sombre sous le moyeu ; la gorge garnie porte le
+## câble au rayon R. (ESTIMÉ : cotes, rapportées au rayon.)
+func _roue_ajouree(g: Node3D, c: Vector3, R: float) -> void:
+	var m: String = "rouge_poulie"
+	var rc: float = diametre_cable * 0.0005
+	var n: int = 72
+	# gorge : garniture sous le câble, joues plus basses que lui (le câble reste visible dans le demi-tour)
+	RemonteeKit.tube(g, RemonteeKit.arc(c, Vector3.RIGHT, Vector3.BACK, R - rc - 0.03, 0.0, TAU, n), 0.03, "caoutchouc", 8)
+	for dy in [-1.0, 1.0]:
+		RemonteeKit.tube(g, RemonteeKit.arc(c + Vector3(0, dy * (rc + 0.022), 0), Vector3.RIGHT, Vector3.BACK,
+			R - 0.012, 0.0, TAU, n), 0.018, m, 6)
+	var re: float = R - 0.055
+	RemonteeKit.roue_ajouree(g, re, 0.16, Transform3D(Basis.IDENTITY, c), m)
+	# filet de la couronne, dessous
+	RemonteeKit.tube(g, RemonteeKit.arc(c + Vector3(0, -0.08, 0), Vector3.RIGHT, Vector3.BACK, re * 0.93, 0.0, TAU, n), 0.012, m, 5)
+	# boulons : deux files le long de chaque rayon large, une couronne entre les fenêtres et la jante (dessous seulement,
+	# le dessus est sous le bâti)
+	var tb: Vector3 = Vector3(0.045, 0.02, 0.045)
+	for k in range(6):
+		var a: float = TAU * k / 6.0
+		var d3: Vector3 = Vector3(cos(a), 0, sin(a))
+		var t3: Vector3 = Vector3(-sin(a), 0, cos(a))
+		for sx in [-1.0, 1.0]:
+			for i in range(5):
+				RemonteeKit.boite(g, tb, Transform3D(Basis(Vector3.UP, -a),
+					c + d3 * re * (0.40 + 0.09 * i) + t3 * sx * re * 0.066 + Vector3(0, -0.088, 0)), m)
+	for k in range(24):
+		var a2: float = TAU * (k + 0.5) / 24.0
+		RemonteeKit.boite(g, tb, Transform3D(Basis(Vector3.UP, -a2),
+			c + Vector3(cos(a2), 0, sin(a2)) * re * 0.865 + Vector3(0, -0.086, 0)), m)
+	# moyeu : bossage rouge, palier sombre et son chapeau en dessous
+	RemonteeKit.cylindre(g, re * 0.20, re * 0.20, 0.24, Transform3D(Basis.IDENTITY, c), m, 24)
+	RemonteeKit.cylindre(g, re * 0.115, re * 0.125, 0.20, Transform3D(Basis.IDENTITY, c + Vector3(0, -0.20, 0)), "peinture_anthracite", 24)
+	RemonteeKit.cylindre(g, re * 0.075, re * 0.085, 0.07, Transform3D(Basis.IDENTITY, c + Vector3(0, -0.33, 0)), "acier_noir", 18)
+
+
+func _poulie_ajouree(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
+	_roue_ajouree(g, c, R)
+	_bati_fixe(g, c, aval, false, not aval and retour_en_potence())
 
 
 ## Jante d'une poulie de demi-tour autour du câble enroulé au rayon R (rayon du câble ~2,4 cm) : garniture de
@@ -4655,6 +4706,10 @@ func _couleur_poulie_tkd() -> String:
 ## réducteur et moteur en amont) — les pinces débrayées passent en dehors,
 ## sur le rail.
 func _poulie_debrayable(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
+	if not teleski():
+		_roue_ajouree(g, c, R)
+		_bati_debrayable(g, c, aval)
+		return
 	var m: String = _couleur_poulie_tkd()
 	_gorge_poulie(g, c, R, m, 56)
 	for dy in [-0.10, 0.10]:
@@ -4670,7 +4725,12 @@ func _poulie_debrayable(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 	for k in range(12):
 		var a2: float = TAU * k / 12.0
 		RemonteeKit.cylindre(g, 0.025, 0.025, 0.50, Transform3D(Basis.IDENTITY, c + Vector3(cos(a2), 0, sin(a2)) * 0.40), "acier", 6)
-	_coupe_poulie = g.get_child_count()          # la suite (arbre, bâti) ne tourne pas
+	_bati_debrayable(g, c, aval)
+
+
+## Arbre et bâti d'une poulie de gare débrayable : ne tournent pas (tout ce qui suit _coupe_poulie).
+func _bati_debrayable(g: Node3D, c: Vector3, aval: bool) -> void:
+	_coupe_poulie = g.get_child_count()
 	RemonteeKit.cylindre(g, 0.20, 0.20, 0.30, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.38, 0)), "acier", 16)
 	if not (famille == "perche_debrayable" and aval):       # (TKD au départ : réducteur posé sur la roue — TeleskiGare)
 		RemonteeKit.boite_en(g, Vector3(1.8, 0.7, 2.0), c + Vector3(0, 0.88, 0), "galva_pylone")
