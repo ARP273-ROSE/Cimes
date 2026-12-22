@@ -376,6 +376,31 @@ func _profil() -> void:
 				j[["base", "base_m", "base_r"][k]].append(snappedf(c._base(q.x, q.z), 0.01))
 				k += 1
 	print("PROFIL " + JSON.stringify(j))
+	if _a >= 0.0:
+		_sonde_pieces(_a)
+
+
+## --profils --a=D : aménagements (pièces de gares) sous la montée à D m, leurs ouvrages et les gares proches.
+func _sonde_pieces(d: float) -> void:
+	var relief: ReliefBuilder = _main.get("relief")
+	var w: Vector3 = _lg.global_transform * Vector3(_lg._x_brin(true) + _lg.decalage_montee(d), 0.0, -d)
+	var q: Vector2 = Vector2(w.x, w.z)
+	for am in relief.amenagements:
+		if not (am["rect"] as Rect2).has_point(q):
+			continue
+		var l: String = "SONDE %s à %.0f m : pièce %s, clés %s" % [_lg.name, d, str(am["rect"]), str((am as Dictionary).keys())]
+		for pl in am.get("plats", []):
+			l += " | plat y %.2f fondu %.1f, à %.1f m%s" % [float(pl[1]), float(pl[2]), ReliefBuilder._dist_poly(q, pl[0]), " (dedans)" if Geometry2D.is_point_in_polygon(q, pl[0]) else ""]
+		for rb in am.get("rabots", []):
+			l += " | rabot y %.2f à %.1f m" % [float(rb[1]), ReliefBuilder._dist_poly(q, rb[0])]
+		for tr in am.get("trous", []):
+			l += " | trou à %.1f m" % ReliefBuilder._dist_poly(q, tr)
+		print(l)
+	for D in RemonteesDonnees.LIGNES:
+		for bout in ["aval", "amont"]:
+			var g: Vector2 = RemonteesDomaine.monde(float(D[bout][0]), float(D[bout][1]))
+			if g.distance_to(q) < 120.0:
+				print("SONDE gare %s %s (%s) à %.0f m" % [D["cle"], bout, D["famille"], g.distance_to(q)])
 
 
 ## Sol continu là où la trace entre dans la pièce de terrain d'une gare voisine ou en sort, et sol du décor (collision)
