@@ -8,8 +8,8 @@
 - **Touche P** : à ski, elle rejoint un joueur sans figer le jeu ; au poste du funiculaire, elle met en pause et reprend.
 - **Dameuse** : la touche V change la caméra dans toutes les stations.
 - **Réseau** : le relais limite les créations de salon par adresse ; le jeu écarte les listes mal formées.
-- **Poulies de demi-tour** : télésièges et télécabines ont une roue rouge ajourée, à rayons larges boulonnés et gros
-  palier sous le moyeu, d'après photo.
+- **Poulies de demi-tour** : toutes les remontées ont une roue ajourée à dix ouvertures, rayons boulonnés et gros
+  palier sous le moyeu, d'après photo ; rouge, ou de la couleur du constructeur quand elle est connue (téléskis).
 
 ## 0.2.27 — Tapis d'embarquement, sons réels, dameuse à plusieurs et funiculaire souterrain (22/12/2026)
 
