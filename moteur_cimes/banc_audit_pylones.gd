@@ -86,6 +86,12 @@ func _auditer(lg: Node) -> void:
 		for t in [0.0, 10.0, 20.0, 30.0, 40.0, 60.0]:
 			for x in [t, L - t]:
 				print("  bout d=%6.0f câble %8.2f sol %8.2f terrain %8.2f" % [x, lg._y_chainette(x, true), _sol(lg, x), lg.terrain(x)])
+	if "--nez" in OS.get_cmdline_user_args() and not (lg.teleski() or lg.tricable() or lg.vaetvient()):
+		for r in lg.get("sorties_retouchees"):
+			print("  RETOUCHE ", r)
+		_sorties_gare(lg)
+		if "--nez-seul" in OS.get_cmdline_user_args():
+			return
 	if lg.teleski() or lg.tricable() or lg.vaetvient():
 		for i in range(py.size()):
 			var d0: float = float(py[i]["d"])
@@ -171,9 +177,88 @@ func _auditer(lg: Node) -> void:
 			i + 1, d, h, nature, dm, dd, par_galet, garde, survol, " ".join(notes), origine])
 
 
+## --nez : sortie du câble de chaque gare (retour d'utilisateur du 22/12/2026, Lognan : « angle fantôme » au nez). Par
+## gare et par brin : galets de la batterie du nez (0 : c'est le premier pylône qui fait le raccord), pente du câble en
+## quittant le dernier galet de la gare (> 0 : il monte en s'éloignant), pente au bout de la batterie, premier pylône
+## (distance au nez, tête − câble en gare, déviation), et la plus forte courbure du câble libre (hors galets) entre le nez
+## et ce pylône (chaînette : 1/a, 0,05°/m d'un câble tendu, jusqu'à 0,5°/m d'une portée raide de télésiège peu
+## tendue), et la cassure du câble au dernier galet de la batterie. Fautes (« ! ») : câble qui quitte la gare à plus de
+## NEZ_TOL sans galet (angle fantôme ; la flèche d'une portée courte entre deux appuis à la même hauteur en donne
+## jusqu'à 1,2°), cassure au bout de la batterie de plus de NEZ_TOL, courbure libre de plus de COURBE_TOL (arrondi fantôme).
+const NEZ_TOL: float = 1.5          # °
+const COURBE_TOL: float = 0.6       # °/m
+
+
+func _sorties_gare(lg: Node) -> void:
+	var L: float = lg.longueur_h()
+	var py: Array = lg.get("pylones")
+	var tetes: Array = lg.get("_tetes")
+	var h_nez: Array = lg.get("_h_nez")
+	var npar: Array = lg.get("_nez_par_pylone")
+	for aval in [true, false]:
+		var k: int = 0 if aval else 1
+		var h: float = float(h_nez[k])
+		var sg: float = 1.0 if aval else -1.0
+		var d_nez: float = 0.0 if aval else L
+		var d_bout: float = d_nez + sg * 2.0 * h              # bout de la batterie (= nez sans batterie)
+		var y_g: float = lg._y_nez(aval)
+		var i: int = 0 if aval else py.size() - 1
+		var d_p: float = float(py[i]["d"]) if not py.is_empty() else L - d_nez
+		var n_bat: int = lg._galets_batterie(lg._pente_nez(aval, true)) if h > 0.0 else 0
+		for montee in [true, false]:
+			var e: float = 0.3
+			var a_sortie: float = rad_to_deg(atan((lg.y_cable(d_nez + sg * e, montee) - y_g) / e))
+			var a_bout: float = rad_to_deg(atan((lg.y_cable(d_bout + sg * e, montee) - lg.y_cable(d_bout, montee)) / e))
+			var a_arc: float = rad_to_deg(atan((lg.y_cable(d_bout, montee) - lg.y_cable(d_bout - sg * e, montee)) / e))
+			var cassure: float = a_bout - a_arc if h > 0.0 else 0.0
+			# courbure du câble libre, du bout de la batterie au premier pylône, hors de son train de galets
+			var n_g: int = 0
+			if not py.is_empty():
+				for g in py[i].get("montee" if montee else "descente", []):
+					n_g += int(g[0]) if g[0] != null else 2
+			var demi: float = 0.5 * n_g * PyloneRemontee.PAS_GALET + 1.0
+			var c_max: float = 0.0
+			var x_c: float = 0.0
+			var x: float = d_bout + sg * 1.0
+			while sg * (d_p - x) > demi + 1.0:
+				var p0: float = atan(lg.y_cable(x, montee) - lg.y_cable(x - sg, montee))
+				var p1: float = atan(lg.y_cable(x + sg, montee) - lg.y_cable(x, montee))
+				var c: float = absf(rad_to_deg(p1 - p0))
+				if c > c_max:
+					c_max = c
+					x_c = absf(x - d_nez)
+				x += sg
+			var notes: PackedStringArray = PackedStringArray()
+			if h <= 0.0 and absf(a_sortie) > NEZ_TOL:
+				notes.append("! angle fantôme %.1f° au nez" % a_sortie)
+			if absf(cassure) > NEZ_TOL:
+				notes.append("! cassure %.1f° au bout de la batterie" % cassure)
+			if c_max > COURBE_TOL:
+				notes.append("! arrondi fantôme %.2f°/m à %.0f m" % [c_max, x_c])
+			for nt in notes:
+				_defauts += 1
+			if not notes.is_empty() and h > 0.0:
+				# (détail de la batterie fautive : demi-longueur, câble de part et d'autre de son bout)
+				var pts: PackedStringArray = PackedStringArray()
+				for f in [0.0, 0.5, 0.9, 1.0, 1.1, 1.5, 2.0]:
+					var xx: float = d_nez + sg * 2.0 * h * f
+					pts.append("%.2f:%.3f" % [absf(xx - d_nez), lg.y_cable(xx, montee) - y_g])
+				print("    batterie h=%.2f m, câble %s" % [h, " ".join(pts)])
+			print("  NEZ %s %s bat=%2d%s sortie %+6.2f° bout %+6.2f° (cassure %+5.2f°)  P%d à %5.1f m tête-gare %+6.2f m dev %+6.2f° %s  courbe %.2f°/m  %s" % [
+				"aval " if aval else "amont", "m" if montee else "d", n_bat, " (pyl)" if bool(npar[k]) else "      ", a_sortie, a_bout, cassure,
+				i + 1, absf(d_p - d_nez), (float(tetes[i]) if not tetes.is_empty() else y_g) - y_g,
+				rad_to_deg(lg.deviation_pylone(i, montee)) if not py.is_empty() else 0.0,
+				"C" if (not py.is_empty() and lg._compression(py[i])) else "S", c_max, " ".join(notes)])
+
+
 func _tick() -> void:
 	_f += 1
 	var relief = _main.get("relief")
+	if _f >= 0 and (relief == null or not relief.pret) and Time.get_ticks_msec() > 60000:
+		print("BANC_AUDIT_PYLONES station pas chargée après 60 s : ÉCHEC")
+		_f = -1000000
+		FinBanc.quitter(self, _main, 1)
+		return
 	if _f < 0 or relief == null or not relief.pret or _f < 30:
 		return
 	if _t0 == 0:

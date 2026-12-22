@@ -11,6 +11,9 @@
 ##       [--attendre-ligne=CLÉ]   (caméra libre) capture seulement quand cette remontée est construite
 ##       [--batterie=amont|aval[,X,Y,Z]]   (avec --attendre-ligne) la caméra, une fois la ligne prête, se pose près de la
 ##       batterie de galets de ce nez de gare, en (X, Y, Z) dans son repère, Y depuis le câble (défaut 7,3,±12, côté ligne), regard sur elle
+##       [--nez=aval|amont[,X,Y,Z[,V]]]   (avec --attendre-ligne, sans --camera) caméra au nez de gare de cette ligne, en
+##       (X, Y, Z) dans son repère (X de côté, Y depuis le câble en gare, Z vers la ligne depuis le nez ; défaut 25,−4,−3),
+##       regard sur le câble V m (défaut 12) devant le nez — sortie du câble de la gare
 ##       [--cabine=LIGNE[:N|:milieu] --camera=X,0,Z [--recul=D]]   le véhicule N (défaut 1 ; « milieu » : le plus loin
 ##       des deux gares) de LIGNE suivi à D m (défaut 8,6) ; le skieur attend en X,Z
 ##       [--a-quai] (va-et-vient : capture quand ce véhicule est à quai) [--cabine-dy=DY] (caméra et visée relevées de DY m)
@@ -39,6 +42,9 @@ var couper_piques: bool = true     # (faux : banc qui contrôle les piques, banc
 var _attendre_ligne: String = ""   # (--attendre-ligne=CLÉ : caméra libre, capture seulement une fois cette ligne construite)
 var _batterie: String = ""         # (--batterie=amont|aval : caméra posée près de la batterie de galets de ce nez)
 var _batterie_cam: Vector3 = Vector3.INF
+var _nez: String = ""              # (--nez=aval|amont : caméra posée au nez de cette gare de la ligne attendue)
+var _nez_cam: Vector3 = Vector3(25.0, -4.0, -3.0)
+var _nez_vise: float = 12.0
 var _absolu: bool = "--absolu" in OS.get_cmdline_user_args()   # H des caméras libres : altitude, et non hauteur au-dessus du sol
 var _suite: Array = []         # vues suivantes de la même séance : [caméra, visée] (--suite=x,h,z,x,h,z;…)
 var _n_vue: int = 0
@@ -100,6 +106,13 @@ func _initialize() -> void:
 			_batterie = qb[0]
 			if qb.size() == 4:
 				_batterie_cam = Vector3(float(qb[1]), float(qb[2]), float(qb[3]))
+		elif a.begins_with("--nez="):
+			var qn: PackedStringArray = a.trim_prefix("--nez=").split(",")
+			_nez = qn[0]
+			if qn.size() >= 4:
+				_nez_cam = Vector3(float(qn[1]), float(qn[2]), float(qn[3]))
+			if qn.size() >= 5:
+				_nez_vise = float(qn[4])
 		elif a.begins_with("--cabine="):
 			var qc: PackedStringArray = a.trim_prefix("--cabine=").split(":")
 			_cabine = qc[0]
@@ -171,6 +184,17 @@ func _tick() -> void:
 	if _cabine != "":
 		_suivre_cabine()
 		return
+	if _nez != "" and not _camera.is_finite() and _main.remontees != null:
+		# (--nez : la caméra libre part du nez de la gare, repositionnée exactement une fois la ligne prête)
+		for e in _main.remontees.lignes:
+			if String(e[0].name) == _attendre_ligne:
+				var lgn: Node3D = e[0]
+				var dn: float = 0.0 if _nez == "aval" else float(lgn.longueur_h())
+				var pn: Vector3 = lgn.to_global(Vector3(0.0, 0.0, -dn))
+				var pc: Vector3 = lgn.to_global(Vector3(_nez_cam.x, 0.0, -dn))
+				_camera = Vector3(pc.x, 2.0, pc.z)
+				_vise = Vector3(pn.x, 2.0, pn.z)
+				break
 	if _camera.is_finite() and _vise.is_finite():
 		# caméra libre : le skieur est posé derrière elle (le décor se charge autour de lui), capture quand les trains
 		# et les édifices de la station sont posés
@@ -193,6 +217,8 @@ func _tick() -> void:
 			_pose = _f + _images
 			if _batterie != "":
 				_viser_batterie()
+			if _nez != "":
+				_viser_nez()
 		if _pose > 1 and _f >= _pose:
 			var fichier: String = _sortie if _n_vue == 0 else "%s_%d.png" % [_sortie.get_basename(), _n_vue + 1]
 			get_root().get_texture().get_image().save_png(fichier)
@@ -272,6 +298,24 @@ func _viser_batterie() -> void:
 	var cam: Camera3D = get_root().get_camera_3d()
 	cam.look_at_from_position(b.global_transform * (loc + Vector3(0.0, hc, 0.0)), cible)
 	print("BATTERIE %s : position %s, cap %.2f°" % [nom, b.global_position, rad_to_deg(b.rotation.y)])
+
+
+## --nez : caméra posée au nez de gare demandé de la ligne attendue, dans le repère de la ligne.
+func _viser_nez() -> void:
+	if _lg_attendue == null or not is_instance_valid(_lg_attendue):
+		print("NEZ : ligne absente")
+		return
+	var lg: Node3D = _lg_attendue
+	var aval: bool = _nez == "aval"
+	var dn: float = 0.0 if aval else float(lg.longueur_h())
+	var sg: float = 1.0 if aval else -1.0
+	var yg: float = float(lg.y_cable(dn, true))
+	var cam_l: Vector3 = Vector3(_nez_cam.x, yg + _nez_cam.y, -(dn + sg * _nez_cam.z))
+	var dv: float = dn + sg * _nez_vise
+	var vise_l: Vector3 = Vector3(0.0, float(lg.y_cable(dv, true)), -dv)
+	var cam: Camera3D = get_root().get_camera_3d()
+	cam.look_at_from_position(lg.to_global(cam_l), lg.to_global(vise_l))
+	print("NEZ %s %s : caméra %s" % [lg.name, _nez, lg.to_global(cam_l)])
 
 
 var _lg_attendue: Node = null
