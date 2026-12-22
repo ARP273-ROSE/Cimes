@@ -1,18 +1,50 @@
 # Cimes
 
-Simulateur de domaines skiables : **un moteur commun, une station par paquet**.
-
 *[English version](README.en.md)*
 
-- **Cœur de calcul en Rust** : relief, câbles, lignes, maillages ; parallèle, sans `unsafe`.
-- **Moteur 3D** (`moteur/`, Godot 4.6) : celui du simulateur de Tignes – Val d'Isère, repris en
-  entier — relief haute définition, remontées détaillées, physique, sons, module C++ (`moteur_cpp/`).
-- **Lanceur** (PyQt6) en français et en anglais : il vérifie chaque station avant de la lancer.
+Simulateur de domaines skiables. On skie sur le vrai relief, on prend les remontées, on conduit la dameuse, de jour
+comme de nuit, seul ou à plusieurs.
+
+![Descente à ski](docs/captures/ski.jpg)
+
+## Jouer
+
+- **Windows** : téléchargez `Cimes-Setup.exe` sur la [page des versions](https://github.com/ARP273-ROSE/Cimes/releases/latest).
+- **Linux** (x86_64) : l'archive `Cimes-…-linux-x86_64.tar.gz`, sur la même page.
+- **Navigateur**, ordinateur ou tablette, sans rien installer : <https://cimes.giff.re> (image plus simple).
+
+Dernière version : voir [Releases](https://github.com/ARP273-ROSE/Cimes/releases). Nouveautés : [journal](JOURNAL.md).
+
+**[Manuel du joueur](docs/MANUEL.md)** : installation, commandes, remontées, dameuse, jeu à plusieurs, problèmes
+fréquents.
+
+## Six stations
+
+Tignes – Val d'Isère · Les 3 Vallées · Les Portes du Soleil · Vallée de Chamonix · Zermatt – Cervinia ·
+Praz de Lys – Sommand
+
+Remontées et pistes sont à leur place réelle, d'après OpenStreetMap. Ce qui manque dans les données (certains pylônes,
+sièges ou vitesses) est estimé. Un décor haute définition, facultatif, se télécharge depuis le lanceur.
+
+| | |
+|---|---|
+| ![Télésiège à grand arceau](docs/captures/telesiege.jpg) | ![Télécabine, la nuit](docs/captures/cabine_nuit.jpg) |
+| ![Dameuse, la nuit](docs/captures/dameuse.jpg) | ![Funiculaire souterrain](docs/captures/funiculaire.jpg) |
+
+## Pour les développeurs
+
+Un moteur commun, une station par paquet :
+
+- **Cœur de calcul en Rust** (`crates/`) : relief, câbles, lignes, maillages, lecture et vérification des paquets.
+- **Moteur 3D** (`moteur/`, Godot 4.6) : relief, remontées, physique, sons, et un module C++ (`moteur_cpp/`).
+- **Lanceur** (`cimes_lanceur/`, PyQt6), en français et en anglais : il vérifie chaque station avant de la lancer.
 - **Stations** : fichiers `.cimes`, données seulement, signés.
+- **Jeu à plusieurs** : relais dans `reseau/relais/`.
 
-État : socle 0.1.0, non publié. Voir `docs/` (audit, décisions, plan, sécurité, performances).
+Dans `docs/` : [décisions](docs/DECISIONS.md), [ajouter une station](docs/NOUVELLE_STATION.md),
+[performances mesurées](docs/PERFORMANCES.md), [sécurité](docs/SECURITE.md).
 
-## Essayer depuis les sources
+### Essayer depuis les sources
 
 ```sh
 docker build -t cimes-rust -f outils/Dockerfile.rust outils   # chaîne Rust figée (ou rustup)
@@ -25,7 +57,7 @@ python run.py                                                  # lanceur
 
 Godot 4.6 doit être installé (`godot` dans le chemin).
 
-## Contrôles
+### Contrôles
 
 ```sh
 outils/cargo.sh test --workspace

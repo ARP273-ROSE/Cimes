@@ -1,11 +1,20 @@
 # Journal de Cimes
 
+## À venir
+
+- **Aide** : bouton AIDE dans le jeu, avec toutes les commandes par rubriques, en français et en anglais ; info-bulles
+  complétées ; le menu *Aide* du lanceur ouvre le manuel.
+- **Manuel** : installer, skier, prendre les remontées, conduire la dameuse, jouer à plusieurs (`docs/MANUEL.md`).
+- **Touche P** : à ski, elle rejoint un joueur sans figer le jeu ; au poste du funiculaire, elle met en pause et reprend.
+- **Dameuse** : la touche V change la caméra dans toutes les stations.
+
 ## 0.2.27 — Tapis d'embarquement, sons réels, dameuse à plusieurs et funiculaire souterrain (22/12/2026)
 
 - **Tapis d'embarquement** : 14 télésièges fixes ont leur tapis roulant au départ, comme sur leur fiche ; portillons
   et sièges s'y règlent.
 - **Nouveaux sièges et cabines** : télésiège fixe 4 places à grand arceau, avec garde-corps articulé et repose-skis ;
   télécabines modernes de 8 et 10 places dessinées d'après photos ; skieurs bien assis sur tous les sièges.
+- **Cabine prise par erreur** : on en ressort (touche E, bouton SORTIR) tant qu'elle est à quai, portes ouvertes.
 - **Remontées** : télésiège de Cuboré en une seule ligne par-dessus la crête ; à Praz de Lys, le télésiège de Brésy
   remplace le téléski ; 3S de Prodains avec ses 12 cabines ; pylônes refaits à Ripaille 1 et 2, Le Greye et Savoy ;
   pylône de virage des téléskis à perches débrayables d'après photos ; le câble sort des gares à l'horizontale.

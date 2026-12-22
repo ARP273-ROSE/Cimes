@@ -1,18 +1,50 @@
 # Cimes
 
-Ski resort simulator: **one shared engine, one package per resort**.
-
 *[Version française](README.md)*
 
-- **Computing core in Rust**: terrain, cables, lifts, meshes; parallel, no `unsafe`.
-- **3D engine** (`moteur/`, Godot 4.6): the Tignes – Val d'Isère simulator's engine, taken over
-  whole — high-definition terrain, detailed lifts, physics, sounds, C++ module (`moteur_cpp/`).
-- **Launcher** (PyQt6) in French and English: every resort is verified before it starts.
+Ski resort simulator. Ski on the real terrain, ride the lifts, drive the groomer, by day or by night, alone or with
+others.
+
+![Skiing down](docs/captures/ski.jpg)
+
+## Play
+
+- **Windows**: download `Cimes-Setup.exe` from the [releases page](https://github.com/ARP273-ROSE/Cimes/releases/latest).
+- **Linux** (x86_64): the `Cimes-…-linux-x86_64.tar.gz` archive, on the same page.
+- **Browser**, computer or tablet, nothing to install: <https://cimes.giff.re> (simpler picture).
+
+Latest version: see [Releases](https://github.com/ARP273-ROSE/Cimes/releases). What's new: [changelog](JOURNAL.md) (in
+French).
+
+**[Player's manual](docs/MANUAL.en.md)**: installing, controls, lifts, groomer, playing together, troubleshooting.
+
+## Six resorts
+
+Tignes – Val d'Isère · Les 3 Vallées · Les Portes du Soleil · Vallée de Chamonix · Zermatt – Cervinia ·
+Praz de Lys – Sommand
+
+Lifts and runs are in their real places, from OpenStreetMap. What the data lacks (some towers, chairs or speeds) is
+estimated. Optional high-definition scenery can be downloaded from the launcher.
+
+| | |
+|---|---|
+| ![Chairlift with a large bail](docs/captures/telesiege.jpg) | ![Gondola at night](docs/captures/cabine_nuit.jpg) |
+| ![Groomer at night](docs/captures/dameuse.jpg) | ![Underground funicular](docs/captures/funiculaire.jpg) |
+
+## For developers
+
+One shared engine, one package per resort:
+
+- **Computing core in Rust** (`crates/`): terrain, cables, lifts, meshes, reading and verifying packages.
+- **3D engine** (`moteur/`, Godot 4.6): terrain, lifts, physics, sounds, and a C++ module (`moteur_cpp/`).
+- **Launcher** (`cimes_lanceur/`, PyQt6), in French and English: it verifies every resort before starting it.
 - **Resorts**: `.cimes` files, data only, signed.
+- **Multiplayer**: relay in `reseau/relais/`.
 
-Status: 0.1.0 foundation, not released. See `docs/` (in French).
+In `docs/` (in French): [decisions](docs/DECISIONS.md), [adding a resort](docs/NOUVELLE_STATION.md),
+[measured performance](docs/PERFORMANCES.md), [security](docs/SECURITE.md).
 
-## Try from source
+### Try from source
 
 ```sh
 docker build -t cimes-rust -f outils/Dockerfile.rust outils   # pinned Rust toolchain (or rustup)
@@ -25,7 +57,7 @@ python run.py                                                  # launcher
 
 Godot 4.6 must be installed (`godot` on the path).
 
-## Checks
+### Checks
 
 ```sh
 outils/cargo.sh test --workspace
