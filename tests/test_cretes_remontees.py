@@ -3,6 +3,10 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
+pytest.importorskip("numpy")      # (absent de la fabrication en ligne)
+
 RACINE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RACINE / "outils"))
 import cretes_remontees as C  # noqa: E402
