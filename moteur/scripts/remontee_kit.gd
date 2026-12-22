@@ -389,8 +389,11 @@ static func cylindre(parent: Node3D, r_bas: float, r_haut: float, h: float, xf: 
 
 
 ## Roue de demi-tour ajourée (photos d'une poulie de retour de télésiège, 22/12/2026) : disque épais de rayon r_ext
-## et de hauteur h, axe Y, percé de douze fenêtres identiques en trapèze aux angles arrondis, entre douze rayons
+## et de hauteur h, axe Y, percé de dix fenêtres identiques en trapèze aux angles arrondis, entre dix rayons
 ## égaux à bords parallèles. Les parois des fenêtres et le chant font partie de la pièce.
+const N_RAYONS_ROUE: int = 10       # compté sur la photo (22/12/2026)
+
+
 static func roue_ajouree(parent: Node3D, r_ext: float, h: float, xf: Transform3D, m: String) -> MeshInstance3D:
 	r_ext = snappedf(r_ext, 0.001)
 	h = snappedf(h, 0.001)
@@ -406,18 +409,18 @@ static func roue_ajouree(parent: Node3D, r_ext: float, h: float, xf: Transform3D
 	return _mi(parent, c, xf, m)
 
 
-## Fenêtres de la roue ajourée (plan de la roue, centre à l'origine) : douze fenêtres identiques, une tous les 30°,
-## entre douze rayons de même largeur à bords parallèles (ESTIMÉ sur photo : proportions rapportées au rayon).
+## Fenêtres de la roue ajourée (plan de la roue, centre à l'origine) : dix fenêtres identiques, une tous les 36°,
+## entre dix rayons de même largeur à bords parallèles (ESTIMÉ sur photo : proportions rapportées au rayon).
 static func fenetres_roue_ajouree(r_ext: float) -> Array:
 	var out: Array = []
-	var r_in: float = r_ext * 0.33
+	var r_in: float = r_ext * 0.30
 	var r_out: float = r_ext * 0.80
 	var conge: float = r_ext * 0.022
-	for k in range(12):
-		var w0: float = r_ext * 0.062
+	for k in range(N_RAYONS_ROUE):
+		var w0: float = r_ext * 0.066
 		var w1: float = w0
-		var t0: float = TAU * k / 12.0
-		var t1: float = TAU * (k + 1) / 12.0
+		var t0: float = TAU * k / float(N_RAYONS_ROUE)
+		var t1: float = TAU * (k + 1) / float(N_RAYONS_ROUE)
 		var pts: PackedVector2Array = PackedVector2Array()
 		for i in range(7):            # bord extérieur, de t0 vers t1
 			var a: float = lerpf(t0 + asin(w0 / r_out), t1 - asin(w1 / r_out), i / 6.0)
@@ -450,19 +453,19 @@ static func _maillage_roue_ajouree(r_ext: float, h: float) -> ArrayMesh:
 		for p in [a, b, c]:
 			st.set_normal(n)
 			st.add_vertex(p)
-	# flasques : une part de 30° autour de chaque rayon, entre les axes de deux fenêtres, moins ces deux fenêtres
+	# flasques : une part de 36° autour de chaque rayon, entre les axes de deux fenêtres, moins ces deux fenêtres
 	# (aucune part n'a de trou : chaque fenêtre mord son bord)
 	var pas: int = 6
 	var bord: PackedVector2Array = PackedVector2Array()
-	for k in range(12):
+	for k in range(N_RAYONS_ROUE):
 		var part: PackedVector2Array = PackedVector2Array([Vector2.ZERO])
 		for i in range(pas + 1):
-			var a: float = TAU * (k - 0.5 + float(i) / pas) / 12.0
+			var a: float = TAU * (k - 0.5 + float(i) / pas) / float(N_RAYONS_ROUE)
 			part.append(Vector2(cos(a), sin(a)) * r_ext)
 			if i < pas:
 				bord.append(Vector2(cos(a), sin(a)) * r_ext)
 		var restes: Array = [part]
-		for f in [fen[(k + 11) % 12], fen[k]]:
+		for f in [fen[(k + N_RAYONS_ROUE - 1) % N_RAYONS_ROUE], fen[k]]:
 			var suite: Array = []
 			for q in restes:
 				for r in Geometry2D.clip_polygons(q, f):
