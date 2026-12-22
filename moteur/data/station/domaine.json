@@ -306,6 +306,9 @@
    "tkd_pays_desert"
   ],
   "REGLAGES": {
+   "tsf4_grand_huit": {
+    "siege": "fixe_4b"
+   },
    "tph_fornet": {
     "tension_h": 1100000.0,
     "diametre_porteur": 44.0,

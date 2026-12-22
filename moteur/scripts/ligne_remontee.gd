@@ -397,13 +397,12 @@ func _fil_fini() -> void:
 ## - 2 ou 3 places, la « goutte d'eau » : pinces fixes Poma d'avant 1995 ;
 ## - 4 places, le siège du modèle (de type Leitner) : lignes Leitner, débrayables ou fixes ;
 ## "" : le siège dessiné (tous les autres, dont ceux sans constructeur relevé).
-## - siege_fixe_4b : siège fixe 4 places à grand arceau (VehiculeRemontee._siege_fixe_4b), lignes relevées en photo.
-const LIGNES_FIXE_4B: Array = ["tsf4_chery_nord", "tsf4_croix", "tsf4_la_pointe", "tsf4_pre_favre", "tsf4_col_de_sommand",
-	"tsf4_charlanon", "tsf4_crozat", "tsf4_grand_huit"]
+## - siege_fixe_4b : siège fixe 4 places à grand arceau (VehiculeRemontee._siege_fixe_4b), lignes relevées en photo :
+##   réglage « siege » = « fixe_4b » de la ligne (table REGLAGES ; outils/complements, completer_station.py).
 
 
 func _modele_siege() -> String:
-	if famille == "siege_fixe_4" and String(name) in LIGNES_FIXE_4B:
+	if famille == "siege_fixe_4" and String(reglages.get("siege", "")) == "fixe_4b":
 		return "siege_fixe_4b"
 	var cons: String = constructeur.to_lower()
 	if famille in ["siege_fixe_2", "siege_fixe_3"]:

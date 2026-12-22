@@ -923,9 +923,10 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		if reglages.has(cle_c):                   # (les téléphériques et les lignes pulsées seulement)
 			(reglages[cle_c] as Dictionary).merge(cables[cle_c], true)
 		else:
-			# modèle des gares d'un télésiège fixe (Bossons), entraînement à cardans d'un débrayable (completer_station.py)
+			# modèle des gares d'un télésiège fixe (Bossons), entraînement à cardans d'un débrayable, siège d'un télésiège
+			# (completer_station.py)
 			var r: Dictionary = {}
-			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha"]:
+			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege"]:
 				if (cables[cle_c] as Dictionary).has(k):
 					r[k] = cables[cle_c][k]
 			if not r.is_empty():

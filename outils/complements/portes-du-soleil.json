@@ -43,6 +43,18 @@
   45815043
  ],
  "lignes": {
+  "tsf4_chery_nord": {
+   "siege": "fixe_4b"
+  },
+  "tsf4_croix": {
+   "siege": "fixe_4b"
+  },
+  "tsf4_la_pointe": {
+   "siege": "fixe_4b"
+  },
+  "tsf4_pre_favre": {
+   "siege": "fixe_4b"
+  },
   "tk_corne_2": {
    "pylones_carte": [
     91.5,

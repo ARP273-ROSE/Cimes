@@ -18,6 +18,8 @@ from pathlib import Path
 
 
 ANNEE_CARDAN = 2010     # ESTIMÉ : après, entraînements directs fréquents
+# sièges de télésiège dessinés en plus de celui de la famille : « fixe_4b », fixe 4 places à grand arceau (relevé en photo)
+SIEGES = ("fixe_4b",)
 
 
 def entrainements_cardan(releve: Path) -> dict:
@@ -232,7 +234,15 @@ def completer(releve: Path, complements: dict) -> dict:
     sortie = releve / "moteur" / "livrees.json"
     entrainements = entrainements_cardan(releve)
     bilan["cardans"] = len(entrainements)
-    if (isinstance(cabines, dict) and cabines) or entrainements:
+    # siège d'un télésiège, à la place de celui de sa famille : réglage de ligne « siege » (SIEGES), porté au moteur par
+    # livrees.json (« cables » → table REGLAGES ; LigneRemontee._modele_siege)
+    sieges = {}
+    for cle, regl in (complements.get("lignes") or {}).items():
+        if isinstance(regl, dict) and "siege" in regl:
+            if regl["siege"] not in SIEGES:
+                raise SystemExit(f"ligne {cle} : siege « {regl['siege']} » inconnu ({', '.join(SIEGES)})")
+            sieges[cle] = regl["siege"]
+    if (isinstance(cabines, dict) and cabines) or entrainements or sieges:
         cabines = cabines if isinstance(cabines, dict) else {}
         connues = {json.loads(f.read_text(encoding="utf-8")).get("cle") for f in releve.glob("*.json")
                    if f.name not in ("station.json",) and not f.name.startswith("geometrie")}
@@ -251,6 +261,8 @@ def completer(releve: Path, complements: dict) -> dict:
         cables = {k: dict(v) for k, v in (cables or {}).items()}
         for cle, entr in entrainements.items():
             cables.setdefault(cle, {}).setdefault("entrainement", entr)
+        for cle, siege in sieges.items():
+            cables.setdefault(cle, {})["siege"] = siege
         if cables:
             annexe_c["cables"] = cables
         sortie.write_text(json.dumps(annexe_c, ensure_ascii=False), encoding="utf-8")
