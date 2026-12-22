@@ -293,7 +293,8 @@ func _type() -> String:
 		+ ("|sans_inscription" if famille == "cabine_tph" and not inscription_tph else "") \
 		+ ("|midi:" + ",".join(midi_altitudes) if not midi_altitudes.is_empty() else "") \
 		+ ("|" + modele_siege if not modele_siege.is_empty() else "") \
-		+ ("|" + modele_cabine if not modele_cabine.is_empty() else "")
+		+ ("|" + modele_cabine if not modele_cabine.is_empty() else "") \
+		+ ("|funitel" if ecart_funitel > 0.0 else "")       # (sans elle, un funitel copiait la cabine du 3S fabriquée avant lui)
 
 
 func construire() -> void:
@@ -1415,6 +1416,41 @@ static func squelette_t() -> Dictionary:
 	return s
 
 
+## Pose assise des occupants d'un siège ou d'une cabine, passagers dessinés ET joueur (22/12/2026, banc_posture : le
+## joueur gardait la pose ordinaire sur les gouttes — pieds et skis à travers le repose-pieds) : squelette (« assis_g »
+## goutte, « assis_t » T dessiné, « assis »), échelle du corps, skis aux pieds (repère du corps).
+func pose_assise() -> String:
+	if cabine:
+		return "assis"
+	if est_goutte():
+		return "assis_g"
+	return "assis_t" if pieds_sous_t() else "assis"
+
+
+func echelle_assise() -> Vector3:
+	return Vector3(KX_GOUTTE, 1.0, 1.0) if not cabine and est_goutte() else Vector3.ONE
+
+
+## Skis aux pieds (repère du corps, après son échelle) : ceux des passagers dessinés (_creer_passagers).
+func skis_assis() -> Transform3D:
+	if pieds_sous_t():
+		return Transform3D(Basis(Vector3.RIGHT, -INCL_SKIS_T), SKIS_T)
+	if est_goutte():
+		return Transform3D(Basis(Vector3.RIGHT, -0.25), SKIS_GOUTTE)
+	# (à plat sous les semelles, comme le joueur : relevés de 6 cm et inclinés, ceux des passagers traversaient le
+	# garde-corps baissé de tous les sièges dessinés — banc_posture du 22/12/2026)
+	return Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -SkieurJoueur.RECUL_ASSIS))
+
+
+## Squelette d'une pose assise de pose_assise().
+static func squelette_assis(pose: String) -> Dictionary:
+	if pose == "assis_g":
+		return squelette_goutte()
+	if pose == "assis_t":
+		return squelette_t()
+	return SkieurMesh.squelette("assis")
+
+
 ## Repose-pieds en T dessiné (pas de garde-corps de modèle) : pose squelette_t.
 func pieds_sous_t() -> bool:
 	return not cabine and famille in ["siege_doppelmayr_e98", "siege_poma_ocr6"] and _gc_modele().is_empty() \
@@ -1512,8 +1548,6 @@ func _creer_passagers(graine: int) -> void:
 		cu[cle] = []
 		_pax_pre[cle] = [0]
 	var siege: bool = not cabine
-	var goutte: bool = siege and est_goutte()
-	var sous_t: bool = siege and pieds_sous_t()
 	for pl in places_d:
 		var t0: Transform3D = pl[0]
 		t0.origin -= pivot if _susp != null else Vector3.ZERO
@@ -1522,28 +1556,29 @@ func _creer_passagers(graine: int) -> void:
 			# (place_assise : les pieds, 0,42 m devant le bassin ; le corps recule d'autant, comme le skieur assis)
 			t0.origin += t0.basis * Vector3(0.0, 0.0, SkieurJoueur.RECUL_ASSIS)
 		var taille: float = rng.randf_range(0.94, 1.06)
+		if assis:
+			taille = 1.0 + (taille - 1.0) * 0.5       # (assis : ±3 %, pieds au plancher à ±1,4 cm)
 		# (même diversité que sur les pistes : moniteurs ESF, élèves, compétiteurs — SkieursPistes.CODE)
 		var rt: float = rng.randf()
 		var code: float = 2.0 if rt < 0.05 else (4.0 if rt < 0.15 else (3.0 if rt < 0.19 else 1.0))
 		if code == 4.0 and siege:
 			taille = 0.74
 		var base: Transform3D = t0 * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * taille), Vector3.ZERO)
-		if goutte and assis:
-			base = t0 * Transform3D(Basis.IDENTITY.scaled(Vector3(taille * KX_GOUTTE, taille, taille)), Vector3.ZERO)
+		if assis:
+			# (assis : grandi ou rapetissé autour des fesses, posées sur l'assise — autour des pieds, les grands
+			# flottaient de 2 à 3 cm et les petits s'enfonçaient, banc_posture du 22/12/2026)
+			base = t0 * Transform3D(Basis.IDENTITY, FESSES) * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * taille * echelle_assise()), -FESSES)
 		if not assis:
 			# (peu tourné : les skis tenus à la main, 0,34 m sur le côté, ne doivent pas sortir des parois)
 			base = base * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)), Vector3.ZERO)
-		var cle_p: String = "p:%s:%s" % [("assis_g" if goutte else ("assis_t" if sous_t else "assis")) if assis else "skis", ("casque" if rng.randf() < 0.72 or code > 1.5 else "bonnet") + ("_f" if rng.randf() < 0.45 else "")]
+		var cle_p: String = "p:%s:%s" % [pose_assise() if assis else "skis", ("casque" if rng.randf() < 0.72 or code > 1.5 else "bonnet") + ("_f" if rng.randf() < 0.45 else "")]
 		(xf[cle_p] as Array).append(base)
 		(cu[cle_p] as Array).append(Color(rng.randf(), rng.randf(), rng.randf(), code))
 		var g_mat: Color = Color(rng.randf(), rng.randf(), rng.randf(), 1.0)
 		if siege:
 			# skis aux pieds, sous le siège (chevilles du skieur assis : 0,11 m de haut, 0,43 m devant)
 			# (goutte : pieds en retrait, skis sous le repose-pieds baissé : SKIS_GOUTTE)
-			if sous_t:
-				(xf["g:skis_pieds"] as Array).append(base * Transform3D(Basis(Vector3.RIGHT, -INCL_SKIS_T), SKIS_T))
-			else:
-				(xf["g:skis_pieds"] as Array).append(base * Transform3D(Basis(Vector3.RIGHT, -0.25), SKIS_GOUTTE if goutte else Vector3(0.0, 0.06, -0.38)))
+			(xf["g:skis_pieds"] as Array).append(base * skis_assis())
 			(cu["g:skis_pieds"] as Array).append(g_mat)
 		elif not assis and rng.randf() < 0.75:
 			(xf["g:skis"] as Array).append(base * Transform3D(Basis.IDENTITY, SkieurMesh.ANCRE_SKIS))
@@ -1669,10 +1704,11 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 		# touchait la paroi, qui se resserre vers le toit)
 		var zs: float = BANC_Z * echelle_caisse().z + (0.0 if petite_cabine() else 0.04) - 0.42
 		if not _glb_caisse().is_empty():
-			zs = float(_cotes_glb().banc_z) + 0.04 - 0.42
-			y_banc += float(_cotes_glb().dy)
+			zs = float(_cotes_glb().banc_z) + 0.04 - 0.42 + float(_cotes_glb().get("dz_place", 0.0))
+			y_banc += float(_cotes_glb().dy) + float(_cotes_glb().get("dy_place", 0.0))
 		elif oeuf_complet():
 			y_banc += OEUF_DY_BANC
+			zs += OEUF_DZ_PLACE
 		return Vector3(xi, y_banc - 0.45, -zs if avant else zs)
 	var W: float = _largeur_siege()
 	var k: int = i if i >= 0 else maxi(0, places / 2 - 1)
@@ -1680,7 +1716,27 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 	if est_goutte():
 		cx = (k - (places - 1) * 0.5) * (PAS_GOUTTE_2 if places <= 2 else PAS_GOUTTE_3)
 	var y_assise: float = -_haut_suspente() - 0.12 - 0.98 + 0.045
-	return Vector3(cx, y_assise - 0.45, -0.42 + _dz_siege())
+	var cale: Vector2 = _cale_assise()
+	return Vector3(cx, y_assise - 0.45 + cale.x, -0.42 + _dz_siege() + cale.y)
+
+
+## Fesses du passager assis (repère de son corps : sous le bassin, au contact de l'assise).
+const FESSES: Vector3 = Vector3(0.0, 0.45, 0.03)
+## Calage des places sur les assises des modèles 3D (banc_posture du 22/12/2026 : profils mesurés sous la place 1,
+## repère du corps) : [en hauteur, vers l'arrière] (m). Goutte : assise creusée, 0,44 m au bord avant, 0,33-0,39 m au
+## bassin (plus bas, les mollets entrent dans le bord avant). Siège 4 places du modèle : assise inclinée vers l'arrière
+## (0,36 m à 0,25 m devant le bassin, 0,27 m au bassin), dossier incliné à 0,32 m derrière le bassin (0,40 m à hauteur de
+## poitrine) — le corps flottait 17 à 20 cm au-dessus, loin du dossier.
+const CALE_GOUTTE: Vector2 = Vector2(-0.04, 0.0)
+const CALE_SIEGE_4: Vector2 = Vector2(-0.10, 0.15)
+
+
+func _cale_assise() -> Vector2:
+	if est_goutte():
+		return CALE_GOUTTE
+	if (famille == "siege_leitner_4" or modele_siege == "siege_4") and Modeles3D.existe("siege_4"):
+		return CALE_SIEGE_4
+	return Vector2.ZERO
 
 
 ## Petite cabine de télécabine pulsée (caisse réduite, PLACES_PULSE places).
@@ -2773,13 +2829,18 @@ func _cotes_glb() -> Dictionary:
 		return CabineModerne.cotes(_glb_caisse())
 	match _glb_caisse():
 		"telecabine_omega5":
+			# (dz_place : dossier à 0,20-0,29 m derrière le bassin, dos à 14 cm — banc_posture du 22/12/2026)
 			return {"banc_z": 0.49, "dy": -0.03, "ech": Vector3(0.957, 1.0, 0.978), "ax": 1.20, "az": 0.856, "y_no": -0.20,
-				"y_ins": -1.98, "pas": 0.38, "x0": -0.05}
+				"y_ins": -1.98, "pas": 0.38, "x0": -0.05, "dz_place": 0.06}
 		"telecabine_8":
 			return {"banc_z": BANC_Z_GLB, "dy": DY_ASSISE_GLB, "ech": Vector3(0.97, 1.0, 1.25), "ax": 1.16, "az": 1.045,
-				"y_no": -0.04, "y_ins": Y_INSCRIPTION_GLB}
+				"y_no": -0.04, "y_ins": Y_INSCRIPTION_GLB, "dy_place": DY_PLACE_DIAMOND}
 	return {"banc_z": BANC_Z_GLB, "dy": DY_ASSISE_GLB, "ech": Vector3(1.16, 1.0, 1.25), "ax": 1.375, "az": 1.045,
-		"y_no": -0.04, "y_ins": Y_INSCRIPTION_GLB}
+		"y_no": -0.04, "y_ins": Y_INSCRIPTION_GLB, "dy_place": DY_PLACE_DIAMOND}
+
+
+## Diamond du modèle : assise à 0,43 m (0,45 dessinée), plancher 7 cm sous les pieds (banc_posture du 22/12/2026).
+const DY_PLACE_DIAMOND: float = -0.03
 
 
 ## Vantail du modèle du côté `sz` du câble (z de son milieu) : chaque vantail coulisse vers l'extérieur, sur la face
@@ -2898,6 +2959,9 @@ const OEUF_LEVIER_A: float = 0.30
 const OEUF_BIELLE_L: float = 0.315                               # trou oblong des biellettes, depuis l'axe
 const OEUF_TROU: Vector3 = Vector3(0.02, 0.035, 0.115)           # attache sur la coque arrière (z miroir à l'avant)
 const OEUF_DY_BANC: float = 0.11
+## Œuf : banquette profonde (0,40 m d'assise plate), dossier à 0,33 m derrière le bassin — le corps assis au bord, le dos
+## à 22 cm du dossier (banc_posture du 22/12/2026) : reculé de 0,18 m.
+const OEUF_DZ_PLACE: float = 0.18
 ## Numéro : [point de la coque, normale], côté quai (coque arrière) et côté charnière (coque avant), sur le bandeau
 ## peint entre les baies et la ceinture (relevé sur la surface du modèle, m39).
 const OEUF_NUMERO: Dictionary = {1.0: [Vector3(0.780, -1.143, 0.315), Vector3(0.969, -0.049, 0.241)],

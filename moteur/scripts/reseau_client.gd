@@ -1357,6 +1357,10 @@ func etat_pair(id: int, t: float) -> Dictionary:
 		if pv != Vector3.INF:
 			out["p"] = pv
 			out["bord"] = true
+		# assis : sa position est celle de ses pieds, devant l'assise ; le corps assis (SkieursDistants, origine sous le
+		# bassin) recule d'autant, comme chez lui (SkieurJoueur.asseoir) — il flottait 0,42 m devant le siège
+		if int(out["po"]) == 2:
+			out["p"] = (out["p"] as Vector3) + Basis(Vector3.UP, float(out["cap"])) * Vector3(0.0, 0.0, SkieurJoueur.RECUL_ASSIS)
 	return out
 
 

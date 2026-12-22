@@ -1780,6 +1780,9 @@ func agir() -> void:
 	if remontees != null and remontees.sur_perche():
 		basculer_ski()
 		return
+	# assis dans une cabine à quai, portes pas encore en fermeture : on en ressort (refus poli sinon)
+	if remontees != null and remontees.ressortir_cabine() != "":
+		return
 	if arret_usager():
 		return
 	var cs: CommandesSkieur = commandes_skieur

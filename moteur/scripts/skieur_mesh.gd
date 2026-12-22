@@ -265,10 +265,12 @@ static func _squelette(pose: String) -> Dictionary:
 			s["hanche_" + c] = Vector3(sx * 0.095, 0.55, 0.02)
 			s["genou_" + c] = Vector3(sx * 0.105, 0.54, -0.40)
 			s["cheville_" + c] = Vector3(sx * 0.11, 0.11, -0.43)
-			s["epaule_" + c] = Vector3(sx * 0.190, 1.035, 0.03)
-			s["coude_" + c] = Vector3(sx * 0.245, 0.80, -0.05)
-			s["poignet_" + c] = Vector3(sx * 0.20, 0.63, -0.27)
-			s["main_" + c] = Vector3(sx * 0.17, 0.61, -0.36)
+			# bras serrés, mains sur les cuisses (comme sur la goutte) : coudes écartés, les voisins se traversaient
+			# (places de 0,46 m en cabine, 0,50 m au télésiège — banc_posture du 22/12/2026)
+			s["epaule_" + c] = Vector3(sx * 0.17, 1.035, 0.03)
+			s["coude_" + c] = Vector3(sx * 0.17, 0.80, -0.04)
+			s["poignet_" + c] = Vector3(sx * 0.15, 0.63, -0.26)
+			s["main_" + c] = Vector3(sx * 0.12, 0.61, -0.35)
 		s.bassin = Vector3(0.0, 0.56, 0.03)
 		s.ourlet = 0.52
 		s.haut_torse = 1.11
