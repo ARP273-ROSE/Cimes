@@ -2302,7 +2302,7 @@ func _siege_bmf() -> void:
 ## 1,1 sur les photos : raccourcie à 2,40 m le 22/12/2026, le câble abaissé en gare dégradait le profil des lignes —
 ## banc_audit_pylones, garde de 2,7 à 1,8 m après le 2e pylône de Chéry Nord), presque droite,
 ## écartée de 0,20, crochet serré (rayon 0,05) dans le bloc noir boulonné au milieu du haut de l'arceau (plaque blanche
-## du numéro). Dossier ajouré (3 lisses sur 5 montants) tenu par deux montants arrière qui portent l'axe du
+## du numéro). Dossier ajouré (3 lisses sur 5 montants) ; deux montants arrière portent l'axe bas du
 ## garde-corps ; assise en tôle à boudin avant ; accoudoirs en boucle sur l'arceau. Mêmes cotes d'assise et de dossier
 ## que le siège dessiné (_siege_bmf) : postures, places et skis inchangés.
 const Z_ARCEAU_4B: float = -0.08         # plan de l'arceau : milieu de la profondeur de l'assise
@@ -2364,17 +2364,17 @@ func _siege_fixe_4b() -> void:
 		RemonteeKit.barre(siege, Vector3(-xb + 0.02, -1.0, z), Vector3(xb - 0.02, -1.0, z), 0.018, m, 8)
 	for sx in [-1.0, 1.0]:
 		RemonteeKit.barre(siege, Vector3(sx * (xb - 0.02), -1.0, -0.24), Vector3(sx * (xb - 0.02), -1.0, 0.10), 0.018, m, 8)
-	# montants arrière du dossier : de l'axe du garde-corps (haut du dossier) au longeron arrière, puis vers l'arceau
+	# montants arrière : du haut du dossier à l'axe du garde-corps (arrière de l'assise), puis au longeron arrière
 	var zm: float = Z_MONTANTS_4B
 	for sx in [-1.0, 1.0]:
-		RemonteeKit.tube(siege, PackedVector3Array([Vector3(sx * xb, GC_AXE_4B.y + 0.05, zm), Vector3(sx * xb, -0.97, zm - 0.04),
-			Vector3(sx * xb, -1.0, 0.10)]), 0.02, m, 8)
+		RemonteeKit.tube(siege, PackedVector3Array([Vector3(sx * xb, -0.45, zm), Vector3(sx * xb, GC_AXE_4B.y, GC_AXE_4B.z),
+			Vector3(sx * xb, -1.0, GC_AXE_4B.z)]), 0.02, m, 8)
 	# dossier ajouré : 3 lisses fines devant 5 montants, dans le plan du dossier dessiné (face avant z 0,16 au milieu,
-	# incliné de −0,10 rad) ; les lisses rejoignent les montants arrière
+	# incliné de −0,10 rad) ; lisses arrêtées aux montants du bout (le bras du garde-corps passe derrière en se relevant)
 	var y_dos: float = -0.67
 	for y in [-0.76, -0.645, -0.53]:
 		var zl: float = 0.16 - 0.0998 * (y - y_dos) + 0.016
-		RemonteeKit.tube(siege, PackedVector3Array([Vector3(-xb, y, zm), Vector3(-xb + 0.10, y, zl), Vector3(xb - 0.10, y, zl), Vector3(xb, y, zm)]), 0.016, m, 8)
+		RemonteeKit.barre(siege, Vector3(-0.99, y, zl), Vector3(0.99, y, zl), 0.016, m, 8)
 	for x in [-0.95, -0.475, 0.0, 0.475, 0.95]:
 		var z1: float = 0.16 - 0.0998 * (-0.45 - y_dos) + 0.048
 		var z2: float = 0.16 - 0.0998 * (-0.95 - y_dos) + 0.048
@@ -2389,14 +2389,18 @@ func _siege_fixe_4b() -> void:
 
 
 ## Garde-corps du siège « 4b » (précisions de l'utilisateur du 22/12/2026 : accroché à l'arrière du siège et articulé
-## là ; ouvert, les repose-skis touchent le haut du cadre) : cadre en U en tube coudé, articulé de chaque côté au haut
-## des montants arrière du dossier ; barre ventrale 0,30 au-dessus de l'assise ; deux tiges (à ± 0,25 de la largeur de
-## l'assise) portent chacune un REPOSE-SKIS en T (traverse 0,50 m, semelle caoutchouc, butées aux bouts) sous l'avant
-## des chaussures (cotes du garde-corps dessiné, _garde_corps_bmf). Ouvert à GC_RELEVE_4B : les tiges viennent en appui
-## sur la barre haute de l'arceau (5 mm d'écart, calculé : tiges Ø 36 mm, arceau Ø 60 mm), les T juste au-delà ; la
-## barre ventrale passe au-dessus des têtes (rayon 0,66 m autour de l'axe).
-const GC_AXE_4B: Vector3 = Vector3(0.0, -0.46, 0.25)
-const GC_RELEVE_4B: float = 1.518        # 87° (tiges à 1,4 cm de la barre haute)
+## là ; ouvert, les repose-skis touchent le haut du cadre) : UN corps rigide, cadre en U (barre et deux bras) et deux
+## tiges coudées portant les repose-skis en T, qui tourne autour d'un axe bas à l'arrière de l'assise. Géométrie résolue
+## dans le plan du profil (repère Siege, y, z ; corps des passagers : tête, épaules, mains, buste, genoux) pour deux
+## conditions : baissé, barre 0,23 au-dessus de l'assise devant les genoux et T sous l'avant des chaussures ; relevé
+## (rotation GC_RELEVE_4B), T posés sur la barre haute de l'arceau (1,3 cm), barre derrière le haut du dossier. Le
+## cadre ne peut pas être « debout dans l'arceau » une fois relevé : avec un axe bas, sa barre passerait dans les têtes
+## (rayon 0,75 m autour de l'axe ; tête à 0,72 m). Bras en dedans de l'arceau et des montants arrière.
+const GC_AXE_4B: Vector3 = Vector3(0.0, -0.70, 0.10)
+const GC_RELEVE_4B: float = 2.164        # 124°
+const GC_BARRE_4B: Vector3 = Vector3(0.0, 0.0, -0.75)       # barre ventrale, baissée (repère de l'axe)
+const GC_COUDE_4B: Vector3 = Vector3(0.0, -0.50, -1.10)     # coude des tiges
+const GC_T_4B: Vector3 = Vector3(0.0, -0.76, -0.71)         # repose-skis en T (sous les skis, comme _garde_corps_bmf)
 
 
 func _garde_corps_4b(siege: Node3D, W: float, m: String) -> void:
@@ -2404,25 +2408,27 @@ func _garde_corps_4b(siege: Node3D, W: float, m: String) -> void:
 	_gc.position = axe
 	_gc_releve = GC_RELEVE_4B
 	var xb: float = W * 0.5 + 0.03
-	var xe: float = xb - 0.06               # (bras en dedans des montants arrière et de l'arceau)
+	var xe: float = xb - 0.06
+	var xi: float = xe - 0.25
 	for sx in [-1.0, 1.0]:
 		RemonteeKit.cylindre(siege, 0.028, 0.028, xb - xe + 0.06, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), axe + Vector3(sx * (xe + xb) * 0.5, 0, 0)), "acier_noir", 10)
-	# repère de l'axe, baissé : barre devant le ventre, repose-skis sous l'avant des chaussures
-	var b: Vector3 = Vector3(0, -0.62, -0.39) - axe
-	var pied: Vector3 = Vector3(0, -1.46, -0.71) - axe
-	var xi: float = xe - 0.30
+	var b: Vector3 = GC_BARRE_4B
 	for sx in [-1.0, 1.0]:
 		# bras : de l'axe vers l'avant, angle arrondi vers la barre (U renversé)
-		RemonteeKit.tube(_gc, PackedVector3Array([Vector3(sx * xe, 0, 0), Vector3(sx * xe, -0.05, -0.30), Vector3(sx * (xe - 0.03), b.y + 0.05, b.z + 0.12),
-			Vector3(sx * (xe - 0.12), b.y + 0.01, b.z + 0.02), Vector3(sx * xi, b.y, b.z)]), 0.022, m, 8)
+		RemonteeKit.tube(_gc, PackedVector3Array([Vector3(sx * xe, 0, 0), Vector3(sx * xe, -0.01, -0.40), Vector3(sx * xe, -0.01, b.z + 0.20),
+			Vector3(sx * (xe - 0.06), 0.0, b.z + 0.06), Vector3(sx * (xe - 0.16), 0.0, b.z + 0.005), Vector3(sx * xi, 0.0, b.z)]), 0.022, m, 8)
 	RemonteeKit.barre(_gc, Vector3(-xi, b.y, b.z), Vector3(xi, b.y, b.z), 0.024, m, 10)
+	var t: Vector3 = GC_T_4B
+	var c: Vector3 = GC_COUDE_4B
 	var demi_t: float = 0.25
 	for cx in [-0.50, 0.50]:
-		RemonteeKit.barre(_gc, Vector3(cx, b.y, b.z), Vector3(cx, pied.y, pied.z), 0.018, m, 6)
-		RemonteeKit.barre(_gc, Vector3(cx - demi_t, pied.y, pied.z), Vector3(cx + demi_t, pied.y, pied.z), 0.02, "noir_mat", 8)
-		RemonteeKit.boite_en(_gc, Vector3(demi_t * 2.0 - 0.04, 0.02, 0.12), Vector3(cx, pied.y + 0.02, pied.z + 0.01), "caoutchouc")
+		# tige coudée entre les skis de deux places voisines : de la barre vers l'avant et le bas, puis vers le T
+		RemonteeKit.tube(_gc, PackedVector3Array([Vector3(cx, b.y, b.z), Vector3(cx, c.y + 0.10, c.z + 0.06), Vector3(cx, c.y, c.z),
+			Vector3(cx, c.y - 0.08, c.z + 0.08), Vector3(cx, t.y, t.z)]), 0.018, m, 6)
+		RemonteeKit.barre(_gc, Vector3(cx - demi_t, t.y, t.z), Vector3(cx + demi_t, t.y, t.z), 0.02, "noir_mat", 8)
+		RemonteeKit.boite_en(_gc, Vector3(demi_t * 2.0 - 0.04, 0.02, 0.12), Vector3(cx, t.y + 0.02, t.z + 0.01), "caoutchouc")
 		for sx in [-1.0, 1.0]:
-			RemonteeKit.barre(_gc, Vector3(cx + sx * demi_t, pied.y, pied.z), Vector3(cx + sx * demi_t, pied.y + 0.07, pied.z - 0.02), 0.014, "noir_mat", 6)
+			RemonteeKit.barre(_gc, Vector3(cx + sx * demi_t, t.y, t.z), Vector3(cx + sx * demi_t, t.y + 0.07, t.z - 0.02), 0.014, "noir_mat", 6)
 
 
 ## Fronton du 8 places : tôle en triangle au-dessus de la poutre, deux grandes
