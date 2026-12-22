@@ -421,6 +421,8 @@ func _reglages_trace() -> void:
 	H_CABLE_GARE = VehiculeRemontee.hauteur_cable_gare(famille)
 	if _modele_siege().begins_with("siege_goutte") and Modeles3D.existe(_modele_siege()):
 		H_CABLE_GARE += VehiculeRemontee.HS_GOUTTE - 2.05      # (siège goutte : suspente du modèle, plus courte)
+	elif _modele_siege() == "siege_fixe_4b":
+		H_CABLE_GARE += VehiculeRemontee.HS_4B - 2.05          # (siège 4b : suspente plus courte)
 	if famille.begins_with("cabine") and famille not in ["cabine_3s", "cabine_tph", "cabine_funitel"]:
 		# (suspente plus longue sur cette ligne : câble en gare relevé d'autant, plancher au niveau du quai)
 		H_CABLE_GARE += VehiculeRemontee.h_susp_cabine_ligne(String(name), famille, places_tc()) - VehiculeRemontee.H_SUSP_CABINE
