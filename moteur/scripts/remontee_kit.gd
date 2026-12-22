@@ -389,8 +389,8 @@ static func cylindre(parent: Node3D, r_bas: float, r_haut: float, h: float, xf: 
 
 
 ## Roue de demi-tour ajourée (photos d'une poulie de retour de télésiège, 22/12/2026) : disque épais de rayon r_ext
-## et de hauteur h, axe Y, percé de douze fenêtres en trapèze aux angles arrondis entre six rayons larges et six
-## nervures étroites à bords parallèles. Les parois des fenêtres et le chant font partie de la pièce.
+## et de hauteur h, axe Y, percé de douze fenêtres identiques en trapèze aux angles arrondis, entre douze rayons
+## égaux à bords parallèles. Les parois des fenêtres et le chant font partie de la pièce.
 static func roue_ajouree(parent: Node3D, r_ext: float, h: float, xf: Transform3D, m: String) -> MeshInstance3D:
 	r_ext = snappedf(r_ext, 0.001)
 	h = snappedf(h, 0.001)
@@ -406,16 +406,16 @@ static func roue_ajouree(parent: Node3D, r_ext: float, h: float, xf: Transform3D
 	return _mi(parent, c, xf, m)
 
 
-## Fenêtres de la roue ajourée (plan de la roue, centre à l'origine) : entre le rayon k et le suivant, à 30° ; les
-## rayons pairs sont larges, les impairs étroits (ESTIMÉ sur photo : proportions rapportées au rayon de la roue).
+## Fenêtres de la roue ajourée (plan de la roue, centre à l'origine) : douze fenêtres identiques, une tous les 30°,
+## entre douze rayons de même largeur à bords parallèles (ESTIMÉ sur photo : proportions rapportées au rayon).
 static func fenetres_roue_ajouree(r_ext: float) -> Array:
 	var out: Array = []
-	var r_in: float = r_ext * 0.36
-	var r_out: float = r_ext * 0.81
+	var r_in: float = r_ext * 0.33
+	var r_out: float = r_ext * 0.80
 	var conge: float = r_ext * 0.022
 	for k in range(12):
-		var w0: float = r_ext * (0.100 if k % 2 == 0 else 0.032)
-		var w1: float = r_ext * (0.032 if k % 2 == 0 else 0.100)
+		var w0: float = r_ext * 0.062
+		var w1: float = w0
 		var t0: float = TAU * k / 12.0
 		var t1: float = TAU * (k + 1) / 12.0
 		var pts: PackedVector2Array = PackedVector2Array()

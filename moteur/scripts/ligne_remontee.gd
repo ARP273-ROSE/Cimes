@@ -4630,8 +4630,8 @@ func _bati_fixe(g: Node3D, c: Vector3, aval: bool, rayons_tkd: bool, potence: bo
 
 
 ## Roue ajourée des télésièges et télécabines (photos d'une poulie de retour, 22/12/2026 : « tes poulies de demi-tour
-## de TSF, TSD, TCD, tu les fais sur ce design-là ») : disque rouge épais à douze fenêtres, six rayons larges à deux
-## files de boulons, six nervures, couronne boulonnée, gros palier sombre sous le moyeu ; la gorge garnie porte le
+## de TSF, TSD, TCD, tu les fais sur ce design-là ») : disque rouge épais à douze fenêtres identiques, douze rayons
+## égaux bordés de deux files de boulons, gros palier sombre sous le moyeu ; la gorge garnie porte le
 ## câble au rayon R. (ESTIMÉ : cotes, rapportées au rayon.)
 func _roue_ajouree(g: Node3D, c: Vector3, R: float) -> void:
 	var m: String = "rouge_poulie"
@@ -4646,21 +4646,16 @@ func _roue_ajouree(g: Node3D, c: Vector3, R: float) -> void:
 	RemonteeKit.roue_ajouree(g, re, 0.16, Transform3D(Basis.IDENTITY, c), m)
 	# filet de la couronne, dessous
 	RemonteeKit.tube(g, RemonteeKit.arc(c + Vector3(0, -0.08, 0), Vector3.RIGHT, Vector3.BACK, re * 0.93, 0.0, TAU, n), 0.012, m, 5)
-	# boulons : deux files le long de chaque rayon large, une couronne entre les fenêtres et la jante (dessous seulement,
-	# le dessus est sous le bâti)
+	# boulons : une file le long de chaque bord des douze rayons (dessous seulement, le dessus est sous le bâti)
 	var tb: Vector3 = Vector3(0.045, 0.02, 0.045)
-	for k in range(6):
-		var a: float = TAU * k / 6.0
+	for k in range(12):
+		var a: float = TAU * k / 12.0
 		var d3: Vector3 = Vector3(cos(a), 0, sin(a))
 		var t3: Vector3 = Vector3(-sin(a), 0, cos(a))
 		for sx in [-1.0, 1.0]:
-			for i in range(5):
+			for i in range(6):
 				RemonteeKit.boite(g, tb, Transform3D(Basis(Vector3.UP, -a),
-					c + d3 * re * (0.40 + 0.09 * i) + t3 * sx * re * 0.066 + Vector3(0, -0.088, 0)), m)
-	for k in range(24):
-		var a2: float = TAU * (k + 0.5) / 24.0
-		RemonteeKit.boite(g, tb, Transform3D(Basis(Vector3.UP, -a2),
-			c + Vector3(cos(a2), 0, sin(a2)) * re * 0.865 + Vector3(0, -0.086, 0)), m)
+					c + d3 * re * (0.36 + 0.085 * i) + t3 * sx * re * 0.040 + Vector3(0, -0.088, 0)), m)
 	# moyeu : bossage rouge, palier sombre et son chapeau en dessous
 	RemonteeKit.cylindre(g, re * 0.20, re * 0.20, 0.24, Transform3D(Basis.IDENTITY, c), m, 24)
 	RemonteeKit.cylindre(g, re * 0.115, re * 0.125, 0.20, Transform3D(Basis.IDENTITY, c + Vector3(0, -0.20, 0)), "peinture_anthracite", 24)
