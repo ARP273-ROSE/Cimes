@@ -28,6 +28,10 @@ func _initialize() -> void:
 		"cabine_ancienne", "siege_fixe_4", "siege_fixe_2"]
 	if Modeles3D.existe("telecabine_oeuf"):
 		fams.append("cabine_ancienne:telecabine_oeuf")       # (pince de son kit, pince_d)
+	# accroche du bras à la pince (BRAS) : chaque modèle de caisse et de suspente — famille:modèle:places
+	fams.append_array(["cabine_diamond:cabine_moderne_10:10", "cabine_sigma_diamond:cabine_moderne_8:8",
+		"cabine_diamond::10", "cabine_sigma_diamond::8", "cabine_omega4:telecabine_omega5:10", "siege_poma_ocr6",
+		"siege_doppelmayr_e98_4", "siege_fixe_3"])
 	var x: float = 0.0
 	for f_m in fams:
 		var fam: String = String(f_m).get_slice(":", 0)
@@ -35,7 +39,7 @@ func _initialize() -> void:
 		v.famille = fam
 		if ":" in String(f_m):
 			v.modele_cabine = String(f_m).get_slice(":", 1)
-			v.places_cabine = 4
+			v.places_cabine = 4 if String(f_m).get_slice_count(":") < 3 else int(String(f_m).get_slice(":", 2))
 		v.cabine = fam.begins_with("cabine")
 		v.position = Vector3(x, 0, 0)
 		x += 6.0
@@ -203,6 +207,83 @@ func _vehicules() -> void:
 		# (génératrice basse d'un câble de 47 mm, 1,5 mm de tolérance : mors des modèles faits pour 42 à 50 mm, allégés)
 		if err_g > 0.001 or err_r > 0.001 or bas < -0.025 or bouge:
 			_echec("%s : pose de la pince" % vh.famille)
+		_bras(vh)
+
+
+## Accroche du bras de suspente à la pince (retour d'utilisateur du 22/12/2026, Lognan : « le trou du haut du bras est
+## sous la pièce horizontale de la pince, il doit être dedans »). Repère du véhicule : logement = traversée de la pince
+## (triangles) par la verticale de l'axe du bras (pivot) ; haut du bras = plus haut sommet des pièces suspendues à moins
+## de 6 cm de cette verticale. Échec si l'axe est à plus de 5 mm du milieu du logement ou si le haut du bras n'atteint
+## pas ce milieu.
+func _bras(vh: VehiculeRemontee) -> void:
+	var p: Node3D = vh._pince
+	var piv: Vector3 = vh.pivot
+	# haut du bras : plus haut sommet des pièces suspendues près de l'axe (en x à 12 cm, en z à 25 cm : le bras du siège
+	# 4 places du modèle monte derrière le câble), sous l'axe + 0,3 m
+	var haut: Vector3 = Vector3(0, -INF, 0)
+	for mi in vh.find_children("*", "MeshInstance3D", true, false):
+		if p.is_ancestor_of(mi):
+			continue
+		var m: Mesh = (mi as MeshInstance3D).mesh
+		if m == null:
+			continue
+		var xf: Transform3D = LigneRemontee._relatif(vh, mi)
+		for k in range(m.get_surface_count()):
+			for v in (m.surface_get_arrays(k)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				var w: Vector3 = xf * v
+				if absf(w.x - piv.x) < 0.12 and absf(w.z - piv.z) < 0.25 and w.y < piv.y + 0.3 and w.y > piv.y - 0.4 and w.y > haut.y:
+					haut = w
+	# colonne du logement : l'axe, ou le haut du bras s'il n'est pas à sa verticale (à plus de 6 cm)
+	var col: Vector3 = piv
+	if is_finite(haut.y) and Vector2(haut.x - piv.x, haut.z - piv.z).length() > 0.06:
+		col = Vector3(haut.x, piv.y, haut.z)
+	var ys: Array = []
+	for mi in p.find_children("*", "MeshInstance3D", true, false):
+		var m: Mesh = (mi as MeshInstance3D).mesh
+		if m == null or String(mi.name).contains("loin"):
+			continue
+		var xf: Transform3D = LigneRemontee._relatif(vh, mi)
+		for k in range(m.get_surface_count()):
+			var ar: Array = m.surface_get_arrays(k)
+			var V: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+			var I: PackedInt32Array = ar[Mesh.ARRAY_INDEX] if ar[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(V.size()))
+			for t in range(0, I.size() - 2, 3):
+				var y: float = _verticale(xf * V[I[t]], xf * V[I[t + 1]], xf * V[I[t + 2]], col.x, col.z)
+				if not is_nan(y):
+					ys.append(y)
+	ys.sort()
+	var lo: float = NAN
+	var hi: float = NAN
+	var meilleur: float = INF
+	for i in range(ys.size() - 1):
+		var d: float = 0.0 if col.y >= ys[i] and col.y <= ys[i + 1] else minf(absf(col.y - ys[i]), absf(col.y - ys[i + 1]))
+		if ys[i + 1] - ys[i] > 0.004 and d < meilleur and d < 0.15:
+			meilleur = d
+			lo = ys[i]
+			hi = ys[i + 1]
+	var nom: String = vh.famille + (":" + vh.modele_cabine if not vh.modele_cabine.is_empty() else "") + (":%d" % vh.places_cabine if vh.cabine else "")
+	var ou: String = "" if col == piv else " (haut du bras en x %.3f z %.3f, colonne du logement)" % [col.x, col.z]
+	if is_nan(lo):
+		print("BRAS %-40s pince %-10s axe (%.3f ; %.3f)%s, aucun logement de pince à sa verticale, haut du bras %.3f" % [nom, vh.cle_pince(), piv.x, piv.y, ou, haut.y])
+		return
+	var cm: float = (lo + hi) * 0.5
+	print("BRAS %-40s pince %-10s axe (%.3f ; %.3f)%s, logement %.3f à %.3f (milieu %.3f) : axe − milieu %+.0f mm ; haut du bras %+.0f mm au-dessus du bas du logement" % [
+		nom, vh.cle_pince(), piv.x, piv.y, ou, lo, hi, cm, (piv.y - cm) * 1000.0, (haut.y - lo) * 1000.0])
+	if absf(piv.y - cm) > 0.005 or haut.y < cm:
+		_echec("%s : bras hors du logement de la pince" % nom)
+
+
+## y du point de la verticale (x, z) dans le triangle abc, NAN hors du triangle.
+static func _verticale(a: Vector3, b: Vector3, c: Vector3, x: float, z: float) -> float:
+	var d1: float = (b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x)
+	var d2: float = (c.x - b.x) * (z - b.z) - (c.z - b.z) * (x - b.x)
+	var d3: float = (a.x - c.x) * (z - c.z) - (a.z - c.z) * (x - c.x)
+	if not ((d1 >= 0.0 and d2 >= 0.0 and d3 >= 0.0) or (d1 <= 0.0 and d2 <= 0.0 and d3 <= 0.0)):
+		return NAN
+	var s: float = d1 + d2 + d3
+	if absf(s) < 1e-12:
+		return NAN
+	return (d2 * a.y + d3 * b.y + d1 * c.y) / s
 
 
 func _mesurer() -> void:

@@ -780,6 +780,21 @@ func _attache_debrayable() -> Vector3:
 	return t if t.is_finite() else A108_PIVOT
 
 
+## Haut du bras dans la pince du modèle (PinceCable.attache_suspente : axe au milieu de la pièce qui le reçoit) : œil du
+## bras de part et d'autre de cette pièce, autour de l'axe du balancement (le long du câble), et l'axe qui le traverse ;
+## pièces de la partie suspendue (elles balancent avec le bras). Œil Ø 90 mm, axe Ø 36 mm : ESTIMÉS (photos de
+## pinces de télécabine, bras serré dans la pince par un axe traversant). Rien sans le modèle (dessin du moteur : chape
+## et axe A108_PIVOT) ni pour l'œuf (douille du bras dans le prolongement de la poutre de pince_d).
+func _oeil_bras() -> void:
+	var g: Dictionary = PinceCable.geo(cle_pince())
+	if not g.has("suspente") or cle_pince() == "oeuf" or constructeur() == "fixe":
+		return
+	var leger: bool = OS.has_feature("web") or PerfManager.allege
+	var le_long: Basis = Basis(Vector3.RIGHT, PI * 0.5)
+	RemonteeKit.cylindre(self, 0.045, 0.045, 0.12, Transform3D(le_long, pivot), "acier_noir", 8 if leger else 14)
+	RemonteeKit.cylindre(self, 0.018, 0.018, 0.17, Transform3D(le_long, pivot), "acier", 6 if leger else 10)
+
+
 ## Sur la partie suspendue : épaule du bras, tige galvanisée vers l'extérieur, peigne noir et roulement.
 ## Fusionnée avec le reste du véhicule : aucun objet à dessiner de plus.
 func _tige_guidage() -> void:
@@ -1961,6 +1976,7 @@ func _siege_bmf() -> void:
 	if not fixe:
 		_tige_guidage()
 	pivot = Vector3(x_att, y_att, 0)
+	_oeil_bras()
 	# siège à bulle (Lanches) : arceau à ~1,55 m au-dessus de l'assise (vidéos
 	# de la ligne), la bulle ouverte se loge dessous → poutre remontée
 	var dp: float = 0.55 if famille.ends_with("_bulle") else 0.0
@@ -2560,6 +2576,7 @@ func _cabine() -> void:
 	pivot = _attache_debrayable() if not sans_tige else A108_PIVOT
 	if not sans_tige:
 		_tige_guidage()
+		_oeil_bras()
 	var sus_m: String = "acier_noir" if famille != "cabine_omega4" else "galva"
 	var hs: float = h_susp_cabine
 	# suspente (plans CWA de l'Omega V, Wikimedia Commons) : de la pince elle
@@ -2813,16 +2830,21 @@ func _caisse_glb(nom: String, hs: float) -> void:
 		var mp: MeshInstance3D = MeshInstance3D.new()
 		mp.mesh = _vantail_glb(mm, sz)
 		v.add_child(mp)
-		var sk: Node3D = Node3D.new()
-		sk.name = "SkisRanges"
-		sk.visible = false
-		v.add_child(sk)
-		for dz2 in [-0.04, 0.04]:
-			RemonteeKit.boite_en(sk, Vector3(0.03, 1.55, 0.075), Vector3(1.24, -1.10, sz * 0.25 + dz2), "assise_bleue")
-		_skis_ranges.append(sk)
 		var omega: bool = nom.begins_with("telecabine_omega")
+		if not mm.has("skis"):
+			var sk: Node3D = Node3D.new()
+			sk.name = "SkisRanges"
+			sk.visible = false
+			v.add_child(sk)
+			for dz2 in [-0.04, 0.04]:
+				RemonteeKit.boite_en(sk, Vector3(0.03, 1.55, 0.075), Vector3(1.24, -1.10, sz * 0.25 + dz2), "assise_bleue")
+			_skis_ranges.append(sk)
 		_portes.append([v, Vector3.ZERO, Vector3(PORTE_OMEGA_DEBOITE if omega else 0.06, 0,
 			sz * (PORTE_OMEGA_COURSE if omega else PORTE_DEMI))])
+	if mm.has("skis"):
+		# (Omega V : fentes au milieu du plancher, talons dans le bas de caisse, 10 cm sous le plancher ; ESTIMÉ)
+		_piece_mi(cab, "Fentes", mm["fentes"])
+		CabineModerne.poser_skis(self, cab, 1.0, CabineModerne.Y_PL - 0.10, mm["skis"])
 	# numéro sur le bandeau du haut, aux quatre faces
 	var no: String = "%02d" % numero
 	var cg: Dictionary = _cotes_glb()
@@ -3082,12 +3104,94 @@ static func _maillages_glb(nom: String, fam: String, teinte_: String) -> Diction
 		return m
 	for k in src:
 		res[k] = Modeles3D.habiller(src[k], habit)
+	if nom == "telecabine_omega5" and res.has("caisse"):
+		_omega5_sans_porte_skis(res, src)
 	_caches_verrou.lock()
 	if not _cache_cabines.has(cle):
 		_cache_cabines[cle] = res
 	res = _cache_cabines[cle]
 	_caches_verrou.unlock()
 	return res
+
+
+## Omega V du modèle acheté : sans porte-skis extérieurs, skis dans des fentes du plancher (retour d'utilisateur du
+## 22/12/2026, Lognan, portes ouvertes en gare : « deux pièces en lévitation en haut devant l'ouverture, les porte-skis
+## dans le passage » ; ses photos du jour d'une télécabine de 10 places de cette génération : aucun porte-skis dehors,
+## skis debout dans une rangée de fentes au milieu du plancher). Retirés de la caisse : la surface « acier » (paniers du
+## bas des vantaux, Ski_rack du modèle) et les deux crochets hauts des porte-skis (pièces de 50 triangles devant les
+## vantaux, x 1,00 à 1,18, y −0,90 à −0,28) ; les deux barres du haut des vantaux (x 0,97 à 1,01, y ≈ −0,28), restées
+## dans la caisse, passent sur leur vantail. Fentes et paires de skis : celles de CabineModerne.
+static func _omega5_sans_porte_skis(res: Dictionary, src: Dictionary) -> void:
+	var ca: ArrayMesh = res["caisse"]
+	var sc: Mesh = src["caisse"]
+	var neuve: ArrayMesh = ArrayMesh.new()
+	var vers_porte: Dictionary = {}          # signe de z → [arrays, matière]
+	for si in range(ca.get_surface_count()):
+		var m0: Material = sc.surface_get_material(si)
+		var nom_m: String = m0.resource_name if m0 != null else ""
+		if nom_m == "acier":
+			continue
+		var a: Array = ca.surface_get_arrays(si)
+		if nom_m == "caisse":
+			var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var I: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(V.size()))
+			var J: PackedInt32Array = PackedInt32Array()
+			var j_m: PackedInt32Array = PackedInt32Array()
+			var j_p: PackedInt32Array = PackedInt32Array()
+			# (par pièce entière : boîte de chaque pièce connexe dans la boîte des crochets ou des barres)
+			var comp: PackedInt32Array = PyloneRemontee.composantes(V, I)
+			var boites: Dictionary = {}
+			for t in range(0, I.size() - 2, 3):
+				for j in range(3):
+					var q: Vector3 = V[I[t + j]]
+					var bx: AABB = boites.get(comp[t / 3], AABB(q, Vector3.ZERO))
+					boites[comp[t / 3]] = bx.expand(q)
+			var sorte: Dictionary = {}          # pièce → 1 crochet, 2 barre
+			for g in boites:
+				var bx: AABB = boites[g]
+				var z0: float = minf(absf(bx.position.z), absf(bx.end.z))
+				var z1: float = maxf(absf(bx.position.z), absf(bx.end.z))
+				if signf(bx.position.z) != signf(bx.end.z):
+					continue
+				if bx.position.x > 0.995 and bx.end.x < 1.19 and bx.position.y > -0.905 and bx.end.y < -0.27 and z0 > 0.04 and z1 < 0.425:
+					sorte[g] = 1
+				elif bx.position.x > 0.955 and bx.end.x < 1.015 and bx.position.y > -0.30 and bx.end.y < -0.25 and z0 > 0.075 and z1 < 0.39:
+					sorte[g] = 2
+			for t in range(0, I.size() - 2, 3):
+				var so: int = sorte.get(comp[t / 3], 0)
+				var tri: PackedInt32Array = PackedInt32Array([I[t], I[t + 1], I[t + 2]])
+				if so == 1:
+					continue
+				elif so == 2:
+					if V[I[t]].z < 0.0:
+						j_m.append_array(tri)
+					else:
+						j_p.append_array(tri)
+				else:
+					J.append_array(tri)
+			for e2 in [[-1.0, j_m], [1.0, j_p]]:
+				if not (e2[1] as PackedInt32Array).is_empty():
+					var b: Array = a.duplicate()
+					b[Mesh.ARRAY_INDEX] = e2[1]
+					vers_porte[e2[0]] = [b, ca.surface_get_material(si)]
+			a[Mesh.ARRAY_INDEX] = J
+		neuve.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		neuve.surface_set_material(neuve.get_surface_count() - 1, ca.surface_get_material(si))
+	res["caisse"] = neuve
+	for k in ["porte_m", "porte_p"]:
+		var pm: ArrayMesh = res.get(k)
+		if pm == null:
+			continue
+		var e: Array = vers_porte.get(signf(pm.get_aabb().get_center().z), [])
+		if e.is_empty():
+			continue
+		var p2: ArrayMesh = pm.duplicate() as ArrayMesh
+		p2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, e[0])
+		p2.surface_set_material(p2.get_surface_count() - 1, e[1])
+		res[k] = p2
+	var leger: bool = OS.has_feature("web") or PerfManager.allege
+	res["skis"] = CabineModerne._paire(leger)
+	res["fentes"] = CabineModerne.fentes_seules(1.0)
 
 
 ## Écart des deux câbles porteurs d'une voie du 3S (axe à axe) et hauteur

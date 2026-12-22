@@ -634,9 +634,9 @@ static func _mat_skis() -> StandardMaterial3D:
 # --- véhicule -----------------------------------------------------------------------------------------------------
 
 ## Pose de la paire de skis de la fente i (repère de la caisse) : debout dans la fente, talon au fond du caisson.
-static func pose_skis(i: int, k: float) -> Transform3D:
+static func pose_skis(i: int, k: float, y_talon: float = Y_TALON) -> Transform3D:
 	var f: Vector3 = fente(i, k)
-	return Transform3D(Basis(Vector3.UP, -A_FENTE), Vector3(f.x, Y_TALON, f.z))
+	return Transform3D(Basis(Vector3.UP, -A_FENTE), Vector3(f.x, y_talon, f.z))
 
 
 const COULEURS_SKIS: Array = [Color(0.12, 0.55, 0.15), Color(0.70, 0.10, 0.10), Color(0.12, 0.25, 0.62), Color(0.82, 0.82, 0.80), Color(0.08, 0.08, 0.09),
@@ -683,14 +683,19 @@ static func poser(v: VehiculeRemontee, nom: String, hs: float) -> void:
 		(c as Node3D).position = Vector3(q.x * 0.55, -1.62, signf(q.z) * (di.y + 0.035))
 		(c as Node3D).rotation.x = 0.0
 		(c as Node3D).scale *= 0.55
-	# skis debout dans les fentes : une instance par paire, montrées selon les occupants (maj_skis)
+	poser_skis(v, cab, k, Y_TALON, mm["skis"])
+
+
+## Skis debout dans les fentes du plancher (Y_PL), sous `cab` : une instance par paire, montrées selon les occupants
+## (maj_skis) ; talons à `y_talon`. Sert aussi à l'Omega V du modèle acheté (VehiculeRemontee._caisse_glb).
+static func poser_skis(v: VehiculeRemontee, cab: Node3D, k: float, y_talon: float, paire: Mesh) -> void:
 	var mu: MultiMesh = MultiMesh.new()
 	mu.transform_format = MultiMesh.TRANSFORM_3D
 	mu.use_colors = true
-	mu.mesh = mm["skis"]
+	mu.mesh = paire
 	mu.instance_count = N_FENTES
 	for i in range(N_FENTES):
-		mu.set_instance_transform(i, pose_skis(ORDRE_FENTES[i], k))
+		mu.set_instance_transform(i, pose_skis(ORDRE_FENTES[i], k, y_talon))
 	mu.visible_instance_count = 0
 	var mi: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	mi.name = "SkisFentes"
@@ -701,6 +706,17 @@ static func poser(v: VehiculeRemontee, nom: String, hs: float) -> void:
 	mi.visibility_range_end_margin = 10.0
 	cab.add_child(mi)
 	v.skis_fentes = mi
+
+
+## Fentes à skis seules (quads sombres sur le plancher, Y_PL), pour un plancher qui n'en a pas (Omega V du modèle).
+static func fentes_seules(k: float) -> ArrayMesh:
+	var p: Pile = Pile.new()
+	for i in range(N_FENTES):
+		var c: Vector3 = fente(i, k) + Vector3(0, 0.004, 0)
+		var u: Vector3 = Vector3(cos(A_FENTE), 0, sin(A_FENTE)) * FENTE.x * 0.5
+		var w: Vector3 = Vector3(-sin(A_FENTE), 0, cos(A_FENTE)) * FENTE.y * 0.5
+		p.quad("joint", c - u - w, c + u - w, c + u + w, c - u + w, Vector3.UP)
+	return p.maillage(func(m: String) -> Material: return matiere(m))
 
 
 ## Skis dans les fentes : ceux du joueur et des passagers dessinés (trois sur quatre en ont, ESTIMÉ).
