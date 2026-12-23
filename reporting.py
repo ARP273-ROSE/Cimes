@@ -703,6 +703,45 @@ class Vigie:
         # quand le blocage est natif (Simulateur Perce-Neige : fenêtre 3D
         # embarquée qui ne répond plus). Elle ne doit pas toucher à Qt.
         self.contexte = None
+        # Boucles modales natives : pendant un glisser-déposer (QDrag.exec),
+        # Windows garde la main et le minuteur ne bat plus, sans que
+        # l'interface soit figée (MusicOthèque 02 et 11/12/2026 : « gels » de
+        # 10 à 23 s = la souris tenait un morceau). `with vigie.pause():`
+        # pour les cas connus ; le glisser-déposer est aussi reconnu seul.
+        self._pauses = 0
+
+    def pause(self):
+        """`with vigie.pause():` autour d'une boucle modale native (glisser-déposer…)."""
+        vigie = self
+
+        class _Pause:
+            def __enter__(self):
+                vigie._pauses += 1
+                return vigie
+
+            def __exit__(self, *exc):
+                vigie._pauses -= 1
+                vigie._dernier = time.monotonic()
+                return False
+        return _Pause()
+
+    def _glisser_en_cours(self) -> bool:
+        """Le fil graphique est-il dans un glisser-déposer (QDrag.exec) ?"""
+        try:
+            import linecache
+            f = sys._current_frames().get(self._fil_gui)
+            for _ in range(3):
+                if f is None:
+                    return False
+                if f.f_code.co_name in ('startDrag', 'start_drag', 'demarrer_glisser'):
+                    return True
+                ligne = linecache.getline(f.f_code.co_filename, f.f_lineno).lower()
+                if 'drag' in ligne and '.exec' in ligne:
+                    return True
+                f = f.f_back
+        except Exception:
+            pass
+        return False
 
     def battre(self) -> None:
         """À appeler depuis le fil graphique, à intervalle régulier."""
@@ -741,6 +780,9 @@ class Vigie:
                     log.warning(
                         "Vigie sans battement : aucun appel a battre() depuis "
                         "le fil graphique. Surveillance des gels inactive.")
+                continue
+            if retard >= self.seuil and not self._signale and (self._pauses or self._glisser_en_cours()):
+                self._dernier = time.monotonic()      # boucle modale native, pas un gel
                 continue
             if retard >= self.seuil and not self._signale:
                 self._signale = True
