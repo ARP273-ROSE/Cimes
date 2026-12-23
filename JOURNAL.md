@@ -25,7 +25,10 @@
   s'écarter, la porte paraissait fermée).
 - **Télécabines œuf** : les deux leviers de la pince sont dessous, vers le câble ; en gare, une rampe les pousse vers le
   haut pour ouvrir. Mors plus détaillés.
-- **Téléskis à enrouleurs** : nouvelle ambiance de montée, prise réelle, sans vent.
+- **Téléskis à enrouleurs** : nouvelle ambiance de montée et nouveau son d'arrivée (lâcher, perche qui se rembobine),
+  prises réelles, sans vent.
+- **Gares de télécabines** : les portes sont commandées par deux rampes courtes articulées sous le toit (une qui ouvre,
+  une qui referme), plus par une barre continue.
 - **Téléskis de Raffort et des Contrebandiers** : pylônes repris, le skieur reste à portée de sa perche.
 
 ## 0.2.27 — Tapis d'embarquement, sons réels, dameuse à plusieurs et funiculaire souterrain (22/12/2026)
