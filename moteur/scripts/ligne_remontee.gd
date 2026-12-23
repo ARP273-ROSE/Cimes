@@ -4571,47 +4571,55 @@ func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 	if not teleski():
 		_poulie_ajouree(g, c, R, aval)
 		return
-	# (téléskis Montaval : poulie blanche, photos du TKE2 du Montet)
-	var m: String = "blanc_plaque" if teleski() and constructeur.to_lower().contains("montaval") else "jaune_poulie"
-	if rayons_tkd:
-		m = "galva"
-	# retour en potence d'un TSF (GareCarenage._fixe_potence) : roue rouge orangé, flasque pleine sur le dessus
-	var potence: bool = not aval and not teleski() and retour_en_potence()
-	if potence:
-		m = "orange_sabot"
+	# téléski à enrouleurs : roue galvanisée à huit rayons plats (photos du retour, 12/2026) ; Montaval : blanche
+	# (photos du TKE2 du Montet)
+	var m: String = "blanc_plaque" if constructeur.to_lower().contains("montaval") and not rayons_tkd else "galva"
+	_roue_tke(g, c, R, m)
+	_bati_fixe(g, c, aval, rayons_tkd, false)
+
+
+## Roue de demi-tour d'un téléski à enrouleurs, d'après photos : jante à gorge, large couronne plate, huit rayons
+## plats nervurés qui s'élargissent vers le moyeu, petit moyeu à flasque ronde, cerceau de garde sous la jante.
+func _roue_tke(g: Node3D, c: Vector3, R: float, m: String) -> void:
+	var rc: float = diametre_cable * 0.0005
 	var n: int = 48
-	# gorge garnie SOUS le câble (qui s'enroule au rayon R) et joues de la jante plus basses que lui : le câble reste
-	# visible dans le demi-tour (retour d'essai PC du 29/11/2026, « dans les grosses poulies de demi-tour on voit pas le
-	# câble, il disparaît dans la roue » — la garniture, à R + 3 cm, l'enfermait)
-	_gorge_poulie(g, c, R, m, n)
+	RemonteeKit.tube(g, RemonteeKit.arc(c, Vector3.RIGHT, Vector3.BACK, R - rc - 0.025, 0.0, TAU, n), 0.025, "caoutchouc", 8)
+	for dy in [-1.0, 1.0]:
+		RemonteeKit.tube(g, RemonteeKit.arc(c + Vector3(0, dy * (rc + 0.018), 0), Vector3.RIGHT, Vector3.BACK,
+			R - 0.010, 0.0, TAU, n), 0.014, m, 6)
+	var yb: float = -0.055                   # plan des rayons, sous la gorge
+	var rj: float = R - 0.05                 # âme de la jante
+	var lc: float = R * 0.17                 # largeur de la couronne plate
 	for k in range(n):
 		var a0: float = TAU * k / n
 		var a1: float = TAU * (k + 1) / n
-		var p0: Vector3 = c + Vector3(cos(a0), 0, sin(a0)) * (R - 0.13)
-		var p1: Vector3 = c + Vector3(cos(a1), 0, sin(a1)) * (R - 0.13)
-		RemonteeKit.poutre(g, p0, p1, 0.02, 0.24, m)                                   # âme de la jante
-	# huit rayons en caisson : semelles haute et basse, deux âmes, trous d'allègement
+		var u0: Vector3 = Vector3(cos(a0), 0, sin(a0))
+		var u1: Vector3 = Vector3(cos(a1), 0, sin(a1))
+		RemonteeKit.poutre(g, c + u0 * rj, c + u1 * rj, 0.014, 0.12, m)
+		# (segments allongés d'un demi-écart : pas de fente en coin au bord extérieur de la couronne)
+		var al: Vector3 = (u1 - u0).normalized() * lc * 0.5 * tan(PI / n)
+		RemonteeKit.poutre(g, c + u0 * (rj - lc * 0.5) + Vector3(0, yb, 0) - al, c + u1 * (rj - lc * 0.5) + Vector3(0, yb, 0) + al, lc, 0.012, m)
+	# huit rayons plats : large au moyeu, plus étroit à la couronne (deux fers en coin), nervure dessous
+	var rm: float = R * 0.20
 	for k in range(8):
 		var a: float = TAU * (k + 0.5) / 8.0
 		var d3: Vector3 = Vector3(cos(a), 0, sin(a))
+		var bas: Vector3 = Vector3(0, yb, 0)
 		var t3: Vector3 = Vector3(-sin(a), 0, cos(a))
-		var p_in: Vector3 = c + d3 * 0.48
-		var p_out: Vector3 = c + d3 * (R - 0.13)
-		for dy in [-0.16, 0.16]:
-			RemonteeKit.poutre(g, p_in + Vector3(0, dy, 0), p_out + Vector3(0, dy * 0.6, 0), 0.24, 0.02, m)
-		for sx in [-0.10, 0.10]:
-			RemonteeKit.poutre(g, p_in + t3 * sx, p_out + t3 * sx * 0.8, 0.015, 0.30, m, t3)
-		for f in [0.35, 0.55, 0.75]:
-			RemonteeKit.cylindre(g, 0.06, 0.06, 0.24, Transform3D(Basis(d3, PI * 0.5), c + d3 * (0.48 + (R - 0.38) * f)),
-				"acier_noir", 10)
-	# anneau raidisseur à mi-rayon
-	RemonteeKit.tube(g, RemonteeKit.arc(c, Vector3.RIGHT, Vector3.BACK, R * 0.55, 0.0, TAU, 32), 0.05, m, 6)
-	if potence:
-		RemonteeKit.cylindre(g, R - 0.2, R - 0.2, 0.02, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.17, 0)), m, n)
-	# moyeu, arbre et bâti
-	RemonteeKit.cylindre(g, 0.48, 0.48, 0.50, Transform3D(Basis.IDENTITY, c), m, 24)
-	_bati_fixe(g, c, aval, rayons_tkd, potence)
-
+		for sg in [-1.0, 1.0]:
+			RemonteeKit.poutre(g, c + d3 * rm * 0.6 + t3 * sg * R * 0.035 + bas, c + d3 * (rj - lc * 0.6) + bas, R * 0.085, 0.012, m)
+		RemonteeKit.poutre(g, c + d3 * rm + bas + Vector3(0, -0.03, 0), c + d3 * (rj - lc) + bas + Vector3(0, -0.03, 0), 0.010, 0.05, m)
+		# patte du cerceau de garde, au droit de chaque rayon
+		RemonteeKit.poutre(g, c + d3 * (rj - 0.01) + Vector3(0, -0.06, 0), c + d3 * (R + 0.02) + Vector3(0, -0.16, 0), 0.03, 0.008, m)
+	# cerceau de garde (rattrape le câble s'il saute de la gorge)
+	RemonteeKit.tube(g, RemonteeKit.arc(c + Vector3(0, -0.16, 0), Vector3.RIGHT, Vector3.BACK, R + 0.02, 0.0, TAU, n), 0.012, m, 6)
+	# moyeu : flasque ronde, bossage, chapeau de palier dessous
+	RemonteeKit.cylindre(g, rm, rm, 0.014, Transform3D(Basis.IDENTITY, c + Vector3(0, yb, 0)), m, 28)
+	RemonteeKit.cylindre(g, R * 0.10, R * 0.10, 0.14, Transform3D(Basis.IDENTITY, c + Vector3(0, -0.01, 0)), m, 20)
+	RemonteeKit.cylindre(g, R * 0.075, R * 0.075, 0.05, Transform3D(Basis.IDENTITY, c + Vector3(0, yb - 0.04, 0)), "acier", 18)
+	for k in range(8):
+		var ab: float = TAU * k / 8.0
+		RemonteeKit.cylindre(g, 0.012, 0.012, 0.012, Transform3D(Basis.IDENTITY, c + Vector3(cos(ab), 0, sin(ab)) * R * 0.15 + Vector3(0, yb - 0.012, 0)), "acier_noir", 6)
 
 ## Arbre et bâti d'une poulie de ligne à pince fixe : ne tournent pas (tout ce qui suit _coupe_poulie).
 func _bati_fixe(g: Node3D, c: Vector3, aval: bool, rayons_tkd: bool, potence: bool) -> void:

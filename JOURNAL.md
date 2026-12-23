@@ -12,6 +12,8 @@
   et gros palier sous le moyeu, d'après photo.
 - **Téléskis débrayables** : roue de demi-tour refaite d'après photo — fine, à rayons plats en V autour d'un disque
   central, blanche ou de la couleur du constructeur.
+- **Téléskis à enrouleurs** : roue de demi-tour refaite d'après photo — galvanisée, huit rayons plats nervurés,
+  large couronne, cerceau de garde sous la jante.
 
 ## 0.2.27 — Tapis d'embarquement, sons réels, dameuse à plusieurs et funiculaire souterrain (22/12/2026)
 
