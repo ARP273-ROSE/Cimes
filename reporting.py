@@ -100,6 +100,7 @@ def init(data_dir, application=None, version=None) -> None:
     except Exception:
         log.warning("File d'attente des rapports indisponible", exc_info=True)
     _reglages = _lire_reglages()
+    threading.Thread(target=_prechauffer, name='rapports-machine', daemon=True).start()
 
 
 def _lire_kit() -> dict:
@@ -235,6 +236,30 @@ def _place_libre_go(dossier) -> float:
         return 0.0
 
 
+def _processeur() -> str:
+    """Le modèle du processeur, sans jamais faire attendre l'interface.
+
+    Sous Windows, platform.processor() interroge WMI : jusqu'à 15 s au premier
+    appel (gel de Perce-Neige le 13/12/2026 : l'appel partait du fil graphique,
+    à la fin d'un gel). La variable d'environnement dit la même chose, aussitôt.
+    """
+    if sys.platform == 'win32':
+        return (os.environ.get('PROCESSOR_IDENTIFIER') or '')[:60]
+    try:
+        return (platform.processor() or '')[:60]
+    except Exception:
+        return ''
+
+
+def _prechauffer() -> None:
+    """Remplit, hors du fil graphique, les caches de platform (WMI sous Windows)."""
+    try:
+        platform.uname()
+        _processeur()
+    except Exception:
+        pass
+
+
 def _machine() -> dict:
     """Le strict nécessaire pour reproduire un problème."""
     infos = {
@@ -248,7 +273,7 @@ def _machine() -> dict:
         'os_detail': platform.version(),
         'arch': platform.machine(),
         'python': platform.python_version(),
-        'processeur': (platform.processor() or '')[:60],
+        'processeur': _processeur(),
         'coeurs': os.cpu_count() or 0,
         'memoire_go': _memoire_vive_go(),
     }
@@ -574,6 +599,25 @@ def signaler_plantage(tb_texte: str, **champs) -> dict:
     return envoyer('plantage', traceback=tb_texte, resume=resume, **champs)
 
 
+# Sous Windows, faulthandler écrit aussi les exceptions que le système lève puis
+# rattrape lui-même : l'application continue, mais la trace reste dans le fichier
+# et partait au démarrage suivant comme un « crash ». Cas vu : MountMonitor
+# 14-15/12/2026, 0x8001010d = RPC_E_CANTCALLOUT_ININPUTSYNCCALL (appel COM/ASCOM
+# pendant un message d'entrée ; COM renvoie l'erreur à l'appelant, rien ne meurt).
+_EXCEPTIONS_RATTRAPEES = {'0x8001010d'}
+
+
+def _seulement_exceptions_rattrapees(texte: str) -> bool:
+    """Vrai si toutes les entêtes « Windows fatal exception » sont des codes rattrapés."""
+    import re
+    codes = re.findall(r'Windows fatal exception: code (0x[0-9a-fA-F]+)', texte)
+    if not codes:
+        return False
+    if re.search(r'Fatal Python error|Segmentation fault|access violation|stack overflow', texte, re.I):
+        return False
+    return all(c.lower() in _EXCEPTIONS_RATTRAPEES for c in codes)
+
+
 def relever_crash_natif(chemin_faulthandler) -> bool:
     """Ramasse la trace laissée par un crash côté C/Qt, s'il y en a une.
 
@@ -594,6 +638,9 @@ def relever_crash_natif(chemin_faulthandler) -> bool:
     except Exception:
         pass
     if not texte.strip():
+        return False
+    if _seulement_exceptions_rattrapees(texte):
+        log.info("Trace faulthandler ignorée (exception Windows rattrapée, pas un crash)")
         return False
     envoyer('crash_natif', trace=anonymiser(texte)[:8000],
             resume=texte.strip().splitlines()[0][:200])
