@@ -21,6 +21,11 @@
 - **Téléphérique de l'Aiguille du Midi** : le câble tracteur s'arrête aux deux bouts du chariot, dans ses douilles ; plus
   de tronçon « fantôme » sous le chariot.
 - **Télécabines** : le bruit du pylône de compression, juste après la sortie de gare, tombe au bon moment.
+- **Télécabines rondes de 10 places** : les portes s'ouvrent vraiment en gare (les deux vantaux se croisaient au lieu de
+  s'écarter, la porte paraissait fermée).
+- **Télécabines œuf** : les deux leviers de la pince sont dessous, vers le câble ; en gare, une rampe les pousse vers le
+  haut pour ouvrir. Mors plus détaillés.
+- **Téléskis à enrouleurs** : nouvelle ambiance de montée, prise réelle, sans vent.
 - **Téléskis de Raffort et des Contrebandiers** : pylônes repris, le skieur reste à portée de sa perche.
 
 ## 0.2.27 — Tapis d'embarquement, sons réels, dameuse à plusieurs et funiculaire souterrain (22/12/2026)

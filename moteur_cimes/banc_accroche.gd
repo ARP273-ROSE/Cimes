@@ -390,10 +390,10 @@ func _mesurer_came() -> void:
 						var rr: Array = _sur_trace(ca, cg)
 						if float(rr[1]) < float(bc[1]):
 							bc = rr
-					var jc: float = (float(bc[0]) - cg.y - go.r_came) * 1000.0
+					var jc: float = (cg.y - go.r_came - float(bc[0])) * 1000.0
 					_releve("jeu galet de levier/came", jc)
 					_releve("levier (degrés)", rad_to_deg(-mk.rotation.z))
-					# (levier au repos : galet libre sous la came ; levier ouvert : contact)
+					# (levier au repos : galet libre au-dessus de la rampe ; levier ouvert : contact)
 					if jc < -1.0 or (jc > 1.0 and mk.rotation.z < -0.001) or float(bc[1]) > 0.04:
 						_faute("galet de levier/came", "u = %.2f : %.2f mm, latéral %.0f mm" % [u2, jc, float(bc[1]) * 1000.0])
 				if u2 < 0.0 or u2 > lz:
@@ -496,7 +496,7 @@ func _bilan_came() -> void:
 	# effort au galet de levier (travaux virtuels) : serrage de 18 kN par mors ESTIMÉ (cabine de 700 kg, 45°, tenue × 3)
 	var go: GareOeuf = _lg.gare_oeuf()
 	var dy: float = go.bras.y - (go.bras.y * cos(float(go.g["angle_max"])) - go.bras.x * sin(float(go.g["angle_max"])))
-	print("  CAME course du galet de levier %.0f mm pour %.0f mm au mors : %.1f kN sous la came" % [dy * 1000.0, float(go.g["course_mors"]) * 1000.0, 18.0 * float(go.g["course_mors"]) / dy])
+	print("  CAME course du galet de levier %.0f mm pour %.0f mm au mors : %.1f kN sur la rampe" % [absf(dy) * 1000.0, float(go.g["course_mors"]) * 1000.0, 18.0 * float(go.g["course_mors"]) / absf(dy)])
 	for nom2 in _came_err:
 		print("[ECHEC] CAME %s : %d images, d'abord %s" % [nom2, _came_err[nom2][0], _came_err[nom2][1]])
 		_ok = false
