@@ -2,6 +2,10 @@
 
 ## À venir
 
+- **Chalet d'opérateur** : les télésièges construits depuis 2005 ont un chalet contemporain d'après photo — bardage de
+  mélèze clair, toit plat qui se retourne en arrondi sur un pignon, auvent, bandeau vitré d'angle éclairé, totem noir au
+  nom de la remontée. Les installations plus anciennes gardent le petit chalet à deux pans.
+
 ## 0.2.28 — Portes des télécabines, téléskis, sons calés et aide en jeu (23/12/2026)
 
 - **Aide** : bouton AIDE dans le jeu, avec toutes les commandes par rubriques, en français et en anglais ; info-bulles
