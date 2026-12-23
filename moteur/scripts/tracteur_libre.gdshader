@@ -5,9 +5,8 @@ render_mode specular_schlick_ggx;
 // les mètres, y = 0), que le nuanceur courbe à chaque image en chaînette de paramètre a_chainette entre ses appuis
 // (gares, pylônes, chariot, rouleau), passés en uniformes : plus de maillage refait sur le processeur (1,4 ms par voie
 // et par retracé, banc_porte_a_faux du 12/12/2026), et le câble suit le chariot à chaque image, sans à-coups.
-// Appuis : (d, y, droit, —), d croissants ; droit = 1 : du précédent à celui-ci, sous le chariot — rien n'est dessiné
-// (retour d'utilisateur du 23/12/2026 : « un arrondi fantôme sous le chariot » ; le tronçon droit, à la pente du
-// chariot, cassait deux fois contre les brins qui pendent). Mêmes calculs que LigneRemontee.chainette et Telepherique.y_tracteur_libre.
+// Appuis : (d, y, droit, —), d croissants ; droit = 1 : du précédent à celui-ci, câble tendu en ligne droite (sous le
+// chariot). Mêmes calculs que LigneRemontee.chainette et Telepherique.y_tracteur_libre.
 
 uniform vec3 albedo : source_color = vec3(0.30, 0.30, 0.30);
 uniform float roughness_value : hint_range(0.0, 1.0) = 0.40;
@@ -27,10 +26,7 @@ float chainette(float x, float x1, float y1, float x2, float y2, float a) {
 	return y1 + 2.0 * a * sinh((u + u1) * 0.5) * sinh((u - u1) * 0.5);
 }
 
-varying float sous_chariot;
-
 void vertex() {
-	sous_chariot = 0.0;
 	if (n_appuis >= 2) {
 		float d = -VERTEX.z;
 		// anneau le plus proche glissé sur chaque appui : la brisure est sur l'attache du chariot et sur les galets, pas à
@@ -51,18 +47,8 @@ void vertex() {
 				vec4 b = appuis[i];
 				if (d <= b.x) {
 					vec4 a = appuis[i - 1];
-					if (b.z > 0.5) {
-						// sous le chariot : pas de câble (deux brins, chacun pris dans sa douille au bout du chariot) —
-						// les anneaux se rangent sur l'attache la plus proche, le tronçon qui reste n'est pas dessiné
-						if (d > a.x + 0.01 && d < b.x - 0.01) {
-							sous_chariot = 1.0;
-							d = d < (a.x + b.x) * 0.5 ? a.x : b.x;
-							VERTEX.z = -d;
-						}
-						y = d <= a.x ? a.y : b.y;
-					} else {
-						y = chainette(d, a.x, a.y, b.x, b.y, a_chainette);
-					}
+					y = b.z > 0.5 ? mix(a.y, b.y, (d - a.x) / max(b.x - a.x, 0.01))
+						: chainette(d, a.x, a.y, b.x, b.y, a_chainette);
 					break;
 				}
 			}
@@ -72,9 +58,6 @@ void vertex() {
 }
 
 void fragment() {
-	if (sous_chariot > 0.999) {
-		discard;
-	}
 	ALBEDO = albedo;
 	ROUGHNESS = roughness_value;
 	METALLIC = metallic_value;

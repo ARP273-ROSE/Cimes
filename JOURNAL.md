@@ -18,9 +18,10 @@
   s'arrêtait à côté, perche « coupée en deux »).
 - **Ripaille 2** (Portes du Soleil) : téléski à deux places, à côté de Ripaille 1 à une place.
 - **Téléphériques** : plus d'ancien son au croisement des deux cabines.
-- **Téléphérique de l'Aiguille du Midi** : le câble tracteur s'arrête aux deux bouts du chariot, dans ses douilles ; plus
-  de tronçon « fantôme » sous le chariot.
-- **Télécabines** : le bruit du pylône de compression, juste après la sortie de gare, tombe au bon moment.
+- **Téléphérique de l'Aiguille du Midi** : le câble tracteur prend sa courbe dès son attache, au milieu du chariot ; il
+  ne part plus parallèle au chariot avant de changer de direction.
+- **Télécabines et télésièges débrayables** : le claquement des galets tombe au passage du pylône (il arrivait après),
+  y compris au pylône de compression juste après la gare.
 - **Télécabines rondes de 10 places** : les portes s'ouvrent vraiment en gare (les deux vantaux se croisaient au lieu de
   s'écarter, la porte paraissait fermée).
 - **Télécabines œuf** : les deux leviers de la pince sont dessous, vers le câble ; en gare, une rampe les pousse vers le

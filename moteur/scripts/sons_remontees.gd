@@ -902,6 +902,11 @@ func _prises(lg: LigneRemontee) -> String:
 ## Prise du passage d'un pylône et instant du choc dans la prise (s) : télécabine
 ## selon les galets (porteur, compression, les deux, deux compressions
 ## rapprochées) ; 3S, une seule prise.
+## Télécabines et télésièges débrayables (23/12/2026, retour d'utilisateur : « le clac-clac des galets arrive trop tard,
+## complètement décalé ; découper le son : l'ambiance du départ d'un côté, le pylône de compression de l'autre ») :
+## l'instant rendu est le MILIEU du train de chocs (enveloppe au-dessus de 1,5 kHz), qui tombe au droit du pylône — avant,
+## c'était le premier choc, et tout le train sonnait après le pylône ; les prises tcd_pyl_c (6 s d'approche avant les
+## galets), tcd_pyl_s et tsd_pyl_s sont coupées juste avant leurs chocs (0,3 s) : moins de temps à prédire dans le lanceur.
 func _prise_pylone(lg: LigneRemontee, k: int, montee: bool, pref: String) -> Array:
 	if pref == "3s":
 		return ["3s_pylone", 1.6]
@@ -917,8 +922,8 @@ func _prise_pylone(lg: LigneRemontee, k: int, montee: bool, pref: String) -> Arr
 		# passage ; tsd_pyl_c = son premier train de chocs seul, choc à 0,3 s
 		var nat0: Array = lg.pylones[k].get("montee" if montee else "descente", []).map(func(g1): return String(g1[1]))
 		if "C" in nat0 and not ("S" in nat0 or "SC" in nat0):
-			return ["tsd_pyl_c", 0.3]
-		return ["tsd_pyl_s", 1.15]
+			return ["tsd_pyl_c", 0.9]
+		return ["tsd_pyl_s", 0.8]
 	if pref == "tkd" or pref == "tsf" or pref == "tke":
 		# (instants des chocs relus au spectrogramme, 11/11/2026 : téléski à enrouleurs, galets à 2,0 s et non 2,95 —
 		# la perche qui redescend, à 3,4 s, faisait un second passage : prise réduite aux galets, tke_pyl_c1)
@@ -935,7 +940,7 @@ func _prise_pylone(lg: LigneRemontee, k: int, montee: bool, pref: String) -> Arr
 		s_ = s_ or nat in ["S", "SC"]
 		c_ = c_ or nat in ["C", "SC"]
 	if s_ and c_:
-		return ["tcd_pyl_sc", 0.6]
+		return ["tcd_pyl_sc", 0.65]
 	if c_:
 		# une autre compression à moins de 40 m : les deux pylônes rapprochés
 		for k2 in [k - 1, k + 1]:
@@ -944,9 +949,9 @@ func _prise_pylone(lg: LigneRemontee, k: int, montee: bool, pref: String) -> Arr
 					if String(g2[1]) == "C":
 						# (un passage court par pylône : la prise des deux pylônes, déclenchée au premier avec son second
 						# train à 2,9 s, ne tombait sur le second qu'à une vitesse et un écart donnés)
-						return ["tcd_pyl_c1", 0.25]
-		return ["tcd_pyl_c", 6.15]      # (galets de 6,1 à 7,7 s au spectrogramme ; 6,8 tombait au milieu)
-	return ["tcd_pyl_s", 1.1]
+						return ["tcd_pyl_c1", 0.6]
+		return ["tcd_pyl_c", 1.0]
+	return ["tcd_pyl_s", 0.4]
 
 
 func _a_bord_3s(delta: float, lg: LigneRemontee, s: float, z: Array, v: float, pref: String) -> void:
