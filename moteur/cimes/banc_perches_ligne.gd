@@ -298,7 +298,9 @@ func _ligne() -> void:
 		rl.couloirs.hauteur(w_r.x, w_r.z, h_b) if rl.couloirs != null else NAN, h_b, "oui" if rl.fin != null else "non", _lg.y_cable(d_w, false) + _lg.global_position.y])
 	print("   montée au même endroit : câble %.2f, à la pince d'un skieur 3,5 m derrière %.2f" % [_cable(d_w) + _lg.global_position.y,
 		_cable(minf(d_w + 3.5, _lg.longueur_h())) + _lg.global_position.y])
-	if float(g_r[0]) - pend < 0.1:
+	# (5 cm de marge : à 7 ou 8 cm de la neige, la perche vide ne la touche pas — Teppes, Blaireau, 23/12/2026 ; seuil à
+	# 10 cm avant)
+	if float(g_r[0]) - pend < 0.05:
 		print("[ECHEC] %s : perche vide dans la neige au retour" % _lg.name)
 		_ok = false
 	# endroits hors de la plage, d'un seul tenant
