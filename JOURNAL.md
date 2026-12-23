@@ -2,6 +2,8 @@
 
 ## À venir
 
+## 0.2.28 — Portes des télécabines, téléskis, sons calés et aide en jeu (23/12/2026)
+
 - **Aide** : bouton AIDE dans le jeu, avec toutes les commandes par rubriques, en français et en anglais ; info-bulles
   complétées ; le menu *Aide* du lanceur ouvre le manuel.
 - **Manuel** : installer, skier, prendre les remontées, conduire la dameuse, jouer à plusieurs (`docs/MANUEL.md`).
