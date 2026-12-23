@@ -3173,8 +3173,10 @@ static func _tableaux_reduits(a: Array, idx: PackedInt32Array) -> Array:
 ## Omega V (modèle) : le bas du vantail court dans le rail du seuil (lèvre extérieure à 2,5 cm du vantail fermé) ;
 ## déboîté de 6,4 cm, il passe entre la lèvre et la caisse ; ouvert de 0,42 m (baie de 0,90 m : 3 cm de vantail
 ## restent dans la baie de chaque côté) : au-delà, le coin bas du vantail atteint le bas de caisse évasé.
-const PORTE_OMEGA_DEBOITE: float = 0.064
-const PORTE_OMEGA_COURSE: float = 0.42
+## Depuis le 23/12/2026 (photo d'utilisateur d'une cabine de cette génération, portes ouvertes en gare) : les vantaux
+## s'écartent nettement de la caisse (bras pivotants en haut et en bas) et dégagent toute la baie — 14 cm, 0,46 m.
+const PORTE_OMEGA_DEBOITE: float = 0.14
+const PORTE_OMEGA_COURSE: float = 0.46
 
 
 func _caisse_glb(nom: String, hs: float) -> void:
