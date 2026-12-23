@@ -237,6 +237,13 @@ static func poser(v: VehiculeRemontee, ch: Node3D, rouge: bool, cote: float) -> 
 		pere.add_child(m)
 		return m
 	mi.call(ch, "cadre", PIVOTS["cadre"])
+	# douilles du tracteur, aux deux bouts du chariot : chaque brin s'y arrête (rien ne court sous le chariot — retour
+	# d'utilisateur du 23/12/2026, « un arrondi fantôme sous le chariot ») ; patte sous le cadre, douille conique
+	for st in [-1.0, 1.0]:
+		var zt: float = st * (Telepherique.Z_ATTACHE_TR - 0.21)
+		RemonteeKit.cylindre(ch, 0.020, 0.046, 0.42, Transform3D(Basis(Vector3.RIGHT, st * PI * 0.5),
+			Vector3(0, -Telepherique.Y_TRACTEUR_TPH, zt)), "acier_noir", 10)
+		RemonteeKit.barre(ch, Vector3(0, -0.04, zt - st * 0.10), Vector3(0, -Telepherique.Y_TRACTEUR_TPH, zt - st * 0.10), 0.032, "acier_noir", 6)
 	for k in range(4):
 		var pp: Vector3 = PIVOTS["paire_%d" % k]
 		var ga: Vector3 = PIVOTS["galet_%d" % (2 * k)]

@@ -18,6 +18,9 @@
   s'arrêtait à côté, perche « coupée en deux »).
 - **Ripaille 2** (Portes du Soleil) : téléski à deux places, à côté de Ripaille 1 à une place.
 - **Téléphériques** : plus d'ancien son au croisement des deux cabines.
+- **Téléphérique de l'Aiguille du Midi** : le câble tracteur s'arrête aux deux bouts du chariot, dans ses douilles ; plus
+  de tronçon « fantôme » sous le chariot.
+- **Télécabines** : le bruit du pylône de compression, juste après la sortie de gare, tombe au bon moment.
 - **Téléskis de Raffort et des Contrebandiers** : pylônes repris, le skieur reste à portée de sa perche.
 
 ## 0.2.27 — Tapis d'embarquement, sons réels, dameuse à plusieurs et funiculaire souterrain (22/12/2026)

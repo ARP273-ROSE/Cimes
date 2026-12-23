@@ -985,7 +985,8 @@ func _a_bord_3s(delta: float, lg: LigneRemontee, s: float, z: Array, v: float, p
 			_ambiance(delta, lg, pref + "_" + zt, -2.0)
 		else:
 			_sans_ambiance(delta)          # (la gare, en 3D : comme au TSD)
-		_pylones_reels(lg, s, v, pref, zt == "ligne")
+		# (dès la gare de départ, comme au TSD : la compression de sortie est à quelques mètres du nez)
+		_pylones_reels(lg, s, v, pref, true)
 		return
 	if z[0] == "gare_aval":
 		zone = "gare"
@@ -1074,7 +1075,11 @@ func _a_bord_3s(delta: float, lg: LigneRemontee, s: float, z: Array, v: float, p
 			continue
 		# prise enregistrée à pleine vitesse : au ralenti, rejouée plus lentement (chocs des galets espacés comme sur le
 		# câble), son choc d'autant plus tard
-		var hp: float = clampf(rv, 0.5, 1.0)
+		# (au régime de la LIGNE, pas à la vitesse du véhicule : dans le lanceur il roule encore lentement, la prise
+		# partait ralentie de moitié et son choc tombait bien après le pylône de compression de la sortie de gare —
+		# retour d'utilisateur du 23/12/2026 : « en sortie de lanceur, les sons du pylône compression ne sont pas
+		# synchronisés »)
+		var hp: float = clampf(lg.regime(), 0.5, 1.0)
 		if te < float(pr[1]) / hp:
 			if not _pyl3s.has(cle) or _t - float(_pyl3s[cle]) > 20.0:
 				_pyl3s[cle] = _t
