@@ -2730,7 +2730,12 @@ func _gare(aval: bool) -> void:
 		if famille.begins_with("cabine"):
 			# (intermédiaire d'une ligne continue : un seul bâtiment, celui du tronçon du dessous)
 			if not (continu and aval and lien(true) != null):
-				gc.batiment(g, aval)          # le bâtiment de la gare remplace la cabine du conducteur
+				if chalet_moderne():
+					# (23/12/2026, demande d'utilisateur : « tu remplaces nos trucs par ce bâtiment, haut et bas, TCD
+					# et TSD modernes ») le chalet contemporain remplace le grand chalet de gare
+					_cabine_conducteur(g, znez, dz, aval)
+				else:
+					gc.batiment(g, aval)          # le bâtiment de la gare remplace la cabine du conducteur
 		else:
 			_cabine_conducteur(g, znez, dz, aval)
 	if tricable():
@@ -3699,8 +3704,9 @@ func _cabine_conducteur(g: Node3D, _znez: float, dz: float, aval: bool) -> void:
 		_chalet(g, c, signf(_x_brin(aval)), signf(dz))
 
 
-## Installation récente (année connue, 2005 ou après) : chalet d'opérateur contemporain ; sinon le petit chalet à deux
-## pans. Année inconnue : l'ancien.
+## Installation récente (année connue, 2005 ou après) : chalet d'opérateur contemporain, aux deux gares des télésièges
+## et des télécabines ; sinon le petit chalet à deux pans (télésièges) ou le grand chalet de gare (télécabines). Année
+## inconnue : l'ancien.
 const ANNEE_CHALET_MODERNE: int = 2005
 const CHALET_MODERNE: Vector3 = Vector3(3.2, 2.75, 5.4)       # profondeur, hauteur des murs, longueur (m)
 
@@ -3872,7 +3878,9 @@ func _pos_cabine_conducteur(aval: bool) -> Vector3:
 	var znez: float = 0.0 if aval else -L
 	var sg: float = 1.0 if aval else -1.0
 	var xb: float = signf(_x_brin(aval))
-	return Vector3(xb * (voie * 0.5 + D_CAPOT + 1.8 + elargissement(aval)), terrain(0.0 if aval else L), znez + sg * (minf(L_FREIN, l_gare * 0.4) + 3.0))
+	# télécabine : à 4,5 m du capot, comme son ancien bâtiment de gare (le quai reste libre le long des cabines)
+	var ecart: float = 4.5 + CHALET_MODERNE.x * 0.5 if famille.begins_with("cabine") and style_gare() != "bmf" else 1.8
+	return Vector3(xb * (voie * 0.5 + D_CAPOT + ecart + elargissement(aval)), terrain(0.0 if aval else L), znez + sg * (minf(L_FREIN, l_gare * 0.4) + 3.0))
 
 
 ## Collisions fixes : pylônes (massif, fût, traverse) et gares (dalle,
@@ -4005,7 +4013,7 @@ func _collisions_fixes() -> void:
 		var batie: String = String(reglage("gare_batie", ""))
 		if batie == "les_deux" or batie == ("aval" if aval else "amont"):
 			pass
-		elif famille.begins_with("cabine") and style_gare() != "bmf":
+		elif famille.begins_with("cabine") and style_gare() != "bmf" and not chalet_moderne():
 			var e: Array = GareCarenage.emprise_batiment(self, aval)
 			var t: Vector3 = e[1]
 			boite.call(Vector3(t.x, t.y + 4.0, t.z), (e[0] as Vector3) + Vector3(0, y0 + (t.y - 4.0) * 0.5, 0))

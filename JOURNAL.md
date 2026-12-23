@@ -2,9 +2,10 @@
 
 ## À venir
 
-- **Chalet d'opérateur** : les télésièges construits depuis 2005 ont un chalet contemporain d'après photo — bardage de
-  mélèze clair, toit plat qui se retourne en arrondi sur un pignon, auvent, bandeau vitré d'angle éclairé, totem noir au
-  nom de la remontée. Les installations plus anciennes gardent le petit chalet à deux pans.
+- **Chalet d'opérateur** : les télésièges et télécabines construits depuis 2005 ont, en bas comme en haut, un chalet
+  contemporain d'après photo — bardage de mélèze clair, toit plat qui se retourne en arrondi sur un pignon, auvent,
+  bandeau vitré d'angle éclairé, totem noir au nom de la remontée. Il remplace le petit chalet à deux pans des
+  télésièges et le grand chalet de gare des télécabines, que gardent les installations plus anciennes.
 
 ## 0.2.28 — Portes des télécabines, téléskis, sons calés et aide en jeu (23/12/2026)
 
