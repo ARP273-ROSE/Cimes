@@ -2,6 +2,7 @@
 
 ## À venir
 
+- **Version web** : une coupure de réseau n'est plus signalée comme un plantage.
 - **Chalet d'opérateur** : les télésièges et télécabines construits depuis 2005 ont, en bas comme en haut, un chalet
   contemporain d'après photo — bardage de mélèze clair, toit plat qui se retourne en arrondi sur un pignon, auvent,
   bandeau vitré d'angle éclairé, totem noir au nom de la remontée. Il remplace le petit chalet à deux pans des
