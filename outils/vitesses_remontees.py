@@ -71,8 +71,9 @@ def regler(d: dict, regl: dict, plancher: float) -> bool:
 
 def vehicule_teleski(code: str, places: int) -> str:
     """Véhicule du moteur d'après le code de la fiche ; vide (choix du moteur) pour un TKF ou sans fiche. Un « TKE »
-    sans chiffre que la carte dit à deux places reste une ancre."""
-    if code == "TKE2" or (code == "TKE" and places >= 2):
+    que la carte dit à deux places reste une ancre, même si sa fiche dit « TKE1 » : deux téléskis jumeaux du même
+    nom partagent une fiche (Ripaille 1, une place, et Ripaille 2, deux places — retour d'utilisateur du 23/12/2026)."""
+    if code == "TKE2" or (code in ("TKE", "TKE1") and places >= 2):
         return "perche_tbar"
     return {"TKE": "perche_enrouleur", "TKE1": "perche_enrouleur", "TKD": "perche_debrayable"}.get(code, "")
 

@@ -14,6 +14,11 @@
   central, blanche ou de la couleur du constructeur.
 - **Téléskis à enrouleurs** : roue de demi-tour refaite d'après photo — galvanisée, huit rayons plats nervurés,
   large couronne, cerceau de garde sous la jante.
+- **Perche des téléskis à enrouleurs** : la corde rejoint le haut de la poignée quand le skieur tient la perche (elle
+  s'arrêtait à côté, perche « coupée en deux »).
+- **Ripaille 2** (Portes du Soleil) : téléski à deux places, à côté de Ripaille 1 à une place.
+- **Téléphériques** : plus d'ancien son au croisement des deux cabines.
+- **Téléskis de Raffort et des Contrebandiers** : pylônes repris, le skieur reste à portée de sa perche.
 
 ## 0.2.27 — Tapis d'embarquement, sons réels, dameuse à plusieurs et funiculaire souterrain (22/12/2026)
 

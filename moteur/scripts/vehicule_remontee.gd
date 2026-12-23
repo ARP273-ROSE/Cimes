@@ -5457,9 +5457,18 @@ func tendre_perche(cible: Vector3, guidage: float = 1.0) -> void:
 	var el: float = atan2(-v.y, absf(v.z))
 	var ep: float = lerpf(el, minf(el, ELEV_PERCHE), clampf(guidage, 0.0, 1.0))
 	var tete: Vector3 = Vector3(0.0, v.y + TKE_PERCHE * sin(ep), v.z - (1.0 if v.z >= 0.0 else -1.0) * TKE_PERCHE * cos(ep))
-	var ab: float = -atan2(tete.z, -tete.y)
+	# la corde vise le HAUT de la poignée, TKE_H_POIGNEE au-dessus de l'attache dans l'axe de la perche : visée sur
+	# l'attache, elle s'arrêtait dans le vide dès que la perche tenue par le skieur quittait son axe, poignée 0,3 m à
+	# côté (« perche coupée en deux », capture d'écran du 23/12/2026)
+	var hp: float = PercheDessin.TKE_H_POIGNEE
+	var haut: Vector3 = tete + (tete - Vector3(0.0, v.y, v.z)).normalized() * hp
+	var ab: float = -atan2(haut.z, -haut.y)
 	_bras.rotation = Vector3(ab, 0.0, 0.0)
-	deroule_longueur(clampf(Vector2(tete.y, tete.z).length(), TKE_REPOS, TKE_REPOS + TractionTeleski.CORDE_TKE + 0.3))
+	var l_c: float = Vector2(haut.y, haut.z).length() + hp
+	var l_b: float = clampf(l_c, TKE_REPOS, TKE_REPOS + TractionTeleski.CORDE_TKE + 0.3)
+	deroule_longueur(l_b)
+	if is_equal_approx(l_b, l_c):
+		_perche_tige.position = Basis(Vector3.RIGHT, ab).inverse() * tete
 	_perche_tige.rotation = Vector3(-atan2(v.z - tete.z, tete.y - v.y) - ab, 0.0, 0.0)
 
 

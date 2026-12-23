@@ -67,7 +67,7 @@ const NOMS: Array = ["gare_debrayable", "gare_fixe", "lanceur", "ligne_siege", "
 	"tsf_ruisseau",
 	"tsd_forfait", "tsd_gare", "tsd_portillons", "tsd_embarquement", "tsd_pyl_cc", "tsd_pyl_s", "tsd_ligne", "tsd_arret", "tsd_arrete", "tsd_redemarrage", "tsd_arrivee", "tsd_debarquement", "tsd_gare_haut", "boisses_gare", "boisses_lanceur_acc", "boisses_ligne", "boisses_pyl_s", "boisses_lanceur_dec", "file_huees",
 	"tke_gare", "tke_depart", "tke_ligne", "tke_pyl_s", "tke_pyl_c", "tke_arrivee",
-	"tph_quai", "tph_croisement",
+	"tph_quai",
 	# Téléphérique va-et-vient : prises réelles, quai et cabine (outils/sons_tph_reels.py ; source au README)
 	"tph_cabine", "tph_quai_marche", "tph_quai_effort",
 	"skis_teleski", "perche_retour",
@@ -1131,9 +1131,7 @@ func _tph_reste(tp: Telepherique) -> float:
 	return maxf(reste - d_fr - d_pas, 0.0) / v + maxf(v - v_pas, 0.0) / a_f + d_pas / v_pas
 
 
-## Téléphérique (va-et-vient) : quai à l'arrêt, ligne en route ; croisement des
-## deux cabines au milieu.
-var _tph_crois: float = -100.0
+## Téléphérique (va-et-vient) : prise réelle de la cabine, à quai comme en route.
 
 
 func _a_bord_tph(delta: float, lg: LigneRemontee) -> void:
@@ -1143,13 +1141,8 @@ func _a_bord_tph(delta: float, lg: LigneRemontee) -> void:
 	# vraie de la cabine, sans bascule au départ ; à quai, la gare entendue par les portes : _maj_gares, _etouffe. Le
 	# freinage s'y entend à la vitesse vraie : plus de prise de synthèse de l'approche, qui baissait l'ambiance de 14 dB)
 	_ambiance(delta, lg, "tph_cabine", -2.0)
-	if tp._phase != "route":
-		return
-	var d1: float = tp._vehicules[0][1]
-	var d2: float = tp._vehicules[1][1]
-	if absf(d1 - d2) < 40.0 and _t - _tph_crois > 30.0:
-		_tph_crois = _t
-		_coup(lg, "tph_croisement")
+	# (croisement des deux cabines : plus de son à part. L'ancien, de synthèse, tranchait sur la prise réelle de la
+	# cabine — retour d'utilisateur du 23/12/2026, « au croisement il y a encore le son d'avant »)
 
 
 ## Véhicule où est le skieur : assis (domaine.a_bord) ou debout dans un véhicule du Funival (retour d'utilisateur du
