@@ -15,7 +15,7 @@ extends Funival
 ## Sources (lues le 24/12/2026) : 2 885 m développés, 818 m de dénivelé, 39 % au plus, 12 m/s, deux rames de deux
 ## voitures, voie de 1,435 m, câble supérieur de 73 mm et inférieur de 46 mm, 2 100 kW en gare amont (fiche d'un forum
 ## de remontées mécaniques, rendue par un moteur de recherche, non relue à la source) ; rame de 26 m, 24 t à vide,
-## 276 personnes, 29 % en moyenne (cfd.group/rolling-stock/bourg-saint-maurice-funicular) ; tracé et évitement :
+## 276 personnes, 29 % en moyenne (page du constructeur des bogies ; liens dans le complément de la station) ; tracé et évitement :
 ## OpenStreetMap. ESTIMÉ : entraxe de l'évitement, longueur des raccords, profil en long (enveloppe du relief), quais,
 ## abris, bâtiments, côté des quais des arrêts, durée des arrêts, rigidités des câbles.
 

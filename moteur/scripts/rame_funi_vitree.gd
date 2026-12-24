@@ -7,7 +7,7 @@ extends VehiculeRemontee
 ##
 ## Repère d'une voiture : origine sur le dessus des rails au milieu de la voiture, −Z vers l'amont, Y normal à la voie.
 ## Sources (lues le 24/12/2026) : rame de 26 m en deux voitures de 138 places, 24 t à vide, bogies neufs de 2019
-## (page du constructeur des bogies, cfd.group/rolling-stock/bourg-saint-maurice-funicular) ; voie de 1,435 m (fiche
+## (page du constructeur des bogies ; liens dans le complément de la station) ; voie de 1,435 m (fiche
 ## d'un forum de remontées mécaniques, non relue à la source). ESTIMÉ : largeur 3,0 m, hauteur, nombre de
 ## compartiments (4 par voiture), portes, aménagement intérieur, compartiments cloisonnés.
 
