@@ -314,6 +314,20 @@ def completer(releve: Path, complements: dict) -> dict:
             # genre et caractéristiques publiés, à la place de ceux de la carte (ex. un 3S relevé comme téléphérique) :
             # famille, voie (m), places, constructeur, année, diamètre du câble (mm), débit (p/h), espacement (m) ; télésiège :
             # appareil remplacé encore sur la carte, et dont la fiche du même nom n'a pas été rapprochée (Parsa)
+        # funiculaire à l'air libre (« air_libre ») sans « trace » : le tracé en plan de la carte (« axe » de la fiche), en
+        # mètres vers l'est et vers le sud depuis la gare aval (FuniAirLibre le ramène sur ses deux gares)
+        for cle, c in cables.items():
+            if c.get("air_libre") is True and "trace" not in c:
+                lg_f = json.loads((releve / f"{cle}.json").read_text(encoding="utf-8"))
+                axe_f = lg_f.get("axe") or []
+                if len(axe_f) < 2:
+                    raise SystemExit(f"câbles : {cle} est « air_libre » sans tracé (ni « trace », ni « axe » dans le relevé)")
+                la_f, lo_f = float(lg_f["aval"][0]), float(lg_f["aval"][1])
+                m_lon_f = 111320.0 * math.cos(math.radians(la_f))
+                c["trace"] = [[round((float(q[1]) - lo_f) * m_lon_f, 1), round(-(float(q[0]) - la_f) * 111320.0, 1)]
+                              for q in axe_f]
+        for cle, ecarts in ecarts_jumelles.items():
+            cables.setdefault(cle, {}).update(ecarts)
             genres = {"telepherique": "téléphérique", "trois_s": "téléporté tricâble (3S)", "funitel": "funitel",
                       "telecabine": "télécabine", "telesiege_debrayable": "télésiège débrayable",
                       "telesiege_fixe": "télésiège fixe"}

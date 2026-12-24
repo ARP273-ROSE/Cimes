@@ -262,6 +262,18 @@
     "ecart": 4.0,
     "arret": 30.0
    }
+  },
+  "funi_funiculaire_les_arcs_express": {
+   "vehicule": "cabine_funi",
+   "air_libre": true,
+   "ecartement": 1.435,
+   "evitement": [1262, 1472],
+   "entraxe": 3.8,
+   "arrets": [[953, 1, "Montrigon"], [1547, 1, "Les Granges"]],
+   "masse_rame": 24000,
+   "pente_max": 0.39,
+   "diametre_cable": 73,
+   "diametre_inferieur": 46
   }
  },
  "gares_decalees": {
@@ -331,9 +343,22 @@
    "motrice": "amont",
    "puissance_kw": 2100,
    "ecartement_mm": {
-    "valeur": 2000,
-    "source": "carte, non vérifié"
+    "valeur": 1435,
+    "source": "fiche d'un forum de remontées mécaniques (remontees-mecaniques.net, sujet 31093), rendue par un moteur de recherche le 24/12/2026, page non relue ; la carte notait 2000"
    },
+   "rame": {
+    "longueur_m": 26,
+    "voitures": 2,
+    "places": 276,
+    "masse_a_vide_kg": 24000,
+    "source": "cfd.group/rolling-stock/bourg-saint-maurice-funicular, lue le 24/12/2026 (bogies neufs de 2019) ; largeur, hauteur, compartiments et portes non publiés : ESTIMÉS dans le moteur"
+   },
+   "cables_mm": {
+    "superieur": 73,
+    "inferieur": 46,
+    "source": "même fiche de forum, non relue"
+   },
+   "etat": "modélisé le 24/12/2026 (FuniAirLibre, réglages dans « cables ») : tracé de la carte, évitement, deux arrêts (côté des quais ESTIMÉ), profil en long = enveloppe du relief (ESTIMÉ, sans tranchée), entraxe de l'évitement ESTIMÉ",
    "tunnels": 0,
    "viaducs": "plusieurs, dont un sur l'Isère après la gare basse (la carte note toute la voie en pont)",
    "gares": [
