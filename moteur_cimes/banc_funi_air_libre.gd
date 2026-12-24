@@ -199,6 +199,23 @@ func _controles() -> void:
 	_verif("groupe d'exploitation du Funival", grp == "funival", grp)
 	_verif("pannes du Funival", PannesRemontees.du_groupe(grp).size() > 0, "%d pannes" % PannesRemontees.du_groupe(grp).size())
 	_verif("prises de son du funiculaire", lg.famille == "cabine_funi", lg.famille)
+	# arrêts à la demande : sans demande la rame vise la gare du bout, avec une demande l'arrêt ; puis le banc
+	# repasse en arrêts systématiques pour le parcours complet du piéton (qui descend et remonte au premier arrêt)
+	if lg.arrets.size() > 0:
+		var demande: bool = lg.arrets_a_la_demande
+		lg.arrets_a_la_demande = true
+		lg._demandes.clear()
+		lg._but_tenu = NAN
+		var sans: float = lg._but_marche()
+		lg.demander_arret(int(lg._arrets_s[0][1]) if lg._sens > 0.0 else int(lg._arrets_s[lg._arrets_s.size() - 1][1]))
+		lg._but_tenu = NAN
+		var avec: float = lg._but_marche()
+		lg._demandes.clear()
+		lg._but_tenu = NAN
+		var bout: float = lg._x_quai(false) if lg._sens > 0.0 else lg._x_quai(true)
+		_verif("arrêts à la demande : sans demande, la rame vise la gare du bout", absf(sans - bout) < 0.01, "%.0f m pour %.0f m (réglage de la ligne : %s)" % [sans, bout, demande])
+		_verif("arrêts à la demande : une demande fait viser l'arrêt", absf(avec - bout) > 50.0, "%.0f m" % avec)
+		lg.arrets_a_la_demande = false
 	_verif("deux rames à deux voitures", lg.nombre_vehicules() == 2 and (lg._vehicules[0][0] as RameFuniVitree).voitures.size() == 2)
 	# profil : au-dessus du relief, pente bornée
 	var garde_min: float = INF
