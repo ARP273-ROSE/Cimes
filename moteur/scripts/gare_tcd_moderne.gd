@@ -10,9 +10,9 @@ extends RefCounted
 
 const Cab: GDScript = preload("res://scripts/cabine_moderne.gd")
 
-## Quai au-dessus du fond de la fosse (m). ESTIMÉ sur photos, fourchette 0,40 à 0,50 : la seule cote à changer si une
-## mesure est donnée.
-const H_QUAI: float = 0.45
+## Quai au-dessus du fond de la fosse (m) : 0,60, cote donnée par l'utilisateur le 24/12/2026 (« un quai à 60 cm de
+## haut ») — d'abord 0,45, ESTIMÉ sur photos.
+const H_QUAI: float = 0.60
 const Y_DALLE: float = 0.02                  # dessus de la dalle de la fosse au-dessus du sol de la gare
 const Y_QUAI_AVANT: float = 0.15             # quai des autres télécabines (LigneRemontee._quais_cabine)
 const RELEVE: float = H_QUAI + Y_DALLE - Y_QUAI_AVANT
