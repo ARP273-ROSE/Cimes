@@ -3093,7 +3093,7 @@ func _process_corps(delta: float) -> void:
 	_maj_passagers_cabines(delta)
 	if _exploit != null:
 		_exploit.avancer(delta)
-	var but: float = _x_quai(false) if _sens > 0.0 else _x_quai(true)
+	var but: float = _but_marche()
 	if _phase == "quai":
 		_v = 0.0
 		_a = 0.0
@@ -3163,10 +3163,7 @@ func _process_corps(delta: float) -> void:
 			_porte_anim = 0.0
 			_porte_cible = 0.0
 			_depart_demande = false
-			_sens = -_sens
-			# (nouveau voyage : les cabines se vident et se remplissent pour le sens qu'elles vont prendre)
-			_tour_cab = maxi(_tour_cab, 0) + 1
-			_tirer_cabines()
+			_arrivee_au_but(but)
 		if etat == "arret_normal" and va <= 0.0:
 			etat = "arret"
 	vitesse_reelle = absf(_v)
@@ -3174,6 +3171,19 @@ func _process_corps(delta: float) -> void:
 	_maj_positions()
 	_maj_corps_skieur()
 	_dt = 0.0
+
+
+## But de la marche (d du véhicule 0) : le quai de la gare d'en face. (FuniAirLibre : le prochain arrêt.)
+func _but_marche() -> float:
+	return _x_quai(false) if _sens > 0.0 else _x_quai(true)
+
+
+## Arrivé au but : demi-tour (nouveau voyage : les cabines se vident et se remplissent pour le sens qu'elles vont
+## prendre). (FuniAirLibre : à un arrêt intermédiaire, la marche garde son sens.)
+func _arrivee_au_but(_but: float) -> void:
+	_sens = -_sens
+	_tour_cab = maxi(_tour_cab, 0) + 1
+	_tirer_cabines()
 
 
 ## Vitesse permise (m/s, le long de la voie) à la cabine 0 en sr (abscisse le long des rails), vers le quai `but` :

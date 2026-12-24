@@ -660,6 +660,38 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		var ac: Variant = (v as Dictionary).get("alt_cables")             # ([[rang du pylône, altitude du câble (m)]…] publiées)
 		if ac is Array and (ac as Array).size() <= 64:
 			var alts: Dictionary = {}
+		# funiculaire à l'air libre sur tracé courbe (FuniAirLibre) : tracé en plan [[est, sud]…] (m depuis la gare aval),
+		# évitement [début, fin] et arrêts [[distance, côté du quai, nom]…] (m en plan le long de la voie), entraxe des
+		# voies de l'évitement, masse d'une rame à vide (kg), câbles (mm, N)
+		if (v as Dictionary).get("air_libre") is bool:
+			e["air_libre"] = v["air_libre"]
+		var tr_f: Variant = (v as Dictionary).get("trace")
+		if tr_f is Array and (tr_f as Array).size() >= 2 and (tr_f as Array).size() <= 400:
+			var nt_f: Array = []
+			for q in tr_f:
+				if q is Array and (q as Array).size() == 2 and _nombre_dans(q[0], -20000.0, 20000.0) and _nombre_dans(q[1], -20000.0, 20000.0):
+					nt_f.append([float(q[0]), float(q[1])])
+			if nt_f.size() == (tr_f as Array).size():
+				e["trace"] = nt_f
+		var ev_f: Variant = (v as Dictionary).get("evitement")
+		if ev_f is Array and (ev_f as Array).size() == 2 and _nombre_dans(ev_f[0], 0.0, 20000.0) and _nombre_dans(ev_f[1], 0.0, 20000.0) \
+				and float(ev_f[1]) > float(ev_f[0]):
+			e["evitement"] = [float(ev_f[0]), float(ev_f[1])]
+		var ar_f: Variant = (v as Dictionary).get("arrets")
+		if ar_f is Array and (ar_f as Array).size() <= 8:
+			var na_f: Array = []
+			for q in ar_f:
+				if q is Array and (q as Array).size() == 3 and _nombre_dans(q[0], 0.0, 20000.0) and _nombre_dans(q[1], -1.0, 1.0) \
+						and q[2] is String and (q[2] as String).length() <= 40:
+					na_f.append([float(q[0]), float(q[1]), String(q[2])])
+			if na_f.size() == (ar_f as Array).size():
+				e["arrets"] = na_f
+		var bornes_f: Dictionary = {"entraxe": [2.0, 8.0], "masse_rame": [2000.0, 100000.0], "pente_max": [0.05, 0.7],
+			"diametre_cable": [10.0, 100.0], "diametre_inferieur": [10.0, 100.0], "ea_retour": [0.0, 1.0e10],
+			"vitesse_evitement": [0.0, 15.0]}
+		for k_f in bornes_f:
+			if _nombre_dans((v as Dictionary).get(k_f), bornes_f[k_f][0], bornes_f[k_f][1]):
+				e[k_f] = float(v[k_f])
 			for r in ac:
 				if r is Array and (r as Array).size() == 2 and (r[0] is float or r[0] is int) and (r[1] is float or r[1] is int) \
 						and int(r[0]) >= 0 and int(r[0]) < 200 and float(r[1]) > -500.0 and float(r[1]) < 9000.0:
