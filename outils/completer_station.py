@@ -211,6 +211,51 @@ def completer(releve: Path, complements: dict) -> dict:
                     raise SystemExit(f"doublons : {retiree} n'est pas sur le tracé de {gardee} (gare {bout} à {ecart:.0f} m)")
             f_r.unlink()
         bilan["doublons"] = len(doublons)
+    # lignes jumelles : deux téléphériques à voie unique, indépendants, côte à côte (une cabine chacun), relevés comme
+    # deux lignes — {clé: clé de la ligne de référence}. La ligne prend le profil et l'altitude aval de sa référence
+    # (leurs gares partagent le quai du milieu : mêmes niveaux), et ses gares sont ramenées au droit de celles de la
+    # référence (même abscisse le long de l'axe). L'écart en travers à chaque gare (m, signé dans le repère de la
+    # ligne : +x à droite en montant) est rendu aux câbles des deux lignes (« jumelle_aval », « jumelle_amont »).
+    # Rejouable : une ligne déjà alignée ne change plus.
+    ecarts_jumelles: dict = {}
+    jumelles = complements.get("jumelles")
+    if isinstance(jumelles, dict) and jumelles:
+        for cle, ref in jumelles.items():
+            f_c, f_r = releve / f"{cle}.json", releve / f"{ref}.json"
+            if not isinstance(ref, str) or cle == ref or not f_c.is_file() or not f_r.is_file():
+                raise SystemExit(f"jumelles : {cle!r} → {ref!r} (deux lignes du relevé)")
+            a, r = json.loads(f_c.read_text(encoding="utf-8")), json.loads(f_r.read_text(encoding="utf-8"))
+            la0, lo0 = float(r["aval"][0]), float(r["aval"][1])
+            m_lon = 111320.0 * math.cos(math.radians(la0))
+
+            def en_m(pt):                      # (x vers l'est, y vers le sud, autour de la gare aval de la référence)
+                return (float(pt[1]) - lo0) * m_lon, -(float(pt[0]) - la0) * 111320.0
+
+            bx, by = en_m(r["amont"])
+            n = math.hypot(bx, by)
+            ux, uy = bx / n, by / n
+            tx, ty = -uy, ux                   # (+x du repère de la ligne, comme le moteur)
+            ecarts = {}
+            for bout, (ox, oy) in (("aval", (0.0, 0.0)), ("amont", (bx, by))):
+                px, py = en_m(a[bout])
+                e = (px - ox) * tx + (py - oy) * ty
+                if not 3.0 <= abs(e) <= 40.0:
+                    raise SystemExit(f"jumelles : {cle} est à {e:.1f} m de {ref} en gare {bout} (3 à 40 m attendus)")
+                qx, qy = ox + e * tx, oy + e * ty
+                a[bout] = [round(la0 - qy / 111320.0, 7), round(lo0 + qx / m_lon, 7)]
+                ecarts[bout] = round(e, 2)
+            avant = f_c.read_text(encoding="utf-8")
+            a["axe"] = [a["aval"], a["amont"]]
+            a["profil"], a["altitude_aval"] = r["profil"], r["altitude_aval"]
+            note = "profil et altitudes de la ligne jumelle"
+            if note not in a.get("estime", []):
+                a["estime"] = a.get("estime", []) + [note]
+            apres = json.dumps(a, ensure_ascii=False)
+            if apres != avant:
+                f_c.write_text(apres, encoding="utf-8")
+            ecarts_jumelles[ref] = {"jumelle_aval": ecarts["aval"], "jumelle_amont": ecarts["amont"]}
+            ecarts_jumelles[cle] = {"jumelle_aval": -ecarts["aval"], "jumelle_amont": -ecarts["amont"]}
+        bilan["jumelles"] = len(jumelles)
     # lignes à gares intermédiaires en ligne, coupées en tronçons (avant tout ce qui lit leurs clés)
     decoupes = complements.get("decoupes")
     if isinstance(decoupes, dict) and decoupes:
@@ -269,6 +314,20 @@ def completer(releve: Path, complements: dict) -> dict:
                     raise SystemExit("câbles d'une ligne absente du relevé : %s" % cle)
             bilan["cables"] = len(cables)
         cables = {k: dict(v) for k, v in (cables or {}).items()}
+        # funiculaire à l'air libre (« air_libre ») sans « trace » : le tracé en plan de la carte (« axe » de la fiche), en
+        # mètres vers l'est et vers le sud depuis la gare aval (FuniAirLibre le ramène sur ses deux gares)
+        for cle, c in cables.items():
+            if c.get("air_libre") is True and "trace" not in c:
+                lg_f = json.loads((releve / f"{cle}.json").read_text(encoding="utf-8"))
+                axe_f = lg_f.get("axe") or []
+                if len(axe_f) < 2:
+                    raise SystemExit(f"câbles : {cle} est « air_libre » sans tracé (ni « trace », ni « axe » dans le relevé)")
+                la_f, lo_f = float(lg_f["aval"][0]), float(lg_f["aval"][1])
+                m_lon_f = 111320.0 * math.cos(math.radians(la_f))
+                c["trace"] = [[round((float(q[1]) - lo_f) * m_lon_f, 1), round(-(float(q[0]) - la_f) * 111320.0, 1)]
+                              for q in axe_f]
+        for cle, ecarts in ecarts_jumelles.items():
+            cables.setdefault(cle, {}).update(ecarts)
         for cle, entr in entrainements.items():
             cables.setdefault(cle, {}).setdefault("entrainement", entr)
         for cle, siege in sieges.items():
@@ -314,20 +373,6 @@ def completer(releve: Path, complements: dict) -> dict:
             # genre et caractéristiques publiés, à la place de ceux de la carte (ex. un 3S relevé comme téléphérique) :
             # famille, voie (m), places, constructeur, année, diamètre du câble (mm), débit (p/h), espacement (m) ; télésiège :
             # appareil remplacé encore sur la carte, et dont la fiche du même nom n'a pas été rapprochée (Parsa)
-        # funiculaire à l'air libre (« air_libre ») sans « trace » : le tracé en plan de la carte (« axe » de la fiche), en
-        # mètres vers l'est et vers le sud depuis la gare aval (FuniAirLibre le ramène sur ses deux gares)
-        for cle, c in cables.items():
-            if c.get("air_libre") is True and "trace" not in c:
-                lg_f = json.loads((releve / f"{cle}.json").read_text(encoding="utf-8"))
-                axe_f = lg_f.get("axe") or []
-                if len(axe_f) < 2:
-                    raise SystemExit(f"câbles : {cle} est « air_libre » sans tracé (ni « trace », ni « axe » dans le relevé)")
-                la_f, lo_f = float(lg_f["aval"][0]), float(lg_f["aval"][1])
-                m_lon_f = 111320.0 * math.cos(math.radians(la_f))
-                c["trace"] = [[round((float(q[1]) - lo_f) * m_lon_f, 1), round(-(float(q[0]) - la_f) * 111320.0, 1)]
-                              for q in axe_f]
-        for cle, ecarts in ecarts_jumelles.items():
-            cables.setdefault(cle, {}).update(ecarts)
             genres = {"telepherique": "téléphérique", "trois_s": "téléporté tricâble (3S)", "funitel": "funitel",
                       "telecabine": "télécabine", "telesiege_debrayable": "télésiège débrayable",
                       "telesiege_fixe": "télésiège fixe"}

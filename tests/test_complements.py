@@ -62,6 +62,31 @@ def test_doublon_retire_et_rejouable(tmp_path):
         completer_station.completer(r, {"doublons": {"tph_autre": "tph_absent"}})
 
 
+def test_lignes_jumelles_alignees_et_rejouable(tmp_path):
+    """Deux téléphériques à voie unique côte à côte : la seconde ligne prend le profil et l'altitude de la première, ses
+    gares viennent au droit des siennes, et l'écart en travers (signé) est rendu aux câbles des deux lignes."""
+    r = releve(tmp_path)
+    lg = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))
+    lg.update({"aval": [45.0, 6.0], "amont": [45.0, 6.02]})            # (plein est : +x du repère de la ligne au sud)
+    (r / "tph_essai.json").write_text(json.dumps(lg), encoding="utf-8")
+    # 9 m au nord de la première, sa gare aval 3 m trop à l'est, un autre profil
+    autre = dict(lg, cle="tph_essai_2", aval=[45.0 + 9.0 / 111320.0, 6.0 + 3.0 / (111320.0 * 0.70710678)],
+                 amont=[45.0 + 8.0 / 111320.0, 6.02], altitude_aval=float(lg["altitude_aval"]) + 2.0)
+    (r / "tph_essai_2.json").write_text(json.dumps(autre), encoding="utf-8")
+    regl = {"jumelles": {"tph_essai_2": "tph_essai"}, "cabines": {"tph_essai": "#cc1a1f"}}
+    for _ in range(2):
+        assert completer_station.completer(r, regl)["jumelles"] == 1
+        j = json.loads((r / "tph_essai_2.json").read_text(encoding="utf-8"))
+        assert j["profil"] == lg["profil"] and j["altitude_aval"] == lg["altitude_aval"]
+        assert abs(j["aval"][1] - 6.0) < 2e-7 and abs(j["aval"][0] - (45.0 + 9.0 / 111320.0)) < 2e-7
+        cables = json.loads((r / "moteur" / "livrees.json").read_text(encoding="utf-8"))["cables"]
+        assert cables["tph_essai"]["jumelle_aval"] == pytest.approx(-9.0, abs=0.02)
+        assert cables["tph_essai"]["jumelle_amont"] == pytest.approx(-8.0, abs=0.02)
+        assert cables["tph_essai_2"]["jumelle_aval"] == pytest.approx(9.0, abs=0.02)
+    with pytest.raises(SystemExit):
+        completer_station.completer(r, {"jumelles": {"tph_essai_2": "tph_absent"}})
+
+
 def test_ligne_inconnue_refusee(tmp_path):
     with pytest.raises(SystemExit):
         completer_station.completer(releve(tmp_path), {"lignes": {"tph_absent": {"altitude_amont": 1.0}}})

@@ -1,5 +1,5 @@
 {
- "sources": "Relevé : OpenStreetMap (ODbL) et RGE ALTI de l'IGN à 25 m ; fiches chiffrées posées par outils/fiches_remontees.py (fiches du domaine). LIGNES RETIRÉES À LA MAIN du relevé avant ce complément (clé « hors_domaine », lue par aucun outil : le schéma n'a pas encore de clé pour écarter une ligne) : six lignes de La Rosière et huit de Tignes prises dans l'emprise rectangulaire (Tignes a sa propre station), et « Funiculaire 1 » (voie 173434124), qui n'est pas un appareil mais la seconde voie de l'évitement du funiculaire. Vanoise Express (Peisey-Vallandry – Montchavin) : deux lignes indépendantes à voie unique, une cabine à deux niveaux par ligne, aucun pylône, 1 824 m, 64 m de dénivelé, 12,5 m/s, 2 000 p/h pour les deux lignes, 200 places par cabine, 2003, 380 m au-dessus du sol, trajet 3 min 50 (page du constructeur, poma.net/en/work/vanoise-express-ropeway, lue le 24/12/2026) ; 187 passagers + 1 cabinier, caisses à deux niveaux d'un carrossier italien, par voie deux porteurs de 75 mm, un tracteur de 45 mm, deux câbles de 42 mm portant le brin de retour, moteur de 530 kW, gare motrice côté Plan-Peisey, câbles remplacés en 2008 après l'arrêt de l'hiver 2007-2008 (fr.wikipedia.org/wiki/Vanoise_Express, lue le 24/12/2026). Le moteur ne sait dessiner qu'un va-et-vient à deux voies : les deux lignes de la carte (à 9,7 m l'une de l'autre côté Montchavin, 7,5 m côté Peisey) sont réunies en UNE ligne à deux voies écartées de 8,5 m (ESTIMÉ d'après la carte), la seconde retirée par « doublons » ; les deux cabines y roulent en opposition, ce qui n'est pas le fonctionnement réel (lignes indépendantes). Diamètre de câble de la ligne = tracteur 45 mm. Altitudes des gares : celles du relief à 25 m (1 543 m et 1 604 m), non recalées. Funiculaire de Bourg-Saint-Maurice à Arc 1600 : ouvert en 1989, voie unique à évitement central (Abt), aucun tunnel, plusieurs viaducs dont un sur l'Isère après la gare basse, pente maximale 39 % près des Granges, deux rames de 270 personnes, vitesse 10 à 12 m/s (44 km/h), sept minutes sans arrêt, 3 000 p/h, arrêts de Montrigon et des Granges (un quai latéral chacun ; quand une rame y marque l'arrêt, l'autre attend en ligne), caisses entièrement vitrées posées en 2019 sur les bogies d'origine (fr.wikipedia.org/wiki/Funiculaire_Arc-en-Ciel, lue le 24/12/2026 : 2 875 m, 810 m de dénivelé) ; 2 885 m développés, 818 m de dénivelé, trajet 7 min 10, motrice en gare amont, trois moteurs à courant continu, 2 100 kW, arrêts à 1 023 m et 1 222 m (forum de remontees-mecaniques.net, sujet 31093, d'après un moteur de recherche le 24/12/2026 : page non lue directement). Tracé, abscisses et altitudes des gares de la clé « appareils_a_modeliser » : mesurés sur la voie 15220104 de la carte (2 747 m en plan, 2 894 m développés avec les altitudes des gares de la carte : concorde avec les 2 885 m publiés) ; écartement 2 000 mm et vitesses limites 45 et 25 km/h : étiquettes de la carte, non vérifiées. Le relevé du jeu, lui, tient la ligne pour une DROITE entre ses gares (2 454 m) : le funiculaire n'est pas dessiné tant que le moteur n'a pas de funiculaire à l'air libre (pas de « vehicule » dans « cables »). Funitel de la Grande Rochette : le rapprochement par le nom lui donnait la fiche du bicâble de 1965 qu'il a remplacé ; funitel débrayable de 2000, cabines de 26 places (fiche 154 de remontees-mecaniques.net ; places : carte et skiresort.info). Sa vitesse (6 m/s), son débit (2 800 p/h) et son espacement (200 m) ne sont pas publiés dans ce qui a été lu : ESTIMÉS. Télébus (3 cabines de 12, 1991, 5 m/s), Télébuffette (2 cabines de 10, 2008, 6 m/s) et Cabriolet (2 cabines de 16, 2003, 239 m, trajet 120 s) : télécabines à va-et-vient par trains (fiches 5481, 2906 et 8489), rendues par la marche pulsée à deux trains ; le moteur y met ses petites cabines de 4 places (cabines de 10, 12 ou 16 places, ouvertes pour le Cabriolet : pas de modèle). Écart des cabines, durée d'arrêt, et vitesse du Cabriolet (4 m/s) : ESTIMÉS. Télémétro : va-et-vient de 24 places (fiche 5017), et non 60. Transarc 1 et 2 : un seul appareil en deux tronçons de 2024, 7 m/s, 3 600 p/h, cabines de 10 places espacées de 70 m, câble de 52 mm (fiche 9309) ; gare intermédiaire commune sur la carte (même nœud). Glaciers : un seul appareil en deux tronçons ; les cabines partent de la Roche de Mio, descendent au col de la Chiaupe puis montent au glacier : le premier tronçon, dessiné du col vers la Roche de Mio sur la carte, est retourné (« inverse »). La fiche 8802 compte 25 pylônes pour les deux tronçons : la pose automatique les mettait tous sur le premier (1 027 m) ; ses 8 pylônes de la carte sont repris (« pylones_carte »), galets par défaut. Vitesse du second tronçon : celle du premier (6 m/s, même câble d'entraînement supposé : ESTIMÉ). Roche de Mio 1 et 2 : cabines de 10 places, 2 700 p/h, deux tronçons qu'une gare accouple ou sépare (mon-sejour-en-montagne.com, articles sur la télécabine de la Roche de Mio, d'après un moteur de recherche le 24/12/2026) ; laissés en deux lignes distinctes : leurs gares sont à 31 m l'une de l'autre sur la carte et les axes font 79°. Aiguille Rouge : téléphérique de 1981 à cabine rouge (lesarcs.com, page de la passerelle de l'Aiguille Rouge ; teinte exacte ESTIMÉE) ; vitesse non publiée dans ce qui a été lu (10 m/s par défaut). Gares décalées : la gare aval du second tronçon de la Roche de Mio et celle du Lac Noir sont avancées sur leur axe (20 et 25 m), leurs emprises dans le jeu recouvrant la gare voisine (outils/chevauchement_gares.py sur banc_altitude_gares, 24/12/2026). Télévillage (Peisey – Plan-Peisey) : genre et cabines de la carte, non vérifiés.",
+ "sources": "Relevé : OpenStreetMap (ODbL) et RGE ALTI de l'IGN à 25 m ; fiches chiffrées posées par outils/fiches_remontees.py (fiches du domaine). LIGNES RETIRÉES À LA MAIN du relevé avant ce complément (clé « hors_domaine », lue par aucun outil : le schéma n'a pas encore de clé pour écarter une ligne) : six lignes de La Rosière et huit de Tignes prises dans l'emprise rectangulaire (Tignes a sa propre station), et « Funiculaire 1 » (voie 173434124), qui n'est pas un appareil mais la seconde voie de l'évitement du funiculaire. Vanoise Express (Peisey-Vallandry – Montchavin) : deux lignes indépendantes à voie unique, une cabine à deux niveaux par ligne, aucun pylône, 1 824 m, 64 m de dénivelé, 12,5 m/s, 2 000 p/h pour les deux lignes, 200 places par cabine, 2003, 380 m au-dessus du sol, trajet 3 min 50 (page du constructeur, poma.net/en/work/vanoise-express-ropeway, lue le 24/12/2026) ; 187 passagers + 1 cabinier, caisses à deux niveaux d'un carrossier italien, par voie deux porteurs de 75 mm, un tracteur de 45 mm, deux câbles de 42 mm portant le brin de retour, moteur de 530 kW, gare motrice côté Plan-Peisey, câbles remplacés en 2008 après l'arrêt de l'hiver 2007-2008 (fr.wikipedia.org/wiki/Vanoise_Express, lue le 24/12/2026). Les deux lignes de la carte (à 9,7 m l'une de l'autre côté Montchavin, 7,5 m côté Peisey) restent DEUX lignes à voie unique (câbles : « voie_unique »), une cabine à deux niveaux chacune (« cabine » : « deux_etages »), sans cabine en opposition ; la seconde prend le profil et les altitudes de la première et ses gares sont ramenées au droit des siennes (« jumelles ») : elles partagent le quai du milieu. Débit de 2 000 p/h pour les deux lignes, soit 1 000 par ligne. Porteurs de 75 mm (fiche) ; tension horizontale d'une voie 3,4 MN (ESTIMÉ : un tiers de la charge de rupture de deux câbles clos de 75 mm ; flèche de 76 m à vide et de 114 m sous la cabine pleine à mi-portée). Cotes des cabines et forme des gares ESTIMÉES (non publiées dans ce qui a été lu) ; poids d'une cabine en charge 29 000 daN (fiche citée par un moteur de recherche, page non lue à la source). Embarquement et débarquement des deux côtés de la cabine (même réserve). Diamètre de câble de la ligne = tracteur 45 mm. Altitudes des gares : celles du relief à 25 m (1 543 m et 1 604 m), non recalées. Funiculaire de Bourg-Saint-Maurice à Arc 1600 : ouvert en 1989, voie unique à évitement central (Abt), aucun tunnel, plusieurs viaducs dont un sur l'Isère après la gare basse, pente maximale 39 % près des Granges, deux rames de 270 personnes, vitesse 10 à 12 m/s (44 km/h), sept minutes sans arrêt, 3 000 p/h, arrêts de Montrigon et des Granges (un quai latéral chacun ; quand une rame y marque l'arrêt, l'autre attend en ligne), caisses entièrement vitrées posées en 2019 sur les bogies d'origine (fr.wikipedia.org/wiki/Funiculaire_Arc-en-Ciel, lue le 24/12/2026 : 2 875 m, 810 m de dénivelé) ; 2 885 m développés, 818 m de dénivelé, trajet 7 min 10, motrice en gare amont, trois moteurs à courant continu, 2 100 kW, arrêts à 1 023 m et 1 222 m (forum de remontees-mecaniques.net, sujet 31093, d'après un moteur de recherche le 24/12/2026 : page non lue directement). Tracé, abscisses et altitudes des gares de la clé « appareils_a_modeliser » : mesurés sur la voie 15220104 de la carte (2 747 m en plan, 2 894 m développés avec les altitudes des gares de la carte : concorde avec les 2 885 m publiés) ; écartement 2 000 mm et vitesses limites 45 et 25 km/h : étiquettes de la carte, non vérifiées. Le relevé du jeu, lui, tient la ligne pour une DROITE entre ses gares (2 454 m) : le funiculaire n'est pas dessiné tant que le moteur n'a pas de funiculaire à l'air libre (pas de « vehicule » dans « cables »). Funitel de la Grande Rochette : le rapprochement par le nom lui donnait la fiche du bicâble de 1965 qu'il a remplacé ; funitel débrayable de 2000, cabines de 26 places (fiche 154 de remontees-mecaniques.net ; places : carte et skiresort.info). Sa vitesse (6 m/s), son débit (2 800 p/h) et son espacement (200 m) ne sont pas publiés dans ce qui a été lu : ESTIMÉS. Télébus (3 cabines de 12, 1991, 5 m/s), Télébuffette (2 cabines de 10, 2008, 6 m/s) et Cabriolet (2 cabines de 16, 2003, 239 m, trajet 120 s) : télécabines à va-et-vient par trains (fiches 5481, 2906 et 8489), rendues par la marche pulsée à deux trains ; le moteur y met ses petites cabines de 4 places (cabines de 10, 12 ou 16 places, ouvertes pour le Cabriolet : pas de modèle). Écart des cabines, durée d'arrêt, et vitesse du Cabriolet (4 m/s) : ESTIMÉS. Télémétro : va-et-vient de 24 places (fiche 5017), et non 60. Transarc 1 et 2 : un seul appareil en deux tronçons de 2024, 7 m/s, 3 600 p/h, cabines de 10 places espacées de 70 m, câble de 52 mm (fiche 9309) ; gare intermédiaire commune sur la carte (même nœud). Glaciers : un seul appareil en deux tronçons ; les cabines partent de la Roche de Mio, descendent au col de la Chiaupe puis montent au glacier : le premier tronçon, dessiné du col vers la Roche de Mio sur la carte, est retourné (« inverse »). La fiche 8802 compte 25 pylônes pour les deux tronçons : la pose automatique les mettait tous sur le premier (1 027 m) ; ses 8 pylônes de la carte sont repris (« pylones_carte »), galets par défaut. Vitesse du second tronçon : celle du premier (6 m/s, même câble d'entraînement supposé : ESTIMÉ). Roche de Mio 1 et 2 : cabines de 10 places, 2 700 p/h, deux tronçons qu'une gare accouple ou sépare (mon-sejour-en-montagne.com, articles sur la télécabine de la Roche de Mio, d'après un moteur de recherche le 24/12/2026) ; laissés en deux lignes distinctes : leurs gares sont à 31 m l'une de l'autre sur la carte et les axes font 79°. Aiguille Rouge : téléphérique de 1981 à cabine rouge (lesarcs.com, page de la passerelle de l'Aiguille Rouge ; teinte exacte ESTIMÉE) ; vitesse non publiée dans ce qui a été lu (10 m/s par défaut). Gares décalées : la gare aval du second tronçon de la Roche de Mio et celle du Lac Noir sont avancées sur leur axe (20 et 25 m), leurs emprises dans le jeu recouvrant la gare voisine (outils/chevauchement_gares.py sur banc_altitude_gares, 24/12/2026). Télévillage (Peisey – Plan-Peisey) : genre et cabines de la carte, non vérifiés.",
  "hors_domaine": [
   "tapis_lutins",
   "tk_lievre_blanc_1",
@@ -17,7 +17,7 @@
   "tsf4_grand_huit",
   "funi_funiculaire_1"
  ],
- "doublons": {
+ "jumelles": {
   "tph200_vanoise_express_2": "tph200_vanoise_express_1"
  },
  "lignes": {
@@ -25,9 +25,18 @@
    "vitesse": 12.5,
    "places": 200,
    "annee": 2003,
-   "debit": 2000,
+   "debit": 1000,
    "voie": 8.5,
    "diametre_cable": 45
+  },
+  "tph200_vanoise_express_2": {
+   "vitesse": 12.5,
+   "places": 200,
+   "annee": 2003,
+   "debit": 1000,
+   "voie": 8.5,
+   "diametre_cable": 45,
+   "constructeur": "Poma"
   },
   "funi_funiculaire_les_arcs_express": {
    "vitesse": 12.0,
@@ -237,7 +246,17 @@
  "cables": {
   "tph200_vanoise_express_1": {
    "porteurs": 2,
-   "voie": 8.5
+   "cabine": "deux_etages",
+   "voie_unique": true,
+   "diametre_porteur": 75,
+   "tension_h": 3400000
+  },
+  "tph200_vanoise_express_2": {
+   "porteurs": 2,
+   "cabine": "deux_etages",
+   "voie_unique": true,
+   "diametre_porteur": 75,
+   "tension_h": 3400000
   },
   "3s_telebus": {
    "pulse": {
@@ -302,7 +321,11 @@
     "places": 200,
     "passagers": 187,
     "cabinier": 1,
-    "cotes": "non publiées dans ce qui a été lu"
+    "cotes": "non publiées dans ce qui a été lu",
+    "poids_en_charge_daN": {
+     "valeur": 29000,
+     "source": "fiche citée par un moteur de recherche, page non lue à la source"
+    }
    },
    "cables_par_voie": {
     "porteurs": [
@@ -325,7 +348,8 @@
    "lignes_de_la_carte": [
     48061002,
     818116169
-   ]
+   ],
+   "etat": "modélisé le 24/12/2026 : deux lignes à voie unique, cabine à deux niveaux, gares à deux quais superposés (cotes des cabines et forme des gares ESTIMÉES)"
   },
   "funi_funiculaire_les_arcs_express": {
    "genre": "funiculaire à l'air libre, voie unique, évitement central, deux rames en va-et-vient",
