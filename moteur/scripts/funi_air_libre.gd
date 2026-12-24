@@ -637,6 +637,7 @@ func _construire_corps() -> void:
 		_dessiner_gare(g)
 		await _pause("funiculaire à l'air libre : gares")
 	_batiments()
+	_amenager_relief.call_deferred()
 	_cables_inferieurs()
 	await _pause("funiculaire à l'air libre : bâtiments")
 	for k in range(2):
@@ -935,7 +936,27 @@ func _marches(n: Node3D, a1: Vector3, a2: Vector3, w: float, b: Basis) -> void:
 
 ## Bâtiments sobres aux deux bouts : halle d'accueil à l'aval (derrière le butoir), bâtiment des machines à l'amont
 ## (au-delà du bout de la voie : poulie motrice derrière une façade vitrée). Butoirs.
+var _volumes_halle: Array = []
+
+
+## (pas celui du Funival : ni portail, ni salle souterraine ; seulement l'intérieur des deux halles)
+func _amenager_relief() -> void:
+	if relief_trous == null or not is_instance_valid(relief_trous) or not is_inside_tree() or _volumes_halle.is_empty():
+		return
+	var l: Array = []
+	for v in _volumes_halle:
+		l.append(global_transform * (v as Transform3D))
+	relief_trous.percer_volume("%s_halles" % name, l)
+
+
+func _reboucher_fosses() -> void:
+	super._reboucher_fosses()
+	if relief_trous != null and is_instance_valid(relief_trous):
+		relief_trous.reboucher_volume("%s_halles" % name)
+
+
 func _batiments() -> void:
+	_volumes_halle.clear()
 	var g: Node3D = Node3D.new()
 	g.name = "Batiments"
 	g.set_meta("portee_loin", true)
@@ -948,10 +969,14 @@ func _batiments() -> void:
 		# butoir
 		RemonteeKit.boite(g, Vector3(2.2, 1.1, 0.8), Transform3D(b, xf.origin + av * 0.6 + Vector3(0, 0.55, 0)), "jaune_securite")
 		var c: Vector3 = xf.origin + av * 9.0
-		var sol: float = minf(_sol_l(c), xf.origin.y - 1.0)
+		# (amont : la dalle descend sous la poulie motrice, dont la moitié basse tourne dans sa fosse)
+		var sol: float = minf(_sol_l(c), xf.origin.y - (2.3 if amont else 1.0))
 		var ht: float = (xf.origin.y + 7.0 if amont else xf.origin.y + 5.5) - sol
 		var lx: float = 13.0
 		var lz: float = 11.0
+		# le relief est percé dans la halle (adossée à la pente, il la remplissait : poulie à demi enterrée, vue du
+		# 24/12/2026) ; les murs et la dalle le retiennent
+		_volumes_halle.append(Transform3D(Basis(b.x * (lx * 0.5 - 0.1), Vector3(0.0, ht * 0.5, 0.0), b.z * (lz * 0.5 - 0.1)), Vector3(c.x, sol + ht * 0.5, c.z)))
 		# murs latéraux et de fond, toit, dalle
 		for sx in [-1.0, 1.0]:
 			RemonteeKit.boite(g, Vector3(0.35, ht, lz), Transform3D(b, Vector3(c.x, sol + ht * 0.5, c.z) + b.x * (sx * lx * 0.5)), "crepi")
