@@ -2,6 +2,8 @@
 
 ## À venir
 
+## 0.2.29 — Fiches des remontées, chalet d'opérateur, profil à l'échelle (24/12/2026)
+
 - **Fiches des remontées** : le bouton FICHE du pupitre donne maintenant la fiche de chaque remontée dans toutes les
   stations (557 fiches ; seule Tignes – Val d'Isère en avait) : type, constructeur, année, longueur, dénivelé,
   altitudes, débit, vitesse, places, pylônes, câble. Une valeur non trouvée n'est pas inventée.
