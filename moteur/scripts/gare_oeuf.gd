@@ -152,7 +152,6 @@ func dessiner(aval: bool) -> void:
 	var y_v: float = (l.point(s0 + 1.0)[0] as Vector3).y
 	y0[String((l._zones[0] if aval else l._zones[1])[2])] = y_v
 	var y_toit: float = y_v + LigneRemontee.Y_CAPOT
-	var y_r: float = float(g["y_galet"]) - float(g["r_galet"])
 	# galets par file : [x, plus grand |z|]
 	var files: Dictionary = {}
 	for c in g["galets"]:
@@ -161,6 +160,8 @@ func dessiner(aval: bool) -> void:
 	var R: float = l.voie * 0.5
 	for xf in files:
 		var exterieur: bool = float(xf) > 0.4
+		# (galets hauts de la pince, plus petits : leur rail est plus haut — PinceCable.r_galet)
+		var y_r: float = float(g["y_galet"]) - PinceCable.r_galet(g, float(xf))
 		# dans le demi-tour, les galets de tête et de queue de la pince (droite) s'écartent de la courbe : fer plus large
 		var ec: float = sqrt((R + float(xf)) * (R + float(xf)) + float(files[xf]) * float(files[xf])) - R - float(xf)
 		var pts: PackedVector3Array = PackedVector3Array()

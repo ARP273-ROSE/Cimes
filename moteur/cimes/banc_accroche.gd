@@ -346,7 +346,7 @@ func _mesurer_came() -> void:
 					if float(r[1]) < float(best[1]):
 						best = r
 						dl = ra[1][mini(int(r[2]) + 1, ra[1].size() - 1)]
-				var jeu: float = (c.y - float(go.g["r_galet"]) - float(best[0])) * 1000.0
+				var jeu: float = (c.y - float(n.get_meta("r", go.g["r_galet"])) - float(best[0])) * 1000.0
 				var tour: bool = minf(u, lz - u) > _lg.l_gare
 				var nom: String = "jeu galet/rail, " + ("contour" if tour else "lanceur")
 				if minf(u, lz - u) > GareOeuf.D_POSE:

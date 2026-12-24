@@ -3436,6 +3436,7 @@ func _suspente_modele(hs: float) -> bool:
 		var ky: float = (hs + pivot.y) / (H_SUSP_CABINE + pivot.y)
 		bk.transform = Transform3D(Basis.from_scale(Vector3(1, ky, 1)), Vector3(0, pivot.y * (1.0 - ky), 0))
 		add_child(bk)
+		PinceCable.habiller_suspente_oeuf(self, bk)      # (tube galvanisé, tête carrée, étriers, catadioptre)
 		return true
 	var c: Array = SUSP_MODELES.get(_glb_caisse(), [])
 	if c.is_empty() or not Modeles3D.existe(c[0]):
