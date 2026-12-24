@@ -257,3 +257,18 @@ def test_croisements_deduits_imposes_interdits(tmp_path):
     assert completer_station.completer(r, {"croisements": {"pylones": [["tsd_a", 1, 0, 9.5]]}})["hauteurs_croisement"] == 1
     g = json.loads((r / "moteur" / "gares.json").read_text(encoding="utf-8"))
     assert g["hauteurs_croisement"] == [["tsd_a", 1, 0.0, 9.5]]
+
+
+def test_hors_domaine_retire_et_rejouable(tmp_path):
+    """Ligne d'une station voisine prise dans l'emprise : retirée par sa clé, deux fois de suite sans erreur."""
+    r = releve(tmp_path)
+    lg = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))
+    (r / "tk_voisin.json").write_text(json.dumps(dict(lg, cle="tk_voisin")), encoding="utf-8")
+    (r / "station.json").write_text("{}", encoding="utf-8")
+    for _ in range(2):
+        completer_station.completer(r, {"hors_domaine": ["tk_voisin"]})
+        assert not (r / "tk_voisin.json").exists() and (r / "tph_essai.json").is_file()
+    for mauvaise in ("station", "../ailleurs", 3):
+        with pytest.raises(SystemExit):
+            completer_station.completer(r, {"hors_domaine": [mauvaise]})
+    assert (r / "station.json").is_file()

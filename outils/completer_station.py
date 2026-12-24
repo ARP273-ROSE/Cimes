@@ -185,6 +185,16 @@ def completer(releve: Path, complements: dict) -> dict:
     bilan = {"trains": 0, "edifices": 0}
     # ligne relevée deux fois (deux voies de la carte sur le même tracé) : {clé retirée: clé gardée}. Retirée seulement
     # si ses deux gares sont à moins de 15 m de celles de la ligne gardée. Rejouable : rien si elle n'est plus là.
+    # ligne prise dans le rectangle de l'emprise mais qui n'est pas du domaine (station voisine, seconde voie d'un
+    # évitement) : liste de clés retirées du relevé. Rejouable : rien si la ligne n'est plus là ; un relevé refait
+    # les ramène, le complément les retire de nouveau.
+    hors = complements.get("hors_domaine")
+    if isinstance(hors, list) and hors:
+        for cle in hors:
+            if not isinstance(cle, str) or not re.fullmatch(r"[a-z0-9_]+", cle) or cle == "station":
+                raise SystemExit(f"hors_domaine : {cle!r} n'est pas une clé de remontée")
+            (releve / f"{cle}.json").unlink(missing_ok=True)
+        bilan["hors_domaine"] = len(hors)
     doublons = complements.get("doublons")
     if isinstance(doublons, dict) and doublons:
         for retiree, gardee in doublons.items():
