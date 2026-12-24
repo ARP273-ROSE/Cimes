@@ -118,6 +118,12 @@ func _sol_sous(p: Vector3, masque: int) -> float:
 func _controles() -> void:
 	var lg: FuniSouterrain = _lg
 	var L: float = lg.longueur_h()
+	# même exploitation que le Funival : pupitre et commandes du groupe « funival », ses pannes, ses prises de son
+	var grp: String = ExploitationRemontee.groupe_de(lg)
+	_verif("groupe d'exploitation du Funival", grp == "funival", grp)
+	_verif("pannes du Funival", PannesRemontees.du_groupe(grp).size() == PannesRemontees.du_groupe("funival").size()
+			and PannesRemontees.du_groupe(grp).size() > 0, "%d pannes" % PannesRemontees.du_groupe(grp).size())
+	_verif("prises de son du funiculaire", lg.famille == "cabine_funi", lg.famille)
 	_verif("roche au-dessus de la voie", lg.couverture_min >= COUV_MINI, "%.1f m au plus juste, à %.0f m" % [lg.couverture_min, lg.d_couverture_min])
 	_verif("pente au plus 63 %", lg.pente_maxi_voie <= FuniSouterrain.PENTE_MAXI + 0.001, "%.1f %%" % (lg.pente_maxi_voie * 100.0))
 	print("FUNI_SOUT voie : rails %.1f → %.1f m, longueur le long des rails %.0f m, évitement à %.0f m (plan), galeries %.0f et %.0f m" % [

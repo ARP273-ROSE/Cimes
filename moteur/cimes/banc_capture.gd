@@ -39,6 +39,7 @@ var _camera: Vector3 = Vector3.INF
 var _vise: Vector3 = Vector3.INF
 var _pose: int = 0
 var couper_piques: bool = true     # (faux : banc qui contrôle les piques, banc_arret_jeu)
+var _fiche_dite: bool = false
 var _attendre_ligne: String = ""   # (--attendre-ligne=CLÉ : caméra libre, capture seulement une fois cette ligne construite)
 var _batterie: String = ""         # (--batterie=amont|aval : caméra posée près de la batterie de galets de ce nez)
 var _batterie_cam: Vector3 = Vector3.INF
@@ -278,6 +279,10 @@ func _ligne_prete() -> bool:
 	if not ok and _f > 12000:
 		print("LIGNE ÉCHEC : %s pas construite" % _attendre_ligne)
 		quit(1)
+	if ok and not _fiche_dite and _lg_attendue is LigneRemontee:
+		# (la fiche du pupitre de cette ligne, telle que le joueur la lit : contrôle des fiches des stations)
+		_fiche_dite = true
+		print("FICHE %s : %s" % [_attendre_ligne, FichesRemontees.texte(_lg_attendue).replace("\n", " | ")])
 	return ok
 
 

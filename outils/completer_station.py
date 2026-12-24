@@ -769,6 +769,9 @@ def main() -> None:
     import vitesses_remontees
     print(json.dumps({"vitesses": vitesses_remontees.regler_releve(Path(sys.argv[1]))}))
     print(json.dumps({"virages": axes_remontees.poser_axes(Path(sys.argv[1]))}))
+    # fiches affichées au poste de conduite : toujours celles du relevé complété
+    import fiches_info_station
+    print(json.dumps({"fiches": fiches_info_station.ecrire(Path(sys.argv[1]))}))
 
 
 if __name__ == "__main__":

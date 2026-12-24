@@ -2,6 +2,10 @@
 
 ## À venir
 
+- **Fiches des remontées** : le bouton FICHE du pupitre donne maintenant la fiche de chaque remontée dans toutes les
+  stations (557 fiches ; seule Tignes – Val d'Isère en avait) : type, constructeur, année, longueur, dénivelé,
+  altitudes, débit, vitesse, places, pylônes, câble. Une valeur non trouvée n'est pas inventée.
+- **Profil de la ligne** au pupitre : même échelle pour la longueur et l'altitude (les pentes paraissaient plus raides).
 - **Version web** : une coupure de réseau n'est plus signalée comme un plantage.
 - **Chalet d'opérateur** : les télésièges et télécabines construits depuis 2005 ont, en bas comme en haut, un chalet
   contemporain d'après photo — bardage de mélèze clair, toit plat qui se retourne en arrondi sur un pignon, auvent,
