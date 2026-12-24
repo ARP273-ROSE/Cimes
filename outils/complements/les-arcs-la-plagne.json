@@ -1,0 +1,739 @@
+{
+ "sources": "Relevé : OpenStreetMap (ODbL) et RGE ALTI de l'IGN à 25 m ; fiches chiffrées posées par outils/fiches_remontees.py (fiches du domaine). LIGNES RETIRÉES À LA MAIN du relevé avant ce complément (clé « hors_domaine », lue par aucun outil : le schéma n'a pas encore de clé pour écarter une ligne) : six lignes de La Rosière et huit de Tignes prises dans l'emprise rectangulaire (Tignes a sa propre station), et « Funiculaire 1 » (voie 173434124), qui n'est pas un appareil mais la seconde voie de l'évitement du funiculaire. Vanoise Express (Peisey-Vallandry – Montchavin) : deux lignes indépendantes à voie unique, une cabine à deux niveaux par ligne, aucun pylône, 1 824 m, 64 m de dénivelé, 12,5 m/s, 2 000 p/h pour les deux lignes, 200 places par cabine, 2003, 380 m au-dessus du sol, trajet 3 min 50 (page du constructeur, poma.net/en/work/vanoise-express-ropeway, lue le 24/12/2026) ; 187 passagers + 1 cabinier, caisses à deux niveaux d'un carrossier italien, par voie deux porteurs de 75 mm, un tracteur de 45 mm, deux câbles de 42 mm portant le brin de retour, moteur de 530 kW, gare motrice côté Plan-Peisey, câbles remplacés en 2008 après l'arrêt de l'hiver 2007-2008 (fr.wikipedia.org/wiki/Vanoise_Express, lue le 24/12/2026). Le moteur ne sait dessiner qu'un va-et-vient à deux voies : les deux lignes de la carte (à 9,7 m l'une de l'autre côté Montchavin, 7,5 m côté Peisey) sont réunies en UNE ligne à deux voies écartées de 8,5 m (ESTIMÉ d'après la carte), la seconde retirée par « doublons » ; les deux cabines y roulent en opposition, ce qui n'est pas le fonctionnement réel (lignes indépendantes). Diamètre de câble de la ligne = tracteur 45 mm. Altitudes des gares : celles du relief à 25 m (1 543 m et 1 604 m), non recalées. Funiculaire de Bourg-Saint-Maurice à Arc 1600 : ouvert en 1989, voie unique à évitement central (Abt), aucun tunnel, plusieurs viaducs dont un sur l'Isère après la gare basse, pente maximale 39 % près des Granges, deux rames de 270 personnes, vitesse 10 à 12 m/s (44 km/h), sept minutes sans arrêt, 3 000 p/h, arrêts de Montrigon et des Granges (un quai latéral chacun ; quand une rame y marque l'arrêt, l'autre attend en ligne), caisses entièrement vitrées posées en 2019 sur les bogies d'origine (fr.wikipedia.org/wiki/Funiculaire_Arc-en-Ciel, lue le 24/12/2026 : 2 875 m, 810 m de dénivelé) ; 2 885 m développés, 818 m de dénivelé, trajet 7 min 10, motrice en gare amont, trois moteurs à courant continu, 2 100 kW, arrêts à 1 023 m et 1 222 m (forum de remontees-mecaniques.net, sujet 31093, d'après un moteur de recherche le 24/12/2026 : page non lue directement). Tracé, abscisses et altitudes des gares de la clé « appareils_a_modeliser » : mesurés sur la voie 15220104 de la carte (2 747 m en plan, 2 894 m développés avec les altitudes des gares de la carte : concorde avec les 2 885 m publiés) ; écartement 2 000 mm et vitesses limites 45 et 25 km/h : étiquettes de la carte, non vérifiées. Le relevé du jeu, lui, tient la ligne pour une DROITE entre ses gares (2 454 m) : le funiculaire n'est pas dessiné tant que le moteur n'a pas de funiculaire à l'air libre (pas de « vehicule » dans « cables »). Funitel de la Grande Rochette : le rapprochement par le nom lui donnait la fiche du bicâble de 1965 qu'il a remplacé ; funitel débrayable de 2000, cabines de 26 places (fiche 154 de remontees-mecaniques.net ; places : carte et skiresort.info). Sa vitesse (6 m/s), son débit (2 800 p/h) et son espacement (200 m) ne sont pas publiés dans ce qui a été lu : ESTIMÉS. Télébus (3 cabines de 12, 1991, 5 m/s), Télébuffette (2 cabines de 10, 2008, 6 m/s) et Cabriolet (2 cabines de 16, 2003, 239 m, trajet 120 s) : télécabines à va-et-vient par trains (fiches 5481, 2906 et 8489), rendues par la marche pulsée à deux trains ; le moteur y met ses petites cabines de 4 places (cabines de 10, 12 ou 16 places, ouvertes pour le Cabriolet : pas de modèle). Écart des cabines, durée d'arrêt, et vitesse du Cabriolet (4 m/s) : ESTIMÉS. Télémétro : va-et-vient de 24 places (fiche 5017), et non 60. Transarc 1 et 2 : un seul appareil en deux tronçons de 2024, 7 m/s, 3 600 p/h, cabines de 10 places espacées de 70 m, câble de 52 mm (fiche 9309) ; gare intermédiaire commune sur la carte (même nœud). Glaciers : un seul appareil en deux tronçons ; les cabines partent de la Roche de Mio, descendent au col de la Chiaupe puis montent au glacier : le premier tronçon, dessiné du col vers la Roche de Mio sur la carte, est retourné (« inverse »). La fiche 8802 compte 25 pylônes pour les deux tronçons : la pose automatique les mettait tous sur le premier (1 027 m) ; ses 8 pylônes de la carte sont repris (« pylones_carte »), galets par défaut. Vitesse du second tronçon : celle du premier (6 m/s, même câble d'entraînement supposé : ESTIMÉ). Roche de Mio 1 et 2 : cabines de 10 places, 2 700 p/h, deux tronçons qu'une gare accouple ou sépare (mon-sejour-en-montagne.com, articles sur la télécabine de la Roche de Mio, d'après un moteur de recherche le 24/12/2026) ; laissés en deux lignes distinctes : leurs gares sont à 31 m l'une de l'autre sur la carte et les axes font 79°. Aiguille Rouge : téléphérique de 1981 à cabine rouge (lesarcs.com, page de la passerelle de l'Aiguille Rouge ; teinte exacte ESTIMÉE) ; vitesse non publiée dans ce qui a été lu (10 m/s par défaut). Gares décalées : la gare aval du second tronçon de la Roche de Mio et celle du Lac Noir sont avancées sur leur axe (20 et 25 m), leurs emprises dans le jeu recouvrant la gare voisine (outils/chevauchement_gares.py sur banc_altitude_gares, 24/12/2026). Télévillage (Peisey – Plan-Peisey) : genre et cabines de la carte, non vérifiés.",
+ "hors_domaine": [
+  "tapis_lutins",
+  "tk_lievre_blanc_1",
+  "tk_lievre_blanc_2",
+  "tk_manessier",
+  "tsf4_dahu",
+  "tsf4_petit_bois",
+  "tk_replat_2",
+  "tk_tkd1_col_du_palet",
+  "tsd6_aiguille_percee",
+  "tsd6_merles",
+  "tsd6_tsd6_grattalu",
+  "tsd6_tsd6_tichot",
+  "tsf3_tsf3_col_des_ves",
+  "tsf4_grand_huit",
+  "funi_funiculaire_1"
+ ],
+ "doublons": {
+  "tph200_vanoise_express_2": "tph200_vanoise_express_1"
+ },
+ "lignes": {
+  "tph200_vanoise_express_1": {
+   "vitesse": 12.5,
+   "places": 200,
+   "annee": 2003,
+   "debit": 2000,
+   "voie": 8.5,
+   "diametre_cable": 45
+  },
+  "funi_funiculaire_les_arcs_express": {
+   "vitesse": 12.0,
+   "places": 270,
+   "annee": 1989,
+   "debit": 3000
+  },
+  "3s_funiplagne_grande_rochette": {
+   "famille": "funitel",
+   "places": 26,
+   "annee": 2000,
+   "constructeur": "Doppelmayr",
+   "vitesse": 6.0,
+   "debit": 2800,
+   "espacement": 200
+  },
+  "3s_telebus": {
+   "famille": "telecabine",
+   "places": 12
+  },
+  "3s_telebuffette": {
+   "famille": "telecabine",
+   "places": 10
+  },
+  "tph32_cabriolet": {
+   "famille": "telecabine",
+   "places": 16,
+   "annee": 2003,
+   "constructeur": "Poma",
+   "vitesse": 4.0
+  },
+  "tph60_telemetro": {
+   "places": 24
+  },
+  "tph70_aiguille_rouge": {
+   "annee": 1981,
+   "hauteurs_pylones": "estimer"
+  },
+  "tph15_dahu": {
+   "hauteurs_pylones": "estimer"
+  },
+  "tcd10_transarc_i": {
+   "vitesse": 7.0,
+   "debit": 3600,
+   "espacement": 70,
+   "diametre_cable": 52,
+   "annee": 2024
+  },
+  "tcd10_transarc_ii": {
+   "vitesse": 7.0,
+   "debit": 3600,
+   "espacement": 70,
+   "diametre_cable": 52,
+   "annee": 2024
+  },
+  "tcd10_glaciers_1": {
+   "inverse": true,
+   "pylones_carte": [
+    20.5,
+    52.6,
+    69.8,
+    226.9,
+    485.3,
+    496.5,
+    737.8,
+    982.5
+   ],
+   "balanciers": [
+    [
+     [
+      [
+       8,
+       "S"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       8,
+       "S"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       8,
+       "S"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       8,
+       "S"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       8,
+       "S"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       8,
+       "S"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       8,
+       "S"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       8,
+       "S"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ]
+     ]
+    ]
+   ]
+  },
+  "tcd10_glaciers_2": {
+   "vitesse": 6.0,
+   "debit": 2700,
+   "espacement": 80
+  },
+  "tcd10_roche_de_mio_1": {
+   "debit": 2700
+  },
+  "tcd10_roche_de_mio_2": {
+   "debit": 2700
+  }
+ },
+ "troncons": [
+  [
+   "tcd10_transarc_i",
+   "tcd10_transarc_ii",
+   "arret"
+  ],
+  [
+   "tcd10_glaciers_1",
+   "tcd10_glaciers_2",
+   "arret"
+  ]
+ ],
+ "cables": {
+  "tph200_vanoise_express_1": {
+   "porteurs": 2,
+   "voie": 8.5
+  },
+  "3s_telebus": {
+   "pulse": {
+    "groupe": 3,
+    "trains": 2,
+    "ecart": 4.0,
+    "arret": 30.0
+   }
+  },
+  "3s_telebuffette": {
+   "pulse": {
+    "groupe": 2,
+    "trains": 2,
+    "ecart": 4.0,
+    "arret": 30.0
+   }
+  },
+  "tph32_cabriolet": {
+   "pulse": {
+    "groupe": 2,
+    "trains": 2,
+    "ecart": 4.0,
+    "arret": 30.0
+   }
+  }
+ },
+ "gares_decalees": {
+  "avances_aval": {
+   "tcd10_roche_de_mio_2": 20.0,
+   "tcd12_lac_noir": 25.0
+  }
+ },
+ "cabines": {
+  "tph70_aiguille_rouge": "#cc1a1f#ededf0#9ea3a8"
+ },
+ "appareils_a_modeliser": {
+  "tph200_vanoise_express_1": {
+   "genre": "deux téléphériques à voie unique côte à côte, indépendants (une cabine par ligne, chacune son treuil)",
+   "longueur_m": 1824,
+   "denivele_m": 64,
+   "pylones": 0,
+   "hauteur_sol_max_m": 380,
+   "vitesse_m_s": 12.5,
+   "trajet_s": 230,
+   "debit_p_h": 2000,
+   "annee": 2003,
+   "reouverture_apres_changement_des_cables": 2008,
+   "cabine": {
+    "niveaux": 2,
+    "places": 200,
+    "passagers": 187,
+    "cabinier": 1,
+    "cotes": "non publiées dans ce qui a été lu"
+   },
+   "cables_par_voie": {
+    "porteurs": [
+     2,
+     75
+    ],
+    "tracteur_mm": 45,
+    "porte_brin_retour": [
+     2,
+     42
+    ]
+   },
+   "moteur_kw_par_voie": 530,
+   "gare_motrice": "Plan-Peisey (gare amont du relevé)",
+   "ecart_des_deux_lignes_m": {
+    "montchavin": 9.7,
+    "plan_peisey": 7.5,
+    "source": "carte, ESTIMÉ"
+   },
+   "lignes_de_la_carte": [
+    48061002,
+    818116169
+   ]
+  },
+  "funi_funiculaire_les_arcs_express": {
+   "genre": "funiculaire à l'air libre, voie unique, évitement central, deux rames en va-et-vient",
+   "longueur_developpee_m": 2885,
+   "denivele_m": 818,
+   "pente_max": 0.39,
+   "vitesse_m_s": 12.0,
+   "trajet_s": 430,
+   "debit_p_h": 3000,
+   "annee": 1989,
+   "caisses_neuves": 2019,
+   "rames": 2,
+   "places_par_rame": 270,
+   "caisses": "entièrement vitrées, sur les bogies d'origine",
+   "motrice": "amont",
+   "puissance_kw": 2100,
+   "ecartement_mm": {
+    "valeur": 2000,
+    "source": "carte, non vérifié"
+   },
+   "tunnels": 0,
+   "viaducs": "plusieurs, dont un sur l'Isère après la gare basse (la carte note toute la voie en pont)",
+   "gares": [
+    {
+     "nom": "Bourg-Saint-Maurice",
+     "d": -25,
+     "altitude": 807,
+     "lat": 45.6141808,
+     "lon": 6.7742729
+    },
+    {
+     "nom": "Montrigon",
+     "d": 953,
+     "altitude": 1023,
+     "lat": 45.6056217,
+     "lon": 6.776335,
+     "arret": "intermédiaire, un quai latéral"
+    },
+    {
+     "nom": "Les Granges",
+     "d": 1547,
+     "altitude": 1222,
+     "lat": 45.6037539,
+     "lon": 6.7833362,
+     "arret": "intermédiaire, un quai latéral"
+    },
+    {
+     "nom": "Arc 1600",
+     "d": 2747,
+     "altitude": 1625,
+     "lat": 45.5973501,
+     "lon": 6.7950106
+    }
+   ],
+   "evitement": [
+    1262,
+    1472
+   ],
+   "pentes_moyennes": [
+    [
+     -25,
+     953,
+     0.221
+    ],
+    [
+     953,
+     1547,
+     0.335
+    ],
+    [
+     1547,
+     2747,
+     0.336
+    ]
+   ],
+   "abscisses": "d = mètres en plan le long de la voie depuis le bout bas de la voie relevée",
+   "trace_plan": [
+    [
+     2279,
+     -8779,
+     0
+    ],
+    [
+     2287,
+     -8692,
+     87
+    ],
+    [
+     2320,
+     -8320,
+     461
+    ],
+    [
+     2329,
+     -8223,
+     559
+    ],
+    [
+     2343,
+     -8066,
+     716
+    ],
+    [
+     2346,
+     -8045,
+     737
+    ],
+    [
+     2348,
+     -8031,
+     751
+    ],
+    [
+     2352,
+     -8014,
+     769
+    ],
+    [
+     2357,
+     -7998,
+     786
+    ],
+    [
+     2361,
+     -7984,
+     800
+    ],
+    [
+     2365,
+     -7972,
+     813
+    ],
+    [
+     2372,
+     -7956,
+     830
+    ],
+    [
+     2378,
+     -7942,
+     845
+    ],
+    [
+     2384,
+     -7930,
+     859
+    ],
+    [
+     2390,
+     -7918,
+     872
+    ],
+    [
+     2398,
+     -7906,
+     887
+    ],
+    [
+     2405,
+     -7895,
+     900
+    ],
+    [
+     2417,
+     -7878,
+     921
+    ],
+    [
+     2422,
+     -7870,
+     930
+    ],
+    [
+     2429,
+     -7862,
+     941
+    ],
+    [
+     2438,
+     -7853,
+     953
+    ],
+    [
+     2455,
+     -7834,
+     979
+    ],
+    [
+     2467,
+     -7823,
+     995
+    ],
+    [
+     2478,
+     -7813,
+     1010
+    ],
+    [
+     2492,
+     -7802,
+     1028
+    ],
+    [
+     2504,
+     -7793,
+     1043
+    ],
+    [
+     2520,
+     -7782,
+     1062
+    ],
+    [
+     2538,
+     -7772,
+     1083
+    ],
+    [
+     2550,
+     -7766,
+     1096
+    ],
+    [
+     2565,
+     -7758,
+     1113
+    ],
+    [
+     2578,
+     -7753,
+     1127
+    ],
+    [
+     2591,
+     -7748,
+     1141
+    ],
+    [
+     2605,
+     -7743,
+     1156
+    ],
+    [
+     2618,
+     -7739,
+     1170
+    ],
+    [
+     2635,
+     -7734,
+     1187
+    ],
+    [
+     2651,
+     -7731,
+     1203
+    ],
+    [
+     2709,
+     -7718,
+     1262
+    ],
+    [
+     2758,
+     -7706,
+     1314
+    ],
+    [
+     2863,
+     -7685,
+     1420
+    ],
+    [
+     2883,
+     -7681,
+     1441
+    ],
+    [
+     2913,
+     -7674,
+     1472
+    ],
+    [
+     2937,
+     -7665,
+     1498
+    ],
+    [
+     2952,
+     -7659,
+     1513
+    ],
+    [
+     2967,
+     -7652,
+     1529
+    ],
+    [
+     2982,
+     -7645,
+     1547
+    ],
+    [
+     3042,
+     -7616,
+     1614
+    ],
+    [
+     3471,
+     -7409,
+     2089
+    ],
+    [
+     3539,
+     -7377,
+     2164
+    ],
+    [
+     3566,
+     -7363,
+     2195
+    ],
+    [
+     3582,
+     -7355,
+     2213
+    ],
+    [
+     3602,
+     -7343,
+     2236
+    ],
+    [
+     3620,
+     -7331,
+     2258
+    ],
+    [
+     3634,
+     -7321,
+     2275
+    ],
+    [
+     3646,
+     -7312,
+     2290
+    ],
+    [
+     3658,
+     -7303,
+     2306
+    ],
+    [
+     3671,
+     -7292,
+     2322
+    ],
+    [
+     3683,
+     -7282,
+     2337
+    ],
+    [
+     3694,
+     -7272,
+     2353
+    ],
+    [
+     3706,
+     -7260,
+     2369
+    ],
+    [
+     3717,
+     -7248,
+     2386
+    ],
+    [
+     3727,
+     -7237,
+     2400
+    ],
+    [
+     3737,
+     -7225,
+     2416
+    ],
+    [
+     3746,
+     -7212,
+     2432
+    ],
+    [
+     3764,
+     -7186,
+     2463
+    ],
+    [
+     3780,
+     -7159,
+     2495
+    ],
+    [
+     3795,
+     -7131,
+     2527
+    ],
+    [
+     3843,
+     -7031,
+     2638
+    ],
+    [
+     3891,
+     -6933,
+     2747
+    ]
+   ],
+   "trace_repere": "[x est, z sud, d] en mètres, origine du relevé (45.535 N, 6.745 E)",
+   "voie_de_la_carte": 15220104
+  }
+ }
+}
