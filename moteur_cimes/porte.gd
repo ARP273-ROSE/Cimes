@@ -665,6 +665,8 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# voies de l'évitement, masse d'une rame à vide (kg), câbles (mm, N)
 		if (v as Dictionary).get("air_libre") is bool:
 			e["air_libre"] = v["air_libre"]
+		if (v as Dictionary).get("arrets_a_la_demande") is bool:
+			e["arrets_a_la_demande"] = v["arrets_a_la_demande"]
 		var tr_f: Variant = (v as Dictionary).get("trace")
 		if tr_f is Array and (tr_f as Array).size() >= 2 and (tr_f as Array).size() <= 400:
 			var nt_f: Array = []

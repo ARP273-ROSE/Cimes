@@ -56,6 +56,32 @@ var _arrets_s: Array = []
 var _arret: Array = []                    # arrêt intermédiaire en cours : [indice de gare, indice de la rame]
 var _t_arret: float = Telepherique.T_QUAI
 var _but_tenu: float = NAN
+# Arrêts intermédiaires À LA DEMANDE (réglage « arrets_a_la_demande » ; retour d'utilisateur du 24/12/2026 : en
+# vrai, les rames ne marquent ces arrêts que si on le demande). Demandé : par quelqu'un qui attend sur le quai de
+# l'arrêt, ou par un voyageur qui se tient contre les portes du côté de ce quai (à moins de 0,9 m de la paroi),
+# ou par demander_arret(). Sans demande, les rames passent sans ralentir.
+var arrets_a_la_demande: bool = false
+var _demandes: Dictionary = {}            # {indice de gare: true}, effacé à l'arrêt
+
+
+func demander_arret(ig: int) -> void:
+	_demandes[ig] = true
+
+
+## `a` : [abscisse, indice de gare, rame à quai] (_arrets_s).
+func _arret_voulu(a: Array) -> bool:
+	if not arrets_a_la_demande or _demandes.has(int(a[1])):
+		return true
+	var cb: CharacterBody3D = _skieur()
+	if cb == null:
+		return false
+	var r: Array = voiture_contenant(cb.global_position)
+	if r.is_empty():
+		return gare_en(cb.global_position) == int(a[1])
+	if int(r[0]) != int(a[2]):
+		return false
+	var c: int = int((gares[int(a[1])]["cotes"] as Array)[0])
+	return (r[2] as Vector3).x * float(c) > RameFuniVitree.DEMI_LARGEUR - 0.9
 var _sens_tenu: float = 0.0
 var _formes_rame: Array = []              # par rame : [[forme, voiture, transformée dans la voiture, côté de baie], …]
 var _rel_prec: Array = []
@@ -135,6 +161,7 @@ func _lire_reglages() -> void:
 		evit = Vector2(float(ev[0]), float(ev[1]))
 	entraxe = float(reglage("entraxe", entraxe))
 	arrets = reglage("arrets", []) as Array
+	arrets_a_la_demande = bool(reglage("arrets_a_la_demande", false))
 	ecart_voie = float(reglage("ecartement", ecart_voie))
 	pente_max = float(reglage("pente_max", pente_max))
 
@@ -490,19 +517,20 @@ func _lister_arrets() -> void:
 ## Prochain arrêt dans le sens de la marche. Choisi à quai et TENU jusqu'à l'arrivée (recalculé en route, il sautait
 ## au suivant à un mètre du quai : la rame ralentissait puis repartait sans s'arrêter — banc du 24/12/2026).
 func _but_marche() -> float:
-	if _phase != "quai" and not is_nan(_but_tenu) and _sens == _sens_tenu:
-		return _but_tenu
 	var sr: float = s_de_d(_s)
-	var but: float = _x_quai(false) if _sens > 0.0 else _x_quai(true)
+	var tenu: bool = _phase != "quai" and not is_nan(_but_tenu) and _sens == _sens_tenu
+	# (en route, une demande nouvelle n'est prise que si l'arrêt est encore au-delà de la distance de freinage)
+	var marge: float = 1.0 if not tenu else _v * _v / (2.0 * A_ACCOSTAGE) + 40.0
+	var but: float = _but_tenu if tenu else (_x_quai(false) if _sens > 0.0 else _x_quai(true))
 	if _sens > 0.0:
 		for a in _arrets_s:
-			if float(a[0]) > sr + 1.0:
-				but = d_de_s(float(a[0]))
+			if float(a[0]) > sr + marge and _arret_voulu(a):
+				but = minf(but, d_de_s(float(a[0]))) if tenu else d_de_s(float(a[0]))
 				break
 	else:
 		for k in range(_arrets_s.size() - 1, -1, -1):
-			if float(_arrets_s[k][0]) < sr - 1.0:
-				but = d_de_s(float(_arrets_s[k][0]))
+			if float(_arrets_s[k][0]) < sr - marge and _arret_voulu(_arrets_s[k]):
+				but = maxf(but, d_de_s(float(_arrets_s[k][0]))) if tenu else d_de_s(float(_arrets_s[k][0]))
 				break
 	_but_tenu = but
 	_sens_tenu = _sens
@@ -521,6 +549,7 @@ func _arrivee_au_but(but: float) -> void:
 	for a in _arrets_s:
 		if absf(float(a[0]) - s_but) < 0.5:
 			_arret = [int(a[1]), int(a[2])]
+			_demandes.erase(int(a[1]))
 	_t_arret = T_HALTE
 	_t_quai = T_HALTE
 

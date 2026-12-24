@@ -68,7 +68,7 @@ const SCHEMAS: Dictionary = {
 			"v_pylone": "f", "garde_apres_pylone": "b"}],
 		"souterrain": "b", "profondeur_aval": "f", "profondeur_amont": "f", "sortie_amont": "f", "ecartement": "f",
 		"livree": "s", "pentes": ["l", ["t", "f", "f"]],
-		"air_libre": "b", "trace": ["l", ["t", "f", "f"]], "evitement": ["t", "f", "f"], "entraxe": "f",
+		"air_libre": "b", "arrets_a_la_demande": "b", "trace": ["l", ["t", "f", "f"]], "evitement": ["t", "f", "f"], "entraxe": "f",
 		"arrets": ["l", ["t", "f", "f", "s"]], "masse_rame": "f", "pente_max": "f", "diametre_cable": "f",
 		"diametre_inferieur": "f", "ea_retour": "f", "vitesse_evitement": "f"}]],
 }

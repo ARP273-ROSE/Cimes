@@ -285,6 +285,7 @@
   "funi_funiculaire_les_arcs_express": {
    "vehicule": "cabine_funi",
    "air_libre": true,
+      "arrets_a_la_demande": true,
    "ecartement": 1.435,
    "evitement": [1262, 1472],
    "entraxe": 3.8,
