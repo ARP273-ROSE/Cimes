@@ -2586,6 +2586,7 @@ func _entrer_cabine(lg: LigneRemontee, p: Vector3) -> bool:
 			continue
 		var v: VehiculeRemontee = lg.vehicule(i)
 		var loc: Vector3 = v.global_transform.affine_inverse() * p
+		v.choisir_niveau(loc.y)            # (cabine à deux niveaux : le niveau où il marche)
 		var y_pl: float = v.place_assise(0).y
 		var lim: Vector2 = lg.demi_interieur()
 		# (marche pulsée : on monte dans le train arrêté à quai, pas dans une cabine qui traverse la gare)

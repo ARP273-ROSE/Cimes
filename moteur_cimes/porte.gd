@@ -582,6 +582,20 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		var vo: Variant = (v as Dictionary).get("voie")                 # (écart des deux voies, m)
 		if (vo is float or vo is int) and float(vo) >= 3.0 and float(vo) <= 40.0:
 			e["voie_porteurs"] = float(vo)
+		# téléphérique à cabine à deux niveaux (CabineDeuxEtages) ; à voie unique, une seule cabine en va-et-vient
+		# (Telepherique.voie_unique), ligne voisine à `jumelle_*` m (x signé) qui partage le quai du milieu ; porteurs
+		# (diamètre en mm, tension horizontale d'une voie en N) donnés par la fiche de l'appareil
+		if (v as Dictionary).get("cabine") is String and String(v["cabine"]) in ["deux_etages"]:
+			e["cabine"] = String(v["cabine"])
+		if (v as Dictionary).get("voie_unique") is bool:
+			e["voie_unique"] = v["voie_unique"]
+		for k_j in ["jumelle_aval", "jumelle_amont"]:
+			if _nombre_dans((v as Dictionary).get(k_j), -40.0, 40.0):
+				e[k_j] = float(v[k_j])
+		if _nombre_dans((v as Dictionary).get("diametre_porteur"), 20.0, 100.0):
+			e["diametre_porteur"] = float(v["diametre_porteur"])
+		if _nombre_dans((v as Dictionary).get("tension_h"), 1.0e5, 1.0e7):
+			e["tension_h"] = float(v["tension_h"])
 		if (v as Dictionary).get("chariot") is String and String(v["chariot"]) in ["rouge", "gris"]:
 			e["chariot"] = String(v["chariot"]) if String(v["chariot"]) == "rouge" else ""
 		if (v as Dictionary).get("cavaliers") is bool:
@@ -646,20 +660,6 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 					np_f.append([float(q[0]), float(q[1])])
 			if np_f.size() == (pf as Array).size():
 				e["pentes"] = np_f
-		# marche pulsée (trains de cabines à pince fixe, arrêts en gare) : {"groupe", "trains", "ecart", "arret", "lent", "acc" (m/s²)}
-		var pu: Variant = (v as Dictionary).get("pulse")
-		if pu is Dictionary:
-			var bornes: Dictionary = {"groupe": [1, 6], "trains": [1, 40], "ecart": [3.0, 40.0], "arret": [0.0, 600.0], "lent": [0.5, 10.0], "acc": [0.1, 1.5]}
-			var p_ok: Dictionary = {}
-			for k in bornes:
-				var x: Variant = (pu as Dictionary).get(k)
-				if (x is float or x is int) and float(x) >= float(bornes[k][0]) and float(x) <= float(bornes[k][1]):
-					p_ok[k] = int(x) if k in ["groupe", "trains"] else float(x)
-			if p_ok.has("trains") and p_ok.has("groupe"):
-				e["pulse"] = p_ok
-		var ac: Variant = (v as Dictionary).get("alt_cables")             # ([[rang du pylône, altitude du câble (m)]…] publiées)
-		if ac is Array and (ac as Array).size() <= 64:
-			var alts: Dictionary = {}
 		# funiculaire à l'air libre sur tracé courbe (FuniAirLibre) : tracé en plan [[est, sud]…] (m depuis la gare aval),
 		# évitement [début, fin] et arrêts [[distance, côté du quai, nom]…] (m en plan le long de la voie), entraxe des
 		# voies de l'évitement, masse d'une rame à vide (kg), câbles (mm, N)
@@ -692,6 +692,20 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		for k_f in bornes_f:
 			if _nombre_dans((v as Dictionary).get(k_f), bornes_f[k_f][0], bornes_f[k_f][1]):
 				e[k_f] = float(v[k_f])
+		# marche pulsée (trains de cabines à pince fixe, arrêts en gare) : {"groupe", "trains", "ecart", "arret", "lent", "acc" (m/s²)}
+		var pu: Variant = (v as Dictionary).get("pulse")
+		if pu is Dictionary:
+			var bornes: Dictionary = {"groupe": [1, 6], "trains": [1, 40], "ecart": [3.0, 40.0], "arret": [0.0, 600.0], "lent": [0.5, 10.0], "acc": [0.1, 1.5]}
+			var p_ok: Dictionary = {}
+			for k in bornes:
+				var x: Variant = (pu as Dictionary).get(k)
+				if (x is float or x is int) and float(x) >= float(bornes[k][0]) and float(x) <= float(bornes[k][1]):
+					p_ok[k] = int(x) if k in ["groupe", "trains"] else float(x)
+			if p_ok.has("trains") and p_ok.has("groupe"):
+				e["pulse"] = p_ok
+		var ac: Variant = (v as Dictionary).get("alt_cables")             # ([[rang du pylône, altitude du câble (m)]…] publiées)
+		if ac is Array and (ac as Array).size() <= 64:
+			var alts: Dictionary = {}
 			for r in ac:
 				if r is Array and (r as Array).size() == 2 and (r[0] is float or r[0] is int) and (r[1] is float or r[1] is int) \
 						and int(r[0]) >= 0 and int(r[0]) < 200 and float(r[1]) > -500.0 and float(r[1]) < 9000.0:

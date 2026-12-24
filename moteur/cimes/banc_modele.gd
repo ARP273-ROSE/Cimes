@@ -1,7 +1,7 @@
 ## Vue d'un modèle seul (rame, édifice), sans la scène du jeu : pour le mettre au point d'après photos, en quelques
 ## secondes par image même sans carte graphique.
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
-##       --modele=rame|edifice|voie|cabine|cabine_pulse|funitel|faune [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--nacelle] [--lieu=NOM (funitel)] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
+##       --modele=rame|edifice|voie|cabine|cabine_pulse|funitel|faune [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--nacelle] [--deux-etages] [--lieu=NOM (funitel)] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
 ##   --modele=ligne [--famille=F] [--constructeur=C] : une ligne courte (gares, pylônes) de la famille F.
 ##   --modele=glb --fichier=CHEMIN.glb : un modèle 3D brut (sol à y = 0), nombre de triangles.
 ##   --modele=dameuse : la dameuse de nuit (corps, chenilles, flèche du treuil ; --tour : angle de la flèche).
@@ -137,6 +137,7 @@ func _initialize() -> void:
 		v.inscription_tph = false
 		v.porteur_unique = "--porteur-unique" in OS.get_cmdline_user_args()
 		v.nacelle_service = "--nacelle" in OS.get_cmdline_user_args()
+		v.deux_etages = "--deux-etages" in OS.get_cmdline_user_args()      # (cabine à deux niveaux, CabineDeuxEtages)
 		v.style_chariot = "rouge" if "--chariot-rouge" in OS.get_cmdline_user_args() else ""
 		racine.add_child(v)
 		v.tourner_caisse.call_deferred(deg_to_rad(tour))
@@ -202,13 +203,22 @@ func _initialize() -> void:
 		# --constructeur (vide par défaut), 600 m à 25 %, trois pylônes : gares et pylônes au point d'après photos sans
 		# charger de station ; --vise dans le repère de la ligne (gare aval au nez z = 0, gare amont vers z = −600)
 		sol.position.y = -0.06
-		var ll: LigneRemontee = LigneRemontee.new()
+		# --deux-etages : un téléphérique à voie unique et cabine à deux niveaux, 600 m sans pylône, presque à plat
+		# (gares GareDeuxEtages ; --jumelle=X : ligne voisine à X m, quai du milieu commun)
+		var deux: bool = "--deux-etages" in OS.get_cmdline_user_args()
+		var ll: LigneRemontee = Telepherique.new() if deux else LigneRemontee.new()
 		var prof2: PackedVector2Array = PackedVector2Array()
 		for k in range(41):
-			prof2.append(Vector2(k * 15.0, k * 15.0 * 0.25))
+			prof2.append(Vector2(k * 15.0, k * 15.0 * (0.03 if deux else 0.25)))
 		ll.profil = prof2
-		ll.pylones = [{"d": 150.0}, {"d": 300.0}, {"d": 450.0}]
+		ll.pylones = [] if deux else [{"d": 150.0}, {"d": 300.0}, {"d": 450.0}]
 		ll.famille = "siege_fixe_4"
+		if deux:
+			ll.reglages = {"cabine": "deux_etages", "voie_unique": true, "places": 200, "diametre_porteur": 75.0, "tension_h": 3.4e6}
+			for a5 in OS.get_cmdline_user_args():
+				if a5.begins_with("--jumelle="):
+					ll.reglages["jumelle_aval"] = float(a5.trim_prefix("--jumelle="))
+					ll.reglages["jumelle_amont"] = float(a5.trim_prefix("--jumelle="))
 		for a4 in OS.get_cmdline_user_args():
 			if a4.begins_with("--famille="):
 				ll.famille = a4.trim_prefix("--famille=")
@@ -229,6 +239,10 @@ func _initialize() -> void:
 		ll.sens_droite = true
 		ll.nom_ligne = "Banc"
 		ll.diametre_cable = 16.0 if perche else 34.0
+		if deux:
+			ll.famille = "cabine_tph"
+			ll.vitesse = 12.5
+			ll.diametre_cable = 45.0
 		racine.add_child(ll)
 		ll.construire()
 		_lf = ll

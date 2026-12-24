@@ -288,7 +288,7 @@ static func _ranger_modele(cle: String, md: Array) -> void:
 
 func _type() -> String:
 	return "%s|%s|%s|%s|%s|%s|%s|%s" % [famille, str(miroir), livree, teinte, str(pince_a108), style_tph, str(cote_tph), lieu] \
-		+ ("|pulse" if sans_tige else "") + ("|%d" % places_cabine if places_cabine > 0 else "") \
+		+ ("|pulse" if sans_tige else "") + ("|%d" % places_cabine if places_cabine > 0 else "") + ("|2e" if deux_etages else "") \
 		+ ("|hs%.2f" % h_susp_cabine if h_susp_cabine != H_SUSP_CABINE else "") \
 		+ ("|sans_inscription" if famille == "cabine_tph" and not inscription_tph else "") \
 		+ ("|midi:" + ",".join(midi_altitudes) if not midi_altitudes.is_empty() else "") \
@@ -509,6 +509,10 @@ func _fabriquer_fin() -> void:
 		longueur_pendule = 4.36 if famille == "cabine_3s" else (7.0 if famille == "cabine_tph" else 3.0)
 		if ecart_funitel > 0.0:
 			longueur_pendule = 1.6       # (quatre pinces sur deux câbles : la cabine balance à peine)
+		if _a_deux_etages():
+			# cabine à deux niveaux : sa masse, et un centre de gravité plus bas d'un demi-niveau
+			masse = CabineDeuxEtages.MASSE_VIDE
+			longueur_pendule += CabineDeuxEtages.H_ETAGE * 0.5
 	elif famille.begins_with("perche"):
 		masse = 25.0
 		longueur_pendule = 1.6
@@ -1593,7 +1597,7 @@ func _places_passagers() -> Array:
 				if not ronde2 and absf(q.x) < 0.35 and absf(q.z) > 0.90:
 					continue                 # (barres de maintien au milieu, z ±1,26 et au-delà : la tête y entrait de 10 cm)
 				out.append([Transform3D(Basis.IDENTITY, q), false])
-		return out
+		return CabineDeuxEtages.places(out) if _a_deux_etages() else out
 	if famille == "cabine_3s":
 		for avant in [false, true]:
 			for i in range(6):
@@ -1795,6 +1799,8 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 	if famille == "cabine_tph":
 		# debout, au milieu de la cabine (on tient la barre)
 		var yp2: float = -H_SUSP_TPH - 0.08 - 2.70 + 0.12 + DY_DEBOUT
+		if _a_deux_etages():
+			yp2 = CabineDeuxEtages.y_plancher(niveau_joueur) + DY_DEBOUT
 		var zi: float = (clampf(float(i if i >= 0 else 2), 0.0, 4.0) - 2.0) * (0.4 if est_ronde(teinte) else 1.0)
 		return Vector3(0.6, yp2, zi)
 	if famille == "cabine_3s":
@@ -1987,6 +1993,8 @@ func formes_collision(cote_ext: float) -> Array:
 		f.append([Vector3(lx, 2.5, 0.06), Vector3(0, yt + 1.25, lz * 0.5 - 0.01), false])
 		f.append([Vector3(0.06, 2.5, lz), Vector3(-cote_ext * dl, yt + 1.25, 0), true])      # (portes des deux côtés)
 		f.append([Vector3(0.06, 2.5, lz), Vector3(cote_ext * dl, yt + 1.25, 0), true])
+		if _a_deux_etages():
+			f.append_array(CabineDeuxEtages.formes_bas(lx, lz, dl))
 		return f
 	if famille == "cabine_3s":
 		var yb: float = -_hs3() - 0.08 - _h_cab("cabine_3s") + 0.22
@@ -4295,7 +4303,7 @@ func _cabine_tph() -> void:
 	# rayon au fond de la gorge ; joues à 1,28 r (RollerMesh) : Ø hors joues 0,31 / 0,26 m pour 0,42 / 0,37 m
 	# d'entraxe (retour d'utilisateur du 24/11/2026 : « leur diamètre est trop grand, elles se touchent »)
 	var rg: float = 0.12 if fornet else 0.10
-	var n_g: int = 12
+	var n_g: int = CabineDeuxEtages.GALETS_PAR_PORTEUR if _a_deux_etages() else 12
 	var pas: float = 0.40 if fornet else 0.37
 	var lr: float = (n_g / 2 * 0.84 + 0.3) if fornet else (n_g / 2 * 0.74 + 0.3)     # longueur d'une rangée
 	var coul: String = "cabine_rouge" if fornet else gris
@@ -4582,6 +4590,8 @@ func _cabine_tph() -> void:
 		for z_col in [-1.9, -1.25, 1.25, 1.9]:
 			RemonteeKit.barre(cab, Vector3(0, yp, z_col), Vector3(0, -0.45, z_col), 0.025, "acier", 6)
 	# inscription sous les vitres, sur les quatre faces (photos)
+	if _a_deux_etages() and not glb_midi:
+		CabineDeuxEtages.ajouter_niveau_bas(self, cab, mailles)
 	for f in ([[Vector3(0, -2.05, 2.815), 0.0, 1.0], [Vector3(0, -2.05, -2.815), PI, 1.0], [Vector3(1.535, -2.05, -1.2), PI * 0.5, 0.8],
 			[Vector3(-1.535, -2.05, 1.2), -PI * 0.5, 0.8]] if inscription_tph else []):
 		var l: MeshInstance3D = RemonteeKit.texte_fige(cab, "VAL D'ISÈRE" if fornet else "CAPITALE DU SKI D'ÉTÉ", 80,
@@ -4843,6 +4853,22 @@ var porteur_unique: bool = false
 ## au lieu d'une grande cabine (retour d'utilisateur du 14/12/2026, ligne de service sous le 1er tronçon de
 ## l'Aiguille du Midi : « c'est un petit téléphérique avec une nacelle technique, pas un énorme truc »).
 var nacelle_service: bool = false
+## Cabine à deux niveaux (CabineDeuxEtages ; réglage de ligne « cabine » : "deux_etages") : un second niveau sous la
+## caisse, chariot allongé. `niveau_joueur` : niveau où le skieur est à bord (0 : bas, 1 : haut).
+var deux_etages: bool = false
+var niveau_joueur: int = 0
+
+
+func _a_deux_etages() -> bool:
+	return deux_etages and famille == "cabine_tph" and not nacelle_service and style_tph != "fornet" \
+		and not est_ronde(teinte) and not est_trapeze(teinte)
+
+
+## Le skieur qui marche à la hauteur `y` (repère du véhicule) : son niveau, pour place_assise (sans effet sur une
+## cabine à un niveau).
+func choisir_niveau(y: float) -> void:
+	if _a_deux_etages():
+		niveau_joueur = CabineDeuxEtages.niveau_de(y)
 
 
 ## Tourne la caisse (pas le chariot ni la suspente) de `angle` radians autour de la verticale.

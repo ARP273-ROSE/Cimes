@@ -59,6 +59,7 @@ const SCHEMAS: Dictionary = {
 	"TAPIS": ["l", ["t", "s", ["t", "f", "f"], ["t", "f", "f"]]],
 	# réglages par appareil (LigneRemontee.reglage) : tous facultatifs, le moteur a la valeur de la famille
 	"REGLAGES": ["d", "s", ["rf", {"gare_aval_funiculaire": "b", "tension_h": "f", "diametre_porteur": "f", "porteurs": "i", "cavaliers": "b", "chariot": "s", "pylones": "s", "gare_batie": "s", "arrivee_pente": "s", "quai_amont": "f", "pylones_batis": ["l", "i"], "pulse": ["rf", {"groupe": "i", "trains": "i", "ecart": "f", "arret": "f", "lent": "f", "acc": "f"}], "fut_pylone": ["l", "f"], "tetes_pylones": ["l", "s"], "motrice_amont": "b", "entrainement": "s", "voie_porteurs": "f",
+		"cabine": "s", "voie_unique": "b", "jumelle_aval": "f", "jumelle_amont": "f",
 		"pas_galets": "f", "ea_tracteur": "f", "zeta_tracteur": "f", "places": "i", "places_cabine": "i",
 		"piques": ["d", "s", ["l", ["t", "s", "s"]]], "k_tracteur": "f", "a_tracteur": "f", "r_tracteur": "f",
 		"rouleaux_tracteur": ["l", ["t", "f", "f"]],
