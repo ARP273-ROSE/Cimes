@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Trains d'une station relevée : voie, arrêts, tunnels, crémaillère — depuis OpenStreetMap (ODbL).
 
-  releve_trains.py RELEVE [--osm FICHIER] [--garder-osm FICHIER] [--relief-hd DOSSIER_DU_PACK]
+  releve_trains.py RELEVE [--osm FICHIER] [--garder-osm FICHIER] [--relief-hd DOSSIER_DU_PACK] [--complement FICHIER]
 
 RELEVE est le dossier écrit par outils/releve_station.py (station.json, relief.grille, relief.f32). Écrit
 RELEVE/moteur/trains.json, annexe que le paquet emporte telle quelle :
@@ -23,6 +23,14 @@ Avec --relief-hd (le dossier d'un pack haute définition, tuiles mnt/ au mètre 
 est relevée sur le relief au mètre : à chaque pas de 2 m, la médiane d'un profil en travers de 7 m (la plateforme,
 pas le talus ni le rail d'à côté), puis une médiane glissante de 30 m et un lissage de 40 m. Là où le pack ne couvre
 pas, le relief à 25 m sert comme sans l'option.
+
+Avec --complement (le fichier outils/complements/STATION.json), trois clés facultatives de « trains.<clé de ligne> » :
+  "altitudes": {"Nom d'arrêt": altitude (m), …}   arrêts en tunnel dont l'altitude est publiée : le profil du tunnel
+      passe par eux (droites raccordées, pente bornée à 250 ‰) au lieu d'aller droit d'un portail à l'autre ;
+  "arrets_non_desservis": ["Nom d'arrêt", …]      arrêts gardés dans les données, où les rames ne s'arrêtent plus ;
+  "cavernes": {"Nom d'arrêt": {…}, …}              arrêt en tunnel dessiné en salle creusée dans la roche (champs lus
+      et bornés par le moteur, trains_caverne.gd : côté et largeur du quai, hauteur, voies, issue, baies vitrées).
+Le nom d'une relation « Réf: A => B => C » de la carte est rendu « A – B – C » (la clé de la ligne ne change pas).
 """
 import argparse
 import json
@@ -97,6 +105,79 @@ def glissant(d: np.ndarray, y: np.ndarray, demi: np.ndarray, f) -> np.ndarray:
     return np.array([f(y[a[k]:max(b[k], a[k] + 1)]) for k in range(len(d))])
 
 
+PENTE_MAXI = 0.25                     # m/m : au-delà, une altitude imposée est refusée (crémaillère la plus raide admise ici)
+RAYON_RACCORD = 600.0                 # m : raccord vertical entre deux pentes d'un profil imposé (ESTIMÉ)
+
+
+def nom_affiche(nom: str) -> str:
+    """Nom d'une ligne tel que le joueur le lit : sans la référence de la carte ni ses flèches (« R1: A => B » →
+    « A – B »). Un nom sans flèche, ou sans référence chiffrée devant, est rendu tel quel."""
+    sans = re.sub(r"^[^:=]{0,10}\d[^:=]{0,6}:\s*", "", nom)
+    if "=>" not in nom or sans == nom:
+        return nom
+    return " – ".join(m.strip() for m in sans.split("=>") if m.strip()) or nom
+
+
+def imposer_altitudes(d: np.ndarray, y: np.ndarray, tunnels: list, noeuds: list, pente_maxi: float = PENTE_MAXI,
+                      rayon: float = RAYON_RACCORD) -> np.ndarray:
+    """Profil en long (d abscisses, y altitudes) repris dans les tunnels qui portent un arrêt d'altitude connue.
+    noeuds : [(abscisse, altitude), …]. Dans chaque tunnel concerné, la voie va en droites du portail au premier arrêt,
+    d'arrêt en arrêt, puis au portail suivant (altitude des portails : celle du profil reçu) ; un tunnel qui touche un
+    bout de la ligne y garde, au-delà de son dernier arrêt, la pente qui y mène (pas de cassure sous le quai du terminus). Chaque changement de pente est
+    raccordé sur rayon·Δpente mètres (deux moyennes glissantes : noyau en triangle), et les droites sont décalées
+    jusqu'à ce que la voie raccordée passe à moins de 5 cm de chaque altitude imposée. Un arrêt hors tunnel est
+    ignoré (le relief y donne la voie). ValueError si deux points imposent plus de pente_maxi."""
+    def bout(xs, hs, cote):
+        # pente de la droite qui touche ce bout (0 : le premier arrêt ; -1 : le dernier), nulle s'il est seul
+        if len(xs) < 2:
+            return 0.0
+        a, b = (0, 1) if cote == 0 else (-2, -1)
+        return (hs[b] - hs[a]) / max(xs[b] - xs[a], 1e-6)
+
+    y = np.array(y, dtype=float)
+    for d0, d1 in tunnels:
+        dans = sorted((float(s), float(h)) for s, h in noeuds if d0 <= s <= d1)
+        if not dans:
+            continue
+        cibles = [h for _, h in dans]
+        ou = [s for s, _ in dans]
+        zone = (d >= d0 - 0.5) & (d <= d1 + 0.5)                # (bornes des ouvrages arrondies au décimètre)
+        for _ in range(12):
+            xs, hs = list(ou), list(cibles)
+            if d0 > d[0] + 1.0:
+                xs, hs = [float(d0)] + xs, [float(np.interp(d0, d, y))] + hs
+            else:
+                xs, hs = [float(d[0])] + xs, [hs[0] - bout(xs, hs, 0) * (xs[0] - float(d[0]))] + hs
+            if d1 < d[-1] - 1.0:
+                xs, hs = xs + [float(d1)], hs + [float(np.interp(d1, d, y))]
+            else:
+                xs, hs = xs + [float(d[-1])], hs + [hs[-1] + bout(xs, hs, -1) * (float(d[-1]) - xs[-1])]
+            pentes = [(hs[k + 1] - hs[k]) / max(xs[k + 1] - xs[k], 1e-6) for k in range(len(xs) - 1) if xs[k + 1] - xs[k] > 1.0]
+            if max(abs(p) for p in pentes) > pente_maxi + 0.004:
+                raise ValueError("altitudes imposées : %.0f ‰ entre deux points du tunnel %.0f–%.0f m (%.0f ‰ au plus)"
+                                 % (1000.0 * max(abs(p) for p in pentes), d0, d1, 1000.0 * pente_maxi))
+            droit = y.copy()
+            droit[zone] = np.interp(d[zone], xs, hs)
+            # (pente du profil reçu de part et d'autre : le portail est raccordé comme un arrêt)
+            dehors = [float(np.interp(d0, d, y) - np.interp(max(d0 - 60.0, d[0]), d, y)) / 60.0,
+                      float(np.interp(min(d1 + 60.0, d[-1]), d, y) - np.interp(d1, d, y)) / 60.0]
+            # (au bout de la ligne, la droite est prolongée : ni cassure, ni tronçon à compter)
+            debut, fin = d0 > d[0] + 1.0, d1 < d[-1] - 1.0
+            cassure = max(abs(b - a) for a, b in zip(([dehors[0]] if debut else []) + pentes, pentes[0 if debut else 1:] + ([dehors[1]] if fin else [])))
+            entre = [b - a for a, b in zip(xs, xs[1:]) if b - a > 1.0][0 if debut else 1:None if fin else -1]
+            large = min(max(rayon * cassure, 20.0), 0.45 * min(entre)) if entre else 20.0
+            demi = np.where((d >= d0 - large) & (d <= d1 + large), large / 2.0, 0.0)
+            lisse = droit
+            for _ in range(2):
+                lisse = glissant(d, lisse, demi, np.mean)
+            ecarts = [h - float(np.interp(s, d, lisse)) for (s, h) in dans]
+            if max(abs(e) for e in ecarts) < 0.05:
+                break
+            cibles = [c + e for c, e in zip(cibles, ecarts)]
+        y = lisse
+    return y
+
+
 def chaine(voies: list) -> list:
     """Les voies (listes de points [x, z, ouvrage]) mises bout à bout : la plus longue suite. Le point de jonction
     est gardé des deux côtés : chacun porte la marque (0 à l'air libre, 1 tunnel, 2 pont) de sa voie."""
@@ -149,7 +230,7 @@ def simplifier(pts: list, tol: float) -> list:
     return [pts[k] for k in sorted(garde)]
 
 
-def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
+def relever(releve: Path, osm: dict, tuiles: Path | None = None, complement: dict | None = None) -> list:
     station = json.loads((releve / "station.json").read_text(encoding="utf-8"))
     g = json.loads((releve / "relief.grille").read_text(encoding="utf-8"))
     nx, nz, pas, x0, z0 = int(g["nx"]), int(g["nz"]), float(g["pas"]), float(g["x0"]), float(g["z0"])
@@ -341,7 +422,6 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
             fin, y, precis, d = fin[::-1], y[::-1], precis[::-1], d[-1] - d[::-1]
             tunnels, ponts, viaducs = ([[round(float(d[-1]) - b, 1), round(float(d[-1]) - a, 1)] for a, b in o[::-1]] for o in (tunnels, ponts, viaducs))
         pts = [[fin[k][0], fin[k][1], float(y[k]), float(d[k])] for k in range(len(fin))]
-        gardes = simplifier(pts, 0.3 if metre else 1.0)
         # arrêts : gares d'abord, puis la plus proche de la voie ; un seul arrêt à moins de 200 m, un seul d'un même nom
         # à moins de 500 m (deux positions d'arrêt d'une gare, une par sens)
         candidats = []
@@ -359,14 +439,42 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None) -> list:
         while cle in cles:
             cle += "_2"
         cles.add(cle)
+        regle = (complement or {}).get(cle) if isinstance((complement or {}).get(cle), dict) else {}
+        imposees = regle.get("altitudes") if isinstance(regle.get("altitudes"), dict) else {}
+        noeuds = [(a["d"], float(imposees[a["nom"]])) for a in arrets if a["nom"] in imposees]
+        absents = sorted((set(imposees) | set(regle.get("arrets_non_desservis", []))) - {a["nom"] for a in arrets})
+        if absents:
+            raise SystemExit("complément, ligne « %s » : arrêt absent du relevé : %s" % (cle, absents))
+        hors = [a["nom"] for a in arrets if a["nom"] in imposees and not any(d0 <= a["d"] <= d1 for d0, d1 in tunnels)]
+        if hors:
+            print("  %s : altitude imposée ignorée hors tunnel (le relief décide) : %s" % (cle, hors), file=sys.stderr)
+        estime_profil = []
+        if len(noeuds) > len(hors):
+            try:
+                y = imposer_altitudes(d, y, tunnels, noeuds)
+            except ValueError as e:
+                raise SystemExit("%s : %s" % (cle, e))
+            for k in range(len(pts)):
+                pts[k][2] = float(y[k])
+            estime_profil = ["profil du tunnel entre les arrêts d'altitude publiée (droites raccordées)"]
+        cavernes = regle.get("cavernes") if isinstance(regle.get("cavernes"), dict) else {}
+        if set(cavernes) - {a["nom"] for a in arrets}:
+            raise SystemExit("complément, ligne « %s » : caverne d'un arrêt absent du relevé : %s" % (cle, sorted(set(cavernes) - {a["nom"] for a in arrets})))
+        for a in arrets:
+            if a["nom"] in regle.get("arrets_non_desservis", []):
+                a["desservi"] = False
+            if isinstance(cavernes.get(a["nom"]), dict):
+                a["caverne"] = cavernes[a["nom"]]
+        # (un profil imposé porte des raccords : simplifié plus fin, ils restent des courbes)
+        gardes = simplifier(pts, 0.1 if estime_profil else 0.3 if metre else 1.0)
         pente = np.abs(np.diff(y)) / np.maximum(np.diff(d), 1e-6)
-        trains.append({"cle": cle, "nom": l["nom"], "cremaillere": l["cremaillere"], "ecartement": l["ecartement"],
+        trains.append({"cle": cle, "nom": nom_affiche(l["nom"]), "cremaillere": l["cremaillere"], "ecartement": l["ecartement"],
                        "longueur": round(float(d[-1]), 1), "denivelee": round(float(y[-1] - y[0]), 1),
                        "pente_maxi_pct": round(100.0 * float(np.percentile(pente, 99)), 1),
                        "trace": [[round(q[0], 2), round(q[1], 2), round(q[2], 2)] for q in gardes],
                        "arrets": arrets, "tunnels": tunnels, "ponts": ponts, "viaducs": viaducs, "source": "OpenStreetMap, relation %d" % l["rel"],
                        "au_metre_pct": round(100.0 * float(precis.mean()), 1),
-                       "estime": (["altitude de la voie (relief à 25 m lissé)"] if precis.mean() < 0.9 else []) + ["rames", "horaire", "vitesse"]})
+                       "estime": (["altitude de la voie (relief à 25 m lissé)"] if precis.mean() < 0.9 else []) + estime_profil + ["rames", "horaire", "vitesse"]})
     return trains
 
 
@@ -376,8 +484,10 @@ def main() -> None:
     p.add_argument("--osm", default="", help="réponse Overpass déjà enregistrée (JSON)")
     p.add_argument("--garder-osm", default="", help="enregistre la réponse du service dans ce fichier")
     p.add_argument("--relief-hd", default="", metavar="DOSSIER", help="dossier d'un pack haute définition : voie relevée au mètre")
+    p.add_argument("--complement", default="", metavar="FICHIER", help="complément de la station : altitudes d'arrêts en tunnel, arrêts non desservis")
     a = p.parse_args()
     releve = Path(a.releve)
+    complement = json.loads(Path(a.complement).read_text(encoding="utf-8")).get("trains", {}) if a.complement else None
     osm = None
     if a.osm:
         osm = json.loads(Path(a.osm).read_bytes())
@@ -407,7 +517,7 @@ def main() -> None:
     tuiles = Path(a.relief_hd) / "mnt" if a.relief_hd else None
     if tuiles and not tuiles.is_dir():
         raise SystemExit("--relief-hd : pas de tuiles de relief au mètre dans %s" % tuiles)
-    trains = relever(releve, osm, tuiles)
+    trains = relever(releve, osm, tuiles, complement)
     sortie = releve / "moteur" / "trains.json"
     sortie.parent.mkdir(parents=True, exist_ok=True)
     if trains:

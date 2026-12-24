@@ -83,3 +83,71 @@ def test_voie_relevee_au_metre(tmp_path):
     assert "altitude de la voie (relief à 25 m lissé)" not in t["estime"]
     # sans le pack, la même voie reste sur le relief à 25 m
     assert "altitude de la voie (relief à 25 m lissé)" in module.relever(tmp_path, osm)[0]["estime"]
+
+
+def test_altitudes_imposees_en_tunnel():
+    """Un long tunnel à deux arrêts d'altitude publiée : la voie passe par eux, sans dépasser 250 ‰, raccordée (pas de
+    cassure aux arrêts ni au portail), et le dehors du tunnel ne bouge pas."""
+    m = _module()
+    d = np.arange(0.0, 6000.0 + 1.0, 10.0)
+    y = 2000.0 + 0.10 * d                                  # (la droite d'un portail à l'autre du relevé)
+    tunnels = [[1000.0, 6000.0]]
+    noeuds = [(3000.0, 2580.0), (5950.0, 3000.0), (400.0, 1234.0)]          # (le dernier : hors tunnel, ignoré)
+    z = m.imposer_altitudes(d, y, tunnels, noeuds)
+    assert abs(float(np.interp(3000.0, d, z)) - 2580.0) < 0.1 and abs(float(np.interp(5950.0, d, z)) - 3000.0) < 0.1
+    assert np.allclose(z[d < 900.0], y[d < 900.0])
+    pente = np.diff(z) / np.diff(d)
+    assert float(np.max(np.abs(pente))) <= 0.25 + 1e-6
+    # (rayon vertical le plus court : variation de pente d'un pas de 10 m au suivant)
+    assert 10.0 / float(np.max(np.abs(np.diff(pente)))) > 400.0
+    assert abs(pente[-1] - pente[-3]) < 1e-6                # (terminus : pas de cassure au bout)
+    with pytest.raises(ValueError):
+        m.imposer_altitudes(d, y, tunnels, [(3000.0, 2640.0), (3400.0, 2800.0)])        # (400 ‰ entre deux arrêts)
+
+
+def test_nom_affiche():
+    m = _module()
+    assert m.nom_affiche("R12: Val => Mi-pente => Sommet") == "Val – Mi-pente – Sommet"
+    assert m.nom_affiche("Train 68: Val => Sommet") == "Val – Sommet"
+    assert m.nom_affiche("Train du Sommet") == "Train du Sommet"
+    assert m.nom_affiche("Tramway du Sommet : Le Haut => Le Bas") == "Tramway du Sommet : Le Haut => Le Bas"
+
+
+def test_complement_altitudes_et_arrets_non_desservis(tmp_path):
+    nx = nz = 201
+    relief = (1000.0 + (nz - 1 - np.arange(nz))[:, None] * 2.5 + np.zeros((nz, nx))).astype("<f4")
+    relief.tofile(tmp_path / "relief.f32")
+    (tmp_path / "relief.grille").write_text(json.dumps({"nx": nx, "nz": nz, "x0": -2500.0, "z0": -2500.0, "pas": 25.0}))
+    (tmp_path / "station.json").write_text(json.dumps({"origine": {"lat": 46.0, "lon": 7.0}}))
+    osm = {"elements": [
+        {"type": "way", "id": 1, "tags": {"railway": "narrow_gauge", "gauge": "1000", "rack": "strub"},
+         "geometry": [{"lat": la, "lon": 7.0} for la in (45.985, 45.990)]},
+        {"type": "way", "id": 2, "tags": {"railway": "narrow_gauge", "gauge": "1000", "rack": "strub", "tunnel": "yes"},
+         "geometry": [{"lat": la, "lon": 7.0} for la in (45.990, 46.000, 46.015)]},
+        {"type": "node", "id": 8, "lat": 46.000, "lon": 7.0, "tags": {"railway": "halt", "name": "Fenêtre"}},
+        {"type": "node", "id": 9, "lat": 46.0145, "lon": 7.0, "tags": {"railway": "station", "name": "Col"}},
+        {"type": "relation", "id": 50, "tags": {"route": "train", "name": "R9: Val => Col"},
+         "members": [{"type": "way", "ref": 1, "role": ""}, {"type": "way", "ref": 2, "role": ""}]}]}
+    m = _module()
+    sans = m.relever(tmp_path, osm)[0]
+    assert sans["cle"] == "crem_r9_val_col" and sans["nom"] == "Val – Col"
+    regle = {"crem_r9_val_col": {"altitudes": {"Fenêtre": 1180.0}, "arrets_non_desservis": ["Fenêtre"],
+                                 "cavernes": {"Col": {"voies": 2, "hauteur": 7.0}}}}
+    avec = m.relever(tmp_path, osm, None, regle)[0]
+    assert next(a for a in avec["arrets"] if a["nom"] == "Col")["caverne"] == {"voies": 2, "hauteur": 7.0}
+
+    def altitude(t, ou):
+        tr, cumul = t["trace"], 0.0
+        for a, b in zip(tr, tr[1:]):
+            pas = ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5
+            if cumul + pas >= ou:
+                return a[2] + (b[2] - a[2]) * (ou - cumul) / pas
+            cumul += pas
+        return tr[-1][2]
+
+    fenetre = next(a for a in avec["arrets"] if a["nom"] == "Fenêtre")
+    assert fenetre.get("desservi") is False and "desservi" not in next(a for a in avec["arrets"] if a["nom"] == "Col")
+    assert abs(altitude(avec, fenetre["d"]) - 1180.0) < 0.5 and abs(altitude(sans, fenetre["d"]) - 1180.0) > 20.0
+    assert any("altitude publiée" in e for e in avec["estime"])
+    with pytest.raises(SystemExit):
+        m.relever(tmp_path, osm, None, {"crem_r9_val_col": {"altitudes": {"Inconnu": 1500.0}}})
