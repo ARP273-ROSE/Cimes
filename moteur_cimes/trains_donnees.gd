@@ -1,7 +1,8 @@
 extends RefCounted
 ## Trains d'une station (annexe `trains.json` du paquet, écrite par outils/releve_trains.py) : lue et contrôlée ici,
 ## champ par champ, avant que rien n'en soit dessiné. Une ligne mal formée est écartée, pas corrigée.
-##   {"trains": [{"cle", "nom", "cremaillere", "ecartement", "trace": [[x, z, y], …], "arrets": [{"nom", "d", "batiment"}],
+##   {"trains": [{"cle", "nom", "cremaillere", "ecartement", "trace": [[x, z, y], …],
+##                "arrets": [{"nom", "d", "batiment", "desservi" (false : arrêt fermé), "caverne" (trains_caverne.gd)}],
 ##                "tunnels": [[d0, d1], …], "ponts": [[d0, d1], …], "viaducs": [[d0, d1], …] (ponts de maçonnerie à arches),
 ##                "rame": {dimensions, couleurs, girouette, pantographes, aménagement}, "catenaire": {fils, hauteur, ecart, portee}}]}
 ## « rame » et « catenaire » sont facultatifs (outils/completer_station.py) : chaque champ est borné, les autres ignorés.
@@ -125,6 +126,13 @@ static func _ligne(t: Variant) -> Variant:
 				# petit pavillon de bois peint à la place du bâtiment ou de l'abri, trains_domaine._pavillon)
 				arrets.append({"nom": String(a["nom"]).left(60), "d": clampf(float(a["d"]), 0.0, longueur),
 					"batiment": "pavillon" if str((a as Dictionary).get("batiment")) == "pavillon" else str((a as Dictionary).get("batiment", true)) != "false"})
+				# (« desservi » : false — arrêt fermé, gardé pour mémoire : les rames n'y marquent plus l'arrêt ;
+				# « caverne » : salle creusée autour d'un arrêt en tunnel, trains_caverne.gd)
+				if str((a as Dictionary).get("desservi", true)) == "false":
+					arrets[arrets.size() - 1]["desservi"] = false
+				var cav: Dictionary = _caverne((a as Dictionary).get("caverne"))
+				if not cav.is_empty():
+					arrets[arrets.size() - 1]["caverne"] = cav
 	var tunnels: Variant = _intervalles(d.get("tunnels"), longueur)
 	var ponts: Variant = _intervalles(d.get("ponts"), longueur)
 	if tunnels == null or ponts == null:
@@ -148,6 +156,47 @@ static func _ligne(t: Variant) -> Variant:
 		"cle": String(d["cle"]), "nom": String(d.get("nom", "Train")).left(80) if d.get("nom") is String else "Train",
 		"cremaillere": d.get("cremaillere") is String and not String(d["cremaillere"]).is_empty(),
 		"ecartement": ecartement, "points": pts, "longueur": longueur, "arrets": arrets, "tunnels": tunnels, "ponts": ponts, "viaducs": viaducs}
+
+
+## Caverne d'un arrêt en tunnel (trains_caverne.gd) : champs bornés, valeurs par défaut ESTIMÉES ; {} si ce n'en est pas une.
+static func _caverne(v: Variant) -> Dictionary:
+	if not (v is Dictionary):
+		return {}
+	var c: Dictionary = v
+	var out: Dictionary = {"cote": 0.0, "largeur_quai": 5.0, "hauteur": 6.5, "voies": 1}
+	if _nombre(c.get("cote"), -1.0, 1.0):
+		out["cote"] = signf(float(c["cote"]))
+	if _nombre(c.get("largeur_quai"), 2.6, 12.0):
+		out["largeur_quai"] = float(c["largeur_quai"])
+	if _nombre(c.get("hauteur"), 5.6, 14.0):
+		out["hauteur"] = float(c["hauteur"])
+	if _nombre(c.get("voies"), 1.0, 2.0):
+		out["voies"] = int(c["voies"])
+	var issue: Variant = c.get("issue")
+	if issue is Array and (issue as Array).size() == 2 and _nombre(issue[0], -60.0, 60.0) and _nombre(issue[1], -60.0, 60.0) \
+			and float(issue[1]) - float(issue[0]) >= 1.2:
+		out["issue"] = Vector2(float(issue[0]), float(issue[1]))
+	var b: Variant = c.get("baies")
+	if b is Dictionary and _nombre((b as Dictionary).get("n"), 1.0, 6.0):
+		var baies: Dictionary = {"n": int(b["n"]), "largeur": 4.0, "hauteur": 2.8, "pas": 7.0}
+		for champ in [["largeur", 1.5, 8.0], ["hauteur", 2.2, 4.0], ["pas", 3.0, 20.0]]:
+			if _nombre((b as Dictionary).get(champ[0]), float(champ[1]), float(champ[2])):
+				baies[champ[0]] = float(b[champ[0]])
+		baies["pas"] = maxf(float(baies["pas"]), float(baies["largeur"]) + 1.0)
+		var pr: Variant = (b as Dictionary).get("profondeur")
+		if _nombre(pr, 2.0, 60.0):
+			var tous: Array = []
+			tous.resize(int(baies["n"]))
+			tous.fill(float(pr))
+			baies["profondeur"] = tous
+		elif pr is Array and (pr as Array).size() == int(baies["n"]):
+			var bon: bool = true
+			for vp in (pr as Array):
+				bon = bon and _nombre(vp, 2.0, 60.0)
+			if bon:
+				baies["profondeur"] = (pr as Array).duplicate()
+		out["baies"] = baies
+	return out
 
 
 const BORNES_RAME: Dictionary = {"longueur_caisse": Vector2(9.0, 26.0), "largeur": Vector2(2.2, 3.2), "hauteur": Vector2(3.0, 4.3),

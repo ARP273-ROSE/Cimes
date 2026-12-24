@@ -50,6 +50,23 @@ def test_ligne_a_cremaillere(tmp_path):
     assert b["maillages"] >= 45                         # (un morceau de voie par 200 m, les évitements, les piles)
 
 
+def test_arret_ferme_et_arret_en_caverne(tmp_path):
+    """Un arrêt fermé n'est plus à l'horaire ; un arrêt en tunnel décrit en « caverne » est dessiné en salle (champs
+    bornés : une hauteur absurde est remplacée par la valeur par défaut), un arrêt à l'air libre ne l'est pas."""
+    bilan = essai(tmp_path, [{
+        "cle": "crem_essai", "nom": "Train d'essai", "cremaillere": "strub", "ecartement": 1000, "trace": voie(9000.0),
+        "arrets": [{"nom": "Bas", "d": 0.0}, {"nom": "Fenêtre", "d": 1650.0, "desservi": False},
+                   {"nom": "Salle", "d": 3100.0, "caverne": {"voies": 2, "cote": 1, "largeur_quai": 5.0, "hauteur": 900.0, "issue": [-15.0, -11.0],
+                                                             "baies": {"n": 3, "largeur": 4.0, "profondeur": [12.0, 14.0, 12.0]}}},
+                   {"nom": "Alpage", "d": 6400.0, "caverne": {"voies": 1}}],
+        "tunnels": [[1500.0, 1800.0], [2800.0, 3500.0]], "ponts": []}])
+    b = bilan[0]
+    assert b["arrets"] == 4 and b["fermes"] == 1        # (Bas, Salle, Alpage et le bout du haut)
+    assert b["hors"] is False and b["conflit"] == ""
+    assert len(b["cavernes"]) == 1 and "Salle : caverne de" in b["cavernes"][0] and "2 voie(s), quai à droite de 5.0 m" in b["cavernes"][0]
+    assert "issue ouverte" in b["cavernes"][0] and "3 baie(s) sur la paroi (à 12 m" in b["cavernes"][0]      # (sans relief : pas de paroi trouvée)
+
+
 def test_lignes_mal_formees_ecartees(tmp_path):
     bonne = {"cle": "train_bon", "nom": "Bon", "cremaillere": "", "ecartement": 1435, "trace": voie(2000.0, 0.02), "arrets": []}
     mauvaises = [

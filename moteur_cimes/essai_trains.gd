@@ -37,7 +37,11 @@ func _process(_duree: float) -> bool:
 		for n in _trains.get_children():
 			if n is MeshInstance3D:
 				maillages += 1
-		bilan.append({"cle": l["cle"], "longueur": l["L"], "arrets": (l["stops"] as Array).size(), "rames": l["n_rames"],
+		var cavernes: Array = []
+		for q in _trains.quais_corriges:
+			if String(q).begins_with(String(l["cle"]) + " ") and String(q).contains(" : caverne de "):
+				cavernes.append(String(q))
+		bilan.append({"fermes": (l["fermes"] as Array).size(), "cavernes": cavernes, "cle": l["cle"], "longueur": l["L"], "arrets": (l["stops"] as Array).size(), "rames": l["n_rames"],
 			"evitements": (l["boucles"] as Array).size(), "hors": c["hors"], "v_max": c["v_max"], "conflit": c["conflit"],
 			"cremaillere": l["cremaillere"], "maillages": maillages, "plancher": l["plancher"], "demi_rame": l["demi_rame"],
 			"fils": int((l["catenaire"] as Dictionary).get("fils", 0)), "girouette": String(l["desc"].get("girouette", "")), "voitures": _trains.rames.size() * 2})

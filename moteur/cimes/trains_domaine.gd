@@ -17,6 +17,7 @@ extends Node3D
 
 const Donnees: GDScript = preload("res://cimes/trains_donnees.gd")
 const Rame: GDScript = preload("res://cimes/trains_rame.gd")
+const Caverne: GDScript = preload("res://cimes/trains_caverne.gd")
 const F: GDScript = preload("res://cimes/formes.gd")
 
 const PAS: float = 2.0                     # m : maille de la voie
@@ -213,8 +214,16 @@ func _tracer(d: Dictionary) -> Dictionary:
 	var bas: float = float(l["demi_rame"]) + 4.0
 	var haut: float = float(l["L"]) - float(l["demi_rame"]) - 4.0
 	var stops: Array = []
+	# (arrêt fermé — « desservi » : false — : ni arrêt à l'horaire, ni quai ; gardé dans « fermes » pour mémoire)
+	var fermes: Array = []
 	for a in d["arrets"]:
+		if a.get("desservi", true) == false:
+			fermes.append({"nom": a["nom"], "s": clampf(float(a["d"]), bas, haut)})
+			continue
 		stops.append({"nom": a["nom"], "s": clampf(float(a["d"]), bas, haut), "batiment": a.get("batiment", true)})
+		if a.has("caverne"):
+			stops[stops.size() - 1]["caverne"] = a["caverne"]
+	l["fermes"] = fermes
 	stops.sort_custom(func(a, b) -> bool: return float(a["s"]) < float(b["s"]))
 	if stops.is_empty() or float(stops[0]["s"]) > bas + 150.0:
 		stops.push_front({"nom": "", "s": bas})
@@ -527,6 +536,14 @@ func _evitements(l: Dictionary) -> void:
 				var h: float = float(_relief.call("hauteur_sol", q.x, q.z)) if _relief != null else p.y
 				ecarts[c] += absf(h - p.y) if is_finite(h) else 0.0
 		b[1] = 1.0 if float(ecarts[0]) <= float(ecarts[1]) else -1.0
+		# (arrêt en caverne sur l'évitement : la seconde voie passe du côté opposé au quai demandé — ou à la paroi des baies)
+		for st in l["stops"]:
+			if st.has("caverne") and absf(float(st["s"]) - float(b[0])) < float(b[2]) + RACCORD:
+				var voulu: float = float(st["caverne"]["cote"])
+				if voulu == 0.0 and (st["caverne"] as Dictionary).has("baies"):
+					voulu = Caverne.cote_paroi(self, l, float(st["s"]), _relief)
+				if voulu != 0.0:
+					b[1] = -voulu
 	l["boucles"] = boucles
 
 
@@ -597,6 +614,7 @@ func _materiaux() -> void:
 		"platelage": F.matiere(Color(0.18, 0.18, 0.19), 0.95), "rouge": F.matiere(Color(0.78, 0.08, 0.07), 0.6),
 		"blanc": F.matiere(Color(0.93, 0.93, 0.92), 0.6), "feu_eteint": F.matiere(Color(0.22, 0.04, 0.04), 0.3),
 		"feu_allume": F.matiere(Color(1.0, 0.12, 0.08), 0.3, 0.0, 6.0)}
+	Caverne.matieres(_mats)
 
 
 ## Repère de la voie en s : origine sur le dessus du rail (axe de la voie), x à droite, y vertical, −z vers l'avant.
@@ -734,7 +752,7 @@ func _cuire_morceau(l: Dictionary, s0: float, s1: float, evite: bool) -> Diction
 		if not evite or ecart > 0.4:
 			if genre == 1:
 				F.extruder(F.surf(gros, "ballast"), a, b, plat)
-				if not evite:
+				if not evite and not _en_caverne(l, (s + sb) * 0.5):
 					F.extruder(F.surf(gros, "tunnel"), a, b, voute)
 			elif genre == 3:
 				# viaduc de maçonnerie : tablier de pierre, parapets pleins avec leur couronnement
@@ -1226,6 +1244,25 @@ static func _style(l: Dictionary) -> String:
 	return "vallee"
 
 
+## Demi-longueur de la salle d'un arrêt en caverne : le quai, ses rampes, 2 m de plus — et, si les rames s'y croisent,
+## toute la voie d'évitement avec ses raccords.
+func _demi_caverne(l: Dictionary, s: float) -> float:
+	var demi: float = float(l["demi_rame"]) + 3.0 + L_RAMPE + 2.0
+	for b in l["boucles"]:
+		if absf(s - float(b[0])) < float(b[2]) + RACCORD:
+			demi = maxf(demi, absf(s - float(b[0])) + float(b[2]) + RACCORD + 2.0)
+	return minf(demi, minf(s, float(l["L"]) - s) - 1.0)
+
+
+## Vrai si l'abscisse s est dans la salle d'un arrêt en caverne (la voûte courante du tunnel n'y est pas dessinée ;
+## elle mord de 2 m dans la salle, pour qu'aucun jour ne reste à la jonction).
+func _en_caverne(l: Dictionary, s: float) -> bool:
+	for st in l["stops"]:
+		if st.has("caverne") and absf(s - float(st["s"])) < _demi_caverne(l, float(st["s"])) - 2.0:
+			return true
+	return false
+
+
 ## Abscisses du corps du quai (sans les rampes d'accès) et ses bords en travers (inner, outer), pour les contrôles.
 func _points_quai(l: Dictionary, s: float, evite: bool, cote: float, larg: float, avec_acces: bool) -> PackedVector3Array:
 	var demi_l: float = float(l["desc"]["largeur"]) * 0.5
@@ -1285,6 +1322,17 @@ func _poser_quais(l: Dictionary) -> void:
 				"droit" if float(essais[0][0]) > 0.0 else "gauche"])
 		var cote: float = choix[0]
 		var larg: float = choix[1]
+		# arrêt en caverne : côté et largeur du quai donnés par la salle (côté libre : celui de la paroi s'il y a des baies)
+		var ouvr_q: PackedByteArray = l["ouvr"]
+		var en_caverne: bool = st.has("caverne") and ouvr_q[clampi(int(round(s / PAS)), 0, ouvr_q.size() - 1)] == 1
+		if en_caverne:
+			larg = float(st["caverne"]["largeur_quai"])
+		if en_caverne and not force:
+			if float(st["caverne"]["cote"]) != 0.0:
+				cote = float(st["caverne"]["cote"])
+			elif (st["caverne"] as Dictionary).has("baies"):
+				var vers_paroi: float = Caverne.cote_paroi(self, l, s, _relief)
+				cote = vers_paroi if vers_paroi != 0.0 else cote
 		st["cote"] = cote
 		st["largeur"] = larg
 		var d: Dictionary = {}
@@ -1297,6 +1345,9 @@ func _poser_quais(l: Dictionary) -> void:
 		if force:
 			_quai(l, s, true, signf(e), LARGEUR_QUAI, d, corps, origine, String(st["nom"]) + " (évitement)")
 		_equiper(l, k, rang, cote, larg, d, corps, origine)
+		if en_caverne:
+			quais_corriges.append(Caverne.construire(self, l, st, cote, larg, float(l["desc"]["largeur"]) * 0.5 + JEU_QUAI,
+				float(l["plancher"]) - 0.03, _demi_caverne(l, s), ECART_VOIES, float(l["ecartement"]) * 0.5, force, LARGEUR_QUAI, d, corps, origine, _relief))
 		if st.has("tranchee"):
 			_tranchee(l, st, cote, larg, d, corps, origine)
 		var mi: MeshInstance3D = MeshInstance3D.new()
