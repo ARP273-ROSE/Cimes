@@ -187,6 +187,18 @@ func _courbes() -> void:
 	print("  boucles de roulement chargées : %s ; pleine vitesse depuis %s" % [str(noms), prive])
 	_verif("roulement chargé (au moins la boucle de pleine vitesse)", "train_cremaillere" in noms)
 	st.free()
+	# comme dans le jeu public (sans prises privées) : les prises publiques, avec leur boucle très lente
+	SonsTrains.regler_sans_prives(true)
+	var pu: Node = SonsTrains.new()
+	pu._ready()
+	SonsTrains.regler_sans_prives(false)
+	var noms_pu: Array = pu._a_paliers.map(func(e): return [String(e[1]), float(e[2])])
+	var src_pu: String = String((pu._sons["train_cremaillere"] as Resource).resource_path) if pu._sons.has("train_cremaillere") else "?"
+	print("  sans prises privées : %s ; pleine vitesse depuis %s" % [str(noms_pu), src_pu])
+	_verif("sans prises privées : prise publique de pleine vitesse", src_pu.begins_with(SonsTrains.DOSSIER_PRISES))
+	_verif("sans prises privées : boucle très lente en premier palier, rapports croissants",
+			noms_pu.size() == 2 and String(noms_pu[0][0]) == "train_cremaillere_tres_lent" and float(noms_pu[0][1]) < float(noms_pu[1][1]))
+	pu.free()
 
 
 # --- en station --------------------------------------------------------------------------------------------------------

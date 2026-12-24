@@ -25,6 +25,15 @@ const BOUCLES: Array = ["train_cremaillere", "train_cremaillere_lent", "train_cr
 ## rapportée à la pleine, V_PRISE]. Rapports lus sur la raie d'engrènement des prises (128, 162, 184 Hz) : 0,70 et 0,88 ;
 ## pleine vitesse de la prise = 30 km/h ESTIMÉ. Sans elles : la boucle unique (prise privée ou synthétisée).
 const PALIERS: Array = [["train_cremaillere_lent", 0.70], ["train_cremaillere_moyen", 0.88], ["train_cremaillere", 1.0]]
+## Prises PUBLIQUES (res://sounds/trains/prises/NOM.ogg), tirées d'une vidéo en cabine de conduite avec l'accord écrit
+## de son auteur (chaîne « lorirocks777 », descente du Jungfraujoch, 09/2013 ; crédit dans le README). Elles
+## passent après les prises privées et avant les sons synthétisés. Vitesses lues sur la raie d'engrènement (crémaillère
+## au pas de 100 mm) : 74,5 Hz = 7,45 m/s (26,8 km/h) pour la boucle pleine, rééchantillonnée × 1,1185 pour valoir
+## V_PRISE ; 38,5 Hz = 3,85 m/s (13,9 km/h) pour la boucle très lente, d'où son rapport 0,462. ESTIMÉ : que ces raies
+## soient bien l'engrènement (elles suivent la vitesse et leurs harmoniques sont nettes ; non écouté).
+const DOSSIER_PRISES: String = "res://sounds/trains/prises/"
+const PALIER_TRES_LENT: Array = ["train_cremaillere_tres_lent", 0.462]
+static var sans_prives: bool = false   # (bancs : comme dans le jeu public, sans les prises privées)
 const PAS_ABT: float = 0.12               # m : pas de la crémaillère Abt (deux lames décalées d'un demi-pas)
 const V_PRISE: float = 8.333              # m/s : vitesse à laquelle les boucles sont jouées à hauteur 1 (30 km/h)
 const G: float = 9.81
@@ -54,17 +63,30 @@ var _effort: float = 0.0                  # (bancs) effort normalisé du moment 
 var mesure: Dictionary = {}               # (bancs) dernier relevé : v, pente, effort, volumes, hauteurs
 
 
+static func regler_sans_prives(v: bool) -> void:
+	sans_prives = v
+
+
 func _ready() -> void:
 	td = get_parent()
 	var web: bool = OS.has_feature("web")
+	var tres_lent: bool = false            # (la boucle très lente ne va qu'avec la boucle pleine de la même prise)
 	for nom in NOMS:
 		var st: AudioStream = null
 		for base in ["res://modeles_prives/sons/" + ("leger/" if web else "complet/"), "res://modeles_prives/sons/"]:
+			if sans_prives:
+				break
 			if ResourceLoader.exists(base + nom + ".ogg"):
 				st = load(base + nom + ".ogg")
 				if st is AudioStreamOggVorbis and nom in BOUCLES:
 					(st as AudioStreamOggVorbis).loop = true
 				break
+		if st == null and ResourceLoader.exists(DOSSIER_PRISES + nom + ".ogg"):
+			st = load(DOSSIER_PRISES + nom + ".ogg")
+			if st is AudioStreamOggVorbis and nom in BOUCLES:
+				(st as AudioStreamOggVorbis).loop = true
+			if nom == "train_cremaillere":
+				tres_lent = true
 		if st == null and ResourceLoader.exists(DOSSIER + nom + ".wav"):
 			st = load(DOSSIER + nom + ".wav")
 			if st is AudioStreamWAV and nom in BOUCLES:
@@ -76,7 +98,14 @@ func _ready() -> void:
 		if st != null:
 			_sons[nom] = st
 	_a = _joueur()
-	for pl in PALIERS:
+	var paliers: Array = PALIERS.duplicate()
+	if tres_lent and ResourceLoader.exists(DOSSIER_PRISES + String(PALIER_TRES_LENT[0]) + ".ogg"):
+		var tl: AudioStreamOggVorbis = load(DOSSIER_PRISES + String(PALIER_TRES_LENT[0]) + ".ogg") as AudioStreamOggVorbis
+		if tl != null:
+			tl.loop = true
+			_sons[PALIER_TRES_LENT[0]] = tl
+			paliers.push_front(PALIER_TRES_LENT)
+	for pl in paliers:
 		if _sons.has(pl[0]):
 			_a_paliers.append([_a if String(pl[0]) == "train_cremaillere" else _joueur(), pl[0], float(pl[1])])
 	_b = _joueur()
