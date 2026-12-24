@@ -1,0 +1,412 @@
+{
+ "sources": "Trains : tracés, arrêts, tunnels, écartements et type de crémaillère d'OpenStreetMap (relations de ligne). Ligne Kleine Scheidegg – Jungfraujoch : 9,34 km dont un peu plus de 7 km en tunnel, voie de 1 000 mm, crémaillère Strub, 250 pour mille au plus, courant triphasé 1 125 V 50 Hz à deux fils de contact, gares à 2 061, 2 320, 2 864, 3 158 et 3 454 m, montée en 35 min (Wikipédia en allemand, article de la ligne) ; 27 km/h et rame de 31,35 m en deux caisses (fiche de la série de 1992 reprise de Wikipédia). Ligne Lauterbrunnen – Kleine Scheidegg – Grindelwald : voie de 800 mm, 250 pour mille entre Grindelwald Grund et Alpiglen, 190 ailleurs (Wikipédia en allemand). ESTIMÉ, faute de fiche lue : toutes les cotes des rames (largeur, hauteur, plancher), toutes les teintes (d'après le souvenir de photos publiées : rouge à bande jaune vers le col, jaune et vert sur la ligne de 800 mm, bleu et jaune dans la vallée, rouge et crème vers Schynige Platte, sable vers Mürren, rouge à bas blanc dans la vallée du Rhône), la vitesse des lignes autres que celle du col (valeur par défaut du moteur), un fil de contact en courant continu sur ces lignes. Tricâble Grindelwald Terminal – Eigergletscher : 6 483 m, 7 pylônes, 44 cabines de 26 places, 8 m/s, 15 min, 2 200 personnes par heure, ouvert le 6 décembre 2020 (Wikipédia en anglais) ; la carte porte 8 appuis, gardés. Pylônes et hauteurs : registre fédéral des obstacles à la navigation aérienne (41 lignes). Retirés du relevé à la main : un téléphérique privé de chantier (voie 218092588, accès privé), un télésiège seulement projeté (voie 1442024303, « planned »), le funiculaire Mürren – Allmendhubel (la carte le coupe en treize voies, le relevé n'en gardait que deux bouts). Tronçons : télécabines à gare intermédiaire (Grindelwald – Holenstein – Männlichen ; Grindelwald – Bort – Schreckfeld – First ; Mörel – Ried – Riederalp), d'après les gares de la carte. Aucune livrée de cabine : pas de source lue.",
+ "trains": {
+  "crem_cc65_kleine_scheidegg_jungfraujoch": {
+   "catenaire": {
+    "fils": 2,
+    "hauteur": 4.6,
+    "ecart": 0.9,
+    "portee": 35
+   },
+   "rame": {
+    "longueur_caisse": 15.6,
+    "largeur": 2.65,
+    "hauteur": 3.6,
+    "plancher": 0.6,
+    "pantographes": 2,
+    "vitesse_kmh": 27,
+    "girouette": "JUNGFRAUJOCH",
+    "caisse": [
+     0.78,
+     0.1,
+     0.1
+    ],
+    "bas": [
+     0.3,
+     0.31,
+     0.33
+    ],
+    "toit": [
+     0.55,
+     0.57,
+     0.6
+    ],
+    "filet": [
+     0.95,
+     0.78,
+     0.12
+    ]
+   }
+  },
+  "crem_cc63_lauterbrunnen_wengen_kleine_scheide": {
+   "catenaire": {
+    "fils": 1,
+    "hauteur": 4.4,
+    "portee": 35
+   },
+   "rame": {
+    "longueur_caisse": 15.0,
+    "largeur": 2.2,
+    "hauteur": 3.3,
+    "plancher": 0.55,
+    "pantographes": 1,
+    "girouette": "KLEINE SCHEIDEGG",
+    "caisse": [
+     0.93,
+     0.78,
+     0.12
+    ],
+    "bas": [
+     0.13,
+     0.42,
+     0.22
+    ],
+    "toit": [
+     0.55,
+     0.57,
+     0.6
+    ],
+    "filet": [
+     0.13,
+     0.42,
+     0.22
+    ]
+   }
+  },
+  "crem_cc64_grindelwald_kleine_scheidegg": {
+   "catenaire": {
+    "fils": 1,
+    "hauteur": 4.4,
+    "portee": 35
+   },
+   "rame": {
+    "longueur_caisse": 15.0,
+    "largeur": 2.2,
+    "hauteur": 3.3,
+    "plancher": 0.55,
+    "pantographes": 1,
+    "girouette": "KLEINE SCHEIDEGG",
+    "caisse": [
+     0.93,
+     0.78,
+     0.12
+    ],
+    "bas": [
+     0.13,
+     0.42,
+     0.22
+    ],
+    "toit": [
+     0.55,
+     0.57,
+     0.6
+    ],
+    "filet": [
+     0.13,
+     0.42,
+     0.22
+    ]
+   }
+  },
+  "crem_zug_68_wilderswil_schynige_platte": {
+   "catenaire": {
+    "fils": 1,
+    "hauteur": 4.4,
+    "portee": 35
+   },
+   "rame": {
+    "longueur_caisse": 11.0,
+    "largeur": 2.2,
+    "hauteur": 3.2,
+    "plancher": 0.6,
+    "pantographes": 1,
+    "vitesse_kmh": 12,
+    "girouette": "SCHYNIGE PLATTE",
+    "caisse": [
+     0.62,
+     0.12,
+     0.1
+    ],
+    "bas": [
+     0.62,
+     0.12,
+     0.1
+    ],
+    "toit": [
+     0.5,
+     0.5,
+     0.5
+    ],
+    "filet": [
+     0.9,
+     0.86,
+     0.72
+    ]
+   }
+  },
+  "train_r61_grindelwald_interlaken_ost": {
+   "catenaire": {
+    "fils": 1,
+    "hauteur": 4.6,
+    "portee": 40
+   },
+   "rame": {
+    "pantographes": 1,
+    "girouette": "GRINDELWALD",
+    "vers_debut": "Interlaken Ost",
+    "caisse": [
+     0.12,
+     0.25,
+     0.6
+    ],
+    "bas": [
+     0.12,
+     0.25,
+     0.6
+    ],
+    "toit": [
+     0.55,
+     0.57,
+     0.6
+    ],
+    "filet": [
+     0.95,
+     0.78,
+     0.12
+    ]
+   }
+  },
+  "crem_r62_zweilutschinen_lauterbrunnen": {
+   "catenaire": {
+    "fils": 1,
+    "hauteur": 4.6,
+    "portee": 40
+   },
+   "rame": {
+    "pantographes": 1,
+    "girouette": "LAUTERBRUNNEN",
+    "vers_debut": "Interlaken Ost",
+    "caisse": [
+     0.12,
+     0.25,
+     0.6
+    ],
+    "bas": [
+     0.12,
+     0.25,
+     0.6
+    ],
+    "toit": [
+     0.55,
+     0.57,
+     0.6
+    ],
+    "filet": [
+     0.95,
+     0.78,
+     0.12
+    ]
+   }
+  },
+  "train_r66_murren_grutschalp": {
+   "catenaire": {
+    "fils": 1,
+    "hauteur": 4.4,
+    "portee": 35
+   },
+   "rame": {
+    "pantographes": 1,
+    "girouette": "MURREN",
+    "vers_debut": "Grütschalp",
+    "caisse": [
+     0.78,
+     0.72,
+     0.6
+    ],
+    "bas": [
+     0.36,
+     0.26,
+     0.2
+    ],
+    "toit": [
+     0.55,
+     0.57,
+     0.6
+    ],
+    "filet": [
+     0.36,
+     0.26,
+     0.2
+    ]
+   }
+  },
+  "train_r43_visp_andermatt": {
+   "catenaire": {
+    "fils": 1,
+    "hauteur": 4.6,
+    "portee": 40
+   },
+   "rame": {
+    "caisse": [
+     0.84,
+     0.12,
+     0.1
+    ],
+    "bas": [
+     0.93,
+     0.93,
+     0.94
+    ],
+    "filet": [
+     0.93,
+     0.93,
+     0.94
+    ],
+    "toit": [
+     0.55,
+     0.57,
+     0.6
+    ],
+    "girouette": "ANDERMATT",
+    "vers_debut": "Brig",
+    "pantographes": 1
+   }
+  }
+ },
+ "lignes": {
+  "3s_eiger_express": {
+   "vitesse": 8.0
+  }
+ },
+ "troncons": [
+  [
+   "tcd10_mannlichenbahn",
+   "tcd10_mannlichenbahn_2"
+  ],
+  [
+   "tcd6_firstbahn",
+   "tcd6_firstbahn_3"
+  ],
+  [
+   "tcd6_firstbahn_3",
+   "tcd6_firstbahn_2"
+  ],
+  [
+   "tcd6_morel_ried_morel",
+   "tcd6_ried_morel_riederalp"
+  ]
+ ],
+ "secteurs_source": "Noms de secteur écrits en bas des panneaux de piste : rangés d'après la position des remontées, ESTIMÉS.",
+ "secteurs": {
+  "MURREN - SCHILTHORN": [
+   "tk_374996086",
+   "tk_allmendhubel",
+   "tk_gimmeln",
+   "tph100_birg_schilthorn",
+   "tph100_gimmelwald_murren",
+   "tph100_stechelberg_gimmelwald",
+   "tph150_murrenbahn",
+   "tph80_murren_birg",
+   "tph85_stechelberg_murren",
+   "tph8_luftseilbahn_isenfluh_sulwald",
+   "tsd4_riggli",
+   "tsd4_winteregg",
+   "tsf2_allmendhubel",
+   "tsf2_kandahar",
+   "tsf2_maulerhubel",
+   "tsf2_muttleren",
+   "tsf4_schiltgrat"
+  ],
+  "GRINDELWALD - FIRST": [
+   "tcd6_firstbahn",
+   "tcd6_firstbahn_2",
+   "tcd6_firstbahn_3",
+   "tk_bargelegg",
+   "tk_hohwald",
+   "tsd4_grindel",
+   "tsd4_schilt",
+   "tsf4_oberjoch"
+  ],
+  "KLEINE SCHEIDEGG": [
+   "3s_eiger_express",
+   "funi_232936352",
+   "tapis_magic_carpet_a",
+   "tapis_pinocchiolift",
+   "tcd10_mannlichenbahn",
+   "tcd10_mannlichenbahn_2",
+   "tk_400874377",
+   "tk_452379608",
+   "tk_673701850",
+   "tk_bodmi_1",
+   "tk_bodmi_2",
+   "tk_bumps",
+   "tk_figeller",
+   "tk_tschuggen",
+   "tk_wengiboden",
+   "tph30_pfingsteggbahn",
+   "tph80_wengen_lwm",
+   "tsd4_gummi",
+   "tsd4_lager",
+   "tsd4_sesselbahn_mannlichen",
+   "tsd6_eigernordwand",
+   "tsd6_honegg",
+   "tsd6_wixi",
+   "tsf2_fallboden",
+   "tsf4_arven",
+   "tsf4_innerwengen",
+   "tsf4_lauberhorn"
+  ],
+  "BELALP": [
+   "tapis_1231171767",
+   "tcd8_gondelbahn_blatten_chiematte",
+   "tk_farrich",
+   "tk_hohstock",
+   "tk_sparrhorngrat",
+   "tk_stafel",
+   "tph80_luftseilbahn_blatten_belalp",
+   "tsd6_sparrhorn",
+   "tsf4_bruchegg",
+   "tsf4_kelchbach"
+  ],
+  "ALETSCH": [
+   "funi_schraglift_alpmatten",
+   "tapis_blatz",
+   "tapis_tanzboden",
+   "tcd10_fiesch_fiescheralp",
+   "tcd6_morel_ried_morel",
+   "tcd6_ried_morel_riederalp",
+   "tcd8_bettmeralp_bettmerhorn",
+   "tk_561241525",
+   "tk_alpmatten_i",
+   "tk_alpmatten_ii",
+   "tk_battmer_hitta",
+   "tk_golmenegg",
+   "tk_lager_i",
+   "tk_lager_ii",
+   "tk_laxeralp_1",
+   "tk_laxeralp_2",
+   "tk_prinzenland",
+   "tk_schweibe",
+   "tk_trainerlift",
+   "tk_trainerlift_alpenrose_i",
+   "tk_trainerlift_alpenrose_ii",
+   "tk_trainerlift_i",
+   "tk_trainerlift_ii",
+   "tph125_betten_bettmeralp",
+   "tph45_fiescheralp_eggishorn",
+   "tph48_betten_talstation_betten_dorf",
+   "tph50_betten_dorf_bettmeralp",
+   "tph80_morel_greich_riederalp",
+   "tph8_lambrigge_titter",
+   "tsd4_blausee",
+   "tsd4_hohfluh",
+   "tsd4_wurzenbord",
+   "tsd6_bettmeralp_schonbiel",
+   "tsd6_gletscherbahn_moosfluh",
+   "tsd6_talegga",
+   "tsf4_flesch",
+   "tsf4_heimatt",
+   "tsf4_riederfurka"
+  ]
+ }
+}
