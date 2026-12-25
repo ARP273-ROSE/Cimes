@@ -40,7 +40,7 @@ BOUCLES = {
     "ski_chasse_lisse": ("b1", [(7.6, 10.9)], -20.0),
     "ski_chasse_meuble": ("b3", [(3.2, 11.3)], -20.0),
     # neige en grains (fin de journée) : entre les virages, puis en virage
-    "ski_plat_grains": ("g1", [(2.0, 5.0), (8.0, 11.0), (15.0, 18.5), (32.0, 36.0)], -20.0),
+    "ski_plat_grains": ("g1", [(2.02, 5.0), (8.0, 11.0), (15.0, 18.5), (32.0, 36.0)], -20.0),
     "ski_virage_grains": ("g1", [(19.2, 21.4), (25.0, 27.0), (29.2, 31.0), (39.2, 41.2), (42.0, 43.7)], -20.0),
 }
 VENT = ("w1", [(0.3, 8.7)], -22.0)      # -> moteur/sounds/vent_rafales.wav
