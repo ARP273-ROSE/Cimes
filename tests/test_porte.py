@@ -21,6 +21,12 @@ def porte(*options: str) -> tuple[int, dict]:
     return fait.returncode, (json.loads(lignes[-1][len("CIMES_PORTE "):]) if lignes else {})
 
 
+def test_tous_les_scripts_se_chargent():
+    fait = subprocess.run([GODOT, "--headless", "--path", str(MOTEUR), "-s", "res://cimes/banc_charge.gd"],
+                          capture_output=True, text=True, timeout=300)
+    assert "BANC_CHARGE OK" in fait.stdout, fait.stdout[-2000:] + fait.stderr[-2000:]
+
+
 def test_station_authentique(demo):
     code, verdict = porte(f"--station={demo}")
     assert code == 0 and verdict == {"ok": True, "station": "demo", "signe": True, "lignes": 12, "fils": verdict["fils"],

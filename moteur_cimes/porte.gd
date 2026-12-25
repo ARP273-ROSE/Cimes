@@ -888,20 +888,20 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	var lignes: Array = []
 	var reglages: Dictionary = {}
 	var cables: Dictionary = _cables(ouverte.donnees_moteur("livrees.json"))
-	for rang in range(int(ouverte.nombre_lignes())):
-		var f: Dictionary = ouverte.ligne(rang)
-		var t: Dictionary = ouverte.trace_ligne(rang)
-		var modele: String = _modele(String(f.get("famille", "")), int(f.get("places", 0)), String(f.get("constructeur", "")),
 	var presentes: Array = []
 	for rang in range(int(ouverte.nombre_lignes())):
 		presentes.append(String((ouverte.ligne(rang) as Dictionary).get("cle", "")))
 	VersionsRemontees.preparer(cables, presentes)
 	for cle_v in cables:
 		(cables[cle_v] as Dictionary).erase("version")       # (choix fait : ce n'est pas un réglage de la ligne)
-			int(f.get("annee", 0)))
-		# petite cabine ancienne : gardée où le modèle « œuf » la dessine (lignes choisies, ou Poma d'avant 1980 à
+	for rang in range(int(ouverte.nombre_lignes())):
+		var f: Dictionary = ouverte.ligne(rang)
 		if VersionsRemontees.ecartee(String(f.get("cle", ""))):
 			continue
+		var t: Dictionary = ouverte.trace_ligne(rang)
+		var modele: String = _modele(String(f.get("famille", "")), int(f.get("places", 0)), String(f.get("constructeur", "")),
+			int(f.get("annee", 0)))
+		# petite cabine ancienne : gardée où le modèle « œuf » la dessine (lignes choisies, ou Poma d'avant 1980 à
 		# 4 places) ; ailleurs, la cabine rouge du moteur à la taille de la fiche (retour d'essai du 21/12/2026 :
 		# « des cabines moches bleues faites maison, tu les enlèves »)
 		if modele == "cabine_ancienne" and not _oeuf(f):
