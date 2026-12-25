@@ -1609,7 +1609,10 @@ func _regard_libre(expiration: bool = false) -> void:
 	var parti: bool = Vector2(p.x - base.x, p.z - base.z).length() > REGARD_ECART_MAX
 	# même le meilleur regard est dans un bâtiment : le skieur en est trop près, on l'écarte
 	# (candidats comptés depuis le point de dépose, pas depuis là où il est arrivé)
-	if int(r[1]) >= 100 and lg0 != null and not parti:
+	# (marche pulsée : posé exprès sur le quai, DANS la gare — l'écarter le mettait 5 ou 15 m dehors, sans passage vers
+	# les cabines, banc du 25/12/2026 ; on ne choisit que le regard)
+	var sur_quai: bool = lg0 != null and lg0.pulsee() and lg0.famille.begins_with("cabine") and not lg0.vaetvient()
+	if int(r[1]) >= 100 and lg0 != null and not parti and not sur_quai:
 		var cote: Vector3 = lg0.global_transform.basis.x * signf(lg0._x_brin(true))
 		for d in [5.0, 10.0, 15.0, 20.0]:
 			var q: Vector3 = base + cote * float(d)
