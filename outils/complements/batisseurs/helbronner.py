@@ -73,12 +73,13 @@ def gare() -> dict:
     h_tot = H_NIV * N_NIV
     l0, l1, w0, w1 = cl - L / 2, cl + L / 2, cw - W / 2, cw + W / 2
     # socle enterré (béton) : la gare est ancrée dans la roche ; son dessus est le sol de la halle, au niveau du quai du jeu
+    # (4 cm au-dessus du terrain aplani : au même niveau, les deux surfaces clignotaient)
     # (sous le quai du jeu, le socle s'arrête 1,6 m plus bas : plein jusqu'au niveau du quai, il comblait les baies où
     # les cabines de la Skyway descendent en arrivant — mesuré au banc de gabarit, caisse 0,6 m sous le quai)
     lq, wq0, wq1 = -7.5, -6.0, 7.0
-    boite(p, l0, lq, w0, w1, -14.0, Y_SKY, "beton")
-    boite(p, lq, l1, w0, wq0, -14.0, Y_SKY, "beton")
-    boite(p, lq, l1, wq1, w1, -14.0, Y_SKY, "beton")
+    boite(p, l0, lq, w0, w1, -14.0, Y_SKY + 0.04, "beton")
+    boite(p, lq, l1, w0, wq0, -14.0, Y_SKY + 0.04, "beton")
+    boite(p, lq, l1, wq1, w1, -14.0, Y_SKY + 0.04, "beton")
     boite(p, lq, l1, wq0, wq1, -14.0, Y_SKY - 1.6, "beton")
     # halle d'arrivée de la Skyway sur les trois premiers niveaux : vide, ceinte de verre ; la face sud-est est ouverte
     # devant les deux voies et le quai, la face nord-ouest par la porte de la halle du Panoramic

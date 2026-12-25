@@ -1993,6 +1993,10 @@ func _sabots_nez(g: Node3D, aval: bool) -> void:
 			RemonteeKit.boite_en(g, Vector3(2.15 + d_in + 0.28, 0.30, 0.28), Vector3(x0 + dedans * (d_in - 2.15) * 0.5, y_t, c.z), "peinture_anthracite")
 
 
+## Dessus des dalles de quai au-dessus du sol affiché : au même niveau, les deux surfaces clignotaient (banc_sols_gares).
+const DESSUS_DALLE: float = 0.04
+
+
 ## Gares : quai de béton à hauteur du plancher des cabines, deux baies.
 ## Aval (photos) : bâtiment à bardage gris, passerelle et escalier, grand
 ## portique en A au-dessus des baies ; amont : quai ouvert, portique en
@@ -2018,7 +2022,7 @@ func _gare_tph(aval: bool) -> void:
 	# quai : dalle de béton sur un remblai de neige damée jusqu'au terrain le
 	# plus bas sous elle (il flottait sur la pente)
 	var prof: float = _profondeur_quai(aval) + 0.6
-	RemonteeKit.boite_en(g, Vector3(2.0 * hx, 0.5, lq), Vector3(0, -0.25, z0 + sg * lq * 0.5), "beton")
+	RemonteeKit.boite_en(g, Vector3(2.0 * hx, 0.5 + DESSUS_DALLE, lq), Vector3(0, -0.25 + DESSUS_DALLE * 0.5, z0 + sg * lq * 0.5), "beton")
 	RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.0, prof, lq + 1.0), Vector3(0, -0.5 - prof * 0.5, z0 + sg * lq * 0.5), "neige_damee")
 	for sx in [-1.0, 1.0]:
 		RemonteeKit.boite_en(g, Vector3(0.06, 1.0, lq), Vector3(sx * hx, 0.5, z0 + sg * lq * 0.5), "galva_pylone")
@@ -2067,7 +2071,7 @@ func _gare_tph(aval: bool) -> void:
 		for sx in [-1.0, 1.0]:
 			RemonteeKit.cylindre(g, 2.2 * kb, 2.2 * kb, 0.9 * kb, Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(sx * voie * 0.5, 1.6 * kb, za)), "peinture_anthracite", 32)
 			RemonteeKit.cylindre(g, 0.4 * kb, 0.4 * kb, 1.0 * kb, Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(sx * voie * 0.5, 1.6 * kb, za)), "acier", 16)
-		RemonteeKit.boite_en(g, Vector3(2.0 * hx, 1.2, 8.0), Vector3(0, -0.6, za), "beton")
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx, 1.2 + DESSUS_DALLE, 8.0), Vector3(0, -0.6 + DESSUS_DALLE * 0.5, za), "beton")
 		RemonteeKit.boite_en(g, Vector3(3.0, 2.6, 3.0), Vector3(hx - 1.5, 1.3, z0 + sg * (lq - 2.0)), "galva_pylone")
 		RemonteeKit.boite_en(g, Vector3(3.05, 0.8, 3.05), Vector3(hx - 1.5, 2.0, z0 + sg * (lq - 2.0)), "vitre_teintee")
 	MeshMerge.merge(g, [], "Gare")
@@ -2131,7 +2135,7 @@ func _gare_porte_a_faux(g: Node3D, aval: bool) -> void:
 	var sg: float = 1.0 if aval else -1.0
 	for r in PQ["dalles"]:
 		var rc: Rect2 = r
-		RemonteeKit.boite_en(g, Vector3(rc.size.x, 0.5, rc.size.y), Vector3(rc.get_center().x, -0.25, rc.get_center().y - z_g), "beton")
+		RemonteeKit.boite_en(g, Vector3(rc.size.x, 0.5 + DESSUS_DALLE, rc.size.y), Vector3(rc.get_center().x, -0.25 + DESSUS_DALLE * 0.5, rc.get_center().y - z_g), "beton")
 		# consoles d'acier sous la dalle, dans le sens de la ligne, plus hautes au fond qu'au bord du vide
 		var n: int = maxi(2, int(rc.size.x / 3.0) + 1)
 		for k in range(n):
@@ -2196,7 +2200,7 @@ func _gare_fornet(aval: bool) -> void:
 	var PQ: Dictionary = _plan_quai_fornet(aval)
 	for r in PQ["dalles"]:
 		var rc: Rect2 = r
-		RemonteeKit.boite_en(g, Vector3(rc.size.x, 0.5, rc.size.y), Vector3(rc.get_center().x, -0.25, rc.get_center().y), "beton")
+		RemonteeKit.boite_en(g, Vector3(rc.size.x, 0.5 + DESSUS_DALLE, rc.size.y), Vector3(rc.get_center().x, -0.25 + DESSUS_DALLE * 0.5, rc.get_center().y), "beton")
 	for e in PQ["garde_corps"]:
 		_dessin_gc(g, e[0], e[1], 1.1, "peinture_gris")
 	for e2 in PQ["barrieres"]:
@@ -2206,7 +2210,7 @@ func _gare_fornet(aval: bool) -> void:
 		var h_rdc: float = maxf(-bas - 0.5, 3.2)
 		var y_rdc: float = -0.5 - h_rdc
 		RemonteeKit.boite_en(g, Vector3(2.0 * hx, 1.2, lq), Vector3(0, y_rdc + 0.6, zq), "pierre")
-		RemonteeKit.boite_en(g, Vector3(2.0 * hx - 0.6, h_rdc - 1.2, lq - 0.6), Vector3(0, y_rdc + 1.2 + (h_rdc - 1.2) * 0.5, zq), "vitrage_sombre")
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx - 0.6, h_rdc - 1.4, lq - 0.6), Vector3(0, y_rdc + 1.2 + (h_rdc - 1.4) * 0.5, zq), "vitrage_sombre")
 		for xp in [-hx + 0.3, -hx * 0.33, hx * 0.33, hx - 0.3]:
 			RemonteeKit.boite_en(g, Vector3(0.6, h_rdc, 0.6), Vector3(xp, y_rdc + h_rdc * 0.5, z0 + 0.3), "blanc_plaque")
 		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 0.4, 0.35, lq + 0.4), Vector3(0, -0.68, zq), "bois_fonce")
