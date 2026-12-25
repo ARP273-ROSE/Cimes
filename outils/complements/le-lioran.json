@@ -13,5 +13,7 @@
  },
  "cabines": {
   "tph80_plomb_du_cantal": "#8f979b#4a5157#a3aaae/lames"
- }
+ },
+ "gares_decalees": {"reculs_amont": {"tph80_plomb_du_cantal": 4.0, "tsd6_buron_du_baguet": 14.0}, "avances_aval": {"tsd6_buron_du_baguet": 13.0}},
+ "sources": "Gares calées sur le bâtiment OpenStreetMap de leur station (outils/caler_gares_batiments.py, 17/12/2026 : bout extérieur de la gare au bout extérieur du bâtiment, sur l'axe du câble ; ESTIMÉ) : Plomb du Cantal (amont) 4 m (bâtiment OSM w169045464) ; Buron du Baguet (aval) 13 m (bâtiment OSM w1038760883) ; Buron du Baguet (amont) 14 m (bâtiment OSM w1038760881)."
 }

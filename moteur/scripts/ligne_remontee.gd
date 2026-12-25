@@ -4625,11 +4625,34 @@ func vehicule_a_jour(i: int) -> bool:
 	return i >= _lod_niv.size() or _lod_niv[i] == 0
 
 
+## Télécabine ou 3S à une intermédiaire à arrêt réel : la cabine à prendre pour continuer dans le sens de cette ligne est
+## encore sur le tronçon voisin (monte_en_gare), portes ouvertes sur les QUAI_ARRET m qui suivent son freinage —
+## [tronçon voisin, abscisse du milieu de ce quai dans sa zone de gare], ou []. (25/12/2026 : le point d'embarquement
+## était de l'autre côté, au départ des cabines du sens opposé, qui y passent portes fermées : on n'y montait jamais.)
+func quai_inter(aval: bool) -> Array:
+	if not famille.begins_with("cabine") or not continu or not arret_inter("gare_aval" if aval else "gare_amont"):
+		return []
+	var b: LigneRemontee = lien(aval)
+	if b == null or b._zones.size() < 2 or b._boucle.is_empty():
+		return []
+	return [b, L_FREIN + QUAI_ARRET * 0.5]
+
+
 ## Point (local) de la ligne d'arrêt : sur le quai, au droit du passage
 ## des véhicules, là où l'on attend le siège.
 func point_embarquement(aval: bool) -> Vector3:
 	if teleski() and aval:
 		return point_depart_teleski()
+	var qi: Array = quai_inter(aval)
+	if not qi.is_empty():
+		var b: LigneRemontee = qi[0]
+		var sb: float = b.s_gare(not aval, float(qi[1]))
+		var pb: Vector3 = b._point_cable(sb)[0]
+		pb.y = b.terrain(b.longueur_h() if aval else 0.0) + 0.05
+		if GareTcdModerne.ligne(b):
+			pb += b._dehors(sb) * 2.1
+			pb.y += GareTcdModerne.hauteur(b, not aval, pb)
+		return global_transform.affine_inverse() * (b.global_transform * pb)
 	var p: Vector3 = _point_cable(s_gare(aval, x_arret(longueur_zone(aval))))[0]
 	if GareTcdModerne.ligne(self):
 		# (sur le quai : le chemin des cabines passe au-dessus de la fosse)

@@ -170,7 +170,7 @@
    ]
   }
  },
- "troncons": [["tcd8_saulire_express_1", "tcd8_saulire_express_2"], ["tcd8_pas_du_lac_1", "tcd8_pas_du_lac_2"], ["tcd6_olympe_1", "tcd6_olympe_2"], ["tcd6_olympe_2", "tcd6_olympe_3"], ["tcd6_jardin_alpin_1", "tcd6_jardin_alpin_2", "arret"], ["tcd6_jardin_alpin_2", "tcd6_jardin_alpin_3", "arret"], ["tcd10_bruyeres_1", "tcd10_bruyeres_2"], ["tcd10_rhodos_1", "tcd10_rhodos_2"]],
+ "troncons": [["tcd8_saulire_express_1", "tcd8_saulire_express_2", "arret"], ["tcd8_pas_du_lac_1", "tcd8_pas_du_lac_2", "arret"], ["tcd6_olympe_1", "tcd6_olympe_2", "arret"], ["tcd6_olympe_2", "tcd6_olympe_3", "arret"], ["tcd6_jardin_alpin_1", "tcd6_jardin_alpin_2", "arret"], ["tcd6_jardin_alpin_2", "tcd6_jardin_alpin_3", "arret"], ["tcd10_bruyeres_1", "tcd10_bruyeres_2", "arret"], ["tcd10_rhodos_1", "tcd10_rhodos_2", "arret"]],
  "decoupes": {
   "tcd6_jardin_alpin": [
    [
