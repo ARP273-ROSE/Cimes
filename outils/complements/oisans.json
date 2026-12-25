@@ -8,7 +8,7 @@
  "lignes": {
   "tph60_glaciers_de_la_meije_i": {
    "places": 6,
-   "vitesse": 6.5,
+   "vitesse": 7.5,
    "debit": 440.0,
    "annee": 1976,
    "voie": 6.0,
@@ -605,7 +605,7 @@
     "trains": 6,
     "ecart": 4.0,
     "arret": 90.0,
-    "lent": 6.5,
+    "lent": 7.5,
     "acc": 0.3
    }
   },

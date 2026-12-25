@@ -1,5 +1,521 @@
 {
- "lignes": {},
+ "lignes": {
+  "3s_perdrix": {
+   "famille": "funitel",
+   "constructeur": "Poma",
+   "annee": 2008,
+   "places": 20
+  },
+  "tsf2_chomets": {
+   "pylones_estimes": [
+    12.0,
+    92.0,
+    195.0,
+    315.0,
+    395.0,
+    440.0,
+    672.0,
+    696.0
+   ],
+   "balanciers": [
+    [
+     [
+      [
+       12,
+       "C"
+      ]
+     ],
+     [
+      [
+       12,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       4,
+       "S"
+      ]
+     ],
+     [
+      [
+       4,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       4,
+       "S"
+      ]
+     ],
+     [
+      [
+       4,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       2,
+       "S"
+      ],
+      [
+       4,
+       "C"
+      ],
+      [
+       2,
+       "S"
+      ]
+     ],
+     [
+      [
+       2,
+       "S"
+      ],
+      [
+       4,
+       "C"
+      ],
+      [
+       2,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6,
+       "S"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       12,
+       "S"
+      ]
+     ],
+     [
+      [
+       12,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       12,
+       "S"
+      ]
+     ],
+     [
+      [
+       12,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6,
+       "S"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ]
+     ]
+    ]
+   ],
+   "hauteurs_pylones": "estimer"
+  },
+  "tsf2_cascade": {
+   "hauteurs_pylones": "estimer"
+  },
+  "tph6_charlannes": {
+   "hauteurs_pylones": [
+    25.0
+   ]
+  },
+  "tcd6_perdrix": {
+   "pylones_carte": [
+    92,
+    176,
+    374,
+    482,
+    555,
+    573,
+    792,
+    900,
+    942,
+    1000,
+    1196,
+    1316,
+    1471,
+    1527,
+    1554,
+    1685,
+    1838
+   ],
+   "balanciers": [
+    [
+     [
+      [
+       8,
+       "S"
+      ]
+     ],
+     [
+      [
+       8,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6,
+       "S"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6,
+       "C"
+      ]
+     ],
+     [
+      [
+       6,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       4,
+       "C"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       4,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       8,
+       "S"
+      ]
+     ],
+     [
+      [
+       8,
+       "S"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       8,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ],
+     [
+      [
+       8,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       8,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ],
+     [
+      [
+       8,
+       "S"
+      ],
+      [
+       2,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       8,
+       "C"
+      ]
+     ],
+     [
+      [
+       8,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       8,
+       "S"
+      ],
+      [
+       1,
+       "C"
+      ]
+     ],
+     [
+      [
+       8,
+       "S"
+      ],
+      [
+       1,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       1,
+       "C"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       1,
+       "C"
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       4,
+       "C"
+      ]
+     ],
+     [
+      [
+       6,
+       "S"
+      ],
+      [
+       4,
+       "C"
+      ]
+     ]
+    ]
+   ],
+   "hauteurs_pylones": "estimer"
+  }
+ },
  "lignes_ajoutees": {
   "tph30_sancy_1": {
    "nom": "Sancy 1 (Val d'Enfer)",
@@ -39,6 +555,181 @@
     "espacement"
    ],
    "quartier_source": "fiche"
+  },
+  "tsf2_cascade": {
+   "nom": "Cascade",
+   "famille": "telesiege_fixe",
+   "type": "télésiège fixe 2 places",
+   "constructeur": "Poma",
+   "quartier": "Super-Besse",
+   "annee": 1965,
+   "vitesse": 2.5,
+   "places": 2,
+   "debit": 720.0,
+   "espacement": 25.0,
+   "voie": 3.6,
+   "diametre_cable": 26.0,
+   "sens_droite": false,
+   "aval": [
+    45.5117841,
+    2.852521
+   ],
+   "amont": [
+    45.5131896,
+    2.8390504
+   ],
+   "pylones_geo": [
+    [
+     45.5118035,
+     2.8523351
+    ],
+    [
+     45.5119042,
+     2.8513701
+    ],
+    [
+     45.512041,
+     2.8500587
+    ],
+    [
+     45.5121912,
+     2.8486191
+    ],
+    [
+     45.5124027,
+     2.8465917
+    ],
+    [
+     45.5126127,
+     2.8445793
+    ],
+    [
+     45.5126954,
+     2.8437873
+    ],
+    [
+     45.5128108,
+     2.8426808
+    ],
+    [
+     45.5128993,
+     2.8418325
+    ]
+   ],
+   "motrice": "aval",
+   "source": "OpenStreetMap de 2022, voie 51113567 (démonté en 2024) ; fiche de la remontée",
+   "estime": [
+    "voie",
+    "diametre_cable",
+    "hauteur des pylônes",
+    "balanciers",
+    "espacement"
+   ],
+   "quartier_source": "fiche"
+  },
+  "tsf2_chomets": {
+   "nom": "Chômets",
+   "famille": "telesiege_fixe",
+   "type": "télésiège fixe 2 places",
+   "constructeur": "Montaz-Mautino",
+   "quartier": "Le Mont-Dore",
+   "annee": 1971,
+   "vitesse": 2.5,
+   "places": 2,
+   "debit": 900.0,
+   "espacement": 20.0,
+   "voie": 3.6,
+   "diametre_cable": 26.0,
+   "sens_droite": true,
+   "aval": [
+    45.5454329,
+    2.8170749
+   ],
+   "amont": [
+    45.5429689,
+    2.8255094
+   ],
+   "pylones_geo": [],
+   "motrice": "aval",
+   "source": "OpenStreetMap de 2016, voie 70122597 (arrêté en 2017) ; fiche de la remontée",
+   "estime": [
+    "voie",
+    "diametre_cable",
+    "hauteur des pylônes",
+    "balanciers",
+    "espacement",
+    "position des pylônes"
+   ],
+   "quartier_source": "fiche"
+  },
+  "tph6_charlannes": {
+   "nom": "Charlannes",
+   "famille": "telepherique",
+   "type": "téléphérique 6 places",
+   "constructeur": "Weber",
+   "quartier": "La Bourboule",
+   "annee": 1975,
+   "vitesse": 6.0,
+   "places": 6,
+   "debit": 432.0,
+   "espacement": 840.0,
+   "voie": 6.0,
+   "diametre_cable": 33.5,
+   "sens_droite": true,
+   "aval": [
+    45.5855134,
+    2.7399556
+   ],
+   "amont": [
+    45.5791599,
+    2.7351083
+   ],
+   "pylones_geo": [
+    [
+     45.5798369,
+     2.7356247
+    ]
+   ],
+   "motrice": "aval",
+   "source": "OpenStreetMap, voie 53158822 (arrêté en 2012) ; fiche de la remontée",
+   "estime": [
+    "voie",
+    "hauteur des pylônes",
+    "balanciers"
+   ],
+   "quartier_source": "fiche"
+  },
+  "tcd6_perdrix": {
+   "nom": "Perdrix (ancienne)",
+   "famille": "telecabine",
+   "type": "télécabine 6 places",
+   "constructeur": "Weber",
+   "quartier": "Super-Besse",
+   "annee": 1974,
+   "vitesse": 2.5,
+   "places": 6,
+   "debit": 1500.0,
+   "espacement": 36.0,
+   "voie": 6.0,
+   "diametre_cable": 44.0,
+   "sens_droite": true,
+   "aval": [
+    45.51186,
+    2.85319
+   ],
+   "amont": [
+    45.5209972,
+    2.8314717
+   ],
+   "pylones_geo": [],
+   "motrice": "aval",
+   "source": "gares et pylônes situés sur la photo aérienne de 2004 (IGN) ; fiche de la remontée (démontée en 2008)",
+   "estime": [
+    "voie",
+    "diametre_cable",
+    "hauteur des pylônes"
+   ],
+   "quartier_source": "fiche"
   }
  },
  "cables": {
@@ -61,12 +752,49 @@
     "diametre": 24,
     "tension": 45
    }
+  },
+  "tph6_charlannes": {
+   "pulse": {
+    "groupe": 6,
+    "trains": 2,
+    "ecart": 4.0,
+    "arret": 90.0,
+    "lent": 6.0,
+    "acc": 0.3
+   }
+  },
+  "tcd6_perdrix": {
+   "version": {
+    "groupe": "perdrix",
+    "nom": "PERDRIX : TÉLÉCABINE 1974",
+    "defaut": false
+   }
+  },
+  "3s_perdrix": {
+   "version": {
+    "groupe": "perdrix",
+    "nom": "PERDRIX : FUNITEL 2008",
+    "defaut": true
+   }
   }
  },
  "cabines": {
   "tph56_sancy": "#8f1420#17181a#2a2b2d/courte",
-  "tph30_sancy_1": "#f2b705#17181a#f2b705/rivetee"
+  "tph30_sancy_1": "#f2b705#17181a#f2b705/rivetee",
+  "tcd6_perdrix": "#f0a01e#e8e6e0#f0a01e"
  },
- "gares_decalees": {"avances_aval": {"tph56_sancy": 7.0, "3s_perdrix": 11.0, "tsd4_falaise": 19.0}, "reculs_amont": {"tph56_sancy": 6.0, "tph30_sancy_1": 7.0, "tsd4_falaise": 15.0, "tk_lac_1": 17.0}},
+ "gares_decalees": {
+  "avances_aval": {
+   "tph56_sancy": 7.0,
+   "3s_perdrix": 11.0,
+   "tsd4_falaise": 19.0
+  },
+  "reculs_amont": {
+   "tph56_sancy": 6.0,
+   "tph30_sancy_1": 7.0,
+   "tsd4_falaise": 15.0,
+   "tk_lac_1": 17.0
+  }
+ },
  "sources": "Gares calées sur le bâtiment OpenStreetMap de leur station (outils/caler_gares_batiments.py, 17/12/2026 : bout extérieur de la gare au bout extérieur du bâtiment, sur l'axe du câble ; ESTIMÉ) : Sancy (aval) 7 m (bâtiment OSM w144545873) ; Perdrix (aval) 11 m (bâtiment OSM w63139547) ; Sancy (amont) 6 m (bâtiment OSM w144548692) ; Sancy 1 (Val d'Enfer) (amont) 7 m (bâtiment OSM w144547514) ; Falaise (amont) 15 m (bâtiment OSM w1038370582) ; Falaise (aval) 19 m (bâtiment OSM w1038370581). Gares qui se chevauchaient (16/12/2026) : Lac 1 (amont) : nez reculé à 17 m pour ne plus chevaucher la gare de Lac 2 (outils/resoudre_chevauchements.py, emprises du jeu + 2 m ; relevé au nez à 1.6 m du quai) ; ESTIMÉ."
 }

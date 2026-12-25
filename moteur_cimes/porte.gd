@@ -590,6 +590,11 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# (diamètre en mm, tension horizontale d'une voie en N) donnés par la fiche de l'appareil
 		if (v as Dictionary).get("cabine") is String and String(v["cabine"]) in ["deux_etages"]:
 			e["cabine"] = String(v["cabine"])
+		# plusieurs versions d'une remontée au même endroit, une seule posée (VersionsRemontees)
+		var ve: Variant = (v as Dictionary).get("version")
+		if ve is Dictionary and (ve as Dictionary).get("groupe") is String and (ve as Dictionary).get("nom") is String \
+				and String(ve["groupe"]).length() in range(1, 41) and String(ve["nom"]).length() in range(1, 61):
+			e["version"] = {"groupe": String(ve["groupe"]), "nom": String(ve["nom"]), "defaut": ve.get("defaut") is bool and ve["defaut"]}
 		if (v as Dictionary).get("voie_unique") is bool:
 			e["voie_unique"] = v["voie_unique"]
 		for k_j in ["jumelle_aval", "jumelle_amont"]:
@@ -883,8 +888,16 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		var f: Dictionary = ouverte.ligne(rang)
 		var t: Dictionary = ouverte.trace_ligne(rang)
 		var modele: String = _modele(String(f.get("famille", "")), int(f.get("places", 0)), String(f.get("constructeur", "")),
+	var presentes: Array = []
+	for rang in range(int(ouverte.nombre_lignes())):
+		presentes.append(String((ouverte.ligne(rang) as Dictionary).get("cle", "")))
+	VersionsRemontees.preparer(cables, presentes)
+	for cle_v in cables:
+		(cables[cle_v] as Dictionary).erase("version")       # (choix fait : ce n'est pas un réglage de la ligne)
 			int(f.get("annee", 0)))
 		# petite cabine ancienne : gardée où le modèle « œuf » la dessine (lignes choisies, ou Poma d'avant 1980 à
+		if VersionsRemontees.ecartee(String(f.get("cle", ""))):
+			continue
 		# 4 places) ; ailleurs, la cabine rouge du moteur à la taille de la fiche (retour d'essai du 21/12/2026 :
 		# « des cabines moches bleues faites maison, tu les enlèves »)
 		if modele == "cabine_ancienne" and not _oeuf(f):

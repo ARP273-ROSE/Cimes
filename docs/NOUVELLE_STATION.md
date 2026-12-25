@@ -210,6 +210,9 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   `quai_amont` (altitude, m) : quai de la gare amont à cette altitude, quand la gare est bâtie par un édifice hors du
   relief affiché (le moteur pose sinon la gare sur le relief au bout de la ligne : 40 m sous la gare de l'Aiguille du
   Midi avec le relief à 25 m). `lignes.<clé>.altitude_amont` ne change que le profil du relevé, pas celui du jeu.
+  `version` (`{"groupe": "perdrix", "nom": "PERDRIX : FUNITEL 2008", "defaut": true}`) : plusieurs versions d'une
+  remontée au même endroit (l'ancienne, déclarée dans `lignes_ajoutees`, et l'actuelle) ; une seule est posée, au
+  choix du joueur (panneau HEURE DU JEU, pris en compte à la relance ; essais : `--version=<clé>`).
   `pulse` (`{"groupe": 3, "trains": 12, "ecart": 3, "arret": 10, "lent": 2}`) : marche pulsée, quelle que soit la
   famille du relevé — petites cabines à pince fixe en trains de `groupe` (écart `ecart` m) répartis sur la boucle ; le
   câble s'arrête `arret` s quand un train est en gare et roule à `lent` m/s quand une cabine passe sur un pylône.

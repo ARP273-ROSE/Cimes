@@ -207,7 +207,7 @@ def ajouter_ligne(releve: Path, cle: str, d: dict) -> None:
     for q in d.get("pylones_geo", []):
         x, z = rep.local(*q)
         s_, ecart = (x - a[0]) * ux + (z - a[1]) * uz, abs((z - a[1]) * ux - (x - a[0]) * uz)
-        if not 15.0 < s_ < lon - 15.0 or ecart > 12.0:
+        if not 5.0 <= s_ <= lon - 5.0 or ecart > 12.0:
             raise SystemExit(f"lignes_ajoutees : pylône de {cle} à {s_:.0f} m de l'aval, {ecart:.0f} m de l'axe")
         pylones.append({"d": round(s_, 2), "montee": [[8, "S"]], "descente": [[6, "S"]]})
     fiche = {k: v for k, v in d.items() if k != "pylones_geo"}
