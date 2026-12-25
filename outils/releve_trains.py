@@ -178,6 +178,104 @@ def imposer_altitudes(d: np.ndarray, y: np.ndarray, tunnels: list, noeuds: list,
     return y
 
 
+# Cotes du dessin de la voie dans le jeu (trains_domaine.gd), dont dépend la garde au sol d'un profil raccordé
+JEU_H_RAIL, JEU_LISSE_VIRAGE, JEU_RACCORD_CREM, JEU_RACCORD_ADH = 0.25, 12.0, 12.0, 32.0
+
+
+def lissage_du_jeu(v: np.ndarray, w: int, prolonge: bool = True) -> np.ndarray:
+    """Trois moyennes glissantes de demi-largeur w points, bouts tenus : le lissage que le jeu applique au profil en long
+    (prolongé dans sa pente aux bouts) et au tracé à plat (fenêtre resserrée aux bouts)."""
+    n = len(v)
+    if prolonge:
+        marge, k0 = 3 * w + 2, max(min(w, n - 1), 1)
+        g0, g1 = (v[k0] - v[0]) / k0, (v[-1] - v[-1 - k0]) / k0
+        v = np.concatenate([v[0] - g0 * np.arange(marge, 0, -1), v, v[-1] + g1 * np.arange(1, marge + 1)])
+    i = np.arange(len(v))
+    r = np.minimum(w, np.minimum(i, len(v) - 1 - i))
+    for _ in range(3):
+        c = np.concatenate([[0.0], np.cumsum(v)])
+        v = (c[i + r + 1] - c[i - r]) / (2 * r + 1)
+    return v[marge:marge + n] if prolonge else v
+
+
+def raccorder_profil(d: np.ndarray, y: np.ndarray, bas: np.ndarray, rayon: float, pente_maxi: float, demi_jeu: float,
+                     fixes: np.ndarray | None = None) -> np.ndarray:
+    """Profil en long d'une voie : le plus proche de y (somme des écarts) qui reste au-dessus de `bas` (le sol que le
+    jeu affiche, −inf dans les ouvrages), dont aucun raccordement vertical n'est plus serré que `rayon` et dont la
+    pente ne dépasse pas `pente_maxi` ; les points de `fixes` ne bougent pas. Une voie réelle est en remblai ou en
+    tranchée là où le sol fait une bosse : son profil ne suit pas le terrain. La garde au sol est tenue APRÈS le lissage
+    du jeu (demi_jeu m), qui abaisse un peu les sommets. d : à pas égal. ValueError si c'est impossible."""
+    from scipy import sparse
+    from scipy.optimize import linprog
+    n, h = len(d), float(d[1] - d[0])
+    w = max(int(round(demi_jeu / h)), 1)
+    fixes = np.zeros(n, bool) if fixes is None else fixes
+    bas = np.where(fixes, -np.inf, bas)
+    un = sparse.identity(n, format="csr")
+    d1 = sparse.diags([-1.0, 1.0], [0, 1], shape=(n - 1, n), format="csr")
+    d2 = sparse.diags([1.0, -2.0, 1.0], [0, 1, 2], shape=(n - 2, n), format="csr")
+    zero1, zero2 = sparse.csr_matrix((n - 1, n)), sparse.csr_matrix((n - 2, n))
+    g1, g2 = d1 @ y, d2 @ y
+    # inconnues : l'écart z au profil mesuré, et sa valeur absolue e (à rendre minimale)
+    a_ub = sparse.vstack([sparse.hstack([un, -un]), sparse.hstack([-un, -un]),
+                          sparse.hstack([d2, zero2]), sparse.hstack([-d2, zero2]),
+                          sparse.hstack([d1, zero1]), sparse.hstack([-d1, zero1])], format="csr")
+    c2, c1 = h * h / rayon, pente_maxi * h
+    b_ub = np.concatenate([np.zeros(2 * n), c2 - g2, c2 + g2, c1 - g1, c1 + g1])
+    cout = np.concatenate([np.zeros(n), np.ones(n)])
+    plancher = bas.copy()
+    z = np.zeros(n)
+    for _ in range(6):
+        mini = np.where(np.isfinite(plancher), plancher - y, -np.inf)
+        bornes = [(0.0, 0.0) if fixes[k] else (None if mini[k] == -np.inf else float(mini[k]), None) for k in range(n)] + [(0.0, None)] * n
+        res = linprog(cout, A_ub=a_ub, b_ub=b_ub, bounds=bornes, method="highs")
+        if res.status != 0:
+            raise ValueError("profil impossible à raccorder (rayon %.0f m, pente %.0f pour mille) : %s" % (rayon, 1000 * pente_maxi, res.message))
+        z = res.x[:n]
+        manque = np.where(np.isfinite(bas), bas - lissage_du_jeu(y + z, w), -np.inf)
+        if float(manque.max()) <= 0.0:
+            break
+        plancher = np.where(manque > -0.05, plancher + np.maximum(manque, 0.0) + 0.05, plancher)
+    return y + z
+
+
+ENTRAXE_GARE = 4.6                    # m : entre deux voies à quai d'une gare de rebroussement (ESTIMÉ)
+
+
+def couper_au_rebroussement(suite: list, arrets: list):
+    """Coupe le tracé (points [x, z, marque]) à la pointe où la voie repart en arrière (demi-tour de plus de 150° à moins
+    de 150 m d'un des `arrets` (x, z)). Rend les deux parties, chacune raccourcie du côté de la pointe jusqu'où elle est à
+    ENTRAXE_GARE de l'autre ; None s'il n'y a pas de pointe."""
+    suite = [q for k, q in enumerate(suite) if k == 0 or math.dist(q[:2], suite[k - 1][:2]) > 0.01]       # (points doublés aux jonctions)
+    pire, ou = 150.0, -1
+    for k in range(1, len(suite) - 1):
+        if not any(math.dist(suite[k][:2], a) < 150.0 for a in arrets):
+            continue
+        u = (suite[k][0] - suite[k - 1][0], suite[k][1] - suite[k - 1][1])
+        v = (suite[k + 1][0] - suite[k][0], suite[k + 1][1] - suite[k][1])
+        n = math.hypot(*u) * math.hypot(*v)
+        if n < 1e-9:
+            continue
+        angle = math.degrees(math.acos(max(-1.0, min(1.0, (u[0] * v[0] + u[1] * v[1]) / n))))
+        if angle > pire:
+            pire, ou = angle, k
+    if ou < 0:
+        return None
+
+    def dense(pts):                    # (points tous les mètres, en partant de la pointe)
+        out = [list(pts[0])]
+        for q in pts[1:]:
+            p, n = out[-1], max(1, int(math.ceil(math.dist(out[-1][:2], q[:2]))))
+            out += [[p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n, q[2] if i == n or p[2] == q[2] else 0] for i in range(1, n + 1)]
+        return out
+
+    avant, apres = dense(suite[ou::-1]), dense(suite[ou:])
+    k = next((i for i in range(min(len(avant), len(apres))) if math.dist(avant[i][:2], apres[i][:2]) >= ENTRAXE_GARE), None)
+    if k is None:
+        return None
+    return avant[k:][::-1], apres[k:]
+
+
 def chaine(voies: list) -> list:
     """Les voies (listes de points [x, z, ouvrage]) mises bout à bout : la plus longue suite. Le point de jonction
     est gardé des deux côtés : chacun porte la marque (0 à l'air libre, 1 tunnel, 2 pont) de sa voie."""
@@ -251,6 +349,14 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None, complement: dic
         v, u = fz - i, fx - j
         return float(relief[i, j] * (1 - u) * (1 - v) + relief[i, j + 1] * u * (1 - v) + relief[i + 1, j] * (1 - u) * v + relief[i + 1, j + 1] * u * v)
 
+    def sol_affiche(x, z):
+        """Le sol que le jeu affiche : mailles de 25 m coupées en deux triangles (relief_builder.gd, _tri_sur)."""
+        fx, fz = min(max((x - x0) / pas, 0.0), nx - 1.001), min(max((z - z0) / pas, 0.0), nz - 1.001)
+        i, j = int(fz), int(fx)
+        v, u = fz - i, fx - j
+        a_, b_, c_, d_ = float(relief[i, j]), float(relief[i, j + 1]), float(relief[i + 1, j]), float(relief[i + 1, j + 1])
+        return a_ + (b_ - a_) * u + (c_ - a_) * v if u + v <= 1.0 else d_ + (c_ - d_) * (1.0 - u) + (b_ - d_) * (1.0 - v)
+
     voies, arrets_carte = {}, []
     for e in osm.get("elements", []):
         t = e.get("tags", {})
@@ -322,8 +428,26 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None, complement: dic
             dense += [dense[-1] + (q - dense[-1]) * k / n for k in range(1, n + 1)]
         deja = np.vstack([deja, np.array(dense)])
         gardees.append(l)
-    trains, cles = [], set()
+    # rebroussement (complément : « rebroussement »: nom de l'arrêt) : la ligne y est coupée en deux, chacune finissant
+    # à cet arrêt sur sa propre voie — un train y repart en sens inverse, comme à un terminus. Les deux voies sont
+    # arrêtées là où elles sont encore à ENTRAXE_GARE l'une de l'autre (au-delà, la carte les confond en une pointe).
+    parties = []
     for l in gardees:
+        cle0 = ("crem_" if l["cremaillere"] else "train_") + cle_de(l["nom"])
+        regle0 = (complement or {}).get(cle0) if isinstance((complement or {}).get(cle0), dict) else {}
+        coupe = couper_au_rebroussement(l["suite"], [p_ for p_, nom, _ in arrets_carte if nom == regle0.get("rebroussement")]) \
+            if regle0.get("rebroussement") else None
+        if regle0.get("rebroussement") and coupe is None:
+            raise SystemExit("complément, ligne « %s » : pas de rebroussement à l'arrêt « %s »" % (cle0, regle0["rebroussement"]))
+        if coupe is None:
+            parties.append(l)
+        else:
+            a_, b_ = coupe
+            grande, petite = (a_, b_) if len(a_) >= len(b_) else (b_, a_)
+            parties.append(dict(l, suite=grande, partie=True))
+            parties.append(dict(l, suite=petite, partie=True, cle=cle0 + "_2", regle=cle0))
+    trains, cles = [], set()
+    for l in parties:
         suite = l["suite"]
         # points resserrés (2 m sur le relief au mètre, 10 m sinon), pour porter altitude et ouvrages
         maille = 2.0 if metre else 10.0
@@ -435,11 +559,15 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None, complement: dic
             if all(abs(a["d"] - ou) > 200.0 and (a["nom"] != nom or abs(a["d"] - ou) > 500.0) for a in arrets):
                 arrets.append({"nom": nom, "d": round(ou, 1)})
         arrets.sort(key=lambda a: a["d"])
-        cle = ("crem_" if l["cremaillere"] else "train_") + cle_de(l["nom"])
+        cle = l.get("cle") or ("crem_" if l["cremaillere"] else "train_") + cle_de(l["nom"])
         while cle in cles:
             cle += "_2"
         cles.add(cle)
-        regle = (complement or {}).get(cle) if isinstance((complement or {}).get(cle), dict) else {}
+        # (seconde partie d'une ligne coupée : ses propres réglages s'il y en a, sinon ceux de la ligne)
+        regle = (complement or {}).get(cle) if isinstance((complement or {}).get(cle), dict) else \
+            (complement or {}).get(l.get("regle")) if isinstance((complement or {}).get(l.get("regle")), dict) else {}
+        if l.get("partie"):
+            regle = {k_: v_ for k_, v_ in regle.items() if k_ != "rebroussement"}
         imposees = regle.get("altitudes") if isinstance(regle.get("altitudes"), dict) else {}
         noeuds = [(a["d"], float(imposees[a["nom"]])) for a in arrets if a["nom"] in imposees]
         absents = sorted((set(imposees) | set(regle.get("arrets_non_desservis", []))) - {a["nom"] for a in arrets})
@@ -457,6 +585,33 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None, complement: dic
             for k in range(len(pts)):
                 pts[k][2] = float(y[k])
             estime_profil = ["profil du tunnel entre les arrêts d'altitude publiée (droites raccordées)"]
+        # profil raccordé (complément : « rayon_vertical » m, « pente_maxi » m/m) : au-dessus du sol que le jeu affiche
+        # (mailles du relief à 25 m, sous le tracé tel que le jeu le lisse), hors ouvrages, 0,3 m de garde
+        if isinstance(regle.get("rayon_vertical"), (int, float)) and regle["rayon_vertical"] > 0:
+            pas_d = float(d[1] - d[0])
+            wv = max(int(round(JEU_LISSE_VIRAGE / pas_d)), 1)
+            xj = lissage_du_jeu(np.array([q[0] for q in pts]), wv, False)
+            zj = lissage_du_jeu(np.array([q[1] for q in pts]), wv, False)
+            dehors = np.ones(len(pts), bool)
+            for d0, d1 in tunnels + ponts + viaducs:
+                dehors &= (d < d0 + pas_d) | (d > d1 - pas_d)      # (le jeu ne lève pas la voie dans un ouvrage ; ses bords comptent)
+            bas = np.where(dehors, np.array([sol_affiche(xj[k], zj[k]) for k in range(len(pts))]) + 0.12 - JEU_H_RAIL + 0.3, -np.inf)
+            fixes = np.zeros(len(pts), bool)
+            if estime_profil:
+                for d0, d1 in tunnels:
+                    if any(d0 <= s_ <= d1 for s_, _ in noeuds):
+                        fixes |= (d >= d0) & (d <= d1)
+            try:
+                neuf = raccorder_profil(d, y, bas, float(regle["rayon_vertical"]), float(regle.get("pente_maxi", PENTE_MAXI)),
+                                        JEU_RACCORD_CREM if l["cremaillere"] else JEU_RACCORD_ADH, fixes)
+            except ValueError as e:
+                raise SystemExit("%s : %s" % (cle, e))
+            print("  %s : profil raccordé au rayon de %.0f m, écart au profil mesuré %.2f m en moyenne, %.1f m au plus" % (
+                cle, regle["rayon_vertical"], float(np.mean(np.abs(neuf - y))), float(np.max(np.abs(neuf - y)))), file=sys.stderr)
+            y = neuf
+            for k in range(len(pts)):
+                pts[k][2] = float(y[k])
+            estime_profil = estime_profil + ["profil en long raccordé (rayon vertical mini, voie au-dessus du sol à 25 m)"]
         cavernes = regle.get("cavernes") if isinstance(regle.get("cavernes"), dict) else {}
         if set(cavernes) - {a["nom"] for a in arrets}:
             raise SystemExit("complément, ligne « %s » : caverne d'un arrêt absent du relevé : %s" % (cle, sorted(set(cavernes) - {a["nom"] for a in arrets})))
@@ -466,9 +621,9 @@ def relever(releve: Path, osm: dict, tuiles: Path | None = None, complement: dic
             if isinstance(cavernes.get(a["nom"]), dict):
                 a["caverne"] = cavernes[a["nom"]]
         # (un profil imposé porte des raccords : simplifié plus fin, ils restent des courbes)
-        gardes = simplifier(pts, 0.1 if estime_profil else 0.3 if metre else 1.0)
+        gardes = simplifier(pts, 0.05 if "rayon_vertical" in regle else 0.1 if estime_profil else 0.3 if metre else 1.0)
         pente = np.abs(np.diff(y)) / np.maximum(np.diff(d), 1e-6)
-        trains.append({"cle": cle, "nom": nom_affiche(l["nom"]), "cremaillere": l["cremaillere"], "ecartement": l["ecartement"],
+        trains.append({"cle": cle, "nom": "%s – %s" % (arrets[0]["nom"], arrets[-1]["nom"]) if l.get("partie") and len(arrets) >= 2 else nom_affiche(l["nom"]), "cremaillere": l["cremaillere"], "ecartement": l["ecartement"],
                        "longueur": round(float(d[-1]), 1), "denivelee": round(float(y[-1] - y[0]), 1),
                        "pente_maxi_pct": round(100.0 * float(np.percentile(pente, 99)), 1),
                        "trace": [[round(q[0], 2), round(q[1], 2), round(q[2], 2)] for q in gardes],

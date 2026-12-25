@@ -151,3 +151,35 @@ def test_complement_altitudes_et_arrets_non_desservis(tmp_path):
     assert any("altitude publiée" in e for e in avec["estime"])
     with pytest.raises(SystemExit):
         m.relever(tmp_path, osm, None, {"crem_r9_val_col": {"altitudes": {"Inconnu": 1500.0}}})
+
+
+def test_profil_raccorde_au_dessus_du_sol():
+    """Profil raccordé : au-dessus du sol après le lissage du jeu, rayon vertical et pente tenus, points fixes intacts."""
+    pytest.importorskip("scipy", reason="le raccord du profil demande scipy")
+    rt = _module()
+    d = np.arange(0.0, 1200.0, 2.0)
+    y = 1000.0 + 0.10 * d
+    bas = y - 1.0 + 6.0 * np.exp(-((d - 600.0) / 25.0) ** 2)        # une bosse du sol de 5 m au-dessus de la voie
+    bas[(d > 880) & (d < 960)] = -np.inf                              # un ouvrage : pas de sol
+    fixes = d < 100.0
+    neuf = rt.raccorder_profil(d, y, bas, 320.0, 0.25, 12.0, fixes)
+    assert np.all(neuf[fixes] == y[fixes])
+    assert np.max(np.abs(np.diff(neuf, 2))) <= 4.0 / 320.0 + 1e-6
+    assert np.max(np.abs(np.diff(neuf))) <= 0.25 * 2.0 + 1e-6
+    lisse = rt.lissage_du_jeu(neuf, 6)
+    assert np.all(lisse[~fixes] >= bas[~fixes] - 1e-6)
+    assert 4.5 < neuf[300] - y[300] < 6.5 and abs(neuf[-1] - y[-1]) < 0.01      # (levé à la bosse seulement)
+
+
+def test_coupe_au_rebroussement():
+    """Une pointe où la voie repart en arrière : deux parties, arrêtées où les voies sont à l'entraxe de gare."""
+    import math
+    rt = _module()
+    aller = [[float(x), 0.0, 0] for x in range(0, 501, 50)]
+    retour = [[500.0 - 20.0 * k, 2.0 * k, 0] for k in range(1, 26)]
+    suite = aller + [list(aller[-1])] + retour                        # (point doublé à la jonction)
+    a, b = rt.couper_au_rebroussement(suite, [(480.0, 0.0)])
+    assert a[0][0] == 0.0 and b[-1] == retour[-1]
+    assert rt.ENTRAXE_GARE <= math.dist(a[-1][:2], b[0][:2]) < rt.ENTRAXE_GARE + 0.5
+    assert rt.couper_au_rebroussement(aller, [(480.0, 0.0)]) is None
+    assert rt.couper_au_rebroussement(suite, [(0.0, 900.0)]) is None

@@ -108,7 +108,9 @@
      0.42,
      0.22
     ]
-   }
+   },
+   "rayon_vertical": 320,
+   "pente_maxi": 0.195
   },
   "crem_cc64_grindelwald_kleine_scheidegg": {
    "catenaire": {
@@ -143,7 +145,8 @@
      0.42,
      0.22
     ]
-   }
+   },
+   "rebroussement": "Grindelwald Grund"
   },
   "crem_zug_68_wilderswil_schynige_platte": {
    "catenaire": {
@@ -179,7 +182,9 @@
      0.86,
      0.72
     ]
-   }
+   },
+   "rayon_vertical": 320,
+   "pente_maxi": 0.25
   },
   "train_r61_grindelwald_interlaken_ost": {
    "catenaire": {
@@ -211,7 +216,9 @@
      0.78,
      0.12
     ]
-   }
+   },
+   "rayon_vertical": 900,
+   "pente_maxi": 0.125
   },
   "crem_r62_zweilutschinen_lauterbrunnen": {
    "catenaire": {
@@ -308,6 +315,43 @@
     "vers_debut": "Brig",
     "pantographes": 1
    }
+  },
+  "crem_cc64_grindelwald_kleine_scheidegg_2": {
+   "catenaire": {
+    "fils": 1,
+    "hauteur": 4.4,
+    "portee": 35
+   },
+   "rame": {
+    "longueur_caisse": 15.0,
+    "largeur": 2.2,
+    "hauteur": 3.3,
+    "plancher": 0.55,
+    "pantographes": 1,
+    "girouette": "KLEINE SCHEIDEGG",
+    "caisse": [
+     0.93,
+     0.78,
+     0.12
+    ],
+    "bas": [
+     0.13,
+     0.42,
+     0.22
+    ],
+    "toit": [
+     0.55,
+     0.57,
+     0.6
+    ],
+    "filet": [
+     0.13,
+     0.42,
+     0.22
+    ]
+   },
+   "rayon_vertical": 320,
+   "pente_maxi": 0.25
   }
  },
  "lignes": {
