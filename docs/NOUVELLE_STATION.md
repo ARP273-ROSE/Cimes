@@ -195,7 +195,7 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   n'y pose que le quai (pas de bâtiment générique en doublon ; sur une boucle, la poulie seule).
   `renvoi_tracteur_aval`, `renvoi_tracteur_amont` (m, depuis le quai, téléphérique va-et-vient) : hauteur où file le
   tracteur après sa poulie de renvoi derrière le quai ; plus haut que le câble, il MONTE vers une machinerie à l'étage
-  (sans réglage : il plonge sous le quai). La machinerie elle-même est faite de pièces d'édifice `poulie` (roue,
+  (sans réglage : il plonge sous le quai). `motrice_amont` (faux : poulie motrice du tracteur en gare aval ; par défaut en gare amont). La machinerie elle-même est faite de pièces d'édifice `poulie` (roue,
   disque ou arbre : centre `c`, `axe`, rayon `r`, `r_cable`, `rapport` signé, `ligne`, `cote`) et `contrepoids`
   (`c`, `r`, `h`, `ligne`, `brin` porteur ou tracteur, `cote`, `gain`, `course`, `haut`) : elles tournent à
   ω = rapport · v / r_cable, v vitesse du câble de la ligne, et suivent la longueur de câble que la ligne appelle

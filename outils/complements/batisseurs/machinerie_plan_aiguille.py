@@ -2,35 +2,42 @@
 """Plan de l'Aiguille : machinerie des DEUX tronçons du téléphérique de l'Aiguille du Midi, dans la salle des machines de
 gare_plan_aiguille.py. Organes FONCTIONNELS : pièces « poulie » et « contrepoids » du moteur (machinerie_gare.gd), liées
 aux lignes par leur clé — chaque roue tourne à ω = v / r, v vitesse du câble tracteur de sa ligne, sens déduit ici du
-trajet du câble ; les arbres des moteurs tournent RAPPORT fois plus vite ; les contrepoids des porteurs du tronçon 2
-montent de la longueur de câble que la cabine appelle dans la portée (calculée par la ligne).
+trajet du câble ; l'arbre du moteur en service tourne RAPPORT fois plus vite ; les contrepoids des porteurs du tronçon 1
+montent de la longueur de câble que la cabine appelle dans sa portée (calculée par la ligne).
 
     python outils/complements/batisseurs/machinerie_plan_aiguille.py   (après gare_plan_aiguille.py, gare_service_plan.py
                                                                         et interieur_gares_midi.py ; peut être relancé)
 
-D'après une vue éclatée de la gare (référence hors dépôt, rien n'en est copié), telle qu'on la lit :
-- deux groupes moteurs sur un même plancher, au-dessus de la halle : grandes poulies couchées (arbre vertical) sur un
-  réducteur à renvoi d'angle, arbre horizontal, frein, moteur électrique ; un groupe à deux poulies rouges jumelles avec
-  un moteur de secours, l'autre à une poulie rouge et une poulie verte, deux moteurs en ligne ;
-- les tracteurs arrivent des voies sur des poulies de déviation et des batteries de galets ;
-- les porteurs du tronçon qui monte passent chacun sur un sabot courbe et plongent dans un puits où pend un contrepoids
-  cylindrique ; un troisième puits, plus petit, sous la poulie verte : tension d'un tracteur.
-Choix du jeu (la vue ne dit pas quel groupe sert quel tronçon) : poulies jumelles = tronçon 2, rouge + verte = tronçon 1,
-contrepoids de tension du tracteur du tronçon 1 pendu sous la poulie verte, dans la halle.
-ESTIMÉ : toutes les cotes (rayons des poulies 2,0 et 1,6 m, 1,0 m pour les déviations), le rapport des réducteurs (20, soit
-~1 200 tr/min au moteur à pleine vitesse), la place de chaque organe, les masses (aucune fiche). Mesuré : axes et voies
-des deux lignes du jeu, hauteur de leurs câbles en gare, vitesses des lignes (10 et 12,5 m/s, inchangées).
+Faits (description technique de l'installation et vue éclatée de la gare, références hors dépôt, rien n'en est copié) :
+- tronçon 1 (poulie VERTE) : une seule poulie motrice couchée, plus étroite que la voie — le tracteur y est ramené par
+  des galets à axe vertical, 8 d'un côté, 4 de l'autre ; réducteur épicycloïdal renversé sous la poulie, moteur de 569 kW
+  en dessous, attaqué par un cardan ; quatre freins sur la piste de la poulie ; couronne dentée et moteur hydraulique
+  de secours ; retour fixe à la gare aval (pas de contrepoids de tracteur) ;
+- tronçon 2 (trois poulies ROUGES) : deux poulies motrices, chacune son motoréducteur ; une seule en service, l'autre
+  débrayée de son réducteur et menée par le câble ; une contre-poulie folle sur un chariot FIXE (boulonné : ce n'est
+  pas une tension), à couronne dentée pour le secours ; motrice à l'aval, retour fixe au sommet ;
+- un moteur thermique de secours et sa pompe hydraulique (jaune), communs aux deux tronçons ;
+- le treuil de chaque tronçon est reculé du côté de l'autre ;
+- porteurs du tronçon 1 (51 mm) à contrepoids : 83,4 t chacun, jusqu'à 17 m de course, dans des fosses du côté du
+  tronçon 2, repris par un câble de tension dévié sur un massif de béton courbe, avec deux câbles de sécurité ;
+  porteurs du tronçon 2 scellés (aucun contrepoids mobile), déviés de côté pour laisser passer le tracteur.
+ESTIMÉ : toutes les cotes et la place de chaque organe (rayons des poulies 2,0 et 1,6 m, 1,0 m pour les déviations,
+galets, massifs), le rapport des réducteurs (20, soit ~1 200 tr/min au moteur à pleine vitesse), le côté des 8 galets,
+la forme de la déviation des porteurs du tronçon 2. Contrepoids : cylindre de béton de 83,4 t (2,4 t/m³) → rayon 1,5 m,
+hauteur 4,9 m. Mesuré : axes et voies des deux lignes du jeu, hauteur de leurs câbles en gare, vitesses des lignes
+(10 et 12,5 m/s, inchangées).
 """
 import json
 import math
 
 from aiguille_du_midi import COMPLEMENT
-from gare_plan_aiguille import T1, T2, Y_SALLE, X_PUITS, Z_PUITS, PROF_PUITS, H_CABLE
+from gare_plan_aiguille import T1, T2, Y_SALLE, PUITS, PROF_PUITS, H_CABLE, X_PORTEUR1
 
 DX_CHARIOT = 0.2914                 # le porteur est en dedans de l'axe de la voie (chariot du jeu)
 Y_TRACTEUR = 0.32                   # tracteur sous le porteur
 Z_RENVOI, R_RENVOI = 16.3, 0.30     # poulie de renvoi du tracteur derrière le quai (du nez), son rayon ; câble de 2 cm
-Y_ROUES = Y_SALLE + 1.9             # plan des grandes poulies couchées
+Y_ROUES1 = Y_SALLE + 1.9            # plan de la poulie couchée du tronçon 1
+Y_ROUES2 = Y_SALLE + 3.6            # plan des trois poulies du tronçon 2, au-dessus des brins du tronçon 1 qui passent dessous
 R_DEV = 1.0                         # poulies de déviation (verticales) en tête des colonnes montantes
 RAPPORT = 20.0                      # réducteur : tours du moteur par tour de poulie motrice
 MAT = {"rouge_poulie_m": {"c": [0.78, 0.10, 0.09], "rug": 0.45, "metal": 0.3},
@@ -85,105 +92,203 @@ class M(list):
         return math.copysign(1.0, s)
 
 
-def groupe(m: M, a: float, R: float, zc: float, entre: float, m_b: str, moteurs: int, secours: bool, x_ref: float) -> None:
-    """Boucle du tracteur d'une ligne dans le repère de sa gare (+z vers le fond) : brins à x = ± a, renvoi derrière le
-    quai, colonnes montantes, poulies de déviation, deux poulies couchées de rayon R (motrice du côté x_ref, l'autre de
-    matière m_b) reliées par le brin du fond, réducteur, arbre, frein, moteur(s).
-    `entre` : sens (en z) du brin de référence, celui du côté x_ref, quand il va vers l'amont."""
+def montee(m: M, a: float, yr: float, entre: float, x_ref: float) -> dict:
+    """Brins du tracteur à x = ± a (repère de la gare, +z vers le fond) : renvoi derrière le quai, colonne montante,
+    poulie de déviation dont le dessus est en yr. Rend {côté : sens en z du brin quand le brin de référence (côté x_ref,
+    sens `entre`) va vers l'amont} ; le câble repart de (± a, yr, Z0) vers le fond."""
     yt = H_CABLE - Y_TRACTEUR
     zr = Z_RENVOI + R_RENVOI + 0.02                 # colonne montante
+    sens = {}
     for sx in (-1.0, 1.0):
         x = sx * a
-        s = entre if sx == x_ref else -entre        # sens en z de ce brin quand le brin de référence va vers l'amont
-        # renvoi derrière le quai : le tracteur passe dessous et monte
+        s = entre if sx == x_ref else -entre
+        sens[sx] = s
         m.poulie([x, yt + R_RENVOI + 0.02, Z_RENVOI], [1, 0, 0], R_RENVOI, [x, yt, Z_RENVOI], [0, 0, s], "acier_gris", l=0.16)
         for d in (-0.14, 0.14):
             m.barre([x + d, yt + R_RENVOI, Z_RENVOI], [x + d, Y_SALLE - 0.5, Z_RENVOI], 0.05, "acier_sombre")
-        # déviation en tête de colonne : le câble passe dessus et file à l'horizontale vers le fond
-        cd = [x, Y_ROUES - R_DEV, zr + R_DEV]
-        m.poulie(cd, [1, 0, 0], R_DEV, [x, Y_ROUES, zr + R_DEV], [0, 0, s], "acier_gris", l=0.2)
+        cd = [x, yr - R_DEV, zr + R_DEV]
+        m.poulie(cd, [1, 0, 0], R_DEV, [x, yr, zr + R_DEV], [0, 0, s], "acier_gris", l=0.2)
         for d in (-0.22, 0.22):
             m.barre([x + d, Y_SALLE, cd[2] - 0.7], [x + d, cd[1], cd[2]], 0.06, "acier_sombre")
             m.barre([x + d, Y_SALLE, cd[2] + 0.7], [x + d, cd[1], cd[2]], 0.06, "acier_sombre")
         m.barre([x - 0.3, cd[1], cd[2]], [x + 0.3, cd[1], cd[2]], 0.07, "acier_sombre")
-        # brin droit jusqu'à sa grande poulie
-        m.barre([x, Y_ROUES, zr + R_DEV], [x, Y_ROUES, zc], 0.02, "cable_machine")
-        # grande poulie couchée : contact au point de tangence du brin droit
-        motrice = sx == x_ref
-        cp = [x - sx * R, Y_ROUES, zc]
-        sg = m.poulie(cp, [0, 1, 0], R, [x, Y_ROUES, zc], [0, 0, s], "rouge_poulie_m" if motrice else m_b, l=0.26)
-        if motrice:
-            # réducteur à renvoi d'angle sous la poulie, arbre de sortie vertical, arbre d'entrée horizontal vers le fond
-            m.boite([cp[0], Y_SALLE, zc], [1.5, 1.05, 1.5], "orange_reducteur", solide=True)
-            m.a(f="poulie", c=[cp[0], Y_SALLE + 1.4, zc], axe=[0, 1, 0], r=0.2, l=0.7, style="arbre", m="acier_gris",
-                ligne=m.ligne, cote=m.cote, r_cable=R, rapport=sg)
-            ya = Y_SALLE + 0.62
-            z = zc + 0.75
-            def arbre(z0, z1):
-                m.a(f="poulie", c=[cp[0], ya, (z0 + z1) / 2], axe=[0, 0, 1], r=0.09, l=round(z1 - z0, 3), style="arbre",
-                    m="acier_gris", ligne=m.ligne, cote=m.cote, r_cable=R, rapport=sg * RAPPORT)
-            arbre(z, z + 0.9)
-            # frein : disque sur l'arbre rapide, étrier rose sur son bâti
-            m.a(f="poulie", c=[cp[0], ya, z + 1.0], axe=[0, 0, 1], r=0.42, l=0.05, style="disque", m="acier_gris",
-                ligne=m.ligne, cote=m.cote, r_cable=R, rapport=sg * RAPPORT)
-            m.boite([cp[0] + 0.36, Y_SALLE, z + 1.0], [0.3, ya - Y_SALLE + 0.25, 0.3], "rose_frein")
-            m.boite([cp[0] - 0.36, Y_SALLE, z + 1.0], [0.3, ya - Y_SALLE + 0.25, 0.3], "rose_frein")
-            z += 1.1
-            for k in range(moteurs):
-                arbre(z, z + 0.5)
-                m.boite([cp[0], Y_SALLE, z + 1.5], [1.2, 1.15, 2.0], "bleu_moteur", solide=True)
-                m.boite([cp[0], Y_SALLE + 1.15, z + 1.5], [0.7, 0.3, 0.9], "acier_sombre")
-                z += 2.5
-            if secours:
-                # moteur de secours (thermique) à côté du réducteur, non accouplé en marche normale : fixe
-                m.boite([cp[0] + sx * 2.3, Y_SALLE, zc + 2.4], [1.1, 1.3, 2.2], "jaune_secours", solide=True)
-                m.barre([cp[0] + sx * 1.75, ya, zc + 1.6], [cp[0] + sx * 0.75, ya, zc + 0.3], 0.06, "acier_sombre")
+    return sens
+
+
+Z0 = Z_RENVOI + R_RENVOI + 0.02 + R_DEV             # départ des brins horizontaux, à l'aplomb des poulies de déviation
+
+
+def treuil(m: M, cp: list, R: float, yr: float, sg: float, service: bool) -> None:
+    """Motoréducteur d'une poulie motrice du tronçon 2 : réducteur à renvoi d'angle sous la poulie, arbre rapide vers
+    l'avant (le fond est pris par les colonnes du tronçon 1), frein, moteur. `service` : il entraîne (arbres liés à la ligne) ; sinon débrayé du réducteur — la poulie est
+    menée par le câble, le reste est à l'arrêt."""
+    hb = yr - Y_SALLE - 0.85
+    m.boite([cp[0], Y_SALLE, cp[2]], [1.5, hb, 1.5], "orange_reducteur", solide=True)
+    ya, z0 = Y_SALLE + 0.62, cp[2] - 0.75
+
+    def arbre(c, axe, r, lg, k, style="arbre"):
+        if service:
+            m.a(f="poulie", c=c, axe=axe, r=r, l=round(lg, 3), style=style, m="acier_gris", ligne=m.ligne, cote=m.cote,
+                r_cable=R, rapport=sg * k)
+        elif axe[1]:
+            m.cyl([c[0], c[1] - lg / 2, c[2]], r, lg, "acier_gris")
         else:
-            m.cyl([cp[0], Y_SALLE, zc], 0.5, Y_ROUES - Y_SALLE - 0.2, m_b)
-            m.boite([cp[0], Y_SALLE, zc], [1.3, 0.25, 1.3], "acier_sombre")
-    # brin du fond, d'une poulie à l'autre
-    m.barre([-(a - R), Y_ROUES, zc + R], [a - R, Y_ROUES, zc + R], 0.02, "cable_machine")
+            m.barre([c[0], c[1], c[2] - lg / 2], [c[0], c[1], c[2] + lg / 2], r, "acier_gris")
+    arbre([cp[0], Y_SALLE + hb + 0.3, cp[2]], [0, 1, 0], 0.2, 0.6, 1.0)
+    arbre([cp[0], ya, z0 - 0.45], [0, 0, 1], 0.09, 0.9, RAPPORT)
+    arbre([cp[0], ya, z0 - 1.0], [0, 0, 1], 0.42, 0.05, RAPPORT, "disque")
+    for d in (-0.36, 0.36):
+        m.boite([cp[0] + d, Y_SALLE, z0 - 1.0], [0.3, ya - Y_SALLE + 0.25, 0.3], "rose_frein")
+    arbre([cp[0], ya, z0 - 1.35], [0, 0, 1], 0.09, 0.5, RAPPORT)
+    m.boite([cp[0], Y_SALLE, z0 - 2.6], [1.2, 1.15, 2.0], "bleu_moteur", solide=True)
+    m.boite([cp[0], Y_SALLE + 1.15, z0 - 2.6], [0.7, 0.3, 0.9], "acier_sombre")
 
 
 def troncon2() -> M:
     """Départ du tronçon 2 (gare AVAL de sa ligne) : x de l'édifice = x de la ligne ; le brin de référence (x < 0) SORT
-    de la gare quand il va vers l'amont."""
+    de la gare quand il va vers l'amont. Trajet du câble : brin gauche, poulie motrice 1 (par le fond), contre-poulie
+    (par l'avant, en sens inverse), poulie motrice 2 (par le fond), brin droit."""
     m = M(T2, -1)
-    groupe(m, 10.0 - DX_CHARIOT, 2.0, 21.6, -1.0, "rouge_poulie_m", 1, True, -1.0)
-    # porteurs : chaque porteur (ancré au sommet) passe sur un sabot courbe au-dessus de son puits et porte un
-    # contrepoids, qui MONTE quand la cabine creuse le câble dans la portée (gain 1 : pas de mouflage)
-    R_S = 1.6
+    a, R, zc, dc, yr = 10.0 - DX_CHARIOT, 2.0, 34.0, 4.5, Y_ROUES2
+    sens = montee(m, a, yr, -1.0, -1.0)
+    g = sens[-1.0]                                   # sens en z du brin gauche
+    cc = [0.0, yr, zc - dc]
+    # tangente intérieure poulie motrice → contre-poulie (symétrique de l'autre côté)
+    L = math.hypot(a - R, dc)
+    t = math.atan2(-dc, a - R) + math.acos(2 * R / L)        # normale commune u, du centre de la motrice gauche
+    u = (math.cos(t), math.sin(t))
     for sx in (-1.0, 1.0):
-        x = sx * X_PUITS
-        m.barre([x, H_CABLE, 13.0], [x, H_CABLE, Z_PUITS - R_S], 0.025, "cable_machine")
-        pts = [(H_CABLE - R_S + R_S * math.cos(t), Z_PUITS - R_S + R_S * math.sin(t)) for t in [k * math.pi / 12 for k in range(7)]]
-        for (y0, z0), (y1, z1) in zip(pts, pts[1:]):
+        x = sx * a
+        cp = [sx * (a - R), yr, zc]
+        m.barre([x, yr, Z0], [x, yr, zc], 0.02, "cable_machine")
+        sg = m.poulie(cp, [0, 1, 0], R, [x, yr, zc], [0, 0, sens[sx]], "rouge_poulie_m", l=0.26)
+        treuil(m, cp, R, yr, sg, sx < 0)
+        m.barre([cp[0] - sx * R * u[0], yr, zc + R * u[1]], [sx * R * u[0], yr, cc[2] - R * u[1]], 0.02, "cable_machine")
+    # contre-poulie folle sur son chariot fixe : portique, glissières, vérin de reprise (bloqué), couronne et moteur
+    # hydraulique de secours à l'arrêt
+    m.poulie(cc, [0, 1, 0], R, [0.0, yr, cc[2] - R], [g, 0, 0], "rouge_poulie_m", l=0.26)
+    for dx in (-1.4, 1.4):
+        for dz in (-1.4, 1.4):
+            m.barre([dx, Y_SALLE, cc[2] + dz], [dx, yr - 0.6, cc[2] + dz], 0.09, "acier_sombre")
+        m.boite([dx, yr - 0.75, cc[2]], [0.25, 0.25, 4.6], "acier_sombre")
+    m.boite([0.0, yr - 0.62, cc[2]], [3.0, 0.2, 2.2], "acier_gris")
+    m.cyl([0.0, yr - 0.45, cc[2]], 0.3, 0.4, "acier_gris")
+    m.barre([0.0, yr - 0.5, cc[2] - 1.1], [0.0, yr - 0.5, cc[2] - 2.2], 0.08, "acier_gris")
+    m.boite([0.0, yr - 0.75, cc[2] - 2.3], [3.05, 0.5, 0.25], "acier_sombre")
+    m.boite([R + 0.45, yr - 0.5, cc[2]], [0.5, 0.5, 0.5], "acier_gris")
+    m.cyl([R + 0.2, yr - 0.2, cc[2]], 0.14, 0.14, "acier_sombre")
+    # moteur thermique de secours et pompe hydraulique, communs aux deux tronçons
+    m.boite([10.8, Y_SALLE, 27.5], [1.1, 1.3, 2.4], "jaune_secours", solide=True)
+    m.boite([10.8, Y_SALLE, 25.6], [0.8, 0.8, 0.9], "jaune_secours", solide=True)
+    m.barre([10.8, Y_SALLE + 0.5, 25.2], [R + 0.7, yr - 0.3, cc[2]], 0.04, "acier_sombre")
+    # porteurs scellés : chaque porteur s'écarte du tracteur derrière le quai, passe sur un sabot et entre dans son
+    # massif (fosse scellée, dalle pleine)
+    R_S, Z_S, E = 1.2, 19.3, 0.45
+    for sx in (-1.0, 1.0):
+        x = sx * a
+        pts = [[x, 13.0], [x, 15.2], [x + sx * E, 15.8], [x + sx * E, 17.1], [x, 17.7], [x, Z_S - R_S]]
+        for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+            m.barre([x0, H_CABLE, z0], [x1, H_CABLE, z1], 0.025, "cable_machine")
+        arc = [(H_CABLE - R_S + R_S * math.cos(k * math.pi / 12), Z_S - R_S + R_S * math.sin(k * math.pi / 12)) for k in range(7)]
+        for (y0, z0), (y1, z1) in zip(arc, arc[1:]):
             m.barre([x, y0, z0], [x, y1, z1], 0.025, "cable_machine")
             m.barre([x, y0 - 0.13, z0 - 0.05], [x, y1 - 0.13, z1 - 0.05], 0.1, "rose_frein")
-        m.barre([x, H_CABLE - R_S, Z_PUITS - R_S], [x, H_CABLE - 0.3, Z_PUITS - R_S], 0.09, "acier_sombre")
-        m.barre([x, H_CABLE - R_S, Z_PUITS - R_S], [x, H_CABLE - R_S, Z_PUITS - 0.3], 0.09, "acier_sombre")
-        m.barre([x - 2.9, H_CABLE - R_S, Z_PUITS - R_S], [x + 2.9, H_CABLE - R_S, Z_PUITS - R_S], 0.16, "acier_sombre")
-        for d in (-2.9, 2.9):
-            m.barre([x + d, 0.0, Z_PUITS - R_S], [x + d, H_CABLE - R_S, Z_PUITS - R_S], 0.14, "acier_sombre")
-        m.a(f="contrepoids", c=[x, -PROF_PUITS + 1.5, Z_PUITS], r=2.3, h=3.0, m="acier_sombre", ligne=T2, brin="porteur",
-            cote=sx, gain=1.0, course=[0.0, 17.0], haut=H_CABLE - R_S)
+        m.barre([x, H_CABLE - R_S, Z_S], [x, 0.3, Z_S], 0.025, "cable_machine")
+        m.boite([x, 0.0, Z_S - 0.8], [0.7, H_CABLE - R_S - 0.1, 0.9], "beton", solide=True)
+        m.boite([x, 0.0, Z_S], [2.0, 0.35, 2.0], "beton", solide=True)
     return m
+
+
+def tangente(P, d_de, C, R, sx):
+    """Angle α dont il faut dévier (vers le centre) un brin pour qu'il arrive tangent au cercle (C, R), par dichotomie ;
+    d_de(α) rend (point de sortie de l'arc de galets, direction)."""
+    lo, hi = 0.0, 1.2
+    for _ in range(60):
+        al = (lo + hi) / 2
+        p, d = d_de(al)
+        n = (-d[1], d[0])
+        if ((C[0] - p[0]) * n[0] + (C[1] - p[1]) * n[1]) * sx > R:
+            lo = al
+        else:
+            hi = al
+    return (lo + hi) / 2
 
 
 def troncon1() -> M:
     """Arrivée du tronçon 1 (gare AMONT de sa ligne) : x de l'édifice = −x de la ligne ; le brin de référence (x de
     l'édifice < 0, x de la ligne > 0) ENTRE dans la gare quand il va vers l'amont."""
     m = M(T1, 1)
-    a, R, zc = 4.0 - DX_CHARIOT, 1.6, 22.6
-    groupe(m, a, R, zc, 1.0, "vert_poulie_m", 2, False, -1.0)
-    # tension du tracteur : contrepoids pendu sous la poulie verte, dans la halle, entre quatre guides
-    xg, yb = a - R, 8.6
-    for dx, dz in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
-        m.barre([xg + dx * 1.0, yb - 1.6, zc + dz * 1.0], [xg + dx * 1.0, Y_SALLE - 0.5, zc + dz * 1.0], 0.06, "acier_sombre")
-    for dz in (-1, 1):
-        m.barre([xg - 1.0, yb - 1.6, zc + dz * 1.0], [xg + 1.0, yb - 1.6, zc + dz * 1.0], 0.06, "acier_sombre")
-    m.a(f="contrepoids", c=[xg, yb, zc], r=0.8, h=1.6, m="vert_poulie_m", ligne=T1, brin="tracteur", gain=-1.0,
-        course=[-1.2, 1.2], haut=Y_SALLE - 0.5)
+    a, R, zc, yr = 4.0 - DX_CHARIOT, 1.6, 36.0, Y_ROUES1
+    xc = 0.8                                         # poulie désaxée : 8 galets d'un côté, 4 de l'autre
+    sens = montee(m, a, yr, 1.0, -1.0)
+    RHO, ZG, RG = 3.0, 28.5, 0.14
+    sg = 0.0
+    for sx, n in ((-1.0, 8), (1.0, 4)):
+        x, s = sx * a, sens[sx]
+        o = (x - sx * RHO, ZG)
+
+        def d_de(al, o=o, sx=sx):
+            return ((o[0] + sx * RHO * math.cos(al), o[1] + RHO * math.sin(al)), (-sx * math.sin(al), math.cos(al)))
+        al = tangente(None, d_de, (xc, zc), R, sx)
+        m.barre([x, yr, Z0], [x, yr, ZG], 0.02, "cable_machine")
+        prec = None
+        for k in range(n):
+            f = al * (k + 0.5) / n
+            p, d = d_de(f)
+            cg = [o[0] + sx * (RHO - RG - 0.02) * math.cos(f), yr, o[1] + (RHO - RG - 0.02) * math.sin(f)]
+            m.poulie(cg, [0, 1, 0], RG, [p[0], yr, p[1]], [d[0] * s, 0, d[1] * s], "acier_gris", style="disque", l=0.12)
+            m.barre([cg[0], Y_SALLE, cg[2]], [cg[0], yr - 0.08, cg[2]], 0.04, "acier_sombre")
+            if prec:
+                m.barre([prec[0], yr - 0.2, prec[2]], [cg[0], yr - 0.2, cg[2]], 0.05, "acier_sombre")
+            prec = cg
+        pas = [d_de(al * k / 6)[0] for k in range(7)]
+        for p0, p1 in zip(pas, pas[1:]):
+            m.barre([p0[0], yr, p0[1]], [p1[0], yr, p1[1]], 0.02, "cable_machine")
+        p, d = d_de(al)
+        lg = (xc - p[0]) * d[0] + (zc - p[1]) * d[1]
+        tg = [p[0] + lg * d[0], yr, p[1] + lg * d[1]]
+        m.barre([p[0], yr, p[1]], tg, 0.02, "cable_machine")
+        if sx < 0:
+            sg = m.poulie([xc, yr, zc], [0, 1, 0], R, tg, [d[0] * s, 0, d[1] * s], "vert_poulie_m", l=0.26)
+    # réducteur épicycloïdal renversé sous la poulie, cardan à travers le plancher, moteur pendu dessous (dans la halle)
+    m.cyl([xc, Y_SALLE, zc], 0.75, yr - Y_SALLE - 0.45, "orange_reducteur")
+    m.a(f="poulie", c=[xc, yr - 0.3, zc], axe=[0, 1, 0], r=0.22, l=0.3, style="arbre", m="acier_gris", ligne=m.ligne,
+        cote=m.cote, r_cable=R, rapport=sg)
+    m.a(f="poulie", c=[xc, Y_SALLE - 0.9, zc], axe=[0, 1, 0], r=0.09, l=0.8, style="arbre", m="acier_gris", ligne=m.ligne,
+        cote=m.cote, r_cable=R, rapport=sg * RAPPORT)
+    m.cyl([xc, Y_SALLE - 3.5, zc], 0.55, 2.2, "bleu_moteur")
+    m.boite([xc, Y_SALLE - 3.7, zc], [1.5, 0.2, 1.5], "acier_sombre")
+    for dx in (-0.68, 0.68):
+        for dz in (-0.68, 0.68):
+            m.barre([xc + dx, Y_SALLE - 3.6, zc + dz], [xc + dx, Y_SALLE - 0.5, zc + dz], 0.05, "acier_sombre")
+    # quatre freins sur la piste de la poulie (côté libre du câble), couronne et moteur hydraulique de secours à l'arrêt
+    for ang in (-145.0, -112.0, -68.0, -35.0):
+        t = math.radians(ang)
+        m.boite([xc + (R + 0.12) * math.cos(t), Y_SALLE, zc + (R + 0.12) * math.sin(t)], [0.4, yr - Y_SALLE + 0.3, 0.4],
+                "rose_frein", cap=round(-ang, 1))
+    m.boite([xc, Y_SALLE, zc - R - 0.5], [0.5, yr - Y_SALLE - 0.25, 0.5], "acier_gris")
+    m.cyl([xc, yr - 0.25, zc - R - 0.2], 0.14, 0.14, "acier_sombre")
+    m.barre([xc, Y_SALLE + 0.3, zc - R - 0.75], [xc - 2.5, Y_SALLE + 0.05, zc - R - 3.0], 0.04, "jaune_secours")
+    # porteurs à contrepoids : câble de tension (et ses deux câbles de sécurité) depuis le culot du porteur, massif
+    # courbe au bord de la fosse, contrepoids qui MONTE quand la cabine creuse le porteur (gain 1 : pas de mouflage)
+    R_S = 1.6
+    for sx in (-1, 1):
+        x, zp = PUITS[sx][0]
+        ya = H_CABLE - R_S
+        m.boite([x, H_CABLE - 0.12, 17.2], [0.24, 0.24, 0.9], "acier_sombre")
+        arc = [(ya + R_S * math.cos(k * math.pi / 12), zp - R_S + R_S * math.sin(k * math.pi / 12)) for k in range(7)]
+        for dx, r in ((0.0, 0.03), (-0.14, 0.018), (0.14, 0.018)):
+            m.barre([x + dx, H_CABLE, 17.2], [x + dx, H_CABLE, zp - R_S], r, "cable_machine")
+            for (y0, z0), (y1, z1) in zip(arc, arc[1:]):
+                m.barre([x + dx, y0, z0], [x + dx, y1, z1], r, "cable_machine")
+            if dx:
+                m.barre([x + dx, ya, zp], [x + dx, -PROF_PUITS + 1.5, zp], r, "cable_machine")
+        for (y0, z0), (y1, z1) in zip(arc, arc[1:]):
+            m.barre([x, y0 - 0.33, z0 - 0.12], [x, y1 - 0.33, z1 - 0.12], 0.3, "beton")
+        m.boite([x, 0.0, zp - R_S - 1.5], [1.2, ya + 0.9, 1.7], "beton", solide=True)
+        m.boite([x, ya - 0.5, zp - R_S - 0.4], [1.2, 0.9, 1.0], "beton")
+        m.a(f="contrepoids", c=[x, -PROF_PUITS + 1.5, zp], r=1.5, h=4.9, m="beton", ligne=T1, brin="porteur",
+            cote=-float(sx), gain=1.0, course=[0.0, 17.0], haut=ya)
     return m
 
 
@@ -196,8 +301,11 @@ def main() -> None:
         print("%-24s %3d pièces dont %d de machinerie (%d poulies ou arbres, %d contrepoids)" % (
             cle, len(ed[cle]["pieces"]), len(m), sum(q["f"] == "poulie" for q in m), sum(q["f"] == "contrepoids" for q in m)))
     # le tracteur monte derrière le quai jusqu'au centre de sa poulie de déviation (réglages de ligne, porte.gd)
-    d["cables"][T2]["renvoi_tracteur_aval"] = round(Y_ROUES - R_DEV, 2)
-    d["cables"][T1]["renvoi_tracteur_amont"] = round(Y_ROUES - R_DEV, 2)
+    d["cables"][T2]["renvoi_tracteur_aval"] = round(Y_ROUES2 - R_DEV, 2)
+    d["cables"][T1]["renvoi_tracteur_amont"] = round(Y_ROUES1 - R_DEV, 2)
+    # physique : motrice du tronçon 2 à l'aval (ici), retour fixe au sommet ; porteurs du tronçon 1 de 51 mm
+    d["cables"][T2]["motrice_amont"] = False
+    d["cables"][T1]["diametre_porteur"] = 51.0
     # ordre des édifices : celui d'avant (la ligne de service après les deux gares)
     cles = [e["cle"] for e in d["edifices"]]
     if cles.index("gare_plan_service") < cles.index("gare_plan_aiguille_t1"):

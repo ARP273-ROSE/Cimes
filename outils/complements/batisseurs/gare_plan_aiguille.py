@@ -9,8 +9,8 @@ Disposition d'après une vue éclatée et deux photographies (références hors 
 - départ du tronçon 2 : bâtiment massif à bardage métallique gris beige à nervures, deux pignons triangulaires vitrés
   (un par voie), balcon filant à garde-corps turquoise, soubassement de béton clair ; devant, la poutre de sortie des
   câbles (le « V » orange) ;
-- entre les deux quais, au niveau bas : halle de correspondance, deux puits de contrepoids ouverts (on y voit
-  descendre les contrepoids des porteurs du tronçon 2) ; au niveau haut, la salle des machines des DEUX tronçons, creuse,
+- entre les deux quais, au niveau bas : halle de correspondance, deux fosses de contrepoids ouvertes (on y voit
+  descendre les contrepoids des porteurs du tronçon 1) ; au niveau haut, la salle des machines des DEUX tronçons, creuse,
   vitrée vers les quais, où l'on monte par un escalier à deux volées le long du mur est ; ses organes (poulies, arbres,
   contrepoids, qui tournent et se déplacent avec les câbles) sont posés par machinerie_plan_aiguille.py ; terrasse
   côté aval.
@@ -39,7 +39,9 @@ BETON_CLAIR, BARDAGE, ORANGE = "blanc_gris", "enduit_beige", "toile_orange"
 H_CABLE = 7.9                            # câble au-dessus du quai (téléphérique du jeu), chariot à 1,5 m au-dessus
 # salle des machines (repère du départ du tronçon 2) : plancher (dessus de la dalle), plafond, façade vitrée, fond, murs
 Y_SALLE, H_SALLE, Z_SALLE0, Z_SALLE1, X_SALLE = 12.5, 8.0, 16.2, 41.0, 14.5
-X_PUITS, Z_PUITS, R_PUITS, PROF_PUITS = 9.71, 20.5, 3.0, 24.0      # puits des contrepoids, dans l'axe des porteurs
+# fosses des contrepoids des porteurs du tronçon 1, du côté du tronçon 2 : dans l'axe de chaque porteur du tronçon 1
+# prolongé à travers la halle (PUITS, plus bas) ; 17 m de course ; les porteurs du tronçon 2 sont scellés, sans fosse ouverte
+X_PORTEUR1, Z_PUITS, R_PUITS, PROF_PUITS = 4.0 - 0.2914, 24.0, 2.0, 24.0
 # escalier de la salle des machines : deux volées de 25 marches (0,25 × 0,5 m) le long du mur est, palier au fond
 ESC_Z0, ESC_Z1, ESC_XA, ESC_XB, ESC_L = 18.0, 30.5, 14.75, 13.55, 1.1
 TREMIE = (ESC_XB - 0.65, ESC_XB + 0.65, ESC_Z0, 25.0)              # ouverture de la dalle au-dessus de la seconde volée
@@ -48,6 +50,11 @@ TREMIE = (ESC_XB - 0.65, ESC_XB + 0.65, ESC_Z0, 25.0)              # ouverture d
 def cap_de(fond) -> float:
     """Cap tel que +z de l'édifice suive `fond` (vers le fond de la gare) et +x aille en travers."""
     return round(math.degrees(math.atan2(-fond[0], fond[1])), 2)
+
+
+def du_local(o, cap, q):
+    a = math.radians(cap)
+    return (o[0] + q[0] * math.cos(a) - q[1] * math.sin(a), o[1] + q[0] * math.sin(a) + q[1] * math.cos(a))
 
 
 def vers_local(o, cap, p):
@@ -100,6 +107,25 @@ class P(Pieces):
                        solide=False)
         for s in (-1, 1):
             self.barre([x + s * l / 2, y0 + 1.0, z0], [x + s * l / 2, y1 + 1.0, z1], 0.03)
+
+
+def t1_vers_t2(q):
+    """Point (x, z) du repère de l'arrivée du tronçon 1 → repère du départ du tronçon 2."""
+    return vers_local(NEZ2, cap_de(FOND2), du_local(NEZ1, cap_de(FOND1), q))
+
+
+def _puits():
+    """Fosses : {côté du porteur du tronçon 1 (x de son édifice, ± 1) : ((x, z) repère T1, (x, z) repère T2)}, là où
+    chaque porteur prolongé coupe z = Z_PUITS du repère du tronçon 2."""
+    r = {}
+    for sx in (-1, 1):
+        a, b = t1_vers_t2((sx * X_PORTEUR1, 0.0)), t1_vers_t2((sx * X_PORTEUR1, 1.0))
+        z1 = (Z_PUITS - a[1]) / (b[1] - a[1])
+        r[sx] = ((sx * X_PORTEUR1, round(z1, 3)), tuple(round(v, 3) for v in t1_vers_t2((sx * X_PORTEUR1, z1))))
+    return r
+
+
+PUITS = _puits()
 
 
 def arrivee_t1() -> dict:
@@ -203,7 +229,7 @@ def depart_t2() -> list:
     # (dalle percée de la trémie de l'escalier : c'est aussi le plancher de la salle des machines)
     p.dalle(-(D + 0.6), D + 0.6, 16.0, F, H, 0.5, BETON_CLAIR, [TREMIE])
     # halle de correspondance : sol au niveau des quais, mur du fond ouvert vers l'arrivée du tronçon 1
-    puits = [(s * X_PUITS - R_PUITS, s * X_PUITS + R_PUITS, Z_PUITS - R_PUITS, Z_PUITS + R_PUITS) for s in (-1, 1)]
+    puits = [(PUITS[s][1][0] - R_PUITS, PUITS[s][1][0] + R_PUITS, Z_PUITS - R_PUITS, Z_PUITS + R_PUITS) for s in (1, -1)]
     p.dalle(-D, D, 16.0, F, -0.6, 0.6, "beton", puits)
     # (baie des nacelles de la ligne de service dans ce mur, x de -11,4 à -2,8 m : elles la passent de biais, plancher
     # presque au ras du sol ; linteau à 6 m)
@@ -214,8 +240,8 @@ def depart_t2() -> list:
     # deux puits de contrepoids sous la halle, OUVERTS : cuvelage de seize voussoirs (faces vues du dedans), fond,
     # parapet carré de 1 m ; le relief de la station n'y est pas dessiné (percement) ; les contrepoids et
     # leurs câbles sont des pièces de machinerie_plan_aiguille.py
-    for s in (-1, 1):
-        c = [s * X_PUITS, 0.0, Z_PUITS]
+    for s in (1, -1):
+        c = [PUITS[s][1][0], 0.0, Z_PUITS]
         for k in range(16):
             a = 2 * math.pi * (k + 0.5) / 16
             p.append(dict(f="boite", c=[round(c[0] + (R_PUITS + 0.2) * math.cos(a), 2), -PROF_PUITS, round(c[2] + (R_PUITS + 0.2) * math.sin(a), 2)],
@@ -225,7 +251,9 @@ def depart_t2() -> list:
         for dx, dz, lx, lz in ((0, -1, 2 * R_PUITS + 0.6, 0.3), (0, 1, 2 * R_PUITS + 0.6, 0.3), (-1, 0, 0.3, 2 * R_PUITS), (1, 0, 0.3, 2 * R_PUITS)):
             p.boite([c[0] + dx * (R_PUITS + 0.15), -0.6, c[2] + dz * (R_PUITS + 0.15)], [lx, 1.6, lz], BETON_CLAIR)
     # (un seul volume pour les deux puits : le relief de la station compte ses volumes percés)
-    p.append(dict(f="percement", c=[0.0, -PROF_PUITS - 0.5, Z_PUITS], t=[2 * (X_PUITS + R_PUITS) + 1.2, PROF_PUITS + 1.0, 2 * R_PUITS + 1.2]))
+    xp = sorted(PUITS[s][1][0] for s in (-1, 1))
+    p.append(dict(f="percement", c=[round((xp[0] + xp[1]) / 2, 2), -PROF_PUITS - 0.5, Z_PUITS],
+                  t=[round(xp[1] - xp[0] + 2 * R_PUITS + 1.2, 2), PROF_PUITS + 1.0, 2 * R_PUITS + 1.2]))
     # escalier de la salle des machines, plein (on y marche) : première volée contre le mur est, palier, seconde volée
     # en retour qui débouche dans la salle par la trémie de la dalle ; garde-corps autour de la trémie
     p.volee(ESC_XA, ESC_Z0, ESC_Z1, 0.0, 25, ESC_L)

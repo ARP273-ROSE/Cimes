@@ -4,6 +4,9 @@
 ##   --a-pied=lat,lon,lat,lon          tablier à suivre à pied d'un bout à l'autre (3 m de plus à chaque bout) : sol tous
 ##                                     les 0,5 m sans marche de plus de 0,45 m, passage d'un skieur debout libre
 ##   --chemin=x,d;x,d;…                chemin à pied depuis le quai (mêmes contrôles), repère de la gare
+##   --etages                          le chemin change d'étage (escalier) : chaque tronçon repart de la hauteur où le
+##                                     précédent finit, le skieur debout est testé 0,3 m plus haut (nez de marche), et la
+##                                     hauteur d'arrivée de chaque tronçon est écrite
 ##   --cable=N                         hauteur du câble (montée, descente) tous les 5 m sur les N premiers mètres
 ##   --sols=x0,x1,d0,d1,pas            plan du sol sous le quai + 2,2 m : ce qui porte (décor, gare) et le relief affiché
 ##   godot --path moteur -s cimes/banc_vues.gd -- --mode=normal --station=X.cimes --ligne=CLÉ [--vues=…] [--a-pied=…]
@@ -22,6 +25,8 @@ var _sorties: String = ""
 var _vues: Array = []
 var _pied: PackedFloat64Array = PackedFloat64Array()
 var _chemin: Array = []
+var _etages: bool = false
+var _y_suite: float = NAN
 var _sols: PackedFloat64Array = PackedFloat64Array()
 var _n_cable: float = 0.0
 var _lg: LigneRemontee = null
@@ -32,7 +37,9 @@ var _vue: int = -1
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		var v: String = a.get_slice("=", 1)
-		if a.begins_with("--ligne="):
+		if a == "--etages":
+			_etages = true
+		elif a.begins_with("--ligne="):
 			_cle = v
 		elif a.begins_with("--sorties="):
 			_sorties = v
@@ -187,7 +194,7 @@ func _suivre(nom: String, a: Vector3, b: Vector3, bout: float) -> void:
 	var corps: CapsuleShape3D = CapsuleShape3D.new()
 	corps.radius = 0.3
 	corps.height = 1.7
-	var avant: float = NAN
+	var avant: float = _y_suite if _etages else NAN
 	var pire: float = 0.0
 	var ou: float = 0.0
 	var pris: int = 0
@@ -211,12 +218,15 @@ func _suivre(nom: String, a: Vector3, b: Vector3, bout: float) -> void:
 		if t >= minf(bout, 0.5) and t < l - bout * 1.4:
 			var s: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 			s.shape = corps
-			s.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, y + 1.05, p.z))
+			s.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, y + 1.05 + (0.3 if _etages else 0.0), p.z))
 			pris += 0 if etat.intersect_shape(s, 1).is_empty() else 1
 		t += 0.5
 	_verif(nom + " : tablier continu", vides == 0, "%d points sans sol sur %.0f m" % [vides, l])
 	_verif(nom + " : pas de marche", pire <= MARCHE_MAX, "%.2f m au plus, à %.0f m" % [pire, ou])
 	_verif(nom + " : passage libre debout", pris == 0, "%d points pris" % pris)
+	if _etages:
+		_y_suite = avant
+		print("CHEMIN %s : arrivée à %+.2f m du quai" % [nom, avant - y0])
 
 
 func _finir() -> void:

@@ -145,8 +145,12 @@ g.b(-2.2, 2.2, -0.1, 0.08, -0.5, 13.0, "sol_gare", True)
 for x0, x1 in ((-8.95, -5.9), (5.9, 7.55)):
     g.b(x0, x1, -0.1, 0.08, -0.5, 13.0, "sol_gare", True)
 g = G("gare_plan_aiguille_t2")
-for x0, x1, z0, z1 in ((-7.9, 7.9, -0.5, 16.0), (12.1, 15.4, -0.5, 16.0), (-15.4, -12.1, -0.5, 14.9), (-5.3, 5.3, 16.0, 24.3),
-                       (12.7, 15.4, 16.0, 24.3), (-2.2, 15.4, 24.3, 41.0)):
+# (ouvert sur la fosse de contrepoids du milieu de la halle, parapet compris)
+from gare_plan_aiguille import PUITS, R_PUITS, Z_PUITS  # noqa: E402
+FX0, FX1, FZ0, FZ1 = PUITS[-1][1][0] - R_PUITS - 0.3, PUITS[-1][1][0] + R_PUITS + 0.3, Z_PUITS - R_PUITS - 0.3, Z_PUITS + R_PUITS + 0.3
+for x0, x1, z0, z1 in ((-7.9, 7.9, -0.5, 16.0), (12.1, 15.4, -0.5, 16.0), (-15.4, -12.1, -0.5, 14.9), (-5.3, 5.3, 16.0, FZ0),
+                       (-5.3, FX0, FZ0, 24.3), (FX1, 5.3, FZ0, 24.3), (12.7, 15.4, 16.0, 24.3), (-2.2, FX0, 24.3, FZ1),
+                       (FX1, 15.4, 24.3, FZ1), (-2.2, 15.4, FZ1, 41.0)):
     g.b(x0, x1, -0.1, 0.08, z0, z1, "sol_gare", True)
 
 for c, x0, x1, z0, z1 in (("gare_plan_aiguille_t1", -8.95, 7.55, -0.6, 13.2), ("gare_plan_aiguille_t2", -15.45, 15.45, -0.6, 41.5)):

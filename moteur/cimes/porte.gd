@@ -615,6 +615,10 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		for cr in ["renvoi_tracteur_aval", "renvoi_tracteur_amont"]:
 			if _nombre_dans((v as Dictionary).get(cr), -30.0, 60.0):
 				e[cr] = float(v[cr])
+		# poulie motrice du tracteur d'un va-et-vient : en gare amont (défaut) ou en gare aval (faux) — longueur de
+		# câble élastique entre la motrice et chaque cabine
+		if (v as Dictionary).get("motrice_amont") is bool:
+			e["motrice_amont"] = v["motrice_amont"]
 		# poulie motrice portée par le chariot de tension, arbre vertical à cardans (outils/completer_station.py) : liste fermée
 		if (v as Dictionary).get("entrainement") is String and String(v["entrainement"]) in ["cardan_aval", "cardan_amont"]:
 			e["entrainement"] = String(v["entrainement"])
