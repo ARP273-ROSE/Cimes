@@ -13,7 +13,9 @@ const Cab: GDScript = preload("res://scripts/cabine_moderne.gd")
 ## Quai au-dessus du fond de la fosse (m) : 0,60, cote donnée par l'utilisateur le 24/12/2026 (« un quai à 60 cm de
 ## haut ») — d'abord 0,45, ESTIMÉ sur photos.
 const H_QUAI: float = 0.60
-const Y_DALLE: float = 0.02                  # dessus de la dalle de la fosse au-dessus du sol de la gare
+## Dessus de la dalle de la fosse au-dessus du sol de la gare : 6 cm, flanc fermé (à 2 cm du relief nivelé, les deux
+## surfaces se disputaient l'affichage sur 30 à 90 m² par gare, vues de loin — banc_sols_gares, 25/12/2026).
+const Y_DALLE: float = 0.06
 const Y_QUAI_AVANT: float = 0.15             # quai des autres télécabines (LigneRemontee._quais_cabine)
 const RELEVE: float = H_QUAI + Y_DALLE - Y_QUAI_AVANT
 
@@ -140,7 +142,7 @@ static func quais(l: LigneRemontee, g: Node3D, aval: bool) -> void:
 			for b in bandes:
 				var k: int = b[0]
 				pl.quad(b[1], prec[k], prec[k + 1], sec[k + 1], sec[k], b[2])
-				if k != 6 and k != 1 and k != 2:
+				if k != 1 and k != 2:
 					faces.append_array([prec[k], prec[k + 1], sec[k + 1], prec[k], sec[k + 1], sec[k]])
 			faces.append_array([prec[1], prec[2], sec[2], prec[1], sec[2], sec[1], prec[2], prec[3], sec[3], prec[2], sec[3], sec[2]])
 			pl.profile("noir_mat", [prec_g, gd])
@@ -154,6 +156,8 @@ static func quais(l: LigneRemontee, g: Node3D, aval: bool) -> void:
 			var q: Vector3 = l._point_cable(s0 + x + (0.5 if i == 0 else -0.5))[0]
 			tg *= -1.0 if tg.dot(q - c) > 0.0 else 1.0
 			pl.quad("beton", sec[0], sec[2], sec[4], pt.call(E_PLAT, 0.0), tg)
+			# (flanc de la dalle de la fosse, du bord du quai à l'axe de la boucle, jusque sous le sol)
+			pl.quad("beton", sec[6], sec[7], (sec[7] as Vector3) - Vector3(0, Y_DALLE + 0.25, 0), (sec[6] as Vector3) - Vector3(0, Y_DALLE + 0.25, 0), tg)
 			pl.tri("beton", [pt.call(E_PLAT, 0.0), sec[4], sec[5]], [tg, tg, tg])
 			faces.append_array([sec[0], sec[2], sec[4], sec[0], sec[4], pt.call(E_PLAT, 0.0), pt.call(E_PLAT, 0.0), sec[4], sec[5]])
 			pl.quad("noir_mat", gd[0], gd[1], gd[2], gd[3], tg)

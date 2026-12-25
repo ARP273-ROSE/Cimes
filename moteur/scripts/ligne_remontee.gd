@@ -2827,7 +2827,8 @@ func _gare(aval: bool) -> void:
 	# (télésièges : plus de bande jaune, c'est le tapis et son « STOP » qui marquent l'arrêt — demande
 	# d'utilisateur du 06/11/2026)
 	if famille.begins_with("cabine") and not GareTcdModerne.ligne(self):
-		RemonteeKit.boite_en(g, Vector3(voie * 0.5 + 0.8, 0.02, 0.12), Vector3(xb * 0.6, 0.01, znez + signf(dz) * (l_th - x_arret(l_th) + 0.5)), "jaune_securite")
+		# (seuil de 5 cm, pied sous le sol : à 2 cm du relief nivelé, il lui disputait l'affichage — banc_sols_gares)
+		RemonteeKit.boite_en(g, Vector3(voie * 0.5 + 0.8, 0.15, 0.12), Vector3(xb * 0.6, -0.025, znez + signf(dz) * (l_th - x_arret(l_th) + 0.5)), "jaune_securite")
 	# (funitel : la seconde poulie aussi hors de la fusion — fondue dans le maillage fixe de la gare, son nœud tournait
 	# à vide et elle restait immobile ; retour d'essai du 14/12/2026 : « il n'y en a qu'une qui tourne »)
 	var tournent: Array = [g.get_node("Inclinaison") if g.has_node("Inclinaison") else g.get_node("Poulie")]
@@ -4207,6 +4208,9 @@ func _portillons(aval: bool) -> void:
 ## portillons (`long` m derrière) : une voie par place, alignée sur le portillon et la place du siège, gris
 ## clair et gris foncé alternés, liserés rouges, « STOP » peint au bout de chaque voie (retour d'utilisateur
 ## du 06/11/2026 ; vidéo des Merles : tapis gris clair à bords rouges — couleurs et cotes estimées sur vidéo).
+const Y_TAPIS: float = 0.025
+
+
 func _tapis(ls: Node3D, long: float, W: float, places: int) -> void:
 	if long < 1.0:
 		return
@@ -4217,17 +4221,19 @@ func _tapis(ls: Node3D, long: float, W: float, places: int) -> void:
 	var z1: float = long - 0.15                # devant les portillons
 	var lz: float = z1 - z0
 	var zc: float = (z0 + z1) * 0.5
+	# (dessus à Y_TAPIS au-dessus de l'origine de `ls`, elle-même 1 cm au-dessus du sol, pied 10 cm sous le sol : à 1,2 cm
+	# du relief nivelé, les voies du tapis lui disputaient l'affichage sur 35 m² par gare — banc_sols_gares, 25/12/2026)
 	for k in range(places):
 		var xc: float = -W * 0.5 + 0.10 + 0.25 + 0.50 * k
-		RemonteeKit.boite_en(t, Vector3(0.48, 0.012, lz), Vector3(xc, -0.004, zc), "tapis_clair" if k % 2 == 0 else "tapis_fonce")
+		RemonteeKit.boite_en(t, Vector3(0.48, Y_TAPIS + 0.11, lz), Vector3(xc, (Y_TAPIS - 0.11) * 0.5, zc), "tapis_clair" if k % 2 == 0 else "tapis_fonce")
 	# un grand « STOP » rouge en travers de toutes les voies, au bout, lisible en arrivant des portillons
 	var stop: MeshInstance3D = RemonteeKit.texte_fige(t, "STOP", 128, W * 0.0027, Color(0.82, 0.06, 0.06))
-	stop.position = Vector3(0, 0.004, z0 + 0.30 + W * 0.18)
+	stop.position = Vector3(0, Y_TAPIS + 0.004, z0 + 0.30 + W * 0.18)
 	stop.rotation.x = -PI * 0.5
 	# liserés rouges entre les voies et sur les bords
 	for k2 in range(places + 1):
 		var xs: float = -W * 0.5 + 0.10 + 0.50 * k2
-		RemonteeKit.boite_en(t, Vector3(0.03, 0.014, lz), Vector3(xs, -0.003, zc), "rouge_val")
+		RemonteeKit.boite_en(t, Vector3(0.03, Y_TAPIS + 0.112, lz), Vector3(xs, (Y_TAPIS + 0.002 - 0.11) * 0.5, zc), "rouge_val")
 
 
 ## PWA : bornes et portique fusionnés ; au-delà de 60 m, des vantaux immobiles et fermés fusionnés aussi

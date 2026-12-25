@@ -186,8 +186,10 @@ func dessiner(aval: bool) -> void:
 			var q: Vector3 = Vector3(p.x, p.y + y, p.z) + o * (float(xf) + 0.5 * ec * tour)
 			var w: float = L_RAIL + ec * tour
 			if prec != Vector3.INF:
-				RemonteeKit.poutre(n, prec - Vector3(0, 0.006, 0), q - Vector3(0, 0.006, 0), w, 0.012, "acier")
-				RemonteeKit.poutre(n, prec - Vector3(0, 0.006 + E_RAIL * 0.5, 0), q - Vector3(0, 0.006 + E_RAIL * 0.5, 0), w - 0.012, E_RAIL - 0.012, "bleu_doppelmayr")
+				# (fer plat de 12 mm sur son support : le dessus du support bleu, 12 mm sous celui du fer, lui disputait
+				# l'affichage sur 20 m² par gare — banc_sols_gares, 25/12/2026 ; le support s'arrête sous le fer, 4 cm plus bas)
+				RemonteeKit.poutre(n, prec - Vector3(0, 0.020, 0), q - Vector3(0, 0.020, 0), w, 0.040, "acier")
+				RemonteeKit.poutre(n, prec - Vector3(0, 0.040 + E_RAIL * 0.5, 0), q - Vector3(0, 0.040 + E_RAIL * 0.5, 0), w - 0.012, E_RAIL, "bleu_doppelmayr")
 			pts.append(q)
 			dl.append(w * 0.5)
 			prec = q
