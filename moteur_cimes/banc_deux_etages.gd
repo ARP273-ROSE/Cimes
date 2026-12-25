@@ -59,6 +59,9 @@ func _suivante() -> void:
 	if _main.remontees != null:
 		_main.remontees._lacher_reste_cabine()
 		_main.remontees._sortie_cabine = []
+	if _main.skieur != null:
+		_main.skieur.chemin = []
+		_main.skieur.entree = Vector2.ZERO
 	if _a_faire.is_empty():
 		print("BANC_DEUX_ETAGES " + ("OK" if _ok else "ECHEC"))
 		FinBanc.quitter(self, _main, 0 if _ok else 1)
@@ -130,6 +133,10 @@ func _tick() -> void:
 					_suivante()
 				return
 			_a_quai()
+			# (arrivé par aller_a_remontee devant une cabine à quai, il a pu y entrer et y rester debout : il la suit
+			# alors tant qu'il ne bouge pas, et revenait au niveau bas sitôt posé en haut — seconde ligne, 25/12/2026)
+			_main.remontees._lacher_reste_cabine()
+			_main.remontees._sortie_cabine = []
 			sk.activer(qm, 0.0)
 			_phase = 2
 			_t = 0.0
