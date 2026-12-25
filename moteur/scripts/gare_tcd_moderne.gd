@@ -44,8 +44,9 @@ static func ligne(l: LigneRemontee) -> bool:
 ## Quai relevé à 0,60 m au-dessus d'une fosse : toutes les télécabines débrayables (demande d'utilisateur du 24/12/2026 :
 ## « tous les quais des 3S et TCD à 60 cm »), cabine moderne ou non ; les rampes de portes et le modèle de cabine
 ## restent ceux de `ligne`. Restent au quai bas : petites cabines anciennes (œufs), lignes pulsées ou à pinces fixes.
-## Lignes laissées sur quai bas : au banc (25/12/2026), le piéton qui longe le quai y passe le bord entre deux cabines.
-const QUAI_BAS: Array = ["tcd6_mont_chery"]
+## Cabines de 6 places et moins laissées sur quai bas : au banc (25/12/2026, Mont Chéry, Plan Maison), le piéton qui longe
+## le quai y passe le bord entre deux cabines.
+const PLACES_QUAI_BAS: int = 6
 
 
 static func quai_releve(l: LigneRemontee) -> bool:
@@ -53,7 +54,7 @@ static func quai_releve(l: LigneRemontee) -> bool:
 		return true
 	return l.famille.begins_with("cabine") and not l.fixe() and not l.pulsee() \
 		and l.famille not in ["cabine_3s", "cabine_tph", "cabine_funitel", "cabine_funi", "cabine_ancienne"] \
-		and not (String(l.name) in VehiculeRemontee.OEUF_LIGNES) and not (String(l.name) in QUAI_BAS)
+		and not (String(l.name) in VehiculeRemontee.OEUF_LIGNES) and l.places_vehicule() > PLACES_QUAI_BAS
 
 
 static func y_quai() -> float:
