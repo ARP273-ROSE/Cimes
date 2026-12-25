@@ -28,6 +28,7 @@ Code des formes : rond rouge barré = interdit ; rond bleu = obligation ; triang
 | Panneau | Forme | Où, selon la source | Dans le jeu |
 |---|---|---|---|
 | Bâtons dans la même main | rond bleu | départ, C 2.1 [REX], de part et d'autre de l'accès [PH] | deux poteaux à l'entrée de la file |
+| Un par un ; « téléski difficile » (si la trace a un passage raide) ; bâtons ; mode d'emploi de la perche au feu vert | plaque bleue, triangle jaune, rond bleu, plaque dessinée | perches débrayables : sur le tube de guidage, le long du magasin, face à la file [PH] | `_panneaux_magasin` ; places le long du tube ESTIMÉES |
 | Ne pas lâcher ou prendre un agrès en route | rouge barré | départ, B.1.2 [REX] ; pylônes [PH] | poteau du départ, puis un pylône sur deux |
 | Ne pas quitter la piste de montée | rouge barré | départ, B.1.1 [REX] | premier pylône |
 | Ne pas slalomer | rouge barré | pylônes [PH] ; consigne [MPH] | un pylône sur deux |

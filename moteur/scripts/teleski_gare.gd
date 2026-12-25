@@ -333,29 +333,12 @@ func _collisions_escalier(y0: float, zc: float) -> Array:
 ## TKD_X_ATTACHE du câble) et se prolongent le long des deux brins ; suspentes jusqu'à la charpente.
 func _guides_tkd(g: Node3D, zc: float) -> void:
 	var H: float = lg.H_CABLE_GARE
-	var Rp: float = LigneRemontee.R_POULIE_TKD
-	var cx: float = lg.x_poulie(true)
-	var sm: float = signf(lg._x_brin(true))
-	var th: float = atan(LigneRemontee.PENTE_TKD)
-	var b: Basis = Basis(Vector3.RIGHT, -th)
-	var c0: Vector3 = Vector3(cx, H + lg.dz_roue_tkd(), zc)
-	var r: float = Rp + VehiculeRemontee.TKD_X_ATTACHE + 0.22
-	var ex: Vector3 = b * Vector3.RIGHT
-	var ez: Vector3 = b * Vector3.BACK
 	for niv in [0.7, 1.4]:
-		var c: Vector3 = c0 - b * Vector3.UP * niv
-		var pts: PackedVector3Array = PackedVector3Array()
-		# brin montée (côté sm) : 1,5 m le long du brin ; demi-cercle derrière la roue ; brin retour : 3 m
-		# (tube du bas : goulotte noire tout le long du magasin, tenue par le poteau côté piste)
-		var l_m: float = 1.5 if niv < 1.0 else zc - DepartTeleski.Z_AVANT + 0.6
-		var l_d: float = 3.0
-		pts.append(c + ex * (sm * r) - ez * l_m)
-		var n: int = 16
-		for k in range(n + 1):
-			var a: float = PI * float(k) / float(n)
-			pts.append(c + ex * (sm * r * cos(a)) + ez * (r * sin(a)))
-		pts.append(c - ex * (sm * r) - ez * l_d)
+		var pts: PackedVector3Array = tube_guide(lg, zc, niv)
+		var n: int = pts.size() - 3
+		# (photos : tube noir le long du magasin et du retour, gaine bleue dans l'arrondi)
 		RemonteeKit.tube(g, pts, 0.035, "noir_mat", 8)
+		RemonteeKit.tube(g, pts.slice(1, n + 2), 0.041, "bleu_ressort", 8)
 		# suspentes : aux bouts et au sommet du U, jusqu'au niveau du câble + 0,3 (charpente)
 		for q in [pts[0], pts[n / 2 + 1], pts[pts.size() - 1]]:
 			var qq: Vector3 = q
@@ -366,6 +349,23 @@ func _guides_tkd(g: Node3D, zc: float) -> void:
 					RemonteeKit.barre(g, qp, Vector3((po as Vector2).x, qp.y, zp), 0.018, "galva", 6)
 				continue
 			RemonteeKit.barre(g, qq, Vector3(qq.x, H + lg.dz_roue_tkd() * 0.5 + 0.3, qq.z), 0.018, "galva", 6)
+
+
+## Tube de guidage à `niv` m sous la roue (repère de la gare) : brin montée, demi-cercle derrière la roue, brin retour (3 m).
+## Celui du bas (1,4) est la goulotte noire tout le long du magasin, tenue par le poteau côté piste ; il porte les panneaux.
+static func tube_guide(l: LigneRemontee, zc: float, niv: float) -> PackedVector3Array:
+	var sm: float = signf(l._x_brin(true))
+	var b: Basis = Basis(Vector3.RIGHT, -atan(LigneRemontee.PENTE_TKD))
+	var c: Vector3 = Vector3(l.x_poulie(true), l.H_CABLE_GARE + l.dz_roue_tkd(), zc) - b * Vector3.UP * niv
+	var r: float = LigneRemontee.R_POULIE_TKD + VehiculeRemontee.TKD_X_ATTACHE + 0.22
+	var ex: Vector3 = b * Vector3.RIGHT
+	var ez: Vector3 = b * Vector3.BACK
+	var pts: PackedVector3Array = PackedVector3Array([c + ex * (sm * r) - ez * (1.5 if niv < 1.0 else zc - DepartTeleski.Z_AVANT + 0.6)])
+	for k in range(17):
+		var a: float = PI * float(k) / 16.0
+		pts.append(c + ex * (sm * r * cos(a)) + ez * (r * sin(a)))
+	pts.append(c - ex * (sm * r) - ez * 3.0)
+	return pts
 
 
 ## Point de la glissière à u (0 : débrayage, à la sortie de la roue ; 1 : déclencheur), repère de la ligne. Elle

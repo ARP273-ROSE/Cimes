@@ -208,6 +208,9 @@ func _verifier(lg: LigneRemontee) -> void:
 		if lg.axe_coude and tk and d > 2.0 and d < L:
 			var tr: Vector3 = lg._point_brin(d, true) - lg._point_brin(maxf(d - 8.0, 0.0), true)
 			face = -(e["n"] as Vector3).dot(Vector3(tr.x, 0, tr.z).normalized())
+		# (perches débrayables : panneaux du magasin sur le tube de guidage, tournés vers la file qui longe la gare — photos)
+		if lg.famille == "perche_debrayable" and g in ["file", "difficile", "batons", "prise"]:
+			face = (e["n"] as Vector3).x * signf(lg._x_brin(true))
 		if g != "sens_interdit" and face < (0.70 if g == "stop" else 0.85):
 			_ecart("%s : %s ne regarde pas le passager qui monte (%s, à %.0f° du tronçon d'arrivée)" % [nom, g, e["n"], rad_to_deg(acos(clampf(face, -1.0, 1.0)))])
 		elif lg.axe_coude and tk and (e["n"] as Vector3).z < 0.85:
@@ -550,13 +553,16 @@ func _viser() -> void:
 		root.add_child(q)
 		return
 	var p: Vector3 = Vector3(0, 2.4, 0)
+	var nv: Vector3 = Vector3.BACK
 	if _lg != null:
 		for e in _plaques(_lg):
 			if e["genre"] == v[0]:
 				p = _lg.global_transform * (e["p"] as Vector3)
+				nv = e["n"]
 				if not "--premier" in OS.get_cmdline_user_args():
 					break
-	_cam.look_at_from_position(p + Vector3(dx, dy, r), p)
+	# (plaque tournée vers le côté : la caméra recule en face d'elle)
+	_cam.look_at_from_position(p + (Vector3(nv.x * r, dy, dx) if absf(nv.x) > 0.7 else Vector3(dx, dy, r)), p)
 
 
 func _vue() -> void:
