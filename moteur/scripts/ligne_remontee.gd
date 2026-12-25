@@ -2726,7 +2726,13 @@ func _gare(aval: bool) -> void:
 		var gc: GareCarenage = GareCarenage.new(self)
 		gc.elarg = elargissement(aval)
 		gc.aval = aval
-		gc.construire(g, znez, zc, style_gare())
+		# télésièges débrayables (photos du 25/12/2026) : gare ancienne à toit en berceau, habillage des gares récentes
+		if GareTsd.ancienne(self):
+			GareTsd.new(self, gc).tonneau(g, znez, zc)
+		else:
+			gc.construire(g, znez, zc, style_gare())
+			if GareTsd.recente(self):
+				GareTsd.new(self, gc).habiller(g, znez, zc)
 		if famille.begins_with("cabine"):
 			# (intermédiaire d'une ligne continue : un seul bâtiment, celui du tronçon du dessous)
 			if not (continu and aval and lien(true) != null):
@@ -2846,6 +2852,7 @@ func _gare(aval: bool) -> void:
 ## demi-tour compris ; nez jaune côté cabines, à QUAI_JEU de leur flanc.
 const QUAI_DEMI_CABINE: float = 1.10
 const GareTcdModerne: GDScript = preload("res://scripts/gare_tcd_moderne.gd")      # télécabines modernes : quai et fosse
+const GareTsd: GDScript = preload("res://scripts/gare_tsd.gd")                    # télésièges débrayables : deux époques
 const QUAI_JEU: float = 0.15
 const QUAI_LARGEUR: float = 3.2
 const QUAI_NEZ: float = 0.30

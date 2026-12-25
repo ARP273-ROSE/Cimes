@@ -15,6 +15,7 @@ const COULEURS: Dictionary = {
 	"acier_noir": [Color(0.09, 0.09, 0.10), 0.45, 0.60],
 	"caoutchouc": [Color(0.05, 0.05, 0.05), 0.85, 0.0],
 	"beton": [Color(0.66, 0.65, 0.62), 0.95, 0.0],
+	"beton_ocre": [Color(0.70, 0.60, 0.44), 0.95, 0.0],      # pile en béton teinté des gares de télésiège (GareTsd) — ESTIMÉ
 	"jaune_securite": [Color(0.95, 0.75, 0.08), 0.6, 0.1],
 	"tapis_clair": [Color(0.66, 0.67, 0.66), 0.92, 0.0],     # tapis d'embarquement (estimé sur vidéo)
 	"tapis_fonce": [Color(0.42, 0.43, 0.43), 0.92, 0.0],
