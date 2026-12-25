@@ -9,6 +9,11 @@ chasse-neige lent (1,5 à 2,3 m/s) ; b4, virages dérapés, neige projetée, pui
 Retirés : le grondement du vent et de la main (sous 180 Hz, où les deux micros ne reçoivent plus le même bruit, et les
 coups plus graves que 400 Hz qui dépassent le fond) ; aucun passage où une voix est détectée n'est repris.
 Le niveau de chaque boucle est aplani (enveloppe lente) : c'est la vitesse du skieur du jeu qui le règle.
+
+Prises du 25/12/2026, facultatives (traitées si le fichier est là) : g1, neige de fin de journée travaillée en grains et
+boulettes, glisse entre les virages puis virages (11,5 à 14,5 s écartés : son à hauteur définie, voix possible) ; w1, vent
+de crête à rafales, neige soufflée au ras du sol (8,8 à 9,9 s écartés pour la même raison). Le vent garde ses rafales
+(pas d'aplanissement) et son grave au-dessus de 70 Hz : c'est le bruit du vent à l'oreille.
 """
 import sys
 import wave
@@ -34,7 +39,11 @@ BOUCLES = {
     # chasse-neige : neige lisse, puis neige meuble
     "ski_chasse_lisse": ("b1", [(7.6, 10.9)], -20.0),
     "ski_chasse_meuble": ("b3", [(3.2, 11.3)], -20.0),
+    # neige en grains (fin de journée) : entre les virages, puis en virage
+    "ski_plat_grains": ("g1", [(2.0, 5.0), (8.0, 11.0), (15.0, 18.5), (32.0, 36.0)], -20.0),
+    "ski_virage_grains": ("g1", [(19.2, 21.4), (25.0, 27.0), (29.2, 31.0), (39.2, 41.2), (42.0, 43.7)], -20.0),
 }
+VENT = ("w1", [(0.3, 8.7)], -22.0)      # -> moteur/sounds/vent_rafales.wav
 
 
 def lire(f: Path) -> tuple[np.ndarray, int]:
@@ -99,6 +108,9 @@ def principal() -> None:
     out.mkdir(parents=True, exist_ok=True)
     prises = {}
     for nom, (b, morceaux, db) in BOUCLES.items():
+        if not (src / f"{b}.wav").exists():
+            print(f"{nom}: prise {b} absente, boucle laissée telle quelle")
+            continue
         if b not in prises:
             x, fe = lire(src / f"{b}.wav")
             y = sans_vent(x, fe)
@@ -106,6 +118,13 @@ def principal() -> None:
             prises[b] = sg.resample_poly(y, FE // g, fe // g)
         y = prises[b]
         ecrire(out, nom, niveau(enchainer([aplanir(y[int(t0 * FE):int(t1 * FE)]) for t0, t1 in morceaux]), db))
+    b, morceaux, db = VENT
+    if (src / f"{b}.wav").exists():
+        x, fe = lire(src / f"{b}.wav")
+        y = sg.sosfiltfilt(sg.butter(4, 70.0, "high", fs=fe, output="sos"), x[:, 0])
+        g = gcd(FE, fe)
+        y = sg.resample_poly(y, FE // g, fe // g)
+        ecrire(out.parent, "vent_rafales", niveau(enchainer([y[int(t0 * FE):int(t1 * FE)] for t0, t1 in morceaux]), db))
 
 
 if __name__ == "__main__":

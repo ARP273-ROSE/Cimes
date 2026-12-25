@@ -214,9 +214,15 @@ func _bilan() -> void:
 		for x in somme:
 			tot += x
 		var g: int = 0
+		# (neige en grains : même geste, autre neige — comptée avec sa prise du matin)
+		var gestes: PackedFloat32Array = somme.duplicate()
+		gestes[SonsSki.PLAT] += gestes[SonsSki.PLAT_GRAINS]
+		gestes[SonsSki.VIRAGE] += gestes[SonsSki.VIRAGE_GRAINS]
+		gestes[SonsSki.PLAT_GRAINS] = 0.0
+		gestes[SonsSki.VIRAGE_GRAINS] = 0.0
 		for i in range(somme.size()):
 			parts += " %s %.0f %%" % [String(SonsSki.PRISES[i][0]).trim_prefix("ski_"), 100.0 * somme[i] / tot]
-			if somme[i] > somme[g]:
+			if gestes[i] > gestes[g]:
 				g = i
 		dom[ph] = g
 		if ph == "derapage":
