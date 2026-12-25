@@ -1467,12 +1467,12 @@ func a_arret() -> float:
 ## nord-ouest de ~6 m/s en moyenne, avec rafales (sommes de sinus, sans hasard : mêmes images d'une
 ## partie à l'autre). Une télécabine penche de ~0,4° à 6 m/s, ~1,1° à 10 m/s, ~4° à 20 m/s.
 static var vent_actif: bool = true
-static func vent_monde(t: float) -> Vector3:
+static func vent_monde(t: float, altitude: float = Meteo.altitude_vue) -> Vector3:
 	if not vent_actif:
 		return Vector3.ZERO
 	# (météo du jeu, Meteo : réelle, grand beau ou neige ; bancs sans écran : le vent d'avant, ci-dessous)
 	if Meteo.actif:
-		return Meteo.vent_monde(t)
+		return Meteo.vent_monde(t, altitude)
 	var v: float = 6.0 + 2.5 * sin(0.13 * t) + 1.5 * sin(0.71 * t + 1.0) + 1.0 * sin(1.9 * t + 2.0)
 	var cap: float = deg_to_rad(120.0 + 15.0 * sin(0.021 * t))     # vers le sud-est
 	return Vector3(sin(cap), 0.0, -cos(cap)) * maxf(v, 0.0)
@@ -1495,7 +1495,7 @@ func _aire_vent() -> float:
 
 func _maj_vent() -> void:
 	_k_aire = _aire_vent()
-	_vent_local = global_basis.inverse() * vent_monde(Time.get_ticks_msec() / 1000.0)
+	_vent_local = global_basis.inverse() * vent_monde(Time.get_ticks_msec() / 1000.0, global_position.y + y_cable(longueur_h() * 0.5, true))
 
 
 static func reglages_de(cle_ligne: String) -> Dictionary:

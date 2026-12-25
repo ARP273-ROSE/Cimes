@@ -537,7 +537,7 @@ func _correspondance_attend() -> bool:
 
 ## Demi-largeur et demi-longueur de la caisse (embrasure des portes).
 func _demi_caisse() -> Vector2:
-	return Vector2(1.51, 1.51) if _ronde() else Vector2(_demi_largeur_caisse() - 0.01, 2.80)
+	return Vector2(1.51, 1.51) if _ronde() else Vector2(_demi_largeur_caisse() - 0.01, 2.80 * CabineMonoporteur.echelle(String(DonneesStation.table("TEINTES_CABINES").get(String(name), ""))).z)
 
 
 ## Demi-largeur hors tout de la caisse (Aiguille du Midi d'après le modèle : 1,31 m ; sinon 1,52 m).
@@ -675,6 +675,8 @@ func construire() -> void:
 		H_CABLE_GARE = VehiculeRemontee.H_CABLE_NACELLE     # (nacelle de service : courte suspente, quai au plancher)
 	elif deux_etages():
 		H_CABLE_GARE = CabineDeuxEtages.h_cable_gare()      # (quai bas au plancher bas)
+	elif porteur_unique():                                  # (suspente propre à la forme de la cabine)
+		H_CABLE_GARE += CabineMonoporteur.h_susp(String(DonneesStation.table("TEINTES_CABINES").get(String(name), ""))) - VehiculeRemontee.H_SUSP_TPH
 	contenu_prepare = false
 	_noyau_fil = false
 	xf_monde = global_transform if is_inside_tree() else transform
@@ -732,6 +734,7 @@ func _construire_corps() -> void:
 		v.inscription_tph = _modele_gares() == "fornet" or (_modele_gares() == "grande_motte" and String(name).contains("grande_motte"))
 		v.midi_altitudes = LivreeMidi.altitudes(self, v.teinte)
 		v.porteur_unique = porteur_unique()
+		v.mono_altitudes = CabineMonoporteur.altitudes_peintes(v.teinte, altitude_aval)
 		v.nacelle_service = places_cabine() <= 6
 		v.style_chariot = String(reglage("chariot", ""))
 		v.cote_tph = cote_unique() if voie_unique() else signf(_x_brin(k == 0))   # fût de la suspente vers l'extérieur de la ligne
@@ -1508,6 +1511,15 @@ func tracteur_libre() -> bool:
 	return float(reglage("a_tracteur", 0.0)) > 0.0
 
 
+## Deux câbles tracteurs par voie, côte à côte sous le porteur (réglage « tracteurs » : 2 ; vieux va-et-vient à un
+## porteur, photos du 25/12/2026). Demi-écart ESTIMÉ.
+const E_TRACTEURS: float = 0.14
+
+
+func deux_tracteurs() -> bool:
+	return int(reglage("tracteurs", 1)) == 2
+
+
 func _poser_tracteur() -> void:
 	_tract.clear()
 	if not tracteur_libre():
@@ -1523,8 +1535,9 @@ func _poser_tracteur() -> void:
 		y_lo = minf(y_lo, terrain(dd))
 		y_hi = maxf(y_hi, maxf(y_cable(dd, true), y_cable(dd, false)))
 		dd += 10.0
-	for montee in [true, false]:
-		var x: float = _x_porteur(montee)
+	for vt in ([[true, 0.0], [false, 0.0]] if not deux_tracteurs() else [[true, -E_TRACTEURS], [true, E_TRACTEURS], [false, -E_TRACTEURS], [false, E_TRACTEURS]]):
+		var montee: bool = vt[0]
+		var x: float = _x_porteur(montee) + float(vt[1])
 		var pts: PackedVector3Array = PackedVector3Array()
 		var n: int = maxi(int(ceil(L / PAS_TUBE_TRACTEUR)), 2)
 		for k in range(n + 1):
@@ -1802,7 +1815,13 @@ func _cables_tph() -> void:
 			RemonteeKit.tube(c, p2, r_por, "cable", 8, _mat_porteurs)
 		for mo in morceaux:
 			if (mo as PackedVector3Array).size() >= 2:
-				RemonteeKit.tube(c, mo, r_tra, "cable", 8, _mat_cable)
+				for dx_t in ([0.0] if not deux_tracteurs() else [-E_TRACTEURS, E_TRACTEURS]):
+					var brin: PackedVector3Array = mo
+					if dx_t != 0.0:
+						brin = PackedVector3Array()
+						for q_t in mo:
+							brin.append((q_t as Vector3) + Vector3(dx_t, 0, 0))
+					RemonteeKit.tube(c, brin, r_tra, "cable", 8, _mat_cable)
 		# (une tranche pour les câbles d'un brin, une pour ses cavaliers : 11 ms d'un bloc, relevé du 07/11/2026)
 		await _pause("téléphérique : câbles")
 		# cavaliers

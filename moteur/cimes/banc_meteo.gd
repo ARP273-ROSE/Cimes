@@ -32,6 +32,24 @@ func _initialize() -> void:
 	_verif("ressenti à −10 °C et 30 km/h : −20 °C", absf(Meteo.ressenti(-10.0, 30.0 / 3.6) + 19.5) < 0.6, "%.1f" % Meteo.ressenti(-10.0, 30.0 / 3.6))
 	_verif("plus d'air, plus froid", Meteo.ressenti(-10.0, 25.0) < Meteo.ressenti(-10.0, 5.0))
 	_verif("au-dessus de 10 °C : pas de ressenti", is_equal_approx(Meteo.ressenti(15.0, 20.0), 15.0))
+	# relevés à trois altitudes (bas, milieu, sommet), inversion en vallée ; valeurs d'un vrai relevé du 25/12/2026
+	var rep: Array = []
+	for r in [[2000.0, 8.4, 2.0, 5.0, 350.0, 10.0], [3883.0, -7.5, 17.0, 38.7, 10.0, 100.0], [1000.0, 3.0, 0.5, 2.0, 270.0, 0.0]]:
+		rep.append({"elevation": r[0], "current": {"time": "2026-12-25T10:30", "temperature_2m": r[1], "wind_speed_10m": r[2],
+			"wind_gusts_10m": r[3], "wind_direction_10m": r[4], "cloud_cover": r[5], "visibility": 30000.0}})
+	_verif("trois relevés lus", Meteo.lire(rep))
+	Meteo.choisir("reelle")
+	_verif("sommet : la température relevée", is_equal_approx(Meteo.temperature_a(3883.0), -7.5), "%.1f" % Meteo.temperature_a(3883.0))
+	_verif("inversion : plus froid en bas qu'au milieu", Meteo.temperature_a(1000.0) < Meteo.temperature_a(2000.0))
+	_verif("rafales du sommet au sommet, de la vallée en vallée", is_equal_approx(Meteo.a_altitude("rafales", 3883.0), 38.7) \
+		and is_equal_approx(Meteo.a_altitude("rafales", 1000.0), 2.0))
+	_verif("entre deux relevés, à proportion", is_equal_approx(Meteo.a_altitude("vent", 1500.0), 1.25))
+	_verif("direction par le plus court (350° vers 10°)", absf(angle_difference(deg_to_rad(Meteo.a_altitude("dir", 2941.5)), 0.0)) < 0.01)
+	_verif("au-delà du sommet : le gradient", Meteo.temperature_a(4383.0) < -7.5 - 2.0)
+	_verif("réponse à un seul point : comprise", Meteo.lire(rep[0]))
+	_verif("réponse illisible : refusée", not Meteo.lire([{"x": 1}]) and not Meteo.lire(null) and not Meteo.lire([]))
+	Meteo.choisir("beau")
+	_verif("grand beau : le vent est le même partout", is_equal_approx(Meteo.a_altitude("vent", 1000.0), Meteo.a_altitude("vent", 3883.0)))
 	var piques: Dictionary = load("res://scripts/piques_meteo.gd").BONUS
 	var mauvaises: Array = []
 	var total: int = 0

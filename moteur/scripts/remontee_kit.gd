@@ -31,6 +31,7 @@ const COULEURS: Dictionary = {
 	"cabine_rouge": [Color(0.72, 0.07, 0.10), 0.35, 0.35],
 	"matelas_piste": [Color(0.70, 0.07, 0.07), 0.85, 0.0],
 	"cabine_noire": [Color(0.07, 0.07, 0.08), 0.35, 0.35],
+	"creme_suspente": [Color(0.80, 0.77, 0.66), 0.55, 0.15],    # vieille peinture crème (photo, téléphérique à un porteur)
 	"cabine_blanche": [Color(0.92, 0.93, 0.94), 0.35, 0.30],
 	"cabine_bleue": [Color(0.08, 0.28, 0.62), 0.35, 0.35],
 	"joint": [Color(0.04, 0.04, 0.04), 0.9, 0.0],

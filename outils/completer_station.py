@@ -181,6 +181,41 @@ def decaler_aval(releve: Path, lg: dict, m) -> bool:
     return True
 
 
+def ajouter_ligne(releve: Path, cle: str, d: dict) -> None:
+    """Écrit la remontée `cle`, absente de la carte, sur le relief du relevé (rejouable)."""
+    import numpy as np
+    from releve_station import Repere, bilineaire
+    if not re.fullmatch(r"[a-z0-9_]+", cle) or cle == "station":
+        raise SystemExit(f"lignes_ajoutees : {cle!r} n'est pas une clé de remontée")
+    st = json.loads((releve / "station.json").read_text(encoding="utf-8"))
+    g = json.loads((releve / "relief.grille").read_text(encoding="utf-8"))
+    relief = np.fromfile(releve / "relief.f32", "<f4").reshape(g["nz"], g["nx"])
+    rep = Repere(st["origine"]["lat"], st["origine"]["lon"])
+
+    def sol(x, z):
+        return float(bilineaire(relief, np.array([(x - g["x0"]) / g["pas"]]), np.array([(z - g["z0"]) / g["pas"]]))[0])
+
+    a, b = rep.local(*d["aval"]), rep.local(*d["amont"])
+    lon = math.dist(a, b)
+    if lon < 60.0:
+        raise SystemExit(f"lignes_ajoutees : {cle} a moins de 60 m")
+    ux, uz = (b[0] - a[0]) / lon, (b[1] - a[1]) / lon
+    h0 = sol(*a)
+    m = max(2, math.ceil(lon / g["pas"]))
+    profil = [[round(lon * k / m, 2), round(sol(a[0] + ux * lon * k / m, a[1] + uz * lon * k / m) - h0, 2)] for k in range(m + 1)]
+    pylones = []
+    for q in d.get("pylones_geo", []):
+        x, z = rep.local(*q)
+        s_, ecart = (x - a[0]) * ux + (z - a[1]) * uz, abs((z - a[1]) * ux - (x - a[0]) * uz)
+        if not 15.0 < s_ < lon - 15.0 or ecart > 12.0:
+            raise SystemExit(f"lignes_ajoutees : pylône de {cle} à {s_:.0f} m de l'aval, {ecart:.0f} m de l'axe")
+        pylones.append({"d": round(s_, 2), "montee": [[8, "S"]], "descente": [[6, "S"]]})
+    fiche = {k: v for k, v in d.items() if k != "pylones_geo"}
+    fiche.update({"cle": cle, "station": st["nom"]["fr"], "altitude_aval": round(h0, 2), "profil": profil,
+                  "pylones": sorted(pylones, key=lambda p: p["d"]), "axe": [d["aval"], d["amont"]]})
+    (releve / f"{cle}.json").write_text(json.dumps(fiche, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
 def completer(releve: Path, complements: dict) -> dict:
     bilan = {"trains": 0, "edifices": 0}
     # ligne relevée deux fois (deux voies de la carte sur le même tracé) : {clé retirée: clé gardée}. Retirée seulement
@@ -195,6 +230,13 @@ def completer(releve: Path, complements: dict) -> dict:
                 raise SystemExit(f"hors_domaine : {cle!r} n'est pas une clé de remontée")
             (releve / f"{cle}.json").unlink(missing_ok=True)
         bilan["hors_domaine"] = len(hors)
+    # ligne absente de la carte (démontée, hors service) mais retrouvée sur la photo aérienne : {clé: {aval, amont :
+    # [lat, lon], pylones_geo : [[lat, lon]…], et les champs d'une remontée}}. Profil relevé sur le relief à 25 m.
+    ajoutees = complements.get("lignes_ajoutees")
+    if isinstance(ajoutees, dict) and ajoutees:
+        for cle, d in ajoutees.items():
+            ajouter_ligne(releve, cle, d)
+        bilan["lignes_ajoutees"] = len(ajoutees)
     doublons = complements.get("doublons")
     if isinstance(doublons, dict) and doublons:
         for retiree, gardee in doublons.items():

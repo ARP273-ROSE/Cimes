@@ -180,7 +180,13 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
 - `cabines` → annexe `RELEVE/moteur/livrees.json` : par clé de ligne, la livrée des cabines d'un téléphérique,
   `#caisse#liseré#toit#cadre` en hexadécimal (les trois dernières facultatives), suivie de `/ronde` pour une cabine ronde
   qui fait un tour sur elle-même entre les deux quais. `/trapeze` : caisse à bouts inclinés, arêtes au liseré. `/bas` : liseré en bas de caisse (le haut prend la couleur du
-  toit). Une clé absente du relevé est refusée.
+  toit). Téléphérique à un seul porteur (`"porteurs": 1`), formes complètes — caisse, chariot et suspente
+  (`CabineMonoporteur`) : `/lames` (caisse grise à bas incliné, suspente en deux lames cintrées), `/rivetee` (vieille
+  caisse, mât riveté au flanc), `/courte` (suspente trapue accrochée des deux côtés du chariot : ligne sans pylône
+  seulement). Une clé absente du relevé est refusée.
+- `lignes_ajoutees` → remontée absente de la carte (démontée, hors service), située sur la photo aérienne :
+  `{clé: {"aval": [lat, lon], "amont": [lat, lon], "pylones_geo": [[lat, lon]…], …champs d'une remontée}}`. Le profil
+  est relevé sur le relief de la station ; un pylône à plus de 12 m de l'axe est refusé.
 - `cables` → par clé de ligne, `{"porteurs": 1, "cavaliers": false}` pour un téléphérique à un seul porteur par voie
   et sans cavaliers (par défaut : deux porteurs, des cavaliers). Aussi : `voie` (écart des deux voies, m),
   `chariot` (`"rouge"` ou `"gris"`), `pylones` (`"sombres"` : treillis peint foncé) et `fut_pylone`

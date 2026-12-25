@@ -1,0 +1,46 @@
+"""Remontée absente de la carte, ajoutée par le complément (completer_station.ajouter_ligne)."""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "outils"))
+import completer_station  # noqa: E402
+
+M = 111320.0
+
+
+def releve(tmp_path) -> Path:
+    # plan incliné : 0,4 m de montée par mètre vers le nord (z décroît)
+    n, pas = 81, 25.0
+    z = np.arange(n) * pas - 1000.0
+    np.repeat((1000.0 - 0.4 * z)[:, None], n, axis=1).astype("<f4").tofile(tmp_path / "relief.f32")
+    (tmp_path / "relief.grille").write_text(json.dumps({"nx": n, "nz": n, "x0": -1000.0, "z0": -1000.0, "pas": pas}))
+    (tmp_path / "station.json").write_text(json.dumps({"nom": {"fr": "Essai"}, "origine": {"lat": 45.0, "lon": 3.0}}))
+    return tmp_path
+
+
+def ligne(**k) -> dict:
+    return {"nom": "Vieille", "famille": "telepherique", "aval": [45.0, 3.0], "amont": [45.0 + 800.0 / M, 3.0],
+            "pylones_geo": [[45.0 + 600.0 / M, 3.0]], **k}
+
+
+def test_profil_et_pylone_sur_le_relief(tmp_path):
+    r = releve(tmp_path)
+    for _ in range(2):          # rejouable
+        completer_station.ajouter_ligne(r, "tph30_vieille", ligne())
+    d = json.loads((r / "tph30_vieille.json").read_text(encoding="utf-8"))
+    assert d["profil"][-1][0] == pytest.approx(800.0, abs=3.0)
+    assert d["profil"][-1][1] == pytest.approx(320.0, abs=2.0)
+    assert [p["d"] for p in d["pylones"]] == [pytest.approx(600.0, abs=3.0)]
+    assert "pylones_geo" not in d and d["station"] == "Essai"
+
+
+@pytest.mark.parametrize("cle, d", [
+    ("station", ligne()), ("../x", ligne()), ("courte", ligne(amont=[45.0 + 20.0 / M, 3.0])),
+    ("loin", ligne(pylones_geo=[[45.0 + 600.0 / M, 3.001]]))])
+def test_refus(tmp_path, cle, d):
+    with pytest.raises(SystemExit):
+        completer_station.ajouter_ligne(releve(tmp_path), cle, d)

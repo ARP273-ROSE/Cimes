@@ -1,1 +1,17 @@
-{"lignes": {}}
+{
+ "lignes": {},
+ "cables": {
+  "tph80_plomb_du_cantal": {
+   "porteurs": 1,
+   "cavaliers": false,
+   "voie": 8.0,
+   "tracteur": {
+    "diametre": 34,
+    "tension": 110
+   }
+  }
+ },
+ "cabines": {
+  "tph80_plomb_du_cantal": "#8f979b#4a5157#a3aaae/lames"
+ }
+}

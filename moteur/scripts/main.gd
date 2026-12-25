@@ -2127,7 +2127,7 @@ func _piques_physique(dt: float, dans_tunnel: bool) -> void:
 	_t_phys = 0.0
 	if dans_tunnel and skieur.support == null:
 		_pique_phys("phys_tunnel", 0.5)
-	elif float(Meteo.cond.get("visibilite", 60000.0)) < 800.0:
+	elif Meteo.visibilite() < 800.0:
 		_pique_phys("phys_brouillard", 0.25)
 	elif Meteo.temperature_a(skieur.global_position.y) < -12.0 and _abri_joueur() in ["", "siege", "perche", "toit"]:
 		_pique_phys("phys_froid", 0.15)
@@ -2181,11 +2181,11 @@ func _pique_meteo() -> void:
 		return
 	var abri: String = _abri_joueur()
 	var temp: float = Meteo.temperature_a(p.y)
-	var vent: float = float(Meteo.cond.get("vent", 0.0))
-	var air_dehors: float = (v_monde - Meteo.vent_monde(float(ms) / 1000.0)).length()
+	var vent: float = Meteo.a_altitude("vent", p.y)
+	var air_dehors: float = (v_monde - Meteo.vent_monde(float(ms) / 1000.0, p.y)).length()
 	var air: float = 0.0 if abri in ["cabine", "bulle", "tunnel"] else air_dehors
 	var res: float = Meteo.ressenti(temp, air)
-	var neige: bool = float(Meteo.cond.get("neige", 0.0)) > 0.3
+	var neige: bool = Meteo.a_altitude("neige", p.y) > 0.3
 	var cle: String = ""
 	if abri == "toit":
 		cle = "meteo_toit"
@@ -2205,7 +2205,7 @@ func _pique_meteo() -> void:
 		cle = "meteo_neige"
 	elif temp > 3.0:
 		cle = "meteo_doux"
-	elif float(Meteo.cond.get("nuages", 0.0)) < 0.2 and temp > -10.0:
+	elif Meteo.a_altitude("nuages", p.y) < 0.2 and temp > -10.0:
 		cle = "meteo_beau"
 	if cle == "":
 		return

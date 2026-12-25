@@ -97,7 +97,7 @@ func _tick() -> void:
 			_verif("ligne « %s » construite" % _cle, false, "pas prête après 300 s réelles")
 			_finir()
 		return
-	if _lg._tetes.size() != _lg.pylones.size() or _lg.pylones.is_empty():
+	if _lg._tetes.size() != _lg.pylones.size() or (_lg.pylones.is_empty() and not _lg.famille.begins_with("cabine_tph")):
 		_verif("tracé de la ligne calculé", false, "%d têtes pour %d pylônes" % [_lg._tetes.size(), _lg.pylones.size()])
 		_finir()
 		return

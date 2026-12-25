@@ -417,7 +417,7 @@ static func _livrees(brut: PackedByteArray) -> Dictionary:
 	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
 	if not (lu is Dictionary and (lu as Dictionary).get("cabines") is Dictionary):
 		return out
-	var forme: RegEx = RegEx.create_from_string("^#[0-9a-fA-F]{6}(#[0-9a-fA-F]{6}){0,3}(/ronde|/trapeze|/bas)?$")
+	var forme: RegEx = RegEx.create_from_string("^#[0-9a-fA-F]{6}(#[0-9a-fA-F]{6}){0,3}(/ronde|/trapeze|/bas|/lames|/rivetee|/courte)?$")
 	for cle in (lu["cabines"] as Dictionary):
 		var v: Variant = lu["cabines"][cle]
 		if out.size() < 256 and cle is String and (cle as String).length() <= 80 and v is String and forme.search(v) != null:
@@ -579,6 +579,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		var np: Variant = (v as Dictionary).get("porteurs")
 		if (np is float or np is int) and (int(np) == 1 or int(np) == 2):
 			e["porteurs"] = int(np)
+		var nt: Variant = (v as Dictionary).get("tracteurs")            # (câbles tracteurs par voie)
+		if (nt is float or nt is int) and (int(nt) == 1 or int(nt) == 2):
+			e["tracteurs"] = int(nt)
 		var vo: Variant = (v as Dictionary).get("voie")                 # (écart des deux voies, m)
 		if (vo is float or vo is int) and float(vo) >= 3.0 and float(vo) <= 40.0:
 			e["voie_porteurs"] = float(vo)

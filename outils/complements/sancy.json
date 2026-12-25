@@ -1,1 +1,70 @@
-{"lignes": {}}
+{
+ "lignes": {},
+ "lignes_ajoutees": {
+  "tph30_sancy_1": {
+   "nom": "Sancy 1 (Val d'Enfer)",
+   "famille": "telepherique",
+   "type": "téléphérique 30 places",
+   "constructeur": "Applevage",
+   "quartier": "Le Mont-Dore",
+   "annee": 1936,
+   "vitesse": 4.5,
+   "places": 30,
+   "debit": 450.0,
+   "espacement": 2000.0,
+   "voie": 7.0,
+   "diametre_cable": 24.0,
+   "sens_droite": true,
+   "aval": [
+    45.5410403,
+    2.8164814
+   ],
+   "amont": [
+    45.5325408,
+    2.8133289
+   ],
+   "pylones_geo": [
+    [
+     45.533689036,
+     2.813695677
+    ]
+   ],
+   "motrice": "aval",
+   "source": "gares et pylône situés sur la photo aérienne (IGN, 25/12/2026) ; fiche de la remontée",
+   "estime": [
+    "voie",
+    "diametre_cable",
+    "hauteur des pylônes",
+    "balanciers",
+    "espacement"
+   ],
+   "quartier_source": "fiche"
+  }
+ },
+ "cables": {
+  "tph56_sancy": {
+   "porteurs": 1,
+   "tracteurs": 2,
+   "cavaliers": false,
+   "voie": 8.0,
+   "tracteur": {
+    "diametre": 28,
+    "tension": 60
+   }
+  },
+  "tph30_sancy_1": {
+   "porteurs": 1,
+   "tracteurs": 2,
+   "cavaliers": false,
+   "voie": 7.0,
+   "tracteur": {
+    "diametre": 24,
+    "tension": 45
+   }
+  }
+ },
+ "cabines": {
+  "tph56_sancy": "#8f1420#17181a#2a2b2d/courte",
+  "tph30_sancy_1": "#f2b705#17181a#f2b705/rivetee"
+ }
+}
