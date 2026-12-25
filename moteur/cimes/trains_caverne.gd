@@ -8,7 +8,7 @@ extends RefCounted
 ##               "largeur_quai": m, "hauteur": m (clé de voûte au-dessus du rail), "voies": 1 | 2 (2 : une voie de
 ##               garage dessinée de l'autre côté), "issue": [s0, s1] (m le long de la voie, comptés de l'arrêt : le
 ##               fond du quai y est ouvert sur 2,6 m de haut — départ d'une galerie dessinée en édifice),
-##               "baies": {"n", "largeur", "hauteur", "pas", "profondeur": m du fond du quai à la paroi, un nombre ou un par
+##               "baies": {"n", "largeur", "hauteur", "pas", "profondeur": m du fond du quai à la vitre, au nu de la paroi, un nombre ou un par
 ##               baie (sans elle, la paroi est cherchée sur le relief affiché)}}
 ## Cotes de la salle ESTIMÉES (naissance de la voûte à 3 m, luminaires tous les 8 m).
 
@@ -243,7 +243,8 @@ static func construire(td: Node, l: Dictionary, st: Dictionary, cote: float, lar
 				continue
 			vues += 1
 			# (la vitre 1 m en retrait de la paroi ; sol, deux parois, plafond)
-			var uv2: float = ub + p - 1.0
+			var donnee: bool = b3.has("profondeur")
+			var uv2: float = ub + p - (0.0 if donnee else 1.0)
 			var dedans2: Vector3 = x2 * Vector3((ub + uv2) * 0.5, h_quai + hb * 0.5, 0.0)
 			for f4 in [[Vector3(ub, h_quai, -lb), Vector3(uv2, h_quai, -lb), Vector3(uv2, h_quai, lb), Vector3(ub, h_quai, lb), sol],
 					[Vector3(ub, h_quai + hb, -lb), Vector3(uv2, h_quai + hb, -lb), Vector3(uv2, h_quai + hb, lb), Vector3(ub, h_quai + hb, lb), roche],
@@ -261,6 +262,14 @@ static func construire(td: Node, l: Dictionary, st: Dictionary, cote: float, lar
 			F.quad_vers(F.surf(d, "caverne_vitre"), x2 * Vector3(uv2, h_quai + 0.5, -lb), x2 * Vector3(uv2, h_quai + 0.5, lb),
 				x2 * Vector3(uv2, h_quai + hb, lb), x2 * Vector3(uv2, h_quai + hb, -lb), -x2.basis.x)
 			F.boite(F.surf(d, "beton"), Vector3(uv2 - 0.15, h_quai, -lb), Vector3(uv2 + 0.15, h_quai + 0.5, lb), x2)
+			if donnee:
+				# (profondeur donnée : la vitre est au nu de la paroi ; encadrement de béton, vu du dehors)
+				var ep: float = 0.45
+				for e4 in [[Vector3(uv2 - 3.0, h_quai - ep, -lb - ep), Vector3(uv2 + 0.25, h_quai, lb + ep)],
+						[Vector3(uv2 - 3.0, h_quai + hb, -lb - ep), Vector3(uv2 + 0.25, h_quai + hb + ep, lb + ep)],
+						[Vector3(uv2 - 3.0, h_quai, -lb - ep), Vector3(uv2 + 0.25, h_quai + hb, -lb)],
+						[Vector3(uv2 - 3.0, h_quai, lb), Vector3(uv2 + 0.25, h_quai + hb, lb + ep)]]:
+					F.boite(F.surf(d, "beton"), e4[0], e4[1], x2)
 			for zm in [-lb + 0.06, 0.0, lb - 0.06]:
 				F.boite(F.surf(d, "acier"), Vector3(uv2 - 0.05, h_quai + 0.5, zm - 0.05), Vector3(uv2 + 0.05, h_quai + hb, zm + 0.05), x2)
 			F.boite(F.surf(d, "acier"), Vector3(uv2 - 0.05, h_quai + hb - 0.1, -lb), Vector3(uv2 + 0.05, h_quai + hb, lb), x2)
