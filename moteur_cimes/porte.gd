@@ -660,6 +660,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			var np_f: Array = []
 			for q in pf:
 				if q is Array and (q as Array).size() == 2 and _nombre_dans(q[0], 0.0, 20000.0) and _nombre_dans(q[1], 0.05, 0.7):
+		# salle des machines du funiculaire souterrain (gare qui porte l'entraînement) : liste fermée
+		if (v as Dictionary).get("machinerie") is String and String(v["machinerie"]) in ["amont"]:
+			e["machinerie"] = String(v["machinerie"])
 					np_f.append([float(q[0]), float(q[1])])
 			if np_f.size() == (pf as Array).size():
 				e["pentes"] = np_f

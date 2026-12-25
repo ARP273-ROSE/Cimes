@@ -1464,7 +1464,6 @@ func _machinerie_amont() -> void:
 	_roues_mach.clear()
 	var L: float = longueur_h()
 	var yr: float = y_voie(L)
-	var y_dalle: float = sol_batiment() - 0.40          # dessous de la dalle du bâtiment
 	# bout des deux brins du tracteur, tel que la voie les pose (dernier sommet de chaque brin)
 	var bouts: Dictionary = {}
 	for side in [-1, 1]:
@@ -1550,6 +1549,25 @@ func _machinerie_amont() -> void:
 	for side in [-1, 1]:
 		RemonteeKit.tube(g, pts_cable[side], 0.026, "cable", 8, _mats_mach[side])
 	RemonteeKit.tube(g, fond, 0.026, "cable", 8, _mats_mach[-1])
+	_salle_machinerie(g, c_h, y_sol)
+	var fixes: Array = []
+	for c in g.get_children():
+		if c is MeshInstance3D:
+			fixes.append(c)
+	var st_g: Node3D = Node3D.new()
+	st_g.name = "Salle"
+	g.add_child(st_g)
+	for c in fixes:
+		(c as Node3D).reparent(st_g, false)
+	MeshMerge.merge(st_g, [], "SalleMachines")
+
+
+## Salle de la machinerie autour des poulies (c_h : centres des poulies horizontales, y_sol : son sol) — celle du
+## Funival, sous la dalle du bâtiment ; les funiculaires qui en héritent posent la leur.
+func _salle_machinerie(g: Node3D, c_h: Dictionary, y_sol: float) -> void:
+	var L: float = longueur_h()
+	var yr: float = y_voie(L)
+	var y_dalle: float = sol_batiment() - 0.40          # dessous de la dalle du bâtiment
 	# salle : sol vert, triangle blanc entre les poulies à 45°, murs blancs à soubassement rouge, plafond sous la dalle
 	var z0: float = -(L - 0.55)          # (le mur vitré du bout de la salle amont, à L − 0,35, ferme la salle)
 	var z1: float = (c_h[1] as Vector3).z - R_MOT_MACH - 2.2
@@ -1592,16 +1610,11 @@ func _machinerie_amont() -> void:
 	lum.light_energy = 1.4
 	lum.shadow_enabled = false
 	g.add_child(lum)
-	var fixes: Array = []
-	for c in g.get_children():
-		if c is MeshInstance3D:
-			fixes.append(c)
-	var st_g: Node3D = Node3D.new()
-	st_g.name = "Salle"
-	g.add_child(st_g)
-	for c in fixes:
-		(c as Node3D).reparent(st_g, false)
-	MeshMerge.merge(st_g, [], "SalleMachines")
+
+
+## Abscisse du câble vue par la machinerie (m) : ici celle du véhicule 1, en plan.
+func _s_cable_machinerie() -> float:
+	return _s
 
 
 ## Poulies de la machinerie : elles tournent avec le câble (déplacement du véhicule 1 d'une image à l'autre).
@@ -1609,10 +1622,11 @@ func _tourner_machinerie() -> void:
 	if _roues_mach.is_empty():
 		return
 	if is_nan(_s_mach):
-		_s_mach = _s
+		_s_mach = _s_cable_machinerie()
 		return
-	var ds: float = _s - _s_mach
-	_s_mach = _s
+	var sc: float = _s_cable_machinerie()
+	var ds: float = sc - _s_mach
+	_s_mach = sc
 	if absf(ds) < 1e-5:
 		return
 	_phase_mach = fposmod(_phase_mach + ds, 0.45)       # (un pas de toron : boucle sans saut)
