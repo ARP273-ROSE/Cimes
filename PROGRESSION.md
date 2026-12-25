@@ -1,6 +1,27 @@
 # Progression de Cimes
 
-**REPRENDRE ICI (24/12/2026) — 0.2.29 PUBLIÉE** (étiquette 314e2ba ; Release vérifiée ETAPE2_OK, 0.2.28 retirée, étiquette gardée ; 6 paquets pub29 sur `stations` ; 6 pages web ; modèles 5e30043) : fiches des remontées dans tous les domaines (557), chalet d'opérateur contemporain (≥ 2005), profil des lignes à la même échelle en long et en haut, erreurs réseau du web non comptées comme plantages.
+**REPRENDRE ICI (25/12/2026, après-midi) — ORDRE DES CHANTIERS** (consigne : bien organisé, ne pas s'éparpiller, ne rien oublier ; un chantier à la fois, cocher ici)
+
+*Avant la 0.2.30*
+1. [x] Téléskis débrayables : guide du bas, potence à chaînes, perches qui se redressent au magasin (`PercheMeca._ranger`), pendule des sièges retiré des perches, panneaux sur le guide (deux dispositions). Banc `banc_rangement_perches`. Quatre montées OK au PC.
+2. [ ] Machinerie du Plan de l'Aiguille (en cours) : relire, bancs, commit, paquet `pa3-vallee-de-chamonix`.
+3. [ ] Sols qui clignotent, suite (`banc_sols_gares`) : édifice du Panoramic (948 m²), téléphérique modèle Fornet et générique (dalle), plancher des cabines de téléphérique à quai. Cinq causes déjà corrigées (cb9dbfb), jamais vues à l'écran.
+4. [ ] Nouvelles stations (Lioran, Sancy, Arcs – La Plagne, Oisans, Jungfrau) : les regarder avec leur décor HD ; vues de Charlannes et des Chômets ; décor dans le gabarit des trains (cc64 à 7421–7438 ; r66 à 142–159 et 1887–1978) ; quai du Sancy ; bouton RELANCER des versions sur un vrai écran ; version imposée par l'hôte en réseau.
+5. [ ] Quais à 60 cm des autres télécabines (encore 0,15 m).
+6. [ ] Publier la 0.2.30 : paquets des cinq stations, 3 Vallées, Zermatt, Chamonix ; packs HD ; suite complète des tests ; pages web ; aide, manuel, nouveautés ; prévenir la session du funiculaire.
+
+*Après la 0.2.30 : dessin des gares, une famille à la fois*
+7. [ ] Télésiège débrayable récent (photos du 25/12) : dessous en lames de bois et caissons gris, arceau vert, vitres fumées, balcon à garde-corps en tôle perforée, échelle à crinoline, mât à vent et anémomètre, déflecteurs galvanisés aux entrées, pile en béton teinté, pylônes d'arrivée rapprochés.
+8. [ ] Cabanes (photos du 25/12) : cabane de téléski en bois avec fronton et enseigne ; chalet d'exploitation sur garage avec escalier et garde-corps en bois ; ancienne gare en bac acier blanc avec plaque de caractéristiques et horloges d'ouverture et de fermeture ; bâtiment en pierre à toit de lauzes noires enneigé.
+9. [ ] Abords (photos du 25/12) : borne de forfait à deux tubes en U pendus, cordes sur poteaux de bois à platine, banderole bleue à chevrons à liseré blanc sur piquets rouges à tête orange, tableau de la remontée (profil, horloges, consignes), outils pour skieurs, grand plan des pistes lumineux sur boudins rouges, banderole « contrôle », plaque « siège sécurité enfant ».
+10. [ ] Téléphériques (génériques d'abord), télécabines, télésièges fixes, 3S ; anciennes gares et cabines (vieille Perdrix, La Grave, Charlannes : attendre les photos).
+11. [ ] Bâtiments des villes. 12. [ ] Fluidité (ordre de l'audit du 22/12).
+
+*Petits restes* : à-coups de perches en ligne au `banc_teleski --strict` (échoue aussi avant le 25/12 : débrayables 64 → 29 sauts, 5 m quand une perche libre se tend) ; `_tires_verrou` nul dans ce banc au NAS ; sons des trains (traction, départ, arrêt, portes) ; funiculaire des Arcs (fosse, nuit, pupitre) ; tramway à deux niveaux (pupitre, niveau d'embarquement) ; saut du Männlichen ; dessin de la pince œuf.
+*Attend une réponse de l'utilisateur* : accord et liens pour les vidéos de l'ancienne Perdrix ; Ripaille 2 à deux places ; Teppes ; Plateau Breithorn ; relève 5:02–5:13 ; sons à juger à l'oreille. *29/12* : bilan de l'essai d'écran du PC.
+*Donnée gardée* : TSD4 du Col du Joly (plaque photographiée) : 4,60 m/s, 2400 p/h, 447 kW, 1780 m, 1595 → 2005 m ; domaine absent du jeu.
+
+**Repère du 24/12/2026 — 0.2.29 PUBLIÉE** (étiquette 314e2ba ; Release vérifiée ETAPE2_OK, 0.2.28 retirée, étiquette gardée ; 6 paquets pub29 sur `stations` ; 6 pages web ; modèles 5e30043) : fiches des remontées dans tous les domaines (557), chalet d'opérateur contemporain (≥ 2005), profil des lignes à la même échelle en long et en haut, erreurs réseau du web non comptées comme plantages.
 
 **Chantiers ouverts le 24/12 (demandes de l'utilisateur)** :
 - Nouvelles stations, données seulement pour l'instant (relevé → complément → paquet → banc), un agent chacune : `les-arcs-la-plagne` (soin : téléphérique à deux étages, funiculaire de Bourg), `jungfrau` (trains jusqu'au col, bâtiment du sommet à dessiner, relief jusqu'au bas de l'Aletsch et station de la rive est), `oisans` (La Grave, Deux Alpes, Alpe d'Huez). Auvergne relevée par la session principale : `sancy` (Mont-Dore, Super-Besse, Chastreix) et `le-lioran` (Plomb du Cantal). Rien de publié. À réfléchir : fusion du décor HD Tignes / Les Arcs / Val Thorens.

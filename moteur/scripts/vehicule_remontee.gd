@@ -1181,7 +1181,8 @@ func pendule_repos() -> void:
 ## (le frottement de l'articulation et l'air pèsent moins sur un véhicule
 ## lourd) ; `en_gare` : véhicule guidé, fortement amorti.
 func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
-	if _susp == null:
+	# (perches de téléski : leur pendule est celui de PercheMeca ; celui-ci s'y ajoutait et les couchait de 40° en gare)
+	if _susp == null or famille.begins_with("perche"):
 		return
 	# repère de la LIGNE (parent) : immobile, et tourné seulement autour de
 	# la verticale — la gravité y reste selon −Y

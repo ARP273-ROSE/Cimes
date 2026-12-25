@@ -209,7 +209,7 @@ func _verifier(lg: LigneRemontee) -> void:
 			var tr: Vector3 = lg._point_brin(d, true) - lg._point_brin(maxf(d - 8.0, 0.0), true)
 			face = -(e["n"] as Vector3).dot(Vector3(tr.x, 0, tr.z).normalized())
 		# (perches débrayables : panneaux du magasin sur le tube de guidage, tournés vers la file qui longe la gare — photos)
-		if lg.famille == "perche_debrayable" and g in ["file", "difficile", "batons", "prise"]:
+		if lg.famille == "perche_debrayable" and g in ["file", "difficile", "batons", "prise", "go"]:
 			face = (e["n"] as Vector3).x * signf(lg._x_brin(true))
 		if g != "sens_interdit" and face < (0.70 if g == "stop" else 0.85):
 			_ecart("%s : %s ne regarde pas le passager qui monte (%s, à %.0f° du tronçon d'arrivée)" % [nom, g, e["n"], rad_to_deg(acos(clampf(face, -1.0, 1.0)))])
@@ -495,7 +495,7 @@ func _images() -> void:
 			_lg.vitesse = 3.0 if perche else 2.3
 			_lg.espacement = 12.0
 			_lg.sens_droite = true
-			_lg.nom_ligne = "Essai"
+			_lg.nom_ligne = _arg("nom", "Essai")
 			_lg.diametre_cable = 16.0 if perche else 34.0
 		root.add_child(_lg)
 		_lg.construire()

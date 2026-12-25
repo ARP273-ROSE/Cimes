@@ -12,7 +12,7 @@ const CASES: Array = ["bande_a", "bande_b", "unis", "0", "1", "2", "3", "4", "5"
 	"attendez", "stop_vert", "fleche_g", "fleche_d", "interdit", "sens_interdit", "virage_g", "virage_d", "par1", "par2",
 	"par3", "par4", "par5", "par6", "par8", "chevron", "danger", "croisement", "croisement_tk", "avalanche",
 	"hors_piste", "forte_pente", "petits_noirs",
-	"stop_en", "stop_de", "stop_es", "stop_fr", "stop_it", "file", "difficile", "prise"]
+	"stop_en", "stop_de", "stop_es", "stop_fr", "stop_it", "file", "difficile", "prise", "go"]
 ## Petits caractères, quatre par rang dans une case (« petits_… ») : valeurs écrites sur les plaques.
 const PETITS: String = "0123456789m"
 const COL: int = 10
@@ -337,6 +337,24 @@ func _case(nom: String) -> void:
 					_l([o + Vector2(10, -18), o + Vector2(13, 4)], c, 5.0 + w * 2.0)
 					_l([o + Vector2(-5, 8), o + Vector2(-7, 38), o + Vector2(-12, 40)], c, 7.0 + w * 2.0)
 					_l([o + Vector2(5, 8), o + Vector2(5, 40)], c, 7.0 + w * 2.0)
+		"go":
+			# (photo) avancer sur la planche de départ, puis partir avec la perche
+			_fond(NUIT.lerp(BLEU, 0.75), BLANC)
+			_texte("GO", 24, 15, BLANC, 58.0, 30.0)
+			for k in range(2):
+				var y: float = 52.0 + k * 50.0
+				var x: float = 34.0 + k * 22.0
+				_l([Vector2(10, y - 3), Vector2(52, y - 3), Vector2(86, y + 9)], BLANC, 1.3)
+				draw_circle(Vector2(x, y - 30), 3.6, BLANC)
+				_l([Vector2(x, y - 24), Vector2(x - 1, y - 14), Vector2(x + 2, y - 5)], BLANC, 4.0)
+				_l([Vector2(x + 1, y - 23), Vector2(x + 10, y - 19)], BLANC, 1.8)
+				_l([Vector2(x - 9, y - 4), Vector2(x + 12, y - 4 + k * 5)], BLANC, 1.8)
+				var xp: float = 78.0 if k == 0 else x + 11.0
+				_l([Vector2(xp, y - 42), Vector2(xp - 2, y - 2)], BLANC, 1.0)
+				_l([Vector2(xp - 5, y - 1), Vector2(xp + 1, y - 1)], BLANC, 2.6)
+				_fleche(Vector2(x + 12, y - 12) if k == 0 else Vector2(x - 26, y - 18), Vector2(x + 26, y - 12) if k == 0 else Vector2(x - 12, y - 18), BLANC, 3.6, 7.0)
+				if k == 1:
+					_fleche(Vector2(x + 16, y - 18), Vector2(x + 30, y - 18), BLANC, 3.6, 7.0)
 		"difficile":
 			# (photo) triangle à liseré, coin noir pointe en bas et skieur tiré ; bandeau dessous
 			draw_rect(Rect2(0, 0, 96, 128), JAUNE)

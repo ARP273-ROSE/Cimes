@@ -439,10 +439,11 @@ func _gare_aval_teleski() -> void:
 		v = p
 
 
-## Perches débrayables (photos) : panneaux fixés sur le tube du bas, le long du magasin, tournés vers la file. De la roue vers
-## l'amont : un par un, « téléski difficile » dessous si la trace a un passage raide ; puis bâtons et mode d'emploi.
+## Perches débrayables (photos) : panneaux fixés sur le tube du bas, le long du magasin, tournés vers la file ; « téléski
+## difficile » si la trace a un passage raide.
 func _panneaux_magasin(l: RefCounted) -> void:
-	var pts: PackedVector3Array = TeleskiGare.tube_guide(lg, lg.l_gare, 1.4)
+	var bas: PackedVector3Array = TeleskiGare.tube_bas(lg, lg.l_gare)
+	var pts: PackedVector3Array = PackedVector3Array([bas[23], bas[22]])
 	var lt: float = pts[0].distance_to(pts[1])
 	var u: Vector3 = (pts[0] - pts[1]) / lt
 	var raide: bool = not passages_raides(lg.terrain, d_lacher()).is_empty()
@@ -451,9 +452,15 @@ func _panneaux_magasin(l: RefCounted) -> void:
 	var d2: float = DepartTeleski.RECUL_ARRIERE + 1.15
 	if d2 > lt - 1.0:
 		d2 = DepartTeleski.RECUL_ARRIERE - 0.45
-	for e in [[0.35, ["file", "difficile"] if raide else ["file"]], [d2, ["batons", "prise"]]]:
+	# deux dispositions photographiées ; laquelle sur quelle ligne : ESTIMÉ (tirée du nom, toujours la même)
+	var groupes: Array = [[0.35, ["file", "difficile"] if raide else ["file"]], [d2, ["batons", "prise"]]]
+	if lg.nom_ligne.hash() % 2 == 1:
+		groupes = [[0.45, ["batons", "file", "go"]]]
+		if raide:
+			groupes.append([d2, ["difficile"]])
+	for e in groupes:
 		var p: Vector3 = lg.vers_ligne_aval(pts[1] + u * float(e[0]))
-		var b: Transform3D = Transform3D(Basis(Vector3.UP, _s * PI * 0.5), p + Vector3(_s * 0.055, 0.05, 0))
+		var b: Transform3D = Transform3D(Basis(Vector3.UP, _s * PI * 0.5), p + Vector3(_s * 0.055, -0.22, 0))
 		var y: float = 0.0
 		var dx: Vector3 = b.basis.x
 		var genres: Array = e[1]
@@ -468,8 +475,8 @@ func _panneaux_magasin(l: RefCounted) -> void:
 				_plaque(l, String(g), bg, L_TK, true)
 			y += hg + 0.03
 		# montant derrière les plaques, bridé au tube
-		l.barre(b * Vector3(0, -0.10, -0.012), b * Vector3(0, y - 0.08, -0.012), 0.045, 0.018, 5, dx)
-		l.barre(b * Vector3(-0.09, -0.05, -0.055), b * Vector3(0.09, -0.05, -0.055), 0.10, 0.10, 5, Vector3.UP)
+		l.barre(b * Vector3(0, 0.05, -0.012), b * Vector3(0, y - 0.08, -0.012), 0.045, 0.018, 5, dx)
+		l.barre(b * Vector3(-0.06, 0.22, -0.055), b * Vector3(0.06, 0.22, -0.055), 0.09, 0.09, 5, Vector3.UP)
 
 
 ## Arrêt d'urgence à la disposition des usagers, à l'arrivée des téléskis (photos) : panneau à liseré et carré verts, consignes en cinq langues, bouton
