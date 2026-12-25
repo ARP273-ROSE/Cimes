@@ -605,6 +605,11 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			e["cavaliers"] = v["cavaliers"]
 		if (v as Dictionary).get("gare_batie") is String and String(v["gare_batie"]) in ["amont", "aval", "les_deux"]:
 			e["gare_batie"] = String(v["gare_batie"])
+		# bout du tracteur d'un va-et-vient derrière le quai : hauteur (m, depuis le quai) où il file après sa poulie de
+		# renvoi — au-dessus du câble, il monte vers une machinerie à l'étage (sans réglage : il plonge sous le quai)
+		for cr in ["renvoi_tracteur_aval", "renvoi_tracteur_amont"]:
+			if _nombre_dans((v as Dictionary).get(cr), -30.0, 60.0):
+				e[cr] = float(v[cr])
 		# poulie motrice portée par le chariot de tension, arbre vertical à cardans (outils/completer_station.py) : liste fermée
 		if (v as Dictionary).get("entrainement") is String and String(v["entrainement"]) in ["cardan_aval", "cardan_amont"]:
 			e["entrainement"] = String(v["entrainement"])
@@ -655,14 +660,14 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			e["ecartement"] = float(v["ecartement"])
 		if (v as Dictionary).get("livree") is String and String(v["livree"]) in ["facettes"]:
 			e["livree"] = String(v["livree"])
+		# salle des machines du funiculaire souterrain (gare qui porte l'entraînement) : liste fermée
+		if (v as Dictionary).get("machinerie") is String and String(v["machinerie"]) in ["amont"]:
+			e["machinerie"] = String(v["machinerie"])
 		var pf: Variant = (v as Dictionary).get("pentes")
 		if pf is Array and (pf as Array).size() >= 2 and (pf as Array).size() <= 64:
 			var np_f: Array = []
 			for q in pf:
 				if q is Array and (q as Array).size() == 2 and _nombre_dans(q[0], 0.0, 20000.0) and _nombre_dans(q[1], 0.05, 0.7):
-		# salle des machines du funiculaire souterrain (gare qui porte l'entraînement) : liste fermée
-		if (v as Dictionary).get("machinerie") is String and String(v["machinerie"]) in ["amont"]:
-			e["machinerie"] = String(v["machinerie"])
 					np_f.append([float(q[0]), float(q[1])])
 			if np_f.size() == (pf as Array).size():
 				e["pentes"] = np_f

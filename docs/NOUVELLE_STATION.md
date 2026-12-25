@@ -193,6 +193,14 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   (`[côté en tête, fruit]` : fût effilé dans le sens de la ligne, en mètres et mètres par mètre de hauteur).
   `gare_batie` (`"amont"`, `"aval"` ou `"les_deux"`) : la gare est dessinée par un édifice de la station, le moteur
   n'y pose que le quai (pas de bâtiment générique en doublon ; sur une boucle, la poulie seule).
+  `renvoi_tracteur_aval`, `renvoi_tracteur_amont` (m, depuis le quai, téléphérique va-et-vient) : hauteur où file le
+  tracteur après sa poulie de renvoi derrière le quai ; plus haut que le câble, il MONTE vers une machinerie à l'étage
+  (sans réglage : il plonge sous le quai). La machinerie elle-même est faite de pièces d'édifice `poulie` (roue,
+  disque ou arbre : centre `c`, `axe`, rayon `r`, `r_cable`, `rapport` signé, `ligne`, `cote`) et `contrepoids`
+  (`c`, `r`, `h`, `ligne`, `brin` porteur ou tracteur, `cote`, `gain`, `course`, `haut`) : elles tournent à
+  ω = rapport · v / r_cable, v vitesse du câble de la ligne, et suivent la longueur de câble que la ligne appelle
+  (`moteur_cimes/machinerie_gare.gd` ; exemple : `outils/complements/batisseurs/machinerie_plan_aiguille.py` ; contrôle :
+  `banc_machinerie.gd`).
   `arrivee_pente` (`"amont"`, `"aval"` ou `"les_deux"`, téléphérique va-et-vient) : gare en porte-à-faux sur le vide —
   le porteur garde jusqu'à son ancrage (4 m derrière la cabine à quai) la pente qu'il a au nez, sans sabot cintré ; la
   cabine s'arrête au nez, plancher au niveau du quai ; quais de béton sur consoles de part et d'autre des baies,

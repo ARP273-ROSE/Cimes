@@ -1913,17 +1913,21 @@ func _renvoi_tracteur(tra: PackedVector3Array, x0: float) -> PackedVector3Array:
 		var sens: float = -1.0 if aval else 1.0                 # vers le fond de la gare, en d
 		var dc: float = (-_lq_tph(true) - R_RENVOI_TPH) if aval else (L + _lq_tph(false) + R_RENVOI_TPH)
 		var y_st: float = terrain(0.0 if aval else L)
-		var yc: float = _y_porteur_gare(dc - sens * r, true) - Y_TRACTEUR_TPH - r
+		# (réglage « renvoi_tracteur_aval / _amont » : hauteur où file le tracteur, depuis le quai ; au-dessus du câble,
+		# la poulie de renvoi est sur lui et il monte vers la machinerie de l'étage)
+		var h_bout: float = float(reglage("renvoi_tracteur_aval" if aval else "renvoi_tracteur_amont", -1.5))
+		var sv: float = 1.0 if y_st + h_bout > _y_porteur_gare(dc - sens * r, true) else -1.0
+		var yc: float = _y_porteur_gare(dc - sens * r, true) - Y_TRACTEUR_TPH + sv * r
 		var b: PackedVector3Array = PackedVector3Array()
 		for k in range(9):
 			var a: float = PI * 0.5 * (1.0 - float(k) / 8.0)
-			b.append(Vector3(x0, yc + r * sin(a), -(dc + sens * r * cos(a))))
+			b.append(Vector3(x0, yc - sv * r * sin(a), -(dc + sens * r * cos(a))))
 		if not aval and _modele_gares() == "grande_motte" and not porte_a_faux(false):
 			# gare amont : roue de tête au bout du support, descente presque d'aplomb le long de la tour jusqu'à la roue
 			# du bas, demi-tour en travers vers l'autre voie (renvoi_gm, photos de l'utilisateur du 01/12/2026)
 			b = renvoi_gm(x0)["pts"]
 		else:
-			b.append(Vector3(x0, y_st - 1.5, -(dc + sens * r)))
+			b.append(Vector3(x0, y_st + h_bout, -(dc + sens * r)))
 		bouts.append(b)
 	var out: PackedVector3Array = PackedVector3Array()
 	var b0: PackedVector3Array = bouts[0]
@@ -2816,6 +2820,47 @@ func puissance_kw() -> float:
 	var i_m: int = 0 if _sens > 0.0 else 1
 	var p_g: float = (masse_cabine(i_m) - masse_cabine(1 - i_m)) * 9.81 * dh / L * absf(_v)
 	return (p_g + 0.15 * p_nom * absf(_v) / maxf(vitesse, 0.1)) / 1000.0
+
+
+## Vitesse du câble tracteur (m/s) vers l'amont, sur le brin du côté `cote` (signe de x dans le repère de la ligne ;
+## 0 : la voie de la cabine 0) : > 0 quand la cabine de cette voie monte, l'autre brin va à −v (machinerie des gares
+## bâties, machinerie_gare.gd : ω d'une poulie = v / rayon).
+func vitesse_cable(cote: float = 0.0) -> float:
+	return _v if cote == 0.0 or signf(cote) == signf(_x_brin(true)) else -_v
+
+
+## Longueur de câble (m) que la ligne appelle à l'instant, comptée depuis le repos (cabines à quai) — ce que rend ou
+## reprend un contrepoids (machinerie_gare.gd).
+##   « porteur » (voie du côté `cote`, signe de x dans le repère de la ligne ; 0 : celle de la cabine 0) : il est tenu à tension horizontale constante H
+##   (tension_h : c'est la loi du câble dessiné, _fleche) ; la cabine, charge ponctuelle P en a de sa portée l (b = l − a,
+##   corde inclinée de β), creuse le câble, qui s'allonge dans la portée de
+##       ΔL = cos³β · P · a · b · (P + q·l) / (2 · l · H²),  q = w / cos β poids du câble par mètre horizontal
+##   (longueur ∫√(1 + y'²) au second ordre de la flèche, effort tranchant de la poutre équivalente : terme propre
+##   P²ab/l et terme croisé avec le poids réparti q·P·a·b) ; nulle cabine à quai ou sur un appui.
+##   « tracteur » : allongement élastique des deux brins moteurs (_rebond : écarts _u des cabines à leur place rigide).
+func appel_cable(brin: String, cote: float = 0.0) -> float:
+	if brin == "tracteur":
+		var s_m: float = -1.0 if _motrice_amont() else 1.0
+		return s_m * (float(_u[0]) + float(_u[1]))
+	var montee: bool = cote == 0.0 or signf(cote) == signf(_x_brin(true))
+	var i: int = 0 if montee else 1
+	if i >= _vehicules.size() or _n_appuis < 2:
+		return 0.0
+	var d: float = _vehicules[i][1]
+	if d <= _appuis[0] or d >= _appuis[_n_appuis - 1]:
+		return 0.0
+	var ip: int = _portee_de(d)
+	if ip < 0:
+		return 0.0
+	var x1: float = _appuis[ip]
+	var x2: float = _appuis[ip + 1]
+	var l: float = maxf(x2 - x1, 1.0)
+	var dy: float = y_cable(x2, montee) - y_cable(x1, montee)
+	var cb: float = l / sqrt(l * l + dy * dy)
+	var h_t: float = maxf(tension_h(), 1.0)
+	var q: float = h_t / maxf(_a_montee if montee else _a_descente, 1.0) / cb
+	var p: float = poids_cabine(i)
+	return cb * cb * cb * p * (d - x1) * (x2 - d) * (p + q * l) / (2.0 * l * h_t * h_t)
 
 
 ## Pupitre (ExploitationRemontee) : positions relatives des deux cabines, vitesses, à quai, sens, portes.

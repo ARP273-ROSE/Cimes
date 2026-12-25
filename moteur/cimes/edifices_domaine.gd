@@ -33,6 +33,9 @@ extends Node3D
 ##             à l'autre (ascenseur dans le rocher, cabine non dessinée). « cabine » : true (paliers à la verticale l'un
 ##             de l'autre), « noms » [bas, haut] : cabine vitrée qui monte vraiment (ascenseur_cabine.gd) ; c et b au
 ##             centre de la gaine (3,1 × 3,1 m).
+##   poulie, contrepoids  organes de machinerie liés à une remontée de la station (champ « ligne » : sa clé) — roues et
+##             arbres qui tournent à la vitesse de son câble, contrepoids qui suivent la longueur de câble qu'elle
+##             appelle ; champs et lois dans machinerie_gare.gd ;
 ##   chemin    nom, pts [[x, y, z], …] : trajet à pied que le banc banc_chemin_pied.gd parcourt (rien n'est dessiné) ;
 ##   depart    c (point au sol où le skieur arrive), vers (azimut du regard, degrés), nom (60 caractères au plus) : point
 ##             de départ proposé sur la carte (rien n'est dessiné dans l'édifice).
@@ -136,6 +139,9 @@ var _asc_local: Array = []
 const AscenseurCabine: GDScript = preload("res://cimes/ascenseur_cabine.gd")
 var _asc_cabines: Array = []               # édifice en cours : [bas, course, azimut de la sortie, noms]
 var cabines: Array = []                    # nœuds AscenseurCabine posés
+const MachinerieGare: GDScript = preload("res://cimes/machinerie_gare.gd")
+var _mach_local: Array = []                # édifice en cours : [« poulie » ou « contrepoids », champs contrôlés, matière]
+var machineries: Array = []                # nœuds MachinerieGare posés
 ## Inscriptions en texte simple (pièce « texte » : nom d'une gare, altitudes…), jamais de logo : [transform local, texte,
 ## hauteur des lettres (m), couleur] de l'édifice en cours, posées en Label3D sur son nœud.
 var _textes_local: Array = []
@@ -277,6 +283,7 @@ func preparer(main: Node, seul: int = -1) -> void:
 		var n_pieces: int = 0
 		_asc_local = []
 		_asc_cabines = []
+		_mach_local = []
 		_textes_local = []
 		_dep_local = []
 		_chem_local = []
@@ -349,6 +356,17 @@ func preparer(main: Node, seul: int = -1) -> void:
 			cab.transform = Transform3D(Basis(Vector3.UP.cross(dz), Vector3.UP, dz), ac[0])
 			cab.preparer(main, float(ac[1]), ac[3], y + (ac[0] as Vector3).y, _mats)
 			cabines.append(cab)
+		if not _mach_local.is_empty():
+			var mach: Node3D = MachinerieGare.new()
+			mach.name = "Machinerie_%s" % _nom(d.get("cle"))
+			noeud.add_child(mach)
+			mach.preparer(main, _mats)
+			for om in _mach_local:
+				if String(om[0]) == "poulie":
+					mach.ajouter_poulie(om[1], String(om[2]))
+				else:
+					mach.ajouter_contrepoids(om[1], String(om[2]))
+			machineries.append(mach)
 		for ch in _chem_local:
 			var mondiaux: Array = []
 			for q4 in ch[1]:
@@ -812,6 +830,11 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 				F.boite(m, Vector3(-0.75, 0.0, -0.1), Vector3(-0.6, 2.3, 0.1), xa)
 				F.boite(m, Vector3(0.6, 0.0, -0.1), Vector3(0.75, 2.3, 0.1), xa)
 				F.boite(m, Vector3(-0.75, 2.3, -0.1), Vector3(0.75, 2.5, 0.1), xa)
+		"poulie", "contrepoids":
+			var om: Variant = MachinerieGare.lire_poulie(p, c) if String(p["f"]) == "poulie" else MachinerieGare.lire_contrepoids(p, c)
+			if om == null or _mach_local.size() >= 64:
+				return false
+			_mach_local.append([String(p["f"]), om, _mat(p.get("m"))])
 		"chemin":
 			if not (p.get("pts") is Array) or not (p.get("nom") is String) or (p["pts"] as Array).size() > 600:
 				return false
