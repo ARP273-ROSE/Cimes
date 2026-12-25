@@ -16,6 +16,7 @@ Tignes – Val d'Isère, rendu indépendant du lieu : la grille est celle du rel
   pack_hd_station.py RELEVE decor DOSSIER        bâtiments en 3D, routes, barrages (BD TOPO) : RELEVE/moteur/decor.bin
   pack_hd_station.py RELEVE batiments DOSSIER    bâtiments BD TOPO, puis retire les arbres qui tombent dessus
   pack_hd_station.py RELEVE batiments_osm DOSSIER  de même avec les bâtiments OSM (Suisse, hors BD TOPO)
+  pack_hd_station.py RELEVE lignes_ajoutees DOSSIER  retire les arbres repoussés dans le couloir des remontées disparues
   pack_hd_station.py RELEVE tout DOSSIER         toutes les étapes dans l'ordre
 
 RELEVE est le dossier du relevé (station.json, relief.grille, relief.f32). Puis la photo aérienne :
@@ -523,8 +524,6 @@ def nettoyer_arbres(dossier, marge=6.0):
     """Retire de arbres.pnhd ce qui tombe sur un bâtiment (un toit vu comme un sommet) : BD TOPO, et OSM s'il est là."""
     import json
     import numpy as np
-    import struct
-    import zstandard
     from PIL import Image, ImageDraw
     from scipy import ndimage
     pas = 2.0
@@ -536,7 +535,58 @@ def nettoyer_arbres(dossier, marge=6.0):
                 d.polygon([((x - X0) / pas, (z - Z0) / pas) for x, z in r], fill=1)
     bati = ndimage.binary_dilation(np.asarray(im), iterations=int(marge / pas))
     print('bâti %.2f %%' % (bati.mean() * 100), flush=True)
-    f = os.path.join(dossier, 'arbres.pnhd')
+    filtrer_arbres(os.path.join(dossier, 'arbres.pnhd'),
+                   lambda x, z, h, r: ~bati[((z - Z0) / pas).astype('i4'), ((x - X0) / pas).astype('i4')])
+
+
+def degager_lignes(dossier):
+    """Retire de arbres.pnhd les arbres que toucheraient les véhicules des remontées disparues (`lignes_ajoutees` du
+    complément) : la forêt relevée aujourd'hui a repoussé dans leur couloir. Câble approché par une parabole entre
+    pylônes (flèche de 4 % de la portée, ESTIMÉE) ; les arbres qui restent plus bas que les véhicules sont gardés."""
+    import json
+    import numpy as np
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from releve_station import Repere
+    st = json.load(open(os.path.join(RELEVE, 'station.json')))
+    comp = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'complements', st['id'] + '.json')
+    ajoutees = json.load(open(comp)).get('lignes_ajoutees', {}) if os.path.exists(comp) else {}
+    fg = os.path.join(RELEVE, 'geometrie_complement.json')
+    hauteurs = json.load(open(fg)) if os.path.exists(fg) else {}
+    rep = Repere(st['origine']['lat'], st['origine']['lon'])
+    lignes = []
+    for cle in ajoutees:
+        j = json.load(open(os.path.join(RELEVE, cle + '.json')))
+        a, b = rep.local(*j['aval']), rep.local(*j['amont'])
+        lon = float(np.hypot(b[0] - a[0], b[1] - a[1]))
+        prof = np.array(j['profil'], float)
+        hs = {q['k']: q['h'] for q in hauteurs.get(cle, []) if 'h' in q}
+        ds = [0.0] + [q['d'] for q in j['pylones']] + [lon]
+        ys = [5.0] + [hs.get(k, 10.0) for k in range(len(j['pylones']))] + [5.0]
+        ys = np.array(ys) + np.interp(ds, prof[:, 0], prof[:, 1])
+        s = np.arange(0.0, lon, 1.0)
+        y = np.interp(s, ds, ys)
+        for d0, d1 in zip(ds, ds[1:]):
+            t = (s - d0) / (d1 - d0)
+            y -= np.where((t > 0) & (t < 1), 4 * 0.04 * (d1 - d0) * t * (1 - t), 0.0)
+        libre = y - np.interp(s, prof[:, 0], prof[:, 1]) - (3.5 if j['famille'].startswith('telesiege') else 5.5)
+        lignes.append((a, ((b[0] - a[0]) / lon, (b[1] - a[1]) / lon), lon, float(j['voie']) / 2 + 2.5, s, libre))
+
+    def garder(x, z, h, r):
+        ok = np.ones(x.shape, bool)
+        for a, u, lon, demi, s, libre in lignes:
+            d = (x - a[0]) * u[0] + (z - a[1]) * u[1]
+            e = np.abs((z - a[1]) * u[0] - (x - a[0]) * u[1])
+            ok &= ~((d > -40.0) & (d < lon + 40.0) & (e < demi + r) & (h > np.interp(d, s, libre)))
+        return ok
+    if lignes:
+        filtrer_arbres(os.path.join(dossier, 'arbres.pnhd'), garder)
+
+
+def filtrer_arbres(f, garder):
+    """Réécrit arbres.pnhd avec les seuls arbres pour lesquels garder(x, z, hauteur, rayon de couronne) est vrai."""
+    import numpy as np
+    import struct
+    import zstandard
     brut = open(f, 'rb').read()
     tete = struct.unpack('<4sIddfI', brut[:32])
     xo, zo, c, n = tete[2], tete[3], tete[4], tete[5]
@@ -551,7 +601,7 @@ def nettoyer_arbres(dossier, marge=6.0):
         av += a.size
         x = xo + (cx + a['x'] / 65535.0) * c
         z = zo + (cz + a['z'] / 65535.0) * c
-        a = a[~bati[((z - Z0) / pas).astype('i4'), ((x - X0) / pas).astype('i4')]]
+        a = a[garder(x, z, a['h'] * 0.25, a['r'] * 0.1)]
         ap += a.size
         if a.size == 0:
             continue
@@ -1252,4 +1302,6 @@ if __name__ == '__main__':
         batiments_osm(dossier)
     if quoi in ('batiments', 'batiments_osm') or (quoi == 'tout' and (fr or ch)):
         nettoyer_arbres(dossier)
+    if quoi in ('lignes_ajoutees', 'batiments', 'batiments_osm') or (quoi == 'tout' and (fr or ch)):
+        degager_lignes(dossier)
     print(json.dumps({'ni': NI, 'nj': NJ}))
