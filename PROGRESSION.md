@@ -4,7 +4,7 @@
 
 *Avant la 0.2.30*
 1. [x] Téléskis débrayables : guide du bas, potence à chaînes, perches qui se redressent au magasin (`PercheMeca._ranger`), pendule des sièges retiré des perches, panneaux sur le guide (deux dispositions). Banc `banc_rangement_perches`. Quatre montées OK au PC.
-2. [ ] Machinerie du Plan de l'Aiguille (en cours) : relire, bancs, commit, paquet `pa3-vallee-de-chamonix`.
+2. [x] Machinerie du Plan de l'Aiguille (44dc4c9) : bancs OK, chemin à pied quai → salle prouvé ; cotes ESTIMÉES. Reste à voir en jeu : fosse au milieu de la halle, raccord du culot de porteur du tronçon 1. Groupes électrogènes du sous-sol non faits.
 3. [ ] Sols qui clignotent, suite (`banc_sols_gares`) : dalles des téléphériques Fornet et génériques relevées de 4 cm (72 et 122 m² disparus, montées OK) ; dalle de la gare de la Pointe Helbronner (826 m²) relevée, à remesurer avec le prochain paquet de Chamonix ; reste : plancher des cabines de téléphérique à quai. Cinq causes déjà corrigées (cb9dbfb), jamais vues à l'écran.
 4. [ ] Nouvelles stations (Lioran, Sancy, Arcs – La Plagne, Oisans, Jungfrau) : les regarder avec leur décor HD ; vues de Charlannes et des Chômets ; décor dans le gabarit des trains (cc64 à 7421–7438 ; r66 à 142–159 et 1887–1978) ; quai du Sancy ; bouton RELANCER des versions sur un vrai écran ; version imposée par l'hôte en réseau.
 5. [ ] Quais à 60 cm des autres télécabines (encore 0,15 m).

@@ -188,7 +188,7 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   `{clé: {"aval": [lat, lon], "amont": [lat, lon], "pylones_geo": [[lat, lon]…], …champs d'une remontée}}`. Le profil
   est relevé sur le relief de la station ; un pylône à plus de 12 m de l'axe est refusé.
 - `cables` → par clé de ligne, `{"porteurs": 1, "cavaliers": false}` pour un téléphérique à un seul porteur par voie
-  et sans cavaliers (par défaut : deux porteurs, des cavaliers). Aussi : `voie` (écart des deux voies, m),
+  et sans cavaliers (par défaut : deux porteurs, des cavaliers). Aussi : `tracteurs` (2 : deux câbles tracteurs par voie), `voie` (écart des deux voies, m),
   `chariot` (`"rouge"` ou `"gris"`), `pylones` (`"sombres"` : treillis peint foncé) et `fut_pylone`
   (`[côté en tête, fruit]` : fût effilé dans le sens de la ligne, en mètres et mètres par mètre de hauteur).
   `gare_batie` (`"amont"`, `"aval"` ou `"les_deux"`) : la gare est dessinée par un édifice de la station, le moteur
