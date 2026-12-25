@@ -2,6 +2,27 @@
 
 ## À venir
 
+## 0.2.30 — Cinq nouveaux domaines, quais relevés, sons de tempête (25/12/2026)
+
+- **Cinq nouveaux domaines** : Les Arcs – La Plagne (téléphérique à cabine à deux niveaux, funiculaire à l'air libre),
+  Oisans (La Grave, Les Deux Alpes, Alpe d'Huez), Wengen – Grindelwald – Jungfraujoch (trains à crémaillère jusqu'au
+  col, gare souterraine, arrêt en caverne, observatoire), Le Lioran et le Sancy (téléphériques à un porteur, remontées
+  disparues). Décor HD de chacun en téléchargement.
+- **Remontées en plusieurs versions**, au choix du joueur : une même ligne telle qu'elle est aujourd'hui ou telle
+  qu'elle était.
+- **Quais relevés à 60 cm** dans les gares des 3S et des télécabines débrayables récentes : on entre de plain-pied.
+- **Gares de 3S** : une allure par ligne (béton et verre, lames de bois, panneaux solaires).
+- **Téléphérique à deux tronçons** : salle des machines vivante, poulies, réducteurs et contrepoids à la vitesse vraie
+  du câble.
+- **Téléskis à perches débrayables** : guide bas et potence à chaînes au magasin, panneaux du départ, douille dans le
+  bon sens.
+- **Télécabines** : intérieur des cabines récentes d'après photos ; pince des cabines « œuf » redessinée ; arrêt réel
+  en gare intermédiaire.
+- **Météo réelle** relevée au bas, au milieu et au sommet du domaine.
+- **Sons** : vent à rafales qui suit la météo, glisse sur neige en grains l'après-midi, roulement réel des trains à
+  crémaillère.
+- **Sols de gare** : moins de surfaces qui clignotent (quais de téléphérique, fosses, tapis d'embarquement).
+
 ## 0.2.29 — Fiches des remontées, chalet d'opérateur, profil à l'échelle (24/12/2026)
 
 - **Fiches des remontées** : le bouton FICHE du pupitre donne maintenant la fiche de chaque remontée dans toutes les

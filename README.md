@@ -18,10 +18,11 @@ Dernière version : voir [Releases](https://github.com/ARP273-ROSE/Cimes/release
 **[Manuel du joueur](docs/MANUEL.md)** : installation, commandes, remontées, dameuse, jeu à plusieurs, problèmes
 fréquents.
 
-## Six stations
+## Onze stations
 
 Tignes – Val d'Isère · Les 3 Vallées · Les Portes du Soleil · Vallée de Chamonix · Zermatt – Cervinia ·
-Praz de Lys – Sommand
+Praz de Lys – Sommand · Les Arcs – La Plagne · Oisans (La Grave, Les Deux Alpes, Alpe d'Huez) ·
+Wengen – Grindelwald – Jungfraujoch · Le Lioran · Sancy
 
 Remontées et pistes sont à leur place réelle, d'après OpenStreetMap. Ce qui manque dans les données (certains pylônes,
 sièges ou vitesses) est estimé. Un décor haute définition, facultatif, se télécharge depuis le lanceur.
