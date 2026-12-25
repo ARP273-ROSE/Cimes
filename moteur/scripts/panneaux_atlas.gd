@@ -12,7 +12,9 @@ const CASES: Array = ["bande_a", "bande_b", "unis", "0", "1", "2", "3", "4", "5"
 	"attendez", "stop_vert", "fleche_g", "fleche_d", "interdit", "sens_interdit", "virage_g", "virage_d", "par1", "par2",
 	"par3", "par4", "par5", "par6", "par8", "chevron", "danger", "croisement", "croisement_tk", "avalanche",
 	"hors_piste", "forte_pente", "petits_noirs",
-	"stop_en", "stop_de", "stop_es", "stop_fr", "stop_it", "file", "difficile", "prise", "go"]
+	"stop_en", "stop_de", "stop_es", "stop_fr", "stop_it", "file", "difficile", "prise", "go",
+	"ferme_a", "ferme_b", "unis2"]
+const RANG_UNIS2: int = 64             # rang de « unis2 » dans CASES (vérifié par banc_ambiance)
 ## Petits caractères, quatre par rang dans une case (« petits_… ») : valeurs écrites sur les plaques.
 const PETITS: String = "0123456789m"
 const COL: int = 10
@@ -36,6 +38,13 @@ const NUIT: Color = Color(0.02, 0.04, 0.17)
 const VERT: Color = Color(0.03, 0.42, 0.22)
 const BORDEAUX: Color = Color(0.36, 0.04, 0.06)
 const UNIS: Array = [BLANC, BLEU, ROUGE, JAUNE, NOIR, GRIS, VERT, BORDEAUX]
+## Suite des unis (rangs 8 à 15, case « unis2 ») : bois clair des mâts, orange des matelas et des banderoles, jaune fluo
+## des jalons de crête, acier sombre des chaînes ; le reste libre.
+const BOIS_CLAIR: Color = Color(0.80, 0.62, 0.36)
+const ORANGE: Color = Color(0.95, 0.36, 0.07)
+const FLUO: Color = Color(0.86, 0.96, 0.10)
+const ACIER: Color = Color(0.13, 0.13, 0.14)
+const UNIS2: Array = [BOIS_CLAIR, ORANGE, FLUO, ACIER, BLANC, BLANC, BLANC, BLANC]
 
 static var _rang: Dictionary = {}
 static var _mat: StandardMaterial3D = null
@@ -252,6 +261,35 @@ func _case(nom: String) -> void:
 		"unis":
 			for k in range(8):
 				draw_rect(Rect2((k % 2) * 48, (k / 2) * 32, 48, 32), UNIS[k])
+		"unis2":
+			for k in range(8):
+				draw_rect(Rect2((k % 2) * 48, (k / 2) * 32, 48, 32), UNIS2[k])
+		"ferme_a":
+			# banderole « fermé » en quatre langues (moitié haute, sur deux cases) : blanche à liseré rouge et blanc,
+			# disque rouge au milieu ; moitié basse de la première case : plaque rouge « fermé » du poteau à chaîne
+			draw_rect(Rect2(0, 0, 192, 64), BLANC)
+			for k in range(16):
+				if k % 2 == 0:
+					draw_rect(Rect2(k * 12, 0, 12, 4), ROUGE)
+					draw_rect(Rect2(k * 12 + 12, 60, 12, 4), ROUGE)
+			for k in range(4):
+				draw_rect(Rect2(0, k * 16, 4, 8), ROUGE)
+				draw_rect(Rect2(188, k * 16 + 8, 4, 8), ROUGE)
+			draw_circle(Vector2(96, 32), 21.0, ROUGE)
+			draw_circle(Vector2(96, 32), 15.5, BLANC)
+			_texte("FERMÉ", 28, 23, NOIR, 40, 62)
+			_texte("CLOSED", 53, 23, NOIR, 40, 62)
+			_texte("GESPERRT", 28, 23, NOIR, 153, 64)
+			_texte("CHIUSO", 53, 23, NOIR, 153, 64)
+			draw_rect(Rect2(0, 64, 96, 64), ROUGE)
+			draw_rect(Rect2(3, 67, 90, 58), BLANC)
+			draw_rect(Rect2(4.5, 68.5, 87, 55), ROUGE)
+			_texte("CLOSED", 82, 12, BLANC, 48, 80)
+			_texte("GESCHLOSSEN", 94, 12, BLANC, 48, 80)
+			draw_rect(Rect2(10, 98, 76, 1.5), BLANC)
+			_texte("FERMÉ", 119, 21, BLANC, 48, 80)
+		"ferme_b":
+			pass
 		"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "m":
 			draw_rect(Rect2(0, 0, 96, 128), BLEU)
 			_texte(nom, 108, 128 if nom != "m" else 100, BLANC, 48, 90)
@@ -569,8 +607,9 @@ class Lot extends RefCounted:
 		U.append(uv)
 
 	static func uv_uni(k: int) -> Vector2:
-		var c: int = 2                           # case « unis »
-		return Vector2((c + (k % 2) * 0.5 + 0.25) / COL, (0.125 + (k / 2) * 0.25) / LIG)
+		var c: int = 2 if k < 8 else RANG_UNIS2  # case « unis », puis « unis2 »
+		k = k % 8
+		return Vector2((c % COL + (k % 2) * 0.5 + 0.25) / COL, (c / COL + 0.125 + (k / 2) * 0.25) / LIG)
 
 	static func uv(c: int, x: float, y: float) -> Vector2:
 		return Vector2((c % COL + x / 96.0) / COL, (c / COL + y / 128.0) / LIG)

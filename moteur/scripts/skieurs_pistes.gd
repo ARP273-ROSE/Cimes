@@ -40,6 +40,7 @@ var parcours: Array = []
 ## Pistes de course fermées au public (indices de PistesDonnees, posés par TracesCourse) : la foule n'y va pas
 ## (retour d'essai PC/PWA du 01/12/2026 : « il y a plein de bédouins sur la piste de compét »).
 var pistes_fermees: Dictionary = {}
+var fermees_reglage: Dictionary = {}      # celles du réglage (DomaineSkiable.fermer_piste), gardées quand les courses changent
 ## Flux réel (point 40, retour d'essai PC/PWA : « on les voit marcher / skier vers la remontée et en repartir, plus de
 ## vidage / remplissage par enchantement ; remontée arrêtée → moins de skieurs sur la piste ; nombre sur piste
 ## fonction du débit réel des remontées ») : lignes du domaine (posé par main) ; autour de la caméra, gares

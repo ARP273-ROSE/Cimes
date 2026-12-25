@@ -91,9 +91,11 @@ fût, côté amont, tenu par un cordon noir lacé en zigzag [PH].
 | Ralentir (banderole rouge) | [MPH] | 70 m avant le bas d'une piste qui finit à une gare de départ |
 | Zone débutants | forme ESTIMÉE | haut des vertes de moins de 700 m desservies par un téléski |
 | Hors-piste non sécurisé et risque d'avalanche | principe [AM] ; forme ESTIMÉE | tête des itinéraires de haute montagne |
-| Flèches de direction, languette de la couleur de la piste, chapeau de secteur | [PH], flèche au départ de chaque piste [AM] | départs, croisements, arrivées de remontées |
+| Flèches de direction, languette et pointe de la couleur de la piste, chapeau de secteur, mât de bois clair à matelas rouge | [PH], flèche au départ de chaque piste [AM] | départs, croisements, arrivées de remontées |
+| Piste fermée : filet orange sur piquets rouges, banderole « fermé » en quatre langues, plaque rouge sur poteau à chaîne | principe [MPH] ; formes ESTIMÉES (photos du 25/12/2026) | 14 m sous le haut de chaque piste FERMÉE dans le jeu (`DomaineSkiable.fermer_piste`, `--pistes-fermees=Nom;Nom`, pistes des tracés de course du jour) ; retirée à la réouverture |
+| Bord de crête : jalons jaune fluo et noir tous les 9 m, deux cordes, triangle « avalanche » et plaque « hors piste » | formes ESTIMÉES (photos du 25/12/2026) | bord d'une piste dont le dehors plonge à plus de 0,52 (≈ 27°) sur 10 m et de 0,25 de plus que le dévers, sur 4 jalons de suite au moins |
 
-Connus mais **non posés**, faute de raison dans les données : piste fermée (le jeu n'en ferme pas), engins de damage,
+Connus mais **non posés**, faute de raison dans les données : engins de damage,
 faible enneigement, piétons, enneigeur, crevasses, falaises [MPH] ; poste de secours et limite de domaine (position inconnue).
 
 ## ESTIMÉ

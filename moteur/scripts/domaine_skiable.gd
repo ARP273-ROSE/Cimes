@@ -35,6 +35,12 @@ var n_panneaux_securite: Dictionary = {}      # genre → nombre
 ## Enneigement de culture : canons déplaçables et perches fixes (Enneigement).
 var enneigement: Enneigement = null
 const PanneauxDirections: GDScript = preload("res://scripts/panneaux_directions.gd")
+const AmbiancePistes: GDScript = preload("res://scripts/ambiance_pistes.gd")
+var ambiance: Node3D = null             # piste fermée, bord de crête (AmbiancePistes)
+## Pistes fermées par réglage (indices de PistesDonnees.PISTES) : `fermer_piste`, `--pistes-fermees=Nom;Nom`. Le jeu
+## n'avait d'état ouvert / fermé que pour les pistes des tracés de course (SkieursPistes.pistes_fermees) : les deux
+## s'ajoutent dans `pistes_fermees()`.
+var fermees_reglage: Dictionary = {}
 var _piquets: Dictionary = {}           # piste → [côté −, côté +] : [[pied, tangente de l'axe]…]
 const R_DEPART: float = 40.0
 const R_ARRIVEE: float = 200.0
@@ -200,6 +206,13 @@ func construire(r: ReliefBuilder) -> void:
 	n_panneaux_securite = securite.compte
 	set_meta("mats", directions.mats)             # (bancs)
 	set_meta("securite", securite.poses)
+	# piste fermée (filet, banderole, plaque à chaîne) et bords de crête (25/12/2026)
+	ambiance = AmbiancePistes.new()
+	ambiance.name = "AmbiancePistes"
+	add_child(ambiance)
+	await ambiance.construire(self, directions)
+	if _abandon:
+		return
 	# canons à neige et perches en bord des pistes basses (22/12/2026)
 	enneigement = Enneigement.new()
 	enneigement.name = "Enneigement"
@@ -256,6 +269,8 @@ func construire(r: ReliefBuilder) -> void:
 	skieurs = SkieursPistes.new()
 	skieurs.name = "SkieursPistes"
 	skieurs.preparer(relief)
+	skieurs.fermees_reglage = fermees_reglage
+	skieurs.pistes_fermees = fermees_reglage.duplicate()
 	add_child(skieurs)
 	skieurs.croise.connect(func(t: String) -> void: skieur_croise.emit(t))
 	# tracés de Coupe du monde (Face de Bellevarde, OK) : portes, départ, arrivée ; coureurs à dossard
@@ -991,6 +1006,39 @@ func _indexer_axes() -> void:
 
 func _axes_pres(q: Vector2) -> Array:
 	return _cases_axes.get(Vector2i(floori(q.x / CASE_AXES), floori(q.y / CASE_AXES)), _SANS_AXE)
+
+
+## Ouvre ou ferme une piste par son nom (brut ou affiché, tous ses tronçons) : les skieurs l'évitent, sa barrière se pose
+## (AmbiancePistes). Renvoie le nombre de tronçons touchés.
+func fermer_piste(nom: String, ferme: bool = true) -> int:
+	var n: int = 0
+	var cle: String = nom.strip_edges().to_lower()
+	for i in range(PistesDonnees.PISTES.size()):
+		var brut: String = String(PistesDonnees.PISTES[i][0])
+		if brut == "" or (brut.to_lower() != cle and nom_affiche(brut).to_lower() != cle):
+			continue
+		n += 1
+		if ferme:
+			fermees_reglage[i] = true
+			if skieurs != null:
+				skieurs.pistes_fermees[i] = true
+		else:
+			fermees_reglage.erase(i)
+			if skieurs != null:
+				skieurs.pistes_fermees.erase(i)
+	return n
+
+
+## État du jeu : indices des pistes fermées (réglage, et celles que les skieurs tiennent pour fermées).
+func pistes_fermees() -> Dictionary:
+	var f: Dictionary = fermees_reglage.duplicate()
+	if skieurs != null:
+		f.merge(skieurs.pistes_fermees)
+	return f
+
+
+func piste_fermee(i: int) -> bool:
+	return fermees_reglage.has(i) or (skieurs != null and skieurs.pistes_fermees.has(i))
 
 
 func hors_piste(p: Vector3) -> bool:

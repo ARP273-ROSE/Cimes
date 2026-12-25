@@ -232,6 +232,7 @@ func _maj_jour() -> void:
 				for i in range(PistesDonnees.PISTES.size()):
 					if (p2["c"]["pistes"] as Array).has(PistesDonnees.PISTES[i][0]):
 						f[i] = true
+		f.merge(skieurs.fermees_reglage)
 		skieurs.pistes_fermees = f
 
 

@@ -328,12 +328,13 @@ func _poteau(racine: Node3D, p: Vector3, fleches: Array, chapeau: int) -> void:
 	var n: int = fleches.size()
 	var h: float = Y_BAS + PAS_FLECHE * n + (0.36 if chapeau >= 0 else 0.10)
 	# (au-dessus du matelas, un fer plat plus mince que les planches : il ne barre pas les noms)
-	bois.barre(p + Vector3(0, -ENFONCE, 0), p + Vector3(0, Y_BAS - 0.06, 0), 0.09, 0.09, 5)
-	bois.barre(p + Vector3(0, Y_BAS - 0.06, 0), p + Vector3(0, h, 0), 0.036, 0.036, 5)
-	# matelas bordeaux lacé, jusqu'au ras des flèches (photo)
+	# mât de bois clair (photos du 25/12/2026)
+	bois.barre(p + Vector3(0, -ENFONCE, 0), p + Vector3(0, Y_BAS - 0.06, 0), 0.09, 0.09, 8)
+	bois.barre(p + Vector3(0, Y_BAS - 0.06, 0), p + Vector3(0, h, 0), 0.036, 0.036, 8)
+	# matelas rouge lacé, jusqu'au ras des flèches (photo)
 	var d0: Vector2 = fleches[0][1]
-	bois.barre(p + Vector3(0, -0.6, 0), p + Vector3(0, 1.95, 0), 0.44, 0.44, 7)
-	bois.barre(p + Vector3(0, 1.95, 0), p + Vector3(0, 2.0, 0), 0.38, 0.38, 7)
+	bois.barre(p + Vector3(0, -0.6, 0), p + Vector3(0, 1.95, 0), 0.44, 0.44, 2)
+	bois.barre(p + Vector3(0, 1.95, 0), p + Vector3(0, 2.0, 0), 0.38, 0.38, 2)
 	for k in range(7):
 		var s: float = 1.0 if k % 2 == 0 else -1.0
 		bois.barre(p + Vector3(-s * 0.13, 0.05 + k * 0.27, 0.225), p + Vector3(s * 0.13, 0.27 + k * 0.27, 0.225), 0.018, 0.012, 0)
@@ -343,8 +344,8 @@ func _poteau(racine: Node3D, p: Vector3, fleches: Array, chapeau: int) -> void:
 		var ez: Vector3 = Vector3(-d.y, 0, d.x)
 		var o: Vector3 = p + Vector3(0, Y_BAS + PAS_FLECHE * (n - 1 - i) + H_FLECHE * 0.5, 0) + ex * 0.12
 		var b: Transform3D = Transform3D(Basis(ex, Vector3.UP, ez), o)
-		_planche(bois, b)
 		var bande: int = fleches[i][0]
+		_planche(bois, b, uni_piste(int(_bandes[bande][4])) if String(_bandes[bande][0]) == "piste" else 1)
 		var lf: float = L_FLECHE - 0.26
 		for s in [1.0, -1.0]:
 			# (languette côté pointe des deux côtés ; de dos, la pointe est à gauche : les deux parties s'échangent)
@@ -371,7 +372,7 @@ func _poteau(racine: Node3D, p: Vector3, fleches: Array, chapeau: int) -> void:
 
 
 ## Planche de bois sombre en flèche (pointe vers +X), 5 cm d'épaisseur.
-func _planche(l: RefCounted, b: Transform3D) -> void:
+func _planche(l: RefCounted, b: Transform3D, pointe: int = 4) -> void:
 	var x0: float = -L_FLECHE * 0.5
 	var x1: float = L_FLECHE * 0.5 - 0.15
 	var y: float = H_FLECHE * 0.5
@@ -380,3 +381,14 @@ func _planche(l: RefCounted, b: Transform3D) -> void:
 	for _k in range(5):
 		u.append(Atlas.Lot.uv_uni(4))
 	l.contour(b * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.025)), pts, u, 0.05, 4)
+	# pointe de la couleur de la piste, un rien plus épaisse que la planche (photos du 25/12/2026)
+	var tp: PackedVector2Array = PackedVector2Array([Vector2(x1 - 0.02, y), Vector2(x1 + 0.15, 0), Vector2(x1 - 0.02, -y)])
+	var ut: PackedVector2Array = PackedVector2Array()
+	for _k in range(3):
+		ut.append(Atlas.Lot.uv_uni(pointe))
+	l.contour(b * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.029)), tp, ut, 0.058, pointe, true)
+
+
+## Rang d'uni (PanneauxAtlas) de la couleur d'une piste.
+static func uni_piste(c: int) -> int:
+	return [6, 1, 2, 4][c] if c >= 0 and c < 4 else (9 if c == PistesDonnees.HAUTE_MONTAGNE else 3)
