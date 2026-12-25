@@ -339,7 +339,8 @@ def completer(releve: Path, complements: dict) -> dict:
             if regl["siege"] not in SIEGES:
                 raise SystemExit(f"ligne {cle} : siege « {regl['siege']} » inconnu ({', '.join(SIEGES)})")
             sieges[cle] = regl["siege"]
-    if (isinstance(cabines, dict) and cabines) or entrainements or sieges:
+    # (des « cables » seuls suffisent : sans livrée ni entraînement, ils n'étaient pas écrits)
+    if (isinstance(cabines, dict) and cabines) or entrainements or sieges or complements.get("cables"):
         cabines = cabines if isinstance(cabines, dict) else {}
         connues = {json.loads(f.read_text(encoding="utf-8")).get("cle") for f in releve.glob("*.json")
                    if f.name not in ("station.json",) and not f.name.startswith("geometrie")}

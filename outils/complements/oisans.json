@@ -658,6 +658,12 @@
     "lent": 5.0,
     "acc": 0.4
    }
+  },
+  "3s_jandri_i": {
+   "style_gare": "beton_verre"
+  },
+  "3s_jandri_ii": {
+   "style_gare": "beton_verre"
   }
  },
  "troncons": [

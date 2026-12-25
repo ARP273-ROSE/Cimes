@@ -610,6 +610,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			e["cavaliers"] = v["cavaliers"]
 		if (v as Dictionary).get("gare_batie") is String and String(v["gare_batie"]) in ["amont", "aval", "les_deux"]:
 			e["gare_batie"] = String(v["gare_batie"])
+		# allure des gares d'un 3S (LigneRemontee._gare_3s) : liste fermée ; sans réglage, chalet en bas, volume sombre en haut
+		if (v as Dictionary).get("style_gare") is String and String(v["style_gare"]) in ["beton_verre", "lames_bois", "solaire"]:
+			e["style_gare"] = String(v["style_gare"])
 		# bout du tracteur d'un va-et-vient derrière le quai : hauteur (m, depuis le quai) où il file après sa poulie de
 		# renvoi — au-dessus du câble, il monte vers une machinerie à l'étage (sans réglage : il plonge sous le quai)
 		for cr in ["renvoi_tracteur_aval", "renvoi_tracteur_amont"]:
@@ -1005,7 +1008,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			# modèle des gares d'un télésiège fixe (Bossons), entraînement à cardans d'un débrayable, siège d'un télésiège
 			# (completer_station.py)
 			var r: Dictionary = {}
-			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege"]:
+			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare"]:
 				if (cables[cle_c] as Dictionary).has(k):
 					r[k] = cables[cle_c][k]
 			if not r.is_empty():

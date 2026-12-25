@@ -3447,10 +3447,17 @@ func _gare_3s(g: Node3D, znez: float, zc: float, aval: bool) -> void:
 			if float(bd[1]) - float(bd[0]) > 0.01 and float(bd[3]) - float(bd[2]) > 0.01:
 				RemonteeKit.boite_en(g, Vector3(float(bd[1]) - float(bd[0]), 0.06, float(bd[3]) - float(bd[2])),
 					Vector3((float(bd[0]) + float(bd[1])) * 0.5, 0.0, (float(bd[2]) + float(bd[3])) * 0.5), "beton")
-	# (vidéos de la ligne) — aval : chalet à deux
-	# pignons, pierre en bas, bardage bois en haut, toits bruns ; amont :
-	# volume sombre à toit plat couvert de panneaux solaires
-	if aval:
+	# allure de la gare (réglage « style_gare », d'après les reportages des lignes ; cotes ESTIMÉES) :
+	#   sans réglage : chalet à deux pignons en bas, volume sombre à panneaux solaires en haut (vidéos de la ligne)
+	#   beton_verre  : béton brut, pignons vitrés, toit à une pente, habillage en losanges gris et blancs en bas
+	#   lames_bois   : halle de béton enveloppée de lames de bois claires verticales en bas ; coque de béton en haut
+	#   solaire      : boîte noire couverte de panneaux photovoltaïques en bas ; coque sombre dans le rocher en haut
+	var style: String = String(reglage("style_gare", ""))
+	var m_p: String = "pierre" if style == "" else "beton"                 # piliers, soubassement, fronton
+	var m_b: String = "cabine_noire" if style == "" else ("peinture_anthracite" if style == "solaire" else "beton")
+	if style != "":
+		_toit_3s(g, style, aval, hx, hr, z_av, z_ar, sg)
+	elif aval:
 		for sx in [-1.0, 1.0]:
 			RemonteeKit.boite_en(g, Vector3(0.14, 2.0, lz + 0.2), Vector3(sx * (hx + 0.07), hr - 1.0, zm), "bois_fonce")
 		RemonteeKit.boite_en(g, Vector3(2.0 * hx, 2.0, 0.14), Vector3(0, hr - 1.0, z_av - sg * 0.07), "bois_fonce")
@@ -3489,7 +3496,7 @@ func _gare_3s(g: Node3D, znez: float, zc: float, aval: bool) -> void:
 	for k in range(1, 4):
 		piliers.append(Vector3(lerpf(-hx, hx, float(k) / 4.0), 0, z_ar))
 	for p in piliers:
-		RemonteeKit.boite_en(g, Vector3(1.1, hr, 1.1), p + Vector3(0, hr * 0.5, 0), "pierre")
+		RemonteeKit.boite_en(g, Vector3(1.1, hr, 1.1), p + Vector3(0, hr * 0.5, 0), m_p)
 	# verrières le long de la salle d'embarquement ; derrière le demi-tour, la
 	# salle de la tension (aval) ou des machines (amont), bardée, sans vitres
 	var z_cl: float = zc + sg * (voie * 0.5 + 3.0)
@@ -3504,13 +3511,13 @@ func _gare_3s(g: Node3D, znez: float, zc: float, aval: bool) -> void:
 	for sx in [-1.0, 1.0]:
 		for seg in [[z_av, zp[0]], [zp[1], z_ar]]:
 			var la: float = absf(float(seg[1]) - float(seg[0]))
-			RemonteeKit.boite_en(g, Vector3(0.5, 1.0, la), Vector3(sx * hx, 0.5, (float(seg[0]) + float(seg[1])) * 0.5), "pierre")
+			RemonteeKit.boite_en(g, Vector3(0.5, 1.0, la), Vector3(sx * hx, 0.5, (float(seg[0]) + float(seg[1])) * 0.5), m_p)
 		for seg2 in [[z_av, zp[0]], [zp[1], z_cl]]:
 			var lb: float = absf(float(seg2[1]) - float(seg2[0]))
 			RemonteeKit.boite_en(g, Vector3(0.06, hr - 1.0, lb), Vector3(sx * hx, 1.0 + (hr - 1.0) * 0.5, (float(seg2[0]) + float(seg2[1])) * 0.5), "vitre_teintee")
 		# baie : linteau, montants, seuil, panneau
 		var zpm: float = (float(zp[0]) + float(zp[1])) * 0.5
-		RemonteeKit.boite_en(g, Vector3(0.5, hr - 2.6, 3.2), Vector3(sx * hx, 2.6 + (hr - 2.6) * 0.5, zpm), "pierre")
+		RemonteeKit.boite_en(g, Vector3(0.5, hr - 2.6, 3.2), Vector3(sx * hx, 2.6 + (hr - 2.6) * 0.5, zpm), m_p)
 		for zz in zp:
 			RemonteeKit.boite_en(g, Vector3(0.6, 2.6, 0.2), Vector3(sx * hx, 1.3, float(zz)), "noir_mat")
 		var lab: MeshInstance3D = RemonteeKit.texte_fige(g, "ENTRÉE\nSORTIE", 40, 0.004, Color(0.55, 0.05, 0.08))
@@ -3521,25 +3528,25 @@ func _gare_3s(g: Node3D, znez: float, zc: float, aval: bool) -> void:
 			var zz: float = lerpf(z_av, z_cl, float(k) / n_m)
 			RemonteeKit.boite_en(g, Vector3(0.10, hr - 1.0, 0.08), Vector3(sx * hx, 1.0 + (hr - 1.0) * 0.5, zz), "noir_mat")
 		RemonteeKit.boite_en(g, Vector3(0.10, 0.10, lz_v), Vector3(sx * hx, 1.0 + (hr - 1.0) * 0.5, zm_v), "noir_mat")
-		RemonteeKit.boite_en(g, Vector3(0.25, hr - 1.0, lz_m), Vector3(sx * hx, 1.0 + (hr - 1.0) * 0.5, zm_m), "cabine_noire")
-	RemonteeKit.boite_en(g, Vector3(2.0 * hx, 1.0, 0.5), Vector3(0, 0.5, z_ar), "pierre")
-	RemonteeKit.boite_en(g, Vector3(2.0 * hx, hr - 1.0, 0.25), Vector3(0, 1.0 + (hr - 1.0) * 0.5, z_ar), "cabine_noire")
+		RemonteeKit.boite_en(g, Vector3(0.25, hr - 1.0, lz_m), Vector3(sx * hx, 1.0 + (hr - 1.0) * 0.5, zm_m), m_b)
+	RemonteeKit.boite_en(g, Vector3(2.0 * hx, 1.0, 0.5), Vector3(0, 0.5, z_ar), m_p)
+	RemonteeKit.boite_en(g, Vector3(2.0 * hx, hr - 1.0, 0.25), Vector3(0, 1.0 + (hr - 1.0) * 0.5, z_ar), m_b)
 	# cloison entre la salle d'embarquement et la machinerie : deux trumeaux
 	# de part et d'autre du passage des câbles, imposte au-dessus
 	var rp3: float = rayon_poulie()
 	for sx2 in [-1.0, 1.0]:
 		var xa: float = rp3 + 1.3
-		RemonteeKit.boite_en(g, Vector3(hx - xa, hr, 0.3), Vector3(sx2 * (xa + hx) * 0.5, hr * 0.5, z_cl), "pierre")
+		RemonteeKit.boite_en(g, Vector3(hx - xa, hr, 0.3), Vector3(sx2 * (xa + hx) * 0.5, hr * 0.5, z_cl), m_p)
 	# (imposte au-dessus des grandes poulies bleues de renvoi, à cheval sur la cloison côté aval : elles tournaient
 	# dans l'imposte — retour d'essai PC/PWA du 01/12/2026 : « les poulies bleues en bas du 3S tournent dans le
 	# plafond » ; sommet des poulies à y_plafond − 1,05, imposte 0,25 m au-dessus)
 	var y_imp: float = H_CABLE_GARE + 1.4
 	if aval:
 		y_imp = maxf(y_imp, hr - 0.2 - Machinerie3S.H_RENVOIS + 0.25)
-	RemonteeKit.boite_en(g, Vector3(2.0 * (rp3 + 1.3), hr - y_imp, 0.3), Vector3(0, hr - (hr - y_imp) * 0.5, z_cl), "pierre")
+	RemonteeKit.boite_en(g, Vector3(2.0 * (rp3 + 1.3), hr - y_imp, 0.3), Vector3(0, hr - (hr - y_imp) * 0.5, z_cl), m_p)
 	# fronton côté ligne, au-dessus du passage des cabines
 	var h_pass: float = H_CABLE_GARE + 1.6
-	RemonteeKit.boite_en(g, Vector3(2.0 * hx, hr - h_pass, 0.5), Vector3(0, h_pass + (hr - h_pass) * 0.5, z_av), "pierre")
+	RemonteeKit.boite_en(g, Vector3(2.0 * hx, hr - h_pass, 0.5), Vector3(0, h_pass + (hr - h_pass) * 0.5, z_av), m_p)
 	# gros pilier rond au centre du demi-tour, sous l'anneau rouge (vidéos :
 	# anthracite en bas, blanc à bande grise en haut)
 	var hpil: float = Y_CAPOT + H_CABLE_GARE + 0.2
@@ -3617,6 +3624,65 @@ func _gare_3s(g: Node3D, znez: float, zc: float, aval: bool) -> void:
 
 
 ## Pignon triangulaire (x0..x1 à la base y, sommet + h au milieu), plan z.
+## Toit et habillage des gares de 3S qui ont leur allure propre (réglage « style_gare »). Tout est posé à 5 cm au
+## moins des murs : pas de surfaces confondues.
+func _toit_3s(g: Node3D, style: String, aval: bool, hx: float, hr: float, z_av: float, z_ar: float, sg: float) -> void:
+	var zm: float = (z_av + z_ar) * 0.5
+	var lz: float = absf(z_ar - z_av)
+	if style == "beton_verre":
+		# toit à une pente (plus haut d'un côté), rive épaisse ; bandeau de béton sous la rive
+		var pente: float = 0.07
+		var w: float = (2.0 * hx + 2.4) / cos(pente)
+		RemonteeKit.boite(g, Vector3(w, 0.45, lz + 2.4), Transform3D(Basis(Vector3.BACK, pente), Vector3(0, hr + 0.25 + hx * tan(pente), zm)), "peinture_anthracite")
+		for sx in [-1.0, 1.0]:
+			RemonteeKit.boite_en(g, Vector3(0.16, 1.2, lz + 0.3), Vector3(sx * (hx + 0.33), hr - 0.6, zm), "beton")
+		if aval:
+			# losanges gris et blancs sur les murs de la salle des machines, côté fond
+			var z_cl: float = (l_gare if aval else -longueur_h() - l_gare) + sg * (voie * 0.5 + 3.0)
+			var n: int = maxi(2, int(absf(z_ar - z_cl) / 1.5))
+			var b45: Basis = Basis(Vector3.RIGHT, PI * 0.25)
+			for sx in [-1.0, 1.0]:
+				for r in range(3):
+					for k in range(n):
+						var z: float = lerpf(z_cl, z_ar, (k + 0.5 + 0.5 * (r % 2)) / (n + 0.5))
+						RemonteeKit.boite(g, Vector3(0.05, 1.0, 1.0), Transform3D(b45, Vector3(sx * (hx + 0.20), 1.9 + r * 1.45, z)),
+							"blanc_plaque" if (k + r) % 2 == 0 else "peinture_gris")
+	elif style == "lames_bois" and aval:
+		# toit plat débordant, clair dessous ; lames de bois verticales tout autour, au-dessus du passage
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 3.0, 0.40, lz + 3.0), Vector3(0, hr + 0.20, zm), "peinture_anthracite")
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 2.8, 0.06, lz + 2.8), Vector3(0, hr - 0.05, zm), "bardage_clair")
+		var y0: float = 2.9
+		var n_l: int = int(lz / 0.45)
+		for sx in [-1.0, 1.0]:
+			for k in range(n_l + 1):
+				RemonteeKit.boite_en(g, Vector3(0.22, hr - y0, 0.07), Vector3(sx * (hx + 0.75), (hr + y0) * 0.5, lerpf(z_av, z_ar, float(k) / n_l)), "bardage_clair")
+			RemonteeKit.boite_en(g, Vector3(0.10, 0.12, lz), Vector3(sx * (hx + 0.62), y0 + 0.06, zm), "galva_pylone")
+		var n_f: int = int(2.0 * hx / 0.45)
+		for k in range(n_f + 1):
+			RemonteeKit.boite_en(g, Vector3(0.07, hr - y0, 0.22), Vector3(lerpf(-hx, hx, float(k) / n_f), (hr + y0) * 0.5, z_ar + sg * 0.75), "bardage_clair")
+	elif style == "solaire" and aval:
+		# boîte noire : toit plat, panneaux photovoltaïques sur les deux longs côtés et le fond, au-dessus du soubassement
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.2, 0.35, lz + 1.2), Vector3(0, hr + 0.175, zm), "peinture_anthracite")
+		var n_p: int = maxi(2, int(lz / 1.7))
+		for sx in [-1.0, 1.0]:
+			for r in range(3):
+				var y: float = lerpf(1.3, hr, (r + 0.5) / 3.0)
+				for k in range(n_p):
+					RemonteeKit.boite_en(g, Vector3(0.05, (hr - 1.3) / 3.0 - 0.06, lz / n_p - 0.06), Vector3(sx * (hx + 0.34), y, lerpf(z_av, z_ar, (k + 0.5) / n_p)), "panneau_solaire")
+		var n_x: int = maxi(2, int(2.0 * hx / 1.7))
+		for r in range(3):
+			for k in range(n_x):
+				RemonteeKit.boite_en(g, Vector3(2.0 * hx / n_x - 0.06, (hr - 1.3) / 3.0 - 0.06, 0.05),
+					Vector3(lerpf(-hx, hx, (k + 0.5) / n_x), lerpf(1.3, hr, (r + 0.5) / 3.0), z_ar + sg * 0.22), "panneau_solaire")
+	else:
+		# coque épaisse à toit plat (gare d'altitude adossée au rocher), auvent court au-dessus du passage des cabines
+		var m: String = "peinture_anthracite" if style == "solaire" else "beton"
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.4, 0.8, lz + 1.4), Vector3(0, hr + 0.4, zm), m)
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.4, 0.8, 2.2), Vector3(0, hr + 0.4, z_av - sg * 1.8), m)
+		for sx in [-1.0, 1.0]:
+			RemonteeKit.boite_en(g, Vector3(0.5, hr, 2.2), Vector3(sx * (hx + 0.45), hr * 0.5, z_av - sg * 1.8), m)
+
+
 func _pignon(g: Node3D, x0: float, x1: float, y: float, h: float, z: float, m: String) -> void:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

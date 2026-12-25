@@ -7,6 +7,8 @@
 2. [x] Machinerie du Plan de l'Aiguille (44dc4c9) : bancs OK, chemin à pied quai → salle prouvé ; cotes ESTIMÉES. Reste à voir en jeu : fosse au milieu de la halle, raccord du culot de porteur du tronçon 1. Groupes électrogènes du sous-sol non faits.
 3. [ ] Sols qui clignotent, suite (`banc_sols_gares`) : dalles des téléphériques Fornet et génériques relevées de 4 cm (72 et 122 m² disparus, montées OK) ; dalle de la gare de la Pointe Helbronner (826 m²) relevée, à remesurer avec le prochain paquet de Chamonix ; reste : plancher des cabines de téléphérique à quai. Cinq causes déjà corrigées (cb9dbfb), jamais vues à l'écran.
 4. [ ] Nouvelles stations (Lioran, Sancy, Arcs – La Plagne, Oisans, Jungfrau) : les regarder avec leur décor HD ; vues de Charlannes et des Chômets ; décor dans le gabarit des trains (cc64 à 7421–7438 ; r66 à 142–159 et 1887–1978) ; quai du Sancy ; bouton RELANCER des versions sur un vrai écran ; version imposée par l'hôte en réseau.
+4 bis. [ ] Gares de 3S à leur allure propre (demande du 25/12 : toutes avaient le dessin de Val d'Isère) : réglage `style_gare` — Jandri béton et verre, Eiger Express lames de bois, Matterhorn Glacier Ride panneaux solaires ; cotes ESTIMÉES d'après les reportages. Restent : Prodains (voûte de bois, clé `t3s_`), Grands Montets ; intérieurs communs.
+- Météo réelle : FAIT le 25/12 (b9fecff) — relevés au bas, au milieu et au sommet de chaque domaine, vent, nuages, neige et température à l'altitude où l'on est. Non vu à l'écran.
 5. [ ] Quais à 60 cm des autres télécabines (encore 0,15 m).
 6. [ ] Publier la 0.2.30 : paquets des cinq stations, 3 Vallées, Zermatt, Chamonix ; packs HD ; suite complète des tests ; pages web ; aide, manuel, nouveautés ; prévenir la session du funiculaire.
 

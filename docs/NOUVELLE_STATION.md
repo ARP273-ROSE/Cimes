@@ -191,6 +191,8 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   et sans cavaliers (par défaut : deux porteurs, des cavaliers). Aussi : `tracteurs` (2 : deux câbles tracteurs par voie), `voie` (écart des deux voies, m),
   `chariot` (`"rouge"` ou `"gris"`), `pylones` (`"sombres"` : treillis peint foncé) et `fut_pylone`
   (`[côté en tête, fruit]` : fût effilé dans le sens de la ligne, en mètres et mètres par mètre de hauteur).
+  `style_gare` (3S seulement : `"beton_verre"`, `"lames_bois"` ou `"solaire"` ; sans réglage, chalet en bas et volume
+  sombre en haut) : allure des deux gares.
   `gare_batie` (`"amont"`, `"aval"` ou `"les_deux"`) : la gare est dessinée par un édifice de la station, le moteur
   n'y pose que le quai (pas de bâtiment générique en doublon ; sur une boucle, la poulie seule).
   `renvoi_tracteur_aval`, `renvoi_tracteur_amont` (m, depuis le quai, téléphérique va-et-vient) : hauteur où file le
