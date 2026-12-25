@@ -103,7 +103,7 @@ func _tph(lg: LigneRemontee) -> bool:
 ## d'arrivée, banc du 16/12/2026 à Zermatt et aux 3 Vallées)
 func _a_pied(lg: LigneRemontee) -> bool:
 	return lg.famille.begins_with("cabine") and not lg.vaetvient() and not lg.pulsee() \
-		and (lg.funitel() or lg.tricable() or _par_porte or LigneRemontee.GareTcdModerne.ligne(lg))
+		and (lg.funitel() or lg.tricable() or _par_porte or LigneRemontee.GareTcdModerne.quai_releve(lg))
 
 
 ## Où il attend (repère de la ligne) : sur le quai, à `ecart` m du flanc des cabines, 2 m avant la ligne d'arrêt (les
@@ -119,7 +119,7 @@ func _attente_quai(lg: LigneRemontee, ecart: float, ici: bool = false) -> Vector
 		var sb: float = b.s_gare(false, float(qi[1]))
 		var qb: Vector3 = (b._point_cable(sb)[0] as Vector3) + b._dehors(sb) * (b.demi_interieur().x + 0.35 + ecart)
 		qb.y = b.terrain(b.longueur_h()) + 0.05 + (Machinerie3S.H_QUAI if b.tricable() else 0.0)
-		if LigneRemontee.GareTcdModerne.ligne(b):
+		if LigneRemontee.GareTcdModerne.quai_releve(b):
 			qb.y += LigneRemontee.GareTcdModerne.hauteur(b, false, qb)
 		return lg.global_transform.affine_inverse() * (b.global_transform * qb)
 	var l: float = lg.longueur_zone(true)
@@ -127,7 +127,7 @@ func _attente_quai(lg: LigneRemontee, ecart: float, ici: bool = false) -> Vector
 	var p: Vector3 = lg._point_cable(s)[0]
 	var q: Vector3 = Vector3(p.x, 0.0, p.z) + lg._dehors(s) * (lg.demi_interieur().x + 0.35 + ecart)
 	return Vector3(q.x, lg.terrain(0.0) + 0.05 + (Machinerie3S.H_QUAI if lg.tricable() else 0.0)
-		+ (LigneRemontee.GareTcdModerne.hauteur(lg, true, q) if LigneRemontee.GareTcdModerne.ligne(lg) else 0.0), q.z)
+		+ (LigneRemontee.GareTcdModerne.hauteur(lg, true, q) if LigneRemontee.GareTcdModerne.quai_releve(lg) else 0.0), q.z)
 
 
 ## Marche pulsée (Panoramic) : petites cabines fermées en trains, arrêtées quelques secondes en gare (prolongé tant
@@ -285,7 +285,7 @@ var _cible_ski: Vector3 = Vector3.INF
 
 func _piloter_ski() -> void:
 	var sk: SkieurJoueur = _main.get("skieur") if _main != null else null
-	if sk == null or _lg == null or not (_phase in [2, 10]) or not sk.chausse or sk.embarque or not LigneRemontee.GareTcdModerne.ligne(_lg):
+	if sk == null or _lg == null or not (_phase in [2, 10]) or not sk.chausse or sk.embarque or not LigneRemontee.GareTcdModerne.quai_releve(_lg):
 		if _cible_ski != Vector3.INF:
 			_cible_ski = Vector3.INF
 			sk.entree = Vector2.ZERO
@@ -477,7 +477,7 @@ func _tick() -> void:
 			for e in rm.lignes:
 				var lg: LigneRemontee = e[0]
 				if "--modernes" in OS.get_cmdline_user_args():
-					if LigneRemontee.GareTcdModerne.ligne(lg):
+					if LigneRemontee.GareTcdModerne.quai_releve(lg):
 						print("       télécabine moderne : %s (%s, %d, %d places, %.0f m)" % [lg.name, lg.famille, lg.annee, lg.places_tc(), lg.longueur_h()])
 						if _a_faire.size() < 2:
 							_a_faire.append(lg)
@@ -565,7 +565,7 @@ func _tick() -> void:
 			sk.dernier_sol = q
 			_phase = 2
 			_t = 0.0
-			if LigneRemontee.GareTcdModerne.ligne(_lg):
+			if LigneRemontee.GareTcdModerne.quai_releve(_lg):
 				if sk.chausse:
 					sk.basculer_ski(true)
 				if not _repris:
@@ -643,7 +643,7 @@ func _tick() -> void:
 				if _a_pied(_lg):
 					_verif("%s : entré à pied par la porte, dans la cabine visée" % _lg.name, int(rm.a_bord[1]) == _cab_visee and rm.a_bord[0] == _lg_quai(_lg),
 						"cabine %d, visée %d" % [int(rm.a_bord[1]), _cab_visee])
-				if "--a-ski" in OS.get_cmdline_user_args() and LigneRemontee.GareTcdModerne.ligne(_lg):
+				if "--a-ski" in OS.get_cmdline_user_args() and LigneRemontee.GareTcdModerne.quai_releve(_lg):
 					var vs: VehiculeRemontee = (rm.a_bord[0] as LigneRemontee).vehicule(int(rm.a_bord[1]))
 					_verif("%s : ses skis dans les fentes de la cabine" % _lg.name, vs.skis_fentes.visible and vs._skis_joueur,
 						"%d paire(s) pour %d passager(s)" % [vs.skis_fentes.multimesh.visible_instance_count, vs._pax_n])

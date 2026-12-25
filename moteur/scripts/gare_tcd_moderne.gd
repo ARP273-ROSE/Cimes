@@ -41,6 +41,21 @@ static func ligne(l: LigneRemontee) -> bool:
 	return Cab.ligne(l)
 
 
+## Quai relevé à 0,60 m au-dessus d'une fosse : toutes les télécabines débrayables (demande d'utilisateur du 24/12/2026 :
+## « tous les quais des 3S et TCD à 60 cm »), cabine moderne ou non ; les rampes de portes et le modèle de cabine
+## restent ceux de `ligne`. Restent au quai bas : petites cabines anciennes (œufs), lignes pulsées ou à pinces fixes.
+## Lignes laissées sur quai bas : au banc (25/12/2026), le piéton qui longe le quai y passe le bord entre deux cabines.
+const QUAI_BAS: Array = ["tcd6_mont_chery"]
+
+
+static func quai_releve(l: LigneRemontee) -> bool:
+	if Cab.ligne(l):
+		return true
+	return l.famille.begins_with("cabine") and not l.fixe() and not l.pulsee() \
+		and l.famille not in ["cabine_3s", "cabine_tph", "cabine_funitel", "cabine_funi", "cabine_ancienne"] \
+		and not (String(l.name) in VehiculeRemontee.OEUF_LIGNES) and not (String(l.name) in QUAI_BAS)
+
+
 static func y_quai() -> float:
 	return H_QUAI + Y_DALLE
 
@@ -318,6 +333,20 @@ class Garde extends Node3D:
 				sk.dernier_sol = q
 		else:
 			_t_fosse = 0.0
+
+	## Une cabine aux portes ouvertes se trouve au droit de `p` (repère de la ligne).
+	func devant_une_porte(p: Vector3) -> bool:
+		for i in range(lg.nombre_vehicules()):
+			var s: float = float(lg._vehicules[i][1])
+			if String(lg.zone(s)[0]) != ("gare_aval" if aval else "gare_amont"):
+				continue
+			var v: VehiculeRemontee = lg.vehicule(i)
+			if v == null or v._etat_anim[3] < 0.7:
+				continue
+			var loc: Vector3 = v.transform.affine_inverse() * Vector3(p.x, v.position.y, p.z)
+			if absf(loc.z) <= DEMI_PORTE + 0.15 and absf(loc.x) < 2.6:
+				return true
+		return false
 
 	func va_a_la_porte(p: Vector3, sk: SkieurJoueur) -> bool:
 		for i in range(lg.nombre_vehicules()):

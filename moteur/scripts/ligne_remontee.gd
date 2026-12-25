@@ -423,7 +423,7 @@ func _reglages_trace() -> void:
 	if famille.begins_with("cabine") and famille not in ["cabine_3s", "cabine_tph", "cabine_funitel"]:
 		# (suspente plus longue sur cette ligne : câble en gare relevé d'autant, plancher au niveau du quai)
 		H_CABLE_GARE += VehiculeRemontee.h_susp_cabine_ligne(String(name), famille, places_tc()) - VehiculeRemontee.H_SUSP_CABINE
-		if GareTcdModerne.ligne(self):
+		if GareTcdModerne.quai_releve(self):
 			H_CABLE_GARE += GareTcdModerne.RELEVE      # (quai au-dessus de sa fosse)
 	l_gare = l_gare_pour(famille)
 	if jumelee != null and role == "bas" and not continu:
@@ -2826,7 +2826,7 @@ func _gare(aval: bool) -> void:
 	var l_th: float = 2.0 * l_gare + PI * voie * 0.5
 	# (télésièges : plus de bande jaune, c'est le tapis et son « STOP » qui marquent l'arrêt — demande
 	# d'utilisateur du 06/11/2026)
-	if famille.begins_with("cabine") and not GareTcdModerne.ligne(self):
+	if famille.begins_with("cabine") and not GareTcdModerne.quai_releve(self):
 		# (seuil de 5 cm, pied sous le sol : à 2 cm du relief nivelé, il lui disputait l'affichage — banc_sols_gares)
 		RemonteeKit.boite_en(g, Vector3(voie * 0.5 + 0.8, 0.15, 0.12), Vector3(xb * 0.6, -0.025, znez + signf(dz) * (l_th - x_arret(l_th) + 0.5)), "jaune_securite")
 	# (funitel : la seconde poulie aussi hors de la fusion — fondue dans le maillage fixe de la gare, son nœud tournait
@@ -2854,7 +2854,7 @@ const QUAI_NEZ: float = 0.30
 func _quais_cabine(g: Node3D, aval: bool) -> void:
 	if tricable() or famille == "cabine_tph" or famille == "cabine_funi":
 		return
-	if GareTcdModerne.ligne(self):
+	if GareTcdModerne.quai_releve(self):
 		GareTcdModerne.quais(self, g, aval)
 		return
 	var s0: float = s_gare(aval, 0.0)
@@ -4721,12 +4721,12 @@ func point_embarquement(aval: bool) -> Vector3:
 		var sb: float = b.s_gare(not aval, float(qi[1]))
 		var pb: Vector3 = b._point_cable(sb)[0]
 		pb.y = b.terrain(b.longueur_h() if aval else 0.0) + 0.05
-		if GareTcdModerne.ligne(b):
+		if GareTcdModerne.quai_releve(b):
 			pb += b._dehors(sb) * 2.1
 			pb.y += GareTcdModerne.hauteur(b, not aval, pb)
 		return global_transform.affine_inverse() * (b.global_transform * pb)
 	var p: Vector3 = _point_cable(s_gare(aval, x_arret(longueur_zone(aval))))[0]
-	if GareTcdModerne.ligne(self):
+	if GareTcdModerne.quai_releve(self):
 		# (sur le quai : le chemin des cabines passe au-dessus de la fosse)
 		p += _dehors(s_gare(aval, x_arret(longueur_zone(aval)))) * 2.1
 		p.y = terrain(0.0 if aval else longueur_h()) + 0.05

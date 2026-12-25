@@ -70,7 +70,7 @@ func _classe(lg: LigneRemontee) -> String:
 		elif lg.has_method("_modele_gares") and String(lg.call("_modele_gares")) != "":
 			c += "|" + String(lg.call("_modele_gares"))
 		return c
-	if LigneRemontee.GareTcdModerne.ligne(lg):
+	if LigneRemontee.GareTcdModerne.quai_releve(lg):
 		c += "|moderne"
 	if lg.gare_oeuf() != null:
 		c += "|oeuf"

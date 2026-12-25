@@ -2614,7 +2614,7 @@ func _asseoir_cabine(lg: LigneRemontee, i: int, k: int, zn: String, avant: bool)
 	# on monte en cabine à pied : chaussé, on déchausse et les skis vont
 	# au porte-skis, sur les vantaux des portes (retour d'utilisateur, 23/10/2026)
 	# (télécabine moderne : déjà déchaussé au pied du quai, skis à la main — GareTcdModerne.Garde)
-	var skis: bool = skieur.chausse or skieur.has_meta("skis_main") and LigneRemontee.GareTcdModerne.ligne(lg)
+	var skis: bool = skieur.chausse or skieur.has_meta("skis_main") and LigneRemontee.GareTcdModerne.quai_releve(lg)
 	if skieur.has_meta("skis_main"):
 		skieur.remove_meta("skis_main")
 	_guet = []
@@ -2708,7 +2708,7 @@ func ressortir_cabine() -> String:
 	skieur.velocity = Vector3.ZERO
 	skieur.support = null
 	skieur._skis.visible = true
-	if _skis_cabine and LigneRemontee.GareTcdModerne.ligne(lg):
+	if _skis_cabine and LigneRemontee.GareTcdModerne.quai_releve(lg):
 		skieur.set_meta("skis_main", true)
 	_skis_cabine = false
 	var pied: Vector3 = skieur.global_position if lg.vaetvient() else p_place + Vector3(0, 0.05, 0)
