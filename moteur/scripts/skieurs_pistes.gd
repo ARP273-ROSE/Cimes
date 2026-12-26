@@ -288,11 +288,26 @@ func _nouvel_agent(c: Vector2, r0: float) -> Dictionary:
 		ag["v"] = _rng.randf_range(2.5, 4.0)
 		ag["amp"] = _rng.randf_range(1.0, 3.0)
 		ag["per"] = _rng.randf_range(10.0, 16.0)
-	elif r < 0.31 or type_force == "tombe":
+	elif (r < 0.31 and not _pres_d_une_gare(_point(i, s))) or type_force == "tombe":
 		ag["type"] = "tombe"
 		ag["v"] = 0.0
 		ag["casque"] = _rng.randf() < 0.5
 	return ag
+
+
+## Personne ne reste couché dans une gare : la moitié des nouveaux skieurs apparaissent à l'arrivée d'une remontée, et
+## un sur vingt-cinq est « tombé » (immobile, sur le flanc, skis à côté) — l'un d'eux gisait sur le tapis de débarquement
+## d'un télésiège (26/12/2026). À moins de R_GARE_TOMBE m d'une gare (quai, aire de départ et d'arrivée), il skie.
+const R_GARE_TOMBE: float = 60.0
+
+
+func _pres_d_une_gare(p: Vector2) -> bool:
+	for st in _stations:
+		for bout in ["aval", "amont"]:
+			var g: Vector3 = st[bout]
+			if Vector2(g.x, g.z).distance_to(p) < R_GARE_TOMBE:
+				return true
+	return false
 
 
 ## Élèves du moniteur `chef` : de 3 à 6, dans sa trace, PAS_ELEVES m derrière l'un l'autre.
