@@ -301,51 +301,105 @@ static func _galet_voile(v: VehiculeRemontee, pere: Node3D, p: Vector3, r: float
 ## chariot (mâchoires sur le porteur, leviers noirs), attache et culots des deux tracteurs sous la tête. `enjambe` :
 ## la tête descend des deux côtés du porteur (ligne sans pylône) ; sinon d'un seul, côté suspente. Galets Ø 0,31 m hors
 ## joues au pas de 0,36 m, chariot de 3,3 m : ESTIMÉS sur les photos (un dixième de la longueur par galet).
+## Retour d'utilisateur du 26/12/2026 (« le chariot à améliorer ») : la poutre cachait les galets à mi-hauteur et
+## n'était qu'une boîte. Elle est en fuseau (haute à la tête, fine aux bouts : photo prise sous le chariot), posée
+## AU-DESSUS des galets qu'on voit entiers ; chaque balancier pend à sa chape par un axe apparent ; garde-câbles
+## et racleurs aux deux bouts ; frein de chariot avec sa centrale jaune, ses vérins et sa manivelle noire ; chapes et
+## axes des culots des tracteurs ; écrou et couronne de boulons de l'axe de la suspente. Cotes ESTIMÉES.
 static func _chariot_huit(v: VehiculeRemontee, ch: Node3D, c: float, m: String, enjambe: bool) -> void:
 	var r: float = 0.125
 	var e: float = 0.36
 	var yg: float = r + PyloneRemontee.R_CABLE
 	var ax: Basis = Basis(Vector3.FORWARD, PI * 0.5)
 	var flancs: Array = [-1.0, 1.0] if enjambe else [c]
+	var y_bas: float = yg + 0.125                 # dessous des longerons : les joues des galets (r × 1,24) passent juste dessous
+	var h_tete: float = 0.40                      # hauteur de la poutre à la tête, et au bout
+	var h_bout: float = 0.17
 	for z0 in [-1.20, -0.52, 0.52, 1.20]:
 		var pn: Node3D = v._paire_tph(ch, 0.0, z0, e)
 		for sj in [-1.0, 1.0]:
 			_galet_voile(v, pn, Vector3(0, yg, sj * e * 0.5), r)
+			# axe du galet, tête apparente de chaque côté du balancier
+			RemonteeKit.cylindre(pn, 0.026, 0.026, 0.25, Transform3D(ax, Vector3(0, yg, sj * e * 0.5)), "acier_noir", 8)
 		for sf in [-1.0, 1.0]:
-			RemonteeKit.boite_en(pn, Vector3(0.02, 0.12, e + 0.20), Vector3(sf * 0.095, yg + 0.02, 0), m)
-		RemonteeKit.cylindre(pn, 0.04, 0.04, 0.25, Transform3D(ax, Vector3(0, yg + 0.05, 0)), "acier", 10)
+			# flasque du balancier : à hauteur des axes des galets, relevée au milieu vers son pivot
+			RemonteeKit.boite_en(pn, Vector3(0.018, 0.085, e + 0.16), Vector3(sf * 0.100, yg, 0), m)
+			RemonteeKit.boite_en(pn, Vector3(0.018, 0.13, 0.15), Vector3(sf * 0.100, yg + 0.085, 0), m)
+		RemonteeKit.cylindre(pn, 0.034, 0.034, 0.30, Transform3D(ax, Vector3(0, yg + 0.105, 0)), "acier", 10)
+		# chape qui descend du longeron, de part et d'autre du balancier, et l'écrou de son axe
+		for sf4 in [-1.0, 1.0]:
+			RemonteeKit.boite_en(ch, Vector3(0.022, 0.15, 0.17), Vector3(sf4 * 0.128, y_bas - 0.045, z0), m)
+			RemonteeKit.cylindre(ch, 0.052, 0.052, 0.022, Transform3D(ax, Vector3(sf4 * 0.150, yg + 0.105, z0)), "acier_noir", 6)
 	for sp in [-1.0, 1.0]:
-		# demi-chariot : deux longerons et leur semelle, au-dessus des galets qu'ils coiffent à moitié
+		# demi-chariot : deux longerons en fuseau et leur semelle, au-dessus des galets
+		var z_t: float = sp * 0.22
+		var z_b: float = sp * 1.60
 		for sf2 in [-1.0, 1.0]:
-			RemonteeKit.boite_en(ch, Vector3(0.035, 0.19, 1.40), Vector3(sf2 * 0.140, yg + 0.145, sp * 0.90), m)
-			for kb in range(5):
-				RemonteeKit.cylindre(ch, 0.017, 0.017, 0.02, Transform3D(ax, Vector3(sf2 * 0.165, yg + 0.17, sp * (0.34 + 0.27 * kb))), "acier", 6)
-		RemonteeKit.boite_en(ch, Vector3(0.315, 0.03, 1.40), Vector3(0, yg + 0.255, sp * 0.90), m)
+			RemonteeKit.caisson(ch, PackedVector3Array([Vector3(sf2 * 0.145, y_bas + h_tete * 0.5, z_t), Vector3(sf2 * 0.145, y_bas + h_bout * 0.5, z_b)]),
+				h_tete, h_bout, 0.035, m, Vector3.RIGHT)
+			for kb in range(6):
+				var ub: float = (0.10 + 0.16 * kb)
+				var zb: float = lerpf(z_t, z_b, ub)
+				RemonteeKit.cylindre(ch, 0.015, 0.015, 0.02, Transform3D(ax, Vector3(sf2 * 0.168, y_bas + 0.035, zb)), "acier", 6)
+				RemonteeKit.cylindre(ch, 0.015, 0.015, 0.02, Transform3D(ax, Vector3(sf2 * 0.168, y_bas + lerpf(h_tete, h_bout, ub) - 0.035, zb)), "acier", 6)
+			# raidisseurs verticaux, au droit des chapes
+			for zr in [0.52, 1.20]:
+				var ur: float = (zr - 0.22) / 1.38
+				RemonteeKit.boite_en(ch, Vector3(0.014, lerpf(h_tete, h_bout, ur) - 0.02, 0.05), Vector3(sf2 * 0.168, y_bas + lerpf(h_tete, h_bout, ur) * 0.5, sp * zr), m)
+		RemonteeKit.caisson(ch, PackedVector3Array([Vector3(0, y_bas + h_tete, z_t), Vector3(0, y_bas + h_bout, z_b)]), 0.03, 0.03, 0.325, m, Vector3.RIGHT)
 		# plaque de bout et butoir (il vient sur l'amortisseur de fin de voie de la gare)
-		RemonteeKit.boite_en(ch, Vector3(0.38, 0.32, 0.04), Vector3(0, yg + 0.11, sp * 1.62), m)
-		RemonteeKit.boite_en(ch, Vector3(0.16, 0.12, 0.07), Vector3(0, yg + 0.12, sp * 1.67), "orange_sabot" if sp < 0.0 else "noir_mat")
+		RemonteeKit.boite_en(ch, Vector3(0.38, h_bout + 0.10, 0.04), Vector3(0, y_bas + h_bout * 0.5 - 0.02, sp * 1.62), m)
+		RemonteeKit.boite_en(ch, Vector3(0.16, 0.12, 0.07), Vector3(0, y_bas + h_bout * 0.5, sp * 1.67), "orange_sabot" if sp < 0.0 else "noir_mat")
+		# garde-câble : deux joues qui descendent de part et d'autre du porteur (rien dessous dans l'axe : le sabot) ;
+		# racleur de givre incliné devant le premier galet
+		for sg in [-1.0, 1.0]:
+			RemonteeKit.boite_en(ch, Vector3(0.014, y_bas + 0.075, 0.13), Vector3(sg * 0.062, (y_bas - 0.075) * 0.5, sp * 1.53), m)
+			RemonteeKit.cylindre(ch, 0.014, 0.014, 0.02, Transform3D(ax, Vector3(sg * 0.074, -0.04, sp * 1.53)), "acier", 6)
+		RemonteeKit.boite(ch, Vector3(0.10, 0.012, 0.13), Transform3D(Basis(Vector3.RIGHT, sp * 0.6), Vector3(0, 0.085, sp * 1.50)), "acier")
 		# frein de chariot : mâchoires de part et d'autre du porteur, au-dessus du sabot ; levier noir et sa tringle
 		for sm in [-1.0, 1.0]:
 			RemonteeKit.boite_en(ch, Vector3(0.045, 0.11, 0.30), Vector3(sm * 0.060, 0.015, sp * 0.26), "peinture_anthracite")
+			RemonteeKit.boite_en(ch, Vector3(0.012, 0.09, 0.26), Vector3(sm * 0.034, 0.015, sp * 0.26), "laiton")        # garniture
 		for sl in flancs:
-			var pl: Vector3 = Vector3(sl * 0.185, yg + 0.14, sp * 0.33)
+			var pl: Vector3 = Vector3(sl * 0.190, yg + 0.14, sp * 0.33)
 			RemonteeKit.cylindre(ch, 0.05, 0.05, 0.04, Transform3D(ax, pl), "noir_mat", 10)
 			RemonteeKit.barre(ch, pl, pl + Vector3(0, 0.22, sp * 0.10), 0.02, "noir_mat", 6)
 			RemonteeKit.cylindre(ch, 0.035, 0.035, 0.05, Transform3D(ax, pl + Vector3(0, 0.22, sp * 0.10)), "noir_mat", 8)
-			RemonteeKit.barre(ch, pl + Vector3(0, -0.06, 0), Vector3(sl * 0.185, yg + 0.06, sp * 1.50), 0.010, "acier", 5)
-	# tête centrale, au-dessus du porteur
-	RemonteeKit.boite_en(ch, Vector3(0.36, 0.30, 0.50), Vector3(0, yg + 0.15, 0), m)
+			RemonteeKit.barre(ch, pl + Vector3(0, -0.06, 0), Vector3(sl * 0.190, yg + 0.06, sp * 1.50), 0.010, "acier", 5)
+		# vérin du frein, couché sur la semelle : corps sombre, tige claire, chape au bout
+		var va: Vector3 = Vector3(0, y_bas + h_tete + 0.06, sp * 0.26)
+		var vb: Vector3 = Vector3(0, y_bas + lerpf(h_tete, h_bout, 0.34) + 0.06, sp * 0.70)
+		RemonteeKit.barre(ch, va, va.lerp(vb, 0.66), 0.042, "peinture_anthracite", 10)
+		RemonteeKit.barre(ch, va.lerp(vb, 0.66), vb, 0.018, "acier", 6)
+		RemonteeKit.boite_en(ch, Vector3(0.07, 0.09, 0.05), vb + Vector3(0, -0.02, 0), m)
+	# tête centrale, au-dessus du porteur ; sa centrale hydraulique jaune (photo) et l'accumulateur
+	RemonteeKit.boite_en(ch, Vector3(0.37, h_tete + 0.125, 0.50), Vector3(0, yg + (h_tete + 0.125) * 0.5, 0), m)
+	RemonteeKit.boite_en(ch, Vector3(0.26, 0.15, 0.30), Vector3(0, y_bas + h_tete + 0.075, 0), "jaune_securite")
+	RemonteeKit.cylindre(ch, 0.035, 0.035, 0.22, Transform3D(ax, Vector3(0, y_bas + h_tete + 0.185, 0.06)), "acier_noir", 10)
+	# manivelle noire du frein (desserrage à la main), au flanc de la tête, côté nacelle de visite
+	var pm: Vector3 = Vector3(c * 0.200, y_bas + h_tete - 0.11, 0.0)
+	RemonteeKit.cylindre(ch, 0.022, 0.022, 0.10, Transform3D(ax, pm + Vector3(c * 0.04, 0, 0)), "acier", 8)
+	RemonteeKit.barre(ch, pm + Vector3(c * 0.09, 0, 0), pm + Vector3(c * 0.09, 0.03, 0.15), 0.014, "noir_mat", 6)
+	RemonteeKit.cylindre(ch, 0.020, 0.020, 0.10, Transform3D(ax, pm + Vector3(c * 0.14, 0.03, 0.15)), "noir_mat", 8)
 	var yt: float = -Telepherique.Y_TRACTEUR_TPH
 	for sl2 in flancs:
 		# flasque qui descend au flanc du porteur : palier de l'axe de la suspente (moyeu clair), puis l'attache
 		RemonteeKit.boite_en(ch, Vector3(0.04, yg + 0.20 - (yt - 0.07), 0.46), Vector3(sl2 * 0.20, (yg + 0.20 + yt - 0.07) * 0.5, 0), m)
 		RemonteeKit.cylindre(ch, 0.115, 0.115, 0.05, Transform3D(ax, Vector3(sl2 * 0.235, 0.02, 0)), "cabine_blanche", 16)
 		RemonteeKit.cylindre(ch, 0.05, 0.05, 0.07, Transform3D(ax, Vector3(sl2 * 0.25, 0.02, 0)), "acier", 10)
-	# attache des deux tracteurs sous la tête : mordaches et culots coniques de part et d'autre
+		for kc in range(8):
+			var ac: float = TAU * kc / 8.0
+			RemonteeKit.cylindre(ch, 0.012, 0.012, 0.016, Transform3D(ax, Vector3(sl2 * 0.264, 0.02 + cos(ac) * 0.088, sin(ac) * 0.088)), "acier_noir", 6)
+		# nervures de la flasque
+		for zn in [-0.19, 0.19]:
+			RemonteeKit.boite_en(ch, Vector3(0.05, yg + 0.10 - yt, 0.016), Vector3(sl2 * 0.225, (yg + 0.10 + yt) * 0.5, zn), m)
+	# attache des deux tracteurs sous la tête : mordaches, chapes et leurs axes, culots coniques de part et d'autre
 	RemonteeKit.boite_en(ch, Vector3(0.44, 0.10, 0.44), Vector3(0.0 if enjambe else c * 0.02, yt, 0), m)
 	for xt in [-Telepherique.E_TRACTEURS, Telepherique.E_TRACTEURS]:
 		for st in [-1.0, 1.0]:
 			RemonteeKit.cylindre(ch, 0.026, 0.05, 0.34, Transform3D(Basis(Vector3.RIGHT, st * PI * 0.5), Vector3(xt, yt, st * 0.39)), "acier", 10)
+			RemonteeKit.boite_en(ch, Vector3(0.085, 0.13, 0.07), Vector3(xt, yt, st * 0.245), "acier_noir")
+			RemonteeKit.cylindre(ch, 0.016, 0.016, 0.17, Transform3D(Basis.IDENTITY, Vector3(xt, yt, st * 0.245)), "acier", 6)
 
 
 ## Suspente en treillis du Sancy (photos) : quatre membrures claires, serrées en tête de part et d'autre du chariot,
