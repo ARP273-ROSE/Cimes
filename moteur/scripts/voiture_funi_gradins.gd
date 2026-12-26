@@ -34,6 +34,7 @@ const L_PORTE: float = 0.62             # ESTIMÉ
 const L_FIXE_COLLISION: float = 0.20    # panneau plein de part et d'autre du passage, pour les collisions
 const Z_BOGIE: float = 2.6              # essieux depuis le milieu — ESTIMÉ (plan du châssis : aux quarts)
 const R_ROUE: float = 0.30              # ESTIMÉ
+const L_TAMBOUR: float = 0.22           # largeur de la table de la roue à tambour — ESTIMÉ
 const PLACES_COMP: Array = [10, 10, 10, 8]     # source
 
 const VERT: String = "vert_bouteille"
@@ -590,15 +591,23 @@ func _chassis(v: Node3D) -> void:
 			piv.position = Vector3(sx3 * demi_ecart, R_ROUE, zb)
 			v.add_child(piv)
 			_roues.append(piv)
-			if (sx3 < 0.0) == guide_gauche:
-				RemonteeKit.cylindre(piv, R_ROUE, R_ROUE, 0.08, Transform3D(axe, Vector3.ZERO), "acier", 20)
-				for fx in [-0.055, 0.055]:
-					RemonteeKit.cylindre(piv, R_ROUE + 0.035, R_ROUE + 0.035, 0.022, Transform3D(axe, Vector3(fx, 0, 0)), "acier", 20)
-			else:
-				RemonteeKit.cylindre(piv, R_ROUE, R_ROUE, 0.22, Transform3D(axe, Vector3.ZERO), "acier", 20)
-			RemonteeKit.cylindre(piv, 0.07, 0.07, 0.26, Transform3D(axe, Vector3.ZERO), "fonte_noire", 10)
-			for ir in range(3):
-				_b(piv, Vector3(0.03, 2.0 * R_ROUE - 0.06, 0.05), I, Vector3.ZERO, "fonte_noire", Basis(Vector3.RIGHT, PI * float(ir) / 3.0))
+			# roue-guide à double boudin (elle enserre le champignon du rail extérieur) ; en face, roue à tambour large,
+			# sans boudin, qui franchit les lacunes de l'évitement. Voile plein à cinq lumières, comme sur les photos.
+			var guide: bool = (sx3 < 0.0) == guide_gauche
+			var lt: float = 0.070 if guide else L_TAMBOUR
+			RemonteeKit.cylindre(piv, R_ROUE, R_ROUE, lt, Transform3D(axe, Vector3.ZERO), "acier", 24)
+			if guide:
+				for fx in [-1.0, 1.0]:
+					# boudin : flanc incliné vers la table, 35 mm de saillie, 44 mm entre le champignon (55 mm) et lui
+					RemonteeKit.cylindre(piv, R_ROUE + 0.035, R_ROUE + 0.035, 0.016, Transform3D(axe, Vector3(fx * 0.057, 0, 0)), "acier", 24)
+					RemonteeKit.cylindre(piv, R_ROUE + (0.035 if fx > 0.0 else 0.0), R_ROUE + (0.0 if fx > 0.0 else 0.035), 0.014, Transform3D(axe, Vector3(fx * 0.042, 0, 0)), "acier", 24)
+			var demi: float = (0.066 if guide else lt * 0.5) + 0.001
+			for fx2 in [-1.0, 1.0]:
+				RemonteeKit.cylindre(piv, R_ROUE - 0.045, R_ROUE - 0.045, 0.004, Transform3D(axe, Vector3(fx2 * demi, 0, 0)), "peinture_gris", 24)
+				for ih in range(5):
+					var ah: float = TAU * float(ih) / 5.0
+					RemonteeKit.cylindre(piv, 0.042, 0.042, 0.004, Transform3D(axe, Vector3(fx2 * (demi + 0.002), 0.165 * cos(ah), 0.165 * sin(ah))), "fonte_noire", 10)
+				RemonteeKit.cylindre(piv, 0.075, 0.06, 0.05, Transform3D(axe, Vector3(fx2 * (demi + 0.025), 0, 0)), "fonte_noire", 12)
 			MeshMerge.merge(piv, [], "Roue")
 	# freins de voie : trois paires de mâchoires qui enserrent le champignon du rail-guide, vis et renvois
 	for zf in [-Z_BOGIE + 0.55, Z_BOGIE - 0.55, Z_BOGIE + 0.55]:

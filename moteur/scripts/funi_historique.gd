@@ -92,6 +92,25 @@ func _ds_voiture(_j: int) -> float:
 	return 0.0
 
 
+## Voiture posée sur son rail-guide (évitement sans aiguille) : les deux roues à double boudin suivent le rail
+## extérieur, les roues à tambour roulent où elles tombent. La caisse est dans le plan de la voie : dans un raccord en
+## pente, un essieu « à l'horizontale » en travers de la corde soulevait une roue de 3,6 cm et enfonçait l'autre
+## d'autant.
+func xf_voiture(s: float, i: int, j: int) -> Transform3D:
+	if voie_pn == null:
+		return super.xf_voiture(s, i, j)
+	var sc: float = s + _ds_voiture(j)
+	var g: float = -1.0 if i == 0 else 1.0
+	var hg: float = ecart_voie * 0.5
+	var ta: Transform3D = xf_rail(sc - r_z_bogie, i)
+	var tb: Transform3D = xf_rail(sc + r_z_bogie, i)
+	var a: Vector3 = ta.origin + ta.basis.x * (g * hg * voie_pn.k_ecartement(sc - r_z_bogie, g))
+	var b: Vector3 = tb.origin + tb.basis.x * (g * hg * voie_pn.k_ecartement(sc + r_z_bogie, g))
+	var av: Vector3 = (b - a).normalized()
+	var dr: Vector3 = av.cross((ta.basis.y + tb.basis.y).normalized()).normalized()
+	return Transform3D(Basis(dr, dr.cross(av), -av), (a + b) * 0.5 - dr * (g * hg))
+
+
 func _z_comp(k: int) -> float:
 	return VoitureFuniGradins.z_comp(k)
 
@@ -197,6 +216,11 @@ func _regler_voie(vp: TrackBuilder) -> void:
 	vp.rail_height = 0.125                 # rail léger de 1896 — ESTIMÉ
 	vp.rail_head_width = 0.055
 	vp.rail_foot_width = 0.10
+	# le dessus des rails au niveau où les voitures sont posées (xf_rail : RAIL_SUR_CENTRE sous l'axe du tracé). La
+	# traverse et le rail sont plus bas que ceux de la voie d'origine du constructeur : sans cela le champignon
+	# restait 15,7 cm sous les roues
+	vp.floor_y_local = -RAIL_SUR_CENTRE - (vp.slab_thickness + vp.sleeper_height - 0.01 + vp.rail_height)
+	vp.ecartement_normal = true
 	vp.slab_width = 2.3
 
 

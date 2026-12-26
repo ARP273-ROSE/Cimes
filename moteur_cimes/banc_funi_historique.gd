@@ -383,10 +383,67 @@ func _controles() -> void:
 	for e3 in lg._roues_mach:
 		moteur = maxf(moteur, absf(float(e3[1])))
 	_verif("moteur à 490 tr/min pour 1 m/s de câble (source)", absf(moteur * 60.0 / TAU - 490.0) < 1.0, "%.1f tr/min ; jante de la poulie motrice %.3f m par mètre de câble" % [moteur * 60.0 / TAU, w * FuniHistorique.R_MOTRICE])
+	_controle_roues(s_a, s_b)
 	_poser_voitures(s_a)
 	lg.etat = "marche"
 	print("FUNI_HIST voie : %.1f m en plan, %.1f m le long des rails, dénivelé %.1f m, pente maxi %.1f %%, au plus %.1f m au-dessus du relief" % [
 		lg._lc, s_tot, dh, lg.pente_maxi_voie * 100.0, lg.hauteur_maxi_voie])
+
+
+## Roues sur les rails, d'un bout à l'autre (pente variable, évitement) : la table de roulement de chaque roue doit
+## toucher le dessus du champignon (écart le long de la normale à la voie) et rester d'aplomb sur lui (écart en
+## travers). Le rail est pris là où TrackBuilder le dessine (ses cotes), pas dans le repère où la voiture est posée.
+## Roue à double boudin : à 5 mm de l'axe du rail-guide, qui est le rail extérieur dans l'évitement ; roue à tambour :
+## le champignon entier sous la table.
+func _controle_roues(s_a: float, s_b: float) -> void:
+	var lg: FuniHistorique = _lg
+	var vp: TrackBuilder = lg.voie_pn
+	var y_haut: float = vp.floor_y_local + vp.slab_thickness + vp.sleeper_height - 0.01 + vp.rail_height
+	var hg: float = vp.gauge_m * 0.5
+	var pire_v: float = 0.0
+	var pire_g: float = 0.0
+	var pire_t: float = 0.0
+	var ou_v: float = 0.0
+	var dehors: int = 0
+	var n: int = 0
+	var s: float = s_a
+	while s <= s_b + 0.001:
+		_poser_voitures(s, false)
+		for i in range(2):
+			var rame: VoitureFuniGradins = lg._vehicules[i][0]
+			var s_i: float = lg.s_de_d(float(lg._vehicules[i][1]))
+			var cote: float = -1.0 if i == 0 else 1.0
+			var x_guide: float = (-1.0 if rame.numero != 2 else 1.0)
+			for piv in rame._roues:
+				var c: Vector3 = (piv as Node3D).global_position
+				var s_w: float = s_i - (piv as Node3D).position.z
+				var t: Transform3D
+				for _k in range(3):
+					t = vp.global_transform * lg.tunnel_pn.transform_at(s_w)
+					s_w += (c - t.origin).dot(-t.basis.z)
+				t = vp.global_transform * lg.tunnel_pn.transform_at(s_w)
+				var xc: float = vp._track_center_x(s_w, cote)
+				var rel: Vector3 = c - t.origin
+				var x: float = rel.dot(t.basis.x) - xc
+				var ev: float = rel.dot(t.basis.y) - y_haut - VoitureFuniGradins.R_ROUE
+				var et: float = absf(x) - hg * vp.k_ecartement(s_w, cote)
+				if absf(ev) > absf(pire_v):
+					pire_v = ev
+					ou_v = s
+				if signf(x) == x_guide:
+					pire_g = maxf(pire_g, absf(et))
+					if absf(xc) > 0.3 and signf(xc) != x_guide:
+						dehors += 1
+				else:
+					pire_t = maxf(pire_t, absf(et))
+				n += 1
+		s += 3.0
+	_verif("roues sur les rails : table de roulement au contact du champignon (≤ 5 mm), de bout en bout", absf(pire_v) <= 0.005,
+		"%d poses de roue, écart vertical maxi %+.3f m (à %.0f m)" % [n, pire_v, ou_v])
+	_verif("roue à double boudin dans l'axe du rail-guide (≤ 5 mm), rail extérieur de l'évitement", pire_g <= 0.005 and dehors == 0,
+		"écart en travers maxi %.3f m, %d poses du mauvais côté" % [pire_g, dehors])
+	_verif("roue à tambour : champignon entier sous la table", pire_t + vp.rail_head_width * 0.5 <= VoitureFuniGradins.L_TAMBOUR * 0.5,
+		"écart en travers maxi %.3f m, table de %.2f m, champignon de %.3f m" % [pire_t, VoitureFuniGradins.L_TAMBOUR, vp.rail_head_width])
 
 
 func _tick() -> void:
