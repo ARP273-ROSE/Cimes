@@ -579,7 +579,30 @@ func _chassis(v: Node3D) -> void:
 	var axe: Basis = Basis(Vector3.BACK, PI * 0.5)
 	var xg: float = (-1.0 if guide_gauche else 1.0) * demi_ecart
 	for zb in [-Z_BOGIE, Z_BOGIE]:
-		_b(v, Vector3(2.0 * demi_ecart + 0.36, 0.085, 0.085), I, Vector3(0, R_ROUE, zb), "acier")
+		# essieu tournant : arbre rond ; sur celui d'amont, la grande roue dentée et le tambour à gorges du frein
+		# automatique (photos du dessous de la voiture) — ESTIMÉ
+		var ess: Node3D = Node3D.new()
+		ess.name = "Essieu"
+		ess.set_meta("mobile", true)
+		ess.position = Vector3(0, R_ROUE, zb)
+		v.add_child(ess)
+		_roues.append(ess)
+		RemonteeKit.cylindre(ess, 0.045, 0.045, 2.0 * demi_ecart + 0.36, Transform3D(axe, Vector3.ZERO), "acier", 10)
+		if zb < 0.0:
+			RemonteeKit.cylindre(ess, 0.215, 0.215, 0.07, Transform3D(axe, Vector3(-0.17, 0, 0)), "peinture_gris", 28)
+			for idt in range(28):
+				var adt: float = TAU * float(idt) / 28.0
+				_b(ess, Vector3(0.07, 0.034, 0.026), I, Vector3(-0.17, 0.228 * cos(adt), 0.228 * sin(adt)), "peinture_gris", Basis(Vector3.RIGHT, adt))
+			RemonteeKit.cylindre(ess, 0.17, 0.17, 0.16, Transform3D(axe, Vector3(0.10, 0, 0)), "fonte_noire", 20)
+			for xg2 in [0.03, 0.10, 0.17]:
+				RemonteeKit.cylindre(ess, 0.182, 0.182, 0.022, Transform3D(axe, Vector3(xg2, 0, 0)), "fonte_noire", 20)
+			MeshMerge.merge(ess, [], "Essieu")
+		# plaques de garde rivetées de part et d'autre des boîtes d'essieu, sous le longeron
+		for sxg in [-1.0, 1.0]:
+			for dxg in [-0.085, 0.085]:
+				_b(v, Vector3(0.012, 0.20, 0.34), I, Vector3(sxg * xl + dxg, yl - 0.10 - 0.10, zb), FONCE)
+			for izr in range(5):
+				_b(v, Vector3(0.20, 0.02, 0.02), I, Vector3(sxg * xl, yl - 0.13, zb - 0.14 + 0.07 * float(izr)), FONCE)
 		for sx3 in [-1.0, 1.0]:
 			# boîte d'essieu, ressort à lames
 			_b(v, Vector3(0.14, 0.22, 0.20), I, Vector3(sx3 * xl, R_ROUE + 0.02, zb), "fonte_noire")
@@ -618,7 +641,6 @@ func _chassis(v: Node3D) -> void:
 		RemonteeKit.barre(v, Vector3(xg, 0.37, zf), Vector3(0.0, 0.40, zf), 0.018, "acier", 6)
 	# arbre longitudinal des freins (vis sans fin), embrayage sur l'essieu amont, tringle des leviers
 	RemonteeKit.barre(v, Vector3(0.0, 0.40, -Z_BOGIE - 0.3), Vector3(0.0, 0.40, Z_BOGIE + 0.7), 0.022, "acier", 8)
-	RemonteeKit.cylindre(v, 0.13, 0.13, 0.12, Transform3D(axe, Vector3(0.12, R_ROUE, -Z_BOGIE)), "fonte_noire", 14)
 	RemonteeKit.cylindre(v, 0.10, 0.10, 0.05, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.40, -Z_BOGIE + 0.02)), "acier", 14)
 	RemonteeKit.barre(v, Vector3(-DEMI_LARGEUR + 0.22, 0.62, -DEMI_L + 0.5), Vector3(-DEMI_LARGEUR + 0.22, 0.62, DEMI_L - 0.5), 0.012, "acier_noir", 5)
 	# barre de traction : du culot du câble (au bout amont, dans l'axe) à la traverse de l'essieu amont

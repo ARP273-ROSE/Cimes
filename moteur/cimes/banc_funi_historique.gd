@@ -415,6 +415,8 @@ func _controle_roues(s_a: float, s_b: float) -> void:
 			var cote: float = -1.0 if i == 0 else 1.0
 			var x_guide: float = (-1.0 if rame.numero != 2 else 1.0)
 			for piv in rame._roues:
+				if absf((piv as Node3D).position.x) < 0.1:
+					continue                     # (l'essieu, qui tourne avec ses roues)
 				var c: Vector3 = (piv as Node3D).global_position
 				var s_w: float = s_i - (piv as Node3D).position.z
 				var t: Transform3D
