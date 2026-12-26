@@ -1605,8 +1605,9 @@ func _places_passagers() -> Array:
 				out.append([Transform3D(Basis.IDENTITY, q), false])
 		return CabineDeuxEtages.places(out) if _a_deux_etages() else out
 	if famille == "cabine_3s":
+		var f20: bool = _funitel_20()
 		for avant in [false, true]:
-			for i in range(6):
+			for i in range(5 if f20 else 6):
 				out.append([Transform3D(Basis(Vector3.UP, PI) if avant else Basis.IDENTITY, place_assise(i, avant)), true])
 		var yp: float = -_hs3() - 0.08 - _h_cab("cabine_3s") + 0.22 + (DY_DEBOUT if ecart_funitel > 0.0 else 0.0)
 		# debout entre les banquettes (3 × 6 à 0,34 m jusqu'au 22/12/2026 : ils se traversaient, banc_posture) : deux rangs
@@ -1614,6 +1615,9 @@ func _places_passagers() -> Array:
 		# personne debout, une banquette dos à dos occupe le milieu (x ±1,0, z ±0,57).
 		if _caisse_3s_modele():
 			return out
+		# (cabine de 20 places : 10 assis dessinés ; les 10 debout de la fiche ne tiennent pas entre les banquettes à la
+		# taille des corps du jeu — deux rangs de cinq se traversaient de 5 à 12 cm, de face comme de profil,
+		# banc_posture du 26/12/2026 : on garde les deux rangs de trois, sans recouvrement)
 		for iz in range(2):
 			for ix in range(3):
 				out.append([Transform3D(Basis.IDENTITY, Vector3(-0.95 + 0.95 * ix, yp, -0.18 + 0.36 * iz)), false])
@@ -1799,6 +1803,11 @@ func poser_passagers(n: int, graine: int) -> void:
 ## devant le bassin (convention de SkieurJoueur.asseoir), tourné vers −Z.
 ## Siège : place `i` ; cabine : banquette arrière, face à l'amont.
 ## `avant` : banquette avant d'une cabine, face à l'arrière (+Z).
+## Funitel à cabine de 20 places (livrée « /diamant ») : 10 assises sur deux banquettes de 5, 10 debout (fiche).
+func _funitel_20() -> bool:
+	return ecart_funitel > 0.0 and CabineFunitel.forme(teinte) == "diamant"
+
+
 func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 	if famille == "cabine_tph" and nacelle_service:
 		return Vector3(0.0, -H_CABLE_NACELLE, (clampf(float(i if i >= 0 else 1), 0.0, 2.0) - 1.0) * 0.55)
@@ -1819,6 +1828,9 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 		# (modèle : places de 0,41 m — à 0,43, les pieds des places du bout entraient de 6 à 10 cm dans la coque ; bassins
 		# 4 et 1,5 cm plus avant que mesuré : le bas du dos entrait dans l'angle du dossier — banc_posture du 22/12/2026)
 		var xi: float = (clampf(float(i if i >= 0 else 2), 0.0, 5.0) - 2.5) * (0.41 if g3 else 0.45)
+		if _funitel_20():
+			# (banquette de 5 places de 0,52 m : 2,60 m)
+			xi = (clampf(float(i if i >= 0 else 2), 0.0, 4.0) - 2.0) * 0.52
 		var zs: float = _z_place_cabine()
 		return Vector3(xi, yp + 0.44 + 0.045 - 0.45 + (DY_ASSISE_3S if g3 else 0.0), -zs if avant else zs)
 	if cabine:

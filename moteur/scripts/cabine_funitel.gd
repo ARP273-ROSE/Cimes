@@ -203,7 +203,7 @@ static func _huit(r: Array) -> Array:
 		Vector3(-a, y, b - c), Vector3(-a, y, -(b - c)), Vector3(-(a - c), y, -b), Vector3(a - c, y, -b)]
 
 
-## Intérieur : plancher, banquettes relevables le long des bouts (assises aux places de la caisse commune : 0,44 m du
+## Intérieur : plancher, banquettes relevables le long des bouts (assises aux places de la caisse commune : 0,485 m du
 ## plancher, z ±1,00), dossiers, barres de maintien, colonnes hors du passage des portes, plafond clair et plafonnier.
 static func _interieur(cab: Node3D) -> void:
 	var yp: float = Y_BAS_PORTE
@@ -213,18 +213,16 @@ static func _interieur(cab: Node3D) -> void:
 	RemonteeKit.boite_en(cab, Vector3(1.60, 0.03, 0.34), Vector3(0, -0.155, 0), "blanc_plaque")
 	for sz in [-1.0, 1.0]:
 		# banquette : assise sombre ajourée sur consoles, relevable contre la paroi ; dossier en bandeau sous la vitre
-		RemonteeKit.boite_en(cab, Vector3(2.62, 0.05, 0.42), Vector3(0, yp + 0.415, sz * 1.02), "feutre_anthracite")
+		RemonteeKit.boite_en(cab, Vector3(2.62, 0.05, 0.42), Vector3(0, yp + 0.46, sz * 1.02), "feutre_anthracite")
 		for xc in [-1.15, -0.40, 0.40, 1.15]:
 			RemonteeKit.boite_en(cab, Vector3(0.04, 0.30, 0.34), Vector3(xc, yp + 0.25, sz * 1.10), "alu_pince")
-		RemonteeKit.boite_en(cab, Vector3(2.50, 0.24, 0.04), Vector3(0, yp + 0.80, sz * 1.31), "feutre_anthracite")
+		RemonteeKit.boite_en(cab, Vector3(2.50, 0.24, 0.12), Vector3(0, yp + 0.80, sz * 1.27), "feutre_anthracite")
 		# barre de maintien le long de la vitre du bout
 		RemonteeKit.barre(cab, Vector3(-1.10, yp + 1.42, sz * 1.27), Vector3(1.10, yp + 1.42, sz * 1.27), 0.018, "acier", 6)
 		for xb in [-1.10, 0.0, 1.10]:
 			RemonteeKit.barre(cab, Vector3(xb, yp + 1.42, sz * 1.27), Vector3(xb, yp + 1.42, sz * 1.34), 0.012, "acier", 4)
-	# colonnes et barres hautes, hors du passage des portes (mêmes places que la caisse commune : les passagers debout
-	# s'en écartent)
-	for sx in [-0.5, 0.5]:
-		for zc in [-0.30, 0.30]:
-			RemonteeKit.barre(cab, Vector3(sx, yp, zc), Vector3(sx, -0.30, zc), 0.02, "acier", 8)
-	for zc2 in [-0.30, 0.30]:
-		RemonteeKit.barre(cab, Vector3(-0.5, -0.30, zc2), Vector3(0.5, -0.30, zc2), 0.02, "acier", 8)
+	# deux colonnes au milieu et leur barre haute, hors du passage des portes, entre les passagers debout
+	# (VehiculeRemontee._places_passagers : x 0 et ±0,95) — place ESTIMÉE
+	for sx in [-0.475, 0.475]:
+		RemonteeKit.barre(cab, Vector3(sx, yp, 0.0), Vector3(sx, -0.30, 0.0), 0.02, "acier", 8)
+	RemonteeKit.barre(cab, Vector3(-0.9, -0.30, 0.0), Vector3(0.9, -0.30, 0.0), 0.02, "acier", 8)

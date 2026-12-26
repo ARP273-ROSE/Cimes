@@ -49,6 +49,7 @@ const TYPES: Array = [
 	["TC pulsée 4", "cabine_omega4", "", 0, "pulse"],
 	["3S", "cabine_3s", "", 0, ""],
 	["Funitel", "cabine_3s", "", 0, "funitel"],
+	["Funitel 20 places", "cabine_3s", "", 0, "funitel20"],        # caisse à pans : 10 assis, 10 debout
 	["Téléphérique", "cabine_tph", "", 0, ""],
 	["Téléphérique Midi", "cabine_tph", "", 0, "teinte=#1b1c20#c8181c#1b1c20/trapeze"],
 ]
@@ -114,8 +115,10 @@ func _tick() -> void:
 		var opt: String = q[4]
 		if opt == "pulse":
 			_veh.sans_tige = true
-		if opt == "funitel":
+		if opt in ["funitel", "funitel20"]:
 			_veh.ecart_funitel = LigneRemontee.E_FUNITEL
+		if opt == "funitel20":
+			_veh.teinte = "#33373b/diamant"
 		if opt.begins_with("teinte="):
 			_veh.teinte = opt.trim_prefix("teinte=")
 		_racine.add_child(_veh)
