@@ -190,32 +190,37 @@ func _tracer(d: Dictionary) -> Dictionary:
 					cible[i] = minf(h + 0.12, ys[i] + 30.0)
 		# deux reprises : la bosse ajoutée est lissée (elle s'étale et perd un peu de hauteur au sommet), le reste dû
 		# est relevé à la seconde
+		# (la bosse est refaite ENTIÈRE à chaque reprise depuis le profil lissé, sur le besoin cumulé : empilées, les
+		# bosses des reprises additionnaient leurs courbures — rayon vertical de 174 m pour 250 demandés, banc_trains)
+		var base: PackedFloat32Array = ys.duplicate()
+		var besoin: PackedFloat32Array = PackedFloat32Array()
+		besoin.resize(n)
+		besoin.fill(0.0)
 		for reprise in range(8):
-			var manque: PackedFloat32Array = PackedFloat32Array()
-			manque.resize(n)
 			var reste: float = 0.0
 			for i in range(n):
-				manque[i] = maxf(cible[i] - ys[i], 0.0)
-				reste = maxf(reste, manque[i])
+				var manque: float = maxf(cible[i] - ys[i], 0.0)
+				besoin[i] += manque
+				reste = maxf(reste, manque)
 			if reste < 0.02:
 				break
 			# bosse : chaque point à lever étalé en parabole de rayon r_bosse (enveloppe), puis lissée sur une
 			# largeur double — ses pieds et ses creux ne cassent pas plus que le reste du profil
-			var r_bosse: float = RAYON_MIN_CREM * 1.6 if d["cremaillere"] else RAYON_MIN_ADH * 1.6
+			var r_bosse: float = RAYON_MIN_CREM * 2.6 if d["cremaillere"] else RAYON_MIN_ADH * 1.6
 			var large: PackedFloat32Array = PackedFloat32Array()
 			large.resize(n)
 			large.fill(0.0)
 			for jb in range(n):
-				var hj: float = manque[jb]
+				var hj: float = besoin[jb]
 				if hj <= 0.0:
 					continue
 				var portee: int = int(ceil(sqrt(2.0 * hj * r_bosse) / PAS))
 				for i in range(maxi(jb - portee, 0), mini(jb + portee + 1, n)):
 					var ds: float = (i - jb) * PAS
 					large[i] = maxf(large[i], hj - ds * ds / (2.0 * r_bosse))
-			large = _lisser_profil(large, 2 * w_raccord, false)
+			large = _lisser_profil(large, (4 if d["cremaillere"] else 2) * w_raccord, false)
 			for i in range(n):
-				ys[i] += large[i]
+				ys[i] = base[i] + large[i]
 	for i in range(n):
 		pts[i].y = ys[i]
 	var desc: Dictionary = Rame.description(d["rame"])
