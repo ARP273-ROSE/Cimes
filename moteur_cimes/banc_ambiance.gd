@@ -1,6 +1,8 @@
 ## Ambiance sur les pistes (25/12/2026) : vérifie dans le jeu que la barrière de piste fermée SUIT l'état du jeu (fermée par
 ## DomaineSkiable.fermer_piste : barrière posée et visible, les skieurs tiennent la piste pour fermée ; rouverte : cachée),
-## que les mâts de directions et les jalons de crête existent, puis prend une vue de chacun.
+## que les mâts de directions et les jalons de crête existent, puis prend une vue de chacun. Deuxième tranche (26/12) :
+## cases de l'atlas, bourrelet et manchons de la limite du damé, potelets, banderoles hautes, bottes de jalons ;
+## `--mesure-bords` : distribution des pentes au bord des pistes (réglage des seuils de crête).
 ##   … -s cimes/banc_ambiance.gd -- SORTIE.png --mode=normal --depart=domaine --heure-jeu=2026-02-15T11:00 --meteo=beau \
 ##       [--station=X.cimes] --camera=0,2,0 --vise=0,2,-10 [--images=N]
 ## Dit « BANC_AMBIANCE … : OK » ou « ÉCHEC » (code de sortie 1).
@@ -101,8 +103,105 @@ func _annexes_pretes() -> bool:
 		print("AMBIANCE crête de %d jalons en %.0f, %.0f" % [long.size(), pc.x, pc.z])
 		_suite.append([Vector3(pc.x - dh.x * 7.0, 2.0, pc.z - dh.y * 7.0) - le * 5.0, Vector3(pf.x, 1.3, pf.z)])
 		_suite.append([Vector3(pc.x - dh.x * 4.0, 1.9, pc.z - dh.y * 4.0) - le * 3.0, Vector3(pc.x + dh.x * 0.6, 1.9, pc.z + dh.y * 0.6)])
+	# deuxième tranche : limite du damé, banderoles hautes, bottes, potelets ; cases de l'atlas
+	for nom in ["avis_a", "avis_b", "ralentir_haut", "ruban"]:
+		if Atlas.rang(nom) < 0:
+			_faute("atlas : pas de case « %s »" % nom)
+	if Atlas.rang("avis_b") != Atlas.rang("avis_a") + 1 or Atlas.rang("avis_a") % Atlas.COL == Atlas.COL - 1:
+		_faute("atlas : « avis_a » et « avis_b » ne se suivent pas sur un rang")
+	for e in ([["n_manchons", "manchon orange"], ["n_potelets", "potelet"]] + ([["n_bourrelet", "bourrelet"]] if bool(amb.get("avec_bourrelet")) else [])):
+		if int(amb.get(e[0])) <= 0:
+			_faute("aucun %s" % e[1])
+	if int(amb.get("n_potelets")) != (int(amb.get("n_jalons")) - cretes.size()) * 2:
+		_faute("potelets : %d pour %d jalons en %d tronçons" % [int(amb.get("n_potelets")), int(amb.get("n_jalons")), cretes.size()])
+	var n_sec: int = 0
+	for e in dom.get_meta("securite", []):
+		n_sec += 1 if String(e[0]) == "croisement" or String(e[0]) == "ralentir" else 0
+	var ral: Array = amb.get("ralentis")
+	if ral.size() > n_sec or (n_sec > 0 and ral.is_empty()):
+		_faute("banderoles hautes : %d pour %d croisements et arrivées" % [ral.size(), n_sec])
+	var bot: Array = amb.get("bottes")
+	if bot.size() != (mats.size() + 2) / 3:
+		_faute("bottes de jalons : %d pour %d mâts" % [bot.size(), mats.size()])
+	# vues : la banderole haute et la botte les plus proches, le bord droit de la piste fermée (manchons, bourrelet)
+	var pres: Callable = func(l: Array, pos: Callable) -> int:
+		var k0: int = -1
+		for k in range(l.size()):
+			if k0 < 0 or (pos.call(l[k]) as Vector3).distance_to(ici) < (pos.call(l[k0]) as Vector3).distance_to(ici):
+				k0 = k
+		return k0
+	var kr: int = pres.call(ral, func(e: Array) -> Vector3: return e[0])
+	if kr >= 0:
+		var pr: Vector3 = ral[kr][0]
+		var tr: Vector2 = ral[kr][1]
+		print("AMBIANCE banderole haute en %.0f, %.0f" % [pr.x, pr.z])
+		_suite.append([Vector3(pr.x - tr.x * 6.0 - tr.y * 2.0, 1.7, pr.z - tr.y * 6.0 + tr.x * 2.0), Vector3(pr.x, 1.3, pr.z)])
+		_suite.append([Vector3(pr.x - tr.x * 30.0 + tr.y * 10.0, 2.2, pr.z - tr.y * 30.0 - tr.x * 10.0), Vector3(pr.x + tr.x * 20.0, 1.0, pr.z + tr.y * 20.0)])
+	var kb: int = pres.call(bot, func(e: Vector3) -> Vector3: return e)
+	if kb >= 0:
+		var pb: Vector3 = bot[kb]
+		print("AMBIANCE botte de jalons en %.0f, %.0f" % [pb.x, pb.z])
+		_suite.append([Vector3(pb.x + 3.2, 1.5, pb.z + 3.2), Vector3(pb.x, 1.0, pb.z)])
+		_suite.append([Vector3(pb.x - 3.2, 1.5, pb.z + 3.2), Vector3(pb.x, 1.0, pb.z)])
+	# limite du damé : le bourrelet le plus proche, vu de la piste en enfilade et de près ; le manchon le plus proche
+	var bou: Array = amb.get("bourrelets")
+	var kq: int = pres.call(bou, func(e: Array) -> Vector3: return e[0])
+	if kq >= 0:
+		var pq: Vector3 = bou[kq][0]
+		var nq: Vector2 = bou[kq][1]
+		var tq: Vector2 = Vector2(-nq.y, nq.x)
+		print("AMBIANCE bourrelet en %.0f, %.0f ; écart du sol affiché au sol de référence : %.2f m" % [pq.x, pq.z, float(dom.get("relief").call("ecart_sol", pq.x, pq.z))])
+		_suite.append([Vector3(pq.x - nq.x * 3.0 - tq.x * 14.0, 1.6, pq.z - nq.y * 3.0 - tq.y * 14.0), Vector3(pq.x + tq.x * 12.0, 0.2, pq.z + tq.y * 12.0)])
+		_suite.append([Vector3(pq.x - nq.x * 4.0, 1.0, pq.z - nq.y * 4.0), Vector3(pq.x, 0.1, pq.z)])
+	var pm2: Vector3 = Vector3.INF
+	var piq: Dictionary = dom.get("_piquets")
+	for kp in piq:
+		var ax: PackedVector2Array = dom.get("_axes")[kp]
+		var haut0: bool = float(dom.get("relief").call("hauteur_sol", ax[0].x, ax[0].y)) >= float(dom.get("relief").call("hauteur_sol", ax[ax.size() - 1].x, ax[ax.size() - 1].y))
+		var cote: Array = piq[kp][1 if haut0 else 0]
+		for ke in range(3, cote.size(), 7):        # (un sur sept : loin des jalons qui portent un disque de piste)
+			if not pm2.is_finite() or (cote[ke][0] as Vector3).distance_to(ici) < pm2.distance_to(ici):
+				pm2 = cote[ke][0]
+	if pm2.is_finite():
+		print("AMBIANCE manchon orange en %.0f, %.0f" % [pm2.x, pm2.z])
+		_suite.append([Vector3(pm2.x + 2.2, 1.7, pm2.z + 2.2), Vector3(pm2.x, 1.4, pm2.z)])
+		_suite.append([Vector3(pm2.x - 7.0, 1.7, pm2.z - 7.0), Vector3(pm2.x, 1.3, pm2.z)])
+	if ip >= 0:
+		var p2: Vector2 = entrees[ip][0]
+		var t2: Vector2 = entrees[ip][1]
+		var n2: Vector2 = Vector2(-t2.y, t2.x)
+		# ruban à chevrons : vu d'en haut de la piste, côté gauche
+		var a4: Vector2 = p2 - t2 * 22.0 - n2 * 6.0
+		var b4: Vector2 = p2 - t2 * 6.0 - n2 * (PistesDonnees.LARGEUR * 0.5 + 3.0)
+		_suite.append([Vector3(a4.x, 1.8, a4.y), Vector3(b4.x, 0.8, b4.y)])
+	# carte du jeu : l'appui long ferme puis rouvre la piste sous le doigt (ici : le milieu de la piste fermée)
+	var cs: Variant = _main.get("commandes_skieur")
+	var carte: Variant = (cs as Object).get("carte") if cs != null else null
+	if carte != null and ip >= 0 and (carte as Object).get("domaine") != null and (carte as Object).get("skieur") != null:
+		var axe: PackedVector2Array = dom.get("_axes")[ip]
+		var pos: Vector2 = Vector2(170, 170) + (axe[axe.size() / 2] - (carte.call("_centre") as Vector2)) * float(carte.get("echelle"))
+		var k: int = carte.call("piste_sous", pos)
+		if k < 0:
+			_faute("carte : aucune piste sous le milieu de « %s »" % String(PistesDonnees.PISTES[ip][0]))
+		else:
+			var etat: bool = dom.call("piste_fermee", k)
+			if not carte.call("basculer_piste", k) or bool(dom.call("piste_fermee", k)) == etat:
+				_faute("carte : la piste %d n'a pas changé d'état" % k)
+			carte.call("basculer_piste", k)
+			if bool(dom.call("piste_fermee", k)) != etat:
+				_faute("carte : la piste %d n'est pas revenue à son état" % k)
+			amb.call("suivre_etat")
+			print("AMBIANCE carte : piste « %s » basculée deux fois" % String(PistesDonnees.PISTES[k][0]))
+	else:
+		print("AMBIANCE carte absente : bascule non vérifiée")
+	if OS.get_cmdline_user_args().has("--mesure-bords"):
+		amb.call("mesure_bords")
 	_bilan(dom, amb)
 	return true
+
+
+static func _triangles(m: Mesh) -> int:
+	return (m as ArrayMesh).surface_get_array_index_len(0) / 3 if m is ArrayMesh else m.get_faces().size() / 3
 
 
 func _bilan(dom: Node, amb: Node3D) -> void:
@@ -113,9 +212,13 @@ func _bilan(dom: Node, amb: Node3D) -> void:
 		for n in amb.find_children("*", "GeometryInstance3D", true, false):
 			noeuds += 1
 			if n is MeshInstance3D:
-				tri += (n as MeshInstance3D).mesh.surface_get_array_index_len(0) / 3
+				tri += _triangles((n as MeshInstance3D).mesh)
 			elif n is MultiMeshInstance3D:
-				tri += (n as MultiMeshInstance3D).multimesh.mesh.surface_get_array_index_len(0) / 3 * (n as MultiMeshInstance3D).multimesh.instance_count
+				tri += _triangles((n as MultiMeshInstance3D).multimesh.mesh) * (n as MultiMeshInstance3D).multimesh.instance_count
+	if amb != null:
+		print("BANC_AMBIANCE limite du damé : %d segments de bourrelet, %d manchons ; %d potelets, %d « passage interdit », %d banderoles hautes, %d bottes ; %.0f ms de calcul" % [
+				int(amb.get("n_bourrelet")), int(amb.get("n_manchons")), int(amb.get("n_potelets")), int(amb.get("n_interdits")),
+				(amb.get("ralentis") as Array).size(), (amb.get("bottes") as Array).size(), float(amb.get("ms_calcul"))])
 	print("BANC_AMBIANCE %d entrées de piste, %d mâts, crêtes : %d tronçons, %d jalons, %d poteaux ; %d nœuds, %d triangles, %d écarts : %s" % [
 			(amb.get("entrees") as Dictionary).size() if amb != null else 0, (dom.get_meta("mats", []) as Array).size(),
 			(amb.get("cretes") as Array).size() if amb != null else 0, int(amb.get("n_jalons")) if amb != null else 0,

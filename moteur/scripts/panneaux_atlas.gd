@@ -13,7 +13,7 @@ const CASES: Array = ["bande_a", "bande_b", "unis", "0", "1", "2", "3", "4", "5"
 	"par3", "par4", "par5", "par6", "par8", "chevron", "danger", "croisement", "croisement_tk", "avalanche",
 	"hors_piste", "forte_pente", "petits_noirs",
 	"stop_en", "stop_de", "stop_es", "stop_fr", "stop_it", "file", "difficile", "prise", "go",
-	"ferme_a", "ferme_b", "unis2"]
+	"ferme_a", "ferme_b", "unis2", "avis_a", "avis_b", "ralentir_haut", "ruban"]
 const RANG_UNIS2: int = 64             # rang de « unis2 » dans CASES (vérifié par banc_ambiance)
 ## Petits caractères, quatre par rang dans une case (« petits_… ») : valeurs écrites sur les plaques.
 const PETITS: String = "0123456789m"
@@ -288,8 +288,41 @@ func _case(nom: String) -> void:
 			_texte("GESCHLOSSEN", 94, 12, BLANC, 48, 80)
 			draw_rect(Rect2(10, 98, 76, 1.5), BLANC)
 			_texte("FERMÉ", 119, 21, BLANC, 48, 80)
-		"ferme_b":
+		"ferme_b", "avis_b":
 			pass
+		"avis_a":
+			# banderoles orange sur deux cases : « avalanches » à triangle jaune (moitié haute), « passage interdit » à
+			# disque de sens interdit (moitié basse)
+			draw_rect(Rect2(0, 0, 192, 128), ORANGE)
+			draw_colored_polygon(PackedVector2Array([Vector2(96, 5), Vector2(126, 57), Vector2(66, 57)]), NOIR)
+			draw_colored_polygon(PackedVector2Array([Vector2(96, 13), Vector2(119, 53), Vector2(73, 53)]), JAUNE)
+			draw_colored_polygon(PackedVector2Array([Vector2(80, 52), Vector2(96, 29), Vector2(99, 52)]), NOIR)
+			for q in [Vector2(101, 38), Vector2(105, 44), Vector2(103, 49), Vector2(110, 50)]:
+				draw_circle(q, 2.3, NOIR)
+			_texte("AVALANCHES", 28, 21, NOIR, 33, 60)
+			_texte("LAWINEN", 52, 21, NOIR, 33, 60)
+			_texte("VALANGHE", 28, 21, NOIR, 159, 60)
+			_texte("AVALANCHE", 52, 21, NOIR, 159, 60)
+			draw_rect(Rect2(0, 63.5, 192, 1), NOIR)
+			draw_circle(Vector2(27, 96), 20.0, ROUGE)
+			draw_rect(Rect2(13, 92, 28, 8), BLANC)
+			_texte("PASSAGE INTERDIT", 98, 24, NOIR, 119, 134)
+			_texte("NO ENTRY · KEIN DURCHGANG", 117, 13, NOIR, 119, 134)
+		"ralentir_haut":
+			# banderole haute orange : triangle jaune de croisement, « ralentir » en quatre langues
+			draw_rect(Rect2(0, 0, 96, 128), NOIR)
+			draw_rect(Rect2(2.5, 2.5, 91, 123), ORANGE)
+			draw_colored_polygon(PackedVector2Array([Vector2(48, 7), Vector2(82, 65), Vector2(14, 65)]), NOIR)
+			draw_colored_polygon(PackedVector2Array([Vector2(48, 16), Vector2(74, 60.5), Vector2(22, 60.5)]), JAUNE)
+			_l([Vector2(40, 38), Vector2(56, 54)], NOIR, 4.5)
+			_l([Vector2(56, 38), Vector2(40, 54)], NOIR, 4.5)
+			_texte("RALENTIR", 84, 18, NOIR, 48, 84)
+			_texte("SLOW", 98, 13, NOIR, 48, 84)
+			_texte("LANGSAM", 110, 13, NOIR, 48, 84)
+			_texte("RALLENTARE", 122, 13, NOIR, 48, 84)
+		"ruban":
+			draw_rect(Rect2(0, 0, 96, 128), ORANGE)
+			_l([Vector2(60, 36), Vector2(36, 64), Vector2(60, 92)], NOIR, 11.0)
 		"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "m":
 			draw_rect(Rect2(0, 0, 96, 128), BLEU)
 			_texte(nom, 108, 128 if nom != "m" else 100, BLANC, 48, 90)

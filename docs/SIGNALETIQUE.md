@@ -93,7 +93,16 @@ fût, côté amont, tenu par un cordon noir lacé en zigzag [PH].
 | Hors-piste non sécurisé et risque d'avalanche | principe [AM] ; forme ESTIMÉE | tête des itinéraires de haute montagne |
 | Flèches de direction, languette et pointe de la couleur de la piste, chapeau de secteur, mât de bois clair à matelas rouge | [PH], flèche au départ de chaque piste [AM] | départs, croisements, arrivées de remontées |
 | Piste fermée : filet orange sur piquets rouges, banderole « fermé » en quatre langues, plaque rouge sur poteau à chaîne | principe [MPH] ; formes ESTIMÉES (photos du 25/12/2026) | 14 m sous le haut de chaque piste FERMÉE dans le jeu (`DomaineSkiable.fermer_piste`, `--pistes-fermees=Nom;Nom`, pistes des tracés de course du jour) ; retirée à la réouverture |
-| Bord de crête : jalons jaune fluo et noir tous les 9 m, deux cordes, triangle « avalanche » et plaque « hors piste » | formes ESTIMÉES (photos du 25/12/2026) | bord d'une piste dont le dehors plonge à plus de 0,52 (≈ 27°) sur 10 m et de 0,25 de plus que le dévers, sur 4 jalons de suite au moins |
+| Piste fermée, compléments : banderole orange « avalanches » à triangle jaune ; ruban orange à chevrons noirs sur piquets rouges | [PH] ; longueur et angle du ruban ESTIMÉS | banderole sur le filet des pistes rouges et noires fermées ; ruban de 15 m qui part du bout gauche du filet et remonte en s'écartant |
+| Bord de crête : jalons jaune fluo et noir tous les 9 m, deux cordes, potelets noirs tous les 3 m, triangle « avalanche » et plaque « hors piste », banderole orange « passage interdit » à disque de sens interdit | formes ESTIMÉES (photos du 25/12/2026) | bord d'une piste dont le dehors plonge à plus de 0,40 (≈ 22°) sur 10 m et de 0,20 de plus que le dévers, sur 4 jalons de suite au moins ; banderole sur les tronçons de 8 jalons et plus |
+| Limite du damé : manchon orange en tête des jalons du bord droit en descendant | usage courant, source non vérifiée (ESTIMÉ) | jalons de piste existants (un tous les 40 m de chaque côté, à la couleur de la piste), manchon de 30 cm à droite. Le bourrelet de neige au bord du damé [PH] est un essai non concluant, hors service (`--bourrelet` pour le voir) |
+| Ralentir, banderole haute orange (triangle de croisement, quatre langues) sur deux piquets rouges | [PH] ; 0,96 × 1,28 m ESTIMÉ | 18 m en amont de chaque triangle de croisement, au même bord ; et au bord gauche, en face de la banderole large, avant une gare |
+| Botte de jalons de rechange, noirs à tête orange, appuyée au matelas d'un mât de directions | [PH] | un mât sur trois |
+
+Fermer ou rouvrir une piste en jeu : appui long (0,6 s) sur son tracé dans la carte du jeu ; un disque rouge barré marque
+les pistes fermées.
+
+Réglage des seuils de crête : `banc_ambiance --mesure-bords` donne la distribution des pentes au bord des pistes.
 
 Connus mais **non posés**, faute de raison dans les données : engins de damage,
 faible enneigement, piétons, enneigeur, crevasses, falaises [MPH] ; poste de secours et limite de domaine (position inconnue).
