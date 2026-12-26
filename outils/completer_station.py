@@ -418,7 +418,7 @@ def completer(releve: Path, complements: dict) -> dict:
             # appareil remplacé encore sur la carte, et dont la fiche du même nom n'a pas été rapprochée (Parsa)
             genres = {"telepherique": "téléphérique", "trois_s": "téléporté tricâble (3S)", "funitel": "funitel",
                       "telecabine": "télécabine", "telesiege_debrayable": "télésiège débrayable",
-                      "telesiege_fixe": "télésiège fixe"}
+                      "telesiege_fixe": "télésiège fixe", "funiculaire": "funiculaire"}
             if "famille" in regl:
                 if regl["famille"] not in genres:
                     raise SystemExit(f"ligne {cle} : famille « {regl['famille']} » inconnue ({', '.join(genres)})")
@@ -426,7 +426,7 @@ def completer(releve: Path, complements: dict) -> dict:
                     lg["famille"] = regl["famille"]
                     lg["estime"] = [e for e in lg.get("estime", []) if "relevé comme" not in e and "déduit des places" not in e]
                     change = True
-            for champ, bornes in (("voie", (1.0, 40.0)), ("places", (1, 300)), ("annee", (1900, 2100)),
+            for champ, bornes in (("voie", (1.0, 40.0)), ("places", (1, 300)), ("annee", (1850, 2100)),
                                   ("diametre_cable", (10.0, 90.0)), ("debit", (50.0, 9000.0)), ("espacement", (4.0, 400.0))):
                 if champ in regl:
                     v = regl[champ]

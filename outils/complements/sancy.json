@@ -1,5 +1,13 @@
 {
  "lignes": {
+  "funi_capucin": {
+   "annee": 1898,
+   "vitesse": 1.0,
+   "places": 38,
+   "debit": 114,
+   "voie": 1.0,
+   "diametre_cable": 33.0
+  },
   "3s_perdrix": {
    "famille": "funitel",
    "constructeur": "Poma",
@@ -733,6 +741,20 @@
   }
  },
  "cables": {
+  "funi_capucin": {
+   "vehicule": "cabine_funi",
+   "air_libre": true,
+   "historique": true,
+   "ecartement": 1.0,
+   "evitement": [185.5, 247.5],
+   "raccord": 12.0,
+   "entraxe": 2.9,
+   "masse_rame": 5035,
+   "pente_max": 0.545,
+   "garde_sol": 0.35,
+   "diametre_cable": 33,
+   "ponts": [129.3]
+  },
   "tph56_sancy": {
    "porteurs": 1,
    "tracteurs": 2,
@@ -796,5 +818,5 @@
    "tk_lac_1": 17.0
   }
  },
- "sources": "Gares calées sur le bâtiment OpenStreetMap de leur station (outils/caler_gares_batiments.py, 17/12/2026 : bout extérieur de la gare au bout extérieur du bâtiment, sur l'axe du câble ; ESTIMÉ) : Sancy (aval) 7 m (bâtiment OSM w144545873) ; Perdrix (aval) 11 m (bâtiment OSM w63139547) ; Sancy (amont) 6 m (bâtiment OSM w144548692) ; Sancy 1 (Val d'Enfer) (amont) 7 m (bâtiment OSM w144547514) ; Falaise (amont) 15 m (bâtiment OSM w1038370582) ; Falaise (aval) 19 m (bâtiment OSM w1038370581). Gares qui se chevauchaient (16/12/2026) : Lac 1 (amont) : nez reculé à 17 m pour ne plus chevaucher la gare de Lac 2 (outils/resoudre_chevauchements.py, emprises du jeu + 2 m ; relevé au nez à 1.6 m du quai) ; ESTIMÉ."
+ "sources": "Gares calées sur le bâtiment OpenStreetMap de leur station (outils/caler_gares_batiments.py, 17/12/2026 : bout extérieur de la gare au bout extérieur du bâtiment, sur l'axe du câble ; ESTIMÉ) : Sancy (aval) 7 m (bâtiment OSM w144545873) ; Perdrix (aval) 11 m (bâtiment OSM w63139547) ; Sancy (amont) 6 m (bâtiment OSM w144548692) ; Sancy 1 (Val d'Enfer) (amont) 7 m (bâtiment OSM w144547514) ; Falaise (amont) 15 m (bâtiment OSM w1038370582) ; Falaise (aval) 19 m (bâtiment OSM w1038370581). Gares qui se chevauchaient (16/12/2026) : Lac 1 (amont) : nez reculé à 17 m pour ne plus chevaucher la gare de Lac 2 (outils/resoudre_chevauchements.py, emprises du jeu + 2 m ; relevé au nez à 1.6 m du quai) ; ESTIMÉ. Funiculaire du Capucin (funi_capucin, 26/12/2026 ; reportage d'un site de remontées mécaniques, lu hors ligne) : 1898, 1 m/s, 8 min 45 de trajet, 488,5 m le long de la pente pour 174,85 m de dénivelé (le profil du relevé donne les mêmes), 54,5 % au plus, voie de 1 m sans crémaillère, câble de 33 mm, voitures de 9 × 2,4 m et 5 035 kg à vide, 38 places assises, 114 personnes par heure et par sens (un départ toutes les 20 minutes), évitement de 38 m à voies parallèles, pont d'un chemin à 145 m du départ. ESTIMÉ : place de l'évitement (milieu de la longueur des rails, par symétrie du va-et-vient), ses raccords de 12 m, l'entraxe de 2,9 m, la garde au sol des rails ; la vitesse du relevé (8 m/s) était une valeur par défaut, pas une mesure."
 }
