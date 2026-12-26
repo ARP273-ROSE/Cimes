@@ -121,9 +121,34 @@ func _poser() -> void:
 			c = _r(s_l, 0.0, 1.6)
 			fov = 50.0
 		"chassis":
-			p = _r(s_l - 1.5, 4.6, 0.5)
-			c = _r(s_l, 0.0, 0.5)
+			# au ras du ballast, du côté du rail-guide : essieu aval, mâchoires des freins de voie sur le champignon
+			var vc: Node3D = _voiture(0)
+			var cg: float = -1.0 if (lg._vehicules[0][0] as VoitureFuniGradins).numero != 2 else 1.0
+			p = vc.to_global(Vector3(cg * 2.3, 0.42, VoitureFuniGradins.Z_BOGIE + 1.5))
+			c = vc.to_global(Vector3(cg * 0.5, 0.20, VoitureFuniGradins.Z_BOGIE - 0.2))
+			fov = 42.0
+		"frein":
+			var vf: Node3D = _voiture(0)
+			var cf: float = -1.0 if (lg._vehicules[0][0] as VoitureFuniGradins).numero != 2 else 1.0
+			p = vf.to_global(Vector3(cf * 1.35, 0.30, VoitureFuniGradins.Z_BOGIE + 1.25))
+			c = vf.to_global(Vector3(cf * 0.5, 0.10, VoitureFuniGradins.Z_BOGIE + 0.45))
+			fov = 38.0
+		"attache":
+			# bout amont : culot du câble dans l'axe, barre de traction jusqu'à la traverse de l'essieu amont
+			var va: Node3D = _voiture(0)
+			p = va.to_global(Vector3(1.9, 0.75, -VoitureFuniGradins.DEMI_L - 1.7))
+			c = va.to_global(Vector3(0.0, 0.30, -VoitureFuniGradins.DEMI_L + 0.9))
+			fov = 42.0
+		"viaduc":
+			# plate-forme maçonnée à la sortie de la gare basse, vue du terrain
+			p = _r(s_a + 27.0, 6.5, 0.6, 0.0)
+			c = _r(s_a + 15.0, 0.0, -1.6, 0.0)
 			fov = 60.0
+		"pont_pres":
+			var s4: float = lg.s_de_u(129.3)
+			p = _r(s4 - 9.0, 7.5, 3.0)
+			c = _r(s4, 0.5, 3.4)
+			fov = 55.0
 		"interieur":
 			var v: Node3D = _voiture(0)
 			p = v.to_global(Vector3(0.45, VoitureFuniGradins.y_plancher(2.4) + 1.45, 2.9))
@@ -218,9 +243,9 @@ func _preparer_vue() -> void:
 			_poser_voitures((s_a + s_b) * 0.5, false)
 		"gare_haute", "gare_haute_aval", "quai_haut", "machines", "machines_fond", "machines_sol", "moteur":
 			_poser_voitures(s_b)
-		"voiture", "voiture_bas", "voiture_haut", "chassis", "interieur", "compartiment", "plateforme":
+		"voiture", "voiture_bas", "voiture_haut", "chassis", "frein", "attache", "interieur", "compartiment", "plateforme":
 			_poser_voitures(lg.s_de_u(120.0), false)
-		"voie", "galets", "pont", "ensemble":
+		"voie", "galets", "pont", "pont_pres", "ensemble":
 			_poser_voitures(lg.s_de_u(300.0), false)
 		_:
 			_poser_voitures(s_a)

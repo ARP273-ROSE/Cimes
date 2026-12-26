@@ -602,7 +602,7 @@ func _chassis(v: Node3D) -> void:
 	# freins de voie : trois paires de mâchoires qui enserrent le champignon du rail-guide, vis et renvois
 	for zf in [-Z_BOGIE + 0.55, Z_BOGIE - 0.55, Z_BOGIE + 0.55]:
 		for sm in [-1.0, 1.0]:
-			_b(v, Vector3(0.045, 0.16, 0.34), I, Vector3(xg + sm * 0.065, 0.06, zf), "fonte_noire")
+			_b(v, Vector3(0.045, 0.17, 0.34), I, Vector3(xg + sm * 0.060, 0.035, zf), "fonte_noire")
 			_b(v, Vector3(0.03, 0.26, 0.05), I, Vector3(xg + sm * 0.075, 0.25, zf), "acier_noir")
 		_b(v, Vector3(0.26, 0.05, 0.10), I, Vector3(xg, 0.37, zf), "fonte_noire")
 		RemonteeKit.barre(v, Vector3(xg, 0.37, zf), Vector3(0.0, 0.40, zf), 0.018, "acier", 6)
