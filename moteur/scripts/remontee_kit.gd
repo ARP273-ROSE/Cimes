@@ -33,6 +33,8 @@ const COULEURS: Dictionary = {
 	"matelas_piste": [Color(0.70, 0.07, 0.07), 0.85, 0.0],
 	"cabine_noire": [Color(0.07, 0.07, 0.08), 0.35, 0.35],
 	"creme_suspente": [Color(0.80, 0.77, 0.66), 0.55, 0.15],    # vieille peinture crème (photo, téléphérique à un porteur)
+	"bordeaux_sancy": [Color(0.47, 0.06, 0.12), 0.40, 0.30],    # chariot et garde-corps du téléphérique du Sancy (photos ; teinte ESTIMÉE)
+	"bleu_chariot": [Color(0.08, 0.30, 0.70), 0.40, 0.30],      # chariot et garde-corps de l'ancien téléphérique du Sancy (photos ; teinte ESTIMÉE)
 	"cabine_blanche": [Color(0.92, 0.93, 0.94), 0.35, 0.30],
 	"cabine_bleue": [Color(0.08, 0.28, 0.62), 0.35, 0.35],
 	"joint": [Color(0.04, 0.04, 0.04), 0.9, 0.0],
