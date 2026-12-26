@@ -101,6 +101,8 @@ static func _rect_plan() -> Rect2:
 func construire(d: DomaineSkiable, directions: RefCounted) -> void:
 	dom = d
 	dir = directions
+	# (le même dictionnaire que OccupationRemontees.fermees : une remontée fermée ici n'embarque plus personne)
+	remontees_fermees = OccupationRemontees.fermees
 	remontees_fermees.clear()
 	_lister_pistes()
 	_fixes.clear()
@@ -141,6 +143,7 @@ func _process(delta: float) -> void:
 ## Ferme ou rouvre une remontée par son nom (réglage ; en plus des pannes graves et des heures d'exploitation).
 func fermer_remontee(nom: String, ferme: bool = true) -> void:
 	var cle: String = nom.strip_edges().to_lower()
+	remontees_fermees = OccupationRemontees.fermees
 	if ferme:
 		remontees_fermees[cle] = true
 	else:

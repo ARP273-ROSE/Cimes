@@ -4518,7 +4518,8 @@ func _maj_magasin(delta: float) -> void:
 	if famille == "perche_debrayable" and not _a_lancer:
 		_t_lancer_pnj += delta
 		var taux: float = occupation(true)
-		if taux > 0.02:
+		# (remontée fermée entre deux relevés de l'occupation : plus aucun lancer, tout de suite)
+		if taux > 0.02 and OccupationRemontees.embarque(self):
 			var periode: float = clampf(maxf(espacement, 8.0) / maxf(vitesse, 0.5) / taux, 4.0, 90.0)
 			if _t_lancer_pnj >= periode:
 				_t_lancer_pnj = 0.0
