@@ -341,7 +341,9 @@ func _cretes() -> void:
 					var b: Array = _bord(pts[i] + t * u, nrm)
 					var pied: Vector3 = b[0] if not b.is_empty() else Vector3.INF
 					var cle: Vector2i = Vector2i(floori(pied.x / 5.0), floori(pied.z / 5.0)) if not b.is_empty() else Vector2i.ZERO
-					if not b.is_empty() and bool(b[3]) and n_jalons < MAX_JALONS and not _pris.has(cle):
+					# (ni jalon ni corde ni panneau dans l'emprise d'une gare ou d'un édifice : le tronçon s'y arrête)
+					if not b.is_empty() and bool(b[3]) and n_jalons < MAX_JALONS and not _pris.has(cle) \
+							and not dir.dans_bati(Vector2(pied.x, pied.z), 2.5):
 						_pris[cle] = true
 						cours.append([pied, nrm])
 					else:
@@ -507,7 +509,7 @@ func _ralentis() -> void:
 		var n: Vector2 = Vector2(-t.y, t.x)
 		var q: Vector2 = Vector2((e[1] as Vector3).x, (e[1] as Vector3).z)
 		q = (q - t * AVANT_CROISEMENT + n * 0.8) if genre == "croisement" else (q - n * (PistesDonnees.LARGEUR + 3.2))
-		if not dom.relief.dans_le_bloc(q.x, q.y):
+		if not dom.relief.dans_le_bloc(q.x, q.y) or dir.dans_bati(q):
 			continue
 		var pied: Vector3 = Vector3(q.x, dir._sol(q), q.y)
 		var b: Transform3D = Transform3D(Basis.looking_at(Vector3(t.x, 0, t.y), Vector3.UP), pied)

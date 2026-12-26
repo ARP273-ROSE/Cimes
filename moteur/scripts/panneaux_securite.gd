@@ -158,6 +158,9 @@ func _repere(p: Vector2, t: Vector2, y: float, dehors: float) -> Transform3D:
 
 
 func _fini(l: RefCounted, genre: String, b: Transform3D, t: Vector2, x: Vector2) -> void:
+	# (rien dans l'emprise d'une gare ou d'un édifice : PanneauxDirections.dans_bati)
+	if dir.dans_bati(Vector2(b.origin.x, b.origin.z)):
+		return
 	_racine.add_child(l.noeud("Securite", PORTEE))
 	compte[genre] = int(compte.get(genre, 0)) + 1
 	poses.append([genre, b.origin, t, x])

@@ -49,6 +49,56 @@ static func couleur(c: int) -> Color:
 	return COULEURS[c] if c >= 0 and c < 4 else (ORANGE if c == PistesDonnees.HAUTE_MONTAGNE else JAUNE)
 
 
+## Emprises bâties où rien ne se plante (panneaux, jalons, cordes, banderoles) : gares des remontées (du nez à l'arrière,
+## voies et quais) et pièces des édifices de la station (halles, terrasses, tours : annexe des édifices). Un panneau
+## « hors piste » se dressait dans la halle d'une gare d'altitude dont la piste longe le bâtiment (26/12/2026).
+## [[centre, rayon, [[centre, axe, demi-longueur sur l'axe, demi-largeur, bas, haut (NAN : toute hauteur)]…]]…]
+var _bati: Array = []
+var _bati_pret: bool = false
+const MARGE_BATI: float = 1.5
+
+
+func _preparer_bati() -> void:
+	_bati_pret = true
+	for D in RemonteesDonnees.LIGNES:
+		var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))
+		var b: Vector2 = RemonteesDomaine.monde(float(D["amont"][0]), float(D["amont"][1]))
+		if a.distance_to(b) < 1.0:
+			continue
+		var u: Vector2 = (b - a).normalized()
+		var lg: float = LigneRemontee.l_gare_pour(String(D["famille"])) + 2.0
+		var hl: float = float(D["voie"]) * 0.5 + 3.5
+		a += u * float(DonneesStation.table("AVANCES_AVAL").get(String(D["cle"]), 0.0))
+		b -= u * float(DonneesStation.table("RECULS_AMONT").get(String(D["cle"]), 0.0))
+		for bout in [[a, -u], [b, u]]:
+			var c: Vector2 = (bout[0] as Vector2) + (bout[1] as Vector2) * (lg * 0.5 - 1.5)
+			_bati.append([c, Vector2(lg * 0.5 + 1.5, hl).length(), [[c, u, lg * 0.5 + 1.5, hl, NAN, NAN]]])
+	if ResourceLoader.exists("res://cimes/edifices_domaine.gd"):
+		_bati.append_array(load("res://cimes/edifices_domaine.gd").emprises(func(x: float, z: float) -> float: return _sol(Vector2(x, z))))
+
+
+## Le point est-il dans l'emprise d'une gare ou d'un édifice (pièce ni enterrée sous lui, ni à plus de 12 m au-dessus) ?
+func dans_bati(q: Vector2, marge: float = MARGE_BATI) -> bool:
+	if not _bati_pret:
+		_preparer_bati()
+	var y: float = NAN
+	for g in _bati:
+		if q.distance_to(g[0]) > float(g[1]) + marge:
+			continue
+		for r in g[2]:
+			var v: Vector2 = q - (r[0] as Vector2)
+			var u: Vector2 = r[1]
+			if absf(v.dot(u)) > float(r[2]) + marge or absf(v.dot(Vector2(-u.y, u.x))) > float(r[3]) + marge:
+				continue
+			if is_nan(float(r[4])):
+				return true
+			if is_nan(y):
+				y = _sol(q)
+			if float(r[5]) > y - 1.0 and float(r[4]) < y + 12.0:
+				return true
+	return false
+
+
 static func remontees() -> Array:
 	var out: Array = []
 	for D in RemonteesDonnees.LIGNES:
@@ -199,7 +249,10 @@ func construire() -> void:
 		# poteau au bord de la piste du premier départ (demi-largeur damée + 2 m), côté gauche en descendant
 		var d0: Vector2 = fleches[0][1]
 		var pos: Vector2 = c + Vector2(d0.y, -d0.x) * (PistesDonnees.LARGEUR * 0.5 + 2.0)
-		if not dom.relief.dans_le_bloc(pos.x, pos.y):
+		if dans_bati(pos):
+			# (dans une gare ou un édifice : à l'autre bord, sinon pas de mât)
+			pos = c - Vector2(d0.y, -d0.x) * (PistesDonnees.LARGEUR * 0.5 + 2.0)
+		if not dom.relief.dans_le_bloc(pos.x, pos.y) or dans_bati(pos):
 			continue
 		a_poser.append([Vector3(pos.x, _sol(pos), pos.y), fleches.slice(0, MAX_FLECHES),
 				_bande(["chapeau", ici, "", "", 0]) if ici != "" else -1])

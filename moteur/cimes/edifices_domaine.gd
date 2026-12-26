@@ -407,6 +407,86 @@ static func _galeries(v: Variant) -> Array:
 	return inv
 
 
+## Emprises en plan des pièces bâties des édifices (boîtes, toits, prismes, cylindres, coupoles, percements), lues dans
+## l'annexe sans rien construire : le domaine plante ses panneaux et ses jalons AVANT que les édifices soient posés, et
+## ne doit rien mettre dans une halle ou sur une terrasse. `sol` : hauteur du sol affiché en (x, z), pour les édifices
+## sans altitude propre. [[centre (monde), rayon, [[centre, axe x (monde), demi-largeur x, demi-largeur z, bas, haut]…]]…]
+static func emprises(sol: Callable) -> Array:
+	var out: Array = []
+	var brut: PackedByteArray = DonneesStation.octets(FICHIER, "") if DonneesStation.fichiers != null else PackedByteArray()
+	if brut.is_empty() or brut.size() > TAILLE_MAX:
+		return out
+	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
+	if not (lu is Dictionary) or not ((lu as Dictionary).get("edifices") is Array):
+		return out
+	for e in ((lu as Dictionary)["edifices"] as Array).slice(0, EDIFICES_MAX):
+		if not (e is Dictionary) or not _nombre((e as Dictionary).get("x"), -100000.0, 100000.0) \
+				or not _nombre((e as Dictionary).get("z"), -100000.0, 100000.0) or not ((e as Dictionary).get("pieces") is Array):
+			continue
+		var d: Dictionary = e
+		var o: Vector2 = Vector2(float(d["x"]), float(d["z"]))
+		var y: float = float(d["y"]) if _nombre(d.get("y"), -500.0, 9000.0) else float(sol.call(o.x, o.y))
+		var b: Basis = Basis(Vector3.UP, -deg_to_rad(float(d["cap"])) if _nombre(d.get("cap"), -360.0, 360.0) else 0.0)
+		var rects: Array = []
+		var rayon: float = 0.0
+		for p in (d["pieces"] as Array).slice(0, PIECES_MAX):
+			if not (p is Dictionary) or not ((p as Dictionary).get("f") is String):
+				continue
+			var c: Variant = _v3((p as Dictionary).get("c"), -400.0, 400.0)
+			if c == null:
+				continue
+			var demi: Vector2 = Vector2.ZERO
+			var h: float = 0.0
+			var bp: Basis = Basis.IDENTITY
+			var dc: Vector3 = Vector3.ZERO           # centre de l'emprise, depuis c
+			match String(p["f"]):
+				"boite", "percement", "toit":
+					var t: Variant = _v3(p.get("t"), 0.01, 300.0)
+					if t == null:
+						continue
+					demi = Vector2(t.x, t.z) * 0.5
+					h = t.y
+					if String(p["f"]) != "toit" and _nombre(p.get("cap"), -360.0, 360.0):
+						bp = Basis(Vector3.UP, -deg_to_rad(float(p["cap"])))
+				"cylindre", "coupole":
+					if not _nombre(p.get("r"), 0.02, 100.0):
+						continue
+					var r: float = maxf(float(p["r"]), float(p["r2"]) if _nombre(p.get("r2"), 0.0, 100.0) else 0.0)
+					demi = Vector2(r, r)
+					h = float(p["h"]) if _nombre(p.get("h"), 0.01, 300.0) else r
+				"prisme":
+					if not (p.get("pts") is Array) or (p["pts"] as Array).size() < 3 or (p["pts"] as Array).size() > 32:
+						continue
+					var bb: Rect2 = Rect2()
+					var premier: bool = true
+					var h_max: float = float(p["h"]) if _nombre(p.get("h"), 0.01, 300.0) else 0.0
+					var bon: bool = true
+					for q in (p["pts"] as Array):
+						if not (q is Array) or (q as Array).size() < 2 or not _nombre(q[0], -400.0, 400.0) or not _nombre(q[1], -400.0, 400.0):
+							bon = false
+							break
+						bb = Rect2(float(q[0]), float(q[1]), 0.0, 0.0) if premier else bb.expand(Vector2(float(q[0]), float(q[1])))
+						premier = false
+						if (q as Array).size() > 2 and _nombre(q[2], 0.01, 300.0):
+							h_max = maxf(h_max, float(q[2]))
+					if not bon:
+						continue
+					demi = bb.size * 0.5
+					dc = Vector3(bb.get_center().x, 0.0, bb.get_center().y)
+					h = h_max
+				_:
+					continue
+			if maxf(demi.x, demi.y) < 0.5:
+				continue
+			var cl: Vector3 = b * ((c as Vector3) + bp * dc)
+			var ul: Vector3 = b * (bp * Vector3.RIGHT)
+			rects.append([o + Vector2(cl.x, cl.z), Vector2(ul.x, ul.z), demi.x, demi.y, y + (c as Vector3).y, y + (c as Vector3).y + h])
+			rayon = maxf(rayon, Vector2(cl.x, cl.z).length() + demi.length())
+		if not rects.is_empty():
+			out.append([o, rayon, rects])
+	return out
+
+
 ## Volume percé dans le relief de la station par un rocher : `pc` [x0, x1, z0, z1] (repère de l'édifice), de y0 à y1.
 func _percer(pc: Variant, y0: float, y1: float, solide: bool) -> void:
 	if not (pc is Array) or (pc as Array).size() != 4:
