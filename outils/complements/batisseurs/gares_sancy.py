@@ -52,7 +52,7 @@ MATIERES = {
     "sy_machine": {"c": [0.16, 0.36, 0.30], "rug": 0.5, "metal": 0.3}, "sy_porte": {"c": [0.12, 0.30, 0.62], "rug": 0.6},
     "sy_blanc": {"c": [0.93, 0.93, 0.90], "rug": 0.6}, "sy_noir": {"c": [0.07, 0.07, 0.08], "rug": 0.6},
     "sy_cadran": {"c": [0.95, 0.95, 0.90], "rug": 0.6, "emission": 0.7}, "sy_plan": {"c": [0.80, 0.86, 0.93], "rug": 0.6, "emission": 0.15},
-    "sy_roche": {"c": [0.40, 0.40, 0.41], "rug": 0.97},
+    "sy_roche": {"c": [0.40, 0.40, 0.41], "rug": 0.97}, "sy_rouille": {"c": [0.36, 0.21, 0.14], "rug": 0.95, "metal": 0.3},
 }
 BLANC, SOMBRE = [0.95, 0.95, 0.92], [0.10, 0.10, 0.12]
 
@@ -213,6 +213,13 @@ def gare_s2_aval():
         p.boite([-xm + 1.5 + k * (2 * xm - 3.0) / 8, -1.25, -1.6], [0.28, 0.55, 0.9], "sy_beton")
     for x0, x1 in ((-xm + 1.2, -v - 1.7), (-v + 1.7, v - 1.7), (v + 1.7, xm - 1.2)):
         p.garde((x0, -2.3), (x1, -2.3), -0.5, "sy_beton", h=0.9)
+    # volets-déflecteurs de bois clair dressés sur le balcon, de biais, de part et d'autre du passage de chaque cabine
+    # (photos : trois grands panneaux, celui du milieu en V) ; cadre et écharpe de bois brun. Cotes ESTIMÉES.
+    for xc, cap in ((-v - 2.55, 62.0), (-v + 2.55, -62.0), (v - 2.55, 62.0), (v + 2.55, -62.0)):
+        p.boite([xc, -0.5, -2.75], [2.5, 2.7, 0.09], "sy_bois_clair", cap=cap)
+        p.boite([xc, 2.2, -2.75], [2.6, 0.12, 0.14], "sy_bois_brun", cap=cap)
+        p.boite([xc, -0.5, -2.75], [2.6, 0.12, 0.14], "sy_bois_brun", cap=cap)
+        p.barre([xc, -0.4, -2.75], [xc * 0.98, -0.4, -1.3], 0.05, "sy_bois_brun")          # jambe de force vers le pignon
     # murs latéraux : bandeau de béton entre la pierre et l'enduit, chaînes de pierre, rive du toit, descentes d'eau,
     # soupiraux dans le soubassement
     for sx in (-1, 1):
@@ -310,7 +317,20 @@ def gare_s1_aval():
         # bardage : couvre-joints horizontaux des joues (deux lisses), fenêtre haute
         for y in (3.2, 6.2):
             p.boite([sx * (xm + 0.32), y, (2.2 + zf) / 2], [0.05, 0.14, zf - 2.2], "sy_bois_gris")
-        p.fen([sx * (xm + 0.3), 3.8, 9.0], 0 if sx > 0 else 180, 2, 3.2, 1.3, 1.1, cadre="sy_rouge")
+        p.fen([sx * (xm + 0.3), 3.8, 9.0], 0 if sx > 0 else 180, 2, 3.2, 1.3, 1.1, cadre="sy_bois_brun")
+    # ancienne poulie motrice dressée en monument sur un socle de béton, au pied de la gare (photo) : jante, huit
+    # rayons, moyeu, tout rouillé. Ø 3 m ESTIMÉ.
+    xr, zr, yr, rr = xm + 7.5, -0.5, 2.45, 1.5
+    p.boite([xr, -2.0, zr], [1.0, 2.9, 3.4], "sy_beton", solide=True)     # (le sol y est à peu près au niveau du quai)
+    for k in range(20):
+        a0, a1 = math.radians(18 * k), math.radians(18 * (k + 1))
+        p.barre([xr, yr + rr * math.cos(a0), zr + rr * math.sin(a0)], [xr, yr + rr * math.cos(a1), zr + rr * math.sin(a1)], 0.09, "sy_rouille")
+    for k in range(8):
+        a0 = math.radians(45 * k + 22.5)
+        p.barre([xr, yr + 0.2 * math.cos(a0), zr + 0.2 * math.sin(a0)], [xr, yr + rr * math.cos(a0), zr + rr * math.sin(a0)], 0.05, "sy_rouille")
+    p.barre([xr - 0.3, yr, zr], [xr + 0.3, yr, zr], 0.24, "sy_rouille")
+    for dz in (-0.9, 0.9):
+        p.barre([xr, 0.9, zr + dz], [xr, yr, zr], 0.07, "sy_rouille")                     # béquilles
     # signalétique sans marque
     p.panneau([-xm, 2.2, -1.07], 270, 1.5, 0.5, ["1 325 m"], ht=0.26)
     p.panneau([xm + 0.33, 0.5, 9.0], 0, 2.4, 1.6, ["PLAN DES PISTES"], fond="sy_plan", ht=0.14)
@@ -339,10 +359,10 @@ def gare_s1_aval():
     p.mur(-xm - 4.0, xm, zf + 0.3, zm, -2.0, 6.2, "sy_bois_gris")
     p.append(dict(f="toit", c=r2([-2.0, 6.2, (zf + zm) / 2]), t=r2([2 * xm + 5.0, 1.6, zm - zf + 0.8]), retrait=r2([0, (zm - zf) / 2 + 0.4]),
                   m="sy_tole"))
-    p.fen([-2.0, 1.0, zm], 90, 7, 2.3, 1.6, 1.5, cadre="sy_rouge")
-    p.fen([-xm - 4.0, 1.0, (zf + zm) / 2], 180, 3, 2.4, 1.6, 1.5, cadre="sy_rouge")
-    p.fen([-2.0, 3.6, zm], 90, 7, 2.3, 1.6, 1.2, cadre="sy_rouge")                 # bandeau vitré de l'étage (photos)
-    p.fen([-xm - 4.0, 3.6, (zf + zm) / 2], 180, 3, 2.4, 1.6, 1.2, cadre="sy_rouge")
+    p.fen([-2.0, 1.0, zm], 90, 7, 2.3, 1.6, 1.5, cadre="sy_bois_brun")
+    p.fen([-xm - 4.0, 1.0, (zf + zm) / 2], 180, 3, 2.4, 1.6, 1.5, cadre="sy_bois_brun")
+    p.fen([-2.0, 3.6, zm], 90, 7, 2.3, 1.6, 1.2, cadre="sy_bois_brun")                 # bandeau vitré de l'étage (photos)
+    p.fen([-xm - 4.0, 3.6, (zf + zm) / 2], 180, 3, 2.4, 1.6, 1.2, cadre="sy_bois_brun")
     p.mur(-xm - 4.05, xm + 0.05, zf + 0.25, zm + 0.05, -2.0, 0.2, "sy_chaux", solide=False)     # soubassement chaulé
     p.boite([-xm - 4.06, 0.2, zm - 1.6], [0.08, 2.1, 1.0], "sy_rouge")             # porte de service
     p.descente(-xm - 4.1, zm + 0.1, -2.0, 6.2)
