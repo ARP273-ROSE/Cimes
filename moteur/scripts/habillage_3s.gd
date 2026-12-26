@@ -1,0 +1,224 @@
+class_name Habillage3S
+extends RefCounted
+## Habillage des gares de 3S, ligne par ligne (réglage « style_gare » de la ligne, posé par les compléments de la
+## station). La salle (murs, piliers, verrières, quais, fosses, portes) reste celle de LigneRemontee._gare_3s : ici,
+## seulement le toit, les parements et les teintes. Formes et proportions relevées sur les reportages de chaque ligne ;
+## toutes les cotes sont ESTIMÉES (aucun plan). Rien n'entre dans le gabarit des cabines ni dans les baies de porte,
+## et rien ne porte de collision.
+##   (vide)       chalet à deux pignons en bas, volume sombre à panneaux solaires en haut (ligne d'origine)
+##   beton_verre  béton brut, pignons vitrés, toit à une pente, habillage en losanges gris et blancs en bas
+##   lames_bois   halle enveloppée de lames de bois claires verticales en bas ; coque de béton en haut
+##   solaire      boîte noire couverte de panneaux photovoltaïques en bas ; coque sombre dans le rocher en haut
+##   voute_bois   voûte de bois lamellé-collé posée au-dessus de la salle, pignon vitré à résille de bois en bas ;
+##                boîte de bardage sombre encastrée dans le rocher en haut
+
+const STYLES: Array = ["beton_verre", "lames_bois", "solaire", "voute_bois"]
+
+
+## Matières de la salle : [piliers et soubassement, parois pleines].
+static func matieres(style: String, aval: bool) -> Array:
+	if style == "":
+		return ["pierre", "cabine_noire"]
+	if style == "solaire" or (style == "voute_bois" and not aval):
+		return ["beton", "peinture_anthracite"]
+	return ["beton", "beton"]
+
+
+## Teinte de la charpente qui porte les rails autour du demi-tour (rouge sur la ligne d'origine seulement).
+static func charpente(style: String) -> String:
+	if style == "":
+		return "cabine_rouge"
+	return "galva_pylone" if style == "voute_bois" else "peinture_gris"
+
+
+## Pilier rond du demi-tour.
+static func pilier(style: String, aval: bool) -> String:
+	if style == "":
+		return "peinture_anthracite" if aval else "blanc_plaque"
+	return "beton"
+
+
+## Hauteur d'une voûte en arc d'ellipse (demi-largeur W, naissance y0, clé H) à l'abscisse x.
+static func _y_voute(x: float, W: float, y0: float, H: float) -> float:
+	return y0 + (H - y0) * sqrt(maxf(0.0, 1.0 - x * x / (W * W)))
+
+
+## Arc d'ellipse en voussoirs, d'axe z (centre zc, longueur lz), d'épaisseur ep, décalé de dn vers l'intérieur.
+static func _arc(g: Node3D, W: float, y0: float, H: float, zc: float, lz: float, ep: float, dn: float, m: String,
+		n: int = 20, t0: float = 0.0, t1: float = PI) -> void:
+	for k in range(n):
+		var ta: float = lerpf(t0, t1, float(k) / n)
+		var tb: float = lerpf(t0, t1, float(k + 1) / n)
+		var a: Vector2 = Vector2(W * cos(ta), y0 + (H - y0) * sin(ta))
+		var b: Vector2 = Vector2(W * cos(tb), y0 + (H - y0) * sin(tb))
+		var d: Vector2 = b - a
+		var c: Vector2 = (a + b) * 0.5 + Vector2(-d.y, d.x).normalized() * dn
+		RemonteeKit.boite(g, Vector3(d.length() + 0.5 * ep, ep, lz), Transform3D(Basis(Vector3.BACK, atan2(d.y, d.x)), Vector3(c.x, c.y, zc)), m)
+
+
+## Faces planes (quadrilatères a, b, c, d dans l'ordre du tour), vues des deux côtés si `deux`.
+static func _faces(g: Node3D, quads: Array, m: String, deux: bool = true) -> void:
+	if quads.is_empty():
+		return
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q in quads:
+		var a: Vector3 = q[0]
+		var nrm: Vector3 = ((q[2] as Vector3) - a).cross((q[1] as Vector3) - a).normalized()
+		for tri in [[0, 1, 2], [0, 2, 3]]:
+			for k in tri:
+				st.set_normal(nrm)
+				st.add_vertex(q[k])
+		if deux:
+			for tri in [[0, 2, 1], [0, 3, 2]]:
+				for k in tri:
+					st.set_normal(-nrm)
+					st.add_vertex(q[k])
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = MeshMerge.valider(st)
+	mi.material_override = RemonteeKit.mat(m)
+	g.add_child(mi)
+
+
+## Voile vertical dans le plan z : entre x0 et x1, de la base yb au profil haut(x) (échantillonné en n pas).
+static func _voile_z(g: Node3D, x0: float, x1: float, yb: float, haut: Callable, z: float, m: String, deux: bool = true, n: int = 12) -> void:
+	var quads: Array = []
+	for k in range(n):
+		var xa: float = lerpf(x0, x1, float(k) / n)
+		var xb: float = lerpf(x0, x1, float(k + 1) / n)
+		var ya: float = float(haut.call(xa))
+		var yc: float = float(haut.call(xb))
+		if maxf(ya, yc) > yb + 0.02:
+			quads.append([Vector3(xa, yb, z), Vector3(xb, yb, z), Vector3(xb, maxf(yc, yb), z), Vector3(xa, maxf(ya, yb), z)])
+	_faces(g, quads, m, deux)
+
+
+## Toit et parements de la gare `aval` de la ligne lg (demi-largeur hx, hauteur des murs hr, de z_av côté ligne à z_ar
+## au fond, sg : sens du fond). Tout est posé à 5 cm au moins des murs : pas de surfaces confondues.
+static func toit(lg: LigneRemontee, g: Node3D, style: String, aval: bool, hx: float, hr: float, z_av: float, z_ar: float, sg: float) -> void:
+	var zm: float = (z_av + z_ar) * 0.5
+	var lz: float = absf(z_ar - z_av)
+	var z_cl: float = (lg.l_gare if aval else -lg.longueur_h() - lg.l_gare) + sg * (lg.voie * 0.5 + 3.0)   # cloison des machines
+	if style == "beton_verre":
+		# toit à une pente (plus haut d'un côté), rive épaisse ; bandeau de béton sous la rive
+		var pente: float = 0.07
+		var w: float = (2.0 * hx + 2.4) / cos(pente)
+		RemonteeKit.boite(g, Vector3(w, 0.45, lz + 2.4), Transform3D(Basis(Vector3.BACK, pente), Vector3(0, hr + 0.25 + hx * tan(pente), zm)), "peinture_anthracite")
+		for sx in [-1.0, 1.0]:
+			RemonteeKit.boite_en(g, Vector3(0.16, 1.2, lz + 0.3), Vector3(sx * (hx + 0.33), hr - 0.6, zm), "beton")
+		if aval:
+			# losanges gris et blancs sur les murs de la salle des machines, côté fond
+			var z_l: float = z_cl
+			var n: int = maxi(2, int(absf(z_ar - z_l) / 1.5))
+			var b45: Basis = Basis(Vector3.RIGHT, PI * 0.25)
+			for sx in [-1.0, 1.0]:
+				for r in range(3):
+					for k in range(n):
+						var z: float = lerpf(z_l, z_ar, (k + 0.5 + 0.5 * (r % 2)) / (n + 0.5))
+						RemonteeKit.boite(g, Vector3(0.05, 1.0, 1.0), Transform3D(b45, Vector3(sx * (hx + 0.20), 1.9 + r * 1.45, z)),
+							"blanc_plaque" if (k + r) % 2 == 0 else "peinture_gris")
+	elif style == "voute_bois" and aval:
+		_voute_bois(lg, g, hx, hr, z_av, z_ar, sg)
+	elif style == "lames_bois" and aval:
+		# toit plat débordant, clair dessous ; lames de bois verticales tout autour, au-dessus du passage
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 3.0, 0.40, lz + 3.0), Vector3(0, hr + 0.20, zm), "peinture_anthracite")
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 2.8, 0.06, lz + 2.8), Vector3(0, hr - 0.05, zm), "bardage_clair")
+		var y0: float = 2.9
+		var n_l: int = int(lz / 0.45)
+		for sx in [-1.0, 1.0]:
+			for k in range(n_l + 1):
+				RemonteeKit.boite_en(g, Vector3(0.22, hr - y0, 0.07), Vector3(sx * (hx + 0.75), (hr + y0) * 0.5, lerpf(z_av, z_ar, float(k) / n_l)), "bardage_clair")
+			RemonteeKit.boite_en(g, Vector3(0.10, 0.12, lz), Vector3(sx * (hx + 0.62), y0 + 0.06, zm), "galva_pylone")
+		var n_f: int = int(2.0 * hx / 0.45)
+		for k in range(n_f + 1):
+			RemonteeKit.boite_en(g, Vector3(0.07, hr - y0, 0.22), Vector3(lerpf(-hx, hx, float(k) / n_f), (hr + y0) * 0.5, z_ar + sg * 0.75), "bardage_clair")
+	elif style == "solaire" and aval:
+		_solaire_bas(g, hx, hr, z_av, z_ar, sg)
+	else:
+		# coque épaisse à toit plat (gare d'altitude adossée au rocher), auvent court au-dessus du passage des cabines
+		var m: String = "peinture_anthracite" if style in ["solaire", "voute_bois"] else "beton"
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.4, 0.8, lz + 1.4), Vector3(0, hr + 0.4, zm), m)
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.4, 0.8, 2.2), Vector3(0, hr + 0.4, z_av - sg * 1.8), m)
+		for sx in [-1.0, 1.0]:
+			RemonteeKit.boite_en(g, Vector3(0.5, hr, 2.2), Vector3(sx * (hx + 0.45), hr * 0.5, z_av - sg * 1.8), m)
+		if style == "voute_bois":
+			# rive de béton au-dessus du bardage, trame de vitrages en bandeau sur la face côté ligne
+			RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.6, 0.25, lz + 3.8), Vector3(0, hr + 0.93, zm - sg * 1.1), "beton")
+			for sx in [-1.0, 1.0]:
+				for r in range(2):
+					for k in range(2):
+						RemonteeKit.boite_en(g, Vector3(1.5, 1.1, 0.06), Vector3(sx * (hx - 1.4 - 1.7 * k), hr - 1.0 - 1.3 * r, z_av - sg * 0.32), "vitrage_sombre")
+
+
+## Boîte noire : toit plat, panneaux photovoltaïques sur les deux longs côtés et le fond, au-dessus du soubassement.
+static func _solaire_bas(g: Node3D, hx: float, hr: float, z_av: float, z_ar: float, sg: float) -> void:
+	var zm: float = (z_av + z_ar) * 0.5
+	var lz: float = absf(z_ar - z_av)
+	RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.2, 0.35, lz + 1.2), Vector3(0, hr + 0.175, zm), "peinture_anthracite")
+	var n_p: int = maxi(2, int(lz / 1.7))
+	for sx in [-1.0, 1.0]:
+		for r in range(3):
+			var y: float = lerpf(1.3, hr, (r + 0.5) / 3.0)
+			for k in range(n_p):
+				RemonteeKit.boite_en(g, Vector3(0.05, (hr - 1.3) / 3.0 - 0.06, lz / n_p - 0.06), Vector3(sx * (hx + 0.34), y, lerpf(z_av, z_ar, (k + 0.5) / n_p)), "panneau_solaire")
+	var n_x: int = maxi(2, int(2.0 * hx / 1.7))
+	for r in range(3):
+		for k in range(n_x):
+			RemonteeKit.boite_en(g, Vector3(2.0 * hx / n_x - 0.06, (hr - 1.3) / 3.0 - 0.06, 0.05),
+				Vector3(lerpf(-hx, hx, (k + 0.5) / n_x), lerpf(1.3, hr, (r + 0.5) / 3.0), z_ar + sg * 0.22), "panneau_solaire")
+
+
+## Voûte de bois : coque en arc d'ellipse d'axe parallèle à la ligne, portée par des arcs de lamellé-collé, neige sur
+## le dessus ; pignon vitré à résille de bois côté ligne (ouvert au passage des cabines), pignon de bois au fond ;
+## les rives descendent à 2,8 m du sol de part et d'autre de la salle (on passe dessous pour gagner les portes).
+static func _voute_bois(lg: LigneRemontee, g: Node3D, hx: float, hr: float, z_av: float, z_ar: float, sg: float) -> void:
+	var W: float = hx + 4.0
+	var y0: float = 2.8
+	var H: float = hr + 3.4
+	var z0: float = z_av - sg * 2.6           # débord côté ligne
+	var z1: float = z_ar + sg * 1.2
+	var zc: float = (z0 + z1) * 0.5
+	var l: float = absf(z1 - z0)
+	_arc(g, W, y0, H, zc, l, 0.24, 0.0, "bardage_clair")
+	_arc(g, W, y0, H, zc, l - 0.3, 0.26, -0.25, "neige_damee", 12, PI * 0.20, PI * 0.80)
+	# bardeaux sur les reins de la voûte, sous la neige
+	_arc(g, W, y0, H, zc, l - 0.1, 0.06, -0.15, "toit_brun", 5, 0.0, PI * 0.20)
+	_arc(g, W, y0, H, zc, l - 0.1, 0.06, -0.15, "toit_brun", 5, PI * 0.80, PI)
+	# arcs de lamellé-collé, pieds jusqu'au sol hors des baies de porte
+	var zp: Array = lg.porte_3s(true)
+	var n_a: int = maxi(2, int(l / 5.0))
+	for k in range(n_a + 1):
+		var z: float = lerpf(z0 + sg * 0.25, z1 - sg * 0.25, float(k) / n_a)
+		_arc(g, W, y0, H, z, 0.32, 0.75, 0.48, "dent_bois")
+		var zpm: float = (float(zp[0]) + float(zp[1])) * 0.5
+		if absf(z - zpm) > 3.2:
+			for sx in [-1.0, 1.0]:
+				RemonteeKit.boite_en(g, Vector3(0.75, y0 + 0.6, 0.32), Vector3(sx * (W - 0.45), (y0 + 0.6) * 0.5 - 0.3, z), "dent_bois")
+	var haut: Callable = func(x: float) -> float: return Habillage3S._y_voute(x, W - 0.15, y0, H - 0.15)
+	# pignon côté ligne : verre, poteaux et lisses de bois ; ouvert sous hr entre les murs de la salle
+	var zf: float = z_av - sg * 0.9
+	_voile_z(g, -hx, hx, hr + 0.3, haut, zf, "vitre_teintee", false)
+	for sx in [-1.0, 1.0]:
+		_voile_z(g, sx * hx, sx * (W - 0.2), -0.3, haut, zf, "vitre_teintee", false)
+	var n_p: int = int(2.0 * W / 2.4)
+	for k in range(1, n_p):
+		var x: float = lerpf(-W, W, float(k) / n_p)
+		var yb: float = hr + 0.3 if absf(x) < hx - 0.1 else -0.3
+		var yh: float = float(haut.call(x)) - 0.1
+		if yh > yb + 0.3:
+			RemonteeKit.boite_en(g, Vector3(0.16, yh - yb, 0.20), Vector3(x, (yh + yb) * 0.5, zf), "bardage_clair")
+	var y: float = 1.1
+	while y < H - 0.6:
+		var xl: float = (W - 0.3) * sqrt(maxf(0.0, 1.0 - pow(maxf(0.0, y - y0) / (H - 0.15 - y0), 2.0)))
+		if y > hr + 0.4:
+			RemonteeKit.boite_en(g, Vector3(2.0 * xl, 0.10, 0.07), Vector3(0, y, zf - sg * 0.12), "bardage_clair")
+		elif xl > hx + 0.4:
+			for sx in [-1.0, 1.0]:
+				RemonteeKit.boite_en(g, Vector3(xl - hx, 0.10, 0.07), Vector3(sx * (hx + xl) * 0.5, y, zf - sg * 0.12), "bardage_clair")
+		y += 0.55
+	RemonteeKit.boite_en(g, Vector3(2.0 * hx + 0.4, 0.30, 0.24), Vector3(0, hr + 0.3, zf), "bois_meleze")
+	# pignon du fond : bardage de bois plein, au-dessus et de part et d'autre du mur de béton
+	var zr: float = z_ar + sg * 0.7
+	_voile_z(g, -hx, hx, hr - 0.2, haut, zr, "bois_meleze")
+	for sx in [-1.0, 1.0]:
+		_voile_z(g, sx * (hx - 0.1), sx * (W - 0.2), -0.3, haut, zr, "bois_meleze")

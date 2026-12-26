@@ -610,8 +610,8 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			e["cavaliers"] = v["cavaliers"]
 		if (v as Dictionary).get("gare_batie") is String and String(v["gare_batie"]) in ["amont", "aval", "les_deux"]:
 			e["gare_batie"] = String(v["gare_batie"])
-		# allure des gares d'un 3S (LigneRemontee._gare_3s) : liste fermée ; sans réglage, chalet en bas, volume sombre en haut
-		if (v as Dictionary).get("style_gare") is String and String(v["style_gare"]) in ["beton_verre", "lames_bois", "solaire"]:
+		# allure des gares d'un 3S (Habillage3S) : liste fermée ; sans réglage, chalet en bas, volume sombre en haut
+		if (v as Dictionary).get("style_gare") is String and String(v["style_gare"]) in Habillage3S.STYLES:
 			e["style_gare"] = String(v["style_gare"])
 		# bout du tracteur d'un va-et-vient derrière le quai : hauteur (m, depuis le quai) où il file après sa poulie de
 		# renvoi — au-dessus du câble, il monte vers une machinerie à l'étage (sans réglage : il plonge sous le quai)

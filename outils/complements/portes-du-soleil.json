@@ -135,6 +135,9 @@
   ]
  ],
  "cables": {
+  "t3s_prodains_express_3s": {
+   "style_gare": "voute_bois"
+  },
   "tk_corne_2": {},
   "tcd6_super_morzine": {
    "entrainement": "cardan_amont",

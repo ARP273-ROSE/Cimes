@@ -3459,16 +3459,13 @@ func _gare_3s(g: Node3D, znez: float, zc: float, aval: bool) -> void:
 			if float(bd[1]) - float(bd[0]) > 0.01 and float(bd[3]) - float(bd[2]) > 0.01:
 				RemonteeKit.boite_en(g, Vector3(float(bd[1]) - float(bd[0]), 0.06, float(bd[3]) - float(bd[2])),
 					Vector3((float(bd[0]) + float(bd[1])) * 0.5, 0.0, (float(bd[2]) + float(bd[3])) * 0.5), "beton")
-	# allure de la gare (réglage « style_gare », d'après les reportages des lignes ; cotes ESTIMÉES) :
-	#   sans réglage : chalet à deux pignons en bas, volume sombre à panneaux solaires en haut (vidéos de la ligne)
-	#   beton_verre  : béton brut, pignons vitrés, toit à une pente, habillage en losanges gris et blancs en bas
-	#   lames_bois   : halle de béton enveloppée de lames de bois claires verticales en bas ; coque de béton en haut
-	#   solaire      : boîte noire couverte de panneaux photovoltaïques en bas ; coque sombre dans le rocher en haut
+	# allure de la gare (réglage « style_gare ») : toit, parements et teintes dans Habillage3S
 	var style: String = String(reglage("style_gare", ""))
-	var m_p: String = "pierre" if style == "" else "beton"                 # piliers, soubassement, fronton
-	var m_b: String = "cabine_noire" if style == "" else ("peinture_anthracite" if style == "solaire" else "beton")
+	var m_h: Array = Habillage3S.matieres(style, aval)                    # piliers, soubassement, fronton ; parois pleines
+	var m_p: String = m_h[0]
+	var m_b: String = m_h[1]
 	if style != "":
-		_toit_3s(g, style, aval, hx, hr, z_av, z_ar, sg)
+		Habillage3S.toit(self, g, style, aval, hx, hr, z_av, z_ar, sg)
 	elif aval:
 		for sx in [-1.0, 1.0]:
 			RemonteeKit.boite_en(g, Vector3(0.14, 2.0, lz + 0.2), Vector3(sx * (hx + 0.07), hr - 1.0, zm), "bois_fonce")
@@ -3562,10 +3559,10 @@ func _gare_3s(g: Node3D, znez: float, zc: float, aval: bool) -> void:
 	# gros pilier rond au centre du demi-tour, sous l'anneau rouge (vidéos :
 	# anthracite en bas, blanc à bande grise en haut)
 	var hpil: float = Y_CAPOT + H_CABLE_GARE + 0.2
-	RemonteeKit.cylindre(g, 1.1, 1.1, hpil, Transform3D(Basis.IDENTITY, Vector3(0, hpil * 0.5, zc)), "peinture_anthracite" if aval else "blanc_plaque", 32)
-	if not aval:
+	RemonteeKit.cylindre(g, 1.1, 1.1, hpil, Transform3D(Basis.IDENTITY, Vector3(0, hpil * 0.5, zc)), Habillage3S.pilier(style, aval), 32)
+	if not aval and style == "":
 		RemonteeKit.cylindre(g, 1.12, 1.12, 2.0, Transform3D(Basis.IDENTITY, Vector3(0, 1.0, zc)), "peinture_anthracite", 32)
-	RemonteeKit.boite_en(g, Vector3(0.9, H_CABLE_GARE - 0.4, 0.9), Vector3(0, (H_CABLE_GARE - 0.4) * 0.5, (znez + zc) * 0.5), "cabine_rouge")
+	RemonteeKit.boite_en(g, Vector3(0.9, H_CABLE_GARE - 0.4, 0.9), Vector3(0, (H_CABLE_GARE - 0.4) * 0.5, (znez + zc) * 0.5), Habillage3S.charpente(style))
 	# sabots de nez (vidéos de la ligne) : de chaque côté, un long caisson
 	# gris sort du bâtiment en porte-à-faux sous les porteurs et suit leur
 	# arrondi jusqu'à la ligne ; au bout, de grandes béquilles inclinées
@@ -3636,65 +3633,6 @@ func _gare_3s(g: Node3D, znez: float, zc: float, aval: bool) -> void:
 
 
 ## Pignon triangulaire (x0..x1 à la base y, sommet + h au milieu), plan z.
-## Toit et habillage des gares de 3S qui ont leur allure propre (réglage « style_gare »). Tout est posé à 5 cm au
-## moins des murs : pas de surfaces confondues.
-func _toit_3s(g: Node3D, style: String, aval: bool, hx: float, hr: float, z_av: float, z_ar: float, sg: float) -> void:
-	var zm: float = (z_av + z_ar) * 0.5
-	var lz: float = absf(z_ar - z_av)
-	if style == "beton_verre":
-		# toit à une pente (plus haut d'un côté), rive épaisse ; bandeau de béton sous la rive
-		var pente: float = 0.07
-		var w: float = (2.0 * hx + 2.4) / cos(pente)
-		RemonteeKit.boite(g, Vector3(w, 0.45, lz + 2.4), Transform3D(Basis(Vector3.BACK, pente), Vector3(0, hr + 0.25 + hx * tan(pente), zm)), "peinture_anthracite")
-		for sx in [-1.0, 1.0]:
-			RemonteeKit.boite_en(g, Vector3(0.16, 1.2, lz + 0.3), Vector3(sx * (hx + 0.33), hr - 0.6, zm), "beton")
-		if aval:
-			# losanges gris et blancs sur les murs de la salle des machines, côté fond
-			var z_cl: float = (l_gare if aval else -longueur_h() - l_gare) + sg * (voie * 0.5 + 3.0)
-			var n: int = maxi(2, int(absf(z_ar - z_cl) / 1.5))
-			var b45: Basis = Basis(Vector3.RIGHT, PI * 0.25)
-			for sx in [-1.0, 1.0]:
-				for r in range(3):
-					for k in range(n):
-						var z: float = lerpf(z_cl, z_ar, (k + 0.5 + 0.5 * (r % 2)) / (n + 0.5))
-						RemonteeKit.boite(g, Vector3(0.05, 1.0, 1.0), Transform3D(b45, Vector3(sx * (hx + 0.20), 1.9 + r * 1.45, z)),
-							"blanc_plaque" if (k + r) % 2 == 0 else "peinture_gris")
-	elif style == "lames_bois" and aval:
-		# toit plat débordant, clair dessous ; lames de bois verticales tout autour, au-dessus du passage
-		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 3.0, 0.40, lz + 3.0), Vector3(0, hr + 0.20, zm), "peinture_anthracite")
-		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 2.8, 0.06, lz + 2.8), Vector3(0, hr - 0.05, zm), "bardage_clair")
-		var y0: float = 2.9
-		var n_l: int = int(lz / 0.45)
-		for sx in [-1.0, 1.0]:
-			for k in range(n_l + 1):
-				RemonteeKit.boite_en(g, Vector3(0.22, hr - y0, 0.07), Vector3(sx * (hx + 0.75), (hr + y0) * 0.5, lerpf(z_av, z_ar, float(k) / n_l)), "bardage_clair")
-			RemonteeKit.boite_en(g, Vector3(0.10, 0.12, lz), Vector3(sx * (hx + 0.62), y0 + 0.06, zm), "galva_pylone")
-		var n_f: int = int(2.0 * hx / 0.45)
-		for k in range(n_f + 1):
-			RemonteeKit.boite_en(g, Vector3(0.07, hr - y0, 0.22), Vector3(lerpf(-hx, hx, float(k) / n_f), (hr + y0) * 0.5, z_ar + sg * 0.75), "bardage_clair")
-	elif style == "solaire" and aval:
-		# boîte noire : toit plat, panneaux photovoltaïques sur les deux longs côtés et le fond, au-dessus du soubassement
-		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.2, 0.35, lz + 1.2), Vector3(0, hr + 0.175, zm), "peinture_anthracite")
-		var n_p: int = maxi(2, int(lz / 1.7))
-		for sx in [-1.0, 1.0]:
-			for r in range(3):
-				var y: float = lerpf(1.3, hr, (r + 0.5) / 3.0)
-				for k in range(n_p):
-					RemonteeKit.boite_en(g, Vector3(0.05, (hr - 1.3) / 3.0 - 0.06, lz / n_p - 0.06), Vector3(sx * (hx + 0.34), y, lerpf(z_av, z_ar, (k + 0.5) / n_p)), "panneau_solaire")
-		var n_x: int = maxi(2, int(2.0 * hx / 1.7))
-		for r in range(3):
-			for k in range(n_x):
-				RemonteeKit.boite_en(g, Vector3(2.0 * hx / n_x - 0.06, (hr - 1.3) / 3.0 - 0.06, 0.05),
-					Vector3(lerpf(-hx, hx, (k + 0.5) / n_x), lerpf(1.3, hr, (r + 0.5) / 3.0), z_ar + sg * 0.22), "panneau_solaire")
-	else:
-		# coque épaisse à toit plat (gare d'altitude adossée au rocher), auvent court au-dessus du passage des cabines
-		var m: String = "peinture_anthracite" if style == "solaire" else "beton"
-		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.4, 0.8, lz + 1.4), Vector3(0, hr + 0.4, zm), m)
-		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.4, 0.8, 2.2), Vector3(0, hr + 0.4, z_av - sg * 1.8), m)
-		for sx in [-1.0, 1.0]:
-			RemonteeKit.boite_en(g, Vector3(0.5, hr, 2.2), Vector3(sx * (hx + 0.45), hr * 0.5, z_av - sg * 1.8), m)
-
-
 func _pignon(g: Node3D, x0: float, x1: float, y: float, h: float, z: float, m: String) -> void:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -3751,7 +3689,7 @@ func _charpente_3s(aval: bool) -> void:
 	g.position = Vector3(0, terrain(0.0 if aval else longueur_h()), 0)
 	_enfant(g)
 	var hr: float = _emprise_3s(aval)[3]
-	var rouge: String = "cabine_rouge"
+	var rouge: String = Habillage3S.charpente(String(reglage("style_gare", "")))
 	for dx in [-1.1, 1.1]:
 		var pts: PackedVector3Array = PackedVector3Array()
 		var s0: float = s_gare(aval, -1.0)
@@ -5383,8 +5321,9 @@ func _lanceurs() -> void:
 				ame2.append(rail2[q] + Vector3(0, -0.075, 0))
 			RemonteeKit.tube(r_node, rail2, 0.03, "acier", 6)
 			# la couronne rouge qui porte le rail
-			RemonteeKit.tube(r_node, ame1, 0.05, "cabine_rouge", 4)
-			RemonteeKit.tube(r_node, ame2, 0.05, "cabine_rouge", 4)
+			var m_ame: String = Habillage3S.charpente(String(reglage("style_gare", "")))
+			RemonteeKit.tube(r_node, ame1, 0.05, m_ame, 4)
+			RemonteeKit.tube(r_node, ame2, 0.05, m_ame, 4)
 		RemonteeKit.tube(r_node, poutre_haut, 0.07, "galva_pylone", 6)
 		# suspentes du lanceur à la charpente, tous les 3 m
 		var k: int = 0
