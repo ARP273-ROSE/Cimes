@@ -803,7 +803,8 @@
  "cabines": {
   "tph56_sancy": "#8f1420#e8e6e0#b4b7ba/courte",
   "tph30_sancy_1": "#f2b705#17181a#f2b705/rivetee",
-  "tcd6_perdrix": "#f0a01e#e8e6e0#f0a01e"
+  "tcd6_perdrix": "#f0a01e#e8e6e0#f0a01e",
+  "3s_perdrix": "#33373b/diamant"
  },
  "gares_decalees": {
   "avances_aval": {

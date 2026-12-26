@@ -3744,7 +3744,8 @@ func _funitel_cadre() -> void:
 	add_child(ch)
 	var e: float = ecart_funitel * 0.5
 	var zc: float = 1.15
-	var gris: String = "peinture_anthracite"
+	# (cabine à pans, CabineFunitel : cadre et bras gris clair, photos)
+	var gris: String = "peinture_gris" if CabineFunitel.forme(teinte) != "" else "peinture_anthracite"
 	# (retour d'essai du 14/12/2026 : « mets 4 pinces par véhicule comme celles qu'on a déjà ») : chaque coin porte
 	# la pince débrayable des télécabines (mors rond, ressorts, galet de came, galets de rail, patin), corps tourné
 	# vers le dedans du cadre ; sa chape (A108_PIVOT) descend sur le longeron. Les quatre sont écartées de 2·zc le
@@ -3913,6 +3914,10 @@ func _zeta_caisse() -> void:
 	cab.name = "Caisse"
 	cab.position = Vector3(0, -hs - 0.08, 0)
 	add_child(cab)
+	if ecart_funitel > 0.0 and CabineFunitel.forme(teinte) != "":
+		# cabine à pans de la ligne (livrée « /diamant ») : caisse, vantaux des deux flancs, intérieur, numéros
+		CabineFunitel.caisse(self, cab)
+		return
 	var H: float = _h_cab(famille)
 	var mailles: Dictionary = _maillage_cabine(famille, teinte)
 	for cle in ["coque", "vitres"]:

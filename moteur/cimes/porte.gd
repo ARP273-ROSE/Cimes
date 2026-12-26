@@ -417,7 +417,7 @@ static func _livrees(brut: PackedByteArray) -> Dictionary:
 	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
 	if not (lu is Dictionary and (lu as Dictionary).get("cabines") is Dictionary):
 		return out
-	var forme: RegEx = RegEx.create_from_string("^#[0-9a-fA-F]{6}(#[0-9a-fA-F]{6}){0,3}(/ronde|/trapeze|/bas|/lames|/rivetee|/courte)?$")
+	var forme: RegEx = RegEx.create_from_string("^#[0-9a-fA-F]{6}(#[0-9a-fA-F]{6}){0,3}(/ronde|/trapeze|/bas|/lames|/rivetee|/courte|/diamant)?$")
 	for cle in (lu["cabines"] as Dictionary):
 		var v: Variant = lu["cabines"][cle]
 		if out.size() < 256 and cle is String and (cle as String).length() <= 80 and v is String and forme.search(v) != null:
