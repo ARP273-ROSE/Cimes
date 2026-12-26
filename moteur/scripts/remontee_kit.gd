@@ -108,6 +108,23 @@ const COULEURS: Dictionary = {
 	"rouge_poulie": [Color(0.76, 0.07, 0.08), 0.30, 0.25],     # roue de demi-tour ajourée (photos du 22/12/2026)
 	"orange_sabot": [Color(0.78, 0.33, 0.18), 0.70, 0.10],     # garnitures des sabots de porteurs
 	"panneau_solaire": [Color(0.08, 0.10, 0.16), 0.25, 0.6],
+	# funiculaire ancien (voiture de bois, gares et machinerie de 1898) : teintes ESTIMÉES d'après photos d'un reportage
+	"vert_bouteille": [Color(0.11, 0.42, 0.19), 0.45, 0.0],     # caisse
+	"vert_wagon_fonce": [Color(0.05, 0.19, 0.13), 0.55, 0.15],  # châssis, ferronneries
+	"creme_interieur": [Color(0.93, 0.90, 0.78), 0.60, 0.0],
+	"rouge_carmin": [Color(0.55, 0.07, 0.10), 0.50, 0.0],       # bancs de lattes
+	"bois_verni": [Color(0.46, 0.25, 0.11), 0.30, 0.0],
+	"rideau_blanc": [Color(0.95, 0.95, 0.92), 0.95, 0.0],
+	"toile_toit": [Color(0.60, 0.61, 0.59), 0.80, 0.0],
+	"laiton": [Color(0.78, 0.60, 0.24), 0.30, 0.85],
+	"vert_de_gris": [Color(0.55, 0.72, 0.68), 0.65, 0.0],       # bardage des pignons des halles
+	"ardoise": [Color(0.31, 0.33, 0.37), 0.70, 0.0],
+	"andesite": [Color(0.41, 0.41, 0.42), 0.92, 0.0],           # moellons sombres
+	"joint_clair": [Color(0.74, 0.72, 0.66), 0.95, 0.0],
+	"cuir_courroie": [Color(0.42, 0.33, 0.23), 0.80, 0.0],
+	"dent_bois": [Color(0.74, 0.60, 0.40), 0.75, 0.0],          # dents de bois de la roue du premier étage
+	"jaune_mur": [Color(0.90, 0.82, 0.45), 0.85, 0.0],          # soubassement peint de la salle des machines
+	"mosaique": [Color(0.86, 0.84, 0.76), 0.55, 0.0],
 }
 
 

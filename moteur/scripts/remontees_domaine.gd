@@ -924,9 +924,9 @@ func _poser(D: Dictionary) -> void:
 	var lg: LigneRemontee = null
 	if String(D["famille"]) == "cabine_funi":
 		# (funiculaire tout souterrain : réglage « souterrain » de la ligne, données de la station)
-		# (funiculaire à l'air libre sur tracé courbe : réglage « air_libre »)
+		# (funiculaire à l'air libre sur tracé courbe : réglage « air_libre » ; ancien, à voitures de bois : « historique »)
 		var regl_f: Dictionary = LigneRemontee.reglages_de(String(D["cle"]))
-		lg = FuniSouterrain.new() if bool(regl_f.get("souterrain", false)) else (FuniAirLibre.new() if bool(regl_f.get("air_libre", false)) else Funival.new())
+		lg = FuniSouterrain.new() if bool(regl_f.get("souterrain", false)) else ((FuniHistorique.new() if bool(regl_f.get("historique", false)) else FuniAirLibre.new()) if bool(regl_f.get("air_libre", false)) else Funival.new())
 		(lg as Funival).portail_d = float(D.get("portail_d", 496.2))
 	else:
 		lg = Telepherique.new() if String(D["famille"]) == "cabine_tph" else LigneRemontee.new()

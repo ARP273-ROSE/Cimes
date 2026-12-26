@@ -70,7 +70,8 @@ const SCHEMAS: Dictionary = {
 		"livree": "s", "pentes": ["l", ["t", "f", "f"]], "machinerie": "s",
 		"air_libre": "b", "arrets_a_la_demande": "b", "trace": ["l", ["t", "f", "f"]], "evitement": ["t", "f", "f"], "entraxe": "f",
 		"arrets": ["l", ["t", "f", "f", "s"]], "masse_rame": "f", "pente_max": "f", "diametre_cable": "f",
-		"diametre_inferieur": "f", "ea_retour": "f", "vitesse_evitement": "f"}]],
+		"diametre_inferieur": "f", "ea_retour": "f", "vitesse_evitement": "f",
+		"historique": "b", "raccord": "f", "garde_sol": "f", "ponts": ["l", "f"]}]],
 }
 
 ## Origine du repère du jeu (table LIEU), tenue à jour à chaque chargement : lue à chaque conversion de coordonnées.

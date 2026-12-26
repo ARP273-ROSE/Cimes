@@ -690,6 +690,18 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			e["air_libre"] = v["air_libre"]
 		if (v as Dictionary).get("arrets_a_la_demande") is bool:
 			e["arrets_a_la_demande"] = v["arrets_a_la_demande"]
+		# funiculaire ancien (FuniHistorique) : voitures de bois, gares et salle des machines d'époque ; ponts de pierre
+		# au-dessus de la voie (m en plan le long de la voie)
+		if (v as Dictionary).get("historique") is bool:
+			e["historique"] = v["historique"]
+		var po_f: Variant = (v as Dictionary).get("ponts")
+		if po_f is Array and (po_f as Array).size() <= 8:
+			var npo_f: Array = []
+			for q in po_f:
+				if _nombre_dans(q, 0.0, 20000.0):
+					npo_f.append(float(q))
+			if npo_f.size() == (po_f as Array).size():
+				e["ponts"] = npo_f
 		var tr_f: Variant = (v as Dictionary).get("trace")
 		if tr_f is Array and (tr_f as Array).size() >= 2 and (tr_f as Array).size() <= 400:
 			var nt_f: Array = []
@@ -713,7 +725,7 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 				e["arrets"] = na_f
 		var bornes_f: Dictionary = {"entraxe": [2.0, 8.0], "masse_rame": [2000.0, 100000.0], "pente_max": [0.05, 0.7],
 			"diametre_cable": [10.0, 100.0], "diametre_inferieur": [10.0, 100.0], "ea_retour": [0.0, 1.0e10],
-			"vitesse_evitement": [0.0, 15.0]}
+			"vitesse_evitement": [0.0, 15.0], "raccord": [5.0, 80.0], "garde_sol": [0.1, 3.0]}
 		for k_f in bornes_f:
 			if _nombre_dans((v as Dictionary).get(k_f), bornes_f[k_f][0], bornes_f[k_f][1]):
 				e[k_f] = float(v[k_f])
