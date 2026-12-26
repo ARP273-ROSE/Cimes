@@ -6256,6 +6256,7 @@ func _tube_cable(c: Node3D, pts: PackedVector3Array, rayon: float = -1.0, matier
 	var uvs: PackedVector2Array = PackedVector2Array()
 	var uv2s: PackedVector2Array = PackedVector2Array()
 	var i0: int = 0
+	var long_morceau: float = 0.0
 	while i0 < pts.size() - 1:
 		var i1: int = mini(i0 + pas, pts.size() - 1)
 		# (plage coupée à CABLE_TRONCON m : en ligne, 300 points font 1 200 m)
@@ -6360,7 +6361,6 @@ func _tourner_cavaliers(delta: float) -> void:
 			if absf(dv - d) < CAV_LIBRE:
 				libre = true
 				break
-	var long_morceau: float = 0.0
 		if libre and not st[0]:
 			st[1] = _cav_horloge
 			st[2] = st[3]
