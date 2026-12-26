@@ -31,6 +31,7 @@ const FLECHE_TOIT: float = 0.20         # berceau — ESTIMÉ
 const Y_FOND: float = 0.26              # attache du câble au-dessus des rails — ESTIMÉ
 const H_ALLEGE: float = 0.95            # haut des panneaux et des portillons au-dessus du plancher — ESTIMÉ
 const L_PORTE: float = 0.62             # ESTIMÉ
+const L_FIXE_COLLISION: float = 0.20    # panneau plein de part et d'autre du passage, pour les collisions
 const Z_BOGIE: float = 2.6              # essieux depuis le milieu — ESTIMÉ (plan du châssis : aux quarts)
 const R_ROUE: float = 0.30              # ESTIMÉ
 const PLACES_COMP: Array = [10, 10, 10, 8]     # source
@@ -675,10 +676,13 @@ static func formes_voiture() -> Array:
 			r.append([Vector3(2.0 * W, h + 0.6, 0.10), Transform3D(nv, x * Vector3(0, h * 0.5, cote * (lh * 0.5 + 0.03))), 0])
 		for sx in [-1, 1]:
 			var xs: float = float(sx) * W
-			var l_fixe: float = (lh - L_PORTE) * 0.5
+			# (passage plus large que le portillon dessiné : la baie, d'aplomb pour une voie à 39 %, penche de 7 à 8° dans
+			# les gares — 54,5 % en bas, 24,4 % en haut — et le piéton, d'aplomb lui, n'avait que 7 à 11 cm de jeu dans
+			# 0,62 m : il restait coincé contre le panneau en gare haute. Portillons ouverts, on passe sur 1,1 m)
+			var l_passage: float = lh - 2.0 * L_FIXE_COLLISION
 			for sp in [-1.0, 1.0]:
-				r.append([Vector3(0.12, h, l_fixe), Transform3D(nv, x * Vector3(xs, h * 0.5, sp * (L_PORTE + l_fixe) * 0.5)), 0])
-			r.append([Vector3(0.12, h, L_PORTE), Transform3D(nv, x * Vector3(xs, h * 0.5, 0)), sx])
+				r.append([Vector3(0.12, h, L_FIXE_COLLISION), Transform3D(nv, x * Vector3(xs, h * 0.5, sp * (l_passage + L_FIXE_COLLISION) * 0.5)), 0])
+			r.append([Vector3(0.12, h, l_passage), Transform3D(nv, x * Vector3(xs, h * 0.5, 0)), sx])
 	for amont in [false, true]:
 		var xp: Transform3D = repere_plate(amont)
 		var sz: float = -1.0 if amont else 1.0

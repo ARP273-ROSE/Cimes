@@ -28,6 +28,7 @@ extends FuniAirLibre
 
 const VFG: GDScript = preload("res://scripts/voiture_funi_gradins.gd")
 const L_QUAI: float = 1.6               # largeur des escaliers des quais — ESTIMÉ
+const L_PALIER_H: float = 0.62          # palier devant un portillon (largeur du portillon) — ESTIMÉ
 const HX: float = VoitureFuniGradins.DEMI_LARGEUR + JEU_QUAI + L_QUAI      # demi-largeur intérieure des halles
 const EP_MUR: float = 0.30
 const L_ACCUEIL: float = 6.5            # hall d'accueil, le long de l'axe — ESTIMÉ
@@ -163,8 +164,23 @@ func _demi_plateforme(s: float) -> float:
 	return 1.15 + entraxe * 0.5 * _t_evit_u(u_de_s(s))
 
 
+## Plate-forme maçonnée et murs de soutènement de la voie : moellons assisés (motif calculé, celui des édifices), posés
+## d'aplomb quel que soit le sens du mur — la face unie faisait un grand aplat sombre vue de près.
+var _mat_maconnerie: StandardMaterial3D = null
+
+
 func _matiere_ouvrages() -> Material:
-	return RemonteeKit.mat("andesite")
+	if _mat_maconnerie == null:
+		_mat_maconnerie = (RemonteeKit.mat("andesite") as StandardMaterial3D).duplicate()
+		_mat_maconnerie.albedo_color = Color(0.60, 0.59, 0.58)          # teinte du joint ; la pierre en garde 55 à 80 %
+		if ResourceLoader.exists("res://cimes/edifices_domaine.gd"):
+			_mat_maconnerie.albedo_texture = load("res://cimes/edifices_domaine.gd")._texture_moellons()
+			_mat_maconnerie.uv1_triplanar = true
+			_mat_maconnerie.uv1_world_triplanar = true
+			_mat_maconnerie.uv1_triplanar_sharpness = 8.0
+			_mat_maconnerie.uv1_scale = Vector3.ONE / (0.35 * 4.0)      # assises de 0,35 m — ESTIMÉ
+			_mat_maconnerie.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return _mat_maconnerie
 
 
 ## Pas de câble inférieur : les deux voitures pendent au même câble, par-dessus la poulie motrice.
@@ -326,6 +342,37 @@ func _calculer_gare(g: Dictionary) -> void:
 	g["sortie"] = sorties
 
 
+## Collisions du quai : une rampe continue d'un palier au suivant, à la pente de la voie (elle passe au niveau du
+## plancher devant chaque portillon), demi-palier de niveau aux deux bouts, garde-corps du bord extérieur, escaliers de
+## sortie. Les paliers de 1,5 m du funiculaire moderne se chevauchaient ici (compartiments tous les 1,43 m à 54,5 %) :
+## des marches de 0,78 m, infranchissables à pied — on ne pouvait monter que dans le compartiment du bas.
+func _formes_gare(g: Dictionary) -> Array:
+	var r: Array = []
+	var w: float = _largeur_quai(g)
+	for c in g["cotes"]:
+		var l: Array = g["paliers"][c]
+		for k in range(l.size()):
+			var e: Dictionary = l[k]
+			var b: Basis = e["b"]
+			var p: Vector3 = e["p"]
+			if k == 0 or k == l.size() - 1:
+				var sg: float = 1.0 if k == 0 else -1.0
+				var pm: Vector3 = p + b.z * (sg * L_PALIER_QUAI * 0.25)
+				r.append([Vector3(w, 0.5, L_PALIER_QUAI * 0.5 + 0.1), Transform3D(b, pm + Vector3(0, -0.25, 0))])
+				r.append([Vector3(0.08, 1.1, L_PALIER_QUAI * 0.5), Transform3D(b, pm + b.x * (float(c) * (w * 0.5 - 0.04)) + Vector3(0, 0.55, 0))])
+			if k + 1 < l.size():
+				var p2: Vector3 = l[k + 1]["p"]
+				var xr: Transform3D = _repere(p, p2)
+				var lg: float = p.distance_to(p2)
+				r.append([Vector3(w, 0.5, lg + 0.1), Transform3D(xr.basis, xr.origin - xr.basis.y * 0.25)])
+				r.append([Vector3(0.08, 1.1, lg), Transform3D(xr.basis, xr.origin + xr.basis.x * (float(c) * (w * 0.5 - 0.04)) + xr.basis.y * 0.55)])
+		var pts: Array = g["sortie"][c]
+		for k2 in range(1, pts.size()):
+			var xs: Transform3D = _repere(pts[k2 - 1], pts[k2])
+			r.append([Vector3(w, 0.4, (pts[k2 - 1] as Vector3).distance_to(pts[k2]) + 0.06), Transform3D(xs.basis, xs.origin - xs.basis.y * 0.2)])
+	return r
+
+
 func _dessiner_gare(g: Dictionary) -> void:
 	var n: Node3D = Node3D.new()
 	n.name = "Gare_%s" % String(g["genre"])
@@ -342,17 +389,27 @@ func _dessiner_gare(g: Dictionary) -> void:
 			var e: Dictionary = l[k]
 			var b: Basis = e["b"]
 			var p: Vector3 = e["p"]
-			# palier de pierre, nez arrondi clair, massif maçonné jusqu'au sol
-			RemonteeKit.boite(n, Vector3(w, 0.20, L_PALIER_QUAI), Transform3D(b, p + Vector3(0, -0.10, 0)), "pierre")
-			RemonteeKit.boite(n, Vector3(0.10, 0.05, L_PALIER_QUAI), Transform3D(b, p - b.x * (fc * (w * 0.5 - 0.05)) + Vector3(0, -0.02, 0)), "joint_clair")
+			# palier de pierre devant le portillon (court : les compartiments se suivent à 1,43 m dans la pente du
+			# bas, des paliers de 1,5 m se chevauchaient en marches de 0,78 m), nez clair, massif maçonné jusqu'au sol ;
+			# aux deux bouts du quai, le palier garde sa demi-longueur vers la sortie
+			var l_bas: float = L_PALIER_QUAI * 0.5 if k == 0 else L_PALIER_H * 0.5
+			var l_haut: float = L_PALIER_QUAI * 0.5 if k == l.size() - 1 else L_PALIER_H * 0.5
+			var pc: Vector3 = p + b.z * ((l_bas - l_haut) * 0.5)
+			RemonteeKit.boite(n, Vector3(w, 0.20, l_bas + l_haut), Transform3D(b, pc + Vector3(0, -0.10, 0)), "pierre")
+			RemonteeKit.boite(n, Vector3(0.10, 0.05, l_bas + l_haut), Transform3D(b, pc - b.x * (fc * (w * 0.5 - 0.05)) + Vector3(0, -0.02, 0)), "joint_clair")
 			var bas: float = minf(_sol_l(p - b.x * (w * 0.5)), _sol_l(p + b.x * (w * 0.5))) - 0.8
-			if p.y - 0.20 > bas:
-				RemonteeKit.boite(n, Vector3(w, p.y - 0.20 - bas, L_PALIER_QUAI + 0.3), Transform3D(b, Vector3(p.x, (p.y - 0.20 + bas) * 0.5, p.z)), "andesite")
+			var l_massif: float = l_bas + l_haut
+			var c_massif: Vector3 = pc
 			if k + 1 < l.size():
 				var e2: Dictionary = l[k + 1]
-				var a1: Vector3 = p - b.z * (L_PALIER_QUAI * 0.5)
-				var a2: Vector3 = (e2["p"] as Vector3) + (e2["b"] as Basis).z * (L_PALIER_QUAI * 0.5)
+				var a1: Vector3 = p - b.z * l_haut
+				var a2: Vector3 = (e2["p"] as Vector3) + (e2["b"] as Basis).z * (L_PALIER_H * 0.5)
 				_marches(n, a1, a2, w, b, "pierre")
+				var run: float = Vector2(a2.x - a1.x, a2.z - a1.z).length()
+				l_massif += run
+				c_massif = pc - b.z * (run * 0.5)
+			if p.y - 0.20 > bas:
+				RemonteeKit.boite(n, Vector3(w, p.y - 0.20 - bas, l_massif + 0.02), Transform3D(b, Vector3(c_massif.x, (p.y - 0.20 + bas) * 0.5, c_massif.z)), "andesite")
 		# main courante de fer le long du mur
 		var m0: Vector3 = (l[0]["p"] as Vector3) + (l[0]["b"] as Basis).x * (fc * (w * 0.5 - 0.07)) + Vector3(0, 0.95, 0)
 		var m1: Vector3 = (l[l.size() - 1]["p"] as Vector3) + (l[l.size() - 1]["b"] as Basis).x * (fc * (w * 0.5 - 0.07)) + Vector3(0, 0.95, 0)

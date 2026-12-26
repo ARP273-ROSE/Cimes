@@ -7,6 +7,7 @@
 ## --trajet : une montée complète, chronométrée (départ → arrêt en gare haute), vitesse maxi, angle total de la poulie
 ## motrice comparé à la longueur de câble passée, écart latéral des voitures au croisement.
 ## Avec un DOSSIER, des captures (voitures posées à la main) ; --vues=nom,nom… pour n'en prendre que certaines.
+## --pieton : parcours à pied de bout en bout (perron de la gare basse → voiture → gare haute → dehors).
 ##   godot --path moteur -s cimes/banc_funi_historique.gd -- [DOSSIER] --station=X.cimes --mode=normal \
 ##       --depart=domaine --heure-jeu=2026-02-15T11:00 --meteo=beau [--vues=…] [--trajet] [--images=N]
 ## Sortie : « FUNI_HIST … » par contrôle, puis BANC_FUNI_HISTORIQUE OK / ECHEC.
@@ -35,6 +36,16 @@ var _ecart_lat_min: float = INF
 var _angle_motrice: float = 0.0
 var _base_prec: Basis = Basis.IDENTITY
 var _phase_prec: String = "quai"
+var _pieton: bool = false
+var _haut_seul: bool = false            # --pieton-haut : la sortie de la gare haute seule (voiture posée à quai en haut)
+var _phases_cable: Dictionary = {}
+var _sous: String = "depose"
+var _t_sous: float = 0.0
+var _i_rame: int = 0
+var _j_pal: int = 0
+var _images_route: int = 0
+var _sans_support: int = 0
+var _hors_caisse: int = 0
 
 
 func _initialize() -> void:
@@ -47,6 +58,11 @@ func _initialize() -> void:
 			_choix = a.trim_prefix("--vues=").split(",")
 		elif a == "--trajet":
 			_trajet_voulu = true
+		elif a == "--pieton":
+			_pieton = true
+		elif a == "--pieton-haut":
+			_pieton = true
+			_haut_seul = true
 	if _dossier != "":
 		DirAccess.make_dir_recursive_absolute(_dossier)
 	_main = load("res://scenes/main.tscn").instantiate()
@@ -144,6 +160,11 @@ func _poser() -> void:
 			p = _r(s_a + 27.0, 6.5, 0.6, 0.0)
 			c = _r(s_a + 15.0, 0.0, -1.6, 0.0)
 			fov = 60.0
+		"cable_salle":
+			# câble à son entrée dans la salle des machines, sur la poulie de guidage
+			p = _b(true, 0.75, 0.55, 1.2)
+			c = _b(true, -0.14, -0.05, 2.2)
+			fov = 50.0
 		"pont_pres":
 			var s4: float = lg.s_de_u(129.3)
 			p = _r(s4 - 9.0, 7.5, 3.0)
@@ -241,7 +262,7 @@ func _preparer_vue() -> void:
 	match _vue.trim_prefix("nuit_"):
 		"evitement", "croisement":
 			_poser_voitures((s_a + s_b) * 0.5, false)
-		"gare_haute", "gare_haute_aval", "quai_haut", "machines", "machines_fond", "machines_sol", "moteur":
+		"gare_haute", "gare_haute_aval", "quai_haut", "cable_salle", "machines", "machines_fond", "machines_sol", "moteur":
 			_poser_voitures(s_b)
 		"voiture", "voiture_bas", "voiture_haut", "chassis", "frein", "attache", "interieur", "compartiment", "plateforme":
 			_poser_voitures(lg.s_de_u(120.0), false)
@@ -403,7 +424,10 @@ func _tick() -> void:
 			_main.collisions.assurer_autour(_lg.global_transform.origin)
 			if _lg.pret and _lg.roule:
 				_controles()
-				if _trajet_voulu:
+				if _pieton:
+					_etape = "pieton"
+					_phase_prec = _lg._phase
+				elif _trajet_voulu:
 					_etape = "trajet"
 					_phase_prec = _lg._phase
 				else:
@@ -413,6 +437,8 @@ func _tick() -> void:
 				_fin()
 		"trajet":
 			_trajet()
+		"pieton":
+			_parcours_pieton()
 		"vues":
 			if _f - _f_vue == 2 or (_f - _f_vue) % 30 == 0:
 				_main.collisions.assurer_autour(_cam.global_position)
@@ -454,6 +480,8 @@ func _trajet() -> void:
 	var s0: float = lg.s_de_d(float(lg._vehicules[0][1]))
 	var s1: float = lg.s_de_d(float(lg._vehicules[1][1]))
 	_v_max = maxf(_v_max, absf(lg._v))
+	if lg._mat_cable_salle != null and _phases_cable.size() < 400:
+		_phases_cable[snappedf(float(lg._mat_cable_salle.get_shader_parameter("cable_phase")), 0.001)] = true
 	var pm: Node3D = null
 	for e in lg._roues_mach:
 		if String((e[0] as Node).name).begins_with("PoulieMotrice") or pm == null:
@@ -481,6 +509,10 @@ func _trajet() -> void:
 			_verif("1 m/s atteint, jamais dépassé", _v_max > 0.98 and _v_max < 1.03, "%.3f m/s" % _v_max)
 			_verif("croisement sans contact (≥ largeur des caisses + 0,3 m)", _ecart_lat_min >= 2.0 * VoitureFuniGradins.DEMI_LARGEUR + 0.3, "entraxe mini %.2f m" % _ecart_lat_min)
 			var attendu: float = course / FuniHistorique.R_MOTRICE
+			var ph: float = float(lg._mat_cable_salle.get_shader_parameter("cable_phase")) if lg._mat_cable_salle != null else -1.0
+			_verif("câbles de la salle : phase des torons = câble passé (modulo un pas)", lg._mat_cable_salle != null
+				and absf(ph - fposmod(lg._s_cable_machinerie(), lg._pas_torons)) < 1e-4 and _phases_cable.size() > 20,
+				"phase %.3f m, pas %.3f m, %d valeurs distinctes pendant le trajet" % [ph, lg._pas_torons, _phases_cable.size()])
 			_verif("poulie motrice : angle total = câble passé / rayon (à 1 %)", absf(_angle_motrice - attendu) < 0.01 * attendu, "%.1f rad pour %.1f rad (%.1f tours)" % [_angle_motrice, attendu, _angle_motrice / TAU])
 			_fin()
 			return
@@ -488,3 +520,151 @@ func _trajet() -> void:
 	if _t > 1500.0:
 		_verif("trajet complet", false, "pas arrivé en 1 500 s (phase %s, voiture 1 à %.0f m)" % [lg._phase, s0])
 		_fin()
+
+
+# --- parcours à pied, de bout en bout ------------------------------------------------------------------------------------
+
+func _m(p: Vector3) -> Vector3:
+	return _lg.global_transform * p
+
+
+## Point du plancher du compartiment kc de la voiture i (monde), décalé de x vers la droite.
+func _dans(i: int, kc: int, x: float = 0.3) -> Vector3:
+	var zc: float = VoitureFuniGradins.z_comp(kc)
+	return _voiture(i).to_global(Vector3(x, VoitureFuniGradins.y_plancher(zc) + 0.05, zc))
+
+
+## Palier du quai de droite le plus proche du compartiment kc de la voiture i.
+func _palier_proche(g: Dictionary, i: int, kc: int) -> int:
+	var l: Array = g["paliers"][1]
+	var cible: Vector3 = _dans(i, kc, VoitureFuniGradins.DEMI_LARGEUR + 0.6)
+	var j: int = 0
+	for k in range(l.size()):
+		if _m(l[k]["p"] as Vector3).distance_to(cible) < _m(l[j]["p"] as Vector3).distance_to(cible):
+			j = k
+	return j
+
+
+## Comme un voyageur : posé dehors au pied du perron de la gare basse, il traverse le hall, monte l'escalier du quai de
+## droite, attend la voiture, y entre par un portillon ouvert, fait la montée porté par le plancher, descend sur le quai
+## de la gare haute, suit la galerie et sort par la porte du mur latéral jusqu'au terrain. Jamais reposé en route.
+func _parcours_pieton() -> void:
+	var lg: FuniHistorique = _lg
+	var sk = _main.skieur
+	var g0: Dictionary = lg.gares[0]
+	var g_h: Dictionary = lg.gares[lg.gares.size() - 1]
+	_main.collisions.assurer_autour(sk.global_position)
+	if lg._phase != _phase_prec:
+		print("FUNI_HIST phase %s → %s à %.1f s (piéton : %s)" % [_phase_prec, lg._phase, _t, _sous])
+		_phase_prec = lg._phase
+	if lg._phase == "route" and _sous == "a_bord":
+		_images_route += 1
+		_sans_support += 0 if sk.support == lg._corps[_i_rame][0] else 1
+		_hors_caisse += 0 if lg.skieur_dedans(sk.global_position) else 1
+	if int(_t * 60.0) % 120 == 0 and _sous in ["sort_haut", "sortie"]:
+		var loc2: Vector3 = _voiture(_i_rame).to_local(sk.global_position)
+		print("FUNI_HIST suivi %.0f s (%s) : repère de la voiture (%.2f, %.2f, %.2f), au sol %s, reste %d points%s, portes %s" % [_t, _sous, loc2.x, loc2.y, loc2.z,
+			str(sk.is_on_floor()), sk.chemin.size(), (" (à %.2f m du prochain)" % sk.global_position.distance_to(sk.chemin[0])) if not sk.chemin.is_empty() else "", str(lg.portes_rame(_i_rame))])
+	match _sous:
+		"depose":
+			if _haut_seul:
+				_poser_voitures(float(g_h["s"]))
+				_i_rame = 0
+				sk.activer(_dans(0, 1) + Vector3(0, 0.2, 0), 0.0)
+				_sous = "a_bord"
+				_t_sous = _t
+				return
+			var pts: Array = g0["sortie"][1]
+			sk.activer(_m(pts[pts.size() - 1]) + Vector3(0, 0.3, 0), 0.0)
+			_sous = "pose"
+			_t_sous = _t
+		"pose":
+			if _t - _t_sous > 1.5:
+				var pts2: Array = g0["sortie"][1]
+				var bas: Vector3 = _m(pts2[pts2.size() - 1])
+				_verif("piéton posé dehors, au pied du perron de la gare basse", sk.is_on_floor() and absf(sk.global_position.y - bas.y) < 0.6,
+					"y %.2f pour %.2f" % [sk.global_position.y, bas.y])
+				var ch: Array = []
+				for k in range(pts2.size() - 2, -1, -3):
+					ch.append(_m(pts2[k]))
+				ch.append(_m(g0["paliers"][1][0]["p"] as Vector3))
+				sk.chemin = ch
+				_sous = "entree"
+				_t_sous = _t
+		"entree":
+			var pal: Vector3 = _m(g0["paliers"][1][0]["p"] as Vector3)
+			if sk.chemin.is_empty() or _t - _t_sous > 90.0:
+				_verif("perron, hall, escalier : à pied jusqu'au premier palier du quai", sk.global_position.distance_to(pal) < 0.8,
+					"à %.2f m du palier après %.0f s" % [sk.global_position.distance_to(pal), _t - _t_sous])
+				sk.chemin = []
+				_sous = "attend"
+				_t_sous = _t
+		"attend":
+			for i in range(2):
+				if lg.zone_vehicule(i) == "gare_aval" and lg._phase == "quai" and lg.portes_rame(i).y > 0.95 and lg._t_quai > 40.0:
+					_i_rame = i
+					_j_pal = _palier_proche(g0, i, 1)
+					var ch2: Array = []
+					for k in range(1, _j_pal + 1):
+						ch2.append(_m(g0["paliers"][1][k]["p"] as Vector3))
+					ch2.append(_dans(i, 1))
+					sk.chemin = ch2
+					print("FUNI_HIST voiture %d à quai en bas à %.0f s (reste %.0f s d'arrêt) : palier %d, compartiment 1" % [i, _t, lg._t_quai, _j_pal])
+					_sous = "monte"
+					_t_sous = _t
+					return
+			if _t - _t_sous > 1500.0:
+				_verif("voiture à quai en gare basse, portillons ouverts", false, "pas en 1 500 s")
+				_fin()
+		"monte":
+			if int(_t * 60.0) % 120 == 0:
+				var loc: Vector3 = _voiture(_i_rame).to_local(sk.global_position)
+				print("FUNI_HIST suivi %.0f s : dans le repère de la voiture (%.2f, %.2f, %.2f), au sol %s, reste %d points, portes %s, arrêt %.0f/%.0f s, cadence %s" % [
+					_t, loc.x, loc.y, loc.z, str(sk.is_on_floor()), sk.chemin.size(), str(lg.portes_rame(_i_rame)), lg._t_quai, lg._t_arret, str(lg.reglage("cadence", -1.0))])
+			if sk.chemin.is_empty() or _t - _t_sous > 30.0:
+				var r: Array = lg.voiture_contenant(sk.global_position)
+				_verif("entre à pied dans la voiture par le portillon", not r.is_empty() and int(r[0]) == _i_rame,
+					"à %.2f m du milieu du compartiment après %.0f s" % [sk.global_position.distance_to(_dans(_i_rame, 1)), _t - _t_sous])
+				sk.chemin = []
+				if r.is_empty():
+					_fin()
+					return
+				_sous = "a_bord"
+				_t_sous = _t
+		"a_bord":
+			if lg._phase == "quai" and lg.zone_vehicule(_i_rame) == "gare_amont" and lg.portes_rame(_i_rame).y > 0.95:
+				_verif("porté par la voiture pendant toute la montée", _haut_seul or _images_route > 600 and _sans_support <= 2 and _hors_caisse == 0,
+					"%d images en route, %d sans support, %d hors de la caisse, %.0f s à bord" % [_images_route, _sans_support, _hors_caisse, _t - _t_sous])
+				_j_pal = _palier_proche(g_h, _i_rame, 1)
+				sk.chemin = [_m(g_h["paliers"][1][_j_pal]["p"] as Vector3)]
+				_sous = "sort_haut"
+				_t_sous = _t
+			elif _t - _t_sous > 2200.0:
+				_verif("montée complète", false, "pas arrivé en 2 200 s (phase %s)" % lg._phase)
+				_fin()
+		"sort_haut":
+			if sk.chemin.is_empty() or _t - _t_sous > 20.0:
+				var l3: Array = g_h["paliers"][1]
+				var pal3: Vector3 = _m(l3[_j_pal]["p"] as Vector3)
+				_verif("descend à pied sur le quai de la gare haute", not lg.skieur_dedans(sk.global_position) and sk.global_position.distance_to(pal3) < 0.9,
+					"à %.2f m du palier" % sk.global_position.distance_to(pal3))
+				var ch3: Array = []
+				for k in range(_j_pal + 1, l3.size()):
+					ch3.append(_m(l3[k]["p"] as Vector3))
+				var pts3: Array = g_h["sortie"][1]
+				for k in range(0, mini(3, pts3.size())):
+					ch3.append(_m(pts3[k]))
+				for k in range(5, pts3.size(), 3):
+					ch3.append(_m(pts3[k]))
+				ch3.append(_m(pts3[pts3.size() - 1]))
+				sk.chemin = ch3
+				_sous = "sortie"
+				_t_sous = _t
+		"sortie":
+			if sk.chemin.is_empty() or _t - _t_sous > 150.0:
+				var pts4: Array = g_h["sortie"][1]
+				var but: Vector3 = _m(pts4[pts4.size() - 1])
+				var sol: float = _main.relief.hauteur_sol(sk.global_position.x, sk.global_position.z)
+				_verif("galerie, porte, escalier : sort à pied de la gare haute jusqu'au terrain", sk.global_position.distance_to(but) < 1.5 and absf(sk.global_position.y - sol) < 0.5,
+					"à %.2f m du bout, %.2f m au-dessus du relief, après %.0f s" % [sk.global_position.distance_to(but), sk.global_position.y - sol, _t - _t_sous])
+				_fin()
