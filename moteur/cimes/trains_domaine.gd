@@ -94,6 +94,7 @@ func preparer(main: Node) -> void:
 		_poser_quais(l)
 		_poser_rames(l)
 		_prevoir_voie(l)
+		_prevoir_percees(l)
 	_lancer_voie()
 	add_child(load("res://cimes/sons_trains.gd").new())       # roulement, traction, gong, portes, quai (sons_trains.gd)
 	add_child(load("res://cimes/affichage_gares.gd").new())   # écrans des départs et plaques au nom des gares
@@ -628,6 +629,13 @@ func _materiaux() -> void:
 		"blanc": F.matiere(Color(0.93, 0.93, 0.92), 0.6), "feu_eteint": F.matiere(Color(0.22, 0.04, 0.04), 0.3),
 		"feu_allume": F.matiere(Color(1.0, 0.12, 0.08), 0.3, 0.0, 6.0)}
 	Caverne.matieres(_mats)
+	# tunnel courant : voûte et radier sombres, sans éclairage ni brouillard — le Soleil, qui n'a pas d'ombre portée
+	# sur la voie, éclairait l'intérieur du tube comme dehors (retour d'essai du 26/12/2026)
+	for nom in ["tunnel", "radier"]:
+		var mt: StandardMaterial3D = F.matiere(Color(0.11, 0.105, 0.10) if nom == "tunnel" else Color(0.07, 0.068, 0.065), 0.95, 0.0, 0.0, true)
+		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mt.disable_fog = true
+		_mats[nom] = mt
 
 
 ## Repère de la voie en s : origine sur le dessus du rail (axe de la voie), x à droite, y vertical, −z vers l'avant.
@@ -722,11 +730,12 @@ func _cuire_morceau(l: Dictionary, s0: float, s1: float, evite: bool) -> Diction
 		["neige", PackedVector2Array([Vector2(hb, -0.17), Vector2(hb + 0.45, -0.22), Vector2(hb + 5.5, -6.5)])]]
 	var plat: PackedVector2Array = PackedVector2Array([Vector2(-hb - 0.5, -0.17), Vector2(hb + 0.5, -0.17)])
 	var tablier: PackedVector2Array = PackedVector2Array([Vector2(hb + 0.9, -0.17), Vector2(hb + 0.9, -1.1), Vector2(-hb - 0.9, -1.1), Vector2(-hb - 0.9, -0.17)])
-	var voute: PackedVector2Array = PackedVector2Array([Vector2(-2.7, -0.17)])
+	var radier: PackedVector2Array = PackedVector2Array([Vector2(2.7, -0.19), Vector2(-2.7, -0.19)])
+	var voute: PackedVector2Array = PackedVector2Array([Vector2(-2.7, -0.19)])
 	for k in range(11):
 		var ang: float = PI * k / 10.0
 		voute.append(Vector2(-2.7 * cos(ang), 1.6 + 3.4 * sin(ang)))
-	voute.append(Vector2(2.7, -0.17))
+	voute.append(Vector2(2.7, -0.19))
 	# rail Vignole (patin, âme, champignon), dessus poli à part
 	var rails: Array = []
 	var dessus: Array = []
@@ -767,6 +776,12 @@ func _cuire_morceau(l: Dictionary, s0: float, s1: float, evite: bool) -> Diction
 				F.extruder(F.surf(gros, "ballast"), a, b, plat)
 				if not evite and not _en_caverne(l, (s + sb) * 0.5):
 					F.extruder(F.surf(gros, "tunnel"), a, b, voute)
+					# radier : le tube est fermé dessous, d'un piédroit à l'autre (le ballast seul laissait 1,1 m de
+					# jour de chaque côté : on voyait le paysage sous la voûte, retour d'essai du 26/12/2026)
+					F.extruder(F.surf(gros, "radier"), a, b, radier)
+					# veilleuse tous les 24 m, sur un piédroit (ESTIMÉ)
+					if int(round(s / PAS_MAILLAGE)) % 6 == 0:
+						F.boite(F.surf(gros, "lampe"), Vector3(-2.5, 2.85, -0.35), Vector3(-2.32, 3.03, 0.35), a)
 			elif genre == 3:
 				# viaduc de maçonnerie : tablier de pierre, parapets pleins avec leur couronnement
 				F.extruder(F.surf(gros, "ballast"), a, b, plat)
@@ -2401,7 +2416,102 @@ func instant() -> float:
 var instant_fige: float = NAN
 
 
+# --- tunnels : le relief n'est pas dessiné dans le tube --------------------------------------------------------------
+# Près des têtes (et sous une faible couverture), la surface du relief coupe le tube : on la voyait dans le tunnel, et
+# le train la traversait (retour d'essai du 26/12/2026, page web). Le relief sait ne rien dessiner dans des boîtes
+# (ReliefBuilder.percer_volume, 16 au plus, partagées avec les salles en caverne) : les tronçons de tube coupés sont
+# relevés une fois (boîtes de PERCEE_L m au plus), et seules les PERCEES_MAX plus proches de la caméra sont percées.
+const PERCEE_L: float = 20.0
+const PERCEES_MAX: int = 6
+const PERCEE_PORTEE: float = 500.0
+var percees: Array = []                    # [centre, boîte (Transform3D du cube ±1)]
+var _percees_en_place: Array = []
+var _t_percees: float = 0.0
+
+
+func _prevoir_percees(l: Dictionary) -> void:
+	if _relief == null or not _relief.has_method("percer_volume"):
+		return
+	var pts: PackedVector3Array = l["P"]
+	var ouvr: PackedByteArray = l["ouvr"]
+	var n: int = pts.size()
+	var coupe: PackedByteArray = PackedByteArray()
+	coupe.resize(n)
+	coupe.fill(0)
+	var a_ligne: bool = _relief.has_method("hauteur_ligne")
+	for i in range(1, n - 1):
+		if ouvr[i] != 1 or _en_caverne(l, i * PAS):
+			continue
+		var t: Vector3 = pts[i + 1] - pts[i - 1]
+		var lat: Vector3 = Vector3(-t.z, 0.0, t.x).normalized() * 2.7
+		var e_max: float = -INF
+		var e_min: float = INF
+		for q in [pts[i], pts[i] + lat, pts[i] - lat]:
+			var h: float = float(_relief.call("hauteur_sol", q.x, q.z))
+			if not is_finite(h):
+				continue
+			var h2: float = float(_relief.call("hauteur_ligne", q.x, q.z)) if a_ligne else h
+			e_max = maxf(e_max, maxf(h, h2) - pts[i].y)
+			e_min = minf(e_min, minf(h, h2) - pts[i].y)
+		if e_max > -1.0 and e_min < 6.5:
+			for k in range(maxi(i - 2, 0), mini(i + 3, n)):
+				coupe[k] = 1 if ouvr[k] == 1 else 0
+	var pas_b: int = int(PERCEE_L / PAS)
+	var i0: int = 0
+	while i0 < n - 1:
+		if coupe[i0] == 0:
+			i0 += 1
+			continue
+		var i1: int = i0
+		while i1 + 1 < n and coupe[i1 + 1] == 1 and i1 + 1 - i0 < pas_b:
+			i1 += 1
+		if i1 > i0:
+			var a: Vector3 = pts[i0]
+			var b: Vector3 = pts[i1]
+			var z: Vector3 = (b - a).normalized()
+			var x: Vector3 = Vector3(-z.z, 0.0, z.x).normalized()
+			var y: Vector3 = z.cross(x).normalized()
+			if y.y < 0.0:
+				y = -y
+			# (0,3 m de plus que les piédroits et la clé : la corde d'un virage ne laisse pas de liseré de sol dans le tube)
+			var centre: Vector3 = (a + b) * 0.5 + y * 2.4
+			percees.append([centre, Transform3D(Basis(x * 3.0, y * 2.9, z * (a.distance_to(b) * 0.5 + 0.6)), centre)])
+		i0 = i1 + 1 if i1 > i0 else i0 + 1
+
+
+func _maj_percees(delta: float) -> void:
+	_t_percees -= delta
+	if percees.is_empty() or _t_percees > 0.0:
+		return
+	_t_percees = 0.4
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var vue: Vector3 = cam.global_position
+	var proches: Array = []
+	for k in range(percees.size()):
+		var d2: float = (percees[k][0] as Vector3).distance_squared_to(vue)
+		if d2 < PERCEE_PORTEE * PERCEE_PORTEE:
+			proches.append([d2, k])
+	proches.sort()
+	var voulues: Array = []
+	for e in proches.slice(0, PERCEES_MAX):
+		voulues.append(int(e[1]))
+	voulues.sort()
+	if voulues == _percees_en_place:
+		return
+	_percees_en_place = voulues
+	if voulues.is_empty():
+		_relief.call("reboucher_volume", "voie_tunnel")
+		return
+	var boites: Array = []
+	for k in voulues:
+		boites.append(percees[k][1])
+	_relief.call("percer_volume", "voie_tunnel", boites, false)
+
+
 func _process(delta: float) -> void:
+	_maj_percees(delta)
 	if Prof.actif:
 		var t0_prof: int = Time.get_ticks_usec()
 		_process_corps(delta)
