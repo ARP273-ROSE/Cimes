@@ -110,3 +110,32 @@ prend pas les téléskis à magasin) et le 3S des Grands Montets (0,8 ms, 0,11 m
 (71 skieurs sur les pistes et 130 silhouettes dessinées, dont les files d'attente de trois gares à moins de 120 m).
 Pistes pour la suite : téléskis à magasin dans le noyau C++, perches entre 100 et 250 m posées une image sur deux.
 Non mesuré ici : la carte graphique (8,2 millions de triangles de bâtiments dans la vallée, portée 2 600 m).
+
+## Décors ajoutés après la 0.2.30 (26/12/2026)
+
+Barrières de piste fermée, jalons de crête, habillage des gares de télésiège, cabanes, abords, panneaux de plan des
+pistes : moteur de la 0.2.30 contre l'arbre courant, mêmes paquets de stations, `cimes/banc_fluidite.gd` (qui donne
+maintenant aussi le temps d'entrée, le nombre de nœuds et, avec écran, triangles et appels de dessin).
+
+Sans écran (Ryzen 5 8500G, fil principal seul, une mesure par case sauf mention) :
+
+| | Tignes – Val d'Isère avant | après | Portes du Soleil avant | après |
+|---|---|---|---|---|
+| Entrée (jusqu'au skieur actif) | 4,8 s | 4,6 s | 7,8 s | 7,9 s |
+| Image moyenne | 5,47 ms | 5,23 et 6,12 ms (deux mesures) | 5,34 ms | 5,27 ms |
+| Pire centième | 8,9 ms | 8,6 et 10,1 ms | 9,1 ms | 8,7 ms |
+| Nœuds après 30 s | 83 175 | 83 375 | 61 108 | 62 031 |
+| Pire image pendant la construction | 88 ms | 383 ms | 460 ms | 616 ms |
+
+L'image courante n'a pas bougé (écart dans le bruit d'une mesure à l'autre). La construction coûte en plus, une fois, à
+Tignes : 252 ms pour les crêtes et les entrées de piste, 485 ms pour les panneaux de plan des pistes. Sans écran rien
+n'est étalé, d'où la pire image ; avec écran la recherche des crêtes rend la main toutes les 4 ms.
+
+Avec écran (Ryzen 9 5900X, RTX 5070 Ti, deux mesures lancées en même temps, arbre courant seulement — la file ne sait
+pas lancer l'ancien moteur) : image calée sur l'écran (16,7 ms) dans les deux stations ; Tignes 8,9 millions de
+triangles, 1 719 appels de dessin (1 736 relevés le 06/12 au même départ) ; Portes du Soleil 4,9 millions, 1 394.
+
+Rendu logiciel (machine de mesure, sans carte graphique) : devant le plus long bord de crête de Tignes, 6,2 s par
+image avec les jalons et les cordes, 6,1 s en les cachant ; ailleurs 0,2 à 0,9 s, pareil avec ou sans. La lenteur de
+cette vue vient du lieu, pas du décor ajouté. Les lignes `[Gel3D] … scripts N ms` de ces rendus comptaient le dessin :
+le libellé dit maintenant « scripts et dessin ».
