@@ -2703,7 +2703,7 @@ func _gare(aval: bool) -> void:
 	var deja_batie: bool = batie == "les_deux" or batie == ("aval" if aval else "amont")
 	if not teleski() and not deja_batie:
 		var tri_t: PackedVector3Array = await _terrassement(aval)
-		var mt: MeshInstance3D = await _mesh_terrassement(tri_t, y0, _socle_gare(aval), ReliefBuilder.sur_palier(String(name), aval))
+		var mt: MeshInstance3D = await _mesh_terrassement(tri_t, y0, _socle_gare(aval), ReliefBuilder.niveau_palier(String(name), aval))
 		g.add_child(mt)
 		if mt.has_meta("socle"):
 			# (frère, pas enfant : la fusion de la gare libère le terrassement avant de reprendre ses enfants)
@@ -3099,9 +3099,14 @@ func _terrassement(aval: bool) -> PackedVector3Array:
 
 ## Maillage du terrassement (neige damée, double face, normales vers le
 ## haut et l'extérieur), dans le repère de la gare (posée à y0).
-func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], palier: bool = false) -> MeshInstance3D:
+func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], y_palier: float = NAN) -> MeshInstance3D:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var palier: bool = not is_nan(y_palier)        # (altitude de la table PALIERS où la gare est posée)
+	var bas_palier: float = 0.12
+	var au_dessus: float = y_origine + y0 - y_palier       # (y_origine : la gare se bâtit hors du fil principal, position interdite)
+	if palier and au_dessus > -0.02 and au_dessus < 0.15:
+		bas_palier = au_dessus + ReliefBuilder.SOUS_PALIER + 0.12
 	# socle bâti : flancs (faces peu inclinées vers le haut) dans son matériau, dessus enneigé
 	var st_f: SurfaceTool = null
 	if not socle.is_empty():
@@ -3131,7 +3136,9 @@ func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], p
 		# les deux surfaces étaient confondues et se disputaient l'affichage (plaques grises au pied de l'Aiguille Percée)
 		# (gare sur un palier : le relief aplani au niveau du quai est la seule surface, le dessus passe 12 cm dessous —
 		# à 5 cm, les deux se recoupaient à plat au bord du palier, banc_sols_gares)
-		var bas: float = (0.12 if palier else 0.05) if s_t == st else 0.0
+		# (le relief du palier est SOUS_PALIER sous le niveau de la table, la gare parfois quelques centimètres au-dessus :
+		# le dessus reste 12 cm sous ce relief ; gare nettement plus haute que le palier : 12 cm sous elle, comme avant)
+		var bas: float = (bas_palier if palier else 0.05) if s_t == st else 0.0
 		for v in ordre:
 			s_t.set_normal(n)
 			s_t.add_vertex(v - Vector3(0, y0 + bas, 0))

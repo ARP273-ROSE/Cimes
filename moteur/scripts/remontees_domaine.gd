@@ -888,6 +888,10 @@ func _poser(D: Dictionary) -> void:
 			var yg: float = relief.couloirs.gare(String(D["cle"]), bout[0] == 0)
 			if not is_nan(yg):
 				haut = yg - h0
+		# (gare sur un palier : à l'altitude de la table, le relief est aplani 6 cm dessous — ReliefBuilder.SOUS_PALIER)
+		var y_pal: float = ReliefBuilder.niveau_palier(String(D["cle"]), bout[0] == 0)
+		if not is_nan(y_pal):
+			haut = maxf(haut, y_pal - h0)
 		prof[bout[0]] = Vector2(prof[bout[0]].x, haut)
 	# rampe d'accès derrière chaque gare (côté portillons) : jusqu'où faut-il
 	# aller, en descendant de 10 %, pour retrouver la piste ?

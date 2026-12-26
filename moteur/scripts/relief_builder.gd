@@ -2604,13 +2604,24 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 	return {}
 
 
-## La gare est-elle sur un palier commun (table PALIERS) ?
-static func sur_palier(cle: String, aval: bool) -> bool:
+## Le relief d'un palier est aplani SOUS_PALIER m sous le niveau de ses gares : au niveau exact du quai, relief et
+## dalles (caillebotis, quai, bandeau) étaient confondus sur des mètres carrés et se disputaient l'affichage
+## (banc_sols_gares). Les gares gardent l'altitude de la table (RemonteesDomaine la lit par niveau_palier).
+const SOUS_PALIER: float = 0.06
+
+
+## Altitude du palier commun (table PALIERS) où la gare est posée ; NAN si elle n'est sur aucun.
+static func niveau_palier(cle: String, aval: bool) -> float:
 	for pl in DonneesStation.table("PALIERS"):
 		for g in pl[0]:
 			if String(g[0]) == cle and bool(g[1]) == aval:
-				return true
-	return false
+				return float(pl[1])
+	return NAN
+
+
+## La gare est-elle sur un palier commun (table PALIERS) ?
+static func sur_palier(cle: String, aval: bool) -> bool:
+	return not is_nan(niveau_palier(cle, aval))
 
 
 func _amenagement_palier(k: int) -> Dictionary:
@@ -2642,7 +2653,7 @@ func _amenagement_palier(k: int) -> Dictionary:
 	var bb: Rect2 = Rect2(poly[0], Vector2.ZERO)
 	for v in poly:
 		bb = bb.expand(v)
-	return {"rect": bb.grow(fondu + 6.0), "plats": [[poly, y, fondu]]}
+	return {"rect": bb.grow(fondu + 6.0), "plats": [[poly, y - SOUS_PALIER, fondu]]}
 
 
 ## Terrain mis au niveau du replat sous l'emprise de chaque gare (remblai comme déblai), raccord doux autour.
