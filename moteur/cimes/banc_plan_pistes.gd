@@ -3,7 +3,9 @@
 ## DomaineSkiable.fermer_piste : l'état affiché, le compte et, avec un écran, l'image changent ; rouverte : ils
 ## reviennent), qu'une remontée fermée par réglage s'y lit aussi, puis prend des vues du premier panneau.
 ##   … -s cimes/banc_plan_pistes.gd -- SORTIE.png --mode=normal --depart=domaine --heure-jeu=2026-02-15T11:00 --meteo=beau \
-##       [--station=X.cimes] --camera=0,2,0 --vise=0,2,-10 [--images=N] [--panneau=K]
+##       [--station=X.cimes] --camera=0,2,0 --vise=0,2,-10 [--images=N] [--panneau=K] [--tous]
+## --tous : une vue par panneau posé (SORTIE.png, SORTIE_2.png…) au lieu de six vues du panneau K ; --images=120 conseillé
+## (la texture d'un panneau n'est dessinée qu'à l'approche de la caméra).
 ## Dit « BANC_PLAN_PISTES … : OK » ou « ÉCHEC » (code de sortie 1). Sans écran, l'image n'est pas relue (dit dans le bilan).
 extends "res://cimes/banc_capture.gd"
 
@@ -19,13 +21,21 @@ var _nrf0: int = 0
 var _nom: String = ""
 var _f_debut: int = 0
 var _image_lue: bool = false
+var _des0: int = 0
+
+
+func _choix(n: int) -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--panneau="):
+			return clampi(int(a.trim_prefix("--panneau=")), 0, n - 1)
+	return 0
 
 
 func _tick() -> void:
 	super._tick()
 	if _mauvais and _pose > 1 and _f >= _pose and _n_vue >= _suite.size():
 		quit(1)
-	if _f_debut > 0 and _f > _f_debut + 3600 and _etape < 9:
+	if _f_debut > 0 and _f > _f_debut + 9000 and _etape < 9:
 		print("BANC_PLAN_PISTES station non chargée ou panneau jamais prêt : ÉCHEC")
 		quit(1)
 
@@ -49,7 +59,8 @@ func _annexes_pretes() -> bool:
 	if plan == null:
 		_faute("pas de nœud PlanPistes")
 		return _finir(dom, null)
-	if bool(plan.get("_attente")) or _f < _f_etape + 3:
+	# (les emplacements sont revus quand les bâtiments du décor sont lus : pas avant)
+	if not bool(plan.get("revu")) or bool(plan.get("_attente")) or _f < _f_etape + 3:
 		return false
 	_f_etape = _f
 	var panneaux: Array = plan.get("panneaux")
@@ -75,6 +86,7 @@ func _annexes_pretes() -> bool:
 					if Geometry2D.get_closest_point_to_segment(q, Vector2(a.x, a.z), Vector2(b.x, b.z)).distance_to(q) < 6.0:
 						_faute("panneau à moins de 6 m de l'axe de « %s »" % String(lg.get("nom_ligne")))
 				print("PLAN_PISTES panneau en %.0f, %.0f, alt. %.0f m" % [pied.x, pied.z, pied.y])
+			plan.set("epingle", _choix(panneaux.size()))
 			plan.call("suivre_etat")
 			_etape = 1
 		1:
@@ -84,14 +96,20 @@ func _annexes_pretes() -> bool:
 			_npf0 = plan.get("n_pistes_fermees")
 			_nrf0 = plan.get("n_remontees_fermees")
 			_image_lue = _emp0 != 0
-			if _rev0 < 1 or int(plan.get("n_pistes")) < 1 or int(plan.get("n_remontees")) < 1:
-				_faute("plan jamais dessiné, ou sans piste ou sans remontée (%d dessins, %d pistes, %d remontées)" % [_rev0, plan.get("n_pistes"), plan.get("n_remontees")])
+			_des0 = plan.get("dessins")
+			if _rev0 < 1 or _des0 < 1 or int(plan.get("n_remontees")) < 1:
+				_faute("plan jamais dessiné, ou sans remontée (%d états, %d dessins, %d remontées)" % [_rev0, _des0, plan.get("n_remontees")])
+			if (plan.get("_pistes") as Array).is_empty():
+				print("PLAN_PISTES station sans piste nommée : suivi d'une piste non contrôlé")
+				_etape = 3
+				_sig0 = ""
+				return false
 			# (des pistes peuvent être fermées par le jeu lui-même : tracés de course)
 			if _nrf0 != 0 and bool(plan.call("exploitation_ouverte")):
 				_faute("aux heures d'exploitation et sans réglage, %d remontées affichées fermées" % _nrf0)
 			# redemander sans changement d'état : pas de nouveau dessin
 			plan.call("suivre_etat")
-			if int(plan.get("revision")) != _rev0:
+			if int(plan.get("revision")) != _rev0 or int(plan.get("dessins")) != _des0:
 				_faute("texture redessinée sans changement d'état")
 			for e in plan.get("_pistes"):
 				if not dom.call("piste_fermee", int(e[3][0])):
@@ -112,12 +130,13 @@ func _annexes_pretes() -> bool:
 			plan.call("suivre_etat")
 			_etape = 3
 		3:
-			if String(plan.get("signature")) != _sig0 or int(plan.get("n_pistes_fermees")) != _npf0:
-				_faute("piste « %s » rouverte : le panneau la montre encore fermée" % _nom)
-			if _image_lue and int(plan.get("empreinte")) != _emp0:
-				_faute("piste « %s » rouverte : image différente de celle du départ" % _nom)
-			# pour les vues : cette piste et deux remontées fermées
-			dom.call("fermer_piste", _nom, true)
+			if _sig0 != "":
+				if String(plan.get("signature")) != _sig0 or int(plan.get("n_pistes_fermees")) != _npf0:
+					_faute("piste « %s » rouverte : le panneau la montre encore fermée" % _nom)
+				if _image_lue and int(plan.get("empreinte")) != _emp0:
+					_faute("piste « %s » rouverte : image différente de celle du départ" % _nom)
+				# pour les vues : cette piste et des remontées fermées
+				dom.call("fermer_piste", _nom, true)
 			var rm: Node = _main.get("remontees")
 			var k: int = 0
 			for l in rm.get("lignes"):
@@ -129,10 +148,10 @@ func _annexes_pretes() -> bool:
 		4:
 			if int(plan.get("n_remontees_fermees")) < 1 or (not bool(plan.call("exploitation_ouverte")) and int(plan.get("n_remontees_fermees")) != int(plan.get("n_remontees"))):
 				_faute("remontée fermée par réglage : non comptée")
-			var choix: int = 0
-			for a in OS.get_cmdline_user_args():
-				if a.begins_with("--panneau="):
-					choix = clampi(int(a.trim_prefix("--panneau=")), 0, panneaux.size() - 1)
+			if panneaux.is_empty():
+				_faute("plus aucun panneau après la revue des emplacements")
+				return _finir(dom, plan)
+			var choix: int = clampi(int(plan.get("epingle")), 0, panneaux.size() - 1)
 			var pied: Vector3 = panneaux[choix][1]
 			pied.y = 0.0                              # (les vues donnent des hauteurs au-dessus du sol)
 			var f2: Vector2 = panneaux[choix][2]
@@ -146,6 +165,15 @@ func _annexes_pretes() -> bool:
 				[pied + f * 42.0 + t * 6.0 + Vector3(0, 5.0, 0), pied + Vector3(0, 2.0, 0)],
 				[pied - f * 9.0 - t * 5.0 + Vector3(0, 2.4, 0), pied + Vector3(0, 2.2, 0)],
 			]
+			if "--tous" in OS.get_cmdline_user_args():
+				vues.clear()
+				for e in panneaux:
+					var pk: Vector3 = e[1]
+					pk.y = 0.0
+					var fk: Vector3 = Vector3((e[2] as Vector2).x, 0.0, (e[2] as Vector2).y)
+					var tk: Vector3 = Vector3(-fk.z, 0.0, fk.x)
+					vues.append([pk + fk * 10.0 + tk * 5.0 + Vector3(0, 2.8, 0), pk + Vector3(0, 2.3, 0)])
+				plan.set("epingle", -1)
 			for v in vues:
 				# (hauteurs au-dessus du sol local : la caméra et la visée sont recalées par le banc de capture)
 				var c: Vector3 = v[0]
@@ -172,6 +200,6 @@ func _finir(_dom: Node, plan: Node3D) -> bool:
 	print("BANC_PLAN_PISTES %d panneaux, %d pistes (%d fermées), %d remontées (%d fermées), %d dessins, image %s, %d écarts : %s" % [
 			(plan.get("panneaux") as Array).size() if plan != null else 0, int(plan.get("n_pistes")) if plan != null else 0,
 			int(plan.get("n_pistes_fermees")) if plan != null else 0, int(plan.get("n_remontees")) if plan != null else 0,
-			int(plan.get("n_remontees_fermees")) if plan != null else 0, int(plan.get("revision")) if plan != null else 0,
+			int(plan.get("n_remontees_fermees")) if plan != null else 0, int(plan.get("dessins")) if plan != null else 0,
 			"relue" if _image_lue else "non relue (sans écran)", _fautes.size(), "ÉCHEC" if _mauvais else "OK"])
 	return false

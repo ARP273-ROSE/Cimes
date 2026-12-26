@@ -161,6 +161,7 @@ static func tableau(l: LigneRemontee, g: Node3D, pos: Vector3, rot_y: float) -> 
 
 ## Suit l'état du jeu une fois par seconde.
 class Tableau extends Node3D:
+	const PlanPistes = preload("res://scripts/plan_pistes_panneau.gd")
 	var lg: LigneRemontee = null
 	var etats: Array = []                 # [ouvert 0, fermé 0, ouvert 1, fermé 1]
 	var _t: float = 0.0
@@ -172,9 +173,9 @@ class Tableau extends Node3D:
 		_t = 1.0
 		if etats.size() < 4 or lg == null or not is_instance_valid(lg):
 			return
-		var h: float = OccupationRemontees.heure()
-		var pistes: bool = h >= OccupationRemontees.OUVERTURE and h <= OccupationRemontees.FERMETURE
-		var remontee: bool = pistes and not (lg._exploit != null and lg._exploit.hors_service())
+		# (le même état que le panneau lumineux de plan des pistes, sans double : heures, panne grave, fermeture par réglage)
+		var pistes: bool = PlanPistes.exploitation_ouverte()
+		var remontee: bool = not PlanPistes.remontee_fermee(lg)
 		(etats[0] as Node3D).visible = remontee
 		(etats[1] as Node3D).visible = not remontee
 		(etats[2] as Node3D).visible = pistes
