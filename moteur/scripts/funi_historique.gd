@@ -55,6 +55,8 @@ var _aig_b: Vector3 = Vector3.ZERO
 var _agrafe: Node3D = null              # agrafe de la courroie
 var _courroie: Array = []               # [centre tambour, centre moteur, r tambour, r moteur, base]
 var _lampes: Array = []
+var _mat_cable_salle: ShaderMaterial = null     # torons des câbles de la salle des machines
+var _pas_torons: float = 0.45
 
 
 func _lire_reglages() -> void:
@@ -891,8 +893,9 @@ func _machinerie(g: Node3D, F: Transform3D) -> void:
 	_bloc(g, F, true, X_MACH + 0.3, X_MACH + 1.0, ym + 0.80, ym + 0.86, 5.5, 8.5, "bois_fonce")
 	for tp2 in [5.6, 7.0, 8.4]:
 		_bloc(g, F, true, X_MACH + 0.35, X_MACH + 0.95, ym, ym + 0.80, tp2 - 0.04, tp2 + 0.04, "bois_fonce")
-	# câbles dans la salle (immobiles à l'image ; les poulies, elles, tournent à leur vitesse) : brin 1 par la poulie
-	# de guidage et la première gorge, brin 2 de la seconde gorge à la voie
+	# câbles dans la salle : brin 1 par la poulie de guidage et la première gorge, brin 2 de la seconde gorge à la voie.
+	# C'est un seul câble, parcouru dans le même sens par les deux tracés : une matière à torons, dont la phase suit
+	# le câble (_tourner_machinerie), comme les poulies
 	var e_g: float = 0.14
 	var pts: PackedVector3Array = PackedVector3Array()
 	var c_g: Vector3 = _p(F, true, -e_g, y_g, t_g)
@@ -903,14 +906,21 @@ func _machinerie(g: Node3D, F: Transform3D) -> void:
 	pts.append(_p(F, true, -e_g, 0.03, 0.0))
 	pts.append_array(RemonteeKit.arc(c_g, av, Vector3.UP, R_GUIDE, PI * 0.5, 1.25, 4))
 	pts.append_array(RemonteeKit.arc(c_mo1, av, Vector3.UP, R_MOTRICE, -1.89, PI * 0.5, 18))
-	RemonteeKit.tube(g, pts, 0.0165, "cable", 6)
+	var d_mm: float = float(reglage("diametre_cable", 33.0))
+	_pas_torons = 0.45 * d_mm / 52.0
+	_mat_cable_salle = RemonteeKit.materiau_cable_tracteur(d_mm)
+	var brin1: MeshInstance3D = RemonteeKit.tube(g, pts, 0.0165, "cable", 8, _mat_cable_salle)
+	if brin1 != null:
+		brin1.set_meta(MeshMerge.SANS_FUSION, true)
 	var pts2: PackedVector3Array = PackedVector3Array()
 	pts2.append(c_mo1 + Vector3.UP * R_MOTRICE)
 	pts2.append_array(RemonteeKit.arc(c_c, av, Vector3.UP, R_CONTRE, PI * 0.5, PI * 1.5, 14))
 	var bas2: PackedVector3Array = RemonteeKit.arc(c_mo2, av, Vector3.UP, R_MOTRICE, -PI * 0.5, PI * 0.5 + 0.19, 18)
 	pts2.append_array(bas2)
 	pts2.append(_p(F, true, e_g, 0.03, 0.0))
-	RemonteeKit.tube(g, pts2, 0.0165, "cable", 6)
+	var brin2: MeshInstance3D = RemonteeKit.tube(g, pts2, 0.0165, "cable", 8, _mat_cable_salle)
+	if brin2 != null:
+		brin2.set_meta(MeshMerge.SANS_FUSION, true)
 
 
 ## Roue de fonte à rayons : jante, moyeu, bras ; son axe est le Y local du nœud rendu.
@@ -1021,6 +1031,8 @@ func _tourner_machinerie() -> void:
 	if _s_par_m.is_empty():
 		return
 	var sc: float = _s_cable_machinerie()
+	if _mat_cable_salle != null:
+		_mat_cable_salle.set_shader_parameter("cable_phase", fposmod(sc, _pas_torons))
 	if _aiguille != null and is_instance_valid(_aiguille):
 		var s_a: float = s_de_d(_x_quai(true))
 		var s_b: float = s_de_d(_x_quai(false))
