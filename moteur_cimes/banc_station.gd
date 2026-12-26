@@ -12,6 +12,10 @@
 extends SceneTree
 
 var _main: Node = null
+## Ligne et gare (aval ?) du quai essayé par _essais_quai : la ligne elle-même, ou le tronçon du dessous à une
+## intermédiaire à arrêt réel.
+var _lq: LigneRemontee = null
+var _av_q: bool = true
 var _f: int = 0
 var _t0: int = 0
 var _ok: bool = true
@@ -311,24 +315,38 @@ func _piloter_ski() -> void:
 ## Télécabine moderne, avant l'embarquement. À pied : poussé vers la fosse là où les portes sont fermées, du sol au quai
 ## par le plan incliné, puis le long du bord jusqu'aux portes ouvertes. `--a-ski` : arrive vite au pied du plan incliné
 ## (il y est arrêté), puis lentement (déchaussé tout seul), et monte à pied.
+## Intermédiaire à arrêt réel (LigneRemontee.quai_inter) : le quai essayé est celui où l'on monte, le long des cabines qui
+## arrivent du tronçon du dessous (`_lq`, sa gare amont), portes ouvertes de la fin du freinage à fin_quai_arret. Il y
+## est poussé vers la fosse 2 m APRÈS ce quai court, portes refermées, puis revient le long du bord jusqu'aux portes
+## ouvertes. Avant, le banc essayait le quai de la gare aval de la ligne elle-même, à L_FREIN − 0,4 m : c'est là que
+## s'arrêtent les cabines qui DESCENDENT, et sur leur traversée (LigneRemontee._pos_vehicule) elles sont en retard de
+## 1,1 m sur l'abscisse de la zone — portes ouvertes à 70 % au droit du skieur (16,95 à 20,6 m pour un quai qui
+## commence à 17 m, sonde du 26/12/2026). Il entrait, à bon droit, dans une cabine du sens opposé et le banc le suivait
+## vers le bas : six contrôles en échec au troisième tronçon de Zermatt.
 func _essais_quai(sk: SkieurJoueur, rm: RemonteesDomaine) -> void:
 	var gm: GDScript = LigneRemontee.GareTcdModerne
-	var xf: Transform3D = _lg.global_transform
-	var y10: float = _lg.terrain(0.0)
-	var lz: float = _lg.longueur_zone(true)
+	var qi: Array = _lg.quai_inter(true)
+	_lq = _lg if qi.is_empty() else qi[0]
+	_av_q = qi.is_empty()
+	var lq: LigneRemontee = _lq
+	var av: bool = _av_q
+	var xf: Transform3D = lq.global_transform
+	var y10: float = lq.terrain(0.0 if av else lq.longueur_h())
+	var lz: float = lq.longueur_zone(av)
 	var loc: Vector3 = xf.affine_inverse() * sk.global_position
-	var e: float = gm.ecart(_lg, true, loc).x
+	var e: float = gm.ecart(lq, av, loc).x
 	var a: Callable = func(x: float, ec: float, y: float) -> Vector3:
-		var c: Vector3 = _lg._point_cable(_lg.s_gare(true, x))[0]
-		return xf * (Vector3(c.x, y10 + y, c.z) + _lg._dehors(_lg.s_gare(true, x)) * ec)
+		var sg: float = lq.s_gare(av, x)
+		var c: Vector3 = lq._point_cable(sg)[0] if av else lq._pos_vehicule(0, sg)
+		return xf * (Vector3(c.x, y10 + y, c.z) + lq._dehors(sg) * ec)
 	var poser: Callable = func(q: Vector3, regard: Vector3) -> void:
 		q.y = maxf(q.y, _main.relief.hauteur_sol(q.x, q.z) + 0.05)
 		sk.activer(q, atan2(q.x - regard.x, q.z - regard.z))
 		sk.dernier_sol = q
-	var x_f: float = LigneRemontee.L_FREIN - 0.4
-	var x_a: float = _lg.x_arret(lz) - 2.0
+	var x_f: float = LigneRemontee.L_FREIN - 0.4 if av else lq.fin_quai_arret() + 2.0
+	var x_a: float = _lg.x_arret(lz) - 2.0 if av else float(qi[1])
 	var ski: bool = "--a-ski" in OS.get_cmdline_user_args()
-	var pied: float = gm.e_pied(_lg, true, xf.affine_inverse() * (a.call(lz * 0.5, 2.0, 0.0) as Vector3))
+	var pied: float = gm.e_pied(lq, av, xf.affine_inverse() * (a.call(lz * 0.5, 2.0, 0.0) as Vector3))
 	match _etape:
 		0:
 			_creux = [INF, INF, Vector3.ZERO]
@@ -361,7 +379,7 @@ func _essais_quai(sk: SkieurJoueur, rm: RemonteesDomaine) -> void:
 				poser.call(d0, a.call(x_f, 0.0, 0.0))
 			# (derniers pas avant le bord : d'où vient un franchissement barrière fermée)
 			var tch: Array = []
-			var gf1: Node = _lg.find_children("GardeFosse", "", true, false).filter(func(n0: Node) -> bool: return n0.get("aval"))[0]
+			var gf1: Node = lq.find_children("GardeFosse", "", true, false).filter(func(n0: Node) -> bool: return n0.get("aval") == av)[0]
 			for ic in range(sk.get_slide_collision_count()):
 				var kc: KinematicCollision3D = sk.get_slide_collision(ic)
 				tch.append("%s %s" % [(kc.get_collider() as Node).name if kc.get_collider() != null else "?", kc.get_normal().snappedf(0.01)])
@@ -378,7 +396,7 @@ func _essais_quai(sk: SkieurJoueur, rm: RemonteesDomaine) -> void:
 					float(_creux[0]) == INF and rm.a_bord.is_empty() and float(_creux[1]) < gm.E_BORD + 0.35 and loc.y - y10 > gm.y_quai() - 0.1,
 					"%s, ramené %d fois" % [_dire_creux(loc), gf1.retenus])
 				poser.call(a.call(x_a, gm.E_PLAT + gm.L_PLAN + 0.15, 0.0), a.call(x_a, 0.0, 0.0))
-				sk.chemin = [xf * _attente_quai(_lg, 1.5, true)]
+				sk.chemin = [_lg.global_transform * _attente_quai(_lg, 1.5, av)]
 				_etape = 2
 				_t = 0.0
 		2:
@@ -394,12 +412,15 @@ func _essais_quai(sk: SkieurJoueur, rm: RemonteesDomaine) -> void:
 					poser.call(a.call(x_f, 2.2, gm.y_quai() + 0.1), a.call(x_f, 0.0, 0.0))
 					_etape = 3
 		3:
-			var x12: float = minf(x_f + 1.3 * _t, lz * 0.45) + 1.0
+			var x12: float = minf(x_f + 1.3 * _t, lz * 0.45) + 1.0 if av else maxf(x_f - 1.3 * _t, float(qi[1]))
 			sk.chemin = [a.call(x12, 1.0, 0.0)]
 			if rm.a_bord.is_empty():
 				_noter_creux(loc, y10, e)
-			if _t > 14.0 or not rm.a_bord.is_empty():
-				var gf: Node = _lg.find_children("GardeFosse", "", true, false).filter(func(n0: Node) -> bool: return n0.get("aval"))[0]
+			# (intermédiaire : arrivé au milieu du quai court, il s'arrête là — immobile face à une porte ouverte, il passait
+			# le bord vers son point à 1 m des cabines, s'y arrêtait entre quai et cabine et finissait dans la fosse ; la
+			# montée par la porte est l'essai suivant)
+			if _t > 14.0 or (not av and x12 <= float(qi[1])) or not rm.a_bord.is_empty():
+				var gf: Node = lq.find_children("GardeFosse", "", true, false).filter(func(n0: Node) -> bool: return n0.get("aval") == av)[0]
 				_verif("%s : glisse le long du quai jusqu'aux portes ouvertes, jamais dans la fosse (à pied)" % _lg.name,
 					float(_creux[0]) > gm.y_quai() - 0.25 and int(gf.reposes) == 0, "%.1f s, %s, reposé %d fois%s" % [_t, _dire_creux(loc),
 					gf.reposes, "" if rm.a_bord.is_empty() else ", entré dans une cabine"])
@@ -408,12 +429,12 @@ func _essais_quai(sk: SkieurJoueur, rm: RemonteesDomaine) -> void:
 				_phase = 2
 				if rm.a_bord.is_empty():
 					sk.chemin = []
-					poser.call(xf * _attente_quai(_lg, 1.5), a.call(x_a, 0.0, 0.0))
+					poser.call(_lg.global_transform * _attente_quai(_lg, 1.5), a.call(x_a, 0.0, 0.0))
 				else:
 					_cab_visee = int(rm.a_bord[1])
 		5, 6:
 			if sk.chausse:
-				_creux[1] = minf(_creux[1], e - gm.e_pied(_lg, true, loc))
+				_creux[1] = minf(_creux[1], e - gm.e_pied(lq, av, loc))
 				if _etape == 6:
 					sk.chemin = [a.call(lz * 0.5, gm.E_PLAT, 0.0)]
 			if not sk.chausse or _t > 25.0:
@@ -427,7 +448,7 @@ func _essais_quai(sk: SkieurJoueur, rm: RemonteesDomaine) -> void:
 					sk.basculer_ski(true)
 					_etape = 6
 				else:
-					sk.chemin = [a.call(lz * 0.5, gm.E_PLAT - 0.5, 0.0), xf * _attente_quai(_lg, 1.5, true)]
+					sk.chemin = [a.call(lz * 0.5, gm.E_PLAT - 0.5, 0.0), _lg.global_transform * _attente_quai(_lg, 1.5, av)]
 					_etape = 2
 
 
@@ -435,13 +456,13 @@ func _essais_quai(sk: SkieurJoueur, rm: RemonteesDomaine) -> void:
 func _noter_creux(loc: Vector3, y0: float, e: float) -> void:
 	if e < LigneRemontee.GareTcdModerne.E_BORD and float(_creux[1]) >= LigneRemontee.GareTcdModerne.E_BORD:
 		var t: String = ""
-		for i in range(_lg.nombre_vehicules()):
-			var z: Array = _lg.zone(float(_lg._vehicules[i][1]))
-			if String(z[0]) == "gare_aval":
-				t += " %d à %.2f m portes %.2f" % [i, float(z[1]), _lg.vehicule(i)._etat_anim[3]]
-		var gf: Node = _lg.find_children("GardeFosse", "", true, false).filter(func(n0: Node) -> bool: return n0.get("aval"))[0]
+		for i in range(_lq.nombre_vehicules()):
+			var z: Array = _lq.zone(float(_lq._vehicules[i][1]))
+			if String(z[0]) == ("gare_aval" if _av_q else "gare_amont"):
+				t += " %d à %.2f m portes %.2f" % [i, float(z[1]), _lq.vehicule(i)._etat_anim[3]]
+		var gf: Node = _lq.find_children("GardeFosse", "", true, false).filter(func(n0: Node) -> bool: return n0.get("aval") == _av_q)[0]
 		print("       bord passé à %.2f s en %s, barrière %s, à bord : %s, sol %s, zone de %.2f m ; cabines :%s" % [_t, loc.snappedf(0.01),
-			"fermée" if gf.ferme else "levée", str(_main.remontees.a_bord.slice(1)), _main.skieur.nom_sol, _lg.longueur_zone(true), t])
+			"fermée" if gf.ferme else "levée", str(_main.remontees.a_bord.slice(1)), _main.skieur.nom_sol, _lq.longueur_zone(_av_q), t])
 	_creux[1] = minf(_creux[1], e)
 	if e < LigneRemontee.GareTcdModerne.E_BORD and loc.y - y0 < float(_creux[0]):
 		_creux[0] = loc.y - y0
