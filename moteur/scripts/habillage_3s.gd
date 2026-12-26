@@ -6,7 +6,8 @@ extends RefCounted
 ## toutes les cotes sont ESTIMÉES (aucun plan). Rien n'entre dans le gabarit des cabines ni dans les baies de porte,
 ## et rien ne porte de collision.
 ##   (vide)       chalet à deux pignons en bas, volume sombre à panneaux solaires en haut (ligne d'origine)
-##   beton_verre  béton brut, pignons vitrés, toit à une pente, habillage en losanges gris et blancs en bas
+##   beton_verre  béton brut et verre, toit à une pente montant vers la ligne, parement de cubes en trompe-l'œil à
+##                trois teintes ; en haut, portique de béton et toit-terrasse à garde-corps
 ##   lames_bois   halle enveloppée de lames de bois claires verticales en bas ; coque de béton en haut
 ##   solaire      boîte noire couverte de panneaux photovoltaïques en bas ; coque sombre dans le rocher en haut
 ##   voute_bois   voûte de bois lamellé-collé posée au-dessus de la salle, pignon vitré à résille de bois en bas ;
@@ -96,30 +97,54 @@ static func _voile_z(g: Node3D, x0: float, x1: float, yb: float, haut: Callable,
 	_faces(g, quads, m, deux)
 
 
+## Parement de cubes en trompe-l'œil : pavage d'hexagones de rayon r, chacun en trois losanges (dessus clair, flancs
+## gris et sombre), sur le rectangle d'origine o, de côtés u (longueur lu) et v (hauteur lv) ; les hexagones entiers
+## seulement (le mur reste nu en bordure).
+static func _cubes(g: Node3D, o: Vector3, u: Vector3, v: Vector3, lu: float, lv: float, r: float) -> void:
+	var q: Array = [[], [], []]
+	var dx: float = r * sqrt(3.0)
+	var nj: int = int((lv - 2.0 * r) / (1.5 * r)) + 1
+	if lv < 2.0 * r or lu < dx:
+		return
+	var y_deb: float = (lv - (2.0 * r + 1.5 * r * (nj - 1))) * 0.5 + r
+	for j in range(nj):
+		var dec: float = 0.5 * dx * (j % 2)
+		var ni: int = int((lu - dx - dec) / dx) + 1
+		var x_deb: float = (lu - dx * ni - dec) * 0.5 + dx * 0.5 + dec
+		for i in range(ni):
+			var c: Vector3 = o + u * (x_deb + dx * i) + v * (y_deb + 1.5 * r * j)
+			var p: Array = []
+			for k in range(6):
+				var an: float = PI * 0.5 + k * PI / 3.0
+				p.append(c + (u * cos(an) + v * sin(an)) * r)
+			(q[0] as Array).append([c, p[5], p[0], p[1]])
+			(q[1] as Array).append([c, p[1], p[2], p[3]])
+			(q[2] as Array).append([c, p[3], p[4], p[5]])
+	_faces(g, q[0], "blanc_plaque")
+	_faces(g, q[1], "peinture_gris")
+	_faces(g, q[2], "gris_noir")
+
+
+## Garde-corps droit de a à b : poteaux tous les 2 m, lisse et sous-lisse.
+static func _garde_corps(g: Node3D, a: Vector3, b: Vector3, h: float = 1.1) -> void:
+	var n: int = maxi(1, int(a.distance_to(b) / 2.0))
+	for k in range(n + 1):
+		var p: Vector3 = a.lerp(b, float(k) / n)
+		RemonteeKit.boite_en(g, Vector3(0.06, h, 0.06), p + Vector3(0, h * 0.5, 0), "galva_pylone")
+	for y in [h, h * 0.5]:
+		RemonteeKit.poutre(g, a + Vector3(0, y, 0), b + Vector3(0, y, 0), 0.05, 0.05, "galva_pylone")
+
+
 ## Toit et parements de la gare `aval` de la ligne lg (demi-largeur hx, hauteur des murs hr, de z_av côté ligne à z_ar
 ## au fond, sg : sens du fond). Tout est posé à 5 cm au moins des murs : pas de surfaces confondues.
 static func toit(lg: LigneRemontee, g: Node3D, style: String, aval: bool, hx: float, hr: float, z_av: float, z_ar: float, sg: float) -> void:
 	var zm: float = (z_av + z_ar) * 0.5
 	var lz: float = absf(z_ar - z_av)
 	var z_cl: float = (lg.l_gare if aval else -lg.longueur_h() - lg.l_gare) + sg * (lg.voie * 0.5 + 3.0)   # cloison des machines
-	if style == "beton_verre":
-		# toit à une pente (plus haut d'un côté), rive épaisse ; bandeau de béton sous la rive
-		var pente: float = 0.07
-		var w: float = (2.0 * hx + 2.4) / cos(pente)
-		RemonteeKit.boite(g, Vector3(w, 0.45, lz + 2.4), Transform3D(Basis(Vector3.BACK, pente), Vector3(0, hr + 0.25 + hx * tan(pente), zm)), "peinture_anthracite")
-		for sx in [-1.0, 1.0]:
-			RemonteeKit.boite_en(g, Vector3(0.16, 1.2, lz + 0.3), Vector3(sx * (hx + 0.33), hr - 0.6, zm), "beton")
-		if aval:
-			# losanges gris et blancs sur les murs de la salle des machines, côté fond
-			var z_l: float = z_cl
-			var n: int = maxi(2, int(absf(z_ar - z_l) / 1.5))
-			var b45: Basis = Basis(Vector3.RIGHT, PI * 0.25)
-			for sx in [-1.0, 1.0]:
-				for r in range(3):
-					for k in range(n):
-						var z: float = lerpf(z_l, z_ar, (k + 0.5 + 0.5 * (r % 2)) / (n + 0.5))
-						RemonteeKit.boite(g, Vector3(0.05, 1.0, 1.0), Transform3D(b45, Vector3(sx * (hx + 0.20), 1.9 + r * 1.45, z)),
-							"blanc_plaque" if (k + r) % 2 == 0 else "peinture_gris")
+	if style == "beton_verre" and aval:
+		_beton_verre_bas(g, hx, hr, z_av, z_ar, z_cl, sg)
+	elif style == "beton_verre":
+		_beton_verre_haut(g, hx, hr, z_av, z_ar, sg)
 	elif style == "voute_bois" and aval:
 		_voute_bois(lg, g, hx, hr, z_av, z_ar, sg)
 	elif style == "halle_verre":
@@ -171,6 +196,54 @@ static func _solaire_bas(g: Node3D, hx: float, hr: float, z_av: float, z_ar: flo
 		for k in range(n_x):
 			RemonteeKit.boite_en(g, Vector3(2.0 * hx / n_x - 0.06, (hr - 1.3) / 3.0 - 0.06, 0.05),
 				Vector3(lerpf(-hx, hx, (k + 0.5) / n_x), lerpf(1.3, hr, (r + 0.5) / 3.0), z_ar + sg * 0.22), "panneau_solaire")
+
+
+## Béton et verre, gare du bas : la salle est rehaussée d'un attique ; toit à une pente qui monte vers la ligne, cadre
+## de béton épais autour du pignon vitré côté ligne, cubes en trompe-l'œil sur l'attique, la salle des machines et le fond.
+static func _beton_verre_bas(g: Node3D, hx: float, hr: float, z_av: float, z_ar: float, z_cl: float, sg: float) -> void:
+	var zm: float = (z_av + z_ar) * 0.5
+	var lz: float = absf(z_ar - z_av)
+	var h_ar: float = 2.0                 # attique au fond
+	var h_av: float = 5.0                 # et côté ligne
+	var a: float = atan((h_av - h_ar) / lz)
+	RemonteeKit.boite(g, Vector3(2.0 * hx + 1.6, 0.45, (lz + 2.0) / cos(a)), Transform3D(Basis(Vector3.RIGHT, sg * a), Vector3(0, hr + (h_ar + h_av) * 0.5 + 0.22, zm)), "beton")
+	var u: Vector3 = Vector3(0, 0, sg)
+	for sx in [-1.0, 1.0]:
+		var x: float = sx * (hx + 0.13)
+		# attique : voile de béton en trapèze, cubes sur sa bande basse
+		_faces(g, [[Vector3(x, hr, z_av), Vector3(x, hr, z_ar), Vector3(x, hr + h_ar, z_ar), Vector3(x, hr + h_av, z_av)]], "beton")
+		var xc: float = sx * (hx + 0.20)
+		for i in range(4):
+			_cubes(g, Vector3(xc, hr + 0.05, lerpf(z_av, z_ar, i / 4.0) + sg * 0.3), u, Vector3.UP, lz / 4.0 - 0.6, lerpf(h_av, h_ar, (i + 1) / 4.0) - 0.25, 0.8)
+		# salle des machines : du soubassement à l'attique
+		_cubes(g, Vector3(xc, 1.2, z_cl + sg * 0.3), u, Vector3.UP, absf(z_ar - z_cl) - 0.9, hr - 1.35, 0.8)
+		# montant du cadre côté ligne
+		RemonteeKit.boite_en(g, Vector3(0.7, h_av, 0.7), Vector3(sx * (hx - 0.2), hr + h_av * 0.5, z_av), "beton")
+	# fond : voile de béton de l'attique, cubes du soubassement au toit
+	_faces(g, [[Vector3(-hx, hr, z_ar), Vector3(hx, hr, z_ar), Vector3(hx, hr + h_ar, z_ar), Vector3(-hx, hr + h_ar, z_ar)]], "beton")
+	_cubes(g, Vector3(-hx + 0.5, 1.2, z_ar + sg * 0.20), Vector3.RIGHT, Vector3.UP, 2.0 * hx - 1.0, hr + h_ar - 1.4, 0.8)
+	# pignon côté ligne, au-dessus du passage des cabines : verrière à meneaux dans le cadre
+	RemonteeKit.boite_en(g, Vector3(2.0 * hx - 1.1, h_av - 0.5, 0.06), Vector3(0, hr + (h_av - 0.5) * 0.5, z_av), "vitre_teintee")
+	var n_m: int = int((2.0 * hx - 1.1) / 1.8)
+	for k in range(1, n_m):
+		RemonteeKit.boite_en(g, Vector3(0.10, h_av - 0.5, 0.10), Vector3(lerpf(-hx + 0.55, hx - 0.55, float(k) / n_m), hr + (h_av - 0.5) * 0.5, z_av), "noir_mat")
+	RemonteeKit.boite_en(g, Vector3(2.0 * hx - 1.1, 0.10, 0.10), Vector3(0, hr + (h_av - 0.5) * 0.5, z_av), "noir_mat")
+
+
+## Béton et verre, gare du haut : portique de béton épais côté ligne, toit-terrasse plat à garde-corps.
+static func _beton_verre_haut(g: Node3D, hx: float, hr: float, z_av: float, z_ar: float, sg: float) -> void:
+	var zm: float = (z_av + z_ar) * 0.5
+	var lz: float = absf(z_ar - z_av)
+	RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.0, 0.5, lz + 1.0), Vector3(0, hr + 0.25, zm), "beton")
+	# portique : linteau et deux jambages en avant du mur
+	RemonteeKit.boite_en(g, Vector3(2.0 * hx + 2.4, 1.3, 1.6), Vector3(0, hr - 0.15, z_av - sg * 1.2), "beton")
+	for sx in [-1.0, 1.0]:
+		RemonteeKit.boite_en(g, Vector3(0.9, hr - 0.8, 1.6), Vector3(sx * (hx + 0.75), (hr - 0.8) * 0.5, z_av - sg * 1.2), "beton")
+	# garde-corps de la terrasse
+	var y: float = hr + 0.5
+	var c: Array = [Vector3(-hx - 0.3, y, z_av - sg * 0.3), Vector3(hx + 0.3, y, z_av - sg * 0.3), Vector3(hx + 0.3, y, z_ar + sg * 0.3), Vector3(-hx - 0.3, y, z_ar + sg * 0.3)]
+	for k in range(4):
+		_garde_corps(g, c[k], c[(k + 1) % 4])
 
 
 ## Voûte de bois : coque en arc d'ellipse d'axe parallèle à la ligne, portée par des arcs de lamellé-collé, neige sur
