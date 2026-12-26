@@ -97,6 +97,17 @@ func _tick() -> void:
 				_i = i
 		_verif("un écran par arrêt nommé", sans_ecran.is_empty(), ", ".join(sans_ecran))
 		_verif("des plaques à chaque arrêt nommé", sans_plaque.is_empty(), "%d plaques ; sans : %s" % [n_pl, ", ".join(sans_plaque)])
+		# numéro de voie : au moins un panneau par voie (trois faces par panneau), le numéro de l'écran des départs
+		var sans_voie: Array = []
+		var n_pv: int = 0
+		for ga in _aff.gares:
+			var vus: Dictionary = {}
+			for lb in ga.get("panneaux_voie", []):
+				vus[(lb as Label3D).text] = true
+				n_pv += 1
+			if not vus.has(str(int(ga["voie"]))) or (bool(ga["double"]) and not vus.has(str(int(ga["voie"]) + 1))):
+				sans_voie.append(ga["nom"])
+		_verif("un numéro de voie sur chaque quai", sans_voie.is_empty(), "%d panneaux ; sans : %s" % [n_pv / 3, ", ".join(sans_voie)])
 		_verif("des départs à chaque écran", sans_depart.is_empty(), ", ".join(sans_depart))
 		# terminus et gares au nom générique (« sommet », « gare »…) : un nom de lieu à mettre dans les données de la station
 		var generiques: Array = []
@@ -130,6 +141,13 @@ func _tick() -> void:
 		# (plaque : depuis le quai, 1,3 m devant elle côté voie et 4,5 m plus loin le long du quai)
 		_vues.append([px.origin + px.basis.z * 1.3 + px.basis.x * 4.5 - Vector3(0.0, 0.75, 0.0), px.origin, "plaque"])
 		_vues.append([px.origin + px.basis.z * 1.5 + px.basis.x * 12.0 - Vector3(0.0, 0.4, 0.0), (px.origin + fx.origin) * 0.5, "quai"])
+		# (numéro de voie : depuis le quai, face à la plaque en travers ; puis depuis la voie, face à la plaque tournée vers elle)
+		var pv: Array = ga2.get("panneaux_voie", [])
+		if pv.size() >= 3:
+			var v0: Transform3D = (pv[0] as Label3D).global_transform
+			var v2: Transform3D = (pv[2] as Label3D).global_transform
+			_vues.append([v0.origin + v0.basis.z * 7.0 - Vector3(0.0, 0.9, 0.0), v0.origin, "voie_quai"])
+			_vues.append([v2.origin + v2.basis.z * 3.2 + v2.basis.x * 4.0 - Vector3(0.0, 0.5, 0.0), v2.origin, "voie_train"])
 		# tout le quai : en hauteur au-dessus de la voie, à 30 m au-delà du centre, regard vers le centre du quai
 		var centre_g: Vector3 = ga2["centre"]
 		var le_long: Vector3 = (px.origin - centre_g)

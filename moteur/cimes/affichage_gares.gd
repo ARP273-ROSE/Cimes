@@ -35,6 +35,8 @@ const P_HAUT: float = 0.42
 const P_BAS: float = 2.30
 const P_EP: float = 0.10
 const POTEAU: float = 0.07
+const V_COTE: float = 0.55                 # m : côté de la plaque du numéro de voie (ESTIMÉ)
+const V_BAS: float = 2.30
 
 ## Sigles d'exploitant parfois accolés au nom d'un arrêt dans les données (« Zermatt GGB ») : retirés de l'affichage.
 const SIGLES: Array = ["GGB", "MGB", "BVZ", "SNCF", "TER", "CFF", "SBB", "TMB", "MBC", "TMR", "FFS"]
@@ -48,6 +50,7 @@ const ORANGE: Color = Color(0.92, 0.47, 0.08)
 
 var gares: Array = []      # {nom, l, k, centre (monde), ecran (Transform3D monde de la face avant), groupe, voie}
 var plaques_posees: int = 0
+var panneaux_voie_poses: int = 0
 var _tr: Node = null
 var _mats: Dictionary = {}
 var _faces: Array = []     # deux faces : {noeud, labels, pastilles, badges, cache}
@@ -243,6 +246,23 @@ func _equiper(ga: Dictionary) -> void:
 			labels.append(lb)
 		plaques_posees += 1
 	ga["plaques"] = labels
+	# numéro de voie : deux panneaux par quai (vers chaque bout), le même numéro que sur l'écran des départs ; la voie
+	# d'évitement porte le numéro suivant, sur son propre quai
+	var voies: Array = []
+	for cible in [-demi + 2.5, demi - 2.5]:
+		var zv: float = _z_libre(occ, cible, 0.45, demi - 0.3, 0.1)
+		if is_nan(zv):
+			continue
+		occ.append([zv, 0.45])
+		_panneau_voie(d, _tr._repere_gare(l, s, zv, cote, origine), origine, u1, h, int(ga["voie"]), voies)
+		if bool(ga["double"]):
+			# (repère du quai de l'évitement : de l'autre côté, compté depuis sa voie)
+			var xe: Transform3D = _tr._repere(l, clampf(s + zv, 1.0, float(l["L"]) - 1.0), true)
+			xe.origin -= origine
+			if cote > 0.0:
+				xe.basis = Basis(-xe.basis.x, xe.basis.y, -xe.basis.z)
+			_panneau_voie(d, xe, origine, float(l["desc"]["largeur"]) * 0.5 + 0.10 + float(_tr.LARGEUR_QUAI), h, int(ga["voie"]) + 1, voies)
+	ga["panneaux_voie"] = voies
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Affichage_" + String(st["nom"])
 	mi.layers = 1 | 4                    # (comme la voie : Cabin.LAYER_VOIE)
@@ -250,6 +270,30 @@ func _equiper(ga: Dictionary) -> void:
 	mi.visibility_range_end = 1000.0
 	mi.position = origine
 	add_child(mi)
+
+
+## Panneau de voie sur mât au fond du quai (repère de gare x, fond du quai en u1) : potence vers la voie, plaque bleue
+## carrée en travers du quai (chiffre blanc sur ses deux faces, lu en marchant sur le quai) et plaque tournée vers la
+## voie (lue depuis le train). Chiffre seul, sans logo. Cotes ESTIMÉES.
+func _panneau_voie(d: Dictionary, x: Transform3D, origine: Vector3, u1: float, h: float, voie: int, labels: Array) -> void:
+	var um: float = u1 - 0.12
+	var uc: float = um - 0.50
+	var y0: float = h + V_BAS
+	var y1: float = y0 + V_COTE
+	_boite(d, "poteau", x, um - POTEAU * 0.5, um + POTEAU * 0.5, h, y1 + 0.10, -POTEAU * 0.5, POTEAU * 0.5)
+	_boite(d, "poteau", x, uc - V_COTE * 0.5, um, y1, y1 + 0.05, -0.025, 0.025)
+	_boite(d, "fond", x, uc - V_COTE * 0.5, uc + V_COTE * 0.5, y0, y1, -0.02, 0.02)
+	_boite(d, "fond", x, uc - V_COTE * 0.5 - 0.04, uc - V_COTE * 0.5, y0, y1, -V_COTE * 0.5, V_COTE * 0.5)
+	# faces : [normale, centre]
+	for f in [[x.basis.z, Vector3(uc, 0.0, 0.024)], [-x.basis.z, Vector3(uc, 0.0, -0.024)], [-x.basis.x, Vector3(uc - V_COTE * 0.5 - 0.044, 0.0, 0.0)]]:
+		var zf: Vector3 = (f[0] as Vector3).normalized()
+		var lb: Label3D = _label()
+		lb.visibility_range_end = PORTEE_PLAQUES
+		_texte(lb, {}, str(voie), 0.0, 0.0, V_COTE * 0.72, V_COTE - 0.08, BLANC, 0)
+		lb.transform = Transform3D(Basis(Vector3.UP.cross(zf).normalized(), Vector3.UP, zf), x * ((f[1] as Vector3) + Vector3(0.0, (y0 + y1) * 0.5, 0.0)) + origine)
+		add_child(lb)
+		labels.append(lb)
+	panneaux_voie_poses += 1
 
 
 ## Boîte en coordonnées de gare (u en travers vers le quai, y, z le long de la voie) dans le repère x.
