@@ -753,6 +753,8 @@
    "pente_max": 0.545,
    "garde_sol": 0.35,
    "diametre_cable": 33,
+   "cadence": 1200,
+   "duree_trajet": 484,
    "ponts": [129.3]
   },
   "tph56_sancy": {

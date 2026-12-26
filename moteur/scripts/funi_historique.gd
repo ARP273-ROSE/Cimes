@@ -121,6 +121,38 @@ func ea_tracteur() -> float:
 	return float(reglage("ea_tracteur", 4.7e7))         # câble de 33 mm (ESTIMÉ : 55 % d'acier, 100 GPa)
 
 
+## Cadence (réglage « cadence », s ; 0 : arrêt ordinaire) : un départ toutes les `cadence` secondes, comme l'horaire
+## du lieu (source : un départ toutes les 20 min, trajet de 8 min 45). L'arrêt aux gares de bout dure le reste ; les
+## portes restent ouvertes, les voyageurs du trajet fini sortent d'abord, ceux du suivant montent au fil de l'attente.
+func _duree_arret_bout() -> float:
+	var cad: float = float(reglage("cadence", 0.0))
+	if cad <= 0.0:
+		return T_QUAI
+	return maxf(T_QUAI, cad - float(reglage("duree_trajet", 525.0)))
+
+
+func _arrivee_au_but(but: float) -> void:
+	super._arrivee_au_but(but)
+	if _arret.is_empty() and _phase == "quai":
+		_t_arret = _duree_arret_bout()
+		_t_quai = _t_arret
+
+
+func ouverture_portes() -> float:
+	if _phase == "quai" and _t_quai > _t_arret:
+		_t_arret = _t_quai               # (état reçu du réseau : l'arrêt long n'y est connu que par son reste)
+	return super.ouverture_portes()
+
+
+func passagers_vus(i: int) -> int:
+	if _phase != "quai" or portes_manu or _t_arret <= T_QUAI + 0.5:
+		return super.passagers_vus(i)
+	var te: float = _t_arret - _t_quai
+	if te < T_QUAI * 0.45:
+		return int(round(float(int(_pax_prec[i])) * (1.0 - clampf((te - 2.0) / (T_QUAI * 0.36), 0.0, 1.0))))
+	return int(round(float(passagers_cabine(i)) * clampf((te - T_QUAI * 0.48) / maxf(_t_arret - T_QUAI * 0.48 - T_FERMETURE - 10.0, 1.0), 0.0, 1.0)))
+
+
 func _largeur_quai(_g: Dictionary) -> float:
 	return L_QUAI
 

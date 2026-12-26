@@ -725,7 +725,8 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 				e["arrets"] = na_f
 		var bornes_f: Dictionary = {"entraxe": [2.0, 8.0], "masse_rame": [2000.0, 100000.0], "pente_max": [0.05, 0.7],
 			"diametre_cable": [10.0, 100.0], "diametre_inferieur": [10.0, 100.0], "ea_retour": [0.0, 1.0e10],
-			"vitesse_evitement": [0.0, 15.0], "raccord": [5.0, 80.0], "garde_sol": [0.1, 3.0]}
+			"vitesse_evitement": [0.0, 15.0], "raccord": [5.0, 80.0], "garde_sol": [0.1, 3.0],
+			"cadence": [60.0, 7200.0], "duree_trajet": [10.0, 7200.0]}
 		for k_f in bornes_f:
 			if _nombre_dans((v as Dictionary).get(k_f), bornes_f[k_f][0], bornes_f[k_f][1]):
 				e[k_f] = float(v[k_f])
