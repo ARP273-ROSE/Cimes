@@ -3028,16 +3028,53 @@ func _terrassement(aval: bool) -> PackedVector3Array:
 	# sinon, sur un terrain plus raide qu'elle, elle ne le rejoignait jamais
 	var socle: Array = _socle_gare(aval)
 	var t_max: float = float(socle[1]) if not socle.is_empty() else TALUS_MAX
+	# (`avant` : dernier point du talus encore au-dessus du sol. Le talus y passe avant de plonger sous le relief : tiré
+	# droit du sommet au pied, 0,4 m sous le sol, il coupait le relief sous un angle de quelques pour cent quand la
+	# pente douce longeait le terrain, et les deux neiges étaient confondues sur une bande de plus d'un mètre de large
+	# tout le long de la gare — banc_sols_gares, 20 à 30 m² par gare à Zermatt et à Poutran)
+	var avant: Array = [Vector3.ZERO]
 	var pied := func(p: Vector3, n: Vector3, pente: float) -> Vector3:
 		var l_douce: float = L_DESCENTE if pente > PENTE_TALUS and socle.is_empty() else 0.0
 		var t: float = 0.0
 		var y: float = p.y
+		avant[0] = p
+		var releves: Array = []          # [t, hauteur du talus, sol] aux points encore au-dessus du sol
 		while t < t_max + l_douce:
 			var q: Vector3 = p + n * t
 			y = p.y - minf(t, l_douce) / pente - maxf(t - l_douce, 0.0) / PENTE_TALUS
 			var g: float = _sol(q.x, q.z)
 			if y <= g:
+				# (relief modelé le long du talus — pièce de plain-pied, son raccord suit la même pente : c'est le
+				# talus tiré droit jusqu'au pied qui s'en écarte le plus vite ; on garde celui des deux qui rase le
+				# sol, à moins de 3 cm, sur la plus petite longueur)
+				var t_av0: float = Vector2(avant[0].x - p.x, avant[0].z - p.z).length()
+				var rase_droit: float = 0.0
+				var rase_avant: float = 0.0
+				releves.append([t, g - 0.4, g])
+				for k in range(1, releves.size()):
+					var ra: Array = releves[k - 1]
+					var rb: Array = releves[k]
+					var lg_k: float = float(rb[0]) - float(ra[0])
+					# [écart au sol au début, à la fin] du tronçon : talus tiré droit, puis talus par le dernier point
+					for cas in [[lerpf(p.y, g - 0.4, float(ra[0]) / t) - float(ra[2]), lerpf(p.y, g - 0.4, float(rb[0]) / t) - float(rb[2]), true],
+							[float(ra[1]) - float(ra[2]), float(rb[1]) - float(rb[2]), false]]:
+						var d0: float = cas[0]
+						var d1: float = cas[1]
+						var part: float = (1.0 if absf(d0) < 0.03 else 0.0) if absf(d1 - d0) < 1e-4 \
+							else maxf(minf(maxf(d0, d1), 0.03) - maxf(minf(d0, d1), -0.03), 0.0) / absf(d1 - d0)
+						if bool(cas[2]):
+							rase_droit += part * lg_k
+						elif float(rb[0]) <= t_av0 + 0.01:
+							rase_avant += part * lg_k
+				if rase_droit < rase_avant - 0.05:
+					avant[0] = p
 				return Vector3(q.x, g - 0.4, q.z)
+			releves.append([t, y, g])
+			# (6 cm au moins au-dessus du sol : à 15 % de pente, le dernier demi-mètre le rasait encore)
+			var pente_ici: float = 1.0 / (pente if t < l_douce else PENTE_TALUS)
+			var t_av: float = maxf(t - maxf(0.06 - (y - g), 0.0) / pente_ici, 0.0)
+			var q_av: Vector3 = p + n * t_av
+			avant[0] = Vector3(q_av.x, p.y - minf(t_av, l_douce) / pente - maxf(t_av - l_douce, 0.0) / PENTE_TALUS, q_av.z)
 			t += 0.5
 		# le terrain tombe plus vite que le talus : au lieu d'un plateau de
 		# 60 m en porte-à-faux au-dessus de la pente (retour d'utilisateur,
@@ -3046,7 +3083,18 @@ func _terrassement(aval: bool) -> PackedVector3Array:
 		return Vector3(q2.x, _sol(q2.x, q2.z) - 0.4, q2.z)
 	var tri: PackedVector3Array = PackedVector3Array()
 	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-		tri.append_array(PackedVector3Array([a, b, c, a, c, d]))
+		for t3 in [[a, b, c], [a, c, d]]:
+			if ((t3[1] as Vector3) - (t3[0] as Vector3)).cross((t3[2] as Vector3) - (t3[0] as Vector3)).length_squared() > 1e-8:
+				tri.append_array(PackedVector3Array(t3))
+	# talus entre deux stations [sommet, pied, dernier point au-dessus du sol] : jusqu'à ce point, puis la plongée
+	var pan := func(e0: Array, e1: Array) -> void:
+		var m0: Vector3 = e0[2]
+		var m1: Vector3 = e1[2]
+		if m0.distance_to(e0[0]) < 0.01 and m1.distance_to(e1[0]) < 0.01:
+			quad.call(e0[0], e1[0], e1[1], e0[1])
+			return
+		quad.call(e0[0], e1[0], m1, m0)
+		quad.call(m0, m1, e1[1], e0[1])
 	# dessus (percé de la fosse de la machinerie au 3S)
 	if not trou.is_empty():
 		var zt0: float = trou[2]
@@ -3071,10 +3119,11 @@ func _terrassement(aval: bool) -> PackedVector3Array:
 		var pts: Array = []
 		for z in zs:
 			var p: Vector3 = Vector3(bd[0], haut.call(z), z)
-			pts.append([p, pied.call(p, bd[1], bd[2])])
+			var pd: Vector3 = pied.call(p, bd[1], bd[2])
+			pts.append([p, pd, avant[0]])
 			await _pause("gare : terrassement")      # (Leissières : 0,2 s d'un bloc sur PC)
 		for k in range(pts.size() - 1):
-			quad.call(pts[k][0], pts[k + 1][0], pts[k + 1][1], pts[k][1])
+			pan.call(pts[k], pts[k + 1])
 		pieds_cote.append(pts)
 	# talus des deux bouts (avant, bout de la rampe), et coins
 	for bout in [[0, -sgr], [zs.size() - 1, sgr]]:
@@ -3084,15 +3133,19 @@ func _terrassement(aval: bool) -> PackedVector3Array:
 		var pts2: Array = []
 		for k in range(nx + 1):
 			var p: Vector3 = Vector3(lerpf(xg, xd, float(k) / nx), haut.call(z), z)
-			pts2.append([p, pied.call(p, n, PENTE_TALUS)])
+			var pd2: Vector3 = pied.call(p, n, PENTE_TALUS)
+			pts2.append([p, pd2, avant[0]])
 			await _pause("gare : terrassement")
 		for k in range(pts2.size() - 1):
-			quad.call(pts2[k][0], pts2[k + 1][0], pts2[k + 1][1], pts2[k][1])
+			pan.call(pts2[k], pts2[k + 1])
 		# coins : du sommet aux pieds des deux talus voisins
 		var g0: Array = pieds_cote[0][bout[0]]
 		var d0: Array = pieds_cote[1][bout[0]]
-		tri.append_array(PackedVector3Array([pts2[0][0], pts2[0][1], g0[1]]))
-		tri.append_array(PackedVector3Array([pts2[pts2.size() - 1][0], pts2[pts2.size() - 1][1], d0[1]]))
+		for cn in [[pts2[0], g0], [pts2[pts2.size() - 1], d0]]:
+			var eb: Array = cn[0]
+			var ec: Array = cn[1]
+			quad.call(eb[0], eb[2], ec[2], ec[2])
+			quad.call(eb[2], ec[2], ec[1], eb[1])
 	_terrassements[aval] = tri
 	return tri
 
@@ -3107,6 +3160,43 @@ func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], y
 	var au_dessus: float = y_origine + y0 - y_palier       # (y_origine : la gare se bâtit hors du fil principal, position interdite)
 	if palier and au_dessus > -0.02 and au_dessus < 0.15:
 		bas_palier = au_dessus + ReliefBuilder.SOUS_PALIER + 0.12
+	# hors palier aussi, le relief est souvent nivelé jusqu'à la gare (pièce de plain-pied, la sienne ou celle d'une gare
+	# jumelée) : il passait à 1,5 cm du dessus, confondu avec lui sur 6 à 30 m² (banc_sols_gares : Zermatt, Poutran,
+	# Vallon de l'Iseran). Même règle que sur un palier : là où le relief affiché est au niveau du dessus sur un quart
+	# au moins de sa surface, le dessus passe 12 cm sous le plus bas de ce relief (0,40 m au plus).
+	var bas_plat: float = bas_palier if palier else 0.05
+	var n_tot: int = 0
+	var n_pres: int = 0
+	var r_min: float = INF
+	var du_dessus: Dictionary = {}
+	# (gare au niveau de son palier : tout le terrassement reste abaissé d'un bloc, comme mesuré le 26/12/2026 — relief
+	# plat tout autour, ses talus ne sortent nulle part)
+	var tout_abaisse: bool = palier and au_dessus > -0.02 and au_dessus < 0.15
+	for k in range(0, tri.size(), 3):
+		var ta: Vector3 = tri[k]
+		var tb: Vector3 = tri[k + 1]
+		var td: Vector3 = tri[k + 2]
+		# (sommets du dessus et de la rampe : eux seuls sont abaissés, pas les talus — abaissé lui aussi, le dernier
+		# point d'un talus au-dessus du sol repassait dessous et le talus recoupait le relief en biseau)
+		if absf((tb - ta).cross(td - ta).normalized().y) > 0.99:
+			for tv in [ta, tb, td]:
+				du_dessus[tv] = true
+		if absf(ta.y - tb.y) > 0.001 or absf(ta.y - td.y) > 0.001:
+			continue
+		if k > 0 and k % 60 == 0:
+			await _pause("gare : terrassement, relief")
+		var nd: int = clampi(int(ceil(maxf(ta.distance_to(tb), maxf(tb.distance_to(td), td.distance_to(ta))) / 3.0)), 1, 8)
+		for i in range(nd + 1):
+			for j in range(nd + 1 - i):
+				var q: Vector3 = ta + (tb - ta) * (float(i) / nd) + (td - ta) * (float(j) / nd)
+				var r: float = _sol(q.x, q.z) - (q.y - bas_plat)
+				n_tot += 1
+				if absf(r) < 0.10:
+					n_pres += 1
+				if r > -0.20 and r < 0.10:
+					r_min = minf(r_min, r)
+	if n_tot > 0 and n_pres * 4 >= n_tot:
+		bas_plat = clampf(bas_plat - r_min + 0.12, bas_plat, 0.40)
 	# socle bâti : flancs (faces peu inclinées vers le haut) dans son matériau, dessus enneigé
 	var st_f: SurfaceTool = null
 	if not socle.is_empty():
@@ -3138,10 +3228,10 @@ func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], y
 		# à 5 cm, les deux se recoupaient à plat au bord du palier, banc_sols_gares)
 		# (le relief du palier est SOUS_PALIER sous le niveau de la table, la gare parfois quelques centimètres au-dessus :
 		# le dessus reste 12 cm sous ce relief ; gare nettement plus haute que le palier : 12 cm sous elle, comme avant)
-		var bas: float = (bas_palier if palier else 0.05) if s_t == st else 0.0
+		var bas: float = bas_plat if s_t == st else 0.0
 		for v in ordre:
 			s_t.set_normal(n)
-			s_t.add_vertex(v - Vector3(0, y0 + bas, 0))
+			s_t.add_vertex(v - Vector3(0, y0 + (bas if (tout_abaisse or du_dessus.has(v)) else 0.0), 0))
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Terrassement"
 	var m2: StandardMaterial3D = (RemonteeKit.mat("neige_damee") as StandardMaterial3D).duplicate()

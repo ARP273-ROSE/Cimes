@@ -9,6 +9,7 @@
 ## aire, écart moyen, centre dans le repère de la gare (t : vers l'arrière de la gare depuis le nez ; x : de côté).
 ## Lignes retenues : --lignes=a,b ; sinon la première ligne de chaque classe de gare (famille, style, modèle), ou les
 ## --par-classe=N premières. --liste : les classes et leurs lignes, sans mesure. --aire=M2 : aire minimale dite (1 m²).
+## --carte : sous chaque paire, son plan par cases de 2 m (hauteur au-dessus du nez en dm / part de la case en dixièmes).
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_sols_gares.gd -- --mode=normal --depart=domaine --station=X.cimes [--lignes=a,b]
 extends SceneTree
 
@@ -22,6 +23,7 @@ var _seuil: float = 0.03
 var _dist: float = 60.0
 var _aire: float = 1.0
 var _liste: bool = false
+var _carte: bool = false
 var _a_faire: Array = []        # [ligne, aval?]
 var _lg: LigneRemontee = null
 var _aval: bool = true
@@ -48,6 +50,8 @@ func _initialize() -> void:
 			_aire = float(a.trim_prefix("--aire="))
 		elif a == "--liste":
 			_liste = true
+		elif a == "--carte":
+			_carte = true
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	_debut = Time.get_ticks_msec()
@@ -348,8 +352,16 @@ func _mesurer() -> void:
 				var ib: int = maxi(int(e0.y), int(e1.y))
 				var cle2: String = "%d|%d" % [ia, ib]
 				if not bilan.has(cle2):
-					bilan[cle2] = [0, 0.0, 0.0, 0.0, 0.0, ia, ib]
+					bilan[cle2] = [0, 0.0, 0.0, 0.0, 0.0, ia, ib, {}]
 				var bl: Array = bilan[cle2]
+				if _carte:
+					# (plan de la paire : cases de 2 m, [nombre de verticales, somme des hauteurs])
+					var cc: Vector2i = Vector2i(int(floor(t * 0.5)), int(floor(x * 0.5)))
+					var d7: Dictionary = bl[7]
+					if not d7.has(cc):
+						d7[cc] = [0, 0.0]
+					d7[cc][0] += 1
+					d7[cc][1] += e1.x
 				bl[0] += 1
 				bl[1] += e1.x - e0.x
 				bl[2] += t
@@ -370,3 +382,15 @@ func _mesurer() -> void:
 		var nb: float = float(bl[0])
 		print("  COPLANAIRE %6.1f m2  écart %4.1f mm  t %+6.1f x %+6.1f y %+6.2f  | %s  <>  %s" % [aire, 1000.0 * float(bl[1]) / nb,
 			float(bl[2]) / nb, float(bl[3]) / nb, float(bl[4]) / nb - o.y, noms[int(bl[5])], noms[int(bl[6])]])
+		if _carte:
+			# une ligne par tranche de 2 m vers l'arrière ; par case de 2 m en travers : hauteur moyenne au-dessus du nez
+			# (dm) et part de la case (dixièmes), « . » si la paire n'y est pas
+			var d7: Dictionary = bl[7]
+			var ts: Array = d7.keys().map(func(c: Vector2i) -> int: return c.x)
+			var xs: Array = d7.keys().map(func(c: Vector2i) -> int: return c.y)
+			for ti in range(int(ts.min()), int(ts.max()) + 1):
+				var txt: String = ""
+				for xi in range(int(xs.min()), int(xs.max()) + 1):
+					var cs: Variant = d7.get(Vector2i(ti, xi))
+					txt += "      ." if cs == null else " %+4d/%d" % [int(round(10.0 * (float(cs[1]) / float(cs[0]) - o.y))), mini(9, int(round(10.0 * float(cs[0]) * _pas * _pas / 4.0)))]
+				print("    t %+4d m, x de %+d m :%s" % [ti * 2, int(xs.min()) * 2, txt])
