@@ -52,6 +52,7 @@ MATIERES = {
     "sy_machine": {"c": [0.16, 0.36, 0.30], "rug": 0.5, "metal": 0.3}, "sy_porte": {"c": [0.12, 0.30, 0.62], "rug": 0.6},
     "sy_blanc": {"c": [0.93, 0.93, 0.90], "rug": 0.6}, "sy_noir": {"c": [0.07, 0.07, 0.08], "rug": 0.6},
     "sy_cadran": {"c": [0.95, 0.95, 0.90], "rug": 0.6, "emission": 0.7}, "sy_plan": {"c": [0.80, 0.86, 0.93], "rug": 0.6, "emission": 0.15},
+    "sy_roche": {"c": [0.40, 0.40, 0.41], "rug": 0.97},
 }
 BLANC, SOMBRE = [0.95, 0.95, 0.92], [0.10, 0.10, 0.12]
 
@@ -389,8 +390,8 @@ def halle_amont(p, g, cote_ouvert, nom, sortie="SORTIE"):
             p.descente(sx * (xm + 0.42), zf - 0.4, -6.0, hh)
             p.fen([sx * (xm + 0.3), 6.2, 4.5], 0 if sx > 0 else 180, 3, 3.4, 1.8, 1.4, cadre="sy_beton")
     # murs sous les quais, de part et d'autre des baies (rien sous elles : la cabine y monte dans la pente du câble)
-    for x0, x1 in ((-xm, -v - 1.5), (v + 1.5, xm), (-v + 1.5, v - 1.5)):
-        p.mur(x0, x1, 3.2, 3.8, -10.0, -0.5, "sy_beton", solide=False)
+    # (et au fond des deux fosses, taillées dans le rocher sous les baies : fosses())
+    p.mur(-xm, xm, 3.2, 3.8, -10.0, -0.5, "sy_beton", solide=False)
     # garde-corps au bord du vide et portillons battants devant les baies (photos : barrières, pas des chaînettes)
     for sx in (-1, 1):
         for sb in (-1, 1):
@@ -422,11 +423,74 @@ def halle_amont(p, g, cote_ouvert, nom, sortie="SORTIE"):
     return xm, zf, hh
 
 
+SOL_SOMMET = Path(__file__).resolve().parent / "sancy_sommet_sol.json"
+# pente du dessous de la caisse à l'arrivée (m par m, banc_ligne_tph --haut du 26/12/2026)
+PENTE_ARRIVEE = {"s2_amont": 0.62, "s1_amont": 0.46}
+
+
+def _sol_sommet():
+    """Altitude du relief affiché au sommet (relevé du banc_ligne_tph --grille, repère de la gare amont du Sancy II) :
+    fonction (x, z du jeu) → altitude, bilinéaire."""
+    d = json.loads(SOL_SOMMET.read_text(encoding="utf-8"))
+    g = GARES["s2_amont"]
+    f = g["fond"]
+    ex = (f[1], -f[0])
+
+    def sol(wx, wz):
+        dx, dz = wx - g["nez"][0], wz - g["nez"][1]
+        u = (dx * ex[0] + dz * ex[1] - d["x0"]) / d["pas"]
+        w = (dx * f[0] + dz * f[1] - d["z0"]) / d["pas"]
+        u = min(max(u, 0.0), d["nx"] - 1.001)
+        w = min(max(w, 0.0), d["nz"] - 1.001)
+        i, j = int(u), int(w)
+        a, b = u - i, w - j
+        h = d["h"]
+        n = d["nx"]
+        return ((h[j * n + i] * (1 - a) + h[j * n + i + 1] * a) * (1 - b)
+                + (h[(j + 1) * n + i] * (1 - a) + h[(j + 1) * n + i + 1] * a) * b)
+    return sol
+
+
+def fosses(p, cle):
+    """Sous chaque voie, le rocher taillé où la cabine arrive : le relief du jeu garde un replat au niveau des quais
+    jusqu'à 6 m devant le nez, et la caisse, qui monte dans la pente du câble, le traversait sur 6 à 10 m (jusqu'à
+    3,4 m sous le sol, mesuré). Un rocher fin par voie remplace le relief dans son emprise : fond 1,8 m sous la
+    caisse, parois raides, bords raccordés au relief relevé. ESTIMÉ : largeurs, garde."""
+    g = GARES[cle]
+    sol = _sol_sommet()
+    f = g["fond"]
+    ex = (f[1], -f[0])
+    k = PENTE_ARRIVEE[cle]
+    v = g["voie"] / 2
+    pas, z0, z1 = 0.5, -16.0, 3.5
+    nz = int(round((z1 - z0) / pas)) + 1
+    for sx in (-1, 1):
+        xa, xb = sorted((sx * (v - 3.0), sx * (v + 3.0)))
+        if cle == "s1_amont":
+            xa, xb = sorted((sx * (v - 3.2), sx * (v + 3.2)))
+        nx = int(round((xb - xa) / pas)) + 1
+        hs = []
+        for j in range(nz):
+            z = z0 + j * pas
+            for i in range(nx):
+                x = xa + i * pas
+                h0 = sol(g["nez"][0] + x * ex[0] + z * f[0], g["nez"][1] + x * ex[1] + z * f[1]) - g["y"]
+                bord = i in (0, nx - 1) or j in (0, nz - 1)
+                a = abs(x - sx * v)
+                demi = 1.6 if z > -4.3 else 2.2
+                fond = -2.2 - k * max(-z, 0.0) + max(a - demi, 0.0) * 4.0 + max(z - 3.0, 0.0) * 6.0
+                h = h0 + 0.03 if bord else min(h0, fond)
+                hs.append(round(max(h + 40.0, 0.0), 2))
+        p.append(dict(f="relief", c=r2([(xa + xb) / 2, -40.0, (z0 + z1) / 2]), pas=pas, n=[nx, nz], h=hs, m="sy_roche",
+                      percer=r2([xa, xb, z0, z1]), solide=True))
+
+
 def gare_s2_amont():
     g = GARES["s2_amont"]
     p = P()
     v, H = g["voie"] / 2, g["H"]
     xm, zf, hh = halle_amont(p, g, 1, "LE SANCY  1 780 m", "SORTIE  RESTAURANT")
+    fosses(p, "s2_amont")
     # dalle de raccord entre les quais des deux halles (ils sont au même niveau, une barrière entre eux)
     p.mur(v + 2.6, xm + 1.6, -4.0, 16.0, -0.5, 0.02, "sy_beton", solide=True)
     # restaurant : pierre sombre, bandeau de fenêtres éclairées, toit sombre débordant ; volume haut bardé de tôle claire
@@ -434,7 +498,7 @@ def gare_s2_amont():
     # côté +x — banc_vues --sols du 26/12/2026. Un couloir traverse le restaurant dans l'axe de la porte de la halle
     # et débouche de plain-pied derrière le bâtiment : c'est la sortie de la gare)
     x0, x1, z0, z1 = -xm - 10.0, xm, zf + 0.3, zf + 6.5
-    p.mur(x0, -1.1, z0, z1, -10.0, 3.4, "sy_basalte")
+    p.mur(x0, -1.1, z0, z1, -24.0, 3.4, "sy_basalte")       # (jusqu'au terrain : à −10 m l'angle flottait au-dessus de la pente)
     p.mur(1.1, x1, z0, z1, -3.0, 3.4, "sy_basalte")
     p.mur(-1.1, 1.1, z0, z1, -3.0, 0.0, "sy_sol")                                      # sol du couloir
     p.mur(-1.1, 1.1, z0, z1, 2.4, 3.4, "sy_chaux", solide=False)                       # son plafond
@@ -447,7 +511,7 @@ def gare_s2_amont():
     p.boite([(x0 + x1) / 2, 3.4, (z0 + z1) / 2], [x1 - x0 + 1.4, 0.3, z1 - z0 + 1.4], "sy_tole")
     p.fen([-9.65, 0.9, z1], 90, 5, 3.1, 2.2, 1.5, cadre="sy_bois_brun")
     p.fen([x0, 0.9, (z0 + z1) / 2], 180, 2, 2.6, 2.0, 1.5, cadre="sy_bois_brun")
-    p.mur(x0, -xm, -2.0, z0, -10.0, 3.4, "sy_basalte")                                 # aile sur le flanc de la halle
+    p.mur(x0, -xm, -2.0, z0, -24.0, 3.4, "sy_basalte")                                 # aile sur le flanc de la halle
     p.boite([(x0 - xm) / 2, 3.4, (z0 - 2.0) / 2], [-xm - x0 + 1.4, 0.3, z0 + 2.0 + 1.4], "sy_tole")
     p.fen([(x0 - xm) / 2, 0.9, -2.0], 270, 3, 3.0, 2.2, 1.5, cadre="sy_beton")
     p.mur(-xm - 3.0, xm, zf - 6.0, zf + 0.25, hh, hh + 3.2, "sy_tole_claire", solide=False)
@@ -516,6 +580,7 @@ def gare_s1_amont():
     p = P()
     v, H = g["voie"] / 2, g["H"]
     xm, zf, hh = halle_amont(p, g, -1, "LE SANCY")
+    fosses(p, "s1_amont")
     # poulies de renvoi des tracteurs dans la halle (fiche : « renvoyés directement à l'intérieur de la gare »), bleues,
     # contre le fond ; contrepoids des tracteurs dans sa fosse grillagée
     for sx in (-1, 1):
