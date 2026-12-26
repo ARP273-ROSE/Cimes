@@ -1034,8 +1034,9 @@ func _a_bord_3s(delta: float, lg: LigneRemontee, s: float, z: Array, v: float, p
 	var rv: float = _r_de(lg)
 	# arrêté en ligne : le vent, la cabine qui grince — un plancher, pas un saut : au retour élastique du câble après
 	# un arrêt d'urgence, la cabine repart à 0,5 m/s et le son ne doit pas retomber sous celui de l'arrêt (banc du 16/12)
+	# (Panoramic : la boucle est le roulement lui-même — plancher plus bas, il se tait presque à l'arrêt)
 	if zone == "ligne":
-		cible = maxf(cible, -24.0 + GAIN_AMBIANCE)
+		cible = maxf(cible, (-32.0 if pref == "pano" else -24.0) + GAIN_AMBIANCE)
 	if _ligne.stream != _sons[son]:
 		_ligne.volume_db = move_toward(_ligne.volume_db, -50.0, delta * 80.0)
 		if _ligne.volume_db <= -49.0 or not _ligne.playing:
@@ -1046,7 +1047,7 @@ func _a_bord_3s(delta: float, lg: LigneRemontee, s: float, z: Array, v: float, p
 		_ligne.play(randf() * 3.0)
 	else:
 		_ligne.volume_db = move_toward(_ligne.volume_db, cible, delta * 20.0)
-	_ligne.pitch_scale = _accord_vitesse(lg, son)[1] if zone != "ligne" else lerpf(1.0, _accord_vitesse(lg, son)[1], clampf(rv / 0.1, 0.0, 1.0))
+	_ligne.pitch_scale = _accord_vitesse(lg, son)[1] if zone != "ligne" or pref == "pano" else lerpf(1.0, _accord_vitesse(lg, son)[1], clampf(rv / 0.1, 0.0, 1.0))
 	_galets_pulse(lg, zone, v, rv, pref)
 	# pylônes : la prise démarre avant le pylône, au temps qu'il faut pour l'atteindre ; dès le lanceur de départ (les
 	# compressions de sortie de gare sont à moins de 30 m du nez)
@@ -1333,15 +1334,18 @@ func _accord_vitesse(lg: LigneRemontee, son: String) -> Array:
 ## Courbe pure [décalage de volume (dB), hauteur] d'une prise au rapport r = vitesse vraie / nominale (lue par les bancs).
 ## Téléphériques : plus de prise à vitesse fixe (retour du 16/12/2026), la machinerie et la ligne suivent la cabine.
 ## Panoramic (pano_*, demande du 16/12/2026 : « le son ne suit pas la vitesse ») : la prise de ligne (roulement des
-## galets, vent) en 20·log r comme le vent relatif (~v²), hauteur 0,55 → 1,05 ; la machinerie de gare 20·log r jusqu'à
-## −26 dB, hauteur 0,5 → 1 (au lieu de 10·log et 0,8 → 1 : 5 m/s sonnait presque comme 10). Pentes ESTIMÉES.
+## galets, vent) en 20·log r comme le vent relatif (~v²) ; la machinerie de gare 20·log r jusqu'à −26 dB ; hauteur
+## proportionnelle à la vitesse pour les deux (26/12/2026, voir plus bas). Pentes de niveau ESTIMÉES.
 static func accord(son: String, r: float) -> Array:
 	if son.ends_with("_arrete") or son == "tph_quai" or son in ["funi_quai_bas", "funi_gare_haut"]:
 		return [0.0, 1.0]
+	# (26/12/2026, « la boucle n'est pas bonne, pas asservie à la vitesse » : les boucles étaient prises dans un
+	# démarrage et un passage de cabine ; refaites à vitesse constante — outils/sons_panoramic.py. Mesuré sur la piste :
+	# la note du roulement vaut 150 Hz au sortir de la gare et 257 Hz à pleine vitesse, elle suit la vitesse : hauteur = r)
 	if son == "pano_ligne":
-		return [maxf(20.0 * log(maxf(r, 0.02)) / log(10.0), -26.0), lerpf(0.55, 1.05, r)]
+		return [maxf(20.0 * log(maxf(r, 0.02)) / log(10.0), -26.0), clampf(r, 0.2, 1.1)]
 	if son == "pano_gare":
-		return [maxf(20.0 * log(maxf(r, 0.05)) / log(10.0), -26.0), lerpf(0.5, 1.0, r)]
+		return [maxf(20.0 * log(maxf(r, 0.05)) / log(10.0), -26.0), clampf(r, 0.2, 1.1)]
 	if son == "tph_cabine":
 		# (mesuré dans la cabine, Meiringen-Reuti, freinage 7:00 → 7:26 : note 144 → ~100 Hz au pas d'entrée en gare,
 		# niveau −22 dB ; hauteur 0,62 → 1 et 20·log r jusqu'à −24 dB rendent ces deux mesures)

@@ -90,9 +90,9 @@ func _courbes() -> void:
 		var r: float = v / vn
 		var ac: Array = SonsRemontees.accord("pano_ligne", r)
 		var cible: float = -4.0 + SonsRemontees.GAIN_AMBIANCE + float(ac[0])
-		cible = maxf(cible, -24.0 + SonsRemontees.GAIN_AMBIANCE)
+		cible = maxf(cible, -32.0 + SonsRemontees.GAIN_AMBIANCE)      # (comme SonsRemontees._a_bord_3s pour le Panoramic)
 		vol = move_toward(vol, cible, dt * 20.0)
-		h = lerpf(1.0, float(ac[1]), clampf(r / 0.1, 0.0, 1.0))
+		h = float(ac[1])
 		if fmod(t + 1e-6, 3.0) < dt:
 			print("  %5.1f  %-10s %5.2f  %6.1f  %.2f" % [t, phase, v, vol, h])
 			if phase == "démarrage" and v > 0.5 and not prec.is_empty() and (vol < float(prec[0]) - 0.01 or h < float(prec[1]) - 0.001):
@@ -101,9 +101,22 @@ func _courbes() -> void:
 		t += dt
 	var ac_g: Array = SonsRemontees.accord("pano_gare", 0.5)
 	_verif("Panoramic : volume et hauteur croissent au démarrage", mono_ok)
+	# tableau vitesse → niveau, hauteur (26/12/2026) : monotone, hauteur proportionnelle à la vitesse
+	var mono: bool = true
+	var prec_p: Array = [[-100.0, 0.0], [-100.0, 0.0]]
+	print("  Panoramic, r → ligne dB / hauteur ; gare dB / hauteur")
+	for k_r in range(0, 11):
+		var a_l: Array = SonsRemontees.accord("pano_ligne", k_r / 10.0)
+		var a_g: Array = SonsRemontees.accord("pano_gare", k_r / 10.0)
+		print("    %.1f   %6.1f / %.2f   %6.1f / %.2f" % [k_r / 10.0, float(a_l[0]), float(a_l[1]), float(a_g[0]), float(a_g[1])])
+		mono = mono and float(a_l[0]) >= float(prec_p[0][0]) and float(a_l[1]) >= float(prec_p[0][1]) and float(a_g[0]) >= float(prec_p[1][0]) and float(a_g[1]) >= float(prec_p[1][1])
+		prec_p = [a_l, a_g]
+	_verif("Panoramic : niveau et hauteur croissants avec la vitesse (ligne et gare)", mono)
+	_verif("Panoramic : hauteur proportionnelle à la vitesse (0,5 à 5 m/s, 1 à 10 m/s)", absf(float(SonsRemontees.accord("pano_ligne", 0.5)[1]) - 0.5) < 0.01
+			and absf(float(SonsRemontees.accord("pano_ligne", 1.0)[1]) - 1.0) < 0.01 and absf(float(SonsRemontees.accord("pano_gare", 0.5)[1]) - 0.5) < 0.01)
 	_verif("Panoramic : à 5 m/s, au moins 5 dB sous la croisière et hauteur < 0,85", SonsRemontees.accord("pano_ligne", 0.5)[0] <= -5.0
 		and SonsRemontees.accord("pano_ligne", 0.5)[1] < 0.85, str(SonsRemontees.accord("pano_ligne", 0.5)))
-	_verif("Panoramic : machinerie de gare à mi-vitesse −6 dB, hauteur 0,75", absf(float(ac_g[0]) + 6.02) < 0.1 and absf(float(ac_g[1]) - 0.75) < 0.01, str(ac_g))
+	_verif("Panoramic : machinerie de gare à mi-vitesse −6 dB, hauteur 0,5", absf(float(ac_g[0]) + 6.02) < 0.1 and absf(float(ac_g[1]) - 0.5) < 0.01, str(ac_g))
 	_verif("Panoramic : arrêt d'urgence de 10 m/s en %.1f s, à l'arrêt silence relatif (%.1f dB)" % [vn / LigneRemontee.A_URGENCE, vol],
 		vol <= -17.9 and t_urg > 0.0)
 	# Téléphériques : plus de prise à vitesse fixe
@@ -336,6 +349,13 @@ func _tick_remontee() -> void:
 		var dernier: Array = _releves[-1]
 		_verif("arrêt d'urgence : cabine arrêtée, silence relatif", float(dernier[1]) < 0.3 and float(dernier[2]) <= -15.0,
 			"%.2f m/s, %.1f dB" % [float(dernier[1]), float(dernier[2])])
+		if String(sons._prises(_lg)) == "pano":
+			var vn_p: float = maxf(float(_lg.vitesse), 0.1)
+			var pire_h: float = 0.0
+			for x_p in _releves:
+				if String(x_p[4]) in ["pano_ligne", "pano_gare"] and float(x_p[2]) > -45.0 and float(x_p[1]) > 1.0:
+					pire_h = maxf(pire_h, absf(float(x_p[3]) - clampf(float(x_p[1]) / vn_p, 0.2, 1.1)))
+			_verif("Panoramic : hauteur de la boucle = vitesse de la cabine / vitesse de ligne (à 0,12 près, lissage compris)", pire_h < 0.12, "écart au plus %.2f" % pire_h)
 		_fin()
 
 
