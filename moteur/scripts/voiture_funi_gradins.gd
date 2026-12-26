@@ -45,6 +45,8 @@ var voitures: Array = []                # [Node3D] : une seule caisse
 var _portes_cote: Dictionary = {-1: [], 1: []}     # côté → [[pivot, angle ouvert (rad)], …]
 var _roues: Array = []
 var _feux: Array = [[], []]             # [[lanternes amont], [lanternes aval]]
+var _halos: Array = []                  # lueurs de nuit autour de la caisse
+var _etat_feux: int = -1
 var _ouv: Vector2 = Vector2(-1.0, -1.0)
 static var _mat_lampe: StandardMaterial3D = null
 static var _mat_feu: StandardMaterial3D = null
@@ -186,7 +188,7 @@ func _feu(allume: bool) -> StandardMaterial3D:
 		_mat_feu.albedo_color = Color(1.0, 0.92, 0.72)
 		_mat_feu.emission_enabled = true
 		_mat_feu.emission = Color(1.0, 0.82, 0.50)
-		_mat_feu.emission_energy_multiplier = 3.5
+		_mat_feu.emission_energy_multiplier = 5.0
 		_mat_feu_eteint = StandardMaterial3D.new()
 		_mat_feu_eteint.albedo_color = Color(0.80, 0.78, 0.66)
 		_mat_feu_eteint.roughness = 0.2
@@ -418,6 +420,26 @@ func _voiture() -> void:
 	lum.distance_fade_begin = 60.0
 	lum.distance_fade_length = 20.0
 	v.add_child(lum)
+	# la nuit, vue de dehors, la caisse restait noire (le plafonnier n'éclaire que le dedans) : halo des lanternes
+	# devant chaque bout, lueur des compartiments ouverts le long de chaque flanc — sans ombre, éteints le jour. ESTIMÉ
+	_halos.clear()
+	_etat_feux = -1
+	for e in [[Vector3(0.0, 2.2, -DEMI_L - 0.9), 6.0, 1.1], [Vector3(0.0, 2.2, DEMI_L + 0.9), 6.0, 1.1],
+			[Vector3(-DEMI_LARGEUR - 1.4, 1.9, 0.0), 7.5, 0.9], [Vector3(DEMI_LARGEUR + 1.4, 1.9, 0.0), 7.5, 0.9]]:
+		var halo: OmniLight3D = OmniLight3D.new()
+		halo.name = "Halo"
+		halo.position = e[0]
+		halo.light_color = Color(1.0, 0.84, 0.58)
+		halo.light_energy = float(e[2])
+		halo.omni_range = float(e[1])
+		halo.omni_attenuation = 0.8
+		halo.shadow_enabled = false
+		halo.distance_fade_enabled = true
+		halo.distance_fade_begin = 120.0
+		halo.distance_fade_length = 40.0
+		halo.visible = false
+		v.add_child(halo)
+		_halos.append(halo)
 
 
 ## Plaque ovale émaillée (texte simple) sous le plafond.
@@ -620,11 +642,20 @@ func portes(t: float) -> void:
 	ouvrir_portes(t, t)
 
 
+## Lanternes : le jour, celles de l'avant en marche ; la nuit, les quatre, même à l'arrêt, avec les lueurs de la caisse.
 func phares(vers_amont: bool, oui: bool) -> void:
+	var nuit: bool = RemonteeKit.facteur_metal() < 0.75
+	var etat: int = (4 if nuit else 0) | (2 if oui else 0) | (1 if vers_amont else 0)
+	if etat == _etat_feux:
+		return
+	_etat_feux = etat
 	for k in range(2):
-		var allume: bool = oui and (k == 0) == vers_amont
+		var allume: bool = nuit or (oui and (k == 0) == vers_amont)
 		for f in _feux[k]:
 			(f as MeshInstance3D).material_override = _feu(allume)
+	for h in _halos:
+		if is_instance_valid(h):
+			(h as OmniLight3D).visible = nuit
 
 
 ## Formes de collision (repère de la voiture) : [taille, transformée, côté de la porte (0 : paroi fixe)].
