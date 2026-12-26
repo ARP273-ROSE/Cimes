@@ -85,6 +85,7 @@ const COULEURS: Dictionary = {
 	"gris_rondelle": [Color(0.09, 0.09, 0.10), 0.80, 0.0],
 	"rouge_rondelle": [Color(0.72, 0.13, 0.06), 0.70, 0.0],
 	"corde_brune": [Color(0.17, 0.07, 0.06), 0.90, 0.0],
+	"corde_chanvre": [Color(0.78, 0.69, 0.50), 0.95, 0.0],     # cordes des files d'attente (photos du 25/12/2026)
 	"fonte_noire": [Color(0.10, 0.11, 0.13), 0.60, 0.45],       # levier et col de cygne des douilles
 	"ressort_brun": [Color(0.13, 0.085, 0.07), 0.65, 0.45],     # ressort à spires jointives, brun rouille
 	"vert_treillis": [Color(0.08, 0.36, 0.30), 0.55, 0.30],     # portiques Doppelmayr

@@ -848,6 +848,9 @@ func _fixe(g: Node3D, znez: float, zc: float) -> void:
 	if (not aval and lg.retour_en_potence()) or LigneRemontee.GareAlpha.renvoi(lg, aval):
 		_fixe_potence(g, znez, zc)
 		return
+	if LigneRemontee.GareTsfRenvoi.ici(lg, aval):
+		LigneRemontee.GareTsfRenvoi.structure(lg, g, znez, zc)
+		return
 	var sg: float = signf(zc - znez)
 	var R: float = lg.voie * 0.5
 	var yb: float = lg.H_CABLE_GARE + 0.75           # dessus de la poutre maîtresse

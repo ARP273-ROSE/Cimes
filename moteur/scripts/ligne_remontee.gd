@@ -2853,6 +2853,9 @@ func _gare(aval: bool) -> void:
 const QUAI_DEMI_CABINE: float = 1.10
 const GareTcdModerne: GDScript = preload("res://scripts/gare_tcd_moderne.gd")      # télécabines modernes : quai et fosse
 const GareTsd: GDScript = preload("res://scripts/gare_tsd.gd")                    # télésièges débrayables : deux époques
+const GareTsfRenvoi: GDScript = preload("res://scripts/gare_tsf_renvoi.gd")       # télésièges fixes : renvoi du haut
+const Cabanes: GDScript = preload("res://scripts/cabanes_remontees.gd")           # cabane motrice, tableau ouvert / fermé
+const Abords: GDScript = preload("res://scripts/abords_remontees.gd")             # cordes, banderoles, bornes, tourniquets
 const QUAI_JEU: float = 0.15
 const QUAI_LARGEUR: float = 3.2
 const QUAI_NEZ: float = 0.30
@@ -3772,10 +3775,21 @@ func _charpente_3s(aval: bool) -> void:
 func _cabine_conducteur(g: Node3D, _znez: float, dz: float, aval: bool) -> void:
 	var c: Vector3 = _pos_cabine_conducteur(aval)
 	c.y = 0.0
-	if chalet_moderne():
+	if not aval and Abords.hors_tignes() and (GareTsfRenvoi.ici(self, aval) or GareTsd.ancienne(self)):
+		# portique de sortie, au-delà de la cabane (hors du quai et du chemin des sièges)
+		var sxc: float = signf(_x_brin(aval))
+		var op: Vector3 = c + Vector3(sxc * 2.9, 0, 0)
+		Abords.portique_sortie(g, op, op + Vector3(sxc * 0.2, 0, -signf(dz) * 2.8), -sxc)
+	if GareTsfRenvoi.ici(self, aval):
+		GareTsfRenvoi.cabanon(g, c, signf(_x_brin(aval)), signf(dz))
+	elif not aval and GareTsd.ancienne(self):
+		Cabanes.motrice(self, g, c, signf(_x_brin(aval)), signf(dz))
+	elif chalet_moderne():
 		_chalet_moderne(g, c, signf(_x_brin(aval)), signf(dz))
 	else:
 		_chalet(g, c, signf(_x_brin(aval)), signf(dz))
+		if aval and Cabanes.hors_tignes():       # tableau « ouvert / fermé » sur le pignon tourné vers la file
+			Cabanes.tableau(self, g, c + Vector3(0, 1.75, signf(dz) * 1.84), 0.0 if dz > 0.0 else PI)
 
 
 ## Installation récente (année connue, 2005 ou après) : chalet d'opérateur contemporain, aux deux gares des télésièges
@@ -4899,6 +4913,9 @@ func _roue_ajouree(g: Node3D, c: Vector3, R: float) -> void:
 
 
 func _poulie_ajouree(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
+	if GareTsfRenvoi.ici(self, aval):
+		GareTsfRenvoi.roue(self, g, c, R)
+		return
 	_roue_ajouree(g, c, R)
 	_bati_fixe(g, c, aval, false, not aval and retour_en_potence())
 

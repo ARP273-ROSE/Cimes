@@ -7,6 +7,7 @@
 ##   --etages                          le chemin change d'étage (escalier) : chaque tronçon repart de la hauteur où le
 ##                                     précédent finit, le skieur debout est testé 0,3 m plus haut (nez de marche), et la
 ##                                     hauteur d'arrivée de chaque tronçon est écrite
+##   --amont                          repère des --vues à la gare AMONT : d compté depuis son nez, vers l'amont (derrière elle)
 ##   --cable=N                         hauteur du câble (montée, descente) tous les 5 m sur les N premiers mètres
 ##   --sols=x0,x1,d0,d1,pas            plan du sol sous le quai + 2,2 m : ce qui porte (décor, gare) et le relief affiché
 ##   godot --path moteur -s cimes/banc_vues.gd -- --mode=normal --station=X.cimes --ligne=CLÉ [--vues=…] [--a-pied=…]
@@ -21,6 +22,7 @@ var _debut: int = -1
 var _attente: int = 0
 var _ok: bool = true
 var _cle: String = ""
+var _amont: bool = false
 var _sorties: String = ""
 var _vues: Array = []
 var _pied: PackedFloat64Array = PackedFloat64Array()
@@ -39,6 +41,8 @@ func _initialize() -> void:
 		var v: String = a.get_slice("=", 1)
 		if a == "--etages":
 			_etages = true
+		elif a == "--amont":
+			_amont = true
 		elif a.begins_with("--ligne="):
 			_cle = v
 		elif a.begins_with("--sorties="):
@@ -69,8 +73,9 @@ func _verif(label: String, cond: bool, detail: String = "") -> void:
 
 
 func _monde(x: float, y: float, d: float) -> Vector3:
-	var p: Vector3 = _lg.global_transform * Vector3(x, 0.0, -d)
-	p.y = (_lg.global_transform * Vector3(0.0, _lg.terrain(0.0), 0.0)).y + y
+	var l0: float = _lg.longueur_h() if _amont else 0.0
+	var p: Vector3 = _lg.global_transform * Vector3(x, 0.0, -d - l0)
+	p.y = (_lg.global_transform * Vector3(0.0, _lg.terrain(l0), 0.0)).y + y
 	return p
 
 
