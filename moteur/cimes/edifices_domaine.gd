@@ -26,7 +26,8 @@ extends Node3D
 ##             nv × 3 u8 (clarté relevée, creux, neige), nt × 3 u16 (sommets) ; « leger » sert aux machines allégées ;
 ##   prisme    c (origine), pts [[x, z(, hauteur)], …] (3 à 32 sommets, contour simple), h (hauteur des autres), m (murs),
 ##             dessus (toit) : volume droit à toit plat ou en pente ;
-##   (matière : « lames » : largeur en m d'un bardage à lames verticales, dessiné par le calcul)
+##   (matière : « lames » : largeur en m d'un bardage à lames verticales, dessiné par le calcul ; « moellons » : hauteur
+##    en m d'une assise de maçonnerie de moellons, dessinée par le calcul, joints à la teinte de la matière)
 ##   garde_corps  c, r, h, m ;   barre  c, b (autre bout), r, m (câble ou barre droite, sans collision).     « solide » : false pour une pièce qu'on traverse (par défaut : boîtes et cylindres pleins).
 ##   ascenseur  c (palier bas, au sol), b (palier haut), r (rayon des paliers, 0,5 à 5 m), m (encadrement des portes),
 ##             vers (azimut de la sortie, degrés) : le skieur à pied qui attend ASC_ATTENTE s sur un palier est porté
@@ -227,6 +228,13 @@ func _matieres(v: Variant) -> void:
 			ma.uv1_triplanar_sharpness = 8.0
 			ma.uv1_scale = Vector3(1.0, 0.5, 1.0) / (float(d["lames"]) * 4.0)
 			ma.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		elif _nombre(d.get("moellons"), 0.1, 5.0):
+			var mm: StandardMaterial3D = _mats[nom]
+			mm.albedo_texture = _texture_moellons()
+			mm.uv1_triplanar = true
+			mm.uv1_triplanar_sharpness = 8.0
+			mm.uv1_scale = Vector3.ONE / (float(d["moellons"]) * 4.0)
+			mm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 
 ## Bardage à lames verticales, calculé : quatre lames de clartés un peu différentes, joints creux, un joint horizontal.
@@ -244,6 +252,33 @@ static func _texture_lames() -> ImageTexture:
 		im.generate_mipmaps()
 		_lames = ImageTexture.create_from_image(im)
 	return _lames
+
+
+## Maçonnerie de moellons assisés, calculée : quatre assises de pierres de largeurs inégales, décalées d'une assise à
+## l'autre, clartés un peu différentes, joints de mortier plus clairs que la pierre (la teinte de la matière est celle
+## du joint ; la pierre en garde 55 à 80 %).
+static var _moellons: ImageTexture = null
+static func _texture_moellons() -> ImageTexture:
+	if _moellons == null:
+		var im: Image = Image.create(128, 128, true, Image.FORMAT_RGB8)
+		var bords: Array = [[0, 34, 58, 97], [14, 49, 84, 112], [6, 30, 71, 103], [20, 52, 77, 118]]
+		var clartes: Array = [0.62, 0.74, 0.56, 0.80, 0.68, 0.59, 0.77]
+		for y in range(128):
+			var a: int = y / 32
+			var b: Array = bords[a]
+			for x in range(128):
+				var k: int = 0
+				var joint: bool = y % 32 < 2
+				for i in range(4):
+					if x >= int(b[i]):
+						k = i + 1
+					if x >= int(b[i]) and x < int(b[i]) + 2:
+						joint = true
+				var v: float = 1.0 if joint else float(clartes[(a * 3 + k * 2) % 7])
+				im.set_pixel(x, y, Color(v, v, v))
+		im.generate_mipmaps()
+		_moellons = ImageTexture.create_from_image(im)
+	return _moellons
 
 
 func _mat(v: Variant) -> String:

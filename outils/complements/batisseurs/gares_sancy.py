@@ -40,17 +40,18 @@ GARES = {
     "s1_amont": dict(nez=(261.3, 267.0), fond=(-0.2515, 0.9679), y=1768.3, voie=7.0, H=5.66),
 }
 MATIERES = {
-    "sy_basalte": {"c": [0.21, 0.21, 0.23], "rug": 0.95}, "sy_ocre": {"c": [0.78, 0.71, 0.52], "rug": 0.92},
+    "sy_basalte": {"c": [0.40, 0.40, 0.41], "rug": 0.95, "moellons": 0.32}, "sy_ocre": {"c": [0.78, 0.71, 0.52], "rug": 0.92},
     "sy_beton": {"c": [0.62, 0.61, 0.58], "rug": 0.9}, "sy_chaux": {"c": [0.88, 0.88, 0.85], "rug": 0.95},
     "sy_bois_clair": {"c": [0.74, 0.60, 0.38], "rug": 0.85, "lames": 0.14}, "sy_bois_brun": {"c": [0.42, 0.27, 0.16], "rug": 0.85, "lames": 0.14},
     "sy_bois_gris": {"c": [0.64, 0.63, 0.60], "rug": 0.9, "lames": 0.18}, "sy_tole": {"c": [0.27, 0.28, 0.30], "rug": 0.5, "metal": 0.4},
-    "sy_tole_claire": {"c": [0.58, 0.64, 0.70], "rug": 0.45, "metal": 0.5}, "sy_galva": {"c": [0.66, 0.68, 0.70], "rug": 0.5, "metal": 0.6},
+    "sy_tole_claire": {"c": [0.58, 0.64, 0.70], "rug": 0.45, "metal": 0.5, "lames": 0.30}, "sy_galva": {"c": [0.66, 0.68, 0.70], "rug": 0.5, "metal": 0.6},
     "sy_bordeaux": {"c": [0.47, 0.06, 0.12], "rug": 0.5, "metal": 0.2}, "sy_bleu": {"c": [0.10, 0.33, 0.72], "rug": 0.5, "metal": 0.2},
     "sy_jaune": {"c": [0.92, 0.72, 0.05], "rug": 0.5}, "sy_rouge": {"c": [0.72, 0.08, 0.08], "rug": 0.5, "metal": 0.2},
     "sy_vitre": {"c": [0.20, 0.26, 0.30, 0.55], "rug": 0.1, "emission": 0.25}, "sy_lampe": {"c": [1.0, 0.93, 0.80], "rug": 0.5, "emission": 2.2},
     "sy_cable": {"c": [0.16, 0.15, 0.15], "rug": 0.6, "metal": 0.5}, "sy_sol": {"c": [0.45, 0.44, 0.42], "rug": 0.95},
     "sy_machine": {"c": [0.16, 0.36, 0.30], "rug": 0.5, "metal": 0.3}, "sy_porte": {"c": [0.12, 0.30, 0.62], "rug": 0.6},
     "sy_blanc": {"c": [0.93, 0.93, 0.90], "rug": 0.6}, "sy_noir": {"c": [0.07, 0.07, 0.08], "rug": 0.6},
+    "sy_cadran": {"c": [0.95, 0.95, 0.90], "rug": 0.6, "emission": 0.7}, "sy_plan": {"c": [0.80, 0.86, 0.93], "rug": 0.6, "emission": 0.15},
 }
 BLANC, SOMBRE = [0.95, 0.95, 0.92], [0.10, 0.10, 0.12]
 
@@ -101,6 +102,37 @@ class P(list):
             d = (k + 0.5) * pas
             t = [larg if vers[0] == 0 else pas, (n - k) * h, larg if vers[1] == 0 else pas]
             self.boite([x + vers[0] * d, y_haut - n * h, z + vers[1] * d], t, m, solide=True)
+
+    def panneau(self, c, vers, l, h, lignes, fond="sy_blanc", encre=SOMBRE, cadre="sy_noir", ht=0.16):
+        """Panneau plat (signalétique sans marque) : cadre, fond, lignes de texte. `vers` : azimut de sa face, comme
+        les fenêtres (0 : +x, 90 : +z, 180 : −x, 270 : −z) ; c : milieu du bas."""
+        a = math.radians(vers)
+        nx, nz = round(math.cos(a)), round(math.sin(a))
+        t = [0.06 if nx else l, h, 0.06 if nz else l]
+        tc = [0.04 if nx else l + 0.12, h + 0.12, 0.04 if nz else l + 0.12]
+        self.boite([c[0] - nx * 0.02, c[1] - 0.06, c[2] - nz * 0.02], tc, cadre)
+        self.boite(c, t, fond)
+        for k, s in enumerate(lignes):
+            y = c[1] + h - (k + 0.5) * h / len(lignes) - ht * 0.5
+            self.texte([c[0] + nx * 0.05, y, c[2] + nz * 0.05], s, -90.0 if vers == 270 else float(vers), ht, encre, lumineux=False)
+
+    def horloge(self, c, r, nz=-1):
+        """Horloge de pignon (face tournée vers −z) : cadran clair éclairé, douze index, deux aiguilles. c : centre."""
+        self.boite([c[0], c[1] - r - 0.08, c[2] + 0.02], [2 * r + 0.16, 2 * r + 0.16, 0.05], "sy_noir")
+        self.boite([c[0], c[1] - r, c[2]], [2 * r, 2 * r, 0.06], "sy_cadran")
+        for k in range(12):
+            a = math.radians(30 * k)
+            gros = k % 3 == 0
+            w, h = (0.05, 0.14) if gros else (0.03, 0.08)
+            self.boite([c[0] + (r - 0.12) * math.sin(a), c[1] + (r - 0.12) * math.cos(a) - h / 2, c[2] + nz * 0.04], [w, h, 0.02], "sy_noir")
+        self.boite([c[0], c[1], c[2] + nz * 0.045], [0.05, r * 0.72, 0.02], "sy_noir")              # grande aiguille : midi
+        self.boite([c[0] + r * 0.24, c[1] - 0.025, c[2] + nz * 0.045], [r * 0.48, 0.05, 0.02], "sy_noir")   # petite : trois heures
+
+    def descente(self, x, z, y0, y1, m="sy_galva"):
+        """Descente d'eau pluviale et ses colliers."""
+        self.barre([x, y0, z], [x, y1, z], 0.05, m)
+        for k in range(1, int((y1 - y0) / 2.5) + 1):
+            self.boite([x, y0 + k * 2.5, z], [0.16, 0.05, 0.16], m)
 
     def lampes(self, pts, y):
         for x, z in pts:
@@ -173,6 +205,27 @@ def gare_s2_aval():
     # sous les quais, façade côté ligne : allège de béton et petites fenêtres
     p.mur(-xm + 1.1, xm - 1.1, -0.9, -0.5, -4.0, -0.5, "sy_beton", solide=False)
     p.fen([0, -2.3, -0.9], 270, 6, 2.2, 1.2, 0.9, cadre="sy_beton")
+    # balcon sous la baie : dalle en saillie sur consoles de béton, balustrade entre les passages des cabines (photos)
+    v = g["voie"] / 2
+    p.boite([0, -0.72, -1.75], [2 * xm - 2.2, 0.22, 1.3], "sy_beton")
+    for k in range(9):
+        p.boite([-xm + 1.5 + k * (2 * xm - 3.0) / 8, -1.25, -1.6], [0.28, 0.55, 0.9], "sy_beton")
+    for x0, x1 in ((-xm + 1.2, -v - 1.7), (-v + 1.7, v - 1.7), (v + 1.7, xm - 1.2)):
+        p.garde((x0, -2.3), (x1, -2.3), -0.5, "sy_beton", h=0.9)
+    # murs latéraux : bandeau de béton entre la pierre et l'enduit, chaînes de pierre, rive du toit, descentes d'eau,
+    # soupiraux dans le soubassement
+    for sx in (-1, 1):
+        xe = sx * (xm + 0.32)
+        for z0, z1 in ((1.2, 12.0), (14.6, zm)) if sx > 0 else ((1.2, zm),):
+            p.boite([xe, 1.9, (z0 + z1) / 2], [0.10, 0.28, z1 - z0], "sy_beton")
+        for z in (6.6, 20.6):
+            p.boite([xe, 2.0, z], [0.14, hb - 2.0, 0.7], "sy_basalte")
+        p.descente(sx * (xm + 0.42), zm - 0.4, -7.0, hb)
+        p.fen([sx * (xm + 0.3), -3.4, 6.0 if sx > 0 else 12.0], 0 if sx > 0 else 180, 2 if sx > 0 else 5, 3.0, 1.0, 0.7, cadre="sy_beton")
+        p.fen([sx * (xm + 0.3), 4.2, 21.0], 0 if sx > 0 else 180, 3, 2.4, 1.2, 1.6, cadre="sy_beton")
+    p.boite([0, ht + 0.02, -2.25], [2 * xm + 2.1, 0.34, 0.12], "sy_tole")
+    # signalétique sans marque : altitude de la gare, plan du domaine (cadre et fond, sans dessin), consignes
+    p.panneau([-xm, 3.2, -1.26], 270, 1.5, 0.5, ["1 325 m"], ht=0.26)
     voies(p, g, "sy_bordeaux", "sy_bois_clair", 7.0)
     # fond de la halle : bardage de bois brun, poste de conduite vitré à l'étage, portes, sortie
     p.mur(-xm, xm, zf, zf + 0.3, -7.0, hb, "sy_bois_brun")
@@ -209,6 +262,23 @@ def gare_s2_aval():
     p.fen([x1, 0.1, (z0 + z1) / 2 - 2.0], 0, 1, 2.0, 2.2, 2.3, cadre="sy_rouge")
     p.texte([x1 + 0.05, 2.55, (z0 + z1) / 2 + 2.0], "ENTRÉE", 0.0, 0.26, SOMBRE)
     p.lampes([((x0 + x1) / 2, (z0 + z1) / 2)], 2.9)
+    # pignon du pavillon : ferme de bois apparente, rive de tôle ; guichets, panneaux, rampes de l'escalier
+    zmil = (z0 + z1) / 2
+    for sz in (-1, 1):
+        p.barre([x1 + 0.3, 3.0, zmil + sz * (z1 - z0) / 2], [x1 + 0.3, 4.75, zmil], 0.08, "sy_bois_brun")
+        p.barre([x1 + 0.3, 3.0, zmil + sz * 2.0], [x1 + 0.3, 4.0, zmil + sz * 2.0], 0.06, "sy_bois_brun")
+    p.barre([x1 + 0.3, 3.0, z0 - 0.3], [x1 + 0.3, 3.0, z1 + 0.3], 0.08, "sy_bois_brun")
+    p.panneau([x1 + 0.04, 2.45, zmil - 2.0], 0, 2.0, 0.42, ["CAISSES"], ht=0.22)
+    p.panneau([x1 + 0.04, 0.9, z0 + 0.9], 0, 1.1, 1.3, ["HORAIRES", "TARIFS"], ht=0.13)
+    p.panneau([x1 + 6.3, -1.9, zmil - 2.6], 0, 2.6, 1.7, ["PLAN DES PISTES"], fond="sy_plan", ht=0.14)      # sur deux poteaux, au pied de l'escalier
+    for dz in (-1.2, 1.2):
+        p.barre([x1 + 6.26, -3.4, zmil - 2.6 + dz], [x1 + 6.26, -0.1, zmil - 2.6 + dz], 0.05, "sy_bois_brun")
+    p.fen([(x0 + x1) / 2, 0.9, z0], 270, 3, 2.4, 1.6, 1.4, cadre="sy_rouge")
+    p.fen([(x0 + x1) / 2, 0.9, z1], 90, 3, 2.4, 1.6, 1.4, cadre="sy_rouge")
+    for dz in (0.5, 3.5):
+        p.barre([x1, 0.95, zmil + dz], [x1 + 4.8, -1.93, zmil + dz], 0.03, "sy_rouge")
+        for k in range(5):
+            p.barre([x1 + 1.2 * k, -0.72 * k, zmil + dz], [x1 + 1.2 * k, 0.95 - 0.72 * k, zmil + dz], 0.03, "sy_rouge")
     p.escalier(x1, (z0 + z1) / 2 + 2.0, 0.0, 16, (1, 0), 3.0, "sy_beton")
     p.append(dict(f="chemin", c=[0, 0, 0], nom="du parvis au quai central", pts=[[x1 + 5.2, -2.9, 15.5], [x1 + 0.3, 0.0, 15.5],
                   [xm + 1.0, 0.0, 13.3], [5.0, 0.0, 13.3], [0.0, 0.0, 12.5], [0.0, 0.0, 7.0]]))
@@ -230,12 +300,30 @@ def gare_s1_aval():
     p.mur(-xm + 0.9, xm - 0.9, -1.0, -0.5, 7.6, 9.0, "sy_beton", solide=False)
     p.prisme(9.0, [[-xm + 0.9, -1.0, 0.05], [0.0, -1.0, 1.9], [xm - 0.9, -1.0, 0.05], [xm - 0.9, -0.5, 0.05], [0.0, -0.5, 1.9], [-xm + 0.9, -0.5, 0.05]],
              "sy_beton")
-    p.boite([0, 9.2, -1.06], [1.1, 1.1, 0.06], "sy_blanc")                               # horloge : cadran, aiguilles
-    p.boite([0.0, 9.72, -1.10], [0.05, 0.42, 0.03], "sy_noir")
-    p.boite([0.17, 9.72, -1.10], [0.30, 0.05, 0.03], "sy_noir")
+    p.horloge([0, 9.85, -1.06], 0.62)
+    # piles : soubassement chaulé (photos), couvertine de tôle ; rive du toit ; descentes d'eau
+    for sx in (-1, 1):
+        p.mur(sx * xm - 0.95, sx * xm + 0.95, -1.05, 2.25, -2.0, 1.6, "sy_chaux", solide=False)
+        p.boite([sx * xm, hp, 0.6], [2.0, 0.10, 3.4], "sy_tole")
+        p.descente(sx * (xm + 0.42), zf - 0.3, -2.0, 7.0)
+        # bardage : couvre-joints horizontaux des joues (deux lisses), fenêtre haute
+        for y in (3.2, 6.2):
+            p.boite([sx * (xm + 0.32), y, (2.2 + zf) / 2], [0.05, 0.14, zf - 2.2], "sy_bois_gris")
+        p.fen([sx * (xm + 0.3), 3.8, 9.0], 0 if sx > 0 else 180, 2, 3.2, 1.3, 1.1, cadre="sy_rouge")
+    # signalétique sans marque
+    p.panneau([-xm, 2.2, -1.07], 270, 1.5, 0.5, ["1 325 m"], ht=0.26)
+    p.panneau([xm + 0.33, 0.5, 9.0], 0, 2.4, 1.6, ["PLAN DES PISTES"], fond="sy_plan", ht=0.14)
+    p.panneau([-xm - 0.33, 1.6, 4.0], 180, 2.6, 0.4, ["ACCÈS TÉLÉPHÉRIQUE N° 1"], fond="sy_rouge", encre=BLANC, ht=0.18)
+    # rampes des escaliers d'accès, bleues comme les garde-corps des quais
+    for sx in (-1, 1):
+        for dz in (-1.15, 1.15):
+            p.barre([sx * (xm + 0.9), 0.95, 5.0 + dz], [sx * (xm + 3.3), -0.49, 5.0 + dz], 0.03, "sy_bleu")
+            for k in range(3):
+                p.barre([sx * (xm + 0.9 + 1.2 * k), -0.72 * k, 5.0 + dz], [sx * (xm + 0.9 + 1.2 * k), 0.95 - 0.72 * k, 5.0 + dz], 0.03, "sy_bleu")
     p.texte([0, 8.05, -1.06], "TÉLÉPHÉRIQUE DU SANCY", -90.0, 0.5, SOMBRE)
-    # toit à deux pans, faîtage dans l'axe, en pente vers l'arrière comme les joues
-    p.prisme(8.9, [[-xm - 0.6, -1.6, 2.1], [0.0, -1.6, 3.6], [xm + 0.6, -1.6, 2.1], [xm + 0.6, zf, 0.3], [0.0, zf, 0.9], [-xm - 0.6, zf, 0.3]],
+    # toit à deux pans entre les joues, faîtage dans l'axe, en pente vers l'arrière comme elles ; il part DERRIÈRE le
+    # pignon (il passait devant et cachait l'horloge) et son dessous fait le plafond de la halle ; les piles le dépassent
+    p.prisme(7.05, [[-xm + 0.3, -0.5, 2.25], [0.0, -0.5, 4.15], [xm - 0.3, -0.5, 2.25], [xm - 0.3, zf, 0.35], [0.0, zf, 1.35], [-xm + 0.3, zf, 0.35]],
              "sy_chaux", dessus="sy_tole")
     voies(p, g, "sy_bleu", "sy_bois_clair", 7.0)
     # fond chaulé à soubassement brun-rouge, portes sombres, porte bleue de sortie ; salle d'attente derrière
@@ -250,9 +338,14 @@ def gare_s1_aval():
     p.mur(-xm - 4.0, xm, zf + 0.3, zm, -2.0, 6.2, "sy_bois_gris")
     p.append(dict(f="toit", c=r2([-2.0, 6.2, (zf + zm) / 2]), t=r2([2 * xm + 5.0, 1.6, zm - zf + 0.8]), retrait=r2([0, (zm - zf) / 2 + 0.4]),
                   m="sy_tole"))
-    p.fen([-2.0, 1.0, zm], 90, 7, 2.3, 1.6, 1.5, cadre="sy_blanc")
-    p.fen([-xm - 4.0, 1.0, (zf + zm) / 2], 180, 3, 2.4, 1.6, 1.5, cadre="sy_blanc")
-    p.lampes([(-5.6, 4.0), (5.6, 4.0), (0.0, 4.0), (-5.6, 11.0), (5.6, 11.0), (0.0, 12.0)], 7.6)
+    p.fen([-2.0, 1.0, zm], 90, 7, 2.3, 1.6, 1.5, cadre="sy_rouge")
+    p.fen([-xm - 4.0, 1.0, (zf + zm) / 2], 180, 3, 2.4, 1.6, 1.5, cadre="sy_rouge")
+    p.fen([-2.0, 3.6, zm], 90, 7, 2.3, 1.6, 1.2, cadre="sy_rouge")                 # bandeau vitré de l'étage (photos)
+    p.fen([-xm - 4.0, 3.6, (zf + zm) / 2], 180, 3, 2.4, 1.6, 1.2, cadre="sy_rouge")
+    p.mur(-xm - 4.05, xm + 0.05, zf + 0.25, zm + 0.05, -2.0, 0.2, "sy_chaux", solide=False)     # soubassement chaulé
+    p.boite([-xm - 4.06, 0.2, zm - 1.6], [0.08, 2.1, 1.0], "sy_rouge")             # porte de service
+    p.descente(-xm - 4.1, zm + 0.1, -2.0, 6.2)
+    p.lampes([(-5.6, 4.0), (5.6, 4.0), (0.0, 4.0), (-5.6, 11.0), (5.6, 11.0), (0.0, 12.0)], 6.95)
     # contrepoids des porteurs (tension en gare aval), pendus dans deux puits ouverts au fond des voies ; machinerie
     for sx in (-1, 1):
         x = sx * g["voie"] / 2
@@ -269,7 +362,7 @@ def gare_s1_aval():
                 cap=cap_de(g["fond"]), pieces=p)
 
 
-def halle_amont(p, g, cote_ouvert, nom):
+def halle_amont(p, g, cote_ouvert, nom, sortie="SORTIE"):
     """Halle de béton enduit ocre aux hautes baies ouvertes sur le vide ; quais en porte-à-faux (posés par le moteur :
     de −4 m devant le nez à 16 m derrière). `cote_ouvert` : flanc sans mur (halle voisine)."""
     v, H = g["voie"] / 2, g["H"]
@@ -287,6 +380,14 @@ def halle_amont(p, g, cote_ouvert, nom):
     p.mur(-xm, xm, -4.3, -3.5, 9.6, hh, "sy_ocre", solide=False)
     p.boite([0, hh, (zf - 4.3) / 2], [2 * xm + 1.6, 0.35, zf + 4.3 + 1.6], "sy_beton")
     p.texte([0, 10.2, -4.36], nom, -90.0, 0.6, SOMBRE)
+    # rive du toit, bandeau de béton au niveau des quais, appuis des hautes baies, descentes d'eau
+    p.boite([0, hh + 0.35, -5.1], [2 * xm + 1.7, 0.10, 0.14], "sy_tole")
+    p.boite([0, -0.55, -4.36], [2 * xm, 0.5, 0.12], "sy_beton")
+    for sx in (-1, 1):
+        if sx != cote_ouvert:
+            p.boite([sx * (xm + 0.33), -0.6, (zf - 4.3) / 2], [0.10, 0.5, zf + 4.3], "sy_beton")
+            p.descente(sx * (xm + 0.42), zf - 0.4, -6.0, hh)
+            p.fen([sx * (xm + 0.3), 6.2, 4.5], 0 if sx > 0 else 180, 3, 3.4, 1.8, 1.4, cadre="sy_beton")
     # murs sous les quais, de part et d'autre des baies (rien sous elles : la cabine y monte dans la pente du câble)
     for x0, x1 in ((-xm, -v - 1.5), (v + 1.5, xm), (-v + 1.5, v - 1.5)):
         p.mur(x0, x1, 3.2, 3.8, -10.0, -0.5, "sy_beton", solide=False)
@@ -307,12 +408,16 @@ def halle_amont(p, g, cote_ouvert, nom):
     p.boite([0, yp + 0.1, 9.5], [1.2, 1.5, 1.9], "sy_bleu")
     p.boite([0, yp + 1.6, 9.5], [1.3, 0.06, 2.0], "sy_tole_claire")
     # fond : mur ocre, portes vers la terrasse et le restaurant, plan ; fentes hautes où passent porteurs et tracteurs
-    for x0, x1 in ((-xm, -v - 0.6), (-v + 0.6, v - 0.6), (v + 0.6, xm)):
+    # (porte de sortie OUVERTE au milieu du fond, 2,2 m : le mur était plein, on ne sortait pas de la gare à pied)
+    for x0, x1 in ((-xm, -v - 0.6), (-v + 0.6, -1.1), (1.1, v - 0.6), (v + 0.6, xm)):
         p.mur(x0, x1, zf, zf + 0.3, -3.0, hh, "sy_ocre")
+    p.mur(-1.1, 1.1, zf, zf + 0.3, 2.3, hh, "sy_ocre")
+    p.mur(-1.1, 1.1, zf, zf + 0.3, -3.0, 0.0, "sy_beton")                  # seuil
     for sx in (-1, 1):
         p.mur(sx * v - 0.6, sx * v + 0.6, zf, zf + 0.3, -3.0, 3.4, "sy_ocre")
-    p.boite([0.0, 0.0, zf - 0.05], [1.8, 2.2, 0.08], "sy_bordeaux")
-    p.texte([0.0, 2.45, zf - 0.1], "SORTIE  RESTAURANT", -90.0, 0.2, BLANC)
+        p.boite([sx * 1.16, 0.0, zf - 0.04], [0.12, 2.3, 0.10], "sy_bordeaux")      # huisserie
+    p.boite([0.0, 2.3, zf - 0.04], [2.44, 0.12, 0.10], "sy_bordeaux")
+    p.texte([0.0, 2.55, zf - 0.1], sortie, -90.0, 0.2, BLANC)
     p.lampes([(-v - 2.4, 1.0), (v + 2.4, 1.0), (0.0, 1.0), (-v - 2.4, 10.0), (v + 2.4, 10.0), (0.0, 13.0)], hh - 0.3)
     return xm, zf, hh
 
@@ -321,22 +426,45 @@ def gare_s2_amont():
     g = GARES["s2_amont"]
     p = P()
     v, H = g["voie"] / 2, g["H"]
-    xm, zf, hh = halle_amont(p, g, 1, "LE SANCY  1 780 m")
+    xm, zf, hh = halle_amont(p, g, 1, "LE SANCY  1 780 m", "SORTIE  RESTAURANT")
     # dalle de raccord entre les quais des deux halles (ils sont au même niveau, une barrière entre eux)
     p.mur(v + 2.6, xm + 1.6, -4.0, 16.0, -0.5, 0.02, "sy_beton", solide=True)
     # restaurant : pierre sombre, bandeau de fenêtres éclairées, toit sombre débordant ; volume haut bardé de tôle claire
+    # (le terrain du jeu tombe de 7 m du côté −x : les murs y descendent ; il est au niveau des quais derrière et du
+    # côté +x — banc_vues --sols du 26/12/2026. Un couloir traverse le restaurant dans l'axe de la porte de la halle
+    # et débouche de plain-pied derrière le bâtiment : c'est la sortie de la gare)
     x0, x1, z0, z1 = -xm - 10.0, xm, zf + 0.3, zf + 6.5
-    p.mur(x0, x1, z0, z1, -3.0, 3.4, "sy_basalte")
+    p.mur(x0, -1.1, z0, z1, -10.0, 3.4, "sy_basalte")
+    p.mur(1.1, x1, z0, z1, -3.0, 3.4, "sy_basalte")
+    p.mur(-1.1, 1.1, z0, z1, -3.0, 0.0, "sy_sol")                                      # sol du couloir
+    p.mur(-1.1, 1.1, z0, z1, 2.4, 3.4, "sy_chaux", solide=False)                       # son plafond
+    p.boite([0.0, 2.32, (z0 + z1) / 2], [0.4, 0.06, 1.2], "sy_lampe")
+    for sx in (-1, 1):
+        p.mur(sx * 1.08, sx * 1.10, z0, z1, 0.0, 2.4, "sy_chaux", solide=False)        # parois chaulées
+        p.boite([sx * 1.16, 0.0, z1 + 0.02], [0.12, 2.3, 0.10], "sy_bordeaux")
+    p.boite([0.0, 2.3, z1 + 0.02], [2.44, 0.12, 0.10], "sy_bordeaux")
+    p.texte([0.0, 2.55, z1 + 0.06], "TÉLÉPHÉRIQUES", 90.0, 0.22, BLANC)
     p.boite([(x0 + x1) / 2, 3.4, (z0 + z1) / 2], [x1 - x0 + 1.4, 0.3, z1 - z0 + 1.4], "sy_tole")
-    p.fen([(x0 + x1) / 2, 0.9, z1], 90, 8, 3.1, 2.2, 1.5, cadre="sy_beton")
-    p.fen([x0, 0.9, (z0 + z1) / 2], 180, 2, 2.6, 2.0, 1.5, cadre="sy_beton")
-    p.mur(x0, -xm, -2.0, z0, -6.0, 3.4, "sy_basalte")                                  # aile sur le flanc de la halle
+    p.fen([-9.65, 0.9, z1], 90, 5, 3.1, 2.2, 1.5, cadre="sy_bois_brun")
+    p.fen([x0, 0.9, (z0 + z1) / 2], 180, 2, 2.6, 2.0, 1.5, cadre="sy_bois_brun")
+    p.mur(x0, -xm, -2.0, z0, -10.0, 3.4, "sy_basalte")                                 # aile sur le flanc de la halle
     p.boite([(x0 - xm) / 2, 3.4, (z0 - 2.0) / 2], [-xm - x0 + 1.4, 0.3, z0 + 2.0 + 1.4], "sy_tole")
     p.fen([(x0 - xm) / 2, 0.9, -2.0], 270, 3, 3.0, 2.2, 1.5, cadre="sy_beton")
     p.mur(-xm - 3.0, xm, zf - 6.0, zf + 0.25, hh, hh + 3.2, "sy_tole_claire", solide=False)
     p.append(dict(f="toit", c=r2([-1.5, hh + 3.2, zf - 2.9]), t=r2([2 * xm + 3.6, 1.2, 6.9]), retrait=r2([0, 3.45]), m="sy_tole_claire"))
-    p.escalier(-xm - 5.0, z1, 0.0, 6, (0, 1), 2.6, "sy_beton")
-    p.texte([-xm - 5.0, 2.6, z1 + 0.05], "RESTAURANT", 90.0, 0.34, BLANC)
+    # restaurant : porte de plain-pied du côté du plateau, gaine de ventilation, cheminée, échelle du volume de tôle,
+    # panneau du sommet
+    p.texte([4.5, 2.6, z1 + 0.05], "RESTAURANT", 90.0, 0.34, BLANC)
+    p.boite([4.5, 0.0, z1 + 0.02], [1.6, 2.2, 0.08], "sy_bois_brun")
+    p.barre([x0 + 2.0, 0.6, z1 + 0.3], [x0 + 2.0, 4.6, z1 + 0.3], 0.22, "sy_galva")
+    p.boite([x0 + 4.5, 3.7, (z0 + z1) / 2], [0.8, 1.4, 0.8], "sy_basalte")
+    for dx in (-0.22, 0.22):
+        p.barre([xm - 2.0 + dx, hh, zf + 0.32], [xm - 2.0 + dx, hh + 4.0, zf + 0.32], 0.02, "sy_galva")
+    for k in range(1, 12):
+        p.barre([xm - 2.22, hh + k * 0.32, zf + 0.32], [xm - 1.78, hh + k * 0.32, zf + 0.32], 0.012, "sy_galva")
+    p.panneau([-4.4, 2.56, z1 + 0.04], 90, 2.2, 0.7, ["PUY DE SANCY", "1 886 m"], ht=0.16)
+    for x in range(-6, 7, 3):
+        p.fen([x * 1.0 - 1.5, hh + 1.2, zf + 0.26], 90, 1, 1.0, 1.4, 1.0, cadre="sy_galva")
     # abri de béton des poulies de renvoi et du contrepoids des tracteurs : toit plat débordant, porte et volet bleus,
     # deux roues rouges ajourées visibles par les baies, contrepoids pendu dans sa fosse (ouverte derrière l'abri)
     za = z1 + 5.0
@@ -377,8 +505,8 @@ def gare_s2_amont():
         p.barre([sx * v, H + 2.6, 5.5], [x - sx * 0.2, 1.75, zt - 3.0], 0.03, "sy_cable")
         p.boite([x - sx * 0.2, 1.0, zt - 3.4], [0.5, 1.3, 0.5], "sy_bleu")
     # chemin à pied : de la terrasse derrière la gare au quai central
-    p.append(dict(f="chemin", c=[0, 0, 0], nom="de la terrasse au quai central", pts=[[-xm - 5.0, 0.0, z1 + 4.0], [-xm - 5.0, 0.0, z1 - 1.0],
-                  [-xm - 5.0, 0.0, zf - 1.5], [0.0, 0.0, zf - 2.5], [0.0, 0.0, 4.5]]))
+    p.append(dict(f="chemin", c=[0, 0, 0], nom="de la terrasse au quai central", pts=[[6.0, 0.0, z1 + 2.6], [0.0, 0.0, z1 + 2.0],
+                  [0.0, 0.0, z1 - 1.0], [0.0, 0.0, zf - 2.5], [0.0, 0.0, 4.5]]))
     return dict(cle="sancy_tph_s2_amont", nom="Téléphérique du Sancy, gare amont", x=g["nez"][0], z=g["nez"][1], y=g["y"],
                 cap=cap_de(g["fond"]), pieces=p)
 
@@ -403,7 +531,8 @@ def gare_s1_amont():
             p.cyl([x, 0.0 + 0.26 * k, zt], 2.66, 0.16, "sy_cable")
         p.barre([sx * v, H + 2.4, 5.5], [x - sx * 0.2, 1.1, zt - 2.6], 0.026, "sy_cable")
         p.boite([x - sx * 0.2, 0.2, zt - 3.0], [0.5, 1.2, 0.5], "sy_bleu")
-    p.append(dict(f="chemin", c=[0, 0, 0], nom="du fond de la halle au quai central", pts=[[0.0, 0.0, zf - 2.5], [0.0, 0.0, 4.5]]))
+    p.append(dict(f="chemin", c=[0, 0, 0], nom="du plateau au quai central de l'ancien téléphérique", pts=[[5.0, 0.0, zf + 4.0], [0.0, 0.0, zf + 3.0],
+                  [0.0, 0.0, zf - 2.5], [0.0, 0.0, 4.5]]))
     return dict(cle="sancy_tph_s1_amont", nom="Ancien téléphérique du Sancy, gare amont", x=g["nez"][0], z=g["nez"][1], y=g["y"],
                 cap=cap_de(g["fond"]), pieces=p)
 
