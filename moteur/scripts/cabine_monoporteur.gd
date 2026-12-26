@@ -71,10 +71,18 @@ static func habiller(cab: Node3D, f: String, altitudes: Array, miroir: bool) -> 
 			RemonteeKit.boite_en(cab, Vector3(2.60, 0.10, 0.06), Vector3(0, -2.37, sz * 2.82), "noir_mat")
 		for sx3 in [-1.0, 1.0]:
 			# flancs : montants à la couleur de la caisse, de part et d'autre de la baie de porte
-			for z in ([1.02, 2.56] if f == "lames" else [1.02, 1.85, 2.52]):
-				RemonteeKit.boite_en(cab, Vector3(0.05, hv + 0.04, 0.14 if f == "lames" else 0.05), Vector3(sx3 * 1.515, ym, sz * float(z)), corps)
+			if f == "rivetee":
+				# (photos : montant de porte à la couleur de la caisse ; au-delà, une grande vitre à cadre sombre, un
+				# meneau fin et une traverse à mi-hauteur — les trois montants jaunes de part et d'autre faisaient cage)
+				RemonteeKit.boite_en(cab, Vector3(0.05, hv + 0.04, 0.06), Vector3(sx3 * 1.515, ym, sz * 1.02), corps)
+				for z_m in [1.80, 2.50]:
+					RemonteeKit.boite_en(cab, Vector3(0.03, hv, 0.03), Vector3(sx3 * 1.52, ym, sz * float(z_m)), "noir_mat")
+				RemonteeKit.boite_en(cab, Vector3(0.03, 0.03, 1.50), Vector3(sx3 * 1.52, ym + hv * 0.5 - 0.02, sz * 1.77), "noir_mat")
+			else:
+				for z in ([1.02, 2.56] if f == "lames" else [1.02, 1.85, 2.52]):
+					RemonteeKit.boite_en(cab, Vector3(0.05, hv + 0.04, 0.14 if f == "lames" else 0.05), Vector3(sx3 * 1.515, ym, sz * float(z)), corps)
 			if f != "lames":
-				RemonteeKit.boite_en(cab, Vector3(0.06, 0.10, 4.90 * 0.5 - 0.95), Vector3(sx3 * 1.53, -2.37, sz * 1.70), "noir_mat")
+				RemonteeKit.boite_en(cab, Vector3(0.06, 0.10, 4.90 * 0.5 - 0.95), Vector3(sx3 * (1.47 if f == "rivetee" else 1.53), -2.37, sz * 1.70), "noir_mat")
 	for sx4 in [-1.0, 1.0]:
 		# rail des portes au-dessus de la baie, gouttière
 		RemonteeKit.boite_en(cab, Vector3(0.07, 0.07, 3.40), Vector3(sx4 * 1.555, -0.14, 0), "galva_pylone")
@@ -105,6 +113,15 @@ static func habiller(cab: Node3D, f: String, altitudes: Array, miroir: bool) -> 
 		for sz8 in [-1.0, 1.0]:
 			veh._numero(cab, str(veh.numero), Vector3(0, -2.20, sz8 * 2.822), 0.0 if sz8 > 0.0 else PI, 80, 0.0030,
 				Color(0.08, 0.08, 0.09) if f == "rivetee" else Color(0.92, 0.92, 0.90), 0.0, "%d")
+	if altitudes.size() == 2 and f == "rivetee":
+		# nom du lieu en lettres sombres sur le bas des flancs (photos ; nom de commune, aucun logo)
+		for sx9 in [-1.0, 1.0]:
+			var tl: MeshInstance3D = RemonteeKit.texte_fige(cab, "LE MONT-DORE", 80, 0.0030, Color(0.08, 0.08, 0.09))
+			tl.visibility_range_end = 120.0
+			tl.position = Vector3(sx9 * 1.512, -2.02, 0.0)
+			tl.rotation.y = sx9 * PI * 0.5
+			if miroir:
+				tl.scale = Vector3(-1, 1, 1)
 	if altitudes.size() == 2:
 		# (la plus basse d'un côté, la plus haute de l'autre, comme peint)
 		for sz6 in [-1.0, 1.0]:
@@ -129,8 +146,8 @@ static func profil(f: String) -> Array:
 				[2.70, 1.34, 2.40, 0.10, ""]]
 		"rivetee":
 			c = [[0.00, 1.40, 2.66, 0.22, "caisse"], [0.09, 1.50, 2.78, 0.26, "cadre"], [0.14, 1.52, 2.80, 0.26, "vitre"],
-				[1.74, 1.52, 2.80, 0.26, "cadre"], [1.78, 1.52, 2.80, 0.26, "caisse"], [2.30, 1.52, 2.80, 0.26, "liseré"],
-				[2.40, 1.52, 2.80, 0.26, "caisse"], [2.62, 1.36, 2.62, 0.22, "caisse"], [2.70, 1.26, 2.52, 0.20, ""]]
+				[1.74, 1.52, 2.80, 0.26, "cadre"], [1.78, 1.52, 2.80, 0.26, "caisse"], [2.30, 1.46, 2.80, 0.26, "liseré"],
+				[2.40, 1.45, 2.80, 0.26, "caisse"], [2.62, 1.36, 2.62, 0.22, "caisse"], [2.70, 1.26, 2.52, 0.20, ""]]
 		"courte":
 			c = [[0.00, 1.42, 2.68, 0.20, "toit"], [0.08, 1.50, 2.78, 0.24, "cadre"], [0.14, 1.52, 2.80, 0.24, "vitre"],
 				[1.50, 1.52, 2.80, 0.24, "cadre"], [1.55, 1.52, 2.80, 0.24, "caisse"], [2.34, 1.47, 2.75, 0.24, "liseré"],
