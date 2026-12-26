@@ -121,6 +121,7 @@ void ReliefHD::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("decoder", "chemin", "niveau", "nj", "ni"), &ReliefHD::decoder);
 	ClassDB::bind_method(D_METHOD("set_pistes", "masque", "largeur", "rayon"), &ReliefHD::set_pistes);
 	ClassDB::bind_method(D_METHOD("raccorder", "leve", "ref", "fine_ref", "h", "h0", "nx", "nz", "k_h", "k_r", "capsules", "rects", "r1_rect", "x0", "z0", "px", "pz"), &ReliefHD::raccorder);
+	ClassDB::bind_method(D_METHOD("raccorder_sur_place", "leve", "ref", "fine_ref", "h", "h0", "nx", "nz", "k_h", "k_r", "capsules", "rects", "r1_rect", "x0", "z0", "px", "pz", "normales"), &ReliefHD::raccorder_sur_place);
 	ClassDB::bind_method(D_METHOD("pyramide", "hn", "nj", "ni", "niveaux"), &ReliefHD::pyramide);
 	ClassDB::bind_method(D_METHOD("anneaux", "hn", "pyr", "nj", "ni", "h", "nx", "nz", "k", "cj", "ci", "m", "niveaux"), &ReliefHD::anneaux);
 	ClassDB::bind_method(D_METHOD("facettes", "hn", "nj", "ni", "j0", "i0", "n", "x0", "z0", "px", "pz", "rects"), &ReliefHD::facettes);
@@ -310,6 +311,23 @@ Array ReliefHD::raccorder(const PackedFloat32Array &leve, const PackedFloat32Arr
 		const PackedFloat32Array &h, const PackedFloat32Array &h0, int nx, int nz, int k_h, int k_r,
 		const PackedFloat32Array &capsules, const PackedFloat32Array &rects, double r1_rect,
 		double x0, double z0, double px, double pz) const {
+	return raccorder_commun(leve, ref, fine_ref, h, h0, nx, nz, k_h, k_r, capsules, rects, r1_rect, x0, z0, px, pz, false, PackedInt32Array());
+}
+
+// Le même raccord, écrit dans le relevé lui-même : une seule grille au mètre en mémoire au lieu de deux (1,1 milliard
+// de nœuds sur un grand domaine : 4,4 Go de moins au plus fort du chargement). `normales` = [tuile, taille, marge] :
+// les normales du relevé lissé sont tirées avant qu'il soit écrasé, et rendues en quatrième ; vide : pas de normales.
+Array ReliefHD::raccorder_sur_place(const PackedFloat32Array &leve, const PackedFloat32Array &ref, const PackedByteArray &fine_ref,
+		const PackedFloat32Array &h, const PackedFloat32Array &h0, int nx, int nz, int k_h, int k_r,
+		const PackedFloat32Array &capsules, const PackedFloat32Array &rects, double r1_rect,
+		double x0, double z0, double px, double pz, const PackedInt32Array &normales) const {
+	return raccorder_commun(leve, ref, fine_ref, h, h0, nx, nz, k_h, k_r, capsules, rects, r1_rect, x0, z0, px, pz, true, normales);
+}
+
+Array ReliefHD::raccorder_commun(const PackedFloat32Array &leve, const PackedFloat32Array &ref, const PackedByteArray &fine_ref,
+		const PackedFloat32Array &h, const PackedFloat32Array &h0, int nx, int nz, int k_h, int k_r,
+		const PackedFloat32Array &capsules, const PackedFloat32Array &rects, double r1_rect,
+		double x0, double z0, double px, double pz, bool sur_place, const PackedInt32Array &p_normales) const {
 	Array sortie;
 	const int64_t nj = int64_t(nx - 1) * k_h + 1;
 	const int64_t ni = int64_t(nz - 1) * k_h + 1;
@@ -457,9 +475,20 @@ Array ReliefHD::raccorder(const PackedFloat32Array &leve, const PackedFloat32Arr
 		});
 	}
 
+	Array couches_normales;
+	if (sur_place && p_normales.size() == 3) {
+		couches_normales = normales(leve, int(nj), int(ni), p_normales[0], p_normales[1], p_normales[2], px, pz);
+	}
+	// (sur place : même tampon que le relevé, chaque nœud ne lit que lui-même avant d'être écrit)
 	PackedFloat32Array hn;
-	hn.resize(ni * nj);
-	float *ps = hn.ptrw();
+	float *ps = nullptr;
+	if (sur_place) {
+		hn = leve;
+		ps = const_cast<float *>(leve.ptr());
+	} else {
+		hn.resize(ni * nj);
+		ps = hn.ptrw();
+	}
 	PackedByteArray fine;
 	fine.resize(int64_t(nx - 1) * (nz - 1));
 	uint8_t *pf = fine.ptrw();
@@ -514,6 +543,9 @@ Array ReliefHD::raccorder(const PackedFloat32Array &leve, const PackedFloat32Arr
 	sortie.append(hn);
 	sortie.append(fine);
 	sortie.append(recale);
+	if (sur_place) {
+		sortie.append(couches_normales);
+	}
 	return sortie;
 }
 
@@ -975,7 +1007,14 @@ Array ReliefHD::foret(const String &chemin, const PackedFloat32Array &hn, int nj
 	const int64_t pmw = masque_largeur;
 	const int64_t pmh = pmw > 0 ? masque_pistes.size() / pmw : 0;
 	const uint8_t *ppist = (pmw > 1 && pmh > 1) ? masque_pistes.ptr() : nullptr;
-	const auto libre = [&](float x, float z) {
+	// (par case : seuls les couloirs et les emprises qui la touchent, marge du second arbre comprise — 89 m au plus ;
+	// chaque arbre était comparé à tous les couloirs du domaine, 26 s sur 4 fils pour un grand domaine)
+	const float marge_case = 100.0f;
+	const float *pcaps = capsules.ptr();
+	const float *prects = rects.ptr();
+	const int64_t n_caps = capsules.size();
+	const int64_t n_rects = rects.size();
+	const auto libre = [&](float x, float z, const std::vector<int64_t> &caps_case, const std::vector<int64_t> &rects_case) {
 		if (ppist != nullptr) {
 			const double fj = (x - x0) / px, fi = (z - z0) / pz;
 			if (fj >= 0.0 && fi >= 0.0 && fj < nj && fi < ni) {
@@ -986,8 +1025,8 @@ Array ReliefHD::foret(const String &chemin, const PackedFloat32Array &hn, int nj
 				}
 			}
 		}
-		for (int64_t q = 0; q + 5 < capsules.size(); q += 6) {
-			const float ax = capsules[q], az = capsules[q + 1], bx = capsules[q + 2], bz = capsules[q + 3], r0 = capsules[q + 4];
+		for (const int64_t q : caps_case) {
+			const float ax = pcaps[q], az = pcaps[q + 1], bx = pcaps[q + 2], bz = pcaps[q + 3], r0 = pcaps[q + 4];
 			if (x < std::min(ax, bx) - r0 || x > std::max(ax, bx) + r0 || z < std::min(az, bz) - r0 || z > std::max(az, bz) + r0) {
 				continue;
 			}
@@ -998,8 +1037,8 @@ Array ReliefHD::foret(const String &chemin, const PackedFloat32Array &hn, int nj
 				return false;
 			}
 		}
-		for (int64_t q = 0; q + 3 < rects.size(); q += 4) {
-			if (x > rects[q] && x < rects[q + 2] && z > rects[q + 1] && z < rects[q + 3]) {
+		for (const int64_t q : rects_case) {
+			if (x > prects[q] && x < prects[q + 2] && z > prects[q + 1] && z < prects[q + 3]) {
 				return false;
 			}
 		}
@@ -1028,11 +1067,26 @@ Array ReliefHD::foret(const String &chemin, const PackedFloat32Array &hn, int nj
 		if (clair.size() != int64_t(nb) * 7) {
 			return;
 		}
+		const float cx_a = float(ax0 + double(cx) * cote) - marge_case, cx_b = float(ax0 + (double(cx) + 1.0) * cote) + marge_case;
+		const float cz_a = float(az0 + double(cz) * cote) - marge_case, cz_b = float(az0 + (double(cz) + 1.0) * cote) + marge_case;
+		std::vector<int64_t> caps_case, rects_case;
+		for (int64_t q = 0; q + 5 < n_caps; q += 6) {
+			const float r0 = pcaps[q + 4];
+			if (!(cx_b < std::min(pcaps[q], pcaps[q + 2]) - r0 || cx_a > std::max(pcaps[q], pcaps[q + 2]) + r0
+					|| cz_b < std::min(pcaps[q + 1], pcaps[q + 3]) - r0 || cz_a > std::max(pcaps[q + 1], pcaps[q + 3]) + r0)) {
+				caps_case.push_back(q);
+			}
+		}
+		for (int64_t q = 0; q + 3 < n_rects; q += 4) {
+			if (!(cx_b < prects[q] || cx_a > prects[q + 2] || cz_b < prects[q + 1] || cz_a > prects[q + 3])) {
+				rects_case.push_back(q);
+			}
+		}
 		std::vector<float> t;
 		t.reserve(size_t(nb) * 16 * 2);
 		int total = 0;
 		const auto poser = [&](float x, float zz, float h, float r, uint32_t graine) {
-			if (!libre(x, zz)) {
+			if (!libre(x, zz, caps_case, rects_case)) {
 				return;
 			}
 			const double fx = (x - x0) / px;

@@ -130,6 +130,10 @@ static func dossier_pack() -> String:
 ## Niveau de détail du pack selon la machine. 2 : sol au mètre, photo pleine (1,45 Go de grille, 1,1 Go
 ## de mémoire vidéo). 1 : sol à 2,50 m, photo réduite (230 Mo, 300 Mo). 0 : grille du dépôt.
 ## Mémoire vidéo inconnue (hors Windows) : la mémoire vive seule décide. --hd-niveau=n force.
+const OCTETS_PAR_NOEUD_HD: float = 9.5
+static var _trop_grand_dit: bool = false
+
+
 static func niveau_hd() -> int:
 	if "--sans-hd" in OS.get_cmdline_user_args() or not ClassDB.class_exists("ReliefHD") or DonneesStation.pack_hd_refuse:
 		return 0
@@ -138,7 +142,17 @@ static func niveau_hd() -> int:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--hd-niveau="):
 			return clampi(int(a.trim_prefix("--hd-niveau=")), 0, 2)
-	return niveau_machine()
+	var niveau: int = niveau_machine()
+	# Grand domaine : le sol au mètre de la station doit tenir en mémoire vive pendant le chargement, sinon la machine
+	# écrit sur le disque et l'attente se compte en minutes. Mesuré le 26/12/2026 (vallée de Chamonix, 1,1 milliard de
+	# nœuds) : 9,3 octets par nœud au plus fort (grille, niveaux éloignés, normales et photo avant leur envoi à la
+	# carte graphique). Au-delà de 70 % de la mémoire vive : voie moyenne (sol à 2,50 m).
+	if niveau >= 2 and float(NCX * KHD + 1) * float(NCZ * KHD + 1) * OCTETS_PAR_NOEUD_HD > 0.7 * float(OS.get_memory_info().get("physical", 0)):
+		if not _trop_grand_dit:
+			_trop_grand_dit = true
+			print("[ReliefHD] domaine trop grand pour le sol au mètre sur cette machine : sol à 2,50 m")
+		niveau = 1
+	return niveau
 
 
 ## Ce que la machine peut porter, pack présent ou non (le pupitre ne le télécharge que si elle s'en sert).
@@ -240,7 +254,9 @@ func preparer(r: ReliefBuilder, h0: PackedFloat32Array) -> void:
 	pret = true
 	print("[ReliefFin] %.1f M de nœuds : lecture %d ms, fusion %d ms" % [NI * NJ / 1.0e6, (t_lu - debut) / 1000, (Time.get_ticks_usec() - t_lu) / 1000])
 	var niveau: int = niveau_hd()
+	r.avance_prepa = 0.08 if niveau > 0 else 1.0
 	if niveau > 0:
+		r.prepa_hd = true
 		# (les gares s'annoncent au fil principal, après le départ de ce fil de préparation)
 		var attente: int = Time.get_ticks_msec() + 20000
 		while not r.amenagements_poses and Time.get_ticks_msec() < attente:
@@ -322,6 +338,7 @@ func _preparer_hd(r: ReliefBuilder, h0: PackedFloat32Array, h_retouche: PackedFl
 	var ni1: int = NCZ * kv + 1
 	var chemin: String = ProjectSettings.globalize_path(dossier_pack().path_join("relief.pnhd"))
 	var leve: PackedFloat32Array = PackedFloat32Array()
+	r.prepa_pas = 1                    # (1 lecture du sol, 2 raccord, 3 niveaux éloignés, 4 photo, 5 forêt)
 	if niveau >= 2:
 		leve = n.call("decoder", chemin, 0, nj1, ni1)
 	else:
@@ -336,6 +353,8 @@ func _preparer_hd(r: ReliefBuilder, h0: PackedFloat32Array, h_retouche: PackedFl
 		pack_abime = true          # (le PC efface le marqueur et le retélécharge)
 		return
 	var t1: int = Time.get_ticks_usec()
+	r.avance_prepa = 0.3
+	r.prepa_pas = 2
 	var caps: PackedFloat32Array = PackedFloat32Array()
 	for D in RemonteesDonnees.LIGNES:
 		var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))
@@ -400,9 +419,23 @@ func _preparer_hd(r: ReliefBuilder, h0: PackedFloat32Array, h_retouche: PackedFl
 			im.convert(Image.FORMAT_L8)
 			n.call("set_pistes", im.get_data(), im.get_width(), LISSE_PISTES)
 	var reference: PackedFloat32Array = _hn
-	var res: Array = n.call("raccorder", leve, _hn, _fine, h_retouche, h0, ReliefDonnees.NX, ReliefDonnees.NZ, kv, KF,
-		caps, rects, RACCORD_LARGEUR, X0, Z0, L_X / kv, L_Z / kv)
-	if res.size() != 3:
+	var affiche: bool = DisplayServer.get_name() != "headless" or "--hd-complet" in OS.get_cmdline_user_args()   # (--hd-complet : banc_chargement)
+	# Raccord écrit dans le relevé lui-même quand le module le sait : une grille au mètre en mémoire au lieu de deux.
+	# Vallée de Chamonix, 1,1 milliard de nœuds : 14,4 Go au plus fort du chargement avec les deux, de quoi faire écrire
+	# sur le disque une machine de 16 Go (« cinq minutes sur Relief… 4 % », 26/12/2026). Les normales, tirées du relevé
+	# lissé, le sont alors dans le même appel, avant qu'il soit écrasé.
+	var sur_place: bool = n.has_method("raccorder_sur_place") and not "--raccord-copie" in OS.get_cmdline_user_args()
+	var res: Array = []
+	if sur_place:
+		res = n.call("raccorder_sur_place", leve, _hn, _fine, h_retouche, h0, ReliefDonnees.NX, ReliefDonnees.NZ, kv, KF,
+			caps, rects, RACCORD_LARGEUR, X0, Z0, L_X / kv, L_Z / kv,
+			PackedInt32Array([ReliefAnneaux.TUILE, ReliefAnneaux.TAILLE, ReliefAnneaux.MARGE]) if affiche else PackedInt32Array())
+		if res.size() == 4:
+			leve = PackedFloat32Array()
+	else:
+		res = n.call("raccorder", leve, _hn, _fine, h_retouche, h0, ReliefDonnees.NX, ReliefDonnees.NZ, kv, KF,
+			caps, rects, RACCORD_LARGEUR, X0, Z0, L_X / kv, L_Z / kv)
+	if res.size() != (4 if sur_place else 3):
 		print("[ReliefHD] raccord impossible : grille à 5 m")
 		return
 	_hn = res[0]
@@ -417,27 +450,39 @@ func _preparer_hd(r: ReliefBuilder, h0: PackedFloat32Array, h_retouche: PackedFl
 	niveau_pose = niveau
 	ReliefAnneaux.regler_niveaux(niveau)
 	var t2: int = Time.get_ticks_usec()
-	if DisplayServer.get_name() != "headless":
+	r.avance_prepa = 0.62
+	r.prepa_pas = 3
+	if affiche:
 		pyramide = n.call("pyramide", _hn, NJ, NI, ReliefAnneaux.NIVEAUX)
 		quarts_anneaux = ReliefAnneaux.preparer_quarts()
 		# (du relevé, partout : le sol réglé des ouvrages, en facettes à 25 m, marquait l'ombrage ;
 		# le détail reste lisible le long des lignes)
-		_couches_normales = n.call("normales", leve, NJ, NI, ReliefAnneaux.TUILE, ReliefAnneaux.TAILLE, ReliefAnneaux.MARGE, PX, PZ)
+		if sur_place:
+			_couches_normales = res[3]
+		else:
+			_couches_normales = n.call("normales", leve, NJ, NI, ReliefAnneaux.TUILE, ReliefAnneaux.TAILLE, ReliefAnneaux.MARGE, PX, PZ)
+	leve = PackedFloat32Array()        # (4 octets par nœud rendus avant la photo et la forêt)
+	res = []
+	r.avance_prepa = 0.72
+	r.prepa_pas = 4
 	print("[ReliefHD] niveau %d, sol à %.1f m, %.0f M de nœuds : pack %d ms, raccord %d ms, normales %d ms" % [niveau, PX, NI * NJ / 1.0e6,
 		(t1 - t0) / 1000, (t2 - t1) / 1000, (Time.get_ticks_usec() - t2) / 1000])
 	var f_ortho: String = dossier_pack().path_join("ortho.pnhd")
-	if DisplayServer.get_name() != "headless" and FileAccess.file_exists(f_ortho):
+	if affiche and FileAccess.file_exists(f_ortho):
 		var t3: int = Time.get_ticks_usec()
 		_couches_ortho = n.call("couches", f_ortho, 0 if niveau >= 2 else 1)
 		print("[ReliefHD] orthophoto : %d couches, %d ms" % [maxi(_couches_ortho.size() - 2, 0), (Time.get_ticks_usec() - t3) / 1000])
+	r.avance_prepa = 0.85
+	r.prepa_pas = 5
 	var f_arbres: String = dossier_pack().path_join("arbres.pnhd")
 	# (--foret : aussi sans affichage — banc des heurts de la dameuse contre les troncs)
-	if (DisplayServer.get_name() != "headless" or "--foret" in OS.get_cmdline_user_args()) and FileAccess.file_exists(f_arbres) \
+	if (affiche or "--foret" in OS.get_cmdline_user_args()) and FileAccess.file_exists(f_arbres) \
 			and not "--sans-foret" in OS.get_cmdline_user_args():
 		var t4: int = Time.get_ticks_usec()
 		_cases_arbres = n.call("foret", f_arbres, _hn, NJ, NI, X0, Z0, PX, PZ, caps, rects)
 		blocs_arbres = ReliefForet.preparer_blocs(_cases_arbres)
 		print("[ReliefHD] forêt : %d cases, %d ms" % [_cases_arbres.size(), (Time.get_ticks_usec() - t4) / 1000])
+	r.avance_prepa = 1.0
 
 
 const RACCORD_R0: float = 12.0        # couloir d'une ligne, au-delà de sa demi-voie : le sol réglé

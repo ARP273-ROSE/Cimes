@@ -1598,7 +1598,7 @@ func _poser_trains(guet: Timer) -> void:
 ## avec l'avancement, l'étape en cours — jusqu'à ce que relief, remontées, pistes, bâtiments et trains soient posés.
 const EcranAttente: GDScript = preload("res://cimes/ecran_attente.gd")
 const ETAPES: Dictionary = {
-	"relief": ["Relief", "Terrain"], "sol": ["Sol et obstacles", "Ground and obstacles"],
+	"relief": ["Relief", "Terrain"], "relief_hd": ["Relief haute définition", "High-definition terrain"], "sol": ["Sol et obstacles", "Ground and obstacles"],
 	"remontees": ["Remontées mécaniques", "Ski lifts"], "pistes": ["Pistes et balisage", "Runs and markers"],
 	"decor": ["Bâtiments et routes", "Buildings and roads"], "trains": ["Trains et édifices", "Trains and landmarks"],
 	"pret": ["Prêt", "Ready"]}
@@ -1640,12 +1640,20 @@ func _process(_duree: float) -> void:
 		var k: float = float(relief.get("_k"))
 		if relief.get("pret") == true:
 			p = 0.45
-		elif e <= 0:
-			p = 0.04
-		elif e == 1:
-			p = 0.06 + 0.12 * clampf(k / tuiles, 0.0, 1.0)
 		else:
-			p = 0.18 + 0.05 * clampf(k / tuiles, 0.0, 1.0) + 0.22 * clampf(float(relief.get("_pas_fin")) / 8.0, 0.0, 1.0)
+			# la préparation (étape 0) avance par paliers ; avec le décor haute définition elle fait l'essentiel de
+			# l'attente et prend les deux tiers de la part du relief (l'écran restait à 4 % tout du long, 26/12/2026)
+			var hd: bool = relief.get("prepa_hd") == true
+			var f0: float = 0.32 if hd else 0.06
+			var reste_relief: float = (0.45 - f0) / 0.39
+			if e <= 0:
+				p = 0.02 + (f0 - 0.02) * clampf(float(relief.get("avance_prepa")) if relief.get("avance_prepa") != null else 0.5, 0.0, 1.0)
+				if hd and int(relief.get("prepa_pas")) > 0:
+					cle = "relief_hd"
+			elif e == 1:
+				p = f0 + reste_relief * 0.12 * clampf(k / tuiles, 0.0, 1.0)
+			else:
+				p = f0 + reste_relief * (0.12 + 0.05 * clampf(k / tuiles, 0.0, 1.0) + 0.22 * clampf(float(relief.get("_pas_fin")) / 8.0, 0.0, 1.0))
 		var sk: Variant = n.get("skieur")
 		var pose: bool = n.get("mode_skieur") == true and sk != null and sk.get("actif") == true
 		var collisions: Variant = n.get("collisions")
@@ -1708,7 +1716,10 @@ func _process(_duree: float) -> void:
 				cle = "pret"
 				p = 1.0
 		_ecran.set("avancement", p)
-		_ecran.set("etape", ETAPES[cle][langue] + ("…" if cle != "pret" else ""))
+		var suite: String = "…" if cle != "pret" else ""
+		if cle == "relief_hd":
+			suite = " (%d/%d)…" % [int(relief.get("prepa_pas")), ReliefBuilder.PREPA_PAS_HD]
+		_ecran.set("etape", ETAPES[cle][langue] + suite)
 		# tout est posé : la cabine finit sa montée (une demi-seconde), puis l'écran s'efface
 		if pose and not reste:
 			if _fini_depuis == 0:

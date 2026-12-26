@@ -388,6 +388,12 @@ var budget_us: int = BUDGET_US
 var _pas: int = 1                     # 1 = 25 m, 2 = 50 m
 var _ortho_l: int = 2048
 var _etape: int = 0                   # 0 décodage, 1 tuiles, 2 maillages, 3 fini
+## Avancement de l'étape 0 (0 à 1), pour l'écran d'attente : écrit par le fil de préparation, lu par le fil principal.
+## Avec le décor haute définition, cette étape fait l'essentiel du chargement (prepa_hd, prepa_pas sur PREPA_PAS_HD).
+var avance_prepa: float = 0.0
+var prepa_hd: bool = false
+var prepa_pas: int = 0
+const PREPA_PAS_HD: int = 5
 var _k: int = 0                       # avancement dans l'étape
 var _octets: PackedByteArray = PackedByteArray()
 var _octets_loin: PackedByteArray = PackedByteArray()
@@ -609,6 +615,7 @@ func _preparer(fin_us: int) -> void:
 			_k += 1
 			if _k == nz:
 				_temps("decodage")
+				avance_prepa = 0.04
 			if _k >= nz + ReliefLointainDonnees.N:
 				_temps("decodage_lointain")
 				var seules: bool = ReliefFin.normales_voulues(_cran_depart)
