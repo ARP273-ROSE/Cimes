@@ -39,7 +39,8 @@ static func _texte(g: Node3D, t: String, taille: int, px: float, coul: Color, po
 ## par rapport à la trace (la baie regarde la trace). Fronton et enseigne vers +Z (la file d'attente).
 static func teleski(l: LigneRemontee, g: Node3D, b: Vector3, t: Vector3, cote: float, avec_tableau: bool = true) -> void:
 	var bois: String = "bois_fonce"
-	RemonteeKit.boite_en(g, Vector3(t.x + 0.12, 0.30, t.z + 0.12), b + Vector3(0, 0.10, 0), "beton")
+	# (soubassement prolongé de 1,5 m sous terre : en pente, il décollait du sol côté aval)
+	RemonteeKit.boite_en(g, Vector3(t.x + 0.12, 1.80, t.z + 0.12), b + Vector3(0, -0.65, 0), "beton")
 	RemonteeKit.boite_en(g, Vector3(t.x, t.y - 0.25, t.z), b + Vector3(0, 0.25 + (t.y - 0.25) * 0.5, 0), bois)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
@@ -68,13 +69,20 @@ static func teleski(l: LigneRemontee, g: Node3D, b: Vector3, t: Vector3, cote: f
 		var pan: Transform3D = Transform3D(Basis(Vector3.BACK, -s * pente), b + Vector3(xm, t.y + hp - absf(xm) * tan(pente) + 0.05, zt))
 		RemonteeKit.boite(g, Vector3(lp, 0.08, lz), pan, "toit_brun")
 		RemonteeKit.coussin(g, Vector3(lp - 0.04, H_NEIGE, lz - 0.06), pan.translated_local(Vector3(-s * 0.04, 0.04 + H_NEIGE * 0.5, 0)), "neige_damee", 0.12)
+	# neige du faîtage : les deux nappes, perpendiculaires aux pans, laissaient un creux en V entre elles
+	var l_f: float = 2.0 * H_NEIGE * sin(pente) + 0.60
+	RemonteeKit.coussin(g, Vector3(l_f, H_NEIGE, lz - 0.06), Transform3D(Basis.IDENTITY, b + Vector3(0, t.y + hp + 0.11 + H_NEIGE * (cos(pente) - 0.5), zt)), "neige_damee", 0.14)
 	var n0: int = g.get_child_count()
 	for s2 in [-1.0, 1.0]:
-		# gouttière en zinc sous la rive, descente à l'angle arrière
+		# gouttière en zinc sous la rive ; descente : coude vers le mur, puis d'aplomb le long du mur jusqu'au sol
 		var xr: float = s2 * (t.x * 0.5 + deb + 0.03)
 		var yr: float = t.y - deb * tan(pente) + 0.02
 		RemonteeKit.barre(g, b + Vector3(xr, yr, zt - lz * 0.5), b + Vector3(xr, yr, zt + lz * 0.5), 0.045, "galva", 6)
-		RemonteeKit.barre(g, b + Vector3(xr, yr, -t.z * 0.5), b + Vector3(s2 * (t.x * 0.5 + 0.05), 0.3, -t.z * 0.5 - 0.05), 0.03, "galva", 5)
+		var xm2: float = s2 * (t.x * 0.5 + 0.06)
+		var zd: float = -t.z * 0.5 + 0.14
+		RemonteeKit.tube(g, PackedVector3Array([b + Vector3(xr, yr - 0.03, zd), b + Vector3(xm2, yr - 0.38, zd), b + Vector3(xm2, -0.6, zd)]), 0.03, "galva", 6)
+		for yc in [0.55, 1.45]:
+			RemonteeKit.boite_en(g, Vector3(0.09, 0.03, 0.09), b + Vector3(xm2, yc, zd), "galva")      # colliers
 	# enseigne sur le fronton : planche sombre, nom de la remontée en lettres claires
 	var ye: float = t.y + 0.20
 	var ze: float = t.z * 0.5 + 0.03

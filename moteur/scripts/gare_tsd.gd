@@ -160,17 +160,27 @@ func habiller(g: Node3D, znez: float, zc: float) -> void:
 		c.insert(0, c[0] - Vector3(0, 1.6, 0))
 		c.append(c[c.size() - 1] - Vector3(0, 1.6, 0))
 		RemonteeKit.tube(g, c, 0.02, "galva", 5)
+	# (manche et anémomètre grossis le 26/12 : à 3 cm de mât et 10 cm de manche, on ne les voyait pas du quai)
 	var pm: Vector3 = Vector3(-cote * 1.6, yt - 0.9, zc + sg * Ro * 0.45)
-	RemonteeKit.barre(g, pm, pm + Vector3(0, 3.2, 0), 0.03, "galva", 6)
-	RemonteeKit.cylindre(g, 0.03, 0.10, 0.55, Transform3D(Basis(Vector3.BACK, PI * 0.5), pm + Vector3(0.30, 3.1, 0)), "jaune_securite", 8)
+	RemonteeKit.barre(g, pm, pm + Vector3(0, 3.6, 0), 0.045, "galva", 8)
+	# manche à air : cône tronqué à bandes orange et blanches, cerceau d'entrée — ESTIMÉ (1,2 m de long, 0,30 m d'entrée)
+	var bm: Basis = Basis(Vector3.BACK, PI * 0.5 + 0.22)        # couchée, un peu pendante
+	for k3 in range(5):
+		var r0: float = 0.15 - 0.022 * k3
+		RemonteeKit.cylindre(g, r0, r0 - 0.022, 0.24, Transform3D(bm, pm + Vector3(0, 3.45, 0) + bm.y * (0.14 + 0.24 * k3)), "mousse_orange" if k3 % 2 == 0 else "blanc_plaque", 10)
+	RemonteeKit.tube(g, RemonteeKit.arc(pm + Vector3(0, 3.45, 0), bm.x, bm.z, 0.155, 0.0, TAU, 12), 0.012, "galva", 4)
 	var pa: Vector3 = Vector3(cote * 0.2, yt - 0.3, zc + sg * Ro * 0.45)
-	RemonteeKit.barre(g, pa, pa + Vector3(0, 2.4, 0), 0.025, "galva", 6)
-	RemonteeKit.barre(g, pa + Vector3(-0.35, 2.2, 0), pa + Vector3(0.35, 2.2, 0), 0.015, "galva", 5)
+	RemonteeKit.barre(g, pa, pa + Vector3(0, 2.6, 0), 0.035, "galva", 8)
+	RemonteeKit.barre(g, pa + Vector3(-0.45, 2.4, 0), pa + Vector3(0.45, 2.4, 0), 0.02, "galva", 5)
 	for i in range(3):
 		var a: float = TAU * float(i) / 3.0
-		var pc: Vector3 = pa + Vector3(-0.35 + 0.11 * cos(a), 2.32, 0.11 * sin(a))
-		RemonteeKit.cylindre(g, 0.035, 0.035, 0.05, Transform3D(Basis.IDENTITY, pc), "acier_noir", 6)
-	RemonteeKit.boite_en(g, Vector3(0.06, 0.22, 0.14), pa + Vector3(0.35, 2.32, 0), "peinture_gris")      # girouette
+		var pc: Vector3 = pa + Vector3(-0.45 + 0.15 * cos(a), 2.54, 0.15 * sin(a))
+		RemonteeKit.barre(g, pa + Vector3(-0.45, 2.54, 0), pc, 0.008, "acier_noir", 4)
+		RemonteeKit.cylindre(g, 0.055, 0.02, 0.07, Transform3D(Basis.IDENTITY, pc), "acier_noir", 8)
+	RemonteeKit.barre(g, pa + Vector3(-0.45, 2.4, 0), pa + Vector3(-0.45, 2.54, 0), 0.012, "acier_noir", 4)
+	RemonteeKit.boite_en(g, Vector3(0.03, 0.26, 0.20), pa + Vector3(0.45, 2.62, 0.16), "peinture_gris")      # girouette : empennage
+	RemonteeKit.barre(g, pa + Vector3(0.45, 2.56, -0.22), pa + Vector3(0.45, 2.56, 0.24), 0.012, "peinture_gris", 4)
+	RemonteeKit.barre(g, pa + Vector3(0.45, 2.4, 0), pa + Vector3(0.45, 2.56, 0), 0.012, "acier_noir", 4)
 	# déflecteurs galvanisés aux entrées : deux tôles en entonnoir sous chaque fente, devant le nez
 	for sx in [-1.0, 1.0]:
 		for d in [-1.0, 1.0]:
