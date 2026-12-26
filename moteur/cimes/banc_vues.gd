@@ -115,6 +115,8 @@ func _tick() -> void:
 		return
 	if _debut < 0:
 		_debut = _f
+		if _amont:
+			_skieur_a_l_amont()
 	if _f < _debut + 900:            # (bâtiments, relief fin et édifices finissent de se poser)
 		_cam.make_current()
 		_cam.global_position = _monde(20.0, 10.0, 40.0)
@@ -139,6 +141,70 @@ func _tick() -> void:
 		DirAccess.make_dir_recursive_absolute(_sorties)
 		get_root().get_texture().get_image().save_png("%s/%s.png" % [_sorties, _vues[k][0]])
 		print("capture : %s" % _vues[k][0])
+		_compter_vehicules(String(_vues[k][0]))
+
+
+## --amont : le skieur à la gare amont, comme le joueur qui la regarde, et caché (hors des images). Resté à la gare
+## aval, il tenait la gare amont au-delà de la portée des véhicules dès que le régulateur réduisait le détail des
+## remontées (1 400 m, puis 980, puis 700 : la portée se compte du skieur) — gare amont de Brochaux, à 876 m,
+## photographiée avec ou sans ses sièges selon l'instant où le régulateur passait au détail 2/2 (26/12/2026).
+func _skieur_a_l_amont() -> void:
+	var sk: Node3D = _main.skieur
+	if sk == null:
+		return
+	var p: Vector3 = _monde(-signf(_lg._x_brin(true)) * (_lg.voie * 0.5 + 14.0), 0.0, 8.0)
+	p.y = _main.relief.hauteur_sol(p.x, p.z) + 0.1
+	if _main.collisions != null:
+		_main.collisions.assurer_autour(p)
+	var amont: Vector3 = -_lg.global_transform.basis.z
+	sk.call("activer", p, atan2(-amont.x, -amont.z))
+	# (dernier sol sûr ici aussi : les collisions du relief se bâtissent à la demande, et le rattrapage de chute le
+	# renvoyait à la gare aval — télécabine de 1 430 m)
+	sk.set("support", null)
+	sk.set("refuge", p)
+	sk.set("dernier_sol", p)
+	sk.visible = false
+
+
+## Véhicules de la ligne dessinés à l'instant de la capture, et ceux à moins de 150 m de la gare du repère : les vrais
+## (nœuds visibles) et les lointains (instances du MultiMesh « VehiculesLoin0 », posées par le noyau au-delà de 120 m
+## du skieur). Aux heures d'exploitation, une ligne qui roule sans aucun véhicule dessiné, ou sans aucun près d'une
+## gare à portée du skieur, est un défaut.
+func _compter_vehicules(vue: String) -> void:
+	var l0: float = _lg.longueur_h() if _amont else 0.0
+	var gare: Vector3 = _monde(0.0, 0.0, 0.0)
+	var vus: int = 0
+	var pres: int = 0
+	for e in _lg._vehicules:
+		var v: Node3D = e[0]
+		if is_instance_valid(v) and v.is_visible_in_tree():
+			vus += 1
+			if Vector2(v.global_position.x - gare.x, v.global_position.z - gare.z).length() < 150.0:
+				pres += 1
+	var loin: int = 0
+	var mmi: MultiMeshInstance3D = _lg.get_node_or_null("VehiculesLoin0") as MultiMeshInstance3D
+	if mmi != null and mmi.is_visible_in_tree() and mmi.multimesh != null:
+		var buf: PackedFloat32Array = RenderingServer.multimesh_get_buffer(mmi.multimesh.get_rid())
+		var n: int = buf.size() / 12
+		if mmi.multimesh.visible_instance_count >= 0:
+			n = mini(n, mmi.multimesh.visible_instance_count)
+		for j in range(n):
+			if absf(buf[j * 12]) + absf(buf[j * 12 + 1]) + absf(buf[j * 12 + 2]) > 0.001:       # (échelle nulle : pas dessinée)
+				loin += 1
+				if absf(buf[j * 12 + 11] + l0) < 150.0:
+					pres += 1
+	var sk: Node3D = _main.skieur
+	var d_sk: float = Vector2(sk.global_position.x - gare.x, sk.global_position.z - gare.z).length() if sk != null else 0.0
+	var h: float = OccupationRemontees.heure()
+	print("  véhicules (%s) : %d sur %d dessinés (%d vrais, %d lointains), %d à moins de 150 m de la gare ; skieur à %.0f m, portée %.0f m, ligne de %.0f m, %s, occupation %.2f à %.2f h" % [
+		vue, vus + loin, _lg._vehicules.size(), vus, loin, pres, d_sk, _lg._vehicules_jusqua, _lg.longueur_h(),
+		"roule" if _lg.roule and _lg.is_processing() else "à l'arrêt", _lg.occupation(true), h])
+	if not _lg.roule or _lg._vehicules.is_empty() or h < OccupationRemontees.OUVERTURE or h > OccupationRemontees.FERMETURE:
+		return
+	_verif("véhicules dessinés (%s)" % vue, vus + loin > 0)
+	# (va-et-vient, ligne pulsée ou peu garnie : la gare peut être vide un moment ; gare hors de portée du skieur : normal)
+	if not _lg.vaetvient() and not _lg.pulsee() and _lg._vehicules.size() >= 12 and _lg.longueur_boucle / _lg._vehicules.size() < 100.0 and d_sk < _lg._vehicules_jusqua - 180.0:
+		_verif("véhicules dessinés près de la gare (%s)" % vue, pres > 0, "%d dessinés, aucun à moins de 150 m" % (vus + loin))
 
 
 func _relever_cable() -> void:
