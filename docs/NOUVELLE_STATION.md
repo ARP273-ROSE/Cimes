@@ -183,7 +183,9 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   toit). Téléphérique à un seul porteur (`"porteurs": 1`), formes complètes — caisse, chariot et suspente
   (`CabineMonoporteur`) : `/lames` (caisse grise à bas incliné, suspente en deux lames cintrées), `/rivetee` (vieille
   caisse, mât riveté au flanc), `/courte` (suspente trapue accrochée des deux côtés du chariot : ligne sans pylône
-  seulement). Une clé absente du relevé est refusée.
+  seulement ; chariot à huit galets, treillis, nacelle en cage). Funitel : `/diamant` (une couleur suffit, ex.
+  `"#33373b/diamant"`) pose la cabine à pans de 20 places, portes d'aluminium des deux côtés (`CabineFunitel`) ; sans
+  elle, la caisse commune des funitels. Une clé absente du relevé est refusée.
 - `lignes_ajoutees` → remontée absente de la carte (démontée, hors service), située sur la photo aérienne :
   `{clé: {"aval": [lat, lon], "amont": [lat, lon], "pylones_geo": [[lat, lon]…], …champs d'une remontée}}`. Le profil
   est relevé sur le relief de la station ; un pylône à plus de 12 m de l'axe est refusé.
@@ -203,6 +205,9 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   ω = rapport · v / r_cable, v vitesse du câble de la ligne, et suivent la longueur de câble que la ligne appelle
   (`moteur_cimes/machinerie_gare.gd` ; exemple : `outils/complements/batisseurs/machinerie_plan_aiguille.py` ; contrôle :
   `banc_machinerie.gd`).
+  Gares de téléphérique à un porteur bâties en édifices, machinerie comprise : `outils/complements/batisseurs/gares_sancy.py`
+  (quatre gares, tommes d'ancrage, abri des poulies de renvoi ; il ne réécrit pas le complément, il n'y remplace que ses
+  propres édifices et matières).
   `arrivee_pente` (`"amont"`, `"aval"` ou `"les_deux"`, téléphérique va-et-vient) : gare en porte-à-faux sur le vide —
   le porteur garde jusqu'à son ancrage (4 m derrière la cabine à quai) la pente qu'il a au nez, sans sabot cintré ; la
   cabine s'arrête au nez, plancher au niveau du quai ; quais de béton sur consoles de part et d'autre des baies,
