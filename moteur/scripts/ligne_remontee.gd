@@ -6152,8 +6152,14 @@ func _boucles_tracteur(pts: PackedVector3Array) -> Array:
 	return out
 
 
-func _tube_cable(c: Node3D, pts: PackedVector3Array) -> void:
-	# (par plages de 300 points, mises bout à bout : le même tube)
+## Longueur d'un morceau de câble dessiné (m). La portée d'affichage d'un objet se compte depuis le centre de sa boîte :
+## d'un seul tenant, le câble d'une ligne de plus de 6 km (centre à 3,2 km des gares, portée de 3 km) n'était pas dessiné
+## au départ des gares et apparaissait en route (retour d'essai du 26/12/2026, tricâble de 6,4 km).
+const CABLE_TRONCON: float = 600.0
+
+
+func _tube_cable(c: Node3D, pts: PackedVector3Array, rayon: float = -1.0, matiere: ShaderMaterial = null, pas: int = 300) -> void:
+	# (par plages de `pas` points, mises bout à bout : le même tube ; un maillage par CABLE_TRONCON m)
 	var etat: Array = [Vector3.ZERO, 0.0]
 	var vs: PackedVector3Array = PackedVector3Array()
 	var ns: PackedVector3Array = PackedVector3Array()
@@ -6161,22 +6167,36 @@ func _tube_cable(c: Node3D, pts: PackedVector3Array) -> void:
 	var uv2s: PackedVector2Array = PackedVector2Array()
 	var i0: int = 0
 	while i0 < pts.size() - 1:
-		var i1: int = mini(i0 + 300, pts.size() - 1)
-		var ta: Array = RemonteeKit.tube_tableaux_plage(pts, diametre_cable * 0.0005, 8, i0, i1, etat)
+		var i1: int = mini(i0 + pas, pts.size() - 1)
+		# (plage coupée à CABLE_TRONCON m : en ligne, 300 points font 1 200 m)
+		var l_plage: float = 0.0
+		for k in range(i0, i1):
+			l_plage += pts[k].distance_to(pts[k + 1])
+			if long_morceau + l_plage >= CABLE_TRONCON:
+				i1 = k + 1
+				break
+		long_morceau += l_plage
+		var ta: Array = RemonteeKit.tube_tableaux_plage(pts, rayon if rayon > 0.0 else diametre_cable * 0.0005, 8, i0, i1, etat)
 		vs.append_array(ta[Mesh.ARRAY_VERTEX])
 		ns.append_array(ta[Mesh.ARRAY_NORMAL])
 		uvs.append_array(ta[Mesh.ARRAY_TEX_UV])
 		uv2s.append_array(RemonteeKit.uv2_accrochage(pts, 8, i0, i1))
 		i0 = i1
 		await _pause("câble")
-	var a: Array = []
-	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = vs
-	a[Mesh.ARRAY_NORMAL] = ns
-	a[Mesh.ARRAY_TEX_UV] = uvs
-	if uv2s.size() == vs.size():
-		a[Mesh.ARRAY_TEX_UV2] = uv2s
-	RemonteeKit.tube_de_tableaux(c, a, "cable", _mat_cable)
+		if long_morceau >= CABLE_TRONCON or i0 >= pts.size() - 1:
+			var a: Array = []
+			a.resize(Mesh.ARRAY_MAX)
+			a[Mesh.ARRAY_VERTEX] = vs
+			a[Mesh.ARRAY_NORMAL] = ns
+			a[Mesh.ARRAY_TEX_UV] = uvs
+			if uv2s.size() == vs.size():
+				a[Mesh.ARRAY_TEX_UV2] = uv2s
+			RemonteeKit.tube_de_tableaux(c, a, "cable", matiere if matiere != null else _mat_cable)
+			vs = PackedVector3Array()
+			ns = PackedVector3Array()
+			uvs = PackedVector2Array()
+			uv2s = PackedVector2Array()
+			long_morceau = 0.0
 
 
 ## Câbles porteurs du 3S : deux par voie, lisses et immobiles (retour
@@ -6250,6 +6270,7 @@ func _tourner_cavaliers(delta: float) -> void:
 			if absf(dv - d) < CAV_LIBRE:
 				libre = true
 				break
+	var long_morceau: float = 0.0
 		if libre and not st[0]:
 			st[1] = _cav_horloge
 			st[2] = st[3]
@@ -6471,10 +6492,7 @@ func _porteurs(parent: Node3D) -> void:
 			for i in range(ds.size()):
 				pts[i] = Vector3(x, ys[i], -ds[i])
 			pts[ds.size()] = Vector3(x, ys[ds.size()], -L)
-			var tp: Array = RemonteeKit.tube_tableaux(pts, 0.0285, 8)
-			tp[Mesh.ARRAY_TEX_UV2] = RemonteeKit.uv2_accrochage(pts, 8, 0, pts.size() - 1)
-			RemonteeKit.tube_de_tableaux(parent, tp, "cable", _mat_porteurs)
-			await _pause("câble : porteurs 3S")
+			await _tube_cable(parent, pts, 0.0285, _mat_porteurs)
 
 
 ## Télécabine pulsée bicâble (Panoramic) : un porteur lisse par voie, au-dessus du tracteur, du nez d'une gare à
@@ -6504,10 +6522,7 @@ func _porteur_pulse(parent: Node3D) -> void:
 		pts.resize(ds.size())
 		for i in range(ds.size()):
 			pts[i] = Vector3(x0 + decalage_axe(ds[i]), y_cable(ds[i], montee) + DY_PORTEUR_PULSE, -ds[i])
-		var tp: Array = RemonteeKit.tube_tableaux(pts, R_PORTEUR_PULSE, 8)
-		tp[Mesh.ARRAY_TEX_UV2] = RemonteeKit.uv2_accrochage(pts, 8, 0, pts.size() - 1)
-		RemonteeKit.tube_de_tableaux(parent, tp, "cable", _mat_porteurs)
-		await _pause("câble : porteurs pulsés")
+		await _tube_cable(parent, pts, R_PORTEUR_PULSE, _mat_porteurs)
 
 
 ## Chariot d'une cabine pulsée : deux galets sur le porteur et, juste sous eux dans le même plan vertical, la pince
