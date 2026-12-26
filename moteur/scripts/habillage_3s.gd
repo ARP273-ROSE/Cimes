@@ -9,7 +9,7 @@ extends RefCounted
 ##   beton_verre  béton brut et verre, toit à une pente montant vers la ligne, parement de cubes en trompe-l'œil à
 ##                trois teintes ; en haut, portique de béton et toit-terrasse à garde-corps
 ##   lames_bois   halle enveloppée de lames de bois claires verticales en bas ; coque de béton en haut
-##   solaire      boîte noire couverte de panneaux photovoltaïques en bas ; coque sombre dans le rocher en haut
+##   solaire      boîte noire aux arêtes vives couverte de petits panneaux photovoltaïques, en bas comme en haut
 ##   voute_bois   voûte de bois lamellé-collé posée au-dessus de la salle, pignon vitré à résille de bois en bas ;
 ##                boîte de bardage sombre encastrée dans le rocher en haut
 ##   halle_verre  halle légère : portiques d'acier, toit cintré mince, bandeau vitré (ESTIMÉ, sans reportage)
@@ -162,11 +162,11 @@ static func toit(lg: LigneRemontee, g: Node3D, style: String, aval: bool, hx: fl
 		var n_f: int = int(2.0 * hx / 0.45)
 		for k in range(n_f + 1):
 			RemonteeKit.boite_en(g, Vector3(0.07, hr - y0, 0.22), Vector3(lerpf(-hx, hx, float(k) / n_f), (hr + y0) * 0.5, z_ar + sg * 0.75), "bardage_clair")
-	elif style == "solaire" and aval:
-		_solaire_bas(g, hx, hr, z_av, z_ar, sg)
+	elif style == "solaire":
+		_solaire(lg, g, aval, hx, hr, z_av, z_ar, sg)
 	else:
 		# coque épaisse à toit plat (gare d'altitude adossée au rocher), auvent court au-dessus du passage des cabines
-		var m: String = "peinture_anthracite" if style in ["solaire", "voute_bois"] else "beton"
+		var m: String = "peinture_anthracite" if style == "voute_bois" else "beton"
 		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.4, 0.8, lz + 1.4), Vector3(0, hr + 0.4, zm), m)
 		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.4, 0.8, 2.2), Vector3(0, hr + 0.4, z_av - sg * 1.8), m)
 		for sx in [-1.0, 1.0]:
@@ -180,22 +180,62 @@ static func toit(lg: LigneRemontee, g: Node3D, style: String, aval: bool, hx: fl
 						RemonteeKit.boite_en(g, Vector3(1.5, 1.1, 0.06), Vector3(sx * (hx - 1.4 - 1.7 * k), hr - 1.0 - 1.3 * r, z_av - sg * 0.32), "vitrage_sombre")
 
 
-## Boîte noire : toit plat, panneaux photovoltaïques sur les deux longs côtés et le fond, au-dessus du soubassement.
-static func _solaire_bas(g: Node3D, hx: float, hr: float, z_av: float, z_ar: float, sg: float) -> void:
+## Boîte noire aux arêtes vives, en bas comme en haut : attique et toit plat sans débord, parement de panneaux
+## photovoltaïques en petits modules du soubassement à l'acrotère sur les quatre faces (côté ligne : au-dessus du
+## passage des cabines), quelques modules vitrés épars ; baies de porte dégagées.
+static func _solaire(lg: LigneRemontee, g: Node3D, aval: bool, hx: float, hr: float, z_av: float, z_ar: float, sg: float) -> void:
 	var zm: float = (z_av + z_ar) * 0.5
 	var lz: float = absf(z_ar - z_av)
-	RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.2, 0.35, lz + 1.2), Vector3(0, hr + 0.175, zm), "peinture_anthracite")
-	var n_p: int = maxi(2, int(lz / 1.7))
+	var h_at: float = 1.1                 # attique
+	var d: float = 0.62                   # parement en avant des murs et de leurs piliers
+	RemonteeKit.boite_en(g, Vector3(2.0 * hx + 2.0 * d - 0.1, 0.3, lz + 2.0 * d - 0.1), Vector3(0, hr + h_at - 0.2, zm), "peinture_anthracite")
+	var zp: Array = lg.porte_3s(aval)
+	var zp0: float = minf(float(zp[0]), float(zp[1])) - 0.35
+	var zp1: float = maxf(float(zp[0]), float(zp[1])) + 0.35
+	var pleins: Array = []
+	var vitres: Array = []
+	var mw: float = 1.05                  # module
+	var mh: float = 1.65
+	var y_bas: float = 1.3
+	var nr: int = maxi(1, int((hr + h_at - y_bas) / mh))
+	var hh: float = (hr + h_at - y_bas) / nr
+	# longs côtés
+	var nc: int = maxi(2, int((lz + 2.0 * d) / mw))
 	for sx in [-1.0, 1.0]:
-		for r in range(3):
-			var y: float = lerpf(1.3, hr, (r + 0.5) / 3.0)
-			for k in range(n_p):
-				RemonteeKit.boite_en(g, Vector3(0.05, (hr - 1.3) / 3.0 - 0.06, lz / n_p - 0.06), Vector3(sx * (hx + 0.34), y, lerpf(z_av, z_ar, (k + 0.5) / n_p)), "panneau_solaire")
-	var n_x: int = maxi(2, int(2.0 * hx / 1.7))
-	for r in range(3):
-		for k in range(n_x):
-			RemonteeKit.boite_en(g, Vector3(2.0 * hx / n_x - 0.06, (hr - 1.3) / 3.0 - 0.06, 0.05),
-				Vector3(lerpf(-hx, hx, (k + 0.5) / n_x), lerpf(1.3, hr, (r + 0.5) / 3.0), z_ar + sg * 0.22), "panneau_solaire")
+		var x: float = sx * (hx + d)
+		for r in range(nr):
+			var ya: float = y_bas + hh * r + 0.02
+			var yb: float = y_bas + hh * (r + 1) - 0.02
+			for k in range(nc):
+				var za: float = lerpf(z_av - sg * d, z_ar + sg * d, float(k) / nc) + sg * 0.02
+				var zb: float = lerpf(z_av - sg * d, z_ar + sg * d, float(k + 1) / nc) - sg * 0.02
+				if ya < 2.95 and maxf(za, zb) > zp0 and minf(za, zb) < zp1:
+					continue
+				var q: Array = [Vector3(x, ya, za), Vector3(x, ya, zb), Vector3(x, yb, zb), Vector3(x, yb, za)]
+				if r >= 1 and r < nr - 1 and (k * 7 + r * 13 + k * r + (3 if sx > 0.0 else 0)) % 9 == 0:
+					vitres.append(q)
+				else:
+					pleins.append(q)
+	# fond, et bandeau côté ligne au-dessus du passage des cabines
+	var nx: int = maxi(2, int(2.0 * (hx + d) / mw))
+	var y_pass: float = hr - 1.7
+	for face in [[z_ar + sg * d, y_bas], [z_av - sg * d, y_pass]]:
+		var z: float = face[0]
+		var y0: float = face[1]
+		var nrf: int = maxi(1, int((hr + h_at - y0) / mh))
+		var hf: float = (hr + h_at - y0) / nrf
+		for r in range(nrf):
+			for k in range(nx):
+				var xa: float = lerpf(-hx - d, hx + d, float(k) / nx) + 0.02
+				var xb: float = lerpf(-hx - d, hx + d, float(k + 1) / nx) - 0.02
+				pleins.append([Vector3(xa, y0 + hf * r + 0.02, z), Vector3(xb, y0 + hf * r + 0.02, z), Vector3(xb, y0 + hf * (r + 1) - 0.02, z), Vector3(xa, y0 + hf * (r + 1) - 0.02, z)])
+	_faces(g, pleins, "panneau_solaire")
+	_faces(g, vitres, "vitre_teintee", false)
+	# fond sombre derrière les joints et l'attique
+	for sx in [-1.0, 1.0]:
+		RemonteeKit.boite_en(g, Vector3(0.10, h_at, lz + 1.0), Vector3(sx * (hx + 0.5), hr + h_at * 0.5, zm), "noir_mat")
+	for z in [z_ar + sg * 0.5, z_av - sg * 0.5]:
+		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.0, h_at, 0.10), Vector3(0, hr + h_at * 0.5, z), "noir_mat")
 
 
 ## Béton et verre, gare du bas : la salle est rehaussée d'un attique ; toit à une pente qui monte vers la ligne, cadre
