@@ -324,6 +324,8 @@ func _tout_couper() -> void:
 		(ec[0] as AudioStreamPlayer3D).stop()
 		ec[1] = null
 	_cab_x.clear()
+	if _annonce != null:
+		_annonce.stop()
 	_ligne.stop()
 	_lanceur.stop()
 	_skis.stop()
@@ -795,6 +797,8 @@ func _a_bord(delta: float) -> void:
 		_r_bord = -1.0
 		_zone3s = ""
 		_x3s_prec = -1.0
+		if _annonce != null and _annonce.playing:
+			_annonce.stop()                # (descendu de la cabine : l'annonce de bord se tait)
 		_ruisseau.volume_db = move_toward(_ruisseau.volume_db, -60.0, delta * 40.0)
 		if _ruisseau.volume_db <= -59.0:
 			_ruisseau.stop()
@@ -1008,6 +1012,8 @@ func _a_bord_3s(delta: float, lg: LigneRemontee, s: float, z: Array, v: float, p
 		_coup(lg, pg + "_lanceur_dec")
 	if pref != "pano" and x >= 0.0 and _x3s_prec >= 0.0 and _x3s_prec < l - LigneRemontee.L_FREIN - 1.0 and x >= l - LigneRemontee.L_FREIN - 1.0:
 		_coup(lg, pg + "_lanceur_acc")
+		if pref == "3s" and z[0] == "gare_aval":
+			_annonce_depart(lg)
 	_x3s_prec = x
 	_zone3s = zone
 	if pref in PREFS_QUAI:
@@ -1461,6 +1467,37 @@ const T_PYL_C_TSF: float = 2.8         # début du train de chocs (spectrogramme
 
 func _coup(_lg: LigneRemontee, nom: String, hauteur: float = 1.0) -> void:
 	_coup_a(_lg, nom, 0.0, hauteur)
+
+
+## Annonce de bord au départ, propre à un appareil : nom de ligne (en minuscules, contenu) → prise (DOSSIER, .ogg). Le
+## tricâble de Grindelwald au glacier de l'Eiger : annonce de bienvenue réelle, en anglais puis en français (48 s), tirée
+## d'une vidéo avec l'accord de son auteur (chaîne « AKSense - Zurich » ; outils/sons_jungfrau_reels.py). Jouée une fois,
+## à la sortie de la gare aval (l'annonce donne le temps de montée), dans la cabine du joueur seulement.
+const ANNONCES_DEPART: Dictionary = {"eiger express": "3s_annonce_eiger"}
+const VOLUME_ANNONCE: float = -9.0        # dB : niveau modéré, sous l'ambiance de la gare (ESTIMÉ)
+var _annonce: AudioStreamPlayer = null
+
+
+## Prise d'annonce de la ligne ("" : aucune) — pur, lu par les bancs.
+static func annonce_de(nom_ligne: String) -> String:
+	var n: String = nom_ligne.to_lower()
+	for cle in ANNONCES_DEPART:
+		if n.contains(cle):
+			return ANNONCES_DEPART[cle]
+	return ""
+
+
+func _annonce_depart(lg: LigneRemontee) -> void:
+	var nom: String = annonce_de(lg.nom_ligne)
+	if nom == "" or not ResourceLoader.exists(DOSSIER + nom + ".ogg"):
+		return
+	if _annonce == null:
+		_annonce = _joueur()
+	if _annonce.playing:
+		return
+	_annonce.stream = load(DOSSIER + nom + ".ogg")
+	_annonce.volume_db = VOLUME_ANNONCE
+	_annonce.play()
 
 
 ## Prise jouée à partir de `depuis` s (fin calée sur un instant prévu).

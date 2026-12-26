@@ -198,6 +198,14 @@ func _courbes() -> void:
 	_verif("sans prises privées : prise publique de pleine vitesse", src_pu.begins_with(SonsTrains.DOSSIER_PRISES))
 	_verif("sans prises privées : boucle très lente en premier palier, rapports croissants",
 			noms_pu.size() == 2 and String(noms_pu[0][0]) == "train_cremaillere_tres_lent" and float(noms_pu[0][1]) < float(noms_pu[1][1]))
+	# prises publiques du 26/12/2026 : traction, démarrage, freinage, sifflet
+	for nom_pu in ["train_traction", "train_demarrage", "train_freinage", "train_sifflet"]:
+		var ch_pu: String = String((pu._sons[nom_pu] as Resource).resource_path) if pu._sons.has(nom_pu) else "?"
+		_verif("sans prises privées : %s vient des prises publiques" % nom_pu, ch_pu.begins_with(SonsTrains.DOSSIER_PRISES), ch_pu)
+	if pu._sons.has("train_freinage"):
+		var d_fr: float = (pu._sons["train_freinage"] as AudioStream).get_length()
+		_verif("train_freinage : l'arrêt (%.1f s) tombe dans la prise (%.1f s)" % [SonsTrains.T_ARRET_FREINAGE, d_fr], d_fr > SonsTrains.T_ARRET_FREINAGE)
+	_verif("signal de départ : le sifflet s'il est chargé", pu._son_depart() == ("train_sifflet" if pu._sons.has("train_sifflet") else "train_depart"))
 	pu.free()
 
 
@@ -370,6 +378,9 @@ func _tick_train() -> void:
 	var n: int = 0
 	var voix_max: int = 0
 	var par_phase: Dictionary = {}
+	var brefs: Dictionary = {}             # son bref → nombre de fois joué
+	var u_frein: float = -1.0
+	var avances: Array = []                # s entre le lancement de train_freinage et l'arrêt de la rame
 	print("%s : %.0f m, montée en %.0f s, %d arrêts ; u (s), s (m), v (m/s), pente, effort, roulement dB / hauteur, traction dB / hauteur, voix" % [
 		_train_cle, float(l["L"]), duree, (l["stops"] as Array).size()])
 	while u < cycle - 1.0:
@@ -379,6 +390,14 @@ func _tick_train() -> void:
 		var t0: int = Time.get_ticks_usec()
 		sons._t += dt
 		sons._a_bord(dt, r)
+		for c_b in sons._file:
+			if float(c_b[0]) <= sons._t:
+				brefs[c_b[1]] = int(brefs.get(c_b[1], 0)) + 1
+				if String(c_b[1]) == "train_freinage":
+					u_frein = u
+		if u_frein >= 0.0 and absf(float(e["v"])) < 0.05:
+			avances.append(u - u_frein)
+			u_frein = -1.0
 		sons._jouer_file()
 		us_tot += Time.get_ticks_usec() - t0
 		n += 1
@@ -399,6 +418,11 @@ func _tick_train() -> void:
 	print("relevés à pleine vitesse et à l'arrêt [roulement dB, hauteur, traction dB, hauteur, pente, effort] : " + str(par_phase))
 	print("annonces : %d — %s" % [annonces.size(), " | ".join(annonces)])
 	print("coût sons_trains : %.1f µs par appel (%d appels) ; voix au plus : %d" % [float(us_tot) / maxi(n, 1), n, voix_max])
+	print("sons brefs joués : %s ; train_freinage lancé avant l'arrêt de (s) : %s" % [str(brefs), str(avances)])
+	if sons._sons.has("train_freinage"):
+		_verif("train_freinage lancé à chaque arrêt, %.1f s avant (à 1,5 s près)" % SonsTrains.T_ARRET_FREINAGE,
+				not avances.is_empty() and avances.all(func(a): return absf(float(a) - SonsTrains.T_ARRET_FREINAGE) < 1.5), str(avances))
+		_verif("autant de démarrages que de freinages (à un près)", absi(int(brefs.get("train_demarrage", 0)) - int(brefs.get("train_freinage", 0))) <= 1)
 	var arrets: int = (l["stops"] as Array).filter(func(st): return String(st["nom"]) != "" and not bool(st.get("garage", false))).size()
 	_verif("une annonce par arrêt et par sens (%d arrêts nommés)" % arrets, annonces.size() >= 2 * (arrets - 1), "%d annonces" % annonces.size())
 	if par_phase.has("montee") and par_phase.has("descente"):

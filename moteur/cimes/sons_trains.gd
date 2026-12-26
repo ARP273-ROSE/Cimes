@@ -19,7 +19,8 @@
 extends Node
 
 const DOSSIER: String = "res://sounds/trains/"
-const NOMS: Array = ["train_cremaillere", "train_cremaillere_lent", "train_cremaillere_moyen", "train_traction", "train_gong", "train_portes", "train_depart", "train_arret", "quai_foule"]
+const NOMS: Array = ["train_cremaillere", "train_cremaillere_lent", "train_cremaillere_moyen", "train_traction", "train_gong", "train_portes", "train_depart", "train_arret", "quai_foule",
+	"train_demarrage", "train_freinage", "train_sifflet"]
 const BOUCLES: Array = ["train_cremaillere", "train_cremaillere_lent", "train_cremaillere_moyen", "train_traction", "quai_foule"]
 ## Boucles de roulement à plusieurs vitesses (prises privées de la descente, si elles sont là) : [nom, vitesse de la prise
 ## rapportée à la pleine, V_PRISE]. Rapports lus sur la raie d'engrènement des prises (128, 162, 184 Hz) : 0,70 et 0,88 ;
@@ -32,6 +33,13 @@ const PALIERS: Array = [["train_cremaillere_lent", 0.70], ["train_cremaillere_mo
 ## V_PRISE ; 38,5 Hz = 3,85 m/s (13,9 km/h) pour la boucle très lente, d'où son rapport 0,462. ESTIMÉ : que ces raies
 ## soient bien l'engrènement (elles suivent la vitesse et leurs harmoniques sont nettes ; non écouté).
 const DOSSIER_PRISES: String = "res://sounds/trains/prises/"
+## Autres prises publiques (26/12/2026), montée vers le col filmée à l'avant de la rame (chaîne « AKSense - Zurich », avec
+## l'accord de l'auteur ; minutage dans outils/sons_jungfrau_reels.py) : train_traction (boucle, en tunnel à la vitesse de
+## ligne) remplace la traction synthétisée, mêmes courbes ; train_demarrage (les raies de la traction montent pendant
+## 8 s) au départ ; train_freinage, lancé pour que l'arrêt de la prise (T_ARRET_FREINAGE) tombe sur l'arrêt prévu de la
+## rame ; train_sifflet à la place du signal de départ synthétisé (un coup de sifflet précède le départ dans la prise ;
+## ESTIMÉ : qu'il soit donné à chaque départ). Sans ces fichiers, rien ne change. Non écouté : choisi sur spectrogrammes.
+const T_ARRET_FREINAGE: float = 11.8      # s : instant de l'arrêt dans train_freinage
 const PALIER_TRES_LENT: Array = ["train_cremaillere_tres_lent", 0.462]
 static var sans_prives: bool = false   # (bancs : comme dans le jeu public, sans les prises privées)
 const PAS_ABT: float = 0.12               # m : pas de la crémaillère Abt (deux lames décalées d'un demi-pas)
@@ -279,12 +287,19 @@ func _roulement(db: float, vr: float, cremaillere: bool, delta: float) -> void:
 			w = 1.0
 			h = clampf(vr * 0.5, 0.15, 1.6)
 		var d: float = db + 20.0 * log(w) / log(10.0) if w > 0.01 else -60.0
-		_boucle(e[0], e[1], maxf(d, -60.0), h, delta)
+		# (une boucle sortie du mélange se tait en 0,25 s : avec une prise longue sur la voix C — démarrage, freinage —
+		# trois boucles en fondu auraient fait cinq voix)
+		_boucle(e[0], e[1], maxf(d, -60.0), h, delta, 40.0 if w > 0.01 else 240.0)
 
 
 func _bref(nom: String, db: float, apres: float = 0.0) -> void:
 	if _sons.has(nom):
 		_file.append([_t + apres, nom, db])
+
+
+## Signal de départ : le sifflet de la prise s'il est là, sinon le signal synthétisé.
+func _son_depart() -> String:
+	return "train_sifflet" if _sons.has("train_sifflet") else "train_depart"
 
 
 func _jouer_file() -> void:
@@ -340,7 +355,9 @@ func _a_bord(delta: float, r: Dictionary) -> void:
 	elif _portes_prec >= 1.0 and p < 1.0:
 		_bref("train_portes", -6.0)
 	elif _portes_prec > 0.0 and p <= 0.0:
-		_bref("train_depart", -10.0, 0.6)
+		_bref(_son_depart(), -10.0, 0.6)
+	if absf(_v_prec) < 0.05 and absf(v) >= 0.05:
+		_bref("train_demarrage", -8.0)
 	_portes_prec = p
 	_v_prec = v
 	# approche d'un arrêt : gong puis annonce (texte à l'écran de la rame et au bandeau)
@@ -352,6 +369,13 @@ func _a_bord(delta: float, r: Dictionary) -> void:
 	if pa.is_empty():
 		return
 	var liste: Array = pa["liste"]
+	# freinage : la prise part T_ARRET_FREINAGE avant l'arrêt prévu (si l'on est déjà plus près, elle ne part pas)
+	if String(pa["actuel"]) == "" and not liste.is_empty() and absf(v) > 0.5 and float(liste[0][1]) < T_ARRET_FREINAGE \
+			and float(liste[0][1]) > T_ARRET_FREINAGE - 1.0:
+		var cle_f: String = "frein:%s:%s:%s:%s" % [String(l["cle"]), str(r["phase"]), String(liste[0][0]), str(e["vers_debut"])]
+		if not _annonces.has(cle_f) or _t - float(_annonces[cle_f]) > 60.0:
+			_annonces[cle_f] = _t
+			_bref("train_freinage", -8.0)
 	if String(pa["actuel"]) == "" and not liste.is_empty() and float(liste[0][1]) < T_ANNONCE and absf(v) > 0.5:
 		var cle: String = "%s:%s:%s:%s" % [String(l["cle"]), str(r["phase"]), String(liste[0][0]), str(e["vers_debut"])]
 		if not _annonces.has(cle) or _t - float(_annonces[cle]) > 120.0:
@@ -454,7 +478,7 @@ func _a_pied(delta: float, sk: Node3D) -> void:
 			if p0 >= 1.0 and p < 1.0:
 				_bref("train_portes", -12.0)
 			elif p0 > 0.0 and p <= 0.0:
-				_bref("train_depart", -10.0, 0.6)
+				_bref(_son_depart(), -10.0, 0.6)
 		proche["portes_son"] = p
 	_boucle(_b, "quai_foule", -18.0 if not _quai.is_empty() else -60.0, 1.0, delta, 20.0)
 	mesure = {"v": float(proche["etat"]["v"]) if not proche.is_empty() else 0.0, "roul_db": _db_total(), "roul_h": _dominant().pitch_scale,

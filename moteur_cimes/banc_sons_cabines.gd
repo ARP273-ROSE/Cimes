@@ -150,6 +150,14 @@ func _tick() -> void:
 			for k in ["(gare, portes ouvertes)", pg + "_gare", pg + "_lanceur_acc", pg + "_ligne"] + (["tcdm_portes_ferme"] if pg == "tcdm" else []):
 				_verif("à bord : " + k, k in _prises)
 			_verif("en ligne, la gare est étouffée", so._etouffe() > 10.0)
+			# annonce de bord au départ : sur les seules lignes qui en ont une (SonsRemontees.ANNONCES_DEPART)
+			var an: String = SonsRemontees.annonce_de(_lg.nom_ligne)
+			var joue: bool = so._annonce != null and so._annonce.playing
+			if an != "" and ResourceLoader.exists(SonsRemontees.DOSSIER + an + ".ogg"):
+				_verif("annonce de bord « %s » lancée à la sortie de la gare aval" % an, joue and so._annonce.volume_db == SonsRemontees.VOLUME_ANNONCE,
+						"%.1f s de %.1f, %.0f dB" % [so._annonce.get_playback_position() if joue else -1.0, so._annonce.stream.get_length() if joue else 0.0, SonsRemontees.VOLUME_ANNONCE])
+			else:
+				_verif("pas d'annonce de bord sur cette ligne (« %s »)" % _lg.nom_ligne, not joue)
 			_fin()
 
 
