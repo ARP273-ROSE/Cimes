@@ -37,6 +37,8 @@ var enneigement: Enneigement = null
 const PanneauxDirections: GDScript = preload("res://scripts/panneaux_directions.gd")
 const AmbiancePistes: GDScript = preload("res://scripts/ambiance_pistes.gd")
 var ambiance: Node3D = null             # piste fermée, bord de crête (AmbiancePistes)
+const PlanPistesPanneau: GDScript = preload("res://scripts/plan_pistes_panneau.gd")
+var plan_pistes: Node3D = null          # panneaux lumineux de plan des pistes (PlanPistesPanneau)
 ## Pistes fermées par réglage (indices de PistesDonnees.PISTES) : `fermer_piste`, `--pistes-fermees=Nom;Nom`. Le jeu
 ## n'avait d'état ouvert / fermé que pour les pistes des tracés de course (SkieursPistes.pistes_fermees) : les deux
 ## s'ajoutent dans `pistes_fermees()`.
@@ -211,6 +213,13 @@ func construire(r: ReliefBuilder) -> void:
 	ambiance.name = "AmbiancePistes"
 	add_child(ambiance)
 	await ambiance.construire(self, directions)
+	if _abandon:
+		return
+	# panneaux lumineux de plan des pistes, voyants ouvert / fermé (25/12/2026)
+	plan_pistes = PlanPistesPanneau.new()
+	plan_pistes.name = "PlanPistes"
+	add_child(plan_pistes)
+	await plan_pistes.construire(self, directions)
 	if _abandon:
 		return
 	# canons à neige et perches en bord des pistes basses (22/12/2026)
