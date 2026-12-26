@@ -19,7 +19,8 @@ extends FuniAirLibre
 ## vis entraîné par l'arbre de la poulie ; gares : halle des quais (toit suivant la pente, pignon bardé de bois
 ## vert-de-gris, ardoise), deux volées d'escaliers de pierre de part et d'autre de la voie, gare basse à murs enduits
 ## sur soubassement de pierre sombre, grandes baies au nord, perron ; gare haute en moellons de basalte, petites
-## ouvertures, poste de conduite vitré au bout de la voie ; pont de pierre d'un chemin à 145 m du départ.
+## ouvertures, poste de conduite vitré au bout de la voie ; passerelle d'un chemin à 145 m du départ (culées de
+## pierre, tablier plat, garde-corps de fer).
 ## ESTIMÉ : toutes les cotes des bâtiments et des organes hors celles citées, la répartition du rapport total
 ## (490 tr/min pour 1 m/s sur une poulie de 4 m : 102,6) entre courroie (2,05), premier étage (5) et second étage
 ## (10), les diamètres de la contre-poulie (2,6 m) et de la poulie de guidage (3 m), les teintes, les textes des
@@ -914,42 +915,71 @@ func _denture(piv: Node3D, r: float, l: float, y: float, n: int, chevrons: bool,
 			RemonteeKit.boite(piv, Vector3(0.08, l, pas * 0.5), Transform3D(b, b * Vector3(r + 0.025, y, 0)), m)
 
 
-## Pont de pierre d'un chemin au-dessus de la voie (abscisse le long des rails) : deux culées, voûte, parapets.
+## Passerelle d'un chemin au-dessus de la voie (abscisse le long des rails), d'après les photos du lieu : deux culées
+## de moellons, tablier plat et mince sur deux poutrelles, garde-corps de fer à barreaux fins. Là-bas la voie est en
+## tranchée et le chemin arrive de plain-pied ; le relief du jeu n'a pas la tranchée : deux volées d'escalier légères
+## (limons, marches de bois, main courante) descendent jusqu'au terrain — ESTIMÉ, comme toutes les cotes.
 func _pont(g: Node3D, s: float) -> void:
 	var xf: Transform3D = xf_rail(s)
 	var u: Vector3 = Vector3(-xf.basis.z.x, 0.0, -xf.basis.z.z).normalized()
 	var F: Transform3D = Transform3D(Basis(u.cross(Vector3.UP), Vector3.UP, -u), xf.origin)
-	var h: float = 4.6               # sous la clé, au-dessus des rails — ESTIMÉ
-	var lx: float = 2.4              # demi-ouverture — ESTIMÉ
-	var lt: float = 3.0              # largeur du chemin — ESTIMÉ
+	var h: float = 4.5               # dessous du tablier au-dessus des rails (gabarit de la voiture dans la pente) — ESTIMÉ
+	var lx: float = 1.9              # demi-ouverture — ESTIMÉ
+	var lt: float = 2.2              # largeur du chemin — ESTIMÉ
+	var ep: float = 0.9              # épaisseur d'une culée — ESTIMÉ
+	var yt: float = h + 0.24         # dessus du tablier
+	var fer: String = "vert_wagon_fonce"
 	for sx in [-1.0, 1.0]:
 		var bas: float = _sol_l(_p(F, true, sx * (lx + 1.0), 0.0, 0.0)) - F.origin.y - 1.0
-		_bloc(g, F, true, sx * lx, sx * (lx + 2.2), minf(bas, -1.0), h + 0.5, -lt * 0.5, lt * 0.5, "andesite", true)
-	# rampes du chemin, de part et d'autre : le relief du jeu n'a pas la tranchée du lieu — ESTIMÉ (escaliers de pierre, marches de 0,20 × 0,40 m)
-	for sx in [-1.0, 1.0]:
-		var x_d: float = lx + 2.2
-		var y_d: float = h + 0.5
-		var pas_r: float = 0.4
-		for k in range(40):
-			var xm: float = x_d + (float(k) + 0.5) * pas_r
-			var sol_r: float = _sol_l(_p(F, true, sx * xm, 0.0, 0.0)) - F.origin.y
-			var y_r: float = y_d - float(k + 1) * 0.2
+		_bloc(g, F, true, sx * lx, sx * (lx + ep), minf(bas, -1.0), h, -lt * 0.5, lt * 0.5, "pierre", true)
+		# chaînes d'angle et sommier de pierre claire
+		for st0 in [-1.0, 1.0]:
+			_bloc(g, F, true, sx * (lx - 0.03), sx * (lx + 0.22), minf(bas, -1.0), h, st0 * (lt * 0.5 - 0.16), st0 * (lt * 0.5 + 0.03), "joint_clair")
+		_bloc(g, F, true, sx * (lx - 0.06), sx * (lx + ep + 0.04), h - 0.22, h, -lt * 0.5 - 0.05, lt * 0.5 + 0.05, "joint_clair")
+	# tablier : dalle mince sur deux poutrelles de rive
+	_bloc(g, F, true, -lx - ep, lx + ep, h + 0.10, yt, -lt * 0.5, lt * 0.5, "beton", true)
+	for st in [-1.0, 1.0]:
+		_bloc(g, F, true, -lx - ep, lx + ep, h, h + 0.20, st * lt * 0.5 - 0.07, st * lt * 0.5 + 0.02, fer)
+	# garde-corps du tablier : montants, lisse haute, lisse basse, barreaux fins
+	var x_g: float = lx + ep
+	for st2 in [-1.0, 1.0]:
+		var tg: float = st2 * (lt * 0.5 - 0.04)
+		RemonteeKit.barre(g, _p(F, true, -x_g, yt + 1.0, tg), _p(F, true, x_g, yt + 1.0, tg), 0.022, fer, 6)
+		RemonteeKit.barre(g, _p(F, true, -x_g, yt + 0.12, tg), _p(F, true, x_g, yt + 0.12, tg), 0.014, fer, 5)
+		var nb: int = int(round(2.0 * x_g / 0.14))
+		for ib in range(nb + 1):
+			var xb: float = -x_g + 2.0 * x_g * float(ib) / float(nb)
+			var gros: bool = ib % 10 == 0 or ib == nb
+			RemonteeKit.barre(g, _p(F, true, xb, yt, tg), _p(F, true, xb, yt + 1.0, tg), 0.02 if gros else 0.007, fer, 4)
+	# volées d'escalier, de part et d'autre : marches de 0,18 × 0,30 m sur deux limons, béquilles tous les 2,4 m
+	for sx2 in [-1.0, 1.0]:
+		var pas_r: float = 0.30
+		var x_fin: float = x_g
+		var y_fin: float = yt
+		for k in range(60):
+			var xm: float = x_g + (float(k) + 0.5) * pas_r
+			var sol_r: float = _sol_l(_p(F, true, sx2 * xm, 0.0, 0.0)) - F.origin.y
+			var y_r: float = yt - float(k + 1) * 0.18
 			if y_r <= sol_r + 0.05:
 				break
-			_bloc(g, F, true, sx * (xm - pas_r * 0.5), sx * (xm + pas_r * 0.5), sol_r - 0.8, y_r, -lt * 0.5, lt * 0.5, "andesite", true)
-			for st in [-1.0, 1.0]:
-				_bloc(g, F, true, sx * (xm - pas_r * 0.5), sx * (xm + pas_r * 0.5), y_r, y_r + 0.9, st * lt * 0.5 - 0.2, st * lt * 0.5 + 0.2, "andesite")
-	var nv: int = 9
-	for k in range(nv):
-		var a0: float = PI * float(k) / float(nv)
-		var a1: float = PI * float(k + 1) / float(nv)
-		var q0: Vector3 = _p(F, true, -lx * cos(a0), h - 1.4 + 1.4 * sin(a0), 0.0)
-		var q1: Vector3 = _p(F, true, -lx * cos(a1), h - 1.4 + 1.4 * sin(a1), 0.0)
-		RemonteeKit.poutre(g, q0, q1, lt, 0.35, "pierre", Vector3.UP)
-	_bloc(g, F, true, -lx - 0.1, lx + 0.1, h, h + 0.5, -lt * 0.5, lt * 0.5, "andesite", true)
-	for st in [-1.0, 1.0]:
-		_bloc(g, F, true, -lx - 2.2, lx + 2.2, h + 0.5, h + 1.4, st * lt * 0.5 - 0.2, st * lt * 0.5 + 0.2, "andesite", true)
-		_bloc(g, F, true, -lx - 2.25, lx + 2.25, h + 1.4, h + 1.48, st * lt * 0.5 - 0.25, st * lt * 0.5 + 0.25, "pierre")
+			x_fin = xm + pas_r * 0.5
+			y_fin = y_r
+			_bloc(g, F, true, sx2 * (xm - pas_r * 0.5), sx2 * (xm + pas_r * 0.5), y_r - 0.05, y_r, -lt * 0.5 + 0.06, lt * 0.5 - 0.06, "bois_grise")
+			_murs.append([Vector3(pas_r, 0.18, lt), Transform3D(F.basis, _p(F, true, sx2 * xm, y_r - 0.09, 0.0))])
+			if k % 8 == 7:
+				for st3 in [-1.0, 1.0]:
+					_bloc(g, F, true, sx2 * (xm - 0.05), sx2 * (xm + 0.05), sol_r - 0.5, y_r - 0.05, st3 * (lt * 0.5 - 0.05) - 0.05, st3 * (lt * 0.5 - 0.05) + 0.05, fer)
+		if x_fin > x_g + 0.1:
+			for st4 in [-1.0, 1.0]:
+				var tl: float = st4 * (lt * 0.5 - 0.04)
+				var a0: Vector3 = _p(F, true, sx2 * x_g, yt - 0.09, tl)
+				var a1: Vector3 = _p(F, true, sx2 * x_fin, y_fin - 0.09, tl)
+				RemonteeKit.poutre(g, a0 + Vector3.DOWN * 0.10, a1 + Vector3.DOWN * 0.10, 0.05, 0.20, fer, Vector3.UP)
+				RemonteeKit.barre(g, a0 + Vector3.UP * 1.09, a1 + Vector3.UP * 1.09, 0.022, fer, 6)
+				var nm: int = maxi(1, int(round((x_fin - x_g) / 1.2)))
+				for im in range(nm + 1):
+					var q: Vector3 = a0.lerp(a1, float(im) / float(nm))
+					RemonteeKit.barre(g, q, q + Vector3.UP * 1.09, 0.016, fer, 5)
 
 
 # --- vie de la machinerie ----------------------------------------------------------------------------------------------
