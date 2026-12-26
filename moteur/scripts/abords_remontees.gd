@@ -139,7 +139,7 @@ static func portique_sortie(g: Node3D, o: Vector3, piquet: Vector3, vers: float 
 		var u: Vector3 = Vector3(cos(a), 0, sin(a))
 		for j in range(4):
 			var y: float = 0.55 + 0.36 * j
-			RemonteeKit.barre(g, ax + Vector3(0, y, 0), ax + Vector3(0, y, 0) + u * (absf(l) * 0.5 - 0.07), 0.016, "galva", 5)
+			RemonteeKit.barre(g, ax + Vector3(0, y, 0), ax + Vector3(0, y, 0) + u * (absf(l) * 0.5 - 0.07), 0.024, "galva", 6)
 	# deux cordes du poteau au piquet de bois
 	_poteau_bois(g, piquet)
 	for h in [0.55, H_POTEAU - 0.12]:
