@@ -11,8 +11,9 @@ extends RefCounted
 ##   solaire      boîte noire couverte de panneaux photovoltaïques en bas ; coque sombre dans le rocher en haut
 ##   voute_bois   voûte de bois lamellé-collé posée au-dessus de la salle, pignon vitré à résille de bois en bas ;
 ##                boîte de bardage sombre encastrée dans le rocher en haut
+##   halle_verre  halle légère : portiques d'acier, toit cintré mince, bandeau vitré (ESTIMÉ, sans reportage)
 
-const STYLES: Array = ["beton_verre", "lames_bois", "solaire", "voute_bois"]
+const STYLES: Array = ["beton_verre", "lames_bois", "solaire", "voute_bois", "halle_verre"]
 
 
 ## Matières de la salle : [piliers et soubassement, parois pleines].
@@ -21,6 +22,8 @@ static func matieres(style: String, aval: bool) -> Array:
 		return ["pierre", "cabine_noire"]
 	if style == "solaire" or (style == "voute_bois" and not aval):
 		return ["beton", "peinture_anthracite"]
+	if style == "halle_verre":
+		return ["beton", "blanc_plaque"]
 	return ["beton", "beton"]
 
 
@@ -28,7 +31,7 @@ static func matieres(style: String, aval: bool) -> Array:
 static func charpente(style: String) -> String:
 	if style == "":
 		return "cabine_rouge"
-	return "galva_pylone" if style == "voute_bois" else "peinture_gris"
+	return "galva_pylone" if style in ["voute_bois", "halle_verre"] else "peinture_gris"
 
 
 ## Pilier rond du demi-tour.
@@ -119,6 +122,8 @@ static func toit(lg: LigneRemontee, g: Node3D, style: String, aval: bool, hx: fl
 							"blanc_plaque" if (k + r) % 2 == 0 else "peinture_gris")
 	elif style == "voute_bois" and aval:
 		_voute_bois(lg, g, hx, hr, z_av, z_ar, sg)
+	elif style == "halle_verre":
+		_halle_verre(g, hx, hr, z_av, z_ar, sg)
 	elif style == "lames_bois" and aval:
 		# toit plat débordant, clair dessous ; lames de bois verticales tout autour, au-dessus du passage
 		RemonteeKit.boite_en(g, Vector3(2.0 * hx + 3.0, 0.40, lz + 3.0), Vector3(0, hr + 0.20, zm), "peinture_anthracite")
@@ -222,3 +227,42 @@ static func _voute_bois(lg: LigneRemontee, g: Node3D, hx: float, hr: float, z_av
 	_voile_z(g, -hx, hx, hr - 0.2, haut, zr, "bois_meleze")
 	for sx in [-1.0, 1.0]:
 		_voile_z(g, sx * (hx - 0.1), sx * (W - 0.2), -0.3, haut, zr, "bois_meleze")
+
+
+## Halle légère (ESTIMÉ : pas de reportage de la ligne) : portiques d'acier extérieurs, toit mince cintré en travers,
+## bandeau vitré continu entre les murs et le toit, auvent côté ligne.
+static func _halle_verre(g: Node3D, hx: float, hr: float, z_av: float, z_ar: float, sg: float) -> void:
+	var W: float = hx + 1.6
+	var y0: float = hr + 1.2
+	var H: float = hr + 3.0
+	var z0: float = z_av - sg * 3.0
+	var z1: float = z_ar + sg * 0.8
+	var zc: float = (z0 + z1) * 0.5
+	var l: float = absf(z1 - z0)
+	_arc(g, W, y0, H, zc, l, 0.16, 0.0, "blanc_plaque", 14)
+	_arc(g, W, y0, H, zc, l - 0.2, 0.20, -0.18, "neige_damee", 10, PI * 0.12, PI * 0.88)
+	var haut: Callable = func(x: float) -> float: return Habillage3S._y_voute(x, W, y0, H) - 0.1
+	# bandeau vitré entre le haut des murs et le toit, sur les deux longs côtés et les deux pignons
+	for sx in [-1.0, 1.0]:
+		var x: float = sx * (hx + 0.13)
+		var yh: float = float(haut.call(x))
+		_faces(g, [[Vector3(x, hr, z_av), Vector3(x, hr, z_ar), Vector3(x, yh, z_ar), Vector3(x, yh, z_av)]], "vitre_teintee", false)
+		RemonteeKit.boite_en(g, Vector3(0.12, 0.12, absf(z_ar - z_av)), Vector3(x, hr + 0.06, (z_av + z_ar) * 0.5), "galva_pylone")
+	for z in [z_av, z_ar]:
+		_voile_z(g, -hx, hx, hr, haut, z, "vitre_teintee", false)
+	# portiques : deux poteaux d'acier hors des murs et un arc sous le toit, tous les 6 m environ
+	var n_a: int = maxi(2, int(l / 6.0))
+	for k in range(n_a + 1):
+		var z: float = lerpf(z0 + sg * 0.2, z1 - sg * 0.2, float(k) / n_a)
+		_arc(g, W, y0, H, z, 0.24, 0.45, 0.30, "galva_pylone", 14)
+		if (z - z_av) * sg > -0.5:
+			for sx in [-1.0, 1.0]:
+				RemonteeKit.boite_en(g, Vector3(0.30, y0 + 0.3, 0.24), Vector3(sx * (W - 0.35), (y0 + 0.3) * 0.5 - 0.15, z), "galva_pylone")
+				RemonteeKit.poutre(g, Vector3(sx * (W - 0.35), hr * 0.55, z), Vector3(sx * (hx + 0.2), hr * 0.55, z), 0.16, 0.16, "galva_pylone")
+	# meneaux du bandeau
+	var n_m: int = maxi(2, int(absf(z_ar - z_av) / 2.0))
+	for sx in [-1.0, 1.0]:
+		var x: float = sx * (hx + 0.13)
+		var yh: float = float(haut.call(x))
+		for k in range(n_m + 1):
+			RemonteeKit.boite_en(g, Vector3(0.08, yh - hr, 0.08), Vector3(x, (yh + hr) * 0.5, lerpf(z_av, z_ar, float(k) / n_m)), "galva_pylone")
