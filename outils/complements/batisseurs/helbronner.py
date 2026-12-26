@@ -39,6 +39,12 @@ AVANCEES = [(-10.5, 5.0), (-0.5, 2.0), (9.7, 5.0)]    # (w du centre, largeur), 
 # Niveaux du jeu (lus au banc, relatifs à SOL) : quai d'arrivée de la Skyway, quai du Panoramic
 Y_SKY = -1.07
 Y_PANO = -1.07                     # (même niveau : palier commun posé par main())
+# Sols des deux halles : 2 cm SOUS le palier (terrain aplani à SOL + Y_SKY, qui porte toujours) et 6 cm sous la dalle
+# de quai du jeu (dessus à + 4 cm), et le terrain n'est pas dessiné sous eux (pièces « percement »). Au niveau du palier
+# ou de la dalle de quai, deux surfaces dans le même plan clignotaient (banc_sols_gares : 423 m² à 1 mm entre le terrain
+# et le sol de la halle du Panoramic, 69 m² à 0,2 mm entre la dalle de quai de la Skyway et le socle relevé de 4 cm).
+D_SOL = -0.02
+L_NEZ_SKY = 3.5                    # devant le nez de la gare du jeu (l = 3,9), le terrain reste dessiné entre les voies
 BAIE_SKY = (-7.6, 8.0)             # face sud-est ouverte devant les deux voies et le quai (w)
 H_BAIE_SKY = 12.9                  # … jusque sous le plancher du dernier niveau
 PORTE = (0.0, 3.0)                 # porte entre les deux halles (w), face nord-ouest, derrière le quai de la Skyway
@@ -73,13 +79,13 @@ def gare() -> dict:
     h_tot = H_NIV * N_NIV
     l0, l1, w0, w1 = cl - L / 2, cl + L / 2, cw - W / 2, cw + W / 2
     # socle enterré (béton) : la gare est ancrée dans la roche ; son dessus est le sol de la halle, au niveau du quai du jeu
-    # (4 cm au-dessus du terrain aplani : au même niveau, les deux surfaces clignotaient)
+    # (2 cm sous le terrain aplani, qui n'est pas dessiné dans la gare : D_SOL)
     # (sous le quai du jeu, le socle s'arrête 1,6 m plus bas : plein jusqu'au niveau du quai, il comblait les baies où
     # les cabines de la Skyway descendent en arrivant — mesuré au banc de gabarit, caisse 0,6 m sous le quai)
     lq, wq0, wq1 = -7.5, -6.0, 7.0
-    boite(p, l0, lq, w0, w1, -14.0, Y_SKY + 0.04, "beton")
-    boite(p, lq, l1, w0, wq0, -14.0, Y_SKY + 0.04, "beton")
-    boite(p, lq, l1, wq1, w1, -14.0, Y_SKY + 0.04, "beton")
+    boite(p, l0, lq, w0, w1, -14.0, Y_SKY + D_SOL, "beton")
+    boite(p, lq, l1, w0, wq0, -14.0, Y_SKY + D_SOL, "beton")
+    boite(p, lq, l1, wq1, w1, -14.0, Y_SKY + D_SOL, "beton")
     boite(p, lq, l1, wq0, wq1, -14.0, Y_SKY - 1.6, "beton")
     # halle d'arrivée de la Skyway sur les trois premiers niveaux : vide, ceinte de verre ; la face sud-est est ouverte
     # devant les deux voies et le quai, la face nord-ouest par la porte de la halle du Panoramic
@@ -127,6 +133,13 @@ def gare() -> dict:
         p.boite([l_c, 3 * H_NIV - 0.5, w], [l_l + 0.4, 0.5, larg + 0.4], "acier_blanc")
         p.boite([l_c, -14.0, w], [l_l, 14.0 + H_NIV - 0.5, larg], "beton")
     halle_panoramic(p, l0 + 1.2)
+    # terrain non dessiné sous les sols (il porte toujours) : le corps jusqu'au nez du quai du jeu, les deux côtés des
+    # baies devant lui, la halle du Panoramic
+    for la, lb, wa, wb in ((l0 + 0.05, L_NEZ_SKY, w0 + 0.05, w1 - 0.05), (L_NEZ_SKY, l1 - 0.05, w0 + 0.05, wq0),
+                           (L_NEZ_SKY, l1 - 0.05, wq1, w1 - 0.05),
+                           (PANO["l_nez"] - 1.0, l0 + 0.05, PANO["w"][0], PANO["w"][1])):
+        p.append(dict(f="percement", c=[round((la + lb) / 2, 2), round(Y_SKY - 0.5, 2), round((wa + wb) / 2, 2)],
+                      t=[round(lb - la, 2), 1.0, round(wb - wa, 2)]))
     return dict(cle="gare_skyway_helbronner", nom="Gare Skyway de la Pointe Helbronner", x=O[0], z=O[1], y=SOL,
                 cap=CAP, pieces=p, remplace=[emprise((O[0] + 0.545 * 0.5, O[1] + 0.839 * 0.5), CAP, 44.0, 30.0),
                                              emprise(_monde(-38.5, 7.0), CAP, 40.0, 24.0)])
@@ -143,7 +156,7 @@ def halle_panoramic(p: Pieces, l_fond: float) -> None:
     y0, y1 = Y_PANO, Y_PANO + PANO["h"]
     y2 = y1 + H_CAISSE_PLUS              # toit de la caisse claire, plus haut que celui de l'arrière
     boite(p, la - 0.6, lb, wa - 0.6, wb + 0.6, -14.0, y0 - 0.6, "moellons")
-    boite(p, la, lb, wa, wb, y0 - 0.6, y0, "beton")
+    boite(p, la, lb, wa, wb, y0 - 0.6, y0 + D_SOL, "beton")
     for w0, w1 in ((wa - 0.4, wa), (wb, wb + 0.4)):
         boite(p, la, lc, w0, w1, y0, y2, "blanc_gris")
         boite(p, lc, lb, w0, w1, y0, y1, "moellons")
@@ -196,6 +209,8 @@ def main() -> None:
         d["matieres"].setdefault(k, MATIERES.get(k, {"c": [0.82, 0.83, 0.82], "rug": 0.6}))
     # (même place dans la liste : l'ordre des édifices ne change pas)
     rang = next((i for i, e in enumerate(d.get("edifices", [])) if e.get("cle") == neuf["cle"]), len(d.get("edifices", [])))
+    # (chemins de la foule ajoutés à la main dans le complément : gardés)
+    neuf["pieces"] += [q for e in d.get("edifices", []) if e.get("cle") == neuf["cle"] for q in e["pieces"] if q.get("f") == "chemin"]
     d["edifices"] = [e for e in d.get("edifices", []) if e.get("cle") != neuf["cle"]]
     d["edifices"].insert(rang, neuf)
     # les deux gares étaient l'une dans l'autre : départ du Panoramic avancé sur son axe, hors de la gare de la Skyway ;

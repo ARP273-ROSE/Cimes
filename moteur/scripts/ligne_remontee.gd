@@ -2703,7 +2703,7 @@ func _gare(aval: bool) -> void:
 	var deja_batie: bool = batie == "les_deux" or batie == ("aval" if aval else "amont")
 	if not teleski() and not deja_batie:
 		var tri_t: PackedVector3Array = await _terrassement(aval)
-		var mt: MeshInstance3D = await _mesh_terrassement(tri_t, y0, _socle_gare(aval))
+		var mt: MeshInstance3D = await _mesh_terrassement(tri_t, y0, _socle_gare(aval), ReliefBuilder.sur_palier(String(name), aval))
 		g.add_child(mt)
 		if mt.has_meta("socle"):
 			# (frère, pas enfant : la fusion de la gare libère le terrassement avant de reprendre ses enfants)
@@ -3099,7 +3099,7 @@ func _terrassement(aval: bool) -> PackedVector3Array:
 
 ## Maillage du terrassement (neige damée, double face, normales vers le
 ## haut et l'extérieur), dans le repère de la gare (posée à y0).
-func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = []) -> MeshInstance3D:
+func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], palier: bool = false) -> MeshInstance3D:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# socle bâti : flancs (faces peu inclinées vers le haut) dans son matériau, dessus enneigé
@@ -3129,7 +3129,9 @@ func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = []) -
 		var s_t: SurfaceTool = st_f if st_f != null and n.y < 0.6 else st
 		# dessus du terrassement 5 cm sous son niveau : là où le relief est nivelé jusqu'au quai (pièces de plain-pied),
 		# les deux surfaces étaient confondues et se disputaient l'affichage (plaques grises au pied de l'Aiguille Percée)
-		var bas: float = 0.05 if s_t == st else 0.0
+		# (gare sur un palier : le relief aplani au niveau du quai est la seule surface, le dessus passe 12 cm dessous —
+		# à 5 cm, les deux se recoupaient à plat au bord du palier, banc_sols_gares)
+		var bas: float = (0.12 if palier else 0.05) if s_t == st else 0.0
 		for v in ordre:
 			s_t.set_normal(n)
 			s_t.add_vertex(v - Vector3(0, y0 + bas, 0))

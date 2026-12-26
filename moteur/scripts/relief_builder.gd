@@ -2604,6 +2604,15 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 	return {}
 
 
+## La gare est-elle sur un palier commun (table PALIERS) ?
+static func sur_palier(cle: String, aval: bool) -> bool:
+	for pl in DonneesStation.table("PALIERS"):
+		for g in pl[0]:
+			if String(g[0]) == cle and bool(g[1]) == aval:
+				return true
+	return false
+
+
 func _amenagement_palier(k: int) -> Dictionary:
 	var pl: Array = DonneesStation.table("PALIERS")[k]
 	var y: float = float(pl[1])
