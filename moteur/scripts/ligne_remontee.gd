@@ -3454,8 +3454,10 @@ func _gare_3s(g: Node3D, znez: float, zc: float, aval: bool) -> void:
 	var zm: float = (z_av + z_ar) * 0.5
 	var lz: float = absf(z_ar - z_av)
 	# dalle de béton de la salle, sous les quais, autour de la fosse (sinon la neige du terrassement y entrait)
-	if aval:
-		var fo: Array = Machinerie3S.new(self).fosse(true)
+	# (en haut aussi pour une gare à l'allure propre : salle fermée de béton, la neige et ses traces de ski en
+	# couvraient le sol — vues du 26/12/2026 ; la ligne d'origine garde sa salle ouverte sur la neige)
+	if aval or String(reglage("style_gare", "")) != "":
+		var fo: Array = Machinerie3S.new(self).fosse(aval)
 		var z0_d: float = minf(z_av, z_ar)
 		var z1_d: float = maxf(z_av, z_ar)
 		var x0_f: float = float(fo[0])
