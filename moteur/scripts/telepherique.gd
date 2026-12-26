@@ -229,7 +229,8 @@ func a_urgence() -> float:
 ## (_charges_ponctuelles), que le chariot suit comme le câble dessiné.
 func _parametres_chainette() -> void:
 	var dp: float = float(reglage("diametre_porteur", 50.0))
-	var w: float = 2.0 * 0.0056 * dp * dp * 9.81
+	# (réglage « masse_porteur » : kg par mètre de voie, pour une ligne à un seul porteur dont la section est connue)
+	var w: float = float(reglage("masse_porteur", 2.0 * 0.0056 * dp * dp)) * 9.81
 	_a_montee = tension_h() / w
 	_a_descente = _a_montee
 

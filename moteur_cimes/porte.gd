@@ -604,6 +604,8 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			e["diametre_porteur"] = float(v["diametre_porteur"])
 		if _nombre_dans((v as Dictionary).get("tension_h"), 1.0e5, 1.0e7):
 			e["tension_h"] = float(v["tension_h"])
+		if _nombre_dans((v as Dictionary).get("masse_porteur"), 2.0, 80.0):
+			e["masse_porteur"] = float(v["masse_porteur"])
 		if (v as Dictionary).get("chariot") is String and String(v["chariot"]) in ["rouge", "gris"]:
 			e["chariot"] = String(v["chariot"]) if String(v["chariot"]) == "rouge" else ""
 		if (v as Dictionary).get("cavaliers") is bool:

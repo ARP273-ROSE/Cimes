@@ -764,9 +764,12 @@
    "tracteurs": 2,
    "cavaliers": false,
    "voie": 8.0,
+   "diametre_porteur": 48,
+   "masse_porteur": 12.6,
+   "tension_h": 600000,
    "tracteur": {
-    "diametre": 28,
-    "tension": 60
+    "diametre": 27.8,
+    "tension": 125
    }
   },
   "tph30_sancy_1": {
@@ -776,9 +779,12 @@
    "tracteurs": 2,
    "cavaliers": false,
    "voie": 7.0,
+   "diametre_porteur": 40,
+   "masse_porteur": 9.0,
+   "tension_h": 480000,
    "tracteur": {
     "diametre": 24,
-    "tension": 45
+    "tension": 90
    }
   },
   "tph6_charlannes": {
