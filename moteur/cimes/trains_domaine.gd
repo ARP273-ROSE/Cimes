@@ -169,14 +169,27 @@ func _tracer(d: Dictionary) -> Dictionary:
 		var cible: PackedFloat32Array = PackedFloat32Array()
 		cible.resize(n)
 		cible.fill(-INF)
+		# (sol visé : le plus haut du sol affiché et du sol à 25 m — maille à 50 m, page web : la fenêtre fine qui suit
+		# la caméra remet le sol à 25 m autour du train, 0,5 à 4 m au-dessus du rail posé sur la maille à 50 m —, sur
+		# l'axe et aux deux bords de la caisse : en dévers, le versant entrait dans la voiture. Banc banc_voie_sol.)
+		var demi_g: float = float(Rame.description(d["rame"])["largeur"]) * 0.5 + 0.25
+		var a_ligne: bool = _relief.has_method("hauteur_ligne")
 		for i in range(n):
 			if ouvr[i] == 0:
-				var h: float = float(_relief.call("hauteur_sol", pts[i].x, pts[i].z))
+				var t: Vector3 = pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]
+				var lat: Vector3 = Vector3(-t.z, 0.0, t.x).normalized() * demi_g
+				var h: float = -INF
+				for q in [pts[i], pts[i] + lat, pts[i] - lat]:
+					var hq: float = float(_relief.call("hauteur_sol", q.x, q.z))
+					if a_ligne:
+						hq = maxf(hq, float(_relief.call("hauteur_ligne", q.x, q.z)))
+					if is_finite(hq):
+						h = maxf(h, hq)
 				if is_finite(h):
 					cible[i] = minf(h + 0.12, ys[i] + 30.0)
 		# deux reprises : la bosse ajoutée est lissée (elle s'étale et perd un peu de hauteur au sommet), le reste dû
 		# est relevé à la seconde
-		for reprise in range(3):
+		for reprise in range(8):
 			var manque: PackedFloat32Array = PackedFloat32Array()
 			manque.resize(n)
 			var reste: float = 0.0
@@ -704,9 +717,9 @@ func _cuire_morceau(l: Dictionary, s0: float, s1: float, evite: bool) -> Diction
 	var fin: Dictionary = {}
 	var e: float = float(l["ecartement"]) * 0.5
 	var hb: float = e + 0.62                # demi-largeur du ballast
-	var profil_sol: Array = [["neige", PackedVector2Array([Vector2(-hb - 2.6, -2.9), Vector2(-hb - 0.45, -0.22), Vector2(-hb, -0.17)])],
+	var profil_sol: Array = [["neige", PackedVector2Array([Vector2(-hb - 5.5, -6.5), Vector2(-hb - 0.45, -0.22), Vector2(-hb, -0.17)])],
 		["ballast", PackedVector2Array([Vector2(-hb, -0.17), Vector2(hb, -0.17)])],
-		["neige", PackedVector2Array([Vector2(hb, -0.17), Vector2(hb + 0.45, -0.22), Vector2(hb + 2.6, -2.9)])]]
+		["neige", PackedVector2Array([Vector2(hb, -0.17), Vector2(hb + 0.45, -0.22), Vector2(hb + 5.5, -6.5)])]]
 	var plat: PackedVector2Array = PackedVector2Array([Vector2(-hb - 0.5, -0.17), Vector2(hb + 0.5, -0.17)])
 	var tablier: PackedVector2Array = PackedVector2Array([Vector2(hb + 0.9, -0.17), Vector2(hb + 0.9, -1.1), Vector2(-hb - 0.9, -1.1), Vector2(-hb - 0.9, -0.17)])
 	var voute: PackedVector2Array = PackedVector2Array([Vector2(-2.7, -0.17)])
