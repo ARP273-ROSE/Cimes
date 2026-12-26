@@ -3786,6 +3786,8 @@ func _cabine_conducteur(g: Node3D, _znez: float, dz: float, aval: bool) -> void:
 		GareTsfRenvoi.cabanon(g, c, signf(_x_brin(aval)), signf(dz))
 	elif not aval and GareTsd.ancienne(self):
 		Cabanes.motrice(self, g, c, signf(_x_brin(aval)), signf(dz))
+	elif aval and GareTsd.ancienne(self):
+		Cabanes.local_blanc(self, g, c, signf(_x_brin(aval)), signf(dz))
 	elif chalet_moderne():
 		_chalet_moderne(g, c, signf(_x_brin(aval)), signf(dz))
 	else:
@@ -4097,7 +4099,9 @@ func _collisions_fixes() -> void:
 		# colonnes du carénage et cabine du conducteur (téléski : portique
 		# hors de la trace, pas de colonne)
 		if not teleski() and not (alpha != null and alpha.aval == aval):       # (gare alpha : rien sous la poulie)
-			boite.call(Vector3(1.0, H_CABLE_GARE, 1.0), Vector3(0, y0 + H_CABLE_GARE * 0.5, zc))
+			# (gare ancienne à toit en berceau : une seule jambe, au quai ; rien sous la poulie, donc pas de collision là)
+			if not GareTsd.ancienne(self):
+				boite.call(Vector3(1.0, H_CABLE_GARE, 1.0), Vector3(0, y0 + H_CABLE_GARE * 0.5, zc))
 			boite.call(Vector3(1.0, H_CABLE_GARE + Y_CAPOT, 1.0), Vector3(0, y0 + (H_CABLE_GARE + Y_CAPOT) * 0.5, GareCarenage.z_colonne(znez, zc)))
 		# (gare déjà bâtie par la station, réglage « gare_batie » : ni chalet ni cabine du conducteur n'y sont dessinés)
 		var batie: String = String(reglage("gare_batie", ""))
@@ -4228,8 +4232,12 @@ func _portillons(aval: bool) -> void:
 	g.add_child(corps)
 	# bornes de contrôle (photos : Palafour, Paquis) : piliers gris arrondis
 	# avec lecteur de forfait et petit écran
+	var anc: bool = GareTsd.ancienne(self)       # gare ancienne : bornes bleues, bras blancs à plaque « stop », toise
 	for k in range(nb + 1):
 		var x: float = -W * 0.5 + k * lb2
+		if anc:
+			GareTsd.borne_ancienne(g, x)
+			continue
 		RemonteeKit.coussin(g, Vector3(0.22, 1.10, 0.36), Transform3D(Basis.IDENTITY, Vector3(x, 0.55, 0.12)), "alu_pince", 0.10)
 		RemonteeKit.boite_en(g, Vector3(0.20, 0.12, 0.012), Vector3(x, 0.92, -0.065), "noir_mat")
 		RemonteeKit.boite_en(g, Vector3(0.12, 0.06, 0.006), Vector3(x, 0.93, -0.073), "vitre_bleue")
@@ -4250,16 +4258,19 @@ func _portillons(aval: bool) -> void:
 		g.add_child(v)
 		# vantail : cadre en tube inox, deux lisses et un montant
 		var lb: float = lv * sens
-		RemonteeKit.barre(v, Vector3(0, 0.95, 0), Vector3(lb, 0.95, 0), 0.022, "acier", 8)
-		RemonteeKit.barre(v, Vector3(0, 0.55, 0), Vector3(lb, 0.55, 0), 0.018, "acier", 8)
-		RemonteeKit.barre(v, Vector3(lb, 0.55, 0), Vector3(lb, 0.95, 0), 0.018, "acier", 8)
-		RemonteeKit.boite_en(v, Vector3(0.05, 0.08, 0.05), Vector3(lb, 0.95, 0), "jaune_securite")
-		# plaque rouge « STOP » au milieu du vantail (photo de la Datcha)
-		RemonteeKit.boite_en(v, Vector3(minf(0.36, absf(lb) - 0.04), 0.15, 0.02), Vector3(lb * 0.5, 0.75, 0), "rouge_val")
+		if anc:
+			GareTsd.bras_ancien(v, lb)
+		else:
+			RemonteeKit.barre(v, Vector3(0, 0.95, 0), Vector3(lb, 0.95, 0), 0.022, "acier", 8)
+			RemonteeKit.barre(v, Vector3(0, 0.55, 0), Vector3(lb, 0.55, 0), 0.018, "acier", 8)
+			RemonteeKit.barre(v, Vector3(lb, 0.55, 0), Vector3(lb, 0.95, 0), 0.018, "acier", 8)
+			RemonteeKit.boite_en(v, Vector3(0.05, 0.08, 0.05), Vector3(lb, 0.95, 0), "jaune_securite")
+			# plaque rouge « STOP » au milieu du vantail (photo de la Datcha)
+			RemonteeKit.boite_en(v, Vector3(minf(0.36, absf(lb) - 0.04), 0.15, 0.02), Vector3(lb * 0.5, 0.75, 0), "rouge_val")
 		for sz in [-1.0, 1.0]:
 			# (maillage de texte partagé, calculé sur le fil de construction : RemonteeKit.texte_fige)
-			var stop: MeshInstance3D = RemonteeKit.texte_fige(v, "STOP", 64, 0.0013, Color(1, 1, 1))
-			stop.position = Vector3(lb * 0.5, 0.75, sz * 0.012)
+			var stop: MeshInstance3D = RemonteeKit.texte_fige(v, "STOP", 64, 0.0010 if anc else 0.0013, Color(1, 1, 1))
+			stop.position = Vector3(lb * 0.5, 0.75, sz * (0.019 if anc else 0.012))
 			stop.rotation.y = 0.0 if sz > 0.0 else PI
 		vantaux.append(v)
 		var cs: CollisionShape3D = CollisionShape3D.new()
@@ -4272,6 +4283,8 @@ func _portillons(aval: bool) -> void:
 	# portique d'information à l'entrée de la file, 3 m derrière les
 	# portillons (photos de la Madeleine, de la Fontaine Froide et de
 	# l'Aiguille Percée : voir PortiqueEntree)
+	if anc:
+		GareTsd.depart_ancien(g, W, signf(p.x) if p.x != 0.0 else 1.0)
 	var ent: Node3D = Node3D.new()
 	ent.name = "Portique"
 	ent.position = Vector3(0, 0, 3.0)
@@ -4312,6 +4325,14 @@ func _tapis(ls: Node3D, long: float, W: float, places: int) -> void:
 	var zc: float = (z0 + z1) * 0.5
 	# (dessus à Y_TAPIS au-dessus de l'origine de `ls`, elle-même 1 cm au-dessus du sol, pied 10 cm sous le sol : à 1,2 cm
 	# du relief nivelé, les voies du tapis lui disputaient l'affichage sur 35 m² par gare — banc_sols_gares, 25/12/2026)
+	if GareTsd.ancienne(self):
+		# gare ancienne (photos du 25/12/2026) : tapis de caoutchouc noir alvéolé d'un seul tenant, sans voies ni « STOP »
+		RemonteeKit.boite_en(t, Vector3(W + 0.5, Y_TAPIS + 0.11, lz), Vector3(0, (Y_TAPIS - 0.11) * 0.5, zc), "caoutchouc")
+		var n_r: int = int(lz / 0.5)
+		for k3 in range(1, n_r):
+			var rainure: MeshInstance3D = RemonteeKit.boite_en(t, Vector3(W + 0.5, 0.004, 0.03), Vector3(0, Y_TAPIS + 0.001, z0 + lz * k3 / n_r), "tapis_fonce")
+			rainure.visibility_range_end = 60.0
+		return
 	for k in range(places):
 		var xc: float = -W * 0.5 + 0.10 + 0.25 + 0.50 * k
 		RemonteeKit.boite_en(t, Vector3(0.48, Y_TAPIS + 0.11, lz), Vector3(xc, (Y_TAPIS - 0.11) * 0.5, zc), "tapis_clair" if k % 2 == 0 else "tapis_fonce")

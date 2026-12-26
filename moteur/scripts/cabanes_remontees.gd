@@ -136,6 +136,40 @@ static func motrice(l: LigneRemontee, g: Node3D, c: Vector3, xb: float, sg: floa
 	tableau(l, g, c + Vector3(0, 1.80, -sg * (t.z * 0.5 + 0.06)), 0.0 if sg < 0.0 else PI)
 
 
+## Local d'exploitation accolé à une gare ancienne (photos du 25/12/2026) : petit local blanc crépi, bandeau de fenêtres
+## vers le quai, toit à un pan sombre chargé de neige, qui descend vers l'extérieur. Même emprise que la cabane qu'il
+## remplace (collision inchangée). `c` : centre au sol ; xb : côté de la gare où il se tient ; sg : vers la poulie
+## (la file d'attente). Cotes ESTIMÉES.
+static func local_blanc(l: LigneRemontee, g: Node3D, c: Vector3, xb: float, sg: float) -> void:
+	var t: Vector3 = MOTRICE
+	RemonteeKit.boite_en(g, Vector3(t.x + 0.10, 1.9, t.z + 0.10), c + Vector3(0, -0.70, 0), "beton")            # socle, sous terre aussi
+	RemonteeKit.boite_en(g, t, c + Vector3(0, t.y * 0.5, 0), "blanc_plaque")
+	# bandeau de fenêtres vers le quai, fenêtre vers la ligne, porte grise côté file
+	var xq: float = -xb * (t.x * 0.5 + 0.012)
+	RemonteeKit.boite_en(g, Vector3(0.03, 0.80, t.z - 0.7), c + Vector3(xq, 1.62, 0), "vitrage_sombre")
+	RemonteeKit.boite_en(g, Vector3(1.5, 0.80, 0.03), c + Vector3(-xb * 0.3, 1.62, -sg * (t.z * 0.5 + 0.012)), "vitrage_sombre")
+	RemonteeKit.boite_en(g, Vector3(0.82, 1.95, 0.04), c + Vector3(xb * 0.85, 0.98, sg * (t.z * 0.5 + 0.012)), "peinture_gris")
+	# toit à un pan : tôle sombre débordante, rive, neige
+	var pente: float = 0.20
+	var lx: float = (t.x + 0.9) / cos(pente)
+	var pan: Transform3D = Transform3D(Basis(Vector3.BACK, -xb * pente), c + Vector3(0, t.y + 0.36, 0))
+	RemonteeKit.boite(g, Vector3(lx, 0.10, t.z + 0.8), pan, "toit_noir")
+	RemonteeKit.coussin(g, Vector3(lx - 0.10, 0.30, t.z + 0.7), pan.translated_local(Vector3(0, 0.19, 0)), "neige_damee", 0.10)
+	RemonteeKit.boite(g, Vector3(t.x / cos(pente), 0.64, t.z), pan.translated_local(Vector3(0, -0.36, 0)), "blanc_plaque")      # raccord murs – toit
+	var n0: int = g.get_child_count()
+	# meneaux et appuis des fenêtres, poignée, grille de ventilation basse
+	for k in range(1, 4):
+		RemonteeKit.boite_en(g, Vector3(0.045, 0.80, 0.05), c + Vector3(xq, 1.62, -(t.z - 0.7) * 0.5 + (t.z - 0.7) * k / 4.0), "blanc_plaque")
+	RemonteeKit.boite_en(g, Vector3(0.07, 0.05, t.z - 0.6), c + Vector3(xq, 1.20, 0), "peinture_gris")
+	RemonteeKit.boite_en(g, Vector3(1.6, 0.05, 0.07), c + Vector3(-xb * 0.3, 1.20, -sg * (t.z * 0.5 + 0.012)), "peinture_gris")
+	RemonteeKit.boite_en(g, Vector3(0.05, 0.80, 0.045), c + Vector3(-xb * 0.3, 1.62, -sg * (t.z * 0.5 + 0.02)), "blanc_plaque")
+	RemonteeKit.boite_en(g, Vector3(0.05, 0.14, 0.05), c + Vector3(xb * 0.55, 1.02, sg * (t.z * 0.5 + 0.05)), "acier_noir")
+	RemonteeKit.boite_en(g, Vector3(0.03, 0.30, 0.50), c + Vector3(xb * (t.x * 0.5 + 0.012), 0.45, 0.6), "peinture_gris")
+	_limiter(g, n0)
+	# tableau « ouvert / fermé » à gauche de la porte, vers la file
+	tableau(l, g, c + Vector3(-xb * 0.55, 1.62, sg * (t.z * 0.5 + 0.03)), 0.0 if sg > 0.0 else PI)
+
+
 ## Tableau « ouvert / fermé », centre en `pos` (repère de la gare `g`), face tournée de `rot_y` depuis +Z. Posé à côté de
 ## la gare (pas dedans : la gare est fusionnée en un seul maillage, le tableau change d'état).
 static func tableau(l: LigneRemontee, g: Node3D, pos: Vector3, rot_y: float) -> void:

@@ -132,7 +132,7 @@ func habiller(g: Node3D, znez: float, zc: float) -> void:
 	RemonteeKit.boite_en(g, Vector3(2.0 * lb, 0.06, P_BALCON + 0.5), Vector3(0, yb - 0.03, z_ar + sg * (P_BALCON - 0.5) * 0.5), "caillebotis")
 	for sx in [-1.0, 1.0]:
 		RemonteeKit.boite_en(g, Vector3(0.10, 0.20, P_BALCON + 0.6), Vector3(sx * lb * 0.6, yb - 0.16, z_ar + sg * (P_BALCON - 0.6) * 0.5), "galva")
-	var n0: int = g.get_child_count()
+	var n0: int = _vitres(g, z0, zc, sg, Ro, y0)
 	# --- pièces de près seulement ---
 	# joints des lames et traverses des caissons, entre les deux fentes
 	var n_l: int = int(absf(zc - z0) / 0.6)
@@ -185,7 +185,163 @@ func habiller(g: Node3D, znez: float, zc: float) -> void:
 	for sx in [-1.0, 1.0]:
 		for d in [-1.0, 1.0]:
 			var xd: float = sx * (R + gc.elarg * 0.5) + d * (0.72 + gc.elarg * 0.5)
-			RemonteeKit.boite(g, Vector3(0.03, 0.62, 0.9), Transform3D(Basis(Vector3.BACK, d * 0.38), Vector3(xd, y0 - 0.33, z0 - sg * 0.35)), "galva_pylone")
+			# (26/12 : tôle mince, bord bas roulé, deux pattes sous le caisson — la plaque de 3 cm faisait une poutre)
+			var xf_d: Transform3D = Transform3D(Basis(Vector3.BACK, d * 0.42), Vector3(xd, y0 - 0.30, z0 - sg * 0.35))
+			RemonteeKit.boite(g, Vector3(0.012, 0.50, 0.85), xf_d, "galva")
+			RemonteeKit.barre(g, xf_d * Vector3(0, -0.25, -0.425), xf_d * Vector3(0, -0.25, 0.425), 0.018, "galva", 6)
+			for dz2 in [-0.30, 0.30]:
+				RemonteeKit.boite(g, Vector3(0.04, 0.10, 0.04), xf_d * Transform3D(Basis.IDENTITY, Vector3(0, 0.27, dz2)), "galva_pylone")
+	_limiter(g, n0)
+
+
+## Vitres fumées des gares récentes à flancs droits : bandeau vitré sombre le long des deux flancs, en travées, posé
+## 3,5 cm devant la coque entre l'allège et la naissance du toit. Rien sur les carénages déjà vitrés ou à flancs
+## inclinés. Le nom de la ligne (sous le bandeau, ou dans une travée laissée libre) reste lisible.
+func _vitres(g: Node3D, z0: float, zc: float, sg: float, Ro: float, y0: float) -> int:
+	var st: String = lg.style_gare()
+	# (Tignes – Val d'Isère : ses carénages blancs dessinés d'après ses gares restent tels quels — essai du 26/12 à
+	# Palafour et au Marais, le bandeau sombre effaçait le flanc blanc et son jonc)
+	if (st != "doppelmayr_unig" and st != "poma_moderne") or DonneesStation.id_station == "" or DonneesStation.id_station == "tignes-val-disere":
+		return g.get_child_count()
+	var h0: float = 0.66 if st == "doppelmayr_unig" else 0.30
+	var h1: float = 1.24
+	var za: float = z0 + sg * 0.9
+	var zb2: float = zc - sg * 0.3
+	var n: int = maxi(2, int(round(absf(zb2 - za) / 1.9)))
+	var z_nom: float = (z0 + zc) * 0.5 - sg * 3.0        # milieu du nom sur le flanc (poma_moderne)
+	for sx in [-1.0, 1.0]:
+		var x: float = sx * (Ro + 0.035)
+		for k in range(n):
+			var zk0: float = lerpf(za, zb2, float(k) / n)
+			var zk1: float = lerpf(za, zb2, float(k + 1) / n)
+			if st == "poma_moderne" and absf((zk0 + zk1) * 0.5 - z_nom) < 2.9:
+				continue
+			RemonteeKit.boite_en(g, Vector3(0.03, h1 - h0, absf(zk1 - zk0) - 0.09), Vector3(x, y0 + (h0 + h1) * 0.5, (zk0 + zk1) * 0.5), "vitrage_sombre")
+	var n0: int = g.get_child_count()
+	for sx2 in [-1.0, 1.0]:
+		var x2: float = sx2 * (Ro + 0.045)
+		for hy in [h0 - 0.03, h1 + 0.03]:
+			RemonteeKit.boite_en(g, Vector3(0.05, 0.06, absf(zb2 - za)), Vector3(x2, y0 + hy, (za + zb2) * 0.5), "peinture_anthracite")
+		for k2 in range(n + 1):
+			RemonteeKit.boite_en(g, Vector3(0.05, h1 - h0, 0.09), Vector3(x2, y0 + (h0 + h1) * 0.5, lerpf(za, zb2, float(k2) / n)), "peinture_anthracite")
+	return n0
+
+
+## Texte figé centré en `pos`, face tournée de `rot` autour de la verticale, réduit pour tenir dans `l_max` m.
+func _txt(g: Node3D, t: String, px: float, pos: Vector3, rot: float, coul: Color, l_max: float) -> void:
+	var mi: MeshInstance3D = RemonteeKit.texte_fige(g, t, 96, px, coul)
+	var k: float = minf(1.0, l_max / maxf(mi.mesh.get_aabb().size.x, 0.01))
+	mi.transform = Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(k, k, 1.0)), pos)
+
+
+static func _milliers(v: float) -> String:
+	var t: String = str(int(roundf(v)))
+	return t.substr(0, t.length() - 3) + " " + t.substr(t.length() - 3) if t.length() > 3 else t
+
+
+## Plaque de caractéristiques sous le pignon arrière (photo du 25/12/2026) : nom de la ligne, profil en long entre les
+## deux altitudes, places, vitesse, longueur, dénivelé, débit, année. Valeurs de la fiche de la remontée quand elle
+## existe (FichesRemontees), sinon celles de la ligne du jeu ; une valeur inconnue n'est pas écrite. Ni constructeur
+## ni exploitant.
+func _plaque(g: Node3D, y0: float, zp: float, sg: float) -> void:
+	poser_plaque(g, Transform3D(Basis(Vector3.UP, 0.0 if sg > 0.0 else PI), Vector3(0, y0, zp)))
+
+
+## La même plaque dans un repère quelconque (face vers +Z, bas de la plaque 12 cm au-dessus de l'origine ; l'échelle de
+## `xf` la réduit).
+func poser_plaque(g: Node3D, xf: Transform3D) -> void:
+	var n: Node3D = Node3D.new()
+	_plaque_locale(n, 0.0, 0.0, 1.0)
+	_verser(n, g, xf)
+
+
+static func _verser(n: Node3D, g: Node3D, xf: Transform3D) -> void:
+	for c in n.get_children():
+		n.remove_child(c)
+		(c as Node3D).transform = xf * (c as Node3D).transform
+		g.add_child(c)
+	n.free()
+
+
+## Deux horloges « ouverture » (verte) et « fermeture » (brune) aux heures d'exploitation du jeu, côte à côte, centre
+## en `xf`, face vers +Z (photo du 25/12/2026 ; dessin à nous, cotes ESTIMÉES).
+func horloges(g: Node3D, xf: Transform3D) -> void:
+	var n: Node3D = Node3D.new()
+	RemonteeKit.boite_en(n, Vector3(1.50, 1.02, 0.03), Vector3(0, -0.08, 0), "blanc_plaque")
+	var heures: Array = [OccupationRemontees.OUVERTURE, OccupationRemontees.FERMETURE]
+	var noms: Array = ["OUVERTURE", "FERMETURE"]
+	var fonds: Array = ["tapis_vert", "toit_brun"]
+	for i in range(2):
+		var c: Vector3 = Vector3(-0.38 + 0.76 * i, 0.08, 0.02)
+		_disque(n, c, 0.30, fonds[i])
+		_disque(n, c + Vector3(0, 0, 0.004), 0.25, "blanc_plaque")
+		for k in range(12):
+			var a: float = TAU * k / 12.0
+			RemonteeKit.boite(n, Vector3(0.012, 0.04, 0.006), Transform3D(Basis(Vector3.BACK, -a), c + Vector3(sin(a), cos(a), 0) * 0.215 + Vector3(0, 0, 0.011)), "noir_mat")
+		var h: float = float(heures[i])
+		var ah: float = TAU * fmod(h, 12.0) / 12.0
+		var am: float = TAU * (h - floorf(h))
+		for e in [[ah, 0.13, 0.026], [am, 0.20, 0.016]]:
+			var u: Vector3 = Vector3(sin(float(e[0])), cos(float(e[0])), 0)
+			RemonteeKit.boite(n, Vector3(float(e[2]), float(e[1]), 0.006), Transform3D(Basis(Vector3.BACK, -float(e[0])), c + u * float(e[1]) * 0.5 + Vector3(0, 0, 0.014)), "noir_mat")
+		_txt(n, noms[i], 0.0011, Vector3(c.x, -0.36, 0.02), 0.0, Color(0.12, 0.14, 0.18), 0.66)
+		_txt(n, "%d h %02d" % [int(h), roundi((h - floorf(h)) * 60.0)], 0.0011, Vector3(c.x, -0.50, 0.02), 0.0, Color(0.12, 0.14, 0.18), 0.66)
+	_limiter(n, 1)
+	_verser(n, g, xf)
+
+
+## Habillage de la caisse blanche d'une gare motrice de télésiège fixe (photo du 25/12/2026 : gare en bac acier blanc,
+## neige sur le toit, plaque de caractéristiques et horloges). `c` : centre du dessous de la caisse, `t` : ses cotes,
+## `sg` : vers l'arrière (la file). Décor seul, posé sur la face arrière.
+func bac_acier(g: Node3D, c: Vector3, t: Vector3, sg: float) -> void:
+	RemonteeKit.coussin(g, Vector3(t.x + 0.3, 0.34, t.z + 0.3), Transform3D(Basis.IDENTITY, c + Vector3(0, t.y + 0.35, 0)), "neige_damee", 0.12)
+	var rot: Basis = Basis(Vector3.UP, 0.0 if sg > 0.0 else PI)
+	var zf: float = c.z + sg * (t.z * 0.5 + 0.025)
+	poser_plaque(g, Transform3D(rot.scaled(Vector3.ONE * 0.56), Vector3(c.x, c.y + t.y - 0.72, zf)))
+	horloges(g, Transform3D(rot.scaled(Vector3.ONE * 0.80), Vector3(c.x, c.y + 0.90, zf)))
+	var n0: int = g.get_child_count()
+	# nervures horizontales du bac acier, sur les deux flancs (sous et au-dessus du vitrage) et la face arrière
+	for yl in [0.22, 0.44, 0.66, 0.88, 2.02, 2.18]:
+		for sx in [-1.0, 1.0]:
+			RemonteeKit.boite_en(g, Vector3(0.02, 0.025, t.z), c + Vector3(sx * (t.x * 0.5 + 0.008), yl, 0), "peinture_gris")
+	_limiter(g, n0)
+
+
+func _plaque_locale(g: Node3D, y0: float, zp: float, sg: float) -> void:
+	var d: Dictionary = FichesRemontees.fiche(String(lg.name))
+	var nombre := func(cle: String, defaut: float) -> float:
+		return float(d[cle]) if d.has(cle) and (d[cle] is float or str(d[cle]).is_valid_float()) else defaut
+	var L: float = lg.longueur_h()
+	var dz: float = lg.terrain(L) - lg.terrain(0.0)
+	var alt0: float = nombre.call("z_aval", lg.altitude_aval)
+	var alt1: float = nombre.call("z_amont", alt0 + dz)
+	var places: int = int(nombre.call("capacite", float(VehiculeRemontee.DESCRIPTIONS.get(lg.famille, ["", 4, ""])[1])))
+	var bleu: Color = Color(0.10, 0.24, 0.62)
+	var rot: float = 0.0 if sg > 0.0 else PI
+	var zt: float = zp + sg * 0.035
+	RemonteeKit.boite_en(g, Vector3(5.4, 0.96, 0.04), Vector3(0, y0 + 0.60, zp), "blanc_plaque")
+	_txt(g, "Télésiège " + lg.nom_court(), 0.0023, Vector3(0, y0 + 0.87, zt), rot, bleu, 5.0)
+	var n0: int = g.get_child_count()
+	RemonteeKit.boite_en(g, Vector3(5.0, 0.012, 0.01), Vector3(0, y0 + 0.70, zt), "bleu_doppelmayr")
+	# profil en long : palier, rampe, palier, entre les deux altitudes
+	var xg: float = -2.62
+	var prof: PackedVector3Array = PackedVector3Array([Vector3(xg + 0.62, 0.34, 0), Vector3(xg + 0.80, 0.34, 0), Vector3(xg + 1.30, 0.56, 0), Vector3(xg + 1.48, 0.56, 0)])
+	for i in range(prof.size() - 1):
+		RemonteeKit.poutre(g, Vector3(sg * prof[i].x, y0 + prof[i].y, zt), Vector3(sg * prof[i + 1].x, y0 + prof[i + 1].y, zt), 0.03, 0.01, "bleu_doppelmayr", Vector3(0, 0, sg))
+	if alt0 > 0.0:
+		_txt(g, "%d m" % roundi(alt0), 0.0012, Vector3(sg * (xg + 0.30), y0 + 0.35, zt), rot, bleu, 0.56)
+		_txt(g, "%d m" % roundi(alt1), 0.0012, Vector3(sg * (xg + 1.80), y0 + 0.56, zt), rot, bleu, 0.56)
+	var l1: PackedStringArray = PackedStringArray(["sièges %d places" % places, "vitesse %s m/s" % String.num(nombre.call("vitesse", lg.vitesse), 1).replace(".", ",").trim_suffix(",0")])
+	var debit: float = nombre.call("debit", lg.debit)
+	if debit > 0.0:
+		l1.append("débit maxi %s p/h" % _milliers(debit))
+	var l2: PackedStringArray = PackedStringArray(["longueur %s m" % _milliers(nombre.call("longueur", sqrt(L * L + dz * dz))), "dénivelé %s m" % _milliers(nombre.call("denivele", absf(alt1 - alt0) if alt0 > 0.0 else absf(dz)))])
+	var an: int = int(nombre.call("annee", float(lg.annee)))
+	if an > 0:
+		l2.append("mise en service %d" % an)
+	var gris: Color = Color(0.16, 0.20, 0.34)
+	_txt(g, "   ·   ".join(l1), 0.0014, Vector3(sg * 1.05, y0 + 0.54, zt), rot, gris, 3.1)
+	_txt(g, "   ·   ".join(l2), 0.0014, Vector3(sg * 1.05, y0 + 0.33, zt), rot, gris, 3.1)
 	_limiter(g, n0)
 
 
@@ -226,8 +382,7 @@ func tonneau(g: Node3D, znez: float, zc: float) -> void:
 	RemonteeKit.boite_en(g, Vector3(2.4, 0.5, 2.6), Vector3(0, y0 - 0.25, zj + sg * 1.45), "beton_ocre")      # chapiteau
 	# plaque au nom de la ligne sous le pignon arrière
 	var zp: float = z_ar + sg * 0.04
-	RemonteeKit.boite_en(g, Vector3(5.2, 0.62, 0.04), Vector3(0, y0 + 0.62, zp), "blanc_plaque")
-	gc._nom(g, "Télésiège " + lg.nom_court(), Vector3(0, y0 + 0.62, zp + sg * 0.035), 0.0 if sg > 0.0 else PI, Color(0.10, 0.24, 0.62), 0.0024)
+	_plaque(g, y0, zp, sg)
 	var n0: int = g.get_child_count()
 	# --- pièces de près seulement ---
 	# meneaux des demi-lunes : un montant d'axe, deux montants de côté, l'appui
@@ -248,3 +403,88 @@ func tonneau(g: Node3D, znez: float, zc: float) -> void:
 			var x2: float = sx * (Ro + 0.10 * h / H_CAISSON + 0.008)
 			RemonteeKit.barre(g, Vector3(x2, y0 + h, z0), Vector3(x2, y0 + h, z_ar), 0.012, "peinture_gris", 4)
 	_limiter(g, n0)
+
+
+# --- départ d'une gare ancienne : portillons bleus à bras « stop », toise, panneaux ronds (photos du 25/12/2026) ------
+# Repère des portillons : X en travers, +Z vers le skieur qui arrive, sol à y = 0. Décor seul ; les vantaux gardent leur
+# pivot, leur largeur et leur collision (LigneRemontee._portillons). Cotes ESTIMÉES sur les photos.
+
+const BLEU: String = "bleu_doppelmayr"      # (nom de matière seulement : bleu soutenu, sans inscription)
+
+
+## Borne ancienne : potelet blanc carré coiffé d'un capot bleu arrondi.
+static func borne_ancienne(g: Node3D, x: float) -> void:
+	RemonteeKit.boite_en(g, Vector3(0.09, 0.80, 0.09), Vector3(x, 0.40, 0.12), "blanc_plaque")
+	RemonteeKit.coussin(g, Vector3(0.20, 0.46, 0.38), Transform3D(Basis.IDENTITY, Vector3(x, 0.86, 0.12)), BLEU, 0.07)
+	RemonteeKit.boite_en(g, Vector3(0.10, 0.07, 0.012), Vector3(x, 0.93, 0.312), "noir_mat")       # lecteur, face au skieur
+
+
+## Bras d'un vantail ancien : lame blanche, plaque rouge « STOP » en bout (texte posé par l'appelant, comme avant).
+static func bras_ancien(v: Node3D, lb: float) -> void:
+	RemonteeKit.boite_en(v, Vector3(absf(lb), 0.07, 0.025), Vector3(lb * 0.5, 0.75, 0), "blanc_plaque")
+	RemonteeKit.boite_en(v, Vector3(minf(0.30, absf(lb) - 0.04), 0.11, 0.035), Vector3(lb * 0.5, 0.75, 0), "rouge_val")
+
+
+static func _disque(g: Node3D, c: Vector3, r: float, m: String, e: float = 0.012) -> void:
+	RemonteeKit.cylindre(g, r, r, e, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), c), m, 24)
+
+
+## Panneau rond d'interdiction : cerclé et barré de rouge, silhouette noire (dessin à nous).
+static func _rond_interdit(g: Node3D, c: Vector3, r: float) -> void:
+	_disque(g, c, r, "rouge_val")
+	_disque(g, c + Vector3(0, 0, 0.004), r * 0.80, "blanc_plaque")
+	RemonteeKit.boite_en(g, Vector3(r * 0.50, r * 0.10, 0.006), c + Vector3(0, -r * 0.10, 0.011), "noir_mat")       # siège
+	RemonteeKit.boite_en(g, Vector3(r * 0.10, r * 0.55, 0.006), c + Vector3(r * 0.22, r * 0.18, 0.011), "noir_mat")   # suspente
+	RemonteeKit.boite_en(g, Vector3(r * 0.16, r * 0.34, 0.006), c + Vector3(-r * 0.10, r * 0.12, 0.011), "noir_mat")  # passager
+	RemonteeKit.boite(g, Vector3(r * 1.72, r * 0.15, 0.008), Transform3D(Basis(Vector3.BACK, -PI * 0.25), c + Vector3(0, 0, 0.016)), "rouge_val")
+
+
+## Panneau rond bleu : adulte et enfant, repère de taille.
+static func _rond_bleu(g: Node3D, c: Vector3, r: float) -> void:
+	_disque(g, c, r, "blanc_plaque")
+	_disque(g, c + Vector3(0, 0, 0.004), r * 0.93, BLEU)
+	for e in [[-0.30, 0.95], [0.22, 0.55]]:
+		var x: float = r * float(e[0])
+		var h: float = r * float(e[1])
+		RemonteeKit.boite_en(g, Vector3(r * 0.20, h, 0.006), c + Vector3(x, -r * 0.55 + h * 0.5, 0.011), "blanc_plaque")
+		_disque(g, c + Vector3(x, -r * 0.55 + h + r * 0.14, 0.011), r * 0.11, "blanc_plaque", 0.006)
+	RemonteeKit.boite_en(g, Vector3(r * 0.42, r * 0.04, 0.006), c + Vector3(r * 0.36, r * 0.16, 0.011), "blanc_plaque")     # trait de la toise
+	RemonteeKit.boite_en(g, Vector3(r * 0.04, r * 0.72, 0.006), c + Vector3(r * 0.56, -r * 0.19, 0.011), "blanc_plaque")
+
+
+## Plaque bleue carrée : siège vu de face, garde-corps baissé.
+static func _carre_bleu(g: Node3D, c: Vector3, l: float) -> void:
+	RemonteeKit.boite_en(g, Vector3(l, l * 1.15, 0.012), c, "blanc_plaque")
+	RemonteeKit.boite_en(g, Vector3(l * 0.92, l * 1.07, 0.012), c + Vector3(0, 0, 0.004), BLEU)
+	RemonteeKit.boite_en(g, Vector3(l * 0.62, l * 0.07, 0.006), c + Vector3(0, -l * 0.12, 0.012), "blanc_plaque")
+	RemonteeKit.boite_en(g, Vector3(l * 0.62, l * 0.05, 0.006), c + Vector3(0, l * 0.10, 0.012), "blanc_plaque")
+	for sx in [-1.0, 1.0]:
+		RemonteeKit.boite_en(g, Vector3(l * 0.05, l * 0.40, 0.006), c + Vector3(sx * l * 0.31, l * 0.02, 0.012), "blanc_plaque")
+	RemonteeKit.boite_en(g, Vector3(l * 0.05, l * 0.30, 0.006), c + Vector3(0, l * 0.30, 0.012), "blanc_plaque")
+
+
+## Toise et panneaux du départ, hors des voies : mât rouge à pied vert gradué à 1,25 m du côté `cote`, potelet blanc
+## de l'autre. `W` : largeur des voies.
+static func depart_ancien(g: Node3D, W: float, cote: float) -> void:
+	var n0: int = g.get_child_count()
+	var xt: float = cote * (W * 0.5 + 0.34)
+	var z: float = 0.30
+	RemonteeKit.boite_en(g, Vector3(0.07, 2.75, 0.05), Vector3(xt, 1.375 - 0.3, z), "rouge_val")
+	RemonteeKit.boite_en(g, Vector3(0.074, 1.25, 0.054), Vector3(xt, 0.625, z), "tapis_vert")
+	RemonteeKit.boite_en(g, Vector3(0.20, 0.035, 0.056), Vector3(xt, 1.25, z), "blanc_plaque")
+	var cote_txt: MeshInstance3D = RemonteeKit.texte_fige(g, "1,25 m", 64, 0.0011, Color(1, 1, 1))
+	cote_txt.transform = Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(xt, 0.95, z + 0.030))
+	var zs: float = z + 0.035
+	_rond_interdit(g, Vector3(xt, 2.20, zs), 0.21)
+	_rond_bleu(g, Vector3(xt, 1.74, zs), 0.21)
+	_carre_bleu(g, Vector3(xt + cote * 0.30, 1.30, zs), 0.34)
+	RemonteeKit.boite_en(g, Vector3(0.30, 0.03, 0.03), Vector3(xt + cote * 0.15, 1.30, z), "galva")
+	var xo: float = -cote * (W * 0.5 + 0.34)
+	RemonteeKit.boite_en(g, Vector3(0.09, 2.2, 0.09), Vector3(xo, 0.95, z), "blanc_plaque")
+	_rond_interdit(g, Vector3(xo, 1.92, z + 0.05), 0.19)
+	_carre_bleu(g, Vector3(xo, 1.38, z + 0.05), 0.30)
+	for i in range(n0, g.get_child_count()):
+		var mi: GeometryInstance3D = g.get_child(i) as GeometryInstance3D
+		if mi != null:
+			mi.visibility_range_end = 110.0
+			mi.visibility_range_end_margin = 10.0
