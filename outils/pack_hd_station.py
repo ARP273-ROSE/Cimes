@@ -676,7 +676,7 @@ def relief_fin(dossier, sortie):
 
 # --- décor en 3D : bâtiments, routes et barrages (BD TOPO), hauteurs lues sur le relevé LiDAR -----------------------
 FORMAT_DECOR = """decor.bin, petit-boutiste : 'PNDC', u32 version (1), u32 nb de bâtiments, u32 nb de routes, u32 nb de barrages.
-Bâtiment : u8 n points, u8 style (0 chalet / maison, 1 immeuble, 2 hôtel ou commerce, 3 bâtiment léger), u16 égout
+Bâtiment : u8 n points, u8 style (0 chalet / maison, 1 immeuble, 2 hôtel ou commerce, 3 bâtiment léger, 4 église ou chapelle), u16 égout
 au-dessus du sol (dm), u16 hauteur du toit (dm, de l'égout au faîtage), i32 x0, i32 z0 (dm), puis (n−1) × i16 dx, dz.
 Route : u16 n points, u8 largeur (dm/2), u8 importance (1 à 6), i32 x0, z0 (dm), (n−1) × i16 dx, dz (dm).
 Barrage : u8 n points, i32 x0, z0, (n−1) × i16 dx, dz (dm)."""
@@ -824,7 +824,7 @@ def decor(dossier, sortie):
             t0, t1 = p.get('altitude_minimale_toit'), p.get('altitude_maximale_toit')
             toit = max(0.0, min(25.0, (t1 - t0) if (t0 and t1) else 0.0))
             u = (p.get('usage_1') or '') + ' ' + (p.get('nature') or '')
-            style = 3 if p.get('construction_legere') else (2 if ('Commercial' in u or 'Industriel' in u or 'Sportif' in u) else
+            style = 4 if (p.get('nature') or '') in ('Eglise', 'Chapelle') else 3 if p.get('construction_legere') else (2 if ('Commercial' in u or 'Industriel' in u or 'Sportif' in u) else
                                                             (1 if (h > 13.0 or aire(r + [r[0]]) > 600.0) else 0))
             me = mesurer_toit(r, mnh) if mnh is not None else None
             hb = h
