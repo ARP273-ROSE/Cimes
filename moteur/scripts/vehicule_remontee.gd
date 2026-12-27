@@ -172,6 +172,62 @@ var limite_psi: float = INF
 ## aérodynamique (quadratique, d'autant plus fort que le balancement est grand).
 var vent_ligne: Vector3 = Vector3.ZERO
 var k_aire: float = 0.0
+## ½·ρ·Cx·S de travers (kg/m) ; < 0 : le même que k_aire (qui est alors celui de face ET de travers, comme avant le
+## 27/12/2026). Un siège offre bien moins de prise de profil que de face.
+var k_travers: float = -1.0
+
+
+## Prise au vent du véhicule : Vector2(Cx·S de travers, Cx·S de face), en m², avec `pax` passagers. Force de traînée
+## sur chaque axe : F = ½·ρ·Cx·S·u·|u| (u : air relatif sur cet axe, m/s ; ρ : Meteo.rho à l'altitude de la ligne).
+## Aucune mesure en soufflerie publiée trouvée : surfaces tirées des cotes du jeu, Cx de corps non profilés (1,0 à
+## 1,2 : plaque, cylindre, caisse à arêtes vives, Hoerner, Fluid-Dynamic Drag, 1965, ch. 3) — tout est ESTIMÉ.
+##  - siège sans bulle, vide : de profil 0,6 m² (suspente, flanc de l'assise et du dossier, repose-pieds) ; de face
+##    0,30 + 0,28 par place (dossier et assise ajourés, garde-corps, 0,25 m² × Cx 1,1 par place, plus la suspente) ;
+##    par passager assis, skis aux pieds : + 0,35 de face (0,45 m² × Cx 1,0, moins le dossier qu'il cache) ; de profil
+##    la rangée ne compte que pour un : + 0,5 dès le premier ;
+##  - siège à bulle (fermée en ligne) : un corps plein, passagers ou non : de face 1,5 m de haut × (0,55 m par place
+##    + 0,3) × Cx 1,0 ; de profil 1,3 m² × Cx 1,15 = 1,5 ;
+##  - télécabine : caisse d'environ 2,0 × 2,1 m de flanc, Cx 1,05, plus la suspente : 4,4 à 10 places (la valeur
+##    d'avant), 2,4 + 0,2 par place ; presque carrée en plan : la même de face ;
+##  - cabine de 3S ou de funitel (≈ 3,6 m de long × 2,9 de large × 2,6 de haut, Cx 1,0) : 9,0 de travers (la valeur
+##    d'avant), 7,5 de face ;
+##  - benne de téléphérique : plancher de 1/6 m² par personne (norme des cabines debout), deux fois plus long que
+##    large, 2,5 m de haut, Cx 1,1, plus suspente et chariot (2 m² de travers, 1 de face) : à 80 places, 16,2 m² de
+##    travers et 8,1 de face ; à 150 places : 21,4 et 10,7 ;
+##  - perche de téléski : PercheMeca.K_VENT (pendule à part).
+func cxs_vent(pax: int = 0) -> Vector2:
+	if famille.begins_with("perche"):
+		return Vector2.ZERO
+	if famille == "cabine_tph":
+		return cxs_benne(places_benne if places_benne > 0 else places)
+	if famille == "cabine_3s":
+		return Vector2(9.0, 7.5)
+	if cabine or famille.begins_with("cabine"):
+		var s_c: float = 2.4 + 0.2 * float(clampi(places, 2, 16))
+		return Vector2(s_c, s_c)
+	if _bulle != null:
+		return Vector2(1.5, 1.5 * (0.55 * float(places) + 0.3))
+	return Vector2(0.6 + (0.5 if pax > 0 else 0.0), 0.30 + 0.28 * float(places) + 0.35 * float(mini(pax, places)))
+
+
+## Benne de téléphérique de `n` places (voir cxs_vent). places_benne : capacité réelle, posée par Telepherique.
+var places_benne: int = 0
+static func cxs_benne(n: int) -> Vector2:
+	var long: float = sqrt(maxf(float(n), 4.0) / 6.0 * 2.0)
+	return Vector2(long * 2.5 * 1.1 + 2.0, long * 0.5 * 2.5 * 1.1 + 1.0)
+
+
+## Pose l'air du moment avant balancer() : vent dans le repère de la ligne, masse volumique de l'air, passagers ;
+## `abrite` (en gare) : pas de vent.
+func poser_air(vent: Vector3, rho: float, pax: int, abrite: bool) -> void:
+	vent_ligne = vent
+	if abrite:
+		k_aire = 0.0
+		k_travers = 0.0
+		return
+	var c: Vector2 = cxs_vent(pax)
+	k_travers = 0.5 * rho * c.x
+	k_aire = 0.5 * rho * c.y
 ## Secousse de la pince débrayable (m/s, écart de vitesse câble / pneus du lanceur ou du ralentisseur quand la pince se
 ## ferme ou s'ouvre) ; 0 : pince fixe, pulsée. Posée par la ligne (DV_PINCE).
 var dv_pince: float = 0.0
@@ -1237,6 +1293,7 @@ func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 	var c_z: float = 2.0 * zeta * w0
 	var c_a: float = 2.0 * k_axe * w0
 	var k_ml: float = k_aire / (masse * L)
+	var k_mlx: float = k_ml if k_travers < 0.0 else k_travers / (masse * L)
 	var p0: float = psi0
 	var ph: float = phi
 	var ps: float = psi
@@ -1249,7 +1306,7 @@ func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 			# traînée de l'air relatif à la caisse (phi > 0 : caisse vers −z ; psi > 0 : vers +x)
 			var ux: float = air.x - L * dps * cos(ps)
 			var uz: float = air.z + L * dph * cos(ph)
-			ddpsi += k_ml * ux * absf(ux) * cos(ps)
+			ddpsi += k_mlx * ux * absf(ux) * cos(ps)
 			ddphi -= k_ml * uz * absf(uz) * cos(ph)
 		dph += ddphi * h
 		dps += ddpsi * h
@@ -1291,7 +1348,8 @@ const ZETA_TELECABINE: float = 0.0035
 ## vitesse du véhicule (V_ZETA_MARCHE) : à l'arrêt d'urgence et au lâcher, câble arrêté, on retrouve la mesure.
 const ZETA_TELECABINE_MARCHE: float = 0.03
 const V_ZETA_MARCHE: float = 3.0     # m/s : en dessous, ζ passe linéairement de la valeur en marche à celle au repos
-const AIR_MAX: float = 30.0          # m/s, air relatif pris en compte au plus
+const AIR_MAX: float = 45.0          # m/s, air relatif pris en compte au plus (30 avant le 27/12/2026 : une tempête de
+                                     # 30 m/s de face sur un véhicule à 6 m/s était rabotée ; le noyau C++ garde 30)
 const ZETA_SIEGE: float = 0.01
 
 

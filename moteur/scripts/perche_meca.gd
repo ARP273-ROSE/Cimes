@@ -38,8 +38,10 @@ const V_ENROULEUR: float = 1.6
 const W_TELESCOPE: float = 2.0
 const ZETA_TELESCOPE: float = 1.0
 const V_TELESCOPE: float = 0.9
-# vent sur la perche vide : 0,5·ρ·Cx·S/m, Cx·S ≈ 0,11 m², m ≈ 15 kg (ESTIMÉ)
+# vent sur la perche vide : 0,5·ρ·Cx·S/m, Cx·S ≈ 0,11 m², m ≈ 15 kg (ESTIMÉ), pour ρ = RHO_K_VENT ; l'air du moment :
+# Meteo.rho à l'altitude de la perche (27/12/2026 ; avant : 1,2 kg/m³ partout, et le vent à l'altitude de la vue)
 const K_VENT: float = 0.0044
+const RHO_K_VENT: float = 1.2
 const L_PERCHE_TKE: float = VehiculeRemontee.TKE_PERCHE        # de l'attache de la corde au bout (rondelle, archet)
 
 var theta: float = 0.0
@@ -284,8 +286,9 @@ func _pas(v: VehiculeRemontee, dt: float, tkd: bool) -> void:
 		l = l0
 		dl = 0.0
 	# pendule(s)
-	var ve: Vector3 = cadre(v.global_transform.basis).inverse() * LigneRemontee.vent_monde(Time.get_ticks_msec() / 1000.0)
-	var a_loc: Vector3 = _acc - ve * ve.length() * K_VENT
+	var alt: float = v.global_position.y
+	var ve: Vector3 = cadre(v.global_transform.basis).inverse() * LigneRemontee.vent_monde(Time.get_ticks_msec() / 1000.0, alt)
+	var a_loc: Vector3 = _acc - ve * ve.length() * K_VENT * Meteo.rho(alt) / RHO_K_VENT
 	var ge: float = maxf(G + a_loc.y, 2.0)
 	var lp: float = VehiculeRemontee.PERCHE_L if tkd else l + L_PERCHE_TKE
 	var w2: float = 3.0 * G / (2.0 * maxf(lp, 0.5))

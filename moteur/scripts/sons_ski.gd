@@ -156,8 +156,8 @@ func _mesurer(delta: float, glisse: bool) -> void:
 		var long: float = -SkieurJoueur.G * w.y / v
 		if not skieur.en_vol:
 			var n_y: float = sqrt(maxf(1.0 - pow(w.y / v, 2.0), 0.0))
-			var k_air: float = SkieurJoueur.K_AIR_SCHUSS if skieur._posture == 1 else SkieurJoueur.K_AIR
-			var perdu: float = long - SkieurJoueur.MU_NEIGE * SkieurJoueur.G * n_y - k_air * v * v - (v - _v_prec.length()) / delta
+			# (air : la décélération que le skieur a vraiment subie, vent compris — SkieurJoueur.dec_air)
+			var perdu: float = long - SkieurJoueur.MU_NEIGE * SkieurJoueur.G * n_y - skieur.dec_air - (v - _v_prec.length()) / delta
 			# (d'une facette du relief à l'autre, l'écart passe d'un signe à l'autre : la moyenne d'abord)
 			a_neige = lerpf(a_neige, clampf(perdu, -A_MAX * 2.0, A_MAX * 2.0), k)
 		var skis: Vector2 = Vector2(-sin(skieur._cap_ski), -cos(skieur._cap_ski))
@@ -171,7 +171,9 @@ func _mesurer(delta: float, glisse: bool) -> void:
 	_v_prec = w
 	var u: Vector3 = Meteo.vent_monde(Time.get_ticks_msec() / 1000.0, skieur.global_position.y)
 	u_meteo = u.length()
-	air = (w - LigneRemontee.vent_monde(Time.get_ticks_msec() / 1000.0)).length()
+	# (air qui passe sur le skieur : le même vent que celui qui le pousse — à son altitude, à hauteur d'homme ; avant le
+	# 27/12/2026 : le relevé de 10 m à l'altitude de la vue, donc un souffle un peu plus fort)
+	air = (w - LigneRemontee.vent_monde(Time.get_ticks_msec() / 1000.0, skieur.global_position.y) * Meteo.K_SOL).length()
 	if glisse:
 		_t_neige -= delta
 		if _t_neige <= 0.0:

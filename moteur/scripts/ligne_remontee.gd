@@ -1463,9 +1463,8 @@ func a_arret() -> float:
 	return clampf((f_cap + float(fr[2])) / m, 0.15, A_ARRET)
 
 
-## Vent (audit du 14/11/2026 : seules les accélérations faisaient pencher les véhicules) : un vent de
-## nord-ouest de ~6 m/s en moyenne, avec rafales (sommes de sinus, sans hasard : mêmes images d'une
-## partie à l'autre). Une télécabine penche de ~0,4° à 6 m/s, ~1,1° à 10 m/s, ~4° à 20 m/s.
+## Vent : UN champ pour tout le jeu, Meteo.vent_monde (bancs sans écran : le vent d'avant, 6 m/s à rafales en sommes de
+## sinus, sans hasard). Prise au vent : VehiculeRemontee.cxs_vent ; air : Meteo.rho.
 static var vent_actif: bool = true
 static func vent_monde(t: float, altitude: float = Meteo.altitude_vue) -> Vector3:
 	if not vent_actif:
@@ -1479,23 +1478,29 @@ static func vent_monde(t: float, altitude: float = Meteo.altitude_vue) -> Vector
 
 
 var _vent_local: Vector3 = Vector3.ZERO
-var _k_aire: float = 0.0
 
 
-## ½·ρ·Cx·S (kg/m) d'un véhicule, ρ = 1,0 en altitude.
+var _rho_air: float = Meteo.RHO_REF
+var _k2_air: Vector2 = Vector2.ZERO
+
+
+## ½·ρ·Cx·S (kg/m) de travers et de face du véhicule moyen du brin montant (noyau C++ : un seul pour la ligne).
+func _aire_vent2() -> Vector2:
+	if teleski() or _vehicules.is_empty():
+		return Vector2.ZERO
+	var v0: VehiculeRemontee = _vehicules[0][0]
+	return (v0.cxs_vent(0) + (v0.cxs_vent(places_vehicule()) - v0.cxs_vent(0)) * occupation(true)) * 0.5 * _rho_air
+
+
 func _aire_vent() -> float:
-	if teleski():
-		return 0.0
-	if tricable():
-		return 0.5 * 1.0 * 1.2 * 9.0
-	if famille.begins_with("cabine"):
-		return 0.5 * 1.0 * 1.2 * 4.4
-	return 0.5 * 1.0 * 1.0 * 2.5          # siège, passagers compris
+	return _aire_vent2().x
 
 
 func _maj_vent() -> void:
-	_k_aire = _aire_vent()
-	_vent_local = global_basis.inverse() * vent_monde(Time.get_ticks_msec() / 1000.0, global_position.y + y_cable(longueur_h() * 0.5, true))
+	var alt: float = global_position.y + y_cable(longueur_h() * 0.5, true)
+	_rho_air = Meteo.rho(alt)
+	_k2_air = _aire_vent2()
+	_vent_local = global_basis.inverse() * vent_monde(Time.get_ticks_msec() / 1000.0, alt)
 
 
 static func reglages_de(cle_ligne: String) -> Dictionary:
@@ -7037,7 +7042,9 @@ func _etape_noyau(delta: float) -> void:
 		_noyau.set_lointains(_rids_loin, _rels_loin, LOINTAINS_DES, _vehicules_jusqua)
 	_noyau.set_vitesse(vitesse)
 	if _noyau.has_method("set_vent"):
-		_noyau.set_vent(_vent_local, _k_aire)
+		# (le noyau n'a qu'un ½ρCxS : celui de face ; le vent de travers est réduit de √(travers/face), même force)
+		var k2: Vector2 = _k2_air
+		_noyau.set_vent(_vent_local * Vector3(sqrt(k2.x / maxf(k2.y, 1e-6)), 1.0, 1.0), k2.y)
 	var actives: bool = charges_ponctuelles_actives() and _mat_cable != null and _n_appuis >= 2
 	var ss: PackedFloat64Array = _noyau.etape(delta, regime(), point_vue, vue_active, collisions_actives,
 		_onde_amp, _onde_t, _a_montee, actives)
@@ -9546,8 +9553,7 @@ func _placer(i: int) -> void:
 		if z[0] == "ligne" or not guide_psi():
 			v.psi0 = v.psi0_joueur if not is_nan(v.psi0_joueur) else (v.psi0_tire if montee_v else 0.0)
 		# (air : traînée dans le pendule, en ligne seulement — en gare, abrité)
-		v.vent_ligne = _vent_local
-		v.k_aire = _k_aire if z[0] == "ligne" else 0.0
+		v.poser_air(_vent_local, _rho_air, int(round(charge / OccupationRemontees.PAX_KG)), z[0] != "ligne")
 		v.dv_pince = dv_pince()
 		v.limite_psi = limite_guide(s)
 		# siège à pince fixe : pas de guide en gare, il balance librement autour de la poulie

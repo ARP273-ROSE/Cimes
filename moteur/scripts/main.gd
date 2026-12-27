@@ -2908,6 +2908,7 @@ func _maj_jour(delta: float, dehors: bool) -> void:
 		var sous_funi: bool = camera_souterrain_funival()
 		var ext_vue: bool = (dehors and not sous_funi) or (cabin != null and cabin.view_mode == Cabin.ViewMode.EXTERIOR)
 		meteo_dehors = not sous_funi and ((dehors and lieu_lumiere != 2) or (cabin != null and cabin.view_mode == Cabin.ViewMode.EXTERIOR))
+		Meteo.dehors = meteo_dehors          # (à l'abri — gare, tunnel — le vent ne pousse pas le skieur : Meteo.vent_sol)
 		var teinte: Color = Color(decor.r, decor.g, decor.b).linear_to_srgb()
 		# (sous terre, ces couleurs cuites sont celles d'un tunnel éclairé, sans heure : tube et rames du Funival)
 		if (lieu_lumiere == 2 and not ext_vue) or sous_funi:

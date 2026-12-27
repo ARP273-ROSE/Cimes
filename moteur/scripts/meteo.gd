@@ -79,6 +79,13 @@ const LIBELLES: Dictionary = {"reelle": "MÉTÉO RÉELLE", "beau": "GRAND BEAU",
 
 static var mode: String = "reelle"
 static var actif: bool = true                   # faux : bancs sans écran (vent d'avant, pas d'effets)
+## « Ignorer le vent » (demande d'utilisateur du 27/12/2026 : en météo réelle, la tempête arrêtait toutes les remontées
+## et il restait bloqué) : les remontées ne sont plus ni ralenties (« vent_fort ») ni arrêtées (« tempete ») par le vent,
+## relevé ou tiré au hasard (ExploitationRemontee, PannesRemontees.au_hasard). Rien d'autre ne change : le vent souffle
+## toujours, balance les véhicules, pousse le skieur et les flocons, s'entend. Gardé dans user://meteo.cfg ; faux par
+## défaut. Réseau : réglage local, jamais transmis — les pannes d'une ligne sont celles du joueur qui la pilote
+## (ExploitationRemontee.miroir), donc c'est SON réglage qui vaut pour cette ligne, chez tous.
+static var ignorer_vent: bool = false
 ## Conditions du moment : température (°C), vent moyen et rafales (m/s), direction d'où il vient (°), nuages (0..1),
 ## neige (cm/h), visibilité (m), code WMO, humidité relative « hr » (%, enneigement de culture : température humide ;
 ## grand beau 55 %, jour de neige 95 % : ESTIMÉ), source (« réelle hh:mm », « grand beau », …)
@@ -99,6 +106,7 @@ static func _init_une_fois() -> void:
 		var m: String = String(c.get_value("meteo", "mode", "reelle"))
 		if m in MODES:
 			mode = m
+		ignorer_vent = bool(c.get_value("meteo", "ignorer_vent", false))
 	var force: bool = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--meteo="):
@@ -106,6 +114,8 @@ static func _init_une_fois() -> void:
 			if m2 in MODES:
 				mode = m2
 				force = true
+		elif a == "--ignorer-vent":
+			ignorer_vent = true
 	if DisplayServer.get_name() == "headless" and not force:
 		actif = false
 	_calculer()
@@ -116,10 +126,21 @@ static func choisir(m: String) -> void:
 	if not m in MODES:
 		return
 	mode = m
+	_enregistrer()
+	_calculer()
+
+
+static func _enregistrer() -> void:
 	var c: ConfigFile = ConfigFile.new()
 	c.set_value("meteo", "mode", mode)
+	c.set_value("meteo", "ignorer_vent", ignorer_vent)
 	c.save(FICHIER)
-	_calculer()
+
+
+static func choisir_ignorer_vent(oui: bool) -> void:
+	_init_une_fois()
+	ignorer_vent = oui
+	_enregistrer()
 
 
 ## Mode pris sans l'enregistrer (réseau : celui de l'hôte).
@@ -274,6 +295,35 @@ static func ressenti(temp: float, v_air: float) -> float:
 		return temp
 	var p: float = pow(kmh, 0.16)
 	return minf(temp, 13.12 + 0.6215 * temp - 11.37 * p + 0.3965 * temp * p)
+
+
+## Masse volumique de l'air (kg/m³) à cette altitude : gaz parfait ρ = p / (R·T), R = 287,05 J/(kg·K) (air sec),
+## p = 101 325 · (1 − 2,25577e-5 · h)^5,25588 Pa (atmosphère type OACI, troposphère), T = température du moment à cette
+## altitude (temperature_a) + 273,15. Repères : 1,225 au niveau de la mer à 15 °C ; ~1,03 à 2 000 m à −3 °C ; ~0,86 à
+## 3 500 m à −13 °C. Altitude inconnue (NAN) : RHO_REF.
+const RHO_REF: float = 1.0               # kg/m³ : la valeur fixe d'avant le 27/12/2026 (≈ 2 300 m à −3 °C)
+static func rho(altitude: float) -> float:
+	if is_nan(altitude):
+		return RHO_REF
+	var h: float = clampf(altitude, -500.0, 9000.0)
+	var p: float = 101325.0 * pow(1.0 - 2.25577e-5 * h, 5.25588)
+	return p / (287.05 * (clampf(temperature_a(h), -60.0, 45.0) + 273.15))
+
+
+## Vent à hauteur d'homme, pour le skieur : le relevé est celui de 10 m (norme des stations et d'Open-Meteo,
+## wind_speed_10m) ; profil logarithmique de la couche de surface u(z) = u(10) · ln(z / z0) / ln(10 / z0), à z = 1 m
+## au-dessus d'une neige de rugosité z0 = 3 mm (ESTIMÉ : neige damée ou ventée 0,2 à 5 mm selon les auteurs) :
+## ln(333) / ln(3333) = 0,72. Les véhicules des remontées, vers 10 m du sol, prennent le relevé tel quel.
+## Bancs sans écran (Meteo.actif faux) : air calme pour le skieur, comme avant (bancs de glisse répétables).
+## L'abri de la forêt et du relief n'est pas modélisé ; celui des gares et des tunnels, oui (dehors).
+const K_SOL: float = 0.72
+## Le joueur est dehors (posé par Main à chaque image, comme pour les flocons) ; à l'abri (gare, tunnel) : pas de vent.
+static var dehors: bool = true
+static func vent_sol(t: float, altitude: float) -> Vector3:
+	_init_une_fois()
+	if not actif or not dehors or not LigneRemontee.vent_actif:
+		return Vector3.ZERO
+	return vent_monde(t, altitude) * K_SOL
 
 
 ## Vent au sol (m/s, vers où il souffle) à l'instant t : vent moyen et rafales du moment, en sommes de sinus (sans
