@@ -41,14 +41,13 @@ Praz de Lys – Sommand.
 1. In the launcher, pick a resort in the list on the left.
 2. Optional: **Download HD scenery**. This is finer terrain and an aerial photo, from 0.2 to 2.6 GB depending on the
    resort. The download can be paused and resumed; keep twice its size free on the disk.
+   With this scenery a resort takes longer to open: the waiting screen moves on while it loads.
 3. Click **Start the resort**. The game opens full screen; **F11** switches to a window.
 
 **Tignes – Val d'Isère** opens with a control desk around the 3D view, so that you can also run the funicular.
 
 The controls are always at hand: the buttons on the right of the screen, and the **AIDE** button, which sums them up by
 topic.
-
-(The AIDE button, and the manual opened from the launcher's *Help* menu, come with the version after 0.2.27.)
 
 ![The in-game help panel](captures/aide.jpg)
 
@@ -111,6 +110,12 @@ The rule is the same everywhere: go where you would board in real life, and the 
 The **PUPITRE** button opens the control desk of the lift you are on, or of the nearest one: start, stop, emergency stop,
 speed, doors, lights, faults, and the lift's data sheet. In a train or on its platform, it is the train's desk. On board,
 **H** controls the headlights, **C** the interior lights and **K** the horn, on vehicles that have them.
+
+In **strong wind**, a lift slows down by itself. At the desk, **TOUT RÉPARER ET REPARTIR** gives it its normal speed
+back for ten minutes; then the strong wind takes over again. In a storm the line stops, and stays stopped until the wind
+drops.
+
+In railway stations, each platform shows its **track number**.
 
 ![Modern gondola](captures/telecabine.jpg)
 
@@ -175,6 +180,9 @@ gets you in, and out again.
 - Wheel, **+** and **−** keys, or the map's buttons: zoom.
 - Drag: move the map. Right click or the ◎ button: back to you.
 - **Touch a lift: you are taken to its departure.** This is the quickest way to change area.
+
+Around the resort, **lit signs** show the piste map of the area, with a small inset of the whole resort; their lamps
+tell which runs and lifts are open.
 
 ## Time, night and weather
 

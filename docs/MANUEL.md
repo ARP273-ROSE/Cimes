@@ -43,14 +43,13 @@ lourdes pour un navigateur : commencez par Praz de Lys – Sommand.
 1. Dans le lanceur, choisissez une station dans la liste de gauche.
 2. Facultatif : **Télécharger le décor HD**. C'est un relief plus fin et une photo aérienne, de 0,2 à 2,6 Go selon la
    station. Le téléchargement peut être interrompu et repris ; prévoyez deux fois sa taille libre sur le disque.
+   Avec ce décor, la station met plus de temps à s'ouvrir : l'écran d'attente avance pendant le chargement.
 3. Cliquez sur **Lancer la station**. Le jeu s'ouvre en plein écran ; **F11** le met en fenêtre.
 
 **Tignes – Val d'Isère** s'ouvre avec un pupitre de conduite autour de la vue 3D, pour mener aussi le funiculaire.
 
 Les commandes sont toujours à portée de main : les boutons à droite de l'écran, et le bouton **AIDE**, qui les résume
 par rubriques.
-
-(Le bouton AIDE, et le manuel ouvert depuis le menu *Aide* du lanceur, arrivent avec la version qui suit la 0.2.27.)
 
 ![Le panneau d'aide du jeu](captures/aide.jpg)
 
@@ -113,6 +112,12 @@ La règle est la même partout : on s'avance jusqu'à l'endroit où l'on montera
 Le bouton **PUPITRE** ouvre le poste de commande de la remontée où l'on est, ou de la plus proche : marche, arrêt,
 arrêt d'urgence, vitesse, portes, éclairage, pannes, et la fiche de l'appareil. Dans un train ou sur son quai, c'est le
 pupitre du train. À bord, **H** commande les phares, **C** l'éclairage et **K** le klaxon des véhicules qui en ont.
+
+Par **vent fort**, une remontée ralentit d'elle-même. Au pupitre, **TOUT RÉPARER ET REPARTIR** lui rend sa vitesse
+normale pendant dix minutes ; le vent fort reprend ensuite ses droits. En tempête, la ligne s'arrête et ne repart pas
+tant que le vent ne faiblit pas.
+
+Dans les gares de train, chaque quai porte son **numéro de voie**.
 
 ![Télécabine moderne](captures/telecabine.jpg)
 
@@ -178,6 +183,9 @@ Le jour, des dameuses sont garées en bas des pistes. La nuit, elles travaillent
 - Molette, touches **+** et **−** ou boutons de la carte : zoom.
 - Glisser : déplacer la carte. Clic droit ou bouton ◎ : revenir sur vous.
 - **Toucher une remontée : vous êtes déposé à son départ.** C'est le moyen le plus rapide de changer de secteur.
+
+Sur le domaine, des **panneaux lumineux** montrent le plan des pistes du secteur, avec un médaillon de l'ensemble du
+domaine ; leurs voyants disent quelles pistes et quelles remontées sont ouvertes.
 
 ## Heure, nuit et météo
 
