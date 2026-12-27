@@ -10,6 +10,8 @@
 ##   --amont                          repère des --vues à la gare AMONT : d compté depuis son nez, vers l'amont (derrière elle)
 ##   --cable=N                         hauteur du câble (montée, descente) tous les 5 m sur les N premiers mètres
 ##   --sols=x0,x1,d0,d1,pas            plan du sol sous le quai + 2,2 m : ce qui porte (décor, gare) et le relief affiché
+##   --autour=x,y,d,r                 objets dessinés à moins de r m de ce point (nœud, maillage, taille, matière) : pour
+##                                     trouver ce qu'une image montre sans qu'on sache qui l'a posé
 ##   godot --path moteur -s cimes/banc_vues.gd -- --mode=normal --station=X.cimes --ligne=CLÉ [--vues=…] [--a-pied=…]
 extends SceneTree
 
@@ -31,6 +33,7 @@ var _etages: bool = false
 var _y_suite: float = NAN
 var _sols: PackedFloat64Array = PackedFloat64Array()
 var _n_cable: float = 0.0
+var _autour: PackedFloat64Array = PackedFloat64Array()
 var _lg: LigneRemontee = null
 var _cam: Camera3D = null
 var _vue: int = -1
@@ -55,6 +58,8 @@ func _initialize() -> void:
 				_chemin.append(Vector2(c[0], c[1]))
 		elif a.begins_with("--sols="):
 			_sols = v.split_floats(",")
+		elif a.begins_with("--autour="):
+			_autour = v.split_floats(",")
 		elif a.begins_with("--a-pied="):
 			_pied = v.split_floats(",")
 		elif a.begins_with("--vues="):
@@ -126,6 +131,7 @@ func _tick() -> void:
 	if _f == _debut + 900:
 		_relever_cable()
 		_plan_sols()
+		_dire_autour()
 		_a_pied()
 		_a_pied_quai()
 		_main.commandes_skieur.visible = false
@@ -144,6 +150,37 @@ func _tick() -> void:
 		get_root().get_texture().get_image().save_png("%s/%s.png" % [_sorties, _vues[k][0]])
 		print("capture : %s" % _vues[k][0])
 		_compter_vehicules(String(_vues[k][0]))
+
+
+## --autour : ce qui est dessiné près d'un point (instances de MultiMesh comprises), du plus proche au plus lointain.
+func _dire_autour() -> void:
+	if _autour.size() < 4:
+		return
+	var p: Vector3 = _monde(_autour[0], _autour[1], _autour[2])
+	var r: float = _autour[3]
+	var l: Array = []
+	for g0 in get_root().find_children("*", "GeometryInstance3D", true, false):
+		var g: GeometryInstance3D = g0
+		if not g.is_visible_in_tree():
+			continue
+		var mm: MultiMesh = (g as MultiMeshInstance3D).multimesh if g is MultiMeshInstance3D else null
+		if mm != null:
+			if mm.mesh == null or mm.transform_format != MultiMesh.TRANSFORM_3D:
+				continue
+			for i in range(mm.instance_count if mm.visible_instance_count < 0 else mm.visible_instance_count):
+				var xf: Transform3D = g.global_transform * mm.get_instance_transform(i)
+				var bi: AABB = xf * mm.mesh.get_aabb()
+				if bi.grow(r).has_point(p) and bi.get_longest_axis_size() < 12.0:
+					l.append([bi.get_center().distance_to(p), "%s [%d]" % [g.get_path(), i], bi])
+			continue
+		var b: AABB = g.global_transform * g.get_aabb()
+		if b.grow(r).has_point(p):
+			l.append([b.get_center().distance_to(p), str(g.get_path()), b])
+	l.sort_custom(func(u: Array, w: Array) -> bool: return float(u[0]) < float(w[0]))
+	print("AUTOUR de %s, %d objet(s)" % [str(p.snappedf(0.1)), l.size()])
+	for e in l.slice(0, 60):
+		var bb: AABB = e[2]
+		print("AUTOUR %.1f m : %s taille %s centre %s" % [e[0], e[1], str(bb.size.snappedf(0.01)), str((bb.get_center() - p).snappedf(0.01))])
 
 
 ## --amont : le skieur à la gare amont, comme le joueur qui la regarde, et caché (hors des images). Resté à la gare

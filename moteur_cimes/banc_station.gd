@@ -2,11 +2,12 @@
 ## remontée de chaque modèle que la station porte — posé au point d'embarquement, emporté, déposé près de la gare
 ## amont, plus haut qu'au départ. Aucun nom de ligne ici : le banc lit ce que la station contient.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_station.gd -- --mode=normal --station=X.cimes
-## Cabines où l'on entre à pied (`_a_pied` : funitel et 3S d'office, toute télécabine débrayable avec `--par-la-porte`) :
+## Cabines où l'on entre à pied (`_a_pied` : funitel, 3S et toute télécabine débrayable) :
 ## le skieur attend sur le quai, à côté du passage des cabines, MARCHE dans celle qui passe portes ouvertes (vraies
 ## collisions : parois, vantaux, banquettes), fait le trajet, puis ressort à pied sur le quai d'arrivée. Posé dans le
 ## passage des cabines, il est poussé par leur paroi de bout et n'entre que si le lanceur la lui fait traverser
-## (télécabines : paroi à 0,80 m du milieu) — jamais dans la grande caisse d'un funitel (paroi à 1,44 m).
+## (télécabines : paroi à 0,80 m du milieu ; au hasard, jamais à la Perdrix de 1974, essais du 27/12/2026) — jamais
+## dans la grande caisse d'un funitel (paroi à 1,44 m). `--par-la-porte` : ancienne option, désormais d'office.
 ## Quai de départ sous un ouvrage (plate-forme d'une gare voisine) : relevé en échec, puis essai par le quai d'arrivée.
 ## `--suivi` : toutes les 2 s d'attente, place du skieur et des cabines de la gare aval.
 extends SceneTree
@@ -25,7 +26,7 @@ var _a_faire: Array = []
 var _lg: LigneRemontee = null
 var _y0: float = 0.0
 var _repris: bool = false
-var _i_funi: int = -1            # rame du funiculaire souterrain où il est posé
+var _i_funi: int = -1            # rame du funiculaire où il est posé
 var _debut_ligne: int = 0
 ## Va-et-vient à quai fermé (funiculaire, téléphérique) : on y monte par leurs portes, pas à un point de la ligne
 ## (hors du banc par modèle ; un téléphérique nommé par --lignes est pris dans sa cabine à quai, voir `_tph`).
@@ -44,8 +45,6 @@ var _relaye: bool = false
 ## `--descendre-inter` : avec --lignes, on demande la descente (bouton DESCENDRE ICI) : déposé à la 1re intermédiaire.
 var _descendre: bool = false
 var _lg_bord: LigneRemontee = null
-## `--par-la-porte` : toutes les cabines débrayables se prennent à pied, par la porte (voir l'en-tête).
-var _par_porte: bool = false
 var _etape: int = 0
 var _pas: Array = []                     # (derniers pas de l'essai de poussée)
 var _creux: Array = []
@@ -95,10 +94,12 @@ func _arret_inter(rm: RemonteesDomaine) -> bool:
 	return true
 
 
-## Téléphérique (hors Funival), pris seulement s'il est nommé par --lignes : embarqué dans la cabine à quai aval.
-## (Funiculaire tout souterrain nommé par --lignes : de même, posé dans la rame à quai aval, portes ouvertes.)
+## Téléphérique, pris seulement s'il est nommé par --lignes : embarqué dans la cabine à quai aval.
+## Funiculaire nommé par --lignes (souterrain, à l'air libre, ancien) : de même, posé dans la rame à quai aval, portes
+## ouvertes. La montée À PIED, du parvis à la rame puis de la rame au dehors en haut, est jouée par les bancs de chaque
+## genre : banc_funi_air_libre (arrêts intermédiaires compris), banc_funi_souterrain, banc_funi_historique --pieton.
 func _tph(lg: LigneRemontee) -> bool:
-	return lg is Telepherique and (not (lg is Funival) or lg is FuniSouterrain)
+	return lg is Telepherique
 
 
 ## Ligne où le banc entre et sort à pied par la porte des cabines.
@@ -106,8 +107,7 @@ func _tph(lg: LigneRemontee) -> bool:
 ## lui ; sinon la suivante le poussait, ou la dépose le remettait sur son toit : « rien en 60 s », au hasard de l'heure
 ## d'arrivée, banc du 16/12/2026 à Zermatt et aux 3 Vallées)
 func _a_pied(lg: LigneRemontee) -> bool:
-	return lg.famille.begins_with("cabine") and not lg.vaetvient() and not lg.pulsee() \
-		and (lg.funitel() or lg.tricable() or _par_porte or LigneRemontee.GareTcdModerne.quai_releve(lg))
+	return lg.famille.begins_with("cabine") and not lg.vaetvient() and not lg.pulsee()
 
 
 ## Où il attend (repère de la ligne) : sur le quai, à `ecart` m du flanc des cabines, 2 m avant la ligne d'arrêt (les
@@ -237,8 +237,6 @@ func _initialize() -> void:
 			_lignes = a.trim_prefix("--lignes=").split(",", false)
 		elif a == "--descendre-inter":
 			_descendre = true
-		elif a == "--par-la-porte":
-			_par_porte = true
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(func() -> void:
@@ -539,7 +537,7 @@ func _tick() -> void:
 					return
 				var vq: VehiculeRemontee = _lg.vehicule(iq)
 				var qc: Vector3 = vq.global_transform * Vector3(0.0, vq.place_assise(0).y - 0.3, 0.0)
-				if _lg is FuniSouterrain:
+				if _lg is Funival:
 					qc = vq.global_transform * (vq.place_assise(4) + Vector3(0.0, 0.1, 0.0))     # (debout, au milieu de la rame)
 				print("       %s : cabine %d à quai aval, portes ouvertes, après %.0f s — posé dedans" % [_lg.name, iq, _t])
 				_i_funi = iq
@@ -594,9 +592,9 @@ func _tick() -> void:
 		10:
 			_essais_quai(sk, rm)
 		2:
-			# funiculaire souterrain : porté par le plancher de la rame (pas de siège, rm.a_bord reste vide) — pris quand
+			# funiculaire : porté par le plancher de la rame (pas de siège, rm.a_bord reste vide) — pris quand
 			# la rame part avec lui à bord, puis emporté jusqu'au quai amont ; la rame attend son heure au quai (600 s)
-			if _lg is FuniSouterrain:
+			if _lg is Funival:
 				var sup: Node3D = sk.support
 				var porte: bool = sup != null and is_instance_valid(sup) and sup.has_meta("funival")
 				if _phase == 2 and _lg.zone_vehicule(_i_funi) == "ligne":
@@ -682,7 +680,7 @@ func _tick() -> void:
 				_verif("%s (%s) : pris au départ" % [_lg.name, _lg.famille], false, "rien en %.0f s, deux fois — %s" % [_attente_max(), _etat()])
 				_suivante()
 		20:
-			# (funiculaire souterrain : emporté jusqu'au quai amont, toujours dans la rame)
+			# (funiculaire : emporté jusqu'au quai amont, toujours dans la rame)
 			var sup2: Node3D = sk.support
 			var porte2: bool = sup2 != null and is_instance_valid(sup2) and sup2.has_meta("funival")
 			if _lg.zone_vehicule(_i_funi) == "gare_amont" or not porte2 or _t > 1200.0:
@@ -703,6 +701,11 @@ func _tick() -> void:
 					var ab: LigneRemontee = rm.a_bord[0]
 					print("       saut de %.1f m à %.1f s sur %s, véhicule %d, zone %s, de %s à %s" % [dj, _t, ab.name, rm.a_bord[1],
 						str(ab.zone(ab._vehicules[rm.a_bord[1]][1])), _p_prec.snappedf(0.1), sk.global_position.snappedf(0.1)])
+					var sv: float = float(ab._vehicules[rm.a_bord[1]][1])
+					var pn: Vector3 = ab.point(sv)[0]
+					print("         s %.2f, véhicule posé en %s, câble nu en %s (y avant %.2f, après %.2f), flèche affichée %.2f, zone locale %s, appuis %s" % [sv,
+						ab.vehicule(rm.a_bord[1]).position.snappedf(0.01), pn.snappedf(0.01), (ab.point(sv - 0.1)[0] as Vector3).y, (ab.point(sv + 0.1)[0] as Vector3).y,
+						ab._fleche_affichee(-pn.z, true), ab._zone_loc, ab._appuis.slice(0, 4)])
 				_saut = maxf(_saut, dj)
 				var ab2: LigneRemontee = rm.a_bord[0]
 				if ab2.angle_inter(ab2.zone_vehicule(rm.a_bord[1])):
