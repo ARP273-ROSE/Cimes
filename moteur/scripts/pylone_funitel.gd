@@ -15,7 +15,7 @@ extends RefCounted
 ##    "troncons": [{"de": d, "a": d, …}]         mêmes champs, pour les pylônes entre ces abscisses (m depuis l'aval)}
 ## Les jambes restent hors du passage des cabines : elles ne s'écartent que sous leur plancher.
 
-const FORMES: Array = ["monofut", "treillis", "tubes", "portique"]
+const FORMES: Array = ["monofut", "treillis", "tubes", "portique", "tripode"]
 const MATIERES: Array = ["galva_pylone", "galva_patine", "galva_sombre", "peinture_gris", "peinture_anthracite", "blanc_plaque", "acier_noir"]
 ## Du câble au dessous des cabines (m), et de l'axe d'une voie à la face intérieure de sa cabine, balancement compris.
 const SOUS_CABINE: float = 5.0
@@ -59,6 +59,9 @@ static func fut(n: Node3D, f: Dictionary, y0: float, yt: float, y_cable: float, 
 	if String(f["forme"]) == "monofut":
 		_monofut(n, f, y0, yt)
 		return
+	if String(f["forme"]) == "tripode":
+		_tripode(n, f, y0, yt, y_cable)
+		return
 	var m: String = f["matiere"]
 	var r: float = f["rayon"]
 	var col: float = clampf(col_utile(f, yt, y_cable, voie), 0.0, maxf(yt - y0 - 1.0, 0.0))
@@ -101,6 +104,48 @@ static func fut(n: Node3D, f: Dictionary, y0: float, yt: float, y_cable: float, 
 				barre.call(coin.call(fa[0], fa[1], niv[i]), coin.call(fa[2], fa[3], niv[i + 1]), ec * 0.8)
 				barre.call(coin.call(fa[2], fa[3], niv[i]), coin.call(fa[0], fa[1], niv[i + 1]), ec * 0.8)
 	_echelle(n, f, y0, yt, 0.0, 0.0)
+
+
+## Trépied : trois tubes qui se rejoignent dans un nœud sous les cabines, puis deux bras en Y qui portent la traverse et
+## finissent en potences coudées (double monocâble, photos).
+static func _tripode(n: Node3D, f: Dictionary, y0: float, yt: float, y_cable: float) -> void:
+	var m: String = f["matiere"]
+	var r: float = f["rayon"]
+	var yk: float = maxf(minf(y_cable - 3.4, yt - 3.0), y0 + 2.0)
+	var h: float = yk - y0
+	var ex: float = 0.35 + 0.17 * h
+	var ez: float = 0.30 + 0.11 * h
+	var pieds: Array = [Vector3(-ex, y0, -ez), Vector3(ex, y0, -ez), Vector3(0, y0, ez * 1.5)]
+	for p in pieds:
+		# (massif plus profond quand les pieds s'écartent : pas de jour dessous dans la pente)
+		var prof: float = 1.6 + 0.6 * absf(p.z)
+		RemonteeKit.boite_en(n, Vector3(1.7, prof + 0.3, 1.7), Vector3(p.x, y0 + (0.3 - prof) * 0.5, p.z), "beton")
+		var haut: Vector3 = Vector3(signf(p.x) * 0.22, yk, signf(p.z) * 0.18)
+		RemonteeKit.barre(n, p + Vector3(0, 0.25, 0), haut, r, m, 14)
+		RemonteeKit.barre(n, p + Vector3(0, 0.27, 0), p.lerp(haut, minf(1.1 / h, 0.5)), r + 0.02, "orange_sabot", 14)
+	# entretoise à mi-hauteur entre les deux jambes jumelles
+	if h > 7.0:
+		var t: float = 0.45
+		RemonteeKit.barre(n, (pieds[0] as Vector3).lerp(Vector3(-0.22, yk, -0.18), t), (pieds[1] as Vector3).lerp(Vector3(0.22, yk, -0.18), t), r * 0.6, m, 10)
+	# nœud en caisson boulonné, bras en Y, potences
+	RemonteeKit.boite_en(n, Vector3(0.95, 1.7, 0.80), Vector3(0, yk + 0.35, 0), m)
+	for sx in [-1.0, 1.0]:
+		var a: Vector3 = Vector3(sx * 0.25, yk + 1.0, 0)
+		var b: Vector3 = Vector3(sx * 2.75, yt + 1.9, 0)
+		RemonteeKit.barre(n, a, b, r, m, 14)
+		RemonteeKit.barre(n, b - Vector3(sx * 0.12, 0, 0), b + Vector3(sx * 1.3, 0.05, 0), r * 0.95, m, 14)
+	_echelle(n, f, y0, yk, 0.0, 0.0)
+
+
+## Traverse du trépied : poutre en caisson, garde-corps des deux côtés.
+static func _traverse_caisson(n: Node3D, m: String, xb: float, yb: float) -> void:
+	RemonteeKit.boite_en(n, Vector3(2.0 * xb + 0.6, 0.50, 0.60), Vector3(0, yb, 0), m)
+	for sz in [-1.0, 1.0]:
+		for y in [0.75, 1.25]:
+			RemonteeKit.boite_en(n, Vector3(2.0 * xb + 0.6, 0.05, 0.05), Vector3(0, yb + y, sz * 0.55), m)
+		for i in range(7):
+			RemonteeKit.boite_en(n, Vector3(0.05, 1.15, 0.05), Vector3(lerpf(-xb - 0.25, xb + 0.25, i / 6.0), yb + 0.70, sz * 0.55), m)
+		RemonteeKit.boite_en(n, Vector3(2.0 * xb + 0.6, 0.05, 0.35), Vector3(0, yb + 0.15, sz * 0.45), "caillebotis")
 
 
 ## Fût unique : tube conique en viroles boulonnées, embase, échelle au dos.
@@ -163,6 +208,9 @@ static func _echelle(n: Node3D, f: Dictionary, y0: float, yt: float, r0: float, 
 ## Traverse : deux fermes en treillis (membrures en caisson, mailles en W), caillebotis sur la membrure basse entre les
 ## deux, garde-corps, chevalets de levage. xb : demi-largeur ; yb : milieu de la membrure basse.
 static func traverse(n: Node3D, f: Dictionary, xb: float, yb: float) -> void:
+	if String(f["forme"]) == "tripode":
+		_traverse_caisson(n, f["matiere"], xb, yb)
+		return
 	var m: String = f["matiere"]
 	var ht: float = f["poutre"]
 	var k: int = maxi(2, int(f["mailles"]))
