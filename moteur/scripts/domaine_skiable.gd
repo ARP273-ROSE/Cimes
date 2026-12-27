@@ -432,7 +432,7 @@ func _construire_panneaux() -> void:
 		var c_num: Vector2i = _case_numero(xf_num.origin)
 		if not _numeros.has(c_num):
 			_numeros[c_num] = []
-		(_numeros[c_num] as Array).append([xf_num, str(e[4]), PanneauPiste.encre_de(COULEURS[int(e[3])])])
+		(_numeros[c_num] as Array).append([xf_num, str(e[4]), xf_num, PanneauPiste.encre_de(COULEURS[int(e[3])])])
 	_racine_numeros = racine
 	set_process(true)
 	if relief != null and relief.has_signal("sol_modifie"):
@@ -517,8 +517,6 @@ func _reposer_pas(fin_us: int) -> void:
 					var q2 = e[2][e[3]]
 					e[3] = int(e[3]) + 1
 					for n in _numeros[q2]:
-						if (n as Array).size() < 3:
-							(n as Array).append(n[0])
 						n[0] = _decale(n[2])
 					# numéros déjà posés : refaits au prochain passage
 					if _cases_posees.has(q2):
@@ -541,7 +539,7 @@ func _reposer_pas(fin_us: int) -> void:
 ## le tiers des 19 000 tampons en mode skieur (mesure WebKit, 03/11/2026).
 const CASE_NUMERO: float = 350.0
 const NUMEROS_PAR_IMAGE: int = 6
-var _numeros: Dictionary = {}             # case → [[Transform3D, texte], …]
+var _numeros: Dictionary = {}             # case → [[Transform3D, texte, Transform3D d'origine, encre], …]
 var _racine_numeros: Node3D = null
 var _cases_posees: Dictionary = {}        # case → [Label3D, …]
 var _cases_a_poser: Array = []            # [case, indice suivant]
@@ -678,7 +676,7 @@ func _process(_delta: float) -> void:
 			_cases_a_poser.pop_front()
 			continue
 		var n: Array = liste[int(e[1])]
-		var l2: Label3D = _label_numero(n[0], n[1], n[2])
+		var l2: Label3D = _label_numero(n[0], n[1], n[3])
 		_racine_numeros.add_child(l2)
 		(_cases_posees[e[0]] as Array).append(l2)
 		e[1] = int(e[1]) + 1
