@@ -99,6 +99,7 @@ func construire(d: DomaineSkiable, directions: RefCounted) -> void:
 	await _souffle()
 	_ralentis()
 	_bottes()
+	_manches()
 	ms_calcul += (Time.get_ticks_usec() - _t0) / 1000.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pistes-fermees="):
@@ -115,6 +116,8 @@ func _process(delta: float) -> void:
 		return
 	_t = 0.5
 	suivre_etat()
+	if not _atlas_pris:
+		_atlas_pris = ToileVent.suivre_atlas()
 
 
 ## Montre la barrière des pistes fermées, cache celle des pistes rouvertes. Ne construit qu'au changement d'état.
@@ -501,6 +504,7 @@ func _poser_lots(cases: Dictionary, nom: String, portee: float) -> void:
 ## chaque croisement de pistes, au même bord ; et au bord gauche, en face de la banderole large, avant une gare.
 func _ralentis() -> void:
 	var cases: Dictionary = {}
+	var toiles: Dictionary = {}
 	for e in dom.get_meta("securite", []):
 		var genre: String = String(e[0])
 		if genre != "croisement" and genre != "ralentir":
@@ -517,10 +521,69 @@ func _ralentis() -> void:
 		for s in [-1.0, 1.0]:
 			var a: Vector3 = b * Vector3(s * 0.53, 0, 0)
 			l.barre(a + Vector3(0, -0.5, 0), a + Vector3(0, 2.15, 0), 0.035, 0.035, 2)
-		l.quad(b * Transform3D(Basis.IDENTITY, Vector3(0, 1.34, 0.0)), Atlas.rang("ralentir_haut"), Rect2(0.5, 0.5, 95, 127), 0.96, 1.28)
-		l.quad(b * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 1.34, -0.01)), Atlas.RANG_UNIS2, Rect2(58, 8, 24, 16), 0.96, 1.28)
+		_toile_de(toiles, pied).pan(b * Transform3D(Basis.IDENTITY, Vector3(0, 1.34, 0.0)), Atlas.Lot, Atlas.rang("ralentir_haut"),
+				Rect2(0.5, 0.5, 95, 127), Atlas.RANG_UNIS2, Rect2(58, 8, 24, 16), 0.96, 1.28)
 		ralentis.append([pied, t])
 	_poser_lots(cases, "RalentirHaut", PORTEE)
+	for k in toiles:
+		add_child(toiles[k].noeud("Toile", PORTEE, ToileVent.matiere_toile()))
+		n_noeuds += 1
+
+
+## Toile au vent (ToileVent) de la même case que _lot_de.
+func _toile_de(toiles: Dictionary, p: Vector3) -> RefCounted:
+	var k: Vector2i = Vector2i(floori(p.x / CASE_TOILE), floori(p.z / CASE_TOILE))
+	if not toiles.has(k):
+		toiles[k] = ToileVent.Lot.new()
+	return toiles[k]
+
+
+## Manches à air (27/12/2026) : à la gare haute des remontées, les plus hautes d'abord, MANCHES_MAX au plus et à
+## ECART_MANCHES l'une de l'autre ; puis sur les tronçons de crête les plus hauts, au plus MANCHES_CRETE.
+const CASE_TOILE: float = 200.0
+const MANCHES_MAX: int = 12
+const MANCHES_CRETE: int = 4
+const ECART_MANCHES: float = 500.0
+const ToileVent: GDScript = preload("res://scripts/toile_vent.gd")
+var _atlas_pris: bool = false
+var manches: PackedVector3Array = PackedVector3Array()
+
+
+func _manches() -> void:
+	var cand: Array = []
+	for r in dir._remontees:
+		if String(r[1]) == "perche":
+			continue
+		var am: Vector2 = r[3]
+		var t: Vector2 = (am - (r[2] as Vector2)).normalized()
+		var n: Vector2 = Vector2(-t.y, t.x)
+		for d in [n * 16.0 + t * 6.0, -n * 16.0 + t * 6.0, n * 26.0, -n * 26.0]:
+			var q: Vector2 = am + d
+			if dom.relief.dans_le_bloc(q.x, q.y) and not dir.dans_bati(q, 3.0) and dom.hors_piste(Vector3(q.x, 0, q.y)):
+				cand.append(Vector3(q.x, dir._sol(q), q.y))
+				break
+	_choisir_manches(cand, MANCHES_MAX)
+	cand = []
+	for c in cretes:
+		if not (c as Array).is_empty():
+			var b: Array = c[(c as Array).size() / 2]
+			cand.append((b[0] as Vector3) + Vector3((b[1] as Vector2).x, 0, (b[1] as Vector2).y) * 1.5)
+	_choisir_manches(cand, manches.size() + MANCHES_CRETE)
+	if not manches.is_empty():
+		add_child(ToileVent.manches(manches))
+		n_noeuds += 3
+
+
+func _choisir_manches(cand: Array, n_max: int) -> void:
+	cand.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.y > b.y)
+	for p in cand:
+		if manches.size() >= n_max:
+			return
+		var libre: bool = true
+		for e in manches:
+			libre = libre and e.distance_to(p) > ECART_MANCHES
+		if libre:
+			manches.append(p)
 
 
 ## Botte de jalons de rechange (noirs à tête orange) appuyée contre le matelas d'un mât de directions sur trois.
