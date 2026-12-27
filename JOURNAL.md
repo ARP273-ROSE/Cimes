@@ -13,7 +13,8 @@
 - **Panneaux de piste** : retour au panneau rond d'origine ; plus aucun panneau dans une gare ou un bâtiment.
 - **Téléskis** : les perches ne sautent plus en ligne.
 - **Dameuse** : vitres transparentes vues de dehors, sièges, commandes et conducteur.
-- **Trains** : tunnels raccordés au relief, voie au-dessus du sol.
+- **Trains** : au Gornergrat, sons réels de la ligne (roulement, retenue, freinage, arrêt, démarrage, carillon) ; chaque
+  ligne garde les siens ; tunnels raccordés au relief, voie au-dessus du sol.
 - **Gares intermédiaires** : Männlichen, Huez Express, Poutran, Rif Nel et Glaciers d'un seul tenant, sans saut.
 - **Funiculaires souterrains** : gare du haut du Dôme Express à sa vraie hauteur.
 
