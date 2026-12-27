@@ -5,6 +5,8 @@
 ##
 ## Sons : synthétisés (outils/sons_trains.py → res://sounds/trains/*.wav) ; s'ils sont là, des prises privées du même nom
 ## (res://modeles_prives/sons/{leger,complet}/NOM.ogg, hors dépôt) passent devant. Rien ne manque sans elles.
+## Le jeu de sons est propre à chaque ligne (JEUX) : la donnée « sons » de sa rame, dans l'annexe trains.json
+## (outils/complements/STATION.json → "trains" → CLÉ → "rame" → "sons"), dit lequel ; sans elle, le jeu commun.
 ##
 ## Quatre voix au plus (budget de la page web ; 5 à bord du Panoramic) : A, le roulement et la crémaillère (rame où l'on
 ## est, ou la plus proche) — deux boucles de vitesse à la fois au plus, en fondu croisé ; B, la traction à bord ou la foule
@@ -20,8 +22,23 @@ extends Node
 
 const DOSSIER: String = "res://sounds/trains/"
 const NOMS: Array = ["train_cremaillere", "train_cremaillere_lent", "train_cremaillere_moyen", "train_traction", "train_gong", "train_portes", "train_depart", "train_arret", "quai_foule",
-	"train_demarrage", "train_freinage", "train_sifflet"]
-const BOUCLES: Array = ["train_cremaillere", "train_cremaillere_lent", "train_cremaillere_moyen", "train_traction", "quai_foule"]
+	"train_demarrage", "train_freinage", "train_sifflet", "train_auxiliaires", "train_cremaillere_tres_lent"]
+const BOUCLES: Array = ["train_cremaillere", "train_cremaillere_lent", "train_cremaillere_moyen", "train_traction", "quai_foule",
+	"train_auxiliaires", "train_cremaillere_tres_lent"]
+## Jeux de sons : « prives », les prises privées que le jeu emploie ; « sans », les sons qu'il n'a pas. Chaque son est
+## cherché dans les prises privées permises, puis les prises publiques, puis les sons synthétisés.
+##   ""           : jeu commun, celui de toutes les lignes sans donnée ;
+##   "gornergrat" : tout ce que donne la piste de la descente du Gornergrat (outils/sons_gornergrat_reels.py), jamais le
+##                  sifflet d'une autre ligne (aucun n'est identifié dans cette piste) ;
+##   "jungfrau"   : les prises publiques de la Jungfrau seules.
+const PRIVES_COMMUNS: Array = ["train_cremaillere", "train_cremaillere_lent", "train_cremaillere_moyen", "train_arret"]
+const JEUX: Dictionary = {
+	"": {"prives": PRIVES_COMMUNS, "sans": ["train_auxiliaires"]},
+	"gornergrat": {"prives": ["train_cremaillere", "train_cremaillere_lent", "train_cremaillere_moyen", "train_arret", "train_traction", "train_demarrage", "train_freinage", "train_gong", "train_auxiliaires"],
+		"sans": ["train_sifflet"]},
+	"jungfrau": {"prives": [], "sans": ["train_auxiliaires"]},
+}
+const DB_AUXILIAIRES: float = -20.0       # dB : rame à l'arrêt, prise d'auxiliaires (dans la piste : 23 dB sous le roulement ; ESTIMÉ)
 ## Boucles de roulement à plusieurs vitesses (prises privées de la descente, si elles sont là) : [nom, vitesse de la prise
 ## rapportée à la pleine, V_PRISE]. Rapports lus sur la raie d'engrènement des prises (128, 162, 184 Hz) : 0,70 et 0,88 ;
 ## pleine vitesse de la prise = 30 km/h ESTIMÉ. Sans elles : la boucle unique (prise privée ou synthétisée).
@@ -42,6 +59,7 @@ const DOSSIER_PRISES: String = "res://sounds/trains/prises/"
 const T_ARRET_FREINAGE: float = 11.8      # s : instant de l'arrêt dans train_freinage
 const PALIER_TRES_LENT: Array = ["train_cremaillere_tres_lent", 0.462]
 static var sans_prives: bool = false   # (bancs : comme dans le jeu public, sans les prises privées)
+const Donnees: GDScript = preload("res://cimes/trains_donnees.gd")
 const PAS_ABT: float = 0.12               # m : pas de la crémaillère Abt (deux lames décalées d'un demi-pas)
 const V_PRISE: float = 8.333              # m/s : vitesse à laquelle les boucles sont jouées à hauteur 1 (30 km/h)
 const G: float = 9.81
@@ -52,7 +70,12 @@ const PORTEE_RAME: float = 90.0           # m : roulement d'une rame entendu à 
 const DUREE_ANNONCE: float = 22.0         # s : l'annonce reste à l'écran
 
 var td: Node = null
-var _sons: Dictionary = {}
+var _sons: Dictionary = {}                 # nom → son, du jeu en cours
+var _jeu: String = ""                      # jeu en cours
+var _jeux: Dictionary = {}                 # jeu → {sons, paliers : [[nom, rapport]], sources : nom → fichier}, chargés une fois
+var _flux: Dictionary = {}                 # fichier → son
+var _jeu_ligne: Dictionary = {}            # clé de ligne → jeu (annexe trains.json)
+var _voix_a: Array = []                    # joueurs des boucles de roulement autres que la pleine vitesse
 var _a: AudioStreamPlayer = null           # roulement à pleine vitesse (train_cremaillere)
 var _a_paliers: Array = []                 # [joueur, nom, rapport] des boucles présentes, du plus lent au plus rapide
 var _b: AudioStreamPlayer = null
@@ -77,47 +100,130 @@ static func regler_sans_prives(v: bool) -> void:
 
 func _ready() -> void:
 	td = get_parent()
-	var web: bool = OS.has_feature("web")
-	var tres_lent: bool = false            # (la boucle très lente ne va qu'avec la boucle pleine de la même prise)
-	for nom in NOMS:
-		var st: AudioStream = null
-		for base in ["res://modeles_prives/sons/" + ("leger/" if web else "complet/"), "res://modeles_prives/sons/"]:
-			if sans_prives:
-				break
-			if ResourceLoader.exists(base + nom + ".ogg"):
-				st = load(base + nom + ".ogg")
-				if st is AudioStreamOggVorbis and nom in BOUCLES:
-					(st as AudioStreamOggVorbis).loop = true
-				break
-		if st == null and ResourceLoader.exists(DOSSIER_PRISES + nom + ".ogg"):
-			st = load(DOSSIER_PRISES + nom + ".ogg")
-			if st is AudioStreamOggVorbis and nom in BOUCLES:
-				(st as AudioStreamOggVorbis).loop = true
-			if nom == "train_cremaillere":
-				tres_lent = true
-		if st == null and ResourceLoader.exists(DOSSIER + nom + ".wav"):
-			st = load(DOSSIER + nom + ".wav")
-			if st is AudioStreamWAV and nom in BOUCLES:
-				var w: AudioStreamWAV = (st as AudioStreamWAV).duplicate()
-				w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-				w.loop_begin = 0
-				w.loop_end = maxi(int(w.get_length() * w.mix_rate) - 1, 0)
-				st = w
-		if st != null:
-			_sons[nom] = st
 	_a = _joueur()
-	var paliers: Array = PALIERS.duplicate()
-	if tres_lent and ResourceLoader.exists(DOSSIER_PRISES + String(PALIER_TRES_LENT[0]) + ".ogg"):
-		var tl: AudioStreamOggVorbis = load(DOSSIER_PRISES + String(PALIER_TRES_LENT[0]) + ".ogg") as AudioStreamOggVorbis
-		if tl != null:
-			tl.loop = true
-			_sons[PALIER_TRES_LENT[0]] = tl
-			paliers.push_front(PALIER_TRES_LENT)
-	for pl in paliers:
-		if _sons.has(pl[0]):
-			_a_paliers.append([_a if String(pl[0]) == "train_cremaillere" else _joueur(), pl[0], float(pl[1])])
+	for k in range(PALIERS.size()):
+		_voix_a.append(_joueur())
 	_b = _joueur()
 	_c = _joueur()
+	_jeu_ligne = _lire_jeux()
+	_charger("")
+	for cle in _jeu_ligne:
+		_charger(_jeu_ligne[cle])
+	_poser_jeu("")
+
+
+## Jeu de chaque ligne : le texte « sons » de sa rame dans l'annexe ; un nom inconnu est ignoré (jeu commun).
+func _lire_jeux() -> Dictionary:
+	if DonneesStation.fichiers == null:
+		return {}
+	return jeux_de(DonneesStation.octets(Donnees.FICHIER, "").get_string_from_utf8())
+
+
+static func jeux_de(texte: String) -> Dictionary:
+	var out: Dictionary = {}
+	var lu: Variant = JSON.parse_string(texte) if texte != "" else null
+	if not (lu is Dictionary) or not ((lu as Dictionary).get("trains") is Array):
+		return out
+	for t in (lu as Dictionary)["trains"]:
+		if t is Dictionary and (t as Dictionary).get("rame") is Dictionary:
+			var j: Variant = (t["rame"] as Dictionary).get("sons")
+			if j is String and JEUX.has(j):
+				out[str(t.get("cle"))] = j
+	return out
+
+
+static func _boucler(st: AudioStream) -> AudioStream:
+	if st is AudioStreamOggVorbis:
+		(st as AudioStreamOggVorbis).loop = true
+	elif st is AudioStreamWAV:
+		var w: AudioStreamWAV = (st as AudioStreamWAV).duplicate()
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = maxi(int(w.get_length() * w.mix_rate) - 1, 0)
+		return w
+	return st
+
+
+func _charger(jeu: String) -> void:
+	if _jeux.has(jeu):
+		return
+	var regle: Dictionary = JEUX[jeu]
+	var bases: Array = ["res://modeles_prives/sons/" + ("leger/" if OS.has_feature("web") else "complet/"), "res://modeles_prives/sons/"]
+	var sons: Dictionary = {}
+	var sources: Dictionary = {}
+	var pleine_publique: bool = false
+	for nom in NOMS:
+		if nom in regle["sans"]:
+			continue
+		var chemins: Array = []
+		if nom in regle["prives"] and not sans_prives:
+			for base in bases:
+				chemins.append(base + nom + ".ogg")
+		chemins.append(DOSSIER_PRISES + nom + ".ogg")
+		chemins.append(DOSSIER + nom + ".wav")
+		for ch in chemins:
+			if ResourceLoader.exists(ch):
+				# (un fichier, un seul son : deux jeux qui le partagent passent de l'un à l'autre sans coupure)
+				if not _flux.has(ch):
+					var st: AudioStream = load(ch) as AudioStream
+					_flux[ch] = _boucler(st) if nom in BOUCLES else st
+				if _flux[ch] != null:
+					sons[nom] = _flux[ch]
+					sources[nom] = ch
+					if nom == "train_cremaillere":
+						pleine_publique = String(ch).begins_with(DOSSIER_PRISES)
+					break
+	# (la boucle très lente ne va qu'avec la boucle pleine de la même prise)
+	if not pleine_publique:
+		sons.erase(PALIER_TRES_LENT[0])
+	var paliers: Array = []
+	for pl in [PALIER_TRES_LENT] + PALIERS:
+		if sons.has(pl[0]):
+			paliers.append(pl)
+	_jeux[jeu] = {"sons": sons, "paliers": paliers, "sources": sources}
+
+
+func _poser_jeu(jeu: String) -> void:
+	_jeu = jeu
+	_sons = _jeux[jeu]["sons"]
+	_a_paliers = []
+	var k: int = 0
+	for pl in _jeux[jeu]["paliers"]:
+		var p: AudioStreamPlayer = _a
+		if String(pl[0]) != "train_cremaillere":
+			p = _voix_a[k]
+			k += 1
+		_a_paliers.append([p, String(pl[0]), float(pl[1])])
+
+
+## Passe au jeu de sons de la ligne `l`. Les boucles en cours s'éteignent d'abord (0,25 s) si un autre jeu les remplace :
+## false tant que ce n'est pas fait.
+func _prendre_jeu(l: Dictionary, delta: float) -> bool:
+	var jeu: String = _jeu_ligne.get(String(l["cle"]), "")
+	if jeu == _jeu:
+		return true
+	if not _jeux.has(jeu):
+		_charger(jeu)
+	var muet: bool = true
+	for p in _joueurs_boucles():
+		if p.playing and not (p.stream in (_jeux[jeu]["sons"] as Dictionary).values()):
+			muet = _taire(p, delta) and muet
+	if not muet:
+		return false
+	_poser_jeu(jeu)
+	# (une boucle commune aux deux jeux continue ; les autres joueurs, déjà muets, sont libérés)
+	for p in [_a] + _voix_a:
+		if not _a_paliers.any(func(e): return e[0] == p and p.stream == _sons[e[1]]):
+			p.stop()
+	return true
+
+
+func _taire(p: AudioStreamPlayer, delta: float) -> bool:
+	p.volume_db = move_toward(p.volume_db, -60.0, delta * 240.0)
+	if p.volume_db > -59.0:
+		return false
+	p.stop()
+	return true
 
 
 func _joueur() -> AudioStreamPlayer:
@@ -294,7 +400,7 @@ func _roulement(db: float, vr: float, cremaillere: bool, delta: float) -> void:
 
 func _bref(nom: String, db: float, apres: float = 0.0) -> void:
 	if _sons.has(nom):
-		_file.append([_t + apres, nom, db])
+		_file.append([_t + apres, nom, db, _sons[nom]])
 
 
 ## Signal de départ : le sifflet de la prise s'il est là, sinon le signal synthétisé.
@@ -308,7 +414,7 @@ func _jouer_file() -> void:
 		if float(c[0]) > _t:
 			reste.append(c)
 			continue
-		_c.stream = _sons[c[1]]
+		_c.stream = c[3]
 		_c.volume_db = float(c[2])
 		_c.pitch_scale = 1.0
 		_c.play()
@@ -340,8 +446,15 @@ func _a_bord(delta: float, r: Dictionary) -> void:
 	var cr: bool = bool(l["cremaillere"])
 	var ro: Array = courbe_roulement(v, _effort, cr)
 	var tr: Array = courbe_traction(v, _effort)
-	_roulement(float(ro[0]), absf(v) / V_PRISE, cr, delta)
-	_boucle(_b, "train_traction", tr[0], tr[1], delta)
+	if _prendre_jeu(l, delta):
+		_roulement(float(ro[0]), absf(v) / V_PRISE, cr, delta)
+		# à l'arrêt : les auxiliaires s'ils ont leur prise (même voix que la traction, l'une s'éteint avant l'autre)
+		var nom_b: String = "train_auxiliaires" if absf(v) < 0.05 and _sons.has("train_auxiliaires") else "train_traction"
+		if not _b.playing or _b.stream == _sons.get(nom_b) or _taire(_b, delta):
+			if nom_b == "train_auxiliaires":
+				_boucle(_b, nom_b, DB_AUXILIAIRES, 1.0, delta)
+			else:
+				_boucle(_b, nom_b, tr[0], tr[1], delta)
 	var dom: AudioStreamPlayer = _dominant()
 	mesure = {"v": v, "pente": pente, "effort": _effort, "roul_db": _db_total(), "roul_h": dom.pitch_scale, "roul_boucle": _nom_dominant(),
 		"trac_db": _b.volume_db, "trac_h": _b.pitch_scale, "portes": float(e["portes"]), "voix": _voix()}
@@ -464,13 +577,15 @@ func _a_pied(delta: float, sk: Node3D) -> void:
 			dp = d2
 			proche = r
 	if proche.is_empty():
-		_roulement(-60.0, 0.0, true, delta)
+		if _quai.is_empty() or _prendre_jeu(_quai[0], delta):
+			_roulement(-60.0, 0.0, true, delta)
 	else:
 		var e2: Dictionary = proche["etat"]
 		var l2: Dictionary = proche["ligne"]
 		var v2: float = float(e2["v"])
 		var ro: Array = courbe_roulement(v2, effort_norme(v2, _pente(l2, float(e2["s"])), 0.0), bool(l2["cremaillere"]))
-		_roulement(float(ro[0]) + 4.0 - 20.0 * log(maxf(dp, 6.0) / 6.0) / log(10.0), absf(v2) / V_PRISE, bool(l2["cremaillere"]), delta)
+		if _prendre_jeu(l2, delta):
+			_roulement(float(ro[0]) + 4.0 - 20.0 * log(maxf(dp, 6.0) / 6.0) / log(10.0), absf(v2) / V_PRISE, bool(l2["cremaillere"]), delta)
 		# portes et départ de la rame à quai, entendus depuis le quai
 		var p: float = float(e2["portes"])
 		var p0: float = float(proche.get("portes_son", p))

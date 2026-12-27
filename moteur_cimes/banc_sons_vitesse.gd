@@ -6,6 +6,7 @@
 ##       chaque demi-seconde ; démarrage, croisière, puis arrêt d'urgence ; coût par image (Prof) et voix jouées.
 ##   --station=X --train=CLÉ : une rame de la ligne, l'horaire avancé par le banc (0,25 s par pas), sons_trains.gd mené
 ##       sur cette rame (comme à bord) : montée, arrêt, descente ; gong et annonce ; coût par appel ; voix.
+##       --jeu=NOM : le jeu de sons que la ligne doit porter ; --sans-prives : comme dans le jeu public.
 ## On ne peut pas écouter : ce banc ne dit que des nombres.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_sons_vitesse.gd -- --courbes
 extends SceneTree
@@ -18,6 +19,7 @@ var _f: int = 0
 var _station: bool = false
 var _ligne_cle: String = ""
 var _train_cle: String = ""
+var _jeu_attendu: String = "-"            # (--jeu=NOM : jeu de sons que la ligne doit porter)
 var _etape: int = 0
 var _lg: Node = null
 var _t: float = 0.0
@@ -40,9 +42,14 @@ func _initialize() -> void:
 			_ligne_cle = a.trim_prefix("--ligne=")
 		elif a.begins_with("--train="):
 			_train_cle = a.trim_prefix("--train=")
+		elif a.begins_with("--jeu="):
+			_jeu_attendu = a.trim_prefix("--jeu=")
+		elif a == "--sans-prives":
+			SonsTrains.regler_sans_prives(true)
 		elif a.begins_with("--station="):
 			_station = true
 	if courbes:
+		await process_frame                # (les joueurs ne jouent qu'une fois l'arbre lancé)
 		_courbes()
 		print("BANC_SONS_VITESSE " + ("OK" if _ok else "ECHEC"))
 		quit(0 if _ok else 1)
@@ -220,6 +227,81 @@ func _courbes() -> void:
 		_verif("train_freinage : l'arrêt (%.1f s) tombe dans la prise (%.1f s)" % [SonsTrains.T_ARRET_FREINAGE, d_fr], d_fr > SonsTrains.T_ARRET_FREINAGE)
 	_verif("signal de départ : le sifflet s'il est chargé", pu._son_depart() == ("train_sifflet" if pu._sons.has("train_sifflet") else "train_depart"))
 	pu.free()
+	_jeux_de_sons()
+
+
+## Jeu de sons par ligne (27/12/2026) : chaque jeu, avec et sans prises privées, prend ses sons où il doit.
+func _jeux_de_sons() -> void:
+	var prive: String = "res://modeles_prives/"
+	var public_j: String = SonsTrains.DOSSIER_PRISES
+	for sans in [false, true]:
+		SonsTrains.regler_sans_prives(sans)
+		var st: Node = SonsTrains.new()
+		st._ready()
+		for jeu in SonsTrains.JEUX:
+			st._charger(jeu)
+			st._poser_jeu(jeu)
+			var src: Dictionary = st._jeux[jeu]["sources"]
+			var sans_txt: String = "sans prises privées" if sans else "avec prises privées"
+			print("  jeu « %s », %s : %s ; paliers %s" % [jeu, sans_txt, str(src), str(st._jeux[jeu]["paliers"])])
+			var manque: Array = []
+			for nom in ["train_cremaillere", "train_traction", "train_gong", "train_portes", "train_depart", "train_arret", "quai_foule",
+					"train_demarrage", "train_freinage"]:
+				if not st._sons.has(nom) or (st._sons[nom] as AudioStream).get_length() < 0.3:
+					manque.append(nom)
+			_verif("jeu « %s », %s : aucun son manquant" % [jeu, sans_txt], manque.is_empty(), str(manque))
+			var boucles_ok: bool = true
+			for nom in st._sons:
+				if st._sons[nom] is AudioStreamOggVorbis:
+					boucles_ok = boucles_ok and (st._sons[nom] as AudioStreamOggVorbis).loop == (nom in SonsTrains.BOUCLES)
+			_verif("jeu « %s », %s : boucles bouclées, sons brefs non" % [jeu, sans_txt], boucles_ok)
+			var prives: Array = src.keys().filter(func(n): return String(src[n]).begins_with(prive))
+			if sans or jeu == "jungfrau":
+				_verif("jeu « %s », %s : aucune prise privée" % [jeu, sans_txt], prives.is_empty(), str(prives))
+			if jeu == "jungfrau":
+				_verif("jeu « jungfrau », %s : roulement, traction, démarrage, freinage et sifflet de la Jungfrau" % sans_txt,
+					["train_cremaillere", "train_cremaillere_tres_lent", "train_traction", "train_demarrage", "train_freinage", "train_sifflet"].all(
+						func(n): return String(src.get(n, "")).begins_with(public_j)))
+			if jeu == "gornergrat":
+				_verif("jeu « gornergrat », %s : pas de sifflet" % sans_txt, not st._sons.has("train_sifflet") and st._son_depart() == "train_depart")
+			if jeu == "gornergrat" and not sans and ResourceLoader.exists(prive + "sons/complet/train_gong.ogg"):
+				var attendus: Array = SonsTrains.JEUX[jeu]["prives"]
+				_verif("jeu « gornergrat » : ses %d prises, toutes privées" % attendus.size(), attendus.all(func(n): return n in prives), str(prives))
+				_verif("jeu « gornergrat » : l'arrêt (%.1f s) tombe dans sa prise de freinage" % SonsTrains.T_ARRET_FREINAGE,
+					(st._sons["train_freinage"] as AudioStream).get_length() > SonsTrains.T_ARRET_FREINAGE)
+			if jeu == "" and not sans:
+				_verif("jeu commun : ni carillon, ni traction du Gornergrat", prives.all(func(n): return n in SonsTrains.PRIVES_COMMUNS), str(prives))
+		st.free()
+	SonsTrains.regler_sans_prives(false)
+	# passage d'une ligne à l'autre : les boucles s'éteignent avant l'échange, jamais plus de quatre voix
+	var pj: Node = SonsTrains.new()
+	get_root().add_child(pj)
+	pj.set_process(false)
+	pj._jeu_ligne = {"g": "gornergrat", "j": "jungfrau"}
+	var voix_max: int = 0
+	var pas_max: int = 0
+	var saut: float = -60.0
+	for cle in ["g", "j", "", "g", "j", "g"]:
+		var pas: int = 0
+		while not pj._prendre_jeu({"cle": cle}, 1.0 / 60.0):
+			pas += 1
+			if pas > 120:
+				break
+		pas_max = maxi(pas_max, pas)
+		for e in pj._a_paliers:
+			saut = maxf(saut, (e[0] as AudioStreamPlayer).volume_db if not (e[0] as AudioStreamPlayer).playing and (e[0] as AudioStreamPlayer).stream != null else -60.0)
+		for k in range(90):
+			pj._roulement(-6.0, 0.8, true, 1.0 / 60.0)
+			pj._boucle(pj._b, "train_traction", -10.0, 1.0, 1.0 / 60.0)
+			voix_max = maxi(voix_max, pj._voix())
+		_verif("passage à la ligne « %s » : jeu « %s » posé, ses boucles jouent" % [cle, pj._jeu], pj._jeu == String(pj._jeu_ligne.get(cle, ""))
+			and pj._joueurs_boucles().any(func(q): return q.playing) and pj._joueurs_boucles().all(func(q): return not q.playing or q.stream in pj._sons.values()))
+	_verif("passage d'un jeu à l'autre : éteint en moins de 0,3 s, à −59 dB au plus", pas_max > 0 and pas_max <= 18 and saut <= -59.0, "%d images, %.1f dB" % [pas_max, saut])
+	_verif("passage d'un jeu à l'autre : quatre voix au plus", voix_max <= 4, str(voix_max))
+	pj.free()
+	var lu: Dictionary = SonsTrains.jeux_de('{"trains":[{"cle":"a","rame":{"sons":"gornergrat"}},{"cle":"b","rame":{"sons":"inconnu"}},{"cle":"c"},{"cle":"d","rame":{"sons":3}}]}')
+	_verif("donnée « sons » de l'annexe : lue, inconnue ou mal formée ignorée", lu == {"a": "gornergrat"}, str(lu))
+	_verif("annexe mal formée ou vide : jeu commun partout", SonsTrains.jeux_de("[]").is_empty() and SonsTrains.jeux_de("").is_empty())
 
 
 # --- en station --------------------------------------------------------------------------------------------------------
@@ -387,6 +469,11 @@ func _tick_train() -> void:
 		_fin()
 		return
 	sons.set_process(false)
+	var jeu: String = sons._jeu_ligne.get(_train_cle, "")
+	print("jeu de sons de la ligne : « %s »" % jeu)
+	if _jeu_attendu != "-":
+		_verif("jeu de sons attendu : « %s »" % _jeu_attendu, jeu == _jeu_attendu, "« %s »" % jeu)
+	var joues: Dictionary = {}             # fichier → pas où il s'entend (boucles) ou est lancé (sons brefs)
 	# cycle entier (montée, terminus, descente) à pas de 0,25 s : l'état de la rame à u, la rame passée à sons_trains
 	var duree: float = float(l["T"])
 	var cycle: float = float(l["C"])
@@ -415,11 +502,18 @@ func _tick_train() -> void:
 				brefs[c_b[1]] = int(brefs.get(c_b[1], 0)) + 1
 				if String(c_b[1]) == "train_freinage":
 					u_frein = u
+				var f_b: String = (c_b[3] as Resource).resource_path
+				joues[f_b] = int(joues.get(f_b, 0)) + 1
 		if u_frein >= 0.0 and absf(float(e["v"])) < 0.05:
 			avances.append(u - u_frein)
 			u_frein = -1.0
 		sons._jouer_file()
 		us_tot += Time.get_ticks_usec() - t0
+		for nom_j in sons._sons:
+			for p_j in sons._joueurs_boucles():
+				if p_j.playing and p_j.stream == sons._sons[nom_j]:
+					var f_j: String = String(sons._jeux[jeu]["sources"][nom_j])
+					joues[f_j] = int(joues.get(f_j, 0)) + 1
 		n += 1
 		var an: String = String(td.get("annonce"))
 		if an != "" and (annonces.is_empty() or annonces[-1] != an):
@@ -438,6 +532,9 @@ func _tick_train() -> void:
 	print("relevés à pleine vitesse et à l'arrêt [roulement dB, hauteur, traction dB, hauteur, pente, effort] : " + str(par_phase))
 	print("annonces : %d — %s" % [annonces.size(), " | ".join(annonces)])
 	print("coût sons_trains : %.1f µs par appel (%d appels) ; voix au plus : %d" % [float(us_tot) / maxi(n, 1), n, voix_max])
+	print("fichiers joués : %s" % str(joues))
+	var etrangers: Array = joues.keys().filter(func(f): return not (f in (sons._jeux[jeu]["sources"] as Dictionary).values()))
+	_verif("tous les sons joués sont du jeu « %s »" % jeu, etrangers.is_empty() and sons._jeu == jeu, str(etrangers))
 	print("sons brefs joués : %s ; train_freinage lancé avant l'arrêt de (s) : %s" % [str(brefs), str(avances)])
 	if sons._sons.has("train_freinage"):
 		_verif("train_freinage lancé à chaque arrêt, %.1f s avant (à 1,5 s près)" % SonsTrains.T_ARRET_FREINAGE,
