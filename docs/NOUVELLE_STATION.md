@@ -294,6 +294,15 @@ montée, câble) et traite les pylônes ainsi :
   jamais pour un téléphérique ;
 - nombres différents sans être très incomplets : positions relevées gardées, écart signalé.
 
+Débit, vitesse, nombre de véhicules et espacement sont aussi cherchés dans le corps du texte quand la page ne les
+donne pas en cases : unité obligatoire, bornes par genre, seule la fiche de l'appareil du titre ; au moindre doute rien
+n'est pris (`doutes` de la fiche), et une valeur déjà lue n'est jamais remplacée (`desaccords`). Pour les reporter dans
+un relevé **déjà complété**, sans toucher à ses pylônes ni à ses gares, et sans jamais baisser une vitesse :
+
+    python outils/fiches_remontees.py debits fiches/fiches.json releves/ma-station --domaine "Nom du domaine" [--ecrire]
+
+La commande liste aussi les lignes dont le nombre de véhicules s'écarte de plus de 25 % de celui du reportage.
+
 Hauteurs et balanciers : une ligne déduite d'une carte ne connaît ni la hauteur de ses pylônes ni leurs galets.
 Le jeu les calcule au chargement d'après le canevas de son type (`outils/canevas_remontees.json` : survol,
 garde sous les skis, hauteurs, déviation par galet, avec leurs sources) — têtes réglées ensemble pour une ligne

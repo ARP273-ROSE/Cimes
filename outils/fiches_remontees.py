@@ -3,6 +3,8 @@
 
   fiches_remontees.py extraire SORTIE.json COPIE [COPIE …]   lit chaque copie (_manifest.json + reportages/*.html)
   fiches_remontees.py fiches BRUT.json SORTIE.json           une fiche chiffrée par reportage
+  fiches_remontees.py debits FICHES.json RELEVE --domaine MOT [--ecrire]   relevé déjà complété : débit, vitesse et
+                                                             espacement seulement (aucune vitesse ne baisse)
   fiches_remontees.py poser-recherche FICHES_WEB.json RELEVE   fiches trouvées ailleurs, déjà rattachées par clé
   fiches_remontees.py poser FICHES.json RELEVE --domaine MOT [--domaine MOT …]
                                                              rapproche les fiches des remontées d'un relevé (nom,
@@ -51,7 +53,7 @@ POSITIONS = {"gare motrice": "motrice", "emplacement motrice": "motrice", "motri
              "gare tension": "tension", "emplacement tension": "tension", "tension": "tension"}
 SENS = {"sens de montee": "sens", "sens de la montee": "sens", "sens de la ligne": "sens"}
 # code du titre → famille du relevé
-GENRES = (("TSD", "telesiege_debrayable"), ("TSF", "telesiege_fixe"), ("TCD", "telecabine"), ("TMX", "telemixte"),
+GENRES = (("TSCD", "telemixte"), ("TSD", "telesiege_debrayable"), ("TSF", "telesiege_fixe"), ("TCD", "telecabine"), ("TMX", "telemixte"),
           ("TKD", "teleski"), ("TKE", "teleski"), ("TKF", "teleski"), ("TK", "teleski"), ("TPH", "telepherique"),
           ("FUNI", "funiculaire"), ("FUN", "funitel"), ("DMC", "telecabine"), ("3S", "telecabine"), ("TC", "telecabine"),
           ("TS", "telesiege_fixe"), ("TR", "tapis"))
@@ -175,6 +177,207 @@ def fiche_actuelle(paires: list, titre: str) -> dict:
     return choisi
 
 
+# --- lecture de secours dans le corps du texte -----------------------------------------------------------------------
+# Beaucoup de reportages donnent leurs caractéristiques en simples lignes de texte (« champ : valeur unité » dans un même
+# paragraphe), que la lecture par cases ne voit pas. Seuls débit, vitesse, nombre de véhicules et espacement sont repris,
+# avec leur unité, dans des bornes plausibles, et dans la seule fiche de l'appareil du titre ; au moindre doute, rien
+# n'est pris et la raison est notée. Une valeur déjà lue n'est jamais remplacée : le désaccord est noté.
+TEXTE_VEHICULES = r"(?:vehicules?|sieges?|cabines?|perches?|agres|suspentes?|enrouleurs?|bennes?)"
+TEXTE_CHAMPS = (      # (clé, rang : le plus petit l'emporte, libellé entier sans accents)
+    ("debit", 0, r"debit(?: horaire| a la montee| en montee| montee| \(montee\)| a la montee et a la descente| actuel| d'exploitation| opere)?"),
+    ("debit", 1, r"debit (?:maxim(?:al|um|un)|maxi|max\.?|theorique|autorise|effectif maximal)(?: (?:theorique|maximal))?"
+                 r"(?: (?:a la |en )?montee| \((?:a la )?montee\))?|debit (?:a la |en )?montee (?:theorique|autorise)"),
+    ("debit", 2, r"debit provisoire(?: (?:a la )?montee)?"),
+    ("debit", 2, r"debit (?:definitif|a terme)(?: (?:a la )?montee)?"),
+    ("vitesse", 0, r"vitesses? (?:reelle )?d.exploitation(?: (?:normale|theorique))?(?: (?:a la|en) montee)?|vitesse(?: en ligne| nominale)?"),
+    ("vitesse", 1, r"vitesse d.exploitation (?:maxi(?:male?|mum)?|max\.?)(?: theorique)?(?: a la montee)?"
+                   r"|vitesse (?:maxi(?:male?|mum)?|max\.?|theorique) d.exploitation(?: (?:a la )?montee)?"),
+    ("vitesse", 2, r"vitesse (?:maxi(?:male?|mum)?|max\.?)(?: en ligne)?|vitesse en ligne maximale"),
+    ("vehicules", 0, r"nombre (?:total )?(?:de |d')" + TEXTE_VEHICULES + r"(?:/suspentes)?(?: total| en service| en ligne)?"),
+    ("espacement", 0, r"(?:espacement|intervalle|cadencement)(?: (?:entre |des |de )?(?:les |deux |2 |chaque )?" + TEXTE_VEHICULES + r")?"),
+    ("capacite", 0, r"capacite(?: (?:des|d.une?|par) " + TEXTE_VEHICULES + r")?|nombre de (?:personnes|places)(?: ?(?:/|par) ?" + TEXTE_VEHICULES + r")?"),
+    ("longueur", 0, r"longueur (?:developpee|inclinee|suivant la pente|de la ligne|reelle)|longueur"),
+    ("annee", 0, r"annee (?:de construction|de mise en service)"),
+    ("pylones", 0, r"(?:nombre de |nb )pylones"),
+)
+TEXTE_CHAMPS = tuple((c, r, re.compile(m)) for c, r, m in TEXTE_CHAMPS)
+TEXTE_UTILES = ("debit", "vitesse", "vehicules", "espacement", "espacement_s")
+TEXTE_NOMBRE = r"(\d{1,3}(?:[ '.]\d{3})+(?![\d])|\d+(?:[.,]\d+)?)"
+TEXTE_UNITES = {
+    "debit": r"\s*(?:(?:p|pers?|personnes?|skieurs?|passagers?)\.?\s*(?:/|par|a l')\s*(?:h|heures?)\b)",
+    "vitesse": r"\s*(m(?:etres?)?\s*(?:/|par)\s*s(?:ec(?:ondes?)?)?\b|km\s*/\s*h\b)",
+    "longueur": r"\s*m(?:etres?)?\b",
+    "espacement": r"\s*(m(?:etres?)?|s(?:ec(?:onde)?s?)?)\b",
+}
+# vitesse en exploitation plausible par famille (m/s) ; ailleurs, les bornes générales
+TEXTE_VITESSES = {"teleski": (0.4, 5.0), "telesiege_fixe": (0.8, 3.2), "telesiege_debrayable": (2.0, 7.0), "telecabine": (1.5, 8.0),
+                  "telemixte": (2.0, 7.0), "funitel": (2.0, 9.0), "tapis": (0.2, 2.0)}
+
+
+def lignes_texte(page: str) -> list:
+    """Lignes de texte d'une page : une par paragraphe, case ou retour à la ligne ; « champ », « : valeur » recollés."""
+    x = re.sub(r"<script.*?</script>|<style.*?</style>|<!--.*?-->", "", page, flags=re.S | re.I)
+    x = re.sub(r"\s+", " ", x)
+    x = re.sub(r"(?i)<(?:br|hr|/?(?:p|div|li|ul|ol|tr|td|th|table|h\d|center|blockquote))\b[^>]*>", "\n", x)
+    x = html.unescape(re.sub(r"<[^>]+>", "", x))
+    sortie = []
+    for l in x.split("\n"):
+        l = re.sub(r"\s+", " ", l).strip()
+        if not l:
+            continue
+        if sortie and (l.startswith(":") or (sortie[-1].endswith(":") and len(sortie[-1]) <= 60 and ":" not in l)) and ":" not in sortie[-1][:-1]:
+            sortie[-1] = sortie[-1].rstrip(": ") + " : " + l.lstrip(": ")
+        else:
+            sortie.append(l)
+    return sortie
+
+
+def valeur_texte(cle: str, texte: str):
+    """(valeur, unité, doute) d'une valeur écrite dans le texte. Les parenthèses (« (100 %) », « (1500 en débit
+    définitif) ») sont écartées ; deux nombres restants (« 900 / 1200 p/h », « 720 puis 900 ») : doute."""
+    v = re.sub(r"\([^)]*\)?", " ", sans_accent(texte)).replace("\u202f", " ").replace("\xa0", " ")
+    v = re.sub(r"\s+", " ", v).strip(" *.;")
+    # (deux appareils jumeaux, « 900 p/h | 900 p/h » : une seule valeur si elles sont égales)
+    parts = [x.strip() for x in re.split(r" [|/] ", v)]
+    if len(parts) > 1 and len(set(parts)) == 1:
+        v = parts[0]
+    if cle == "vehicules":
+        v = re.sub(r"\s*(?:\+|et)\s*(?:\d+|une?)\s*(?:(?:vehicules?|sieges?|cabines?|plateaux?|perches?)\s*(?:de|d')\s*(?:services?|maintenance|secours)|plateaux?)$", "", v)
+        m = re.fullmatch(r"(\d{1,3})(?: (?:" + TEXTE_VEHICULES + r"|unites)(?: \d places)?)?", v)
+        return (float(m.group(1)), "", "") if m else (None, "", "nombre de véhicules non lisible")
+    if cle in ("capacite", "annee", "pylones"):
+        m = re.match(r"(\d+)", v)
+        return (float(m.group(1)), "", "") if m else (None, "", "")
+    v = re.sub(r"^(?:env(?:iron|\.)?|~|≈|max(?:i|imum|\.)?|jusqu'a)\s*", "", v)
+    m = re.match(TEXTE_NOMBRE + TEXTE_UNITES[cle], v)
+    if not m:
+        return None, "", ("%s sans unité ou à plusieurs valeurs" % cle) if re.search(r"\d", v) else ""
+    if re.search(r"\d", re.sub(r"a \d+ ?%", "", v[m.end():])) and cle != "longueur":
+        return None, "", "%s à plusieurs valeurs" % cle
+    brut = m.group(1)
+    if re.fullmatch(r"\d{1,3}(?:[ '.]\d{3})+", brut) and (cle in ("debit", "longueur") or "." not in brut):
+        brut = re.sub(r"[ '.]", "", brut)
+    n, unite = float(brut.replace(",", ".")), (m.group(2) if m.lastindex and m.lastindex >= 2 else "")
+    if unite.startswith("km"):
+        n = round(n / 3.6, 2)
+    return n, ("s" if cle == "espacement" and unite.startswith("s") else ""), ""
+
+
+def champs_texte(lignes: list) -> list:
+    """[(rang de la ligne, clé, rang du libellé, libellé, valeur, unité, doute)] des caractéristiques écrites en texte."""
+    sortie = []
+    for i, l in enumerate(lignes):
+        if len(l) > 200 or ":" not in l:
+            continue
+        nom, valeur = sans_accent(l).split(":", 1)
+        nom = re.sub(r"^[^a-z0-9]+|[^a-z0-9.)]+$", "", nom)
+        for cle, rang, motif in TEXTE_CHAMPS:
+            if motif.fullmatch(nom):
+                if nom == "debit horaire":      # (« débit horaire : 1200 personnes » : l'heure est dans le libellé)
+                    valeur = re.sub(r"(\d ?)(?:personnes?|pers\.?|skieurs?)(?! ?(?:/|par|a l'|\w))", r"\1p/h", valeur)
+                v, unite, doute = valeur_texte(cle, valeur)
+                if v is not None or doute:
+                    sortie.append((i, cle, rang, nom, v, unite, doute))
+                break
+    return sortie
+
+
+def lire_texte(page: str, titre: str, famille: str = "") -> tuple:
+    """({clé: valeur}, [doutes]) du corps du texte, pour l'appareil du titre. La page est découpée en fiches (une fiche
+    commence quand un même libellé revient avec une autre valeur, ou après un long passage sans caractéristiques) ;
+    celle de l'appareil du titre a les places de son code ; à défaut, la plus récente si toutes sont datées, ou la seule
+    fournie. Sinon : doute, rien n'est pris."""
+    blocs, dernier = [[]], None
+    for c in champs_texte(lignes_texte(page)):
+        vus = {b[3]: b[4] for b in blocs[-1]}
+        if blocs[-1] and ((c[3] in vus and vus[c[3]] != c[4]) or c[0] - dernier > 40):
+            blocs.append([])
+        blocs[-1].append(c)
+        dernier = c[0]
+    utiles = [b for b in blocs if any(c[1] in ("debit", "vitesse", "vehicules", "espacement") for c in b)]
+    if not utiles:
+        return {}, []
+    doutes = []
+    places = places_du_code(titre) if famille not in ("teleski", "telepherique", "funiculaire", "tapis") else []
+
+    def premier(b, cle):
+        return next((c[4] for c in b if c[1] == cle and c[4] is not None), None)
+
+    if places:
+        bons = [b for b in utiles if premier(b, "capacite") in places]
+        neutres = [b for b in utiles if premier(b, "capacite") is None]
+        if bons:
+            utiles = bons
+        elif neutres:
+            utiles = neutres
+        else:
+            return {}, ["places du texte (%s) autres que celles du titre" % ", ".join("%g" % premier(b, "capacite") for b in utiles)]
+    if len(utiles) > 1:
+        fournies = [b for b in utiles if len({c[1] for c in b}) >= 4]
+        if len(fournies) == 1 and all(len({c[1] for c in b}) <= 1 for b in utiles if b is not fournies[0]):
+            utiles = fournies
+        else:
+            annees = [premier(b, "annee") for b in utiles]
+            if all(annees) and annees.count(max(annees)) == 1:
+                utiles = [utiles[annees.index(max(annees))]]
+    lus = {}
+    for cle in ("debit", "vitesse", "vehicules", "espacement"):
+        trouves = set()
+        for b in utiles:
+            cs = [c for c in b if c[1] == cle]
+            if cs:
+                rang = min(c[2] for c in cs)
+                doutes += [c[6] for c in cs if c[2] == rang and c[6]]
+                trouves |= {(c[4], c[5]) for c in cs if c[2] == rang}
+        if cle == "espacement":       # (« 12 m » et « 5 s » : deux écritures du même espacement)
+            for unite, nom in (("", "espacement"), ("s", "espacement_s")):
+                v = {t[0] for t in trouves if t[1] == unite and t[0] is not None}
+                if len(v) == 1:
+                    lus[nom] = v.pop()
+                elif v:
+                    doutes.append("plusieurs espacements")
+        elif len(trouves) == 1 and None not in {t[0] for t in trouves}:
+            lus[cle] = trouves.pop()[0]
+        elif len(trouves) > 1:
+            doutes.append("plusieurs valeurs de %s : %s" % (cle, " / ".join(sorted("%g" % t[0] for t in trouves if t[0] is not None))))
+    # bornes : celles des fiches, resserrées pour la vitesse selon la famille
+    for cle in list(lus):
+        bas, haut = TEXTE_VITESSES.get(famille, BORNES["vitesse"]) if cle == "vitesse" else ((2.0, 600.0) if cle == "espacement_s" else BORNES[cle])
+        if not bas <= lus[cle] <= haut:
+            doutes.append("%s hors bornes : %g" % (cle, lus.pop(cle)))
+    if places and "debit" in lus and famille.startswith("telesiege") and max(places) * 3600.0 / lus["debit"] < 4.0:
+        doutes.append("débit impossible pour ces places : %g" % lus.pop("debit"))
+    # longueur du texte : gardée à part, pour le seul contrôle croisé (elle n'entre pas dans le rapprochement)
+    longueurs = {premier(b, "longueur") for b in utiles} - {None}
+    if lus and len(longueurs) == 1 and BORNES["longueur"][0] <= min(longueurs) <= BORNES["longueur"][1]:
+        lus["longueur"] = longueurs.pop()
+    return lus, sorted(set(doutes))
+
+
+def famille_du_titre(titre: str) -> str:
+    code = re.search(r"\(([A-Z0-9]+)[ )x]", titre) or re.search(r"\(([A-Z0-9]+)", titre)
+    if code:
+        return next((fam for prefixe, fam in GENRES if code.group(1).startswith(prefixe)), "")
+    return "funiculaire" if sans_accent(titre).startswith("funiculaire") else ""
+
+
+def completer_du_texte(f: dict, texte: dict, doutes: list):
+    """Ajoute à la fiche les valeurs du texte qui lui manquent (« du_texte ») et note désaccords et doutes."""
+    pris, desaccords = [], {}
+    for cle, v in texte.items():
+        if cle == "longueur":
+            if "longueur" not in f:
+                f["longueur_texte"] = v
+        elif cle not in f:
+            f[cle] = v
+            pris.append(cle)
+        elif abs(f[cle] - v) > 0.02 * max(abs(f[cle]), abs(v)):
+            desaccords[cle] = [f[cle], v]
+    for nom, valeur in (("du_texte", pris), ("desaccords", desaccords), ("doutes", doutes)):
+        if valeur:
+            f[nom] = valeur
+
+
 def extraire(copies, sortie):
     out = {}
     for copie in copies:
@@ -199,6 +402,8 @@ def extraire(copies, sortie):
             champs = fiche_actuelle([paires[k] for k in sorted(paires)], str(v.get("titre", "")))
             out["%s:%s" % (racine.name, ident)] = {"titre": v.get("titre", ""), "ariane": v.get("ariane") or [], "champs": champs,
                                                    "constructeur": constructeur_adresse(str(v["nom"]))}
+            lus, doutes = lire_texte(t, str(v.get("titre", "")), famille_du_titre(str(v.get("titre", ""))))
+            out["%s:%s" % (racine.name, ident)].update({c: x for c, x in (("texte", lus), ("doutes", doutes)) if x})
     Path(sortie).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     print(len(out), "reportages lus")
 
@@ -247,6 +452,7 @@ def fiche(brut: dict) -> dict:
     # (« vitesse maximale » seule : c'est la vitesse d'exploitation de la fiche)
     if "vitesse" not in f and "vitesse_max" in f:
         f["vitesse"] = f["vitesse_max"]
+    completer_du_texte(f, brut.get("texte") or {}, brut.get("doutes") or [])
     return f
 
 
@@ -730,10 +936,115 @@ def poser(fiches_json, releve, domaines, complement=None):
         partage = mode in ("ligne entière", "tronçon de la ligne")
         appliquer(l["chemin"], l["ligne"], f, partage, bilan)
         bilan["posees"].append([nom_l, f["nom"], round(note, 2)] + ([mode] if mode != "nom" else []))
+        bilan.setdefault("fiche_de", {})[cle] = [k, mode]
         if not partage and l["longueur"] > 0 and "longueur" in f and abs(f["longueur"] - l["longueur"]) / l["longueur"] > 0.2:
             bilan["douteuses"].append([nom_l, f["nom"], l["longueur"], f["longueur"]])
     lieux_voisins(lignes, bilan)
     print(json.dumps(bilan, ensure_ascii=False, indent=1))
+    return bilan
+
+
+def valeurs_imposees(station: str) -> dict:
+    """{clé: champs fixés à la main} : complément de la station et table des remontées actuelles — jamais réécrits."""
+    ici, sortie = Path(__file__).resolve().parent, {}
+    try:
+        c = json.loads((ici / "complements" / (station + ".json")).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        c = {}
+    table = json.loads((ici / "remontees_actuelles.json").read_text(encoding="utf-8"))["remontees"].get(station, {})
+    for source in (c.get("lignes") or {}, c.get("lignes_ajoutees") or {}, table):
+        entrees = source.items() if isinstance(source, dict) else [(str(x.get("cle", "")), x) for x in source if isinstance(x, dict)]
+        for cle, regl in entrees:
+            if isinstance(regl, dict):
+                sortie.setdefault(cle, set()).update(k for k in ("vitesse", "debit", "espacement") if k in regl)
+    for cle, regl in (c.get("cables") or {}).items():
+        if isinstance(regl, dict) and regl.get("pulse"):
+            sortie.setdefault(cle, set()).update(("vitesse", "debit", "espacement"))
+    return sortie
+
+
+def vehicules_obtenus(ligne: dict) -> float:
+    """Nombre de véhicules en ligne d'après l'espacement (aller et retour, longueur suivant la pente, sans les gares)."""
+    e = float(ligne.get("espacement") or 0.0)
+    return longueur_boucle(ligne) / e if e > 0.0 else 0.0
+
+
+def debits(fiches_json, releve, domaines, ecrire=False):
+    """Débit, vitesse et espacement des seules fiches, sur un relevé déjà complété : rien d'autre n'est touché (pylônes,
+    genre, gares…). Le rapprochement est celui de `poser`, fait sur une copie ; valeurs imposées par le complément
+    gardées ; aucune vitesse ne baisse. Rend une ligne de tableau par remontée changée ou douteuse."""
+    import contextlib
+    import io
+    import shutil
+    import tempfile
+
+    import axes_remontees
+    toutes = json.loads(Path(fiches_json).read_text(encoding="utf-8"))
+    dossier = Path(releve)
+    with tempfile.TemporaryDirectory() as tmp:
+        copie = Path(tmp) / dossier.name
+        copie.mkdir()
+        for f in dossier.glob("*.json"):
+            d = json.loads(f.read_text(encoding="utf-8"))
+            if isinstance(d, dict) and "famille" in d and "profil" in d:
+                shutil.copy(f, copie)
+        with contextlib.redirect_stdout(io.StringIO()):
+            axes_remontees.restaurer_releve(copie)
+            pose = poser(fiches_json, copie, domaines).get("fiche_de", {})
+    imposees, bilan = valeurs_imposees(dossier.name), {"changees": [], "ecarts_vehicules": [], "genres": [], "refusees": []}
+    partagees = {}
+    for cle, (k, mode) in sorted(pose.items()):
+        partagees.setdefault(k, []).append(cle)
+    lignes = {cle: json.loads((dossier / (cle + ".json")).read_text(encoding="utf-8")) for cle in pose}
+    for cle, (k, mode) in sorted(pose.items()):
+        d, f, fixe = lignes[cle], toutes[k], imposees.get(cle, set())
+        if "fiche (recherche)" in str(d.get("source", "")) or d.get("famille") in ("telepherique", "funiculaire", "tapis"):
+            continue
+        avant = [float(d.get(c) or 0.0) for c in ("debit", "vitesse", "espacement")] + [round(vehicules_obtenus(d))]
+        if {d.get("famille"), f.get("famille")} == {"telesiege_fixe", "telesiege_debrayable"}:
+            # (fixe au relevé, débrayable à la fiche, ou l'inverse : le genre d'abord, à la main)
+            bilan["genres"].append([cle, d.get("famille"), f.get("code")])
+            continue
+        l_fiche, l_ligne = f.get("longueur", f.get("longueur_texte", 0.0)), longueur_boucle(d) / 2.0
+        if len(partagees[k]) == 1 and l_fiche and l_ligne and not 0.6 < l_fiche / l_ligne < 1.67:
+            bilan["refusees"].append([cle, k, "longueur %d m, fiche %d m" % (l_ligne, l_fiche)])
+            continue
+        copie, estime_avant = dict(d), list(d.get("estime", []))
+        estime = d.setdefault("estime", [])
+
+        def sur(champ, valeur):
+            d[champ] = valeur
+            if champ in estime:
+                estime.remove(champ)
+        if "vitesse" in f and "vitesse" not in fixe and f["vitesse"] >= avant[1]:
+            sur("vitesse", f["vitesse"])
+        if "debit" in f and "debit" not in fixe:
+            sur("debit", f["debit"])
+        if not {"espacement", "debit"} & fixe:
+            e = espacement_de(d, f, sum(longueur_boucle(lignes[c]) for c in partagees[k])
+                              if mode in ("ligne entière", "tronçon de la ligne") else 0.0)
+            if e and (abs(e - avant[2]) > 0.02 * e or d["vitesse"] != avant[1]):
+                sur("espacement", e)
+        elif "espacement" not in fixe and "debit" in fixe and d["vitesse"] != avant[1]:
+            sur("espacement", min(max(round(d["vitesse"] * 3600.0 * float(d.get("places") or 1) / float(d["debit"]), 1), 6.0), 400.0))
+        apres = [float(d.get(c) or 0.0) for c in ("debit", "vitesse", "espacement")] + [round(vehicules_obtenus(d))]
+        # intervalle entre deux véhicules impossible (deux appareils comptés ensemble, unité fausse…) : ligne laissée
+        intervalle = apres[2] / max(apres[1], 0.1)
+        if avant != apres and intervalle < min(4.9 if "telesiege" in d["famille"] else 3.5, avant[2] / max(avant[1], 0.1)):
+            bilan["refusees"].append([cle, k, avant, apres])
+            d.clear()
+            d.update(copie, estime=estime_avant)
+        elif avant != apres:
+            bilan["changees"].append([cle, k, avant, apres, f.get("vehicules"), f.get("du_texte", [])])
+            if ecrire:
+                (dossier / (cle + ".json")).write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        # contrôle croisé : véhicules écrits au reportage et véhicules obtenus (tous les tronçons d'une ligne ensemble)
+        if "vehicules" in f and cle == partagees[k][-1]:
+            seuls = [vehicules_obtenus(lignes[c]) for c in partagees[k]]
+            obtenus = min(seuls + [sum(seuls)], key=lambda n: abs(n - f["vehicules"]))
+            if abs(obtenus - f["vehicules"]) > 0.25 * f["vehicules"]:
+                bilan["ecarts_vehicules"].append([cle, k, round(obtenus), f["vehicules"], mode])
+    print(json.dumps(bilan, ensure_ascii=False))
     return bilan
 
 
@@ -800,6 +1111,41 @@ def places_releve(cle: str, ligne: dict) -> int:
     return int(m.group(1)) if m else int(ligne.get("places") or 0)
 
 
+def longueur_boucle(ligne: dict) -> float:
+    """Aller et retour suivant la pente (m), sans les gares."""
+    p = ligne.get("profil") or []
+    return 2.0 * sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(p, p[1:]))
+
+
+def espacement_de(ligne: dict, f: dict, boucle: float = 0.0) -> float:
+    """Espacement (m) des véhicules d'une ligne en boucle : celui de la fiche (mètres, sinon secondes), sinon déduit du
+    débit et de la vitesse ; 0 si la fiche n'en dit rien. Quand la ligne va plus vite que sa fiche, l'intervalle en
+    secondes — donc le débit — est gardé, et l'espacement en mètres suit la vitesse du jeu. Quand l'espacement écrit et
+    le débit se contredisent de plus de 15 % (unité fausse, espacement du débit définitif…) : celui qui donne le nombre
+    de véhicules écrit, sinon le débit. `boucle` : aller et retour de toute la ligne décrite, si elle a plusieurs
+    tronçons (à défaut, celui de cette ligne ; négatif : inconnu)."""
+    if ligne.get("famille") in ("telepherique", "funiculaire", "tapis"):
+        return 0.0
+    v = float(ligne.get("vitesse") or 0.0)
+    v_fiche = float(f.get("vitesse") or v)
+    ecrit = calcule = 0.0
+    if "espacement" in f and 4.0 <= f["espacement"] <= 400.0:
+        ecrit = f["espacement"] if abs(v - v_fiche) < 0.01 else round(f["espacement"] * v / v_fiche, 1)
+    elif "espacement_s" in f and 4.0 <= f["espacement_s"] * v <= 400.0:
+        ecrit = round(f["espacement_s"] * v, 1)
+    if "debit" in f and v > 0.0:
+        places = float(ligne.get("places", 1) or 1)
+        if ligne.get("famille") == "teleski" and str(f.get("code", "")) == "TKE2":
+            places = 2.0             # (archets à deux places, notés à une place sur la carte)
+        calcule = min(max(round(v * 3600.0 * places / f["debit"], 1), 6.0), 400.0)
+    if not ecrit or not calcule or abs(ecrit - calcule) <= 0.15 * calcule:
+        return ecrit or calcule
+    boucle = (boucle or longueur_boucle(ligne)) * v / max(v_fiche, 0.1)      # (véhicules de la fiche : à la vitesse de la fiche)
+    if "vehicules" in f and boucle > 0.0:
+        return min((calcule, ecrit), key=lambda e: abs(math.log(boucle / e / f["vehicules"])))
+    return calcule
+
+
 def appliquer(chemin: Path, ligne: dict, f: dict, partage: bool, bilan: dict):
     """Écrit les valeurs de la fiche `f` dans la remontée. `partage` : fiche d'une ligne à tronçons posée sur l'un
     d'eux — seulement ce qui vaut pour toute la ligne (ni pylônes ni sens)."""
@@ -840,7 +1186,8 @@ def appliquer(chemin: Path, ligne: dict, f: dict, partage: bool, bilan: dict):
             ligne["vitesse"] = 5.0 if fam_f.endswith("debrayable") else 2.3
             if "vitesse" not in estime:
                 estime.append("vitesse")
-    if "vitesse" in f:
+    # (une remontée déjà posée ne ralentit jamais : si la fiche dit moins vite, sa vitesse reste, et l'espacement suit)
+    if "vitesse" in f and not (" ; fiche" in str(ligne.get("source", "")) and float(ligne.get("vitesse") or 0.0) > f["vitesse"]):
         sur("vitesse", f["vitesse"], "vitesse")
     if "debit" in f:
         sur("debit", f["debit"])
@@ -858,14 +1205,9 @@ def appliquer(chemin: Path, ligne: dict, f: dict, partage: bool, bilan: dict):
         sur("sens_droite", f["sens"] == "droite")
     if "places" in f and f.get("famille") != "teleski" and ligne.get("famille") not in ("telepherique", "funiculaire"):
         sur("places", int(f["places"]), "places")
-    # espacement : celui de la fiche, sinon déduit du débit et de la vitesse (sièges et cabines en boucle)
-    if ligne.get("famille") not in ("telepherique", "funiculaire", "tapis"):
-        if "espacement" in f and 4.0 <= f["espacement"] <= 400.0:
-            sur("espacement", f["espacement"], "espacement")
-        elif "espacement_s" in f and 4.0 <= f["espacement_s"] * float(ligne.get("vitesse", 0.0)) <= 400.0:
-            sur("espacement", round(f["espacement_s"] * float(ligne["vitesse"]), 1), "espacement")
-        elif "debit" in f and "vitesse" in f:
-            sur("espacement", min(max(round(f["vitesse"] * 3600.0 * float(ligne.get("places", 1) or 1) / f["debit"], 1), 6.0), 400.0), "espacement")
+    e = espacement_de(ligne, f, -1.0 if partage else 0.0)
+    if e:
+        sur("espacement", e, "espacement")
     # pylônes : balanciers de la fiche sur les positions relevées si le compte y est, sinon posés par la règle
     detail = f.get("pylones_detail", [])
     releves = ligne.get("pylones", [])
@@ -918,8 +1260,12 @@ def main() -> int:
     f = s.add_parser("fiches"); f.add_argument("brut"); f.add_argument("sortie")
     q = s.add_parser("poser"); q.add_argument("fiches"); q.add_argument("releve"); q.add_argument("--domaine", action="append", required=True)
     w = s.add_parser("poser-recherche"); w.add_argument("fiches_web"); w.add_argument("releve")
+    b = s.add_parser("debits"); b.add_argument("fiches"); b.add_argument("releve"); b.add_argument("--domaine", action="append", required=True)
+    b.add_argument("--ecrire", action="store_true")
     a = p.parse_args()
-    if a.quoi == "extraire":
+    if a.quoi == "debits":
+        debits(a.fiches, a.releve, a.domaine, a.ecrire)
+    elif a.quoi == "extraire":
         extraire(a.copies, a.sortie)
     elif a.quoi == "fiches":
         fiches(a.brut, a.sortie)

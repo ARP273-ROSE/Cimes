@@ -263,3 +263,89 @@ def test_poser_recherche_par_cle(tmp_path):
     d = json.loads((rel / "tsf4_essai.json").read_text(encoding="utf-8"))
     assert d["constructeur"] == "Poma" and d["annee"] == 2002 and d["places"] == 4 and d["quartier"] == "Village"
     assert "fiche (recherche)" in d["source"]
+
+
+# --- caractéristiques écrites dans le corps du texte (extraits inventés) ---
+TITRE_TSD = "Télésiège débrayable 4 places  (TSD4) de l'Essai"
+
+
+def lu(corps, titre=TITRE_TSD):
+    return F.lire_texte(corps, titre, F.famille_du_titre(titre))
+
+
+def test_texte_valeurs_et_unites():
+    v, doutes = lu("<p>Capacité : 4 personnes<br>Débit à la montée : 1 900 personnes/heure (100 %)<br>"
+                   "Débit à la descente : 300 p/h<br><b>Vitesse d'exploitation</b> maximale : 4,75 m/s<br>Vitesse de secours : 0,8 m/s<br>"
+                   "Longueur développée : 910 m<br>Nombre de véhicules : 57 + 1 véhicule de service<br>Espacement : 9 secondes</p>")
+    assert v == {"debit": 1900.0, "vitesse": 4.75, "vehicules": 57.0, "espacement_s": 9.0, "longueur": 910.0} and not doutes
+    for ecrit, attendu in (("1'800 p/h", 1800), ("1.800 p/h", 1800), ("env. 1800 pers./h", 1800), ("1800p/h (2400 p/h au final)", 1800),
+                           ("1800 skieurs par heure", 1800), ("1800 p/h | 1800 p/h", 1800)):
+        assert lu("<li>- Débit : %s</li>" % ecrit)[0].get("debit") == attendu, ecrit
+    assert lu("Débit horaire : 1200 personnes")[0]["debit"] == 1200
+    assert lu("Vitesse : 18 km/h")[0]["vitesse"] == 5.0
+    assert lu("<div>Débit</div><div>: 1500 p/h</div>")[0]["debit"] == 1500
+
+
+def test_texte_au_moindre_doute_rien():
+    for corps in ("Débit : 1800", "Débit : 900 / 1200 p/h", "Débit : 720 p/h puis 900 p/h", "Débit : 90 %", "Débit : 9000 p/h",
+                  "Vitesse : 5", "Vitesse d'exploitation : 25 m/s", "Débit provisoire : 1500 p/h<br>Débit définitif : 2000 p/h",
+                  "Débit : 3900 p/h<br>Capacité : 4 personnes"):
+        v, doutes = lu(corps)
+        assert "debit" not in v and "vitesse" not in v and doutes, corps
+    assert lu("Le débit de 1800 p/h, atteint à la vitesse de 5 m/s, suffisait.") == ({}, [])
+
+
+ANCIEN = "Capacité : 2 personnes<br>Débit : 700 p/h<br>Vitesse d'exploitation : 2 m/s<br>"
+ACTUEL = "Capacité : 4 personnes<br>Débit : 2200 p/h<br>Vitesse d'exploitation : 5 m/s<br>"
+
+
+def test_texte_deux_appareils_sur_la_page():
+    assert lu(ANCIEN + ACTUEL)[0] == lu(ACTUEL + ANCIEN)[0] == {"debit": 2200.0, "vitesse": 5.0}
+    v, doutes = lu(ANCIEN)
+    assert not v and doutes                                 # (l'ancien seul : ses places ne sont pas celles du titre)
+    tk = "Téléski à perches débrayables (TKD) de l'Essai"
+    un, deux = "Débit : 600 p/h<br>Vitesse : 2,5 m/s<br>", "Débit : 900 p/h<br>Vitesse : 3,5 m/s<br>"
+    v, doutes = lu(un + deux, tk)
+    assert not v and len(doutes) == 2
+    assert lu("Année de construction : 1970<br>" + un + "Année de construction : 1995<br>" + deux, tk)[0] == {"debit": 900.0, "vitesse": 3.5}
+
+
+def test_texte_ne_remplace_pas_en_silence():
+    f = F.fiche({"titre": TITRE_TSD, "champs": {"Débit": "2000 p/h"}, "texte": {"debit": 2400.0, "vitesse": 5.0, "longueur": 800.0},
+                 "doutes": ["x"]})
+    assert f["debit"] == 2000 and f["vitesse"] == 5 and f["du_texte"] == ["vitesse"] and f["desaccords"] == {"debit": [2000.0, 2400.0]}
+    assert f["longueur_texte"] == 800 and "longueur" not in f and f["doutes"] == ["x"]
+
+
+def test_espacement_debit_garde_et_contradictions():
+    d = {"famille": "telesiege_debrayable", "places": 4, "vitesse": 5.0, "profil": [[0, 0], [900, 0]]}
+    assert F.espacement_de(d, {"debit": 2000.0, "vitesse": 4.0}) == 36.0
+    assert F.espacement_de(d, {"debit": 2000.0, "vitesse": 4.0, "espacement": 28.8}) == 36.0       # même intervalle, plus vite
+    assert F.espacement_de(d, {"debit": 2000.0, "espacement": 7.2}) == 36.0                        # des secondes notées en mètres
+    assert F.espacement_de(d, {"debit": 2000.0, "espacement": 60.0, "vehicules": 30.0}) == 60.0    # le nombre écrit départage
+    assert F.espacement_de(d, {}) == 0.0
+    assert F.espacement_de({"famille": "teleski", "places": 1, "vitesse": 3.0}, {"debit": 900.0, "code": "TKE2"}) == 24.0
+
+
+def test_debits_seuls_sans_baisse_de_vitesse(tmp_path, capsys):
+    releve = tmp_path / "essai"
+    releve.mkdir()
+    base = {"cle": "tsd4_essai", "nom": "Essai", "famille": "telesiege_debrayable", "vitesse": 5.0, "places": 4, "debit": 200.0,
+            "espacement": 360.0, "profil": [[0, 0], [900, 200]], "pylones": [{"d": 300.0, "hauteur": 12.0}], "estime": ["vitesse"],
+            "source": "carte ; fiche de la remontée"}
+    (releve / "tsd4_essai.json").write_text(json.dumps(base), encoding="utf-8")
+    fiches = tmp_path / "fiches.json"
+    f = {"nom": TITRE_TSD, "domaine": ["R", "Domaine d'Essai"], "famille": "telesiege_debrayable", "code": "TSD4", "places": 4.0,
+         "debit": 2000.0, "vitesse": 4.25, "vehicules": 57.0, "longueur": 920.0, "du_texte": ["debit", "vitesse"]}
+    fiches.write_text(json.dumps({"c:1": f}), encoding="utf-8")
+    bilan = F.debits(str(fiches), releve, ["essai"], ecrire=True)
+    d = json.loads((releve / "tsd4_essai.json").read_text(encoding="utf-8"))
+    assert d == {**base, "debit": 2000.0, "espacement": 36.0} and len(bilan["changees"]) == 1 and not bilan["ecarts_vehicules"]
+    assert not F.debits(str(fiches), releve, ["essai"], ecrire=True)["changees"]                   # rejouable
+    # « poser » non plus ne ralentit pas une remontée déjà posée
+    F.poser(str(fiches), str(releve), ["essai"])
+    d = json.loads((releve / "tsd4_essai.json").read_text(encoding="utf-8"))
+    assert (d["vitesse"], d["debit"], d["espacement"]) == (5.0, 2000.0, 36.0)
+    # deux véhicules trop proches (deux appareils comptés ensemble) : ligne laissée
+    fiches.write_text(json.dumps({"c:1": {**f, "debit": 5000.0}}), encoding="utf-8")
+    assert len(F.debits(str(fiches), releve, ["essai"], ecrire=True)["refusees"]) == 1
