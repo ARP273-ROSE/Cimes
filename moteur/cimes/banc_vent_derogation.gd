@@ -5,6 +5,8 @@
 ## des rafales au-delà du seuil d'arrêt arrêtent toujours la ligne (tempête).
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_vent_derogation.gd -- --mode=normal --meteo=beau \
 ##       --station=X.cimes --ligne=CLÉ
+## Ligne à mouvement continu seulement (télésiège, télécabine, téléski) : un va-et-vient s'arrête à quai, sa vitesse
+## tombe à zéro pendant la dérogation et le contrôle « vitesse gardée » échoue à tort (téléphérique du Sancy, 27/12/2026).
 ## Les rafales sont posées dans Meteo.cond par le banc (pas de relevé réel). Sortie : « VENT [OK] / [ECHEC] … » par
 ## contrôle, puis BANC_VENT_DEROGATION OK / ECHEC (code de sortie 1).
 extends SceneTree
