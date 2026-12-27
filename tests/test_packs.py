@@ -163,3 +163,16 @@ def test_decor_remis_en_ligne_propose_a_la_mise_a_jour(tmp_path):
     assert packs.a_jour(donnees, "ma-station", dict(nouveau, date="2025-01-01T00:00:00Z"))
     packs.supprimer(donnees, "ma-station")
     assert not packs._fiche(donnees, "ma-station").exists() and not packs.installe(donnees, "ma-station")
+
+
+def test_liste_illisible_n_est_pas_une_liste_vide(monkeypatch):
+    # (retour d'utilisateur du 27/12/2026 : « pas encore proposé » affiché pour une station dont le décor est en ligne)
+    def refuse(*a, **k):
+        raise OSError("réseau")
+    monkeypatch.setattr(packs, "_ouvrir", refuse)
+    assert packs.catalogue() is None
+    lus = iter([None, None, {"a": {}}])
+    monkeypatch.setattr(packs, "catalogue", lambda: next(lus))
+    assert packs.catalogue_insistant(attentes=(0, 0, 0)) == {"a": {}}
+    monkeypatch.setattr(packs, "catalogue", lambda: None)
+    assert packs.catalogue_insistant(attentes=(0, 0)) is None

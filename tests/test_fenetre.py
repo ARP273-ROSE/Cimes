@@ -180,3 +180,34 @@ def test_decor_perime_mis_a_jour_tout_seul(app, fenetre, monkeypatch):
     app.processEvents()
     assert poses == ["alpha", "beta"] and not fenetre._decor
     fenetre._moteur = None
+
+
+@pytest.mark.usefixtures("besoin_outil")
+def test_liste_des_decors_illisible_dite_et_relue(app, fenetre, demo, monkeypatch):
+    from cimes_lanceur import packs
+    from cimes_lanceur.i18n import tr
+    assert fenetre.installer_paquet(demo)
+    _attendre(app, lambda: fenetre.station_choisie() is not None and fenetre.station_choisie().ok, 15)
+    ident = fenetre.station_choisie().identifiant
+    fenetre._recevoir_catalogue(None)
+    assert fenetre.etat_decor.text() == tr("decor.injoignable") and fenetre.btn_decor.text() == tr("decor.reessayer")
+    monkeypatch.setattr(packs, "catalogue_insistant", lambda arret=None: {ident: {
+        "taille": 10, "version": "v", "sha256": "0" * 64, "url": "", "date": "", "parties": []}})
+    fenetre._action_decor()
+    _attendre(app, lambda: fenetre._catalogue_etat == "lu")
+    assert ident in fenetre._catalogue
+    fenetre._recevoir_catalogue(None)                    # une panne ensuite n'efface pas la liste connue
+    assert ident in fenetre._catalogue
+    fenetre._catalogue = {}
+    fenetre._recevoir_catalogue({})
+    assert fenetre.etat_decor.text() == tr("decor.aucun")
+
+
+def test_station_d_essai_masquee_des_qu_il_y_en_a_une_vraie(app, fenetre, demo):
+    fenetre.dossier_stations.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(demo, fenetre.dossier_stations / "demo.cimes")
+    fenetre.actualiser()
+    assert list(fenetre.stations) == ["demo.cimes"]
+    shutil.copyfile(demo, fenetre.dossier_stations / "autre.cimes")
+    fenetre.actualiser()
+    assert list(fenetre.stations) == ["autre.cimes"]

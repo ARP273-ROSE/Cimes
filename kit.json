@@ -125,13 +125,6 @@
       "executable": true
     },
     {
-      "de": "stations",
-      "vers": "stations",
-      "motifs": [
-        "demo.cimes"
-      ]
-    },
-    {
       "de": "binaires/stations",
       "vers": "stations",
       "motifs": [

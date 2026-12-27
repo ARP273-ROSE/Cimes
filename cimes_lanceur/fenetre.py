@@ -34,6 +34,9 @@ def _html(t: str) -> str:
 # Code de sortie du moteur 3D quand la station, authentique, ne porte pas ses données (moteur/scripts/main.gd).
 CODE_STATION_SANS_3D = 4
 
+STATION_ESSAI = "demo.cimes"
+
+
 class Fenetre(QtWidgets.QMainWindow):
     """Fenêtre principale du lanceur."""
 
@@ -62,6 +65,7 @@ class Fenetre(QtWidgets.QMainWindow):
         if logo.exists():
             self.setWindowIcon(QtGui.QIcon(str(logo)))
         self._catalogue: dict = {}
+        self._catalogue_etat = "recherche"           # « recherche », « lu » ou « injoignable »
         self._decor: dict = {}              # téléchargement en cours : station, fait, total, phase, arret
         self.resize(1080, 740)
         self.setMinimumSize(860, 560)
@@ -143,7 +147,7 @@ class Fenetre(QtWidgets.QMainWindow):
         self.liste.itemDoubleClicked.connect(lambda *_: self.lancer())
         gauche.addWidget(self.liste, 1)
         self.btn_actualiser = QtWidgets.QPushButton()
-        self.btn_actualiser.clicked.connect(self.actualiser)
+        self.btn_actualiser.clicked.connect(self._tout_actualiser)
         gauche.addWidget(self.btn_actualiser)
         corps.addLayout(gauche)
 
@@ -298,6 +302,9 @@ class Fenetre(QtWidgets.QMainWindow):
         self._passe += 1
         passe, dev = self._passe, self.developpement
         chemins = coeur.lister(self.dossiers())
+        # (la station d'essai des bancs n'est pas proposée au joueur dès qu'il a une vraie station)
+        if not dev and any(p.name != STATION_ESSAI for p in chemins):
+            chemins = [p for p in chemins if p.name != STATION_ESSAI]
         self.stations = {p.name: coeur.Station(chemin=p, code="verification") for p in chemins}
         self._remplir_liste()
 
@@ -461,18 +468,33 @@ class Fenetre(QtWidgets.QMainWindow):
 
     def charger_catalogue(self):
         """Demande en ligne la liste des décors proposés (appelé par run.py une fois la fenêtre montrée)."""
-        self._fil(lambda: self._emettre(self._catalogue_signal, packs.catalogue()), "cimes-catalogue")
+        self._lire_catalogue()
         # stations remises en ligne : la mise à jour de l'application ne les transporte pas
         self._fil(lambda: self._emettre(self._stations_signal, stations_en_ligne.rafraichir(
             self.dossiers(), self.donnees, lambda: getattr(self, "_fermee", False))), "cimes-stations")
+
+    def _lire_catalogue(self):
+        self._catalogue_etat = "recherche"
+        self._afficher_decor()
+        self._fil(lambda: self._emettre(self._catalogue_signal, packs.catalogue_insistant(
+            lambda: getattr(self, "_fermee", False))), "cimes-catalogue")
+
+    def _tout_actualiser(self):
+        """Bouton « Actualiser » : les paquets du disque, et la liste des décors en ligne."""
+        self.actualiser()
+        if self._catalogue_etat != "recherche":
+            self._lire_catalogue()
 
     def _stations_rafraichies(self, poses: list):
         if poses:
             self.actualiser()
             self.statusBar().showMessage(tr("stations.mises_a_jour", noms=", ".join(n.removesuffix(".cimes") for n in poses)), 20000)
 
-    def _recevoir_catalogue(self, catalogue: dict):
-        self._catalogue = catalogue or {}
+    def _recevoir_catalogue(self, catalogue: dict | None):
+        """None : liste illisible — on garde celle qu'on avait, et on le dit au lieu de « pas encore proposé »."""
+        self._catalogue_etat = "injoignable" if catalogue is None else "lu"
+        if catalogue is not None:
+            self._catalogue = catalogue
         self._afficher_decor()
         self._maj_decors_auto()
 
@@ -527,8 +549,11 @@ class Fenetre(QtWidgets.QMainWindow):
             self.etat_decor.setText(tr("decor.propose", taille=self._go(self._catalogue[ident]["taille"])))
             self.btn_decor.setText(tr("decor.telecharger"))
             self.btn_decor.setEnabled(not en_cours)
+        elif self._catalogue_etat == "injoignable":
+            self.etat_decor.setText(tr("decor.injoignable"))
+            self.btn_decor.setText(tr("decor.reessayer"))
         else:
-            self.etat_decor.setText(tr("decor.aucun"))
+            self.etat_decor.setText(tr("decor.recherche" if self._catalogue_etat == "recherche" else "decor.aucun"))
             self.btn_decor.hide()
 
     def _action_decor(self):
@@ -548,6 +573,9 @@ class Fenetre(QtWidgets.QMainWindow):
                     == QtWidgets.QMessageBox.StandardButton.Yes:
                 packs.supprimer(self.donnees, ident)
             self._afficher_decor()
+            return
+        if entree is None and self._catalogue_etat == "injoignable":
+            self._lire_catalogue()
             return
         if entree is None or self._decor:
             return

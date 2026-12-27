@@ -19,6 +19,7 @@ import hashlib
 import json
 import re
 import shutil
+import time
 import urllib.parse
 import urllib.request
 import zipfile
@@ -96,8 +97,25 @@ def lire_catalogue(document: dict) -> dict:
     return catalogue
 
 
-def catalogue() -> dict:
-    """Décors proposés en ligne ({} si le dépôt ne répond pas)."""
+ATTENTES = (0.0, 4.0, 15.0)                 # s avant chaque essai de lecture de la liste en ligne
+
+
+def catalogue_insistant(arret=lambda: False, attentes=ATTENTES) -> dict | None:
+    """Liste des décors, relue si le dépôt ne répond pas ; None après le dernier échec (ou si arret() devient vrai)."""
+    for attente in attentes:
+        fin = time.monotonic() + attente
+        while time.monotonic() < fin:
+            if arret():
+                return None
+            time.sleep(0.1)
+        lu = catalogue()
+        if lu is not None:
+            return lu
+    return None
+
+
+def catalogue() -> dict | None:
+    """Décors proposés en ligne (None si le dépôt ne répond pas : ce n'est pas « aucun décor »)."""
     depot = _depot()
     if not depot:
         return {}
@@ -106,7 +124,7 @@ def catalogue() -> dict:
                      {"Accept": "application/vnd.github+json"}, 15.0) as r:
             return lire_catalogue(json.loads(r.read(4 << 20).decode("utf-8")))
     except (OSError, ValueError):
-        return {}
+        return None
 
 
 def racine_packs(donnees: Path) -> Path:
