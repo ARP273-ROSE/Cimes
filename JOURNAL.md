@@ -2,6 +2,24 @@
 
 ## À venir
 
+## 0.2.31 — Chargement plus court, sons réels des trains, gares du Sancy (27/12/2026)
+
+- **Décor haute définition** : chargement deux à trois fois plus court et deux fois moins de mémoire ; plus de gel dû
+  aux traces des téléskis ; l'écran d'attente avance pendant le chargement.
+- **Vent fort** : au pupitre, « tout réparer » rend la vitesse normale pendant dix minutes ; le vent fort reprend
+  ensuite, et la tempête arrête toujours la ligne.
+- **Trains** : sons réels (traction, démarrage, freinage, sifflet), annonce de bord au départ de l'Eiger Express,
+  boucles sonores du Panoramic refaites.
+- **Wengen – Grindelwald – Jungfraujoch** : voies au-dessus du sol, tunnels fermés et sombres, numéro de voie sur
+  chaque quai, pylônes de l'Eiger Express replacés à leur hauteur.
+- **Sancy** : gares basses et hautes des deux téléphériques, funiculaire historique (voitures de bois à gradins,
+  évitement, salle des machines), cabines des téléphériques et du funitel refaites.
+- **Plan des pistes** : panneaux lumineux par secteur, avec un médaillon d'ensemble et des voyants ouvert / fermé.
+- **Villages** : bâtiments refaits (toits, façades, immeubles, teintes par lieu, fenêtres éclairées le soir, églises).
+- **Gares des tricâbles** : une allure par ligne, suite (halle vitrée, voûte de bois, béton et verre, boîte solaire).
+- **Divers** : gares de télésièges et cabanes de téléski détaillées, câbles visibles dès la gare, sols de gare qui
+  clignotaient (suite), banderoles et jalons sur les pistes, plus personne n'embarque sur une remontée fermée.
+
 ## 0.2.30 — Cinq nouveaux domaines, quais relevés, sons de tempête (25/12/2026)
 
 - **Cinq nouveaux domaines** : Les Arcs – La Plagne (téléphérique à cabine à deux niveaux, funiculaire à l'air libre),
