@@ -4,8 +4,7 @@
 ## perche » des téléskis de face et de dos (TeleskiGare.plaque). Compte les textures et cibles de rendu créées.
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_panneaux.gd -- SORTIE (sans .png) \
 ##       --station=X.cimes [--pc] [--longs]   (--longs : planche des 10 noms de piste les plus longs, 5 × 2)
-##       [--secteurs=A,B,…]   (deux pistes de chaque secteur, 6 par rangée ; et SORTIE_35.png : un panneau n° 35
-##                             « Point de Vue Pylônes », noir, domaine LES GRANDS MONTETS, en volume sur son poteau)
+##       [--secteurs=A,B,…]   (deux pistes de chaque secteur, 6 par rangée)
 ## Sorties : SORTIE_faces.png, SORTIE_perche.png ; ligne « BANC_PANNEAUX … » ; code 1 si une face manque.
 extends SceneTree
 
@@ -13,14 +12,13 @@ var _sortie: String = ""
 var _pc: bool = false
 var _longs: bool = false
 var _secteurs: PackedStringArray = PackedStringArray()
-var _sv35: SubViewport = null
-var _noeuds35: Array = []
 var _dom: DomaineSkiable = null
 var _cam: Camera3D = null
 var _etape: int = 0
 var _f: int = 0
 var _sv_crees: int = 0
 var _choisies: Array = []
+var _poses: Dictionary = {}
 var _total: int = 0
 var _perche: Node3D = null
 
@@ -72,7 +70,7 @@ func _process(_d: float) -> bool:
 			var c: int = PistesDonnees.PISTES[ip][1]
 			if c >= 0 and String(PistesDonnees.PISTES[ip][0]) != "" and not vues.has(c):
 				vues[c] = ip
-		var poses: Dictionary = {}           # ip → position de la face vue
+		var poses: Dictionary = _poses       # ip → position de la face vue
 		if _longs:
 			var rangs: Array = []
 			var noms_vus: Dictionary = {}       # (un nom par face : les tronçons d'une même piste en portent le même)
@@ -143,6 +141,14 @@ func _process(_d: float) -> bool:
 			var m: StandardMaterial3D = (mi as MultiMeshInstance3D).material_override
 			if m != null and m.albedo_texture != null:
 				textures[m.albedo_texture.get_rid()] = true
+		# numéro de balise au centre, comme en jeu
+		var num: int = 12
+		for e in _choisies:
+			if _poses.has(e[0]):
+				var coul: Color = DomaineSkiable.COULEURS[int(PistesDonnees.PISTES[e[0]][1])]
+				_dom.add_child(_dom._label_numero(Transform3D(Basis.IDENTITY, (_poses[e[0]] as Vector3) + Vector3(0, 0, 0.005)),
+						str(num), PanneauPiste.encre_de(coul)))
+				num -= 1
 		_dom._maj_panneaux(_dom._case_numero(Vector3.ZERO))     # (pose les instances autour de la caméra, comme en jeu)
 		print("BANC_PANNEAUX chemin=%s faces=%d textures_faces=%d sous_fenetres=%d atlas=%s vram_textures=%.1f Mo" % [
 				"pc" if _pc else "atlas", faces.size(), textures.size(), _sv_crees, DomaineSkiable.atlas_taille,
@@ -158,76 +164,6 @@ func _process(_d: float) -> bool:
 			return false
 		root.get_texture().get_image().save_png(_sortie + "_faces.png")
 		_dom.visible = false
-		if not _secteurs.is_empty():
-			# panneau n° 35 d'après la photo : face dessinée hors atlas, posée en volume sur son poteau
-			_sv35 = SubViewport.new()
-			_sv35.size = Vector2i(256, roundi(256 * PanneauPiste.RAPPORT))
-			_sv35.disable_3d = true
-			_sv35.render_target_update_mode = SubViewport.UPDATE_ONCE
-			var f35: PanneauPiste = PanneauPiste.new()
-			f35.couleur = DomaineSkiable.COULEURS[3]
-			f35.numero = "35"
-			f35.nom = "Point de Vue Pylônes"
-			f35.station = "LES GRANDS MONTETS"
-			f35.size = Vector2(_sv35.size)
-			_sv35.add_child(f35)
-			root.add_child(_sv35)
-			_etape = 10
-			_f = 0
-			return false
-		_perche_poser()
-		return false
-	if _etape == 10:
-		if _f < 4:
-			return false
-		var img: Image = _sv35.get_texture().get_image()
-		img.generate_mipmaps()
-		var m: StandardMaterial3D = StandardMaterial3D.new()
-		m.albedo_texture = ImageTexture.create_from_image(img)
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		var face: MeshInstance3D = MeshInstance3D.new()
-		face.mesh = DomaineSkiable._disque_texture(DomaineSkiable.R_DISQUE + 0.06)
-		face.material_override = m
-		face.position = Vector3(0, 0.25, 0.02)
-		root.add_child(face)
-		_noeuds35.append(face)
-		var dos: MeshInstance3D = MeshInstance3D.new()
-		dos.mesh = DomaineSkiable._queue_volume(DomaineSkiable.R_DISQUE + 0.06, 0.0175)
-		dos.rotation = Vector3(PI * 0.5, 0, 0)
-		dos.position = Vector3(0, 0.25, 0)
-		var md: StandardMaterial3D = StandardMaterial3D.new()
-		md.albedo_color = DomaineSkiable.COULEURS[3]
-		md.cull_mode = BaseMaterial3D.CULL_DISABLED
-		dos.material_override = md
-		root.add_child(dos)
-		_noeuds35.append(dos)
-		var pot: MeshInstance3D = MeshInstance3D.new()
-		var cy: CylinderMesh = CylinderMesh.new()
-		cy.top_radius = 0.075
-		cy.bottom_radius = 0.075
-		cy.height = 1.6
-		pot.mesh = cy
-		var mp: StandardMaterial3D = StandardMaterial3D.new()
-		mp.albedo_color = Color(0.78, 0.79, 0.80)
-		mp.metallic = 0.5
-		mp.roughness = 0.4
-		pot.material_override = mp
-		pot.position = Vector3(0, 0.25 - 0.51 * (2.0 * PanneauPiste.RAPPORT - 1.0) - 0.75, -0.08)
-		root.add_child(pot)
-		_noeuds35.append(pot)
-		_cam.position = Vector3(0, -0.2, 3.0)
-		_etape = 11
-		_f = 0
-		return false
-	if _etape == 11:
-		if _f < 4:
-			return false
-		root.get_texture().get_image().save_png(_sortie + "_35.png")
-		_sv35.queue_free()
-		for n in _noeuds35:
-			(n as Node).queue_free()
-		_cam.position = Vector3(0, 0, 4.2)
 		_perche_poser()
 		return false
 	if _f < 4:

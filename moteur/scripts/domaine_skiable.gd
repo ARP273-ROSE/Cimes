@@ -316,20 +316,12 @@ func _construire_panneaux() -> void:
 	poteau.height = H_POTEAU + ENFONCE
 	poteau.radial_segments = 8
 	poteau.rings = 1
-	var cyl: CylinderMesh = CylinderMesh.new()
-	cyl.top_radius = R_DISQUE
-	cyl.bottom_radius = R_DISQUE
-	cyl.height = 0.035
-	cyl.radial_segments = 28
-	cyl.rings = 0
-	# disque et sa queue (dos du panneau, couleur de la piste) ; poteau : tube gris clair jusqu'au bas de la queue
-	# (16/12/2026, d'après la photo du panneau n° 35)
-	var disque: ArrayMesh = _queue_volume(R_DISQUE + 0.06, 0.0175)
-	disque.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, cyl.get_mesh_arrays())
-	var bas_queue: float = H_JALON + R_DISQUE * 0.85 - (R_DISQUE + 0.06) * (2.0 * PanneauPiste.RAPPORT - 1.0)
-	poteau.top_radius = 0.075            # (0,15 D de diamètre, photo)
-	poteau.bottom_radius = 0.075
-	poteau.height = bas_queue + ENFONCE + 0.05
+	var disque: CylinderMesh = CylinderMesh.new()
+	disque.top_radius = R_DISQUE
+	disque.bottom_radius = R_DISQUE
+	disque.height = 0.035
+	disque.radial_segments = 28
+	disque.rings = 0
 	# liseré blanc : un disque un peu plus grand, juste derrière
 	var cercle: CylinderMesh = CylinderMesh.new()
 	cercle.top_radius = R_DISQUE + 0.06
@@ -341,9 +333,8 @@ func _construire_panneaux() -> void:
 	m_cercle.albedo_color = Color(0.96, 0.96, 0.94)
 	m_cercle.roughness = 0.5
 	var m_pot: StandardMaterial3D = StandardMaterial3D.new()
-	m_pot.albedo_color = Color(0.78, 0.79, 0.80)
-	m_pot.metallic = 0.5
-	m_pot.roughness = 0.4
+	m_pot.albedo_color = Color(0.35, 0.36, 0.38)
+	m_pot.roughness = 0.7
 	var par_couleur: Dictionary = {}          # couleur → [[xf poteau, xf disque], …]
 	var textes: Array = []                    # [position, normale, nom, couleur, n° de balise, piste]
 	# Au SOMMET d'un piquet de bord de piste sur trois, du côté droit en
@@ -386,13 +377,13 @@ func _construire_panneaux() -> void:
 			if not par_couleur.has(c):
 				par_couleur[c] = []
 			(par_couleur[c] as Array).append([
-				Transform3D(Basis.IDENTITY, pied + Vector3.UP * ((bas_queue + 0.05 - ENFONCE) * 0.5) - nz * 0.08),
+				Transform3D(Basis.IDENTITY, pied + Vector3.UP * (H_JALON * 0.5)),
 				Transform3D(base * Basis(Vector3.RIGHT, PI * 0.5), centre),
 				Transform3D(base * Basis(Vector3.RIGHT, PI * 0.5), centre - nz * 0.012)])
 			textes.append([centre, nz, nom, c, total - k, ip])
 	for c in par_couleur:
 		var xs: Array = par_couleur[c]
-		for k in range(3):
+		for k in range(1, 3):        # le piquet de bord de piste sert de poteau
 			var mm: MultiMesh = MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = [poteau, disque, cercle][k]
@@ -415,7 +406,6 @@ func _construire_panneaux() -> void:
 				var m: StandardMaterial3D = StandardMaterial3D.new()
 				m.albedo_color = COULEURS[c]
 				m.roughness = 0.55
-				m.cull_mode = BaseMaterial3D.CULL_DISABLED      # (queue en volume : faces des deux sens)
 				mi.material_override = m
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.visibility_range_end = 0.0   # (MultiMesh : la portée se mesure au CENTRE du lot, à l'échelle du domaine — les panneaux disparaissaient par moments, 11/10/2026)
@@ -426,7 +416,7 @@ func _construire_panneaux() -> void:
 	var racine: Node3D = Node3D.new()
 	racine.name = "PanneauxTextes"
 	add_child(racine)
-	# faces : une texture par piste (PanneauPiste : nom, numéro, secteur, queue), posée sur chaque panneau de la piste
+	# faces : une texture par piste (nom et secteur en arc), posée sur chaque panneau ; au centre, le numéro de balise
 	var par_piste: Dictionary = {}            # ip → [nom, couleur, [Transform3D…]]
 	for e in textes:
 		var pos: Vector3 = e[0]
@@ -437,8 +427,12 @@ func _construire_panneaux() -> void:
 			par_piste[ip2] = [e[2], e[3], []]
 		(par_piste[ip2][2] as Array).append(Transform3D(Basis(nx, Vector3.UP, nz), pos + nz * 0.021))
 		n_panneaux += 1
-		# (plus de numéro de balise au centre, en Label3D : le numéro de la piste est dans la face, 16/12/2026 ; _numeros
-		# reste vide)
+		# (Label3D posés près de la caméra seulement, quelques-uns par image : _process)
+		var xf_num: Transform3D = Transform3D(Basis(nx, Vector3.UP, nz), pos + nz * 0.026)
+		var c_num: Vector2i = _case_numero(xf_num.origin)
+		if not _numeros.has(c_num):
+			_numeros[c_num] = []
+		(_numeros[c_num] as Array).append([xf_num, str(e[4]), PanneauPiste.encre_de(COULEURS[int(e[3])])])
 	_racine_numeros = racine
 	set_process(true)
 	if relief != null and relief.has_signal("sol_modifie"):
@@ -631,12 +625,12 @@ func _case_numero(p: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x / CASE_NUMERO), floori(p.z / CASE_NUMERO))
 
 
-func _label_numero(xf: Transform3D, texte: String) -> Label3D:
+func _label_numero(xf: Transform3D, texte: String, encre: Color = Color.WHITE) -> Label3D:
 	var l: Label3D = Label3D.new()
 	l.text = texte
 	l.font_size = 160
 	l.pixel_size = 0.0021          # (plus petit : place pour le nom et la station)
-	l.modulate = Color.WHITE
+	l.modulate = encre
 	RemonteeKit.etiquette_peinte(l)
 	l.outline_size = 0
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -684,7 +678,7 @@ func _process(_delta: float) -> void:
 			_cases_a_poser.pop_front()
 			continue
 		var n: Array = liste[int(e[1])]
-		var l2: Label3D = _label_numero(n[0], n[1])
+		var l2: Label3D = _label_numero(n[0], n[1], n[2])
 		_racine_numeros.add_child(l2)
 		(_cases_posees[e[0]] as Array).append(l2)
 		e[1] = int(e[1]) + 1
@@ -695,70 +689,19 @@ func _process(_delta: float) -> void:
 static var faces_panneaux: bool = true
 
 
-## Disque plat de rayon r face à +Z et sa queue trapézoïdale dessous (PanneauPiste : cellule de largeur 2r, de hauteur
-## 2r × RAPPORT), UV de cette cellule.
+## Disque plat de rayon r face à +Z, UV de la texture carrée qui l'inscrit.
 static func _disque_texture(r: float) -> ArrayMesh:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var h: float = 2.0 * r * PanneauPiste.RAPPORT
-	var tri: Array = []
 	var n: int = 40
 	var rr: float = r * 0.995
 	for i in range(n):
 		var a0: float = TAU * float(i) / float(n)
 		var a1: float = TAU * float(i + 1) / float(n)
-		tri.append_array([Vector2.ZERO, Vector2(cos(a1), sin(a1)) * rr, Vector2(cos(a0), sin(a0)) * rr])
-	var q: Array = _queue_points(r)
-	for k in range(q.size() - 1):
-		var a: Vector2 = Vector2(-q[k][1], q[k][0])
-		var b: Vector2 = Vector2(q[k][1], q[k][0])
-		var c: Vector2 = Vector2(q[k + 1][1], q[k + 1][0])
-		var d: Vector2 = Vector2(-q[k + 1][1], q[k + 1][0])
-		tri.append_array([a, c, d, a, b, c])      # (sens horaire vu de face, comme le disque)
-	for p in tri:
-		st.set_normal(Vector3.BACK)
-		st.set_uv(Vector2(0.5 + p.x / (2.0 * r), (r - p.y) / h))
-		st.add_vertex(Vector3(p.x, p.y, 0.0))
-	return MeshMerge.valider_indexe(st)
-
-
-## Profil de la queue sous le disque de rayon r (repère du disque, y vers le haut) : [[y, demi-largeur], …] du haut vers
-## le bas (PanneauPiste.PROFIL_QUEUE).
-static func _queue_points(r: float) -> Array:
-	var out: Array = []
-	for e in PanneauPiste.PROFIL_QUEUE:
-		out.append([r - float(e[0]) * 2.0 * r, float(e[1]) * r])
-	return out
-
-
-## Queue en volume (dos et tranches du panneau, couleur de la piste) dans le repère du cylindre du disque (axe y = la
-## normale, z = vers le bas), épaisseur 2e ; matière sans élimination des faces arrière.
-static func _queue_volume(r: float, e: float) -> ArrayMesh:
-	var q: Array = _queue_points(r)
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var g: Array = []                 # bord gauche, du haut vers le bas
-	var d: Array = []
-	for p in q:
-		g.append(Vector3(-float(p[1]), 0.0, -float(p[0])))
-		d.append(Vector3(float(p[1]), 0.0, -float(p[0])))
-	var dy: Vector3 = Vector3.UP * e
-	for k in range(q.size() - 1):
-		for sgn in [1.0, -1.0]:                       # faces avant et arrière
-			for v in [g[k], d[k], d[k + 1], g[k], d[k + 1], g[k + 1]]:
-				st.set_normal(Vector3.UP * sgn)
-				st.add_vertex(v + dy * sgn)
-		for bord in [g, d]:                           # tranches
-			var a: Vector3 = bord[k]
-			var b: Vector3 = bord[k + 1]
-			var nrm: Vector3 = Vector3(signf(a.x), 0.0, 0.0)
-			for v in [a + dy, b + dy, b - dy, a + dy, b - dy, a - dy]:
-				st.set_normal(nrm)
-				st.add_vertex(v)
-	var n: int = q.size() - 1
-	for v in [g[n] + dy, d[n] + dy, d[n] - dy, g[n] + dy, d[n] - dy, g[n] - dy]:
-		st.set_normal(Vector3.BACK)
-		st.add_vertex(v)
+		for p in [Vector2.ZERO, Vector2(cos(a1), sin(a1)) * rr, Vector2(cos(a0), sin(a0)) * rr]:
+			st.set_normal(Vector3.BACK)
+			st.set_uv(Vector2(0.5 + p.x / (2.0 * r), 0.5 - p.y / (2.0 * r)))
+			st.add_vertex(Vector3(p.x, p.y, 0.0))
 	return MeshMerge.valider_indexe(st)
 
 
@@ -780,7 +723,7 @@ func _faces_panneaux(par_piste: Dictionary) -> void:
 	var lot: Array = []
 	for ip in par_piste:
 		var sv: SubViewport = SubViewport.new()
-		sv.size = Vector2i(px, roundi(px * PanneauPiste.RAPPORT))
+		sv.size = Vector2i(px, px)
 		sv.transparent_bg = true
 		sv.disable_3d = true
 		sv.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -800,21 +743,13 @@ func _faces_panneaux(par_piste: Dictionary) -> void:
 			return
 
 
-## Face de la piste ip : couleur, nom (minuscules à capitales initiales), numéro, secteur.
+## Face de la piste ip : couleur, nom, secteur.
 static func face_piste(ip: int, nom: String, couleur: int) -> PanneauPiste:
 	var f: PanneauPiste = PanneauPiste.new()
 	f.couleur = COULEURS[couleur]
-	f.numero = numero_de_piste(nom)
-	f.nom = "" if f.numero != "" else nom_affiche(nom)
+	f.nom = nom
 	f.station = station_de_piste(ip)
 	return f
-
-
-## Numéro de la piste : les données n'en portent qu'à la place du nom (piste sans nom, « 32 ») ; sinon rien, jamais
-## inventé (16/12/2026 : le numéro de balise décroissant au centre n'était pas celui de la piste).
-static func numero_de_piste(nom: String) -> String:
-	var n: String = nom.strip_edges()
-	return n if RegEx.create_from_string("^[0-9]{1,3}[A-Za-z]?$").search(n) != null else ""
 
 
 const _PETITS_MOTS: Array = ["de", "du", "des", "la", "le", "les", "di", "del", "della", "et", "à", "au", "aux", "en", "sur", "d", "l"]
@@ -907,13 +842,11 @@ func _faces_atlas(par_piste: Dictionary, quad: Mesh) -> void:
 	var n: int = par_piste.size()
 	if n == 0:
 		return
-	# (cellules plus hautes que larges : disque et queue ; grille à peu près carrée)
-	var colonnes: int = int(ceil(sqrt(float(n) * PanneauPiste.RAPPORT)))
+	var colonnes: int = int(ceil(sqrt(float(n))))
 	var lignes: int = int(ceil(float(n) / colonnes))
-	var px: int = mini(ATLAS_PX, mini(ATLAS_MAX / colonnes, int(ATLAS_MAX / (lignes * PanneauPiste.RAPPORT))))
-	var ph: int = roundi(px * PanneauPiste.RAPPORT)
+	var px: int = mini(ATLAS_PX, ATLAS_MAX / colonnes)
 	var sv: SubViewport = SubViewport.new()
-	sv.size = Vector2i(colonnes * px, lignes * ph)
+	sv.size = Vector2i(colonnes * px, lignes * px)
 	sv.disable_3d = true
 	sv.transparent_bg = false
 	sv.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -926,8 +859,8 @@ func _faces_atlas(par_piste: Dictionary, quad: Mesh) -> void:
 		var k: int = rang.size()
 		rang[ip] = k
 		var f: PanneauPiste = face_piste(int(ip), String(par_piste[ip][0]), int(par_piste[ip][1]))
-		f.position = Vector2((k % colonnes) * px, (k / colonnes) * ph)
-		f.size = Vector2(px, ph)
+		f.position = Vector2((k % colonnes) * px, (k / colonnes) * px)
+		f.size = Vector2(px, px)
 		sv.add_child(f)
 	add_child(sv)
 	await _attendre_image(true)
