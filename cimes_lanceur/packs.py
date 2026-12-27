@@ -194,6 +194,24 @@ def perimes(donnees: Path, catalogue: dict) -> list:
     return sorted(i for i, e in catalogue.items() if installe(donnees, i) and not a_jour(donnees, i, e))
 
 
+def restants(donnees: Path, catalogue: dict) -> list:
+    """Décors en ligne absents ou périmés : ceux déjà commencés d'abord, puis du plus petit au plus gros."""
+    reste = [i for i, e in catalogue.items() if not installe(donnees, i) or not a_jour(donnees, i, e)]
+    return sorted(reste, key=lambda i: (deja_recu(donnees, i, catalogue[i]) <= 0, catalogue[i]["taille"], i))
+
+
+def place_pour(donnees: Path, catalogue: dict, identifiants: list) -> tuple[int, int]:
+    """(octets qu'il faut, octets libres) pour poser ces décors l'un après l'autre : tous, plus le plus gros en double
+    (son archive et son dossier sont là ensemble un moment), moins ce qui est déjà reçu."""
+    tailles = [int(catalogue[i]["taille"]) for i in identifiants]
+    faut = sum(tailles) + max(tailles, default=0) + (200 << 20) \
+        - sum(deja_recu(donnees, i, catalogue[i]) for i in identifiants)
+    base = racine_packs(donnees)
+    while not base.exists() and base != base.parent:
+        base = base.parent
+    return faut, shutil.disk_usage(base).free
+
+
 def taille_installee(donnees: Path, identifiant: str | None = None) -> int:
     """Octets occupés par un décor, ou par tous (identifiant None)."""
     base = dossier(donnees, identifiant) if identifiant else racine_packs(donnees)

@@ -2,6 +2,12 @@
 
 ## À venir
 
+## 0.2.33 — Tous les décors HD d'un coup (27/12/2026)
+
+- **Télécharger tous les décors HD** : un seul bouton pour tous les décors, l'un après l'autre, avec l'avancement et le temps
+  restant ; pause, coupure, partie en cours ou lanceur fermé, la suite reprend. « Télécharger en premier » fait passer une
+  station devant. La place libre est vérifiée avant de commencer.
+
 ## 0.2.32 — Téléchargement des décors fiable, vent et nuit refaits (27/12/2026)
 
 - **Téléchargement des décors** : une connexion coupée ne fait plus tout perdre, la suite reprend seule ; pause, fermeture

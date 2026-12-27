@@ -76,6 +76,6 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install -r requirements.txt pytest pillow
-      - run: python -m pytest tests/test_packs.py tests/test_packs_reseau.py tests/test_stations_en_ligne.py -q
+      - run: python -m pytest tests/test_packs.py tests/test_packs_reseau.py tests/test_stations_en_ligne.py tests/test_tous_decors.py -q
         env:
           QT_QPA_PLATFORM: offscreen

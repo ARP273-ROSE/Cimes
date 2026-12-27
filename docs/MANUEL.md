@@ -43,6 +43,8 @@ lourdes pour un navigateur : commencez par Praz de Lys – Sommand.
 1. Dans le lanceur, choisissez une station dans la liste de gauche.
 2. Facultatif : **Télécharger le décor HD**. C'est un relief plus fin et une photo aérienne, de 0,2 à 2,6 Go selon la
    station. Le téléchargement peut être interrompu et repris ; prévoyez deux fois sa taille libre sur le disque.
+   **Télécharger tous les décors HD** les prend tous, l'un après l'autre (environ 15 Go) : vous pouvez jouer, mettre en
+   pause ou fermer le lanceur, la suite reprend à la réouverture. **Télécharger en premier** fait passer une station devant.
    Avec ce décor, la station met plus de temps à s'ouvrir : l'écran d'attente avance pendant le chargement.
 3. Cliquez sur **Lancer la station**. Le jeu s'ouvre en plein écran ; **F11** le met en fenêtre.
 

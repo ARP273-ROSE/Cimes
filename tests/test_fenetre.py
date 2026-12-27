@@ -176,7 +176,7 @@ def test_decor_perime_mis_a_jour_tout_seul(app, fenetre, monkeypatch):
     _attendre(app, lambda: poses == ["alpha", "beta"] and not fenetre._decor)
     # jamais pendant une partie
     fenetre._moteur = object()
-    fenetre._recevoir_catalogue({"gamma": {"taille": 5}})
+    fenetre._recevoir_catalogue({"gamma": {"taille": 5, "sha256": "c" * 64}})
     app.processEvents()
     assert poses == ["alpha", "beta"] and not fenetre._decor
     fenetre._moteur = None

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import shutil
 import threading
+import time
 from pathlib import Path
 
 from PyQt6 import QtCore, QtGui, QtWidgets
@@ -35,6 +36,9 @@ def _html(t: str) -> str:
 CODE_STATION_SANS_3D = 4
 
 STATION_ESSAI = "demo.cimes"
+
+
+ATTENTE_COUPURE = 60_000          # ms avant de retenter la file des décors après une coupure
 
 
 class Fenetre(QtWidgets.QMainWindow):
@@ -66,6 +70,10 @@ class Fenetre(QtWidgets.QMainWindow):
             self.setWindowIcon(QtGui.QIcon(str(logo)))
         self._catalogue: dict = {}
         self._catalogue_etat = "recherche"           # « recherche », « lu » ou « injoignable »
+        self._tous = str(self.reglages.value("decors/tous", "") or "")   # « oui », « pause » ou « » (rien demandé)
+        self._premier = ""                           # station à faire passer devant les autres
+        self._jouee = ""                             # station de la partie en cours
+        self._debits: list = []                      # [instant, station, octets] : temps restant
         self._decor: dict = {}              # téléchargement en cours : station, fait, total, phase, arret
         self.resize(1080, 740)
         self.setMinimumSize(860, 560)
@@ -199,6 +207,28 @@ class Fenetre(QtWidgets.QMainWindow):
         self.barre_decor.hide()
         fiche.addWidget(self.barre_decor)
         droite.addWidget(carte, 1)
+
+        self.carte_tous = QtWidgets.QFrame()
+        self.carte_tous.setObjectName("carte")
+        boite_tous = QtWidgets.QVBoxLayout(self.carte_tous)
+        boite_tous.setContentsMargins(22, 10, 22, 10)
+        ligne_tous = QtWidgets.QHBoxLayout()
+        self.etat_tous = QtWidgets.QLabel()
+        self.etat_tous.setObjectName("secondaire")
+        self.etat_tous.setWordWrap(True)
+        ligne_tous.addWidget(self.etat_tous, 1)
+        self.btn_tous = QtWidgets.QPushButton()
+        self.btn_tous.setMinimumWidth(210)
+        self.btn_tous.clicked.connect(self._action_tous)
+        ligne_tous.addWidget(self.btn_tous)
+        boite_tous.addLayout(ligne_tous)
+        self.barre_tous = QtWidgets.QProgressBar()
+        self.barre_tous.setTextVisible(False)
+        self.barre_tous.setFixedHeight(6)
+        self.barre_tous.setRange(0, 1000)
+        boite_tous.addWidget(self.barre_tous)
+        self.carte_tous.hide()
+        droite.addWidget(self.carte_tous)
 
         carte_machine = QtWidgets.QFrame()
         carte_machine.setObjectName("carte")
@@ -479,6 +509,10 @@ class Fenetre(QtWidgets.QMainWindow):
         self._fil(lambda: self._emettre(self._catalogue_signal, packs.catalogue_insistant(
             lambda: getattr(self, "_fermee", False))), "cimes-catalogue")
 
+    def _relire_pour_tous(self):
+        if self._tous == "oui" and self._catalogue_etat == "injoignable" and not getattr(self, "_fermee", False):
+            self._lire_catalogue()
+
     def _tout_actualiser(self):
         """Bouton « Actualiser » : les paquets du disque, et la liste des décors en ligne."""
         self.actualiser()
@@ -495,13 +529,18 @@ class Fenetre(QtWidgets.QMainWindow):
         self._catalogue_etat = "injoignable" if catalogue is None else "lu"
         if catalogue is not None:
             self._catalogue = catalogue
+        elif self._tous == "oui":                             # (hors ligne au démarrage : la file attend le retour)
+            QtCore.QTimer.singleShot(ATTENTE_COUPURE, self._relire_pour_tous)
         self._afficher_decor()
         self._maj_decors_auto()
 
     def _maj_decors_auto(self):
         """Décor déjà posé et remis en ligne : mis à jour sans qu'on le demande (retour d'utilisateur du 11/12/2026 :
         « il faut que la mise à jour auto mette tout à jour »), un à la fois, jamais pendant une partie. Un décor qui a
-        échoué n'est pas retenté avant le prochain démarrage."""
+        échoué n'est pas retenté avant le prochain démarrage. « Télécharger tous les décors » demandé : la file."""
+        if self._tous == "oui":
+            self._suivant_tous()
+            return
         if self._moteur is not None or self._decor or getattr(self, "_fermee", False):
             return
         echecs = getattr(self, "_decor_echecs", set())
@@ -511,8 +550,108 @@ class Fenetre(QtWidgets.QMainWindow):
             self.statusBar().showMessage(tr("decor.maj_auto", noms=noms.get(perimes[0], perimes[0])), 20000)
             self._demarrer_decor(perimes[0], self._catalogue[perimes[0]], auto=True)
 
+    # --- tous les décors (demande d'utilisateur du 27/12/2026 : « la je dois attendre un par un ») -------------------
+    # Une file : un décor à la fois (deux ensemble n'iraient pas plus vite sur la même connexion), les commencés puis les
+    # plus petits d'abord. Le souhait est gardé dans les réglages : lanceur fermé, PC éteint, coupure — la file repart.
+    def _regler_tous(self, valeur: str):
+        self._tous = valeur
+        self.reglages.setValue("decors/tous", valeur)
+        self.reglages.sync()
+
+    def _action_tous(self):
+        if self._tous == "oui":                               # tout mettre en pause : les partiels restent
+            self._regler_tous("pause")
+            if self._decor:
+                self._decor["arret"] = True
+                self._decor_echecs = getattr(self, "_decor_echecs", set()) | {self._decor["station"]}
+            self._afficher_decor()
+            return
+        reste = packs.restants(self.donnees, self._catalogue)
+        if not reste:
+            return
+        faut, libre = packs.place_pour(self.donnees, self._catalogue, reste)
+        if faut > libre:
+            QtWidgets.QMessageBox.warning(self, tr("app.nom"), tr("tous.place", faut=self._go(faut), libre=self._go(libre)))
+            return
+        if self._tous != "pause":
+            a_recevoir = sum(self._catalogue[i]["taille"] - packs.deja_recu(self.donnees, i, self._catalogue[i]) for i in reste)
+            if QtWidgets.QMessageBox.question(self, tr("app.nom"), tr("tous.confirmer", nombre=len(reste),
+                                                                      taille=self._go(a_recevoir))) \
+                    != QtWidgets.QMessageBox.StandardButton.Yes:
+                return
+        self._decor_echecs = set()
+        self._regler_tous("oui")
+        self._suivant_tous()
+        self._afficher_decor()
+
+    def _suivant_tous(self):
+        """Lance le décor suivant de la file ; celui de la partie en cours attend la fin de la partie."""
+        if self._tous != "oui" or self._decor or getattr(self, "_fermee", False) or not self._catalogue:
+            return
+        reste = packs.restants(self.donnees, self._catalogue)
+        echecs = getattr(self, "_decor_echecs", set())
+        jouee = self._jouee if self._moteur is not None else ""
+        prets = [i for i in reste if i not in echecs and i != jouee]
+        if prets:
+            ident = self._premier if self._premier in prets else prets[0]
+            self._premier = ""
+            self._demarrer_decor(ident, self._catalogue[ident])
+        elif not reste:
+            self._regler_tous("")
+            self.statusBar().showMessage(tr("tous.fini"), 20000)
+            self._afficher_decor()
+        elif jouee not in reste:                              # (il ne reste que des décors refusés)
+            self._regler_tous("pause")
+            self.statusBar().showMessage(tr("tous.echecs", nombre=len(reste)), 20000)
+            self._afficher_decor()
+
+    def _afficher_tous(self):
+        self.carte_tous.setVisible(bool(self._catalogue))
+        if not self._catalogue:
+            return
+        reste = packs.restants(self.donnees, self._catalogue)
+        total = sum(e["taille"] for e in self._catalogue.values())
+        a_recevoir = 0
+        for i in reste:
+            fait = self._decor["fait"] if self._decor.get("station") == i \
+                else packs.deja_recu(self.donnees, i, self._catalogue[i])
+            a_recevoir += max(0, self._catalogue[i]["taille"] - fait)
+        poses = len(self._catalogue) - len(reste)
+        self.btn_tous.setVisible(bool(reste))
+        self.barre_tous.setVisible(bool(reste) and self._tous != "")
+        self.barre_tous.setValue(int(1000 * (total - a_recevoir) / max(total, 1)))
+        if not reste:
+            self.etat_tous.setText(tr("tous.installes", nombre=poses))
+            return
+        texte = tr("tous.etat", poses=poses, nombre=len(self._catalogue), reste=self._go(a_recevoir))
+        if self._tous == "oui":
+            if self._decor:
+                noms = {s.identifiant: s.nom_affiche(langue()) for s in self.stations.values() if s.ok}
+                ident = self._decor["station"]
+                texte += " " + tr("tous.en_cours", nom=noms.get(ident, ident)) + self._temps_restant(a_recevoir)
+            elif self._moteur is None:
+                texte += " " + tr("tous.attente")
+            self.btn_tous.setText(tr("tous.pause"))
+        else:
+            self.btn_tous.setText(tr("tous.reprendre" if self._tous == "pause" else "tous.telecharger"))
+        self.etat_tous.setText(texte)
+
+    def _temps_restant(self, octets: int) -> str:
+        """« Encore 1 h 20 environ pour tout. » d'après le débit de la dernière minute ; vide tant qu'il n'est pas connu."""
+        if self._decor.get("phase", "telechargement") != "telechargement":
+            return ""
+        t, ident, fait = time.monotonic(), self._decor["station"], self._decor["fait"]
+        self._debits = [d for d in self._debits if d[1] == ident and t - d[0] <= 60.0] + [(t, ident, fait)]
+        t0, _, fait0 = self._debits[0]
+        if t - t0 < 5.0 or fait <= fait0:
+            return ""
+        minutes = max(1, round(octets * (t - t0) / (fait - fait0) / 60.0))
+        duree = f"{minutes} min" if minutes < 60 else f"{minutes // 60} h {minutes % 60:02d}"
+        return tr("tous.temps", duree=duree)
+
     def _afficher_decor(self):
         """État du décor haute définition de la station choisie : absent, proposé, en cours, installé."""
+        self._afficher_tous()
         s = self.station_choisie()
         ident = s.identifiant if s is not None and s.ok else ""
         en_cours = self._decor.get("station", "")
@@ -550,7 +689,9 @@ class Fenetre(QtWidgets.QMainWindow):
             if not self._montrer_reprise(ident):
                 self.etat_decor.setText(tr("decor.propose", taille=self._go(self._catalogue[ident]["taille"])))
                 self.btn_decor.setText(tr("decor.telecharger"))
-            self.btn_decor.setEnabled(not en_cours)
+            self.btn_decor.setEnabled(not en_cours or self._tous == "oui")
+            if self._tous == "oui":
+                self.btn_decor.setText(tr("tous.premier"))
         elif self._catalogue_etat == "injoignable":
             self.etat_decor.setText(tr("decor.injoignable"))
             self.btn_decor.setText(tr("decor.reessayer"))
@@ -575,6 +716,9 @@ class Fenetre(QtWidgets.QMainWindow):
             return
         ident = s.identifiant
         if self._decor.get("station") == ident:
+            if self._tous == "oui":
+                self._action_tous()                           # (sinon la file repartirait aussitôt)
+                return
             self._decor["arret"] = True                       # annuler : le fichier partiel reste pour la reprise
             self._decor_echecs = getattr(self, "_decor_echecs", set()) | {ident}   # (pas relancé tout seul aussitôt)
             return
@@ -585,12 +729,25 @@ class Fenetre(QtWidgets.QMainWindow):
                                                                       nom=s.nom_affiche(langue()))) \
                     == QtWidgets.QMessageBox.StandardButton.Yes:
                 packs.supprimer(self.donnees, ident)
+                if self._tous:                                # (la file le retéléchargerait)
+                    self._regler_tous("")
+                    if self._decor:
+                        self._decor["arret"] = True
             self._afficher_decor()
             return
         if entree is None and self._catalogue_etat == "injoignable":
             self._lire_catalogue()
             return
-        if entree is None or self._decor:
+        if entree is None:
+            return
+        if self._tous == "oui":                               # passe devant ; celui en cours reprendra ensuite
+            self._premier = ident
+            if self._decor:
+                self._decor["arret"] = True
+            else:
+                self._suivant_tous()
+            return
+        if self._decor:
             return
         self._demarrer_decor(ident, entree)
 
@@ -626,6 +783,20 @@ class Fenetre(QtWidgets.QMainWindow):
         self._minuteur_decor.stop()
         self._decor = {}
         self._afficher_decor()
+        if self._tous == "oui":
+            if code in ("place", "occupe"):                   # (insister ne servirait à rien)
+                self._regler_tous("pause")
+                self._afficher_decor()
+                QtWidgets.QMessageBox.warning(self, tr("app.nom"), tr("decor.erreur." + code))
+            elif code == "reseau":
+                self.statusBar().showMessage(tr("tous.coupure"), ATTENTE_COUPURE)
+                QtCore.QTimer.singleShot(ATTENTE_COUPURE, self._maj_decors_auto)
+            else:
+                if code and code != "arret":
+                    self._decor_echecs = getattr(self, "_decor_echecs", set()) | {ident}
+                    self.statusBar().showMessage(tr("decor.erreur." + code), 20000)
+                QtCore.QTimer.singleShot(0, self._maj_decors_auto)
+            return
         if code and code != "arret":
             if auto:
                 self._decor_echecs = getattr(self, "_decor_echecs", set()) | {ident}
@@ -645,10 +816,11 @@ class Fenetre(QtWidgets.QMainWindow):
             return
         if self._decor:
             # (un décor qu'on pose pendant que le moteur le lit : fichiers verrouillés sous Windows, décor à moitié neuf)
-            if self._decor.get("phase", "telechargement") != "telechargement":
+            meme = self._decor["station"] == s.identifiant    # (le moteur ne lit que le décor de sa station)
+            if meme and self._decor.get("phase", "telechargement") != "telechargement":
                 self.statusBar().showMessage(tr("decor.pose_en_cours"), 8000)
                 return
-            if self._decor.get("auto"):
+            if self._decor.get("auto") or (meme and self._tous == "oui"):
                 self._decor["arret"] = True          # (le fichier partiel reste : reprise après la partie)
         commande = coeur.commande_moteur(s.chemin, langue(), developpement=self.developpement and not s.signe,
                                          packs=packs.racine_packs(self.donnees))
@@ -669,6 +841,7 @@ class Fenetre(QtWidgets.QMainWindow):
         processus.finished.connect(self._moteur_fini)
         processus.errorOccurred.connect(self._moteur_erreur)
         self._moteur = processus
+        self._jouee = s.identifiant
         self.btn_lancer.setEnabled(False)
         processus.start()
         self.statusBar().showMessage(tr("etat.moteur_lance", nom=s.nom_affiche(langue())))

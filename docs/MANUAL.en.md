@@ -41,6 +41,8 @@ Praz de Lys – Sommand.
 1. In the launcher, pick a resort in the list on the left.
 2. Optional: **Download HD scenery**. This is finer terrain and an aerial photo, from 0.2 to 2.6 GB depending on the
    resort. The download can be paused and resumed; keep twice its size free on the disk.
+   **Download all HD scenery** fetches them all, one after the other (about 15 GB): you can play, pause or close the
+   launcher, and it carries on when you open it again. **Download first** moves a resort to the front.
    With this scenery a resort takes longer to open: the waiting screen moves on while it loads.
 3. Click **Start the resort**. The game opens full screen; **F11** switches to a window.
 
