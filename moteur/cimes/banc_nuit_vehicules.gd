@@ -32,6 +32,7 @@ var _f_vue: int = 0
 var _debut: int = 0
 var _mesures: Array = []          # [cpu ms, gpu ms, appels de dessin] des dernières images de la vue
 var _sans_annexes: int = -1
+var _t_passage: float = 0.0      # images d'attente d'un véhicule à portée
 var _retente: bool = false
 var _avec_train: bool = false
 var _train: String = ""               # (--train[=CLÉ] : une voiture de train, le joueur à bord, à quai)
@@ -359,6 +360,18 @@ func _tick() -> void:
 							_i = i2
 					_f_vue = _f
 					return
+				# (aucun à portée de détail — grandes cabines très espacées : on attend qu'il en passe un, on s'y pose)
+				if int(lv[0]) == 0 and _t_passage < 60.0 * 240.0:
+					for i3 in range(_lg.nombre_vehicules()):
+						var v4: Node3D = _lg._vehicules[i3][0]
+						var d4: float = v4.global_position.distance_to(_main.skieur.global_position)
+						if _lg.zone_vehicule(i3) == "ligne" and d4 > 8.0 and d4 < 120.0 and int(lueur_vitres(v4)[0]) > 0:
+							_i = i3
+							_f_vue = _f - _images + 20      # (20 images : la caméra y est, l'éclairage aussi)
+							return
+					_t_passage += 1.0
+					return
+				_t_passage = 0.0
 				_retente = false
 				var nuit: float = float(_main.etat_jour.get("eclairage", 0.0))
 				print("NUIT_VEH %s (%s) : éclairage du jour %.2f, %d vitres, lueur %.2f à %.2f" % [_cle, type_de(_lg), nuit,

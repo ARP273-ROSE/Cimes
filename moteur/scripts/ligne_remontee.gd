@@ -8328,7 +8328,8 @@ func _charges_ponctuelles() -> void:
 				var dr: float = _appuis[hi_i + 1] - dv if hi_i < np - 1 else 1e18
 				var gauche: bool = g <= dr
 				var j: int = lo_i - 1 if gauche else hi_i + 1
-				if minf(g, dr) > 600.0 or j < 0 or j >= np or cm + int(nb[0][j]) > 64 or cd + int(nb[1][j]) > 64:
+				# (va-et-vient : deux trains lourds, partout à leur vraie flèche — étalés, ils montaient de 6 m au loin)
+				if minf(g, dr) > (1e17 if navette() else 600.0) or j < 0 or j >= np or cm + int(nb[0][j]) > 64 or cd + int(nb[1][j]) > 64:
 					break
 				cm += int(nb[0][j])
 				cd += int(nb[1][j])
@@ -8703,11 +8704,11 @@ func _regler_vitesse(delta: float) -> void:
 		# lieu de freiner depuis la pleine vitesse)
 		vitesse_reelle = vitesse * CRANS[cran] if etat == "marche" else 0.0
 	var cible: float = vitesse * CRANS[cran] * cap_exploitation() if etat == "marche" else 0.0
-	if pulsee() and etat == "marche" and not _vehicules.is_empty():
-		if navette():
-			FunitelMarche.marche(self, delta, cible)
-		else:
-			_marche_pulsee(delta, cible)
+	if navette():
+		if FunitelMarche.marche(self, delta, cible):
+			return
+	elif pulsee() and etat == "marche" and not _vehicules.is_empty():
+		_marche_pulsee(delta, cible)
 		return
 	for jm in _voisines_couplees():
 		cible = minf(cible, vitesse * (jm as LigneRemontee)._cible_regime())

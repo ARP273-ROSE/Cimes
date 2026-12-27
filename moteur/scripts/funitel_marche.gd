@@ -103,46 +103,98 @@ static func _reste(lg: LigneRemontee) -> float:
 
 
 ## Vitesse du câble (m/s, positive) : à quai, portes et attente ; en route, accélération et freinage constants, arrêt
-## exactement à quai. En manuel (pupitre), le train attend l'ordre de départ (depart_quai).
-static func marche(lg: LigneRemontee, delta: float, cible: float) -> void:
+## exactement à quai. En manuel (pupitre), le train attend l'ordre de départ (depart_quai) ; à quai sans marche, les
+## portes se rouvrent. Rend faux quand le câble s'arrête en route : freinage commun aux remontées (_regler_vitesse).
+static func marche(lg: LigneRemontee, delta: float, cible: float) -> bool:
 	var n: Dictionary = lg.nav
-	lg.vitesse_reelle = maxf(lg.vitesse_reelle, 0.0)
+	if n.is_empty() or lg._vehicules.is_empty():
+		return false
 	if lg._pulse_attente > 0.0:
-		lg.vitesse_reelle = 0.0
-		lg._pulse_t_arret += delta
-		var retenu: bool = lg._pulse_t_arret < LigneRemontee.ARRET_PULSE_MAX and lg._joueur_quai_pulse()
-		var manuel: bool = lg._exploit != null and lg._exploit.mode == "manuel" and not bool(n["depart"])
-		var fin: float = T_PORTE + 0.4
-		if lg._pulse_attente > fin or not (retenu or manuel):
-			lg._pulse_attente -= delta
-			if lg._pulse_attente <= fin and (retenu or manuel):
-				lg._pulse_attente = fin + 0.01
-		n["porte"] = move_toward(float(n["porte"]), 1.0 if lg._pulse_attente > fin else 0.0, delta / T_PORTE)
-		if lg._pulse_attente <= 0.0:
-			if float(n["porte"]) > 0.0:
-				lg._pulse_attente = 0.05
-			else:
-				lg._pulse_attente = 0.0
-				n["depart"] = false
-				lg._pulse_t_trajet = 0.0
-		return
+		_quai(lg, delta)
+		return true
+	if lg.etat != "marche":
+		return false
+	lg.vitesse_reelle = maxf(lg.vitesse_reelle, 0.0)
 	n["porte"] = 0.0
 	lg._pulse_t_trajet += delta
 	var reste: float = _reste(lg)
 	if reste < 0.004:
 		avancer(lg, reste)
-		lg.vitesse_reelle = 0.0
-		n["sens"] = -float(n["sens"])
-		lg._pulse_attente = duree_arret(lg)
-		lg._pulse_t_arret = 0.0
+		_arriver(lg)
 		lg._pulse_duree_trajet = lg._pulse_t_trajet
 		lg._pulse_t_trajet = 0.0
-		return
+		return true
 	var a: float = lg._pulse("acc", A_MARCHE)
 	var v: float = minf(cible, maxf(sqrt(2.0 * a * maxf(reste - 0.02, 0.0)), V_APPROCHE))
 	lg.vitesse_reelle = move_toward(lg.vitesse_reelle, v, a * delta) if v > lg.vitesse_reelle else maxf(v, lg.vitesse_reelle - 2.0 * a * delta)
 	if delta > 0.0:
 		lg.vitesse_reelle = minf(lg.vitesse_reelle, maxf(reste / delta, 0.0))
+	return true
+
+
+## Trains à quai : le prochain départ se fait dans l'autre sens.
+static func _arriver(lg: LigneRemontee) -> void:
+	var n: Dictionary = lg.nav
+	n["sens"] = -1.0 if float(n["u"]) > float(n["d"]) * 0.5 else 1.0
+	n["depart"] = false
+	lg.vitesse_reelle = 0.0
+	lg._pulse_attente = duree_arret(lg)
+	lg._pulse_t_arret = 0.0
+
+
+const T_FIN: float = T_PORTE + 0.4     # s avant le départ : début de la fermeture
+const T_RETENU: float = T_FIN + 0.3  # s : attente gardée par un train retenu (on y monte encore)
+
+
+## À quai : ouverture, attente (joueur sur le quai, pupitre en manuel, ou trains encore à quai chez le pilote du salon),
+## fermeture, départ portes fermées. Un ordre de départ ferme tout de suite.
+static func _quai(lg: LigneRemontee, delta: float) -> void:
+	var n: Dictionary = lg.nav
+	lg.vitesse_reelle = 0.0
+	if lg.etat != "marche":
+		if lg.etat == "arret_normal":
+			lg.etat = "arret"
+		if lg.etat == "urgence":
+			n["depart"] = false
+		lg._pulse_attente = maxf(lg._pulse_attente, T_RETENU)
+		n["porte"] = move_toward(float(n["porte"]), 1.0, delta / T_PORTE)
+		return
+	lg._pulse_t_arret += delta
+	n["tenu"] = maxf(float(n.get("tenu", 0.0)) - delta, 0.0)
+	if bool(n["depart"]):
+		lg._pulse_attente = minf(lg._pulse_attente, T_FIN)
+	var retenu: bool = not bool(n["depart"]) and (float(n["tenu"]) > 0.0 or lg._exploit != null and lg._exploit.mode == "manuel"
+		or lg._pulse_t_arret < LigneRemontee.ARRET_PULSE_MAX and lg._joueur_quai_pulse())
+	if lg._pulse_attente > T_FIN or not retenu:
+		lg._pulse_attente -= delta
+		if lg._pulse_attente <= T_FIN and retenu:
+			lg._pulse_attente = T_RETENU
+	n["porte"] = move_toward(float(n["porte"]), 1.0 if lg._pulse_attente > T_FIN else 0.0, delta / T_PORTE)
+	if lg._pulse_attente <= 0.0:
+		if float(n["porte"]) > 0.0:
+			lg._pulse_attente = 0.05
+		else:
+			lg._pulse_attente = 0.0
+			n["depart"] = false
+			lg._pulse_t_trajet = 0.0
+
+
+## Son des portes à jouer depuis le dernier appel : "ouvre" quand elles commencent à s'ouvrir, "ferme" `avance` s avant
+## qu'elles soient fermées (le claquement de la prise), "" sinon.
+static func son_portes(lg: LigneRemontee, avance: float) -> String:
+	var n: Dictionary = lg.nav
+	var p: float = porte(lg)
+	var p0: float = float(n.get("porte_son", p))
+	n["porte_son"] = p
+	if p > p0 and not bool(n.get("ouvre_dit", false)):
+		n["ouvre_dit"] = true
+		n["ferme_dit"] = false
+		return "ouvre"
+	if p < p0 and p * T_PORTE <= avance and not bool(n.get("ferme_dit", false)):
+		n["ferme_dit"] = true
+		n["ouvre_dit"] = false
+		return "ferme"
+	return ""
 
 
 ## Portes du véhicule (0 fermées, 1 ouvertes) : à quai seulement, tous en même temps.
@@ -167,22 +219,57 @@ static func point_quai(lg: LigneRemontee, aval: bool) -> Vector3:
 	return Vector3(lg._x_brin(montee), 0.0, q if aval else -lg.longueur_h() - q)
 
 
-## Mode réseau : abscisse `s` et vitesse signée `v` du train 0 chez le pilote → notre marche, calée. Rend le facteur de
-## temps à prendre.
+const V_FERMETURE: float = 0.02         # m/s publiés pendant que les portes se ferment : le départ est donné
+const TENU: float = 3.0                 # s : à quai chez le pilote (il publie toutes les ½ s)
+
+
+## Mode réseau : vitesse signée du câble publiée par le pilote ; à quai, ±V_FERMETURE dès que les portes se ferment.
+static func vitesse_publiee(lg: LigneRemontee) -> float:
+	if a_quai(lg):
+		return V_FERMETURE * float(lg.nav["sens"]) if lg.etat == "marche" and lg._pulse_attente <= T_FIN else 0.0
+	return lg.vitesse_reelle * float(lg.nav.get("sens", 1.0))
+
+
+## Mode réseau : abscisse `s` et vitesse signée `v` du train 0 chez le pilote → notre marche, calée : mêmes arrêts à
+## quai (portes ouvertes tant qu'il les tient, fermées quand il les ferme), même sens. Rend le facteur de temps à prendre.
 static func recevoir(lg: LigneRemontee, s: float, v: float, a_bord: bool) -> float:
 	var n: Dictionary = lg.nav
 	if n.is_empty() or (n["dec"] as Array).is_empty():
 		return 1.0
+	var d: float = float(n["d"])
 	var u: float = wrapf(s - float((n["s0"] as Array)[0]) - float((n["dec"] as Array)[0][1]), -lg.longueur_boucle * 0.5, lg.longueur_boucle * 0.5)
-	u = clampf(u, 0.0, float(n["d"]))
+	if u < -lg.longueur_boucle * 0.25:
+		u += lg.longueur_boucle
+	u = clampf(u, 0.0, d)
 	var ec: float = u - float(n["u"])
-	if absf(v) > 0.05:
-		if a_quai(lg):
-			lg._pulse_attente = minf(lg._pulse_attente, T_PORTE)          # (parti chez le pilote : on ferme et on suit)
-			n["depart"] = true
+	var loin: bool = absf(ec) > (30.0 if a_bord else 6.0)
+	if absf(v) <= 0.05 and minf(u, d - u) < 0.5:
+		# à quai chez le pilote
+		if a_quai(lg) and not loin:
+			if absf(v) > 0.01:
+				n["depart"] = true
+			elif not bool(n["depart"]):
+				n["tenu"] = TENU
+		elif loin:
+			n["u"] = u
+			avancer(lg, 0.0)
+			_arriver(lg)
+			n["porte"] = 1.0
+			n["tenu"] = TENU
+		return 1.0
+	if a_quai(lg):
+		if not loin:
+			if signf(v) == float(n["sens"]) and absf(v) > 0.05:
+				n["depart"] = true         # (parti chez le pilote : on ferme et on suit)
+			else:
+				n["tenu"] = TENU           # (il arrive : on l'attend)
 			return 1.0
+		lg._pulse_attente = 0.0
+		n["porte"] = 0.0
+		n["depart"] = false
+	if absf(v) > 0.05:
 		n["sens"] = signf(v)
-	if absf(ec) > (30.0 if a_bord else 6.0):
+	if loin:
 		n["u"] = u
 		avancer(lg, 0.0)
 		return 1.0
@@ -195,9 +282,11 @@ static func recevoir(lg: LigneRemontee, s: float, v: float, a_bord: bool) -> flo
 static func texte(lg: LigneRemontee, i: int) -> String:
 	var r: float = lg.pulse_reprise()
 	if i >= 0:
-		if lg._pulse_attente > 0.0 and lg._exploit != null and lg._exploit.mode == "manuel":
+		if lg._pulse_attente > 0.0 and lg._exploit != null and lg._exploit.mode == "manuel" and not bool(lg.nav["depart"]):
 			return "Funitel à va-et-vient : à quai, départ sur commande du pupitre"
 		return "Funitel à va-et-vient : départ dans %d s" % ceili(r) if r > 0.0 else ""
+	if r > 0.0 and lg._exploit != null and lg._exploit.mode == "manuel" and not bool(lg.nav["depart"]):
+		return "Funitel à va-et-vient : trains à quai, départ sur commande du pupitre"
 	if r > 0.0:
 		return ("Funitel à va-et-vient : train à quai, il attend qu'on monte — départ au plus tard dans %d s" if lg.pulse_attend_joueur()
 			else "Funitel à va-et-vient : un train à quai en bas, l'autre en haut — départ dans %d s") % ceili(r)

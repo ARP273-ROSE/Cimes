@@ -2914,5 +2914,10 @@ func depart_quai() -> String:
 	return ""
 
 
+## Portes ouvertes (voyant du pupitre) : ici, funitel à va-et-vient à quai ; les téléphériques ont les leurs.
+func portes_ouvertes() -> bool:
+	return navette() and FunitelMarche.porte(self) > 0.5
+
+
 func pulsee() -> bool:
 	return reglage("pulse", {}) is Dictionary and not (reglage("pulse", {}) as Dictionary).is_empty()

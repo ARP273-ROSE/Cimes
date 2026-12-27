@@ -198,7 +198,8 @@ func _tick() -> void:
 			_mesurer()
 			if _tp == 60 * 20 and _capture != "":
 				_capturer("reprise")
-			if _tp >= 60 * 25:
+			# (véhicules espacés de plus de 300 m : on attend qu'il en passe à portée, au moins 60 mesures)
+			if _tp >= 60 * 25 and (int(_n_mes.get("reprise", 0)) >= 60 or _tp >= 60 * 300):
 				print("  reprise : v = %.2f m/s, état %s" % [v, _lg.etat])
 				if v < 0.5:
 					print("[ECHEC] %s : ne repart pas après l'arrêt d'urgence" % _lg.name)

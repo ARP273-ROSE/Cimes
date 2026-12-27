@@ -49,6 +49,7 @@ var _vue_pince: Vector3 = Vector3(35.0, 10.0, 1.6)
 
 func _initialize() -> void:
 	PerfManager.allege = "--allege" in OS.get_cmdline_user_args()
+	Modeles3D.sans_modeles = "--sans-modeles" in OS.get_cmdline_user_args()      # (le jeu public : rien d'acheté)
 	var modele: String = "rame"
 	var annexe: String = ""
 	var ligne: int = 0
@@ -91,7 +92,7 @@ func _initialize() -> void:
 	var env: WorldEnvironment = WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color(0.55, 0.70, 0.90)
+	env.environment.background_color = Color(0.66, 0.69, 0.72) if "--fond-neutre" in OS.get_cmdline_user_args() else Color(0.55, 0.70, 0.90)
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color(0.75, 0.80, 0.90)
 	env.environment.ambient_light_energy = 0.7
@@ -106,7 +107,7 @@ func _initialize() -> void:
 	sol.mesh = plan
 	sol.material_override = F.matiere(Color(0.90, 0.92, 0.95), 0.9)
 	sol.position.y = -0.45 if modele == "rame" else -4.0
-	if modele != "voie":
+	if modele != "voie" and not "--fond-neutre" in OS.get_cmdline_user_args():
 		racine.add_child(sol)
 	if annexe != "":
 		# (l'annexe des édifices, si elle est à côté de celle des trains)

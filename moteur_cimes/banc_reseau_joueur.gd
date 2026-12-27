@@ -7,6 +7,7 @@
 ##     place, B note où il le dessine ;
 ##   - B arrête puis redémarre la deuxième ligne (il en demande la main) ; A arrête puis redémarre un téléphérique ;
 ##   - B arrête un train au pupitre (TrainsDomaine.commander) puis le remet en marche.
+## Avec --navette (banc_navette_reseau.gd) : funitel à va-et-vient, A monte dans un train à quai, B tient le pupitre.
 ## Aucun nom de ligne ici : elles viennent de la ligne de commande.
 extends SceneTree
 
@@ -30,6 +31,7 @@ var _evts: Dictionary = {}
 var _refus: String = ""
 var _t_lignes: float = 0.0
 var _rame: int = -1
+var _navette: bool = false
 const OFFSET_TRAIN: Vector3 = Vector3(0.3, 1.2, 1.5)
 
 
@@ -45,6 +47,8 @@ func _initialize() -> void:
 			_code = a.trim_prefix("--code=")
 		elif a.begins_with("--lignes="):
 			_suivies = a.trim_prefix("--lignes=").split(",", false)
+		elif a == "--navette":
+			_navette = true
 		elif a.begins_with("--duree="):
 			_duree = float(a.trim_prefix("--duree="))
 	RemonteesDomaine.forcees = _suivies
@@ -133,7 +137,9 @@ func _tick() -> void:
 			_phase = "jeu"
 		"jeu":
 			_t += dt
-			if _role == "A":
+			if _navette:
+				_jouer_navette(sk)
+			elif _role == "A":
 				_jouer_a(sk)
 			else:
 				_jouer_b()
@@ -145,6 +151,59 @@ func _evt(nom: String) -> void:
 	if not _evts.has(nom):
 		_evts[nom] = _rc.maintenant()
 		print("BANC_RESEAU_JOUEUR %s %s" % [_role, nom])
+
+
+## Funitel à va-et-vient. A monte à la première ouverture des portes et reste à bord. B : arrêt en route, reprise 15 s après,
+## départ donné au premier arrêt à quai (tenu en manuel 12 s), retour à l'automatique à l'arrêt suivant.
+var _t_nav: float = 0.0
+
+
+func _jouer_navette(sk: SkieurJoueur) -> void:
+	var rd: RemonteesDomaine = _main.remontees
+	var lg: LigneRemontee = rd._ligne_nommee(_suivies[0])
+	if lg == null or not lg.navette():
+		return
+	var quai: bool = LigneRemontee.FunitelMarche.a_quai(lg)
+	if _role == "A":
+		if _t > 8.0 and not _evts.has("assis") and quai and LigneRemontee.FunitelMarche.porte(lg) >= 1.0:
+			for i in range(lg.nombre_vehicules()):
+				if lg.zone_vehicule(i) == "gare_aval":
+					var v: VehiculeRemontee = lg.vehicule(i)
+					sk.activer(v.vers_monde(v.place_assise(1)) + Vector3(0, 0.05, 0), 0.0)
+					rd._asseoir_cabine(lg, i, 0, "gare_aval", false)
+					break
+			if not rd.a_bord.is_empty():
+				_evt("assis")
+		elif not rd.a_bord.is_empty():
+			_vrai.append([_rc.maintenant(), sk.global_position.x, sk.global_position.y, sk.global_position.z, "siege", lg.nav["u"]])
+		return
+	for id in _rc.pairs:
+		var e: Dictionary = _rc.pairs[id]["rendu"]
+		if not e.is_empty():
+			var p: Vector3 = e["p"]
+			_vu.append([_rc.maintenant(), p.x, p.y, p.z, bool(e.get("bord", false)), lg.nav["u"]])
+	_t_nav += get_root().get_process_delta_time()
+	if not _evts.has("arret_B"):
+		if quai or _t < 30.0:
+			_t_nav = 0.0
+		elif _t_nav > 25.0:
+			lg.exploitation().commande("arreter")
+			_evt("arret_B")
+			_t_nav = 0.0
+	elif not _evts.has("marche_B"):
+		if _t_nav > 15.0:
+			lg.exploitation().commande("demarrer")
+			_evt("marche_B")
+	elif not _evts.has("depart_B"):
+		if not quai:
+			_t_nav = 0.0
+		elif _t_nav > 25.0:
+			lg.exploitation().commande("demarrer")
+			_evt("depart_B")
+			_t_nav = 0.0
+	elif not _evts.has("auto_B") and _t_nav > 20.0:
+		lg.exploitation().commande("mode", "auto")
+		_evt("auto_B")
 
 
 ## A : assis 10 → 35 s dans un véhicule de la première ligne suivie ; arrêt d'un téléphérique 25 → 45 s ; dans la
@@ -252,6 +311,17 @@ func _jouer_b() -> void:
 			attendu.z if attendu != Vector3.INF else 0.0])
 
 
+## Véhicule où est le joueur : le nôtre, ou celui où l'on dessine l'autre (−1 : aucun).
+func rd_bord(lg: LigneRemontee) -> int:
+	var ab: Array = _main.remontees.a_bord
+	if not ab.is_empty() and ab[0] == lg:
+		return int(ab[1])
+	for id in _rc.pairs:
+		if String(_rc.pairs[id].get("ligne", "")) == String(lg.name):
+			return int(_rc.pairs[id].get("veh", -1))
+	return -1
+
+
 ## Relevé sur la grille de temps commun (½ s) : abscisses de tous les véhicules des lignes suivies (en boucle), état
 ## complet des va-et-vient, abscisse et voie de chaque rame de train.
 func _relever() -> void:
@@ -273,8 +343,12 @@ func _relever() -> void:
 			var ss: Array = []
 			for e in lg._vehicules:
 				ss.append(snappedf(fposmod(float(e[1]), lg.longueur_boucle), 0.01))
+			var nv: Dictionary = {"u": lg.nav["u"], "sens": lg.nav["sens"], "quai": LigneRemontee.FunitelMarche.a_quai(lg),
+				"porte": LigneRemontee.FunitelMarche.porte(lg), "pilote": _rc.pilote_de(n), "mode": lg.exploitation().mode,
+				"attente": lg._pulse_attente, "tenu": lg.nav.get("tenu", 0.0), "bord": rd_bord(lg)} if lg.navette() else {}
 			d[n] = {"vv": false, "etat": lg.etat, "s": ss, "L": lg.longueur_boucle, "esp": lg.espacement,
 				"v": lg.vitesse_reelle, "pulse": lg.pulsee(), "f": lg.facteur_temps}
+			(d[n] as Dictionary).merge(nv)
 	var tr: Node = _trains()
 	var rames: Array = []
 	for r in (tr.rames if tr != null else []):

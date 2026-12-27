@@ -879,7 +879,7 @@ func _lignes_a_publier() -> Array:
 			elif calable(lg):
 				var k: int = _reference(lg)
 				base[1] = fposmod(float(lg._vehicules[k][1]), lg.longueur_boucle) if k >= 0 else -1.0
-				base[2] = clampf(lg.vitesse_reelle * lg.sens_marche(), -39.9, 39.9)
+				base[2] = clampf(LigneRemontee.FunitelMarche.vitesse_publiee(lg) if lg.navette() else lg.vitesse_reelle, -39.9, 39.9)
 			else:
 				base[1] = -1.0
 				base[2] = clampf(lg.vitesse_reelle * lg.sens_marche(), -39.9, 39.9)
@@ -1413,7 +1413,12 @@ func _place_a_bord(id: int, ref: Dictionary, t: float) -> Vector3:
 	# à l'autre » — le plus proche de son abscisse changeait quand l'une des deux prenait du retard)
 	var ab: Array = rd.get("a_bord")
 	var av: int = int(ref["av"]) if (ref.get("av") is float or ref.get("av") is int) else -1
-	if ab.size() >= 2 and ab[0] == lg and int(ab[1]) >= 0 and int(ab[1]) < lg._vehicules.size() \
+	if lg.navette():
+		# (mêmes trains, mêmes numéros partout : à 8 m/s, le retard d'affichage valait l'écart de deux cabines d'un train,
+		# et l'autre était dessiné dans la cabine voisine)
+		pr["choix"] = cle
+		pr["veh"] = clampi(int(ref["i"]), 0, lg._vehicules.size() - 1)
+	elif ab.size() >= 2 and ab[0] == lg and int(ab[1]) >= 0 and int(ab[1]) < lg._vehicules.size() \
 			and ((av == mon_id and mon_id >= 0) or int(rd.get("ensemble_id")) == id):
 		pr["choix"] = cle
 		pr["veh"] = int(ab[1])
@@ -1433,8 +1438,11 @@ func _place_a_bord(id: int, ref: Dictionary, t: float) -> Vector3:
 	# sa vraie place — banc réseau, 02/12/2026 ; la place vient alors du câble)
 	var nv: Node3D = lg.vehicule(jv)
 	var pc: Vector3 = lg._pos_vehicule(jv, float(lg._vehicules[jv][1]))
-	if nv.position.distance_to(pc) > 3.0:
-		return lg.global_transform * pc + nv.global_transform.basis * o
+	# (à plat, et la place prise avec la flèche du câble chargé — LigneRemontee._lod_pose — : jusqu'à 7 m sur un funitel, le
+	# joueur était dessiné au-dessus de sa cabine ; banc à deux joueurs du 27/12/2026)
+	if Vector2(nv.position.x - pc.x, nv.position.z - pc.z).length() > 3.0:
+		var xl: Transform3D = lg._lod_pose(jv)
+		return lg.global_transform * xl.origin + lg.global_transform.basis * xl.basis * o
 	return nv.global_transform * o
 
 
@@ -1526,7 +1534,7 @@ func compagnons_a_bord(lg: LigneRemontee) -> Array:
 			continue
 		# (va-et-vient calés d'état complet : le même véhicule, par son numéro)
 		var age: float = maxf(maintenant() - float((pairs[id] as Dictionary).get("t_ligne", -1.0e9)), 0.0)
-		if lg.vaetvient():
+		if lg.vaetvient() or lg.navette():
 			out.append([int(der.get("i", -1)), float(der["o"][0]), float(der["o"][2]), int(id), age])
 			continue
 		var pv: Array = vehicule_proche(lg, float(der["s"]) + lg.vitesse_reelle * lg.sens_marche() * clampf(maintenant() - float(der["tc"]), 0.0, 1.0))
