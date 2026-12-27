@@ -750,7 +750,7 @@
   }
  },
  "cables": {
-  "tk_pradets": {"version": {"groupe": "pradets", "nom": "PRADETS : TÉLÉSKI DE 1955", "nom_en": "PRADETS: 1955 DRAG LIFT", "defaut": true, "sans": "PRADETS : COMME AUJOURD'HUI", "sans_en": "PRADETS: AS TODAY"}},
+  "tk_pradets": {"version": {"groupe": "pradets", "nom": "CAPUCIN 1955 : TÉLÉSKI, PISTES", "nom_en": "CAPUCIN 1955: LIFT AND RUNS", "defaut": false, "sans": "CAPUCIN : COMME AUJOURD'HUI", "sans_en": "CAPUCIN: AS TODAY"}},
   "funi_capucin": {
    "vehicule": "cabine_funi",
    "air_libre": true,

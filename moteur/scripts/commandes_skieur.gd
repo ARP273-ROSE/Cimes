@@ -285,13 +285,6 @@ func _ready() -> void:
 				main.set("_t_jour", 0.0)
 				message("Heure de jeu : " + HeureJeu.libelle(), 3.0)))
 	col.add_child(b_h)
-	# remontées en plusieurs versions (ancienne ou actuelle) : seulement dans une station qui en porte
-	if not VersionsRemontees.groupes.is_empty():
-		var en_v: bool = "--langue=en" in OS.get_cmdline_user_args()
-		var b_v: Button = _bouton("PAST LIFTS" if en_v else "REMONTÉES D'ÉPOQUE", "Choose between a lift of the past and the one that replaced it" if en_v \
-			else "Choisir entre une remontée d'autrefois et celle qui l'a remplacée")
-		b_v.pressed.connect(func() -> void: PanneauHeure.ouvrir_versions(self))
-		col.add_child(b_v)
 	# mode réseau : skier à plusieurs (PWA et PC dans le même salon)
 	var b_r: Button = _bouton("MULTIJOUEUR", "Jouer à plusieurs (PC et iPad) : créer un salon (un code à donner) ou en rejoindre un")
 	b_r.pressed.connect(func() -> void:
@@ -333,6 +326,15 @@ func _ready() -> void:
 		elif main != null:
 			main.basculer_skieur())
 	col.add_child(b_q)
+	# remontées en plusieurs versions (ancienne ou actuelle) : seulement dans une station qui en porte ; après
+	# QUITTER, pour ne déplacer aucun des boutons habituels
+	if not VersionsRemontees.groupes.is_empty():
+		var en_v: bool = "--langue=en" in OS.get_cmdline_user_args()
+		var b_v: Button = _bouton("PAST LIFTS" if en_v else "REMONTÉES\nD'ÉPOQUE", "Choose between a lift of the past and the one that replaced it" if en_v \
+			else "Choisir entre une remontée d'autrefois et celle qui l'a remplacée")
+		b_v.pressed.connect(func() -> void: PanneauHeure.ouvrir_versions(self))
+		b_v.add_theme_font_size_override("font_size", 17)
+		col.add_child(b_v)
 	# (en dernier : quand il apparaît, il ne déplace aucun autre bouton sous le doigt — un clic sur CAMÉRA était
 	# parti sur MULTIJOUEUR, essai à l'écran du 05/12/2026)
 	col.move_child(_b_hisser, -1)

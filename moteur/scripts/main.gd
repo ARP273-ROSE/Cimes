@@ -2460,6 +2460,11 @@ func _depart_sans_funiculaire() -> Array:
 		w = RemonteesDomaine.monde(float(d["lat"]), float(d["lon"]))
 	elif not RemonteesDonnees.LIGNES.is_empty():
 		var D: Dictionary = RemonteesDonnees.LIGNES[0]
+		# (remontée en plusieurs versions : même départ avec l'ancienne qu'avec l'actuelle)
+		for cle_v in VersionsRemontees.posees.values().slice(0, 1):
+			for l_v in RemonteesDonnees.LIGNES:
+				if String(l_v.get("cle", "")) == String(cle_v):
+					D = l_v
 		var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))
 		var b: Vector2 = RemonteesDomaine.monde(float(D["amont"][0]), float(D["amont"][1]))
 		var u: Vector2 = (b - a).normalized()
