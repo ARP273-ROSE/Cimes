@@ -104,6 +104,9 @@ func _tick() -> void:
 		20:
 			if _main.remontees == null or not _main.remontees.pret or not _main.mode_skieur or _f - _t < 120:
 				return
+			# (réglés tous les 0,25 s du jeu : avec un rendu rapide, 120 images passent avant ; 1 800 images au plus)
+			if (_main.dameuse_pilote == null or _main.dameuse_pilote.n_places() == 0) and _f - _t < 1800:
+				return
 			_pil = _main.dameuse_pilote
 			_verif("le jour : dameuses et pilote créés", dm != null and _pil != null and not dm.actives)
 			if _pil == null:
