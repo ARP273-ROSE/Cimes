@@ -17,7 +17,8 @@ from scipy import signal as sg
 
 FE = 32000
 SONS = Path(__file__).resolve().parents[1] / "moteur/sounds"
-PRISES = ["ski_plat", "ski_virage", "ski_derape", "ski_frein", "ski_chasse_lisse", "ski_chasse_meuble"]
+PRISES = ["ski_plat", "ski_virage", "ski_derape", "ski_frein", "ski_chasse_lisse", "ski_chasse_meuble",
+          "ski_plat_grains", "ski_virage_grains", "ski_plat_lent", "ski_plat_rainures"]
 
 
 def lire(f: Path) -> np.ndarray:

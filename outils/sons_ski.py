@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sons de ski, tirés de prises faites sur les skis (non versées au dépôt).
 
-    python outils/sons_ski.py <dossier des pistes b1.wav à b4.wav> [dossier de sortie]
+    python outils/sons_ski.py <dossier des pistes b1.wav à b5.wav> [dossier de sortie]
 
 Prises (deux micros d'un téléphone tenu à la main) : b1, neige lisse, lent (2 à 3 m/s mesurés au défilement de la neige),
 à plat puis chasse-neige ; b2, longue descente en courbes, trop rapide pour que le défilement se mesure ; b3, neige meuble,
@@ -41,9 +41,18 @@ BOUCLES = {
     "ski_chasse_meuble": ("b3", [(3.2, 11.3)], -20.0),
     # neige en grains (fin de journée) : entre les virages, puis en virage
     "ski_plat_grains": ("g1", [(2.02, 5.0), (8.0, 11.0), (15.0, 18.5), (32.0, 36.0)], -20.0),
+    # 27/12/2026, passages restés inexploités : skis à plat, lents, sur neige lisse (b1, avant le chasse-neige) ; skis à plat
+    # sur les rainures d'une neige fraîchement damée (b5 ; écartés : 1,2 à 2,9 s et 9 à 10,3 s, son à hauteur définie, voix)
+    "ski_plat_lent": ("b1", [(0.2, 5.9)], -20.0),
+    "ski_plat_rainures": ("b5", [(3.6, 5.1), (5.6, 8.7), (14.1, 15.6)], -20.0),
     "ski_virage_grains": ("g1", [(19.2, 21.4), (25.0, 27.0), (29.2, 31.0), (39.2, 41.2), (42.0, 43.7)], -20.0),
 }
-VENT = ("w1", [(0.3, 8.7)], -22.0)      # -> moteur/sounds/vent_rafales.wav
+VENT = ("w1", [(0.3, 8.7)], -22.0)      # -> moteur/sounds/vent_rafales_grave.wav et vent_rafales_aigu.wav
+# Deux bandes de la même prise (filtres complémentaires : leur somme est la prise), pour que le jeu règle la couleur du vent
+# — l'aigu monte avec la vitesse, un abri le coupe d'abord. L'aigu est pris dans un autre ordre : les deux boucles ne
+# reviennent pas ensemble, on n'entend pas la répétition.
+COUPURE_VENT = 500.0
+VENT_AIGU = [(4.0, 8.7), (0.3, 4.2)]
 
 
 def lire(f: Path) -> tuple[np.ndarray, int]:
@@ -124,7 +133,14 @@ def principal() -> None:
         y = sg.sosfiltfilt(sg.butter(4, 70.0, "high", fs=fe, output="sos"), x[:, 0])
         g = gcd(FE, fe)
         y = sg.resample_poly(y, FE // g, fe // g)
-        ecrire(out.parent, "vent_rafales", niveau(enchainer([y[int(t0 * FE):int(t1 * FE)] for t0, t1 in morceaux]), db))
+        def boucle(z: np.ndarray, m: list) -> np.ndarray:
+            return enchainer([z[int(t0 * FE):int(t1 * FE)] for t0, t1 in m])
+        # (passe-bas à phase nulle ; l'aigu est le reste ; un seul gain pour les deux : le niveau d'ensemble est celui d'avant)
+        bas = sg.sosfiltfilt(sg.butter(2, COUPURE_VENT, "low", fs=FE, output="sos"), y)
+        gain = 10 ** (db / 20.0) / boucle(y, morceaux).std()
+        for nom, z, m in (("grave", bas, morceaux), ("aigu", y - bas, VENT_AIGU)):
+            z = boucle(z, m) * gain
+            ecrire(out.parent, "vent_rafales_" + nom, niveau(z, 20 * np.log10(z.std())))
 
 
 if __name__ == "__main__":
