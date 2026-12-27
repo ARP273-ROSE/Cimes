@@ -3788,7 +3788,7 @@ func _hiver_mat(m: ShaderMaterial, pistes_ok: bool) -> void:
 			_pistes_cherchees = true
 			if DonneesStation.fichiers != null:
 				# (station ouverte par la porte : son masque à elle, ou aucun — jamais celui du dossier du moteur)
-				var im_p: Image = DonneesStation.image("pistes_masque.png", "") if DonneesStation.chemin("pistes_masque.png", "") != "" else null
+				var im_p: Image = PistesPlus.masque("")
 				if im_p != null:
 					_tex_pistes = ImageTexture.create_from_image(im_p)
 					TracesNeige.garder_masque(im_p)

@@ -165,6 +165,9 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   qu'à la fabrication du décor : après tout nouvel édifice, relancer `outils/completer_station.py` PUIS
   `outils/pack_hd_station.py RELEVE decor DOSSIER` (sinon un chalet générique recouvre l'édifice, vu le 10/12 au refuge
   du Plan de l'Aiguille).
+- `haute_montagne_exclus` : voies OpenStreetMap (identifiants) ou noms à écarter de l'étape « haute montagne » (voir
+  plus bas) ; `haute_montagne` y force au contraire des voies, gardées entières. Rien d'autre à écrire : l'étape
+  trouve seule.
 - `itineraires_inclus` et `haute_montagne` → lus par `outils/releve_station.py` (pas par `completer_station.py`),
   `--complement STATION.json`, par défaut `outils/complements/<id>.json` : listes d'identifiants de voies
   OpenStreetMap `piste:type=downhill`. Le relevé ne garde de lui-même comme itinéraire (couleur 4, jaune à bords en
@@ -173,7 +176,7 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   (itinéraire du plan officiel des pistes sans numéro sur la carte : Tronchey à Torgon). `haute_montagne` les passe
   en couleur 5 (Vallée Blanche, couloirs : ni balisées ni sécurisées ni damées) : tracé noir à bords en pointillés
   orange et légende « haute montagne : non balisé, non sécurisé » sur la carte, « NON SÉCURISÉ » sur le panneau rond,
-  ni dameuse ni skieur automatique ; seule entrée de la couleur 5, la carte ne la distingue pas du hors-piste. Chaque
+  ni dameuse ni skieur automatique (la plupart sont trouvés sans cette liste : étape haute montagne). Chaque
   identifiant doit figurer dans `sources` avec sa justification, sinon le relevé s'arrête ; une voie dans les deux
   listes est refusée. Une voie `abandoned`, `disused`, `piste:abandoned` ou `piste:disused` reste écartée même
   listée. Ex. `"itineraires_inclus": [45815043]`.
@@ -348,3 +351,32 @@ sur la même piste alternent un jour sur deux (« jour » 0 ou 1). Sans ce fichi
 Si les pistes ne s'enchaînent pas par leur nom (tronçons sans nom, homonymes), la course donne ses « troncons » :
 `[["nom", [x, z] du début], …]` de haut en bas, et l'outil pose l'axe dans le fichier. « entrainement » : vrai pour
 accepter des entraînements officiels quand la course n'a jamais été disputée.
+
+## Itinéraires de haute montagne (étape obligatoire, automatique)
+
+`outils/releve_station.py` la fait seul à la fin du relevé (`outils/haute_montagne.py`, relançable :
+`haute_montagne.py RELEVE`, ou `haute_montagne.py moteur` pour la station rangée dans le moteur). Elle cherche les
+itinéraires de ski de randonnée, les descentes hors-piste et les traversées de glacier, puis écrit :
+
+- les tracés de couleur 5 dans `RELEVE/moteur/pistes.json`, et les contours des glaciers dans `moteur/glaciers.json` ;
+- `RELEVE/haute_montagne.bilan` : chaque tracé (source, longueur, mètres ESTIMÉS, lieu d'arrivée) et ce qui manque ;
+- `outils/haute_montagne_bilans.json` : les nombres, dans le dépôt.
+
+`completer_station.py` refuse un relevé sans ce bilan et `tests/test_haute_montagne.py` refuse une station sans ligne
+dans `haute_montagne_bilans.json`. Zéro tracé n'est admis que si le bilan dit « cherché, rien trouvé ».
+
+**Sources permises** : OpenStreetMap (`piste:type=skitour`, descentes `freeride` sans numéro, relations `route=piste` et
+`route=ski` ; ODbL) ; « Itinéraires à ski » de swisstopo (données ouvertes, « © swisstopo » ajouté aux crédits), en
+Suisse et sur ses bords, **seulement** les tracés de swisstopo et du Club alpin suisse (`source = swisstopo_sac`) : la
+couche en contient d'autres, de tiers, dont les conditions propres ne sont pas ouvertes. **Interdits** : Strava, Google,
+Bing, Apple, traces GPS privées, topo-guides, sites protégés, SCAN 25 de l'IGN (licence fermée). Un grand classique
+absent de ces sources n'est pas tracé de mémoire : le signaler.
+
+**Règles** : un itinéraire nommé est gardé entier, même là où il en suit un autre ; un tracé sans nom n'est gardé que là
+où il est nouveau (300 m au moins). Trous de moins de 150 m comblés entre tronçons du même nom ; parois (plus de 52° sur
+30 m) contournées ou coupées ; bas prolongé jusqu'à une remontée, une piste, un refuge, une route ou un autre itinéraire
+(ligne droite à moins de 400 m, sinon chemin le moins raide du relief, 3 km au plus). Tout ce qui est ajouté compte dans
+« ESTIMÉ ». Un tracé qui sort du relief s'arrête au dernier endroit d'où l'on peut repartir ; le relief n'est pas agrandi.
+
+Dans le jeu : bouton ▲ de la carte des pistes (montrer ou cacher), légende, glaciers en bleu pâle ; un panneau orange
+« NON SÉCURISÉ » seulement au départ depuis une remontée.

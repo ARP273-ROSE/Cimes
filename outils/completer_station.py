@@ -946,3 +946,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    import haute_montagne
+    print(json.dumps({"haute_montagne": haute_montagne.controler(Path(sys.argv[1]))["resultat"]}, ensure_ascii=False))

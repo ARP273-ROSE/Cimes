@@ -85,7 +85,9 @@ def test_releve_puis_paquet(tmp_path, monkeypatch, capsys, besoin_outil):
 
     # annexes du moteur 3D : la piste et les itinéraires balisés (pas le hors-piste), sa neige damée, le bâtiment bien formé
     pistes = json.loads((dossier / "moteur" / "pistes.json").read_text(encoding="utf-8"))
-    assert [(q[0], q[1], len(q[2])) for q in pistes] == [("Grieschumme", 4, 4), ("La Combe", 2, 6), ("Triftji", 4, 6)]
+    assert [(q[0], q[1], len(q[2])) for q in pistes] == [("Grieschumme", 4, 4), ("La Combe", 2, 6), ("Triftji", 4, 6),
+                                                           ("", 5, 6)], "le hors-piste sans numéro : haute montagne"
+    assert json.loads((dossier / "haute_montagne.bilan").read_text(encoding="utf-8"))["bilan"]["traces"] == 1
     assert (dossier / "moteur" / "pistes_masque.png").stat().st_size > 100
     assert (dossier / "moteur" / "bati.bin").stat().st_size == 6
 

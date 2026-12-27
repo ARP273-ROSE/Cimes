@@ -30,7 +30,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import portees  # noqa: E402 — voisin de ce fichier
+import haute_montagne  # noqa: E402 — voisins de ce fichier
+import portees  # noqa: E402
 
 M_PAR_DEGRE = 111_320.0
 AGENT = "cimes-releve/0.1"
@@ -386,6 +387,7 @@ def main() -> int:
                    help="dossier d'un pack haute définition déjà téléchargé (DOSSIER/mnt) : le relief à 25 m y est recalé")
     p.add_argument("--osm", default="", help="réponse Overpass déjà enregistrée (JSON), au lieu d'interroger le service")
     p.add_argument("--garder-osm", default="", help="enregistre la réponse du service dans ce fichier")
+    p.add_argument("--osm-haute-montagne", default="", help="réponse de l'étape haute montagne déjà enregistrée (sinon --osm sert aussi)")
     p.add_argument("--fuseau", default="Europe/Paris")
     p.add_argument("--nommer", action="append", default=[], metavar="VOIE=NOM",
                    help="nom d'une remontée que la carte ne nomme pas (numéro de voie OpenStreetMap)")
@@ -581,10 +583,30 @@ def main() -> int:
     voies = voies_du_complement(a.complement or Path(__file__).resolve().parent / "complements" / (a.id + ".json"))
     annexes = annexes_moteur(osm, repere, dossier / "moteur", x0, z0, (nx - 1) * a.pas, (nz - 1) * a.pas,
                              voies["itineraires_inclus"], voies["haute_montagne"])
+    # --- itinéraires de haute montagne : cherchés pour toute station, sans liste à écrire (outils/haute_montagne.py) -----
+    if a.osm_haute_montagne:
+        osm_hm = json.loads(Path(a.osm_haute_montagne).read_bytes())
+    else:
+        osm_hm = osm if a.osm else haute_montagne.interroger(large)
+    f_pistes = dossier / "moteur" / "pistes.json"
+    f_c = Path(a.complement or Path(__file__).resolve().parent / "complements" / (a.id + ".json"))
+    couche_ch = Path(__file__).resolve().parent.parent / "target" / "suisse_ski"
+    bilan_hm = haute_montagne.poser(
+        dossier, osm_hm, [] if a.osm else haute_montagne.suisse(couche_ch, (r_sud, r_ouest, r_nord, r_est)),
+        haute_montagne.Terrain(relief, x0, z0, a.pas), repere,
+        json.loads(f_pistes.read_text(encoding="utf-8")) if f_pistes.is_file() else [],
+        [[repere.local(*json.loads((dossier / (f[0] + ".json")).read_text(encoding="utf-8"))[c]) for c in ("aval", "amont")] for f in faites],
+        json.loads(f_c.read_text(encoding="utf-8")) if f_c.is_file() else {})
+    if not a.osm:
+        haute_montagne.noter(a.id, bilan_hm)
+    annexes["haute_montagne"] = bilan_hm["traces"]
+    annexes["bilan_haute_montagne"] = bilan_hm
 
     credits = [{"source": "© les contributeurs d'OpenStreetMap", "licence": "ODbL 1.0"},
                {"source": "IGN — RGE ALTI", "licence": "Licence Ouverte Etalab 2.0"} if source == "ign" else
                {"source": "Tuiles de relief Mapzen/AWS (SRTM, EU-DEM et autres modèles libres)", "licence": "Sources ouvertes, voir leur notice"}]
+    if bilan_hm["swisstopo"]:
+        credits.append({"source": "© swisstopo — itinéraires à ski", "licence": "Données ouvertes de swisstopo, source à citer"})
     if recale:                        # (le relief vient alors aussi des relevés au mètre du pack)
         if (Path(a.relief_hd) / "mnt_l93").is_dir():
             credits.append({"source": "IGN — LiDAR HD", "licence": "Licence Ouverte Etalab 2.0"})
