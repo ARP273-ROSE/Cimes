@@ -905,7 +905,9 @@ func _poser_face(ip: int, par_piste: Dictionary, quad: Mesh, m: StandardMaterial
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	# face réfléchissante, non ombrée comme le numéro : à contre-jour, le
 	# bleu virait au noir et le nom disparaissait (retour d'utilisateur, 23/10/2026)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# (la nuit, elle ne luit pas : lumière du moment et frontale)
+	m.resource_name = "texte_peint"
+	RemonteeKit.peinture(m)
 	var xs: Array = par_piste[ip][2]
 	var mm: MultiMesh = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
