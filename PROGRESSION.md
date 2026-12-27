@@ -46,6 +46,9 @@
 - [x] Fiches (0d1bf38) : 951 débits, 822 vitesses et 507 nombres de véhicules lus en plus ; 105 lignes corrigées dans 10 stations, aucune vitesse baissée (Falaise de Super-Besse : de 5 à 49 sièges).
 - [ ] Fiches, reste : essais des fortes baisses (Vaujany, Olympe) et de Lac 2, Poutran, Massebœuf ; Chalet de Bellecôte en échec après Adrets (ancien ou nouveau ?) ; sept télésièges de la Jungfrau débrayables en vrai et fixes chez nous (arven, flesch, heimatt, innerwengen, kelchbach, lauberhorn, oberjoch).
 - [ ] `ligne_remontee.gd` à 447 956 octets sur 450 000 : à découper.
+- [ ] **Demandes du 27/12, 23 h** : gare d'arrivée de Péclet portée par une charpente blanche (à vérifier sur photo) ; pylônes du funitel de la Perdrix tous du même type et de la même taille (planche à la même échelle), agent g28_.
+- [ ] Anciennes pistes du Capucin (clairières visibles sur la photo aérienne 1950-1965, reportage du funiculaire) et téléski des Pradets ; choix « Aujourd'hui / Autrefois » (n'existe que pour la Perdrix) étendu au Sancy, puis liste chiffrée pour les autres stations ; haute montagne et itinéraires (21 tracés à Chamonix, itinéraires à la Jungfrau et à Zermatt, rien ailleurs), agent an28_.
+- [ ] Fluidité, relevé reçu le 26/12 (0.2.30, processeur 4 cœurs, 17 Go) : images de 26 et 40 ms en alternance ; `ligne_remontee` 4,5 puis 11 ms une image sur deux (à étaler), et 18 à 26 ms après les scripts (affichage). Le moteur s'arrête sur -1073741819.
 - [x] Sièges goutte : numéro bleu sur ovale blanc dans la plaque en losange, des deux côtés (2 et 3 places vus) ; il flottait au milieu de la goutte.
 - [ ] **Bâtiments des funitels, un par un** (demande du 27/12 au soir : gares fermées où entrent les cabines, comme les 3S, à quelques exceptions près) : priorité 1 de l'agent g28_, neuf lignes, d'après photos.
 - [ ] Autres gares et pylônes des téléphériques et funitels (agent, g28_).
