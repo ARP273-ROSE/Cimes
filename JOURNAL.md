@@ -2,6 +2,21 @@
 
 ## À venir
 
+## 0.2.32 — Téléchargement des décors fiable, vent et nuit refaits (27/12/2026)
+
+- **Téléchargement des décors** : une connexion coupée ne fait plus tout perdre, la suite reprend seule ; pause, fermeture
+  du jeu et reprise un autre jour (« Reprendre le téléchargement ») ; un ancien morceau n'est jamais mêlé à un nouveau
+  décor ; messages plus clairs.
+- **Vent** : prise au vent et charge propres à chaque véhicule, neige soufflée et panaches sur les arêtes, sons de tempête
+  et de glisse refaits ; réglage « ignorer le vent ».
+- **Nuit** : gares, pylônes et panneaux ne sont plus plus lumineux que le relief ; cabines éclairées de l'intérieur.
+- **Panneaux de piste** : retour au panneau rond d'origine ; plus aucun panneau dans une gare ou un bâtiment.
+- **Téléskis** : les perches ne sautent plus en ligne.
+- **Dameuse** : vitres transparentes vues de dehors, sièges, commandes et conducteur.
+- **Trains** : tunnels raccordés au relief, voie au-dessus du sol.
+- **Gares intermédiaires** : Männlichen, Huez Express, Poutran, Rif Nel et Glaciers d'un seul tenant, sans saut.
+- **Funiculaires souterrains** : gare du haut du Dôme Express à sa vraie hauteur.
+
 ## 0.2.31 — Chargement plus court, sons réels des trains, gares du Sancy (27/12/2026)
 
 - **Décor haute définition** : chargement deux à trois fois plus court et deux fois moins de mémoire ; plus de gel dû
