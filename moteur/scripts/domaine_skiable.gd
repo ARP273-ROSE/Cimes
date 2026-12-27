@@ -28,6 +28,7 @@ const ENFONCE: float = 1.2                # le poteau descend 1,2 m sous le sol 
                                            # AFFICHÉ (maille 25 m) s'en écarte, et le panneau
                                            # « flottait dans l'air » (retour d'utilisateur, 08/10/2026)
 const R_DISQUE: float = 0.45
+const MARGE_JALON_BATI: float = 0.6    # m, au-delà de l'emprise des gares et des édifices (demi-disque)
 var n_panneaux: int = 0
 var n_panneaux_directions: int = 0
 const PanneauxSecurite: GDScript = preload("res://scripts/panneaux_securite.gd")
@@ -157,6 +158,7 @@ func construire(r: ReliefBuilder) -> void:
 			cadre = cadre.expand(v)
 		_cadres.append(cadre.grow(PistesDonnees.LARGEUR))
 	_indexer_axes()
+	var directions: RefCounted = PanneauxDirections.new(self)
 	for ip in range(PistesDonnees.PISTES.size()):
 		var c: int = PistesDonnees.PISTES[ip][1]
 		if c < 0 or c == PistesDonnees.HAUTE_MONTAGNE:      # (haute montagne : non balisée, pas de jalons)
@@ -178,6 +180,10 @@ func construire(r: ReliefBuilder) -> void:
 					var j: Vector2 = q + nrm * sg * (PistesDonnees.LARGEUR * 0.5)
 					if not relief.dans_le_bloc(j.x, j.y):
 						continue
+					# (ni jalon ni panneau rond dans une gare ou un édifice : l'axe de la carte traverse parfois le bâtiment —
+					# un panneau de la piste Isards sortait des marches du pavillon d'entrée du Sancy, 27/12/2026)
+					if directions.dans_bati(j, MARGE_JALON_BATI):
+						continue
 					# (sol sans la fenêtre fine de la PWA : la repose suit, _sur_sol_modifie)
 					var y: float = relief.hauteur_sol_ref(j.x, j.y) if relief.has_method("hauteur_sol_ref") else relief.hauteur_sol(j.x, j.y)
 					if not _piquets.has(ip):
@@ -196,7 +202,6 @@ func construire(r: ReliefBuilder) -> void:
 	if _abandon:
 		return
 	# flèches indicatrices aux départs et aux croisements (photos du 15/12/2026)
-	var directions: RefCounted = PanneauxDirections.new(self)
 	await directions.construire()
 	if _abandon:
 		return
@@ -632,6 +637,7 @@ func _label_numero(xf: Transform3D, texte: String) -> Label3D:
 	l.font_size = 160
 	l.pixel_size = 0.0021          # (plus petit : place pour le nom et la station)
 	l.modulate = Color.WHITE
+	RemonteeKit.etiquette_peinte(l)
 	l.outline_size = 0
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
