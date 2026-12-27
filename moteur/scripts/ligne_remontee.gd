@@ -3025,6 +3025,10 @@ func _socle_gare(aval: bool) -> Array:
 func _terrassement(aval: bool) -> PackedVector3Array:
 	if _terrassements.has(aval):
 		return _terrassements[aval]
+	var pl: PackedVector3Array = GareFunitel.plancher(self, aval)
+	if not pl.is_empty():
+		_terrassements[aval] = pl
+		return pl
 	var L: float = longueur_h()
 	var y0: float = terrain(0.0 if aval else L)
 	var zc: float = z_poulie(aval)
@@ -3183,6 +3187,14 @@ func _terrassement(aval: bool) -> PackedVector3Array:
 		for cn in [[pts2[0], g0], [pts2[pts2.size() - 1], d0]]:
 			var eb: Array = cn[0]
 			var ec: Array = cn[1]
+			if socle.is_empty() and (eb[1] as Vector3).distance_to(eb[0]) > 7.0:      # (grand talus fondu : coin arrondi)
+				var av: Array = eb
+				for kc in range(1, 7):
+					var nc: Vector3 = n.slerp(Vector3(signf((eb[0] as Vector3).x), 0, 0), kc / 6.0)
+					var ap: Array = [eb[0], pied.call(eb[0], nc, PENTE_TALUS), avant[0]] if kc < 6 else ec
+					pan.call(av, ap)
+					av = ap
+				continue
 			quad.call(eb[0], eb[2], ec[2], ec[2])
 			quad.call(eb[2], ec[2], ec[1], eb[1])
 	_terrassements[aval] = tri

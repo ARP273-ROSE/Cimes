@@ -1089,7 +1089,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			# modèle des gares d'un télésiège fixe (Bossons), entraînement à cardans d'un débrayable, siège d'un télésiège
 			# (completer_station.py)
 			var r: Dictionary = {}
-			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "halles", "dessin_pylones", "chalet_oppose", "pulse", "livree_b"]:
+			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "halles", "dessin_pylones", "chalet_oppose", "pulse", "livree_b", "quai_aval", "quai_amont"]:
 				if (cables[cle_c] as Dictionary).has(k):
 					r[k] = cables[cle_c][k]
 			if not r.is_empty():
@@ -1910,6 +1910,16 @@ static func _halles(v: Variant) -> Dictionary:
 		var ailes: Array = _ailes_gare(f.get("ailes"))
 		if not ailes.is_empty():
 			e["ailes"] = ailes
+		# gare portée par des piles en treillis : [haut avant, haut arrière, pied avant, pied arrière, demi-largeur au pied] (m)
+		var pt: Variant = f.get("pilotis")
+		if pt is Dictionary and pt.get("piles") is Array and (pt["piles"] as Array).size() in range(1, 5):
+			var piles: Array = []
+			for q in pt["piles"]:
+				if q is Array and (q as Array).size() == 5 and (q as Array).all(func(w: Variant) -> bool: return _nombre_dans(w, 0.0, 60.0)):
+					piles.append((q as Array).map(func(w: Variant) -> float: return float(w)))
+			if not piles.is_empty():
+				var mp: String = String(pt.get("m", ""))
+				e["pilotis"] = {"piles": piles, "m": mp if RemonteeKit.COULEURS.has(mp) else "blanc_plaque"}
 		var details: Array = _details_gare(f.get("details"))
 		if not details.is_empty():
 			e["details"] = details
@@ -1978,16 +1988,19 @@ static func _dessin_pylone(v: Variant, entier: bool) -> Dictionary:
 	if not v is Dictionary:
 		return e
 	var listes: Dictionary = {"forme": PyloneFunitel.FORMES, "matiere": PyloneFunitel.MATIERES,
-		"balcons": ["", "trains", "secours"], "echelle": ["droite", "crinoline", "gainee"]}
+		"balcons": ["", "trains", "secours"], "echelle": ["droite", "crinoline", "gainee"], "ferme": ["w", "trapeze"]}
 	for k in listes:
 		if v.get(k) is String and String(v[k]) in listes[k]:
 			e[k] = String(v[k])
-	var bornes: Dictionary = {"col": [0.0, 30.0], "rayon": [0.05, 1.2], "panneau": [1.0, 15.0], "poutre": [0.8, 4.0]}
+	var bornes: Dictionary = {"col": [0.0, 30.0], "rayon": [0.05, 1.2], "panneau": [1.0, 15.0], "poutre": [0.8, 4.0], "debord": [0.0, 3.0], "virole": [1.5, 15.0]}
 	for k in bornes:
 		if _nombre_dans(v.get(k), bornes[k][0], bornes[k][1]):
 			e[k] = float(v[k])
 	if _nombre_dans(v.get("mailles"), 2.0, 16.0):
 		e["mailles"] = int(v["mailles"])
+	var mc: Variant = v.get("manchon")
+	if mc is Array and (mc as Array).size() == 2 and _nombre_dans(mc[0], 0.1, 2.0) and _nombre_dans(mc[1], 0.5, 15.0):
+		e["manchon"] = [float(mc[0]), float(mc[1])]
 	for k in ["caisson", "croix", "biais", "matelas"]:
 		if v.get(k) is bool:
 			e[k] = v[k]

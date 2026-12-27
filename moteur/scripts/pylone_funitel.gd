@@ -10,6 +10,9 @@ extends RefCounted
 ##    "caisson": bool                   jambes de section carrée,
 ##    "panneau": m, "croix": bool       hauteur des panneaux ; croix de Saint-André, ou ceintures seules,
 ##    "poutre": m, "mailles": n, "biais": bool   hauteur de la traverse, triangles de sa ferme, bouts en biais,
+##    "ferme": "w" | "trapeze"          mailles égales, ou trois sommets seulement (milieu et quarts) entre deux montants,
+##    "debord": m                       traverse au-delà du câble extérieur,
+##    "virole": m, "manchon": [r, h]    monofût : hauteur constante des tronçons boulonnés, comptée depuis le haut ; pied élargi,
 ##    "balcons": "trains" | "secours" | ""       passerelle le long de chaque train ; nacelle d'accès au brin extérieur,
 ##    "echelle": "droite" | "crinoline" | "gainee", "matelas": bool, "matiere": nom de RemonteeKit.COULEURS,
 ##    "troncons": [{"de": d, "a": d, …}]         mêmes champs, pour les pylônes entre ces abscisses (m depuis l'aval)}
@@ -21,7 +24,7 @@ const MATIERES: Array = ["galva_pylone", "galva_patine", "galva_sombre", "peintu
 const SOUS_CABINE: float = 5.0
 const DEMI_CABINE: float = 2.0
 const DEFAUT: Dictionary = {"forme": "treillis", "tete": [1.8, 1.5], "fruit": [0.10, 0.06], "col": 0.0, "rayon": 0.16,
-	"caisson": false, "panneau": 3.2, "croix": true, "poutre": 1.9, "mailles": 6, "biais": false, "balcons": "",
+	"caisson": false, "panneau": 3.2, "croix": true, "poutre": 1.9, "mailles": 6, "biais": false, "ferme": "w", "debord": 0.25, "virole": 7.0, "manchon": [], "balcons": "",
 	"echelle": "crinoline", "matelas": false, "matiere": "galva_pylone"}
 
 
@@ -156,15 +159,26 @@ static func _monofut(n: Node3D, f: Dictionary, y0: float, yt: float) -> void:
 	var r0: float = r1 + 0.5 * float(f["fruit"][0]) * h
 	RemonteeKit.boite_en(n, Vector3(2.0 * r0 + 1.8, 2.0, 2.0 * r0 + 1.8), Vector3(0, y0 - 0.72, 0), "beton")
 	RemonteeKit.cylindre(n, r0 + 0.26, r0 + 0.26, 0.08, Transform3D(Basis.IDENTITY, Vector3(0, y0 + 0.31, 0)), m, 28)
-	var k: int = maxi(1, int(ceil(h / 7.0)))
-	for i in range(k):
-		var ya: float = lerpf(y0 + 0.3, yt, float(i) / k)
-		var yb: float = lerpf(y0 + 0.3, yt, float(i + 1) / k)
-		var ra: float = lerpf(r0, r1, float(i) / k)
-		var rb: float = lerpf(r0, r1, float(i + 1) / k)
+	# (tronçons de hauteur constante comptés depuis le haut : seul celui du pied change avec la hauteur du pylône)
+	var niv: Array = [yt]
+	while float(niv[-1]) - float(f["virole"]) > y0 + 1.5:
+		niv.append(float(niv[-1]) - float(f["virole"]))
+	niv.append(y0 + 0.3)
+	niv.reverse()
+	for i in range(niv.size() - 1):
+		var ya: float = niv[i]
+		var yb: float = niv[i + 1]
+		var ra: float = lerpf(r0, r1, (ya - y0) / h)
+		var rb: float = lerpf(r0, r1, (yb - y0) / h)
 		RemonteeKit.cylindre(n, ra, rb, yb - ya, Transform3D(Basis.IDENTITY, Vector3(0, (ya + yb) * 0.5, 0)), m, 28)
 		if i > 0:
 			RemonteeKit.cylindre(n, ra + 0.11, ra + 0.11, 0.12, Transform3D(Basis.IDENTITY, Vector3(0, ya, 0)), m, 28)
+	var mc: Array = f["manchon"]
+	if mc.size() == 2 and float(mc[1]) + 1.4 < h:
+		var ym: float = y0 + float(mc[1])
+		RemonteeKit.cylindre(n, mc[0], mc[0], float(mc[1]) - 0.3, Transform3D(Basis.IDENTITY, Vector3(0, (y0 + 0.3 + ym) * 0.5, 0)), m, 28)
+		RemonteeKit.cylindre(n, mc[0], r1 + 0.01, 1.1, Transform3D(Basis.IDENTITY, Vector3(0, ym + 0.55, 0)), m, 28)
+		RemonteeKit.cylindre(n, float(mc[0]) + 0.11, float(mc[0]) + 0.11, 0.10, Transform3D(Basis.IDENTITY, Vector3(0, ym, 0)), m, 28)
 	# corolle de goussets sous la traverse
 	for j in range(8):
 		var a: float = TAU * (j + 0.5) / 8.0
@@ -215,21 +229,30 @@ static func traverse(n: Node3D, f: Dictionary, xb: float, yb: float) -> void:
 	var ht: float = f["poutre"]
 	var k: int = maxi(2, int(f["mailles"]))
 	var zf: float = maxf(float(f["tete"][1]) * 0.5, 0.70)
-	var L: float = xb + 0.25
-	var Lh: float = L - (ht * 0.9 if bool(f["biais"]) else 0.0)          # demi-longueur de la membrure haute
+	var L: float = xb + float(f["debord"])
+	var trap: bool = String(f["ferme"]) == "trapeze"
+	var Lh: float = L - (ht * 0.9 if bool(f["biais"]) else (0.35 if trap else 0.0))          # demi-longueur de la membrure haute
 	var eb: float = 0.30 if String(f["forme"]) != "treillis" else 0.24
 	for sz in [-1.0, 1.0]:
 		var z: float = sz * zf
 		RemonteeKit.boite_en(n, Vector3(2.0 * L, eb, 0.24), Vector3(0, yb, z), m)
 		RemonteeKit.boite_en(n, Vector3(2.0 * Lh, 0.20, 0.20), Vector3(0, yb + ht, z), m)
-		for i in range(k):
+		if trap:
+			# montants penchés aux bouts, sommets aux quarts et au milieu, pieds serrés de part et d'autre du fût
+			for sx in [-1.0, 1.0]:
+				var nd: Array = [Vector2(Lh - 0.1, ht), Vector2(L - 0.55, 0.0), Vector2(L * 0.45, ht), Vector2(L * 0.12, 0.0), Vector2(0.12, ht)]
+				for i in range(4):
+					var p: Vector2 = nd[i]
+					var q: Vector2 = nd[i + 1]
+					RemonteeKit.poutre(n, Vector3(sx * p.x, yb + p.y, z), Vector3(sx * q.x, yb + q.y, z), 0.18, 0.16, m)
+		for i in range(0 if trap else k):
 			# mailles : nœuds bas aux bouts et entre les mailles, nœuds hauts au milieu — un W continu
 			var x0: float = lerpf(-L + 0.15, L - 0.15, float(i) / k)
 			var x1: float = lerpf(-L + 0.15, L - 0.15, float(i + 1) / k)
 			var xm: float = clampf((x0 + x1) * 0.5, -Lh + 0.1, Lh - 0.1)
 			RemonteeKit.poutre(n, Vector3(x0, yb, z), Vector3(xm, yb + ht, z), 0.13, 0.13, m)
 			RemonteeKit.poutre(n, Vector3(xm, yb + ht, z), Vector3(x1, yb, z), 0.13, 0.13, m)
-		if not bool(f["biais"]):
+		if not bool(f["biais"]) and not trap:
 			for sx in [-1.0, 1.0]:
 				RemonteeKit.boite_en(n, Vector3(0.18, ht, 0.18), Vector3(sx * (L - 0.1), yb + ht * 0.5, z), m)
 		# garde-corps

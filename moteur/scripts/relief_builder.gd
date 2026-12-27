@@ -2426,6 +2426,10 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 			if "%s:%s" % [cle, "aval" if aval else "amont"] in DonneesStation.table("GARES_ACCROCHEES"):
 				var prof_a: Array = D["profil"]
 				var y_q: float = float(D.get("altitude_aval", y_gare)) + (0.0 if aval else float(prof_a[prof_a.size() - 1][1]))
+				# (quai imposé par la station : le terrain est rasé à ce niveau, pas à celui du profil relevé)
+				var q_imp: Variant = (DonneesStation.table("REGLAGES") as Dictionary).get(cle, {}).get("quai_aval" if aval else "quai_amont")
+				if q_imp is float:
+					y_q = q_imp
 				var emprise: PackedVector2Array = PackedVector2Array([o + vers * t0n - lat * hln, o + vers * t1n - lat * hln,
 					o + vers * t1n + lat * hln, o + vers * t0n + lat * hln])
 				if Geometry2D.is_polygon_clockwise(emprise):
