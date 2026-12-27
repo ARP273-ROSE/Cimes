@@ -983,42 +983,6 @@ func _sol_skieur(p: Vector3, relief: ReliefBuilder) -> float:
 	return (global_transform * Vector3(loc.x, terrain(clampf(-loc.z, 0.0, longueur_h())), loc.z)).y
 
 
-## Skieur(s) tiré(s) par la perche `v` à l'abscisse s : état avancé une fois par image (skieurs dessinés, joueur). `u` :
-## course depuis la prise. Vue pour la première fois en pleine ligne : équilibre établi.
-func suivre_traction(v: VehiculeRemontee, s: float, relief: ReliefBuilder, n: int, u: float) -> TractionTeleski:
-	var tkd: bool = famille == "perche_debrayable"
-	var tr: TractionTeleski = v.traction
-	if tr == null:
-		tr = TractionTeleski.new()
-		v.traction = tr
-	var img: int = Engine.get_process_frames()
-	if tr.image == img:
-		return tr
-	if img - tr.image > 8:
-		tr.pret = false
-	tr.image = img
-	var arriere: Vector3 = v.global_transform.basis.z
-	arriere.y = 0.0
-	arriere = arriere.normalized()
-	var tg: Vector3 = (_point_cable(s)[1] as Vector3).normalized()
-	var vr: float = vitesse_en(s) * regime()
-	var vh: float = vr * Vector2(tg.x, tg.z).length()
-	var pc: Vector3 = v.global_position
-	var ha: float = TractionTeleski.HAUTEUR + 0.02
-	if not tr.pret:
-		var y0: float = _sol_skieur(pc, relief)
-		var pe: float = clampf((y0 - _sol_skieur(pc + arriere * 3.0, relief)) / 3.0, -0.6, 1.2)
-		if u < 6.0:
-			tr.partir(ecart_prise(u, RemonteesDomaine.RECUL_PERCHE))
-			tr.vs = vh * clampf(u / (2.0 * RemonteesDomaine.RECUL_PERCHE), 0.0, 1.0)
-		else:
-			tr.etablir(pc.y - y0 - ha, pe, vh, tkd, n)
-	var p: Vector3 = pc + arriere * tr.x
-	var pente: float = clampf((_sol_skieur(p - arriere * 0.8, relief) - _sol_skieur(p + arriere * 0.8, relief)) / 1.6, -0.6, 1.2)
-	tr.pas(get_process_delta_time(), vh, vr * tg.y, pc.y - _sol_skieur(p, relief) - ha, pente, tkd, n)
-	return tr
-
-
 func _maj_skieurs_perches() -> void:
 	if not is_inside_tree():
 		return
@@ -1051,10 +1015,15 @@ func _maj_skieurs_perches() -> void:
 		if not is_instance_valid(_vehicules[i][0]):
 			continue
 		var v: VehiculeRemontee = _vehicules[i][0]
-		if v == null or not v.visible or v.global_position.distance_to(p_cam) > portee:
+		if v == null or not v.visible:
 			continue
 		var s: float = _vehicules[i][1]
+		var d_cam: float = v.global_position.distance_to(p_cam)
 		var z_s: String = String(zone(s)[0])
+		if d_cam > portee and z_s == "ligne":
+			if PercheMeca.tendre_au_loin(self, v, i, s, relief, tbar, d_cam):
+				vues[i] = true
+			continue
 		if z_s != "ligne":
 			# rail de décrochage de la gare amont : la perche lâchée par son skieur y glisse, la corde se ré-enroule,
 			# jusqu'à sa place au repos sous la pince ; libre au bout du rail (PercheMeca)
@@ -1088,19 +1057,19 @@ func _maj_skieurs_perches() -> void:
 		if n <= 0:
 			continue
 		# (derrière la pince dans l'axe du véhicule, comme le skieur joueur : la perche ne pivote que dans ce plan)
-		var arriere: Vector3 = v.global_transform.basis.z
-		arriere.y = 0.0
-		arriere = arriere.normalized()
+		var arriere: Vector3 = PercheMeca.arriere_tire(self, v)
 		# écart et traction calculés (TractionTeleski) ; prise (retour d'essai du 17/12/2026) : au départ, le skieur attend
 		# sous la pince, tire la perche à lui, puis l'agrès le met en marche
 		var u: float = course_prise(s)
-		var tr: TractionTeleski = suivre_traction(v, s, relief, n if tbar else 1, u)
+		var tr: TractionTeleski = PercheMeca.suivre_traction(self, v, s, relief, n if tbar else 1, u)
 		var pos: Vector3 = v.global_position + arriere * tr.x
 		pos.y = _sol_skieur(pos, relief) + 0.02
 		var cible: Vector3 = v.to_local(pos + arriere * TractionTeleski.RETRAIT + Vector3.UP * TractionTeleski.HAUTEUR)
 		# (l'appui part de sa place au repos : tiré jusque sous les fesses sur les premiers mètres)
 		var pris: float = smoothstep(0.0, PRISE_TIRE * RemonteesDomaine.RECUL_PERCHE, u)
-		v.tendre_perche(v.bout_perche_repos().lerp(cible, pris), pris)
+		if not _tires_tendues.has(i):
+			v.bout_prise = v.bout_perche()
+		v.tendre_perche(v.bout_prise.lerp(cible, pris), pris)
 		vues[i] = true
 		var cap: float = atan2(arriere.x, arriere.z)
 		var lat: Vector3 = Vector3(cos(cap), 0.0, -sin(cap))
@@ -2275,9 +2244,12 @@ func _corde_jumele(i: int, s: float) -> Vector3:
 
 ## Côté (signe de x) d'un point du repère de la ligne, compté depuis l'axe : sur une ligne à cabines coudée (pylône
 ## décalé, Panoramic au Gros Rognon, retour d'utilisateur du 10/12/2026 : « tu fais juste un pylône qui tourne »),
-## au-delà du coude les deux brins sont du même côté de l'axe droit du repère. Téléskis : x brut, comme avant.
+## au-delà du coude les deux brins sont du même côté de l'axe droit du repère. Téléskis aussi depuis le 27/12/2026 : à x
+## brut, les sommets du câble des deux brins étaient rangés ensemble (_fleche_affichee) et chaque pince sautait de 1 à
+## 8 m de haut en bas, tous les demi-mètres, sur toute la partie déportée de la ligne (« les perches des tkd sautent dans
+## tous les sens en ligne »).
 func _cote(p: Vector3) -> float:
-	if axe_coude and not teleski():
+	if axe_coude:
 		return signf(p.x - decalage_axe(-p.z))
 	return signf(p.x)
 
@@ -6871,6 +6843,8 @@ func _process(delta: float) -> void:
 ## Mode réseau (ReseauClient) : marche du temps de la ligne, ajustée de quelques % pour caler ses véhicules sur
 ## ceux de l'hôte du salon (même place chez tous les joueurs). 1 hors réseau.
 var facteur_temps: float = 1.0
+## Dernier pas de temps avancé par la ligne (s) : celui de ses skieurs tirés (une image sur pas_lod, plusieurs images).
+var _dt_ligne: float = 1.0 / 60.0
 
 
 func _process_corps(delta: float) -> void:
@@ -6880,10 +6854,12 @@ func _process_corps(delta: float) -> void:
 	if delta < 0.0:
 		return
 	delta *= facteur_temps
+	_dt_ligne = delta
 	_maj_vent()
 	_maj_occupation(delta)
 	_maj_poids_vehicules(delta)
 	_maj_sieges_vides(delta)
+	_maj_air_vehicules(delta)
 	if _exploit != null:
 		_exploit.avancer(delta)
 	_regler_vitesse(delta)
@@ -6935,7 +6911,6 @@ func _process_corps(delta: float) -> void:
 ## Le noyau C++ (gdextension/, classe NoyauRemontee) fait, pour toute la
 ## ligne et en un seul appel par image, ce que la boucle GDScript ci-dessous
 ## faisait véhicule par véhicule (demande d'un utilisateur du 26/10/2026 : « va
-	_maj_air_vehicules(delta)
 ## falloir te pencher sur le C++ »). Absent (PWA sans module, plate-forme non
 ## compilée) ou ligne particulière (tronçons jumelés, 3S, téléphérique,
 ## téléski à magasin) : la boucle GDScript, inchangée.
@@ -6948,10 +6923,14 @@ static var _noyau_annonce: bool = false
 func _preparer_noyau() -> void:
 	_noyau = null
 	if noyau_desactive or not ClassDB.class_exists("NoyauRemontee") or tricable() \
-			or vaetvient() or not _au_magasin.is_empty() or _vehicules.is_empty() or (axe_coude and not teleski()):
+			or vaetvient() or not _au_magasin.is_empty() or _vehicules.is_empty() or axe_coude:          # (le noyau juge le brin au signe de x)
 		return
 	var n: RefCounted = ClassDB.instantiate("NoyauRemontee")
-	n.set_boucle(_boucle, _cumul, longueur_boucle)
+	if teleski():
+		var bd: Array = PercheMeca.boucle_doublee(self)
+		n.set_boucle(bd[0], bd[1], longueur_boucle)
+	else:
+		n.set_boucle(_boucle, _cumul, longueur_boucle)
 	var deb: PackedFloat32Array = PackedFloat32Array()
 	var fin: PackedFloat32Array = PackedFloat32Array()
 	var code: PackedInt32Array = PackedInt32Array()
@@ -7001,6 +6980,9 @@ func _preparer_noyau() -> void:
 				n.set_charge_joueur(i, v.psi0_joueur)
 		n.set_charges(tires)
 	n.set_ligne(self)
+	if n.has_method("set_rafales"):
+		n.set_rafales(Meteo.table_rafales(), Meteo.PAS_RAFALES)
+	_air_t = 99.0
 	if _tab_s.size() > 1 and n.has_method("set_temps"):
 		n.set_temps(_tab_s)
 	_noyau = n
@@ -7052,9 +7034,6 @@ func _precalculer_calages() -> void:
 		if not (py is PyloneRemontee) or (py as PyloneRemontee)._paires[true].is_empty():
 			continue
 		var d0: float = float(_pyl[k][1]) - CALAGE_DEMI
-	if n.has_method("set_rafales"):
-		n.set_rafales(Meteo.table_rafales(), Meteo.PAS_RAFALES)
-	_air_t = 99.0
 		var tabs: Array = []
 		for montee in [true, false]:
 			var t: PackedFloat32Array = PackedFloat32Array()
@@ -8012,6 +7991,12 @@ var _temps_s: PackedFloat64Array = PackedFloat64Array()
 var _temps_t: PackedFloat64Array = PackedFloat64Array()
 
 
+## Vitesse du véhicule i le long du câble (m/s, repère de la ligne).
+func _marche(i: int) -> Vector3:
+	var s: float = _vehicules[i][1]
+	return (_point_cable(s)[1] as Vector3).normalized() * vitesse_en(s) * regime()
+
+
 func _etape_gdscript(delta: float) -> void:
 	if _lod_au_repos:
 		_lod_au_repos = false
@@ -8081,15 +8066,29 @@ func _etape_gdscript(delta: float) -> void:
 			if d2 > _vehicules_jusqua * _vehicules_jusqua:
 				_cacher_loin(i, true)
 				continue
+			var vl: VehiculeRemontee = _vehicules[i][0]
+			var revient: bool = not vl.visible
 			_cacher_loin(i, false)
 			if d2 > 250.0 * 250.0:
-				if (i + _tour) % 4 != 0:
+				# (remontré : posé tout de suite, il restait jusqu'à trois images là où il avait été caché)
+				if (i + _tour) % 4 != 0 and not revient:
+					# (entre deux poses, il file droit à la vitesse du câble : figé trois images puis avancé d'un coup,
+					# 0,23 m, chacun à son tour, les perches d'un téléski sautillaient en ligne — retour du 27/12/2026)
+					if vl.marche_loin == Vector3.ZERO:
+						vl.marche_loin = _marche(i)
+					vl.position += vl.marche_loin * delta
 					continue
+				if revient and teleski() and vl.meca_perche != null:
+					vl.meca_perche = null
+					vl.longueur_perche(0.0)
 				var dt0: float = _dt
-				_dt = 0.0
+				# (téléskis : la perche lâchée finit de rentrer, au lieu de se replier d'un coup)
+				_dt = 4.0 * dt0 if teleski() else 0.0
 				_placer(i)
 				_dt = dt0
+				vl.marche_loin = _marche(i)
 				continue
+			vl.marche_loin = Vector3.ZERO
 		elif _lod_mm.size() == 2 and _lod_niveau(i, 0, 0.0):
 			lod_change = true
 		if not vue_active:
@@ -8467,7 +8466,9 @@ func _fleche_affichee(d: float, montee: bool) -> float:
 	if j <= 0 or j >= t.size() or t[j] - t[j - 1] < 1e-4:
 		return _fleche(d, montee)
 	var jp: int = j if absf(t[j] - d) < absf(d - t[j - 1]) else j - 1
-	var hj: float = (e[3] as PackedFloat32Array)[jp]
+	# (sans charges ponctuelles — téléskis, marche pulsée —, le nuanceur n'accroche aucun sommet : la pince reste sur le
+	# segment dessiné. 27/12/2026 : prolongé par la pente du sommet, il décrochait de 6 cm à mi-segment près des coudes)
+	var hj: float = (e[3] as PackedFloat32Array)[jp] if charges_ponctuelles_actives() else 0.0
 	if hj > 0.0 and absf(t[jp] - d) < hj:
 		# sommet accroché sous la charge : y dessiné = y_sommet + pente × (d − d_sommet) − flèche(d)
 		var yd: float = (e[1] as PackedFloat32Array)[jp] + (e[2] as PackedFloat32Array)[jp] * (d - t[jp]) - _fleche(d, montee)
@@ -9487,12 +9488,12 @@ func point_porteur(s: float) -> Vector3:
 
 
 ## TKD : guides des grandes poulies de pylône (PyloneRemontee._monture_poulie_tkd) : deux lisses jaunes, côté
-## extérieur de la boucle, à GUIDE_TKD_Y sous le câble, qui s'écartent de la jante de GUIDE_TKD_X0 (à ±GUIDE_TKD_L
-## du pylône) à GUIDE_TKD_X1 (au droit de la roue). L'attache tourne autour du câble juste assez pour que son levier
-## (à TKD_X_ATTACHE du câble) passe dehors avec un jeu de 2,5 cm.
+## extérieur de la boucle, à GUIDE_TKD_Y sous le câble, qui s'écartent du câble depuis ±GUIDE_TKD_L du pylône
+## jusqu'à GUIDE_TKD_X1 au droit de la roue. L'attache tourne autour du câble pour que son levier glisse dessus.
 const GUIDE_TKD_L: float = 1.3
-const GUIDE_TKD_X0: float = 0.06
-const GUIDE_TKD_X1: float = 0.20
+const GUIDE_TKD_E: float = 1.2            # rad, attache tournée à fond au droit de la roue
+const GUIDE_TKD_R: float = 0.025          # rayons de la lisse et du levier
+const GUIDE_TKD_X1: float = 0.196         # (= x_guide_tkd(0))
 const GUIDE_TKD_Y: Array = [0.22, 0.42]
 ## Écart maximal (rad) d'une perche contre le tube bas des guides en U de la gare motrice : tube à 1,4 m sous le
 ## câble, à 0,22 m dehors de l'articulation (0,45 m sous le câble), moins les rayons du tube et de la perche.
@@ -9500,9 +9501,16 @@ const PLAFOND_GUIDE_TKD: float = 0.195
 var _d_guides: Array = []          # [montée, descente] : abscisses des pylônes à grande poulie
 
 
+## Attache tournée de θ(dz) (rad), 0 aux bouts du guide, sans à-coup ; la lisse est là où passe alors le levier : bouts
+## évasés vers le câble, il glisse dessus peu à peu (27/12/2026 ; avant, il y sautait de 11° d'un coup).
+static func theta_guide_tkd(dz: float) -> float:
+	return GUIDE_TKD_E * (1.0 - smoothstep(PyloneRemontee.R_POULIE_PYL_TKD + 0.12, GUIDE_TKD_L, absf(dz)))
+
+
+## Levier : point (x0, −h) tourné de θ autour du câble → x = x0 cos θ + h sin θ.
 static func x_guide_tkd(dz: float) -> float:
-	var w: float = 1.0 - smoothstep(PyloneRemontee.R_POULIE_PYL_TKD + 0.12, GUIDE_TKD_L, absf(dz))
-	return lerpf(GUIDE_TKD_X0, GUIDE_TKD_X1, w)
+	var t: float = theta_guide_tkd(dz)
+	return VehiculeRemontee.TKD_X_LEVIER * cos(t) + float(GUIDE_TKD_Y[0]) * sin(t) - GUIDE_TKD_R
 
 
 func ecart_guides_tkd(d: float, montee: bool) -> float:
@@ -9525,17 +9533,7 @@ func ecart_guides_tkd(d: float, montee: bool) -> float:
 	for dg in _d_guides[0 if montee else 1]:
 		if absf(d - dg) < absf(best):
 			best = d - dg
-	if absf(best) >= GUIDE_TKD_L:
-		return 0.0
-	var gx: float = x_guide_tkd(best) + 0.025
-	# levier : point (x0, −h) tourné de θ autour du câble → x = x0 cos θ + h sin θ ; θ le plus petit qui passe
-	# (levier incliné : à cette hauteur sous le câble)
-	var x0: float = VehiculeRemontee.TKD_X_LEVIER
-	var h: float = float(GUIDE_TKD_Y[0])
-	if x0 >= gx:
-		return 0.0
-	var rr: float = sqrt(x0 * x0 + h * h)
-	return clampf(asin(clampf(gx / rr, -1.0, 1.0)) - atan2(x0, h), 0.0, 1.2)
+	return theta_guide_tkd(best) if absf(best) < GUIDE_TKD_L else 0.0
 
 
 var _gare_rail: TeleskiGare = null      # rail du magasin des TKD (_placer)
@@ -9567,6 +9565,8 @@ func _placer(i: int) -> void:
 	# (en ligne, la portée est droite en plan : la tangente suffit, sans les
 	# deux points de la corde)
 	var dirh: Vector3 = pt[1] if z[0] == "ligne" else (point(s + 1.5)[0] as Vector3) - (point(s - 1.5)[0] as Vector3)
+	if axe_coude and v.ecart_tkd != 0.0:          # (poulie de virage : cap continu sur l'arc, sans cran de 12°)
+		dirh = (point(s + 0.3)[0] as Vector3) - (point(s - 0.3)[0] as Vector3)
 	if jumele():
 		dirh = _corde_jumele(i, s)
 	dirh.y = 0.0

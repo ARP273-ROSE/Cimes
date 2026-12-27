@@ -3027,9 +3027,7 @@ func _suivre_perche() -> void:
 	var i: int = a_bord[1]
 	var v: VehiculeRemontee = lg.vehicule(i)
 	var pc: Vector3 = v.global_position
-	var arriere: Vector3 = v.global_transform.basis.z
-	arriere.y = 0.0
-	arriere = arriere.normalized()
+	var arriere: Vector3 = PercheMeca.arriere_tire(lg, v)
 	# les skis sur la trace, 0,6 m derrière la pince : sol sous l'axe de la
 	# ligne (profil du relief, quais des gares compris)
 	# 2,2 m derrière la pince : corde et perche en biais jusqu'à lui (vidéo
@@ -3043,7 +3041,7 @@ func _suivre_perche() -> void:
 		v.traction.partir(_perche_x)
 		v.traction.image = Engine.get_process_frames() - 1
 	var n_t: int = 2 if lg.famille == "perche_tbar" and lg.passagers(i, true) > 1 else 1
-	_perche_x = lg.suivre_traction(v, float(lg._vehicules[i][1]), relief, n_t, INF).x
+	_perche_x = PercheMeca.suivre_traction(lg, v, float(lg._vehicules[i][1]), relief, n_t, INF).x
 	_perche_u += maxf(lg.vitesse_reelle, 0.0) * dt_p
 	var pos: Vector3 = pc + arriere * _perche_x
 	# sa place sur l'archet biplace : de côté, en travers de la ligne

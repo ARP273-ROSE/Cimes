@@ -277,7 +277,7 @@ func _tenir(t: float, veh: Array) -> void:
 	var arriere: Vector3 = v.global_transform.basis.z
 	arriere.y = 0.0
 	arriere = arriere.normalized()
-	var tr: TractionTeleski = _ll.suivre_traction(v, float(veh[_tenu][1]), null, 1, INF)
+	var tr: TractionTeleski = PercheMeca.suivre_traction(_ll, v, float(veh[_tenu][1]), null, 1, INF)
 	var pos: Vector3 = v.global_position + arriere * tr.x
 	pos.y = maxf(-_ll.to_local(pos).z, 0.0) * 0.25 + 0.02
 	v.tendre_perche(v.to_local(pos + arriere * TractionTeleski.RETRAIT + Vector3.UP * TractionTeleski.HAUTEUR))

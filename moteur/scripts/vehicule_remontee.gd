@@ -5238,6 +5238,8 @@ func portes(t: float) -> void:
 
 # --- téléskis ----------------------------------------------------------------------
 
+var marche_loin: Vector3 = Vector3.ZERO      # m/s, au loin : marche du câble entre deux poses (LigneRemontee._etape_gdscript)
+var z_tendue: Vector3 = Vector3.ZERO         # axe Z du véhicule + direction du skieur quand la perche a été tendue (PercheMeca.tendre_au_loin)
 var _corde: Node3D               # enrouleur : corde et perche (s'étirent en montée)
 ## TKD : allongement maxi de la perche télescopique (ressort freiné + tube coulissant), en multiple de sa
 ## longueur au repos (3,25 m) : 5 m, un seul coulissant (perches Poma ; photo du Chardonnet : ~4,2 m tirée sous
@@ -5327,10 +5329,12 @@ var _pente_tkd: float = 0.0
 var serrage_tkd: float = 0.0                    # 0 : douille droite sur le câble ; 1 : arc-boutée (skieur tiré)
 
 
-## Écart de la perche sous les guides : elle pend à ses maillons, une partie seulement du basculement de l'attache.
-## (attache tournée sous une poulie de virage, écart < 0 : la perche pend droit)
-func ecart_perche() -> float:
-	return maxf(ecart_tkd, 0.0) * 0.36
+## Au droit de la roue (attache tournée à fond), inclinaison la plus petite de la perche : elle passe devant la traverse
+## des guides, à 1,1 m sous le câble et GUIDE_TKD_X1 dehors (4 cm de rayons). −INF ailleurs : rien ne la touche.
+func butee_guide() -> float:
+	if ecart_tkd < 0.9 * LigneRemontee.GUIDE_TKD_E or _bras == null:
+		return -INF
+	return atan((LigneRemontee.GUIDE_TKD_X1 + 0.04 - _bras.position.x) / (1.1 + _bras.position.y))
 
 
 ## Douille à la pente du câble, écartée par les guides et basculée par la traction ; levier dans l'axe de la perche ;
@@ -5360,40 +5364,67 @@ func ecarter_tkd(theta: float) -> void:
 ## Balancement de la perche d'un TKD qui n'a pas de skieur (retour d'essai PC du 29/11/2026 : « respecte la physique
 ## de la perche qui descend : elle oscille sur elle-même après un pylône, et après avoir été écartée en haut pour
 ## passer la poulie ») : pendule rigide de PERCHE_L pendu à l'articulation, dans le plan perpendiculaire au câble
-## (angle φ vers l'extérieur de la boucle, X+). Équilibre : l'écart des guides de pylône (`guide`, rad : contact,
-## la perche est menée), sinon l'inclinaison de la résultante pesanteur + centrifuge (`a_lat`, m/s², vers
-## l'extérieur, dans le demi-tour d'une poulie). φ'' = −ω²·sin(φ − φ_éq) − 2ζω·φ', ω² = 3g / 2L (tige pendue par un
-## bout), ζ faible : à la sortie d'un pylône ou d'une poulie, elle oscille (~2,8 s de période) et s'amortit.
+## (angle φ vers l'extérieur de la boucle, X+). Équilibre : l'inclinaison de la résultante pesanteur + centrifuge
+## (`a_lat`, m/s², vers l'extérieur, dans le demi-tour d'une poulie) ; `air` : air relatif (repère horizontal du véhicule ; INF : à l'abri),
+## traînée comme PercheMeca. φ'' = −ω²·sin(φ − φ_éq) − 2ζω·φ', ω² = 3g / 2L (tige pendue par un bout) : à la sortie d'un
+## pylône ou d'une poulie, elle oscille (~3,1 s de période) et s'amortit.
+## Guides de pylône (27/12/2026) : ils mènent le LEVIER de l'attache, pas la perche — son articulation s'écarte, le bas
+## reste en arrière par inertie : φ' −= (3 / 2L)·cos φ·Δv, Δv la variation de vitesse en travers de l'articulation. Avant, la
+## perche était posée D'UN COUP à l'angle du guide (1,5 m au bout en une image sur celles qui revenaient en balançant).
+## Contacts (traverse des guides, `butee` ; tube du demi-tour, `plafond`), sans rebond : ramenée en CONTACT_TAU, à
+## CONTACT_V au plus, accélération CONTACT_A au plus ; ce que le tube a poussé, il l'arrête aussi (choc mou : aucune énergie
+## donnée au balancement).
 const PERCHE_L: float = 3.6
-const PERCHE_ZETA: float = 0.06
+const PERCHE_ZETA: float = 0.15               # ESTIMÉ : les mêmes anneaux que dans le plan du câble (ZETA_TKD_LONG ; 0,06 avant)
+const CONTACT_TAU: float = 0.10               # s (ESTIMÉ)
+const CONTACT_V: float = 0.8                  # rad/s (ESTIMÉ)
+const CONTACT_A: float = 25.0                 # rad/s² (ESTIMÉ : ~90 m/s² au bout, choc d'un tube sur une perche de 15 kg)
 var _phi_perche: float = 0.0
 var _dphi_perche: float = 0.0
+var _x_art: float = NAN                       # articulation en travers à l'image d'avant (m), et sa vitesse
+var _vx_art: float = 0.0
+
+
+var _pousse: bool = false                      # poussée par un tube
+
+
+## Un pas de contact : vitesse voulue `voulu`, tube du côté opposé à `sens`.
+func _contact(voulu: float, sens: float, h: float) -> void:
+	if _pousse or _dphi_perche * sens < voulu * sens:
+		_pousse = true
+		_dphi_perche = move_toward(_dphi_perche, voulu, CONTACT_A * h)
 
 
 ## plafond : écart maximal vers l'extérieur (guides en U du demi-tour de la gare motrice : la perche s'y appuie).
-func balancer_perche(dt: float, guide: float, a_lat: float, plafond: float = 1.2) -> void:
+func balancer_perche(dt: float, butee: float, a_lat: float, plafond: float = 1.2, air: Vector3 = Vector3.INF) -> void:
 	if _bras == null or dt <= 0.0:
 		return
 	var w2: float = 3.0 * 9.81 / (2.0 * PERCHE_L)
 	var w: float = sqrt(w2)
-	var eq: float = atan(a_lat / 9.81)
-	var n: int = clampi(int(ceil(dt / 0.01)), 1, 8)
+	var kv: float = PercheMeca.K_VENT * Meteo.rho(global_position.y) / PercheMeca.RHO_K_VENT if air.is_finite() else 0.0
+	var n: int = clampi(int(ceil(dt / 0.01)), 1, 32)
 	var h: float = dt / n
+	# (marche de l'articulation étalée sur l'image)
+	var vx: float = (_bras.position.x - _x_art) / dt if not is_nan(_x_art) else 0.0
+	var dv: float = 1.5 / PERCHE_L * (vx - _vx_art) / n
+	_x_art = _bras.position.x
+	_vx_art = vx
 	for k in range(n):
-		if guide > 0.01 and _phi_perche < guide:
-			# tenue par le guide (contact) : menée à son écart, sans rebond
-			_phi_perche = guide
-			_dphi_perche = maxf(_dphi_perche, 0.0)
-		if _phi_perche > plafond:
-			# contre le tube du guide : appuyée, sans rebond
-			_phi_perche = plafond
-			_dphi_perche = minf(_dphi_perche, 0.0)
-		var dd: float = -w2 * sin(_phi_perche - eq) - 2.0 * PERCHE_ZETA * w * _dphi_perche
-		_dphi_perche += dd * h
+		_dphi_perche -= dv * cos(_phi_perche)
+		var a_x: float = a_lat
+		if kv > 0.0:
+			var u: Vector2 = Vector2(air.x - PercheMeca.R_AIR * PERCHE_L * cos(_phi_perche) * _dphi_perche, air.z)
+			a_x += u.x * u.length() * kv
+		_dphi_perche += (-w2 * sin(_phi_perche - atan(a_x / 9.81)) - 2.0 * PERCHE_ZETA * w * _dphi_perche) * h
+		if _phi_perche < butee:
+			_contact(minf((butee - _phi_perche) / CONTACT_TAU, CONTACT_V), 1.0, h)
+		elif _phi_perche > plafond:
+			_contact(maxf((plafond - _phi_perche) / CONTACT_TAU, -CONTACT_V), -1.0, h)
+		else:
+			_pousse = false
 		_phi_perche += _dphi_perche * h
 	_phi_perche = clampf(_phi_perche, -1.2, 1.2)
-	# (relativement à l'attache : quand les guides la font pivoter de ecart_tkd, la perche y est déjà tournée)
-	_bras.basis = Basis(Vector3.BACK, _phi_perche - ecart_perche())
+	_bras.basis = Basis(Vector3.BACK, _phi_perche)
 	poser_attache_tkd()
 
 
@@ -5603,6 +5634,18 @@ func bout_perche_repos() -> Vector3:
 	return _bras.position + Vector3.DOWN * (TKD_REPOS if famille == "perche_debrayable" else TKE_REPOS + TKE_PERCHE)
 
 
+## Bout de la perche là où elle est (balancée ou non ; repère du véhicule) : la prise part de là, sans la redresser d'un coup.
+func bout_perche() -> Vector3:
+	if _bras == null:
+		return Vector3.ZERO
+	if famille == "perche_debrayable":
+		return _bras.transform * Vector3(0.0, -longueur_tkd, 0.0)
+	return _bras.transform * (_perche_tige.transform * Vector3(0.0, -TKE_PERCHE, 0.0))
+
+
+var bout_prise: Vector3 = Vector3.ZERO         # où était le bout quand le skieur tiré l'a prise
+
+
 ## Enrouleur : la perche (rigide) ne peut pas traverser le skieur ; passée entre les jambes, elle reste à ELEV_PERCHE au
 ## plus sur l'horizontale, et la corde repart de la poignée vers la pince, plus raide. `guidage` : 0, perche libre dans
 ## l'axe de la corde (prise, rail de lâcher) ; 1, tenue par le skieur.
@@ -5629,6 +5672,12 @@ func tendre_perche(cible: Vector3, guidage: float = 1.0) -> void:
 		_bras.basis = Basis(Quaternion(Vector3.DOWN, v / dist))
 		_telescoper(dist)
 		return
+	# (virage de la ligne : le skieur n'est pas dans l'axe du véhicule ; tout se pose dans le plan vertical pince → appui)
+	var lacet: float = 0.0
+	if absf(v.x) > 1e-4:
+		var sz: float = 1.0 if v.z >= 0.0 else -1.0
+		lacet = atan2(v.x * sz, v.z * sz)
+		v = Vector3(0.0, v.y, sz * Vector2(v.x, v.z).length())
 	# élévation de la droite appui → pince, puis de la perche seule
 	var el: float = atan2(-v.y, absf(v.z))
 	var ep: float = lerpf(el, minf(el, ELEV_PERCHE), clampf(guidage, 0.0, 1.0))
@@ -5639,7 +5688,7 @@ func tendre_perche(cible: Vector3, guidage: float = 1.0) -> void:
 	var hp: float = PercheDessin.TKE_H_POIGNEE
 	var haut: Vector3 = tete + (tete - Vector3(0.0, v.y, v.z)).normalized() * hp
 	var ab: float = -atan2(haut.z, -haut.y)
-	_bras.rotation = Vector3(ab, 0.0, 0.0)
+	_bras.basis = Basis(Vector3.UP, lacet) * Basis(Vector3.RIGHT, ab)
 	var l_c: float = Vector2(haut.y, haut.z).length() + hp
 	var l_b: float = clampf(l_c, TKE_REPOS, TKE_REPOS + TractionTeleski.CORDE_TKE + 0.3)
 	deroule_longueur(l_b)
