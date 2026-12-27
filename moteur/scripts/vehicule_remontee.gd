@@ -2154,6 +2154,9 @@ func _largeur_siege() -> float:
 ## 3 places : 1,54 m).
 const HS_GOUTTE: float = 1.815
 const ECH_GOUTTE: float = 22.5 / 24.35
+## Milieu de la plaque en losange du modèle (repère Siege), 2 et 3 places ; plaque épaisse de 27 mm.
+const NO_GOUTTE_2: Vector3 = Vector3(0.245, 0.47, 0.0205)
+const NO_GOUTTE_3: Vector3 = Vector3(0.35, 0.47, 0.0205)
 
 
 func est_goutte() -> bool:
@@ -2242,9 +2245,19 @@ func _siege_glb(nom: String) -> void:
 	mi.name = "Ossature"
 	mi.mesh = mm.get("siege")
 	siege.add_child(mi)
-	# numéro sur la traverse haute du cadre, des deux côtés
-	_numero(siege, str(numero), Vector3(0.0, -0.10, 0.12), PI, 52, 0.0016, Color(0.93, 0.93, 0.93), 0.0, "%d")
-	_numero(siege, str(numero), Vector3(0.0, -0.10, 0.28), 0.0, 52, 0.0016, Color(0.93, 0.93, 0.93), 0.0, "%d")
+	if nom.begins_with("siege_goutte"):
+		# goutte : numéro bleu dans un ovale blanc, au milieu de la plaque en losange du haut de la goutte, des deux côtés
+		# (retour d'utilisateur du 27/12/2026 : il flottait dans le vide ; photos de reportage)
+		var c: Vector3 = NO_GOUTTE_2 if places <= 2 else NO_GOUTTE_3
+		for cote in [-1.0, 1.0]:
+			RemonteeKit.cylindre(siege, 1.0, 1.0, 1.0, Transform3D(Basis(Vector3(0.088, 0, 0), Vector3(0, 0, 0.004 * cote),
+				Vector3(0, -0.058 * cote, 0)), Vector3(c.x, c.y, c.z + cote * 0.0145)), "blanc_plaque", 24)
+			_numero(siege, str(numero), Vector3(c.x, c.y, c.z + cote * 0.0185), PI if cote < 0.0 else 0.0, 52, 0.0016,
+				Color(0.07, 0.16, 0.46), 0.0, "%d")
+	else:
+		# numéro sur la traverse haute du cadre, des deux côtés
+		_numero(siege, str(numero), Vector3(0.0, -0.10, 0.12), PI, 52, 0.0016, Color(0.93, 0.93, 0.93), 0.0, "%d")
+		_numero(siege, str(numero), Vector3(0.0, -0.10, 0.28), 0.0, 52, 0.0016, Color(0.93, 0.93, 0.93), 0.0, "%d")
 	_garde_corps(siege, _largeur_siege(), "acier_noir")
 
 

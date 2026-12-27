@@ -42,7 +42,9 @@
 - [x] Sancy, gare du haut (paquet `build/s28d-sancy.cimes`) : un bâtiment commun, quais qui communiquent (`quai_ouvert_amont`), barre et massifs retirés, restaurant à l'est ; vu de jour et de nuit, montées et chemins à pied OK.
 - [x] Funitels (bb80cd4) : sept cabines d'après photos, Perdrix tirée du modèle Diamond allongé, DMC du Pic Blanc à mât central ; va-et-vient : 3 Vallées (2 × 3 cabines), Thorens et Marmottes 3 (2 × 2) ; `banc_station` et `banc_funitel` OK. Les 4 échecs de `banc_pinces` existaient en 0.2.32.
 - [ ] Funitels, reste (agent, f28r_) : accroche et nuit de la Grande Rochette, repli web de la Perdrix, sons, pupitre et réseau des va-et-vient. `ligne_remontee.gd` à 447,8 ko sur 450 : à découper.
-- [ ] Gares et pylônes des téléphériques et funitels (agent, g28_).
+- [x] Sièges goutte : numéro bleu sur ovale blanc dans la plaque en losange, des deux côtés (2 et 3 places vus) ; il flottait au milieu de la goutte.
+- [ ] **Bâtiments des funitels, un par un** (demande du 27/12 au soir : gares fermées où entrent les cabines, comme les 3S, à quelques exceptions près) : priorité 1 de l'agent g28_, neuf lignes, d'après photos.
+- [ ] Autres gares et pylônes des téléphériques et funitels (agent, g28_).
 - [ ] Position des pylônes par photo aérienne IGN / swisstopo et relief laser (agent, y28_, `outils/pylones_image.py`).
 - [ ] Puis : tous les bancs, paquets des stations touchées, 0.2.34, message à la session du jeu d'origine.
 
