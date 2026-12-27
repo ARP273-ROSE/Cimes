@@ -83,7 +83,10 @@ func _nuit() -> void:
 	var n: float = float(_main.etat_jour.get("nuit", 0.0))
 	_verif("il fait nuit", n > 0.5, "nuit %.2f" % n)
 	var env: Environment = _main._env
-	var amb: Color = env.ambient_light_color * env.ambient_light_energy
+	# (clarté linéaire reçue : ambiante et moitié de la lumière directionnelle de la nuit, pour une face de biais)
+	var ld: DirectionalLight3D = _main._ext_light
+	var amb: Color = env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy \
+		+ ld.light_color.srgb_to_linear() * (ld.light_energy * (0.5 if ld.visible else 0.0))
 	# 1. pylône galvanisé : diffusion = albédo × (1 − métal) × ambiante ; version cuite : albédo × teinte
 	var galva: StandardMaterial3D = RemonteeKit.mat("galva_pylone")
 	var a: Color = galva.albedo_color

@@ -103,6 +103,8 @@ static func matiere_vide(nom: String) -> StandardMaterial3D:
 	m.emission = Color(0, 0, 0)
 	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	m.emission_energy_multiplier = 0.22
+	m.set_meta(&"peinture", true)
+	RemonteeKit.peinture(m, RemonteeKit.PEINT_TRANSLUCIDE)      # (la nuit, plus rien à réfléchir : elle suit le jour)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
 

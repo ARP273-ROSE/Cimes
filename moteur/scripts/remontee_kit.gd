@@ -255,6 +255,77 @@ static func regler_nuit(n: float) -> void:
 	verrou.unlock()
 
 
+## Peintures et inscriptions dessinées sans ombrage (textes, logos, bleu des tracés, voûte sombre d'un tunnel) : la nuit,
+## elles restaient à leur couleur de plein jour et brillaient sur des murs sombres (27/12/2026). Une peinture n'émet rien :
+## de nuit, dehors, elle reçoit la lumière comme son support (ombrage par pixel), de jour rien ne change. Celles dont le
+## maillage n'a pas de normales sont seulement multipliées par la lumière du relief. Ce qui luit vraiment (pendule d'un
+## portique, chronomètre) n'est pas inscrit. Une matière translucide au soleil (bâche) : son émission suit le jour.
+static var _peintures: Array = []          # [WeakRef d'un BaseMaterial3D, couleur de jour, mode, émission de jour]
+const PEINT_OMBRE: int = 0
+const PEINT_TEINTE: int = 1
+const PEINT_TRANSLUCIDE: int = 2
+static var peintures_ombrees: bool = false
+static var _decor_peintures: Color = Color(1, 1, 1)
+const GROUPE_PEINT: StringName = &"inscription_peinte"      # Label3D peints : ombrés la nuit
+
+
+static func peinture(m: BaseMaterial3D, mode: int = PEINT_OMBRE) -> BaseMaterial3D:
+	verrou.lock()
+	var e: Array = [weakref(m), m.albedo_color, mode, m.emission_energy_multiplier]
+	_peintures.append(e)
+	_peindre(m, e)
+	verrou.unlock()
+	return m
+
+
+static func _peindre(m: BaseMaterial3D, e: Array) -> void:
+	if e[2] == PEINT_TRANSLUCIDE:
+		m.emission_energy_multiplier = float(e[3]) * _decor_peintures.get_luminance()
+	elif e[2] == PEINT_TEINTE:
+		var c: Color = e[1]
+		var l: Color = c.srgb_to_linear()
+		var t: Color = Color(l.r * _decor_peintures.r, l.g * _decor_peintures.g, l.b * _decor_peintures.b).linear_to_srgb()
+		m.albedo_color = Color(t.r, t.g, t.b, c.a)
+	else:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if peintures_ombrees else BaseMaterial3D.SHADING_MODE_UNSHADED
+
+
+## `ombrees` : nuit dehors ; `decor` : lumière du relief (CycleJour, linéaire ; blanc de jour ou sous terre).
+static func eclairer_peintures(ombrees: bool, decor: Color) -> void:
+	var bascule: bool = ombrees != peintures_ombrees
+	var teinte: bool = absf(decor.r - _decor_peintures.r) + absf(decor.g - _decor_peintures.g) + absf(decor.b - _decor_peintures.b) > 0.004
+	if not bascule and not teinte:
+		return
+	verrou.lock()
+	peintures_ombrees = ombrees
+	_decor_peintures = decor
+	var garde: Array = []
+	for e in _peintures:
+		var m: BaseMaterial3D = (e[0] as WeakRef).get_ref()
+		if m == null:
+			continue
+		garde.append(e)
+		if bascule or int(e[2]) != PEINT_OMBRE:
+			_peindre(m, e)
+	_peintures = garde
+	verrou.unlock()
+
+
+## Inscriptions rangées ailleurs, par couleur (VehiculeRemontee._mats_texte : numéros des véhicules) : prises au passage.
+static func suivre_peintures(d: Dictionary) -> void:
+	for m in d.values():
+		if m is BaseMaterial3D and not (m as BaseMaterial3D).has_meta(&"peinture"):
+			(m as BaseMaterial3D).set_meta(&"peinture", true)
+			(m as BaseMaterial3D).resource_name = "texte_peint"
+			peinture(m)
+
+
+## Label3D peint (nom d'une gare, plaque) : même règle.
+static func etiquette_peinte(l: Label3D) -> void:
+	l.add_to_group(GROUPE_PEINT)
+	l.shaded = peintures_ombrees
+
+
 static func facteur_metal() -> float:
 	return _k_metal
 
@@ -303,9 +374,9 @@ static var _mats_textes: Dictionary = {}
 
 
 static func texte_fige(parent: Node3D, texte: String, taille: int, px: float, coul: Color,
-		aligne: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, gras: bool = false) -> MeshInstance3D:
+		aligne: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, gras: bool = false, lumineux: bool = false) -> MeshInstance3D:
 	var am: ArrayMesh = maillage_texte(texte, taille, px, 4.0, aligne, gras)
-	var kc: String = coul.to_html()
+	var kc: String = coul.to_html() + ("|lumineux" if lumineux else "")
 	verrou.lock()
 	var m: StandardMaterial3D = _mats_textes.get(kc)
 	verrou.unlock()
@@ -313,6 +384,9 @@ static func texte_fige(parent: Node3D, texte: String, taille: int, px: float, co
 		m = StandardMaterial3D.new()
 		m.albedo_color = coul
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.resource_name = "texte_lumineux" if lumineux else "texte_peint"
+		if not lumineux:
+			peinture(m)
 		verrou.lock()
 		_mats_textes[kc] = m
 		verrou.unlock()
@@ -380,6 +454,11 @@ static func maillage_texte(texte: String, taille: int, px: float, pas_courbe: fl
 		arr = tm.get_mesh_arrays()
 	if arr.size() > Mesh.ARRAY_VERTEX and arr[Mesh.ARRAY_VERTEX] != null \
 			and not (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+		if arr[Mesh.ARRAY_NORMAL] == null:
+			var nz: PackedVector3Array = PackedVector3Array()      # (texte à plat, face +Z : ombré la nuit)
+			nz.resize((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+			nz.fill(Vector3(0, 0, 1))
+			arr[Mesh.ARRAY_NORMAL] = nz
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		MeshMerge.retenir(am, 0, arr)
 	verrou.lock()

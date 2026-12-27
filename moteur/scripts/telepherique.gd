@@ -2066,6 +2066,7 @@ func _gare_tph(aval: bool) -> void:
 		lab.font_size = 120
 		lab.pixel_size = 0.004
 		lab.modulate = Color(0.1, 0.12, 0.16)
+		RemonteeKit.etiquette_peinte(lab)
 		lab.outline_size = 0
 		lab.position = Vector3(0, 8.4 * kb, zb + 9.06 * kb)
 		if petit:

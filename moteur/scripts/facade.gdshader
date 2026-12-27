@@ -10,6 +10,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 uniform int genre = 0;
 global uniform vec3 pn_jour;
+global uniform vec3 pn_soleil;
 uniform vec3 teinte : source_color = vec3(0.45, 0.27, 0.14);
 uniform vec3 teinte2 : source_color = vec3(0.30, 0.17, 0.09);
 
@@ -150,11 +151,13 @@ void fragment() {
 		c = mix(t2, t1, h2(floor(q))) * sommet;
 		c *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.10, fract(q.y))) * (1.0 - loin);
 	}
-	// la nuit, les façades et la neige des toits ne sont pas plus claires que la neige du sol
-	// (genre 4 : presque rien de la lune ni des lampes, sinon les toits virent au brun au-dessus d'un sol bleu)
-	ALBEDO = c * mix(1.0, g == 4 ? 0.06 : 0.35, nuit);
-	// (même clarté de nuit que le relief, qui est non éclairé et teinté par pn_jour)
-	EMISSION = lueur + c * pn_jour * nuit * (g == 4 ? 0.85 : 0.40) * (1.0 - vitre);
+	// la nuit, les façades et la neige des toits suivent la loi du relief (teinte × pn_jour × (0,36 + 0,74 × cosinus)) :
+	// une part vient de la lumière du moteur (la même loi, CycleJour, plus les lampes), le reste est rendu ici
+	// (genre 4 : presque rien des lampes, sinon les toits virent au brun au-dessus d'un sol bleu)
+	float k_lampes = g == 4 ? 0.06 : 0.35;
+	ALBEDO = c * mix(1.0, k_lampes, nuit);
+	float loi = 0.36 + 0.74 * max(dot(normalize(n_monde), normalize(pn_soleil)), 0.0);
+	EMISSION = lueur + c * pn_jour * loi * nuit * (1.0 - k_lampes) * (1.0 - vitre);
 	ROUGHNESS = rugueux;
 	METALLIC = 0.0;
 	SPECULAR = 0.25;

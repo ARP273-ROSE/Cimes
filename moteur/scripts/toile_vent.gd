@@ -154,6 +154,7 @@ static func _maillage_manche() -> ArrayMesh:
 const _SHADER_TOILE: String = """shader_type spatial;
 render_mode cull_back;
 global uniform vec4 pn_vent;
+global uniform vec3 pn_jour;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 void vertex() {
 	vec3 nm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz) * sign(UV2.y);     // normale de la face avant
@@ -167,7 +168,7 @@ void fragment() {
 	vec3 c = texture(atlas, UV).rgb;
 	// (mêmes réglages que la matière des panneaux : PanneauxAtlas.matiere_vide)
 	ALBEDO = c;
-	EMISSION = c * 0.22;
+	EMISSION = c * 0.22 * pn_jour;
 	ROUGHNESS = 0.55;
 }
 """

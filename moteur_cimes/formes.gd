@@ -143,6 +143,8 @@ static func maillage(d: Dictionary, mats: Dictionary) -> ArrayMesh:
 			a[Mesh.ARRAY_COLOR] = s.c
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		if mats.has(nom):
+			if (mats[nom] as Material).resource_name == "":
+				(mats[nom] as Material).resource_name = String(nom)      # (banc_nuit_structures : parties lumineuses déclarées par nom)
 			m.surface_set_material(m.get_surface_count() - 1, mats[nom])
 	return m
 
