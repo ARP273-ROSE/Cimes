@@ -751,6 +751,9 @@ func _build_meteo() -> void:
 	var mn: MeteoNeige = MeteoNeige.new()
 	mn.main = self
 	add_child(mn)
+	var ns: Node3D = preload("res://scripts/neige_soufflee.gd").new()
+	ns.main = self
+	add_child(ns)
 	var cl: CanvasLayer = CanvasLayer.new()
 	cl.name = "BandeauHeureMeteo"
 	cl.layer = 90
@@ -2897,6 +2900,7 @@ func _maj_jour(delta: float, dehors: bool) -> void:
 		brume_m = brume_m.clamp(Vector3.ZERO, Vector3(1.5, 1.5, 1.5)).lerp(Vector3(0.80, 0.82, 0.86), 1.0 - Meteo.couverture())
 		RenderingServer.global_shader_parameter_set("pn_meteo", Vector4(Meteo.densite_voile() if Meteo.actif else 0.0,
 			brume_m.x, brume_m.y, brume_m.z))
+		_noms_visibles(4.6 / maxf(Meteo.densite_voile(), 1e-6) if Meteo.actif else INF)
 		# matériaux non éclairés à couleurs de sommets (véhicules lointains, lignes cuites de la PWA)
 		var sous_funi: bool = camera_souterrain_funival()
 		var ext_vue: bool = (dehors and not sous_funi) or (cabin != null and cabin.view_mode == Cabin.ViewMode.EXTERIOR)
@@ -2954,6 +2958,11 @@ func _maj_jour(delta: float, dehors: bool) -> void:
 			# ciel couvert dehors : le brouillard prend la couleur de l'horizon gris (même teinte que la brume du relief)
 			if ext_vue and Meteo.couverture() > 0.0:
 				_env.fog_light_color = _env.fog_light_color.lerp(etat_jour["ciel_horizon"] as Color, Meteo.couverture())
+				# jour blanc : ciel et objets se fondent dans la teinte exacte de la brume du relief, qui se compte en
+				# lumière linéaire (Godot convertit la sienne) — sinon les crêtes se découpent sur un ciel plus sombre
+				var g_b: float = relief._gamma() if relief != null else 1.0
+				var blanc: Color = Color(pow(brume_m.x * pn_jour.x, g_b), pow(brume_m.y * pn_jour.y, g_b), pow(brume_m.z * pn_jour.z, g_b)).linear_to_srgb()
+				_env.fog_light_color = _env.fog_light_color.lerp(blanc, Meteo.couverture() * smoothstep(4.6 / 4000.0, 4.6 / 1500.0, Meteo.densite_voile()))
 		# lumière du skieur dehors : le Soleil, sinon la Lune ; ses ombres portées
 		var es: float = etat_jour["energie_soleil"]
 		var el: float = etat_jour["energie_lune"]
@@ -3004,6 +3013,17 @@ func _regler_ombres() -> void:
 	if atlas != _atlas_ombres and not OS.has_feature("web"):
 		_atlas_ombres = atlas
 		RenderingServer.directional_shadow_atlas_set_size(atlas, true)
+
+
+## Noms des lieux et des sommets : plus au-delà de la visibilité (ils flottaient dans le jour blanc).
+var _portee_noms: float = -1.0
+func _noms_visibles(vis: float) -> void:
+	var portee: float = vis if vis < 30000.0 else 0.0
+	if absf(portee - _portee_noms) <= 0.05 * _portee_noms:
+		return
+	_portee_noms = portee
+	for l in get_tree().get_nodes_in_group("relief_lieux"):
+		(l as GeometryInstance3D).visibility_range_end = portee
 
 
 ## Couleurs du ciel (seulement quand elles changent : le ciel du PC refait ses reflets à chaque réglage).
