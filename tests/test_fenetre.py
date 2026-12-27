@@ -171,7 +171,7 @@ def test_decor_perime_mis_a_jour_tout_seul(app, fenetre, monkeypatch):
     from cimes_lanceur import packs
     poses = []
     monkeypatch.setattr(packs, "perimes", lambda donnees, cat: [i for i in cat if i not in poses])
-    monkeypatch.setattr(packs, "installer", lambda d, ident, entree, progres, arret: poses.append(ident))
+    monkeypatch.setattr(packs, "installer", lambda d, ident, entree, progres, arret, relire=None: poses.append(ident))
     fenetre._recevoir_catalogue({"alpha": {"taille": 10}, "beta": {"taille": 20}})
     _attendre(app, lambda: poses == ["alpha", "beta"] and not fenetre._decor)
     # jamais pendant une partie

@@ -10,16 +10,26 @@ décor, vérifiée à part ; le décor n'est posé qu'une fois toutes vérifiée
 ignorent `….2.zip` : leur nom n'est pas un identifiant de station.)
 
 Rien n'est posé tant que l'empreinte n'est pas vérifiée, et le moteur revérifie ensuite chaque fichier contre le
-bordereau signé du décor (`pack_hd.cimes`) : un décor altéré est refusé, le jeu tourne sans lui. Un téléchargement
-coupé reprend où il en était. Aucune panne n'empêche de jouer.
+bordereau signé du décor (`pack_hd.cimes`) : un décor altéré est refusé, le jeu tourne sans lui. Aucune panne n'empêche
+de jouer.
+
+Un téléchargement n'est jamais perdu (retour d'utilisateur du 27/12/2026 : « à la fin tu dis que c'est pas le bon ») :
+une connexion coupée, même sans erreur, reprend seule où elle en était ; le fichier partiel porte l'empreinte de la
+version qu'il contient, il n'est donc jamais complété par une autre ; la liste en ligne est relue avant de commencer et
+dès qu'un fichier ne correspond plus ; un seul lanceur télécharge à la fois ; une pose empêchée (fichiers ouverts)
+garde les archives vérifiées. Les échecs s'écrivent dans `<données>/decors.log`.
 """
 from __future__ import annotations
 
+import contextlib
+import errno
 import hashlib
+import http.client
 import json
 import re
 import shutil
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
@@ -33,6 +43,14 @@ TAILLE_MAX = 8 << 30                       # un décor annoncé plus gros est ig
 FICHIER_ADMIS = re.compile(r"^[a-z0-9_]{1,40}\.(pnhd|cimes|txt)$")
 IDENTIFIANT = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 BLOC = 1 << 20
+
+
+ATTENTES_REPRISE = (1.0, 3.0, 8.0, 20.0, 30.0, 60.0)     # s, entre deux reprises de suite qui n'apportent rien
+ATTENTES_POSE = (0.0, 0.5, 1.0, 2.0, 4.0, 8.0)          # s (un antivirus tient parfois les fichiers tout juste écrits)
+
+
+class DecorChange(ValueError):
+    """Le fichier en ligne n'est pas (ou plus) celui que la liste annonçait : la relire et recommencer."""
 
 
 class Arret(Exception):
@@ -187,10 +205,10 @@ def taille_installee(donnees: Path, identifiant: str | None = None) -> int:
 
 def supprimer(donnees: Path, identifiant: str) -> None:
     cible = dossier(donnees, identifiant)
-    for d in (cible, cible.with_name(cible.name + ".tmp")):
+    for d in (cible, cible.with_name(cible.name + ".tmp"), cible.with_name(cible.name + ".ancien")):
         shutil.rmtree(d, ignore_errors=True)
     _fiche(donnees, identifiant).unlink(missing_ok=True)
-    for p in cible.parent.glob(cible.name + ".zip.part*"):
+    for p in cible.parent.glob(cible.name + ".zip.*"):
         p.unlink(missing_ok=True)
 
 
@@ -218,35 +236,61 @@ def _extraire(archive: Path, identifiant: str, provisoire: Path, premiere: bool 
         raise ValueError("décor incomplet")
 
 
-def installer(donnees: Path, identifiant: str, entree: dict, progres=None, arret=None) -> None:
-    """Télécharge (reprise comprise), vérifie l'empreinte, décompresse et met en place. Lève une exception sinon.
+def partiel(donnees: Path, identifiant: str, partie: dict) -> Path:
+    """Fichier partiel d'une partie : son nom porte l'empreinte attendue (une autre version a un autre fichier)."""
+    return dossier(donnees, identifiant).with_name(f"{identifiant}.zip.{partie['sha256'][:16]}.part")
 
-    progres(octets_faits, octets_total, phase) avec phase « telechargement », « verification » ou « pose » ;
-    arret() rendant vrai interrompt le téléchargement (Arret), le fichier partiel restant pour la reprise.
-    Un décor en plusieurs parties (entree["parties"]) n'est posé qu'une fois toutes téléchargées et vérifiées.
-    """
-    cible = dossier(donnees, identifiant)
-    cible.parent.mkdir(parents=True, exist_ok=True)
-    liste = entree.get("parties") or [entree]
-    total = sum(int(p["taille"]) for p in liste)
-    if shutil.disk_usage(cible.parent).free < 2 * total + (200 << 20):
-        raise OSError("place")
-    archives = []
-    avant = 0                                           # octets des parties déjà prêtes (barre de progression)
-    for k, partie in enumerate(liste):
-        partiel = cible.with_name(cible.name + (".zip.part" if k == 0 else ".zip.part%d" % (k + 1)))
-        archives.append(partiel)
-        taille = int(partie["taille"])
-        fait = partiel.stat().st_size if partiel.is_file() else 0
-        if fait > taille:
-            partiel.unlink()
-            fait = 0
-        if fait < taille:
+
+def _taille(chemin: Path) -> int:
+    try:
+        return chemin.stat().st_size
+    except OSError:
+        return 0
+
+
+def _patienter(duree: float, arret) -> None:
+    fin = time.monotonic() + duree
+    while True:
+        if arret is not None and arret():
+            raise Arret()
+        reste = fin - time.monotonic()
+        if reste <= 0:
+            return
+        time.sleep(min(0.1, reste))
+
+
+def _taille_annoncee(reponse) -> int | None:
+    """Taille du fichier entier d'après la réponse (Content-Range d'une reprise, sinon Content-Length)."""
+    entetes = getattr(reponse, "headers", None) or {}
+    if reponse.status == 206:
+        m = re.search(r"/(\d+)\s*$", str(entetes.get("Content-Range") or ""))
+        return int(m.group(1)) if m else None
+    brut = str(entetes.get("Content-Length") or "")
+    return int(brut) if brut.isdigit() else None
+
+
+def _telecharger(partie: dict, chemin: Path, progres=None, arret=None) -> None:
+    """Amène `chemin` à la taille annoncée, en reprenant autant de fois qu'il faut. Une connexion fermée trop tôt ne lève
+    pas d'erreur (lecture vide) : seule la taille atteinte dit que c'est fini."""
+    taille = int(partie["taille"])
+    sans_progres = 0
+    while True:
+        avant = _taille(chemin)
+        if avant > taille:
+            chemin.unlink()
+            avant = 0
+        if avant == taille:
+            return
+        fait = avant
+        try:
             with _ouvrir(partie["url"], {"Range": f"bytes={fait}-"} if fait else None, 60.0) as r:
-                if fait and r.status != 206:                  # le serveur renvoie tout : on repart de zéro
+                if fait and r.status != 206:                  # (le serveur renvoie tout : on repart de zéro)
                     fait = 0
-                with open(partiel, "ab" if fait else "wb") as sortie:
-                    while True:
+                annonce = _taille_annoncee(r)
+                if annonce is not None and annonce != taille:
+                    raise DecorChange("empreinte")            # (remplacé en ligne : vu tout de suite, pas à la fin)
+                with open(chemin, "ab" if fait else "wb") as sortie:
+                    while fait <= taille:
                         if arret is not None and arret():
                             raise Arret()
                         bloc = r.read(BLOC)
@@ -254,31 +298,158 @@ def installer(donnees: Path, identifiant: str, entree: dict, progres=None, arret
                             break
                         sortie.write(bloc)
                         fait += len(bloc)
-                        if fait > taille:
-                            break
                         if progres is not None:
-                            progres(avant + fait, total, "telechargement")
+                            progres(min(fait, taille))
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 410):
+                raise DecorChange("empreinte") from e
+            if e.code == 416:
+                chemin.unlink(missing_ok=True)
+        except (OSError, http.client.HTTPException) as e:
+            if getattr(e, "errno", None) == errno.ENOSPC:
+                raise OSError("place") from e
+        if _taille(chemin) > avant:
+            sans_progres = 0
+        else:
+            sans_progres += 1
+            if sans_progres > len(ATTENTES_REPRISE):
+                raise OSError("reseau")
+        if _taille(chemin) != taille:
+            _patienter(ATTENTES_REPRISE[max(0, sans_progres - 1)], arret)
+
+
+def _empreinte(chemin: Path) -> str:
+    somme = hashlib.sha256()
+    with open(chemin, "rb") as f:
+        for bloc in iter(lambda: f.read(BLOC), b""):
+            somme.update(bloc)
+    return somme.hexdigest()
+
+
+@contextlib.contextmanager
+def _seul(donnees: Path):
+    """Un seul lanceur pose des décors à la fois (deux écrivaient dans le même fichier). Le verrou tombe avec le
+    programme, même tué."""
+    Path(donnees).mkdir(parents=True, exist_ok=True)
+    with open(Path(donnees) / "decors.verrou", "a+b") as f:
+        try:
+            try:
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            except ImportError:
+                import fcntl
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as e:
+            raise OSError("occupe") from e
+        yield
+
+
+def _mettre_en_place(provisoire: Path, cible: Path) -> None:
+    """Remplace le décor posé par le nouveau ; l'ancien n'est effacé qu'une fois le nouveau en place."""
+    ancien = cible.with_name(cible.name + ".ancien")
+    for k, attente in enumerate(ATTENTES_POSE):
+        time.sleep(attente)
+        try:
+            shutil.rmtree(ancien, ignore_errors=True)
+            if cible.exists():
+                cible.replace(ancien)
+            try:
+                provisoire.replace(cible)
+            except OSError:
+                if ancien.exists() and not cible.exists():
+                    ancien.replace(cible)
+                raise
+            shutil.rmtree(ancien, ignore_errors=True)
+            return
+        except OSError as e:
+            if k == len(ATTENTES_POSE) - 1:
+                raise OSError("pose") from e
+
+
+def _noter(donnees: Path, texte: str) -> None:
+    """Journal des échecs (100 derniers Kio), pour comprendre une panne après coup."""
+    try:
+        journal = Path(donnees) / "decors.log"
+        ancien = journal.read_text(encoding="utf-8")[-100_000:] if journal.is_file() else ""
+        journal.write_text(ancien + time.strftime("%Y-%m-%d %H:%M:%S ") + texte + "\n", encoding="utf-8")
+    except (OSError, ValueError):
+        pass
+
+
+def installer(donnees: Path, identifiant: str, entree: dict, progres=None, arret=None, relire=None) -> None:
+    """Télécharge (reprises comprises), vérifie l'empreinte, décompresse et met en place. Lève une exception sinon.
+
+    progres(octets_faits, octets_total, phase) avec phase « telechargement », « verification » ou « pose » ;
+    arret() rendant vrai interrompt le téléchargement (Arret), le fichier partiel restant pour la reprise ;
+    relire() rend la liste en ligne du moment (ou None) : consultée avant de commencer, puis si un fichier ne
+    correspond pas, auquel cas le décor est repris une fois avec la liste fraîche.
+    OSError : « place », « occupe », « pose » ou « reseau » ; ValueError : « empreinte » ou « archive ».
+    """
+    def fraiche(e):
+        lu = relire() if relire is not None else None
+        return (lu or {}).get(identifiant, e)
+
+    dossier(donnees, identifiant)                       # (identifiant contrôlé avant tout)
+    with _seul(donnees):
+        entree = fraiche(entree)
+        repris = False
+        while True:
+            try:
+                return _installer(donnees, identifiant, entree, progres, arret)
+            except DecorChange as e:
+                nouvelle = fraiche(entree)
+                change = nouvelle.get("version", nouvelle.get("sha256")) != entree.get("version", entree.get("sha256"))
+                _noter(donnees, f"{identifiant} : {e.__cause__ or 'empreinte différente'} ; liste changée : {change}")
+                if relire is None or repris:
+                    raise
+                entree, repris = nouvelle, True
+            except (OSError, ValueError) as e:
+                _noter(donnees, f"{identifiant} : {e} ({e.__cause__!r})")
+                raise
+
+
+def _installer(donnees: Path, identifiant: str, entree: dict, progres, arret) -> None:
+    cible = dossier(donnees, identifiant)
+    cible.parent.mkdir(parents=True, exist_ok=True)
+    liste = entree.get("parties") or [entree]
+    total = sum(int(p["taille"]) for p in liste)
+    archives = [partiel(donnees, identifiant, p) for p in liste]
+    for p in cible.parent.glob(identifiant + ".zip.*"):          # (restes d'une autre version)
+        if p not in archives:
+            p.unlink(missing_ok=True)
+    if shutil.disk_usage(cible.parent).free + sum(map(_taille, archives)) < 2 * total + (200 << 20):
+        raise OSError("place")
+    avant = 0                                           # octets des parties déjà prêtes (barre de progression)
+    for partie, archive in zip(liste, archives):
+        taille = int(partie["taille"])
+        _telecharger(partie, archive, None if progres is None else
+                     (lambda fait, avant=avant: progres(avant + fait, total, "telechargement")), arret)
         if progres is not None:
             progres(avant + taille, total, "verification")
-        somme = hashlib.sha256()
-        with open(partiel, "rb") as f:
-            for bloc in iter(lambda: f.read(BLOC), b""):
-                somme.update(bloc)
-        if partiel.stat().st_size != taille or somme.hexdigest() != partie["sha256"]:
-            partiel.unlink(missing_ok=True)
-            raise ValueError("empreinte")
+        if _empreinte(archive) != partie["sha256"]:
+            archive.unlink(missing_ok=True)
+            raise DecorChange("empreinte")
         avant += taille
     if progres is not None:
         progres(total, total, "pose")
     provisoire = cible.with_name(cible.name + ".tmp")
     try:
-        for k, archive in enumerate(archives):
-            _extraire(archive, identifiant, provisoire, premiere=k == 0, derniere=k == len(archives) - 1)
-        shutil.rmtree(cible, ignore_errors=True)
-        provisoire.replace(cible)
-        if entree.get("version"):
-            _fiche(donnees, identifiant).write_text(json.dumps({"version": entree["version"]}), encoding="utf-8")
+        try:
+            for k, archive in enumerate(archives):
+                _extraire(archive, identifiant, provisoire, premiere=k == 0, derniere=k == len(archives) - 1)
+        except (ValueError, zipfile.BadZipFile) as e:   # (bonne empreinte, mauvais contenu : publication fautive)
+            for archive in archives:
+                archive.unlink(missing_ok=True)
+            raise ValueError("archive") from e
+        except OSError as e:                            # (les archives vérifiées restent : rien à retélécharger)
+            raise OSError("place" if e.errno == errno.ENOSPC else "pose") from e
+        _mettre_en_place(provisoire, cible)
     finally:
         shutil.rmtree(provisoire, ignore_errors=True)
-        for archive in archives:
+    if entree.get("version"):
+        with contextlib.suppress(OSError):              # (sans fiche, la date de pose fait foi)
+            _fiche(donnees, identifiant).write_text(json.dumps({"version": entree["version"]}), encoding="utf-8")
+    for archive in archives:
+        with contextlib.suppress(OSError):
             archive.unlink(missing_ok=True)

@@ -121,8 +121,20 @@ TEXTES: dict[str, dict[str, str]] = {
                             "en": "The scenery download was interrupted. It will resume where it stopped."},
     "decor.erreur.place": {"fr": "Pas assez de place sur le disque pour ce décor (il en faut deux fois sa taille).",
                            "en": "Not enough disk space for this scenery (twice its size is needed)."},
-    "decor.erreur.empreinte": {"fr": "Le fichier reçu n'est pas le décor attendu : il a été écarté.",
-                               "en": "The file received is not the expected scenery: it was discarded."},
+    "decor.erreur.empreinte": {"fr": "Le décor reçu est abîmé, même après un second essai. Réessayez plus tard ; "
+                                     "le jeu marche sans lui.",
+                               "en": "The scenery received is damaged, even after a second attempt. Try again later; "
+                                     "the game works without it."},
+    "decor.erreur.archive": {"fr": "Ce décor a été mal publié : le défaut vient de nous, pas de votre ordinateur. "
+                                   "Le jeu marche sans lui.",
+                             "en": "This scenery was published incorrectly: the fault is ours, not your computer's. "
+                                   "The game works without it."},
+    "decor.erreur.occupe": {"fr": "Une autre fenêtre de Cimes télécharge déjà un décor. Fermez-la, puis réessayez.",
+                            "en": "Another Cimes window is already downloading scenery. Close it, then try again."},
+    "decor.erreur.pose": {"fr": "Le décor est téléchargé, mais ses fichiers sont utilisés par un autre programme. Fermez "
+                                "le jeu, puis réessayez : rien ne sera retéléchargé.",
+                          "en": "The scenery is downloaded, but its files are in use by another program. Close the "
+                                "game, then try again: nothing will be downloaded twice."},
     "station.refusee": {"fr": "Paquet refusé", "en": "Package rejected"},
     "station.resume": {"fr": "{lignes} remontées · version {version}", "en": "{lignes} lifts · version {version}"},
     "detail.choisir": {"fr": "Choisissez une station dans la liste.", "en": "Pick a resort in the list."},

@@ -592,13 +592,14 @@ class Fenetre(QtWidgets.QMainWindow):
         def travail():
             code = ""
             try:
-                packs.installer(self.donnees, ident, entree, progres, lambda: etat["arret"] or getattr(self, "_fermee", False))
+                packs.installer(self.donnees, ident, entree, progres, lambda: etat["arret"] or getattr(self, "_fermee", False),
+                                relire=packs.catalogue)
             except packs.Arret:
                 code = "arret"
             except OSError as e:
-                code = "place" if str(e) == "place" else "reseau"
-            except ValueError:
-                code = "empreinte"
+                code = str(e) if str(e) in ("place", "occupe", "pose") else "reseau"
+            except ValueError as e:
+                code = "archive" if str(e) == "archive" else "empreinte"
             except Exception:                                 # noqa: BLE001 — une panne ne doit jamais fermer le lanceur
                 code = "reseau"
             self._emettre(self._decor_fini, ident, code)

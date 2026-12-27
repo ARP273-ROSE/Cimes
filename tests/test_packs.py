@@ -19,9 +19,9 @@ def _archive(chemin: Path, membres: dict) -> dict:
 
 def _poser_partiel(donnees: Path, ident: str, archive: Path):
     """Le téléchargement est déjà complet sur le disque : installer() ne touche pas au réseau."""
-    cible = packs.dossier(donnees, ident)
-    cible.parent.mkdir(parents=True, exist_ok=True)
-    cible.with_name(ident + ".zip.part").write_bytes(archive.read_bytes())
+    brut = archive.read_bytes()
+    packs.racine_packs(donnees).mkdir(parents=True, exist_ok=True)
+    packs.partiel(donnees, ident, {"sha256": hashlib.sha256(brut).hexdigest()}).write_bytes(brut)
 
 
 def test_catalogue_ne_garde_que_les_decors_surs():
@@ -53,9 +53,8 @@ def test_installation_en_deux_parties(tmp_path):
     p1 = _archive(tmp_path / "a.zip", {"pack_hd/ma-station/relief.pnhd": b"r" * 10, "pack_hd/ma-station/pack_hd.cimes": b"b"})
     p2 = _archive(tmp_path / "b.zip", {"pack_hd/ma-station/ortho.pnhd": b"o" * 5})
     cible = packs.dossier(tmp_path / "d", "ma-station")
-    cible.parent.mkdir(parents=True)
-    cible.with_name("ma-station.zip.part").write_bytes((tmp_path / "a.zip").read_bytes())
-    cible.with_name("ma-station.zip.part2").write_bytes((tmp_path / "b.zip").read_bytes())
+    _poser_partiel(tmp_path / "d", "ma-station", tmp_path / "a.zip")
+    _poser_partiel(tmp_path / "d", "ma-station", tmp_path / "b.zip")
     entree = dict(p1, taille=p1["taille"] + p2["taille"], parties=[p1, p2])
     packs.installer(tmp_path / "d", "ma-station", entree)
     assert sorted(p.name for p in cible.iterdir()) == ["ortho.pnhd", "pack_hd.cimes", "relief.pnhd"]
@@ -103,9 +102,11 @@ def test_archive_inattendue_refusee(tmp_path, membres):
 
 def test_empreinte_fausse_refusee(tmp_path):
     entree = _archive(tmp_path / "a.zip", {"pack_hd/ma-station/relief.pnhd": b"r", "pack_hd/ma-station/pack_hd.cimes": b"b"})
-    _poser_partiel(tmp_path / "d", "ma-station", tmp_path / "a.zip")
+    faux = dict(entree, sha256="0" * 64)
+    packs.racine_packs(tmp_path / "d").mkdir(parents=True)
+    packs.partiel(tmp_path / "d", "ma-station", faux).write_bytes((tmp_path / "a.zip").read_bytes())
     with pytest.raises(ValueError):
-        packs.installer(tmp_path / "d", "ma-station", dict(entree, sha256="0" * 64))
+        packs.installer(tmp_path / "d", "ma-station", faux)
     assert not packs.installe(tmp_path / "d", "ma-station")
 
 

@@ -130,7 +130,8 @@ def rafraichir(dossiers: list[Path], donnees: Path, arret=lambda: False) -> list
     for nom in a_rafraichir(dossiers, cat, fiche):
         if arret():
             break
-        if telecharger(nom, cat[nom], Path(dossiers[0])):
+        # (connexion coupée : trois essais, sinon au prochain démarrage)
+        if any(not arret() and telecharger(nom, cat[nom], Path(dossiers[0])) for _ in range(3)):
             poses.append(nom)
     try:
         chemin_fiche.write_text(json.dumps(fiche), encoding="utf-8")
