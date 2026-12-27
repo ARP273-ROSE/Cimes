@@ -1349,7 +1349,7 @@ const ZETA_TELECABINE: float = 0.0035
 const ZETA_TELECABINE_MARCHE: float = 0.03
 const V_ZETA_MARCHE: float = 3.0     # m/s : en dessous, ζ passe linéairement de la valeur en marche à celle au repos
 const AIR_MAX: float = 45.0          # m/s, air relatif pris en compte au plus (30 avant le 27/12/2026 : une tempête de
-                                     # 30 m/s de face sur un véhicule à 6 m/s était rabotée ; le noyau C++ garde 30)
+                                     # 30 m/s de face sur un véhicule à 6 m/s était rabotée) ; donné au noyau C++, set_air_vehicules
 const ZETA_SIEGE: float = 0.01
 
 

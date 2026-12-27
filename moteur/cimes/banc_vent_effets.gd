@@ -13,6 +13,8 @@
 ##     travers : freine un peu et fait dériver ;
 ##   - le champ de vent (Meteo.vent_monde) : moyenne, maximum et direction sur 10 min de jeu pour un vent de 10 m/s à
 ##     rafales de 16 ; masse volumique de l'air (Meteo.rho) au niveau de la mer et à 2 000 m ;
+##   - spectre des rafales : large bande (Kaimal), pas de raie, et balancement d'un siège vide sous rafales ;
+##   - noyau C++ contre script, véhicule par véhicule (vide, chargé, brin montant et descendant) : mêmes angles à 3 % ;
 ##   - « ignorer le vent » (Meteo.ignorer_vent) : tout ce qui précède redonne les mêmes nombres, et le tirage des
 ##     pannes au hasard (PannesRemontees.au_hasard) ne sort plus ni « vent_fort » ni « tempete ».
 ## 2. Avec --station=X.cimes --ligne=CLÉ (ligne à mouvement continu, comme banc_vent_derogation) : rafales au-dessus
@@ -251,17 +253,25 @@ func _partie_1() -> void:
 	var vmax: float = 0.0
 	var vmin: float = INF
 	var cap_max: float = 0.0
-	for i in range(6000):
+	var pic3: float = 0.0
+	var fen: float = 0.0
+	var n_ech: int = roundi(Meteo.T_RAFALES / 0.1)
+	for i in range(n_ech):
 		var w: Vector3 = Meteo.vent_monde(i * 0.1, 2000.0)
 		s += w.length()
 		vmax = maxf(vmax, w.length())
 		vmin = minf(vmin, w.length())
 		cap_max = maxf(cap_max, absf(rad_to_deg(atan2(w.z, w.x))))
-	_verif("champ de vent 10 m/s, rafales 16 : moyenne entre 10 et 13, crêtes entre 14 et 19, jamais nul, cap à ±15° de l'est",
-		s / 6000.0 >= 10.0 and s / 6000.0 <= 13.0 and vmax >= 14.0 and vmax <= 19.0 and vmin > 5.0 and cap_max <= 15.5,
-		"moyenne %.1f, de %.1f à %.1f m/s, écart de cap au plus %.1f°" % [s / 6000.0, vmin, vmax, cap_max])
+		fen += w.length() - (Meteo.vent_monde((i - 30) * 0.1, 2000.0).length() if i >= 30 else 0.0)
+		if i >= 30:
+			pic3 = maxf(pic3, fen / 30.0)
+	_verif("champ de vent 10 m/s, rafales 16 : moyenne 10, plus forte moyenne de 3 s 16, jamais nul, cap à ±15° de l'est",
+		absf(s / n_ech - 10.0) < 0.1 and absf(pic3 - 16.0) < 0.3 and vmax < 19.0 and vmin > 1.0 and cap_max <= 15.5,
+		"moyenne %.2f, rafale de 3 s %.2f, de %.1f à %.1f m/s, écart de cap au plus %.1f°" % [s / n_ech, pic3, vmin, vmax, cap_max])
+	_spectre()
 	var sol: Vector3 = Meteo.vent_sol(12.0, 2000.0) if Meteo.actif else Meteo.vent_monde(12.0, 2000.0) * Meteo.K_SOL
 	_verif("vent à hauteur d'homme : 0,72 du relevé", absf(sol.length() - 0.72 * Meteo.vent_monde(12.0, 2000.0).length()) < 1e-3)
+	_noyau_contre_script()
 	# tableau, puis le même avec « ignorer le vent »
 	Meteo.ignorer_vent = false
 	var t1: String = _table("")
@@ -284,6 +294,165 @@ func _partie_1() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
+
+
+## Spectre des rafales : aucune raie ne porte plus de 6 % de la variance ; entre 0,02 et 0,5 Hz, la variance par tiers
+## d'octave suit la forme de Kaimal (à 35 % près) ; et réponse d'un siège vide (1,8 rad/s) aux rafales : l'oscillation
+## (écart type) reste sous le tiers de l'inclinaison moyenne — avec l'ancienne raie à 1,9 rad/s, pour comparaison.
+func _spectre() -> void:
+	var t: PackedFloat32Array = Meteo.table_rafales()
+	var n: int = t.size()
+	var var_t: float = 0.0
+	for x in t:
+		var_t += x * x / n
+	var pire_raie: float = 0.0
+	var ecart: float = 0.0
+	var bandes: Dictionary = {}
+	for k in range(1, 700):
+		# (Goertzel : puissance de la raie k / T)
+		var c: float = 2.0 * cos(TAU * k / n)
+		var s0: float = 0.0
+		var s1: float = 0.0
+		for x in t:
+			var s2: float = x + c * s1 - s0
+			s0 = s1
+			s1 = s2
+		var p: float = 2.0 * (s0 * s0 + s1 * s1 - c * s0 * s1) / (float(n) * n)
+		pire_raie = maxf(pire_raie, p / var_t)
+		var b: int = floori(3.0 * log(k / Meteo.T_RAFALES / 0.02) / log(2.0))
+		bandes[b] = float(bandes.get(b, 0.0)) + p / var_t
+	var r: Array = []
+	for b in range(0, 13):
+		var f: float = 0.02 * pow(2.0, (b + 0.5) / 3.0) * 10.0 / Meteo.U_SPECTRE
+		r.append(float(bandes.get(b, 0.0)) / (105.0 * f / pow(1.0 + 33.0 * f, 5.0 / 3.0)))
+	var moy: float = 0.0
+	for x in r:
+		moy += x / r.size()
+	for x in r:
+		ecart = maxf(ecart, absf(x / moy - 1.0))
+	_verif("spectre des rafales : large bande, forme de Kaimal", pire_raie < 0.06 and ecart < 0.35,
+		"plus forte raie %.1f %% de la variance, écart au plus %.0f %% par tiers d'octave ; écart type %.2f de (rafales − moyen)" % [
+			pire_raie * 100.0, ecart * 100.0, sqrt(var_t)])
+	var v: VehiculeRemontee = _vehicule("siege_doppelmayr_e98_6")
+	var res: Array = []
+	for ancien in [true, false]:
+		v.pendule_repos()
+		var som: Vector2 = Vector2.ZERO
+		var maxi: float = 0.0
+		var nb: int = 0
+		for i in range(60 * 700):
+			var ti: float = i / 60.0
+			var u: float = 10.0 + 6.0 * Meteo.rafale(ti)
+			if ancien:
+				u = 10.0 * (1.0 + 0.25 * sin(0.13 * ti)) + 6.0 * (0.55 * maxf(sin(0.71 * ti + 1.0), 0.0) + 0.45 * maxf(sin(1.9 * ti + 2.0), 0.0))
+			v.poser_air(Vector3(0, 0, u), RHO, 0, false)
+			v.balancer(1.0 / 60.0, false)
+			if ti > 100.0:
+				var a: float = rad_to_deg(absf(v.phi))
+				som += Vector2(a, a * a)
+				maxi = maxf(maxi, a)
+				nb += 1
+		res.append([som.x / nb, sqrt(maxf(som.y / nb - pow(som.x / nb, 2.0), 0.0)), maxi])
+	v.free()
+	print("EFFETS siège vide, vent de face 10 m/s à rafales de 16 (°) : anciennes rafales moyenne %.2f, écart type %.2f, maxi %.2f ; nouvelles %.2f, %.2f, %.2f" % (res[0] + res[1]))
+	_verif("siège vide : plus de résonance entretenue par les rafales", float(res[1][1]) < float(res[0][1]) and float(res[1][2]) < 6.0,
+		"écart type %.2f° contre %.2f°" % [res[1][1], res[0][1]])
+
+
+## Le noyau C++ contre le script : boucle droite de 1 000 m sans gare, quatre véhicules à l'arrêt — vide et chargé, brin
+## montant et brin descendant —, prise au vent et passagers de chacun (set_air_vehicules). Mêmes angles à 3 % près, et
+## ceux de l'équilibre statique ; vent uniforme, puis champ de rafales (set_champ_vent) : mêmes angles à chaque instant.
+func _noyau_contre_script() -> void:
+	if not ClassDB.class_exists("NoyauRemontee"):
+		print("EFFETS (pas de module natif ici : comparaison noyau / script sautée)")
+		return
+	var essai: RefCounted = ClassDB.instantiate("NoyauRemontee")
+	if not essai.has_method("set_air_vehicules"):
+		_verif("module natif du jour (set_air_vehicules)", false, "module ancien : à recompiler")
+		return
+	var boucle: PackedVector3Array = PackedVector3Array([Vector3(3, 0, 0), Vector3(3, 0, -1000), Vector3(-3, 0, -1000), Vector3(-3, 0, 0)])
+	var cumul: PackedFloat32Array = PackedFloat32Array([0.0, 1000.0, 1006.0, 2006.0])
+	for cas in [["siège 6", "siege_doppelmayr_e98_6", 6], ["télécabine 10", "cabine_omega4", 10]]:
+		for w in [Vector3(10, 0, 0), Vector3(20, 0, 0), Vector3(30, 0, 0), Vector3(0, 0, 20), Vector3(0, 0, 40), Vector3(12, 0, 16), Vector3.ZERO]:
+			var champ: bool = w == Vector3.ZERO
+			var n: RefCounted = ClassDB.instantiate("NoyauRemontee")
+			n.set_boucle(boucle, cumul, 2012.0)
+			var abs_s: Array = [300.0, 500.0, 1300.0, 1600.0]
+			var pax: Array = [0, int(cas[2]), 0, int(cas[2])]
+			var vn: Array = []
+			var vs: Array = []
+			var susp: Array = []
+			var ss: PackedFloat64Array = PackedFloat64Array()
+			var tr: PackedFloat32Array = PackedFloat32Array()
+			var fa: PackedFloat32Array = PackedFloat32Array()
+			var ch: PackedFloat32Array = PackedFloat32Array()
+			for i in range(4):
+				var a: VehiculeRemontee = _vehicule(cas[1])
+				var b: VehiculeRemontee = _vehicule(cas[1])
+				var montee: bool = i < 2
+				b.transform = Transform3D(Basis.looking_at(Vector3.FORWARD if montee else Vector3.BACK, Vector3.UP),
+					Vector3(3 if montee else -3, 0, -float(abs_s[i]) if montee else -(2006.0 - float(abs_s[i]))))
+				vn.append(a)
+				vs.append(b)
+				susp.append(a._susp)
+				ss.append(abs_s[i])
+				var k: Vector2 = a.cxs_vent(pax[i]) * 0.5 * RHO
+				tr.append(k.x)
+				fa.append(k.y)
+				ch.append(OccupationRemontees.PAX_KG * int(pax[i]))
+			var v0: VehiculeRemontee = vn[0]
+			n.set_constantes({"vitesse": 0.0, "fixe": false, "sens_droite": true, "signe_montee": 1.0, "cabine": v0.cabine,
+				"masse": v0.masse, "charge_montee": 0.0, "longueur_pendule": v0.longueur_pendule, "pivot": v0.pivot, "guide_l": 0.0,
+				"amort": v0.amortissement(), "zeta_propre": v0.zeta_fixe(), "zeta_marche": v0.zeta_marche(), "dv_pince": 0.0})
+			n.set_vehicules(vn, [], susp, [], ss, PackedFloat32Array(), PackedFloat32Array())
+			n.set_air_vehicules(tr, fa, ch, VehiculeRemontee.AIR_MAX)
+			n.set_rafales(Meteo.table_rafales(), Meteo.PAS_RAFALES)
+			var dir: Vector3 = Vector3(0.6, 0.0, -0.8)
+			var pire: float = 0.0
+			var pire_st: float = 0.0
+			var ph: Array = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+			var pn: Array = ph.duplicate()
+			for j in range(60 * 150):
+				var t: float = j / 60.0
+				var rampe: float = minf(t / 20.0, 1.0)
+				if champ:
+					n.set_champ_vent(dir, 12.0 * rampe, 6.0 * rampe, t, dir / 12.0)
+				else:
+					n.set_vent(w * rampe, 0.0)
+				n.etape(1.0 / 60.0, 0.0, Vector3.ZERO, false, false, 0.0, 0.0, 800.0, false)
+				for i in range(4):
+					var b: VehiculeRemontee = vs[i]
+					var u: Vector3 = w * rampe
+					if champ:
+						u = dir * maxf(12.0 * rampe + 6.0 * rampe * Meteo.rafale(t - b.position.dot(dir) / 12.0), 0.0)
+					var m0: float = b.masse
+					b.masse = m0 + ch[i]
+					b.poser_air(u, RHO, pax[i], false)
+					b.balancer(1.0 / 60.0, false)
+					b.masse = m0
+					if champ and t > 25.0:
+						pire = maxf(pire, rad_to_deg(maxf(absf(b.phi - vn[i].phi), absf(b.psi - vn[i].psi))))
+					elif t >= 90.0:
+						ph[i] += Vector2(b.psi, b.phi) / 3600.0
+						pn[i] += Vector2(vn[i].psi, vn[i].phi) / 3600.0
+			var detail: String = ""
+			if not champ:
+				for i in range(4):
+					var g: Vector2 = pn[i] * rad_to_deg(1.0)
+					detail += " %.2f/%.2f" % [absf(g.x), absf(g.y)]
+					var m: float = v0.masse + ch[i]
+					for ax in range(2):
+						var th: float = atan(float((tr if ax == 0 else fa)[i]) * pow(w.x if ax == 0 else w.z, 2.0) / (m * 9.81))
+						# (vent oblique : la borne et l'arctangente se prennent axe par axe)
+						if th > 0.0:
+							pire = maxf(pire, absf(pn[i][ax] - ph[i][ax]) / th)
+							pire_st = maxf(pire_st, absf(absf(pn[i][ax]) - th) / th)
+				_verif("noyau = script, %s, vent (%.0f, %.0f) m/s : montée vide, chargé, descente vide, chargé" % [cas[0], w.x, w.z],
+					pire <= 0.03 and pire_st <= 0.03, "psi/phi%s ° ; écart au plus %.2f %% entre eux, %.2f %% à l'équilibre" % [detail, pire * 100.0, pire_st * 100.0])
+			else:
+				_verif("noyau = script, %s, champ de rafales 12 à 18 m/s oblique" % cas[0], pire <= 0.05, "écart instantané au plus %.3f°" % pire)
+			for v in vn + vs:
+				v.free()
 
 
 func _tirages() -> Dictionary:

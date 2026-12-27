@@ -92,6 +92,8 @@ static var ignorer_vent: bool = false
 static var cond: Dictionary = {}
 static var _reel: Dictionary = {}               # dernier relevé réel (vide : jamais reçu)
 static var _charge: bool = false
+## Vent imposé pour les essais : --vent=<m/s>[,<cap d'où il vient, 270 par défaut>[,<rafales, 1,4 × le vent>]]
+static var vent_force: Array = []
 
 var _http: HTTPRequest = null
 var _t: float = 0.0
@@ -101,6 +103,7 @@ static func _init_une_fois() -> void:
 	if _charge:
 		return
 	_charge = true
+	table_rafales()              # (avant les fils de construction des lignes, qui la donnent au noyau)
 	var c: ConfigFile = ConfigFile.new()
 	if c.load(FICHIER) == OK:
 		var m: String = String(c.get_value("meteo", "mode", "reelle"))
@@ -116,6 +119,10 @@ static func _init_une_fois() -> void:
 				force = true
 		elif a == "--ignorer-vent":
 			ignorer_vent = true
+		elif a.begins_with("--vent="):
+			var vf: PackedStringArray = a.substr(7).split(",")
+			vent_force = [maxf(vf[0].to_float(), 0.0), vf[1].to_float() if vf.size() > 1 else 270.0,
+				maxf(vf[2].to_float(), 0.0) if vf.size() > 2 else maxf(vf[0].to_float(), 0.0) * 1.4]
 	if DisplayServer.get_name() == "headless" and not force:
 		actif = false
 	_calculer()
@@ -160,6 +167,13 @@ static func _calculer() -> void:
 	else:
 		cond = {"temp": -3.0, "vent": 2.5, "rafales": 4.5, "dir": 310.0, "nuages": 0.0, "neige": 0.0, "visibilite": VIS_CLAIR,
 			"code": 0, "hr": 55.0, "source": "grand beau" if mode == "beau" else "réelle : en attente (grand beau)"}
+	if not vent_force.is_empty():
+		cond["vent"] = vent_force[0]
+		cond["dir"] = vent_force[1]
+		cond["rafales"] = maxf(vent_force[2], vent_force[0])
+		for e in cond.get("etages", []):
+			for n in ["vent", "dir", "rafales"]:
+				e[n] = cond[n]
 
 
 func _ready() -> void:
@@ -179,6 +193,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_maj_vent_vue(delta)
 	_t += delta
 	if _t >= PERIODE_S:
 		_t = 0.0
@@ -326,18 +341,103 @@ static func vent_sol(t: float, altitude: float) -> Vector3:
 	return vent_monde(t, altitude) * K_SOL
 
 
-## Vent au sol (m/s, vers où il souffle) à l'instant t : vent moyen et rafales du moment, en sommes de sinus (sans
-## hasard : mêmes images d'une partie à l'autre) ; la direction flotte de ±15°.
-## `altitude` : celle où l'on est (défaut : celle de la vue).
-static func vent_monde(t: float, altitude: float = altitude_vue) -> Vector3:
+## Rafales (27/12/2026) : turbulence à large bande au lieu de deux sinus. L'ancienne raie à 1,9 rad/s tombait sur la
+## pulsation propre d'un siège (1,8 rad/s) et le faisait résonner. Spectre longitudinal de Kaimal et al. (1972,
+## J. Royal Met. Soc. 98), couche de surface neutre : n·S(n)/u*² = 105·f / (1 + 33·f)^(5/3), f = n·z/U ; pris une
+## fois pour toutes à z = 10 m et U = U_SPECTRE (ESTIMÉ : le spectre glisse vers l'aigu quand le vent forcit).
+## Synthèse : N_RAIES sinus d'amplitude √(2·S·Δn), fréquences de 1/T_RAFALES à N_MAX_HZ en progression géométrique,
+## arrondies aux multiples de 1/T_RAFALES (table qui se referme sur elle-même), phases tirées d'une graine fixe (mêmes
+## images d'une partie à l'autre). Échelle : la plus forte moyenne sur 3 s vaut 1 (définition de la rafale, OMM n° 8),
+## donc vent = moyen + (rafales − moyen) × rafale(t) ; moyenne nulle : le vent moyen est celui du relevé.
+const T_RAFALES: float = 1024.0          # s
+const PAS_RAFALES: float = 0.125         # s
+const N_RAIES: int = 72
+const N_MAX_HZ: float = 1.0
+const U_SPECTRE: float = 12.0            # m/s
+static var _rafales: PackedFloat32Array = PackedFloat32Array()
+
+
+static func table_rafales() -> PackedFloat32Array:
+	if not _rafales.is_empty():
+		return _rafales
+	var n: int = roundi(T_RAFALES / PAS_RAFALES)
+	var t: PackedFloat32Array = PackedFloat32Array()
+	t.resize(n)
+	var g: RandomNumberGenerator = RandomNumberGenerator.new()
+	g.seed = 19720
+	var q: float = pow(N_MAX_HZ * T_RAFALES, 1.0 / (N_RAIES - 1))
+	var vus: Dictionary = {}
+	for i in range(N_RAIES):
+		var k: int = roundi(pow(q, i))
+		while vus.has(k):
+			k += 1                   # (graves : une raie par multiple)
+		vus[k] = true
+	var ks: Array = vus.keys()
+	for i in range(ks.size()):
+		var k: int = ks[i]
+		var bas: float = float(ks[i - 1] + k) * 0.5 if i > 0 else 0.5
+		var haut: float = float(ks[i + 1] + k) * 0.5 if i < ks.size() - 1 else float(k) + 0.5
+		var f: float = float(k) / T_RAFALES * 10.0 / U_SPECTRE
+		var a: float = sqrt(2.0 * 105.0 * f / pow(1.0 + 33.0 * f, 5.0 / 3.0) / float(k) * (haut - bas))
+		# (sinus par récurrence : trois opérations par point, la table entière se remplit en quelques centièmes de s)
+		var w: float = TAU * float(k) / float(n)
+		var ph: float = g.randf() * TAU
+		var c: float = 2.0 * cos(w)
+		var x0: float = a * sin(ph - w)
+		var x1: float = a * sin(ph)
+		for j in range(n):
+			t[j] += x1
+			var x2: float = c * x1 - x0
+			x0 = x1
+			x1 = x2
+	# (échelle : plus forte moyenne glissante sur 3 s)
+	var m: int = roundi(3.0 / PAS_RAFALES)
+	var s: float = 0.0
+	for j in range(m):
+		s += t[j]
+	var pic: float = s
+	for j in range(n):
+		s += t[(j + m) % n] - t[j]
+		pic = maxf(pic, s)
+	var e: float = float(m) / pic
+	for j in range(n):
+		t[j] *= e
+	_rafales = t
+	return _rafales
+
+
+## Rafale à l'instant t : 0 en moyenne, 1 à la plus forte (moyenne sur 3 s).
+static func rafale(t: float) -> float:
+	var tab: PackedFloat32Array = _rafales if not _rafales.is_empty() else table_rafales()
+	var x: float = fposmod(t, T_RAFALES) / PAS_RAFALES
+	var i: int = int(x)
+	var n: int = tab.size()
+	return lerpf(tab[i % n], tab[(i + 1) % n], x - i)
+
+
+## Les rafales voyagent avec le vent moyen (turbulence figée de Taylor) : en un point `pos` (monde), on reçoit à t ce qui
+## passait à l'origine à t − pos·AVANCE. Vecteur en s/m, du vent moyen au point météo (le même partout et sans le
+## flottement de la direction : sinon le retard, à des kilomètres de l'origine, courrait plus vite que le temps).
+static func avance_rafales() -> Vector3:
+	_init_une_fois()
+	var vers: float = deg_to_rad(float(cond.get("dir", 0.0)) + 180.0)
+	return Vector3(sin(vers), 0.0, -cos(vers)) / maxf(float(cond.get("vent", 0.0)), 3.0)
+
+
+## Vent à 10 m du sol sans les rafales : [direction où il souffle (unitaire, flotte de ±15°), moyen, rafales − moyen].
+static func vent_moyen(t: float, altitude: float) -> Array:
 	_init_une_fois()
 	var v0: float = a_altitude("vent", altitude)
-	var g: float = maxf(a_altitude("rafales", altitude, v0), v0)
-	var v: float = v0 * (1.0 + 0.25 * sin(0.13 * t)) + (g - v0) * (0.55 * maxf(sin(0.71 * t + 1.0), 0.0)
-		+ 0.45 * maxf(sin(1.9 * t + 2.0), 0.0))
 	# « vient du » nord (0°) : souffle vers le sud (+z) ; repère du jeu : x vers l'est, −z vers le nord
 	var vers: float = deg_to_rad(a_altitude("dir", altitude) + 180.0 + 15.0 * sin(0.021 * t))
-	return Vector3(sin(vers), 0.0, -cos(vers)) * maxf(v, 0.0)
+	return [Vector3(sin(vers), 0.0, -cos(vers)), v0, maxf(a_altitude("rafales", altitude, v0) - v0, 0.0)]
+
+
+## Vent (m/s, vers où il souffle) à l'instant t : vent moyen et rafales du moment, sans hasard (mêmes images d'une
+## partie à l'autre) ; la direction flotte de ±15°. `altitude` : celle où l'on est (défaut : celle de la vue).
+static func vent_monde(t: float, altitude: float = altitude_vue) -> Vector3:
+	var m: Array = vent_moyen(t, altitude)
+	return (m[0] as Vector3) * maxf(float(m[1]) + float(m[2]) * rafale(t), 0.0)
 
 
 ## Ciel, soleil, brouillard : l'état du jour (CycleJour.etat) voilé par les nuages. Ciel couvert : soleil direct
@@ -378,9 +478,50 @@ static func _vis_relevee(v: float) -> float:
 
 ## Densité du voile d'air (brouillard exponentiel) : nulle par temps clair — contraste entier jusqu'à l'horizon
 ## (consigne de l'utilisateur, 09/12/2026 : « laisse le contraste à fond ») ; sinon 1 % de contraste à la visibilité.
+## Neige qui tombe et vent fort : la neige soulevée s'y ajoute (densite_chasse).
 static func densite_voile() -> float:
 	var v: float = visibilite()
-	return 0.0 if v >= VIS_CLAIR else DENSITE_VIS / v
+	return (0.0 if v >= VIS_CLAIR else DENSITE_VIS / v) + densite_chasse()
+
+
+## Neige soufflée (27/12/2026). Vent à 10 m où la neige sèche commence à partir, selon sa température (°C) : Li et
+## Pomeroy 1997 (J. Appl. Meteorol. 36), moyenne de seize stations : 9,43 + 0,18·T + 0,0033·T² (7,7 m/s à −15 °C, 8,5 à
+## −6 °C) ; neige humide (0 °C et plus) : 9,9 m/s. Altitude inconnue : la température au point météo.
+static func seuil_transport(temp: float) -> float:
+	if temp >= 0.0:
+		return 9.9
+	var t: float = maxf(temp, -27.0)
+	return 9.43 + 0.18 * t + 0.0033 * t * t
+
+
+## Flux de neige soufflée, sans unité : q = ((U − U_seuil) / 12)³, donc 1 pour 12 m/s d'excès, vers 20 m/s de vent à 10 m
+## (loi en cube de l'excès, ESTIMÉ ; les flux mesurés croissent comme U³ à U⁴). 0,02 à 12 m/s, 0,25 à 16, 6 à 30.
+static func flux_neige(u: float, temp: float) -> float:
+	return pow(maxf(u - seuil_transport(temp), 0.0) / 12.0, 3.0)
+
+
+## Extinction ajoutée à hauteur d'homme par la neige soulevée (1/m) : K_CHASSE · q · intensité de la neige qui tombe.
+## K_CHASSE calé sur la définition du blizzard (400 m de visibilité à 56 km/h, soit 15,6 m/s) — ESTIMÉ : 100 m à 20 m/s ; plafond :
+## 40 m de visibilité. Sans neige qui tombe, la neige court au ras du sol (NeigeSoufflee) et l'air reste clair.
+const K_CHASSE: float = 0.055
+const VIS_CHASSE_MIN: float = 40.0
+static var u_vue: float = 0.0                   # vent à 10 m là où est la vue, lissé sur 4 s (posé par _maj_vent_vue)
+static func densite_chasse() -> float:
+	if not actif or u_vue <= 7.0:
+		return 0.0
+	return minf(K_CHASSE * flux_neige(u_vue, temperature_a(altitude_vue)) * flocons(), DENSITE_VIS / VIS_CHASSE_MIN)
+
+
+## Vent donné aux nuanceurs (pn_vent : direction x et z, vitesse à 10 m du moment, chemin de l'air en m) et à la brume.
+## Le chemin est la somme de vitesse × temps : les voiles de neige accélèrent dans la rafale sans sauter.
+static var chemin_air: float = 0.0
+func _maj_vent_vue(delta: float) -> void:
+	var w: Vector3 = vent_monde(Time.get_ticks_msec() / 1000.0)
+	var u: float = w.length()
+	u_vue = lerpf(u_vue, u, 1.0 - exp(-delta / 4.0))
+	chemin_air = fposmod(chemin_air + u * delta, 6000.0)
+	var d: Vector3 = w / u if u > 0.01 else Vector3.ZERO
+	RenderingServer.global_shader_parameter_set("pn_vent", Vector4(d.x, d.z, u, chemin_air))
 
 
 static func visibilite() -> float:

@@ -805,13 +805,6 @@ func _etape_gdscript_cache_loin() -> bool:
 	return false
 
 
-## Vent et air à mi-ligne (les bennes le reçoivent dans _poser_cabine : VehiculeRemontee.poser_air).
-func _maj_vent() -> void:
-	var alt: float = global_position.y + y_cable(longueur_h() * 0.5, true)
-	_rho_air = Meteo.rho(alt)
-	_vent_local = global_basis.inverse() * vent_monde(Time.get_ticks_msec() / 1000.0, alt)
-
-
 func _process_corps(delta: float) -> void:
 	if not pret:
 		return
@@ -1293,7 +1286,7 @@ func _placer(i: int) -> void:
 		v.masse = m0 + OccupationRemontees.PAX_KG * passagers_cabine(i)
 		# (vent sur la benne, en ligne : avant le 27/12/2026 les téléphériques ne recevaient aucun vent)
 		v.places_benne = places_cabine()
-		v.poser_air(_vent_local, _rho_air, 0, zone_vehicule(i) != "ligne")
+		v.poser_air(vent_en(v.position), _rho_air, 0, zone_vehicule(i) != "ligne")
 		v.balancer(_dt, zone_vehicule(i) != "ligne")
 		v.masse = m0
 	var porte: float = 0.0

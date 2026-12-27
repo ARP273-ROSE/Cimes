@@ -1484,7 +1484,8 @@ var _rho_air: float = Meteo.RHO_REF
 var _k2_air: Vector2 = Vector2.ZERO
 
 
-## ½·ρ·Cx·S (kg/m) de travers et de face du véhicule moyen du brin montant (noyau C++ : un seul pour la ligne).
+## ½·ρ·Cx·S (kg/m) de travers et de face du véhicule moyen du brin montant (modules C++ d'avant le 27/12/2026 : un seul
+## pour la ligne ; le module du jour a la prise de chaque véhicule, _maj_air_vehicules).
 func _aire_vent2() -> Vector2:
 	if teleski() or _vehicules.is_empty():
 		return Vector2.ZERO
@@ -1500,7 +1501,52 @@ func _maj_vent() -> void:
 	var alt: float = global_position.y + y_cable(longueur_h() * 0.5, true)
 	_rho_air = Meteo.rho(alt)
 	_k2_air = _aire_vent2()
-	_vent_local = global_basis.inverse() * vent_monde(Time.get_ticks_msec() / 1000.0, alt)
+	var t: float = Time.get_ticks_msec() / 1000.0
+	_champ_vent = []
+	if Meteo.actif and vent_actif:
+		# (champ : les rafales courent le long de la ligne avec le vent moyen, au lieu de saisir tous les véhicules ensemble)
+		var m: Array = Meteo.vent_moyen(t, alt)
+		var av: Vector3 = Meteo.avance_rafales()
+		var inv: Basis = global_basis.inverse()
+		_champ_vent = [inv * (m[0] as Vector3), m[1], m[2], t - global_position.dot(av), inv * av]
+		_vent_local = vent_en(Vector3(0.0, 0.0, -longueur_h() * 0.5))
+	else:
+		_vent_local = global_basis.inverse() * vent_monde(t, alt)
+
+
+## Champ de vent du moment dans le repère de la ligne : [direction, moyen, rafales − moyen, t à l'origine de la ligne,
+## avance des rafales (s/m)] ; vide : vent uniforme (_vent_local). Même calcul que NoyauRemontee.vent_en.
+var _champ_vent: Array = []
+
+
+func vent_en(p: Vector3) -> Vector3:
+	if _champ_vent.is_empty():
+		return _vent_local
+	return (_champ_vent[0] as Vector3) * maxf(float(_champ_vent[1])
+		+ float(_champ_vent[2]) * Meteo.rafale(float(_champ_vent[3]) - p.dot(_champ_vent[4])), 0.0)
+
+
+## Air de chaque véhicule pour le noyau C++ : prise au vent de travers et de face, passagers — ce que _placer donne à
+## VehiculeRemontee.poser_air. Refait deux fois par seconde (le nombre de passagers ne change qu'en gare, à l'abri).
+var _air_t: float = 99.0
+func _maj_air_vehicules(delta: float) -> void:
+	_air_t += delta
+	if _air_t < 0.5 or _noyau == null or teleski() or _vehicules.is_empty() or not _noyau.has_method("set_air_vehicules"):
+		return
+	_air_t = 0.0
+	var tr: PackedFloat32Array = PackedFloat32Array()
+	var fa: PackedFloat32Array = PackedFloat32Array()
+	var ch: PackedFloat32Array = PackedFloat32Array()
+	for a in [tr, fa, ch]:
+		a.resize(_vehicules.size())
+	var xm: float = signf(_x_brin(true))
+	for i in range(_vehicules.size()):
+		var pax: int = passagers(i, _cote(_point_cable(float(_vehicules[i][1]))[0]) == xm)
+		var k: Vector2 = (_vehicules[i][0] as VehiculeRemontee).cxs_vent(pax) * 0.5 * _rho_air
+		tr[i] = k.x
+		fa[i] = k.y
+		ch[i] = OccupationRemontees.PAX_KG * pax
+	_noyau.set_air_vehicules(tr, fa, ch, VehiculeRemontee.AIR_MAX)
 
 
 static func reglages_de(cle_ligne: String) -> Dictionary:
@@ -6889,6 +6935,7 @@ func _process_corps(delta: float) -> void:
 ## Le noyau C++ (gdextension/, classe NoyauRemontee) fait, pour toute la
 ## ligne et en un seul appel par image, ce que la boucle GDScript ci-dessous
 ## faisait véhicule par véhicule (demande d'un utilisateur du 26/10/2026 : « va
+	_maj_air_vehicules(delta)
 ## falloir te pencher sur le C++ »). Absent (PWA sans module, plate-forme non
 ## compilée) ou ligne particulière (tronçons jumelés, 3S, téléphérique,
 ## téléski à magasin) : la boucle GDScript, inchangée.
@@ -7005,6 +7052,9 @@ func _precalculer_calages() -> void:
 		if not (py is PyloneRemontee) or (py as PyloneRemontee)._paires[true].is_empty():
 			continue
 		var d0: float = float(_pyl[k][1]) - CALAGE_DEMI
+	if n.has_method("set_rafales"):
+		n.set_rafales(Meteo.table_rafales(), Meteo.PAS_RAFALES)
+	_air_t = 99.0
 		var tabs: Array = []
 		for montee in [true, false]:
 			var t: PackedFloat32Array = PackedFloat32Array()
@@ -7041,8 +7091,13 @@ func _etape_noyau(delta: float) -> void:
 		_lointains_a_poser = false
 		_noyau.set_lointains(_rids_loin, _rels_loin, LOINTAINS_DES, _vehicules_jusqua)
 	_noyau.set_vitesse(vitesse)
-	if _noyau.has_method("set_vent"):
-		# (le noyau n'a qu'un ½ρCxS : celui de face ; le vent de travers est réduit de √(travers/face), même force)
+	if _noyau.has_method("set_air_vehicules") and not teleski():
+		if _champ_vent.is_empty():
+			_noyau.set_vent(_vent_local, _k2_air.y)
+		else:
+			_noyau.set_champ_vent(_champ_vent[0], _champ_vent[1], _champ_vent[2], _champ_vent[3], _champ_vent[4])
+	elif _noyau.has_method("set_vent"):
+		# (module d'avant le 27/12/2026 : un seul ½ρCxS, celui de face ; vent de travers réduit de √(travers/face))
 		var k2: Vector2 = _k2_air
 		_noyau.set_vent(_vent_local * Vector3(sqrt(k2.x / maxf(k2.y, 1e-6)), 1.0, 1.0), k2.y)
 	var actives: bool = charges_ponctuelles_actives() and _mat_cable != null and _n_appuis >= 2
@@ -9553,7 +9608,7 @@ func _placer(i: int) -> void:
 		if z[0] == "ligne" or not guide_psi():
 			v.psi0 = v.psi0_joueur if not is_nan(v.psi0_joueur) else (v.psi0_tire if montee_v else 0.0)
 		# (air : traînée dans le pendule, en ligne seulement — en gare, abrité)
-		v.poser_air(_vent_local, _rho_air, int(round(charge / OccupationRemontees.PAX_KG)), z[0] != "ligne")
+		v.poser_air(vent_en(v.position), _rho_air, int(round(charge / OccupationRemontees.PAX_KG)), z[0] != "ligne")
 		v.dv_pince = dv_pince()
 		v.limite_psi = limite_guide(s)
 		# siège à pince fixe : pas de guide en gare, il balance librement autour de la poulie
