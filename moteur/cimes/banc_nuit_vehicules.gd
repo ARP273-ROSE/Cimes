@@ -146,6 +146,10 @@ static func boite(v: Node3D) -> AABB:
 ## Vitres d'un véhicule : matières transparentes de ses maillages (surfaces, surcharges). [nombre, lueur la plus faible]
 static func lueur_vitres(v: Node3D) -> Array:
 	var vues: Dictionary = {}
+	var peints: Dictionary = {}              # numéros et logos peints : transparents, ombrés la nuit, pas des vitres
+	for e2 in RemonteeKit._peintures:
+		if int(e2[2]) == RemonteeKit.PEINT_OMBRE:
+			peints[(e2[0] as WeakRef).get_ref()] = true
 	for n in v.find_children("*", "GeometryInstance3D", true, false):
 		var gi: GeometryInstance3D = n
 		if not gi.is_visible_in_tree():
@@ -166,7 +170,7 @@ static func lueur_vitres(v: Node3D) -> Array:
 				if mm.surface_get_material(k2) != null:
 					mats.append(mm.surface_get_material(k2))
 		for m2 in mats:
-			if m2 is StandardMaterial3D and (m2 as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED \
+			if m2 is StandardMaterial3D and not peints.has(m2) and (m2 as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED \
 					and (m2 as StandardMaterial3D).shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
 				vues[m2] = true
 	var mini_: float = INF
