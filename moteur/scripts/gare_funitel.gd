@@ -40,8 +40,12 @@ static func fiche(lg: LigneRemontee, aval: bool) -> Dictionary:
 static func cotes(lg: LigneRemontee, aval: bool) -> Dictionary:
 	var R: float = lg.voie * 0.5
 	var zf: float = lg.l_gare + R + 4.7
-	return {"R": R, "W": R + 4.75, "z0": 0.4 + _devant(lg, aval), "zf": zf, "xm": lg.rayon_poulie(aval) + lg.e_funitel() * 0.5 + 0.7,
-		"zs": lg.l_gare + lg.recul_poulie(aval) + lg.rayon_poulie(aval) + 1.2,
+	var zs: float = lg.l_gare + lg.recul_poulie(aval) + lg.rayon_poulie(aval) + 1.2
+	# (gare intermédiaire que les cabines traversent vers l'autre tronçon : la halle va d'un trait jusqu'au bout, sans
+	# salle des poulies ni mur de fond)
+	var traverse: bool = lg.lien(aval) != null
+	return {"R": R, "W": R + 4.75, "z0": 0.4 + _devant(lg, aval), "zf": zs if traverse else zf, "zp": zf, "traverse": traverse,
+		"xm": lg.rayon_poulie(aval) + lg.e_funitel() * 0.5 + 0.7, "zs": zs,
 		"y_ouv": lg.H_CABLE_GARE + 1.15, "y_plafond": lg.H_CABLE_GARE + LigneRemontee.Y_CAPOT}
 
 
@@ -99,10 +103,12 @@ static func boites(lg: LigneRemontee, f: Dictionary, aval: bool) -> Array:
 	for sx in [-1.0, 1.0]:
 		for s in (_cote(f, c) if bool(f.get("flancs", true)) else []):
 			mur.call(Vector2(sx * float(c["W"]), s[0]), Vector2(sx * float(c["W"]), s[1]))
-		mur.call(Vector2(sx * float(c["xm"]), c["zf"]), Vector2(sx * float(c["xm"]), c["zs"]))
+		if not bool(c["traverse"]):
+			mur.call(Vector2(sx * float(c["xm"]), c["zf"]), Vector2(sx * float(c["xm"]), c["zs"]))
 		if bool(f.get("flancs", true)):
 			mur.call(Vector2(sx * (float(c["R"]) + PASSAGE), c["z0"]), Vector2(sx * float(c["W"]), c["z0"]))
-	mur.call(Vector2(-float(c["xm"]), c["zs"]), Vector2(c["xm"], c["zs"]))
+	if not bool(c["traverse"]):
+		mur.call(Vector2(-float(c["xm"]), c["zs"]), Vector2(c["xm"], c["zs"]))
 	return out
 
 
@@ -111,7 +117,8 @@ static func _cote(f: Dictionary, c: Dictionary) -> Array:
 	var z1: float = c["zf"]
 	if not bool(f.get("porte_cote", false)):
 		return [[c["z0"], z1]]
-	return [[c["z0"], z1 - 3.0 - PORTE_COTE], [z1 - 3.0, z1]]
+	var zp: float = c["zp"]
+	return [[c["z0"], zp - 3.0 - PORTE_COTE], [zp - 3.0, z1]]
 
 
 const Z_POTEAU: float = 1.6
@@ -374,13 +381,16 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 			bas.append([Vector2(sx * W, s[0]), Vector2(sx * W, s[1])])
 		if flancs:
 			poser.call(murs, [[Vector2(sx * W, z0), Vector2(sx * W, zf)]], Vector2(sx, 0), bas)
+		if bool(c["traverse"]):
+			continue
 		# fond : ouvert en bas de part et d'autre de la salle des poulies, bandes hautes en linteau
 		poser.call(murs, [[Vector2(sx * xm, zf), Vector2(sx * W, zf)]], Vector2(0, 1), [])
 		poser.call(salle, [[Vector2(sx * xm, zf), Vector2(sx * xm, zs)]], Vector2(sx, 0), [[Vector2(sx * xm, zf), Vector2(sx * xm, zs)]])
 		# jambages des portes
 		for x in [xm + 0.1, W - 0.12]:
 			RemonteeKit.boite_en(n, Vector3(0.24, float(murs[0]["h"]) + 1.0, 0.24), Vector3(sx * x, float(murs[0]["h"]) * 0.5 - 0.5, zf), acier)
-	poser.call(salle, [[Vector2(-xm, zs), Vector2(xm, zs)]], Vector2(0, 1), [[Vector2(-xm, zs), Vector2(xm, zs)]])
+	if not bool(c["traverse"]):
+		poser.call(salle, [[Vector2(-xm, zs), Vector2(xm, zs)]], Vector2(0, 1), [[Vector2(-xm, zs), Vector2(xm, zs)]])
 	# façade : pleine au-dessus des deux passages, trumeau au milieu, jambages aux angles
 	var y_o: float = c["y_ouv"]
 	var y: float = 0.0
@@ -448,7 +458,8 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 		es += float(b.get("dx", 0.0))
 	var toit: String = f.get("toit", "peinture_anthracite")
 	_toit(n, f, W + et, z0 - et, zf + et, H, String(murs[-1]["m"]))
-	RemonteeKit.boite_en(n, Vector3(2.0 * (xm + es + deb), 0.22, zs - zf + es + deb), Vector3(0, H_s + 0.02, (zf + zs + es + deb) * 0.5), toit)
+	if not bool(c["traverse"]):
+		RemonteeKit.boite_en(n, Vector3(2.0 * (xm + es + deb), 0.22, zs - zf + es + deb), Vector3(0, H_s + 0.02, (zf + zs + es + deb) * 0.5), toit)
 	if H_s > H + 0.3:
 		_bande(n, Vector2(-xm, zf), Vector2(xm, zf), Vector2(0, -1), H, 0.0, {"h": H_s - H, "m": String(salle[-1]["m"])})
 	if bool(f.get("auvent", false)):
