@@ -110,7 +110,9 @@ const LUMINEUX: Array = [
 	"« remontee_vitre", "« remontee_vitrage", "Reglette", "TetesCandelabres", "« texte_lumineux »", "« frontale_lentille »",
 	"« plan_pistes_ecran »", "StadeNocturne/", "Dameuses/", "skieur.gdshader", "facade.gdshader", "LampeGalerie",
 	# halls souterrains du funiculaire : éclairés à toute heure
-	"StationHalls/"]
+	"StationHalls/",
+	# rames et tunnel du funiculaire souterrain (pupitres, phares, issues de secours) ; vitres des trains éclairés
+	"Cabin/", "Tunnel/", "« vitrage » | Trains/"]
 ## Sans ombrage, mais teintés par l'heure (main._maj_jour, ou pn_jour dans leur nuanceur).
 const TEINTES: Array = ["vehicules_lod", "pylones_lod", "vehicules_ouverts_lod", "pn_jour", "« texte_peint »", "« bleu_de_trace »",
 	"« voute_sombre »", "peinture", "Faune/", "TunnelPiste/Sortie/Bache"]
