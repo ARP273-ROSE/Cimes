@@ -64,3 +64,18 @@ jobs:
       - run: pip install -r requirements.txt pytest pillow
       - run: cargo build --release --locked -p cimes-outils
       - run: QT_QPA_PLATFORM=offscreen python -m pytest tests -q
+
+  # verrous, remplacement de dossiers et reprise des téléchargements : ce que Windows fait autrement
+  lanceur-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.14"
+      - run: pip install -r requirements.txt pytest pillow
+      - run: python -m pytest tests/test_packs.py tests/test_packs_reseau.py tests/test_stations_en_ligne.py -q
+        env:
+          QT_QPA_PLATFORM: offscreen
