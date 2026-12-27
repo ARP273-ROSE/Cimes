@@ -78,6 +78,12 @@ const COULEURS: Dictionary = {
 	"toit_noir": [Color(0.05, 0.05, 0.06), 0.30, 0.40],        # voûte Poma / Ingélo
 	"rouge_val": [Color(0.74, 0.07, 0.09), 0.45, 0.15],        # liseré Val d'Isère
 	"mousse_rouge": [Color(0.82, 0.14, 0.08), 0.85, 0.0],      # protections des poteaux
+	# parements des gares de funitel (GareFunitel), d'après photos — teintes ESTIMÉES
+	"bois_blond": [Color(0.74, 0.55, 0.27), 0.82, 0.0],
+	"crepi_gris": [Color(0.72, 0.69, 0.68), 0.95, 0.0],
+	"tole_grise": [Color(0.40, 0.40, 0.38), 0.55, 0.25],
+	"tole_brune": [Color(0.17, 0.12, 0.11), 0.60, 0.20],
+	"cuivre_brun": [Color(0.33, 0.24, 0.23), 0.70, 0.15],
 	"bois_meleze": [Color(0.56, 0.36, 0.19), 0.80, 0.0],       # bardage des gares de télécabine
 	"crepi": [Color(0.86, 0.84, 0.79), 0.95, 0.0],
 	# téléskis (photos Commons : Poma, Doppelmayr, enrouleurs)

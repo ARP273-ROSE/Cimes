@@ -1,0 +1,226 @@
+class_name PyloneFunitel
+extends RefCounted
+## Pylônes de funitel décrits par la station (réglage de ligne « dessin_pylones »), à la place des deux formes communes
+## (PyloneRemontee._portique_bas_funitel, _tour_funitel). Rien n'est propre à une ligne : la fiche donne la forme et ses
+## cotes, relevées sur les photos de chaque appareil (hors dépôt) et toutes ESTIMÉES, l'écart des câbles pour étalon.
+##   {"forme": "monofut" | "treillis" | "tubes" | "portique",
+##    "tete": [x, z], "fruit": [x, z]   côtés du fût en tête (m), élargissement vers le pied (m par m de hauteur),
+##    "col": m                          hauteur du haut du fût, d'aplomb, avant que les jambes s'écartent,
+##    "rayon": m                        jambe (rayon du tube, ou demi-côté d'une jambe en caisson) ; monofût : rayon en tête,
+##    "caisson": bool                   jambes de section carrée,
+##    "panneau": m, "croix": bool       hauteur des panneaux ; croix de Saint-André, ou ceintures seules,
+##    "poutre": m, "mailles": n, "biais": bool   hauteur de la traverse, triangles de sa ferme, bouts en biais,
+##    "balcons": "trains" | "secours" | ""       passerelle le long de chaque train ; nacelle d'accès au brin extérieur,
+##    "echelle": "droite" | "crinoline" | "gainee", "matelas": bool, "matiere": nom de RemonteeKit.COULEURS,
+##    "troncons": [{"de": d, "a": d, …}]         mêmes champs, pour les pylônes entre ces abscisses (m depuis l'aval)}
+## Les jambes restent hors du passage des cabines : elles ne s'écartent que sous leur plancher.
+
+const FORMES: Array = ["monofut", "treillis", "tubes", "portique"]
+const MATIERES: Array = ["galva_pylone", "galva_patine", "galva_sombre", "peinture_gris", "peinture_anthracite", "blanc_plaque", "acier_noir"]
+## Du câble au dessous des cabines (m), et de l'axe d'une voie à la face intérieure de sa cabine, balancement compris.
+const SOUS_CABINE: float = 5.0
+const DEMI_CABINE: float = 2.0
+const DEFAUT: Dictionary = {"forme": "treillis", "tete": [1.8, 1.5], "fruit": [0.10, 0.06], "col": 0.0, "rayon": 0.16,
+	"caisson": false, "panneau": 3.2, "croix": true, "poutre": 1.9, "mailles": 6, "biais": false, "balcons": "",
+	"echelle": "crinoline", "matelas": false, "matiere": "galva_pylone"}
+
+
+## Fiche du pylône à l'abscisse d : défaut, ligne, puis tronçons qui le contiennent.
+static func fiche(reglage: Variant, d: float) -> Dictionary:
+	if not reglage is Dictionary or (reglage as Dictionary).is_empty():
+		return {}
+	var f: Dictionary = DEFAUT.duplicate()
+	f.merge(reglage, true)
+	for t in (reglage as Dictionary).get("troncons", []):
+		if d >= float(t.get("de", -INF)) and d <= float(t.get("a", INF)):
+			f.merge(t, true)
+	return f if String(f["forme"]) in FORMES and String(f["matiere"]) in MATIERES else {}
+
+
+## Demi-côtés du fût à la hauteur y (repère du pylône) : col d'aplomb, puis fruit ; `yt` : haut du fût.
+static func demi(f: Dictionary, y: float, yt: float, col: float) -> Vector2:
+	var h: float = maxf(yt - col - y, 0.0)
+	return Vector2(float(f["tete"][0]) + float(f["fruit"][0]) * h, float(f["tete"][1]) + float(f["fruit"][1]) * h) * 0.5
+
+
+## Col assez long pour que le fût laisse passer les cabines jusque sous leur plancher.
+static func col_utile(f: Dictionary, yt: float, y_cable: float, voie: float) -> float:
+	var y_bas: float = y_cable - SOUS_CABINE
+	var libre: float = 2.0 * (voie * 0.5 - DEMI_CABINE - float(f["rayon"]))
+	var fx: float = float(f["fruit"][0])
+	var col: float = float(f["col"])
+	if fx <= 0.0:
+		return col
+	var permis: float = maxf(libre - float(f["tete"][0]), 0.0) / fx        # hauteur d'écartement permise au-dessus du plancher
+	return maxf(col, yt - y_bas - permis)
+
+
+static func fut(n: Node3D, f: Dictionary, y0: float, yt: float, y_cable: float, voie: float) -> void:
+	if String(f["forme"]) == "monofut":
+		_monofut(n, f, y0, yt)
+		return
+	var m: String = f["matiere"]
+	var r: float = f["rayon"]
+	var col: float = clampf(col_utile(f, yt, y_cable, voie), 0.0, maxf(yt - y0 - 1.0, 0.0))
+	var coin := func(sx: float, sz: float, y: float) -> Vector3:
+		var c: Vector2 = demi(f, y, yt, col)
+		return Vector3(sx * c.x, y, sz * c.y)
+	var barre := func(a: Vector3, b: Vector3, e: float) -> void:
+		if bool(f["caisson"]) or String(f["forme"]) == "treillis":
+			RemonteeKit.poutre(n, a, b, 2.0 * e, 2.0 * e, m)
+		else:
+			RemonteeKit.barre(n, a, b, e, m, 12)
+	var y_col: float = yt - col
+	var pied: float = y0 + 0.35
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var p: Vector3 = coin.call(sx, sz, pied)
+			RemonteeKit.boite_en(n, Vector3(1.0 + 3.0 * r, 1.9, 1.0 + 3.0 * r), Vector3(p.x, y0 - 0.65, p.z), "beton")
+			if y_col > pied + 0.5:
+				barre.call(p, coin.call(sx, sz, y_col), r)
+			if col > 0.05:
+				barre.call(coin.call(sx, sz, maxf(y_col, pied)), coin.call(sx, sz, yt), r)
+	# ceintures et croix : panneaux qui raccourcissent vers le haut, une ceinture au col
+	var niv: Array = [pied]
+	var bas: float = y_col - pied
+	if bas > 1.0:
+		var k: int = maxi(1, int(round(bas / float(f["panneau"]))))
+		for i in range(1, k + 1):
+			var u: float = float(i) / k
+			niv.append(pied + bas * (u * 1.18 - u * u * 0.18))
+	var kc: int = maxi(1, int(round(col / (float(f["panneau"]) * 0.8)))) if col > 0.5 else 0
+	for i in range(1, kc + 1):
+		niv.append(maxf(y_col, pied) + (yt - maxf(y_col, pied)) * float(i) / kc)
+	var ec: float = maxf(r * 0.42, 0.045)
+	var faces: Array = [[1.0, 1.0, -1.0, 1.0], [1.0, -1.0, -1.0, -1.0], [1.0, 1.0, 1.0, -1.0], [-1.0, 1.0, -1.0, -1.0]]
+	for i in range(niv.size()):
+		for fa in faces:
+			if i > 0:
+				barre.call(coin.call(fa[0], fa[1], niv[i]), coin.call(fa[2], fa[3], niv[i]), ec if bool(f["croix"]) else r * 0.8)
+			if bool(f["croix"]) and i + 1 < niv.size():
+				barre.call(coin.call(fa[0], fa[1], niv[i]), coin.call(fa[2], fa[3], niv[i + 1]), ec * 0.8)
+				barre.call(coin.call(fa[2], fa[3], niv[i]), coin.call(fa[0], fa[1], niv[i + 1]), ec * 0.8)
+	_echelle(n, f, y0, yt, 0.0, 0.0)
+
+
+## Fût unique : tube conique en viroles boulonnées, embase, échelle au dos.
+static func _monofut(n: Node3D, f: Dictionary, y0: float, yt: float) -> void:
+	var m: String = f["matiere"]
+	var r1: float = f["rayon"]
+	var h: float = yt - y0
+	var r0: float = r1 + 0.5 * float(f["fruit"][0]) * h
+	RemonteeKit.boite_en(n, Vector3(2.0 * r0 + 1.8, 2.0, 2.0 * r0 + 1.8), Vector3(0, y0 - 0.72, 0), "beton")
+	RemonteeKit.cylindre(n, r0 + 0.26, r0 + 0.26, 0.08, Transform3D(Basis.IDENTITY, Vector3(0, y0 + 0.31, 0)), m, 28)
+	var k: int = maxi(1, int(ceil(h / 7.0)))
+	for i in range(k):
+		var ya: float = lerpf(y0 + 0.3, yt, float(i) / k)
+		var yb: float = lerpf(y0 + 0.3, yt, float(i + 1) / k)
+		var ra: float = lerpf(r0, r1, float(i) / k)
+		var rb: float = lerpf(r0, r1, float(i + 1) / k)
+		RemonteeKit.cylindre(n, ra, rb, yb - ya, Transform3D(Basis.IDENTITY, Vector3(0, (ya + yb) * 0.5, 0)), m, 28)
+		if i > 0:
+			RemonteeKit.cylindre(n, ra + 0.11, ra + 0.11, 0.12, Transform3D(Basis.IDENTITY, Vector3(0, ya, 0)), m, 28)
+	# corolle de goussets sous la traverse
+	for j in range(8):
+		var a: float = TAU * (j + 0.5) / 8.0
+		var d: Vector3 = Vector3(cos(a), 0, sin(a))
+		RemonteeKit.poutre(n, d * r1 + Vector3(0, yt - 0.7, 0), d * (r1 + 0.22) + Vector3(0, yt, 0), 0.03, 0.26, m, d)
+	RemonteeKit.cylindre(n, r1 + 0.32, r1 + 0.32, 0.08, Transform3D(Basis.IDENTITY, Vector3(0, yt - 0.04, 0)), m, 28)
+	_echelle(n, f, y0, yt, r0, r1)
+
+
+## Échelle de service, au milieu d'un fût à jambes ou au dos (+Z) d'un monofût ; crinoline à partir de 2,5 m, ou gaine
+## souple noire contre le givre.
+static func _echelle(n: Node3D, f: Dictionary, y0: float, yt: float, r0: float, r1: float) -> void:
+	var a: Vector3 = Vector3(0, y0 + 0.4, (r0 + 0.24) if r1 > 0.0 else 0.0)
+	var b: Vector3 = Vector3(0, yt, (r1 + 0.24) if r1 > 0.0 else 0.0)
+	for sx in [-0.2, 0.2]:
+		RemonteeKit.poutre(n, a + Vector3(sx, 0, 0), b + Vector3(sx, 0, 0), 0.05, 0.05, "galva")
+	var k: int = int((b.y - a.y) / 0.3)
+	for i in range(1, k):
+		var p: Vector3 = a.lerp(b, float(i) / k)
+		RemonteeKit.boite_en(n, Vector3(0.40, 0.03, 0.03), p, "galva")
+	var genre: String = f["echelle"]
+	if genre == "droite" or b.y - a.y < 4.0:
+		return
+	if genre == "gainee":
+		var g0: Vector3 = a.lerp(b, 3.0 / (b.y - a.y))
+		RemonteeKit.barre(n, g0 + Vector3(0, 0, 0.22), b + Vector3(0, -0.6, 0.22), 0.42, "noir_mat", 14)
+		return
+	var tours: int = int((b.y - a.y - 2.5) / 1.4)
+	for i in range(tours + 1):
+		var c: Vector3 = a.lerp(b, (2.5 + 1.4 * i) / (b.y - a.y))
+		var pts: PackedVector3Array = PackedVector3Array()
+		for j in range(7):
+			var t: float = PI * float(j) / 6.0
+			pts.append(c + Vector3(0.34 * cos(t), 0, 0.62 * sin(t)))
+		RemonteeKit.tube(n, pts, 0.018, "galva", 4)
+	for t2 in [PI * 0.25, PI * 0.5, PI * 0.75]:
+		var o: Vector3 = Vector3(0.34 * cos(t2), 0, 0.62 * sin(t2))
+		RemonteeKit.poutre(n, a.lerp(b, 2.5 / (b.y - a.y)) + o, b + o, 0.03, 0.02, "galva")
+
+
+## Traverse : deux fermes en treillis (membrures en caisson, mailles en W), caillebotis sur la membrure basse entre les
+## deux, garde-corps, chevalets de levage. xb : demi-largeur ; yb : milieu de la membrure basse.
+static func traverse(n: Node3D, f: Dictionary, xb: float, yb: float) -> void:
+	var m: String = f["matiere"]
+	var ht: float = f["poutre"]
+	var k: int = maxi(2, int(f["mailles"]))
+	var zf: float = maxf(float(f["tete"][1]) * 0.5, 0.70)
+	var L: float = xb + 0.25
+	var Lh: float = L - (ht * 0.9 if bool(f["biais"]) else 0.0)          # demi-longueur de la membrure haute
+	var eb: float = 0.30 if String(f["forme"]) != "treillis" else 0.24
+	for sz in [-1.0, 1.0]:
+		var z: float = sz * zf
+		RemonteeKit.boite_en(n, Vector3(2.0 * L, eb, 0.24), Vector3(0, yb, z), m)
+		RemonteeKit.boite_en(n, Vector3(2.0 * Lh, 0.20, 0.20), Vector3(0, yb + ht, z), m)
+		for i in range(k):
+			# mailles : nœuds bas aux bouts et entre les mailles, nœuds hauts au milieu — un W continu
+			var x0: float = lerpf(-L + 0.15, L - 0.15, float(i) / k)
+			var x1: float = lerpf(-L + 0.15, L - 0.15, float(i + 1) / k)
+			var xm: float = clampf((x0 + x1) * 0.5, -Lh + 0.1, Lh - 0.1)
+			RemonteeKit.poutre(n, Vector3(x0, yb, z), Vector3(xm, yb + ht, z), 0.13, 0.13, m)
+			RemonteeKit.poutre(n, Vector3(xm, yb + ht, z), Vector3(x1, yb, z), 0.13, 0.13, m)
+		if not bool(f["biais"]):
+			for sx in [-1.0, 1.0]:
+				RemonteeKit.boite_en(n, Vector3(0.18, ht, 0.18), Vector3(sx * (L - 0.1), yb + ht * 0.5, z), m)
+		# garde-corps
+		for y in [0.55, 1.05]:
+			RemonteeKit.poutre(n, Vector3(-L, yb + 0.15 + y, z * 0.98), Vector3(L, yb + 0.15 + y, z * 0.98), 0.035, 0.035, "galva")
+	for i in range(k + 1):
+		var x: float = lerpf(-L + 0.12, L - 0.12, float(i) / k)
+		RemonteeKit.boite_en(n, Vector3(0.16, 0.18, 2.0 * zf), Vector3(x, yb, 0), m)
+		if absf(x) < Lh:
+			RemonteeKit.boite_en(n, Vector3(0.10, 0.10, 2.0 * zf), Vector3(x, yb + ht, 0), m)
+	RemonteeKit.boite_en(n, Vector3(2.0 * L, 0.04, 2.0 * zf - 0.24), Vector3(0, yb + 0.14, 0), "caillebotis")
+
+
+## Passerelles d'un train de galets (nœud de tête `t`, repère du train : câble à l'origine, z le long de la ligne) :
+## « trains » : caillebotis à garde-corps le long du train, côté opposé à la cabine ; « secours » : petite nacelle à
+## l'extérieur du seul brin extérieur. ext : côté opposé à la cabine (±1) ; dehors : brin extérieur de la ligne.
+static func balcon(t: Node3D, f: Dictionary, ext: float, dehors: bool, lt: float, y_haut: float) -> void:
+	var genre: String = f["balcons"]
+	var m: String = f["matiere"]
+	if genre == "trains":
+		var x0: float = ext * 0.62
+		var x1: float = ext * 1.30
+		var y: float = -0.95
+		var l: float = maxf(lt + 1.0, 2.4)
+		RemonteeKit.boite_en(t, Vector3(0.68, 0.05, l), Vector3((x0 + x1) * 0.5, y, 0), "caillebotis")
+		for yy in [0.55, 1.05]:
+			RemonteeKit.poutre(t, Vector3(x1, y + yy, -l * 0.5), Vector3(x1, y + yy, l * 0.5), 0.035, 0.035, "galva")
+		var k: int = maxi(2, int(l / 1.5))
+		for i in range(k + 1):
+			var z: float = lerpf(-l * 0.5, l * 0.5, float(i) / k)
+			RemonteeKit.boite_en(t, Vector3(0.04, 1.05, 0.04), Vector3(x1, y + 0.52, z), "galva")
+			RemonteeKit.boite_en(t, Vector3(0.72, 0.07, 0.07), Vector3((x0 + x1) * 0.5, y - 0.06, z), m)
+		for sz in [-0.45, 0.45]:
+			RemonteeKit.boite_en(t, Vector3(0.09, y_haut - y, 0.09), Vector3(x0, (y_haut + y) * 0.5, sz), m)
+	elif genre == "secours" and dehors:
+		var xa: float = ext * 0.75
+		var xe: float = ext * 1.75
+		RemonteeKit.boite_en(t, Vector3(1.0, 0.10, 0.9), Vector3((xa + xe) * 0.5, -1.25, 0), "caillebotis")
+		for sz2 in [-0.32, 0.32]:
+			var pts: PackedVector3Array = PackedVector3Array([Vector3(ext * 0.55, y_haut, sz2), Vector3(xa, y_haut - 0.25, sz2),
+				Vector3(xa + ext * 0.1, -0.6, sz2), Vector3(xa + ext * 0.1, -1.7, sz2)])
+			RemonteeKit.tube(t, pts, 0.045, m, 6)

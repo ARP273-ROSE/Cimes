@@ -635,13 +635,13 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# au-dessus du vide : Aiguille du Midi, retour d'utilisateur du 11/12/2026)
 		if (v as Dictionary).get("arrivee_pente") is String and String(v["arrivee_pente"]) in ["amont", "aval", "les_deux"]:
 			e["arrivee_pente"] = String(v["arrivee_pente"])
+		# quai amont sans garde-corps du côté d'une gare voisine de plain-pied (gauche ou droite en montant) : liste fermée
+		if (v as Dictionary).get("quai_ouvert_amont") is String and String(v["quai_ouvert_amont"]) in ["gauche", "droite"]:
+			e["quai_ouvert_amont"] = String(v["quai_ouvert_amont"])
 		# altitude du quai de la gare amont, quand une gare bâtie par un édifice est plus haut (ou plus bas) que le relief
 		# affiché au bout de la ligne (Aiguille du Midi : le relief à 25 m y est 40 m sous la gare, le relief au mètre
 		# sur le toit de la halle ; banc_porte_a_faux du 12/12/2026) — le profil de la ligne y prend cette altitude
 		var qa: Variant = (v as Dictionary).get("quai_amont")
-		# quai amont sans garde-corps du côté d'une gare voisine de plain-pied (gauche ou droite en montant) : liste fermée
-		if (v as Dictionary).get("quai_ouvert_amont") is String and String(v["quai_ouvert_amont"]) in ["gauche", "droite"]:
-			e["quai_ouvert_amont"] = String(v["quai_ouvert_amont"])
 		if (qa is float or qa is int) and float(qa) > -500.0 and float(qa) < 9000.0:
 			e["quai_amont"] = float(qa)
 		# de même à l'aval : quai à l'étage d'une gare bâtie par un édifice, au-dessus du terrain (le profil de la ligne
@@ -798,6 +798,17 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 					tetes.append(String(t))
 			if tetes.size() == (tp as Array).size():
 				e["tetes_pylones"] = tetes
+		if (v as Dictionary).get("chalet_oppose") is String and String(v["chalet_oppose"]) in ["aval", "amont"]:
+			e["chalet_oppose"] = String(v["chalet_oppose"])
+		var ha: Dictionary = _halles((v as Dictionary).get("halles"))
+		if not ha.is_empty():
+			e["halles"] = ha
+		var bt: Dictionary = _beffrois((v as Dictionary).get("beffrois"))
+		if not bt.is_empty():
+			e["beffrois"] = bt
+		var dp: Dictionary = _dessin_pylone((v as Dictionary).get("dessin_pylones"), true)
+		if not dp.is_empty():
+			e["dessin_pylones"] = dp
 		var fu: Variant = (v as Dictionary).get("fut_pylone")           # ([côté en tête (m), fruit (m/m)])
 		if fu is Array and (fu as Array).size() == 2 and (fu[0] is float or fu[0] is int) and (fu[1] is float or fu[1] is int) \
 				and float(fu[0]) >= 2.0 and float(fu[0]) <= 12.0 and float(fu[1]) >= 0.0 and float(fu[1]) <= 0.4:
@@ -1043,7 +1054,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			# modèle des gares d'un télésiège fixe (Bossons), entraînement à cardans d'un débrayable, siège d'un télésiège
 			# (completer_station.py)
 			var r: Dictionary = {}
-			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "pulse", "livree_b"]:
+			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "halles", "dessin_pylones", "chalet_oppose", "pulse", "livree_b"]:
 				if (cables[cle_c] as Dictionary).has(k):
 					r[k] = cables[cle_c][k]
 			if not r.is_empty():
@@ -1765,6 +1776,135 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var plein: bool = DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if plein else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	get_viewport().set_input_as_handled()
+
+
+## Bandes d'un mur, du bas vers le haut (GareFunitel, GareTreillis) ; une bande mal formée est écartée.
+static func _bandes_mur(v: Variant) -> Array:
+	var l: Array = []
+	if not v is Array or (v as Array).size() > 8:
+		return l
+	for b in v:
+		if b is Dictionary and _nombre_dans(b.get("h"), 0.1, 12.0) and RemonteeKit.COULEURS.has(String(b.get("m", ""))):
+			var q: Dictionary = {"h": float(b["h"]), "m": String(b["m"])}
+			if _nombre_dans(b.get("dx"), -3.0, 3.0):
+				q["dx"] = float(b["dx"])
+			if RemonteeKit.COULEURS.has(String(b.get("cadre", ""))):
+				q["cadre"] = String(b["cadre"])
+			if _nombre_dans(b.get("pas"), 0.4, 12.0):
+				q["pas"] = float(b["pas"])
+			l.append(q)
+	return l
+
+
+## Beffrois de treillis des gares d'un téléphérique (GareTreillis).
+static func _beffrois(v: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if not v is Dictionary:
+		return out
+	for bout in ["aval", "amont"]:
+		var f: Variant = v.get(bout)
+		if not f is Dictionary:
+			continue
+		var e: Dictionary = {}
+		for k in ["matiere", "toit_matiere", "sous_toit"]:
+			if RemonteeKit.COULEURS.has(String(f.get(k, ""))):
+				e[k] = String(f[k])
+		for k in ["jambes", "nom"]:
+			if f.get(k) is bool:
+				e[k] = f[k]
+		if _nombre_dans(f.get("couronne"), 0.5, 8.0):
+			e["couronne"] = float(f["couronne"])
+		if _nombre_dans(f.get("debord"), 0.0, 4.0):
+			e["debord"] = float(f["debord"])
+		if f.get("casque") is Dictionary:
+			var q: Dictionary = {}
+			for k in ["mur", "sous_toit", "rive"]:
+				if RemonteeKit.COULEURS.has(String(f["casque"].get(k, ""))):
+					q[k] = String(f["casque"][k])
+			if f["casque"].get("bardage") is bool:
+				q["bardage"] = f["casque"]["bardage"]
+			e["casque"] = q
+		if String(f.get("toit", "")) in GareTreillis.TOITS:
+			e["toit"] = String(f["toit"])
+		var l: Array = _bandes_mur(f.get("murs"))
+		if not l.is_empty():
+			e["murs"] = l
+		if not e.is_empty():
+			out[bout] = e
+	return out
+
+
+## Enveloppes des gares d'un funitel (GareFunitel) : champs connus, bornés, matières du moteur seulement.
+static func _halles(v: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if not v is Dictionary:
+		return out
+	for bout in ["aval", "amont"]:
+		var f: Variant = v.get(bout)
+		if not f is Dictionary or not String(f.get("forme", "halle")) in GareFunitel.FORMES:
+			continue
+		var e: Dictionary = {"forme": String(f.get("forme", "halle"))}
+		for k in ["murs", "avant", "salle"]:
+			var l: Array = _bandes_mur(f.get(k))
+			if not l.is_empty():
+				e[k] = l
+		if e["forme"] == "halle" and not e.has("murs"):
+			continue
+		for k in ["toit", "charpente", "voute"]:
+			if RemonteeKit.COULEURS.has(String(f.get(k, ""))):
+				e[k] = String(f[k])
+		for k in ["neige", "porte_cote", "auvent", "coque"]:
+			if f.get(k) is bool:
+				e[k] = f[k]
+		var bornes: Dictionary = {"debord": [0.0, 3.0], "nom_y": [1.0, 12.0], "nom_px": [0.002, 0.03]}
+		for k in bornes:
+			if _nombre_dans(f.get(k), bornes[k][0], bornes[k][1]):
+				e[k] = float(f[k])
+		var c: Variant = f.get("nom")
+		if c is Array and (c as Array).size() == 3 and _nombre_dans(c[0], 0.0, 1.0) and _nombre_dans(c[1], 0.0, 1.0) and _nombre_dans(c[2], 0.0, 1.0):
+			e["nom"] = [float(c[0]), float(c[1]), float(c[2])]
+		out[bout] = e
+	return out
+
+
+## Fiche de dessin des pylônes d'un funitel (PyloneFunitel) : champs connus et bornés seulement, le reste est écarté.
+static func _dessin_pylone(v: Variant, entier: bool) -> Dictionary:
+	var e: Dictionary = {}
+	if not v is Dictionary:
+		return e
+	var listes: Dictionary = {"forme": PyloneFunitel.FORMES, "matiere": PyloneFunitel.MATIERES,
+		"balcons": ["", "trains", "secours"], "echelle": ["droite", "crinoline", "gainee"]}
+	for k in listes:
+		if v.get(k) is String and String(v[k]) in listes[k]:
+			e[k] = String(v[k])
+	var bornes: Dictionary = {"col": [0.0, 30.0], "rayon": [0.05, 1.2], "panneau": [1.0, 15.0], "poutre": [0.8, 4.0]}
+	for k in bornes:
+		if _nombre_dans(v.get(k), bornes[k][0], bornes[k][1]):
+			e[k] = float(v[k])
+	if _nombre_dans(v.get("mailles"), 2.0, 16.0):
+		e["mailles"] = int(v["mailles"])
+	for k in ["caisson", "croix", "biais", "matelas"]:
+		if v.get(k) is bool:
+			e[k] = v[k]
+	for k in ["tete", "fruit"]:
+		var c: Variant = v.get(k)
+		var lo: float = 0.4 if k == "tete" else 0.0
+		var hi: float = 6.0 if k == "tete" else 0.5
+		if c is Array and (c as Array).size() == 2 and _nombre_dans(c[0], lo, hi) and _nombre_dans(c[1], lo, hi):
+			e[k] = [float(c[0]), float(c[1])]
+	if entier and v.get("troncons") is Array and (v["troncons"] as Array).size() <= 32:
+		var l: Array = []
+		for t in v["troncons"]:
+			var f: Dictionary = _dessin_pylone(t, false)
+			if f.is_empty():
+				continue
+			for b in ["de", "a"]:
+				if _nombre_dans(t.get(b), 0.0, 20000.0):
+					f[b] = float(t[b])
+			l.append(f)
+		if not l.is_empty():
+			e["troncons"] = l
+	return e
 
 
 static func _nombre_dans(v: Variant, lo: float, hi: float) -> bool:

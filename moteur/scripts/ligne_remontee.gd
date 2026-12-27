@@ -2747,6 +2747,8 @@ func _gare(aval: bool) -> void:
 		_gare_3s(g, znez, zc, aval)
 	elif teleski():
 		TeleskiGare.new(self).construire(g, aval, znez, zc)
+	elif not GareFunitel.fiche(self, aval).is_empty():
+		pass                                # (enveloppe à part, posée après la fusion : GareFunitel)
 	elif style_gare() == "bmf":
 		_capot(g, znez, zc, aval)
 		_cabine_conducteur(g, znez, dz, aval)
@@ -2872,6 +2874,8 @@ func _gare(aval: bool) -> void:
 	if g.has_node("ChariotAlpha"):
 		tournent.append(g.get_node("ChariotAlpha"))
 	MeshMerge.merge(g, tournent, "Gare")
+	if not deja_batie and not GareFunitel.fiche(self, aval).is_empty():
+		GareFunitel.construire(self, g, aval)
 
 
 ## Quais d'une télécabine débrayable (retour d'utilisateur du 28/11/2026 : « aux gares des TCD, il y a des quais à
@@ -4171,7 +4175,7 @@ func _collisions_fixes() -> void:
 			boite.call(Vector3(1.0, H_CABLE_GARE + Y_CAPOT, 1.0), Vector3(0, y0 + (H_CABLE_GARE + Y_CAPOT) * 0.5, GareCarenage.z_colonne(znez, zc)))
 		# (gare déjà bâtie par la station, réglage « gare_batie » : ni chalet ni cabine du conducteur n'y sont dessinés)
 		var batie: String = String(reglage("gare_batie", ""))
-		if batie == "les_deux" or batie == ("aval" if aval else "amont"):
+		if batie == "les_deux" or batie == ("aval" if aval else "amont") or not GareFunitel.fiche(self, aval).is_empty():
 			pass
 		elif famille.begins_with("cabine") and style_gare() != "bmf" and not chalet_moderne():
 			var e: Array = GareCarenage.emprise_batiment(self, aval)
@@ -5770,6 +5774,8 @@ func _poser_pylones() -> void:
 		# (modèle des retours photo d'un utilisateur, 07/11/2026 : télécabines et télésièges, débrayables ou fixes)
 		py.modele_2026 = not teleski() and not tricable() and famille != "cabine_tph" and not funitel()
 		py.ecart_funitel = e_funitel() if funitel() else 0.0
+		if funitel():
+			py.dessin = PyloneFunitel.fiche(reglage("dessin_pylones", {}), d)
 		py.compo_montee = p.get("montee", [[8, "S"]])
 		py.compo_descente = p.get("descente", [[8, "S"]])
 		var e: float = 4.0

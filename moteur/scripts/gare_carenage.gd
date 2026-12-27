@@ -728,6 +728,9 @@ static func emprise_batiment(lg: LigneRemontee, aval: bool) -> Array:
 	var znez: float = 0.0 if aval else -L
 	var sg: float = 1.0 if aval else -1.0
 	var xb: float = signf(lg._x_brin(aval))
+	# (réglage « chalet_oppose » : de l'autre côté, quand la gare d'une ligne voisine tient déjà celui du quai)
+	if String(lg.reglage("chalet_oppose", "")) == ("aval" if aval else "amont"):
+		xb = -xb
 	var w: float = 7.5
 	# (4,5 m du capot, retour d'utilisateur du 19/11/2026 : « elle est trop près des cabines, c'est galère » ; 1,2 m avant)
 	var x: float = xb * (lg.voie * 0.5 + LigneRemontee.D_CAPOT + 4.5 + w * 0.5)

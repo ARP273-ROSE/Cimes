@@ -2579,6 +2579,9 @@ func _batiment_aval_gm() -> void:
 	var bat: Node3D = Node3D.new()
 	bat.name = "Batiment"
 	g.add_child(bat)
+	if GareTreillis.batiment(self, bat, GareTreillis.fiche(self, true), hx, prof, y_bas):
+		MeshMerge.merge(bat, [], "Batiment")
+		return
 	RemonteeKit.boite_en(bat, Vector3(2.0 * hx, h, prof), Vector3(0.0, y_bas + h * 0.5, prof * 0.5 + 0.3), "peinture_gris")
 	RemonteeKit.boite_en(bat, Vector3(2.0 * hx + 0.05, 1.6, prof + 0.05), Vector3(0.0, 1.6, prof * 0.5 + 0.3), "vitrage_sombre")
 	RemonteeKit.boite_en(bat, Vector3(2.0 * hx + 0.6, 0.35, prof + 0.6), Vector3(0.0, 5.15, prof * 0.5 + 0.3), "peinture_anthracite")
@@ -2625,7 +2628,11 @@ func _gares_grande_motte(aval: bool) -> void:
 			# (escalier d'entrée : grand escalier central de la façade, posé avec le bâtiment par GareAmont)
 	else:
 		_roues_renvoi = TphGrandeMotte.gare_amont(self, g, H_CABLE_GARE, sol, Y_TRACTEUR_TPH, R_RENVOI_TPH, _lq_tph(false))
-	await _sabots_tph(g, aval, y_q, z_g, _lq_tph(aval), "galva_pylone", "galva_pylone", true)
+	var bf: Dictionary = GareTreillis.fiche(self, aval)
+	var m_sup: String = bf.get("matiere", "galva_pylone")
+	await _sabots_tph(g, aval, y_q, z_g, _lq_tph(aval), m_sup, m_sup, true)
+	if not bf.is_empty():
+		GareTreillis.construire(self, g, bf, -TphGrandeMotte.Z_NEZ if aval else 0.0, 1.0 if aval else -1.0, H_CABLE_GARE, _lq_tph(aval), sol)
 	# (en tranches : la gare d'un bloc, fusion comprise, faisait 13,5 ms sans fil, relevé du 10/11/2026)
 	await _pause("téléphérique : gare")
 	var tournent: Array = []
