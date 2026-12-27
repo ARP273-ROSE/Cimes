@@ -265,6 +265,26 @@ def ajouter_ligne(releve: Path, cle: str, d: dict) -> None:
     (releve / f"{cle}.json").write_text(json.dumps(fiche, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+def poser_pistes_anciennes(releve: Path, anciennes: list) -> int:
+    """« pistes_anciennes » du complément → moteur/pistes_plus.json. Chaque piste : {"nom", "couleur" (0 à 3), "avec" : clé
+    de la remontée d'époque sans laquelle elle n'est pas montrée, "points" : [[lat, lon, "vu" ou "estime"]…] du haut vers
+    le bas, "source"}. « vu » : lu sur une photo aérienne d'époque ; « estime » : supposé entre deux points vus."""
+    from releve_station import Repere
+    st = json.loads((releve / "station.json").read_text(encoding="utf-8"))
+    rep = Repere(st["origine"]["lat"], st["origine"]["lon"])
+    out = []
+    for p in anciennes:
+        pts = p["points"]
+        if p["couleur"] not in (0, 1, 2, 3) or len(pts) < 2 or not p.get("source") or any(q[2] not in ("vu", "estime") for q in pts):
+            raise SystemExit(f"pistes_anciennes : {p.get('nom')!r} mal décrite")
+        if not (releve / f"{p['avec']}.json").is_file():
+            raise SystemExit(f"pistes_anciennes : {p['nom']!r} tient à {p['avec']!r}, absente du relevé")
+        out.append([p["nom"], p["couleur"], [round(v, 1) for q in pts for v in rep.local(q[0], q[1])], {"avec": p["avec"]}])
+    (releve / "moteur").mkdir(exist_ok=True)
+    (releve / "moteur" / "pistes_plus.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return len(out)
+
+
 def completer(releve: Path, complements: dict) -> dict:
     bilan = {"trains": 0, "edifices": 0}
     # ligne relevée deux fois (deux voies de la carte sur le même tracé) : {clé retirée: clé gardée}. Retirée seulement
@@ -286,6 +306,8 @@ def completer(releve: Path, complements: dict) -> dict:
         for cle, d in ajoutees.items():
             ajouter_ligne(releve, cle, d)
         bilan["lignes_ajoutees"] = len(ajoutees)
+    if isinstance(complements.get("pistes_anciennes"), list):
+        bilan["pistes_anciennes"] = poser_pistes_anciennes(releve, complements["pistes_anciennes"])
     doublons = complements.get("doublons")
     if isinstance(doublons, dict) and doublons:
         for retiree, gardee in doublons.items():
@@ -298,26 +320,6 @@ def completer(releve: Path, complements: dict) -> dict:
             for bout in ("aval", "amont"):
                 ecart = math.hypot((float(a[bout][0]) - float(b[bout][0])) * 111195.0,
                                    (float(a[bout][1]) - float(b[bout][1])) * 111195.0 * math.cos(math.radians(float(a[bout][0]))))
-def poser_pistes_anciennes(releve: Path, anciennes: list) -> int:
-    """« pistes_anciennes » du complément → moteur/pistes_plus.json. Chaque piste : {"nom", "couleur" (0 à 3), "avec" : clé
-    de la remontée d'époque sans laquelle elle n'est pas montrée, "points" : [[lat, lon, "vu" ou "estime"]…] du haut vers
-    le bas, "source"}. « vu » : lu sur une photo aérienne d'époque ; « estime » : supposé entre deux points vus."""
-    from releve_station import Repere
-    st = json.loads((releve / "station.json").read_text(encoding="utf-8"))
-    rep = Repere(st["origine"]["lat"], st["origine"]["lon"])
-    out = []
-    for p in anciennes:
-        pts = p["points"]
-        if p["couleur"] not in (0, 1, 2, 3) or len(pts) < 2 or not p.get("source") or any(q[2] not in ("vu", "estime") for q in pts):
-            raise SystemExit(f"pistes_anciennes : {p.get('nom')!r} mal décrite")
-        if not (releve / f"{p['avec']}.json").is_file():
-            raise SystemExit(f"pistes_anciennes : {p['nom']!r} tient à {p['avec']!r}, absente du relevé")
-        out.append([p["nom"], p["couleur"], [round(v, 1) for q in pts for v in rep.local(q[0], q[1])], {"avec": p["avec"]}])
-    (releve / "moteur").mkdir(exist_ok=True)
-    (releve / "moteur" / "pistes_plus.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    return len(out)
-
-
                 if ecart > 15.0:
                     raise SystemExit(f"doublons : {retiree} n'est pas sur le tracé de {gardee} (gare {bout} à {ecart:.0f} m)")
             f_r.unlink()
@@ -339,8 +341,6 @@ def poser_pistes_anciennes(releve: Path, anciennes: list) -> int:
             la0, lo0 = float(r["aval"][0]), float(r["aval"][1])
             m_lon = 111320.0 * math.cos(math.radians(la0))
 
-    if isinstance(complements.get("pistes_anciennes"), list):
-        bilan["pistes_anciennes"] = poser_pistes_anciennes(releve, complements["pistes_anciennes"])
             def en_m(pt):                      # (x vers l'est, y vers le sud, autour de la gare aval de la référence)
                 return (float(pt[1]) - lo0) * m_lon, -(float(pt[0]) - la0) * 111320.0
 
@@ -954,6 +954,8 @@ def estimer_hauteurs(lg: dict, garde: float = None, h_min: float = 8.0, h_gare: 
 def main() -> None:
     if len(sys.argv) != 3:
         raise SystemExit(__doc__)
+    import haute_montagne
+    print(json.dumps({"haute_montagne": haute_montagne.controler(Path(sys.argv[1]))["resultat"]}, ensure_ascii=False))
     import axes_remontees
     axes_remontees.restaurer_releve(Path(sys.argv[1]))      # (les étapes travaillent sur la ligne sans ses virages)
     print(json.dumps(completer(Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")))))
@@ -968,5 +970,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    import haute_montagne
-    print(json.dumps({"haute_montagne": haute_montagne.controler(Path(sys.argv[1]))["resultat"]}, ensure_ascii=False))
