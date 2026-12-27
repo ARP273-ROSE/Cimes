@@ -1974,6 +1974,8 @@ func _embarquement() -> void:
 		return
 	_repos = maxf(0.0, _repos - get_process_delta_time())
 	var p: Vector3 = skieur.global_position
+	if _debout_sur_siege(p):
+		return
 	if _repos > 0.0:
 		return
 	if _rejoindre_compagnon(p):
@@ -2351,6 +2353,26 @@ func _vehicule_suivant(lg: LigneRemontee, i: int) -> int:
 
 
 ## Le skieur est-il à la place du siège `i` qui arrive ? Si oui, il s'assoit.
+## Siège arrivé sous le skieur pendant le répit (posé là par « Aller à » à l'instant où il passait) : il le portait DEBOUT
+## jusqu'en haut, jamais assis (Chalet de Bellecôte après les Adrets, banc du 27/12/2026). On l'assied dès la gare aval.
+func _debout_sur_siege(p: Vector3) -> bool:
+	var corps: Node3D = skieur.support
+	if corps == null or not is_instance_valid(corps) or not (corps.get_parent() is LigneRemontee):
+		return false
+	var lg: LigneRemontee = corps.get_parent()
+	if lg.teleski() or lg.famille.begins_with("cabine") or not lg.pret or not lg.embarquement_ouvert(true):
+		return false
+	for i in lg.vehicules_a_embarquer(true):
+		if corps.name != "Corps_%d" % int(i) or not lg.vehicule_a_jour(int(i)):
+			continue
+		var v: VehiculeRemontee = lg.vehicule(int(i))
+		var x: float = (v.global_transform.affine_inverse() * p).x
+		_repos = 0.0
+		_asseoir_siege(lg, int(i), clampi(floori((x + 0.25 * v.places) / 0.50), 0, v.places - 1), true)
+		return true
+	return false
+
+
 func _essayer_siege(lg: LigneRemontee, i: int, aval: bool, p: Vector3) -> bool:
 	if not lg.vehicule_a_jour(i):
 		return false

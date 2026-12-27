@@ -72,7 +72,26 @@ func _etat() -> String:
 		rm._distance_ligne(_lg, _main.skieur.global_position), pm.cran if pm != null else "?", _lg.is_processing(),
 		_lg.nombre_vehicules() if _lg.pret else -1] + " ; skieur : mode=%s actif=%s embarqué=%s support=%s chaussé=%s physique=%s à %s, vitesse %.1f" % [
 		_main.mode_skieur, _main.skieur.actif, _main.skieur.embarque, _main.skieur.support, _main.skieur.chausse,
-		_main.skieur.is_physics_processing(), _main.skieur.global_position.snappedf(1.0), _main.skieur.velocity.length()]
+		_main.skieur.is_physics_processing(), _main.skieur.global_position.snappedf(1.0), _main.skieur.velocity.length()] + _etat_siege(rm)
+
+
+## Télésiège : pourquoi aucun siège ne le prend (écart au point d'embarquement, répit, dépose, sièges dans la fenêtre).
+func _etat_siege(rm: RemonteesDomaine) -> String:
+	if _lg.teleski() or _lg.famille.begins_with("cabine") or not _lg.pret:
+		return ""
+	var p: Vector3 = _main.skieur.global_position
+	var q: Vector3 = _lg.global_transform * _lg.point_embarquement(true)
+	var o: String = " ; embarquement : écart %s, répit %.1f, déposé de %s, gares proches %s, régime %.2f" % [(p - q).snappedf(0.01), rm._repos,
+		(rm._depose[0] as Node).name if not rm._depose.is_empty() else "rien", _lg in rm._lignes_gares(p), _lg.regime()]
+	var dm: float = INF
+	for i in range(_lg.nombre_vehicules()):
+		var v: VehiculeRemontee = _lg.vehicule(i)
+		var loc: Vector3 = v.global_transform.affine_inverse() * p
+		if loc.length() < dm:
+			dm = loc.length()
+			o += "" if dm > 12.0 else " ; siège %d à jour %s zone %s skieur %s assise %s" % [i, _lg.vehicule_a_jour(i),
+				str(_lg.zone(float(_lg._vehicules[i][1]))), loc.snappedf(0.01), v.place_assise(0).snappedf(0.01)]
+	return o
 
 
 ## Debout dans la cabine arrêtée à une gare intermédiaire à arrêt réel (Jardin Alpin) : resté immobile, on y est
