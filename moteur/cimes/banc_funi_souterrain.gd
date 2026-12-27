@@ -160,6 +160,8 @@ func _controles() -> void:
 	_verif("pannes du Funival", PannesRemontees.du_groupe(grp).size() == PannesRemontees.du_groupe("funival").size()
 			and PannesRemontees.du_groupe(grp).size() > 0, "%d pannes" % PannesRemontees.du_groupe(grp).size())
 	_verif("prises de son du funiculaire", lg.famille == "cabine_funi", lg.famille)
+	_verif("rails raccordés à la gare amont", absf(lg.y_voie(lg.longueur_h()) - (lg._y_amont - lg.prof_amont)) < 0.5,
+		"%.1f m pour %.1f m" % [lg.y_voie(lg.longueur_h()), lg._y_amont - lg.prof_amont])
 	_verif("roche au-dessus de la voie", lg.couverture_min >= COUV_MINI, "%.1f m au plus juste, à %.0f m" % [lg.couverture_min, lg.d_couverture_min])
 	_verif("pente au plus 63 %", lg.pente_maxi_voie <= FuniSouterrain.PENTE_MAXI + 0.001, "%.1f %%" % (lg.pente_maxi_voie * 100.0))
 	print("FUNI_SOUT voie : rails %.1f → %.1f m, longueur le long des rails %.0f m, évitement à %.0f m (plan), galeries %.0f et %.0f m" % [
@@ -371,6 +373,7 @@ func _machinerie() -> void:
 ## Rotation de la poulie motrice (n° 1 : à 45°, brin entrant) contre le câble défilé le long des rails.
 func _mesurer_machinerie() -> void:
 	var lg: FuniSouterrain = _lg
+	_v_max = maxf(_v_max, absf(lg._v))       # (aussi sans machinerie dessinée)
 	if lg._roues_mach.size() < 2:
 		return
 	var nd: Node3D = lg._roues_mach[1][0]
@@ -379,7 +382,6 @@ func _mesurer_machinerie() -> void:
 	if not is_nan(_s_prec):
 		_rot += xb.angle_to(_x_prec)
 		_cable += absf(s - _s_prec)
-		_v_max = maxf(_v_max, absf(lg._v))
 	_x_prec = xb
 	_s_prec = s
 
