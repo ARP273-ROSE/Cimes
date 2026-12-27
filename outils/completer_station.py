@@ -198,8 +198,8 @@ def joindre_aval(releve: Path, lg: dict, prec: str) -> bool:
     cible = json.loads(f.read_text(encoding="utf-8"))["amont"]
     if lg.get("joint_a") == prec and list(lg["aval"]) == list(cible):
         return False
-    if any(k in lg for k in ("aval_releve", "inverse")):
-        raise SystemExit(f"ligne {lg.get('cle')} : joindre_aval avec un décalage ou une inversion")
+    if "aval_releve" in lg:
+        raise SystemExit(f"ligne {lg.get('cle')} : joindre_aval avec un décalage de la gare aval")
     grille = json.loads((releve / "relief.grille").read_text(encoding="utf-8"))
     origine = json.loads((releve / "station.json").read_text(encoding="utf-8"))["origine"]
     relief = np.fromfile(releve / "relief.f32", dtype="<f4").reshape(int(grille["nz"]), int(grille["nx"]))
@@ -443,10 +443,11 @@ def completer(releve: Path, complements: dict) -> dict:
             change = False
             if "decalage_aval_droite" in regl:
                 change = decaler_aval(releve, lg, regl["decalage_aval_droite"]) or change
-            if "joindre_aval" in regl:
-                change = joindre_aval(releve, lg, regl["joindre_aval"]) or change
             if regl.get("inverse") is True:
                 change = inverser(lg) or change
+            # (après le retournement : on joint la gare aval du sens de marche ; un tronçon du dessous retourné vient avant)
+            if "joindre_aval" in regl:
+                change = joindre_aval(releve, lg, regl["joindre_aval"]) or change
             # côté du brin montant, vu de la gare aval vers l'amont (« droite » | « gauche »), à la place de celui de la
             # fiche ou, sans fiche, du défaut (droite) : il fixe le sens de rotation de la boucle. Source dans « sources ».
             if "sens" in regl:
