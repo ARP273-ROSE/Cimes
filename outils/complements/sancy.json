@@ -12,7 +12,8 @@
    "famille": "funitel",
    "constructeur": "Poma",
    "annee": 2008,
-   "places": 20
+   "places": 20,
+   "diametre_cable": 42.0
   },
   "tsf2_chomets": {
    "pylones_estimes": [

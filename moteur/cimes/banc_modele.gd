@@ -163,21 +163,35 @@ func _initialize() -> void:
 			racine.add_child(mi_f)
 			x_f += 0.8 if x_f < 0.0 else 1.1
 	elif modele == "funitel":
-		# cabine de funitel : cadre à quatre pinces débrayables sur deux câbles écartés de E_FUNITEL
+		# cabine de funitel : cadre à quatre pinces débrayables sur deux câbles à l'écart de sa livrée ;
+		# --train=N,E[,lie] : N cabines d'un même train à E m (barres de liaison)
 		sol.position.y = -6.0
 		var vf: VehiculeRemontee = VehiculeRemontee.new()
 		vf.famille = "cabine_3s"
-		vf.ecart_funitel = LigneRemontee.E_FUNITEL
 		vf.teinte = teinte
+		vf.ecart_funitel = CabineFunitel.ecart(teinte)
 		vf.livree = "Les 3 Vallées"
 		for a2 in OS.get_cmdline_user_args():
 			if a2.begins_with("--lieu="):
 				vf.lieu = a2.trim_prefix("--lieu=")
+			if a2.begins_with("--train="):
+				var tn: PackedStringArray = a2.trim_prefix("--train=").split(",")
+				var e_t: float = float(tn[1])
+				var lie: float = e_t * 0.5 if tn.size() > 2 else 0.0
+				vf.lien = Vector2(0.0, lie)
+				for kt in range(1, int(tn[0])):
+					var vt: VehiculeRemontee = VehiculeRemontee.new()
+					vt.famille = "cabine_3s"
+					vt.teinte = teinte
+					vt.ecart_funitel = CabineFunitel.ecart(teinte)
+					vt.lien = Vector2(lie, lie if kt < int(tn[0]) - 1 else 0.0)
+					vt.position.z = kt * e_t
+					racine.add_child(vt)
 		racine.add_child(vf)
 		_veh = vf
 		_attente = 60
 		for sx in [-0.5, 0.5]:
-			RemonteeKit.barre(racine, Vector3(sx * LigneRemontee.E_FUNITEL, 0, -12), Vector3(sx * LigneRemontee.E_FUNITEL, 0, 12), 0.026, "acier_noir", 8)
+			RemonteeKit.barre(racine, Vector3(sx * vf.ecart_funitel, 0, -12), Vector3(sx * vf.ecart_funitel, 0, 12), 0.026, "acier_noir", 8)
 	elif modele == "gare_funitel":
 		sol.position.y = -0.06
 		var lf: LigneRemontee = LigneRemontee.new()

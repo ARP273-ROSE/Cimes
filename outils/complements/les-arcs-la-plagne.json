@@ -49,8 +49,9 @@
    "places": 26,
    "annee": 2000,
    "constructeur": "Doppelmayr",
-   "vitesse": 6.0,
-   "debit": 2800,
+   "vitesse": 7.2,
+   "diametre_cable": 47.0,
+   "debit": 3000,
    "espacement": 200
   },
   "3s_telebus": {
@@ -396,6 +397,7 @@
   }
  },
  "cabines": {
+  "3s_funiplagne_grande_rochette": "#f2f3f4#c4161c#f2f3f4#c4161c/bulle",
   "tph70_aiguille_rouge": "#cc1a1f#ededf0#9ea3a8"
  },
  "appareils_a_modeliser": {

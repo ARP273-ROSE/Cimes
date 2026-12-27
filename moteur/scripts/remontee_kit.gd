@@ -139,6 +139,18 @@ static func mat(nom: String) -> StandardMaterial3D:
 	return m
 
 
+## Matière peinte d'une couleur de livrée, rangée sous `nom` parmi celles du kit (pièces, fusion, nuit comme les autres).
+static func mat_couleur(nom: String, c: Color) -> void:
+	verrou.lock()
+	if not _mats.has(nom):
+		var m: StandardMaterial3D = _mat("peinture_gris").duplicate()
+		m.resource_name = "remontee_" + nom
+		m.albedo_color = c
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mats[nom] = m
+	verrou.unlock()
+
+
 static func _mat(nom: String) -> StandardMaterial3D:
 	if _mats.has(nom):
 		return _mats[nom]

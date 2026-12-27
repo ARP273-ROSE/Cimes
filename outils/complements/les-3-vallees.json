@@ -101,6 +101,10 @@
   }
  ],
  "cabines": {
+  "3s_grand_fond": "#eef0f2#1f4fb5#eef0f2#24262a/bandeau",
+  "3s_funitel_3_vallees": "#b8141c#17181a#b8141c#2a2c2f/bandeau",
+  "3s_thorens": "#8f9499#1d1e21#1d1e21#b9bdc0/anguleux",
+  "3s_funitel_peclet": "#34466f#8797b3#1b2436#2b2e33/galbee",
   "tph150_cime_caron": "#c71a1f#404247#404247",
   "tph131_saulire": "#141417#ededf0#141417",
   "tph36_preyerand": "#e66114#404247#404247"
@@ -154,7 +158,8 @@
    "source_hauteurs": "pylône de crête, portique bas à quatre jambes : environ 14 m d'après deux photos de l'utilisateur (14/12/2026), ESTIMÉ"
   },
   "3s_grand_fond": {
-   "famille": "funitel"
+   "famille": "funitel",
+   "diametre_cable": 45.0
   },
   "3s_thorens": {
    "famille": "funitel",
@@ -184,6 +189,8 @@
   ]
  },
  "cables": {
+  "3s_funitel_3_vallees": {"pulse": {"va_et_vient": true, "trains": 2, "groupe": 3, "ecart": 4.2, "arret": 15.0, "acc": 0.5, "lie": true}, "livree_b": "#8c9196#17181a#8c9196#2a2c2f/bandeau"},
+  "3s_thorens": {"pulse": {"va_et_vient": true, "trains": 2, "groupe": 2, "ecart": 4.4, "arret": 15.0, "acc": 0.5, "lie": true}, "livree_b": "#6e1520#1d1e21#1d1e21#b9bdc0/anguleux"},
   "tk_bellecote": {},
   "tk_etoiles": {}
  },

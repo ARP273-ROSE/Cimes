@@ -141,7 +141,7 @@ func _tick() -> void:
 		"attente":
 			if _tp == 1:
 				print("%s : %d véhicules, %s, noyau %s" % [_lg.name, _lg._vehicules.size(), _genre(), str(_lg._noyau != null and _lg._noyau_valide())])
-				if _lg.pulsee():
+				if _lg.pulsee() and not _lg.navette():
 					var m: ShaderMaterial = _lg._mat_cable
 					print("  tracteur : réglage k = %s, nuanceur k = %s, pinces %s / %s, appuis %s" % [str(_lg.reglage("k_tracteur", 0.0)),
 						str(m.get_shader_parameter("k_tracteur") if m != null else "?"), str(m.get_shader_parameter("n_pinces_m") if m != null else "?"),
@@ -218,6 +218,8 @@ func _changer(p: String) -> void:
 
 
 func _genre() -> String:
+	if _lg.navette():
+		return "funitel à va-et-vient"
 	if _lg.pulsee():
 		return "pulsée"
 	if _lg.tricable():
@@ -532,7 +534,7 @@ func _mesurer() -> void:
 		if not _lg.vaetvient() and String(_lg.zone(float(_lg._vehicules[i][1]))[0]) != "ligne":
 			continue
 		var montee: bool = _lg._cote(v.position) == sm
-		if _lg.pulsee():
+		if _lg.pulsee() and not _lg.navette():
 			var ch: Node3D = v.get_node_or_null("Pince/ChariotPulse")
 			if ch == null:
 				continue

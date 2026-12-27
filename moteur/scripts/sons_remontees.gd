@@ -355,7 +355,7 @@ func _choisir_gares(sk: Vector3) -> void:
 			e2[1] = null
 			continue
 		var lg2: LigneRemontee = cand[k][1]
-		var son: String = "gare_fixe" if (lg2.fixe() or lg2.vaetvient()) else "gare_debrayable"
+		var son: String = "gare_fixe" if (lg2.fixe() or lg2.vaetvient() or lg2.navette()) else "gare_debrayable"
 		if _prises(lg2) == "tsf":
 			# (gare alpha : le moteur est du côté que donne la fiche ; sinon la prise d'origine, motrice en bas)
 			var mot: bool = bool(cand[k][3]) == (lg2.motrice_aval() if lg2.reglages.has("gare_alpha") else true)
@@ -1008,9 +1008,9 @@ func _a_bord_3s(delta: float, lg: LigneRemontee, s: float, z: Array, v: float, p
 	# c'est merdique ») — la ligne et ses pylônes gardent leurs prises
 	var pg: String = "tcd" if pref == "boisses" else pref
 	# (Panoramic : pas de lanceur — cabines à pince fixe qui ralentissent avec tout le câble ; gare : sa machinerie)
-	if pref != "pano" and _zone3s == "ligne" and zone != "ligne":
+	if pref != "pano" and not lg.navette() and _zone3s == "ligne" and zone != "ligne":
 		_coup(lg, pg + "_lanceur_dec")
-	if pref != "pano" and x >= 0.0 and _x3s_prec >= 0.0 and _x3s_prec < l - LigneRemontee.L_FREIN - 1.0 and x >= l - LigneRemontee.L_FREIN - 1.0:
+	if pref != "pano" and not lg.navette() and x >= 0.0 and _x3s_prec >= 0.0 and _x3s_prec < l - LigneRemontee.L_FREIN - 1.0 and x >= l - LigneRemontee.L_FREIN - 1.0:
 		_coup(lg, pg + "_lanceur_acc")
 		if pref == "3s" and z[0] == "gare_aval":
 			_annonce_depart(lg)

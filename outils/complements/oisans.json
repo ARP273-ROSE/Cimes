@@ -299,7 +299,7 @@
   },
   "3s_pic_blanc_1": {
    "famille": "funitel",
-   "places": 23,
+   "places": 25,
    "vitesse": 6.0,
    "debit": 3000.0,
    "annee": 1986,
@@ -308,7 +308,7 @@
   },
   "3s_pic_blanc_2": {
    "famille": "funitel",
-   "places": 23,
+   "places": 25,
    "vitesse": 6.0,
    "debit": 3000.0,
    "annee": 1986,
@@ -316,6 +316,7 @@
    "espacement": 165.6
   },
   "tph33_marmottes_3": {
+   "famille": "funitel",
    "places": 32,
    "vitesse": 7.2,
    "debit": 1056.0,
@@ -603,7 +604,13 @@
    "vitesse": 5.0
   }
  },
+ "cabines": {
+  "3s_pic_blanc_1": "#1a1b1e#e8e9ea#1a1b1e#9a9ea2/dmc",
+  "3s_pic_blanc_2": "#1a1b1e#e8e9ea#1a1b1e#9a9ea2/dmc",
+  "tph33_marmottes_3": "#f1f2f3#e4e6e8#f1f2f3#8d9296/bulle_haute"
+ },
  "cables": {
+  "tph33_marmottes_3": {"pulse": {"va_et_vient": true, "trains": 2, "groupe": 2, "ecart": 4.0, "arret": 15.0, "acc": 0.5}},
   "tph60_glaciers_de_la_meije_i": {
    "pulse": {
     "groupe": 5,

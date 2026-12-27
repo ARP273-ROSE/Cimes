@@ -50,6 +50,12 @@ const TYPES: Array = [
 	["3S", "cabine_3s", "", 0, ""],
 	["Funitel", "cabine_3s", "", 0, "funitel"],
 	["Funitel 20 places", "cabine_3s", "", 0, "funitel20"],        # caisse à pans : 10 assis, 6 debout dessinés (20 places à la fiche)
+	["Funitel debout, bandeau", "cabine_3s", "", 0, "teinte=#eef0f2/bandeau"],
+	["Funitel debout, anguleux", "cabine_3s", "", 0, "teinte=#8f9499/anguleux"],
+	["Funitel debout, bulle haute", "cabine_3s", "", 0, "teinte=#f1f2f3/bulle_haute"],
+	["Funitel assis, bulle", "cabine_3s", "", 0, "teinte=#f1f2f3/bulle"],
+	["Funitel assis, galbée", "cabine_3s", "", 0, "teinte=#27406f/galbee"],
+	["Double monocâble", "cabine_3s", "", 0, "teinte=#1a1b1e/dmc"],
 	["Téléphérique", "cabine_tph", "", 0, ""],
 	["Téléphérique Midi", "cabine_tph", "", 0, "teinte=#1b1c20#c8181c#1b1c20/trapeze"],
 ]
@@ -121,6 +127,8 @@ func _tick() -> void:
 			_veh.teinte = "#33373b/diamant"
 		if opt.begins_with("teinte="):
 			_veh.teinte = opt.trim_prefix("teinte=")
+		if _veh.ecart_funitel > 0.0 or opt.begins_with("teinte=") and CabineFunitel.forme(_veh.teinte) != "":
+			_veh.ecart_funitel = CabineFunitel.ecart(_veh.teinte)
 		_racine.add_child(_veh)
 		_f = 0
 		return
@@ -501,7 +509,7 @@ func _mesurer(v: VehiculeRemontee) -> void:
 	var n_j: int = 0
 	var ok_j: bool = true
 	for pl in places_j:
-		var tph: bool = v.famille == "cabine_tph"
+		var tph: bool = v.famille == "cabine_tph" or v.debout()
 		var b: Basis = Basis(Vector3.UP, PI) if pl[1] else Basis.IDENTITY
 		var p0: Vector3 = v.place_assise(pl[0], pl[1])
 		var x2: Transform3D = Transform3D(b, p0 + (Vector3.ZERO if tph else b * Vector3(0, 0, SkieurJoueur.RECUL_ASSIS)))
@@ -522,7 +530,7 @@ func _mesurer(v: VehiculeRemontee) -> void:
 		if not ok2:
 			print("  JOUEUR %s place %s : %s" % [_nom, pl, _fmt(r2)])
 		ok_j = ok_j and ok2
-	_lignes.append("POSTURE | %s | joueur (%d places) | %s | %s | — | ok%s" % [_nom, n_j, "debout" if v.famille == "cabine_tph" else "assis",
+	_lignes.append("POSTURE | %s | joueur (%d places) | %s | %s | — | ok%s" % [_nom, n_j, "debout" if v.famille == "cabine_tph" or v.debout() else "assis",
 		_fmt(pire_j), "" if ok_j else "  ← HORS TOLÉRANCE"])
 	_ok = _ok and ok_j
 

@@ -879,10 +879,10 @@ func _lignes_a_publier() -> Array:
 			elif calable(lg):
 				var k: int = _reference(lg)
 				base[1] = fposmod(float(lg._vehicules[k][1]), lg.longueur_boucle) if k >= 0 else -1.0
-				base[2] = clampf(lg.vitesse_reelle, -39.9, 39.9)
+				base[2] = clampf(lg.vitesse_reelle * lg.sens_marche(), -39.9, 39.9)
 			else:
 				base[1] = -1.0
-				base[2] = clampf(lg.vitesse_reelle, -39.9, 39.9)
+				base[2] = clampf(lg.vitesse_reelle * lg.sens_marche(), -39.9, 39.9)
 			out.append(base)
 			# (pannes de nos lignes : une ligne à part, ignorée des versions d'avant ; tant qu'il y en a eu)
 			var xp: Array = lg.exploitation().pannes_reseau()
@@ -1078,6 +1078,13 @@ func _caler(d: Dictionary, id: int) -> void:
 		# solution du jumelage — et ses sièges à mi-chemin de ceux de l'hôte)
 		# (lignes à plusieurs tronçons : calées sur le tronçon du haut, toute la chaîne suit)
 		if not calable(lg) or float(e[1]) < 0.0 or lg.lien(false) != null:
+			continue
+		if lg.navette():
+			# (funitel à va-et-vient : place et sens du premier train, FunitelMarche)
+			var ab_n: Array = rd.get("a_bord")
+			lg.facteur_temps = LigneRemontee.FunitelMarche.recevoir(lg, float(e[1]) + float(e[2]) * age, float(e[2]),
+				not ab_n.is_empty() and ab_n[0] == lg)
+			calages += 1
 			continue
 		var ch: Array = lg.chaine() if lg.jumele() else []
 		var jm: LigneRemontee = lg.lien(true)
@@ -1398,7 +1405,7 @@ func _place_a_bord(id: int, ref: Dictionary, t: float) -> Vector3:
 	# notre véhicule le plus proche de son abscisse (calées : le même endroit). Revu à chaque fois : choisi une fois
 	# pour toutes, il restait faux si les véhicules n'étaient pas encore calés quand il est monté (le calage les
 	# déplaçait ensuite sous lui) ; gardé tant qu'il reste assez près (pas de bascule d'un véhicule à l'autre)
-	var s: float = float(ref["s"]) + lg.vitesse_reelle * clampf(t - float(ref["tc"]), 0.0, 1.0)
+	var s: float = float(ref["s"]) + lg.vitesse_reelle * lg.sens_marche() * clampf(t - float(ref["tc"]), 0.0, 1.0)
 	var pv: Array = vehicule_proche(lg, s)
 	var cur: int = int(pr.get("veh", -1)) if String(pr["choix"]) == cle else -1
 	# Montés ensemble (l'un a rejoint le véhicule de l'autre) et nous à bord de cette ligne : il est dans NOTRE véhicule,
@@ -1482,7 +1489,7 @@ func _sur_la_perche(lg: LigneRemontee, i: int) -> Array:
 		var der: Dictionary = sn[sn.size() - 1]
 		if String(der.get("l", "")) != String(lg.name):
 			continue
-		var s: float = float(der["s"]) + lg.vitesse_reelle * clampf(maintenant() - float(der["tc"]), 0.0, 1.0)
+		var s: float = float(der["s"]) + lg.vitesse_reelle * lg.sens_marche() * clampf(maintenant() - float(der["tc"]), 0.0, 1.0)
 		var pv: Array = vehicule_proche(lg, s)
 		if int(pv[0]) != i or float(pv[1]) > lg.espacement * 0.35:
 			continue
@@ -1522,7 +1529,7 @@ func compagnons_a_bord(lg: LigneRemontee) -> Array:
 		if lg.vaetvient():
 			out.append([int(der.get("i", -1)), float(der["o"][0]), float(der["o"][2]), int(id), age])
 			continue
-		var pv: Array = vehicule_proche(lg, float(der["s"]) + lg.vitesse_reelle * clampf(maintenant() - float(der["tc"]), 0.0, 1.0))
+		var pv: Array = vehicule_proche(lg, float(der["s"]) + lg.vitesse_reelle * lg.sens_marche() * clampf(maintenant() - float(der["tc"]), 0.0, 1.0))
 		if int(pv[0]) >= 0 and float(pv[1]) <= lg.espacement * 0.35:
 			out.append([int(pv[0]), float(der["o"][0]), float(der["o"][2]), int(id), age])
 	return out
@@ -1551,7 +1558,7 @@ func perche_libre(lg: LigneRemontee, depart: Vector3, attente: float) -> bool:
 		if maintenant() - float(der["tc"]) > 3.0:
 			continue
 		if String(der.get("l", "")) == String(lg.name):
-			var s: float = float(der["s"]) + lg.vitesse_reelle * clampf(maintenant() - float(der["tc"]), 0.0, 1.0)
+			var s: float = float(der["s"]) + lg.vitesse_reelle * lg.sens_marche() * clampf(maintenant() - float(der["tc"]), 0.0, 1.0)
 			if fposmod(s - lg.s_lancement(), maxf(lg.longueur_boucle, 1.0)) < ECART_DEPART:
 				return false
 		elif not der.has("l") and int(id) < mon_id and int(der.get("po", 1)) == 0 and attente < ATTENTE_AUTRE:

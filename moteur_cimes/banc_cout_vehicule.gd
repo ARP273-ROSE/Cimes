@@ -1,5 +1,6 @@
 ## Coût d'un véhicule de remontée, sans écran : triangles, surfaces et nœuds dessinés, mailles à part et MultiMesh compris.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_cout_vehicule.gd -- --vehicules=FAMILLE:PLACES[:MODELE],… [--allege]
+##       (MODELE commençant par « # » : livrée d'une cabine de funitel)
 extends SceneTree
 
 
@@ -16,7 +17,10 @@ func _initialize() -> void:
 		v.cabine = v.famille.begins_with("cabine")
 		v.places_cabine = int(e.get_slice(":", 1))
 		v.h_susp_cabine = VehiculeRemontee.h_susp_cabine_ligne("", v.famille, v.places_cabine)
-		if e.count(":") > 1:
+		if e.get_slice(":", 2).begins_with("#"):
+			v.teinte = e.get_slice(":", 2)
+			v.ecart_funitel = CabineFunitel.ecart(v.teinte)
+		elif e.count(":") > 1:
 			v.modele_cabine = e.get_slice(":", 2)
 		get_root().add_child(v)
 		for k in range(30):

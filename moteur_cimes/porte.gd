@@ -410,6 +410,10 @@ func _regler_tph(cle: String, profil: Array, pylones: Array, places: int) -> Dic
 ## suivies de « /ronde » pour une cabine ronde qui tourne sur elle-même pendant le trajet, de « /bas » pour un liseré
 ## en bas de caisse au lieu du haut.
 ## Rend la table des teintes ; une entrée mal formée est écartée.
+## (à partir de « diamant » : cabines de funitel, CabineFunitel.FORMES)
+const FORME_LIVREE: String = "^#[0-9a-fA-F]{6}(#[0-9a-fA-F]{6}){0,3}(/ronde|/trapeze|/bas|/lames|/rivetee|/courte|/diamant|/bandeau|/galbee|/bulle|/bulle_haute|/anguleux|/dmc)?$"
+
+
 static func _livrees(brut: PackedByteArray) -> Dictionary:
 	var out: Dictionary = {}
 	if brut.is_empty() or brut.size() > 65536:
@@ -417,7 +421,7 @@ static func _livrees(brut: PackedByteArray) -> Dictionary:
 	var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
 	if not (lu is Dictionary and (lu as Dictionary).get("cabines") is Dictionary):
 		return out
-	var forme: RegEx = RegEx.create_from_string("^#[0-9a-fA-F]{6}(#[0-9a-fA-F]{6}){0,3}(/ronde|/trapeze|/bas|/lames|/rivetee|/courte|/diamant)?$")
+	var forme: RegEx = RegEx.create_from_string(FORME_LIVREE)
 	for cle in (lu["cabines"] as Dictionary):
 		var v: Variant = lu["cabines"][cle]
 		if out.size() < 256 and cle is String and (cle as String).length() <= 80 and v is String and forme.search(v) != null:
@@ -749,8 +753,15 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 				var x: Variant = (pu as Dictionary).get(k)
 				if (x is float or x is int) and float(x) >= float(bornes[k][0]) and float(x) <= float(bornes[k][1]):
 					p_ok[k] = int(x) if k in ["groupe", "trains"] else float(x)
+			# funitel à va-et-vient (FunitelMarche) : deux trains, un par voie ; « lie » : barres entre les cabines d'un train
+			for k in ["va_et_vient", "lie"]:
+				if (pu as Dictionary).get(k) is bool:
+					p_ok[k] = pu[k]
 			if p_ok.has("trains") and p_ok.has("groupe"):
 				e["pulse"] = p_ok
+		# livrée du second train d'un va-et-vient, quand les deux n'ont pas la même couleur
+		if (v as Dictionary).get("livree_b") is String and RegEx.create_from_string(FORME_LIVREE).search(String(v["livree_b"])) != null:
+			e["livree_b"] = String(v["livree_b"])
 		var ac: Variant = (v as Dictionary).get("alt_cables")             # ([[rang du pylône, altitude du câble (m)]…] publiées)
 		if ac is Array and (ac as Array).size() <= 64:
 			var alts: Dictionary = {}
@@ -933,7 +944,8 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		if modele == "cabine_ancienne" and not _oeuf(f):
 			modele = "cabine_omega4"
 		# marche pulsée : petites cabines (CWA Omega, 4 places) en trains sur une boucle, quelle que soit la famille du relevé
-		var pulsee: bool = (cables.get(String(f.get("cle", "")), {}) as Dictionary).has("pulse")
+		# (funitel : sa propre cabine, FunitelMarche)
+		var pulsee: bool = (cables.get(String(f.get("cle", "")), {}) as Dictionary).has("pulse") and String(f.get("famille", "")) != "funitel"
 		var impose: String = String((cables.get(String(f.get("cle", "")), {}) as Dictionary).get("vehicule", ""))
 		if String(f.get("famille", "")) == "telecabine" and impose.begins_with("cabine_") and not pulsee:
 			# cabine d'avant le choix par constructeur et année (CWA Omega à sa taille d'origine, sans places_cabine)
@@ -1031,7 +1043,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			# modèle des gares d'un télésiège fixe (Bossons), entraînement à cardans d'un débrayable, siège d'un télésiège
 			# (completer_station.py)
 			var r: Dictionary = {}
-			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare"]:
+			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "pulse", "livree_b"]:
 				if (cables[cle_c] as Dictionary).has(k):
 					r[k] = cables[cle_c][k]
 			if not r.is_empty():

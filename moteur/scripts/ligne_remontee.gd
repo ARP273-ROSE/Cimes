@@ -420,6 +420,8 @@ func _reglages_trace() -> void:
 	H_CABLE_GARE = VehiculeRemontee.hauteur_cable_gare(famille)
 	if _modele_siege().begins_with("siege_goutte") and Modeles3D.existe(_modele_siege()):
 		H_CABLE_GARE += VehiculeRemontee.HS_GOUTTE - 2.05      # (siège goutte : suspente du modèle, plus courte)
+	if funitel():
+		H_CABLE_GARE += CabineFunitel.suspente(livree_ligne()) - CabineFunitel.HS_COMMUN      # (suspente de sa cabine)
 	if famille.begins_with("cabine") and famille not in ["cabine_3s", "cabine_tph", "cabine_funitel"]:
 		# (suspente plus longue sur cette ligne : câble en gare relevé d'autant, plancher au niveau du quai)
 		H_CABLE_GARE += VehiculeRemontee.h_susp_cabine_ligne(String(name), famille, places_tc()) - VehiculeRemontee.H_SUSP_CABINE
@@ -472,12 +474,12 @@ func _geometrie() -> void:
 		# creux au calcul des têtes et saillant une fois les nez posés — P2 du TCD de la Daille, +1°)
 		_compressions_appuyees()
 		_imposer_tetes()
-		if balanciers_estimes and not pulsee():
+		if balanciers_estimes and (not pulsee() or navette()):
 			await _optimiser_estimee()
 			_composer_estimee()
 		await _equilibrer_galets()
 		_galets_du_bon_cote()
-		if balanciers_estimes and not pulsee() and _ligne_deduite():
+		if balanciers_estimes and (not pulsee() or navette()) and _ligne_deduite():
 			# (les retouches d'angle déplacent les têtes de quelques mètres : la garde sous les skis repasse en dernier)
 			_garde_fine = true
 			_garde_au_sol(true)
@@ -485,11 +487,11 @@ func _geometrie() -> void:
 			_survols_finaux()
 			_garde_fine = false
 			_composer_estimee()
-		elif balanciers_estimes and not pulsee():
+		elif balanciers_estimes and (not pulsee() or navette()):
 			_composer_estimee()
 		_sorties_horizontales()
 		_galets_nez_tsf()
-		if avant_nez.is_empty() or not balanciers_estimes or pulsee() or _pylones_ajoutes_garde >= 3 \
+		if avant_nez.is_empty() or not balanciers_estimes or pulsee() and not navette() or _pylones_ajoutes_garde >= 3 \
 				or not _intercaler_pour_garde(true, avant_nez):
 			break
 		_pylones_ajoutes_garde += 1
@@ -823,6 +825,8 @@ func occupation(montee: bool) -> float:
 
 
 func places_vehicule() -> int:
+	if funitel():
+		return CabineFunitel.places(livree_ligne())
 	if pulsee() and famille.begins_with("cabine"):
 		return VehiculeRemontee.PLACES_PULSE          # (petite cabine du pulsé : VehiculeRemontee.petite_cabine)
 	if places_tc() > 0:
@@ -832,6 +836,8 @@ func places_vehicule() -> int:
 
 ## Passagers du véhicule i (sens donné) : un nouveau tirage à chaque passage en gare (changement de sens).
 func passagers(i: int, montee: bool) -> int:
+	if navette():
+		montee = FunitelMarche.monte(self, i)
 	# (TKD : une perche ne part du magasin que pour un skieur — l'affluence règle la cadence des lancers)
 	if famille == "perche_debrayable":
 		return 1 if montee else 0
@@ -2781,7 +2787,7 @@ func _gare(aval: bool) -> void:
 	# poulie de demi-tour (motrice en amont, retour-tension en aval)
 	var R: float = voie * 0.5
 	# la roue tourne (nœud à part) ; arbre et bâti restent dans la gare
-	var cp: Vector3 = Vector3(x_poulie(aval), H_CABLE_GARE + (Y_HAUT_FUNITEL if funitel() else 0.0), zc)
+	var cp: Vector3 = Vector3(x_poulie(aval), H_CABLE_GARE + (_haut_funitel() if funitel() else 0.0), zc)
 	if gare_oeuf() != null:
 		cp.y -= GareOeuf.CHUTE          # (câble plongé sous les pinces ouvertes)
 	var pivot: Node3D = g
@@ -2822,12 +2828,12 @@ func _gare(aval: bool) -> void:
 	if funitel():
 		# deux poulies côte à côte, décalées de l'écart des câbles, la seconde un peu plus bas (_boucles_tracteur) ;
 		# arbre et bâti sur l'axe de la première
-		roue.position.x += E_FUNITEL * 0.5
+		roue.position.x += e_funitel() * 0.5
 		for n2 in fixes:
-			(n2 as Node3D).position.x += E_FUNITEL * 0.5
+			(n2 as Node3D).position.x += e_funitel() * 0.5
 		var roue2: Node3D = roue.duplicate() as Node3D
 		roue2.name = "Poulie2"
-		roue2.position = roue.position + Vector3(-E_FUNITEL, -DY_POULIE_FUNITEL, 0.0)
+		roue2.position = roue.position + Vector3(-e_funitel(), -DY_POULIE_FUNITEL, 0.0)
 		pivot.add_child(roue2)
 		_poulies.append([roue2, signf(_x_brin(true)) * vitesse / rayon_poulie(aval)])
 	# galets de déviation (axe vertical) : ils rentrent le câble de la voie
@@ -2885,7 +2891,7 @@ const QUAI_NEZ: float = 0.30
 
 
 func _quais_cabine(g: Node3D, aval: bool) -> void:
-	if tricable() or famille == "cabine_tph" or famille == "cabine_funi":
+	if tricable() or funitel() or famille == "cabine_tph" or famille == "cabine_funi":
 		return
 	if GareTcdModerne.quai_releve(self):
 		GareTcdModerne.quais(self, g, aval)
@@ -4765,7 +4771,7 @@ func arrivee_cabine(i: int) -> Array:
 	if pulsee():
 		# (marche pulsée : la cabine traverse la fenêtre d'ouverture encore lancée — le joueur sortait à 3,3 m/s, banc
 		# du 11/12/2026 — et ne s'arrête qu'au milieu de la gare : portes ouvertes à l'arrêt seulement)
-		return [z[0] == "gare_aval"] if vitesse_reelle <= 0.0 else []
+		return [z[0] == "gare_aval"] if vitesse_reelle <= 0.0 and (not navette() or FunitelMarche.porte(self) > 0.9) else []
 	# (intermédiaire à arrêt réel : portes ouvertes au quai court, avant ceux qui montent — x_descente_cabine)
 	var x: float = z[1]
 	if arret_inter(z[0]):
@@ -4820,6 +4826,9 @@ func quai_inter(aval: bool) -> Array:
 func point_embarquement(aval: bool) -> Vector3:
 	if teleski() and aval:
 		return point_depart_teleski()
+	if navette():
+		var pn: Vector3 = FunitelMarche.point_quai(self, aval)
+		return Vector3(pn.x, terrain(0.0 if aval else longueur_h()) + 0.05, pn.z)
 	var qi: Array = quai_inter(aval)
 	if not qi.is_empty():
 		var b: LigneRemontee = qi[0]
@@ -4848,6 +4857,9 @@ func point_debarquement(aval: bool) -> Vector3:
 		return Vector3(q.x, terrain(L) + 0.05, q.z)
 	var x: float = _x_brin(not aval)
 	var z: float = x_debarquement() if aval else (-L - x_debarquement())
+	if navette():
+		x = FunitelMarche.point_quai(self, aval).x
+		z = FunitelMarche.point_quai(self, aval).z
 	return Vector3(x + signf(x) * 1.6, terrain(0.0 if aval else L) + 0.05, z)
 
 
@@ -5173,7 +5185,7 @@ const L_REFERMETURE: float = 1.0
 
 
 func ouverture_pince(x: float, l: float) -> float:
-	if fixe():
+	if fixe() or navette():
 		return 0.0
 	# (retour d'utilisateur, 03/11/2026) à chaque bout du lanceur : le rail comprime les
 	# ressorts jusqu'au débrayage, puis sa pente s'inverse, plus raide, et le mors se
@@ -5403,7 +5415,7 @@ func _y_plaque() -> float:
 
 func _lanceurs() -> void:
 	_pneus.clear()
-	if famille.begins_with("perche") or fixe():
+	if famille.begins_with("perche") or fixe() or navette():
 		return
 	var gp: Dictionary = PinceCable.geo_ligne(self)
 	var y_rail: float = float(gp.get("y_galet", VehiculeRemontee.A108_Y_GALET)) - float(gp.get("r_galet", VehiculeRemontee.A108_R_GALET)) - 0.047
@@ -5717,7 +5729,7 @@ func _pneus_noyau(delta: float, reg: float, pres_aval: bool, pres_amont: bool) -
 const V_EMBARQUEMENT_3S: float = 0.5
 ## Demi-dimensions intérieures (travers, long) d'une cabine, pour y entrer.
 func demi_interieur() -> Vector2:
-	if pulsee() and not tricable():
+	if pulsee() and not tricable() and not funitel():
 		# (petite cabine du pulsé : caisse réduite dans le plan)
 		return Vector2(1.15 * VehiculeRemontee.ECH_CAISSE_PULSE.x, 0.80 * VehiculeRemontee.ECH_CAISSE_PULSE.z)
 	if places_tc() > 0 and not tricable() and not funitel():
@@ -5757,7 +5769,7 @@ func _poser_pylones() -> void:
 		py.matelas = _sur_une_piste(d, t)
 		# (modèle des retours photo d'un utilisateur, 07/11/2026 : télécabines et télésièges, débrayables ou fixes)
 		py.modele_2026 = not teleski() and not tricable() and famille != "cabine_tph" and not funitel()
-		py.ecart_funitel = E_FUNITEL if funitel() else 0.0
+		py.ecart_funitel = e_funitel() if funitel() else 0.0
 		py.compo_montee = p.get("montee", [[8, "S"]])
 		py.compo_descente = p.get("descente", [[8, "S"]])
 		var e: float = 4.0
@@ -5963,7 +5975,7 @@ func _batterie_gare(aval: bool) -> void:
 	py.construit_par_la_ligne = true
 	py.style = "gare"
 	py.voie = voie
-	py.ecart_funitel = E_FUNITEL if funitel() else 0.0
+	py.ecart_funitel = e_funitel() if funitel() else 0.0
 	py.sens_montee_droite = sens_droite
 	# ligne coudée (Panoramic : dernier pylône décalé, le câble arrive en biais au nez de la gare amont) : batterie sur
 	# l'axe décalé et tournée sur son cap, comme les pylônes — droite dans l'axe de la gare, le câble passait à côté
@@ -6147,7 +6159,7 @@ func _cable() -> void:
 		await _pause("câble : cavaliers 3S")
 		_poulies_3s = await m3s.construire(c, poulies_3s, _pause.bind("câble : machinerie 3S"))
 		await _pause("câble : machinerie 3S")
-	elif pulsee():
+	elif pulsee() and not funitel():
 		await _porteur_pulse(c)
 	_preparer_charges()
 	await _pause("câble : charges")
@@ -6177,13 +6189,20 @@ func funitel() -> bool:
 ## et la seconde descend de DY_POULIE_FUNITEL. Cotes ESTIMÉES (pas de plan des gares réelles).
 const Y_HAUT_FUNITEL: float = 1.05
 const L_LEVE_FUNITEL: float = 4.0
+
+
+## Relevé du câble en gare : 0 au va-et-vient (les pinces gardent le câble, les cabines ne contournent pas).
+func _haut_funitel() -> float:
+	return 0.0 if navette() else Y_HAUT_FUNITEL
+
+
 const JEU_POULIE_FUNITEL: float = 0.6
 const L_DESCENTE_FUNITEL: float = 3.0
 
 
 ## Du centre du demi-tour des cabines au début de la descente du câble (funitel) : pinces extérieures, plus le jeu.
 func _fin_tour_funitel() -> float:
-	return maxf(rayon_tour(true), rayon_tour(false)) + E_FUNITEL * 0.5 + JEU_POULIE_FUNITEL
+	return maxf(rayon_tour(true), rayon_tour(false)) + e_funitel() * 0.5 + JEU_POULIE_FUNITEL
 
 
 ## Recul de l'axe des poulies derrière le centre du demi-tour des cabines (0 hors funitel).
@@ -6200,7 +6219,7 @@ func z_poulie(aval: bool) -> float:
 
 ## Relevé du câble du funitel à `dedans` m du nez de la gare.
 func _leve_funitel(dedans: float) -> float:
-	return Y_HAUT_FUNITEL * smoothstep(L_OUVERTURE, L_OUVERTURE + L_LEVE_FUNITEL, dedans)
+	return _haut_funitel() * smoothstep(L_OUVERTURE, L_OUVERTURE + L_LEVE_FUNITEL, dedans)
 
 
 ## Câble du funitel en gare, du bout du quai (l_gare) autour de la poulie reculée et retour, côté `sx` d'abord (axe
@@ -6213,7 +6232,7 @@ func _trace_funitel(aval: bool, sx: float, y0: float) -> PackedVector3Array:
 	var Rp: float = rayon_poulie(aval)
 	var zp: float = l_gare + recul_poulie(aval)
 	var d1: float = l_gare + _fin_tour_funitel()
-	var y: float = y0 + Y_HAUT_FUNITEL
+	var y: float = y0 + _haut_funitel()
 	var out: PackedVector3Array = PackedVector3Array()
 	var n: int = int(ceil((zp - l_gare) / 0.5))
 	# (sans les deux bouts au quai : la boucle des véhicules y a déjà son point)
@@ -6241,7 +6260,7 @@ func _sous_cable_funitel(p: Vector3, aval: bool) -> bool:
 		return false
 	for sx in [-1.0, 1.0]:
 		for k in [-1.0, 1.0]:
-			if absf(p.x - (sx * voie * 0.5 + k * E_FUNITEL * 0.5)) < 0.6:
+			if absf(p.x - (sx * voie * 0.5 + k * e_funitel() * 0.5)) < 0.6:
 				return true
 	return false
 
@@ -6260,7 +6279,7 @@ func _boucles_tracteur(pts: PackedVector3Array) -> Array:
 			# (la seconde descend derrière le demi-tour des cabines, au-dessus de rien : _trace_funitel)
 			var d1: float = l_gare + _fin_tour_funitel()
 			var dy: float = -DY_POULIE_FUNITEL * smoothstep(d1, d1 + L_DESCENTE_FUNITEL, dedans) if k < 0.0 else 0.0
-			q[i] = p + Vector3(k * E_FUNITEL * 0.5, dy, 0.0)
+			q[i] = p + Vector3(k * e_funitel() * 0.5, dy, 0.0)
 		out.append(q)
 	return out
 
@@ -6680,6 +6699,9 @@ func _peupler() -> void:
 	if famille == "perche_debrayable":
 		await _peupler_magasin()
 		return
+	if navette():
+		await FunitelMarche.peupler(self)
+		return
 	if pulsee():
 		await _peupler_pulse()
 		return
@@ -6728,13 +6750,15 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	var v: VehiculeRemontee = VehiculeRemontee.new()
 	v.construit_par_la_ligne = true
 	v.famille = "cabine_3s" if funitel() else famille
-	v.ecart_funitel = E_FUNITEL if funitel() else 0.0
+	v.ecart_funitel = e_funitel() if funitel() else 0.0
 	v.miroir = not sens_droite
 	v.h_susp_cabine = VehiculeRemontee.h_susp_cabine_ligne(String(name), famille, places_tc())
 	v.livree = station
 	v.lieu = quartier if quartier != station else ""
-	v.teinte = DonneesStation.table("TEINTES_CABINES").get(String(name), "")
-	v.sans_tige = pulsee()
+	v.teinte = livree_ligne()
+	if navette():
+		FunitelMarche.habiller(self, v)
+	v.sans_tige = pulsee() and not funitel()
 	v.places_cabine = places_tc()
 	v.pince_a108 = String(name) in DonneesStation.table("LIGNES_A108")
 	# siège d'après un modèle 3D s'il est là, au nombre de places (goutte d'eau : 2-3 ; siège 4 places : 4)
@@ -6758,7 +6782,7 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 		v.modele_cabine = "telecabine_oeuf"
 	_enfant(v)
 	await v.construire_par_tranches(_pause.bind("véhicules : fabrication"))
-	if pulsee():
+	if pulsee() and not funitel():
 		chariot_pulse(v)
 	v.tirer_charge(hash(String(name)) + _vehicules.size() * 7919)
 	_vehicules.append([v, s])
@@ -6895,10 +6919,10 @@ func _process_corps(delta: float) -> void:
 	PinceCable.rouler_en_gare(self, delta)
 	if _mat_cable != null:
 		var pas: float = 0.45 * diametre_cable / 52.0
-		_phase_cable = fposmod(_phase_cable + vitesse_reelle * delta, pas)
+		_phase_cable = fposmod(_phase_cable + vitesse_reelle * sens_marche() * delta, pas)
 		_mat_cable.set_shader_parameter("cable_phase", _phase_cable)
 	for pl in _poulies:
-		(pl[0] as Node3D).rotation.y = fposmod((pl[0] as Node3D).rotation.y + float(pl[1]) * regime() * delta, TAU)
+		(pl[0] as Node3D).rotation.y = fposmod((pl[0] as Node3D).rotation.y + float(pl[1]) * regime() * sens_marche() * delta, TAU)
 	for pl2 in _poulies_3s:
 		(pl2[0] as Node3D).rotate_object_local(Vector3.UP, float(pl2[1]) * regime() * delta)
 	if alpha != null:
@@ -6923,7 +6947,7 @@ static var _noyau_annonce: bool = false
 func _preparer_noyau() -> void:
 	_noyau = null
 	if noyau_desactive or not ClassDB.class_exists("NoyauRemontee") or tricable() \
-			or vaetvient() or not _au_magasin.is_empty() or _vehicules.is_empty() or axe_coude:          # (le noyau juge le brin au signe de x)
+			or navette() or vaetvient() or not _au_magasin.is_empty() or _vehicules.is_empty() or axe_coude:          # (le noyau juge le brin au signe de x)
 		return
 	var n: RefCounted = ClassDB.instantiate("NoyauRemontee")
 	if teleski():
@@ -7026,7 +7050,7 @@ var _tabs_calage: Dictionary = {}
 
 func _precalculer_calages() -> void:
 	_tabs_calage = {}
-	if noyau_desactive or not calage_noyau or not ClassDB.class_exists("NoyauRemontee") or tricable() 			or vaetvient() or not _au_magasin.is_empty() or _vehicules.is_empty():
+	if noyau_desactive or not calage_noyau or not ClassDB.class_exists("NoyauRemontee") or tricable() 			or navette() or vaetvient() or not _au_magasin.is_empty() or _vehicules.is_empty():
 		return
 	var n: int = int(ceil(2.0 * CALAGE_DEMI / CALAGE_PAS)) + 1
 	for k in range(_pyl.size()):
@@ -7994,7 +8018,7 @@ var _temps_t: PackedFloat64Array = PackedFloat64Array()
 ## Vitesse du véhicule i le long du câble (m/s, repère de la ligne).
 func _marche(i: int) -> Vector3:
 	var s: float = _vehicules[i][1]
-	return (_point_cable(s)[1] as Vector3).normalized() * vitesse_en(s) * regime()
+	return (_point_cable(s)[1] as Vector3).normalized() * vitesse_en(s) * regime() * sens_marche()
 
 
 func _etape_gdscript(delta: float) -> void:
@@ -8004,8 +8028,10 @@ func _etape_gdscript(delta: float) -> void:
 			(_lod_mm[kr] as MultiMesh).visible_instance_count = _lod_nb[kr]
 	var tkd: bool = not _au_magasin.is_empty()
 	var par_temps: bool = not tkd and _tab_s.size() > 1
+	if not nav.is_empty():
+		FunitelMarche.avancer(self, vitesse * regime() * delta)
 	var t_boucle: float = (_tab_s.size() - 1) * 0.05
-	for i in range(_vehicules.size()):
+	for i in range(_vehicules.size() if nav.is_empty() else 0):
 		if tkd and _au_magasin[i] >= 0.0:
 			continue
 		var s: float = _vehicules[i][1]
@@ -8193,7 +8219,7 @@ func charges_ponctuelles_actives() -> bool:
 ## 24/11 (« physique parfaite » ; physique_cables.sage, H = 300 kN : cassure 1,2° à 3,1°, 3 à 20 cm en un point fixe).
 ## Pas le 3S ni les téléphériques (charges cabine par cabine), ni les téléskis, ni la marche pulsée (retour du 11/12).
 func zone_locale() -> bool:
-	return not (tricable() or vaetvient() or teleski() or pulsee())
+	return not (tricable() or vaetvient() or teleski() or pulsee() and not navette())
 
 
 var _w_ref: Array = [0.0, 0.0]         # charge de référence des véhicules / H (1/m), géométrie précalculée
@@ -8611,8 +8637,8 @@ func _maj_elastique(delta: float) -> void:
 		return
 	if _el_w < 0.0:
 		_el_preparer()
-	var v: float = maxf(vitesse_reelle, 0.0)
-	if _el_v_prec < 0.0:
+	var v: float = maxf(vitesse_reelle, 0.0) * sens_marche()
+	if _el_v_prec < 0.0 and nav.is_empty():
 		_el_v_prec = v
 	var a: float = (v - _el_v_prec) / delta
 	_el_v_prec = v
@@ -8672,7 +8698,10 @@ func _regler_vitesse(delta: float) -> void:
 		vitesse_reelle = vitesse * CRANS[cran] if etat == "marche" else 0.0
 	var cible: float = vitesse * CRANS[cran] * cap_exploitation() if etat == "marche" else 0.0
 	if pulsee() and etat == "marche" and not _vehicules.is_empty():
-		_marche_pulsee(delta, cible)
+		if navette():
+			FunitelMarche.marche(self, delta, cible)
+		else:
+			_marche_pulsee(delta, cible)
 		return
 	for jm in _voisines_couplees():
 		cible = minf(cible, vitesse * (jm as LigneRemontee)._cible_regime())
@@ -9192,7 +9221,7 @@ func puissance_kw() -> float:
 		# monocâbles : pas de charges ponctuelles (CHARGES_PONCTUELLES faux), le poste
 		# n'affichait que les pertes — charge moyenne des deux brins à la place
 		return (p_nom * vitesse_reelle / maxf(vitesse, 0.1) + 0.1 * p_ref * regime()) / 1000.0
-	return ((pm - pd) * dh / long_c * vitesse_reelle + 0.1 * p_ref * regime()) / 1000.0
+	return ((pm - pd) * sens_marche() * dh / long_c * vitesse_reelle + 0.1 * p_ref * regime()) / 1000.0
 
 
 ## Galets mobiles : la pince qui passe sur un train de galets fait descendre
@@ -9348,6 +9377,9 @@ func _caler_galets() -> void:
 	_tour_cales = (_tour_cales + 1) % 2
 	if _tour_cales != 0:
 		return
+	if navette():
+		FunitelMarche.caler_galets(self)
+		return
 	_cales_vues.clear()
 	for k in range(_pyl.size()):
 		var q: Array = _pyl[k]
@@ -9436,7 +9468,7 @@ func _roues_proches(delta: float) -> void:
 					_roues_vues.append(py)
 				else:
 					_roues_vues.erase(py)
-	var dphi: float = maxf(vitesse_reelle, 0.0) * delta / PyloneRemontee.R_GALET
+	var dphi: float = maxf(vitesse_reelle, 0.0) * sens_marche() * delta / PyloneRemontee.R_GALET
 	for py2 in _roues_vues:
 		(py2 as PyloneRemontee).tourner_roues(dphi)
 
@@ -9657,6 +9689,8 @@ func _placer(i: int) -> void:
 			if traverse(i) and arret_inter(z[0]):
 				# (quai court de l'intermédiaire à arrêt : ouvertes le long du quai, fermées avant de repartir)
 				porte = clampf(minf(x2 - L_FREIN, fin_quai_arret() - x2) / PORTES_ARRET, 0.0, 1.0)
+			if navette():
+				porte = FunitelMarche.porte(self)
 		v.portes(porte)
 		if i < _corps.size() and _corps[i] != null:
 			for cs in _corps[i][1]:

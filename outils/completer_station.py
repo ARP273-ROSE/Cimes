@@ -493,6 +493,12 @@ def completer(releve: Path, complements: dict) -> dict:
                 change = True
             if "famille" in regl or "places" in regl:
                 genre = genres.get(lg.get("famille"), "")
+                # funitel : deux trains à va-et-vient (cables.<clé>.pulse) ou double monocâble (livrée « /dmc »)
+                if lg.get("famille") == "funitel":
+                    if ((complements.get("cables") or {}).get(cle, {}).get("pulse") or {}).get("va_et_vient"):
+                        genre = "funitel à va-et-vient"
+                    elif str((complements.get("cabines") or {}).get(cle, "")).endswith("/dmc"):
+                        genre = "double monocâble"
                 if genre:
                     t = f"{genre} {int(lg.get('places', 0))} places"
                     if lg.get("type") != t:
