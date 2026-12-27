@@ -181,6 +181,55 @@ def decaler_aval(releve: Path, lg: dict, m) -> bool:
     return True
 
 
+def joindre_aval(releve: Path, lg: dict, prec: str) -> bool:
+    """Tronçon du haut prolongé vers l'aval jusqu'au bout amont du tronçon `prec` : la carte arrête souvent les deux
+    voies de part et d'autre du bâtiment de la gare intermédiaire (25 m à Holenstein), alors que le moteur part d'un
+    point COMMUN aux deux tronçons et recule chacun d'une demi-gare ; sans cela la gare de départ du haut est poussée
+    d'autant dans le versant et le premier pylône tombe dessous. Pylônes gardés à leur place au sol (projetés sur le
+    nouvel axe), profil relu sur le relief du relevé. Rejouable : rien si déjà fait. Rend True si la ligne a changé."""
+    import math
+
+    import numpy as np
+    from releve_station import Repere, bilineaire
+
+    f = releve / f"{prec}.json"
+    if not isinstance(prec, str) or not f.is_file():
+        raise SystemExit(f"ligne {lg.get('cle')} : joindre_aval = {prec!r} n'est pas une ligne du relevé")
+    cible = json.loads(f.read_text(encoding="utf-8"))["amont"]
+    if lg.get("joint_a") == prec and list(lg["aval"]) == list(cible):
+        return False
+    if any(k in lg for k in ("aval_releve", "inverse")):
+        raise SystemExit(f"ligne {lg.get('cle')} : joindre_aval avec un décalage ou une inversion")
+    grille = json.loads((releve / "relief.grille").read_text(encoding="utf-8"))
+    origine = json.loads((releve / "station.json").read_text(encoding="utf-8"))["origine"]
+    relief = np.fromfile(releve / "relief.f32", dtype="<f4").reshape(int(grille["nz"]), int(grille["nx"]))
+    rep = Repere(float(origine["lat"]), float(origine["lon"]))
+    pas = float(grille["pas"])
+
+    def hauteur(x: float, z: float) -> float:
+        return float(bilineaire(relief, np.array([[(x - grille["x0"]) / pas]]), np.array([[(z - grille["z0"]) / pas]]))[0, 0])
+
+    a0, b, a = rep.local(*lg["aval"]), rep.local(*lg["amont"]), rep.local(*cible)
+    ecart = math.dist(a0, a)
+    if not 0.0 < ecart <= 60.0:
+        raise SystemExit(f"ligne {lg.get('cle')} : joindre_aval, {ecart:.1f} m entre les deux tronçons (60 au plus)")
+    l0, lk = math.dist(a0, b), math.dist(a, b)
+    fin = float(lg["profil"][-1][0])
+    u0 = ((b[0] - a0[0]) / l0, (b[1] - a0[1]) / l0)
+    u = ((b[0] - a[0]) / lk, (b[1] - a[1]) / lk)
+    for q in lg.get("pylones", []):
+        t = float(q["d"]) * l0 / fin
+        q["d"] = round((a0[0] + u0[0] * t - a[0]) * u[0] + (a0[1] + u0[1] * t - a[1]) * u[1], 2)
+    h0 = hauteur(*a)
+    lg["altitude_aval"] = round(float(lg["altitude_aval"]) + h0 - hauteur(*a0), 2)
+    n = max(2, int(math.ceil(lk / pas)))
+    lg["profil"] = [[round(lk * j / n, 2), round(hauteur(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n) - h0, 2)]
+                    for j in range(n + 1)]
+    lg["aval"] = list(cible)
+    lg["joint_a"] = prec
+    return True
+
+
 def ajouter_ligne(releve: Path, cle: str, d: dict) -> None:
     """Écrit la remontée `cle`, absente de la carte, sur le relief du relevé (rejouable)."""
     import numpy as np
@@ -394,6 +443,8 @@ def completer(releve: Path, complements: dict) -> dict:
             change = False
             if "decalage_aval_droite" in regl:
                 change = decaler_aval(releve, lg, regl["decalage_aval_droite"]) or change
+            if "joindre_aval" in regl:
+                change = joindre_aval(releve, lg, regl["joindre_aval"]) or change
             if regl.get("inverse") is True:
                 change = inverser(lg) or change
             # côté du brin montant, vu de la gare aval vers l'amont (« droite » | « gauche »), à la place de celui de la
