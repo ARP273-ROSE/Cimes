@@ -191,7 +191,7 @@ func construire(r: ReliefBuilder) -> void:
 	var t0: int = Time.get_ticks_usec()
 	for D in RemonteesDonnees.LIGNES:
 		_poser(D)
-		if DisplayServer.get_name() != "headless" and Time.get_ticks_usec() - t0 > 4000:
+		if (DisplayServer.get_name() != "headless" or ReliefBuilder.tranches_forcees) and Time.get_ticks_usec() - t0 > 4000:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_usec()
 	_jumeler()
@@ -579,12 +579,12 @@ func _calculer_cables(lgs: Array, abscisses: Dictionary) -> void:
 	if not fils:
 		for lg in lgs:
 			await (lg as LigneRemontee).cable_calcule(abscisses[lg])
-			if DisplayServer.get_name() != "headless":
+			if DisplayServer.get_name() != "headless" or ReliefBuilder.tranches_forcees:
 				await get_tree().process_frame
 		return
 	var tache: int = WorkerThreadPool.add_group_task(func(i: int) -> void:
 		await (lgs[i] as LigneRemontee).cable_calcule(abscisses[lgs[i]]), lgs.size(), fils_cables_retenus(), true, "câbles des croisements")
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" or ReliefBuilder.tranches_forcees:
 		while not WorkerThreadPool.is_group_task_completed(tache):
 			await get_tree().process_frame
 	WorkerThreadPool.wait_for_group_task_completion(tache)

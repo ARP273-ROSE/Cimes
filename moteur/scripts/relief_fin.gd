@@ -411,13 +411,17 @@ func _preparer_hd(r: ReliefBuilder, h0: PackedFloat32Array, h_retouche: PackedFl
 			pire = maxf(pire, ecart)
 		if pire > 4.0:
 			print("[ReliefHD] %s : couloir à %.1f m du relevé au pire, raccord en pente douce" % [String(D["cle"]), pire])
+	var masque_pistes: PackedByteArray = PackedByteArray()
+	var masque_largeur: int = 0
 	if n.has_method("set_pistes"):
 		var im: Image = DonneesStation.image("pistes_masque.png", "res://textures/pistes_masque.png")
 		if im != null:
 			if im.is_compressed():
 				im.decompress()
 			im.convert(Image.FORMAT_L8)
-			n.call("set_pistes", im.get_data(), im.get_width(), LISSE_PISTES)
+			masque_pistes = im.get_data()
+			masque_largeur = im.get_width()
+			n.call("set_pistes", masque_pistes, masque_largeur, LISSE_PISTES)
 	var reference: PackedFloat32Array = _hn
 	var affiche: bool = DisplayServer.get_name() != "headless" or "--hd-complet" in OS.get_cmdline_user_args()   # (--hd-complet : banc_chargement)
 	# Raccord écrit dans le relevé lui-même quand le module le sait : une grille au mètre en mémoire au lieu de deux.
@@ -425,11 +429,39 @@ func _preparer_hd(r: ReliefBuilder, h0: PackedFloat32Array, h_retouche: PackedFl
 	# sur le disque une machine de 16 Go (« cinq minutes sur Relief… 4 % », 26/12/2026). Les normales, tirées du relevé
 	# lissé, le sont alors dans le même appel, avant qu'il soit écrasé.
 	var sur_place: bool = n.has_method("raccorder_sur_place") and not "--raccord-copie" in OS.get_cmdline_user_args()
+	# Normales et photo au fil de l'eau : chaque lot de couches part vers la carte graphique (fil principal, pomper)
+	# et est rendu avant le suivant. Les 289 couches de normales et les 289 de photo de la vallée de Chamonix attendaient
+	# toutes en mémoire, 3,2 Go, à côté du sol au mètre.
+	var flux: bool = affiche and sur_place and n.has_method("normales_lot") and n.has_method("couches_lot") \
+			and not "--sans-flux" in OS.get_cmdline_user_args()
+	var t_lisse: int = Time.get_ticks_usec()
+	var t_norm: int = t_lisse
+	if flux:
+		n.call("lisser_pistes", leve, nj1, ni1, L_X / kv)
+		# (déjà fait : rayon nul, le raccord ne lisse pas une seconde fois ; le masque reste, la forêt s'en sert)
+		n.call("set_pistes", masque_pistes, masque_largeur, 0.0)
+		t_lisse = Time.get_ticks_usec()
+		var nb_n: int = ((ni1 - 1 + ReliefAnneaux.TUILE - 1) / ReliefAnneaux.TUILE) * ((nj1 - 1 + ReliefAnneaux.TUILE - 1) / ReliefAnneaux.TUILE)
+		_flux_ouvert[0] = true
+		_flux_pousser([0, -1, RenderingDevice.DATA_FORMAT_BC5_UNORM_BLOCK, ReliefAnneaux.TAILLE, nb_n])
+		var qn: int = 0
+		while qn < nb_n:
+			var lot: Array = n.call("normales_lot", leve, nj1, ni1, ReliefAnneaux.TUILE, ReliefAnneaux.TAILLE, ReliefAnneaux.MARGE,
+				L_X / kv, L_Z / kv, qn, qn + _flux_lot())
+			if lot.is_empty():
+				break
+			for c in lot:
+				_flux_pousser([0, qn, c])
+				qn += 1
+			r.avance_prepa = 0.3 + 0.16 * float(qn) / nb_n
+		if qn < nb_n:
+			_flux_annule[0] = true
+		t_norm = Time.get_ticks_usec()
 	var res: Array = []
 	if sur_place:
 		res = n.call("raccorder_sur_place", leve, _hn, _fine, h_retouche, h0, ReliefDonnees.NX, ReliefDonnees.NZ, kv, KF,
 			caps, rects, RACCORD_LARGEUR, X0, Z0, L_X / kv, L_Z / kv,
-			PackedInt32Array([ReliefAnneaux.TUILE, ReliefAnneaux.TAILLE, ReliefAnneaux.MARGE]) if affiche else PackedInt32Array())
+			PackedInt32Array([ReliefAnneaux.TUILE, ReliefAnneaux.TAILLE, ReliefAnneaux.MARGE]) if affiche and not flux else PackedInt32Array())
 		if res.size() == 4:
 			leve = PackedFloat32Array()
 	else:
@@ -437,6 +469,11 @@ func _preparer_hd(r: ReliefBuilder, h0: PackedFloat32Array, h_retouche: PackedFl
 			caps, rects, RACCORD_LARGEUR, X0, Z0, L_X / kv, L_Z / kv)
 	if res.size() != (4 if sur_place else 3):
 		print("[ReliefHD] raccord impossible : grille à 5 m")
+		flux_abandon = true
+		_flux_annule = [true, true]
+		_flux_verrou.lock()
+		_flux.clear()
+		_flux_verrou.unlock()
 		return
 	_hn = res[0]
 	_fine = res[1]
@@ -457,7 +494,9 @@ func _preparer_hd(r: ReliefBuilder, h0: PackedFloat32Array, h_retouche: PackedFl
 		quarts_anneaux = ReliefAnneaux.preparer_quarts()
 		# (du relevé, partout : le sol réglé des ouvrages, en facettes à 25 m, marquait l'ombrage ;
 		# le détail reste lisible le long des lignes)
-		if sur_place:
+		if flux:
+			pass
+		elif sur_place:
 			_couches_normales = res[3]
 		else:
 			_couches_normales = n.call("normales", leve, NJ, NI, ReliefAnneaux.TUILE, ReliefAnneaux.TAILLE, ReliefAnneaux.MARGE, PX, PZ)
@@ -467,11 +506,34 @@ func _preparer_hd(r: ReliefBuilder, h0: PackedFloat32Array, h_retouche: PackedFl
 	r.prepa_pas = 4
 	print("[ReliefHD] niveau %d, sol à %.1f m, %.0f M de nœuds : pack %d ms, raccord %d ms, normales %d ms" % [niveau, PX, NI * NJ / 1.0e6,
 		(t1 - t0) / 1000, (t2 - t1) / 1000, (Time.get_ticks_usec() - t2) / 1000])
+	if flux:
+		print("[ReliefHD] au fil de l'eau : pistes lissées %d ms, normales %d ms, raccord seul %d ms" % [
+			(t_lisse - t1) / 1000, (t_norm - t_lisse) / 1000, (t2 - t_norm) / 1000])
 	var f_ortho: String = dossier_pack().path_join("ortho.pnhd")
 	if affiche and FileAccess.file_exists(f_ortho):
 		var t3: int = Time.get_ticks_usec()
-		_couches_ortho = n.call("couches", f_ortho, 0 if niveau >= 2 else 1)
-		print("[ReliefHD] orthophoto : %d couches, %d ms" % [maxi(_couches_ortho.size() - 2, 0), (Time.get_ticks_usec() - t3) / 1000])
+		var saut: int = 0 if niveau >= 2 else 1
+		if flux:
+			var tete: Array = n.call("couches_lot", f_ortho, saut, 0, 0)
+			var nb_o: int = int(tete[2]) if tete.size() >= 3 else 0
+			if nb_o > 0:
+				_flux_ouvert[1] = true
+				_flux_pousser([1, -1, RenderingDevice.DATA_FORMAT_BC7_SRGB_BLOCK, int(tete[1]), nb_o])
+				var qo: int = 0
+				while qo < nb_o:
+					var lot_o: Array = n.call("couches_lot", f_ortho, saut, qo, qo + _flux_lot())
+					if lot_o.size() < 4:
+						break
+					for k in range(3, lot_o.size()):
+						_flux_pousser([1, qo, lot_o[k]])
+						qo += 1
+					r.avance_prepa = 0.72 + 0.13 * float(qo) / nb_o
+				if qo < nb_o:
+					_flux_annule[1] = true          # (fichier abîmé : la photo du dépôt, comme sans le fichier)
+			print("[ReliefHD] orthophoto : %d couches, %d ms" % [nb_o, (Time.get_ticks_usec() - t3) / 1000])
+		else:
+			_couches_ortho = n.call("couches", f_ortho, saut)
+			print("[ReliefHD] orthophoto : %d couches, %d ms" % [maxi(_couches_ortho.size() - 2, 0), (Time.get_ticks_usec() - t3) / 1000])
 	r.avance_prepa = 0.85
 	r.prepa_pas = 5
 	var f_arbres: String = dossier_pack().path_join("arbres.pnhd")
@@ -499,14 +561,96 @@ const RACCORD_MAXI: float = 140.0
 const LISSE_PISTES: float = 4.0       # pistes damées : relevé lissé sur ± 4 m (ornières, blocs, crevasses comblés)
 
 
-## Tableau de textures vide (fil principal), rempli couche par couche par envoyer_couches : le créer
-## plein gelait l'image 1,3 s. Null s'il n'y a rien à envoyer.
-func _tableau(couches: Array, format: int, taille: int) -> Texture2DArrayRD:
-	if couches.is_empty():
-		return null
+## Couches au fil de l'eau. Le fil de préparation pousse [genre, couche, données] (genre 0 : normales, 1 : photo ;
+## couche −1 : création du tableau, [genre, −1, format, texels, nombre]) ; le fil principal les envoie à la carte
+## graphique (pomper, à chaque image pendant la préparation, puis envoyer_couches). La file est bornée tant que le fil
+## principal la vide : sinon (préparation sur le fil principal, image figée) elle grossit comme avant, sans blocage.
+var _flux: Array = []
+var _flux_verrou: Mutex = Mutex.new()
+var _flux_pompe_ms: int = -1                         # dernier passage du fil principal
+var flux_abandon: bool = false                       # scène quittée pendant le chargement
+var _flux_ouvert: Array = [false, false]
+var _flux_annule: Array = [false, false]
+var _flux_tex: Array = [null, null]
+var _flux_rid: Array = [RID(), RID()]
+## Banc : les couches sont gardées (condensats), par genre.
+static var garder_couches: bool = false
+var couches_gardees: Array = [[], []]
+
+
+static func _flux_lot() -> int:
+	return maxi(OS.get_processor_count(), 4)
+
+
+func _flux_pousser(m: Array) -> void:
+	while not flux_abandon:
+		_flux_verrou.lock()
+		var vide: bool = _flux_pompe_ms >= 0 and Time.get_ticks_msec() - _flux_pompe_ms < 3000
+		if _flux.size() < 2 * _flux_lot() or not vide:
+			_flux.append(m)
+			_flux_verrou.unlock()
+			return
+		_flux_verrou.unlock()
+		OS.delay_msec(1)
+
+
+func _flux_traiter(m: Array, rd: RenderingDevice) -> void:
+	var g: int = m[0]
+	if int(m[1]) < 0:
+		if garder_couches:
+			(couches_gardees[g] as Array).resize(int(m[4]))
+		if rd != null and not _flux_rid[g].is_valid():
+			_flux_rid[g] = _creer_tableau(rd, int(m[4]), int(m[2]), int(m[3]))
+			var t: Texture2DArrayRD = Texture2DArrayRD.new()
+			t.texture_rd_rid = _flux_rid[g]
+			_flux_tex[g] = t
+		return
+	if garder_couches:
+		couches_gardees[g][int(m[1])] = m[2]
+	if rd != null and _flux_rid[g].is_valid():
+		rd.texture_update(_flux_rid[g], int(m[1]), m[2])
+
+
+## Fil principal : envoie les couches en attente jusqu'à l'échéance (une au moins). Vrai quand la file est vide.
+func pomper(fin_us: int) -> bool:
 	var rd: RenderingDevice = RenderingServer.get_rendering_device()
-	if rd == null:
+	while true:
+		_flux_verrou.lock()
+		_flux_pompe_ms = Time.get_ticks_msec()
+		var m: Array = _flux.pop_front() if not _flux.is_empty() else []
+		_flux_verrou.unlock()
+		if m.is_empty():
+			return true
+		_flux_traiter(m, rd)
+		if Time.get_ticks_usec() >= fin_us:
+			break
+	return false
+
+
+## Tableau du genre g créé par le flux (sa création passe devant les couches en attente), ou null.
+func _flux_texture(g: int) -> Texture2DArrayRD:
+	if _flux_annule[g]:
 		return null
+	_flux_verrou.lock()
+	var m: Array = []
+	for k in range(_flux.size()):
+		if int(_flux[k][0]) == g and int(_flux[k][1]) < 0:
+			m = _flux[k]
+			_flux.remove_at(k)
+			break
+	_flux_verrou.unlock()
+	if not m.is_empty():
+		_flux_traiter(m, RenderingServer.get_rendering_device())
+	return _flux_tex[g]
+
+
+## Scène quittée avant que ce nœud entre dans l'arbre : ses tableaux sont rendus au prochain chargement.
+func rendre_textures() -> void:
+	_rids_anciens.append_array(_rids)
+	_rids = []
+
+
+func _creer_tableau(rd: RenderingDevice, nombre: int, format: int, taille: int) -> RID:
 	# (scène rechargée : la précédente n'est plus dessinée)
 	for r in _rids_anciens:
 		rd.free_rid(r)
@@ -515,7 +659,7 @@ func _tableau(couches: Array, format: int, taille: int) -> Texture2DArrayRD:
 	ft.format = format
 	ft.width = taille
 	ft.height = taille
-	ft.array_layers = couches.size()
+	ft.array_layers = nombre
 	ft.mipmaps = int(round(log(float(taille)) / log(2.0))) + 1
 	ft.texture_type = RenderingDevice.TEXTURE_TYPE_2D_ARRAY
 	ft.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT
@@ -525,6 +669,18 @@ func _tableau(couches: Array, format: int, taille: int) -> Texture2DArrayRD:
 		ft.add_shareable_format(RenderingDevice.DATA_FORMAT_BC7_SRGB_BLOCK)
 	var rid: RID = rd.texture_create(ft, RDTextureView.new())
 	_rids.append(rid)
+	return rid
+
+
+## Tableau de textures vide (fil principal), rempli couche par couche par envoyer_couches : le créer
+## plein gelait l'image 1,3 s. Null s'il n'y a rien à envoyer.
+func _tableau(couches: Array, format: int, taille: int) -> Texture2DArrayRD:
+	if couches.is_empty():
+		return null
+	var rd: RenderingDevice = RenderingServer.get_rendering_device()
+	if rd == null:
+		return null
+	var rid: RID = _creer_tableau(rd, couches.size(), format, taille)
 	for k in range(couches.size()):
 		_a_envoyer.append([rid, k, couches[k]])
 	var t: Texture2DArrayRD = Texture2DArrayRD.new()
@@ -533,6 +689,10 @@ func _tableau(couches: Array, format: int, taille: int) -> Texture2DArrayRD:
 
 
 func normales_texture() -> Texture2DArrayRD:
+	if _flux_ouvert[0]:
+		return _flux_texture(0)
+	if garder_couches:
+		couches_gardees[0] = _couches_normales
 	var t: Texture2DArrayRD = _tableau(_couches_normales, RenderingDevice.DATA_FORMAT_BC5_UNORM_BLOCK, ReliefAnneaux.TAILLE)
 	_couches_normales = []
 	return t
@@ -540,8 +700,12 @@ func normales_texture() -> Texture2DArrayRD:
 
 ## Tableau de textures de l'orthophoto au mètre, ou null sans le fichier.
 func ortho_texture() -> Texture2DArrayRD:
+	if _flux_ouvert[1]:
+		return _flux_texture(1)
 	if _couches_ortho.size() < 3:
 		return null
+	if garder_couches:
+		couches_gardees[1] = _couches_ortho.slice(2)
 	var t: Texture2DArrayRD = _tableau(_couches_ortho.slice(2), RenderingDevice.DATA_FORMAT_BC7_SRGB_BLOCK, _couches_ortho[1])
 	_couches_ortho = []
 	return t
@@ -549,6 +713,8 @@ func ortho_texture() -> Texture2DArrayRD:
 
 ## Envoie des couches jusqu'à l'échéance. Vrai quand il n'en reste plus.
 func envoyer_couches(fin_us: int) -> bool:
+	if not pomper(fin_us):
+		return false
 	var rd: RenderingDevice = RenderingServer.get_rendering_device()
 	while not _a_envoyer.is_empty() and Time.get_ticks_usec() < fin_us:
 		var e: Array = _a_envoyer.pop_back()
@@ -835,8 +1001,7 @@ func _poser() -> void:
 
 func _exit_tree() -> void:
 	# (rendues au prochain chargement : les matériaux peuvent encore les dessiner une image)
-	_rids_anciens.append_array(_rids)
-	_rids = []
+	rendre_textures()
 	# (la grille HD reste K = 25 d'une scène à l'autre tant que preparer ne la remet pas)
 	if _tache >= 0:
 		LigneRemontee.fermeture = true

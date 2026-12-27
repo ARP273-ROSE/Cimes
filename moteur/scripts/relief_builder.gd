@@ -546,12 +546,19 @@ func _exit_tree() -> void:
 	for t in _pieces_taches:
 		WorkerThreadPool.wait_for_task_completion(int(t))
 	_pieces_taches.clear()
+	if _fin_flux != null:
+		_fin_flux.flux_abandon = true
 	if _tache >= 0:
 		while not WorkerThreadPool.is_task_completed(_tache):
 			RenderingServer.force_sync()
 			OS.delay_msec(1)
 		WorkerThreadPool.wait_for_task_completion(_tache)
 		_tache = -1
+	if _fin_flux != null and not _fin_flux.is_inside_tree():
+		_fin_flux.rendre_textures()
+	if _tache_bandes >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tache_bandes)
+		_tache_bandes = -1
 	if _tache_couronne >= 0:
 		WorkerThreadPool.wait_for_task_completion(_tache_couronne)
 		_tache_couronne = -1
@@ -575,6 +582,9 @@ func _process_corps(_delta: float) -> void:
 		return
 	if _tache >= 0:
 		if not WorkerThreadPool.is_task_completed(_tache):
+			# (décor haute définition : les couches de normales et de photo partent vers la carte à mesure)
+			if _fin_flux != null:
+				_fin_flux.pomper(Time.get_ticks_usec() + budget_us)
 			return
 		WorkerThreadPool.wait_for_task_completion(_tache)
 		_tache = -1
@@ -635,6 +645,7 @@ func _preparer(fin_us: int) -> void:
 						_normales_seules = rn
 				elif not h0.is_empty():
 					var rf: ReliefFin = ReliefFin.new()
+					_fin_flux = rf
 					rf.preparer(self, h0)
 					if rf.pret:
 						fin = rf
@@ -1017,6 +1028,11 @@ func _creer_maillages(fin_us: int) -> void:
 
 
 var _tex_normales: Texture2DArrayRD = null
+## Banc du chargement sans écran (--tranches) : domaine et remontées se posent par tranches, une image entre deux,
+## comme avec un écran (sans écran, ils se posent d'un trait).
+static var tranches_forcees: bool = false
+var _tache_bandes: int = -1              # maillages des traces damées des téléskis, hors du fil principal
+var _fin_flux: ReliefFin = null          # relief fin en préparation, dont le fil principal envoie les couches
 var _tex_ortho_hd: Texture2DArrayRD = null
 var _h0_ref: PackedFloat32Array = PackedFloat32Array()   # banc du sol au mètre
 var _hn5_ref: PackedFloat32Array = PackedFloat32Array()
@@ -1358,6 +1374,15 @@ func _finition_pas() -> bool:
 			_k_fin = 0
 			_pas_fin = 1
 		1:
+			if _tache_bandes >= 0:
+				# (maillages des traces damées, calculés à côté : 3,2 s d'une seule image sur un grand domaine)
+				if not WorkerThreadPool.is_task_completed(_tache_bandes):
+					return false
+				WorkerThreadPool.wait_for_task_completion(_tache_bandes)
+				_tache_bandes = -1
+				_k_fin = 0
+				_pas_fin = 7
+				return false
 			if _piece_en_cours:
 				return false
 			if fils_pieces() > 1 and not _pieces_en_fond():
@@ -1374,7 +1399,12 @@ func _finition_pas() -> bool:
 				_pieces_us / 1000.0, _pieces_pire_us / 1000.0,
 				(" (pose sur le fil principal ; calcul sur %d fils)" % fils_pieces()) if fils_pieces() > 1 else ""])
 			_poser_trous()
-			_bandes_couloirs = couloirs.maillages() if couloirs != null else []
+			_bandes_couloirs = []
+			if couloirs != null and fils_pieces() > 1:
+				_tache_bandes = WorkerThreadPool.add_task(func() -> void: _bandes_couloirs = couloirs.maillages(), true, "traces damées")
+				return false
+			if couloirs != null:
+				_bandes_couloirs = couloirs.maillages()
 			_k_fin = 0
 			_pas_fin = 7
 		7:

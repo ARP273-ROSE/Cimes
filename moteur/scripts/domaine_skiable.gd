@@ -72,7 +72,7 @@ var _t_tranche: int = 0
 func _tranche() -> void:
 	if _abandon:
 		return
-	if DisplayServer.get_name() != "headless" and Time.get_ticks_usec() - _t_tranche > 4000:
+	if (DisplayServer.get_name() != "headless" or ReliefBuilder.tranches_forcees) and Time.get_ticks_usec() - _t_tranche > 4000:
 		await _attendre_image(false)
 		_t_tranche = Time.get_ticks_usec()
 
