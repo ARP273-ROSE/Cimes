@@ -7,11 +7,12 @@ extends RefCounted
 ## fiches viennent des photos de chaque gare (hors dépôt) et sont ESTIMÉES.
 ##   {"forme": "halle" | "ouverte",
 ##    "murs": [bande, …], "avant": [bande, …], "salle": [bande, …]    du bas vers le haut ; « avant », « salle » : « murs »,
-##        bande : {"h": hauteur, "dx": saillie du haut par rapport au bas, "m": matière, "cadre": matière, "pas": m}
-##        (« cadre » : montants tous les « pas » m et lisses, pour un vitrage ou un bac nervuré),
+##        bande : {"h": hauteur, "dx": saillie du haut par rapport au bas, "m": matière, "cadre": matière, "pas": m, "zig": bool}
+##        (« zig » : treillis en triangles au lieu des montants, avec de grands losanges qui montent sur la bande du dessus ;
+##        « cadre » : montants tous les « pas » m et lisses, pour un vitrage ou un bac nervuré),
 ##    "toit": matière, "neige": bool, "debord": m, "charpente": matière,
 ##    "porte_cote": bool, "auvent": bool, "nom": [r, v, b], "nom_y": m, "nom_px": m,
-##    "forme_toit": "plat" | "deux_pans" | "voute", "faite": décalage du faîte (−1 à 1), "fleche": m,
+##    "forme_toit": "plat" | "deux_pans" | "voute" | "deux_pans_travers" (pignons sur les flancs), "faite": décalage du faîte (−1 à 1), "fleche": m,
 ##    "devant": {"forme": "capot" | "portiques", "l": m, "m": matière, "poteaux": matière, "jambes": bool}   avant la halle
 ##        fermée, la voie sous un capot porté par des poteaux centraux, ou sous des portiques à l'air libre,
 ##    "flancs": bool (false : longs pans ouverts entre les poteaux), "auvent_m": matière du toit des auvents,
@@ -22,7 +23,7 @@ extends RefCounted
 ##    "coque": bool   forme ouverte : local des poulies en coque blanche sur deux poteaux (sinon deux piles de béton)}
 
 const FORMES: Array = ["halle", "ouverte"]
-const FORMES_TOIT: Array = ["plat", "deux_pans", "voute"]
+const FORMES_TOIT: Array = ["plat", "deux_pans", "voute", "deux_pans_travers"]
 const FORMES_DEVANT: Array = ["capot", "portiques"]
 const PASSAGE: float = 2.7        # demi-largeur libre d'une voie (chariot à quatre pinces, cabine, balancement)
 const PORTE_COTE: float = 5.0
@@ -89,7 +90,8 @@ static func boites(lg: LigneRemontee, f: Dictionary, aval: bool) -> Array:
 	if String(f.get("forme", "halle")) == "ouverte":
 		return out
 	if String((f.get("devant", {}) as Dictionary).get("forme", "")) == "capot":
-		out.append([Vector3(1.0, h_poteau(lg), 1.0), Vector3(0, h_poteau(lg) * 0.5, Z_POTEAU)])
+		for z in _poteaux(f["devant"]):
+			out.append([Vector3(1.0, h_poteau(lg), 0.7), Vector3(0, h_poteau(lg) * 0.5, z)])
 	var h: float = float(c["y_plafond"]) + 1.6
 	var mur := func(a: Vector2, b: Vector2) -> void:
 		var d: Vector2 = (b - a).abs()
@@ -113,6 +115,16 @@ static func _cote(f: Dictionary, c: Dictionary) -> Array:
 
 
 const Z_POTEAU: float = 1.6
+
+
+## Appuis du capot, au milieu des deux voies.
+static func _poteaux(d: Dictionary) -> Array:
+	var out: Array = []
+	var z: float = Z_POTEAU
+	while z < float(d["l"]) - 1.5:
+		out.append(z)
+		z += 8.0 if bool(d.get("jambes", false)) else 4.6
+	return out
 
 
 static func h_poteau(lg: LigneRemontee) -> float:
@@ -176,6 +188,15 @@ static func _toit(n: Node3D, f: Dictionary, hx: float, za: float, zb: float, H: 
 		RemonteeKit.boite_en(n, Vector3(2.0 * (hx + deb), 0.26, lz), Vector3(0, H + 0.13, zc), m)
 		if neige:
 			RemonteeKit.coussin(n, Vector3(2.0 * (hx + deb) - 0.5, 0.36, lz - 0.5), Transform3D(Basis.IDENTITY, Vector3(0, H + 0.40, zc)), "neige_damee", 0.15)
+		return
+	if forme == "deux_pans_travers":
+		# le même toit tourné d'un quart de tour autour du milieu du rectangle
+		var q0: Node3D = Node3D.new()
+		q0.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, 0, zc))
+		n.add_child(q0)
+		var f2: Dictionary = f.duplicate()
+		f2["forme_toit"] = "deux_pans"
+		_toit(q0, f2, (zb - za) * 0.5, -hx, hx, H, pignon)
 		return
 	var fl: float = f.get("fleche", 2.0)
 	var pts: PackedVector2Array = PackedVector2Array([Vector2(-hx, H)])
@@ -255,13 +276,14 @@ static func _capot(lg: LigneRemontee, n: Node3D, d: Dictionary, R: float, H: flo
 		k += 1.2
 	RemonteeKit.coussin(n, Vector3(2.0 * b - 3.4, 0.30, z1 - 0.6), Transform3D(Basis.IDENTITY, Vector3(0, y + h + 0.13, z1 * 0.5 + 0.1)), "neige_damee", 0.12)
 	var mp: String = d.get("poteaux", "blanc_plaque")
-	if bool(d.get("jambes", false)):
-		for sx in [-1.0, 1.0]:
-			RemonteeKit.poutre(n, Vector3(sx * 2.0, -4.0, Z_POTEAU), Vector3(sx * 0.7, y + 0.1, Z_POTEAU), 0.75, 0.75, mp)
-		for t in [0.15, 0.55]:
-			RemonteeKit.boite_en(n, Vector3(lerpf(3.4, 1.6, t), 0.4, 0.4), Vector3(0, y * t, Z_POTEAU), mp)
-	else:
-		RemonteeKit.boite_en(n, Vector3(1.5, y + 2.0, 1.0), Vector3(0, y * 0.5 - 1.0, Z_POTEAU), mp)
+	for z in _poteaux(d):
+		if bool(d.get("jambes", false)):
+			for sx in [-1.0, 1.0]:
+				RemonteeKit.poutre(n, Vector3(sx * 2.0, -4.0, z), Vector3(sx * 0.7, y + 0.1, z), 0.75, 0.75, mp)
+			for t in [0.15, 0.55]:
+				RemonteeKit.boite_en(n, Vector3(lerpf(3.4, 1.6, t), 0.4, 0.4), Vector3(0, y * t, z), mp)
+		else:
+			RemonteeKit.boite_en(n, Vector3(1.4, y + 2.0, 0.7), Vector3(0, y * 0.5 - 1.0, z), mp)
 
 
 ## Une bande de mur entre a et b (x, z), du pied y0 (saillie e0 vers `o`) au haut y0 + h (saillie e1).
@@ -288,7 +310,14 @@ static func _bande(n: Node3D, a: Vector2, b: Vector2, o: Vector2, y0: float, e0:
 	var k: int = maxi(1, int(round(l / pas)))
 	var fin: bool = cadre == String(bd["m"])                # bac nervuré : nervures fines, sans lisses
 	var w: float = 0.10 if fin else 0.14
-	for i in range(k + 1):
+	if bool(bd.get("zig", false)):
+		for i in range(k):
+			for s in [[i, 0.0, i + 0.5, 1.0], [i + 0.5, 1.0, i + 1.0, 0.0]]:
+				RemonteeKit.poutre(n, pt.call(l * float(s[0]) / k, s[1], 0.10), pt.call(l * float(s[2]) / k, s[3], 0.10), 0.13, 0.10, cadre)
+			if i % 6 == 2 and i + 2 < k:
+				for s in [[i + 0.5, 1.0, i + 1.0, 1.85], [i + 1.0, 1.85, i + 1.5, 1.0]]:
+					RemonteeKit.poutre(n, pt.call(l * float(s[0]) / k, s[1], 0.13), pt.call(l * float(s[2]) / k, s[3], 0.13), 0.16, 0.12, cadre)
+	for i in range(k + 1 if not bool(bd.get("zig", false)) else 0):
 		RemonteeKit.poutre(n, pt.call(l * float(i) / k, 0.0, 0.07), pt.call(l * float(i) / k, 1.0, 0.07), w, 0.06 if fin else 0.12, cadre, dir)
 	if not fin:
 		for t in [0.0, 1.0]:

@@ -1792,6 +1792,8 @@ static func _bandes_mur(v: Variant) -> Array:
 				q["cadre"] = String(b["cadre"])
 			if _nombre_dans(b.get("pas"), 0.4, 12.0):
 				q["pas"] = float(b["pas"])
+			if b.get("zig") == true:
+				q["zig"] = true
 			l.append(q)
 	return l
 

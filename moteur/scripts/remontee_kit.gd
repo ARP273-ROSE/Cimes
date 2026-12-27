@@ -79,6 +79,7 @@ const COULEURS: Dictionary = {
 	"rouge_val": [Color(0.74, 0.07, 0.09), 0.45, 0.15],        # liseré Val d'Isère
 	"mousse_rouge": [Color(0.82, 0.14, 0.08), 0.85, 0.0],      # protections des poteaux
 	# parements des gares de funitel (GareFunitel), d'après photos — teintes ESTIMÉES
+	"vert_noir": [Color(0.16, 0.185, 0.175), 0.55, 0.25],         # bac acier vert très sombre (départ de Péclet, photos)
 	"bois_blond": [Color(0.74, 0.55, 0.27), 0.82, 0.0],
 	"crepi_gris": [Color(0.72, 0.69, 0.68), 0.95, 0.0],
 	"tole_grise": [Color(0.40, 0.40, 0.38), 0.55, 0.25],
