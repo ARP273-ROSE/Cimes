@@ -91,7 +91,7 @@
   "tk_chaux_longe": {"pylones_carte": [36, 149, 228, 347, 446], "hauteurs_pylones": [7, 7, 7, 7, 7]},
   "tk_lac_3": {"pylones_carte": [56, 125, 166], "hauteurs_pylones": [5.6, null, 6.1], "balanciers": [[[[8, "C"]], [[6, "C"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]]]},
   "tk_debutants": {"pylones_carte": [45, 101, 142], "hauteurs_pylones": [5, null, null]},
-  "tk_corbeau": {"pylones_carte": [40, 111, 149, 183, 218, 283, 369], "hauteurs_pylones": [null, null, null, 7.5, 8.2, 9, null]},
+  "tk_corbeau": {"pylones_carte": [40, 111, 149, 183, 218, 283, 369]},
   "tk_derriere_pertuis": {"pylones_carte": [104, 222, 331, 397, 457, 548, 666, 803, 903], "hauteurs_pylones": [7.8, 6.8, 6.9, 7, 7.8, 8.3, 6.9, 9, 9.7]},
   "tk_geant": {"pylones_carte": [45, 196, 346], "hauteurs_pylones": [7.2, 8, 6.9]},
   "tk_marcheuson": {"pylones_carte": [73, 173, 257], "hauteurs_pylones": [8.9, 7.2, 9.7]},

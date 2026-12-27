@@ -1,7 +1,7 @@
 {
  "lignes": {
   "tsf4_plaine_des_moutons": {"pylones_carte": [54, 197, 327, 447, 530, 546], "hauteurs_pylones": [13.5, 17, 12.8, 14.2, 15.5, 14.6]},
-  "tk_val_de_courre": {"pylones_carte": [52, 117, 189, 242, 297, 401, 475, 548, 603], "hauteurs_pylones": [7.9, 5.5, 8, 7.8, 7.7, 8, 7.7, 7.6, 4.9]},
+  "tk_val_de_courre": {"pylones_carte": [52, 117, 189, 242, 297, 401, 475, 548, 603]},
   "tk_redon": {"pylones_carte": [235, 322, 373], "hauteurs_pylones": [null, 7.1, 6.6]},
   "tk_plateau": {"pylones_carte": [63, 133, 190, 242, 280, 343], "hauteurs_pylones": [8.1, 7.7, 7.7, 4.8, 8.1, 5.9]},
   "tk_petite_rouge": {"pylones_carte": [121], "hauteurs_pylones": [5.8]},
@@ -9,7 +9,7 @@
   "tk_chalet": {"pylones_carte": [59, 139, 236, 336, 406], "hauteurs_pylones": [null, 5, 5.7, 6.8, 7.3]},
   "tk_carrieres_2": {"pylones_carte": [76, 165, 254, 347, 467], "hauteurs_pylones": [7.4, null, 4.8, null, null]},
   "tk_carrieres_1": {"pylones_carte": [76, 165, 254, 347, 452], "hauteurs_pylones": [7.7, null, 4.9, 6, 6.8]},
-  "tk_chambasse": {"pylones_carte": [44, 130, 235, 359, 447, 553, 662, 738, 817, 887, 951, 1010, 1081, 1136, 1207, 1252, 1293], "hauteurs_pylones": [null, null, null, 4.7, null, 5.7, 8.8, null, 7.5, 5.6, null, null, null, 7.7, 8.4, 7.6, 8.2]},
+  "tk_chambasse": {"pylones_carte": [44, 130, 235, 359, 447, 553, 662, 738, 817, 887, 951, 1010, 1081, 1136, 1207, 1252, 1293]},
   "tk_vallon": {"pylones_carte": [42, 132, 241, 369, 462, 572, 684, 762, 845], "hauteurs_pylones": [null, null, null, 5.9, null, 5.6, 8, null, 7.3]},
   "funi_capucin": {
    "annee": 1898,
