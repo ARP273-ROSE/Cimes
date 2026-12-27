@@ -218,7 +218,9 @@ func _tracer(d: Dictionary) -> Dictionary:
 				for i in range(maxi(jb - portee, 0), mini(jb + portee + 1, n)):
 					var ds: float = (i - jb) * PAS
 					large[i] = maxf(large[i], hj - ds * ds / (2.0 * r_bosse))
-			large = _lisser_profil(large, (4 if d["cremaillere"] else 2) * w_raccord, false)
+			# (adhérence : trois demi-raccords — à deux, la bosse levée jusqu'au sol à 25 m et aux bords de la caisse
+			# ramenait le rayon vertical à 680 m pour 700 demandés, vallée de Chamonix, banc_trains du 27/12/2026)
+			large = _lisser_profil(large, (4 if d["cremaillere"] else 3) * w_raccord, false)
 			for i in range(n):
 				ys[i] = base[i] + large[i]
 	for i in range(n):

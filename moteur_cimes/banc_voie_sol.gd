@@ -1,5 +1,5 @@
 ## Voies des trains d'une station contre le relief : chaque ligne parcourue de bout en bout, tous les 5 m.
-##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_voie_sol.gd -- --mode=normal --station=X.cimes
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_voie_sol.gd -- --mode=normal --depart=domaine --station=X.cimes
 ##       [--ligne=CLÉ] [--cran=4 --relief-fenetre=800]   (comme la page web : maille à 50 m, fenêtre à 25 m)
 ## Hors tunnel : hauteur du relief AFFICHÉ (hauteur_sol : c'est aussi le sol qui porte le piéton) et du relief à 25 m
 ## (celui de la fenêtre fine qui suit la caméra, maille à 50 m) au-dessus du dessus du rail, sur l'axe et aux deux
