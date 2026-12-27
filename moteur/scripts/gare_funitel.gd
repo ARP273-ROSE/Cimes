@@ -11,10 +11,19 @@ extends RefCounted
 ##        (« cadre » : montants tous les « pas » m et lisses, pour un vitrage ou un bac nervuré),
 ##    "toit": matière, "neige": bool, "debord": m, "charpente": matière,
 ##    "porte_cote": bool, "auvent": bool, "nom": [r, v, b], "nom_y": m, "nom_px": m,
-##    "voute": matière   forme ouverte : toit en berceau au-dessus des quais,
+##    "forme_toit": "plat" | "deux_pans" | "voute", "faite": décalage du faîte (−1 à 1), "fleche": m,
+##    "devant": {"forme": "capot" | "portiques", "l": m, "m": matière, "poteaux": matière, "jambes": bool}   avant la halle
+##        fermée, la voie sous un capot porté par des poteaux centraux, ou sous des portiques à l'air libre,
+##    "flancs": bool (false : longs pans ouverts entre les poteaux), "auvent_m": matière du toit des auvents,
+##    "salle_haut": m en plus pour la salle des poulies,
+##    "ailes": [{"x", "z": centre (repère de la gare), "l", "p": largeur et longueur, "angle": degrés, "h": hauteur, "y": sol,
+##        "murs": [bande, …], "toit", "forme_toit", "faite", "fleche", "neige", "ouverte": toit sur poteaux, sans mur}]   corps de bâtiment accolés (garage…),
+##    "verriere": matière du treillis   forme ouverte : toit vitré au-dessus des quais, "verriere_ronde": bool,
 ##    "coque": bool   forme ouverte : local des poulies en coque blanche sur deux poteaux (sinon deux piles de béton)}
 
 const FORMES: Array = ["halle", "ouverte"]
+const FORMES_TOIT: Array = ["plat", "deux_pans", "voute"]
+const FORMES_DEVANT: Array = ["capot", "portiques"]
 const PASSAGE: float = 2.7        # demi-largeur libre d'une voie (chariot à quatre pinces, cabine, balancement)
 const PORTE_COTE: float = 5.0
 
@@ -30,9 +39,14 @@ static func fiche(lg: LigneRemontee, aval: bool) -> Dictionary:
 static func cotes(lg: LigneRemontee, aval: bool) -> Dictionary:
 	var R: float = lg.voie * 0.5
 	var zf: float = lg.l_gare + R + 4.7
-	return {"R": R, "W": R + 4.75, "z0": 0.4, "zf": zf, "xm": lg.rayon_poulie(aval) + lg.e_funitel() * 0.5 + 0.7,
+	return {"R": R, "W": R + 4.75, "z0": 0.4 + _devant(lg, aval), "zf": zf, "xm": lg.rayon_poulie(aval) + lg.e_funitel() * 0.5 + 0.7,
 		"zs": lg.l_gare + lg.recul_poulie(aval) + lg.rayon_poulie(aval) + 1.2,
 		"y_ouv": lg.H_CABLE_GARE + 1.15, "y_plafond": lg.H_CABLE_GARE + LigneRemontee.Y_CAPOT}
+
+
+## Longueur de voie, depuis le nez, laissée devant la halle fermée (capot ou portiques).
+static func _devant(lg: LigneRemontee, aval: bool) -> float:
+	return float((fiche(lg, aval).get("devant", {}) as Dictionary).get("l", 0.0))
 
 
 static func construire(lg: LigneRemontee, g: Node3D, aval: bool) -> void:
@@ -46,6 +60,8 @@ static func construire(lg: LigneRemontee, g: Node3D, aval: bool) -> void:
 		_ouverte(lg, n, f, aval)
 	else:
 		_halle(lg, n, f, aval)
+	for a in f.get("ailes", []):
+		_aile(n, a)
 	MeshMerge.merge(n, [], "Halle")
 	var corps: StaticBody3D = StaticBody3D.new()
 	corps.name = "CollisionsHalle"
@@ -56,7 +72,7 @@ static func construire(lg: LigneRemontee, g: Node3D, aval: bool) -> void:
 		var forme: BoxShape3D = BoxShape3D.new()
 		forme.size = b[0]
 		cs.shape = forme
-		cs.position = b[1]
+		cs.transform = Transform3D(b[2] if (b as Array).size() > 2 else Basis.IDENTITY, b[1])
 		corps.add_child(cs)
 	n.add_child(corps)
 
@@ -64,18 +80,26 @@ static func construire(lg: LigneRemontee, g: Node3D, aval: bool) -> void:
 ## Murs : [taille, centre] dans le repère de l'enveloppe.
 static func boites(lg: LigneRemontee, f: Dictionary, aval: bool) -> Array:
 	var c: Dictionary = cotes(lg, aval)
-	if String(f.get("forme", "halle")) == "ouverte":
-		return []
 	var out: Array = []
+	for a in f.get("ailes", []):
+		if bool(a.get("ouverte", false)):
+			continue
+		var ta: Transform3D = _repere_aile(a)
+		out.append([Vector3(a["l"], float(a["h"]) + 3.0, a["p"]), ta * Vector3(0, (float(a["h"]) - 3.0) * 0.5, 0), ta.basis])
+	if String(f.get("forme", "halle")) == "ouverte":
+		return out
+	if String((f.get("devant", {}) as Dictionary).get("forme", "")) == "capot":
+		out.append([Vector3(1.0, h_poteau(lg), 1.0), Vector3(0, h_poteau(lg) * 0.5, Z_POTEAU)])
 	var h: float = float(c["y_plafond"]) + 1.6
 	var mur := func(a: Vector2, b: Vector2) -> void:
 		var d: Vector2 = (b - a).abs()
 		out.append([Vector3(maxf(d.x, 0.25), h, maxf(d.y, 0.25)), Vector3((a.x + b.x) * 0.5, h * 0.5 - 1.0, (a.y + b.y) * 0.5)])
 	for sx in [-1.0, 1.0]:
-		for s in _cote(f, c):
+		for s in (_cote(f, c) if bool(f.get("flancs", true)) else []):
 			mur.call(Vector2(sx * float(c["W"]), s[0]), Vector2(sx * float(c["W"]), s[1]))
 		mur.call(Vector2(sx * float(c["xm"]), c["zf"]), Vector2(sx * float(c["xm"]), c["zs"]))
-		mur.call(Vector2(sx * (float(c["R"]) + PASSAGE), c["z0"]), Vector2(sx * float(c["W"]), c["z0"]))
+		if bool(f.get("flancs", true)):
+			mur.call(Vector2(sx * (float(c["R"]) + PASSAGE), c["z0"]), Vector2(sx * float(c["W"]), c["z0"]))
 	mur.call(Vector2(-float(c["xm"]), c["zs"]), Vector2(c["xm"], c["zs"]))
 	return out
 
@@ -86,6 +110,158 @@ static func _cote(f: Dictionary, c: Dictionary) -> Array:
 	if not bool(f.get("porte_cote", false)):
 		return [[c["z0"], z1]]
 	return [[c["z0"], z1 - 3.0 - PORTE_COTE], [z1 - 3.0, z1]]
+
+
+const Z_POTEAU: float = 1.6
+
+
+static func h_poteau(lg: LigneRemontee) -> float:
+	return lg.H_CABLE_GARE + LigneRemontee.Y_CAPOT
+
+
+static func _repere_aile(a: Dictionary) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(a.get("angle", 0.0)))), Vector3(a["x"], a.get("y", 0.0), a["z"]))
+
+
+## Contours des ailes, repère de la ligne (x, z) : le décor retire les bâtiments relevés qu'elles remplacent.
+static func contours_ailes(lg: LigneRemontee) -> Array:
+	var out: Array = []
+	for aval in [true, false]:
+		for a in fiche(lg, aval).get("ailes", []):
+			var t: Transform3D = _repere_aile(a)
+			var pts: Array = []
+			for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var p: Vector3 = t * Vector3(c.x * float(a["l"]) * 0.5, 0, c.y * float(a["p"]) * 0.5)
+				pts.append(p if aval else Vector3(-p.x, p.y, -lg.longueur_h() - p.z))
+			out.append(pts)
+	return out
+
+
+## Corps de bâtiment accolé à la gare : quatre murs à bandes sur un soubassement profond, et son toit.
+static func _aile(n: Node3D, a: Dictionary) -> void:
+	var w: Node3D = Node3D.new()
+	w.transform = _repere_aile(a)
+	n.add_child(w)
+	var hx: float = float(a["l"]) * 0.5
+	var hz: float = float(a["p"]) * 0.5
+	var H: float = a["h"]
+	var murs: Array = _bandes(a["murs"], H)
+	if bool(a.get("ouverte", false)):
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 0.0, 1.0]:
+				RemonteeKit.boite_en(w, Vector3(0.45, H + 1.5, 0.45), Vector3(sx * (hx - 0.4), H * 0.5 - 0.75, sz * (hz - 0.4)), String(murs[0]["m"]))
+		_toit(w, a, hx, -hz, hz, H, String(murs[-1]["m"]))
+		return
+	RemonteeKit.boite_en(w, Vector3(2.0 * hx - 0.1, 8.0, 2.0 * hz - 0.1), Vector3(0, -4.0, 0), "beton")
+	var y: float = 0.0
+	var e: float = 0.0
+	for b in murs:
+		for s in [[Vector2(hx, -hz), Vector2(hx, hz), Vector2(1, 0)], [Vector2(-hx, -hz), Vector2(-hx, hz), Vector2(-1, 0)],
+				[Vector2(-hx, hz), Vector2(hx, hz), Vector2(0, 1)], [Vector2(-hx, -hz), Vector2(hx, -hz), Vector2(0, -1)]]:
+			_bande(w, s[0], s[1], s[2], y, e, b)
+		y += float(b["h"])
+		e += float(b.get("dx", 0.0))
+	_toit(w, a, hx + e, -hz - e, hz + e, H, String(murs[-1]["m"]))
+
+
+## Toit au-dessus d'un rectangle (demi-largeur hx, de za à zb), posé à la hauteur H.
+static func _toit(n: Node3D, f: Dictionary, hx: float, za: float, zb: float, H: float, pignon: String) -> void:
+	var m: String = f.get("toit", "peinture_anthracite")
+	var deb: float = f.get("debord", 0.35)
+	var neige: bool = f.get("neige", true)
+	var forme: String = f.get("forme_toit", "plat")
+	var lz: float = zb - za + 2.0 * deb
+	var zc: float = (za + zb) * 0.5
+	if forme == "plat":
+		RemonteeKit.boite_en(n, Vector3(2.0 * (hx + deb), 0.26, lz), Vector3(0, H + 0.13, zc), m)
+		if neige:
+			RemonteeKit.coussin(n, Vector3(2.0 * (hx + deb) - 0.5, 0.36, lz - 0.5), Transform3D(Basis.IDENTITY, Vector3(0, H + 0.40, zc)), "neige_damee", 0.15)
+		return
+	var fl: float = f.get("fleche", 2.0)
+	var pts: PackedVector2Array = PackedVector2Array([Vector2(-hx, H)])
+	if forme == "deux_pans":
+		pts.append(Vector2(hx * float(f.get("faite", 0.0)), H + fl))
+	else:
+		for k in range(1, 12):
+			var t: float = lerpf(-1.0, 1.0, k / 12.0)
+			pts.append(Vector2(t * hx, H + fl * sqrt(1.0 - t * t * 0.96) - fl * 0.2 * absf(t)))
+	pts.append(Vector2(hx, H))
+	for z in [za, zb]:
+		_prisme(n, pts, z - 0.07, z + 0.07, pignon)
+	for i in range(pts.size() - 1):
+		var p: Vector2 = pts[i]
+		var q: Vector2 = pts[i + 1]
+		var u: Vector2 = (q - p).normalized()
+		if i == 0:
+			p -= u * deb
+		if i == pts.size() - 2:
+			q += u * deb
+		var bs: Basis = Basis(Vector3.BACK, atan2(u.y, u.x))
+		var v: Vector2 = Vector2(-u.y, u.x)
+		var c: Vector2 = (p + q) * 0.5 + v * 0.12
+		RemonteeKit.boite(n, Vector3(p.distance_to(q) + 0.06, 0.22, lz), Transform3D(bs, Vector3(c.x, c.y, zc)), m)
+		if neige and absf(u.y) < 0.62:
+			var cn: Vector2 = c + v * 0.22
+			RemonteeKit.boite(n, Vector3(p.distance_to(q) + 0.04, 0.24, lz - 0.5), Transform3D(bs, Vector3(cn.x, cn.y, zc)), "neige_damee")
+
+
+## Solide de section convexe (x, y) étiré de za à zb.
+static func _prisme(n: Node3D, pts: PackedVector2Array, za: float, zb: float, m: String) -> void:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var c: Vector2 = Vector2.ZERO
+	for p in pts:
+		c += p / pts.size()
+	var tri := func(a: Vector3, b: Vector3, d: Vector3, o: Vector3) -> void:
+		var l: Array = [a, b, d] if (b - a).cross(d - a).dot(o) < 0.0 else [a, d, b]
+		for v in l:
+			st.set_normal(o)
+			st.set_uv(Vector2(v.x + v.z, v.y))
+			st.add_vertex(v)
+	for i in range(pts.size()):
+		var p: Vector2 = pts[i]
+		var q: Vector2 = pts[(i + 1) % pts.size()]
+		if p.distance_to(q) < 0.001:
+			continue
+		var o: Vector2 = Vector2(q.y - p.y, p.x - q.x).normalized()
+		if o.dot((p + q) * 0.5 - c) < 0.0:
+			o = -o
+		var o3: Vector3 = Vector3(o.x, o.y, 0)
+		tri.call(Vector3(p.x, p.y, za), Vector3(q.x, q.y, za), Vector3(q.x, q.y, zb), o3)
+		tri.call(Vector3(p.x, p.y, za), Vector3(q.x, q.y, zb), Vector3(p.x, p.y, zb), o3)
+		tri.call(Vector3(c.x, c.y, za), Vector3(p.x, p.y, za), Vector3(q.x, q.y, za), Vector3.FORWARD)
+		tri.call(Vector3(c.x, c.y, zb), Vector3(p.x, p.y, zb), Vector3(q.x, q.y, zb), Vector3.BACK)
+	st.set_material(RemonteeKit.mat(m))
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = st.commit()
+	n.add_child(mi)
+
+
+## Capot à pans coupés au-dessus des deux voies, devant la halle : porté au milieu par des poteaux larges, ou au nez par
+## deux jambes inclinées en acier.
+static func _capot(lg: LigneRemontee, n: Node3D, d: Dictionary, R: float, H: float, z1: float) -> void:
+	var y: float = h_poteau(lg)
+	var b: float = R + 2.6
+	var h: float = maxf(H - y, 2.6)
+	var m: String = d.get("m", "blanc_plaque")
+	var pts: PackedVector2Array = PackedVector2Array([Vector2(-b + 0.9, y), Vector2(b - 0.9, y), Vector2(b, y + 0.9),
+		Vector2(b, y + h - 1.2), Vector2(b - 1.5, y + h), Vector2(-b + 1.5, y + h), Vector2(-b, y + h - 1.2), Vector2(-b, y + 0.9)])
+	_prisme(n, pts, 0.1, z1, m)
+	# joints du bardage, et bande de neige posée dessus
+	var k: float = 1.2
+	while k < z1 - 0.4:
+		for sx in [-1.0, 1.0]:
+			RemonteeKit.boite_en(n, Vector3(0.05, h - 2.2, 0.08), Vector3(sx * (b + 0.02), y + (h - 0.3) * 0.5, k), m)
+		k += 1.2
+	RemonteeKit.coussin(n, Vector3(2.0 * b - 3.4, 0.30, z1 - 0.6), Transform3D(Basis.IDENTITY, Vector3(0, y + h + 0.13, z1 * 0.5 + 0.1)), "neige_damee", 0.12)
+	var mp: String = d.get("poteaux", "blanc_plaque")
+	if bool(d.get("jambes", false)):
+		for sx in [-1.0, 1.0]:
+			RemonteeKit.poutre(n, Vector3(sx * 2.0, -4.0, Z_POTEAU), Vector3(sx * 0.7, y + 0.1, Z_POTEAU), 0.75, 0.75, mp)
+		for t in [0.15, 0.55]:
+			RemonteeKit.boite_en(n, Vector3(lerpf(3.4, 1.6, t), 0.4, 0.4), Vector3(0, y * t, Z_POTEAU), mp)
+	else:
+		RemonteeKit.boite_en(n, Vector3(1.5, y + 2.0, 1.0), Vector3(0, y * 0.5 - 1.0, Z_POTEAU), mp)
 
 
 ## Une bande de mur entre a et b (x, z), du pied y0 (saillie e0 vers `o`) au haut y0 + h (saillie e1).
@@ -147,6 +323,9 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 	var avant: Array = _bandes(f.get("avant", f["murs"]), H)
 	var salle: Array = _bandes(f.get("salle", f["murs"]), H)
 	var acier: String = f.get("charpente", "galva_pylone")
+	var flancs: bool = f.get("flancs", true)
+	var H_s: float = H + float(f.get("salle_haut", 0.0))
+	salle = _bandes(f.get("salle", f["murs"]), H_s)
 	var pied: float = 1.6                                    # enterré sous la neige : pas de jour dans la pente
 	# longs pans, fond, salle des poulies, façade côté ligne
 	var poser := func(l: Array, segs: Array, o: Vector2, porte: Array) -> void:
@@ -162,9 +341,10 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 			e += float(l[i].get("dx", 0.0))
 	for sx in [-1.0, 1.0]:
 		var bas: Array = []
-		for s in _cote(f, c):
+		for s in (_cote(f, c) if flancs else []):
 			bas.append([Vector2(sx * W, s[0]), Vector2(sx * W, s[1])])
-		poser.call(murs, [[Vector2(sx * W, z0), Vector2(sx * W, zf)]], Vector2(sx, 0), bas)
+		if flancs:
+			poser.call(murs, [[Vector2(sx * W, z0), Vector2(sx * W, zf)]], Vector2(sx, 0), bas)
 		# fond : ouvert en bas de part et d'autre de la salle des poulies, bandes hautes en linteau
 		poser.call(murs, [[Vector2(sx * xm, zf), Vector2(sx * W, zf)]], Vector2(0, 1), [])
 		poser.call(salle, [[Vector2(sx * xm, zf), Vector2(sx * xm, zs)]], Vector2(sx, 0), [[Vector2(sx * xm, zf), Vector2(sx * xm, zs)]])
@@ -180,7 +360,7 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 		var h: float = b["h"]
 		var bas_h: float = clampf(y_o - y, 0.0, h)
 		var dx: float = b.get("dx", 0.0)
-		if bas_h > 0.05:
+		if bas_h > 0.05 and flancs:
 			var b1: Dictionary = b.duplicate()
 			b1["h"] = bas_h
 			b1["dx"] = dx * bas_h / h
@@ -227,7 +407,7 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 				RemonteeKit.poutre(n, Vector3(sx * (W - 0.30), H - 1.5, z), Vector3(sx * (W - 1.6), H - 0.3, z), 0.12, 0.14, acier)
 	for sx in [-1.0, 1.0]:
 		for dxr in [-1.0, 1.0]:
-			RemonteeKit.boite_en(n, Vector3(0.16, 0.24, lg.l_gare), Vector3(sx * (R + dxr), float(c["y_plafond"]) + 0.12, lg.l_gare * 0.5 + z0), acier)
+			RemonteeKit.boite_en(n, Vector3(0.16, 0.24, lg.l_gare), Vector3(sx * (R + dxr), float(c["y_plafond"]) + 0.12, lg.l_gare * 0.5 + 0.4), acier)
 	_piles(lg, n, aval, float(c["y_plafond"]))
 	# toits
 	var deb: float = f.get("debord", 0.35)
@@ -238,14 +418,19 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 	for b in salle:
 		es += float(b.get("dx", 0.0))
 	var toit: String = f.get("toit", "peinture_anthracite")
-	var wt: float = 2.0 * (W + et + deb)
-	var lt: float = zf - z0 + 2.0 * (et + deb)
-	RemonteeKit.boite_en(n, Vector3(wt, 0.26, lt), Vector3(0, H + 0.13, (z0 + zf) * 0.5), toit)
-	RemonteeKit.boite_en(n, Vector3(2.0 * (xm + es + deb), 0.22, zs - zf + es + deb), Vector3(0, H + 0.02, (zf + zs + es + deb) * 0.5), toit)
-	if bool(f.get("neige", true)):
-		RemonteeKit.coussin(n, Vector3(wt - 0.5, 0.36, lt - 0.5), Transform3D(Basis.IDENTITY, Vector3(0, H + 0.40, (z0 + zf) * 0.5)), "neige_damee", 0.15)
+	_toit(n, f, W + et, z0 - et, zf + et, H, String(murs[-1]["m"]))
+	RemonteeKit.boite_en(n, Vector3(2.0 * (xm + es + deb), 0.22, zs - zf + es + deb), Vector3(0, H_s + 0.02, (zf + zs + es + deb) * 0.5), toit)
+	if H_s > H + 0.3:
+		_bande(n, Vector2(-xm, zf), Vector2(xm, zf), Vector2(0, -1), H, 0.0, {"h": H_s - H, "m": String(salle[-1]["m"])})
 	if bool(f.get("auvent", false)):
-		_auvents(n, xm, W, zf, float(murs[0]["h"]))
+		_auvents(n, xm, W, zf, float(murs[0]["h"]), String(f.get("auvent_m", "toit_brun")))
+	var dv: Dictionary = f.get("devant", {})
+	if String(dv.get("forme", "")) == "capot":
+		_capot(lg, n, dv, R, H, z0)
+	elif not dv.is_empty():
+		_portiques(n, W, float(c["y_plafond"]) + 0.25, 1.0, z0 - 1.2, String(dv.get("m", acier)))
+	if lg.navette():
+		_quais_navette(lg, n, R, W)
 	_noms(lg, n, f, c, murs)
 
 
@@ -257,12 +442,12 @@ static func _piles(lg: LigneRemontee, n: Node3D, aval: bool, h: float) -> void:
 
 
 ## Auvents à deux pans, en bois, devant les portes du fond.
-static func _auvents(n: Node3D, xm: float, W: float, zf: float, h: float) -> void:
+static func _auvents(n: Node3D, xm: float, W: float, zf: float, h: float, m: String) -> void:
 	for sx in [-1.0, 1.0]:
 		var xc: float = sx * (xm + W) * 0.5
 		var l: float = (W - xm) * 0.5 + 0.5
 		for s in [-1.0, 1.0]:
-			RemonteeKit.boite(n, Vector3(l / cos(0.42), 0.16, 2.6), Transform3D(Basis(Vector3.BACK, -s * 0.42), Vector3(xc + s * l * 0.5, h + 0.15 + l * tan(0.42) * 0.5, zf + 1.4)), "toit_brun")
+			RemonteeKit.boite(n, Vector3(l / cos(0.42), 0.16, 2.6), Transform3D(Basis(Vector3.BACK, -s * 0.42), Vector3(xc + s * l * 0.5, h + 0.15 + l * tan(0.42) * 0.5, zf + 1.4)), m)
 			RemonteeKit.poutre(n, Vector3(xc + s * (l - 0.3), h - 1.1, zf + 0.15), Vector3(xc + s * (l - 0.3), h + 0.1, zf + 2.3), 0.16, 0.16, "bois_meleze")
 
 
@@ -300,21 +485,72 @@ static func _quais_navette(lg: LigneRemontee, n: Node3D, R: float, W: float) -> 
 		RemonteeKit.boite_en(n, Vector3(0.14, 0.04, l), Vector3(sx * (x0 + 0.09), 0.09, zm), "jaune_securite")
 
 
-## Toit en berceau : arc en travers, au-dessus des portiques.
-static func _voute(n: Node3D, m: String, W: float, y0: float, za: float, zb: float, acier: String) -> void:
-	const N: int = 10
-	const FL: float = 2.4
-	var xb: float = W + 0.8
-	for k in range(N):
-		var xa: float = lerpf(-xb, xb, float(k) / N)
-		var xc: float = lerpf(-xb, xb, float(k + 1) / N)
-		var p: Vector2 = Vector2(xa, y0 - 1.2 + FL * (1.0 - pow(xa / xb, 2.0)))
-		var q: Vector2 = Vector2(xc, y0 - 1.2 + FL * (1.0 - pow(xc / xb, 2.0)))
-		var bs: Basis = Basis(Vector3.BACK, atan2(q.y - p.y, q.x - p.x))
-		var c: Vector3 = Vector3((p.x + q.x) * 0.5, (p.y + q.y) * 0.5 + 0.32, (za + zb) * 0.5)
-		RemonteeKit.boite(n, Vector3(p.distance_to(q) + 0.04, 0.12, zb - za), Transform3D(bs, c), m)
-		for z in [za + 0.25, (za + zb) * 0.5, zb - 0.25]:
-			RemonteeKit.boite(n, Vector3(p.distance_to(q) + 0.03, 0.24, 0.18), Transform3D(bs, Vector3(c.x, c.y - 0.20, z)), acier)
+## Portiques d'acier en travers des deux voies, tous les 8 à 9 m, de za à zb.
+static func _portiques(n: Node3D, W: float, y: float, za: float, zb: float, m: String) -> void:
+	const HT: float = 1.7
+	var np: int = maxi(1, int(round((zb - za) / 8.5)))
+	for i in range(np + 1):
+		var z: float = lerpf(za, zb, float(i) / np)
+		for sx in [-1.0, 1.0]:
+			RemonteeKit.boite_en(n, Vector3(1.2, 1.4, 1.2), Vector3(sx * W, -0.5, z), "beton")
+			RemonteeKit.barre(n, Vector3(sx * W, 0.0, z), Vector3(sx * (W - 0.5), y, z), 0.24, m, 12)
+		RemonteeKit.boite_en(n, Vector3(2.0 * W - 0.6, 0.26, 0.26), Vector3(0, y, z), m)
+		RemonteeKit.boite_en(n, Vector3(2.0 * W - 4.6, 0.20, 0.20), Vector3(0, y + HT, z), m)
+		for k in range(6):
+			var x0: float = lerpf(-W + 0.5, W - 0.5, k / 6.0)
+			var x1: float = lerpf(-W + 0.5, W - 0.5, (k + 1) / 6.0)
+			var xm: float = clampf((x0 + x1) * 0.5, -W + 2.4, W - 2.4)
+			RemonteeKit.poutre(n, Vector3(x0, y, z), Vector3(xm, y + HT, z), 0.12, 0.12, m)
+			RemonteeKit.poutre(n, Vector3(xm, y + HT, z), Vector3(x1, y, z), 0.12, 0.12, m)
+
+
+## Toit vitré des quais (photo aérienne) : grandes dalles sombres à traverses claires ; tout autour, sauf derrière, une
+## poutre en treillis inclinée, plus large que le toit, qui se prolonge en pointe vers les poulies. « rond » : sans
+## treillis, bord arrière coupé en trois pans.
+static func _verriere(n: Node3D, m: String, W: float, y: float, za: float, zb: float, rond: bool) -> void:
+	RemonteeKit.boite_en(n, Vector3(2.0 * W, 0.12, zb - za), Vector3(0, y, (za + zb) * 0.5), "panneau_solaire")
+	var nt: int = maxi(3, int(round((zb - za) / 2.4)))
+	for i in range(nt + 1):
+		RemonteeKit.boite_en(n, Vector3(2.0 * W, 0.22, 0.09), Vector3(0, y, lerpf(za, zb, float(i) / nt)), "peinture_gris")
+	for i in range(9):
+		RemonteeKit.boite_en(n, Vector3(0.05, 0.16, zb - za), Vector3(lerpf(-W, W, i / 8.0), y, (za + zb) * 0.5), "peinture_gris")
+	for sx in [-1.0, 1.0]:
+		RemonteeKit.boite_en(n, Vector3(0.24, 0.30, zb - za), Vector3(sx * W, y, (za + zb) * 0.5), m)
+		for z in [za + 1.4, (za + zb) * 0.5, zb - 0.4]:
+			RemonteeKit.barre(n, Vector3(sx * (W - 0.4), y - 2.1, z), Vector3(sx * (W - 0.1), y, z), 0.12, m, 8)
+	if rond:
+		for k in range(3):
+			RemonteeKit.boite_en(n, Vector3(2.0 * W * [0.92, 0.78, 0.55][k], 0.12, 0.9), Vector3(0, y, zb + 0.45 + 0.9 * k), "panneau_solaire")
+			RemonteeKit.boite_en(n, Vector3(2.0 * W * [0.92, 0.78, 0.55][k], 0.22, 0.10), Vector3(0, y, zb + 0.9 + 0.9 * k), m)
+		return
+	const D: float = 2.0
+	const B: float = 1.5
+	var ze: float = zb + 8.0
+	# membrures : intérieure au bord du toit, extérieure plus basse ; elles se rejoignent en pointe derrière
+	for sx in [-1.0, 1.0]:
+		RemonteeKit.poutre(n, Vector3(sx * (W + D), y - B, za - D), Vector3(sx * (W + D), y - B, zb), 0.26, 0.26, m)
+		RemonteeKit.poutre(n, Vector3(sx * (W + D), y - B, zb), Vector3(sx * (W + 0.8), y - B * 0.5, ze), 0.26, 0.26, m)
+		RemonteeKit.poutre(n, Vector3(sx * W, y, zb), Vector3(sx * (W + 0.8), y - B * 0.5, ze), 0.24, 0.24, m)
+		var nk: int = int(round((zb - za) / 2.2))
+		for k in range(nk):
+			var z0: float = lerpf(za, zb, float(k) / nk)
+			var z1: float = lerpf(za, zb, (k + 1.0) / nk)
+			var zm: float = (z0 + z1) * 0.5
+			RemonteeKit.poutre(n, Vector3(sx * W, y, z0), Vector3(sx * (W + D), y - B, zm), 0.13, 0.13, m)
+			RemonteeKit.poutre(n, Vector3(sx * (W + D), y - B, zm), Vector3(sx * W, y, z1), 0.13, 0.13, m)
+		RemonteeKit.poutre(n, Vector3(sx * W, y, za), Vector3(sx * (W + D), y - B, za - D), 0.2, 0.2, m)
+		# appuis au sol, au droit de la membrure extérieure
+		for z in [za + 3.0, zb - 2.0]:
+			RemonteeKit.boite_en(n, Vector3(1.0, 1.4, 1.0), Vector3(sx * (W + D), -0.5, z), "beton")
+			RemonteeKit.barre(n, Vector3(sx * (W + D), 0.0, z), Vector3(sx * (W + D), y - B, z), 0.17, m, 10)
+	RemonteeKit.poutre(n, Vector3(-W - D, y - B, za - D), Vector3(W + D, y - B, za - D), 0.26, 0.26, m)
+	RemonteeKit.boite_en(n, Vector3(2.0 * W, 0.30, 0.24), Vector3(0, y, za), m)
+	var nx: int = int(round(2.0 * W / 2.2))
+	for k in range(nx):
+		var xa: float = lerpf(-W, W, float(k) / nx)
+		var xb: float = lerpf(-W, W, (k + 1.0) / nx)
+		RemonteeKit.poutre(n, Vector3(xa, y, za), Vector3((xa + xb) * 0.5, y - B, za - D), 0.13, 0.13, m)
+		RemonteeKit.poutre(n, Vector3((xa + xb) * 0.5, y - B, za - D), Vector3(xb, y, za), 0.13, 0.13, m)
 
 
 ## Gare à l'air libre : portiques d'acier au-dessus des quais, poulies sur deux piles ou dans une coque sur poteaux.
@@ -324,28 +560,14 @@ static func _ouverte(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) ->
 	var W: float = c["W"]
 	var m: String = f.get("charpente", "galva_pylone")
 	var y: float = float(c["y_plafond"]) + 0.25
-	var ht: float = 1.7
-	var np: int = maxi(1, int(round(lg.l_gare / 9.0)))
-	for i in range(np + 1):
-		var z: float = lerpf(1.0, lg.l_gare, float(i) / np)
-		for sx in [-1.0, 1.0]:
-			RemonteeKit.boite_en(n, Vector3(1.2, 1.4, 1.2), Vector3(sx * W, -0.5, z), "beton")
-			RemonteeKit.barre(n, Vector3(sx * W, 0.0, z), Vector3(sx * (W - 0.5), y, z), 0.24, m, 12)
-		RemonteeKit.boite_en(n, Vector3(2.0 * W - 0.6, 0.26, 0.26), Vector3(0, y, z), m)
-		RemonteeKit.boite_en(n, Vector3(2.0 * W - 4.6, 0.20, 0.20), Vector3(0, y + ht, z), m)
-		for k in range(6):
-			var x0: float = lerpf(-W + 0.5, W - 0.5, k / 6.0)
-			var x1: float = lerpf(-W + 0.5, W - 0.5, (k + 1) / 6.0)
-			var xm: float = clampf((x0 + x1) * 0.5, -W + 2.4, W - 2.4)
-			RemonteeKit.poutre(n, Vector3(x0, y, z), Vector3(xm, y + ht, z), 0.12, 0.12, m)
-			RemonteeKit.poutre(n, Vector3(xm, y + ht, z), Vector3(x1, y, z), 0.12, 0.12, m)
+	_portiques(n, W, y, 1.0, lg.l_gare, m)
 	for sx in [-1.0, 1.0]:
 		for dx in [-1.0, 1.0]:
 			RemonteeKit.boite_en(n, Vector3(0.16, 0.26, lg.l_gare + 1.0), Vector3(sx * (R + dx), float(c["y_plafond"]) + 0.12, lg.l_gare * 0.5 + 0.5), m)
 	if lg.navette():
 		_quais_navette(lg, n, R, W)
-	if f.has("voute"):
-		_voute(n, String(f["voute"]), W, y + ht, -0.6, lg.l_gare + 1.6, m)
+	if f.has("verriere"):
+		_verriere(n, String(f["verriere"]), W, y + 2.3, -0.4, lg.l_gare + 1.4, bool(f.get("verriere_ronde", false)))
 	var zp: float = lg.l_gare + lg.recul_poulie(aval)
 	var h: float = lg.H_CABLE_GARE
 	if not bool(f.get("coque", false)):

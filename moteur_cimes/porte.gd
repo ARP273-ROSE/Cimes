@@ -1850,20 +1850,65 @@ static func _halles(v: Variant) -> Dictionary:
 				e[k] = l
 		if e["forme"] == "halle" and not e.has("murs"):
 			continue
-		for k in ["toit", "charpente", "voute"]:
+		for k in ["toit", "charpente", "verriere", "auvent_m"]:
 			if RemonteeKit.COULEURS.has(String(f.get(k, ""))):
 				e[k] = String(f[k])
-		for k in ["neige", "porte_cote", "auvent", "coque"]:
+		for k in ["neige", "porte_cote", "auvent", "coque", "flancs", "verriere_ronde"]:
 			if f.get(k) is bool:
 				e[k] = f[k]
-		var bornes: Dictionary = {"debord": [0.0, 3.0], "nom_y": [1.0, 12.0], "nom_px": [0.002, 0.03]}
+		var bornes: Dictionary = {"debord": [0.0, 3.0], "nom_y": [1.0, 12.0], "nom_px": [0.002, 0.03],
+			"faite": [-0.9, 0.9], "fleche": [0.3, 8.0], "salle_haut": [0.0, 8.0]}
 		for k in bornes:
 			if _nombre_dans(f.get(k), bornes[k][0], bornes[k][1]):
 				e[k] = float(f[k])
+		if String(f.get("forme_toit", "")) in GareFunitel.FORMES_TOIT:
+			e["forme_toit"] = String(f["forme_toit"])
+		var dv: Variant = f.get("devant")
+		if dv is Dictionary and String(dv.get("forme", "")) in GareFunitel.FORMES_DEVANT and _nombre_dans(dv.get("l"), 2.0, 24.0):
+			var d2: Dictionary = {"forme": String(dv["forme"]), "l": float(dv["l"]), "jambes": dv.get("jambes") == true}
+			for k in ["m", "poteaux"]:
+				if RemonteeKit.COULEURS.has(String(dv.get(k, ""))):
+					d2[k] = String(dv[k])
+			e["devant"] = d2
+		var ailes: Array = _ailes_gare(f.get("ailes"))
+		if not ailes.is_empty():
+			e["ailes"] = ailes
 		var c: Variant = f.get("nom")
 		if c is Array and (c as Array).size() == 3 and _nombre_dans(c[0], 0.0, 1.0) and _nombre_dans(c[1], 0.0, 1.0) and _nombre_dans(c[2], 0.0, 1.0):
 			e["nom"] = [float(c[0]), float(c[1]), float(c[2])]
 		out[bout] = e
+	return out
+
+
+## Corps de bâtiment accolés à une gare de funitel : huit au plus, cotes bornées, matières connues.
+static func _ailes_gare(v: Variant) -> Array:
+	var out: Array = []
+	if not v is Array or (v as Array).size() > 8:
+		return out
+	var oblig: Dictionary = {"x": [-80.0, 80.0], "z": [-80.0, 140.0], "l": [1.0, 60.0], "p": [1.0, 80.0], "h": [1.0, 30.0]}
+	var libre: Dictionary = {"angle": [-180.0, 180.0], "y": [-15.0, 10.0], "faite": [-0.9, 0.9], "fleche": [0.3, 8.0], "debord": [0.0, 3.0]}
+	for a in v:
+		if not a is Dictionary:
+			continue
+		var e: Dictionary = {"murs": _bandes_mur(a.get("murs"))}
+		var bon: bool = not (e["murs"] as Array).is_empty()
+		for k in oblig:
+			if _nombre_dans(a.get(k), oblig[k][0], oblig[k][1]):
+				e[k] = float(a[k])
+			else:
+				bon = false
+		for k in libre:
+			if _nombre_dans(a.get(k), libre[k][0], libre[k][1]):
+				e[k] = float(a[k])
+		if RemonteeKit.COULEURS.has(String(a.get("toit", ""))):
+			e["toit"] = String(a["toit"])
+		if String(a.get("forme_toit", "")) in GareFunitel.FORMES_TOIT:
+			e["forme_toit"] = String(a["forme_toit"])
+		for k in ["neige", "ouverte"]:
+			if a.get(k) is bool:
+				e[k] = a[k]
+		if bon:
+			out.append(e)
 	return out
 
 

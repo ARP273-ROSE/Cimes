@@ -65,9 +65,15 @@ const SCHEMAS: Dictionary = {
 			"amont": ["rf", {"matiere": "s", "couronne": "f", "debord": "f", "jambes": "b", "nom": "b", "casque": ["rf", {"mur": "s", "sous_toit": "s", "rive": "s", "bardage": "b"}], "murs": ["l", ["rf", {"h": "f", "dx": "f", "m": "s", "cadre": "s", "pas": "f"}]], "toit": "s", "toit_matiere": "s", "sous_toit": "s"}]}],
 		# (gares de funitel : GareFunitel)
 		"halles": ["rf", {"aval": ["rf", {"forme": "s", "murs": ["l", ["rf", {"h": "f", "dx": "f", "m": "s", "cadre": "s", "pas": "f"}]], "avant": ["l", ["rf", {"h": "f", "dx": "f", "m": "s", "cadre": "s", "pas": "f"}]], "salle": ["l", ["rf", {"h": "f", "dx": "f", "m": "s", "cadre": "s", "pas": "f"}]],
-			"toit": "s", "neige": "b", "debord": "f", "charpente": "s", "porte_cote": "b", "auvent": "b", "coque": "b", "voute": "s", "nom": ["l", "f"], "nom_y": "f", "nom_px": "f"}],
+			"toit": "s", "neige": "b", "debord": "f", "charpente": "s", "porte_cote": "b", "auvent": "b", "coque": "b", "verriere": "s", "verriere_ronde": "b", "auvent_m": "s", "flancs": "b", "forme_toit": "s", "faite": "f", "fleche": "f", "salle_haut": "f",
+			"devant": ["rf", {"forme": "s", "l": "f", "jambes": "b", "m": "s", "poteaux": "s"}],
+			"ailes": ["l", ["rf", {"x": "f", "z": "f", "l": "f", "p": "f", "h": "f", "angle": "f", "y": "f", "faite": "f", "fleche": "f", "debord": "f", "toit": "s", "forme_toit": "s", "neige": "b", "ouverte": "b",
+				"murs": ["l", ["rf", {"h": "f", "dx": "f", "m": "s", "cadre": "s", "pas": "f"}]]}]], "nom": ["l", "f"], "nom_y": "f", "nom_px": "f"}],
 			"amont": ["rf", {"forme": "s", "murs": ["l", ["rf", {"h": "f", "dx": "f", "m": "s", "cadre": "s", "pas": "f"}]], "avant": ["l", ["rf", {"h": "f", "dx": "f", "m": "s", "cadre": "s", "pas": "f"}]], "salle": ["l", ["rf", {"h": "f", "dx": "f", "m": "s", "cadre": "s", "pas": "f"}]],
-			"toit": "s", "neige": "b", "debord": "f", "charpente": "s", "porte_cote": "b", "auvent": "b", "coque": "b", "voute": "s", "nom": ["l", "f"], "nom_y": "f", "nom_px": "f"}]}],
+			"toit": "s", "neige": "b", "debord": "f", "charpente": "s", "porte_cote": "b", "auvent": "b", "coque": "b", "verriere": "s", "verriere_ronde": "b", "auvent_m": "s", "flancs": "b", "forme_toit": "s", "faite": "f", "fleche": "f", "salle_haut": "f",
+			"devant": ["rf", {"forme": "s", "l": "f", "jambes": "b", "m": "s", "poteaux": "s"}],
+			"ailes": ["l", ["rf", {"x": "f", "z": "f", "l": "f", "p": "f", "h": "f", "angle": "f", "y": "f", "faite": "f", "fleche": "f", "debord": "f", "toit": "s", "forme_toit": "s", "neige": "b", "ouverte": "b",
+				"murs": ["l", ["rf", {"h": "f", "dx": "f", "m": "s", "cadre": "s", "pas": "f"}]]}]], "nom": ["l", "f"], "nom_y": "f", "nom_px": "f"}]}],
 		# (pylônes de funitel : PyloneFunitel)
 		"dessin_pylones": ["rf", {"forme": "s", "tete": ["t", "f", "f"], "fruit": ["t", "f", "f"], "col": "f", "rayon": "f", "caisson": "b", "panneau": "f", "croix": "b", "poutre": "f", "mailles": "i", "biais": "b", "balcons": "s", "echelle": "s", "matelas": "b", "matiere": "s",
 			"troncons": ["l", ["rf", {"de": "f", "a": "f", "forme": "s", "tete": ["t", "f", "f"], "fruit": ["t", "f", "f"], "col": "f", "rayon": "f", "caisson": "b", "panneau": "f", "croix": "b", "poutre": "f", "mailles": "i", "biais": "b", "balcons": "s", "echelle": "s", "matelas": "b", "matiere": "s"}]]}],
