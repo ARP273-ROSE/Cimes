@@ -191,7 +191,11 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   elle, la caisse commune des funitels. Une clé absente du relevé est refusée.
 - `lignes_ajoutees` → remontée absente de la carte (démontée, hors service), située sur la photo aérienne :
   `{clé: {"aval": [lat, lon], "amont": [lat, lon], "pylones_geo": [[lat, lon]…], …champs d'une remontée}}`. Le profil
-  est relevé sur le relief de la station ; un pylône à plus de 12 m de l'axe est refusé.
+  est relevé sur le relief de la station ; un pylône à plus de 12 m de l'axe est refusé. `axe_geo` (`[[lat, lon]…]`) :
+  virages d'un téléski, de l'aval vers l'amont (ses pylônes se donnent alors par distance, `lignes.<clé>.pylones_carte`).
+- `pistes_anciennes` → pistes disparues, tracées d'après une photo d'époque : liste de `{"nom", "couleur" (0 à 3), "avec":
+  clé de la remontée d'époque, "source", "points": [[lat, lon, "vu" ou "estime"]…]}` du haut vers le bas. Damées, sans
+  arbres sur leur largeur, bords bruns en tirets sur la carte ; absentes si la remontée `avec` n'est pas posée.
 - `cables` → par clé de ligne, `{"porteurs": 1, "cavaliers": false}` pour un téléphérique à un seul porteur par voie
   et sans cavaliers (par défaut : deux porteurs, des cavaliers). Aussi : `tracteurs` (2 : deux câbles tracteurs par voie), `voie` (écart des deux voies, m),
   `chariot` (`"rouge"` ou `"gris"`), `pylones` (`"sombres"` : treillis peint foncé) et `fut_pylone`
@@ -222,7 +226,9 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   Midi avec le relief à 25 m). `lignes.<clé>.altitude_amont` ne change que le profil du relevé, pas celui du jeu.
   `version` (`{"groupe": "perdrix", "nom": "PERDRIX : FUNITEL 2008", "defaut": true}`) : plusieurs versions d'une
   remontée au même endroit (l'ancienne, déclarée dans `lignes_ajoutees`, et l'actuelle) ; une seule est posée, au
-  choix du joueur (panneau HEURE DU JEU, pris en compte à la relance ; essais : `--version=<clé>`).
+  choix du joueur (bouton REMONTÉES D'ÉPOQUE, pris en compte à la relance ; essais : `--version=<clé>`). `nom_en` : nom
+  anglais. Remontée disparue sans remplaçante : seule dans son groupe, avec `sans` (et `sans_en`), le nom du choix qui ne
+  la pose pas. Page web : `cuire_web.gd` y met d'avance chaque choix (16 au plus).
   `pulse` (`{"groupe": 3, "trains": 12, "ecart": 3, "arret": 10, "lent": 2}`) : marche pulsée, quelle que soit la
   famille du relevé — petites cabines à pince fixe en trains de `groupe` (écart `ecart` m) répartis sur la boucle ; le
   câble s'arrête `arret` s quand un train est en gare et roule à `lent` m/s quand une cabine passe sur un pylône.
@@ -368,9 +374,14 @@ dans `haute_montagne_bilans.json`. Zéro tracé n'est admis que si le bilan dit 
 **Sources permises** : OpenStreetMap (`piste:type=skitour`, descentes `freeride` sans numéro, relations `route=piste` et
 `route=ski` ; ODbL) ; « Itinéraires à ski » de swisstopo (données ouvertes, « © swisstopo » ajouté aux crédits), en
 Suisse et sur ses bords, **seulement** les tracés de swisstopo et du Club alpin suisse (`source = swisstopo_sac`) : la
-couche en contient d'autres, de tiers, dont les conditions propres ne sont pas ouvertes. **Interdits** : Strava, Google,
+couche en contient d'autres, de tiers, écartées par prudence. **Interdits** : Strava, Google,
 Bing, Apple, traces GPS privées, topo-guides, sites protégés, SCAN 25 de l'IGN (licence fermée). Un grand classique
 absent de ces sources n'est pas tracé de mémoire : le signaler.
+
+| Jeu de tracés | Adresse | Conditions (relues le 27/12/2026) |
+|---|---|---|
+| OpenStreetMap | service Overpass | ODbL 1.0 : « © les contributeurs d'OpenStreetMap », base dérivée sous la même licence |
+| `ch.swisstopo-karto.skitouren` | `data.geo.admin.ch`, `skitouren_2056.gpkg.zip` | <https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices> (page donnée par la fiche de la couche, lien `ogd-conditions`) : usage, diffusion, transformation et usage commercial permis ; source obligatoire, « © swisstopo » |
 
 **Règles** : un itinéraire nommé est gardé entier, même là où il en suit un autre ; un tracé sans nom n'est gardé que là
 où il est nouveau (300 m au moins). Trous de moins de 150 m comblés entre tronçons du même nom ; parois (plus de 52° sur

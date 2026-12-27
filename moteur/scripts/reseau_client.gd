@@ -915,14 +915,17 @@ func _lignes_a_publier() -> Array:
 const SUITE_PANNES: String = "_pannes"
 const NOM_SOL: String = "joueur_sol"
 ## Heure de jeu et météo : celles de l'hôte pour tout le salon (affluence, horaires, courses, nuit et vent en dépendent ;
-## chacun avait les siennes). Reprises à la sortie. [jours, secondes du jour (UTC), accélération, rang du mode météo]
+## chacun avait les siennes). Reprises à la sortie. [jours, secondes du jour (UTC), accélération, rang du mode météo,
+## versions des remontées (VersionsRemontees.code)]
 const NOM_MONDE: String = "monde_jeu"
 var _monde_avant: Array = []
+var _versions_dites: float = -1.0       # versions de l'hôte déjà annoncées (une fois par changement)
 
 
 func _monde_local() -> Array:
 	var t: float = HeureJeu.unix_utc()
-	return [floorf(t / 86400.0), snappedf(fposmod(t, 86400.0), 0.01), HeureJeu.acceleration, float(maxi(Meteo.MODES.find(Meteo.mode), 0))]
+	return [floorf(t / 86400.0), snappedf(fposmod(t, 86400.0), 0.01), HeureJeu.acceleration, float(maxi(Meteo.MODES.find(Meteo.mode), 0)),
+		VersionsRemontees.code()]
 
 
 func _recevoir_monde(x: Array, age: float) -> void:
@@ -939,6 +942,20 @@ func _recevoir_monde(x: Array, age: float) -> void:
 	var m: String = String(Meteo.MODES[clampi(int(x[3]), 0, Meteo.MODES.size() - 1)])
 	if m != Meteo.mode:
 		Meteo.prendre(m)
+	if x.size() > 4 and float(x[4]) != _versions_dites and is_finite(float(x[4])):
+		_versions_dites = float(x[4])
+		_dire_versions(VersionsRemontees.ecart(clampf(float(x[4]), 0.0, 281474976710655.0)))
+
+
+## L'hôte joue avec une autre version d'une remontée : le terrain et la ligne diffèrent, on le dit et on dit quoi faire.
+func _dire_versions(noms: PackedStringArray) -> void:
+	var cmd: Variant = main.get("commandes_skieur") if main != null else null
+	if noms.is_empty() or cmd == null:
+		return
+	if "--langue=en" in OS.get_cmdline_user_args():
+		cmd.message("The host plays with: %s. To see the same lift: PAST LIFTS button, same choice, restart, then join again." % ", ".join(noms), 14.0)
+	else:
+		cmd.message("L'hôte joue avec : %s. Pour voir la même remontée : bouton REMONTÉES D'ÉPOQUE, même choix, relance, puis rejoins le salon." % ", ".join(noms), 14.0)
 
 
 func _rendre_monde() -> void:
@@ -950,6 +967,7 @@ func _rendre_monde() -> void:
 		HeureJeu.revenir_reelle(false)
 	Meteo.prendre(String(_monde_avant[4]))
 	_monde_avant = []
+	_versions_dites = -1.0
 
 
 ## Tombé dans un trou du décor : place libre à côté d'un autre joueur, sur NOTRE neige (pas celle de l'autre : le relief

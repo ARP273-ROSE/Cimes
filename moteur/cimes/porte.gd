@@ -224,6 +224,10 @@ func _ouvrir_cuite(chemin: String) -> String:
 		return "station_cuite_format"
 	if not fichiers.has("domaine.json"):
 		return "donnees_moteur"
+	# (avant de lire le choix : il est gardé par station)
+	var id_v: String = String((sommaire as Dictionary).get("station", "")).to_lower()
+	DonneesStation.id_station = id_v if RegEx.create_from_string("^[a-z0-9-]{1,48}$").search(id_v) != null else ""
+	_versions_cuites((sommaire as Dictionary).get("versions"), fichiers, noms, dossier)
 	DonneesStation.vider()
 	if not DonneesStation.charger_texte((fichiers["domaine.json"] as PackedByteArray).get_string_from_utf8(), "station cuite"):
 		return "donnees_moteur"
@@ -599,6 +603,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		if ve is Dictionary and (ve as Dictionary).get("groupe") is String and (ve as Dictionary).get("nom") is String \
 				and String(ve["groupe"]).length() in range(1, 41) and String(ve["nom"]).length() in range(1, 61):
 			e["version"] = {"groupe": String(ve["groupe"]), "nom": String(ve["nom"]), "defaut": ve.get("defaut") is bool and ve["defaut"]}
+			for k_ve in ["nom_en", "sans", "sans_en"]:
+				if (ve as Dictionary).get(k_ve) is String and String(ve[k_ve]).length() in range(1, 61):
+					e["version"][k_ve] = String(ve[k_ve])
 		if (v as Dictionary).get("voie_unique") is bool:
 			e["voie_unique"] = v["voie_unique"]
 		for k_j in ["jumelle_aval", "jumelle_amont"]:
@@ -858,6 +865,34 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 ## Évènements qui admettent des piques propres à une ligne (PiquesRemontees ; PULSE : train de cabines pulsé à
 ## l'arrêt en ligne, marche normale).
 const EVTS_PIQUES_LIGNE: Array = ["ARRET", "PULSE", "RESTE", "ARRIVEE", "ARRIVEE_BAS"]
+
+
+## Remontées en plusieurs versions d'une station cuite : la page porte les fichiers de la version par défaut, et ceux
+## qui changent avec chaque autre choix ({"groupes": …, "autres": {choix: {fichier: nom dans la page}}}, cuire_web.gd).
+func _versions_cuites(v: Variant, fichiers: Dictionary, noms: PackedStringArray, dossier: String) -> void:
+	VersionsRemontees.groupes = {}
+	VersionsRemontees.posees = {}
+	if not v is Dictionary or not v.get("groupes") is Dictionary or not v.get("autres") is Dictionary:
+		return
+	for g in v["groupes"]:
+		var l: Variant = v["groupes"][g]
+		if g is String and l is Array and (l as Array).size() in range(2, 9) and (l as Array).all(func(e: Variant) -> bool:
+				return e is Dictionary and e.get("cle") is String and e.get("nom") is String and e.get("defaut") is bool):
+			VersionsRemontees.groupes[g] = l
+	VersionsRemontees.poser_choix()
+	var autres: Variant = v["autres"].get(VersionsRemontees.signature(VersionsRemontees.posees), {})
+	if autres is Dictionary:
+		for nom in autres:
+			if not fichiers.has(autres[nom]):
+				push_error("Cimes : version cuite incomplète (%s)" % nom)
+				continue
+			fichiers[nom] = fichiers[autres[nom]]
+			var g2: FileAccess = FileAccess.open(dossier.path_join(nom), FileAccess.WRITE)
+			if g2 != null:
+				g2.store_buffer(fichiers[nom])
+				g2.close()
+			if not noms.has(nom):
+				noms.append(nom)
 
 
 ## Données que le moteur 3D exige (ENTREES_3D), déduites du relief et des lignes du cœur pour une station qui n'en

@@ -45,3 +45,19 @@ def test_profil_et_pylone_sur_le_relief(tmp_path):
 def test_refus(tmp_path, cle, d):
     with pytest.raises(SystemExit):
         completer_station.ajouter_ligne(releve(tmp_path), cle, d)
+
+
+def test_ligne_coudee_et_ses_anciennes_pistes(tmp_path):
+    r = releve(tmp_path)
+    coude = [45.0 + 400.0 / M, 3.0004]
+    pistes = [{"nom": "Vieille piste", "couleur": 2, "avec": "tk_vieux", "source": "photo d'époque",
+               "points": [[45.0 + 780.0 / M, 3.001, "vu"], [45.0 + 20.0 / M, 3.001, "estime"]]}]
+    completer_station.completer(r, {"lignes_ajoutees": {"tk_vieux": ligne(famille="teleski", axe_geo=[coude], pylones_geo=[])},
+                                    "pistes_anciennes": pistes})
+    d = json.loads((r / "tk_vieux.json").read_text(encoding="utf-8"))
+    assert d["axe"][1] == coude and "axe_geo" not in d
+    (p,) = json.loads((r / "moteur" / "pistes_plus.json").read_text(encoding="utf-8"))
+    assert p[0] == "Vieille piste" and p[3] == {"avec": "tk_vieux"} and len(p[2]) == 4 and p[2][1] < p[2][3]
+    for faux in ({"avec": "tk_absent"}, {"source": ""}, {"points": [[45.0, 3.0, "sûr"], [45.1, 3.0, "vu"]]}):
+        with pytest.raises(SystemExit):
+            completer_station.completer(r, {"pistes_anciennes": [dict(pistes[0], **faux)]})

@@ -285,6 +285,13 @@ func _ready() -> void:
 				main.set("_t_jour", 0.0)
 				message("Heure de jeu : " + HeureJeu.libelle(), 3.0)))
 	col.add_child(b_h)
+	# remontées en plusieurs versions (ancienne ou actuelle) : seulement dans une station qui en porte
+	if not VersionsRemontees.groupes.is_empty():
+		var en_v: bool = "--langue=en" in OS.get_cmdline_user_args()
+		var b_v: Button = _bouton("PAST LIFTS" if en_v else "REMONTÉES D'ÉPOQUE", "Choose between a lift of the past and the one that replaced it" if en_v \
+			else "Choisir entre une remontée d'autrefois et celle qui l'a remplacée")
+		b_v.pressed.connect(func() -> void: PanneauHeure.ouvrir_versions(self))
+		col.add_child(b_v)
 	# mode réseau : skier à plusieurs (PWA et PC dans le même salon)
 	var b_r: Button = _bouton("MULTIJOUEUR", "Jouer à plusieurs (PC et iPad) : créer un salon (un code à donner) ou en rejoindre un")
 	b_r.pressed.connect(func() -> void:

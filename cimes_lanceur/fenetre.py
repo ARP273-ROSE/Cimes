@@ -34,6 +34,7 @@ def _html(t: str) -> str:
 
 # Code de sortie du moteur 3D quand la station, authentique, ne porte pas ses données (moteur/scripts/main.gd).
 CODE_STATION_SANS_3D = 4
+CODE_RELANCE = 87      # (moteur/scripts/versions_remontees.gd : le jeu demande à être relancé sur la même station)
 
 STATION_ESSAI = "demo.cimes"
 
@@ -827,7 +828,18 @@ class Fenetre(QtWidgets.QMainWindow):
         if commande is None:
             QtWidgets.QMessageBox.warning(self, "Cimes", tr("erreur.moteur_absent"))
             return
+        self._commande = commande
+        self._demarrer_moteur(commande)
+        self._jouee = s.identifiant
+        self.btn_lancer.setEnabled(False)
+        self.statusBar().showMessage(tr("etat.moteur_lance", nom=s.nom_affiche(langue())))
+
+    def _demarrer_moteur(self, commande):
         processus = QtCore.QProcess(self)
+        # (le jeu qui change la version d'une remontée se ferme avec CODE_RELANCE : on relance la même station)
+        environnement = QtCore.QProcessEnvironment.systemEnvironment()
+        environnement.insert("CIMES_RELANCE", "1")
+        processus.setProcessEnvironment(environnement)
         processus.setProgram(commande[0])
         processus.setArguments(commande[1:])
         # sortie du moteur gardée dans un fichier (le lanceur tourne sans console) : en cas de plantage, la fin
@@ -841,14 +853,15 @@ class Fenetre(QtWidgets.QMainWindow):
         processus.finished.connect(self._moteur_fini)
         processus.errorOccurred.connect(self._moteur_erreur)
         self._moteur = processus
-        self._jouee = s.identifiant
-        self.btn_lancer.setEnabled(False)
         processus.start()
-        self.statusBar().showMessage(tr("etat.moteur_lance", nom=s.nom_affiche(langue())))
 
     def _moteur_fini(self, code: int, etat):
         normal = etat == QtCore.QProcess.ExitStatus.NormalExit and code == 0
         self._moteur = None
+        if getattr(self, "_commande", None) and (code == CODE_RELANCE or (
+                not normal and "\nCIMES_RELANCE" in "\n" + self._fin_journal_moteur(400))):
+            self._demarrer_moteur(self._commande)
+            return
         QtCore.QTimer.singleShot(1500, self._maj_decors_auto)
         if etat == QtCore.QProcess.ExitStatus.NormalExit and code == CODE_STATION_SANS_3D:
             # refus voulu du moteur, pas un plantage : on l'explique, sans rapport d'incident

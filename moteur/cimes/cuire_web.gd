@@ -25,11 +25,40 @@ func _process(_duree: float) -> bool:
 		if not noms.has(nom):
 			noms.append(nom)           # (données déduites du cœur : en mémoire seulement)
 	noms.sort()
+	var contenus: Dictionary = {}
+	for nom in noms:
+		contenus[nom] = DonneesStation.octets(nom, "")
+	# remontées en plusieurs versions : le navigateur ne sait pas déduire une station, chaque choix est donc déduit ici,
+	# et seuls les fichiers qui diffèrent de la version par défaut entrent dans la page
+	var versions: Dictionary = {}
+	if not VersionsRemontees.combinaisons().slice(1).is_empty():
+		var defaut: String = VersionsRemontees.signature(VersionsRemontees.posees)
+		var groupes: Dictionary = VersionsRemontees.groupes.duplicate(true)
+		var autres: Dictionary = {}
+		var rang: int = 0
+		for choix in VersionsRemontees.combinaisons():
+			var s: String = VersionsRemontees.signature(choix)
+			if s == defaut:
+				continue
+			rang += 1
+			VersionsRemontees.forcees = choix
+			DonneesStation.vider()
+			var ded: Dictionary = porte._deduire_3d(porte.station)
+			autres[s] = {}
+			for nom in ded:
+				if not contenus.has(nom) or contenus[nom] != ded[nom]:
+					var n_v: String = "version%d.%s" % [rang, nom]
+					contenus[n_v] = ded[nom]
+					noms.append(n_v)
+					autres[s][nom] = n_v
+		VersionsRemontees.forcees = {}
+		versions = {"groupes": groupes, "autres": autres}
+		print("CUIRE_WEB_VERSIONS ", JSON.stringify(autres))
 	var entrees: Array = []
 	var corps: Array = []
 	var total: int = 0
 	for nom in noms:
-		var contenu: PackedByteArray = DonneesStation.octets(nom, "")
+		var contenu: PackedByteArray = contenus[nom]
 		var h: HashingContext = HashingContext.new()
 		h.start(HashingContext.HASH_SHA256)
 		h.update(contenu)
@@ -38,7 +67,8 @@ func _process(_duree: float) -> bool:
 		total += contenu.size()
 	var sommaire: PackedByteArray = JSON.stringify({"station": porte.station.descripteur().get("id", ""),
 			"nom": porte.station.descripteur().get("nom_fr", ""),
-			"signe": porte.station.est_signe(), "lignes": porte.station.nombre_lignes(), "fichiers": entrees}).to_utf8_buffer()
+			"signe": porte.station.est_signe(), "lignes": porte.station.nombre_lignes(), "versions": versions, "fichiers": entrees}).to_utf8_buffer()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(sortie.get_base_dir()))
 	var f: FileAccess = FileAccess.open(sortie, FileAccess.WRITE)
 	if f == null:
 		printerr("CUIRE_WEB : impossible d'écrire ", sortie)

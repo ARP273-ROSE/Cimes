@@ -227,3 +227,21 @@ def test_decor_commence_propose_de_reprendre(app, fenetre, monkeypatch, tmp_path
     fenetre._afficher_decor()
     assert fenetre.btn_decor.text() == tr("decor.reprendre") and fenetre.btn_decor.isEnabled()
     assert "43 %" in fenetre.etat_decor.text() or "43%" in fenetre.etat_decor.text()
+
+
+@pytest.mark.parametrize("fin", ["code", "plantage"])
+def test_relance_demandee_par_le_jeu(app, fenetre, tmp_path, fin):
+    """Changement de version d'une remontée : le jeu se ferme avec CODE_RELANCE, le lanceur relance la même commande ;
+    un plantage à la fermeture ne fait pas perdre la demande. La seconde partie se finit normalement : plus de relance."""
+    import sys
+
+    from cimes_lanceur import fenetre as module
+    trace = tmp_path / "parties"
+    sortie = "sys.exit(%d)" % module.CODE_RELANCE if fin == "code" else "os.abort()"
+    programme = ("import os,sys;t=open(sys.argv[1],'a');t.write(os.environ['CIMES_RELANCE']+' '.join(sys.argv[2:])+'\\n');t.close()\n"
+                 "if len(open(sys.argv[1]).readlines())==1:\n print('CIMES_RELANCE',flush=True);" + sortie)
+    fenetre._journal_moteur = tmp_path / "moteur.log"
+    fenetre._commande = [sys.executable, "-c", programme, str(trace), "--station=x"]
+    fenetre._demarrer_moteur(fenetre._commande)
+    _attendre(app, lambda: fenetre._moteur is None)
+    assert trace.read_text(encoding="utf-8").splitlines() == ["1--station=x"] * 2
