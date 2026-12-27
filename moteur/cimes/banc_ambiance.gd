@@ -42,6 +42,23 @@ func _annexes_pretes() -> bool:
 		_bilan(dom, amb)
 		return true
 	var ici: Vector3 = _camera if _camera.is_finite() else Vector3.ZERO
+	# panneaux ronds : un numéro de balise par panneau ; les deux premières vues montrent le plus proche, puis un nº 1
+	var n_num: int = 0
+	var pr_rond: Array = [null, null]
+	for q0 in dom.get("_numeros"):
+		for e0 in dom.get("_numeros")[q0]:
+			n_num += 1
+			for k0 in range(2):
+				if (k0 == 0 or String(e0[1]) == "1") and (pr_rond[k0] == null
+						or (e0[0] as Transform3D).origin.distance_to(ici) < (pr_rond[k0] as Transform3D).origin.distance_to(ici)):
+					pr_rond[k0] = e0[0]
+	if n_num == 0 or n_num != int(dom.get("n_panneaux")):
+		_faute("panneaux ronds : %d numéros pour %d panneaux" % [n_num, int(dom.get("n_panneaux"))])
+	for xf0 in pr_rond:
+		if xf0 != null:
+			var o0: Vector3 = (xf0 as Transform3D).origin
+			var z0: Vector3 = (xf0 as Transform3D).basis.z
+			_suite.append([Vector3(o0.x + z0.x * 3.0, 1.9, o0.z + z0.z * 3.0), Vector3(o0.x, 1.8, o0.z)])
 	# piste fermée : la plus proche du joueur parmi les entrées, fermée par le réglage du jeu
 	var entrees: Dictionary = amb.get("entrees")
 	var ip: int = -1

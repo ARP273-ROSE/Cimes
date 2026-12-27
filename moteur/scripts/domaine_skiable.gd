@@ -373,7 +373,8 @@ func _construire_panneaux() -> void:
 			var nz: Vector3 = Vector3(-t_desc.x, 0.0, -t_desc.y)
 			var nx: Vector3 = Vector3.UP.cross(nz).normalized()
 			var base: Basis = Basis(nx, Vector3.UP, nz)
-			var centre: Vector3 = pied + Vector3.UP * (H_JALON + R_DISQUE * 0.85)
+			# (6 cm devant le piquet : son sommet et son manchon ne passent plus sur le bas du disque)
+			var centre: Vector3 = pied + Vector3.UP * (H_JALON + R_DISQUE * 0.85) + nz * 0.06
 			if not par_couleur.has(c):
 				par_couleur[c] = []
 			(par_couleur[c] as Array).append([
