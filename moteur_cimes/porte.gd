@@ -1855,7 +1855,7 @@ static func _halles(v: Variant) -> Dictionary:
 		for k in ["toit", "charpente", "verriere", "auvent_m"]:
 			if RemonteeKit.COULEURS.has(String(f.get(k, ""))):
 				e[k] = String(f[k])
-		for k in ["neige", "porte_cote", "auvent", "coque", "flancs", "verriere_ronde"]:
+		for k in ["neige", "porte_cote", "auvent", "coque", "flancs", "vitres", "verriere_ronde"]:
 			if f.get(k) is bool:
 				e[k] = f[k]
 		var bornes: Dictionary = {"debord": [0.0, 3.0], "nom_y": [1.0, 12.0], "nom_px": [0.002, 0.03],
@@ -1875,10 +1875,33 @@ static func _halles(v: Variant) -> Dictionary:
 		var ailes: Array = _ailes_gare(f.get("ailes"))
 		if not ailes.is_empty():
 			e["ailes"] = ailes
+		var details: Array = _details_gare(f.get("details"))
+		if not details.is_empty():
+			e["details"] = details
 		var c: Variant = f.get("nom")
 		if c is Array and (c as Array).size() == 3 and _nombre_dans(c[0], 0.0, 1.0) and _nombre_dans(c[1], 0.0, 1.0) and _nombre_dans(c[2], 0.0, 1.0):
 			e["nom"] = [float(c[0]), float(c[1]), float(c[2])]
 		out[bout] = e
+	return out
+
+
+## Équipements de façade d'une gare de funitel : seize au plus, formes et murs connus, cotes bornées.
+static func _details_gare(v: Variant) -> Array:
+	var out: Array = []
+	if not v is Array or (v as Array).size() > 16:
+		return out
+	var libre: Dictionary = {"y": [0.0, 15.0], "l": [0.3, 40.0], "h": [0.3, 12.0]}
+	for a in v:
+		if not a is Dictionary or not String(a.get("forme", "")) in GareFunitel.FORMES_DETAIL \
+				or not String(a.get("mur", "")) in GareFunitel.MURS_DETAIL or not _nombre_dans(a.get("u"), -1.0, 1.0):
+			continue
+		var e: Dictionary = {"forme": String(a["forme"]), "mur": String(a["mur"]), "u": float(a["u"])}
+		for k in libre:
+			if _nombre_dans(a.get(k), libre[k][0], libre[k][1]):
+				e[k] = float(a[k])
+		if RemonteeKit.COULEURS.has(String(a.get("m", ""))):
+			e["m"] = String(a["m"])
+		out.append(e)
 	return out
 
 

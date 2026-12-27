@@ -20,9 +20,14 @@ extends RefCounted
 ##    "ailes": [{"x", "z": centre (repère de la gare), "l", "p": largeur et longueur, "angle": degrés, "h": hauteur, "y": sol,
 ##        "murs": [bande, …], "toit", "forme_toit", "faite", "fleche", "neige", "ouverte": toit sur poteaux, sans mur}]   corps de bâtiment accolés (garage…),
 ##    "verriere": matière du treillis   forme ouverte : toit vitré au-dessus des quais, "verriere_ronde": bool,
+##    "vitres": bool   forme ouverte : longs pans vitrés sur un soubassement, une porte de chaque côté,
+##    "details": [{"forme": "porte" | "porche" | "descente" | "garde_corps" | "antenne", "mur": "droite" | "gauche" | "salle_droite" |
+##        "salle_gauche" | "fond", "u": place le long du mur (0 à 1 vers le fond ; -1 à 1 au fond), "y", "l", "h", "m"}]   équipements vus sur les photos,
 ##    "coque": bool   forme ouverte : local des poulies en coque blanche sur deux poteaux (sinon deux piles de béton)}
 
 const FORMES: Array = ["halle", "ouverte"]
+const FORMES_DETAIL: Array = ["porte", "porche", "descente", "garde_corps", "antenne"]
+const MURS_DETAIL: Array = ["droite", "gauche", "salle_droite", "salle_gauche", "fond"]
 const FORMES_TOIT: Array = ["plat", "deux_pans", "voute", "deux_pans_travers"]
 const FORMES_DEVANT: Array = ["capot", "portiques"]
 const PASSAGE: float = 2.7        # demi-largeur libre d'une voie (chariot à quatre pinces, cabine, balancement)
@@ -67,6 +72,8 @@ static func construire(lg: LigneRemontee, g: Node3D, aval: bool) -> void:
 		_halle(lg, n, f, aval)
 	for a in f.get("ailes", []):
 		_aile(n, a)
+	for d in f.get("details", []):
+		_detail(n, d, cotes(lg, aval))
 	MeshMerge.merge(n, [], "Halle")
 	var corps: StaticBody3D = StaticBody3D.new()
 	corps.name = "CollisionsHalle"
@@ -92,6 +99,10 @@ static func boites(lg: LigneRemontee, f: Dictionary, aval: bool) -> Array:
 		var ta: Transform3D = _repere_aile(a)
 		out.append([Vector3(a["l"], float(a["h"]) + 3.0, a["p"]), ta * Vector3(0, (float(a["h"]) - 3.0) * 0.5, 0), ta.basis])
 	if String(f.get("forme", "halle")) == "ouverte":
+		if bool(f.get("vitres", false)):
+			for sx in [-1.0, 1.0]:
+				for s in _pans_vitres(c, lg):
+					out.append([Vector3(0.25, 4.0, float(s[1]) - float(s[0])), Vector3(sx * float(c["W"]), 1.4, (float(s[0]) + float(s[1])) * 0.5)])
 		return out
 	if String((f.get("devant", {}) as Dictionary).get("forme", "")) == "capot":
 		for z in _poteaux(f["devant"]):
@@ -119,6 +130,64 @@ static func _cote(f: Dictionary, c: Dictionary) -> Array:
 		return [[c["z0"], z1]]
 	var zp: float = c["zp"]
 	return [[c["z0"], zp - 3.0 - PORTE_COTE], [zp - 3.0, z1]]
+
+
+## Pans vitrés d'une gare sous verrière : [z0, z1], de part et d'autre de la porte des skieurs.
+static func _pans_vitres(c: Dictionary, lg: LigneRemontee) -> Array:
+	var zp: float = c["zp"]
+	return [[0.6, zp - 3.0 - PORTE_COTE], [zp - 3.0, maxf(lg.l_gare + 1.2, zp - 2.0)]]
+
+
+## Équipement d'une façade, d'après les photos. Repère du mur : x le long, z vers le dehors.
+static func _detail(n: Node3D, d: Dictionary, c: Dictionary) -> void:
+	var w: Node3D = Node3D.new()
+	var mur: String = d["mur"]
+	var u: float = d["u"]
+	var sx: float = -1.0 if mur.ends_with("gauche") else 1.0
+	if mur == "fond":
+		w.position = Vector3(u * float(c["xm"]), 0, float(c["zs"]) + 0.06)
+	else:
+		var salle: bool = mur.begins_with("salle")
+		var z: float = lerpf(c["zf"], c["zs"], u) if salle else lerpf(c["z0"], c["zf"], u)
+		w.transform = Transform3D(Basis(Vector3.UP, sx * PI * 0.5), Vector3(sx * (float(c["xm" if salle else "W"]) + 0.06), 0, z))
+	n.add_child(w)
+	var y: float = d.get("y", 0.0)
+	var l: float = d.get("l", 2.4)
+	var h: float = d.get("h", 2.6)
+	var m: String = d.get("m", "galva_sombre")
+	match String(d["forme"]):
+		"porte":
+			# rideau roulant : cadre, tablier à lames, coffre
+			RemonteeKit.boite_en(w, Vector3(l + 0.24, h + 0.40, 0.12), Vector3(0, y + h * 0.5 + 0.20, 0.03), m)
+			RemonteeKit.boite_en(w, Vector3(l, h, 0.12), Vector3(0, y + h * 0.5, 0.06), "blanc_plaque")
+			for k in range(1, 6):
+				RemonteeKit.boite_en(w, Vector3(l, 0.03, 0.03), Vector3(0, y + h * k / 6.0, 0.12), "peinture_gris")
+		"porche":
+			# auvent à deux pans sur consoles, enneigé
+			var q: float = 2.0
+			var a: float = 0.42
+			for s in [-1.0, 1.0]:
+				var b: Basis = Basis(Vector3.BACK, -s * a)
+				var lp: float = l * 0.5 / cos(a) + 0.15
+				var ct: Vector3 = Vector3(s * l * 0.25, y + tan(a) * l * 0.25, q * 0.5)
+				RemonteeKit.boite(w, Vector3(lp, 0.12, q), Transform3D(b, ct), m)
+				RemonteeKit.boite(w, Vector3(lp, 0.20, q - 0.15), Transform3D(b, ct + Vector3(0, 0.17, 0)), "neige_damee")
+				RemonteeKit.poutre(w, Vector3(s * (l * 0.5 - 0.3), y - 1.3, 0.0), Vector3(s * (l * 0.5 - 0.3), y, q - 0.3), 0.14, 0.14, m)
+				RemonteeKit.poutre(w, Vector3(s * (l * 0.5 - 0.3), y, 0.0), Vector3(s * (l * 0.5 - 0.3), y, q), 0.14, 0.14, m)
+			for z in [0.1, q - 0.1]:
+				RemonteeKit.boite_en(w, Vector3(l - 0.5, 0.14, 0.14), Vector3(0, y, z), m)
+				RemonteeKit.boite_en(w, Vector3(0.12, tan(a) * l * 0.5, 0.12), Vector3(0, y + tan(a) * l * 0.25, z), m)
+		"descente":
+			RemonteeKit.barre(w, Vector3(0, y - 0.5, 0.10), Vector3(0, y + h, 0.10), 0.06, m, 8)
+			RemonteeKit.boite_en(w, Vector3(0.34, 0.36, 0.26), Vector3(0, y + h, 0.12), m)
+		"garde_corps":
+			var np: int = maxi(1, int(round(l / 2.0)))
+			for i in range(np + 1):
+				RemonteeKit.boite_en(w, Vector3(0.07, 1.0, 0.07), Vector3(lerpf(-l * 0.5, l * 0.5, float(i) / np), y + 0.5, -0.12), m)
+			for k in [0.45, 0.98]:
+				RemonteeKit.boite_en(w, Vector3(l, 0.07, 0.05), Vector3(0, y + k, -0.12), m)
+		"antenne":
+			RemonteeKit.barre(w, Vector3(0, y, -0.6), Vector3(0, y + h, -0.6), 0.03, m, 6)
 
 
 const Z_POTEAU: float = 1.6
@@ -171,7 +240,7 @@ static func _aile(n: Node3D, a: Dictionary) -> void:
 				RemonteeKit.boite_en(w, Vector3(0.45, H + 1.5, 0.45), Vector3(sx * (hx - 0.4), H * 0.5 - 0.75, sz * (hz - 0.4)), String(murs[0]["m"]))
 		_toit(w, a, hx, -hz, hz, H, String(murs[-1]["m"]))
 		return
-	RemonteeKit.boite_en(w, Vector3(2.0 * hx - 0.1, 8.0, 2.0 * hz - 0.1), Vector3(0, -4.0, 0), "beton")
+	RemonteeKit.boite_en(w, Vector3(2.0 * hx - 0.1, 8.0, 2.0 * hz - 0.1), Vector3(0, -3.88, 0), "beton")      # (dalle 12 cm au-dessus de la neige nivelée : jamais confondues)
 	var y: float = 0.0
 	var e: float = 0.0
 	for b in murs:
@@ -553,7 +622,7 @@ static func _verriere(n: Node3D, m: String, W: float, y: float, za: float, zb: f
 	for i in range(nt + 1):
 		RemonteeKit.boite_en(n, Vector3(2.0 * W, 0.22, 0.09), Vector3(0, y, lerpf(za, zb, float(i) / nt)), "peinture_gris")
 	for i in range(9):
-		RemonteeKit.boite_en(n, Vector3(0.05, 0.16, zb - za), Vector3(lerpf(-W, W, i / 8.0), y, (za + zb) * 0.5), "peinture_gris")
+		RemonteeKit.boite_en(n, Vector3(0.05, 0.19, zb - za), Vector3(lerpf(-W, W, i / 8.0), y, (za + zb) * 0.5), "peinture_gris")
 	for sx in [-1.0, 1.0]:
 		RemonteeKit.boite_en(n, Vector3(0.24, 0.30, zb - za), Vector3(sx * W, y, (za + zb) * 0.5), m)
 		for z in [za + 1.4, (za + zb) * 0.5, zb - 0.4]:
@@ -608,6 +677,17 @@ static func _ouverte(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) ->
 		_quais_navette(lg, n, R, W)
 	if f.has("verriere"):
 		_verriere(n, String(f["verriere"]), W, y + 2.3, -0.4, lg.l_gare + 1.4, bool(f.get("verriere_ronde", false)))
+	if bool(f.get("vitres", false)):
+		for sx in [-1.0, 1.0]:
+			for s in _pans_vitres(c, lg):
+				var lp: float = float(s[1]) - float(s[0])
+				var zm: float = (float(s[0]) + float(s[1])) * 0.5
+				RemonteeKit.boite_en(n, Vector3(0.14, 2.0, lp), Vector3(sx * W, 0.1, zm), "peinture_gris")
+				RemonteeKit.boite_en(n, Vector3(0.05, y + 0.9, lp), Vector3(sx * W, 1.1 + (y + 0.9) * 0.5, zm), "vitre")
+				var nm: int = maxi(1, int(round(lp / 1.8)))
+				for i in range(nm + 1):
+					RemonteeKit.boite_en(n, Vector3(0.12, y + 0.9, 0.07), Vector3(sx * W, 1.1 + (y + 0.9) * 0.5, lerpf(float(s[0]), float(s[1]), float(i) / nm)), m)
+			RemonteeKit.boite_en(n, Vector3(0.14, 0.14, lg.l_gare + 0.6), Vector3(sx * W, 2.75, 0.6 + (lg.l_gare + 0.6) * 0.5), m)
 	var zp: float = lg.l_gare + lg.recul_poulie(aval)
 	var h: float = lg.H_CABLE_GARE
 	if not bool(f.get("coque", false)):

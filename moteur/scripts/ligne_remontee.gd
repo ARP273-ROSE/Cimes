@@ -3009,7 +3009,7 @@ func _sur_une_piste(d: float, t: float) -> bool:
 ## descend selon sa pente jusqu'à rencontrer le terrain (échantillonné tous
 ## les 50 cm) et s'y enfonce de 40 cm. Mis en cache : sert au maillage et
 ## à la collision.
-## Longueur horizontale maximale d'un talus (au-delà : mur jusqu'au sol).
+## Longueur horizontale maximale d'un talus.
 const TALUS_MAX: float = 20.0
 ## Gares posées sur un socle bâti plutôt que sur un remblai de neige : talus coupé court, puis mur raide
 ## jusqu'au sol, flancs dans le matériau du socle. Vallon de l'Iseran, aval : gare accolée à l'arrivée du
@@ -3109,9 +3109,15 @@ func _terrassement(aval: bool) -> PackedVector3Array:
 			var q_av: Vector3 = p + n * t_av
 			avant[0] = Vector3(q_av.x, p.y - minf(t_av, l_douce) / pente - maxf(t_av - l_douce, 0.0) / PENTE_TALUS, q_av.z)
 			t += 0.5
-		# le terrain tombe plus vite que le talus : au lieu d'un plateau de
-		# 60 m en porte-à-faux au-dessus de la pente (retour d'utilisateur,
-		# 27/10/2026 : « terrassements surdimensionnés »), un mur raide jusqu'au sol
+		# le terrain tombe plus vite que le talus : tiré droit du quai jusqu'au sol, fondu
+		# dans la pente (socle bâti : mur raide jusqu'au sol)
+		if socle.is_empty():
+			avant[0] = p
+			for k in range(1, int(t * 2.0)):
+				var qk: Vector3 = p + n * k * 0.5
+				if p.y - k * 0.36 <= _sol(qk.x, qk.z):      # (36° : au plus court)
+					t = k * 0.5
+					break
 		var q2: Vector3 = p + n * t
 		return Vector3(q2.x, _sol(q2.x, q2.z) - 0.4, q2.z)
 	var tri: PackedVector3Array = PackedVector3Array()
