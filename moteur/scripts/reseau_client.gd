@@ -39,6 +39,7 @@ const DELAI_RENDU: float = 0.12
 const EXTRAPOLATION_MAX: float = 0.3
 const PORTEE_CALAGE: float = 900.0
 const GAIN_CALAGE_S: float = 4.0          # l'écart de phase est rattrapé en ~4 s
+const SAUT_CALAGE_NEUVE_M: float = 8.0    # premier calage d'une ligne : au-delà, posée d'un coup
 const FACTEUR_MAX: float = 0.25           # marche du temps d'une ligne : 1 ± 25 % au plus
 const RECONNEXIONS_MAX: int = 5
 const PERIODE_LISTE: float = 3.0           # le panneau RÉSEAU ouvert redemande la liste des salons ouverts
@@ -1112,7 +1113,10 @@ func _caler(d: Dictionary, id: int) -> void:
 			# quelques % — un autre joueur y était dessiné à 40 m ; sauf si l'on est soi-même à bord de la ligne)
 			var ab: Array = rd.get("a_bord")
 			var dessus: bool = not ab.is_empty() and (ab[0] == lg or ab[0] in ch)
-			if absf(ecart) > esp * 0.25 and (int(_calees.get(lg, -1)) != lg.constructions or not dessus):
+			# (première fois : dès 8 m — sur une ligne à sièges très espacés, un quart d'espacement faisait 60 à 90 m, et
+			# l'arrivant mettait 25 s à se caler ; banc à deux joueurs du 27/12/2026)
+			var neuve: bool = int(_calees.get(lg, -1)) != lg.constructions
+			if absf(ecart) > (minf(esp * 0.25, SAUT_CALAGE_NEUVE_M) if neuve else esp * 0.25) and (neuve or not dessus):
 				# première fois depuis sa construction, loin de la place du pilote : d'un coup plutôt qu'en 10 s (à la
 				# perche prise aussitôt arrivés, l'autre aurait été dessiné sur la perche voisine)
 				# (tronçons jumelés : decaler_phase ne fait rien sur eux ; l'écart, cru rattrapé, restait — Fresse, 28 m,

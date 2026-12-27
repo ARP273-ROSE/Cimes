@@ -42,7 +42,9 @@
 - [x] Sancy, gare du haut (paquet `build/s28d-sancy.cimes`) : un bâtiment commun, quais qui communiquent (`quai_ouvert_amont`), barre et massifs retirés, restaurant à l'est ; vu de jour et de nuit, montées et chemins à pied OK.
 - [x] Funitels (bb80cd4) : sept cabines d'après photos, Perdrix tirée du modèle Diamond allongé, DMC du Pic Blanc à mât central ; va-et-vient : 3 Vallées (2 × 3 cabines), Thorens et Marmottes 3 (2 × 2) ; `banc_station` et `banc_funitel` OK. Les 4 échecs de `banc_pinces` existaient en 0.2.32.
 - [x] Funitels, reste (75d4ae7) : accroche et nuit de la Grande Rochette OK, repli web de la Perdrix vu, va-et-vient : sons de quai, pupitre et deux joueurs (`banc_navette`, `banc_navette_reseau` OK). Retour en automatique enfin transmis aux autres joueurs, pour toutes les remontées.
-- [ ] Avant publication : `outils/banc_reseau_stations.py` (vrai relais) sur télésiège et téléphérique ; `ligne_remontee.gd` à 447 956 octets sur 450 000, à découper.
+- [x] Deux joueurs avec le vrai relais (Sancy : téléphérique, débrayable, fixe) : OK. Premier calage d'une ligne posé d'un coup dès 8 m (il prenait 25 s sur les lignes à sièges espacés ; défaut déjà là en 0.2.32) : joueur assis vu à 1,3 m au pire au lieu de 118 m.
+- [ ] Fiches (agent, fi28_) : 734 reportages dont débit ou vitesse n'étaient pas lus, 224 dans nos stations (Falaise de Super-Besse : 6 sièges au lieu de 61) ; jamais de vitesse diminuée.
+- [ ] `ligne_remontee.gd` à 447 956 octets sur 450 000 : à découper.
 - [x] Sièges goutte : numéro bleu sur ovale blanc dans la plaque en losange, des deux côtés (2 et 3 places vus) ; il flottait au milieu de la goutte.
 - [ ] **Bâtiments des funitels, un par un** (demande du 27/12 au soir : gares fermées où entrent les cabines, comme les 3S, à quelques exceptions près) : priorité 1 de l'agent g28_, neuf lignes, d'après photos.
 - [ ] Autres gares et pylônes des téléphériques et funitels (agent, g28_).
