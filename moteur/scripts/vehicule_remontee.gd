@@ -1074,7 +1074,7 @@ func _logo_station(cab: Node3D, face_portes: float) -> void:
 			_numero(cab, nom, e[1], e[2], 64, _px_pour(nom, e[4]), encre, e[3])
 			continue
 		var m: StandardMaterial3D = StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		RemonteeKit.peinture(m)          # (la nuit, un logo peint ne luit pas)
 		m.cull_mode = BaseMaterial3D.CULL_BACK
 		m.albedo_color = encre if String(e[0]) == "aigle" else Color(0.05, 0.05, 0.06)
 		if String(e[0]) == "aigle":
@@ -1118,7 +1118,7 @@ static func _mat_texte(c: Color) -> StandardMaterial3D:
 		return deja
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	m.albedo_color = c
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	RemonteeKit.peinture(m)              # (la nuit, un lettrage peint ne luit pas)
 	# (deux fils l'ont fabriqué à la fois : le premier rangé sert à tous)
 	_caches_verrou.lock()
 	if not _mats_texte.has(k):

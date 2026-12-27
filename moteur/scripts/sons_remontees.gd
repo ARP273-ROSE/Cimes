@@ -862,7 +862,7 @@ func _a_bord(delta: float) -> void:
 		return
 	var p: Vector3 = lg.point(s)[0]
 	var d: float = -p.z
-	var montee: bool = signf(p.x) == signf(lg._x_brin(true))
+	var montee: bool = lg._cote(p) == signf(lg._x_brin(true))
 	if z[0] == "ligne" and not is_nan(_d_prec) and absf(d - _d_prec) < 5.0:
 		for q in lg._pyl:
 			var dp: float = q[1]
@@ -1055,7 +1055,7 @@ func _a_bord_3s(delta: float, lg: LigneRemontee, s: float, z: Array, v: float, p
 		return
 	var p: Vector3 = lg.point(s)[0]
 	var d: float = -p.z
-	var monte: bool = signf(p.x) == signf(lg._x_brin(true))
+	var monte: bool = lg._cote(p) == signf(lg._x_brin(true))
 	_approche = 0.0
 	for k in range(lg.pylones.size()):
 		var dp: float = float(lg.pylones[k]["d"])
@@ -1405,7 +1405,7 @@ func _pylones_reels(lg: LigneRemontee, s: float, v: float, pref: String, en_lign
 		return
 	var p: Vector3 = lg.point(s)[0]
 	var d: float = -p.z
-	var monte: bool = signf(p.x) == signf(lg._x_brin(true))
+	var monte: bool = lg._cote(p) == signf(lg._x_brin(true))
 	for k in range(lg.pylones.size()):
 		var dp: float = float(lg.pylones[k]["d"])
 		var ecart: float = (dp - d) if monte else (d - dp)
@@ -1611,7 +1611,7 @@ func _pylone_proche() -> void:
 			prec.erase(i)
 			continue
 		if prec.has(i) and (float(prec[i]) - dp) * (d - dp) <= 0.0 and d != float(prec[i]):
-			var montee: bool = signf(p.x) == signf(lg._x_brin(true))
+			var montee: bool = lg._cote(p) == signf(lg._x_brin(true))
 			var tete: Vector3 = lg.global_transform * Vector3(p.x, p.y, -dp)
 			_salve(lg, py, montee, lg.vitesse_en(s) * lg.regime(), true, tete)
 		prec[i] = d
