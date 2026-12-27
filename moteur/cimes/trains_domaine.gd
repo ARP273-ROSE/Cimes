@@ -40,6 +40,7 @@ const DEMI_PLAT: float = 45.0              # évitement : demi-longueur à plein
 const RACCORD: float = 40.0
 const H_RAIL: float = 0.25                 # le dessus du rail au-dessus de la plateforme relevée
 # voie : traverses, rail Vignole, crémaillère Abt à deux lames (cotes usuelles, ESTIMÉ pour chaque ligne)
+const H_CAPOT: float = 5.9                 # m au-dessus du rail : faîte de la galerie d'un tunnel à découvert (ESTIMÉ)
 const PAS_TRAVERSES: float = 0.60
 const PAS_DENTS: float = 0.12
 const Y_PIED_DENT: float = 0.020           # au-dessus du rail
@@ -196,11 +197,15 @@ func _tracer(d: Dictionary) -> Dictionary:
 		var besoin: PackedFloat32Array = PackedFloat32Array()
 		besoin.resize(n)
 		besoin.fill(0.0)
-		for reprise in range(8):
+		# (adhérence, relance × 2 et 14 reprises : une bosse étroite ne garde qu'un quart de sa hauteur au lissage ; en 8 reprises
+		# simples il manquait encore 0,26 m au Mont-Blanc Express à 4 435 m, banc_voie_sol du 27/12/2026.
+		# Crémaillère : 8 reprises suffisent, et la relance y ramenait le rayon au ras des 250 m — Wengen, banc_trains.)
+		var relance: float = 1.0 if d["cremaillere"] else 2.0
+		for reprise in range(8 if d["cremaillere"] else 14):
 			var reste: float = 0.0
 			for i in range(n):
 				var manque: float = maxf(cible[i] - ys[i], 0.0)
-				besoin[i] += manque
+				besoin[i] += manque * (relance if reprise > 0 else 1.0)
 				reste = maxf(reste, manque)
 			if reste < 0.02:
 				break
@@ -642,6 +647,8 @@ func _materiaux() -> void:
 		var mt: StandardMaterial3D = F.matiere(Color(0.11, 0.105, 0.10) if nom == "tunnel" else Color(0.07, 0.068, 0.065), 0.95, 0.0, 0.0, true)
 		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mt.disable_fog = true
+		mt.resource_name = "voute_sombre"
+		RemonteeKit.peinture(mt, RemonteeKit.PEINT_TEINTE)       # (la nuit, plus sombre encore que la roche du dehors)
 		_mats[nom] = mt
 
 
@@ -743,6 +750,12 @@ func _cuire_morceau(l: Dictionary, s0: float, s1: float, evite: bool) -> Diction
 		var ang: float = PI * k / 10.0
 		voute.append(Vector2(-2.7 * cos(ang), 1.6 + 3.4 * sin(ang)))
 	voute.append(Vector2(2.7, -0.19))
+	# tube à découvert : galerie maçonnée autour de la voûte, dans le gabarit de la tête (±3,9 m, 6,0 m), toit enneigé (ESTIMÉ)
+	var capot: PackedByteArray = l.get("capot", PackedByteArray())
+	var mur_g: PackedVector2Array = PackedVector2Array([Vector2(-3.4, -6.5), Vector2(-3.4, H_CAPOT - 0.45)])
+	var mur_d: PackedVector2Array = PackedVector2Array([Vector2(3.4, H_CAPOT - 0.45), Vector2(3.4, -6.5)])
+	var toit: PackedVector2Array = PackedVector2Array([Vector2(-3.4, H_CAPOT - 0.45), Vector2(-3.0, H_CAPOT - 0.15), Vector2(0.0, H_CAPOT),
+		Vector2(3.0, H_CAPOT - 0.15), Vector2(3.4, H_CAPOT - 0.45)])
 	# rail Vignole (patin, âme, champignon), dessus poli à part
 	var rails: Array = []
 	var dessus: Array = []
@@ -786,6 +799,10 @@ func _cuire_morceau(l: Dictionary, s0: float, s1: float, evite: bool) -> Diction
 					# radier : le tube est fermé dessous, d'un piédroit à l'autre (le ballast seul laissait 1,1 m de
 					# jour de chaque côté : on voyait le paysage sous la voûte, retour d'essai du 26/12/2026)
 					F.extruder(F.surf(gros, "radier"), a, b, radier)
+					if not capot.is_empty() and capot[clampi(int(round((s + sb) * 0.5 / PAS)), 0, capot.size() - 1)] == 1:
+						F.extruder(F.surf(gros, "pierre"), a, b, mur_g)
+						F.extruder(F.surf(gros, "neige"), a, b, toit)
+						F.extruder(F.surf(gros, "pierre"), a, b, mur_d)
 					# veilleuse tous les 24 m, sur un piédroit (ESTIMÉ)
 					if int(round(s / PAS_MAILLAGE)) % 6 == 0:
 						F.boite(F.surf(gros, "lampe"), Vector3(-2.5, 2.85, -0.35), Vector3(-2.32, 3.03, 0.35), a)
@@ -859,6 +876,16 @@ func _tete_de_tunnel(d: Dictionary, x: Transform3D) -> void:
 	F.boite(F.surf(d, "pierre"), Vector3(-3.9, 5.0, -0.35), Vector3(3.9, 6.0, 0.35), x)
 	F.boite(F.surf(d, "pierre"), Vector3(-2.7, 4.3, -0.30), Vector3(-1.5, 5.0, 0.30), x)
 	F.boite(F.surf(d, "pierre"), Vector3(1.5, 4.3, -0.30), Vector3(2.7, 5.0, 0.30), x)
+	# tympans : entre l'arc de la voûte et les piédroits, on voyait la neige du dehors
+	for cote in [-1.0, 1.0]:
+		for k in range(5):
+			var a0: float = PI * k / 10.0
+			var a1: float = PI * (k + 1) / 10.0
+			var p0: Vector3 = Vector3(cote * 2.7 * cos(a0), 1.6 + 3.4 * sin(a0), 0.0)
+			var p1: Vector3 = Vector3(cote * 2.7 * cos(a1), 1.6 + 3.4 * sin(a1), 0.0)
+			for zf in [-0.28, 0.28]:
+				F.quad_vers(F.surf(d, "pierre"), x * Vector3(cote * 2.72, p0.y, zf), x * Vector3(cote * 2.72, p1.y, zf),
+					x * Vector3(p1.x, p1.y, zf), x * Vector3(p0.x, p0.y, zf), x.basis.z * signf(zf))
 
 
 ## Poteau de la ligne de contact : fût, console tirée par un hauban, pendules et isolateurs au-dessus de chaque fil.
@@ -1679,6 +1706,7 @@ func _etiquette(corps: StaticBody3D, origine: Vector3, p: Vector3, vers: Vector3
 	lb.font_size = 64
 	lb.outline_size = 0
 	lb.modulate = Color(0.08, 0.10, 0.14)
+	RemonteeKit.etiquette_peinte(lb)
 	lb.double_sided = false
 	lb.pixel_size = hauteur / 64.0
 	lb.width = largeur / lb.pixel_size
@@ -2429,7 +2457,8 @@ var instant_fige: float = NAN
 # (ReliefBuilder.percer_volume, 16 au plus, partagées avec les salles en caverne) : les tronçons de tube coupés sont
 # relevés une fois (boîtes de PERCEE_L m au plus), et seules les PERCEES_MAX plus proches de la caméra sont percées.
 const PERCEE_L: float = 20.0
-const PERCEES_MAX: int = 6
+const PERCEE_ECART: float = 0.25           # m : écart toléré entre la corde d'une boîte et le virage (tube : ±2,7, boîte : ±3,0)
+const PERCEES_MAX: int = 8
 const PERCEE_PORTEE: float = 500.0
 var percees: Array = []                    # [centre, boîte (Transform3D du cube ±1)]
 var _percees_en_place: Array = []
@@ -2445,6 +2474,12 @@ func _prevoir_percees(l: Dictionary) -> void:
 	var coupe: PackedByteArray = PackedByteArray()
 	coupe.resize(n)
 	coupe.fill(0)
+	# tube à découvert (`capot`, lu par _cuire_morceau) : le sol affiché, sur l'axe ou contre un piédroit, est plus bas
+	# que la clé de voûte — l'extérieur noir du tube se voyait au-dessus de la neige, à droite de la tête d'entrée du
+	# premier tunnel de Wengen (essais du 27/12/2026)
+	var capot: PackedByteArray = PackedByteArray()
+	capot.resize(n)
+	capot.fill(0)
 	var a_ligne: bool = _relief.has_method("hauteur_ligne")
 	for i in range(1, n - 1):
 		if ouvr[i] != 1 or _en_caverne(l, i * PAS):
@@ -2460,9 +2495,13 @@ func _prevoir_percees(l: Dictionary) -> void:
 			var h2: float = float(_relief.call("hauteur_ligne", q.x, q.z)) if a_ligne else h
 			e_max = maxf(e_max, maxf(h, h2) - pts[i].y)
 			e_min = minf(e_min, minf(h, h2) - pts[i].y)
+		if e_min < H_CAPOT + 0.3:
+			for k in range(maxi(i - 2, 0), mini(i + 3, n)):
+				capot[k] = 1 if ouvr[k] == 1 else 0
 		if e_max > -1.0 and e_min < 6.5:
 			for k in range(maxi(i - 2, 0), mini(i + 3, n)):
 				coupe[k] = 1 if ouvr[k] == 1 else 0
+	l["capot"] = capot
 	var pas_b: int = int(PERCEE_L / PAS)
 	var i0: int = 0
 	while i0 < n - 1:
@@ -2470,7 +2509,8 @@ func _prevoir_percees(l: Dictionary) -> void:
 			i0 += 1
 			continue
 		var i1: int = i0
-		while i1 + 1 < n and coupe[i1 + 1] == 1 and i1 + 1 - i0 < pas_b:
+		# (virage : boîte raccourcie tant que la voie s'écarte de sa corde — droite, elle dépassait du tube d'un côté)
+		while i1 + 1 < n and coupe[i1 + 1] == 1 and i1 + 1 - i0 < pas_b and _fleche_corde(pts, i0, i1 + 1) < PERCEE_ECART:
 			i1 += 1
 		if i1 > i0:
 			var a: Vector3 = pts[i0]
@@ -2483,7 +2523,16 @@ func _prevoir_percees(l: Dictionary) -> void:
 			# (0,3 m de plus que les piédroits et la clé : la corde d'un virage ne laisse pas de liseré de sol dans le tube)
 			var centre: Vector3 = (a + b) * 0.5 + y * 2.4
 			percees.append([centre, Transform3D(Basis(x * 3.0, y * 2.9, z * (a.distance_to(b) * 0.5 + 0.6)), centre)])
-		i0 = i1 + 1 if i1 > i0 else i0 + 1
+		# (la suivante part du même point : partie du point d'après, elle laissait 0,8 m de relief en travers du tube, la
+		# bande grise oblique des têtes de tunnel de Wengen — essais du 27/12/2026)
+		i0 = i1 if i1 > i0 else i0 + 1
+
+
+## Écart à plat (m) entre la voie et la corde de ses points i0 à i1, au milieu.
+static func _fleche_corde(pts: PackedVector3Array, i0: int, i1: int) -> float:
+	var m: Vector3 = pts[(i0 + i1) / 2] - (pts[i0] + pts[i1]) * 0.5
+	var t: Vector3 = pts[i1] - pts[i0]
+	return absf(m.x * t.z - m.z * t.x) / maxf(Vector2(t.x, t.z).length(), 0.01)
 
 
 func _maj_percees(delta: float) -> void:
