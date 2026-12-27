@@ -172,3 +172,29 @@ def test_annuler_pendant_l_attente(serveur, tmp_path, monkeypatch):
     with pytest.raises(packs.Arret):
         packs.installer(tmp_path, ID, _entree(serveur, serveur.contenu), arret=lambda: time.monotonic() - t > 0.5)
     assert time.monotonic() - t < 5
+
+
+def test_reprise_plus_tard(serveur, tmp_path):
+    """Pause, lanceur fermé, reprise un autre jour : la suite seulement est téléchargée."""
+    serveur.contenu = _zip(1)
+    e = _entree(serveur, serveur.contenu)
+    serveur.coupures = [100_000, 0]
+    with pytest.raises(packs.Arret):
+        packs.installer(tmp_path, ID, e, arret=lambda: len(serveur.requetes) >= 2)
+    assert packs.deja_recu(tmp_path, ID, e) == 100_000
+    serveur.requetes.clear()
+    serveur.coupures.clear()
+    packs.installer(tmp_path, ID, e)
+    assert serveur.requetes == [100_000] and packs.deja_recu(tmp_path, ID, e) == 0
+
+
+@pytest.mark.parametrize("en_ligne, attendu", [("2020-01-01T00:00:00Z", [100_000]), ("2099-01-01T00:00:00Z", [0])])
+def test_partiel_d_un_lanceur_ancien(serveur, tmp_path, en_ligne, attendu):
+    """Commencé avant la 0.2.32 : repris s'il date d'après la mise en ligne de cette version, sinon recommencé."""
+    serveur.contenu = _zip(1)
+    e = dict(_entree(serveur, serveur.contenu), date=en_ligne)
+    packs.racine_packs(tmp_path).mkdir(parents=True)
+    packs.dossier(tmp_path, ID).with_name(ID + ".zip.part").write_bytes(serveur.contenu[:100_000])
+    assert packs.deja_recu(tmp_path, ID, e) == attendu[0]
+    packs.installer(tmp_path, ID, e)
+    assert serveur.requetes == attendu and _reste(tmp_path) == [ID, ID + ".version"]

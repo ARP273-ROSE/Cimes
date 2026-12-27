@@ -248,6 +248,35 @@ def _taille(chemin: Path) -> int:
         return 0
 
 
+def _anciens_partiels(donnees: Path, identifiant: str, entree: dict) -> list:
+    """[(fichier partiel d'un lanceur jusqu'à 0.2.31, son nom d'aujourd'hui)] : ceux commencés après la mise en ligne de la
+    version proposée (plus vieux, ils peuvent être d'une autre version : jamais repris)."""
+    from datetime import datetime
+    base = dossier(donnees, identifiant)
+    trouves = []
+    for k, p in enumerate(entree.get("parties") or [entree]):
+        vieux = base.with_name(identifiant + (".zip.part" if k == 0 else f".zip.part{k + 1}"))
+        try:
+            st = vieux.stat()
+            debut = getattr(st, "st_birthtime", st.st_ctime)
+            if 0 < st.st_size <= p["taille"] and debut >= datetime.fromisoformat(p["date"].replace("Z", "+00:00")).timestamp():
+                trouves.append((vieux, partiel(donnees, identifiant, p)))
+        except (OSError, KeyError, ValueError):
+            continue
+    return trouves
+
+
+def deja_recu(donnees: Path, identifiant: str, entree: dict) -> int:
+    """Octets déjà reçus d'un décor commencé (0 : rien à reprendre)."""
+    liste = entree.get("parties") or [entree]
+    vieux = {neuf: _taille(v) for v, neuf in _anciens_partiels(donnees, identifiant, entree)}
+    total = 0
+    for p in liste:
+        chemin = partiel(donnees, identifiant, p)
+        total += min(int(p["taille"]), _taille(chemin) or vieux.get(chemin, 0))
+    return total
+
+
 def _patienter(duree: float, arret) -> None:
     fin = time.monotonic() + duree
     while True:
@@ -415,6 +444,10 @@ def _installer(donnees: Path, identifiant: str, entree: dict, progres, arret) ->
     liste = entree.get("parties") or [entree]
     total = sum(int(p["taille"]) for p in liste)
     archives = [partiel(donnees, identifiant, p) for p in liste]
+    for vieux, neuf in _anciens_partiels(donnees, identifiant, entree):
+        if not neuf.exists():
+            with contextlib.suppress(OSError):
+                vieux.replace(neuf)
     for p in cible.parent.glob(identifiant + ".zip.*"):          # (restes d'une autre version)
         if p not in archives:
             p.unlink(missing_ok=True)

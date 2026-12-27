@@ -172,7 +172,7 @@ def test_decor_perime_mis_a_jour_tout_seul(app, fenetre, monkeypatch):
     poses = []
     monkeypatch.setattr(packs, "perimes", lambda donnees, cat: [i for i in cat if i not in poses])
     monkeypatch.setattr(packs, "installer", lambda d, ident, entree, progres, arret, relire=None: poses.append(ident))
-    fenetre._recevoir_catalogue({"alpha": {"taille": 10}, "beta": {"taille": 20}})
+    fenetre._recevoir_catalogue({"alpha": {"taille": 10, "sha256": "a" * 64}, "beta": {"taille": 20, "sha256": "b" * 64}})
     _attendre(app, lambda: poses == ["alpha", "beta"] and not fenetre._decor)
     # jamais pendant une partie
     fenetre._moteur = object()
@@ -211,3 +211,19 @@ def test_station_d_essai_masquee_des_qu_il_y_en_a_une_vraie(app, fenetre, demo):
     shutil.copyfile(demo, fenetre.dossier_stations / "autre.cimes")
     fenetre.actualiser()
     assert list(fenetre.stations) == ["autre.cimes"]
+
+
+def test_decor_commence_propose_de_reprendre(app, fenetre, monkeypatch, tmp_path):
+    """Connexion lente : un décor commencé dit ce qui est déjà reçu et propose « Reprendre », même au lancement suivant."""
+    from types import SimpleNamespace
+    from cimes_lanceur import packs
+    from cimes_lanceur.i18n import tr
+    monkeypatch.setattr(fenetre, "station_choisie", lambda: SimpleNamespace(ok=True, identifiant="ma-station"))
+    entree = {"taille": 1000, "sha256": "c" * 64, "version": "c" * 64}
+    fenetre._recevoir_catalogue({"ma-station": entree})
+    assert fenetre.btn_decor.text() == tr("decor.telecharger")
+    packs.racine_packs(fenetre.donnees).mkdir(parents=True, exist_ok=True)
+    packs.partiel(fenetre.donnees, "ma-station", entree).write_bytes(b"x" * 430)
+    fenetre._afficher_decor()
+    assert fenetre.btn_decor.text() == tr("decor.reprendre") and fenetre.btn_decor.isEnabled()
+    assert "43 %" in fenetre.etat_decor.text() or "43%" in fenetre.etat_decor.text()

@@ -538,16 +538,18 @@ class Fenetre(QtWidgets.QMainWindow):
             self.btn_decor.setText(tr("decor.annuler"))
             self.btn_decor.setEnabled(phase == "telechargement")
         elif ident in self._catalogue and not packs.a_jour(self.donnees, ident, self._catalogue[ident]):
-            self.etat_decor.setText(tr("decor.perime", taille=self._go(self._catalogue[ident]["taille"])))
-            self.btn_decor.setText(tr("decor.mettre_a_jour"))
+            if not self._montrer_reprise(ident):
+                self.etat_decor.setText(tr("decor.perime", taille=self._go(self._catalogue[ident]["taille"])))
+                self.btn_decor.setText(tr("decor.mettre_a_jour"))
             self.btn_decor.setEnabled(self._moteur is None)
         elif packs.installe(self.donnees, ident):
             self.etat_decor.setText(tr("decor.installe", taille=self._go(packs.taille_installee(self.donnees, ident))))
             self.btn_decor.setText(tr("decor.supprimer"))
             self.btn_decor.setEnabled(self._moteur is None)
         elif ident in self._catalogue:
-            self.etat_decor.setText(tr("decor.propose", taille=self._go(self._catalogue[ident]["taille"])))
-            self.btn_decor.setText(tr("decor.telecharger"))
+            if not self._montrer_reprise(ident):
+                self.etat_decor.setText(tr("decor.propose", taille=self._go(self._catalogue[ident]["taille"])))
+                self.btn_decor.setText(tr("decor.telecharger"))
             self.btn_decor.setEnabled(not en_cours)
         elif self._catalogue_etat == "injoignable":
             self.etat_decor.setText(tr("decor.injoignable"))
@@ -555,6 +557,17 @@ class Fenetre(QtWidgets.QMainWindow):
         else:
             self.etat_decor.setText(tr("decor.recherche" if self._catalogue_etat == "recherche" else "decor.aucun"))
             self.btn_decor.hide()
+
+    def _montrer_reprise(self, ident: str) -> bool:
+        """Décor commencé puis interrompu (pause, coupure, lanceur fermé) : ce qui est déjà reçu, et « Reprendre »."""
+        entree = self._catalogue[ident]
+        recu = packs.deja_recu(self.donnees, ident, entree)
+        if recu <= 0:
+            return False
+        self.etat_decor.setText(tr("decor.commence", pourcent=int(100 * recu / entree["taille"]), fait=self._go(recu),
+                                   total=self._go(entree["taille"])))
+        self.btn_decor.setText(tr("decor.reprendre"))
+        return True
 
     def _action_decor(self):
         s = self.station_choisie()
@@ -582,7 +595,7 @@ class Fenetre(QtWidgets.QMainWindow):
         self._demarrer_decor(ident, entree)
 
     def _demarrer_decor(self, ident: str, entree: dict, auto: bool = False):
-        etat = {"station": ident, "fait": 0, "total": entree["taille"], "phase": "telechargement", "arret": False,
+        etat = {"station": ident, "fait": packs.deja_recu(self.donnees, ident, entree), "total": entree["taille"], "phase": "telechargement", "arret": False,
                 "auto": auto}
         self._decor = etat
 
@@ -619,7 +632,9 @@ class Fenetre(QtWidgets.QMainWindow):
                 self.statusBar().showMessage(tr("decor.erreur." + code), 20000)
             else:
                 QtWidgets.QMessageBox.warning(self, tr("app.nom"), tr("decor.erreur." + code))
-        elif not code:
+        elif code == "arret":
+            self.statusBar().showMessage(tr("decor.en_pause"), 20000)
+        else:
             self.statusBar().showMessage(tr("decor.pret"), 8000)
         if code != "arret" or auto:
             QtCore.QTimer.singleShot(0, self._maj_decors_auto)
