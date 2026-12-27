@@ -2124,7 +2124,12 @@ func _plan_quai_paf(aval: bool) -> Dictionary:
 	# bord du vide devant chaque dalle, côtés du quai
 	for k2 in range(0, xs.size(), 2):
 		gc.append([Vector2(float(xs[k2]), z_av), Vector2(float(xs[k2 + 1]), z_av)])
+	# (réglage « quai_ouvert_amont » : quai qui communique avec celui de la gare voisine, pas de garde-corps de ce côté,
+	# gauche ou droite en montant — les deux téléphériques du Sancy arrivent dans la même gare)
+	var ouvert: String = "" if aval else String(reglage("quai_ouvert_amont", ""))
 	for sx in [-1.0, 1.0]:
+		if ouvert == ("gauche" if sx < 0.0 else "droite"):
+			continue
 		gc.append([Vector2(sx * hx, z_av), Vector2(sx * hx, z_fd)])
 	var portes: Array = []
 	for x in xb:
@@ -2172,7 +2177,12 @@ func _gare_porte_a_faux(g: Node3D, aval: bool) -> void:
 		var x0: float = _x_porteur(montee)
 		var da: float = (-PAF_ANCRAGE) if aval else L + PAF_ANCRAGE
 		var ya: float = _y_porteur_gare(da, montee) - y0
-		RemonteeKit.boite_en(g, Vector3(1.6, 2.4, 3.0), Vector3(x0, ya - 1.2, -(da - sg * 1.5)), "beton")
+		if porteur_unique() and String(reglage("gare_batie", "")) != "":
+			# (un seul porteur, qui continue hors de la gare vers sa tomme : un simple sabot d'acier, pas un massif de
+			# béton pendu au-dessus du quai — retour d'utilisateur du 27/12/2026, Sancy)
+			RemonteeKit.boite_en(g, Vector3(0.34, 0.45, 1.7), Vector3(x0, ya - 0.22, -(da - sg * 0.6)), "peinture_anthracite")
+		else:
+			RemonteeKit.boite_en(g, Vector3(1.6, 2.4, 3.0), Vector3(x0, ya - 1.2, -(da - sg * 1.5)), "beton")
 		var dr: float = (-PAF_RENVOI - R_RENVOI_TPH) if aval else L + PAF_RENVOI + R_RENVOI_TPH
 		var yr: float = _y_porteur_gare(dr, montee) - y0 - Y_TRACTEUR_TPH - 0.02 - R_RENVOI_TPH
 		RemonteeKit.galet(g, Vector3(x0, yr, -dr), R_RENVOI_TPH)

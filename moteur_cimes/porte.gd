@@ -635,6 +635,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# affiché au bout de la ligne (Aiguille du Midi : le relief à 25 m y est 40 m sous la gare, le relief au mètre
 		# sur le toit de la halle ; banc_porte_a_faux du 12/12/2026) — le profil de la ligne y prend cette altitude
 		var qa: Variant = (v as Dictionary).get("quai_amont")
+		# quai amont sans garde-corps du côté d'une gare voisine de plain-pied (gauche ou droite en montant) : liste fermée
+		if (v as Dictionary).get("quai_ouvert_amont") is String and String(v["quai_ouvert_amont"]) in ["gauche", "droite"]:
+			e["quai_ouvert_amont"] = String(v["quai_ouvert_amont"])
 		if (qa is float or qa is int) and float(qa) > -500.0 and float(qa) < 9000.0:
 			e["quai_amont"] = float(qa)
 		# de même à l'aval : quai à l'étage d'une gare bâtie par un édifice, au-dessus du terrain (le profil de la ligne

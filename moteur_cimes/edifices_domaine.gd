@@ -777,8 +777,10 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			var o: Vector3 = (c as Vector3) - Vector3((nx - 1) * pas_r * 0.5, 0.0, (nz - 1) * pas_r * 0.5)
 			var gal: Array = _galeries(p.get("galeries"))
 			var faces: PackedVector3Array = PackedVector3Array()
+			var ny: PackedFloat32Array = _pentes_relief(hs, nx, nz, pas_r) if gal.is_empty() else PackedFloat32Array()
 			for j in range(nz - 1):
 				for i in range(nx - 1):
+					var k00: int = j * nx + i
 					var h00: float = hs[j * nx + i]
 					var h10: float = hs[j * nx + i + 1]
 					var h01: float = hs[(j + 1) * nx + i]
@@ -794,7 +796,8 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 						var g: Vector3 = ((t3[0] as Vector3) + (t3[1] as Vector3) + (t3[2] as Vector3)) / 3.0
 						var raide: RefCounted = autre if _bruit(Vector3(g.x / 7.0, g.y / 26.0, g.z / 7.0)) > 0.56 else m
 						if gal.is_empty():
-							F.tri_vers(plat if absf(nrm.y) > 0.82 else raide, t3[0], t3[1], t3[2], Vector3.UP)
+							var v3: Vector3 = Vector3(ny[k00], ny[k00 + nx + 1], ny[k00 + nx]) if t3[2] == q01 else Vector3(ny[k00], ny[k00 + 1], ny[k00 + nx + 1])
+							_tri_neige(plat, raide, t3, v3 - Vector3.ONE * PLAT_NY)
 							continue
 						# (galeries : le triangle est redécoupé au bord des boîtes, ce qui reste est dessiné et porte)
 						var reste: PackedVector3Array = CollisionsJeu.hors_volumes(PackedVector3Array([t3[0], t3[1], t3[2]]), gal)
@@ -1017,3 +1020,45 @@ func _message(t: String) -> void:
 	var cs: Variant = _main.get("commandes_skieur")
 	if cs != null and (cs as Object).has_method("message"):
 		cs.call("message", t, 3.0)
+
+
+## Limite entre replats (« m_plat », neige) et parois (roche) d'un « relief » : la ligne où la pente vaut PLAT_NY, tracée à
+## travers les facettes. Une matière par facette entière donnait un bord en dents de scie (Sancy, 27/12/2026).
+const PLAT_NY: float = 0.82
+
+
+## Composante verticale de la normale à chaque sommet de la grille (différences centrées ; un trou voisin est ignoré).
+static func _pentes_relief(hs: PackedFloat32Array, nx: int, nz: int, pas: float) -> PackedFloat32Array:
+	var out: PackedFloat32Array = PackedFloat32Array()
+	out.resize(nx * nz)
+	for j in range(nz):
+		for i in range(nx):
+			var h: float = hs[j * nx + i]
+			var g: Vector2 = Vector2.ZERO
+			for axe in range(2):
+				var n: int = nx if axe == 0 else nz
+				var k: int = i if axe == 0 else j
+				var saut: int = 1 if axe == 0 else nx
+				var avant: float = hs[j * nx + i - saut] if k > 0 else -1.0
+				var apres: float = hs[j * nx + i + saut] if k < n - 1 else -1.0
+				var pas_n: float = (1.0 if avant >= 0.0 else 0.0) + (1.0 if apres >= 0.0 else 0.0)
+				if pas_n > 0.0:
+					g[axe] = ((apres if apres >= 0.0 else h) - (avant if avant >= 0.0 else h)) / (pas_n * pas)
+			out[j * nx + i] = 1.0 / sqrt(1.0 + g.length_squared())
+	return out
+
+
+## Triangle `t`, coupé là où `d` (écart au seuil, un par sommet) change de signe : le côté positif en `plat`, l'autre en `raide`.
+static func _tri_neige(plat: RefCounted, raide: RefCounted, t: Array, d: Vector3) -> void:
+	for cote in [1.0, -1.0]:
+		var poly: PackedVector3Array = PackedVector3Array()
+		for k in range(3):
+			var k1: int = (k + 1) % 3
+			var da: float = d[k] * cote
+			var db: float = d[k1] * cote
+			if da > 0.0 or (da == 0.0 and cote > 0.0):
+				poly.append(t[k])
+			if da * db < 0.0:
+				poly.append((t[k] as Vector3).lerp(t[k1], da / (da - db)))
+		for k in range(1, poly.size() - 1):
+			F.tri_vers(plat if cote > 0.0 else raide, poly[0], poly[k], poly[k + 1], Vector3.UP)
