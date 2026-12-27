@@ -309,6 +309,9 @@ def gare_s2_aval():
                 cap=cap_de(g["fond"]), pieces=p)
 
 
+ZA_PORTE, ZB_PORTE, H_PORTE = 3.9, 6.1, 2.3          # portes des joues de l'ancienne gare aval (ESTIMÉ)
+
+
 def gare_s1_aval():
     g = GARES["s1_aval"]
     p = P()
@@ -317,9 +320,18 @@ def gare_s1_aval():
     # joues bardées de planches grises, à rampant vers l'arrière, sur des piles au nez ; pignon de béton à horloge
     for sx in (-1, 1):
         p.mur(sx * xm - 0.9, sx * xm + 0.9, -1.0, 2.2, -2.0, hp, "sy_bois_gris")
-        p.prisme(-2.0, [[sx * xm - 0.3, 2.2, hp + 2.0], [sx * xm + 0.3, 2.2, hp + 2.0], [sx * xm + 0.3, zf, 7.2 + 2.0], [sx * xm - 0.3, zf, 7.2 + 2.0]],
-                 "sy_bois_gris", solide=True)
-        p.mur(sx * (xm - 0.32), sx * (xm - 0.30), 2.2, zf, 0.0, 7.0, "sy_chaux", solide=False)       # intérieur chaulé
+        # (portes ouvertes au droit des escaliers d'accès : la joue était pleine, on n'entrait nulle part à pied —
+        # banc_chemin_pied, 27/12/2026 ; hauteur et largeur ESTIMÉES)
+        def rampant(z):
+            return hp - (hp - 7.2) * (z - 2.2) / (zf - 2.2)
+        for za, zb, yb in ((2.2, ZA_PORTE, -2.0), (ZA_PORTE, ZB_PORTE, H_PORTE), (ZB_PORTE, zf, -2.0)):
+            p.prisme(yb, [[sx * xm - 0.3, za, rampant(za) - yb], [sx * xm + 0.3, za, rampant(za) - yb],
+                          [sx * xm + 0.3, zb, rampant(zb) - yb], [sx * xm - 0.3, zb, rampant(zb) - yb]], "sy_bois_gris", solide=True)
+            p.mur(sx * (xm - 0.32), sx * (xm - 0.30), za, zb, max(yb, 0.0), 7.0, "sy_chaux", solide=False)       # intérieur chaulé
+        p.mur(sx * xm - 0.3, sx * xm + 0.3, ZA_PORTE, ZB_PORTE, -2.0, 0.0, "sy_beton")                  # seuil
+        for z in (ZA_PORTE, ZB_PORTE):                                                                # montants
+            p.boite([sx * xm, 0.0, z], [0.68, H_PORTE, 0.10], "sy_bois_brun")
+        p.boite([sx * xm, H_PORTE - 0.02, (ZA_PORTE + ZB_PORTE) / 2], [0.68, 0.12, ZB_PORTE - ZA_PORTE + 0.1], "sy_bois_brun")
     p.mur(-xm + 0.9, xm - 0.9, -1.0, -0.5, 7.6, 9.0, "sy_beton", solide=False)
     p.prisme(9.0, [[-xm + 0.9, -1.0, 0.05], [0.0, -1.0, 1.9], [xm - 0.9, -1.0, 0.05], [xm - 0.9, -0.5, 0.05], [0.0, -0.5, 1.9], [-xm + 0.9, -0.5, 0.05]],
              "sy_beton")
@@ -368,7 +380,7 @@ def gare_s1_aval():
     # signalétique sans marque
     p.panneau([-xm, 2.2, -1.07], 270, 1.5, 0.5, ["1 325 m"], ht=0.26)
     p.panneau([xm + 0.33, 0.5, 9.0], 0, 2.4, 1.6, ["PLAN DES PISTES"], fond="sy_plan", ht=0.14)
-    p.panneau([-xm - 0.33, 1.6, 4.0], 180, 2.6, 0.4, ["ACCÈS TÉLÉPHÉRIQUE N° 1"], fond="sy_rouge", encre=BLANC, ht=0.18)
+    p.panneau([-xm - 0.33, 2.55, 5.0], 180, 2.6, 0.4, ["ACCÈS TÉLÉPHÉRIQUE N° 1"], fond="sy_rouge", encre=BLANC, ht=0.18)
     # rampes des escaliers d'accès, bleues comme les garde-corps des quais
     for sx in (-1, 1):
         for dz in (-1.15, 1.15):
@@ -413,7 +425,7 @@ def gare_s1_aval():
     for sx in (-1, 1):
         p.escalier(sx * (xm + 0.9), 5.0, 0.0, 8, (sx, 0), 2.4, "sy_beton")
     p.append(dict(f="chemin", c=[0, 0, 0], nom="du terrain au quai central", pts=[[xm + 3.6, 0.1, 5.0], [xm + 0.9, 0.0, 5.0],
-                  [5.5, 0.0, 12.5], [0.0, 0.0, 12.5], [0.0, 0.0, 7.0]]))
+                  [5.9, 0.0, 5.0], [5.9, 0.0, 12.5], [0.0, 0.0, 12.5], [0.0, 0.0, 7.0]]))
     return dict(cle="sancy_tph_s1_aval", nom="Ancien téléphérique du Sancy, gare aval", x=g["nez"][0], z=g["nez"][1], y=g["y"],
                 cap=cap_de(g["fond"]), pieces=p)
 
@@ -555,7 +567,7 @@ def sol_sommet(p):
 
     def glacis(z, k):
         return -2.2 - k * max(-z, 0.0) + 6.0 * max(z - 3.5, 0.0)
-    pas, xa, xb, z0, z1 = 0.5, -9.0, 24.0, -22.0, 3.5
+    pas, xa, xb, z0, z1 = 0.25, -9.0, 24.0, -22.0, 3.5
     nx, nz = int(round((xb - xa) / pas)) + 1, int(round((z1 - z0) / pas)) + 1
     hs = []
     for j in range(nz):
@@ -570,8 +582,17 @@ def sol_sommet(p):
             c1 = glacis(zz1, k1) + 4.0 * max(-v1 - 3.0 - x1, 0.0) + 3.0 * max(x1 - v1 - 4.0, 0.0)
             creux = max(h0 - min(c2, c1), 0.0) * min(max((z + 21.0) / 5.0, 0.0), 1.0)
             bord = i in (0, nx - 1) or j in (0, nz - 1)
-            h = h0 + 0.03 if bord else h0 - creux
-            hs.append(round(max(h + 40.0, 0.0), 2))
+            hs.append(h0 + 0.03 if bord else h0 - creux)
+    # pied et crête des parois arrondis (deux passes 1-4-6-4-1 dans chaque sens, bords tenus) : l'arête vive, de biais dans
+    # la maille, et la limite neige / roche qui la suit (une matière par facette) y faisaient des dents de scie de 0,5 m (essais du 27/12/2026)
+    noyau = ((-2, 1), (-1, 4), (0, 6), (1, 4), (2, 1))
+    for saut in (1, nx, 1, nx):
+        av = hs[:]
+        for j in range(2, nz - 2):
+            for i in range(2, nx - 2):
+                k = j * nx + i
+                hs[k] = sum(w * av[k + d * saut] for d, w in noyau) / 16.0
+    hs = [round(max(h + 40.0, 0.0), 3) for h in hs]          # (au millimètre : au centimètre, facettes visibles au pas de 0,25 m)
     p.append(dict(f="relief", c=r2([(xa + xb) / 2, -40.0, (z0 + z1) / 2]), pas=pas, n=[nx, nz], h=hs, m="sy_roche",
                   m_plat="sy_neige", m_variante="sy_roche_brune", percer=r2([xa, xb, z0, z1]), solide=True))
 
