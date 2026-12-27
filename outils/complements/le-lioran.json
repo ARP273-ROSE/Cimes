@@ -1,5 +1,5 @@
 {
- "lignes": {},
+ "lignes": {"tk_gare": {"pylones_carte": [98, 216, 317, 441, 505, 633]}, "tk_slalom": {"pylones_carte": [94, 158, 211, 262, 309]}, "tk_refuge": {"pylones_carte": [102, 171, 211, 294, 359, 428, 493, 536, 606]}, "tk_puy_de_rocher_2": {"pylones_carte": [122, 230, 339, 449, 559, 681, 787, 855, 929, 1041, 1090]}, "tk_puy_de_rocher_1": {"pylones_carte": [123, 230, 339, 448, 559, 682, 787, 856, 929, 1040, 1140, 1244, 1305]}, "tk_prat_de_bouc": {"pylones_carte": [90, 180]}, "tk_jambe": {"pylones_carte": [99, 220, 313, 408, 471, 582, 653, 724, 810, 885, 970, 1035]}},
  "cables": {
   "tph80_plomb_du_cantal": {
    "porteurs": 1,
@@ -15,5 +15,5 @@
   "tph80_plomb_du_cantal": "#8f979b#4a5157#a3aaae/lames"
  },
  "gares_decalees": {"reculs_amont": {"tph80_plomb_du_cantal": 4.0, "tsd6_buron_du_baguet": 14.0}, "avances_aval": {"tsd6_buron_du_baguet": 13.0}},
- "sources": "Gares calées sur le bâtiment OpenStreetMap de leur station (outils/caler_gares_batiments.py, 17/12/2026 : bout extérieur de la gare au bout extérieur du bâtiment, sur l'axe du câble ; ESTIMÉ) : Plomb du Cantal (amont) 4 m (bâtiment OSM w169045464) ; Buron du Baguet (aval) 13 m (bâtiment OSM w1038760883) ; Buron du Baguet (amont) 14 m (bâtiment OSM w1038760881)."
+ "sources": "Gares calées sur le bâtiment OpenStreetMap de leur station (outils/caler_gares_batiments.py, 17/12/2026 : bout extérieur de la gare au bout extérieur du bâtiment, sur l'axe du câble ; ESTIMÉ) : Plomb du Cantal (amont) 4 m (bâtiment OSM w169045464) ; Buron du Baguet (aval) 13 m (bâtiment OSM w1038760883) ; Buron du Baguet (amont) 14 m (bâtiment OSM w1038760881).  Positions de pylônes relues par outils/pylones_image.py (27/12/2026, à 1 à 4 m près ; hauteurs mesurées dans le nuage de points quand elles sont données, le reste calculé) — BD ORTHO de l'IGN : Jambe, Prat de Bouc, Puy de Rocher 1, Puy de Rocher 2, Refuge, Slalom ; LiDAR HD de l'IGN, vols de 2021 à 2023 : Gare."
 }

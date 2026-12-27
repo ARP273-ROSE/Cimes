@@ -1,5 +1,13 @@
 {
+ "sources": "Positions de pylônes relues par outils/pylones_image.py (27/12/2026, à 1 à 4 m près ; hauteurs mesurées dans le nuage de points quand elles sont données, le reste calculé) — BD ORTHO de l'IGN : Betex, Canevet, Chevaly 1, Chevaly 2, Jora ; LiDAR HD de l'IGN, vols de 2021 à 2023 : Hôtel, Planey.",
  "lignes": {
+  "tk_planey": {"pylones_carte": [28, 130, 215, 299, 345, 469], "hauteurs_pylones": [5.4, 8.5, 8, 7.6, 8, 7.8]},
+  "tk_hotel": {"pylones_carte": [28, 168, 249, 302, 404, 512, 573, 621, 767, 824], "hauteurs_pylones": [8, null, null, null, 8.6, 4.7, 7.7, 5.7, 6.5, null]},
+  "tk_jora": {"pylones_carte": [76, 161]},
+  "tk_chevaly_2": {"pylones_carte": [78, 181, 283]},
+  "tk_chevaly_1": {"pylones_carte": [78, 181, 283, 340]},
+  "tk_canevet": {"pylones_carte": [39, 118, 178, 273, 351, 395]},
+  "tk_betex": {"pylones_carte": [73, 141, 216, 277, 329]},
   "tsf4_col_de_sommand": {
    "siege": "fixe_4b"
   }
