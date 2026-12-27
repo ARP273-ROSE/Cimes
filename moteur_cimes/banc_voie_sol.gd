@@ -6,6 +6,8 @@
 ## bords de la caisse ; sol des collisions au mètre (couche du relief) s'il existe ; décor (couche du décor) dans le
 ## gabarit de la caisse. En tunnel : mètres où le relief coupe le tube (entre la plateforme et la clé de voûte) et où
 ## il passe dessous (tube à l'air libre).
+## Quai en tranchée (volume où le relief n'est ni dessiné ni porteur, ReliefBuilder.volumes_sans_sol) : hauteur_sol y donne
+## encore le terrain d'origine, qu'on ne voit pas ; ces mètres sont comptés à part, seul le sol des collisions y compte.
 ## Sortie : « VOIE clé … » par ligne, « TRONCON … » par tronçon fautif, puis BANC_VOIE_SOL OK / ECHEC (OK : 0 m de voie
 ## hors tunnel avec le relief au-dessus du rail).
 extends SceneTree
@@ -136,6 +138,20 @@ func _dire(cle: String, quoi: String, liste: Array) -> float:
 	return metres
 
 
+## Le relief n'est-il ni dessiné ni porteur dans tout le gabarit de la voie en `x` (axe et bords, du rail à 2 m) ?
+func _perce(trous: Array, x: Transform3D, demi: float) -> bool:
+	for u in [-demi, 0.0, demi]:
+		for h in [0.05, 2.0]:
+			var q: Vector3 = x * Vector3(u, h, 0.0)
+			var dedans: bool = false
+			for inv in trous:
+				var a: Vector3 = ((inv as Transform3D) * q).abs()
+				dedans = dedans or (a.x <= 1.0 and a.y <= 1.0 and a.z <= 1.0)
+			if not dedans:
+				return false
+	return true
+
+
 func _mesurer(trains: Node, relief: Object, l: Dictionary) -> float:
 	var ouvr: PackedByteArray = l["ouvr"]
 	var demi: float = float(l["desc"]["largeur"]) * 0.5
@@ -156,6 +172,8 @@ func _mesurer(trains: Node, relief: Object, l: Dictionary) -> float:
 	var dessous: Array = []      # tunnel : le relief passe sous la plateforme
 	var decor: Dictionary = {}
 	var hors: float = 0.0
+	var tranchee: Array = []     # le relief d'origine est au-dessus du rail, mais percé là
+	var trous: Array = relief.volumes_sans_sol() if relief.has_method("volumes_sans_sol") else []
 	var s: float = 0.0
 	while s <= float(l["L"]):
 		var x: Transform3D = trains._repere_pente(l, s, false)
@@ -181,6 +199,12 @@ func _mesurer(trains: Node, relief: Object, l: Dictionary) -> float:
 				dessous.append([s, -e_max])
 		elif genre == 0:
 			hors += PAS_S
+			if maxf(maxf(e_axe, e_bord), maxf(e25, e_bord25)) > TOL and _perce(trous, x, demi):
+				tranchee.append([s, maxf(e_axe, e_bord)])
+				e_axe = -INF
+				e_bord = -INF
+				e25 = -INF
+				e_bord25 = -INF
 			if e_axe > TOL:
 				axe.append([s, e_axe])
 			if e_bord > TOL:
@@ -212,6 +236,7 @@ func _mesurer(trains: Node, relief: Object, l: Dictionary) -> float:
 		bords25.size() * PAS_S, corps.size() * PAS_S, coupe.size() * PAS_S, dessous.size() * PAS_S])
 	_dire(l["cle"], "relief affiché au-dessus du rail (bords)", bords)
 	_dire(l["cle"], "relief à 25 m au-dessus du rail (bords)", bords25)
+	_dire(l["cle"], "en tranchée (relief percé, ni dessiné ni porteur)", tranchee)
 	_dire(l["cle"], "sol des collisions au-dessus du rail", corps)
 	_dire(l["cle"], "tunnel coupé par le relief", coupe)
 	_dire(l["cle"], "tunnel à l'air libre, plateforme au-dessus du relief", dessous)
