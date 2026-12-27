@@ -26,6 +26,7 @@ const TOLERANCE: float = 1.05
 const PIXELS_MIN: int = 150                # (sur un pixel sur quatre : en dessous, bords mêlés au fond)
 var _vues_n: Array = []
 var _heures: Array = [["nuit", "2026-02-15T21:30"], ["lune", "2026-03-03T23:00"], ["jour", "2026-02-15T12:00"]]
+var _dedans: Array = []                    # vues dans la cabine : mesurées, non jugées (le premier plan y est éclairé)
 var _mesures: Dictionary = {}              # vue → heure → {"neige": [n, L], "mats": {clé: [n, L]}}
 var _rapport: bool = false
 var _bord: Array = []                      # vue « bord » : [véhicule, point visé]
@@ -83,6 +84,8 @@ func _derouler() -> void:
 	if not _sortie.is_empty():
 		DirAccess.make_dir_recursive_absolute(_sortie)
 	for v in _vues_n:
+		if String(v[1]).begins_with("dedans:"):
+			_dedans.append(String(v[0]))
 		HeureJeu.regler_texte(_heures[0][1], 1.0, false)
 		if not await _poser(cam, String(v[1])):
 			print("NUIT_VUE %s ÉCHEC : vue impossible (%s)" % [v[0], v[1]])
@@ -568,7 +571,7 @@ func _bilan(vue: String) -> void:
 				continue
 			for j in range(3):
 				tot[j] += e[j]
-			if nuit and int(e[0]) >= PIXELS_MIN and int(ne[0]) >= 2000 and _moy(e, 2) > float(ne[3]) * TOLERANCE:
+			if nuit and not vue in _dedans and int(e[0]) >= PIXELS_MIN and int(ne[0]) >= 2000 and _moy(e, 2) > float(ne[3]) * TOLERANCE:
 				trop.append(k)
 		print("NUIT_VUE %s %s : neige %.5f (sans lampes %.5f, 9e décile %.5f ; %d px), structures %.5f (sans lampes %.5f ; %d px), rapport %.2f" % [
 			vue, h, _moy(ne), _moy(ne, 2), ne[3], ne[0], _moy(tot), _moy(tot, 2), tot[0], _moy(tot, 2) / maxf(_moy(ne, 2), 1e-6)])

@@ -82,7 +82,7 @@ func _donner(racines: Array, emprise: Array) -> void:
 			var g: GeometryInstance3D = n
 			if g.layers & COUCHE or not g.is_inside_tree():
 				continue
-			if not emprise.is_empty() and not _dans(g, emprise):
+			if not emprise.is_empty() and not (r is SkieurJoueur) and not _dans(g, emprise):
 				continue
 			g.layers |= COUCHE
 			_pieces.append(g)

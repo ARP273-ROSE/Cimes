@@ -3335,6 +3335,7 @@ func _appliquer_ambiante(amb: float, coul: Color, ecl: float, delta: float) -> v
 			else AMBIENT_ABRI_NUIT * (3.0 if cab != null else 1.2)
 		var c_nuit: Color = AMBIANCE_ABRI_WEB if _compat else AMBIANCE_ABRI
 		if cle != null:
+			racines.append(skieur)              # (le joueur n'est pas une pièce de sa cabine : il y restait noir sur la PWA)
 			if _abri == null:
 				_abri = LumiereAbri.new()
 				add_child(_abri)
