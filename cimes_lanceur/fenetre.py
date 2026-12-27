@@ -951,14 +951,32 @@ class Fenetre(QtWidgets.QMainWindow):
             try:
                 import updater
                 info = updater.check(__version__)
-            except Exception:
-                info = None
+                if not info and updater.DERNIERE_ERREUR:
+                    info = {"erreur": updater.DERNIERE_ERREUR}
+            except Exception as e:
+                info = {"erreur": str(e) or type(e).__name__}
             self._maj_signal.emit(info, manual)
 
         threading.Thread(target=worker, daemon=True, name="cimes-maj").start()
 
+    def _maj_non_verifiee(self, erreur: str):
+        """« Impossible de vérifier » n'est pas « à jour » : le lanceur annonçait une vieille version comme la dernière
+        quand le certificat du site était refusé (28/12/2026)."""
+        import updater
+        box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Warning, tr("maj.titre"), tr("maj.non_verifiee", version=__version__), parent=self)
+        box.setDetailedText(erreur)
+        page = box.addButton(tr("maj.page"), QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QtWidgets.QMessageBox.StandardButton.Close)
+        box.exec()
+        if box.clickedButton() is page:
+            QtGui.QDesktopServices.openUrl(QtCore.QUrl(f"https://github.com/{updater.REPO}/releases/latest"))
+
     def _update_result(self, info, manual: bool):
         self.statusBar().clearMessage()
+        if info and "erreur" in info:
+            if manual:
+                self._maj_non_verifiee(info["erreur"])
+            return
         if not info:
             if manual:
                 QtWidgets.QMessageBox.information(self, tr("maj.titre"), tr("maj.a_jour", version=__version__))

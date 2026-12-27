@@ -58,7 +58,7 @@
 - [x] **Siège qui emportait le skieur debout** (978faf9) : assis dès la gare aval ; Lac 2, Poutran, Vaujany, Bellecôte passés. Olympe et Massebœuf : à essayer sur les paquets définitifs.
 - [x] **Remontées d'époque** : seule la liste demandée compte (Cascade, Chômets, Charlannes toujours présentes ; Perdrix au choix). Choix essayé dans un navigateur ; reste : essai PC, point de départ avec la télécabine 1974, bouton Quitter visible.
 - [ ] **Fluidité** (op28_) : étaler ligne_remontee.gd, temps d'affichage, diagnostic processeur / carte graphique, découpage du fichier.
-- [ ] 🔴 Machine d'essais gelée le 28/12 à 0 h 30 (7e fois depuis le 18/12) : file à UN seul poste jusqu'à décision de l'utilisateur ; essais regroupés, pas de série inutile.
+- [ ] 🔴 Machine d'essais gelée le 28/12 à 0 h 30 (7e fois depuis le 18/12) : retour à trois postes à 0 h 52 (choix de l'utilisateur, transmis par la session de la machine) ; relevé température / puissance / mémoire toutes les 10 s (releve_gpu_*.csv), à lire après un gel ; essais regroupés, pas de série inutile.
 - [ ] Puis : tous les bancs, paquets des stations touchées, 0.2.34, message à la session du jeu d'origine.
 
 **État au 27/12/2026, soir — contenu de la 0.2.32** (étiquette v0.2.32 sur 585c7e3 ; paquets renvoyés : sancy, jungfrau, les-arcs-la-plagne, oisans, zermatt-cervinia ; aucun décor HD à renvoyer)

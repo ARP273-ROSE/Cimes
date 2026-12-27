@@ -75,7 +75,9 @@ def _ouvrir(url: str, entetes: dict | None = None, delai: float = 30.0):
     if not _url_sure(url):
         raise ValueError("adresse refusée")
     requete = urllib.request.Request(url, headers={"User-Agent": "Cimes", **(entetes or {})})
-    reponse = urllib.request.urlopen(requete, timeout=delai)
+    # (même cascade de certificats que la mise à jour : magasin du système sans ses périmés, puis racines livrées)
+    from reporting import ouvrir_url
+    reponse = ouvrir_url(requete, timeout=delai)
     if not _url_sure(reponse.geturl()):
         reponse.close()
         raise ValueError("redirection refusée")

@@ -2,6 +2,10 @@
 
 ## À venir
 
+- **Mises à jour bloquées sur certains Windows** : le lanceur se disait « à jour » alors qu'un vieux certificat du système
+  l'empêchait de joindre GitHub. Il écarte les certificats périmés, emporte ses propres racines de confiance, et dit
+  « impossible de vérifier » quand c'est le cas. Les décors HD passent par le même chemin.
+
 ## 0.2.33 — Tous les décors HD d'un coup (27/12/2026)
 
 - **Télécharger tous les décors HD** : un seul bouton pour tous les décors, l'un après l'autre, avec l'avancement et le temps

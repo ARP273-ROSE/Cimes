@@ -25,6 +25,7 @@
     "JOURNAL.md",
     "LICENSE",
     "cles_paquets.json",
+    "racines_tls.crt",
     "logo.svg",
     "logo.ico",
     "logo.png",
@@ -36,6 +37,7 @@
     "logo_512.png",
     "logo_1024.png"
   ],
+  "racines_tls": "racines_tls.crt",
   "requirements": "requirements.txt",
   "pip": [],
   "binaires": [],
