@@ -1616,8 +1616,15 @@ func _places_passagers() -> Array:
 		if _caisse_3s_modele():
 			return out
 		# (cabine de 20 places : 10 assis dessinés ; les 10 debout de la fiche ne tiennent pas entre les banquettes à la
-		# taille des corps du jeu — deux rangs de cinq se traversaient de 5 à 12 cm, de face comme de profil,
-		# banc_posture du 26/12/2026 : on garde les deux rangs de trois, sans recouvrement)
+		# taille des corps du jeu — deux rangs de cinq se traversaient de 5 à 12 cm, de face comme de profil, et deux
+		# rangs de trois touchaient encore les pieds des assis, qui avancent jusqu'à 0,34 m de l'axe (banc_posture du
+		# 26/12/2026 : 6 sommets, 4,5 cm). Entre les pieds il reste une bande de 0,68 m : un seul rang de six, en
+		# travers comme dans les télécabines de 15 places, au pas de 0,42 m des rangs du téléphérique — 16 dessinés
+		# sur 20, la capacité de la fiche reste celle du débit)
+		if f20:
+			for ix in range(6):
+				out.append([Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-1.05 + 0.42 * ix, yp, 0.0)), false])
+			return out
 		for iz in range(2):
 			for ix in range(3):
 				out.append([Transform3D(Basis.IDENTITY, Vector3(-0.95 + 0.95 * ix, yp, -0.18 + 0.36 * iz)), false])

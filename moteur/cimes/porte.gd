@@ -637,6 +637,11 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		var qa: Variant = (v as Dictionary).get("quai_amont")
 		if (qa is float or qa is int) and float(qa) > -500.0 and float(qa) < 9000.0:
 			e["quai_amont"] = float(qa)
+		# de même à l'aval : quai à l'étage d'une gare bâtie par un édifice, au-dessus du terrain (le profil de la ligne
+		# y part de cette altitude)
+		var qv: Variant = (v as Dictionary).get("quai_aval")
+		if (qv is float or qv is int) and float(qv) > -500.0 and float(qv) < 9000.0:
+			e["quai_aval"] = float(qv)
 		# prises de son propres à l'appareil (moteur/sounds/remontees/<groupe>_*.wav) : liste fermée
 		if (v as Dictionary).get("groupe_son") is String and String(v["groupe_son"]) in ["pano"]:
 			e["groupe_son"] = String(v["groupe_son"])

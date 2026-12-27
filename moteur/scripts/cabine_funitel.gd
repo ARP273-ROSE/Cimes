@@ -7,7 +7,7 @@ extends RefCounted
 ## caisse anthracite, grandes baies teintées, deux vantaux coulissants d'aluminium clair sur CHAQUE flanc (vitre haute,
 ## bandeau ajouré au-dessus), trois joncs d'aluminium en pare-chocs au bas de caisse, numéro blanc en haut des bouts ;
 ## dedans : deux banquettes relevables sombres le long des bouts (10 places assises : fiche), barre de maintien le
-## long des vitres, colonnes, plafonnier. Pas de porte-skis extérieur sur les photos.
+## long des vitres, mains courantes au plafond, plafonnier. Pas de porte-skis extérieur sur les photos.
 ## Enveloppe de la caisse commune (2,93 × 2,83 × 2,30 m, plancher à 2,08 m sous le toit) : gares, quais, places et
 ## collisions inchangés. Cotes des pans, des baies et des vantaux : ESTIMÉES sur les photos.
 
@@ -204,7 +204,7 @@ static func _huit(r: Array) -> Array:
 
 
 ## Intérieur : plancher, banquettes relevables le long des bouts (assises aux places de la caisse commune : 0,485 m du
-## plancher, z ±1,00), dossiers, barres de maintien, colonnes hors du passage des portes, plafond clair et plafonnier.
+## plancher, z ±1,00), dossiers, barres de maintien, mains courantes au plafond, plafond clair et plafonnier.
 static func _interieur(cab: Node3D) -> void:
 	var yp: float = Y_BAS_PORTE
 	RemonteeKit.boite_en(cab, Vector3(2.78, 0.03, 2.66), Vector3(0, yp, 0), "tapis_fonce")
@@ -221,8 +221,10 @@ static func _interieur(cab: Node3D) -> void:
 		RemonteeKit.barre(cab, Vector3(-1.10, yp + 1.42, sz * 1.27), Vector3(1.10, yp + 1.42, sz * 1.27), 0.018, "acier", 6)
 		for xb in [-1.10, 0.0, 1.10]:
 			RemonteeKit.barre(cab, Vector3(xb, yp + 1.42, sz * 1.27), Vector3(xb, yp + 1.42, sz * 1.34), 0.012, "acier", 4)
-	# deux colonnes au milieu et leur barre haute, hors du passage des portes, entre les passagers debout
-	# (VehiculeRemontee._places_passagers : x 0 et ±0,95) — place ESTIMÉE
-	for sx in [-0.475, 0.475]:
-		RemonteeKit.barre(cab, Vector3(sx, yp, 0.0), Vector3(sx, -0.30, 0.0), 0.02, "acier", 8)
-	RemonteeKit.barre(cab, Vector3(-0.9, -0.30, 0.0), Vector3(0.9, -0.30, 0.0), 0.02, "acier", 8)
+	# deux mains courantes sous le plafond, pendues par trois pattes, de part et d'autre du rang des passagers debout
+	# (VehiculeRemontee._places_passagers : un rang en travers dans l'axe, z = 0) ; pas de colonne au plancher : elles
+	# étaient dans le rang — place ESTIMÉE
+	for sz2 in [-0.42, 0.42]:
+		RemonteeKit.barre(cab, Vector3(-0.95, -0.30, sz2), Vector3(0.95, -0.30, sz2), 0.018, "acier", 8)
+		for xh in [-0.95, 0.0, 0.95]:
+			RemonteeKit.barre(cab, Vector3(xh, -0.30, sz2), Vector3(xh, -0.14, sz2), 0.012, "acier", 6)

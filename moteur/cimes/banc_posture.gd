@@ -49,7 +49,7 @@ const TYPES: Array = [
 	["TC pulsée 4", "cabine_omega4", "", 0, "pulse"],
 	["3S", "cabine_3s", "", 0, ""],
 	["Funitel", "cabine_3s", "", 0, "funitel"],
-	["Funitel 20 places", "cabine_3s", "", 0, "funitel20"],        # caisse à pans : 10 assis, 10 debout
+	["Funitel 20 places", "cabine_3s", "", 0, "funitel20"],        # caisse à pans : 10 assis, 6 debout dessinés (20 places à la fiche)
 	["Téléphérique", "cabine_tph", "", 0, ""],
 	["Téléphérique Midi", "cabine_tph", "", 0, "teinte=#1b1c20#c8181c#1b1c20/trapeze"],
 ]

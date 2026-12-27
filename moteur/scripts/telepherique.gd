@@ -84,6 +84,10 @@ func r_porteur() -> float:
 func masse_vehicule() -> float:
 	if deux_etages():
 		return CabineDeuxEtages.MASSE_VIDE
+	# (cabine dont la masse est publiée : celle de sa fiche — CabineMonoporteur.masse_vide)
+	var mf: float = CabineMonoporteur.masse_vide(String(DonneesStation.table("TEINTES_CABINES").get(String(name), "")))
+	if mf > 0.0:
+		return mf
 	return 4500.0                       # caisse Swoboda, chariot et suspente
 
 

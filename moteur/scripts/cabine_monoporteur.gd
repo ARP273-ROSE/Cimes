@@ -31,6 +31,14 @@ static func h_susp(teinte: String) -> float:
 	return {"lames": 5.2, "rivetee": 3.0, "courte": 3.3}.get(forme(teinte), VehiculeRemontee.H_SUSP_TPH)
 
 
+## Masse à vide (kg) de l'équipage mobile — chariot, suspente et caisse — quand elle est publiée ; 0 : inconnue (le
+## téléphérique garde sa masse par défaut). « /rivetee » (ancien téléphérique du Sancy, 1936, 30 places) : 1 056 kg,
+## dont 406 pour le chariot à huit galets d'alliage léger et 495 pour la caisse d'aluminium (reportage consulté le
+## 27/12/2026 ; le reste, 155 kg, est la suspente de duralumin).
+static func masse_vide(teinte: String) -> float:
+	return 1056.0 if forme(teinte) == "rivetee" else 0.0
+
+
 ## Altitudes peintes en bout de la vieille caisse jaune (photo) : seulement sur une ligne qui part de là.
 static func altitudes_peintes(teinte: String, aval: float) -> Array:
 	return [1325, 1780] if forme(teinte) in ["rivetee", "courte"] and absf(aval - 1325.0) < 40.0 else []
