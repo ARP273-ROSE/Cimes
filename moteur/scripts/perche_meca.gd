@@ -360,6 +360,17 @@ func _pas(v: VehiculeRemontee, dt: float, tkd: bool, proche: bool, air: Vector3)
 		v._bras.basis = _vers_vehicule(v, Basis(Vector3.RIGHT, theta) * Basis(Vector3.BACK, phi))
 
 
+## Perche remontrée après avoir été cachée (700 m) : repart au repos. Sans oublier la place de l'articulation d'avant, le
+## trajet fait pendant ce temps comptait pour une secousse d'une image (66° au passage d'un pylône).
+static func oublier(v: VehiculeRemontee) -> void:
+	v.meca_perche = null
+	v._phi_perche = 0.0
+	v._dphi_perche = 0.0
+	v._x_art = NAN
+	v._vx_art = 0.0
+	v.longueur_perche(0.0)
+
+
 ## Direction horizontale de la pince vers le skieur tiré (monde). Ligne droite : l'arrière du véhicule. Montée déviée
 ## (pylônes de virage) : le skieur suit la trace, il est encore dans l'ancienne direction quand la pince a tourné sur la
 ## poulie (27/12/2026 ; avant, il pivotait avec elle, 0,5 m de côté en deux images).
@@ -442,10 +453,10 @@ static func tendre_au_loin(lg: LigneRemontee, v: VehiculeRemontee, i: int, s: fl
 	var pret0: bool = tr.pret and deja
 	tr.etablir(pc.y - y0 - ha, clampf((y0 - lg._sol_skieur(pc + arriere * 3.0, relief)) / 3.0, -0.6, 1.2),
 		lg.vitesse_en(s) * lg.regime() * Vector2(tg.x, tg.z).length(), tkd, lg.passagers(i, true) if tbar else 1)
+	tr.x = minf(tr.x, lg.ecart_prise(u, RemonteesDomaine.RECUL_PERCHE)) if u < 6.0 else tr.x      # (prise en cours)
 	if pret0:
 		tr.x = lerpf(x0, tr.x, 1.0 - exp(-lg._dt_ligne * periode / 1.0))
 	tr.image = Engine.get_process_frames()
-	tr.x = minf(tr.x, lg.ecart_prise(u, RemonteesDomaine.RECUL_PERCHE)) if u < 6.0 else tr.x      # (prise en cours)
 	var pos: Vector3 = pc + arriere * tr.x
 	pos.y = lg._sol_skieur(pos, relief) + 0.02
 	var pris: float = smoothstep(0.0, LigneRemontee.PRISE_TIRE * RemonteesDomaine.RECUL_PERCHE, u)

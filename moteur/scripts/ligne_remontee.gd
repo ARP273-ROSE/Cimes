@@ -8079,8 +8079,7 @@ func _etape_gdscript(delta: float) -> void:
 					vl.position += vl.marche_loin * delta
 					continue
 				if revient and teleski() and vl.meca_perche != null:
-					vl.meca_perche = null
-					vl.longueur_perche(0.0)
+					PercheMeca.oublier(vl)
 				var dt0: float = _dt
 				# (téléskis : la perche lâchée finit de rentrer, au lieu de se replier d'un coup)
 				_dt = 4.0 * dt0 if teleski() else 0.0
