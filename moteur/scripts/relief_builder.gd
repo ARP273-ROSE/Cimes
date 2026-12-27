@@ -95,6 +95,8 @@ vec3 en_hiver(vec3 c, vec2 uv, vec3 cam) {
 	// hors-piste : gris bleuté, avec le grain de la photo (bosses, rochers
 	// affleurants) ; piste damée : blanc net
 	float grain = dot(c, vec3(0.30, 0.59, 0.11));
+	// roche à l'ombre sur la photo aérienne (faces nord : noir pur) : le jour diffus de la neige l'éclaire encore (ESTIMÉ)
+	c += vec3(0.135, 0.125, 0.12) * (1.0 - smoothstep(0.0, 0.10, grain));
 	vec3 poudre = vec3(0.74, 0.79, 0.88) * (0.74 + 0.36 * grain);
 	vec3 blanc = mix(poudre, vec3(0.97, 0.98, 1.0), dam);
 	// grain de la neige près de l'œil (sensation de vitesse), effacé au loin
@@ -297,6 +299,8 @@ vec3 en_hiver(vec3 c, vec2 uv, vec3 cam) {
 	// hors-piste : gris bleuté, avec le grain de la photo (bosses, rochers
 	// affleurants) ; piste damée : blanc net
 	float grain = dot(c, vec3(0.30, 0.59, 0.11));
+	// roche à l'ombre sur la photo aérienne (faces nord : noir pur) : le jour diffus de la neige l'éclaire encore (ESTIMÉ)
+	c += vec3(0.135, 0.125, 0.12) * (1.0 - smoothstep(0.0, 0.10, grain));
 	vec3 poudre = vec3(0.74, 0.79, 0.88) * (0.74 + 0.36 * grain);
 	vec3 blanc = mix(poudre, vec3(0.97, 0.98, 1.0), dam);
 	// grain de la neige près de l'œil (sensation de vitesse), effacé au loin
