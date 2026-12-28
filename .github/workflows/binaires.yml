@@ -278,6 +278,9 @@ jobs:
           du -sh sortie/*
       - name: Programme PC (pupitre du Simulateur Perce-Neige)
         shell: bash
+        env:
+          # (sans jeton, la limite par adresse des machines partagées refusait la requête : 403, 28/12/2026)
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           sh outils/vendre_programme_pc.sh "$PERCE_NEIGE_VERSION" sortie/commun/programme_pc

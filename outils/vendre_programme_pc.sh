@@ -9,7 +9,8 @@ REF="${1:?version du Simulateur Perce-Neige (étiquette git)}"
 PARENT="${2:?dossier où poser perce_neige/}"
 # « latest » : étiquette de la dernière Release publiée (le dépôt n'en garde qu'une, les anciennes étiquettes disparaissent)
 if [ "$REF" = latest ]; then
-    REF=$(curl -fsSL https://api.github.com/repos/ARP273-ROSE/perce-neige-sim/releases/latest \
+    REF=$(curl -fsSL --retry 4 --retry-all-errors --retry-delay 15 ${GH_TOKEN:+-H "Authorization: Bearer $GH_TOKEN"} \
+        https://api.github.com/repos/ARP273-ROSE/perce-neige-sim/releases/latest \
         | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'])")
     echo "Simulateur Perce-Neige : dernière Release $REF"
 fi
