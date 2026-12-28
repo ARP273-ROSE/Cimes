@@ -1,5 +1,12 @@
 # Journal de Cimes
 
+## 0.2.37 — Jeu figé pendant le chargement (28/12/2026)
+
+- **Chargement qui ne finissait jamais** : dans les versions 0.2.35 et 0.2.36, le chargement d'une grande station pouvait
+  s'arrêter pour de bon, l'écran d'attente immobile. Trois causes du même genre, toutes supprimées.
+- **Fermer pendant le chargement** : le programme pouvait rester ouvert sans répondre. Il se ferme.
+- **Portes du Soleil** : le relief haute définition, téléchargé mais refusé par le jeu, s'affiche enfin. Rien à retélécharger.
+
 ## 0.2.36 — Haute montagne partout, funitels et pylônes d'après les vrais (28/12/2026)
 
 - **Haute montagne** : itinéraires complets dans toutes les stations (Vallée Blanche de bout en bout), glaciers sur la carte,
