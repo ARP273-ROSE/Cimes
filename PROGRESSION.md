@@ -12,7 +12,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [x] écran de chargement (2aa9dc4, aa29b6f) : chariot sur la tangente du câble, caisse verticale, 0,35–1,8 ms au lieu de 18 ms par image ; reste : à voir pendant un vrai chargement (l28_ch3n), navigateur réel
 - [x] lanceur : tri par pays et massif, dessin, menus (489adf8, f2aa3c3, 2350ac7). Restes : essai sous Windows, images des Portes du Soleil et de Tignes à refaire avec leur décor HD
 - [x] quitter pendant le chargement figeait le jeu pour toujours (défaut de la 0.2.36, trouvé par la session du funiculaire) : corrigé, 341e9b6
-- [ ] reprendre `bench_perf_3d.gd` du projet frère dès qu'il est sur son main (cause « attente » de `coupable()`)
+- [x] `bench_perf_3d.gd` repris du projet frère, vert ; mise à jour 0.2.33 → 0.2.36 réussie sur le PC de l'utilisateur, décors intacts, Sancy ouvert et refermé
 - [x] relief HD des Portes du Soleil enfin accepté par le jeu (92d70c8 : borne à 500 m d'altitude) ; bibliothèques reconstruites, vérifié sur le PC
 - [x] bâtiments réalistes : pilote Val Thorens fait et montré le 28/12 (5202ed7, be153e2, 6492017, b4353aa) : écart de toit médian 2,53 → 0,11 m, 98 façades sur 368 lues sur photo, le reste ESTIMÉ ; donnée à copier dans target/releves/les-3-vallees/moteur au prochain paquet (build/batiments/). Reste : murs presque noirs la nuit, blancs trop vifs, routes. **Validé par l'utilisateur le 28/12** : extension village par village (b29_)
 - [ ] accélérations par type (demande du 28/12) : 50 s pour toutes aujourd'hui (`T_DEMARRAGE`) ; TSF, TCD, TSD et 3S à régler d'après les relevés de l'utilisateur (v28_). **Funiculaires, téléphériques et téléskis : ne pas toucher à leurs accélérations sans lui demander**
