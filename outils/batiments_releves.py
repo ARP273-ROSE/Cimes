@@ -219,7 +219,7 @@ def relever(lieu, zone, compl):
             for q, pl in V.decouper(poly, px[m], pz[m], ph[m], maxi):
                 i = V._dans(q, px, pz) & m
                 if i.any() and np.median(pm[i]) >= H_BATI:
-                    corps.append([q, pl])
+                    corps.append([q, borner(q, pl, px[i], pz[i], ph[i])])
         if not corps:
             continue
         im = ortho[s].reshape(-1, 3)[m & (pm > H_BATI)]
@@ -233,6 +233,29 @@ def relever(lieu, zone, compl):
     ecreter(out)
     pieds(out)
     return out
+
+
+def borner(q, pl, x, z, h):
+    """Pan ajusté à un corps, sans coin à plus de 2 m des hauteurs lues dessus : un seul pan raide posé sur un toit à quatre
+    pans montait un presbytère à dix niveaux. Sinon : pan réajusté aux points du corps, pente réduite jusqu'à tenir."""
+    bas, haut = np.percentile(h, 3) - 1.0, np.percentile(h, 97) + 1.0
+    coins = np.array(q.exterior.coords)
+
+    def tient(p):
+        y = p[0] + p[1] * coins[:, 0] + p[2] * coins[:, 1]
+        return y.max() <= haut + 1.0 and y.min() >= bas - 1.0
+    if tient(pl):
+        return pl
+    cx, cz = float(x.mean()), float(z.mean())
+    if len(h) >= 6:
+        m = np.linalg.lstsq(np.column_stack([np.ones(len(h)), x - cx, z - cz]), h, rcond=None)[0]
+    else:
+        m = (float(np.median(h)), 0.0, 0.0)
+    m0 = float(np.clip(m[0], bas, haut))
+    e = m[1] * (coins[:, 0] - cx) + m[2] * (coins[:, 1] - cz)
+    k = min(1.0, (haut - m0) / max(e.max(), 1e-6), (m0 - bas) / max(-e.min(), 1e-6))
+    a, b = float(m[1] * k), float(m[2] * k)
+    return (m0 - a * cx - b * cz, a, b)
 
 
 def ecreter(bats):

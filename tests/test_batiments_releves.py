@@ -133,3 +133,16 @@ def test_tour_non_confirmee_ecretee():
     cabane, chalet, cage, immeuble = bat(0, 4, 27, None), bat(100, 10, 30, 6.0), bat(200, 4, 27, 5.0), bat(204, 20, 28, 26.0)
     B.ecreter([cabane, chalet, cage, immeuble])
     assert [round(b["corps"][0][1][0] - 100.0, 1) for b in (cabane, chalet, cage, immeuble)] == [3.0, 6.5, 27.0, 28.0]
+
+
+def test_pan_sans_coin_hors_des_hauteurs_lues():
+    """Toit à quatre pans pris pour un seul pan raide : les coins restent dans les hauteurs lues, un vrai pan ne bouge pas."""
+    import batiments_releves as B
+    q = B.V.Polygon([(0, 0), (20, 0), (20, 14), (0, 14)])
+    x, z = (v.ravel() for v in np.meshgrid(np.arange(0.5, 20), np.arange(0.5, 14)))
+    croupe = 112.0 + np.minimum(np.minimum(x, 20 - x), np.minimum(z, 14 - z)) * 0.9
+    a = B.borner(q, (100.0, 1.0, 0.1), x, z, croupe)
+    y = [a[0] + a[1] * cx + a[2] * cz for cx, cz in q.exterior.coords]
+    assert max(y) < croupe.max() + 1.1 and min(y) > croupe.min() - 1.1
+    pan = (110.0, 0.3, -0.2)
+    assert B.borner(q, pan, x, z, pan[0] + pan[1] * x + pan[2] * z) == pan
