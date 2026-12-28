@@ -82,20 +82,57 @@ func preparer(main: Node) -> void:
 		pret = true
 		return
 	_materiaux()
+	# (par étapes, une à la fois : d'un trait, trains et édifices figeaient l'écran de chargement 2,1 s — 28/12/2026)
 	for d in lues:
-		var l: Dictionary = _tracer(d)
-		if l.is_empty():
-			continue
-		_horaire(l)
-		_evitements(l)
-		lignes.append(l)
+		_etapes.append(_etape_tracer.bind(d))
+	_etapes.append(_etape_lignes)
+	if not (DisplayServer.get_name() != "headless" or ReliefBuilder.tranches_forcees):
+		_avancer_etapes(1 << 62)
+
+
+## Préparation étape par étape : avec un écran, ETAPES_US par image (une étape au moins) ; sans écran, d'un trait.
+const ETAPES_US: int = 12000
+var _edifices_poses: bool = false
+var _etapes: Array = []
+
+
+func en_preparation() -> bool:
+	return not _etapes.is_empty()
+
+
+func _avancer_etapes(fin_us: int) -> void:
+	while not _etapes.is_empty():
+		var e: Callable = _etapes[0]
+		var t0: int = Time.get_ticks_usec()
+		e.call()
+		_etapes.pop_front()
+		if Prof.actif:
+			Prof.ajouter("trains %s" % e.get_method(), t0)
+		if Time.get_ticks_usec() > fin_us:
+			return
+
+
+func _etape_tracer(d: Dictionary) -> void:
+	var l: Dictionary = _tracer(d)
+	if l.is_empty():
+		return
+	_horaire(l)
+	_evitements(l)
+	lignes.append(l)
+
+
+func _etape_lignes() -> void:
 	_relever_axes()
 	_nommer_bouts()
 	for l in lignes:
-		_poser_quais(l)
-		_poser_rames(l)
-		_prevoir_voie(l)
-		_prevoir_percees(l)
+		_etapes.append(_poser_quais.bind(l))
+		_etapes.append(_poser_rames.bind(l))
+		_etapes.append(_prevoir_voie.bind(l))
+		_etapes.append(_prevoir_percees.bind(l))
+	_etapes.append(_etape_fin)
+
+
+func _etape_fin() -> void:
 	_lancer_voie()
 	add_child(load("res://cimes/sons_trains.gd").new())       # roulement, traction, gong, portes, quai (sons_trains.gd)
 	add_child(load("res://cimes/affichage_gares.gd").new())   # écrans des départs et plaques au nom des gares
@@ -1136,6 +1173,9 @@ func _exit_tree() -> void:
 	if _tache_detail >= 0:
 		FilPrincipal.attendre(_tache_detail)
 		_tache_detail = -1
+	if _tache_passages >= 0:
+		FilPrincipal.attendre(_tache_passages)
+		_tache_passages = -1
 
 
 # --- quais et gares --------------------------------------------------------------------------------------------------
@@ -2095,47 +2135,93 @@ const SON_PN: String = "res://sounds/passage_a_niveau.wav"
 var passages: Array = []                   # {l, s, p, noeud, bras, feux, son, occupe, demande, t_dem, barre, feux_on, sonne}
 var passages_cherches: bool = false
 var _son_pn: AudioStream = null
+## Croisements cherchés dans un fil : [par ligne : [[abscisse, direction, largeur, hauteur de la chaussée, sinus], …], décomptes].
+var _tache_passages: int = -1
+var _passages_boite: Array = []
+var _passages_a_poser: Array = []          # poses en attente, une à la fois
+var _passage_en_cours: Dictionary = {}     # posé, son occupation se calcule
+const PASSAGES_US: int = 4000
 
 
 ## Cherche les passages à niveau quand le décor a lu ses routes (une fois) ; sans décor (PWA), aucun.
 func _chercher_passages_si_pret() -> void:
+	if not _passages_a_poser.is_empty():
+		_avancer_passages(Time.get_ticks_usec() + PASSAGES_US)
+		return
 	if passages_cherches or _main == null:
 		return
 	var decor: Variant = _main.get("decor")
 	if decor == null or not is_instance_valid(decor) or not bool((decor as Object).get("routes_pretes")):
 		return
-	passages_cherches = true
-	poser_passages((decor as Object).get("routes_lues"))
+	if _tache_passages >= 0:
+		if not WorkerThreadPool.is_task_completed(_tache_passages):
+			return
+		WorkerThreadPool.wait_for_task_completion(_tache_passages)
+		_tache_passages = -1
+		_poser_trouves(_passages_boite[0], (decor as Object).get("routes_lues").size(), false)
+		_passages_boite = []
+		return
+	var routes: Array = (decor as Object).get("routes_lues")
+	if OS.has_feature("threads"):
+		_passages_boite = [null]
+		_tache_passages = WorkerThreadPool.add_task(_croiser.bind(routes, _voies_a_croiser(), _passages_boite))
+	else:
+		poser_passages(routes)
 
 
 ## Pose les passages à niveau aux croisements des routes [[points (x, z), profil en long, gardés, largeur], …] avec
 ## les voies principales (bancs : aussi appelé avec des routes d'essai).
 func poser_passages(routes: Array) -> void:
-	var ecartes: Dictionary = {"croisements": 0, "rasants": 0, "ouvrage": 0, "dénivelé": 0, "quai ou évitement": 0, "doublon": 0}
+	var boite: Array = [null]
+	_croiser(routes, _voies_a_croiser(), boite)
+	_poser_trouves(boite[0], routes.size(), true)
+
+
+## Points de chaque voie principale (le fil ne lit pas les lignes, que le fil principal modifie à chaque image).
+func _voies_a_croiser() -> Array:
+	var o: Array = []
 	for l in lignes:
-		var pts: PackedVector3Array = l["P"]
-		var ouvr: PackedByteArray = l["ouvr"]
+		o.append(l["P"])
+	return o
+
+
+## (fil de travail) Croisements des routes avec chaque voie. Dans une grande vallée (7 400 routes, 9 voies) cette recherche
+## figeait l'image plusieurs secondes sur le fil principal (28/12/2026). Un tronçon dont aucun bout n'est à une case d'une
+## voie est écarté d'une lecture.
+static func _croiser(routes: Array, voies: Array, boite: Array) -> void:
+	var ecartes: Dictionary = {"croisements": 0, "rasants": 0, "ouvrage": 0, "dénivelé": 0, "quai ou évitement": 0, "doublon": 0}
+	var tous: Array = []
+	for pts: PackedVector3Array in voies:
 		var cases: Dictionary = {}
+		var proches: Dictionary = {}           # cases d'une voie et leurs huit voisines
 		for i in range(pts.size() - 1):
 			var k: Vector2i = Vector2i(floori(pts[i].x / 50.0), floori(pts[i].z / 50.0))
 			if not cases.has(k):
 				cases[k] = []
+				for di in range(-1, 2):
+					for dj in range(-1, 2):
+						proches[k + Vector2i(di, dj)] = true
 			(cases[k] as Array).append(i)
 		var trouves: Array = []
+		var non_dessines: int = 0
+		var segments: int = 0
 		for r in routes:
 			var fin: PackedVector2Array = r[0]
 			var yl: PackedFloat32Array = r[1]
 			var ok: Array = r[2]
 			for k2 in range(fin.size() - 1):
 				if not ok[k2] or not ok[k2 + 1]:
-					ecartes["non dessinés"] = int(ecartes.get("non dessinés", 0)) + 1
+					non_dessines += 1
 					continue
+				segments += 1
 				var a: Vector2 = fin[k2]
 				var b: Vector2 = fin[k2 + 1]
-				ecartes["segments"] = int(ecartes.get("segments", 0)) + 1
+				var ka: Vector2i = Vector2i(floori(a.x / 50.0), floori(a.y / 50.0))
+				var kb: Vector2i = Vector2i(floori(b.x / 50.0), floori(b.y / 50.0))
+				if not proches.has(ka) and (ka == kb or not proches.has(kb)):
+					continue
 				var vus: Dictionary = {}
-				for c in [a, b]:
-					var kc: Vector2i = Vector2i(floori((c as Vector2).x / 50.0), floori((c as Vector2).y / 50.0))
+				for kc: Vector2i in [ka, kb]:
 					for di in range(-1, 2):
 						for dj in range(-1, 2):
 							for i in cases.get(kc + Vector2i(di, dj), []):
@@ -2156,6 +2242,21 @@ func poser_passages(routes: Array) -> void:
 						continue
 					var y_route: float = lerpf(yl[k2], yl[k2 + 1], clampf(a.distance_to(x) / maxf(a.distance_to(b), 0.001), 0.0, 1.0))
 					trouves.append([s, dr, float(r[3]), y_route, sin_a])
+		if non_dessines > 0:
+			ecartes["non dessinés"] = int(ecartes.get("non dessinés", 0)) + non_dessines
+		if segments > 0:
+			ecartes["segments"] = int(ecartes.get("segments", 0)) + segments
+		tous.append(trouves)
+	boite[0] = [tous, ecartes]
+
+
+## Fil principal : tri, contrôles et pose des croisements trouvés.
+func _poser_trouves(cherche: Array, nb_routes: int, d_un_trait: bool) -> void:
+	var ecartes: Dictionary = cherche[1]
+	for il in range(lignes.size()):
+		var l: Dictionary = lignes[il]
+		var ouvr: PackedByteArray = l["ouvr"]
+		var trouves: Array = cherche[0][il]
 		trouves.sort_custom(func(p, q) -> bool: return float(p[0]) < float(q[0]))
 		var poses: Array = []
 		for tr in trouves:
@@ -2182,11 +2283,30 @@ func poser_passages(routes: Array) -> void:
 				ecartes["quai ou évitement"] += 1
 				continue
 			poses.append(s)
-			_poser_passage(l, s, tr[1], maxf(float(tr[2]), 4.0), float(tr[4]))
+			_passages_a_poser.append(_poser_passage.bind(l, s, tr[1], maxf(float(tr[2]), 4.0), float(tr[4])))
+	_passages_a_poser.append(_dire_passages.bind(nb_routes, ecartes))
+	if d_un_trait:
+		_avancer_passages(1 << 62)
+
+
+## Pose des passages trouvés jusqu'à l'échéance (un au moins) : l'occupation de chacun parcourt tout un cycle de l'horaire.
+func _avancer_passages(fin_us: int) -> void:
+	while not _passages_a_poser.is_empty():
+		if _passage_en_cours.is_empty():
+			(_passages_a_poser.pop_front() as Callable).call()
+		if not _passage_en_cours.is_empty() and _occuper(_passage_en_cours, fin_us):
+			passages.append(_passage_en_cours)
+			_passage_en_cours = {}
+		if Time.get_ticks_usec() > fin_us:
+			return
+
+
+func _dire_passages(nb_routes: int, ecartes: Dictionary) -> void:
 	var resume: Array = []
 	for pn in passages:
 		resume.append("%s %.0f m" % [pn["l"]["cle"], pn["s"]])
-	print("CIMES_TRAINS passages à niveau : %d — %s (%d routes ; %s)" % [passages.size(), ", ".join(resume), routes.size(), JSON.stringify(ecartes)])
+	passages_cherches = true
+	print("CIMES_TRAINS passages à niveau : %d — %s (%d routes ; %s)" % [passages.size(), ", ".join(resume), nb_routes, JSON.stringify(ecartes)])
 
 
 ## Un passage à niveau en s de la ligne l, route de direction dr (à plat), largeur larg, angle de croisement (sinus).
@@ -2265,11 +2385,20 @@ func _poser_passage(l: Dictionary, s: float, dr: Vector2, larg: float, sin_a: fl
 	son.volume_db = -4.0
 	son.bus = "Master"
 	noeud.add_child(son)
-	# occupation sur un cycle de l'horaire (rame de phase 0) : [début, fin] où l'une de ses voitures est sur le passage
-	var occupe: Array = []
-	var u: float = 0.0
-	var debut: float = NAN
+	_passage_en_cours = {"l": l, "s": s, "p": p, "noeud": noeud, "bras": bras, "feux": feux, "son": son, "occupe": [],
+		"demande": false, "t_dem": 0.0, "barre": 0.0, "feux_on": false, "sonne": false, "allume": false, "u": 0.0, "debut": NAN}
+
+
+## Occupation sur un cycle de l'horaire (rame de phase 0) : [début, fin] où l'une de ses voitures est sur le passage.
+## Par tranches jusqu'à l'échéance ; vrai quand le cycle est fini.
+func _occuper(pn: Dictionary, fin_us: int) -> bool:
+	var l: Dictionary = pn["l"]
+	var s: float = pn["s"]
+	var occupe: Array = pn["occupe"]
+	var u: float = pn["u"]
+	var debut: float = pn["debut"]
 	var portee: float = float(l["demi_rame"]) + PN_DEGAGE
+	var k: int = 0
 	while u <= float(l["C"]) + 0.5:
 		var dedans: bool = absf(float(etat(l, u)["s"]) - s) < portee
 		if dedans and is_nan(debut):
@@ -2278,10 +2407,14 @@ func _poser_passage(l: Dictionary, s: float, dr: Vector2, larg: float, sin_a: fl
 			occupe.append([debut, u])
 			debut = NAN
 		u += 0.5
+		k += 1
+		if k % 64 == 0 and Time.get_ticks_usec() > fin_us:
+			pn["u"] = u
+			pn["debut"] = debut
+			return false
 	if not is_nan(debut):
 		occupe.append([debut, u])
-	passages.append({"l": l, "s": s, "p": p, "noeud": noeud, "bras": bras, "feux": feux, "son": son, "occupe": occupe,
-		"demande": false, "t_dem": 0.0, "barre": 0.0, "feux_on": false, "sonne": false, "allume": false})
+	return true
 
 
 ## Bras de demi-barrière : de 0 à longueur le long de x, bandes rouges et blanches de 0,5 m, lanterne rouge au bout.
@@ -2567,7 +2700,15 @@ func _maj_percees(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	_maj_percees(delta)
+	if not _etapes.is_empty():
+		_avancer_etapes(Time.get_ticks_usec() + ETAPES_US)
+		return
+	# (les édifices se posent sur le sol d'avant les percées, dans l'ordre de toujours)
+	if not _edifices_poses:
+		var ed: Node = get_parent().get_node_or_null("Edifices") if get_parent() != null else null
+		_edifices_poses = ed == null or ed.get("pret") == true
+	if _edifices_poses:
+		_maj_percees(delta)
 	if Prof.actif:
 		var t0_prof: int = Time.get_ticks_usec()
 		_process_corps(delta)

@@ -310,109 +310,162 @@ func preparer(main: Node, seul: int = -1) -> void:
 				or not _nombre((e as Dictionary).get("z"), -100000.0, 100000.0) or not ((e as Dictionary).get("pieces") is Array):
 			push_error("Édifices : un édifice mal formé écarté")
 			continue
-		var d: Dictionary = e
-		var surfaces: Dictionary = {}
-		var corps: StaticBody3D = StaticBody3D.new()
-		corps.collision_layer = CollisionsJeu.COUCHE_DECOR
-		corps.collision_mask = 0
-		var n_pieces: int = 0
-		_asc_local = []
-		_asc_cabines = []
-		_mach_local = []
-		_textes_local = []
-		_dep_local = []
-		_chem_local = []
-		_percees_local = []
-		_rochers_local = []
-		_percees_solides = true
-		_origine_ed = Vector3(float(d["x"]), float(d["y"]) if seul < 0 and _nombre(d.get("y"), -500.0, 9000.0) and not _nombre(d.get("cap"), 0.01, 360.0) else NAN, float(d["z"]))
-		for p in (d["pieces"] as Array).slice(0, PIECES_MAX):
-			if p is Dictionary and _piece(p, surfaces, corps):
-				n_pieces += 1
-		if n_pieces == 0:
-			corps.free()
-			continue
-		var noeud: Node3D = Node3D.new()
-		var x: float = d["x"]
-		var z: float = d["z"]
-		var y: float = 0.0
-		if _nombre(d.get("y"), -500.0, 9000.0):
-			y = float(d["y"])
-		elif relief != null:
-			var h: float = float(relief.call("hauteur_sol", x, z))
-			y = h if is_finite(h) else 0.0
-		if seul >= 0:
-			noeud.position = Vector3.ZERO
-		else:
-			noeud.position = Vector3(x, y, z)
-			noeud.rotation.y = -deg_to_rad(float(d["cap"])) if _nombre(d.get("cap"), -360.0, 360.0) else 0.0
-		var mi: MeshInstance3D = MeshInstance3D.new()
-		mi.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
-		mi.mesh = F.maillage(surfaces, _mats)
-		mi.visibility_range_end = PORTEE
-		noeud.add_child(mi)
-		var tri_rochers: int = 0
-		for ro in _rochers_local:
-			var mr: MeshInstance3D = MeshInstance3D.new()
-			mr.layers = mi.layers
-			mr.mesh = ro[0]
-			mr.position = ro[1]
-			mr.visibility_range_end = PORTEE
-			noeud.add_child(mr)
-			tri_rochers += int(ro[2])
-		noeud.add_child(corps)
-		add_child(noeud)
-		if not _percees_local.is_empty() and relief != null and seul < 0 and relief.has_method("percer_volume"):
-			var boites: Array = []
-			for b in _percees_local:
-				boites.append(noeud.transform * (b as Transform3D))
-			# (rocher solide : il porte à la place du relief de la station, qui ne porte plus dans le volume)
-			relief.call("percer_volume", "edifice_%s" % _nom(d.get("cle")), boites, _percees_solides)
-		for tx in _textes_local:
-			var lab: Label3D = Label3D.new()
-			lab.text = tx[1]
-			lab.font_size = 96
-			lab.pixel_size = float(tx[2]) / 96.0
-			lab.modulate = tx[3]
-			lab.outline_size = 0
-			lab.shaded = not bool(tx[4])
-			lab.double_sided = false
-			lab.transform = tx[0]
-			lab.visibility_range_end = PORTEE
-			noeud.add_child(lab)
-		for a in _asc_local:
-			ascenseurs.append([noeud.transform * (a[0] as Vector3), noeud.transform * (a[1] as Vector3), a[2],
-				noeud.transform.basis * Vector3(cos(float(a[3])), 0.0, sin(float(a[3])))])
-		for ac in _asc_cabines:
-			var cab: Node3D = AscenseurCabine.new()
-			cab.name = "Ascenseur"
-			noeud.add_child(cab)
-			var dz: Vector3 = Vector3(cos(float(ac[2])), 0.0, sin(float(ac[2])))
-			cab.transform = Transform3D(Basis(Vector3.UP.cross(dz), Vector3.UP, dz), ac[0])
-			cab.preparer(main, float(ac[1]), ac[3], y + (ac[0] as Vector3).y, _mats)
-			cabines.append(cab)
-		if not _mach_local.is_empty():
-			var mach: Node3D = MachinerieGare.new()
-			mach.name = "Machinerie_%s" % _nom(d.get("cle"))
-			noeud.add_child(mach)
-			mach.preparer(main, _mats)
-			for om in _mach_local:
-				if String(om[0]) == "poulie":
-					mach.ajouter_poulie(om[1], String(om[2]))
-				else:
-					mach.ajouter_contrepoids(om[1], String(om[2]))
-			machineries.append(mach)
-		for ch in _chem_local:
-			var mondiaux: Array = []
-			for q4 in ch[1]:
-				mondiaux.append(noeud.transform * (q4 as Vector3))
-			chemins.append([ch[0], mondiaux])
-			origine_chemins = noeud.position
-		for dp in _dep_local:
-			if departs.size() < DEPARTS_MAX:
-				var vu: Vector3 = noeud.transform.basis * Vector3(cos(float(dp[1])), 0.0, sin(float(dp[1])))
-				departs.append([noeud.transform * (dp[0] as Vector3), atan2(-vu.x, -vu.z), dp[2]])
-		edifices.append({"cle": _nom(d.get("cle")), "noeud": noeud, "pieces": n_pieces, "triangles": F.triangles(surfaces) + tri_rochers})
+		var ctx: Dictionary = {}
+		_etapes.append(_etape_debut.bind(e, seul, ctx))
+		for p in ((e as Dictionary)["pieces"] as Array).slice(0, PIECES_MAX):
+			if p is Dictionary:
+				_etapes.append(_etape_piece.bind(p, ctx))
+		_etapes.append(_etape_poser.bind(e, seul, ctx, main, relief))
+	_etapes.append(_etape_fin)
+	# (avec un écran, par étapes : d'un trait, trains et édifices figeaient l'écran de chargement 2,1 s — 28/12/2026)
+	if seul >= 0 or main == null or not (DisplayServer.get_name() != "headless" or ReliefBuilder.tranches_forcees):
+		_avancer_etapes(1 << 62)
+
+
+const ETAPES_US: int = 12000
+var _etapes: Array = []
+var _rang_etape: int = 0
+
+
+## Étapes jusqu'à l'échéance (une au moins), après les trains : ils lisent le sol avant qu'un rocher le remplace.
+func _avancer_etapes(fin_us: int) -> void:
+	while _rang_etape < _etapes.size():
+		var e: Callable = _etapes[_rang_etape]
+		_rang_etape += 1
+		var t0: int = Time.get_ticks_usec()
+		e.call()
+		if Prof.actif:
+			Prof.ajouter("édifices %s" % e.get_method(), t0)
+		if Time.get_ticks_usec() > fin_us:
+			return
+	_etapes = []
+
+
+func _exit_tree() -> void:
+	# (scène quittée pendant la pose : le corps en cours n'est pas encore dans l'arbre)
+	for e in _etapes.slice(_rang_etape):
+		for a in (e as Callable).get_bound_arguments():
+			if a is Dictionary and a.get("corps") is StaticBody3D and is_instance_valid(a["corps"]):
+				(a["corps"] as StaticBody3D).free()
+	_etapes = []
+
+
+func _etape_debut(d: Dictionary, seul: int, ctx: Dictionary) -> void:
+	var corps: StaticBody3D = StaticBody3D.new()
+	corps.collision_layer = CollisionsJeu.COUCHE_DECOR
+	corps.collision_mask = 0
+	ctx["corps"] = corps
+	ctx["surfaces"] = {}
+	ctx["n"] = 0
+	_asc_local = []
+	_asc_cabines = []
+	_mach_local = []
+	_textes_local = []
+	_dep_local = []
+	_chem_local = []
+	_percees_local = []
+	_rochers_local = []
+	_percees_solides = true
+	_origine_ed = Vector3(float(d["x"]), float(d["y"]) if seul < 0 and _nombre(d.get("y"), -500.0, 9000.0) and not _nombre(d.get("cap"), 0.01, 360.0) else NAN, float(d["z"]))
+
+
+func _etape_piece(p: Dictionary, ctx: Dictionary) -> void:
+	if _piece(p, ctx["surfaces"], ctx["corps"]):
+		ctx["n"] += 1
+
+
+func _etape_poser(d: Dictionary, seul: int, ctx: Dictionary, main: Node, relief: Object) -> void:
+	var surfaces: Dictionary = ctx["surfaces"]
+	var corps: StaticBody3D = ctx["corps"]
+	var n_pieces: int = ctx["n"]
+	ctx.erase("corps")
+	if n_pieces == 0:
+		corps.free()
+		return
+	var noeud: Node3D = Node3D.new()
+	var x: float = d["x"]
+	var z: float = d["z"]
+	var y: float = 0.0
+	if _nombre(d.get("y"), -500.0, 9000.0):
+		y = float(d["y"])
+	elif relief != null:
+		var h: float = float(relief.call("hauteur_sol", x, z))
+		y = h if is_finite(h) else 0.0
+	if seul >= 0:
+		noeud.position = Vector3.ZERO
+	else:
+		noeud.position = Vector3(x, y, z)
+		noeud.rotation.y = -deg_to_rad(float(d["cap"])) if _nombre(d.get("cap"), -360.0, 360.0) else 0.0
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
+	mi.mesh = F.maillage(surfaces, _mats)
+	mi.visibility_range_end = PORTEE
+	noeud.add_child(mi)
+	var tri_rochers: int = 0
+	for ro in _rochers_local:
+		var mr: MeshInstance3D = MeshInstance3D.new()
+		mr.layers = mi.layers
+		mr.mesh = ro[0]
+		mr.position = ro[1]
+		mr.visibility_range_end = PORTEE
+		noeud.add_child(mr)
+		tri_rochers += int(ro[2])
+	noeud.add_child(corps)
+	add_child(noeud)
+	if not _percees_local.is_empty() and relief != null and seul < 0 and relief.has_method("percer_volume"):
+		var boites: Array = []
+		for b in _percees_local:
+			boites.append(noeud.transform * (b as Transform3D))
+		# (rocher solide : il porte à la place du relief de la station, qui ne porte plus dans le volume)
+		relief.call("percer_volume", "edifice_%s" % _nom(d.get("cle")), boites, _percees_solides)
+	for tx in _textes_local:
+		var lab: Label3D = Label3D.new()
+		lab.text = tx[1]
+		lab.font_size = 96
+		lab.pixel_size = float(tx[2]) / 96.0
+		lab.modulate = tx[3]
+		lab.outline_size = 0
+		lab.shaded = not bool(tx[4])
+		lab.double_sided = false
+		lab.transform = tx[0]
+		lab.visibility_range_end = PORTEE
+		noeud.add_child(lab)
+	for a in _asc_local:
+		ascenseurs.append([noeud.transform * (a[0] as Vector3), noeud.transform * (a[1] as Vector3), a[2],
+			noeud.transform.basis * Vector3(cos(float(a[3])), 0.0, sin(float(a[3])))])
+	for ac in _asc_cabines:
+		var cab: Node3D = AscenseurCabine.new()
+		cab.name = "Ascenseur"
+		noeud.add_child(cab)
+		var dz: Vector3 = Vector3(cos(float(ac[2])), 0.0, sin(float(ac[2])))
+		cab.transform = Transform3D(Basis(Vector3.UP.cross(dz), Vector3.UP, dz), ac[0])
+		cab.preparer(main, float(ac[1]), ac[3], y + (ac[0] as Vector3).y, _mats)
+		cabines.append(cab)
+	if not _mach_local.is_empty():
+		var mach: Node3D = MachinerieGare.new()
+		mach.name = "Machinerie_%s" % _nom(d.get("cle"))
+		noeud.add_child(mach)
+		mach.preparer(main, _mats)
+		for om in _mach_local:
+			if String(om[0]) == "poulie":
+				mach.ajouter_poulie(om[1], String(om[2]))
+			else:
+				mach.ajouter_contrepoids(om[1], String(om[2]))
+		machineries.append(mach)
+	for ch in _chem_local:
+		var mondiaux: Array = []
+		for q4 in ch[1]:
+			mondiaux.append(noeud.transform * (q4 as Vector3))
+		chemins.append([ch[0], mondiaux])
+		origine_chemins = noeud.position
+	for dp in _dep_local:
+		if departs.size() < DEPARTS_MAX:
+			var vu: Vector3 = noeud.transform.basis * Vector3(cos(float(dp[1])), 0.0, sin(float(dp[1])))
+			departs.append([noeud.transform * (dp[0] as Vector3), atan2(-vu.x, -vu.z), dp[2]])
+	edifices.append({"cle": _nom(d.get("cle")), "noeud": noeud, "pieces": n_pieces, "triangles": F.triangles(surfaces) + tri_rochers})
+
+
+func _etape_fin() -> void:
 	pret = true
 	var resume: Array = []
 	for ed in edifices:
@@ -976,6 +1029,11 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 ## Ascenseurs : le skieur à pied, immobile sur un palier, est porté à l'autre après ASC_ATTENTE s ; il faut sortir
 ## du palier avant de reprendre l'ascenseur.
 func _process(delta: float) -> void:
+	if not _etapes.is_empty():
+		var tr: Node = get_parent().get_node_or_null("Trains") if get_parent() != null else null
+		if tr == null or not bool(tr.call("en_preparation")):
+			_avancer_etapes(Time.get_ticks_usec() + ETAPES_US)
+		return
 	if ascenseurs.is_empty() or _main == null:
 		return
 	var sk: Variant = _main.get("skieur")
