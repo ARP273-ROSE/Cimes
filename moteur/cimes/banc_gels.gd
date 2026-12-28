@@ -1,6 +1,8 @@
 ## Images longues du chargement : où passe le temps ? (28/12/2026)
 ##   godot --path moteur -s cimes/banc_gels.gd -- --mode=normal --depart=domaine --station=X.cimes [--seuil=250] [--apres=12]
 ##       [--capture=dossier] [--points=x,z,hauteur,cap;…]
+##       [--dessin=ms]             chaque image attend en plus ce temps, comme une carte graphique lente (ESTIMATION)
+##       [--tranches]              sans écran : pose par étapes comme en jeu (y lancer avec --max-fps 60)
 ##       [--quitter=secondes]      ferme le jeu en plein chargement (sortie propre attendue, code 0)
 ## Chaque image est découpée par des repères posés dans la boucle du moteur : physique (du premier pas aux scripts),
 ## scripts (_process de tous les nœuds), arbre (appels différés, transformations), dessin (de frame_pre_draw à
@@ -20,6 +22,7 @@ var _seuil: float = 250.0
 var _apres: float = 12.0
 var _capture: String = ""
 var _quitter: float = 0.0
+var _dessin: int = 0
 var _t0: int = 0
 var _m: PackedInt64Array = PackedInt64Array([0, 0, 0, 0, 0, 0])      # 1 physique, 2 scripts, 3 fin scripts, 4 dessin, 5 fin dessin
 var _ou: int = 0
@@ -47,6 +50,10 @@ func _initialize() -> void:
 			_seuil = float(a.get_slice("=", 1))
 		elif a.begins_with("--apres="):
 			_apres = float(a.get_slice("=", 1))
+		elif a.begins_with("--dessin="):
+			_dessin = int(a.get_slice("=", 1))
+		elif a == "--tranches":
+			ReliefBuilder.tranches_forcees = true
 		elif a.begins_with("--quitter="):
 			_quitter = float(a.get_slice("=", 1))
 		elif a.begins_with("--capture="):
@@ -63,7 +70,10 @@ func _initialize() -> void:
 		if _m[1] == 0:
 			_image()
 		marquer(2))
-	RenderingServer.frame_pre_draw.connect(func() -> void: marquer(4))
+	RenderingServer.frame_pre_draw.connect(func() -> void:
+		marquer(4)
+		if _dessin > 0:
+			OS.delay_msec(_dessin))
 	RenderingServer.frame_post_draw.connect(func() -> void:
 		marquer(5)
 		_m[1] = 0)
