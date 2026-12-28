@@ -18,6 +18,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [x] accélérations par type (9093c90) : TSD 0,16 m/s² (10 reprises mesurées), TCD 0,17 (une mesure), TSF 0,20 et 3S 0,15 (ESTIMÉS) ; un TSF démarre en 11,5 s au lieu de 50. Restes : deux postes en réseau, portillons et cadence ; mesures à demander à l'utilisateur (arrêt complet en TSF et en 3S) ; funitel laissé à 50 s, à lui demander. **Funiculaires, téléphériques et téléskis : ne pas toucher à leurs accélérations sans lui demander**
 - [ ] belles églises savoyardes (demande du 28/12) : clochers à bulbe et flèches d'après relevés et photos, style propre à chaque région (e28_)
 
+- [x] chargement de Chamonix deux fois plus court (0d911ce à d191442) : écran levé à 31 s au lieu de 62 (trois passages chacun), plus longue image 0,8 s au lieu de 8,6 à 9,8 ; 3 Vallées 33,5 → 26 s. Restes : fermeture en plein chargement (o28_x1 à x5), PC à 4 fils, page web, contrôle HD en parallèle après reconstruction de la bibliothèque, images de 0,4 à 0,8 s
 - [x] **0.2.37 de secours en ligne le 28/12 à 13 h 40** (tag v0.2.37, 6e30450 ; 7 chargements réels sur le PC, tous complets ou en jeu) : jeu figé au chargement dans les 0.2.35 et 0.2.36 (verrou tenu en attendant le fil principal), fermeture pendant le chargement, relief HD sous 500 m. Le gros lot (lanceur, bâtiments, pannes, chargement…) devient la **0.2.38**
 
 **Étape 2 — défauts connus des remontées, tous les bancs au vert**

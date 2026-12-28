@@ -119,3 +119,4 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 28/12/2026 | toutes les remontées démarraient en 50 s | étape 4, famille et vitesse vérifiées |
 | 28/12/2026 | sapins dans le passage des cabines avec le décor HD | étape 4 et 6, `banc_degagement` |
 | 28/12/2026 | chargement figé pour de bon (verrou tenu en attendant le fil principal) | étape 9 : chaque station chargée trois fois de suite À L'ÉCRAN jusqu'au skieur dehors, avant publication ; `test_fils_moteur` |
+| 28/12/2026 | gels de 1 à 9 s pendant le chargement | étape 9 : `banc_gels` à l'écran, `BANC_GELS_OK` trois fois de suite, aucune image de plus de 1 s hors la première ; fermeture en plein chargement avec `--quitter` |
