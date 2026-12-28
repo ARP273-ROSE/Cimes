@@ -97,6 +97,8 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Station visible dans le lanceur, au bon pays et au bon massif, avec son image ; page de choix du web à jour.
 - [ ] La version précédente du jeu ouvre encore le paquet, ou refuse avec un message clair.
 - [ ] Nouveau réglage de station : ajouté au schéma de `donnees_station.gd` et à `porte.gd` ; paquet publié AVEC ou APRÈS le jeu qui le connaît, jamais avant.
+- [ ] Décor HD ouvert par LE JEU, pas seulement par la porte (qui répondait « bon » alors que le relief était refusé) : `[ReliefHD]` donne la lecture du sol, jamais « pack illisible » ni « hors du domaine ».
+- [ ] Lanceur : station ajoutée à `STATIONS` et à `CONNUES`, second pays dans `AUSSI`, villages dans `LIEUX` ; image faite par `banc_images_lanceur.gd` puis `outils/images_lanceur.py`, décor HD chargé, sans texte ni emblème (`test_lanceur_tri`).
 - [ ] Crédits, manuel, journal ; test de confidentialité ; aucune marque ni nom de personne.
 - [ ] Paquet et décor en ligne relus et identiques à ceux d'ici ; installation et téléchargement essayés comme un joueur.
 - [ ] Bilan de la station : ce qui est relevé, ce qui est ESTIMÉ, ce qui n'a pas été vu ou écouté.
@@ -112,3 +114,4 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 28/12/2026 | immeubles à la mauvaise hauteur (jusqu'à 23 m d'écart), toits plats, façades toutes pareilles | étape 7, bâtiments des villages |
 | 28/12/2026 | câble à côté des pinces des funitels (11 cm) | étape 4, câble dans les quatre mors |
 | 28/12/2026 | paquet du Sancy refusé par la version en ligne (réglage inconnu) | étape 10, ordre de publication |
+| 28/12/2026 | relief HD des Portes du Soleil refusé par le jeu : vallée sous 500 m | étape 10, décor ouvert par le jeu ; `test_relief_hd_altitudes` |
