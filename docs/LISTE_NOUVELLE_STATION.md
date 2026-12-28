@@ -100,3 +100,4 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 |---|---|---|
 | 28/12/2026 | liste créée à partir des onze premières stations | étapes 0 à 10 |
 | 28/12/2026 | départ du jeu dans la halle ou contre un mur dans quatre stations | étape 9, départ devant la gare |
+| 28/12/2026 | fabrication arrêtée au bout de 40 min par un essai qui exigeait numpy | tout essai ajouté pour une station passe sans numpy (`test_flux_fabrication`) |

@@ -4,9 +4,9 @@
 
 Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = un lot fini, vu à l'écran, essayé, publié ; ce qui n'est pas vérifié est écrit « non vu » ou « non écouté ». Une demande nouvelle s'ajoute ici, à son étape, pas en travers. **À chaque correction, mettre à jour `docs/LISTE_NOUVELLE_STATION.md`** si une nouvelle station pouvait avoir le même défaut (demande du 28/12) : sans cela, la correction n'est pas finie.
 
-**Étape 0 — 0.2.35** : [ ] fabrication, puis publication et contrôle des onze pages ; prévenir la session du jeu d'origine.
+**Étape 0 — 0.2.36** (contenu de la 0.2.35, jamais sortie : sa fabrication s'est arrêtée sur un essai qui exigeait numpy ; étiquette v0.2.35 laissée sans Release) : [ ] fabrication, puis publication et contrôle des onze pages ; prévenir la session du jeu d'origine.
 
-**Étape 1 — 0.2.36, lot en cours**
+**Étape 1 — 0.2.37, lot en cours**
 - [ ] pinces du funitel de la Perdrix, puis télécabine de 1974 complète, gare du haut comprise (h28_)
 - [ ] classiques de haute montagne manquants (k28_)
 - [ ] écran de chargement et chariot sur la courbe du câble (l28_)
