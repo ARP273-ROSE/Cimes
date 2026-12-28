@@ -218,6 +218,8 @@ côté d'un autre joueur, où qu'il soit : sur la piste, dans son siège, sa cab
   français.
 - Les **mises à jour** se cherchent dans le menu *Aide*. Les stations et les décors déjà installés sont mis à jour par le
   lanceur.
+- **Aucune mise à jour proposée** alors qu'une version plus récente existe (lanceur 0.2.33 ou plus ancien, sur certains
+  Windows) : installez une fois la dernière version à la main depuis la page de téléchargement.
 
 ## En cas de problème
 

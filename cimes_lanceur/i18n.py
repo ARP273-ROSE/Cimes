@@ -267,6 +267,9 @@ TEXTES: dict[str, dict[str, str]] = {
     "maj.dispo": {"fr": "La version {nouvelle} est disponible (vous avez la {version}).",
                   "en": "Version {nouvelle} is available (you have {version})."},
     "maj.installer": {"fr": "Installer", "en": "Install"},
+    "maj.non_verifiee": {
+        "fr": "Impossible de vérifier s'il existe une version plus récente que Cimes {version}.\n\nVérifie ta connexion, ou ouvre la page de téléchargement.",
+        "en": "Could not check for a version newer than Cimes {version}.\n\nCheck your connection, or open the download page."},
     "maj.page": {"fr": "Ouvrir la page de téléchargement", "en": "Open the download page"},
     "maj.plus_tard": {"fr": "Plus tard", "en": "Later"},
     "maj.telechargement": {"fr": "Téléchargement de la mise à jour…", "en": "Downloading the update…"},
