@@ -95,6 +95,9 @@ func construire(r: ReliefBuilder) -> void:
 			_relever_gares()
 			await _poser_releves()
 			_n_carres = _bati_a_faire.size()
+			_carres_tous = _bati_a_faire
+			_bati_a_faire = {}
+			_carres_proches()
 			_t_lecture = maxi(1, Time.get_ticks_msec() - _t_debut)
 			_routes_faites = true
 			routes_pretes = true
@@ -216,10 +219,14 @@ func _poser_releves() -> void:
 			t0 = Time.get_ticks_msec()
 	# lampadaires, une fois tous les murs connus : un pour deux entrées proches (16 m)
 	var lampes: Array = []
+	var par_case: Dictionary = {}              # case de 16 m → lampes
 	var libre: Callable = func(p: Vector2) -> bool:
-		for q in lampes:
-			if p.distance_squared_to(q) < 256.0:
-				return false
+		var kl: Vector2i = Vector2i(floori(p.x / 16.0), floori(p.y / 16.0))
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				for q in par_case.get(kl + Vector2i(dx, dz), []):
+					if p.distance_squared_to(q) < 256.0:
+						return false
 		if _pres_gare(p) or (sur_piste.is_valid() and bool(sur_piste.call(p))):
 			return false
 		var k0: Vector2i = Vector2i(floori(p.x / CASE_DET), floori(p.y / CASE_DET))
@@ -231,12 +238,14 @@ func _poser_releves() -> void:
 		return true
 	for b in releves.batiments:
 		if b.has("y") and BatimentsReleves.eclairer(b, _sol, libre):
-			lampes.append(b["mat"][0])
+			var pl: Vector2 = b["mat"][0]
+			var kp: Vector2i = Vector2i(floori(pl.x / 16.0), floori(pl.y / 16.0))
+			lampes.append(pl)
+			par_case[kp] = par_case.get(kp, []) + [pl]
 		if Time.get_ticks_msec() - t0 > 4:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_msec()
 	_n_lampes = lampes.size()
-	print("[Decor] lampadaires : %s" % [lampes.slice(0, 200).map(func(q: Vector2) -> Vector2i: return Vector2i(q))])
 
 
 static func _pres_contour(p: Vector2, pts: PackedVector2Array, r: float) -> bool:
@@ -456,6 +465,32 @@ var _t_debut: int = 0
 const POSE_US: int = 2000
 
 
+## Page web et petites machines (sans decor.bin) : seuls les carrés à portée de vue sont construits, ceux que l'on quitte sont
+## libérés. Avec tous les villages d'un grand domaine, tout garder prendrait des centaines de mégaoctets.
+const MARGE_PROCHE: float = 250.0
+const MARGE_LOIN: float = 900.0
+var _carres_tous: Dictionary = {}
+var _carres_poses: Dictionary = {}             # carré → instance (null : en cours, ou vide)
+var _t_proches: float = 0.0
+
+
+func _carres_proches() -> void:
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return
+	var q: Vector2 = Vector2(cam.global_position.x, cam.global_position.z)
+	for k in _carres_tous:
+		var dk: float = ((Vector2(k) + Vector2(0.5, 0.5)) * cote_carre()).distance_to(q)
+		if dk < PORTEE_BATI + MARGE_PROCHE and not _carres_poses.has(k):
+			_carres_poses[k] = null
+			_bati_a_faire[k] = _carres_tous[k]
+		elif dk > PORTEE_BATI + MARGE_LOIN and _carres_poses.has(k) and (_bati_a_faire.has(k) or _carres_poses[k] != null):
+			if _carres_poses[k] != null:
+				(_carres_poses[k] as Node).queue_free()
+			_bati_a_faire.erase(k)
+			_carres_poses.erase(k)
+
+
 func _avancer_bati() -> void:
 	var t_pose: int = Time.get_ticks_usec()
 	for i in range(_bati_taches.size() - 1, -1, -1):
@@ -543,6 +578,8 @@ func _poser_cuit(nom: String, k: Vector2i, cuit: Array, portee: float) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if nom == "Bati" and _essai_mode != 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visible = not (nom == "Bati" and _essai_mode == 2)
 	add_child(mi)
+	if nom == "Bati" and _carres_poses.has(k):
+		_carres_poses[k] = mi
 
 
 func _finir() -> void:
@@ -865,7 +902,12 @@ func _process(delta: float) -> void:
 
 
 func _process_corps(delta: float) -> void:
-	if _lus and not pret:
+	if _lus and not _carres_tous.is_empty():
+		_t_proches -= delta
+		if _t_proches <= 0.0:
+			_t_proches = 0.5
+			_carres_proches()
+	if _lus and (not pret or not _bati_a_faire.is_empty() or not _bati_taches.is_empty()):
 		_avancer_bati()
 		if _routes_tache >= 0 or not _routes_taches.is_empty() or not _routes_a_poser.is_empty():
 			_avancer_routes()
