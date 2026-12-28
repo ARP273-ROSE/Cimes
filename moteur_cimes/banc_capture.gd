@@ -158,7 +158,7 @@ var _sans_interface: bool = false
 var _mes: PackedFloat64Array = PackedFloat64Array([0, 0, 0, 0, 0])
 
 
-func _mesurer() -> void:
+func _mesurer_cout() -> void:
 	var v: RID = get_root().get_viewport_rid()
 	if _f == _pose - 100:
 		RenderingServer.viewport_set_measure_render_time(v, true)
@@ -178,7 +178,7 @@ func _mesurer() -> void:
 func _tick() -> void:
 	_f += 1
 	if _pose > 1 and _f >= _pose - 100:
-		_mesurer()
+		_mesurer_cout()
 	if _sans_interface and _pose > 1 and _f >= _pose - 2:
 		for cl in get_root().find_children("*", "CanvasLayer", true, false):
 			(cl as CanvasLayer).visible = false
