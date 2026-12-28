@@ -46,6 +46,16 @@
 - [x] Fiches (0d1bf38) : 951 débits, 822 vitesses et 507 nombres de véhicules lus en plus ; 105 lignes corrigées dans 10 stations, aucune vitesse baissée (Falaise de Super-Besse : de 5 à 49 sièges).
 - [ ] Fiches, reste : essais des fortes baisses (Vaujany, Olympe) et de Lac 2, Poutran, Massebœuf ; Chalet de Bellecôte en échec après Adrets (ancien ou nouveau ?) ; sept télésièges de la Jungfrau débrayables en vrai et fixes chez nous (arven, flesch, heimatt, innerwengen, kelchbach, lauberhorn, oberjoch).
 - [ ] `ligne_remontee.gd` à 447 956 octets sur 450 000 : à découper.
+- [ ] **Demandes du 28/12 matin** (0.2.35 en publication, étiquette v0.2.35 = 9c1d258) :
+  - pinces du funitel de la Perdrix qui ne semblent pas tenir le câble, puis télécabine de 1974 complète, gare amont comprise (reportage local 1082, 86 photos) — agent h28_ ;
+  - classiques de haute montagne absentes des bases ouvertes, tracées d'après relief et cartes, marquées ESTIMÉ — agent k28_ ;
+  - écran de chargement refait en finesse, chariot qui suit la courbe du câble — agent l28_ ;
+  - bâtiments ordinaires réalistes (BD TOPO, LiDAR, photo aérienne, photos de rue libres Panoramax) : pilote Val Thorens à montrer avant d'étendre — agent b29_ ;
+  - à surveiller : skieur emporté une fois par le flanc d'une cabine, 400 m, sans être compté à bord (cause inconnue).
+- [ ] **Deux nouvelles stations, accord de l'utilisateur le 28/12, après les chantiers ci-dessus, dans cet ordre** (méthode : docs/NOUVELLE_STATION.md, haute montagne comprise) :
+  1. **Megève – Contamines – Les Saisies** : La Giettaz, Combloux, Le Jaillet, Rochebrune, Mont d'Arbois, Saint-Gervais, Saint-Nicolas, Les Contamines, Hauteluce, Praz-sur-Arly, Flumet, Notre-Dame-de-Bellecombe, Crest-Voland, Les Saisies ; prolongée jusqu'au Prarion et aux Houches (liaison par Saint-Gervais). Station à part, Chamonix inchangé (son décor HD serait à retélécharger).
+  2. **Verbier – 4 Vallées** : Verbier, Nendaz, Veysonnaz, Thyon, La Tzoumaz, Bruson.
+  Reportages locaux disponibles pour les deux.
 - [ ] **Demandes du 27/12, 23 h** : gare d'arrivée de Péclet portée par une charpente blanche (à vérifier sur photo) ; pylônes du funitel de la Perdrix tous du même type et de la même taille (planche à la même échelle), agent g28_.
 - [ ] Anciennes pistes du Capucin (clairières visibles sur la photo aérienne 1950-1965, reportage du funiculaire) et téléski des Pradets ; choix « Aujourd'hui / Autrefois » (n'existe que pour la Perdrix) étendu au Sancy, puis liste chiffrée pour les autres stations ; haute montagne et itinéraires (21 tracés à Chamonix, itinéraires à la Jungfrau et à Zermatt, rien ailleurs), agent an28_.
 - [ ] **Haute montagne complète dans les onze stations, et étape obligatoire de la création d'une station** (outil automatique, bilan, test, `docs/NOUVELLE_STATION.md`) : priorité 1 de l'agent an28_, demande du 27/12 à 23 h 30.
