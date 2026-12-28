@@ -340,7 +340,7 @@ def pieces(f, palette):
         teinte = hexa(murs)[1]
         hb = f.get('h_baie', min(3.2, max(.9, he * .36)))
         lb = f.get('l_baie', min(.65, hb * .27))
-        yb = f.get('y_baie', max(1.3, he - hb - max(.7, he * .12)))
+        yb = f.get('y_baie', max(1.0, he - hb - max(.7, he * .12, deb * (hf - he) / (l / 2) * 1.0 + .45)))
         for b in (-1, 1):
             for k in range(n):
                 u = -L / 2 + L * (k + .5) / n

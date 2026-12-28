@@ -1,10 +1,15 @@
 ## Églises de la station (eglises.json) : lecture, refus des fichiers abîmés, triangles, temps de calcul, sans écran.
-##   godot --headless --path moteur -s cimes/banc_eglises.gd -- [--station=paquet.cimes | --fichier=eglises.json]
+##   godot --headless --path moteur -s cimes/banc_eglises.gd -- [--station=paquet.cimes --eglises | --fichier=eglises.json]
 ## Vitrine (avec écran) : chaque édifice seul sur un sol plat enneigé, de jour (deux vues) et de nuit.
 ##   godot --path moteur -s cimes/banc_eglises.gd -- SORTIE --fichier=eglises.json --vitrine[=N,N,…]
 extends SceneTree
 
 const EG = preload("res://scripts/eglises.gd")
+# valeurs de main.gd (jour, dehors, sur la neige)
+const K_STRUCTURES_WEB: float = 0.65
+const AMBIANCE_WEB: Color = Color(0.485, 0.54, 0.64)
+const AMBIANCE_PC: Color = Color(0.45, 0.50, 0.60)
+const AMBIANCE_DEHORS: float = 1.0
 var _echecs: int = 0
 var _f: int = 0
 var _fichier: String = ""
@@ -18,6 +23,8 @@ var _env: Environment = null
 var _vues: Array = []
 var _attente: int = 0
 var _pose: Node3D = null
+var _repli: bool = false
+var _compat: bool = false
 
 
 func _verif(nom: String, ok: bool, detail: String = "") -> void:
@@ -30,6 +37,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--fichier="):
 			_fichier = a.trim_prefix("--fichier=")
+		elif a == "--repli":
+			_repli = true
 		elif a.begins_with("--vitrine"):
 			_vitrine = true
 			if "=" in a:
@@ -42,6 +51,12 @@ func _initialize() -> void:
 
 func _attendre() -> void:
 	_f += 1
+	if _repli:
+		var brut: PackedByteArray = DonneesStation.octets("eglises.json", EG.FICHIER)
+		if not brut.is_empty() or _f >= 3600:
+			process_frame.disconnect(_attendre)
+			_essayer_repli(brut)
+		return
 	var b: PackedByteArray = FileAccess.get_file_as_bytes(_fichier) if _fichier != "" else EG.octets()
 	if b.is_empty() and _f < 3600:
 		return
@@ -50,6 +65,27 @@ func _attendre() -> void:
 		_ouvrir_vitrine(b)
 	else:
 		_essayer(b)
+
+
+## --station=paquet.cimes --repli, avec puis sans --eglises : option coupée, ce module ne couvre aucune place, donc le décor garde
+## l'église de la carte ou du relevé ; allumée, il couvre chacune des siennes, et le décor retire l'autre (jamais deux, jamais zéro).
+func _essayer_repli(brut: PackedByteArray) -> void:
+	_verif("la station a ses églises", not brut.is_empty(), "%d octets" % brut.size())
+	var toutes = EG.new()
+	toutes.lire(brut)
+	var jeu = EG.new()                    # comme decor_pc.gd
+	jeu.lire(EG.octets())
+	var prises: int = 0
+	for e in toutes.eglises:
+		prises += 1 if jeu.couvre(e["c"]) else 0
+	var allume: bool = EG.allumees()
+	_verif("option %s" % ("allumée : chaque place est à ce module" if allume else "coupée : l'ancienne église reste partout"),
+		prises == (toutes.eglises.size() if allume else 0) and EG.disponible() == allume and not toutes.eglises.is_empty(),
+		"%d places prises sur %d" % [prises, toutes.eglises.size()])
+	toutes.free()
+	jeu.free()
+	print("BANC_EGLISES %s" % ("OK" if _echecs == 0 else "ÉCHEC (%d)" % _echecs))
+	quit(0 if _echecs == 0 else 1)
 
 
 func _essayer(b: PackedByteArray) -> void:
@@ -116,11 +152,16 @@ func _ouvrir_vitrine(b: PackedByteArray) -> void:
 		quit(1)
 		return
 	get_root().size = Vector2i(760, 760)
+	_compat = RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	var we := WorldEnvironment.new()
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_env.tonemap_white = 6.0
+	_env.adjustment_enabled = true
+	_env.adjustment_contrast = 1.05
+	_env.adjustment_saturation = 1.05
 	we.environment = _env
 	get_root().add_child(we)
 	_soleil = DirectionalLight3D.new()
@@ -130,8 +171,11 @@ func _ouvrir_vitrine(b: PackedByteArray) -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(300, 300)
 	sol.mesh = pm
-	var ms := StandardMaterial3D.new()
-	ms.albedo_color = Color(0.90, 0.92, 0.96)
+	# la neige du relief : non éclairée, même loi (0,36 + 0,74 × cosinus) et même courbe de sortie
+	var ms := ShaderMaterial.new()
+	ms.shader = Shader.new()
+	ms.shader.code = "shader_type spatial;\nrender_mode unshaded;\nglobal uniform vec3 pn_jour;\nglobal uniform vec3 pn_soleil;\nuniform float g = 1.0;\nvoid fragment() { ALBEDO = pow(vec3(0.80, 0.84, 0.90) * pn_jour * (0.36 + 0.74 * max(pn_soleil.y, 0.0)), vec3(g)); }"
+	ms.set_shader_parameter("g", 0.625 if _compat else 1.0)
 	sol.material_override = ms
 	get_root().add_child(sol)
 	_cam = Camera3D.new()
@@ -179,14 +223,30 @@ func _image() -> void:
 	var c0: Vector3 = Vector3(bo.get_center().x, h * 0.42, bo.get_center().z)
 	_cam.position = c0 + Vector3(-cos(az) * d, d * 0.10, sin(az) * d)
 	_cam.look_at(c0)
-	var so: Vector3 = Vector3(-0.55, 0.62, 0.55).normalized() if not nuit else Vector3(0.3, 0.8, 0.5).normalized()
+	# lumière du jeu (main.gd, _maj_jour et _regler_ambiance ; CycleJour), refaite ici sans la station : Soleil à 35 degrés, ou
+	# nuit sans Lune à 21 h 36
+	var so: Vector3 = Vector3(-0.60, 0.57, 0.56).normalized() if not nuit else Vector3(0.30, 0.90, 0.32).normalized()
+	var etat: Dictionary = CycleJour.etat_depuis(so if not nuit else Vector3(-0.8, -0.6, 0.0).normalized(), Vector3(0, -1, 0), 0.0)
+	var gam: float = 0.78 if _compat else 1.0
+	var dc: Color = etat["decor"]
+	var pj: Vector3 = Vector3(pow(dc.r, gam), pow(dc.g, gam), pow(dc.b, gam))
+	var ks: float = K_STRUCTURES_WEB if _compat else 1.0
 	_soleil.look_at_from_position(so * 50.0, Vector3.ZERO)
-	_soleil.light_energy = 1.25 if not nuit else 0.03
-	_env.background_color = Color(0.42, 0.60, 0.86) if not nuit else Color(0.012, 0.016, 0.035)
-	_env.ambient_light_color = Color(0.72, 0.80, 0.95) if not nuit else Color(0.10, 0.13, 0.22)
-	_env.ambient_light_energy = 0.45 if not nuit else 0.25
-	RenderingServer.global_shader_parameter_set("pn_jour", Vector3(1, 1, 1) if not nuit else Vector3(0.045, 0.055, 0.085))
-	RenderingServer.global_shader_parameter_set("pn_soleil", so)
+	_env.background_color = (etat["ciel_horizon"] as Color).lerp(etat["ciel_haut"], 0.5).linear_to_srgb()
+	if nuit:
+		var cs: Array = CycleJour.couleur_energie(Color(pj.x, pj.y, pj.z) * (CycleJour.DIRECTE_RELIEF * ks))
+		var ca: Array = CycleJour.couleur_energie(Color(pj.x, pj.y, pj.z) * (CycleJour.AMBIANTE_RELIEF * ks))
+		_soleil.light_color = cs[0]
+		_soleil.light_energy = cs[1]
+		_env.ambient_light_color = ca[0]
+		_env.ambient_light_energy = ca[1]
+	else:
+		_soleil.light_color = etat["couleur_soleil"]
+		_soleil.light_energy = 1.2
+		_env.ambient_light_color = AMBIANCE_WEB if _compat else AMBIANCE_PC
+		_env.ambient_light_energy = AMBIANCE_DEHORS
+	RenderingServer.global_shader_parameter_set("pn_jour", pj)
+	RenderingServer.global_shader_parameter_set("pn_soleil", etat["dir_lumiere"])
 	EG.matiere().set_shader_parameter("heure", 10.2 if not nuit else 21.6)
 	print("vue %d %s : %s" % [k, _vues[0][1], e["n"]])
 	_attente = 5

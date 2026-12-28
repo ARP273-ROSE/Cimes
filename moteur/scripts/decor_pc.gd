@@ -8,6 +8,7 @@ extends Node3D
 ## barrage du Chevril en béton, parapet sur la crête. Pas dans la PWA (fichier hors du paquet web).
 
 const BatimentsReleves = preload("res://scripts/batiments_releves.gd")
+const Eglises = preload("res://scripts/eglises.gd")
 const FICHIER: String = "res://data/station/decor.bin"
 ## Côté des carrés de bâtiments. Page web : aucun fil de calcul, un carré se construit dans une image — petits, un par image.
 static func cote_carre() -> float:
@@ -27,7 +28,7 @@ var _mats: Dictionary = {}
 
 
 static func disponible() -> bool:
-	return decor_complet() or BatimentsReleves.disponible()
+	return decor_complet() or BatimentsReleves.disponible() or Eglises.disponible()
 
 
 ## Bâtiments de la carte, routes et barrages (decor.bin) : pas dans la page web, qui n'a que les bâtiments relevés.
@@ -88,6 +89,11 @@ func construire(r: ReliefBuilder) -> void:
 	relief = r
 	releves = BatimentsReleves.new()
 	releves.lire(BatimentsReleves.octets())
+	# églises et chapelles modelées (eglises.json) : leur propre nœud ; le bâtiment de la carte à leur place est écarté
+	eglises = Eglises.new()
+	eglises.lire(Eglises.octets())
+	add_child(eglises)
+	eglises.construire(_sol)
 	var f: FileAccess = FileAccess.open(DonneesStation.chemin("decor.bin", FICHIER), FileAccess.READ) if decor_complet() else null
 	if f == null:
 		if not releves.batiments.is_empty():
@@ -99,6 +105,10 @@ func construire(r: ReliefBuilder) -> void:
 			_bati_a_faire = {}
 			_carres_proches()
 			_t_lecture = maxi(1, Time.get_ticks_msec() - _t_debut)
+			_routes_faites = true
+			routes_pretes = true
+			_lus = true
+		elif not eglises.eglises.is_empty():      # (que des églises : rien d'autre à attendre)
 			_routes_faites = true
 			routes_pretes = true
 			_lus = true
@@ -186,6 +196,7 @@ func construire(r: ReliefBuilder) -> void:
 ## Bâtiments relevés (BatimentsReleves) : posés sur le sol affiché et rangés, corps par corps, avec ceux de la carte.
 ## Une entrée porte en plus le bâtiment et le numéro du corps.
 var releves: BatimentsReleves = null
+var eglises: Eglises = null
 var _n_releves: int = 0
 var _n_lampes: int = 0
 var _n_releves_ecartes: int = 0
@@ -195,6 +206,8 @@ var _releves_ecartes: Array = []
 func _poser_releves() -> void:
 	var t0: int = Time.get_ticks_msec()
 	for b in releves.batiments:
+		if eglises != null and eglises.couvre(b["c"]):      # (notre église à sa place ; option coupée : la sienne reste)
+			continue
 		if _releve_sur_gare(b):
 			_n_releves_ecartes += 1
 			_releves_ecartes.append(Vector2i(b["c"]))
@@ -742,7 +755,7 @@ func _trier_batiments(b: PackedByteArray, offs: PackedInt32Array, a: int, fin: i
 		var n: int = b[o]
 		var pts: PackedVector2Array = _suite_octets(b, o + 6, n)
 		var c: Vector2 = _centre(pts)
-		if (releves != null and releves.dans_zone(c)) or _sur_gare(pts, c):
+		if (releves != null and releves.dans_zone(c)) or (eglises != null and eglises.couvre(c)) or _sur_gare(pts, c):
 			out.append(null)
 		else:
 			out.append([pts, int(b[o + 1]), float(b.decode_u16(o + 2)) * 0.1, float(b.decode_u16(o + 4)) * 0.1, c])

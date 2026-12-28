@@ -131,3 +131,15 @@ def test_ni_sur_une_piste_ni_sous_une_ligne(station):
         b = shapely.Polygon(coins(f, o))
         for nom, marge, t in traits:
             assert t.distance(b) > marge, "%s %s : sur « %s »" % (f["id"], f["nom"], nom)
+
+
+def test_repli_option_coupee():
+    """Tant que « --eglises » manque, le module ne lit rien ; et le décor ne retire une église (carte ou relevé) que si le
+    module en dessine une à sa place. (Le banc banc_eglises.gd --repli le vérifie en marche.)"""
+    code = open(DEPOT / "moteur/scripts/eglises.gd", encoding="utf-8").read()
+    corps = code.split("static func octets()")[1].split("\n\n\n")[0]
+    assert corps.index("if not allumees():") < corps.index("DonneesStation.octets")
+    decor = open(DEPOT / "moteur/scripts/decor_pc.gd", encoding="utf-8").read()
+    lignes = [x.strip() for x in decor.split("\n") if "eglises.couvre(" in x]
+    assert len(lignes) == 2                       # la carte, les relevés
+    assert all("eglises != null and eglises.couvre(" in x for x in lignes)

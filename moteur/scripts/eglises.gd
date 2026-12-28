@@ -39,7 +39,14 @@ var n_tri: Vector2i = Vector2i.ZERO            # triangles de près, de loin (ba
 var pretes: bool = false
 
 
+## Coupé tant que ces églises n'ont pas été vues dans les stations : « --eglises » les allume. (À retirer une fois vues.)
+static func allumees() -> bool:
+	return "--eglises" in OS.get_cmdline_user_args()
+
+
 static func octets() -> PackedByteArray:
+	if not allumees():
+		return PackedByteArray()
 	var b: PackedByteArray = DonneesStation.octets("eglises.json", FICHIER)
 	return b if b.size() > 2 and b.size() <= TAILLE_MAX else PackedByteArray()
 
@@ -99,6 +106,9 @@ static func _piece_bonne(p: Variant, nt: int) -> bool:
 		if not _nombre(p[k], 20000.0):
 			return false
 	var n: int = (p as Array).size() - 1
+	# (la taille d'abord : la suite lit les cases une à une)
+	if p[0] != "R" and n != int(ARGUMENTS.get(p[0], -1)):
+		return false
 	var genres: Array = []
 	var ct: Array = []
 	match p[0]:
@@ -127,8 +137,6 @@ static func _piece_bonne(p: Variant, nt: int) -> bool:
 		"F":
 			genres = [p[8]]
 			ct = [p[9]]
-	if p[0] != "R" and n != int(ARGUMENTS.get(p[0], -1)):
-		return false
 	return genres.all(func(g: Variant) -> bool: return int(g) >= 0 and int(g) <= 15) and ct.all(func(c: Variant) -> bool: return int(c) >= 0 and int(c) < nt)
 
 
@@ -152,6 +160,7 @@ func couvre(p: Vector2) -> bool:
 func construire(sol: Callable) -> void:
 	if eglises.is_empty():
 		pretes = true
+		set_process(false)
 		return
 	for e in eglises:
 		_asseoir(e, sol)
@@ -354,6 +363,8 @@ static func tableaux(e: Dictionary, loin: bool) -> Array:
 					continue
 				t.encre(int(p[5]), co[int(p[6])])
 				_pose(t, Vector3(a[0], a[2], a[1]), deg_to_rad(float(p[4])), a[6], a[7])
+				if int(p[5]) == 15 and a[2] < 0.3 and not loin:
+					_perron(t, Vector2(a[0], a[1]), deg_to_rad(float(p[4])), a[6] + 0.5, a[2] - 0.03, bas)
 			"C":
 				if loin:
 					continue
@@ -468,6 +479,8 @@ static func _volume(t: Toile, a: Array, toit: int, gm: int, cm: Color, gt: int, 
 		var f: Array = [Vector3(u, y0, w0), Vector3(u, y0, w1), Vector3(u, h1_, w1)]
 		if pignon:
 			f.append(Vector3(u, hf, wm))
+		elif toit == 7:
+			f.append_array([Vector3(u, (he + hf) * 0.5, wm + dw * 0.5), Vector3(u, (he + hf) * 0.5, wm - dw * 0.5)])
 		f.append(Vector3(u, h0, w0))
 		t.face(f, Vector3(1 if k == 1 else -1, 0, 0))
 	if toit == 4:
@@ -482,7 +495,7 @@ static func _volume(t: Toile, a: Array, toit: int, gm: int, cm: Color, gt: int, 
 		return
 	var p: float = (hf - he) / maxf(dw, 0.1)
 	var yb: float = he - p * deb
-	var c0: float = dw * 0.9 if toit == 3 or toit == 7 else 0.0          # recul du faîtage aux croupes
+	var c0: float = dw * (0.45 if toit == 7 else 0.9) if toit == 3 or toit == 7 else 0.0          # recul du faîtage aux croupes
 	var c1: float = dw * 0.9 if toit == 2 or toit == 3 else 0.0
 	c0 = minf(c0, (u1 - u0) * 0.5)
 	c1 = minf(c1, (u1 - u0) * 0.5)
@@ -491,8 +504,14 @@ static func _volume(t: Toile, a: Array, toit: int, gm: int, cm: Color, gt: int, 
 	var f1: float = u1 - c1 if c1 > 0.0 else u1 + d0
 	for sg in [-1.0, 1.0]:
 		var wr: float = wm + sg * (dw + deb)
+		if toit == 7:                  # demi-croupe de façade : le pignon monte à mi-toit, la croupe coiffe le reste
+			_pan(t, [Vector3(u0 - d0, yb, wr), Vector3(u1 + d0, yb, wr), Vector3(f1, hf, wm), Vector3(f0, hf, wm), Vector3(u0 - d0, (he + hf) * 0.5, wm + sg * dw * 0.5)],
+				gt, ct, Vector3(0, 1, sg), [true, true, false, false, true])
+			continue
 		_pan(t, [Vector3(u0 - d0, yb, wr), Vector3(u1 + d0, yb, wr), Vector3(f1, hf, wm), Vector3(f0, hf, wm)], gt, ct, Vector3(0, 1, sg), [true, c1 == 0.0, false, c0 == 0.0])
-	if c0 > 0.0:
+	if toit == 7:
+		_pan(t, [Vector3(u0 - d0, (he + hf) * 0.5, wm - dw * 0.5), Vector3(u0 - d0, (he + hf) * 0.5, wm + dw * 0.5), Vector3(f0, hf, wm)], gt, ct, Vector3(-1, 1, 0), [true, false, false])
+	elif c0 > 0.0:
 		_pan(t, [Vector3(u0 - d0, yb, wm - dw - deb), Vector3(u0 - d0, yb, wm + dw + deb), Vector3(f0, hf, wm)], gt, ct, Vector3(-1, 1, 0), [true, false, false])
 	if c1 > 0.0:
 		_pan(t, [Vector3(u1 + d0, yb, wm - dw - deb), Vector3(u1 + d0, yb, wm + dw + deb), Vector3(f1, hf, wm)], gt, ct, Vector3(1, 1, 0), [true, false, false])
@@ -593,6 +612,27 @@ static func _pose(t: Toile, p: Vector3, dir: float, hw: float, h: float) -> void
 		s.append(o + tg * q.x + Vector3(0, q.y, 0))
 		uv.append(q)
 	t.face(s, nm, uv, Vector2(hw, maxf(h, 0.0) if g != 11 else 0.0))
+
+
+## Palier de pierre et marches sous une porte, là où le terrain descend devant elle (sous la neige si le sol est plat).
+static func _perron(t: Toile, c: Vector2, dir: float, hw: float, haut: float, bas: float) -> void:
+	var nm: Vector3 = Vector3(cos(dir), 0, sin(dir))
+	var tg: Vector3 = Vector3(nm.z, 0, -nm.x)
+	var o: Vector3 = Vector3(c.x, 0, c.y)
+	var n: int = clampi(int((haut - bas) / 0.17), 1, 12)
+	var d0: float = -0.2
+	t.encre(2, Color(0.60, 0.58, 0.54))
+	for k in range(n):
+		var y: float = haut - 0.17 * k
+		var d1: float = 1.2 + 0.32 * k
+		var a: Vector3 = o - tg * hw
+		var b: Vector3 = o + tg * hw
+		t.face([a + nm * d0 + Vector3(0, y, 0), b + nm * d0 + Vector3(0, y, 0), b + nm * d1 + Vector3(0, y, 0), a + nm * d1 + Vector3(0, y, 0)], Vector3.UP)
+		var pied: float = y - 0.17 if k < n - 1 else bas
+		t.face([a + nm * d1 + Vector3(0, pied, 0), b + nm * d1 + Vector3(0, pied, 0), b + nm * d1 + Vector3(0, y, 0), a + nm * d1 + Vector3(0, y, 0)], nm)
+		for f in [[a, -tg], [b, tg]]:
+			t.face([f[0] + nm * d0 + Vector3(0, bas, 0), f[0] + nm * d1 + Vector3(0, bas, 0), f[0] + nm * d1 + Vector3(0, y, 0), f[0] + nm * d0 + Vector3(0, y, 0)], f[1])
+		d0 = d1
 
 
 static func _colonne(t: Toile, c: Vector2, y0: float, y1: float, r: float) -> void:
