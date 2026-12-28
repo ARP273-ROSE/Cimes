@@ -2251,8 +2251,11 @@ func _quais_cabine(g: Node3D, aval: bool) -> void:
 	# le pas franchit, SkieurJoueur.MARCHE_MAX)
 	var y: float = H_CABLE_GARE - (VehiculeRemontee.h_susp_cabine_ligne(String(name), famille, places_tc()) + 0.10 + 2.25) + 0.20
 	var faces: PackedVector3Array = PackedVector3Array()
+	# (gare décrite par la station : son sol à elle, « sol » de la fiche — le béton de la Perdrix de 1974 était couvert
+	# de caoutchouc noir ; images du 28/12/2026)
+	var dessus: String = String(GareFunitel.fiche(self, aval).get("sol", "caoutchouc_pastilles"))
 	var bandes: Array = [[QUAI_DEMI_CABINE + QUAI_JEU, QUAI_DEMI_CABINE + QUAI_JEU + QUAI_NEZ, "jaune_securite"],
-		[QUAI_DEMI_CABINE + QUAI_JEU + QUAI_NEZ, QUAI_DEMI_CABINE + QUAI_JEU + QUAI_LARGEUR, "caoutchouc_pastilles"]]
+		[QUAI_DEMI_CABINE + QUAI_JEU + QUAI_NEZ, QUAI_DEMI_CABINE + QUAI_JEU + QUAI_LARGEUR, dessus]]
 	for bd in bandes:
 		var st: SurfaceTool = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
