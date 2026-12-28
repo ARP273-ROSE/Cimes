@@ -16,7 +16,9 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [x] `bench_perf_3d.gd` repris du projet frère, vert ; mise à jour 0.2.33 → 0.2.36 réussie sur le PC de l'utilisateur, décors intacts, Sancy ouvert et refermé
 - [x] relief HD des Portes du Soleil enfin accepté par le jeu (92d70c8 : borne à 500 m d'altitude) ; bibliothèques reconstruites, vérifié sur le PC
 - [x] bâtiments réalistes : pilote Val Thorens fait et montré le 28/12 (5202ed7, be153e2, 6492017, b4353aa) : écart de toit médian 2,53 → 0,11 m, 98 façades sur 368 lues sur photo, le reste ESTIMÉ ; donnée à copier dans target/releves/les-3-vallees/moteur au prochain paquet (build/batiments/). Reste : murs presque noirs la nuit, blancs trop vifs, routes. **Validé par l'utilisateur le 28/12** : extension village par village (b29_)
-- [x] villages des 3 Vallées (2142c60, fbf4de4) : 3 988 bâtiments, toits à 0,13 m du lidar (médiane), nuit et teintes corrigées. Restes : trois vues au retour du PC, `batiments.bin` et paquet à refaire, page web plantée 2 fois sur 3 dans le navigateur du NAS (cause inconnue, À ESSAYER sur tablette avant de publier). Puis groupes 2 à 7
+- [x] villages des 3 Vallées (2142c60, fbf4de4) : 3 988 bâtiments, toits à 0,13 m du lidar (médiane), nuit et teintes corrigées.
+- [x] villages de Chamonix (4 675 bâtiments, 4559b7c), Tignes et Val d'Isère (1 243), Portes du Soleil (3 559, 53a0e88) : toits à 0,10 m du lidar (médiane), 265 façades lues sur photo ; murs trop sombres sur la page web corrigés (fed72ae) ; plantage web : sans doute le NAS à court de mémoire, aucun en six passages refaits
+- [ ] villages, restes : teintes et coût à voir sur PC (groupes 2 à 4, `b29_m2`, `b29_v3`) ; fichiers prêts dans build/batiments_publication (quatre stations ; Tignes : à poser dans moteur/data/station) ; page web à essayer sur tablette (1,4 Go) ; groupes 5 à 7 (Arcs-La Plagne, Oisans, Auvergne, Praz de Lys) : fiches prêtes, aucune image vue
 - [x] accélérations par type (9093c90) : TSD 0,16 m/s² (10 reprises mesurées), TCD 0,17 (une mesure), TSF 0,20 et 3S 0,15 (ESTIMÉS) ; un TSF démarre en 11,5 s au lieu de 50. Restes : deux postes en réseau, portillons et cadence ; mesures à demander à l'utilisateur (arrêt complet en TSF et en 3S) ; funitel laissé à 50 s, à lui demander. **Funiculaires, téléphériques et téléskis : ne pas toucher à leurs accélérations sans lui demander**
 - [ ] belles églises savoyardes : 527 édifices, 19 soignés, dans le jeu mais coupés sans `--eglises` (7b0dded, f48e388) ; vues sur le NAS de jour et de nuit. Reste au retour du PC : vues à Chamonix, 3 Vallées, Portes du Soleil, web, nuit à juger (pierre et flèches sombres), chapelle du Lioran, façades de Chamonix et de Zermatt ; puis retrait de l'option et dix paquets. Aucun `batiments.bin` refait publié sans le repli de b29_
 
@@ -39,6 +41,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [ ] Perdrix 1974 : hauteurs auditées (eaa69b7), images de la gare du bas et des garages à voir, puis paquet du Sancy
 - [ ] `moteur_cimes/empreintes.json` à régénérer à la fin du lot, après contrôle des 67 groupes changés
 - [ ] cabines de 6 places et moins sur quai bas ; Teppes et Blaireau ; fiches douteuses (Girose, Éterlou, Plaine des Moutons, Orelle-Caron, Planards, École)
+- [x] sols des gares : une seule surface par endroit ou 3 cm d'écart réel (706ff0f) ; Cases et Fontaines relevés (4e1eeee) ; rapport h28_ attendu
 - [ ] sols qui clignotent : plancher des cabines à quai, Fornet du bas, Helbronner à remesurer
 
 **Étape 3 — fluidité, chargement, réseau, sécurité**
