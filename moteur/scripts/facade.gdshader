@@ -11,8 +11,12 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 // Le rendu du web assombrit l'image en sortie ; le relief se corrige par la même puissance (ReliefBuilder.GAMMA_WEB).
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 const float GAMMA_IMAGE = 0.625;
+// Le jour, les murs y sortaient à 0,2–0,7 fois leur clarté sur PC (la neige, elle, était juste) : il y manque une lumière
+// d'appoint presque constante, réglée sur les mêmes vues prises sur PC (28/12/2026).
+const float APPOINT_JOUR = 0.15;
 #else
 const float GAMMA_IMAGE = 1.0;
+const float APPOINT_JOUR = 0.0;
 #endif
 
 uniform int genre = 0;
@@ -180,6 +184,7 @@ void fragment() {
 	float k_lampes = g == 4 ? 0.06 : 0.35;
 	ALBEDO = pow(c, vec3(GAMMA_IMAGE)) * mix(1.0, k_lampes, nuit);
 	EMISSION = pow(lueur + c * pn_jour * loi * nuit * (1.0 - k_lampes) * (1.0 - vitre), vec3(GAMMA_IMAGE));
+	EMISSION += APPOINT_JOUR * pn_jour * (g == 4 ? 0.0 : (1.0 - nuit) * (1.0 - vitre));
 	ROUGHNESS = rugueux;
 	METALLIC = 0.0;
 	SPECULAR = 0.25;
