@@ -1678,6 +1678,9 @@ var _relief_client_t: int = 0          # relief prêt, piloté par le programme 
 var _ecran: Control = null
 var _voile_depuis: int = 0
 var _pose_depuis: int = 0
+var _place_skieur: Vector3 = Vector3.INF
+var _sol_vu: bool = false
+var _images_posees: int = 0            # images depuis la pose du skieur, trains et édifices prêts
 var _bati_max: int = 0
 var _fini_depuis: int = 0
 
@@ -1692,6 +1695,42 @@ func _voiler() -> void:
 	set_process(true)
 
 
+## Derrière l'écran : le sol sous le skieur se construit tout de suite, et le skieur attend à sa place. Sans relief au mètre
+## (page web), ce sol vient par morceaux, au fil des images : à une image par seconde, le skieur tombait dessous et le
+## joueur arrivait sous la neige (essais du 28/12/2026). Vrai quand le sol est là.
+func _sol_du_skieur(sk: Node3D, collisions: Variant) -> bool:
+	if not collisions is CollisionsJeu or sk.get("support") != null or sk.get("embarque") == true:
+		return true
+	var c: CollisionsJeu = collisions
+	if _place_skieur == Vector3.INF:
+		_place_skieur = sk.global_position
+		c.assurer_autour(_place_skieur)
+		# (les morceaux de relief les plus proches de lui d'abord, le reste du carré se finit en jeu)
+		var pres: Array = []
+		var autres: Array = []
+		for t in c._taches:
+			var args: Array = (t as Callable).get_bound_arguments()
+			if (t as Callable).get_method() == &"_terrain" and args.size() > 1 and args[1] is Rect2:
+				var r: Rect2 = args[1]
+				var q: Vector2 = Vector2(_place_skieur.x, _place_skieur.z)
+				pres.append([q.clamp(r.position, r.end).distance_squared_to(q), pres.size(), t])
+			else:
+				autres.append(t)
+		pres.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1]))
+		c._taches = pres.map(func(x: Array) -> Callable: return x[2]) + autres
+	if sk.global_position.y < _place_skieur.y - 0.5:
+		sk.global_position = _place_skieur
+		sk.set("velocity", Vector3.ZERO)
+	if c._taches.is_empty() or _sol_vu:
+		return true
+	var rayon: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_place_skieur + Vector3.UP, _place_skieur + Vector3.DOWN * 3.0)
+	rayon.exclude = [(sk as CollisionObject3D).get_rid()]
+	_sol_vu = not sk.get_world_3d().direct_space_state.intersect_ray(rayon).is_empty()
+	if not _sol_vu:
+		c._avancer(Time.get_ticks_usec() + int(_tranche * 1000.0))
+	return _sol_vu
+
+
 func _edifices_prets(n: Node) -> bool:
 	var ed: Node = n.get_node_or_null("Edifices")
 	return ed != null and ed.get("pret") == true
@@ -1702,6 +1741,9 @@ func _edifices_prets(n: Node) -> bool:
 ## reste de l'image, pour que le décor ne prenne pas des minutes sans figer l'écran. En jeu : 4 ms (DecorPC.TRANCHE_MS),
 ## dès que tout est prêt, avant que l'écran se lève.
 const IMAGE_ECRAN_MS: float = 50.0
+## Trains et décor naissent quelques images après la pose du skieur. Sur une machine à une image par seconde, trois secondes
+## passaient avant : l'écran se levait sur une station vide.
+const IMAGES_ATTENTE: int = 20
 const TRANCHE_ECRAN_MAX_MS: float = 60.0
 var _hors_tranche: float = 30.0        # durée lissée de l'image sans la part du décor (ms)
 var _tranche: float = 4.0
@@ -1778,6 +1820,8 @@ func _process(_duree: float) -> void:
 		if pose:
 			if _pose_depuis == 0:
 				_pose_depuis = maintenant
+			if not _sol_du_skieur(sk as Node3D, collisions):
+				reste = true
 			var etapes: Array = [["remontees", n.get("remontees"), 0.13], ["pistes", n.get("domaine"), 0.10]]
 			for et in etapes:
 				if et[1] != null and (et[1] as Object).get("pret") != true:
@@ -1795,7 +1839,7 @@ func _process(_duree: float) -> void:
 				if not reste:
 					cle = "decor"
 				reste = true
-			elif decor != null or maintenant - _pose_depuis > 3000:
+			elif decor != null or not DecorPC.disponible() or (_images_posees > IMAGES_ATTENTE and maintenant - _pose_depuis > 3000):
 				p += 0.15
 			else:
 				reste = true
@@ -1805,10 +1849,13 @@ func _process(_duree: float) -> void:
 				if not reste:
 					cle = "trains"
 				reste = true
-			elif trains != null or _guet_trains == null or maintenant - _pose_depuis > 3000:
+			elif trains != null or _guet_trains == null or (_images_posees > IMAGES_ATTENTE and maintenant - _pose_depuis > 3000):
 				p += 0.05
 			else:
 				reste = true
+			_images_posees += 1
+			if (trains != null and trains.get("pret") != true) or (edif != null and edif.get("pret") != true):
+				_images_posees = 0
 			if not reste:
 				cle = "pret"
 				p = 1.0
@@ -1822,6 +1869,8 @@ func _process(_duree: float) -> void:
 			if _fini_depuis == 0:
 				_fini_depuis = maintenant
 			fini = fini or maintenant - _fini_depuis > 700
+		elif pose:
+			_fini_depuis = 0           # (une étape créée entre-temps : décor né après les trains)
 		# derrière l'écran, la fluidité ne compte pas : la préparation prend presque toute l'image
 		if relief.get("budget_us") != null:
 			relief.set("budget_us", 3000 if fini else 150000)
@@ -1837,6 +1886,10 @@ func _process(_duree: float) -> void:
 				n.set("_t_decor", 0.0)
 			if n.get("domaine") is DomaineSkiable:
 				(n.get("domaine") as DomaineSkiable).tranche_us = part * 1000
+			for nom_n in ["Trains", "Edifices"]:
+				var annexe: Node = n.get_node_or_null(nom_n)
+				if annexe != null:
+					annexe.set("tranche_us", part * 1000 if _fini_depuis == 0 else 0)
 	if fini:
 		_voile.queue_free()
 		_voile = null

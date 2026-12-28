@@ -92,6 +92,9 @@ func preparer(main: Node) -> void:
 
 ## Préparation étape par étape : avec un écran, ETAPES_US par image (une étape au moins) ; sans écran, d'un trait.
 const ETAPES_US: int = 12000
+## Part de chaque image donnée à la pose, en µs : l'écran d'attente l'élargit (porte.gd). 0 en jeu : un morceau de voie par
+## image. Un seul par image derrière l'écran, et l'attente durait autant d'images que de morceaux : des minutes sur un PC lent.
+var tranche_us: int = 0
 var _edifices_poses: bool = false
 var _etapes: Array = []
 
@@ -2701,7 +2704,7 @@ func _maj_percees(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if not _etapes.is_empty():
-		_avancer_etapes(Time.get_ticks_usec() + ETAPES_US)
+		_avancer_etapes(Time.get_ticks_usec() + maxi(ETAPES_US, tranche_us))
 		return
 	# (les édifices se posent sur le sol d'avant les percées, dans l'ordre de toujours)
 	if not _edifices_poses:
@@ -2719,15 +2722,21 @@ func _process(delta: float) -> void:
 
 func _process_corps(delta: float) -> void:
 	if not pret:
-		# morceaux de voie cuits : un par image
+		# morceaux de voie cuits : un par image, plus derrière l'écran d'attente (tranche_us)
+		var fin_pose: int = Time.get_ticks_usec() + tranche_us
 		var c: Variant = null
-		_verrou.lock()
-		if not _cuits.is_empty():
-			c = _cuits.pop_front()
-		_verrou.unlock()
-		if c != null:
+		while true:
+			c = null
+			_verrou.lock()
+			if not _cuits.is_empty():
+				c = _cuits.pop_front()
+			_verrou.unlock()
+			if c == null:
+				break
 			_poser_morceau(c)
-		elif _tache_voie >= 0 and WorkerThreadPool.is_task_completed(_tache_voie):
+			if Time.get_ticks_usec() >= fin_pose:
+				break
+		if c == null and _tache_voie >= 0 and WorkerThreadPool.is_task_completed(_tache_voie) and _cuits.is_empty():
 			WorkerThreadPool.wait_for_task_completion(_tache_voie)
 			_tache_voie = -1
 			for l0 in lignes:

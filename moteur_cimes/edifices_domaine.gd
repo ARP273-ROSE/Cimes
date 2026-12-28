@@ -323,6 +323,7 @@ func preparer(main: Node, seul: int = -1) -> void:
 
 
 const ETAPES_US: int = 12000
+var tranche_us: int = 0              # part élargie derrière l'écran d'attente (porte.gd)
 var _etapes: Array = []
 var _rang_etape: int = 0
 
@@ -1032,7 +1033,7 @@ func _process(delta: float) -> void:
 	if not _etapes.is_empty():
 		var tr: Node = get_parent().get_node_or_null("Trains") if get_parent() != null else null
 		if tr == null or not bool(tr.call("en_preparation")):
-			_avancer_etapes(Time.get_ticks_usec() + ETAPES_US)
+			_avancer_etapes(Time.get_ticks_usec() + maxi(ETAPES_US, tranche_us))
 		return
 	if ascenseurs.is_empty() or _main == null:
 		return
