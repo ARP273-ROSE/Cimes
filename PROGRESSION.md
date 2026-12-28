@@ -10,12 +10,14 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [x] pinces des funitels (89fe557 : 0,2 cm au pire sur neuf lignes) et télécabine de la Perdrix de 1974 (39c1cd2). Restes : P0, quai du bas à l'étage, garages vides, P2 et P3 trop déviés, `banc_versions` à rejouer, seuil du funitel à voir, quatre pinces sans cabine vues une fois au sol à Péclet. **Paquet du Sancy à publier avec ou après le nouveau jeu, jamais avant**
 - [ ] classiques de haute montagne manquants (k28_)
 - [x] écran de chargement (2aa9dc4, aa29b6f) : chariot sur la tangente du câble, caisse verticale, 0,35–1,8 ms au lieu de 18 ms par image ; reste : à voir pendant un vrai chargement (l28_ch3n), navigateur réel
-- [ ] lanceur : tri par pays et massif, dessin, menus refaits après audit (n29_)
+- [x] lanceur : tri par pays et massif, dessin, menus (489adf8, f2aa3c3, 2350ac7). Restes : essai sous Windows, images des Portes du Soleil et de Tignes à refaire avec leur décor HD
+- [x] relief HD des Portes du Soleil enfin accepté par le jeu (92d70c8 : borne à 500 m d'altitude) ; bibliothèques reconstruites, vérifié sur le PC
 - [x] bâtiments réalistes : pilote Val Thorens fait et montré le 28/12 (5202ed7, be153e2, 6492017, b4353aa) : écart de toit médian 2,53 → 0,11 m, 98 façades sur 368 lues sur photo, le reste ESTIMÉ ; donnée à copier dans target/releves/les-3-vallees/moteur au prochain paquet (build/batiments/). Reste : murs presque noirs la nuit, blancs trop vifs, routes. **Validé par l'utilisateur le 28/12** : extension village par village (b29_)
 - [ ] accélérations par type (demande du 28/12) : 50 s pour toutes aujourd'hui (`T_DEMARRAGE`) ; TSF, TCD, TSD et 3S à régler d'après les relevés de l'utilisateur (v28_). **Funiculaires, téléphériques et téléskis : ne pas toucher à leurs accélérations sans lui demander**
 - [ ] belles églises savoyardes (demande du 28/12) : clochers à bulbe et flèches d'après relevés et photos, style propre à chaque région (e28_)
 
 **Étape 2 — défauts connus des remontées, tous les bancs au vert**
+- [ ] emblème d'aigle dessiné sur les cabines de Val d'Isère et de Tignes : à comparer à la règle « aucun logo », à trancher avec l'utilisateur
 - [ ] Caron (3 Vallées), Rosaël, Montalbert, Patrullarve, Eau d'Olle, Lièvre Blanc ; quatre échecs de `banc_pinces`
 - [ ] skieur emporté 400 m par le flanc d'une cabine (cause inconnue) ; télécabine de 10 places où l'on traverse la porte fermée ; piéton qui traverse les sièges
 - [ ] **pannes réalistes** (demande du 28/12 : « balancement excessif » annoncé alors que la cabine ne bougeait pas ; cause : panne tirée au sort, texte et vitesse seulement) : toutes les pannes auditées, l'état physique d'abord, le message ensuite (agent p28_, docs/PANNES.md)
