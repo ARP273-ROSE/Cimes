@@ -8,6 +8,13 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
+// Le rendu du web assombrit l'image en sortie ; le relief se corrige par la même puissance (ReliefBuilder.GAMMA_WEB).
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+const float GAMMA_IMAGE = 0.625;
+#else
+const float GAMMA_IMAGE = 1.0;
+#endif
+
 uniform int genre = 0;
 global uniform vec3 pn_jour;
 global uniform vec3 pn_soleil;
@@ -171,8 +178,8 @@ void fragment() {
 		loi = clamp(loi, 0.92 * loi_neige, loi_neige);
 	}
 	float k_lampes = g == 4 ? 0.06 : 0.35;
-	ALBEDO = c * mix(1.0, k_lampes, nuit);
-	EMISSION = lueur + c * pn_jour * loi * nuit * (1.0 - k_lampes) * (1.0 - vitre);
+	ALBEDO = pow(c, vec3(GAMMA_IMAGE)) * mix(1.0, k_lampes, nuit);
+	EMISSION = pow(lueur + c * pn_jour * loi * nuit * (1.0 - k_lampes) * (1.0 - vitre), vec3(GAMMA_IMAGE));
 	ROUGHNESS = rugueux;
 	METALLIC = 0.0;
 	SPECULAR = 0.25;

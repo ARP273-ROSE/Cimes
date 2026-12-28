@@ -4,6 +4,13 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never;
 
+// Le rendu du web assombrit l'image en sortie ; le relief se corrige par la même puissance (ReliefBuilder.GAMMA_WEB).
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+const float GAMMA_IMAGE = 0.625;
+#else
+const float GAMMA_IMAGE = 1.0;
+#endif
+
 global uniform vec3 pn_jour;
 global uniform vec4 pn_meteo;
 varying float nuit;
@@ -19,6 +26,6 @@ void vertex() {
 
 void fragment() {
 	float d = length(VERTEX);
-	ALBEDO = COLOR.rgb * COLOR.rgb * nuit * exp(-d * pn_meteo.x);
+	ALBEDO = pow(COLOR.rgb, vec3(2.0 * GAMMA_IMAGE)) * nuit * exp(-d * pn_meteo.x);
 	ALPHA = 1.0;
 }
