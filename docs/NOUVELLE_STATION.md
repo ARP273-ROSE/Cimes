@@ -410,7 +410,8 @@ OpenStreetMap et swisstopo n'ont pas toutes les grandes classiques. Étape à fa
    un nom de lieu peut tomber sur un homonyme ou au-dessus du passage.
 5. Relancer `haute_montagne.py` : les tracés entrent avec « (tracé estimé) » dans leur nom et comptent tout entiers ESTIMÉS.
 6. Skier chacun avec `cimes/banc_ski_itineraire.gd` et noter le résultat dans `essai` (« pas encore skiée » ou « skiée de bout
-   en bout ») ; un tracé qui échoue est corrigé ou retiré avant publication. Départ à 40 m du bout du câble (automatique). Barre réelle : panneau DANGER et note, on n'aplanit pas le relief.
+   en bout ») ; un tracé qui échoue est corrigé ou retiré avant publication. Départ à 40 m du bout du câble (automatique).
+   Ne pas partir du fil d'une arête, ni traverser le départ d'une remontée : le skieur tombe, ou y est embarqué. Barre réelle : panneau DANGER et note, on n'aplanit pas le relief.
 
 **Sources permises** : OpenStreetMap (`piste:type=skitour`, descentes `freeride` sans numéro, relations `route=piste` et
 `route=ski` ; ODbL) ; « Itinéraires à ski » de swisstopo (données ouvertes, « © swisstopo » ajouté aux crédits), en

@@ -205,6 +205,8 @@ func _suivre() -> void:
 	if not fini and _t_prog > 150.0:
 		_arrets.append([roundf(_abs[_i]), Vector2i(q), snappedf(sk.vitesse_ski(), 0.1), sk.chausse])
 	if not fini and _arrets.is_empty() and not sk.a_terre():
+		if _s_pied >= 0.0 and sk.chausse:
+			sk.basculer_ski(true)       # (déchaussage refusé en glissant : réessayé, sinon il « marche » à ski et repart en arrière)
 		var plus_bas: int = mini(_i + 5, _pts.size() - 1)
 		if _s_pied < 0.0 and sk.chausse and _t_prog > 8.0 and not _coupe and _h(q) - _h(_pts[plus_bas]) > 6.0:
 			# (épingle dans une pente régulière : il la coupe à ski, une fois par endroit, au lieu de descendre à pied)
