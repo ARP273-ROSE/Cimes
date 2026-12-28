@@ -1,6 +1,7 @@
 ## Images longues du chargement : où passe le temps ? (28/12/2026)
 ##   godot --path moteur -s cimes/banc_gels.gd -- --mode=normal --depart=domaine --station=X.cimes [--seuil=250] [--apres=12]
 ##       [--capture=dossier] [--points=x,z,hauteur,cap;…]
+##       [--quitter=secondes]      ferme le jeu en plein chargement (sortie propre attendue, code 0)
 ## Chaque image est découpée par des repères posés dans la boucle du moteur : physique (du premier pas aux scripts),
 ## scripts (_process de tous les nœuds), arbre (appels différés, transformations), dessin (de frame_pre_draw à
 ## frame_post_draw), hors (de la fin du dessin à l'image suivante). Pour une image de plus de --seuil ms : ce découpage,
@@ -18,6 +19,7 @@ class Repere extends Node:
 var _seuil: float = 250.0
 var _apres: float = 12.0
 var _capture: String = ""
+var _quitter: float = 0.0
 var _t0: int = 0
 var _m: PackedInt64Array = PackedInt64Array([0, 0, 0, 0, 0, 0])      # 1 physique, 2 scripts, 3 fin scripts, 4 dessin, 5 fin dessin
 var _ou: int = 0
@@ -45,6 +47,8 @@ func _initialize() -> void:
 			_seuil = float(a.get_slice("=", 1))
 		elif a.begins_with("--apres="):
 			_apres = float(a.get_slice("=", 1))
+		elif a.begins_with("--quitter="):
+			_quitter = float(a.get_slice("=", 1))
 		elif a.begins_with("--capture="):
 			_capture = a.trim_prefix("--capture=")
 	_t0 = Time.get_ticks_usec()
@@ -269,6 +273,14 @@ func _suivre() -> void:
 	elif _vu and _fin_ecran == 0:
 		_fin_ecran = t
 		print("FIN_ECRAN à %.1f s" % ((t - _t0) / 1e6))
+	if _quitter > 0.0 and t - _t0 > int(_quitter * 1e6) and not _fermeture:
+		_fermeture = true
+		_stop = true
+		_garde.wait_to_finish()
+		print("BANC_GELS quitte en plein chargement, à %.1f s : %s" % [(t - _t0) / 1e6, _etat()])
+		_main.queue_free()
+		quit(0)
+		return
 	if (_fin_ecran != 0 and t - _fin_ecran > int(_apres * 1e6)) or t - _t0 > 900000000:
 		_finir()
 
