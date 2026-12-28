@@ -666,6 +666,11 @@ def completer(releve: Path, complements: dict) -> dict:
             if not (isinstance(j, list) and len(j) in (2, 3) and all(isinstance(c, str) and (releve / f"{c}.json").is_file() for c in j[:2])
                     and (len(j) == 2 or j[2] in ("arret", "angle"))):
                 raise SystemExit(f"troncons : {j!r} n'est pas [clé du tronçon bas, clé du tronçon haut(, « arret » | « angle »)]")
+            # (la cabine passe d'un tronçon à l'autre sans changer de côté ; un tronçon sans fiche propre gardait la
+            # droite par défaut, l'autre la gauche de sa fiche — Olympe, Jardin Alpin, 28/12/2026)
+            cotes = [json.loads((releve / f"{c}.json").read_text(encoding="utf-8")).get("sens_droite") for c in j[:2]]
+            if cotes[0] != cotes[1]:
+                raise SystemExit(f"troncons : {j[0]} et {j[1]} montent de côtés opposés — réglage « sens » de l'un des deux")
         gares["jumelages"] = [[j[0], j[1], "continu"] for j in jum]
         for sorte, nom in (("arret", "arrets"), ("angle", "angles")):
             paires = [[j[0], j[1]] for j in jum if len(j) == 3 and j[2] == sorte]
