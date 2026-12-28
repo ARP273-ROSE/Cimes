@@ -177,6 +177,7 @@ func _image() -> void:
 	var mem: int = OS.get_static_memory_usage()
 	var vid: Array = [Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0]
 	_vid_max = maxf(_vid_max, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
+	_cumuler(t)
 	if ms >= _seuil and _f > 1:
 		var m1: int = _m[1] if _m[1] != 0 and _m[1] >= _debut else _debut
 		var s: String = "physique %.0f, scripts %.0f, arbre %.0f, dessin %.0f, hors %.0f" % [maxf(_m[2] - _debut, 0) / 1e3, (_m[3] - _m[2]) / 1e3,
@@ -212,6 +213,32 @@ func _image() -> void:
 	_pip = p
 	_debut = Time.get_ticks_usec()
 	_suivre()
+
+
+## Où passe le temps pendant que le décor se construit : total par phase de l'image et par système (ms).
+var _cumul: Dictionary = {}
+var _cumul_images: int = 0
+
+
+func _cumuler(t: int) -> void:
+	var dec: Variant = _main.get("decor") if _main != null else null
+	if dec == null:
+		return
+	if dec.get("pret") == true:
+		if _cumul_images > 0:
+			var noms: Array = _cumul.keys()
+			noms.sort_custom(func(a, b) -> bool: return float(_cumul[a]) > float(_cumul[b]))
+			var parts: PackedStringArray = PackedStringArray()
+			for n in noms.slice(0, 16):
+				parts.append("%s %.0f" % [n, _cumul[n]])
+			print("DECOR en %d images, total en ms : %s" % [_cumul_images, ", ".join(parts)])
+			_cumul_images = -1
+		return
+	_cumul_images += 1
+	for e in [["= physique", _m[2] - _debut], ["= scripts", _m[3] - _m[2]], ["= arbre", _m[4] - _m[3]], ["= dessin", _m[5] - _m[4]], ["= hors", t - _m[5]]]:
+		_cumul[e[0]] = float(_cumul.get(e[0], 0.0)) + float(e[1]) / 1e3
+	for n in Prof.image:
+		_cumul[n] = float(_cumul.get(n, 0.0)) + float(Prof.image[n]) / 1e3
 
 
 ## Réglages du rendu dont le changement recrée des textures ou des nuanceurs.

@@ -431,7 +431,9 @@ func _avancer_routes() -> void:
 ## un seul bâtiment à l'écran. Ici : un carré de CARRE m par tâche, TACHES_BATI à la fois, le plus proche de la caméra
 ## d'abord, posé dès qu'il est prêt (un par image). Autant de tâches que de cœurs libres (16/12/2026 : 3 avant ;
 ## chaque carré est calculé seul, le même quel que soit le nombre de tâches), --decor-fils=N les impose.
-const TACHES_BATI_MAX: int = 8
+## Trois au plus depuis le 28/12/2026 : au-delà les fils se gênent et ralentissent aussi le fil principal (vallée de
+## Chamonix, 24 fils, décor en 12 et 14 s à trois tâches, 16 à quatre, 22 à six ou huit).
+const TACHES_BATI_MAX: int = 3
 static var taches_bati_imposees: int = -1
 
 
@@ -916,9 +918,6 @@ func _process_corps(delta: float) -> void:
 		if _routes_tache >= 0 or not _routes_taches.is_empty() or not _routes_a_poser.is_empty():
 			_avancer_routes()
 	if _cases_det.is_empty() or OS.has_feature("web"):
-		return
-	# (les murs d'abord : linteaux et garde-corps posés avant eux flottaient dans le vide au début du jeu)
-	if _tache < 0 and not (_bati_a_faire.is_empty() and _bati_taches.is_empty()):
 		return
 	if _tache >= 0:
 		if not WorkerThreadPool.is_task_completed(_tache):
