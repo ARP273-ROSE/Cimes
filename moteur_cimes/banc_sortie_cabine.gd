@@ -6,7 +6,9 @@
 ##      plancher en hauteur, à moins de 3 m de sa place ; téléphérique : debout dans la cabine, libre) ; place
 ##      libérée (LigneRemontee._places_joueurs vide, plus de charge du joueur) ; 2 s après, ni rassis ni tombé
 ##      (pas plus de 0,5 m plus bas) ;
-##   B. portes en fermeture : ressortie_cabine() = 2, la touche E le laisse assis (refus poli).
+##   B. portes en fermeture : ressortie_cabine() = 2, la touche E le laisse assis (refus poli) ;
+##   C. posé debout dans une cabine aux portes fermées, sans y être monté (paroi traversée) : rendu au quai, pas emporté
+##      (28/12/2026 ; pas les téléphériques).
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_sortie_cabine.gd -- --mode=normal --station=X.cimes \
 ##       --lignes=clé,clé
 ## Sortie : BANC_SORTIE_CABINE OK / ECHEC (code 1).
@@ -171,7 +173,53 @@ func _tick() -> void:
 				_main.agir()
 				_verif("%s, portes en fermeture : refusé, reste assis" % _lg.name, r2 == 2 and not rm.a_bord.is_empty() and sk.assis != (_lg is Telepherique),
 					"ressortie %d, a_bord %s" % [r2, str(rm.a_bord.slice(1))])
-				_aller("init")
+				_aller("init" if _lg is Telepherique else "C_attente")
 			elif _t > 240.0:
 				_verif("%s : cabine en fermeture de portes" % _lg.name, false, "aucune en 240 s")
 				_aller("init")
+		"C_attente":
+			_dit_c = false
+			_i = _cabine_fermee(_lg)
+			if _i >= 0:
+				# (relevé ici seulement : relevé avant, portes entrouvertes, il se rasseyait dans la cabine où il était)
+				rm.a_bord = []
+				sk.embarque = false
+				sk.lever()
+				var v3: VehiculeRemontee = _lg.vehicule(_i)
+				var milieu: Vector3 = v3.place_assise(0)
+				_main.skieur.activer(v3.vers_monde(Vector3(0.0, milieu.y, 0.0)) + Vector3(0, 0.05, 0), 0.0)
+				sk.support = null
+				_p_sortie = sk.global_position
+				_aller("C_apres")
+			elif _t > 240.0:
+				_verif("%s : cabine portes fermées en gare" % _lg.name, false, "aucune en 240 s")
+				_aller("init")
+		"C_apres":
+			if not rm.a_bord.is_empty() and not _dit_c:
+				_dit_c = true
+				var l5: Vector3 = _lg.vehicule(rm.a_bord[1]).global_transform.affine_inverse() * sk.global_position
+				print("       C : assis à %.2f s dans %d (posé dans %d), portes fermées %s, zone %s, repère %s, refus %d" % [_t, rm.a_bord[1], _i,
+					_lg.portes_fermees(rm.a_bord[1]), _lg.zone(_lg._vehicules[rm.a_bord[1]][1]), l5.snappedf(0.01), sk.cabines_refusees])
+			if _t > 8.0:
+				var v4: VehiculeRemontee = _lg.vehicule(_i)
+				var l4: Vector3 = v4.global_transform.affine_inverse() * sk.global_position
+				var d4: float = Vector2(sk.global_position.x - _p_sortie.x, sk.global_position.z - _p_sortie.z).length()
+				_verif("%s, entré à travers la paroi d'une cabine fermée : rendu au quai, pas emporté" % _lg.name,
+					sk.support == null and rm.a_bord.is_empty() and Vector2(l4.x, l4.z).length() > 2.0 and d4 < 6.0,
+					"à %.1f m de l'entrée, à %.1f m de la cabine, porté %s, a_bord %s" % [d4, Vector2(l4.x, l4.z).length(), sk.support != null, str(rm.a_bord.slice(1))])
+				_aller("init")
+
+
+var _dit_c: bool = false
+
+
+## Cabine en gare aval dont les portes viennent de se fermer, prête à partir ; −1 : aucune.
+func _cabine_fermee(lg: LigneRemontee) -> int:
+	for i in range(lg.nombre_vehicules()):
+		var z: Array = lg.zone(lg._vehicules[i][1])
+		if z[0] != "gare_aval" or not lg.vehicule_a_jour(i):
+			continue
+		var reste: float = float(z[2]) - float(z[1]) - LigneRemontee.L_FREIN
+		if reste < -0.2 and reste > -1.2:
+			return i
+	return -1

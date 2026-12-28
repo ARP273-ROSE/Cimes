@@ -276,6 +276,9 @@ func _tick() -> void:
 			if not rm.a_bord.is_empty():
 				_y0 = sk.global_position.y
 				_aller("A_trajet")
+			elif _t > 5.0 and rm._repos <= 0.0 and _cabine_a_quai(_chaine[0], "gare_aval") >= 0:
+				# (par la porte ouverte : une cabine aux portes fermées ne prend plus personne à travers sa paroi)
+				_dans_cabine(_chaine[0], _cabine_a_quai(_chaine[0], "gare_aval"))
 			elif _t > 120.0:
 				_verif("A : pris en bas du premier tronçon", false, "rien en 120 s")
 				_fin()
@@ -286,7 +289,7 @@ func _tick() -> void:
 				_y_plancher = sk.global_position.y
 				_vers_quai(rm)
 				_aller("A_sortie")
-			elif rm.a_bord.is_empty() or _t > 400.0:
+			elif rm.a_bord.is_empty() or _t > maxf(400.0, 200.0 + 1.2 * _chaine[0].longueur_h() / _chaine[0].vitesse):
 				_verif("A : arrêt à la première intermédiaire", false, "%.0f s, %s" % [_t, _etat(rm)])
 				_fin()
 		"A_sortie":

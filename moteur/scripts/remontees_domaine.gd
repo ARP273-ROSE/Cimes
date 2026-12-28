@@ -2566,7 +2566,11 @@ func _surveiller_reste_cabine() -> void:
 	# tronçon — la suivre jetait le skieur à 61 m, banc du 11/12/2026, Jardin Alpin ; le relais le pose dans celle
 	# du tronçon voisin, au même endroit)
 	if lg.zone_vehicule(i) != "ligne":
-		skieur.global_position = xf * loc
+		# (le véhicule peut être reposé une image avant que sa zone change : on ne le suit pas à l'autre bout de la gare —
+		# 62 m pendant une image, Olympe 2 → 3, banc du 28/12/2026)
+		var p: Vector3 = xf * loc
+		if p.distance_to(skieur.global_position) < 15.0:
+			skieur.global_position = p
 		return
 	var aval: bool = _reste_cabine[2]
 	_reste_cabine = []
@@ -2643,6 +2647,9 @@ func _entrer_cabine(lg: LigneRemontee, p: Vector3) -> bool:
 		# (téléphérique portes fermées : on n'y entre pas à travers la paroi — comme _rejoindre_cabine ; relevé au banc
 		# Blauherd–Rothorn du 13/12/2026)
 		if lg.vaetvient() and lg is Telepherique and not (lg as Telepherique).portes_ouvertes():
+			continue
+		# (toutes les cabines, 28/12/2026 : poussé contre une cabine de 10 places aux portes fermées, il s'y retrouvait assis)
+		if not lg.vaetvient() and lg.portes_fermees(i):
 			continue
 		var v: VehiculeRemontee = lg.vehicule(i)
 		var loc: Vector3 = v.global_transform.affine_inverse() * p

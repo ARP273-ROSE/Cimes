@@ -2435,6 +2435,8 @@ func _corps_vehicule(i: int) -> void:
 		corps.add_child(cs)
 		if f[2]:
 			portes.append(cs)
+	if v.cabine and not portes.is_empty():
+		corps.set_meta("portes", portes)          # (portes fermées : on n'y entre pas, SkieurJoueur._cabine_fermee)
 	while _corps.size() < i:
 		_corps.append(null)
 	_corps.append([corps, portes])
@@ -4655,6 +4657,16 @@ func _corps_actif(i: int, actif: bool) -> void:
 	var couche: int = CollisionsJeu.COUCHE_VEHICULE if actif and not construction_cachee else 0
 	if co.collision_layer != couche:
 		co.collision_layer = couche
+
+
+## Cabine i aux portes fermées (vantaux pleins pour les collisions) ; faux pour un véhicule sans porte.
+func portes_fermees(i: int) -> bool:
+	if i >= _corps.size() or _corps[i] == null or (_corps[i][1] as Array).is_empty():
+		return false
+	for cs in _corps[i][1]:
+		if (cs as CollisionShape3D).disabled:
+			return false
+	return true
 
 
 ## Portes d'une cabine ouvertes ou fermées : collisions des vantaux (noyau C++).
