@@ -5,7 +5,7 @@ import pytest
 
 QtWidgets = pytest.importorskip("PyQt6.QtWidgets")
 from cimes_lanceur import fenetre as module  # noqa: E402
-from cimes_lanceur import i18n, packs, style  # noqa: E402
+from cimes_lanceur import dialogues, i18n, packs, style  # noqa: E402
 from cimes_lanceur.i18n import tr  # noqa: E402
 
 CAT = {n: {"taille": t, "sha256": c * 64, "version": c * 64, "url": "", "date": "2026-01-01T00:00:00Z"}
@@ -48,9 +48,8 @@ def banc(app, tmp_path, monkeypatch):
 
     monkeypatch.setattr(packs, "installer", installer)
     monkeypatch.setattr(module, "ATTENTE_COUPURE", 50)
-    monkeypatch.setattr(QtWidgets.QMessageBox, "question",
-                        lambda *a, **k: (B.questions.append(a[2]), QtWidgets.QMessageBox.StandardButton.Yes)[1])
-    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *a, **k: B.questions.append(a[2]))
+    monkeypatch.setattr(dialogues, "demander", lambda *a, **k: (B.questions.append(a[2]), True)[1])
+    monkeypatch.setattr(dialogues, "avertir", lambda *a, **k: B.questions.append(a[2]))
     i18n.definir_langue("fr")
     ouvertes = []
 
@@ -169,3 +168,34 @@ def test_pas_assez_de_place_dit_avant_de_commencer(banc, monkeypatch):
 def test_place_pour(tmp_path):
     faut, libre = packs.place_pour(tmp_path / "absent", CAT, list(CAT))
     assert faut == 6000 + 3000 + (200 << 20) and libre > 0
+
+
+def test_abandonner_efface_le_partiel_pas_le_decor_pose(banc, monkeypatch):
+    """Un décor en pause se jette sur demande ; celui qui est installé (on mettait à jour) reste."""
+    from types import SimpleNamespace
+    w = banc.ouvrir()
+    w._recevoir_catalogue(CAT)
+    d = packs.dossier(w.donnees, "grande")
+    d.mkdir(parents=True)
+    for f in ("relief.pnhd", "pack_hd.cimes"):
+        (d / f).write_bytes(b"x")
+    recu = packs.partiel(w.donnees, "grande", CAT["grande"])
+    recu.write_bytes(b"x" * 300)
+    voisin = packs.partiel(w.donnees, "petite", CAT["petite"])
+    voisin.write_bytes(b"x" * 300)
+    monkeypatch.setattr(w, "station_choisie", lambda: SimpleNamespace(ok=True, identifiant="grande", nom_affiche=lambda lg: "Grande"))
+    w._abandonner_decor()
+    assert not recu.exists() and voisin.exists() and packs.installe(w.donnees, "grande") and len(banc.questions) == 1
+
+
+def test_la_carte_est_la_des_le_debut_et_sait_reessayer(banc, monkeypatch):
+    """Liste illisible : la carte le dit et son bouton relit la liste (avant, le cadre n'existait pas)."""
+    w = banc.ouvrir()
+    w._recevoir_catalogue(CAT)
+    w._catalogue = {}
+    w._recevoir_catalogue(None)
+    assert w.etat_tous.text() == tr("tous.injoignable") and w.btn_tous.text() == tr("decor.reessayer") and w.btn_tous.isEnabled()
+    monkeypatch.setattr(packs, "catalogue_insistant", lambda arret=None: CAT)
+    w.btn_tous.click()
+    banc.attendre(lambda: w._catalogue == CAT)
+    assert w.btn_tous.text() == tr("tous.telecharger") and not banc.essais

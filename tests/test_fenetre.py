@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 QtWidgets = pytest.importorskip("PyQt6.QtWidgets")
+from cimes_lanceur import dialogues  # noqa: E402
 RACINE = Path(__file__).resolve().parent.parent
 
 
@@ -45,17 +46,24 @@ def _verifiees(w) -> bool:
 
 
 def test_style_fige(app):
+    """Police et palette imposées dans les deux thèmes, quel que soit le système ; « auto » en rend un des deux."""
     # (le style Fusion est enveloppé par la feuille de style : on contrôle police et palette)
-    assert app.font().family() == "Source Sans 3"
+    from cimes_lanceur import style
     from PyQt6.QtGui import QPalette
-    assert app.palette().color(QPalette.ColorRole.Window).name().lower() == "#14202b"
+    for nom, fond in (("sombre", "#111a23"), ("clair", "#f3f6f9")):
+        assert style.appliquer(app, nom) == nom == style.theme()
+        assert app.font().family() == "Source Sans 3"
+        assert app.palette().color(QPalette.ColorRole.Window).name().lower() == fond
+        assert app.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text).name() == style.C["eteint"].lower()
+    assert style.appliquer(app, "auto") in style.THEMES
+    style.appliquer(app, "clair")
 
 
 def test_ouverture_sans_station(app, fenetre):
     _attendre(app, lambda: _verifiees(fenetre))
     assert fenetre.liste.count() == 0
     assert not fenetre.btn_lancer.isEnabled()
-    assert "Aucune station" in fenetre.etat.text()
+    assert "Aucune station" in fenetre.nom.text() and fenetre.probleme.isVisible()
     assert not fenetre.grab().isNull()
 
 
@@ -67,22 +75,24 @@ def test_ajout_puis_fiche(app, fenetre, demo, monkeypatch, tmp_path):
     assert fenetre.installer_paquet(source)
     assert (fenetre.dossier_stations / "demo.cimes").read_bytes() == demo.read_bytes()
     _attendre(app, lambda: fenetre.stations and _verifiees(fenetre))
-    assert fenetre.liste.count() == 1
+    assert fenetre.liste.noms() == ["demo.cimes"]
+    assert fenetre.liste.titres() == ["France", "Oisans"]        # (son repère est à 45° N, 6° E)
     assert fenetre.nom.text() == "Station de démonstration"
-    assert "Signature vérifiée" in fenetre.etat.text()
-    assert "12" in fenetre.details.text() and "513" in fenetre.details.text()
+    assert fenetre.etat.text() == "Prête à jouer" and "Signature vérifiée" in fenetre.details.text()
+    assert fenetre.c_remontees.valeur.text() == "12" and "513" in fenetre.details.text()
+    assert fenetre.c_altitudes.valeur.text() == "621 – 2\u202f134 m" and fenetre.c_etendue.valeur.text() == "13 × 13 km"
     assert fenetre.btn_lancer.isEnabled()
-    _attendre(app, lambda: "fils" in fenetre.machine.text())
+    _attendre(app, lambda: "fils" in fenetre.texte_machine())
     fenetre.grab().save(str(tmp_path / "lanceur-fr.png"))
 
     # changement de langue à chaud : tout suit, sans redémarrage
     fenetre._changer_langue("en")
     assert fenetre.nom.text() == "Demo resort"
-    assert fenetre.btn_lancer.text() == "Start the resort"
-    assert "Signature verified" in fenetre.etat.text()
-    assert "threads" in fenetre.machine.text()
+    assert fenetre.btn_lancer.text() == "Play"
+    assert "Signature verified" in fenetre.details.text() and fenetre.etat.text() == "Ready to play"
+    assert "threads" in fenetre.texte_machine()
     fenetre._changer_langue("fr")
-    assert fenetre.btn_lancer.text() == "Lancer la station"
+    assert fenetre.btn_lancer.text() == "Jouer"
 
 
 @pytest.mark.usefixtures("besoin_outil")
@@ -91,7 +101,7 @@ def test_paquet_falsifie_jamais_installe(app, fenetre, demo, monkeypatch):
     octets[-5000] ^= 0xFF
     demo.write_bytes(octets)
     vus = []
-    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *a, **k: vus.append(a[2]))
+    monkeypatch.setattr(dialogues, "avertir", lambda *a, **k: vus.append(a[2]))
     assert not fenetre.installer_paquet(demo)
     assert list(fenetre.dossier_stations.glob("*")) == []
     assert vus and "abîmé" in vus[0]
@@ -103,8 +113,9 @@ def test_paquet_refuse_depose_a_la_main(app, fenetre):
     (fenetre.dossier_stations / "intrus.cimes").write_bytes(b"pas un paquet")
     fenetre.actualiser()
     _attendre(app, lambda: fenetre.stations and _verifiees(fenetre))
-    assert fenetre.liste.count() == 1
-    assert "Paquet refusé" in fenetre.etat.text()
+    assert fenetre.liste.noms() == ["intrus.cimes"]
+    assert fenetre.liste.titres() == ["Autres pays", "Autres massifs"]
+    assert "ne peut pas être ouverte" in fenetre.etat.text() and "intrus.cimes" in fenetre.texte_probleme.text()
     assert not fenetre.btn_lancer.isEnabled()
     fenetre.lancer()
     assert fenetre._moteur is None
@@ -136,7 +147,7 @@ def test_moteur_absent(app, fenetre, demo, monkeypatch):
     if coeur.trouver_outil() is None:
         pytest.skip("outil cimes non compilé")
     vus = []
-    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *a, **k: vus.append(a[2]))
+    monkeypatch.setattr(dialogues, "avertir", lambda *a, **k: vus.append(a[2]))
     monkeypatch.setattr(coeur, "trouver_moteur", lambda: None)
     assert fenetre.installer_paquet(demo)
     _attendre(app, lambda: fenetre.stations and _verifiees(fenetre))
@@ -151,19 +162,31 @@ def test_option_check():
     assert fait.returncode == 0 and fait.stdout.strip().endswith("OK"), fait.stderr
 
 
-def test_boite_de_mise_a_jour_survit_au_clic(app, fenetre):
-    """Cliquer dans la boîte « mise à jour disponible » fermait le lanceur d'un coup (la boîte, sans propriétaire,
-    était détruite pendant que Qt traitait encore le clic). Ici « Plus tard » : même chemin, sans téléchargement."""
-    fenetre._update_result({"version": "9.9.9", "notes": ""}, False)
-    box = fenetre._boite_maj
-    assert box is not None
-    plus_tard = [b for b in box.buttons() if box.buttonRole(b) == QtWidgets.QMessageBox.ButtonRole.RejectRole][0]
-    del box                 # (seule la fenêtre la tient, comme dans le lanceur)
-    plus_tard.click()
-    for _ in range(20):
-        app.processEvents()
-        time.sleep(0.01)
-    assert fenetre._boite_maj is None
+def test_annonce_de_mise_a_jour_survit_au_clic(app, fenetre, monkeypatch):
+    """Cliquer dans l'annonce « mise à jour disponible » fermait le lanceur d'un coup (une boîte sans propriétaire,
+    détruite pendant que Qt traitait encore le clic). Elle est désormais dans la fenêtre : on clique partout, pour de vrai."""
+    import updater
+    poses = []
+    monkeypatch.setattr(updater, "is_packaged", lambda: True)
+    monkeypatch.setattr(fenetre, "_telecharger_maj", poses.append)
+    info = {"version": "9.9.9", "notes": "- une nouveauté"}
+
+    def clic(texte):
+        [b for b in fenetre.bandeau_maj.boutons if b.text() == texte][0].click()
+        for _ in range(20):
+            app.processEvents()
+            time.sleep(0.01)
+
+    fenetre._update_result(info, False)
+    assert fenetre.bandeau_maj.isVisible() and "9.9.9" in fenetre.bandeau_maj.texte.text()
+    assert app.activeModalWidget() is None                  # (rien ne bloque la fenêtre)
+    clic("Plus tard")
+    assert not fenetre.bandeau_maj.isVisible() and not poses
+    fenetre._update_result(info, False)
+    clic("Installer")
+    assert poses == [info]
+    fenetre._changer_langue("en")                           # (l'annonce suit la langue)
+    assert "Later" in [b.text() for b in fenetre.bandeau_maj.boutons]
 
 
 def test_decor_perime_mis_a_jour_tout_seul(app, fenetre, monkeypatch):
@@ -226,7 +249,8 @@ def test_decor_commence_propose_de_reprendre(app, fenetre, monkeypatch, tmp_path
     packs.partiel(fenetre.donnees, "ma-station", entree).write_bytes(b"x" * 430)
     fenetre._afficher_decor()
     assert fenetre.btn_decor.text() == tr("decor.reprendre") and fenetre.btn_decor.isEnabled()
-    assert "43 %" in fenetre.etat_decor.text() or "43%" in fenetre.etat_decor.text()
+    assert "43\u00a0%" in fenetre.etat_decor.text()
+    assert not fenetre.btn_abandon.isHidden()
 
 
 @pytest.mark.parametrize("fin", ["code", "plantage"])

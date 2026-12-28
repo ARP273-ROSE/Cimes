@@ -232,6 +232,14 @@ def supprimer(donnees: Path, identifiant: str) -> None:
         p.unlink(missing_ok=True)
 
 
+def abandonner(donnees: Path, identifiant: str) -> None:
+    """Efface ce qui est déjà reçu d'un décor en pause ; le décor posé reste. OSError(« occupe ») si un autre lanceur télécharge."""
+    cible = dossier(donnees, identifiant)
+    with _seul(donnees):
+        for p in cible.parent.glob(cible.name + ".zip.*"):
+            p.unlink(missing_ok=True)
+
+
 def _extraire(archive: Path, identifiant: str, provisoire: Path, premiere: bool = True, derniere: bool = True) -> None:
     """Pose les fichiers du décor à plat dans `provisoire` ; tout nom inattendu fait refuser l'archive. Les parties
     suivantes s'ajoutent à la première ; la dernière vérifie que le décor est complet."""

@@ -148,6 +148,7 @@ class Station:
     pylones: int = 0
     taille: int = 0
     relief: dict | None = None
+    origine: dict | None = None    # latitude et longitude du repère : sert à trouver le massif
     credits: list = field(default_factory=list)
     refusees: list = field(default_factory=list)
 
@@ -175,11 +176,49 @@ def verifier(chemin: Path, developpement: bool = False) -> Station:
         s.identifiant, s.nom = str(d["id"]), dict(d["nom"])
         s.version, s.pays = str(d["version"]), str(d["pays"])
         s.credits = list(d.get("credits") or [])
+        s.origine = d.get("origine") if isinstance(d.get("origine"), dict) else None
         s.lignes, s.vehicules, s.pylones = int(r["lignes"]), int(r["vehicules"]), int(r["pylones"])
         s.taille, s.relief = int(r["taille"]), r.get("relief")
         s.refusees = list(r.get("refusees") or [])
     except (KeyError, TypeError, ValueError):
         return Station(chemin=Path(chemin), code="format")
+    return s
+
+
+FICHE_CONNUES = "stations_connues.json"      # ce que l'on affichait la dernière fois, le temps de tout revérifier
+
+
+def lire_connues(donnees: Path) -> dict:
+    """{nom de fichier: {"id", "nom", "pays", "origine", "lignes"}} d'après la dernière vérification.
+
+    Sert SEULEMENT à afficher la liste tout de suite, déjà rangée : une station n'est lançable qu'une fois son paquet
+    revérifié par le cœur, à chaque ouverture."""
+    try:
+        d = json.loads((Path(donnees) / FICHE_CONNUES).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {str(k): v for k, v in d.items() if isinstance(v, dict) and isinstance(v.get("nom"), dict)} if isinstance(d, dict) else {}
+
+
+def ecrire_connues(donnees: Path, stations) -> None:
+    fiche = {s.chemin.name: {"id": s.identifiant, "nom": s.nom, "pays": s.pays, "origine": s.origine, "lignes": s.lignes}
+             for s in stations if s.ok}
+    try:
+        (Path(donnees) / FICHE_CONNUES).write_text(json.dumps(fiche, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def en_attente(chemin: Path, connues: dict) -> Station:
+    """Station pas encore vérifiée, avec le nom et le rangement connus de la fois précédente."""
+    s = Station(chemin=Path(chemin), code="verification")
+    c = connues.get(s.chemin.name)
+    if c:
+        try:
+            s.identifiant, s.nom, s.pays = str(c["id"]), {str(k): str(v) for k, v in c["nom"].items()}, str(c["pays"])
+            s.origine, s.lignes = c.get("origine"), int(c.get("lignes") or 0)
+        except (KeyError, TypeError, ValueError):
+            return Station(chemin=Path(chemin), code="verification")
     return s
 
 

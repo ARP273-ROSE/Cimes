@@ -1,14 +1,15 @@
-"""Emblème de chaque station dans le lanceur : un médaillon dessiné ici, à partir de son sommet le plus connu.
+"""Emblème de chaque station dans le lanceur : un paysage dessiné ici, d'après son sommet le plus connu.
+Il sert aux stations qui n'ont pas encore de capture du jeu (dossier `images`).
 
 Ce ne sont pas les logos officiels des stations : ce sont des marques déposées, qui ne peuvent pas être redistribuées
 avec un logiciel public. Chacun peut en revanche poser le sien sur sa machine : une image `<identifiant>.png` (ou
-.jpg, .svg) dans le dossier `logos` de ses données remplace le médaillon de cette station.
+.jpg, .svg) dans le dossier `logos` de ses données remplace l'image de cette station dans la liste.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6 import QtCore, QtGui
+from PyQt6 import QtGui
 from PyQt6.QtCore import QPointF, Qt
 
 # identifiant → (ciel haut, ciel bas, silhouettes [(couleur, [(x, y) en 0–100])], neige [[(x, y)]], soleil (x, y, r) ou None)
@@ -57,7 +58,7 @@ DEFAUT = ("#274C77", "#A9CCE3", [
     [[(60, 34), (68, 46), (62, 44), (58, 50), (52, 44)]], None)
 
 
-def _personnel(donnees: Path | None, identifiant: str) -> QtGui.QPixmap | None:
+def personnel(donnees: Path | None, identifiant: str) -> QtGui.QPixmap | None:
     if donnees is None or not identifiant or "/" in identifiant or "\\" in identifiant or identifiant.startswith("."):
         return None
     for extension in ("png", "jpg", "svg"):
@@ -72,46 +73,25 @@ def _personnel(donnees: Path | None, identifiant: str) -> QtGui.QPixmap | None:
     return None
 
 
-def embleme(identifiant: str, cote: int, donnees: Path | None = None) -> QtGui.QPixmap:
-    """Médaillon carré de `cote` pixels pour cette station (image personnelle si elle existe)."""
-    image = QtGui.QPixmap(cote, cote)
-    image.fill(Qt.GlobalColor.transparent)
+def paysage(identifiant: str, largeur: int, hauteur: int) -> QtGui.QPixmap:
+    """Paysage de cette station (sommet inconnu : montagnes quelconques), étiré à la taille demandée."""
+    image = QtGui.QPixmap(largeur, hauteur)
     p = QtGui.QPainter(image)
     p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    p.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform)
-    perso = _personnel(donnees, identifiant)
-    if perso is not None:
-        reduit = perso.scaled(cote, cote, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-        p.drawPixmap((cote - reduit.width()) // 2, (cote - reduit.height()) // 2, reduit)
-        p.end()
-        return image
     haut, bas, silhouettes, neiges, soleil = DESSINS.get(identifiant, DEFAUT)
-    e = cote / 100.0
-    rond = QtGui.QPainterPath()
-    rond.addEllipse(QtCore.QRectF(2 * e, 2 * e, 96 * e, 96 * e))
-    p.setClipPath(rond)
-    ciel = QtGui.QLinearGradient(0, 0, 0, cote)
+    ciel = QtGui.QLinearGradient(0, 0, 0, hauteur)
     ciel.setColorAt(0.0, QtGui.QColor(haut))
     ciel.setColorAt(1.0, QtGui.QColor(bas))
-    p.fillRect(0, 0, cote, cote, ciel)
+    p.fillRect(0, 0, largeur, hauteur, ciel)
     p.setPen(Qt.PenStyle.NoPen)
+    ex, ey = largeur / 100.0, hauteur / 100.0
     if soleil is not None:
-        p.setBrush(QtGui.QColor(255, 244, 200, 90))
-        p.drawEllipse(QPointF(soleil[0] * e, soleil[1] * e), soleil[2] * 1.6 * e, soleil[2] * 1.6 * e)
-        p.setBrush(QtGui.QColor("#FFF3C4"))
-        p.drawEllipse(QPointF(soleil[0] * e, soleil[1] * e), soleil[2] * e, soleil[2] * e)
-
-    def polygone(points, couleur):
+        x, y, r = soleil
+        for couleur, rayon in ((QtGui.QColor(255, 244, 200, 90), r * 1.6), (QtGui.QColor("#FFF3C4"), r)):
+            p.setBrush(couleur)
+            p.drawEllipse(QPointF(x * ex, y * ey), rayon * ey, rayon * ey)
+    for couleur, points in [*silhouettes, *((NEIGE, n) for n in neiges)]:
         p.setBrush(QtGui.QColor(couleur))
-        p.drawPolygon(QtGui.QPolygonF([QPointF(x * e, y * e) for x, y in points]))
-
-    for couleur, points in silhouettes:
-        polygone(points, couleur)
-    for points in neiges:
-        polygone(points, NEIGE)
-    p.setClipping(False)
-    p.setBrush(Qt.BrushStyle.NoBrush)
-    p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 230), max(1.5, 2.2 * e)))
-    p.drawEllipse(QtCore.QRectF(2 * e, 2 * e, 96 * e, 96 * e))
+        p.drawPolygon(QtGui.QPolygonF([QPointF(x * ex, y * ey) for x, y in points]))
     p.end()
     return image

@@ -24,9 +24,14 @@ METHODES = {'setText', 'setWindowTitle', 'setToolTip', 'setPlaceholderText',
             'insertItem', 'setItemText'}
 CONSTRUCTEURS = {'QLabel', 'QPushButton', 'QCheckBox', 'QGroupBox', 'QAction',
                  'QRadioButton', 'QMenu', 'QToolButton', 'QProgressDialog'}
+# the launcher's own widgets: any literal among their arguments (icon and style names below)
+MAISON = {'informer', 'avertir', 'demander', 'Boite', 'bouton', 'Avancement', 'Titre', 'poser', 'montrer', '_dire_etat'}
 BOITES = {'information', 'warning', 'critical', 'question', 'about'}
 # the same in every language: product names, units, protocols
-TECHNIQUES = {'cimes', 'ok'}
+TECHNIQUES = {'cimes', 'ok',
+              # (names of icons, styles and answers, never displayed)
+              'info', 'question', 'alerte', 'fait', 'message', 'ordinateur', 'maj', 'page', 'principal', 'discret',
+              'secondaire', 'attention', 'refus', 'verifie'}
 BALISE = re.compile(r'<[^>]*>|&[a-z]+;|&#\d+;')
 MOT = re.compile(r"[A-Za-zÀ-ÿ]{2,}")
 
@@ -60,6 +65,8 @@ def test_aucun_texte_affiche_en_dur():
                 args = n.args[:1]
             elif nom in BOITES and getattr(getattr(n.func, 'value', None), 'id', '') == 'QMessageBox':
                 args = n.args[1:3]
+            elif nom in MAISON:
+                args = n.args
             else:
                 continue
             for a in args:

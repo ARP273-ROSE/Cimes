@@ -84,8 +84,9 @@ def a_rafraichir(dossiers: list[Path], catalogue: dict, fiche: dict) -> list[str
     return resultat
 
 
-def telecharger(nom: str, entree: dict, dossier: Path) -> bool:
-    """Pose `dossier/nom` si le paquet téléchargé a la taille et l'empreinte annoncées ; faux sinon (rien de posé)."""
+def telecharger(nom: str, entree: dict, dossier: Path, suivi=None) -> bool:
+    """Pose `dossier/nom` si le paquet téléchargé a la taille et l'empreinte annoncées ; faux sinon (rien de posé).
+    `suivi(nom, octets reçus, total)` est appelé au fil de l'eau."""
     if not NOM.fullmatch(nom):
         return False
     dossier.mkdir(parents=True, exist_ok=True)
@@ -103,6 +104,8 @@ def telecharger(nom: str, entree: dict, dossier: Path) -> bool:
                     raise ValueError("plus gros qu'annoncé")
                 h.update(bloc)
                 f.write(bloc)
+                if suivi is not None:
+                    suivi(nom, n, entree["taille"])
         if n != entree["taille"] or h.hexdigest() != entree["sha256"]:
             raise ValueError("empreinte différente")
         os.replace(partiel, dossier / nom)       # (refusé sous Windows si le moteur a la station ouverte : réessayé au prochain démarrage)
@@ -115,8 +118,9 @@ def telecharger(nom: str, entree: dict, dossier: Path) -> bool:
         return False
 
 
-def rafraichir(dossiers: list[Path], donnees: Path, arret=lambda: False) -> list[str]:
-    """Télécharge dans le premier dossier les stations en ligne absentes ou différentes ; noms de celles posées."""
+def rafraichir(dossiers: list[Path], donnees: Path, arret=lambda: False, suivi=None) -> list[str]:
+    """Télécharge dans le premier dossier les stations en ligne absentes ou différentes ; noms de celles posées.
+    `suivi(nom, reçus, total)` : 0 reçu quand elle est attendue, reçus = total une fois posée, −1 si elle n'est pas venue."""
     cat = catalogue()
     if not cat:
         return []
@@ -127,12 +131,19 @@ def rafraichir(dossiers: list[Path], donnees: Path, arret=lambda: False) -> list
     except (OSError, ValueError):
         fiche = {}
     poses = []
-    for nom in a_rafraichir(dossiers, cat, fiche):
+    attendues = a_rafraichir(dossiers, cat, fiche)
+    if suivi is not None:
+        for nom in attendues:
+            suivi(nom, 0, cat[nom]["taille"])
+    for nom in attendues:
         if arret():
             break
         # (connexion coupée : trois essais, sinon au prochain démarrage)
-        if any(not arret() and telecharger(nom, cat[nom], Path(dossiers[0])) for _ in range(3)):
+        pose = any(not arret() and telecharger(nom, cat[nom], Path(dossiers[0]), suivi) for _ in range(3))
+        if pose:
             poses.append(nom)
+        if suivi is not None:
+            suivi(nom, cat[nom]["taille"] if pose else -1, cat[nom]["taille"])
     try:
         chemin_fiche.write_text(json.dumps(fiche), encoding="utf-8")
     except OSError:

@@ -72,19 +72,12 @@ def _demarrer_rapports() -> None:
 def _demander_accord(win) -> None:
     try:
         import reporting
-        from PyQt6 import QtWidgets
         premier = reporting.consentement() is None
         if premier:
+            from cimes_lanceur import dialogues
             from cimes_lanceur.i18n import tr
-            boite = QtWidgets.QMessageBox(win)
-            boite.setWindowTitle(NOM)
-            boite.setIcon(QtWidgets.QMessageBox.Icon.Question)
-            boite.setText(tr("accord.titre"))
-            boite.setInformativeText(tr("accord.texte"))
-            oui = boite.addButton(tr("dlg.oui"), QtWidgets.QMessageBox.ButtonRole.AcceptRole)
-            boite.addButton(tr("dlg.non"), QtWidgets.QMessageBox.ButtonRole.RejectRole)
-            boite.exec()
-            reporting.definir_consentement(boite.clickedButton() is oui)
+            reporting.definir_consentement(dialogues.demander(win, tr("accord.titre"), tr("accord.texte"),
+                                                              tr("accord.oui"), tr("accord.non")))
             win.act_autoreport.setChecked(reporting.consentement() is True)
         reporting.signaler_demarrage(premier=premier)
     except Exception:
@@ -166,7 +159,7 @@ def main() -> int:
         reglages = QtCore.QSettings(str(donnees / "reglages.ini"), QtCore.QSettings.Format.IniFormat)
         choix = reglages.value("langue", "auto")
         i18n.definir_langue(None if choix == "auto" else choix)
-        style.appliquer(app)
+        style.appliquer(app, str(reglages.value("apparence", "auto")))
         # Verrou nommé lu par l'installeur Inno (AppMutex = <nom_fichier>EnCours).
         if sys.platform == "win32":
             try:

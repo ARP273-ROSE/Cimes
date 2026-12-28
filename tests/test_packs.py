@@ -126,21 +126,21 @@ def test_le_moteur_recoit_le_dossier_des_decors(tmp_path, monkeypatch):
 
 
 def test_emblemes(tmp_path):
-    """Un médaillon par station, un médaillon par défaut, et l'image personnelle de l'utilisateur qui les remplace."""
+    """Un paysage dessiné par station connue, un par défaut, et l'image personnelle de l'utilisateur qui les remplace."""
     from PyQt6 import QtGui, QtWidgets
-    from cimes_lanceur import emblemes
+    from cimes_lanceur import composants, emblemes
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     assert app is not None
-    connus = emblemes.embleme("zermatt-cervinia", 64).toImage()
-    defaut = emblemes.embleme("station-inconnue", 64).toImage()
+    connus = emblemes.paysage("zermatt-cervinia", 64, 40).toImage()
+    defaut = emblemes.paysage("station-inconnue", 64, 40).toImage()
     assert connus.size().width() == 64 and connus != defaut
     (tmp_path / "logos").mkdir()
     rouge = QtGui.QPixmap(10, 10)
     rouge.fill(QtGui.QColor("red"))
     assert rouge.save(str(tmp_path / "logos" / "zermatt-cervinia.png"))
-    perso = emblemes.embleme("zermatt-cervinia", 64, tmp_path).toImage()
+    perso = composants.vignette("zermatt-cervinia", 68, 44, 1.0, tmp_path).toImage()
     assert QtGui.QColor(perso.pixel(32, 32)) == QtGui.QColor("red")
-    assert emblemes.embleme("../zermatt-cervinia", 64, tmp_path).toImage() == emblemes.embleme("../zermatt-cervinia", 64).toImage()
+    assert emblemes.personnel(tmp_path, "../zermatt-cervinia") is None and composants.photo("../zermatt-cervinia") is None
 
 
 def test_decor_remis_en_ligne_propose_a_la_mise_a_jour(tmp_path):
