@@ -182,9 +182,14 @@ gets you in, and out again.
 - Wheel, **+** and **−** keys, or the map's buttons: zoom.
 - Drag: move the map. Right click or the ◎ button: back to you.
 - **Touch a lift: you are taken to its departure.** This is the quickest way to change area.
+- **▲** button: **high-mountain routes** (the main ones, all, or none). They are neither groomed nor patrolled: a sign says so
+  at the start, another warns above the cliffs.
 
 Around the resort, **lit signs** show the piste map of the area, with a small inset of the whole resort; their lamps
 tell which runs and lifts are open.
+
+In some resorts, on skis, the **PAST LIFTS** button lets you choose between a lift of the past and the one that replaced it.
+The choice applies at the next start.
 
 ## Time, night and weather
 

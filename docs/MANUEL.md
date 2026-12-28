@@ -185,9 +185,14 @@ Le jour, des dameuses sont garées en bas des pistes. La nuit, elles travaillent
 - Molette, touches **+** et **−** ou boutons de la carte : zoom.
 - Glisser : déplacer la carte. Clic droit ou bouton ◎ : revenir sur vous.
 - **Toucher une remontée : vous êtes déposé à son départ.** C'est le moyen le plus rapide de changer de secteur.
+- Bouton **▲** : itinéraires de **haute montagne** (les principaux, tous, ou aucun). Ils ne sont ni damés ni surveillés : un
+  panneau le rappelle au départ, un autre prévient au-dessus des barres.
 
 Sur le domaine, des **panneaux lumineux** montrent le plan des pistes du secteur, avec un médaillon de l'ensemble du
 domaine ; leurs voyants disent quelles pistes et quelles remontées sont ouvertes.
+
+Dans certaines stations, à ski, le bouton **REMONTÉES D'ÉPOQUE** fait choisir entre une remontée d'autrefois et celle qui l'a
+remplacée. Le choix s'applique au lancement suivant.
 
 ## Heure, nuit et météo
 

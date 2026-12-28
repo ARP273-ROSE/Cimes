@@ -1,12 +1,27 @@
 # Journal de Cimes
 
-## À venir
+## 0.2.35 — Haute montagne partout, funitels et pylônes d'après les vrais (28/12/2026)
 
-- **Noms sur les gares et les portiques** : « Val d'Isère » s'affichait aussi aux 3 Vallées et à Chamonix ; c'est maintenant la
-  station du lieu (Val Thorens, Courchevel…).
+- **Haute montagne** : itinéraires complets dans toutes les stations (Vallée Blanche de bout en bout), glaciers sur la carte,
+  panneaux au départ et au-dessus des barres ; un bouton de la carte montre les principaux, tous, ou aucun.
+- **Funitels** : une cabine et un bâtiment par ligne d'après photos (Péclet, Grand Fond, Grande Rochette, Perdrix, 3 Vallées,
+  Thorens, Marmottes 3, Pic Blanc), vrais sols de quai ; les lignes à va-et-vient marchent comme en vrai.
+- **Funitel de la Perdrix** : gare de départ à l'étage avec sa rampe, sept pylônes du même type à leur place mesurée.
+- **Remontées d'époque** : à la Perdrix, la télécabine de 1974 ou le funitel, au choix ; téléski des Pradets et anciennes pistes
+  du Capucin, absents par défaut.
+- **Pylônes** : positions et hauteurs relues au laser et sur photos aériennes dans dix stations.
+- **Sancy** : gare du haut commune aux deux téléphériques, sans barre devant les baies.
+- **Jungfrau** : sept télésièges à quatre places tournent à leur vraie vitesse (4,8 à 5 m/s au lieu de 2,3 à 2,8). Aux Arcs et à
+  La Plagne, le funitel de la Grande Rochette passe à 7,2 m/s.
+- **Plus fluide en télécabine et en télésiège**, et moins de petites saccades ailleurs.
+- **Plantage à la fermeture** : la cause trouvée dans le moteur 3D est contournée.
 - **Télésiège qui poussait le skieur** : pris juste après être descendu d'une autre remontée, le siège le poussait devant lui
   hors de la gare au lieu de l'asseoir. Il l'assoit.
-- **Jungfrau** : sept télésièges à quatre places tournent à leur vraie vitesse (4,8 à 5 m/s au lieu de 2,3 à 2,8).
+- **Sièges goutte** : le numéro est dans la plaque en losange, des deux côtés.
+- **Noms sur les gares et les portiques** : « Val d'Isère » s'affichait aussi aux 3 Vallées et à Chamonix ; c'est maintenant la
+  station du lieu (Val Thorens, Courchevel…).
+- **Sons** : les télécabines récentes de Tignes et Val d'Isère ont les sons de gare modernes ; ceux des funitels à va-et-vient
+  suivent leur marche.
 - **Rapports d'incident plus justes** : un vrai plantage n'est plus passé sous silence, la mise en veille n'est plus prise pour un
   gel, et les rapports restés en attente sont envoyés au lieu d'être effacés.
 
