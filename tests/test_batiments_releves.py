@@ -1,0 +1,77 @@
+"""Bâtiments relevés : volumes tirés du relevé, format de batiments.bin, fiches de façade (outils/batiments_releves.py)."""
+import json
+import re
+import struct
+import sys
+from pathlib import Path
+
+import pytest
+
+np = pytest.importorskip("numpy")
+RACINE = Path(__file__).resolve().parents[1]
+FICHES = RACINE / "outils" / "complements" / "batiments"
+sys.path.insert(0, str(RACINE / "outils"))
+
+
+def test_fiches_de_facade_lisibles():
+    bande = re.compile(r"(bois|bois_vertical|tavaillon|pierre|crepi|metal)#[0-9a-f]{6}(/\d+)?")
+    balcon = re.compile(r"(aucun|filants|separes|loggias)(#[0-9a-f]{6})?")
+    cles = {"base", "murs", "bas", "haut", "balcons", "cotes", "fenetres", "etages", "toit", "supprimer", "corps"}
+    for f in FICHES.glob("*.json"):
+        c = json.loads(f.read_text(encoding="utf-8"))
+        fiches = list(c["types"].values()) + [b for b in c["batiments"].values() if isinstance(b, dict)]
+        for b in fiches:
+            assert set(b) <= cles, b
+            assert all(bande.fullmatch(b[k]) for k in ("murs", "bas", "haut") if k in b), b
+            assert "balcons" not in b or balcon.fullmatch(b["balcons"]), b
+            assert b.get("base", next(iter(c["types"]))) in c["types"]
+        assert all(b in c["types"] for b in c["batiments"].values() if isinstance(b, str))
+        assert all(t in c["types"] for d in c["defauts"].values() for t in d)
+        assert set(c["defauts"]) == {"chalet", "immeuble", "equipement", "leger", "eglise"}
+        assert all(re.fullmatch(r"BATIMENT\d+(\.\d+)?", k) for k in c["batiments"])
+
+
+def _releve(largeur, longueur, hauteur):
+    x, z = np.meshgrid(np.arange(0.25, longueur, 0.5), np.arange(0.25, largeur, 0.5))
+    x, z = x.ravel(), z.ravel()
+    return x, z, hauteur(x, z) + np.random.default_rng(1).normal(0, 0.04, x.size)
+
+
+def test_toit_a_deux_pans_et_gradins():
+    pytest.importorskip("shapely")
+    import volumes_batiments as V
+    p = V.Polygon([(0, 0), (16, 0), (16, 10), (0, 10)])
+    x, z, h = _releve(10, 16, lambda x, z: 8.0 - 0.5 * np.abs(z - 5.0))
+    corps = V.decouper(p, x, z, h)
+    assert len(corps) == 2
+    assert sorted(round(c[1][2], 1) for c in corps) == [-0.5, 0.5]
+    assert abs(sum(c[0].area for c in corps) - 160.0) < 0.5
+    x, z, h = _releve(10, 24, lambda x, z: 6.0 + 3.0 * np.floor(x / 8.0))
+    corps = V.decouper(V.Polygon([(0, 0), (24, 0), (24, 10), (0, 10)]), x, z, h)
+    assert sorted(round(c[1][0]) for c in corps) == [6, 9, 12]
+    assert all(c[1][1:] == (0.0, 0.0) for c in corps)
+
+
+def test_format_relu_et_murs_caches(tmp_path):
+    pytest.importorskip("shapely")
+    import batiments_releves as B
+    import mesurer_batiments as M
+    import volumes_batiments as V
+    bas, haut = V.Polygon([(0, 0), (8, 0), (8, 10), (0, 10)]), V.Polygon([(8, 0), (16, 0), (16, 10), (8, 10)])
+    b = {"cle": "BATIMENT1", "p": {"nombre_d_etages": 2}, "corps": [[bas, (106.0, 0.0, 0.0)], [haut, (112.0, 0.0, 0.0)]], "aire": 160.0,
+         "c": (8.0, 5.0), "fiche": {"murs": "bois#7a4a30", "balcons": "filants#112233"}, "toit": (90, 90, 90),
+         "sol_en": lambda x, z: 100.0, "mesure": True}
+    B.pieds([b])
+    pieds = {tuple(sorted({q[0] for q in (pts[i], pts[(i + 1) % len(pts)])})): pied[i] for pts, pl, pied in b["aretes"] for i in range(len(pts))
+             if pts[i][0] == pts[(i + 1) % len(pts)][0]}
+    assert pieds[(0,)] is None and pieds[(16,)] is None
+    commun = [pied[i] for pts, pl, pied in b["aretes"] for i in range(len(pts)) if pts[i][0] == pts[(i + 1) % len(pts)][0] == 8.0]
+    assert sorted(map(str, commun)) == ["106.0", "cache"]
+    compl = {"types": {}, "defauts": {}, "batiments": {}}
+    B.habiller([b], compl)
+    f = tmp_path / "batiments.bin"
+    n = B.ecrire([(0.0, 0.0, 100.0)], [b], str(f))
+    assert n == f.stat().st_size and struct.unpack_from("<4sIII", f.read_bytes()) == (b"PNBR", 1, 1, 1)
+    zones, bats = M.lire_releves(str(f))
+    assert zones == [(0.0, 0.0, 100.0)] and [c[1] for c in bats[0][2]] == [6.0, 12.0]
+    assert sorted({p for p in bats[0][2][1][0]}) == [(8.0, 0.0), (8.0, 10.0), (16.0, 0.0), (16.0, 10.0)]
