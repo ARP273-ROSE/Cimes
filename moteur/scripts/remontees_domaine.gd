@@ -2358,15 +2358,24 @@ func _vehicule_suivant(lg: LigneRemontee, i: int) -> int:
 func _debout_sur_siege(p: Vector3) -> bool:
 	var corps: Node3D = skieur.support
 	if corps == null or not is_instance_valid(corps) or not (corps.get_parent() is LigneRemontee):
+	var pousse: bool = false
+	if corps == null and _repos > 0.0:
+		corps = _siege_qui_pousse()
+		pousse = corps != null
 		return false
 	var lg: LigneRemontee = corps.get_parent()
 	if lg.teleski() or lg.famille.begins_with("cabine") or not lg.pret or not lg.embarquement_ouvert(true):
+	if pousse and lg == _ligne_deposee(p):
+		return false
 		return false
 	for i in lg.vehicules_a_embarquer(true):
 		if corps.name != "Corps_%d" % int(i) or not lg.vehicule_a_jour(int(i)):
 			continue
 		var v: VehiculeRemontee = lg.vehicule(int(i))
-		var x: float = (v.global_transform.affine_inverse() * p).x
+		var loc: Vector3 = v.global_transform.affine_inverse() * p
+		var x: float = loc.x
+		if pousse and (absf(x) > 0.25 * v.places + 0.25 or absf(loc.z - v.place_assise(0).z) > 1.3 or absf(loc.y - v.place_assise(0).y) > 1.2):
+			continue
 		_repos = 0.0
 		_asseoir_siege(lg, int(i), clampi(floori((x + 0.25 * v.places) / 0.50), 0, v.places - 1), true)
 		return true
@@ -2374,6 +2383,16 @@ func _debout_sur_siege(p: Vector3) -> bool:
 
 
 func _essayer_siege(lg: LigneRemontee, i: int, aval: bool, p: Vector3) -> bool:
+## Corps de siège que le skieur touche de face (null : aucun). Pendant le répit, le siège qui arrivait dans son dos le
+## poussait devant lui hors de la gare, jusqu'à 28 m, sans jamais l'asseoir (Lauberhorn, banc du 28/12/2026).
+func _siege_qui_pousse() -> Node3D:
+	for i in range(skieur.get_slide_collision_count()):
+		var c: Object = skieur.get_slide_collision(i).get_collider()
+		if c is Node3D and (c as Node).get_parent() is LigneRemontee and String((c as Node).name).begins_with("Corps_"):
+			return c
+	return null
+
+
 	if not lg.vehicule_a_jour(i):
 		return false
 	var v: VehiculeRemontee = lg.vehicule(i)

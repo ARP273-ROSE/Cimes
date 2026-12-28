@@ -690,9 +690,18 @@ func _tick() -> void:
 					str(ab0.zone(float(ab0._vehicules[int(rm.a_bord[1])][1]))), (_lg.global_transform.affine_inverse() * sk.global_position).snappedf(0.1)])
 				_phase = 3
 				_t = 0.0
+			elif not _repris and _t < 8.0 and fmod(_t, 0.4) < 1.0 / 60.0 and "--suivi" in OS.get_cmdline_user_args():
+				var tch: Array = []
+				for ic in range(sk.get_slide_collision_count()):
+					var kc: KinematicCollision3D = sk.get_slide_collision(ic)
+					tch.append("%s %s" % [(kc.get_collider() as Node).get_path() if kc.get_collider() != null else "?", kc.get_normal().snappedf(0.01)])
+				print("       %s : %.1f s, skieur à %s de la ligne, vitesse %s, support %s, touche %s" % [_lg.name, _t,
+					(_lg.global_transform.affine_inverse() * sk.global_position).snappedf(0.01), sk.velocity.snappedf(0.1), sk.support, tch])
+			elif not _repris and _t > 1.0 and fmod(_t, 15.0) < 1.0 / 60.0 and "--suivi" in OS.get_cmdline_user_args():
+				print("       %s : attente %.0f s%s ; vitesse %.2f" % [_lg.name, _t, _etat_siege(rm), sk.velocity.length()])
 			elif _t > _attente_max() and not _repris:
 				# (comme un joueur qui a raté le véhicule : on se replace une fois)
-				print("       %s : rien en %.0f s, replacé au point d'embarquement" % [_lg.name, _attente_max()])
+				print("       %s : rien en %.0f s, replacé au point d'embarquement%s" % [_lg.name, _attente_max(), _etat_siege(rm)])
 				_repris = true
 				_phase = 1
 			elif _t > _attente_max():

@@ -2,6 +2,9 @@
 
 ## À venir
 
+- **Télésiège qui poussait le skieur** : pris juste après être descendu d'une autre remontée, le siège le poussait devant lui
+  hors de la gare au lieu de l'asseoir. Il l'assoit.
+- **Jungfrau** : sept télésièges à quatre places tournent à leur vraie vitesse (4,8 à 5 m/s au lieu de 2,3 à 2,8).
 - **Rapports d'incident plus justes** : un vrai plantage n'est plus passé sous silence, la mise en veille n'est plus prise pour un
   gel, et les rapports restés en attente sont envoyés au lieu d'être effacés.
 
