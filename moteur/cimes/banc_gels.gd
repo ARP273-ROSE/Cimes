@@ -63,10 +63,17 @@ func _initialize() -> void:
 	Prof.actif = true
 	node_added.connect(_ajoute)
 	physics_frame.connect(func() -> void:
-		if _m[1] == 0:
+		if _m[1] == 0 and DisplayServer.get_name() != "headless":
 			_image()
 			marquer(1))
 	process_frame.connect(func() -> void:
+		if DisplayServer.get_name() == "headless":
+			# (sans écran, aucun signal de dessin : l'image va d'un process_frame au suivant)
+			if _dessin > 0:
+				OS.delay_msec(_dessin)
+			_m[4] = Time.get_ticks_usec()
+			_m[5] = _m[4]
+			_m[1] = 0
 		if _m[1] == 0:
 			_image()
 		marquer(2))
