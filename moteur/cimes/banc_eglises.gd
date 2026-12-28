@@ -1,5 +1,5 @@
 ## Églises de la station (eglises.json) : lecture, refus des fichiers abîmés, triangles, temps de calcul, sans écran.
-##   godot --headless --path moteur -s cimes/banc_eglises.gd -- [--station=paquet.cimes --eglises | --fichier=eglises.json]
+##   godot --headless --path moteur -s cimes/banc_eglises.gd -- [--station=paquet.cimes | --fichier=eglises.json]
 ## Vitrine (avec écran) : chaque édifice seul sur un sol plat enneigé, de jour (deux vues) et de nuit.
 ##   godot --path moteur -s cimes/banc_eglises.gd -- SORTIE --fichier=eglises.json --vitrine[=N,N,…]
 extends SceneTree
@@ -70,7 +70,7 @@ func _attendre() -> void:
 		_essayer(b)
 
 
-## --station=paquet.cimes --repli, avec puis sans --eglises : option coupée, ce module ne couvre aucune place, donc le décor garde
+## --station=paquet.cimes --repli, sans puis avec --sans-eglises : module coupé, ce module ne couvre aucune place, donc le décor garde
 ## l'église de la carte ou du relevé ; allumée, il couvre chacune des siennes, et le décor retire l'autre (jamais deux, jamais zéro).
 func _essayer_repli(brut: PackedByteArray) -> void:
 	_verif("la station a ses églises", not brut.is_empty(), "%d octets" % brut.size())

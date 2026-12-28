@@ -45,9 +45,9 @@ var _sol: Callable = Callable()
 var _halos: Array = []                         # lueurs des projecteurs sur la neige, éteintes avec eux
 
 
-## Coupé tant que ces églises n'ont pas été vues dans les stations : « --eglises » les allume. (À retirer une fois vues.)
+## « --sans-eglises » (essais) : ce module se tait, et l'église de la carte ou du relevé reste en place.
 static func allumees() -> bool:
-	return "--eglises" in OS.get_cmdline_user_args()
+	return not "--sans-eglises" in OS.get_cmdline_user_args()
 
 
 static func octets() -> PackedByteArray:

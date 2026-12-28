@@ -208,7 +208,7 @@ var _releves_ecartes: Array = []
 func _poser_releves(liste: Array = releves.batiments, carre: Variant = null) -> void:
 	var t0: int = Time.get_ticks_msec()
 	for b in liste:
-		if eglises != null and eglises.couvre(b["c"]):      # (notre église à sa place ; option coupée : la sienne reste)
+		if eglises != null and eglises.couvre(b["c"]):      # (notre église à sa place ; sans elle, la sienne reste)
 			continue
 		if _releve_sur_gare(b):
 			_n_releves_ecartes += 1
