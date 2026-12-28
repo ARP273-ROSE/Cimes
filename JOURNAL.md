@@ -2,9 +2,14 @@
 
 ## À venir
 
-- **Mises à jour bloquées sur certains Windows** : le lanceur se disait « à jour » alors qu'un vieux certificat du système
-  l'empêchait de joindre GitHub. Il écarte les certificats périmés, emporte ses propres racines de confiance, et dit
-  « impossible de vérifier » quand c'est le cas. Les décors HD passent par le même chemin.
+## 0.2.34 — Mises à jour bloquées sur certains Windows (28/12/2026)
+
+- **Mises à jour bloquées** : sur certains PC, le lanceur se disait « à jour » alors qu'un vieux certificat de Windows
+  l'empêchait de joindre GitHub. Il écarte maintenant les certificats périmés et emporte ses propres racines de confiance.
+  Les décors HD et les stations passent par le même chemin.
+- **« Impossible de vérifier »** : quand la recherche de mise à jour échoue, le lanceur le dit et propose la page de
+  téléchargement.
+- Si ton lanceur ne propose pas cette version alors qu'il est plus ancien, installe-la une fois à la main.
 
 ## 0.2.33 — Tous les décors HD d'un coup (27/12/2026)
 

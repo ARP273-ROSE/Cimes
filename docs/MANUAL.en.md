@@ -214,6 +214,8 @@ wherever they are: on the run, in their chair, cabin, train or groomer.
 - Change the launcher's **language** in the *Language* menu. In the game, the help follows that language; the buttons are
   in French.
 - Look for **updates** in the *Help* menu. Resorts and scenery already installed are updated by the launcher.
+- **No update offered** although a newer version exists (launcher 0.2.33 or older, on some Windows PCs): install the
+  latest version once by hand from the download page.
 
 ## Troubleshooting
 
