@@ -1335,6 +1335,17 @@ func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 	_susp.rotation = Vector3(phi, 0.0, psi)
 
 
+## Dessous de la caisse posé sur un tapis roulant (GareTapis) : l'appui arrête le balancement en un quart de seconde.
+func caler_sur_tapis(dt: float) -> void:
+	var k: float = exp(-dt / 0.08)
+	_dphi *= k
+	_dpsi *= k
+	phi *= k
+	psi *= k
+	if _susp != null:
+		_susp.rotation = Vector3(phi, 0.0, psi)
+
+
 ## Décalage d'équilibre (rad) posé par PhysiquePannes : rafale locale ou passagers qui se balancent.
 var psi_sol: float = 0.0
 
@@ -4703,7 +4714,8 @@ func _cabine_tph() -> void:
 		# intérieur : plancher, poste du conducteur à l'avant, barres de maintien
 		var yp: float = -H + 0.12
 		# (bas de caisse rentré de CabineMonoporteur : plancher plus court, pas de plinthes, elles en sortaient)
-		RemonteeKit.boite_en(cab, Vector3(2.85, 0.03, 5.4) if mono == "" else Vector3(2.70, 0.03, 4.95), Vector3(0, yp, 0), "tapis_fonce")
+		# (dessus 2 cm plus haut, 28/12/2026 : dans une gare de plain-pied, la neige sous la cabine affleurait le tapis à 1,5 cm)
+		RemonteeKit.boite_en(cab, Vector3(2.85, 0.05, 5.4) if mono == "" else Vector3(2.70, 0.05, 4.95), Vector3(0, yp + 0.01, 0), "tapis_fonce")
 		# main courante tout autour, sous les vitres, et plinthe sombre (photos d'intérieur des cabines Von Roll)
 		var xi: float = 1.38
 		var zi: float = 2.62
