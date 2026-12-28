@@ -2123,11 +2123,17 @@ func _compressions_nez_tsf(L: float) -> void:
 ## 1° par galet comme les compressions recomposées (_composer_estimee), nombre pair, 24 au plus (deux trains de 12) ;
 ## jamais moins qu'avant.
 func _galets_nez_tsf() -> void:
-	if not _hauteurs_calculees() or _tetes.size() != pylones.size():
+	if _tetes.size() != pylones.size():
 		return
+	var calc: bool = _hauteurs_calculees()
 	for i in range(pylones.size()):
 		var p: Dictionary = pylones[i]
 		if not bool(p.get("galets_nez", false)) or not _compression(p):
+			continue
+		# (hauteurs données : le pylône intercalé ici n'est pas dans les données, son nombre de galets non plus — repris
+		# seulement au-delà de 2,1° par galet ; Chavanette, 2,95° sur 6 galets, audit du 28/12/2026)
+		if not calc and (not bool(p.get("reconstitue", false)) \
+				or maxf(absf(deviation_pylone(i, true)), absf(deviation_pylone(i, false))) <= deg_to_rad(2.1) * 6.0):
 			continue
 		var q: Dictionary = p.duplicate(true)
 		for montee in [true, false]:
