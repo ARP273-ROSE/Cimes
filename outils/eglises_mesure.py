@@ -23,6 +23,7 @@ PORTEE = 2600.0           # m : au-delà, le décor n'est pas dessiné
 N, PAS = 180, 0.5         # dalle de 90 m au demi-mètre
 AIRE_MINI = 14.0          # m² : en dessous, un oratoire
 AGENT = {'User-Agent': 'cimes-tools/1.0'}
+REPONSE_MAX = 200 << 20    # octets : un service qui rend sans fin ne remplit pas la mémoire
 STAC = 'https://data.geo.admin.ch/api/stac/v0.9/collections/%s/items?bbox=%f,%f,%f,%f'
 
 
@@ -32,7 +33,10 @@ def _json(url, donnees=None, fichier=None):
     for essai in range(4):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, donnees, AGENT), timeout=180) as r:
-                d = json.loads(r.read())
+                brut = r.read(REPONSE_MAX + 1)
+            if len(brut) > REPONSE_MAX:
+                raise RuntimeError('réponse trop longue : ' + url[:100])
+            d = json.loads(brut)
             break
         except (OSError, ValueError) as e:
             print(' reprise', str(e)[:100], flush=True)

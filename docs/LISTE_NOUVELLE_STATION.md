@@ -73,6 +73,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 
 - [ ] Édifices écrits, puis `completer_station.py`, **puis** l'étape `decor` (sinon un chalet générique recouvre l'édifice).
 - [ ] **Bâtiments des villages** (France : `batiments_releves`, pilote Val Thorens du 28/12) : zones et fiches dans `complements/batiments/STATION.json`, sans nom ni marque ; volumes et toits lus au LiDAR, 2 % au plus de bâtiments à plus de 3 m (`mesurer_batiments.py`) ; aucune lame ni bande de toit étroite ; emprises sans bâti et bâtiments neufs relus sur photo ; teintes lues au soleil ramenées à l'ombre ; aucun doublon avec une gare (ligne « bâtiments relevés : … écartés ») ; environ 100 Ko par village, pas toute la vallée.
+- [ ] Bâtiments relevés : une famille de façades par village ; édifices modelés à part (gares) écartés ; églises gardées dans `batiments.bin` ; chaque zone contient des bâtiments ; position GPS des photos vérifiée ; captures une fois le décor fini, décor HD chargé (sinon pas d'arbres) ; page web : temps de pose et mémoire mesurés.
 - [ ] Églises et chapelles recensées (`eglises_mesure.py`), une photo libre regardée pour chacune, clochers sans photo relus (un arbre passe pour un clocher), style propre à la région, `test_eglises`, puis `eglises.py ecrire`.
 - [ ] Le fichier `batiments.bin` est bien copié dans `RELEVE/moteur/` avant l'import (sinon le village reste à l'ancienne).
 - [ ] Archive au bon format : `pack_hd/<fichier>` ; découpée en parties si elle est trop grosse ; **passée dans l'extraction du lanceur avant l'envoi**.
