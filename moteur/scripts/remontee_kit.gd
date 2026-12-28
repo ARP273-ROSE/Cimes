@@ -122,6 +122,16 @@ const COULEURS: Dictionary = {
 	# funiculaire ancien (voiture de bois, gares et machinerie de 1898) : teintes ESTIMÉES d'après photos d'un reportage
 	"vert_bouteille": [Color(0.11, 0.42, 0.19), 0.45, 0.0],     # caisse
 	"vert_wagon_fonce": [Color(0.05, 0.19, 0.13), 0.55, 0.15],  # châssis, ferronneries
+	# télécabine de 1974 en fin de carrière : peintures ternies, béton usé et humide (teintes ESTIMÉES sur photos)
+	"jaune_rail_use": [Color(0.74, 0.47, 0.07), 0.70, 0.10],
+	"neon": [Color(0.95, 0.97, 1.0), 0.5, 0.0],
+	"beton_use": [Color(0.36, 0.35, 0.32), 0.60, 0.0],
+	"crepi_use": [Color(0.44, 0.42, 0.38), 0.92, 0.0],
+	"blanc_use": [Color(0.74, 0.73, 0.68), 0.70, 0.0],
+	"alu_use": [Color(0.42, 0.42, 0.41), 0.80, 0.15],
+	"vert_machine": [Color(0.09, 0.27, 0.15), 0.60, 0.10],
+	"tole_machine": [Color(0.19, 0.23, 0.21), 0.65, 0.15],
+	"bleu_chassis": [Color(0.13, 0.22, 0.46), 0.60, 0.10],
 	"creme_interieur": [Color(0.93, 0.90, 0.78), 0.60, 0.0],
 	"rouge_carmin": [Color(0.55, 0.07, 0.10), 0.50, 0.0],       # bancs de lattes
 	"bois_verni": [Color(0.46, 0.25, 0.11), 0.30, 0.0],
@@ -234,6 +244,12 @@ static func _mat(nom: String) -> StandardMaterial3D:
 		m.emission_enabled = true
 		m.emission = Color(1.0, 0.80, 0.52)
 		m.emission_energy_multiplier = 0.55
+	elif nom == "neon":
+		# tube fluorescent allumé (plafonds de gare)
+		m.albedo_color = Color(0.95, 0.97, 1.0)
+		m.emission_enabled = true
+		m.emission = Color(0.93, 0.97, 1.0)
+		m.emission_energy_multiplier = 1.6
 	elif nom == "bardage_clair":
 		# bardage de mélèze clair à lames verticales de 14 cm (chalet d'opérateur récent, d'après photo d'utilisateur du
 		# 23/12/2026) : quatre lames par carreau de 56 cm, teintes légèrement inégales, joint sombre ; triplanaire en

@@ -46,6 +46,10 @@ static func _matiere(m: String, fam: String, teinte: String) -> Material:
 			return VehiculeRemontee._mat_cabine("caisse", fam, teinte)
 		"vitre":
 			return VehiculeRemontee._mat_cabine("vitre", "cabine_ancienne", teinte)
+		"cabine_blanche":
+			return RemonteeKit.mat("blanc_use")
+		"acier":                               # (marchepied, porte-skis : aluminium terni, sans reflet du ciel)
+			return RemonteeKit.mat("alu_use")
 	return Moderne.matiere(m, fam, teinte)
 
 

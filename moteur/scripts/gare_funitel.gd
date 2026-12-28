@@ -262,6 +262,9 @@ static func _cote(f: Dictionary, c: Dictionary, sx: float) -> Array:
 	var z1: float = c["zf"]
 	if not bool(f.get("porte_cote", false)) or (f.has("socle") and sx < 0.0 and not _garage(f, sx)):
 		return [[c["z0"], z1]]
+	for a in f.get("ailes", []):
+		if a.has("garage") and float(a["x"]) * sx > 0.0:
+			return GareGarage.bouts_mur(a, c["z0"], z1)
 	var zp: float = c["zp"]
 	return [[c["z0"], zp - 3.0 - PORTE_COTE], [zp - 3.0, z1]]
 
@@ -591,7 +594,7 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 		var y: float = 0.0
 		var e: float = 0.0
 		for i in range(l.size()):
-			for s in (porte if i < n_porte else segs):
+			for s in (porte if i < int(l[0].get("ouvertes", n_porte)) else segs):
 				if i == 0:
 					var b0: Dictionary = {"h": pied, "m": String(f["pilotis"]["m"]) if f.has("pilotis") else "beton"}
 					b0["h"] = pied - 0.06
@@ -603,7 +606,7 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 					continue
 				_bande(n, s[0], s[1], o, y, e, l[i])
 			if dedans != "" and not String(l[i]["m"]).contains("vitrage"):
-				for s in (porte if i < n_porte else segs):
+				for s in (porte if i < int(l[0].get("ouvertes", n_porte)) else segs):
 					_doublage(n, s[0], s[1], o, y, e, l[i], dedans)
 			y += float(l[i]["h"])
 			e += float(l[i].get("dx", 0.0))
@@ -612,7 +615,11 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 		for s in (_cote(f, c, sx) if flancs else []):
 			bas.append([Vector2(sx * W, s[0]), Vector2(sx * W, s[1])])
 		if flancs:
-			poser.call(murs, [[Vector2(sx * W, z0), Vector2(sx * W, zf)]], Vector2(sx, 0), bas)
+			var mc: Array = murs
+			for a in f.get("ailes", []):
+				if a.has("garage") and float(a["x"]) * sx > 0.0:
+					mc = GareGarage.bandes_mur(murs, a)
+			poser.call(mc, [[Vector2(sx * W, z0), Vector2(sx * W, zf)]], Vector2(sx, 0), bas)
 		if bool(c["traverse"]):
 			continue
 		# fond : ouvert en bas de part et d'autre de la salle des poulies, bandes hautes en linteau

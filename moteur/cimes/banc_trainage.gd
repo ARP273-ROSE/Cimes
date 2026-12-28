@@ -107,6 +107,15 @@ func _cout() -> void:
 			objets += me.get_surface_count()
 			tri += int(me.get_faces().size() / 3.0) * ((m as MultiMeshInstance3D).multimesh.instance_count if m is MultiMeshInstance3D else 1)
 	print("COUT tapis, rails, rampes, massifs des deux gares : %d triangles, %d surfaces" % [tri, objets])
+	for n in _lg.find_children("Garage*", "Node3D", true, false):
+		var tg: int = 0
+		var so: int = 0
+		for m in n.find_children("*", "MeshInstance3D", true, false):
+			if (m as MeshInstance3D).mesh != null:
+				so += (m as MeshInstance3D).mesh.get_surface_count()
+				tg += int((m as MeshInstance3D).mesh.get_faces().size() / 3.0)
+		if tg > 0:
+			print("COUT garage : %d triangles, %d surfaces" % [tg, so])
 
 
 func _mesurer(dt: float) -> void:

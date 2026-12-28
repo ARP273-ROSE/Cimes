@@ -157,7 +157,7 @@ func massif(aval: bool) -> Array:
 	if String(fiche(aval).get("massif", "")) == "moteur":
 		var l: float = 1.32 * lg.voie
 		return [Vector3(0.41 * lg.voie, h, l), (ax[0] as Vector3) + (ax[1] as Vector3) * l * 0.5 + Vector3(0, h * 0.5, 0)]
-	return [Vector3(1.7, h, 3.2), (ax[0] as Vector3) + (ax[1] as Vector3) * (lg.rayon_poulie(aval) + 2.0) + Vector3(0, h * 0.5, 0)]
+	return [Vector3(2.1, h, 3.1), (ax[0] as Vector3) + (ax[1] as Vector3) * (lg.rayon_poulie(aval) + 0.6) + Vector3(0, h * 0.5, 0)]
 
 
 # --- dessin -------------------------------------------------------------------------------------------------------
@@ -187,6 +187,10 @@ func construire() -> void:
 			_barre(n, aval, f["barre"])
 		if f.has("poteaux"):
 			_poteaux(n, aval, f["poteaux"])
+		if not aval:                                 # (néons : photos de la gare du haut ; nombre et places ESTIMÉS)
+			for sx in [-1.0, 1.0]:
+				for u in [7.0, 12.0, 17.0, 22.0]:
+					GareGarage.neon(n, _axe(aval)[0] * Vector3(1, 1, 0) + Vector3(sx * 4.7, lg.h_rail_gare() + LigneRemontee.Y_CAPOT + 0.02, -lg.longueur_h() - u))
 		var garder: Array = []
 		for r in _rubans:
 			if bool(r[7]) == aval:
@@ -202,7 +206,7 @@ func _lieu(aval: bool, arrivee: bool, u: float) -> Array:
 
 
 func _rails(n: Node3D, aval: bool) -> void:
-	const M: String = "jaune_poulie"
+	const M: String = "jaune_rail_use"
 	var s0: float = lg.s_gare(aval, 0.0)
 	var l: float = lg.longueur_zone(aval)
 	# rail des galets, en ligne droite ; rail des ergots, plus bas et plus dehors, dans le contour
@@ -400,7 +404,7 @@ func _rampe(n: Node3D, aval: bool, arrivee: bool) -> void:
 	RemonteeKit.boite_en(n, Vector3(0.26, 0.24, 0.40), pb + o * 0.26 + Vector3(0, 0.22, 0), "vert_bouteille")
 	for q in [0.1, 0.5, 0.9]:
 		var c: Vector3 = pa.lerp(pb, q)
-		RemonteeKit.barre(n, c + Vector3(0, 0.18, 0), Vector3(c.x, lg.terrain(0.0 if aval else lg.longueur_h()) + lg.h_rail_gare() + LigneRemontee.Y_CAPOT + 0.1, c.z), 0.03, "jaune_poulie", 6)
+		RemonteeKit.barre(n, c + Vector3(0, 0.18, 0), Vector3(c.x, lg.terrain(0.0 if aval else lg.longueur_h()) + lg.h_rail_gare() + LigneRemontee.Y_CAPOT + 0.1, c.z), 0.03, "jaune_rail_use", 6)
 	if not arrivee:
 		# petit câble du bout du lanceur : deux poulies, il met la cabine à la vitesse du câble porteur
 		var c0: Array = _lieu(aval, false, 0.5)
@@ -481,48 +485,121 @@ func _motrice(n: Node3D, aval: bool) -> void:
 	var l: float = 1.32 * e                      # (rectangle du plan)
 	var w: float = 0.41 * e
 	var m: Vector3 = c + v * l * 0.5
-	RemonteeKit.boite_en(n, Vector3(w, 0.35, l), m + Vector3(0, 0.23, 0), "beton")
-	RemonteeKit.boite_en(n, Vector3(w - 0.35, h - 0.85, l - 0.5), m + Vector3(0, 0.40 + (h - 0.85) * 0.5, 0), "vert_wagon_fonce")
+	var y0: float = 0.40
+	var hc: float = h - 0.75                     # dessus du coffret
+	RemonteeKit.boite_en(n, Vector3(w, 0.35, l), m + Vector3(0, 0.23, 0), "beton_use")
+	RemonteeKit.boite_en(n, Vector3(w - 0.42, hc - y0, l - 0.42), m + Vector3(0, (hc + y0) * 0.5, 0), "tole_machine")
+	# ossature verte : montants, lisses basse, médiane et haute, sur les quatre faces
+	var zs: Array = [-l * 0.5 + 0.12, -l * 0.17, l * 0.17, l * 0.5 - 0.12]
 	for sx in [-1.0, 1.0]:
-		for k in range(4):
-			RemonteeKit.boite_en(n, Vector3(0.10, h - 0.60, 0.10), m + Vector3(sx * (w * 0.5 - 0.12), 0.40 + (h - 0.60) * 0.5, lerpf(-l * 0.5 + 0.2, l * 0.5 - 0.2, k / 3.0)), "vert_bouteille")
-			if k < 3:
-				# grilles de ventilation
-				for g in range(4):
-					RemonteeKit.boite_en(n, Vector3(0.03, 0.05, l / 3.0 - 0.5), m + Vector3(sx * (w * 0.5 - 0.16), 0.9 + 0.22 * g, lerpf(-l * 0.5, l * 0.5, (k + 0.5) / 3.0)), "peinture_gris")
-	for sx in [-0.55, 0.55]:
-		RemonteeKit.boite_en(n, Vector3(0.20, 0.30, l + 0.6), m + Vector3(sx, h - 0.10, 0), "bleu_reducteur")
-	for q in [-0.42, 0.0, 0.42]:
-		RemonteeKit.boite_en(n, Vector3(w + 0.5, 0.24, 0.20), m + Vector3(0, h - 0.34, q * l), "bleu_reducteur")
+		var xf: float = sx * (w * 0.5 - 0.12)
+		for z in zs:
+			RemonteeKit.boite_en(n, Vector3(0.14, h - 0.40 - y0, 0.14), m + Vector3(xf, (h - 0.40 + y0) * 0.5, z), "vert_machine")
+			RemonteeKit.boite_en(n, Vector3(0.20, 0.16, 0.20), m + Vector3(xf, h - 0.48, z), "bleu_chassis")
+		for y in [y0 + 0.06, y0 + (hc - y0) * 0.36, hc - 0.06]:
+			RemonteeKit.boite_en(n, Vector3(0.09, 0.10, l - 0.24), m + Vector3(xf, y, 0), "vert_machine")
+		# panneaux : portes grises à nervures en haut, tôles pleines et ouïes en bas
+		for k in range(3):
+			var za: float = float(zs[k]) + 0.10
+			var zb: float = float(zs[k + 1]) - 0.10
+			var ya: float = y0 + (hc - y0) * 0.36 + 0.08
+			var yb: float = hc - 0.14
+			var xp: float = sx * (w * 0.5 - 0.19)
+			RemonteeKit.boite_en(n, Vector3(0.04, yb - ya, zb - za), m + Vector3(xp, (ya + yb) * 0.5, (za + zb) * 0.5), "tole_grise" if k != 1 else "tole_machine")
+			if k != 1:
+				var nb: int = int((zb - za) / 0.16)
+				for q in range(1, nb):
+					RemonteeKit.boite_en(n, Vector3(0.04, yb - ya - 0.10, 0.04), m + Vector3(xp + sx * 0.03, (ya + yb) * 0.5, lerpf(za, zb, float(q) / nb)), "tole_grise")
+				RemonteeKit.boite_en(n, Vector3(0.05, 0.34, 0.05), m + Vector3(xp + sx * 0.07, (ya + yb) * 0.5, zb - 0.12), "acier_noir")
+			for g in range(5):
+				RemonteeKit.boite_en(n, Vector3(0.05, 0.03, zb - za - 0.16), m + Vector3(xp + sx * 0.01, y0 + 0.24 + 0.10 * g, (za + zb) * 0.5), "acier_noir")
+	for sz in [-1.0, 1.0]:
+		for y in [y0 + 0.06, hc - 0.06]:
+			RemonteeKit.boite_en(n, Vector3(w - 0.24, 0.10, 0.09), m + Vector3(0, y, sz * (l * 0.5 - 0.12)), "vert_machine")
+		RemonteeKit.boite_en(n, Vector3(0.10, hc - y0, 0.09), m + Vector3(0, (hc + y0) * 0.5, sz * (l * 0.5 - 0.12)), "vert_machine")
+	# châssis bleu : deux longerons sous la poulie, qui la dépassent, platines aux bouts, traverses sur les montants
+	var r: float = lg.rayon_poulie(aval)
+	var zl0: Vector3 = c - v * (r * 0.92)
+	var zl1: Vector3 = c + v * (l + 0.15)
+	for sx in [-0.62, 0.62]:
+		var x: Vector3 = Vector3(sx, h - 0.10, 0)
+		RemonteeKit.poutre(n, zl0 + x, zl1 + x, 0.12, 0.30, "bleu_chassis")
+		for y in [-0.15, 0.15]:
+			RemonteeKit.poutre(n, zl0 + x + Vector3(0, y, 0), zl1 + x + Vector3(0, y, 0), 0.22, 0.03, "bleu_chassis")
+		RemonteeKit.boite_en(n, Vector3(0.24, 0.52, 0.04), zl0 + x + Vector3(0, 0.08, 0), "bleu_chassis")
+	for z in zs:
+		RemonteeKit.boite_en(n, Vector3(w + 0.30, 0.18, 0.18), m + Vector3(0, h - 0.33, z), "bleu_chassis")
+	# réducteur et arbre sous la poulie, conduit de ventilation incliné, armoire électrique au bout côté ligne
+	RemonteeKit.cylindre(n, 0.34, 0.40, 0.55, Transform3D(Basis.IDENTITY, c + v * 0.35 + Vector3(0, h - 0.52, 0)), "bleu_chassis", 20)
+	var ca: Vector3 = c + v * (l + 0.05)
+	RemonteeKit.barre(n, ca - v * 0.10 + Vector3(0.30, hc - 0.15, 0), ca + v * 0.55 + Vector3(0.30, 1.95, 0), 0.15, "galva_patine", 14)
+	RemonteeKit.boite_en(n, Vector3(1.10, 1.95, 0.55), ca + v * 0.55 + Vector3(0.30, 1.03, 0), "tole_machine")
+	RemonteeKit.boite_en(n, Vector3(0.03, 1.75, 0.02), ca + v * 0.835 + Vector3(0.30, 1.03, 0), "acier_noir")
+	for q in [0.20, 0.40]:
+		RemonteeKit.boite_en(n, Vector3(0.03, 0.16, 0.05), ca + v * 0.85 + Vector3(q, 1.10, 0), "acier")
 
 
-## Gare de tension : massif de béton à gradins et quatre poulies rouges à rayons ; leurs câbles descendent par le plancher
-## aux contrepoids du puits. Place du massif, entre la poulie et la ligne : ESTIMÉE.
+## Gare de tension : massif de béton à pans coupés et quatre grandes roues rouges à rayons, posées dessus ; leurs câbles
+## descendent par le plancher de bois aux contrepoids du puits ; garde-corps vert (photos). Place du massif, entre la
+## poulie et la ligne : ESTIMÉE.
+const R4: float = 0.80
+
+
 func _contrepoids(n: Node3D, aval: bool) -> void:
 	var ax: Array = _axe(aval)
 	var v: Vector3 = ax[1]
-	var r: float = lg.rayon_poulie(aval)
-	var c: Vector3 = (ax[0] as Vector3) + v * (r + 1.5)
-	var h: float = lg.H_CABLE_GARE - 1.15
-	RemonteeKit.boite_en(n, Vector3(1.7, h - 0.45, 1.5), c + Vector3(0, (h - 0.45) * 0.5, 0), "beton")
-	RemonteeKit.boite_en(n, Vector3(1.3, h, 1.1), c + Vector3(0, h * 0.5, 0) - v * 0.15, "beton")
-	RemonteeKit.boite_en(n, Vector3(1.5, 1.0, 1.3), c + v * 1.35 + Vector3(0, 0.5, 0), "beton")
+	var c: Vector3 = (ax[0] as Vector3) + v * (lg.rayon_poulie(aval) + 1.5)
+	var yc: float = lg.H_CABLE_GARE - 0.09 - R4          # axe des roues : leur dessus au câble de tension
+	var h: float = yc - R4 * 0.72
+	# profil le long de la ligne : face droite sous les roues, dessus, pan incliné, petit mur bas côté poulie
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var o: float = v.z
+	for q in [[PackedVector2Array([Vector2(0.55, 0.0), Vector2(0.55, h), Vector2(-0.85, h), Vector2(-2.05, h * 0.62), Vector2(-2.45, h * 0.62 - 0.35), Vector2(-2.45, 0.0)]), -0.95, 0.60],
+			[PackedVector2Array([Vector2(0.35, 0.0), Vector2(0.35, h * 0.80), Vector2(-0.85, h * 0.80), Vector2(-1.95, 0.42), Vector2(-1.95, 0.0)]), 0.60, 1.05]]:
+		var p2: PackedVector2Array = PackedVector2Array()
+		for w in q[0]:
+			p2.append(Vector2(w.x * o, w.y))
+		if o < 0.0:
+			p2.reverse()
+		_prisme(st, p2, q[1], q[2])
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = MeshMerge.valider(st)
+	mi.material_override = RemonteeKit.mat("beton_use")
+	mi.position = c
+	n.add_child(mi)
+	# plancher de bois autour du puits, trémie sombre
+	RemonteeKit.boite_en(n, Vector3(2.6, 0.03, 1.9), c + v * 1.52 + Vector3(0, 0.075, 0), "bois_grise")
+	for k in range(1, 9):
+		RemonteeKit.boite_en(n, Vector3(0.012, 0.032, 1.9), c + v * 1.52 + Vector3(-1.3 + 2.6 * k / 9.0, 0.077, 0), "bois_fonce")
+	RemonteeKit.boite_en(n, Vector3(1.7, 0.036, 0.34), c + v * 0.76 + Vector3(0, 0.08, 0), "noir_mat")
 	var bz: Basis = Basis(Vector3.BACK, PI * 0.5)
-	const R4: float = 0.62
 	for k in range(4):
-		var x: float = lerpf(-0.48, 0.48, k / 3.0)
-		var p: Vector3 = c + Vector3(x, h + R4 - 0.18, 0) + v * 0.35
-		RemonteeKit.tube(n, RemonteeKit.arc(p, Vector3.UP, Vector3.BACK, R4, 0.0, TAU, 32), 0.035, "rouge_carmin", 6)
-		RemonteeKit.cylindre(n, 0.09, 0.09, 0.14, Transform3D(bz, p), "rouge_carmin", 12)
+		var x: float = lerpf(-0.63, 0.63, k / 3.0)
+		var p: Vector3 = c + Vector3(x, yc, 0) + v * 0.18
+		# jante : gorge et deux flasques
+		RemonteeKit.tube(n, RemonteeKit.arc(p, Vector3.UP, Vector3.BACK, R4 - 0.03, 0.0, TAU, 40), 0.045, "rouge_carmin", 6)
+		for d in [-0.045, 0.045]:
+			RemonteeKit.tube(n, RemonteeKit.arc(p + Vector3(d, 0, 0), Vector3.UP, Vector3.BACK, R4 + 0.01, 0.0, TAU, 40), 0.018, "rouge_carmin", 4)
+		RemonteeKit.cylindre(n, 0.12, 0.12, 0.16, Transform3D(bz, p), "rouge_carmin", 14)
 		for q in range(6):
-			var a: float = TAU * q / 6.0
-			RemonteeKit.poutre(n, p, p + Vector3(0, cos(a), sin(a)) * R4, 0.05, 0.05, "rouge_carmin")
-		# câble : de la poulie de retour par-dessus la petite, puis droit dans le plancher
-		var bas: Vector3 = p + v * (R4 + 0.03)
-		RemonteeKit.barre(n, bas, Vector3(bas.x, c.y - 0.05, bas.z), 0.014, "cable", 6)
-		RemonteeKit.barre(n, p + Vector3(0, R4 + 0.03, 0), Vector3(p.x, p.y + R4 + 0.03, (ax[0] as Vector3).z), 0.014, "cable", 6)
-		RemonteeKit.boite_en(n, Vector3(0.12, 0.05, 0.12), Vector3(bas.x, c.y + 0.08, bas.z), "acier_noir")
-	RemonteeKit.barre(n, c + Vector3(-0.75, h + R4 - 0.18, 0) + v * 0.35, c + Vector3(0.75, h + R4 - 0.18, 0) + v * 0.35, 0.045, "acier", 10)
+			var a: float = TAU * (q + 0.5) / 6.0
+			RemonteeKit.poutre(n, p, p + Vector3(0, cos(a), sin(a)) * (R4 - 0.05), 0.05, 0.10, "rouge_carmin")
+		# câble : de la grande poulie par-dessus la roue, puis droit dans le plancher
+		var bas: Vector3 = p + v * (R4 + 0.02)
+		RemonteeKit.barre(n, bas, Vector3(bas.x, c.y + 0.06, bas.z), 0.014, "cable", 6)
+		RemonteeKit.barre(n, p + Vector3(0, R4 + 0.02, 0), Vector3(p.x, p.y + R4 + 0.02, (ax[0] as Vector3).z), 0.014, "cable", 6)
+		RemonteeKit.boite_en(n, Vector3(0.12, 0.05, 0.12), Vector3(bas.x, c.y + 0.11, bas.z), "acier_noir")
+	RemonteeKit.barre(n, c + Vector3(-0.85, yc, 0) + v * 0.18, c + Vector3(0.85, yc, 0) + v * 0.18, 0.05, "acier_noir", 10)
+	for sx in [-0.86, 0.86]:
+		RemonteeKit.boite_en(n, Vector3(0.10, yc - h * 0.80, 0.30), c + v * 0.18 + Vector3(sx, (yc + h * 0.80) * 0.5, 0), "rouge_carmin")
+	# garde-corps : poteaux et bras verts, main courante noire, entre le massif et le tapis
+	var g0: Vector3 = c - v * 2.6 + Vector3(-1.35, 0, 0)
+	var g1: Vector3 = c + v * 0.4 + Vector3(-1.35, 0, 0)
+	for g in [g0, g0.lerp(g1, 0.5), g1]:
+		RemonteeKit.boite_en(n, Vector3(0.07, 1.02, 0.07), g + Vector3(0, 0.51, 0), "vert_bouteille")
+	RemonteeKit.poutre(n, g0 + Vector3(0, 1.02, 0), g1 + Vector3(0, 1.02, 0), 0.06, 0.06, "acier_noir")
+	RemonteeKit.poutre(n, g0 + Vector3(0, 0.98, 0), g0 + Vector3(0.55, 1.12, 0) + v * 0.15, 0.05, 0.05, "vert_bouteille")
 
 
 ## Pupitre du conducteur, tourné vers la voie : meuble bleu clair, plan incliné gris, voyants (photos des deux gares).
@@ -555,7 +632,7 @@ func _pupitre(n: Node3D, aval: bool, d: Array) -> void:
 ## Deux poteaux jaunes contreventés en croix, tête en V sous la poutre, du côté intérieur du tapis d'arrivée (photo).
 ## [u du premier, écart entre les deux]
 func _poteaux(n: Node3D, aval: bool, d: Array) -> void:
-	const M: String = "jaune_poulie"
+	const M: String = "jaune_rail_use"
 	var y: float = lg.terrain(0.0 if aval else lg.longueur_h()) + 0.05
 	var ht: float = lg.h_rail_gare() - 0.75
 	var pied: Array = []
@@ -610,9 +687,9 @@ func _barre(n: Node3D, aval: bool, d: Array) -> void:
 	var z0: float = (0.0 if aval else -lg.longueur_h()) - sg * float(d[0])
 	var z1: float = z0 - sg * float(d[1])
 	for z in [z0, z1]:
-		RemonteeKit.boite_en(n, Vector3(0.14, 1.9, 0.14), Vector3(x, y + 0.95, z), "jaune_poulie")
-		RemonteeKit.boite_en(n, Vector3(0.44, 0.14, 0.10), Vector3(x, y + 1.80, z), "jaune_poulie")
-	RemonteeKit.poutre(n, Vector3(x, y + 1.55, z0), Vector3(x, y + 1.55, z1), 0.08, 0.08, "jaune_poulie")
+		RemonteeKit.boite_en(n, Vector3(0.14, 1.9, 0.14), Vector3(x, y + 0.95, z), "jaune_rail_use")
+		RemonteeKit.boite_en(n, Vector3(0.44, 0.14, 0.10), Vector3(x, y + 1.80, z), "jaune_rail_use")
+	RemonteeKit.poutre(n, Vector3(x, y + 1.55, z0), Vector3(x, y + 1.55, z1), 0.08, 0.08, "jaune_rail_use")
 
 
 ## Poulie de ligne en tôle pleine : voile rouge bombé, bandage clair, bossages (photos des deux gares).
