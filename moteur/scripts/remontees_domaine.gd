@@ -1756,7 +1756,10 @@ func _process_corps(delta: float) -> void:
 		lg.details_visibles = d < DETAILS_JUSQUA + 50.0
 		lg.collisions_actives = a_bord_ici or d < 120.0
 		lg.point_vue = lg.global_transform.affine_inverse() * p
-		lg.vue_active = not a_bord_ici
+		# (à bord aussi, depuis le 28/12/2026 : la ligne prise gardait tous ses véhicules en nœuds complets jusqu'à l'autre
+		# bout — 51 cabines posées, animées et dessinées pièce par pièce — au lieu du MultiMesh des lointains, le même
+		# que pour une ligne vue de la piste ; va-et-vient et funiculaire : deux véhicules, comme avant)
+		lg.vue_active = not a_bord_ici or not (lg.vaetvient() or lg is Funival)
 
 
 ## Distance horizontale de p à l'axe de la ligne (segment entre les nez).
