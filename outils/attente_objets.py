@@ -12,10 +12,11 @@ SABOT_HAUT = (1180.0, 258.0)      # dessus du sabot de la gare du haut ; le câb
 RAIL_FIN = 1306.0
 RAYON_PYLONE, RAYON_HAUT = 84.0, 70.0
 LOIN = (7.0, -7.0)                # décalage à l'écran de la deuxième voie, derrière
-SOL_BAS, SOL_HAUT = 680.0, 337.0  # quais
+SOL_BAS, SOL_HAUT = 688.0, 345.0  # quais
 CAISSE = 1.18                     # échelle de la cabine
 GALETS = (3.4, 10.2, 17.0, 23.8)  # demi-écarts des galets du chariot, le long du câble
 R_GALET = 3.0
+SUSPENTE = 7.0                    # rallonge de la suspente : le toit reste loin du câble dans la pente la plus raide
 
 NOIR = rgb('#0a0e1c')
 ACIER = rgb('#1b2238')
@@ -342,14 +343,15 @@ def cabine(c, noel=False):
     """Repère : axe de la suspente au chariot = (0, 0) ; la caisse pend dessous. Échelle CAISSE au moment du dessin."""
     R_, R_O, R_L = rgb('#c8202b'), rgb('#7d1220'), rgb('#ef4a45')
     # lueur
-    c.halo(0, 38, 78, alpha(CHAUD, .20), ry=62, n=36, anneaux=8)
+    c.halo(0, 38 + SUSPENTE, 78, alpha(CHAUD, .20), ry=62, n=36, anneaux=8)
     # suspente : deux jambes, entretoises, moyeu
     for s in (-1, 1):
-        c.ligne([(s * 1.6, 0), (s * 3.0, 8), (s * 13, 19)], 2.1, ACIER)
-        c.ligne([(s * 1.6 - .6, 0), (s * 3.0 - .6, 8), (s * 13 - .6, 19)], .55, ACIER_L)
-    c.ligne([(-6.6, 12), (6.6, 12)], 1.2, ACIER)
+        c.ligne([(s * 1.6, 0), (s * 2.8, 11), (s * 13, 19 + SUSPENTE)], 2.1, ACIER)
+        c.ligne([(s * 1.6 - .6, 0), (s * 2.8 - .6, 11), (s * 13 - .6, 19 + SUSPENTE)], .55, ACIER_L)
+    c.ligne([(-6.4, 16), (6.4, 16)], 1.2, ACIER)
     c.disque(0, 0, 2.8, rgb('#2b355c'), 18)
     c.disque(0, 0, 1.3, rgb('#c2cdea'), 12)
+    c.pousser(0, SUSPENTE)
     # toit : passerelle, trappe, amortisseurs
     c.ligne([(-19, 17.5), (19, 17.5)], .6, rgb('#5b6a94'))
     for x in (-19, -9.5, 9.5, 19):
@@ -391,6 +393,7 @@ def cabine(c, noel=False):
            lambda x, y: mix(rgb('#ffffff'), rgb('#aebfe8'), (y - 17.4) / 5.5))
     for s in (-1, 1):
         c.ligne([(s * 13, 19), (s * 14.5, 21.5)], 2.6, ACIER)
+    c.tirer()
 
 
 def galets(c):

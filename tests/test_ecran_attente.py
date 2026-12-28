@@ -31,7 +31,7 @@ def test_meme_geometrie_que_le_dessin():
         noms = noms.split(", ")
         py.update({noms[0]: n} if len(noms) == 1 else dict(zip(noms, ([x] for x in n))))
     gd = _constantes(_gd("attente_voie.gd"))
-    for nom in ("ANCRE", "PYLONE", "SABOT_HAUT", "RAIL_FIN", "RAYON_PYLONE", "RAYON_HAUT", "GALETS", "CAISSE"):
+    for nom in ("ANCRE", "PYLONE", "SABOT_HAUT", "RAIL_FIN", "RAYON_PYLONE", "RAYON_HAUT", "GALETS", "CAISSE", "SUSPENTE", "SOL_BAS", "SOL_HAUT"):
         assert gd[nom] == py[nom], nom
     assert _constantes(_gd("ecran_attente.gd"))["LOIN"] == py["LOIN"]
 

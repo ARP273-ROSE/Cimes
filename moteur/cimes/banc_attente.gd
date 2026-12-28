@@ -58,6 +58,8 @@ func _banc_voie() -> void:
 		var saut: float = 0.0
 		var tour: float = 0.0
 		var bas_quai: float = -INF
+		var longeron: float = 0.0
+		var toit: float = INF
 		var avant: Transform2D = Transform2D()
 		var n: int = 1950
 		for i in range(n + 1):
@@ -81,14 +83,22 @@ func _banc_voie() -> void:
 				tour = maxf(tour, absf(ch.get_rotation() - avant.get_rotation()))
 			avant = ch
 			# plancher de la cabine et quai, dans la halle du bas (x < 340) et du haut (x > 1174)
-			var plancher: float = ch.origin.y + 61.6 * Voie.CAISSE
+			longeron = maxf(longeron, absf(wrapf(ch.get_rotation() - atan(v.pente(ch.origin.x + 1e-4)), -PI, PI)))
+			# le toit (neige, passerelle, angles) reste loin du câble, caisse balancée de ±4°
+			for coin in [Vector2(-25.4, 21.4), Vector2(-19.0, 17.5), Vector2(19.0, 17.5), Vector2(25.4, 21.4)]:
+				for b in [-4.0, 0.0, 4.0]:
+					var q: Vector2 = ch.origin + ((coin + Vector2(0.0, Voie.SUSPENTE)) * Voie.CAISSE).rotated(deg_to_rad(b))
+					toit = minf(toit, q.y - v.hauteur(clampf(q.x, Voie.ANCRE.x, Voie.RAIL_FIN)))
+			var plancher: float = ch.origin.y + (61.6 + Voie.SUSPENTE) * Voie.CAISSE
 			if ch.origin.x < 340.0:
-				bas_quai = maxf(bas_quai, plancher - 677.0)
+				bas_quai = maxf(bas_quai, plancher - (Voie.SOL_BAS - 3.0))
 			elif ch.origin.x > 1174.0:
-				bas_quai = maxf(bas_quai, plancher - 334.0)
+				bas_quai = maxf(bas_quai, plancher - (Voie.SOL_HAUT - 3.0))
 		var nom: String = "montée" if sens > 0 else "descente"
 		_verif("%s : galets sur le câble" % nom, pire < 1.0, "écart maximal %.3f unité (x = %.0f), soit %.2f pixel en 1920 × 1080 et %.2f sur une tablette 2732 × 2048" % [pire, ou, pire * 1.2, pire * 1.9])
 		_verif("%s : chariot tangent" % nom, rad_to_deg(tang) < 1.0, "écart d'angle maximal %.2f°" % rad_to_deg(tang))
+		_verif("%s : longeron dans la tangente du câble" % nom, rad_to_deg(longeron) < 4.5, "écart au plus %.2f° (corde de 2,7 m sur les sabots, zéro en ligne droite)" % rad_to_deg(longeron))
+		_verif("%s : toit et suspente dégagés du câble" % nom, toit > 6.0, "au plus près %.1f unités (%.2f m)" % [toit, toit / 10.0])
 		_verif("%s : ni saut ni à-coup d'angle" % nom, saut < 0.25 and rad_to_deg(tour) < 1.0, "pas de %.2f : écart de pas %.3f, rotation %.2f° au plus" % [v.long_totale / n, saut, rad_to_deg(tour)])
 		_verif("%s : la cabine passe au-dessus des quais" % nom, bas_quai <= 0.0, "marge %.1f unités" % -bas_quai)
 	# l'ancien dessin : galets à ±15 et ±5 unités sur une droite de pente fixe, posée sur une parabole
@@ -117,7 +127,7 @@ func _banc_voie() -> void:
 	_verif("courbe : chaînette", ec < 1.0, "écart à la chaînette exacte %.2f unité au plus (portée de %.0f)" % [ec, xb - a.x])
 	# mouvement : même trajet à 60 images par seconde et par à-coups
 	var fins: Array = []
-	for cas in ["régulier", "à-coups"]:
+	for cas in ["régulier", "à-coups", "paliers"]:
 		var w: RefCounted = Voie.new()
 		var alea: RandomNumberGenerator = RandomNumberGenerator.new()
 		alea.seed = 3
@@ -125,17 +135,22 @@ func _banc_voie() -> void:
 		var amax: float = 0.0
 		var vmax: float = 0.0
 		var releve: float = 0.0
-		while t < 60.0:
+		var somme: Vector2 = Vector2.ZERO
+		var duree: float = 0.0
+		while t < 90.0:
 			var d: float = 1.0 / 60.0 if cas == "régulier" else alea.randf_range(0.02, 0.6)
-			w.avancer(minf(t / 20.0, 1.0), d)
+			w.avancer(minf(t / 40.0, 1.0) if cas != "paliers" else minf(floorf(t / 5.0) / 8.0, 1.0), d)
 			t += d
+			if w.v > 1.0:
+				somme += Vector2(w.angle, w.angle_b) * d
+				duree += d
 			amax = maxf(amax, maxf(absf(w.angle), absf(w.angle_b)))
 			vmax = maxf(vmax, w.v)
 			if releve == 0.0 and w.s > w.long_totale - 0.5:
 				releve = t
 		fins.append(releve)
-		_verif("mouvement %s" % cas, rad_to_deg(amax) < 10.0 and w.s > w.long_totale - 0.5, "arrivée à %.1f s, vitesse au plus %.1f m/s, balancement au plus %.1f°, %.2f° à quai" % [
-			releve, vmax / 10.0, rad_to_deg(amax), rad_to_deg(absf(w.angle))])
+		_verif("mouvement %s" % cas, rad_to_deg(amax) < 4.0 and rad_to_deg((somme / duree).length()) < 0.25 and w.s > w.long_totale - 0.5, "arrivée à %.1f s, vitesse au plus %.1f m/s, caisse à la verticale : %.2f° et %.2f° en moyenne, %.1f° au plus, %.2f° à quai" % [
+			releve, vmax / 10.0, rad_to_deg(somme.x / duree), rad_to_deg(somme.y / duree), rad_to_deg(amax), rad_to_deg(absf(w.angle))])
 	print("BANC_ATTENTE %s" % ("OK" if _ok else "ECHEC"))
 
 
@@ -181,15 +196,18 @@ func _captures() -> void:
 			c.set("_montre", float(a))
 			if c.get("_voies") != null and not (c.get("_voies") as Array).is_empty():
 				var v: RefCounted = c.get("_voies")[0]
-				v.s = maxf(v.long_totale * float(a) - 12.0, 0.0)
-				v.v = 0.0
+				# mouvement vrai depuis le quai jusqu'ici, puis l'image : la caisse a le balancement du jeu, pas celui d'un saut
+				var garde: int = 0
+				while garde < 20000 and v.s < v.long_totale * minf(float(a), 0.999) - 1.0:
+					garde += 1
+					v.avancer(minf(float(a) + 0.2, 1.0) if float(a) > 0.0 else 0.0, 1.0 / 60.0)
 				c.set("_camera", -1.0)
 			for i in range(45):
 				await process_frame
 			await RenderingServer.frame_post_draw
 			var f: String = "%s/att_%s_%03d.png" % [dossier, t, int(float(a) * 100.0)]
 			(c.get_parent() as SubViewport).get_texture().get_image().save_png(f)
-			print("CAPTURE ", f)
+			print("CAPTURE %s%s" % [f, " caisses à %.1f° et %.1f°" % [rad_to_deg(c.get("_voies")[0].angle), rad_to_deg(c.get("_voies")[0].angle_b)] if c.get("_voies") != null else ""])
 		c.get_parent().queue_free()
 		await process_frame
 	quit(0)

@@ -15,17 +15,21 @@ const RAYON_PYLONE: float = 84.0
 const RAYON_HAUT: float = 70.0
 const GALETS: Array = [3.4, 10.2, 17.0, 23.8]
 const CAISSE: float = 1.18
+const SUSPENTE: float = 7.0
+const SOL_BAS: float = 688.0
+const SOL_HAUT: float = 345.0
 
 const QUAI_BAS: float = 268.0            # x du chariot à quai
 const QUAI_HAUT: float = 1240.0
 const POIDS: float = 6.1e-4              # poids linéique / tension (ESTIMÉ : flèche à vide de 4 % de la portée)
 const CHARGE: float = 0.078              # poids cabine + chariot / tension (ESTIMÉ)
 const G: float = 98.1                    # 9,81 m/s²
-const PENDULE: float = 50.0              # axe → centre de gravité : 5 m (ESTIMÉ)
-const AMORTI: float = 0.18               # fraction de l'amortissement critique (amortisseurs de suspente, ESTIMÉ)
-const ACCEL: float = 8.0                 # accélération du mouvement (0,8 m/s²) …
-const ACCEL_RETARD: float = 13.0         # … et quand la cabine est loin derrière la barre
-const DOUCEUR: float = 0.8               # s : l'effort de la machine s'établit progressivement
+const PENDULE: float = 57.0              # axe → centre de gravité : 5,7 m (ESTIMÉ)
+const AMORTI: float = 0.20               # fraction de l'amortissement critique (amortisseurs de suspente, ESTIMÉ)
+const ACCEL: float = 4.0                 # accélération (0,4 m/s²) : la caisse ne penche que de deux degrés et demi
+const VITESSE_SABOT: float = 25.0        # ralentissement au passage d'un sabot (2,5 m/s)
+const AVANCE: float = 1.18               # la cabine vise un peu plus loin que la barre : elle est à quai quand tout est prêt
+const DOUCEUR: float = 1.2               # s : l'effort de la machine s'établit progressivement
 const DEMI_CABLE: float = 1.0
 
 var s: float = 0.0                       # chemin parcouru depuis le quai du bas
@@ -48,6 +52,7 @@ var _p2: Array = []
 var _table_s: PackedFloat64Array = PackedFloat64Array()   # à vide : chemin → x, tous les PAS_TABLE
 var _table_c: PackedFloat64Array = PackedFloat64Array()   # cosinus de la pente au même endroit
 var _dx_table: float = 1.0
+var _sabots: Array = []                  # chemins [début, fin] où la vitesse est réduite
 
 
 func _init() -> void:
@@ -63,6 +68,12 @@ func _init() -> void:
 		_table_s.append(l)
 		_table_c.append(c)
 	long_totale = l
+	# passages de sabot, pour l'une ou l'autre cabine (elles sont sur la même boucle de câble tracteur)
+	for z in [Vector2(720.0, 800.0), Vector2(1150.0, 1185.0)]:
+		var a: float = _table_s[int((z.x - QUAI_BAS) / _dx_table)]
+		var b: float = _table_s[int((z.y - QUAI_BAS) / _dx_table)]
+		_sabots.append(Vector2(a, b))
+		_sabots.append(Vector2(l - b, l - a))
 
 
 # --- câble -------------------------------------------------------------------------------------------------------------
@@ -247,7 +258,7 @@ static func _entre(a: Vector2, b: Vector2, dessus: float) -> Transform2D:
 ## arrivent toutes les 16 ms ou par à-coups de 300 ms.
 func avancer(cible: float, duree: float) -> void:
 	var reste: float = minf(duree, 3.0)
-	var but: float = clampf(cible, 0.0, 1.0) * long_totale
+	var but: float = clampf(cible * AVANCE, 0.0, 1.0) * long_totale
 	while reste > 1e-5:
 		var h: float = minf(reste, 1.0 / 60.0)
 		reste -= h
@@ -256,22 +267,26 @@ func avancer(cible: float, duree: float) -> void:
 		var c0: float = _cos_du_chemin(s)
 		var b0: float = _cos_du_chemin(long_totale - s)
 		var v0: float = v
-		var am_max: float = lerpf(ACCEL, ACCEL_RETARD, smoothstep(150.0, 450.0, d))
-		var voulue: float = minf(0.6 * d, 0.70 * sqrt(2.0 * am_max * d))
-		_acc += (clampf((voulue - v) / 0.8, -1.1 * am_max, am_max) - _acc) * (1.0 - exp(-h / DOUCEUR))
+		var voulue: float = minf(0.4 * d, 0.75 * sqrt(2.0 * ACCEL * d))
+		for z in _sabots:
+			if s < z.y:
+				voulue = minf(voulue, sqrt(VITESSE_SABOT * VITESSE_SABOT + 1.5 * ACCEL * maxf(z.x - s, 0.0)))
+		_acc += (clampf((voulue - v) / 0.8, -ACCEL, ACCEL) - _acc) * (1.0 - exp(-h / DOUCEUR))
 		v = maxf(v + _acc * h, 0.0)
-		if d <= 0.0:
+		# (la barre s'arrête : la cabine finit de ralentir, un peu au-delà s'il le faut — jamais d'arrêt net, sauf au quai)
+		s += 0.5 * (v0 + v) * h
+		if s >= long_totale:
+			s = long_totale
 			v = 0.0
 			_acc = 0.0
-		s = minf(s + 0.5 * (v0 + v) * h, maxf(but, s))
 		# accélération horizontale de l'axe de chaque cabine
 		var ax: float = (v * _cos_du_chemin(s) - v0 * c0) / h
 		var bx: float = -(v * _cos_du_chemin(long_totale - s) - v0 * b0) / h
 		# vent léger, nul à quai où la cabine est guidée
 		var libre: float = smoothstep(0.0, 45.0, minf(s, long_totale - s))
 		var am: float = 2.0 * lerpf(0.6, AMORTI, libre) * sqrt(G / PENDULE)
-		var vent: float = libre * 0.035 * (sin(0.83 * _t) + 0.6 * sin(2.17 * _t + 1.0))
-		var vent_b: float = libre * 0.035 * (sin(0.79 * _t + 2.0) + 0.6 * sin(2.05 * _t))
+		var vent: float = libre * 0.014 * (sin(0.83 * _t) + 0.6 * sin(2.17 * _t + 1.0))
+		var vent_b: float = libre * 0.014 * (sin(0.79 * _t + 2.0) + 0.6 * sin(2.05 * _t))
 		_w += (-(G / PENDULE) * sin(angle) + ax / PENDULE * cos(angle) + vent - am * _w) * h
 		angle += _w * h
 		_wb += (-(G / PENDULE) * sin(angle_b) + bx / PENDULE * cos(angle_b) + vent_b - am * _wb) * h
