@@ -34,6 +34,7 @@ var _vue_rame_mode: String = ""   # (--vue-rame=nez|dedans)
 var _rame_pres: Vector3 = Vector3.INF   # (--rame-pres=X,Z[,D] : x, z, distance maxi)
 var _cam_rame: Camera3D = null
 var _images_donne: bool = false
+var _vite: bool = false        # (--vite : dessin par le processeur, 12 s l'image ; le décor se pose sans attendre la vue)
 var _sans_annexes: int = -1    # image où relief et domaine sont prêts sans nœud Trains ni Edifices
 var _camera: Vector3 = Vector3.INF
 var _vise: Vector3 = Vector3.INF
@@ -75,6 +76,8 @@ func _initialize() -> void:
 		if _cam_forcee != null and is_instance_valid(_cam_forcee) and not _cam_forcee.current:
 			_cam_forcee.make_current())
 	for a in OS.get_cmdline_user_args():
+		if a == "--vite":
+			_vite = true
 		if a == "--sans-interface":
 			_sans_interface = true
 		elif not a.begins_with("--"):
@@ -149,6 +152,7 @@ func _initialize() -> void:
 	process_frame.connect(_tick)
 
 
+## --vite (sans carte graphique) : vue 3D coupée et tranches larges tant que le décor se pose.
 ## --sans-interface : boutons et textes cachés (planches comparées à une photo).
 var _sans_interface: bool = false
 
@@ -370,7 +374,13 @@ var _ligne_vue: int = -1
 func _annexes_pretes() -> bool:
 	var dc: Node = _main.get("decor") as Node if _main.get("decor") is Node else null
 	if DecorPC.disponible() and (dc == null or not bool(dc.get("pret"))) and _f < _entre + 30000:
+		if _vite:
+			root.disable_3d = true
+			if dc != null:
+				dc.set("tranche_ms", 1500)
 		return false          # (bâtiments et routes encore en pose : la première vue sortait sans murs)
+	if _vite:
+		root.disable_3d = false
 	var tr: Node = _main.get_node_or_null("Trains")
 	var ed: Node = _main.get_node_or_null("Edifices")
 	if tr == null and ed == null:
