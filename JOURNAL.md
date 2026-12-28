@@ -2,6 +2,8 @@
 
 ## À venir
 
+- **Noms sur les gares et les portiques** : « Val d'Isère » s'affichait aussi aux 3 Vallées et à Chamonix ; c'est maintenant la
+  station du lieu (Val Thorens, Courchevel…).
 - **Télésiège qui poussait le skieur** : pris juste après être descendu d'une autre remontée, le siège le poussait devant lui
   hors de la gare au lieu de l'asseoir. Il l'assoit.
 - **Jungfrau** : sept télésièges à quatre places tournent à leur vraie vitesse (4,8 à 5 m/s au lieu de 2,3 à 2,8).
