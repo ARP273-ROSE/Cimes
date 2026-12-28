@@ -7,7 +7,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 **Étape 0 — 0.2.36** : [x] publiée le 28/12/2026 à 9 h 10 (étiquette v0.2.36 = 4f7cea7, sept fichiers, onze pages web identiques à l'export, 0.2.34 retirée, son étiquette gardée ; la 0.2.35 n'est jamais sortie : essai exigeant numpy). Jeu installé par la mise à jour : essai demandé, pas encore vu.
 
 **Étape 1 — 0.2.37, lot en cours**
-- [ ] pinces du funitel de la Perdrix, puis télécabine de 1974 complète, gare du haut comprise (h28_)
+- [x] pinces des funitels (89fe557 : 0,2 cm au pire sur neuf lignes) et télécabine de la Perdrix de 1974 (39c1cd2). Restes : P0, quai du bas à l'étage, garages vides, P2 et P3 trop déviés, `banc_versions` à rejouer, seuil du funitel à voir, quatre pinces sans cabine vues une fois au sol à Péclet. **Paquet du Sancy à publier avec ou après le nouveau jeu, jamais avant**
 - [ ] classiques de haute montagne manquants (k28_)
 - [x] écran de chargement (2aa9dc4, aa29b6f) : chariot sur la tangente du câble, caisse verticale, 0,35–1,8 ms au lieu de 18 ms par image ; reste : à voir pendant un vrai chargement (l28_ch3n), navigateur réel
 - [ ] lanceur : tri par pays et massif, dessin, menus refaits après audit (n29_)

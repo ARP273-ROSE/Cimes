@@ -37,6 +37,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Aucun pylône ajouté à un téléski, sauf près des gares.
 - [ ] Même type et même taille de pylône le long d'une ligne ; hauteurs tirées du relief, garde au sol contrôlée.
 - [ ] Câble horizontal à l'entrée des gares, sur les galets, sans arrondi ni angle fantôme ; tracteur de téléphérique qui pend.
+- [ ] Après l'ajout d'un pylône ou une gare en porte-à-faux : 2,1° de déviation au plus par galet, câble horizontal à l'entrée (`banc_audit_pylones --lignes=… --nez`).
 - Contrôle : `banc_audit_pylones`, `banc_cables_tph`, `banc_perches_ligne`.
 
 ## 4. Gares
@@ -47,6 +48,8 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Sols : aucune paire de surfaces au même niveau (c'est ce qui clignote), relief sous la table de la gare.
 - [ ] Bon modèle de cabine ou de siège selon le constructeur et l'année ; portes ouvertes à quai ; pinces **sur** le câble ; bras à la bonne longueur ; ferme-porte et porte-skis à leur place.
 - [ ] Rangement des véhicules de chaque débrayable renseigné (contour des gares, garage accolé, souterrain, partiel) : reportage, puis emprise des bâtiments ; sinon ESTIMÉ. Station ajoutée à DOMAINES de `rangement_vehicules.py`, puis `rapprocher`, `batiments`, `calculer`, `bilan` ; contradictions relues (`test_rangement_vehicules`).
+- [ ] Funitels : câble DANS les quatre mors, 1,2 cm d'écart au plus (`banc_pinces_funitel`, une ligne à la fois).
+- [ ] Bâtiment à ailes ou à couloir : aucun toit ni plancher au même niveau qu'un autre ou que la neige ; aucune cabine dans un mur (`banc_gabarit_cabines --halle=aval`, puis `amont`) ; pas de plaque de numéro qui flotte devant un pylône à dessin propre.
 - Contrôle : `banc_altitude_gares`, `banc_sols_gares`, `banc_acces_gare`, `banc_pinces`, `banc_gabarit_cabines`, `banc_nuit_structures`.
 
 ## 5. Trains et funiculaires
@@ -82,6 +85,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 
 - [ ] Départ : devant la gare, sur la neige, face à elle, jamais dans une halle ni contre un mur.
 - [ ] **Toutes** les remontées montées au banc (et non une par modèle), descente comprise ; chemins à pied et correspondances.
+- [ ] Remontée d'époque essayée avec son choix, puis le choix par défaut (`banc_station --version=CLÉ`).
 - [ ] De jour, de nuit, par tempête ; à deux joueurs ; sortie du jeu sans plantage.
 - [ ] Images regardées : départ, chaque gare principale, chaque édifice, un vol au-dessus du domaine.
 - [ ] Fluidité et mémoire comparées à une station de même taille ; essai sur une machine à quatre cœurs.
@@ -92,6 +96,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 
 - [ ] Station visible dans le lanceur, au bon pays et au bon massif, avec son image ; page de choix du web à jour.
 - [ ] La version précédente du jeu ouvre encore le paquet, ou refuse avec un message clair.
+- [ ] Nouveau réglage de station : ajouté au schéma de `donnees_station.gd` et à `porte.gd` ; paquet publié AVEC ou APRÈS le jeu qui le connaît, jamais avant.
 - [ ] Crédits, manuel, journal ; test de confidentialité ; aucune marque ni nom de personne.
 - [ ] Paquet et décor en ligne relus et identiques à ceux d'ici ; installation et téléchargement essayés comme un joueur.
 - [ ] Bilan de la station : ce qui est relevé, ce qui est ESTIMÉ, ce qui n'a pas été vu ou écouté.
@@ -105,3 +110,5 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 28/12/2026 | fabrication arrêtée au bout de 40 min par un essai qui exigeait numpy | tout essai ajouté pour une station passe sans numpy (`test_flux_fabrication`) |
 | 28/12/2026 | rangement des véhicules la nuit : inconnu dans les onze stations | étape 4, rangement renseigné ligne par ligne |
 | 28/12/2026 | immeubles à la mauvaise hauteur (jusqu'à 23 m d'écart), toits plats, façades toutes pareilles | étape 7, bâtiments des villages |
+| 28/12/2026 | câble à côté des pinces des funitels (11 cm) | étape 4, câble dans les quatre mors |
+| 28/12/2026 | paquet du Sancy refusé par la version en ligne (réglage inconnu) | étape 10, ordre de publication |
