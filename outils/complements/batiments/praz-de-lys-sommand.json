@@ -1,0 +1,37 @@
+{
+ "_comment": "Façades des bâtiments ordinaires, voir outils/batiments_releves.py. Fiches lues à l'œil sur des photos libres (Panoramax, CC BY-SA et licence ouverte) : teintes, matières, balcons ; teintes à ±10 % près, niveaux ESTIMÉS. Rien n'en est recopié. Sans fiche : façade du bâtiment lu voisin, ou famille du village (ESTIMÉ).",
+ "zones": [
+  [46.142, 6.601, 700.0, "Praz de Lys"],
+  [46.163, 6.553, 400.0, "Sommand"]
+ ],
+ "defauts": {
+  "equipement": ["atelier"],
+  "leger": ["cabane"],
+  "eglise": ["eglise"],
+  "chalet": ["praz_brun", "praz_miel", "praz_ferme", "praz_brun"],
+  "immeuble": ["praz_brun", "praz_miel"]
+ },
+ "defauts_zones": {
+
+ },
+ "types": {
+  "praz_brun": {"murs": "bois#6a4836", "bas": "pierre#8e8a82/1", "balcons": "filants#6a4836"},
+  "praz_miel": {"murs": "bois#a8713e", "bas": "pierre#8e8a82/1", "balcons": "filants#a8713e"},
+  "praz_rondins": {"murs": "bois#b07c40", "balcons": "filants#b07c40"},
+  "praz_ferme": {"murs": "bois_vertical#54443a", "bas": "pierre#8a857c/1", "balcons": "aucun", "fenetres": "rares"},
+  "atelier": {"murs": "bois_vertical#6a625a", "bas": "crepi#c4c0b8/1", "balcons": "aucun", "fenetres": "rares"},
+  "cabane": {"murs": "bois#5e4434", "balcons": "aucun", "fenetres": "rares"},
+  "eglise": {"murs": "crepi#ddd5c0", "bas": "pierre#8a8378/1", "balcons": "aucun", "fenetres": "rares"}
+ },
+ "batiments": {
+  "BATIMENT0000000298324249": {"murs": "bois#5a4a3e", "bas": "pierre#807a70/1", "balcons": "aucun"},
+  "BATIMENT0000000331282808": {"murs": "bois#4c3c32", "balcons": "aucun"},
+  "BATIMENT0000002003344007": "praz_rondins",
+  "BATIMENT0000002244836582": {"murs": "bois#4e4036", "balcons": "aucun"},
+  "BATIMENT0000002101501061": {"murs": "bois#b48a54", "bas": "pierre#7a8080/1", "balcons": "separes#a87c4a"},
+  "BATIMENT0000000298324260": {"murs": "bois#5a3e32", "bas": "pierre#77726a/1", "balcons": "filants#5a3e32"},
+  "BATIMENT0000002479332775": {"murs": "bois#7c5a40", "balcons": "aucun"},
+  "BATIMENT0000000298326789": {"murs": "bois_vertical#403630", "balcons": "aucun", "fenetres": "rares"},
+  "BATIMENT0000000298324193": {"murs": "bois#8a5a3a", "balcons": "filants#7a6a54"}
+ }
+}

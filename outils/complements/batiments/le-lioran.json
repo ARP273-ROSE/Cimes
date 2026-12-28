@@ -1,0 +1,43 @@
+{
+ "_comment": "Façades des bâtiments ordinaires, voir outils/batiments_releves.py. Fiches lues à l'œil sur des photos libres (Panoramax, CC BY-SA et licence ouverte) : teintes, matières, balcons ; teintes à ±10 % près, niveaux ESTIMÉS. Rien n'en est recopié. Sans fiche : façade du bâtiment lu voisin, ou famille du village (ESTIMÉ).",
+ "zones": [
+  [45.087, 2.75, 600.0, "Le Lioran"]
+ ],
+ "defauts": {
+  "equipement": ["atelier"],
+  "leger": ["cabane"],
+  "eglise": ["eglise"],
+  "chalet": ["lioran_enduit", "lioran_bois", "lioran_gris"],
+  "immeuble": ["lioran_enduit", "lioran_gris"]
+ },
+ "defauts_zones": {
+
+ },
+ "types": {
+  "lioran_gris": {"murs": "bois_vertical#8a7e70", "bas": "crepi#d4ccc0/1", "balcons": "separes#8a7e70"},
+  "lioran_enduit": {"murs": "crepi#d0c8b8", "balcons": "aucun"},
+  "lioran_bois": {"murs": "bois#7c5236", "bas": "crepi#cfc6b4/1", "balcons": "filants#7c5236"},
+  "lioran_sombre": {"murs": "bois_vertical#443830", "balcons": "aucun"},
+  "atelier": {"murs": "bois_vertical#6a625a", "bas": "crepi#c4c0b8/1", "balcons": "aucun", "fenetres": "rares"},
+  "cabane": {"murs": "bois#5e4434", "balcons": "aucun", "fenetres": "rares"},
+  "eglise": {"murs": "crepi#ddd5c0", "bas": "pierre#8a8378/1", "balcons": "aucun", "fenetres": "rares"}
+ },
+ "batiments": {
+  "BATIMENT0000002012194212": {"murs": "crepi#cfc4ac", "balcons": "separes#a89a84"},
+  "BATIMENT0000002012194228": {"murs": "crepi#e4dcc4", "balcons": "aucun", "fenetres": "bandeaux"},
+  "BATIMENT0000002012193770": "lioran_gris",
+  "BATIMENT0000002012193851": {"murs": "bois_vertical#7a4a30", "bas": "crepi#cdc0a4/1", "balcons": "aucun"},
+  "BATIMENT0000002012194211": {"murs": "bois#6a645c", "balcons": "aucun", "fenetres": "rares"},
+  "BATIMENT0000002012193870": {"murs": "crepi#d0ccc4", "balcons": "aucun"},
+  "BATIMENT0000002012193776": {"murs": "bois_vertical#9a7c60", "balcons": "separes#8a6a50"},
+  "BATIMENT0000002012193771": "lioran_gris",
+  "BATIMENT0000002012193837": {"murs": "bois#3e3430", "balcons": "aucun"},
+  "BATIMENT0000002012193875": {"murs": "crepi#cfc8b8", "balcons": "aucun"},
+  "BATIMENT0000002012193861": {"murs": "crepi#c0b4a8", "balcons": "aucun"},
+  "BATIMENT0000002012193725": {"murs": "crepi#a89c88", "balcons": "aucun", "fenetres": "rares"},
+  "BATIMENT0000002012193767": {"murs": "bois_vertical#40362e", "balcons": "aucun"},
+  "BATIMENT0000002012193773": "lioran_gris",
+  "BATIMENT0000002012193841": {"murs": "crepi#cabd9c", "balcons": "aucun"},
+  "BATIMENT0000002012193796": {"murs": "bois#6e5448", "balcons": "aucun"}
+ }
+}

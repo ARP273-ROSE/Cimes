@@ -1,0 +1,30 @@
+{
+ "_comment": "Façades des bâtiments ordinaires, voir outils/batiments_releves.py. Fiches lues à l'œil sur des photos libres (Panoramax, CC BY-SA et licence ouverte) : teintes, matières, balcons ; teintes à ±10 % près, niveaux ESTIMÉS. Rien n'en est recopié. Sans fiche : façade du bâtiment lu voisin, ou famille du village (ESTIMÉ).",
+ "zones": [
+  [45.5745, 2.8095, 800.0, "Le Mont-Dore"],
+  [45.506, 2.856, 650.0, "Super-Besse"]
+ ],
+ "defauts": {
+  "equipement": ["atelier"],
+  "leger": ["cabane"],
+  "eglise": ["eglise"],
+  "chalet": ["dore_enduit", "dore_pierre", "dore_clair"],
+  "immeuble": ["dore_clair", "dore_enduit"]
+ },
+ "defauts_zones": {
+  "Super-Besse": {"chalet": ["besse_bois", "dore_enduit"], "immeuble": ["besse_barre", "besse_bois"]}
+ },
+ "types": {
+  "dore_enduit": {"murs": "crepi#d8d0c0", "bas": "pierre#6e6a68/1", "balcons": "aucun"},
+  "dore_clair": {"murs": "crepi#e2dccc", "bas": "pierre#7a7674/1", "balcons": "separes#4c4a48"},
+  "dore_pierre": {"murs": "pierre#7c7672", "balcons": "aucun"},
+  "besse_bois": {"murs": "bois_vertical#6a5444", "bas": "crepi#d0c8bc/1", "balcons": "filants#6a5444"},
+  "besse_barre": {"murs": "crepi#dcd6ca", "balcons": "filants#7a5c48", "fenetres": "baies", "cotes": "NESO"},
+  "atelier": {"murs": "bois_vertical#6a625a", "bas": "crepi#c4c0b8/1", "balcons": "aucun", "fenetres": "rares"},
+  "cabane": {"murs": "bois#5e4434", "balcons": "aucun", "fenetres": "rares"},
+  "eglise": {"murs": "crepi#ddd5c0", "bas": "pierre#8a8378/1", "balcons": "aucun", "fenetres": "rares"}
+ },
+ "batiments": {
+
+ }
+}
