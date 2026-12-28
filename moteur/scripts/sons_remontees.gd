@@ -927,7 +927,7 @@ func _prises(lg: LigneRemontee) -> String:
 		return "tph"
 	if lg.famille.begins_with("cabine") and not lg.vaetvient():
 		if not lg.fixe() and not lg.pulsee() and not lg.funitel() and lg.annee >= ANNEE_TCD_MODERNE \
-				and lg.places_tc() >= PLACES_TCD_MODERNE:
+				and lg.places_vehicule() >= PLACES_TCD_MODERNE:
 			return "tcdm"
 		return "tcd"
 	return ""

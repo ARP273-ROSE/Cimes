@@ -81,8 +81,14 @@ def test_matieres_fabriquees_sur_le_fil_principal():
     0xC0000005, le plus souvent à la fermeture). Les lignes les demandent à FilPrincipal ; seules ses fabriques en créent."""
     fabrique = re.compile(r"(?:ShaderMaterial|StandardMaterial3D|ORMMaterial3D)\.new\(\)|as (?:Shader|Standard)Material(?:3D)?\)\.duplicate\(\)")
     for script in ("ligne_remontee.gd", "ligne_remontee_gare.gd", "ligne_remontee_trace.gd", "telepherique.gd",
-                   "vehicule_remontee.gd", "machinerie_3s.gd", "tapis_tsf.gd", "livree_midi.gd"):
-        lignes = (SCRIPTS / script).read_text(encoding="utf-8").split("\n")
+                   "vehicule_remontee.gd", "machinerie_3s.gd", "tapis_tsf.gd", "livree_midi.gd",
+                   "cabine_moderne.gd", "gare_tcd_moderne.gd"):
+        texte = (SCRIPTS / script).read_text(encoding="utf-8")
+        lignes = texte.split("\n")
         for k, ligne in enumerate(lignes):
-            if fabrique.search(ligne.split("#")[0]):
-                assert "FilPrincipal.demander(func()" in lignes[k - 1], f"{script}:{k + 1} crée une matière sur un fil"
+            if fabrique.search(ligne.split("#")[0]) and "FilPrincipal.demander(func()" not in lignes[k - 1]:
+                # (fabrique nommée : admise si on ne l'appelle nulle part, sauf par FilPrincipal.demander)
+                nom = next(re.match(r"(?:static )?func (\w+)", x)[1] for x in reversed(lignes[:k]) if re.match(r"(?:static )?func ", x))
+                usages = re.findall(rf"(?<!func )\b{nom}\b", texte)
+                demandes = re.findall(rf"FilPrincipal\.demander\({nom}\)", texte)
+                assert demandes and len(usages) == len(demandes), f"{script}:{k + 1} crée une matière sur un fil"
