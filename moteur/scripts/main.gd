@@ -3163,6 +3163,7 @@ func _maj_nuit(delta: float, dehors: bool) -> void:
 				decor.points_gares.append_array(load("res://cimes/trains_donnees.gd").points_gares())
 			if domaine != null:
 				decor.hors_piste = func(q: Vector2) -> bool: return domaine.sur_piste(q, DecorPC.R_PISTE) == q and domaine.hors_piste(Vector3(q.x, 0.0, q.y))
+				decor.sur_piste = func(q: Vector2) -> bool: return domaine.sur_piste(q, 20.0) != q
 			if remontees != null:
 				for e_d in remontees.lignes:
 					decor.lignes.append(e_d[0])

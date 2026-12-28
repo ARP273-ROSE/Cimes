@@ -111,7 +111,7 @@ const LUMINEUX: Array = [
 	"« phare »", "« ecran »", "« ipv »", "« vitre_nuit »", "« caverne_", "Trains/AffichageGares/",
 	# remontées, pistes, dameuses : vitres d'un intérieur éclairé, lampes, halos, écrans, chronomètres
 	"« remontee_vitre", "« remontee_vitrage", "Reglette", "TetesCandelabres", "« texte_lumineux »", "« frontale_lentille »",
-	"« plan_pistes_ecran »", "StadeNocturne/", "Dameuses/", "skieur.gdshader", "facade.gdshader", "LampeGalerie",
+	"« plan_pistes_ecran »", "StadeNocturne/", "Dameuses/", "skieur.gdshader", "« facade_vitre »", "halo_village.gdshader", "guirlande.gdshader", "LampeGalerie",
 	# halls souterrains du funiculaire : éclairés à toute heure
 	"StationHalls/",
 	# rames et tunnel du funiculaire souterrain (pupitres, phares, issues de secours) ; vitres des trains éclairés

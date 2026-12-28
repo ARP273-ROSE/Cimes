@@ -109,11 +109,14 @@ static func _rvb(b: PackedByteArray, o: int) -> Color:
 	return Color(float(b[o]) / 255.0, float(b[o + 1]) / 255.0, float(b[o + 2]) / 255.0)
 
 
-## Teinte lue sur une photo (au soleil, contraste d'appareil) → teinte de matière : un crépi clair reste sous la neige, un bois
-## ne vire pas au rouge. Facteurs réglés en comparant captures et photos — ESTIMÉS.
+## Teinte lue sur une photo prise au soleil → teinte de matière. Mesuré sur les mêmes vues (28/12/2026), rapporté à la neige de
+## chaque image : murs clairs 0,45 à 0,65 sur les photos contre 0,70 à 0,87 dans le jeu, bois 0,12 à 0,27 contre 0,02 à 0,11,
+## rouges un tiers trop saturés. Donc un contraste resserré et une couleur assagie, la même règle pour toutes les teintes.
 static func _mate(c: Color) -> Color:
-	var gris: float = 0.30 * c.r + 0.59 * c.g + 0.11 * c.b
-	return c.lerp(Color(gris, gris, gris), 0.22) * 0.92
+	var l: Color = c.srgb_to_linear()
+	var y: float = maxf(l.get_luminance(), 0.002)
+	l = l.lerp(Color(y, y, y), 0.32) * (0.48 * pow(y, 0.64) / y)
+	return Color(minf(l.r, 1.0), minf(l.g, 1.0), minf(l.b, 1.0)).linear_to_srgb()
 
 
 func dans_zone(c: Vector2) -> bool:
@@ -146,6 +149,117 @@ static func poser(f: Dictionary, sol: Callable) -> void:
 				long_porte = lg
 				f["porte"] = Vector2i(j, i)
 	f["y"] = s / float(maxi(n, 1))
+	f["halos"] = []
+	f["mat"] = []
+	var dp: Vector2i = f["porte"]
+	if dp.x < 0 or long_porte < 3.0:
+		f["porte"] = Vector2i(-1, -1)
+		return
+	var q: PackedVector2Array = f["corps"][dp.x]["pts"]
+	var a: Vector2 = q[(dp.y + 1) % q.size()]
+	var t: Vector2 = (q[dp.y] - a) / long_porte
+	var nm: Vector2 = Vector2(-t.y, t.x)
+	var m: Vector2 = a + t * (long_porte * 0.5)
+	f["seuil"] = sol.call(m + nm * 0.8)
+	if int(f["style"]) != 3:
+		(f["halos"] as Array).append(_halo_sol(m + nm * 1.8, 5.0, HALO_PORTE, sol, nm, m))
+
+
+## Lampadaire devant l'entrée d'un immeuble, à l'écart des murs, des pistes et des autres (fil principal ; `libre` : place nue ?).
+static func eclairer(f: Dictionary, sol: Callable, libre: Callable) -> bool:
+	if int(f["style"]) in [0, 3] or (f["porte"] as Vector2i).x < 0:
+		return false
+	var dp: Vector2i = f["porte"]
+	var q: PackedVector2Array = f["corps"][dp.x]["pts"]
+	var a: Vector2 = q[(dp.y + 1) % q.size()]
+	var t: Vector2 = (q[dp.y] - a).normalized()
+	var nm: Vector2 = Vector2(-t.y, t.x)
+	var m: Vector2 = (a + q[dp.y]) * 0.5
+	for e in [Vector2(5.0, 6.0), Vector2(-5.0, 6.0), Vector2(8.0, 4.0), Vector2(-8.0, 4.0), Vector2(12.0, 3.0), Vector2(-12.0, 3.0), Vector2(5.0, 3.0), Vector2(-5.0, 3.0)]:
+		var p: Vector2 = m + t * e.x + nm * e.y
+		if bool(libre.call(p)):
+			(f["halos"] as Array).append(_halo_sol(p, 9.0, HALO_LAMPE, sol))
+			f["mat"] = [p, float(sol.call(p)), -nm]
+			return true
+	return false
+
+
+const COULEUR_LAMPE: Color = Color(1.0, 0.80, 0.52)      # celle des candélabres des gares (EclairagesNuit)
+const HALO_PORTE: float = 0.38                            # racine de la clarté ajoutée au centre — ESTIMÉ, réglé sur captures
+const HALO_LAMPE: float = 0.46
+const H_LAMPE: float = 5.0
+
+
+## Halo posé sur la neige : [centre, force, [[point, éloignement 0 à 1], …]] en trois couronnes de dix points. `nm`, `m` : mur à
+## ne pas traverser.
+static func _halo_sol(c: Vector2, r: float, force: float, sol: Callable, nm: Vector2 = Vector2.ZERO, m: Vector2 = Vector2.ZERO) -> Array:
+	var pts: Array = [[Vector3(c.x, float(sol.call(c)) + 0.12, c.y), 0.0]]
+	for k in range(1, 4):
+		for i in range(10):
+			var p: Vector2 = c + Vector2.from_angle(TAU * float(i) / 10.0) * (r * float(k) / 3.0)
+			if nm != Vector2.ZERO:
+				p -= nm * minf((p - m).dot(nm), 0.0)
+			pts.append([Vector3(p.x, float(sol.call(p)) + 0.12, p.y), float(k) / 3.0])
+	return [c, force, pts]
+
+
+static func _lueur(d: Dictionary) -> SurfaceTool:
+	if not d.has("f_halo"):
+		var st0 := SurfaceTool.new()
+		st0.begin(Mesh.PRIMITIVE_TRIANGLES)
+		d["f_halo"] = st0
+	return d["f_halo"]
+
+
+static func _sommet(st: SurfaceTool, p: Vector3, force: float) -> void:
+	st.set_color(Color(COULEUR_LAMPE.r * force, COULEUR_LAMPE.g * force, COULEUR_LAMPE.b * force))
+	st.add_vertex(p)
+
+
+## (fil de travail) Halos, mât et tête du lampadaire d'un bâtiment.
+static func _lampes(dp: Node3D, d: Dictionary, f: Dictionary) -> void:
+	for h in f["halos"]:
+		var st: SurfaceTool = _lueur(d)
+		var p: Array = h[2]
+		for k in range(3):
+			for i in range(10):
+				var i2: int = (i + 1) % 10
+				var o0: int = 0 if k == 0 else 1 + 10 * (k - 1) + i
+				var o1: int = 0 if k == 0 else 1 + 10 * (k - 1) + i2
+				for s in ([o0, 1 + i, 1 + i2] if k == 0 else [o0, 1 + 10 * k + i, 1 + 10 * k + i2, o0, 1 + 10 * k + i2, o1]):
+					var e: float = 1.0 - float(p[s][1])
+					_sommet(st, p[s][0], float(h[1]) * e * (0.6 + 0.4 * e))
+	if (f["mat"] as Array).is_empty():
+		return
+	var b: Vector3 = _v(f["mat"][0], f["mat"][1])
+	var bras: Vector2 = f["mat"][2]
+	d["#teinte"] = {}
+	dp._boite(d, "f_poutre", b - Vector3(0.06, 0.4, 0.06), Vector3(0.12, 0, 0), Vector3(0, 0, 0.12), Vector3(0, H_LAMPE + 0.4, 0))
+	dp._boite(d, "f_poutre", b + Vector3(0, H_LAMPE - 0.08, 0) - _v(Vector2(-bras.y, bras.x) * 0.1, 0.0), _v(Vector2(-bras.y, bras.x) * 0.2, 0.0), _v(bras * 0.9, 0.0), Vector3(0, 0.08, 0))
+	var t: Vector3 = b + _v(bras * 0.7, H_LAMPE - 0.14)
+	var tete: SurfaceTool = _lueur(d)
+	for s in [[-1, 0, 0], [1, 0, 0], [0, 0, 1], [0, 0, -1]]:
+		for v in [Vector3(s[0], 0, s[2]) * 0.16, Vector3(-s[2], 0, s[0]) * 0.16, Vector3(0, -0.16, 0)]:
+			_sommet(tete, t + v, 1.0)
+
+
+## Lueur d'une applique sur un mur, bornée au mur.
+static func _lueur_mur(d: Dictionary, p: Vector2, t: Vector2, nm: Vector2, y: float, gauche: float, droite: float, haut: float) -> void:
+	var st: SurfaceTool = _lueur(d)
+	var o: Vector3 = _v(p + nm * 0.10, y)
+	for i in range(10):
+		var l: Array = []
+		for k in [i, i + 1]:
+			var e: Vector2 = Vector2.from_angle(TAU * float(k) / 10.0) * 2.6
+			l.append(o + _v(t * clampf(e.x, -gauche, droite), minf(e.y, haut)))
+		_sommet(st, o, 0.42)
+		_sommet(st, l[0], 0.0)
+		_sommet(st, l[1], 0.0)
+	# applique
+	for s in [Vector3(0, 0.12, 0), Vector3(0, -0.12, 0)]:
+		_sommet(st, o + _v(t * 0.14, 0.0), 1.0)
+		_sommet(st, o - _v(t * 0.14, 0.0), 1.0)
+		_sommet(st, o + s + _v(nm * 0.12, 0.0), 1.0)
 
 
 static func toit_en(f: Dictionary, c: Dictionary, p: Vector2) -> float:
@@ -165,7 +279,9 @@ static func _mur(d: Dictionary, genre: int, teinte: Color) -> SurfaceTool:
 
 ## (fil de travail) Un corps de bâtiment : murs par bandes de matière, fenêtres et balcons aux étages, toit et neige.
 ## `d` : surfaces du carré ; avec « #detail », seulement ce qui se voit de près (linteaux, garde-corps), par les outils de DecorPC.
-static func corps(dp: Node3D, d: Dictionary, f: Dictionary, j: int, leger: bool = false) -> void:
+## Rend le nombre de fenêtres dessinées (bancs : façades aveugles).
+static func corps(dp: Node3D, d: Dictionary, f: Dictionary, j: int, leger: bool = false) -> int:
+	var baies: int = 0
 	var c: Dictionary = f["corps"][j]
 	var pts: PackedVector2Array = c["pts"]
 	var pied: PackedByteArray = c["pied"]
@@ -219,12 +335,15 @@ static func corps(dp: Node3D, d: Dictionary, f: Dictionary, j: int, leger: bool 
 				dp._guirlande(d, a, b, nm, y_h - 0.35)
 		if nu or lg < 1.9 or int(f["style"]) == 3 and lg < 4.0:
 			continue
-		_ouvertures(dp, d, f, a, b, t, nm, lg, ya, yb, e_min, au_sol, f["porte"] == Vector2i(j, i), tir + 101 * i, leger,
+		baies += _ouvertures(dp, d, f, a, b, t, nm, lg, ya, yb, e_min, au_sol, f["porte"] == Vector2i(j, i), tir + 101 * i, leger,
 			sols[i2] if au_sol else -INF, sols[i] if au_sol else -INF)
 	if not det:
 		_toit(dp, d, f, c, debords, nu, tir)
+		if j == 0:
+			_lampes(dp, d, f)
 		if j == 0 and float(f["fleche"]) > 0.0:
 			_fleche(dp, d, f)
+	return baies
 
 
 ## Murs d'une arête : bas, murs, haut. La pointe d'un pignon prend la matière du haut.
@@ -254,10 +373,25 @@ static func _v(q: Vector2, y: float) -> Vector3:
 
 ## Fenêtres, porte et balcons d'un mur, sur la grille d'étages du bâtiment.
 static func _ouvertures(dp: Node3D, d: Dictionary, f: Dictionary, a: Vector2, b: Vector2, t: Vector2, nm: Vector2, lg: float,
-		ya: float, yb: float, e_min: int, au_sol: bool, porte: bool, tir: int, leger: bool, sa: float, sb: float) -> void:
+		ya: float, yb: float, e_min: int, au_sol: bool, porte: bool, tir: int, leger: bool, sa: float, sb: float) -> int:
 	var genre: int = f["fenetres"]
+	var baies: int = 0
+	var y_porte: float = INF
+	if porte:
+		# entrée au milieu de la plus longue façade de plain-pied, sur son pas de porte, et son applique
+		var ps: Vector2 = a + t * (lg * 0.5)
+		y_porte = maxf(float(f["seuil"]), minf(sa, sb)) + 0.12
+		var y_mur: float = (ya + yb) * 0.5
+		if y_porte + 2.5 > y_mur:
+			y_porte = INF
+		else:
+			var immeuble: bool = int(f["style"]) != 0
+			dp._porte(d, ps, t, nm, y_porte, int(f["style"]))
+			dp._boite(d, "f_gris", _v(ps - t * (1.5 if immeuble else 0.9), y_porte - 1.0), _v(t * (3.0 if immeuble else 1.8), 0.0), Vector3(0, 0.98, 0), _v(nm * 1.5, 0.0))
+			if not bool(d.get("#detail", false)) and int(f["style"]) != 3:
+				_lueur_mur(d, ps, t, nm, y_porte + 2.25, lg * 0.5, lg * 0.5, y_mur - y_porte - 2.3)
 	if genre == 4:
-		return
+		return baies
 	var H: float = f["etage"]
 	var y_niv: float = float(f["y"]) + float(f["niveau"])
 	var pas: float = [2.9, 3.3, 2.8, 3.4, 3.0][genre]
@@ -298,12 +432,12 @@ static func _ouvertures(dp: Node3D, d: Dictionary, f: Dictionary, a: Vector2, b:
 			var sol_u: float = lerpf(sa, sb, u / lg) if au_sol else -INF
 			if yp < sol_u - 0.3 * H:
 				continue
-			if porte and k == nf / 2 and yp - H < sol_u - 0.3 * H:
-				dp._porte(d, a + t * u, t, nm, yp, int(f["style"]))
+			if absf(u - lg * 0.5) < w + 1.3 and yp + dy < y_porte + 2.75 and yp + dy + h > y_porte - 0.1:
 				continue
 			if yp + dy + h > haut - 0.25 or (genre == 3 and hash(Vector3i(tir, k, e)) % 3 != 0):
 				continue
 			dp._fenetre(d, a + t * u, t, nm, yp + dy, w, h, false, hash(Vector3i(tir & 0xfffffff, k, e)))
+			baies += 1
 		if not balcon:
 			continue
 		n_bal += 1
@@ -323,6 +457,7 @@ static func _ouvertures(dp: Node3D, d: Dictionary, f: Dictionary, a: Vector2, b:
 		var nr: int = maxi(1, nf / 2)
 		for k3 in range(nr + 1):
 			dp._boite(d, "f_crepi", _v(a + t * (0.1 + (lg - 0.4) * float(k3) / float(nr)), y_bal0 - 0.15), _v(t * 0.2, 0.0), Vector3(0, hs, 0), _v(nm * 1.3, 0.0), false, 0)
+	return baies
 
 
 ## Toit d'un corps : rive à la teinte lue sur la photo aérienne, manteau de neige ; les avant-toits ne débordent que des murs

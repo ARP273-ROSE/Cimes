@@ -62,6 +62,8 @@ func _essayer(b: PackedByteArray) -> void:
 		_verif("%s refusée" % nom[0], BR.new()._lire(c) != "")
 	# dessin
 	var dp: DecorPC = DecorPC.new()
+	var aveugles: Array = []
+	var sans_porte: int = 0
 	for mode in ["base", "léger (web)", "détail"]:
 		var d: Dictionary = {"#detail": true} if mode == "détail" else {}
 		var n: int = 0
@@ -69,9 +71,15 @@ func _essayer(b: PackedByteArray) -> void:
 		for f in r.batiments:
 			if mode == "base":
 				BR.poser(f, func(_p: Vector2) -> float: return 0.0)
+				BR.eclairer(f, func(_p: Vector2) -> float: return 0.0, func(_p: Vector2) -> bool: return true)
+			var baies: int = 0
 			for j in range((f["corps"] as Array).size()):
-				BR.corps(dp, d, f, j, mode == "léger (web)")
+				baies += BR.corps(dp, d, f, j, mode == "léger (web)")
 				n += 1
+			if mode == "base" and baies == 0 and int(f["style"]) < 2 and int(f["fenetres"]) != 4:
+				aveugles.append(Vector2i(f["c"]))
+			if mode == "base" and (f["porte"] as Vector2i).x < 0:
+				sans_porte += 1
 		var cuit: Array = dp._cuire(Vector2i.ZERO, d)
 		var ms: int = Time.get_ticks_msec() - t0
 		var tri: int = 0
@@ -87,6 +95,7 @@ func _essayer(b: PackedByteArray) -> void:
 				fini = fini and v.is_finite()
 			detail.append("%s %d" % [s[0], ns])
 		_verif("dessin %s" % mode, fini and tri > n, "%d corps, %d triangles, %d sommets, %d matières (%s), %d ms sur un fil" % [n, tri, som, (cuit[1] as Array).size(), ", ".join(detail), ms])
+	print("SANS FENÊTRE %d logements %s ; sans entrée : %d bâtiments" % [aveugles.size(), aveugles, sans_porte])
 	# les mêmes lieux avec les bâtiments de la carte : ce qu'ils coûtaient
 	var o: PackedByteArray = FileAccess.get_file_as_bytes(DonneesStation.chemin("decor.bin", DecorPC.FICHIER))
 	if o.size() > 20:

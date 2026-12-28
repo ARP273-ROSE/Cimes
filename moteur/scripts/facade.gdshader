@@ -161,9 +161,17 @@ void fragment() {
 	// la nuit, les façades et la neige des toits suivent la loi du relief (teinte × pn_jour × (0,36 + 0,74 × cosinus)) :
 	// une part vient de la lumière du moteur (la même loi, CycleJour, plus les lampes), le reste est rendu ici
 	// (genre 4 : presque rien des lampes, sinon les toits virent au brun au-dessus d'un sol bleu)
+	// l'œil de nuit : les teintes sombres se tassent vers le milieu, éclairées aussi par la neige alentour ; sans cela un mur
+	// de bois tombait à zéro et ses fenêtres flottaient dans le noir. Toujours sous la neige du relief (banc_nuit_structures).
+	float loi = 0.36 + 0.74 * max(dot(normalize(n_monde), normalize(pn_soleil)), 0.0);
+	if (g != 4 && g != 7) {
+		float lc = max(dot(c, vec3(0.21, 0.72, 0.07)), 1e-4);
+		c = mix(c, mix(vec3(lc), c, 0.45) * (1.0 * pow(lc, 0.20) / lc), nuit);
+		float loi_neige = 0.36 + 0.74 * max(normalize(pn_soleil).y, 0.0);
+		loi = clamp(loi, 0.92 * loi_neige, loi_neige);
+	}
 	float k_lampes = g == 4 ? 0.06 : 0.35;
 	ALBEDO = c * mix(1.0, k_lampes, nuit);
-	float loi = 0.36 + 0.74 * max(dot(normalize(n_monde), normalize(pn_soleil)), 0.0);
 	EMISSION = lueur + c * pn_jour * loi * nuit * (1.0 - k_lampes) * (1.0 - vitre);
 	ROUGHNESS = rugueux;
 	METALLIC = 0.0;

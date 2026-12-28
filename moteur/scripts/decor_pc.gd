@@ -49,6 +49,7 @@ func _mat(nom: String) -> Material:
 				var sm := ShaderMaterial.new()
 				sm.shader = load("res://scripts/facade.gdshader")
 				sm.set_shader_parameter("genre", fp[0])
+				sm.resource_name = "facade_vitre" if fp[0] == 7 else "facade"
 				sm.set_shader_parameter("teinte", fp[1])
 				sm.set_shader_parameter("teinte2", fp[2])
 				_mats[nom] = sm
@@ -58,7 +59,12 @@ func _mat(nom: String) -> Material:
 				var su := ShaderMaterial.new()
 				su.shader = load("res://scripts/facade.gdshader")
 				su.set_shader_parameter("genre", -1)
+				su.resource_name = "facade_mur"
 				_mats[nom] = su
+			"f_halo":
+				var mh := ShaderMaterial.new()
+				mh.shader = load("res://scripts/halo_village.gdshader")
+				_mats[nom] = mh
 			"f_guirlande":
 				var mg := ShaderMaterial.new()
 				mg.shader = load("res://scripts/guirlande.gdshader")
@@ -178,6 +184,7 @@ func construire(r: ReliefBuilder) -> void:
 ## Une entrée porte en plus le bâtiment et le numéro du corps.
 var releves: BatimentsReleves = null
 var _n_releves: int = 0
+var _n_lampes: int = 0
 var _n_releves_ecartes: int = 0
 var _releves_ecartes: Array = []
 
@@ -207,6 +214,38 @@ func _poser_releves() -> void:
 		if Time.get_ticks_msec() - t0 > 4:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_msec()
+	# lampadaires, une fois tous les murs connus : un pour deux entrées proches (16 m)
+	var lampes: Array = []
+	var libre: Callable = func(p: Vector2) -> bool:
+		for q in lampes:
+			if p.distance_squared_to(q) < 256.0:
+				return false
+		if _pres_gare(p) or (sur_piste.is_valid() and bool(sur_piste.call(p))):
+			return false
+		var k0: Vector2i = Vector2i(floori(p.x / CASE_DET), floori(p.y / CASE_DET))
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				for e2 in _cases_det.get(k0 + Vector2i(dx, dz), []):
+					if (e2 as Array).size() > 8 and p.distance_squared_to(_centre(e2[0])) < 10000.0 and _pres_contour(p, e2[0], 1.5):
+						return false
+		return true
+	for b in releves.batiments:
+		if b.has("y") and BatimentsReleves.eclairer(b, _sol, libre):
+			lampes.append(b["mat"][0])
+		if Time.get_ticks_msec() - t0 > 4:
+			await get_tree().process_frame
+			t0 = Time.get_ticks_msec()
+	_n_lampes = lampes.size()
+	print("[Decor] lampadaires : %s" % [lampes.slice(0, 200).map(func(q: Vector2) -> Vector2i: return Vector2i(q))])
+
+
+static func _pres_contour(p: Vector2, pts: PackedVector2Array, r: float) -> bool:
+	if Geometry2D.is_point_in_polygon(p, pts):
+		return true
+	for i in range(pts.size()):
+		if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, pts[i], pts[(i + 1) % pts.size()])) < r * r:
+			return true
+	return false
 
 
 ## Vrai si ce bâtiment est la gare réelle d'une de nos remontées (déjà dessinée) : plus du tiers de son emprise sur la gare,
@@ -513,7 +552,7 @@ func _finir() -> void:
 	print("[Decor] triangles de base : %d en %d surfaces ; toits plats %d, à deux pans %d, à un pan %d" % [_n_tri, _n_surf, _n_formes[0], _n_formes[1], _n_formes[2]])
 	print("[Decor] %d bâtiments (%d écartés : gares et lignes), %d barrages, %d carrés" % [_n_bati, _n_ecartes, _n_barrages, _n_carres])
 	if releves != null and not releves.batiments.is_empty():
-		print("[Decor] bâtiments relevés : %d posés, %d écartés (gares) : %s" % [_n_releves, _n_releves_ecartes, _releves_ecartes.slice(0, 40)])
+		print("[Decor] bâtiments relevés : %d posés, %d lampadaires, %d écartés (gares) : %s" % [_n_releves, _n_lampes, _n_releves_ecartes, _releves_ecartes.slice(0, 40)])
 	print("[Decor] lecture %d ms, routes préparées à %d ms, bâtiments posés en %d ms, routes posées à %d ms, fin à %d ms" % [
 		_t_lecture, _t_routes, _t_fin_bati - _t_debut_bati, _t_fin_routes - _t_debut, Time.get_ticks_msec() - _t_debut])
 
@@ -1540,6 +1579,7 @@ func _toit_plan(d: Dictionary, pts: PackedVector2Array, y1: float, dir: Vector2,
 ## Z_ROUTES (cols fermés l'hiver), ni les chemins (importance 6).
 const R_PISTE: float = 80.0
 const Z_ROUTES: float = 2160.0
+var sur_piste: Callable = Callable()           # (Vector2) → sur une piste, à la lettre ?
 var hors_piste: Callable = Callable()          # (Vector2) → loin des pistes ?
 var y_mer: float = 0.0                         # altitude du zéro du relief
 
