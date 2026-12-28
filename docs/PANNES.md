@@ -123,6 +123,16 @@ Chaque ligne : la cause posée, l'instant du message, la grandeur, ce que fait l
 | Skieur à terre | sans objet | sans objet | arrêt, relevé à 25 s | arrêt, relevé à 25 s |
 | Coût par image | 4,7 µs | 12,0 µs | 27,9 µs | 1,8 µs |
 
+Téléphérique (Brévent) : 32 passagers, message à 19 s, 10,2° en travers, 12 → 4,8 m/s ; arrêt d'urgence 1,74 m/s², 11,5° en long,
+sous le seuil, pas de message ; arrivée trop rapide : 110 % de la vitesse permise mesurés, arrêt d'urgence. Télésiège fixe
+(Évettes) : recul de 0,12 m/s, urgence 1,45 m/s² et 19,8° en long, signalé.
+
+Angle dessiné et angle annoncé (images du 28/12/2026, dix instants par appareil) : écart de 0,02° au plus sur la télécabine (Jardin Alpin 1), 0,03° sur le 3S et
+0,04° sur le téléphérique (Plomb du Cantal) ; au téléphérique, la cabine va de −9,3° à +8,7° à l'écran quand le message dit 9°.
+
+Sièges : la mesure en travers ne commence que 15 s après la gare (ESTIMÉ). Un skieur qui s'assoit au bord fait pencher le
+siège de lui-même ; un télésiège fixe l'annonçait en « vent de travers » par beau temps.
+
 
 ## Ce qui n'est pas simulé
 

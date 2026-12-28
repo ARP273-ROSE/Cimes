@@ -18,6 +18,7 @@ extends RefCounted
 const SEUIL_TRAVERS: float = 0.15
 const SEUIL_LONG: float = 0.255
 const RETOUR_BALANCEMENT: float = 0.5
+const T_ASSISE: float = 15.0               # s après la gare (ou avant) sans mesure en travers sur un siège — ESTIMÉ
 const T_ACCALMIE: float = 45.0             # s sous le seuil de retour avant de lever une consigne de vent — ESTIMÉ
 const RETOUR_VENT: float = 0.9             # ESTIMÉ
 const T_CAUSE_MAX: float = 90.0            # s : une cause qui ne mène à rien est oubliée
@@ -469,9 +470,15 @@ func _mesurer(e: ExploitationRemontee, dt: float, decide: bool) -> void:
 	var vi: int = -1
 	var at: float = 0.0
 	var al: float = 0.0
+	# (siège : quelqu'un vient de s'asseoir au bord ou de se lever, il cherche son nouvel équilibre — ce n'est pas le vent)
+	var pres: float = T_ASSISE * maxf(lg.vitesse, 0.5)
+	var loin: float = lg.longueur_h() - pres
 	for i in range(lg._vehicules.size()):
 		var w: VehiculeRemontee = lg._vehicules[i][0]
-		var t: float = absf(w.psi if w.cabine else w.psi - _repos(i))
+		var t: float = absf(w.psi)
+		if not w.cabine:
+			var z: float = -w.position.z
+			t = absf(w.psi - _repos(i)) if z > pres and z < loin else 0.0
 		var l: float = absf(w.phi)
 		var r: float = maxf(t / SEUIL_TRAVERS, l / SEUIL_LONG)
 		if r > pire and w.visible and lg.zone_vehicule(i) == "ligne":
@@ -756,10 +763,14 @@ func _vehicule_en_gare() -> int:
 	var pos: Vector3 = lg.to_local(cam.global_position) if cam != null else Vector3.ZERO
 	var best: int = -1
 	for i in range(lg._vehicules.size()):
-		if lg.zone_vehicule(i) != "ligne" and (best < 0 or (lg.point(float(lg._vehicules[i][1]))[0] as Vector3).distance_to(pos)
-				< (lg.point(float(lg._vehicules[best][1]))[0] as Vector3).distance_to(pos)):
+		if lg.zone_vehicule(i) != "ligne" and (best < 0 or _place(i).distance_to(pos) < _place(best).distance_to(pos)):
 			best = i
 	return best
+
+
+## Véhicule i, dans la ligne (un va-et-vient n'a pas de boucle : la place de la cabine elle-même).
+func _place(i: int) -> Vector3:
+	return lg._vehicules[i][0].position if lg.vaetvient() else lg.point(float(lg._vehicules[i][1]))[0]
 
 
 func _figure(id: String, lieu: String) -> void:

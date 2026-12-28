@@ -30,7 +30,6 @@ var _m: Dictionary = {}
 var _v_prec: float = 0.0
 var _cam: Camera3D = null
 var _img: int = 0
-var _dehors: bool = true
 var _mon_i: int = -1
 var _dit: int = 0
 
@@ -45,6 +44,7 @@ func _initialize() -> void:
 		elif a.begins_with("--sorties="):
 			_sorties = a.trim_prefix("--sorties=")
 			_essais = ["passagers"]
+			LigneRemontee.construction_en_fond = false      # (OpenGL : construire depuis un autre fil plante)
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -63,9 +63,13 @@ func _fin() -> void:
 
 func _tick() -> void:
 	_f += 1
+	if _sorties != "":
+		RenderingServer.render_loop_enabled = false
+		if _f % 300 == 0 and _phase != "mesurer":
+			RenderingServer.force_draw(false)         # (des chargements attendent une image dessinée)
 	var relief = _main.get("relief")
 	if relief == null or not relief.pret or _f < 30:
-		if Time.get_ticks_msec() - _depart > 240000:
+		if Time.get_ticks_msec() - _depart > (240000 if _sorties == "" else 900000):
 			_verif("station chargée", false)
 			_fin()
 		return
@@ -149,7 +153,7 @@ func _embarquer() -> bool:
 	var ph: PhysiquePannes = _ex.phys
 	if _a_bord():
 		_mon_i = int(_main.remontees.a_bord[1])
-		if _lg.zone_vehicule(_mon_i) == "ligne" and _reste_gare(_mon_i) > 60.0:
+		if _lg.zone_vehicule(_mon_i) == "ligne" and _reste_gare(_mon_i) > (35.0 if _lg.vaetvient() else minf(60.0, 0.3 * _lg.longueur_h() / _lg.vitesse)):
 			return true
 		if _lg.vaetvient():
 			return false
@@ -158,7 +162,7 @@ func _embarquer() -> bool:
 		return false
 	var best: int = -1
 	for i in range(_lg._vehicules.size()):
-		if _lg.zone_vehicule(i) == "ligne" and _reste_gare(i) > 90.0 and (best < 0 or _pax(ph, i) > _pax(ph, best)):
+		if _lg.zone_vehicule(i) == "ligne" and _reste_gare(i) > (45.0 if _lg.vaetvient() else minf(90.0, 0.5 * _lg.longueur_h() / _lg.vitesse)) and (best < 0 or _pax(ph, i) > _pax(ph, best)):
 			best = i
 	if best < 0:
 		return false
@@ -170,15 +174,17 @@ func _embarquer() -> bool:
 
 
 func _pax(ph: PhysiquePannes, i: int) -> int:
-	_lg._vehicules[i][0].position = _lg.point(float(_lg._vehicules[i][1]))[0]
+	if not _lg.vaetvient():
+		_lg._vehicules[i][0].position = _lg.point(float(_lg._vehicules[i][1]))[0]
 	return ph._pax(i)
 
 
 func _reste_gare(i: int) -> float:
+	if _lg is Telepherique:                    # (position le long de la ligne, pas le long de la boucle)
+		var x: float = float(_lg._vehicules[i][1])
+		return ((_lg.longueur_h() - x) if (float(_lg.get("_sens")) > 0.0) == (i == 0) else x) / maxf(_lg.vitesse, 0.5)
 	var d: float = -(_lg.point(float(_lg._vehicules[i][1]))[0] as Vector3).z
 	var sens: bool = _lg._cote(_lg.point(float(_lg._vehicules[i][1]))[0]) == signf(_lg._x_brin(true))
-	if _lg is Telepherique:
-		sens = (float(_lg.get("_sens")) > 0.0) == (i == 0)
 	return ((_lg.longueur_h() - d) if sens else d) / maxf(_lg.vitesse, 0.5)
 
 
@@ -353,10 +359,14 @@ func _essai_cout() -> void:
 	for k in range(6000):
 		ph.avancer(1.0 / 60.0, false)
 	var u: float = (Time.get_ticks_usec() - t0) / 6000.0
+	_verif("%s : véhicule en gare situé sans boucle" % _lg.name, not _lg.vaetvient() or ph._place(0) == _lg._vehicules[0][0].position)
 	_verif("%s : coût par image de la ligne suivie" % _lg.name, u < 100.0, "%.1f µs pour %d véhicules" % [u, _lg._vehicules.size()])
 
 
-## Suites d'images : dehors (caméra de côté, fixe par rapport au câble) puis dedans (œil d'un passager).
+## Suites d'images : à chaque instant, une vue de dehors (caméra de côté, droite : l'horizon ne penche pas) et une vue de
+## dedans (œil d'un passager, attaché à la suspente : c'est le paysage qui penche). L'angle DESSINÉ (repère de la suspente
+## à l'écran) est comparé à l'angle MESURÉ (celui du message). Entre deux images le dessin est coupé : sans carte
+## graphique, une image coûte des secondes.
 func _photographier() -> void:
 	if _cam == null:
 		_cam = Camera3D.new()
@@ -366,26 +376,35 @@ func _photographier() -> void:
 	var w: VehiculeRemontee = _lg._vehicules[_mon_i][0]
 	if float(_m["msg"]) < 0.0:
 		return
-	var tm: float = _t - float(_m["msg"])
-	var per: float = TAU * sqrt(w.longueur_pendule / 9.81)
-	_dehors = tm < 1.6 * per
-	if _dehors:
-		var tg: Vector3 = _lg.global_basis * Vector3(0, 0, -1)
-		var c: Vector3 = w.global_position + Vector3(0, -w.longueur_pendule, 0)
-		_cam.make_current()
-		_cam.look_at_from_position(c + tg * (22.0 if w.famille == "cabine_tph" else 13.0) + Vector3(0, 1.0, 0), c + Vector3(0, 1.0, 0), Vector3.UP)
-	else:
-		# (œil d'un passager, attaché à la suspente : c'est le paysage qui penche)
-		var o: Transform3D = Transform3D(w._susp.global_basis, w.global_position + w._susp.global_basis * Vector3(0, -w.longueur_pendule, 0))
-		_cam.near = 0.05
-		_cam.global_transform = o * Transform3D(Basis.from_euler(Vector3(-0.08, 0.35, 0.0)), Vector3(0.0, 0.1, 0.5))
-		_cam.make_current()
-	var k: int = int(tm / (per / 5.0))
-	if k > _img and k <= 18 and not (k == 8):
+	var k: int = int((_t - float(_m["msg"])) / (TAU * sqrt(w.longueur_pendule / 9.81) / 5.0))
+	if k > _img and k <= 10:
 		_img = k
-		get_root().get_texture().get_image().save_png("%s/%s_%02d_%s_%+05.1f.png" % [_sorties, _lg.name, k, "dehors" if _dehors else "dedans", rad_to_deg(w.psi)])
-	if k > 18:
+		var bas: Vector3 = w.global_position + Vector3(0, -w.longueur_pendule, 0)
+		var tg: Vector3 = _lg.global_basis * Vector3(0, 0, -1)
+		var x: Vector3 = w._susp.global_basis.x.normalized()
+		var dessine: float = rad_to_deg(asin(clampf(x.y, -1.0, 1.0)))
+		var mesure: float = rad_to_deg(w.psi)
+		_m["ecart"] = maxf(float(_m.get("ecart", 0.0)), absf(absf(dessine) - absf(mesure)))
+		print("PHYS image %d : angle mesuré %+.1f°, dessiné %+.1f°" % [k, mesure, dessine])
+		_cam.make_current()
+		_cam.near = 0.3
+		_cam.global_transform = Transform3D.IDENTITY       # (look_at garde l'échelle d'avant, en miroir sur un véhicule retourné)
+		_cam.look_at_from_position(bas + tg * (22.0 if w.famille == "cabine_tph" else 13.0) + Vector3(0, 1.0, 0), bas + Vector3(0, 1.0, 0), Vector3.UP)
+		_tirer(k, "dehors", mesure)
+		_cam.near = 0.05
+		var o: Transform3D = w._susp.global_transform.orthonormalized()
+		if o.basis.determinant() < 0.0:
+			o.basis.x = -o.basis.x
+		_cam.global_transform = o * Transform3D(Basis.from_euler(Vector3(-0.08, 0.35, 0.0)), Vector3(0.0, 0.8 - w.longueur_pendule, 0.3))
+		_tirer(k, "dedans", mesure)
+	if k > 10:
 		_img = 0
-		print("PHYS images %s : travers maxi %.1f°, %s" % [_lg.name, _m["ang"], _m.get("texte", "")])
+		_verif("%s : l'angle dessiné est l'angle mesuré" % _lg.name, float(_m.get("ecart", 99.0)) < 0.5, "écart maxi %.2f°, travers maxi %.1f°, %s" % [_m.get("ecart", 99.0), _m["ang"], _m.get("texte", "")])
 		_ex.commande("depanner")
 		_suivant()
+
+
+func _tirer(k: int, vue: String, angle: float) -> void:
+	_cam.force_update_transform()                      # (sinon la caméra de l'image d'avant)
+	RenderingServer.force_draw(false)
+	get_root().get_texture().get_image().save_png("%s/%s_%02d_%s_%+05.1f.png" % [_sorties, _lg.name, k, vue, angle])
