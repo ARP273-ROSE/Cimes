@@ -1251,6 +1251,7 @@ func _charge_joueur(ab: Array, present: bool) -> void:
 
 
 func _ready() -> void:
+	load("res://scripts/rangement_station.gd").poser(self)
 	message.connect(_noter_message)
 	if not OS.has_feature("web") and (PerfManager.cran_courant >= PerfManager.CRAN_MAX_PC or PerfManager.allege):
 		set_portees_reduites(true)
@@ -1994,6 +1995,8 @@ func _embarquement() -> void:
 			continue
 		# (Funival : on y marche librement, porté par le véhicule comme dans le Perce-Neige — pas de place assignée)
 		if lg is Funival:
+			continue
+		if lg.rangement != null and lg.rangement.refuse(p):
 			continue
 		if lg.teleski():
 			if _prendre_perche(lg, p):

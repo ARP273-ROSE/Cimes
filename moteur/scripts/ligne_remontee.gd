@@ -1377,12 +1377,12 @@ func masse_en_mouvement() -> float:
 
 
 func _n_par_brin() -> float:
-	return float(maxi(_vehicules.size(), 1)) * 0.5
+	return float(maxi(_vehicules.size(), 1)) * 0.5 * (rangement.part_en_ligne() if rangement != null else 1.0)
 
 
 func _masse_base() -> float:
 	var L: float = longueur_h()
-	return float(maxi(_vehicules.size(), 1)) * masse_vehicule() + 2.0 * L * 0.0039 * diametre_cable * diametre_cable
+	return 2.0 * _n_par_brin() * masse_vehicule() + 2.0 * L * 0.0039 * diametre_cable * diametre_cable
 
 
 ## Freinage d'urgence (m/s²) : le frein donne A_URGENCE à la charge de référence (OCCUPATION en montée, vide en
@@ -3955,6 +3955,9 @@ func _process(delta: float) -> void:
 ## ceux de l'hôte du salon (même place chez tous les joueurs). 1 hors réseau.
 var facteur_temps: float = 1.0
 
+## Fermeture et rangement des véhicules (rangement_ligne.gd), posé par rangement_station.gd ; null : option coupée.
+var rangement: RefCounted = null
+
 ## Dernier pas de temps avancé par la ligne (s) : celui de ses skieurs tirés (une image sur pas_lod, plusieurs images).
 var _dt_ligne: float = 1.0 / 60.0
 
@@ -3990,6 +3993,8 @@ func _process_corps(delta: float) -> void:
 	else:
 		_etape_gdscript(delta)
 	_dt = 0.0
+	if rangement != null:
+		rangement.avancer(delta)
 	if pulsee() and not _vehicules.is_empty():
 		# (pinces du tracteur reposées dans TOUS les états, après la pose des véhicules : à l'arrêt d'urgence, les
 		# trains glissent encore de plusieurs mètres ; elles n'étaient reposées qu'en marche et le tracteur pendait des
@@ -4171,7 +4176,7 @@ func _preparer_calages() -> void:
 
 
 func _noyau_valide() -> bool:
-	return _noyau_n == _vehicules.size() and not noyau_desactive
+	return _noyau_n == _vehicules.size() and not noyau_desactive and (rangement == null or not rangement.masque())
 
 
 var _paquets_prec: PackedFloat32Array = PackedFloat32Array()
@@ -5132,7 +5137,7 @@ func _etape_gdscript(delta: float) -> void:
 		FunitelMarche.avancer(self, vitesse * regime() * delta)
 	var t_boucle: float = (_tab_s.size() - 1) * 0.05
 	for i in range(_vehicules.size() if nav.is_empty() else 0):
-		if tkd and _au_magasin[i] >= 0.0:
+		if tkd and _au_magasin[i] >= 0.0 or rangement != null and rangement.tient(i):
 			continue
 		var s: float = _vehicules[i][1]
 		# temps de parcours, pas distance cumulée : à grands pas (images longues, lignes lointaines), s += v·dt
@@ -5169,6 +5174,9 @@ func _etape_gdscript(delta: float) -> void:
 	_lod_preparer()
 	var lod_change: bool = false
 	for i in range(_vehicules.size()):
+		if rangement != null and rangement.cache(i):
+			lod_change = rangement.cacher(i) or lod_change
+			continue
 		_corps_proche = true
 		if vue_active:
 			var q: Vector3 = _point_cable(_vehicules[i][1])[0]
@@ -6149,6 +6157,9 @@ func decaler_phase(ds: float) -> void:
 	if _tab_s.size() < 2 or vaetvient() or jumele() or not _au_magasin.is_empty() or _vehicules.is_empty():
 		return
 	var dt: float = ds / maxf(vitesse, 0.1)
+	if rangement != null and rangement.masque():
+		rangement.decaler(dt)
+		return
 	for e in _vehicules:
 		e[1] = _s_de_t(_t_de_s(float(e[1])) + dt)
 	if _noyau != null:

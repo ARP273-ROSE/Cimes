@@ -1,6 +1,7 @@
 class_name PiquesRemontees
 extends Object
 const _BONUS = preload("res://scripts/piques_bonus.gd")
+const _RANGEMENT = preload("res://scripts/piques_rangement.gd")
 ## Piques sarcastiques des remontées (retour d'utilisateur, 25/10/2026 : « une grosse
 ## liste de messages sarcastiques adaptés à chaque type de remontée, quand on
 ## s'arrête au milieu, qu'on coupe le chemin sans valider le forfait, qu'on
@@ -697,6 +698,8 @@ static func pique(evt: String, lg: LigneRemontee, lang: String = "fr") -> String
 ## l'affiche dans sa propre langue, qui peut différer de celle de la vue 3D.
 static func pique_paire(evt: String, lg: LigneRemontee) -> Array:
 	_charger()
+	if evt.begins_with("RANG_"):
+		return _tirer(_RANGEMENT.BONUS[evt], evt) if _RANGEMENT.BONUS.has(evt) else []
 	# piques propres à la ligne (données de la station, réglage « piques ») : tirées six fois sur dix, ou toujours
 	# quand l'évènement n'a pas de liste commune (PULSE)
 	var propres: Array = ((lg.reglage("piques", {}) as Dictionary).get(evt, []) as Array) if lg != null else []
