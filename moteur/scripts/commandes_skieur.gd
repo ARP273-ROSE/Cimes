@@ -380,6 +380,10 @@ func _ready() -> void:
 	_pique.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_pique.add_theme_constant_override("outline_size", 6)
 	_pique.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# (fond du bandeau du haut : en jaune sur la neige, elle ne se lisait pas)
+	var fond_p: StyleBoxFlat = (_info.get_theme_stylebox("normal") as StyleBoxFlat).duplicate()
+	_pique.add_theme_stylebox_override("normal", fond_p)
+	_pique.visible = false
 	_racine.add_child(_pique)
 
 
@@ -512,6 +516,12 @@ func pique(t: String, duree: float = 6.0, info: bool = false) -> bool:
 	if _pique == null or t == "" or _pique_masquee or pique_coupee or not (PNQuips.libre() or info):
 		return false
 	_pique.text = t
+	# (fond au ras du texte, 1 040 px au plus : au-delà il passe à la ligne)
+	var l_t: float = _pique.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var demi: float = minf(l_t * 0.5 + 22.0, 520.0)
+	_pique.offset_left = -demi
+	_pique.offset_right = demi
+	_pique.offset_bottom = _pique.offset_top              # (hauteur : celle du texte)
 	_t_pique = duree
 	return true
 
@@ -523,8 +533,10 @@ func masquer_pique(m: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	if _pique != null and _pique.visible == (_pique_masquee or pique_coupee):
-		_pique.visible = not _pique.visible
+	if _pique != null:
+		var vue: bool = _pique.text != "" and not (_pique_masquee or pique_coupee)
+		if _pique.visible != vue:
+			_pique.visible = vue
 	if Prof.actif:
 		var t0_prof: int = Time.get_ticks_usec()
 		_process_corps(delta)
