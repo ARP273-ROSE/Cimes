@@ -341,6 +341,7 @@ static func tableaux(e: Dictionary, loin: bool) -> Array:
 	var t := Toile.new()
 	var co: Array = e["teintes"]
 	var bas: float = minf(float(e.get("bas", -0.6)), -0.6)
+	var lobes: int = (e["e"] as Array).filter(func(q: Array) -> bool: return q[0] == "A").size()
 	for p in e["e"]:
 		var a: Array = []
 		for k in range(1, (p as Array).size()):
@@ -350,6 +351,8 @@ static func tableaux(e: Dictionary, loin: bool) -> Array:
 				_volume(t, a, int(p[8]), int(p[9]), co[int(p[10])], int(p[11]), co[int(p[12])], bas, loin, int(p[14]))
 			"A":
 				_abside(t, a, deg_to_rad(float(p[4])), int(p[5]), int(p[9]), co[int(p[10])], int(p[11]), co[int(p[12])], bas, loin)
+				if lobes >= 3:
+					_faitage_lobe(t, a, deg_to_rad(float(p[4])), int(p[11]), co[int(p[12])])
 			"B":
 				if loin and int(p[9]) != 0:
 					continue
@@ -539,6 +542,19 @@ static func _abside(t: Toile, a: Array, dir: float, n: int, gm: int, cm: Color, 
 		var q0: Vector2 = c + e0 * (r + deb)
 		var q1: Vector2 = c + e1 * (r + deb)
 		_pan(t, [Vector3(q0.x, yb, q0.y), Vector3(q1.x, yb, q1.y), Vector3(c.x, hf, c.y)], gt, ct, d + Vector3(0, 2, 0), [true, false, false])
+
+
+## Plan en trèfle : le toit de chaque lobe file en deux pans jusqu'au milieu (sinon le demi-cône reste ouvert derrière).
+static func _faitage_lobe(t: Toile, a: Array, dir: float, gt: int, ct: Color) -> void:
+	var c: Vector2 = Vector2(a[0], a[1])
+	var r: float = a[2]
+	var arr: Vector2 = -Vector2.from_angle(dir) * r
+	var yb: float = a[6] - (a[7] - a[6]) / r * 0.45
+	for sg in [-1.0, 1.0]:
+		var o: Vector2 = Vector2.from_angle(dir + PI * 0.5 * sg)
+		var q: Vector2 = c + o * (r + 0.45)
+		_pan(t, [Vector3(q.x, yb, q.y), Vector3(q.x + arr.x, yb, q.y + arr.y), Vector3(c.x + arr.x, a[7], c.y + arr.y), Vector3(c.x, a[7], c.y)],
+			gt, ct, Vector3(o.x, 1, o.y), [false, false, false, false])
 
 
 ## Anneaux d'un clocher : u, w, y0, nombre de côtés, genre, teinte, rotation (degrés), puis (rayon, hauteur au-dessus de y0)…
