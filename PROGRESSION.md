@@ -8,7 +8,8 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 
 **Étape 1 — 0.2.37, lot en cours**
 - [x] pinces des funitels (89fe557 : 0,2 cm au pire sur neuf lignes) et télécabine de la Perdrix de 1974 (39c1cd2). Restes : P0, quai du bas à l'étage, garages vides, P2 et P3 trop déviés, `banc_versions` à rejouer, seuil du funitel à voir, quatre pinces sans cabine vues une fois au sol à Péclet. **Paquet du Sancy à publier avec ou après le nouveau jeu, jamais avant**
-- [ ] classiques de haute montagne manquants (k28_)
+- [x] classiques de haute montagne absentes des sources ouvertes : 60 tracées (ESTIMÉ), 39 skiées de bout en bout au banc (564cebf, 08a6b67, 10e1dc4) ; impossibles notées avec la raison
+- [ ] classiques, restes (k28_) : 21 pas encore skiées ; sept skiées à plus de 145 m du tracé par endroits (Valençant, Cosmiques, Dents Blanches, Fréaux, Ressachaux, Belvédère, Glacier Rond) ; carte et panneaux DANGER non vus en jeu ; neuf paquets et Tignes à refaire ; un tracé qui échoue est corrigé ou retiré
 - [x] écran de chargement (2aa9dc4, aa29b6f) : chariot sur la tangente du câble, caisse verticale, 0,35–1,8 ms au lieu de 18 ms par image ; reste : à voir pendant un vrai chargement (l28_ch3n), navigateur réel
 - [x] lanceur : tri par pays et massif, dessin, menus (489adf8, f2aa3c3, 2350ac7). Restes : essai sous Windows, images des Portes du Soleil et de Tignes à refaire avec leur décor HD
 - [x] quitter pendant le chargement figeait le jeu pour toujours (défaut de la 0.2.36, trouvé par la session du funiculaire) : corrigé, 341e9b6

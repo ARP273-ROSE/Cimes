@@ -65,6 +65,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 
 - [ ] Pistes, itinéraires, neige damée ; plan des pistes par secteur ; panneaux hors des gares et des axes.
 - [ ] **Haute montagne : étape obligatoire** ; les classiques absents des sources ouvertes sont tracés à part et marqués ESTIMÉ.
+- [ ] Chaque classique tracée à la main est skiée de bout en bout, écart au tracé lu et champ `essai` rempli ; impossibles notées avec la raison ; départ 40 m après le bout du câble, jamais sur le fil d'une arête ni à travers le départ d'une remontée (`test_haute_montagne`, `test_classique_part_hors_de_la_gare`, `banc_ski_itineraire`).
 - [ ] Le plus long itinéraire est skié de bout en bout ; barres rocheuses signalées.
 - [ ] Météo : points de relevé au bas, au milieu et au sommet du domaine.
 - Contrôle : `banc_haute_montagne`, `banc_ski_itineraire`, `banc_plan_pistes`, `banc_ambiance`.
