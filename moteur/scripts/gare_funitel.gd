@@ -22,6 +22,7 @@ extends RefCounted
 ##    "verriere": matière du treillis   forme ouverte : toit vitré au-dessus des quais, "verriere_ronde": bool,
 ##    "vitres": bool   forme ouverte : longs pans vitrés sur un soubassement, une porte de chaque côté,
 ##    "pilotis": {"m": matière, "piles": [[z haut avant, z haut arrière, z pied avant, z pied arrière, demi-largeur au pied], …]}
+##    "sol", "sol_voie", "dedans": matières du quai (béton), du chemin des cabines, du parement intérieur des murs pleins,
 ##        gare suspendue : plancher d'acier au niveau du quai, piles en treillis jusqu'au sol, pas de remblai dessous,
 ##    "details": [{"forme": "porte" | "porche" | "descente" | "garde_corps" | "antenne", "mur": "droite" | "gauche" | "salle_droite" |
 ##        "salle_gauche" | "fond", "u": place le long du mur (0 à 1 vers le fond ; -1 à 1 au fond), "y", "l", "h", "m"}]   équipements vus sur les photos,
@@ -62,7 +63,11 @@ static func _devant(lg: LigneRemontee, aval: bool) -> float:
 
 
 static func construire(lg: LigneRemontee, g: Node3D, aval: bool) -> void:
+	if GareHaute.voulue(lg, aval):
+		GareHaute.construire(lg, g, aval)
 	var f: Dictionary = fiche(lg, aval)
+	if f.is_empty():
+		return
 	var n: Node3D = Node3D.new()
 	n.name = "Halle"
 	# repère de l'enveloppe : z vers le fond de la gare, x vers la droite quand on regarde de la ligne
@@ -95,6 +100,8 @@ static func construire(lg: LigneRemontee, g: Node3D, aval: bool) -> void:
 
 ## Gare suspendue : dessus du plancher (repère de la ligne), à la place du terrassement ; vide si la gare est au sol.
 static func plancher(lg: LigneRemontee, aval: bool) -> PackedVector3Array:
+	if GareHaute.voulue(lg, aval):
+		return GareHaute.plancher(lg, aval)
 	if not fiche(lg, aval).has("pilotis"):
 		return PackedVector3Array()
 	var c: Dictionary = cotes(lg, aval)
@@ -119,7 +126,7 @@ static func _pilotis(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) ->
 	var W: float = c["W"]
 	var zb: float = float(c["zs"]) + DEBORD_PLANCHER
 	# plancher en caillebotis, longerons et traverses
-	RemonteeKit.boite_en(n, Vector3(2.0 * W + 0.6, 0.10, zb), Vector3(0, -0.05, zb * 0.5), "galva_sombre")
+	RemonteeKit.boite_en(n, Vector3(2.0 * W + 0.6, 0.10, zb), Vector3(0, -0.05, zb * 0.5), "tapis_fonce")
 	for x in [-W, -1.9, 1.9, W]:
 		RemonteeKit.boite_en(n, Vector3(0.24, 0.70, zb), Vector3(x, -0.45, zb * 0.5), m)
 	var nt: int = int(zb / 4.0)
@@ -533,6 +540,7 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 	var H_s: float = H + float(f.get("salle_haut", 0.0))
 	salle = _bandes(f.get("salle", f["murs"]), H_s)
 	var pied: float = 0.8 if f.has("pilotis") else 1.6       # enterré sous la neige : pas de jour dans la pente
+	var dedans: String = f.get("dedans", "")
 	# longs pans, fond, salle des poulies, façade côté ligne
 	var poser := func(l: Array, segs: Array, o: Vector2, porte: Array) -> void:
 		var y: float = 0.0
@@ -549,6 +557,9 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 					_bande(n, s[0], s[1], o, -0.06, 0.0, b1)
 					continue
 				_bande(n, s[0], s[1], o, y, e, l[i])
+			if dedans != "" and not String(l[i]["m"]).contains("vitrage"):
+				for s in (porte if i == 0 else segs):
+					_doublage(n, s[0], s[1], o, y, e, l[i], dedans)
 			y += float(l[i]["h"])
 			e += float(l[i].get("dx", 0.0))
 	for sx in [-1.0, 1.0]:
@@ -647,6 +658,9 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 		_portiques(n, W, float(c["y_plafond"]) + 0.25, 1.0, z0 - 1.2, String(dv.get("m", acier)))
 	if lg.navette():
 		_quais_navette(lg, n, R, W)
+	_sol(lg, n, f, z0 + 0.16, zs if bool(c["traverse"]) else zf + 0.06, R, W - 0.08)
+	if not bool(c["traverse"]):
+		_dalle(n, -xm + 0.08, xm - 0.08, zf + 0.06, zs - 0.08, "beton")       # (salle des poulies)
 	_noms(lg, n, f, c, murs)
 
 
@@ -686,6 +700,73 @@ static func _noms(lg: LigneRemontee, n: Node3D, f: Dictionary, c: Dictionary, mu
 		# (au nu extérieur des montants : lisible, sans confondre deux surfaces)
 		lab.position = Vector3(sx * (float(c["W"]) + e + 0.22), y, lerpf(float(c["z0"]), float(c["zf"]), 0.55))
 		lab.rotation.y = sx * PI * 0.5
+
+
+## Parement clair à l'intérieur d'une bande de mur pleine (photos : bardages sombres dehors, murs blancs dedans).
+static func _doublage(n: Node3D, a: Vector2, b: Vector2, o: Vector2, y: float, e: float, bd: Dictionary, m: String) -> void:
+	if a.distance_to(b) < 0.8:
+		return
+	var u: Vector2 = (b - a).normalized() * 0.2
+	_bande(n, a + u - o * 0.11, b - u - o * 0.11, o, y, e, {"h": bd["h"], "dx": bd.get("dx", 0.0), "m": m})
+
+
+const Y_SOL: float = 0.06      # sol fini au-dessus de la neige nivelée : de plain-pied, sans deux surfaces confondues
+const Y_VOIE: float = 0.02     # chemin des cabines, plus bas que le quai : le plancher d'une cabine arrêtée est à 5 à 7 cm (banc_sols_gares)
+
+
+static func _dalle(n: Node3D, x0: float, x1: float, z0: float, z1: float, m: String, y: float = Y_SOL) -> void:
+	if x1 - x0 > 0.02 and z1 - z0 > 0.02:
+		RemonteeKit.boite_en(n, Vector3(x1 - x0, 0.46, z1 - z0), Vector3((x0 + x1) * 0.5, y - 0.23, (z0 + z1) * 0.5), m)
+
+
+## Dalle à quatre coins : [x, x] en za puis [x, x] en zb, dessus au niveau du sol fini.
+static func _dalle_biaise(n: Node3D, x: Array, za: float, zb: float, m: String, y: float = Y_SOL) -> void:
+	var w: Node3D = Node3D.new()
+	w.rotation.x = PI * 0.5
+	n.add_child(w)
+	_prisme(w, PackedVector2Array([Vector2(x[0], za), Vector2(x[1], za), Vector2(x[2], zb), Vector2(x[3], zb)]), -y, 0.46 - y, m)
+
+
+## Sol fini d'une gare couverte, de za à zb : la neige s'arrête à la façade. Quais (« sol ») autour du chemin des cabines
+## (« sol_voie » : deux voies droites et leur demi-tour, photos de Péclet), liseré jaune au bord du quai. Dalles côte à
+## côte : aucune n'en recouvre une autre.
+static func _sol(lg: LigneRemontee, n: Node3D, f: Dictionary, za: float, zb: float, R: float, W: float) -> void:
+	const LISERE: float = 0.12
+	var quai: String = f.get("sol", "beton")
+	var voie: String = f.get("sol_voie", "tapis_fonce")
+	var r: float = minf(R + 1.60, W - 0.2)
+	if lg.navette():
+		# les quais droits sont déjà là (_quais_navette) : la voie entre eux, et le reste de la halle devant et derrière
+		var zm: float = LigneRemontee.FunitelMarche.milieu_quai(lg)
+		var l: float = (LigneRemontee.FunitelMarche.groupe(lg) - 1) * LigneRemontee.FunitelMarche.ecart(lg) + 2.0 * LigneRemontee.FunitelMarche.DEMI_CAISSE + 1.2
+		var q0: float = maxf(zm - l * 0.5, za)
+		var q1: float = minf(zm + l * 0.5, zb)
+		_dalle(n, -r, r, za, q1, voie, Y_VOIE)
+		_dalle(n, -W, W, q1, zb, quai)
+		for sx in [-1.0, 1.0]:
+			_dalle(n, minf(sx * r, sx * W), maxf(sx * r, sx * W), za, q0, quai)
+			_dalle(n, minf(sx * (W - 0.22), sx * W), maxf(sx * (W - 0.22), sx * W), q0, q1, quai)
+		return
+	# (gare traversée d'un tronçon à l'autre : les voies vont jusqu'au bout)
+	var z_t: float = zb if zb < lg.l_gare + r else lg.l_gare
+	# contour de la voie : [z, demi-largeur], droit puis en demi-cercle
+	var tour: Array = [[za, r], [z_t, r]]
+	if z_t < zb:
+		for k in range(1, 13):
+			var t: float = PI * 0.5 * k / 12.0
+			tour.append([lg.l_gare + r * sin(t), maxf(r * cos(t), 0.0)])
+	for i in range(tour.size() - 1):
+		var a: float = tour[i][0]
+		var b: float = tour[i + 1][0]
+		var xa: float = tour[i][1]
+		var xb: float = tour[i + 1][1]
+		_dalle_biaise(n, [-xa, xa, xb, -xb], a, b, voie, Y_VOIE)
+		# (liseré pris sur la voie : il garde sa largeur en travers jusqu'au fond du demi-tour)
+		for sx in [-1.0, 1.0]:
+			_dalle_biaise(n, [sx * xa, sx * W, sx * W, sx * xb], a, b, quai)
+			RemonteeKit.poutre(n, Vector3(sx * xa, Y_SOL - 0.035, a), Vector3(sx * xb, Y_SOL - 0.035, b), LISERE, 0.15, "jaune_securite")
+	if z_t < zb:
+		_dalle(n, -W, W, lg.l_gare + r, zb, quai)
 
 
 ## Va-et-vient : un quai droit par voie, côté extérieur, long comme le train arrêté ; liseré jaune au bord.
@@ -785,6 +866,7 @@ static func _ouverte(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) ->
 	if f.has("verriere"):
 		_verriere(n, String(f["verriere"]), W, y + 2.3, -0.4, lg.l_gare + 1.4, bool(f.get("verriere_ronde", false)))
 	if bool(f.get("vitres", false)):
+		_sol(lg, n, f, 0.6, lg.l_gare + 0.9, R, W - 0.08)
 		for sx in [-1.0, 1.0]:
 			for s in _pans_vitres(c, lg):
 				var lp: float = float(s[1]) - float(s[0])

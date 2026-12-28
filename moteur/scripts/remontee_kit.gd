@@ -19,6 +19,8 @@ const COULEURS: Dictionary = {
 	"jaune_securite": [Color(0.95, 0.75, 0.08), 0.6, 0.1],
 	"tapis_clair": [Color(0.66, 0.67, 0.66), 0.92, 0.0],     # tapis d'embarquement (estimé sur vidéo)
 	"tapis_fonce": [Color(0.42, 0.43, 0.43), 0.92, 0.0],
+	"tapis_brique": [Color(0.46, 0.20, 0.14), 0.92, 0.0],     # tapis alvéolé des quais (photos, funitel de Péclet ; teinte ESTIMÉE)
+	"tapis_ardoise": [Color(0.27, 0.27, 0.28), 0.92, 0.0],    # tapis alvéolé noir des quais, sali (photos, Grand Fond, Perdrix ; teinte ESTIMÉE)
 	"rouge_ressort": [Color(0.72, 0.10, 0.08), 0.5, 0.3],
 	"jaune_ressort": [Color(0.92, 0.78, 0.10), 0.5, 0.3],
 	"bleu_ressort": [Color(0.12, 0.30, 0.72), 0.5, 0.3],

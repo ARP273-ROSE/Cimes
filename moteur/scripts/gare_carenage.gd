@@ -225,6 +225,8 @@ func _poteau(g: Node3D, z: float, h: float, m: String, rond: bool, r: float = 0.
 		RemonteeKit.cylindre(g, r, r, h, Transform3D(Basis.IDENTITY, Vector3(0, h * 0.5, z)), m, 20)
 	else:
 		RemonteeKit.boite_en(g, Vector3(r * 2.0, h, r * 2.0), Vector3(0, h * 0.5, z), m)
+	if GareHaute.voulue(lg, z > -lg.longueur_h() * 0.5):
+		return                             # (personne n'y circule : pas de mousse)
 	RemonteeKit.cylindre(g, r + 0.12, r + 0.12, 1.9, Transform3D(Basis.IDENTITY, Vector3(0, 0.95, z)), "mousse_rouge", 16)
 
 

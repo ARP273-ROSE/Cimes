@@ -656,6 +656,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		var qv: Variant = (v as Dictionary).get("quai_aval")
 		if (qv is float or qv is int) and float(qv) > -500.0 and float(qv) < 9000.0:
 			e["quai_aval"] = float(qv)
+		# gare d'angle portée au-dessus du terrain, sans quai ni remblai (GareHaute) : liste fermée
+		if (v as Dictionary).get("gare_haute") is String and String(v["gare_haute"]) in ["amont", "aval", "les_deux"]:
+			e["gare_haute"] = String(v["gare_haute"])
 		# prises de son propres à l'appareil (moteur/sounds/remontees/<groupe>_*.wav) : liste fermée
 		if (v as Dictionary).get("groupe_son") is String and String(v["groupe_son"]) in ["pano"]:
 			e["groupe_son"] = String(v["groupe_son"])
@@ -1089,7 +1092,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			# modèle des gares d'un télésiège fixe (Bossons), entraînement à cardans d'un débrayable, siège d'un télésiège
 			# (completer_station.py)
 			var r: Dictionary = {}
-			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "halles", "dessin_pylones", "chalet_oppose", "pulse", "livree_b", "quai_aval", "quai_amont"]:
+			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "halles", "dessin_pylones", "chalet_oppose", "pulse", "livree_b", "quai_aval", "quai_amont", "gare_haute"]:
 				if (cables[cle_c] as Dictionary).has(k):
 					r[k] = cables[cle_c][k]
 			if not r.is_empty():
@@ -1887,7 +1890,7 @@ static func _halles(v: Variant) -> Dictionary:
 				e[k] = l
 		if e["forme"] == "halle" and not e.has("murs"):
 			continue
-		for k in ["toit", "charpente", "verriere", "auvent_m"]:
+		for k in ["toit", "charpente", "verriere", "auvent_m", "sol", "sol_voie", "dedans"]:
 			if RemonteeKit.COULEURS.has(String(f.get(k, ""))):
 				e[k] = String(f[k])
 		for k in ["neige", "porte_cote", "auvent", "coque", "flancs", "vitres", "verriere_ronde"]:

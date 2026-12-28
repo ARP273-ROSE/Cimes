@@ -2863,8 +2863,8 @@ func _gare(aval: bool) -> void:
 	var l_th: float = 2.0 * l_gare + PI * voie * 0.5
 	# (télésièges : plus de bande jaune, c'est le tapis et son « STOP » qui marquent l'arrêt — demande
 	# d'utilisateur du 06/11/2026)
-	if famille.begins_with("cabine") and not GareTcdModerne.quai_releve(self):
-		# (seuil de 5 cm, pied sous le sol : à 2 cm du relief nivelé, il lui disputait l'affichage — banc_sols_gares)
+	if famille.begins_with("cabine") and not GareTcdModerne.quai_releve(self) and GareFunitel.fiche(self, aval).is_empty():
+		# (seuil de 5 cm, pied sous le sol : confondu avec le relief à 2 cm)
 		RemonteeKit.boite_en(g, Vector3(voie * 0.5 + 0.8, 0.15, 0.12), Vector3(xb * 0.6, -0.025, znez + signf(dz) * (l_th - x_arret(l_th) + 0.5)), "jaune_securite")
 	# (funitel : la seconde poulie aussi hors de la fusion — fondue dans le maillage fixe de la gare, son nœud tournait
 	# à vide et elle restait immobile ; retour d'essai du 14/12/2026 : « il n'y en a qu'une qui tourne »)
@@ -2874,7 +2874,7 @@ func _gare(aval: bool) -> void:
 	if g.has_node("ChariotAlpha"):
 		tournent.append(g.get_node("ChariotAlpha"))
 	MeshMerge.merge(g, tournent, "Gare")
-	if not deja_batie and not GareFunitel.fiche(self, aval).is_empty():
+	if not deja_batie:
 		GareFunitel.construire(self, g, aval)
 
 
@@ -3863,6 +3863,8 @@ func _charpente_3s(aval: bool) -> void:
 ## Cabine du conducteur en pierre (photos des deux gares) : à côté du quai
 ## d'embarquement, côté extérieur, toit à deux pans en bardeaux sombres.
 func _cabine_conducteur(g: Node3D, _znez: float, dz: float, aval: bool) -> void:
+	if GareHaute.voulue(self, aval):
+		return
 	var c: Vector3 = _pos_cabine_conducteur(aval)
 	c.y = 0.0
 	if not aval and Abords.hors_tignes() and (GareTsfRenvoi.ici(self, aval) or GareTsd.ancienne(self)):
