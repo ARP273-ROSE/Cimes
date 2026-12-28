@@ -18,6 +18,8 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [x] accélérations par type (9093c90) : TSD 0,16 m/s² (10 reprises mesurées), TCD 0,17 (une mesure), TSF 0,20 et 3S 0,15 (ESTIMÉS) ; un TSF démarre en 11,5 s au lieu de 50. Restes : deux postes en réseau, portillons et cadence ; mesures à demander à l'utilisateur (arrêt complet en TSF et en 3S) ; funitel laissé à 50 s, à lui demander. **Funiculaires, téléphériques et téléskis : ne pas toucher à leurs accélérations sans lui demander**
 - [ ] belles églises savoyardes (demande du 28/12) : clochers à bulbe et flèches d'après relevés et photos, style propre à chaque région (e28_)
 
+- [ ] **0.2.37 de secours** (tag v0.2.37, 6e30450) : jeu figé au chargement dans les 0.2.35 et 0.2.36 (verrou tenu en attendant le fil principal), fermeture pendant le chargement, relief HD sous 500 m. Fabrication lancée le 28/12 à 13 h. Le gros lot (lanceur, bâtiments, pannes, chargement…) devient la **0.2.38**
+
 **Étape 2 — défauts connus des remontées, tous les bancs au vert**
 - [ ] emblème d'aigle dessiné sur les cabines de Val d'Isère et de Tignes : à comparer à la règle « aucun logo », à trancher avec l'utilisateur
 - [ ] Caron (3 Vallées), Rosaël, Montalbert, Patrullarve, Eau d'Olle, Lièvre Blanc ; quatre échecs de `banc_pinces`
