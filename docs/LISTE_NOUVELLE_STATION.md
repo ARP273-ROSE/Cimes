@@ -66,11 +66,12 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 ## 7. Décor haute définition
 
 - [ ] Édifices écrits, puis `completer_station.py`, **puis** l'étape `decor` (sinon un chalet générique recouvre l'édifice).
-- [ ] Bâtiments ordinaires avec leur emprise, leur hauteur et leur toit relevés ; façades d'après la méthode du village pilote quand elle sera validée.
+- [ ] **Bâtiments des villages** (France : `batiments_releves`, pilote Val Thorens du 28/12) : zones et fiches dans `complements/batiments/STATION.json`, sans nom ni marque ; volumes et toits lus au LiDAR, 2 % au plus de bâtiments à plus de 3 m (`mesurer_batiments.py`) ; aucune lame ni bande de toit étroite ; emprises sans bâti et bâtiments neufs relus sur photo ; teintes lues au soleil ramenées à l'ombre ; aucun doublon avec une gare (ligne « bâtiments relevés : … écartés ») ; environ 100 Ko par village, pas toute la vallée.
+- [ ] Le fichier `batiments.bin` est bien copié dans `RELEVE/moteur/` avant l'import (sinon le village reste à l'ancienne).
 - [ ] Archive au bon format : `pack_hd/<fichier>` ; découpée en parties si elle est trop grosse ; **passée dans l'extraction du lanceur avant l'envoi**.
 - [ ] Interruption et reprise du téléchargement essayées ; rien n'est jeté.
 - [ ] Le jeu a été regardé **avec** ce décor : gares, tunnels, départ, sommet.
-- Contrôle : `test_packs`, `test_packs_reseau`, `test_tous_decors`, `banc_chargement`.
+- Contrôle : `test_batiments_releves`, `banc_batiments`, `test_packs`, `test_packs_reseau`, `test_tous_decors`, `banc_chargement`.
 
 ## 8. Fabriquer le paquet, dans cet ordre
 
@@ -103,3 +104,4 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 28/12/2026 | départ du jeu dans la halle ou contre un mur dans quatre stations | étape 9, départ devant la gare |
 | 28/12/2026 | fabrication arrêtée au bout de 40 min par un essai qui exigeait numpy | tout essai ajouté pour une station passe sans numpy (`test_flux_fabrication`) |
 | 28/12/2026 | rangement des véhicules la nuit : inconnu dans les onze stations | étape 4, rangement renseigné ligne par ligne |
+| 28/12/2026 | immeubles à la mauvaise hauteur (jusqu'à 23 m d'écart), toits plats, façades toutes pareilles | étape 7, bâtiments des villages |
