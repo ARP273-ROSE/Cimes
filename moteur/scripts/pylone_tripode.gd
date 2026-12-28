@@ -96,11 +96,22 @@ static func _tripode(py: PyloneRemontee, n: Node3D, f: Dictionary) -> void:
 	py._n = py
 	# potences en V et tirants croisés
 	for sx in [-1.0, 1.0]:
+		if bool(f.get("sans_potence", false)) and sx == signf(py._x_brin(true)):
+			continue                               # (un pylône n'en avait pas du côté de la montée : reportage)
 		var bas: Vector3 = Vector3(sx * (xe - 0.25), h, 0)
 		var haut: Vector3 = Vector3(sx * (xe + 0.40), h + 2.35, 0)
 		RemonteeKit.poutre(n, bas, haut, 0.16, 0.16, m, Vector3.BACK)
 		RemonteeKit.boite_en(n, Vector3(0.34, 0.12, 0.30), haut, m)
 		RemonteeKit.barre(n, haut, Vector3(-sx * (xe * 0.55), h, 0), 0.035, "galva_patine", 6)
+	if bool(f.get("anemometre", false)):
+		# mât, girouette et moulinet à trois coupelles, au milieu de la traverse
+		RemonteeKit.barre(n, Vector3(0.3, h, 0), Vector3(0.3, h + 1.7, 0), 0.03, "galva_patine", 8)
+		RemonteeKit.barre(n, Vector3(0.0, h + 1.45, 0), Vector3(0.6, h + 1.45, 0), 0.02, "galva_patine", 6)
+		for q in range(3):
+			var a: float = TAU * q / 3.0
+			RemonteeKit.barre(n, Vector3(0.0, h + 1.62, 0), Vector3(cos(a) * 0.17, h + 1.62, sin(a) * 0.17), 0.008, "acier_noir", 5)
+			RemonteeKit.cylindre(n, 0.05, 0.03, 0.07, Transform3D(Basis.IDENTITY, Vector3(cos(a) * 0.17, h + 1.62, sin(a) * 0.17)), "acier_noir", 8)
+		RemonteeKit.boite_en(n, Vector3(0.02, 0.12, 0.30), Vector3(0.6, h + 1.58, 0.05), "acier_noir")
 	# trois jambes : deux de part et d'autre, une dans l'axe de la ligne
 	var e: float = 0.6 + 0.24 * yk
 	for q in [Vector3(-e, 0, -0.45 * e), Vector3(e, 0, -0.45 * e), Vector3(0, 0, 0.75 * e)]:

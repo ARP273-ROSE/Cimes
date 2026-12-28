@@ -2192,7 +2192,7 @@ static func _dessin_pylone(v: Variant, entier: bool) -> Dictionary:
 	var mc: Variant = v.get("manchon")
 	if mc is Array and (mc as Array).size() == 2 and _nombre_dans(mc[0], 0.1, 2.0) and _nombre_dans(mc[1], 0.5, 15.0):
 		e["manchon"] = [float(mc[0]), float(mc[1])]
-	for k in ["caisson", "croix", "biais", "matelas"]:
+	for k in ["caisson", "croix", "biais", "matelas", "sans_potence", "anemometre"]:
 		if v.get(k) is bool:
 			e[k] = v[k]
 	for k in ["tete", "fruit"]:

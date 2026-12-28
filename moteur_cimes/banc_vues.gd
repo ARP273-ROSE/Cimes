@@ -8,6 +8,7 @@
 ##                                     précédent finit, le skieur debout est testé 0,3 m plus haut (nez de marche), et la
 ##                                     hauteur d'arrivée de chaque tronçon est écrite
 ##   --amont                          repère des --vues à la gare AMONT : d compté depuis son nez, vers l'amont (derrière elle)
+##   --pylones=1,5,…                  une vue de la tête de chacun de ces pylônes (rang depuis 0), prise du brin montant
 ##   --cable=N                         hauteur du câble (montée, descente) tous les 5 m sur les N premiers mètres
 ##   --sols=x0,x1,d0,d1,pas            plan du sol sous le quai + 2,2 m : ce qui porte (décor, gare) et le relief affiché
 ##   --autour=x,y,d,r                 objets dessinés à moins de r m de ce point (nœud, maillage, taille, matière) : pour
@@ -127,6 +128,12 @@ func _tick() -> void:
 		return
 	if _debut < 0:
 		_debut = _f
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--pylones="):
+				for k in a.trim_prefix("--pylones=").split(","):
+					var d: float = float(_lg.pylones[int(k)]["d"])
+					var y: float = _lg.y_cable(d) - _lg.terrain(0.0)
+					_vues.append(["p%02d" % int(k), PackedFloat64Array([4.5, y - 3.5, d - 24.0, 0.0, y - 3.0, d, 62.0])])
 		if _amont:
 			_skieur_a_l_amont()
 	if _f < _debut + 900:            # (bâtiments, relief fin et édifices finissent de se poser)
