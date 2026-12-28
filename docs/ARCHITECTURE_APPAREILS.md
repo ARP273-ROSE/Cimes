@@ -61,6 +61,8 @@ tout appareil peut être conduit depuis son poste avec le même niveau de détai
    ✅ 12/12, première pièce : la brique Tracé (profil, chaînette, têtes de pylônes, galets,
    câble entre les appuis) sort dans `moteur/scripts/ligne_remontee_trace.gd`, classe de base
    `LigneRemonteeTrace` dont `LigneRemontee` hérite — code déplacé sans changement, mêmes appels.
+   ✅ 28/12, deuxième pièce : les gares (nez, quais, capots, poulies, rails, portillons) sortent dans
+   `moteur/scripts/ligne_remontee_gare.gd`, classe `LigneRemonteeGare` entre les deux — même règle.
 5. **`main.gd` en coquille** ; pupitre et salle des machines pour tous.
 6. **Noms de lieux → données**, textes en deux langues.
 7. **Deuxième station** : la preuve.
