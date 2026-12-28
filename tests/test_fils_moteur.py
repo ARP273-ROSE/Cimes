@@ -92,3 +92,12 @@ def test_matieres_fabriquees_sur_le_fil_principal():
                 usages = re.findall(rf"(?<!func )\b{nom}\b", texte)
                 demandes = re.findall(rf"FilPrincipal\.demander\({nom}\)", texte)
                 assert demandes and len(usages) == len(demandes), f"{script}:{k + 1} crée une matière sur un fil"
+
+
+def test_pieces_du_relief_attendues_une_seule_fois():
+    """Quitter pendant le chargement : une tâche déjà attendue n'existe plus, l'attendre encore fige le jeu."""
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "moteur/scripts/relief_builder.gd").read_text(encoding="utf-8")
+    assert "for t in _pieces_taches" not in source
+    assert "for k in range(_k_fin, _pieces_taches.size()):\n\t\tFilPrincipal.attendre(_pieces_taches[k])" in source

@@ -547,8 +547,9 @@ func _exit_tree() -> void:
 		if get_tree().process_frame.is_connected(_emettre_image_piece):
 			get_tree().process_frame.disconnect(_emettre_image_piece)
 		_image_piece.emit()
-	for t in _pieces_taches:
-		FilPrincipal.attendre(int(t))
+	# (les pièces 0 à _k_fin − 1 ont déjà été attendues : leur tâche n'existe plus, l'attendre encore ne finirait jamais)
+	for k in range(_k_fin, _pieces_taches.size()):
+		FilPrincipal.attendre(_pieces_taches[k])
 	_pieces_taches.clear()
 	if _fin_flux != null:
 		_fin_flux.flux_abandon = true
