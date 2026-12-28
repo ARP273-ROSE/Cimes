@@ -414,6 +414,14 @@ func cap_axe(d: float) -> float:
 ## véhicule : le câble lui-même ne plonge pas (voir `_plongee`).
 func point(s: float) -> Array:
 	var r: Array = _point_cable(s)
+	if trainage != null:
+		var z: Array = zone(s)
+		if z[0] != "ligne":
+			var u: float = minf(z[1], float(z[2]) - float(z[1]))
+			var d: Vector3 = r[1]
+			r[0] = (r[0] as Vector3) + Vector3(0, trainage.hauteur(u), 0)
+			r[1] = d + Vector3(0, d.length() * trainage.pente(u) * (1.0 if float(z[1]) < float(z[2]) * 0.5 else -1.0), 0)
+		return r
 	var dy: float = _plongee(s)
 	if dy != 0.0:
 		r[0] = (r[0] as Vector3) + Vector3(0, dy, 0)
@@ -491,7 +499,7 @@ func x_arret(l: float) -> float:
 		return l_gare + PI * voie * 0.5 + 1.0   # juste après le demi-tour
 	if jumelee != null and role == "bas" and not continu:
 		return l - L_FREIN - 2.0 - ALLONGE_BAS
-	return l - L_FREIN - 2.0          # ligne d'arrêt, encore à vitesse d'embarquement
+	return l - l_frein() - 2.0          # ligne d'arrêt, encore à vitesse d'embarquement
 
 
 func x_portillons(l: float) -> float:
@@ -1890,9 +1898,13 @@ func _collisions_fixes() -> void:
 		# hors de la trace, pas de colonne)
 		if not teleski() and not (alpha != null and alpha.aval == aval):       # (gare alpha : rien sous la poulie)
 			# (gare ancienne à toit en berceau : une seule jambe, au quai ; rien sous la poulie, donc pas de collision là)
-			if not GareTsd.ancienne(self):
+			if trainage != null:
+				var ms: Array = trainage.massif(aval)
+				boite.call(ms[0], ms[1])
+			elif not GareTsd.ancienne(self):
 				boite.call(Vector3(1.0, H_CABLE_GARE, 1.0), Vector3(0, y0 + H_CABLE_GARE * 0.5, zc))
-			boite.call(Vector3(1.0, H_CABLE_GARE + Y_CAPOT, 1.0), Vector3(0, y0 + (H_CABLE_GARE + Y_CAPOT) * 0.5, GareCarenage.z_colonne(znez, zc)))
+			if trainage == null:
+				boite.call(Vector3(1.0, H_CABLE_GARE + Y_CAPOT, 1.0), Vector3(0, y0 + (H_CABLE_GARE + Y_CAPOT) * 0.5, GareCarenage.z_colonne(znez, zc)))
 		# (gare déjà bâtie par la station, réglage « gare_batie » : ni chalet ni cabine du conducteur n'y sont dessinés)
 		var batie: String = String(reglage("gare_batie", ""))
 		if batie == "les_deux" or batie == ("aval" if aval else "amont") or not GareFunitel.fiche(self, aval).is_empty():
@@ -2165,6 +2177,26 @@ func point_depart_teleski() -> Vector3:
 
 
 ## Abscisse (boucle) d'un point de la gare : x depuis l'entrée de sa zone.
+## Tapis roulants et rampes à la place des pneus (GareTapis), ou null.
+const GareTapis: GDScript = preload("res://scripts/gare_tapis.gd")
+var trainage: RefCounted = null
+
+
+## Longueur de freinage et de lancement, du nez au début du quai.
+func l_frein() -> float:
+	return L_FREIN if trainage == null else GareTapis.X_TAPIS
+
+
+## Les gens attendent et descendent sur un quai plus haut que le sol de la gare (GareTcdModerne.hauteur).
+func quai_au_dessus() -> bool:
+	return trainage != null or GareTcdModerne.quai_releve(self)
+
+
+## Hauteur du rail au quai, au-dessus du sol de la gare : celle du câble, plus la rampe s'il y en a une.
+func h_rail_gare() -> float:
+	return H_CABLE_GARE + (trainage.rampe if trainage != null else 0.0)
+
+
 func s_gare(aval: bool, x: float) -> float:
 	var z: Array = _zones[0] if aval else _zones[1]
 	return float(z[0]) + x
@@ -2207,7 +2239,7 @@ func point_embarquement(aval: bool) -> Vector3:
 			pb.y += GareTcdModerne.hauteur(b, not aval, pb)
 		return global_transform.affine_inverse() * (b.global_transform * pb)
 	var p: Vector3 = _point_cable(s_gare(aval, x_arret(longueur_zone(aval))))[0]
-	if GareTcdModerne.quai_releve(self):
+	if quai_au_dessus():
 		# (sur le quai : le chemin des cabines passe au-dessus de la fosse)
 		p += _dehors(s_gare(aval, x_arret(longueur_zone(aval)))) * 2.1
 		p.y = terrain(0.0 if aval else longueur_h()) + 0.05
@@ -2433,6 +2465,12 @@ func _couleur_poulie_tkd() -> String:
 ## réducteur et moteur en amont) — les pinces débrayées passent en dehors,
 ## sur le rail.
 func _poulie_debrayable(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
+	if trainage != null:
+		GareTapis.poulie(g, c, R)
+		_coupe_poulie = g.get_child_count()
+		RemonteeKit.cylindre(g, 0.16, 0.16, 0.9, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.55, 0)), "acier", 16)
+		RemonteeKit.boite_en(g, Vector3(voie + 1.6, 0.30, 0.40), c + Vector3(0, 1.10, 0), "jaune_poulie")
+		return
 	if not teleski():
 		_roue_ajouree(g, c, R)
 		_bati_debrayable(g, c, aval)
@@ -2731,6 +2769,10 @@ func _y_plaque() -> float:
 func _lanceurs() -> void:
 	_pneus.clear()
 	if famille.begins_with("perche") or fixe() or navette():
+		return
+	if trainage != null:
+		await _pause("lanceurs : tapis")
+		trainage.construire()
 		return
 	var gp: Dictionary = PinceCable.geo_ligne(self)
 	var y_rail: float = float(gp.get("y_galet", VehiculeRemontee.A108_Y_GALET)) - float(gp.get("r_galet", VehiculeRemontee.A108_R_GALET)) - 0.047

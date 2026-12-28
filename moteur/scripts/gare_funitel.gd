@@ -58,7 +58,7 @@ static func cotes(lg: LigneRemontee, aval: bool) -> Dictionary:
 	var traverse: bool = lg.lien(aval) != null
 	return {"R": R, "W": R + 4.75, "z0": 0.4 + _devant(lg, aval), "zf": zs if traverse else zf, "zp": zf, "traverse": traverse,
 		"xm": lg.rayon_poulie(aval) + (lg.e_funitel() * 0.5 if lg.funitel() else 0.0) + 0.7, "zs": zs,
-		"y_ouv": lg.H_CABLE_GARE + 1.15, "y_plafond": lg.H_CABLE_GARE + LigneRemontee.Y_CAPOT}
+		"y_ouv": lg.h_rail_gare() + 1.15, "y_plafond": lg.h_rail_gare() + LigneRemontee.Y_CAPOT}
 
 
 ## Longueur de voie, depuis le nez, laissée devant la halle fermée (capot ou portiques).
@@ -679,7 +679,8 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 	for sx in [-1.0, 1.0]:
 		for dxr in [-1.0, 1.0]:
 			RemonteeKit.boite_en(n, Vector3(0.16, 0.24, lg.l_gare), Vector3(sx * (R + dxr), float(c["y_plafond"]) + 0.12, lg.l_gare * 0.5 + 0.4), acier)
-	_piles(lg, n, aval, float(c["y_plafond"]))
+	if lg.trainage == null:                      # (GareTapis : poulie portée par la machine ou pendue, aucune pile au milieu)
+		_piles(lg, n, aval, float(c["y_plafond"]))
 	# toits
 	var deb: float = f.get("debord", 0.35)
 	var et: float = 0.0
@@ -778,7 +779,7 @@ static func _dalle_biaise(n: Node3D, x: Array, za: float, zb: float, m: String) 
 static func _sol(lg: LigneRemontee, n: Node3D, f: Dictionary, za: float, zb: float, R: float, W: float) -> void:
 	const LISERE: float = 0.12
 	var quai: String = f.get("sol", "beton")
-	var voie: String = f.get("sol_voie", "tapis_fonce")
+	var voie: String = f.get("sol_voie", "tapis_fonce" if lg.trainage == null else quai)
 	var r: float = minf(R + 1.60, W - 0.2)
 	if lg.navette():
 		# les quais droits sont déjà là (_quais_navette) : la voie entre eux, et le reste de la halle devant et derrière
@@ -809,7 +810,8 @@ static func _sol(lg: LigneRemontee, n: Node3D, f: Dictionary, za: float, zb: flo
 		# (liseré pris sur la voie : il garde sa largeur en travers jusqu'au fond du demi-tour)
 		for sx in [-1.0, 1.0]:
 			_dalle_biaise(n, [sx * xa, sx * W, sx * W, sx * xb], a, b, quai)
-			RemonteeKit.poutre(n, Vector3(sx * xa, Y_SOL - 0.035, a), Vector3(sx * xb, Y_SOL - 0.035, b), LISERE, 0.15, "jaune_securite")
+			if lg.trainage == null:                  # (pas de bande jaune dans une gare de 1974 : photos)
+				RemonteeKit.poutre(n, Vector3(sx * xa, Y_SOL - 0.035, a), Vector3(sx * xb, Y_SOL - 0.035, b), LISERE, 0.15, "jaune_securite")
 	if z_t < zb:
 		_dalle(n, -W, W, lg.l_gare + r, zb, quai)
 

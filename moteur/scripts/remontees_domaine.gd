@@ -2759,8 +2759,8 @@ func ressortie_cabine() -> int:
 	if lg.traverse(i) and lg._lie_zone(String(z[0])):
 		return 0              # (intermédiaire traversée sans arrêt)
 	if x < l * 0.5:
-		return 1 if x - LigneRemontee.L_FREIN > 0.0 else 0
-	return 1 if l - x - LigneRemontee.L_FREIN >= 2.0 else 2
+		return 1 if x - lg.l_frein() > 0.0 else 0
+	return 1 if l - x - lg.l_frein() >= 2.0 else 2
 
 
 ## Touche E / bouton SORTIR : ressortir de la cabine (ressortie_cabine), ou le refus. "" : sans objet.

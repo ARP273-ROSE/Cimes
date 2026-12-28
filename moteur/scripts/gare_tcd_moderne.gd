@@ -84,6 +84,8 @@ static func _long_plan(derriere: float) -> float:
 
 ## Hauteur du quai au-dessus du sol de la gare en un point (repère de la ligne) ; côté cabines du bord : le plancher.
 static func hauteur(l: LigneRemontee, aval: bool, p: Vector3) -> float:
+	if l.trainage != null:
+		return l.trainage.hauteur_quai(aval, p)
 	if not au_droit(l, aval, p):
 		return 0.0
 	var e: Vector2 = ecart(l, aval, p)

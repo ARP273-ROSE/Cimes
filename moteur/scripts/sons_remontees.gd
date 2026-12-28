@@ -580,8 +580,8 @@ func _maj_efforts(delta: float) -> void:
 
 
 ## Ouverture des portes (0 à 1) à l'abscisse x d'une gare de longueur l : la loi de LigneRemontee, terminus.
-static func ouverture_portes(x: float, l: float) -> float:
-	return clampf((minf(x, l - x) - LigneRemontee.L_FREIN) / 2.0, 0.0, 1.0)
+static func ouverture_portes(x: float, l: float, lf: float = LigneRemontee.L_FREIN) -> float:
+	return clampf((minf(x, l - x) - lf) / 2.0, 0.0, 1.0)
 
 
 func _noter(son: String, lg: LigneRemontee, i: int, x: float, l: float) -> void:
@@ -639,7 +639,7 @@ func _cabines_en_gare(sk: Vector3, delta: float) -> void:
 				continue
 			var x: float = z[1]
 			var l: float = z[2]
-			var po: float = 0.0 if en_ligne else ouverture_portes(x, l)
+			var po: float = 0.0 if en_ligne else ouverture_portes(x, l, lg.l_frein())
 			ici[i] = [z[0], x, po]
 			if not avant.has(i) or en_ligne or r < 0.05:
 				continue
@@ -647,7 +647,7 @@ func _cabines_en_gare(sk: Vector3, delta: float) -> void:
 			var moi: bool = not bord.is_empty() and bord[0] == lg and int(bord[1]) == i
 			if moi:
 				continue                    # (à bord : prises de l'intérieur)
-			var xs: float = l - LigneRemontee.L_FREIN - lg.avance_lanceur(String(z[0]), l)
+			var xs: float = l - lg.l_frein() - lg.avance_lanceur(String(z[0]), l)
 			if a[0] == "ligne":
 				_cabine_dit(lg, i, pg + "_cabine_a", -5.0, clampf(r, 0.6, 1.0))
 				_noter("entre", lg, i, x, l)
@@ -660,8 +660,8 @@ func _cabines_en_gare(sk: Vector3, delta: float) -> void:
 				_cabine_dit(lg, i, "tcdm_portes_ouvre", -4.0, 1.0)
 				_noter("ouvre", lg, i, x, l)
 			var vq: float = maxf(_v_vehicule(lg, i), 0.05)
-			var tf: float = (l - LigneRemontee.L_FREIN - x) / vq
-			var tf0: float = (l - LigneRemontee.L_FREIN - float(a[1])) / vq
+			var tf: float = (l - lg.l_frein() - x) / vq
+			var tf0: float = (l - lg.l_frein() - float(a[1])) / vq
 			if x > l * 0.5 and tf <= T_CLAQUEMENT and tf0 > T_CLAQUEMENT:
 				_cabine_dit(lg, i, "tcdm_portes_ferme", -4.0, 1.0)
 				_noter("ferme", lg, i, x, l)
@@ -702,7 +702,7 @@ func _portes_a_bord(lg: LigneRemontee, z: Array, v: float, bruit: bool) -> void:
 		return
 	var x: float = z[1]
 	var l: float = z[2]
-	var po: float = ouverture_portes(x, l)
+	var po: float = ouverture_portes(x, l, lg.l_frein())
 	if not bruit:
 		_portes_bord = po
 		return
@@ -711,7 +711,7 @@ func _portes_a_bord(lg: LigneRemontee, z: Array, v: float, bruit: bool) -> void:
 			_portes_dit = 1
 			_coup(lg, "tcdm_portes_ouvre")
 			_noter("bord_ouvre", lg, -1, x, l)
-	elif _portes_dit != 2 and v > 0.05 and (l - LigneRemontee.L_FREIN - x) / v <= T_CLAQUEMENT and x < l - LigneRemontee.L_FREIN + 1.0:
+	elif _portes_dit != 2 and v > 0.05 and (l - lg.l_frein() - x) / v <= T_CLAQUEMENT and x < l - lg.l_frein() + 1.0:
 		_portes_dit = 2
 		_coup(lg, "tcdm_portes_ferme")
 		_noter("bord_ferme", lg, -1, x, l)

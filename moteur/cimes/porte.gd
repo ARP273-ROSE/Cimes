@@ -810,6 +810,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 				e["tetes_pylones"] = tetes
 		if (v as Dictionary).get("caisse") is String and String(v["caisse"]) == "annees70":      # (cabine d'époque : Cabine1974)
 			e["caisse"] = "annees70"
+		var tn: Dictionary = _trainage((v as Dictionary).get("trainage"))
+		if not tn.is_empty():
+			e["trainage"] = tn
 		if (v as Dictionary).get("chalet_oppose") is String and String(v["chalet_oppose"]) in ["aval", "amont"]:
 			e["chalet_oppose"] = String(v["chalet_oppose"])
 		var ha: Dictionary = _halles((v as Dictionary).get("halles"))
@@ -1094,7 +1097,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			# modèle des gares d'un télésiège fixe (Bossons), entraînement à cardans d'un débrayable, siège d'un télésiège
 			# (completer_station.py)
 			var r: Dictionary = {}
-			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "halles", "dessin_pylones", "chalet_oppose", "pulse", "livree_b", "quai_aval", "quai_amont", "gare_haute", "caisse"]:
+			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "halles", "dessin_pylones", "chalet_oppose", "pulse", "livree_b", "quai_aval", "quai_amont", "gare_haute", "caisse", "trainage"]:
 				if (cables[cle_c] as Dictionary).has(k):
 					r[k] = cables[cle_c][k]
 			if not r.is_empty():
@@ -1965,6 +1968,43 @@ static func _beffrois(v: Variant) -> Dictionary:
 	return out
 
 
+## Gares à tapis roulants et rampes (GareTapis) : vitesses bornées, longueurs des tapis, massif, pupitre, pancarte, barre.
+static func _trainage(v: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if not v is Dictionary:
+		return out
+	var bornes: Dictionary = {"convoyage": [0.2, 2.0], "contour": [0.2, 3.0], "bas_lanceur": [1.0, 5.0]}
+	for k in bornes:
+		if not _nombre_dans(v.get(k), bornes[k][0], bornes[k][1]):
+			return {}
+		out[k] = float(v[k])
+	if float(out["bas_lanceur"]) <= float(out["convoyage"]):
+		return {}
+	for bout in ["aval", "amont"]:
+		var f: Variant = v.get(bout)
+		if not f is Dictionary:
+			return {}
+		var e: Dictionary = {}
+		for k in ["montee", "descente"]:
+			var l: Array = []
+			if f.get(k) is Array and (f[k] as Array).size() <= 6:
+				for x in f[k]:
+					if _nombre_dans(x, 1.0, 20.0):
+						l.append(float(x))
+			e[k] = l
+		if f.get("massif") is String and String(f["massif"]) in ["moteur", "contrepoids"]:
+			e["massif"] = String(f["massif"])
+		for q in [["pupitre", 2], ["barre", 3], ["poteaux", 2]]:
+			var r: Variant = f.get(q[0])
+			if r is Array and (r as Array).size() == int(q[1]) and (r as Array).all(func(x: Variant) -> bool: return _nombre_dans(x, -40.0, 60.0)):
+				e[q[0]] = (r as Array).map(func(x: Variant) -> float: return float(x))
+		var pa: Variant = f.get("panneau")
+		if pa is Array and (pa as Array).size() in [2, 3] and (pa as Array).all(func(x: Variant) -> bool: return x is String):
+			e["panneau"] = (pa as Array).map(func(x: Variant) -> String: return String(x).left(24))
+		out[bout] = e
+	return out
+
+
 ## Enveloppes des gares d'un funitel (GareFunitel) : champs connus, bornés, matières du moteur seulement.
 static func _halles(v: Variant) -> Dictionary:
 	var out: Dictionary = {}
@@ -1981,8 +2021,8 @@ static func _halles(v: Variant) -> Dictionary:
 				e[k] = l
 		if e["forme"] == "halle" and not e.has("murs"):
 			continue
-		for k in ["toit", "charpente", "verriere", "auvent_m", "sol", "sol_voie", "dedans"]:
-			if RemonteeKit.COULEURS.has(String(f.get(k, ""))):
+		for k in ["toit", "charpente", "verriere", "auvent_m", "sol", "sol_voie", "dedans", "quai"]:
+			if RemonteeKit.COULEURS.has(String(f.get(k, ""))) or (k == "quai" and String(f.get(k, "")) == "caoutchouc_pastilles"):
 				e[k] = String(f[k])
 		for k in ["neige", "porte_cote", "auvent", "coque", "flancs", "vitres", "verriere_ronde"]:
 			if f.get(k) is bool:

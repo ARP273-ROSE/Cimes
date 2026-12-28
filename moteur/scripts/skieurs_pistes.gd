@@ -738,7 +738,7 @@ func _quai_cabines(lg: LigneRemontee, aval: bool, n_c: Array) -> void:
 	var s_m: float = lg.s_gare(aval, m.y)
 	var L: float = lg.longueur_h()
 	var y: float = (lg.global_transform * Vector3(0, lg.terrain(0.0 if aval else L) + 0.05, 0)).y
-	var moderne: bool = LigneRemontee.GareTcdModerne.quai_releve(lg)
+	var moderne: bool = lg.quai_au_dessus()
 	# halle fermée : les rangs se serrent entre le bord du quai et le mur (le dernier le traversait)
 	var cotes_h: Dictionary = GareFunitel.cotes(lg, aval) if String(GareFunitel.fiche(lg, aval).get("forme", "ouverte")) == "halle" else {}
 	var etage: bool = not GareSocle.fiche(lg, aval).is_empty()

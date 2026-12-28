@@ -73,8 +73,8 @@ static func maillages(fam: String, teinte: String) -> Dictionary:
 	return res
 
 
-## Panneau plein percé d'une fenêtre à coins coupés. o : coin bas ; u, v : le long et vers le haut ; m : marges
-## [gauche, droite, bas, haut] ; c : coupe des coins ; n : vers le dehors.
+## Panneau plein percé d'une fenêtre à coins ronds. o : coin bas ; u, v : le long et vers le haut ; m : marges
+## [gauche, droite, bas, haut] ; c : rayon des coins ; n : vers le dehors.
 static func _cadre(p: Moderne.Pile, o: Vector3, u: Vector3, v: Vector3, m: Array, c: float, n: Vector3, mat: String, vitre: bool = true) -> void:
 	var lu: float = u.length()
 	var lv: float = v.length()
@@ -83,26 +83,41 @@ static func _cadre(p: Moderne.Pile, o: Vector3, u: Vector3, v: Vector3, m: Array
 	var x1: float = lu - float(m[1])
 	var y0: float = m[2]
 	var y1: float = lv - float(m[3])
-	var f: Array = [Vector2(x0 + c, y0), Vector2(x1 - c, y0), Vector2(x1, y0 + c), Vector2(x1, y1 - c), Vector2(x1 - c, y1), Vector2(x0 + c, y1), Vector2(x0, y1 - c), Vector2(x0, y0 + c)]
-	var b: Array = [Vector2(x0 + c, 0), Vector2(x1 - c, 0), Vector2(lu, y0 + c), Vector2(lu, y1 - c), Vector2(x1 - c, lv), Vector2(x0 + c, lv), Vector2(0, y1 - c), Vector2(0, y0 + c)]
-	for i in range(0, 8, 2):
-		p.quad(mat, pt.call(f[i].x, f[i].y), pt.call(f[i + 1].x, f[i + 1].y), pt.call(b[i + 1].x, b[i + 1].y), pt.call(b[i].x, b[i].y), n)
-	var coins: Array = [Vector2(lu, 0), Vector2(lu, lv), Vector2(0, lv), Vector2(0, 0)]
+	# ouverture à coins ronds (photos) : quatre arcs, chacun en CRANS segments, dans l'ordre bas droit, haut droit…
+	const CRANS: int = 4
+	var f: PackedVector2Array = PackedVector2Array()
 	for k in range(4):
-		var i1: int = 2 * k + 1
-		var i2: int = (2 * k + 2) % 8
-		p.quad(mat, pt.call(f[i1].x, f[i1].y), pt.call(b[i1].x, b[i1].y), pt.call(coins[k].x, coins[k].y), pt.call(b[i2].x, b[i2].y), n)
-		p.tri(mat, [pt.call(f[i1].x, f[i1].y), pt.call(b[i2].x, b[i2].y), pt.call(f[i2].x, f[i2].y)], [n, n, n])
+		var ce: Vector2 = [Vector2(x1 - c, y0 + c), Vector2(x1 - c, y1 - c), Vector2(x0 + c, y1 - c), Vector2(x0 + c, y0 + c)][k]
+		for i in range(CRANS + 1):
+			var a: float = PI * 0.5 * (float(i) / CRANS + k - 1.0)
+			f.append(ce + Vector2(cos(a), sin(a)) * c)
+	var nf: int = f.size()
+	var pv: Callable = func(q: Vector2, e: float = 0.0) -> Vector3: return pt.call(q.x, q.y, e)
+	# plein autour : un côté, puis le coin en éventail
+	var bords: Array = [[Vector2(x1 - c, 0), Vector2(lu, 0), Vector2(lu, y0 + c)], [Vector2(lu, y1 - c), Vector2(lu, lv), Vector2(x1 - c, lv)],
+		[Vector2(x0 + c, lv), Vector2(0, lv), Vector2(0, y1 - c)], [Vector2(0, y0 + c), Vector2(0, 0), Vector2(x0 + c, 0)]]
+	for k in range(4):
+		var d0: int = k * (CRANS + 1)
+		var d1: int = d0 + CRANS
+		var suiv: int = (d1 + 1) % nf
+		p.quad(mat, pv.call(f[d1]), pv.call(f[suiv]), pv.call(bords[(k + 1) % 4][0]), pv.call(bords[k][2]), n)
+		var co: Vector3 = pv.call(bords[k][1])
+		p.tri(mat, [co, pv.call(bords[k][0]), pv.call(f[d0])], [n, n, n])
+		p.tri(mat, [co, pv.call(f[d1]), pv.call(bords[k][2])], [n, n, n])
+		for i in range(d0, d1):
+			p.tri(mat, [co, pv.call(f[i]), pv.call(f[i + 1])], [n, n, n])
 	# joint noir, puis vitre en retrait
-	for i in range(8):
+	var mil: Vector2 = Vector2((x0 + x1) * 0.5, (y0 + y1) * 0.5)
+	for i in range(nf):
 		var a2: Vector2 = f[i]
-		var b2: Vector2 = f[(i + 1) % 8]
+		var b2: Vector2 = f[(i + 1) % nf]
+		if a2.is_equal_approx(b2):
+			continue
 		var d: Vector2 = (b2 - a2).normalized()
 		var q: Vector2 = Vector2(-d.y, d.x) * 0.018
-		p.quad("noir_mat", pt.call(a2.x, a2.y, 0.004), pt.call(b2.x, b2.y, 0.004), pt.call(b2.x + q.x, b2.y + q.y, 0.004), pt.call(a2.x + q.x, a2.y + q.y, 0.004), n)
-	if vitre:
-		for t in [[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]]:
-			p.quad("vitre", pt.call(f[t[0]].x, f[t[0]].y, -0.006), pt.call(f[t[1]].x, f[t[1]].y, -0.006), pt.call(f[t[2]].x, f[t[2]].y, -0.006), pt.call(f[t[3]].x, f[t[3]].y, -0.006), n)
+		p.quad("noir_mat", pv.call(a2, 0.004), pv.call(b2, 0.004), pv.call(b2 + q, 0.004), pv.call(a2 + q, 0.004), n)
+		if vitre:
+			p.tri("vitre", [pv.call(mil, -0.006), pv.call(a2, -0.006), pv.call(b2, -0.006)], [n, n, n])
 
 
 static func _coque(p: Moderne.Pile) -> void:
@@ -167,6 +182,22 @@ static func _coque(p: Moderne.Pile) -> void:
 	for i in range(1, 7):
 		p.tri("caisse", [t[0], t[i], t[i + 1]], [Vector3.UP, Vector3.UP, Vector3.UP])
 		p.tri("cabine_blanche", [g[0], g[i], g[i + 1]], [Vector3.DOWN, Vector3.DOWN, Vector3.DOWN])
+	# commande des portes, sur le toit : mât à tête ronde sur une barre rouillée, ressort, deux tringles vers le cadre
+	p.barre("rouille", Vector3(0.56, 0.075, -0.52), Vector3(0.56, 0.075, 0.52), 0.045, 0.035)
+	p.boite("acier", Vector3(0.10, 0.05, 0.20), Vector3(0.56, 0.11, 0.0))
+	p.barre("acier", Vector3(0.56, 0.12, 0.0), Vector3(0.56, 0.42, 0.0), 0.042, 0.042, Vector3.RIGHT)
+	var tete: Array = []
+	for q3 in [[0.42, 0.05], [0.435, 0.085], [0.475, 0.085], [0.49, 0.06]]:
+		var an2: Array = []
+		for i in range(10):
+			an2.append(Vector3(0.56 + cos(TAU * i / 10.0) * float(q3[1]), q3[0], sin(TAU * i / 10.0) * float(q3[1])))
+		tete.append(an2)
+	p.profile("peinture_gris", tete)
+	for i in range(1, 9):
+		p.tri("peinture_gris", [tete[3][0], tete[3][i], tete[3][i + 1]], [Vector3.UP, Vector3.UP, Vector3.UP])
+	p.barre("acier_noir", Vector3(0.60, 0.06, 0.12), Vector3(0.60, 0.06, 0.40), 0.026, 0.026)
+	for sz in [-1.0, 1.0]:
+		p.barre("acier", Vector3(0.53, 0.115, sz * 0.10), Vector3(0.27, 0.075, sz * 0.42), 0.014, 0.014)
 	# porte-skis de part et d'autre des portes : panier bas, arceau haut
 	for sz in [-1.0, 1.0]:
 		p.boite("acier", Vector3(0.17, 0.03, 0.30), Vector3(0.93, -1.90, sz * 0.66))
@@ -186,6 +217,16 @@ static func _interieur(p: Moderne.Pile) -> void:
 		# barre d'appui devant la vitre
 		p.boite("cabine_blanche", Vector3(1.40, 0.055, 0.03), Vector3(0, -0.93, sz * 0.855))
 	p.boite("cabine_blanche", Vector3(0.03, 0.055, 1.62), Vector3(-0.715, -0.93, 0))
+	# poignée d'évacuation : étrier sous le plafond, près des portes (ouvre de l'intérieur)
+	p.boite("acier", Vector3(0.09, 0.012, 0.09), Vector3(0.50, -0.140, 0.30))
+	p.barre("rouille", Vector3(0.50, -0.145, 0.30), Vector3(0.50, -0.205, 0.30), 0.016, 0.016, Vector3.RIGHT)
+	for q in [[Vector3(0.44, -0.205, 0.24), Vector3(0.56, -0.205, 0.24)], [Vector3(0.44, -0.205, 0.36), Vector3(0.56, -0.205, 0.36)], [Vector3(0.44, -0.205, 0.24), Vector3(0.44, -0.205, 0.36)], [Vector3(0.56, -0.205, 0.24), Vector3(0.56, -0.205, 0.36)], [Vector3(0.44, -0.205, 0.30), Vector3(0.56, -0.205, 0.30)]]:
+		p.barre("acier", q[0], q[1], 0.012, 0.012)
+	# ouvrant haut d'une baie du fond : traverse, deux compas, poignée (place de la baie ESTIMÉE)
+	p.barre("acier", Vector3(-0.728, -0.56, 0.06), Vector3(-0.728, -0.56, 0.78), 0.022, 0.035)
+	p.barre("acier_noir", Vector3(-0.70, -0.53, 0.42), Vector3(-0.68, -0.53, 0.50), 0.020, 0.028)
+	for z in [0.09, 0.74]:
+		p.barre("acier", Vector3(-0.715, -0.55, z), Vector3(-0.690, -0.36, z), 0.012, 0.012, Vector3.RIGHT)
 	# doublage clair sous les vitres, côté fond
 	p.quad("cabine_blanche", Vector3(-0.63, -2.05, -0.62), Vector3(-0.63, -2.05, 0.62), Vector3(-0.77, -1.40, 0.84), Vector3(-0.77, -1.40, -0.84), Vector3.RIGHT)
 

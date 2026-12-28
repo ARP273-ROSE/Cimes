@@ -713,8 +713,11 @@
      "ailes": [{"x": -15.4, "z": 25.6, "l": 15.0, "p": 12.4, "h": 4.6, "murs": [{"h": 4.6, "m": "beton", "cadre": "beton", "pas": 1.2}], "toit": "crepi_gris", "garage": {"y": 0.15, "voies": 4, "cabines": 7}}],
      "galerie": {"cotes": [34.0, 5.4, 6.6, 1.0], "ouvert": 6.5, "bandes": [[0.44, 0.67], [0.754, 1.0]], "mur": "tole_creme", "bout": "tole_passee", "dessous": "tole_brune", "charpente": "jaune_poulie", "jambes": "tole_brune", "chevalets": [[22.6, 26.0, 20.4]], "piles": [[17.0, 1.3, 1.6], [6.0, 5.0, 0.8]]},
      "details": [{"forme": "antenne", "mur": "gauche", "u": 0.15, "y": 6.0, "h": 4.0, "m": "galva_pylone"}, {"forme": "antenne", "mur": "fond", "u": 0.6, "y": 6.0, "h": 5.0, "m": "galva_pylone"}, {"forme": "garde_corps", "mur": "fond", "u": 0.0, "y": 6.6, "l": 5.0, "m": "galva_pylone"}],
-     "toit": "beton", "neige": true, "debord": 0.3, "charpente": "jaune_poulie", "dedans": "crepi_gris", "sol": "beton", "porte_cote": true}},
-   "source_dessin": "photos et plans du reportage 1082 de remontees-mecaniques.net (cabine, pylônes P1 à P18, deux gares) ; photo aérienne IGN de 2004 pour l'emprise des gares et la longueur de la rallonge de tôle (34 m) ; toutes les hauteurs et les sections ESTIMÉES sur photos",
+     "toit": "beton", "neige": true, "debord": 0.3, "charpente": "jaune_poulie", "dedans": "crepi_gris", "sol": "beton", "quai": "caoutchouc_pastilles", "porte_cote": true}},
+   "trainage": {"convoyage": 0.6, "contour": 1.0, "bas_lanceur": 2.9,
+    "aval": {"montee": [4.1, 4.1, 4.1], "descente": [4.1, 4.1, 4.1], "massif": "moteur", "pupitre": [5.0, 3.0]},
+    "amont": {"montee": [13.3], "descente": [8.8, 4.0], "massif": "contrepoids", "pupitre": [21.0, 3.4], "panneau": ["EMBARQUEMENT", "STRICTEMENT", "INTERDIT"], "barre": [24.0, 5.0, 0.5], "poteaux": [14.0, 2.6]}},
+   "source_dessin": "photos et plans du reportage 1082 de remontees-mecaniques.net (cabine, pylônes P1 à P18, deux gares) ; photo aérienne IGN de 2004 pour l'emprise des gares et la longueur de la rallonge de tôle (34 m) ; toutes les hauteurs et les sections ESTIMÉES sur photos ; tapis de convoyage, rampes, machine, contrepoids, pupitres, pancarte et barre anti-balancement : plans et photos du même reportage, vitesses de son texte (0,6 m/s, 1 m/s, 2,9 m/s), longueurs des tapis prises sur ses plans à l'écart des voies ; quai et tapis au-dessus du béton, deuxième ligne de la pancarte : ESTIMÉS",
    "version": {
     "groupe": "perdrix",
     "nom": "PERDRIX : TÉLÉCABINE 1974", "nom_en": "PERDRIX: 1974 GONDOLA",
