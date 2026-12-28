@@ -253,6 +253,7 @@ func _process_corps(delta: float) -> void:
 	_pylone_proche()
 	_arrets()
 	_jouer_file()
+	_sauter_redemarrage()
 
 
 # --- sonnerie de remise en route (LigneRemontee.sonnerie_t) ---------------------------------------------------------
@@ -1682,7 +1683,7 @@ func _surveiller(lg: LigneRemontee, a_bord: bool, pos: Vector3) -> void:
 		if (lg.etat == "arret_normal" or lg.etat == "urgence") and avant == "marche":
 			_coup(lg, "tsd_arret")
 		elif lg.etat == "marche" and avant != "marche":
-			_coup(lg, "tsd_redemarrage")
+			_redemarrage_tsd(lg)
 	if _prises(lg) == "tsf":
 		var nom: String = ""
 		if lg.etat == "arret_normal" and avant == "marche":
@@ -1700,6 +1701,39 @@ func _surveiller(lg: LigneRemontee, a_bord: bool, pos: Vector3) -> void:
 			_arret.play()
 		else:
 			_file.append([_t, "arret_urgence", true, pos, -2.0, 1.0])
+
+
+## Prise du redémarrage d'un télésiège débrayable (65 s) : la croisière y arrive à T_CROISIERE_PRISE. La ligne y arrive
+## d'habitude plus tôt (LigneRemontee.a_demarrage) : on saute ce qu'il faut du milieu de la prise, d'un creux à l'autre
+## (niveau mesuré : −45 dB de 3 à 15 s, −43 dB vers 30 s et 40 s), pour que les deux arrivent ensemble.
+const T_CROISIERE_PRISE: float = 54.0
+var _saut_tsd: Array = []                # [joueur, position où sauter (s), saut (s)]
+
+
+## [position où sauter (s), durée du saut (s)] pour une montée en vitesse de `duree` secondes — pur, lu par les bancs.
+static func saut_redemarrage(duree: float) -> Array:
+	var saut: float = clampf(T_CROISIERE_PRISE - duree, 0.0, T_CROISIERE_PRISE - 3.0)
+	return [maxf(30.0 - saut, 3.0), saut]
+
+
+func _redemarrage_tsd(lg: LigneRemontee) -> void:
+	_coup(lg, "tsd_redemarrage")
+	var dv: float = maxf(lg.vitesse * lg._cible_regime() - lg.vitesse_reelle, 0.0)
+	_saut_tsd = saut_redemarrage(dv / maxf(lg.a_demarrage(), 0.01))
+	_saut_tsd.push_front(_coup3s if _coup3s.stream == _sons["tsd_redemarrage"] else _coup3s_b)
+
+
+## Le saut dans la prise, une fois (rien si un autre son a pris sa place).
+func _sauter_redemarrage() -> void:
+	if _saut_tsd.is_empty():
+		return
+	var j: AudioStreamPlayer = _saut_tsd[0]
+	if not j.playing or j.stream != _sons["tsd_redemarrage"]:
+		_saut_tsd = []
+	elif j.get_playback_position() >= float(_saut_tsd[1]):
+		if float(_saut_tsd[2]) > 0.5:
+			j.seek(j.get_playback_position() + float(_saut_tsd[2]))
+		_saut_tsd = []
 
 
 # --- file des chocs ----------------------------------------------------------------------

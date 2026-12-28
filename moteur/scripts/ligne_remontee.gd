@@ -5619,8 +5619,19 @@ const NOMS_CRANS: Array = ["PETITE", "MOYENNE", "GRANDE"]
 
 ## Démarrage lent : environ 50 s de l'arrêt à la vitesse nominale (vidéo d'un TSD
 ## qui redémarre en ligne : « quasi une minute pour accélérer à fond »,
-## retour d'utilisateur, 25/10/2026) — était 0,25 m/s² (20 s).
+## retour d'utilisateur, 25/10/2026) — était 0,25 m/s² (20 s). Depuis le 28/12/2026, seulement les appareils absents
+## de A_DEMARRAGE (funitels).
 const T_DEMARRAGE: float = 50.0
+
+## Démarrage : une ACCÉLÉRATION par type (m/s²), non plus une durée commune (retour d'utilisateur, 28/12/2026) ; la
+## durée suit la vitesse de croisière. Rampe droite, la même après un ralentissement ou à un cran réduit : arrondis
+## mesurés d'une seconde au plus. Règle (guide du STRMTG RM2, A5 - 5.7) : au moins 0,15 m/s² de moyenne au cas de
+## charge le plus défavorable, au plus 0,5 : le variateur tient la rampe, sans effet de la charge ni de la pente.
+##   tsd : MESURÉ, 10 reprises au GPS en ligne (médiane 0,16 ; de 0,11 à 0,39), dont 4 après un arrêt complet ;
+##   tcd : MESURÉ une fois (hauteur du son en gare : 0 → croisière en 40 s) ; m/s² pour une croisière de 7 m/s ;
+##   tsf : ESTIMÉ (2 reprises partielles au GPS, 0,06 à 0,25 et 0,13 à 0,97) ;
+##   3s : ESTIMÉ, minimum de la règle (aucune mesure).
+const A_DEMARRAGE: Dictionary = {"tsf": 0.20, "tsd": 0.16, "tcd": 0.17, "3s": 0.15}
 const A_ARRET: float = 0.4                     # frein de service
 const A_URGENCE: float = 1.5                   # frein de poulie
 
@@ -5775,6 +5786,21 @@ func _a_demarrage_teleski(delta: float) -> float:
 	return vitesse / T_DEMARRAGE_TK * (2.1 if fposmod(_t_dem_tk, 2.0) < 0.8 else 0.27)
 
 
+## Accélération du câble au démarrage (m/s²), hors téléskis et marches pulsées (leurs lois). Tronçons jumelés : la même
+## montée en régime, celle du plus lent, sinon leurs sièges se rattraperaient à l'échange.
+func a_demarrage() -> float:
+	var r: float = _a_demarrage_seule() / maxf(vitesse, 0.01)
+	for jm in _voisines_couplees():
+		r = minf(r, (jm as LigneRemontee)._a_demarrage_seule() / maxf((jm as LigneRemontee).vitesse, 0.01))
+	return r * vitesse
+
+
+func _a_demarrage_seule() -> float:
+	if funitel() or pulsee() or vaetvient():
+		return vitesse / T_DEMARRAGE
+	return float(A_DEMARRAGE.get(ExploitationRemontee.groupe_de(self), vitesse / T_DEMARRAGE))
+
+
 func _regler_vitesse(delta: float) -> void:
 	_avancer_sonnerie(delta)
 	if vitesse_reelle < 0.0:
@@ -5790,7 +5816,7 @@ func _regler_vitesse(delta: float) -> void:
 		return
 	for jm in _voisines_couplees():
 		cible = minf(cible, vitesse * (jm as LigneRemontee)._cible_regime())
-	var a: float = (_a_demarrage_teleski(delta) if teleski() else vitesse / T_DEMARRAGE) if cible > vitesse_reelle else (a_urgence() if etat == "urgence" else a_arret())
+	var a: float = (_a_demarrage_teleski(delta) if teleski() else a_demarrage()) if cible > vitesse_reelle else (a_urgence() if etat == "urgence" else a_arret())
 	vitesse_reelle = move_toward(vitesse_reelle, cible, a * delta)
 	if etat == "arret_normal" and vitesse_reelle <= 0.0:
 		etat = "arret"
