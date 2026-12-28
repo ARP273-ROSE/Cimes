@@ -1923,6 +1923,22 @@ static func _halles(v: Variant) -> Dictionary:
 			if not piles.is_empty():
 				var mp: String = String(pt.get("m", ""))
 				e["pilotis"] = {"piles": piles, "m": mp if RemonteeKit.COULEURS.has(mp) else "blanc_plaque"}
+		# gare de départ à l'étage (GareSocle) : rampe [largeur, pente, z du haut], porche [z, z], loge [z, z, saillie],
+		# portes de service du socle [z, largeur, hauteur] (m)
+		var sc: Variant = f.get("socle")
+		if bout == "aval" and sc is Dictionary and _cotes_dans(sc.get("rampe"), [[2.0, 8.0], [0.02, 0.2], [4.0, 40.0]]) \
+				and _cotes_dans(sc.get("porche"), [[4.0, 40.0], [6.0, 50.0]]) and float(sc["porche"][0]) >= float(sc["rampe"][2]) and float(sc["porche"][1]) > float(sc["porche"][0]) + 1.0:
+			var es: Dictionary = {"m": String(sc.get("m", "")) if RemonteeKit.COULEURS.has(String(sc.get("m", ""))) else "beton", "rampe": _reels(sc["rampe"]), "porche": _reels(sc["porche"])}
+			if _cotes_dans(sc.get("loge"), [[0.0, 40.0], [2.0, 50.0], [1.0, 6.0]]) and float(sc["loge"][1]) > float(sc["loge"][0]) + 1.0:
+				es["loge"] = _reels(sc["loge"])
+			var ps: Array = []
+			if sc.get("portes") is Array and (sc["portes"] as Array).size() <= 8:
+				for q in sc["portes"]:
+					if _cotes_dans(q, [[0.0, 60.0], [0.6, 8.0], [1.0, 5.0]]):
+						ps.append(_reels(q))
+			if not ps.is_empty():
+				es["portes"] = ps
+			e["socle"] = es
 		var details: Array = _details_gare(f.get("details"))
 		if not details.is_empty():
 			e["details"] = details
@@ -1931,6 +1947,19 @@ static func _halles(v: Variant) -> Dictionary:
 			e["nom"] = [float(c[0]), float(c[1]), float(c[2])]
 		out[bout] = e
 	return out
+
+
+static func _cotes_dans(v: Variant, bornes: Array) -> bool:
+	if not v is Array or (v as Array).size() != bornes.size():
+		return false
+	for i in range(bornes.size()):
+		if not _nombre_dans(v[i], bornes[i][0], bornes[i][1]):
+			return false
+	return true
+
+
+static func _reels(v: Array) -> Array:
+	return v.map(func(w: Variant) -> float: return float(w))
 
 
 ## Équipements de façade d'une gare de funitel : seize au plus, formes et murs connus, cotes bornées.

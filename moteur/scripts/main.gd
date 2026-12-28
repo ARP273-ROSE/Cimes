@@ -1406,8 +1406,13 @@ func aller_a_remontee(lg: LigneRemontee) -> void:
 		# (TKD : la file d'attente est à côté de l'axe du départ, sous lequel pend le magasin des perches)
 		var dx_file: float = signf(qd.x) * (TeleskiGare.DECALE_FILE_TKD + 1.0) if lg.famille == "perche_debrayable" else 0.0
 		p = xf * Vector3(qd.x + dx_file, 0.0, qd.z + 11.0)
-	p.y = relief.hauteur_sol(p.x, p.z) + 0.1
 	var amont: Vector3 = -xf.basis.z
+	# (gare à l'étage : au pied de la rampe d'accès, tourné vers elle — GareSocle)
+	var pied_rampe: Vector3 = GareSocle.acces(lg)
+	if pied_rampe != Vector3.INF:
+		p = xf * pied_rampe
+		amont = -amont
+	p.y = relief.hauteur_sol(p.x, p.z) + 0.1
 	# collisions du relief autour du point d'arrivée (elles se construisent à
 	# la demande), et sol « sûr » mis à jour : sinon le rattrapage de chute le
 	# renvoyait 3 s plus tard à son ancien dernier sol

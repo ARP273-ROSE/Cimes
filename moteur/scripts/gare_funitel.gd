@@ -83,6 +83,8 @@ static func construire(lg: LigneRemontee, g: Node3D, aval: bool) -> void:
 		_detail(n, d, cotes(lg, aval))
 	if f.has("pilotis"):
 		_pilotis(lg, n, f["pilotis"], aval)
+	if aval and f.has("socle"):
+		GareSocle.construire(lg, n, f["socle"])
 	MeshMerge.merge(n, [], "Halle")
 	var corps: StaticBody3D = StaticBody3D.new()
 	corps.name = "CollisionsHalle"
@@ -102,6 +104,8 @@ static func construire(lg: LigneRemontee, g: Node3D, aval: bool) -> void:
 static func plancher(lg: LigneRemontee, aval: bool) -> PackedVector3Array:
 	if GareHaute.voulue(lg, aval):
 		return GareHaute.plancher(lg, aval)
+	if not GareSocle.fiche(lg, aval).is_empty():
+		return GareSocle.plancher(lg, GareSocle.fiche(lg, aval))
 	if not fiche(lg, aval).has("pilotis"):
 		return PackedVector3Array()
 	var c: Dictionary = cotes(lg, aval)
@@ -191,6 +195,8 @@ static func boites(lg: LigneRemontee, f: Dictionary, aval: bool) -> Array:
 			continue
 		var ta: Transform3D = _repere_aile(a)
 		out.append([Vector3(a["l"], float(a["h"]) + 3.0, a["p"]), ta * Vector3(0, (float(a["h"]) - 3.0) * 0.5, 0), ta.basis])
+	if aval and f.has("socle"):
+		out.append_array(GareSocle.boites(lg, f["socle"]))
 	if f.has("pilotis"):
 		for g in _garde_vide(c):
 			var d0: Vector2 = ((g[1] as Vector2) - (g[0] as Vector2)).abs()
@@ -210,10 +216,12 @@ static func boites(lg: LigneRemontee, f: Dictionary, aval: bool) -> Array:
 		var d: Vector2 = (b - a).abs()
 		out.append([Vector3(maxf(d.x, 0.25), h, maxf(d.y, 0.25)), Vector3((a.x + b.x) * 0.5, h * 0.5 - 1.0, (a.y + b.y) * 0.5)])
 	for sx in [-1.0, 1.0]:
-		for s in (_cote(f, c) if bool(f.get("flancs", true)) else []):
+		for s in (_cote(f, c, sx) if bool(f.get("flancs", true)) else []):
 			mur.call(Vector2(sx * float(c["W"]), s[0]), Vector2(sx * float(c["W"]), s[1]))
 		if not bool(c["traverse"]):
 			mur.call(Vector2(sx * float(c["xm"]), c["zf"]), Vector2(sx * float(c["xm"]), c["zs"]))
+			if f.has("socle"):                # (à l'étage : pas de portes au fond, elles donneraient sur le vide)
+				mur.call(Vector2(sx * float(c["xm"]), c["zf"]), Vector2(sx * float(c["W"]), c["zf"]))
 		if bool(f.get("flancs", true)):
 			mur.call(Vector2(sx * (float(c["R"]) + PASSAGE), c["z0"]), Vector2(sx * float(c["W"]), c["z0"]))
 	if not bool(c["traverse"]):
@@ -222,9 +230,10 @@ static func boites(lg: LigneRemontee, f: Dictionary, aval: bool) -> Array:
 
 
 ## Tronçons pleins du bas d'un mur latéral : [z0, z1] ; une porte vers le demi-tour si la fiche en a une.
-static func _cote(f: Dictionary, c: Dictionary) -> Array:
+## (gare à l'étage : la porte du porche seulement, à droite)
+static func _cote(f: Dictionary, c: Dictionary, sx: float) -> Array:
 	var z1: float = c["zf"]
-	if not bool(f.get("porte_cote", false)):
+	if not bool(f.get("porte_cote", false)) or (f.has("socle") and sx < 0.0):
 		return [[c["z0"], z1]]
 	var zp: float = c["zp"]
 	return [[c["z0"], zp - 3.0 - PORTE_COTE], [zp - 3.0, z1]]
@@ -330,7 +339,8 @@ static func contours_ailes(lg: LigneRemontee) -> Array:
 				var p: Vector3 = t * Vector3(c.x * float(a["l"]) * 0.5, 0, c.y * float(a["p"]) * 0.5)
 				pts.append(p if aval else Vector3(-p.x, p.y, -lg.longueur_h() - p.z))
 			out.append(pts)
-	return out
+	var r: Array = GareSocle.contour(lg)
+	return out if r.is_empty() else out + [r]
 
 
 ## Corps de bâtiment accolé à la gare : quatre murs à bandes sur un soubassement profond, et son toit.
@@ -539,14 +549,16 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 	var flancs: bool = f.get("flancs", true)
 	var H_s: float = H + float(f.get("salle_haut", 0.0))
 	salle = _bandes(f.get("salle", f["murs"]), H_s)
-	var pied: float = 0.8 if f.has("pilotis") else 1.6       # enterré sous la neige : pas de jour dans la pente
+	var socle: bool = f.has("socle")
+	var pied: float = 0.8 if f.has("pilotis") else (0.1 if socle else 1.6)       # enterré sous la neige : pas de jour dans la pente
+	var n_porte: int = 2 if socle else 1          # (bandes du bas ouvertes aux portes)
 	var dedans: String = f.get("dedans", "")
 	# longs pans, fond, salle des poulies, façade côté ligne
 	var poser := func(l: Array, segs: Array, o: Vector2, porte: Array) -> void:
 		var y: float = 0.0
 		var e: float = 0.0
 		for i in range(l.size()):
-			for s in (porte if i == 0 else segs):
+			for s in (porte if i < n_porte else segs):
 				if i == 0:
 					var b0: Dictionary = {"h": pied, "m": String(f["pilotis"]["m"]) if f.has("pilotis") else "beton"}
 					b0["h"] = pied - 0.06
@@ -558,23 +570,23 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 					continue
 				_bande(n, s[0], s[1], o, y, e, l[i])
 			if dedans != "" and not String(l[i]["m"]).contains("vitrage"):
-				for s in (porte if i == 0 else segs):
+				for s in (porte if i < n_porte else segs):
 					_doublage(n, s[0], s[1], o, y, e, l[i], dedans)
 			y += float(l[i]["h"])
 			e += float(l[i].get("dx", 0.0))
 	for sx in [-1.0, 1.0]:
 		var bas: Array = []
-		for s in (_cote(f, c) if flancs else []):
+		for s in (_cote(f, c, sx) if flancs else []):
 			bas.append([Vector2(sx * W, s[0]), Vector2(sx * W, s[1])])
 		if flancs:
 			poser.call(murs, [[Vector2(sx * W, z0), Vector2(sx * W, zf)]], Vector2(sx, 0), bas)
 		if bool(c["traverse"]):
 			continue
 		# fond : ouvert en bas de part et d'autre de la salle des poulies, bandes hautes en linteau
-		poser.call(murs, [[Vector2(sx * xm, zf), Vector2(sx * W, zf)]], Vector2(0, 1), [])
+		poser.call(murs, [[Vector2(sx * xm, zf), Vector2(sx * W, zf)]], Vector2(0, 1), [[Vector2(sx * xm, zf), Vector2(sx * W, zf)]] if socle else [])
 		poser.call(salle, [[Vector2(sx * xm, zf), Vector2(sx * xm, zs)]], Vector2(sx, 0), [[Vector2(sx * xm, zf), Vector2(sx * xm, zs)]])
 		# jambages des portes
-		for x in [xm + 0.1, W - 0.12]:
+		for x in ([] if socle else [xm + 0.1, W - 0.12]):
 			RemonteeKit.boite_en(n, Vector3(0.24, float(murs[0]["h"]) + 1.0, 0.24), Vector3(sx * x, float(murs[0]["h"]) * 0.5 - 0.5, zf), acier)
 	if not bool(c["traverse"]):
 		poser.call(salle, [[Vector2(-xm, zs), Vector2(xm, zs)]], Vector2(0, 1), [[Vector2(-xm, zs), Vector2(xm, zs)]])
