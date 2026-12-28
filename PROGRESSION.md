@@ -11,7 +11,8 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [ ] classiques de haute montagne manquants (k28_)
 - [x] écran de chargement (2aa9dc4, aa29b6f) : chariot sur la tangente du câble, caisse verticale, 0,35–1,8 ms au lieu de 18 ms par image ; reste : à voir pendant un vrai chargement (l28_ch3n), navigateur réel
 - [ ] lanceur : tri par pays et massif, dessin, menus refaits après audit (n29_)
-- [x] bâtiments réalistes : pilote Val Thorens fait et montré le 28/12 (5202ed7, be153e2, 6492017, b4353aa) : écart de toit médian 2,53 → 0,11 m, 98 façades sur 368 lues sur photo, le reste ESTIMÉ ; donnée à copier dans target/releves/les-3-vallees/moteur au prochain paquet (build/batiments/). Reste : murs presque noirs la nuit, blancs trop vifs, routes. Extension aux autres villages : attend l'avis de l'utilisateur
+- [x] bâtiments réalistes : pilote Val Thorens fait et montré le 28/12 (5202ed7, be153e2, 6492017, b4353aa) : écart de toit médian 2,53 → 0,11 m, 98 façades sur 368 lues sur photo, le reste ESTIMÉ ; donnée à copier dans target/releves/les-3-vallees/moteur au prochain paquet (build/batiments/). Reste : murs presque noirs la nuit, blancs trop vifs, routes. **Validé par l'utilisateur le 28/12** : extension village par village (b29_)
+- [ ] belles églises savoyardes (demande du 28/12) : clochers à bulbe et flèches d'après relevés et photos, style propre à chaque région (e28_)
 
 **Étape 2 — défauts connus des remontées, tous les bancs au vert**
 - [ ] Caron (3 Vallées), Rosaël, Montalbert, Patrullarve, Eau d'Olle, Lièvre Blanc ; quatre échecs de `banc_pinces`
@@ -51,7 +52,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 **Étape 6 — nouvelle station : Verbier – 4 Vallées**, de même
 
 **Étape 7 — beauté et ambiance, une famille à la fois, sur toutes les stations**
-- [ ] bâtiments réalistes étendus (si le pilote plaît), Suisse, églises, Avoriaz
+- [ ] bâtiments réalistes : Suisse et Italie (données à trouver)
 - [ ] gares : téléphériques, télécabines, télésièges fixes, 3S (intérieurs), pylônes ; Capucin et Sancy (détails) ; bas de l'Aiguille du Midi
 - [ ] trains : portes, signal, foule, écran des voyageurs, arrêt audible ; funiculaire des Arcs, téléphérique à deux étages
 - [ ] neige : grains, bourrelets, neige soufflée ; canons à neige ; jalons et panneaux
