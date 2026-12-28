@@ -917,6 +917,9 @@ func _process_corps(delta: float) -> void:
 			_avancer_routes()
 	if _cases_det.is_empty() or OS.has_feature("web"):
 		return
+	# (les murs d'abord : linteaux et garde-corps posés avant eux flottaient dans le vide au début du jeu)
+	if _tache < 0 and not (_bati_a_faire.is_empty() and _bati_taches.is_empty()):
+		return
 	if _tache >= 0:
 		if not WorkerThreadPool.is_task_completed(_tache):
 			return
