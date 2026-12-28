@@ -2,7 +2,7 @@
 
 ## PLAN UNIQUE — 28/12/2026 (à suivre dans l'ordre ; tout ce qui est plus bas est l'historique et le détail)
 
-Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = un lot fini, vu à l'écran, essayé, publié ; ce qui n'est pas vérifié est écrit « non vu » ou « non écouté ». Une demande nouvelle s'ajoute ici, à son étape, pas en travers.
+Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = un lot fini, vu à l'écran, essayé, publié ; ce qui n'est pas vérifié est écrit « non vu » ou « non écouté ». Une demande nouvelle s'ajoute ici, à son étape, pas en travers. **À chaque correction, mettre à jour `docs/LISTE_NOUVELLE_STATION.md`** si une nouvelle station pouvait avoir le même défaut (demande du 28/12) : sans cela, la correction n'est pas finie.
 
 **Étape 0 — 0.2.35** : [ ] fabrication, puis publication et contrôle des onze pages ; prévenir la session du jeu d'origine.
 

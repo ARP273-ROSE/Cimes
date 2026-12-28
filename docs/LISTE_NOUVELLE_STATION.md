@@ -4,6 +4,10 @@ La méthode détaillée est dans [NOUVELLE_STATION.md](NOUVELLE_STATION.md). Ici
 qui a déjà mal tourné dans les onze premières stations. **Une étape n'est finie que si son contrôle est passé.** Une
 case qu'on ne peut pas cocher s'écrit dans le bilan de la station (« non vu », « non écouté », ESTIMÉ), jamais sous silence.
 
+**Cette liste vit.** À chaque défaut corrigé dans une station ou dans le moteur, se demander s'il aurait touché une
+nouvelle station. Si oui, la même correction ajoute ici la ligne et le contrôle qui l'auraient évité (ou précise ceux qui
+existent), et le note au journal en bas. Un défaut n'est pas clos avant.
+
 ## 0. Cadrer
 
 - [ ] Emprise fixée avec **toutes** les liaisons voulues et 600 m de marge : l'élargir après coup oblige à refaire relief, décor et paquet.
@@ -89,3 +93,10 @@ case qu'on ne peut pas cocher s'écrit dans le bilan de la station (« non vu »
 - [ ] Crédits, manuel, journal ; test de confidentialité ; aucune marque ni nom de personne.
 - [ ] Paquet et décor en ligne relus et identiques à ceux d'ici ; installation et téléchargement essayés comme un joueur.
 - [ ] Bilan de la station : ce qui est relevé, ce qui est ESTIMÉ, ce qui n'a pas été vu ou écouté.
+
+## Journal de la liste
+
+| Date | Défaut rencontré | Ce que la liste demande depuis |
+|---|---|---|
+| 28/12/2026 | liste créée à partir des onze premières stations | étapes 0 à 10 |
+| 28/12/2026 | départ du jeu dans la halle ou contre un mur dans quatre stations | étape 9, départ devant la gare |
