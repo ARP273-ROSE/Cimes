@@ -1,0 +1,91 @@
+# Nouvelle station : liste de contrôle
+
+La méthode détaillée est dans [NOUVELLE_STATION.md](NOUVELLE_STATION.md). Ici, l'ordre des étapes et, pour chacune, ce
+qui a déjà mal tourné dans les onze premières stations. **Une étape n'est finie que si son contrôle est passé.** Une
+case qu'on ne peut pas cocher s'écrit dans le bilan de la station (« non vu », « non écouté », ESTIMÉ), jamais sous silence.
+
+## 0. Cadrer
+
+- [ ] Emprise fixée avec **toutes** les liaisons voulues et 600 m de marge : l'élargir après coup oblige à refaire relief, décor et paquet.
+- [ ] Liste des remontées attendues (nom, genre), des trains, des bâtiments remarquables, des remontées d'époque **demandées** (aucune autre).
+- [ ] Reportage de chaque remontée ouvert **avant** de dessiner ou d'estimer quoi que ce soit.
+- [ ] Taille du décor et temps de chargement estimés ; au-delà de la plus lourde station actuelle, on découpe en deux.
+- [ ] Sources et droits : données ouvertes seulement ; aucune photo, aucun plan des pistes, aucune trace GPS dans le dépôt.
+
+## 1. Données au mètre d'abord
+
+- [ ] Relief au mètre téléchargé **avant** le relevé définitif, puis relevé recalé dessus (`--relief-hd`) : sinon remontées, voies et pistes ne tombent pas sur le sol du décor (jusqu'à 40 m d'écart hors de France).
+- [ ] Domaine à cheval sur une frontière : coutures du relief contrôlées, versant sans donnée au mètre signalé.
+
+## 2. Relevé des remontées
+
+- [ ] `releve_station.py`, puis `corriger_remontees.py` : genres (fixe ou débrayable), appareils disparus encore sur la carte, doublons.
+- [ ] `axes_remontees.py` : virages des téléskis, visibles aussi sur le plan.
+- [ ] `cretes_remontees.py` : télésiège qui passe une crête = une seule ligne.
+- [ ] Tronçons (`troncons`) : descente possible ou non à la gare intermédiaire, sens de chaque tronçon, même côté montée partout.
+- [ ] `fiches_remontees.py`, puis `vitesses_remontees.py` : vitesse, débit, nombre de véhicules. **Une vitesse n'est jamais baissée.** Écart de plus de 25 % avec le reportage : à expliquer.
+- [ ] `tapis_remontees.py` ; sens de marche (gauche ou droite) ; marche pulsée ou va-et-vient quand c'est le cas réel.
+- [ ] `fiches_info_station.py` : une fiche par remontée au poste de conduite (oubli : cinq stations sans fiche).
+
+## 3. Pylônes et câbles
+
+- [ ] Position : relevé laser ou photo aérienne libre (`pylones_image.py`), registre suisse (`pylones_suisse.py`, **entre** le complément et l'import), carte, puis fiche ; le reste ESTIMÉ.
+- [ ] Aucun pylône ajouté à un téléski, sauf près des gares.
+- [ ] Même type et même taille de pylône le long d'une ligne ; hauteurs tirées du relief, garde au sol contrôlée.
+- [ ] Câble horizontal à l'entrée des gares, sur les galets, sans arrondi ni angle fantôme ; tracteur de téléphérique qui pend.
+- Contrôle : `banc_audit_pylones`, `banc_cables_tph`, `banc_perches_ligne`.
+
+## 4. Gares
+
+- [ ] Gares calées sur leur bâtiment (`caler_gares_batiments.py`) ; aucun chevauchement (`chevauchement_gares.py`, `resoudre_chevauchements.py`).
+- [ ] Bonne famille : pas de gare de télésiège fixe sur un débrayable ; 3S, funitels et téléphériques avec leur **propre** bâtiment, d'après reportage.
+- [ ] Quais à 60 cm pour les télécabines récentes et les 3S ; pas de marche infranchissable à pied.
+- [ ] Sols : aucune paire de surfaces au même niveau (c'est ce qui clignote), relief sous la table de la gare.
+- [ ] Bon modèle de cabine ou de siège selon le constructeur et l'année ; portes ouvertes à quai ; pinces **sur** le câble ; bras à la bonne longueur ; ferme-porte et porte-skis à leur place.
+- Contrôle : `banc_altitude_gares`, `banc_sols_gares`, `banc_acces_gare`, `banc_pinces`, `banc_gabarit_cabines`, `banc_nuit_structures`.
+
+## 5. Trains et funiculaires
+
+- [ ] Voie relevée **après** le relief au mètre ; tunnels fermés, bouches dégagées, aucun décor dans le gabarit ; roues sur les rails.
+- [ ] Quais, numéros de voie, direction affichée ; sons propres à la ligne, conformes aux autorisations.
+- Contrôle : `banc_voie_sol`, `banc_trains`, `banc_funi_air_libre` ou `banc_funi_souterrain`.
+
+## 6. Pistes et montagne
+
+- [ ] Pistes, itinéraires, neige damée ; plan des pistes par secteur ; panneaux hors des gares et des axes.
+- [ ] **Haute montagne : étape obligatoire** ; les classiques absents des sources ouvertes sont tracés à part et marqués ESTIMÉ.
+- [ ] Le plus long itinéraire est skié de bout en bout ; barres rocheuses signalées.
+- [ ] Météo : points de relevé au bas, au milieu et au sommet du domaine.
+- Contrôle : `banc_haute_montagne`, `banc_ski_itineraire`, `banc_plan_pistes`, `banc_ambiance`.
+
+## 7. Décor haute définition
+
+- [ ] Édifices écrits, puis `completer_station.py`, **puis** l'étape `decor` (sinon un chalet générique recouvre l'édifice).
+- [ ] Bâtiments ordinaires avec leur emprise, leur hauteur et leur toit relevés ; façades d'après la méthode du village pilote quand elle sera validée.
+- [ ] Archive au bon format : `pack_hd/<fichier>` ; découpée en parties si elle est trop grosse ; **passée dans l'extraction du lanceur avant l'envoi**.
+- [ ] Interruption et reprise du téléchargement essayées ; rien n'est jeté.
+- [ ] Le jeu a été regardé **avec** ce décor : gares, tunnels, départ, sommet.
+- Contrôle : `test_packs`, `test_packs_reseau`, `test_tous_decors`, `banc_chargement`.
+
+## 8. Fabriquer le paquet, dans cet ordre
+
+1. relevé recalé ; 2. corrections, axes, crêtes ; 3. fiches ; 4. `completer_station.py` ; 5. `pylones_suisse.py` si la Suisse est concernée ;
+6. étape `decor` ; 7. `cimes importer` signé ; 8. comparaison avec le paquet en ligne : aucune remontée perdue, aucune vitesse baissée.
+
+## 9. Essais dans le jeu
+
+- [ ] Départ : devant la gare, sur la neige, face à elle, jamais dans une halle ni contre un mur.
+- [ ] **Toutes** les remontées montées au banc (et non une par modèle), descente comprise ; chemins à pied et correspondances.
+- [ ] De jour, de nuit, par tempête ; à deux joueurs ; sortie du jeu sans plantage.
+- [ ] Images regardées : départ, chaque gare principale, chaque édifice, un vol au-dessus du domaine.
+- [ ] Fluidité et mémoire comparées à une station de même taille ; essai sur une machine à quatre cœurs.
+- [ ] Page web : chargement, câbles et tunnels présents, durée sur tablette.
+- Contrôle : `banc_station`, `banc_traversee`, `banc_correspondance`, `banc_reseau_joueur`, `banc_fluidite`, `banc_fermetures`.
+
+## 10. Publier
+
+- [ ] Station visible dans le lanceur, au bon pays et au bon massif, avec son image ; page de choix du web à jour.
+- [ ] La version précédente du jeu ouvre encore le paquet, ou refuse avec un message clair.
+- [ ] Crédits, manuel, journal ; test de confidentialité ; aucune marque ni nom de personne.
+- [ ] Paquet et décor en ligne relus et identiques à ceux d'ici ; installation et téléchargement essayés comme un joueur.
+- [ ] Bilan de la station : ce qui est relevé, ce qui est ESTIMÉ, ce qui n'a pas été vu ou écouté.

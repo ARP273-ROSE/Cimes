@@ -1,5 +1,54 @@
 # Progression de Cimes
 
+## PLAN UNIQUE — 28/12/2026 (à suivre dans l'ordre ; tout ce qui est plus bas est l'historique et le détail)
+
+Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = un lot fini, vu à l'écran, essayé, publié ; ce qui n'est pas vérifié est écrit « non vu » ou « non écouté ». Une demande nouvelle s'ajoute ici, à son étape, pas en travers.
+
+**Étape 0 — 0.2.35** : [ ] fabrication, puis publication et contrôle des onze pages ; prévenir la session du jeu d'origine.
+
+**Étape 1 — 0.2.36, lot en cours**
+- [ ] pinces du funitel de la Perdrix, puis télécabine de 1974 complète, gare du haut comprise (h28_)
+- [ ] classiques de haute montagne manquants (k28_)
+- [ ] écran de chargement et chariot sur la courbe du câble (l28_)
+- [ ] lanceur : tri par pays et massif, dessin, menus refaits après audit (n29_)
+- [ ] bâtiments réalistes : pilote Val Thorens, à montrer avant d'étendre (b29_)
+
+**Étape 2 — défauts connus des remontées, tous les bancs au vert**
+- [ ] Caron (3 Vallées), Rosaël, Montalbert, Patrullarve, Eau d'Olle, Lièvre Blanc ; quatre échecs de `banc_pinces`
+- [ ] skieur emporté 400 m par le flanc d'une cabine (cause inconnue) ; télécabine de 10 places où l'on traverse la porte fermée ; piéton qui traverse les sièges
+- [ ] deux joueurs à Solaise : écart de 2,8 m ; version des remontées imposée par l'hôte
+- [ ] saut du Männlichen ; côtés inversés de trois télécabines des 3 Vallées ; deux grands pylônes du Pic Blanc
+- [ ] cabines de 6 places et moins sur quai bas ; Teppes et Blaireau ; fiches douteuses (Girose, Éterlou, Plaine des Moutons, Orelle-Caron, Planards, École)
+- [ ] sols qui clignotent : plancher des cabines à quai, Fornet du bas, Helbronner à remesurer
+
+**Étape 3 — fluidité, chargement, réseau, sécurité**
+- [ ] mesurer d'abord : relevé d'une machine à quatre cœurs avec la 0.2.35, Chamonix avec décor sous Windows, coût d'un panneau de plan
+- [ ] gel de 1,6 s à l'entrée du skieur (3 Vallées) ; temps d'affichage ; bâtiments des Portes du Soleil (+8,7 % d'appels) ; vérification et lecture du décor (7,5 s)
+- [ ] web : module du vent à recompiler, poids des pages, mémoire de la tablette, autres passagers noirs la nuit
+- [ ] sécurité : exclusion par l'hôte et salon hors liste, port du relais, essais de fichiers et de messages abîmés, flux de fabrication épinglés ; audit complet à refaire avant la première nouvelle station
+- [ ] certificats de l'installeur (signature Windows) : à étudier, coût à présenter avant
+
+**Étape 4 — préparer la fabrication des stations**
+- [ ] `docs/LISTE_NOUVELLE_STATION.md` (écrite le 28/12) : reprend toutes les corrections faites sur les onze stations
+- [ ] un outil qui enchaîne les étapes dans l'ordre et un contrôle qui REFUSE une station incomplète (fiches, haute montagne, chevauchements, sols, décor extractible, départ dégagé, toutes les remontées montées)
+- [ ] le passer sur les onze stations actuelles : la liste de leurs manques complète l'étape 2
+
+**Étape 5 — nouvelle station : Megève – Contamines – Les Saisies**, avec son décor haute définition, selon la liste
+**Étape 6 — nouvelle station : Verbier – 4 Vallées**, de même
+
+**Étape 7 — beauté et ambiance, une famille à la fois, sur toutes les stations**
+- [ ] bâtiments réalistes étendus (si le pilote plaît), Suisse, églises, Avoriaz
+- [ ] gares : téléphériques, télécabines, télésièges fixes, 3S (intérieurs), pylônes ; Capucin et Sancy (détails) ; bas de l'Aiguille du Midi
+- [ ] trains : portes, signal, foule, écran des voyageurs, arrêt audible ; funiculaire des Arcs, téléphérique à deux étages
+- [ ] neige : grains, bourrelets, neige soufflée ; canons à neige ; jalons et panneaux
+- [ ] plan des pistes : heures réelles, noms ; aide et manuel à jour
+
+**Attend une réponse de l'utilisateur** : validation du pilote des bâtiments et du lanceur sur images ; portes du Gornergrat (12:02 ou 29:50) ; cinq petites remontées du Sancy encore là ? ; photos des gares du funitel des 3 Vallées.
+
+---
+
+## Détail et historique
+
 **REPRENDRE ICI (25/12/2026, après-midi) — ORDRE DES CHANTIERS** (consigne : bien organisé, ne pas s'éparpiller, ne rien oublier ; un chantier à la fois, cocher ici)
 
 *Avant la 0.2.30*
