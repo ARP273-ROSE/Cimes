@@ -4,6 +4,7 @@
 ## Le joueur est assis dans un véhicule de la ligne (télésiège, télécabine, 3S, téléphérique) : c'est lui qu'on fait balancer.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_pannes_physique.gd -- --mode=normal --meteo=beau \
 ##       --depart=domaine --station=X.cimes --lignes=clé,clé [--essais=passagers,rafale,…] [--sorties=DOSSIER (à l'écran)]
+## Essai « vent » (à demander par --essais=vent, sans --fixed-fps) : paliers de la loi de vent, voir _essai_vent.
 ## Avec --sorties : essai « passagers » seulement, suites d'images de dehors puis de dedans.
 ## Sortie : « PHYS [OK] / [ECHEC] … », puis BANC_PANNES_PHYSIQUE OK / ECHEC (code de sortie 1).
 extends SceneTree
@@ -89,7 +90,7 @@ func _tick() -> void:
 		return
 	if _lg == null:
 		return
-	var dt: float = 1.0 / 60.0 if _sorties == "" else get_root().get_process_delta_time()
+	var dt: float = 1.0 / 60.0 if _sorties == "" and not "vent" in _essais else get_root().get_process_delta_time()
 	_t += dt
 	if _sorties != "" and Time.get_ticks_msec() - _dit > 20000:
 		_dit = Time.get_ticks_msec()
@@ -109,6 +110,8 @@ func _tick() -> void:
 			_attendre()
 		"mesurer":
 			_mesurer(dt)
+		"vent":
+			_mesurer_vent()
 
 
 func _ligne_suivante() -> void:
@@ -193,6 +196,10 @@ func _attendre() -> void:
 		_verif("%s : %s : occasion de l'essayer" % [_lg.name, _e], false, "état %s, v %.1f, pannes %s, causes %s" % [_lg.etat, _v(), _noms(), str(_ex.phys.causes.keys())])
 		_ex.commande("depanner")
 		_suivant()
+		return
+	if _e == "vent":
+		if _v() > 0.95 * _lg.vitesse and _embarquer():
+			_essai_vent()
 		return
 	if _e in ["refus", "hasard", "cout"]:
 		if _lg.vaetvient() and _lg.get("_phase") != "route" or _v() < 0.9 * _lg.vitesse:
@@ -408,3 +415,93 @@ func _tirer(k: int, vue: String, angle: float) -> void:
 	_cam.force_update_transform()                      # (sinon la caméra de l'image d'avant)
 	RenderingServer.force_draw(false)
 	get_root().get_texture().get_image().save_png("%s/%s_%02d_%s_%+05.1f.png" % [_sorties, _lg.name, k, vue, angle])
+
+# --- vent : jusqu'où la cabine balance-t-elle, à chaque palier de la loi de vent ? -----------------------------------------
+## 60 s de rafales à large bande (champ du jeu), puis une rafale locale, à chaque palier : juste sous le seuil de
+## ralentissement, entre les deux seuils, juste sous le seuil d'arrêt, puis au-dessus avec « ignorer le vent ». Vent de
+## travers. À lancer SANS --fixed-fps : le champ de vent suit l'horloge du poste, le pendule doit la suivre aussi.
+const T_LARGE: float = 60.0
+const T_VENT: float = 95.0
+var _paliers: Array = []
+var _pal: Dictionary = {}
+
+
+func _essai_vent() -> void:
+	Engine.max_fps = 60
+	var s: Vector2 = ExploitationRemontee.SEUILS_VENT.get(_ex.groupe, Vector2(14.0, 19.0))
+	_paliers = [["sous le ralentissement", s.x * 0.97, false], ["entre les seuils", (s.x + s.y) * 0.5, false],
+		["sous l'arrêt", s.y * 0.97, false], ["ignorer le vent", s.y * 1.25, true]]
+	_palier_suivant()
+
+
+func _palier_suivant() -> void:
+	_ex.commande("depanner")
+	_ex._t_derog_vent = 0.0
+	_ex.phys.t_grace = 0.0
+	_ex.phys._crete.clear()
+	if _paliers.is_empty():
+		Meteo.ignorer_vent = false
+		_phase = "attendre"
+		_suivant()
+		return
+	var p: Array = _paliers.pop_front()
+	var x: Vector3 = _lg.global_basis.x
+	Meteo.ignorer_vent = p[2]
+	Meteo.vent_force = [float(p[1]) * 0.65, fposmod(rad_to_deg(atan2(x.x, -x.z)) - 180.0, 360.0), p[1]]
+	Meteo._calculer()
+	_pal = {"nom": p[0], "raf": p[1], "ign": p[2], "large": [0.0, 0.0], "locale": [0.0, 0.0], "msg": -1.0, "a_msg": 0.0, "seuil": -1.0, "vmin": INF, "n": [0, 0], "u": 0.0, "posee": false, "vues": {}}
+	_phase = "vent"
+	_t = 0.0
+
+
+func _mesurer_vent() -> void:
+	var ph: PhysiquePannes = _ex.phys
+	# (arrivé en gare : on remonte dans un autre véhicule, sinon plus aucun pendule n'est calculé près de la vue)
+	_embarquer()
+	if not _pal["posee"] and _t > T_LARGE:
+		var c: Dictionary = {"t": 0.0, "menu": true, "reparee": false}
+		c.merge(ph._choisir_balancement(true))
+		if c.has("veh"):
+			c["kind"] = 1
+			if _mon_i >= 0 and _lg.zone_vehicule(_mon_i) == "ligne":
+				c["veh"] = _mon_i
+			if not ph.causes.has("balancement"):
+				ph.causes["balancement"] = c
+			ph._commencer_balancement(c)
+			_pal["posee"] = true
+	var cle: String = "locale" if _pal["posee"] else "large"
+	for i in range(_lg._vehicules.size()):
+		var w: VehiculeRemontee = _lg._vehicules[i][0]
+		if not w.visible or _lg.zone_vehicule(i) != "ligne" or ph.t_ouvrage(i) < 0.0:
+			continue
+		var z: float = -w.position.z
+		if not w.cabine and (z < 15.0 * _lg.vitesse or z > _lg.longueur_h() - 15.0 * _lg.vitesse):
+			continue
+		var pax: int = ph._pax(i)
+		var k: int = 0 if pax == 0 else 1
+		var a: float = absf(rad_to_deg(w.psi - (0.0 if w.cabine else ph._repos(i))))
+		_pal[cle][k] = maxf(_pal[cle][k], a)
+		_pal["vues"][i] = k
+		if a >= rad_to_deg(PhysiquePannes.SEUIL_TRAVERS) and float(_pal["seuil"]) < 0.0:
+			_pal["seuil"] = _t
+		if _t < T_LARGE:
+			_pal["u"] = maxf(_pal["u"], _lg.vent_en(w.position).length())
+	if _t > 45.0:                                  # (reprise après le palier d'avant)
+		_pal["vmin"] = minf(_pal["vmin"], _v())
+	if _ex.a_panne("balancement") and float(_pal["msg"]) < 0.0:
+		_pal["msg"] = _t
+		_pal["a_msg"] = maxf(rad_to_deg(ph.angle_t), rad_to_deg(ph.angle_l))
+		_pal["texte"] = _ex.quoi(_ex.pannes.filter(func(q: Dictionary) -> bool: return q["id"] == "balancement")[0])
+	if _t < T_VENT:
+		return
+	var n: Array = (_pal["vues"] as Dictionary).values()
+	var txt: String = "rafales %.0f km/h (au véhicule %.0f) ; large bande : vide %.1f°, chargé %.1f° ; avec rafale locale : vide %.1f°, chargé %.1f° ; %d vides, %d chargés ; seuil passé à %.1f s, message à %.1f s (%.1f°) « %s » ; vitesse mini %.1f sur %.1f m/s ; pannes %s" % [
+		float(_pal["raf"]) * 3.6, float(_pal["u"]) * 3.6, _pal["large"][0], _pal["large"][1], _pal["locale"][0], _pal["locale"][1], n.count(0), n.count(1),
+		_pal["seuil"], _pal["msg"], _pal["a_msg"], _pal.get("texte", ""), _pal["vmin"], _lg.vitesse, _noms()]
+	var passe: bool = float(_pal["seuil"]) >= 0.0
+	_verif("%s : vent, %s : des véhicules mesurés" % [_lg.name, _pal["nom"]], n.size() > 0)
+	_verif("%s : vent, %s : message si et seulement si une cabine passe 8,6°" % [_lg.name, _pal["nom"]], passe == (float(_pal["msg"]) >= 0.0) and (not passe or absf(float(_pal["msg"]) - float(_pal["seuil"])) < 1.0), txt)
+	if _pal["ign"]:
+		# (siège : 0,6 m² de travers pour 650 kg, il n'a pas la prise au vent d'une cabine : sa vitesse seule est jugée)
+		_verif("%s : vent ignoré : la cabine balance, la ligne garde sa vitesse" % _lg.name, (passe or not _lg._vehicules[0][0].cabine) and (_lg.vaetvient() or float(_pal["vmin"]) > 0.95 * _lg.vitesse))
+	_palier_suivant()

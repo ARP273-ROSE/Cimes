@@ -133,6 +133,22 @@ Angle dessiné et angle annoncé (images du 28/12/2026, dix instants par apparei
 Sièges : la mesure en travers ne commence que 15 s après la gare (ESTIMÉ). Un skieur qui s'assoit au bord fait pencher le
 siège de lui-même ; un télésiège fixe l'annonçait en « vent de travers » par beau temps.
 
+### Vent de travers (essai « vent », sans carte graphique, à l'heure du poste)
+
+Angle le plus grand mesuré près de la vue, en 60 s de rafales à large bande puis une rafale locale, cabines vides et chargées
+confondues ; le message sort à 8,6°, jamais avant, et à 0,1 s près.
+
+| Palier | Télécabine (Jardin Alpin 1) | 3S (Matterhorn Glacier Ride II) | Téléphérique (Plomb du Cantal) | Télésiège débrayable (Buron du Baguet) |
+|---|---|---|---|---|
+| Sous le ralentissement | 49 km/h : 4,9° | 77 km/h : 7,5° | 59 km/h : 4,5° | 49 km/h : 1,7° |
+| Entre les deux seuils (ligne déjà à mi-vitesse) | 59 km/h : 7,2° | 90 km/h : **9,9°**, message | 70 km/h : 7,8° | 59 km/h : 3,0° |
+| Juste sous l'arrêt | 66 km/h : 8,0° | 98 km/h : 6,8° | 77 km/h : 6,8° | 66 km/h : 3,1° |
+| « Ignorer le vent », un quart au-dessus de l'arrêt | 86 km/h : **12,2°**, message | 126 km/h : **19,2°**, message | 99 km/h : **12,6°**, message | 86 km/h : **9,6°**, message |
+
+La loi de vent ralentit donc, puis arrête la ligne, avant que la plupart des cabines n'atteignent 8,6°. Avec « ignorer le vent »
+la cabine balance, le message sort et le dit, et la ligne garde sa vitesse. La rafale locale tombe au hasard dans le temps : un
+palier plus fort peut donner un angle plus petit.
+
 
 ## Ce qui n'est pas simulé
 

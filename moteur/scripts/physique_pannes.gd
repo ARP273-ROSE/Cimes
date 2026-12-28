@@ -499,9 +499,6 @@ func _mesurer(e: ExploitationRemontee, dt: float, decide: bool) -> void:
 		angle_max = maxf(angle_max, maxf(at, al))
 	if not decide or active or pire < 1.0 or t_grace > 0.0 or not String(e.groupe) in (PannesRemontees.P["balancement"]["g"] as Array):
 		return
-	# (« ignorer le vent » : pas de consigne pour un balancement dû au vent seul)
-	if Meteo.ignorer_vent and cause_bal != 2 and at / SEUIL_TRAVERS >= al / SEUIL_LONG:
-		return
 	if _bal.is_empty() and _t - _t_fin_bal > 15.0 or vi != veh:
 		cause_bal = 0
 	veh = vi
@@ -570,7 +567,7 @@ func _choisir_balancement(essai: bool) -> Dictionary:
 		return {}
 	if essai:
 		return {"veh": bons[0]}
-	var souffle: bool = Meteo.actif and not Meteo.ignorer_vent and rafales() >= 10.0
+	var souffle: bool = Meteo.actif and rafales() >= 10.0      # (« ignorer le vent » : il souffle toujours)
 	if moi in bons and randf() < 0.6:
 		bons = [moi]
 	bons.shuffle()

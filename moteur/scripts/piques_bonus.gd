@@ -149,6 +149,14 @@ const BONUS: Dictionary = {
 		["Petite vitesse pour tout le monde. Merci aux artistes.",
 		 "Low speed for everyone. Thank the performers."],
 	],
+	"PANNE_BALANCEMENT_IGNORE_COMMUN": [
+		["Vous ignorez le vent. Lui ne vous ignore pas.",
+		 "You ignore the wind. It does not ignore you."],
+		["La cabine balance, la ligne garde sa vitesse. Chacun son métier.",
+		 "The cabin swings, the line keeps its speed. To each their job."],
+		["Vent ignoré. La cabine n'a pas reçu la consigne.",
+		 "Wind ignored. Nobody told the cabin."],
+	],
 	"PANNE_BALANCEMENT_RAFALE_COMMUN": [
 		["Une rafale de travers. La cabine a salué, on ralentit.",
 		 "A gust from the side. The cabin took a bow; we slow down."],
