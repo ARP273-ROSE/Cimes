@@ -2,6 +2,9 @@
 
 ## À venir
 
+- **Rapports d'incident plus justes** : un vrai plantage n'est plus passé sous silence, la mise en veille n'est plus prise pour un
+  gel, et les rapports restés en attente sont envoyés au lieu d'être effacés.
+
 ## 0.2.34 — Mises à jour bloquées sur certains Windows (28/12/2026)
 
 - **Mises à jour bloquées** : sur certains PC, le lanceur se disait « à jour » alors qu'un vieux certificat de Windows
