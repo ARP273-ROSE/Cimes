@@ -394,12 +394,30 @@ itinéraires de ski de randonnée, les descentes hors-piste et les traversées d
 `completer_station.py` refuse un relevé sans ce bilan et `tests/test_haute_montagne.py` refuse une station sans ligne
 dans `haute_montagne_bilans.json`. Zéro tracé n'est admis que si le bilan dit « cherché, rien trouvé ».
 
+### Classiques absentes des bases ouvertes
+
+OpenStreetMap et swisstopo n'ont pas toutes les grandes classiques. Étape à faire pour chaque station :
+
+1. Lister les classiques connues dans l'emprise du relief et retirer celles que le bilan a déjà, par leur nom.
+2. Lire des descriptions publiées pour les seuls faits (ordre des lieux de passage, altitudes, orientation). Ne recopier
+   ni texte ni trace ; jamais Google, Bing, Apple, Strava, ni un site qui refuse la lecture automatique.
+3. Écrire chaque classique dans `outils/complements/donnees/classiques_haute_montagne.json` : `nom`, `depart`
+   (« remontée : … » ou « montée à peaux … »), `passages` (`[lieu, lat, lon, source]`, source « IGN », « OSM » ou « relief »,
+   suivi de « , sommet » pour viser le point le plus haut), `raide` (pente permise, degrés), `manque` (rappel, rimaye…).
+   Lieu introuvable ou descriptions contradictoires : `{"nom", "impossible": pourquoi}`, aucun tracé.
+4. `outils/classiques_haute_montagne.py STATION --osm-chemins F --osm-forets F` cherche la ligne skiable entre les lieux
+   sur le relief IGN à 10 m et écrit `trace` et `troncons` (pente, confiance). Regarder chaque ligne sur la carte des pentes :
+   un nom de lieu peut tomber sur un homonyme ou au-dessus du passage.
+5. Relancer `haute_montagne.py` : les tracés entrent avec « (tracé estimé) » dans leur nom et comptent tout entiers ESTIMÉS.
+6. Skier chacun avec `cimes/banc_ski_itineraire.gd` et noter le résultat dans `essai` (« pas encore skiée » ou « skiée de bout
+   en bout ») ; un tracé qui échoue est corrigé ou retiré avant publication. Départ à 40 m du bout du câble (automatique). Barre réelle : panneau DANGER et note, on n'aplanit pas le relief.
+
 **Sources permises** : OpenStreetMap (`piste:type=skitour`, descentes `freeride` sans numéro, relations `route=piste` et
 `route=ski` ; ODbL) ; « Itinéraires à ski » de swisstopo (données ouvertes, « © swisstopo » ajouté aux crédits), en
 Suisse et sur ses bords, **seulement** les tracés de swisstopo et du Club alpin suisse (`source = swisstopo_sac`) : la
 couche en contient d'autres, de tiers, écartées par prudence. **Interdits** : Strava, Google,
 Bing, Apple, traces GPS privées, topo-guides, sites protégés, SCAN 25 de l'IGN (licence fermée). Un grand classique
-absent de ces sources n'est pas tracé de mémoire : le signaler.
+absent de ces sources n'est pas tracé de mémoire : étape « Classiques absentes des bases ouvertes » ci-dessous.
 
 | Jeu de tracés | Adresse | Conditions (relues le 27/12/2026) |
 |---|---|---|

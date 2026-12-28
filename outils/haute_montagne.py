@@ -23,6 +23,8 @@ Complément (corrections seulement) : « haute_montagne » (voies OpenStreetMap 
 poussé hors d'une marche du relief fin ; d'après `banc_ski_itineraire.gd --marches` ; compté ESTIMÉ),
 « haute_montagne_fins » ({nom: {"source", "points": [[lat, lon]…]}} : vraie sortie du tracé, tirée d'une donnée ouverte, à la
 place du raccord automatique).
+Classiques absentes de ces bases : outils/classiques_haute_montagne.py les trace d'après le relief et la carte ; posées ici,
+comptées entièrement ESTIMÉES.
 """
 import argparse
 import heapq
@@ -39,6 +41,10 @@ from pathlib import Path
 import numpy as np
 
 HAUTE_MONTAGNE = 5
+ESSAI = "pas encore skiée"
+SORTIE_GARE = 40.0            # une classique part de là, pas du bout du câble (dans la gare, on ne chausse pas) ; ESTIMÉ
+ESTIME = " (tracé estimé)"        # dans le nom même : carte et panneaux le disent
+CLASSIQUES = Path(__file__).resolve().parent / "complements" / "donnees" / "classiques_haute_montagne.json"
 SUISSE_URL = "https://data.geo.admin.ch/ch.swisstopo-karto.skitouren/skitouren/skitouren_2056.gpkg.zip"
 SUISSE_EMPRISE = (45.32, 5.22, 48.25, 11.26)       # sud, ouest, nord, est de la couche
 TROU_NOMME = 150.0      # m, trou comblé entre deux tronçons d'un même itinéraire (relation ou nom)
@@ -353,8 +359,19 @@ def geometrie(e: dict, repere) -> list:
     return out
 
 
+def _sans_debut(l, m: float):
+    """La ligne sans ses `m` premiers mètres."""
+    for i in range(len(l) - 1):
+        d = math.dist(l[i], l[i + 1])
+        if d > m:
+            return [tuple(a + (b - a) * m / d for a, b in zip(l[i], l[i + 1]))] + list(l[i + 1:])
+        m -= d
+    return l
+
+
 def itineraires(osm: dict, ch: list, terrain: Terrain, repere, pistes: list, remontees: list, inclus=frozenset(),
-                forces=frozenset(), exclus=frozenset(), recalages=(), fins=None) -> dict:
+                forces=frozenset(), exclus=frozenset(), recalages=(), fins=None,
+                classiques=()) -> dict:
     """Cœur de l'étape, sans réseau. `pistes` : [nom, couleur, axe] déjà posées (couleur 5 ignorée) ; `remontees` :
     [[aval, amont], …] en mètres ; `inclus` : voies gardées comme itinéraires balisés (couleur 4, donc pas ici) ;
     `ch` : itinéraires de swisstopo. Rend {"traces": [[nom, 5, axe]…], "detail", "glaciers", "manques"}."""
@@ -533,6 +550,26 @@ def itineraires(osm: dict, ch: list, terrain: Terrain, repere, pistes: list, rem
                     neufs += inedit / len(neuf) + ajoute if nom else longueur(l)
                     terrain.couvrir(l, 50.0)
                     terrain.ajouter_lieux(l, "itinéraire")
+    # --- classiques absentes des bases ouvertes : tracées d'après le relief et la carte, entièrement estimées -------------
+    for c in classiques:
+        if "trace" not in c and "impossible" not in c:
+            raise SystemExit("« %s » sans tracé : lancer outils/classiques_haute_montagne.py" % c["nom"])
+        if "trace" not in c:
+            manques.append([c["nom"], "description publiée", c["impossible"]])
+            continue
+        ligne = [repere.local(*q) for q in c["trace"]]
+        if c["passages"][0][0].startswith("arrivée "):
+            ligne = _sans_debut(ligne, SORTIE_GARE)
+        for l, _, coupe in decouper_emprise(terrain, ligne):
+            if longueur(l) < 300.0:
+                continue
+            nom = c["nom"] + ESTIME
+            traces.append([nom, HAUTE_MONTAGNE, [round(v, 1) for q in _simplifier(l, 3.0) for v in q]])
+            m = longueur(l)
+            detail.append({"nom": nom, "source": "Relief et carte (estimé)", "m": round(m), "haut": round(max(terrain.alt(q) for q in l)),
+                           "bas": round(terrain.alt(l[-1])), "fin": c["passages"][-1][0], "coupe_emprise": coupe, "glacier_m": 0,
+                           "estime_m": round(m), "depart": c["depart"], "essai": c.get("essai", ESSAI), "manque": c.get("manque", "")})
+            neufs += m
     return {"traces": traces, "detail": detail, "glaciers": glaciers, "manques": manques,
             "bilan": {"cherche": True, "traces": len(traces), "km": round(neufs / 1000.0, 1),
                       "km_estimes": round(sum(min(d["estime_m"], d["m"]) for d in detail) / 1000.0, 1),
@@ -541,6 +578,7 @@ def itineraires(osm: dict, ch: list, terrain: Terrain, repere, pistes: list, rem
                       "sans_raccord": sum(1 for d in detail if d["fin"] == "sans raccord"),
                       "openstreetmap": sum(1 for d in detail if d["source"].startswith("Open")),
                       "swisstopo": sum(1 for d in detail if d["source"].startswith("swiss")),
+                      "classiques_estimees": sum(1 for d in detail if d["source"].startswith("Relief")),
                       "resultat": "%d tracé%s" % (len(traces), "s" if len(traces) > 1 else "") if traces else "cherché, rien trouvé"}}
 
 
@@ -551,9 +589,9 @@ def principaux(detail: list) -> list:
         return []
     note = {}
     for d in detail:
-        if d["nom"]:
+        if d["nom"] and not d["nom"].endswith(ESTIME):
             note[d["nom"]] = max(note.get(d["nom"], 0), d["haut"] - d["bas"] + (1500 if d["source"].startswith("Open") else 0))
-    return sorted(note, key=lambda n: (-note[n], n))[:PRINCIPAUX]
+    return sorted(note, key=lambda n: (-note[n], n))[:PRINCIPAUX] + sorted({d["nom"] for d in detail if d["nom"].endswith(ESTIME)})
 
 
 def controler(releve: Path) -> dict:
@@ -569,13 +607,14 @@ def controler(releve: Path) -> dict:
 
 
 def poser(releve: Path, osm: dict, ch: list, terrain: Terrain, repere, pistes: list, remontees: list, complement: dict,
-          sortie_pistes: Path = None) -> dict:
+          sortie_pistes: Path = None, station: str = "") -> dict:
     """Calcule et écrit. Par défaut les tracés vont dans moteur/pistes.json, à la place des anciens de couleur 5."""
     voulus = lambda c: frozenset(v for v in complement.get(c, []) if isinstance(v, (int, str)))    # noqa: E731
     r = itineraires(osm, ch, terrain, repere, pistes, remontees, voulus("itineraires_inclus"), voulus("haute_montagne"),
                     voulus("haute_montagne_exclus"),
                     [[repere.local(*a) for a in place] for place in complement.get("haute_montagne_recalages", [])],
-                    {n: [repere.local(*a) for a in f["points"]] for n, f in complement.get("haute_montagne_fins", {}).items()})
+                    {n: [repere.local(*a) for a in f["points"]] for n, f in complement.get("haute_montagne_fins", {}).items()},
+                    json.loads(CLASSIQUES.read_text(encoding="utf-8")).get(station, []) if CLASSIQUES.is_file() else [])
     moteur = (sortie_pistes or releve / "moteur" / "pistes.json").parent
     moteur.mkdir(parents=True, exist_ok=True)
     releve.mkdir(parents=True, exist_ok=True)
@@ -675,7 +714,7 @@ def main() -> int:
         plus = a.releve / "data" / "station" / "pistes_plus.json"
         b = poser(a.releve.resolve().parent / "target" / "haute_montagne_moteur", osm, suisse(a.suisse, (sud, ouest, nord, est)),
                   Terrain(h, x0, z0, pas), repere, pistes, [],
-                  json.loads(f_c.read_text(encoding="utf-8")) if f_c.is_file() else {}, plus)
+                  json.loads(f_c.read_text(encoding="utf-8")) if f_c.is_file() else {}, plus, a.id)
         if not a.essai:
             noter(a.id, b)
         print(a.id, json.dumps(b, ensure_ascii=False))
@@ -699,7 +738,7 @@ def main() -> int:
         if isinstance(d, dict) and d.get("aval") and d.get("amont"):
             remontees.append([repere.local(*d["aval"]), repere.local(*d["amont"])])
     b = poser(a.releve, osm, suisse(a.suisse, (sud, ouest, nord, est)), Terrain(relief, g["x0"], g["z0"], g["pas"]), repere,
-              pistes, remontees, complement)
+              pistes, remontees, complement, station=station["id"])
     if b["swisstopo"]:
         s = "© swisstopo — itinéraires à ski"
         if not any(c.get("source") == s for c in station["credits"]):

@@ -125,3 +125,54 @@ def test_vraie_sortie_a_la_place_du_raccord():
                    fins={"Mer": [(5.0, -300.0), (400.0, -200.0), (400.0, 300.0)]})
     axe = r["traces"][0][2]
     assert abs(axe[-2] - 400) < 5 and abs(axe[-1] - 300) < 5 and r["detail"][0]["estime_m"] == 0
+
+
+def _classiques():
+    return json.loads(hm.CLASSIQUES.read_text(encoding="utf-8"))
+
+
+def test_classiques_cherchees_pour_chaque_station():
+    """Chaque station a sa liste de classiques absentes des bases ouvertes (vide si la carte officielle les a toutes)."""
+    bilans = json.loads((RACINE / "outils" / "haute_montagne_bilans.json").read_text(encoding="utf-8"))
+    c = _classiques()
+    assert set(bilans) <= set(c), "classiques pas cherchées : %s" % sorted(set(bilans) - set(c))
+    for s, l in c.items():
+        assert bilans[s].get("classiques_estimees", 0) >= sum("trace" in q for q in l) > -1, s
+
+
+def test_classiques_estimees_et_sourcees():
+    """Chaque tracé dit d'où vient chaque lieu, sa confiance par tronçon, et passe bien par ses lieux ; sinon, pourquoi."""
+    for s, l in _classiques().items():
+        for c in l:
+            if "trace" not in c:
+                assert c["impossible"], c["nom"]
+                continue
+            assert c["depart"].startswith(("remontée", "montée à p")), c["nom"]
+            assert {p[3].split(",")[0] for p in c["passages"]} <= {"IGN", "OSM", "relief"}, c["nom"]
+            assert len(c["troncons"]) == len(c["passages"]) - 1
+            assert c["essai"].startswith(("pas encore skiée", "skiée")), c["nom"]
+            assert all(t["confiance"] in ("bonne", "moyenne", "faible") for t in c["troncons"])
+            assert all(t["confiance"] == "faible" for t in c["troncons"] if t["pente_max"] >= 45), c["nom"]
+            rep = releve.Repere(*c["trace"][0])
+            ligne = hm.points([rep.local(*q) for q in c["trace"]], 10.0)
+            for p in c["passages"]:
+                assert min(math.dist(rep.local(p[1], p[2]), q) for q in ligne) < 130, (c["nom"], p[0])
+
+
+def test_classique_posee_comme_estimee():
+    """Posée avec « (tracé estimé) » dans son nom et comptée entièrement estimée ; sans tracé, elle est listée manquante."""
+    rep = releve.Repere(46.0, 7.0)
+    c = [{"nom": "Combe", "depart": "remontée", "passages": [["Haut", 0, 0, "IGN"], ["Bas", 0, 0, "OSM"]],
+          "trace": [list(rep.geo(0.0, -1500.0)), list(rep.geo(0.0, 500.0))]}, {"nom": "Perdue", "impossible": "sans source"}]
+    r, _ = _calcul([], classiques=c)
+    assert [t[0] for t in r["traces"]] == ["Combe" + hm.ESTIME] and r["detail"][0]["estime_m"] == r["detail"][0]["m"] == 2000
+    assert ["Perdue", "description publiée", "sans source"] in r["manques"] and r["bilan"]["classiques_estimees"] == 1
+
+
+def test_classique_part_hors_de_la_gare():
+    """Départ d'une remontée : le tracé commence 40 m après le bout du câble (au ski, on restait pris dans la gare)."""
+    rep = releve.Repere(46.0, 7.0)
+    c = [{"nom": "Combe", "depart": "remontée", "passages": [["arrivée Bosse", 0, 0, "OSM"], ["Bas", 0, 0, "OSM"]],
+          "trace": [list(rep.geo(0.0, -1500.0)), list(rep.geo(0.0, -1475.0)), list(rep.geo(0.0, 500.0))]}]
+    r, _ = _calcul([], classiques=c)
+    assert abs(r["traces"][0][2][1] + 1460.0) < 0.5
