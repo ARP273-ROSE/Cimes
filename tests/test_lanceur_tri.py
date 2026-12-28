@@ -239,6 +239,16 @@ def test_icones_toutes_dessinables(app):
         assert any(im.pixelColor(x, y).alpha() for x in range(im.width()) for y in range(im.height())), nom
 
 
+def test_images_des_stations_legeres_et_sans_donnees_cachees():
+    """Une capture du jeu par station publiée, au même format, sans métadonnées (ni appareil, ni lieu, ni auteur)."""
+    fichiers = {p.stem: p for p in composants.IMAGES.glob("*.jpg")}
+    assert set(fichiers) >= set(massifs.CONNUES)
+    for p in fichiers.values():
+        octets = p.read_bytes()
+        assert octets[:2] == b"\xff\xd8" and len(octets) < 200_000, p.name
+        assert b"Exif" not in octets and b"http://ns.adobe.com" not in octets, p.name
+
+
 def test_petite_fenetre_tient(w, app):
     w.resize(1024, 700)
     app.processEvents()
