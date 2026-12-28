@@ -11,7 +11,7 @@ const BatimentsReleves = preload("res://scripts/batiments_releves.gd")
 const FICHIER: String = "res://data/station/decor.bin"
 ## Côté des carrés de bâtiments. Page web : aucun fil de calcul, un carré se construit dans une image — petits, un par image.
 static func cote_carre() -> float:
-	return 200.0 if OS.has_feature("web") else CARRE
+	return 120.0 if OS.has_feature("web") else CARRE
 
 
 const CARRE: float = 600.0
