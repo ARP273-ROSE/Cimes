@@ -954,6 +954,38 @@ func _terrassement(aval: bool) -> PackedVector3Array:
 	return tri
 
 
+## Triangle du dessus d'un terrassement coupé en deux par son plus grand côté jusqu'à 1,2 m, puis refusionné tant que le
+## relief y est partout du même côté (sans la fusion : 125 000 triangles de trop sur neuf lignes, 28/12/2026). Range dans
+## `du_dessus` l'abaissement de chaque sommet ; rend 0 (relief loin dessous), 1 (relief au niveau ou au-dessus), 2 (mêlé).
+func _mailler_dessus(a: Vector3, b: Vector3, c: Vector3, bas_plat: float, du_dessus: Dictionary, fin: Array) -> int:
+	var t: Array = [a, b, c]
+	var im: int = 0
+	for q in range(1, 3):
+		if (t[q] as Vector3).distance_squared_to(t[(q + 1) % 3]) > (t[im] as Vector3).distance_squared_to(t[(im + 1) % 3]):
+			im = q
+	var u: Vector3 = t[im]
+	var v: Vector3 = t[(im + 1) % 3]
+	var w: Vector3 = t[(im + 2) % 3]
+	var n0: int = fin.size()
+	if u.distance_squared_to(v) > 1.44:
+		var m: Vector3 = (u + v) * 0.5
+		var c1: int = _mailler_dessus(u, m, w, bas_plat, du_dessus, fin)
+		var c2: int = _mailler_dessus(m, v, w, bas_plat, du_dessus, fin)
+		if c1 != c2 or c1 == 2:
+			return 2
+		fin.resize(n0)
+		fin.append_array(t)
+		return c1
+	fin.append_array(t)
+	var pres: int = 0
+	for p in t:
+		if not du_dessus.has(p):
+			var ecart: float = _sol(p.x, p.z) - (p.y - bas_plat)      # relief au-dessus du dessus
+			du_dessus[p] = bas_plat + (maxf(-ecart, 0.0) + 0.30 if ecart > -0.10 else 0.0)
+		pres += 1 if float(du_dessus[p]) > bas_plat + 0.01 else 0
+	return 0 if pres == 0 else (1 if pres == 3 else 2)
+
+
 ## Maillage du terrassement (neige damée, double face, normales vers le
 ## haut et l'extérieur), dans le repère de la gare (posée à y0).
 func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], y_palier: float = NAN) -> MeshInstance3D:
@@ -968,44 +1000,28 @@ func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], y
 	# 6 à 13 m² par gare de télécabine (banc_sols_gares, Portes du Soleil, 28/12/2026 ; Zermatt, Poutran avant). Une
 	# seule surface par endroit : sommet par sommet, là où le relief arrive à moins de 10 cm du dessus, celui-ci plonge
 	# 30 cm sous le plus bas des deux et le relief reste seul ; ailleurs il est 5 cm sous le quai. Dessus redécoupé en
-	# mailles de 1,2 m au plus : le passage de l'un à l'autre est franc.
+	# mailles de 1,2 m au plus là où le relief le traverse (_mailler_dessus) : le passage de l'un à l'autre est franc.
 	var bas_plat: float = bas_palier if palier else 0.05
 	# (gare au niveau de son palier : tout le terrassement reste abaissé d'un bloc, comme mesuré le 26/12/2026 — relief
 	# plat tout autour, ses talus ne sortent nulle part)
 	var tout_abaisse: bool = palier and au_dessus > -0.02 and au_dessus < 0.15
 	var du_dessus: Dictionary = {}             # sommet du dessus ou de la rampe → abaissement
 	if not tout_abaisse:
-		var fin: PackedVector3Array = PackedVector3Array()
-		var pile: Array = []
+		var fin: Array = []
+		var vus_t: int = 0
 		for k in range(0, tri.size(), 3):
 			# (dessus et rampe : eux seuls sont abaissés, pas les talus — abaissé lui aussi, le dernier point d'un talus
 			# au-dessus du sol repassait dessous et le talus recoupait le relief en biseau)
 			if absf((tri[k + 1] - tri[k]).cross(tri[k + 2] - tri[k]).normalized().y) <= 0.99:
-				fin.append_array(tri.slice(k, k + 3))
+				fin.append_array(Array(tri.slice(k, k + 3)))
 				continue
-			pile.append([tri[k], tri[k + 1], tri[k + 2]])
-			while not pile.is_empty():
-				var t3: Array = pile.pop_back()
-				var im: int = 0
-				for q in range(1, 3):
-					if (t3[q] as Vector3).distance_squared_to(t3[(q + 1) % 3]) > (t3[im] as Vector3).distance_squared_to(t3[(im + 1) % 3]):
-						im = q
-				var u: Vector3 = t3[im]
-				var v2: Vector3 = t3[(im + 1) % 3]
-				var w: Vector3 = t3[(im + 2) % 3]
-				if u.distance_squared_to(v2) <= 1.44:
-					fin.append_array(PackedVector3Array(t3))
-					for p3 in t3:
-						if not du_dessus.has(p3):
-							var ecart: float = _sol(p3.x, p3.z) - (p3.y - bas_plat)      # relief au-dessus du dessus
-							du_dessus[p3] = bas_plat + (maxf(-ecart, 0.0) + 0.30 if ecart > -0.10 else 0.0)
-							if du_dessus.size() % 60 == 0:
-								await _pause("gare : terrassement, relief")
-					continue
-				var mi3: Vector3 = (u + v2) * 0.5
-				pile.append([u, mi3, w])
-				pile.append([mi3, v2, w])
-		tri = fin
+			var n_av: int = du_dessus.size()
+			_mailler_dessus(tri[k], tri[k + 1], tri[k + 2], bas_plat, du_dessus, fin)
+			vus_t += du_dessus.size() - n_av
+			if vus_t >= 60:
+				vus_t = 0
+				await _pause("gare : terrassement, relief")
+		tri = PackedVector3Array(fin)
 	# socle bâti : flancs (faces peu inclinées vers le haut) dans son matériau, dessus enneigé
 	var st_f: SurfaceTool = null
 	if not socle.is_empty():
