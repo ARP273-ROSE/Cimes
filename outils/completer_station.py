@@ -230,6 +230,39 @@ def joindre_aval(releve: Path, lg: dict, prec: str) -> bool:
     return True
 
 
+def prolonger_amont(releve: Path, lg: dict, point: list) -> bool:
+    """Gare amont reportée à sa vraie place `point` = [lat, lon] (poulie de retour mesurée au laser, au-delà du bout de la
+    voie de la carte, 200 m au plus) : profil relu sur le relief du relevé, pylônes gardés à leur abscisse. Rejouable :
+    rien si déjà fait. Rend True si la ligne a changé."""
+    import math
+
+    import numpy as np
+    from releve_station import Repere, bilineaire
+
+    if not (isinstance(point, list) and len(point) == 2 and all(isinstance(v, (int, float)) for v in point)):
+        raise SystemExit(f"ligne {lg.get('cle')} : amont_mesure = {point!r} n'est pas [lat, lon]")
+    if list(lg["amont"]) == list(point):
+        return False
+    grille = json.loads((releve / "relief.grille").read_text(encoding="utf-8"))
+    origine = json.loads((releve / "station.json").read_text(encoding="utf-8"))["origine"]
+    relief = np.fromfile(releve / "relief.f32", dtype="<f4").reshape(int(grille["nz"]), int(grille["nx"]))
+    rep = Repere(float(origine["lat"]), float(origine["lon"]))
+    pas = float(grille["pas"])
+
+    def hauteur(x: float, z: float) -> float:
+        return float(bilineaire(relief, np.array([[(x - grille["x0"]) / pas]]), np.array([[(z - grille["z0"]) / pas]]))[0, 0])
+
+    a, b0, b = rep.local(*lg["aval"]), rep.local(*lg["amont"]), rep.local(*point)
+    if math.dist(b0, b) > 200.0:
+        raise SystemExit(f"ligne {lg.get('cle')} : amont_mesure à {math.dist(b0, b):.0f} m du bout de la carte (200 au plus)")
+    lk, h0 = math.dist(a, b), hauteur(*a)
+    n = max(2, int(math.ceil(lk / pas)))
+    lg["profil"] = [[round(lk * j / n, 2), round(hauteur(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n) - h0, 2)]
+                    for j in range(n + 1)]
+    lg["amont"] = [float(v) for v in point]
+    return True
+
+
 def ajouter_ligne(releve: Path, cle: str, d: dict) -> None:
     """Écrit la remontée `cle`, absente de la carte, sur le relief du relevé (rejouable)."""
     import numpy as np
@@ -470,6 +503,8 @@ def completer(releve: Path, complements: dict) -> dict:
             # (après le retournement : on joint la gare aval du sens de marche ; un tronçon du dessous retourné vient avant)
             if "joindre_aval" in regl:
                 change = joindre_aval(releve, lg, regl["joindre_aval"]) or change
+            if "amont_mesure" in regl:
+                change = prolonger_amont(releve, lg, regl["amont_mesure"]) or change
             # côté du brin montant, vu de la gare aval vers l'amont (« droite » | « gauche »), à la place de celui de la
             # fiche ou, sans fiche, du défaut (droite) : il fixe le sens de rotation de la boucle. Source dans « sources ».
             if "sens" in regl:

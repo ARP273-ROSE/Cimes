@@ -73,6 +73,7 @@
    "places": 12
   },
   "3s_telebuffette": {
+   "balanciers": [[[[14, "C"]], [[14, "C"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]]],
    "pylones_carte": [20, 43, 143, 266],
    "hauteurs_pylones": [8, 10.5, 19.5, 11],
    "famille": "telecabine",

@@ -297,3 +297,30 @@ def test_hors_domaine_retire_et_rejouable(tmp_path):
         with pytest.raises(SystemExit):
             completer_station.completer(r, {"hors_domaine": [mauvaise]})
     assert (r / "station.json").is_file()
+
+
+def test_gare_amont_reportee_a_sa_place_mesuree_et_rejouable(tmp_path):
+    """Bout de la voie de la carte en deçà de la vraie poulie de retour (deux téléskis des Portes du Soleil) : amont
+    reporté, profil relu sur le relief, pylônes gardés ; rejouable ; plus de 200 m refusés."""
+    np = pytest.importorskip("numpy")
+    from releve_station import Repere
+    r = tmp_path / "releve"
+    (r / "moteur").mkdir(parents=True)
+    zs = -500.0 + np.arange(41) * 25.0
+    (r / "relief.f32").write_bytes(np.repeat((1000.0 - 0.5 * zs)[:, None], 41, axis=1).astype("<f4").tobytes())
+    (r / "relief.grille").write_text(json.dumps({"nx": 41, "nz": 41, "x0": -500.0, "z0": -500.0, "pas": 25.0}), encoding="utf-8")
+    (r / "station.json").write_text(json.dumps({"origine": {"lat": 45.0, "lon": 6.0}}), encoding="utf-8")
+    rep = Repere(45.0, 6.0)
+    (r / "tk_essai.json").write_text(json.dumps({
+        "cle": "tk_essai", "aval": list(rep.geo(0.0, 200.0)), "amont": list(rep.geo(0.0, 0.0)), "altitude_aval": 900.0,
+        "profil": [[0.0, 0.0], [200.0, 100.0]], "estime": [], "pylones": [{"d": 100.0}]}), encoding="utf-8")
+    regl = {"lignes": {"tk_essai": {"amont_mesure": [float(v) for v in rep.geo(0.0, -150.0)]}}}
+    completer_station.completer(r, regl)
+    avant = (r / "tk_essai.json").read_text(encoding="utf-8")
+    lg = json.loads(avant)
+    assert abs(lg["profil"][-1][0] - 350.0) < 0.05 and abs(lg["profil"][-1][1] - 175.0) < 0.05
+    assert lg["pylones"][0]["d"] == 100.0
+    completer_station.completer(r, regl)
+    assert (r / "tk_essai.json").read_text(encoding="utf-8") == avant
+    with pytest.raises(SystemExit):
+        completer_station.completer(r, {"lignes": {"tk_essai": {"amont_mesure": [45.0, 6.1]}}})
