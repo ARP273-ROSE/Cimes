@@ -23,11 +23,15 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 
 **Étape 2 — défauts connus des remontées, tous les bancs au vert**
 - [ ] emblème d'aigle dessiné sur les cabines de Val d'Isère et de Tignes : à comparer à la règle « aucun logo », à trancher avec l'utilisateur
-- [ ] Caron (3 Vallées), Rosaël, Montalbert, Patrullarve, Eau d'Olle, Lièvre Blanc ; quatre échecs de `banc_pinces`
-- [ ] skieur emporté 400 m par le flanc d'une cabine (cause inconnue) ; télécabine de 10 places où l'on traverse la porte fermée ; piéton qui traverse les sièges
+- [x] quatre échecs de `banc_pinces` → 0 (62b1c8f) ; Montalbert (deux vrais pylônes à 10 m), Caron (0 défaut), Rosaël, Lièvre Blanc, Eau d'Olle (vrais creux du terrain) : expliqués ; sapins dans le passage des lignes (394d38c) ; Boisses 55 → 15 cabines (67453a7)
+- [ ] Patrullarve P2 (4,23° par galet, sans source pour le quai) ; Portes du Soleil avec décor HD : 368 paires de surfaces presque confondues, survols de Cases et Fontaines à 1,7 et 1,9 m, dalle amont des Prodains
+- [x] porte fermée infranchissable, qui explique sans doute aussi le skieur emporté 400 m, jamais reproduit (d059d23)
+- [ ] piéton qui traverse les sièges
 - [ ] **pannes réalistes** (demande du 28/12 : « balancement excessif » annoncé alors que la cabine ne bougeait pas ; cause : panne tirée au sort, texte et vitesse seulement) : toutes les pannes auditées, l'état physique d'abord, le message ensuite (agent p28_, docs/PANNES.md)
 - [ ] deux joueurs à Solaise : écart de 2,8 m ; version des remontées imposée par l'hôte
-- [ ] saut du Männlichen ; côtés inversés de trois télécabines des 3 Vallées ; deux grands pylônes du Pic Blanc
+- [x] Männlichen (limite de temps du banc) ; côtés d'Olympe et du Jardin Alpin (bd1b492) ; pylônes du Pic Blanc 2 (f900a35) ; véhicules en morceaux au sol pendant leur fabrication (38af2cc)
+- [ ] Perdrix 1974 : hauteurs auditées (eaa69b7), images de la gare du bas et des garages à voir, puis paquet du Sancy
+- [ ] `moteur_cimes/empreintes.json` à régénérer à la fin du lot, après contrôle des 67 groupes changés
 - [ ] cabines de 6 places et moins sur quai bas ; Teppes et Blaireau ; fiches douteuses (Girose, Éterlou, Plaine des Moutons, Orelle-Caron, Planards, École)
 - [ ] sols qui clignotent : plancher des cabines à quai, Fornet du bas, Helbronner à remesurer
 

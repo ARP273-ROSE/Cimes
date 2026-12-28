@@ -38,6 +38,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Même type et même taille de pylône le long d'une ligne ; hauteurs tirées du relief, garde au sol contrôlée.
 - [ ] Câble horizontal à l'entrée des gares, sur les galets, sans arrondi ni angle fantôme ; tracteur de téléphérique qui pend.
 - [ ] Après l'ajout d'un pylône ou une gare en porte-à-faux : 2,1° de déviation au plus par galet, câble horizontal à l'entrée (`banc_audit_pylones --lignes=… --nez`).
+- [ ] Tronçons enchaînés du même côté de montée (`completer_station.py` refuse sinon) ; hauteurs imposées données en liste complète, puis auditées ; débit et espacement de la fiche : nombre de véhicules plausible face au reportage (ligne « LIGNE … véhicules » ; pour Tignes, c'est `lignes.bin` qui compte, pas le `.json`).
 - Contrôle : `banc_audit_pylones`, `banc_cables_tph`, `banc_perches_ligne`.
 
 ## 4. Gares
@@ -51,6 +52,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Funitels : câble DANS les quatre mors, 1,2 cm d'écart au plus (`banc_pinces_funitel`, une ligne à la fois).
 - [ ] Bâtiment à ailes ou à couloir : aucun toit ni plancher au même niveau qu'un autre ou que la neige ; aucune cabine dans un mur (`banc_gabarit_cabines --halle=aval`, puis `amont`) ; pas de plaque de numéro qui flotte devant un pylône à dessin propre.
 - [ ] Famille et vitesse vérifiées pour chaque TSF, TSD, TCD et 3S : la durée du démarrage en dépend (vitesse ÷ accélération du type ; `test_demarrages`, `banc_demarrages`).
+- [ ] Bras de chaque modèle posé sur sa pince (`banc_pinces`) ; porte fermée infranchissable (`banc_sortie_cabine`, étape C) ; gares intermédiaires sans saut (`banc_station`, `banc_arret`).
 - Contrôle : `banc_altitude_gares`, `banc_sols_gares`, `banc_acces_gare`, `banc_pinces`, `banc_gabarit_cabines`, `banc_nuit_structures`.
 
 ## 5. Trains et funiculaires
@@ -75,6 +77,8 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Archive au bon format : `pack_hd/<fichier>` ; découpée en parties si elle est trop grosse ; **passée dans l'extraction du lanceur avant l'envoi**.
 - [ ] Interruption et reprise du téléchargement essayées ; rien n'est jeté.
 - [ ] Le jeu a été regardé **avec** ce décor : gares, tunnels, départ, sommet.
+- [ ] Aucun arbre ni bâtiment dans le passage des véhicules et des câbles (`banc_degagement`) ; câbles que le lidar prend pour des sapins retirés (`cables_lidar.py`).
+- [ ] Altitudes, départs et sols des gares REFAITS avec le décor HD chargé (`banc_altitude_gares`, `banc_depart`, `banc_sols_gares`).
 - Contrôle : `test_batiments_releves`, `banc_batiments`, `test_packs`, `test_packs_reseau`, `test_tous_decors`, `banc_chargement`.
 
 ## 8. Fabriquer le paquet, dans cet ordre
@@ -120,3 +124,4 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 28/12/2026 | sapins dans le passage des cabines avec le décor HD | étape 4 et 6, `banc_degagement` |
 | 28/12/2026 | chargement figé pour de bon (verrou tenu en attendant le fil principal) | étape 9 : chaque station chargée trois fois de suite À L'ÉCRAN jusqu'au skieur dehors, avant publication ; `test_fils_moteur` |
 | 28/12/2026 | gels de 1 à 9 s pendant le chargement | étape 9 : `banc_gels` à l'écran, `BANC_GELS_OK` trois fois de suite, aucune image de plus de 1 s hors la première ; fermeture en plein chargement avec `--quitter` |
+| 28/12/2026 | défauts des remontées vus seulement avec le vrai sol HD | étapes 3, 4 et 7 |
