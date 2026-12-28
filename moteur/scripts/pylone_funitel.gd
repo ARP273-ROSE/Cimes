@@ -18,7 +18,7 @@ extends RefCounted
 ##    "troncons": [{"de": d, "a": d, …}]         mêmes champs, pour les pylônes entre ces abscisses (m depuis l'aval)}
 ## Les jambes restent hors du passage des cabines : elles ne s'écartent que sous leur plancher.
 
-const FORMES: Array = ["monofut", "treillis", "tubes", "portique", "tripode"]
+const FORMES: Array = ["monofut", "treillis", "tubes", "portique", "tripode", "suspendu"]
 const MATIERES: Array = ["galva_pylone", "galva_patine", "galva_sombre", "peinture_gris", "peinture_anthracite", "blanc_plaque", "acier_noir"]
 ## Du câble au dessous des cabines (m), et de l'axe d'une voie à la face intérieure de sa cabine, balancement compris.
 const SOUS_CABINE: float = 5.0

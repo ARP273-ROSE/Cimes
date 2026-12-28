@@ -2999,14 +2999,13 @@ func _poser_pylones() -> void:
 		# (modèle des retours photo d'un utilisateur, 07/11/2026 : télécabines et télésièges, débrayables ou fixes)
 		py.modele_2026 = not teleski() and not tricable() and famille != "cabine_tph" and not funitel()
 		py.ecart_funitel = e_funitel() if funitel() else 0.0
-		if funitel():
-			py.dessin = PyloneFunitel.fiche(reglage("dessin_pylones", {}), d)
+		py.dessin = PyloneFunitel.fiche(reglage("dessin_pylones", {}), d)       # (funitel, ou monocâble : PyloneTripode)
 		py.compo_montee = p.get("montee", [[8, "S"]])
 		py.compo_descente = p.get("descente", [[8, "S"]])
 		var e: float = 4.0
 		py.pente = atan2(y_cable(d + e) - y_cable(d - e), 2.0 * e)
 		# (croisement : les deux lignes partagent un fût à deux étages, droit)
-		py.inclinaison = 0.0 if p.get("croisement", false) else PyloneRemontee.inclinaison_pour(py.pente)
+		py.inclinaison = 0.0 if p.get("croisement", false) or (not funitel() and not py.dessin.is_empty()) else PyloneRemontee.inclinaison_pour(py.pente)
 		py.pied = _pied_pylone(d, t, py.hauteur, py.inclinaison)
 		if py.pied == Vector3.ZERO:
 			py.inclinaison = 0.0
@@ -3791,6 +3790,8 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	if famille == "cabine_omega4" and (cons.contains("doppelmayr") or cons.contains("garaventa")) and annee >= 2018 \
 			and places_tc() in [0, 10]:
 		v.modele_cabine = "telecabine_omega5"
+	if String(reglage("caisse", "")) == "annees70":
+		v.modele_cabine = VehiculeRemontee.Cabine1974.NOM
 	if GareTcdModerne.ligne(self):
 		v.modele_cabine = GareTcdModerne.Cab.cle(places_tc())
 	# télécabines « œuf » 4 places des années 1960-1970 (Poma), d'après un modèle 3D s'il est là

@@ -202,6 +202,8 @@ func _debut_construction() -> Array:
 		for montee in [true, false]:
 			_train(montee)
 		return []
+	if not PyloneTripode.forme(dessin).is_empty():
+		return PyloneTripode.phases(self)
 	# (modèle 3D acheté, s'il est là : _phases_tsd)
 	_tsd = not sans_modele and Modeles3D.existe(MODELE_TSD)
 	if _tsd:

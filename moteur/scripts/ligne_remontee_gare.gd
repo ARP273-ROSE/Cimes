@@ -1773,7 +1773,14 @@ func _collisions_fixes() -> void:
 			boite.call(Vector3(clampf(h * 0.22, 4.0, 12.0), h, clampf(h * 0.22, 4.0, 12.0) * 0.6), Vector3(0, t + h * 0.5, -d))
 			continue
 		var e_c: float = 4.0
-		var incl: float = 0.0 if pylones[i].get("croisement", false) else PyloneRemontee.inclinaison_pour(atan2(y_cable(d + e_c) - y_cable(d - e_c), 2.0 * e_c))
+		var fd: Dictionary = {} if funitel() else PyloneFunitel.fiche(reglage("dessin_pylones", {}), d)
+		var fo: String = PyloneTripode.forme(fd)
+		if fo in ["portique", "suspendu"]:
+			# (portique d'un monocâble : ses quatre jambes, rien dans l'axe ; poutre portée par la gare : rien au sol)
+			for j in (PyloneTripode.jambes(voie, _tetes[i] - t + PyloneTripode.H_POUTRE) if fo == "portique" else []):
+				boite.call(Vector3(1.0, 5.0, 1.0), Vector3(j.x, t + 1.2, -d + j.y))
+			continue
+		var incl: float = 0.0 if pylones[i].get("croisement", false) or not fo.is_empty() else PyloneRemontee.inclinaison_pour(atan2(y_cable(d + e_c) - y_cable(d - e_c), 2.0 * e_c))
 		var pd: Vector3 = _pied_pylone(d, t, h, incl)
 		if pd == Vector3.ZERO:
 			incl = 0.0

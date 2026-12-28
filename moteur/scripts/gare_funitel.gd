@@ -22,6 +22,7 @@ extends RefCounted
 ##    "verriere": matière du treillis   forme ouverte : toit vitré au-dessus des quais, "verriere_ronde": bool,
 ##    "vitres": bool   forme ouverte : longs pans vitrés sur un soubassement, une porte de chaque côté,
 ##    "pilotis": {"m": matière, "piles": [[z haut avant, z haut arrière, z pied avant, z pied arrière, demi-largeur au pied], …]}
+##    "galerie": GareGalerie   long couloir de tôle en porte-à-faux devant la halle, la ligne passe dedans,
 ##    "sol", "sol_voie", "dedans": matières du quai (béton), du chemin des cabines, du parement intérieur des murs pleins,
 ##        gare suspendue : plancher d'acier au niveau du quai, piles en treillis jusqu'au sol, pas de remblai dessous,
 ##    "details": [{"forme": "porte" | "porche" | "descente" | "garde_corps" | "antenne", "mur": "droite" | "gauche" | "salle_droite" |
@@ -38,7 +39,8 @@ const PORTE_COTE: float = 5.0
 
 
 static func fiche(lg: LigneRemontee, aval: bool) -> Dictionary:
-	if not lg.funitel():
+	# (funitel, ou télécabine d'époque dont la station décrit les bâtiments)
+	if not lg.funitel() and (lg.tricable() or not lg.famille.begins_with("cabine")):
 		return {}
 	var r: Variant = lg.reglage("halles", {})
 	return (r as Dictionary).get("aval" if aval else "amont", {}) if r is Dictionary else {}
@@ -49,11 +51,13 @@ static func cotes(lg: LigneRemontee, aval: bool) -> Dictionary:
 	var R: float = lg.voie * 0.5
 	var zf: float = lg.l_gare + R + 4.7
 	var zs: float = lg.l_gare + lg.recul_poulie(aval) + lg.rayon_poulie(aval) + 1.2
+	if not lg.funitel():
+		zs = zf + 0.35                       # (la poulie est dans la halle : fond plat, une porte de chaque côté)
 	# (gare intermédiaire que les cabines traversent vers l'autre tronçon : la halle va d'un trait jusqu'au bout, sans
 	# salle des poulies ni mur de fond)
 	var traverse: bool = lg.lien(aval) != null
 	return {"R": R, "W": R + 4.75, "z0": 0.4 + _devant(lg, aval), "zf": zs if traverse else zf, "zp": zf, "traverse": traverse,
-		"xm": lg.rayon_poulie(aval) + lg.e_funitel() * 0.5 + 0.7, "zs": zs,
+		"xm": lg.rayon_poulie(aval) + (lg.e_funitel() * 0.5 if lg.funitel() else 0.0) + 0.7, "zs": zs,
 		"y_ouv": lg.H_CABLE_GARE + 1.15, "y_plafond": lg.H_CABLE_GARE + LigneRemontee.Y_CAPOT}
 
 
@@ -83,6 +87,8 @@ static func construire(lg: LigneRemontee, g: Node3D, aval: bool) -> void:
 		_detail(n, d, cotes(lg, aval))
 	if f.has("pilotis"):
 		_pilotis(lg, n, f["pilotis"], aval)
+	if f.has("galerie"):
+		GareGalerie.construire(lg, n, f["galerie"])
 	if aval and f.has("socle"):
 		GareSocle.construire(lg, n, f["socle"])
 	MeshMerge.merge(n, [], "Halle")
@@ -197,6 +203,8 @@ static func boites(lg: LigneRemontee, f: Dictionary, aval: bool) -> Array:
 		out.append([Vector3(a["l"], float(a["h"]) + 3.0, a["p"]), ta * Vector3(0, (float(a["h"]) - 3.0) * 0.5, 0), ta.basis])
 	if aval and f.has("socle"):
 		out.append_array(GareSocle.boites(lg, f["socle"]))
+	if f.has("galerie"):
+		out.append_array(GareGalerie.boites(lg, f["galerie"], aval))
 	if f.has("pilotis"):
 		for g in _garde_vide(c):
 			var d0: Vector2 = ((g[1] as Vector2) - (g[0] as Vector2)).abs()

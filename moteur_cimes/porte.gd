@@ -808,6 +808,8 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 					tetes.append(String(t))
 			if tetes.size() == (tp as Array).size():
 				e["tetes_pylones"] = tetes
+		if (v as Dictionary).get("caisse") is String and String(v["caisse"]) == "annees70":      # (cabine d'époque : Cabine1974)
+			e["caisse"] = "annees70"
 		if (v as Dictionary).get("chalet_oppose") is String and String(v["chalet_oppose"]) in ["aval", "amont"]:
 			e["chalet_oppose"] = String(v["chalet_oppose"])
 		var ha: Dictionary = _halles((v as Dictionary).get("halles"))
@@ -1092,7 +1094,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			# modèle des gares d'un télésiège fixe (Bossons), entraînement à cardans d'un débrayable, siège d'un télésiège
 			# (completer_station.py)
 			var r: Dictionary = {}
-			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "halles", "dessin_pylones", "chalet_oppose", "pulse", "livree_b", "quai_aval", "quai_amont", "gare_haute"]:
+			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "halles", "dessin_pylones", "chalet_oppose", "pulse", "livree_b", "quai_aval", "quai_amont", "gare_haute", "caisse"]:
 				if (cables[cle_c] as Dictionary).has(k):
 					r[k] = cables[cle_c][k]
 			if not r.is_empty():
@@ -1939,6 +1941,20 @@ static func _halles(v: Variant) -> Dictionary:
 			if not ps.is_empty():
 				es["portes"] = ps
 			e["socle"] = es
+		# couloir de tôle devant la halle (GareGalerie) : cotes bornées, matières connues, trois appuis au plus
+		var ga: Variant = f.get("galerie")
+		if ga is Dictionary and _cotes_dans(ga.get("cotes"), [[6.0, 60.0], [4.0, 9.0], [5.0, 12.0], [0.6, 3.0]]):
+			var eg: Dictionary = {"cotes": _reels(ga["cotes"])}
+			for k in ["mur", "bout", "dessous", "charpente", "jambes"]:
+				eg[k] = String(ga.get(k, "")) if RemonteeKit.COULEURS.has(String(ga.get(k, ""))) else "tole_grise"
+			for k in ["chevalets", "piles"]:
+				var la: Array = []
+				if ga.get(k) is Array and (ga[k] as Array).size() <= 3:
+					for q in ga[k]:
+						if _cotes_dans(q, [[0.0, 60.0], [0.0, 60.0], [0.0, 60.0]]):
+							la.append(_reels(q))
+				eg[k] = la
+			e["galerie"] = eg
 		var details: Array = _details_gare(f.get("details"))
 		if not details.is_empty():
 			e["details"] = details

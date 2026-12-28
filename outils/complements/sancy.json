@@ -63,7 +63,8 @@
     1527,
     1554,
     1685,
-    1838
+    1838,
+    1942
    ],
    "balanciers": [
     [
@@ -399,6 +400,20 @@
        "C"
       ]
      ]
+    ],
+    [
+     [
+      [
+       22,
+       "S"
+      ]
+     ],
+     [
+      [
+       22,
+       "S"
+      ]
+     ]
     ]
    ],
    "hauteurs_pylones": "estimer"
@@ -684,6 +699,18 @@
    }
   },
   "tcd6_perdrix": {
+   "caisse": "annees70", "alt_cables": [[17, 1788.7]],
+   "dessin_pylones": {"forme": "tripode", "matiere": "blanc_plaque", "troncons": [{"de": 1300, "a": 1900, "forme": "portique", "matiere": "acier_noir", "matelas": true}, {"de": 1900, "a": 4000, "forme": "suspendu", "matiere": "tole_brune"}]},
+   "halles": {
+    "aval": {"murs": [{"h": 3.4, "m": "crepi_gris"}, {"h": 2.7, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}], "avant": [{"h": 2.6, "m": "crepi_gris"}, {"h": 2.4, "m": "vitrage_sombre", "cadre": "bois_grise", "pas": 1.3}, {"h": 1.1, "dx": 0.5, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}],
+     "ailes": [{"x": -17.3, "z": 16.2, "l": 19.0, "p": 31.0, "h": 6.05, "murs": [{"h": 2.3, "m": "bois_meleze", "cadre": "bois_fonce", "pas": 0.6}, {"h": 0.5, "m": "crepi_gris"}, {"h": 2.7, "dx": 0.35, "m": "vitrage_sombre", "cadre": "blanc_plaque", "pas": 1.9}, {"h": 0.9, "dx": 0.25, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}], "toit": "toit_bardeaux"}],
+     "toit": "toit_bardeaux", "neige": true, "debord": 0.6, "charpente": "jaune_poulie", "dedans": "crepi_gris", "sol": "beton", "porte_cote": true},
+    "amont": {"murs": [{"h": 2.5, "m": "beton"}, {"h": 1.5, "m": "vitrage_sombre", "cadre": "beton", "pas": 2.4}, {"h": 2.1, "m": "beton", "cadre": "beton", "pas": 1.2}],
+     "ailes": [{"x": -15.4, "z": 25.6, "l": 15.0, "p": 12.4, "h": 4.6, "murs": [{"h": 4.6, "m": "beton", "cadre": "beton", "pas": 1.2}], "toit": "crepi_gris"}],
+     "galerie": {"cotes": [34.0, 5.4, 7.6, 1.0], "mur": "creme_suspente", "bout": "cuivre_brun", "dessous": "tole_brune", "charpente": "jaune_poulie", "jambes": "tole_brune", "chevalets": [[26.5, 31.5, 21.5]], "piles": [[16.5, 1.3, 2.0], [7.0, 5.0, 0.8]]},
+     "details": [{"forme": "antenne", "mur": "gauche", "u": 0.15, "y": 6.0, "h": 4.0, "m": "galva_pylone"}, {"forme": "antenne", "mur": "fond", "u": 0.6, "y": 6.0, "h": 5.0, "m": "galva_pylone"}, {"forme": "garde_corps", "mur": "fond", "u": 0.0, "y": 6.6, "l": 5.0, "m": "galva_pylone"}],
+     "toit": "beton", "neige": true, "debord": 0.3, "charpente": "jaune_poulie", "dedans": "crepi_gris", "sol": "beton", "porte_cote": true}},
+   "source_dessin": "photos et plans du reportage 1082 de remontees-mecaniques.net (cabine, pylônes P1 à P18, deux gares) ; photo aérienne IGN de 2004 pour l'emprise des gares et la longueur de la rallonge de tôle (34 m) ; toutes les hauteurs et les sections ESTIMÉES sur photos",
    "version": {
     "groupe": "perdrix",
     "nom": "PERDRIX : TÉLÉCABINE 1974", "nom_en": "PERDRIX: 1974 GONDOLA",
@@ -695,13 +722,14 @@
  "cabines": {
   "tph56_sancy": "#8f1420#e8e6e0#b4b7ba/courte",
   "tph30_sancy_1": "#f2b705#17181a#f2b705/rivetee",
-  "tcd6_perdrix": "#f0a01e#e8e6e0#f0a01e",
+  "tcd6_perdrix": "#e9841b#e8e6e0#e9841b",
   "3s_perdrix": "#33373b/diamant"
  },
  "paliers": [[[["3s_perdrix", false, 10.0, false]], 1785.0, 4.0, 20.0]],
  "gares_accrochees": [["3s_perdrix", "aval"]],
  "gares_decalees": {
   "avances_aval": {
+   "tcd6_perdrix": 12.0,
    "tph56_sancy": 7.0,
    "3s_perdrix": 11.0,
    "tsd4_falaise": 19.0

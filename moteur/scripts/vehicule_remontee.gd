@@ -83,6 +83,7 @@ var modele_siege: String = ""
 var modele_cabine: String = ""
 ## Télécabine moderne dessinée (CabineModerne, choisie par la ligne) : skis debout dans les fentes du plancher.
 const CabineModerne: GDScript = preload("res://scripts/cabine_moderne.gd")
+const Cabine1974: GDScript = preload("res://scripts/cabine_1974.gd")
 var skis_fentes: MultiMeshInstance3D = null
 var pince_a108: bool = false            # pince A-108 (Tommeuses, Bollin, Fresse)
 var teinte: String = ""                # caisse propre à la ligne : "gris", "noire" (sinon, celle de la famille)
@@ -530,6 +531,8 @@ func _fabriquer_pince() -> void:
 		return
 	if constructeur() == "fixe":
 		_pince_fixe()
+	elif Cabine1974.est(modele_cabine):
+		Cabine1974.pince(self)
 	else:
 		_pince_debrayable()
 
@@ -1158,7 +1161,7 @@ func ouvrir_pince(t: float) -> void:
 	# pièce mobile (mors et bras) tournée autour de l'articulation ; ressorts entre leurs coupelles (PinceCable)
 	# (pince fixe : rien ne bouge ; gabarit de la famille sur la pièce mobile, PinceCable.geo)
 	var mm: Node3D = _machoire if _machoire != null or _machoires.is_empty() else _machoires[0]
-	var a: float = PinceCable.angle(t, mm.get_meta("geo", {}) if mm != null else {}) if not _ressorts.is_empty() else 0.0
+	var a: float = PinceCable.angle(t, mm.get_meta("geo", {}) if mm != null else {}) if not _ressorts.is_empty() or (_pince != null and _pince.has_meta("pince_vis")) else 0.0
 	if _machoire != null:
 		_machoire.rotation.z = -a
 	for m in _machoires:
@@ -3210,7 +3213,7 @@ func _cabine() -> void:
 ## plancher au niveau de celui de la caisse dessinée (quais inchangés).
 func _glb_caisse() -> String:
 	var nom: String = ""
-	if CabineModerne.est(modele_cabine) and not petite_cabine():
+	if (CabineModerne.est(modele_cabine) or Cabine1974.est(modele_cabine)) and not petite_cabine():
 		return modele_cabine
 	if modele_cabine.begins_with("telecabine_omega") and not petite_cabine():
 		nom = modele_cabine                     # (Omega V : choisie par la ligne, constructeur et année)
@@ -3238,6 +3241,8 @@ const Y_INSCRIPTION_GLB: float = -2.13
 func _cotes_glb() -> Dictionary:
 	if CabineModerne.est(_glb_caisse()):
 		return CabineModerne.cotes(_glb_caisse())
+	if Cabine1974.est(_glb_caisse()):
+		return Cabine1974.cotes()
 	match _glb_caisse():
 		"telecabine_omega5":
 			# (dz_place : dossier à 0,20-0,29 m derrière le bassin, dos à 14 cm — banc_posture du 22/12/2026)
@@ -3320,6 +3325,9 @@ const PORTE_OMEGA_COURSE: float = 0.46
 func _caisse_glb(nom: String, hs: float) -> void:
 	if CabineModerne.est(nom):
 		CabineModerne.poser(self, nom, hs)
+		return
+	if Cabine1974.est(nom):
+		Cabine1974.poser(self, hs)
 		return
 	var cab: Node3D = Node3D.new()
 	cab.name = "Caisse"
@@ -3554,6 +3562,9 @@ func _suspente_modele(hs: float) -> bool:
 	if CabineModerne.est(_glb_caisse()):
 		CabineModerne.suspente(self, hs)
 		return true
+	if Cabine1974.est(_glb_caisse()):
+		Cabine1974.suspente(self, hs)
+		return true
 	if oeuf_complet() and Modeles3D.existe("suspente_oeuf"):
 		var mo: Mesh = _maillages_glb("suspente_oeuf", famille, teinte).get("bras")
 		if mo == null:
@@ -3600,6 +3611,8 @@ func _suspente_modele(hs: float) -> bool:
 static func _maillages_glb(nom: String, fam: String, teinte_: String) -> Dictionary:
 	if CabineModerne.est(nom):
 		return CabineModerne.maillages(nom, fam, teinte_)
+	if Cabine1974.est(nom):
+		return Cabine1974.maillages(fam, teinte_)
 	var cle: String = "glb|" + nom + "|" + fam + "|" + teinte_
 	_caches_verrou.lock()
 	var deja: Dictionary = _cache_cabines.get(cle, {})
