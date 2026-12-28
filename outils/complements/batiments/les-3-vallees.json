@@ -13,7 +13,6 @@
   [45.3163, 6.5425, 620.0, "Les Bruyères et Reberty"],
   [45.3798, 6.5046, 480.0, "Saint-Martin-de-Belleville"]
  ],
- "eglises": ["Val Thorens"],
  "defauts": {
   "chalet": ["chalet_brun", "chalet_brun", "chalet_clair"],
   "immeuble": ["residence_brune", "residence_creme", "residence_brune", "residence_bois_naturel"],

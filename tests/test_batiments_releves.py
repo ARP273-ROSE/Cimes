@@ -90,7 +90,7 @@ def test_fiches_des_stations_coherentes():
         c = json.load(open(f, encoding="utf-8"))
         zones = {z[3] for z in c["zones"]}
         assert len(zones) == len(c["zones"]), f
-        assert set(c.get("defauts_zones", {})) <= zones and set(c.get("eglises", [])) <= zones, f
+        assert set(c.get("defauts_zones", {})) <= zones, f
         noms = [n for d in [c["defauts"], *c.get("defauts_zones", {}).values()] for liste in d.values() for n in liste]
         fiches = list(c["types"].values()) + list(c["batiments"].values())
         noms += [b if isinstance(b, str) else b["base"] for b in fiches if isinstance(b, str) or "base" in b]
@@ -99,3 +99,23 @@ def test_fiches_des_stations_coherentes():
             for k in ("murs", "bas", "haut"):
                 if isinstance(b, dict) and b.get(k):
                     assert teinte.match(b[k]), (f, b[k])
+
+
+def test_eglises_gardees_et_edifices_ecartes(tmp_path):
+    """Une église d'une zone est toujours écrite : sans le module d'églises, elle doit rester affichée."""
+    pytest.importorskip("shapely")
+    import batiments_releves as B
+    import mesurer_batiments as M
+    import volumes_batiments as V
+    b = []
+    for i, nature in enumerate(("Eglise", "Indifférenciée", "Indifférenciée")):
+        x = 40.0 * i
+        b.append({"cle": "BATIMENT%d" % i, "p": {"nature": nature}, "corps": [[V.Polygon([(x, 0), (x + 10, 0), (x + 10, 20), (x, 20)]), (110.0, 0.0, 0.0)]],
+                  "aire": 200.0, "c": (x + 5.0, 10.0), "toit": (90, 90, 90), "sol_en": lambda x, z: 100.0, "mesure": True, "zone": "Village", "fiche": None})
+    b = B.a_garder(b, set(), [[79.0, 0.0, 91.0, 20.0]])          # (le troisième : dessiné à part)
+    assert [q["cle"] for q in b] == ["BATIMENT0", "BATIMENT1"] and B.a_garder(b, {"BATIMENT0"}, []) == b[1:]
+    B.pieds(b)
+    B.habiller(b, {"types": {"mur": {"murs": "crepi#ddd5c0"}}, "defauts": {"eglise": ["mur"], "chalet": ["mur"]}, "batiments": {}})
+    f = tmp_path / "batiments.bin"
+    B.ecrire([(0.0, 0.0, 200.0)], b, str(f))
+    assert len(M.lire_releves(str(f))[1]) == 2 and [q["style"] for q in b] == [4, 0]
