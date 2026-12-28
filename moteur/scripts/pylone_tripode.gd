@@ -5,11 +5,12 @@ extends RefCounted
 ##   « tripode » : tronçon haut effilé sur trois jambes tubulaires, traverse en T, potences de décâblage en V reliées par
 ##                 deux tirants croisés ;
 ##   « portique » : poutre au-dessus des câbles sur quatre jambes en caisson (deux paires inclinées), trains pendus dessous ;
+##   « fut » :      fût effilé de béton peint, traverse près du sommet (pylône bas devant une gare) ;
 ##   « suspendu » : la poutre seule, portée par un bâtiment (sortie de gare).
 ## D'après photos (Perdrix, 1974) ; cotes ESTIMÉES, l'écart des deux brins pour étalon.
 
 const Matelas: GDScript = preload("res://scripts/matelas_pylone.gd")
-const FORMES: Array = ["tripode", "portique", "suspendu"]
+const FORMES: Array = ["tripode", "portique", "suspendu", "fut"]
 const H_POUTRE: float = 1.55                 # de l'axe des câbles au milieu de la poutre
 const X_JAMBE: float = 1.75                  # de l'axe d'un brin à la jambe, en tête (passage d'une cabine qui balance)
 const EVASE_X: float = 0.075                 # écartement des jambes vers le pied (m par m)
@@ -40,6 +41,8 @@ static func phases(py: PyloneRemontee) -> Array:
 			_tripode(py, mat, f)
 		elif fo == "portique":
 			_portique(py, mat, f)
+		elif fo == "fut":
+			_fut(py, mat, f)
 		else:
 			_poutre(py, mat, f))
 	for montee in [true, false]:
@@ -48,7 +51,7 @@ static func phases(py: PyloneRemontee) -> Array:
 			trains.append(py._train_galets(montee)))
 	o.append(func() -> void:
 		for t in trains:
-			if fo == "tripode":
+			if fo in ["tripode", "fut"]:
 				py._train_structure(t)
 				# (consoles et passerelles galvanisées du dessin commun, à la peinture du pylône)
 				_peindre(t[1], String(f["matiere"]))
@@ -110,6 +113,23 @@ static func _tripode(py: PyloneRemontee, n: Node3D, f: Dictionary) -> void:
 	if py.matelas or bool(f.get("matelas", false)):
 		for q in [Vector3(-e, 0.2, -0.45 * e), Vector3(e, 0.2, -0.45 * e), Vector3(0, 0.2, 0.75 * e)]:
 			Matelas.poser(n, q, 0.34, 1.9, "matelas_piste")
+
+
+static func _fut(py: PyloneRemontee, n: Node3D, f: Dictionary) -> void:
+	var m: String = f["matiere"]
+	var h: float = py.hauteur
+	var xe: float = py.voie * 0.5 - PyloneRemontee.RETRAIT_TRAVERSE
+	var haut: float = h + 1.15
+	RemonteeKit.boite_en(n, Vector3(2.0, 2.4, 2.0), Vector3(0, -1.0, 0), "beton")
+	# (photo : à peu près deux fois plus large au pied qu'en tête)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			RemonteeKit.poutre(n, Vector3(sx * 0.28, 0, sz * 0.24), Vector3(sx * 0.14, haut, sz * 0.13), 0.59, 0.50, m, Vector3.BACK)
+	RemonteeKit.boite_en(n, Vector3(0.62, 0.10, 0.56), Vector3(0, haut, 0), "galva_patine")
+	RemonteeKit.boite_en(n, Vector3(2.0 * xe, 0.34, 0.42), Vector3(0, h - 0.17, 0), m)
+	_echelle(py, n, Vector3(0, 0.9, 0.24), Vector3(0, h * 0.5, 0.46), Vector3(0, haut, 0.40), m)
+	if py.matelas or bool(f.get("matelas", false)):
+		Matelas.poser(n, Vector3(0, 0, 0), 0.72, 2.0, "matelas_piste")
 
 
 ## Échelle : le long de la jambe, puis du tronçon haut.

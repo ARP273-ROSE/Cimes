@@ -5,7 +5,8 @@ extends RefCounted
 ## et piles de béton jusqu'au sol. D'après photos (Perdrix 1974, gare amont) ; longueur et largeur relevées sur la photo
 ## aérienne IGN de 2004, hauteurs ESTIMÉES.
 ##   {"cotes": [longueur, demi-largeur, hauteur, plancher sous le quai],
-##    "mur", "bout" (dernier tiers : bandes), "dessous", "charpente", "jambes": matières,
+##    "mur", "bout" (tôles d'âge différent, en rayures : "bandes": [[de, à], …], parts de la longueur depuis la halle),
+##    "ouvert": longueur sans plancher au bout (poutres seules), "dessous", "charpente", "jambes": matières,
 ##    "chevalets": [[z du pied, z haut avant, z haut arrière], …], "piles": [[z, largeur, longueur], …]}   z : m devant la halle
 ## Repère : celui de l'enveloppe ; le couloir va de z = 0 à z = −longueur.
 
@@ -18,19 +19,28 @@ static func construire(lg: LigneRemontee, n: Node3D, f: Dictionary) -> void:
 	var z1: float = 0.33                       # (contre la façade de la halle)
 	var ch: String = f["charpente"]
 	var ds: String = f["dessous"]
-	# longs pans nervurés : tôle claire, puis bandes alternées au bout (tôles remplacées, photos)
-	var zb: float = -l * 0.66
+	# longs pans nervurés : tôle claire, et panneaux rayés de tôles plus anciennes (photos)
+	var ouv: float = f.get("ouvert", 0.0)
 	for sx in [-1.0, 1.0]:
 		var o: Vector2 = Vector2(sx, 0)
-		GareFunitel._bande(n, Vector2(sx * w, zb), Vector2(sx * w, z1), o, y0, 0.0, {"h": h, "m": f["mur"], "cadre": f["mur"], "pas": 0.55})
-		var k: int = 6
-		for i in range(k):
-			var a: float = lerpf(zb, -l, float(i) / k)
-			var b: float = lerpf(zb, -l, (i + 1.0) / k)
-			var m: String = f["mur"] if i % 2 == 1 else f["bout"]
-			GareFunitel._bande(n, Vector2(sx * w, b), Vector2(sx * w, a), o, y0, 0.0, {"h": h, "m": m, "cadre": m, "pas": 0.55})
+		GareFunitel._bande(n, Vector2(sx * w, -l), Vector2(sx * w, z1), o, y0, 0.0, {"h": h, "m": f["mur"], "cadre": f["mur"], "pas": 0.55})
+		for bd in f.get("bandes", [[0.66, 1.0]]):
+			var za: float = float(bd[0]) * l
+			var k: int = maxi(1, int(round((float(bd[1]) * l - za) / 1.13)))
+			var p: float = (float(bd[1]) * l - za) / k
+			for i in range(k):
+				# (une nervure sur deux passée ou rouillée)
+				RemonteeKit.boite_en(n, Vector3(0.05, h - 0.10, p * 0.30), Vector3(sx * (w + 0.13), y0 + h * 0.5, -(za + (i + 0.30) * p)), f["bout"])
+				RemonteeKit.boite_en(n, Vector3(0.05, h - 0.10, p * 0.14), Vector3(sx * (w + 0.13), y0 + h * 0.5, -(za + (i + 0.72) * p)), "tole_grise")
 	# plancher, longerons et traverses du dessous
-	RemonteeKit.boite_en(n, Vector3(2.0 * w, 0.14, l + z1), Vector3(0, y0 - 0.07, (z1 - l) * 0.5), ds)
+	RemonteeKit.boite_en(n, Vector3(2.0 * w, 0.14, l - ouv + z1), Vector3(0, y0 - 0.07, (z1 - l + ouv) * 0.5), ds)
+	if ouv > 0.0:
+		# bout sans plancher : passerelle de service et main courante en travers du nez
+		RemonteeKit.boite_en(n, Vector3(2.0 * w, 0.05, 0.7), Vector3(0, y0 - 0.9, -l - 0.35), "galva_sombre")
+		for yy in [-0.45, 0.10]:
+			RemonteeKit.boite_en(n, Vector3(2.0 * w, 0.05, 0.05), Vector3(0, y0 + yy, -l - 0.68), "galva_sombre")
+		for x in [-w, -w * 0.33, w * 0.33, w]:
+			RemonteeKit.boite_en(n, Vector3(0.05, 1.0, 0.05), Vector3(x, y0 - 0.4, -l - 0.68), "galva_sombre")
 	for x in [-w + 0.2, -w * 0.35, w * 0.35, w - 0.2]:
 		RemonteeKit.boite_en(n, Vector3(0.26, 0.75, l), Vector3(x, y0 - 0.50, -l * 0.5), ds)
 	var nt: int = int(l / 3.0)
@@ -61,8 +71,8 @@ static func construire(lg: LigneRemontee, n: Node3D, f: Dictionary) -> void:
 		RemonteeKit.boite_en(n, Vector3(0.12, 0.14, l), Vector3(x, yt - 0.08, -l * 0.5), ch)
 	# bout ouvert : cadre, et barre d'appui en travers
 	for sx in [-1.0, 1.0]:
-		RemonteeKit.boite_en(n, Vector3(0.34, h + 0.5, 0.30), Vector3(sx * (w - 0.05), y0 + h * 0.5 - 0.1, -l), ds)
-	RemonteeKit.boite_en(n, Vector3(2.0 * w + 0.3, 0.45, 0.30), Vector3(0, yt - 0.05, -l), ds)
+		RemonteeKit.boite_en(n, Vector3(0.34, h + 0.5, 0.30), Vector3(sx * (w - 0.05), y0 + h * 0.5 - 0.1, -l), f["mur"])
+	RemonteeKit.boite_en(n, Vector3(2.0 * w + 0.3, 0.45, 0.30), Vector3(0, yt - 0.05, -l), f["mur"])
 	RemonteeKit.boite_en(n, Vector3(2.0 * w, 0.5, 0.30), Vector3(0, y0 - 0.2, -l), ds)
 	# chevalets : deux jambes par côté, en V dans le sens de la ligne, resserrées au pied
 	var m: String = f["jambes"]

@@ -18,7 +18,7 @@ extends RefCounted
 ##    "flancs": bool (false : longs pans ouverts entre les poteaux), "auvent_m": matière du toit des auvents,
 ##    "salle_haut": m en plus pour la salle des poulies,
 ##    "ailes": [{"x", "z": centre (repère de la gare), "l", "p": largeur et longueur, "angle": degrés, "h": hauteur, "y": sol,
-##        "murs": [bande, …], "toit", "forme_toit", "faite", "fleche", "neige", "ouverte": toit sur poteaux, sans mur}]   corps de bâtiment accolés (garage…),
+##        "murs": [bande, …], "toit", "forme_toit", "faite", "fleche", "neige", "ouverte": toit sur poteaux, sans mur, "garage": GareGarage}]   corps de bâtiment accolés (garage…),
 ##    "verriere": matière du treillis   forme ouverte : toit vitré au-dessus des quais, "verriere_ronde": bool,
 ##    "vitres": bool   forme ouverte : longs pans vitrés sur un soubassement, une porte de chaque côté,
 ##    "pilotis": {"m": matière, "piles": [[z haut avant, z haut arrière, z pied avant, z pied arrière, demi-largeur au pied], …]}
@@ -91,7 +91,15 @@ static func construire(lg: LigneRemontee, g: Node3D, aval: bool) -> void:
 		GareGalerie.construire(lg, n, f["galerie"])
 	if aval and f.has("socle"):
 		GareSocle.construire(lg, n, f["socle"])
-	MeshMerge.merge(n, [], "Halle")
+	var garages: Array = []
+	for a in f.get("ailes", []):
+		if a.has("garage"):
+			var w: Node3D = Node3D.new()
+			w.transform = _repere_aile(a)
+			n.add_child(w)
+			garages.append(w)
+			GareGarage.construire(w, a, f.get("charpente", "galva_pylone"), lg.livree_ligne())
+	MeshMerge.merge(n, garages, "Halle")
 	var corps: StaticBody3D = StaticBody3D.new()
 	corps.name = "CollisionsHalle"
 	corps.collision_layer = CollisionsJeu.COUCHE_DECOR
@@ -200,6 +208,10 @@ static func boites(lg: LigneRemontee, f: Dictionary, aval: bool) -> Array:
 		if bool(a.get("ouverte", false)):
 			continue
 		var ta: Transform3D = _repere_aile(a)
+		if a.has("garage"):
+			for b in GareGarage.boites(a):
+				out.append([b[0], ta * (b[1] as Vector3), ta.basis])
+			continue
 		out.append([Vector3(a["l"], float(a["h"]) + 3.0, a["p"]), ta * Vector3(0, (float(a["h"]) - 3.0) * 0.5, 0), ta.basis])
 	if aval and f.has("socle"):
 		out.append_array(GareSocle.boites(lg, f["socle"]))
@@ -239,9 +251,16 @@ static func boites(lg: LigneRemontee, f: Dictionary, aval: bool) -> Array:
 
 ## Tronçons pleins du bas d'un mur latéral : [z0, z1] ; une porte vers le demi-tour si la fiche en a une.
 ## (gare à l'étage : la porte du porche seulement, à droite)
+static func _garage(f: Dictionary, sx: float) -> bool:
+	for a in f.get("ailes", []):
+		if a.has("garage") and float(a["x"]) * sx > 0.0:
+			return true
+	return false
+
+
 static func _cote(f: Dictionary, c: Dictionary, sx: float) -> Array:
 	var z1: float = c["zf"]
-	if not bool(f.get("porte_cote", false)) or (f.has("socle") and sx < 0.0):
+	if not bool(f.get("porte_cote", false)) or (f.has("socle") and sx < 0.0 and not _garage(f, sx)):
 		return [[c["z0"], z1]]
 	var zp: float = c["zp"]
 	return [[c["z0"], zp - 3.0 - PORTE_COTE], [zp - 3.0, z1]]
@@ -366,15 +385,21 @@ static func _aile(n: Node3D, a: Dictionary) -> void:
 				RemonteeKit.boite_en(w, Vector3(0.45, H + 1.5, 0.45), Vector3(sx * (hx - 0.4), H * 0.5 - 0.75, sz * (hz - 0.4)), String(murs[0]["m"]))
 		_toit(w, a, hx, -hz, hz, H, String(murs[-1]["m"]))
 		return
+	var creux: bool = a.has("garage")
 	RemonteeKit.boite_en(w, Vector3(2.0 * hx - 0.1, 8.0, 2.0 * hz - 0.1), Vector3(0, -3.88, 0), "beton")      # (dalle 12 cm au-dessus de la neige nivelée : jamais confondues)
 	var y: float = 0.0
 	var e: float = 0.0
 	for b in murs:
 		for s in [[Vector2(hx, -hz), Vector2(hx, hz), Vector2(1, 0)], [Vector2(-hx, -hz), Vector2(-hx, hz), Vector2(-1, 0)],
 				[Vector2(-hx, hz), Vector2(hx, hz), Vector2(0, 1)], [Vector2(-hx, -hz), Vector2(hx, -hz), Vector2(0, -1)]]:
+			if creux and (s[2] as Vector2).x * GareGarage.cote_halle(a) > 0.5:
+				continue                   # (garage : ouvert sur la halle, dont le mur ferme ce côté)
 			_bande(w, s[0], s[1], s[2], y, e, b)
 		y += float(b["h"])
 		e += float(b.get("dx", 0.0))
+	if creux and (a["garage"] as Dictionary).has("plein"):
+		var pl: Array = a["garage"]["plein"]
+		RemonteeKit.boite_en(w, Vector3(pl[0], pl[1], 0.5), Vector3(GareGarage.cote_halle(a) * (hx - float(pl[0]) * 0.5), float(pl[1]) * 0.5, -hz - 0.16), String(a["garage"].get("plein_m", "beton")))
 	_toit(w, a, hx + e, -hz - e, hz + e, H, String(murs[-1]["m"]))
 
 

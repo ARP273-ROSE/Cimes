@@ -1824,7 +1824,7 @@ static func _bandes_mur(v: Variant) -> Array:
 	if not v is Array or (v as Array).size() > 8:
 		return l
 	for b in v:
-		if b is Dictionary and _nombre_dans(b.get("h"), 0.1, 12.0) and RemonteeKit.COULEURS.has(String(b.get("m", ""))):
+		if b is Dictionary and _nombre_dans(b.get("h"), 0.1, 12.0) and (RemonteeKit.COULEURS.has(String(b.get("m", ""))) or String(b.get("m", "")) == "vitre"):
 			var q: Dictionary = {"h": float(b["h"]), "m": String(b["m"])}
 			if _nombre_dans(b.get("dx"), -3.0, 3.0):
 				q["dx"] = float(b["dx"])
@@ -1931,6 +1931,8 @@ static func _halles(v: Variant) -> Dictionary:
 		if bout == "aval" and sc is Dictionary and _cotes_dans(sc.get("rampe"), [[2.0, 8.0], [0.02, 0.2], [4.0, 40.0]]) \
 				and _cotes_dans(sc.get("porche"), [[4.0, 40.0], [6.0, 50.0]]) and float(sc["porche"][0]) >= float(sc["rampe"][2]) and float(sc["porche"][1]) > float(sc["porche"][0]) + 1.0:
 			var es: Dictionary = {"m": String(sc.get("m", "")) if RemonteeKit.COULEURS.has(String(sc.get("m", ""))) else "beton", "rampe": _reels(sc["rampe"]), "porche": _reels(sc["porche"])}
+			if sc.get("brut") is bool:
+				es["brut"] = sc["brut"]
 			if _cotes_dans(sc.get("loge"), [[0.0, 40.0], [2.0, 50.0], [1.0, 6.0]]) and float(sc["loge"][1]) > float(sc["loge"][0]) + 1.0:
 				es["loge"] = _reels(sc["loge"])
 			var ps: Array = []
@@ -1947,6 +1949,10 @@ static func _halles(v: Variant) -> Dictionary:
 			var eg: Dictionary = {"cotes": _reels(ga["cotes"])}
 			for k in ["mur", "bout", "dessous", "charpente", "jambes"]:
 				eg[k] = String(ga.get(k, "")) if RemonteeKit.COULEURS.has(String(ga.get(k, ""))) else "tole_grise"
+			if _nombre_dans(ga.get("ouvert"), 0.0, 20.0):
+				eg["ouvert"] = float(ga["ouvert"])
+			if ga.get("bandes") is Array and (ga["bandes"] as Array).size() <= 4:
+				eg["bandes"] = (ga["bandes"] as Array).filter(func(q: Variant) -> bool: return _cotes_dans(q, [[0.0, 1.0], [0.0, 1.0]]) and float(q[1]) > float(q[0])).map(func(q: Variant) -> Array: return _reels(q))
 			for k in ["chevalets", "piles"]:
 				var la: Array = []
 				if ga.get(k) is Array and (ga[k] as Array).size() <= 3:
@@ -2025,6 +2031,14 @@ static func _ailes_gare(v: Variant) -> Array:
 		for k in ["neige", "ouverte"]:
 			if a.get(k) is bool:
 				e[k] = a[k]
+		# garage de cabines (GareGarage)
+		var ga: Variant = a.get("garage")
+		if ga is Dictionary and _nombre_dans(ga.get("y"), 0.0, 8.0) and _nombre_dans(ga.get("voies"), 1.0, 6.0) and _nombre_dans(ga.get("cabines"), 0.0, 40.0):
+			var eg: Dictionary = {"y": float(ga["y"]), "voies": int(ga["voies"]), "cabines": int(ga["cabines"])}
+			if _cotes_dans(ga.get("plein"), [[0.5, 20.0], [1.0, 15.0]]):
+				eg["plein"] = _reels(ga["plein"])
+				eg["plein_m"] = String(ga.get("plein_m", "")) if RemonteeKit.COULEURS.has(String(ga.get("plein_m", ""))) else "beton"
+			e["garage"] = eg
 		if bon:
 			out.append(e)
 	return out

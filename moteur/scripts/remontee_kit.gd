@@ -85,6 +85,8 @@ const COULEURS: Dictionary = {
 	"bois_blond": [Color(0.74, 0.55, 0.27), 0.82, 0.0],
 	"crepi_gris": [Color(0.72, 0.69, 0.68), 0.95, 0.0],
 	"tole_grise": [Color(0.40, 0.40, 0.38), 0.55, 0.25],
+	"tole_creme": [Color(0.86, 0.79, 0.60), 0.65, 0.10],        # bac acier crème des années 1970 (photo, Perdrix)
+	"tole_passee": [Color(0.44, 0.36, 0.30), 0.80, 0.05],       # (le même, rouillé par bandes)
 	"tole_brune": [Color(0.17, 0.12, 0.11), 0.60, 0.20],
 	"cuivre_brun": [Color(0.33, 0.24, 0.23), 0.70, 0.15],
 	"bois_meleze": [Color(0.56, 0.36, 0.19), 0.80, 0.0],       # bardage des gares de télécabine
