@@ -3398,9 +3398,17 @@ static var _galet_tournant: ArrayMesh = null
 static func _maillage_galet_tournant() -> ArrayMesh:
 	RemonteeKit.verrou.lock()
 	if _galet_tournant == null:
-		_galet_tournant = RollerMesh.build_galet(true)
+	# (fabriqué verrou rendu : il demande ses matières au fil principal ; voir RemonteeKit.galet)
+	RemonteeKit.verrou.lock()
+	var gm: ArrayMesh = _galet_tournant
 	RemonteeKit.verrou.unlock()
-	return _galet_tournant
+	if gm != null:
+		return gm
+	var neuf: ArrayMesh = RollerMesh.build_galet(true)
+		_galet_tournant = neuf
+	gm = _galet_tournant
+	RemonteeKit.verrou.unlock()
+	return gm
 
 
 func _tourner_cavaliers(delta: float) -> void:

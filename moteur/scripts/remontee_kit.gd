@@ -956,12 +956,20 @@ static var _galet_ligne_mesh: ArrayMesh = null
 static func galet(parent: Node3D, c: Vector3, r: float = 0.21, _l: float = 0.0, _moyeu: String = "",
 		_garniture: String = "", ligne: bool = false) -> void:
 	verrou.lock()
-	if ligne and _galet_ligne_mesh == null:
-		_galet_ligne_mesh = RollerMesh.build_galet_ligne(false)
-	elif not ligne and _galet_mesh == null:
-		_galet_mesh = RollerMesh.build_galet(false)
 	var gm: ArrayMesh = _galet_ligne_mesh if ligne else _galet_mesh
 	verrou.unlock()
+	if gm == null:
+		# (verrou rendu : le galet demande ses matières au fil principal, qui peut attendre ce verrou — le jeu restait
+		# figé pour de bon au chargement, 28/12/2026 ; voir FilPrincipal)
+		var neuf: ArrayMesh = RollerMesh.build_galet_ligne(false) if ligne else RollerMesh.build_galet(false)
+		verrou.lock()
+		if ligne:
+			_galet_ligne_mesh = neuf if _galet_ligne_mesh == null else _galet_ligne_mesh
+			gm = _galet_ligne_mesh
+		else:
+			_galet_mesh = neuf if _galet_mesh == null else _galet_mesh
+			gm = _galet_mesh
+		verrou.unlock()
 	var k: float = r / RollerMesh.R_BANDE
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.mesh = gm

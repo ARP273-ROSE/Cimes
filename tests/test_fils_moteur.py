@@ -101,3 +101,21 @@ def test_pieces_du_relief_attendues_une_seule_fois():
     source = (Path(__file__).resolve().parents[1] / "moteur/scripts/relief_builder.gd").read_text(encoding="utf-8")
     assert "for t in _pieces_taches" not in source
     assert "for k in range(_k_fin, _pieces_taches.size()):\n\t\tFilPrincipal.attendre(_pieces_taches[k])" in source
+
+
+def test_aucune_matiere_demandee_en_tenant_un_verrou():
+    """Un fil qui demande une matière attend le fil principal : s'il tient alors un verrou que le fil principal prend, le
+    jeu reste figé pour de bon (galet des gares sous le verrou du kit, chargement de Chamonix, 28/12/2026)."""
+    demande = re.compile(r"FilPrincipal\.(?:demander|copie)\(|RollerMesh\.(?:build_\w+|materiaux)\(|Modeles3D\.(?:maillages|pieces)\("
+                         r"|RemonteeKit\.(?:mat|mat_couleur)\(")
+    for script in ("remontee_kit.gd", "ligne_remontee.gd", "ligne_remontee_gare.gd", "ligne_remontee_trace.gd", "telepherique.gd",
+                   "vehicule_remontee.gd", "mesh_merge.gd", "modeles_3d.gd", "cabine_moderne.gd", "gare_tcd_moderne.gd",
+                   "livree_midi.gd", "tapis_tsf.gd", "ligne_cuite.gd", "pylone_remontee.gd", "pince.gd"):
+        for fonction, corps in _fonctions((SCRIPTS / script).read_text(encoding="utf-8")).items():
+            tenu = False
+            for ligne in (x.split("#")[0] for x in corps.split("\n")):
+                if re.search(r"verrou\w*\.lock\(\)", ligne):
+                    tenu = True
+                if re.search(r"verrou\w*\.unlock\(\)", ligne):
+                    tenu = False
+                assert not (tenu and demande.search(ligne)), f"{script} : {fonction} demande une matière sous verrou : {ligne.strip()}"
