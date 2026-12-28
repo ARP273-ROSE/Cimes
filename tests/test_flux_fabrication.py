@@ -81,3 +81,13 @@ def test_page_web_refus_de_station_reconnu():
     assert texte.index('rm -f "$copie.station.cuit"') < texte.index("cuire_web.gd -- --station")
     cuire = _texte(RACINE / "moteur_cimes" / "cuire_web.gd")
     assert 'print("CUIRE_WEB ", JSON.stringify(' in cuire and 'printerr("CUIRE_WEB refus' in cuire
+
+
+def test_aucun_essai_n_exige_une_bibliotheque_absente_de_la_fabrication():
+    """La fabrication n'installe ni numpy ni ses voisines : un essai qui les importe d'office l'arrête au bout de
+    quarante minutes (0.2.27, 0.2.30, 0.2.35). Il faut passer par pytest.importorskip."""
+    import re
+    from pathlib import Path
+    motif = re.compile(r"^(?:import|from)\s+(numpy|scipy|PIL|shapely|pyproj|rasterio|cv2|requests|websockets)\b", re.M)
+    fautifs = {f.name: motif.findall(f.read_text(encoding="utf-8")) for f in Path(__file__).parent.glob("test_*.py")}
+    assert not {n: m for n, m in fautifs.items() if m}

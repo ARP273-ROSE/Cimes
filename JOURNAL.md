@@ -1,6 +1,6 @@
 # Journal de Cimes
 
-## 0.2.35 — Haute montagne partout, funitels et pylônes d'après les vrais (28/12/2026)
+## 0.2.36 — Haute montagne partout, funitels et pylônes d'après les vrais (28/12/2026)
 
 - **Haute montagne** : itinéraires complets dans toutes les stations (Vallée Blanche de bout en bout), glaciers sur la carte,
   panneaux au départ et au-dessus des barres ; un bouton de la carte montre les principaux, tous, ou aucun.
