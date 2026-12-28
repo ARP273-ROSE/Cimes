@@ -1,9 +1,11 @@
 """Fiches chiffrées des remontées : lecture d'une copie locale, balanciers, pose des pylônes par la règle."""
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RACINE / "outils"))      # (fiches_remontees appelle axes_remontees)
 spec = importlib.util.spec_from_file_location("fiches_remontees", RACINE / "outils" / "fiches_remontees.py")
 F = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(F)

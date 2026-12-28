@@ -41,7 +41,8 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [ ] deux joueurs à Solaise : écart de 2,8 m ; version des remontées imposée par l'hôte
 - [x] Männlichen (limite de temps du banc) ; côtés d'Olympe et du Jardin Alpin (bd1b492) ; pylônes du Pic Blanc 2 (f900a35) ; véhicules en morceaux au sol pendant leur fabrication (38af2cc)
 - [x] Perdrix 1974 : hauteurs auditées (eaa69b7), gares du bas et du haut, quai et garage vus sur PC, choix ancienne / nouvelle vérifié (h28_A4ver). Reste : sol noir du garage, paquet du Sancy avec le prochain jeu
-- [ ] Perdrix 1974, demande du 28/12 au soir (h28_) : en gare, cabines posées sur un tapis roulant au sol (0,6 m/s, reportage), contour et garages par gravité ; rangement : 70 en bas, 30 en haut, 7 gardées dans le contour du bas (p28_)
+- [x] Perdrix 1974 : cabines posées sur leurs tapis au sol dans les deux gares, contour et lanceur par gravité, machine, contrepoids, garages d'après les plans, atelier (35aa866, 1769ee7, 2e78640) ; `banc_trainage` : vide 3,9 mm au pire, aucune traversée
+- [ ] Perdrix 1974, restes (h28_) : éléments absents vus sur les photos, trajet du joueur de jour et de nuit, P0 à P19 contrôlés, 110 cabines au lieu de 123 à 126, 3,4 m/s ; sons d'époque attendus. **Paquet du Sancy publié seulement après l'accord de l'utilisateur sur les images**
 - [ ] `moteur_cimes/empreintes.json` à régénérer à la fin du lot, après contrôle des 67 groupes changés
 - [ ] cabines de 6 places et moins sur quai bas ; Teppes et Blaireau ; fiches douteuses (Girose, Éterlou, Plaine des Moutons, Orelle-Caron, Planards, École)
 - [x] sols des gares : une seule surface par endroit ou 3 cm d'écart réel (706ff0f) ; Cases et Fontaines relevés (4e1eeee) ; rapport h28_ attendu

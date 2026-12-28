@@ -53,7 +53,8 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Bâtiment à ailes ou à couloir : aucun toit ni plancher au même niveau qu'un autre ou que la neige ; aucune cabine dans un mur (`banc_gabarit_cabines --halle=aval`, puis `amont`) ; pas de plaque de numéro qui flotte devant un pylône à dessin propre.
 - [ ] Famille et vitesse vérifiées pour chaque TSF, TSD, TCD et 3S : la durée du démarrage en dépend (vitesse ÷ accélération du type ; `test_demarrages`, `banc_demarrages`).
 - [ ] Bras de chaque modèle posé sur sa pince (`banc_pinces`) ; porte fermée infranchissable (`banc_sortie_cabine`, étape C) ; gares intermédiaires sans saut (`banc_station`, `banc_arret`).
-- [ ] Entraînement des véhicules en gare lu dans le reportage (pneus, chaîne, tapis au sol, gravité) : une vieille remontée n'a pas forcément celui des modernes.
+- [ ] Clé nouvelle d'une fiche déclarée dans `porte.gd` ET `donnees_station.gd` (sinon ignorée ou refusée) ; pièce posée au sol d'une gare : son dessus au-dessus du sol fini ; intérieur des gares regardé en image (teintes, reflets, poteau devant une porte, garage ouvert sur la halle).
+- [ ] Entraînement des véhicules en gare lu dans le reportage (pneus, chaîne, tapis au sol, gravité) : une vieille remontée n'a pas forcément celui des modernes (réglage `trainage`, `banc_trainage`).
 - Contrôle : `banc_altitude_gares`, `banc_sols_gares`, `banc_acces_gare`, `banc_pinces`, `banc_gabarit_cabines`, `banc_nuit_structures`.
 
 ## 5. Trains et funiculaires
