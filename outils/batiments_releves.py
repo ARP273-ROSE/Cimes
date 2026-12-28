@@ -265,6 +265,10 @@ def ecreter(bats):
     for b in bats:
         hb = b['p'].get('hauteur') or 0.0
         lim = max(1.8 * hb, hb + 7.0) if hb else (9.0 if b['aire'] < 60.0 else math.inf)
+        # (chalet d'un étage sous les sapins : la hauteur de la carte est celle des arbres aussi, le nombre d'étages tranche)
+        et = int(b['p'].get('nombre_d_etages') or 0)
+        if et and hb and b['aire'] < 300.0:
+            lim = min(lim, max(4.0 * et + 9.0, hb + 6.0))
         eglise = style_de(b['p'], b['aire'], 9.0) == 4
         for k in b['corps']:
             (q, pl), c = k, k[0].centroid
@@ -277,6 +281,9 @@ def ecreter(bats):
             continue
         reste = [t[2] for t in surs if t[0] is b]
         bon = float(np.median(reste)) if reste else (b['p'].get('hauteur') or 2.5) + 0.5
+        et = int(b['p'].get('nombre_d_etages') or 0)
+        if not reste and et and b['aire'] < 300.0 and bon > 4.0 * et + 9.0:
+            bon = 3.0 * et + 4.0
         c = k[0].centroid
         k[1] = (b['sol_en'](c.x, c.y) + bon, 0.0, 0.0)
         b['ecrete'] = max(b.get('ecrete', 0.0), h - bon)
