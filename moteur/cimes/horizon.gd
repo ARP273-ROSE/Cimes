@@ -50,7 +50,10 @@ void fragment() {
 
 
 func preparer(lire: Callable) -> bool:
-	var tete: Variant = JSON.parse_string((lire.call("relief_horizon.json") as PackedByteArray).get_string_from_utf8())
+	var entete: PackedByteArray = lire.call("relief_horizon.json")
+	if entete.is_empty():
+		return false       # (station sans horizon lointain : rien d'anormal)
+	var tete: Variant = JSON.parse_string(entete.get_string_from_utf8())
 	var brut: PackedByteArray = lire.call("relief_horizon.f32")
 	if not (tete is Dictionary) or brut.is_empty() or brut.size() > TAILLE_MAX:
 		return false
