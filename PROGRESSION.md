@@ -25,7 +25,8 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [x] chargement de Chamonix deux fois plus court (0d911ce à d191442) : écran levé à 31 s au lieu de 62 (trois passages chacun), plus longue image 0,8 s au lieu de 8,6 à 9,8 ; 3 Vallées 33,5 → 26 s. Restes : fermeture en plein chargement (o28_x1 à x5), PC à 4 fils, page web, contrôle HD en parallèle après reconstruction de la bibliothèque, images de 0,4 à 0,8 s
 - [x] machine lente (d8615d9) : les morceaux de voie ferrée étaient posés un par image, d'où des minutes d'attente à Chamonix ; machine lente IMITÉE sur le NAS (4 fils, 60 ms par image) : 86 à 104 s → 37,5 s ; page web : le skieur ne tombe plus sous la neige à l'arrivée
 - [x] fermeture en plein chargement sur PC : cinq moments différents à Chamonix, code 0 chaque fois
-- [ ] chargement, à faire au retour du PC : Chamonix et 3 Vallées avec d8615d9 (temps, gels, images), gain du contrôle HD en parallèle ; mémoire vive au pire 3,9 à 4,1 Go (à surveiller sur 8 Go) ; web : remontée voisine posée après l'écran
+- [x] chargement avec le code final (d8615d9) sur PC : Chamonix 3 fois et 3 Vallées 2 fois, BANC_GELS_OK ; en jeu, pire image 0,14 à 0,22 s
+- [ ] chargement, restes : gain du contrôle HD en parallèle ; une image de 1,2 s par chargement (la première ?) ; mémoire vive au pire 3,9 Go à Chamonix (à surveiller sur 8 Go) ; PC lent réel ; web : remontée voisine posée après l'écran
 - [x] **0.2.37 de secours en ligne le 28/12 à 13 h 40** (tag v0.2.37, 6e30450 ; 7 chargements réels sur le PC, tous complets ou en jeu) : jeu figé au chargement dans les 0.2.35 et 0.2.36 (verrou tenu en attendant le fil principal), fermeture pendant le chargement, relief HD sous 500 m. Le gros lot (lanceur, bâtiments, pannes, chargement…) devient la **0.2.38**
 
 **Étape 2 — défauts connus des remontées, tous les bancs au vert**
@@ -39,7 +40,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [ ] pannes, restes : balancement par le vent non vu en image ; page web, plusieurs joueurs, tunnel éteint non vus ; givre, câble sorti et fumée pas dessinés
 - [ ] deux joueurs à Solaise : écart de 2,8 m ; version des remontées imposée par l'hôte
 - [x] Männlichen (limite de temps du banc) ; côtés d'Olympe et du Jardin Alpin (bd1b492) ; pylônes du Pic Blanc 2 (f900a35) ; véhicules en morceaux au sol pendant leur fabrication (38af2cc)
-- [ ] Perdrix 1974 : hauteurs auditées (eaa69b7), images de la gare du bas et des garages à voir, puis paquet du Sancy
+- [x] Perdrix 1974 : hauteurs auditées (eaa69b7), gares du bas et du haut, quai et garage vus sur PC, choix ancienne / nouvelle vérifié (h28_A4ver). Reste : sol noir du garage, paquet du Sancy avec le prochain jeu
 - [ ] `moteur_cimes/empreintes.json` à régénérer à la fin du lot, après contrôle des 67 groupes changés
 - [ ] cabines de 6 places et moins sur quai bas ; Teppes et Blaireau ; fiches douteuses (Girose, Éterlou, Plaine des Moutons, Orelle-Caron, Planards, École)
 - [x] sols des gares : une seule surface par endroit ou 3 cm d'écart réel (706ff0f) ; Cases et Fontaines relevés (4e1eeee) ; rapport h28_ attendu
