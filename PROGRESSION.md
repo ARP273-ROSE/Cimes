@@ -15,7 +15,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [x] `bench_perf_3d.gd` repris du projet frère, vert ; mise à jour 0.2.33 → 0.2.36 réussie sur le PC de l'utilisateur, décors intacts, Sancy ouvert et refermé
 - [x] relief HD des Portes du Soleil enfin accepté par le jeu (92d70c8 : borne à 500 m d'altitude) ; bibliothèques reconstruites, vérifié sur le PC
 - [x] bâtiments réalistes : pilote Val Thorens fait et montré le 28/12 (5202ed7, be153e2, 6492017, b4353aa) : écart de toit médian 2,53 → 0,11 m, 98 façades sur 368 lues sur photo, le reste ESTIMÉ ; donnée à copier dans target/releves/les-3-vallees/moteur au prochain paquet (build/batiments/). Reste : murs presque noirs la nuit, blancs trop vifs, routes. **Validé par l'utilisateur le 28/12** : extension village par village (b29_)
-- [ ] accélérations par type (demande du 28/12) : 50 s pour toutes aujourd'hui (`T_DEMARRAGE`) ; TSF, TCD, TSD et 3S à régler d'après les relevés de l'utilisateur (v28_). **Funiculaires, téléphériques et téléskis : ne pas toucher à leurs accélérations sans lui demander**
+- [x] accélérations par type (9093c90) : TSD 0,16 m/s² (10 reprises mesurées), TCD 0,17 (une mesure), TSF 0,20 et 3S 0,15 (ESTIMÉS) ; un TSF démarre en 11,5 s au lieu de 50. Restes : deux postes en réseau, portillons et cadence ; mesures à demander à l'utilisateur (arrêt complet en TSF et en 3S) ; funitel laissé à 50 s, à lui demander. **Funiculaires, téléphériques et téléskis : ne pas toucher à leurs accélérations sans lui demander**
 - [ ] belles églises savoyardes (demande du 28/12) : clochers à bulbe et flèches d'après relevés et photos, style propre à chaque région (e28_)
 
 **Étape 2 — défauts connus des remontées, tous les bancs au vert**

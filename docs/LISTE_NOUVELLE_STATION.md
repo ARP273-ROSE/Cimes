@@ -50,6 +50,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Rangement des véhicules de chaque débrayable renseigné (contour des gares, garage accolé, souterrain, partiel) : reportage, puis emprise des bâtiments ; sinon ESTIMÉ. Station ajoutée à DOMAINES de `rangement_vehicules.py`, puis `rapprocher`, `batiments`, `calculer`, `bilan` ; contradictions relues (`test_rangement_vehicules`).
 - [ ] Funitels : câble DANS les quatre mors, 1,2 cm d'écart au plus (`banc_pinces_funitel`, une ligne à la fois).
 - [ ] Bâtiment à ailes ou à couloir : aucun toit ni plancher au même niveau qu'un autre ou que la neige ; aucune cabine dans un mur (`banc_gabarit_cabines --halle=aval`, puis `amont`) ; pas de plaque de numéro qui flotte devant un pylône à dessin propre.
+- [ ] Famille et vitesse vérifiées pour chaque TSF, TSD, TCD et 3S : la durée du démarrage en dépend (vitesse ÷ accélération du type ; `test_demarrages`, `banc_demarrages`).
 - Contrôle : `banc_altitude_gares`, `banc_sols_gares`, `banc_acces_gare`, `banc_pinces`, `banc_gabarit_cabines`, `banc_nuit_structures`.
 
 ## 5. Trains et funiculaires
@@ -115,3 +116,5 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 28/12/2026 | câble à côté des pinces des funitels (11 cm) | étape 4, câble dans les quatre mors |
 | 28/12/2026 | paquet du Sancy refusé par la version en ligne (réglage inconnu) | étape 10, ordre de publication |
 | 28/12/2026 | relief HD des Portes du Soleil refusé par le jeu : vallée sous 500 m | étape 10, décor ouvert par le jeu ; `test_relief_hd_altitudes` |
+| 28/12/2026 | toutes les remontées démarraient en 50 s | étape 4, famille et vitesse vérifiées |
+| 28/12/2026 | sapins dans le passage des cabines avec le décor HD | étape 4 et 6, `banc_degagement` |
