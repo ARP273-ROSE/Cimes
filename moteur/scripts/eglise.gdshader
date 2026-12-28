@@ -201,7 +201,8 @@ void fragment() {
 		c = mix(c, vec3(0.93, 0.94, 0.98), ne);
 		rugueux = mix(rugueux, 0.9, ne);
 		metal *= 1.0 - ne;
-		plein = 0.25;
+		// (une flèche ou un bulbe reçoit les projecteurs du clocher ; un toit de nef, presque rien)
+		plein = mix(0.9, 0.25, smoothstep(0.35, 0.65, n_monde.y));
 	}
 	if (g == 4) { plein = 0.10; }
 	// (la nuit, même loi que les façades des villages : facade.gdshader)
@@ -209,16 +210,17 @@ void fragment() {
 	vec3 c_nuit = c;
 	if (g != 4) {
 		float lc = max(dot(c, vec3(0.21, 0.72, 0.07)), 1e-4);
-		c_nuit = mix(vec3(lc), c, 0.45) * (pow(lc, 0.20) / lc) * (1.0 - step(0.0, -plein) * 0.75);
+		// (plus tassé que les villages : la pierre et les flèches sombres se détachent du ciel, toujours sous la neige)
+		c_nuit = mix(vec3(lc), c, 0.45) * (pow(lc, 0.13) * 0.97 / lc) * (1.0 - step(0.0, -plein) * 0.75);
 		float loi_neige = 0.36 + 0.74 * max(normalize(pn_soleil).y, 0.0);
 		loi = clamp(loi, 0.92 * loi_neige, loi_neige);
 	}
 	float k_lampes = g == 4 ? 0.06 : 0.35;
 	ALBEDO = pow(max(mix(c, c_nuit, nuit), 0.0), vec3(GAMMA_IMAGE)) * mix(1.0, k_lampes, nuit);
 	// projecteurs au pied des murs : clarté qui tombe avec la hauteur, puis un rappel dans le clocher
-	float proj = 0.27 * exp(-max(haut, 0.0) / 8.0) + 0.10 * smoothstep(9.0, 17.0, haut);
+	float proj = 0.30 * exp(-max(haut, 0.0) / 9.0) + 0.20 * smoothstep(8.0, 16.0, haut) * exp(-max(haut - 16.0, 0.0) / 14.0);
 	proj *= plein * (0.45 + 0.55 * smoothstep(0.5, -0.2, n_monde.y)) * (0.75 + 0.25 * bruit(vec2(u * 0.35, 1.0)));
-	EMISSION = pow(max(lueur + (c_nuit * pn_jour * loi * (1.0 - k_lampes) + c * vec3(1.0, 0.80, 0.54) * proj * eclaire) * nuit, 0.0), vec3(GAMMA_IMAGE));
+	EMISSION = pow(max(lueur + (c_nuit * pn_jour * loi * (1.0 - k_lampes) + mix(c, c_nuit, 0.45) * vec3(1.0, 0.80, 0.54) * proj * eclaire) * nuit, 0.0), vec3(GAMMA_IMAGE));
 	ROUGHNESS = rugueux;
 	METALLIC = metal * (1.0 - nuit);
 	SPECULAR = 0.3;

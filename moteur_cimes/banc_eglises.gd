@@ -24,6 +24,7 @@ var _vues: Array = []
 var _attente: int = 0
 var _pose: Node3D = null
 var _repli: bool = false
+var _revers: float = 1.0
 var _compat: bool = false
 
 
@@ -37,6 +38,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--fichier="):
 			_fichier = a.trim_prefix("--fichier=")
+		elif a == "--revers":                 # vue de l'autre côté
+			_revers = -1.0
 		elif a == "--repli":
 			_repli = true
 		elif a.begins_with("--vitrine"):
@@ -216,12 +219,25 @@ func _image() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = am
 	_pose.add_child(mi)
+	var ha: Array = EG.halo(e, func(_p: Vector2) -> float: return 0.0)
+	if not (ha[0] as PackedVector3Array).is_empty():
+		var tb: Array = []
+		tb.resize(Mesh.ARRAY_MAX)
+		tb[Mesh.ARRAY_VERTEX] = ha[0]
+		tb[Mesh.ARRAY_COLOR] = ha[1]
+		var mh := ArrayMesh.new()
+		mh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tb)
+		mh.surface_set_material(0, EG.matiere_halo())
+		var ml := MeshInstance3D.new()
+		ml.mesh = mh
+		ml.transform = Transform3D(Basis(Vector3((e["axe"] as Vector2).x, 0, -(e["axe"] as Vector2).y), Vector3.UP, Vector3((e["axe"] as Vector2).y, 0, (e["axe"] as Vector2).x)), Vector3.ZERO)
+		_pose.add_child(ml)
 	var bo: AABB = am.get_aabb()
 	var h: float = bo.end.y
 	var d: float = maxf(maxf(h, bo.size.z * 1.1), bo.size.x * 0.75) * 1.75 + 6.0
 	var az: float = deg_to_rad(8.0 if _vues[0][1] == "c" else 40.0)
 	var c0: Vector3 = Vector3(bo.get_center().x, h * 0.42, bo.get_center().z)
-	_cam.position = c0 + Vector3(-cos(az) * d, d * 0.10, sin(az) * d)
+	_cam.position = c0 + Vector3(-cos(az) * d, d * 0.10, sin(az) * d * _revers)
 	_cam.look_at(c0)
 	# lumière du jeu (main.gd, _maj_jour et _regler_ambiance ; CycleJour), refaite ici sans la station : Soleil à 35 degrés, ou
 	# nuit sans Lune à 21 h 36

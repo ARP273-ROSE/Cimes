@@ -25,6 +25,10 @@ const ARGUMENTS: Dictionary = {"V": 14, "A": 12, "B": 9, "P": 9, "C": 7, "F": 9,
 
 static var _present: Dictionary = {}
 static var _matiere: ShaderMaterial = null
+static var _matiere_halo: ShaderMaterial = null
+const COULEUR_HALO: Color = Color(1.0, 0.80, 0.52)
+const HALO_PORTE: float = 0.42                 # racine de la clarté ajoutée au centre (comme les villages) — ESTIMÉ
+const HALO_MUR: float = 0.36
 
 var eglises: Array = []                        # [{n, c, axe, e, r, teintes}, …]
 var _a_faire: Array = []
@@ -37,6 +41,8 @@ var _reste_coups: int = 0
 var _son: AudioStreamPlayer3D = null
 var n_tri: Vector2i = Vector2i.ZERO            # triangles de près, de loin (bancs)
 var pretes: bool = false
+var _sol: Callable = Callable()
+var _halos: Array = []                         # lueurs des projecteurs sur la neige, éteintes avec eux
 
 
 ## Coupé tant que ces églises n'ont pas été vues dans les stations : « --eglises » les allume. (À retirer une fois vues.)
@@ -65,6 +71,16 @@ static func matiere() -> ShaderMaterial:
 			m.resource_name = "eglise"
 			return m)
 	return _matiere
+
+
+static func matiere_halo() -> ShaderMaterial:
+	if _matiere_halo == null:
+		_matiere_halo = FilPrincipal.demander(func() -> ShaderMaterial:
+			var m := ShaderMaterial.new()
+			m.shader = load("res://scripts/halo_village.gdshader")
+			m.resource_name = "eglise_halo"
+			return m)
+	return _matiere_halo
 
 
 static func _nombre(v: Variant, lim: float) -> bool:
@@ -162,6 +178,7 @@ func construire(sol: Callable) -> void:
 		pretes = true
 		set_process(false)
 		return
+	_sol = sol
 	for e in eglises:
 		_asseoir(e, sol)
 	_a_faire = eglises.duplicate()
@@ -199,7 +216,10 @@ func _regler_heure() -> void:
 	var h: float = HeureJeu.heure()
 	var m: ShaderMaterial = matiere()
 	m.set_shader_parameter("heure", h)
-	m.set_shader_parameter("eclaire", 0.0 if h >= HEURE_EXTINCTION and h < HEURE_REPRISE else 1.0)
+	var eteint: bool = h >= HEURE_EXTINCTION and h < HEURE_REPRISE
+	m.set_shader_parameter("eclaire", 0.0 if eteint else 1.0)
+	for l in _halos:
+		(l as Node3D).visible = not eteint
 	_sonner(h)
 
 
@@ -258,7 +278,74 @@ func _avancer() -> void:
 	_en_cours = _a_faire[k]
 	_a_faire.remove_at(k)
 	_boite = [null, null]
+	_poser_halo(_en_cours)
 	_tache = WorkerThreadPool.add_task(_calculer.bind(_en_cours, _boite), false, "église")
+
+
+## Lueur des projecteurs sur la neige, devant la porte et le long des grands murs : cuite dans la couleur des sommets (matière des
+## halos de village), aucune vraie lumière. Rend [positions autour du centre, couleurs].
+static func halo(e: Dictionary, sol: Callable) -> Array:
+	var places: Array = []                    # [u, w, direction du mur, rayon, force]
+	for p in e["e"]:
+		if p[0] == "P" and int(p[5]) == 15 and float(p[3]) < 30.0 and places.size() < 2:
+			places.append([float(p[1]) * 0.01, float(p[2]) * 0.01, deg_to_rad(float(p[4])), 6.0, HALO_PORTE])
+	for p in e["e"]:
+		if p[0] == "V":                       # (la nef : premier volume)
+			var l: float = float(p[2] - p[1]) * 0.01
+			if l > 12.0:
+				for f in [0.28, 0.72]:
+					places.append([float(p[1]) * 0.01 + l * f, float(p[3]) * 0.01, -PI * 0.5, 6.5, HALO_MUR])
+					places.append([float(p[1]) * 0.01 + l * f, float(p[4]) * 0.01, PI * 0.5, 6.5, HALO_MUR])
+			break
+	var ax: Vector2 = e["axe"]
+	var tr: Vector2 = Vector2(-ax.y, ax.x)
+	var v: PackedVector3Array = PackedVector3Array()
+	var co: PackedColorArray = PackedColorArray()
+	for q in places:
+		var m: Vector2 = ax * float(q[0]) + tr * float(q[1])
+		var nm: Vector2 = ax * cos(q[2]) + tr * sin(q[2])
+		var pts: Array = []
+		var o: Vector2 = m + nm * 1.4
+		for k in range(4):
+			for i in range(1 if k == 0 else 10):
+				var d: Vector2 = o + Vector2.from_angle(TAU * float(i) / 10.0) * (float(q[3]) * float(k) / 3.0)
+				d -= nm * minf((d - m).dot(nm), 0.0)
+				var x: float = 1.0 - float(k) / 3.0
+				pts.append([Vector3(d.x, float(sol.call((e["c"] as Vector2) + d)) + 0.12 - float(e["y"]), d.y), float(q[4]) * x * (0.6 + 0.4 * x)])
+		for k in range(3):
+			for i in range(10):
+				var j: int = (i + 1) % 10
+				var a0: int = 0 if k == 0 else 1 + 10 * (k - 1) + i
+				var a1: int = 0 if k == 0 else 1 + 10 * (k - 1) + j
+				var b0: int = 1 + 10 * k + i
+				var b1: int = 1 + 10 * k + j
+				for s in ([a0, b0, b1] if k == 0 else [a0, b0, b1, a0, b1, a1]):
+					v.append(pts[s][0])
+					var f: float = pts[s][1]
+					co.append(Color(COULEUR_HALO.r * f, COULEUR_HALO.g * f, COULEUR_HALO.b * f))
+	return [v, co]
+
+
+func _poser_halo(e: Dictionary) -> void:
+	var h: Array = halo(e, _sol)
+	if (h[0] as PackedVector3Array).is_empty():
+		return
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = h[0]
+	arr[Mesh.ARRAY_COLOR] = h[1]
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	am.surface_set_material(0, matiere_halo())
+	var mi := MeshInstance3D.new()
+	mi.name = "Eglise_lueur_%d_%d" % [roundi((e["c"] as Vector2).x), roundi((e["c"] as Vector2).y)]
+	mi.mesh = am
+	mi.position = Vector3((e["c"] as Vector2).x, e["y"], (e["c"] as Vector2).y)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 900.0
+	add_child(mi)
+	_halos.append(mi)
+	_t_heure = minf(_t_heure, 0.0)
 
 
 static func _calculer(e: Dictionary, boite: Array) -> void:
