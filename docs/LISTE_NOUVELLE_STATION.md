@@ -97,7 +97,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Images regardées : départ, chaque gare principale, chaque édifice, un vol au-dessus du domaine.
 - [ ] Fluidité et mémoire comparées à une station de même taille ; essai sur une machine à quatre cœurs.
 - [ ] Page web : chargement, câbles et tunnels présents, durée sur tablette.
-- [ ] Pannes : aucune par beau temps sans cause ; passagers, urgence, recul et vent donnent cause, message, effet et reprise (`banc_pannes_physique --lignes=CLÉ`, images avec `--sorties=DOSSIER`) ; funiculaires : `banc_pannes_funi`. Nouvelle panne : fiche dans `PhysiquePannes.FICHES` et ligne dans `docs/PANNES.md`.
+- [ ] Pannes : aucune par beau temps sans cause ; passagers, urgence, recul et vent donnent cause, message, effet et reprise (`banc_pannes_physique --lignes=CLÉ`, images avec `--sorties=DOSSIER`)  ; vent de travers : message si et seulement si 8,6° est passé, vitesse gardée si le vent est ignoré (`--essais=vent`, sans `--fixed-fps`); funiculaires : `banc_pannes_funi`. Nouvelle panne : fiche dans `PhysiquePannes.FICHES` et ligne dans `docs/PANNES.md`.
 - Contrôle : `banc_station`, `banc_traversee`, `banc_correspondance`, `banc_reseau_joueur`, `banc_fluidite`, `banc_fermetures`.
 
 ## 10. Publier
