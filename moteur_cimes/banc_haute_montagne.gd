@@ -1,6 +1,7 @@
 ## Itinéraires de haute montagne et anciennes pistes : carte dézoomée (montrés, cachés), départ d'un itinéraire vu du
 ## skieur, et relevé du sol le long de chaque tracé (marches infranchissables, bouts hors du relief).
 ##   godot --path moteur -s cimes/banc_haute_montagne.gd -- --mode=normal --station=X.cimes --nom=Vallée [--remontee=clé] --capture=DOSSIER
+## --panneau : seulement le panneau du départ (rendu sans carte graphique : une seule vue).
 ## --nom : début du nom du tracé regardé (défaut : le plus long) ; --recul=M : distance de la vue d'ensemble (300 m).
 extends SceneTree
 
@@ -13,6 +14,7 @@ var _sortie: String = ""
 var _nom: String = ""
 var _recul: float = 300.0
 var _k: int = -1
+var _panneau: bool = false
 var _cam: Camera3D = null
 
 
@@ -22,6 +24,8 @@ func _initialize() -> void:
 			_sortie = a.trim_prefix("--capture=")
 		elif a.begins_with("--nom="):
 			_nom = a.trim_prefix("--nom=").to_lower()
+		elif a == "--panneau":
+			_panneau = true
 		elif a.begins_with("--recul="):
 			_recul = float(a.trim_prefix("--recul="))
 	_main = load("res://scenes/main.tscn").instantiate()
@@ -62,6 +66,12 @@ func _tick() -> void:
 	match _etape:
 		0:
 			_bilan(relief)
+			if _panneau:
+				_cam = Camera3D.new()
+				_cam.far = 40000.0
+				get_root().add_child(_cam)
+				_cam.make_current()
+				_etape = 5
 			c.visible = true
 			c.montrer_haute_montagne(1)
 			for i in range(40):
@@ -106,14 +116,23 @@ func _tick() -> void:
 			if _k >= 0:
 				_vue(relief, PistesDonnees.axe(_k), true)
 		6:
-			_photo("vue_ensemble")
+			if _panneau:
+				c.visible = false
+			else:
+				_photo("vue_ensemble")
 			var dom: Node = _main.domaine
 			print("HM panneaux : ", dom.get("n_panneaux_securite"))
-			for e in dom.get_meta("securite", []):
-				if e[0] == "danger" and _cam != null:
-					print("HM danger en ", e[1], ", marche en ", e[3])
-					_cam.look_at_from_position((e[1] as Vector3) - Vector3(e[2].x, 0, e[2].y) * 7.0 + Vector3(0, 1.5, 0), e[1])
-					break
+			# (triangle DANGER d'une barre s'il y en a un ; sinon le panneau hors-piste le plus proche du départ regardé)
+			var pann: Array = dom.get_meta("securite", []).filter(func(e: Array) -> bool: return e[0] == "danger")
+			if pann.is_empty() and _k >= 0:
+				pann = dom.get_meta("securite", []).filter(func(e: Array) -> bool: return e[0] == "hors_piste")
+				var ax: PackedVector2Array = PistesDonnees.axe(_k)
+				var loin_de := func(e: Array) -> float: return minf((e[3] as Vector2).distance_to(ax[0]), (e[3] as Vector2).distance_to(ax[ax.size() - 1]))
+				pann.sort_custom(func(e: Array, f: Array) -> bool: return loin_de.call(e) < loin_de.call(f))
+			if not pann.is_empty() and _cam != null:
+				var e: Array = pann[0]
+				print("HM panneau ", e[0], " en ", e[1], ", pour ", e[3])
+				_cam.look_at_from_position((e[1] as Vector3) - Vector3(e[2].x, 0, e[2].y) * 7.0 + Vector3(0, 1.5, 0), e[1])
 		7:
 			_photo("danger")
 			print("BANC_HAUTE_MONTAGNE OK")
@@ -121,7 +140,7 @@ func _tick() -> void:
 			_f = -1000000
 			return
 	_etape += 1
-	_t_etape = _f + 240
+	_t_etape = _f + (30 if _panneau else 240)
 
 
 ## Vue à hauteur d'yeux au départ (vers le bas), ou de recul au-dessus du bas (vers le haut).

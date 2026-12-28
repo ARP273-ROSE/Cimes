@@ -17,6 +17,8 @@ var _t0: int = 0
 var _noms: Array = []
 var _marches: bool = false
 var _depuis: float = 0.0
+var _trajet: bool = false             # « --trajet » : place du skieur toutes les secondes (x, z), pour juger les écarts hors du jeu
+var _places: PackedInt32Array = PackedInt32Array()
 var _grille: PackedFloat64Array = PackedFloat64Array()
 var _allure: float = 9.0
 var _s_pied: float = -1.0           # abscisse où il s'est mis à pied (-1 : à ski)
@@ -53,6 +55,8 @@ func _initialize() -> void:
 			_grille = a.trim_prefix("--grille=").split_floats(",")
 		elif a.begins_with("--depuis="):
 			_depuis = float(a.trim_prefix("--depuis="))
+		elif a == "--trajet":
+			_trajet = true
 		elif a.begins_with("--allure="):
 			_allure = float(a.trim_prefix("--allure="))
 	_main = load("res://scenes/main.tscn").instantiate()
@@ -162,6 +166,7 @@ func _suivant() -> void:
 	_v_max = 0.0
 	_arrets = []
 	_avant = sk.global_position
+	_places = PackedInt32Array()
 	print("SKI départ « %s » %.0f m, de %.0f à %.0f (hauteurs du jeu)" % [_noms[_rang], _abs[-1], _h(_pts[0]), _h(_pts[-1])])
 
 
@@ -185,6 +190,8 @@ func _suivre() -> void:
 			d_min = d
 			_i = i
 	_ecart = maxf(_ecart, d_min)
+	if _trajet and int(_t) != int(_t - 1.0 / 60.0):
+		_places.append_array([roundi(q.x), roundi(q.y)])
 	sk.vitesse_pilote = _allure if not _epingle(_i) else minf(_allure, 3.5)
 	_dessous = maxf(_dessous, _h(q) - p.y)
 	_v_max = maxf(_v_max, sk.vitesse_ski())
@@ -249,6 +256,8 @@ func _suivre() -> void:
 		_echecs += 0 if bon else 1
 		print("SKI %s « %s » : %.0f m sur %.0f en %.0f s, vitesse au plus %.0f km/h, écart au tracé au plus %.0f m, sous le relief au plus %.2f m, reposé %d fois, à pied %.0f m (depuis %s), épingles coupées %s, détours %s, blocage %s" % [
 			"ARRIVÉ" if bon else "ÉCHEC", _noms[_rang], _abs[_i], _abs[-1], _t, _v_max * 3.6, _ecart, _dessous, _sauts, _a_pied, _pieds, _coupes, _detours, _arrets])
+		if _trajet:
+			print("TRAJET « %s » %s" % [_noms[_rang], _places])
 		_suivant()
 
 
