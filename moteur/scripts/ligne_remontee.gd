@@ -6875,12 +6875,55 @@ var _lod_k: int = 0
 var _lod_acc: float = 0.0
 
 
+## Tour de la ligne quand elle n'avance qu'une image sur `pas_lod` : [dernière image, tour, pas, véhicules] par ligne en
+## marche. Le tour le moins chargé est pris au changement de pas, puis gardé.
+static var _tours: Dictionary = {}
+var _tour_ligne: int = 0
+var _tour_pas: int = 0
+
+
+func _prendre_tour() -> void:
+	_tour_pas = pas_lod
+	var img: int = Engine.get_process_frames()
+	# (tronçons jumelés : au même tour, ils avancent ensemble)
+	if jumele():
+		for jm in chaine():
+			var tj: Variant = _tours.get((jm as LigneRemontee).get_instance_id())
+			if jm != self and tj != null and int(tj[2]) == pas_lod and img - int(tj[0]) <= 4:
+				_tour_ligne = int(tj[1])
+				return
+	var charge: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
+	for id in _tours.keys():
+		var t: Array = _tours[id]
+		if img - int(t[0]) > 4:
+			_tours.erase(id)
+		elif id != get_instance_id():
+			for k in range(int(t[1]) % int(t[2]), 4, int(t[2])):
+				charge[k] += int(t[3])
+	_tour_ligne = 0
+	var mieux: int = 1 << 30
+	for r in range(pas_lod):
+		var c: int = 0
+		for k2 in range(r, 4, pas_lod):
+			c += charge[k2]
+		if c < mieux:
+			mieux = c
+			_tour_ligne = r
+
+
 ## Temps à simuler cette image, ou −1 : on saute (niveau de détail).
 func _tic_lod(delta: float) -> float:
 	_lod_acc += delta
 	_lod_k += 1
-	if _lod_k < pas_lod:
-		return -1.0
+	if pas_lod > 1:
+		# (chaque ligne à son tour : toutes avancées à la même image, une image sur deux coûtait 11 ms de scripts au lieu
+		# de 4,5 — relevé d'un processeur à 4 cœurs, 26/12/2026)
+		if _tour_pas != pas_lod:
+			_prendre_tour()
+		var img: int = Engine.get_process_frames()
+		_tours[get_instance_id()] = [img, _tour_ligne, pas_lod, _vehicules.size()]
+		if (img + _tour_ligne) % pas_lod != 0:
+			return -1.0
 	_lod_k = 0
 	# pas borné à 0,25 s, mais le reste est rendu aux images suivantes : jeté, il
 	# décalait les lignes entre elles (Bollin / Fresse, calées une fois, se
@@ -9399,6 +9442,8 @@ func _repos_galets(touches: Dictionary) -> void:
 
 ## Galets des pylônes proches recalés sur le câble affiché (voir
 ## PyloneRemontee.caler) — sous 250 m du point de vue, une fois sur deux.
+## Une moitié des pylônes à chaque pas (pairs, puis impairs) : chacun est recalé aussi souvent qu'avant, un pas sur
+## deux, mais plus tous au même.
 var _cales_vues: Dictionary = {}
 var _tour_cales: int = 0
 
@@ -9412,15 +9457,14 @@ static var PNEUS_JUSQUA: float = 45.0 if OS.has_feature("web") else 90.0
 
 func _caler_galets() -> void:
 	_tour_cales = (_tour_cales + 1) % 2
-	if _tour_cales != 0:
-		return
 	if navette():
-		FunitelMarche.caler_galets(self)
+		if _tour_cales == 0:
+			FunitelMarche.caler_galets(self)
 		return
-	_cales_vues.clear()
-	for k in range(_pyl.size()):
+	for k in range(_tour_cales, _pyl.size(), 2):
 		var q: Array = _pyl[k]
 		var py: PyloneRemontee = q[0]
+		_cales_vues.erase(py)
 		if py._paires[true].is_empty():
 			continue
 		var d: float = q[1]
