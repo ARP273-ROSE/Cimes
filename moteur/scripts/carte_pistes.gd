@@ -80,39 +80,64 @@ func _ready() -> void:
 	if PistesDonnees.PISTES.any(func(q: Array) -> bool: return int(q[1]) == PistesDonnees.HAUTE_MONTAGNE):
 		var bh: Button = Button.new()
 		bh.name = "HauteMontagne"
-		bh.text = "▲"
-		bh.tooltip_text = "Itinéraires de haute montagne : montrer ou cacher"
-		bh.toggle_mode = true
+		bh.tooltip_text = "Itinéraires de haute montagne : les principaux, tous, aucun" if not PistesPlus.principaux().is_empty() \
+			else "Itinéraires de haute montagne : montrer ou cacher"
 		bh.focus_mode = Control.FOCUS_NONE
 		bh.custom_minimum_size = Vector2(40, 40)
 		bh.add_theme_font_size_override("font_size", 20)
-		bh.add_theme_color_override("font_pressed_color", ORANGE_HM)
 		bh.position = Vector2(TAILLE.x - 46, 6 + 46 * 3)
 		bh.size = Vector2(40, 40)
-		bh.set_pressed_no_signal(haute_montagne())
-		bh.toggled.connect(montrer_haute_montagne)
+		bh.pressed.connect(func() -> void:
+			montrer_haute_montagne([1, 2, 0][haute_montagne()] if not PistesPlus.principaux().is_empty() else 1 - mini(haute_montagne(), 1)))
+		bh.draw.connect(_dessiner_sommets.bind(bh))
 		add_child(bh)
+		_bouton_hm = bh
+		_teinter_hm()
 
 
-## Itinéraires de haute montagne montrés ou cachés (bouton ▲ de la carte), gardé d'une partie à l'autre.
+## Itinéraires de haute montagne (bouton ▲ de la carte) : 0 cachés, 1 les principaux (au départ), 2 tous ; gardé d'une
+## partie à l'autre. Une station qui en a peu les montre tous dès 1.
 const FICHIER_CARTE: String = "user://carte.cfg"
 static var _hm_montree: int = -1
+var _bouton_hm: Button = null
 
 
-static func haute_montagne() -> bool:
+static func haute_montagne() -> int:
 	if _hm_montree < 0:
 		var f: ConfigFile = ConfigFile.new()
-		_hm_montree = 0 if f.load(FICHIER_CARTE) == OK and f.get_value("carte", "haute_montagne", true) == false else 1
-	return _hm_montree == 1
+		var lu: Variant = f.get_value("carte", "haute_montagne", 1) if f.load(FICHIER_CARTE) == OK else 1
+		_hm_montree = clampi(int(lu), 0, 2) if lu is int or lu is bool else 1
+	return _hm_montree
 
 
-func montrer_haute_montagne(oui: bool) -> void:
-	_hm_montree = 1 if oui else 0
+## Le tracé k est-il caché par le bouton ▲ ?
+static func _hm_cache(k: int) -> bool:
+	if int(PistesDonnees.PISTES[k][1]) != PistesDonnees.HAUTE_MONTAGNE or haute_montagne() == 2:
+		return false
+	return haute_montagne() == 0 or not (PistesPlus.principaux().is_empty() or PistesPlus.principaux().has(PistesDonnees.PISTES[k][0]))
+
+
+func _teinter_hm() -> void:
+	if _bouton_hm != null:
+		_bouton_hm.queue_redraw()
+
+
+## Un sommet (les principaux) ou deux (tous), gris si les itinéraires sont cachés ; dessinés, car la police de la page
+## web n'a pas de triangle.
+static func _dessiner_sommets(b: Button) -> void:
+	var c: Color = [Color(0.6, 0.6, 0.6), Color(ORANGE_HM, 0.7), ORANGE_HM][haute_montagne()]
+	for x in ([13.0, 27.0] if haute_montagne() == 2 and not PistesPlus.principaux().is_empty() else [20.0]):
+		b.draw_colored_polygon(PackedVector2Array([Vector2(x - 8, 28), Vector2(x, 12), Vector2(x + 8, 28)]), c)
+
+
+func montrer_haute_montagne(etat: int) -> void:
+	_hm_montree = clampi(etat, 0, 2)
+	_teinter_hm()
 	var f: ConfigFile = ConfigFile.new()
 	f.load(FICHIER_CARTE)
-	f.set_value("carte", "haute_montagne", oui)
+	f.set_value("carte", "haute_montagne", _hm_montree)
 	f.save(FICHIER_CARTE)
-	_avis = "Itinéraires de haute montagne : %s" % ("montrés" if oui else "cachés")
+	_avis = "Itinéraires de haute montagne : %s" % ["cachés", "montrés" if PistesPlus.principaux().is_empty() else "les principaux", "tous"][_hm_montree]
 	_t_avis = Time.get_ticks_msec()
 	_emprise = Rect2()
 	echelle = clampf(echelle, echelle_min(), ECHELLE_MAX)
@@ -160,9 +185,9 @@ func emprise() -> Rect2:
 	for dep in _departs() + _departs_trains():
 		pts.append(Vector2((dep[0] as Vector3).x, (dep[0] as Vector3).z))
 	# itinéraires de haute montagne montrés : la carte va jusqu'à eux
-	if domaine != null and haute_montagne():
+	if domaine != null and haute_montagne() > 0:
 		for k in range(domaine._cadres.size()):
-			if int(PistesDonnees.PISTES[k][1]) == PistesDonnees.HAUTE_MONTAGNE:
+			if int(PistesDonnees.PISTES[k][1]) == PistesDonnees.HAUTE_MONTAGNE and not _hm_cache(k):
 				pts.append_array([(domaine._cadres[k] as Rect2).position, (domaine._cadres[k] as Rect2).end])
 	var relief: Rect2 = Rect2(Vector2(ReliefDonnees.X_OUEST, ReliefDonnees.Z_NORD),
 		Vector2(ReliefDonnees.X_EST - ReliefDonnees.X_OUEST, ReliefDonnees.Z_SUD - ReliefDonnees.Z_NORD)).abs()
@@ -459,7 +484,7 @@ func piste_sous(pos: Vector2) -> int:
 	var mieux: int = -1
 	var d_min: float = 12.0 / echelle
 	for k in range(domaine._axes.size()):
-		if String(PistesDonnees.PISTES[k][0]) == "" or (int(PistesDonnees.PISTES[k][1]) == PistesDonnees.HAUTE_MONTAGNE and not haute_montagne()) \
+		if String(PistesDonnees.PISTES[k][0]) == "" or _hm_cache(k) \
 				or not (domaine._cadres[k] as Rect2).grow(d_min).has_point(q):
 			continue
 		var pts: PackedVector2Array = domaine._axes[k]
@@ -563,7 +588,7 @@ func _refaire_fond(remontees: Array) -> void:
 	_noms_pistes.clear()
 	_cadres_hm.clear()
 	var l_piste: float = clampf(PistesDonnees.LARGEUR * echelle * 0.35, 2.0, 7.0)
-	var hm: bool = haute_montagne()
+	var hm: bool = haute_montagne() > 0
 	if hm:
 		for g in PistesPlus.glaciers():
 			for i in g[1]:
@@ -571,7 +596,7 @@ func _refaire_fond(remontees: Array) -> void:
 				cols.append(BLEU_GLACIER)
 	for k in range(domaine._axes.size()):
 		var coul: int = PistesDonnees.PISTES[k][1]
-		if coul == PistesDonnees.HAUTE_MONTAGNE and not hm:
+		if _hm_cache(k):
 			continue
 		var col: Color = DomaineSkiable.COULEURS[coul] if coul >= 0 else Color(0.8, 0.8, 0.8)
 		col.a = 0.92
@@ -670,7 +695,7 @@ func _draw() -> void:
 	var trains: Node = main.get_node_or_null("Trains") if main != null else null
 	if _traces_trains.is_empty() and trains != null and bool(trains.get("pret")) and trains.has_method("traces_carte"):
 		_traces_trains = trains.traces_carte()
-	var cle: String = "%f|%d|%d|%d|%d" % [echelle, remontees.size(), trace_funi.size(), _tapis().size(), _traces_trains.size()] + ("|hm" if haute_montagne() else "")
+	var cle: String = "%f|%d|%d|%d|%d" % [echelle, remontees.size(), trace_funi.size(), _tapis().size(), _traces_trains.size()] + "|hm%d" % haute_montagne()
 	if cle != _cle_fond:
 		_cle_fond = cle
 		_refaire_fond(remontees)

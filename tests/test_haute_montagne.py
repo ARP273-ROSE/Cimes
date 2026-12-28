@@ -89,3 +89,38 @@ def test_itineraire_suisse_double_non_repris():
     assert [d["source"][:12] for d in r["detail"]] == ["OpenStreetMa", "swisstopo ra"]
     x, z = r["traces"][1][2][:2]
     assert math.hypot(x, z) < 120
+
+
+def test_contour_de_domaine_et_descentes_en_v():
+    """Un contour (domaine hors-piste dessiné en surface) n'est pas un tracé ; deux descentes du même nom qui se rejoignent
+    par le bas en font deux, jamais une descente suivie d'une montée."""
+    fr = {"piste:type": "downhill", "piste:difficulty": "freeride"}
+    tour = [(-1500, -1500), (-900, -1500), (-900, 0), (-1500, 0), (-1500, -1500)]
+    r, t = _calcul([[1, {**fr, "name": "Domaine", "landuse": "winter_sports"}, tour], [2, {**fr, "name": "Combe"}, [(0, -1500), (300, 500)]],
+                    [3, {**fr, "name": "Combe"}, [(900, -1400), (320, 520)]]])
+    assert [q[0] for q in r["traces"]] == ["Combe", "Combe"]
+    for q in r["traces"]:
+        h = [t.alt(v) for v in hm.points(list(zip(q[2][::2], q[2][1::2])))]
+        assert all(b < a + 1.0 for a, b in zip(h, h[1:]))
+
+
+def test_itineraires_principaux():
+    d = [{"nom": "S%d" % i, "haut": 3000 + i, "bas": 2000, "source": "swisstopo %d" % i} for i in range(40)]
+    d.append({"nom": "Classique", "haut": 2500, "bas": 2000, "source": "OpenStreetMap, relation 1"})
+    p = hm.principaux(d)
+    assert len(p) == hm.PRINCIPAUX and p[0] == "Classique" and p[1] == "S39"
+    assert hm.principaux(d[:5]) == []
+
+
+def test_recalage_local():
+    l, m = hm.recaler([(0.0, 0.0), (0.0, 1000.0)], [((0.0, 500.0), (30.0, 500.0)), ((900.0, 500.0), (0.0, 0.0))])
+    x = lambda z: min(l, key=lambda q: abs(q[1] - z))[0]          # noqa: E731
+    assert m == 240.0 and x(500) == 30.0 and x(530) == 30.0 and x(300) == 0.0 and x(1000) == 0.0
+
+
+def test_vraie_sortie_a_la_place_du_raccord():
+    """« haute_montagne_fins » : le bas du tracé suit la sortie donnée, sans raccord automatique ni mètre estimé."""
+    r, _ = _calcul([[1, {**RANDO, "name": "Mer"}, [(0, -1500), (0, -200)]]], [["Bleue", 1, [-500.0, 300.0, 500.0, 300.0]]],
+                   fins={"Mer": [(5.0, -300.0), (400.0, -200.0), (400.0, 300.0)]})
+    axe = r["traces"][0][2]
+    assert abs(axe[-2] - 400) < 5 and abs(axe[-1] - 300) < 5 and r["detail"][0]["estime_m"] == 0

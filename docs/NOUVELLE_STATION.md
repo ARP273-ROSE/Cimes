@@ -165,6 +165,11 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   qu'à la fabrication du décor : après tout nouvel édifice, relancer `outils/completer_station.py` PUIS
   `outils/pack_hd_station.py RELEVE decor DOSSIER` (sinon un chalet générique recouvre l'édifice, vu le 10/12 au refuge
   du Plan de l'Aiguille).
+- `haute_montagne_recalages` : `[[lat, lon du tracé], [lat, lon voulus]]`, tracé écarté d'une marche du relief où il tombait à
+  côté du passage. Les marches se listent avec `cimes/banc_ski_itineraire.gd --marches` ; ne recaler que si un passage doux
+  existe à moins de 40 m (compté ESTIMÉ). Vraie barre rocheuse : rien à faire, le jeu pose un panneau DANGER au-dessus.
+- `haute_montagne_fins` : `{nom: {"source", "points"}}`, vraie sortie d'un itinéraire quand le raccord automatique choisit mal
+  (glacier qui finit dans une gorge). Skier le plus long itinéraire de chaque station avec ce même banc avant de livrer.
 - `haute_montagne_exclus` : voies OpenStreetMap (identifiants) ou noms à écarter de l'étape « haute montagne » (voir
   plus bas) ; `haute_montagne` y force au contraire des voies, gardées entières. Rien d'autre à écrire : l'étape
   trouve seule.

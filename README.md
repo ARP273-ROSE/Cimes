@@ -72,6 +72,12 @@ python -m pytest tests
 Code sous licence MIT. Données des stations : © les contributeurs d'OpenStreetMap (ODbL 1.0) ;
 IGN — RGE ALTI et LiDAR HD (Licence Ouverte Etalab 2.0). Polices Source Sans 3, Liberation Sans et Nunito (SIL OFL 1.1).
 Pack haute définition, côté suisse : swissALTI3D, swissSURFACE3D Raster et SWISSIMAGE, source : Office fédéral de topographie swisstopo (« © swisstopo », données ouvertes OGD, conditions d'utilisation de geo.admin.ch).
+Itinéraires de haute montagne (carte et panneaux) : © les contributeurs d'OpenStreetMap (ODbL 1.0 ; voies et relations
+`piste:type=skitour` et `freeride`, `route=ski`), glaciers compris ; en Suisse et sur ses bords, couche « Itinéraires à ski »
+(`ch.swisstopo-karto.skitouren`, produite avec le Club alpin suisse), source : Office fédéral de topographie swisstopo
+(« © swisstopo », [conditions d'utilisation](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices) :
+usage, diffusion, transformation et usage commercial permis, source obligatoire). Tracés simplifiés, raccordés et en
+partie estimés pour le jeu : ne pas s'en servir en montagne.
 Sifflements de marmotte (`moteur/sounds/marmotte_sifflement_*.wav`) : extraits de « Alpine marmot call », TanguyLoïs,
 Wikimedia Commons, CC BY-SA 4.0 (découpés, filtrés, normalisés ; mêmes conditions).
 Modèle 3D de dameuse : auteur cgjoe (2020), commande privée, utilisé avec autorisation.

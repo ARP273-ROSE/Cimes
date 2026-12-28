@@ -15,10 +15,14 @@ piste, un refuge, une route ou un autre itinéraire. Tout mètre ajouté est com
 de l'emprise est coupé au dernier endroit d'où l'on peut repartir. Écrit :
   RELEVE/moteur/pistes.json      les tracés de couleur 5 (remplacés ; le reste du fichier est gardé)
   RELEVE/moteur/glaciers.json    contours des glaciers (carte des pistes)
+  RELEVE/moteur/itineraires_principaux.json  noms montrés d'office sur la carte (les autres au bouton ▲)
   outils/haute_montagne_bilans.json  les nombres, station par station
   RELEVE/haute_montagne.bilan    le détail, tracé par tracé (étape obligatoire : `controler`)
 Complément (corrections seulement) : « haute_montagne » (voies OpenStreetMap forcées), « haute_montagne_exclus »
-(identifiants de voie, ou noms, écartés).
+(identifiants de voie, ou noms, écartés), « haute_montagne_recalages » ([[lat, lon du tracé], [lat, lon voulus]] : tracé
+poussé hors d'une marche du relief fin ; d'après `banc_ski_itineraire.gd --marches` ; compté ESTIMÉ),
+« haute_montagne_fins » ({nom: {"source", "points": [[lat, lon]…]}} : vraie sortie du tracé, tirée d'une donnée ouverte, à la
+place du raccord automatique).
 """
 import argparse
 import heapq
@@ -46,6 +50,7 @@ CHEMIN = 3000.0         # m, prolongement cherché dans le relief
 PENTE_PAROI = 1.3       # tangente (52°) : paroi, contournée ou coupée
 PENTE_CHEMIN = 0.9      # tangente (42°) la plus raide d'un tracé ESTIMÉ
 CASE = 25.0
+PRINCIPAUX = 16         # noms montrés d'office sur la carte ; les autres au bouton
 
 
 def requete(boite: str) -> str:
@@ -98,8 +103,8 @@ def suisse(dossier: Path, boite) -> list:
         zip_.unlink()
     out = []
     with sqlite3.connect("file:%s?mode=ro" % f, uri=True) as base:
-        # (seulement les tracés de swisstopo et du Club alpin suisse : la couche en porte d'autres, de tiers dont les
-        # propres conditions ne sont pas ouvertes ; sans numéro, le nom vaut « pas d'information disponible »)
+        # (seulement les tracés de swisstopo et du Club alpin suisse : la couche en porte d'autres, de tiers, écartées
+        # par prudence ; sans numéro, le nom vaut « pas d'information disponible »)
         for rang, geom, nom, cible, ref in base.execute(
                 "select fid, geom, coalesce(name_fr, name), target_name, route_nr from ski_routes_2056"
                 " where discipline='ski_tour' and source='swisstopo_sac'"):
@@ -268,6 +273,20 @@ def contourner(t: Terrain, l):
     return morceaux
 
 
+def descentes(t: Terrain, l, creux=60.0) -> list:
+    """Descente recollée par ses bas ou par ses hauts (« V ») : coupée aux creux et aux bosses de plus de `creux` m."""
+    h = [t.alt(q) for q in l]
+    coupes, i0, sens, ext = [], 0, 0, 0
+    for i in range(1, len(l)):
+        if sens >= 0 and h[i] > h[ext] or sens <= 0 and h[i] < h[ext]:
+            sens, ext = (1 if h[i] > h[i0] else -1) if sens == 0 and abs(h[i] - h[i0]) > creux else sens, i
+        elif sens and abs(h[i] - h[ext]) > creux:
+            coupes.append(ext)
+            sens, i0, ext = -sens, ext, i
+    bornes = [0] + coupes + [len(l) - 1]
+    return [l[a:b + 1] for a, b in zip(bornes, bornes[1:]) if b > a]
+
+
 def decouper_emprise(t: Terrain, l) -> list:
     """Parties dans l'emprise, chacune avec (coupée au début, coupée à la fin)."""
     out, cour, avant = [], [], False
@@ -283,6 +302,26 @@ def decouper_emprise(t: Terrain, l) -> list:
     if cour:
         out.append((cour, debut, False))
     return out
+
+
+def recaler(l, places) -> tuple:
+    """Tracé écarté d'une marche du relief fin où il tombait à côté du passage : `places` = [(point du tracé, point voulu)].
+    Tout tracé à moins de 25 m du premier est poussé d'autant, à fond sur 40 m puis de moins en moins sur 80 m. Rend la
+    ligne et les mètres déplacés."""
+    deplaces = 0.0
+    for p, q in places:
+        if min((math.dist(a, p) for a in points(l, 10.0)), default=math.inf) > 25.0:
+            continue
+        fin = points(l, 10.0)
+        s, ab = 0.0, [0.0]
+        for a, b in zip(fin, fin[1:]):
+            s += math.dist(a, b)
+            ab.append(s)
+        c = ab[min(range(len(fin)), key=lambda i: math.dist(fin[i], p))]
+        f = [min(1.0, max(0.0, (120.0 - abs(v - c)) / 80.0)) for v in ab]
+        l = [(a[0] + (q[0] - p[0]) * k, a[1] + (q[1] - p[1]) * k) for a, k in zip(fin, f)]
+        deplaces += min(240.0, s)
+    return l, deplaces
 
 
 def _simplifier(l, tol=4.0):
@@ -315,7 +354,7 @@ def geometrie(e: dict, repere) -> list:
 
 
 def itineraires(osm: dict, ch: list, terrain: Terrain, repere, pistes: list, remontees: list, inclus=frozenset(),
-                forces=frozenset(), exclus=frozenset()) -> dict:
+                forces=frozenset(), exclus=frozenset(), recalages=(), fins=None) -> dict:
     """Cœur de l'étape, sans réseau. `pistes` : [nom, couleur, axe] déjà posées (couleur 5 ignorée) ; `remontees` :
     [[aval, amont], …] en mètres ; `inclus` : voies gardées comme itinéraires balisés (couleur 4, donc pas ici) ;
     `ch` : itinéraires de swisstopo. Rend {"traces": [[nom, 5, axe]…], "detail", "glaciers", "manques"}."""
@@ -355,15 +394,25 @@ def itineraires(osm: dict, ch: list, terrain: Terrain, repere, pistes: list, rem
     en_rel = en_relation_piste(osm)
     rando = {m["ref"] for r in relations if "skitour" in r["tags"].get("piste:type", "") for m in r.get("members", []) if m.get("type") == "way"}
 
+    def surface(e) -> bool:                   # (contour d'un domaine, pas un tracé : « La Grave »)
+        t, g = e["tags"], e.get("geometry") or [{}]
+        return t.get("area") == "yes" or "landuse" in t or (g[0] == g[-1] and t.get("piste:type") == "downhill")
+
     def bonne(e):
         t = e["tags"]
         if e["id"] in exclus or texte(t.get("name") or t.get("piste:name") or "") in exclus or hors_service(t):
+            return False
+        if surface(e):
             return False
         if e["id"] in forces or "skitour" in t.get("piste:type", ""):
             return True
         return (t.get("piste:type") == "downhill" and t.get("piste:difficulty") == "freeride"
                 and not t.get("piste:grooming", "").startswith(("classic", "mogul"))
                 and not itineraire(t, e["id"], {k: v for k, v in en_rel.items() if k not in rando}, inclus))
+
+    def recoller(lignes, trou, descente: bool):
+        out = enchainer(lignes, trou)
+        return [(d, c) for l, c in out for d in descentes(terrain, points(l))] if descente else out
 
     groupes, prises, coupees = [], set(), 0
     for r in relations:
@@ -374,9 +423,10 @@ def itineraires(osm: dict, ch: list, terrain: Terrain, repere, pistes: list, rem
         if nom in exclus or r["id"] in exclus:
             continue
         nom = nom.split(":", 1)[1].strip() if nom.lower().startswith("skitour:") else nom
-        lignes = [g for m in r.get("members", []) if m.get("type") == "way" and m["ref"] not in exclus for g in geometrie(m, repere)]
+        lignes = [g for m in r.get("members", []) if m.get("type") == "way" and m["ref"] not in exclus for g in geometrie(m, repere)
+                  if not surface(voies.get(m["ref"], {"tags": {"piste:type": genre}, "geometry": g}))]
         if lignes:
-            groupes.append((nom, enchainer(lignes, TROU_NOMME), "OpenStreetMap, relation %d" % r["id"]))
+            groupes.append((nom, recoller(lignes, TROU_NOMME, genre == "downhill"), "OpenStreetMap, relation %d" % r["id"]))
             prises |= {m["ref"] for m in r.get("members", []) if m.get("type") == "way"}
     noms, anonymes = {}, []
     for e in voies.values():
@@ -388,7 +438,8 @@ def itineraires(osm: dict, ch: list, terrain: Terrain, repere, pistes: list, rem
         else:
             anonymes.append(e)
     for nom, es in noms.items():
-        groupes.append((nom, enchainer([g for e in es for g in geometrie(e, repere)], TROU_NOMME),
+        groupes.append((nom, recoller([g for e in es for g in geometrie(e, repere)], TROU_NOMME,
+                                      all(e["tags"]["piste:type"] == "downhill" for e in es)),
                         "OpenStreetMap, voie(s) " + ", ".join(str(e["id"]) for e in es)))
     nommes = [(n, l, c, s) for n, ls, s in groupes for l, c in ls]
     nommes.sort(key=lambda q: -longueur(q[1]))
@@ -397,7 +448,8 @@ def itineraires(osm: dict, ch: list, terrain: Terrain, repere, pistes: list, rem
                      key=lambda q: (not q[0], -longueur(q[1])))
     sans_nom = sorted((("", l, c, "OpenStreetMap, voies sans nom " + ", ".join(
         str(e["id"]) for e in anonymes if any(math.dist(g[0], q) < 1.0 for g in geometrie(e, repere) for q in l)))
-        for l, c in enchainer([g for e in anonymes for g in geometrie(e, repere)], TROU_ANONYME)), key=lambda q: -longueur(q[1]))
+        for genre in (True, False) for l, c in recoller([g for e in anonymes if (e["tags"]["piste:type"] == "downhill") == genre
+                                                         for g in geometrie(e, repere)], TROU_ANONYME, genre)), key=lambda q: -longueur(q[1]))
 
     # --- chaque tracé : emprise, parois, déjà couvert, raccords -------------------------------------------------------
     traces, detail, manques, neufs = [], [], [], 0.0
@@ -447,6 +499,9 @@ def itineraires(osm: dict, ch: list, terrain: Terrain, repere, pistes: list, rem
                         continue
                     if terrain.alt(l[0]) < terrain.alt(l[-1]):
                         l = l[::-1]
+                    if nom in (fins or {}):
+                        n = min(range(len(l)), key=lambda k: math.dist(l[k], fins[nom][0]))
+                        l = l[:n + 1] + fins[nom]
                     ajoute, bas = 0.0, l[-1]
                     p = terrain.proche(bas, RACCORD)
                     fin = "piste" if terrain.couvert(bas, terrain.pistes) else "itinéraire" if terrain.couvert(bas) else p[2] if p else ""
@@ -460,6 +515,8 @@ def itineraires(osm: dict, ch: list, terrain: Terrain, repere, pistes: list, rem
                             if c:
                                 p = terrain.proche(c[-1], RACCORD)
                                 l, ajoute, fin = l + c[1:], longueur(c), p[2] if p else "itinéraire"
+                    l, recale = recaler(l, recalages)
+                    ajoute += recale
                     glace = 0.0
                     boites = [(g, min(q[0] for q in g), max(q[0] for q in g), min(q[1] for q in g), max(q[1] for q in g)) for g in glaciers] \
                         if not detail else boites
@@ -487,6 +544,18 @@ def itineraires(osm: dict, ch: list, terrain: Terrain, repere, pistes: list, rem
                       "resultat": "%d tracé%s" % (len(traces), "s" if len(traces) > 1 else "") if traces else "cherché, rien trouvé"}}
 
 
+def principaux(detail: list) -> list:
+    """Noms des itinéraires montrés d'office sur la carte : les plus grands dénivelés, ceux qu'OpenStreetMap nomme d'abord
+    (la couche suisse nomme chaque variante). Vide si la station en a assez peu pour tout montrer."""
+    if len(detail) <= PRINCIPAUX:
+        return []
+    note = {}
+    for d in detail:
+        if d["nom"]:
+            note[d["nom"]] = max(note.get(d["nom"], 0), d["haut"] - d["bas"] + (1500 if d["source"].startswith("Open") else 0))
+    return sorted(note, key=lambda n: (-note[n], n))[:PRINCIPAUX]
+
+
 def controler(releve: Path) -> dict:
     """Refuse un relevé dont l'étape haute montagne n'a pas été faite ; zéro tracé n'est admis que si le bilan dit
     « cherché, rien trouvé »."""
@@ -504,7 +573,9 @@ def poser(releve: Path, osm: dict, ch: list, terrain: Terrain, repere, pistes: l
     """Calcule et écrit. Par défaut les tracés vont dans moteur/pistes.json, à la place des anciens de couleur 5."""
     voulus = lambda c: frozenset(v for v in complement.get(c, []) if isinstance(v, (int, str)))    # noqa: E731
     r = itineraires(osm, ch, terrain, repere, pistes, remontees, voulus("itineraires_inclus"), voulus("haute_montagne"),
-                    voulus("haute_montagne_exclus"))
+                    voulus("haute_montagne_exclus"),
+                    [[repere.local(*a) for a in place] for place in complement.get("haute_montagne_recalages", [])],
+                    {n: [repere.local(*a) for a in f["points"]] for n, f in complement.get("haute_montagne_fins", {}).items()})
     moteur = (sortie_pistes or releve / "moteur" / "pistes.json").parent
     moteur.mkdir(parents=True, exist_ok=True)
     releve.mkdir(parents=True, exist_ok=True)
@@ -517,6 +588,10 @@ def poser(releve: Path, osm: dict, ch: list, terrain: Terrain, repere, pistes: l
     g.unlink(missing_ok=True)
     if r["glaciers"]:
         ecrire(g, [[v for q in l for v in q] for l in r["glaciers"]])
+    p = moteur / "itineraires_principaux.json"
+    p.unlink(missing_ok=True)
+    if principaux(r["detail"]):
+        ecrire(p, principaux(r["detail"]))
     r["bilan"]["date"] = time.strftime("%Y-%m-%d")
     (releve / "haute_montagne.bilan").write_text(json.dumps({k: r[k] for k in ("bilan", "manques", "detail")}, ensure_ascii=False, indent=1),
                                                  encoding="utf-8")

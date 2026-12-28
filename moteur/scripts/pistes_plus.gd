@@ -99,3 +99,20 @@ static func glaciers() -> Array:
 			if not tri.is_empty():
 				_glaciers.append([pts, tri])
 	return _glaciers
+
+
+static var _principaux: Variant = null
+
+
+## Itinéraires de haute montagne montrés d'office (itineraires_principaux.json) : {nom: true} ; vide = tous.
+static func principaux() -> Dictionary:
+	if _principaux == null:
+		_principaux = {}
+		var brut: PackedByteArray = DonneesStation.octets("itineraires_principaux.json", "res://data/station/itineraires_principaux.json")
+		if not brut.is_empty() and brut.size() < 65536:
+			var lu: Variant = JSON.parse_string(brut.get_string_from_utf8())
+			if lu is Array:
+				for n in (lu as Array).slice(0, 256):
+					if n is String:
+						_principaux[(n as String).left(80)] = true
+	return _principaux

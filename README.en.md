@@ -71,6 +71,12 @@ python -m pytest tests
 Code under the MIT license. Resort data: © OpenStreetMap contributors (ODbL 1.0);
 IGN — RGE ALTI and LiDAR HD (Licence Ouverte Etalab 2.0). Source Sans 3, Liberation Sans and Nunito typefaces (SIL OFL 1.1).
 High-definition pack, Swiss side: swissALTI3D, swissSURFACE3D Raster and SWISSIMAGE, source: Federal Office of Topography swisstopo ("© swisstopo", open government data OGD, geo.admin.ch terms of use).
+High-mountain ski routes (map and signs): © OpenStreetMap contributors (ODbL 1.0; `piste:type=skitour` and `freeride` ways
+and relations, `route=ski`), glaciers included; in and around Switzerland, the "Ski routes" layer
+(`ch.swisstopo-karto.skitouren`, produced with the Swiss Alpine Club), source: Federal Office of Topography swisstopo
+("© swisstopo", [terms of use](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices): use,
+distribution, processing and commercial use allowed, source reference mandatory). Routes simplified, joined and partly
+estimated for the game: do not use them in the mountains.
 Marmot whistles (`moteur/sounds/marmotte_sifflement_*.wav`): excerpts of “Alpine marmot call”, TanguyLoïs,
 Wikimedia Commons, CC BY-SA 4.0 (cut, filtered, normalised; same terms).
 Modèle 3D de dameuse : auteur cgjoe (2020), commande privée, utilisé avec autorisation.

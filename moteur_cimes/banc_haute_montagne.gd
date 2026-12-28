@@ -63,7 +63,7 @@ func _tick() -> void:
 		0:
 			_bilan(relief)
 			c.visible = true
-			c.montrer_haute_montagne(true)
+			c.montrer_haute_montagne(1)
 			for i in range(40):
 				c.zoomer(1.0 / 1.4)
 			if _k >= 0:
@@ -72,18 +72,28 @@ func _tick() -> void:
 				c._borner()
 		1:
 			_photo("carte_loin")
+			c.montrer_haute_montagne(2)
+			c.queue_redraw()
+		2:
+			_photo("carte_tous")
+			c.montrer_haute_montagne(1)
 			c.zoomer(4.0)
 			if _k >= 0:
 				var a: PackedVector2Array = PistesDonnees.axe(_k)
 				c.decalage += a[a.size() / 2] - c._centre()
 				c._borner()
 			c.queue_redraw()
-		2:
-			_photo("carte_pres")
-			c.montrer_haute_montagne(false)
 		3:
+			_photo("carte_pres")
+			c.montrer_haute_montagne(0)
+		4:
 			_photo("carte_sans")
-			c.montrer_haute_montagne(true)
+			c.montrer_haute_montagne(1)
+			for etat in [0, 1, 2, 1]:
+				c.montrer_haute_montagne(etat)
+				var t_us: int = Time.get_ticks_usec()
+				c._refaire_fond(c._remontees())
+				print("HM carte redessinée, état %d : %.1f ms" % [etat, (Time.get_ticks_usec() - t_us) / 1000.0])
 			c.visible = false
 			if _k >= 0:
 				var a: PackedVector2Array = PistesDonnees.axe(_k)
@@ -91,12 +101,21 @@ func _tick() -> void:
 				_cam.far = 40000.0
 				get_root().add_child(_cam)
 				_vue(relief, a, false)
-		4:
+		5:
 			_photo("vue_haut")
 			if _k >= 0:
 				_vue(relief, PistesDonnees.axe(_k), true)
-		5:
+		6:
 			_photo("vue_ensemble")
+			var dom: Node = _main.domaine
+			print("HM panneaux : ", dom.get("n_panneaux_securite"))
+			for e in dom.get_meta("securite", []):
+				if e[0] == "danger" and _cam != null:
+					print("HM danger en ", e[1], ", marche en ", e[3])
+					_cam.look_at_from_position((e[1] as Vector3) - Vector3(e[2].x, 0, e[2].y) * 7.0 + Vector3(0, 1.5, 0), e[1])
+					break
+		7:
+			_photo("danger")
 			print("BANC_HAUTE_MONTAGNE OK")
 			FinBanc.quitter(self, _main, 0)
 			_f = -1000000
