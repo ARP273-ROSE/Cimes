@@ -60,12 +60,27 @@ godot --headless --path "$copie" --import >/dev/null 2>&1 || true
 godot --headless --path "$copie" --export-release "Web" 2>&1 | grep -E "ERROR|error" | grep -viE "fontconfig|system_font" | head -5 || true
 test -f "$sortie/index.wasm" || { echo "export web échoué" >&2; exit 1; }
 # (pas de ligne de commande dans un navigateur : les réglages de lancement sont inscrits dans la page)
-python3 - "$sortie/index.html" <<'PY'
+python3 - "$sortie/index.html" "$ici/outils/attente_web.jpg" <<'PY'
 import html, os, sys
 p = sys.argv[1]
 s = open(p).read()
 assert s.count('"args":[]') == 1, "réglages de lancement introuvables dans la page"
 s = s.replace('"args":[]', '"args":["--","--depart=domaine","--langue=fr","--heure-jeu=2026-02-15T11:00"]')
+# Avant le moteur (téléchargement) : le même paysage que l'écran de chargement du jeu, et sa barre — pas le logo du moteur.
+import shutil
+shutil.copyfile(sys.argv[2], os.path.join(os.path.dirname(p), 'attente.jpg'))
+assert s.count('</head>') == 1 and s.count('id="status-splash"') == 1
+s = s.replace('</head>', """<style>
+#status { background: #0b1230 url(attente.jpg) 50% 100% / cover no-repeat; }
+#status::before { content: ""; position: absolute; inset: 60% 0 0 0; background: linear-gradient(rgba(5,8,23,0), rgba(5,8,23,.8)); }
+#status-splash { display: none !important; }
+#status-progress { appearance: none; -webkit-appearance: none; left: 6%; right: 6%; bottom: max(8vmin, 56px); width: 88%; height: max(.68vmin, 4px);
+  margin: 0; border: 0; border-radius: 9px; overflow: hidden; background: rgba(204,219,255,.2); }
+#status-progress::-webkit-progress-bar { background: transparent; }
+#status-progress::-webkit-progress-value { background: rgba(214,226,255,.75); border-radius: 9px; }
+#status-progress::-moz-progress-bar { background: rgba(214,226,255,.75); border-radius: 9px; }
+</style>
+</head>""")
 # CIMES_WEB_RETOUR=../ : un lien discret vers la page du choix des stations (outils/page_choix_web.py)
 retour = os.environ.get('CIMES_WEB_RETOUR', '')
 if retour:

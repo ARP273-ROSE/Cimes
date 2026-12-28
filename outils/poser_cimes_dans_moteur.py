@@ -19,6 +19,7 @@ def main() -> None:
     (MOTEUR / "cimes").mkdir(exist_ok=True)
     for script in sorted(SOURCE.glob("*.gd")):
         shutil.copyfile(script, MOTEUR / "cimes" / script.name)
+    shutil.copyfile(SOURCE / "attente_dessin.tres", MOTEUR / "cimes" / "attente_dessin.tres")   # (écran de chargement)
     shutil.copyfile(SOURCE / "cimes.gdextension", MOTEUR / "cimes.gdextension")
     projet = MOTEUR / "project.godot"
     texte = projet.read_text(encoding="utf-8")
