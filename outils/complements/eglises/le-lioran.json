@@ -1,0 +1,7 @@
+{
+"_comment": "Églises, chapelles et abbayes à moins de 2 600 m d’une remontée. Format : outils/eglises.py. « mesure » : lidar (cotes relevées) ou emprise (hauteurs ESTIMÉES). « vu » : style lu à l’œil sur des photos libres (rien n’en est recopié) ; sinon style courant du pays, ESTIMÉ, jamais de bulbe inventé.",
+"eglises": [
+{"id": "w148074792", "nom": "Chapelle Notre-Dame de la Paix", "annee": "", "place": [45.0842036, 2.7494341], "cap": 102.0, "nef": [20.0, 15.7, 4.8, 10.3], "debord": 0.6, "chevet": ["pans", 5.9], "clocher": {"pos": [7.9, 6.8], "cote": 5, "fut": 13.3, "haut": 19.5, "forme": "mur", "ep": 1.0, "toit": "ardoise#4c5057", "murs": "beton#a9a39a"}, "murs": "crepi#dcd8cd", "couverture": "ardoise#6d7479", "facade": ["porte"], "baies": 0, "source": ["https://www.openstreetmap.org/way/148074792", "https://www.wikidata.org/wiki/Q60352174", "photo : Wikimedia Commons"], "mesure": "lidar", "vu": true, "estime": ["baies", "cap", "clocher.cotes", "facade.cotes"], "region": "auvergne", "ecart_remontee": 144},
+{"id": "w244054850", "nom": "Notre-Dame du Sacre Cœur et du Puy Griou", "annee": "", "place": [45.0728312, 2.7170418], "cap": 158.5, "nef": [6.0, 3.6, 2.6, 3.4], "debord": 0.45, "chevet": ["plat"], "volumes": [[0.0, 3.0, -4.3, -2.0, 1.9, 2.2, "appentis_d"]], "murs": "pierre#77706a", "couverture": "ardoise#464644", "facade": ["porte", "deux_baies"], "baies": 1, "source": ["https://www.openstreetmap.org/way/244054850"], "mesure": "lidar", "vu": false, "estime": ["baies", "cap", "facade", "murs"], "region": "auvergne", "ecart_remontee": 2014}
+]
+}
