@@ -119,3 +119,17 @@ def test_eglises_gardees_et_edifices_ecartes(tmp_path):
     f = tmp_path / "batiments.bin"
     B.ecrire([(0.0, 0.0, 200.0)], b, str(f))
     assert len(M.lire_releves(str(f))[1]) == 2 and [q["style"] for q in b] == [4, 0]
+
+
+def test_tour_non_confirmee_ecretee():
+    """Un arbre au-dessus d'une cabane n'en fait pas une tour ; une cage d'ascenseur contre un immeuble aussi haut reste."""
+    pytest.importorskip("shapely")
+    import batiments_releves as B
+    import volumes_batiments as V
+
+    def bat(x, cote, h, carte):
+        q = V.Polygon([(x, 0), (x + cote, 0), (x + cote, cote), (x, cote)])
+        return {"p": {"hauteur": carte}, "corps": [[q, (100.0 + h, 0.0, 0.0)]], "aire": q.area, "sol_en": lambda x, z: 100.0, "mesure": True}
+    cabane, chalet, cage, immeuble = bat(0, 4, 27, None), bat(100, 10, 30, 6.0), bat(200, 4, 27, 5.0), bat(204, 20, 28, 26.0)
+    B.ecreter([cabane, chalet, cage, immeuble])
+    assert [round(b["corps"][0][1][0] - 100.0, 1) for b in (cabane, chalet, cage, immeuble)] == [3.0, 6.5, 27.0, 28.0]

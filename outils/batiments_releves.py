@@ -230,8 +230,33 @@ def relever(lieu, zone, compl):
             toit = tuple(int(v * 0.72) for v in np.median(im[lum >= np.percentile(lum, 45)], 0))
         out.append({'cle': cle, 'p': p, 'corps': corps, 'aire': poly.area, 'c': (poly.centroid.x, poly.centroid.y), 'fiche': f,
                     'toit': toit, 'sol_en': sol, 'dx': dx, 'dz': dz, 'note': note, 'note0': note0, 'mesure': not (f and f.get('corps'))})
+    ecreter(out)
     pieds(out)
     return out
+
+
+def ecreter(bats):
+    """Arbre au-dessus d'une cabane, grue, pylône : le LiDAR en fait une tour. Un petit corps bien plus haut que la hauteur de la
+    BD TOPO (sans hauteur : plus de 9 m sur moins de 60 m²) et qu'aucun corps voisin ne confirme est ramené à cette hauteur."""
+    tous = []
+    for b in bats:
+        hb = b['p'].get('hauteur') or 0.0
+        lim = max(1.8 * hb, hb + 7.0) if hb else (9.0 if b['aire'] < 60.0 else math.inf)
+        eglise = style_de(b['p'], b['aire'], 9.0) == 4
+        for k in b['corps']:
+            (q, pl), c = k, k[0].centroid
+            h = pl[0] + pl[1] * c.x + pl[2] * c.y - b['sol_en'](c.x, c.y)
+            tous.append([b, k, h, h > lim and q.area < 150.0 and not eglise and b['mesure']])
+    surs = [t for t in tous if not t[3]]
+    arbre = V.shapely.STRtree([t[1][0] for t in surs])
+    for b, k, h, douteux in tous:
+        if not douteux or any(surs[i][2] > 0.7 * h for i in arbre.query(k[0].buffer(12.0), predicate='intersects')):
+            continue
+        reste = [t[2] for t in surs if t[0] is b]
+        bon = float(np.median(reste)) if reste else (b['p'].get('hauteur') or 2.5) + 0.5
+        c = k[0].centroid
+        k[1] = (b['sol_en'](c.x, c.y) + bon, 0.0, 0.0)
+        b['ecrete'] = max(b.get('ecrete', 0.0), h - bon)
 
 
 def _aligne(a, b, c, tol):
@@ -437,6 +462,8 @@ def main(args):
     print('%d bâtiments, %d corps, %d sommets, façade lue sur %d, étages donnés sur %d ; %d Ko' % (
         len(bats), sum(len(b['aretes']) for b in bats), sum(len(a[0]) for b in bats for a in b['aretes']), sum(b['lu'] for b in bats),
         sum(bool(b['p'].get('nombre_d_etages')) for b in bats), taille >> 10))
+    e = [b for b in bats if b.get('ecrete')]
+    print('tours écartées (arbre, grue ou pylône lu au LiDAR) :', len(e), ', '.join('%s −%.0f m' % (b['cle'], b['ecrete']) for b in e[:6]))
     inconnus = set(compl.get('batiments', {})) - vus
     if inconnus:
         print('fiches sans bâtiment posé (démoli, sous 1,8 m, supprimé ou hors zone) :', ', '.join(sorted(inconnus)))
