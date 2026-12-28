@@ -46,7 +46,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Quais à 60 cm pour les télécabines récentes et les 3S ; pas de marche infranchissable à pied.
 - [ ] Sols : aucune paire de surfaces au même niveau (c'est ce qui clignote), relief sous la table de la gare.
 - [ ] Bon modèle de cabine ou de siège selon le constructeur et l'année ; portes ouvertes à quai ; pinces **sur** le câble ; bras à la bonne longueur ; ferme-porte et porte-skis à leur place.
-- [ ] Rangement des véhicules de chaque débrayable renseigné (contour des gares, garage accolé, souterrain, partiel) : reportage, puis emprise des bâtiments ; sinon ESTIMÉ.
+- [ ] Rangement des véhicules de chaque débrayable renseigné (contour des gares, garage accolé, souterrain, partiel) : reportage, puis emprise des bâtiments ; sinon ESTIMÉ. Station ajoutée à DOMAINES de `rangement_vehicules.py`, puis `rapprocher`, `batiments`, `calculer`, `bilan` ; contradictions relues (`test_rangement_vehicules`).
 - Contrôle : `banc_altitude_gares`, `banc_sols_gares`, `banc_acces_gare`, `banc_pinces`, `banc_gabarit_cabines`, `banc_nuit_structures`.
 
 ## 5. Trains et funiculaires
