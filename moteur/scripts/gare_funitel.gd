@@ -711,20 +711,20 @@ static func _doublage(n: Node3D, a: Vector2, b: Vector2, o: Vector2, y: float, e
 
 
 const Y_SOL: float = 0.06      # sol fini au-dessus de la neige nivelée : de plain-pied, sans deux surfaces confondues
-const Y_VOIE: float = 0.02     # chemin des cabines, plus bas que le quai : le plancher d'une cabine arrêtée est à 5 à 7 cm (banc_sols_gares)
+## (chemin des cabines au même niveau : abaissé à 2 cm, il se confondait avec la neige nivelée sur 150 à 270 m² — banc_sols_gares)
 
 
-static func _dalle(n: Node3D, x0: float, x1: float, z0: float, z1: float, m: String, y: float = Y_SOL) -> void:
+static func _dalle(n: Node3D, x0: float, x1: float, z0: float, z1: float, m: String) -> void:
 	if x1 - x0 > 0.02 and z1 - z0 > 0.02:
-		RemonteeKit.boite_en(n, Vector3(x1 - x0, 0.46, z1 - z0), Vector3((x0 + x1) * 0.5, y - 0.23, (z0 + z1) * 0.5), m)
+		RemonteeKit.boite_en(n, Vector3(x1 - x0, 0.46, z1 - z0), Vector3((x0 + x1) * 0.5, Y_SOL - 0.23, (z0 + z1) * 0.5), m)
 
 
 ## Dalle à quatre coins : [x, x] en za puis [x, x] en zb, dessus au niveau du sol fini.
-static func _dalle_biaise(n: Node3D, x: Array, za: float, zb: float, m: String, y: float = Y_SOL) -> void:
+static func _dalle_biaise(n: Node3D, x: Array, za: float, zb: float, m: String) -> void:
 	var w: Node3D = Node3D.new()
 	w.rotation.x = PI * 0.5
 	n.add_child(w)
-	_prisme(w, PackedVector2Array([Vector2(x[0], za), Vector2(x[1], za), Vector2(x[2], zb), Vector2(x[3], zb)]), -y, 0.46 - y, m)
+	_prisme(w, PackedVector2Array([Vector2(x[0], za), Vector2(x[1], za), Vector2(x[2], zb), Vector2(x[3], zb)]), -Y_SOL, 0.46 - Y_SOL, m)
 
 
 ## Sol fini d'une gare couverte, de za à zb : la neige s'arrête à la façade. Quais (« sol ») autour du chemin des cabines
@@ -741,7 +741,7 @@ static func _sol(lg: LigneRemontee, n: Node3D, f: Dictionary, za: float, zb: flo
 		var l: float = (LigneRemontee.FunitelMarche.groupe(lg) - 1) * LigneRemontee.FunitelMarche.ecart(lg) + 2.0 * LigneRemontee.FunitelMarche.DEMI_CAISSE + 1.2
 		var q0: float = maxf(zm - l * 0.5, za)
 		var q1: float = minf(zm + l * 0.5, zb)
-		_dalle(n, -r, r, za, q1, voie, Y_VOIE)
+		_dalle(n, -r, r, za, q1, voie)
 		_dalle(n, -W, W, q1, zb, quai)
 		for sx in [-1.0, 1.0]:
 			_dalle(n, minf(sx * r, sx * W), maxf(sx * r, sx * W), za, q0, quai)
@@ -760,7 +760,7 @@ static func _sol(lg: LigneRemontee, n: Node3D, f: Dictionary, za: float, zb: flo
 		var b: float = tour[i + 1][0]
 		var xa: float = tour[i][1]
 		var xb: float = tour[i + 1][1]
-		_dalle_biaise(n, [-xa, xa, xb, -xb], a, b, voie, Y_VOIE)
+		_dalle_biaise(n, [-xa, xa, xb, -xb], a, b, voie)
 		# (liseré pris sur la voie : il garde sa largeur en travers jusqu'au fond du demi-tour)
 		for sx in [-1.0, 1.0]:
 			_dalle_biaise(n, [sx * xa, sx * W, sx * W, sx * xb], a, b, quai)
