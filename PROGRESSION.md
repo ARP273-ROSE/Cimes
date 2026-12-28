@@ -9,7 +9,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 **Étape 1 — 0.2.37, lot en cours**
 - [ ] pinces du funitel de la Perdrix, puis télécabine de 1974 complète, gare du haut comprise (h28_)
 - [ ] classiques de haute montagne manquants (k28_)
-- [ ] écran de chargement et chariot sur la courbe du câble (l28_)
+- [x] écran de chargement (2aa9dc4, aa29b6f) : chariot sur la tangente du câble, caisse verticale, 0,35–1,8 ms au lieu de 18 ms par image ; reste : à voir pendant un vrai chargement (l28_ch3n), navigateur réel
 - [ ] lanceur : tri par pays et massif, dessin, menus refaits après audit (n29_)
 - [x] bâtiments réalistes : pilote Val Thorens fait et montré le 28/12 (5202ed7, be153e2, 6492017, b4353aa) : écart de toit médian 2,53 → 0,11 m, 98 façades sur 368 lues sur photo, le reste ESTIMÉ ; donnée à copier dans target/releves/les-3-vallees/moteur au prochain paquet (build/batiments/). Reste : murs presque noirs la nuit, blancs trop vifs, routes. Extension aux autres villages : attend l'avis de l'utilisateur
 
