@@ -1,7 +1,7 @@
 // Façades des chalets et résidences (DecorPC) : matières procédurales en coordonnées du monde, sans image.
 // genre 7 : fenêtre entière sur un seul rectangle : dormant, petits bois, rideaux, lumière du soir propre à chaque
 // fenêtre (UV2 : deux tirages), volets ouverts de part et d'autre (UV.x hors de 0..1, couleur des sommets).
-// genre 8 : tavaillons. genre −1 (matière unique des bâtiments) : le genre est dans l'alpha de la couleur des sommets
+// genre 8 : tavaillons. genre 9 : tôle à joints debout. genre −1 (matière unique des bâtiments) : le genre est dans l'alpha de la couleur des sommets
 // ((genre + 0,5) / 16), la teinte dans sa couleur.
 // Couleur des sommets : teinte du bâtiment, multipliée.
 // genre : 0 bardage de bois horizontal, 1 bois vertical, 2 pierre maçonnée, 3 crépi, 4 neige de toit, 5 poutre, 6 lauze.
@@ -142,6 +142,13 @@ void fragment() {
 			rugueux = mix(rugueux, 0.75, bois);
 			vitre = 1.0 - bois;
 		}
+	} else if (g == 9) {
+		// tôle : bacs de 45 cm, joint debout clair d'un côté, ombré de l'autre
+		float f = fract(u / 0.45);
+		c = sommet * (0.93 + 0.07 * h1(floor(u / 0.45)));
+		creux = (1.0 - smoothstep(0.0, 0.07, f)) * (1.0 - loin);
+		c *= 1.0 - 0.40 * creux + 0.18 * smoothstep(0.90, 0.97, f) * (1.0 - loin);
+		rugueux = 0.55;
 	} else if (g == 4) {
 		c = vec3(0.95, 0.96, 0.99) * (0.96 + 0.05 * bruit(p_monde.xz * 1.5));
 		rugueux = 0.9;

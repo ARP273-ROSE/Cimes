@@ -40,7 +40,7 @@
   "immeuble_blanc_bois": {"murs": "crepi#e9e4da", "haut": "metal#34383c/1", "balcons": "separes#a5683e", "fenetres": "baies"},
   "bardage_prune": {"murs": "bois_vertical#5d4c48", "balcons": "aucun"},
   "ardoise_blanc": {"murs": "crepi#e6e4de", "haut": "metal#3a4248/2", "balcons": "filants#e2e0da", "fenetres": "baies"},
-  "bois_clair_ardoise": {"murs": "bois_vertical#9c7c5a", "haut": "metal#4a5568/2", "bas": "crepi#e8e4da/2", "balcons": "aucun"},
+  "bois_clair_ardoise": {"murs": "bois_vertical#857567", "haut": "metal#4a5568/2", "bas": "crepi#e8e4da/2", "balcons": "aucun"},
   "hangar_metal": {"murs": "metal#a4a9ad", "balcons": "aucun", "fenetres": "aucune"},
   "sport": {"murs": "crepi#a4563f", "haut": "metal#8b8468/1", "bas": "crepi#d8cfbf/1", "balcons": "aucun", "fenetres": "rares"},
   "cabane": {"murs": "bois#75503a", "balcons": "aucun", "fenetres": "rares"},
@@ -142,6 +142,7 @@
   "BATIMENT0000002223236364": {"base": "chalet_brun", "murs": "bois#6e5040"},
   "BATIMENT0000002223236366": {"murs": "crepi#d8b48c", "balcons": "filants#8a4238"},
   "BATIMENT0000002223400809": {"murs": "crepi#8a8074", "balcons": "loggias#8a8378", "fenetres": "baies"},
+  "BATIMENT0000000217001250": {"base": "eglise", "bas": "crepi#ddd5c0", "fleche": 6.5, "toit": "#30383c"},
   "BATIMENT0000002333263338": {"murs": "crepi#dcd4c8", "haut": "bois_vertical#a59a8c/1", "balcons": "filants#a59a8c"},
   "BATIMENT0000002493159139": {"murs": "bois#6a3428", "bas": "crepi#e2dcd0/1", "balcons": "filants#6a3428"},
   "BATIMENT0000002493159155": {"murs": "crepi#dcd4c8", "haut": "bois_vertical#a59a8c/1", "balcons": "filants#a59a8c"}

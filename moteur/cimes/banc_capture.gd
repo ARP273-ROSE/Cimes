@@ -75,7 +75,9 @@ func _initialize() -> void:
 		if _cam_forcee != null and is_instance_valid(_cam_forcee) and not _cam_forcee.current:
 			_cam_forcee.make_current())
 	for a in OS.get_cmdline_user_args():
-		if not a.begins_with("--"):
+		if a == "--sans-interface":
+			_sans_interface = true
+		elif not a.begins_with("--"):
 			_sortie = a
 		elif a.begins_with("--cap="):
 			_cap = deg_to_rad(float(a.trim_prefix("--cap=")))
@@ -147,8 +149,39 @@ func _initialize() -> void:
 	process_frame.connect(_tick)
 
 
+## --sans-interface : boutons et textes cachés (planches comparées à une photo).
+var _sans_interface: bool = false
+
+
+## Coût de chaque vue, moyenne des 100 images d'avant la capture : « MESURE {…} » (ms côté processeur et carte graphique,
+## appels de dessin, triangles, mémoire vidéo et des tampons en Mo).
+var _mes: PackedFloat64Array = PackedFloat64Array([0, 0, 0, 0, 0])
+
+
+func _mesurer() -> void:
+	var v: RID = get_root().get_viewport_rid()
+	if _f == _pose - 100:
+		RenderingServer.viewport_set_measure_render_time(v, true)
+		_mes.fill(0.0)
+		return
+	_mes[0] += RenderingServer.viewport_get_measured_render_time_cpu(v)
+	_mes[1] += RenderingServer.viewport_get_measured_render_time_gpu(v)
+	_mes[2] += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	_mes[3] += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+	_mes[4] += 1.0
+	if _f == _pose:
+		print("MESURE vue %d : processeur %.2f ms, carte graphique %.2f ms, %d appels, %d triangles, vidéo %d Mo, tampons %d Mo" % [_n_vue + 1,
+			_mes[0] / _mes[4], _mes[1] / _mes[4], int(_mes[2] / _mes[4]), int(_mes[3] / _mes[4]),
+			int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), int(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0)])
+
+
 func _tick() -> void:
 	_f += 1
+	if _pose > 1 and _f >= _pose - 100:
+		_mesurer()
+	if _sans_interface and _pose > 1 and _f >= _pose - 2:
+		for cl in get_root().find_children("*", "CanvasLayer", true, false):
+			(cl as CanvasLayer).visible = false
 	# (aucune pique d'humour sur les captures : « Trou noir… » couvrait la vue de la rame TMB, 17/12)
 	var cs: Object = _main.get("commandes_skieur") if _main != null else null
 	if cs != null:

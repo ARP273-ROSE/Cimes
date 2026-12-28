@@ -85,6 +85,24 @@ Mesuré sur la deuxième station (8,3 km de côté) : 75 tuiles téléchargées,
 Le relief à 25 m (RGE ALTI) s'écarte du relevé LiDAR de 5 m en moyenne quadratique (forêt, falaises) : le sol
 affiché et skié est celui du LiDAR, les ouvrages gardent un couloir raccordé en pente douce.
 
+### Bâtiments relevés d'un village (France, pilote : Val Thorens)
+
+`decor.bin` donne à chaque emprise une hauteur et un toit supposé. Pour un village, `outils/batiments_releves.py RELEVE CACHE`
+écrit `moteur/batiments.bin` (environ 100 Ko pour 370 bâtiments), qui remplace ces bâtiments dans les cercles demandés et sert
+aussi sans décor haute définition et dans la page web :
+
+1. `outils/complements/batiments/STATION.json` : `zones` (latitude, longitude, rayon, nom), `types` de façade, `defauts` par
+   allure (chalet, immeuble, équipement, léger, église) et `batiments` (identifiant de la BD TOPO → type ou fiche). Une fiche
+   donne murs, bas et haut (`matière#teinte/niveaux`), balcons, côtés, fenêtres, étages, toit ; elle peut supprimer un bâtiment ;
+2. l'outil coupe chaque emprise en corps selon le LiDAR (`outils/volumes_batiments.py`), rattache les bords de gradin au toit
+   voisin et cale les étages. Ce qui n'est ni lu ni donné est ESTIMÉ, et marqué dans la donnée (volumes, étages, façade) ;
+3. `outils/mesurer_batiments.py RELEVE CACHE` compare avant et après au LiDAR ; `cimes/banc_batiments.gd` contrôle la lecture
+   du fichier et compte les triangles ; puis regarder de près, de loin et la nuit.
+
+Les façades se lisent à l'œil sur des photos libres (Panoramax, Wikimedia Commons) : la photo n'est ni jointe ni recopiée, ni
+personne, ni plaque, ni enseigne, ni nom d'établissement. Sources : BD TOPO, LiDAR HD et BD ORTHO de l'IGN (Licence Ouverte
+Etalab 2.0). Pour la Suisse, swissBUILDINGS3D donnerait les toits, et le géoportail de la Vallée d'Aoste est à étudier : pas fait.
+
 ### Suisse
 
 Station suisse (`--pays CH`) : `tout` prend le relief (swissALTI3D, dalles à 2 m) et la photo aérienne (SWISSIMAGE)

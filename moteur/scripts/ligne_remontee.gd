@@ -2105,8 +2105,7 @@ func _pas_ligne_ordinaire(d: float) -> float:
 		for r in l_r:
 			if absf(d - float(r[0])) < float(r[1]) + 3.0:
 				return 0.5
-	# (funitel : un anneau du câble sous chacune des deux pinces du cadre, à 2,3 m l'une de l'autre — CadreFunitel)
-	return 2.0 if funitel() else 3.0
+	return 3.0
 
 
 func _ajouter(p: Vector3) -> void:
@@ -4180,8 +4179,6 @@ func _etape_noyau(delta: float) -> void:
 		for i3 in range(mini(ss.size(), _vehicules.size())):
 			_articuler_chariot_3s(i3)
 	if jumele():
-	if funitel():
-		CadreFunitel.suivre(self)
 		# tronçons jumelés : en gare, contour extérieur et traversée de la gare
 		# intermédiaire (_pos_vehicule) — reposés en GDScript, sans balancement
 		var dt0: float = _dt
@@ -5188,8 +5185,6 @@ func _etape_gdscript(delta: float) -> void:
 			_cacher_loin(i, false)
 		_placer(i)
 	if lod_change:
-	if funitel():
-		CadreFunitel.suivre(self)
 		RenderingServer.multimesh_set_buffer((_lod_mm[0] as MultiMesh).get_rid(), _lod_b1)
 		RenderingServer.multimesh_set_buffer((_lod_mm[1] as MultiMesh).get_rid(), _lod_b2)
 		(_lod_mm[0] as MultiMesh).visible_instance_count = _lod_nb[0]
@@ -5261,7 +5256,6 @@ func _preparer_charges() -> void:
 		m.set_shader_parameter("w_d", _w_veh[1])
 		m.set_shader_parameter("zone_mode", zone_locale())
 		m.set_shader_parameter("w_ref_m", _w_ref[0])
-		m.set_shader_parameter("demi_cadre", CadreFunitel.DEMI if funitel() else 0.0)
 		m.set_shader_parameter("w_ref_d", _w_ref[1])
 		m.set_shader_parameter("zone_loc", _zone_loc)
 

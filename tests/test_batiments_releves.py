@@ -16,7 +16,7 @@ sys.path.insert(0, str(RACINE / "outils"))
 def test_fiches_de_facade_lisibles():
     bande = re.compile(r"(bois|bois_vertical|tavaillon|pierre|crepi|metal)#[0-9a-f]{6}(/\d+)?")
     balcon = re.compile(r"(aucun|filants|separes|loggias)(#[0-9a-f]{6})?")
-    cles = {"base", "murs", "bas", "haut", "balcons", "cotes", "fenetres", "etages", "toit", "supprimer", "corps"}
+    cles = {"base", "murs", "bas", "haut", "balcons", "cotes", "fenetres", "etages", "toit", "supprimer", "corps", "fleche"}
     for f in FICHES.glob("*.json"):
         c = json.loads(f.read_text(encoding="utf-8"))
         fiches = list(c["types"].values()) + [b for b in c["batiments"].values() if isinstance(b, dict)]

@@ -7,7 +7,13 @@ extends Node3D
 ## immeubles et hôtels : crépi, bandeaux de fenêtres à chaque étage, toit plat ou à deux pans ; routes déneigées ;
 ## barrage du Chevril en béton, parapet sur la crête. Pas dans la PWA (fichier hors du paquet web).
 
+const BatimentsReleves = preload("res://scripts/batiments_releves.gd")
 const FICHIER: String = "res://data/station/decor.bin"
+## Côté des carrés de bâtiments. Page web : aucun fil de calcul, un carré se construit dans une image — petits, un par image.
+static func cote_carre() -> float:
+	return 200.0 if OS.has_feature("web") else CARRE
+
+
 const CARRE: float = 600.0
 const PORTEE_BATI: float = 2600.0
 const PORTEE_ROUTES: float = 1600.0
@@ -21,6 +27,11 @@ var _mats: Dictionary = {}
 
 
 static func disponible() -> bool:
+	return decor_complet() or BatimentsReleves.disponible()
+
+
+## Bâtiments de la carte, routes et barrages (decor.bin) : pas dans la page web, qui n'a que les bâtiments relevés.
+static func decor_complet() -> bool:
 	return not OS.has_feature("web") and FileAccess.file_exists(DonneesStation.chemin("decor.bin", FICHIER))
 
 
@@ -69,8 +80,19 @@ func _mat(nom: String) -> Material:
 
 func construire(r: ReliefBuilder) -> void:
 	relief = r
-	var f: FileAccess = FileAccess.open(DonneesStation.chemin("decor.bin", FICHIER), FileAccess.READ)
+	releves = BatimentsReleves.new()
+	releves.lire(BatimentsReleves.octets())
+	var f: FileAccess = FileAccess.open(DonneesStation.chemin("decor.bin", FICHIER), FileAccess.READ) if decor_complet() else null
 	if f == null:
+		if not releves.batiments.is_empty():
+			_t_debut = Time.get_ticks_msec()
+			_relever_gares()
+			await _poser_releves()
+			_n_carres = _bati_a_faire.size()
+			_t_lecture = maxi(1, Time.get_ticks_msec() - _t_debut)
+			_routes_faites = true
+			routes_pretes = true
+			_lus = true
 		return
 	var tete: PackedByteArray = f.get_buffer(20)
 	if tete.slice(0, 4).get_string_from_ascii() != "PNDC":
@@ -120,7 +142,8 @@ func construire(r: ReliefBuilder) -> void:
 		if Time.get_ticks_msec() - t0 > 4:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_msec()
-	_n_bati = nb - n_ecartes
+	await _poser_releves()
+	_n_bati = nb - n_ecartes + _n_releves
 	_n_ecartes = n_ecartes
 	_n_carres = _bati_a_faire.size()
 	_t_lecture = Time.get_ticks_msec() - t_debut
@@ -149,6 +172,90 @@ func construire(r: ReliefBuilder) -> void:
 	routes_lues = a_tracer
 	routes_pretes = true
 	_lancer_routes(a_tracer)
+
+
+## Bâtiments relevés (BatimentsReleves) : posés sur le sol affiché et rangés, corps par corps, avec ceux de la carte.
+## Une entrée porte en plus le bâtiment et le numéro du corps.
+var releves: BatimentsReleves = null
+var _n_releves: int = 0
+var _n_releves_ecartes: int = 0
+var _releves_ecartes: Array = []
+
+
+func _poser_releves() -> void:
+	var t0: int = Time.get_ticks_msec()
+	for b in releves.batiments:
+		if _releve_sur_gare(b):
+			_n_releves_ecartes += 1
+			_releves_ecartes.append(Vector2i(b["c"]))
+			continue
+		_n_releves += 1
+		BatimentsReleves.poser(b, _sol)
+		for j in range((b["corps"] as Array).size()):
+			var co: Dictionary = b["corps"][j]
+			var pts: PackedVector2Array = co["pts"]
+			var c: Vector2 = _centre(pts)
+			var ys: Vector2 = Vector2(INF, -INF)
+			for y in (co["sols"] as PackedFloat32Array):
+				ys = Vector2(minf(ys.x, y), maxf(ys.y, y))
+			var e: Array = [pts, int(b["style"]), maxf(BatimentsReleves.toit_en(b, co, c) - ys.y, 1.0), 0.0, ys.x, ys.y, co["sols"], b, j]
+			for g in [[_bati_a_faire, cote_carre()], [_cases_det, CASE_DET]]:
+				var k: Vector2i = Vector2i(floori(c.x / float(g[1])), floori(c.y / float(g[1])))
+				if not (g[0] as Dictionary).has(k):
+					g[0][k] = []
+				(g[0][k] as Array).append(e)
+		if Time.get_ticks_msec() - t0 > 4:
+			await get_tree().process_frame
+			t0 = Time.get_ticks_msec()
+
+
+## Vrai si ce bâtiment est la gare réelle d'une de nos remontées (déjà dessinée) : plus du tiers de son emprise sur la gare,
+## ou un corps de bâtiment dessiné avec elle. Ailleurs, un bâtiment relevé est à sa vraie place : il reste, même tout près.
+func _releve_sur_gare(b: Dictionary) -> bool:
+	var dessus: float = 0.0
+	var tout: float = 0.0
+	for co in b["corps"]:
+		var pts: PackedVector2Array = co["pts"]
+		var c: Vector2 = _centre(pts)
+		var s: float = 0.0
+		for i in range(pts.size()):
+			s += pts[i].cross(pts[(i + 1) % pts.size()]) * 0.5
+		s = absf(s)
+		tout += s
+		for pa in _ailes_gares:
+			if c.distance_to(pa[0]) < 150.0 and not Geometry2D.intersect_polygons(pts, pa).is_empty():
+				return true
+		if _pres_gare(c):
+			dessus += s
+		else:
+			for p in pts:
+				if _pres_gare(p):
+					dessus += 0.5 * s
+					break
+	return dessus > 0.33 * tout
+
+
+const DEMI_GARE: float = 11.0                  # m, demi-largeur d'une gare dessinée — ESTIMÉ
+
+
+func _pres_gare(q: Vector2) -> bool:
+	for e in _emprises:
+		if q.distance_to(e[3]) > float(e[4]):
+			continue
+		var inv: Transform3D = e[0]
+		var l: Vector3 = inv * Vector3(q.x, inv.origin.y, q.y)
+		var lgare: float = float(e[2]) + 6.0
+		if absf(l.x) < DEMI_GARE and ((-l.z > -lgare and -l.z < 8.0) or (-l.z > float(e[1]) - 8.0 and -l.z < float(e[1]) + lgare)):
+			return true
+	return false
+
+
+## (fil de travail) Un élément des listes _bati_a_faire et _cases_det.
+func _element(d: Dictionary, e: Array) -> void:
+	if e.size() > 8:
+		BatimentsReleves.corps(self, d, e[7], e[8], OS.has_feature("web"))
+	else:
+		_batiment(d, e[0], e[1], e[2], e[3], e[4], e[5], e[6])
 
 
 ## Routes dessinées, telles que _route_preparer les rend ([points, profil en long, gardés, largeur]) : les passages à
@@ -329,11 +436,11 @@ func _avancer_bati() -> void:
 		_t_debut_bati = Time.get_ticks_msec()
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	var q: Vector2 = Vector2(cam.global_position.x, cam.global_position.z) if cam != null else Vector2.ZERO
-	while _bati_taches.size() < taches_bati() and not _bati_a_faire.is_empty():
+	while _bati_taches.size() < (1 if OS.has_feature("web") else taches_bati()) and not _bati_a_faire.is_empty():
 		var best: float = INF
 		var choix: Vector2i = Vector2i.ZERO
 		for k in _bati_a_faire:
-			var dk: float = ((Vector2(k) + Vector2(0.5, 0.5)) * CARRE).distance_squared_to(q)
+			var dk: float = ((Vector2(k) + Vector2(0.5, 0.5)) * cote_carre()).distance_squared_to(q)
 			if dk < best:
 				best = dk
 				choix = k
@@ -346,14 +453,14 @@ func _avancer_bati() -> void:
 func _calculer_carre(k: Vector2i, liste: Array, boite: Array) -> void:
 	var d: Dictionary = {}
 	for e in liste:
-		_batiment(d, e[0], e[1], e[2], e[3], e[4], e[5], e[6])
+		_element(d, e)
 	boite[0] = _cuire(k, d)
 
 
 ## Tableaux d'un carré [centre, [[matière, tableaux], …]] : sommets relatifs au centre du carré (la portée de vue se
 ## mesure depuis l'origine de l'instance).
 func _cuire(k: Vector2i, surfaces: Dictionary) -> Array:
-	var c: Vector3 = Vector3((float(k.x) + 0.5) * CARRE, 0.0, (float(k.y) + 0.5) * CARRE)
+	var c: Vector3 = Vector3((float(k.x) + 0.5) * cote_carre(), 0.0, (float(k.y) + 0.5) * cote_carre())
 	var y_moy: float = 0.0
 	var out: Array = []
 	for m in surfaces:
@@ -405,6 +512,8 @@ func _finir() -> void:
 	pret = true
 	print("[Decor] triangles de base : %d en %d surfaces ; toits plats %d, à deux pans %d, à un pan %d" % [_n_tri, _n_surf, _n_formes[0], _n_formes[1], _n_formes[2]])
 	print("[Decor] %d bâtiments (%d écartés : gares et lignes), %d barrages, %d carrés" % [_n_bati, _n_ecartes, _n_barrages, _n_carres])
+	if releves != null and not releves.batiments.is_empty():
+		print("[Decor] bâtiments relevés : %d posés, %d écartés (gares) : %s" % [_n_releves, _n_releves_ecartes, _releves_ecartes.slice(0, 40)])
 	print("[Decor] lecture %d ms, routes préparées à %d ms, bâtiments posés en %d ms, routes posées à %d ms, fin à %d ms" % [
 		_t_lecture, _t_routes, _t_fin_bati - _t_debut_bati, _t_fin_routes - _t_debut, Time.get_ticks_msec() - _t_debut])
 
@@ -551,7 +660,7 @@ func _trier_batiments(b: PackedByteArray, offs: PackedInt32Array, a: int, fin: i
 		var n: int = b[o]
 		var pts: PackedVector2Array = _suite_octets(b, o + 6, n)
 		var c: Vector2 = _centre(pts)
-		if _sur_gare(pts, c):
+		if (releves != null and releves.dans_zone(c)) or _sur_gare(pts, c):
 			out.append(null)
 		else:
 			out.append([pts, int(b[o + 1]), float(b.decode_u16(o + 2)) * 0.1, float(b.decode_u16(o + 4)) * 0.1, c])
@@ -721,7 +830,7 @@ func _process_corps(delta: float) -> void:
 		_avancer_bati()
 		if _routes_tache >= 0 or not _routes_taches.is_empty() or not _routes_a_poser.is_empty():
 			_avancer_routes()
-	if _cases_det.is_empty():
+	if _cases_det.is_empty() or OS.has_feature("web"):
 		return
 	if _tache >= 0:
 		if not WorkerThreadPool.is_task_completed(_tache):
@@ -758,7 +867,7 @@ func _process_corps(delta: float) -> void:
 func _calculer_detail(liste: Array) -> void:
 	var d: Dictionary = {"#detail": true}
 	for e in liste:
-		_batiment(d, e[0], e[1], e[2], e[3], e[4], e[5], e[6])
+		_element(d, e)
 	var out: Array = []
 	for m in d:
 		if not String(m).begins_with("#"):
