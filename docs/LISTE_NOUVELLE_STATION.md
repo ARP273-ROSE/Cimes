@@ -46,6 +46,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Quais à 60 cm pour les télécabines récentes et les 3S ; pas de marche infranchissable à pied.
 - [ ] Sols : aucune paire de surfaces au même niveau (c'est ce qui clignote), relief sous la table de la gare.
 - [ ] Bon modèle de cabine ou de siège selon le constructeur et l'année ; portes ouvertes à quai ; pinces **sur** le câble ; bras à la bonne longueur ; ferme-porte et porte-skis à leur place.
+- [ ] Rangement des véhicules de chaque débrayable renseigné (contour des gares, garage accolé, souterrain, partiel) : reportage, puis emprise des bâtiments ; sinon ESTIMÉ.
 - Contrôle : `banc_altitude_gares`, `banc_sols_gares`, `banc_acces_gare`, `banc_pinces`, `banc_gabarit_cabines`, `banc_nuit_structures`.
 
 ## 5. Trains et funiculaires
@@ -101,3 +102,4 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 28/12/2026 | liste créée à partir des onze premières stations | étapes 0 à 10 |
 | 28/12/2026 | départ du jeu dans la halle ou contre un mur dans quatre stations | étape 9, départ devant la gare |
 | 28/12/2026 | fabrication arrêtée au bout de 40 min par un essai qui exigeait numpy | tout essai ajouté pour une station passe sans numpy (`test_flux_fabrication`) |
+| 28/12/2026 | rangement des véhicules la nuit : inconnu dans les onze stations | étape 4, rangement renseigné ligne par ligne |

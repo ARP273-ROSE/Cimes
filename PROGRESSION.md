@@ -33,6 +33,17 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [ ] un outil qui enchaîne les étapes dans l'ordre et un contrôle qui REFUSE une station incomplète (fiches, haute montagne, chevauchements, sols, décor extractible, départ dégagé, toutes les remontées montées)
 - [ ] le passer sur les onze stations actuelles : la liste de leurs manques complète l'étape 2
 
+**Étape 4 bis — fermeture de la station et rangement des véhicules** (demande du 28/12 ; avant les nouvelles stations, pour qu'elles l'aient d'office)
+- [ ] *Savoir* (premier agent libre, données seules) : table par remontée des onze stations — où sont rangés les véhicules, combien, automatique ou manuel, source. Base : 1 692 reportages sur 4 564 parlent de rangement (`build/rangement/garage.json`, hors dépôt : phrases du site jamais recopiées, seulement les faits). Compléter par l'emprise des bâtiments accolés aux gares et leur longueur : un garage proposé doit pouvoir contenir la file (nombre × pas de rangement). Sans source : ESTIMÉ.
+- [ ] *Cinq rangements* : tassés dans les voies et le contour des deux gares ; garage accolé, en bas ou en haut ; garage souterrain (rampe ou chaîne) ; mixte ou partiel (le reste demeure en ligne) ; rien (pinces fixes, téléphériques, funiculaires, trains : ils s'arrêtent, à quai quand c'est le cas réel). Perches débrayables : au magasin, déjà fait.
+- [ ] *Fermeture d'une remontée* : dernier embarquement → portillons fermés → la ligne se vide de ses passagers → véhicules rentrés un par un au pas de la gare → câble ralenti puis arrêté → lumières. Un véhicule reste à quai en bas et un en haut, portes ouvertes, non lancé. Jamais d'arrêt avec quelqu'un en ligne ; durée réelle (au moins un tour de câble) ou accélérée au choix.
+- [ ] *Fermeture de la station entière* : bouton et heure de fermeture ; ordre du haut vers le bas pour que personne ne reste en altitude ; trains selon leur horaire.
+- [ ] *La nuit* : « tout rallumer », ou une remontée au cas par cas (carte, pupitre, gare) ; « sortir une cabine » seule sans tout ressortir, ou remise en ligne complète ; appel depuis la gare du haut ou du bas. Pistes éclairées ou non, dameuses et treuils prévenus.
+- [ ] *Joueur dans un véhicule qu'on range* : prévenu à temps, peut descendre ; s'il reste, il entre au garage, peut en sortir à pied par une porte et n'est jamais enfermé ni écrasé ; il peut demander à être ressorti.
+- [ ] *Piques* selon le cas : dernière montée ratée, enfermé au garage (accolé, souterrain), seul dans une cabine tassée, station rallumée pour une seule personne, cabine unique la nuit, siège sorti sous la tempête, remontée oubliée allumée. En français et en anglais.
+- [ ] *Deux joueurs et plus* : état commun à tous, l'hôte ferme la station, chacun peut rallumer une remontée ; un joueur en ligne retient l'arrêt. Page web et fluidité : véhicules rangés dessinés seulement de près.
+- [ ] *Essais* : aucun véhicule perdu ni en double après rangement puis sortie, aucun chevauchement au garage, cadence retrouvée, panne ou tempête pendant le rangement, partie quittée puis reprise.
+
 **Étape 5 — nouvelle station : Megève – Contamines – Les Saisies**, avec son décor haute définition, selon la liste
 **Étape 6 — nouvelle station : Verbier – 4 Vallées**, de même
 
