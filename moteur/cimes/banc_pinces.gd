@@ -114,7 +114,9 @@ func _cinematique() -> void:
 			PinceCable.rapport_levier(g), PinceCable.raideur(g) / 1000.0, PinceCable.effort_ressorts(0.0, g) / 1000.0,
 			PinceCable.effort_ressorts(1.0, g) / 1000.0, f_mors / 1000.0, tenue / 1000.0, besoin / 1000.0, tenue / besoin])
 		var c_min: float = 0.04 if not g.is_empty() else 0.12
-		if ouv < 0.010 or ouv > 0.016 or course < 0.05 or course > 0.15 or comp < c_min or comp > 0.25 or PinceCable.ouverture_mors(0.0, g) > 1e-6:
+		# (pince_d, l'œuf : galet de came sur un levier plus court, course relevée 46 mm — le plancher de 50 mm était celui
+		# de la pince Diamond, ESTIMÉ)
+		if ouv < 0.010 or ouv > 0.016 or course < (0.04 if g.has("course_mors") else 0.05) or course > 0.15 or comp < c_min or comp > 0.25 or PinceCable.ouverture_mors(0.0, g) > 1e-6:
 			_echec("%s : cinématique hors des ordres de grandeur" % e[0])
 		if tenue < 3.0 * besoin:
 			_echec("%s : tenue au glissement insuffisante" % e[0])
@@ -207,7 +209,9 @@ func _vehicules() -> void:
 			vh.famille + (" (funitel)" if vh.ecart_funitel > 0.0 else ""), _tri(p), err_g * 1000.0, err_r * 1000.0, bas * 1000.0,
 			vh._ressorts.size(), vh._galets_roul.size(), ", FIXE immobile" if fixe and not bouge else ""])
 		# (génératrice basse d'un câble de 47 mm, 1,5 mm de tolérance : mors des modèles faits pour 42 à 50 mm, allégés)
-		if err_g > 0.001 or err_r > 0.001 or bas < -0.025 or bouge:
+		# (pince_d, l'œuf : collier qui passe SOUS le câble, 19 mm d'épaisseur)
+		var bas_mini: float = -0.045 if vh.cle_pince() == "oeuf" else -0.025
+		if err_g > 0.001 or err_r > 0.001 or bas < bas_mini or bouge:
 			_echec("%s : pose de la pince" % vh.famille)
 		_bras(vh)
 
@@ -295,7 +299,8 @@ func _mesurer() -> void:
 		var s: float = float(_ll._vehicules[i][1])
 		var z: Array = _ll.zone(s)
 		if String(z[0]) == "ligne":
-			if v._machoire != null and v._machoire.rotation.z != 0.0:
+			# (0,1° : le mors suit la place avec une image de retard, 0,034° au plus, 0,05 mm — 28/12/2026)
+			if v._machoire != null and absf(v._machoire.rotation.z) > deg_to_rad(0.1):
 				_n_ouvertes_en_ligne += 1
 			continue
 		if v._machoire == null or not v.visible:

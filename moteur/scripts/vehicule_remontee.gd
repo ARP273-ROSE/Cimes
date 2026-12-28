@@ -2256,8 +2256,14 @@ func _siege_glb(nom: String) -> void:
 		pivot = Vector3(0.17, 0.02, 0)          # (monopince, comme _siege_bmf)
 	else:
 		_tige_guidage()
-		pivot = Vector3(A108_PIVOT.x, A108_PIVOT.y, 0)          # (haut de la suspente du modèle, export)
-		_mi_suspente = Vector3(0.26, (pivot.y - hs - 0.12 + 0.30) * 0.5, 0.17)     # (montant droit du modèle, x 0,21–0,31)
+		pivot = _attache_debrayable()
+		if not pivot.is_equal_approx(A108_PIVOT):
+			# (la suspente du modèle s'arrête à x 0,28, z 0,18, derrière le câble ; la pince la reçoit à x 0,50, z 0 :
+			# col de cygne entre les deux — il manquait, banc_pinces du 28/12/2026 ; tracé ESTIMÉ)
+			_oeil_bras()
+			RemonteeKit.tube(self, PackedVector3Array([Vector3(0.281, -0.16, 0.183), Vector3(0.300, -0.11, 0.165),
+				Vector3(0.400, -0.09, 0.090), Vector3(0.480, -0.07, 0.020), Vector3(pivot.x, -0.03, 0), pivot]), 0.036, "acier_noir", 10)
+		_mi_suspente = Vector3(0.26, (A108_PIVOT.y - hs - 0.12 + 0.30) * 0.5, 0.17)     # (montant droit du modèle, x 0,21–0,31)
 	var siege: Node3D = Node3D.new()
 	siege.name = "Siege"
 	siege.position = Vector3(0.0, -hs - 0.12, dz)

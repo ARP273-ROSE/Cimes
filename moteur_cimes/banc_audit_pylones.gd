@@ -80,7 +80,7 @@ func _auditer(lg: Node) -> void:
 	var survol_max: float = 15.0 if ouvert else 60.0
 	var bornes: Vector2 = LigneRemontee.bornes_hauteur(fam)
 	var L: float = lg.longueur_h()
-	print("LIGNE %s (%s) L=%.0f m, %d pylônes, temps de construction %.1f s" % [lg.name, fam, L, py.size(), (Time.get_ticks_msec() - _debut) / 1000.0])
+	print("LIGNE %s (%s) L=%.0f m, %d pylônes, %d véhicules, temps de construction %.1f s" % [lg.name, fam, L, py.size(), lg.nombre_vehicules(), (Time.get_ticks_msec() - _debut) / 1000.0])
 	if "--bouts" in OS.get_cmdline_user_args():
 		# (--bouts : câble chargé et sol sous les deux brins sur les 60 premiers et derniers mètres)
 		for t in [0.0, 10.0, 20.0, 30.0, 40.0, 60.0]:
