@@ -12,6 +12,8 @@
 ##   --sols=x0,x1,d0,d1,pas            plan du sol sous le quai + 2,2 m : ce qui porte (décor, gare) et le relief affiché
 ##   --autour=x,y,d,r                 objets dessinés à moins de r m de ce point (nœud, maillage, taille, matière) : pour
 ##                                     trouver ce qu'une image montre sans qu'on sache qui l'a posé
+##   --delai=S                         secondes réelles laissées à la ligne pour se construire (300) ; davantage pour un
+##                                     rendu logiciel sans carte graphique (xvfb-run, --rendering-driver opengl3)
 ##   godot --path moteur -s cimes/banc_vues.gd -- --mode=normal --station=X.cimes --ligne=CLÉ [--vues=…] [--a-pied=…]
 extends SceneTree
 
@@ -22,6 +24,7 @@ var _f: int = 0
 var _t0: int = 0
 var _debut: int = -1
 var _attente: int = 0
+var _delai_ms: int = 300000
 var _ok: bool = true
 var _cle: String = ""
 var _amont: bool = false
@@ -46,6 +49,8 @@ func _initialize() -> void:
 			_etages = true
 		elif a == "--amont":
 			_amont = true
+		elif a.begins_with("--delai="):
+			_delai_ms = int(a.trim_prefix("--delai=")) * 1000
 		elif a.begins_with("--ligne="):
 			_cle = v
 		elif a.begins_with("--sorties="):
@@ -110,8 +115,8 @@ func _tick() -> void:
 	if not _lg.pret:
 		# (une ligne se construit à l'approche du skieur, par tranches de temps réel ; pas prête : échec, aucune mesure —
 		# sans ses têtes de pylônes, y_cable sort de son tableau)
-		if Time.get_ticks_msec() - _attente > 300000:
-			_verif("ligne « %s » construite" % _cle, false, "pas prête après 300 s réelles")
+		if Time.get_ticks_msec() - _attente > _delai_ms:
+			_verif("ligne « %s » construite" % _cle, false, "pas prête après %d s réelles" % (_delai_ms / 1000))
 			_finir()
 		return
 	# (ligne sans pylône, d'une seule portée de gare à gare — 3S du glacier, à Zermatt : son tracé est calculé dès que

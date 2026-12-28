@@ -3641,12 +3641,36 @@ static func _maillages_glb(nom: String, fam: String, teinte_: String) -> Diction
 	if nom == "telecabine_omega5" and res.has("caisse"):
 		_omega5_sans_porte_skis(res, src)
 		_omega5_interieur(res)
+	if nom == MODELE_CABINE_3S and res.has("caisse"):
+		res["caisse"] = _fond_3s(res["caisse"], src["caisse"])
 	_caches_verrou.lock()
 	if not _cache_cabines.has(cle):
 		_cache_cabines[cle] = res
 	res = _cache_cabines[cle]
 	_caches_verrou.unlock()
 	return res
+
+
+## 3S : la tôle blanche du dessous de la caisse n'était qu'à 7 mm du plancher sombre, et la bande sombre du pourtour à
+## 1,5 cm de la tôle blanche : elles se disputaient l'affichage à quai (banc_sols_gares, 28/12/2026). La tôle descend
+## de 5 cm, la bande de 3 cm (les tampons, plus bas, ne bougent pas) ; de même le plafond, à 2,5 cm du toit blanc.
+static func _fond_3s(m: ArrayMesh, src: Mesh) -> ArrayMesh:
+	var neuve: ArrayMesh = ArrayMesh.new()
+	for si in range(m.get_surface_count()):
+		var a: Array = m.surface_get_arrays(si)
+		var m0: Material = src.surface_get_material(si)
+		var nom_m: String = m0.resource_name if m0 != null else ""
+		if nom_m == "caisse" or nom_m == "gris_noir":
+			var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			for i in range(V.size()):
+				if nom_m == "caisse" and V[i].y < Y_FOND_3S:
+					V[i].y -= 0.05
+				elif nom_m == "gris_noir" and ((V[i].y < Y_BANDE_3S and V[i].y > Y_FOND_3S) or (V[i].y < -0.07 and V[i].y > -0.095)):
+					V[i].y -= 0.03
+			a[Mesh.ARRAY_VERTEX] = V
+		neuve.add_surface_from_arrays(m.surface_get_primitive_type(si), a)
+		neuve.surface_set_material(si, m.surface_get_material(si))
+	return neuve
 
 
 ## Omega V du modèle acheté : sans porte-skis extérieurs, skis dans des fentes du plancher (retour d'utilisateur du
@@ -4073,6 +4097,8 @@ const MODELE_CABINE_3S: String = "cabine_3s"
 ## 0,45 m du plancher (0,36 m à l'échelle 0,70, remontées de 0,09 m par m20_cabine_3s.py ; 0,48 m pour la caisse
 ## dessinée).
 const DY_ASSISE_3S: float = -0.03
+const Y_BANDE_3S: float = -2.045      # bande sombre du pourtour : −2,049 à −2,056
+const Y_FOND_3S: float = -2.07        # tôle du dessous de la caisse du modèle : −2,079 à −2,086
 
 
 func _caisse_3s_modele() -> bool:

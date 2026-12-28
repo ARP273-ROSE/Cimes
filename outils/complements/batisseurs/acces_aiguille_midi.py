@@ -152,11 +152,11 @@ h(TG, TP[1] + 0.3, 5.80, 5.92, QUAI, YT, "glace")                      # cloison
 h(TP[1] + 0.18, TP[1] + 0.3, 5.92, 7.5, QUAI, YT, "glace")
 h(TG, TP[0], 7.44, 7.5, QUAI, YT, "glace", solide=False)               # placage de glace sur le mur
 h(TG, TP[1] + 0.3, 5.80, 7.5, YT, YT + 0.12, "glace")
-h(TG, TP[1] + 0.18, 5.92, 7.5, QUAI + 0.002, QUAI + 0.02, "neige", solide=False)
+h(TG, TP[1] + 0.18, 5.92, 7.5, QUAI + 0.002, QUAI + 0.04, "neige", solide=False)
 for k in range(3):
     h(TG + 1 + 3 * k, TG + 2.2 + 3 * k, 6.6, 6.8, YT - 0.05, YT, "eclairage", solide=False)
 # seuil et portillon
-h(TP[0] - 0.4, TP[1] + 0.4, 7.9, 9.7, QUAI - 2.5, QUAI - 0.01, "platelage")
+h(TP[0] - 0.4, TP[1] + 0.4, 7.9, 9.7, QUAI - 2.5, QUAI + 0.045, "platelage")
 for t in (TP[0] - 0.05, TP[1] + 0.05):
     h(t - 0.05, t + 0.05, 9.2, 9.3, QUAI, QUAI + 2.4, "volet_rouge")
 h(TP[0] - 0.05, TP[1] + 0.05, 9.2, 9.3, QUAI + 2.3, QUAI + 2.42, "volet_rouge", solide=False)

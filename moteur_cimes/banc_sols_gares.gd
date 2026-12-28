@@ -7,6 +7,12 @@
 ## pas percé : bâtiments des pièces fines, volumes, fosses). Deux surfaces à moins de --seuil m (0,03) l'une de l'autre
 ## sans rien qui les couvre dans les 30 cm au-dessus : case fautive. Bilan par paire de surfaces (nœud et matière) :
 ## aire, écart moyen, centre dans le repère de la gare (t : vers l'arrière de la gare depuis le nez ; x : de côté).
+## Vue du joueur : --vus ne compte que l'aire visible. Sur un échantillon de cases de chaque paire, un rayon part vers des
+## yeux à pied (1,7 m, à 3, 8 et 25 m) et en hauteur (siège, cabine : 35° et 60° à 20 m), 12 directions ; la case est vue
+## si l'un d'eux passe (vitres comprises). L'intérieur fermé d'un capot ne compte donc pas.
+## Avec --vus, deux surfaces qui se COUPENT franchement (plus de 7,5 % de pente l'une sur l'autre) ne comptent pas : la
+## bande à moins de 3 cm n'a qu'une case de large, c'est une arête, pas une plaque ; une case compte si trois de ses
+## quatre voisines sont fautives pour la même paire. « même matière » : deux surfaces du même aspect.
 ## Lignes retenues : --lignes=a,b ; sinon la première ligne de chaque classe de gare (famille, style, modèle), ou les
 ## --par-classe=N premières. --liste : les classes et leurs lignes, sans mesure. --aire=M2 : aire minimale dite (1 m²).
 ## --carte : sous chaque paire, son plan par cases de 2 m (hauteur au-dessus du nez en dm / part de la case en dixièmes).
@@ -24,6 +30,7 @@ var _dist: float = 60.0
 var _aire: float = 1.0
 var _liste: bool = false
 var _carte: bool = false
+var _vus: bool = false
 var _a_faire: Array = []        # [ligne, aval?]
 var _lg: LigneRemontee = null
 var _aval: bool = true
@@ -52,6 +59,8 @@ func _initialize() -> void:
 			_liste = true
 		elif a == "--carte":
 			_carte = true
+		elif a == "--vus":
+			_vus = true
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	_debut = Time.get_ticks_msec()
@@ -189,7 +198,8 @@ func _nom(n: Node, mat: Material) -> String:
 
 
 func _recueillir(n: Node, boite: AABB, hors: Node, sortie: Array) -> void:
-	if n == hors or (n is Node3D and not (n as Node3D).visible):
+	# (« Horizon » : son nuanceur ne dessine rien sur l'emprise de la station)
+	if n == hors or n.name == &"Horizon" or (n is Node3D and not (n as Node3D).visible):
 		return
 	if n is MeshInstance3D:
 		var mi: MeshInstance3D = n
@@ -199,6 +209,43 @@ func _recueillir(n: Node, boite: AABB, hors: Node, sortie: Array) -> void:
 			sortie.append(mi)
 	for c in n.get_children():
 		_recueillir(c, boite, hors, sortie)
+
+
+func _meme(a: String, b: String) -> String:
+	var ma: String = a.get_slice("[", 1)
+	return "  (même matière)" if ma != "" and ma == b.get_slice("[", 1) else ""
+
+
+## Part des cases vues par le joueur (échantillon de 40 cases au plus).
+func _part_vue(pts: Array, masque: TriangleMesh, relief: ReliefBuilder) -> float:
+	if masque == null:
+		return 1.0
+	var pas: int = maxi(1, pts.size() / 40)
+	var vues: int = 0
+	var n: int = 0
+	for i in range(0, pts.size(), pas):
+		n += 1
+		var p: Vector3 = (pts[i] as Vector3) + Vector3(0.0, 0.035, 0.0)
+		var ok: bool = false
+		for az in range(12):
+			var d: Vector3 = Vector3(cos(az * TAU / 12.0), 0.0, sin(az * TAU / 12.0))
+			for q in [3.0, 8.0, 25.0, -35.0, -60.0]:
+				var oeil: Vector3
+				if q > 0.0:
+					oeil = p + d * float(q)
+					oeil.y = maxf(relief.hauteur_sol(oeil.x, oeil.z), minf(p.y, relief.hauteur_sol(oeil.x, oeil.z) + 1.2)) + 1.7
+				else:
+					oeil = p + (d * cos(deg_to_rad(q)) + Vector3.UP * sin(deg_to_rad(-q))) * 20.0
+				if oeil.y < p.y + 0.02:
+					continue
+				if masque.intersect_segment(p, oeil).is_empty():
+					ok = true
+					break
+			if ok:
+				break
+		if ok:
+			vues += 1
+	return float(vues) / maxf(n, 1.0)
 
 
 func _mesurer() -> void:
@@ -232,6 +279,7 @@ func _mesurer() -> void:
 	# (centres des cases décalés d'une fraction irrationnelle : jamais sur l'arête commune de deux triangles d'un carré)
 	var jt: float = 0.3819
 	var jx: float = 0.6180
+	var opaques: PackedVector3Array = PackedVector3Array()
 	for mi in mis:
 		var xf: Transform3D = (mi as MeshInstance3D).global_transform
 		var mesh: Mesh = (mi as MeshInstance3D).mesh
@@ -253,12 +301,17 @@ func _mesurer() -> void:
 			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 			var n: int = (idx.size() if not idx.is_empty() else vs.size()) / 3
 			var id: int = -1
+			var opaque: bool = _vus and not (mat is BaseMaterial3D and (mat as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED)
 			for k in range(n):
 				var a: Vector3 = xf * vs[idx[3 * k] if not idx.is_empty() else 3 * k]
 				var b: Vector3 = xf * vs[idx[3 * k + 1] if not idx.is_empty() else 3 * k + 1]
 				var c: Vector3 = xf * vs[idx[3 * k + 2] if not idx.is_empty() else 3 * k + 2]
 				if maxf(a.y, maxf(b.y, c.y)) < y_bas or minf(a.y, minf(b.y, c.y)) > y_haut:
 					continue
+				if opaque and boite.grow(2.0).intersects(AABB(a, Vector3.ZERO).expand(b).expand(c).grow(0.001)):
+					opaques.append(a)
+					opaques.append(b)
+					opaques.append(c)
 				var nrm: Vector3 = (c - a).cross(b - a)
 				var ln: float = nrm.length()
 				if ln < 1e-9:
@@ -352,7 +405,7 @@ func _mesurer() -> void:
 				var ib: int = maxi(int(e0.y), int(e1.y))
 				var cle2: String = "%d|%d" % [ia, ib]
 				if not bilan.has(cle2):
-					bilan[cle2] = [0, 0.0, 0.0, 0.0, 0.0, ia, ib, {}]
+					bilan[cle2] = [0, 0.0, 0.0, 0.0, 0.0, ia, ib, {}, []]
 				var bl: Array = bilan[cle2]
 				if _carte:
 					# (plan de la paire : cases de 2 m, [nombre de verticales, somme des hauteurs])
@@ -362,6 +415,8 @@ func _mesurer() -> void:
 						d7[cc] = [0, 0.0]
 					d7[cc][0] += 1
 					d7[cc][1] += e1.x
+				if _vus:
+					(bl[8] as Array).append([i, j, Vector3(w.x, e1.x, w.y)])
 				bl[0] += 1
 				bl[1] += e1.x - e0.x
 				bl[2] += t
@@ -372,16 +427,39 @@ func _mesurer() -> void:
 	print("GARE %s %s (%s) : nez %.0f, %.0f, %.0f ; %d maillages, %d triangles vers le haut, relief affiché sur %.0f %% des cases%s" % [
 		_lg.name, "aval" if _aval else "amont", _classe(_lg), o.x, o.y, o.z, mis.size(), n_tri,
 		100.0 * n_relief / maxf(nt * nx, 1.0), " (grille fine)" if fin_ici else ""])
+	var masque: TriangleMesh = null
+	if _vus and not opaques.is_empty():
+		masque = TriangleMesh.new()
+		masque.create_from_faces(opaques)
 	var lignes: Array = bilan.values()
 	lignes.sort_custom(func(p: Array, q3: Array) -> bool: return int(p[0]) > int(q3[0]))
 	for bl in lignes:
 		var aire: float = int(bl[0]) * _pas * _pas
 		if aire < _aire:
 			continue
+		var part: float = 1.0
+		if _vus:
+			var plein: Dictionary = {}
+			for e8 in bl[8]:
+				plein[Vector2i(e8[0], e8[1])] = true
+			var garde: Array = []
+			for e8 in bl[8]:
+				var nv: int = 0
+				for dv in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					nv += int(plein.has(Vector2i(e8[0], e8[1]) + dv))
+				if nv >= 3:
+					garde.append(e8[2])
+			aire = garde.size() * _pas * _pas
+			if aire < _aire:
+				continue
+			part = _part_vue(garde, masque, relief)
+			if aire * part < _aire:
+				continue
+			aire *= part
 		_fautes += 1
 		var nb: float = float(bl[0])
 		print("  COPLANAIRE %6.1f m2  écart %4.1f mm  t %+6.1f x %+6.1f y %+6.2f  | %s  <>  %s" % [aire, 1000.0 * float(bl[1]) / nb,
-			float(bl[2]) / nb, float(bl[3]) / nb, float(bl[4]) / nb - o.y, noms[int(bl[5])], noms[int(bl[6])]])
+			float(bl[2]) / nb, float(bl[3]) / nb, float(bl[4]) / nb - o.y, noms[int(bl[5])], str(noms[int(bl[6])]) + _meme(str(noms[int(bl[5])]), str(noms[int(bl[6])]))])
 		if _carte:
 			# une ligne par tranche de 2 m vers l'arrière ; par case de 2 m en travers : hauteur moyenne au-dessus du nez
 			# (dm) et part de la case (dixièmes), « . » si la paire n'y est pas

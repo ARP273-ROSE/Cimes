@@ -964,43 +964,48 @@ func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], y
 	var au_dessus: float = y_origine + y0 - y_palier       # (y_origine : la gare se bâtit hors du fil principal, position interdite)
 	if palier and au_dessus > -0.02 and au_dessus < 0.15:
 		bas_palier = au_dessus + ReliefBuilder.SOUS_PALIER + 0.12
-	# hors palier aussi, le relief est souvent nivelé jusqu'à la gare (pièce de plain-pied, la sienne ou celle d'une gare
-	# jumelée) : il passait à 1,5 cm du dessus, confondu avec lui sur 6 à 30 m² (banc_sols_gares : Zermatt, Poutran,
-	# Vallon de l'Iseran). Même règle que sur un palier : là où le relief affiché est au niveau du dessus sur un quart
-	# au moins de sa surface, le dessus passe 12 cm sous le plus bas de ce relief (0,40 m au plus).
+	# hors palier : le relief passe tantôt au-dessus du dessus, tantôt juste dessous, à plat — deux neiges confondues sur
+	# 6 à 13 m² par gare de télécabine (banc_sols_gares, Portes du Soleil, 28/12/2026 ; Zermatt, Poutran avant). Une
+	# seule surface par endroit : sommet par sommet, là où le relief arrive à moins de 10 cm du dessus, celui-ci plonge
+	# 30 cm sous le plus bas des deux et le relief reste seul ; ailleurs il est 5 cm sous le quai. Dessus redécoupé en
+	# mailles de 1,2 m au plus : le passage de l'un à l'autre est franc.
 	var bas_plat: float = bas_palier if palier else 0.05
-	var n_tot: int = 0
-	var n_pres: int = 0
-	var r_min: float = INF
-	var du_dessus: Dictionary = {}
 	# (gare au niveau de son palier : tout le terrassement reste abaissé d'un bloc, comme mesuré le 26/12/2026 — relief
 	# plat tout autour, ses talus ne sortent nulle part)
 	var tout_abaisse: bool = palier and au_dessus > -0.02 and au_dessus < 0.15
-	for k in range(0, tri.size(), 3):
-		var ta: Vector3 = tri[k]
-		var tb: Vector3 = tri[k + 1]
-		var td: Vector3 = tri[k + 2]
-		# (sommets du dessus et de la rampe : eux seuls sont abaissés, pas les talus — abaissé lui aussi, le dernier
-		# point d'un talus au-dessus du sol repassait dessous et le talus recoupait le relief en biseau)
-		if absf((tb - ta).cross(td - ta).normalized().y) > 0.99:
-			for tv in [ta, tb, td]:
-				du_dessus[tv] = true
-		if absf(ta.y - tb.y) > 0.001 or absf(ta.y - td.y) > 0.001:
-			continue
-		if k > 0 and k % 60 == 0:
-			await _pause("gare : terrassement, relief")
-		var nd: int = clampi(int(ceil(maxf(ta.distance_to(tb), maxf(tb.distance_to(td), td.distance_to(ta))) / 3.0)), 1, 8)
-		for i in range(nd + 1):
-			for j in range(nd + 1 - i):
-				var q: Vector3 = ta + (tb - ta) * (float(i) / nd) + (td - ta) * (float(j) / nd)
-				var r: float = _sol(q.x, q.z) - (q.y - bas_plat)
-				n_tot += 1
-				if absf(r) < 0.10:
-					n_pres += 1
-				if r > -0.20 and r < 0.10:
-					r_min = minf(r_min, r)
-	if n_tot > 0 and n_pres * 4 >= n_tot:
-		bas_plat = clampf(bas_plat - r_min + 0.12, bas_plat, 0.40)
+	var du_dessus: Dictionary = {}             # sommet du dessus ou de la rampe → abaissement
+	if not tout_abaisse:
+		var fin: PackedVector3Array = PackedVector3Array()
+		var pile: Array = []
+		for k in range(0, tri.size(), 3):
+			# (dessus et rampe : eux seuls sont abaissés, pas les talus — abaissé lui aussi, le dernier point d'un talus
+			# au-dessus du sol repassait dessous et le talus recoupait le relief en biseau)
+			if absf((tri[k + 1] - tri[k]).cross(tri[k + 2] - tri[k]).normalized().y) <= 0.99:
+				fin.append_array(tri.slice(k, k + 3))
+				continue
+			pile.append([tri[k], tri[k + 1], tri[k + 2]])
+			while not pile.is_empty():
+				var t3: Array = pile.pop_back()
+				var im: int = 0
+				for q in range(1, 3):
+					if (t3[q] as Vector3).distance_squared_to(t3[(q + 1) % 3]) > (t3[im] as Vector3).distance_squared_to(t3[(im + 1) % 3]):
+						im = q
+				var u: Vector3 = t3[im]
+				var v2: Vector3 = t3[(im + 1) % 3]
+				var w: Vector3 = t3[(im + 2) % 3]
+				if u.distance_squared_to(v2) <= 1.44:
+					fin.append_array(PackedVector3Array(t3))
+					for p3 in t3:
+						if not du_dessus.has(p3):
+							var ecart: float = _sol(p3.x, p3.z) - (p3.y - bas_plat)      # relief au-dessus du dessus
+							du_dessus[p3] = bas_plat + (maxf(-ecart, 0.0) + 0.30 if ecart > -0.10 else 0.0)
+							if du_dessus.size() % 60 == 0:
+								await _pause("gare : terrassement, relief")
+					continue
+				var mi3: Vector3 = (u + v2) * 0.5
+				pile.append([u, mi3, w])
+				pile.append([mi3, v2, w])
+		tri = fin
 	# socle bâti : flancs (faces peu inclinées vers le haut) dans son matériau, dessus enneigé
 	var st_f: SurfaceTool = null
 	if not socle.is_empty():
@@ -1032,10 +1037,12 @@ func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], y
 		# à 5 cm, les deux se recoupaient à plat au bord du palier, banc_sols_gares)
 		# (le relief du palier est SOUS_PALIER sous le niveau de la table, la gare parfois quelques centimètres au-dessus :
 		# le dessus reste 12 cm sous ce relief ; gare nettement plus haute que le palier : 12 cm sous elle, comme avant)
-		var bas: float = bas_plat if s_t == st else 0.0
 		for v in ordre:
+			var bas: float = 0.0
+			if s_t == st:
+				bas = bas_plat if tout_abaisse else float(du_dessus.get(v, 0.0))
 			s_t.set_normal(n)
-			s_t.add_vertex(v - Vector3(0, y0 + (bas if (tout_abaisse or du_dessus.has(v)) else 0.0), 0))
+			s_t.add_vertex(v - Vector3(0, y0 + bas, 0))
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Terrassement"
 	await _pause("gare : terrassement, maillage")
@@ -1479,8 +1486,9 @@ func _gare_3s(g: Node3D, znez: float, zc: float, aval: bool) -> void:
 			var pa: Vector3 = pts[k4] + Vector3(0, 0.55, 0)          # axe des porteurs
 			var pb: Vector3 = pts[k4 + 1] + Vector3(0, 0.55, 0)
 			for side in [-1.0, 1.0]:
-				var oj: Vector3 = Vector3(side * e_p, -0.03 - h_j * 0.5, 0)
-				RemonteeKit.poutre(g, pa + oj, pb + oj, 0.24, h_j, "peinture_gris")
+				# (dessus des joues 3 cm sous la garniture de la gorge : à 5 mm, les deux gris se disputaient l'affichage)
+				var oj: Vector3 = Vector3(side * e_p, -0.06 - (h_j - 0.03) * 0.5, 0)
+				RemonteeKit.poutre(g, pa + oj, pb + oj, 0.24, h_j - 0.03, "peinture_gris")
 				var og: Vector3 = Vector3(side * e_p, -0.04, 0)
 				RemonteeKit.poutre(g, pa + og, pb + og, 0.11, 0.03, "acier_noir")    # gorge garnie
 			# galets du tracteur dans la fente, axe d'une joue à l'autre ; entretoise dessous
@@ -1556,6 +1564,14 @@ func _percer_fosses() -> void:
 				else:
 					bb = bb.expand(Vector2(w.x, w.z))
 		relief_trous.percer("%s_%s" % [name, "aval" if aval else "amont"], bb)
+		# salle à dalle de béton (_gare_3s) : le relief n'est pas dessiné dans l'épaisseur de la dalle et juste au-dessus —
+		# il l'affleurait à 2 cm sur 35 m² en haut des Prodains (banc_sols_gares, 28/12/2026)
+		if aval or String(reglage("style_gare", "")) != "":
+			var e: Array = _emprise_3s(aval)
+			var y_d: float = terrain(0.0 if aval else longueur_h())
+			relief_trous.percer_volume("%s_%s_dalle" % [name, "aval" if aval else "amont"], [global_transform * Transform3D(
+				Basis.from_scale(Vector3(float(e[0]), 0.6, absf(float(e[2]) - float(e[1])) * 0.5)),
+				Vector3(0.0, y_d - 0.5, (float(e[1]) + float(e[2])) * 0.5))])
 
 
 func _reboucher_fosses() -> void:
@@ -1563,6 +1579,7 @@ func _reboucher_fosses() -> void:
 		return
 	for k in ["aval", "amont"]:
 		relief_trous.reboucher("%s_%s" % [name, k])
+		relief_trous.reboucher_volume("%s_%s_dalle" % [name, k])
 
 
 ## Cabine du conducteur en pierre (photos des deux gares) : à côté du quai
@@ -2025,7 +2042,7 @@ func _tapis(ls: Node3D, long: float, W: float, places: int) -> void:
 		var n_r: int = int(lz / 0.5)
 		for k3 in range(1, n_r):
 			var rainure: MeshInstance3D = RemonteeKit.boite_en(t, Vector3(W + 0.5, 0.004, 0.03), Vector3(0, Y_TAPIS + 0.001, z0 + lz * k3 / n_r), "tapis_fonce")
-			rainure.visibility_range_end = 60.0
+			rainure.visibility_range_end = 25.0         # (3 mm de haut : plus loin, elle se confond avec le tapis)
 		return
 	for k in range(places):
 		var xc: float = -W * 0.5 + 0.10 + 0.25 + 0.50 * k
@@ -2427,7 +2444,8 @@ func _bati_debrayable(g: Node3D, c: Vector3, aval: bool) -> void:
 	_coupe_poulie = g.get_child_count()
 	RemonteeKit.cylindre(g, 0.20, 0.20, 0.30, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.38, 0)), "acier", 16)
 	if not (famille == "perche_debrayable" and aval):       # (TKD au départ : réducteur posé sur la roue — TeleskiGare)
-		RemonteeKit.boite_en(g, Vector3(1.8, 0.7, 2.0), c + Vector3(0, 0.88, 0), "galva_pylone")
+		# (dessus 5 cm sous le dessous du capot : à 2 cm, les deux tôles se disputaient l'affichage — banc_sols_gares)
+		RemonteeKit.boite_en(g, Vector3(1.8, 0.67, 2.0), c + Vector3(0, 0.865, 0), "galva_pylone")
 	# entraînement (réglage « entrainement », outils/completer_station.py) : « cardan_aval » / « cardan_amont » quand la
 	# fiche met motrice et tension dans la même gare et que l'appareil date d'avant 2010 (ESTIMÉ : entraînements directs
 	# fréquents ensuite) — la poulie motrice est portée par le chariot de tension, le réducteur reste fixe au sol et lui
