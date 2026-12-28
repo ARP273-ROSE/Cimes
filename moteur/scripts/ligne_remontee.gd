@@ -876,13 +876,14 @@ static func _maillages_tires() -> Array:
 	if not a.is_empty():
 		return a
 	var mat: ShaderMaterial = SkieurMesh.materiau()          # (demandée sans tenir le verrou : voir FilPrincipal)
+	# (fabriqués verrou rendu : la lecture du modèle des skis attend elle aussi le fil principal)
+	var sq: Dictionary = SkieurMesh.squelette_glisse()
+	var neufs: Array = [SkieurMesh.passager_squelette(sq, "skis", "casque", mat),
+		SkieurMesh.passager_squelette(sq, "skis", "bonnet", mat), SkieurMesh.skis_aux_pieds(mat)]
 	_tires_verrou.lock()
+	if _tires_maillages.is_empty():
+		_tires_maillages = neufs
 	a = _tires_maillages
-	if a.is_empty():
-		var sq: Dictionary = SkieurMesh.squelette_glisse()
-		a = [SkieurMesh.passager_squelette(sq, "skis", "casque", mat),
-			SkieurMesh.passager_squelette(sq, "skis", "bonnet", mat), SkieurMesh.skis_aux_pieds(mat)]
-		_tires_maillages = a
 	_tires_verrou.unlock()
 	return a
 
