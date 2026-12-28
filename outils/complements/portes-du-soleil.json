@@ -191,7 +191,8 @@
  "cables": {
   "tsd6_grand_paradis_1": {"quai_amont": 1629.3, "alt_cables": [[12, 1630.1], [13, 1633.2]], "gare_haute": "amont"},
   "tsd6_grand_paradis_2": {"quai_aval": 1629.3, "gare_haute": "aval"},
-  "t3s_prodains_express_3s": {
+  "tph35_nyon": {"alt_cables": [[0, 1083.6], [1, 1339.9]]},
+  "t3s_prodains_express_3s": {"alt_cables": [[0, 1455.0], [1, 1597.9]], 
    "style_gare": "voute_bois"
   },
   "tk_corne_2": {},

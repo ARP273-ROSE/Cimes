@@ -772,8 +772,15 @@ func _construire_corps() -> void:
 			await _pause("corps des véhicules")
 
 
+## Arbres relevés qui entreraient dans le passage de ses véhicules (décor haute définition) : ôtés.
+func _degager_foret() -> void:
+	if relief_trous != null and relief_trous.fin != null and relief_trous.fin.foret != null and String(famille) != "cabine_funi":
+		relief_trous.fin.foret.degager(self)
+
+
 func _finir_construction() -> void:
 	pret = true
+	_degager_foret()
 	_numeroter_vehicules()
 	if construction_cachee:
 		construction_cachee = false

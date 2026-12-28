@@ -764,6 +764,7 @@ func _construire_corps() -> void:
 
 func _finir_construction() -> void:
 	pret = true
+	_degager_foret()
 	# construite cachée derrière sa version cuite (PWA) : ses corps de cabine, posés sans couche, reprennent la leur —
 	# sans cela le plancher des cabines n'arrêtait rien et l'on tombait en sortant (retour d'utilisateur du 19/11/2026)
 	if construction_cachee:
