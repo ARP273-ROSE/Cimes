@@ -548,7 +548,7 @@ func _exit_tree() -> void:
 			get_tree().process_frame.disconnect(_emettre_image_piece)
 		_image_piece.emit()
 	for t in _pieces_taches:
-		WorkerThreadPool.wait_for_task_completion(int(t))
+		FilPrincipal.attendre(int(t))
 	_pieces_taches.clear()
 	if _fin_flux != null:
 		_fin_flux.flux_abandon = true
@@ -556,15 +556,15 @@ func _exit_tree() -> void:
 		while not WorkerThreadPool.is_task_completed(_tache):
 			RenderingServer.force_sync()
 			OS.delay_msec(1)
-		WorkerThreadPool.wait_for_task_completion(_tache)
+		FilPrincipal.attendre(_tache)
 		_tache = -1
 	if _fin_flux != null and not _fin_flux.is_inside_tree():
 		_fin_flux.rendre_textures()
 	if _tache_bandes >= 0:
-		WorkerThreadPool.wait_for_task_completion(_tache_bandes)
+		FilPrincipal.attendre(_tache_bandes)
 		_tache_bandes = -1
 	if _tache_couronne >= 0:
-		WorkerThreadPool.wait_for_task_completion(_tache_couronne)
+		FilPrincipal.attendre(_tache_couronne)
 		_tache_couronne = -1
 
 

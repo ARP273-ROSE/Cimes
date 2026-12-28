@@ -143,6 +143,35 @@ static var verrou: Mutex = Mutex.new()
 
 static func mat(nom: String) -> StandardMaterial3D:
 	verrou.lock()
+	var m: StandardMaterial3D = _mats.get(nom)
+	verrou.unlock()
+	if m == null:
+		m = FilPrincipal.demander(_mat_neuve.bind(nom))      # (verrou rendu : voir FilPrincipal)
+	return m
+
+
+## Au chargement, sur le fil principal : une matière de chaque sorte, en simple et en double face. La première de chaque
+## sorte fait compiler son nuanceur (75 à 90 ms) ; à la demande d'un fil, ce serait une image longue en plein jeu.
+static func preparer_matieres() -> void:
+	if _preparees or DisplayServer.get_name() == "headless" or OS.has_feature("web"):
+		return
+	_preparees = true
+	var t0: int = Time.get_ticks_msec()
+	for nom in ["acier", "caoutchouc_pastilles", "bardage_clair", "vitre_chalet", "vitre", "vitre_teintee", "bulle"]:
+		_sortes.append(FilPrincipal.copie(mat(nom), {"cull_mode": BaseMaterial3D.CULL_DISABLED}))
+	for face in [BaseMaterial3D.CULL_BACK, BaseMaterial3D.CULL_DISABLED]:
+		_sortes.append(FilPrincipal.copie(mat("vitre"), {"cull_mode": face}))
+		_sortes.append(FilPrincipal.copie(mat("acier"), {"cull_mode": face, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED}))
+	if FilPrincipal.controle:
+		print("MATIERES du kit prêtes en %d ms" % (Time.get_ticks_msec() - t0))
+
+
+static var _preparees: bool = false
+static var _sortes: Array = []          # (gardées : le nuanceur d'une sorte disparaît avec sa dernière matière)
+
+
+static func _mat_neuve(nom: String) -> StandardMaterial3D:
+	verrou.lock()
 	var m: StandardMaterial3D = _mat(nom)
 	verrou.unlock()
 	return m
@@ -151,13 +180,23 @@ static func mat(nom: String) -> StandardMaterial3D:
 ## Matière peinte d'une couleur de livrée, rangée sous `nom` parmi celles du kit (pièces, fusion, nuit comme les autres).
 static func mat_couleur(nom: String, c: Color) -> void:
 	verrou.lock()
+	var deja: bool = _mats.has(nom)
+	verrou.unlock()
+	if not deja:
+		FilPrincipal.demander(_mat_couleur_neuve.bind(nom, c))
+
+
+static func _mat_couleur_neuve(nom: String, c: Color) -> StandardMaterial3D:
+	verrou.lock()
 	if not _mats.has(nom):
 		var m: StandardMaterial3D = _mat("peinture_gris").duplicate()
 		m.resource_name = "remontee_" + nom
 		m.albedo_color = c
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_mats[nom] = m
+	var r: StandardMaterial3D = _mats[nom]
 	verrou.unlock()
+	return r
 
 
 static func _mat(nom: String) -> StandardMaterial3D:
@@ -309,6 +348,8 @@ static func _peindre(m: BaseMaterial3D, e: Array) -> void:
 		m.albedo_color = Color(t.r, t.g, t.b, c.a)
 	else:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if peintures_ombrees else BaseMaterial3D.SHADING_MODE_UNSHADED
+		if FilPrincipal.ici():
+			m.get_rid()        # (nuanceur changé tout de suite, pas à la prochaine pose faite par un fil)
 
 
 ## `ombrees` : nuit dehors ; `decor` : lumière du relief (CycleJour, linéaire ; blanc de jour ou sous terre).
@@ -402,12 +443,14 @@ static func texte_fige(parent: Node3D, texte: String, taille: int, px: float, co
 	var m: StandardMaterial3D = _mats_textes.get(kc)
 	verrou.unlock()
 	if m == null:
-		m = StandardMaterial3D.new()
-		m.albedo_color = coul
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.resource_name = "texte_lumineux" if lumineux else "texte_peint"
-		if not lumineux:
-			peinture(m)
+		m = FilPrincipal.demander(func() -> StandardMaterial3D:
+			var mt: StandardMaterial3D = StandardMaterial3D.new()
+			mt.albedo_color = coul
+			mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mt.resource_name = "texte_lumineux" if lumineux else "texte_peint"
+			if not lumineux:
+				peinture(mt)
+			return mt)
 		verrou.lock()
 		_mats_textes[kc] = m
 		verrou.unlock()
@@ -871,6 +914,10 @@ static func uv2_accrochage(pts: PackedVector3Array, seg: int, i0: int, i1: int) 
 ## (`cable_phase`, m) fait défiler les torons à la vitesse du câble (retour
 ## d'utilisateur, 23/10/2026 : « le câble tracteur est le même que celui du funi »).
 static func materiau_cable_tracteur(diametre_mm: float) -> ShaderMaterial:
+	return FilPrincipal.demander(_materiau_cable_neuf.bind(diametre_mm))
+
+
+static func _materiau_cable_neuf(diametre_mm: float) -> ShaderMaterial:
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = load("res://scripts/cable_shader.gdshader")
 	m.set_shader_parameter("cut_below_s", -1.0)
@@ -1034,8 +1081,7 @@ static func caisson(parent: Node3D, pts: PackedVector3Array, l0: float, l1: floa
 			st.set_normal(nb)
 			st.add_vertex(v)
 	var mesh: ArrayMesh = MeshMerge.valider(st)
-	var mt: StandardMaterial3D = (mat(m) as StandardMaterial3D).duplicate()
-	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mt: StandardMaterial3D = FilPrincipal.copie(mat(m), {"cull_mode": BaseMaterial3D.CULL_DISABLED})
 	mesh.surface_set_material(0, mt)
 	return _mi(parent, mesh, Transform3D.IDENTITY, m)
 
@@ -1062,8 +1108,7 @@ static func demi_cone(parent: Node3D, a: Vector3, b: Vector3, r0: float, r1: flo
 			st.set_normal(q[1])
 			st.add_vertex(q[0])
 	var mesh: ArrayMesh = MeshMerge.valider(st)
-	var mt: StandardMaterial3D = (mat(m) as StandardMaterial3D).duplicate()
-	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mt: StandardMaterial3D = FilPrincipal.copie(mat(m), {"cull_mode": BaseMaterial3D.CULL_DISABLED})
 	mesh.surface_set_material(0, mt)
 	return _mi(parent, mesh, Transform3D.IDENTITY, m)
 

@@ -689,6 +689,7 @@ func construire() -> void:
 		# comme les autres lignes : contenu construit sur un autre fil, hors
 		# de la scène, puis rattaché par paquets (LigneRemontee._fil_fini)
 		_chantier = Node3D.new()
+		FilPrincipal.brancher()
 		_tache = WorkerThreadPool.add_task(_construire_fil, false, "ligne " + String(name))
 		return
 	await _construire_corps()
@@ -1553,9 +1554,12 @@ func _poser_tracteur() -> void:
 			pts.append(Vector3(x, 0.0, -L * float(k) / n))
 		var am: ArrayMesh = ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _tube_lest(pts, r))
-		var mat: ShaderMaterial = ShaderMaterial.new()
-		mat.shader = load("res://scripts/tracteur_libre.gdshader")
-		mat.set_shader_parameter("a_chainette", float(reglage("a_tracteur", 1000.0)))
+		var a_ch: float = float(reglage("a_tracteur", 1000.0))
+		var mat: ShaderMaterial = FilPrincipal.demander(func() -> ShaderMaterial:
+			var mc: ShaderMaterial = ShaderMaterial.new()
+			mc.shader = load("res://scripts/tracteur_libre.gdshader")
+			mc.set_shader_parameter("a_chainette", a_ch)
+			return mc)
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		mi.name = "TracteurLibre"
 		mi.mesh = am

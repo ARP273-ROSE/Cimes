@@ -180,6 +180,7 @@ var pret: bool = false
 
 
 func construire(r: ReliefBuilder) -> void:
+	RemonteeKit.preparer_matieres()
 	relief = r
 	# sons des remontées (gares, à bord, lanceurs, pylônes, arrêts)
 	sons = SonsRemontees.new()
@@ -1569,6 +1570,7 @@ func _gerer_cuites(delta: float) -> void:
 		if OS.has_feature("web"):
 			_telecharger_cuite(String(best.name))
 		elif LigneRemontee._fil_possible():
+			FilPrincipal.brancher()
 			_cuit_tache = WorkerThreadPool.add_task(_poser_cuite, false, "ligne cuite")
 		else:
 			# (PWA sans fils : d'un bloc sur le fil principal, une ligne à la fois, 25 + 22 ms à Tovière sous

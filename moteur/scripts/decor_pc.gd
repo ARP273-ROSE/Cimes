@@ -789,20 +789,20 @@ func _poser_detail() -> void:
 
 func _exit_tree() -> void:
 	if _tache_tri >= 0:
-		WorkerThreadPool.wait_for_group_task_completion(_tache_tri)
+		FilPrincipal.attendre_groupe(_tache_tri)
 		_tache_tri = -1
 	_bati_a_faire.clear()
 	for t in _bati_taches:
-		WorkerThreadPool.wait_for_task_completion(int(t[0]))
+		FilPrincipal.attendre(int(t[0]))
 	_bati_taches.clear()
 	if _routes_tache >= 0:
-		WorkerThreadPool.wait_for_task_completion(_routes_tache)
+		FilPrincipal.attendre(_routes_tache)
 		_routes_tache = -1
 	for t in _routes_taches:
-		WorkerThreadPool.wait_for_task_completion(int(t[0]))
+		FilPrincipal.attendre(int(t[0]))
 	_routes_taches.clear()
 	if _tache >= 0:
-		WorkerThreadPool.wait_for_task_completion(_tache)
+		FilPrincipal.attendre(_tache)
 		_tache = -1
 
 

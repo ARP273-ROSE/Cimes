@@ -1077,14 +1077,17 @@ func _logo_station(cab: Node3D, face_portes: float) -> void:
 		if String(e[0]) == "nom":
 			_numero(cab, nom, e[1], e[2], 64, _px_pour(nom, e[4]), encre, e[3])
 			continue
-		var m: StandardMaterial3D = StandardMaterial3D.new()
-		RemonteeKit.peinture(m)          # (la nuit, un logo peint ne luit pas)
-		m.cull_mode = BaseMaterial3D.CULL_BACK
-		m.albedo_color = encre if String(e[0]) == "aigle" else Color(0.05, 0.05, 0.06)
-		if String(e[0]) == "aigle":
-			m.albedo_texture = _aigle()
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			m.alpha_scissor_threshold = 0.5
+		var aigle: Texture2D = _aigle() if String(e[0]) == "aigle" else null
+		var m: StandardMaterial3D = FilPrincipal.demander(func() -> StandardMaterial3D:
+			var mo: StandardMaterial3D = StandardMaterial3D.new()
+			RemonteeKit.peinture(mo)          # (la nuit, un logo peint ne luit pas)
+			mo.cull_mode = BaseMaterial3D.CULL_BACK
+			mo.albedo_color = encre if aigle != null else Color(0.05, 0.05, 0.06)
+			if aigle != null:
+				mo.albedo_texture = aigle
+				mo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				mo.alpha_scissor_threshold = 0.5
+			return mo)
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		mi.mesh = _quad_logo(Vector2(e[4], e[5]))
 		mi.material_override = m
@@ -1120,9 +1123,11 @@ static func _mat_texte(c: Color) -> StandardMaterial3D:
 	_caches_verrou.unlock()
 	if deja != null:
 		return deja
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.albedo_color = c
-	RemonteeKit.peinture(m)              # (la nuit, un lettrage peint ne luit pas)
+	var m: StandardMaterial3D = FilPrincipal.demander(func() -> StandardMaterial3D:
+		var mt: StandardMaterial3D = StandardMaterial3D.new()
+		mt.albedo_color = c
+		RemonteeKit.peinture(mt)              # (la nuit, un lettrage peint ne luit pas)
+		return mt)
 	# (deux fils l'ont fabriqué à la fois : le premier rangé sert à tous)
 	_caches_verrou.lock()
 	if not _mats_texte.has(k):
@@ -1435,15 +1440,20 @@ var _pax_places: int = 0
 static func _maillages_passagers() -> Dictionary:
 	_pax_verrou.lock()
 	var d: Dictionary = _pax_maillages
+	_pax_verrou.unlock()
+	if not d.is_empty():
+		return d
+	var mat: ShaderMaterial = SkieurMesh.materiau()          # (demandée sans tenir le verrou : voir FilPrincipal)
+	_pax_verrou.lock()
+	d = _pax_maillages
 	if d.is_empty():
-		d = _maillages_passagers_fabriquer()
+		d = _maillages_passagers_fabriquer(mat)
 		_pax_maillages = d
 	_pax_verrou.unlock()
 	return d
 
 
-static func _maillages_passagers_fabriquer() -> Dictionary:
-	var mat: ShaderMaterial = SkieurMesh.materiau()
+static func _maillages_passagers_fabriquer(mat: ShaderMaterial) -> Dictionary:
 	var m: Dictionary = {}
 	for pose in ["assis", "skis"]:
 		for coiffe in ["casque", "bonnet", "casque_f", "bonnet_f"]:
@@ -1585,8 +1595,13 @@ static var _pax_poses: Dictionary = {}
 static func _maillages_pose(pose: String) -> Dictionary:
 	_pax_verrou.lock()
 	var d: Dictionary = _pax_poses.get(pose, {})
+	_pax_verrou.unlock()
+	if not d.is_empty():
+		return d
+	var mat: ShaderMaterial = SkieurMesh.materiau()          # (demandée sans tenir le verrou : voir FilPrincipal)
+	_pax_verrou.lock()
+	d = _pax_poses.get(pose, {})
 	if d.is_empty():
-		var mat: ShaderMaterial = SkieurMesh.materiau()
 		for coiffe in ["casque", "bonnet", "casque_f", "bonnet_f"]:
 			d["p:%s:%s" % [pose, coiffe]] = SkieurMesh.passager_squelette(squelette_assis(pose), "assis", coiffe, mat)
 		_pax_poses[pose] = d
@@ -2958,8 +2973,7 @@ func _bulle_siege(siege: Node3D, W: float) -> void:
 		mi.mesh = MeshMerge.valider(st)
 		var m_: StandardMaterial3D = RemonteeKit.mat(part[2])
 		if part[2] != "bulle":
-			m_ = m_.duplicate()
-			m_.cull_mode = BaseMaterial3D.CULL_DISABLED      # (nappe vue des deux côtés)
+			m_ = FilPrincipal.copie(m_, {"cull_mode": BaseMaterial3D.CULL_DISABLED})      # (nappe vue des deux côtés)
 		mi.mesh.surface_set_material(0, m_)
 		mi.name = "Coque" if part[2] == "bulle" else "Bandeau"
 		_bulle.add_child(mi)
@@ -3597,9 +3611,7 @@ static func _maillages_glb(nom: String, fam: String, teinte_: String) -> Diction
 	var habit: Callable = func(k: String) -> Material:
 		if k in ["caisse", "vitre", "toit", "cadre", "liseré"]:
 			return _mat_cabine(k, fam, teinte_)
-		var m: StandardMaterial3D = RemonteeKit.mat(k if not k.is_empty() else "noir_mat").duplicate()
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		return m
+		return FilPrincipal.copie(RemonteeKit.mat(k if not k.is_empty() else "noir_mat"), {"cull_mode": BaseMaterial3D.CULL_DISABLED})
 	for k in src:
 		res[k] = Modeles3D.habiller(src[k], habit)
 	if nom == "telecabine_omega5" and res.has("caisse"):
@@ -3710,8 +3722,7 @@ static func _omega5_interieur(res: Dictionary) -> void:
 	var bas_: float = ca.get_aabb().position.y          # (bas de caisse −2,22, plancher −2,08 ; toit 0,05, plafond −0,25)
 	var haut_: float = ca.get_aabb().end.y
 	var neuve: ArrayMesh = ArrayMesh.new()
-	var doublure: StandardMaterial3D = (RemonteeKit.mat("peinture_gris") as StandardMaterial3D).duplicate()
-	doublure.cull_mode = BaseMaterial3D.CULL_BACK
+	var doublure: StandardMaterial3D = FilPrincipal.copie(RemonteeKit.mat("peinture_gris"), {"cull_mode": BaseMaterial3D.CULL_BACK})
 	for si in range(ca.get_surface_count()):
 		var m0: Material = ca.surface_get_material(si)
 		var a: Array = ca.surface_get_arrays(si)
@@ -3731,8 +3742,7 @@ static func _omega5_interieur(res: Dictionary) -> void:
 		var N2: PackedVector3Array = N.duplicate()
 		for k in range(nv):
 			N2.append(-N[k])
-		var simple: StandardMaterial3D = (m0 as StandardMaterial3D).duplicate()
-		simple.cull_mode = BaseMaterial3D.CULL_BACK
+		var simple: StandardMaterial3D = FilPrincipal.copie(m0, {"cull_mode": BaseMaterial3D.CULL_BACK})
 		# (tôle de la livrée, toit, cadres : habillage dedans ; assises, plancher : même matière des deux côtés)
 		var habille: bool = not (nom_m.contains("assise") or nom_m.contains("noir_mat"))
 		var dehors: PackedInt32Array = PackedInt32Array()
@@ -5022,17 +5032,16 @@ static func _mat_cabine(nom: String, fam: String, teinte_: String = "") -> Mater
 	var m: Material = RemonteeKit.mat(base)
 	if nom != "vitre":
 		# double face : on voit l'intérieur de la caisse à travers les vitres
-		var m2: StandardMaterial3D = (m as StandardMaterial3D).duplicate()
-		m2.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var regl: Dictionary = {"cull_mode": BaseMaterial3D.CULL_DISABLED}
 		var propre: Variant = couleur_livree(teinte_, nom)
 		if propre != null:
-			m2.albedo_color = propre
+			regl["albedo_color"] = propre
 		if teinte_ == "gris" and (nom == "caisse" or nom == "toit"):
 			# gris métal (photos de Tovière et des Brévières)
-			m2.albedo_color = Color(0.60, 0.62, 0.64)
-			m2.metallic = 0.75
-			m2.roughness = 0.30
-		m = m2
+			regl["albedo_color"] = Color(0.60, 0.62, 0.64)
+			regl["metallic"] = 0.75
+			regl["roughness"] = 0.30
+		m = FilPrincipal.copie(m, regl)
 	# (deux fils l'ont fabriqué à la fois : le premier rangé sert à tous)
 	_caches_verrou.lock()
 	if not _cache_cabines.has(cle):

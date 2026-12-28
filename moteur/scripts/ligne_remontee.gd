@@ -208,6 +208,7 @@ func construire() -> void:
 		# le contenu se construit d'un bloc sur un autre cœur, hors de la scène ;
 		# le fil principal le rattache ensuite par paquets (_fil_fini)
 		_chantier = Node3D.new()
+		FilPrincipal.brancher()
 		_tache = WorkerThreadPool.add_task(_construire_fil, false, "ligne " + String(name))
 		return
 	_construit_ici = true
@@ -274,8 +275,12 @@ static func _fil_possible() -> bool:
 	return OS.get_processor_count() > 1 and not OS.has_feature("web") and DisplayServer.get_name() != "headless"
 
 
+var _t_fil: int = 0        # (banc : début du fil de construction, ms)
+
+
 func _construire_fil() -> void:
 	progressif = false
+	_t_fil = Time.get_ticks_msec()
 	_t_tranche = Time.get_ticks_usec()
 	await _construire_corps()
 	progressif = true
@@ -315,6 +320,7 @@ const FERMETURE_MS: int = 1500
 static func attendre_fil(tache: int) -> void:
 	var t0: int = Time.get_ticks_msec()
 	while not WorkerThreadPool.is_task_completed(tache):
+		FilPrincipal.pomper()                       # (matières que le fil demande)
 		RenderingServer.force_sync()
 		OS.delay_msec(2)
 		if Time.get_ticks_msec() - t0 > FERMETURE_MS:
@@ -362,6 +368,8 @@ func _fil_fini() -> void:
 		return                 # (déjà attendu en quittant)
 	WorkerThreadPool.wait_for_task_completion(_tache)
 	_tache = -1
+	if FilPrincipal.controle:
+		print("MATIERES %s : fil %d ms ; nées ailleurs %s ; %s" % [name, Time.get_ticks_msec() - _t_fil, FilPrincipal.echappees(_chantier), FilPrincipal.bilan()])
 	if not is_inside_tree():
 		_chantier.free()
 		_chantier = null
@@ -879,8 +887,13 @@ static var _tires_verrou: Mutex = Mutex.new()   # (rempli depuis les fils de con
 static func _maillages_tires() -> Array:
 	_tires_verrou.lock()
 	var a: Array = _tires_maillages
+	_tires_verrou.unlock()
+	if not a.is_empty():
+		return a
+	var mat: ShaderMaterial = SkieurMesh.materiau()          # (demandée sans tenir le verrou : voir FilPrincipal)
+	_tires_verrou.lock()
+	a = _tires_maillages
 	if a.is_empty():
-		var mat: ShaderMaterial = SkieurMesh.materiau()
 		var sq: Dictionary = SkieurMesh.squelette_glisse()
 		a = [SkieurMesh.passager_squelette(sq, "skis", "casque", mat),
 			SkieurMesh.passager_squelette(sq, "skis", "bonnet", mat), SkieurMesh.skis_aux_pieds(mat)]
@@ -3285,23 +3298,19 @@ func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], y
 			s_t.add_vertex(v - Vector3(0, y0 + (bas if (tout_abaisse or du_dessus.has(v)) else 0.0), 0))
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Terrassement"
-	var m2: StandardMaterial3D = (RemonteeKit.mat("neige_damee") as StandardMaterial3D).duplicate()
-	m2.cull_mode = BaseMaterial3D.CULL_DISABLED
 	await _pause("gare : terrassement, maillage")
 	mi.mesh = MeshMerge.valider(st)
-	mi.material_override = m2
 	# PC : la neige du relief elle-même (photo, neige, pistes, ombrage, été / hiver) ; la neige damée, blanche et
 	# éclairée, faisait de chaque quai une dalle d'un blanc net aux bords francs sur la neige gris bleuté du relief
 	# (tour des gares du 16/11/2026 : Rogoney, Cema, Madeleine, Merles, Marmottes Express…)
 	var m_rel: ShaderMaterial = _neige_du_relief()
-	if m_rel != null:
-		mi.material_override = m_rel
+	mi.material_override = m_rel if m_rel != null \
+		else FilPrincipal.copie(RemonteeKit.mat("neige_damee"), {"cull_mode": BaseMaterial3D.CULL_DISABLED})
 	if st_f != null:
 		var mf: MeshInstance3D = MeshInstance3D.new()
 		mf.name = "Socle"
 		mf.mesh = MeshMerge.valider(st_f)
-		var m3: StandardMaterial3D = (RemonteeKit.mat(String(socle[0])) as StandardMaterial3D).duplicate()
-		m3.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var m3: StandardMaterial3D = FilPrincipal.copie(RemonteeKit.mat(String(socle[0])), {"cull_mode": BaseMaterial3D.CULL_DISABLED})
 		mf.material_override = m3
 		mi.set_meta("socle", mf)
 	return mi
@@ -3330,12 +3339,14 @@ func _neige_du_relief() -> ShaderMaterial:
 			_trou_vide = neuf
 		trou = _trou_vide
 		_caches_verrou.unlock()
-	var m: ShaderMaterial = (mt as ShaderMaterial).duplicate()
-	m.set_shader_parameter("piece", 1.0)
-	m.set_shader_parameter("trous", trou)
-	m.set_shader_parameter("emprise", Vector4(-1.0e6, -1.0e6, 1.0e6, 1.0e6))
-	relief_trous.call("_hiver_mat", m, true)
-	return m
+	var relief: Object = relief_trous
+	return FilPrincipal.demander(func() -> ShaderMaterial:
+		var m: ShaderMaterial = (mt as ShaderMaterial).duplicate()
+		m.set_shader_parameter("piece", 1.0)
+		m.set_shader_parameter("trous", trou)
+		m.set_shader_parameter("emprise", Vector4(-1.0e6, -1.0e6, 1.0e6, 1.0e6))
+		relief.call("_hiver_mat", m, true)
+		return m)
 
 
 # --- carénage de gare ------------------------------------------------------------
@@ -3368,8 +3379,7 @@ func _mat_capot(nom: String) -> Material:
 	_caches_verrou.unlock()
 	if deja != null:
 		return deja
-	var m: StandardMaterial3D = (RemonteeKit.mat(nom) as StandardMaterial3D).duplicate()
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m: StandardMaterial3D = FilPrincipal.copie(RemonteeKit.mat(nom), {"cull_mode": BaseMaterial3D.CULL_DISABLED})
 	# (deux fils l'ont fabriqué à la fois : le premier rangé sert à tous)
 	_caches_verrou.lock()
 	if not _mats_capot.has(nom):

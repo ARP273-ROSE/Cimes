@@ -1131,10 +1131,10 @@ func _avancer_details(delta: float) -> void:
 func _exit_tree() -> void:
 	_arret = true
 	if _tache_voie >= 0:
-		WorkerThreadPool.wait_for_task_completion(_tache_voie)
+		FilPrincipal.attendre(_tache_voie)
 		_tache_voie = -1
 	if _tache_detail >= 0:
-		WorkerThreadPool.wait_for_task_completion(_tache_detail)
+		FilPrincipal.attendre(_tache_detail)
 		_tache_detail = -1
 
 
