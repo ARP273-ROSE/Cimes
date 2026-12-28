@@ -68,12 +68,15 @@ var _construit: bool = false
 ## relevé du 10/11/2026 ; sans écran, d'un trait).
 var pret: bool = false
 var _t_tranche: int = 0
+## Part de l'image prise par la construction ; l'écran de chargement l'élargit (porte.gd, _tranche_ecran).
+const TRANCHE_US: int = 4000
+var tranche_us: int = TRANCHE_US
 
 
 func _tranche() -> void:
 	if _abandon:
 		return
-	if (DisplayServer.get_name() != "headless" or ReliefBuilder.tranches_forcees) and Time.get_ticks_usec() - _t_tranche > 4000:
+	if (DisplayServer.get_name() != "headless" or ReliefBuilder.tranches_forcees) and Time.get_ticks_usec() - _t_tranche > tranche_us:
 		await _attendre_image(false)
 		_t_tranche = Time.get_ticks_usec()
 

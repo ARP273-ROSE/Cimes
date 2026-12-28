@@ -1,6 +1,6 @@
 ## Images longues du chargement : où passe le temps ? (28/12/2026)
 ##   godot --path moteur -s cimes/banc_gels.gd -- --mode=normal --depart=domaine --station=X.cimes [--seuil=250] [--apres=12]
-##       [--capture=dossier]
+##       [--capture=dossier] [--points=x,z,hauteur,cap;…]
 ## Chaque image est découpée par des repères posés dans la boucle du moteur : physique (du premier pas aux scripts),
 ## scripts (_process de tous les nœuds), arbre (appels différés, transformations), dessin (de frame_pre_draw à
 ## frame_post_draw), hors (de la fin du dessin à l'image suivante). Pour une image de plus de --seuil ms : ce découpage,
@@ -31,7 +31,7 @@ var _pip: Array = [0, 0, 0, 0]
 var _f: int = 0
 var _vu: bool = false
 var _fin_ecran: int = 0
-var _durees: Array = [PackedFloat64Array(), PackedFloat64Array()]
+var _durees: Array = [[], []]
 var _garde: Thread = null
 var _stop: bool = false
 var _notes: PackedStringArray = PackedStringArray()
@@ -79,11 +79,57 @@ func marquer(k: int) -> void:
 	_ou = k
 
 
+## Verrous partagés entre le fil principal et les fils de construction.
+const VERROUS: Array = [
+	["cabine_1974", "_verrou"], ["cabine_moderne", "_verrou"], ["chariot_3s", "_verrou"],
+	["chariot_midi", "_verrou"], ["eclairages_nuit", "_verrou_inscr"], ["extrusion_voie", "_verrou"],
+	["gare_tcd_moderne", "_verrou"], ["ligne_cuite", "_verrou"], ["ligne_remontee", "_tires_verrou"],
+	["ligne_remontee", "_alleges_verrou"], ["ligne_remontee", "_fondus_verrou"],
+	["ligne_remontee_gare", "_caches_verrou"], ["ligne_remontee_trace", "_etape_verrou"],
+	["livree_midi", "_verrou"], ["mesh_merge", "verrou"], ["mesh_merge", "_verrou_partages"],
+	["modeles_3d", "_verrou"], ["panneaux_atlas", "_verrou"], ["pince", "_mod_verrou"],
+	["pylone_remontee", "_tsd_verrou"], ["remontee_kit", "verrou"], ["tapis_tsf", "_verrou"],
+	["vehicule_remontee", "_caches_verrou"], ["vehicule_remontee", "_aigle_verrou"],
+	["vehicule_remontee", "_pax_verrou"]]
+
+
+## Fil de garde, fil principal bloqué : demandes de matières en attente, bassin de fils encore libre ou non.
+func _dire_blocage() -> void:
+	printerr("BLOCAGE image %d ; matières demandées et pas servies : %d" % [_f, FilPrincipal._file.size()])
+	for prioritaire in [true, false]:
+		var fait: Array = [0]
+		WorkerThreadPool.add_task(func() -> void: fait[0] = 1, prioritaire, "banc : bassin libre ?")
+		OS.delay_msec(1500)
+		printerr("BLOCAGE tâche %s : %s" % ["prioritaire" if prioritaire else "ordinaire", "exécutée" if fait[0] == 1 else "PAS EXÉCUTÉE en 1,5 s"])
+	var dec: Variant = _main.get("decor")
+	printerr("BLOCAGE décor %s" % ("absent" if dec == null else "commencé, tri %s" % dec.get("_tache_tri")))
+	FilPrincipal._verrou.lock()
+	for d in FilPrincipal._file:
+		printerr("BLOCAGE matière attendue : %s %s" % [d[0], str((d[0] as Callable).get_bound_arguments()).left(200)])
+	FilPrincipal._verrou.unlock()
+	for v in VERROUS:
+		var m: Mutex = (load("res://scripts/%s.gd" % v[0]) as GDScript).get(v[1])
+		if m == null:
+			printerr("BLOCAGE verrou %s.%s illisible" % v)
+		elif m.try_lock():
+			m.unlock()
+		else:
+			printerr("BLOCAGE verrou TENU : %s.%s" % v)
+	var sk: Variant = _main.get("skieur")
+	if sk != null:
+		printerr("BLOCAGE skieur : vitesse %s, dernier sol %s" % [(sk as CharacterBody3D).velocity, sk.get("dernier_sol")])
+
+
 func _garder() -> void:
 	var dit: int = 0
 	while not _stop:
 		OS.delay_msec(50)
 		var t: int = Time.get_ticks_usec()
+		if t - _debut > 60000000:             # (fil principal bloqué : l'essai s'arrête en le disant)
+			printerr("BANC_GELS_ECHEC image bloquée depuis 60 s (%s), à %.1f s ; systèmes : %s" % [["?", "physique", "scripts", "arbre", "dessin", "hors"][_ou],
+				(_debut - _t0) / 1e6, str(Prof.image).left(400)])
+			_dire_blocage()
+			OS.kill(OS.get_process_id())
 		if t - _debut > int(_seuil * 1000.0) and t - dit > 400000:
 			dit = t
 			_verrou.lock()
@@ -124,7 +170,7 @@ func _image() -> void:
 	var t: int = Time.get_ticks_usec()
 	var ms: float = (t - _debut) / 1e3
 	_f += 1
-	(_durees[0 if _fin_ecran == 0 else 1] as PackedFloat64Array).append(ms)
+	(_durees[0 if _fin_ecran == 0 else 1] as Array).append(ms)
 	var p: Array = []
 	for k in [Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
 		p.append(int(Performance.get_monitor(k)))
@@ -168,15 +214,26 @@ func _image() -> void:
 	_suivre()
 
 
+## Réglages du rendu dont le changement recrée des textures ou des nuanceurs.
+var _reglages: String = ""
+
+
+func _dire_reglages() -> void:
+	var v: Viewport = get_root()
+	var env: Environment = _main.get("_env")
+	var sol: Variant = _main.get("_soleil_relief")
+	var cam: Camera3D = v.get_camera_3d()
+	var r: String = "éclairage indirect %s, brouillard en volume %s, lueur %s, ombres %s, MSAA %d, échelle %.2f, fenêtre %s, caméra %s, dehors %s" % [
+		env != null and env.sdfgi_enabled, env != null and env.volumetric_fog_enabled, env != null and env.glow_enabled,
+		sol != null and (sol as Light3D).visible and (sol as Light3D).shadow_enabled, v.msaa_3d, v.scaling_3d_scale, v.size,
+		cam.get_path() if cam != null else "aucune", _main.get("_soleil_skieur")]
+	if r != _reglages:
+		_reglages = r
+		print("RENDU à %.2f s (image %d) : %s" % [(Time.get_ticks_usec() - _t0) / 1e6, _f, r])
+
+
 func _suivre() -> void:
-	# (essai : une petite vue 3D du même monde dessinée tôt — part des nuanceurs dans la première image 3D)
-	if _f == 20 and "--chauffe" in OS.get_cmdline_user_args():
-		var sv: SubViewport = SubViewport.new()
-		sv.size = Vector2i(64, 64)
-		sv.msaa_3d = get_root().msaa_3d
-		sv.render_target_update_mode = SubViewport.UPDATE_ONCE
-		sv.add_child(Camera3D.new())
-		get_root().add_child(sv)
+	_dire_reglages()
 	var porte: Node = get_root().get_node_or_null("CimesPorte")
 	var e: Variant = porte.get("_ecran") if porte != null else null
 	var t: int = Time.get_ticks_usec()
@@ -189,13 +246,19 @@ func _suivre() -> void:
 		_finir()
 
 
+var _fermeture: bool = false
+
+
 func _finir() -> void:
+	if _fermeture:
+		return
+	_fermeture = true
 	if _stop:
 		return
 	_stop = true
 	_garde.wait_to_finish()
 	for k in range(2):
-		var d: PackedFloat64Array = _durees[k]
+		var d: Array = _durees[k]
 		if d.is_empty():
 			continue
 		d.sort()
@@ -203,11 +266,41 @@ func _finir() -> void:
 		for x in d:
 			for q in range(3):
 				n[q] += 1 if x > [100.0, 400.0, 1000.0][q] else 0
-		print("BILAN %s : %d images, médiane %.0f ms, 95 %% %.0f ms, pire %.0f ms ; plus de 100 ms : %d, de 400 ms : %d, de 1 s : %d" % [["chargement", "en jeu"][k], d.size(),
+		print("BILAN %s : %d images, médiane %.0f ms, 95 %% %.0f ms, pire %.0f ms ; plus de 100 ms : %d, de 400 ms : %d, de 1 s : %d" % ["chargement" if k == 0 else "en jeu", d.size(),
 			d[d.size() / 2], d[int(d.size() * 0.95)], d[d.size() - 1], n[0], n[1], n[2]])
 	print("BILAN mémoire vive du moteur au pire %d Mo, vidéo au pire %.0f Mo" % [OS.get_static_memory_peak_usage() / 1048576, _vid_max])
 	if _capture != "" and DisplayServer.get_name() != "headless":
 		DirAccess.make_dir_recursive_absolute(_capture)
 		get_root().get_texture().get_image().save_png(_capture.path_join("fin.png"))
+		await _vues()
 	print("BANC_GELS_%s" % ("OK" if _fin_ecran != 0 else "ECHEC"))
 	quit(0 if _fin_ecran != 0 else 1)
+
+
+## Mêmes points de vue d'un essai à l'autre (avant et après un changement du chargement) : quatre caps au-dessus du
+## départ, puis les points demandés.
+func _vues() -> void:
+	var relief: ReliefBuilder = _main.get("relief")
+	var sk: Node3D = _main.get("skieur")
+	var l: Array = []
+	for k in range(4):
+		l.append([sk.global_position.x, sk.global_position.z, 30.0, 90.0 * k])
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--points="):
+			for p in a.trim_prefix("--points=").split(";", false):
+				var q: PackedFloat64Array = p.split_floats(",")
+				l.append([q[0], q[1], q[2], q[3]])
+	var cam: Camera3D = Camera3D.new()
+	cam.far = 40000.0
+	cam.fov = 70.0
+	get_root().add_child(cam)
+	cam.make_current()
+	for k in range(l.size()):
+		var v: Array = l[k]
+		cam.global_position = Vector3(v[0], relief.hauteur_sol(v[0], v[1]) + float(v[2]), v[1])
+		cam.rotation = Vector3(deg_to_rad(-12.0), deg_to_rad(-float(v[3])), 0.0)
+		for i in range(90):
+			await process_frame
+		await RenderingServer.frame_post_draw
+		get_root().get_texture().get_image().save_png(_capture.path_join("vue%d.png" % k))
+	print("VUES %d enregistrées" % l.size())

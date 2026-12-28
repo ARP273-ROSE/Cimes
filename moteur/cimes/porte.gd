@@ -1692,6 +1692,29 @@ func _voiler() -> void:
 	set_process(true)
 
 
+func _edifices_prets(n: Node) -> bool:
+	var ed: Node = n.get_node_or_null("Edifices")
+	return ed != null and ed.get("pret") == true
+
+
+## Part du décor (et du domaine) à chaque image derrière l'écran opaque : ce qui reste d'une image de IMAGE_ECRAN_MS (la cabine de
+## l'écran avance encore vingt fois par seconde) ; machine lente, dont l'image dépasse déjà cette durée : la moitié du
+## reste de l'image, pour que le décor ne prenne pas des minutes sans figer l'écran. En jeu : 4 ms (DecorPC.TRANCHE_MS),
+## dès que tout est prêt, avant que l'écran se lève.
+const IMAGE_ECRAN_MS: float = 50.0
+const TRANCHE_ECRAN_MAX_MS: float = 60.0
+var _hors_tranche: float = 30.0        # durée lissée de l'image sans la part du décor (ms)
+var _tranche: float = 4.0
+
+
+func _tranche_ecran(duree: float) -> int:
+	# (une image longue isolée ne compte que pour 200 ms ; la part peut ne pas avoir servi : le reste est au moins 5 ms)
+	var reste: float = clampf(duree * 1000.0 - _tranche, 5.0, 200.0)
+	_hors_tranche = lerpf(_hors_tranche, reste, 0.2)
+	_tranche = clampf(maxf(IMAGE_ECRAN_MS - _hors_tranche, _hors_tranche * 0.5), float(DecorPC.TRANCHE_MS), TRANCHE_ECRAN_MAX_MS)
+	return int(_tranche)
+
+
 func _process(_duree: float) -> void:
 	if _voile == null:
 		set_process(false)
@@ -1744,6 +1767,8 @@ func _process(_duree: float) -> void:
 				relief.set("budget_us", 3000)
 			if collisions != null and collisions.get("budget_us") != null:
 				collisions.set("budget_us", CollisionsJeu.BUDGET_US)
+			if n.get("decor") is DecorPC:
+				(n.get("decor") as DecorPC).tranche_ms = DecorPC.TRANCHE_MS
 			continue
 		if relief.get("pret") == true:
 			cle = "sol"
@@ -1775,7 +1800,8 @@ func _process(_duree: float) -> void:
 			else:
 				reste = true
 			var trains: Node = n.get_node_or_null("Trains")
-			if trains != null and trains.get("pret") != true:
+			var edif: Node = n.get_node_or_null("Edifices")          # (posés par étapes, après les trains)
+			if (trains != null and trains.get("pret") != true) or (edif != null and edif.get("pret") != true):
 				if not reste:
 					cle = "trains"
 				reste = true
@@ -1801,6 +1827,16 @@ func _process(_duree: float) -> void:
 			relief.set("budget_us", 3000 if fini else 150000)
 		if collisions != null and collisions.get("budget_us") != null:
 			collisions.set("budget_us", CollisionsJeu.BUDGET_US if (fini or pose) else 100000)
+		if n.get("client_mode") != true:
+			var part: int = _tranche_ecran(_duree) if _fini_depuis == 0 else DecorPC.TRANCHE_MS
+			if n.get("decor") is DecorPC:
+				(n.get("decor") as DecorPC).tranche_ms = part
+			elif pose and _edifices_prets(n):
+				# (en jeu, le décor attend six secondes que l'entrée se calme ; derrière l'écran, rien à attendre — que les
+				# trains et les édifices, qui percent le sol où il se pose)
+				n.set("_t_decor", 0.0)
+			if n.get("domaine") is DomaineSkiable:
+				(n.get("domaine") as DomaineSkiable).tranche_us = part * 1000
 	if fini:
 		_voile.queue_free()
 		_voile = null

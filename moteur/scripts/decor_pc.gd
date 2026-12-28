@@ -148,7 +148,7 @@ func construire(r: ReliefBuilder) -> void:
 		if not _cases_det.has(cd):
 			_cases_det[cd] = []
 		(_cases_det[cd] as Array).append([pts, style, hm, ht, ys.x, ys.y, sols])
-		if Time.get_ticks_msec() - t0 > 4:
+		if Time.get_ticks_msec() - t0 > tranche_ms:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_msec()
 	await _poser_releves()
@@ -167,7 +167,7 @@ func construire(r: ReliefBuilder) -> void:
 		if not prep.is_empty():
 			a_tracer.append(prep)
 		# (routes hors du domaine skiable seulement ; sur les pistes et en altitude, elles sont sous la neige — 02/12/2026)
-		if Time.get_ticks_msec() - t0 > 4:
+		if Time.get_ticks_msec() - t0 > tranche_ms:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_msec()
 	for i3 in range(nba):
@@ -214,7 +214,7 @@ func _poser_releves() -> void:
 				if not (g[0] as Dictionary).has(k):
 					g[0][k] = []
 				(g[0][k] as Array).append(e)
-		if Time.get_ticks_msec() - t0 > 4:
+		if Time.get_ticks_msec() - t0 > tranche_ms:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_msec()
 	# lampadaires, une fois tous les murs connus : un pour deux entrées proches (16 m)
@@ -242,7 +242,7 @@ func _poser_releves() -> void:
 			var kp: Vector2i = Vector2i(floori(pl.x / 16.0), floori(pl.y / 16.0))
 			lampes.append(pl)
 			par_case[kp] = par_case.get(kp, []) + [pl]
-		if Time.get_ticks_msec() - t0 > 4:
+		if Time.get_ticks_msec() - t0 > tranche_ms:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_msec()
 	_n_lampes = lampes.size()
@@ -413,7 +413,7 @@ func _avancer_routes() -> void:
 		_routes_boite = [null]
 	if not _routes_a_poser.is_empty():
 		var t_pose: int = Time.get_ticks_usec()
-		while not _routes_a_poser.is_empty() and Time.get_ticks_usec() - t_pose <= POSE_US:
+		while not _routes_a_poser.is_empty() and Time.get_ticks_usec() - t_pose <= tranche_ms * 500:
 			var e: Array = _routes_a_poser.pop_back()
 			_poser_cuit("Routes", e[0], e[1], PORTEE_ROUTES)
 		if _routes_a_poser.is_empty():
@@ -460,9 +460,13 @@ var _t_fin_routes: int = 0
 var _t_debut: int = 0
 
 
-## Carrés prêts posés dans la même image tant que la pose a pris moins de POSE_US (au moins un) : un seul par image
+## Carrés prêts posés dans la même image tant que la pose a pris moins d'une demi-tranche (au moins un) : un seul par image
 ## laissait 733 carrés des 3 Vallées attendre leur tour 12 s à 60 images par seconde, les tâches déjà finies.
-const POSE_US: int = 2000
+## (la moitié de la tranche : 2 ms en jeu)
+## Part du fil principal prise à chaque image, en ms. L'écran de chargement (porte.gd, _tranche_ecran) l'élargit selon
+## la durée des images : le décor, à 4 ms par image derrière un écran opaque, attendait surtout les images (28/12/2026).
+const TRANCHE_MS: int = 4
+var tranche_ms: int = TRANCHE_MS
 
 
 ## Page web et petites machines (sans decor.bin) : seuls les carrés à portée de vue sont construits, ceux que l'on quitte sont
@@ -495,7 +499,7 @@ func _avancer_bati() -> void:
 	var t_pose: int = Time.get_ticks_usec()
 	for i in range(_bati_taches.size() - 1, -1, -1):
 		var t: Array = _bati_taches[i]
-		if Time.get_ticks_usec() - t_pose > POSE_US or not WorkerThreadPool.is_task_completed(int(t[0])):
+		if Time.get_ticks_usec() - t_pose > tranche_ms * 500 or not WorkerThreadPool.is_task_completed(int(t[0])):
 			continue
 		WorkerThreadPool.wait_for_task_completion(int(t[0]))
 		_bati_taches.remove_at(i)
@@ -767,7 +771,7 @@ func _trier_en_fond(b: PackedByteArray, offs: PackedInt32Array) -> Array:
 		for k in range(nbandes):
 			for a in range(k * BANDE_BATI, mini(nb, (k + 1) * BANDE_BATI), 16):
 				_trier_batiments(b, offs, a, mini(mini(nb, (k + 1) * BANDE_BATI), a + 16), bandes[k])
-				if Time.get_ticks_msec() - t0 > 4:
+				if Time.get_ticks_msec() - t0 > tranche_ms:
 					await get_tree().process_frame
 					t0 = Time.get_ticks_msec()
 	var tout: Array = []
