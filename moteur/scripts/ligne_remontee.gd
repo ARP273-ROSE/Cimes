@@ -3821,6 +3821,9 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 		v.famille = "cabine_ancienne"
 		v.places_cabine = 4
 		v.modele_cabine = "telecabine_oeuf"
+	# (fabriqué par tranches loin sous terre : à l'origine de la ligne, au sol de la gare aval, on le voyait en morceaux —
+	# quatre pinces sans cabine au départ de Péclet, 28/12/2026 ; _placer le met sur le câble)
+	v.position = Vector3(0.0, -3000.0, 0.0)
 	_enfant(v)
 	await v.construire_par_tranches(_pause.bind("véhicules : fabrication"))
 	if pulsee() and not funitel():
