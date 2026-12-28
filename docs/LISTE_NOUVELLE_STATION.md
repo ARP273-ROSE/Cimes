@@ -96,6 +96,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Images regardées : départ, chaque gare principale, chaque édifice, un vol au-dessus du domaine.
 - [ ] Fluidité et mémoire comparées à une station de même taille ; essai sur une machine à quatre cœurs.
 - [ ] Page web : chargement, câbles et tunnels présents, durée sur tablette.
+- [ ] Pannes : aucune par beau temps sans cause ; passagers, urgence, recul et vent donnent cause, message, effet et reprise (`banc_pannes_physique --lignes=CLÉ`, images avec `--sorties=DOSSIER`) ; funiculaires : `banc_pannes_funi`. Nouvelle panne : fiche dans `PhysiquePannes.FICHES` et ligne dans `docs/PANNES.md`.
 - Contrôle : `banc_station`, `banc_traversee`, `banc_correspondance`, `banc_reseau_joueur`, `banc_fluidite`, `banc_fermetures`.
 
 ## 10. Publier
@@ -126,3 +127,4 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 28/12/2026 | chargement figé pour de bon (verrou tenu en attendant le fil principal) | étape 9 : chaque station chargée trois fois de suite À L'ÉCRAN jusqu'au skieur dehors, avant publication ; `test_fils_moteur` |
 | 28/12/2026 | gels de 1 à 9 s pendant le chargement | étape 9 : `banc_gels` à l'écran, `BANC_GELS_OK` trois fois de suite, aucune image de plus de 1 s hors la première ; fermeture en plein chargement avec `--quitter` |
 | 28/12/2026 | défauts des remontées vus seulement avec le vrai sol HD | étapes 3, 4 et 7 |
+| 28/12/2026 | « balancement excessif » annoncé sans que la cabine bouge | étape 9 : la cause physique d'abord, le message ensuite |
