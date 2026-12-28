@@ -118,3 +118,4 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 28/12/2026 | relief HD des Portes du Soleil refusé par le jeu : vallée sous 500 m | étape 10, décor ouvert par le jeu ; `test_relief_hd_altitudes` |
 | 28/12/2026 | toutes les remontées démarraient en 50 s | étape 4, famille et vitesse vérifiées |
 | 28/12/2026 | sapins dans le passage des cabines avec le décor HD | étape 4 et 6, `banc_degagement` |
+| 28/12/2026 | chargement figé pour de bon (verrou tenu en attendant le fil principal) | étape 9 : chaque station chargée trois fois de suite À L'ÉCRAN jusqu'au skieur dehors, avant publication ; `test_fils_moteur` |
