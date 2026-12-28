@@ -40,13 +40,33 @@ lourdes pour un navigateur : commencez par Praz de Lys – Sommand.
 
 ## Première partie
 
-1. Dans le lanceur, choisissez une station dans la liste de gauche.
-2. Facultatif : **Télécharger le décor HD**. C'est un relief plus fin et une photo aérienne, de 0,2 à 2,6 Go selon la
-   station. Le téléchargement peut être interrompu et repris ; prévoyez deux fois sa taille libre sur le disque.
-   **Télécharger tous les décors HD** les prend tous, l'un après l'autre (environ 15 Go) : vous pouvez jouer, mettre en
-   pause ou fermer le lanceur, la suite reprend à la réouverture. **Télécharger en premier** fait passer une station devant.
-   Avec ce décor, la station met plus de temps à s'ouvrir : l'écran d'attente avance pendant le chargement.
-3. Cliquez sur **Lancer la station**. Le jeu s'ouvre en plein écran ; **F11** le met en fenêtre.
+![Le lanceur : les stations par pays et massif, la fiche de celle qu'on a choisie](captures/lanceur.jpg)
+
+1. Dans le lanceur, choisissez une station dans la liste de gauche. Au tout premier lancement, elles arrivent par
+   internet : chacune est jouable dès qu'elle est là. À la réouverture, la dernière choisie est déjà prête.
+2. Cliquez sur **Jouer**. Le jeu s'ouvre en plein écran ; **F11** le met en fenêtre.
+3. Facultatif, pour une montagne bien plus belle : dans le cadre **Décor haute définition**, cliquez sur
+   **Télécharger**. C'est un relief précis au mètre et une photo aérienne, de 0,2 à 2,6 Go selon la station. Prévoyez
+   deux fois cette taille libre sur le disque. Avec ce décor, la station met plus de temps à s'ouvrir : l'écran d'attente
+   avance pendant le chargement.
+
+### Trouver une station
+
+- Elles sont rangées par **pays**, puis par **massif**. Les boutons *France*, *Suisse*, *Italie* n'en montrent qu'une
+  partie ; un domaine à cheval sur la frontière apparaît sous ses deux pays.
+- La **recherche** (Ctrl+F) accepte un nom de station, de village ou de massif, avec ou sans accents : *avoriaz*, *meije*.
+- L'**étoile** à côté du nom met une station dans vos favoris ; le bouton étoile de la liste ne montre plus qu'eux.
+- Au clavier : flèches pour choisir, **Entrée** pour jouer.
+
+À droite de chaque station, la liste dit où en est son décor : pastille **HD** (installé), flèche vers le bas (à
+télécharger), pourcentage (en cours ou en pause), flèche tournante (nouvelle version).
+
+### Gérer les décors haute définition
+
+- **Mettre en pause**, puis **Reprendre** : ce qui est reçu est gardé, même si vous fermez Cimes ou si la connexion tombe.
+- **Abandonner** efface un téléchargement en pause ; **Supprimer** enlève un décor installé. La station reste jouable.
+- **Tout télécharger**, sous la liste, les prend tous, l'un après l'autre (environ 15 Go) : vous pouvez jouer, mettre en
+  pause ou fermer Cimes, la suite reprend à la réouverture. **Télécharger en premier** fait passer une station devant.
 
 **Tignes – Val d'Isère** s'ouvre avec un pupitre de conduite autour de la vue 3D, pour mener aussi le funiculaire.
 
@@ -219,9 +239,10 @@ côté d'un autre joueur, où qu'il soit : sur la piste, dans son siège, sa cab
 - Si le jeu reste saccadé : fermez les autres programmes, essayez une station plus petite, ou supprimez le décor HD de la
   station dans le lanceur.
 - **MESURE** (F10) relève la fluidité pendant une minute, pour aider à régler le jeu sur votre appareil.
-- La **langue** du lanceur se change dans le menu *Langue*. Dans le jeu, l'aide suit cette langue ; les boutons sont en
+- La **langue** et l'**apparence** du lanceur (claire, sombre ou comme le système) se changent dans le menu *Réglages*.
+  Dans le jeu, l'aide suit cette langue ; les boutons sont en
   français.
-- Les **mises à jour** se cherchent dans le menu *Aide*. Les stations et les décors déjà installés sont mis à jour par le
+- Les **mises à jour** s'annoncent en haut du lanceur et se cherchent dans le menu *Aide*. Les stations et les décors déjà installés sont mis à jour par le
   lanceur.
 - **Aucune mise à jour proposée** alors qu'une version plus récente existe (lanceur 0.2.33 ou plus ancien, sur certains
   Windows) : installez une fois la dernière version à la main depuis la page de téléchargement.
@@ -231,8 +252,9 @@ côté d'un autre joueur, où qu'il soit : sur la piste, dans son siège, sa cab
 | Ce qui se passe | Que faire |
 |---|---|
 | Windows bloque l'installeur | *Informations complémentaires*, puis *Exécuter quand même* |
-| « Paquet refusé » sur une station | le fichier est incomplet ou modifié : téléchargez-le de nouveau |
+| Une station « ne s'ouvre pas » | le fichier est incomplet ou modifié : téléchargez-le de nouveau |
 | Le décor HD ne s'installe pas | vérifiez la place libre : il en faut deux fois sa taille |
+| Le jeu s'est arrêté tout seul | relancez la station ; si cela recommence, **Signaler…** dans le message du lanceur |
 | La touche E ne chausse pas | on ne chausse que dehors, sur la neige ; près d'une dameuse ou d'une échelle, E s'en sert d'abord |
 | La perche du téléski n'arrive pas | la ligne est peut-être arrêtée : regardez son PUPITRE |
 | « Remontée en préparation » | la gare finit de se construire : attendez quelques secondes |

@@ -38,13 +38,32 @@ Praz de Lys – Sommand.
 
 ## Your first run
 
-1. In the launcher, pick a resort in the list on the left.
-2. Optional: **Download HD scenery**. This is finer terrain and an aerial photo, from 0.2 to 2.6 GB depending on the
-   resort. The download can be paused and resumed; keep twice its size free on the disk.
-   **Download all HD scenery** fetches them all, one after the other (about 15 GB): you can play, pause or close the
-   launcher, and it carries on when you open it again. **Download first** moves a resort to the front.
-   With this scenery a resort takes longer to open: the waiting screen moves on while it loads.
-3. Click **Start the resort**. The game opens full screen; **F11** switches to a window.
+![The launcher: resorts by country and range, and the page of the selected one](captures/lanceur.en.jpg)
+
+1. In the launcher, pick a resort in the list on the left. On the very first run they arrive over the internet: each one
+   can be played as soon as it is there. Next time, the last one you picked is already selected.
+2. Click **Play**. The game opens full screen; **F11** switches to a window.
+3. Optional, for a far better-looking mountain: in the **High-definition scenery** box, click **Download**. This is terrain
+   accurate to the metre and an aerial photo, from 0.2 to 2.6 GB depending on the resort. Keep twice that size free on the
+   disk. With this scenery a resort takes longer to open: the waiting screen moves on while it loads.
+
+### Finding a resort
+
+- Resorts are sorted by **country**, then by **mountain range**. The *France*, *Switzerland* and *Italy* buttons show only
+  part of them; an area that straddles the border appears under both its countries.
+- **Search** (Ctrl+F) takes the name of a resort, a village or a range, with or without accents: *avoriaz*, *meije*.
+- The **star** next to the name adds a resort to your favourites; the star button above the list shows only those.
+- With the keyboard: arrows to pick, **Enter** to play.
+
+To the right of each resort, the list tells how its scenery stands: **HD** badge (installed), down arrow (to download),
+percentage (in progress or paused), round arrow (new version).
+
+### Managing high-definition scenery
+
+- **Pause**, then **Resume**: what was received is kept, even if you close Cimes or lose the connection.
+- **Discard** deletes a paused download; **Remove** takes away installed scenery. The resort can still be played.
+- **Download all**, below the list, fetches them all, one after the other (about 15 GB): you can play, pause or close
+  Cimes, and it carries on when you open it again. **Download first** moves a resort to the front.
 
 **Tignes – Val d'Isère** opens with a control desk around the 3D view, so that you can also run the funicular.
 
@@ -216,9 +235,9 @@ wherever they are: on the run, in their chair, cabin, train or groomer.
 - If the game still stutters: close other programs, try a smaller resort, or remove the resort's HD scenery in the
   launcher.
 - **MESURE** (F10) records smoothness for one minute, to help tune the game for your device.
-- Change the launcher's **language** in the *Language* menu. In the game, the help follows that language; the buttons are
+- Change the launcher's **language** and **appearance** (light, dark or same as the system) in the *Settings* menu. In the game, the help follows that language; the buttons are
   in French.
-- Look for **updates** in the *Help* menu. Resorts and scenery already installed are updated by the launcher.
+- **Updates** are announced at the top of the launcher; you can also look for them in the *Help* menu. Resorts and scenery already installed are updated by the launcher.
 - **No update offered** although a newer version exists (launcher 0.2.33 or older, on some Windows PCs): install the
   latest version once by hand from the download page.
 
@@ -227,8 +246,9 @@ wherever they are: on the run, in their chair, cabin, train or groomer.
 | What happens | What to do |
 |---|---|
 | Windows blocks the installer | *More info*, then *Run anyway* |
-| “Package rejected” on a resort | the file is incomplete or was altered: download it again |
+| A resort “does not open” | the file is incomplete or was altered: download it again |
 | HD scenery does not install | check your free space: it needs twice its size |
+| The game stopped by itself | start the resort again; if it happens again, **Report…** in the launcher's message |
 | E does not put your skis on | you can only do that outdoors, on snow; near a groomer or a ladder, E uses those first |
 | The drag lift pole never comes | the line may be stopped: check its PUPITRE |
 | “Remontée en préparation” (lift being prepared) | the station is still being built: wait a few seconds |

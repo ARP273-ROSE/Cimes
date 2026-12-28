@@ -27,6 +27,8 @@ Wengen – Grindelwald – Jungfraujoch · Le Lioran · Sancy
 Remontées et pistes sont à leur place réelle, d'après OpenStreetMap. Ce qui manque dans les données (certains pylônes,
 sièges ou vitesses) est estimé. Un décor haute définition, facultatif, se télécharge depuis le lanceur.
 
+![Le lanceur, stations rangées par pays et massif](docs/captures/lanceur.jpg)
+
 | | |
 |---|---|
 | ![Télésiège à grand arceau](docs/captures/telesiege.jpg) | ![Télécabine, la nuit](docs/captures/cabine_nuit.jpg) |

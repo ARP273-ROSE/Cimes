@@ -26,6 +26,8 @@ Praz de Lys – Sommand
 Lifts and runs are in their real places, from OpenStreetMap. What the data lacks (some towers, chairs or speeds) is
 estimated. Optional high-definition scenery can be downloaded from the launcher.
 
+![The launcher, resorts sorted by country and range](docs/captures/lanceur.en.jpg)
+
 | | |
 |---|---|
 | ![Chairlift with a large bail](docs/captures/telesiege.jpg) | ![Gondola at night](docs/captures/cabine_nuit.jpg) |
