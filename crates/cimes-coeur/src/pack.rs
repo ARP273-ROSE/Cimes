@@ -116,16 +116,28 @@ impl Bordereau {
     /// Vérifie chaque fichier du dossier contre le bordereau : présent, même taille, même
     /// empreinte. La taille est comparée d'abord (un fichier tronqué est refusé sans le lire).
     pub fn verifier(&self, dossier: &Path) -> Resultat<()> {
+        // Les tailles d'abord, toutes ; puis chaque fichier dans son fil. Le verdict rend la première
+        // erreur dans l'ordre des noms, comme en série.
         for f in &self.fichiers {
-            let chemin = dossier.join(&f.nom);
-            if std::fs::metadata(&chemin)?.len() != f.taille {
-                return Err(Erreur::Empreinte(f.nom.clone()));
-            }
-            let (taille, sha256) = empreinte(&chemin)?;
-            if taille != f.taille || !sha256.eq_ignore_ascii_case(&f.sha256) {
+            if std::fs::metadata(dossier.join(&f.nom))?.len() != f.taille {
                 return Err(Erreur::Empreinte(f.nom.clone()));
             }
         }
+        let controler = |f: &Fichier| -> Resultat<()> {
+            let (taille, sha256) = empreinte(&dossier.join(&f.nom))?;
+            if taille != f.taille || !sha256.eq_ignore_ascii_case(&f.sha256) {
+                return Err(Erreur::Empreinte(f.nom.clone()));
+            }
+            Ok(())
+        };
+        #[cfg(feature = "parallele")]
+        let verdicts: Vec<Resultat<()>> = {
+            use rayon::prelude::*;
+            self.fichiers.par_iter().map(controler).collect()
+        };
+        #[cfg(not(feature = "parallele"))]
+        let verdicts: Vec<Resultat<()>> = self.fichiers.iter().map(controler).collect();
+        verdicts.into_iter().collect::<Resultat<()>>()?;
         // Un fichier de pack posé dans le dossier sans figurer au bordereau n'a été contrôlé par
         // personne, et le moteur lit ces fichiers par leur nom : le pack entier est refusé.
         for entree in std::fs::read_dir(dossier)? {
@@ -156,6 +168,22 @@ mod tests {
         let mut c = Constructeur::nouveau(descripteur_essai()).unwrap();
         c.ajouter(ENTREE_BORDEREAU, b.encoder().unwrap()).unwrap();
         Paquet::ouvrir(c.ecrire(None).unwrap(), &Politique::Developpement(Vec::new())).unwrap()
+    }
+
+    /// Mesure sur un vrai pack : `CIMES_PACK=dossier cargo test --release -- --ignored --nocapture duree_pack`.
+    #[test]
+    #[ignore = "mesure, sur un pack désigné par CIMES_PACK"]
+    fn duree_pack() {
+        let dossier = std::path::PathBuf::from(std::env::var("CIMES_PACK").unwrap());
+        let noms: Vec<String> = ["arbres.pnhd", "ortho.pnhd", "relief.pnhd"].map(String::from).to_vec();
+        for _ in 0..3 {
+            let t = std::time::Instant::now();
+            let b = Bordereau::dresser(&dossier, &noms).unwrap();
+            let serie = t.elapsed();
+            let t = std::time::Instant::now();
+            b.verifier(&dossier).unwrap();
+            println!("un par un {serie:?}, ensemble {:?}", t.elapsed());
+        }
     }
 
     #[test]
