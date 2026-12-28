@@ -368,6 +368,9 @@ var _ligne_vue: int = -1
 ## nœuds : la porte ne les crée pas (gb/gb2/gb3_*_saulire du 17/12 attendaient « Trains » une heure, code 124). Ils
 ## sont créés au plus une seconde après relief et domaine prêts : sans eux 180 images plus tard, on ne les attend plus.
 func _annexes_pretes() -> bool:
+	var dc: Node = _main.get("decor") as Node if _main.get("decor") is Node else null
+	if DecorPC.disponible() and (dc == null or not bool(dc.get("pret"))) and _f < _entre + 30000:
+		return false          # (bâtiments et routes encore en pose : la première vue sortait sans murs)
 	var tr: Node = _main.get_node_or_null("Trains")
 	var ed: Node = _main.get_node_or_null("Edifices")
 	if tr == null and ed == null:

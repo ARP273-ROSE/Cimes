@@ -75,3 +75,27 @@ def test_format_relu_et_murs_caches(tmp_path):
     zones, bats = M.lire_releves(str(f))
     assert zones == [(0.0, 0.0, 100.0)] and [c[1] for c in bats[0][2]] == [6.0, 12.0]
     assert sorted({p for p in bats[0][2][1][0]}) == [(8.0, 0.0), (8.0, 10.0), (16.0, 0.0), (16.0, 10.0)]
+
+
+def test_fiches_des_stations_coherentes():
+    """Chaque renvoi (famille, type) existe, et une famille par village porte le nom d'une zone."""
+    import glob
+    import json
+    import os
+    import re
+    fichiers = glob.glob(os.path.join(os.path.dirname(__file__), "..", "outils", "complements", "batiments", "*.json"))
+    assert fichiers
+    teinte = re.compile(r"(bois|bois_vertical|tavaillon|pierre|crepi|metal)#[0-9a-f]{6}(/\d+)?$")
+    for f in fichiers:
+        c = json.load(open(f, encoding="utf-8"))
+        zones = {z[3] for z in c["zones"]}
+        assert len(zones) == len(c["zones"]), f
+        assert set(c.get("defauts_zones", {})) <= zones and set(c.get("eglises", [])) <= zones, f
+        noms = [n for d in [c["defauts"], *c.get("defauts_zones", {}).values()] for liste in d.values() for n in liste]
+        fiches = list(c["types"].values()) + list(c["batiments"].values())
+        noms += [b if isinstance(b, str) else b["base"] for b in fiches if isinstance(b, str) or "base" in b]
+        assert set(noms) <= set(c["types"]), f
+        for b in fiches:
+            for k in ("murs", "bas", "haut"):
+                if isinstance(b, dict) and b.get(k):
+                    assert teinte.match(b[k]), (f, b[k])

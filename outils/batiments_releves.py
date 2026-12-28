@@ -14,6 +14,8 @@ par bâtiment (identifiant BD TOPO « cleabs ») :
     {"zones": [[lat, lon, rayon_m, "nom"]],
      "types": {"nom": FICHE},                       # façades types, réutilisables
      "defauts": {"chalet": ["nom", …], "immeuble": […], "equipement": […], "leger": […], "eglise": […]},
+     "defauts_zones": {"nom de zone": {"chalet": […], …}},   # famille d'un village, si elle diffère
+     "eglises": ["nom de zone", …],                # zones où l'église se dessine ici (ailleurs : un autre module)
      "batiments": {"BATIMENT…": "nom" ou FICHE}}    # lus sur photo, ou corrigés à la main
 
 FICHE : "murs", "bas", "haut" : "matière#rrggbb[/niveaux]" (bois, bois_vertical, tavaillon, pierre, crepi, metal) ;
@@ -361,7 +363,7 @@ def habiller(bats, compl):
                 g = {k: w for k, w in min(v, key=lambda q: math.dist(q[0]['c'], b['c']))[1].items()
                      if k in ('murs', 'bas', 'haut', 'balcons', 'cotes', 'fenetres')}
             else:
-                d = compl['defauts'][STYLES[b['style']]]
+                d = {**compl['defauts'], **compl.get('defauts_zones', {}).get(b.get('zone'), {})}[STYLES[b['style']]]
                 g = fiche(compl, d[hacher(b['cle']) % len(d)])
             f = {**g, **f}
         b['fiche'] = f
@@ -414,9 +416,20 @@ def main(args):
     os.makedirs(cache, exist_ok=True)
     lieu = Lieu(station, cache)
     zones = [(*lieu.jeu(z[0], z[1]), float(z[2])) for z in compl['zones']]
+    # bâtiments dessinés à part (edifices.json, rectangles « remplace ») : pas en double, comme dans decor.bin
+    fe = os.path.join(releve, 'moteur', 'edifices.json')
+    rects = [r for e in json.load(open(fe, encoding='utf-8')).get('edifices', []) for r in e.get('remplace', [])] if os.path.isfile(fe) else []
     bats, vus = [], set()
-    for z in zones:
-        b = [q for q in relever(lieu, z, compl) if q['cle'] not in vus]
+    for z, d in zip(zones, compl['zones']):
+        b = [q for q in relever(lieu, z, compl) if q['cle'] not in vus
+             and not any(r[0] <= q['c'][0] <= r[2] and r[1] <= q['c'][1] <= r[3] for r in rects)]
+        if d[3] not in compl.get('eglises', []):
+            eg = [q for q in b if style_de(q['p'], q['aire'], 9.0) == 4]
+            b = [q for q in b if q not in eg]
+            for q in eg:
+                print('église laissée à son module :', d[3], q['cle'], 'x %.0f, z %.0f' % q['c'])
+        for q in b:
+            q['zone'] = d[3]
         bats += b
         vus |= {q['cle'] for q in b}
     habiller(bats, compl)
