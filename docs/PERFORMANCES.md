@@ -139,3 +139,23 @@ Rendu logiciel (machine de mesure, sans carte graphique) : devant le plus long b
 image avec les jalons et les cordes, 6,1 s en les cachant ; ailleurs 0,2 à 0,9 s, pareil avec ou sans. La lenteur de
 cette vue vient du lieu, pas du décor ajouté. Les lignes `[Gel3D] … scripts N ms` de ces rendus comptaient le dessin :
 le libellé dit maintenant « scripts et dessin ».
+
+## Chargement derrière l'écran d'attente (28/12/2026)
+
+Ryzen 9 5900X (24 fils), RTX 5070 Ti, 1600 × 900, sans pack haute définition ; `cimes/banc_gels.gd`, passages alternés
+entre l'ancien moteur et le nouveau. Du lancement de la scène à la levée de l'écran.
+
+| | avant | après |
+|---|---|---|
+| Vallée de Chamonix (3 passages) | 60,8 / 63,8 / 60,6 s | 31,0 / 30,8 / 32,3 s |
+| — plus longue image derrière l'écran | 9,2 / 9,8 / 8,6 s | 0,8 s |
+| — mémoire vive du moteur au pire | 3,5 Go | 3,9 Go |
+| Les 3 Vallées (1 passage) | 33,5 s, image de 1,5 s | 26,0 s, image de 0,8 s |
+
+- Passages à niveau cherchés dans un fil : c'était l'image de 9 s.
+- Trains, édifices, courses et faune posés par étapes ; première image 3D préparée à part, dans une petite vue.
+- Décor : la part de chaque image suit la durée des images derrière l'écran (4 ms en jeu).
+- **Plus de fils n'est pas plus rapide** : décor en 12 et 14 s à trois tâches, 16 s à quatre, 22 s à six ou huit ; en
+  priorité haute, sur vingt fils, 28 s. Les scripts se gênent entre eux et ralentissent aussi le fil principal.
+- « Plus longue image » : sans la toute première (scène montée avant tout affichage, 1,2 à 1,5 s).
+- Pas mesuré : machine à 4 fils, page web.
