@@ -99,11 +99,12 @@ func construire(r: ReliefBuilder) -> void:
 		if not releves.batiments.is_empty():
 			_t_debut = Time.get_ticks_msec()
 			_relever_gares()
-			await _poser_releves()
-			_n_carres = _bati_a_faire.size()
-			_carres_tous = _bati_a_faire
-			_bati_a_faire = {}
-			_carres_proches()
+			for b in releves.batiments:          # (rangés par carré, posés sur le sol quand le carré arrive à portée)
+				var kb: Vector2i = Vector2i(((b["c"] as Vector2) / cote_carre()).floor())
+				if not _carres_tous.has(kb):
+					_carres_tous[kb] = []
+				(_carres_tous[kb] as Array).append(b)
+			_n_carres = _carres_tous.size()
 			_t_lecture = maxi(1, Time.get_ticks_msec() - _t_debut)
 			_routes_faites = true
 			routes_pretes = true
@@ -199,13 +200,14 @@ var releves: BatimentsReleves = null
 var eglises: Eglises = null
 var _n_releves: int = 0
 var _n_lampes: int = 0
+var _lampes_case: Dictionary = {}
 var _n_releves_ecartes: int = 0
 var _releves_ecartes: Array = []
 
 
-func _poser_releves() -> void:
+func _poser_releves(liste: Array = releves.batiments, carre: Variant = null) -> void:
 	var t0: int = Time.get_ticks_msec()
-	for b in releves.batiments:
+	for b in liste:
 		if eglises != null and eglises.couvre(b["c"]):      # (notre église à sa place ; option coupée : la sienne reste)
 			continue
 		if _releve_sur_gare(b):
@@ -224,6 +226,9 @@ func _poser_releves() -> void:
 			var e: Array = [pts, int(b["style"]), maxf(BatimentsReleves.toit_en(b, co, c) - ys.y, 1.0), 0.0, ys.x, ys.y, co["sols"], b, j]
 			for g in [[_bati_a_faire, cote_carre()], [_cases_det, CASE_DET]]:
 				var k: Vector2i = Vector2i(floori(c.x / float(g[1])), floori(c.y / float(g[1])))
+				if carre != null and is_same(g[0], _bati_a_faire):
+					(_carres_prets[carre] as Array).append(e)
+					continue          # (page web : le carré entier est rangé d'un coup, une fois tous ses murs connus)
 				if not (g[0] as Dictionary).has(k):
 					g[0][k] = []
 				(g[0][k] as Array).append(e)
@@ -232,7 +237,7 @@ func _poser_releves() -> void:
 			t0 = Time.get_ticks_msec()
 	# lampadaires, une fois tous les murs connus : un pour deux entrées proches (16 m)
 	var lampes: Array = []
-	var par_case: Dictionary = {}              # case de 16 m → lampes
+	var par_case: Dictionary = _lampes_case    # case de 16 m → lampes
 	var libre: Callable = func(p: Vector2) -> bool:
 		var kl: Vector2i = Vector2i(floori(p.x / 16.0), floori(p.y / 16.0))
 		for dx in range(-1, 2):
@@ -249,7 +254,7 @@ func _poser_releves() -> void:
 					if (e2 as Array).size() > 8 and p.distance_squared_to(_centre(e2[0])) < 10000.0 and _pres_contour(p, e2[0], 1.5):
 						return false
 		return true
-	for b in releves.batiments:
+	for b in liste:
 		if b.has("y") and BatimentsReleves.eclairer(b, _sol, libre):
 			var pl: Vector2 = b["mat"][0]
 			var kp: Vector2i = Vector2i(floori(pl.x / 16.0), floori(pl.y / 16.0))
@@ -258,7 +263,7 @@ func _poser_releves() -> void:
 		if Time.get_ticks_msec() - t0 > tranche_ms:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_msec()
-	_n_lampes = lampes.size()
+	_n_lampes += lampes.size()
 
 
 static func _pres_contour(p: Vector2, pts: PackedVector2Array, r: float) -> bool:
@@ -490,6 +495,9 @@ const MARGE_PROCHE: float = 250.0
 const MARGE_LOIN: float = 900.0
 var _carres_tous: Dictionary = {}
 var _carres_poses: Dictionary = {}             # carré → instance (null : en cours, ou vide)
+var _carres_prets: Dictionary = {}             # carré → murs posés sur le sol
+var _carres_a_poser: Dictionary = {}           # carré à portée, pas encore posé → distance
+var _pose_en_cours: bool = false
 var _t_proches: float = 0.0
 
 
@@ -502,12 +510,33 @@ func _carres_proches() -> void:
 		var dk: float = ((Vector2(k) + Vector2(0.5, 0.5)) * cote_carre()).distance_to(q)
 		if dk < PORTEE_BATI + MARGE_PROCHE and not _carres_poses.has(k):
 			_carres_poses[k] = null
-			_bati_a_faire[k] = _carres_tous[k]
+			if _carres_prets.has(k):
+				_bati_a_faire[k] = _carres_prets[k]
+			else:
+				_carres_a_poser[k] = dk
+		elif _carres_a_poser.has(k):
+			_carres_a_poser[k] = dk
 		elif dk > PORTEE_BATI + MARGE_LOIN and _carres_poses.has(k) and (_bati_a_faire.has(k) or _carres_poses[k] != null):
 			if _carres_poses[k] != null:
 				(_carres_poses[k] as Node).queue_free()
 			_bati_a_faire.erase(k)
 			_carres_poses.erase(k)
+
+
+## Pose sur le sol, du plus proche au plus lointain, les bâtiments des carrés arrivés à portée : poser d'avance tous ceux
+## d'un grand domaine prenait des minutes à 4 ms par image sur une petite machine.
+func _poser_carres_proches() -> void:
+	_pose_en_cours = true
+	while not _carres_a_poser.is_empty():
+		var k: Variant = null
+		for kk in _carres_a_poser:
+			if k == null or float(_carres_a_poser[kk]) < float(_carres_a_poser[k]):
+				k = kk
+		_carres_prets[k] = []
+		await _poser_releves(_carres_tous[k], k)
+		_carres_a_poser.erase(k)
+		_bati_a_faire[k] = _carres_prets[k]
+	_pose_en_cours = false
 
 
 func _avancer_bati() -> void:
@@ -602,7 +631,7 @@ func _poser_cuit(nom: String, k: Vector2i, cuit: Array, portee: float) -> void:
 
 
 func _finir() -> void:
-	if pret or not _routes_faites or not _bati_a_faire.is_empty() or not _bati_taches.is_empty():
+	if pret or not _routes_faites or not _carres_a_poser.is_empty() or not _bati_a_faire.is_empty() or not _bati_taches.is_empty():
 		return
 	pret = true
 	print("[Decor] triangles de base : %d en %d surfaces ; toits plats %d, à deux pans %d, à un pan %d" % [_n_tri, _n_surf, _n_formes[0], _n_formes[1], _n_formes[2]])
@@ -926,6 +955,8 @@ func _process_corps(delta: float) -> void:
 		if _t_proches <= 0.0:
 			_t_proches = 0.5
 			_carres_proches()
+		if not _pose_en_cours and not _carres_a_poser.is_empty():
+			_poser_carres_proches()
 	if _lus and (not pret or not _bati_a_faire.is_empty() or not _bati_taches.is_empty()):
 		_avancer_bati()
 		if _routes_tache >= 0 or not _routes_taches.is_empty() or not _routes_a_poser.is_empty():
