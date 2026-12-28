@@ -315,6 +315,7 @@
    "espacement": 165.6
   },
   "3s_pic_blanc_2": {
+   "hauteurs_pylones": [20.4, 30, 35, 35, 25],
    "famille": "funitel",
    "places": 25,
    "vitesse": 6.0,
