@@ -17,6 +17,7 @@
 - **Plantage à la fermeture** : la cause trouvée dans le moteur 3D est contournée.
 - **Télésiège qui poussait le skieur** : pris juste après être descendu d'une autre remontée, le siège le poussait devant lui
   hors de la gare au lieu de l'asseoir. Il l'assoit.
+- **Départ du jeu** : on commence dehors, sur la neige, face à la gare, et non plus dans un bâtiment ou contre un mur.
 - **Sièges goutte** : le numéro est dans la plaque en losange, des deux côtés.
 - **Noms sur les gares et les portiques** : « Val d'Isère » s'affichait aussi aux 3 Vallées et à Chamonix ; c'est maintenant la
   station du lieu (Val Thorens, Courchevel…).

@@ -2455,6 +2455,9 @@ func _entrer_skieur() -> void:
 	print("[Skieur] entrée : %.0f ms de script" % ((Time.get_ticks_usec() - t_entree) / 1000.0))
 
 
+const DEPART_DEVANT: Vector2 = Vector2(42.0, 14.0)      # m devant la gare, m à droite de la ligne
+
+
 ## Point d'arrivée du skieur dans une station sans funiculaire : [position, cap]. Table DEPART_SKIEUR de la station
 ## (lat, lon, cap en degrés) ; sans elle, 12 m à côté du départ de la première remontée, face à elle.
 func _depart_sans_funiculaire() -> Array:
@@ -2475,6 +2478,12 @@ func _depart_sans_funiculaire() -> Array:
 		var u: Vector2 = (b - a).normalized()
 		w = a - u * 12.0 + Vector2(-u.y, u.x) * 12.0
 		cap = atan2(-u.x, -u.y)
+		# (cabines : la gare est un bâtiment, et à côté d'elle on commençait dans la halle ou contre un mur ; devant, sur la
+		# neige, sous le départ de la ligne, face à la gare)
+		if String(D.get("famille", "")).begins_with("cabine"):
+			w = a + u * DEPART_DEVANT.x + Vector2(-u.y, u.x) * DEPART_DEVANT.y
+			var vue: Vector2 = (a - w).normalized()
+			cap = atan2(-vue.x, -vue.y)
 	return [Vector3(w.x, relief.hauteur_sol(w.x, w.y) + 0.3, w.y), cap]
 
 
