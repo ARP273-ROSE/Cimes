@@ -277,8 +277,9 @@ func _partie_1() -> void:
 	var t1: String = _table("")
 	var vent_1: Vector3 = Meteo.vent_monde(33.0, 2000.0)
 	var tirages: Dictionary = _tirages()
-	_verif("tirage au hasard, réglage ôté : le vent fort et le seuil d'arrêt peuvent sortir", int(tirages["vent"]) > 0,
-		"%d sur %d tirages" % [tirages["vent"], tirages["n"]])
+	# (une panne de vent ne se tire plus au sort : elle sort du relevé et des rafales, partie 2 et banc_pannes_physique)
+	_verif("tirage au hasard, réglage ôté : ni vent fort ni seuil d'arrêt sans vent mesuré", int(tirages["vent"]) == 0 and int(tirages["autres"]) > 0,
+		"%d sur %d tirages, %d autres pannes" % [tirages["vent"], tirages["n"], tirages["autres"]])
 	Meteo.ignorer_vent = true
 	var t2: String = _table("(vent ignoré)")
 	_verif("« ignorer le vent » : balancements, force et vitesses du skieur identiques", t1 == t2)

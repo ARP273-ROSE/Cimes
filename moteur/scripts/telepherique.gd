@@ -854,6 +854,8 @@ func _process_corps(delta: float) -> void:
 		v_max = minf(v_max, maxf(sqrt(2.0 * 0.3 * maxf(reste - 0.05, 0.0)), 0.08))
 		if pr.has("v_pylone"):
 			v_max = minf(v_max, _v_pylones(pr, a_f))
+		if _exploit != null and etat == "marche":
+			v_max = _exploit.phys.entree_tph(v_max, reste)
 		if etat != "marche":
 			v_max = 0.0
 		var a_frein: float = a_urgence() if etat == "urgence" else maxf(a_f, A_ROUTE)

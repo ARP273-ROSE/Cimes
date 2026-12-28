@@ -1306,7 +1306,7 @@ func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 	var c_a: float = 2.0 * k_axe * w0
 	var k_ml: float = k_aire / (masse * L)
 	var k_mlx: float = k_ml if k_travers < 0.0 else k_travers / (masse * L)
-	var p0: float = psi0
+	var p0: float = psi0 + psi_sol
 	var ph: float = phi
 	var ps: float = psi
 	var dph: float = _dphi
@@ -1333,6 +1333,10 @@ func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 		psi = clampf(psi, -limite_psi, limite_psi)
 		_dpsi = 0.0
 	_susp.rotation = Vector3(phi, 0.0, psi)
+
+
+## Décalage d'équilibre (rad) posé par PhysiquePannes : rafale locale ou passagers qui se balancent.
+var psi_sol: float = 0.0
 
 
 ## Numérateur de ζ = k / masse : sièges 40, cabines (télécabines, 3S, téléphériques) 90 — gardé pour les cabines de

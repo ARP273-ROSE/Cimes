@@ -5662,7 +5662,13 @@ var cran: int = 2
 var vitesse_reelle: float = -1.0               # m/s au câble (-1 : pas encore réglée)
 
 
+## Recul (m/s, compté positif) d'une ligne arrêtée dont le frein glisse : PhysiquePannes, sécurité antidévirage.
+var v_recul: float = 0.0
+
+
 func regime() -> float:
+	if v_recul > 0.0 and vitesse_reelle <= 0.0:
+		return -v_recul / maxf(vitesse, 0.01)
 	return vitesse_reelle / maxf(vitesse, 0.01) if vitesse_reelle >= 0.0 else 1.0
 
 

@@ -142,6 +142,9 @@ func _tick() -> void:
 					if not _ex._possible(PannesRemontees.P[id]):
 						print("PANNE_FUNI %s : sans objet sur cette ligne (tout souterrain), refusée par le pupitre : %s" % [id,
 							_ex.commande("panne", id) != ""])
+					elif PhysiquePannes.mesure_seule(id) or not _ex.phys.temps_permet(id):
+						# (28/12/2026 : la mesure ou le temps qu'il fait décide, pas le bouton)
+						_verif("%s : ne se commande pas" % id, _ex.commande("panne", id) != "" and _ex.pannes.is_empty())
 					elif _seules.is_empty() or id in _seules:
 						_ids.append(id)
 				print("PANNE_FUNI ligne %s (%s), groupe %s, %.2f m/s, %.0f m le long des rails ; %d pannes au catalogue, %d à passer" % [_lg.name,
