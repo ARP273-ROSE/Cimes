@@ -1,5 +1,5 @@
 {
- "croisements": {"interdire": [["tsd6_conches", "tsd6_morclan"]], "notes": ["tsd6_conches / tsd6_morclan : aucun pylône commun au croisement (positions de la carte et du relevé laser de l'IGN), câbles séparés d'environ 6 m au calcul ; chaque ligne garde ses pylônes."]},
+ "croisements": {"pylones": [["tsd6_cases", 3, 20.5, 21.5], ["tsd6_cases", 4, 24.5, 25.5], ["tsf3_fontaines", 0, 8.0, 8.8]], "interdire": [["tsd6_conches", "tsd6_morclan"]], "notes": ["tsd6_cases P4 et P5, tsf3_fontaines P1 (données) : hauteur ESTIMÉE, relevée pour que les sièges passent plus haut dans la portée suivante (1,7 et 1,9 m avant) ; lidar muet sur ces lignes, aucune piste dessous (la plus proche à 74 et 31 m)", "tsd6_conches / tsd6_morclan : aucun pylône commun au croisement (positions de la carte et du relevé laser de l'IGN), câbles séparés d'environ 6 m au calcul ; chaque ligne garde ses pylônes."]},
  "courses": [
   {
    "cle": "linga_dh",
