@@ -1,0 +1,153 @@
+# Fermeture de la station et rangement des véhicules
+
+Conception, pas encore dans le moteur. Données : `outils/rangement_vehicules.json` (380 lignes, 11 stations), refaites par
+`outils/rangement_vehicules.py`. Phrases : `outils/piques_rangement.json`. Durées et seuils sans source : ESTIMÉ.
+
+## 1. Ce que montrent les données
+
+| Rangement | Lignes | En jeu |
+|---|---|---|
+| garage accolé (`accole`) | 154 | un aiguillage envoie chaque véhicule dans le bâtiment voisin |
+| souterrain (`souterrain`) | 37 | pareil, par une rampe ou un ascenseur, sous la gare |
+| une partie seulement (`mixte`) | 17 | le garage prend sa part, le reste reste en gare ou sur le câble |
+| tassés dans le demi-tour (`contour`) | 5 | les véhicules se serrent sur le rail de gare |
+| rien (`aucun`) | 167 | les véhicules passent la nuit sur le câble (7 de ces lignes sont à pinces fixes) |
+
+- Sûr par reportage : 216 lignes. Bâtiment accolé assez grand : 15. ESTIMÉ par règle : 149, presque toutes des télésièges
+  français dont le reportage ne parle d'aucun garage.
+- **Tasser tout le monde dans le demi-tour ne marche presque jamais** : 83 lignes sur 373 tiendraient dans leurs deux gares
+  avec le nombre de véhicules du jeu. Ce n'est donc pas une solution de repli pour les autres.
+- Règle d'estimation, jugée sur les 180 lignes connues : 148 justes (82 %). « Toujours un garage » ferait 159 (88 %), mais
+  les reportages parlent surtout des garages qui existent ; cette règle en mettrait un à 134 télésièges français dont le
+  reportage n'en montre pas. Par cas : cabines 88/91, sièges hors de France 41/44, sièges à bulle 7/8, sièges français
+  sans bulle 12/37. Bonne gare : 101/129.
+
+## 2. États d'une ligne
+
+Un état par **ligne entière** (tous ses tronçons), en plus de `marche / arrêt / urgence`, qui ne changent pas.
+
+| État | Ce qui se passe | Passe au suivant quand |
+|---|---|---|
+| `ouverte` | service normal | heure de fermeture, ou bouton |
+| `derniere_montee` | annonce, 2 min ESTIMÉ ; on embarque encore | délai écoulé |
+| `se_vide` | portillons fermés, le câble tourne | plus aucun passager ni joueur en ligne |
+| `range` | chaque véhicule vide quitte le câble à l'aiguillage | tous rangés, sauf un par gare d'extrémité |
+| `arretee` | câble arrêté, lumières éteintes, portes des deux véhicules gardés ouvertes | bouton « rallumer » ou « sortir une cabine » |
+| `sort_un` | seuls les deux véhicules gardés tournent | 5 min ESTIMÉ sans joueur à bord ni sur un quai → `range` |
+| `remet` | les véhicules ressortent un par un | tous en ligne → `ouverte` |
+
+- `aucun` : pas d'état `range`. La ligne se vide, puis s'arrête quand un véhicule est au quai du bas ; celui du haut est
+  amené au quai par le rail de gare.
+- `mixte` : `range` s'arrête quand la part du garage est pleine (`part`, `nombre`) ; le reste suit la règle de `aucun`.
+- Rouvrir pendant `se_vide` ou `range` passe à `remet` ; fermer pendant `remet` repasse à `range`. Jamais d'attente forcée.
+- Panne, arrêt d'urgence ou tempête : l'état est gelé tant que le câble est arrêté, puis reprend. Une panne qui dure ne
+  laisse personne en ligne : c'est l'évacuation existante qui s'en charge.
+- **Règle dure** : le câble ne s'arrête jamais pour fermeture avec quelqu'un en ligne.
+
+## 3. Où vit un véhicule rangé
+
+**Idée centrale : la place sur le câble continue de tourner sans son véhicule.** `_vehicules[i][1]` garde l'abscisse
+théorique, toujours avancée. Un tableau `_au_garage[i]` vaut −1 (sur le câble) ou l'abscisse sur la voie de garage.
+
+- Le véhicule *i* entre quand sa place passe à l'aiguillage, et ressort quand elle y repasse. La cadence est donc juste à
+  la remise en ligne sans rien recaler, et le nombre de véhicules ne change jamais : ni perte, ni doublon.
+- Modèle à suivre : le magasin des téléskis débrayables (`_au_magasin`, `_maj_magasin`), qui fait déjà cela pour les perches.
+- Un tour de câble range tout (une moitié s'il y a un garage à chaque bout). Tour médian : 11 min, le plus long : 30 min.
+- Voie de garage : files parallèles dans l'emprise du bâtiment accolé (`batiment`) ; à défaut d'emprise, file droite derrière
+  la gare, cachée. `souterrain` : rampe, puis files sous la gare. `contour` : le rail de gare, au pas serré (`par_gare`).
+- Le garage n'est construit que si un joueur est à moins de 120 m, le seuil actuel des véhicules lointains.
+
+**Noyau C++** : il avance déjà toutes les places, ce qui convient. Il lui faut un masque pour ne plus poser, peser ni donner
+de corps aux véhicules rangés. Si le module n'a pas cette fonction (`has_method`), la ligne passe à la boucle GDScript tant
+que `_au_garage` n'est pas vide ; c'est aussi le cas des versions web sans module.
+
+## 4. Cas particuliers
+
+- **Tronçons consécutifs** : la ligne ferme en bloc. `ou` donne le garage de chaque tronçon ; un garage de gare intermédiaire
+  sert le haut du tronçon du bas et le bas du tronçon du haut. Un tronçon sans garage envoie ses véhicules au voisin s'ils
+  le traversent (`continu`), sinon il suit la règle de `aucun`. Tronçons jumelés : couplage gardé, puisque les places tournent.
+- **Va-et-vient** (téléphériques, funitels en navette) : rien à ranger. Dernier voyage, une cabine à quai en bas et l'autre en
+  haut, portes ouvertes. « Sortir une cabine » lance un voyage.
+- **Marche pulsée, pinces fixes, téléskis** : se vident, puis s'arrêtent ; pas de garage.
+- **Funiculaire et trains** : ils suivent leur horaire ; la fermeture de station ne les coupe pas.
+- **Treuils de dameuse** : autorisés sous une ligne seulement à l'état `arretee` ; la rallumer avertit d'abord.
+
+## 5. Station entière
+
+- Boutons sur la carte : « Fermer la station », « Tout rallumer » ; sur chaque ligne (carte, pupitre, borne de gare) :
+  « Fermer », « Rallumer », « Sortir une cabine ».
+- Ordre : les lignes du haut d'abord, par altitude d'arrivée décroissante, celles qui ramènent au village en dernier. Une ligne
+  attend que celles qui déposent les skieurs plus haut qu'elle soient vides.
+- L'heure de fermeture vient de la station (`fermeture` de `station.json`), sinon 16 h 45 comme aujourd'hui.
+- Un joueur encore en haut est prévenu ; il peut toujours appeler une cabine depuis la gare du haut.
+
+## 6. Joueur dans un véhicule qu'on range
+
+1. À l'arrivée en gare, porte ouverte, message « terminus » et pique. Le véhicule attend 20 s ESTIMÉ.
+2. S'il reste, il part au garage avec le véhicule (piques selon le type). Pas d'écran noir : il voit le garage.
+3. « Descendre » marche toujours, y compris au garage : il est posé dans l'allée, jamais entre deux véhicules.
+4. Sortie à pied par une porte de service vers le quai (escalier au souterrain). Elle n'est jamais verrouillée.
+5. Un véhicule qui avance s'arrête à 1,5 m ESTIMÉ d'un joueur à pied ; la file attend. Rien n'écrase ni n'enferme.
+6. « Me faire ressortir » remet son véhicule en ligne (`sort_un`).
+7. Partie quittée au garage : on reprend sur le quai.
+
+Sur un siège, on descend à l'arrivée comme d'habitude ; celui qui refuse suit la même liste.
+
+## 7. À plusieurs, sauvegarde, anciens paquets
+
+- **Réseau** : le pilote de la ligne publie une entrée de plus, `<ligne>_rangement` = [état, instant commun du début, numéro du
+  premier véhicule rangé, véhicules gardés]. Chacun en déduit la même suite, puisque les places sont déjà calées. Modèle :
+  `_pannes`, entrée à part que les anciennes versions ignorent. Chez elles, la ligne tourne ou s'arrête, sans rangement.
+- L'hôte ferme la station ; n'importe qui rallume une ligne. Un joueur en ligne, où qu'il soit, retient l'état `se_vide`.
+- Arrivée en cours de rangement : l'état et l'instant suffisent à poser chaque véhicule directement.
+- **Sauvegarde** : seulement l'état de chaque ligne. Un état de passage reprend à son état final.
+- **Paquets de station** : clé facultative `rangement` {type, ou, part, nombre} dans la remontée. Absente : comportement de
+  `aucun`, jamais d'erreur. Un ancien moteur devrait ignorer la clé ; à prouver par un banc.
+
+## 8. Coût
+
+- Station fermée : lignes arrêtées, donc moins de calcul qu'aujourd'hui. À l'arrêt, plus de mise à jour par image.
+- Pendant le rangement : une comparaison par véhicule et par image, plus la boucle GDScript si le masque manque.
+- Garage : dessiné de près seulement, véhicules en un lot. Objectif : aucun écart mesurable de temps d'image hors d'une gare.
+
+## 9. Bancs à écrire
+
+| Banc | Vérifie |
+|---|---|
+| `bench_rangement_compte` | chaque type : même nombre avant, pendant, après ; aucun chevauchement |
+| `bench_rangement_cadence` | après `remet`, espacement retrouvé à 1 % |
+| `bench_rangement_passager` | jamais d'arrêt avec quelqu'un en ligne ; joueur qui refuse de descendre |
+| `bench_rangement_sortie` | sortie à pied de chaque garage construit, accolé et souterrain |
+| `bench_rangement_incident` | panne, urgence, tempête, réouverture au milieu du rangement |
+| `bench_rangement_nuit` | `sort_un` depuis le bas et le haut, retour au garage seul |
+| `bench_rangement_reseau` | deux joueurs, un arrivant en cours, une ancienne version |
+| `bench_rangement_noyau` | mêmes places avec et sans module C++ |
+| `bench_rangement_ancien_paquet` | paquet sans la clé, et clé lue par un ancien moteur |
+| `bench_fermeture_station` | ordre haut → bas, personne en haut, temps d'image |
+
+## 10. Étapes livrables
+
+1. **Fermer sans ranger** : états, portillons, vidage, arrêt avec un véhicule à chaque quai, boutons par ligne, sauvegarde.
+2. **Station entière** : ordre, heure, « tout rallumer », « sortir une cabine » (sur une ligne `aucun`, le câble tourne avec tous
+   ses véhicules), piques de nuit.
+3. **Garage accolé** : `_au_garage`, voie, masque du noyau, joueur au garage. À faire d'abord sur une seule ligne.
+4. **Souterrain, contour, mixte**, puis tronçons consécutifs.
+5. **Réseau** (dès l'étape 1 pour l'état, ici pour le rangement) et données dans les paquets.
+
+## 11. Choix à trancher
+
+| Question | Conseil |
+|---|---|
+| Lignes sans garage connu (167) | laisser les véhicules sur le câble, comme en vrai ; ne pas inventer de garage |
+| Durée du rangement | vraie durée si un joueur est à moins de 300 m d'une gare ; sinon, état final d'un coup |
+| Fermeture à l'heure | automatique, avec un réglage pour la couper |
+| À plusieurs | l'hôte ferme la station, tout le monde peut rallumer une ligne |
+| « Sortir une cabine » | les deux véhicules gardés à quai partent, un de chaque bout |
+| Remontée oubliée allumée la nuit | une pique après 10 min, pas d'arrêt automatique |
+
+## 12. Données à revoir
+
+- 17 lignes dont le reportage annonce un garage que l'emprise ne montre pas, ou trop petit : `rangement_vehicules.py bilan`.
+  Le reportage l'emporte ; la forme du bâtiment est à reprendre avant de construire ce garage.
+- Nombre de véhicules du jeu contre reportage : 85 lignes sur 99 à 20 % près. Plus gros écart : télécabine des Boisses, 52 au
+  lieu de 13. À corriger avant l'étape 4, sinon elle ne tient pas dans son demi-tour.
