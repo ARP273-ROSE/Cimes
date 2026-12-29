@@ -181,7 +181,7 @@ func _etat() -> String:
 	var d: Variant = _main.get("decor")
 	if d != null:
 		o.append("carrés à faire %d, en tâche %d, routes à poser %d, surfaces %d" % [(d.get("_bati_a_faire") as Dictionary).size(),
-			(d.get("_bati_taches") as Array).size(), (d.get("_routes_a_poser") as Array).size(), int(d.get("_n_surf"))])
+			(d.get("_bati_taches") as Array).size(), (d.get("_routes_taches") as Array).size(), int(d.get("_n_surf"))])
 	o.append("skieur %s" % ("actif" if _main.get("mode_skieur") == true else "non"))
 	return ", ".join(o)
 

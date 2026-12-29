@@ -9,6 +9,7 @@ extends Node3D
 
 const BatimentsReleves = preload("res://scripts/batiments_releves.gd")
 const Eglises = preload("res://scripts/eglises.gd")
+const RoutesDecor = preload("res://scripts/routes_decor.gd")
 const FICHIER: String = "res://data/station/decor.bin"
 ## Côté des carrés de bâtiments. Page web : aucun fil de calcul, un carré se construit dans une image — petits, un par image.
 static func cote_carre() -> float:
@@ -71,10 +72,7 @@ func _mat(nom: String) -> Material:
 				mg.shader = load("res://scripts/guirlande.gdshader")
 				_mats[nom] = mg
 			"route":
-				var m := StandardMaterial3D.new()
-				m.albedo_color = Color(0.20, 0.20, 0.21)
-				m.roughness = 0.95
-				_mats[nom] = m
+				_mats[nom] = _matiere_route()
 			"bord_neige":
 				var m2 := StandardMaterial3D.new()
 				m2.albedo_color = Color(0.93, 0.94, 0.97)
@@ -83,6 +81,16 @@ func _mat(nom: String) -> Material:
 			_:
 				_mats[nom] = RemonteeKit.mat(nom)
 	return _mats[nom]
+
+
+## Chaussées et bourrelets : la neige du terrain, avec ses réglages (hiver, photo, ombres portées), et l'enrobé par-dessus.
+func _matiere_route() -> Material:
+	var m: ShaderMaterial = relief._shader(RoutesDecor.code(ReliefBuilder.SHADER_TERRAIN))
+	m.resource_name = "route"
+	m.set_shader_parameter("ortho", relief._tex_ortho)
+	m.set_shader_parameter("bloc", Vector4(ReliefDonnees.X_OUEST, ReliefDonnees.Z_NORD, ReliefDonnees.X_EST, ReliefDonnees.Z_SUD))
+	relief._hiver_mat(m, true)
+	return m
 
 
 func construire(r: ReliefBuilder) -> void:
@@ -169,6 +177,11 @@ func construire(r: ReliefBuilder) -> void:
 	_t_lecture = Time.get_ticks_msec() - t_debut
 	_lus = true
 	var a_tracer: Array = []
+	var contours: Array = []
+	for b in releves.batiments:
+		for co in b["corps"]:
+			contours.append(co["pts"])
+	_tache_abords = relief.calculer_abords(contours)
 	for i2 in range(nr):
 		var h2: PackedByteArray = f.get_buffer(4)
 		var n2: int = h2.decode_u16(0)
@@ -188,10 +201,10 @@ func construire(r: ReliefBuilder) -> void:
 	_poser(carres, "Barrage", PORTEE_BATI)
 	_n_barrages = nba
 	_t_routes = Time.get_ticks_msec() - t_debut
-	_routes_boite = [null]
 	routes_lues = a_tracer
 	routes_pretes = true
-	_lancer_routes(a_tracer)
+	_routes = RoutesDecor.new()
+	_routes_tache = WorkerThreadPool.add_task(_routes.preparer.bind(a_tracer, _entrees, CARRE))
 
 
 ## Bâtiments relevés (BatimentsReleves) : posés sur le sol affiché et rangés, corps par corps, avec ceux de la carte.
@@ -227,6 +240,8 @@ func _poser_releves(liste: Array = releves.batiments, carre: Variant = null) -> 
 			if (b["c"] as Vector2).distance_squared_to(br["c"]) < 22500.0:
 				BatimentsReleves.rouvrir(b, br)
 		BatimentsReleves.poser(b, _sol)
+		if b.has("entree"):
+			_entrees.append(b["entree"])
 		for j in range((b["corps"] as Array).size()):
 			var co: Dictionary = b["corps"][j]
 			var pts: PackedVector2Array = co["pts"]
@@ -243,6 +258,21 @@ func _poser_releves(liste: Array = releves.batiments, carre: Variant = null) -> 
 				if not (g[0] as Dictionary).has(k):
 					g[0][k] = []
 				(g[0][k] as Array).append(e)
+		if Time.get_ticks_msec() - t0 > tranche_ms:
+			await get_tree().process_frame
+			t0 = Time.get_ticks_msec()
+	for b in liste:
+		if not b.has("y"):
+			continue
+		var pres: bool = false
+		for pg in _gares_pres(b["c"]):
+			pres = pres or (b["c"] as Vector2).distance_squared_to(pg) < R_RECALER * R_RECALER
+		if pres:
+			var autour: Array = []
+			for b2 in liste:
+				if b2.has("y") and (b2["c"] as Vector2).distance_squared_to(b["c"]) < R_RECALER * R_RECALER:
+					autour.append(b2)
+			BatimentsReleves.recaler(b, autour)
 		if Time.get_ticks_msec() - t0 > tranche_ms:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_msec()
@@ -339,120 +369,92 @@ func _element(d: Dictionary, e: Array) -> void:
 ## niveau des trains (Cimes) se posent à leurs croisements avec la voie. `routes_pretes` : toutes lues.
 var routes_lues: Array = []
 var routes_pretes: bool = false
-var _routes_tache: int = -1
-var _routes_boite: Array = [null]
-var _routes_a_poser: Array = []                # [[carré, tableaux], …]
+## Réseau dessiné (RoutesDecor) : préparé d'un coup dans un fil, puis carré par carré, à portée de vue seulement. Tout calculer
+## au chargement coûtait 15 s de calcul et 5 millions de triangles gardés dans une grande vallée (29/12/2026).
+var _routes: RoutesDecor = null
+var _entrees: Array = []                       # portes des bâtiments relevés : [pied, direction vers la rue]
+var _tache_abords: int = -1                    # neige au pied des bâtiments (ReliefBuilder.calculer_abords)
+var _routes_tache: int = -1                    # préparation du réseau
+var _routes_taches: Array = []                 # [identifiant, carré, boîte, triangles]
+var _routes_posees: Dictionary = {}            # carré → instance, ou null (en cours, ou vide)
+var _routes_lecture: Array = []                # [carré, points à lire, clés, rang atteint, hauteurs lues]
+var _t_routes_vue: float = 0.0
+const MARGE_ROUTES: float = 500.0              # carré gardé jusque-là au-delà de la portée
 
 
-## (fil de travail) Routes des carrés `garder` (tous si vide), dans l'ordre du fichier, puis les tableaux de chaque
-## carré. Un carré reçoit les mêmes tronçons, dans le même ordre, quel que soit le partage des carrés entre tâches.
-func _calculer_routes(liste: Array, boite: Array, garder: Dictionary = {}) -> void:
-	var routes: Dictionary = {}
-	for prep in liste:
-		_route_tracer(routes, prep, garder)
-	var out: Array = []
-	for k in routes:
-		out.append([k, _cuire(k, routes[k])])
-	boite[0] = out
-
-
-## Routes sur plusieurs cœurs (16/12/2026 : une seule tâche, 15 s aux 3 Vallées) : carrés répartis entre
-## taches_bati() tâches, chacune trace toutes les routes mais n'écrit que ses carrés ; tableaux remis dans l'ordre
-## d'une seule tâche (banc_decor_fils).
-var _routes_taches: Array = []                 # [[tâche, boîte], …]
-var _routes_ordre: Array = []                  # carrés dans l'ordre où une seule tâche les crée
-
-
-func _lancer_routes(liste: Array) -> void:
-	var n: int = taches_bati()
-	if n <= 1:
-		_routes_tache = WorkerThreadPool.add_task(_calculer_routes.bind(liste, _routes_boite))
+func _avancer_routes(delta: float) -> void:
+	if _routes == null:
 		return
-	_routes_ordre = carres_routes(liste)
-	var parts: Array = []
-	for i in range(n):
-		parts.append({})
-	for j in range(_routes_ordre.size()):
-		(parts[j % n] as Dictionary)[_routes_ordre[j]] = true
-	for g in parts:
-		if (g as Dictionary).is_empty():
-			continue
-		var b: Array = [null]
-		_routes_taches.append([WorkerThreadPool.add_task(_calculer_routes.bind(liste, b, g)), b])
-	if _routes_taches.is_empty():
-		_routes_tache = WorkerThreadPool.add_task(_calculer_routes.bind(liste, _routes_boite))
-
-
-## Carrés touchés par les routes, dans l'ordre où _route_tracer les crée.
-func carres_routes(liste: Array) -> Array:
-	var vus: Dictionary = {}
-	for prep in liste:
-		var fin: PackedVector2Array = prep[0]
-		var ok: Array = prep[2]
-		for k3 in range(fin.size() - 1):
-			var m: Variant = _milieu_troncon(fin, ok, k3)
-			if m != null:
-				var k: Vector2i = Vector2i(floori(m.x / CARRE), floori(m.y / CARRE))
-				if not vus.has(k):
-					vus[k] = true
-	return vus.keys()
-
-
-## Milieu d'un tronçon de route dessiné (null s'il ne l'est pas : hors des parties gardées, ou sans direction).
-static func _milieu_troncon(fin: PackedVector2Array, ok: Array, k3: int) -> Variant:
-	if not ok[k3] or not ok[k3 + 1]:
-		return null
-	var pa: Vector2 = fin[k3]
-	var pb: Vector2 = fin[k3 + 1]
-	if (pb - fin[maxi(k3 - 1, 0)]).normalized() == Vector2.ZERO or (fin[mini(k3 + 2, fin.size() - 1)] - pa).normalized() == Vector2.ZERO:
-		return null
-	return (pa + pb) * 0.5
-
-
-## Tâches des routes finies : leurs carrés remis dans l'ordre d'une seule tâche (null si elles tournent encore).
-func _routes_finies() -> Variant:
-	for t in _routes_taches:
-		if not WorkerThreadPool.is_task_completed(int(t[0])):
-			return null
-	var par_carre: Dictionary = {}
-	for t in _routes_taches:
-		WorkerThreadPool.wait_for_task_completion(int(t[0]))
-		for e in (t[1] as Array)[0]:
-			par_carre[e[0]] = e
-	_routes_taches.clear()
-	var out: Array = []
-	for k in _routes_ordre:
-		if par_carre.has(k):
-			out.append(par_carre[k])
-	return out
-
-
-func _avancer_routes() -> void:
-	if not _routes_taches.is_empty():
-		var fini: Variant = _routes_finies()
-		if fini == null:
-			return
-		_routes_a_poser = fini
-	elif _routes_tache >= 0:
+	if _routes_tache >= 0:
 		if not WorkerThreadPool.is_task_completed(_routes_tache):
 			return
 		WorkerThreadPool.wait_for_task_completion(_routes_tache)
 		_routes_tache = -1
-		_routes_a_poser = _routes_boite[0]
-		_routes_boite = [null]
-	if not _routes_a_poser.is_empty():
-		var t_pose: int = Time.get_ticks_usec()
-		while not _routes_a_poser.is_empty() and Time.get_ticks_usec() - t_pose <= tranche_ms * 500:
-			var e: Array = _routes_a_poser.pop_back()
-			_poser_cuit("Routes", e[0], e[1], PORTEE_ROUTES)
-		if _routes_a_poser.is_empty():
-			_routes_faites = true
-			_t_fin_routes = Time.get_ticks_msec()
-			_finir()
-	elif not _routes_faites:
+	var t0: int = Time.get_ticks_usec()
+	for i in range(_routes_taches.size() - 1, -1, -1):
+		var t: Array = _routes_taches[i]
+		if not WorkerThreadPool.is_task_completed(int(t[0])):
+			continue
+		WorkerThreadPool.wait_for_task_completion(int(t[0]))
+		_routes_taches.remove_at(i)
+		if _routes_posees.has(t[1]):
+			var avant: int = get_child_count()
+			_poser_cuit("Routes", t[1], (t[2] as Array)[0], PORTEE_ROUTES)
+			if get_child_count() > avant:
+				_routes_posees[t[1]] = get_child(avant)
+		if Time.get_ticks_usec() - t0 > tranche_ms * 500:
+			return
+	if not _routes_lecture.is_empty():
+		# sol sous les bords, lu par tranches (fil principal)
+		var cles: Array = _routes_lecture[2]
+		while int(_routes_lecture[3]) < cles.size():
+			var cle: int = cles[_routes_lecture[3]]
+			var q: Array = _routes_lecture[1][cle]
+			_routes_lecture[4][cle] = [_sol(q[0]), _sol(q[1])]
+			_routes_lecture[3] += 1
+			if int(_routes_lecture[3]) % 16 == 0 and Time.get_ticks_usec() - t0 > tranche_ms * 500:
+				return
+		var boite: Array = [null]
+		_routes_taches.append([WorkerThreadPool.add_task(_routes.calculer.bind(_routes_lecture[0], _routes_lecture[4], boite)), _routes_lecture[0], boite])
+		_routes_lecture = []
+	if _routes_taches.size() >= taches_bati():
+		return
+	_t_routes_vue -= delta
+	if _routes_faites and _t_routes_vue > 0.0:
+		return
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	var c: Vector2 = Vector2(cam.global_position.x, cam.global_position.z) if cam != null else Vector2.ZERO
+	for k in _routes_posees.keys():
+		if _routes_posees[k] != null and _dist_carre(k, c) > PORTEE_ROUTES + MARGE_ROUTES:
+			(_routes_posees[k] as Node).queue_free()
+			_routes_posees.erase(k)
+	var best: float = PORTEE_ROUTES + 150.0
+	var choix: Variant = null
+	var kc: Vector2i = Vector2i((c / CARRE).floor())
+	var n: int = int(ceil(best / CARRE)) + 1
+	for dx in range(-n, n + 1):
+		for dz in range(-n, n + 1):
+			var k2: Vector2i = kc + Vector2i(dx, dz)
+			if _routes.carres.has(k2) and not _routes_posees.has(k2):
+				var dk: float = _dist_carre(k2, c)
+				if dk < best:
+					best = dk
+					choix = k2
+	if choix != null:
+		_routes_posees[choix] = null
+		var lire: Dictionary = _routes.points_a_lire(choix)
+		_routes_lecture = [choix, lire, lire.keys(), 0, {}]
+		return
+	_t_routes_vue = 0.5
+	if not _routes_faites and _routes_taches.is_empty():
 		_routes_faites = true
 		_t_fin_routes = Time.get_ticks_msec()
 		_finir()
+
+
+## De la caméra au centre du carré (comme la portée de vue de son instance).
+static func _dist_carre(k: Vector2i, c: Vector2) -> float:
+	return ((Vector2(k) + Vector2(0.5, 0.5)) * CARRE).distance_to(c)
 
 
 ## Bâtiments de base, hors du fil principal (08/12/2026) : ils étaient calculés sur le fil principal, 4 ms par image,
@@ -664,6 +666,7 @@ const R_GARE: float = 60.0
 const R_ROUTE_GARE: float = 220.0
 var points_gares: PackedVector2Array = PackedVector2Array()
 const COULOIR: float = 7.0
+const R_RECALER: float = 180.0              # autour d'une gare : murs recalés sur le toit réel du voisin
 
 
 ## Cases (R_ROUTE_GARE m) à portée d'un point de gare, et les points de chacune : la plupart des bâtiments et des
@@ -970,8 +973,12 @@ func _process_corps(delta: float) -> void:
 			_poser_carres_proches()
 	if _lus and (not pret or not _bati_a_faire.is_empty() or not _bati_taches.is_empty()):
 		_avancer_bati()
-		if _routes_tache >= 0 or not _routes_taches.is_empty() or not _routes_a_poser.is_empty():
-			_avancer_routes()
+	if _lus:
+		_avancer_routes(delta)
+		if _tache_abords >= 0 and WorkerThreadPool.is_task_completed(_tache_abords):
+			WorkerThreadPool.wait_for_task_completion(_tache_abords)
+			_tache_abords = -1
+			relief.poser_abords()
 	if _cases_det.is_empty() or OS.has_feature("web"):
 		return
 	# (les murs d'abord : linteaux et garde-corps posés avant eux flottaient dans le vide au début du jeu)
@@ -1049,6 +1056,9 @@ func _exit_tree() -> void:
 	for t in _bati_taches:
 		FilPrincipal.attendre(int(t[0]))
 	_bati_taches.clear()
+	if _tache_abords >= 0:
+		FilPrincipal.attendre(_tache_abords)
+		_tache_abords = -1
 	if _routes_tache >= 0:
 		FilPrincipal.attendre(_routes_tache)
 		_routes_tache = -1
@@ -1690,7 +1700,7 @@ var hors_piste: Callable = Callable()          # (Vector2) → loin des pistes ?
 var y_mer: float = 0.0                         # altitude du zéro du relief
 
 
-## Route : ce qui lit le relief et les pistes (fil principal). Rend [points, profil en long, gardés, largeur], ou [].
+## Route : ce qui lit le relief et les pistes (fil principal). Rend [points, profil en long, gardés, largeur, importance], ou [].
 func _route_preparer(pts: PackedVector2Array, larg: float, importance: int) -> Array:
 	if importance >= 6:
 		return []
@@ -1729,43 +1739,7 @@ func _route_preparer(pts: PackedVector2Array, larg: float, importance: int) -> A
 		yl.append(maxf(s0 / float(nb), ys[k2] - 0.05) + 0.12)
 	if not true in ok:
 		return []
-	return [fin, yl, ok, larg]
-
-
-## Route : sa chaussée et ses bourrelets de neige (fil de travail).
-func _route_tracer(routes: Dictionary, prep: Array, garder: Dictionary = {}) -> void:
-	var fin: PackedVector2Array = prep[0]
-	var yl: PackedFloat32Array = prep[1]
-	var ok: Array = prep[2]
-	var larg: float = prep[3]
-	var demi: float = maxf(larg, 4.0) * 0.5
-	# [écart intérieur, extérieur, matière, hauteur intérieure, extérieure]
-	var bandes: Array = [[0.0, demi, "route", 0.06, 0.0], [demi, demi + 0.5, "bord_neige", 0.0, 0.05],
-		[demi + 0.5, demi + 1.3, "bord_neige", 0.05, 0.75], [demi + 1.3, demi + 2.6, "bord_neige", 0.75, -0.5]]
-	if larg >= 6.0:
-		bandes.append([0.0, 0.07, "cabine_blanche", 0.085, 0.083])
-	for k3 in range(fin.size() - 1):
-		if not ok[k3] or not ok[k3 + 1]:
-			continue
-		var pa: Vector2 = fin[k3]
-		var pb: Vector2 = fin[k3 + 1]
-		var ta: Vector2 = (pb - fin[maxi(k3 - 1, 0)]).normalized()
-		var tb: Vector2 = (fin[mini(k3 + 2, fin.size() - 1)] - pa).normalized()
-		if ta == Vector2.ZERO or tb == Vector2.ZERO:
-			continue
-		var oa: Vector2 = Vector2(-ta.y, ta.x)
-		var ob: Vector2 = Vector2(-tb.y, tb.x)
-		var m: Vector2 = (pa + pb) * 0.5
-		if not garder.is_empty() and not garder.has(Vector2i(floori(m.x / CARRE), floori(m.y / CARRE))):
-			continue
-		var d: Dictionary = _sts(routes, m)
-		for e in bandes:
-			for s in [-1.0, 1.0]:
-				var v: Array = []
-				for w in [[pa, oa, yl[k3], 0], [pa, oa, yl[k3], 1], [pb, ob, yl[k3 + 1], 1], [pb, ob, yl[k3 + 1], 0]]:
-					var q: Vector2 = (w[0] as Vector2) + (w[1] as Vector2) * (float(e[int(w[3])]) * float(s))
-					v.append(Vector3(q.x, float(w[2]) + float(e[3 + int(w[3])]), q.y))
-				_quad_haut(_st(d, String(e[2])), v[0], v[1], v[2], v[3])
+	return [fin, yl, ok, larg, importance]
 
 
 ## Barrage : voile de béton extrudé sur son emprise, du fond de la vallée à la crête (le relief est un MNT : la

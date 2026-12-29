@@ -93,13 +93,13 @@ func _lire(b: PackedByteArray) -> String:
 			var n: int = b[o]
 			var sa: int = b.decode_s16(o + 4)
 			var sb: int = b.decode_s16(o + 6)
-			if n < 3 or o + 8 + 5 * n > fin or absi(sa) > 3000 or absi(sb) > 3000:
+			if n < 3 or b[o + 1] > 1 or o + 8 + 5 * n > fin or absi(sa) > 3000 or absi(sb) > 3000:
 				return "corps %d du bâtiment %d" % [j, i]
 			var pts: PackedVector2Array = PackedVector2Array()
 			for k in range(n):
 				pts.append(c0 + Vector2(b.decode_s16(o + 8 + 4 * k), b.decode_s16(o + 10 + 4 * k)) * 0.1)
 			(f["corps"] as Array).append({"pts": pts, "h": float(b.decode_s16(o + 2)) * 0.01, "a": float(sa) * 0.001, "b": float(sb) * 0.001,
-				"pied": b.slice(o + 8 + 4 * n, o + 8 + 5 * n)})
+				"tour": b[o + 1] == 1, "pied": b.slice(o + 8 + 4 * n, o + 8 + 5 * n)})
 			o += 8 + 5 * n
 		batiments.append(f)
 	return "" if o == fin else "octets en trop"
@@ -161,6 +161,7 @@ static func poser(f: Dictionary, sol: Callable) -> void:
 	var nm: Vector2 = Vector2(-t.y, t.x)
 	var m: Vector2 = a + t * (long_porte * 0.5)
 	f["seuil"] = sol.call(m + nm * 0.8)
+	f["entree"] = [m, nm]                      # (le bourrelet de la rue s'ouvre devant : RoutesDecor)
 	if int(f["style"]) != 3:
 		(f["halos"] as Array).append(_halo_sol(m + nm * 1.8, 5.0, HALO_PORTE, sol, nm, m))
 
@@ -181,6 +182,33 @@ static func rouvrir(f: Dictionary, retire: Dictionary) -> void:
 				if Geometry2D.is_point_in_polygon(m, c2["pts"]):
 					pied[i] = 0
 					break
+		c["pied"] = pied
+
+
+## Près d'une gare, où le sol du jeu est aplani, un voisin peut être posé plus bas que le relevé : le mur qui le domine reprend
+## au toit que le voisin a vraiment, et ses étages reçoivent leurs fenêtres (grand mur aveugle au bas d'Aime 2000, 29/12/2026).
+static func recaler(f: Dictionary, voisins: Array) -> void:
+	for c in f["corps"]:
+		var pts: PackedVector2Array = c["pts"]
+		var pied: PackedByteArray = c["pied"]
+		for i in range(pts.size()):
+			if pied[i] == 0 or pied[i] == 255:
+				continue
+			var a: Vector2 = pts[i]
+			var b: Vector2 = pts[(i + 1) % pts.size()]
+			var t: Vector2 = (b - a).normalized()
+			var m: Vector2 = (a + b) * 0.5 + Vector2(t.y, -t.x) * 0.35
+			var y: float = -INF
+			for g in voisins:
+				for c2 in g["corps"]:
+					if Geometry2D.is_point_in_polygon(m, c2["pts"]):
+						y = maxf(y, toit_en(g, c2, m))
+			if y == -INF:
+				pied[i] = 0
+			elif float(f["y"]) + float(pied[i] - 61) * 0.3 - y > 1.5:
+				if not c.has("pied_y"):
+					c["pied_y"] = {}
+				c["pied_y"][i] = y
 		c["pied"] = pied
 
 
@@ -302,8 +330,13 @@ static func _mur(d: Dictionary, genre: int, teinte: Color) -> SurfaceTool:
 static func corps(dp: Node3D, d: Dictionary, f: Dictionary, j: int, leger: bool = false) -> int:
 	var baies: int = 0
 	var c: Dictionary = f["corps"][j]
+	if bool(c["tour"]):
+		# cage d'escalier ronde, tout entière dans la matière du bas
+		f = f.duplicate()
+		f.merge({"g_murs": f["g_bas"], "murs": f["bas"], "n_bas": 0, "n_haut": 0, "balcons": 0}, true)
 	var pts: PackedVector2Array = c["pts"]
 	var pied: PackedByteArray = c["pied"]
+	var pied_y: Dictionary = c.get("pied_y", {})      # (recaler)
 	var sols: PackedFloat32Array = c["sols"]
 	var n: int = pts.size()
 	var det: bool = bool(d.get("#detail", false))
@@ -336,7 +369,7 @@ static func corps(dp: Node3D, d: Dictionary, f: Dictionary, j: int, leger: bool 
 		var ya: float = toit_en(f, c, a)
 		var yb: float = toit_en(f, c, b)
 		var au_sol: bool = pied[i] == 0
-		var y0: float = minf(sols[i], sols[i2]) - 0.6 if au_sol else y_ref + float(pied[i] - 61) * 0.3 - 0.35
+		var y0: float = minf(sols[i], sols[i2]) - 0.6 if au_sol else float(pied_y.get(i, y_ref + float(pied[i] - 61) * 0.3)) - 0.35
 		var y_h: float = minf(ya, yb)
 		if maxf(ya, yb) - y0 < 0.4:
 			continue
