@@ -59,6 +59,7 @@
 **2.5 Sancy d'autrefois** (tk30_)
 - [ ] R14 téléskis Dore 1 et Dore 2 remis, au choix ancien / actuel
 - [ ] R4 anciennes pistes du Sancy au sommet du Capucin et au village ; téléski des Pradets (1955)
+- [ ] R37 (q1_) Perdrix 1974 : grande vitesse 3,4 m/s au pupitre et pour ranger les cabines, marche normale 2,5 m/s (reportage 1082) ; aucun changement de forme
 
 **2.6 Logos** (lo30_ : inventaire et dessins d'abord ; pose sur les cabines quand 2.1 et 2.2 les libèrent)
 - [ ] R1 logos partout comme en vrai : inventaire par station sur photos, puis cabines, sièges, gares, panneaux ; redessinés par nous
