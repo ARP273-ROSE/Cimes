@@ -168,16 +168,21 @@ static func construire(w: Node3D, a: Dictionary, acier: String, livree: String) 
 		for k in range(9):
 			RemonteeKit.boite_en(n, Vector3(0.05, 0.10, 0.05), (c[0] as Vector3).lerp(c[1], (k + 0.5) / 9.0) + Vector3(0, 0.44, 0), "acier_noir")
 	var l2: Array = places(a)
+	var rangees: Array = []
 	for i in range(mini(int(g.get("cabines", 0)), l2.size())):
 		_cabine(n, l2[i], livree)
+		rangees.append(l2[i])
+	_plafond(n, a)
 	if travers(a):
 		_mur_quai(n, a)
 	else:
+		_materiel(n, a)
 		_atelier(n, a, livree)
 		for t in [0.25, 0.75]:
 			for k in range(3):
 				neon(n, _pt(a, t * float(a["l"]), (k + 0.5) * float(a["p"]) / 3.0) * Vector3(1, 0, 1) + Vector3(0, H - 0.48, 0))
 	MeshMerge.merge(n, [], "Garage")
+	_verres(n, rangees, livree)
 	for m in n.find_children("*", "GeometryInstance3D", true, false):
 		(m as GeometryInstance3D).visibility_range_end = PORTEE
 
@@ -205,6 +210,10 @@ static func _mur_quai(n: Node3D, a: Dictionary) -> void:
 	RemonteeKit.boite_en(n, Vector3(0.07, 2.10, 1.00), au.call(0.03, 1.05, 7.4), "galva_sombre")
 	RemonteeKit.boite_en(n, Vector3(0.05, 2.02, 0.88), au.call(0.08, 1.02, 7.4), "blanc_use")
 	RemonteeKit.boite_en(n, Vector3(0.06, 0.03, 0.12), au.call(0.13, 1.05, 7.75), "acier_noir")
+	# porte bleue, dans son renfoncement de béton
+	RemonteeKit.boite_en(n, Vector3(0.07, 2.16, 1.12), au.call(0.03, 1.08, 21.0), "beton_use")
+	RemonteeKit.boite_en(n, Vector3(0.05, 2.02, 0.90), au.call(0.08, 1.02, 21.0), "bleu_chassis")
+	RemonteeKit.boite_en(n, Vector3(0.06, 0.03, 0.12), au.call(0.13, 1.05, 21.33), "acier_noir")
 
 
 ## Atelier, au bout vitré de la première voie : la cabine d'essai (pinces rouges, sans vitres ni fermeture des portes),
@@ -228,19 +237,21 @@ static func _atelier(n: Node3D, a: Dictionary, livree: String) -> void:
 	RemonteeKit.cylindre(n, 0.29, 0.29, 0.88, Transform3D(Basis.IDENTITY, Vector3(e.x - s * 1.7, y + 0.44, e.z + 0.2)), "bleu_moteur", 16)
 
 
-## Cabine rangée : caisse, vantaux fermés, cadre du toit et suspente. `x` : axe de la pince, z le long de la voie.
-## `essai` : la cabine d'essai, sans vitres, portes ouvertes, pinces rouges.
+## Cabine rangée : caisse, vantaux fermés, cadre du toit et suspente (les vitres à part, _verres). `x` : axe de la pince,
+## z le long de la voie. `essai` : la cabine d'essai, sans vitres, portes ouvertes, pinces rouges.
 static func _cabine(n: Node3D, x: Transform3D, livree: String, essai: bool = false) -> void:
-	var mm: Dictionary = Cabine.maillages("cabine_omega4", livree)
 	var c: Node3D = Node3D.new()
 	c.transform = x
 	n.add_child(c)
-	for k in mm:
+	for q in _pieces(livree):
+		if bool(q[3]):
+			continue
 		var mi: MeshInstance3D = MeshInstance3D.new()
-		mi.mesh = _sans_vitres(mm[k], livree) if essai else mm[k]
+		mi.mesh = q[1]
 		mi.position = Vector3(0, -HS - 0.10, 0)
-		if essai and k != "caisse":
-			mi.position += Vector3(Cabine.DEBOITE, 0, -0.40 if k == "porte_m" else 0.40)
+		if essai and q[0] != "caisse":
+			mi.position += Vector3(Cabine.DEBOITE, 0, -0.40 if q[0] == "porte_m" else 0.40)
+		mi.material_override = q[2]
 		c.add_child(mi)
 	for z in [-0.58, 0.58]:
 		RemonteeKit.boite_en(c, Vector3(0.60, 0.13, 0.05), Vector3(0, -HS + 0.055, z), "blanc_plaque")
@@ -252,15 +263,125 @@ static func _cabine(n: Node3D, x: Transform3D, livree: String, essai: bool = fal
 		RemonteeKit.boite_en(c, Vector3(0.13, 0.11, 0.30), Vector3(0.17, 0.20, z), "rouge_val" if essai else "rouille")
 
 
-static func _sans_vitres(m: ArrayMesh, livree: String) -> ArrayMesh:
-	var vitre: Material = Cabine._matiere("vitre", "cabine_omega4", livree)
-	var o: ArrayMesh = ArrayMesh.new()
-	for i in range(m.get_surface_count()):
-		if m.surface_get_material(i) == vitre:
+## Pièces de la cabine, une surface chacune : [partie, maillage, matière, vitre ?]. Une vitre dans un maillage empêche
+## toute la caisse d'être fusionnée (MeshMerge) : 185 surfaces pour neuf cabines avant ce tri.
+static var _tri: Dictionary = {}
+static var _verrou: Mutex = Mutex.new()
+
+
+static func _pieces(livree: String) -> Array:
+	_verrou.lock()
+	if not _tri.has(livree):
+		var vitre: Material = Cabine._matiere("vitre", "cabine_omega4", livree)
+		var o: Array = []
+		var mm: Dictionary = Cabine.maillages("cabine_omega4", livree)
+		for k in mm:
+			var m: ArrayMesh = mm[k]
+			for i in range(m.get_surface_count()):
+				var st: SurfaceTool = SurfaceTool.new()
+				st.create_from_arrays(MeshMerge.tableaux(m, i))
+				o.append([k, MeshMerge.valider(st), m.surface_get_material(i), m.surface_get_material(i) == vitre])
+		_tri[livree] = o
+	var r: Array = _tri[livree]
+	_verrou.unlock()
+	return r
+
+
+## Vitres de toutes les cabines rangées : un MultiMesh par pièce vitrée.
+static func _verres(n: Node3D, l: Array, livree: String) -> void:
+	if l.is_empty():
+		return
+	for q in _pieces(livree):
+		if not bool(q[3]):
 			continue
-		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m.surface_get_arrays(i))
-		o.surface_set_material(o.get_surface_count() - 1, m.surface_get_material(i))
+		var mm: MultiMesh = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = q[1]
+		mm.instance_count = l.size()
+		for i in range(l.size()):
+			mm.set_instance_transform(i, (l[i] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, -HS - 0.10, 0)))
+		var mi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = q[2]
+		n.add_child(mi)
+
+
+## Bande vitrée remplacée par des planches (mur du garage opposé à la halle ; photo, côté ESTIMÉ).
+static func planches(b: Dictionary) -> Dictionary:
+	var o: Dictionary = b.duplicate()
+	o["m"] = "bois_grise"
+	o["cadre"] = "bois_grise"
+	o["pas"] = 0.4
 	return o
+
+
+## Dessous du toit : tôle nervurée et pannes d'acier sombre (photos des deux garages).
+static func _plafond(n: Node3D, a: Dictionary) -> void:
+	var hx: float = float(a["l"]) * 0.5
+	var hz: float = float(a["p"]) * 0.5
+	nervures(n, Vector3(0, float(a["h"]), 0), hx - 0.1, -hz + 0.2, hz - 0.2)
+	for t in [-0.6, -0.2, 0.2, 0.6]:
+		RemonteeKit.boite_en(n, Vector3(0.14, 0.20, 2.0 * hz - 0.4), Vector3(t * hx, float(a["h"]) - 0.13, 0), "acier_noir")
+
+
+## Nervures d'un bac acier sous un toit posé à la hauteur c.y, tous les 60 cm, de z0 à z1, demi-largeur hx.
+static func nervures(n: Node3D, c: Vector3, hx: float, z0: float, z1: float) -> void:
+	var k: int = int((z1 - z0) / 0.6)
+	for i in range(k):
+		RemonteeKit.boite_en(n, Vector3(2.0 * hx, 0.05, 0.24), Vector3(c.x, c.y - 0.03, c.z + z0 + 0.3 + 0.6 * i), "tole_grise")
+
+
+## Garage du bas : mur en planches, poteaux sombres à pied rouge, chaîne sur piquets rouges, seaux, établi, armoire bleue
+## (photos ; places ESTIMÉES, hors des voies).
+static func _materiel(n: Node3D, a: Dictionary) -> void:
+	var l: float = a["l"]
+	var p: float = a["p"]
+	var y: float = plancher(a)
+	var H: float = a["h"]
+	var au: Callable = func(t: float, h: float, b: float) -> Vector3:
+		var q: Vector3 = _pt(a, t, b)
+		return Vector3(q.x, y + h, q.z)
+	var hm: float = H - y - 0.4
+	RemonteeKit.boite_en(n, Vector3(0.05, hm, p - 0.8), au.call(l - 0.42, hm * 0.5, p * 0.5), "bois_fonce")
+	var k: int = int((p - 0.8) / 0.30)
+	for i in range(k):
+		RemonteeKit.boite_en(n, Vector3(0.05, hm, 0.25), au.call(l - 0.47, hm * 0.5, 0.55 + 0.30 * i), "bois_meleze")
+	for h in [1.3, 2.9]:
+		RemonteeKit.boite_en(n, Vector3(0.10, 0.16, p - 0.8), au.call(l - 0.54, h, p * 0.5), "bois_fonce")
+	for t in [0.25, 0.76]:
+		for q in [0.262, 0.5, 0.738]:
+			var c: Vector3 = au.call(t * l, 0.0, q * p)
+			var ht: float = H - y - 0.2
+			RemonteeKit.boite_en(n, Vector3(0.10, ht, 0.30), c + Vector3(0, ht * 0.5, 0), "acier_noir")
+			for sx in [-0.13, 0.13]:
+				RemonteeKit.boite_en(n, Vector3(0.03, ht, 0.30), c + Vector3(sx, ht * 0.5, 0), "acier_noir")
+			RemonteeKit.boite_en(n, Vector3(0.32, 1.70, 0.33), c + Vector3(0, 0.85, 0), "rouge_carmin")
+	# chaîne tendue entre des piquets rouges, à l'entrée du garage
+	var pk: Array = [au.call(0.9, 0.0, p * 0.36), au.call(0.9, 0.0, p * 0.45), au.call(0.9, 0.0, p * 0.54)]
+	for c in pk:
+		RemonteeKit.cylindre(n, 0.03, 0.03, 1.05, Transform3D(Basis.IDENTITY, (c as Vector3) + Vector3(0, 0.53, 0)), "rouge_carmin", 8)
+		RemonteeKit.cylindre(n, 0.16, 0.18, 0.05, Transform3D(Basis.IDENTITY, (c as Vector3) + Vector3(0, 0.03, 0)), "acier_noir", 12)
+	for i in range(2):
+		var c0: Vector3 = (pk[i] as Vector3) + Vector3(0, 1.0, 0)
+		var c1: Vector3 = (pk[i + 1] as Vector3) + Vector3(0, 1.0, 0)
+		for m in range(8):
+			var u0: float = m / 8.0
+			var u1: float = (m + 1) / 8.0
+			RemonteeKit.barre(n, c0.lerp(c1, u0) - Vector3(0, 1.2 * u0 * (1.0 - u0), 0), c0.lerp(c1, u1) - Vector3(0, 1.2 * u1 * (1.0 - u1), 0), 0.012, "galva", 5)
+	# établi à pieds verts, seaux, armoire bleue, planches appuyées, le long du mur de l'atelier
+	var e: Vector3 = au.call(1.0, 0.0, p * 0.66)
+	RemonteeKit.boite_en(n, Vector3(0.75, 0.07, 2.6), e + Vector3(0, 0.88, 0), "tole_grise")
+	for z in [-1.2, 0.0, 1.2]:
+		for x in [-0.3, 0.3]:
+			RemonteeKit.boite_en(n, Vector3(0.07, 0.85, 0.07), e + Vector3(x, 0.43, z), "vert_machine")
+	RemonteeKit.boite_en(n, Vector3(0.34, 0.18, 0.26), e + Vector3(0.05, 1.00, 0.7), "acier_noir")
+	RemonteeKit.boite_en(n, Vector3(0.22, 0.12, 0.40), e + Vector3(-0.1, 0.97, -0.5), "rouille")
+	for q in [[0.55, 1.75, "blanc_use"], [0.15, 2.15, "blanc_use"], [0.75, -1.8, "galva"]]:
+		RemonteeKit.cylindre(n, 0.15, 0.12, 0.30, Transform3D(Basis.IDENTITY, e + Vector3(float(q[0]) * -cote_halle(a), 0.16, q[1])), String(q[2]), 14)
+	RemonteeKit.boite_en(n, Vector3(0.55, 1.80, 0.95), e + Vector3(0, 0.90, -2.7), "bleu_moteur")
+	RemonteeKit.boite_en(n, Vector3(0.57, 1.70, 0.02), e + Vector3(0, 0.90, -2.7), "bleu_chassis")
+	for i in range(3):
+		RemonteeKit.poutre(n, e + Vector3(cote_halle(a) * -0.10, 0.02, -3.5 - 0.22 * i), e + Vector3(cote_halle(a) * 0.45, 2.3, -3.5 - 0.22 * i), 0.18, 0.03, "bois_blond")
 
 
 ## Collisions, repère de l'aile : étage du dessous, trois murs (le quatrième est celui de la halle), cabines.
@@ -282,6 +403,14 @@ static func boites(a: Dictionary) -> Array:
 	if not travers(a):
 		var c: Vector3 = _pt(a, 0.117 * float(a["l"]), float(a["p"]) - 5.6)
 		o.append([Vector3(1.7, 2.3, 1.95), Vector3(c.x, y + 1.25, c.z)])
+		var pl: float = a["p"]
+		for t2 in [0.25, 0.76]:
+			for q in [0.262, 0.5, 0.738]:
+				var k: Vector3 = _pt(a, t2 * float(a["l"]), q * pl)
+				o.append([Vector3(0.34, 3.0, 0.34), Vector3(k.x, y + 1.5, k.z)])
+		var e: Vector3 = _pt(a, 1.0, pl * 0.66)
+		o.append([Vector3(0.8, 1.0, 2.7), Vector3(e.x, y + 0.5, e.z)])
+		o.append([Vector3(0.6, 1.8, 1.0), Vector3(e.x, y + 0.9, e.z - 2.7)])
 	return o
 
 

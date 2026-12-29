@@ -1078,6 +1078,7 @@ func _poser(D: Dictionary) -> void:
 	var fwd: Vector3 = Vector3(dirh.x, 0.0, dirh.y)
 	lg.transform = Transform3D(Basis.looking_at(fwd, Vector3.UP), Vector3(a.x, h0, a.y))
 	lg.y_origine = h0
+	lg.bouts_monde = [a, a + dirh * L]
 	lg.avec_collisions = true
 	lg.progressif = true
 	if OS.has_feature("web"):
@@ -1523,6 +1524,12 @@ func _gerer_cuites(delta: float) -> void:
 			continue
 		var lc: LigneCuite = _cuites[nom]
 		lc.montrer(montrer_tout and not lg.pret)
+		# (fermée : rien ne bouge, et rien sur le câble si tout est au garage)
+		var ferme: bool = lg.rangement != null and lg.rangement.au_repos()
+		lc.vehicules(not (ferme and lg.rangement.tout_au_garage()))
+		if ferme:
+			lc.retard = 0.0
+			continue
 		if bouge and montrer_tout and not lg.pret:
 			if _distance_ligne(lg, p) < VEHICULES_JUSQUA + 50.0:
 				lc.avancer(dt_veh + lc.retard)

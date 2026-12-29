@@ -244,6 +244,29 @@ static func _mat(nom: String) -> StandardMaterial3D:
 		m.emission_enabled = true
 		m.emission = Color(1.0, 0.80, 0.52)
 		m.emission_energy_multiplier = 0.55
+	elif nom == "beton_use":
+		# sols et murs de gare anciens : usure et taches d'humidité, en coordonnées du monde (carreau de 6 m)
+		var nu: int = 128
+		var iu: Image = Image.create(nu, nu, false, Image.FORMAT_RGB8)
+		var fn: FastNoiseLite = FastNoiseLite.new()
+		fn.seed = 74
+		fn.frequency = 0.035
+		var base: Color = COULEURS[nom][0]
+		for yu in range(nu):
+			for xu in range(nu):
+				# (raccord aux bords : quatre tirages fondus)
+				var u: float = float(xu) / nu
+				var w: float = float(yu) / nu
+				var g: float = lerpf(lerpf(fn.get_noise_2d(xu, yu), fn.get_noise_2d(xu - nu, yu), u), lerpf(fn.get_noise_2d(xu, yu - nu), fn.get_noise_2d(xu - nu, yu - nu), u), w)
+				var k2: float = 1.0 + 0.30 * g - 0.16 * smoothstep(0.08, 0.40, g) + 0.05 * (float((xu * 73 + yu * 151 + xu * yu * 7) % 17) / 17.0 - 0.5)
+				iu.set_pixel(xu, yu, Color(base.r * k2, base.g * k2, base.b * k2))
+		iu.generate_mipmaps()
+		m.albedo_texture = ImageTexture.create_from_image(iu)
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3(1.0 / 6.0, 1.0 / 6.0, 1.0 / 6.0)
+		m.roughness = COULEURS[nom][1]
+		m.metallic = 0.0
 	elif nom == "neon":
 		# tube fluorescent allumé (plafonds de gare)
 		m.albedo_color = Color(0.95, 0.97, 1.0)

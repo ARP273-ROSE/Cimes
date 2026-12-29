@@ -397,7 +397,10 @@ static func _aile(n: Node3D, a: Dictionary) -> void:
 				[Vector2(-hx, hz), Vector2(hx, hz), Vector2(0, 1)], [Vector2(-hx, -hz), Vector2(hx, -hz), Vector2(0, -1)]]:
 			if creux and (s[2] as Vector2).x * GareGarage.cote_halle(a) > 0.5:
 				continue                   # (garage : ouvert sur la halle, dont le mur ferme ce côté)
-			_bande(w, s[0], s[1], s[2], y, e, b)
+			var bs: Dictionary = b
+			if creux and String(b["m"]) == "vitre" and absf((s[2] as Vector2).x) > 0.5:
+				bs = GareGarage.planches(b)
+			_bande(w, s[0], s[1], s[2], y, e, bs)
 		y += float(b["h"])
 		e += float(b.get("dx", 0.0))
 	if creux and (a["garage"] as Dictionary).has("plein"):
@@ -767,17 +770,17 @@ const Y_SOL: float = 0.06      # sol fini au-dessus de la neige nivelée : de pl
 ## (chemin des cabines au même niveau : abaissé à 2 cm, il se confondait avec la neige nivelée sur 150 à 270 m² — banc_sols_gares)
 
 
-static func _dalle(n: Node3D, x0: float, x1: float, z0: float, z1: float, m: String) -> void:
+static func _dalle(n: Node3D, x0: float, x1: float, z0: float, z1: float, m: String, bas: float = 0.0) -> void:
 	if x1 - x0 > 0.02 and z1 - z0 > 0.02:
-		RemonteeKit.boite_en(n, Vector3(x1 - x0, 0.46, z1 - z0), Vector3((x0 + x1) * 0.5, Y_SOL - 0.23, (z0 + z1) * 0.5), m)
+		RemonteeKit.boite_en(n, Vector3(x1 - x0, 0.46, z1 - z0), Vector3((x0 + x1) * 0.5, Y_SOL - bas - 0.23, (z0 + z1) * 0.5), m)
 
 
 ## Dalle à quatre coins : [x, x] en za puis [x, x] en zb, dessus au niveau du sol fini.
-static func _dalle_biaise(n: Node3D, x: Array, za: float, zb: float, m: String) -> void:
+static func _dalle_biaise(n: Node3D, x: Array, za: float, zb: float, m: String, bas: float = 0.0) -> void:
 	var w: Node3D = Node3D.new()
 	w.rotation.x = PI * 0.5
 	n.add_child(w)
-	_prisme(w, PackedVector2Array([Vector2(x[0], za), Vector2(x[1], za), Vector2(x[2], zb), Vector2(x[3], zb)]), -Y_SOL, 0.46 - Y_SOL, m)
+	_prisme(w, PackedVector2Array([Vector2(x[0], za), Vector2(x[1], za), Vector2(x[2], zb), Vector2(x[3], zb)]), bas - Y_SOL, 0.46 + bas - Y_SOL, m)
 
 
 ## Sol fini d'une gare couverte, de za à zb : la neige s'arrête à la façade. Quais (« sol ») autour du chemin des cabines
@@ -787,6 +790,8 @@ static func _sol(lg: LigneRemontee, n: Node3D, f: Dictionary, za: float, zb: flo
 	const LISERE: float = 0.12
 	var quai: String = f.get("sol", "beton")
 	var voie: String = f.get("sol_voie", "tapis_fonce" if lg.trainage == null else quai)
+	# (voie 1 cm au-dessus des quais : le plancher d'une cabine arrêtée passe à 2,3 cm sous le sol fini, les deux tapis se confondaient)
+	var creux: float = -0.01 if lg.trainage == null else 0.0
 	var r: float = minf(R + 1.60, W - 0.2)
 	if lg.navette():
 		# les quais droits sont déjà là (_quais_navette) : la voie entre eux, et le reste de la halle devant et derrière
@@ -794,7 +799,7 @@ static func _sol(lg: LigneRemontee, n: Node3D, f: Dictionary, za: float, zb: flo
 		var l: float = (LigneRemontee.FunitelMarche.groupe(lg) - 1) * LigneRemontee.FunitelMarche.ecart(lg) + 2.0 * LigneRemontee.FunitelMarche.DEMI_CAISSE + 1.2
 		var q0: float = maxf(zm - l * 0.5, za)
 		var q1: float = minf(zm + l * 0.5, zb)
-		_dalle(n, -r, r, za, q1, voie)
+		_dalle(n, -r, r, za, q1, voie, creux)
 		_dalle(n, -W, W, q1, zb, quai)
 		for sx in [-1.0, 1.0]:
 			_dalle(n, minf(sx * r, sx * W), maxf(sx * r, sx * W), za, q0, quai)
@@ -813,7 +818,7 @@ static func _sol(lg: LigneRemontee, n: Node3D, f: Dictionary, za: float, zb: flo
 		var b: float = tour[i + 1][0]
 		var xa: float = tour[i][1]
 		var xb: float = tour[i + 1][1]
-		_dalle_biaise(n, [-xa, xa, xb, -xb], a, b, voie)
+		_dalle_biaise(n, [-xa, xa, xb, -xb], a, b, voie, creux)
 		# (liseré pris sur la voie : il garde sa largeur en travers jusqu'au fond du demi-tour)
 		for sx in [-1.0, 1.0]:
 			_dalle_biaise(n, [sx * xa, sx * W, sx * W, sx * xb], a, b, quai)

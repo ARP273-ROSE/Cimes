@@ -160,6 +160,26 @@ func massif(aval: bool) -> Array:
 	return [Vector3(2.1, h, 3.1), (ax[0] as Vector3) + (ax[1] as Vector3) * (lg.rayon_poulie(aval) + 0.6) + Vector3(0, h * 0.5, 0)]
 
 
+## Ce que le joueur ne traverse pas, en plus de la masse du milieu : tapis entre leurs longerons, pupitre, armoires,
+## poteaux. [taille, centre], repère de la ligne.
+func obstacles(aval: bool) -> Array:
+	var o: Array = []
+	var y0: float = lg.terrain(0.0 if aval else lg.longueur_h())
+	var sg: float = 1.0 if aval else -1.0
+	var h: float = lg.h_rail_gare() - float(VehiculeRemontee.h_susp_cabine_ligne(String(lg.name), lg.famille, lg.places_tc())) - DESSOUS_CAISSE - 0.03
+	for arrivee in [true, false]:
+		var p: Vector3 = _lieu(aval, arrivee, X_TAPIS)[0]
+		o.append([Vector3(0.95, h, lg.l_gare - X_TAPIS), Vector3(p.x, y0 + h * 0.5, p.z + sg * (lg.l_gare - X_TAPIS) * 0.5)])
+	var f: Dictionary = fiche(aval)
+	if f.has("pupitre"):
+		var a: Array = _lieu(aval, false, f["pupitre"][0])
+		var c: Vector3 = (a[0] as Vector3) + (a[1] as Vector3) * float(f["pupitre"][1])
+		o.append([Vector3(0.9, 1.3, 1.8), Vector3(c.x, y0 + 0.65, c.z)])
+		if aval:
+			o.append([Vector3(0.45, 2.1, 2.2), Vector3(signf(lg._x_brin(true)) * 7.18, y0 + 1.05, 2.1)])
+	return o
+
+
 # --- dessin -------------------------------------------------------------------------------------------------------
 
 func construire() -> void:
@@ -187,6 +207,10 @@ func construire() -> void:
 			_barre(n, aval, f["barre"])
 		if f.has("poteaux"):
 			_poteaux(n, aval, f["poteaux"])
+		if aval and f.has("pupitre"):
+			_armoires(n)
+			_signaletique(n)
+			GareGarage.nervures(n, Vector3(0, lg.terrain(0.0) + maxf(6.1, lg.h_rail_gare() + LigneRemontee.Y_CAPOT + 0.7), 0), 7.5, 0.3, 31.4)
 		if not aval:                                 # (néons : photos de la gare du haut ; nombre et places ESTIMÉS)
 			for sx in [-1.0, 1.0]:
 				for u in [7.0, 12.0, 17.0, 22.0]:
@@ -623,10 +647,77 @@ func _pupitre(n: Node3D, aval: bool, d: Array) -> void:
 		RemonteeKit.boite_en(w, Vector3(1.68, 0.45, 0.02), Vector3(0, 1.24, 0.35), "peinture_gris")
 		for i in range(6):
 			RemonteeKit.boite_en(w, Vector3(0.11, 0.10, 0.02), Vector3(0.72 - 0.13 * (i % 3), 1.33 - 0.15 * int(i / 3.0), 0.335), "blanc_plaque")
+		# compteur de cadencement : quatre chiffres rouges (photo : C089), quatre molettes dessous
+		RemonteeKit.boite_en(w, Vector3(0.34, 0.20, 0.06), Vector3(0.0, 1.30, 0.32), "noir_mat")
+		for i in range(4):
+			_chiffre(w, Vector3(0.115 - 0.077 * i, 1.325, 0.286), "C089"[i])
+			RemonteeKit.boite_en(w, Vector3(0.03, 0.03, 0.02), Vector3(0.115 - 0.077 * i, 1.235, 0.285), "tole_grise")
+		for i in range(12):
+			RemonteeKit.boite_en(w, Vector3(0.06, 0.045, 0.02), Vector3(-0.33 - 0.085 * (i % 4), 1.36 - 0.10 * int(i / 4.0), 0.335), ["orange_perche", "orange_perche", "vert_sortie"][int(i / 4.0)])
 	const VOYANTS: Array = ["orange_perche", "vert_sortie", "rouge_val", "blanc_plaque", "orange_perche", "jaune_securite"]
 	for i in range(24):
 		var q: Vector3 = Vector3(-0.72 + 0.205 * (i % 8), 0.02, -0.24 + 0.17 * int(i / 8.0) + 0.03 * (i % 3))
 		RemonteeKit.boite(w, Vector3(0.035, 0.02, 0.035), Transform3D(pl, Vector3(0, 0.905, 0)) * Transform3D(Basis.IDENTITY, q), VOYANTS[(i * 5 + int(i / 8.0)) % 6])
+
+
+## Chiffre à sept segments, 6 cm de haut, vu de −z.
+static func _chiffre(w: Node3D, c: Vector3, k: String) -> void:
+	var seg: String = {"C": "afed", "0": "abcdef", "8": "abcdefg", "9": "abcdfg"}[k]
+	var pos: Dictionary = {"a": Vector3(0, 0.030, 0), "g": Vector3.ZERO, "d": Vector3(0, -0.030, 0), "f": Vector3(0.016, 0.015, 0), "e": Vector3(0.016, -0.015, 0),
+		"b": Vector3(-0.016, 0.015, 0), "c": Vector3(-0.016, -0.015, 0)}
+	for s in seg:
+		RemonteeKit.boite_en(w, Vector3(0.028, 0.006, 0.004) if s in ["a", "g", "d"] else Vector3(0.006, 0.026, 0.004), c + pos[s], "rouge_val")
+
+
+## Armoires de l'automate, contre le mur du quai de départ : montants bleus, rangées de relais et de bornes, voyants orange,
+## fils rouges (photo ; place ESTIMÉE).
+func _armoires(n: Node3D) -> void:
+	var sx: float = signf(lg._x_brin(true))
+	var y: float = lg.terrain(0.0) + 0.05
+	var x: float = sx * 7.18
+	for z0 in [1.55, 2.65]:
+		RemonteeKit.boite_en(n, Vector3(0.40, 2.10, 1.06), Vector3(x, y + 1.05, z0), "bleu_moteur")
+		RemonteeKit.boite_en(n, Vector3(0.02, 1.94, 0.94), Vector3(x - sx * 0.20, y + 1.05, z0), "tole_grise")
+		var rangees: int = 9 if z0 > 2.0 else 5
+		for r in range(rangees):
+			var h: float = 1.90 / rangees
+			var yr: float = y + 0.12 + h * (r + 0.5)
+			RemonteeKit.boite_en(n, Vector3(0.03, 0.03, 0.94), Vector3(x - sx * 0.215, yr - h * 0.42, z0), "bleu_chassis")
+			for q in range(8):
+				RemonteeKit.boite_en(n, Vector3(0.05, h * (0.40 if rangees == 9 else 0.55), 0.085), Vector3(x - sx * 0.22, yr, z0 - 0.40 + 0.114 * q),
+					"blanc_use" if rangees == 9 or (q + r) % 3 == 0 else ("noir_mat" if (q * 5 + r) % 4 < 2 else "tole_grise"))
+			for q in range(2):
+				RemonteeKit.boite_en(n, Vector3(0.03, 0.035, 0.035), Vector3(x - sx * 0.255, yr, z0 - 0.32 + 0.114 * ((r * 3 + q * 4) % 7)), "orange_perche")
+			if rangees == 5:
+				RemonteeKit.barre(n, Vector3(x - sx * 0.25, yr + h * 0.36, z0 - 0.44), Vector3(x - sx * 0.25, yr + h * 0.30, z0 + 0.44), 0.02, "rouge_carmin", 5)
+
+
+## Panneau d'accueil, dehors, au long de la rampe : bandeau, nom, plan de la ligne, ouvert et fermé (photo ; sans logo ni
+## marque, place ESTIMÉE).
+func _signaletique(n: Node3D) -> void:
+	var sx: float = signf(lg._x_brin(true))
+	var w: Node3D = Node3D.new()
+	w.transform = Transform3D(Basis(Vector3.UP, sx * PI * 0.5), Vector3(sx * 7.92, lg.terrain(0.0) + 1.95, 20.6))
+	n.add_child(w)
+	RemonteeKit.boite_en(w, Vector3(1.30, 1.86, 0.05), Vector3(0, 0, 0), "vert_machine")
+	RemonteeKit.boite_en(w, Vector3(1.24, 0.30, 0.02), Vector3(0, 0.74, 0.03), "blanc_plaque")
+	RemonteeKit.boite_en(w, Vector3(1.24, 0.34, 0.02), Vector3(0, 0.40, 0.03), "bois_blond")
+	RemonteeKit.boite_en(w, Vector3(1.24, 1.10, 0.02), Vector3(0, -0.34, 0.03), "bois_blond")
+	RemonteeKit.boite_en(w, Vector3(0.50, 0.66, 0.01), Vector3(-0.32, -0.18, 0.045), "blanc_plaque")
+	for q in [["BIENVENUE", 0.0, 0.79, 0.0017, Color(0.10, 0.25, 0.60)], ["Welcome  Willkommen  Benvenuto", 0.0, 0.67, 0.0007, Color(0.75, 0.10, 0.12)],
+			["TÉLÉCABINE", -0.10, 0.47, 0.0015, Color(0.08, 0.08, 0.08)], ["DE LA PERDRIX", -0.06, 0.34, 0.0015, Color(0.08, 0.08, 0.08)],
+			["1800 m", -0.32, 0.10, 0.0006, Color(0.1, 0.1, 0.1)], ["1300 m", -0.32, -0.46, 0.0006, Color(0.1, 0.1, 0.1)],
+			["longueur : 2000 m   dénivelé : 500 m", -0.12, -0.60, 0.0006, Color(0.1, 0.1, 0.1)],
+			["LE TITRE DE TRANSPORT EST OBLIGATOIRE", 0.0, -0.78, 0.0006, Color(0.72, 0.10, 0.10)]]:
+		var l: MeshInstance3D = RemonteeKit.texte_fige(w, String(q[0]), 64, float(q[3]), q[4])
+		l.position = Vector3(q[1], q[2], 0.056)
+	var pl: Array = [[[-0.32, 0.06], [-0.44, -0.10], [-0.36, -0.28], [-0.32, -0.42]], [[-0.32, 0.06], [-0.16, -0.04], [-0.22, -0.24], [-0.32, -0.42]]]
+	for k in range(2):
+		for i in range(3):
+			RemonteeKit.barre(w, Vector3(pl[k][i][0], pl[k][i][1], 0.053), Vector3(pl[k][i + 1][0], pl[k][i + 1][1], 0.053), 0.005, ["noir_mat", "rouge_val"][k], 5)
+	for i in range(5):
+		RemonteeKit.boite_en(w, Vector3(0.44, 0.055, 0.01), Vector3(0.32, 0.02 - 0.085 * i, 0.045), "blanc_plaque")
+		RemonteeKit.boite_en(w, Vector3(0.16, 0.05, 0.012), Vector3(0.26, 0.02 - 0.085 * i, 0.048), "vert_sortie")
 
 
 ## Deux poteaux jaunes contreventés en croix, tête en V sous la poutre, du côté intérieur du tapis d'arrivée (photo).

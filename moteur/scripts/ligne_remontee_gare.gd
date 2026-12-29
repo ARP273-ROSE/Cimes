@@ -580,7 +580,7 @@ func _gare(aval: bool) -> void:
 	var deja_batie: bool = batie == "les_deux" or batie == ("aval" if aval else "amont")
 	if not teleski() and not deja_batie:
 		var tri_t: PackedVector3Array = await _terrassement(aval)
-		var mt: MeshInstance3D = await _mesh_terrassement(tri_t, y0, _socle_gare(aval), ReliefBuilder.niveau_palier(String(name), aval))
+		var mt: MeshInstance3D = await _mesh_terrassement(tri_t, y0, _socle_gare(aval), ReliefBuilder.niveau_palier(String(name), aval), aval)
 		g.add_child(mt)
 		if mt.has_meta("socle"):
 			# (frère, pas enfant : la fusion de la gare libère le terrassement avant de reprendre ses enfants)
@@ -994,9 +994,38 @@ func _mailler_dessus(a: Vector3, b: Vector3, c: Vector3, bas_plat: float, du_des
 	return 0 if pres == 0 else (1 if pres == 3 else 2)
 
 
+## Dessus des terrassements déjà bâtis : « ligne/bout » → [x, z, altitude] (les gares se bâtissent sur plusieurs fils).
+static var _neiges: Dictionary = {}
+static var _neiges_verrou: Mutex = Mutex.new()
+
+
+## Deux gares accolées au même niveau (tronçons de part et d'autre d'une intermédiaire, départs voisins) : leurs deux
+## terrassements de neige étaient confondus (banc_sols_gares, 3 Vallées : 7, 18 et 137 m²). La seconde bâtie abaisse le
+## sien, de 6 cm par gare déjà à ce niveau. `y` : altitude prévue du dessus.
+func _bas_voisin(aval: bool, y: float) -> float:
+	if bouts_monde.size() < 2:
+		return 0.0
+	var p: Vector2 = bouts_monde[0 if aval else 1]
+	var cle: String = "%s/%s" % [name, aval]
+	var bas: float = 0.0
+	_neiges_verrou.lock()
+	var libre: bool = false
+	while not libre and bas < 0.25:
+		libre = true
+		for k in _neiges:
+			var g: Array = _neiges[k]
+			if k != cle and Vector2(g[0], g[1]).distance_to(p) < 60.0 and absf(float(g[2]) - (y - bas)) < 0.045:
+				libre = false
+				bas += 0.06
+				break
+	_neiges[cle] = [p.x, p.y, y - bas]
+	_neiges_verrou.unlock()
+	return bas
+
+
 ## Maillage du terrassement (neige damée, double face, normales vers le
 ## haut et l'extérieur), dans le repère de la gare (posée à y0).
-func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], y_palier: float = NAN) -> MeshInstance3D:
+func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], y_palier: float = NAN, aval: bool = true) -> MeshInstance3D:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var palier: bool = not is_nan(y_palier)        # (altitude de la table PALIERS où la gare est posée)
@@ -1010,6 +1039,7 @@ func _mesh_terrassement(tri: PackedVector3Array, y0: float, socle: Array = [], y
 	# 30 cm sous le plus bas des deux et le relief reste seul ; ailleurs il est 5 cm sous le quai. Dessus redécoupé en
 	# mailles de 1,2 m au plus là où le relief le traverse (_mailler_dessus) : le passage de l'un à l'autre est franc.
 	var bas_plat: float = bas_palier if palier else 0.05
+	bas_plat += _bas_voisin(aval, y_origine + y0 - bas_plat)
 	# (gare au niveau de son palier : tout le terrassement reste abaissé d'un bloc, comme mesuré le 26/12/2026 — relief
 	# plat tout autour, ses talus ne sortent nulle part)
 	var tout_abaisse: bool = palier and au_dessus > -0.02 and au_dessus < 0.15
@@ -1901,6 +1931,8 @@ func _collisions_fixes() -> void:
 			if trainage != null:
 				var ms: Array = trainage.massif(aval)
 				boite.call(ms[0], ms[1])
+				for ob in trainage.obstacles(aval):
+					boite.call(ob[0], ob[1])
 			elif not GareTsd.ancienne(self):
 				boite.call(Vector3(1.0, H_CABLE_GARE, 1.0), Vector3(0, y0 + H_CABLE_GARE * 0.5, zc))
 			if trainage == null:

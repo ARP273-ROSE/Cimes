@@ -547,6 +547,8 @@ func _precalcul_complet() -> bool:
 ## Hauteur maximale et étages des croisements (RemonteesDomaine._croisements).
 ## Altitude de l'origine de la ligne, posée par le domaine : le sol du relief chargé sous la gare aval.
 var y_origine: float = 0.0
+## Bouts de la ligne au sol, dans le monde [aval, amont] (x, z), donnés à la pose : la gare se bâtit hors du fil principal.
+var bouts_monde: Array = []
 
 
 ## Hauteur des pylônes (sol → câble) par type d'appareil, quand la fiche n'en donne pas de mesurée (demande
