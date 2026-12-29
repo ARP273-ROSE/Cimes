@@ -50,6 +50,9 @@
 **2.4 Téléskis** (tk30_)
 - [ ] R3 câble tangent aux poulies, ni au-dessus ni dedans, dans toutes les stations
 - [ ] R2 Ferrand Sud : ligne retour trop haute aux pylônes de virage ; tous les téléskis à virage contrôlés
+- [ ] R31 file d'attente placée devant le départ, jamais dans le réservoir à perches (tous les téléskis)
+- [ ] R32 réservoir des téléskis à perches débrayables : nombre de perches conservé, aux trois quarts vide en pleine marche, selon la longueur de la ligne et l'espacement
+- [ ] R33 douille articulée sur les anneaux juste après la prise du câble, au lieu d'un angle droit figé
 
 **2.5 Sancy d'autrefois** (tk30_)
 - [ ] R14 téléskis Dore 1 et Dore 2 remis, au choix ancien / actuel
