@@ -24,7 +24,8 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [ ] villages, restes : routes de Super-Besse et de Praz de Lys à revoir en image, sapin au bord de la chaussée à Argentière, traces de cassures droites du terrain de près ; page web sans routes ; paquets avec les neuf `batiments.bin` de build/batiments_publication (Les Arcs – La Plagne compris, mis à jour)
 - [x] accélérations par type (9093c90) : TSD 0,16 m/s² (10 reprises mesurées), TCD 0,17 (une mesure), TSF 0,20 et 3S 0,15 (ESTIMÉS) ; un TSF démarre en 11,5 s au lieu de 50. Restes : deux postes en réseau, portillons et cadence ; mesures à demander à l'utilisateur (arrêt complet en TSF et en 3S) ; funitel laissé à 50 s, à lui demander. **Funiculaires, téléphériques et téléskis : ne pas toucher à leurs accélérations sans lui demander**
 - [x] belles églises savoyardes (7b0dded, f48e388, b47295f, 26545d7) : 527 édifices affichés par défaut (`--sans-eglises` pour les essais), dix vus en station de jour et de nuit ; +0,1 à 0,2 ms à Chamonix ; Tignes livré avec le moteur
-- [ ] églises, restes : jamais vues en station aux Arcs et à La Plagne, en Oisans, au Sancy, à la Jungfrau, à Zermatt et à Praz de Lys ; 34 chapelles aux hauteurs ESTIMÉES ; contacts à Morzine (10 m²) et Val d'Isère (7 m²) ; page web sur tablette ; paquets avec `build/eglises_publication` et `build/batiments_publication`
+- [x] églises vues en station sur PC aux Arcs – La Plagne, en Oisans, au Sancy, à la Jungfrau, à Zermatt et à Praz de Lys (29/12, 33 vues dont 5 gênées par une maison)
+- [ ] églises, restes : 34 chapelles aux hauteurs ESTIMÉES ; contacts à Morzine (10 m²) et Val d'Isère (7 m²)
 
 - [x] chargement de Chamonix deux fois plus court (0d911ce à d191442) : écran levé à 31 s au lieu de 62 (trois passages chacun), plus longue image 0,8 s au lieu de 8,6 à 9,8 ; 3 Vallées 33,5 → 26 s. Restes : fermeture en plein chargement (o28_x1 à x5), PC à 4 fils, page web, contrôle HD en parallèle après reconstruction de la bibliothèque, images de 0,4 à 0,8 s
 - [x] machine lente (d8615d9) : les morceaux de voie ferrée étaient posés un par image, d'où des minutes d'attente à Chamonix ; machine lente IMITÉE sur le NAS (4 fils, 60 ms par image) : 86 à 104 s → 37,5 s ; page web : le skieur ne tombe plus sous la neige à l'arrivée
@@ -91,7 +92,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 **Étape 6 bis — nouvelle station : Le Sauze – Super-Sauze** (Ubaye), demandée par l'utilisateur le 29/12, de même ; 17 reportages déjà copiés en local (TSD6 du Brec, TSF3 du Sauze, TSF2, téléskis, certains anciens) : trier ce qui tourne encore
 
 **Étape 7 — beauté et ambiance, une famille à la fois, sur toutes les stations**
-- [ ] bâtiments réalistes : Suisse et Italie (données à trouver)
+- [ ] villages de Suisse et d'Italie : Zermatt et la Jungfrau n'ont AUCUNE maison dans le décor de base (constaté le 29/12, ancien) ; pilote Zermatt et Wengen d'après les relevés ouverts suisses (b29_), hors 0.2.38
 - [ ] gares : téléphériques, télécabines, télésièges fixes, 3S (intérieurs), pylônes ; Capucin et Sancy (détails) ; bas de l'Aiguille du Midi
 - [ ] trains : portes, signal, foule, écran des voyageurs, arrêt audible ; funiculaire des Arcs, téléphérique à deux étages
 - [ ] neige : grains, bourrelets, neige soufflée ; canons à neige ; jalons et panneaux
