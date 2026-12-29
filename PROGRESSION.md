@@ -86,6 +86,7 @@
 - [ ] arbres sur les toits et les routes, dans neuf packs HD : 1 981 seconds arbres sur un toit et 24 494 sur une route, plus 3 907 premiers arbres ; correctif dans le module C++, sans retéléchargement (b30_, en cours)
 - [ ] `banc_degagement` : un bâtiment à Bellevue et un arbre à l'Aiguille du Midi signalés seulement quand toutes les lignes passent, déjà vus avec l'ancien paquet ; cause inconnue
 - [ ] mettre dans les paquets : build/decor_voisins2 (villages et arbres suisses et italiens, faits et mesurés)
+- [ ] R48 (b30_) arbres au milieu des rails du Capucin : aucun arbre sur une voie à l'air libre (funiculaires, trains, évitements, gares), compté dans les onze stations
 
 **2.9 Fluidité et chargement** (q2_)
 - [ ] R36 écran de chargement : cabines de nouveau synchronisées avec la barre de progression ; poulies des gares du haut et du bas bien placées et tournant à la vitesse du câble
