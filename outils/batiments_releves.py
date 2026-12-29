@@ -518,7 +518,7 @@ def main(args):
         import lieux_voisins
         lieux[p] = lieux_voisins.LIEUX[p](station, cache)
         from shapely.geometry import Polygon
-        voies = lieux_voisins.voies_ferrees(releve)
+        voies = lieux_voisins.a_degager(releve)
     zones = [(*lieu.jeu(z[0], z[1]), float(z[2])) for z in compl['zones']]
     # bâtiments dessinés à part (edifices.json, rectangles « remplace ») : pas en double, comme dans decor.bin
     fe = os.path.join(releve, 'moteur', 'edifices.json')
@@ -526,7 +526,7 @@ def main(args):
     bats, vus = [], set()
     for z, d in zip(zones, compl['zones']):
         b = a_garder(relever(lieux[d[4] if len(d) > 4 else 'fr'], z, compl), vus, rects)
-        if voies is not None:          # (hall ou quai couvert posé sur la voie : la gare du jeu y est déjà)
+        if voies is not None:          # (quai couvert sur la voie, où la gare du jeu est déjà, ou axe de piste)
             b = [q for q in b if not any(voies.intersects(Polygon(a[0]).buffer(0)) for a in q['aretes'])]
         for q in b:
             q['zone'] = d[3]

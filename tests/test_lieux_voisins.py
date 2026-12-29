@@ -24,6 +24,7 @@ def _releve(tmp_path, monkeypatch, batiments, routes):
     (tmp_path / 'station.json').write_text(json.dumps({'id': 'essai', 'pays': 'CH', 'origine': {'lat': 46.0, 'lon': 7.7}}))
     (tmp_path / 'relief.grille').write_text(json.dumps({'nx': 81, 'nz': 81, 'x0': -1000, 'z0': -1000, 'pas': 25}))
     (m / 'trains.json').write_text(json.dumps({'trains': [{'trace': [[-900, 0, 0], [900, 0, 0]], 'tunnels': [[0, 500]]}]}))
+    (m / 'pistes.json').write_text(json.dumps([['A', 1, [600, 500, 600, 900]], ['B', 5, [100, 0, 100, 400]]]))
     monkeypatch.setattr(L.P, 'SOURCES', [])
     monkeypatch.setattr(L, 'batiments_suisses', lambda *a: batiments)
     monkeypatch.setattr(L, 'batiments_aoste', lambda *a: [])
@@ -37,11 +38,12 @@ def carre(x, z, c=12.0):
 
 
 def test_decor_voie_degagee_et_format(tmp_path, monkeypatch):
-    f = _releve(tmp_path, monkeypatch, [(carre(100, 100), 0, 6.0, 3.0), (carre(300, -6), 0, 6.0, 3.0), (carre(-800, -6), 0, 6.0, 3.0)],
+    f = _releve(tmp_path, monkeypatch, [(carre(100, 100), 0, 6.0, 3.0), (carre(300, -6), 0, 6.0, 3.0), (carre(-800, -6), 0, 6.0, 3.0),
+                                         (carre(594, 700), 0, 6.0, 3.0)],
                 [([(0, 50), (200, 50)], 2.4, 6)])
     L.decor(str(tmp_path), str(tmp_path), '')
     d = f.read_bytes()
-    # le bâtiment posé sur la voie est écarté ; celui au-dessus du tunnel reste
+    # écartés : sur la voie, sur l'axe de la piste ; gardés : au-dessus du tunnel, sur un itinéraire de randonnée
     assert struct.unpack_from('<4sIIII', d) == (b'PNDC', 1, 2, 1, 0)
     n, style, mur, toit = struct.unpack_from('<BBHH', d, 20)
     assert (n, style, mur, toit) == (4, 0, 60, 30)

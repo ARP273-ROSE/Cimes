@@ -541,11 +541,25 @@ def crediter(releve, pays):
     os.replace(f + '.tmp', f)
 
 
+def a_degager(releve):
+    """Là où rien ne se pose : voies ferrées à l'air libre et axe des pistes (les itinéraires de randonnée, niveau 5, passent
+    près des vrais refuges et n'écartent rien)."""
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+    out = [voies_ferrees(releve)]
+    f = os.path.join(releve, 'moteur', 'pistes.json')
+    for p in json.load(open(f, encoding='utf-8')) if os.path.isfile(f) else []:
+        if p[1] != 5 and len(p[2]) >= 4:
+            out.append(LineString(list(zip(p[2][::2], p[2][1::2]))).buffer(1.0))
+    out = [q for q in out if q is not None]
+    return unary_union(out) if out else None
+
+
 def decor(releve, cache, tlm):
     """Complète moteur/decor.bin (le crée s'il manque) avec les bâtiments et les routes des pays voisins du domaine. Les
-    contours et routes déjà là restent tels quels ; un bâtiment déjà présent, posé sur une voie ferrée ou remplacé par un
+    contours et routes déjà là restent tels quels ; un bâtiment déjà présent, posé sur une voie ferrée ou une piste, ou remplacé par un
     édifice dessiné à part n'est pas ajouté."""
-    from shapely import STRtree
+    from shapely import STRtree, prepare
     from shapely.geometry import Point, Polygon
     station = json.load(open(os.path.join(releve, 'station.json'), encoding='utf-8'))
     P.regler(releve)
@@ -569,8 +583,10 @@ def decor(releve, cache, tlm):
     remplaces, fe = [], os.path.join(m, 'edifices.json')
     if os.path.isfile(fe):
         remplaces = [r for e in json.load(open(fe, encoding='utf-8')).get('edifices', []) for r in e.get('remplace') or []]
-    voies = voies_ferrees(releve)
+    voies = a_degager(releve)
     arbre = STRtree([Polygon(q) for q in deja]) if deja else None
+    if voies is not None:
+        prepare(voies)
     ch, it = LieuSuisse(station, cache), LieuAoste(station, cache)
     suisses, aoste = batiments_suisses(ch, x0, z0, x1, z1), batiments_aoste(it, x0, z0, x1, z1)
     neufs = suisses + aoste
@@ -612,7 +628,7 @@ def decor(releve, cache, tlm):
         s.write(struct.pack('<4sIIII', b'PNDC', 1, nb + ajoutes, nr + n_routes, nba) + bat + bytes(ob) + rou + bytes(orr) + bar)
     os.replace(f + '.tmp', f)
     crediter(releve, [p for p, li in (('ch', suisses), ('it', aoste)) if li])
-    print('décor : %d bâtiments et %d routes déjà là ; %d bâtiments (%d sur une voie ferrée et %d déjà là, écartés) et %d routes ajoutés, %d Ko'
+    print('décor : %d bâtiments et %d routes déjà là ; %d bâtiments (%d sur une voie ferrée ou une piste et %d déjà là, écartés) et %d routes ajoutés, %d Ko'
           % (nb, nr, ajoutes, n_voie, n_deja, n_routes, os.path.getsize(f) >> 10))
 
 
