@@ -156,6 +156,8 @@ def test_pan_sans_coin_hors_des_hauteurs_lues():
 
 
 def test_corps_hors_limites_dit_a_l_ecriture(tmp_path):
+    pytest.importorskip("numpy")
+    pytest.importorskip("shapely")
     import batiments_releves as B
     pts = [(0, 0), (9, 0), (9, 9), (0, 9)]
     b = {'cle': 'X', 'fiche': {}, 'p': {}, 'h': 6.0, 'mesure': True, 'lu': False, 'toit': (1, 2, 3), 'c': (0.0, 0.0), 'style': 0, 'bas': 0.0,

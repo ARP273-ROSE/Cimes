@@ -75,6 +75,7 @@ def test_complements_du_pays():
 
 def test_piemont_sans_modele_de_surface(tmp_path, monkeypatch):
     """Hauteur de la base seule : toit à deux pans, faîtage dans l'axe long, hauteur donnée à mi-pente."""
+    pytest.importorskip('scipy')
     import numpy as np
     import batiments_releves as B
     (tmp_path / 'relief.grille').write_text(json.dumps({'nx': 81, 'nz': 81, 'x0': -1000, 'z0': -1000, 'pas': 25}))
