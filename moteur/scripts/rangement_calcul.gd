@@ -9,6 +9,8 @@ extends RefCounted
 ##
 ## Une dent libre continue de tourner sans véhicule. Un véhicule est sur une dent, dans une FILE de gare (dessiné, à
 ## quai ou tassé dans le contour) ou au GARAGE (caché). Leur nombre ne change jamais.
+## Tronçons enchaînés : une seule boucle, du bas du premier au haut du dernier ; le garage d'une gare intermédiaire a deux
+## aiguillages (à la montée et à la descente), rangs 2 et suivants de `t_aig`, `garage` et `au_garage`.
 
 enum {OUVERTE, DERNIERE, SE_VIDE, RANGE, ARRETEE, SORT_UN, REMET}
 const NOMS: Array = ["ouverte", "derniere_montee", "se_vide", "range", "arretee", "sort_un", "remet"]
@@ -22,6 +24,8 @@ var fente: Array = [[], []]             # places de la file de chaque gare, de l
 var quai: Array = [[0.0, 0.0], [0.0, 0.0]]     # [centre, demi-durée] à quai, portes ouvertes
 var garage: Array = [0, 0]              # places au garage de chaque gare
 var contour: Array = [0, 0]             # places du contour utilisées pour ranger (0 : pas de rangement au contour)
+
+var garde: Array = [1, 1]               # véhicules laissés en file à chaque bout quand le garage prend le reste
 
 var etat: int = OUVERTE
 var t_etat: float = 0.0
@@ -44,11 +48,32 @@ func poser(places: PackedFloat64Array, tour: float) -> void:
 	sur_dent = PackedInt32Array(range(places.size()))
 	pas = T / maxf(1.0, places.size())
 	files = [[], []]
-	au_garage = [[], []]
+	_vider_garages()
 	_pos.clear()
 	_tenir.clear()
 	_a_lacher = [0, 0]
 	_reste = -1.0
+
+
+func _vider_garages() -> void:
+	au_garage = []
+	for g in garage:
+		au_garage.append([])
+
+
+## Aiguillage par où le véhicule rangé est entré ; −1 s'il n'est pas au garage.
+func aiguillage_de(i: int) -> int:
+	for g in au_garage.size():
+		if i in au_garage[g]:
+			return g
+	return -1
+
+
+func places_garage() -> int:
+	var n: int = 0
+	for g in garage:
+		n += int(g)
+	return n
 
 
 func nombre() -> int:
@@ -68,11 +93,11 @@ func ranges() -> int:
 
 ## Le véhicule est-il tenu par la gare ou le garage (le câble ne l'emmène pas) ?
 func tenu(i: int) -> bool:
-	return _pos.has(i) or i in au_garage[0] or i in au_garage[1]
+	return _pos.has(i) or cache(i)
 
 
 func cache(i: int) -> bool:
-	return i in au_garage[0] or i in au_garage[1]
+	return aiguillage_de(i) >= 0
 
 
 ## Place d'un véhicule en temps de parcours ; −1 au garage.
@@ -88,12 +113,12 @@ func range_au_contour() -> bool:
 
 
 func sait_ranger() -> bool:
-	return range_au_contour() or garage[0] + garage[1] > 0
+	return range_au_contour() or places_garage() > 0
 
 
 ## Le garage prend-il tout, sauf les deux véhicules gardés à quai ?
 func tout_rentre() -> bool:
-	return not range_au_contour() and garage[0] + garage[1] >= nombre() - 2
+	return not range_au_contour() and places_garage() >= nombre() - int(garde[0]) - int(garde[1])
 
 
 # --- ordres -----------------------------------------------------------------------------------------------
@@ -171,13 +196,14 @@ func avancer(avance: float, dt: float, frein: float, personne: bool, occupes: Ar
 func _retenir(occupes: Array) -> void:
 	if dents.is_empty() or not tout_rentre():
 		return
+	var inter: bool = garage.size() > 2
 	for g in 2:
 		var d_quai: float = fposmod(_fente(g, 0) - float(t_aig[g]), T)
 		var loin: float = -1.0
 		for i in occupes:
 			var k: int = sur_dent.find(i)
 			var d: float = fposmod(dents[k] - float(t_aig[g]), T) if k >= 0 else INF
-			if garage[g] > 0 and d < d_quai:
+			if (garage[g] > 0 or inter) and d < d_quai:
 				loin = maxf(loin, d)
 		var l: Array = []
 		for k in dents.size():
@@ -201,7 +227,7 @@ func _finir(avance: float, frein: float, personne: bool) -> bool:
 		return false
 	if tout_rentre():
 		return false
-	for g in 2:
+	for g in garage.size():
 		if (au_garage[g] as Array).size() < garage[g]:
 			return false
 	# le reste demeure sur le câble : on s'arrête quand chaque gare a un véhicule à quai
@@ -260,6 +286,11 @@ func _troncon(g: int, sauf: int) -> int:
 	return n
 
 
+## Véhicules qui manquent encore en file à la gare g.
+func _manque(g: int) -> int:
+	return int(garde[g]) - (files[g] as Array).size() - _tenir.values().count(g)
+
+
 func _garde(g: int) -> bool:
 	return not (files[g] as Array).is_empty() or g in _tenir.values()
 
@@ -286,6 +317,51 @@ func _tourner(avance: float, occupes: Array) -> void:
 				_joindre(k, g, t1, avance)
 			if sur_dent[k] < 0:
 				_lacher(k, g, t0, avance)
+		for g in range(2, garage.size()):
+			if not _passe(t0, avance, float(t_aig[g])):
+				continue
+			if sur_dent[k] >= 0 and etat == RANGE:
+				_aiguiller_inter(k, g, occupes)
+			elif sur_dent[k] < 0 and etat == REMET:
+				# (même garage des deux côtés de la gare : il se vide par les deux)
+				var d: Array = au_garage[g] if not (au_garage[g] as Array).is_empty() else au_garage[g ^ 1]
+				if not d.is_empty():
+					sur_dent[k] = d.pop_back()
+					evts.append(["ressort", sur_dent[k]])
+
+
+## Véhicules attendus à la gare g : sur le câble entre `t` et son quai, hors ceux qui s'arrêteront ailleurs.
+func _viennent(t: float, g: int, sauf: int) -> bool:
+	var l: float = fposmod(_fente(g, 0) - t, T)
+	for k in dents.size():
+		var i: int = sur_dent[k]
+		if i >= 0 and i != sauf and not _tenir.has(i) and fposmod(dents[k] - t, T) < l:
+			return true
+	return false
+
+
+## Véhicules entre le dernier aiguillage intermédiaire et celui de la gare g, sans compter `sauf`.
+func _apres_inter(g: int, sauf: int) -> int:
+	var l: float = T
+	for j in range(2, garage.size()):
+		l = minf(l, fposmod(float(t_aig[g]) - float(t_aig[j]), T))
+	var n: int = 0
+	for k in dents.size():
+		var i: int = sur_dent[k]
+		if i >= 0 and i != sauf and not _tenir.has(i) and fposmod(float(t_aig[g]) - dents[k], T) < l:
+			n += 1
+	return n
+
+
+## Garage d'une gare intermédiaire : le véhicule y entre, sauf s'il est le seul à pouvoir garder la gare où il va.
+func _aiguiller_inter(k: int, g: int, occupes: Array) -> void:
+	var t: float = float(t_aig[g])
+	var h: int = 0 if fposmod(_fente(0, 0) - t, T) < fposmod(_fente(1, 0) - t, T) else 1
+	if sur_dent[k] in occupes or (au_garage[g] as Array).size() >= garage[g]:
+		return
+	if tout_rentre() and not _garde(h) and not _viennent(t, h, sur_dent[k]):
+		return
+	_rentrer(k, g)
 
 
 ## Le véhicule de la dent k est à l'aiguillage de la gare g : garage, quai, ou il passe.
@@ -298,27 +374,35 @@ func _aiguiller(k: int, g: int, occupes: Array) -> void:
 		if i not in occupes and (au_garage[g] as Array).size() < garage[g]:
 			_rentrer(k, g)
 		return
+	if garage.size() > 2:
+		# (l'aiguillage d'avant n'envoie ici un véhicule que s'il manque : le dernier de ceux qui l'ont passé garde la gare)
+		if i in occupes or _apres_inter(g, i) < _manque(g):
+			_tenir[i] = g
+		elif garage[g] > 0 and (_garde(h) or _viennent(float(t_aig[g]), h, i)):
+			_rentrer(k, g)
+		return
 	var autres: int = 0
 	for j in sur_dent:
 		autres += int(j >= 0 and j != i and not _tenir.has(j))
 	var viennent: int = _troncon(h, i) if garage[h] > 0 else autres - int(not _garde(h))
 	if garage[g] == 0:
-		if not _garde(g) and viennent <= 0:
+		if viennent < _manque(g):
 			_tenir[i] = g
 		return
 	# personne n'ira garder l'autre gare après lui : il y va
 	if not _garde(h) and _troncon(g, i) == 0 and (autres > 0 or _garde(g)) and i not in occupes:
 		return
 	# (joueur à bord : jamais au garage tant qu'il n'est pas construit ; la cabine l'attend à quai, portes ouvertes)
-	if i in occupes or (not _garde(g) and viennent <= 0):
+	if i in occupes or viennent < _manque(g):
 		_tenir[i] = g
 		return
-	_rentrer(k, g)
+	if (au_garage[g] as Array).size() < garage[g]:
+		_rentrer(k, g)
 
 
 func _rentrer(k: int, g: int) -> void:
 	(au_garage[g] as Array).append(sur_dent[k])
-	evts.append(["range", sur_dent[k]])
+	evts.append(["rentre", sur_dent[k]])
 	sur_dent[k] = -1
 
 
@@ -412,7 +496,7 @@ func copie() -> RefCounted:
 	var c: RefCounted = get_script().new()
 	for p in ["T", "pas", "etat", "t_etat", "arret_demande", "_reste"]:
 		c.set(p, get(p))
-	for p in ["t_aig", "fente", "quai", "garage", "contour", "dents", "sur_dent", "files", "au_garage", "_pos", "_tenir", "_a_lacher"]:
+	for p in ["t_aig", "fente", "quai", "garage", "contour", "dents", "sur_dent", "files", "au_garage", "garde", "_pos", "_tenir", "_a_lacher"]:
 		c.set(p, get(p).duplicate(true) if not get(p) is PackedFloat64Array and not get(p) is PackedInt32Array else get(p).duplicate())
 	return c
 
@@ -423,7 +507,7 @@ func poser_final(ferme: bool) -> void:
 	var n: int = nombre()
 	var t0: float = dents[0] if n > 0 else 0.0
 	files = [[], []]
-	au_garage = [[], []]
+	_vider_garages()
 	_pos.clear()
 	_tenir.clear()
 	for k in n:
@@ -435,13 +519,15 @@ func poser_final(ferme: bool) -> void:
 	if tout_rentre():
 		var libres: Array = range(n)
 		for g in 2:
-			if not libres.is_empty():
-				_mettre_en_file(libres.pop_front(), g)
+			for _r in int(garde[g]):
+				if not libres.is_empty():
+					_mettre_en_file(libres.pop_front(), g)
 		var g2: int = 0
 		for i in libres:
-			g2 = 1 - g2
-			if (au_garage[g2] as Array).size() >= garage[g2]:
-				g2 = 1 - g2
+			for _r in garage.size():
+				g2 = (g2 + 1) % garage.size()
+				if (au_garage[g2] as Array).size() < garage[g2]:
+					break
 			(au_garage[g2] as Array).append(i)
 			sur_dent[sur_dent.find(i)] = -1
 		return
@@ -454,7 +540,7 @@ func poser_final(ferme: bool) -> void:
 					if k >= 0:
 						_mettre_en_file(sur_dent[k], g)
 		return
-	for g in 2:
+	for g in garage.size():
 		for _r in garage[g]:
 			var k: int = _prochaine(g)
 			if k >= 0:
@@ -510,10 +596,10 @@ func reprendre(e: int, s: Array, n_files: Array) -> bool:
 		pris += int(s[j]) if j % 2 == 1 else 0
 	if total != nombre() or total == 0 or pris + int(n_files[0]) + int(n_files[1]) > total:
 		return false
-	if pris + int(n_files[0]) + int(n_files[1]) < total and garage[0] + garage[1] == 0:
+	if pris + int(n_files[0]) + int(n_files[1]) < total and places_garage() == 0:
 		return false
 	files = [[], []]
-	au_garage = [[], []]
+	_vider_garages()
 	_pos.clear()
 	_tenir.clear()
 	var i: int = 0
@@ -531,8 +617,15 @@ func reprendre(e: int, s: Array, n_files: Array) -> bool:
 			_pos[i] = _fente(g, (files[g] as Array).size())
 			(files[g] as Array).append(i)
 			i += 1
+	# (les garages dont le nombre de places est connu d'abord)
+	var ordre: Array = range(garage.size()).filter(func(g: int) -> bool: return garage[g] > 0)
+	ordre.sort_custom(func(a: int, b: int) -> bool: return garage[a] < garage[b])
+	var r1: int = 0
 	while i < total:
-		(au_garage[0 if garage[0] > 0 else 1] as Array).append(i)
+		while r1 < ordre.size() - 1 and (au_garage[ordre[r1]] as Array).size() >= garage[ordre[r1]]:
+			r1 += 1
+		var g1: int = ordre[r1]
+		(au_garage[g1] as Array).append(i)
 		i += 1
 	if e != etat:
 		aller(e)
@@ -542,7 +635,7 @@ func reprendre(e: int, s: Array, n_files: Array) -> bool:
 ## Contrôle (bancs) : "" si chaque véhicule est à une seule place et si aucun n'en touche un autre en gare.
 func controle() -> String:
 	var vus: Dictionary = {}
-	for l in [Array(sur_dent).filter(func(i: int) -> bool: return i >= 0), files[0], files[1], au_garage[0], au_garage[1]]:
+	for l in [Array(sur_dent).filter(func(i: int) -> bool: return i >= 0), files[0], files[1]] + au_garage:
 		for i in l:
 			if vus.has(i):
 				return "véhicule %d en double" % i

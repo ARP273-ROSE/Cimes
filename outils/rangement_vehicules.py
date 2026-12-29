@@ -5,6 +5,8 @@
     python outils/rangement_vehicules.py batiments [--cache DOSSIER] [--hors-ligne]
     python outils/rangement_vehicules.py calculer
     python outils/rangement_vehicules.py bilan
+    python outils/rangement_vehicules.py poser RELEVE        (appelé aussi par vitesses_remontees.py ; `moteur` pour la
+                                                              station livrée avec le moteur)
 
 Tout est écrit dans outils/rangement_vehicules.json, à relancer dans cet ordre pour une nouvelle station (les autres
 stations gardent leurs valeurs) :
@@ -464,7 +466,7 @@ def calculer(stations):
             elif fait:
                 y.update(type=fait["type"], ou=lieux_du_troncon(fait.get("ou", []), chaine, k, t["joints"].get(chaine[0])),
                          certitude="reportage", source="fiche " + f)
-                y.update({c: fait[c] for c in ("part", "nombre", "mode", "moyen") if c in fait})
+                y.update({c: fait[c] for c in ("part", "nombre", "repartition", "contour", "mode", "moyen") if c in fait})
                 if len(chaine) > 1 and "nombre" in fait:
                     y["nombre_ligne_entiere"] = True     # (tous les tronçons ensemble)
                 if fait["type"] != "aucun" and not y["ou"]:
@@ -570,9 +572,33 @@ def bilan():
                 print("  contradiction", st, k, x["ou"], x["contradiction"])
 
 
+def poser(releve, table=TABLE):
+    """Écrit le rangement de chaque remontée de la station dans moteur/livrees.json (« cables.<clé>.rangement »), ou dans la
+    table RANGEMENT de la station livrée avec le moteur. « aucun » n'est pas écrit : c'est ce que fait le jeu sans la clé."""
+    releve = Path(releve)
+    moteur = releve.name == "moteur"
+    lignes = json.loads(Path(table).read_text(encoding="utf-8"))["lignes"].get(DU_MOTEUR if moteur else releve.name, {})
+    utiles = {k: {c: x[c] for c in ("type", "ou", "part", "nombre", "repartition", "contour") if c in x} for k, x in lignes.items() if x["type"] != "aucun"}
+    sortie = RACINE / "moteur" / "data" / "station" / "domaine.json" if moteur else releve / "moteur" / "livrees.json"
+    d = json.loads(sortie.read_text(encoding="utf-8")) if sortie.is_file() else {"cabines": {}}
+    avant = json.dumps(d)
+    if moteur:
+        d["tables"]["RANGEMENT"] = utiles
+    else:
+        for c in d.get("cables", {}).values():
+            c.pop("rangement", None)
+        for k, x in utiles.items():
+            if (releve / f"{k}.json").is_file():
+                d.setdefault("cables", {}).setdefault(k, {})["rangement"] = x
+    if json.dumps(d) != avant:
+        sortie.parent.mkdir(parents=True, exist_ok=True)
+        sortie.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n" if moteur else json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    return len(utiles)
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("commande", choices=("rapprocher", "batiments", "calculer", "bilan"))
+    p.add_argument("commande", choices=("rapprocher", "batiments", "calculer", "bilan", "poser"))
     p.add_argument("fiches", nargs="?")
     p.add_argument("--station", action="append")
     p.add_argument("--domaine", action="append")
@@ -584,6 +610,10 @@ def main() -> int:
         if not a.fiches:
             p.error("il manque FICHES.json")
         rapprocher(a.fiches, stations, a.domaine)
+    elif a.commande == "poser":
+        if not a.fiches:
+            p.error("il manque RELEVE")
+        print(poser(a.fiches), "remontées avec un rangement")
     elif a.commande == "batiments":
         batiments(stations, a.cache, a.hors_ligne)
     elif a.commande == "calculer":

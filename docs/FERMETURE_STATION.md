@@ -63,9 +63,10 @@ que `_au_garage` n'est pas vide ; c'est aussi le cas des versions web sans modul
 
 ## 4. Cas particuliers
 
-- **Tronçons consécutifs** : la ligne ferme en bloc. `ou` donne le garage de chaque tronçon ; un garage de gare intermédiaire
-  sert le haut du tronçon du bas et le bas du tronçon du haut. Un tronçon sans garage envoie ses véhicules au voisin s'ils
-  le traversent (`continu`), sinon il suit la règle de `aucun`. Tronçons jumelés : couplage gardé, puisque les places tournent.
+- **Tronçons consécutifs** : la ligne ferme en bloc, et le calcul n'y voit qu'une boucle, du quai du bas à celui du haut. `ou`
+  donne le garage de chaque tronçon ; un garage de gare intermédiaire sert le haut du tronçon du bas et le bas du tronçon du
+  haut, par deux aiguillages (montée et descente). Un tronçon sans garage envoie ses véhicules au voisin s'ils le traversent
+  (`continu`). Une ligne où un siège sur deux seulement passe à l'autre suit la règle de `aucun`.
 - **Va-et-vient** (téléphériques, funitels en navette) : rien à ranger. Dernier voyage, une cabine à quai en bas et l'autre en
   haut, portes ouvertes. « Sortir une cabine » lance un voyage.
 - **Marche pulsée, pinces fixes, téléskis** : se vident, puis s'arrêtent ; pas de garage.
@@ -74,8 +75,9 @@ que `_au_garage` n'est pas vide ; c'est aussi le cas des versions web sans modul
 
 ## 5. Station entière
 
-- Boutons sur la carte : « Fermer la station », « Tout rallumer » ; sur chaque ligne (carte, pupitre, borne de gare) :
-  « Fermer », « Rallumer », « Sortir une cabine ».
+- Bouton FERMETURE du skieur (`panneau_rangement.gd`) : « Fermer la station », « Tout rallumer », et pour la remontée la plus
+  proche « Rallumer cette remontée », « Sortir une cabine », « Fermer cette remontée ». Les trois derniers sont aussi au pupitre.
+- « Fermer chaque soir à 16 h 45 » : réglage du joueur, éteint par défaut.
 - Ordre : les lignes du haut d'abord, par altitude d'arrivée décroissante, celles qui ramènent au village en dernier. Une ligne
   attend que celles qui déposent les skieurs plus haut qu'elle soient vides.
 - L'heure de fermeture vient de la station (`fermeture` de `station.json`), sinon 16 h 45 comme aujourd'hui.
@@ -101,8 +103,10 @@ Sur un siège, on descend à l'arrivée comme d'habitude ; celui qui refuse suit
 - L'hôte ferme la station ; n'importe qui rallume une ligne. Un joueur en ligne, où qu'il soit, retient l'état `se_vide`.
 - Arrivée en cours de rangement : l'état et l'instant suffisent à poser chaque véhicule directement.
 - **Sauvegarde** : seulement l'état de chaque ligne. Un état de passage reprend à son état final.
-- **Paquets de station** : clé facultative `rangement` {type, ou, part, nombre} dans la remontée. Absente : comportement de
-  `aucun`, jamais d'erreur. Un ancien moteur devrait ignorer la clé ; à prouver par un banc.
+- **Paquets de station** : clé facultative `rangement` {type, ou, part, nombre, repartition, contour} de la remontée, dans `moteur/livrees.json`
+  (`outils/rangement_vehicules.py poser RELEVE`) ; dans le jeu, table RANGEMENT. Absente : comportement de `aucun`, jamais
+  d'erreur. Pas dans REGLAGES : une version d'avant refuse cette table en entier au premier champ inconnu, alors qu'elle
+  ignore une table ou une clé de `livrees.json` qu'elle ne connaît pas.
 
 ## 8. Coût
 
@@ -149,5 +153,7 @@ Sur un siège, on descend à l'arrivée comme d'habitude ; celui qui refuse suit
 
 - 17 lignes dont le reportage annonce un garage que l'emprise ne montre pas, ou trop petit : `rangement_vehicules.py bilan`.
   Le reportage l'emporte ; la forme du bâtiment est à reprendre avant de construire ce garage.
-- Nombre de véhicules du jeu contre reportage : 85 lignes sur 99 à 20 % près. Plus gros écart : télécabine des Boisses, 52 au
-  lieu de 13. À corriger avant l'étape 4, sinon elle ne tient pas dans son demi-tour.
+- Nombre de véhicules du jeu contre reportage : 85 lignes sur 99 à 20 % près.
+- Perdrix de 1974 : 110 cabines, garage du bas pour environ 70, du haut pour environ 30, 7 laissées dans le contour du bas. Avec
+  85 cabines sur la boucle (52 m), 25 restent au garage le jour, 18 en bas et 7 en haut : `repartition` donne les places
+  libres, 52 et 23. Ses gares ont des tapis au sol, pas des pneus liés au câble : rien à ralentir.

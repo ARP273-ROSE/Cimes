@@ -671,6 +671,10 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# tapis roulant d'embarquement d'un télésiège fixe (outils/tapis_embarquement.json, TapisTsf)
 		if (v as Dictionary).get("tapis_embarquement") is bool:
 			e["tapis_embarquement"] = v["tapis_embarquement"]
+		# rangement des véhicules à la fermeture (outils/rangement_vehicules.py, rangement_ligne.gd) : table RANGEMENT
+		var rg: Dictionary = _rangement((v as Dictionary).get("rangement"))
+		if not rg.is_empty():
+			e["rangement"] = rg
 		# télésiège fixe à un seul câble par-dessus une crête (outils/cretes_remontees.py, TelesiegeCrete) : sommet, m depuis
 		# la gare aval ; gare motrice et tension sur un même chariot (GareAlpha)
 		if _nombre_dans((v as Dictionary).get("crete"), 30.0, 5000.0):
@@ -868,6 +872,28 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		if not e.is_empty():
 			out[cle] = e
 	return out
+
+
+## Rangement des véhicules d'une ligne : listes fermées, nombre borné ; vide si le type est inconnu.
+static func _rangement(x: Variant) -> Dictionary:
+	if not (x is Dictionary and (x as Dictionary).get("type") is String and String(x["type"]) in ["contour", "accole", "souterrain", "mixte"]):
+		return {}
+	var ou: Array = []
+	if (x as Dictionary).get("ou") is Array:
+		for lieu in ["aval", "amont"]:
+			if lieu in (x["ou"] as Array):
+				ou.append(lieu)
+	var e: Dictionary = {"type": String(x["type"]), "ou": ou}
+	if (x as Dictionary).get("part") is String and String(x["part"]) in ["tout", "partie"]:
+		e["part"] = String(x["part"])
+	if _nombre_dans((x as Dictionary).get("nombre"), 1.0, 299.0):
+		e["nombre"] = int(x["nombre"])
+	# (places du garage du bas et du haut ; véhicules laissés dans le contour de chaque gare)
+	for k in ["repartition", "contour"]:
+		var c: Variant = (x as Dictionary).get(k)
+		if c is Array and (c as Array).size() == 2 and _nombre_dans(c[0], 0.0, 299.0) and _nombre_dans(c[1], 0.0, 299.0):
+			e[k] = [int(c[0]), int(c[1])]
+	return e
 
 
 ## Évènements qui admettent des piques propres à une ligne (PiquesRemontees ; PULSE : train de cabines pulsé à
@@ -1087,6 +1113,13 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		# (gares sur un versant : quai au relief d'origine au nez, terrassement borné — Relief.TERRASSE_MAX)
 		"TERRASSEMENT_GARES": {"quai_au_releve": true},
 	}
+	var rangements: Dictionary = {}
+	for cle_r in cables:
+		if cables[cle_r].has("rangement"):
+			rangements[cle_r] = cables[cle_r]["rangement"]
+			cables[cle_r].erase("rangement")
+	if not rangements.is_empty():
+		tables["RANGEMENT"] = rangements
 	for cle_c in cables:
 		cables[cle_c].erase("alt_cables")         # (posées sur les pylônes, pas un réglage)
 		cables[cle_c].erase("axe_pylones")

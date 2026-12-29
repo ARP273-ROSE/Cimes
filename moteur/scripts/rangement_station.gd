@@ -14,12 +14,13 @@ const NOM_STATION: String = "station_rangement"
 
 static var autorise: bool = "--rangement" in OS.get_cmdline_user_args()
 static var actif: Node = null
+static var fermeture_auto: bool = false  # réglage du joueur : ferme à l'heure de fermeture, rouvre à l'ouverture
+const REGLAGE: String = "user://rangement.cfg"
 static var _essai: Dictionary = {}       # --rangements=FICHIER.json (rangement_vehicules.json)
 
 var domaine: RemonteesDomaine = null
 var fermee: bool = false                 # vœu du salon : station fermée
 var seq: int = 0                         # numéro du vœu : le plus grand l'emporte
-var fermeture_auto: bool = true          # à l'heure de fermeture, puis réouverture à l'ouverture
 var _t: float = 0.0
 var _h: float = -1.0
 var _a_fermer: Array = []
@@ -34,8 +35,18 @@ static func poser(rd: RemonteesDomaine) -> void:
 		rd.add_child(n)
 
 
+static func choisir_auto(oui: bool) -> void:
+	fermeture_auto = oui
+	var cf: ConfigFile = ConfigFile.new()
+	cf.set_value("rangement", "fermeture_auto", oui)
+	cf.save(REGLAGE)
+
+
 func _enter_tree() -> void:
 	actif = self
+	var cf: ConfigFile = ConfigFile.new()
+	if cf.load(REGLAGE) == OK:
+		fermeture_auto = cf.get_value("rangement", "fermeture_auto", false) == true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--rangements="):
 			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(a.trim_prefix("--rangements=")))
@@ -51,7 +62,7 @@ func _exit_tree() -> void:
 func de(lg: LigneRemontee) -> Ligne:
 	if lg.rangement == null:
 		var ch: Array = lg.chaine() if lg.jumele() else [lg]
-		var r: Ligne = Ligne.new(ch[0], lg.reglage("rangement", _essai.get(String(lg.name), {})))
+		var r: Ligne = Ligne.new(ch[0], _essai)
 		for l in ch:
 			l.rangement = r
 	return lg.rangement
@@ -98,7 +109,8 @@ func fermer(lg: LigneRemontee) -> bool:
 	if not _hote():
 		return false
 	if LigneRemontee.sur_geste.is_valid():
-		LigneRemontee.sur_geste.call(lg, "", null)          # (la main sur la ligne : son état fera foi)
+		for l in de(lg).lignes():
+			LigneRemontee.sur_geste.call(l, "", null)       # (la main sur la ligne : son état fera foi)
 	de(lg).fermer()
 	return true
 
@@ -215,7 +227,8 @@ func _prendre_la_main(lg: LigneRemontee) -> void:
 		return
 	_t_main[lg.name] = t
 	if LigneRemontee.sur_geste.is_valid():
-		LigneRemontee.sur_geste.call(lg, "", null)
+		for l in de(lg).lignes():
+			LigneRemontee.sur_geste.call(l, "", null)
 
 
 # --- réseau (ReseauClient) : entrées à part, que les versions d'avant ignorent -----------------------------

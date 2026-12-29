@@ -49,5 +49,38 @@ def test_piques_a_jour():
         assert set(re.findall(r'"(RANG_[A-Z_]+)"', _lire(nom))) <= connues
 
 
+def test_cle_des_paquets(tmp_path):
+    """La clé `rangement` va dans livrees.json, une fois, sans toucher aux autres réglages ; « aucun » n'est pas écrit."""
+    sys.path.insert(0, str(RACINE / "outils"))
+    import rangement_vehicules as R
+    releve = tmp_path / "essai"
+    (releve / "moteur").mkdir(parents=True)
+    for cle in ("tsd4_a", "tsd4_b"):
+        (releve / f"{cle}.json").write_text("{}", encoding="utf-8")
+    livrees = releve / "moteur" / "livrees.json"
+    livrees.write_text(json.dumps({"cabines": {}, "cables": {"tsd4_a": {"siege": "x"}}}), encoding="utf-8")
+    table = tmp_path / "table.json"
+    table.write_text(json.dumps({"lignes": {"essai": {
+        "tsd4_a": {"type": "accole", "ou": ["aval"], "part": "tout", "nombre": 61, "nom": "A"},
+        "tsd4_b": {"type": "aucun", "ou": []}, "tsd4_absente": {"type": "contour", "ou": ["aval"]}}}}), encoding="utf-8")
+    R.poser(releve, table)
+    une = livrees.read_text(encoding="utf-8")
+    R.poser(releve, table)
+    assert livrees.read_text(encoding="utf-8") == une
+    assert json.loads(une)["cables"] == {"tsd4_a": {"siege": "x", "rangement": {"type": "accole", "ou": ["aval"], "part": "tout", "nombre": 61}}}
+
+
+def test_table_a_part_pour_les_versions_d_avant():
+    """Un champ nouveau dans REGLAGES ferait refuser toute la table à une version d'avant : le rangement a la sienne."""
+    schemas = _lire("donnees_station.gd")
+    assert '"RANGEMENT": ["d", "s", ["rf", {"type": "s", "ou": _CLES, "part": "s", "nombre": "i", "repartition": ["l", "i"], "contour": ["l", "i"]}]]' in schemas
+    porte = (RACINE / "moteur_cimes" / "porte.gd").read_text(encoding="utf-8")
+    assert 'tables["RANGEMENT"] = rangements' in porte and 'cables[cle_r].erase("rangement")' in porte
+
+
+def test_fermeture_automatique_eteinte_par_defaut():
+    assert "static var fermeture_auto: bool = false" in _lire("rangement_station.gd")
+
+
 def test_coupe_par_defaut():
     assert 'static var autorise: bool = "--rangement" in OS.get_cmdline_user_args()' in _lire("rangement_station.gd")

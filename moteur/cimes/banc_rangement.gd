@@ -22,9 +22,13 @@ var _t: float = 0.0
 var _defauts: Dictionary = {}
 var _avant: Dictionary = {}
 var _i: int = -1
+var _la: LigneRemontee = null            # tronçon où est le joueur
 var _messages: Array = []
 var _vus: Dictionary = {}
 var _tour: int = 0
+var _visible: Dictionary = {}          # [ligne, siège] → images de suite où un véhicule rangé reste visible
+var _visible_max: int = 0
+var _echange: Dictionary = {}            # véhicule → siège dessiné ; siège dessiné → image du dernier échange
 
 
 func _initialize() -> void:
@@ -120,22 +124,45 @@ func _surveiller(dt: float) -> void:
 				_defauts[e.substr(0, 40)] = true
 		if _lg.etat != "marche" and _lg.exploitation().pannes.is_empty() and _phase in ["fermer", "bord"] and _monde() > 0:
 			_defauts["arrêt demandé avec %d véhicules chargés en ligne" % _monde()] = true
-	if not _r.fine or (_phase == "retour" and _t < 2.0 or _phase == "asseoir"):
-		return                              # (retour : la ligne vient d'être construite, à plusieurs centaines de mètres)
-	for i in _lg._vehicules.size():
-		var v: Node3D = _lg._vehicules[i][0]
-		if c.cache(i):
-			if v.visible and v.position.y > -1000.0:
-				_defauts["véhicule au garage visible"] = true
-			_avant.erase(i)
-			continue
-		var d2: float = v.position.distance_to(_lg.point_vue)
-		if d2 > 100.0 or not v.visible:
-			_avant.erase(i)
-			continue
-		if _avant.has(i) and v.position.distance_to(_avant[i]) > _lg.vitesse * dt * 1.6 + 0.25:
-			_defauts["saut du véhicule %d de %.1f m" % [i, v.position.distance_to(_avant[i])]] = true
-		_avant[i] = v.position
+	if not _r.fine or (_phase == "retour" and _t < 2.0 or _phase == "asseoir" or _phase == "bord" and _t < 3.0):
+		return                              # (asseoir : posé d'un coup, son poids fait descendre le câble ; retour : la ligne vient d'être construite, à plusieurs centaines de mètres)
+	# (tronçons enchaînés : un véhicule change de siège dessiné à la gare intermédiaire ; suivi par son numéro du calcul)
+	var chaine: bool = not _r._ch.is_empty()
+	if chaine and not _r.masque():
+		_avant.clear()
+		return
+	for l in _r.lignes():
+		for i in l._vehicules.size():
+			var v: Node3D = l._vehicules[i][0]
+			if _r.cache(l, i):
+				# (une ligne éloignée n'avance qu'une image sur 2 à 4 : le siège quitté s'efface à son pas suivant)
+				var vu: int = int(_visible.get([l.name, i], 0)) + 1 if v.visible and v.position.y > -1000.0 and v.position.distance_to(l.point_vue) < 400.0 else 0
+				_visible[[l.name, i]] = vu
+				_visible_max = maxi(_visible_max, vu)
+				if vu > 4:
+					_defauts["véhicule au garage visible (%s, siège %d, %s)" % [l.name, i, Calcul.NOMS[c.etat]]] = true
+				if not chaine:
+					_avant.erase(i)
+				continue
+			_visible.erase([l.name, i])
+			var n: int = _r.vehicule(l, i)
+			if chaine and _echange.get(n) != [l.name, i]:
+				if _echange.has(n):
+					_echange[_echange[n]] = _tour
+				_echange[n] = [l.name, i]
+				_echange[[l.name, i]] = _tour
+			if v.position.distance_to(l.point_vue) > 100.0 or not v.visible:
+				_avant.erase(n)
+				continue
+			if chaine and _tour - int(_echange[[l.name, i]]) < 3:
+				continue
+			var ici: Vector3 = l.global_transform * v.position
+			if _avant.has(n):
+				var d: float = ici.distance_to(_avant[n][0])
+				if d > l.vitesse * dt * 1.6 * (_tour - _avant[n][1]) + 0.25:
+					_defauts["saut du véhicule %d de %.2f m (%s, %s, tenu %s, module %s, écart %s)" % [n, d, l.zone_vehicule(i), Calcul.NOMS[c.etat], c.tenu(n), l._noyau_valide(),
+						(ici - _avant[n][0]).snappedf(0.01)]] = true
+			_avant[n] = [ici, _tour]
 
 
 func _monde() -> int:
@@ -143,29 +170,34 @@ func _monde() -> int:
 	for l in _r.lignes():
 		for i in l._vehicules.size():
 			if (l._au_magasin.is_empty() or l._au_magasin[i] < 0.0) and l.zone_vehicule(i) == "ligne" and not l.vaetvient() \
-					and not (l == _lg and _r.tient(i)) and l.passagers(i, _main.remontees._brin_montant(l, i)) > 0:
+					and not _r.a_l_arret(l, i) and l.passagers(i, _main.remontees._brin_montant(l, i)) > 0:
 				n += 1
 	return n
 
 
 func _bilan() -> String:
-	return "défauts : " + (", ".join(_defauts.keys().slice(0, 4)) if not _defauts.is_empty() else "aucun")
+	return "défauts : " + (", ".join(_defauts.keys().slice(0, 4)) if not _defauts.is_empty() else "aucun") + (" ; siège quitté encore visible %d image(s) au plus" % _visible_max if _visible_max > 0 else "")
 
 
 func _ph_construction() -> void:
-	if not (_lg.pret and _lg.roule and _lg.is_processing()) or _t < 5.0:
+	if not (_lg.pret and _lg.roule and _lg.is_processing()) or _t < 5.0 or _t < 200.0 and _lg.jumele() \
+			and _lg.chaine().any(func(l: LigneRemontee) -> bool: return not l.pret):
 		if Time.get_ticks_msec() - _depart > 2400000:
 			_verif("%s construite" % _lg.name, false)
 			_fin()
 		return
-	_lg.exploitation().hasard = false
 	_r = _st.de(_lg)
+	for l in _r.lignes():
+		l.exploitation().hasard = false
+	_echange.clear()
 	_r.preparer()
 	var c: Calcul = _r.c
+	if not _r._ch.is_empty():
+		print("RANG tronçons %s, parcours %s, aiguillages %s" % [_r.lignes().map(func(l: LigneRemontee) -> String: return l.name), _r._segs, c.t_aig])
 	print("RANG type %s, calcul %s, module C++ %s, %d véhicules, tour %.0f s, écart %.1f s, contour %s (places %d/%d), garage %s, %d véhicules chargés" % [
-		_r.donnees.get("type", "sans clé"), _r.fine, _lg._noyau != null, _lg._vehicules.size(), c.T, c.pas, c.contour,
+		_r.donnees.get("type", "sans clé"), _r.fine, _lg._noyau != null, c.nombre(), c.T, c.pas, c.contour,
 		(c.fente[0] as Array).size(), (c.fente[1] as Array).size(), c.garage, _monde()])
-	_vus = {"n": _lg._vehicules.size(), "noyau": _lg._noyau != null}
+	_vus = {"n": c.nombre(), "noyau": _lg._noyau != null}
 	_st.fermer(_lg)
 	_aller("fermer")
 
@@ -179,8 +211,8 @@ func _ph_fermer() -> void:
 		_verif("fermeture", _defauts.is_empty(), "annonce + vidage %.0f s, rangement %.0f s (prévu %.0f + arrêt) ; %s" % [_vus.get("range", -1.0),
 			float(_vus["arret"]) - float(_vus.get("range", 0.0)), _vus.get("prevu", 0.0), _bilan()])
 		if _r.fine:
-			_verif("arrêtée", _lg._vehicules.size() == _vus["n"] and c.a_quai(0) >= 1 and c.a_quai(1) >= 1, "%d en ligne, %d + %d en file, %d + %d au garage, à quai %d/%d" % [
-				c.en_ligne(), c.files[0].size(), c.files[1].size(), c.au_garage[0].size(), c.au_garage[1].size(), c.a_quai(0), c.a_quai(1)])
+			_verif("arrêtée", c.nombre() == _vus["n"] and c.a_quai(0) >= 1 and c.a_quai(1) >= 1, "%d en ligne, %d + %d en file, %s au garage, à quai %d/%d" % [
+				c.en_ligne(), c.files[0].size(), c.files[1].size(), c.au_garage.map(func(g: Array) -> int: return g.size()), c.a_quai(0), c.a_quai(1)])
 		_verif("fermée aux passagers", not OccupationRemontees.embarque(_lg))
 		_vus["entree"] = load("res://scripts/rangement_station.gd").entree_ligne(_lg)
 		print("RANGJSON " + JSON.stringify(_vus["entree"]))
@@ -209,13 +241,18 @@ func _ph_rouvrir() -> void:
 		var ecart: float = 0.0
 		if _r.fine:
 			var ts: Array = []
-			for e in _lg._vehicules:
-				ts.append(_lg._t_de_s(float(e[1])))
+			if _r._ch.is_empty():
+				for e in _lg._vehicules:
+					ts.append(_lg._t_de_s(float(e[1])))
+			else:
+				for q in _r._ch.size():
+					for i in _r._ch[q]._vehicules.size():
+						ts.append(_r._place_lue(q, i))
 			ts.sort()
 			for k in ts.size():
 				ecart = maxf(ecart, absf(fposmod(ts[(k + 1) % ts.size()] - ts[k], c.T) - c.pas))
-		_verif("rouverte", _defauts.is_empty() and OccupationRemontees.embarque(_lg) and ecart < 0.05 + 0.01 * c.pas and _lg._vehicules.size() == _vus["n"]
-			and (_lg._noyau == null or _lg._noyau_valide()), "en %.0f s, cadence à %.3f s près ; %s" % [_vus["rouvert"], ecart, _bilan()])
+		_verif("rouverte", _defauts.is_empty() and OccupationRemontees.embarque(_lg) and ecart < 0.05 + 0.01 * c.pas and c.nombre() == _vus["n"]
+			and _r.lignes().all(func(l: LigneRemontee) -> bool: return l._noyau == null or l._noyau_valide()), "en %.0f s, cadence à %.3f s près ; %s" % [_vus["rouvert"], ecart, _bilan()])
 		if _r.fine:
 			_aller("reseau")
 		elif _lg.vaetvient():
@@ -236,8 +273,9 @@ func _ph_reseau() -> void:
 	var c: Calcul = _r.c
 	var e: Array = JSON.parse_string(JSON.stringify(_vus["entree"]))
 	var oui := func(_n: String) -> bool: return true
-	_lg.appliquer_etat_reseau(2, _lg.cran, 1.0)
-	_lg.vitesse_reelle = 0.0
+	for l in _r.lignes():
+		l.appliquer_etat_reseau(2, l.cran, 1.0)
+		l.vitesse_reelle = 0.0
 	var pris: bool = st.recevoir(e, false, 0.2, oui)
 	var n: int = 0
 	for j in range(3, (e[7] as Array).size()):
@@ -249,7 +287,8 @@ func _ph_reseau() -> void:
 	st.recevoir([st.NOM_STATION, 0.0, 0.0, 0.0, 0, 0, 0.0, [1.0, s0 + 1.0]], false, 0.0, oui)
 	_verif("réseau : seul l'hôte ferme la station", _st.seq == s0 and not _st.fermee)
 	_verif("réseau : entrée des pannes laissée aux pannes", not st.recevoir(["x_pannes", 0.0, 0.0, 0.0, 0, 0, 0.0, []], true, 0.0, oui))
-	_lg.cap_reseau = -1.0
+	for l in _r.lignes():
+		l.cap_reseau = -1.0
 	_r.poser_d_un_coup(false)
 	_verif("réseau : rouverte", c.etat == Calcul.OUVERTE and c.en_ligne() == _vus["n"] and _lg.etat == "marche")
 	_aller("asseoir")
@@ -260,12 +299,14 @@ func _ph_asseoir() -> void:
 	var rd: RemonteesDomaine = _main.remontees
 	if _lg.vaetvient() and _lg.get("_phase") != "route":
 		return
-	for i in _lg._vehicules.size():
-		if _lg.zone_vehicule(i) == "ligne" and (_lg.vaetvient() or not rd._brin_montant(_lg, i) and _lg.point(float(_lg._vehicules[i][1]))[0].z < -0.4 * _lg.longueur_h()):
+	var l: LigneRemontee = _r.lignes()[-1]
+	for i in l._vehicules.size():
+		if l.zone_vehicule(i) == "ligne" and (l.vaetvient() or not rd._brin_montant(l, i) and l.point(float(l._vehicules[i][1]))[0].z < -0.4 * l.longueur_h()):
 			rd.quitter()
-			rd.a_bord = [_lg, i, 0, false, true] if not rd._brin_montant(_lg, i) else [_lg, i, 0, true, false]
+			rd.a_bord = [l, i, 0, false, true] if not rd._brin_montant(l, i) else [l, i, 0, true, false]
 			_main.skieur.embarque = true
 			_i = i
+			_la = l
 			_messages.clear()
 			_vus["arrive"] = -1.0
 			_st.fermer(_lg)
@@ -277,20 +318,25 @@ func _ph_asseoir() -> void:
 func _ph_bord() -> void:
 	var c: Calcul = _r.c
 	var rd: RemonteesDomaine = _main.remontees
-	var en_ligne: bool = _lg.zone_vehicule(_i) == "ligne"
-	if float(_vus["arrive"]) < 0.0 and en_ligne and _lg.etat != "marche":
+	# (tronçons enchaînés : il part du haut du dernier, et change de siège dessiné aux gares intermédiaires)
+	var b: Array = rd.vehicule_du_skieur()
+	if not b.is_empty() and int(b[1]) >= 0:
+		_la = b[0]
+		_i = b[1]
+	var en_ligne: bool = _la.zone_vehicule(_i) == "ligne" or _la != _r.lignes()[0] and not _r.a_l_arret(_la, _i)
+	if float(_vus["arrive"]) < 0.0 and en_ligne and _la.zone_vehicule(_i) == "ligne" and _la.etat != "marche":
 		_defauts["arrêt avec le joueur en ligne"] = true
 	if float(_vus["arrive"]) < 0.0 and not en_ligne:
 		_vus["arrive"] = _t
-	if c.cache(_i) and not rd.vehicule_du_skieur().is_empty():
+	if _r.cache(_la, _i) and not rd.vehicule_du_skieur().is_empty():
 		_defauts["joueur au garage"] = true
 	if c.etat == Calcul.ARRETEE and _t > float(_vus["arrive"]) + 40.0 and _lg.vitesse_reelle <= 0.0:
 		var ici: Array = rd.vehicule_du_skieur()
 		var p: Vector3 = _main.skieur.global_position
 		_verif("joueur à bord pendant la fermeture", _defauts.is_empty(), "arrivé après %.0f s ; encore dans le véhicule : %s ; portes fermées %s ; %s ; dit : %s" % [
-			_vus["arrive"], not ici.is_empty(), _lg.portes_fermees(_i), _bilan(), _messages])
+			_vus["arrive"], not ici.is_empty(), _la.portes_fermees(_i), _bilan(), _messages])
 		if not ici.is_empty():
-			_verif("il peut sortir", _lg.vaetvient() or not _lg.portes_fermees(_i))
+			_verif("il peut sortir", _la.vaetvient() or not _la.portes_fermees(_i))
 			_verif("il est prévenu", _messages.any(func(m: String) -> bool: return m.begins_with("Terminus") or m.begins_with("End of the")))
 		rd.quitter()
 		_verif("« descendre » le libère", rd.a_bord.is_empty() and not _main.skieur.embarque and p.distance_to(_main.skieur.global_position) < 20.0)
@@ -339,8 +385,9 @@ func _ph_retour() -> void:
 		return
 	var c: Calcul = _r.c
 	var caches: int = 0
-	for i in _lg._vehicules.size():
-		caches += int(c.cache(i))
+	for l in _r.lignes():
+		for i in l._vehicules.size():
+			caches += int(_r.cache(l, i))
 	_verif("retour : toujours fermée", c.etat == Calcul.ARRETEE and _lg.etat == "arret" and _defauts.is_empty() and _lg.vitesse_reelle <= 0.0,
 		"%d en ligne, %d cachés, à quai %d/%d ; %s" % [c.en_ligne(), caches, c.a_quai(0) if _r.fine else -1, c.a_quai(1) if _r.fine else -1, _bilan()])
 	if _lg.vaetvient():

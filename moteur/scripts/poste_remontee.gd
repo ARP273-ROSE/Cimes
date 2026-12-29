@@ -116,6 +116,8 @@ func _ready() -> void:
 		_cmd("demarrer"))
 	_bouton(l_m, "ARRÊT", Color(0.75, 0.50, 0.05)).pressed.connect(func() -> void:
 		_cmd("arreter"))
+	# fermeture et rangement (option) : FERMER, RALLUMER, UNE CABINE, et l'état en clair
+	(load("res://scripts/panneau_rangement.gd") as GDScript).poser(col, func() -> LigneRemontee: return ligne)
 	var l_u: HBoxContainer = HBoxContainer.new()
 	l_u.add_theme_constant_override("separation", 8)
 	col.add_child(l_u)

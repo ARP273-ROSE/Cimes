@@ -1382,7 +1382,7 @@ func masse_en_mouvement() -> float:
 
 
 func _n_par_brin() -> float:
-	return float(maxi(_vehicules.size(), 1)) * 0.5 * (rangement.part_en_ligne() if rangement != null else 1.0)
+	return float(maxi(_vehicules.size(), 1)) * 0.5 * (rangement.part_en_ligne(self) if rangement != null else 1.0)
 
 
 func _masse_base() -> float:
@@ -4009,7 +4009,7 @@ func _process_corps(delta: float) -> void:
 		_etape_gdscript(delta)
 	_dt = 0.0
 	if rangement != null:
-		rangement.avancer(delta)
+		rangement.avancer(delta, false, self)
 	if pulsee() and not _vehicules.is_empty():
 		# (pinces du tracteur reposées dans TOUS les états, après la pose des véhicules : à l'arrêt d'urgence, les
 		# trains glissent encore de plusieurs mètres ; elles n'étaient reposées qu'en marche et le tracteur pendait des
@@ -5152,7 +5152,7 @@ func _etape_gdscript(delta: float) -> void:
 		FunitelMarche.avancer(self, vitesse * regime() * delta)
 	var t_boucle: float = (_tab_s.size() - 1) * 0.05
 	for i in range(_vehicules.size() if nav.is_empty() else 0):
-		if tkd and _au_magasin[i] >= 0.0 or rangement != null and rangement.tient(i):
+		if tkd and _au_magasin[i] >= 0.0 or rangement != null and rangement.tient(self, i):
 			continue
 		var s: float = _vehicules[i][1]
 		# temps de parcours, pas distance cumulée : à grands pas (images longues, lignes lointaines), s += v·dt
@@ -5189,8 +5189,8 @@ func _etape_gdscript(delta: float) -> void:
 	_lod_preparer()
 	var lod_change: bool = false
 	for i in range(_vehicules.size()):
-		if rangement != null and rangement.cache(i):
-			lod_change = rangement.cacher(i) or lod_change
+		if rangement != null and rangement.cache(self, i):
+			lod_change = rangement.cacher(self, i) or lod_change
 			continue
 		_corps_proche = true
 		if vue_active:
@@ -6189,6 +6189,9 @@ func decaler_jumelees(dt: float) -> bool:
 	for l2 in ch:
 		if (l2 as LigneRemontee)._tab_s.size() < 2:
 			return false
+	if rangement != null and rangement.masque():
+		rangement.decaler(dt)
+		return true
 	for l2 in ch:
 		for e in l2._vehicules:
 			e[1] = l2._s_de_t(l2._t_de_s(float(e[1])) + dt)

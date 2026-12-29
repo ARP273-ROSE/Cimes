@@ -13,20 +13,22 @@ func _verif(l: String, c: bool, d: String = "") -> void:
 
 
 ## Boucle de n véhicules : tour de 700 s, gares à 0–45 s et 350–395 s ; contour de `c` places par gare.
-func _faire(n: int, gar: Array, cont: Array, decale: float) -> C:
+## inter : aiguillages de gares intermédiaires, [places (s), véhicules admis].
+func _faire(n: int, gar: Array, cont: Array, decale: float, inter: Array = [[], []]) -> C:
 	var c: C = C.new()
 	var p: PackedFloat64Array = PackedFloat64Array()
 	for k in n:
 		p.append(fposmod(k * 700.0 / n + decale, 700.0))
 	c.poser(p, 700.0)
-	c.t_aig = [8.0, 358.0]
+	c.t_aig = [8.0, 358.0] + inter[0]
 	c.quai = [[22.0, 14.0], [372.0, 14.0]]
-	c.garage = gar
+	c.garage = gar + inter[1]
+	c._vider_garages()
 	c.contour = cont
 	for g in 2:
 		var f: Array = []
-		for r in (int(cont[g]) + 2 if cont[g] > 0 else 5):
-			f.append((38.0 if cont[g] > 0 else 22.0) + 350.0 * g - r * (30.0 / (cont[g] + 1) if cont[g] > 0 else 2.5))
+		for r in (int(cont[g]) + 2 if cont[g] > 0 else 8):
+			f.append((38.0 if cont[g] > 0 else 22.0) + 350.0 * g - r * (30.0 / (cont[g] + 1) if cont[g] > 0 else 1.9))
 		c.fente[g] = f
 	return c
 
@@ -62,7 +64,12 @@ func _initialize() -> void:
 		"garage aval": [60, [999, 0], [0, 0]], "garage amont": [60, [0, 999], [0, 0]], "deux garages": [60, [999, 999], [0, 0]],
 		"garage, 3S": [14, [999, 0], [0, 0]], "contour": [75, [0, 0], [31, 31]], "contour, tout": [40, [0, 0], [31, 31]],
 		"contour aval seul": [50, [0, 0], [31, 0]], "partiel": [60, [30, 0], [0, 0]], "partiel, deux": [60, [20, 15], [0, 0]],
-		"aucun": [60, [0, 0], [0, 0]], "aucun, espacé": [14, [0, 0], [0, 0]]}
+		"aucun": [60, [0, 0], [0, 0]], "aucun, espacé": [14, [0, 0], [0, 0]],
+		"garage intermédiaire": [60, [0, 0], [0, 0], [[150.0, 540.0], [999, 999]]],
+		"intermédiaire et haut": [60, [0, 999], [0, 0], [[150.0, 540.0], [999, 999]]],
+		"bas, haut, intermédiaire": [80, [999, 999], [0, 0], [[250.0, 440.0], [999, 999]]],
+		"deux garages, sept au contour": [126, [999, 30], [0, 0], [[], []], [7, 1]],
+		"intermédiaire partiel": [60, [0, 0], [0, 0], [[150.0, 540.0], [15, 10]]]}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var tirages: int = 1
@@ -73,8 +80,11 @@ func _initialize() -> void:
 	for nom in cas:
 		for essai in tirages:
 			var x: Array = cas[nom]
-			var c: C = _faire(x[0], x[1], x[2], rng.randf() * 40.0)
+			var inter: Array = x[3] if x.size() > 3 else [[], []]
+			var c: C = _faire(x[0], x[1], x[2], rng.randf() * 40.0, inter)
 			var bilan: Array = []
+			var garde: Array = x[4] if x.size() > 4 else [1, 1]
+			c.garde = garde
 			_v = 1.0
 			c.fermer()
 			var r: Array = _tourner(c, C.RANGE, 200.0, rng)
@@ -85,7 +95,7 @@ func _initialize() -> void:
 			bilan.append("fermée en %.0f s (prévu %.0f), %d en ligne, quais %d/%d %s" % [r[0], prevu, c.en_ligne(), c.a_quai(0), c.a_quai(1), r[1]])
 			ok = ok and (q or nom in ["contour aval seul", "aucun, espacé"])
 			if c.tout_rentre():
-				ok = ok and c.en_ligne() == 0 and c.files[0].size() == 1 and c.files[1].size() == 1 and r[0] <= 1.6 * c.T
+				ok = ok and c.en_ligne() == 0 and c.files[0].size() == garde[0] and c.files[1].size() == garde[1] and r[0] <= 1.6 * c.T
 			var avant: int = c.en_ligne()
 			# une cabine la nuit : un joueur pendant dix minutes, puis plus personne
 			c.sortir_un()
@@ -98,7 +108,7 @@ func _initialize() -> void:
 			r = _tourner(c, C.ARRETEE, 3500.0, rng)
 			ok = ok and c.etat == C.ARRETEE and r[1] == ""
 			if c.tout_rentre():
-				ok = ok and c.files[0].size() == 1 and c.files[1].size() == 1
+				ok = ok and c.files[0].size() == garde[0] and c.files[1].size() == garde[1]
 			bilan.append("rentrées, quais %d/%d %s" % [c.a_quai(0), c.a_quai(1), r[1]])
 			c.rallumer()
 			r = _tourner(c, C.OUVERTE, 2500.0, rng)
@@ -124,9 +134,11 @@ func _initialize() -> void:
 			if essai == 0 or not ok:
 				_verif("%s, tirage %d" % [nom, essai], ok, " ; ".join(bilan) + " ; milieu : %s %s" % [C.NOMS[c.etat], r[1]])
 			# d'un coup, et suites du réseau
-			var c2: C = _faire(x[0], x[1], x[2], 3.0)
+			var c2: C = _faire(x[0], x[1], x[2], 3.0, inter)
+			c2.garde = garde
 			c2.poser_final(true)
-			var c3: C = _faire(x[0], x[1], x[2], 11.0)
+			var c3: C = _faire(x[0], x[1], x[2], 11.0, inter)
+			c3.garde = garde
 			var rep: bool = c3.reprendre(c2.etat, c2.suites(), [c2.files[0].size(), c2.files[1].size()])
 			var bon: bool = c2.controle() == "" and rep and c3.controle() == "" and c3.suites() == c2.suites() \
 				and (c2.a_quai(0) >= 1 and c2.a_quai(1) >= 1 or nom in ["contour aval seul", "aucun, espacé"])
@@ -134,8 +146,8 @@ func _initialize() -> void:
 				_verif("%s, d'un coup et réseau" % nom, bon, "%d en ligne, quais %d/%d, %d suites %s %s" % [c2.en_ligne(), c2.a_quai(0),
 					c2.a_quai(1), c2.suites().size() - 1, c2.controle(), c3.controle()])
 	# joueur resté dans une cabine : jamais au garage, à quai, et tout le reste rentre
-	for g in [[999, 0], [999, 999]]:
-		var c: C = _faire(60, g, [0, 0], 5.0)
+	for g in [[999, 0], [999, 999], [0, 0]]:
+		var c: C = _faire(60, g, [0, 0], 5.0, [[150.0, 540.0], [999, 999]] if g == [0, 0] else [[], []])
 		_v = 1.0
 		c.fermer()
 		var r: Array = _tourner(c, C.ARRETEE, 3000.0, rng, [17])

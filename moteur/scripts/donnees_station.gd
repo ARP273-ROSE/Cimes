@@ -57,6 +57,9 @@ const SCHEMAS: Dictionary = {
 	# appareils au sol : [nom, [lat, lon] du bas, [lat, lon] du haut]
 	"FILS_NEIGE": ["l", ["t", "s", ["t", "f", "f"], ["t", "f", "f"]]],
 	"TAPIS": ["l", ["t", "s", ["t", "f", "f"], ["t", "f", "f"]]],
+	# rangement des véhicules à la fermeture (rangement_ligne.gd) : table à part et non champ de REGLAGES, qu'une version
+	# d'avant refuserait en entier ; une table qu'elle ne connaît pas, elle l'ignore
+	"RANGEMENT": ["d", "s", ["rf", {"type": "s", "ou": _CLES, "part": "s", "nombre": "i", "repartition": ["l", "i"], "contour": ["l", "i"]}]],
 	# réglages par appareil (LigneRemontee.reglage) : tous facultatifs, le moteur a la valeur de la famille
 	"REGLAGES": ["d", "s", ["rf", {"gare_aval_funiculaire": "b", "tension_h": "f", "diametre_porteur": "f", "masse_porteur": "f", "porteurs": "i", "tracteurs": "i", "cavaliers": "b", "chariot": "s", "pylones": "s", "gare_batie": "s", "style_gare": "s", "arrivee_pente": "s", "quai_ouvert_amont": "s", "quai_amont": "f", "quai_aval": "f", "gare_haute": "s", "pylones_batis": ["l", "i"], "pulse": ["rf", {"groupe": "i", "trains": "i", "ecart": "f", "arret": "f", "lent": "f", "acc": "f", "va_et_vient": "b", "lie": "b"}], "livree_b": "s", "fut_pylone": ["l", "f"], "tetes_pylones": ["l", "s"], "motrice_amont": "b", "entrainement": "s", "voie_porteurs": "f", "renvoi_tracteur_aval": "f", "renvoi_tracteur_amont": "f",
 		"chalet_oppose": "s", "caisse": "s", "trainage": ["rf", {"convoyage": "f", "contour": "f", "bas_lanceur": "f", "aval": ["rf", {"montee": ["l", "f"], "descente": ["l", "f"], "massif": "s", "pupitre": ["l", "f"], "panneau": ["l", "s"], "barre": ["l", "f"], "poteaux": ["l", "f"]}], "amont": ["rf", {"montee": ["l", "f"], "descente": ["l", "f"], "massif": "s", "pupitre": ["l", "f"], "panneau": ["l", "s"], "barre": ["l", "f"], "poteaux": ["l", "f"]}]}],

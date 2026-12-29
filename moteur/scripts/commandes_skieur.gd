@@ -335,6 +335,15 @@ func _ready() -> void:
 		b_v.pressed.connect(func() -> void: PanneauHeure.ouvrir_versions(self))
 		b_v.add_theme_font_size_override("font_size", 17)
 		col.add_child(b_v)
+	# fermeture de la station et rangement des véhicules (option coupée par défaut : rangement_station.gd)
+	if (load("res://scripts/rangement_station.gd") as GDScript).autorise:
+		var en_f: bool = "--langue=en" in OS.get_cmdline_user_args()
+		var b_f: Button = _bouton("CLOSING" if en_f else "FERMETURE", "Close the resort or one lift, turn it back on, send one cabin out" if en_f \
+			else "Fermer la station ou une remontée, la rallumer, sortir une seule cabine")
+		b_f.pressed.connect(func() -> void:
+			if get_node_or_null("FermetureStation") == null:
+				(load("res://scripts/panneau_rangement.gd") as GDScript).ouvrir(self, func() -> LigneRemontee: return poste.ligne))
+		col.add_child(b_f)
 	# (en dernier : quand il apparaît, il ne déplace aucun autre bouton sous le doigt — un clic sur CAMÉRA était
 	# parti sur MULTIJOUEUR, essai à l'écran du 05/12/2026)
 	col.move_child(_b_hisser, -1)

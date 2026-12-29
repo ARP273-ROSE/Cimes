@@ -2,8 +2,11 @@ extends RefCounted
 ## Fermeture d'une remontée et rangement de ses véhicules : relie LigneRemontee au calcul (rangement_calcul.gd). Conception :
 ## docs/FERMETURE_STATION.md. Une instance par ligne, commune à tous les tronçons d'une chaîne ; créée par
 ## rangement_station.gd, jamais si l'option est coupée.
-## Boucle débrayable seule (`fine`) : appelée à chaque pas de la ligne, véhicules rangés un à un. Les autres (pinces fixes,
-## téléskis, va-et-vient, marche pulsée, tronçons enchaînés) se vident puis s'arrêtent : pas de garage.
+## Boucle débrayable, seule ou en tronçons enchaînés (`fine`) : appelée à chaque pas de la ligne, véhicules rangés un à un.
+## Les autres (pinces fixes, téléskis, va-et-vient, marche pulsée, tronçons où un siège sur deux seulement passe à l'autre
+## ligne) se vident puis s'arrêtent : pas de garage.
+## Tronçons enchaînés : le calcul voit une seule boucle, du quai du bas au quai du haut et retour (`_segs`). Un siège dessiné
+## n'appartient qu'à son tronçon : au passage de la gare intermédiaire, le véhicule change de siège dessiné (`_obj`).
 
 const Calcul = preload("res://scripts/rangement_calcul.gd")
 const T_REFUS: float = 20.0              # s dans la cabine arrivée avant la pique — ESTIMÉ
@@ -15,7 +18,8 @@ const CABINES: Array = [[4, 1.6, 1.6], [6, 1.9, 1.8], [8, 2.2, 2.0], [10, 2.5, 2
 var lg: LigneRemontee = null
 var c: Calcul = Calcul.new()
 var fine: bool = false
-var donnees: Dictionary = {}             # {type, ou, part, nombre} : réglage « rangement » de la ligne
+var donnees: Dictionary = {}             # {type, ou, part, nombre} : réglage « rangement » de la ligne (premier tronçon)
+var donnees_de: Dictionary = {}          # le même, par ligne, d'un fichier d'essai (--rangements=)
 var _constr: int = -1
 var _masque: bool = false
 var _t_monde: float = 0.0
@@ -27,11 +31,21 @@ var _quai_vu: bool = false
 var _t_seule: float = 0.0
 var _t_recu: float = -1e9
 var publie: bool = false
+var _ch: Array = []                      # tronçons, du bas vers le haut ; vide : ligne seule
+var _segs: Array = []                    # [tronçon, place où il commence (s), durée (s)], dans l'ordre du parcours
+var _obj: Array = []                     # véhicule → [tronçon, numéro dessiné], ou [] au garage
+var _veh: Array = []                     # tronçon → numéro dessiné → véhicule, ou −1
+var _nb: Array = []                      # véhicules en ligne ou à quai, par tronçon
 
 
-func _init(ligne: LigneRemontee, d: Dictionary) -> void:
+func _init(ligne: LigneRemontee, essai: Dictionary) -> void:
 	lg = ligne
-	donnees = d
+	donnees_de = essai
+	donnees = _donnees(lg)
+
+
+func _donnees(l: LigneRemontee) -> Dictionary:
+	return donnees_de.get(String(l.name), (DonneesStation.table("RANGEMENT") as Dictionary).get(String(l.name), {}))
 
 
 func lignes() -> Array:
@@ -52,31 +66,240 @@ func ouverte() -> bool:
 
 ## Ligne construite (ou reconstruite) : places et géométrie relues, état remis.
 func preparer() -> void:
-	if not lg.pret or _constr == lg.constructions:
+	var ls: Array = lignes()
+	var k: int = 0
+	for l in ls:
+		k += l.constructions
+		if not l.pret:
+			if _ch.is_empty():
+				return
+			k = -1                             # (un tronçon démonté au loin : la chaîne n'est plus suivie véhicule par véhicule)
+			break
+	if _constr == k:
 		return
-	_constr = lg.constructions
-	fine = lg._tab_s.size() > 1 and lg._vehicules.size() >= 3 and not (lg.vaetvient() or lg.navette() or lg.pulsee()
-		or lg.teleski() or lg.fixe() or lg.jumele() or lg.crete != null)
+	_constr = k
+	_ch = []
+	fine = k >= 0
+	for l in ls:
+		fine = fine and l._tab_s.size() > 1 and l._vehicules.size() >= 3 and not (l.vaetvient() or l.navette() or l.pulsee()
+			or l.teleski() or l.fixe() or l.jumele() and not l.continu or l.crete != null)
 	if not fine:
+		_maj_masque()
+		if ls.size() > 1:
+			c.garage = [0, 0]
+			c.contour = [0, 0]
+			c.poser(PackedFloat64Array(), 1.0)
 		return
+	if ls.size() > 1:
+		_ch = ls
+		_decouper()
 	_relever()
 	_geometrie()
-	if c.etat != Calcul.OUVERTE:
+	if not c.etat in [Calcul.OUVERTE, Calcul.DERNIERE, Calcul.SE_VIDE]:
 		poser_d_un_coup(c.etat != Calcul.REMET)
 
 
 func _relever() -> void:
 	var p: PackedFloat64Array = PackedFloat64Array()
+	if not _ch.is_empty():
+		_obj = []
+		_veh = []
+		for q in _ch.size():
+			var nums: Array = []
+			for i in _ch[q]._vehicules.size():
+				nums.append(_obj.size())
+				_obj.append([q, i])
+				p.append(_place_lue(q, i))
+			_veh.append(nums)
+		var tour: float = 0.0
+		for sg in _segs:
+			tour += float(sg[2])
+		c.poser(p, tour)
+		return
 	for e in lg._vehicules:
 		p.append(lg._t_de_s(float(e[1])))
 	c.poser(p, (lg._tab_s.size() - 1) * 0.05)
 
 
+# --- tronçons enchaînés ----------------------------------------------------------------------------------
+## Parcours de la chaîne : montée de chaque tronçon (de la sortie de sa gare aval à celle de sa gare amont), tour entier du
+## dernier, puis les descentes. L'échange se fait à la sortie de la gare intermédiaire, comme LigneRemontee.synchroniser.
+func _decouper() -> void:
+	_segs = []
+	var bas: Array = []
+	for q in _ch.size():
+		var l: LigneRemontee = _ch[q]
+		var tour: float = (l._tab_s.size() - 1) * 0.05
+		var ta: float = l._t_de_s(float(l._zones[0][1]))
+		var tb: float = l._t_de_s(float(l._zones[1][1]))
+		var m: float = fposmod(tb - ta, tour)
+		var dernier: bool = q == _ch.size() - 1
+		_segs.append([q, ta, tour if dernier else m])
+		if not dernier:
+			bas.push_front([q, tb, tour - m])
+	_segs.append_array(bas)
+
+
+func _tour_de(q: int) -> float:
+	return (_ch[q]._tab_s.size() - 1) * 0.05
+
+
+## Place `t` du tronçon q, comptée sur le parcours de la chaîne.
+func _vers_chaine(q: int, t: float) -> float:
+	var a: float = 0.0
+	for sg in _segs:
+		if int(sg[0]) == q:
+			var x: float = fposmod(t - float(sg[1]), _tour_de(q))
+			if x < float(sg[2]):
+				return a + x
+		a += float(sg[2])
+	return 0.0
+
+
+func _de_chaine(u: float) -> Array:
+	var x: float = fposmod(u, c.T)
+	for sg in _segs:
+		if x < float(sg[2]):
+			return [int(sg[0]), fposmod(float(sg[1]) + x, _tour_de(int(sg[0])))]
+		x -= float(sg[2])
+	return [int(_segs[0][0]), float(_segs[0][1])]
+
+
+func _place_lue(q: int, i: int) -> float:
+	return _vers_chaine(q, _ch[q]._t_de_s(float(_ch[q]._vehicules[i][1])))
+
+
+## Chaque véhicule visible a un siège dessiné sur le tronçon où il est ; à l'échange, celui qui monte et celui qui descend
+## échangent les leurs.
+func _poser_chaine() -> void:
+	var libres: Array = []
+	_nb = []
+	for q in _veh.size():
+		_nb.append(0)
+		var l: Array = []
+		for i in _veh[q].size():
+			if _veh[q][i] < 0:
+				l.append(i)
+		libres.append(l)
+	var bouge: Array = []                     # [véhicule, tronçon où il va, place]
+	for k in c.dents.size():
+		if c.sur_dent[k] >= 0:
+			_situer(c.sur_dent[k], c.dents[k], bouge)
+	for f in c.files:
+		for v in f:
+			_situer(v, c._pos[v], bouge)
+	for n in bouge.size():
+		var e: Array = bouge[n]
+		if e.is_empty():
+			continue
+		var de_ici: Array = _obj[e[0]]
+		if not (libres[e[1]] as Array).is_empty():
+			var i: int = libres[e[1]].pop_back()
+			if not de_ici.is_empty():
+				_veh[de_ici[0]][de_ici[1]] = -1
+				libres[de_ici[0]].append(de_ici[1])
+				_a_la_sortie(de_ici, 20.0)     # (caché, hors des gares)
+			_donner(e[0], e[1], i, e[2])
+			_suivre_joueur([[de_ici, _obj[e[0]]]])
+			continue
+		if de_ici.is_empty():
+			continue
+		for n2 in range(n + 1, bouge.size()):
+			var e2: Array = bouge[n2]
+			if not e2.is_empty() and e2[1] == de_ici[0] and not _obj[e2[0]].is_empty() and _obj[e2[0]][0] == e[1]:
+				var la: Array = _obj[e2[0]]
+				_donner(e[0], la[0], la[1], e[2])
+				_donner(e2[0], de_ici[0], de_ici[1], e2[2])
+				_suivre_joueur([[de_ici, la], [la, de_ici]])
+				bouge[n2] = []
+				de_ici = []
+				break
+		# (l'autre n'est pas encore à la sortie, à un pas de temps près : il attend au bout du rail)
+		if not de_ici.is_empty():
+			_a_la_sortie(de_ici, 0.0)
+
+
+## Le joueur suit son véhicule quand celui-ci change de siège dessiné (RemonteesDomaine._relais_jumele le fait quand la
+## ligne tourne comme d'habitude). changes : [avant, après].
+func _suivre_joueur(changes: Array) -> void:
+	var r: RemonteesDomaine = rd()
+	if r == null:
+		return
+	for quoi in ["a_bord", "_reste_cabine"]:
+		var b: Array = r.get(quoi)
+		if b.size() < 2:
+			continue
+		for ch in changes:
+			if not ch[0].is_empty() and b[0] is LigneRemontee and b[0] == _ch[ch[0][0]] and int(b[1]) == ch[0][1]:
+				b[0] = _ch[ch[1][0]]
+				b[1] = ch[1][1]
+				r._inter_embarque = []
+				b[0]._placer(b[1])
+				break
+
+
+func _situer(v: int, u: float, bouge: Array) -> void:
+	var ici: Array = _de_chaine(u)
+	_nb[ici[0]] += 1
+	var o: Array = _obj[v]
+	if o.is_empty() or o[0] != ici[0]:
+		bouge.append([v, ici[0], ici[1]])
+	else:
+		_ch[o[0]]._vehicules[o[1]][1] = _ch[o[0]]._s_de_t(ici[1])
+
+
+func _donner(v: int, q: int, i: int, t: float) -> void:
+	_obj[v] = [q, i]
+	_veh[q][i] = v
+	_ch[q]._vehicules[i][1] = _ch[q]._s_de_t(t)
+
+
+## Siège dessiné posé `plus` mètres après la sortie de la gare intermédiaire qu'il vient de passer.
+func _a_la_sortie(o: Array, plus: float) -> void:
+	var l: LigneRemontee = _ch[o[0]]
+	var s: float = float(l._vehicules[o[1]][1])
+	var a: float = float(l._zones[0][1])
+	var b: float = float(l._zones[1][1])
+	var t: float = l.longueur_boucle
+	l._vehicules[o[1]][1] = a if absf(wrapf(s - a, -t * 0.5, t * 0.5)) < absf(wrapf(s - b, -t * 0.5, t * 0.5)) else b
+	l._vehicules[o[1]][1] = fposmod(float(l._vehicules[o[1]][1]) + plus, t)
+
+
+## Tronçon dont les pas font avancer la chaîne : celui qui tourne le plus souvent (le plus proche du joueur).
+func _meneur() -> LigneRemontee:
+	var m: LigneRemontee = null
+	for l in _ch:
+		if l.is_processing() and (m == null or l.pas_lod <= m.pas_lod):
+			m = l
+	return m
+
+
 func _geometrie() -> void:
-	var type: String = String(donnees.get("type", "aucun"))
-	var ou: Array = donnees.get("ou", [])
-	var n: int = lg._vehicules.size()
-	var nombre: int = int(donnees.get("nombre", 0))
+	var ls: Array = lignes()
+	var type: String = "aucun"
+	var tout: bool = true
+	var nombre: int = 0
+	var ou: Array = []                        # [tronçon, en bas, aiguillage 0 ou 1, ou −1 à l'intermédiaire]
+	for q in ls.size():
+		var d: Dictionary = _donnees(ls[q])
+		var ty: String = String(d.get("type", "aucun"))
+		if ty == "aucun":
+			continue
+		if type == "aucun":
+			type = ty
+			tout = ty != "mixte" and String(d.get("part", "tout")) == "tout"
+			nombre = clampi(int(d.get("nombre", 0)), 0, 299)
+		var cotes: Array = d.get("ou", [])
+		for aval in [true, false]:
+			if not ("aval" if aval else "amont") in cotes:
+				continue
+			if aval and q == 0:
+				ou.append([0, true, 0])
+			elif not aval and q == ls.size() - 1:
+				ou.append([q, false, 1])
+			elif not [q if not aval else q - 1, false, -1] in ou:
+				ou.append([q if not aval else q - 1, false, -1])
+	var n: int = c.nombre()
 	var cabine: bool = lg.famille.begins_with("cabine") or lg.tricable()
 	var enc: Array = [1.4 if (lg._vehicules[0][0] as VehiculeRemontee)._bulle != null else 1.1, 0.5 * lg.places_vehicule() + 0.5]
 	if cabine:
@@ -84,38 +307,69 @@ func _geometrie() -> void:
 			if lg.places_vehicule() <= int(e[0]):
 				enc = [e[1], e[2]]
 				break
+	# (répartition lue dans un reportage : places du garage du bas et du haut, véhicules laissés dans chaque contour)
+	var repart: Array = donnees.get("repartition", [])
+	var laisses: Array = donnees.get("contour", [])
+	c.t_aig = [0.0, 0.0]
+	c.garde = [1, 1]
 	c.garage = [0, 0]
 	c.contour = [0, 0]
 	for g in 2:
 		var aval: bool = g == 0
-		var l: float = lg.longueur_zone(aval)
-		var x0: float = LigneRemontee.L_FREIN + 2.5
-		var x1: float = l - LigneRemontee.L_FREIN - 2.5
-		var t := func(x: float) -> float: return lg._t_de_s(lg.s_gare(aval, x))
-		c.t_aig[g] = t.call(minf(LigneRemontee.L_FREIN + 6.0, lerpf(x0, x1, 0.3)))
+		var q: int = 0 if aval else ls.size() - 1
+		var li: LigneRemontee = ls[q]
+		var l: float = li.longueur_zone(aval)
+		var x0: float = _frein(li) + 2.5
+		var x1: float = l - _frein(li) - 2.5
+		var t := func(x: float) -> float: return _temps(q, li.s_gare(aval, x))
+		c.t_aig[g] = t.call(minf(_frein(li) + 6.0, lerpf(x0, x1, 0.3)))
 		var duree: float = fposmod(t.call(x1) - t.call(x0), c.T)
 		c.quai[g] = [fposmod(t.call(x0) + duree * 0.5, c.T), duree * 0.5]
-		var ici: bool = ("aval" if aval else "amont") in ou
-		var r: float = maxf(lg.voie * 0.5, 0.5)
+		var r: float = maxf(li.voie * 0.5, 0.5)
 		var courbe: float = float(enc[0]) * r / maxf(r - float(enc[1]) * 0.5, 0.35)
 		var f: Array = []
-		var x: float = x1 if cabine == false or type == "contour" else l * 0.5
-		var x_min: float = x0 if type == "contour" else LigneRemontee.L_FREIN + 6.5
+		var n_laisses: int = clampi(int(laisses[g]), 0, 40) if laisses.size() == 2 else 0
+		var x: float = x1 if cabine == false or type == "contour" or n_laisses > 1 else l * 0.5
+		var x_min: float = x0 if type == "contour" else _frein(li) + 6.5
 		while x >= x_min:
 			f.append(t.call(x))
 			x -= courbe if absf(x - l * 0.5) < PI * r * 0.5 else float(enc[0])
 		if f.is_empty():
 			f.append(t.call(l * 0.5))
 		c.fente[g] = f
-		if not ici:
+		c.garde[g] = clampi(n_laisses, 1, f.size())
+		if ou.any(func(e: Array) -> bool: return e[2] == g) and type == "contour":
+			var part_c: int = ceili(float(nombre) / ou.size()) if nombre > 0 else 0
+			c.contour[g] = mini(f.size() - 1, part_c if part_c > 0 else 9999)
+	if not type in ["accole", "souterrain", "mixte"] or ou.is_empty():
+		c._vider_garages()
+		return
+	# (part inconnue : la moitié des véhicules — ESTIMÉ)
+	var part: int = 9999 if tout else ceili(float(nombre if nombre > 0 else ceili(0.5 * n)) / ou.size())
+	for e in ou:
+		if e[2] >= 0:
+			c.garage[e[2]] = part
 			continue
-		var part: int = ceili(float(nombre) / ou.size()) if nombre > 0 else 0
-		if type == "contour":
-			c.contour[g] = mini(f.size() - 1, part if part > 0 else 9999)
-		elif type in ["accole", "souterrain", "mixte"]:
-			# (part inconnue : la moitié des véhicules — ESTIMÉ)
-			var tout: bool = type != "mixte" and String(donnees.get("part", "tout")) == "tout"
-			c.garage[g] = 9999 if tout else (part if part > 0 else ceili(0.5 * n / ou.size()))
+		# (garage de gare intermédiaire : on y entre à la montée et à la descente)
+		var q: int = e[0]
+		c.t_aig.append(_temps(q, ls[q].s_gare(false, _frein(ls[q]) + 6.0)))
+		c.t_aig.append(_temps(q + 1, ls[q + 1].s_gare(true, _frein(ls[q + 1]) + 6.0)))
+		c.garage.append(part if tout else ceili(part * 0.5))
+		c.garage.append(part if tout else part / 2)
+	if repart.size() == 2 and _ch.is_empty():
+		# (le haut a les places du reportage ; le bas prend le reste, le jeu n'ayant pas toujours le même nombre de cabines)
+		c.garage[0] = 9999 if int(repart[0]) > 0 else 0
+		c.garage[1] = clampi(int(repart[1]), 0, 299)
+	c._vider_garages()
+
+
+func _temps(q: int, s: float) -> float:
+	return lg._t_de_s(s) if _ch.is_empty() else _vers_chaine(q, _ch[q]._t_de_s(s))
+
+
+## Longueur du lanceur (m) : celle de la ligne quand elle a la sienne (gares à tapis de 1974).
+func _frein(l: LigneRemontee) -> float:
+	return float(l.call("l_frein")) if l.has_method("l_frein") else LigneRemontee.L_FREIN
 
 
 # --- ordres ----------------------------------------------------------------------------------------------
@@ -135,6 +389,10 @@ func ordre_demarrer(une: bool) -> void:
 		c.sortir_un()
 	elif not une:
 		c.rallumer()
+	if not ouverte() and lg.jumele():
+		for l in lignes():                    # (tronçons enchaînés : un seul bouton pour tous)
+			if l.etat == "arret" and not l.exploitation().miroir and l.exploitation().refus_depart() == "":
+				l.demarrer()
 	_changer()
 
 
@@ -172,25 +430,29 @@ func _changer() -> void:
 func refuse(p: Vector3) -> bool:
 	if not (c.etat in [Calcul.SE_VIDE, Calcul.RANGE]):
 		return false
-	for aval in ([] if lg.vaetvient() else [true, false]):
-		if p.distance_to(lg.global_transform * lg.point_embarquement(aval)) < 5.0:
-			if _a_bord().is_empty():
+	for l in ([] if lg.vaetvient() else lignes()):
+		for aval in [true, false]:
+			if l.pret and p.distance_to(l.global_transform * l.point_embarquement(aval)) < 5.0 and _a_bord().is_empty():
 				_une_fois("ratee", "RANG_DERNIERE_MONTEE_RATEE", 60.0)
 	return true
 
 
 # --- marche ----------------------------------------------------------------------------------------------
 ## À la fin de chaque pas de la ligne (LigneRemontee._process_corps) ; les lignes simples, par rangement_station.gd.
-func avancer(delta: float, simple: bool = false) -> void:
-	if delta <= 0.0 or fine == simple:
+func avancer(delta: float, simple: bool = false, par: LigneRemontee = null) -> void:
+	if delta <= 0.0 or fine == simple or not _ch.is_empty() and par != _meneur():
 		return
-	if c.etat == Calcul.OUVERTE:
-		return
+	if c.etat == Calcul.OUVERTE and not _masque:
+		return                                # (tout est ressorti, mais un échange entre tronçons finit)
 	var etat0: int = c.etat
 	var miroir: bool = lg.exploitation().miroir
-	if fine and c.ranges() == 0 and c._tenir.is_empty() and c.etat != Calcul.ARRETEE:
+	if fine and c.ranges() == 0 and c._tenir.is_empty() and c.etat != Calcul.ARRETEE and (_ch.is_empty() or not _masque):
 		for k in c.dents.size():              # (tout est sur le câble : la ligne donne les places exactes)
-			c.dents[k] = lg._t_de_s(float(lg._vehicules[c.sur_dent[k]][1])) - lg.regime() * delta
+			if _ch.is_empty():
+				c.dents[k] = lg._t_de_s(float(lg._vehicules[c.sur_dent[k]][1])) - lg.regime() * delta
+			else:
+				var o: Array = _obj[c.sur_dent[k]]
+				c.dents[k] = fposmod(_place_lue(o[0], o[1]) - lg.regime() * delta, c.T)
 	var bord: Array = _a_bord()
 	_t_monde -= delta
 	if _t_monde <= 0.0 or not bord.is_empty():
@@ -216,13 +478,25 @@ func avancer(delta: float, simple: bool = false) -> void:
 
 
 func _poser() -> void:
+	if not _ch.is_empty():
+		for ev in c.evts:
+			if String(ev[0]) == "rentre" and not _obj[ev[1]].is_empty():
+				var o: Array = _obj[ev[1]]
+				_obj[ev[1]] = []
+				_veh[o[0]][o[1]] = -1
+				_maj_masque()
+				_cacher_net(_ch[o[0]], o[1])
+		if _masque or c.ranges() > 0:
+			_poser_chaine()
+		_maj_masque()
+		return
 	for ev in c.evts:
 		if String(ev[0]) in ["part", "ressort"]:
 			lg._vehicules[ev[1]][1] = lg._s_de_t(c.place(ev[1]))
-		elif String(ev[0]) == "range":
-			lg._vehicules[ev[1]][1] = lg._s_de_t(c.t_aig[0 if ev[1] in c.au_garage[0] else 1])
+		elif String(ev[0]) == "rentre":
+			lg._vehicules[ev[1]][1] = lg._s_de_t(float(c.t_aig[c.aiguillage_de(ev[1])]))
 			_maj_masque()
-			_cacher_net(ev[1])
+			_cacher_net(lg, ev[1])
 	for f in c.files:
 		for i in f:
 			lg._vehicules[i][1] = lg._s_de_t(c.place(i))
@@ -231,9 +505,9 @@ func _poser() -> void:
 
 ## Caché tout de suite, sans attendre la prochaine étape de la ligne (version allégée : ses instances sont posées en lot
 ## à l'étape suivante).
-func _cacher_net(i: int) -> void:
-	if lg._lod_mm.size() != 2:
-		cacher(i)
+func _cacher_net(l: LigneRemontee, i: int) -> void:
+	if l._lod_mm.size() != 2:
+		cacher(l, i)
 
 
 ## Le module C++ avance et montre tous les véhicules : tant que certains sont tenus, la ligne passe par GDScript.
@@ -243,86 +517,125 @@ func masque() -> bool:
 
 func _maj_masque() -> void:
 	var m: bool = fine and (c.ranges() > 0 or not c._tenir.is_empty())
+	if not m and _masque and not _ch.is_empty():
+		for q in _ch.size():                   # (un échange en cours : au pas suivant)
+			m = m or _nb.size() > q and int(_nb[q]) != _ch[q]._vehicules.size()
+		m = m or _obj.has([])
 	if m == _masque:
 		return
 	_masque = m
-	if lg._noyau == null:
-		return
-	if m:
-		if not lg._rids_loin.is_empty():
-			lg._noyau.set_lointains(lg._rids_loin, lg._rels_loin, LigneRemontee.LOINTAINS_DES, lg._vehicules_jusqua)
-			for rid in lg._rids_loin:
-				RenderingServer.multimesh_set_visible_instances(rid, 0)
-		lg._caches_loin.clear()
-	else:
-		lg._noyau_vehicules(lg._noyau)
+	for l in lignes():
+		if l._noyau == null:
+			continue
+		if m:
+			if not l._rids_loin.is_empty():
+				l._noyau.set_lointains(l._rids_loin, l._rels_loin, LigneRemontee.LOINTAINS_DES, l._vehicules_jusqua)
+				for rid in l._rids_loin:
+					RenderingServer.multimesh_set_visible_instances(rid, 0)
+			l._caches_loin.clear()
+		else:
+			l._noyau_vehicules(l._noyau)
 
 
-func tient(i: int) -> bool:
-	return _masque and c.tenu(i)
+## La ligne n'avance pas elle-même ce véhicule.
+func tient(l: LigneRemontee, i: int) -> bool:
+	return _masque and (not _ch.is_empty() or l == lg and c.tenu(i))
 
 
-func cache(i: int) -> bool:
-	return _masque and c.cache(i)
+func cache(l: LigneRemontee, i: int) -> bool:
+	if not _masque:
+		return false
+	var v: int = vehicule(l, i)
+	return v < 0 or c.cache(v)
+
+
+## Véhicule du calcul que montre le siège dessiné i du tronçon l ; −1 : aucun.
+func vehicule(l: LigneRemontee, i: int) -> int:
+	if _ch.is_empty():
+		return i
+	var q: int = _ch.find(l)
+	return int(_veh[q][i]) if q >= 0 and i < _veh[q].size() else -1
+
+
+## Arrêté à quai, dans une file ou au garage.
+func a_l_arret(l: LigneRemontee, i: int) -> bool:
+	if not _masque:
+		return false
+	var v: int = vehicule(l, i)
+	return v < 0 or c.tenu(v)
 
 
 ## Véhicule au garage : ni dessiné, ni solide, hors de portée. Rend vrai si les instances allégées ont changé.
-func cacher(i: int) -> bool:
-	(lg._vehicules[i][0] as Node3D).position = Vector3(0.0, -2000.0, 0.0)
-	if i < lg._corps.size():
-		lg._corps_actif(i, false)
-	if lg._lod_mm.size() == 2:
-		return lg._lod_niveau(i, 3, 0.0)
-	lg._cacher_loin(i, true)
+func cacher(l: LigneRemontee, i: int) -> bool:
+	(l._vehicules[i][0] as Node3D).position = Vector3(0.0, -2000.0, 0.0)
+	if i < l._corps.size():
+		l._corps_actif(i, false)
+	if l._lod_mm.size() == 2:
+		return l._lod_niveau(i, 3, 0.0)
+	l._cacher_loin(i, true)
 	return false
 
 
-func part_en_ligne() -> float:
-	return float(c.en_ligne()) / maxf(c.nombre(), 1.0) if _masque else 1.0
+func part_en_ligne(l: LigneRemontee) -> float:
+	if not _masque:
+		return 1.0
+	if _ch.is_empty():
+		return float(c.en_ligne()) / maxf(c.nombre(), 1.0)
+	var q: int = _ch.find(l)
+	return float(_nb[q]) / maxf(l._vehicules.size(), 1.0) if q >= 0 and q < _nb.size() else 1.0
 
 
-## Places décalées d'un coup par le réseau (LigneRemontee.decaler_phase).
+## Places décalées d'un coup par le réseau (LigneRemontee.decaler_phase, decaler_jumelees).
 func decaler(dt: float) -> void:
 	for k in c.dents.size():
 		c.dents[k] = fposmod(c.dents[k] + dt, c.T)
-		if c.sur_dent[k] >= 0:
+		if _ch.is_empty() and c.sur_dent[k] >= 0:
 			lg._vehicules[c.sur_dent[k]][1] = lg._s_de_t(c.dents[k])
+	if not _ch.is_empty():
+		_poser_chaine()
 
 
 # --- qui est là ------------------------------------------------------------------------------------------
-## Véhicule de cette ligne où se trouve notre joueur : [i] ou [].
-func _a_bord() -> Array:
+## Véhicule où se trouve notre joueur : [ligne, numéro dessiné] ou [].
+func _bord() -> Array:
 	var r: RemonteesDomaine = rd()
 	if r == null:
 		return []
 	var v: Array = r.vehicule_du_skieur()
-	return [int(v[1])] if not v.is_empty() and v[0] in lignes() and int(v[1]) >= 0 else []
+	return [v[0], int(v[1])] if not v.is_empty() and v[0] in lignes() and int(v[1]) >= 0 else []
+
+
+## Le même, en véhicule du calcul : [i] ou [].
+func _a_bord() -> Array:
+	var b: Array = _bord()
+	return [vehicule(b[0], b[1])] if not b.is_empty() and (_ch.is_empty() or vehicule(b[0], b[1]) >= 0) else []
 
 
 func _quelqu_un(bord: Array) -> bool:
 	var r: RemonteesDomaine = rd()
-	if r != null and not bord.is_empty():
-		var l0: LigneRemontee = r.vehicule_du_skieur()[0]
-		var gare: bool = l0.zone_vehicule(bord[0]) != "ligne"
-		# (assis en gare : il part, sauf s'il est déjà tenu à quai ou resté dans la cabine à l'arrivée)
-		if not gare or not r.a_bord.is_empty() and not (l0 == lg and tient(bord[0])):
-			return true
 	if RemonteesDomaine.autres_joueurs.is_valid():
 		for j in RemonteesDomaine.autres_joueurs.call():
 			for l in lignes():
 				if String(j[1]) == String(l.name):
 					return true
 	if lg.vaetvient() or lg.navette():
-		# (à quai après un voyage entier sans embarquement : les cabines sont vides)
+		# (à quai après un voyage entier sans embarquement : les cabines sont vides ; un joueur resté dedans
+		# peut en sortir, portes ouvertes)
 		var a_quai: bool = LigneRemontee.FunitelMarche.a_quai(lg) if lg.navette() else String(lg.get("_phase")) == "quai"
 		if a_quai and not _quai_vu:
 			_voyages += 1
 		_quai_vu = a_quai
 		return not (a_quai and _voyages >= 2)
+	if r != null and not bord.is_empty():
+		var b: Array = _bord()
+		var gare: bool = b[0].zone_vehicule(b[1]) != "ligne"
+		# (assis en gare : il part, sauf s'il est déjà tenu à quai ou resté dans la cabine à l'arrivée)
+		if not gare or not r.a_bord.is_empty() and not a_l_arret(b[0], b[1]):
+			return true
 	for l in lignes():
 		if r != null and l.pret:
 			for i in l._vehicules.size():
-				if (l._au_magasin.is_empty() or l._au_magasin[i] < 0.0) and not (l == lg and tient(i)) \
+				if (l._au_magasin.is_empty() or l._au_magasin[i] < 0.0) and not a_l_arret(l, i) \
 						and l.zone_vehicule(i) == "ligne" and l.passagers(i, r._brin_montant(l, i)) > 0:
 					return true
 	return lg.pulsee() and lg._pulse_attente <= 0.0
@@ -372,7 +685,8 @@ func _prevenir(bord: Array, delta: float) -> void:
 				_dire("Remontée arrêtée", "Lift stopped")
 			"ouverte":
 				_dire("Remontée ouverte", "Lift open")
-	var dedans: bool = not bord.is_empty() and lg.zone_vehicule(bord[0]) != "ligne"
+	var b: Array = _bord()
+	var dedans: bool = not b.is_empty() and b[0].zone_vehicule(b[1]) != "ligne"
 	if c.etat == Calcul.SORT_UN and not bord.is_empty():
 		var vent: bool = lg.exploitation().a_panne("vent_fort") or lg.exploitation().a_panne("tempete")
 		_une_fois("nuit", "RANG_SIEGE_SORTI_EN_PLEINE_TEMPETE" if vent and not lg.famille.begins_with("cabine")
@@ -411,13 +725,21 @@ func poser_d_un_coup(ferme: bool) -> void:
 func _appliquer_places() -> void:
 	if not fine or not lg.pret:
 		return
-	for i in lg._vehicules.size():
-		lg._vehicules[i][1] = lg._s_de_t(c.t_aig[0 if i in c.au_garage[0] else 1] if c.cache(i) else c.place(i))
+	if _ch.is_empty():
+		for i in lg._vehicules.size():
+			lg._vehicules[i][1] = lg._s_de_t(float(c.t_aig[c.aiguillage_de(i)]) if c.cache(i) else c.place(i))
+	else:
+		for v in _obj.size():
+			_obj[v] = []
+		for q in _veh.size():
+			(_veh[q] as Array).fill(-1)
+		_poser_chaine()
 	_masque = not (c.ranges() > 0)            # (bascule refaite dans tous les cas)
 	_maj_masque()
-	for i in lg._vehicules.size():
-		if c.cache(i):
-			_cacher_net(i)
+	for l in lignes():
+		for i in l._vehicules.size():
+			if cache(l, i):
+				_cacher_net(l, i)
 
 
 # --- réseau ----------------------------------------------------------------------------------------------

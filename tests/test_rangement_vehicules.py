@@ -48,7 +48,9 @@ def test_faits_courts_et_bien_formes():
     """Des faits, pas des phrases recopiées : note courte, valeurs prises dans des listes fermées."""
     assert not set(T["faits"]) & set(T["muets"])
     for f, d in T["faits"].items():
-        assert set(d) <= {"type", "ou", "nombre", "part", "mode", "moyen", "note"}, f
+        assert set(d) <= {"type", "ou", "nombre", "part", "mode", "moyen", "note", "repartition", "contour"}, f
+        for k in ("repartition", "contour"):       # [bas, haut] : places des garages, véhicules laissés au contour
+            assert k not in d or len(d[k]) == 2 and all(isinstance(n, int) and 0 <= n < 300 for n in d[k]), f
         assert d["type"] in R.TYPES and set(d.get("ou", [])) <= set(R.LIEUX), f
         assert d.get("part") in (None, "tout", "partie") and d.get("mode") in (None, "automatique", "semi-automatique", "manuel"), f
         assert len(d.get("note", "")) <= 110 and 0 < d.get("nombre", 1) <= 300, f

@@ -117,6 +117,8 @@ def regler_releve(releve: Path, table: Path = TABLE) -> dict:
     bilan["tapis"] = poser(releve)
     from cretes_remontees import poser as poser_cretes     # (deux lignes relevées, un seul câble par-dessus une crête)
     bilan["cretes"] = poser_cretes(releve)
+    from rangement_vehicules import poser as poser_rangement     # (où sont rangés les véhicules à la fermeture)
+    bilan["rangement"] = poser_rangement(releve)
     return bilan
 
 
