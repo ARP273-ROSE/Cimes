@@ -195,10 +195,10 @@
   "3s_funitel_3_vallees": {
    "famille": "funitel",
    "voie": 9.3,
-   "pylones_carte": [31.5, 393.85, 859.0],
-   "balanciers": [[[[8, "S"]], [[8, "S"]]], [[[36, "S"]], [[36, "S"]]], [[[24, "S"]], [[24, "S"]]]],
-   "hauteurs_pylones": [6.0, 14.4, null],
-   "source_hauteurs": "relevé laser public (IGN, LiDAR HD), pylône de crête : milieu du train à 394 m, voie 9,3 m, deux cadres distants de 10 m, câble du bout aval au bout amont de 2700,4 à 2707,5 m ; 36 galets porteurs par câble, entraxe 0,66 m, comptés sur photo (34 à 38) ; pylônes de gare à 31,5 m et 859 m, galets ESTIMÉS d'après la longueur de leurs trains"
+   "pylones_carte": [31.5, 393.85],
+   "balanciers": [[[[8, "S"]], [[8, "S"]]], [[[36, "S"]], [[36, "S"]]]],
+   "hauteurs_pylones": [6.0, 14.4],
+   "source_hauteurs": "relevé laser public (IGN, LiDAR HD), pylône de crête : milieu du train à 394 m, voie 9,3 m, deux cadres distants de 10 m, câble du bout aval au bout amont de 2700,4 à 2707,5 m ; 36 galets porteurs par câble, entraxe 0,66 m, comptés sur photo (34 à 38) ; pylône de la gare aval à 31,5 m ; celui de la gare amont (859 m) est derrière le nez de la gare, reculée de 35 m : la batterie du nez en tient lieu"
   },
   "3s_grand_fond": {
    "famille": "funitel",

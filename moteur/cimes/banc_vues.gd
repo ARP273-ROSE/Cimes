@@ -161,7 +161,8 @@ func _tick() -> void:
 	if (_f - _debut - 900) % IMAGES_PAR_VUE == IMAGES_PAR_VUE - 2:
 		DirAccess.make_dir_recursive_absolute(_sorties)
 		get_root().get_texture().get_image().save_png("%s/%s.png" % [_sorties, _vues[k][0]])
-		print("capture : %s" % _vues[k][0])
+		print("capture : %s (%d appels de dessin, %d triangles)" % [_vues[k][0], int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))])
 		_compter_vehicules(String(_vues[k][0]))
 
 

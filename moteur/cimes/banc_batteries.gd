@@ -112,8 +112,9 @@ func _mesurer(lg: LigneRemontee) -> void:
 	# galets calés partout (pas seulement à 100 m du point de vue), deux passes (une image sur deux)
 	var va: bool = lg.vue_active
 	lg.vue_active = false
-	lg._caler_galets()
-	lg._caler_galets()
+	# (va-et-vient : un seul brin d'un seul pylône recalé à chaque passe, FunitelMarche.caler_galets)
+	for _p in range(4 * lg._pyl.size() + 2 if lg.navette() else 2):
+		lg._caler_galets()
 	lg.vue_active = va
 	var pire: float = 0.0
 	for q in lg._pyl:
@@ -148,6 +149,8 @@ func _mesurer(lg: LigneRemontee) -> void:
 					for j in range(-150, 151):
 						var dk: float = -c.z + j * 0.01
 						var v: Vector3 = _cable(lg, dk, montee) - c
+						if lg.funitel():      # (_cable est au milieu de la voie, les deux câbles à ± e/2)
+							v.x += lg.e_funitel() * 0.5 * (-1.0 if v.x > 0.0 else 1.0)
 						var w: Vector3 = v - ax * v.dot(ax)
 						if w.length() < best:
 							best = w.length()
