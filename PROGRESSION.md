@@ -43,7 +43,9 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [x] Männlichen (limite de temps du banc) ; côtés d'Olympe et du Jardin Alpin (bd1b492) ; pylônes du Pic Blanc 2 (f900a35) ; véhicules en morceaux au sol pendant leur fabrication (38af2cc)
 - [x] Perdrix 1974 : hauteurs auditées (eaa69b7), gares du bas et du haut, quai et garage vus sur PC, choix ancienne / nouvelle vérifié (h28_A4ver). Reste : sol noir du garage, paquet du Sancy avec le prochain jeu
 - [x] Perdrix 1974 : cabines posées sur leurs tapis au sol dans les deux gares, contour et lanceur par gravité, machine, contrepoids, garages d'après les plans, atelier (35aa866, 1769ee7, 2e78640) ; `banc_trainage` : vide 3,9 mm au pire, aucune traversée
-- [ ] Perdrix 1974, restes (h28_) : éléments absents vus sur les photos, trajet du joueur de jour et de nuit, P0 à P19 contrôlés, 110 cabines au lieu de 123 à 126, 3,4 m/s ; sons d'époque attendus. **Paquet du Sancy publié seulement après l'accord de l'utilisateur sur les images**
+- [x] Perdrix 1974, suite (5fb7718, 53aa1d6, df7a17c, 41d4a5d) : mur en planches, poteaux, automate, porte bleue, trajet du joueur de jour et de nuit (essayé à 52 m d'espacement), P0 à P18 contrôlés ; 36 m, 1 500 p/h et 123 cabines gardés (ESTIMÉ, question posée à l'auteur)
+- [ ] Perdrix 1974, derniers points (h28_) : P19, béton du P0, trajet refait à 36 m, images de nuit ; réponses et sons de l'auteur attendus. **Paquet du Sancy publié seulement après l'accord de l'utilisateur sur les images**
+- [ ] sols presque confondus : 5 paires aux 3 Vallées, 7 aux Portes du Soleil (dont dameuses sur elles-mêmes)
 - [ ] `moteur_cimes/empreintes.json` à régénérer à la fin du lot, après contrôle des 67 groupes changés
 - [ ] cabines de 6 places et moins sur quai bas ; Teppes et Blaireau ; fiches douteuses (Girose, Éterlou, Plaine des Moutons, Orelle-Caron, Planards, École)
 - [x] sols des gares : une seule surface par endroit ou 3 cm d'écart réel (706ff0f) ; Cases et Fontaines relevés (4e1eeee) ; rapport h28_ attendu
