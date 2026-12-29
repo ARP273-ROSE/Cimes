@@ -536,14 +536,20 @@ func _preparer_hd(r: ReliefBuilder, h0: PackedFloat32Array, h_retouche: PackedFl
 			print("[ReliefHD] orthophoto : %d couches, %d ms" % [maxi(_couches_ortho.size() - 2, 0), (Time.get_ticks_usec() - t3) / 1000])
 	r.avance_prepa = 0.85
 	r.prepa_pas = 5
-	var f_arbres: String = dossier_pack().path_join("arbres.pnhd")
+	# arbres du pack, puis ceux du paquet de station : versants des pays voisins, absents de certains packs (arbres_voisins.py)
+	var f_arbres: PackedStringArray = PackedStringArray()
+	for fa in [dossier_pack().path_join("arbres.pnhd"), DonneesStation.chemin("arbres_voisins.pnhd", "res://data/station/arbres_voisins.pnhd")]:
+		if fa != "" and FileAccess.file_exists(fa):
+			f_arbres.append(fa)
 	# (--foret : aussi sans affichage — banc des heurts de la dameuse contre les troncs)
-	if (affiche or "--foret" in OS.get_cmdline_user_args()) and FileAccess.file_exists(f_arbres) \
+	if (affiche or "--foret" in OS.get_cmdline_user_args()) and not f_arbres.is_empty() \
 			and not "--sans-foret" in OS.get_cmdline_user_args():
 		var t4: int = Time.get_ticks_usec()
 		var caps_foret: PackedFloat32Array = caps.duplicate()
 		caps_foret.append_array(PistesPlus.couloirs())       # (anciennes pistes : clairières d'époque)
-		_cases_arbres = n.call("foret", f_arbres, _hn, NJ, NI, X0, Z0, PX, PZ, caps_foret, rects)
+		_cases_arbres = []
+		for fa in f_arbres:
+			_cases_arbres.append_array(n.call("foret", fa, _hn, NJ, NI, X0, Z0, PX, PZ, caps_foret, rects))
 		blocs_arbres = ReliefForet.preparer_blocs(_cases_arbres)
 		print("[ReliefHD] forêt : %d cases, %d ms" % [_cases_arbres.size(), (Time.get_ticks_usec() - t4) / 1000])
 	r.avance_prepa = 1.0
@@ -851,7 +857,7 @@ func _ready() -> void:
 		anneaux.demarrer(self, rel)
 		if not _cases_arbres.is_empty():
 			foret = ReliefForet.new()
-			# puce intégrée : forêt sans ombres, proches à 200 m, et conifères moyens jusqu'à 1,2 km (panneaux au-delà),
+			# puce intégrée : forêt sans ombres, proches à 200 m, et conifères moyens jusqu'à 900 m (panneaux au-delà),
 			# d'office (cran HD allégé). Au repli 1, les conifères moyens allaient à 2,5 km : 1,47 M primitives et
 			# 1,5 ms sur les 2,0 ms du quai de la Tovière, souvent derrière le relief (banc 1080p en puce intégrée
 			# simulée, 15/11/2026 : pire vue 1,64 → 0,88 ms, médiane 0,72 → 0,50 ms). --foret-repli=N (bancs)
