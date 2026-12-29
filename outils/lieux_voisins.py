@@ -607,7 +607,7 @@ CREDITS = {'ch': [('© swisstopo — swissBUILDINGS3D, swissTLM3D, swissSURFACE3
            'it': [("Dati estratti dal Modello Digitale delle Superfici (DSM) della Regione Autonoma Valle d'Aosta (dati modificati)",
                    'CC BY 4.0, https://creativecommons.org/licenses/by/4.0/deed.it')],
            'pie': [('Regione Piemonte — BDTRE 2024 (dati modificati)', 'CC BY 4.0, https://creativecommons.org/licenses/by/4.0/deed.it')]}
-# paquets de la base piémontaise, par code ISTAT de commune (Macugnaga 103039, Alagna 002002, Rima 002170)
+# paquets de la base piémontaise, par code ISTAT de commune (Macugnaga 103039, Alagna 002002, Alto Sermenza 002170)
 PIEMONT = ('https://www.datigeo-piem-download.it/static/regp01/BDTRE2024_VECTOR/BDTRE_DATABASE_GEOTOPOGRAFICO_2024-LIMI_COMUNI_10_GAIMSDWL-'
            '%s-EPSG32632-SHP.zip')
 
