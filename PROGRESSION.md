@@ -33,7 +33,7 @@
 **2.2 Funitels** (fu30_)
 - [ ] R17 Perdrix, gare du haut : remblai à l'entrée, la cabine rentre sous terre ; même contrôle aux gares de tous les funitels
 - [ ] R15 suspension entre pinces et cabine réaliste, aucune barre dans la cabine quelle que soit la pente
-- [ ] R16 intérieur des gares : fosse le long du quai, rails, poutres à pneus, passerelles, conduite
+- [ ] R16 intérieur des gares : fosse le long du quai, rails, poutres à pneus, passerelles, conduite ; fonctionnement juste et visible (ouverture des pinces, câbles, ralentissement, contour, portes)
 
 **2.3 Funiculaire du Capucin** (ca30_)
 - [ ] R5 gare du bas : ne plus tomber dans l'escalier ; terrasses devant et derrière le wagon accessibles
@@ -60,6 +60,7 @@
 - [ ] R14 téléskis Dore 1 et Dore 2 remis, au choix ancien / actuel
 - [ ] R4 anciennes pistes du Sancy au sommet du Capucin et au village ; téléski des Pradets (1955)
 - [ ] R37 (q1_) Perdrix 1974 : grande vitesse 3,4 m/s au pupitre et pour ranger les cabines, marche normale 2,5 m/s (reportage 1082) ; aucun changement de forme
+- [ ] R38 (q1_, fu30_) Perdrix, pylône 2 : galets de compression à vérifier sur photos et par le calcul, pour la télécabine de 1974 et pour le funitel
 
 **2.6 Logos** (lo30_ : inventaire et dessins d'abord ; pose sur les cabines quand 2.1 et 2.2 les libèrent)
 - [ ] R1 logos partout comme en vrai : inventaire par station sur photos, puis cabines, sièges, gares, panneaux ; redessinés par nous
@@ -121,6 +122,7 @@
 - [ ] **Le Sauze – Super-Sauze** ; 17 reportages déjà copiés, trier ce qui tourne encore
 
 ### LOT 6 — Beauté et ambiance, une famille à la fois, dans toutes les stations
+- [ ] R39 améliorer sans cesse le dessin de tout d'après nos sources, dans cet ordre : gares et leur intérieur, cabines, attaches et pinces. Une gare ou une cabine à la fois : photos du reportage, planche photo / jeu, piéton essayé, coût mesuré. Ordre proposé : téléphériques (Midi, Grande Motte, Cime Caron, Saulire), 3S, télécabines, télésièges débrayables, puis fixes
 - [ ] gares : téléphériques, télécabines, télésièges fixes, 3S (intérieurs), pylônes ; Capucin et Sancy (détails) ; bas de l'Aiguille du Midi
 - [ ] trains : portes, signal, foule, écran des voyageurs, arrêt audible ; funiculaire des Arcs, téléphérique à deux étages
 - [ ] neige : grains, bourrelets, neige soufflée ; canons à neige ; jalons et panneaux
