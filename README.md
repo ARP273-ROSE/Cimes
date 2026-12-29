@@ -81,6 +81,11 @@ hauteur de murs et de toit par bâtiment) : « Dati estratti dal Modello Digital
 d'Aosta. » Au Piémont, contours, usages et hauteurs de la base BDTRE 2024 : « Regione Piemonte — BDTRE », sous la même
 licence, données modifiées.
 
+Arbres des versants suisses et italiens absents du pack haute définition (`outils/arbres_voisins.py`, fichier
+`arbres_voisins.pnhd` du paquet de station) : en Suisse, sommets de swissSURFACE3D Raster moins swissALTI3D dans les bois de
+swissTLM3D ; en Vallée d'Aoste, sommets du DSM 2005-2008 moins le terrain ; au Piémont, bois de la BDTRE, où la place et la
+hauteur de chaque arbre sont ESTIMÉES. Mêmes sources et mêmes licences que ci-dessus.
+
 Pack haute définition, côté suisse : swissALTI3D, swissSURFACE3D Raster et SWISSIMAGE, source : Office fédéral de topographie swisstopo (« © swisstopo », données ouvertes OGD, conditions d'utilisation de geo.admin.ch).
 Itinéraires de haute montagne (carte et panneaux) : © les contributeurs d'OpenStreetMap (ODbL 1.0 ; voies et relations
 `piste:type=skitour` et `freeride`, `route=ski`), glaciers compris ; en Suisse et sur ses bords, couche « Itinéraires à ski »

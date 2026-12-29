@@ -346,10 +346,10 @@ class LieuAoste(_Voisin):
                     t = tete(n) if n > 0 else None
                     if t is None or t[1] != y:
                         break
-                    if t[0] == x:
+                    if abs(t[0] - x) <= 4:          # (à l'ouest, les tuiles commencent 2 m plus tôt)
                         out[n] = t
                         break
-                    n += (x - t[0]) // 2000
+                    n += round((x - t[0]) / 2000)
         return out
 
     def couche(self, nom, x0, z0, n):
@@ -377,9 +377,9 @@ class LieuAoste(_Voisin):
                 with zipfile.ZipFile(f) as z:
                     d = z.read(q).replace(b',', b'.').split(b'\n', 6)[6]
                 a = np.array(d.split(), 'f4')
-                if a.size != 1001 * 1001:
+                if a.size not in (1001 * 1001, 1001 * 1002):          # (une colonne de plus sur certaines tuiles de l'ouest)
                     return None
-                a = a.reshape(1001, 1001)
+                a = a.reshape(1001, -1)[:, :1001]
                 a[a < -100] = np.nan
                 return a
             return _poser(e, no, [((t[0], t[1], 2002.0, 2002.0), i) for i, t in tu.items()], lire_dalle, 2.0)
