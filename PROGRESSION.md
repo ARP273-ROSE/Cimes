@@ -44,6 +44,7 @@
 - [ ] R11 rampe surélevée au départ : à vérifier, puis faire vrai
 - [ ] R12 passerelle du milieu : c'est une route (pont du Chemin des Artistes), assez haute pour le toit
 - [ ] R13 wagon et gare (très bien) à affiner
+- [ ] R30 vue 3e personne enfermée dans le wagon : le dézoom doit toujours sortir, portes ouvertes ou fermées, en gare comme en ligne ; contrôle sur tous les véhicules fermés
 - [ ] R9 vrais sons : attend le lien de la vidéo et l'accord de son auteur
 
 **2.4 Téléskis** (tk30_)
