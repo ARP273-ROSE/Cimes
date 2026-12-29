@@ -57,7 +57,6 @@
   "zermatt-cervinia": {
    "tsd8_gifthittli": {"places": 8, "debit": 3400, "vitesse": 6.0, "source": "https://www.remontees-mecaniques.net/bdd/reportage-9384.html"},
    "tsd6_furggsattel_gletscherbahn": {"vitesse": 5.0, "debit": 2400, "source": "https://www.lift-world.info/en/lifts/514/datas.htm"},
-   "tcd12_cime_bianche_laghi": {"vitesse": 5.0, "estime": true, "source": "ESTIMÉ ; appareil de 1988 d'après https://www.lift-world.info/fr/lifts/5014/datas.htm, de 2009 d'après https://www.remontees-mecaniques.net/bdd/reportage-932.html"},
    "3s_trockener_steg_klein_matterhorn_glacier_": {"moyenne": true},
    "tsf2_lago_ciarcerio_belvedere_2": {"moyenne": true}
   },
