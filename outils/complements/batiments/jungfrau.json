@@ -1,0 +1,88 @@
+{
+ "_comment": "Façades des bâtiments ordinaires, voir outils/batiments_releves.py. Familles lues à l'œil sur des photos libres (Wikimedia Commons) : teintes et matières à ±10 % près ; répartition d'un bâtiment à l'autre ESTIMÉE. Rien n'en est recopié : ni enseigne, ni nom.",
+ "zones": [
+  [
+   46.6057,
+   7.9218,
+   800.0,
+   "Wengen",
+   "ch"
+  ]
+ ],
+ "defauts": {
+  "chalet": [
+   "ber_chalet",
+   "ber_brun",
+   "ber_miel",
+   "ber_chalet",
+   "ber_creme"
+  ],
+  "immeuble": [
+   "ber_hotel",
+   "ber_grand_chalet",
+   "ber_hotel_blanc",
+   "ber_grand_chalet"
+  ],
+  "equipement": [
+   "atelier"
+  ],
+  "leger": [
+   "cabane"
+  ],
+  "eglise": [
+   "eglise"
+  ]
+ },
+ "types": {
+  "ber_chalet": {
+   "murs": "bois#6b4833",
+   "bas": "crepi#e3ddce/1",
+   "balcons": "filants#6b4833"
+  },
+  "ber_brun": {
+   "murs": "bois#503627",
+   "bas": "crepi#dfd9ca/1",
+   "balcons": "filants#553a2a"
+  },
+  "ber_miel": {
+   "murs": "bois#96683f",
+   "bas": "crepi#e6e0d2/1",
+   "balcons": "filants#8a5e3a"
+  },
+  "ber_creme": {
+   "murs": "crepi#e2dac4",
+   "balcons": "filants#6b4a36",
+   "haut": "bois#6b4a36/1"
+  },
+  "ber_hotel": {
+   "murs": "crepi#e2d6b8",
+   "balcons": "separes#5e4536",
+   "fenetres": "normales"
+  },
+  "ber_hotel_blanc": {
+   "murs": "crepi#e8e5dc",
+   "balcons": "separes#7d7a74"
+  },
+  "ber_grand_chalet": {
+   "murs": "bois#7a5238",
+   "bas": "crepi#e2dccd/1",
+   "balcons": "filants#6b4833"
+  },
+  "cabane": {
+   "murs": "bois#5a4232",
+   "balcons": "aucun",
+   "fenetres": "rares"
+  },
+  "atelier": {
+   "murs": "crepi#b4b0a8",
+   "balcons": "aucun",
+   "fenetres": "rares"
+  },
+  "eglise": {
+   "murs": "crepi#e4dfd2",
+   "balcons": "aucun",
+   "fenetres": "rares"
+  }
+ },
+ "batiments": {}
+}

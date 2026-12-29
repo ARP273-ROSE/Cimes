@@ -160,3 +160,27 @@ def test_cage_ronde_seulement():
     assert not B.ronde(rond, 5.0)
     assert not B.ronde([(0, 0), (5, 0), (5, 4), (0, 4)], 27.0)
     assert not B.ronde([(10 * x, 10 * z) for x, z in rond], 27.0)
+
+
+def test_toit_coupe_loin_de_l_origine():
+    """À plus de 9 km de l'origine de la station (Zermatt, Courchevel, Vaujany), un toit à deux pans restait une seule plaque."""
+    pytest.importorskip("shapely")
+    import volumes_batiments as V
+    for x0, z0 in ((0.0, 0.0), (3700.0, -9400.0), (-11800.0, 2100.0)):
+        p = V.Polygon([(x0, z0), (x0 + 12, z0), (x0 + 12, z0 + 10), (x0, z0 + 10)])
+        x, z = (a.ravel() for a in np.meshgrid(x0 + np.arange(0.75, 11.5, 0.5), z0 + np.arange(0.75, 9.5, 0.5)))
+        h = 1600.0 + 8.0 - 0.4 * np.abs(z - z0 - 5.0)
+        corps = V.decouper(p, x, z, h, 10)
+        assert len(corps) == 2, (x0, z0, len(corps))
+        assert sorted(round(c[1][2], 2) for c in corps) == [-0.4, 0.4]
+
+
+def test_deux_pans_sans_mesure():
+    pytest.importorskip("shapely")
+    import batiments_releves as B
+    p = B.V.Polygon([(9000, 0), (9012, 0), (9012, 8), (9000, 8)])
+    corps = B.deux_pans(p, 2000.0, 5.9)
+    assert len(corps) == 2 and abs(sum(q.area for q, _ in corps) - 96) < 1e-6
+    haut = [pl[0] + pl[1] * 9006 + pl[2] * 4 for _, pl in corps]
+    rive = [max(pl[0] + pl[1] * x + pl[2] * z for x, z in ((9000, 0), (9000, 8)) if q.distance(B.V.shapely.Point(x, z)) < 0.1) for q, pl in corps]
+    assert abs(haut[0] - haut[1]) < 1e-6 and all(r < haut[0] for r in rive)          # faîte commun, plus haut que les rives

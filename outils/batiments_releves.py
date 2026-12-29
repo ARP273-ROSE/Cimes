@@ -11,7 +11,7 @@ Sources (licence ouverte Etalab 2.0, © IGN) : BD TOPO (emprises, étages, usage
 terrain au demi-mètre), BD ORTHO (teinte des toits). Façades : `outils/complements/batiments/<station>.json`, une fiche
 par bâtiment (identifiant BD TOPO « cleabs ») :
 
-    {"zones": [[lat, lon, rayon_m, "nom"]],
+    {"zones": [[lat, lon, rayon_m, "nom"]],        # cinquième valeur « ch » ou « it » hors de France (outils/lieux_voisins.py)
      "types": {"nom": FICHE},                       # façades types, réutilisables
      "defauts": {"chalet": ["nom", …], "immeuble": […], "equipement": […], "leger": […], "eglise": […]},
      "defauts_zones": {"nom de zone": {"chalet": […], …}},   # famille d'un village, si elle diffère
@@ -178,6 +178,26 @@ def style_de(p, aire, h):
     return 0 if h < 10.5 and aire < 260.0 else 1
 
 
+def deux_pans(poly, y, h, pente=0.36):
+    """Toit à deux pans de part et d'autre du grand axe ; `h` à mi-pan au-dessus du sol `y` (bâtiment sans mesure : ESTIMÉ)."""
+    from shapely.ops import split
+    r = list(poly.minimum_rotated_rectangle.exterior.coords)
+    a, b, c = r[0], r[1], r[2]
+    if math.dist(a, b) < math.dist(b, c):
+        a, b, c = b, c, r[3]
+    lx, lz = (b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b)
+    m, d = poly.minimum_rotated_rectangle.centroid, math.dist(b, c) / 2
+    axe = V.shapely.LineString([(m.x - lx * 500, m.y - lz * 500), (m.x + lx * 500, m.y + lz * 500)])
+    out = []
+    for q in split(poly, axe).geoms:
+        if q.geom_type != 'Polygon' or q.area < 2.0:
+            continue
+        k = -pente if (q.centroid.x - m.x) * -lz + (q.centroid.y - m.y) * lx > 0 else pente
+        px, pz = -lz * k, lx * k
+        out.append([q, (y + h + pente * d / 2 - px * m.x - pz * m.y, px, pz)])
+    return out
+
+
 def relever(lieu, zone, compl):
     """Bâtiments d'une zone, corps en altitude, et mesures de position."""
     x, z, r = zone
@@ -186,6 +206,7 @@ def relever(lieu, zone, compl):
     n = int(cote / PAS)
     mns, mnt, ortho = (lieu.couche(c, x0, z0, n) for c in ('mns', 'mnt', 'ortho'))
     mnh = mns - mnt
+    gros = getattr(lieu, 'maille', PAS) > 1.0          # (modèle de surface à 2 m : bords étalés, peu de corps par toit)
     gx, gz = np.meshgrid(x0 + (np.arange(n) + 0.5) * PAS, z0 + (np.arange(n) + 0.5) * PAS)
 
     def sol(px, pz):
@@ -208,7 +229,7 @@ def relever(lieu, zone, compl):
         s = (slice(int((b - z0) / PAS), int((d - z0) / PAS) + 1), slice(int((a - x0) / PAS), int((c - x0) / PAS) + 1))
         px, pz, ph, pm = (t[s].ravel().astype(float) for t in (gx, gz, mns, mnh))
         dedans = V._dans(poly, px, pz) & np.isfinite(ph) & np.isfinite(pm)
-        m = V._dans(poly.buffer(-0.6), px, pz) & dedans
+        m = V._dans(poly.buffer(-1.3 if gros else -0.6), px, pz) & dedans
         if m.sum() < 16:
             m = dedans
         corps = []
@@ -216,11 +237,15 @@ def relever(lieu, zone, compl):
             y = float(np.median(ph[dedans] - pm[dedans])) if dedans.any() else sol(*poly.centroid.coords[0])
             corps = [[V.Polygon(k['contour']), (y + k['h'], *k.get('pente', (0.0, 0.0)))] for k in f['corps']]
         elif m.sum() >= 6:
-            maxi = int(min(60, max(10, 8 + poly.area / 30.0)))
+            maxi = int(min(10, 2 + poly.area / 110.0) if gros else min(60, max(10, 8 + poly.area / 30.0)))
             for q, pl in V.decouper(poly, px[m], pz[m], ph[m], maxi):
                 i = V._dans(q, px, pz) & m
                 if i.any() and np.median(pm[i]) >= H_BATI:
                     corps.append([q, borner(q, pl, px[i], pz[i], ph[i])])
+        mesure = bool(corps)
+        if not corps and gros and np.isfinite(ph).any():          # (plus récent que le vol : étages de la carte, sinon deux)
+            e = p.get('nombre_d_etages') or (1 if p.get('construction_legere') or poly.area < 40.0 else 2)
+            corps = deux_pans(poly, sol(*poly.centroid.coords[0]), ETAGE * e + 0.3)
         if not corps:
             continue
         im = ortho[s].reshape(-1, 3)[m & (pm > H_BATI)]
@@ -230,7 +255,7 @@ def relever(lieu, zone, compl):
             lum = im.sum(1)
             toit = tuple(int(v * 0.72) for v in np.median(im[lum >= np.percentile(lum, 45)], 0))
         out.append({'cle': cle, 'p': p, 'corps': corps, 'aire': poly.area, 'c': (poly.centroid.x, poly.centroid.y), 'fiche': f,
-                    'toit': toit, 'sol_en': sol, 'dx': dx, 'dz': dz, 'note': note, 'note0': note0, 'mesure': not (f and f.get('corps'))})
+                    'toit': toit, 'sol_en': sol, 'dx': dx, 'dz': dz, 'note': note, 'note0': note0, 'mesure': mesure and not (f and f.get('corps'))})
     ecreter(out)
     pieds(out)
     return out
@@ -342,6 +367,9 @@ def pieds(bats):
     for bi, b in enumerate(bats):
         b['aretes'] = []
         for ci, (q, pl) in enumerate(b['corps']):
+            q = V.Polygon(q.exterior, [t for t in q.interiors if V.Polygon(t).area > 0.5])
+            if q.buffer(-0.05).is_empty:          # (lame sans épaisseur laissée par une coupe)
+                continue
             q = V.shapely.geometry.polygon.orient(V.shapely.remove_repeated_points(q, 0.05), 1.0)
             c = droit(list(q.exterior.coords)[:-1])
             if not V.Polygon([(round(x, 1), round(z, 1)) for x, z in c]).is_valid:
@@ -485,13 +513,21 @@ def main(args):
     compl = json.load(open(compl, encoding='utf-8'))
     os.makedirs(cache, exist_ok=True)
     lieu = Lieu(station, cache)
+    lieux, voies = {'fr': lieu}, None
+    for p in {z[4] for z in compl['zones'] if len(z) > 4} - {'fr'}:
+        import lieux_voisins
+        lieux[p] = lieux_voisins.LIEUX[p](station, cache)
+        from shapely.geometry import Polygon
+        voies = lieux_voisins.voies_ferrees(releve)
     zones = [(*lieu.jeu(z[0], z[1]), float(z[2])) for z in compl['zones']]
     # bâtiments dessinés à part (edifices.json, rectangles « remplace ») : pas en double, comme dans decor.bin
     fe = os.path.join(releve, 'moteur', 'edifices.json')
     rects = [r for e in json.load(open(fe, encoding='utf-8')).get('edifices', []) for r in e.get('remplace', [])] if os.path.isfile(fe) else []
     bats, vus = [], set()
     for z, d in zip(zones, compl['zones']):
-        b = a_garder(relever(lieu, z, compl), vus, rects)
+        b = a_garder(relever(lieux[d[4] if len(d) > 4 else 'fr'], z, compl), vus, rects)
+        if voies is not None:          # (hall ou quai couvert posé sur la voie : la gare du jeu y est déjà)
+            b = [q for q in b if not any(voies.intersects(Polygon(a[0]).buffer(0)) for a in q['aretes'])]
         for q in b:
             q['zone'] = d[3]
         bats += b

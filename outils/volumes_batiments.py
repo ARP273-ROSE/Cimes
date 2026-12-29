@@ -135,7 +135,8 @@ def decouper(poly, x, z, h, corps_maxi=24):
         n = (-math.sin(a), math.cos(a))
         c = (n[0] * s, n[1] * s)
         t = (math.cos(a), math.sin(a))
-        ligne = LineString([(c[0] - 9e3 * t[0], c[1] - 9e3 * t[1]), (c[0] + 9e3 * t[0], c[1] + 9e3 * t[1])])
+        # (droite bien plus longue que le domaine : à 9 km, les bâtiments éloignés de l'origine n'étaient jamais coupés)
+        ligne = LineString([(c[0] - 1e6 * t[0], c[1] - 1e6 * t[1]), (c[0] + 1e6 * t[0], c[1] + 1e6 * t[1])])
         morceaux = [g for g in split(p, ligne).geoms if g.geom_type == 'Polygon' and g.area > 0.05]
         if len(morceaux) < 2:
             feuilles.append([p, px, pz, ph])
@@ -154,21 +155,21 @@ def _reunir(f, corps_maxi):
         return float(_reste(_moments(e[1], e[2], e[3]).sum(1, keepdims=True))[0])
 
     f = [e + [reste(e)] for e in f]
-    memo = {}
+    memo = {}          # paire → (les deux corps, leur réunion) ; les corps y restent en vie, sinon Python redonne leur id() à d'autres
     while len(f) > 1:
         best = None
         for i in range(len(f)):
             for j in range(i + 1, len(f)):
                 cle = (id(f[i]), id(f[j]))
                 if cle not in memo:
-                    memo[cle] = None
+                    memo[cle] = (f[i], f[j], None)
                     if f[i][0].distance(f[j][0]) < 1e-6:
                         u = unary_union([f[i][0].buffer(1e-4, join_style=2), f[j][0].buffer(1e-4, join_style=2)])
                         if u.geom_type == 'Polygon' and not u.interiors and f[i][0].buffer(0.02).intersection(f[j][0].buffer(0.02)).area > 0.04:
                             e = [u.buffer(-1e-4, join_style=2)] + [np.concatenate([f[i][k], f[j][k]]) for k in (1, 2, 3)]
                             if e[0].geom_type == 'Polygon':
-                                memo[cle] = e + [reste(e)]
-                e = memo[cle]
+                                memo[cle] = (f[i], f[j], e + [reste(e)])
+                e = memo[cle][2]
                 if e is None:
                     continue
                 cout = (e[4] - f[i][4] - f[j][4]) * PAS * PAS

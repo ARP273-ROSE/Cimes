@@ -1,0 +1,160 @@
+{
+ "_comment": "Façades des bâtiments ordinaires, voir outils/batiments_releves.py. Familles lues à l'œil sur des photos libres (Wikimedia Commons) : teintes et matières à ±10 % près ; répartition d'un bâtiment à l'autre ESTIMÉE. Rien n'en est recopié : ni enseigne, ni nom.",
+ "zones": [
+  [
+   46.0215,
+   7.748,
+   1000.0,
+   "Zermatt",
+   "ch"
+  ],
+  [
+   45.936,
+   7.6315,
+   780.0,
+   "Breuil",
+   "it"
+  ]
+ ],
+ "defauts": {
+  "chalet": [
+   "zer_chalet",
+   "zer_brun",
+   "zer_chalet",
+   "zer_miel",
+   "zer_blanc"
+  ],
+  "immeuble": [
+   "zer_hotel",
+   "zer_grand_chalet",
+   "zer_blanc",
+   "zer_hotel",
+   "zer_grand_chalet"
+  ],
+  "equipement": [
+   "atelier"
+  ],
+  "leger": [
+   "mazot",
+   "cabane"
+  ],
+  "eglise": [
+   "eglise"
+  ]
+ },
+ "defauts_zones": {
+  "Breuil": {
+   "chalet": [
+    "bre_chalet",
+    "bre_pierre",
+    "bre_miel",
+    "bre_chalet"
+   ],
+   "immeuble": [
+    "bre_clair",
+    "bre_brun",
+    "bre_beton",
+    "bre_clair",
+    "bre_pierre_haut"
+   ],
+   "leger": [
+    "cabane"
+   ]
+  }
+ },
+ "types": {
+  "zer_chalet": {
+   "murs": "bois#4a3529",
+   "bas": "crepi#e2ddd0/1",
+   "balcons": "filants#4f392b"
+  },
+  "zer_brun": {
+   "murs": "bois#3e2d23",
+   "bas": "pierre#8d8a83/1",
+   "balcons": "separes#46332a"
+  },
+  "zer_miel": {
+   "murs": "bois#6d4a32",
+   "bas": "crepi#e6e1d5/1",
+   "balcons": "filants#5f412d"
+  },
+  "zer_blanc": {
+   "murs": "crepi#e3dfd4",
+   "balcons": "filants#4a362a",
+   "haut": "bois#4a362a/1"
+  },
+  "zer_hotel": {
+   "murs": "crepi#dcd4c0",
+   "balcons": "filants#46332a",
+   "haut": "bois#4a372b/1",
+   "fenetres": "normales"
+  },
+  "zer_grand_chalet": {
+   "murs": "bois#543b2c",
+   "bas": "crepi#ddd6c6/1",
+   "balcons": "filants#4a3529",
+   "fenetres": "baies"
+  },
+  "mazot": {
+   "murs": "bois#33261e",
+   "balcons": "aucun",
+   "fenetres": "rares"
+  },
+  "bre_chalet": {
+   "murs": "bois#5a4030",
+   "bas": "pierre#8f8c86/1",
+   "balcons": "filants#4e382b"
+  },
+  "bre_pierre": {
+   "murs": "pierre#98948c",
+   "balcons": "filants#4e3a2e",
+   "haut": "bois#5a4232/1"
+  },
+  "bre_miel": {
+   "murs": "bois#8f5a34",
+   "bas": "crepi#dcd6c8/1",
+   "balcons": "filants#7a4c2e"
+  },
+  "bre_clair": {
+   "murs": "crepi#dbd8cf",
+   "balcons": "filants#46352b",
+   "fenetres": "baies",
+   "cotes": "NESO"
+  },
+  "bre_brun": {
+   "murs": "bois_vertical#4a3a31",
+   "bas": "pierre#8f8c86/1",
+   "balcons": "filants#40322a",
+   "fenetres": "baies",
+   "cotes": "NESO"
+  },
+  "bre_beton": {
+   "murs": "crepi#b9b5ab",
+   "balcons": "loggias#d8d4ca",
+   "fenetres": "baies",
+   "cotes": "ESO"
+  },
+  "bre_pierre_haut": {
+   "murs": "crepi#cfc8b8",
+   "bas": "pierre#8f8c86/1",
+   "balcons": "separes#4a382c",
+   "haut": "bois#4e3b30/1"
+  },
+  "cabane": {
+   "murs": "bois#5a4232",
+   "balcons": "aucun",
+   "fenetres": "rares"
+  },
+  "atelier": {
+   "murs": "crepi#b4b0a8",
+   "balcons": "aucun",
+   "fenetres": "rares"
+  },
+  "eglise": {
+   "murs": "crepi#e4dfd2",
+   "balcons": "aucun",
+   "fenetres": "rares"
+  }
+ },
+ "batiments": {}
+}
