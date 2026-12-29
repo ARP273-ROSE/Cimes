@@ -80,7 +80,8 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [ ] Funitel (fu30_) : suspension entre pinces et cabine pas réaliste, barres horizontales qui entrent dans la cabine selon la pente ; intérieur des gares trop simple, fosse le long du quai absente
 - [ ] Funitel de la Perdrix, gare du haut (fu30_) : remblai bizarre à l'entrée, la cabine rentre sous terre
 - [ ] Téléphériques du Sancy n° 1 et 2 (tp30_) : fosse en gare du bas ; pas de support de câble en bas, départ en ligne depuis la salle des machines ; gare du haut trop vaste et câbles emmêlés ; chariots à affiner ; pylône du n° 1 réaliste ; porteur du n° 2 assez tendu pour que la cabine pleine ne touche pas le rocher en haut
-- [ ] Téléphérique du Sancy n° 2 (tp30_) : échafaudage à l'arrière du bras, entre cabine et chariot, qui n'existe sans doute pas
+- [ ] Téléphérique du Sancy n° 2 (tp30_) : échafaudage à l'arrière du bras : une photo montre qu'il existe (nacelle de visite et échelle), mais plus petit et d'un seul côté : à rendre juste
+- [ ] Téléphérique du Sancy n° 1 (tp30_) : horloge de la gare du bas à l'heure du jeu
 
 **Étape 4 — préparer la fabrication des stations**
 - [ ] `docs/LISTE_NOUVELLE_STATION.md` (écrite le 28/12) : reprend toutes les corrections faites sur les onze stations
