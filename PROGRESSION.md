@@ -56,7 +56,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [x] Funitel 3 Vallées, pylône de crête aux vraies dimensions (790d620, 3842d56) : 36 galets porteurs par câble (fourchette 34 à 38, comptés sur photo et déduits du laser), 40 avec les bouts, train courbe, voie de 9,3 m, 16,5 m sous câble
 - [x] funitels, suite (8f0a379, 7b95030) : galets de Péclet, Thorens, Marmottes 3 et Grand Fond d'après reportages, photos et laser ; câbles de Péclet remontés de 5 à 16 m ; cabines dégagées des pylônes par rafale de 28 m/s (`banc_gabarit_cabines --pylones`) ; acier du Funitel 3 Vallées plus sombre
 - [ ] funitels, restes : galets de la Grande Rochette ESTIMÉS, ceux du Pic Blanc sans source ; Marmottes 3 à 2,83° par galet (second pylône absent de la carte) ; gares du Funitel 3 Vallées et de Grand Fond amont environ 5 m trop basses ; pylône amont du Funitel 3 Vallées ; rappel de roulis des deux câbles absent du noyau C++ (le gabarit est donc optimiste) ; sons non réécoutés ; paquets des 3 Vallées, des Arcs – La Plagne et de l'Oisans à refaire
-- [ ] `moteur_cimes/empreintes.json` à régénérer à la fin du lot, après contrôle des 67 groupes changés
+- [x] `moteur_cimes/empreintes.json` reprise pour la 0.2.38 (référence du 8/12 dépassée : 68 groupes sur 68 changés, voulus) ; à reprendre à CHAQUE version, sinon elle ne garde plus rien
 - [ ] cabines de 6 places et moins sur quai bas ; Teppes et Blaireau ; fiches douteuses (Girose, Éterlou, Plaine des Moutons, Orelle-Caron, Planards, École)
 - [x] sols des gares : une seule surface par endroit ou 3 cm d'écart réel (706ff0f) ; Cases et Fontaines relevés (4e1eeee) ; rapport h28_ attendu
 - [ ] sols qui clignotent : plancher des cabines à quai, Fornet du bas, Helbronner à remesurer

@@ -1,5 +1,32 @@
 # Journal de Cimes
 
+## 0.2.38 — Villages, églises, haute montagne et rangement (29/12/2026)
+
+- **Villages** : bâtiments relevés (volumes et toits d'après le LiDAR, façades d'après des photos libres ou estimées)
+  dans neuf stations françaises, à Zermatt, à Wengen et à Breuil-Cervinia (la Jungfrau et Zermatt n'avaient aucune
+  maison) ; routes d'hiver en une seule surface, lampadaires, murs lisibles la nuit.
+- **Églises et chapelles** : clochers et toits propres à chaque pays, éclairés la nuit, dans les onze stations ; 34
+  chapelles ont des hauteurs estimées.
+- **Haute montagne** : 60 grandes classiques, toutes descendues de bout en bout au banc d'essai ; leur tracé reste
+  estimé et le nom le dit.
+- **Lanceur** : stations rangées par pays et par massif, recherche, favoris, thèmes clair et sombre, menus réécrits.
+- **Chargement** : écran d'attente redessiné, chargement plus court ; quitter pendant le chargement ne fige plus le
+  jeu.
+- **Funitels** : le câble passe dans les pinces ; galets, câbles et pylônes d'après relevés, dont le grand pylône du
+  Funitel 3 Vallées et ses 36 galets par câble.
+- **Télécabine de la Perdrix de 1974** (Sancy, « Remontées d'époque ») : gares, garages, machine et 111 cabines
+  refaits d'après un reportage ; en gare, les cabines avancent posées sur leurs tapis roulants.
+- **Ancienne ou actuelle** : le bouton « Remontées d'époque » ouvre un écran plus simple, une ligne par remontée et
+  une seule validation.
+- **Démarrage** : chaque type de remontée a son accélération.
+- **Pannes** : la cause d'abord (rafale, passagers, freinage), la panne ensuite ; la cabine balance vraiment.
+- **Fermeture et rangement** : fermer une remontée ou la station ; sièges et cabines se rangent en gare un à un, câble
+  à pleine vitesse ; rallumer, ou sortir une seule cabine la nuit. Fermeture automatique du soir au choix, éteinte au
+  départ. Les skieurs quittent une remontée fermée et y reviennent à la réouverture.
+- **Buron du Baguet** (Le Lioran) : débit d'aujourd'hui, 2 500 personnes par heure et 64 sièges ; vitesse inchangée.
+- **Corrigé** : sols qui clignotaient dans les gares, pinces sans cabine au sol, arbres dans le passage des câbles,
+  cabine où l'on entrait portes fermées, file d'attente recouverte aux Crosets.
+
 ## 0.2.37 — Jeu figé pendant le chargement (28/12/2026)
 
 - **Chargement qui ne finissait jamais** : dans les versions 0.2.35 et 0.2.36, le chargement d'une grande station pouvait

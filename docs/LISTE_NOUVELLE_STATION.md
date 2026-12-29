@@ -146,3 +146,6 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 28/12/2026 | gels de 1 à 9 s pendant le chargement | étape 9 : `banc_gels` à l'écran, `BANC_GELS_OK` trois fois de suite, aucune image de plus de 1 s hors la première ; fermeture en plein chargement avec `--quitter` |
 | 28/12/2026 | défauts des remontées vus seulement avec le vrai sol HD | étapes 3, 4 et 7 |
 | 28/12/2026 | « balancement excessif » annoncé sans que la cabine bouge | étape 9 : la cause physique d'abord, le message ensuite |
+| 29/12/2026 | skieurs qui attendaient devant une remontée fermée ; élèves effacés quand leur moniteur changeait de piste | étape 9 : `banc_rangement`, aucun skieur dans une gare fermée, aucun effacé sous les yeux du joueur |
+| 29/12/2026 | véhicules mal placés au retour près d'une ligne fermée | étape 9 : `banc_rangement`, justes dès la première image |
+| 29/12/2026 | Buron du Baguet à 76 sièges au lieu de 62 : débit d'origine pris pour le débit actuel | étape 3 : lire le « débit actuel » du reportage |
