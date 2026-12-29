@@ -94,7 +94,8 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 **Étape 6 bis — nouvelle station : Le Sauze – Super-Sauze** (Ubaye), demandée par l'utilisateur le 29/12, de même ; 17 reportages déjà copiés en local (TSD6 du Brec, TSF3 du Sauze, TSF2, téléskis, certains anciens) : trier ce qui tourne encore
 
 **Étape 7 — beauté et ambiance, une famille à la fois, sur toutes les stations**
-- [ ] villages de Suisse et d'Italie (Italie demandée par l'utilisateur le 29/12) : Zermatt et la Jungfrau n'ont AUCUNE maison dans le décor de base (constaté le 29/12, ancien) ; pilote Zermatt, Wengen et Breuil-Cervinia (b29_), puis Valtournenche, versant italien de Chamonix (Courmayeur, Entrèves), versant suisse des Portes du Soleil et de Chamonix ; hors 0.2.38
+- [ ] villages de Suisse et d'Italie (Italie demandée par l'utilisateur le 29/12) : pilote Zermatt, Wengen et Breuil-Cervinia fait et montré (b0f4503, 775ad81 ; paquets d'essai b29_v3), avis attendu. Ensuite Grindelwald, Lauterbrunnen, Mürren, Fiesch, Riederalp, Bettmeralp, Valtournenche, versant italien de Chamonix (31 bourgs vides), versants suisses de Chamonix (35) et des Portes du Soleil (73). Macugnaga et Alagna : autre source à trouver. Relevé de la Vallée d'Aoste : CC BY 4.0, mention exigée au README et dans station.json
+- [ ] toits des villages français à plus de 9 km de l'origine : jamais coupés en deux pans (1 525 bâtiments, cinq stations) ; corrigés dans build/batiments_corriges, images de contrôle avant la 0.2.38 (b29_)
 - [ ] gares : téléphériques, télécabines, télésièges fixes, 3S (intérieurs), pylônes ; Capucin et Sancy (détails) ; bas de l'Aiguille du Midi
 - [ ] trains : portes, signal, foule, écran des voyageurs, arrêt audible ; funiculaire des Arcs, téléphérique à deux étages
 - [ ] neige : grains, bourrelets, neige soufflée ; canons à neige ; jalons et panneaux
