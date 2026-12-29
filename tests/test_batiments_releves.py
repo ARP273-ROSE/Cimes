@@ -16,7 +16,7 @@ sys.path.insert(0, str(RACINE / "outils"))
 def test_fiches_de_facade_lisibles():
     bande = re.compile(r"(bois|bois_vertical|tavaillon|pierre|crepi|metal)#[0-9a-f]{6}(/\d+)?")
     balcon = re.compile(r"(aucun|filants|separes|loggias)(#[0-9a-f]{6})?")
-    cles = {"base", "murs", "bas", "haut", "balcons", "cotes", "fenetres", "etages", "toit", "supprimer", "corps", "fleche"}
+    cles = {"base", "murs", "bas", "haut", "balcons", "cotes", "fenetres", "etages", "toit", "supprimer", "corps", "fleche", "tours"}
     for f in FICHES.glob("*.json"):
         c = json.loads(f.read_text(encoding="utf-8"))
         fiches = list(c["types"].values()) + [b for b in c["batiments"].values() if isinstance(b, dict)]
@@ -137,6 +137,8 @@ def test_tour_non_confirmee_ecretee():
 
 def test_pan_sans_coin_hors_des_hauteurs_lues():
     """Toit à quatre pans pris pour un seul pan raide : les coins restent dans les hauteurs lues, un vrai pan ne bouge pas."""
+    pytest.importorskip("numpy")
+    pytest.importorskip("shapely")
     import batiments_releves as B
     q = B.V.Polygon([(0, 0), (20, 0), (20, 14), (0, 14)])
     x, z = (v.ravel() for v in np.meshgrid(np.arange(0.5, 20), np.arange(0.5, 14)))
@@ -146,3 +148,15 @@ def test_pan_sans_coin_hors_des_hauteurs_lues():
     assert max(y) < croupe.max() + 1.1 and min(y) > croupe.min() - 1.1
     pan = (110.0, 0.3, -0.2)
     assert B.borner(q, pan, x, z, pan[0] + pan[1] * x + pan[2] * z) == pan
+
+
+def test_cage_ronde_seulement():
+    import math
+    pytest.importorskip("numpy")
+    pytest.importorskip("shapely")
+    import batiments_releves as B
+    rond = [(2.5 * math.cos(k * math.pi / 5), 2.5 * math.sin(k * math.pi / 5)) for k in range(10)]
+    assert B.ronde(rond, 27.0)
+    assert not B.ronde(rond, 5.0)
+    assert not B.ronde([(0, 0), (5, 0), (5, 4), (0, 4)], 27.0)
+    assert not B.ronde([(10 * x, 10 * z) for x, z in rond], 27.0)
