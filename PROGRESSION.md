@@ -7,7 +7,7 @@
 - **Une demande n'est cochée que si les cinq points sont faits** : (1) reportage, photo ou mesure regardés avant de dessiner ; (2) défaut reproduit, puis disparu, avec un banc ou un essai qui le garde ; (3) même défaut cherché dans les onze stations ; (4) vu à l'écran, image avant / après montrée à l'utilisateur quand c'est visible ; (5) `docs/LISTE_NOUVELLE_STATION.md` complétée si une nouvelle station pouvait l'avoir.
 - Ce qui n'est pas vérifié est écrit « non vu », « non écouté » ou ESTIMÉ.
 - Un agent par famille de fichiers, jamais deux sur le même fichier. Aucune vitesse de remontée diminuée. Accélérations des funiculaires, téléphériques et téléskis : pas sans demander.
-- Validé, ne plus toucher : Perdrix 1974, pylône du Funitel 3 Vallées, sons du vent, de la glisse et du train du Gornergrat.
+- Validé, ne plus toucher : tapis et gares de la Perdrix 1974 (cabine et pince rouvertes le 30/12, R40), pylône du Funitel 3 Vallées, sons du vent, de la glisse et du train du Gornergrat.
 - Publication : le jeu d'abord, les stations ensuite ; paquets faits par `outils/fabriquer_station.py`, contrôlés par `outils/controler_station.py`, essayés seuls.
 
 ### LOT 1 — Réparer la 0.2.38 (en cours, passe avant tout)
@@ -59,8 +59,11 @@
 **2.5 Sancy d'autrefois** (tk30_)
 - [ ] R14 téléskis Dore 1 et Dore 2 remis, au choix ancien / actuel
 - [ ] R4 anciennes pistes du Sancy au sommet du Capucin et au village ; téléski des Pradets (1955)
-- [ ] R37 (q1_) Perdrix 1974 : grande vitesse 3,4 m/s au pupitre et pour ranger les cabines, marche normale 2,5 m/s (reportage 1082) ; aucun changement de forme
-- [ ] R38 (q1_, fu30_) Perdrix, pylône 2 : galets de compression à vérifier sur photos et par le calcul, pour la télécabine de 1974 et pour le funitel
+
+**2.5 bis Perdrix de 1974** (pe30_ ; images montrées à l'utilisateur avant toute publication)
+- [ ] R40 cabine aux vraies cotes et proportions (plans, photos) ; pince Müller à vis bien plus détaillée et animée pour de vrai
+- [ ] R37 Perdrix 1974 : grande vitesse 3,4 m/s au pupitre et pour ranger les cabines, marche normale 2,5 m/s (reportage 1082) ; aucun changement de forme
+- [ ] R38 Perdrix, pylône 2 : galets de compression à vérifier sur photos et par le calcul, pour la télécabine de 1974 et pour le funitel (funitel : fu30_)
 
 **2.6 Logos** (lo30_ : inventaire et dessins d'abord ; pose sur les cabines quand 2.1 et 2.2 les libèrent)
 - [ ] R1 logos partout comme en vrai : inventaire par station sur photos, puis cabines, sièges, gares, panneaux ; redessinés par nous
