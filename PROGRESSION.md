@@ -67,6 +67,7 @@
 - [ ] R42 (tk30_) retirer les deux demi-cercles en tête des pylônes de téléskis débrayables, qui n'existent pas
 - [ ] R43 (fe30_) fermeture : plus personne n'entre, sur aucun type ; banderole « fermé » devant l'entrée ; un téléski tourne jusqu'à la dernière perche rembobinée, puis s'arrête
 - [ ] R44 (pe30_) garages de la Perdrix 1974 : demi-tours ajoutés du côté où le plan n'en montre pas, rail continu ; rangement vérifié par le vrai bouton avec le paquet seul
+- [ ] R45 (pe30_) Perdrix 1974, gare du haut : roue de retour et quatre poulies du contrepoids remises à leur vraie place, d'après le plan et les deux photos, comparées du même point de vue
 
 **2.6 Logos** (lo30_ : inventaire et dessins d'abord ; pose sur les cabines quand 2.1 et 2.2 les libèrent)
 - [ ] R1 logos partout comme en vrai : inventaire par station sur photos, puis cabines, sièges, gares, panneaux ; redessinés par nous
