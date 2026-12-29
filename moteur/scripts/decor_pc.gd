@@ -214,6 +214,8 @@ var eglises: Eglises = null
 var _n_releves: int = 0
 var _n_lampes: int = 0
 var _lampes_case: Dictionary = {}
+var _murs_case: Dictionary = {}                # case de CASE_MUR m → contours relevés qui la touchent, à 1,5 m près
+const CASE_MUR: float = 16.0
 var _n_releves_ecartes: int = 0
 var _releves_ecartes: Array = []
 
@@ -246,6 +248,7 @@ func _poser_releves(liste: Array = releves.batiments, carre: Variant = null) -> 
 			var co: Dictionary = b["corps"][j]
 			var pts: PackedVector2Array = co["pts"]
 			var c: Vector2 = _centre(pts)
+			_ranger_mur(pts)
 			var ys: Vector2 = Vector2(INF, -INF)
 			for y in (co["sols"] as PackedFloat32Array):
 				ys = Vector2(minf(ys.x, y), maxf(ys.y, y))
@@ -261,6 +264,14 @@ func _poser_releves(liste: Array = releves.batiments, carre: Variant = null) -> 
 		if Time.get_ticks_msec() - t0 > tranche_ms:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_msec()
+	# (voisins cherchés par case de R_RECALER m : tout le village relu pour chaque maison coûtait des secondes aux 3 Vallées)
+	var par_lieu: Dictionary = {}
+	for b in liste:
+		if b.has("y"):
+			var kv: Vector2i = Vector2i(((b["c"] as Vector2) / R_RECALER).floor())
+			if not par_lieu.has(kv):
+				par_lieu[kv] = []
+			(par_lieu[kv] as Array).append(b)
 	for b in liste:
 		if not b.has("y"):
 			continue
@@ -269,9 +280,12 @@ func _poser_releves(liste: Array = releves.batiments, carre: Variant = null) -> 
 			pres = pres or (b["c"] as Vector2).distance_squared_to(pg) < R_RECALER * R_RECALER
 		if pres:
 			var autour: Array = []
-			for b2 in liste:
-				if b2.has("y") and (b2["c"] as Vector2).distance_squared_to(b["c"]) < R_RECALER * R_RECALER:
-					autour.append(b2)
+			var k1: Vector2i = Vector2i(((b["c"] as Vector2) / R_RECALER).floor())
+			for dx in range(-1, 2):
+				for dz in range(-1, 2):
+					for b2 in par_lieu.get(k1 + Vector2i(dx, dz), []):
+						if (b2["c"] as Vector2).distance_squared_to(b["c"]) < R_RECALER * R_RECALER:
+							autour.append(b2)
 			BatimentsReleves.recaler(b, autour)
 		if Time.get_ticks_msec() - t0 > tranche_ms:
 			await get_tree().process_frame
@@ -286,15 +300,10 @@ func _poser_releves(liste: Array = releves.batiments, carre: Variant = null) -> 
 				for q in par_case.get(kl + Vector2i(dx, dz), []):
 					if p.distance_squared_to(q) < 256.0:
 						return false
-		if _pres_gare(p) or (sur_piste.is_valid() and bool(sur_piste.call(p))):
-			return false
-		var k0: Vector2i = Vector2i(floori(p.x / CASE_DET), floori(p.y / CASE_DET))
-		for dx in range(-1, 2):
-			for dz in range(-1, 2):
-				for e2 in _cases_det.get(k0 + Vector2i(dx, dz), []):
-					if (e2 as Array).size() > 8 and p.distance_squared_to(_centre(e2[0])) < 10000.0 and _pres_contour(p, e2[0], 1.5):
-						return false
-		return true
+		for mur in _murs_case.get(Vector2i(floori(p.x / CASE_MUR), floori(p.y / CASE_MUR)), []):
+			if _pres_contour(p, mur, 1.5):
+				return false
+		return not _pres_gare_case(p) and not (sur_piste.is_valid() and bool(sur_piste.call(p)))
 	for b in liste:
 		if b.has("y") and BatimentsReleves.eclairer(b, _sol, libre):
 			var pl: Vector2 = b["mat"][0]
@@ -305,6 +314,23 @@ func _poser_releves(liste: Array = releves.batiments, carre: Variant = null) -> 
 			await get_tree().process_frame
 			t0 = Time.get_ticks_msec()
 	_n_lampes += lampes.size()
+
+
+## Range un contour relevé dans les cases qu'il touche, 1,5 m autour compris.
+func _ranger_mur(pts: PackedVector2Array) -> void:
+	var mi: Vector2 = Vector2(INF, INF)
+	var ma: Vector2 = Vector2(-INF, -INF)
+	for p in pts:
+		mi = mi.min(p)
+		ma = ma.max(p)
+	var k0: Vector2i = Vector2i(((mi - Vector2(1.5, 1.5)) / CASE_MUR).floor())
+	var k1: Vector2i = Vector2i(((ma + Vector2(1.5, 1.5)) / CASE_MUR).floor())
+	for kx in range(k0.x, k1.x + 1):
+		for kz in range(k0.y, k1.y + 1):
+			var k: Vector2i = Vector2i(kx, kz)
+			if not _murs_case.has(k):
+				_murs_case[k] = []
+			(_murs_case[k] as Array).append(pts)
 
 
 static func _pres_contour(p: Vector2, pts: PackedVector2Array, r: float) -> bool:
@@ -329,14 +355,14 @@ func _releve_sur_gare(b: Dictionary) -> bool:
 			s += pts[i].cross(pts[(i + 1) % pts.size()]) * 0.5
 		s = absf(s)
 		tout += s
-		for pa in _ailes_gares:
+		for pa in _proches(c)[1]:
 			if c.distance_to(pa[0]) < 150.0 and not Geometry2D.intersect_polygons(pts, pa).is_empty():
 				return true
-		if _pres_gare(c):
+		if _pres_gare_case(c):
 			dessus += s
 		else:
 			for p in pts:
-				if _pres_gare(p):
+				if _pres_gare_case(p):
 					dessus += 0.5 * s
 					break
 	return dessus > 0.33 * tout
@@ -345,8 +371,8 @@ func _releve_sur_gare(b: Dictionary) -> bool:
 const DEMI_GARE: float = 11.0                  # m, demi-largeur d'une gare dessinée — ESTIMÉ
 
 
-func _pres_gare(q: Vector2) -> bool:
-	for e in _emprises:
+func _pres_gare(q: Vector2, parmi: Array = _emprises) -> bool:
+	for e in parmi:
 		if q.distance_to(e[3]) > float(e[4]):
 			continue
 		var inv: Transform3D = e[0]
@@ -355,6 +381,39 @@ func _pres_gare(q: Vector2) -> bool:
 		if absf(l.x) < DEMI_GARE and ((-l.z > -lgare and -l.z < 8.0) or (-l.z > float(e[1]) - 8.0 and -l.z < float(e[1]) + lgare)):
 			return true
 	return false
+
+
+## Gares et ailes à regarder dans une case de CASE_PRES m : [emprises, ailes] (fil principal seulement ; même réponse que
+## _pres_gare, qui relisait les 160 remontées des 3 Vallées pour chaque coin de chaque maison, 29/12/2026).
+const CASE_PRES: float = 32.0
+var _cases_pres: Dictionary = {}
+
+
+func _proches(q: Vector2) -> Array:
+	var k: Vector2i = Vector2i(floori(q.x / CASE_PRES), floori(q.y / CASE_PRES))
+	if _cases_pres.has(k):
+		return _cases_pres[k]
+	var c: Vector2 = (Vector2(k) + Vector2(0.5, 0.5)) * CASE_PRES
+	var r: float = CASE_PRES * 0.75            # (demi-diagonale : 0,71)
+	var gares: Array = []
+	for e in _emprises:
+		if c.distance_to(e[3]) > float(e[4]) + r:
+			continue
+		var inv: Transform3D = e[0]
+		var l: Vector3 = inv * Vector3(c.x, inv.origin.y, c.y)
+		var lgare: float = float(e[2]) + 6.0
+		if absf(l.x) < DEMI_GARE + r and ((-l.z > -lgare - r and -l.z < 8.0 + r) or (-l.z > float(e[1]) - 8.0 - r and -l.z < float(e[1]) + lgare + r)):
+			gares.append(e)
+	var ailes: Array = []
+	for pa in _ailes_gares:
+		if c.distance_to(pa[0]) < 150.0 + r:
+			ailes.append(pa)
+	_cases_pres[k] = [gares, ailes]
+	return _cases_pres[k]
+
+
+func _pres_gare_case(q: Vector2) -> bool:
+	return _pres_gare(q, _proches(q)[0])
 
 
 ## (fil de travail) Un élément des listes _bati_a_faire et _cases_det.
@@ -682,6 +741,7 @@ func _gares_pres(p: Vector2) -> Array:
 func _relever_gares() -> void:
 	_emprises.clear()
 	_ailes_gares.clear()
+	_cases_pres.clear()
 	for lg0 in lignes:
 		if is_instance_valid(lg0):
 			var xg: Transform3D = (lg0 as Node3D).global_transform

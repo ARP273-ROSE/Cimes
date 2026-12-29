@@ -95,7 +95,8 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 
 **Étape 7 — beauté et ambiance, une famille à la fois, sur toutes les stations**
 - [ ] villages de Suisse et d'Italie (Italie demandée par l'utilisateur le 29/12) : pilote Zermatt, Wengen et Breuil-Cervinia fait et montré (b0f4503, 775ad81 ; paquets d'essai b29_v3), avis attendu. Ensuite Grindelwald, Lauterbrunnen, Mürren, Fiesch, Riederalp, Bettmeralp, Valtournenche, versant italien de Chamonix (31 bourgs vides), versants suisses de Chamonix (35) et des Portes du Soleil (73). Macugnaga et Alagna : autre source à trouver. Relevé de la Vallée d'Aoste : CC BY 4.0, mention exigée au README et dans station.json
-- [ ] toits des villages français à plus de 9 km de l'origine : jamais coupés en deux pans (1 525 bâtiments, cinq stations) ; corrigés dans build/batiments_corriges, images de contrôle avant la 0.2.38 (b29_)
+- [x] toits des villages français à plus de 9 km de l'origine coupés en deux pans (997f8f6, 1 525 bâtiments) ; `batiments.bin` des 3 Vallées, refusé en bloc par le jeu pour un seul pan trop raide, accepté (3 884 posés) ; les onze stations chargées sur PC sans erreur (29/12)
+- [x] pose des bâtiments relevés : murs, voisins et gares cherchés par case, même résultat au bâtiment près ; 3 Vallées 21,8 → 8,6 s de lecture, décor complet 31 → 18 s ; Chamonix 14,5 → 11 s
 - [ ] gares : téléphériques, télécabines, télésièges fixes, 3S (intérieurs), pylônes ; Capucin et Sancy (détails) ; bas de l'Aiguille du Midi
 - [ ] trains : portes, signal, foule, écran des voyageurs, arrêt audible ; funiculaire des Arcs, téléphérique à deux étages
 - [ ] neige : grains, bourrelets, neige soufflée ; canons à neige ; jalons et panneaux
