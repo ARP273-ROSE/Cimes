@@ -76,6 +76,7 @@
 - [ ] mettre dans les paquets : build/decor_voisins2 (villages et arbres suisses et italiens, faits et mesurés)
 
 **2.9 Fluidité et chargement** (q2_)
+- [ ] R36 écran de chargement : cabines de nouveau synchronisées avec la barre de progression ; poulies des gares du haut et du bas bien placées et tournant à la vitesse du câble
 - [ ] mesurer d'abord : relevé d'une machine à quatre cœurs avec la 0.2.35, Chamonix avec décor sous Windows, coût d'un panneau de plan
 - [ ] gel de 1,6 s à l'entrée du skieur (3 Vallées) ; temps d'affichage ; bâtiments des Portes du Soleil (+8,7 % d'appels) ; vérification et lecture du décor (7,5 s)
 - [ ] chargement, restes : gain du contrôle HD en parallèle ; une image de 1,2 s par chargement (la première ?) ; mémoire vive au pire 3,9 Go à Chamonix (à surveiller sur 8 Go) ; PC lent réel ; web : remontée voisine posée après l'écran
