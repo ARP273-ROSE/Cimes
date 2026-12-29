@@ -42,7 +42,7 @@ const COULEURS: Dictionary = {
 	"joint": [Color(0.04, 0.04, 0.04), 0.9, 0.0],
 	# d'après photos de lignes Doppelmayr (Commons, Bürserberg 2024) :
 	"galva_pylone": [Color(0.66, 0.68, 0.69), 0.55, 0.75],     # acier galvanisé brut, mat
-	"galva_mat": [Color(0.53, 0.51, 0.46), 0.85, 0.20],        # galvanisé vieilli, gris moyen sans reflet (photos de funitel)
+	"galva_mat": [Color(0.49, 0.51, 0.49), 0.88, 0.20],        # galvanisé vieilli, gris moyen sans reflet (photos de funitel)
 	"galva_patine": [Color(0.55, 0.53, 0.48), 0.75, 0.55],     # flasques ternies, rouille légère
 	"galva_sombre": [Color(0.34, 0.35, 0.35), 0.62, 0.60],     # flasques de balancier patinées (modèle 2026)
 	"garniture": [Color(0.80, 0.78, 0.70), 0.70, 0.0],         # garniture de galet claire
