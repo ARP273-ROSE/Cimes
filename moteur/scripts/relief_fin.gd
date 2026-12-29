@@ -20,6 +20,8 @@ extends Node3D
 ## quand elle s'est éloignée de son centre ; au-delà, les tuiles, recalées sur les mêmes
 ## altitudes aux nœuds à 25 m.
 
+const BatimentsReleves = preload("res://scripts/batiments_releves.gd")
+const Eglises = preload("res://scripts/eglises.gd")
 const KF: int = 5                    # grille du dépôt : 5,00 m
 const KHD: int = 25                  # pack haute définition : 1,00 m
 const KMOYEN: int = 10               # voie moyenne : 2,50 m, sans la grille au mètre en mémoire
@@ -548,11 +550,31 @@ func _preparer_hd(r: ReliefBuilder, h0: PackedFloat32Array, h_retouche: PackedFl
 		var caps_foret: PackedFloat32Array = caps.duplicate()
 		caps_foret.append_array(PistesPlus.couloirs())       # (anciennes pistes : clairières d'époque)
 		_cases_arbres = []
+		if n.has_method("set_decor"):          # (ni toit ni chaussée sous un arbre ; ancien module de calcul : comme avant)
+			var f_decor: String = DonneesStation.chemin("decor.bin", "res://data/station/decor.bin")
+			n.call("set_decor", FileAccess.get_file_as_bytes(f_decor) if f_decor != "" and FileAccess.file_exists(f_decor) else PackedByteArray(),
+				BatimentsReleves.octets(), _emprises_eglises())
 		for fa in f_arbres:
 			_cases_arbres.append_array(n.call("foret", fa, _hn, NJ, NI, X0, Z0, PX, PZ, caps_foret, rects))
 		blocs_arbres = ReliefForet.preparer_blocs(_cases_arbres)
 		print("[ReliefHD] forêt : %d cases, %d ms" % [_cases_arbres.size(), (Time.get_ticks_usec() - t4) / 1000])
 	r.avance_prepa = 1.0
+
+
+## Quatre coins (x, z) par église de la station : elles ne sont pas toutes dans decor.bin.
+static func _emprises_eglises() -> PackedFloat32Array:
+	var res: PackedFloat32Array = PackedFloat32Array()
+	var lues: Eglises = Eglises.new()
+	lues.lire(Eglises.octets())
+	for e in lues.eglises:
+		var u: Vector2 = e["axe"]
+		var v: Vector2 = Vector2(-u.y, u.x)
+		var b: Array = e["r"]
+		for coin in [[0, 2], [1, 2], [1, 3], [0, 3]]:
+			var p: Vector2 = e["c"] + u * float(b[coin[0]]) + v * float(b[coin[1]])
+			res.append_array(PackedFloat32Array([p.x, p.y]))
+	lues.free()
+	return res
 
 
 const RACCORD_R0: float = 12.0        # couloir d'une ligne, au-delà de sa demi-voie : le sol réglé
