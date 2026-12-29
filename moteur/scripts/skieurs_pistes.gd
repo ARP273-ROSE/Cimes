@@ -767,8 +767,12 @@ func _quai_cabines(lg: LigneRemontee, aval: bool, n_c: Array) -> void:
 				var n_d: int = _descendus.size()
 				_sortir_a_pied(p, o, fond, 1.6, 10.0, not aval or inter)
 				# (gare à l'étage : ils s'arrêtent au fond de la halle, hors de vue — au-delà, c'est le vide)
-				if etage and _descendus.size() > n_d:
-					_descendus[-1]["e_quai"] = clampf(float(cotes_h["zf"]) - 1.0 - (lg.global_transform.affine_inverse() * p).z, 0.5, 10.0)
+				# (halle à tapis de convoyage, longue : passé 10 m, ils descendaient vers la neige dans la halle même, enfoncés
+				# dans le sol jusqu'au cou ; ils vont au fond)
+				var longue: bool = lg.trainage != null and not cotes_h.is_empty()
+				if (etage or longue) and _descendus.size() > n_d:
+					var z_l: float = (lg.global_transform.affine_inverse() * p).z
+					_descendus[-1]["e_quai"] = clampf(float(cotes_h["zf"]) - 1.0 - (z_l if aval else -L - z_l), 0.5, 30.0 if longue else 10.0)
 					_descendus[-1]["tph"] = true
 				if moderne and _descendus.size() > n_d:
 					_descendus[-1]["quai"] = [lg, aval, y]
