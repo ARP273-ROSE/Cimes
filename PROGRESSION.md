@@ -69,6 +69,7 @@
 - [ ] R44 (pe30_) garages de la Perdrix 1974 : demi-tours ajoutés du côté où le plan n'en montre pas, rail continu ; rangement vérifié par le vrai bouton avec le paquet seul
 - [ ] R45 (pe30_) Perdrix 1974, gare du haut : roue de retour et quatre poulies du contrepoids remises à leur vraie place, d'après le plan et les deux photos, comparées du même point de vue
 - [ ] R46 (tk30_) guides de file : un seul parcours continu de l'entrée à l'embarquement, borne des forfaits dedans, rien en travers ; contrôlé sur tous les téléskis, puis sur les télésièges
+- [ ] R49 (pe30_) même cabine de 1974 (ACL 6 places) sur Charlannes et les deux tronçons de La Grave : reportages 3058 et 15, pince fixe et chariot propres à chaque ligne
 
 **2.6 Logos** (lo30_ : inventaire et dessins d'abord ; pose sur les cabines quand 2.1 et 2.2 les libèrent)
 - [ ] R1 logos partout comme en vrai : inventaire par station sur photos, puis cabines, sièges, gares, panneaux ; redessinés par nous
@@ -112,6 +113,7 @@
 - [ ] certificats de l'installeur (signature Windows) : à étudier, coût à présenter avant
 
 ### LOT 4 — Rangement et fermeture, la fin
+- [ ] véhicules visibles une fois rangés, dans un garage dessiné : aujourd'hui aucune des 209 lignes à garage ne les montre, ils disparaissent à l'aiguillage ; partir de la pièce écrite pour la Perdrix 1974 (R44)
 - [ ] *Choix proposés le 28/12, à défaut d'avis contraire de l'utilisateur* : sans garage connu, véhicules laissés sur le câble ; rangement en durée réelle près du joueur, d'un coup ailleurs ; fermeture automatique à l'heure, réglable ; l'hôte ferme, chacun peut rallumer ; « sortir une cabine » lance celles gardées à quai ; remontée oubliée : une pique, pas d'arrêt.
 - [ ] *Cinq rangements* : tassés dans les voies et le contour des deux gares ; garage accolé, en bas ou en haut ; garage souterrain (rampe ou chaîne) ; mixte ou partiel (le reste demeure en ligne) ; rien (pinces fixes, téléphériques, funiculaires, trains : ils s'arrêtent, à quai quand c'est le cas réel). Perches débrayables : au magasin, déjà fait.
 - [ ] *Fermeture d'une remontée* : dernier embarquement → portillons fermés → la ligne se vide de ses passagers → véhicules rentrés un par un au pas de la gare → câble ralenti puis arrêté → lumières. Un véhicule reste à quai en bas et un en haut, portes ouvertes, non lancé. Jamais d'arrêt avec quelqu'un en ligne ; durée réelle (au moins un tour de câble) ou accélérée au choix.
