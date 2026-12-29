@@ -73,7 +73,7 @@ func _cabine(lg: LigneRemontee, ouvertes: bool) -> int:
 			continue
 		var x: float = z[1]
 		var l: float = z[2]
-		var reste: float = l - x - LigneRemontee.L_FREIN
+		var reste: float = l - x - lg.l_frein()
 		if ouvertes and x > l * 0.55 and reste > 4.0:
 			return i
 		if not ouvertes and reste > 0.4 and reste < 1.6:
@@ -219,7 +219,7 @@ func _cabine_fermee(lg: LigneRemontee) -> int:
 		var z: Array = lg.zone(lg._vehicules[i][1])
 		if z[0] != "gare_aval" or not lg.vehicule_a_jour(i):
 			continue
-		var reste: float = float(z[2]) - float(z[1]) - LigneRemontee.L_FREIN
+		var reste: float = float(z[2]) - float(z[1]) - lg.l_frein()
 		if reste < -0.2 and reste > -1.2:
 			return i
 	return -1

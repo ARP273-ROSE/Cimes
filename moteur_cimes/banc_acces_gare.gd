@@ -170,7 +170,7 @@ func _tick() -> void:
 		_d_min = INF
 		if _k >= _pts.size():
 			sk.entree = Vector2.ZERO
-			var h: float = p.y - _lg.global_position.y - _lg.terrain(0.0)
+			var h: float = p.y - _lg.global_position.y - _lg.terrain(0.0) - LigneRemontee.GareTcdModerne.haut_monde(_lg, true, p)
 			var haut: bool = bool(_essais[_e][2])
 			_verif("%s : %s" % [nom, "jusqu'au quai" if _essais == AU_SOL else "rampe parcourue de bout en bout"], (absf(h) < 0.25) if haut else (h < -1.5),
 				"arrivée %.2f m %s quai, toujours %s" % [absf(h), "sous le" if h < 0.0 else "au-dessus du", "à ski" if sk.chausse else "à pied"])

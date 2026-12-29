@@ -133,6 +133,7 @@ func _tick() -> void:
 				for k in a.trim_prefix("--pylones=").split(","):
 					var d: float = float(_lg.pylones[int(k)]["d"])
 					var y: float = _lg.y_cable(d) - _lg.terrain(0.0)
+					print("pylône %s : à %.0f m, dessin %s" % [k, d, str(PyloneFunitel.fiche(_lg.reglage("dessin_pylones", {}), d))])
 					_vues.append(["p%02d" % int(k), PackedFloat64Array([4.5, y - 3.5, d - 24.0, 0.0, y - 3.0, d, 62.0])])
 		if _amont:
 			_skieur_a_l_amont()

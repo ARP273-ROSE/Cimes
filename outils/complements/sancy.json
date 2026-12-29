@@ -636,6 +636,7 @@
    "motrice": "aval",
    "source": "gares et pylônes situés sur la photo aérienne de 2004 (IGN) ; fiche de la remontée (démontée en 2008)",
    "estime": [
+    "nombre de cabines : 123 demandées par 36 m et 1 500 personnes par heure à 2,5 m/s, 110 en service d'après le reportage ; espacements relevés 36, 52 et 100 m",
     "voie",
     "diametre_cable",
     "hauteur des pylônes"
@@ -703,7 +704,7 @@
   },
   "tcd6_perdrix": {
    "caisse": "annees70", "quai_aval": 1305.2, "quai_amont": 1788.0, "alt_cables": [[0, 1308.8], [18, 1791.7]],
-   "dessin_pylones": {"forme": "tripode", "matiere": "blanc_plaque", "troncons": [{"de": 0, "a": 40, "forme": "fut", "matiere": "blanc_plaque", "matelas": true}, {"de": 1300, "a": 1900, "forme": "portique", "matiere": "acier_noir", "matelas": true}, {"de": 1900, "a": 4000, "forme": "suspendu", "matiere": "tole_brune"}]},
+   "dessin_pylones": {"forme": "tripode", "matiere": "blanc_plaque", "troncons": [{"de": 0, "a": 40, "forme": "fut", "matiere": "blanc_plaque", "matelas": true}, {"de": 535, "a": 556, "forme": "tripode", "matiere": "blanc_plaque", "sans_potence": true}, {"de": 880, "a": 908, "forme": "tripode", "matiere": "blanc_plaque", "anemometre": true}, {"de": 1300, "a": 1900, "forme": "portique", "matiere": "acier_noir", "matelas": true}, {"de": 1900, "a": 4000, "forme": "suspendu", "matiere": "tole_brune"}]},
    "halles": {
     "aval": {"murs": [{"h": 3.4, "m": "crepi_gris"}, {"h": 2.7, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}], "avant": [{"h": 2.6, "m": "crepi_gris"}, {"h": 2.4, "m": "vitrage_sombre", "cadre": "bois_grise", "pas": 1.3}, {"h": 1.1, "dx": 0.5, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}],
      "ailes": [{"x": -17.3, "z": 16.2, "y": -2.8, "l": 19.0, "p": 31.0, "h": 8.85, "murs": [{"h": 1.1, "m": "bois_meleze", "cadre": "bois_fonce", "pas": 0.6}, {"h": 1.3, "m": "vitrage_sombre", "cadre": "bois_fonce", "pas": 2.4}, {"h": 0.4, "m": "beton"}, {"h": 0.7, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}, {"h": 3.5, "dx": 0.45, "m": "vitre", "cadre": "blanc_plaque", "pas": 1.5}, {"h": 1.85, "dx": 0.2, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.4}], "toit": "toit_bardeaux", "garage": {"y": 2.8, "voies": 4, "cabines": 9, "plein": [4.1, 8.0], "plein_m": "crepi_gris"}}],
