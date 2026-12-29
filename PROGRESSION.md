@@ -54,7 +54,7 @@
 - [ ] R14 téléskis Dore 1 et Dore 2 remis, au choix ancien / actuel
 - [ ] R4 anciennes pistes du Sancy au sommet du Capucin et au village ; téléski des Pradets (1955)
 
-**2.6 Logos** (agent à lancer dès que 2.1 ou 2.2 libère les cabines)
+**2.6 Logos** (lo30_ : inventaire et dessins d'abord ; pose sur les cabines quand 2.1 et 2.2 les libèrent)
 - [ ] R1 logos partout comme en vrai : inventaire par station sur photos, puis cabines, sièges, gares, panneaux ; redessinés par nous
 
 **2.7 Gares et remontées, derniers défauts** (q1_)
@@ -75,7 +75,7 @@
 - [ ] chargement, restes : gain du contrôle HD en parallèle ; une image de 1,2 s par chargement (la première ?) ; mémoire vive au pire 3,9 Go à Chamonix (à surveiller sur 8 Go) ; PC lent réel ; web : remontée voisine posée après l'écran
 - [ ] `ligne_remontee.gd` proche de sa taille limite : à découper
 
-**2.10 Publier la 0.2.39** : journal, aide, empreintes, suite complète, onze paquets, onze pages, essai de mise à jour sous Windows, message à la session du funiculaire
+**2.10 Publier la 0.2.39** : journal, aide, empreintes, suite complète, onze paquets, onze pages, essai de mise à jour ET d'installation neuve sous Windows (jamais faite pour la 0.2.38), message à la session du funiculaire
 
 ### LOT 3 — Solidité : ce qui reste des chantiers déjà livrés
 - [ ] funitels, restes : galets de la Grande Rochette ESTIMÉS, ceux du Pic Blanc sans source ; Marmottes 3 à 2,83° par galet (second pylône absent de la carte) ; gares du Funitel 3 Vallées et de Grand Fond amont environ 5 m trop basses ; pylône amont du Funitel 3 Vallées ; rappel de roulis des deux câbles absent du noyau C++ (le gabarit est donc optimiste) ; sons non réécoutés ; paquets des 3 Vallées, des Arcs – La Plagne et de l'Oisans à refaire
