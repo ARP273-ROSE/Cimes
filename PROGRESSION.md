@@ -54,6 +54,7 @@
 - [ ] R31 file d'attente placée devant le départ, jamais dans le réservoir à perches (tous les téléskis)
 - [ ] R32 réservoir des téléskis à perches débrayables : nombre de perches conservé, aux trois quarts vide en pleine marche, selon la longueur de la ligne et l'espacement
 - [ ] R33 douille articulée sur les anneaux juste après la prise du câble, au lieu d'un angle droit figé
+- [ ] R35 (q1_) bouton d'arrêt d'urgence en haut des téléskis impossible à atteindre : il fallait être presque arrêté à moins de 1,7 m, du côté opposé à la sortie ; le rendre simple, cliquable, et essayé par un vrai trajet de joueur
 
 **2.5 Sancy d'autrefois** (tk30_)
 - [ ] R14 téléskis Dore 1 et Dore 2 remis, au choix ancien / actuel
