@@ -1,6 +1,7 @@
 ## Gares à tapis roulants et rampes (GareTapis, réglage « trainage ») : contrôle de ce que le joueur voit.
 ## Pendant --duree secondes de marche, à chaque image et pour chaque cabine des deux gares :
-##   appui       écart entre le dessous de la caisse et le dessus du tapis (posée : moins de 1 cm, ni vide ni traversée)
+##   appui       écart entre le dessous de la caisse et la bande, tous les 5 cm du plat (moins de 3 mm, ni vide ni traversée) ;
+##               galets enfoncés sous elle, effort de leurs ressorts ; bande remontée derrière ; pente de l'entrée
 ##   vitesse     distance parcourue / temps, comparée au tapis (0,6 m/s), au contour, au bas du lanceur
 ##   balancement angle de la caisse posée ; écart entre deux cabines voisines (jamais l'une dans l'autre)
 ##   énergie     dans la descente : v² / 2 + g h constant (gravité seule), à 2 % près
@@ -21,9 +22,23 @@ var _attente: int = 0
 var _ok: bool = true
 var _avant: Dictionary = {}
 var _n_appui: int = 0
+var _n_caisse: int = 0
 var _pire_vide: float = -1.0
 var _pire_traverse: float = -1.0
 var _pire_angle: float = 0.0
+var _enfonce: Vector2 = Vector2(99.0, -99.0)     # course des galets sous la caisse (m)
+var _effort: Vector2 = Vector2(1.0e9, 0.0)       # N sous une caisse
+var _galets_n: Vector2i = Vector2i(99, 0)
+var _pire_pente: float = 0.0
+var _pire_saut: float = 0.0                      # vitesse d'enfoncement d'un galet (m/s)
+var _total: Vector2 = Vector2(1.0e9, 0.0)        # N, tous tronçons ensemble, jonctions comprises
+var _total_avant: Dictionary = {}
+var _pire_a_coup: float = 0.0                    # N d'une image à la suivante
+var _doubles: int = 0                            # images où la caisse porte sur deux tronçons à la fois
+var _par_lieu: Dictionary = {}                    # cabines par lieu, cumulées sur les images
+var _n_images: int = 0
+var _trous: int = 0                              # images où la caisse, entre deux bandes, ne touche rien
+var _h_avant: Dictionary = {}
 var _pire_v_tapis: float = 0.0
 var _v_contour: Array = [99.0, 0.0]
 var _v_bas: Array = [99.0, 0.0]
@@ -121,9 +136,11 @@ func _cout() -> void:
 func _mesurer(dt: float) -> void:
 	var tr: RefCounted = _lg.trainage
 	var par_gare: Dictionary = {}
+	_n_images += 1
 	for i in range(_lg._vehicules.size()):
 		var s: float = _lg._vehicules[i][1]
 		var z: Array = _lg.zone(s)
+		_par_lieu[z[0]] = int(_par_lieu.get(z[0], 0)) + 1
 		var cle: String = str(i)
 		if z[0] == "ligne":
 			_avant.erase(cle)
@@ -156,15 +173,65 @@ func _mesurer(dt: float) -> void:
 			if caisse == null:
 				continue
 			var bas: Vector3 = caisse.global_transform * Vector3(0, -2.17, 0)
-			for e in tr._rubans:
-				if e[8] != "tapis":
-					continue
+			var touche: bool = false
+			var f_tot: float = 0.0
+			var troncons: int = 0
+			for e in tr._bandes:
 				var q: Vector3 = (e[0] as Node3D).global_transform.affine_inverse() * bas
-				if absf(q.x) < 0.5 and q.z > 0.0 and q.z < float(e[2]) and absf(q.y) < 1.5:
-					_n_appui += 1
-					_pire_vide = maxf(_pire_vide, q.y)
-					_pire_traverse = maxf(_pire_traverse, -q.y)
-					_pire_angle = maxf(_pire_angle, rad_to_deg(maxf(absf(v.phi), absf(v.psi))))
+				var l_b: float = e[3]
+				if absf(q.x) > 0.5 or absf(q.y) > 1.5 or q.z < -tr.DEMI_FOND or q.z > l_b + tr.DEMI_FOND:
+					continue
+				var touche_b: bool = false
+				for k in range((e[1] as MultiMeshInstance3D).multimesh.instance_count / int(e[12])):
+					var zf: float = tr.PAS + k * float(e[4])
+					if absf(zf - q.z) < tr.DEMI_FOND + tr.RACCORD:
+						f_tot += maxf(tr.hauteur_libre(zf, l_b, e[4], e[11]) - tr.hauteur_bande(zf, l_b, e[4], e[8], e[11]), 0.0) * tr.RAIDEUR
+				for k in range(24):
+					var zz: float = q.z + lerpf(-tr.DEMI_FOND, tr.DEMI_FOND, k / 23.0)
+					if zz < 0.0 or zz > l_b:
+						continue
+					var h: float = tr.hauteur_bande(zz, l_b, e[4], e[8], e[11])
+					_pire_traverse = maxf(_pire_traverse, h - q.y)
+					if tr.hauteur_libre(zz, l_b, e[4], e[11]) >= 0.0:
+						touche = true
+						touche_b = true
+						_n_appui += 1
+						_pire_vide = maxf(_pire_vide, q.y - h)
+				troncons += int(touche_b)
+				if q.z > 1.3 and q.z < l_b - 1.3:
+					var f: float = 0.0
+					var ng: int = 0
+					for k in range((e[1] as MultiMeshInstance3D).multimesh.instance_count / int(e[12])):
+						var zg: float = tr.PAS + k * float(e[4])
+						var c: float = tr.hauteur_libre(zg, l_b, e[4], e[11]) - tr.hauteur_bande(zg, l_b, e[4], e[8], e[11])
+						if absf(zg - q.z) < tr.DEMI_FOND:
+							ng += 1
+							_enfonce = Vector2(minf(_enfonce.x, c), maxf(_enfonce.y, c))
+						if absf(zg - q.z) < tr.DEMI_FOND + tr.RACCORD:
+							f += c * tr.RAIDEUR
+					_effort = Vector2(minf(_effort.x, f), maxf(_effort.y, f))
+					_galets_n = Vector2i(mini(_galets_n.x, ng), maxi(_galets_n.y, ng))
+			_n_caisse += 1
+			_doubles += int(troncons > 1)
+			_total = Vector2(minf(_total.x, f_tot), maxf(_total.y, f_tot))
+			if _total_avant.has(i) and vit >= 0.0:
+				_pire_a_coup = maxf(_pire_a_coup, absf(f_tot - float(_total_avant[i])))
+			_total_avant[i] = f_tot
+			if not touche:
+				_trous += 1
+			_pire_angle = maxf(_pire_angle, rad_to_deg(maxf(absf(v.phi), absf(v.psi))))
+	for e in tr._bandes:
+		var cle_b: int = (e[0] as Object).get_instance_id()
+		var l_e: float = e[3]
+		var hs: PackedFloat64Array = []
+		for k in range(int(l_e / 0.05)):
+			hs.append(tr.hauteur_bande(k * 0.05, l_e, e[4], e[8], e[11]))
+			if k > 0:
+				_pire_pente = maxf(_pire_pente, absf(hs[k] - hs[k - 1]) / 0.05)
+		if _h_avant.has(cle_b):
+			for k in range(hs.size()):
+				_pire_saut = maxf(_pire_saut, absf(hs[k] - _h_avant[cle_b][k]) / dt)
+		_h_avant[cle_b] = hs
 	for g in par_gare:
 		var xs: Array = par_gare[g]
 		xs.sort()
@@ -180,7 +247,11 @@ func _mesurer(dt: float) -> void:
 
 func _bilan() -> void:
 	var tr: RefCounted = _lg.trainage
-	_verif("cabine posée sur le tapis", _n_appui > 100 and _pire_vide < 0.01 and _pire_traverse < 0.01, "%d mesures, vide au pire %.1f mm, traversée au pire %.1f mm" % [_n_appui, _pire_vide * 1000.0, _pire_traverse * 1000.0])
+	_verif("cabine posée sur le tapis", _n_appui > 100 and _pire_vide < 0.003 and _pire_traverse < 0.001, "%d points, vide au pire %.1f mm, traversée au pire %.1f mm" % [_n_appui, _pire_vide * 1000.0, maxf(_pire_traverse, 0.0) * 1000.0])
+	_verif("cabine toujours portée d'une bande à l'autre", _trous == 0, "%d images sans contact sur %d" % [_trous, _n_caisse])
+	_verif("effort continu aux jonctions", _total.x > 100.0 and _pire_a_coup < 40.0, "%.0f à %.0f N sous une caisse, %.0f N au plus d'une image à l'autre, %d images sur deux tronçons" % [_total.x, _total.y, _pire_a_coup, _doubles])
+	_verif("galets enfoncés sous la caisse", _enfonce.x > 0.015 and _galets_n.x >= 2, "%d à %d galets, course %.0f à %.0f mm, effort %.0f à %.0f N" % [_galets_n.x, _galets_n.y, _enfonce.x * 1000.0, _enfonce.y * 1000.0, _effort.x, _effort.y])
+	_verif("entrée sans choc", _pire_pente < 0.15 and _pire_saut < 0.15, "pente de la bande %.1f %% au pire, galet à %.0f mm/s au plus" % [_pire_pente * 100.0, _pire_saut * 1000.0])
 	_verif("cabine stable sur le tapis", _pire_angle < 0.3, "angle au pire %.2f°" % _pire_angle)
 	_verif("vitesse sur le tapis", _pire_v_tapis < 0.02, "écart au pire %.3f m/s de %.2f" % [_pire_v_tapis, tr.v_tapis])
 	_verif("vitesse dans le contour", _v_contour[1] < tr.v_contour + 0.05 and _v_contour[0] > tr.v_tapis - 0.05, "%.2f à %.2f m/s" % _v_contour)
@@ -195,6 +266,10 @@ func _bilan() -> void:
 			k += 1
 	_verif("chaîne du lanceur éteinte", arret and k == 2, "%d chaînes, aucune n'a bougé" % k)
 	_verif("vitesse de ligne inchangée", _lg.vitesse >= 2.499, "%.2f m/s, %d cabines" % [_lg.vitesse, _lg._vehicules.size()])
+	var lieux: PackedStringArray = PackedStringArray()
+	for z in _par_lieu:
+		lieux.append("%s %.1f" % [z, float(_par_lieu[z]) / maxf(_n_images, 1)])
+	print("CABINES %d au total, en moyenne : %s ; boucle %.0f m" % [_lg._vehicules.size(), ", ".join(lieux), _lg.longueur_boucle])
 	print("COUT mise en marche des tapis d'une gare : %.0f µs par image" % (float(_us) / maxf(_appels, 1)))
 	_finir()
 

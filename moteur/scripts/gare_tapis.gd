@@ -1,27 +1,51 @@
 extends RefCounted
 ## Gares de télécabine débrayable d'avant les convoyeurs à pneus (Perdrix 1974 ; réglage de ligne « trainage ») : en ligne
-## droite, le dessous de la cabine appuie sur des tapis roulants ; dans le contour, elle roule par gravité sur un second
+## droite, une bande de caoutchouc sans fin entraîne la cabine par le dessous de sa caisse ; dans le contour, elle roule par gravité sur un second
 ## rail par ses deux ergots, un pneu la reprend ; le ralentisseur est une rampe qui monte, doublée d'une chaîne
 ## anti-retour ; le lanceur est la même rampe qui descend — sa chaîne n'a jamais servi, elle ne tourne pas.
 ##   {"convoyage": 0.6, "contour": 1.0, "bas_lanceur": 2.9 (m/s, mesurés : fiche et texte d'époque),
 ##    "aval" / "amont": {"montee": [longueurs des tapis, du nez vers le fond], "descente": [...], "massif": "moteur" | "contrepoids"}}
 ## Hauteur de la rampe : celle que la gravité demande de « convoyage » à « bas_lanceur », sans frottement (calculée).
+## Tapis : bandes lisses posées sur des galets blancs montés sur ressorts, qui les plaquent sous la caisse. Un tronçon à deux
+## bandes écartées, puis un tronçon à une seule, dans l'axe, qui s'engage entre les deux autres ; à la jonction son tambour
+## est plus bas que le reste (témoignage d'un habitué, photo de l'arrivée en haut ; seconde photo : une seule file au bout du
+## côté départ). À vide une bande est plus haute de COURSE ; la cabine enfonce les galets, ils remontent derrière.
+## Course, effort, forme des ressorts, arbre du tambour central, et tronçons doubles ou simples de la gare du bas : ESTIMÉS.
 ## Longueurs d'après les plans d'époque, l'écart des deux voies pour échelle ; autres cotes ESTIMÉES sur photos.
 
 const G: float = 9.81
 const X_PLAT: float = 1.5              # m de plat au nez : la crémaillère y ouvre ou ferme les pinces
 const X_RAMPE: float = 10.0            # haut de la rampe, compté du nez
 const X_TAPIS: float = 10.6            # début des tapis
-const JEU: float = 0.45                # entre deux tapis bout à bout
-const PAS: float = 0.36                # pas des blocs de caoutchouc
+const CROISEMENT: float = 0.45         # m, entre les tambours de deux tronçons engagés l'un dans l'autre (photo : un pas de galet)
+const ECART: float = 0.115             # m, de l'axe à chacune des deux bandes d'un tronçon double : juste la place de celle du milieu (ESTIMÉ)
+const X_CHASSIS: float = ECART + 0.065         # m, longerons du châssis, bas, d'un seul trait sous tous les tronçons (photo)
+const Y_CHASSIS: float = 0.25          # m, leur dessus sous le dessous des caisses
+const PAS: float = 0.45                # pas des galets, mesuré sur la photo à 7 cm près (la caisse pour échelle)
 const R_TAMBOUR: float = 0.11
+const EP_BANDE: float = 0.010
+const DEMI_BANDE: float = 0.035        # bande de 7 cm, mesurée à 1,5 cm près sur deux photos redressées (la caisse pour échelle)
+const R_GALET: float = 0.045           # photo : diamètre d'un cinquième du pas
+const COURSE: float = 0.030            # m, bande à vide au-dessus du dessous des caisses (ESTIMÉE)
+const CREUX: float = 0.005             # m, la bande pend un peu entre deux galets quand rien ne la charge
+const ENTREE: float = 0.52             # m, montée du tambour (plus bas que la caisse) aux galets : la caisse entre sans choc
+const SOUS_TAMBOUR: float = 0.012
+const SOUS_MILIEU: float = 0.045       # m, tambour de la bande du milieu à la jonction, plus bas que les autres (photo)
+const ENTREE_MILIEU: float = 0.85
+const RACCORD: float = 0.45            # m, la bande quitte la caisse et retrouve sa hauteur libre
+const DEMI_FOND: float = 0.58          # Cabine1974 : demi-longueur du plat sous la caisse
+## Ressorts d'un rang de galets (un, ou deux côte à côte) : 200 N pour la course entière. Deux ou trois rangs sous la caisse : 0,5 kN, un septième d'une cabine
+## vide (400 kg) ; le reste pend au rail. Frottement du caoutchouc (0,5) : 0,25 kN, une fois et demie ce que demande une cabine pleine.
+## Un galet de 2 kg sur ce ressort répond en 20 ms (1 cm de marche) : il suit la caisse, son enfoncement est géométrique.
+const RAIDEUR: float = 200.0 / COURSE
 const DESSOUS_CAISSE: float = 0.10 + 2.17        # sous le bas de la suspente (Cabine1974 : repère de la caisse, bas du profil)
 const X_RAIL: float = 0.22             # galets de la pince (Cabine1974.pince)
 const X_ERGOT: float = 0.43            # ergots : second rail, dans le contour
 ## Tapis et quais au-dessus du béton de la halle (photo : les blocs dépassent de leurs longerons, le caoutchouc du quai
 ## affleure le tapis, le reste du sol est plus bas) ; hauteur ESTIMÉE, sous le pas que le skieur franchit.
-const RELEVE: float = 0.24
-const L_RAMPE_QUAI: float = 1.7        # m, plan incliné à chaque bout d'un quai
+const RELEVE: float = 0.32
+const L_RAMPE_QUAI: float = 1.9        # m, plan incliné à chaque bout d'un quai
+const X_QUAI: float = 1.10             # m, bord du quai compté de l'axe des cabines (photo de la gare du haut)
 const FIN_QUAI: float = 2.0            # m : le quai s'arrête avant l'axe de la poulie, la porte de la halle est derrière
 const T_CHAINE: float = 8.0            # s de marche de la chaîne après chaque débrayage (texte d'époque)
 
@@ -30,7 +54,8 @@ var v_tapis: float = 0.6
 var v_contour: float = 1.0
 var v_bas: float = 2.9
 var rampe: float = 0.4
-var _rubans: Array = []                # [MultiMeshInstance3D, repère, longueur, pas, rayon, n, d, aval, "tapis" | "chaine"]
+var _rubans: Array = []                # [MultiMeshInstance3D, repère, longueur, pas, rayon, n, d, aval, "chaine" | "lanceur"]
+var _bandes: Array = []                # [bandes, galets, repère, longueur, pas, s du premier tambour, avance, aval, caisses, matières (2), tambours, files]
 var _t_chaine: Array = [0.0, 0.0]      # [aval, amont]
 
 
@@ -95,7 +120,7 @@ func _bouts_quai() -> PackedFloat64Array:
 
 
 func _bords_quai(aval: bool) -> Vector2:
-	var x0: float = lg.voie * 0.5 + LigneRemontee.QUAI_DEMI_CABINE + LigneRemontee.QUAI_JEU
+	var x0: float = lg.voie * 0.5 + X_QUAI
 	return Vector2(x0, maxf(float(GareFunitel.cotes(lg, aval)["W"]) - 0.06, x0 + 1.5))
 
 
@@ -124,14 +149,14 @@ func quais(g: Node3D, aval: bool, dessus: Material) -> void:
 	for sx in [-1.0, 1.0]:
 		var pt: Callable = func(xa: float, k: int, dy: float) -> Vector3: return Vector3(sx * xa, dy, q[k] if aval else -L - q[k])
 		for k in range(3):
-			for z in [[sol, x.x + 0.10, x.y], [bord, x.x, x.x + 0.10]]:
+			for z in [[sol, x.x + 0.03, x.y], [bord, x.x, x.x + 0.03]]:
 				_quad(z[0], pt.call(z[1], k, h[k]), pt.call(z[1], k + 1, h[k + 1]), pt.call(z[2], k + 1, h[k + 1]), pt.call(z[2], k, h[k]), Vector3.UP)
 			_quad(bord, pt.call(x.x, k, -0.02), pt.call(x.x, k + 1, -0.02), pt.call(x.x, k + 1, h[k + 1]), pt.call(x.x, k, h[k]), Vector3(-sx, 0, 0))
 			for t in [[[x.x, k, h[k]], [x.x, k + 1, h[k + 1]], [x.y, k + 1, h[k + 1]]], [[x.x, k, h[k]], [x.y, k + 1, h[k + 1]], [x.y, k, h[k]]],
 					[[x.x, k, 0.0], [x.x, k + 1, 0.0], [x.x, k + 1, h[k + 1]]], [[x.x, k, 0.0], [x.x, k + 1, h[k + 1]], [x.x, k, h[k]]]]:
 				for v in t:
 					faces.append(pt.call(v[0], v[1], v[2]))
-	for z in [["Quai", sol, dessus], ["NezQuai", bord, RemonteeKit.mat("acier_noir")]]:
+	for z in [["Quai", sol, dessus], ["NezQuai", bord, RemonteeKit.mat("caoutchouc")]]:
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		mi.name = z[0]
 		mi.mesh = MeshMerge.valider(z[1])
@@ -157,7 +182,7 @@ func massif(aval: bool) -> Array:
 	if String(fiche(aval).get("massif", "")) == "moteur":
 		var l: float = 1.32 * lg.voie
 		return [Vector3(0.41 * lg.voie, h, l), (ax[0] as Vector3) + (ax[1] as Vector3) * l * 0.5 + Vector3(0, h * 0.5, 0)]
-	return [Vector3(2.1, h, 3.1), (ax[0] as Vector3) + (ax[1] as Vector3) * (lg.rayon_poulie(aval) + 0.6) + Vector3(0, h * 0.5, 0)]
+	return [Vector3(2.4, h, X_ROUES + 0.55 - X_MASSIF), (ax[0] as Vector3) + (ax[1] as Vector3) * (X_ROUES + 0.55 + X_MASSIF) * 0.5 + Vector3(-0.15, h * 0.5, 0)]
 
 
 ## Ce que le joueur ne traverse pas, en plus de la masse du milieu : tapis entre leurs longerons, pupitre, armoires,
@@ -184,6 +209,7 @@ func obstacles(aval: bool) -> Array:
 
 func construire() -> void:
 	_rubans.clear()
+	_bandes.clear()
 	for aval in [true, false]:
 		var n: Node3D = Node3D.new()
 		n.name = "Trainage" + ("Aval" if aval else "Amont")
@@ -221,6 +247,9 @@ func construire() -> void:
 		for r in _rubans:
 			if bool(r[7]) == aval:
 				garder.append(r[0])
+		for r in _bandes:
+			if bool(r[7]) == aval:
+				garder.append_array([r[0], r[1]])
 		MeshMerge.merge(n, garder, "Trainage")
 
 
@@ -296,22 +325,215 @@ static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector
 	_tri(st, a, c, d, nr)
 
 
-static var _bloc: ArrayMesh = null
 static var _crochet: ArrayMesh = null
+static var _galet: ArrayMesh = null
 
 
-## Bloc du tapis : deux coins de caoutchouc côte à côte sur leur barrette (dessus à y = 0).
-static func _maillage_bloc() -> ArrayMesh:
-	if _bloc == null:
-		var st: SurfaceTool = SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for sx in [-1.0, 1.0]:
-			_prisme(st, PackedVector2Array([Vector2(-0.13, -0.10), Vector2(0.13, -0.10), Vector2(0.07, 0.0), Vector2(-0.09, 0.0)]), minf(sx * 0.03, sx * 0.24), maxf(sx * 0.03, sx * 0.24))
-		_prisme(st, PackedVector2Array([Vector2(-0.16, -0.13), Vector2(0.16, -0.13), Vector2(0.16, -0.10), Vector2(-0.16, -0.10)]), -0.29, 0.29)
-		var m: ArrayMesh = st.commit()
-		m.surface_set_material(0, RemonteeKit.mat("gris_noir"))
-		_bloc = m
-	return _bloc
+## Hauteur de la bande à z mètres du premier tambour, 0 = dessous des caisses ; `caisses` : milieux des caisses posées.
+## Même calcul dans CODE_HAUTEUR, pour le dessin.
+## `sous` : profondeur du premier et du dernier tambour.
+static func hauteur_bande(z: float, l: float, pas: float, caisses: Vector4, sous: Vector2) -> float:
+	var h: float = hauteur_libre(z, l, pas, sous)
+	for k in range(4):
+		h = minf(h, COURSE * smoothstep(DEMI_FOND, DEMI_FOND + RACCORD, absf(z - caisses[k])))
+	return h
+
+
+static func hauteur_libre(z: float, l: float, pas: float, sous: Vector2) -> float:
+	var s: float = sous.x if z < l * 0.5 else sous.y
+	var e: float = smoothstep(0.0, ENTREE_MILIEU if s > SOUS_TAMBOUR + 0.001 else ENTREE, minf(z, l - z))
+	return lerpf(-s, COURSE, e) - CREUX * e * (0.5 - 0.5 * cos(TAU * (z - PAS) / pas))
+
+
+const CODE_HAUTEUR: String = """
+uniform vec4 caisses = vec4(-1000.0);
+uniform float l = 4.0;
+uniform float pas = 0.36;
+uniform float avance = 0.0;
+uniform vec2 sous = vec2(0.012);
+float libre(float z) {
+	float s = z < l * 0.5 ? sous.x : sous.y;
+	float e = smoothstep(0.0, s > %f ? %f : %f, min(z, l - z));
+	return mix(-s, %f, e) - %f * e * (0.5 - 0.5 * cos(6.2831853 * (z - %f) / pas));
+}
+float bande(float z) {
+	float h = libre(z);
+	for (int k = 0; k < 4; k++) {
+		h = min(h, %f * smoothstep(%f, %f, abs(z - caisses[k])));
+	}
+	return h;
+}
+"""
+## Bande : le brin du dessus suit les galets ; usure et joint avancent avec elle. UV : long de la bande, travers ;
+## COLOR.r : 1 sur le brin du dessus.
+const CODE_BANDE: String = """
+varying vec2 lieu;
+varying float dessus;
+float grain(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	vec4 n = fract(sin(vec4(dot(i, vec2(12.99, 78.23)), dot(i + vec2(1.0, 0.0), vec2(12.99, 78.23)),
+		dot(i + vec2(0.0, 1.0), vec2(12.99, 78.23)), dot(i + vec2(1.0, 1.0), vec2(12.99, 78.23)))) * 437.585);
+	return mix(mix(n.x, n.y, f.x), mix(n.z, n.w, f.x), f.y);
+}
+void vertex() {
+	float h = bande(VERTEX.z);
+	float p = (bande(VERTEX.z + 0.02) - bande(VERTEX.z - 0.02)) / 0.04;
+	VERTEX.y += h * COLOR.r;
+	NORMAL = normalize(NORMAL - vec3(0.0, 0.0, p) * COLOR.r * NORMAL.y);
+	lieu = UV;
+	dessus = COLOR.g;
+}
+void fragment() {
+	float tour = 2.0 * l + %f;
+	float s = mod(lieu.x - avance, tour);
+	float x = lieu.y;
+	float usure = grain(vec2(s * 1.7, x * 9.0)) * 0.6 + grain(vec2(s * 9.0, x * 40.0)) * 0.4;
+	float fil = grain(vec2(s * 0.8, x * 160.0));
+	vec3 c = mix(vec3(0.030), vec3(0.085, 0.082, 0.078), usure * 0.75 + fil * 0.25);
+	float joint = abs(s - 1.0 - x * 0.35);
+	c = mix(c, vec3(0.012), (1.0 - smoothstep(0.004, 0.009, joint)) * dessus);
+	c = mix(c, c * 1.5, (1.0 - smoothstep(0.05, 0.07, joint)) * 0.5 * dessus);
+	ALBEDO = c;
+	ROUGHNESS = mix(0.55, 0.85, usure);
+	SPECULAR = 0.35;
+}
+"""
+## Galets et supports : UV.x, part de l'enfoncement suivie (1 support, 0 bâti, entre les deux le ressort) ; UV.y : 1, tourne.
+const CODE_GALET: String = """
+varying vec3 teinte;
+void vertex() {
+	float z = INSTANCE_CUSTOM.x;
+	if (UV.y > 0.5) {
+		float a = avance / %f;
+		mat2 m = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
+		VERTEX.yz = m * VERTEX.yz;
+		NORMAL.yz = m * NORMAL.yz;
+	}
+	VERTEX.y += bande(z) * UV.x;
+	teinte = COLOR.rgb;
+}
+void fragment() {
+	ALBEDO = teinte;
+	ROUGHNESS = 0.55;
+}
+"""
+
+
+static func _matiere(code: String) -> ShaderMaterial:
+	return FilPrincipal.demander(func() -> ShaderMaterial:
+		if not _nuanceurs.has(code):
+			var n: Shader = Shader.new()
+			n.code = code
+			_nuanceurs[code] = n
+		var m: ShaderMaterial = ShaderMaterial.new()
+		m.shader = _nuanceurs[code]
+		return m) as ShaderMaterial
+
+
+static var _nuanceurs: Dictionary = {}
+
+
+static func _code(galet: bool) -> String:
+	var h: String = CODE_HAUTEUR % [SOUS_TAMBOUR + 0.001, ENTREE_MILIEU, ENTREE, COURSE, CREUX, PAS, COURSE, DEMI_FOND, DEMI_FOND + RACCORD]
+	if galet:
+		return "shader_type spatial;\nrender_mode cull_disabled;\n" + h + CODE_GALET % (R_GALET)
+	return "shader_type spatial;\n" + h + CODE_BANDE % (TAU * R_TAMBOUR)
+
+
+## Bandes sans fin de longueur l entre deux tambours, une par écart à l'axe `xs` ; le brin du dessus à la hauteur 0, celle
+## du dessous des caisses, le nuanceur le déplace.
+static func _maillage_bande(l: float, xs: Array, sous: Vector2) -> ArrayMesh:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts: Array = []                          # [z, y, normale (z, y), long de la bande, suit les galets]
+	var n: int = int(ceil(l / 0.06))
+	for k in range(n + 1):
+		pts.append([l * k / n, 0.0, Vector2(0, 1), l * k / n, 1.0])
+	for k in range(1, 9):
+		var a: float = PI * k / 8.0
+		pts.append([l + sin(a) * R_TAMBOUR, -sous.y - R_TAMBOUR * (1.0 - cos(a)), Vector2(sin(a), cos(a)), l + a * R_TAMBOUR, 0.0])
+	for k in range(9):
+		var a: float = PI * k / 8.0
+		pts.append([-sin(a) * R_TAMBOUR, -sous.x - R_TAMBOUR * (1.0 + cos(a)), Vector2(-sin(a), -cos(a)), 2.0 * l + (PI + a) * R_TAMBOUR, 0.0])
+	for x0 in xs:
+		for k in range(pts.size() - 1):
+			var a: Array = pts[k]
+			var b: Array = pts[k + 1]
+			for f in [1.0, 0.0, 2.0, 3.0]:           # dehors, dedans, deux chants
+				var q: Array = []
+				for e in [[a, 0], [b, 0], [b, 1], [a, 1]]:
+					var c: Array = e[0]
+					var nr: Vector2 = c[2]
+					var x: float = DEMI_BANDE * (1.0 if int(e[1]) == 0 else -1.0)
+					var ep: float = 0.0 if f == 1.0 else EP_BANDE
+					if f >= 2.0:
+						x = DEMI_BANDE * (1.0 if f == 2.0 else -1.0)
+						ep = 0.0 if int(e[1]) == 0 else EP_BANDE
+					var nn: Vector3 = Vector3(0, nr.y, nr.x) * (1.0 if f == 1.0 else -1.0) if f < 2.0 else Vector3(signf(x), 0, 0)
+					q.append([Vector3(float(x0) + x, float(c[1]) - nr.y * ep, float(c[0]) - nr.x * ep), nn, Vector2(c[3], x), Color(c[4], 1.0 if f == 1.0 else 0.0, 0)])
+				var g: Vector3 = ((q[1][0] as Vector3) - (q[0][0] as Vector3)).cross((q[2][0] as Vector3) - (q[0][0] as Vector3))
+				for i in ([0, 2, 1, 0, 3, 2] if g.dot(q[0][1]) > 0.0 else [0, 1, 2, 0, 2, 3]):
+					st.set_color(q[i][3])
+					st.set_normal(q[i][1])
+					st.set_uv(q[i][2])
+					st.add_vertex(q[i][0])
+	st.index()
+	return st.commit()
+
+
+## Un galet et son support, axe du galet à l'origine : rouleau blanc à peine plus large que la bande, deux flasques verts en
+## équerre, pointe en bas (photos), ressort à boudin dessous. Les couleurs sont dans les sommets.
+static func _maillage_galet() -> ArrayMesh:
+	if _galet != null:
+		return _galet
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var blanc: Color = Color(0.80, 0.80, 0.77)
+	var vert: Color = Color(0.42, 0.50, 0.43)
+	var acier: Color = Color(0.36, 0.36, 0.37)
+	var x1: float = DEMI_BANDE + 0.008
+	_rouleau(st, R_GALET, -x1, x1, 12, blanc.srgb_to_linear(), Vector2(1, 1))
+	_rouleau(st, 0.010, -x1 - 0.018, x1 + 0.018, 6, acier.srgb_to_linear(), Vector2(1, 0))
+	st.set_color(vert.srgb_to_linear())
+	st.set_uv(Vector2(1, 0))
+	for sx in [-1.0, 1.0]:
+		var xa: float = sx * (x1 + 0.008)
+		_prisme(st, PackedVector2Array([Vector2(-0.035, -0.20), Vector2(0.0, -0.20), Vector2(0.19, 0.005), Vector2(0.17, 0.018), Vector2(-0.035, 0.018)]), minf(xa, xa + sx * 0.006), maxf(xa, xa + sx * 0.006))
+	_prisme(st, PackedVector2Array([Vector2(-0.030, -0.12), Vector2(0.0, -0.12), Vector2(0.0, -0.105), Vector2(-0.030, -0.105)]), -x1 - 0.01, x1 + 0.01)
+	# ressorts : cinq spires entre la traverse et le bâti, de part et d'autre du brin de retour
+	st.set_color(acier.srgb_to_linear())
+	var y1: float = -0.12
+	var y2: float = -0.235
+	var np: int = 30
+	for sx in [-1.0, 1.0]:
+		for k in range(np):
+			var q: Array = []
+			for e in [0, 1]:
+				var u: float = float(k + e) / np
+				var a: float = u * TAU * 5.0
+				q.append([Vector3(sx * (DEMI_BANDE + 0.015) + cos(a) * 0.011, lerpf(y1, y2, u), -0.015 + sin(a) * 0.011), 1.0 - u, Vector3(cos(a), 0, sin(a))])
+			for i in [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]:
+				var c: Array = q[i[0]]
+				st.set_uv(Vector2(c[1], 0))
+				st.set_normal(c[2])
+				st.add_vertex((c[0] as Vector3) + Vector3(0, 0.003 * i[1], 0))
+	_galet = st.commit()
+	return _galet
+
+
+static func _rouleau(st: SurfaceTool, r: float, x0: float, x1: float, n: int, c: Color, uv: Vector2) -> void:
+	st.set_color(c)
+	st.set_uv(uv)
+	for k in range(n):
+		var a: Vector3 = Vector3(0, cos(TAU * k / n), sin(TAU * k / n))
+		var b: Vector3 = Vector3(0, cos(TAU * (k + 1) / n), sin(TAU * (k + 1) / n))
+		var x: Vector3 = Vector3(x0, 0, 0)
+		var y: Vector3 = Vector3(x1, 0, 0)
+		_quad(st, x + a * r, y + a * r, y + b * r, x + b * r, (a + b).normalized())
+		_tri(st, x, x + a * r, x + b * r, Vector3.LEFT)
+		_tri(st, y, y + a * r, y + b * r, Vector3.RIGHT)
 
 
 static func _maillage_crochet() -> ArrayMesh:
@@ -376,6 +598,10 @@ func avancer(delta: float, reg: float, pres_aval: bool, pres_amont: bool) -> voi
 				break
 	if reg <= 0.001:
 		return
+	for b in _bandes:
+		if pres_aval if b[7] else pres_amont:
+			b[6] = fposmod(float(b[6]) + v_tapis * reg * delta, 2.0 * float(b[3]) + TAU * R_TAMBOUR)
+			_presser(b)
 	for e in _rubans:
 		if not (pres_aval if e[7] else pres_amont) or e[8] == "lanceur":
 			continue
@@ -385,30 +611,118 @@ func avancer(delta: float, reg: float, pres_aval: bool, pres_amont: bool) -> voi
 		_poser(e)
 
 
+## Caisses posées sur une bande (milieux, comptés de son premier tambour), et ce que le dessin en reçoit.
+func _presser(b: Array) -> void:
+	var c: Vector4 = Vector4(-1000, -1000, -1000, -1000)
+	var k: int = 0
+	var l: float = b[3]
+	var tour: float = lg.longueur_boucle
+	for v in lg._vehicules:
+		var z: float = float(v[1]) - float(b[5])
+		if z < -tour * 0.5:
+			z += tour
+		if z > -1.1 and z < l + 1.1 and k < 4:
+			c[k] = z
+			k += 1
+	b[8] = c
+	for i in [0, 1]:
+		var m: ShaderMaterial = b[9 + i]
+		m.set_shader_parameter("caisses", c)
+		m.set_shader_parameter("avance", b[6])
+
+
 func _tapis(n: Node3D, aval: bool, arrivee: bool) -> void:
-	var y: float = -float(VehiculeRemontee.h_susp_cabine_ligne(String(lg.name), lg.famille, lg.places_tc())) - DESSOUS_CAISSE - 0.004
+	var y: float = -float(VehiculeRemontee.h_susp_cabine_ligne(String(lg.name), lg.famille, lg.places_tc())) - DESSOUS_CAISSE - 0.001
 	var y_sol: float = lg.terrain(0.0 if aval else lg.longueur_h())
 	var u: float = X_TAPIS
-	for lt in fiche(aval).get("montee" if aval != arrivee else "descente", []):
-		var u1: float = minf(u + float(lt), lg.l_gare + 0.3)
-		var a: Array = _lieu(aval, arrivee, u + 0.25)
-		var b: Array = _lieu(aval, arrivee, u1 - 0.25)
+	var lgs: Array = fiche(aval).get("montee" if aval != arrivee else "descente", [])
+	for i in range(lgs.size()):
+		# double et simple en alternance : double au nez à l'arrivée, simple au fond au départ (photos de la gare du haut)
+		var double: bool = i % 2 == 0 if arrivee else (lgs.size() - 1 - i) % 2 == 1
+		var u1: float = minf(u + float(lgs[i]), lg.l_gare + 0.3)
+		var joint0: bool = i > 0
+		var joint1: bool = i < lgs.size() - 1
+		var ua: float = u - CROISEMENT * 0.5 if joint0 else u + R_TAMBOUR + EP_BANDE
+		var ub: float = u1 + CROISEMENT * 0.5 if joint1 else u1 - R_TAMBOUR - EP_BANDE
+		var sa: float = SOUS_MILIEU if joint0 and not double else SOUS_TAMBOUR
+		var sb: float = SOUS_MILIEU if joint1 and not double else SOUS_TAMBOUR
+		var a: Array = _lieu(aval, arrivee, ua)
+		var b: Array = _lieu(aval, arrivee, ub)
 		var pa: Vector3 = (a[0] as Vector3) + Vector3(0, y, 0)
 		var pb: Vector3 = (b[0] as Vector3) + Vector3(0, y, 0)
-		if arrivee:
-			_ruban(n, aval, "tapis", pa, pb, _maillage_bloc(), PAS, R_TAMBOUR)
-		else:
-			_ruban(n, aval, "tapis", pb, pa, _maillage_bloc(), PAS, R_TAMBOUR)
+		var lz: float = lg.longueur_zone(aval)
+		var xs: Array = [-ECART, ECART] if double else [0.0]
+		_bande(n, aval, pa if arrivee else pb, pb if arrivee else pa, lg.s_gare(aval, ua if arrivee else lz - ub), y_sol, xs, Vector2(sa, sb) if arrivee else Vector2(sb, sa))
 		var o: Vector3 = a[1]
 		var t: Vector3 = (pb - pa).normalized()
-		# longerons en U, un peu sous le dessus des blocs, posés sur le sol ; tambours, moteur du côté intérieur
-		var h: float = maxf(pa.y - 0.035 - y_sol + 0.10, 0.10)
-		for s in [-1.0, 1.0]:
-			RemonteeKit.poutre(n, pa + o * 0.36 * s - t * 0.28 - Vector3(0, 0.035 + h * 0.5, 0), pb + o * 0.36 * s + t * 0.28 - Vector3(0, 0.035 + h * 0.5, 0), 0.07, h, "acier_noir")
-		for e in [pa, pb]:
-			RemonteeKit.cylindre(n, 0.055, 0.055, 0.66, Transform3D(Basis(Quaternion(Vector3.UP, o)), (e as Vector3) - Vector3(0, R_TAMBOUR, 0)), "acier", 12)
-		RemonteeKit.boite_en(n, Vector3(0.30, 0.26, 0.42), Vector3(pb.x, y_sol + 0.19, pb.z) - o * 0.62 - t * 0.4, "vert_bouteille")
-		u = u1 + JEU
+		var bo: Basis = Basis(Quaternion(Vector3.UP, o))
+		# châssis (photos) : deux longerons bas, d'un bout à l'autre des tapis ; les supports des galets sont posés entre eux
+		var qa: Vector3 = (_lieu(aval, arrivee, u - (0.0 if joint0 else 0.05))[0] as Vector3) + Vector3(0, y, 0)
+		var qb: Vector3 = (_lieu(aval, arrivee, u1 + (0.0 if joint1 else 0.05))[0] as Vector3) + Vector3(0, y, 0)
+		for sx in [-1.0, 1.0]:
+			var d: Vector3 = o * X_CHASSIS * float(sx) - Vector3(0, Y_CHASSIS + 0.03, 0)
+			RemonteeKit.poutre(n, qa + d, qb + d, 0.04, 0.06, "vert_noir" if sx < 0.0 else "vert_wagon_fonce")
+		# creux sombre entre le quai et le tapis (photo)
+		var fo: Vector3 = o * 0.455 + Vector3(0, y_sol + 0.060 - pa.y, 0)
+		RemonteeKit.poutre(n, (_lieu(aval, arrivee, u)[0] as Vector3) + Vector3(0, y, 0) + fo - t * (0.0 if joint0 else 0.2),
+			(_lieu(aval, arrivee, u1)[0] as Vector3) + Vector3(0, y, 0) + fo + t * (0.0 if joint1 else 0.2), 1.27, 0.02, "beton_gras")
+		for e in [[pa, sa], [pb, sb]]:
+			var c: Vector3 = (e[0] as Vector3) - Vector3(0, float(e[1]) + R_TAMBOUR, 0)
+			for x in xs:
+				RemonteeKit.cylindre(n, R_TAMBOUR - EP_BANDE, R_TAMBOUR - EP_BANDE, DEMI_BANDE * 2.0 + 0.02, Transform3D(bo, c + o * float(x)), "acier", 16)
+			# arbre ; celui du tambour central passe sous les deux autres bandes, entre leurs brins, et les entraînerait (ESTIMÉ)
+			RemonteeKit.cylindre(n, 0.02, 0.02, 0.36 if double or float(e[1]) > SOUS_TAMBOUR else 0.14, Transform3D(bo, c), "acier", 8)
+		RemonteeKit.boite_en(n, Vector3(0.30, 0.26, 0.42), Vector3(pb.x, y_sol + 0.19, pb.z) - o * (X_CHASSIS + 0.19) - t * 0.9, "vert_bouteille")
+		u = u1
+
+
+## Bandes et galets d'un tronçon, de a à b dans le sens de la marche ; s0 : abscisse du premier tambour sur la boucle ;
+## xs : écart de chaque bande à l'axe ; sous : profondeur des deux tambours.
+func _bande(n: Node3D, aval: bool, a: Vector3, b: Vector3, s0: float, y_sol: float, xs: Array, sous: Vector2) -> void:
+	var t: Vector3 = (b - a).normalized()
+	var haut: Vector3 = (Vector3.UP - t * t.y).normalized()
+	var l: float = a.distance_to(b)
+	var ng: int = maxi(2, int(round((l - 2.0 * PAS) / PAS)) + 1)
+	var pas: float = (l - 2.0 * PAS) / (ng - 1)
+	var re: Transform3D = Transform3D(Basis(haut.cross(t), haut, t), a)
+	var boite: AABB = AABB(Vector3(-0.45, -0.5, -0.3), Vector3(0.9, 0.7, l + 0.6))
+	var mats: Array = [_matiere(_code(false)), _matiere(_code(true))]
+	for m in mats:
+		m.set_shader_parameter("l", l)
+		m.set_shader_parameter("pas", pas)
+		m.set_shader_parameter("sous", sous)
+	var bande: MeshInstance3D = MeshInstance3D.new()
+	bande.name = "Bande"
+	bande.mesh = _maillage_bande(l, xs, sous)
+	bande.material_override = mats[0]
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = _maillage_galet()
+	mm.instance_count = ng * xs.size()
+	for k in range(ng * xs.size()):
+		var z: float = PAS + (k % ng) * pas
+		mm.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(xs[k / ng], -EP_BANDE - R_GALET, z)))
+		mm.set_instance_color(k, Color.WHITE)
+		mm.set_instance_custom_data(k, Color(z, 0, 0, 0))
+	var galets: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	galets.name = "Galets"
+	galets.multimesh = mm
+	galets.material_override = mats[1]
+	for g in [bande, galets]:
+		g.transform = re
+		g.custom_aabb = boite
+		n.add_child(g)
+	bande.visibility_range_end = 120.0
+	galets.visibility_range_end = 45.0
+	# traverse au pied des ressorts
+	var yp: float = maxf(a.y - EP_BANDE - R_GALET - 0.235, y_sol + 0.065)
+	for x in xs:
+		var dx: Vector3 = re.basis.x * float(x)
+		RemonteeKit.poutre(n, Vector3(a.x, yp - 0.02, a.z) + dx, Vector3(b.x, yp - 0.02, b.z) + dx, 0.12, 0.03, "vert_wagon_fonce")
+	var e: Array = [bande, galets, re, l, pas, s0, 0.0, aval, Vector4(-1000, -1000, -1000, -1000), mats[0], mats[1], sous, xs.size()]
+	_bandes.append(e)
 
 
 ## Rampe : chaîne à crochets au-dessus du rail (anti-retour à l'arrivée ; au départ, la chaîne de lancement arrêtée).
@@ -569,20 +883,25 @@ func _motrice(n: Node3D, aval: bool) -> void:
 ## descendent par le plancher de bois aux contrepoids du puits ; garde-corps vert (photos). Place du massif, entre la
 ## poulie et la ligne : ESTIMÉE.
 const R4: float = 0.80
+const X_ROUES: float = 6.6              # m, de l'axe de la grande poulie aux roues du contrepoids
+const X_MASSIF: float = 2.4
 
 
 func _contrepoids(n: Node3D, aval: bool) -> void:
 	var ax: Array = _axe(aval)
 	var v: Vector3 = ax[1]
-	var c: Vector3 = (ax[0] as Vector3) + v * (lg.rayon_poulie(aval) + 1.5)
+	# place et flanc retrouvés par la perspective d'une photo (cabine, galets du tapis et fuite de la voie pour repères) :
+	# le massif commence 2,4 m devant l'axe de la poulie, les roues sont 6 à 7 m plus loin que lui ; à un mètre près
+	var c: Vector3 = (ax[0] as Vector3) + v * X_ROUES
 	var yc: float = lg.H_CABLE_GARE - 0.09 - R4          # axe des roues : leur dessus au câble de tension
 	var h: float = yc - R4 * 0.72
 	# profil le long de la ligne : face droite sous les roues, dessus, pan incliné, petit mur bas côté poulie
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var o: float = v.z
-	for q in [[PackedVector2Array([Vector2(0.55, 0.0), Vector2(0.55, h), Vector2(-0.85, h), Vector2(-2.05, h * 0.62), Vector2(-2.45, h * 0.62 - 0.35), Vector2(-2.45, 0.0)]), -0.95, 0.60],
-			[PackedVector2Array([Vector2(0.35, 0.0), Vector2(0.35, h * 0.80), Vector2(-0.85, h * 0.80), Vector2(-1.95, 0.42), Vector2(-1.95, 0.0)]), 0.60, 1.05]]:
+	var u0: float = X_MASSIF - X_ROUES
+	for q in [[PackedVector2Array([Vector2(0.55, 0.0), Vector2(0.55, h), Vector2(-0.85, h), Vector2(-0.85, h * 0.86), Vector2(u0 + 1.15, h * 0.86), Vector2(u0 + 0.40, h * 0.58), Vector2(u0, h * 0.58 - 0.30), Vector2(u0, 0.0)]), -1.35, 0.60],
+			[PackedVector2Array([Vector2(0.35, 0.0), Vector2(0.35, h * 0.80), Vector2(-0.85, h * 0.80), Vector2(u0 + 0.5, 0.42), Vector2(u0 + 0.5, 0.0)]), 0.60, 1.05]]:
 		var p2: PackedVector2Array = PackedVector2Array()
 		for w in q[0]:
 			p2.append(Vector2(w.x * o, w.y))
@@ -591,7 +910,7 @@ func _contrepoids(n: Node3D, aval: bool) -> void:
 		_prisme(st, p2, q[1], q[2])
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.mesh = MeshMerge.valider(st)
-	mi.material_override = RemonteeKit.mat("beton_use")
+	mi.material_override = RemonteeKit.mat("beton_tache")
 	mi.position = c
 	n.add_child(mi)
 	# plancher de bois autour du puits, trémie sombre
@@ -620,8 +939,8 @@ func _contrepoids(n: Node3D, aval: bool) -> void:
 	for sx in [-0.86, 0.86]:
 		RemonteeKit.boite_en(n, Vector3(0.10, yc - h * 0.80, 0.30), c + v * 0.18 + Vector3(sx, (yc + h * 0.80) * 0.5, 0), "rouge_carmin")
 	# garde-corps : poteaux et bras verts, main courante noire, entre le massif et le tapis
-	var g0: Vector3 = c - v * 2.6 + Vector3(-1.35, 0, 0)
-	var g1: Vector3 = c + v * 0.4 + Vector3(-1.35, 0, 0)
+	var g0: Vector3 = c + v * (u0 - 0.15) + Vector3(-1.80, 0, 0)
+	var g1: Vector3 = c + v * 0.4 + Vector3(-1.80, 0, 0)
 	for g in [g0, g0.lerp(g1, 0.5), g1]:
 		RemonteeKit.boite_en(n, Vector3(0.07, 1.02, 0.07), g + Vector3(0, 0.51, 0), "vert_bouteille")
 	RemonteeKit.poutre(n, g0 + Vector3(0, 1.02, 0), g1 + Vector3(0, 1.02, 0), 0.06, 0.06, "acier_noir")
