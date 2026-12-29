@@ -409,9 +409,21 @@ OpenStreetMap et swisstopo n'ont pas toutes les grandes classiques. Étape à fa
    sur le relief IGN à 10 m et écrit `trace` et `troncons` (pente, confiance). Regarder chaque ligne sur la carte des pentes :
    un nom de lieu peut tomber sur un homonyme ou au-dessus du passage.
 5. Relancer `haute_montagne.py` : les tracés entrent avec « (tracé estimé) » dans leur nom et comptent tout entiers ESTIMÉS.
-6. Skier chacun avec `cimes/banc_ski_itineraire.gd` et noter le résultat dans `essai` (« pas encore skiée » ou « skiée de bout
-   en bout ») ; un tracé qui échoue est corrigé ou retiré avant publication. Départ à 40 m du bout du câble (automatique).
-   Ne pas partir du fil d'une arête, ni traverser le départ d'une remontée : le skieur tombe, ou y est embarqué. Barre réelle : panneau DANGER et note, on n'aplanit pas le relief.
+6. Skier chacun avec `cimes/banc_ski_itineraire.gd --trajet` et noter le résultat dans `essai` : « skiée de bout en bout »,
+   avec l'écart vrai au tracé s'il dépasse 100 m. Le mesurer sur la trajectoire (ligne `TRAJET`), pas sur l'écart du
+   banc, qui n'est pris que près de l'endroit où il croit être. Vérifier que le skieur passe à chaque lieu de `passages`,
+   surtout celui qui donne son nom à la course. Un tracé qui échoue est corrigé ou retiré avec sa raison
+   (`impossible`) ; « pas encore skiée » ne se publie pas, `tests/test_haute_montagne.py` le refuse.
+
+   Ce qui a fait échouer des tracés, à regarder dès l'écriture :
+   - départ sur le fil d'une arête, au bord d'une barre ou du mauvais côté d'un col : le poser 50 à 100 m plus loin, sur la
+     neige (le départ à 40 m du bout du câble est automatique) ; ne pas couper le départ d'une remontée ;
+   - couloir : le plus court chemin traverse la face en biais ; donner le haut, le milieu et le bas du creux, lus sur le
+     relief, pour que la ligne suive le couloir ;
+   - arrivée : un vrai bas (remontée, route, hameau), sans remonter de plus de 60 m après le point le plus bas ;
+   - course faite surtout de montées ou de rappels : ne tracer que sa descente, sous le nom de cette descente.
+
+   Barre réelle : panneau DANGER et note, on n'aplanit pas le relief.
 
 **Sources permises** : OpenStreetMap (`piste:type=skitour`, descentes `freeride` sans numéro, relations `route=piste` et
 `route=ski` ; ODbL) ; « Itinéraires à ski » de swisstopo (données ouvertes, « © swisstopo » ajouté aux crédits), en

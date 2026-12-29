@@ -150,7 +150,7 @@ def test_classiques_estimees_et_sourcees():
             assert c["depart"].startswith(("remontée", "montée à p")), c["nom"]
             assert {p[3].split(",")[0] for p in c["passages"]} <= {"IGN", "OSM", "relief"}, c["nom"]
             assert len(c["troncons"]) == len(c["passages"]) - 1
-            assert c["essai"].startswith(("pas encore skiée", "skiée")), c["nom"]
+            assert c["essai"].startswith("skiée de bout en bout"), c["nom"]
             assert all(t["confiance"] in ("bonne", "moyenne", "faible") for t in c["troncons"])
             assert all(t["confiance"] == "faible" for t in c["troncons"] if t["pente_max"] >= 45), c["nom"]
             rep = releve.Repere(*c["trace"][0])

@@ -17,6 +17,9 @@ var _t0: int = 0
 var _noms: Array = []
 var _marches: bool = false
 var _depuis: float = 0.0
+var _derape: bool = false             # en travers de la pente, il freine
+var _n_derapes: int = 0
+var _cote: float = 1.0
 var _trajet: bool = false             # « --trajet » : place du skieur toutes les secondes (x, z), pour juger les écarts hors du jeu
 var _places: PackedInt32Array = PackedInt32Array()
 var _grille: PackedFloat64Array = PackedFloat64Array()
@@ -155,6 +158,8 @@ func _suivant() -> void:
 	_coupe = false
 	_detour = 0
 	_t_detour = 0.0
+	_derape = false
+	_n_derapes = 0
 	_viser(1)
 	_i = 0
 	_t = 0.0
@@ -168,6 +173,31 @@ func _suivant() -> void:
 	_avant = sk.global_position
 	_places = PackedInt32Array()
 	print("SKI départ « %s » %.0f m, de %.0f à %.0f (hauteurs du jeu)" % [_noms[_rang], _abs[-1], _h(_pts[0]), _h(_pts[-1])])
+
+
+## Pente raide prise trop vite : il met les skis en travers et dérape, du côté du tracé, jusqu'à 7 m/s, puis reprend le
+## tracé. (Le pilote seul partait à 100 km/h dans un couloir et manquait la suite de 150 à 400 m.)
+func _deraper(sk: SkieurJoueur, q: Vector2) -> void:
+	if not sk.chausse or _s_pied >= 0.0 or sk.en_vol:
+		_derape = false
+		return
+	var k: int = mini(_i, _pts.size() - 2)
+	var axe: Vector2 = (_pts[k + 1] - _pts[k]).normalized()
+	var v: float = sk.vitesse_ski()
+	if _derape and v < 7.0:
+		_derape = false
+		_viser(mini(_i + 1, _pts.size() - 1))
+	elif not _derape and v > 13.0 and (_h(q - axe * 6.0) - _h(q + axe * 6.0)) / 12.0 > 0.45:
+		_derape = true
+		_n_derapes += 1
+		var trav: Vector2 = axe.orthogonal()
+		var e: float = (_pts[k] - q).dot(trav)
+		if absf(e) > 3.0:
+			_cote = signf(e)
+		else:
+			_cote = -_cote
+		var c: Vector2 = q + trav * _cote * 60.0
+		sk.chemin = [Vector3(c.x, 0.0, c.y)]
 
 
 func _viser(depuis: int) -> void:
@@ -199,6 +229,7 @@ func _suivre() -> void:
 		_sauts += 1
 		print("SKI reposé : %s → %s à %.0f m du départ" % [_avant, p, _abs[_i]])
 	_avant = p
+	_deraper(sk, q)
 	if _abs[_i] > _s_max + 2.0:
 		_s_max = _abs[_i]
 		_t_prog = 0.0
@@ -254,8 +285,8 @@ func _suivre() -> void:
 	if fini or not _arrets.is_empty() or _t > 5400.0:
 		var bon: bool = fini and _dessous < 1.0 and _sauts == 0
 		_echecs += 0 if bon else 1
-		print("SKI %s « %s » : %.0f m sur %.0f en %.0f s, vitesse au plus %.0f km/h, écart au tracé au plus %.0f m, sous le relief au plus %.2f m, reposé %d fois, à pied %.0f m (depuis %s), épingles coupées %s, détours %s, blocage %s" % [
-			"ARRIVÉ" if bon else "ÉCHEC", _noms[_rang], _abs[_i], _abs[-1], _t, _v_max * 3.6, _ecart, _dessous, _sauts, _a_pied, _pieds, _coupes, _detours, _arrets])
+		print("SKI %s « %s » : %.0f m sur %.0f en %.0f s, vitesse au plus %.0f km/h, écart au tracé au plus %.0f m, sous le relief au plus %.2f m, dérapages %d, reposé %d fois, à pied %.0f m (depuis %s), épingles coupées %s, détours %s, blocage %s" % [
+			"ARRIVÉ" if bon else "ÉCHEC", _noms[_rang], _abs[_i], _abs[-1], _t, _v_max * 3.6, _ecart, _dessous, _n_derapes, _sauts, _a_pied, _pieds, _coupes, _detours, _arrets])
 		if _trajet:
 			print("TRAJET « %s » %s" % [_noms[_rang], _places])
 		_suivant()
