@@ -2843,6 +2843,8 @@ var _inter_embarque: Array = []
 func _relais_jumele() -> bool:
 	var lg: LigneRemontee = a_bord[0]
 	var i: int = a_bord[1]
+	if lg.rangement != null and lg.rangement.masque():
+		return false                   # (la ligne se range : c'est elle qui fait passer le skieur au tronçon suivant)
 	var monte: bool = bool(a_bord[3])
 	var h: LigneRemontee = lg.lien(not monte)
 	if h == null or not lg.traverse(i) or not h.roule or (not monte and not lg.continu):

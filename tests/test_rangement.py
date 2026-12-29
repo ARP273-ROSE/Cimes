@@ -1,4 +1,4 @@
-"""Fermeture et rangement des remontées : entrées réseau admises par le relais, piques à jour, option coupée par défaut."""
+"""Fermeture et rangement des remontées : entrées réseau admises par le relais, piques à jour, fonction active, fermeture automatique éteinte."""
 import json
 import re
 import sys
@@ -82,5 +82,22 @@ def test_fermeture_automatique_eteinte_par_defaut():
     assert "static var fermeture_auto: bool = false" in _lire("rangement_station.gd")
 
 
-def test_coupe_par_defaut():
-    assert 'static var autorise: bool = "--rangement" in OS.get_cmdline_user_args()' in _lire("rangement_station.gd")
+def test_active_par_defaut():
+    """Le bouton est là pour tous ; rien ne ferme tout seul (fermeture_auto : test ci-dessus), les garages pilotes attendent."""
+    assert 'static var autorise: bool = not "--sans-rangement" in OS.get_cmdline_user_args()' in _lire("rangement_station.gd")
+    donnees = json.loads((RACINE / "outils" / "rangement_vehicules.json").read_text(encoding="utf-8"))
+    assert '"dessin"' not in json.dumps(donnees)
+
+
+def test_skieurs_du_decor_partent():
+    """Dès l'ordre de fermer, plus personne ne vient : le tirage des passagers et les files suivent le même état."""
+    assert "if not accueille(lg, h):" in _lire("occupation_remontees.gd")
+    assert "OccupationRemontees.derniere[cle] = true" in _lire("rangement_ligne.gd")
+    assert _lire("skieurs_pistes.gd").count("OccupationRemontees.accueille(") >= 4
+
+
+def test_debit_du_buron():
+    """2 500 p/h : le débit d'aujourd'hui, sourcé ; à 3 000, les 76 sièges ne tiennent pas dans les gares."""
+    t = json.loads((RACINE / "outils" / "remontees_actuelles.json").read_text(encoding="utf-8"))
+    b = t["remontees"]["le-lioran"]["tsd6_buron_du_baguet"]
+    assert b["debit"] == 2500 and "5302" in b["source"] and "vitesse" not in b

@@ -119,10 +119,77 @@ func _tick() -> void:
 	_tour += 1
 	if _r != null and _phase != "construction":
 		_surveiller(dt)
+		_skieurs(dt)
 	call("_ph_" + _phase)
 
 
 var _t_prete: float = 0.0               # moment où la ligne, reconstruite au retour, s'est remise à avancer
+var _sp: SkieursPistes = null
+var _sk: Dictionary = {"t": -1.0, "file": 0, "file_max": 0, "revenus": 0, "effaces": 0, "partis": 0}
+var _sauts: int = 0
+var _dernier_j: Array = []
+var _sk_dit: Dictionary = {}
+var _sk_vus: Dictionary = {}            # skieurs à l'image à l'instant d'avant : numéro → place
+
+
+## Skieurs du décor : dès l'ordre de fermer, personne ne vient ni ne reste dans la gare ; nul ne s'efface devant le joueur.
+func _skieurs(dt: float) -> void:
+	if _sp == null:
+		_sp = _main.find_children("*", "SkieursPistes", true, false)[0]
+	var pc: Vector3 = _main.get_viewport().get_camera_3d().global_position
+	var c: Vector2 = Vector2(pc.x, pc.z)
+	var nf: int = 0
+	for k in _sp._files:
+		if int(k[0]) == _lg.get_instance_id():
+			nf += (_sp._files[k] as Array).size()
+	if OccupationRemontees.accueille(_lg):
+		if float(_sk["t"]) >= 0.0:
+			_sk["t"] = -1.0
+			_sk["revenus"] = 0
+		_sk["file"] = nf
+		_sk["file_max"] = maxi(_sk["file_max"], nf)
+		_sk["revenus"] = maxi(_sk["revenus"], nf)
+		_sk_vus.clear()
+		return
+	if float(_sk["t"]) < 0.0:
+		_sk["t"] = 0.0
+		# (trois skieurs de plus, en attente au milieu de la gare aval)
+		if _phase == "fermer" and not _sp._stations.is_empty():
+			for st0 in _sp._stations:
+				if st0["lg"] == _lg:
+					for j in 3:
+						var a: Vector3 = st0["aval"]
+						_sp._n_ids += 1
+						_sp._agents.append({"id": _sp._n_ids, "i": 0, "s": 0.0, "sens": 1.0, "v": 5.0, "amp": 3.0, "per": 20.0, "ph": 0.0, "dec": 0.0,
+							"casque": true, "fille": false, "type": "normal", "ech": 1.0, "cible": a, "ligne": st0, "attente_q": 0.0, "q": Vector2(a.x + j, a.z)})
+					break
+	_sk["t"] = float(_sk["t"]) + dt
+	if nf > 0 and float(_sk["t"]) > 0.2:
+		_defauts["file encore là, remontée fermée (%d)" % nf] = true
+	var vus: Dictionary = {}
+	for l in [_sp._agents, _sp._descendus]:
+		for ag in l:
+			var q: Vector2 = ag["vu"] if ag.has("vu") else ag.get("q", Vector2.INF)
+			vus[int(ag["id"])] = Vector2.INF if ag.has("cible") and ag["ligne"]["lg"] != _lg or ag.has("tph") else q     # (il embarque à une remontée voisine ouverte ; il passe la porte au fond du quai)
+			_sk_dit[int(ag["id"])] = "%s t %.0f, %s e %.0f à %.0f s" % ["agent" if l == _sp._agents else "parti", float(ag.get("t", -1.0)), ["cible", "suit", "retirer", "but", "part", "pied", "type"].filter(func(c1: String) -> bool: return ag.has(c1)), float(ag.get("e", -1.0)), _sk["t"]] + (" but %s" % [ag["but"]] if ag.has("but") else "")
+			if q == Vector2.INF or ag.has("suit") or float(_sk["t"]) < 30.0 or l == _sp._descendus and float(ag["t"]) < 30.0:
+				continue
+			for lg in _r.lignes():
+				for aval in [true, false]:
+					if _r.fine and _sp._rect_gare(lg, aval).grow(-2.0).has_point(SkieursPistes._local(lg, q)):
+						if _sauts < 12:
+							_sauts += 1
+							print("RANG saut non, skieur : %s en %s de %s, phase %s" % [_sk_dit[int(ag["id"])], SkieursPistes._local(lg, q), _sp._rect_gare(lg, aval), _phase])
+						_defauts["skieur dans la gare fermée (%s, %s, %s)" % [lg.name, "aval" if aval else "amont", "agent" if l == _sp._agents else "débarqué"]] = true
+	for id in _sk_vus:
+		if not vus.has(id):
+			var q0: Vector2 = _sk_vus[id]
+			if q0.distance_to(c) < 100.0 and not _sp._hors_champ(Vector3(q0.x, _sp._hauteur(q0), q0.y)):
+				_sk["effaces"] = int(_sk["effaces"]) + 1
+				if int(_sk["effaces"]) < 60:
+					print("RANG effacé à %.0f m : %s, dernier relevé %s" % [q0.distance_to(c), _sk_dit.get(id), (q0 - c).snappedf(1.0)])
+	_sk_vus = vus
+	_sk["partis"] = maxi(_sk["partis"], _sp._descendus.filter(func(d: Dictionary) -> bool: return d.has("part")).size())
 
 
 ## À chaque image : arrêt avec du monde, saut d'un véhicule dessiné, choc ou perte.
@@ -130,6 +197,14 @@ func _surveiller(dt: float) -> void:
 	var c: Calcul = _r.c
 	if _phase != "retour" or not (_lg.pret and _lg.is_processing()):
 		_t_prete = _t if _phase == "retour" else 0.0
+	if _phase == "bord" and _sauts < 12:
+		var pj: Vector3 = _main.skieur.global_position
+		var ici_j: Array = _main.remontees.vehicule_du_skieur()
+		if pj.y < _lg.global_position.y - 500.0 or not ici_j.is_empty() and ici_j[0]._vehicules[ici_j[1]][0].position.y < -500.0:
+			_sauts += 1
+			print("RANG saut joueur à %.2f s : %s, %s siège %s, véhicule %d, à bord %s, reste %s, position %s, s %.1f, _dernier %s" % [_t, pj, ici_j[0].name if not ici_j.is_empty() else "", ici_j.slice(1), _r.vehicule(ici_j[0], ici_j[1]) if not ici_j.is_empty() else -9,
+				_main.remontees.a_bord.slice(1), _main.remontees._reste_cabine.slice(1), ici_j[0]._vehicules[ici_j[1]][0].position if not ici_j.is_empty() else Vector3.ZERO, float(ici_j[0]._vehicules[ici_j[1]][1]) if not ici_j.is_empty() else 0.0, _dernier_j])
+		_dernier_j = [_t, ici_j[0].name, ici_j[1]] if not ici_j.is_empty() else []
 	if _tour % 15 == 0:
 		if _r.fine:
 			var e: String = c.controle()
@@ -137,8 +212,8 @@ func _surveiller(dt: float) -> void:
 				_defauts[e.substr(0, 40)] = true
 		if _lg.etat != "marche" and _lg.exploitation().pannes.is_empty() and _phase in ["fermer", "bord"] and _monde() > 0:
 			_defauts["arrêt demandé avec %d véhicules chargés en ligne" % _monde()] = true
-	if not _r.fine or (_phase == "retour" and (_t < 2.0 or _t - _t_prete < 2.0) or _phase == "asseoir" or _phase == "bord" and _t < 3.0):
-		return                              # (asseoir : posé d'un coup, son poids fait descendre le câble ; retour : la ligne vient d'être construite, à plusieurs centaines de mètres)
+	if not _r.fine or (_phase == "asseoir" or _phase == "bord" and _t < 3.0):
+		return                              # (asseoir : posé d'un coup, son poids fait descendre le câble)
 	# (tronçons enchaînés : un véhicule change de siège dessiné à la gare intermédiaire ; suivi par son numéro du calcul)
 	var chaine: bool = not _r._ch.is_empty()
 	if chaine and not _r.masque():
@@ -173,6 +248,11 @@ func _surveiller(dt: float) -> void:
 			if _avant.has(n):
 				var d: float = ici.distance_to(_avant[n][0])
 				if d > l.vitesse * dt * 1.6 * (_tour - _avant[n][1]) + 0.25:
+					if _sauts < 12:
+						_sauts += 1
+						print("RANG saut à %.2f s : %s siège %d (véhicule %d), %s vers %s, vue %s, joueur %s à bord %s, échange il y a %d images, constructions %s, prêts %s" % [_t, l.name, i, n, _avant[n][0], ici, l.point_vue,
+							_main.skieur.global_position, _main.remontees.vehicule_du_skieur().slice(1, 2), _tour - int(_echange.get([l.name, i], -1)), _r.lignes().map(func(k: LigneRemontee) -> int: return k.fois_pret),
+							_r.lignes().map(func(k: LigneRemontee) -> bool: return k.pret)])
 					_defauts["saut du véhicule %d de %.2f m (%s, %s, tenu %s, module %s, écart %s)" % [n, d, l.zone_vehicule(i), Calcul.NOMS[c.etat], c.tenu(n), l._noyau_valide(),
 						(ici - _avant[n][0]).snappedf(0.01)]] = true
 			_avant[n] = [ici, _tour]
@@ -231,6 +311,9 @@ func _ph_construction() -> void:
 			c._ecart_file(0, 1), par_gare, c.tout_en_gare, _r.donnees.get("nombre", "inconnu")])
 		_suivante()
 		return
+	if "--bord-seul" in OS.get_cmdline_user_args():
+		_aller("asseoir")                   # (essai court : le joueur à bord pendant la fermeture)
+		return
 	if "--loin-seul" in OS.get_cmdline_user_args():
 		_aller("loin")                      # (essai court : fermée loin du joueur, puis le retour)
 		return
@@ -256,6 +339,8 @@ func _ph_fermer() -> void:
 			_verif("arrêtée", c.nombre() == _vus["n"] and c.a_quai(0) >= 1 and c.a_quai(1) >= 1, "%d en ligne, %d + %d en file, %s au garage, à quai %d/%d" % [
 				c.en_ligne(), c.files[0].size(), c.files[1].size(), c.au_garage.map(func(g: Array) -> int: return g.size()), c.a_quai(0), c.a_quai(1)])
 		_verif("fermée aux passagers", not OccupationRemontees.embarque(_lg))
+		_verif("skieurs du décor partis dès l'ordre", int(_sk["partis"]) >= 3 and int(_sk["effaces"]) <= 1, "%s ; débarqués ou partis restants %d" % [_sk, _sp._descendus.size()])
+		_sk["effaces"] = 0
 		_vus["entree"] = load("res://scripts/rangement_station.gd").entree_ligne(_lg)
 		print("RANGJSON " + JSON.stringify(_vus["entree"]))
 		_st.sortir_une(_lg)
@@ -298,6 +383,7 @@ func _ph_rouvrir() -> void:
 			for e in _lg._vehicules:
 				ts2.append(_lg._t_de_s(float(e[1])))
 			print("RANG écarts : vitesse %.2f, %s" % [_lg.vitesse_reelle, range(ts2.size()).map(func(i: int) -> String: return "%.2f/%.2f" % [ts2[i], c.place(i)])])
+		print("RANG skieurs revenus : %s" % _sk)
 		_verif("rouverte", _defauts.is_empty() and OccupationRemontees.embarque(_lg) and ecart < maxf(0.05 + 0.01 * c.pas, float(_vus["ecart0"]) + 0.05) and c.nombre() == _vus["n"]
 			and _r.lignes().all(func(l: LigneRemontee) -> bool: return l._noyau == null or l._noyau_valide()), "en %.0f s, cadence à %.3f s près (%.3f avant la fermeture) ; %s" % [_vus["rouvert"], ecart, _vus["ecart0"], _bilan()])
 		if _r.fine:
@@ -353,6 +439,10 @@ func _ph_asseoir() -> void:
 			rd.quitter()
 			rd.a_bord = [l, i, 0, false, true] if not rd._brin_montant(l, i) else [l, i, 0, true, false]
 			_main.skieur.embarque = true
+			# (siège lointain, encore à sa cachette 2 km plus bas : le joueur mis dedans d'office y restait, et tout ce qui
+			# l'entourait paraissait sauter ; en jeu, on ne monte que dans un véhicule qu'on voit)
+			l._placer(i)
+			_main.skieur.global_position = l._vehicules[i][0].global_position
 			_i = i
 			_la = l
 			_messages.clear()

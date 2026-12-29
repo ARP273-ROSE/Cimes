@@ -335,7 +335,7 @@ func _ready() -> void:
 		b_v.pressed.connect(func() -> void: PanneauHeure.ouvrir_versions(self))
 		b_v.add_theme_font_size_override("font_size", 17)
 		col.add_child(b_v)
-	# fermeture de la station et rangement des véhicules (option coupée par défaut : rangement_station.gd)
+	# fermeture de la station et rangement des véhicules (rangement_station.gd ; `--sans-rangement` : sans bouton)
 	if (load("res://scripts/rangement_station.gd") as GDScript).autorise:
 		var en_f: bool = "--langue=en" in OS.get_cmdline_user_args()
 		var b_f: Button = _bouton("CLOSING" if en_f else "FERMETURE", "Close the resort or one lift, turn it back on, send one cabin out" if en_f \

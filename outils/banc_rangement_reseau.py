@@ -1,10 +1,11 @@
 """Fermeture d'une station à plusieurs : relais local et deux jeux sans écran (moteur_cimes/banc_rangement_joueur.gd).
 
-    python3 outils/banc_rangement_reseau.py --station X.cimes --ligne CLÉ --sortie DOSSIER [--ancien DOSSIER_MOTEUR] [--auto]
+    python3 outils/banc_rangement_reseau.py --station X.cimes --ligne CLÉ --sortie DOSSIER [--ancien DOSSIER_MOTEUR] [--auto] [--trois]
 
 Sans --ancien : A ferme la station, B suit et part pendant le rangement, C arrive en cours de route et rallume tout.
 Avec --ancien (moteur d'une version d'avant) : c'est elle qui rejoint A, voit la ligne s'arrêter et la redémarre.
 Avec --auto : c'est l'heure de fermeture automatique, réglée chez A, qui ferme (le réglage de B, invité, ne ferme rien).
+Avec --trois : les trois jeux tournent ensemble ; B rallume, C rejoint pendant le rangement (trois moteurs en mémoire).
 Compare, au même instant de temps commun, l'état et le nombre de véhicules sur le câble. Code 1 au moindre échec.
 """
 import argparse
@@ -21,7 +22,7 @@ RACINE = Path(__file__).resolve().parents[1]
 def lancer(role, moteur, station, url, sortie, ligne, code="", extra=()):
     a = ["godot", "--headless", "--path", str(moteur), "-s", "cimes/banc_rangement_joueur.gd", "--", "--mode=normal", "--meteo=beau",
          "--depart=domaine", "--sans-foret", "--station=" + station, "--role=" + role, "--url=" + url, "--sortie=" + str(sortie), "--ligne=" + ligne,
-         "--rangement", "--dev"]
+         "--dev"]
     a += extra
     if code:
         a.append("--code=" + code)
@@ -61,10 +62,12 @@ def main() -> int:
     p.add_argument("--moteur", type=Path, default=RACINE / "moteur")
     p.add_argument("--ancien", type=Path)
     p.add_argument("--auto", action="store_true")
+    p.add_argument("--trois", action="store_true")
     a = p.parse_args()
-    auto = ["--auto"] if a.auto else []
+    auto = (["--auto"] if a.auto else []) + (["--trois"] if a.trois else [])
     a.sortie.mkdir(parents=True, exist_ok=True)
-    (a.sortie / "code.txt").unlink(missing_ok=True)
+    for f in ("code.txt", "range.txt"):
+        (a.sortie / f).unlink(missing_ok=True)
     port = random.randint(18800, 19500)
     url = f"ws://127.0.0.1:{port}"
     procs = [subprocess.Popen([sys.executable, str(RACINE / "reseau/relais/relais.py"), "--hote", "127.0.0.1", "--port", str(port)],
@@ -85,6 +88,9 @@ def main() -> int:
         for r in roles:
             j = lancer(r, a.ancien if r == "V" else a.moteur, a.station, url, a.sortie, a.ligne, code, auto if r != "V" else [])
             procs.append(j)
+            if not a.trois:
+                j.wait(3000)
+        for j in procs[2:]:
             j.wait(3000)
         jeu_a.wait(600)
         suivi_a = lire(a.sortie, "A")[1]

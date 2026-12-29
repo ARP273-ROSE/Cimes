@@ -1,6 +1,6 @@
 extends Node
-## Fermeture de la station entière, remise en route la nuit (docs/FERMETURE_STATION.md). Enfant de RemonteesDomaine, posé
-## seulement si l'option est mise (`--rangement`, ou `autorise` avant la construction) : sans elle, rien ne change.
+## Fermeture de la station entière, remise en route la nuit (docs/FERMETURE_STATION.md). Enfant de RemonteesDomaine. Rien ne
+## ferme sans que le joueur le demande. `--sans-rangement` (ou `autorise` à faux avant la construction) retire la fonction.
 ## Commandes : fermer_station(), rallumer_tout(), fermer(lg), rallumer(lg), sortir_une(lg). Seul l'hôte d'un salon ferme ;
 ## chacun peut rallumer. Une ligne près du joueur se range en durée réelle ; loin de tous, elle prend d'un coup son
 ## état final. Les trains suivent leur horaire.
@@ -13,7 +13,7 @@ const PORTEE_LIEN: float = 800.0         # m : une ligne en dessert une autre qu
 const SUITE: String = "_rg"              # entrée réseau d'une ligne (40 signes au plus avec son nom : relais)
 const NOM_STATION: String = "station_rangement"
 
-static var autorise: bool = "--rangement" in OS.get_cmdline_user_args()
+static var autorise: bool = not "--sans-rangement" in OS.get_cmdline_user_args()
 static var actif: Node = null
 static var fermeture_auto: bool = false  # réglage du joueur : ferme à l'heure choisie, rouvre à l'ouverture
 static var heure_auto: float = OccupationRemontees.FERMETURE

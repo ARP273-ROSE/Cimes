@@ -2,6 +2,7 @@
 ##   A  crée le salon, ferme la station quand B est là, et tient jusqu'à la fin ;
 ##   B  suit la fermeture depuis le début, essaie de fermer sans être l'hôte, et part pendant le rangement ;
 ##   C  arrive pendant le rangement, attend l'arrêt, puis rallume tout ;
+##   Avec --trois, les trois jouent en même temps : B reste et rallume tout, C (chargé d'avance) rejoint pendant le rangement.
 ##   V  version d'avant (sans rangement) : voit la ligne s'arrêter, puis la redémarre à son pupitre.
 ## Une ligne « SUIVI {json} » par seconde : temps commun, état de la ligne, véhicules sur le câble, en file, au garage.
 extends SceneTree
@@ -104,8 +105,13 @@ func _tick() -> void:
 		_rc = _main.reseau_client()
 		_rc.url = _url
 		_rc.nom = "Banc" + _role
+		_phase = "entre"
+		return
+	if _phase == "entre":
 		if _role == "A":
 			_rc.creer()
+		elif _role == "C" and _trois() and not FileAccess.file_exists(_sortie.path_join("range.txt")):
+			return
 		else:
 			_rc.rejoindre(_code)
 		_phase = "salon"
@@ -132,6 +138,10 @@ func _tick() -> void:
 		_s = 0.0
 		print("SUIVI " + JSON.stringify([_role, _etat()]))
 	call("_role_" + _role.to_lower())
+
+
+func _trois() -> bool:
+	return "--trois" in OS.get_cmdline_user_args()
 
 
 func _une_fois(cle: String) -> bool:
@@ -182,8 +192,14 @@ func _role_b() -> void:
 		_dit("le réglage d'un invité ne ferme rien", not _st.fermee)
 	if _t > 5.0 and _une_fois("essai"):
 		_dit("ne peut pas fermer (il n'est pas l'hôte)", not _st.fermer_station() and not _st.fermer(_lg))
-	if c.etat == 3 and _une_fois("range"):
+	if c.etat in [2, 3] and c.ranges() > 0 and _une_fois("range"):
 		_dit("voit le rangement commencer")
+		_dit("les skieurs du décor n'y viennent plus", OccupationRemontees.taux(_lg, true) <= 0.0)
+	if _trois() and c.ranges() >= 8 and _une_fois("entre_c"):
+		FileAccess.open(_sortie.path_join("range.txt"), FileAccess.WRITE).store_string("oui")
+	if _trois():
+		_rallume_et_finit(c)
+		return
 	if _vu.has("range") and _t > float(_vu["range"]) + 60.0:
 		_dit("part pendant le rangement, %d véhicules rangés" % c.ranges(), c.ranges() > 0)
 		_fin()
@@ -192,7 +208,20 @@ func _role_b() -> void:
 func _role_c() -> void:
 	var c: RefCounted = _st.de(_lg).c
 	if _t > 6.0 and _une_fois("arrive"):
-		_dit("arrivé en cours de route : état %d, %d véhicules rangés" % [c.etat, c.ranges()], c.etat == 3 and c.ranges() > 0 and _st.fermee)
+		_dit("arrivé en cours de route : état %d, %d véhicules rangés" % [c.etat, c.ranges()], c.etat in [2, 3] and c.ranges() > 0 and _st.fermee)
+	if not _trois():
+		_rallume_et_finit(c)
+		return
+	if c.etat == 4 and _lg.vitesse_reelle <= 0.0 and _une_fois("arret"):
+		_dit("voit la ligne arrêtée")
+	if _vu.has("arret") and c.etat in [0, 6]:
+		_une_fois("rallume")
+	if _vu.has("rallume") and _t > float(_vu["rallume"]) + 60.0:
+		_dit("rallumée par un autre : la ligne tourne, %d véhicules ressortis sur %d" % [c.en_ligne(), c.nombre()], _lg.etat == "marche" and c.en_ligne() > 0)
+		_fin()
+
+
+func _rallume_et_finit(c: RefCounted) -> void:
 	if c.etat == 4 and _lg.vitesse_reelle <= 0.0 and _une_fois("arret"):
 		_dit("voit la ligne arrêtée")
 	if _vu.has("arret") and _t > float(_vu["arret"]) + 15.0 and _une_fois("rallume"):

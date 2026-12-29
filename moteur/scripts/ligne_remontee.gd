@@ -64,6 +64,7 @@ var pret: bool = false
 var roule: bool = false
 signal construite
 var constructions: int = 0             # constructions achevées (mode réseau : véhicules à recaler à chacune)
+var fois_pret: int = 0                 # la même chose, comptée dès que tous les véhicules sont là (rangement)
 
 
 var _construit_ici: bool = false
@@ -371,7 +372,7 @@ func _fil_fini() -> void:
 	_chantier = null
 	fil_pire_ms = maxf(fil_pire_ms, (Time.get_ticks_usec() - t0) / 1000.0)
 	_t_tranche = Time.get_ticks_usec()
-	roule = true
+	_en_route()
 	var t1: int = Time.get_ticks_usec()
 	_finir_construction()
 	fil_pire_fin_ms = maxf(fil_pire_fin_ms, (Time.get_ticks_usec() - t1) / 1000.0)
@@ -747,7 +748,7 @@ func _construire_corps() -> void:
 	if _chantier == null:
 		# (pendant le fil, la ligne reste « à l'arrêt » pour le reste du jeu
 		# jusqu'au rattachement : sons, niveaux de détail lisent `roule`)
-		roule = true
+		_en_route()
 		set_process(true)
 	if not (famille.begins_with("cabine") or famille.begins_with("perche")):
 		# (Fresse, jumelé : on n'embarque pas à l'intermédiaire, les sièges
@@ -785,6 +786,14 @@ func _degager_foret() -> void:
 		relief_trous.fin.foret.degager(self)
 
 
+## Tous les véhicules sont là : la ligne peut tourner. Fermée, ils vont dans leur gare ou leur garage avant d'être vus.
+func _en_route() -> void:
+	roule = true
+	fois_pret += 1
+	if rangement != null:
+		rangement.construite(self)
+
+
 func _finir_construction() -> void:
 	pret = true
 	_degager_foret()
@@ -802,6 +811,8 @@ func _finir_construction() -> void:
 	await _pause("fin : primitives")
 	if not _noyau_fil:
 		_preparer_noyau()
+	if rangement != null:
+		rangement.module_pret(self)
 	set_process(true)
 	await _pause("fin : noyau")
 	_percer_fosses()
@@ -3852,6 +3863,8 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 		chariot_pulse(v)
 	v.tirer_charge(hash(String(name)) + _vehicules.size() * 7919)
 	_vehicules.append([v, s])
+	if rangement != null and not rangement.ouverte() and not vaetvient():
+		return                               # (fermée : montré par _en_route, à sa place rangée)
 	_placer(_vehicules.size() - 1)
 	# déjà à l'équilibre sur le brin montant, sans qu'on voie toute la ligne se mettre à balancer au chargement
 	if not v.cabine and zone(s)[0] == "ligne" and _cote(v.position) == signf(_x_brin(true)):
@@ -3977,7 +3990,7 @@ func _process(delta: float) -> void:
 ## ceux de l'hôte du salon (même place chez tous les joueurs). 1 hors réseau.
 var facteur_temps: float = 1.0
 
-## Fermeture et rangement des véhicules (rangement_ligne.gd), posé par rangement_station.gd ; null : option coupée.
+## Fermeture et rangement des véhicules (rangement_ligne.gd), posé par rangement_station.gd ; null : `--sans-rangement`.
 var rangement: RefCounted = null
 
 ## Dernier pas de temps avancé par la ligne (s) : celui de ses skieurs tirés (une image sur pas_lod, plusieurs images).

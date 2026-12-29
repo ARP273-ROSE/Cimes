@@ -1,7 +1,7 @@
 extends RefCounted
 ## Fermeture d'une remontée et rangement de ses véhicules : relie LigneRemontee au calcul (rangement_calcul.gd). Conception :
 ## docs/FERMETURE_STATION.md. Une instance par ligne, commune à tous les tronçons d'une chaîne ; créée par
-## rangement_station.gd, jamais si l'option est coupée.
+## rangement_station.gd, jamais avec `--sans-rangement`.
 ## Boucle débrayable, seule ou en tronçons enchaînés (`fine`) : appelée à chaque pas de la ligne, véhicules rangés un à un.
 ## Les autres (pinces fixes, téléskis, va-et-vient, marche pulsée, tronçons où un siège sur deux seulement passe à l'autre
 ## ligne) se vident puis s'arrêtent : pas de garage.
@@ -83,15 +83,15 @@ func preparer() -> void:
 	var ls: Array = lignes()
 	var k: int = 0
 	for l in ls:
-		k += l.constructions
-		if not l.pret:
+		k += l.fois_pret
+		if not l.roule:
 			if ls.size() == 1:
 				return
 			k = -1                             # (un tronçon démonté au loin : la chaîne n'est plus suivie véhicule par véhicule)
 			break
 	if k < 0:
 		for l in ls:
-			k -= 1000 + l.constructions if l.pret else 0
+			k -= 1000 + l.fois_pret if l.roule else 0
 	if _constr == k:
 		return
 	_constr = k
@@ -160,7 +160,8 @@ func pres(p: Vector3) -> bool:
 
 
 func _cache_tout() -> bool:
-	return _attend and _attend_tout and c.etat in [Calcul.ARRETEE, Calcul.SORT_UN, Calcul.REMET]
+	# (arrêtée, câble vide : même quand seule une partie va au garage, le reste est en gare)
+	return _attend and (_attend_tout and c.etat in [Calcul.SORT_UN, Calcul.REMET] or c.etat == Calcul.ARRETEE)
 
 
 func _maj_attente() -> void:
@@ -172,7 +173,7 @@ func _maj_attente() -> void:
 	var ls: Array = lignes()
 	for q in ls.size():
 		var l: LigneRemontee = ls[q]
-		if not l.pret:
+		if not l.roule:
 			continue
 		var vus: Array = []
 		for aval in [true, false]:
@@ -396,6 +397,10 @@ func _donner(v: int, q: int, i: int, t: float) -> void:
 		_ch[q]._pax_veh[i] = _pax[v]
 	else:
 		_ch[q]._pax_veh.erase(i)
+	# (posé tout de suite : un siège qui était caché restait à sa cachette, 2 km plus bas, jusqu'au prochain pas de son
+	# tronçon — une image sur 2 à 4 au loin)
+	if _ch[q].roule:
+		_ch[q]._placer(i)
 
 
 ## Siège dessiné posé `plus` mètres après la sortie de la gare intermédiaire qu'il vient de passer.
@@ -614,6 +619,10 @@ func _changer() -> void:
 	_maj_attente()
 	for l in lignes():
 		var cle: String = l.nom_ligne.to_lower()
+		if c.etat == Calcul.DERNIERE:
+			OccupationRemontees.derniere[cle] = true
+		else:
+			OccupationRemontees.derniere.erase(cle)
 		if ferme and not OccupationRemontees.fermees.has(cle):
 			OccupationRemontees.fermees[cle] = true
 			_dit["cle_" + cle] = true
@@ -714,6 +723,24 @@ func _poser() -> void:
 func _cacher_net(l: LigneRemontee, i: int) -> void:
 	if l._lod_mm.size() != 2:
 		cacher(l, i)
+
+
+## Ligne l tout juste construite, pas encore montrée : ses véhicules vont à leur place avant la première image.
+func construite(l: LigneRemontee) -> void:
+	if not ouverte():
+		preparer()
+		for i in l._vehicules.size():
+			if cache(l, i):
+				cacher(l, i)
+			elif not tient(l, i) and not l.vaetvient():
+				l._placer(i)
+
+
+## Module C++ de la ligne l créé après la pose des véhicules : mêmes véhicules lointains éteints que dans _maj_masque.
+func module_pret(l: LigneRemontee) -> void:
+	if _masque and l._noyau != null and not l._rids_loin.is_empty():
+		for rid in l._rids_loin:
+			RenderingServer.multimesh_set_visible_instances(rid, 0)
 
 
 ## Le module C++ avance et montre tous les véhicules : tant que certains sont tenus, la ligne passe par GDScript.
@@ -954,7 +981,7 @@ func poser_d_un_coup(ferme: bool) -> void:
 
 
 func _appliquer_places() -> void:
-	if not fine or not lg.pret:
+	if not fine or not lg.roule:
 		return
 	if _ch.is_empty():
 		for i in lg._vehicules.size():
@@ -972,7 +999,7 @@ func _appliquer_places() -> void:
 			if cache(l, i):
 				_cacher_net(l, i)
 		# (posés tout de suite : une ligne lointaine attendait son tour, et l'on voyait en arrivant les anciennes places)
-		if _masque and l.pret:
+		if _masque and l.roule:
 			l._etape_gdscript(0.0)
 
 

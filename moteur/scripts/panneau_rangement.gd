@@ -22,7 +22,7 @@ static func _dit(fr: String, en: String) -> String:
 	return en if "--langue=en" in OS.get_cmdline_user_args() else fr
 
 
-## Boutons d'une remontée, dans `dans` ; null si l'option est coupée.
+## Boutons d'une remontée, dans `dans` ; null si la fonction est retirée.
 static func poser(dans: Control, ligne: Callable) -> Control:
 	if not Station.autorise:
 		return null

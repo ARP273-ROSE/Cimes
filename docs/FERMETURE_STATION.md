@@ -1,6 +1,7 @@
 # Fermeture de la station et rangement des véhicules
 
-Dans le moteur (`rangement_*.gd`), option encore cachée : `--rangement`. Données : `outils/rangement_vehicules.json` (380 lignes, 11 stations), refaites par
+Dans le moteur (`rangement_*.gd`), active pour tous depuis la 0.2.38 ; `--sans-rangement` la retire. La fermeture automatique est
+éteinte par défaut, et les garages pilotes ne sont pas dessinés. Données : `outils/rangement_vehicules.json` (380 lignes, 11 stations), refaites par
 `outils/rangement_vehicules.py`. Phrases : `outils/piques_rangement.json`. Durées et seuils sans source : ESTIMÉ.
 
 ## 1. Ce que montrent les données
@@ -94,8 +95,9 @@ Durées mesurées (câble à pleine vitesse, depuis l'ordre de fermer, 2 min d'a
 | Matterhorn, 236 cabines, 5 tronçons | 2616 s | 1464 s | 1437 s, tous rangés ; la borne est le trajet du dernier passager |
 | Perdrix de 1974 | 1770 s | 2748 s, 123 cabines | 1891 s, 111 cabines, toutes rangées |
 
-Le paquet du Lioran met encore 76 sièges au Buron (3 000 p/h) : à ce nombre, tout ne tient pas dans les gares, et 22 seulement
-sont rangés. Il en faudrait un toutes les 8,64 s (2 500 p/h, débit actuel du reportage).
+Le débit du Buron est celui d'aujourd'hui, 2 500 p/h (reportage 5302 ; 3 000 possibles avec dix sièges de plus) : un siège
+toutes les 8,64 s, `outils/remontees_actuelles.json`. Les paquets du Lioran faits avant le 29/12/2026 en mettent encore 76 : à ce
+nombre, tout ne tient pas dans les gares, et 22 seulement sont rangés.
 
 ## 4. Cas particuliers
 
@@ -123,6 +125,10 @@ sont rangés. Il en faudrait un toutes les 8,64 s (2 500 p/h, débit actuel du r
   180 s au plus, puis elle s'arrête ou repart simplement). Une ligne cuite (vue de loin) fermée ne bouge plus.
 - Ordre : les lignes du haut d'abord, par altitude d'arrivée décroissante, celles qui ramènent au village en dernier. Une ligne
   attend que celles qui déposent les skieurs plus haut qu'elle soient vides.
+- Skieurs du décor (`skieurs_pistes.gd`, `OccupationRemontees.accueille`) : dès l'ordre, dernière montée comprise, plus personne
+  ne vient ni ne monte. La file et ceux qui arrivaient repartent vers une piste proche ou s'éloignent, ceux qui descendent
+  contournent la gare, et la file revient de 22 m ESTIMÉ à la réouverture. Le joueur, lui, a encore les deux minutes.
+- Retour près d'une ligne fermée : ses véhicules vont à leur place rangée avant d'être montrés (`_en_route`).
 - L'heure de fermeture vient de la station (`fermeture` de `station.json`), sinon 16 h 45 comme aujourd'hui.
 - Un joueur encore en haut est prévenu ; il peut toujours appeler une cabine depuis la gare du haut.
 
@@ -145,6 +151,7 @@ Sur un siège, on descend à l'arrivée comme d'habitude ; celui qui refuse suit
   `_pannes`, entrée à part que les anciennes versions ignorent. Chez elles, la ligne tourne ou s'arrête, sans rangement.
 - L'hôte ferme la station ; n'importe qui rallume une ligne. Un joueur en ligne, où qu'il soit, retient l'état `se_vide`.
 - Arrivée en cours de rangement : l'état et l'instant suffisent à poser chaque véhicule directement.
+- Essai à trois jeux ensemble (l'hôte ferme, un joueur rallume, un troisième rejoint) : `outils/banc_rangement_reseau.py --trois`.
 - **Sauvegarde** : seulement l'état de chaque ligne. Un état de passage reprend à son état final.
 - **Paquets de station** : clé facultative `rangement` {type, ou, part, nombre, repartition, contour} de la remontée, dans `moteur/livrees.json`
   (`outils/rangement_vehicules.py poser RELEVE`) ; dans le jeu, table RANGEMENT. Absente : comportement de `aucun`, jamais
