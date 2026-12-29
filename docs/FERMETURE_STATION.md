@@ -77,7 +77,14 @@ que `_au_garage` n'est pas vide ; c'est aussi le cas des versions web sans modul
 
 - Bouton FERMETURE du skieur (`panneau_rangement.gd`) : « Fermer la station », « Tout rallumer », et pour la remontée la plus
   proche « Rallumer cette remontée », « Sortir une cabine », « Fermer cette remontée ». Les trois derniers sont aussi au pupitre.
-- « Fermer chaque soir à 16 h 45 » : réglage du joueur, éteint par défaut.
+- « Fermer chaque soir à 16 h 45 » : réglage du joueur, éteint par défaut, heure réglable de 15 h à 22 h (− et +). Elle
+  ferme quand l'heure du jeu PASSE l'heure choisie (préavis dix minutes avant), jamais à l'activation du réglage ni à
+  l'entrée dans le jeu ; à plusieurs, seul le réglage de l'hôte compte. Essais : `banc_fermeture_auto.gd`.
+- Pupitre du programme PC : clé `rangement` de la télémesure (`rangement_station.gd`, `telemesure`), commande `rangement`
+  (`ordre_pc`), menu FERMETURE côté PC. Un programme PC d'avant ignore la clé.
+- Chaîne de tronçons au retour du joueur : les tronçons se construisent l'un après l'autre. D'ici là, une chaîne fermée ne
+  montre que ses véhicules à quai ; rallumée, elle tourne à vide et les fait sortir quand tout est construit (`_attend`,
+  180 s au plus, puis elle s'arrête ou repart simplement). Une ligne cuite (vue de loin) fermée ne bouge plus.
 - Ordre : les lignes du haut d'abord, par altitude d'arrivée décroissante, celles qui ramènent au village en dernier. Une ligne
   attend que celles qui déposent les skieurs plus haut qu'elle soient vides.
 - L'heure de fermeture vient de la station (`fermeture` de `station.json`), sinon 16 h 45 comme aujourd'hui.
@@ -154,6 +161,7 @@ Sur un siège, on descend à l'arrivée comme d'habitude ; celui qui refuse suit
 - 17 lignes dont le reportage annonce un garage que l'emprise ne montre pas, ou trop petit : `rangement_vehicules.py bilan`.
   Le reportage l'emporte ; la forme du bâtiment est à reprendre avant de construire ce garage.
 - Nombre de véhicules du jeu contre reportage : 85 lignes sur 99 à 20 % près.
-- Perdrix de 1974 : 110 cabines, garage du bas pour environ 70, du haut pour environ 30, 7 laissées dans le contour du bas. Avec
-  85 cabines sur la boucle (52 m), 25 restent au garage le jour, 18 en bas et 7 en haut : `repartition` donne les places
-  libres, 52 et 23. Ses gares ont des tapis au sol, pas des pneus liés au câble : rien à ralentir.
+- Perdrix de 1974 : 110 cabines, garage du bas pour environ 70, du haut pour environ 30, 7 laissées dans le contour du bas.
+  Le jeu en a 123 en ligne (36 m, 1 500 p/h) et 16 de décor au garage, 9 en bas et 7 en haut : `repartition` [52, 23] donne
+  les places libres ; le haut est plafonné, le bas prend le reste. Ses gares ont des tapis au sol, pas des pneus liés au
+  câble : rien à ralentir.

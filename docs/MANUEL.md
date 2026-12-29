@@ -139,6 +139,23 @@ Par **vent fort**, une remontée ralentit d'elle-même. Au pupitre, **TOUT RÉPA
 normale pendant dix minutes ; le vent fort reprend ensuite ses droits. En tempête, la ligne s'arrête et ne repart pas
 tant que le vent ne faiblit pas.
 
+### Fermer la station, skier la nuit
+
+Rien ne ferme sans que vous le demandiez. Le bouton **FERMETURE** ouvre un panneau :
+
+- **FERMER LA STATION** ou **FERMER CETTE REMONTÉE** : dernière montée, la ligne se vide, range ses véhicules au garage
+  si la vraie en a un, puis s'arrête. Il reste une cabine ou un siège à quai en haut et en bas. À vitesse réelle, comptez
+  de dix minutes à une heure près de vous ; loin de vous, c'est immédiat. Si vous êtes à bord, la ligne attend que vous
+  soyez arrivé.
+- **TOUT RALLUMER**, **RALLUMER CETTE REMONTÉE** : elle tourne aussitôt, les véhicules ressortent un à un.
+- **SORTIR UNE CABINE** (ou un siège) : la remontée tourne pour vous seul, les autres restent au garage.
+- **FERMER CHAQUE SOIR À 16 H 45** : fermeture automatique, éteinte au départ. **−** et **+** changent l'heure. Tout rouvre
+  le matin ; ce que vous rallumez le soir reste allumé.
+
+Le **PUPITRE** d'une remontée porte les mêmes commandes, pour elle seule. À plusieurs, celui qui a créé le salon peut
+fermer ; tout le monde peut rallumer. Si vous revenez de loin près d'une longue remontée fermée, elle finit d'abord de se
+construire : rallumée tout de suite, elle tourne à vide un moment avant que les cabines sortent.
+
 Dans les gares de train, chaque quai porte son **numéro de voie**.
 
 ![Télécabine moderne](captures/telecabine.jpg)

@@ -73,11 +73,14 @@ func _enter_tree() -> void:
 		_b(rs, _dit("TOUT RALLUMER", "TURN EVERYTHING ON"), 270).pressed.connect(func() -> void:
 			if Station.actif != null:
 				Station.actif.rallumer_tout())
-		_b_auto = PanneauHeure.bouton(_dit("FERMER CHAQUE SOIR À 16 H 45", "CLOSE EVERY DAY AT 4.45 PM"), Vector2(400, 50))
-		_b_auto.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var ra: HBoxContainer = _rang()
+		_b(ra, "−", 56).pressed.connect(func() -> void: _regler_heure(-0.25))
+		_b_auto = PanneauHeure.bouton("", Vector2(400, 56))
 		_b_auto.set_pressed_no_signal(Station.fermeture_auto)
 		_b_auto.toggled.connect(func(oui: bool) -> void: Station.choisir_auto(oui))
-		add_child(_b_auto)
+		ra.add_child(_b_auto)
+		_b(ra, "+", 56).pressed.connect(func() -> void: _regler_heure(0.25))
+		_regler_heure(0.0)
 	_titre = PanneauHeure.etiquette("", 16)
 	add_child(_titre)
 	_etat = PanneauHeure.etiquette("", 20)
@@ -123,8 +126,13 @@ func _sur(quoi: String) -> void:
 
 
 func _seul_l_hote() -> void:
-	Station.actif.domaine.message.emit(_dit("Seul celui qui a créé le salon peut fermer. Tout le monde peut rallumer.",
-		"Only the player who created the room can close. Anyone can turn things on."))
+	Station.actif.domaine.message.emit(_dit(Station.SEUL_L_HOTE[0], Station.SEUL_L_HOTE[1]))
+
+
+func _regler_heure(plus: float) -> void:
+	if plus != 0.0:
+		Station.choisir_auto(Station.fermeture_auto, Station.heure_auto + plus)
+	_b_auto.text = _dit("FERMER CHAQUE SOIR À ", "CLOSE EVERY DAY AT ") + Station.dire_heure(Station.heure_auto).to_upper()
 
 
 func _process(delta: float) -> void:

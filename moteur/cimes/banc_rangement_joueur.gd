@@ -143,7 +143,17 @@ func _une_fois(cle: String) -> bool:
 
 func _role_a() -> void:
 	var c: RefCounted = _st.de(_lg).c
-	if _t > 15.0 and _une_fois("ferme"):
+	if "--auto" in OS.get_cmdline_user_args():
+		# (fermeture automatique : l'heure du salon passe 16 h 45 chez l'hôte)
+		if _t > 5.0 and _une_fois("regle"):
+			_st.fermeture_auto = true
+			_st.heure_auto = 16.75
+			OccupationRemontees.heure_forcee = 16.7
+		if _t > 15.0 and _une_fois("ferme"):
+			OccupationRemontees.heure_forcee = 16.76
+		if _t > 17.0 and _une_fois("ferme2"):
+			_dit("16 h 45 : la station ferme toute seule", _st.fermee)
+	elif _t > 15.0 and _une_fois("ferme"):
 		_dit("ferme la station", _st.fermer_station())
 	if c.etat == 1 and _une_fois("court"):
 		c.t_etat = 100.0                      # (annonce de deux minutes écourtée)
@@ -161,6 +171,15 @@ func _role_a() -> void:
 
 func _role_b() -> void:
 	var c: RefCounted = _st.de(_lg).c
+	if "--auto" in OS.get_cmdline_user_args() and _une_fois("regle"):
+		# (l'invité a le réglage aussi, à une heure plus tôt : il ne doit rien fermer)
+		_st.fermeture_auto = true
+		_st.heure_auto = 15.0
+		OccupationRemontees.heure_forcee = 14.9
+	if "--auto" in OS.get_cmdline_user_args() and _t > 2.0 and _une_fois("passe"):
+		OccupationRemontees.heure_forcee = 15.1
+	if "--auto" in OS.get_cmdline_user_args() and _t > 4.0 and _une_fois("invite"):
+		_dit("le réglage d'un invité ne ferme rien", not _st.fermee)
 	if _t > 5.0 and _une_fois("essai"):
 		_dit("ne peut pas fermer (il n'est pas l'hôte)", not _st.fermer_station() and not _st.fermer(_lg))
 	if c.etat == 3 and _une_fois("range"):

@@ -14,7 +14,11 @@ const NOM_STATION: String = "station_rangement"
 
 static var autorise: bool = "--rangement" in OS.get_cmdline_user_args()
 static var actif: Node = null
-static var fermeture_auto: bool = false  # réglage du joueur : ferme à l'heure de fermeture, rouvre à l'ouverture
+static var fermeture_auto: bool = false  # réglage du joueur : ferme à l'heure choisie, rouvre à l'ouverture
+static var heure_auto: float = OccupationRemontees.FERMETURE
+const HEURE_MIN: float = 15.0
+const HEURE_MAX: float = 22.0
+const PREAVIS: float = 10.0 / 60.0       # h de jeu avant la fermeture — ESTIMÉ
 const REGLAGE: String = "user://rangement.cfg"
 static var _essai: Dictionary = {}       # --rangements=FICHIER.json (rangement_vehicules.json)
 
@@ -22,7 +26,8 @@ var domaine: RemonteesDomaine = null
 var fermee: bool = false                 # vœu du salon : station fermée
 var seq: int = 0                         # numéro du vœu : le plus grand l'emporte
 var _t: float = 0.0
-var _h: float = -1.0
+var _ouvert: int = -1                    # heures d'ouverture au dernier relevé ; −1 : pas suivi
+var _prevenu: bool = false
 var _a_fermer: Array = []
 var _t_main: Dictionary = {}
 
@@ -35,11 +40,21 @@ static func poser(rd: RemonteesDomaine) -> void:
 		rd.add_child(n)
 
 
-static func choisir_auto(oui: bool) -> void:
+static func choisir_auto(oui: bool, heure: float = -1.0) -> void:
 	fermeture_auto = oui
+	if heure >= 0.0:
+		heure_auto = clampf(snappedf(heure, 0.25), HEURE_MIN, HEURE_MAX)
 	var cf: ConfigFile = ConfigFile.new()
 	cf.set_value("rangement", "fermeture_auto", oui)
+	cf.set_value("rangement", "heure", heure_auto)
 	cf.save(REGLAGE)
+
+
+static func dire_heure(h: float) -> String:
+	var m: int = roundi(h * 60.0)
+	if "--langue=en" in OS.get_cmdline_user_args():
+		return "%d.%02d PM" % [m / 60 - 12, m % 60]
+	return "%d h %02d" % [m / 60, m % 60]
 
 
 func _enter_tree() -> void:
@@ -47,6 +62,9 @@ func _enter_tree() -> void:
 	var cf: ConfigFile = ConfigFile.new()
 	if cf.load(REGLAGE) == OK:
 		fermeture_auto = cf.get_value("rangement", "fermeture_auto", false) == true
+		var h: Variant = cf.get_value("rangement", "heure", heure_auto)
+		if (h is float or h is int) and is_finite(float(h)):
+			heure_auto = clampf(float(h), HEURE_MIN, HEURE_MAX)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--rangements="):
 			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(a.trim_prefix("--rangements=")))
@@ -124,7 +142,48 @@ func sortir_une(lg: LigneRemontee) -> void:
 	de(lg).allumer(true)
 
 
+## Pupitre du programme PC (télémesure de la remontée, StateReceiver) : état et ordres.
+static func telemesure(lg: LigneRemontee) -> Dictionary:
+	if actif == null:
+		return {}
+	var r: Ligne = actif.de(lg)
+	var n: int = 0
+	var f: int = 0
+	for q in actif.toutes():
+		n += 1
+		f += int(q.etat() == Calcul.ARRETEE)
+	var cabine: bool = lg.famille.begins_with("cabine") or lg.tricable() or lg.vaetvient()
+	return {"etat": Calcul.NOMS[r.etat()], "ranges": r.c.ranges(), "nombre": r.c.nombre(), "range": r.fine and r.c.sait_ranger(),
+		"cabine": cabine, "station": actif.fermee, "fermees": f, "total": n, "hote": actif._hote()}
+
+
+static func ordre_pc(lg: LigneRemontee, quoi: String) -> void:
+	if actif == null or not quoi in ["fermer", "rallumer", "une", "fermer_station", "rallumer_tout"]:
+		return
+	var fait: Variant = null
+	match quoi:
+		"fermer":
+			fait = actif.fermer(lg)
+		"rallumer":
+			actif.rallumer(lg)
+		"une":
+			if actif.de(lg).etat() == Calcul.ARRETEE:
+				actif.sortir_une(lg)
+		"fermer_station":
+			fait = actif.fermer_station()
+		"rallumer_tout":
+			actif.rallumer_tout()
+	if fait == false:
+		actif.domaine.message.emit(_dit(SEUL_L_HOTE[0], SEUL_L_HOTE[1]))
+
+
+const SEUL_L_HOTE: Array = ["Seul celui qui a créé le salon peut fermer. Tout le monde peut rallumer.",
+	"Only the player who created the room can close. Anyone can turn things on."]
+
+
 func _voeu(f: bool, n: int) -> void:
+	if f and not fermee:
+		domaine.message.emit(_dit("La station ferme : dernières montées", "The resort is closing: last rides"))
 	fermee = f
 	seq = n
 	_a_fermer = toutes() if f else []
@@ -162,6 +221,8 @@ func _process(delta: float) -> void:
 
 
 func _visible(r: Ligne) -> bool:
+	if domaine.skieur != null and domaine.skieur.actif and r.attend_pres(domaine.skieur.global_position):
+		return true
 	return r.lignes().any(func(l: LigneRemontee) -> bool: return l.pret and l.is_processing())
 
 
@@ -176,16 +237,28 @@ func _autre_pres(r: Ligne) -> bool:
 	return false
 
 
+## Fermeture automatique : au passage de l'heure choisie (temps accéléré ou heure changée à la main compris), jamais à
+## l'activation du réglage ni à l'entrée dans le jeu ; ce que le joueur rallume ensuite reste allumé.
 func _horaire() -> void:
-	var h: float = OccupationRemontees.heure()
-	var h0: float = _h
-	_h = h
-	if h0 < 0.0 or not fermeture_auto or not _hote() or absf(h - h0) > 1.0:
+	if not fermeture_auto or not _hote():
+		_ouvert = -1
 		return
-	if h0 <= OccupationRemontees.FERMETURE and h > OccupationRemontees.FERMETURE:
-		fermer_station()
-	elif h0 < OccupationRemontees.OUVERTURE and h >= OccupationRemontees.OUVERTURE and fermee:
+	var h: float = OccupationRemontees.heure()
+	var avant: int = _ouvert
+	_ouvert = int(h >= OccupationRemontees.OUVERTURE and h < heure_auto)
+	if _ouvert == 0:
+		_prevenu = false
+		if avant == 1 and not fermee:
+			fermer_station()
+	elif avant == 0 and fermee:
 		_voeu(false, seq + 1)
+	elif h >= heure_auto - PREAVIS and not _prevenu and not fermee:
+		_prevenu = true
+		domaine.message.emit(_dit("La station ferme à %s", "The resort closes at %s") % dire_heure(heure_auto))
+
+
+static func _dit(fr: String, en: String) -> String:
+	return en if "--langue=en" in OS.get_cmdline_user_args() else fr
 
 
 func _haut(r: Ligne) -> Vector3:

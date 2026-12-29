@@ -731,7 +731,21 @@ func _teinte_paroi(d: float, k_anneau: int) -> Color:
 func construire() -> void:
 	actif = self
 	vitesse = V_FUNI
+	_oublier_machinerie()
 	await super.construire()
+
+
+## (les poulies d'une ligne démontée restaient dans la liste : « previously freed instance » à chaque image une fois
+## reconstruite)
+func demolir(poubelle: Array) -> void:
+	_oublier_machinerie()
+	super.demolir(poubelle)
+
+
+func _oublier_machinerie() -> void:
+	_roues_mach.clear()
+	_mats_mach = {}
+	_s_mach = NAN
 
 
 func _construire_corps() -> void:

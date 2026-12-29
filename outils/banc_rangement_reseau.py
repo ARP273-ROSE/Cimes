@@ -1,9 +1,10 @@
 """Fermeture d'une station à plusieurs : relais local et deux jeux sans écran (moteur_cimes/banc_rangement_joueur.gd).
 
-    python3 outils/banc_rangement_reseau.py --station X.cimes --ligne CLÉ --sortie DOSSIER [--ancien DOSSIER_MOTEUR]
+    python3 outils/banc_rangement_reseau.py --station X.cimes --ligne CLÉ --sortie DOSSIER [--ancien DOSSIER_MOTEUR] [--auto]
 
 Sans --ancien : A ferme la station, B suit et part pendant le rangement, C arrive en cours de route et rallume tout.
 Avec --ancien (moteur d'une version d'avant) : c'est elle qui rejoint A, voit la ligne s'arrêter et la redémarre.
+Avec --auto : c'est l'heure de fermeture automatique, réglée chez A, qui ferme (le réglage de B, invité, ne ferme rien).
 Compare, au même instant de temps commun, l'état et le nombre de véhicules sur le câble. Code 1 au moindre échec.
 """
 import argparse
@@ -59,7 +60,9 @@ def main() -> int:
     p.add_argument("--sortie", type=Path, required=True)
     p.add_argument("--moteur", type=Path, default=RACINE / "moteur")
     p.add_argument("--ancien", type=Path)
+    p.add_argument("--auto", action="store_true")
     a = p.parse_args()
+    auto = ["--auto"] if a.auto else []
     a.sortie.mkdir(parents=True, exist_ok=True)
     (a.sortie / "code.txt").unlink(missing_ok=True)
     port = random.randint(18800, 19500)
@@ -69,7 +72,7 @@ def main() -> int:
     ok = True
     try:
         time.sleep(1.5)
-        jeu_a = lancer("A", a.moteur, a.station, url, a.sortie, a.ligne, extra=["--avec-ancien"] if a.ancien else [])
+        jeu_a = lancer("A", a.moteur, a.station, url, a.sortie, a.ligne, extra=auto + (["--avec-ancien"] if a.ancien else []))
         procs.append(jeu_a)
         t0 = time.time()
         while not (a.sortie / "code.txt").is_file() or not (a.sortie / "code.txt").read_text().strip():
@@ -80,7 +83,7 @@ def main() -> int:
         code = (a.sortie / "code.txt").read_text().strip()
         roles = ["V"] if a.ancien else ["B", "C"]
         for r in roles:
-            j = lancer(r, a.ancien if r == "V" else a.moteur, a.station, url, a.sortie, a.ligne, code)
+            j = lancer(r, a.ancien if r == "V" else a.moteur, a.station, url, a.sortie, a.ligne, code, auto if r != "V" else [])
             procs.append(j)
             j.wait(3000)
         jeu_a.wait(600)

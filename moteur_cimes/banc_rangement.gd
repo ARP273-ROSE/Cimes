@@ -1,6 +1,6 @@
 ## Banc de la fermeture d'une remontée et du rangement de ses véhicules, dans la vraie station (docs/FERMETURE_STATION.md).
 ##   godot --headless --fixed-fps 30 --path moteur -s cimes/banc_rangement.gd -- --mode=normal --meteo=beau \
-##       --depart=domaine --station=X.cimes --rangements=../outils/rangement_vehicules.json --lignes=clé,clé [--entiere]
+##       --depart=domaine --station=X.cimes --rangements=../outils/rangement_vehicules.json --lignes=clé,clé [--entiere] [--loin-seul]
 ## Par ligne : fermeture en durée réelle (jamais d'arrêt avec quelqu'un en ligne, compte, chocs, sauts, quais), une cabine
 ## seule, remise en ligne (cadence), joueur resté à bord, puis fermeture et réouverture loin du joueur.
 ## « RANGJSON » : entrées réseau, relues par tests/test_rangement.py. Sortie : BANC_RANGEMENT OK / ECHEC (code 1).
@@ -198,6 +198,9 @@ func _ph_construction() -> void:
 		_r.donnees.get("type", "sans clé"), _r.fine, _lg._noyau != null, c.nombre(), c.T, c.pas, c.contour,
 		(c.fente[0] as Array).size(), (c.fente[1] as Array).size(), c.garage, _monde()])
 	_vus = {"n": c.nombre(), "noyau": _lg._noyau != null}
+	if "--loin-seul" in OS.get_cmdline_user_args():
+		_aller("loin")                      # (essai court : fermée loin du joueur, puis le retour)
+		return
 	_st.fermer(_lg)
 	_aller("fermer")
 
@@ -378,6 +381,9 @@ func _ph_loin() -> void:
 
 
 func _ph_retour() -> void:
+	if _r.lignes().size() > 1 and _r._garage_prend_tout():
+		_retour_chaine()
+		return
 	if not (_lg.pret and _lg.is_processing()) or _t < 5.0:
 		if _t > 3000.0:
 			_verif("retour", false, "ligne pas revenue")
@@ -395,6 +401,75 @@ func _ph_retour() -> void:
 	else:
 		_lg.exploitation().commande("demarrer")     # (au pupitre, ou un joueur d'une version sans rangement)
 	_aller("pupitre")
+
+
+## Chaîne de tronçons : construits l'un après l'autre au retour du joueur. Premier retour : ses cabines ne doivent pas se
+## voir sur le câble, puis tout est au garage. Second retour : rallumée avant que tous les tronçons soient là, elle attend,
+## puis les cabines ressortent une à une.
+func _retour_chaine() -> void:
+	var c: Calcul = _r.c
+	var n: int = int(_vus.get("retours", 0))
+	if _r._attend:
+		_vus["partiel"] = int(_vus.get("partiel", 0)) + 1
+		var pires: int = 0
+		for l in _r.lignes():
+			if l.pret:
+				for i in l._vehicules.size():
+					var v: Node3D = l._vehicules[i][0]
+					var k: Array = [l.name, i]
+					var vu: bool = v.is_visible_in_tree() and v.position.y > -1000.0 and _r.cache(l, i) and v.position.distance_to(l.point_vue) < 700.0
+					_visible[k] = int(_visible.get(k, 0)) + 1 if vu else 0
+					pires = maxi(pires, _visible[k])
+		if pires > 15:
+			_defauts["cabine fermée visible pendant la construction (%d images)" % pires] = true
+		var prets: Array = _r.lignes().filter(func(l: LigneRemontee) -> bool: return l.pret and l.roule)
+		if n == 1 and not prets.is_empty() and not _vus.has("rallume"):
+			_vus["rallume"] = _tour
+			prets[0].exploitation().commande("demarrer")
+		elif n == 1 and _vus.has("rallume") and _tour > int(_vus["rallume"]) + 2 and not _vus.has("tenue"):
+			_vus["tenue"] = c.etat == Calcul.REMET and prets[0].etat == "marche" and _r.refuse(_main.skieur.global_position)
+	if _t > 3000.0:
+		_verif("retour", false, "chaîne pas revenue")
+		_suivante()
+		return
+	if not _r.fine or not _r.lignes().all(func(l: LigneRemontee) -> bool: return l.pret):
+		_vus.erase("complete")
+		return
+	if not _vus.has("complete"):
+		_vus["complete"] = _t
+		_vus["ranges0"] = c.ranges()
+	if _t < float(_vus["complete"]) + (5.0 if n == 0 else 60.0):
+		return
+	if n == 0:
+		var caches: int = 0
+		for l in _r.lignes():
+			for i in l._vehicules.size():
+				caches += int(_r.cache(l, i))
+		_verif("retour, tronçon après tronçon : cabines jamais montrées, puis tout au garage", c.etat == Calcul.ARRETEE and _defauts.is_empty()
+			and int(_vus.get("partiel", 0)) > 0 and c.ranges() == c.nombre() and _lg.etat == "arret" and c.a_quai(0) == 1 and c.a_quai(1) == 1,
+			"%d images incomplètes, %d sièges cachés, à quai %d/%d ; %s" % [_vus.get("partiel", 0), caches, c.a_quai(0), c.a_quai(1), _bilan()])
+		_vus["retours"] = 1
+		_vus.erase("complete")
+		_vus["partiel"] = 0
+		_aller("loin2")
+		return
+	_verif("rallumée avant la fin de la construction : elle attend, puis les cabines ressortent une à une", _vus.get("tenue", false) and _defauts.is_empty()
+		and int(_vus["ranges0"]) >= c.nombre() - 2 and c.etat == Calcul.REMET and c.ranges() < int(_vus["ranges0"]) and c.ranges() > 0 and _lg.etat == "marche",
+		"attend : %s ; %d au garage à la fin de la construction, %d une minute après ; %s ; %s" % [_vus.get("tenue", "pas vu"), _vus["ranges0"], c.ranges(), Calcul.NOMS[c.etat], _bilan()])
+	_suivante()
+
+
+func _ph_loin2() -> void:
+	if _t < 0.05:
+		var p: Vector3 = _lg.global_position
+		var loin: LigneRemontee = null
+		for e in _main.remontees.lignes:
+			if e[0] != _lg and (loin == null or e[0].global_position.distance_to(p) > loin.global_position.distance_to(p)):
+				loin = e[0]
+		_main.aller_a_remontee(loin)
+	elif _t > 5.0 and (_t > 60.0 or _r.lignes().all(func(l: LigneRemontee) -> bool: return not l.pret)):
+		_main.aller_a_remontee(_lg)
+		_aller("retour")
 
 
 func _ph_pupitre() -> void:

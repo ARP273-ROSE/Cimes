@@ -51,7 +51,7 @@
   "1008": {"type": "mixte", "ou": ["amont"], "part": "partie", "moyen": ["rail"], "note": "boucle pour plusieurs sièges"},
   "1050": {"type": "souterrain", "ou": ["amont"], "part": "tout", "moyen": ["rail"], "note": "étage inférieur d'une gare voisine"},
   "1052": {"type": "accole", "ou": ["aval", "intermediaire", "amont"], "nombre": 260, "part": "tout", "moyen": ["aiguillage"], "note": "en bas, le garage est au plafond de la gare"},
-  "1082": {"type": "accole", "ou": ["aval", "amont"], "nombre": 100, "part": "tout", "note": "tapis au sol 0,6 m/s ; 7 cabines laissées au contour du bas ; 25 au garage le jour ; câble à vitesse normale", "repartition": [52, 23], "contour": [7, 0]},
+  "1082": {"type": "accole", "ou": ["aval", "amont"], "nombre": 100, "part": "tout", "note": "tapis au sol 0,6 m/s ; 7 cabines laissées au contour du bas ; 16 de décor au garage ; câble à vitesse normale", "repartition": [52, 23], "contour": [7, 0]},
   "1084": {"type": "accole", "ou": ["aval"], "nombre": 71, "part": "tout", "moyen": ["rail"], "note": "rangé après la fermeture"},
   "1316": {"type": "accole", "ou": ["aval"], "part": "tout"},
   "1340": {"type": "accole", "ou": ["amont"], "part": "tout", "moyen": ["rail"], "note": "garage écarté de la gare"},

@@ -136,6 +136,22 @@ In **strong wind**, a lift slows down by itself. At the desk, **TOUT RÉPARER ET
 back for ten minutes; then the strong wind takes over again. In a storm the line stops, and stays stopped until the wind
 drops.
 
+### Closing the resort, skiing at night
+
+Nothing closes unless you ask. The **CLOSING** button opens a panel:
+
+- **CLOSE THE RESORT** or **CLOSE THIS LIFT**: last ride, the line empties, puts its vehicles in the garage if the real one
+  has a garage, then stops. One cabin or chair stays at the platform at each end. At real speed, allow ten minutes to an
+  hour when you are nearby; far from you, it is immediate. If you are on board, the line waits until you have arrived.
+- **TURN EVERYTHING ON**, **TURN THIS LIFT ON**: it runs at once, and the vehicles come back out one by one.
+- **SEND ONE CABIN OUT** (or one chair): the lift runs for you alone, the others stay in the garage.
+- **CLOSE EVERY DAY AT 4.45 PM**: automatic closing, off at first. **−** and **+** change the time. Everything opens again
+  in the morning; whatever you turn on in the evening stays on.
+
+The **PUPITRE** of a lift has the same commands, for that lift only. When playing together, the player who created the room
+can close; anyone can turn things on. If you come back from far away to a long closed lift, it first finishes being built:
+turned on straight away, it runs empty for a moment before the cabins come out.
+
 In railway stations, each platform shows its **track number**.
 
 ![Modern gondola](captures/telecabine.jpg)
