@@ -78,7 +78,9 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [ ] Capucin (ca30_) : « très bien », à affiner. Gare du bas : le skieur tombe en haut des escaliers, terrasses devant et derrière le wagon à rendre accessibles ; forme et cotes de l'évitement ; rails en désordre au milieu de l'évitement ; poulies qui tournent avant l'arrivée du câble ; temps restant non affiché ; rampe surélevée au départ à vérifier ; passerelle du milieu qui touche le toit (pont du Chemin des Artistes, une route, à 145 m du départ) ; salle des machines à modéliser
 - [ ] Capucin : vrais sons, dès que la vidéo et l'accord de son auteur sont connus
 - [ ] Funitel (fu30_) : suspension entre pinces et cabine pas réaliste, barres horizontales qui entrent dans la cabine selon la pente ; intérieur des gares trop simple, fosse le long du quai absente
-- [ ] Téléphérique du Sancy n° 2 (fu30_) : échafaudage à l'arrière du bras, entre cabine et chariot, qui n'existe sans doute pas
+- [ ] Funitel de la Perdrix, gare du haut (fu30_) : remblai bizarre à l'entrée, la cabine rentre sous terre
+- [ ] Téléphériques du Sancy n° 1 et 2 (tp30_) : fosse en gare du bas ; pas de support de câble en bas, départ en ligne depuis la salle des machines ; gare du haut trop vaste et câbles emmêlés ; chariots à affiner ; pylône du n° 1 réaliste ; porteur du n° 2 assez tendu pour que la cabine pleine ne touche pas le rocher en haut
+- [ ] Téléphérique du Sancy n° 2 (tp30_) : échafaudage à l'arrière du bras, entre cabine et chariot, qui n'existe sans doute pas
 
 **Étape 4 — préparer la fabrication des stations**
 - [ ] `docs/LISTE_NOUVELLE_STATION.md` (écrite le 28/12) : reprend toutes les corrections faites sur les onze stations
