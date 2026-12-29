@@ -776,14 +776,20 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# livrée du second train d'un va-et-vient, quand les deux n'ont pas la même couleur
 		if (v as Dictionary).get("livree_b") is String and RegEx.create_from_string(FORME_LIVREE).search(String(v["livree_b"])) != null:
 			e["livree_b"] = String(v["livree_b"])
-		var ac: Variant = (v as Dictionary).get("alt_cables")             # ([[rang du pylône, altitude du câble (m)]…] publiées)
+		# ([[rang du pylône, altitude du câble (m)(, vrai : place mesurée, jamais rapprochée de la gare)]…] publiées)
+		var ac: Variant = (v as Dictionary).get("alt_cables")
 		if ac is Array and (ac as Array).size() <= 64:
 			var alts: Dictionary = {}
+			var fixes: Array = []
 			for r in ac:
-				if r is Array and (r as Array).size() == 2 and (r[0] is float or r[0] is int) and (r[1] is float or r[1] is int) \
+				if r is Array and ((r as Array).size() == 2 or ((r as Array).size() == 3 and r[2] is bool)) \
+						and (r[0] is float or r[0] is int) and (r[1] is float or r[1] is int) \
 						and int(r[0]) >= 0 and int(r[0]) < 200 and float(r[1]) > -500.0 and float(r[1]) < 9000.0:
 					alts[int(r[0])] = float(r[1])
+					if (r as Array).size() == 3 and r[2]:
+						fixes.append(int(r[0]))
 			e["alt_cables"] = alts
+			e["pylones_fixes"] = fixes
 		# axe coudé : [[lat, lon]…] de CHAQUE pylône, dans l'ordre (Panoramic : pylône de déviation du Gros Rognon, 174 m
 		# hors de la droite des deux gares, retour d'utilisateur du 10/12/2026) → décalage latéral « x » des pylônes
 		var ap: Variant = (v as Dictionary).get("axe_pylones")
@@ -1054,9 +1060,11 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		var pylones: Array = []
 		var alts_c: Dictionary = (cables.get(String(f.get("cle", "")), {}) as Dictionary).get("alt_cables", {})
 		for p in (t["pylones"] as Array):
-			pylones.append({"d": p["d"], "h": p["h"], "montee": p["montee"], "descente": p["descente"]})
+			pylones.append({"d": p["d"], "h": p["h"], "montee": _face_a_face(p["montee"], modele), "descente": _face_a_face(p["descente"], modele)})
 			if alts_c.has(pylones.size() - 1):
 				pylones[pylones.size() - 1]["alt_cable"] = alts_c[pylones.size() - 1]
+				if (pylones.size() - 1) in ((cables.get(String(f.get("cle", "")), {}) as Dictionary).get("pylones_fixes", []) as Array):
+					pylones[pylones.size() - 1]["fixe"] = true
 		var axe_p: Array = (cables.get(String(f.get("cle", "")), {}) as Dictionary).get("axe_pylones", [])
 		var coudee: bool = not axe_p.is_empty() and axe_p.size() == pylones.size()
 		if coudee:
@@ -1122,6 +1130,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 		tables["RANGEMENT"] = rangements
 	for cle_c in cables:
 		cables[cle_c].erase("alt_cables")         # (posées sur les pylônes, pas un réglage)
+		cables[cle_c].erase("pylones_fixes")
 		cables[cle_c].erase("axe_pylones")
 		cables[cle_c].erase("vehicule")            # (choisi plus haut, pas un réglage)
 		if reglages.has(cle_c):                   # (les téléphériques et les lignes pulsées seulement)
@@ -2266,3 +2275,12 @@ static func _dessin_pylone(v: Variant, entier: bool) -> Dictionary:
 
 static func _nombre_dans(v: Variant, lo: float, hi: float) -> bool:
 	return (v is float or v is int) and is_finite(float(v)) and float(v) >= lo and float(v) <= hi
+
+
+## Funitel, train « 8SC » des fiches, écrit [[8, S], [8, C]] dans le paquet (qui ne connaît que S et C) : huit galets sous
+## le câble et huit dessus, face à face sur la même longueur (photo du pylône des Marmottes 3), pas l'un après l'autre.
+static func _face_a_face(compo: Array, modele: String) -> Array:
+	if modele == "cabine_funitel" and compo.size() == 2 and String(compo[0][1]) == "S" and String(compo[1][1]) == "C" \
+			and int(compo[0][0]) == int(compo[1][0]):
+		return [[2 * int(compo[0][0]), "SC"]]
+	return compo

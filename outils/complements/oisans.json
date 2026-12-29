@@ -332,6 +332,8 @@
    "annee": 2004,
    "diametre_cable": 53.0,
    "constructeur": "Doppelmayr",
+   "balanciers": [[[[8, "S"], [8, "C"]], [[8, "S"], [8, "C"]]]],
+   "source_balanciers": "reportage 5735 de remontees-mecaniques.net : 8 galets porteurs et 8 de compression face à face, par câble",
    "hauteurs_pylones": "estimer"
   },
   "tph160_vaujany_alpette": {

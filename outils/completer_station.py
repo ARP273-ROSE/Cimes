@@ -586,8 +586,8 @@ def completer(releve: Path, complements: dict) -> dict:
                 ds = regl[cle_pos]
                 fin = float(lg["profil"][-1][0])
                 if not (isinstance(ds, list) and ds and all(isinstance(d, (int, float)) for d in ds)
-                        and all(b - a >= 10.0 for a, b in zip(ds, ds[1:])) and 5.0 <= ds[0] and ds[-1] <= fin - 5.0):
-                    raise SystemExit(f"ligne {cle} : {cle_pos} = abscisses croissantes (m), à 10 m au moins l'une de l'autre")
+                        and all(b - a >= 6.0 for a, b in zip(ds, ds[1:])) and 5.0 <= ds[0] and ds[-1] <= fin - 5.0):
+                    raise SystemExit(f"ligne {cle} : {cle_pos} = abscisses croissantes (m), à 6 m au moins l'une de l'autre")
                 defaut = {"montee": [[8, "S"]], "descente": [[6, "S"]]}
                 if "balanciers" not in regl and any({k: q.get(k) for k in defaut} != defaut for q in lg.get("pylones", [])):
                     raise SystemExit(f"ligne {cle} : {cle_pos} ne remplace pas des pylônes aux galets relevés")
@@ -605,6 +605,7 @@ def completer(releve: Path, complements: dict) -> dict:
             # balanciers d'une fiche qui compte plus de pylônes que la carte (pylônes de gare non cartographiés) : ceux
             # de la fiche à poser sur les pylônes du relevé, dans l'ordre, de l'aval vers l'amont —
             # `balanciers` : [[montée, descente], …], chacun [[nombre, « S » | « C »], …] ; source dans « sources »
+            # (funitel, [[8, « S »], [8, « C »]] : le 8SC des fiches, huit galets dessous et huit dessus face à face)
             if "balanciers" in regl:
                 bs = regl["balanciers"]
                 ok = isinstance(bs, list) and len(bs) == len(lg.get("pylones", [])) and all(

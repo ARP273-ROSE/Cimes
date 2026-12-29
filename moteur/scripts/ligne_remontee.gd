@@ -572,6 +572,8 @@ func _galets_pour_angle(i: int) -> void:
 ## loin, à sa place des données, la batterie de 12 galets du Peindeint ne portait plus le brin descendant au bout
 ## (19 mm, banc_batteries). Rend le changement en texte ("" : rien).
 func _eloigner_de_batterie(aval: bool, k: int, i: int) -> String:
+	if bool(pylones[i].get("fixe", false)):
+		return ""
 	var n: int = pylones.size()
 	var d: float = float(pylones[i]["d"])
 	var t: float = terrain(d)
@@ -5288,6 +5290,21 @@ func _demi_train_cadres(d: float) -> float:
 	return 0.0
 
 
+## Rappel au roulis (N·m/rad) d'une cabine de funitel en d : son cadre tient à deux câbles écartés de e ; pencher tire l'un
+## vers le bas et l'autre vers le haut, chacun raide comme un fil tendu, H·(1/a + 1/b) à a et b mètres des appuis. Faible au
+## milieu d'une longue portée, très fort près d'un pylône : c'est ce qui la fait passer droite entre les deux trains.
+func raideur_roulis(d: float) -> float:
+	if _n_appuis < 2:
+		return 0.0
+	var a: float = 0.5
+	var b: float = 0.5
+	for i in range(_n_appuis - 1):
+		if d >= _appuis[i] and d <= _appuis[i + 1] and not _portees_posees.has(i):
+			a = maxf(d - _appuis[i], 0.5)
+			b = maxf(_appuis[i + 1] - d, 0.5)
+	return tension_h() * 0.5 * (1.0 / a + 1.0 / b) * e_funitel() * e_funitel() * 0.5
+
+
 func _preparer_charges() -> void:
 	_appuis = PackedFloat32Array()
 	_portees_posees.clear()
@@ -6853,6 +6870,7 @@ func _placer(i: int) -> void:
 		v.poser_air(vent_en(v.position), _rho_air, int(round(charge / OccupationRemontees.PAX_KG)), z[0] != "ligne")
 		v.dv_pince = dv_pince()
 		v.limite_psi = limite_guide(s)
+		v.raideur_psi = raideur_roulis(-(pt[0] as Vector3).z) if famille == "cabine_funitel" and z[0] == "ligne" else 0.0
 		# siège à pince fixe : pas de guide en gare, il balance librement autour de la poulie
 		v.balancer(_dt, z[0] != "ligne", fixe())
 		if trainage != null and z[0] != "ligne" and trainage.sur_tapis(z[1], z[2]):

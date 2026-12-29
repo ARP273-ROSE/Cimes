@@ -1325,6 +1325,9 @@ func _choisir_balanciers() -> void:
 		return
 	var pts: Array = _points_appui()
 	for i in range(pylones.size()):
+		# (funitel, hauteur du câble mesurée et galets de la fiche : les têtes provisoires d'ici ne les jugent pas)
+		if famille == "cabine_funitel" and (pylones[i] as Dictionary).has("alt_cable") and not bool((pylones[i] as Dictionary).get("compo_estimee", false)):
+			continue
 		var dev: float = minf(deviation_pylone(i, true), deviation_pylone(i, false))
 		var d: float = float(pylones[i]["d"])
 		var a: float = maxf(d - float(pts[i][0]), 1.0)
@@ -2187,10 +2190,11 @@ func _pylones_de_nez(L: float) -> void:
 	var n: int = pylones.size() - 1
 	# (un pylône de compression en première ou dernière place fait le raccord, même plus loin : c'est lui
 	# le P1 du schéma, la batterie sans numéro à côté décalait la lecture de la ligne)
-	if not imp.has(int(pylones[0].get("k", -1))) and (float(pylones[0]["d"]) < NEZ_PYLONE or (_compression(pylones[0]) and float(pylones[0]["d"]) < NEZ_PYLONE_C)):
+	# (« fixe » : place et hauteur mesurées au laser, la batterie du nez fait le reste du raccord)
+	if not imp.has(int(pylones[0].get("k", -1))) and not bool(pylones[0].get("fixe", false)) and (float(pylones[0]["d"]) < NEZ_PYLONE or (_compression(pylones[0]) and float(pylones[0]["d"]) < NEZ_PYLONE_C)):
 		_nez_par_pylone[0] = true
 		_caler_pylone_nez(0, 0.0)
-	if n > 0 and not imp.has(int(pylones[n].get("k", -1))) and (L - float(pylones[n]["d"]) < NEZ_PYLONE or (_compression(pylones[n]) and L - float(pylones[n]["d"]) < NEZ_PYLONE_C)):
+	if n > 0 and not imp.has(int(pylones[n].get("k", -1))) and not bool(pylones[n].get("fixe", false)) and (L - float(pylones[n]["d"]) < NEZ_PYLONE or (_compression(pylones[n]) and L - float(pylones[n]["d"]) < NEZ_PYLONE_C)):
 		_nez_par_pylone[1] = true
 		_caler_pylone_nez(n, L)
 	if _nez_par_pylone[0] or _nez_par_pylone[1]:

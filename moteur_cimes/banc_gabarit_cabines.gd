@@ -9,6 +9,8 @@
 ## --gare : l'édifice est une gare de la ligne — seules ses pièces comptent (la caisse y est au niveau du quai et du
 ## sol), les pièces touchées sont listées, et les véhicules n'ont pas à passer de part et d'autre.
 ## --halle=aval ou amont : au lieu d'un édifice, les murs de la gare de funitel décrite par la station (GareFunitel).
+## --pylones : au lieu d'un édifice, tous les pylônes d'un funitel (GabaritPylones), cabine penchée par une rafale de
+## travers de --vent m/s (28 par défaut, 100 km/h) ; 10 cm au moins.
 ## Sortie : enveloppe des véhicules autour du câble (dessous, dessus, de part et d'autre) et garde la plus faible.
 ## --sous=ALT,X0,X1 : les véhicules dont le centre passe entre x = X0 et X1 (repère de l'édifice) restent entiers sous
 ## l'altitude ALT (faîte d'un bâtiment que la ligne traverse). --profil : bas et haut des boîtes par tranche de 4 m, relief de la station dessous
@@ -23,6 +25,8 @@ var _ok: bool = true
 var _cle_ligne: String = ""
 var _cle_ed: String = ""
 var _halle: String = ""
+var _pylones: bool = false
+var _vent: float = 28.0
 var _duree: int = 400
 var _rayon: float = 60.0
 var _lg: Node = null
@@ -63,6 +67,10 @@ func _initialize() -> void:
 		elif a.begins_with("--halle="):
 			_halle = a.trim_prefix("--halle=")
 			_gare = true
+		elif a.begins_with("--vent="):
+			_vent = float(a.trim_prefix("--vent="))
+		elif a == "--pylones":
+			_pylones = true
 		elif a == "--gare":
 			_gare = true
 		elif a == "--profil":
@@ -135,6 +143,12 @@ func _tick() -> void:
 		if Time.get_ticks_msec() - _debut > 300000:
 			_verif("%s prête en 300 s" % _cle_ligne, false)
 			_fin()
+		return
+	if _pylones:
+		for r in load("res://cimes/gabarit_pylones.gd").mesurer(_lg, _vent):
+			_verif("%s, brin %s : 10 cm de jeu à %.0f m/s de travers" % [r["nom"], "montant" if r["montee"] else "descendant", _vent],
+				float(r["jeu"]) >= 0.10 and float(r["jeu_fixe"]) > 0.0, "cabine %.2f m (%s) ; cadre %.2f m (%s)" % [r["jeu"], r["ou"], r["jeu_fixe"], r["ou_fixe"]])
+		_fin()
 		return
 	if _ed == null and _halle != "":
 		for h in _lg.find_children("Halle", "Node3D", true, false):

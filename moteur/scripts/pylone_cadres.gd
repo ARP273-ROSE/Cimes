@@ -16,6 +16,7 @@ extends RefCounted
 const Fiche: GDScript = preload("res://scripts/pylone_funitel.gd")
 const POUTRE_Y: float = -1.12          # du câble au milieu de la poutre (passerelle à 1,25 m sous le câble au laser)
 const POUTRE: Vector2 = Vector2(0.26, 0.56)      # largeur, hauteur (ESTIMÉ sur photo)
+const DX_POUTRE: float = 0.22          # vers les jambes : le flanc des cabines passe à 27 cm (18 quand elle était sous le câble)
 const PASS_Y: float = -1.25
 const BOUT: Array = [1.20, 1.95, 1.45]           # du dernier galet du train : deux galets dessous, un dessus (m)
 const POTENCE: float = 0.85                      # du dernier galet à la potence (m)
@@ -230,8 +231,8 @@ static func _train(py: PyloneRemontee, n: Node3D, montee: bool, k: float, x: flo
 	# poutre courbe, un tronçon toutes les deux paires ; passerelle du côté des jambes, garde-corps
 	var nt: int = maxi(4, int(round(2.0 * s_bout / (4.0 * pas))))
 	var xj: float = x + k * float(f["jambes"][0])
-	var x0: float = x + k * 0.30
-	var x1: float = x + k * 1.00
+	var x0: float = x + k * 0.36
+	var x1: float = x + k * 1.06
 	var libres: Array = []          # (abscisses des jambes : la passerelle s'y interrompt, un palier en fait le tour)
 	for c in f["cadres"]:
 		var zj: float = _z_cadre(c, float(arc.en(0.0).y))
@@ -241,7 +242,7 @@ static func _train(py: PyloneRemontee, n: Node3D, montee: bool, k: float, x: flo
 	for i in range(nt):
 		var sa: float = lerpf(s_bout, -s_bout, float(i) / nt)
 		var sb: float = lerpf(s_bout, -s_bout, float(i + 1) / nt)
-		RemonteeKit.poutre(n, haut + arc.decale(sa, POUTRE_Y, x + k * 0.14), haut + arc.decale(sb, POUTRE_Y, x + k * 0.14), POUTRE.x, POUTRE.y, m)
+		RemonteeKit.poutre(n, haut + arc.decale(sa, POUTRE_Y, x + k * DX_POUTRE), haut + arc.decale(sb, POUTRE_Y, x + k * DX_POUTRE), POUTRE.x, POUTRE.y, m)
 		var pa: Vector3 = haut + arc.decale(sa, PASS_Y, (x0 + x1) * 0.5)
 		var pb: Vector3 = haut + arc.decale(sb, PASS_Y, (x0 + x1) * 0.5)
 		var coupe: bool = false
@@ -258,7 +259,7 @@ static func _train(py: PyloneRemontee, n: Node3D, montee: bool, k: float, x: flo
 	# corbeaux des jambes sous la poutre, palier autour de chaque jambe
 	for sj in libres:
 		var pj: Vector3 = haut + arc.decale(float(sj), POUTRE_Y - POUTRE.y * 0.5 - 0.10, x)
-		RemonteeKit.poutre(n, pj + Vector3(k * 0.02, 0, 0), Vector3(xj, pj.y, pj.z), 0.50, 0.34, m)
+		RemonteeKit.poutre(n, pj + Vector3(k * (DX_POUTRE - POUTRE.x * 0.5), 0, 0), Vector3(xj, pj.y, pj.z), 0.50, 0.34, m)
 		var yp: float = pj.y - 0.18
 		var xe: float = xj + k * (float(f["rayon"]) + 0.70)
 		RemonteeKit.boite_en(n, Vector3(0.65, 0.05, 2.6), Vector3(xe - k * 0.33, yp, pj.z), "caillebotis")

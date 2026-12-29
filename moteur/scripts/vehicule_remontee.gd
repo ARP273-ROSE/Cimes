@@ -169,6 +169,8 @@ var psi0_tire: float = 0.0
 var psi0_joueur: float = NAN
 var psi0: float = 0.0
 var limite_psi: float = INF
+## Rappel du roulis d'un cadre tenu par deux câbles écartés (N·m/rad, LigneRemontee.raideur_roulis) ; 0 : un seul câble.
+var raideur_psi: float = 0.0
 ## Air sur la ligne : vent dans le repère de la ligne (m/s) et ½·ρ·Cx·S du véhicule (kg/m), posés par la ligne avant
 ## balancer() (k_aire nul en gare : abrité). La traînée de l'air relatif (vent − vitesse du véhicule − vitesse du
 ## balancement) entre dans le pendule : penche sous le vent de travers ET de face, rafales, amortissement
@@ -1306,6 +1308,7 @@ func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 	var c_a: float = 2.0 * k_axe * w0
 	var k_ml: float = k_aire / (masse * L)
 	var k_mlx: float = k_ml if k_travers < 0.0 else k_travers / (masse * L)
+	var r_psi: float = raideur_psi / (masse * L * L)
 	var p0: float = psi0 + psi_sol
 	var ph: float = phi
 	var ps: float = psi
@@ -1313,7 +1316,7 @@ func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 	var dps: float = _dpsi
 	for k in range(n):
 		var ddphi: float = -g_l * sin(ph) - az_l * cos(ph) - c_z * dph - c_a * (dph - dth)
-		var ddpsi: float = -g_l * sin(ps - p0) - ax_l * cos(ps) - c_z * dps
+		var ddpsi: float = -g_l * sin(ps - p0) - r_psi * ps - ax_l * cos(ps) - c_z * dps
 		if k_ml > 0.0:
 			# traînée de l'air relatif à la caisse (phi > 0 : caisse vers −z ; psi > 0 : vers +x)
 			var ux: float = air.x - L * dps * cos(ps)
