@@ -148,6 +148,20 @@ def test_pan_sans_coin_hors_des_hauteurs_lues():
     assert max(y) < croupe.max() + 1.1 and min(y) > croupe.min() - 1.1
     pan = (110.0, 0.3, -0.2)
     assert B.borner(q, pan, x, z, pan[0] + pan[1] * x + pan[2] * z) == pan
+    # bande d'un mètre au bord d'un gradin de 5 m : un palier (une pente de 430 % faisait refuser tout le fichier des 3 Vallées)
+    bande = B.V.Polygon([(0, 0), (12, 0), (12, 1), (0, 1)])
+    x, z = (v.ravel() for v in np.meshgrid(np.arange(0.25, 12, 0.5), np.array([0.05, 0.35, 0.65, 0.95])))
+    p = B.borner(bande, (100.0, 0.0, 9.0), x, z, 100.0 + 5.0 * z)
+    assert np.hypot(p[1], p[2]) <= B.V.PENTE_MAXI and 100 <= p[0] <= 105
+
+
+def test_corps_hors_limites_dit_a_l_ecriture(tmp_path):
+    import batiments_releves as B
+    pts = [(0, 0), (9, 0), (9, 9), (0, 9)]
+    b = {'cle': 'X', 'fiche': {}, 'p': {}, 'h': 6.0, 'mesure': True, 'lu': False, 'toit': (1, 2, 3), 'c': (0.0, 0.0), 'style': 0, 'bas': 0.0,
+         'sol': 0.0, 'aretes': [(pts, (6.0, 0.0, 4.3), [None] * 4)]}
+    with pytest.raises(SystemExit):
+        B.ecrire([(0, 0, 50)], [b], str(tmp_path / 'batiments.bin'))
 
 
 def test_cage_ronde_seulement():

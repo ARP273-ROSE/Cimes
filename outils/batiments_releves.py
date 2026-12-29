@@ -281,6 +281,8 @@ def borner(q, pl, x, z, h):
     e = m[1] * (coins[:, 0] - cx) + m[2] * (coins[:, 1] - cz)
     k = min(1.0, (haut - m0) / max(e.max(), 1e-6), (m0 - bas) / max(-e.min(), 1e-6))
     a, b = float(m[1] * k), float(m[2] * k)
+    if math.hypot(a, b) > V.PENTE_MAXI:          # (bord de gradin étroit : palier, jamais une lame dressée)
+        return float(np.median(h)), 0.0, 0.0
     return (m0 - a * cx - b * cz, a, b)
 
 
@@ -487,6 +489,9 @@ def ecrire(zones, bats, sortie):
         o += struct.pack('<BhiiH', 0, round((b['bas'] - b['sol']) * 100), x0, z0, round(min(max(float(f.get('fleche', 0)), 0), 40) * 10))
         for pts, pl, pied in corps:
             hc = pl[0] + pl[1] * x0 / 10 + pl[2] * z0 / 10 - b['sol']
+            # (le moteur refuse le fichier entier pour un seul corps hors limites : le dire ici, pas en jeu)
+            if len(pts) < 3 or max(abs(pl[1]), abs(pl[2])) > 3.0:
+                raise SystemExit('corps hors limites du moteur : %s, pente %.2f %.2f' % (b['cle'], pl[1], pl[2]))
             o += struct.pack('<BBhhh', len(pts), int(bool(f.get('tours')) and ronde(pts, hc)), max(-32000, min(32000, round(hc * 100))), round(pl[1] * 1000), round(pl[2] * 1000))
             for x, z in pts:
                 o += struct.pack('<hh', round(x * 10) - x0, round(z * 10) - z0)
