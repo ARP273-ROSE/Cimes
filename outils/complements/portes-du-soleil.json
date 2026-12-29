@@ -315,6 +315,7 @@
    "aval"
   ]
  ],
+ "paliers": [[[["tsd8_crosets", true, 22.0, false], ["tsd4_mossettes", true, 22.0, false]], 1677.0, 6.0, 14.0]],
  "matieres": {
   "bois_sombre": {"c": [0.24, 0.17, 0.12], "rug": 0.85},
   "bois_clair": {"c": [0.55, 0.38, 0.24], "rug": 0.85},
