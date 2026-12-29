@@ -82,6 +82,8 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Le « second arbre » du moteur tombe jusqu'à 12 m du premier : le contrôler aussi contre toits, routes et pistes. Forêt estimée : densité calée sur les bois mesurés voisins.
 - [ ] `banc_degagement` sans écran : `--relief-fin` avec `--foret --pack-hd=…`, sinon « pas de forêt relevée ».
 - [ ] Tuiles d'altitude : ne pas supposer une taille fixe ; une bande vide et droite sur la carte de densité signale une tuile jetée.
+- [ ] Forêt : coût mesuré par poste avant de corriger (les arbres moyens à plusieurs kilomètres coûtaient plus que ceux de près) ; clarté des versions lointaines réglée sur la version détaillée.
+- [ ] `banc_degagement` passé sur TOUTES les lignes à la fois : une ligne seule peut donner OK à tort.
 - [ ] Hors de France : le journal du jeu ne doit pas dire « 0 bâtiments » (la BD TOPO s'arrête à la frontière ; prendre les relevés ouverts du pays).
 - [ ] Routes : réseau en une seule surface, regardé à quatre carrefours de jour et de nuit (`banc_routes`) ; matière vérifiée sur PC ; talus au pied des murs en neige, sans effacer de vrais rochers.
 - [ ] Églises et chapelles recensées (`eglises_mesure.py`), une photo libre regardée pour chacune, clochers sans photo relus (un arbre passe pour un clocher), style propre à la région, `test_eglises`, puis `eglises.py ecrire`. Chacune regardée dans son village de jour et de nuit : pas d'immeuble devant, pas de mur voisin dans l'église.
