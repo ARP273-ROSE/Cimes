@@ -155,7 +155,7 @@ func _mesurer(lg: LigneRemontee) -> void:
 					var w2: Vector3 = v_best - ax * v_best.dot(ax)
 					# (s = −1 : galet sous le câble, le câble doit être au-dessus de l'axe du galet)
 					var cote: float = signf(w2.dot(haut)) * -s
-					var r: float = (w2.length() if cote > 0.0 else -w2.length()) - PyloneRemontee.R_GALET - PyloneRemontee.R_CABLE
+					var r: float = (w2.length() if cote > 0.0 else -w2.length()) - py.r_galet - PyloneRemontee.R_CABLE
 					rad.append(r)
 					lat.append(v_best.dot(ax))
 					pire = maxf(pire, maxf(absf(r), absf(v_best.dot(ax))))
@@ -163,6 +163,23 @@ func _mesurer(lg: LigneRemontee) -> void:
 						_ok = false
 					k += 1
 					_vus += 1
+			# galets fixes d'un grand pylône à cadres (PyloneCadres) : tous sous le câble
+			for g in py.roues_fixes:
+				if bool(g[2]) != montee:
+					continue
+				var c2: Vector3 = py.transform * (g[0] as Vector3)
+				var v2: Vector3 = Vector3(0.0, INF, 0.0)
+				for j in range(-60, 61):
+					var v3: Vector3 = _cable(lg, -c2.z + j * 0.01, montee) - c2
+					if Vector2(v3.y, v3.z).length() < Vector2(v2.y, v2.z).length():
+						v2 = v3
+				var r2: float = Vector2(v2.y, v2.z).length() * signf(v2.y) - py.r_galet - PyloneRemontee.R_CABLE
+				# (_cable : au milieu de la voie ; en travers, chaque train est au droit de son câble par construction)
+				rad.append(r2)
+				lat.append(0.0)
+				pire = maxf(pire, absf(r2))
+				_ok = _ok and absf(r2) <= _seuil
+				_vus += 1
 			if rad.is_empty():
 				continue
 			var txt: PackedStringArray = PackedStringArray()

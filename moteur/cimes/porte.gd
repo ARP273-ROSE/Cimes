@@ -2216,7 +2216,8 @@ static func _dessin_pylone(v: Variant, entier: bool) -> Dictionary:
 	for k in listes:
 		if v.get(k) is String and String(v[k]) in listes[k]:
 			e[k] = String(v[k])
-	var bornes: Dictionary = {"col": [0.0, 30.0], "rayon": [0.05, 1.2], "panneau": [1.0, 15.0], "poutre": [0.8, 4.0], "debord": [0.0, 3.0], "virole": [1.5, 15.0]}
+	var bornes: Dictionary = {"col": [0.0, 30.0], "rayon": [0.05, 1.2], "panneau": [1.0, 15.0], "poutre": [0.8, 4.0], "debord": [0.0, 3.0], "virole": [1.5, 15.0],
+		"pas": [0.3, 1.2], "r_galet": [0.15, 0.40]}
 	for k in bornes:
 		if _nombre_dans(v.get(k), bornes[k][0], bornes[k][1]):
 			e[k] = float(v[k])
@@ -2225,9 +2226,23 @@ static func _dessin_pylone(v: Variant, entier: bool) -> Dictionary:
 	var mc: Variant = v.get("manchon")
 	if mc is Array and (mc as Array).size() == 2 and _nombre_dans(mc[0], 0.1, 2.0) and _nombre_dans(mc[1], 0.5, 15.0):
 		e["manchon"] = [float(mc[0]), float(mc[1])]
-	for k in ["caisson", "croix", "biais", "matelas", "sans_potence", "anemometre", "numero_zero"]:
+	for k in ["caisson", "croix", "biais", "matelas", "sans_potence", "anemometre", "numero_zero", "bouts"]:
 		if v.get(k) is bool:
 			e[k] = v[k]
+	# (grand pylône à cadres : PyloneCadres)
+	var jb: Variant = v.get("jambes")
+	if jb is Array and (jb as Array).size() == 3 and _nombre_dans(jb[0], 0.4, 2.0) and _nombre_dans(jb[1], 0.5, 15.0) and _nombre_dans(jb[2], 0.5, 15.0):
+		e["jambes"] = [float(jb[0]), float(jb[1]), float(jb[2])]
+	if v.get("cadres") is Array and (v["cadres"] as Array).size() in [1, 2, 3]:
+		var cs: Array = []
+		for c0 in v["cadres"]:
+			if c0 is Array and (c0 as Array).size() in [4, 5] and (c0 as Array).all(func(q: Variant) -> bool: return _nombre_dans(q, -40.0, 40.0)) \
+					and float(c0[1]) > float(c0[3]) + 1.0:
+				cs.append((c0 as Array).map(func(q: Variant) -> float: return float(q)))
+		if cs.size() == (v["cadres"] as Array).size():
+			e["cadres"] = cs
+	if e.get("forme", "") == "cadres" and not (e.has("cadres") and e.has("jambes")):
+		e.erase("forme")
 	for k in ["tete", "fruit"]:
 		var c: Variant = v.get(k)
 		var lo: float = 0.4 if k == "tete" else 0.0

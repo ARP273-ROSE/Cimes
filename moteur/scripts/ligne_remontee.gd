@@ -3044,6 +3044,11 @@ func _poser_pylones() -> void:
 		# support dessiné par un édifice de la station (pylône suspendu, bâtiment-pylône) : le générique ne se voit pas
 		if i in (reglage("pylones_batis", []) as Array):
 			py.visible = false
+		if funitel() and PyloneRemontee.Cadres.forme(py.dessin):
+			py.inclinaison = 0.0
+			py.pied = Vector3.ZERO
+			py.r_galet = float(py.dessin.get("r_galet", PyloneRemontee.R_GALET))
+			py.sol_local = func(x: float, z: float) -> float: return minf(terrain(d - z), _sol(dx + x, z - d)) - t
 		var y_t0: float = py.position.y + py.hauteur_cable()
 		for brin in [true, false]:
 			py.cable_repos[brin] = func(z: float) -> float:
@@ -5266,12 +5271,34 @@ func sabots_tph() -> bool:
 
 ## Portée `ip` d'appuis posés aux bouts des sabots : les impaires sont les sabots eux-mêmes.
 func portee_sur_sabot(ip: int) -> bool:
-	return (tricable() or sabots_tph()) and ip % 2 == 1
+	return ((tricable() or sabots_tph()) and ip % 2 == 1) or _portees_posees.has(ip)
+
+
+## Portées de _appuis couchées sur le train d'un grand pylône à cadres (PyloneCadres).
+var _portees_posees: Array = []
+
+
+## Demi-longueur (m, à l'horizontale) du train du pylône à cadres en d, celle de l'arc du câble ; 0 pour tout autre appui.
+func _demi_train_cadres(d: float) -> float:
+	if _fiche_cadres(d).is_empty() or _raccords.size() < 2:
+		return 0.0
+	for r in _raccords[0]:
+		if absf(float(r[0]) - d) < 0.01:
+			return float(r[1])
+	return 0.0
 
 
 func _preparer_charges() -> void:
 	_appuis = PackedFloat32Array()
+	_portees_posees.clear()
 	for p in _points_appui():
+		# (grand pylône à cadres : le câble repose sur tout son train courbe, il n'y fléchit pas — deux appuis, à ses bouts)
+		var h_t: float = _demi_train_cadres(float(p[0]))
+		if h_t > 0.0:
+			_portees_posees.append(_appuis.size())
+			_appuis.append(float(p[0]) - h_t)
+			_appuis.append(float(p[0]) + h_t)
+			continue
 		_appuis.append(float(p[0]))
 	if tricable() or (vaetvient() and not (self is Funival)):
 		# le porteur repose sur tout le sabot : pas de flèche sur sa longueur. Téléphériques aussi (audit

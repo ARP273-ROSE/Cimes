@@ -1427,7 +1427,9 @@ func _galets_du_bon_cote() -> void:
 			if compo.size() != 1 or not String(compo[0][1]) in ["S", "C"]:
 				continue
 			var ng: int = int(compo[0][0]) if compo[0][0] != null else 2
-			var h: float = minf(maxf(ng * PyloneRemontee.PAS_GALET * 0.5, 0.5) + 0.3, minf(d - prev, nxt - d) * 0.45)
+			var fc: Dictionary = _fiche_cadres(d)
+			var pas_g: float = PyloneRemontee.PAS_GALET if fc.is_empty() else PyloneFunitel.pas_galets(fc)
+			var h: float = minf(maxf(ng * pas_g * 0.5, 0.5) + 0.3, minf(d - prev, nxt - d) * 0.45)
 			var e: float = 0.05
 			var s0: float = (y_cable(d - h + e, montee) - y_cable(d - h - e, montee)) / (2.0 * e)
 			var s1: float = (y_cable(d + h + e, montee) - y_cable(d + h - e, montee)) / (2.0 * e)
@@ -2518,6 +2520,14 @@ func _enveloppe_retour(portants: Dictionary) -> void:
 				break
 
 
+## Fiche du pylône en d s'il est un grand pylône à cadres (PyloneCadres : long train courbe), vide sinon.
+func _fiche_cadres(d: float) -> Dictionary:
+	if famille != "cabine_funitel":
+		return {}
+	var f: Dictionary = PyloneFunitel.fiche(reglage("dessin_pylones", {}), d)
+	return f if PyloneRemontee.Cadres.forme(f) else {}
+
+
 func _preparer_raccords() -> void:
 	_raccords = [[], []]
 	_calculer_retour_libre()
@@ -2538,6 +2548,11 @@ func _preparer_raccords() -> void:
 				continue
 			var d: float = float(p["d"])
 			var h: float = float(n_pos) * PyloneRemontee.PAS_GALET * 0.5
+			var fd: Dictionary = _fiche_cadres(d)
+			if not fd.is_empty():
+				# (long train courbe : son entraxe à lui, compté le long de l'arc et non à l'horizontale)
+				h = float(n_pos) * PyloneFunitel.pas_galets(fd) * 0.5
+				h *= cos(atan2(_y_chainette(d + h, montee) - _y_chainette(d - h, montee), 2.0 * h))
 			if i > 0:
 				h = minf(h, (d - float(pylones[i - 1]["d"])) * 0.5 - 0.1)
 			if i < n - 1:

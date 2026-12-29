@@ -1104,6 +1104,12 @@ func _a_bord_3s(delta: float, lg: LigneRemontee, s: float, z: Array, v: float, p
 		_approche = maxf(_approche, clampf(1.0 - te / 2.0, 0.0, 1.0))
 		if te > 8.0:
 			continue
+		var cad: PyloneRemontee = _pylone_cadres(lg, dp)
+		if cad != null:
+			var cle_c: String = "%s_%d" % [lg.name, int(dp)]
+			if (not _pyl3s.has(cle_c) or _t - float(_pyl3s[cle_c]) > 20.0) and _salve_cadres(lg, cad, dp, monte, va_haut, ecart, v, false, pref):
+				_pyl3s[cle_c] = _t
+			continue
 		var pr: Array = _prise_pylone(lg, k, monte, pref)
 		if String(pr[0]) == "":
 			continue
@@ -1562,6 +1568,39 @@ func _indice_pylone(lg: LigneRemontee, d: float) -> int:
 	return -1
 
 
+## Grand pylône à cadres (PyloneCadres) de la ligne en dp, null si c'en est un autre.
+func _pylone_cadres(lg: LigneRemontee, dp: float) -> PyloneRemontee:
+	if not lg.funitel():
+		return null
+	for q in lg._pyl:
+		if absf(float(q[1]) - dp) < 0.5 and q[0] is PyloneRemontee and not (q[0] as PyloneRemontee).roues_fixes.is_empty():
+			return q[0]
+	return null
+
+
+## Long train courbe : un choc par galet, là où il est (la prise entière d'un pylône ordinaire, une poignée de galets,
+## serait finie au tiers des vingt-trois mètres). Mêmes chocs réels que les autres pylônes. Rend vrai une fois la salve
+## lancée, quand le véhicule arrive au premier galet ; `ecart` : m à l'horizontale jusqu'à l'axe du pylône.
+func _salve_cadres(lg: LigneRemontee, py: PyloneRemontee, dp: float, montee: bool, va_haut: bool, ecart: float, v: float,
+		en3d: bool, pref: String) -> bool:
+	var chocs: Array = PyloneRemontee.Cadres.chocs(py, montee)
+	if chocs.is_empty() or v < 0.2:
+		return false
+	var c: float = cos(py.pente)
+	var premier: float = ecart / c + (float(chocs[0][0]) if va_haut else -float(chocs[-1][0]))
+	if premier > v * 0.15 or premier < -2.0:
+		return false
+	for q in chocs:
+		var s: float = float(q[0]) if va_haut else -float(q[0])
+		var nom: String = pref + ("_galet_c" if String(q[1]) == "C" else "_galet_s")
+		if not _sons.has(nom):
+			nom = "galet_compression" if String(q[1]) == "C" else "galet_support"
+		var dq: float = dp + float(q[0]) * c
+		var pos: Vector3 = lg.global_transform * Vector3(lg._x_brin(montee), lg.y_cable(dq, montee), -dq) if en3d else Vector3.ZERO
+		_file.append([_t + maxf(ecart / c + s, 0.0) / v, nom, en3d, pos, -14.0 - (10.0 if en3d else 0.0) + randf_range(-2.0, 1.0), randf_range(0.95, 1.05)])
+	return true
+
+
 ## Salve de chocs au passage d'un balancier : un par galet, au pas des galets.
 func _salve(lg: LigneRemontee, py: Node, montee: bool, v: float, en3d: bool, pos: Vector3) -> void:
 	if v < 0.2:
@@ -1635,14 +1674,25 @@ func _pylone_proche() -> void:
 	# pylône, au dernier calcul, dépasse 6 m plus ce chemin, il n'est pas recalculé (lg.point par véhicule et
 	# par image : sr.pylone_proche, 0,12 ms par image en approche de gare)
 	var vu: Dictionary = _proche[4]
+	var cad: PyloneRemontee = _pylone_cadres(lg, dp)
+	var marge: float = 6.0 if cad == null else 30.0
 	for i in range(lg.nombre_vehicules()):
 		var s: float = lg._vehicules[i][1]
 		var e: Vector2 = vu.get(i, Vector2(INF, 0.0))
-		if e.x != INF and absf(e.y - dp) - 6.0 > absf(s - e.x):
+		if e.x != INF and absf(e.y - dp) - marge > absf(s - e.x):
 			continue
 		var p: Vector3 = lg.point(s)[0]
 		var d: float = -p.z
 		vu[i] = Vector2(s, d)
+		if cad != null:
+			if absf(d - dp) > marge:
+				prec.erase(i)
+			elif not prec.has(i):
+				var brin_m: bool = lg._cote(p) == signf(lg._x_brin(true))
+				var haut_c: bool = LigneRemontee.FunitelMarche.monte(lg, i) if lg.navette() else brin_m
+				if _salve_cadres(lg, cad, dp, brin_m, haut_c, (dp - d) if haut_c else (d - dp), lg.vitesse_en(s) * lg.regime(), true, _prises(lg)):
+					prec[i] = d
+			continue
 		if absf(d - dp) > 6.0:
 			prec.erase(i)
 			continue

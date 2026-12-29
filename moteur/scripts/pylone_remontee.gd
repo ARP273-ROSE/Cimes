@@ -133,6 +133,13 @@ const X_SUSPENTE_FUNITEL: float = 0.40       # de l'axe d'un câble à sa suspen
 ## Funitel : fiche de dessin du pylône (réglage de ligne « dessin_pylones », PyloneFunitel.fiche) ; vide : formes communes.
 var dessin: Dictionary = {}
 const Funitel: GDScript = preload("res://scripts/pylone_funitel.gd")
+## Grand pylône à cadres (PyloneCadres) : sol sous un point (x, z) du repère du pylône, galets fixes [centre, sens, brin]
+## dessinés d'un bloc, et leur angle.
+var sol_local: Callable = func(_x: float, _z: float) -> float: return 0.0
+var roues_fixes: Array = []
+var angle_roues: float = 0.0
+var r_galet: float = R_GALET
+const Cadres: GDScript = preload("res://scripts/pylone_cadres.gd")
 
 
 func _ready() -> void:
@@ -185,6 +192,8 @@ func _debut_construction() -> Array:
 	if style == "teleski":
 		_construire_teleski()
 		return []
+	if ecart_funitel > 0.0 and style != "gare" and Cadres.forme(dessin):
+		return Cadres.phases(self)
 	if ecart_funitel > 0.0:
 		return _phases_funitel()
 	if style == "gare":
@@ -642,12 +651,18 @@ func _portique_bas_funitel(xb: float, yb: float) -> void:
 			RemonteeKit.barre(_n, Vector3(sx * 1.0, y0 + 0.3, z), Vector3(sx * xi, yt, z), R_JAMBE_FUNITEL * 0.9, "galva_pylone", 12)
 		# entretoise à mi-hauteur, d'une jambe extérieure à l'autre
 		var ym: float = lerpf(y0, yt, 0.55)
+		if not dessin.is_empty():
+			# (fiche de la station : sous le plancher des cabines ; pas de tube sur un pylône trop bas pour lui)
+			ym = minf(ym, hauteur_cable() - 4.2)
+			if ym < y0 + 0.8:
+				continue
 		RemonteeKit.barre(_n, Vector3(-xo - 0.1, ym, z), Vector3(xo + 0.1, ym, z), 0.11, "galva_pylone", 8)
 	# liaisons entre les deux cadres, en tête et à mi-hauteur
 	for sx in [-1.0, 1.0]:
 		for x in [sx * xo, sx * xi]:
 			RemonteeKit.barre(_n, Vector3(x, yt - 0.3, -1.25), Vector3(x, yt - 0.3, 1.25), 0.10, "galva_pylone", 8)
-	_echelle_funitel(y0, yt, xi + 0.6)
+	# (fiche de la station : entre les deux voies ; à côté de la jambe intérieure, elle est dans le passage des cabines)
+	_echelle_funitel(y0, yt, xi + 0.6 if dessin.is_empty() else 0.0)
 
 
 func _tour_funitel(yb: float) -> void:
@@ -946,7 +961,7 @@ func _pose_paire(pente_tete: float, zp: float, sgn: float, cable: Callable, demi
 		yw = (y1 + y2) * 0.5
 	var y_loc: float = yw * cp + zw * sp
 	var pente_loc: float = atan2(y2 - y1, 2.0 * e) - pente_tete
-	var dist: float = R_GALET + R_CABLE + 0.11
+	var dist: float = r_galet + R_CABLE + 0.11
 	return [Vector3(0, y_loc + sgn * dist * cos(pente_loc), zp + sgn * dist * sin(pente_loc)), pente_loc]
 
 
@@ -970,11 +985,12 @@ var _roues: Array = []                     # [nœud, sens de rotation autour de 
 func roues_tournantes(actif: bool) -> void:
 	if actif != _roues.is_empty():
 		return
+	Cadres.poser_roues(self, actif)
 	if modele_2026 and _maillage_roue_ligne == null:
 		_maillage_roue_ligne = RollerMesh.build_galet_ligne(true)
 	elif not modele_2026 and _maillage_roue == null:
 		_maillage_roue = RollerMesh.build_galet(true)
-	var k: float = R_GALET / RollerMesh.R_BANDE
+	var k: float = r_galet / RollerMesh.R_BANDE
 	for montee in [true, false]:
 		for e in _paires[montee]:
 			var piv: Node3D = e[0]
@@ -1018,6 +1034,8 @@ func roues_tournantes(actif: bool) -> void:
 
 ## Le câble a parcouru R·dphi.
 func tourner_roues(dphi: float) -> void:
+	if not roues_fixes.is_empty():
+		Cadres.tourner(self, dphi)
 	for r in _roues:
 		(r[0] as Node3D).rotate_object_local(Vector3.UP, float(r[1]) * dphi)
 	# poulies des TKD (retour d'utilisateur du 26/11/2026 : « les roues des pylônes des TKD ne tournent pas »)
