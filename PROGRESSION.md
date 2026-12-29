@@ -48,6 +48,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [ ] **Perdrix 1974 : tapis roulant refusé par l'utilisateur le 29/12 (« pas conforme »)** : à refaire d'après les deux photos et sa description : une ou deux bandes de caoutchouc sur des roulements blancs à ressort, qui viennent se coller sous la cabine (bâti vert), même cadrage que les photos ; 111 cabines d'après le tableau de cadencement du reportage (100 en ligne, 6 et 5 en gare), au lieu de 123
 - [ ] Perdrix 1974, derniers points (h28_) : P19, béton du P0, trajet refait à 36 m, images de nuit ; réponses et sons de l'auteur attendus. **Paquet du Sancy publié seulement après l'accord de l'utilisateur sur les images**
 - [ ] sols presque confondus : 5 paires aux 3 Vallées, 7 aux Portes du Soleil (dont dameuses sur elles-mêmes)
+- [ ] **Funitel 3 Vallées, pylône de crête aux vraies dimensions** (demande du 29/12, r29_) : relevé laser : trains de galets de 25 m de long, dessus à 18,4 m ; environ 28 à 32 galets support par câble comptés sur photo (164 support et 44 compression pour toute la ligne) contre 8 et 6 dans le jeu ; autres funitels à contrôler ensuite
 - [ ] `moteur_cimes/empreintes.json` à régénérer à la fin du lot, après contrôle des 67 groupes changés
 - [ ] cabines de 6 places et moins sur quai bas ; Teppes et Blaireau ; fiches douteuses (Girose, Éterlou, Plaine des Moutons, Orelle-Caron, Planards, École)
 - [x] sols des gares : une seule surface par endroit ou 3 cm d'écart réel (706ff0f) ; Cases et Fontaines relevés (4e1eeee) ; rapport h28_ attendu
