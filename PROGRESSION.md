@@ -74,6 +74,7 @@
 - [ ] sols qui clignotent : plancher des cabines à quai, Fornet du bas, Helbronner à remesurer
 - [ ] cabines de 6 places et moins sur quai bas ; Teppes et Blaireau ; fiches douteuses (Girose, Éterlou, Plaine des Moutons, Orelle-Caron, Planards, École)
 - [ ] Patrullarve P2 (4,23° par galet, sans source pour le quai) ; Portes du Soleil avec décor HD : 368 paires de surfaces presque confondues, survols de Cases et Fontaines à 1,7 et 1,9 m, dalle amont des Prodains
+- [ ] R41 (q1_) anémomètres, girouettes et manches à air animés selon le vent réel, partout : pylône 8 de la Perdrix 1974, autres pylônes, gares de télésièges débrayables ; même valeur que celle qui ralentit la ligne
 
 **2.8 Forêts et villages** (b30_)
 - [ ] arbres sur les toits et les routes, dans neuf packs HD : 1 981 seconds arbres sur un toit et 24 494 sur une route, plus 3 907 premiers arbres ; correctif dans le module C++, sans retéléchargement (b30_, en cours)
