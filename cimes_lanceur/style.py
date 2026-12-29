@@ -143,7 +143,14 @@ def appliquer(app, choix: str = "auto") -> str:
     interface_kit.appliquer_style(app, couleurs_du_kit(C), polices=None if app.property("cimes_polices") else POLICES,
                                   famille="Source Sans 3", taille=10.5, feuille=feuille(C), sombre=nom == "sombre")
     app.setProperty("cimes_polices", True)            # (chargées une fois : inutile à chaque changement de thème)
+    if app.property("cimes_police") is None:
+        app.setProperty("cimes_police", app.font())
     if choix not in THEMES and hasattr(hints, "unsetColorScheme"):
         hints.unsetColorScheme()                      # (rendre la main au système : il annoncera ses changements)
     interface_kit.installer_dialogues_fichiers()
+    # Windows remet ses polices aux listes et aux menus quand le thème change : la nôtre, tout de suite puis une fois
+    # l'annonce du système passée
+    from PyQt6 import QtCore
+    app.setFont(app.property("cimes_police"))
+    QtCore.QTimer.singleShot(0, lambda: app.setFont(app.property("cimes_police")))
     return nom
