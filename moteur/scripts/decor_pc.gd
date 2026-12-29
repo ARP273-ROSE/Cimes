@@ -207,14 +207,25 @@ var _releves_ecartes: Array = []
 
 func _poser_releves(liste: Array = releves.batiments, carre: Variant = null) -> void:
 	var t0: int = Time.get_ticks_msec()
+	var retires: Array = []
+	for b in liste:
+		b["gare"] = _releve_sur_gare(b)
+		if b["gare"]:
+			retires.append(b)
+		if Time.get_ticks_msec() - t0 > tranche_ms:
+			await get_tree().process_frame
+			t0 = Time.get_ticks_msec()
 	for b in liste:
 		if eglises != null and eglises.couvre(b["c"]):      # (notre église à sa place ; sans elle, la sienne reste)
 			continue
-		if _releve_sur_gare(b):
+		if b["gare"]:
 			_n_releves_ecartes += 1
 			_releves_ecartes.append(Vector2i(b["c"]))
 			continue
 		_n_releves += 1
+		for br in retires:
+			if (b["c"] as Vector2).distance_squared_to(br["c"]) < 22500.0:
+				BatimentsReleves.rouvrir(b, br)
 		BatimentsReleves.poser(b, _sol)
 		for j in range((b["corps"] as Array).size()):
 			var co: Dictionary = b["corps"][j]

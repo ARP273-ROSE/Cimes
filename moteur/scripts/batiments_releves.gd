@@ -165,6 +165,25 @@ static func poser(f: Dictionary, sol: Callable) -> void:
 		(f["halos"] as Array).append(_halo_sol(m + nm * 1.8, 5.0, HALO_PORTE, sol, nm, m))
 
 
+## Voisin retiré (gare à sa place) : les murs de `f` qu'il cachait en entier redeviennent visibles, jusqu'au sol.
+static func rouvrir(f: Dictionary, retire: Dictionary) -> void:
+	for c in f["corps"]:
+		var pts: PackedVector2Array = c["pts"]
+		var pied: PackedByteArray = c["pied"]
+		for i in range(pts.size()):
+			if pied[i] != 255:
+				continue
+			var a: Vector2 = pts[i]
+			var b: Vector2 = pts[(i + 1) % pts.size()]
+			var t: Vector2 = (b - a).normalized()
+			var m: Vector2 = (a + b) * 0.5 + Vector2(t.y, -t.x) * 0.35
+			for c2 in retire["corps"]:
+				if Geometry2D.is_point_in_polygon(m, c2["pts"]):
+					pied[i] = 0
+					break
+		c["pied"] = pied
+
+
 ## Lampadaire devant l'entrée d'un immeuble, à l'écart des murs, des pistes et des autres (fil principal ; `libre` : place nue ?).
 static func eclairer(f: Dictionary, sol: Callable, libre: Callable) -> bool:
 	if int(f["style"]) in [0, 3] or (f["porte"] as Vector2i).x < 0:
@@ -330,7 +349,10 @@ static func corps(dp: Node3D, d: Dictionary, f: Dictionary, j: int, leger: bool 
 		var e_min: int = ceili((minf(sols[i], sols[i2]) - y_niv) / H - 0.2) if au_sol else ceili((y0 + 0.35 - y_niv) / H - 0.12)
 		var y_rdc: float = y_niv + float(e_min) * H
 		if not det:
-			_bandes(dp, d, f, a, b, y0, ya, yb, y_rdc if au_sol else y_niv, y_haut)
+			# (mur au-dessus d'un voisin plus bas : son pied, caché, descend quand même au sol. Près d'une gare le sol du jeu est
+			# aplani et le voisin posé plus bas que le relevé, ou retiré : le mur s'arrêtait en l'air, à Aime 2000)
+			var y_m: float = y0 if au_sol else minf(y0, minf(sols[i], sols[i2]) - 0.6)
+			_bandes(dp, d, f, a, b, y0, ya, yb, y_rdc if au_sol else y_niv, y_haut, y_m)
 			if not leger and au_sol and posmod(int(f["tir"]), 3) == 0 and lg > 5.0 and not nu and y_h - y0 < 16.0:
 				dp._guirlande(d, a, b, nm, y_h - 0.35)
 		if nu or lg < 1.9 or int(f["style"]) == 3 and lg < 4.0:
@@ -347,7 +369,7 @@ static func corps(dp: Node3D, d: Dictionary, f: Dictionary, j: int, leger: bool 
 
 
 ## Murs d'une arête : bas, murs, haut. La pointe d'un pignon prend la matière du haut.
-static func _bandes(dp: Node3D, d: Dictionary, f: Dictionary, a: Vector2, b: Vector2, y0: float, ya: float, yb: float, y_rdc: float, y_haut: float) -> void:
+static func _bandes(dp: Node3D, d: Dictionary, f: Dictionary, a: Vector2, b: Vector2, y0: float, ya: float, yb: float, y_rdc: float, y_haut: float, y_m: float) -> void:
 	var y_h: float = minf(ya, yb)
 	var H: float = f["etage"]
 	var y1: float = clampf(y_rdc + float(f["n_bas"]) * H - 0.15, y0, y_h) if int(f["n_bas"]) > 0 else y0
@@ -355,16 +377,19 @@ static func _bandes(dp: Node3D, d: Dictionary, f: Dictionary, a: Vector2, b: Vec
 	# (un mur trop bas pour trois bandes garde les murs, pas un bas qui mange tout)
 	if y_h - y0 < 1.6 * H and int(f["n_bas"]) > 0:
 		y1 = minf(y1, y0 + 1.0)
+	# (la bande la plus basse descend jusqu'à y_m)
 	if y1 > y0 + 0.01:
-		dp._quad(_mur(d, f["g_bas"], f["bas"]), _v(a, y0), _v(b, y0), _v(b, y1), _v(a, y1))
+		dp._quad(_mur(d, f["g_bas"], f["bas"]), _v(a, y_m), _v(b, y_m), _v(b, y1), _v(a, y1))
+		y_m = y1
 	var pointe: bool = absf(ya - yb) > 0.02
 	var en_haut: bool = int(f["n_haut"]) > 0
 	if y2 > y1 + 0.01 or (pointe and not en_haut):
 		var va: float = ya if not en_haut else y2
 		var vb: float = yb if not en_haut else y2
-		dp._quad(_mur(d, f["g_murs"], f["murs"]), _v(a, y1), _v(b, y1), _v(b, vb), _v(a, va))
+		dp._quad(_mur(d, f["g_murs"], f["murs"]), _v(a, y_m), _v(b, y_m), _v(b, vb), _v(a, va))
+		y_m = y2
 	if en_haut and maxf(ya, yb) > y2 + 0.01:
-		dp._quad(_mur(d, f["g_haut"], f["haut"]), _v(a, y2), _v(b, y2), _v(b, yb), _v(a, ya))
+		dp._quad(_mur(d, f["g_haut"], f["haut"]), _v(a, y_m), _v(b, y_m), _v(b, yb), _v(a, ya))
 
 
 static func _v(q: Vector2, y: float) -> Vector3:
@@ -492,8 +517,15 @@ static func _toit(dp: Node3D, d: Dictionary, f: Dictionary, c: Dictionary, debor
 		dp._quad(_mur(d, 9, teinte), _v(a, ya - 0.06), _v(b, yb - 0.06), _v(b, yb + EP_RIVE), _v(a, ya + EP_RIVE))
 		if ne > 0.0:
 			dp._quad(_mur(d, 4, Color.WHITE), _v(a, ya + EP_RIVE), _v(b, yb + EP_RIVE), _v(b, yb + EP_RIVE + ne), _v(a, ya + EP_RIVE + ne))
-			dp._quad_vers(_mur(d, 5, Color(0.36, 0.24, 0.16)), _v(a, ya - 0.06), _v(b, yb - 0.06), _v(pts[i], toit_en(f, c, pts[i]) - 0.06),
-				_v(pts[i2], toit_en(f, c, pts[i2]) - 0.06), Vector3.DOWN)
+			# (deux triangles orientés un par un : à l'angle où l'avant-toit finit sur le mur, le premier est vide et ne dit pas
+			# de quel côté tourner l'autre ; la sous-face disparaissait, on voyait le ciel au-dessus du mur)
+			var so: SurfaceTool = _mur(d, 5, Color(0.36, 0.24, 0.16))
+			var m1: Vector3 = _v(pts[i], toit_en(f, c, pts[i]) - 0.06)
+			var m2: Vector3 = _v(pts[i2], toit_en(f, c, pts[i2]) - 0.06)
+			if b.distance_to(pts[i]) > 0.02:
+				dp._tri_vers(so, _v(a, ya - 0.06), _v(b, yb - 0.06), m1, Vector3.DOWN)
+			if a.distance_to(pts[i2]) > 0.02:
+				dp._tri_vers(so, _v(a, ya - 0.06), m1, m2, Vector3.DOWN)
 	var st: SurfaceTool = _mur(d, 4 if ne > 0.0 else 9, Color.WHITE if ne > 0.0 else teinte)
 	var plus: float = EP_RIVE + ne
 	for k in range(0, tri.size(), 3):
