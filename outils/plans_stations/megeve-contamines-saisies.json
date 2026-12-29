@@ -1,0 +1,10 @@
+{
+ "id": "megeve-contamines-saisies",
+ "nom": "Megève – Les Contamines – Les Saisies",
+ "nom_en": "Megève – Les Contamines – Les Saisies",
+ "pays": "FR",
+ "emprise": [45.730, 6.478, 45.920, 6.815],
+ "domaines": ["Evasion Mont-Blanc", "Espace Diamant", "Les Contamines", "Les Houches"],
+ "trains": true,
+ "note": "De La Giettaz aux Saisies et aux Contamines, étendue au Prarion, à Bellevue et au Tramway du Mont-Blanc. Le coin nord-ouest (col des Aravis) porte des remontées d'un autre domaine, à écarter par « hors_domaine » du complément."
+}

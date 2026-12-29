@@ -150,6 +150,24 @@ def test_genre_publie_remplace_celui_de_la_carte(tmp_path):
         completer_station.completer(r, {"lignes": {"tph_essai": {"famille": "fusee"}}})
 
 
+def test_fiche_d_un_autre_appareil_retiree(tmp_path):
+    """Deux remontées du même nom : la fiche posée sur la mauvaise est effacée, la vitesse reste ; une année publiée l'emporte."""
+    r = releve(tmp_path)
+    une = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))
+    une.update({"famille": "teleski", "places": 2, "type": "téléski 2 places", "vitesse": 2.0, "constructeur": "X", "annee": 1994,
+                "quartier": "Loin", "quartier_source": "fiche", "code_fiche": "TKD", "source": "OpenStreetMap, voie 1 ; fiche de la remontée"})
+    (r / "tph_essai.json").write_text(json.dumps(une), encoding="utf-8")
+    for regl in ({"fiche": True, "quartier": "Ici"}, {"fiche": False}):
+        with pytest.raises(SystemExit):
+            completer_station.completer(r, {"lignes": {"tph_essai": regl}})
+    for annee in (0, 0, 1987, 1987):
+        regl = {"fiche": False, "quartier": "Ici", "places": 1, **({"annee": annee} if annee else {})}
+        completer_station.completer(r, {"lignes": {"tph_essai": regl}})
+        lu = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))
+        assert (lu["constructeur"], lu["annee"], lu["quartier"], lu["source"]) == ("", annee, "Ici", "OpenStreetMap, voie 1")
+        assert (lu["type"], lu["vitesse"], "code_fiche" in lu) == ("téléski", 2.0, False)
+
+
 def test_ligne_coupee_aux_gares_intermediaires_et_arrets(tmp_path):
     """Une ligne de la carte à gares en ligne (Jardin Alpin) : coupée en tronçons droits d'une gare à l'autre, profil
     relu sur le relief, pylônes reportés ; arrêt réel déclaré à part dans gares.json ; rejouable."""

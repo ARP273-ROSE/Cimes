@@ -535,6 +535,22 @@ def completer(releve: Path, complements: dict) -> dict:
                     lg["famille"] = regl["famille"]
                     lg["estime"] = [e for e in lg.get("estime", []) if "relevé comme" not in e and "déduit des places" not in e]
                     change = True
+            # « fiche: false » : fiche d'un autre appareil du même nom, posée à tort ici. Constructeur, année et code effacés, secteur
+            # à redonner s'il venait d'elle ; la vitesse reste (jamais baissée). Avant les champs publiés, qui l'emportent.
+            if "fiche" in regl:
+                if regl["fiche"] is not False:
+                    raise SystemExit(f"ligne {cle} : « fiche » n'admet que false (fiche à retirer)")
+                if lg.get("quartier_source") == "fiche" and not regl.get("quartier"):
+                    raise SystemExit(f"ligne {cle} : fiche retirée, son secteur est à redonner (« quartier »)")
+                propre = {"source": str(lg.get("source", "")).split(" ; fiche de la remontée")[0]}
+                if regl.get("quartier"):
+                    propre.update(quartier=str(regl["quartier"]), quartier_source="voisine")
+                if "code_fiche" in lg or lg.get("source") != propre["source"]:
+                    propre.update(constructeur="", annee=0)
+                    lg.pop("code_fiche", None)
+                if any(lg.get(k) != v for k, v in propre.items()):
+                    lg.update(propre)
+                    change = True
             for champ, bornes in (("voie", (1.0, 40.0)), ("places", (1, 300)), ("annee", (1850, 2100)),
                                   ("diametre_cable", (10.0, 90.0)), ("debit", (50.0, 9000.0)), ("espacement", (4.0, 400.0))):
                 if champ in regl:
@@ -556,8 +572,12 @@ def completer(releve: Path, complements: dict) -> dict:
                         genre = "funitel à va-et-vient"
                     elif str((complements.get("cabines") or {}).get(cle, "")).endswith("/dmc"):
                         genre = "double monocâble"
+                if lg.get("famille") == "teleski" and "places" in regl:
+                    genre = "téléski"
                 if genre:
                     t = f"{genre} {int(lg.get('places', 0))} places"
+                    if genre == "téléski" and int(lg.get("places", 0)) <= 1:
+                        t = genre
                     if lg.get("type") != t:
                         lg["type"] = t
                         change = True

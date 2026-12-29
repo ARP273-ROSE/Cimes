@@ -62,6 +62,21 @@ Une station qui ne porte que son relief et ses lignes est jouable : le moteur en
 inventé sur le lieu. Une station peut ensuite porter ses propres données (photo aérienne, pistes, décor,
 exceptions) dans le même paquet, comme le fait celle de Tignes – Val d'Isère.
 
+## Toute la chaîne, et le contrôle
+
+`outils/fabriquer_station.py` enchaîne les outils décrits ici, sur une copie du relevé, avec un journal par étape ; relancé, il
+reprend à l'étape interrompue. Le plan d'une station est dans `outils/plans_stations/`.
+
+    python outils/fabriquer_station.py etapes outils/plans_stations/STATION.json      ce qui est fait, à faire, à écrire
+    python outils/fabriquer_station.py station outils/plans_stations/STATION.json --cle CLE
+    python outils/fabriquer_station.py paquet STATION … --prefixe P --reference pub38 --cle CLE     paquets seuls, comparés
+    python outils/controler_station.py PAQUET.cimes --pack-hd DOSSIER                 manques ; code 1 s'il en reste
+    python outils/controler_station.py PAQUET.cimes --travaux DOSSIER --prefixe P     essais du moteur, puis --essais JOURNAUX
+    python outils/fabriquer_station.py sceller STATION …                              à la publication : sommes du relevé
+
+La copie du relevé porte **obligatoirement le nom de la station** : garages, tapis d'embarquement, crêtes et vitesses planchers
+sont cherchés sous ce nom, et une copie nommée autrement les perd sans erreur.
+
 ## Haute définition (ordinateurs, France)
 
 Le relief à 25 m suffit à la page web. Pour les ordinateurs, `outils/pack_hd_station.py` fabrique d'après le
