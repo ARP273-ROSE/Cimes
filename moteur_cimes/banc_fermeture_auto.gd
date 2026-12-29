@@ -1,9 +1,10 @@
 ## Banc de la fermeture automatique, dans une vraie station (docs/FERMETURE_STATION.md).
 ##   godot --headless --fixed-fps 30 --path moteur -s cimes/banc_fermeture_auto.gd -- --mode=normal --meteo=beau \
-##       --depart=domaine --station=X.cimes --ligne=clé
+##       --depart=domaine --station=X.cimes --ligne=clé [--pupitre-seul]
 ## Éteinte, l'heure passe sans rien fermer ; allumée la nuit, rien non plus. Allumée : préavis, fermeture à 16 h 45 avec le
 ## joueur assis en ligne (il arrive avant l'arrêt), joueur en haut (il rallume sa remontée et redescend dedans ou à ski),
 ## réouverture le matin, autre heure réglée, « tout rallumer » qui tient la nuit, réglage gardé.
+## Puis le menu FERMETURE du programme PC : ses ordres, tels que StateReceiver les reçoit, et la télémesure rendue.
 ## Sortie : BANC_FERMETURE_AUTO OK / ECHEC (code 1).
 extends SceneTree
 
@@ -95,6 +96,8 @@ func _tick() -> void:
 		return
 	_t += 1.0 / 30.0
 	var r: RefCounted = _st.de(_lg)
+	if _pas == 0 and "--pupitre-seul" in OS.get_cmdline_user_args():
+		_pas = 9
 	match _pas:
 		0:
 			for l in r.lignes():
@@ -188,4 +191,26 @@ func _tick() -> void:
 			_heure(0.1)
 			if _t > 2.0:
 				_verif("minuit passe : rien ne change", not _st.fermee)
-				_fin()
+				_suite()
+		9 when _t > 3.0:
+			_pupitre_pc(r)
+			_fin()
+
+
+func _pupitre_pc(r: RefCounted) -> void:
+	var sr: Node = load("res://scripts/state_receiver.gd").new()
+	sr.set("main", _main)
+	sr.call("set_physics", _main.physics)
+	var ex: ExploitationRemontee = _lg.exploitation()
+	var mode0: String = ex.mode
+	for o in [["fermer", [Calcul.DERNIERE]], ["rallumer", [Calcul.OUVERTE]], ["fermer_station", [Calcul.DERNIERE, Calcul.OUVERTE]],
+			["rallumer_tout", [Calcul.OUVERTE]], ["fermer", [Calcul.DERNIERE]], ["une", [Calcul.SORT_UN]], ["rallumer", [Calcul.REMET, Calcul.OUVERTE]],
+			["n'importe quoi", [Calcul.REMET, Calcul.OUVERTE]]]:
+		if o[0] == "une":
+			r.poser_d_un_coup(true)
+		sr.call("_apply", {"remontee_cmd": [[String(_lg.name), ex.ack + 1, "rangement", o[0]]]})
+		var d: Dictionary = JSON.parse_string(JSON.stringify(ex.etat_pupitre(false, false))).get("rangement", {})
+		_verif("pupitre du PC : « %s »" % o[0], r.etat() in o[1] and d.get("etat") == Calcul.NOMS[r.etat()] and d.get("station") == _st.fermee
+			and _st.fermee == (o[0] == "fermer_station"), str(d))
+	_verif("pupitre du PC : le mode de conduite ne change pas", ex.mode == mode0, ex.mode)
+	sr.free()

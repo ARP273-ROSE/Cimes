@@ -43,6 +43,7 @@ var _attend_tout: bool = false           # le garage prend tout (sinon rien n'es
 var _t_attend: float = 0.0
 var _lasse: bool = false
 var _a_quai_vu: Dictionary = {}          # nom du tronçon → véhicules laissés visibles
+var t_loin: float = 0.0                  # s depuis que plus rien de la ligne ne tourne (rangement_station.gd)
 var _nb: Array = []                      # véhicules en ligne ou à quai, par tronçon
 
 
@@ -90,6 +91,8 @@ func preparer() -> void:
 		return
 	_constr = k
 	var suite: int = c.etat if _attend and not _lasse else -1
+	if c.etat in [Calcul.SORT_UN, Calcul.REMET] and c.ranges() * 2 > c.nombre():
+		suite = c.etat                         # (tronçon reconstruit pendant la sortie : elle reprend, au lieu d'un câble plein d'un coup)
 	_attend = false
 	_a_quai_vu.clear()
 	_ch = []
@@ -144,7 +147,11 @@ func _garage_prend_tout() -> bool:
 
 ## Près du joueur, en attente des tronçons voisins (celui du haut ne tourne pas sans eux).
 func attend_pres(p: Vector3) -> bool:
-	return _attend and lignes().any(func(l: LigneRemontee) -> bool: return l.pret and rd()._distance_ligne(l, p) < rd().VEHICULES_JUSQUA)
+	return _attend and pres(p)
+
+
+func pres(p: Vector3) -> bool:
+	return lignes().any(func(l: LigneRemontee) -> bool: return l.pret and rd()._distance_ligne(l, p) < rd().VEHICULES_JUSQUA)
 
 
 func _cache_tout() -> bool:

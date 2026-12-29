@@ -8,6 +8,7 @@ extends Node
 const Ligne = preload("res://scripts/rangement_ligne.gd")
 const Calcul = preload("res://scripts/rangement_calcul.gd")
 const PERIODE: float = 0.25
+const T_LOIN: float = 20.0               # s sans bouger devant le joueur avant de prendre l'état final d'un coup — ESTIMÉ
 const PORTEE_LIEN: float = 800.0         # m : une ligne en dessert une autre quand son arrivée est à moins de cela — ESTIMÉ
 const SUITE: String = "_rg"              # entrée réseau d'une ligne (40 signes au plus avec son nom : relais)
 const NOM_STATION: String = "station_rangement"
@@ -212,8 +213,14 @@ func _process(delta: float) -> void:
 				r.surveiller_oubli(dt)
 			continue
 		if _visible(r):
+			r.t_loin = 0.0
 			r.avancer(dt, true)
-		elif not _autre_pres(r):
+			continue
+		# (chaîne tout juste reconstruite devant le joueur : ses tronçons ne tournent qu'un instant plus tard)
+		r.t_loin += dt
+		if r.t_loin < T_LOIN and domaine.skieur != null and domaine.skieur.actif and r.pres(domaine.skieur.global_position):
+			continue
+		if not _autre_pres(r):
 			if r.etat() in [Calcul.DERNIERE, Calcul.SE_VIDE, Calcul.RANGE, Calcul.SORT_UN]:
 				r.poser_d_un_coup(true)
 			elif r.etat() == Calcul.REMET:

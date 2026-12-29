@@ -427,7 +427,9 @@ func _retour_chaine() -> void:
 			_vus["rallume"] = _tour
 			prets[0].exploitation().commande("demarrer")
 		elif n == 1 and _vus.has("rallume") and _tour > int(_vus["rallume"]) + 2 and not _vus.has("tenue"):
-			_vus["tenue"] = c.etat == Calcul.REMET and prets[0].etat == "marche" and _r.refuse(_main.skieur.global_position)
+			# (« sonnerie_t » : le départ est annoncé quelques secondes avant que le câble bouge)
+			_vus["tenue"] = c.etat == Calcul.REMET and (prets[0].etat == "marche" or prets[0].sonnerie_t >= 0.0) and _r.refuse(_main.skieur.global_position)
+			_vus["dit"] = "%s, %s, embarquement refusé : %s" % [Calcul.NOMS[c.etat], prets[0].etat, _r.refuse(_main.skieur.global_position)] + ", sonnerie %.1f s" % prets[0].sonnerie_t
 	if _t > 3000.0:
 		_verif("retour", false, "chaîne pas revenue")
 		_suivante()
@@ -455,7 +457,7 @@ func _retour_chaine() -> void:
 		return
 	_verif("rallumée avant la fin de la construction : elle attend, puis les cabines ressortent une à une", _vus.get("tenue", false) and _defauts.is_empty()
 		and int(_vus["ranges0"]) >= c.nombre() - 2 and c.etat == Calcul.REMET and c.ranges() < int(_vus["ranges0"]) and c.ranges() > 0 and _lg.etat == "marche",
-		"attend : %s ; %d au garage à la fin de la construction, %d une minute après ; %s ; %s" % [_vus.get("tenue", "pas vu"), _vus["ranges0"], c.ranges(), Calcul.NOMS[c.etat], _bilan()])
+		"attend : %s ; %d au garage à la fin de la construction, %d une minute après ; %s ; %s" % [_vus.get("dit", "pas vu"), _vus["ranges0"], c.ranges(), Calcul.NOMS[c.etat], _bilan()])
 	_suivante()
 
 
