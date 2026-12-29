@@ -70,6 +70,7 @@
 - [ ] R45 (pe30_) Perdrix 1974, gare du haut : roue de retour et quatre poulies du contrepoids remises à leur vraie place, d'après le plan et les deux photos, comparées du même point de vue
 - [ ] R46 (tk30_) guides de file : un seul parcours continu de l'entrée à l'embarquement, borne des forfaits dedans, rien en travers ; contrôlé sur tous les téléskis, puis sur les télésièges
 - [ ] R49 (pe30_) même cabine de 1974 (ACL 6 places) sur Charlannes et les deux tronçons de La Grave : reportages 3058 et 15, pince fixe et chariot propres à chaque ligne
+- [ ] R50 (tp30_) Charlannes : vrai pylône (chevalet vert, sabots courbes, contrepoids dedans, 25 m) et ouvrage de compression de la gare du bas, d'après le reportage 3058
 
 **2.6 Logos** (lo30_ : inventaire et dessins d'abord ; pose sur les cabines quand 2.1 et 2.2 les libèrent)
 - [ ] R1 logos partout comme en vrai : inventaire par station sur photos, puis cabines, sièges, gares, panneaux ; redessinés par nous
