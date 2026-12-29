@@ -84,6 +84,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 
 **Étape 5 — nouvelle station : Megève – Contamines – Les Saisies**, avec son décor haute définition, selon la liste
 **Étape 6 — nouvelle station : Verbier – 4 Vallées**, de même
+**Étape 6 bis — nouvelle station : Le Sauze – Super-Sauze** (Ubaye), demandée par l'utilisateur le 29/12, de même ; 17 reportages déjà copiés en local (TSD6 du Brec, TSF3 du Sauze, TSF2, téléskis, certains anciens) : trier ce qui tourne encore
 
 **Étape 7 — beauté et ambiance, une famille à la fois, sur toutes les stations**
 - [ ] bâtiments réalistes : Suisse et Italie (données à trouver)
@@ -153,6 +154,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [ ] **Deux nouvelles stations, accord de l'utilisateur le 28/12, après les chantiers ci-dessus, dans cet ordre** (méthode : docs/NOUVELLE_STATION.md, haute montagne comprise) :
   1. **Megève – Contamines – Les Saisies** : La Giettaz, Combloux, Le Jaillet, Rochebrune, Mont d'Arbois, Saint-Gervais, Saint-Nicolas, Les Contamines, Hauteluce, Praz-sur-Arly, Flumet, Notre-Dame-de-Bellecombe, Crest-Voland, Les Saisies ; prolongée jusqu'au Prarion et aux Houches (liaison par Saint-Gervais). Station à part, Chamonix inchangé (son décor HD serait à retélécharger).
   2. **Verbier – 4 Vallées** : Verbier, Nendaz, Veysonnaz, Thyon, La Tzoumaz, Bruson.
+  3. **Le Sauze – Super-Sauze** (ajoutée le 29/12).
   Reportages locaux disponibles pour les deux.
 - [ ] **Demandes du 27/12, 23 h** : gare d'arrivée de Péclet portée par une charpente blanche (à vérifier sur photo) ; pylônes du funitel de la Perdrix tous du même type et de la même taille (planche à la même échelle), agent g28_.
 - [ ] Anciennes pistes du Capucin (clairières visibles sur la photo aérienne 1950-1965, reportage du funiculaire) et téléski des Pradets ; choix « Aujourd'hui / Autrefois » (n'existe que pour la Perdrix) étendu au Sancy, puis liste chiffrée pour les autres stations ; haute montagne et itinéraires (21 tracés à Chamonix, itinéraires à la Jungfrau et à Zermatt, rien ailleurs), agent an28_.
