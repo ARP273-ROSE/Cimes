@@ -100,6 +100,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Images regardées : départ, chaque gare principale, chaque édifice, un vol au-dessus du domaine.
 - [ ] Fluidité et mémoire comparées à une station de même taille ; essai sur une machine à quatre cœurs.
 - [ ] Page web : chargement, câbles et tunnels présents, durée sur tablette.
+- [ ] Reportage lu EN ENTIER, images comprises : tableaux et plans en image, légendes ; chaque mécanisme visible comparé à sa photo sous le même cadrage avant d'être montré.
 - [ ] Nouvelle télécabine : trajet complet du joueur (`banc_trajet_cabine`), passagers sortis regardés dans une halle longue ; position d'un pylône lue dans le jeu (`banc_vues --pylones=…`), elle diffère de la fiche.
 - [ ] Rangement des véhicules : chaque débrayable a sa clé `rangement` (`outils/rangement_vehicules.py poser`, appelé par `vitesses_remontees.py`) ; fermeture, véhicules gardés à quai aux deux gares, remise en ligne, joueur à bord (`banc_rangement`, `test_rangement`).
 - [ ] Pannes : aucune par beau temps sans cause ; passagers, urgence, recul et vent donnent cause, message, effet et reprise (`banc_pannes_physique --lignes=CLÉ`, images avec `--sorties=DOSSIER`)  ; vent de travers : message si et seulement si 8,6° est passé, vitesse gardée si le vent est ignoré (`--essais=vent`, sans `--fixed-fps`); funiculaires : `banc_pannes_funi`. Nouvelle panne : fiche dans `PhysiquePannes.FICHES` et ligne dans `docs/PANNES.md`.
