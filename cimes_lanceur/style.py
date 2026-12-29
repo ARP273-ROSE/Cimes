@@ -53,6 +53,8 @@ def feuille(c: dict) -> str:
     return f"""
 QMainWindow, QDialog, QWidget#fond {{ background: {c['fond']}; }}
 QLabel {{ background: transparent; }}
+/* (Windows remet sa police aux listes et aux menus à chaque changement de thème : la nôtre est écrite ici) */
+QAbstractItemView, QMenuBar, QMenu, QToolTip {{ font-family: "Source Sans 3"; font-size: 10.5pt; }}
 QLabel#titre {{ font-size: 21px; font-weight: 700; }}
 QLabel#sous_titre, QLabel#secondaire {{ color: {c['second']}; }}
 QLabel#nom_station {{ font-size: 25px; font-weight: 700; }}
@@ -143,14 +145,7 @@ def appliquer(app, choix: str = "auto") -> str:
     interface_kit.appliquer_style(app, couleurs_du_kit(C), polices=None if app.property("cimes_polices") else POLICES,
                                   famille="Source Sans 3", taille=10.5, feuille=feuille(C), sombre=nom == "sombre")
     app.setProperty("cimes_polices", True)            # (chargées une fois : inutile à chaque changement de thème)
-    if app.property("cimes_police") is None:
-        app.setProperty("cimes_police", app.font())
     if choix not in THEMES and hasattr(hints, "unsetColorScheme"):
         hints.unsetColorScheme()                      # (rendre la main au système : il annoncera ses changements)
     interface_kit.installer_dialogues_fichiers()
-    # Windows remet ses polices aux listes et aux menus quand le thème change : la nôtre, tout de suite puis une fois
-    # l'annonce du système passée
-    from PyQt6 import QtCore
-    app.setFont(app.property("cimes_police"))
-    QtCore.QTimer.singleShot(0, lambda: app.setFont(app.property("cimes_police")))
     return nom
