@@ -100,6 +100,11 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 1. relevé recalé ; 2. corrections, axes, crêtes ; 3. fiches ; 4. `completer_station.py` ; 5. `pylones_suisse.py` si la Suisse est concernée ;
 6. étape `decor` ; 7. `cimes importer` signé ; 8. comparaison avec le paquet en ligne : aucune remontée perdue, aucune vitesse baissée.
 
+- [ ] Paquet fait par `outils/fabriquer_station.py`, jamais par un script à part : garages, tapis, crêtes et vitesses sont cherchés sous le NOM du dossier de relevé.
+- [ ] `outils/controler_station.py PAQUET --pack-hd DOSSIER` sans manque : garages et tapis comptés DANS le paquet, bâtiments et arbres comptés par pays, crédits conformes aux données utilisées.
+- [ ] Bancs lancés avec le paquet seul, sans fichier de données à part (`--rangements=` interdit pour l'essai final).
+- [ ] `outils/fabriquer_station.py sceller STATION` après chaque publication.
+
 ## 9. Essais dans le jeu
 
 - [ ] Départ : devant la gare, sur la neige, face à elle, jamais dans une halle ni contre un mur.
@@ -151,3 +156,4 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 29/12/2026 | skieurs qui attendaient devant une remontée fermée ; élèves effacés quand leur moniteur changeait de piste | étape 9 : `banc_rangement`, aucun skieur dans une gare fermée, aucun effacé sous les yeux du joueur |
 | 29/12/2026 | véhicules mal placés au retour près d'une ligne fermée | étape 9 : `banc_rangement`, justes dès la première image |
 | 29/12/2026 | Buron du Baguet à 76 sièges au lieu de 62 : débit d'origine pris pour le débit actuel | étape 3 : lire le « débit actuel » du reportage |
+| 29/12/2026 | garages et tapis absents de dix stations publiées : relevé copié sous un autre nom, bancs nourris par un fichier à part | étape 8 : outil unique, contrôle du paquet, bancs avec le paquet seul |

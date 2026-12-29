@@ -72,8 +72,11 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 
 **Étape 4 — préparer la fabrication des stations**
 - [ ] `docs/LISTE_NOUVELLE_STATION.md` (écrite le 28/12) : reprend toutes les corrections faites sur les onze stations
-- [ ] un outil qui enchaîne les étapes dans l'ordre et un contrôle qui REFUSE une station incomplète (fiches, haute montagne, chevauchements, sols, décor extractible, départ dégagé, toutes les remontées montées)
-- [ ] le passer sur les onze stations actuelles : la liste de leurs manques complète l'étape 2
+- [x] outil `outils/fabriquer_station.py` et contrôle `outils/controler_station.py` (44286f5). Reste à éprouver : la fabrication complète d'une station neuve et l'option « moteur » du contrôle, jamais lancées pour de vrai
+- [x] contrôle passé sur les onze stations : aucune acceptée. Il a trouvé un **défaut de la 0.2.38** : 202 garages, 14 tapis d'embarquement et le débit du Buron absents de dix stations (tout sauf Tignes), le relevé ayant été copié sous un autre nom de dossier
+- [ ] **réparer la 0.2.38** : dix paquets refaits (seuls `livrees.json` et le débit du Buron changent), essais sur le PC avec le paquet SEUL, puis paquets et pages web remplacés ; le jeu ne change pas
+- [ ] manques restants : crédits de données absents dans les onze stations (BD TOPO, BD ORTHO, LiDAR HD, registre suisse des bâtiments, OFAC, Italie) ; 11 cases sans bâtiment aux 3 Vallées ; forêt suisse maigre aux Portes du Soleil
+- [ ] Megève : plan prêt (`outils/plans_stations/megeve-contamines-saisies.json`) : 45,730–45,920 N, 6,478–6,815 E, 230 tracés de remontées, 159 km² communs avec Chamonix
 
 **Étape 4 bis — fermeture de la station et rangement des véhicules** (demande du 28/12 ; avant les nouvelles stations, pour qu'elles l'aient d'office)
 - [x] *Savoir* (1dcc811) : 380 lignes — garage accolé 154, souterrain 37, partiel 17, tassées dans le demi-tour 5, aucun rangement 167 ; 216 par reportage, 15 par emprise, 149 ESTIMÉES (surtout des télésièges français dont le reportage ne parle d'aucun garage). `outils/rangement_vehicules.py/.json`, piques `outils/piques_rangement.json`, conception `docs/FERMETURE_STATION.md`. Demi-tour seul suffisant pour 83 lignes sur 373. 17 contradictions reportage / bâtiment (commande `bilan`) ; Boisses : 52 cabines dans le jeu contre 13 au reportage, à corriger.
