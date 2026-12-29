@@ -206,6 +206,7 @@ def relever(lieu, zone, compl):
     n = int(cote / PAS)
     mns, mnt, ortho = (lieu.couche(c, x0, z0, n) for c in ('mns', 'mnt', 'ortho'))
     mnh = mns - mnt
+    estime = getattr(lieu, 'sans_surface', False)          # (hauteur de la carte seule, toit à deux pans)
     gros = getattr(lieu, 'maille', PAS) > 1.0          # (modèle de surface à 2 m : bords étalés, peu de corps par toit)
     gx, gz = np.meshgrid(x0 + (np.arange(n) + 0.5) * PAS, z0 + (np.arange(n) + 0.5) * PAS)
 
@@ -224,7 +225,7 @@ def relever(lieu, zone, compl):
         a, b, c, d = poly.bounds
         if a < x0 or b < z0 or c > x0 + cote or d > z0 + cote:
             continue
-        dx, dz, note, note0 = V.recaler(poly, mnh, x0, z0)
+        dx, dz, note, note0 = (0.0, 0.0, 0.0, 0.0) if estime else V.recaler(poly, mnh, x0, z0)
         poly = poly.simplify(0.3)
         s = (slice(int((b - z0) / PAS), int((d - z0) / PAS) + 1), slice(int((a - x0) / PAS), int((c - x0) / PAS) + 1))
         px, pz, ph, pm = (t[s].ravel().astype(float) for t in (gx, gz, mns, mnh))
@@ -243,9 +244,9 @@ def relever(lieu, zone, compl):
                 if i.any() and np.median(pm[i]) >= H_BATI:
                     corps.append([q, borner(q, pl, px[i], pz[i], ph[i])])
         mesure = bool(corps)
-        if not corps and gros and np.isfinite(ph).any():          # (plus récent que le vol : étages de la carte, sinon deux)
+        if not corps and gros and (estime or np.isfinite(ph).any()):          # (plus récent que le vol : étages de la carte, sinon deux)
             e = p.get('nombre_d_etages') or (1 if p.get('construction_legere') or poly.area < 40.0 else 2)
-            corps = deux_pans(poly, sol(*poly.centroid.coords[0]), ETAGE * e + 0.3)
+            corps = deux_pans(poly, sol(*poly.centroid.coords[0]), p['hauteur'] if estime else ETAGE * e + 0.3)
         if not corps:
             continue
         im = ortho[s].reshape(-1, 3)[m & (pm > H_BATI)]
@@ -521,7 +522,9 @@ def main(args):
     lieux, voies = {'fr': lieu}, None
     for p in {z[4] for z in compl['zones'] if len(z) > 4} - {'fr'}:
         import lieux_voisins
+        lieux_voisins.LieuSuisse.direct = '--direct' in args          # (sans l'index de swisstopo, en panne)
         lieux[p] = lieux_voisins.LIEUX[p](station, cache)
+        lieux[p].releve = releve
         from shapely.geometry import Polygon
         voies = lieux_voisins.a_degager(releve)
     zones = [(*lieu.jeu(z[0], z[1]), float(z[2])) for z in compl['zones']]
@@ -531,7 +534,7 @@ def main(args):
     bats, vus = [], set()
     for z, d in zip(zones, compl['zones']):
         b = a_garder(relever(lieux[d[4] if len(d) > 4 else 'fr'], z, compl), vus, rects)
-        if voies is not None:          # (quai couvert sur la voie, où la gare du jeu est déjà, ou axe de piste)
+        if voies is not None and len(d) > 4 and d[4] != 'fr':          # (quai couvert sur la voie, où la gare du jeu est déjà, ou axe de piste)
             b = [q for q in b if not any(voies.intersects(Polygon(a[0]).buffer(0)) for a in q['aretes'])]
         for q in b:
             q['zone'] = d[3]

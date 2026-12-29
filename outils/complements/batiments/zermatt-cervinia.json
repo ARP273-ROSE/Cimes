@@ -14,7 +14,11 @@
    780.0,
    "Breuil",
    "it"
-  ]
+  ],
+  [45.87709, 7.62378, 650.0, "Valtournenche", "it"],
+  [45.83817, 7.62023, 350.0, "Chamois", "it"],
+  [45.968, 7.96484, 900.0, "Macugnaga", "pie"],
+  [45.85202, 7.93713, 650.0, "Alagna", "pie"]
  ],
  "defauts": {
   "chalet": [
@@ -43,6 +47,10 @@
   ]
  },
  "defauts_zones": {
+  "Valtournenche": {"chalet": ["bre_chalet", "bre_pierre", "bre_pierre", "bre_miel", "vt_creme"], "immeuble": ["bre_clair", "vt_creme", "bre_pierre_haut"], "leger": ["cabane"]},
+  "Chamois": {"chalet": ["bre_chalet", "bre_pierre", "bre_pierre", "bre_miel", "vt_creme"], "immeuble": ["bre_clair", "vt_creme", "bre_pierre_haut"], "leger": ["cabane"]},
+  "Macugnaga": {"chalet": ["wal_brun", "wal_pierre", "wal_sombre", "wal_creme", "wal_creme"], "immeuble": ["wal_hotel", "wal_creme", "wal_hotel"], "leger": ["cabane"]},
+  "Alagna": {"chalet": ["wal_brun", "wal_pierre", "wal_sombre", "wal_creme", "wal_creme"], "immeuble": ["wal_hotel", "wal_creme", "wal_hotel"], "leger": ["cabane"]},
   "Breuil": {
    "chalet": [
     "bre_chalet",
@@ -63,6 +71,12 @@
   }
  },
  "types": {
+  "vt_creme": {"murs": "crepi#dcd4c2", "bas": "pierre#8f8c86/1", "balcons": "filants#4e3a2e"},
+  "wal_brun": {"murs": "bois#5a4030", "bas": "pierre#94908a/1", "balcons": "filants#6a4c38"},
+  "wal_sombre": {"murs": "bois#3f2e24", "bas": "crepi#dcd8cc/1", "balcons": "filants#4a362a"},
+  "wal_pierre": {"murs": "pierre#98948c", "balcons": "filants#523c2e", "haut": "bois#523c2e/1"},
+  "wal_creme": {"murs": "crepi#e0d8c4", "balcons": "filants#5a4232", "haut": "bois#5a4232/1"},
+  "wal_hotel": {"murs": "crepi#dfd2b4", "bas": "pierre#94908a/1", "balcons": "separes#54402f"},
   "zer_chalet": {
    "murs": "bois#4a3529",
    "bas": "crepi#e2ddd0/1",

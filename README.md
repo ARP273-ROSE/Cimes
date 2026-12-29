@@ -78,7 +78,8 @@ SWISSIMAGE (« © swisstopo », données ouvertes OGD) et Registre fédéral des
 étages, usage et époque, sans aucune adresse) ; en Vallée d'Aoste, contours et routes d'OpenStreetMap (ODbL) et hauteurs des modèles
 régionaux de surface et de terrain ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it), rééchantillonnés et réduits à une
 hauteur de murs et de toit par bâtiment) : « Dati estratti dal Modello Digitale delle Superfici (DSM) della Regione Autonoma Valle
-d'Aosta. »
+d'Aosta. » Au Piémont, contours, usages et hauteurs de la base BDTRE 2024 : « Regione Piemonte — BDTRE », sous la même
+licence, données modifiées.
 
 Pack haute définition, côté suisse : swissALTI3D, swissSURFACE3D Raster et SWISSIMAGE, source : Office fédéral de topographie swisstopo (« © swisstopo », données ouvertes OGD, conditions d'utilisation de geo.admin.ch).
 Itinéraires de haute montagne (carte et panneaux) : © les contributeurs d'OpenStreetMap (ODbL 1.0 ; voies et relations

@@ -7,7 +7,14 @@
    800.0,
    "Wengen",
    "ch"
-  ]
+  ],
+  [46.62384, 8.0333, 1100.0, "Grindelwald", "ch"],
+  [46.5939, 7.90781, 600.0, "Lauterbrunnen", "ch"],
+  [46.55914, 7.89288, 500.0, "Mürren", "ch"],
+  [46.58576, 7.96137, 350.0, "Kleine Scheidegg", "ch"],
+  [46.40295, 8.13415, 600.0, "Fiesch", "ch"],
+  [46.3782, 8.03349, 800.0, "Riederalp", "ch"],
+  [46.39059, 8.06279, 750.0, "Bettmeralp", "ch"]
  ],
  "defauts": {
   "chalet": [
@@ -33,7 +40,21 @@
    "eglise"
   ]
  },
+ "defauts_zones": {
+  "Grindelwald": {"chalet": ["ber_chalet", "ber_brun", "ber_miel", "ber_chalet", "ber_creme"], "immeuble": ["ber_grand_chalet", "ber_hotel", "ber_grand_chalet", "ber_hotel_blanc"]},
+  "Lauterbrunnen": {"chalet": ["ber_chalet", "ber_brun", "ber_miel", "ber_chalet", "ber_creme"], "immeuble": ["ber_grand_chalet", "ber_hotel", "ber_grand_chalet", "ber_hotel_blanc"]},
+  "Mürren": {"chalet": ["ber_chalet", "ber_brun", "ber_miel", "ber_chalet", "ber_creme"], "immeuble": ["ber_grand_chalet", "ber_hotel", "ber_grand_chalet", "ber_hotel_blanc"]},
+  "Kleine Scheidegg": {"chalet": ["ber_chalet", "ber_brun", "ber_miel", "ber_chalet", "ber_creme"], "immeuble": ["ber_grand_chalet", "ber_hotel", "ber_grand_chalet", "ber_hotel_blanc"]},
+  "Fiesch": {"chalet": ["alp_brun", "alp_sombre", "alp_brun", "alp_miel", "alp_blanc"], "immeuble": ["alp_grand", "alp_blanc", "alp_grand"]},
+  "Riederalp": {"chalet": ["alp_brun", "alp_sombre", "alp_brun", "alp_miel", "alp_blanc"], "immeuble": ["alp_grand", "alp_blanc", "alp_grand"]},
+  "Bettmeralp": {"chalet": ["alp_brun", "alp_sombre", "alp_brun", "alp_miel", "alp_blanc"], "immeuble": ["alp_grand", "alp_blanc", "alp_grand"]}
+ },
  "types": {
+  "alp_brun": {"murs": "bois#5a3c2a", "bas": "crepi#e2dccf/1", "balcons": "filants#5a3c2a"},
+  "alp_sombre": {"murs": "bois#3e2c22", "bas": "pierre#97938b/1", "balcons": "separes#46332a"},
+  "alp_miel": {"murs": "bois#94623c", "bas": "crepi#e4dfd2/1", "balcons": "filants#865836"},
+  "alp_blanc": {"murs": "crepi#e5e1d6", "balcons": "filants#5a3f2e", "haut": "bois#5a3f2e/1"},
+  "alp_grand": {"murs": "bois#6a4731", "bas": "crepi#e0dacc/1", "balcons": "filants#5c3e2c", "fenetres": "baies"},
   "ber_chalet": {
    "murs": "bois#6b4833",
    "bas": "crepi#e3ddce/1",

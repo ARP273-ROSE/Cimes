@@ -64,9 +64,35 @@ def test_decor_ajoute_sans_doubler(tmp_path, monkeypatch):
 
 
 def test_complements_du_pays():
-    for s, pays in (('zermatt-cervinia', {'ch', 'it'}), ('jungfrau', {'ch'})):
+    for s, pays in (('zermatt-cervinia', {'ch', 'it', 'pie'}), ('jungfrau', {'ch'}), ('portes-du-soleil', {'fr', 'ch'}),
+                     ('vallee-de-chamonix', {'fr', 'ch', 'it'})):
         with open(os.path.join(RACINE, 'outils', 'complements', 'batiments', s + '.json'), encoding='utf-8') as f:
             c = json.load(f)
-        assert {z[4] for z in c['zones']} == pays
+        assert {z[4] if len(z) > 4 else 'fr' for z in c['zones']} == pays
         noms = [n for d in [c['defauts'], *c.get('defauts_zones', {}).values()] for li in d.values() for n in li]
         assert set(noms) <= set(c['types'])
+
+
+def test_piemont_sans_modele_de_surface(tmp_path, monkeypatch):
+    """Hauteur de la base seule : toit à deux pans, faîtage dans l'axe long, hauteur donnée à mi-pente."""
+    import numpy as np
+    import batiments_releves as B
+    (tmp_path / 'relief.grille').write_text(json.dumps({'nx': 81, 'nz': 81, 'x0': -1000, 'z0': -1000, 'pas': 25}))
+    np.full((81, 81), 1300.0, '<f4').tofile(tmp_path / 'relief.f32')
+    lieu = L.LieuPiemont({'origine': {'lat': 45.97, 'lon': 7.97}}, str(tmp_path))
+    lieu.releve = str(tmp_path)
+    long = [(0, 0), (20, 0), (20, 10), (0, 10), (0, 0)]
+    lieu._bat = [('PIEa', long, '', False, 7.0, True), ('PIEb', carre(60, 0, 4.0), '', True, 3.2, False)]
+    b = B.relever(lieu, (0.0, 0.0, 100.0), {'batiments': {}})
+    assert [q['cle'] for q in b] == ['PIEa', 'PIEb']
+    assert len(b[0]['corps']) == 2
+    y = [pl[0] + pl[1] * 10 + pl[2] * 5 for _, pl in b[0]['corps']]          # (au faîtage)
+    assert all(abs(v - (1300 + 7.0 + 0.36 * 2.5)) < 0.05 for v in y)
+
+
+def test_plaine_laissee_de_cote():
+    class Lieu:
+        def batiments3d(self, *a):
+            return [{'nature': '', 'sol': s, 'egout': s + 6, 'faite': s + 9, 'anneaux': [carre(0, 0)]} for s in (400.0, 1050.0)]
+    assert len(L.batiments_suisses(Lieu(), 0, 0, 1, 1)) == 2
+    assert len(L.batiments_suisses(Lieu(), 0, 0, 1, 1, 600.0)) == 1

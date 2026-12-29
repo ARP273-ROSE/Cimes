@@ -5,7 +5,13 @@
   [46.19, 6.756, 350.0, "Les Prodains"],
   [46.1795, 6.7085, 900.0, "Morzine"],
   [46.159, 6.67, 800.0, "Les Gets"],
-  [46.2655, 6.8405, 800.0, "Châtel"]
+  [46.2655, 6.8405, 800.0, "Châtel"],
+  [46.17568, 6.86876, 750.0, "Champéry", "ch"],
+  [46.18512, 6.83568, 380.0, "Les Crosets", "ch"],
+  [46.2083, 6.86284, 400.0, "Champoussin", "ch"],
+  [46.23766, 6.8581, 700.0, "Morgins", "ch"],
+  [46.32016, 6.87653, 480.0, "Torgon", "ch"],
+  [46.20403, 6.89279, 600.0, "Val-d'Illiez", "ch"]
  ],
  "defauts": {
   "chalet": ["chablais_brun", "chablais_miel", "chablais_enduit", "chablais_sombre", "chablais_enduit"],
@@ -15,10 +21,22 @@
   "eglise": ["eglise"]
  },
  "defauts_zones": {
+  "Champéry": {"chalet": ["illiez_brun", "illiez_sombre", "illiez_brun", "illiez_creme", "illiez_miel"], "immeuble": ["illiez_grand", "illiez_blanc", "illiez_grand", "illiez_creme"]},
+  "Les Crosets": {"chalet": ["illiez_brun", "illiez_sombre", "illiez_brun", "illiez_creme", "illiez_miel"], "immeuble": ["illiez_grand", "illiez_blanc", "illiez_grand", "illiez_creme"]},
+  "Champoussin": {"chalet": ["illiez_brun", "illiez_sombre", "illiez_brun", "illiez_creme", "illiez_miel"], "immeuble": ["illiez_grand", "illiez_blanc", "illiez_grand", "illiez_creme"]},
+  "Morgins": {"chalet": ["illiez_brun", "illiez_sombre", "illiez_brun", "illiez_creme", "illiez_miel"], "immeuble": ["illiez_grand", "illiez_blanc", "illiez_grand", "illiez_creme"]},
+  "Torgon": {"chalet": ["illiez_brun", "illiez_sombre", "illiez_brun", "illiez_creme", "illiez_miel"], "immeuble": ["illiez_grand", "illiez_blanc", "illiez_grand", "illiez_creme"]},
+  "Val-d'Illiez": {"chalet": ["illiez_brun", "illiez_sombre", "illiez_brun", "illiez_creme", "illiez_miel"], "immeuble": ["illiez_grand", "illiez_blanc", "illiez_grand", "illiez_creme"]},
   "Avoriaz": {"chalet": ["avoriaz_chalet", "avoriaz_gris", "avoriaz_chalet"], "immeuble": ["avoriaz_gris", "avoriaz_brun", "avoriaz_gris", "avoriaz_rouge"], "equipement": ["avoriaz_service"]},
   "Châtel": {"chalet": ["chablais_miel", "chablais_brun", "chablais_ferme", "chablais_enduit"]}
  },
  "types": {
+  "illiez_brun": {"murs": "bois#6a4030", "bas": "pierre#9b9588/1", "balcons": "separes#6a4030"},
+  "illiez_sombre": {"murs": "bois#4a342a", "bas": "crepi#dcd8cc/1", "balcons": "filants#4a342a"},
+  "illiez_miel": {"murs": "bois#8a5a3a", "bas": "crepi#e0dacb/1", "balcons": "filants#7c5034"},
+  "illiez_creme": {"murs": "crepi#e0dac8", "balcons": "filants#5c4030", "haut": "bois#5c4030/1"},
+  "illiez_blanc": {"murs": "crepi#e4e0d6", "balcons": "separes#5a4638"},
+  "illiez_grand": {"murs": "bois#4e392e", "bas": "crepi#dedacf/1", "balcons": "filants#4e392e", "fenetres": "baies"},
   "avoriaz_gris": {"murs": "tavaillon#6a6460", "balcons": "filants#6e6862", "fenetres": "baies", "cotes": "NESO"},
   "avoriaz_brun": {"murs": "tavaillon#6e4c38", "balcons": "filants#75604e", "fenetres": "baies", "cotes": "NESO"},
   "avoriaz_rouge": {"murs": "tavaillon#7a4a32", "balcons": "separes#c8c0b8", "fenetres": "baies", "cotes": "NESO"},

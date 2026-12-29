@@ -6,7 +6,9 @@ swissALTI3D), photo aérienne SWISSIMAGE, routes de swissTLM3D (données ouverte
 Registre fédéral des bâtiments (OFS), dont les adresses ne sont ni lues ni gardées.
 Vallée d'Aoste : modèles de surface et de terrain de 2005 et 2008, à 2 m (0,5 m dans la vallée de la Doire), CC BY 4.0, mention
 exigée : « Dati estratti dal Modello Digitale delle Superfici (DSM) della Regione Autonoma Valle d'Aosta » ; emprises
-d'OpenStreetMap (ODbL). Demande numpy, scipy, shapely, pyproj, tifffile et fiona.
+d'OpenStreetMap (ODbL).
+Piémont : emprises, usages et hauteurs de la base régionale BDTRE 2024 (CC BY 4.0, un paquet par commune, voir PIEMONT) ; ni modèle
+de surface ni photo : toits à deux pans ESTIMÉS. Routes d'OpenStreetMap. Demande numpy, scipy, shapely, pyproj, tifffile et fiona.
 """
 import io
 import json
@@ -165,8 +167,9 @@ class LieuSuisse(_Voisin):
         """{clé de dalle : adresse}, la plus récente de chaque dalle."""
         f = os.path.join(self.cache, 'stac_%s_%d_%d_%d.json' % (collection.split('.')[-1], x0, z0, x1 - x0))
         if not os.path.exists(f) and self.direct:
+            d = self._adresses(collection, x0, z0, x1, z1)
             with open(f, 'w') as s:
-                json.dump(self._adresses(collection, x0, z0, x1, z1), s)
+                json.dump(d, s)
         if not os.path.exists(f):
             u, out = STAC % ((collection,) + self.bornes(x0, z0, x1, z1)), {}
             while u and str(u).startswith('https://data.geo.admin.ch/'):
@@ -248,20 +251,21 @@ class LieuSuisse(_Voisin):
             f = garder(os.path.join(self.cache, 'ch_3d', cle + '.gdb.zip'), u)
             fj = f[:-8] + '.json'
             if not os.path.exists(fj):
-                sol = {}
-                with fiona.open(f, layer='Building_solid') as c:
-                    for e in c:
-                        sol[e['properties']['UUID']] = (e['properties'].get('DACH_MIN'), e['properties'].get('DACH_MAX'))
-                li = []
-                with fiona.open(f, layer='Floor') as c:
-                    for e in c:
-                        if e['geometry'] is None:
-                            continue
-                        p, polys = e['properties'], e['geometry']['coordinates']
-                        polys = polys if e['geometry']['type'] == 'MultiPolygon' else [polys]
-                        an = [[[round(q[0], 2), round(q[1], 2)] for q in a] for po in polys for a in po]
-                        zs = [q[2] for po in polys for a in po for q in a]
-                        li.append([p['UUID'], p.get('EGID'), p.get('OBJEKTART'), min(zs), *sol.get(p['UUID'], (None, None)), an])
+                sol, li, la_dedans = {}, [], fiona.listlayers(f)          # (une feuille de frontière peut n'avoir aucune de ces couches)
+                if 'Building_solid' in la_dedans:
+                    with fiona.open(f, layer='Building_solid') as c:
+                        for e in c:
+                            sol[e['properties']['UUID']] = (e['properties'].get('DACH_MIN'), e['properties'].get('DACH_MAX'))
+                if 'Floor' in la_dedans:
+                    with fiona.open(f, layer='Floor') as c:
+                        for e in c:
+                            if e['geometry'] is None:
+                                continue
+                            p, polys = e['properties'], e['geometry']['coordinates']
+                            polys = polys if e['geometry']['type'] == 'MultiPolygon' else [polys]
+                            an = [[[round(q[0], 2), round(q[1], 2)] for q in a] for po in polys for a in po]
+                            zs = [q[2] for po in polys for a in po for q in a]
+                            li.append([p['UUID'], p.get('EGID'), p.get('OBJEKTART'), min(zs), *sol.get(p['UUID'], (None, None)), an])
                 with open(fj, 'w') as s:
                     json.dump(li, s)
             for uid, egid, nature, bas, egout, faite, an in json.load(open(fj)):
@@ -410,6 +414,80 @@ class LieuAoste(_Voisin):
         return out
 
 
+class LieuPiemont(_Voisin):
+    """Communes piémontaises du domaine : target/sources/piemont/<code ISTAT>.zip."""
+    pays = 'pie'
+    maille = 2.0
+    sans_surface = True
+    releve = None          # (dossier du relevé : le sol est celui du jeu)
+    dossier = os.path.join(SOURCES, 'piemont')
+
+    def couche(self, nom, x0, z0, n):
+        if nom == 'ortho':
+            return np.full((n, n, 3), 150, 'u1')
+        if nom == 'mns':
+            return np.full((n, n), np.nan, 'f4')
+        from scipy import ndimage
+        g = json.load(open(os.path.join(self.releve, 'relief.grille')))
+        nx, nz, k = int(g['nx']), int(g['nz']), float(g['pas'])
+        a = np.fromfile(os.path.join(self.releve, 'relief.f32'), '<f4').reshape(nz, nx)
+        i, j = np.meshgrid((z0 + (np.arange(n) + 0.5) * self.pas - g['z0']) / k, (x0 + (np.arange(n) + 0.5) * self.pas - g['x0']) / k, indexing='ij')
+        return ndimage.map_coordinates(a, [i, j], order=1, mode='nearest')
+
+    def batiments(self):
+        """[(identifiant, contour, usage, léger, hauteur ou None)], ruines et stations de remontées écartées (le jeu a les siennes)."""
+        if hasattr(self, '_bat'):
+            return self._bat
+        import glob
+        import fiona
+        import shapely
+        from pyproj import Transformer
+        from shapely.geometry import shape
+        v = Transformer.from_crs(32632, 4326, always_xy=True)
+        self._bat = []
+        for zp in sorted(glob.glob(os.path.join(self.dossier, '*.zip'))):
+            with zipfile.ZipFile(zp) as z:
+                couche = {c: '/vsizip/%s/%s' % (zp, next(q for q in z.namelist() if re.search(r'/%s_\d+\.shp$' % c, q))) for c in ('edifc', 'un_vol')}
+            with fiona.open(couche['un_vol']) as c:
+                vol = [(shape(q['geometry']), q['properties']['UN_VOL_AV']) for q in c if q['geometry'] and q['properties']['UN_VOL_AV']]
+            arbre = shapely.STRtree([q[0] for q in vol])
+            with fiona.open(couche['edifc']) as c:
+                for q in c:
+                    p = q['properties']
+                    if q['geometry'] is None or p['EDIFC_STAT'] != 'costruito' or re.match('stazione (seggio|funi|ski|cabino)', p['EDIFC_USO'] or ''):
+                        continue
+                    g = shape(q['geometry']).buffer(0)
+                    h = [(vol[i][0].buffer(0).intersection(g).area, vol[i][1]) for i in arbre.query(g)]
+                    h = max((b for b in h if b[0] > 0.3 * g.area), default=(0, None))[1]
+                    u, ty = p['EDIFC_USO'] or '', p['EDIFC_TY'] or ''
+                    usage = ('Eglise' if ty in ('chiesa', 'campanile') or 'culto' in u else 'Industriel' if ty == 'capannone' or 'industrial' in u else
+                             'Agricole' if 'agricol' in u or ty == 'edificio rurale' else 'Commercial' if u == 'commerciale' else '')
+                    for k, w in enumerate(g.geoms if g.geom_type == 'MultiPolygon' else [g]):
+                        if w.area < 12.0:
+                            continue
+                        lo, la = v.transform(*zip(*[a[:2] for a in w.exterior.coords]))
+                        # (3 m est le plancher de saisie de la base, pas une mesure ; sinon deux niveaux, trois pour un hôtel : ESTIMÉ)
+                        if h is None or h <= 3.0:
+                            h1 = 3.2 if w.area < 40.0 else 8.7 if 'ricettive' in u and w.area > 150.0 else 5.9
+                        else:
+                            h1 = float(h)
+                        self._bat.append(('PIE%s%s' % (p['UUID'][:13], '.%d' % k if k else ''), [self.jeu(b, a) for a, b in zip(lo, la)],
+                                          usage, w.area < 25.0, h1, h is not None and h > 3.0))
+        return self._bat
+
+    def emprises(self, x0, z0, cote):
+        return [(cle, {'usage_1': usage, 'nature': '', 'hauteur': h, 'nombre_d_etages': None, 'classe': '', 'epoque': None,
+                       'construction_legere': leger}, [r])
+                for cle, r, usage, leger, h, _ in self.batiments() if any(x0 < x < x0 + cote and z0 < z < z0 + cote for x, z in r)]
+
+
+def batiments_piemont(lieu, x0, z0, x1, z1):
+    """[(contour, usage, murs, toit)] ; hauteur de la base à mi-pente du toit."""
+    li = [q for q in lieu.batiments() if any(x0 < x < x1 and z0 < z < z1 for x, z in q[1])]
+    print('Piémont : %d bâtiments, dont %d à hauteur estimée' % (len(li), sum(not q[5] for q in li)))
+    return [(r, 4 if u == 'Eglise' else 3 if leger else 2 if u in ('Industriel', 'Commercial') else 0, h - 0.8, 1.6) for _, r, u, leger, h, _ in li]
+
+
 ROUTES_OSM = {'motorway': (9.0, 1), 'trunk': (8.0, 1), 'primary': (7.0, 2), 'secondary': (6.0, 3), 'tertiary': (5.5, 4), 'unclassified': (4.0, 5),
               'residential': (4.5, 5), 'living_street': (4.0, 5), 'service': (3.2, 6), 'pedestrian': (3.5, 6)}
 
@@ -427,13 +505,13 @@ def routes_osm(lieu, x0, z0, x1, z1):
     return out
 
 
-def batiments_suisses(lieu, x0, z0, x1, z1):
+def batiments_suisses(lieu, x0, z0, x1, z1, plancher=0.0):
     """[(contour, usage, murs, toit)] ; murs : égout moins plancher, moins 0,6 m (écart médian au laser sur 1869 bâtiments de
     Wengen et de Zermatt : 0,5 à 0,8 m)."""
     out = []
     for b in lieu.batiments3d(x0, z0, x1, z1):
         n = b['nature']
-        if b['egout'] is None or b['faite'] is None or re.search('unsichtbar|Mauer|Kamin|im Bau', n, re.I):
+        if b['egout'] is None or b['faite'] is None or b['sol'] < plancher or re.search('unsichtbar|Mauer|Kamin|im Bau', n, re.I):
             continue
         style = 4 if re.search('Sakral|Kapelle|Kirche', n) else 3 if re.search('Offen|Flugdach|Treibhaus', n) else 0
         for a in contours(b['anneaux']):
@@ -527,7 +605,11 @@ def voies_ferrees(releve, marge=2.3):
 CREDITS = {'ch': [('© swisstopo — swissBUILDINGS3D, swissTLM3D, swissSURFACE3D, SWISSIMAGE', 'Données ouvertes de swisstopo, source à citer'),
                   ('Office fédéral de la statistique — Registre des bâtiments', 'Données ouvertes, source à citer')],
            'it': [("Dati estratti dal Modello Digitale delle Superfici (DSM) della Regione Autonoma Valle d'Aosta (dati modificati)",
-                   'CC BY 4.0, https://creativecommons.org/licenses/by/4.0/deed.it')]}
+                   'CC BY 4.0, https://creativecommons.org/licenses/by/4.0/deed.it')],
+           'pie': [('Regione Piemonte — BDTRE 2024 (dati modificati)', 'CC BY 4.0, https://creativecommons.org/licenses/by/4.0/deed.it')]}
+# paquets de la base piémontaise, par code ISTAT de commune (Macugnaga 103039, Alagna 002002, Rima 002170)
+PIEMONT = ('https://www.datigeo-piem-download.it/static/regp01/BDTRE2024_VECTOR/BDTRE_DATABASE_GEOTOPOGRAFICO_2024-LIMI_COMUNI_10_GAIMSDWL-'
+           '%s-EPSG32632-SHP.zip')
 
 
 def crediter(releve, pays):
@@ -555,10 +637,10 @@ def a_degager(releve):
     return unary_union(out) if out else None
 
 
-def decor(releve, cache, tlm):
+def decor(releve, cache, tlm, plancher=0.0):
     """Complète moteur/decor.bin (le crée s'il manque) avec les bâtiments et les routes des pays voisins du domaine. Les
     contours et routes déjà là restent tels quels ; un bâtiment déjà présent, posé sur une voie ferrée ou une piste, ou remplacé par un
-    édifice dessiné à part n'est pas ajouté."""
+    édifice dessiné à part n'est pas ajouté. Sous `plancher` (m), les villes de plaine suisses, loin des pistes, sont laissées de côté."""
     from shapely import STRtree, prepare
     from shapely.geometry import Point, Polygon
     station = json.load(open(os.path.join(releve, 'station.json'), encoding='utf-8'))
@@ -588,8 +670,10 @@ def decor(releve, cache, tlm):
     if voies is not None:
         prepare(voies)
     ch, it = LieuSuisse(station, cache), LieuAoste(station, cache)
-    suisses, aoste = batiments_suisses(ch, x0, z0, x1, z1), batiments_aoste(it, x0, z0, x1, z1)
-    neufs = suisses + aoste
+    suisses, aoste = batiments_suisses(ch, x0, z0, x1, z1, plancher), batiments_aoste(it, x0, z0, x1, z1)
+    pie = LieuPiemont(station, cache)
+    piemont = batiments_piemont(pie, x0, z0, x1, z1)
+    neufs = suisses + aoste + piemont
     n_voie = n_deja = ajoutes = 0
     ob = bytearray()
     for r, style, mur, toit in neufs:
@@ -616,7 +700,7 @@ def decor(releve, cache, tlm):
         ajoutes += 1
     if nr and n_deja > ajoutes:
         raise SystemExit('décor déjà complété : repartir du decor.bin du relevé, sinon les routes seraient doublées')
-    routes = routes_tlm(ch, tlm, x0, z0, x1, z1) + [r for r in routes_osm(it, x0, z0, x1, z1)]
+    routes = routes_tlm(ch, tlm, x0, z0, x1, z1, plancher) + [r for r in routes_osm(it, x0, z0, x1, z1)]
     orr, n_routes = bytearray(), 0
     for pts, larg, imp in routes:
         pts = P.douglas(pts, 0.6)
@@ -627,7 +711,7 @@ def decor(releve, cache, tlm):
     with open(f + '.tmp', 'wb') as s:
         s.write(struct.pack('<4sIIII', b'PNDC', 1, nb + ajoutes, nr + n_routes, nba) + bat + bytes(ob) + rou + bytes(orr) + bar)
     os.replace(f + '.tmp', f)
-    crediter(releve, [p for p, li in (('ch', suisses), ('it', aoste)) if li])
+    crediter(releve, [p for p, li in (('ch', suisses), ('it', aoste), ('pie', piemont)) if li])
     print('décor : %d bâtiments et %d routes déjà là ; %d bâtiments (%d sur une voie ferrée ou une piste et %d déjà là, écartés) et %d routes ajoutés, %d Ko'
           % (nb, nr, ajoutes, n_voie, n_deja, n_routes, os.path.getsize(f) >> 10))
 
@@ -655,10 +739,10 @@ def extraire_osm(pbf, sud, ouest, nord, est, sortie):
     return len(out)
 
 
-LIEUX = {'ch': LieuSuisse, 'it': LieuAoste}
+LIEUX = {'ch': LieuSuisse, 'it': LieuAoste, 'pie': LieuPiemont}
 
 
-def routes_tlm(lieu, fichier, x0, z0, x1, z1):
+def routes_tlm(lieu, fichier, x0, z0, x1, z1, plancher=0.0):
     """Routes de swissTLM3D au sol, hors tunnels et ponts : [(points, largeur, importance)]."""
     import fiona
     from pyproj import Transformer
@@ -675,6 +759,8 @@ def routes_tlm(lieu, fichier, x0, z0, x1, z1):
                 continue
             g = q['geometry']['coordinates']
             for li in (g if q['geometry']['type'] == 'MultiLineString' else [g]):
+                if plancher and max(w[2] for w in li) < plancher:
+                    continue
                 lo, la = r.transform([w[0] for w in li], [w[1] for w in li])
                 out.append(([lieu.jeu(y, x) for x, y in zip(lo, la)], *t))
     return out
@@ -682,11 +768,11 @@ def routes_tlm(lieu, fichier, x0, z0, x1, z1):
 
 if __name__ == '__main__':
     # lieux_voisins.py osm FICHIER.osm.pbf sud,ouest,nord,est SORTIE.json
-    # lieux_voisins.py decor RELEVE CACHE swissTLM3D.gdb [--direct]
+    # lieux_voisins.py decor RELEVE CACHE swissTLM3D.gdb [altitude sous laquelle rien n'est posé] [--direct]
     if '--direct' in sys.argv:
         sys.argv.remove('--direct')
         LieuSuisse.direct = True
     if sys.argv[1] == 'osm':
         print(extraire_osm(sys.argv[2], *map(float, sys.argv[3].split(',')), sys.argv[4]), 'objets')
     elif sys.argv[1] == 'decor':
-        decor(*sys.argv[2:5])
+        decor(*sys.argv[2:5], *map(float, sys.argv[5:6]))
