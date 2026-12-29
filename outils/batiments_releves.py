@@ -21,7 +21,8 @@ FICHE : "murs", "bas", "haut" : "matière#rrggbb[/niveaux]" (bois, bois_vertical
 "balcons" : "filants|separes|loggias|aucun[#rrggbb]" ; "cotes" : "NESO" (façades à balcons) ; "fenetres" :
 "normales|baies|bandeaux|rares|aucune" ; "etages" ; "toit" : "#rrggbb" ; "supprimer": true ; "corps": [{"contour":
 [[x, z]…], "h": m, "pente": [a, b]}] (volumes imposés, repère du jeu ; h au-dessus du sol, pour x = z = 0 si une pente est
-donnée) ; "fleche": hauteur en mètres de la flèche d'un clocher, posée sur le corps ; "base": nom de type.
+donnée) ; "tours": true (cages d'escalier rondes dans la matière du
+"bas", de haut en bas) ; "fleche": hauteur en mètres de la flèche d'un clocher, posée sur le corps ; "base": nom de type.
 Tout ce qui n'est ni mesuré ni lu est marqué dans l'octet `estime` du bâtiment.
 """
 import io
@@ -46,7 +47,7 @@ Bâtiment (40 octets) : u8 nb de corps, u8 style (0 chalet, 1 immeuble, 2 équip
 3 loggias), u8 côtés à balcons (bits N 1, E 2, S 4, O 8), u8 fenêtres (0 normales, 1 baies, 2 bandeaux, 3 rares, 4 aucune), u8 × 3
 matières (murs, bas, haut : genre de facade.gdshader), 5 × RVB (murs, bas, haut, balcons, toit), u8 réservé, i16 niveau 0 (cm),
 i32 x0, i32 z0 (dm), u16 flèche de clocher (dm). Les hauteurs se comptent depuis le sol moyen : moyenne du sol sous tous les sommets des corps.
-Corps : u8 n, u8 réservé, i16 h (cm, au point x0, z0), i16 a, i16 b (toit : h + (a·dx + b·dz) / 1000), n × (i16 dx, i16 dz) (dm),
+Corps : u8 n, u8 tour (1 : cage ronde, toute dans la matière du bas), i16 h (cm, au point x0, z0), i16 a, i16 b (toit : h + (a·dx + b·dz) / 1000), n × (i16 dx, i16 dz) (dm),
 n × u8 pied du mur de l'arête i → i+1 : 0 le sol, 255 mur caché, v la hauteur (v − 61) × 0,3 m (toit du voisin)."""
 
 M_LAT = 111320.0
@@ -423,6 +424,14 @@ def habiller(bats, compl):
         b['fiche'] = f
 
 
+def ronde(pts, h):
+    """Cage d'escalier ronde : petit corps haut, presque un cercle."""
+    n = len(pts)
+    aire = abs(sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))) / 2
+    tour = sum(math.dist(pts[i], pts[(i + 1) % n]) for i in range(n))
+    return n >= 7 and h > 8 and 8 < aire < 60 and 4 * math.pi * aire > 0.86 * tour * tour
+
+
 def ecrire(zones, bats, sortie):
     o = bytearray(struct.pack('<4sIII', b'PNBR', 1, len(zones), len(bats)))
     for x, z, r in zones:
@@ -450,7 +459,7 @@ def ecrire(zones, bats, sortie):
         o += struct.pack('<BhiiH', 0, round((b['bas'] - b['sol']) * 100), x0, z0, round(min(max(float(f.get('fleche', 0)), 0), 40) * 10))
         for pts, pl, pied in corps:
             hc = pl[0] + pl[1] * x0 / 10 + pl[2] * z0 / 10 - b['sol']
-            o += struct.pack('<BBhhh', len(pts), 0, max(-32000, min(32000, round(hc * 100))), round(pl[1] * 1000), round(pl[2] * 1000))
+            o += struct.pack('<BBhhh', len(pts), int(bool(f.get('tours')) and ronde(pts, hc)), max(-32000, min(32000, round(hc * 100))), round(pl[1] * 1000), round(pl[2] * 1000))
             for x, z in pts:
                 o += struct.pack('<hh', round(x * 10) - x0, round(z * 10) - z0)
             o += bytes(255 if k == 'cache' else 0 if k is None else max(1, min(254, 61 + round((k - b['sol']) / 0.3))) for k in pied)

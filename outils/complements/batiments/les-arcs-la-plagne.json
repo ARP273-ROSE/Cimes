@@ -47,7 +47,7 @@
   "plagne_bardage": {"murs": "bois_vertical#6a4034", "balcons": "separes#75483a", "fenetres": "baies", "cotes": "NESO"},
   "plagne_enduit": {"murs": "crepi#c4b8a8", "balcons": "separes#5e4238"},
   "plagne_miel": {"murs": "bois#96603c", "balcons": "separes#8a5638"},
-  "bellecote": {"murs": "bois_vertical#45332c", "bas": "crepi#c8b89a/1", "balcons": "separes#844638", "fenetres": "baies", "cotes": "NESO"},
+  "bellecote": {"murs": "bois_vertical#45332c", "bas": "crepi#c8b89a/1", "balcons": "separes#844638", "fenetres": "baies", "cotes": "NESO", "tours": true},
   "belle_plagne": {"murs": "bois_vertical#4c3830", "bas": "pierre#a09a8e/1", "balcons": "separes#5c4036"},
   "belle_plagne_miel": {"murs": "bois_vertical#744830", "bas": "pierre#a09a8e/1", "balcons": "filants#7c4c34"},
   "aime": {"murs": "bois_vertical#4a3836", "balcons": "filants#b0a898", "fenetres": "baies", "cotes": "NESO"},
