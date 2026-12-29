@@ -37,7 +37,7 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [x] **0.2.37 de secours en ligne le 28/12 à 13 h 40** (tag v0.2.37, 6e30450 ; 7 chargements réels sur le PC, tous complets ou en jeu) : jeu figé au chargement dans les 0.2.35 et 0.2.36 (verrou tenu en attendant le fil principal), fermeture pendant le chargement, relief HD sous 500 m. Le gros lot (lanceur, bâtiments, pannes, chargement…) devient la **0.2.38**
 
 **Étape 2 — défauts connus des remontées, tous les bancs au vert**
-- [ ] emblème d'aigle dessiné sur les cabines de Val d'Isère et de Tignes : à comparer à la règle « aucun logo », à trancher avec l'utilisateur
+- [x] emblème d'aigle de Val d'Isère et de Tignes : GARDÉ (réponse du 30/12)
 - [x] quatre échecs de `banc_pinces` → 0 (62b1c8f) ; Montalbert (deux vrais pylônes à 10 m), Caron (0 défaut), Rosaël, Lièvre Blanc, Eau d'Olle (vrais creux du terrain) : expliqués ; sapins dans le passage des lignes (394d38c) ; Boisses 55 → 15 cabines (67453a7)
 - [ ] Patrullarve P2 (4,23° par galet, sans source pour le quai) ; Portes du Soleil avec décor HD : 368 paires de surfaces presque confondues, survols de Cases et Fontaines à 1,7 et 1,9 m, dalle amont des Prodains
 - [x] porte fermée infranchissable, qui explique sans doute aussi le skieur emporté 400 m, jamais reproduit (d059d23)
@@ -69,6 +69,16 @@ Règles : au plus cinq agents, jamais deux sur le même fichier ; une version = 
 - [ ] web : module du vent à recompiler, poids des pages, mémoire de la tablette, autres passagers noirs la nuit
 - [ ] sécurité : exclusion par l'hôte et salon hors liste, port du relais, essais de fichiers et de messages abîmés, flux de fabrication épinglés ; audit complet à refaire avant la première nouvelle station
 - [ ] certificats de l'installeur (signature Windows) : à étudier, coût à présenter avant
+
+**Retours de l'utilisateur du 30/12 (0 h) — à faire avant la suite du plan**
+- [ ] **Logos partout, comme en vrai** : la règle « aucun logo » est levée. Cabines, sièges, gares, panneaux ; redessinés par nous d'après photos, jamais une photo collée
+- [ ] Téléskis (tk30_) : câble qui flotte au-dessus des poulies puis y rentre, courbe fausse au passage des pylônes ; Ferrand Sud : brin de retour des pylônes de virage beaucoup trop haut
+- [ ] Sancy (tk30_) : téléskis Dore 1 et Dore 2 à remettre (1983 ; Dore 2 démonté en 2002-2003, passait sur un pont au-dessus de la piste ; Dore 1 lâche dans un virage à 90°), au choix ancien/nouveau
+- [ ] Sancy (tk30_) : anciennes pistes entre le domaine du Sancy, le sommet du Capucin et le village (reportage 6255 et 4760)
+- [ ] Capucin (ca30_) : « très bien », à affiner. Gare du bas : le skieur tombe en haut des escaliers, terrasses devant et derrière le wagon à rendre accessibles ; forme et cotes de l'évitement ; rails en désordre au milieu de l'évitement ; poulies qui tournent avant l'arrivée du câble ; temps restant non affiché ; rampe surélevée au départ à vérifier ; passerelle du milieu qui touche le toit (pont du Chemin des Artistes, une route, à 145 m du départ) ; salle des machines à modéliser
+- [ ] Capucin : vrais sons, dès que la vidéo et l'accord de son auteur sont connus
+- [ ] Funitel (fu30_) : suspension entre pinces et cabine pas réaliste, barres horizontales qui entrent dans la cabine selon la pente ; intérieur des gares trop simple, fosse le long du quai absente
+- [ ] Téléphérique du Sancy n° 2 (fu30_) : échafaudage à l'arrière du bras, entre cabine et chariot, qui n'existe sans doute pas
 
 **Étape 4 — préparer la fabrication des stations**
 - [ ] `docs/LISTE_NOUVELLE_STATION.md` (écrite le 28/12) : reprend toutes les corrections faites sur les onze stations
