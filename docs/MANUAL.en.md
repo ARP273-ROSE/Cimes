@@ -224,7 +224,8 @@ Around the resort, **lit signs** show the piste map of the area, with a small in
 tell which runs and lifts are open.
 
 In some resorts, on skis, the **PAST LIFTS** button lets you choose between a lift of the past and the one that replaced it.
-The choice applies at the next start.
+One line per lift: **OLD** on the left, **CURRENT** on the right, in green what is in place now. **CONFIRM AND RELOAD THE
+RESORT** applies your choice; **BACK TO THE GAME** changes nothing.
 
 ## Time, night and weather
 

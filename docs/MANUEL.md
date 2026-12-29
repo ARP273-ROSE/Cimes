@@ -229,7 +229,8 @@ Sur le domaine, des **panneaux lumineux** montrent le plan des pistes du secteur
 domaine ; leurs voyants disent quelles pistes et quelles remontées sont ouvertes.
 
 Dans certaines stations, à ski, le bouton **REMONTÉES D'ÉPOQUE** fait choisir entre une remontée d'autrefois et celle qui l'a
-remplacée. Le choix s'applique au lancement suivant.
+remplacée : une ligne par remontée, **ANCIENNE** à gauche, **ACTUELLE** à droite, en vert ce qui est en place. **VALIDER ET
+RECHARGER LA STATION** applique le choix ; **REVENIR AU JEU** ne change rien.
 
 ## Heure, nuit et météo
 

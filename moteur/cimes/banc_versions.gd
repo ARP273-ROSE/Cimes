@@ -50,6 +50,25 @@ func _photo(nom: String) -> void:
 		get_root().get_texture().get_image().save_png(String(_a["--capture"]).path_join(nom + ".png"))
 
 
+## Clique le choix dans le panneau : VALIDER s'allume, et rien n'est encore gardé.
+func _cliquer(g: String, choix: String) -> void:
+	var avant: String = VersionsRemontees.choisie(g)
+	var valider: Button = null
+	var voulu: Button = null
+	for b in _cl.find_children("*", "Button", true, false):
+		if String(b.text).begins_with("VALIDER"):
+			valider = b
+		for e in VersionsRemontees.groupes[g]:
+			var nom: String = VersionsRemontees.nom_de(e)
+			if String(e["cle"]) == choix and String(b.text).contains("\n") and nom.ends_with(String(b.text).get_slice("\n", 1)):
+				voulu = b
+	var eteint: bool = valider != null and valider.disabled
+	if voulu != null:
+		voulu.pressed.emit()
+	var bon: bool = eteint and voulu != null and not valider.disabled and voulu.button_pressed and VersionsRemontees.choisie(g) == avant
+	print("PANNEAU ", "OK" if bon else "ECHEC", " valider éteint avant : ", eteint, ", gardé avant de valider : ", VersionsRemontees.choisie(g) != avant)
+
+
 func _lignes() -> Array:
 	var out: Array = []
 	for l in _main.remontees.lignes:
@@ -112,12 +131,15 @@ func _tick() -> void:
 			_cl = PanneauHeure.ouvrir_versions(_main)
 		1:
 			_photo("remontees_epoque")
+			_cliquer(g, choix)
+		2:
+			_photo("remontees_epoque_choisi")
 			_cl.queue_free()
 			_cl = PanneauHeure.ouvrir(_main)
-		2:
+		3:
 			_photo("heure_du_jeu")
 			_cl.queue_free()
-		3:
+		4:
 			_photo("boutons")
 			VersionsRemontees.choisir(g, choix)
 			print("CHOISI ", VersionsRemontees.choisie(g), " à relancer ", VersionsRemontees.a_relancer(), " ", FileAccess.get_file_as_string(VersionsRemontees.FICHIER).replace("\n", " "))
