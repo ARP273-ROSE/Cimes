@@ -54,7 +54,8 @@ static func phases(py: PyloneRemontee) -> Array:
 			if fo in ["tripode", "fut"]:
 				py._train_structure(t)
 				# (consoles et passerelles galvanisées du dessin commun, à la peinture du pylône)
-				_peindre(t[1], String(f["matiere"]))
+				if String(f["matiere"]) != "beton":
+					_peindre(t[1], String(f["matiere"]))
 			else:
 				_pendu(t, py, String(f["matiere"])))
 	return o
@@ -70,9 +71,11 @@ static func _peindre(n: Node, m: String) -> void:
 			mi.material_override = RemonteeKit.mat(m)
 
 
-static func _numero(py: PyloneRemontee, n: Node3D, p: Vector3, fond: Color) -> void:
+## Numéro peint sur les deux faces (« numero_zero » : le premier pylône porte le numéro 0).
+static func _numero(py: PyloneRemontee, n: Node3D, p: Vector3, fond: Color, px: float = 0.0032) -> void:
+	var no: int = py.numero - (1 if bool(py.dessin.get("numero_zero", false)) else 0)
 	for sz in [-1.0, 1.0]:
-		var t: MeshInstance3D = RemonteeKit.texte_fige(n, "%d" % py.numero, 90, 0.0032, fond)
+		var t: MeshInstance3D = RemonteeKit.texte_fige(n, "%d" % no, 90, px, fond)
 		t.position = Vector3(p.x, p.y, sz * p.z)
 		t.rotation.y = 0.0 if sz > 0.0 else PI
 
@@ -120,7 +123,7 @@ static func _tripode(py: PyloneRemontee, n: Node3D, f: Dictionary) -> void:
 		RemonteeKit.barre(n, q + Vector3(0, 0.1, 0), tete, 0.17, m, 14)
 	RemonteeKit.boite_en(n, Vector3(0.72, 0.10, 0.62), Vector3(0, yk + 0.35, 0), m)
 	_echelle(py, n, Vector3(0, 0.9, 0.75 * e + 0.05), Vector3(0, yk + 0.2, 0.36), Vector3(0, h, 0.36), m)
-	_numero(py, n, Vector3(0, yk + 0.9, r + 0.012), Color(0.08, 0.08, 0.08))
+	_numero(py, n, Vector3(0, yk + 0.9, r + 0.012), Color(0.08, 0.08, 0.08), 0.0050)
 	if py.matelas or bool(f.get("matelas", false)):
 		for q in [Vector3(-e, 0.2, -0.45 * e), Vector3(e, 0.2, -0.45 * e), Vector3(0, 0.2, 0.75 * e)]:
 			Matelas.poser(n, q, 0.34, 1.9, "matelas_piste")
@@ -137,8 +140,9 @@ static func _fut(py: PyloneRemontee, n: Node3D, f: Dictionary) -> void:
 		for sz in [-1.0, 1.0]:
 			RemonteeKit.poutre(n, Vector3(sx * 0.28, 0, sz * 0.24), Vector3(sx * 0.14, haut, sz * 0.13), 0.59, 0.50, m, Vector3.BACK)
 	RemonteeKit.boite_en(n, Vector3(0.62, 0.10, 0.56), Vector3(0, haut, 0), "galva_patine")
-	RemonteeKit.boite_en(n, Vector3(2.0 * xe, 0.34, 0.42), Vector3(0, h - 0.17, 0), m)
-	_echelle(py, n, Vector3(0, 0.9, 0.24), Vector3(0, h * 0.5, 0.46), Vector3(0, haut, 0.40), m)
+	# (fût de béton brut : la traverse et l'échelle sont d'acier — photo)
+	RemonteeKit.boite_en(n, Vector3(2.0 * xe, 0.34, 0.42), Vector3(0, h - 0.17, 0), "acier_noir" if m == "beton" else m)
+	_echelle(py, n, Vector3(0, 0.9, 0.24), Vector3(0, h * 0.5, 0.46), Vector3(0, haut, 0.40), "galva_patine" if m == "beton" else m)
 	if py.matelas or bool(f.get("matelas", false)):
 		Matelas.poser(n, Vector3(0, 0, 0), 0.72, 2.0, "matelas_piste")
 
@@ -193,7 +197,8 @@ static func _portique(py: PyloneRemontee, n: Node3D, f: Dictionary) -> void:
 	var k: int = maxi(1, int((y - 2.2) / 0.33))
 	for i in range(1, k):
 		RemonteeKit.boite_en(n, Vector3(0.36, 0.025, 0.025), pb.lerp(pc, float(i) / k) + Vector3(0, 0, 0.36), m)
-	_numero(py, n, Vector3(0, y, 0.212), Color(0.92, 0.92, 0.90))
+	# (photo : chiffres pâles, juste au-delà du brin montant)
+	_numero(py, n, Vector3(signf(py._x_brin(true)) * (py.voie * 0.5 + 0.75), y, 0.212), Color(0.62, 0.64, 0.66))
 
 
 ## Train pendu à la poutre, du côté extérieur du câble : montant, bras jusqu'au pivot, poutre maîtresse.

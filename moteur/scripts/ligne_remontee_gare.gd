@@ -1001,7 +1001,7 @@ static var _neiges_verrou: Mutex = Mutex.new()
 
 ## Deux gares accolées au même niveau (tronçons de part et d'autre d'une intermédiaire, départs voisins) : leurs deux
 ## terrassements de neige étaient confondus (banc_sols_gares, 3 Vallées : 7, 18 et 137 m²). La seconde bâtie abaisse le
-## sien, de 6 cm par gare déjà à ce niveau. `y` : altitude prévue du dessus.
+## sien, de 6 cm par gare déjà à ce niveau. (Nez à 62 m l'un de l'autre quand deux tronçons se tournent le dos.) `y` : altitude prévue du dessus.
 func _bas_voisin(aval: bool, y: float) -> float:
 	if bouts_monde.size() < 2:
 		return 0.0
@@ -1014,7 +1014,7 @@ func _bas_voisin(aval: bool, y: float) -> float:
 		libre = true
 		for k in _neiges:
 			var g: Array = _neiges[k]
-			if k != cle and Vector2(g[0], g[1]).distance_to(p) < 60.0 and absf(float(g[2]) - (y - bas)) < 0.045:
+			if k != cle and Vector2(g[0], g[1]).distance_to(p) < 100.0 and absf(float(g[2]) - (y - bas)) < 0.045:
 				libre = false
 				bas += 0.06
 				break

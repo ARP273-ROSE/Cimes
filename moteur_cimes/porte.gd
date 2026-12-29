@@ -2027,7 +2027,7 @@ static func _trainage(v: Variant) -> Dictionary:
 			e[k] = l
 		if f.get("massif") is String and String(f["massif"]) in ["moteur", "contrepoids"]:
 			e["massif"] = String(f["massif"])
-		for q in [["pupitre", 2], ["barre", 3], ["poteaux", 2]]:
+		for q in [["pupitre", 2], ["barre", 3], ["poteaux", 2], ["galets", 2]]:
 			var r: Variant = f.get(q[0])
 			if r is Array and (r as Array).size() == int(q[1]) and (r as Array).all(func(x: Variant) -> bool: return _nombre_dans(x, -40.0, 60.0)):
 				e[q[0]] = (r as Array).map(func(x: Variant) -> float: return float(x))
@@ -2225,7 +2225,7 @@ static func _dessin_pylone(v: Variant, entier: bool) -> Dictionary:
 	var mc: Variant = v.get("manchon")
 	if mc is Array and (mc as Array).size() == 2 and _nombre_dans(mc[0], 0.1, 2.0) and _nombre_dans(mc[1], 0.5, 15.0):
 		e["manchon"] = [float(mc[0]), float(mc[1])]
-	for k in ["caisson", "croix", "biais", "matelas", "sans_potence", "anemometre"]:
+	for k in ["caisson", "croix", "biais", "matelas", "sans_potence", "anemometre", "numero_zero"]:
 		if v.get(k) is bool:
 			e[k] = v[k]
 	for k in ["tete", "fruit"]:

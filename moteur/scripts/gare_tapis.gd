@@ -205,6 +205,8 @@ func construire() -> void:
 			_panneau(n, aval, f["panneau"])
 		if f.has("barre"):
 			_barre(n, aval, f["barre"])
+		if f.has("galets"):
+			_galets(n, aval, f["galets"])
 		if f.has("poteaux"):
 			_poteaux(n, aval, f["poteaux"])
 		if aval and f.has("pupitre"):
@@ -767,6 +769,27 @@ func _panneau(n: Node3D, aval: bool, t: Array) -> void:
 			l.rotation.y = 0.0 if z > 0.0 else PI
 	for x in [-0.55, 0.55]:
 		RemonteeKit.barre(w, Vector3(x, 0.2, 0), Vector3(x, 1.75, 0), 0.012, "acier_noir", 6)
+
+
+## Dernier appui du câble, dans la gare : [distance devant le nez, nombre de galets par brin]. Galets sous le câble, pendus
+## à une poutre comme ceux du pylône d'entrée. Nombre d'après le reportage, place et support ESTIMÉS.
+func _galets(n: Node3D, aval: bool, d: Array) -> void:
+	var L: float = lg.longueur_h()
+	var z: float = -float(d[0]) if aval else -L + float(d[0])
+	var y: float = lg.y_cable(-z)
+	var r: float = PyloneRemontee.R_GALET
+	var k: int = int(d[1])
+	var h: float = PyloneTripode.H_POUTRE
+	RemonteeKit.boite_en(n, Vector3(lg.voie + 2.0 * PyloneTripode.X_JAMBE + 0.4, 0.34, 0.30), Vector3(0, y + h, z), "tole_brune")
+	for montee in [true, false]:
+		var x: float = lg._x_brin(montee)
+		var ext: float = signf(x)
+		var bas: float = -r - PyloneRemontee.R_CABLE
+		RemonteeKit.boite_en(n, Vector3(0.14, h - bas + 0.10, 0.18), Vector3(x + ext * 0.42, y + (h + bas) * 0.5 - 0.10, z), "tole_brune")
+		RemonteeKit.boite_en(n, Vector3(0.40, 0.12, 0.14), Vector3(x + ext * 0.26, y + bas - 0.05, z), "tole_brune")
+		RemonteeKit.boite_en(n, Vector3(0.06, 0.16, 0.50 * k), Vector3(x + ext * 0.13, y + bas - 0.05, z), "tole_brune")
+		for i in range(k):
+			RemonteeKit.galet(n, Vector3(x, y + bas, z + (float(i) - 0.5 * (k - 1)) * 0.50), r, 0.10, "moyeu", "garniture", true)
 
 
 ## Barre anti-balancement : sur ressort, entre les deux voies, elle arrête la ligne si une cabine la heurte.
