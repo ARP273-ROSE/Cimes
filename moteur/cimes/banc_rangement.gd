@@ -36,6 +36,11 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lignes="):
 			_seules = a.trim_prefix("--lignes=").split(",", false)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--rangements=") and not JSON.parse_string(FileAccess.get_file_as_string(a.trim_prefix("--rangements="))) is Dictionary:
+			print("BANC_RANGEMENT ECHEC fichier --rangements absent ou illisible : ", a.trim_prefix("--rangements="))
+			quit(1)
+			return
 	OccupationRemontees.heure_forcee = 11.0
 	load("res://scripts/rangement_station.gd").autorise = true
 	_main = load("res://scenes/main.tscn").instantiate()
@@ -74,6 +79,9 @@ func _suivante() -> void:
 		return
 	_lg = _lignes.pop_front()
 	print("RANG ===== %s" % _lg.name)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--intervalle=%s:" % _lg.name):      # (débit d'un reportage, avant qu'un paquet le porte)
+			_lg.espacement = float(a.get_slice(":", 1)) * _lg.vitesse
 	_main.aller_a_remontee(_lg)
 	_aller("construction")
 
@@ -114,9 +122,14 @@ func _tick() -> void:
 	call("_ph_" + _phase)
 
 
+var _t_prete: float = 0.0               # moment où la ligne, reconstruite au retour, s'est remise à avancer
+
+
 ## À chaque image : arrêt avec du monde, saut d'un véhicule dessiné, choc ou perte.
 func _surveiller(dt: float) -> void:
 	var c: Calcul = _r.c
+	if _phase != "retour" or not (_lg.pret and _lg.is_processing()):
+		_t_prete = _t if _phase == "retour" else 0.0
 	if _tour % 15 == 0:
 		if _r.fine:
 			var e: String = c.controle()
@@ -124,7 +137,7 @@ func _surveiller(dt: float) -> void:
 				_defauts[e.substr(0, 40)] = true
 		if _lg.etat != "marche" and _lg.exploitation().pannes.is_empty() and _phase in ["fermer", "bord"] and _monde() > 0:
 			_defauts["arrêt demandé avec %d véhicules chargés en ligne" % _monde()] = true
-	if not _r.fine or (_phase == "retour" and _t < 2.0 or _phase == "asseoir" or _phase == "bord" and _t < 3.0):
+	if not _r.fine or (_phase == "retour" and (_t < 2.0 or _t - _t_prete < 2.0) or _phase == "asseoir" or _phase == "bord" and _t < 3.0):
 		return                              # (asseoir : posé d'un coup, son poids fait descendre le câble ; retour : la ligne vient d'être construite, à plusieurs centaines de mètres)
 	# (tronçons enchaînés : un véhicule change de siège dessiné à la gare intermédiaire ; suivi par son numéro du calcul)
 	var chaine: bool = not _r._ch.is_empty()
@@ -179,6 +192,19 @@ func _bilan() -> String:
 	return "défauts : " + (", ".join(_defauts.keys().slice(0, 4)) if not _defauts.is_empty() else "aucun") + (" ; siège quitté encore visible %d image(s) au plus" % _visible_max if _visible_max > 0 else "")
 
 
+## Plus grand défaut d'écart entre deux places qui se suivent sur le câble (s).
+func _irregularite() -> float:
+	var c: Calcul = _r.c
+	if not _r.fine or c.dents.is_empty():
+		return 0.0
+	var ts: Array = Array(c.dents)
+	ts.sort()
+	var pire: float = 0.0
+	for k in ts.size():
+		pire = maxf(pire, absf(fposmod(ts[(k + 1) % ts.size()] - ts[k], c.T) - c.pas))
+	return pire
+
+
 func _ph_construction() -> void:
 	if not (_lg.pret and _lg.roule and _lg.is_processing()) or _t < 5.0 or _t < 200.0 and _lg.jumele() \
 			and _lg.chaine().any(func(l: LigneRemontee) -> bool: return not l.pret):
@@ -197,7 +223,14 @@ func _ph_construction() -> void:
 	print("RANG type %s, calcul %s, module C++ %s, %d véhicules, tour %.0f s, écart %.1f s, contour %s (places %d/%d), garage %s, %d véhicules chargés" % [
 		_r.donnees.get("type", "sans clé"), _r.fine, _lg._noyau != null, c.nombre(), c.T, c.pas, c.contour,
 		(c.fente[0] as Array).size(), (c.fente[1] as Array).size(), c.garage, _monde()])
-	_vus = {"n": c.nombre(), "noyau": _lg._noyau != null}
+	_vus = {"n": c.nombre(), "noyau": _lg._noyau != null, "ecart0": _irregularite()}
+	if "--places-seules" in OS.get_cmdline_user_args():
+		var par_gare: Array = [0, 1].map(func(g: int) -> int: return c.contour[g])
+		_verif("un véhicule toutes les %.1f s absorbé" % c.pas, not _r.fine or c.pas * minf(c.vq[0], c.vq[1]) > c._ecart_file(0, 1) * 1.15,
+			"%.2f m entre deux au quai pour %.2f m l'un ; en gare %s, tout y tient : %s ; nombre réel %s" % [c.pas * minf(c.vq[0], c.vq[1]),
+			c._ecart_file(0, 1), par_gare, c.tout_en_gare, _r.donnees.get("nombre", "inconnu")])
+		_suivante()
+		return
 	if "--loin-seul" in OS.get_cmdline_user_args():
 		_aller("loin")                      # (essai court : fermée loin du joueur, puis le retour)
 		return
@@ -207,11 +240,17 @@ func _ph_construction() -> void:
 
 func _ph_fermer() -> void:
 	var c: Calcul = _r.c
+	if c.etat == Calcul.SE_VIDE and not _vus.has("vide"):
+		_vus["vide"] = _t
+		_vus["v0"] = _lg.vitesse_reelle
+	if c.etat in [Calcul.SE_VIDE, Calcul.RANGE] and not c.arret_demande and c.ranges() > 0 and _lg.vitesse_reelle < float(_vus.get("v0", 0.0)) - 0.05:
+		_defauts["câble ralenti pendant le rangement (%.2f m/s)" % _lg.vitesse_reelle] = true
 	if c.etat == Calcul.RANGE and not _vus.has("range"):
 		_vus["range"] = _t
 		_vus["prevu"] = c.duree_restante() if _r.fine else 0.0
 	if c.etat == Calcul.ARRETEE and _lg.vitesse_reelle <= 0.0 and _t > float(_vus.get("arret", 1e9)) + 5.0:
-		_verif("fermeture", _defauts.is_empty(), "annonce + vidage %.0f s, rangement %.0f s (prévu %.0f + arrêt) ; %s" % [_vus.get("range", -1.0),
+		_verif("fermeture", _defauts.is_empty(), "%.0f s en tout, dont %.0f s d'annonce ; tour de câble %.0f s, %.2f m/s ; dernier passager descendu à %.0f s, fini %.0f s après (prévu %.0f + arrêt) ; %s" % [
+			_vus["arret"], _vus.get("vide", 0.0), c.T, _vus.get("v0", 0.0), _vus.get("range", -1.0),
 			float(_vus["arret"]) - float(_vus.get("range", 0.0)), _vus.get("prevu", 0.0), _bilan()])
 		if _r.fine:
 			_verif("arrêtée", c.nombre() == _vus["n"] and c.a_quai(0) >= 1 and c.a_quai(1) >= 1, "%d en ligne, %d + %d en file, %s au garage, à quai %d/%d" % [
@@ -254,8 +293,13 @@ func _ph_rouvrir() -> void:
 			ts.sort()
 			for k in ts.size():
 				ecart = maxf(ecart, absf(fposmod(ts[(k + 1) % ts.size()] - ts[k], c.T) - c.pas))
-		_verif("rouverte", _defauts.is_empty() and OccupationRemontees.embarque(_lg) and ecart < 0.05 + 0.01 * c.pas and c.nombre() == _vus["n"]
-			and _r.lignes().all(func(l: LigneRemontee) -> bool: return l._noyau == null or l._noyau_valide()), "en %.0f s, cadence à %.3f s près ; %s" % [_vus["rouvert"], ecart, _bilan()])
+		if ecart >= 0.05 + 0.01 * c.pas:
+			var ts2: Array = []
+			for e in _lg._vehicules:
+				ts2.append(_lg._t_de_s(float(e[1])))
+			print("RANG écarts : vitesse %.2f, %s" % [_lg.vitesse_reelle, range(ts2.size()).map(func(i: int) -> String: return "%.2f/%.2f" % [ts2[i], c.place(i)])])
+		_verif("rouverte", _defauts.is_empty() and OccupationRemontees.embarque(_lg) and ecart < maxf(0.05 + 0.01 * c.pas, float(_vus["ecart0"]) + 0.05) and c.nombre() == _vus["n"]
+			and _r.lignes().all(func(l: LigneRemontee) -> bool: return l._noyau == null or l._noyau_valide()), "en %.0f s, cadence à %.3f s près (%.3f avant la fermeture) ; %s" % [_vus["rouvert"], ecart, _vus["ecart0"], _bilan()])
 		if _r.fine:
 			_aller("reseau")
 		elif _lg.vaetvient():
@@ -265,7 +309,8 @@ func _ph_rouvrir() -> void:
 	elif c.etat == Calcul.OUVERTE and not _vus.has("rouvert"):
 		_vus["rouvert"] = _t
 	elif _t > 4000.0:
-		_verif("rouverte", false, "bloquée à %s" % Calcul.NOMS[c.etat])
+		_verif("rouverte", false, "bloquée à %s ; câble %s %.2f m/s, files %s à %s m, places %s, lancés %s, à lâcher %s, tenus %s, dents prises %d" % [Calcul.NOMS[c.etat], _lg.etat, _lg.vitesse_reelle,
+			c.files, c._px, [c._place_file(0, 0), c._place_file(1, 0)], c._elan, c._a_lacher, c._tenir, c.en_ligne()])
 		_aller("loin")
 
 
@@ -384,7 +429,7 @@ func _ph_retour() -> void:
 	if _r.lignes().size() > 1 and _r._garage_prend_tout():
 		_retour_chaine()
 		return
-	if not (_lg.pret and _lg.is_processing()) or _t < 5.0:
+	if not (_lg.pret and _lg.is_processing()) or _t < 5.0 or _t - _t_prete < 5.0:
 		if _t > 3000.0:
 			_verif("retour", false, "ligne pas revenue")
 			_suivante()

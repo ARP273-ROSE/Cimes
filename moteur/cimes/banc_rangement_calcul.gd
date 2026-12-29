@@ -59,6 +59,109 @@ func _tourner(c: C, fin: int, t_max: float, rng: RandomNumberGenerator, occupes:
 	return [t, pire]
 
 
+## Boucle de télésiège en mètres : gares de 57,4 m (freinage 18 m, quai à `vq`), `n` sièges de `pas` m, câble à `v` m/s,
+## la moitié montante chargée. Tous doivent être rangés, câble à pleine vitesse, et ressortir à l'écart d'exploitation.
+func _voies(rng: RandomNumberGenerator) -> bool:
+	var tout: bool = true
+	for x in [[62, 1.1, 5.0, 0.8, 1350.0], [56, 1.1, 5.0, 0.8, 1100.0], [15, 2.5, 6.0, 0.35, 700.0], [44, 1.1, 5.5, 0.68, 900.0], [30, 1.4, 6.0, 0.8, 1500.0], [8, 2.3, 6.0, 0.25, 800.0], [15, 2.5, 5.25, 0.25, 1300.0], [15, 2.5, 5.25, 0.25, 1310.0], [15, 2.5, 5.25, 0.25, 1320.0], [16, 2.3, 6.0, 0.25, 500.0]]:
+		var n: int = x[0]
+		var v: float = x[2]
+		var vq: float = x[3]
+		var l: float = 57.4
+		var c: C = C.new()
+		var tz: Array = [0.0]
+		while tz.size() * 0.25 <= l:
+			var m: float = (tz.size() - 0.5) * 0.25
+			var u: float = clampf(minf(m, l - m) / 18.0, 0.0, 1.0)
+			tz.append(float(tz[-1]) + 0.25 / sqrt(v * v - (v * v - vq * vq) * u))
+		var ligne: float = float(x[4]) / v
+		var t2: float = 2.0 * (float(tz[-1]) + ligne)
+		var p: PackedFloat64Array = PackedFloat64Array()
+		var d0: float = rng.randf() * 20.0
+		for k in n:
+			p.append(fposmod(k * t2 / n + d0, t2))
+		c.poser(p, t2)
+		c.geo = [tz, tz.map(func(t: float) -> float: return t + t2 * 0.5)]
+		c.vq = [vq, vq]
+		c.v_cable = v
+		c.x_libre = [18.0, 18.0]
+		c.t_aig = [c._t(0, 24.0), c._t(1, 24.0)]
+		c.quai = [[c._t(0, l * 0.5), (l * 0.5 - 20.5) / vq], [c._t(1, l * 0.5), (l * 0.5 - 20.5) / vq]]
+		var recul: float = v * v / 3.0
+		for g in 2:
+			var f: Array = []
+			var m: float = l - 2.0
+			while m > recul + 0.3:
+				f.append(c._t(g, m))
+				m -= float(x[1]) * (1.0 if absf(m - l * 0.5) > 4.7 else 2.0)
+			c.fente[g] = f
+			c.contour[g] = f.size()
+			c.x_depart[g] = l - recul - 0.3
+			c.au_quai[g] = f.filter(func(t: float) -> bool: return c._x(g, t) > 19.0).size()
+		c.tout_en_gare = c.contour[0] + c.contour[1] >= n and c.contour[0] > ceili(n * 0.5)
+		_v = 1.0
+		c.fermer()
+		var pire: String = ""
+		var t: float = 0.0
+		var saut: float = 0.0
+		var avant: Dictionary = {}
+		var passe: int = 0
+		var a_bord: Dictionary = {}
+		for k in n:
+			if fposmod(c.dents[k] - float(tz[-1]), t2) < ligne:
+				a_bord[k] = true
+		var bilan: Array = []
+		for fin in [C.ARRETEE, C.SORT_UN, C.OUVERTE]:
+			var t0: float = t
+			if fin != C.ARRETEE:
+				if fin == C.OUVERTE:
+					c.rallumer()
+				else:
+					c.sortir_un()
+					_v = 0.0
+				_arret = false
+			while (c.etat != fin or fin == C.SORT_UN and t - t0 < 100.0) and t - t0 < 3000.0:
+				var dt: float = rng.randf_range(0.01, 0.07)
+				_v = move_toward(_v, 0.0 if _arret else 1.0, 0.032 * dt)
+				for i in a_bord.keys():
+					if c._pos.has(i) and float(c._px[i]) < 18.0 and float(c._vx[i]) <= 0.0:
+						pire = "siège %d arrêté avant le quai avec quelqu'un" % i
+					var xi: float = c._x(1, c.place(i))
+					if not is_nan(xi) and xi > 20.0:
+						a_bord.erase(i)
+				if c.avancer(_v * dt, dt, _v * _v / 0.064, not a_bord.is_empty(), [], false, a_bord):
+					_arret = true
+				var e: String = c.controle()
+				if e != "" and pire == "":
+					pire = "%s à %.0f s (%s)" % [e, t - t0, C.NOMS[c.etat]]
+				for i in n:
+					for g in 2:
+						var m: float = c._x(g, c.place(i))
+						if not is_nan(m):
+							if avant.has([g, i]):
+								var s: float = absf(m - float(avant[[g, i]])) / dt
+								if s > v * 1.1 + 0.3 and s > saut:
+									saut = s
+									print("    vite : siège %d, %.2f → %.2f m, %s, %s" % [i, avant[[g, i]], m, C.NOMS[c.etat], c._pos.has(i)])
+							avant[[g, i]] = m
+						else:
+							avant.erase([g, i])
+				if fin == C.ARRETEE and not _arret and _v < 0.999:
+					pire = "câble ralenti"
+				t += dt
+			_arret = false
+			if fin == C.SORT_UN and c.en_ligne() != 2:
+				pire = "%d en ligne au lieu de 2" % c.en_ligne()
+			bilan.append("%s en %.0f s" % [C.NOMS[c.etat], t - t0])
+			if fin == C.ARRETEE:
+				passe = c.files[0].size() + c.files[1].size()
+				bilan.append("%d + %d en gare, %d sur le câble" % [c.files[0].size(), c.files[1].size(), c.en_ligne()])
+		var ok: bool = pire == "" and saut == 0.0 and c.etat == C.OUVERTE and c.en_ligne() == n and passe == n
+		_verif("dans les voies, %d véhicules de %.1f m, un toutes les %.1f s, tour %.0f s, places %s" % [n, x[1], t2 / n, t2, c.contour], ok, "%s %s" % [", ".join(bilan), pire])
+		tout = tout and ok
+	return tout
+
+
 func _initialize() -> void:
 	var cas: Dictionary = {
 		"garage aval": [60, [999, 0], [0, 0]], "garage amont": [60, [0, 999], [0, 0]], "deux garages": [60, [999, 999], [0, 0]],
@@ -145,6 +248,8 @@ func _initialize() -> void:
 			if essai == 0:
 				_verif("%s, d'un coup et réseau" % nom, bon, "%d en ligne, quais %d/%d, %d suites %s %s" % [c2.en_ligne(), c2.a_quai(0),
 					c2.a_quai(1), c2.suites().size() - 1, c2.controle(), c3.controle()])
+	# gares en mètres : tout tient dans les voies, embarqués à la montée ; pleine vitesse, un véhicule par intervalle
+	_ok = _voies(rng) and _ok
 	# joueur resté dans une cabine : jamais au garage, à quai, et tout le reste rentre
 	for g in [[999, 0], [999, 999], [0, 0]]:
 		var c: C = _faire(60, g, [0, 0], 5.0, [[150.0, 540.0], [999, 999]] if g == [0, 0] else [[], []])

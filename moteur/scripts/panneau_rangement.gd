@@ -182,7 +182,7 @@ static func dire_etat(r: RefCounted) -> String:
 		Calcul.DERNIERE:
 			return _dit("Dernière montée", "Last ride")
 		Calcul.SE_VIDE:
-			return _dit("Fermée, elle se vide", "Closed, emptying")
+			return _dit("Fermée, elle se vide", "Closed, emptying") + (compte if c.ranges() > 0 else "")
 		Calcul.RANGE:
 			return _dit("Fermée, elle se range", "Closed, putting vehicles away") + compte
 		Calcul.ARRETEE:

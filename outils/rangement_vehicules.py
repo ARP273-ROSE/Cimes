@@ -77,6 +77,9 @@ AXE_RECHERCHE = (-34.0, 30.0)            # m le long de l'axe, autour de la gare
 DEMI_GARE = 5.5                          # m de part et d'autre de l'axe
 ACCOLE = 8.0                             # m : au-delà, le bâtiment n'est plus « accolé »
 AIRE_MINI = 60.0
+# Bâtiment voisin que les photos du reportage montrent sans rapport avec la remontée (Falaise : son garage est la gare
+# prolongée sur poteaux ; l'emprise de 45 × 18 m est à une vingtaine de mètres)
+AUTRES_BATIMENTS = {("sancy", "tsd4_falaise", "aval")}
 AIRE_GARE = 330.0                        # m² pris par la gare elle-même dans un bâtiment qui la contient (30 × 11, ESTIMÉ)
 AIRE_MAXI = 5000.0                       # au-delà : résidence ou galerie, l'emprise ne dit rien du garage
 WFS = ("https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:batiment"
@@ -456,7 +459,7 @@ def calculer(stations):
             jeu = vehicules_du_jeu(l)
             fr = x["pays"] == "fr"
             serre, reel = par_gare(l, a_bulles)
-            bat = x.get("batiment") or {}
+            bat = {g: None if (st, k, g) in AUTRES_BATIMENTS else b for g, b in (x.get("batiment") or {}).items()}
             cap = {g: capacite(bat.get(g), l, a_bulles) for g in ("aval", "amont")}
             y = {"nom": l.get("nom", k), "fiche": f, "pays": x["pays"]}
             fait = t["faits_par_ligne"].get(st, {}).get(k) or faits.get(f)

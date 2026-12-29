@@ -51,7 +51,8 @@ ajoutée la nuit sur tablette. À mesurer avant et après, gare en vue.
 ## 7. Ordre conseillé
 
 1. Perdrix (Sancy) : le garage et ses voies existent, il reste à y mener les cabines.
-2. Un télésiège à garage accolé et emprise sûre : Falaise (Sancy), 45 × 18 m.
+2. Un garage accolé à emprise sûre : la Flégère (Chamonix), gare du bas, aile de 30 × 10 m. Pas la Falaise (Sancy) : son
+   garage est la gare prolongée sur poteaux, et l'emprise de 45 × 18 m retenue d'abord est un autre bâtiment.
 3. Un souterrain, puis une gare intermédiaire (Pas du Lac).
 4. Les autres, par la fabrique des gares, une fois celle-ci stable.
 
@@ -254,7 +255,7 @@ vont au garage du voisin.
 | `3s_perdrix` | accole | aval | 43 × 21 | 54 | 26 |  |
 | `tcd6_perdrix` | accole | aval | 43 × 17 | 140 | 50 |  |
 | `tcd6_perdrix` | accole | amont | 47 × 8 | 66 | 50 |  |
-| `tsd4_falaise` | accole | aval | 45 × 18 | 185 | 57 |  |
+| `tsd4_falaise` | accole | aval |  |  | 57 | gare prolongée sur poteaux, pas de bâtiment |
 
 ### tignes-val-disere
 

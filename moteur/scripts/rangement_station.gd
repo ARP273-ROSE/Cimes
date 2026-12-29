@@ -68,7 +68,10 @@ func _enter_tree() -> void:
 			heure_auto = clampf(float(h), HEURE_MIN, HEURE_MAX)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--rangements="):
-			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(a.trim_prefix("--rangements=")))
+			var fichier: String = a.trim_prefix("--rangements=")
+			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(fichier)) if FileAccess.file_exists(fichier) else null
+			if not d is Dictionary:
+				push_error("Rangement : fichier d'essai absent ou illisible : " + fichier)
 			for st in (d as Dictionary).get("lignes", {}) if d is Dictionary else {}:
 				_essai.merge(d["lignes"][st])
 

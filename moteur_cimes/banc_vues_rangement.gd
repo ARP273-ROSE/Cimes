@@ -1,7 +1,8 @@
 ## Images d'une remontée qui ferme : ouverte, en train de ranger, fermée, en train de ressortir ses véhicules, et les
 ## boutons (panneau de la station, poste). Une image par vue et par moment dans --sorties=DOSSIER, à regarder.
 ##   godot --path moteur --fixed-fps 30 -s cimes/banc_vues_rangement.gd -- --mode=normal --station=X.cimes --ligne=CLÉ \
-##       --sorties=DOSSIER [--amont] [--vues=nom:x,y,d,x,y,d,champ;…] [--moments=30,90] [--rangements=FICHIER]
+##       --sorties=DOSSIER [--cout] [--amont] [--vues=nom:x,y,d,x,y,d,champ;…] [--moments=30,90] [--rangements=FICHIER]
+## --cout : ce que coûte le garage dessiné, à chaque vue, ligne fermée (image avec et sans lui, 60 images chacune).
 ## Repère des vues : celui de banc_vues.gd (gare aval, ou amont avec --amont). Moments : secondes de rangement.
 extends SceneTree
 
@@ -19,9 +20,12 @@ var _st: Node = null
 var _r: RefCounted = null
 var _t: float = 0.0
 var _attente: int = 0
+var _rappel: int = 0
 var _etapes: Array = []
 var _photos: Array = []                 # [nom, vue], à prendre
 var _pose: int = 0
+var _cout: bool = false
+var _mes: Array = []                    # [somme processeur, somme carte, appels, primitives], avec puis sans
 
 
 func _initialize() -> void:
@@ -29,6 +33,8 @@ func _initialize() -> void:
 		var v: String = a.get_slice("=", 1)
 		if a == "--amont":
 			_amont = true
+		elif a == "--cout":
+			_cout = true
 		elif a.begins_with("--ligne="):
 			_cle = v
 		elif a.begins_with("--sorties="):
@@ -41,6 +47,11 @@ func _initialize() -> void:
 				var n: PackedFloat64Array = t.get_slice(":", 1).split_floats(",")
 				if n.size() == 7:
 					_vues.append([t.get_slice(":", 0), n])
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--rangements=") and not JSON.parse_string(FileAccess.get_file_as_string(a.trim_prefix("--rangements="))) is Dictionary:
+			print("BANC_VUES_RANGEMENT ECHEC fichier --rangements absent ou illisible : ", a.trim_prefix("--rangements="))
+			quit(1)
+			return
 	OccupationRemontees.heure_forcee = 11.0
 	load("res://scripts/rangement_station.gd").autorise = true
 	_main = load("res://scenes/main.tscn").instantiate()
@@ -53,6 +64,12 @@ func _monde(x: float, y: float, d: float) -> Vector3:
 	var p: Vector3 = _lg.global_transform * Vector3(x, 0.0, -d - l0)
 	p.y = (_lg.global_transform * Vector3(0.0, _lg.terrain(l0), 0.0)).y + y
 	return p
+
+
+## Du joueur à la gare du bas, à plat.
+func _loin() -> float:
+	var v: Vector3 = _main.skieur.global_position - _lg.global_position if _main.skieur != null else Vector3.ZERO
+	return Vector2(v.x, v.z).length()
 
 
 func _finir(ok: bool, quoi: String = "") -> void:
@@ -76,16 +93,23 @@ func _tick() -> void:
 		if _lg == null:
 			_finir(false, "ligne absente")
 			return
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--intervalle="):       # (s entre deux véhicules : débit d'un reportage, avant qu'un paquet le porte)
+				_lg.espacement = float(a.get_slice("=", 1)) * _lg.vitesse
 		_st = load("res://scripts/rangement_station.gd").actif
 		_cam = Camera3D.new()
 		_cam.far = 12000.0
 		get_root().add_child(_cam)
 		_main.aller_a_remontee(_lg)
 		_attente = Time.get_ticks_msec()
+		_rappel = _attente
 		return
 	if not _lg.pret or not _lg.is_processing() or not _st.de(_lg).lignes().all(func(l: LigneRemontee) -> bool: return l.pret):
 		if Time.get_ticks_msec() - _attente > 600000:
-			_finir(false, "ligne pas construite")
+			_finir(false, "ligne pas construite : prête %s, en marche %s, joueur à %.0f m" % [_lg.pret, _lg.is_processing(), _loin()])
+		elif Time.get_ticks_msec() - _rappel > 20000 and _loin() > 300.0:
+			_rappel = Time.get_ticks_msec()       # (grande station : le premier transfert, avant la fin de l'arrivée, a été annulé)
+			_main.aller_a_remontee(_lg)
 		return
 	_t += 1.0 / 30.0
 	if _r == null:
@@ -130,13 +154,43 @@ func _photographier() -> void:
 		_cam.make_current()
 	if _pose < 8:
 		return
+	if _cout and String(p[0]).begins_with("fermee") and _mesurer():
+		return
 	DirAccess.make_dir_recursive_absolute(_sorties)
-	get_root().get_texture().get_image().save_png("%s/%s.png" % [_sorties, p[0]])
+	if DisplayServer.get_name() != "headless":
+		get_root().get_texture().get_image().save_png("%s/%s.png" % [_sorties, p[0]])
 	print("capture : %s" % p[0])
+	_mes = []
 	_photos.pop_front()
 	_pose = 0
 	if _photos.is_empty():
 		_apres(p[0])
+
+
+func _mesurer() -> bool:
+	var gs: Array = []
+	for l in _r.lignes():
+		gs.append_array(l.find_children("GarageRangement*", "", false, false))
+	var k: int = _pose - 8
+	var vp: RID = get_root().get_viewport_rid()
+	if k == 0:
+		RenderingServer.viewport_set_measure_render_time(vp, true)
+		_mes = [[0.0, 0.0, 0, 0], [0.0, 0.0, 0, 0]]
+	var q: int = k / 70
+	if k % 70 == 0:
+		for g in gs:
+			g.visible = q == 0 or q > 1
+	if q > 1:
+		print("COUT %s : avec / sans garage : processeur %.2f / %.2f ms, carte %.2f / %.2f ms, appels %d / %d, triangles %d / %d (%d garages, %s véhicules)" % [_photos[0][0],
+			_mes[0][0] / 60.0, _mes[1][0] / 60.0, _mes[0][1] / 60.0, _mes[1][1] / 60.0, _mes[0][2], _mes[1][2], _mes[0][3], _mes[1][3], gs.size(),
+			gs.map(func(g: Node) -> int: return g.montres())])
+		return false
+	if k % 70 >= 10:
+		_mes[q][0] += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+		_mes[q][1] += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		_mes[q][2] = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		_mes[q][3] = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	return true
 
 
 func _apres(nom: String) -> void:

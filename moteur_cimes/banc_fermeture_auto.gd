@@ -192,7 +192,8 @@ func _tick() -> void:
 			if _t > 2.0:
 				_verif("minuit passe : rien ne change", not _st.fermee)
 				_suite()
-		9 when _t > 3.0:
+		# (sièges tous ressortis : le rangement a pu commencer avant « tout rallumer »)
+		9 when _t > 3.0 and (r.etat() == Calcul.OUVERTE or _t > 900.0):
 			_pupitre_pc(r)
 			_fin()
 

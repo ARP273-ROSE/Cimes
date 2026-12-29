@@ -1,6 +1,6 @@
 # Fermeture de la station et rangement des véhicules
 
-Conception, pas encore dans le moteur. Données : `outils/rangement_vehicules.json` (380 lignes, 11 stations), refaites par
+Dans le moteur (`rangement_*.gd`), option encore cachée : `--rangement`. Données : `outils/rangement_vehicules.json` (380 lignes, 11 stations), refaites par
 `outils/rangement_vehicules.py`. Phrases : `outils/piques_rangement.json`. Durées et seuils sans source : ESTIMÉ.
 
 ## 1. Ce que montrent les données
@@ -30,8 +30,8 @@ Un état par **ligne entière** (tous ses tronçons), en plus de `marche / arrê
 |---|---|---|
 | `ouverte` | service normal | heure de fermeture, ou bouton |
 | `derniere_montee` | annonce, 2 min ESTIMÉ ; on embarque encore | délai écoulé |
-| `se_vide` | portillons fermés, le câble tourne | plus aucun passager ni joueur en ligne |
-| `range` | chaque véhicule vide quitte le câble à l'aiguillage | tous rangés, sauf un par gare d'extrémité |
+| `se_vide` | portillons fermés, le câble tourne ; chaque véhicule vide qui arrive en gare est déjà rangé | plus aucun passager ni joueur en ligne |
+| `range` | les derniers véhicules quittent le câble à leur tour | tous rangés, sauf un par gare d'extrémité |
 | `arretee` | câble arrêté, lumières éteintes, portes des deux véhicules gardés ouvertes | bouton « rallumer » ou « sortir une cabine » |
 | `sort_un` | seuls les deux véhicules gardés tournent | 5 min ESTIMÉ sans joueur à bord ni sur un quai → `range` |
 | `remet` | les véhicules ressortent un par un | tous en ligne → `ouverte` |
@@ -42,6 +42,7 @@ Un état par **ligne entière** (tous ses tronçons), en plus de `marche / arrê
 - Rouvrir pendant `se_vide` ou `range` passe à `remet` ; fermer pendant `remet` repasse à `range`. Jamais d'attente forcée.
 - Panne, arrêt d'urgence ou tempête : l'état est gelé tant que le câble est arrêté, puis reprend. Une panne qui dure ne
   laisse personne en ligne : c'est l'évacuation existante qui s'en charge.
+- **Pleine vitesse** : le câble ne ralentit jamais pour ranger ni pour remettre en ligne (§ 3 bis).
 - **Règle dure** : le câble ne s'arrête jamais pour fermeture avec quelqu'un en ligne.
 
 ## 3. Où vit un véhicule rangé
@@ -52,7 +53,7 @@ théorique, toujours avancée. Un tableau `_au_garage[i]` vaut −1 (sur le câb
 - Le véhicule *i* entre quand sa place passe à l'aiguillage, et ressort quand elle y repasse. La cadence est donc juste à
   la remise en ligne sans rien recaler, et le nombre de véhicules ne change jamais : ni perte, ni doublon.
 - Modèle à suivre : le magasin des téléskis débrayables (`_au_magasin`, `_maj_magasin`), qui fait déjà cela pour les perches.
-- Un tour de câble range tout (une moitié s'il y a un garage à chaque bout). Tour médian : 11 min, le plus long : 30 min.
+- Un tour de câble range tout (une moitié s'il y a un garage à chaque bout), compté dès la fin de l'embarquement. Tour médian : 11 min, le plus long : 30 min.
 - Voie de garage : files parallèles dans l'emprise du bâtiment accolé (`batiment`) ; à défaut d'emprise, file droite derrière
   la gare, cachée. `souterrain` : rampe, puis files sous la gare. `contour` : le rail de gare, au pas serré (`par_gare`).
 - Le garage n'est construit que si un joueur est à moins de 120 m, le seuil actuel des véhicules lointains.
@@ -60,6 +61,41 @@ théorique, toujours avancée. Un tableau `_au_garage[i]` vaut −1 (sur le câb
 **Noyau C++** : il avance déjà toutes les places, ce qui convient. Il lui faut un masque pour ne plus poser, peser ni donner
 de corps aux véhicules rangés. Si le module n'a pas cette fonction (`has_method`), la ligne passe à la boucle GDScript tant
 que `_au_garage` n'est pas vide ; c'est aussi le cas des versions web sans module.
+
+## 3 bis. Rangés dans les voies de la gare
+
+Le véhicule arrive à la vitesse de ligne, est débrayé et ralenti comme d'habitude, puis avance sur un entraînement séparé du
+câble jusqu'à toucher celui de devant. Ce que disent les reportages :
+
+| Moyen | Où |
+|---|---|
+| pneus débrayés un par un ou deux par deux (embrayage pneumatique, électrovannes) | Buron du Baguet 5302, Enversin 6418, Skyvall 7078, Vieux Moulin 6837, Eau d'Olle 7652 |
+| zones de pneus à moteur séparé, cinq cabines gardées dans le lanceur | Espiaube 8398 |
+| pneus levés et chaîne de traînage | Beauregard 9427, Côte du Bois 8253 |
+| pneus du contour entraînés en marche arrière | Olympique 6752 |
+| décyclage « à vitesse réduite » : seul contre-exemple trouvé, pas repris | Airelles 8721 |
+
+- **Places = longueur de rail / encombrement**, sans la vitesse du câble : du bout du lanceur (2 m gardés pour la came
+  d'embrayage, ESTIMÉ) au ralentisseur, où il reste la distance d'arrêt. Plus d'écart dans le demi-tour.
+- **Mouvement** : vitesse du quai, départ et arrêt à 0,5 m/s² sur le quai, 1,5 m/s² au plus dans lanceur et ralentisseur
+  (ESTIMÉ). La file finit de se placer même câble arrêté.
+- **Quand** : dès que tous ceux qui sont encore à bord sont sûrs d'arriver à un quai ; les deux gares commencent ensemble.
+  Un véhicule occupé n'est jamais rangé.
+- **Remise en ligne** : la file recule de la longueur du lanceur (ESTIMÉ), puis chaque véhicule prend une place libre du câble,
+  à l'intervalle d'exploitation.
+- Si tout ne tient pas dans les gares, la file reste au quai et le surplus demeure sur le câble.
+
+Durées mesurées (câble à pleine vitesse, depuis l'ordre de fermer, 2 min d'annonce comprises) et véhicules rangés :
+
+| Ligne | Tour de câble | Avant | Après |
+|---|---|---|---|
+| Buron du Baguet, 64 sièges (62 en vrai) | 556 s | 438 s, 18 rangés sur 76 | 428 s, tous rangés, 32 par gare |
+| Falaise, 57 sièges | 411 s | 734 s | 545 s, tous rangés |
+| Matterhorn, 236 cabines, 5 tronçons | 2616 s | 1464 s | 1437 s, tous rangés ; la borne est le trajet du dernier passager |
+| Perdrix de 1974 | 1770 s | 2748 s, 123 cabines | 1891 s, 111 cabines, toutes rangées |
+
+Le paquet du Lioran met encore 76 sièges au Buron (3 000 p/h) : à ce nombre, tout ne tient pas dans les gares, et 22 seulement
+sont rangés. Il en faudrait un toutes les 8,64 s (2 500 p/h, débit actuel du reportage).
 
 ## 4. Cas particuliers
 
@@ -161,7 +197,6 @@ Sur un siège, on descend à l'arrivée comme d'habitude ; celui qui refuse suit
 - 17 lignes dont le reportage annonce un garage que l'emprise ne montre pas, ou trop petit : `rangement_vehicules.py bilan`.
   Le reportage l'emporte ; la forme du bâtiment est à reprendre avant de construire ce garage.
 - Nombre de véhicules du jeu contre reportage : 85 lignes sur 99 à 20 % près.
-- Perdrix de 1974 : 110 cabines, garage du bas pour environ 70, du haut pour environ 30, 7 laissées dans le contour du bas.
-  Le jeu en a 123 en ligne (36 m, 1 500 p/h) et 16 de décor au garage, 9 en bas et 7 en haut : `repartition` [52, 23] donne
-  les places libres ; le haut est plafonné, le bas prend le reste. Ses gares ont des tapis au sol, pas des pneus liés au
-  câble : rien à ralentir.
+- Perdrix de 1974 : garage du bas pour environ 70 cabines, du haut pour environ 30, 7 laissées dans le contour du bas.
+  Le jeu en a 111, gares comprises (tableau d'exploitation d'époque) : 30 en haut plus une à quai, 7 au contour du bas, les
+  73 autres au garage du bas (`repartition` [70, 30] : le haut est plafonné, le bas prend le reste).
