@@ -66,7 +66,7 @@
 - [ ] R38 Perdrix, pylône 2 : galets de compression à vérifier sur photos et par le calcul, pour la télécabine de 1974 et pour le funitel (funitel : fu30_)
 - [ ] R42 (tk30_) retirer les deux demi-cercles en tête des pylônes de téléskis débrayables, qui n'existent pas
 - [ ] R43 (fe30_) fermeture : plus personne n'entre, sur aucun type ; banderole « fermé » devant l'entrée ; un téléski tourne jusqu'à la dernière perche rembobinée, puis s'arrête
-- [ ] R44 (pe30_) garages de la Perdrix 1974 : demi-tours ajoutés du côté où le plan n'en montre pas, rail continu ; rangement vérifié par le vrai bouton avec le paquet seul
+- [ ] R44 (pe30_) garages de la Perdrix 1974 : demi-tours ajoutés du côté où le plan n'en montre pas, rail continu ; rangement vérifié par le vrai bouton avec le paquet seul. Garage du bas : SIX voies, décidé par l'utilisateur le 30/12 (le plan en montre quatre, trop peu pour environ 70 cabines)
 - [ ] R45 (pe30_) Perdrix 1974, gare du haut : roue de retour et quatre poulies du contrepoids remises à leur vraie place, d'après le plan et les deux photos, comparées du même point de vue
 - [ ] R46 (tk30_) guides de file : un seul parcours continu de l'entrée à l'embarquement, borne des forfaits dedans, rien en travers ; contrôlé sur tous les téléskis, puis sur les télésièges
 - [ ] R49 (pe30_) même cabine de 1974 (ACL 6 places) sur Charlannes et les deux tronçons de La Grave : reportages 3058 et 15, pince fixe et chariot propres à chaque ligne
