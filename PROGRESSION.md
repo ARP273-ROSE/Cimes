@@ -77,6 +77,8 @@
 - [ ] R57 un chantier par téléphérique, gare et cabine (demande du 30/12), un à la fois : liste et méthode dans docs/CHANTIERS_REMONTEES.md ; commence juste après la 0.2.39
 - [ ] R58 La Grave, tronçons 1 et 2 : pylônes et gares à refaire complètement (demande du 30/12) ; premier chantier après la 0.2.39
 - [ ] R59 télécabines pulsées : gares propres, jamais celles des TSD et TCD (demande du 30/12) ; huit lignes, Charlannes faite ; docs/CHANTIERS_REMONTEES.md
+- [ ] R60 vidéos de la chaîne « Transports câblés » (accord rapporté par l'utilisateur, build/autorisations/son_image_transports_cables.md) : cinq listes, plus de cent vidéos (Super-Besse, Le Mont-Dore, Le Lioran, Chastreix, La Grave), jamais exploitées avant le 30/12. Dans l'ordre : Perdrix 1974 (srRLctbcdos été, HxMywolfY2g hiver, IFLn8yvDysE partie technique) ; Capucin (HI-dA9JyKiI, répond à R9) ; Sancy 1 et 2 ; La Grave ; Plomb du Cantal ; puis télésièges et téléskis. Pour chacune : sons propres à la remontée, asservis à la vitesse, et fonctionnement comparé au jeu
+- [ ] R61 vitesses données par l'auteur des vidéos, à comparer au jeu : Perdrix 1974 2,5 m/s ; Charlannes 6 ; La Grave 7,5 ; Plomb du Cantal jamais plus de 10 (12 au papier). Rappel : aucune vitesse baissée sans l'accord de l'utilisateur
 - [ ] Pâquerettes (Tignes) : axe trop droit dans la pente, 1,04 m par mètre de 88 à 114 m sous la gare de Tovière contre 0,8 environ à l'IGN ; tracé à reprendre
 - [ ] public des télécabines : glissait debout 3 à 4 m en chaussant puis retombait au sol (trouvé et corrigé en copie par ga30_, à revoir en jeu)
 - [ ] temps de traversée des gares de télécabine : 20 cabines en gare à Tovière contre 16 en vrai, à comparer aux relevés
