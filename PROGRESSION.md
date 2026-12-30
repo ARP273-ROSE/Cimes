@@ -74,6 +74,10 @@
 - [ ] R54 (ga30_) garages visibles : aucun véhicule ne disparaît ni n'apparaît sous les yeux du joueur ; Tovière d'abord (reportage 5537, garage souterrain en haut), puis les 209 lignes à garage, avec la pièce de la Perdrix 1974 (R44) ; sans place crédible, les véhicules restent sur le câble et le jeu le dit. Joueur à bord pendant le rangement : sa cabine suit les autres jusqu'au garage, il peut en descendre et ressortir, ou rallumer et repartir
 - [ ] R55 (ve30_) Vanoise Express repris de bout en bout : cotes, cabine à deux étages, suspente, chariot, câbles, gares et fonctionnement ; reportage 155 et documents publics, planches photo / jeu pièce par pièce
 - [ ] R56 (ar30_) téléphérique de l'Aiguille Rouge (Les Arcs) repris complètement : cabine, bras, chariot, câbles, gares ; aucun reportage local, sources publiques à réunir d'abord
+- [ ] Pâquerettes (Tignes) : axe trop droit dans la pente, 1,04 m par mètre de 88 à 114 m sous la gare de Tovière contre 0,8 environ à l'IGN ; tracé à reprendre
+- [ ] public des télécabines : glissait debout 3 à 4 m en chaussant puis retombait au sol (trouvé et corrigé en copie par ga30_, à revoir en jeu)
+- [ ] temps de traversée des gares de télécabine : 20 cabines en gare à Tovière contre 16 en vrai, à comparer aux relevés
+- [ ] Aiguille Rouge, demandé à l'utilisateur : chariot de près, intérieur de cabine et de la gare basse, numéros, côté des portes, éclairage de nuit, vent limite
 
 **2.6 Logos** (lo30_ : inventaire et dessins d'abord ; pose sur les cabines quand 2.1 et 2.2 les libèrent)
 - [ ] R1 logos partout comme en vrai : inventaire par station sur photos, puis cabines, sièges, gares, panneaux ; redessinés par nous
