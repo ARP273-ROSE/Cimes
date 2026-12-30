@@ -6956,15 +6956,31 @@ func _placer(i: int) -> void:
 func _axe_nuanceur(m: ShaderMaterial) -> void:
 	var ad: PackedFloat32Array = PackedFloat32Array()
 	var ax: PackedFloat32Array = PackedFloat32Array()
-	if axe_coude and not teleski():
-		ad.append(0.0)
-		ax.append(0.0)
+	if axe_coude:
+		var pts: Array = [Vector2.ZERO]
 		for p in pylones:
-			if ad.size() < 7 and (p as Dictionary).has("x"):
-				ad.append(float(p["d"]))
-				ax.append(float(p["x"]))
-		ad.append(longueur_h())
-		ax.append(0.0)
+			if (p as Dictionary).has("x"):
+				pts.append(Vector2(float(p["d"]), float(p["x"])))
+		pts.append(Vector2(longueur_h(), 0.0))
+		# (huit points au plus dans le nuanceur : les pylônes alignés avec leurs voisins ne comptent pas. Les téléskis, aux
+		# pylônes plus nombreux, étaient laissés de côté : leurs deux brins suivaient l'onde d'arrêt de la montée, et les
+		# perches du brin descendant pendaient jusqu'à 26 cm à côté du câble — banc_pince_cable, 30/12/2026)
+		while pts.size() > 2:
+			var k0: int = -1
+			var e0: float = 0.05
+			for k in range(1, pts.size() - 1):
+				var a: Vector2 = pts[k - 1]
+				var b: Vector2 = pts[k + 1]
+				var e: float = absf(lerpf(a.y, b.y, (pts[k].x - a.x) / maxf(b.x - a.x, 0.01)) - pts[k].y)
+				if k0 < 0 and pts.size() > 8 or e < e0:
+					k0 = k
+					e0 = e
+			if k0 < 0:
+				break
+			pts.remove_at(k0)
+		for q in pts:
+			ad.append(q.x)
+			ax.append(q.y)
 	var n: int = ad.size()
 	ad.resize(8)
 	ax.resize(8)

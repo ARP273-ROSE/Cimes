@@ -6,15 +6,16 @@
 ##       --depart=domaine --station=X.cimes [--lignes=clé,clé] [--trajet] [--csv=FICHIER] [--court]
 ## Situations : marche, petite vitesse, arrêt normal, à l'arrêt, reprise, arrêt d'urgence, reprise après urgence, fermeture
 ## (véhicules rangés un à un pendant que la ligne tourne), réouverture. --trajet : le joueur monte jusqu'en haut, avec
-## arrêt, urgence et reprise en route. --court : ni petite vitesse ni réouverture, une image sur quatre.
+## arrêt, urgence et reprise en route. --court : ni petite vitesse ni réouverture, deux images de suite sur huit.
 ## --sans-decor : les lignes seules, sur le profil de leur fiche, sans relief ni joueur (peu de mémoire, toute une station).
 ## --sans-noyau : pose en GDScript (chemin de la page web).
-## Lieux : ligne, pylône (à moins de 12 m d'un appui), gare (pince encore fermée). Limite 2 cm. Téléphériques et 3S : galets
+## Lieux : ligne, pylône (à moins de 12 m d'un appui), gare (pince encore fermée). Limite 1 cm. Téléphériques et 3S : galets
 ## du chariot sur les porteurs. « déchiré » : sommets d'un même anneau du câble déplacés différemment (nappe).
 extends SceneTree
 
 const CableDessine = preload("res://cimes/cable_dessine.gd")
-const LIMITE: float = 0.02
+const LIMITE: float = 0.01               # écart tenu deux images de suite
+const LIMITE_ECLAIR: float = 0.03        # écart d'une seule image (pince au milieu exact d'un segment du câble : 2 cm au plus)
 const PORTEE: float = 250.0
 var _main: Node = null
 var _f: int = 0
@@ -29,7 +30,9 @@ var _depuis: int = 0
 var _plan: Array = []                    # [situation, durée (s), action]
 var _phase: String = ""
 var _im: int = 0
-var _un_sur: int = 4 if "--court" in OS.get_cmdline_user_args() else 1      # (--court : une image sur quatre)
+var _prec: Dictionary = {}               # écart de chaque point à l'image d'avant : [image, écart]
+var _eclair: float = 0.0
+var _un_sur: int = 8 if "--court" in OS.get_cmdline_user_args() else 1      # (--court : deux images de suite sur huit)
 var _t: float = 0.0
 var _pire: Dictionary = {}               # situation|lieu → [écart, vecteur, détail]
 var _pire_joueur: float = 0.0
@@ -193,6 +196,8 @@ func _relever() -> void:
 	_cd = CableDessine.new(_lg, mats)
 	_cd2 = CableDessine.new(_lg, [_lg._mat_cable]) if _lg.vaetvient() else null
 	_pire = {}
+	_prec = {}
+	_eclair = 0.0
 	_pire_joueur = 0.0
 	_range_vu = false
 	OccupationRemontees.heure_forcee = 11.0
@@ -286,7 +291,9 @@ func _choisir() -> void:
 		for p in _lg.pylones:
 			if absf(float(p["d"]) - L * 0.5) < absf(but - L * 0.5) or but == L * 0.5:
 				but = float(p["d"])
-	_i = -1
+	_i = 0 if _lg.vaetvient() else -1
+	if _lg.vaetvient():
+		return
 	var mieux: float = INF
 	for i in range(_lg._vehicules.size()):
 		var p: Vector3 = _lg.point(_lg._vehicules[i][1])[0]
@@ -339,7 +346,7 @@ func _agir() -> void:
 		"fermer":
 			if _st != null:
 				_st.fermer(_lg)
-			else:
+			elif _lg.rangement != null:
 				_lg.rangement.fermer()
 				_lg.rangement.c.t_charges = 0.0
 				_lg.rangement.c.aller(_lg.rangement.Calcul.SE_VIDE)     # (sans attendre la « dernière montée »)
@@ -348,7 +355,7 @@ func _agir() -> void:
 			OccupationRemontees.heure_forcee = 11.0
 			if _st != null:
 				_st.rallumer(_lg)
-			else:
+			elif _lg.rangement != null:
 				_lg.rangement.ordre_demarrer(false)
 
 
@@ -379,7 +386,7 @@ func _mesurer() -> void:
 		_range_vu = true
 		_t = 0.0                              # (à partir du premier véhicule rangé : toute la durée prévue)
 	_im += 1
-	if _un_sur > 1 and _im % _un_sur != 0:
+	if _un_sur > 1 and _im % _un_sur > 1:
 		return
 	_cd.relire()
 	if _cd2 != null:
@@ -409,12 +416,20 @@ func _mesurer() -> void:
 			for a in _lg._appuis:
 				if absf(a - d) < 12.0:
 					lieu = "pylône"
+		var ipt: int = 0
 		for m in _points(v):
+			ipt += 1
 			var e: Vector3 = _cd.ecart(m)
 			if e == Vector3.INF:
 				e = Vector3(0, 9.99, 0)
 			_n += 1
 			var l: float = e.length()
+			_eclair = maxf(_eclair, l)
+			var pr: Array = _prec.get(i * 8 + ipt, [-9, 0.0])
+			_prec[i * 8 + ipt] = [_im, l]
+			if int(pr[0]) != _im - 1:
+				continue
+			l = minf(l, float(pr[1]))
 			var cle: String = _phase + "|" + lieu
 			if not _pire.has(cle) or l > float(_pire[cle][0]):
 				_pire[cle] = [l, e, "d=%.0f/%.0f véh. %d%s %.1f m/s, brin %s" % [d, L, i, " (joueur)" if i == _i else "", _lg.vitesse_reelle,
@@ -434,12 +449,12 @@ func _bilan() -> void:
 	var dech: float = maxf(_cd.dechirure, _cd2.dechirure if _cd2 != null else 0.0)
 	if not _range_vu and _pire.has("fermeture|ligne"):
 		print("  (aucun véhicule rangé pendant la fermeture, état %d)" % (_lg.rangement.c.etat if _lg.rangement != null else -1))
-	print("PINCE %s (%s) %s : pire %.1f cm ; véhicule du joueur %.1f cm ; déchiré %.1f cm" % [_lg.name, _lg.famille, "bon" if t <= LIMITE and dech <= LIMITE else "HORS LIMITE", t * 100.0, _pire_joueur * 100.0, dech * 100.0])
+	print("PINCE %s (%s) %s : pire %.1f cm ; véhicule du joueur %.1f cm ; déchiré %.1f cm ; une seule image %.1f cm" % [_lg.name, _lg.famille, "bon" if t <= LIMITE and dech <= LIMITE and _eclair <= LIMITE_ECLAIR else "HORS LIMITE", t * 100.0, _pire_joueur * 100.0, dech * 100.0, _eclair * 100.0])
 	for k in _pire:
 		var e: Array = _pire[k]
 		print("  %-32s %6.1f cm  (dx %.1f dy %.1f dz %.1f) %s" % [k, float(e[0]) * 100.0, e[1].x * 100.0, e[1].y * 100.0, e[1].z * 100.0, e[2]])
-	if maxf(t, dech) > LIMITE:
-		_mauvais.append("%s %.0f cm" % [_lg.name, maxf(t, dech) * 100.0])
+	if maxf(t, dech) > LIMITE or _eclair > LIMITE_ECLAIR:
+		_mauvais.append("%s %.1f cm" % [_lg.name, maxf(_eclair, dech) * 100.0])
 
 
 func _quitter(c: int) -> void:
