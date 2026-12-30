@@ -87,6 +87,38 @@ def test_lignes_jumelles_alignees_et_rejouable(tmp_path):
         completer_station.completer(r, {"jumelles": {"tph_essai_2": "tph_absent"}})
 
 
+def test_lignes_jumelles_axe_et_ecart_mesures(tmp_path):
+    """Forme mesurée : la référence va sur son axe relevé (profil relu sur le relief), la voisine à l'écart donné, le
+    même aux deux gares, du côté où la carte la met. Rejouable ; un axe à plus de 30 m de la carte est refusé."""
+    np = pytest.importorskip("numpy")       # (la fabrication en ligne n'a pas numpy : test sauté là-bas)
+    r = releve(tmp_path)
+    lg = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))
+    lg.update({"aval": [45.0, 6.0], "amont": [45.0, 6.003], "pylones": []})      # (plein est : +x de la ligne au sud)
+    (r / "tph_essai.json").write_text(json.dumps(lg), encoding="utf-8")
+    # (relief : pente régulière vers l'est, 1 m tous les 10 m)
+    np.tile(np.arange(41, dtype="<f4") * 2.5 + 1000.0, (21, 1)).tofile(r / "relief.f32")
+    (r / "relief.grille").write_text(json.dumps({"nx": 41, "nz": 21, "x0": -250.0, "z0": -250.0, "pas": 25.0}), encoding="utf-8")
+    (r / "station.json").write_text(json.dumps({"origine": {"lat": 45.0, "lon": 6.0}}), encoding="utf-8")
+    pas = 1.0 / 111320.0
+    autre = dict(lg, cle="tph_essai_2", aval=[lg["aval"][0] + 9.0 * pas, lg["aval"][1]], amont=[lg["amont"][0] + 7.0 * pas, lg["amont"][1]])
+    (r / "tph_essai_2.json").write_text(json.dumps(autre), encoding="utf-8")
+    axe = {"ligne": "tph_essai", "aval": [lg["aval"][0] - 2.0 * pas, lg["aval"][1]], "amont": [lg["amont"][0] - 3.0 * pas, lg["amont"][1]], "ecart": 13.0}
+    regl = {"jumelles": {"tph_essai_2": axe}, "cabines": {"tph_essai": "#cc1a1f"}}
+    vus = []
+    for _ in range(2):
+        completer_station.completer(r, regl)
+        ref = json.loads((r / "tph_essai.json").read_text(encoding="utf-8"))
+        assert ref["aval"] == axe["aval"] and ref["amont"] == axe["amont"]
+        assert ref["altitude_aval"] == 1025.0 and ref["profil"][-1][1] == pytest.approx(ref["profil"][-1][0] / 10.0, abs=0.02)
+        cables = json.loads((r / "moteur" / "livrees.json").read_text(encoding="utf-8"))["cables"]
+        for bout in ("jumelle_aval", "jumelle_amont"):
+            assert cables["tph_essai"][bout] == -13.0 and cables["tph_essai_2"][bout] == 13.0
+        vus.append((r / "tph_essai_2.json").read_text(encoding="utf-8"))
+    assert vus[0] == vus[1]
+    with pytest.raises(SystemExit):
+        completer_station.completer(r, {"jumelles": {"tph_essai_2": dict(axe, aval=[lg["aval"][0] - 60.0 * pas, lg["aval"][1]])}})
+
+
 def test_ligne_inconnue_refusee(tmp_path):
     with pytest.raises(SystemExit):
         completer_station.completer(releve(tmp_path), {"lignes": {"tph_absent": {"altitude_amont": 1.0}}})

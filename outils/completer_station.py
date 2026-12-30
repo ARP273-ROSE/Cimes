@@ -230,6 +230,45 @@ def joindre_aval(releve: Path, lg: dict, prec: str) -> bool:
     return True
 
 
+def poser_axe(releve: Path, lg: dict, aval: list, amont: list) -> bool:
+    """Les deux gares d'une ligne reportées à leur place MESURÉE (axe relevé au laser), [lat, lon], à 30 m au plus des bouts de
+    la voie de la carte : profil et altitude aval relus sur le relief du relevé. Lignes sans pylône seulement (jumelles).
+    Rejouable : rien si déjà fait. Rend True si la ligne a changé."""
+    import math
+
+    import numpy as np
+    from releve_station import Repere, bilineaire
+
+    for q in (aval, amont):
+        if not (isinstance(q, list) and len(q) == 2 and all(isinstance(v, (int, float)) for v in q)):
+            raise SystemExit(f"ligne {lg.get('cle')} : axe mesuré {q!r} n'est pas [lat, lon]")
+    if list(lg["aval"]) == list(aval) and list(lg["amont"]) == list(amont):
+        return False
+    if lg.get("pylones"):
+        raise SystemExit(f"ligne {lg.get('cle')} : axe mesuré sur une ligne à pylônes")
+    grille = json.loads((releve / "relief.grille").read_text(encoding="utf-8"))
+    origine = json.loads((releve / "station.json").read_text(encoding="utf-8"))["origine"]
+    relief = np.fromfile(releve / "relief.f32", dtype="<f4").reshape(int(grille["nz"]), int(grille["nx"]))
+    rep = Repere(float(origine["lat"]), float(origine["lon"]))
+    pas = float(grille["pas"])
+
+    def hauteur(x: float, z: float) -> float:
+        return float(bilineaire(relief, np.array([[(x - grille["x0"]) / pas]]), np.array([[(z - grille["z0"]) / pas]]))[0, 0])
+
+    a, b = rep.local(*aval), rep.local(*amont)
+    for bout, q in (("aval", a), ("amont", b)):
+        if math.dist(rep.local(*lg[bout]), q) > 30.0:
+            raise SystemExit(f"ligne {lg.get('cle')} : axe mesuré à plus de 30 m de la carte (gare {bout})")
+    lk, h0 = math.dist(a, b), hauteur(*a)
+    n = max(2, int(math.ceil(lk / pas)))
+    lg["profil"] = [[round(lk * j / n, 2), round(hauteur(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n) - h0, 2)]
+                    for j in range(n + 1)]
+    lg["altitude_aval"] = round(h0, 2)
+    lg["aval"], lg["amont"] = [float(v) for v in aval], [float(v) for v in amont]
+    lg["axe"] = [lg["aval"], lg["amont"]]
+    return True
+
+
 def prolonger_amont(releve: Path, lg: dict, point: list) -> bool:
     """Gare amont reportée à sa vraie place `point` = [lat, lon] (poulie de retour mesurée au laser, au-delà du bout de la
     voie de la carte, 200 m au plus) : profil relu sur le relief du relevé, pylônes gardés à leur abscisse. Rejouable :
@@ -362,15 +401,24 @@ def completer(releve: Path, complements: dict) -> dict:
     # (leurs gares partagent le quai du milieu : mêmes niveaux), et ses gares sont ramenées au droit de celles de la
     # référence (même abscisse le long de l'axe). L'écart en travers à chaque gare (m, signé dans le repère de la
     # ligne : +x à droite en montant) est rendu aux câbles des deux lignes (« jumelle_aval », « jumelle_amont »).
-    # Rejouable : une ligne déjà alignée ne change plus.
+    # Forme mesurée : {clé: {"ligne": clé de la référence, "aval": [lat, lon], "amont": [lat, lon], "ecart": m}} — axe de la
+    # référence relevé au laser (poser_axe) et écart mesuré entre les deux axes, le même aux deux gares, du côté où la
+    # carte met la voisine. Rejouable : une ligne déjà alignée ne change plus.
     ecarts_jumelles: dict = {}
     jumelles = complements.get("jumelles")
     if isinstance(jumelles, dict) and jumelles:
         for cle, ref in jumelles.items():
+            mesure = ref if isinstance(ref, dict) else {}
+            if mesure:
+                ref = mesure.get("ligne")
+                if set(mesure) != {"ligne", "aval", "amont", "ecart"} or not isinstance(mesure["ecart"], (int, float)):
+                    raise SystemExit(f"jumelles : {cle!r}, forme mesurée = ligne, aval, amont, ecart")
             f_c, f_r = releve / f"{cle}.json", releve / f"{ref}.json"
             if not isinstance(ref, str) or cle == ref or not f_c.is_file() or not f_r.is_file():
                 raise SystemExit(f"jumelles : {cle!r} → {ref!r} (deux lignes du relevé)")
             a, r = json.loads(f_c.read_text(encoding="utf-8")), json.loads(f_r.read_text(encoding="utf-8"))
+            if mesure and poser_axe(releve, r, mesure["aval"], mesure["amont"]):
+                f_r.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
             la0, lo0 = float(r["aval"][0]), float(r["aval"][1])
             m_lon = 111320.0 * math.cos(math.radians(la0))
 
@@ -387,6 +435,8 @@ def completer(releve: Path, complements: dict) -> dict:
                 e = (px - ox) * tx + (py - oy) * ty
                 if not 3.0 <= abs(e) <= 40.0:
                     raise SystemExit(f"jumelles : {cle} est à {e:.1f} m de {ref} en gare {bout} (3 à 40 m attendus)")
+                if mesure:
+                    e = math.copysign(float(mesure["ecart"]), e)
                 qx, qy = ox + e * tx, oy + e * ty
                 a[bout] = [round(la0 - qy / 111320.0, 7), round(lo0 + qx / m_lon, 7)]
                 ecarts[bout] = round(e, 2)
