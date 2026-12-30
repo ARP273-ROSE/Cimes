@@ -63,6 +63,7 @@ uniform float leger = 0.0;
 uniform sampler2D ortho : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 emprise_ortho = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float avec_ortho = 0.0;
+uniform float dorure = 1.0;
 global uniform vec3 pn_soleil;
 global uniform vec3 pn_jour;
 global uniform vec4 pn_meteo;
@@ -99,7 +100,7 @@ void fragment() {
 	float coulee = bruit(q * vec3(0.13, 0.035, 0.13));
 	// (granite ocre au soleil : faces sud et ouest et piton ; gris-brun au nord et en bas)
 	float ocre = smoothstep(0.38, 0.72, coulee) * mix(0.35, 1.0, clamp(max(n.z, -n.x) * 0.9 + 0.35 + (pl.y - 175.0) / 60.0, 0.0, 1.0));
-	vec3 roche = mix(vec3(0.225, 0.21, 0.195), vec3(0.335, 0.27, 0.19), ocre);
+	vec3 roche = mix(vec3(0.225, 0.21, 0.195), vec3(0.335, 0.27, 0.19), ocre * dorure);
 	roche *= 0.62 + 0.76 * teinte.x;
 	float grain = 0.0;
 	float pres = clamp(1.0 - d / 220.0, 0.0, 1.0) * (1.0 - leger);
@@ -407,6 +408,7 @@ func _exit_tree() -> void:
 			if a is Dictionary and a.get("corps") is StaticBody3D and is_instance_valid(a["corps"]):
 				(a["corps"] as StaticBody3D).free()
 	_etapes = []
+	_finir_sols_rochers(false)
 
 
 func _etape_debut(d: Dictionary, seul: int, ctx: Dictionary) -> void:
@@ -534,6 +536,7 @@ func _etape_poser(d: Dictionary, seul: int, ctx: Dictionary, main: Node, relief:
 
 
 func _etape_fin() -> void:
+	_finir_sols_rochers(true)
 	pret = true
 	var resume: Array = []
 	for ed in edifices:
@@ -765,6 +768,92 @@ func _eclaircir_roche(tex: ImageTexture, centre: Vector2) -> void:
 	tex.update(im)
 
 
+## Matière du rocher : `ortho`, teinte du terrain de la station (ou rien) pour les bords fondus ; `dorure`, part des coulées ocre.
+static func _matiere_rocher(ortho: Variant, dorure: float) -> ShaderMaterial:
+	var sh: Shader = Shader.new()
+	sh.code = SHADER_ROCHER
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("gamma", ReliefBuilder.GAMMA_WEB if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.0)
+	mat.set_shader_parameter("leger", 1.0 if PerfManager.allege else 0.0)
+	mat.set_shader_parameter("dorure", dorure)
+	if ortho is Texture2D:
+		mat.set_shader_parameter("ortho", ortho)
+		mat.set_shader_parameter("emprise_ortho", Vector4(ReliefDonnees.X_OUEST, ReliefDonnees.Z_NORD, ReliefDonnees.X_EST, ReliefDonnees.Z_SUD))
+		mat.set_shader_parameter("avec_ortho", 1.0)
+	return mat
+
+
+## Terrain au mètre à bord fondu (pièce « relief » à « fondu ») : une seule surface lisse, avec la matière des rochers —
+## la neige y tient selon la pente, bord irrégulier au point près, et sur la bande fondue c'est la loi et la teinte du
+## terrain de la station. (Avant : triangles plats de deux matières, « grandes facettes », 30/12/2026.)
+func _terrain_fondu(hs: PackedFloat32Array, nx: int, nz: int, pas: float, c: Vector3, fondu: float) -> void:
+	var v: PackedVector3Array = PackedVector3Array()
+	var n: PackedVector3Array = PackedVector3Array()
+	var t: PackedColorArray = PackedColorArray()
+	var ind: PackedInt32Array = PackedInt32Array()
+	v.resize(nx * nz)
+	n.resize(nx * nz)
+	t.resize(nx * nz)
+	var o: Vector3 = Vector3(-(nx - 1) * pas * 0.5, 0.0, -(nz - 1) * pas * 0.5)
+	for j in range(nz):
+		for i in range(nx):
+			var k: int = j * nx + i
+			var q: Vector3 = Vector3(i * pas, hs[k], j * pas)
+			var nrm: Vector3 = _normale_lisse(hs, nx, nz, pas, q)
+			v[k] = o + q
+			n[k] = nrm
+			# creux et bosses à 3 mailles : les creux gardent la neige et l'ombre
+			var m: float = 0.0
+			for w in [[-3, 0], [3, 0], [0, -3], [0, 3]]:
+				m += maxf(hs[clampi(j + int(w[1]), 0, nz - 1) * nx + clampi(i + int(w[0]), 0, nx - 1)], 0.0) * 0.25
+			var creux: float = clampf((m - hs[k]) / (3.0 * pas), -1.0, 1.0)
+			var d: float = float(mini(mini(i, nx - 1 - i), mini(j, nz - 1 - j))) * pas
+			t[k] = Color(clampf(0.5 + (_bruit(v[k] / 5.0) - 0.5) * 0.7 - creux * 0.25, 0.0, 1.0), 1.0 - 0.45 * maxf(creux, 0.0),
+				clampf((nrm.y - PLAT_NY) / 0.34 + 0.5 + creux * 0.6, 0.0, 1.0), clampf(d / fondu, 0.0, 1.0))
+	for j in range(nz - 1):
+		for i in range(nx - 1):
+			var a: int = j * nx + i
+			if minf(minf(hs[a], hs[a + 1]), minf(hs[a + nx], hs[a + nx + 1])) >= 0.0:
+				ind.append_array([a, a + 1, a + nx + 1, a, a + nx + 1, a + nx])
+	if ind.is_empty():
+		return
+	var tab: Array = []
+	tab.resize(Mesh.ARRAY_MAX)
+	tab[Mesh.ARRAY_VERTEX] = v
+	tab[Mesh.ARRAY_NORMAL] = n
+	tab[Mesh.ARRAY_COLOR] = t
+	tab[Mesh.ARRAY_INDEX] = ind
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
+	var relief: Object = _main.get("relief") if _main != null else null
+	mesh.surface_set_material(0, _matiere_rocher(relief.get("_tex_ortho") if relief != null and is_finite(_pose_ed.origin.y) else null, 0.35))
+	_rochers_local.append([mesh, c, ind.size() / 3])
+
+
+static func _carte_solide(hs: PackedFloat32Array, nx: int, nz: int, pas: float, c: Vector3, corps: StaticBody3D) -> void:
+	var carte: HeightMapShape3D = HeightMapShape3D.new()
+	carte.map_width = nx
+	carte.map_depth = nz
+	var hc: PackedFloat32Array = hs.duplicate()
+	for k in range(hc.size()):
+		hc[k] = maxf(hc[k], 0.0) / pas
+	carte.map_data = hc
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	cs.shape = carte
+	cs.position = c
+	cs.scale = Vector3(pas, pas, pas)
+	corps.add_child(cs)
+
+
+## (de 30 m sous la base du rocher à 30 m au-dessus de son plus haut point)
+func _percer_relief(pc: Variant, hs: PackedFloat32Array, c: Vector3, solide: bool) -> void:
+	var y1: float = c.y + 30.0
+	for h in hs:
+		y1 = maxf(y1, c.y + h + 30.0)
+	_percer(pc, c.y - 30.0, y1, solide)
+
+
 func _rocher(p: Dictionary, c: Vector3, solide: bool, corps: StaticBody3D) -> bool:
 	var lo: Variant = _v3(p.get("lo"), -600.0, 600.0)
 	var hi: Variant = _v3(p.get("hi"), -600.0, 600.0)
@@ -807,20 +896,11 @@ func _rocher(p: Dictionary, c: Vector3, solide: bool, corps: StaticBody3D) -> bo
 	tab[Mesh.ARRAY_INDEX] = ind
 	var mesh: ArrayMesh = ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
-	var sh: Shader = Shader.new()
-	sh.code = SHADER_ROCHER
-	var mat: ShaderMaterial = ShaderMaterial.new()
-	mat.shader = sh
-	mat.set_shader_parameter("gamma", ReliefBuilder.GAMMA_WEB if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.0)
-	mat.set_shader_parameter("leger", 1.0 if PerfManager.allege else 0.0)
 	var relief: Object = _main.get("relief") if _main != null else null
 	var ortho: Variant = relief.get("_tex_ortho") if relief != null and is_finite(_origine_ed.y) else null
 	if ortho is ImageTexture:
 		_eclaircir_roche(ortho as ImageTexture, Vector2(_origine_ed.x + c.x, _origine_ed.z + c.z))
-		mat.set_shader_parameter("ortho", ortho)
-		mat.set_shader_parameter("emprise_ortho", Vector4(ReliefDonnees.X_OUEST, ReliefDonnees.Z_NORD, ReliefDonnees.X_EST, ReliefDonnees.Z_SUD))
-		mat.set_shader_parameter("avec_ortho", 1.0)
-	mesh.surface_set_material(0, mat)
+	mesh.surface_set_material(0, _matiere_rocher(ortho, 1.0))
 	_rochers_local.append([mesh, c, nt])
 	if solide:
 		var faces: PackedVector3Array = PackedVector3Array()
@@ -834,8 +914,60 @@ func _rocher(p: Dictionary, c: Vector3, solide: bool, corps: StaticBody3D) -> bo
 		cs.shape = forme
 		cs.position = c
 		corps.add_child(cs)
+		if _main != null and _main.get("relief") != null and is_finite(_pose_ed.origin.y):
+			# (son dessus, relevé tous les mètres hors du fil principal, devient un sol connu du jeu : _etape_fin)
+			var nx: int = clampi(ceili((hi as Vector3).x - (lo as Vector3).x) + 1, 2, 1200)
+			var nz: int = clampi(ceili((hi as Vector3).z - (lo as Vector3).z) + 1, 2, 1200)
+			var o: Vector3 = lo
+			var res: Array = [PackedFloat32Array(), 0]
+			var pose: Transform3D = Transform3D(_pose_ed.basis, _pose_ed * (c + o))
+			_sols_rochers.append([WorkerThreadPool.add_task(func() -> void: _dessus_rocher(faces, o, nx, nz, res)), pose, nx, nz, res])
 	_percer(p.get("percer"), c.y + (lo as Vector3).y - 30.0, c.y + (hi as Vector3).y + 30.0, solide)
 	return true
+
+
+## Dessus d'un rocher sur une grille d'un mètre (rayon vertical venu du ciel : la face la plus haute), au-dessus de `o` ;
+## négatif là où il n'y a pas de rocher. `res` : [hauteurs, durée en µs].
+var _sols_rochers: Array = []            # [tâche, repère, nx, nz, résultat]
+
+
+static func _dessus_rocher(faces: PackedVector3Array, o: Vector3, nx: int, nz: int, res: Array) -> void:
+	var t0: int = Time.get_ticks_usec()
+	var hs: PackedFloat32Array = PackedFloat32Array()
+	hs.resize(nx * nz)
+	hs.fill(-1.0)
+	for k in range(0, faces.size(), 3):
+		var a: Vector3 = faces[k] - o
+		var b: Vector3 = faces[k + 1] - o
+		var c: Vector3 = faces[k + 2] - o
+		var det: float = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)
+		if absf(det) < 1e-6:
+			continue
+		var i1: int = mini(floori(maxf(a.x, maxf(b.x, c.x)) + 1e-4), nx - 1)
+		var j1: int = mini(floori(maxf(a.z, maxf(b.z, c.z)) + 1e-4), nz - 1)
+		for j in range(maxi(ceili(minf(a.z, minf(b.z, c.z)) - 1e-4), 0), j1 + 1):
+			for i in range(maxi(ceili(minf(a.x, minf(b.x, c.x)) - 1e-4), 0), i1 + 1):
+				var u: float = ((i - a.x) * (c.z - a.z) - (c.x - a.x) * (j - a.z)) / det
+				var v: float = ((b.x - a.x) * (j - a.z) - (i - a.x) * (b.z - a.z)) / det
+				if u >= -1e-3 and v >= -1e-3 and u + v <= 1.001:
+					var h: float = maxf(a.y + (b.y - a.y) * u + (c.y - a.y) * v, 0.0)
+					if h > hs[j * nx + i]:
+						hs[j * nx + i] = h
+	res[0] = hs
+	res[1] = Time.get_ticks_usec() - t0
+
+
+func _finir_sols_rochers(poser: bool) -> void:
+	var relief: Object = _main.get("relief") if _main != null and is_instance_valid(_main) else null
+	for s in _sols_rochers:
+		var t0: int = Time.get_ticks_usec()
+		WorkerThreadPool.wait_for_task_completion(s[0])
+		if not poser or relief == null or not relief.has_method("poser_sol_edifice"):
+			continue
+		var pose: Transform3D = s[1]
+		relief.call("poser_sol_edifice", "%.1f,%.1f" % [pose.origin.x, pose.origin.z], pose, s[2], s[3], 1.0, s[4][0])
+		print("[Édifices] dessus d'un rocher connu du jeu : %d x %d m, %d ms hors du fil principal, %d ms sur lui" % [s[2], s[3], int(s[4][1]) / 1000, (Time.get_ticks_usec() - t0) / 1000])
+	_sols_rochers = []
 
 
 ## Une pièce : ses faces dans `surfaces`, sa forme de collision dans `corps`. Faux si elle est mal formée.
@@ -943,12 +1075,17 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 					return false
 				hs[k] = float(hh[k])
 			# (« fondu » : largeur en m de la bande où le bord rejoint le relief AFFICHÉ de la station, fin ou large)
-			var lisse: bool = false
-			if _nombre(p.get("fondu"), 1.0, 60.0):
-				lisse = true
+			var fondu: bool = _nombre(p.get("fondu"), 1.0, 60.0)
+			if fondu:
 				_fondre_relief(hs, nx, nz, pas_r, c, float(p["fondu"]))
 			if solide:
 				_poser_sol(hs, nx, nz, pas_r, c)
+			if fondu and not (p.get("galeries") is Array):
+				_terrain_fondu(hs, nx, nz, pas_r, c, float(p["fondu"]))
+				if solide:
+					_carte_solide(hs, nx, nz, pas_r, c, corps)
+				_percer_relief(p.get("percer"), hs, c, solide)
+				return true
 			var plat: RefCounted = F.surf(surfaces, _mat(p.get("m_plat", p.get("m"))))
 			var autre: RefCounted = F.surf(surfaces, _mat(p.get("m_variante", p.get("m"))))
 			var o: Vector3 = (c as Vector3) - Vector3((nx - 1) * pas_r * 0.5, 0.0, (nz - 1) * pas_r * 0.5)
@@ -974,11 +1111,7 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 						var raide: RefCounted = autre if _bruit(Vector3(g.x / 7.0, g.y / 26.0, g.z / 7.0)) > 0.56 else m
 						if gal.is_empty():
 							var v3: Vector3 = Vector3(ny[k00], ny[k00 + nx + 1], ny[k00 + nx]) if t3[2] == q01 else Vector3(ny[k00], ny[k00 + 1], ny[k00 + nx + 1])
-							var n0: int = plat.n.size()
 							_tri_neige(plat, raide, t3, v3 - Vector3.ONE * PLAT_NY)
-							if lisse:                     # (la neige se lit sans facettes, comme celle de la station)
-								for kn in range(n0, plat.n.size()):
-									plat.n[kn] = _normale_lisse(hs, nx, nz, pas_r, plat.v[kn] - o)
 							continue
 						# (galeries : le triangle est redécoupé au bord des boîtes, ce qui reste est dessiné et porte)
 						var reste: PackedVector3Array = CollisionsJeu.hors_volumes(PackedVector3Array([t3[0], t3[1], t3[2]]), gal)
@@ -995,23 +1128,8 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 				cs4.shape = trous
 				corps.add_child(cs4)
 			elif solide:
-				var carte: HeightMapShape3D = HeightMapShape3D.new()
-				carte.map_width = nx
-				carte.map_depth = nz
-				var hc: PackedFloat32Array = hs.duplicate()
-				for k in range(hc.size()):
-					hc[k] = maxf(hc[k], 0.0) / pas_r
-				carte.map_data = hc
-				var cs3: CollisionShape3D = CollisionShape3D.new()
-				cs3.shape = carte
-				cs3.position = c
-				cs3.scale = Vector3(pas_r, pas_r, pas_r)
-				corps.add_child(cs3)
-			# (de 30 m sous la base du rocher à 30 m au-dessus de son plus haut point)
-			var y1: float = (c as Vector3).y + 30.0
-			for k in range(hs.size()):
-				y1 = maxf(y1, (c as Vector3).y + hs[k] + 30.0)
-			_percer(p.get("percer"), (c as Vector3).y - 30.0, y1, solide)
+				_carte_solide(hs, nx, nz, pas_r, c, corps)
+			_percer_relief(p.get("percer"), hs, c, solide)
 		"rocher":
 			return _rocher(p, c, solide, corps)
 		"percement":

@@ -10,6 +10,7 @@
 ##   --amont                          repère des --vues à la gare AMONT : d compté depuis son nez, vers l'amont (derrière elle)
 ##                                     nom « x@CLÉ/amont » ou « x@CLÉ » : la vue se prend à cette gare-là d'une autre ligne
 ##                                     (le skieur y va, 900 images d'attente) ; plusieurs gares en un seul lancement
+##   --a-quai                          téléphériques va-et-vient tenus à quai, une cabine dans chaque gare, portes ouvertes
 ##   --sobre                           rendu logiciel lent : caméra vers le ciel pendant l'attente, 14 images par vue
 ##   --pylones=1,5,…                  une vue de la tête de chacun de ces pylônes (rang depuis 0), prise du brin montant
 ##   --vehicule=nom:x,y,z,vise,champ;…  un véhicule suivi de près, le plus proche de la gare : œil dans son repère (x en travers,
@@ -27,6 +28,7 @@ const MARCHE_MAX: float = 0.45
 var _par_vue: int = 150
 var _attente_images: int = 900
 var _sobre: bool = false
+var _a_quai: bool = false
 var _main: Node = null
 var _f: int = 0
 var _t0: int = 0
@@ -60,6 +62,8 @@ func _initialize() -> void:
 			_etages = true
 		elif a == "--amont":
 			_amont = true
+		elif a == "--a-quai":
+			_a_quai = true
 		elif a == "--sobre":
 			_sobre = true
 			_par_vue = 14
@@ -181,6 +185,13 @@ func _tick() -> void:
 		_a_pied()
 		_a_pied_quai()
 		_main.commandes_skieur.visible = false
+	if _a_quai and _lg.pret and _lg is Telepherique:
+		var tq: Telepherique = _lg
+		if tq._phase != "quai":
+			tq._phase = "quai"
+			tq._s = tq._x_quai(true)
+			tq._s_cab1 = tq._x_quai(false)
+		tq.cycler_portes(true)
 	if _f < _debut + _attente_images or not _lg.pret:
 		_debut = maxi(_debut, _f - _attente_images)
 		_cam.make_current()

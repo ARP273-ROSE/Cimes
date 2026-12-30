@@ -4,9 +4,9 @@
 ##   - jalons et panneaux du balisage : ReliefBuilder.ecart_sol doit les ramener sur ce sol (hauteur_sol_ref + écart) ;
 ##   - skieur posé en dix endroits plats et à découvert, comme une dépose ou une réapparition : 3 s après il tient, et
 ##     les remontées restent dessinées (RemonteesDomaine._sous_terre) ;
+##   - « --vie » : au premier endroit tenu, une téléportation (carte), une réapparition après une chute dans le vide, les
+##     skieurs du décor qui passent et une dameuse mise sur chaque piste de l'emprise : tous sur le sol qu'on touche ;
 ##   - coût d'une lecture de hauteur_sol dans l'emprise et ailleurs.
-## Une pièce « rocher » (Aiguille du Midi, Jungfraujoch : maillage libre, avec galeries) n'est PAS déclarée au jeu : le banc
-## la compte en faute, à juste titre — on n'y dépose personne ; on y arrive à pied, par la gare.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_sols_edifices.gd -- --mode=normal --depart=domaine --station=X.cimes [--pack-hd=DOSSIER]
 extends SceneTree
 
@@ -18,6 +18,9 @@ var _poses: Array = []          # [clé, Vector3]
 var _en: int = -1
 var _t: float = 0.0
 var _fautes: int = 0
+var _tenu: Vector3 = Vector3.INF
+var _vie: int = -1               # épreuve en cours de --vie
+var _reperes: Dictionary = {}    # skieurs du décor vus dans une emprise
 
 
 func _initialize() -> void:
@@ -51,6 +54,9 @@ func _physics_process(delta: float) -> bool:
 		_en = 0
 		_t = 0.0
 		return false
+	if _en >= _poses.size() and "--vie" in OS.get_cmdline_user_args() and _vie < 4 and _tenu != Vector3.INF:
+		_vivre(delta, relief)
+		return false
 	if _en >= _poses.size():
 		print("BANC_SOLS_ED %s : %d faute(s)" % ["OK" if _fautes == 0 and not _zones.is_empty() else ("AUCUN TERRAIN" if _zones.is_empty() else "ECHEC"), _fautes])
 		quit(0 if _fautes == 0 else 1)
@@ -74,11 +80,101 @@ func _physics_process(delta: float) -> bool:
 		var bon: bool = not st and absf(q.y - h) < 1.5 and Vector2(q.x - p.x, q.z - p.z).length() < 4.0
 		if not bon:
 			_fautes += 1
+		elif _tenu == Vector3.INF and relief.normale_sol(p.x, p.z).y > 0.97:
+			_tenu = p
 		print("  pose %s (%.0f, %.0f) sol touché %.1f, posé à %.1f, 3 s après %.1f, remontées %s : %s" % [_poses[_en][0], p.x, p.z, h,
 			relief.hauteur_sol(p.x, p.z), q.y, "cachées" if st else "dessinées", "bon" if bon else "FAUTE"])
 		_en += 1
 		_t = 0.0
 	return false
+
+
+func _juger(nom: String, bon: bool, texte: String) -> void:
+	if not bon:
+		_fautes += 1
+	print("  %s : %s : %s" % [nom, texte, "bon" if bon else "FAUTE"])
+
+
+## Sol touché à la verticale de q, cherché de 30 m au-dessus à 30 m au-dessous de y (décor et relief ; NAN : rien).
+func _dur(q: Vector2, y: float) -> float:
+	var t: Dictionary = _touche(Vector3(q.x, y, q.y), 1.5, 30.0)
+	return float((t["position"] as Vector3).y) if not t.is_empty() else NAN
+
+
+func _vivre(delta: float, relief: ReliefBuilder) -> void:
+	var sk: SkieurJoueur = _main.get("skieur")
+	if _t == 0.0:
+		_vie += 1
+		match _vie:
+			0:
+				_main.set("mode_skieur", true)
+				_main.call("aller_a_point", _tenu + Vector3(0.0, 2.0, 0.0), 0.0, "essai")
+			1:
+				sk.global_position = _tenu - Vector3(0.0, 60.0, 0.0)          # (sous le terrain, dans le vide)
+				sk.velocity = Vector3.ZERO
+	_t += delta
+	match _vie:
+		0, 1:
+			if _t > (3.0 if _vie == 0 else 9.0):
+				var q: Vector3 = sk.global_position
+				_juger("téléportation" if _vie == 0 else "réapparition après une chute dans le vide", absf(q.y - _tenu.y) < 1.0 and Vector2(q.x - _tenu.x, q.z - _tenu.z).length() < 6.0
+					and not bool(_main.get("remontees").get("_sous_terre")), "à %.1f m pour un sol à %.1f" % [q.y, _tenu.y])
+				_t = 0.0
+		2:
+			var sp: Object = _main.get("domaine").find_children("*", "SkieursPistes", true, false).front()
+			if sp != null:
+				for ag in sp.get("_agents"):
+					if not (ag as Dictionary).has("i") or not (ag as Dictionary).has("s"):
+						continue
+					var q2: Vector2 = sp.call("_point", ag["i"], ag["s"])
+					for z in _zones:
+						if (z[1] as Rect2).has_point(q2) and not is_nan(relief.sol_edifices(q2.x, q2.y) if relief.has_method("sol_edifices") else 0.0):
+							var h: float = sp.call("_hauteur", q2)
+							var d: float = _dur(q2, h)
+							if not is_nan(d):
+								_reperes[Vector2i(q2)] = maxf(float(_reperes.get(Vector2i(q2), 0.0)), absf(h - d))
+							else:
+								_reperes[Vector2i(q2)] = 99.0
+			if _t > 40.0:
+				var pire: float = 0.0
+				for v in _reperes.values():
+					pire = maxf(pire, float(v))
+				_juger("skieurs du décor", sp != null and pire < TOL and not _reperes.is_empty(), "%d places relevées dans l'emprise, écart au sol touché %.2f m au pire" % [_reperes.size(), pire])
+				_t = 0.0
+		3:
+			var dm: Object = _main.get("dameuses")
+			if dm == null or not bool(dm.get("_prete")):
+				_juger("dameuses", false, "absentes")
+			else:
+				var n: int = 0
+				var ecart: float = 0.0
+				var centre: float = 0.0
+				for i in range((dm.get("_axes") as Array).size()):
+					var l: float = dm.call("_long", i)
+					var s: float = 5.0
+					while s < l - 5.0:
+						var q3: Vector2 = dm.call("_point", i, s)
+						if (_zones[0][1] as Rect2).grow(-6.0).has_point(q3):
+							var e: Dictionary = dm.call("forcer", i, s, 1.0)
+							var o: Vector3 = (e["noeud"] as Node3D).global_position
+							# (la machine est posée sur la moyenne de ses quatre appuis, dameuses.gd : c'est elle qu'on juge ; l'écart
+							# sous son milieu, sur une bosse ou dans un creux, est imprimé à côté)
+							var bz: Basis = (e["noeud"] as Node3D).global_transform.basis.orthonormalized()
+							var av: Vector2 = Vector2(-bz.z.x, -bz.z.z).normalized() * 2.2
+							var co: Vector2 = Vector2(-av.y, av.x).normalized() * 1.6
+							var moy: float = 0.0
+							for a in [av, -av, co, -co]:
+								var qa: Vector2 = Vector2(o.x, o.z) + a
+								moy += _dur(qa, relief.hauteur_sol(qa.x, qa.y)) * 0.25
+							ecart = maxf(ecart, absf(o.y - moy) if not is_nan(moy) else 99.0)
+							var d3: float = _dur(Vector2(o.x, o.z), relief.hauteur_sol(o.x, o.z))
+							centre = maxf(centre, absf(o.y - d3) if not is_nan(d3) else 99.0)
+							n += 1
+							break
+						s += 5.0
+				_juger("dameuses", n > 0 and ecart < TOL, "%d posée(s) sur les pistes de l'emprise, écart au sol touché %.2f m au pire sous les appuis (%.2f m sous le milieu)" % [n, ecart, centre])
+			_vie = 4
+			_t = 0.0
 
 
 func _mesurer(relief: ReliefBuilder) -> void:

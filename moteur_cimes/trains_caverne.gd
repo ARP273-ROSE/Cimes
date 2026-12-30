@@ -66,7 +66,7 @@ static func _paroi(x: Transform3D, u0: float, y: float, relief: Object) -> float
 	var u: float = 0.0
 	while u <= PORTEE_BAIE:
 		var p: Vector3 = x * Vector3(u0 + u, y, 0.0)
-		var sol: float = float(relief.call("hauteur_sol", p.x, p.z))
+		var sol: float = float(relief.call("hauteur_relief", p.x, p.z))
 		if is_finite(sol) and sol < p.y:
 			return u
 		u += 1.0

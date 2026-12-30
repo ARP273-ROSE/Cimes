@@ -222,7 +222,7 @@ func _tracer(d: Dictionary) -> Dictionary:
 				var lat: Vector3 = Vector3(-t.z, 0.0, t.x).normalized() * demi_g
 				var h: float = -INF
 				for q in [pts[i], pts[i] + lat, pts[i] - lat]:
-					var hq: float = float(_relief.call("hauteur_sol", q.x, q.z))
+					var hq: float = float(_relief.call("hauteur_relief", q.x, q.z))
 					if a_ligne:
 						hq = maxf(hq, float(_relief.call("hauteur_ligne", q.x, q.z)))
 					if is_finite(hq):
@@ -317,7 +317,7 @@ func _tracer(d: Dictionary) -> Dictionary:
 		var a_ciel: bool = true
 		for i in range(i0, i1):
 			if ouvr[i] == 1 and _relief != null:
-				var hs: float = float(_relief.call("hauteur_sol", pts[i].x, pts[i].z))
+				var hs: float = float(_relief.call("hauteur_relief", pts[i].x, pts[i].z))
 				a_ciel = a_ciel and (not is_finite(hs) or hs < pts[i].y + 1.0)
 		if mordus > 0 and mordus * PAS <= 40.0 and a_ciel:
 			for i in range(i0, i1):
@@ -599,7 +599,7 @@ func _evitements(l: Dictionary) -> void:
 			var t: Vector3 = _cap(l, float(b[0]) + ds)
 			for c in range(2):
 				var q: Vector3 = p + Vector3(-t.z, 0.0, t.x) * ECART_VOIES * (1.0 if c == 0 else -1.0)
-				var h: float = float(_relief.call("hauteur_sol", q.x, q.z)) if _relief != null else p.y
+				var h: float = float(_relief.call("hauteur_relief", q.x, q.z)) if _relief != null else p.y
 				ecarts[c] += absf(h - p.y) if is_finite(h) else 0.0
 		b[1] = 1.0 if float(ecarts[0]) <= float(ecarts[1]) else -1.0
 		# (arrêt en caverne sur l'évitement : la seconde voie passe du côté opposé au quai demandé — ou à la paroi des baies)
@@ -981,7 +981,7 @@ func _piles(l: Dictionary) -> void:
 	for i in range(ouvr.size() if _relief != null else 0):
 		if ouvr[i] == 2 and i % 12 == 6:
 			var p: Vector3 = (l["P"] as PackedVector3Array)[i]
-			var h: float = float(_relief.call("hauteur_sol", p.x, p.z))
+			var h: float = float(_relief.call("hauteur_relief", p.x, p.z))
 			if is_finite(h) and p.y - 1.1 - h > 3.0:
 				var pq: Array = _paquet(paquets, l, i * PAS)
 				var q: Vector3 = p - (pq[1] as Vector3)
@@ -1041,7 +1041,7 @@ func _arches(l: Dictionary, paquets: Dictionary) -> void:
 			var p: Vector3 = x.origin
 			# (le sol affiché à ce moment-là est souvent le relief à 25 m, qui comble un ravin étroit : la pile descend
 			#  au moins à PILE_FOND sous le rail, sa partie enterrée reste cachée — essai à l'écran du 09/12/2026, Sainte-Marie)
-			var h: float = float(_relief.call("hauteur_sol", p.x, p.z)) if _relief != null else NAN
+			var h: float = float(_relief.call("hauteur_relief", p.x, p.z)) if _relief != null else NAN
 			var naissance: float = -1.1 - r
 			var bas: float = minf(h - 1.5 - p.y, PILE_FOND) if is_finite(h) else PILE_FOND
 			x.origin -= origine
@@ -1496,7 +1496,7 @@ func _tranchee(l: Dictionary, st: Dictionary, cote: float, larg: float, d: Dicti
 		var rang_h: Array = []
 		for u in [u_min, 0.0, u_max]:
 			var p: Vector3 = pa + zv * z + xv * float(u)
-			var hs: float = float(_relief.call("hauteur_sol", p.x, p.z))
+			var hs: float = float(_relief.call("hauteur_relief", p.x, p.z))
 			var hy: float = (hs - p.y) * yv.y if is_finite(hs) else -10.0
 			rang_h.append(hy)
 			h_max = maxf(h_max, hy)
@@ -1562,8 +1562,8 @@ func _cote_libre(l: Dictionary, s: float) -> float:
 	var p: Vector3 = _pt(l, s)
 	var t: Vector3 = _cap(l, s)
 	var d: Vector3 = Vector3(-t.z, 0.0, t.x) * 3.0
-	var hd: float = float(_relief.call("hauteur_sol", p.x + d.x, p.z + d.z))
-	var hg: float = float(_relief.call("hauteur_sol", p.x - d.x, p.z - d.z))
+	var hd: float = float(_relief.call("hauteur_relief", p.x + d.x, p.z + d.z))
+	var hg: float = float(_relief.call("hauteur_relief", p.x - d.x, p.z - d.z))
 	return 1.0 if absf(hd - p.y) <= absf(hg - p.y) else -1.0
 
 
@@ -1588,7 +1588,7 @@ func _acces_quai(l: Dictionary, s_bout: float, sens: float, evite: bool, x_mi: f
 			for u in [-demi_larg + 0.02, demi_larg]:
 				if degagement(x * Vector3(x_mi + signf(x_mi) * float(u), p.y - x.origin.y, 0.0)) < DEGAGEMENT_MIN:
 					return maxf(d - 2.0, 0.0)
-		var sol: float = float(_relief.call("hauteur_sol", p.x, p.z))
+		var sol: float = float(_relief.call("hauteur_relief", p.x, p.z))
 		if not is_finite(sol) or p.y <= sol + (0.25 if d == 0.0 else 0.05):
 			return d
 		d += 2.0
@@ -2625,7 +2625,7 @@ func _prevoir_percees(l: Dictionary) -> void:
 		var e_max: float = -INF
 		var e_min: float = INF
 		for q in [pts[i], pts[i] + lat, pts[i] - lat]:
-			var h: float = float(_relief.call("hauteur_sol", q.x, q.z))
+			var h: float = float(_relief.call("hauteur_relief", q.x, q.z))
 			if not is_finite(h):
 				continue
 			var h2: float = float(_relief.call("hauteur_ligne", q.x, q.z)) if a_ligne else h
@@ -3109,7 +3109,7 @@ func departs() -> Array:
 			# pas de point de départ là. banc_depart --trains du 13/12/2026 : deux bouts de ligne, 4 et 40 m sous le relief)
 			if _relief != null:
 				var lp: Vector3 = to_local(p)
-				var sol: float = float(_relief.call("hauteur_sol", lp.x, lp.z))
+				var sol: float = float(_relief.call("hauteur_relief", lp.x, lp.z))
 				if is_finite(sol) and sol > lp.y + SOUS_SOL_MAX:
 					continue
 				# quai sous le sol affiché de moins de SOUS_SOL_MAX (versant qui monte à côté de la voie : terminus
