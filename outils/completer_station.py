@@ -302,6 +302,27 @@ def prolonger_amont(releve: Path, lg: dict, point: list) -> bool:
     return True
 
 
+def decaler_ligne(lg: dict, m) -> bool:
+    """Ligne entière déplacée de `m` mètres en travers (à droite en regardant l'amont, négatif : à gauche), profil et pylônes gardés :
+    deux téléskis jumeaux dont les montées se touchent (au plus 6 m : le relief ne change pas). Rejouable."""
+    import math
+    if not isinstance(m, (int, float)) or not 0.0 < abs(float(m)) <= 6.0:
+        raise SystemExit(f"ligne {lg.get('cle')} : decalage_droite = {m!r} (m, 0 < |m| ≤ 6)")
+    reste = float(m) - float(lg.get("decalage_droite", 0.0))
+    if abs(reste) < 0.001:
+        return False
+    a, b = lg["aval"], lg["amont"]
+    k = math.cos(math.radians(float(a[0])))
+    ux, uy = (float(b[1]) - float(a[1])) * k, float(b[0]) - float(a[0])
+    n = math.hypot(ux, uy)
+    dlat, dlon = -ux / n * reste / 111320.0, uy / n * reste / 111320.0 / k
+    for c in ("aval", "amont"):
+        lg[c] = [round(float(lg[c][0]) + dlat, 7), round(float(lg[c][1]) + dlon, 7)]
+    lg["axe"] = [[round(float(q[0]) + dlat, 7), round(float(q[1]) + dlon, 7)] for q in lg["axe"]]
+    lg["decalage_droite"] = float(m)
+    return True
+
+
 def ajouter_ligne(releve: Path, cle: str, d: dict) -> None:
     """Écrit la remontée `cle`, absente de la carte, sur le relief du relevé (rejouable)."""
     import numpy as np
@@ -548,6 +569,8 @@ def completer(releve: Path, complements: dict) -> dict:
             change = False
             if "decalage_aval_droite" in regl:
                 change = decaler_aval(releve, lg, regl["decalage_aval_droite"]) or change
+            if "decalage_droite" in regl:
+                change = decaler_ligne(lg, regl["decalage_droite"]) or change
             if regl.get("inverse") is True:
                 change = inverser(lg) or change
             # (après le retournement : on joint la gare aval du sens de marche ; un tronçon du dessous retourné vient avant)
