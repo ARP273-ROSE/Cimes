@@ -71,7 +71,8 @@
 - [ ] R46 (tk30_) guides de file : un seul parcours continu de l'entrée à l'embarquement, borne des forfaits dedans, rien en travers ; contrôlé sur tous les téléskis, puis sur les télésièges
 - [ ] R49 (pe30_) même cabine de 1974 (ACL 6 places) sur Charlannes et les deux tronçons de La Grave : reportages 3058 et 15, pince fixe et chariot propres à chaque ligne
 - [ ] R50 (tp30_) Charlannes : vrai pylône (chevalet vert, sabots courbes, contrepoids dedans, 25 m) et ouvrage de compression de la gare du bas, d'après le reportage 3058
-- [ ] R54 (ga30_) garages visibles : aucun véhicule ne disparaît ni n'apparaît sous les yeux du joueur ; Tovière d'abord (reportage 5537, garage souterrain en haut), puis les 209 lignes à garage, avec la pièce de la Perdrix 1974 (R44) ; sans place crédible, les véhicules restent sur le câble et le jeu le dit
+- [ ] R54 (ga30_) garages visibles : aucun véhicule ne disparaît ni n'apparaît sous les yeux du joueur ; Tovière d'abord (reportage 5537, garage souterrain en haut), puis les 209 lignes à garage, avec la pièce de la Perdrix 1974 (R44) ; sans place crédible, les véhicules restent sur le câble et le jeu le dit. Joueur à bord pendant le rangement : sa cabine suit les autres jusqu'au garage, il peut en descendre et ressortir, ou rallumer et repartir
+- [ ] R55 (ve30_) Vanoise Express repris de bout en bout : cotes, cabine à deux étages, suspente, chariot, câbles, gares et fonctionnement ; reportage 155 et documents publics, planches photo / jeu pièce par pièce
 
 **2.6 Logos** (lo30_ : inventaire et dessins d'abord ; pose sur les cabines quand 2.1 et 2.2 les libèrent)
 - [ ] R1 logos partout comme en vrai : inventaire par station sur photos, puis cabines, sièges, gares, panneaux ; redessinés par nous
