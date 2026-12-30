@@ -56,6 +56,7 @@ const DEMI_TRACE: float = 2.0
 const TALUS: float = 12.0
 const PAS: float = 2.5                      # (5 m : la cassure aux pylônes échappait à la trace, canne à fond)
 const CASE: float = 50.0
+const CASE_SOL: float = 10.0                 # _cases (hauteur) : cinq fois moins de segments à examiner par lecture du sol
 const LEVE: float = 0.04                    # le dessus du couloir, juste au-dessus du relief (pas de scintillement)
 
 var relief: Node = null
@@ -453,9 +454,20 @@ func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 	var bb: Rect2 = Rect2(pts[0], Vector2.ZERO)
 	for v in pts:
 		bb = bb.expand(v)
+	# ouvrages qui peuvent agir sur chaque segment (hauteur) : leur raccord touche la largeur du talus
+	var fixes_seg: Array = []
+	for s0 in range(pts.size() - 1):
+		var rs: Rect2 = Rect2(pts[s0], Vector2.ZERO).expand(pts[s0 + 1]).grow(DEMI_TRACE + TALUS + 1.0)
+		fixes_seg.append(fixes.filter(func(fx: Array) -> bool:
+			if float(fx[1]) <= 0.0:
+				return false
+			var rf: Rect2 = Rect2((fx[0] as PackedVector2Array)[0], Vector2.ZERO)
+			for v2 in fx[0]:
+				rf = rf.expand(v2)
+			return rf.grow(float(fx[1]) + 0.01).intersects(rs)))
 	var ic: int = couloirs.size()
 	couloirs.append({"cle": cle, "pts": pts, "t": t, "rect": bb.grow(DEMI_TRACE + TALUS + 1.0), "a": a, "dir": dirh,
-		"L": L, "coude": coude, "troncons": [], "appuis": appuis, "dz": dz, "gs": gs, "cable": cable_ds, "croises": croises, "pieces": pieces, "fixes": fixes, "y_gare": y_gare})
+		"L": L, "coude": coude, "troncons": [], "appuis": appuis, "dz": dz, "gs": gs, "cable": cable_ds, "croises": croises, "pieces": pieces, "fixes": fixes, "fixes_seg": fixes_seg, "y_gare": y_gare})
 	resume.append([cle, l_rel, rel])
 	for s in range(pts.size() - 1):
 		var sa: Rect2 = Rect2(pts[s], Vector2.ZERO).expand(pts[s + 1]).grow(DEMI_TRACE + 1.0)
@@ -468,8 +480,8 @@ func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 		if is_nan(t[s]) and is_nan(t[s + 1]):
 			continue
 		var sb: Rect2 = Rect2(pts[s], Vector2.ZERO).expand(pts[s + 1]).grow(DEMI_TRACE + TALUS + 1.0)
-		for cx in range(floori(sb.position.x / CASE), floori(sb.end.x / CASE) + 1):
-			for cz in range(floori(sb.position.y / CASE), floori(sb.end.y / CASE) + 1):
+		for cx in range(floori(sb.position.x / CASE_SOL), floori(sb.end.x / CASE_SOL) + 1):
+			for cz in range(floori(sb.position.y / CASE_SOL), floori(sb.end.y / CASE_SOL) + 1):
 				var c: Vector2i = Vector2i(cx, cz)
 				if not _cases.has(c):
 					_cases[c] = []
@@ -478,49 +490,53 @@ func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 
 ## Hauteur du couloir en (x, z) au-dessus du relief `base` (déjà connu), ou NAN hors des couloirs relevés.
 func hauteur(x: float, z: float, base: float) -> float:
-	var lst: Variant = _cases.get(Vector2i(floori(x / CASE), floori(z / CASE)))
+	var lst: Variant = _cases.get(Vector2i(floori(x / CASE_SOL), floori(z / CASE_SOL)))
 	if lst == null:
 		return NAN
 	var q: Vector2 = Vector2(x, z)
-	var best: float = NAN
+	# Le segment le plus proche d'abord : lui seul compte (le bout du segment voisin, pris pour un talus, imposait son
+	# niveau à 5 m de là — dents de scie de 2 à 3 m le long de la trace). Son niveau ensuite, une seule fois : talus et
+	# ouvrages des gares étaient recalculés pour chaque segment voisin, 80 à 120 µs par lecture du sol sous un téléski.
+	var best: Dictionary = {}
+	var best_s: int = -1
+	var best_u: float = 0.0
 	var best_lat: float = INF
 	for e in lst:
-		var c: Dictionary = couloirs[int(e[0])]
-		var s: int = e[1]
-		var pts: PackedVector2Array = c["pts"]
-		var t: PackedFloat32Array = c["t"]
-		var p0: Vector2 = pts[s]
-		var p1: Vector2 = pts[s + 1]
-		var ab: Vector2 = p1 - p0
-		var u: float = clampf((q - p0).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
-		var lat: float = q.distance_to(p0 + ab * u)
-		if lat > DEMI_TRACE + TALUS:
+		var ce: Dictionary = couloirs[int(e[0])]
+		var se: int = e[1]
+		var pts: PackedVector2Array = ce["pts"]
+		var p0: Vector2 = pts[se]
+		var ab: Vector2 = pts[se + 1] - p0
+		var ue: float = clampf((q - p0).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+		var late: float = q.distance_to(p0 + ab * ue)
+		if late > DEMI_TRACE + TALUS or late >= best_lat - 1e-4:
 			continue
-		var t0: float = t[s]
-		var t1: float = t[s + 1]
-		var niv: float
-		if is_nan(t0) and is_nan(t1):
+		var te: PackedFloat32Array = ce["t"]
+		if is_nan(te[se]) and is_nan(te[se + 1]):
 			continue
-		elif is_nan(t0):
-			niv = lerpf(base, t1, u)            # (bout du tronçon relevé : raccord le long de l'axe)
-		elif is_nan(t1):
-			niv = lerpf(t0, base, u)
-		else:
-			niv = lerpf(t0, t1, u)
-		# (talus à la mesure de la neige déplacée : les pistes voisines gardent leur relief)
-		var dz: PackedFloat32Array = c["dz"]
-		var talus: float = clampf(PENTE_TALUS * lerpf(absf(dz[s]), absf(dz[s + 1]), u), 4.0, TALUS)
-		var w: float = 1.0 - smoothstep(DEMI_TRACE, DEMI_TRACE + talus, lat)
-		for fx in c["fixes"]:
-			if float(fx[1]) > 0.0:
-				w *= smoothstep(0.0, float(fx[1]), ReliefBuilder._dist_poly(q, fx[0]))          # (rien ne bouge au bord)
-		var h: float = lerpf(base, niv, w)
-		# (le segment le plus proche : le bout du segment voisin, pris pour un talus, imposait son niveau à 5 m de
-		# là — dents de scie de 2 à 3 m le long de la trace)
-		if lat < best_lat - 1e-4:
-			best_lat = lat
-			best = h
-	return best
+		best = ce
+		best_s = se
+		best_u = ue
+		best_lat = late
+	if best_s < 0:
+		return NAN
+	var t0: float = best["t"][best_s]
+	var t1: float = best["t"][best_s + 1]
+	var niv: float
+	if is_nan(t0):
+		niv = lerpf(base, t1, best_u)            # (bout du tronçon relevé : raccord le long de l'axe)
+	elif is_nan(t1):
+		niv = lerpf(t0, base, best_u)
+	else:
+		niv = lerpf(t0, t1, best_u)
+	# (talus à la mesure de la neige déplacée : les pistes voisines gardent leur relief)
+	var dz: PackedFloat32Array = best["dz"]
+	var talus: float = clampf(PENTE_TALUS * lerpf(absf(dz[best_s]), absf(dz[best_s + 1]), best_u), 4.0, TALUS)
+	var w: float = 1.0 - smoothstep(DEMI_TRACE, DEMI_TRACE + talus, best_lat)
+	if w > 0.0:
+		for fx in best["fixes_seg"][best_s]:
+			w *= smoothstep(0.0, float(fx[1]), ReliefBuilder._dist_poly(q, fx[0]))          # (rien ne bouge au bord)
+	return lerpf(base, niv, w)
 
 
 ## Distance de `q` au sol fixe le plus proche : [polygone, raccord], ouvrages des gares.
