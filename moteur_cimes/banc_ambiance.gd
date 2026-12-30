@@ -77,7 +77,7 @@ func _annexes_pretes() -> bool:
 		amb.call("suivre_etat")
 		var b: Node3D = (amb.get("barrieres") as Dictionary).get(ip)
 		var sk: Node = dom.get("skieurs")
-		if n < 1 or b == null or not b.visible or b.get_child_count() != 2:
+		if n < 1 or b == null or not b.visible or b.get_child_count() != 3:
 			_faute("piste « %s » fermée : pas de barrière visible" % nom)
 		if not dom.call("piste_fermee", ip) or sk == null or not (sk.get("pistes_fermees") as Dictionary).has(ip):
 			_faute("piste « %s » fermée : le jeu ne la tient pas pour fermée" % nom)
