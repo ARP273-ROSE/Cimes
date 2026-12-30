@@ -98,7 +98,6 @@ fût, côté amont, tenu par un cordon noir lacé en zigzag [PH].
 | Limite du damé : manchon orange en tête des jalons du bord droit en descendant | usage courant, source non vérifiée (ESTIMÉ) | jalons de piste existants (un tous les 40 m de chaque côté, à la couleur de la piste), manchon de 30 cm à droite. Le bourrelet de neige au bord du damé [PH] est un essai non concluant, hors service (`--bourrelet` pour le voir) |
 | Ralentir, banderole haute orange (triangle de croisement, quatre langues) sur deux piquets rouges | [PH] ; 0,96 × 1,28 m ESTIMÉ | 18 m en amont de chaque triangle de croisement, au même bord ; et au bord gauche, en face de la banderole large, avant une gare |
 | Botte de jalons de rechange, noirs à tête orange, appuyée au matelas d'un mât de directions | [PH] | un mât sur trois |
-
 | Remontée fermée : banderole FERMÉ (CLOSED) blanche entre deux piquets, un sens interdit à chaque bout | dessin et cotes ESTIMÉS (photos) | en travers de l'entrée de la file ou devant la porte de la gare, dès l'ordre de fermeture ; ôtée à la réouverture (`banderole_fermee.gd`) |
 
 Fermer ou rouvrir une piste en jeu : appui long (0,6 s) sur son tracé dans la carte du jeu ; un disque rouge barré marque
