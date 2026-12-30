@@ -616,6 +616,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			e["diametre_porteur"] = float(v["diametre_porteur"])
 		if _nombre_dans((v as Dictionary).get("tension_h"), 1.0e5, 1.0e7):
 			e["tension_h"] = float(v["tension_h"])
+		# porteurs ancrés aux deux bouts, sans contrepoids (Telepherique.porteurs_ancres) : tension_h est alors celle à vide
+		if (v as Dictionary).get("porteurs_ancres") is bool:
+			e["porteurs_ancres"] = v["porteurs_ancres"]
 		if _nombre_dans((v as Dictionary).get("masse_porteur"), 2.0, 80.0):
 			e["masse_porteur"] = float(v["masse_porteur"])
 		if (v as Dictionary).get("chariot") is String and String(v["chariot"]) in ["rouge", "gris"]:
