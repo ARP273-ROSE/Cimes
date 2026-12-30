@@ -65,7 +65,10 @@
 - [ ] R37 Perdrix 1974 : grande vitesse 3,4 m/s au pupitre et pour ranger les cabines, marche normale 2,5 m/s (reportage 1082) ; aucun changement de forme
 - [ ] R38 Perdrix, pylône 2 : galets de compression à vérifier sur photos et par le calcul, pour la télécabine de 1974 et pour le funitel (funitel : fu30_)
 - [ ] R42 (tk30_) retirer les deux demi-cercles en tête des pylônes de téléskis débrayables, qui n'existent pas
-- [ ] R43 (fe30_) fermeture : plus personne n'entre, sur aucun type ; banderole « fermé » devant l'entrée ; un téléski tourne jusqu'à la dernière perche rembobinée, puis s'arrête
+- [x] R43 (20a53b0, ca6ee20 ; en local) fermeture : plus personne n'entre, sur aucun type ; banderole « fermé » devant l'entrée ; un téléski tourne jusqu'à la dernière perche rembobinée, puis s'arrête
+  - Essais : Perdrix 1974 complète (0 montée après l'ordre, arrêt à 1266 s, 111 cabines rangées, réouverture), 3S Perdrix, fermeture automatique, station déjà fermée à l'arrivée, garage de Tovière ; banderoles vues en images
+  - [ ] RESTE, avec la Perdrix (pe30_) : au retour à la petite vitesse, 98 cabines disparaissent et reviennent d'un coup (`marche_changee`) ; vent : par beau temps la Perdrix et les Moutons restent à 40 % de leur vitesse (rafales à 16), seuil à vérifier
+  - [ ] RESTE : perche de la Bleue dehors à l'arrivée dans une station fermée ; cycle complet des téléskis, de la Falaise, du téléphérique et du Capucin à refaire après fusion ; deux vrais joueurs, nuit, coût en images
 - [ ] R44 (pe30_) garages de la Perdrix 1974 : demi-tours ajoutés du côté où le plan n'en montre pas, rail continu ; rangement vérifié par le vrai bouton avec le paquet seul. Garage du bas : SIX voies, décidé par l'utilisateur le 30/12 (le plan en montre quatre, trop peu pour environ 70 cabines)
 - [ ] R45 (pe30_) Perdrix 1974, gare du haut : roue de retour et quatre poulies du contrepoids remises à leur vraie place, d'après le plan et les deux photos, comparées du même point de vue
 - [ ] R46 (tk30_) guides de file : un seul parcours continu de l'entrée à l'embarquement, borne des forfaits dedans, rien en travers ; contrôlé sur tous les téléskis, puis sur les télésièges
