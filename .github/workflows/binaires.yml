@@ -256,6 +256,14 @@ jobs:
           done
           grep -q '^\[serveurs\]' sortie/windows/moteur_exporte/serveurs.cfg || { echo "::error::serveurs.cfg sans [serveurs]"; exit 1; }
           echo "serveurs.cfg posé ($(grep -c '=' sortie/windows/moteur_exporte/serveurs.cfg) adresse(s))"
+          # clés attendues : présente ou absente, sans jamais montrer la valeur ; une absence avertit et ne bloque rien
+          for cle in relais collecte; do
+            if grep -Eq "^[[:space:]]*${cle}[[:space:]]*=[[:space:]]*\"[^\"]+\"" sortie/windows/moteur_exporte/serveurs.cfg; then
+              echo "clé ${cle} : présente"
+            else
+              echo "::warning::clé ${cle} : absente ou vide dans les réglages des serveurs (fonction coupée)"
+            fi
+          done
       - name: Outil et stations
         shell: bash
         env:
