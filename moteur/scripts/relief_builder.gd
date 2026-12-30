@@ -1821,7 +1821,7 @@ func _recalage_pas(job: Dictionary, fin_us: int) -> bool:
 ## Sol sans la fenêtre fine (celui sur lequel les objets du domaine sont posés au chargement).
 func hauteur_sol_ref(x: float, z: float) -> float:
 	if not _f_active or _h_aff0.is_empty():
-		return hauteur_sol(x, z)
+		return hauteur_relief(x, z)
 	for k in _pieces_case(x, z):
 		if (_pieces[k][0] as Rect2).has_point(Vector2(x, z)):
 			var tp: Array = terrain_piece(x, z, true)
@@ -1836,9 +1836,9 @@ func hauteur_sol_ref(x: float, z: float) -> float:
 	return _tri_sur(_h_aff0, x, z)
 
 
-## Écart du sol affiché au sol de référence (0 hors de la fenêtre fine).
+## Écart du sol affiché au sol de référence (0 hors de la fenêtre fine et des terrains posés par les édifices).
 func ecart_sol(x: float, z: float) -> float:
-	if not _f_active or _h_aff0.is_empty():
+	if (not _f_active or _h_aff0.is_empty()) and (_sols_edifices.is_empty() or is_nan(sol_edifices(x, z))):
 		return 0.0
 	return hauteur_sol(x, z) - hauteur_sol_ref(x, z)
 
@@ -4014,10 +4014,10 @@ func set_hiver(f: float) -> void:
 ## de scie et angles à l'arrivée en gare (Loyes P15-P17, Fontaine Froide P9-P10).
 func hauteur_ligne(x: float, z: float) -> float:
 	if _pas <= 1 or _h25.is_empty() or _etape < 1:
-		return hauteur_sol(x, z)
+		return hauteur_relief(x, z)
 	for k in _pieces_case(x, z):
 		if (_pieces[k][0] as Rect2).has_point(Vector2(x, z)):
-			return hauteur_sol(x, z)
+			return hauteur_relief(x, z)
 	# (trace d'un TKD : le sol affiché, fin — là où la trace colle au relief (rien de relevé), le relief à 25 m passait
 	# jusqu'à 5 m au-dessus de la neige, des bosses fantômes sous le câble : pylônes relevés à 6,5 m et câble à 8-9 m
 	# des hanches au Chardonnet et à la Combe Folle, la perche ne tenait plus le skieur, 28/11/2026)
@@ -4025,7 +4025,7 @@ func hauteur_ligne(x: float, z: float) -> float:
 	# pas ; avant, à 50 m au calcul de la ligne puis à 25 m la fenêtre passée, les têtes des pylônes du Chardonnet
 	# sortaient de 1 à 3 m de la neige : « on skie quasiment en haut du pylône », 28/11/2026)
 	if couloirs != null and couloirs.sur_trace(x, z):
-		return hauteur_sol(x, z)
+		return hauteur_relief(x, z)
 	var h25: float = _tri_sur(_h25, x, z, 1)
 	if couloirs != null:
 		var hc2: float = couloirs.hauteur(x, z, h25)
@@ -4042,7 +4042,18 @@ func hauteur_sol_fenetre(x: float, z: float) -> float:
 	return _hauteur_tri(x, z)
 
 
+## Le sol qu'on voit et qu'on touche : terrain posé par un édifice, sinon le relief de la station. LA fonction à appeler
+## pour poser ou suivre quelque chose (skieur, dépose, jalon, dameuse, joueur du réseau).
 func hauteur_sol(x: float, z: float) -> float:
+	if _sols_rect.has_point(Vector2(x, z)):
+		var he: float = sol_edifices(x, z)
+		if not is_nan(he):
+			return he
+	return hauteur_relief(x, z)
+
+
+## Le relief de la station seul (pièces fines des gares et traces comprises), sans les terrains posés par les édifices.
+func hauteur_relief(x: float, z: float) -> float:
 	if _etape < 1:
 		return -INF
 	for k in _pieces_case(x, z):
@@ -4057,6 +4068,70 @@ func hauteur_sol(x: float, z: float) -> float:
 		if not is_nan(hc):
 			return hc
 	return hb
+
+
+## Terrains posés par la station autour d'un édifice (pièce « relief » solide, EdificesDomaine) : le relief y est percé,
+## c'est eux qu'on voit et qu'on touche. hauteur_sol les connaît ; hauteur_ligne et hauteur_sol_ref non (les lignes et le
+## balisage sont calculés avant eux : le balisage est reposé dessus par sol_modifie et ecart_sol).
+## [clé, emprise en plan, repère inverse, nx, nz, pas, hauteurs (< 0 : trou), altitude] ; repère : premier nœud à l'origine.
+var _sols_edifices: Array = []
+var _sols_rect: Rect2 = Rect2()          # leur emprise commune (vide : aucun)
+
+
+func poser_sol_edifice(cle: String, pose: Transform3D, nx: int, nz: int, pas: float, hs: PackedFloat32Array) -> void:
+	var r: Rect2 = Rect2(pose.origin.x, pose.origin.z, 0.0, 0.0)
+	for q in [Vector3((nx - 1) * pas, 0, 0), Vector3(0, 0, (nz - 1) * pas), Vector3((nx - 1) * pas, 0, (nz - 1) * pas)]:
+		var w: Vector3 = pose * (q as Vector3)
+		r = r.expand(Vector2(w.x, w.z))
+	# (tableau refait et non complété : d'autres fils le lisent)
+	_sols_edifices = _sols_edifices.filter(func(e: Array) -> bool: return e[0] != cle) + [[cle, r, pose.affine_inverse(), nx, nz, pas, hs, pose.origin.y]]
+	_sols_rect = r if _sols_edifices.size() == 1 else _sols_rect.merge(r)
+	sol_modifie.emit(r)
+
+
+func retirer_sol_edifice(cle: String) -> void:
+	for e in _sols_edifices:
+		if e[0] == cle:
+			_sols_edifices = _sols_edifices.filter(func(q: Array) -> bool: return q[0] != cle)
+			sol_modifie.emit(e[1])
+			return
+
+
+## Emprises en plan de ces terrains.
+func rects_sols_edifices() -> Array:
+	return _sols_edifices.map(func(e: Array) -> Rect2: return e[1])
+
+
+## Hauteur du terrain d'édifice en (x, z), NAN s'il n'y en a pas.
+func sol_edifices(x: float, z: float) -> float:
+	for e in _sols_edifices:
+		if (e[1] as Rect2).has_point(Vector2(x, z)):
+			var h: float = _sol_edifice(e, x, z)
+			if not is_nan(h):
+				return h
+	return NAN
+
+
+## Hauteur de ce terrain en (x, z), sur les mêmes triangles que le dessin ; NAN dehors ou dans un trou.
+func _sol_edifice(e: Array, x: float, z: float) -> float:
+	var q: Vector3 = (e[2] as Transform3D) * Vector3(x, 0.0, z)
+	var u: float = q.x / float(e[5])
+	var v: float = q.z / float(e[5])
+	var i: int = floori(u)
+	var j: int = floori(v)
+	var nx: int = e[3]
+	if i < 0 or j < 0 or i >= nx - 1 or j >= int(e[4]) - 1:
+		return NAN
+	var hs: PackedFloat32Array = e[6]
+	var a: float = hs[j * nx + i]
+	var b: float = hs[j * nx + i + 1]
+	var c: float = hs[(j + 1) * nx + i]
+	var d: float = hs[(j + 1) * nx + i + 1]
+	if minf(minf(a, b), minf(c, d)) < 0.0:
+		return NAN
+	u -= i
+	v -= j
+	return float(e[7]) + (a + (b - a) * u + (d - b) * v if u >= v else a + (c - a) * v + (d - c) * u)
 
 
 ## Normale lissée du sol (différences centrées sur ± e mètres).

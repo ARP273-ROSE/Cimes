@@ -670,8 +670,37 @@ func _fondre_relief(hs: PackedFloat32Array, nx: int, nz: int, pas: float, c: Vec
 				continue
 			var x: Vector3 = Vector3((i - (nx - 1) * 0.5) * pas, 0.0, (j - (nz - 1) * 0.5) * pas) + c
 			var o: Vector3 = _pose_ed * x
-			var h: float = float(relief.call("hauteur_sol", o.x, o.z)) - _pose_ed.origin.y - c.y + 0.03
+			var h: float = float(relief.call("hauteur_relief", o.x, o.z)) - _pose_ed.origin.y - c.y + 0.03
 			hs[j * nx + i] = maxf(lerpf(h, hs[j * nx + i], smoothstep(0.0, fondu, d)), 0.0)
+
+
+## Ce terrain est connu de tout ce qui demande la hauteur du sol (skieurs, dépose, bancs) : ReliefBuilder.hauteur_sol.
+func _poser_sol(hs: PackedFloat32Array, nx: int, nz: int, pas: float, c: Vector3) -> void:
+	var relief: Object = _main.get("relief") if _main != null else null
+	if relief == null or not is_finite(_pose_ed.origin.y) or not relief.has_method("poser_sol_edifice"):
+		return
+	var pose: Transform3D = Transform3D(_pose_ed.basis, _pose_ed * (c - Vector3((nx - 1) * pas * 0.5, 0.0, (nz - 1) * pas * 0.5)))
+	relief.call("poser_sol_edifice", "%.1f,%.1f" % [pose.origin.x, pose.origin.z], pose, nx, nz, pas, hs.duplicate())
+
+
+## Normale de la surface au point `q` (repère du premier nœud) : pentes centrées des quatre nœuds voisins, mêlées.
+static func _normale_lisse(hs: PackedFloat32Array, nx: int, nz: int, pas: float, q: Vector3) -> Vector3:
+	var i: int = clampi(floori(q.x / pas), 0, nx - 2)
+	var j: int = clampi(floori(q.z / pas), 0, nz - 2)
+	var u: float = clampf(q.x / pas - i, 0.0, 1.0)
+	var v: float = clampf(q.z / pas - j, 0.0, 1.0)
+	var g: Vector2 = Vector2.ZERO
+	for k in range(4):
+		var a: int = i + (k & 1)
+		var b: int = j + (k >> 1)
+		var w: float = (u if k & 1 else 1.0 - u) * (v if k >> 1 else 1.0 - v)
+		var h: float = hs[b * nx + a]
+		var x0: float = hs[b * nx + maxi(a - 1, 0)]
+		var x1: float = hs[b * nx + mini(a + 1, nx - 1)]
+		var z0: float = hs[maxi(b - 1, 0) * nx + a]
+		var z1: float = hs[mini(b + 1, nz - 1) * nx + a]
+		g += w * Vector2((x1 if x1 >= 0.0 else h) - (x0 if x0 >= 0.0 else h), (z1 if z1 >= 0.0 else h) - (z0 if z0 >= 0.0 else h)) / (2.0 * pas)
+	return Vector3(-g.x, 1.0, -g.y).normalized()
 
 
 ## Pièce « rocher » (voir en tête) : maillage et collision (le maillage lui-même). Faux si elle est mal formée.
@@ -914,8 +943,12 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 					return false
 				hs[k] = float(hh[k])
 			# (« fondu » : largeur en m de la bande où le bord rejoint le relief AFFICHÉ de la station, fin ou large)
+			var lisse: bool = false
 			if _nombre(p.get("fondu"), 1.0, 60.0):
+				lisse = true
 				_fondre_relief(hs, nx, nz, pas_r, c, float(p["fondu"]))
+			if solide:
+				_poser_sol(hs, nx, nz, pas_r, c)
 			var plat: RefCounted = F.surf(surfaces, _mat(p.get("m_plat", p.get("m"))))
 			var autre: RefCounted = F.surf(surfaces, _mat(p.get("m_variante", p.get("m"))))
 			var o: Vector3 = (c as Vector3) - Vector3((nx - 1) * pas_r * 0.5, 0.0, (nz - 1) * pas_r * 0.5)
@@ -941,7 +974,11 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 						var raide: RefCounted = autre if _bruit(Vector3(g.x / 7.0, g.y / 26.0, g.z / 7.0)) > 0.56 else m
 						if gal.is_empty():
 							var v3: Vector3 = Vector3(ny[k00], ny[k00 + nx + 1], ny[k00 + nx]) if t3[2] == q01 else Vector3(ny[k00], ny[k00 + 1], ny[k00 + nx + 1])
+							var n0: int = plat.n.size()
 							_tri_neige(plat, raide, t3, v3 - Vector3.ONE * PLAT_NY)
+							if lisse:                     # (la neige se lit sans facettes, comme celle de la station)
+								for kn in range(n0, plat.n.size()):
+									plat.n[kn] = _normale_lisse(hs, nx, nz, pas_r, plat.v[kn] - o)
 							continue
 						# (galeries : le triangle est redécoupé au bord des boîtes, ce qui reste est dessiné et porte)
 						var reste: PackedVector3Array = CollisionsJeu.hors_volumes(PackedVector3Array([t3[0], t3[1], t3[2]]), gal)
