@@ -113,6 +113,8 @@ var ecart_funitel: float = 0.0
 ## Funitel à va-et-vient : barres de liaison du cadre vers la cabine de devant (x) et de derrière (y) du même train,
 ## demi-écart des deux cabines (m) ; 0 : pas de voisine, ou train sans liaison (CabineFunitel.cadre).
 var lien: Vector2 = Vector2.ZERO
+## Couleur des ressorts de pince imposée par la cabine de funitel (CabineFunitel.FICHES) ; vide : celle du constructeur.
+var ressort_pince: String = ""
 ## Cabine sans tige de guidage ni roulement (télécabine pulsée : pince fixe sous le chariot, LigneRemontee.chariot_pulse).
 var sans_tige: bool = false
 ## Petite cabine de la télécabine pulsée (Panoramic Mont-Blanc) : Omega III de 4 places d'après photographies, caisse
@@ -727,6 +729,8 @@ func _pince_debrayable_dans(p: Node3D) -> Node3D:
 	var rc: String = "bleu_ressort" if pince_a108 else _couleur_ressorts()
 	if rc == "rouge_ressort" and constructeur() != "bartholet":
 		rc = "ressort_gris"
+	if ressort_pince != "":
+		rc = ressort_pince                # (funitels : couleur relevée ligne par ligne)
 	# pince à pièces séparées du dépôt (PinceCable.debrayable_glb) ; sans le fichier, le dessin ci-dessous
 	var pg: Array = PinceCable.debrayable_glb(self, p, corps_m, rc)
 	if not pg.is_empty():
@@ -1226,6 +1230,8 @@ func vers_monde(p: Vector3) -> Vector3:
 func inclinaison(a: float) -> void:
 	if _pince != null:
 		_pince.rotation.x = a
+		if ecart_funitel > 0.0 and _susp != null:
+			_susp.position = Vector3(0, pivot.y * cos(a), pivot.y * sin(a))      # (l'axe de la cabine est porté par le cadre)
 	elif _levier_tkd != null and not is_equal_approx(a, _pente_tkd):
 		_pente_tkd = a
 		poser_attache_tkd()

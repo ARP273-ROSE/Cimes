@@ -4250,8 +4250,6 @@ func _etape_noyau(delta: float) -> void:
 	if tricable() and _corps_proche:
 		for i3 in range(mini(ss.size(), _vehicules.size())):
 			_articuler_chariot_3s(i3)
-	if funitel():
-		CadreFunitel.suivre(self)
 	if jumele():
 		# tronçons jumelés : en gare, contour extérieur et traversée de la gare
 		# intermédiaire (_pos_vehicule) — reposés en GDScript, sans balancement
@@ -4288,6 +4286,8 @@ func _etape_noyau(delta: float) -> void:
 				for m2 in _mats_charges():
 					m2.set_shader_parameter("zone_loc", _zone_loc)
 			_charges = listes
+	if funitel():
+		CadreFunitel.suivre(self)         # (après les charges de cette image : celles d'avant sont 10 cm derrière la cabine)
 
 
 ## Véhicules lointains en MultiMesh (relevés de l'iPad du 27/10/2026 : le dessin

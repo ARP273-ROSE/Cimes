@@ -57,20 +57,49 @@ func _finir() -> void:
 func _y_dessine(d: float, dc: float, m: bool) -> float:
 	_lg._fleche_affichee(dc, m)                  # (table des sommets)
 	var zc: float = _demi
-	var cibles: Array = [dc] if zc <= 0.0 else [dc - zc, dc + zc]
+	# recopie du nuanceur (accrocher, puis fleche_points), avec les charges qu'on lui a données
+	var ch: Array = []
+	var nb: int = int(_lg._mat_cable.get_shader_parameter("n_charges_m" if m else "n_charges_d"))
+	var q: PackedVector4Array = _lg._mat_cable.get_shader_parameter("charges_m" if m else "charges_d")
+	for k in range(nb):
+		var c4: Vector4 = q[k / 2]
+		ch.append(Vector2(c4.x, c4.y) if k % 2 == 0 else Vector2(c4.z, c4.w))
+	var ap: PackedFloat32Array = _lg._appuis
 	var e: Array = _lg._d_sommets[0 if m else 1]
 	var t: PackedFloat32Array = e[0]
 	var pts: Array = []
 	var j: int = t.bsearch(dc)
-	var w: float = _w_charge(dc, m)
 	for i in range(maxi(j - 9, 0), mini(j + 9, t.size())):
 		var x: float = t[i]
-		var y: float = e[1][i]
-		for c in cibles:
-			if float(e[3][i]) > 0.0 and absf(t[i] - c) < float(e[3][i]):
-				y = float(e[1][i]) + float(e[2][i]) * (c - t[i])
-				x = c
-		pts.append(Vector2(x, y - _lg._fleche(x, m) + w * 0.5 * maxf(zc - absf(x - dc), 0.0)))
+		zc = _demi / sqrt(1.0 + float(e[2][i]) * float(e[2][i]))
+		var but: float = x
+		var x1: float = 0.0
+		var x2: float = 0.0
+		var mieux: float = float(e[3][i])
+		for k in range(ap.size() - 1):
+			if x >= ap[k] and x <= ap[k + 1]:
+				x1 = ap[k]
+				x2 = ap[k + 1]
+		for c in ch:
+			var a: float = (c as Vector2).x
+			if a <= x1 or a >= x2:
+				continue
+			a += -zc if x < a else zc
+			if a > x1 and a < x2 and absf(a - x) < mieux:
+				mieux = absf(a - x)
+				but = a
+		var y: float = float(e[1][i]) + float(e[2][i]) * (but - x)
+		x = but
+		for k in range(ap.size() - 1):
+			if x >= ap[k] and x <= ap[k + 1]:
+				x1 = ap[k]
+				x2 = ap[k + 1]
+		y -= _lg._fleche(x, m)
+		for c in ch:
+			var b: float = (c as Vector2).x
+			if b > x1 and b < x2:
+				y += (c as Vector2).y * 0.5 * maxf(minf(zc, minf(b - x1, x2 - b)) - absf(x - b), 0.0)
+		pts.append(Vector2(x, y))
 	for i in range(pts.size() - 1):
 		if d >= pts[i].x and d <= pts[i + 1].x:
 			return lerpf(pts[i].y, pts[i + 1].y, (d - pts[i].x) / (pts[i + 1].x - pts[i].x))
@@ -78,18 +107,6 @@ func _y_dessine(d: float, dc: float, m: bool) -> float:
 
 
 var _demi: float = 0.0
-
-
-## P/H de la cabine en dc (charges données au nuanceur).
-func _w_charge(dc: float, m: bool) -> float:
-	var n: int = int(_lg._mat_cable.get_shader_parameter("n_charges_m" if m else "n_charges_d"))
-	var q: PackedVector4Array = _lg._mat_cable.get_shader_parameter("charges_m" if m else "charges_d")
-	for k in range(n):
-		var c: Vector4 = q[k / 2]
-		var a: Vector2 = Vector2(c.x, c.y) if k % 2 == 0 else Vector2(c.z, c.w)
-		if absf(a.x - dc) < 0.6:
-			return a.y
-	return 0.0
 
 
 func _mesurer() -> void:
@@ -105,10 +122,10 @@ func _mesurer() -> void:
 		if -lv.z < 6.0 or -lv.z > _lg.longueur_h() - 6.0:
 			continue                 # (nez : le câble s'y raccorde aux galets de la gare)
 		var m: bool = _lg._cote(lv) == xm
-		_demi = demi0 * cos(v._pince.rotation.x)
+		_demi = demi0
 		for sx in [-1.0, 1.0]:
 			for sz in [-1.0, 1.0]:
-				var p: Vector3 = inv * (v._pince.global_transform * Vector3(sx * v.ecart_funitel * 0.5, 0.0, sz * 1.15))
+				var p: Vector3 = inv * (v._pince.global_transform * Vector3(sx * v.ecart_funitel * 0.5, 0.0, sz * CadreFunitel.DEMI))
 				var ex: float = absf(absf(p.x) - (_lg.voie * 0.5 + (1.0 if absf(p.x) > absf(lv.x) else -1.0) * _lg.e_funitel() * 0.5))
 				var y: float = _y_dessine(-p.z, -lv.z, m)
 				if is_nan(y):
@@ -256,7 +273,7 @@ func _tick() -> void:
 	if vue[1] != "ligne":               # (en gare, depuis l'intérieur de la boucle : murs)
 		c = v.global_position + b * Vector3(-v.ecart_funitel * 0.5, 0.0, 0.0)
 	elif vue[0] == "pince":
-		c += b * (v._pince.basis * Vector3(0, 0, -1.15))
+		c += b * (v._pince.basis * Vector3(0, 0, -CadreFunitel.DEMI))
 	_cam.fov = vue[6]
 	_cam.look_at_from_position(c + b * Vector3(float(vue[3]) * (1.0 if vue[1] == "ligne" else -1.0), vue[4], vue[5]), c + Vector3(0, -0.15, 0), Vector3.UP)
 	if _f == _pris + 12:
