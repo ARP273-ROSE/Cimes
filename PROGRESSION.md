@@ -75,6 +75,7 @@
 - [ ] R55 (ve30_) Vanoise Express repris de bout en bout : cotes, cabine à deux étages, suspente, chariot, câbles, gares et fonctionnement ; reportage 155 et documents publics, planches photo / jeu pièce par pièce
 - [ ] R56 (ar30_) téléphérique de l'Aiguille Rouge (Les Arcs) repris complètement : cabine, bras, chariot, câbles, gares ; aucun reportage local, sources publiques à réunir d'abord
 - [ ] R57 un chantier par téléphérique, gare et cabine (demande du 30/12), un à la fois : liste et méthode dans docs/CHANTIERS_REMONTEES.md ; commence juste après la 0.2.39
+- [ ] R58 La Grave, tronçons 1 et 2 : pylônes et gares à refaire complètement (demande du 30/12) ; premier chantier après la 0.2.39
 - [ ] Pâquerettes (Tignes) : axe trop droit dans la pente, 1,04 m par mètre de 88 à 114 m sous la gare de Tovière contre 0,8 environ à l'IGN ; tracé à reprendre
 - [ ] public des télécabines : glissait debout 3 à 4 m en chaussant puis retombait au sol (trouvé et corrigé en copie par ga30_, à revoir en jeu)
 - [ ] temps de traversée des gares de télécabine : 20 cabines en gare à Tovière contre 16 en vrai, à comparer aux relevés

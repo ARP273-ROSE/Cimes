@@ -15,6 +15,12 @@ Plus de caisse ni de gare passe-partout : chaque grande remontée est refaite po
 
 Tignes – Val d'Isère n'est pas dans les relevés ci-dessous : Grande Motte, Fornet et Olympique (3S) s'y ajoutent.
 
+## Ordre demandé
+
+1. La Grave, tronçons 1 et 2 (Glaciers de La Meije I et II) : tous les pylônes et toutes les gares, puis cabines et chariots.
+2. Finir les chantiers ouverts : Vanoise Express, Aiguille Rouge, funitels.
+3. Les suivantes, au choix de l'utilisateur.
+
 ## tignes-val-disere
 
 - [ ] Grande Motte (téléphérique)
@@ -68,8 +74,8 @@ Tignes – Val d'Isère n'est pas dans les relevés ci-dessous : Grande Motte, F
 ## oisans
 
 - [ ] Alpette-Rousses (téléphérique 160 places)
-- [ ] Glaciers de La Meije I (téléphérique 6 places)
-- [ ] Glaciers de La Meije II (téléphérique 6 places)
+- [ ] Glaciers de La Meije I (téléphérique 6 places) : À REFAIRE COMPLET, pylônes et gares compris (demande du 30/12) ; cabine Sigma EVO6 écrite, à voir (pe30_evo)
+- [ ] Glaciers de La Meije II (téléphérique 6 places) : À REFAIRE COMPLET, pylônes et gares compris (demande du 30/12)
 - [ ] Jandri I (téléporté tricâble (3S) 32 places)
 - [ ] Jandri II (téléporté tricâble (3S) 32 places)
 - [ ] Marmottes 3 (funitel à va-et-vient 32 places)
