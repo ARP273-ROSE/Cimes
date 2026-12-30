@@ -2156,7 +2156,7 @@ func formes_collision(cote_ext: float) -> Array:
 		var dl: float = demi_largeur_tph(teinte) - 0.01           # (parois : 1,51 m ; Aiguille du Midi : 1,30 m)
 		var lx: float = 2.0 * dl - 0.02
 		f.append([Vector3(lx, 0.15, lz), Vector3(0, yt - 0.075, 0), false])
-		f.append([Vector3(lx, 0.10, lz), Vector3(0, -h_susp_tph() - 0.12, 0), false])
+		f.append([Vector3(lx, 0.10, lz), Vector3(0, CabineAiguilleRouge.Y_TOIT - 0.04 if CabineAiguilleRouge.est(teinte) else -h_susp_tph() - 0.12, 0), false])
 		f.append([Vector3(lx, 2.5, 0.06), Vector3(0, yt + 1.25, -lz * 0.5 + 0.01), false])
 		f.append([Vector3(lx, 2.5, 0.06), Vector3(0, yt + 1.25, lz * 0.5 - 0.01), false])
 		f.append([Vector3(0.06, 2.5, lz), Vector3(-cote_ext * dl, yt + 1.25, 0), true])      # (portes des deux côtés)
@@ -4260,6 +4260,8 @@ func _baies_zeta(cab: Node3D) -> void:
 ## poste du conducteur à l'avant, barres de maintien, portes au milieu.
 ## Suspente de la cabine : celle de sa forme sur un porteur (CabineMonoporteur), sinon H_SUSP_TPH.
 func h_susp_tph() -> float:
+	if CabineAiguilleRouge.est(teinte):
+		return CabineAiguilleRouge.H_SUSP
 	return CabineMonoporteur.h_susp(teinte) if porteur_unique and style_tph != "fornet" else H_SUSP_TPH
 
 
@@ -4492,11 +4494,16 @@ func articuler_paires_tph(poses: Array) -> void:
 		return
 	for k in range(poses.size()):
 		(_paires_tph[k] as Node3D).transform = poses[k]
+	if CabineAiguilleRouge.est(teinte):
+		CabineAiguilleRouge.suivre(self)
 
 
 func _cabine_tph() -> void:
 	if nacelle_service:
 		_nacelle_service_tph()
+		return
+	if CabineAiguilleRouge.est(teinte):
+		CabineAiguilleRouge.monter(self)
 		return
 	pivot = Vector3(0, 0.0, 0)
 	var ch: Node3D = Node3D.new()
@@ -5084,6 +5091,8 @@ const PORTE_MIDI_DEBOITE: float = 0.04
 
 
 static func demi_largeur_tph(teinte_: String) -> float:
+	if CabineAiguilleRouge.est(teinte_):
+		return CabineAiguilleRouge.DEMI_LARGEUR
 	if CabineMonoporteur.forme(teinte_) != "":
 		return DEMI_LARGEUR_TPH * CabineMonoporteur.echelle(teinte_).x
 	return DEMI_LARGEUR_MIDI if caisse_midi_modele(teinte_) else DEMI_LARGEUR_TPH

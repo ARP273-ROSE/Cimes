@@ -416,7 +416,7 @@ func _regler_tph(cle: String, profil: Array, pylones: Array, places: int) -> Dic
 ## en bas de caisse au lieu du haut.
 ## Rend la table des teintes ; une entrée mal formée est écartée.
 ## (à partir de « diamant » : cabines de funitel, CabineFunitel.FORMES)
-const FORME_LIVREE: String = "^#[0-9a-fA-F]{6}(#[0-9a-fA-F]{6}){0,3}(/ronde|/trapeze|/bas|/lames|/rivetee|/courte|/diamant|/bandeau|/galbee|/bulle|/bulle_haute|/anguleux|/dmc)?$"
+const FORME_LIVREE: String = "^#[0-9a-fA-F]{6}(#[0-9a-fA-F]{6}){0,3}(/ronde|/trapeze|/bas|/lames|/rivetee|/courte|/diamant|/bandeau|/galbee|/bulle|/bulle_haute|/anguleux|/dmc|/arcs70)?$"
 
 
 static func _livrees(brut: PackedByteArray) -> Dictionary:
@@ -594,6 +594,10 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		var vo: Variant = (v as Dictionary).get("voie")                 # (écart des deux voies, m)
 		if (vo is float or vo is int) and float(vo) >= 3.0 and float(vo) <= 40.0:
 			e["voie_porteurs"] = float(vo)
+		# (voies d'un va-et-vient plus écartées à une gare qu'à l'autre : entraxe à chaque nez, m ; Telepherique.dx_voie)
+		for cvo in ["voie_aval", "voie_amont"]:
+			if _nombre_dans((v as Dictionary).get(cvo), 3.0, 40.0):
+				e[cvo] = float(v[cvo])
 		# téléphérique à cabine à deux niveaux (CabineDeuxEtages) ; à voie unique, une seule cabine en va-et-vient
 		# (Telepherique.voie_unique), ligne voisine à `jumelle_*` m (x signé) qui partage le quai du milieu ; porteurs
 		# (diamètre en mm, tension horizontale d'une voie en N) donnés par la fiche de l'appareil

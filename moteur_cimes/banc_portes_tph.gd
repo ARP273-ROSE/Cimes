@@ -14,6 +14,7 @@ const CABINES: Array = [
 	["Cime Caron", "#c71a1f#404247#404247", {}],
 	["Saulire", "#141417#ededf0#141417", {}],
 	["Preyerand", "#e66114#404247#404247", {}],
+	["Aiguille Rouge (Les Arcs)", "#cc1a1f#ededf0#9ea3a8/arcs70", {}],
 	["Aiguille Rouge, Bellevue, Champéry", "#cc1a1f#ededf0#9ea3a8", {}],
 	["Marmottes 3", "#f1f2f3#e4e6e8#f1f2f3#8d9296/bulle_haute", {}],
 	["Vanoise Express", "", {"deux_etages": true}],

@@ -259,6 +259,11 @@ func _porteurs_en(lg: LigneRemontee, tubes: Array, ds: PackedFloat32Array) -> Ar
 		var d_ini: float = -v[0].z
 		for d in ds:
 			var k: int = floori(d - d_ini + 0.02) * 48
+			# (bouts donnés par la station, « fond_porteur_* » : segments plus longs qu'un mètre au fond de la gare)
+			while k >= 48 and k < v.size() + 48 and (k + 48 > v.size() or -v[k].z > d + 0.05):
+				k -= 48
+			while k >= 0 and k + 96 <= v.size() and -v[k + 48].z <= d:
+				k += 48
 			if k < 0 or k + 48 > v.size():
 				ys.append(NAN)
 				continue

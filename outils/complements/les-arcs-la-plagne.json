@@ -94,6 +94,8 @@
   },
   "tph70_aiguille_rouge": {
    "pylones_retirer": [859],
+   "constructeur": "Habegger",
+   "places": 70,
    "annee": 1981
   },
   "tph15_dahu": {
@@ -423,7 +425,7 @@
  },
  "cabines": {
   "3s_funiplagne_grande_rochette": "#f2f3f4#c4161c#f2f3f4#c4161c/bulle",
-  "tph70_aiguille_rouge": "#cc1a1f#ededf0#9ea3a8"
+  "tph70_aiguille_rouge": "#cc1a1f#ededf0#9ea3a8/arcs70"
  },
  "appareils_a_modeliser": {
   "tph200_vanoise_express_1": {

@@ -74,6 +74,21 @@ func cote_unique() -> float:
 	return -signf(j) if j != 0.0 else 1.0
 
 
+## Téléphérique de l'Aiguille Rouge (livrée « /arcs70 ») : chariot, suspente et caisse de CabineAiguilleRouge.
+var _ar70: int = -1
+
+
+func aiguille_rouge() -> bool:
+	if _ar70 < 0:
+		_ar70 = 1 if CabineAiguilleRouge.est(String(DonneesStation.table("TEINTES_CABINES").get(String(name), ""))) else 0
+	return _ar70 == 1
+
+
+## Écart des deux porteurs d'une voie (m).
+func e_porteurs() -> float:
+	return CabineAiguilleRouge.E_PORTEURS if aiguille_rouge() else VehiculeRemontee.E_PORTEURS_TPH
+
+
 ## Rayon d'un porteur (m) : 25 mm (22 au Fornet) ; sur une voie unique, celui du réglage « diametre_porteur ».
 func r_porteur() -> float:
 	if voie_unique():
@@ -117,6 +132,29 @@ func dx_porteur_tph() -> float:
 func _x_porteur(montee: bool) -> float:
 	var x: float = _x_brin(montee)
 	return x - signf(x) * dx_porteur_tph()
+
+
+## Voies qui s'écartent d'une gare à l'autre (réglages « voie_aval » et « voie_amont », m entre axes aux nez ; le milieu
+## garde « voie ») : ce qu'il faut ajouter à x (celui de _x_brin ou _x_porteur) en d. 0 sans ces réglages, et à voie unique.
+var _voie_bouts: Vector2 = Vector2(NAN, NAN)
+
+
+func dx_voie(d: float, x: float) -> float:
+	if is_nan(_voie_bouts.x):
+		_voie_bouts = Vector2.ZERO if voie_unique() else Vector2(float(reglage("voie_aval", voie)) - voie, float(reglage("voie_amont", voie)) - voie)
+	if _voie_bouts == Vector2.ZERO:
+		return 0.0
+	return signf(x) * 0.5 * lerpf(_voie_bouts.x, _voie_bouts.y, clampf(d / longueur_h(), 0.0, 1.0))
+
+
+## Les points d'un câble (x compté depuis `x0` s'ils sont relatifs) menés sur la voie qui s'écarte.
+func _ecarter(pts: PackedVector3Array, x0: float) -> PackedVector3Array:
+	if dx_voie(0.0, x0) == 0.0 and dx_voie(longueur_h(), x0) == 0.0:
+		return pts
+	var o: PackedVector3Array = PackedVector3Array()
+	for q in pts:
+		o.append(q + Vector3(dx_voie(-q.z, x0), 0, 0))
+	return o
 
 
 ## Tension horizontale d'une voie (deux porteurs, contrepoids aval) : 1,2 MN donnent une flèche de 4 à 6 %
@@ -735,6 +773,8 @@ func construire() -> void:
 		H_CABLE_GARE = VehiculeRemontee.H_CABLE_NACELLE     # (nacelle de service : courte suspente, quai au plancher)
 	elif deux_etages():
 		H_CABLE_GARE = CabineDeuxEtages.h_cable_gare()      # (quai bas au plancher bas)
+	elif aiguille_rouge():
+		H_CABLE_GARE += CabineAiguilleRouge.H_SUSP - VehiculeRemontee.H_SUSP_TPH
 	elif porteur_unique():                                  # (suspente propre à la forme de la cabine)
 		H_CABLE_GARE += CabineMonoporteur.h_susp(String(DonneesStation.table("TEINTES_CABINES").get(String(name), ""))) - VehiculeRemontee.H_SUSP_TPH
 	contenu_prepare = false
@@ -1264,6 +1304,8 @@ func _v_profil(d: float, pr: Dictionary) -> float:
 ## Abscisses (repère du chariot, m) des paires de galets d'une rangée : 6 paires, au pas de 0,84 m au Fornet,
 ## 0,74 m à la Grande Motte (VehiculeRemontee._cabine_tph).
 func _z_paires() -> Array:
+	if aiguille_rouge():
+		return CabineAiguilleRouge.z_paires()
 	var pas: float = float(reglage("pas_galets", 0.74))
 	var o: Array = []
 	var n: int = CabineDeuxEtages.GALETS_PAR_PORTEUR / 2 if deux_etages() else 6
@@ -1313,6 +1355,7 @@ func _placer(i: int) -> void:
 	var d: float = _vehicules[i][1]
 	var montee: bool = i == 0
 	var x: float = _x_brin(montee)
+	x += dx_voie(d, x)
 	# chariot : sur ses balanciers, posés sur le porteur DESSINÉ (sommets tous les mètres) — hauteur moyenne des
 	# paires, pente de la corde des paires de bout
 	var zs: Array = _z_paires()
@@ -1390,6 +1433,7 @@ func _portillons_quai() -> void:
 		var y_q: float = terrain(0.0 if aval else L)
 		for montee in ([true] if voie_unique() else [true, false]):
 			var xv: float = _x_brin(montee)
+			xv += dx_voie(0.0 if aval else L, xv)
 			var segs: Array = []            # [a, b] dans le repère de la ligne, au niveau du quai
 			if deux_etages() and not porte_a_faux(aval):
 				# deux niveaux : un portillon coulissant devant chaque porte, à chaque quai
@@ -1558,7 +1602,7 @@ func _maj_lest() -> void:
 				var y: float = LigneRemontee.chainette(dd, a0.x, a0.y, a1.x, a1.y, H_LEST / W_LEST)
 				y = maxf(y, _sol(x, -dd) + 1.5)
 				pts.append(Vector3(x, y, -dd))
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _tube_lest(pts))
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _tube_lest(_ecarter(pts, x)))
 
 
 ## Tracteur libre (réglage « a_tracteur » = H/w, m ; porte.gd, complément « tracteur ») : un seul tracteur par voie,
@@ -1624,7 +1668,7 @@ func _poser_tracteur() -> void:
 		for k in range(n + 1):
 			pts.append(Vector3(x, 0.0, -L * float(k) / n))
 		var am: ArrayMesh = ArrayMesh.new()
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _tube_lest(pts, r))
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _tube_lest(_ecarter(pts, x), r))
 		var a_ch: float = float(reglage("a_tracteur", 1000.0))
 		var mat: ShaderMaterial = FilPrincipal.demander(func() -> ShaderMaterial:
 			var mc: ShaderMaterial = ShaderMaterial.new()
@@ -1868,7 +1912,7 @@ func _cables_tph() -> void:
 		r_tra = clampf(diametre_cable, 20.0, 80.0) / 2000.0
 	# (réglages « porteurs » : 1 pour un seul porteur par voie ; « cavaliers » : faux pour une ligne qui n'en a pas)
 	var mono: bool = porteur_unique()
-	var e2: float = 0.0 if mono else VehiculeRemontee.E_PORTEURS_TPH * 0.5
+	var e2: float = 0.0 if mono else e_porteurs() * 0.5
 	var n_cav: int = 0 if not bool(reglage("cavaliers", true)) or tracteur_libre() else (4 if fornet else 8)
 	var L: float = longueur_h()
 	for montee in ([true] if voie_unique() else [true, false]):
@@ -1920,6 +1964,7 @@ func _cables_tph() -> void:
 			var p2: PackedVector3Array = PackedVector3Array()
 			for q in por:
 				p2.append(Vector3(x0 + sx * e2, q.y, q.z))
+			p2 = _ecarter(p2, x0)
 			RemonteeKit.tube(c, p2, r_por, "cable", 8, _mat_porteurs)
 		for mo in morceaux:
 			if (mo as PackedVector3Array).size() >= 2:
@@ -1929,6 +1974,7 @@ func _cables_tph() -> void:
 						brin = PackedVector3Array()
 						for q_t in mo:
 							brin.append((q_t as Vector3) + Vector3(dx_t, 0, 0))
+					brin = _ecarter(brin, x0)
 					RemonteeKit.tube(c, brin, r_tra, "cable", 8, _mat_cable)
 		# (une tranche pour les câbles d'un brin, une pour ses cavaliers : 11 ms d'un bloc, relevé du 07/11/2026)
 		await _pause("téléphérique : câbles")
@@ -1943,7 +1989,7 @@ func _cables_tph() -> void:
 				dc += 40.0
 			# cavalier du 3S (demande d'utilisateur du 12/11/2026), recalé à chaque image sur les porteurs fléchis
 			# sous la cabine (il restait à la hauteur du câble à vide : « dans l'hyperespace »)
-			_cavalier(c, x0, dc, montee, e2, -Y_TRACTEUR_TPH)
+			_cavalier(c, x0 + dx_voie(dc, x0), dc, montee, e2, -Y_TRACTEUR_TPH)
 		await _pause("téléphérique : câbles")
 	if voie_unique():
 		_brin_retour(c)
@@ -2064,7 +2110,7 @@ func _sabots_nez(g: Node3D, aval: bool) -> void:
 	var L: float = longueur_h()
 	var y0: float = g.position.y
 	var mono: bool = porteur_unique()
-	var e2: float = 0.0 if mono else VehiculeRemontee.E_PORTEURS_TPH * 0.5
+	var e2: float = 0.0 if mono else e_porteurs() * 0.5
 	var xj: float = 0.12 if mono else e2 + 0.10
 	var n: int = maxi(int(ceil((t1 - t0) / 0.5)), 4)
 	for montee in ([true] if voie_unique() else [true, false]):
@@ -2508,7 +2554,7 @@ func _lq_tph(aval: bool) -> float:
 func _sabots_tph(g: Node3D, aval: bool, y0: float, z_g: float, lq: float, m_poutre: String, m_poteau: String,
 		galet: bool) -> void:
 	var L: float = longueur_h()
-	var e2: float = 0.0 if porteur_unique() else VehiculeRemontee.E_PORTEURS_TPH * 0.5
+	var e2: float = 0.0 if porteur_unique() else e_porteurs() * 0.5
 	var hn: float = float(_h_nez[0 if aval else 1])
 	var t_bout: float = 2.0 * hn + 0.3
 	var h_p: float = 0.75                                   # hauteur du caisson
