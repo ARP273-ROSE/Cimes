@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -118,6 +119,10 @@ def main() -> None:
     # rapports d'incident : l'accord se donne dans le lanceur de Cimes, pas une seconde fois ici
     pns._demander_accord_rapports = lambda *a, **k: None
     accueil_cimes(pns)
+    attendre_ouverture(pns)
+    reprise_en_main(pns)
+    commandes_en_pause(pns)
+    pupitre_lisible(pns)
     bouton_quitter(pns)
     pns.main()
 
@@ -160,6 +165,226 @@ def accueil_cimes(pns) -> None:
         minuterie.start(500)
 
     pns.MainWindow.__init__ = __init__
+
+
+ATTENTE_MAX_S = 660.0        # écran de chargement levé au plus tard à dix minutes (cimes/porte.gd)
+
+
+def attendre_ouverture(pns) -> None:
+    """Tant que l'écran de chargement couvre la vue 3D (message « jeu_ouvert » du moteur), le funiculaire reste à quai et
+    aucun son ne sort : l'automate, la simulation et les annonces attendent (retour d'utilisateur : « on entend les sons du
+    funi alors qu'on a l'écran de chargement, et quand c'est chargé le funi est déjà parti »)."""
+    import time
+
+    etat = {"ouvert": False, "debut": time.monotonic(), "niveau": pns.niveau_volume_general()}
+    pns._cimes_ouverture = etat
+    regler = pns.regler_volume_general
+
+    def regler_volume_general(niveau):
+        """Le niveau demandé est retenu ; rien ne sonne avant l'ouverture."""
+        n = regler(niveau)
+        if not etat["ouvert"]:
+            pns._VOLUME_GENERAL[0] = 0.0
+            for sortie in list(pns._SORTIES_AUDIO):
+                try:
+                    sortie.setVolume(sortie.volume())
+                except RuntimeError:          # objet Qt déjà détruit
+                    pass
+        return n
+
+    pns.regler_volume_general = regler_volume_general
+    regler_volume_general(etat["niveau"])
+
+    def ouvrir():
+        if not etat["ouvert"]:
+            etat["ouvert"] = True
+            regler_volume_general(pns.niveau_volume_general())
+
+    etat["ouvrir"] = ouvrir
+
+    def retenu():
+        if not etat["ouvert"] and time.monotonic() - etat["debut"] > ATTENTE_MAX_S:
+            ouvrir()
+        return not etat["ouvert"]
+
+    tick = pns.AutoOps.tick
+    pns.AutoOps.tick = lambda self, dt: None if retenu() else tick(self, dt)
+    pas = pns.Physics.step
+    pns.Physics.step = lambda self, dt, *a, **k: None if retenu() else pas(self, dt, *a, **k)
+    jouer = pns.SoundSystem.play
+    pns.SoundSystem.play = lambda self, *a, **k: None if retenu() else jouer(self, *a, **k)
+    message = pns.GameWidget._message_3d
+
+    def _message_3d(self, m):
+        if "jeu_ouvert" in m:
+            if m["jeu_ouvert"] is True:
+                ouvrir()
+            return
+        message(self, m)
+
+    pns.GameWidget._message_3d = _message_3d
+
+
+def reprise_en_main(pns) -> None:
+    """En service AUTO, un bouton de conduite du funiculaire agit : la conduite passe en manuel, comme au pupitre des
+    remontées. Le programme les ignorait sans rien dire, et Cimes met AUTO en marche d'office : ARRÊT, FREIN, URGENCE,
+    PORTES étaient morts depuis la 0.2.10 (retour d'utilisateur : « les boutons arrêt sont figés »)."""
+    from PyQt6.QtCore import Qt
+
+    Jeu = pns.GameWidget
+    # (au clavier, seulement ce qui arrête : une lettre au hasard ne coupe pas le service)
+    ARRETS = {int(k) for k in (Qt.Key.Key_Space, Qt.Key.Key_3, Qt.Key.Key_4)}
+
+    def reprendre(jeu) -> None:
+        jeu.auto_ops.toggle()
+        pns.add_event(jeu.state, "ops", "Manual driving: automatic service off (X to resume it)",
+                      "Conduite en manuel : service auto coupé (X pour le remettre)", "warn")
+
+    def tenue(jeu, qk) -> bool:
+        return jeu.auto_ops.enabled and int(qk) not in jeu.AUTO_OPS_META_KEYS
+
+    clic = Jeu._clic_hud
+
+    def _clic_hud(self, pos):
+        if not any(r.contains(pos) for r, _a in self._zones_remontee):
+            for rect, qk, _tenu in reversed(self._hit_zones):
+                if rect.contains(pos):
+                    if tenue(self, qk):
+                        reprendre(self)
+                    break
+        return clic(self, pos)
+
+    Jeu._clic_hud = _clic_hud
+    cabine = Jeu._pupitre_3d
+    arrets_cabine = {"rouge_1", "rouge_2"}
+
+    def _pupitre_3d(self, nom, enfonce):
+        if enfonce and self.auto_ops.enabled and (nom in arrets_cabine or nom in self._PUPITRE_TENUS
+                                                  and tenue(self, self._PUPITRE_TENUS[nom])):
+            reprendre(self)
+        return cabine(self, nom, enfonce)
+
+    Jeu._pupitre_3d = _pupitre_3d
+    touche = Jeu.keyPressEvent
+
+    def keyPressEvent(self, ev):                          # noqa: N802
+        if (int(ev.key()) in ARRETS and not ev.isAutoRepeat() and self.auto_ops.enabled and not self._skieur
+                and not self._show_annmenu and self.state.mode == pns.MODE_RUN):
+            reprendre(self)
+        touche(self, ev)
+
+    Jeu.keyPressEvent = keyPressEvent
+
+
+def commandes_en_pause(pns) -> None:
+    """En PAUSE du funiculaire, la station continue de vivre : les boutons du pupitre d'une remontée partent quand même (ils
+    n'étaient envoyés que simulation en marche)."""
+    Jeu = pns.GameWidget
+    commande = Jeu._commande_remontee
+
+    def _commande_remontee(self, cmd, arg=None):
+        commande(self, cmd, arg)
+        pont = self._godot_bridge
+        if self.state.mode != pns.MODE_RUN and pont is not None and pont.is_running():
+            attente = self._remontee.a_envoyer()
+            if attente:
+                pont.send_state({"hb": 1, "remontee_cmd": attente})
+
+    Jeu._commande_remontee = _commande_remontee
+
+
+def pupitre_lisible(pns) -> None:
+    """Pupitre : textes entiers (crans de vitesse, trajet), boutons au repos en clair et non en gris (on les croyait
+    éteints), bouton indisponible qui dit pourquoi quand on le presse."""
+    from PyQt6.QtCore import QRectF, Qt
+    from PyQt6.QtGui import QColor, QFont, QFontMetricsF
+
+    Jeu = pns.GameWidget
+    REPOS = QColor(240, 245, 252)
+    REPOS_CORPS = QColor(62, 84, 116)
+    REPOS_URGENCE = QColor(150, 28, 28)
+    dessin = Jeu._draw_button_direct
+
+    def police(famille, corps, graisse, texte, largeur):
+        """La police demandée, réduite s'il le faut pour que le texte tienne."""
+        f = QFont(pns._cached_font(famille, corps, graisse))
+        while corps > 6 and QFontMetricsF(f).horizontalAdvance(texte) > largeur:
+            corps -= 0.5
+            f.setPointSizeF(corps)
+        return f
+
+    def _draw_button_direct(self, p, x, y, w, h, label, on, on_color, dark_color, mushroom=False):
+        # (au repos : un vrai bouton bleu-gris, l'arrêt d'urgence en rouge sombre ; allumé : sa couleur vive)
+        dessin(self, p, x, y, w, h, "", True, on_color if on else (REPOS_URGENCE if mushroom else REPOS_CORPS),
+               dark_color, mushroom)
+        p.setFont(police("Segoe UI", 9, QFont.Weight.Bold, label, w - 6))
+        p.setPen(pns._cached_pen(dark_color if on else REPOS))
+        rt = QRectF(x, y + (h - 14) - 6, w, 16) if mushroom else QRectF(x, y, w, h)
+        p.drawText(rt, int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextDontClip), label)
+
+    Jeu._draw_button_direct = _draw_button_direct
+    bouton = Jeu._draw_button
+
+    def _draw_button(self, p, x, y, w, h, label, *a, **k):
+        poses = getattr(self, "_cimes_poses", None)
+        if poses is not None:
+            poses.append((QRectF(x, y, w, h), label))
+        bouton(self, p, x, y, w, h, label, *a, **k)
+
+    Jeu._draw_button = _draw_button
+    hud = Jeu._draw_hud_remontee
+
+    def _draw_hud_remontee(self, p, rect, compact=False):
+        self._cimes_poses = []
+        try:
+            hud(self, p, rect, compact)
+        finally:
+            poses, self._cimes_poses = self._cimes_poses, None
+        # boutons éteints (secours sans coupure, portes hors quai) : la commande part, le moteur la refuse et dit pourquoi
+        eteints = {pns.T("BACKUP", "SECOURS"): ("cmd", "secours", None),
+                   pns.T("OPEN DOORS", "OUVRIR PORTES"): ("cmd", "portes", "ouvrir"),
+                   pns.T("CLOSE DOORS", "FERMER PORTES"): ("cmd", "portes", "fermer")}
+        for r, label in poses:
+            if label in eteints and not any(z.contains(r.center()) for z, _a in self._zones_remontee):
+                self._zone_remontee(r, eteints[label])
+
+    Jeu._draw_hud_remontee = _draw_hud_remontee
+    import pupitre_remontee
+
+    Modele = pupitre_remontee.ModeleRemontee
+    affiche = Modele.d_affiche
+
+    def d_affiche(self, maintenant=None):
+        d = affiche(self, maintenant)
+        if d and d.get("trajet"):
+            # (une ligne de 358 px en chasse fixe : au-delà, la fin était coupée)
+            t = str(d["trajet"])
+            if len(t) > TRAJET_MAX:
+                t = re.sub(r" \(sur [^)]*\)", "", t)          # (la longueur totale, d'abord)
+                t = t.replace("Parcouru ", "Fait ").replace("arrivée dans ", "arrivée ")
+            d["trajet"] = t if len(t) <= TRAJET_MAX else t[:TRAJET_MAX - 1] + "…"
+        return d
+
+    Modele.d_affiche = d_affiche
+    recevoir = Jeu._recevoir_remontee
+
+    def _recevoir_remontee(self, d, octets=0):
+        avant = dict(self._remontee._evts_vus)
+        recevoir(self, d, octets)
+        if not isinstance(d, dict) or str(d.get("id")) not in avant:
+            return
+        import time
+        vu = avant[str(d["id"])]
+        for e in d.get("evts") or []:
+            if isinstance(e, (list, tuple)) and len(e) >= 4 and int(e[0]) > vu and str(e[2]) == "alerte":
+                # (le refus s'affiche au bas du pupitre, pas seulement dans le journal)
+                self._remontee.pique = (None, str(e[3]), str(e[3]), str(d.get("nom", "")), time.monotonic())
+                self._remontee.version += 1
+
+    Jeu._recevoir_remontee = _recevoir_remontee
+
+
+TRAJET_MAX = 52              # caractères
 
 
 def bouton_quitter(pns) -> None:
