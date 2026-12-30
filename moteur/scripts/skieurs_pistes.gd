@@ -958,6 +958,26 @@ func _marcher(d: Dictionary, delta: float, n_c: Array) -> bool:
 	# (téléphérique : au fond du quai, on passe la porte du bâtiment ou l'escalier — hors de vue)
 	if d.has("tph") and float(d["e"]) > float(d["e1"]) + float(d["e_quai"]):
 		return true
+	# (gare enterrée : du quai à la porte du vitrage, puis la piste)
+	if d.has("route"):
+		var ro: PackedVector3Array = d["route"]
+		var v_r: Vector2 = Vector2(ro[0].x, ro[0].z) - q
+		if v_r.length() < 0.35:
+			ro.remove_at(0)
+			d["route"] = ro
+			if ro.is_empty():
+				d.erase("route")
+				d.erase("quai")
+				d["dir2"] = Vector2(-sin(float(d["cap"])), -cos(float(d["cap"])))
+				d["e"] = maxf(float(d["e"]), float(d["e1"]) + float(d["e_quai"]) + 0.01)
+		if d.has("route"):
+			d["dir1"] = v_r.normalized()
+			d["dir2"] = d["dir1"]
+			d["e"] = minf(float(d["e"]), float(d["e1"]))        # (toujours « dans la gare »)
+			if ro.size() <= 1 and d.has("quai"):
+				d.erase("quai")                                # (dehors : au sol de la piste)
+			if not d.has("quai"):
+				d["y"] = move_toward(float(d["y"]), sol, delta)
 	# (passé le quai, il fait le tour d'une gare fermée voisine au lieu de la traverser)
 	if not _emprises.is_empty() and float(d["e"]) > float(d["e1"]) + float(d["e_quai"]):
 		var ob: Array = _gare_fermee(q + (d["dir2"] as Vector2) * 5.0, 0.0)
@@ -974,6 +994,7 @@ func _marcher(d: Dictionary, delta: float, n_c: Array) -> bool:
 		if absf(float(d["y"]) - sol) < 0.05 and float(d["e"]) > float(d["e1"]) + float(d["e_quai"]) + 2.0:
 			if bool(d["skie"]):
 				d["chausse"] = T_CHAUSSE
+				d["v"] = Vector2.ZERO                  # (il chausse sur place : il glissait debout, puis tombait à la hauteur du sol)
 			elif float(d["e"]) > 45.0 and (_hors_vue(q) or float(d["e"]) > 250.0):
 				return true
 	_dessiner_pied(d, Vector3(q.x, float(d["y"]), q.y), float(d["cap"]), float(d["e"]), 1.0, n_c)
@@ -1007,6 +1028,7 @@ func _quai_cabines(lg: LigneRemontee, aval: bool, n_c: Array) -> void:
 	var L: float = lg.longueur_h()
 	var y: float = (lg.global_transform * Vector3(0, lg.terrain(0.0 if aval else L) + 0.05, 0)).y
 	var moderne: bool = lg.quai_au_dessus()
+	var enterree: bool = not LigneRemontee.GareEnterree.fiche(lg, aval).is_empty()
 	# halle fermée : les rangs se serrent entre le bord du quai et le mur (le dernier le traversait)
 	var cotes_h: Dictionary = GareFunitel.cotes(lg, aval) if String(GareFunitel.fiche(lg, aval).get("forme", "ouverte")) == "halle" else {}
 	var etage: bool = not GareSocle.fiche(lg, aval).is_empty()
@@ -1036,6 +1058,8 @@ func _quai_cabines(lg: LigneRemontee, aval: bool, n_c: Array) -> void:
 				_sortir_a_pied(p, o, fond, 1.6, 10.0, not aval or inter)
 				if _descendus.size() > n_d:
 					_quai_de_sortie(_descendus[-1], lg, aval, p)
+					if enterree:
+						_descendus[-1]["route"] = LigneRemontee.GareEnterree.sortie(lg, aval, _n_ids)
 		_a_bord_prec[cle] = n
 	ordre.sort()
 	# (à l'intermédiaire, on monte dans le sens de la cabine qui traverse : vers le haut au tronçon du dessous)

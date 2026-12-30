@@ -459,8 +459,9 @@ func _tourner(avance: float, occupes: Array) -> void:
 				_aiguiller(k, g, occupes)
 			elif sur_dent[k] < 0 and etat == REMET and not (au_garage[g] as Array).is_empty() \
 					and _passe(t0, avance, _t_sort(g)) and _sortie_libre(g):
-				# (rail continu : la première entrée est la première à la sortie ; ailleurs, la dernière rangée repart d'abord)
-				sur_dent[k] = (au_garage[g] as Array).pop_front() if float(t_sortie[g]) >= 0.0 else (au_garage[g] as Array).pop_back()
+				# (garage en boucle : le premier rentré ressort le premier, comme sur un rail continu où l'on roule toujours en
+				# marche avant — notre choix, aucun reportage ne donne l'ordre ; garage non dessiné : le dernier rentré)
+				sur_dent[k] = (au_garage[g] as Array).pop_front() if dessine(g) else (au_garage[g] as Array).pop_back()
 				evts.append(["ressort", sur_dent[k]])
 			if sur_dent[k] >= 0 and not _elan.has(sur_dent[k]):
 				var x: float = _x(g, t1)
@@ -483,6 +484,11 @@ func _tourner(avance: float, occupes: Array) -> void:
 	arrivants.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for e in arrivants:
 		_joindre(e[1], e[2], e[0], avance)
+
+
+## Garage dessiné, à rail continu : un véhicule occupé y va comme les autres, on en sort à pied.
+func dessine(g: int) -> bool:
+	return g < t_sortie.size() and float(t_sortie[g]) >= 0.0
 
 
 func _t_sort(g: int) -> float:
@@ -572,12 +578,12 @@ func _aiguiller(k: int, g: int, occupes: Array) -> void:
 	var i: int = sur_dent[k]
 	var h: int = 1 - g
 	if not tout_rentre():
-		if i not in occupes and (au_garage[g] as Array).size() < garage[g]:
+		if (i not in occupes or dessine(g)) and (au_garage[g] as Array).size() < garage[g]:
 			_rentrer(k, g)
 		return
 	if garage.size() > 2:
 		# (l'aiguillage d'avant n'envoie ici un véhicule que s'il manque : le dernier de ceux qui l'ont passé garde la gare)
-		if i in occupes or _apres_inter(g, i) < _manque(g):
+		if i in occupes and not dessine(g) or _apres_inter(g, i) < _manque(g):
 			_tenir[i] = g
 		elif garage[g] > 0 and (_garde(h) or _viennent(float(t_aig[g]), h, i)):
 			_rentrer(k, g)
@@ -593,8 +599,8 @@ func _aiguiller(k: int, g: int, occupes: Array) -> void:
 	# personne n'ira garder l'autre gare après lui : il y va
 	if not _garde(h) and _troncon(g, i) == 0 and (autres > 0 or _garde(g)) and i not in occupes:
 		return
-	# (joueur à bord : jamais au garage tant qu'il n'est pas construit ; la cabine l'attend à quai, portes ouvertes)
-	if i in occupes or viennent < _manque(g):
+	# (joueur à bord et garage pas dessiné : la cabine l'attend à quai, portes ouvertes)
+	if i in occupes and not dessine(g) or viennent < _manque(g):
 		_tenir[i] = g
 		return
 	if (au_garage[g] as Array).size() < garage[g]:

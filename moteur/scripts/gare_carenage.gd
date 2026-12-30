@@ -37,6 +37,9 @@ var elarg: float = 0.0
 var aval: bool = true
 
 
+var _enterree: bool = false
+
+
 func _init(ligne: LigneRemontee) -> void:
 	lg = ligne
 
@@ -237,12 +240,15 @@ func _val() -> bool:
 ## Panneaux clairs du carénage : bardage de mélèze aux télécabines de
 ## Tignes (Tovière, Brévières), plaques blanches ailleurs.
 func _coque() -> String:
+	if _enterree:
+		return "blanc_plaque"              # (gare dans un bâtiment : tôles blanches, reportage de Tovière)
 	return "bois_meleze" if lg.famille.begins_with("cabine") and not _val() else "blanc_plaque"
 
 
 # --- construction ------------------------------------------------------------------
 
 func construire(g: Node3D, znez: float, zc: float, style: String) -> void:
+	_enterree = not LigneRemontee.GareEnterree.fiche(lg, znez > -lg.longueur_h() * 0.5).is_empty()
 	match style:
 		"doppelmayr_unig":
 			_unig(g, znez, zc)

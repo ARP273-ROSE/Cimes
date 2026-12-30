@@ -2519,4 +2519,4 @@ static func lieu_dehors(relief: ReliefBuilder, p: Vector3) -> bool:
 		if bool(tp[1]):
 			return false          # dans un bâtiment
 		h = float(tp[0])
-	return p.y > h - 3.0
+	return p.y > h - 3.0 or relief.dans_salle(p)

@@ -1679,7 +1679,7 @@ func _process_corps(delta: float) -> void:
 	# fluide sur la PWA, retour d'utilisateur, 24/10/2026)
 	# (sous le relief ET sous le terrain posé par un édifice : ni une salle creusée sous un piton rapporté, ni un sommet
 	# rapporté plus haut que le relief ne cachent les lignes)
-	_sous_terre = relief != null and p.y < minf(relief.hauteur_sol(p.x, p.z), relief.hauteur_relief(p.x, p.z)) - 6.0 and a_bord.is_empty() \
+	_sous_terre = relief != null and p.y < minf(relief.hauteur_sol(p.x, p.z), relief.hauteur_relief(p.x, p.z)) - 6.0 and a_bord.is_empty() and not relief.dans_salle(p) \
 		and not (Funival.actif != null and is_instance_valid(Funival.actif) and Funival.actif.skieur_dedans(skieur.global_position))
 	if _sous_terre:
 		# (sauf le funiculaire dont on est dans le souterrain — tunnel, salle, quais : il continue de tourner et reste

@@ -191,6 +191,7 @@ func construire(r: ReliefBuilder) -> void:
 	for b in releves.batiments:
 		for co in b["corps"]:
 			contours.append(co["pts"])
+	contours.append_array(relief.contours_garages())      # (talus des gares enterrées : enneigés)
 	_tache_abords = relief.calculer_abords(contours)
 	for i2 in range(nr):
 		var h2: PackedByteArray = f.get_buffer(4)

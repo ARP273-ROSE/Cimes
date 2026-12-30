@@ -578,7 +578,7 @@ func _gare(aval: bool) -> void:
 	# gare déjà bâtie par la station (édifice : Panoramic Mont-Blanc à l'Aiguille du Midi) : la poulie seule
 	var batie: String = String(reglage("gare_batie", ""))
 	var deja_batie: bool = batie == "les_deux" or batie == ("aval" if aval else "amont")
-	if not teleski() and not deja_batie:
+	if not teleski() and not deja_batie and GareEnterree.fiche(self, aval).is_empty():
 		var tri_t: PackedVector3Array = await _terrassement(aval)
 		var mt: MeshInstance3D = await _mesh_terrassement(tri_t, y0, _socle_gare(aval), ReliefBuilder.niveau_palier(String(name), aval), aval)
 		g.add_child(mt)
@@ -735,6 +735,7 @@ func _gare(aval: bool) -> void:
 
 
 const GareTcdModerne: GDScript = preload("res://scripts/gare_tcd_moderne.gd")      # télécabines modernes : quai et fosse
+const GareEnterree: GDScript = preload("res://scripts/gare_enterree.gd")          # gare sous une terrasse, garage derrière (table GARAGES)
 const GareTsd: GDScript = preload("res://scripts/gare_tsd.gd")                    # télésièges débrayables : deux époques
 const GareTsfRenvoi: GDScript = preload("res://scripts/gare_tsf_renvoi.gd")       # télésièges fixes : renvoi du haut
 const Cabanes: GDScript = preload("res://scripts/cabanes_remontees.gd")           # cabane motrice, tableau ouvert / fermé
@@ -1647,7 +1648,7 @@ func _reboucher_fosses() -> void:
 ## Cabine du conducteur en pierre (photos des deux gares) : à côté du quai
 ## d'embarquement, côté extérieur, toit à deux pans en bardeaux sombres.
 func _cabine_conducteur(g: Node3D, _znez: float, dz: float, aval: bool) -> void:
-	if GareHaute.voulue(self, aval):
+	if GareHaute.voulue(self, aval) or not GareEnterree.fiche(self, aval).is_empty():
 		return
 	var c: Vector3 = _pos_cabine_conducteur(aval)
 	c.y = 0.0
@@ -1806,6 +1807,8 @@ func _chalet(g: Node3D, c: Vector3, xb: float, sg: float) -> void:
 
 
 func _pos_cabine_conducteur(aval: bool) -> Vector3:
+	if not GareEnterree.fiche(self, aval).is_empty():
+		return GareEnterree.local(self, aval)
 	var L: float = longueur_h()
 	var znez: float = 0.0 if aval else -L
 	var sg: float = 1.0 if aval else -1.0
@@ -2070,7 +2073,8 @@ func _portillons(aval: bool) -> void:
 	g.add_child(ent)
 	# (vantaux, portique, tapis : chacun sa tranche — 16 ms d'un bloc à Bellevarde, relevé du 07/11/2026)
 	await _pause("portillons : vantaux")
-	await PortiqueEntree.construire(ent, self, W * 0.5 + 0.9, _pause.bind("portillons : portique"))
+	if GareEnterree.fiche(self, aval).is_empty():      # (dans un hall, pas de bandeau d'extérieur)
+		await PortiqueEntree.construire(ent, self, W * 0.5 + 0.9, _pause.bind("portillons : portique"))
 	await _pause("portillons : portique")
 	# ligne d'arrêt : le bout du tapis, marqué d'un grand « STOP » (plus de bande jaune, demande
 	# d'utilisateur du 06/11/2026)

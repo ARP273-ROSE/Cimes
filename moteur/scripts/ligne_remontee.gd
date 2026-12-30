@@ -723,6 +723,9 @@ func _construire_corps() -> void:
 			var gq: Node = _chantier.get_node_or_null(nom_g) if _chantier != null else get_node_or_null(nom_g)
 			if gq != null:
 				_quais_cabine(gq as Node3D, av)
+			if not GareEnterree.fiche(self, av).is_empty():
+				GareEnterree.construire(self, av)
+				await _pause("gare enterrée")
 		await _pause("quais")
 	if tricable():
 		_charpente_3s(true)
@@ -1215,7 +1218,8 @@ func _maj_passagers_dessines(delta: float) -> void:
 			if float(zv[1]) < x_arret(float(zv[2])):
 				n = 0
 		if famille.begins_with("cabine") and z != "ligne":
-			n = a_bord_cabine(i)
+			# (dans son garage ou sur son rail, elle est vide : on n'y monte qu'à quai)
+			n = 0 if rangement != null and rangement.garage_de(self, i) != null else a_bord_cabine(i)
 		v.poser_passagers(n, hash([String(name), i]))
 		var assis: Array = _places_joueurs(i, v)
 		v.degager_passagers(assis, 0.25 if not assis.is_empty() else 0.0)
@@ -2525,6 +2529,8 @@ var tapis: TapisTsf = null              # tapis roulant d'embarquement de la gar
 ## face au skieur qui arrive. Nommée autrement que « Portique » : sans portillons, on entre aussi par ailleurs
 ## (pas de fraude ni de bip du forfait).
 func _arche_accueil(aval: bool) -> void:
+	if not GareEnterree.fiche(self, aval).is_empty():
+		return                                 # (dans un hall : pas d'arche d'extérieur)
 	var L: float = longueur_h()
 	var x: float = _x_brin(aval)
 	# (à 5 m, sous le demi-tour des cabines ; funitel : derrière ses poulies reculées, z_poulie)

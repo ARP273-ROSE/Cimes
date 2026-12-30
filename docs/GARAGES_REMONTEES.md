@@ -1,8 +1,8 @@
 # Garages de véhicules : conception et emprises
 
-Rien n'est encore dessiné. Aujourd'hui, un véhicule qui prend l'aiguillage du garage disparaît ; ce document dit comment le
-montrer, et la liste donne le bâtiment réel de chaque gare. Le calcul du rangement ne changera pas : voir
-[FERMETURE_STATION.md](FERMETURE_STATION.md).
+Garages dessinés : haut de Tovière (Tignes, § 9) et Perdrix de 1974 (aile de gare). Ailleurs, un véhicule qui prend
+l'aiguillage du garage disparaît encore. Ce document dit comment le montrer ; la liste donne le bâtiment réel de chaque gare.
+Calcul du rangement : [FERMETURE_STATION.md](FERMETURE_STATION.md).
 
 ## 1. Ce qui existe
 
@@ -341,3 +341,16 @@ vont au garage du voisin.
 | `tsd6_patrullarve` | accole | amont | 34 × 18 | 156 | 73 |  |
 | `tsd6_sunnegga_blauherd` | souterrain | amont | 82 × 30 | 497 | 61 |  |
 | `tsd8_gifthittli` | accole | amont | aucune |  | 75 | à trouver |
+
+## 9. Haut de Tovière : ce qui sert de modèle
+
+- `gare_enterree.gd` dessine la gare, le garage et le tracé ; `garage_rail.gd` fait rouler les véhicules sur le rail ; les données sont
+  dans la table `GARAGES` de la station (`terrain`, `salle`, `garage`, `rangees`, `mur`…). Une version du jeu qui ne la connaît pas l'ignore.
+- 82 places pour 74 cabines, six rangées en serpentin, une entrée et une sortie. Rangement en 16 min, réouverture en 14 min.
+- Cabine du joueur : même trajet que les autres. Il peut rester assis et repartir, ou sortir à pied par la porte de service.
+- Rangées, cabines en lot et chacune son numéro ; vides en sortant, on n'y monte qu'à quai.
+- Quai : découpé au passage du rail, d'un seul tenant dès que la porte est fermée.
+- ESTIMÉ : plan du garage, longueurs du mur de soutènement, vitesse sur le rail, trappes du quai.
+- Règle des autres gares : l'emprise réelle doit loger le rail avec deux ouvertures au plus ; sinon rien n'est inventé, les véhicules
+  restent visibles au contour, à quai ou sur le câble. Une source qui décrit le garage passe avant le calcul (`garage_trace.gd`).
+- Banc : `cimes/banc_garages.gd` (`--cas=vide|joueur|pied|deux|ensemble`) ; images : `cimes/banc_vues_garage.gd`.

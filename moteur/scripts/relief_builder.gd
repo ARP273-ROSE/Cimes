@@ -2289,6 +2289,32 @@ func _amenagements_arrets_trains() -> Dictionary:
 const FONDU_CRETE: float = 14.0         # m, raccord du replat au versant — ESTIMÉ (photos : talus raide au bord)
 
 
+## Gare à demi enterrée avec son garage (table GARAGES, clé « terrain ») : le sol relevé autour d'elle — terrasse sur le toit,
+## piste devant la façade — remplace le replat des gares de plain-pied.
+func _plats_garages(hors: Dictionary, cands: Array) -> void:
+	var t: Dictionary = DonneesStation.table("GARAGES")
+	for D in RemonteesDonnees.LIGNES:
+		var cle: String = String(D["cle"])
+		for bout in t.get(cle, {}):
+			var aval: bool = bout == "aval"
+			var fi: Dictionary = t[cle][bout]
+			if not fi.has("terrain"):
+				continue
+			hors[[cle, aval]] = true
+			var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))
+			var b: Vector2 = RemonteesDomaine.monde(float(D["amont"][0]), float(D["amont"][1]))
+			var u: Vector2 = (b - a).normalized()
+			var o: Vector2 = a + u * float(DonneesStation.table("AVANCES_AVAL").get(cle, 0.0)) if aval else b - u * float(DonneesStation.table("RECULS_AMONT").get(cle, 0.0))
+			var vers: Vector2 = -u if aval else u
+			var lat: Vector2 = Vector2(-vers.y, vers.x)
+			for p in fi["terrain"]:                # [altitude, raccord, x0, d0, x1, d1]
+				var poly: PackedVector2Array = PackedVector2Array([o + lat * float(p[2]) + vers * float(p[3]), o + lat * float(p[4]) + vers * float(p[3]),
+					o + lat * float(p[4]) + vers * float(p[5]), o + lat * float(p[2]) + vers * float(p[5])])
+				var bb: Rect2 = _bb_poly(poly).grow(float(p[1]) + 6.0)
+				cands.append({"rect": bb, "plat": [poly, float(p[0]), float(p[1])], "seul": true, "y_gare": float(p[0]), "replat": false, "rabot": [],
+					"r_seule": bb, "emprise": PackedVector2Array(), "point": o, "nom": "%-26s %-5s garage enterré, sol à %.1f m" % [cle, bout, p[0]]})
+
+
 func _amenagements_gares_plain_pied() -> Dictionary:
 	var hors: Dictionary = {}
 	# gare intermédiaire de deux lignes jumelées : une seule pièce, sous les deux gares dos à dos
@@ -2301,6 +2327,7 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 			hors[[String(g[0]), bool(g[1])]] = true
 	var liste: bool = "--liste-plain-pied" in OS.get_cmdline_user_args()
 	var cands: Array = []           # {rect, plat, seul} : `seul` faux = posée seulement si une voisine l'atteint
+	_plats_garages(hors, cands)
 	for D in RemonteesDonnees.LIGNES:
 		var cle: String = String(D["cle"])
 		var fam: String = String(D["famille"])
@@ -3212,6 +3239,17 @@ static func _emprise_boites(boites: Array) -> Rect2:
 	return r
 
 
+## Ce point du monde est-il dans une salle percée où le relief ne porte pas (gare sous une terrasse, garage enterré) ? On y
+## est chez soi, pas sous la roche.
+func dans_salle(p: Vector3) -> bool:
+	for cle in _volumes_sans_sol:
+		for xf in _volumes.get(cle, []):
+			var q: Vector3 = ((xf as Transform3D).affine_inverse() * p).abs()
+			if q.x <= 1.0 and q.y <= 1.0 and q.z <= 1.0:
+				return true
+	return false
+
+
 ## Volumes où le relief ne porte pas : inverses des boîtes (un point p est dedans si |inv * p| ≤ 1 sur les trois axes).
 func volumes_sans_sol() -> Array:
 	var inv: Array = []
@@ -3868,6 +3906,17 @@ func _hiver_mat(m: ShaderMaterial, pistes_ok: bool) -> void:
 ## l'opacité du masque des pistes. Rend la tâche à attendre (-1 : rien à faire) ; ensuite, `poser_abords`.
 const MARGE_ABORDS: float = 4.0
 var _abords: Array = [null]
+
+
+## Déblai et raccord des gares enterrées (table GARAGES) : neige sur les talus, jamais la roche des pentes raides.
+func contours_garages() -> Array:
+	var r: Array = []
+	var cands: Array = []
+	_plats_garages({}, cands)
+	for c in cands:
+		for p in Geometry2D.offset_polygon(c["plat"][0], float(c["plat"][2])):
+			r.append(p)
+	return r
 
 
 func calculer_abords(contours: Array) -> int:
