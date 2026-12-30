@@ -156,7 +156,7 @@ func air_ici() -> Array:
 	if not Meteo.actif:
 		return [Vector3.ZERO, 1.0]
 	var y: float = global_position.y
-	return [Meteo.vent_sol(Time.get_ticks_msec() / 1000.0, y), Meteo.rho(y) / Meteo.RHO_REF]
+	return [Meteo.vent_sol(Meteo.horloge(), y), Meteo.rho(y) / Meteo.RHO_REF]
 
 
 ## Décélération de l'air le long de la vitesse à la dernière image (m/s², > 0 : freine ; < 0 : le vent pousse) : lue

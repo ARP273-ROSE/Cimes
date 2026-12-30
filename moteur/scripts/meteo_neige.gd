@@ -108,7 +108,7 @@ func _process(delta: float) -> void:
 	_t -= delta
 	if _t <= 0.0:
 		_t = 0.25
-		_vent = LigneRemontee.vent_monde(Time.get_ticks_msec() / 1000.0, cam.global_position.y)
+		_vent = LigneRemontee.vent_monde(Meteo.horloge(), cam.global_position.y)
 		var vf: Vector3 = Vector3(_vent.x, -V_CHUTE, _vent.z)
 		direction = vf.normalized()
 		# (dispersion : ±12° par vent nul, resserrée quand le vent domine — la turbulence ne grandit pas comme lui)

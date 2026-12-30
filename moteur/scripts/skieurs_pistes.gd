@@ -1414,7 +1414,7 @@ func _process_corps(delta: float) -> void:
 	var d_front: float = 160.0
 	var front_proche: int = -1
 	_avancer_coureurs(delta, c, pc, n_c)
-	var vent: Vector3 = Meteo.vent_monde(Time.get_ticks_msec() / 1000.0, pc.y) * Meteo.K_SOL if Meteo.actif else Vector3.ZERO
+	var vent: Vector3 = Meteo.vent_monde(Meteo.horloge(), pc.y) * Meteo.K_SOL if Meteo.actif else Vector3.ZERO
 	_gares_sieges(delta, pc, n_c)
 	for k2 in range(_agents.size() - 1, -1, -1):
 		var ag2: Dictionary = _agents[k2]

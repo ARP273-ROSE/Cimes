@@ -138,7 +138,7 @@ func _alt() -> float:
 
 
 func rafales() -> float:
-	return Meteo.a_altitude("rafales", _alt()) if Meteo.actif else 0.0
+	return Meteo.a_altitude("rafales", ExploitationRemontee.Instruments.lieu(lg).y) if Meteo.actif else 0.0
 
 
 ## Le temps qu'il fait permet-il cette panne ?
@@ -587,7 +587,7 @@ func _commencer_balancement(c: Dictionary) -> void:
 	if cause_bal == 1:
 		# rafale isolée « 1 − cosinus » (forme des rafales discrètes de la certification des avions, CS 25.341), portée par
 		# le vent moyen, large de 2 × R_RAFALE ; pointe 1,5 fois la rafale du relevé (survitesse de crête : ESTIMÉ)
-		var m: Array = Meteo.vent_moyen(Time.get_ticks_msec() / 1000.0, _alt())
+		var m: Array = Meteo.vent_moyen(Meteo.horloge(), _alt())
 		var dir: Vector3 = (m[0] as Vector3).normalized()
 		var u: float = maxf(float(m[1]), 4.0)
 		var vv: Vector3 = Vector3.ZERO

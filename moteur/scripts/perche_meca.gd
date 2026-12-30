@@ -145,7 +145,7 @@ func _tourner(v: VehiculeRemontee, en_ligne: bool, tkd: bool) -> void:
 
 ## Air relatif à la perche (repère horizontal du véhicule) : vent moins marche du câble. INF : à l'abri.
 func _air(v: VehiculeRemontee, lg: LigneRemontee) -> Vector3:
-	var w: Vector3 = LigneRemontee.vent_monde(temps_banc if temps_banc >= 0.0 else Time.get_ticks_msec() / 1000.0, v.global_position.y)
+	var w: Vector3 = LigneRemontee.vent_monde(temps_banc if temps_banc >= 0.0 else Meteo.horloge(), v.global_position.y)
 	# (le véhicule avance vers −Z)
 	return cadre(v.global_transform.basis).inverse() * w + Vector3(0.0, 0.0, lg.vitesse * lg.regime())
 

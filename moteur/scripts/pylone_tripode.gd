@@ -10,6 +10,7 @@ extends RefCounted
 ## D'après photos (Perdrix, 1974) ; cotes ESTIMÉES, l'écart des deux brins pour étalon.
 
 const Matelas: GDScript = preload("res://scripts/matelas_pylone.gd")
+const InstrumentsVent: GDScript = preload("res://scripts/instruments_vent.gd")
 const FORMES: Array = ["tripode", "portique", "suspendu", "fut"]
 const H_POUTRE: float = 1.55                 # de l'axe des câbles au milieu de la poutre
 const X_JAMBE: float = 1.75                  # de l'axe d'un brin à la jambe, en tête (passage d'une cabine qui balance)
@@ -110,11 +111,13 @@ static func _tripode(py: PyloneRemontee, n: Node3D, f: Dictionary) -> void:
 		# mât, girouette et moulinet à trois coupelles, au milieu de la traverse
 		RemonteeKit.barre(n, Vector3(0.3, h, 0), Vector3(0.3, h + 1.7, 0), 0.03, "galva_patine", 8)
 		RemonteeKit.barre(n, Vector3(0.0, h + 1.45, 0), Vector3(0.6, h + 1.45, 0), 0.02, "galva_patine", 6)
+		var iv: Node3D = InstrumentsVent.poser(n, Vector3(0.0, h + 1.62, 0), Vector3(0.6, h + 1.58, 0), 0.17)
 		for q in range(3):
 			var a: float = TAU * q / 3.0
-			RemonteeKit.barre(n, Vector3(0.0, h + 1.62, 0), Vector3(cos(a) * 0.17, h + 1.62, sin(a) * 0.17), 0.008, "acier_noir", 5)
-			RemonteeKit.cylindre(n, 0.05, 0.03, 0.07, Transform3D(Basis.IDENTITY, Vector3(cos(a) * 0.17, h + 1.62, sin(a) * 0.17)), "acier_noir", 8)
-		RemonteeKit.boite_en(n, Vector3(0.02, 0.12, 0.30), Vector3(0.6, h + 1.58, 0.05), "acier_noir")
+			RemonteeKit.barre(iv.moulinet, Vector3.ZERO, Vector3(cos(a) * 0.17, 0, sin(a) * 0.17), 0.008, "acier_noir", 5)
+			RemonteeKit.cylindre(iv.moulinet, 0.05, 0.03, 0.07, Transform3D(Basis.IDENTITY, Vector3(cos(a) * 0.17, 0, sin(a) * 0.17)), "acier_noir", 8)
+		RemonteeKit.boite_en(iv.girouette, Vector3(0.02, 0.12, 0.30), Vector3(0, 0, 0.05), "acier_noir")
+		iv.finir()
 	# trois jambes : deux de part et d'autre, une dans l'axe de la ligne
 	var e: float = 0.6 + 0.24 * yk
 	for q in [Vector3(-e, 0, -0.45 * e), Vector3(e, 0, -0.45 * e), Vector3(0, 0, 0.75 * e)]:

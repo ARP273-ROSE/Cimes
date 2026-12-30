@@ -173,13 +173,35 @@ void fragment() {
 }
 """
 
+
+## Manche du toit d'une gare, attache en p : 1,2 m, 0,30 m d'entrée, cinq anneaux (cotes de GareTsd), même vent et même loi.
+static func manche_de_toit(g: Node3D, p: Vector3) -> void:
+	var m: ShaderMaterial = _matiere(_SHADER_MANCHE)
+	m.set_shader_parameter("cotes", Vector4(0.0, 1.2, 0.15, 0.04))
+	m.set_shader_parameter("ecart", 0.05)
+	var am: ArrayMesh = _maillage_manche()
+	am.surface_set_material(0, m)
+	am.custom_aabb = AABB(Vector3(-1.4, -1.4, -1.4), Vector3(2.8, 2.8, 2.8))
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = "MancheAAir"
+	mi.mesh = am
+	mi.position = p
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 400.0
+	mi.set_meta(MeshMerge.SANS_FUSION, true)
+	g.add_child(mi)
+
+
 const _SHADER_MANCHE: String = """shader_type spatial;
 render_mode cull_disabled;
 global uniform vec4 pn_vent;
+uniform vec4 cotes = vec4(6.0, 2.4, 0.30, 0.15);     // hauteur de l'attache, longueur, rayons
+uniform float ecart = 0.25;                            // du mât à l'anneau
 void vertex() {
 	float x = UV.x;
 	float u = max(pn_vent.z, 0.05);
 	vec3 d = length(pn_vent.xy) > 0.1 ? vec3(pn_vent.x, 0.0, pn_vent.y) : vec3(1.0, 0.0, 0.0);
+	d = normalize(transpose(mat3(MODEL_MATRIX)) * d);     // (gares tournées ; pistes : identité)
 	// chute sous l'horizontale : tan = (3,2 / U)² ; le bout, plus loin de l'anneau tenu ouvert, pend un peu plus
 	float ph = dot(MODEL_MATRIX[3].xz, vec2(0.37, 0.61));
 	float bat = min(u, 20.0) / 20.0;
@@ -191,10 +213,10 @@ void vertex() {
 	vec3 n2 = cross(ax, n1);
 	// dégonflée par vent faible : le tube s'aplatit derrière l'anneau
 	float gonfle = mix(1.0, smoothstep(1.0, 6.0, u), smoothstep(0.0, 0.25, x));
-	float r = mix(0.30, 0.15, x);
+	float r = mix(cotes.z, cotes.w, x);
 	float a = UV.y * 6.28318;
 	vec3 rad = n1 * cos(a) + n2 * sin(a) * mix(0.3, 1.0, gonfle);
-	VERTEX = vec3(0.0, 6.0, 0.0) + d * 0.25 + ax * x * 2.4 + rad * r;
+	VERTEX = vec3(0.0, cotes.x, 0.0) + d * ecart + ax * x * cotes.y + rad * r;
 	NORMAL = normalize(rad);
 }
 void fragment() {

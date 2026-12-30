@@ -151,7 +151,7 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter("y0", y0)
 	var ax: Vector2 = axe_vent()
 	_mat.set_shader_parameter("axe", ax)
-	var u: float = Meteo.vent_monde(Time.get_ticks_msec() / 1000.0, p.y).length()
+	var u: float = Meteo.vent_monde(Meteo.horloge(), p.y).length()
 	var q: float = Meteo.flux_neige(u, Meteo.temperature_a(p.y))
 	_mat.set_shader_parameter("tau", TAU_1 * q / (1.0 + TAU_S * q))
 	_panaches(p, ax, u)

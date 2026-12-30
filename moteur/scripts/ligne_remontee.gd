@@ -1523,7 +1523,7 @@ func _maj_vent() -> void:
 	var alt: float = global_position.y + y_cable(longueur_h() * 0.5, true)
 	_rho_air = Meteo.rho(alt)
 	_k2_air = _aire_vent2()
-	var t: float = Time.get_ticks_msec() / 1000.0
+	var t: float = Meteo.horloge()
 	_champ_vent = []
 	if Meteo.actif and vent_actif:
 		# (champ : les rafales courent le long de la ligne avec le vent moyen, au lieu de saisir tous les véhicules ensemble)
