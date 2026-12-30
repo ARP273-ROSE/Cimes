@@ -94,7 +94,7 @@
   - Perdrix 1974, caches de galets : voir R69 (corrigé : seul P17 en avait)
   - Téléskis Perdrix 1 et 2 (reportage 2090) : flasques anti-givre sur les poulies de toute la ligne et sur la poulie de retour ; dernier pylône à jambe de force ; numéros 16 et 17 en gare aval
   - Madalet 1 et 2 : 1980 tous les deux (reportage 2276) ; le 2 est encore debout en février 2019 (vidéo VW6ke87rzgk, datée par sa description), absent de la carte actuelle : démonté en 2023 (témoin)
-- [ ] R69 Perdrix 1974, pylônes noirs et contre-galets (demande du 30/12), à faire AVEC R65, avant la 0.2.39 (photos du reportage 1082 regardées une à une ; planches privées scratchpad/perdrix_noirs)
+- [x] R69 Perdrix 1974, pylônes noirs et contre-galets (demande du 30/12), à faire AVEC R65, avant la 0.2.39 (photos du reportage 1082 regardées une à une ; planches privées scratchpad/perdrix_noirs)
   - Contre-galets (« 6S / 2C ») : un à chaque bout du train, au-dessus du câble. VU sur P2 (de profil, dscn3496q) et P10 (77293638) : le jeu les met déjà là. P7 (6S / 4C) non tranché ; P15 et P16 (1C) : bout inconnu, ESTIMÉ côté aval
   - Caches antigivre : MANQUENT dans le jeu. CORRIGÉ par un témoin de l'exploitation (30/12) : les SUPPORTS sont sur tous les portiques P12 à P17, les plaques sur P17 seulement. Deux longues plaques sombres à bouts arrondis par train, percées de trous, une de chaque côté des galets, sur toute sa longueur ; hauteur environ 1,3 m (ESTIMÉE)
   - Tripodes P1 à P11 À L'ENVERS : la jambe du milieu doit partir vers l'AMONT (dans le jeu : `pylone_tripode.gd`, `_tripode`, jambe seule à z = +0,75 e, côté aval ; les deux autres à -0,45 e). Retourner aussi l'échelle (sur la jambe du milieu, photo P1), les matelas, les massifs et la montée du joueur à l'échelle ; numéro toujours lisible d'en bas
@@ -114,7 +114,11 @@
   - Gare du bas : retour fixe, embarquement sous poulie ; gare du haut : Delta motrice-tension à vérins, coque blanche demi-ronde, cabane de bois à toit pointu
   - Vidéo « Transports câblés » WBfO6OWwKhY (6 min 19, montée entière, février 2011) : sons, passage du virage, rythme des sièges
   - Tracé et place des pylônes : photos aériennes IGN d'avant 2014 (licence ouverte), PAS les images Google du reportage. Moteur : câble et sièges qui suivent la courbe, balanciers inclinés selon l'effort réel, aucun siège contre un fût
-- [ ] R71 Perdrix 1974, gare du haut : design de la STRUCTURE à refaire (demande du 30/12), avec R69. Références privées : scratchpad/perdrix_haut (photos du reportage 1082, vidéo srRLctbcdos de 7:05 à 8:05, et le jeu : jeu.jpg)
+- [x] R71 Perdrix 1974, gare du haut : design de la STRUCTURE à refaire (demande du 30/12), avec R69. Références privées : scratchpad/perdrix_haut (photos du reportage 1082, vidéo srRLctbcdos de 7:05 à 8:05, et le jeu : jeu.jpg)
+  - FAIT le 30/12 (b7e1f19, 542a2bf, 7bfc0cf, 8267b4c, 182754f, 28bdbe9) : tripodes, portiques noirs, gare du haut (parpaings, béton nervuré, auvent, panneaux), roues rouges, rangement gardé au changement de marche, vent, téléskis R65, sons (NON ÉCOUTÉS)
+  - [ ] Restes : saut de 0,27 m du rail au câble à la réouverture (banc_sortie_garage) ; galet à 184 mm/s à 3,4 m/s (pe30_t34) ; banc_sons_cabines à adapter ; triangles vus de dehors passés de 7,5 à 15,2 millions, cause à chercher AVANT la 0.2.39 ; roue du bas à voir de dessous
+  - [ ] À trancher par l'utilisateur : garage du bas à 4 lignes droites en rail continu comme le plan (6 voies aujourd'hui, à sa demande) ; voie de 4,7 m (± 0,3) mesurée sur photo aérienne au lieu de 6 m (à faire avec R79)
+  - [ ] R65, reste : couleurs des pylônes, flasques anti-givre, jambe de force, numéros 16 et 17, craquements du Capucin, Lac 2 à confirmer
   - Aujourd'hui dans le jeu : plafond plat et sombre, murs lisses beiges à bandes noires, sol uni, garage vide et nu
   - Dehors : long caisson en porte-à-faux, bardage crème à nervures verticales, taché de rouille sur la partie avant ; dessous sombre ; pieds noirs en V et croisillons, pilier maçonné ; gueule avant ouverte, cadre et auvent orange, passerelles et échelles orange de chaque côté, mâts blancs aux angles ; à l'arrière l'ancienne gare, plus basse, en bois et béton ; antennes
   - Tunnel d'entrée : tôle ondulée apparente, fermes et croix de contreventement orange, trains de galets noirs avec passerelles
