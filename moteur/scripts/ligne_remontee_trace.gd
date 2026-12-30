@@ -2402,10 +2402,10 @@ func sabot_vv() -> float:
 func y_cable(d: float, montee: bool = true) -> float:
 	if not montee and famille == "perche_debrayable":
 		var i1: int = premier_retour()
-		if i1 >= 0 and d < float(pylones[i1]["d"]):
+		if i1 >= 0 and d < d_appui(i1, false):
 			# (droit du premier pylône jusque sous la grande poulie de renvoi : le coude est sur la poulie, pas devant
 			# la gare — retour d'utilisateur du 18/11/2026)
-			var d1: float = float(pylones[i1]["d"])
+			var d1: float = d_appui(i1, false)
 			var rt: Vector2 = _retour_tkd()
 			return lerpf(rt.x, _y_cable_brut(d1, false) + surhausse_retour_tkd(d1), clampf(maxf(d, 0.0) / d1, 0.0, 1.0))
 		return _y_cable_brut(d, false) + surhausse_retour_tkd(d)
@@ -2476,6 +2476,11 @@ var _retour_libre: Dictionary = {}       # indice de pylône → true
 ## (la chaînette du retour pend : sur une longue portée, elle repasserait sous la tête d'un pylône survolé — il porte
 ## alors, on le rend et on recommence, tant qu'un survolé n'a pas GARDE_RETOUR_LIBRE au-dessus de sa tête)
 const GARDE_RETOUR_LIBRE: float = 0.5
+## Hauteur au plus d'un retour qui passe libre au-dessus de la place de sa poulie. Sans borne, il franchissait les creux tendu
+## d'une crête à l'autre, à 22,8 m de la neige au Ferrand Sud, virage compris (retour d'essai du 30/12/2026 : « la ligne
+## retour dans la stratosphère »). Reportage de cette ligne : une poulie par brin à CHAQUE pylône, creux et virage compris, le
+## retour 1 à 1,5 m plus haut que la montée. Au-delà, le pylône le tient par une poulie de compression. ESTIMÉ.
+const HAUT_RETOUR_LIBRE: float = 1.5
 
 
 func _calculer_retour_libre() -> void:
@@ -2483,20 +2488,66 @@ func _calculer_retour_libre() -> void:
 	if famille != "perche_debrayable" or _tetes.size() != pylones.size() or pylones.size() < 2:
 		return
 	var portants: Dictionary = {maxi(premier_retour(), 0): true}
+	# (virage : sans poulie, rien ne dévierait le câble)
+	for iv in _virages_axe:
+		portants[iv] = true
 	for _it in range(pylones.size()):
 		_enveloppe_retour(portants)
 		var pire: int = -1
 		var g_min: float = GARDE_RETOUR_LIBRE
+		var g_max: float = HAUT_RETOUR_LIBRE
+		var haut: int = -1
 		for i in _retour_libre:
 			if bool(pylones[i].get("sans_retour", false)):
 				continue
-			var g: float = _y_chainette(float(pylones[i]["d"]), false) - _tetes[i]
+			var g: float = _y_chainette(d_appui(i, false), false) - _tetes[i]
 			if g < g_min:
 				g_min = g
 				pire = i
+			if g > g_max:
+				g_max = g
+				haut = i
+		# (d'abord les trop bas ; puis le plus haut, tenu : la portée d'à côté baisse avec lui)
+		if pire < 0:
+			pire = haut
 		if pire < 0:
 			return
 		portants[pire] = true
+
+
+## Téléski à axe coudé : là où l'axe va en biais sur la droite des gares, les deux brins ne passent pas au pylône à la même
+## abscisse (le pylône est d'équerre à l'axe) : ±voie/2 · sin(biais) · cos(biais), 0,45 m à 18°. Comptés à la même, le câble pliait à
+## côté de ses poulies (Ferrand Nord P10 : 26 cm dans la roue, 30/12/2026). Pylônes de virage : 0, leur poulie est au coude.
+var _virages_axe: Dictionary = {}         # indice de pylône → true : l'axe y tourne de plus de ANGLE_VIRAGE_AXE
+const ANGLE_VIRAGE_AXE: float = 0.05      # rad (VirageTkd.ANGLE_MINI)
+var _biais: Dictionary = {}               # indice de pylône → décalage du brin montée (m) ; retour : l'opposé
+
+
+func _calculer_biais() -> void:
+	_biais = {}
+	_virages_axe = {}
+	if not teleski() or not axe_coude:
+		return
+	var L: float = longueur_h()
+	for i in range(pylones.size()):
+		var d: float = float(pylones[i]["d"])
+		var x: float = float((pylones[i] as Dictionary).get("x", 0.0))
+		var a: Vector2 = Vector2(float(pylones[i - 1]["d"]), float((pylones[i - 1] as Dictionary).get("x", 0.0))) if i > 0 else Vector2.ZERO
+		var b: Vector2 = Vector2(float(pylones[i + 1]["d"]), float((pylones[i + 1] as Dictionary).get("x", 0.0))) if i < pylones.size() - 1 else Vector2(L, 0.0)
+		var a_in: float = atan2(x - a.y, maxf(d - a.x, 0.01))
+		var a_out: float = atan2(b.y - x, maxf(b.x - d, 0.01))
+		if absf(a_out - a_in) > ANGLE_VIRAGE_AXE:
+			_virages_axe[i] = true
+		if absf(a_out - a_in) < 0.002 and absf(a_in) > 0.002:
+			_biais[i] = -_x_brin(true) * sin(a_in) * cos(a_in)
+
+
+## Abscisse où le brin porte sur le pylône i.
+func d_appui(i: int, montee: bool) -> float:
+	var d: float = float(pylones[i]["d"])
+	if _biais.is_empty():
+		return d
+	return d + (1.0 if montee else -1.0) * float(_biais.get(i, 0.0))
 
 
 func _enveloppe_retour(portants: Dictionary) -> void:
@@ -2507,7 +2558,7 @@ func _enveloppe_retour(portants: Dictionary) -> void:
 		if bool(pylones[i].get("sans_retour", false)):
 			_retour_libre[i] = true          # (pas de pylône de retour : RemonteesDomaine.RETOUR_SANS)
 			continue
-		pts.append([float(pylones[i]["d"]), _tetes[i], i])
+		pts.append([d_appui(i, false), _tetes[i], i])
 	pts.append([L - _h_nez[1], terrain(L) + H_CABLE_GARE, -1])
 	var change: bool = true
 	while change:
@@ -2538,8 +2589,10 @@ func _fiche_cadres(d: float) -> Dictionary:
 
 func _preparer_raccords() -> void:
 	_raccords = [[], []]
+	_calculer_biais()
 	_calculer_retour_libre()
-	if tricable() or vaetvient() or _tetes.size() != pylones.size():
+	# (téléskis : aucun raccord, le câble suit la roue elle-même — PouliesTk)
+	if tricable() or vaetvient() or teleski() or _tetes.size() != pylones.size():
 		return
 	var n: int = pylones.size()
 	for k in [0, 1]:
@@ -2607,7 +2660,7 @@ func _y_chainette(d: float, montee: bool = true) -> float:
 		var xb: float
 		var yb: float
 		if i < n:
-			xb = float(pylones[i]["d"])
+			xb = d_appui(i, montee)
 			yb = _tetes[i]
 			# ouvrage à deux appuis : la portée s'arrête au premier, le câble suit ensuite la poutre (_y_lisse_3s)
 			if pylones[i].has("appui_aval"):
@@ -2621,7 +2674,7 @@ func _y_chainette(d: float, montee: bool = true) -> float:
 		if d <= xb or i == n:
 			return chainette(clampf(d, xa, xb), xa, ya, xb, yb, _a_portee(xa, ya, xb, yb, montee))
 		if i < n:
-			xb = float(pylones[i]["d"])
+			xb = d_appui(i, montee)
 			yb = _tetes[i]
 		xa = xb
 		ya = yb
@@ -2784,7 +2837,7 @@ var _tangence_c: Array = []
 func _tangence_retour_tkd() -> Array:
 	_calculer_rot_aval()
 	var i1: int = premier_retour()
-	var d1: float = float(pylones[i1]["d"]) if i1 >= 0 else 100.0
+	var d1: float = d_appui(i1, false) if i1 >= 0 else 100.0
 	if _tangence_c.size() == 4 and float(_tangence_c[3]) == d1 + rot_aval * 1000.0:
 		return _tangence_c
 	var sm: float = signf(_x_brin(true))
@@ -2813,7 +2866,7 @@ func _retour_tkd() -> Vector2:
 	if not is_nan(_retour_tkd_c.x):
 		return _retour_tkd_c
 	var i1: int = premier_retour()
-	var d1: float = float(pylones[i1]["d"]) if i1 >= 0 else 0.0
+	var d1: float = d_appui(i1, false) if i1 >= 0 else 0.0
 	var pc: Vector3 = poulie_retour_tkd()
 	if d1 <= 1.0:
 		_retour_tkd_c = Vector2(pc.y - R_POULIE_TKD, 0.0)
@@ -2845,7 +2898,7 @@ func surhausse_retour_tkd(d: float) -> float:
 	var k: int = pylones.size() - 1
 	while k > 0 and L - float(pylones[k]["d"]) < RACCORD_RETOUR_MIN:
 		k -= 1
-	var dn: float = float(pylones[k]["d"])
+	var dn: float = d_appui(k, false)
 	if d <= dn:
 		return DY_RETOUR_TKD
 	return DY_RETOUR_TKD * clampf((L - d) / maxf(L - dn, 1.0), 0.0, 1.0)
@@ -2863,7 +2916,7 @@ func decalage_descente(d: float) -> float:
 	if famille != "perche_debrayable":
 		return 0.0
 	var i1: int = premier_retour()
-	var d1: float = float(pylones[i1]["d"]) if i1 >= 0 else longueur_h()
+	var d1: float = d_appui(i1, false) if i1 >= 0 else longueur_h()
 	if d >= d1:
 		return 0.0
 	# (droit de la poulie de renvoi au premier pylône du retour, repère de la ligne : _tangence_retour_tkd)

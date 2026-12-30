@@ -83,6 +83,7 @@ uniform vec4 charges_d[32];       // brin descente
 uniform float onde_amp = 0.0;     // arrêt : onde de portée amortie (LigneRemontee._onde)
 uniform float onde_t = 0.0;
 uniform float onde_c = 88.0;
+uniform float onde_appui = 0.0;   // téléskis : demi-longueur posée sur les roues d'un pylône, que l'onde ne soulève pas
 // 3S : le tracteur soulevé par chaque pince (remontée au-dessus des galets) et reposé de part et d'autre sur le galet
 // d'appui suivant par une chaînette : (d de la pince, levée, longueur vers l'aval, vers l'amont), par brin
 uniform int n_levees_m = 0;
@@ -153,7 +154,7 @@ float fleche_points(float d, bool montee, float zc) {
 	}
 	if (onde_amp > 0.0) {
 		float w = 3.14159265 * onde_c / l;
-		f += onde_amp * (montee ? 1.0 : 0.5) * sin(w * onde_t + (montee ? 0.0 : 1.5708)) * sin(3.14159265 * (d - x1) / l);
+		f += onde_amp * (montee ? 1.0 : 0.5) * sin(w * onde_t + (montee ? 0.0 : 1.5708)) * sin(3.14159265 * clamp((d - x1 - onde_appui) / max(l - 2.0 * onde_appui, 0.01), 0.0, 1.0));
 	}
 	return f;
 }

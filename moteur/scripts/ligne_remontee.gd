@@ -53,6 +53,7 @@ static func l_gare_pour(fam: String) -> float:
 
 const PanneauxRemontees: GDScript = preload("res://scripts/panneaux_remontees.gd")
 const VirageTkd: GDScript = preload("res://scripts/virage_tkd.gd")
+const PouliesTk: GDScript = preload("res://scripts/poulies_tk.gd")      # câble des téléskis sur les roues des pylônes
 var panneaux: Array = []              # [plaques posées, appels, triangles, arrêts d'urgence] (PanneauxRemontees)
 var _vehicules: Array = []      # [VehiculeRemontee, s]
 var pret: bool = false
@@ -852,7 +853,7 @@ func passagers(i: int, montee: bool) -> int:
 		montee = FunitelMarche.monte(self, i)
 	# (TKD : une perche ne part du magasin que pour un skieur — l'affluence règle la cadence des lancers)
 	if famille == "perche_debrayable":
-		return 1 if montee else 0
+		return 1 if montee and not _vides_tk.has(i) else 0
 	# (traversée d'une intermédiaire : sens du véhicule, pas de sa position — elle change de côté sur les pneus)
 	if jum_aval != null or jum_amont != null:
 		var nz: String = String(zone(float(_vehicules[i][1]))[0])
@@ -2034,11 +2035,11 @@ func _boucle_ligne(pauses: bool, L: float, xm: float, xd: float, yb: float, R: f
 		var dm: PackedFloat64Array = _yc_boucle[0]
 		var ym: PackedFloat64Array = _yc_boucle[1]
 		for j in range(dm.size()):
-			_ajouter(VirageTkd.point(self, true, dm[j], Vector3(xm + decalage_montee(dm[j]), ym[j], -dm[j])))
+			_ajouter(PouliesTk.point(self, true, dm[j], Vector3(xm + decalage_montee(dm[j]), ym[j], -dm[j])))
 	else:
 		var n_m: int = 0
 		while d < L:
-			_ajouter(VirageTkd.point(self, true, d, Vector3(xm + decalage_montee(d), y_cable(d), -d)))
+			_ajouter(PouliesTk.point(self, true, d, Vector3(xm + decalage_montee(d), y_cable(d), -d)))
 			d += _pas_ligne(d)
 			n_m += 1
 			if pauses and n_m % 8 == 0:
@@ -2062,11 +2063,11 @@ func _boucle_ligne(pauses: bool, L: float, xm: float, xd: float, yb: float, R: f
 		var dd: PackedFloat64Array = _yc_boucle[2]
 		var yd: PackedFloat64Array = _yc_boucle[3]
 		for j2 in range(dd.size()):
-			_ajouter(VirageTkd.point(self, false, dd[j2], Vector3(xd + decalage_descente(dd[j2]) + decalage_axe(dd[j2]), yd[j2], -dd[j2])))
+			_ajouter(PouliesTk.point(self, false, dd[j2], Vector3(xd + decalage_descente(dd[j2]) + decalage_axe(dd[j2]), yd[j2], -dd[j2])))
 	else:
 		var n_d: int = 0
 		while d > 0.0:
-			_ajouter(VirageTkd.point(self, false, d, Vector3(xd + decalage_descente(d) + decalage_axe(d), y_cable(d, false), -d)))
+			_ajouter(PouliesTk.point(self, false, d, Vector3(xd + decalage_descente(d) + decalage_axe(d), y_cable(d, false), -d)))
 			d -= _pas_ligne(d, -1.0)
 			n_d += 1
 			if pauses and n_d % 8 == 0:
@@ -2104,14 +2105,14 @@ func _precalculer_boucle() -> void:
 	_yc_boucle = [dm, ym, dd, yd]
 
 
-## Poulies de virage des téléskis à perches débrayables (VirageTkd._table) : refaites à chaque tracé de la boucle.
+## Roues des pylônes de téléski (PouliesTk.table) : refaites à chaque tracé de la boucle.
 var virages_tkd: Dictionary = {}
 
 
-## Pas du tracé de la boucle ; `sens` +1 : en montant, −1 : en descendant (TKD : arrêté sur les points des poulies de virage).
+## Pas du tracé de la boucle ; `sens` +1 : en montant, −1 : en descendant (téléskis : arrêté sur les points des roues).
 func _pas_ligne(d: float, sens: float = 1.0) -> float:
 	var p: float = _pas_ligne_ordinaire(d)
-	return VirageTkd.pas(self, d, sens, p) if famille == "perche_debrayable" else p
+	return PouliesTk.pas(self, d, sens, p) if teleski() else p
 
 
 ## Pas d'échantillonnage du câble en ligne : fin dans les raccords des nez.
@@ -2564,10 +2565,10 @@ func vehicule_a_embarquer(aval: bool) -> int:
 	if not embarquement_ouvert(aval):
 		return -1
 	if teleski():
-		# la perche qui passe au lanceur (TKD) ou au droit du tapis
+		# la perche qui arrive au-dessus du skieur, au nez de la gare (point_depart_teleski)
 		if not aval:
 			return -1
-		var sl: float = s_lancement()
+		var sl: float = longueur_zone(true)
 		for i in range(_vehicules.size()):
 			if not _au_magasin.is_empty() and _au_magasin[i] >= 0.0:
 				continue
@@ -2644,10 +2645,10 @@ var _t_lancer_pnj: float = 0.0
 func _maj_magasin(delta: float) -> void:
 	if famille == "perche_debrayable" and not _a_lancer:
 		_t_lancer_pnj += delta
-		var taux: float = occupation(true)
+		var charge: float = charge_tkd(occupation(true))
 		# (remontée fermée entre deux relevés de l'occupation : plus aucun lancer, tout de suite)
-		if taux > 0.02 and OccupationRemontees.embarque(self):
-			var periode: float = clampf(maxf(espacement, 8.0) / maxf(vitesse, 0.5) / taux, 4.0, 90.0)
+		if charge > 0.03 and OccupationRemontees.accueille(self):
+			var periode: float = minf(espacement_tkd() / maxf(vitesse, 0.5) / charge, 90.0)
 			if _t_lancer_pnj >= periode:
 				_t_lancer_pnj = 0.0
 				_a_lancer = true
@@ -2667,7 +2668,9 @@ func _maj_magasin(delta: float) -> void:
 		var s2: float = move_toward(_au_magasin[i], cible, 1.2 * delta)
 		_au_magasin[i] = s2
 		_vehicules[i][1] = s2
-	if not _a_lancer or file.is_empty() or regime() < 0.3:
+	# (magasin plein et une perche qui rentre : le préposé en renvoie une à vide sur la ligne)
+	var trop: bool = file.size() >= capacite_magasin() and not _a_lancer and OccupationRemontees.accueille(self)
+	if not (_a_lancer or trop) or file.is_empty() or regime() < 0.3:
 		return
 	var i0: int = file[0]
 	if absf(_au_magasin[i0] - sl) > 0.05:
@@ -2678,13 +2681,51 @@ func _maj_magasin(delta: float) -> void:
 	_au_magasin[i0] = -1.0
 	_vehicules[i0][1] = sl
 	_a_lancer = false
+	if trop:
+		_vides_tk[i0] = true
+	else:
+		_vides_tk.erase(i0)
 
 
-## TKD au départ : le magasin presque plein, quelques perches qui
-## redescendent (lancées par les skieurs précédents).
-## Places sur la glissière du magasin (rideau serré de PAS_MAGASIN).
+## Perches encore en ligne qui trouveront place au magasin : 0, tout ce qui peut y rentrer y est (la ligne fermée peut
+## s'arrêter ; sur les plus longues, le parc dépasse la glissière et le reste passe la nuit en ligne — ESTIMÉ).
+func perches_a_rentrer() -> int:
+	if famille != "perche_debrayable" or _au_magasin.is_empty():
+		return 0
+	var m: int = _nb_au_magasin()
+	return mini(_vehicules.size() - m, maxi(capacite_magasin() - m, 0))
+
+
+## Places sur la glissière du magasin (rideau serré de PAS_MAGASIN) : 65 à 70, la longueur des photos de Dore 1
+## (468 m) comme de Ferrand Sud (1 164 m).
 func capacite_magasin() -> int:
-	return mini(int((s_lancement() - s_debrayage() - TeleskiGare.ECART_PREMIERE) / TeleskiGare.PAS_MAGASIN) + 1, 40)
+	return int((s_lancement() - s_debrayage() - TeleskiGare.ECART_PREMIERE) / TeleskiGare.PAS_MAGASIN) + 1
+
+
+## Parc de perches d'un TKD (retour d'essai du 30/12/2026 : « si toutes les perches sont en ligne, montée + descente, le
+## réservoir doit être aux 3/4 vide ») : nombre FIXE, celles de la ligne en pleine marche — un brin de L mètres en porte
+## L / espacement, l'espacement tenant au débit et à la vitesse — plus une réserve d'un quart du magasin. Aucune n'est créée ni
+## perdue ensuite : lancée, elle quitte le magasin ; revenue, elle y rentre. Peu de skieurs, ou fermeture : le magasin
+## se remplit ; plein et la ligne ouverte, il rend une perche vide à la ligne pour chacune qui rentre.
+var _vides_tk: Dictionary = {}              # perches renvoyées à vide (magasin plein) : sans skieur jusqu'à leur retour
+
+
+## Mètres entre deux perches en pleine marche.
+func espacement_tkd() -> float:
+	return clampf(vitesse * 3600.0 / debit if debit > 1.0 else espacement, 6.0, 60.0)
+
+
+func perches_par_brin() -> int:
+	return maxi(int(round(longueur_h() / espacement_tkd())), 2)
+
+
+func parc_tkd() -> int:
+	return 2 * perches_par_brin() + int(round(capacite_magasin() * 0.25))
+
+
+## Part du débit de pleine marche pour une affluence `taux` (0,6 : la ligne est pleine).
+static func charge_tkd(taux: float) -> float:
+	return clampf(taux / 0.6, 0.0, 1.0)
 
 
 var retours_magasin: int = 0      # perches débrayées sur la glissière depuis la construction (son : SonsRemontees)
@@ -2698,35 +2739,31 @@ func _nb_au_magasin() -> int:
 	return n
 
 
-## Retour d'essai PC (29/11/2026, « augmente le nombre de perches dispos ») : le magasin est plein au départ, et la
-## ligne a EN PLUS ses perches, au débit nominal (débit × durée du trajet par brin : Palet 48, Chardonnet 38,
-## Combe Folle 24). Au retour, la file du magasin se serre sur la glissière (_maj_magasin).
+## Au chargement : la ligne comme elle tourne à l'affluence du moment, le reste du parc au magasin. (Nombre TOTAL fixe :
+## en réseau, chaque joueur construit la ligne avec l'affluence de son instant et les véhicules doivent avoir les mêmes
+## indices, bench_reseau.)
 func _peupler_magasin() -> void:
 	var sl: float = s_lancement()
-	var cap: int = capacite_magasin()
-	var t_trajet: float = longueur_h() / maxf(vitesse, 0.5)
-	var n_desc: int = clampi(int(round(debit / 3600.0 * t_trajet)), int(longueur_h() / (espacement * 3.0)), 80)
-	# (et autant sur la montée, chacune avec son skieur, selon l'affluence du moment)
-	# (nombre TOTAL fixe, cap + 2 n_desc : seule la part montée / magasin suit l'affluence — en réseau, chaque joueur
-	# construit la ligne avec l'affluence de son instant et les véhicules doivent avoir les mêmes indices, bench_reseau)
-	var n_mont: int = int(round(float(n_desc) * clampf(OccupationRemontees.taux(self, true) / 0.6, 0.0, 1.0))) \
-		if famille == "perche_debrayable" else 0
-	var n_mag: int = cap + n_desc - n_mont
-	var serre: float = 1.0
-	if n_mag > cap:
-		serre = (sl - s_debrayage() - TeleskiGare.ECART_PREMIERE) / maxf(float(n_mag - 1) * TeleskiGare.PAS_MAGASIN, 0.01)
+	var n: int = perches_par_brin()
+	var parc: int = parc_tkd()
+	var charge: float = charge_tkd(OccupationRemontees.taux(self, true)) if famille == "perche_debrayable" else 0.0
+	var n_mont: int = int(round(n * charge))
+	var n_mag: int = mini(parc - 2 * n_mont, capacite_magasin() - 1)
+	var vides: int = parc - n_mag - 2 * n_mont           # (celles qui n'y tiennent pas : à vide sur la ligne)
+	_vides_tk = {}
 	for k in range(n_mag):
-		await _ajouter_vehicule(sl - (TeleskiGare.recul_magasin(k) if k == 0 else TeleskiGare.ECART_PREMIERE + (k - 1) * TeleskiGare.PAS_MAGASIN * serre), true)
+		await _ajouter_vehicule(sl - TeleskiGare.recul_magasin(k), true)
 		await _pause("magasin")
-	var s_m0: float = sl + 8.0
-	var s_m1: float = float(_zones[1][0]) - 5.0
-	for k3 in range(n_mont):
-		await _ajouter_vehicule(lerpf(s_m0, s_m1, (k3 + 0.5) / n_mont))
-		await _pause("magasin")
-	var s_a: float = float(_zones[1][1]) + 5.0
-	for k in range(n_desc):
-		await _ajouter_vehicule(lerpf(s_a, longueur_boucle - 5.0, (k + 0.5) / n_desc))
-		await _pause("magasin")
+	# montée, puis descente : espacées également, les vides réparties parmi les autres
+	var s_b: Array = [[sl + 8.0, float(_zones[1][0]) - 5.0], [float(_zones[1][1]) + 5.0, longueur_boucle - 5.0]]
+	for b in range(2):
+		var v: int = vides / 2 if b == 0 else vides - vides / 2
+		var m: int = n_mont + v
+		for k in range(m):
+			await _ajouter_vehicule(lerpf(s_b[b][0], s_b[b][1], (k + 0.5) / m))
+			if (k + 1) * v / m > k * v / m:
+				_vides_tk[_vehicules.size() - 1] = true
+			await _pause("magasin")
 
 
 ## Le véhicule i vient d'arriver en gare (après le freinage) : [gare aval ?] ou [].
@@ -3128,7 +3165,7 @@ func _poser_pylones_teleski() -> void:
 		var p: Dictionary = pylones[i]
 		var d: float = float(p["d"])
 		var dx: float = float(p.get("x", 0.0))
-		var y_c: float = y_cable(float(p["d"]))
+		var y_c: float = y_cable(d_appui(i, true))
 		var postes: Array = []          # [x du câble montée, x du câble descente, côté]
 		if axe_coude:
 			postes.append([xm + dx, xd + dx, 0])
@@ -3197,23 +3234,25 @@ func _poser_pylones_teleski() -> void:
 				var a_in: float = atan2(dx - xp2, maxf(d - dp2, 0.01))
 				var a_out: float = atan2(xn2 - dx, maxf(dn2 - d, 0.01))
 				py.rotation.y = -(a_in + a_out) * 0.5
+				if _biais.has(i):
+					py.voie *= cos(a_in)          # (brins comptés à plat sur la droite des gares, traverse d'équerre à l'axe)
 				py.virage = absf(a_out - a_in)
 				py.cote_corde = signf(a_in - a_out)
 			# (tous les téléskis : les galets suivent le câble qui arrive et celui qui repart — retour d'utilisateur
 			# du 18/11/2026 : « les pylônes de TKE, les galets ne suivent pas du tout le câble », train horizontal
 			# sous un câble à 20 %)
 			if py.tkd:
-				py.dy_retour = y_cable(d, false) - y_c
+				py.dy_retour = y_cable(d_appui(i, false), false) - y_c
 				py.retour_libre = _retour_libre.has(i)
 			if true:
 				var inv: Basis = Basis.from_euler(py.rotation).inverse()
 				for brin in [true, false]:
-					var pa: Vector3 = _point_brin(maxf(d - 3.0, 0.0), brin)
-					var pm: Vector3 = _point_brin(d, brin)
-					var pb: Vector3 = _point_brin(minf(d + 3.0, L), brin)
-					py.dirs_cable[brin] = [inv * (pm - pa), inv * (pb - pm)]
+					# (tangentes au pylône même : relevées à 3 m, elles mêlaient le raccord d'avant à la portée)
+					var tg: Array = PouliesTk.tangentes(self, d_appui(i, brin), brin)
+					py.dirs_cable[brin] = [inv * (tg[0] as Vector3), inv * (tg[1] as Vector3)]
 			py.name = "P%d%s" % [i + 1, "" if cote == 0 else ("m" if cote == 1 else "d")]
 			VirageTkd.preparer(self, py, i)
+			PouliesTk.preparer(self, py, i)
 			_enfant(py)
 			py.construire()
 			VirageTkd.abords(self, py, d)
@@ -3284,8 +3323,8 @@ func _cable() -> void:
 			var zc: float = st[1]
 			var dz: float = zc - znez
 			var u: float = (q.z - znez) / dz
-			if znez == 0.0 and famille == "perche_debrayable":
-				continue          # TKD : la boucle suit déjà la poulie motrice (x_poulie)
+			if famille == "perche_debrayable":
+				continue          # TKD : la boucle suit déjà les deux poulies (amont : inclinée ; remise au rayon à plat, le câble en sortait de 9 cm)
 			if u > 0.0 and absf(q.z - znez) <= absf(dz) + 0.01:
 				q.x = signf(q.x) * _x_rentre(absf(q.z - znez), znez == 0.0) if absf(q.x) > 0.01 else q.x
 			elif u > 1.0:
@@ -5265,6 +5304,7 @@ func _etape_gdscript(delta: float) -> void:
 			_au_magasin[i] = s_deb
 			_vehicules[i][1] = s_deb
 			retours_magasin += 1
+			_vides_tk.erase(i)
 			continue
 		_vehicules[i][1] = fposmod(s + ds, longueur_boucle)
 	if tkd:
@@ -5394,6 +5434,21 @@ func raideur_roulis(d: float) -> float:
 	return tension_h() * 0.5 * (1.0 / a + 1.0 / b) * e_funitel() * e_funitel() * 0.5
 
 
+## Téléskis : demi-longueur (m) où le câble tient sur les roues des pylônes (train de galets ; les deux brins, décalés sur un
+## axe en biais) : l'onde d'un arrêt ne l'en écarte pas. La plus grande de la ligne.
+var _demi_appui_tk: float = 0.0
+
+
+func _calculer_demi_appui_tk() -> float:
+	var h: float = 0.0
+	if teleski():
+		for i in range(pylones.size()):
+			h = maxf(h, absf(float(_biais.get(i, 0.0))))
+			for m in [true, false]:
+				h = maxf(h, float(PouliesTk.nombre(self, i, m, 0.0) - 1) * PouliesTk.PAS_TKE * 0.5)
+	return h + 0.10 if h > 0.0 else 0.0
+
+
 func _preparer_charges() -> void:
 	_appuis = PackedFloat32Array()
 	_portees_posees.clear()
@@ -5425,6 +5480,7 @@ func _preparer_charges() -> void:
 			_appuis.append(bs2.y)
 		_appuis.append(longueur_h() - (NEZ_3S + 1.0 if tricable() else bout_sabot_nez(false)))
 	_n_appuis = mini(_appuis.size(), 48)
+	_demi_appui_tk = _calculer_demi_appui_tk()
 	_tension = tension_h()
 	var e: float = maxf(espacement, 8.0)
 	# (flèche locale par véhicule près du point de vue : zone_locale ; le câble, les pinces et les véhicules
@@ -5443,6 +5499,7 @@ func _preparer_charges() -> void:
 	for m in _mats_charges():
 		m.set_shader_parameter("appuis", PackedVector4Array(packs))
 		m.set_shader_parameter("n_appuis", _n_appuis)
+		m.set_shader_parameter("onde_appui", _demi_appui_tk)
 		m.set_shader_parameter("signe_montee", signf(_x_brin(true)))
 		_axe_nuanceur(m)
 		m.set_shader_parameter("w_m", _w_veh[0])
@@ -5772,6 +5829,19 @@ func _fleche_affichee(d: float, montee: bool) -> float:
 	return lerpf(_fleche(t[j - 1], montee), _fleche(t[j], montee), (d - t[j - 1]) / (t[j] - t[j - 1]))
 
 
+## Téléskis : hauteur du câble tel qu'il est tracé en d (segment entre deux sommets, onde d'arrêt comprise). Le module C++
+## prolonge encore chaque sommet par sa pente (règle des charges ponctuelles, que les téléskis n'ont pas) : près d'une roue, où
+## la pente change de sommet en sommet, la pince s'écartait du câble de 35 mm (banc_cable_poulies, 30/12/2026).
+func y_trace_tk(d: float, montee: bool) -> float:
+	var f: float = _fleche_affichee(d, montee) if _onde_amp > 0.0 or _d_sommets.is_empty() else 0.0
+	var e: Array = _d_sommets[0 if montee else 1]
+	var t: PackedFloat32Array = e[0]
+	var j: int = t.bsearch(d)
+	if j <= 0 or j >= t.size() or t[j] - t[j - 1] < 1e-5:
+		return NAN
+	return lerpf((e[1] as PackedFloat32Array)[j - 1], (e[1] as PackedFloat32Array)[j], (d - t[j - 1]) / (t[j] - t[j - 1])) - f
+
+
 ## Le nuanceur ne fait glisser un anneau que sous une charge de SA portée, et jamais l'anneau posé sur l'appui. Sans cette
 ## règle ici, la pince suivait la pente d'un anneau resté en place : au passage d'un pylône, sur moins de 1,5 m, elle quittait
 ## le câble (35 cm sur une ligne d'essai cassée net au pylône ; 30/12/2026, banc_pinces).
@@ -5782,7 +5852,7 @@ func _anneau_libre(t: float, d: float) -> bool:
 
 ## Flèche locale (m, vers le bas) en d sur un brin : même calcul que le shader.
 func _fleche(d: float, montee: bool) -> float:
-	if _charges_du_noyau and _noyau != null:
+	if _charges_du_noyau and _noyau != null and _demi_appui_tk == 0.0:          # (le module ne connaît pas la longueur des appuis des téléskis)
 		return float(_noyau.fleche_en(d, montee))
 	var n: int = _n_appuis
 	if n < 2 or d <= _appuis[0] or d >= _appuis[n - 1]:
@@ -6505,7 +6575,8 @@ func _onde(d: float, x1: float, l: float, montee: bool) -> float:
 		return 0.0
 	var w: float = PI * sqrt(9.81 * _a_montee) / l
 	var ph: float = 0.0 if montee else 1.5708
-	return _onde_amp * (1.0 if montee else 0.5) * sin(w * _onde_t + ph) * sin(PI * (d - x1) / l)
+	return _onde_amp * (1.0 if montee else 0.5) * sin(w * _onde_t + ph) \
+			* sin(PI * clampf((d - x1 - _demi_appui_tk) / maxf(l - 2.0 * _demi_appui_tk, 0.01), 0.0, 1.0))
 
 
 ## Après un arrêt d'urgence : seulement une fois la ligne arrêtée.
