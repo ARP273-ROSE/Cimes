@@ -45,7 +45,7 @@ func _initialize() -> void:
 			_vues = []
 			for t in v.split(";", false):
 				var n: PackedFloat64Array = t.get_slice(":", 1).split_floats(",")
-				if n.size() == 7:
+				if n.size() in [7, 8]:
 					_vues.append([t.get_slice(":", 0), n])
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--rangements=") and not JSON.parse_string(FileAccess.get_file_as_string(a.trim_prefix("--rangements="))) is Dictionary:
@@ -150,7 +150,8 @@ func _photographier() -> void:
 	if p[1] != null:
 		var n: PackedFloat64Array = p[1]
 		_cam.fov = n[6]
-		_cam.look_at_from_position(_monde(n[0], n[1], n[2]), _monde(n[3], n[4], n[5]), Vector3.UP)
+		_cam.near = n[7] if n.size() > 7 else 0.05       # (8e nombre : coupe tout ce qui est plus près, un toit par exemple)
+		_cam.look_at_from_position(_monde(n[0], n[1], n[2]), _monde(n[3], n[4], n[5]), Vector3.UP if absf(n[0] - n[3]) + absf(n[2] - n[5]) > 0.2 else Vector3.FORWARD)
 		_cam.make_current()
 	if _pose < 8:
 		return
@@ -170,7 +171,7 @@ func _photographier() -> void:
 func _mesurer() -> bool:
 	var gs: Array = []
 	for l in _r.lignes():
-		gs.append_array(l.find_children("GarageRangement*", "", false, false))
+		gs.append_array(l.find_children("GarageR*", "", false, false))
 	var k: int = _pose - 8
 	var vp: RID = get_root().get_viewport_rid()
 	if k == 0:

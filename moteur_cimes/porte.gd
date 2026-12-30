@@ -859,11 +859,29 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 					tetes.append(String(t))
 			if tetes.size() == (tp as Array).size():
 				e["tetes_pylones"] = tetes
-		if (v as Dictionary).get("caisse") is String and String(v["caisse"]) == "annees70":      # (cabine d'époque : Cabine1974)
-			e["caisse"] = "annees70"
+		if (v as Dictionary).get("caisse") is String and String(v["caisse"]) in ["annees70", "annees70_vtt", "annees70_marine"]:      # (cabine d'époque : Cabine1974)
+			e["caisse"] = String(v["caisse"])
+		# trains de cabines en dégradé (LigneRemontee._teinte_du_train) : « #caisse#liseré#toit » par cabine
+		var tt: Variant = (v as Dictionary).get("teintes_train")
+		var teinte_ok: RegEx = RegEx.create_from_string("^#[0-9a-fA-F]{6}#[0-9a-fA-F]{6}#[0-9a-fA-F]{6}$")
+		if tt is Array and (tt as Array).size() in range(1, 7) and (tt as Array).all(func(x: Variant) -> bool: return x is String and teinte_ok.search(x) != null):
+			e["teintes_train"] = (tt as Array).duplicate()
+			if (v as Dictionary).get("teinte_dernier") is String and teinte_ok.search(String(v["teinte_dernier"])) != null:
+				e["teinte_dernier"] = String(v["teinte_dernier"])
 		var tn: Dictionary = _trainage((v as Dictionary).get("trainage"))
 		if not tn.is_empty():
 			e["trainage"] = tn
+			# appareil à deux marches (LigneRemontee.marches) : [petite, grande] en m/s, secours, vent d'arrêt de chacune
+			var ma: Variant = (v as Dictionary).get("marches")
+			if ma is Dictionary:
+				var paire: Callable = func(x: Variant, a: float, b: float) -> bool:
+					return x is Array and (x as Array).size() == 2 and _nombre_dans(x[0], a, b) and _nombre_dans(x[1], float(x[0]), b)
+				if paire.call(ma.get("vitesses"), 0.5, 8.0):
+					e["marches"] = {"vitesses": [float(ma["vitesses"][0]), float(ma["vitesses"][1])]}
+					if _nombre_dans(ma.get("secours"), 0.1, 8.0):
+						e["marches"]["secours"] = float(ma["secours"])
+					if paire.call(ma.get("vent"), 5.0, 40.0):
+						e["marches"]["vent"] = [float(ma["vent"][0]), float(ma["vent"][1])]
 		if (v as Dictionary).get("chalet_oppose") is String and String(v["chalet_oppose"]) in ["aval", "amont"]:
 			e["chalet_oppose"] = String(v["chalet_oppose"])
 		var ha: Dictionary = _halles((v as Dictionary).get("halles"))

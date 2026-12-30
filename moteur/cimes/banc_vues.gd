@@ -12,6 +12,8 @@
 ##                                     (le skieur y va, 900 images d'attente) ; plusieurs gares en un seul lancement
 ##   --sobre                           rendu logiciel lent : caméra vers le ciel pendant l'attente, 14 images par vue
 ##   --pylones=1,5,…                  une vue de la tête de chacun de ces pylônes (rang depuis 0), prise du brin montant
+##   --vehicule=nom:x,y,z,vise,champ;…  un véhicule suivi de près, le plus proche de la gare : œil dans son repère (x en travers,
+##                                     y au-dessus du câble, z vers l'arrière), visé « vise » m sous le câble
 ##   --cable=N                         hauteur du câble (montée, descente) tous les 5 m sur les N premiers mètres
 ##   --sols=x0,x1,d0,d1,pas            plan du sol sous le quai + 2,2 m : ce qui porte (décor, gare) et le relief affiché
 ##   --autour=x,y,d,r                 objets dessinés à moins de r m de ce point (nœud, maillage, taille, matière) : pour
@@ -30,6 +32,7 @@ var _f: int = 0
 var _t0: int = 0
 var _debut: int = -1
 var _attente: int = 0
+var _rappel: int = 0
 var _delai_ms: int = 300000
 var _ok: bool = true
 var _cle: String = ""
@@ -46,6 +49,7 @@ var _autour: PackedFloat64Array = PackedFloat64Array()
 var _lg: LigneRemontee = null
 var _cam: Camera3D = null
 var _vue: int = -1
+var _suivi: Node3D = null
 var _vue_f0: int = -1
 
 
@@ -78,6 +82,11 @@ func _initialize() -> void:
 			_autour = v.split_floats(",")
 		elif a.begins_with("--a-pied="):
 			_pied = v.split_floats(",")
+		elif a.begins_with("--vehicule="):
+			for t in v.split(";", false):
+				var nv: PackedFloat64Array = t.get_slice(":", 1).split_floats(",")
+				if nv.size() == 5:
+					_vues.append([t.get_slice(":", 0), nv])
 		elif a.begins_with("--vues="):
 			for t in v.split(";", false):
 				var n: PackedFloat64Array = t.get_slice(":", 1).split_floats(",")
@@ -122,10 +131,15 @@ func _tick() -> void:
 		_cam.far = 12000.0
 		get_root().add_child(_cam)
 		_attente = Time.get_ticks_msec()
+		_rappel = _attente
 		_main.aller_a_remontee(_lg)          # (la ligne et le détail se construisent autour du skieur)
 	if not _lg.pret:
 		# (une ligne se construit à l'approche du skieur, par tranches de temps réel ; pas prête : échec, aucune mesure —
 		# sans ses têtes de pylônes, y_cable sort de son tableau)
+		var ecart: Vector3 = _main.skieur.global_position - _lg.global_position if _main.skieur != null else Vector3.ZERO
+		if Time.get_ticks_msec() - _rappel > 20000 and Vector2(ecart.x, ecart.z).length() > 300.0:
+			_rappel = Time.get_ticks_msec()       # (grande station : le premier transfert, avant la fin de l'arrivée, a été annulé)
+			_main.aller_a_remontee(_lg)
 		if Time.get_ticks_msec() - _attente > _delai_ms:
 			_verif("ligne « %s » construite" % _cle, false, "pas prête après %d s réelles" % (_delai_ms / 1000))
 			_finir()
@@ -145,6 +159,10 @@ func _tick() -> void:
 					var y: float = _lg.y_cable(d) - _lg.terrain(0.0)
 					print("pylône %s : à %.0f m, dessin %s" % [k, d, str(PyloneFunitel.fiche(_lg.reglage("dessin_pylones", {}), d))])
 					_vues.append(["p%02d" % int(k), PackedFloat64Array([4.5, y - 3.5, d - 24.0, 0.0, y - 3.0, d, 62.0])])
+					# (de près : le balancier du brin montant, de côté puis d'en dessous ; repère de la gare du bas : sans --amont)
+					var xb: float = _lg._x_brin(true)
+					_vues.append(["p%02dg" % int(k), PackedFloat64Array([xb + signf(xb) * 4.2, y - 0.7, d - 2.6, xb, y - 0.15, d, 50.0])])
+					_vues.append(["p%02dd" % int(k), PackedFloat64Array([xb + signf(xb) * 1.6, y - 2.6, d - 4.6, xb, y, d, 50.0])])
 		if _amont:
 			_skieur_a_l_amont()
 	if _f < _debut + _attente_images:            # (bâtiments, relief fin et édifices finissent de se poser)
@@ -196,9 +214,21 @@ func _tick() -> void:
 		_vue = k
 		_vue_f0 = _f
 		var n: PackedFloat64Array = _vues[k][1]
-		_cam.fov = n[6]
+		_cam.fov = n[n.size() - 1]
 		_cam.far = 12000.0
-		_cam.look_at_from_position(_monde(n[0], n[1], n[2]), _monde(n[3], n[4], n[5]), Vector3.UP)
+		_suivi = null
+		if n.size() == 5:
+			var ici: Vector3 = _monde(0.0, 0.0, 150.0 if String(_vues[k][0]).begins_with("train") else 25.0)   # (un train : en pleine ligne)
+			for e in _lg._vehicules:
+				if is_instance_valid(e[0]) and e[0].is_visible_in_tree() and (_suivi == null or e[0].global_position.distance_to(ici) < _suivi.global_position.distance_to(ici)):
+					_suivi = e[0]
+			print("véhicule suivi : %s" % ("aucun" if _suivi == null else "à %.0f m de la gare" % _suivi.global_position.distance_to(ici)))
+		else:
+			_cam.look_at_from_position(_monde(n[0], n[1], n[2]), _monde(n[3], n[4], n[5]), Vector3.UP)
+	if _suivi != null:
+		var m: PackedFloat64Array = _vues[k][1]
+		var o: Vector3 = _suivi.global_position
+		_cam.look_at_from_position(o + _suivi.global_transform.basis.orthonormalized() * Vector3(m[0], m[1], m[2]), o - Vector3(0, m[3], 0), Vector3.UP)
 	_cam.make_current()
 	if _f - _vue_f0 == _par_vue - 2:
 		_vue_f0 = -1
