@@ -73,6 +73,7 @@
 - [ ] R50 (tp30_) Charlannes : vrai pylône (chevalet vert, sabots courbes, contrepoids dedans, 25 m) et ouvrage de compression de la gare du bas, d'après le reportage 3058
 - [ ] R54 (ga30_) garages visibles : aucun véhicule ne disparaît ni n'apparaît sous les yeux du joueur ; Tovière d'abord (reportage 5537, garage souterrain en haut), puis les 209 lignes à garage, avec la pièce de la Perdrix 1974 (R44) ; sans place crédible, les véhicules restent sur le câble et le jeu le dit. Joueur à bord pendant le rangement : sa cabine suit les autres jusqu'au garage, il peut en descendre et ressortir, ou rallumer et repartir
 - [ ] R55 (ve30_) Vanoise Express repris de bout en bout : cotes, cabine à deux étages, suspente, chariot, câbles, gares et fonctionnement ; reportage 155 et documents publics, planches photo / jeu pièce par pièce
+- [ ] R56 (ar30_) téléphérique de l'Aiguille Rouge (Les Arcs) repris complètement : cabine, bras, chariot, câbles, gares ; aucun reportage local, sources publiques à réunir d'abord
 
 **2.6 Logos** (lo30_ : inventaire et dessins d'abord ; pose sur les cabines quand 2.1 et 2.2 les libèrent)
 - [ ] R1 logos partout comme en vrai : inventaire par station sur photos, puis cabines, sièges, gares, panneaux ; redessinés par nous
@@ -94,7 +95,7 @@
 - [ ] R48 (b30_) arbres au milieu des rails du Capucin : aucun arbre sur une voie à l'air libre (funiculaires, trains, évitements, gares), compté dans les onze stations
 
 **2.9 Fluidité et chargement** (q2_)
-- [ ] R36 écran de chargement : cabines de nouveau synchronisées avec la barre de progression ; poulies des gares du haut et du bas bien placées et tournant à la vitesse du câble
+- [x] R36 écran de chargement : cabines de nouveau synchronisées avec la barre de progression ; poulies des gares du haut et du bas bien placées et tournant à la vitesse du câble — FAIT e2c7072 : cabine, barre et pourcentage commandés par une seule valeur (écart 0 %), poulies dans les deux gares, animées ; reste à voir sur un vrai chargement et sur la page web, coût sur PC
 - [ ] mesurer d'abord : relevé d'une machine à quatre cœurs avec la 0.2.35, Chamonix avec décor sous Windows, coût d'un panneau de plan
 - [ ] gel de 1,6 s à l'entrée du skieur (3 Vallées) ; temps d'affichage ; bâtiments des Portes du Soleil (+8,7 % d'appels) ; vérification et lecture du décor (7,5 s)
 - [ ] chargement, restes : gain du contrôle HD en parallèle ; une image de 1,2 s par chargement (la première ?) ; mémoire vive au pire 3,9 Go à Chamonix (à surveiller sur 8 Go) ; PC lent réel ; web : remontée voisine posée après l'écran
