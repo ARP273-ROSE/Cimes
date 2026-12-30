@@ -60,7 +60,7 @@ def appuis_du_registre(ligne: dict, objets: list):
     et la part de la ligne que ses portées couvrent."""
     (la0, lo0), (la1, lo1) = ligne["aval"], ligne["amont"]
     kx = 111320.0 * math.cos(math.radians(la0))
-    bx, bz = (lo1 - lo0) * kx, (la1 - la0) * 110540.0
+    bx, bz = (lo1 - lo0) * kx, (la1 - la0) * 111320.0
     corde = math.hypot(bx, bz)
     if corde < 30.0:
         return [], 0.0
@@ -77,7 +77,7 @@ def appuis_du_registre(ligne: dict, objets: list):
             if not (isinstance(c, list) and len(c) >= 2 and nombre(c[0], -180, 180) is not None and nombre(c[1], -90, 90) is not None):
                 noeuds = []
                 break
-            x, z = (c[0] - lo0) * kx, (c[1] - la0) * 110540.0
+            x, z = (c[0] - lo0) * kx, (c[1] - la0) * 111320.0
             noeuds.append((x * ux + z * uz, abs(x * uz - z * ux), nombre(c[2], 0, 5000) if len(c) > 2 else None))
         if not noeuds:
             continue

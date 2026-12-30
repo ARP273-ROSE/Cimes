@@ -390,8 +390,8 @@ def completer(releve: Path, complements: dict) -> dict:
                 continue
             a, b = json.loads(f_r.read_text(encoding="utf-8")), json.loads(f_g.read_text(encoding="utf-8"))
             for bout in ("aval", "amont"):
-                ecart = math.hypot((float(a[bout][0]) - float(b[bout][0])) * 111195.0,
-                                   (float(a[bout][1]) - float(b[bout][1])) * 111195.0 * math.cos(math.radians(float(a[bout][0]))))
+                ecart = math.hypot((float(a[bout][0]) - float(b[bout][0])) * 111320.0,
+                                   (float(a[bout][1]) - float(b[bout][1])) * 111320.0 * math.cos(math.radians(float(a[bout][0]))))
                 if ecart > 15.0:
                     raise SystemExit(f"doublons : {retiree} n'est pas sur le tracé de {gardee} (gare {bout} à {ecart:.0f} m)")
             f_r.unlink()
