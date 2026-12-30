@@ -1183,7 +1183,8 @@ var tkd_2026: bool = false
 
 ## Pylône de TKD d'après des photos prises sur place (15/12/2026) : fût galvanisé en sections emboîtées (bagues aux
 ## emboîtements), platine boulonnée sur le massif, échelle le long du fût, une passerelle grillagée sous chaque bras
-## (entre le fût et la poulie, hors du chemin des perches), crosse de guidage au-dessus du fût. Cotes ESTIMÉES.
+## (entre le fût et la poulie, hors du chemin des perches). Le fût finit net : les deux crosses en demi-cercle posées dessus
+## n'existent sur aucune photo (demande d'utilisateur du 30/12/2026, téléskis du Ferrand Sud et de la Dore 1). Cotes ESTIMÉES.
 func _details_tkd_2026(h_fut: float) -> void:
 	# sections emboîtées : la section du bas, plus grosse, recouvre le pied du fût ; bagues aux deux emboîtements
 	RemonteeKit.cylindre(self, 0.20, 0.19, h_fut * 0.38, Transform3D(Basis.IDENTITY, Vector3(x_fut, h_fut * 0.19, 0)), "galva", 14)
@@ -1208,7 +1209,7 @@ func _details_tkd_2026(h_fut: float) -> void:
 		y += 0.30
 	for yf in [2.4, (2.0 + y_haut) * 0.5, y_haut - 0.3]:
 		RemonteeKit.barre(self, Vector3(x_fut, yf, -0.15), Vector3(x_fut, yf, -0.32), 0.02, "galva", 4)
-	# passerelles grillagées, une par poulie, garde-corps sur trois côtés ; crosse au-dessus du fût vers chaque brin
+	# passerelles grillagées, une par poulie, garde-corps sur trois côtés
 	for mt in [true, false]:
 		if (cote != 0 and mt != (cote == 1)) or genre_poulie_tkd(mt) == "":
 			continue
@@ -1228,12 +1229,6 @@ func _details_tkd_2026(h_fut: float) -> void:
 			RemonteeKit.barre(self, Vector3(x_fut + s * 0.2, yp + 1.0, z), Vector3(x1, yp + 1.0, z), 0.018, "galva", 5)
 			RemonteeKit.barre(self, Vector3(x1, yp, z), Vector3(x1, yp + 1.0, z), 0.018, "galva", 5)
 		RemonteeKit.barre(self, Vector3(x1, yp + 1.0, -0.45), Vector3(x1, yp + 1.0, 0.45), 0.018, "galva", 5)
-		var pts: PackedVector3Array = PackedVector3Array([Vector3(x_fut, h_fut - 0.1, 0)])
-		for k in range(9):
-			var a: float = PI * k / 8.0
-			pts.append(Vector3(x_fut + s * (0.35 - 0.35 * cos(a)), h_fut + 0.55 + 0.35 * sin(a), 0))
-		pts.append(Vector3(x_fut + s * 0.7, h_fut + 0.25, 0))
-		RemonteeKit.tube(self, pts, 0.035, "galva", 6)
 
 
 const BRAS_TKD: float = 0.45      # hauteur du treillis du bras des TKD (membrure basse sous le dessus)
