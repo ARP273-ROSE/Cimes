@@ -51,6 +51,11 @@ def test_place_libre_et_nez_vers_la_piste():
     assert np.hypot(dx, dz) >= P.R - 1.0
     assert abs(q["x"]) >= 5.0                                      # hors de la ligne
     assert -np.sin(q["cap"]) * (-60.0 - q["x"]) > 0                 # nez vers la piste
+    # places de rechange : assez loin les unes des autres pour qu'une dameuse déplacée ne touche pas la voisine
+    rech = [(q["x"], q["z"])] + [tuple(e[:2]) for e in l.rechange]
+    assert len(l.rechange) >= 4
+    assert min(np.hypot(a[0] - b[0], a[1] - b[1]) for i, a in enumerate(rech) for b in rech[:i]) >= P.ECART_RECHANGE - 0.2
+    assert all(abs(x + 60.0) >= P.DEMI_PISTE + P.R - 1.0 for x, _ in rech)
 
 
 def test_pentu_ou_sans_piste_on_le_dit():

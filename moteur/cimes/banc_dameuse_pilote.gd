@@ -2,7 +2,7 @@
 ## du skieur ; à pied à côté, AGIR (E) fait monter au poste ; elle avance de 100 m, braque, baisse la fraise (trace
 ## damée), lame, gyrophare, phares ; AGIR fait descendre et elle reste arrêtée. Vérifie la position, l'absence de chute,
 ## la tenue au sol (aucun point de contact enfoncé, aucun flottement), la vitesse (≤ DameusePilote.V_JOUEUR_AV).
-## Avant, le jour : une dameuse garée, montée, conduite, laissée ; la nuit elles rentrent. Ensuite : un mur posé
+## Avant, le jour : une dameuse garée, montée, conduite, laissée ; la nuit chacune est au travail ou à sa place. Ensuite : un mur posé
 ## devant (couche du décor) l'arrête sans qu'elle le traverse ; deux leviers en sens contraires la font pivoter sur
 ## place ; un autre joueur simulé qui pilote une dameuse : elle est dessinée chez nous, on y monte passager.
 ## --obstacles : de vrais objets de la station, abordés de face à mi-vitesse — un arbre de la forêt (pack HD, rendu
@@ -124,13 +124,17 @@ func _tick() -> void:
 				if _pil.place(k).distance_to(c0) < _pil.place(kb).distance_to(c0):
 					kb = k
 			var pk: Vector3 = _pil.place(kb)
-			_main.skieur.global_position = pk + Vector3(0.0, 1.0, 12.0)
+			# (sans balayage, et sol sûr noté là : sinon le jeu le ramène d'où il vient)
+			_main.skieur._poser_sans_balayage(pk + Vector3(0.0, 1.0, 12.0))
+			_main.skieur.dernier_sol = pk + Vector3(0.0, 1.0, 12.0)
 			_aller(21)
 		21:
 			if _f - _t < 150:
 				return
-			_verif("le jour : dameuses garées autour du skieur", dm.garees.size() >= 2 and dm.engins.is_empty(),
-				"%d garées, %d au travail" % [dm.garees.size(), dm.engins.size()])
+			# (engins complets de près, formes légères ailleurs : une par place, jamais les deux)
+			var loin: int = _pil._silhouettes.filter(func(x: Node3D) -> bool: return x.visible).size()
+			_verif("le jour : dameuses garées autour du skieur", dm.garees.size() >= 1 and dm.garees.size() + loin == _pil.n_places() and dm.engins.is_empty(),
+				"%d garées, %d formes légères, %d places, %d au travail" % [dm.garees.size(), loin, _pil.n_places(), dm.engins.size()])
 			if dm.garees.is_empty():
 				_aller(23)
 				return
@@ -159,8 +163,14 @@ func _tick() -> void:
 		23:
 			if _f - _t < 240:
 				return
-			_verif("la nuit : les garées rentrent (rien ne change la nuit)", dm.garees.is_empty() and dm.actives,
-				"%d garées" % dm.garees.size())
+			# (demande du 30/12/2026 : les garées restent à leur place la nuit, celles du voisinage partent travailler et reviennent)
+			var vues: Dictionary = {}
+			for g in dm.garees:
+				vues["g%d" % int(g["garee"])] = true
+			for en in dm.engins:
+				vues["g%d" % int(en["origine"]) if en.has("origine") else "e%d" % vues.size()] = true
+			_verif("la nuit : au travail ou à sa place, jamais les deux", dm.actives and vues.size() == dm.garees.size() + dm.engins.size(),
+				"%d garées, %d au travail" % [dm.garees.size(), dm.engins.size()])
 			_aller(2)
 		1:
 			pass

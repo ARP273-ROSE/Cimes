@@ -40,10 +40,11 @@ RACINE = OUTILS.parent
 sys.path[:0] = [str(OUTILS), str(RACINE)]
 
 DU_MOTEUR = "tignes-val-disere"          # station rangée dans le moteur : paquet refait par empaqueter_station.py
-PIECES = ("build/batiments_publication", "build/eglises_publication", "build/decor_voisins_essai")
+PIECES = ("build/batiments_publication", "build/eglises_publication", "build/decor_voisins_essai", "build/dameuses_publication")
 # pièce → sa place dans le relevé ; tout autre fichier d'un dossier de pièces est refusé
 PLACES = {"station.json": "station.json", "decor.bin": "moteur/decor.bin", "batiments.bin": "moteur/batiments.bin",
-          "eglises.json": "moteur/eglises.json", "arbres_voisins.pnhd": "moteur/arbres_voisins.pnhd"}
+          "eglises.json": "moteur/eglises.json", "arbres_voisins.pnhd": "moteur/arbres_voisins.pnhd",
+          "dameuses.json": "moteur/dameuses.json"}
 PARTIE_MAX = 2_000_000_000               # une archive publiée reste sous 2 Gio
 IDENT = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 

@@ -30,7 +30,8 @@ R = 5.6                    # m : demi-diagonale de la dameuse (4,35 × 2,75) et 
 R_CHEMIN = 3.4             # m : demi-largeur et jeu
 LOIN = 110.0               # m au plus d'une gare du bas du groupe
 IDEAL = (18.0, 45.0)       # m de la gare
-PENTE_MAX = math.tan(math.radians(9.0))
+N_RECHANGE, ECART_RECHANGE = 30, 9.0                                           # places de rechange par groupe, m entre elles
+PENTE_MAX = math.tan(math.radians(8.0))
 ENTRE = 7.5                # m d'axe en axe, côte à côte
 DEMI_PISTE = 9.0           # m : partie centrale de la piste, tenue libre autour de son axe
 FILE = (55.0, 11.0)        # m derrière une gare du bas, demi-largeur : la file, ses guides et leur entrée
@@ -276,6 +277,8 @@ class Lieu:
         # pente et creux sous la dameuse : écart au plan moyen, sur ±4 m
         gx, gz = ndimage.uniform_filter(np.gradient(y, axis=1), 9), ndimage.uniform_filter(np.gradient(y, axis=0), 9)
         pente = np.hypot(gx, gz)
+        for n in (3, 5):                                                           # une bosse sous les chenilles la penche aussi
+            pente = np.maximum(pente, np.hypot(ndimage.uniform_filter(np.gradient(y, axis=1), n), ndimage.uniform_filter(np.gradient(y, axis=0), n)))
         axes = [t for _, c, t in self.pistes if c < 4 and np.hypot(*np.diff(t, axis=0).T).sum() >= 250.0 and pres(t)]
         if axes:
             seg = np.concatenate([np.hstack([t[:-1], t[1:]]) for t in axes])
@@ -317,7 +320,26 @@ class Lieu:
             i, j = int(e[1] - z0), int(e[0] - x0)
             if 0 <= i < h and 0 <= j < w and bon[i, j]:
                 out.append((e, cap, bool(sortie and self._chemin(d_dur, e - (x0, z0), self._pied(seg, e)[0] - (x0, z0)))))
+        self.rechange = self._rechange(ordre, X, Z, out, axes, seg if axes else None, d_dur, (x0, z0))
         return [{"x": round(float(a[0]), 1), "z": round(float(a[1]), 1), "cap": round(b, 3), "sortie": s_, "pente": round(math.degrees(math.atan(float(pente[int(a[1] - z0), int(a[0] - x0)]))), 1), "gare": round(float(d_g[int(a[1] - z0), int(a[0] - x0)]), 1), "libre": round(float(d_tout[int(a[1] - z0), int(a[0] - x0)]), 1)} for a, b, s_ in out], "" if len(out) >= voulu else "%d place(s) sur %d" % (len(out), voulu)
+
+    def _rechange(self, ordre, X, Z, out, axes, seg, d_dur, o):
+        """Places de rechange du groupe, les meilleures d'abord : le jeu nivelle le sol autour des gares (talus compris) et
+        prend la première qui est plate chez lui quand une place retenue ici ne l'est plus."""
+        pris, avec, sans = [a for a, _, _ in out], [], []
+        for n in ordre:
+            i, j = np.unravel_index(n, X.shape)
+            c = np.array([X[i, j], Z[i, j]])
+            if min(np.hypot(*(c - q)) for q in pris) < ECART_RECHANGE:
+                continue
+            pris.append(c)
+            pied, loin = self._pied(seg, c) if axes else (None, 1e9)
+            sortie = bool(loin <= PRES_PISTE and self._chemin(d_dur, c - o, pied - o))
+            u = pied - c if loin <= PRES_PISTE and loin > 1.0 else np.array([-math.sin(out[0][1]), -math.cos(out[0][1])])
+            (avec if sortie else sans).append([round(float(c[0]), 1), round(float(c[1]), 1), round(math.atan2(-u[0], -u[1]), 3), sortie])
+            if len(avec) >= N_RECHANGE:
+                break
+        return (avec + sans)[:N_RECHANGE]
 
     @staticmethod
     def _pied(seg, c):
@@ -348,7 +370,7 @@ def main():
     for g in gr:
         pl, raison = l.placer(g, p)
         nom = next(l.s.lignes[k]["nom"] for k in g if l.s.lignes[k]["famille"] not in ROULANTS)
-        bilan.append({"nom": nom, "gares": g, "places": len(pl), "raison": raison})
+        bilan.append({"nom": nom, "gares": g, "places": len(pl), "raison": raison, "rechange": l.rechange if pl else []})
         for q in pl:
             places.append({"x": q["x"], "z": q["z"], "cap": q["cap"], "groupe": len(bilan) - 1, "sortie": q["sortie"]})
         if "--liste" in sys.argv:
