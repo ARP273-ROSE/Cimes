@@ -5,7 +5,7 @@ Plus de caisse ni de gare passe-partout : chaque grande remontée est refaite po
 
 ## Ce que chaque chantier comprend, dans cet ordre
 
-1. Sources : reportage local lu en entier, photos, plans, relevé laser ; cotes notées, le reste ESTIMÉ.
+1. Sources : reportage local lu en entier, vidéos de la chaîne « Transports câblés », photos, plans, relevé laser ; cotes notées, le reste ESTIMÉ.
 2. Cabine : forme, dimensions, vitres, portes et leur mouvement, couleur, logo, intérieur, passagers à leur place.
 3. Bras et chariot : attache, nombre de galets, câbles porteurs et tracteurs à la bonne place.
 4. Gare du bas, puis gare du haut : bâtiment, façade, quais, fosse, machinerie, accès à pied, éclairage de nuit.

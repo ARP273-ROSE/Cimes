@@ -13,6 +13,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Emprise fixée avec **toutes** les liaisons voulues et 600 m de marge : l'élargir après coup oblige à refaire relief, décor et paquet.
 - [ ] Liste des remontées attendues (nom, genre), des trains, des bâtiments remarquables, des remontées d'époque **demandées** (aucune autre).
 - [ ] Reportage de chaque remontée ouvert **avant** de dessiner ou d'estimer quoi que ce soit.
+- [ ] Chaîne « Transports câblés » (sons permis, images en référence seulement) cherchée par le nom de chaque remontée **et** de la station, en même temps que le reportage et avant toute question : sens de montée, côté des doubles, pylônes, passage des galets, vitesse chronométrée, sons des gares, versions disparues.
 - [ ] Taille du décor et temps de chargement estimés ; au-delà de la plus lourde station actuelle, on découpe en deux.
 - [ ] Sources et droits : données ouvertes seulement ; aucune photo, aucun plan des pistes, aucune trace GPS dans le dépôt.
 
@@ -176,3 +177,4 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 30/12/2026 | pince jusqu'à 72 cm au-dessus du câble pendant une fermeture | étape 4 : `banc_pince_cable` sur chaque ligne |
 | 30/12/2026 | sons et train en marche pendant le chargement, boutons du pupitre figés | étape 9 : pupitre essayé par clics, `banc_ouverture` |
 | 30/12/2026 | descente au Sancy à 23 images par seconde, saccades sous les skis | étape 9 : `banc_ski_regulier`, `banc_teleskis_cout` |
+| 30/12/2026 | Questions posées alors que la réponse était dans un reportage ou une vidéo ; téléskis doubles tous montés du même côté | étape 0 : reportage et chaîne d'abord, question en dernier |
