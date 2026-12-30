@@ -156,8 +156,7 @@ static func h_susp_cabine_ligne(nom: String, fam: String = "", places: int = 0) 
 	return float(H_SUSP_CABINE_LIGNES.get(nom, H_SUSP_CABINE))
 
 
-## Télécabines dont les vantaux n'ont pas de porte-skis (reportage photo de la ligne : on embarque avec ses skis).
-const SANS_PORTE_SKIS: Array = ["tcd10_toviere"]
+## Vantaux sans porte-skis (on embarque avec ses skis), avec des barres de garde : table SANS_PORTE_SKIS de la station.
 var sans_porte_skis: bool = false
 
 
