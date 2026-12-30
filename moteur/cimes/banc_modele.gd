@@ -1,7 +1,7 @@
 ## Vue d'un modèle seul (rame, édifice), sans la scène du jeu : pour le mettre au point d'après photos, en quelques
 ## secondes par image même sans carte graphique.
 ##   xvfb-run -a godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png \
-##       --modele=rame|edifice|voie|cabine|cabine_pulse|funitel|faune [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--nacelle] [--deux-etages] [--lieu=NOM (funitel)] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
+##       --modele=rame|edifice|voie|cabine|cabine_pulse|funitel|faune [--teinte=LIVRÉE] [--tour=DEGRÉS] [--porteur-unique] [--nacelle] [--deux-etages] [--lieu=NOM (funitel)] [--pente=P (funitel)] [--annexe=trains.json] [--ligne=N] [--vue=AZIMUT,SITE,DISTANCE] [--vise=X,Y,Z]
 ##   --modele=ligne [--famille=F] [--constructeur=C] : une ligne courte (gares, pylônes) de la famille F.
 ##   --modele=glb --fichier=CHEMIN.glb : un modèle 3D brut (sol à y = 0), nombre de triangles.
 ##   --modele=dameuse : la dameuse de nuit (corps, chenilles, flèche du treuil ; --tour : angle de la flèche).
@@ -24,7 +24,7 @@
 ##       fiche, VehiculeRemontee.places_cabine : 4 à 16 ; caisse à la taille) ; --famille=siege_… : un siège de télésiège
 ##       ([--places=N] [--modele-siege=siege_goutte_3] ; --etat=gc:T)
 ##   --modele=gare_funitel : une ligne de funitel courte (voie 7,2 m, trois pylônes), en marche ; --vise dans le repère
-##                           de la ligne (gare aval : z de 0 au fond) ; à la capture, l'angle de chaque poulie de gare.
+##                           de la ligne (gare aval : z de 0 au fond) ; [--fiche=COMPLÉMENT.json:CLÉ] à la capture, l'angle de chaque poulie de gare.
 extends SceneTree
 const Rame: GDScript = preload("res://cimes/trains_rame.gd")
 const TrainsDonnees: GDScript = preload("res://cimes/trains_donnees.gd")
@@ -191,8 +191,15 @@ func _initialize() -> void:
 		racine.add_child(vf)
 		_veh = vf
 		_attente = 60
+		# --pente=P : câbles inclinés (P m par mètre, montée vers −z), le cadre les suit
+		var pf: float = 0.0
+		for a6 in OS.get_cmdline_user_args():
+			if a6.begins_with("--pente="):
+				pf = float(a6.trim_prefix("--pente="))
+		if pf != 0.0:
+			create_timer(0.3).timeout.connect(func() -> void: vf.inclinaison(atan(pf)))
 		for sx in [-0.5, 0.5]:
-			RemonteeKit.barre(racine, Vector3(sx * vf.ecart_funitel, 0, -12), Vector3(sx * vf.ecart_funitel, 0, 12), 0.026, "acier_noir", 8)
+			RemonteeKit.barre(racine, Vector3(sx * vf.ecart_funitel, 12.0 * pf, -12), Vector3(sx * vf.ecart_funitel, -12.0 * pf, 12), 0.026, "acier_noir", 8)
 	elif modele == "gare_funitel":
 		sol.position.y = -0.06
 		var lf: LigneRemontee = LigneRemontee.new()
@@ -205,7 +212,17 @@ func _initialize() -> void:
 		lf.vitesse = 6.0
 		lf.espacement = 90.0
 		lf.famille = "cabine_funitel"
-		lf.prendre_reglages({"places": 24})
+		var regl: Dictionary = {"places": 24}
+		# --fiche=COMPLÉMENT.json:CLÉ : bâtiments et réglages d'une vraie ligne
+		for a7 in OS.get_cmdline_user_args():
+			if a7.begins_with("--fiche="):
+				var fi: PackedStringArray = a7.trim_prefix("--fiche=").rsplit(":", true, 1)
+				regl = JSON.parse_string(FileAccess.get_file_as_string(fi[0]))["cables"][fi[1]]
+		lf.prendre_reglages(regl)
+		if regl.has("halles"):
+			lf.reglages = regl
+			sol.position.y = -1.15                 # (la fosse des cabines est plus bas que le quai)
+		lf.voie = float(regl.get("voie", lf.voie))
 		lf.sens_droite = true
 		lf.nom_ligne = "Banc"
 		lf.diametre_cable = 50.0

@@ -3,7 +3,11 @@
 ## compression : il passe dessous et remonte ; mixte : l'un puis l'autre).
 ##   godot --headless --path moteur -s cimes/banc_gardes_funitel.gd -- --mode=normal --depart=domaine --station=STATION.cimes
 extends SceneTree
-const GARDE_MINI: float = 0.4
+const GARDE_MINI: float = 0.4             # m, à moins de 3 m du quai (cabine vide)
+const GARDE_LIGNE: float = 1.0            # m, au-delà (cabine vide)
+const GARDE_CHARGE: float = 0.5           # m, au-delà de 3 m, cabine pleine et balancée de BALANCE
+const BALANCE: float = 0.20               # rad : le plus fort tangage relevé (banc_cadre_funitel)
+const PENTE_MAX: float = 1.0              # talus près de la tranchée : 45° au plus
 var _echecs: int = 0
 var _m: Node
 func _initialize() -> void:
@@ -33,6 +37,10 @@ func _go() -> void:
 			var bas: float = lg.H_CABLE_GARE - CabineFunitel.suspente(lg.livree_ligne()) - 0.08 - 2.30
 			print("GARE %s %s L=%.1f H_CABLE_GARE=%.2f plancher sous cable, y0 terrain=%.2f, voie %.1f" % [lg.nom_ligne, "aval" if aval else "amont", L, lg.H_CABLE_GARE, lg.terrain(0.0 if aval else L), lg.voie])
 			var pire: float = INF
+			var pire_l: float = INF
+			var pire_c: float = INF
+			var ou_l: float = 0.0
+			var ou_c: float = 0.0
 			var ou: float = 0.0
 			var hp: float = CabineFunitel.suspente(lg.livree_ligne()) + 0.08 + 2.30
 			for dd2 in range(0, 161):
@@ -61,15 +69,99 @@ func _go() -> void:
 				if bas_c - haut < pire and d > 0.6:
 					pire = bas_c - haut
 					ou = d
+				if d >= 3.0 and bas_c - haut < pire_l:
+					pire_l = bas_c - haut
+					ou_l = d
+				# pleine : flèche en plus sous sa charge (P·a·b / H·l) ; balancée : le bas du bout de la caisse descend
+				var ap: PackedFloat32Array = lg._appuis
+				var kp: int = clampi(ap.bsearch(dd), 1, ap.size() - 1)
+				var plus: float = OccupationRemontees.PAX_KG * lg.places_vehicule() * 9.81 / lg._tension \
+						* maxf(dd - ap[kp - 1], 0.0) * maxf(ap[kp] - dd, 0.0) / (ap[kp] - ap[kp - 1]) if dd > ap[0] and dd < ap[ap.size() - 1] else 0.0
+				plus += 1.3 * sin(BALANCE) - hp * (1.0 - cos(BALANCE))
+				if d >= 3.0 and bas_c - haut - plus < pire_c:
+					pire_c = bas_c - haut - plus
+					ou_c = d
 				if int(d * 2) in [0, 2, 4, 8, 12, 16, 20, 26, 32, 40, 50, 60, 80, 100, 120, 160]:
 					print("  d=%5.1f dessous %8.2f neige %8.2f garde %6.2f  relief brut %8.2f" % [d, bas_c, haut, bas_c - haut, lg.terrain(dd)])
 			print("GARDE %s %s : au moins %.2f m, à %.1f m du nez" % [lg.nom_ligne, "aval" if aval else "amont", pire, ou])
-			if pire < GARDE_MINI:
+			print("GARDE %s %s, hors du quai : vide %.2f m à %.1f m du nez ; pleine et balancée %.2f m à %.1f m" % [lg.nom_ligne, "aval" if aval else "amont", pire_l, ou_l, pire_c, ou_c])
+			_talus(lg, aval, L)
+			_bout(lg, aval, L)
+			if pire < GARDE_MINI or pire_l < GARDE_LIGNE or pire_c < GARDE_CHARGE:
 				_echecs += 1
 				print("[ECHEC] %s %s : garde au sol de %.2f m" % [lg.nom_ligne, "aval" if aval else "amont", pire])
 		_galets(lg)
 	print("BANC_GARDES_FUNITEL %s" % ("OK" if _echecs == 0 else "ECHEC"))
 	FinBanc.quitter(self, _m, 0 if _echecs == 0 else 1)
+
+
+## Talus le plus raide autour de la sortie, mesuré sur un mètre, comparé au relief d'origine de la station.
+func _talus(lg: LigneRemontee, aval: bool, L: float) -> void:
+	var pire: float = 0.0
+	var ou: String = ""
+	var demi: float = lg.voie * 0.5 + 14.0
+	for k in range(1, 36):
+		var dd: float = float(k) if aval else L - k
+		var x: float = -demi
+		while x <= demi:
+			var h: Array = []
+			var h0: Array = []
+			for e in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1)]:
+				var p: Vector3 = lg.global_transform * Vector3(x + e.x, 0, -dd + e.y)
+				h.append(_m.relief.hauteur_sol(p.x, p.z))
+				h0.append(_m.relief._hauteur_tri(p.x, p.z))
+			var s: float = Vector2(h[1] - h[0], h[2] - h[0]).length()
+			if s > pire:
+				pire = s
+				ou = "x %.0f, à %.0f m du nez, terrain d'origine %.0f %%" % [x, float(k), Vector2(h0[1] - h0[0], h0[2] - h0[0]).length() * 100.0]
+			x += 1.0
+	if "--carte" in OS.get_cmdline_user_args():
+		_carte(lg, aval, L)
+	print("TALUS %s %s : %.0f %% au plus (%s)" % [lg.nom_ligne, "aval" if aval else "amont", pire * 100.0, ou])
+	if pire > PENTE_MAX:
+		_echecs += 1
+		print("[ECHEC] %s %s : talus de %.0f %%" % [lg.nom_ligne, "aval" if aval else "amont", pire * 100.0])
+
+
+## Nez de la gare au bout de la ligne des données (avance, recul et tronçons bout à bout compris) : écart en plan.
+func _bout(lg: LigneRemontee, aval: bool, L: float) -> void:
+	var cle: String = String(lg.name)
+	for D in RemonteesDonnees.LIGNES:
+		if String(D["cle"]) != cle:
+			continue
+		var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))
+		var b: Vector2 = RemonteesDomaine.monde(float(D["amont"][0]), float(D["amont"][1]))
+		var u: Vector2 = (b - a).normalized()
+		var v: Vector2 = a + u * float(DonneesStation.table("AVANCES_AVAL").get(cle, 0.0)) if aval else b - u * float(DonneesStation.table("RECULS_AMONT").get(cle, 0.0))
+		var p: Vector3 = lg.global_transform * Vector3(0, 0, 0.0 if aval else -L)
+		var e: Vector2 = Vector2(p.x, p.z) - v
+		var j: bool = DonneesStation.table("JUMELAGES").any(func(t: Array) -> bool: return String(t[1 if aval else 0]) == cle)
+		print("BOUT %s %s : %.2f m le long, %.2f m en travers%s" % [lg.nom_ligne, "aval" if aval else "amont", e.dot(u), e.dot(Vector2(-u.y, u.x)), " (tronçons bout à bout)" if j else ""])
+
+
+## `--carte` : écart du sol au relief d'origine, et marches de plus de 0,8 m par mètre, autour de la gare.
+func _carte(lg: LigneRemontee, aval: bool, L: float) -> void:
+	var nez: String = ""
+	for e2 in [-1.0, 0.0, 0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 10.0]:
+		nez += " %.1f:%.2f" % [e2, lg.y_cable(e2 if aval else L - e2, true) - lg.y_cable(0.0 if aval else L, true)]
+	print("NEZ %s %s : hauteur du câble depuis le nez%s ; batterie %.2f m" % [lg.nom_ligne, "aval" if aval else "amont", nez, lg._h_nez[0 if aval else 1]])
+	var pts: String = ""
+	for b in lg._boucle:
+		var z: float = (b as Vector3).z if aval else -L - (b as Vector3).z
+		if absf(z) < 3.0:
+			pts += " %.2f:%.2f" % [-z, (b as Vector3).y - lg.y_cable(0.0 if aval else L, true)]
+	print("  boucle dessinée%s" % pts)
+	for k in range(-60, 45, 3):
+		var dd: float = float(k) if aval else L - k
+		var li: String = "%4d " % k
+		for ix in range(-45, 46, 3):
+			var p: Vector3 = lg.global_transform * Vector3(ix, 0, -dd)
+			var h: float = _m.relief.hauteur_sol(p.x, p.z)
+			var marche: float = 0.0
+			for e in [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1)]:
+				marche = maxf(marche, absf(_m.relief.hauteur_sol(p.x + e.x, p.z + e.y) - h))
+			li += "%5.1f%s" % [h - _m.relief._hauteur_tri(p.x, p.z), "!" if marche > 0.8 else " "]
+		print(li)
 
 
 ## Pente du câble à vide (m par mètre, montée positive) en d.

@@ -33,6 +33,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ligne="):
 			_cle = a.trim_prefix("--ligne=")
+		elif a.begins_with("--sorties="):
+			RenderingServer.render_loop_enabled = false         # (rien de dessiné avant les images : sans carte graphique, des minutes)
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -170,7 +172,8 @@ func _tick() -> void:
 		_d_min = INF
 		if _k >= _pts.size():
 			sk.entree = Vector2.ZERO
-			var h: float = p.y - _lg.global_position.y - _lg.terrain(0.0) - LigneRemontee.GareTcdModerne.haut_monde(_lg, true, p)
+			var h: float = p.y - _lg.global_position.y - _lg.terrain(0.0) \
+				- (LigneRemontee.GareTcdModerne.haut_monde(_lg, true, p) if LigneRemontee.GareTcdModerne.quai_releve(_lg) else 0.0)
 			var haut: bool = bool(_essais[_e][2])
 			_verif("%s : %s" % [nom, "jusqu'au quai" if _essais == AU_SOL else "rampe parcourue de bout en bout"], (absf(h) < 0.25) if haut else (h < -1.5),
 				"arrivée %.2f m %s quai, toujours %s" % [absf(h), "sous le" if h < 0.0 else "au-dessus du", "à ski" if sk.chausse else "à pied"])
@@ -239,6 +242,43 @@ func _embarquer(sk: CharacterBody3D) -> void:
 			_cab = -1
 	var but: Vector3 = _lg.vehicule(_cab).global_position if _cab >= 0 else att
 	var plan: Vector2 = Vector2(but.x - sk.global_position.x, but.z - sk.global_position.z)
+	_photo(sk, plan.length())
 	if plan.length() > 0.25:
 		sk.cam_yaw = atan2(-plan.x, -plan.y)
 		sk.entree = Vector2(0, 1)
+
+
+var _prises: int = 0
+var _attend: int = 0
+var _cam: Camera3D = null
+
+
+## --sorties=DOSSIER : trois images de l'embarquement (il approche, il franchit la porte, il est dedans), prises du bout du quai.
+func _photo(sk: CharacterBody3D, dist: float) -> void:
+	var dossier: String = ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--sorties="):
+			dossier = a.trim_prefix("--sorties=")
+	if dossier == "" or _prises >= 3:
+		return
+	if _attend == 0:
+		RenderingServer.render_loop_enabled = false
+		if _cab < 0 or dist > [2.7, 1.9, 1.2][_prises]:
+			return
+		RenderingServer.render_loop_enabled = true
+	if _cam == null:
+		_cam = Camera3D.new()
+		_cam.fov = 62.0
+		get_root().add_child(_cam)
+	var sx: float = signf((_lg.global_transform.affine_inverse() * sk.global_position).x)
+	var g: Vector3 = _lg.global_transform.affine_inverse() * _lg.vehicule(_cab).global_position
+	var p: Vector3 = _lg.global_transform.affine_inverse() * sk.global_position
+	_cam.look_at_from_position(_lg.global_transform * Vector3(p.x + sx * 1.6, p.y + 2.0, p.z - 5.0), _lg.global_transform * Vector3((g.x + p.x) * 0.5, p.y + 1.1, p.z), Vector3.UP)
+	_cam.make_current()
+	for c in get_root().find_children("*", "CanvasLayer", true, false):
+		(c as CanvasLayer).visible = false
+	_attend += 1
+	if _attend == 4:
+		get_root().get_texture().get_image().save_png("%s/monte%d.png" % [dossier, _prises])
+		_prises += 1
+		_attend = 0
