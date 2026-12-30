@@ -250,7 +250,7 @@ class Lieu:
             if pres(r):
                 bande(M, r, l + 1.0)
         for _, c, t in self.pistes:
-            if c < 4 and pres(t):
+            if pres(t):                                                            # (itinéraires jamais damés compris : on y skie)
                 bande(M, t, DEMI_PISTE)
         for k, t in self.traces.items():
             if not pres(t):

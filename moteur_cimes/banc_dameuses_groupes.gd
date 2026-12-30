@@ -33,6 +33,7 @@ var _e: Dictionary = {}
 var _k_soir: int = -1
 var _saut: float = 0.0
 var _partie: bool = false
+var _t_revenue: int = -1
 var _au_travail: bool = false
 var _perdue: bool = false
 var _t_maj: int = 0
@@ -401,7 +402,12 @@ func _matin(dm: Dameuses) -> void:
 			return
 	var g: Dictionary = _garee(_k_soir)
 	var pos: Vector3 = (g["noeud"] as Node3D).global_position if not g.is_empty() else Vector3.INF
-	print("MATIN revenue en %.0f s" % ((_f - _t) / 60.0))
+	if _t_revenue < 0:
+		_t_revenue = _f
+	# (le jeu ne retire les engins hors de vue que toutes les 3 s)
+	if _f - _t_revenue < 240 and not g.is_empty():
+		return
+	print("MATIN revenue en %.0f s" % ((_t_revenue - _t) / 60.0))
 	_verif("le matin : revenue à sa place", not g.is_empty() and pos.distance_to(_p0) < 1.0, "%.2f m entre la dernière image et la place" % pos.distance_to(_p0))
 	_verif("le matin : sans saut", _saut < 0.5, "%.2f m par image au pire" % _saut)
 	for x in dm.engins:
