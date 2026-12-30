@@ -354,6 +354,8 @@ static func _ranger_modele(cle: String, md: Array) -> void:
 		(md[0] as Node).free()
 
 
+## (tout réglage qui change le dessin entre dans la clé : sans « 1p » et « nacelle », la nacelle de service de l'Aiguille du
+## Midi pouvait copier la cabine à deux porteurs d'une autre ligne construite avant elle, à 35 cm de son câble — 30/12/2026)
 func _type() -> String:
 	return "%s|%s|%s|%s|%s|%s|%s|%s" % [famille, str(miroir), livree, teinte, str(pince_a108), style_tph, str(cote_tph), lieu] \
 		+ ("|pulse" if sans_tige else "") + ("|%d" % places_cabine if places_cabine > 0 else "") + ("|2e" if deux_etages else "") \
@@ -361,6 +363,8 @@ func _type() -> String:
 		+ ("|sans_porte_skis" if sans_porte_skis else "") \
 		+ ("|sans_inscription" if famille == "cabine_tph" and not inscription_tph else "") \
 		+ ("|midi:" + ",".join(midi_altitudes) if not midi_altitudes.is_empty() else "") \
+		+ ("|1p" if porteur_unique else "") + ("|nacelle" if nacelle_service else "") + ("|ch:" + style_chariot if style_chariot != "" else "") \
+		+ ("|mono:" + str(mono_altitudes) if not mono_altitudes.is_empty() else "") \
 		+ ("|" + modele_siege if not modele_siege.is_empty() else "") \
 		+ ("|" + modele_cabine if not modele_cabine.is_empty() else "") \
 		+ ("|funitel%.2f|%s" % [ecart_funitel, lien] if ecart_funitel > 0.0 else "")       # (sans elle, un funitel copiait la cabine du 3S fabriquée avant lui)
