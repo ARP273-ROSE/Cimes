@@ -4076,6 +4076,7 @@ static var _noyau_annonce: bool = false
 
 func _preparer_noyau() -> void:
 	_noyau = null
+	_charges_du_noyau = false
 	if noyau_desactive or not ClassDB.class_exists("NoyauRemontee") or tricable() \
 			or navette() or trainage != null or vaetvient() or not _au_magasin.is_empty() or _vehicules.is_empty() or axe_coude:          # (le noyau juge le brin au signe de x)
 		return
@@ -4218,8 +4219,14 @@ func _noyau_valide() -> bool:
 
 var _paquets_prec: PackedFloat32Array = PackedFloat32Array()
 
+## Qui a calculé les charges du câble dessiné en dernier : le noyau, ou la boucle GDScript (véhicules rangés à la
+## fermeture). La pince lit la flèche chez celui-là : lue dans un noyau à l'arrêt, elle gardait les charges d'avant le
+## rangement et la cabine roulait jusqu'à 58 cm au-dessus ou au-dessous du câble (retour d'utilisateur du 29/12/2026).
+var _charges_du_noyau: bool = false
+
 
 func _etape_noyau(delta: float) -> void:
+	_charges_du_noyau = true
 	if _lointains_a_poser:
 		_lointains_a_poser = false
 		_noyau.set_lointains(_rids_loin, _rels_loin, LOINTAINS_DES, _vehicules_jusqua)
@@ -5164,6 +5171,8 @@ func _marche(i: int) -> Vector3:
 
 
 func _etape_gdscript(delta: float) -> void:
+	_charges_du_noyau = false
+	_paquets_prec = PackedFloat32Array()      # (le nuanceur reçoit d'autres charges : celles du noyau seront reposées)
 	if _lod_au_repos:
 		_lod_au_repos = false
 		for kr in range(_lod_mm.size()):
@@ -5698,7 +5707,7 @@ func _fleche_affichee(d: float, montee: bool) -> float:
 
 ## Flèche locale (m, vers le bas) en d sur un brin : même calcul que le shader.
 func _fleche(d: float, montee: bool) -> float:
-	if _noyau != null:
+	if _charges_du_noyau and _noyau != null:
 		return float(_noyau.fleche_en(d, montee))
 	var n: int = _n_appuis
 	if n < 2 or d <= _appuis[0] or d >= _appuis[n - 1]:

@@ -762,9 +762,15 @@ func _maj_masque() -> void:
 			continue
 		if m:
 			if not l._rids_loin.is_empty():
+				# (le module remontre ses véhicules lointains là où il les avait cachés : reposés tout de suite, sinon des
+				# cabines fantômes se voyaient une image, à côté du câble)
+				var caches: Array = range(l._vehicules.size()).filter(func(i: int) -> bool: return not (l._vehicules[i][0] as Node3D).visible)
 				l._noyau.set_lointains(l._rids_loin, l._rels_loin, LigneRemontee.LOINTAINS_DES, l._vehicules_jusqua)
 				for rid in l._rids_loin:
 					RenderingServer.multimesh_set_visible_instances(rid, 0)
+				for i in caches:
+					if not tient(l, i) and not cache(l, i):
+						l._placer(i)
 			l._caches_loin.clear()
 		else:
 			l._noyau_vehicules(l._noyau)
