@@ -8,7 +8,18 @@
 ## 3. Une ligne courte débrayable (600 m) : marche, arrêt normal, reprise, ARRÊT D'URGENCE, reprise ; à chaque image,
 ##    pour chaque véhicule en gare, centre du galet de came (pose réelle du véhicule) − rail d'ouverture dessiné : le
 ##    rail doit rester posé sur le galet (écart au contact < 1 cm) ; en ligne, pince fermée. Code de sortie 1 sinon.
+## 4. À chaque situation, puis pendant la FERMETURE (véhicules rangés un à un pendant que la ligne tourne) : pinces en ligne
+##    à moins de 1 cm du câble DESSINÉ (cable_dessine.gd). Ce banc ne regardait que la pince elle-même et son rail : 58 cm
+##    d'écart au câble pendant la fermeture lui échappaient (30/12/2026 ; toutes les lignes : banc_pince_cable.gd).
 extends SceneTree
+
+const CableDessine = preload("res://cimes/cable_dessine.gd")
+var _cd: RefCounted = null
+var _cable_prec: Dictionary = {}
+var _err_cable: float = 0.0
+var _ou_cable: String = ""
+var _n_cable: int = 0
+var _n_ranges: int = 0
 
 var _ok: bool = true
 var _f: int = 0
@@ -292,7 +303,36 @@ static func _verticale(a: Vector3, b: Vector3, c: Vector3, x: float, z: float) -
 	return (d2 * a.y + d3 * b.y + d1 * c.y) / s
 
 
+## Distance pince – câble tracé, deux images de suite sur dix.
+func _mesurer_cable() -> void:
+	if _f % 10 > 1 or _ll._mat_cable == null:
+		return
+	if _cd == null:
+		_cd = CableDessine.new(_ll, [_ll._mat_cable])
+	_cd.relire()
+	# (les creux du câble entre véhicules ne sont dessinés qu'autour du point de vue : tenu au premier pylône)
+	var ici: Vector3 = _ll.point_vue
+	_ll.point_vue = Vector3(0, 0, -150.0)
+	if ici.z > -149.0:
+		return
+	for i in range(_ll._vehicules.size()):
+		var v: VehiculeRemontee = _ll._vehicules[i][0]
+		if not v.visible or v._pince == null or v.position.y < -1500.0 or absf(v.position.z + 150.0) > 100.0 or String(_ll.zone(_ll._vehicules[i][1])[0]) != "ligne":
+			continue
+		var l: float = (_cd.ecart(v._pince.global_position) as Vector3).length()
+		var pr: Array = _cable_prec.get(i, [-9, 0.0])
+		_cable_prec[i] = [_f, l]
+		if int(pr[0]) != _f - 1:
+			continue
+		_n_cable += 1
+		l = minf(l, float(pr[1]))
+		if l > _err_cable:
+			_err_cable = l
+			_ou_cable = "%s, véhicule %d, d=%.0f m" % [_phase, i, -v.position.z]
+
+
 func _mesurer() -> void:
+	_mesurer_cable()
 	var l_tot: int = _ll._vehicules.size()
 	for i in range(l_tot):
 		var v: VehiculeRemontee = _ll._vehicules[i][0]
@@ -364,6 +404,19 @@ func _process(_d: float) -> bool:
 		"reprise2":
 			_mesurer()
 			if _tp >= 60 * 15:
+				_ll.rangement = load("res://scripts/rangement_ligne.gd").new(_ll,
+					{String(_ll.name): {"type": "souterrain", "ou": ["amont"], "part": "tout", "nombre": 0}})
+				_ll.rangement.preparer()
+				_ll.rangement.fermer()
+				_ll.rangement.c.t_charges = 0.0
+				_ll.rangement.c.aller(_ll.rangement.Calcul.SE_VIDE)
+				OccupationRemontees.heure_forcee = 5.0
+				print("  t=%.0f s : fermeture" % (_f / 60.0))
+				_changer("fermeture")
+		"fermeture":
+			_mesurer_cable()
+			_n_ranges = maxi(_n_ranges, _ll.rangement.c.ranges())
+			if _tp >= 60 * 60:
 				return _fin()
 	return false
 
@@ -379,6 +432,10 @@ func _fin() -> bool:
 	print("  écart maxi : ", _ou)
 	if _n_mesures < 100 or _err_rail > 0.01 or _n_ouvertes_en_ligne > 0:
 		_echec("galet et rail d'ouverture")
+	print("CABLE : %d mesures en ligne, pince − câble dessiné : %.1f cm au pire (%s) ; %d véhicule(s) rangé(s)" % [
+		_n_cable, _err_cable * 100.0, _ou_cable, _n_ranges])
+	if _n_cable < 100 or _err_cable > 0.01 or _n_ranges == 0:
+		_echec("pince et câble dessiné")
 	print("BANC_PINCES ", "OK" if _ok else "ECHEC")
 	quit(0 if _ok else 1)
 	return true

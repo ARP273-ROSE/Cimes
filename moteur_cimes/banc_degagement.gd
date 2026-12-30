@@ -2,7 +2,13 @@
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_degagement.gd -- --mode=normal --station=X.cimes
 ##     --pack-hd=DOSSIER --foret [--lignes=a,b] [--sans-degager : la forêt telle que relevée]
 ## Une ligne construite à la fois (comme banc_audit_pylones). Sortie : par ligne, arbres dans le gabarit et le pire.
+## Et, sur chaque ligne construite, pinces en ligne à moins de 1 cm du câble dessiné (cable_dessine.gd) : ce banc ne
+## regardait que ce qui entoure la ligne, pas la ligne elle-même (30/12/2026 ; situations : banc_pince_cable.gd).
 extends SceneTree
+
+const CableDessine = preload("res://cimes/cable_dessine.gd")
+var _pose: int = 0
+var _hors_cable: int = 0
 
 var _main: Node = null
 var _f: int = 0
@@ -28,7 +34,7 @@ func _initialize() -> void:
 
 func _suivante() -> void:
 	if _a_faire.is_empty():
-		print("BANC_DEGAGEMENT %s : %d arbre(s) dans le passage de %d ligne(s), %d bâtiment(s)" % ["OK" if _total == 0 else "ECHEC", _total, _nl, _bats])
+		print("BANC_DEGAGEMENT %s : %d arbre(s) dans le passage de %d ligne(s), %d bâtiment(s), %d ligne(s) aux pinces hors du câble" % ["OK" if _total + _hors_cable == 0 else "ECHEC", _total, _nl, _bats, _hors_cable])
 		var fo: Node = _main.relief.fin.foret
 		for q in [["gabarit d'une ligne", fo.us_degager], ["une case d'arbres", fo.us_pas]]:
 			var l: Array = Array(q[1])
@@ -36,7 +42,7 @@ func _suivante() -> void:
 				l.sort()
 				print("COUT %s : %d fois, médiane %.2f ms, pire %.2f ms, total %.0f ms" % [q[0], l.size(), l[l.size() / 2] / 1000.0, l[-1] / 1000.0, l.reduce(func(a: int, b: int) -> int: return a + b, 0) / 1000.0])
 		print("ARBRES ôtés : %d sur %d" % [fo.nb_otes, fo.nb_arbres])
-		FinBanc.quitter(self, _main, 0 if _total == 0 else 1)
+		FinBanc.quitter(self, _main, 0 if _total + _hors_cable == 0 else 1)
 		_lance = false
 		_f = -1000000
 		return
@@ -77,10 +83,34 @@ func _tick() -> void:
 		return
 	if not relief.fin.foret.degagee():
 		return
+	_pose += 1
+	if _pose < 40:
+		return                                # (véhicules et charges du câble posés par la ligne)
+	_pose = 0
 	if not String(_lg.get("famille")) == "cabine_funi":
 		_mesurer()
+		_pinces_cable()
 	_lg = null
 	_suivante()
+
+
+## Pinces hors du câble dessiné (monocâbles : une pince par véhicule).
+func _pinces_cable() -> void:
+	var l: LigneRemontee = _lg as LigneRemontee
+	if l == null or l._mat_cable == null or l.vaetvient() or l.tricable() or l.funitel():
+		return
+	var cd: RefCounted = CableDessine.new(l, [l._mat_cable])
+	cd.relire()
+	var pire: float = 0.0
+	for i in range(l._vehicules.size()):
+		var v: VehiculeRemontee = l._vehicules[i][0]
+		if v._pince == null or not v.is_visible_in_tree() or String(l.zone(l._vehicules[i][1])[0]) != "ligne" \
+				or v.global_position.distance_to(l.global_transform * l.point_vue) > 200.0:
+			continue
+		pire = maxf(pire, (cd.ecart(v._pince.global_position) as Vector3).length())
+	if pire > 0.01:
+		_hors_cable += 1
+		print("  ! %-34s pince à %.1f cm du câble dessiné" % [l.name, pire * 100.0])
 
 
 ## --detail : tous les arbres à moins de 12 m de l'axe, par tranches de 10 m : nombre, le plus haut, son écart à l'axe.

@@ -8,6 +8,8 @@
 ## (véhicules rangés un à un pendant que la ligne tourne), réouverture. --trajet : le joueur monte jusqu'en haut, avec
 ## arrêt, urgence et reprise en route. --court : ni petite vitesse ni réouverture, deux images de suite sur huit.
 ## --sans-decor : les lignes seules, sur le profil de leur fiche, sans relief ni joueur (peu de mémoire, toute une station).
+## --invite : la ligne comme chez l'invité d'une partie à plusieurs (menée par un autre, temps ajusté de 3 %).
+## --capture=DOSSIER : images du véhicule suivi pendant la fermeture (avec écran).
 ## --sans-noyau : pose en GDScript (chemin de la page web).
 ## Lieux : ligne, pylône (à moins de 12 m d'un appui), gare (pince encore fermée). Limite 1 cm. Téléphériques et 3S : galets
 ## du chariot sur les porteurs. « déchiré » : sommets d'un même anneau du câble déplacés différemment (nappe).
@@ -29,6 +31,7 @@ var _st: Node = null
 var _depuis: int = 0
 var _plan: Array = []                    # [situation, durée (s), action]
 var _phase: String = ""
+var _invite: bool = "--invite" in OS.get_cmdline_user_args()
 var _im: int = 0
 var _prec: Dictionary = {}               # écart de chaque point à l'image d'avant : [image, écart]
 var _eclair: float = 0.0
@@ -49,6 +52,8 @@ var _trajet: bool = false
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--capture="):
+			_cap = a.trim_prefix("--capture=")
 		if a.begins_with("--lignes="):
 			_seules = a.trim_prefix("--lignes=").split(",", false)
 		elif a.begins_with("--csv="):
@@ -161,6 +166,9 @@ func _tick_seule() -> void:
 			_lg.rangement = load("res://scripts/rangement_ligne.gd").new(_lg, {} if (DonneesStation.table("RANGEMENT") as Dictionary).has(String(_lg.name)) else
 				{String(_lg.name): {"type": "souterrain", "ou": ["amont"], "part": "tout", "nombre": 0}})
 			_lg.rangement.preparer()
+		if _invite:
+			_lg.exploitation().miroir = true
+			_lg.facteur_temps = 1.03
 		_plan = _plan_complet()
 		_t = 0.0
 		_agir()
@@ -346,6 +354,9 @@ func _agir() -> void:
 		"fermer":
 			if _st != null:
 				_st.fermer(_lg)
+			elif _lg.rangement != null and _invite:
+				_lg.rangement.recevoir([_lg.rangement.Calcul.SE_VIDE], _lg.regime(), 0.1)
+				_lg.rangement.c.t_charges = 0.0
 			elif _lg.rangement != null:
 				_lg.rangement.fermer()
 				_lg.rangement.c.t_charges = 0.0
@@ -381,7 +392,40 @@ func _points(v: VehiculeRemontee) -> Array:
 	return [v.global_position]
 
 
+## --capture=DOSSIER (avec écran) : pendant la fermeture, toutes les 4 s, la pince du véhicule suivi et sa cabine.
+var _cap: String = ""
+var _cam: Camera3D = null
+var _cap_n: int = 0
+
+
+func _capturer() -> void:
+	var p: Vector3 = _lg.vehicule(_i).global_position
+	var b: Basis = _lg.vehicule(_i).global_basis.orthonormalized()
+	if _cam == null:
+		_cam = Camera3D.new()
+		_cam.fov = 40.0
+		get_root().add_child(_cam)
+		var so: DirectionalLight3D = DirectionalLight3D.new()
+		so.rotation = Vector3(-0.9, 0.7, 0)
+		get_root().add_child(so)
+		var en: WorldEnvironment = WorldEnvironment.new()
+		en.environment = Environment.new()
+		en.environment.background_mode = Environment.BG_COLOR
+		en.environment.background_color = Color(0.62, 0.74, 0.88)
+		en.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		en.environment.ambient_light_color = Color(0.7, 0.75, 0.8)
+		get_root().add_child(en)
+	_cam.look_at_from_position(p + b * Vector3(7.0, -0.3, 5.0), p + Vector3(0, -1.6, 0))
+	_cam.make_current()
+	if _phase == "fermeture" and _range_vu and _t > 4.0 * _cap_n + 2.0 and _cap_n < 5:
+		# (l'image de l'écran est celle de la pose d'avant : caméra et ligne de la même image)
+		_cap_n += 1
+		get_root().get_texture().get_image().save_png("%s/%s_%d.png" % [_cap, _lg.name, _cap_n])
+
+
 func _mesurer() -> void:
+	if _cap != "" and _i >= 0:
+		_capturer()
 	if _phase == "fermeture" and _lg.rangement != null and _lg.rangement.masque() and not _range_vu:
 		_range_vu = true
 		_t = 0.0                              # (à partir du premier véhicule rangé : toute la durée prévue)
