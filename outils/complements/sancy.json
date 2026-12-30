@@ -716,7 +716,7 @@
   },
   "tph6_charlannes": {
    "pulse": {"groupe": 6, "trains": 2, "ecart": 4.0, "arret": 90.0, "lent": 6.0, "acc": 0.3},
-   "pylones": "chevalet_1975",
+   "caisse": "annees70_vtt", "pylones": "chevalet_1975",
    "sabot_pylone": 9.5,
    "alt_cables": [[0, 1151.45]]
   },
@@ -725,7 +725,7 @@
    "dessin_pylones": {"forme": "tripode", "matiere": "blanc_plaque", "numero_zero": true, "troncons": [{"de": 0, "a": 40, "forme": "fut", "matiere": "beton", "matelas": true}, {"de": 535, "a": 556, "forme": "tripode", "matiere": "blanc_plaque", "sans_potence": true}, {"de": 880, "a": 908, "forme": "tripode", "matiere": "blanc_plaque", "anemometre": true}, {"de": 1300, "a": 1900, "forme": "portique", "matiere": "acier_noir", "matelas": true}, {"de": 1900, "a": 4000, "forme": "suspendu", "matiere": "tole_brune"}]},
    "halles": {
     "aval": {"murs": [{"h": 3.4, "m": "crepi_gris"}, {"h": 2.7, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}], "avant": [{"h": 2.6, "m": "crepi_gris"}, {"h": 2.4, "m": "vitrage_sombre", "cadre": "bois_grise", "pas": 1.3}, {"h": 1.1, "dx": 0.5, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}],
-     "ailes": [{"x": -17.3, "z": 16.2, "y": -2.8, "l": 19.0, "p": 31.0, "h": 8.85, "murs": [{"h": 1.1, "m": "bois_meleze", "cadre": "bois_fonce", "pas": 0.6}, {"h": 1.3, "m": "vitrage_sombre", "cadre": "bois_fonce", "pas": 2.4}, {"h": 0.4, "m": "beton"}, {"h": 0.7, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}, {"h": 3.5, "dx": 0.45, "m": "vitre", "cadre": "blanc_plaque", "pas": 1.5}, {"h": 1.85, "dx": 0.2, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.4}], "toit": "toit_bardeaux", "garage": {"y": 2.8, "voies": 4, "cabines": 0, "plein": [4.1, 8.0], "plein_m": "crepi_gris"}}],
+     "ailes": [{"x": -17.3, "z": 16.2, "y": -2.8, "l": 19.0, "p": 31.0, "h": 8.85, "murs": [{"h": 1.1, "m": "bois_meleze", "cadre": "bois_fonce", "pas": 0.6}, {"h": 1.3, "m": "vitrage_sombre", "cadre": "bois_fonce", "pas": 2.4}, {"h": 0.4, "m": "beton"}, {"h": 0.7, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}, {"h": 3.5, "dx": 0.45, "m": "vitre", "cadre": "blanc_plaque", "pas": 1.5}, {"h": 1.85, "dx": 0.2, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.4}], "toit": "toit_bardeaux", "garage": {"y": 2.8, "voies": 6, "cabines": 0, "plein": [4.1, 8.0], "plein_m": "crepi_gris"}}],
      "socle": {"m": "crepi_gris", "brut": true, "rampe": [3.0, 0.12, 22.0], "porche": [23.0, 30.5]},
      "toit": "toit_bardeaux", "neige": true, "debord": 0.6, "charpente": "jaune_rail_use", "dedans": "crepi_use", "sol": "beton_use", "porte_cote": true},
     "amont": {"murs": [{"h": 2.5, "m": "beton"}, {"h": 1.5, "m": "vitrage_sombre", "cadre": "beton", "pas": 2.4}, {"h": 2.1, "m": "beton", "cadre": "beton", "pas": 1.2}],
@@ -733,6 +733,7 @@
      "galerie": {"cotes": [34.0, 5.4, 6.6, 1.0], "ouvert": 6.5, "bandes": [[0.44, 0.67], [0.754, 1.0]], "mur": "tole_creme", "bout": "tole_passee", "dessous": "tole_brune", "charpente": "jaune_rail_use", "jambes": "tole_brune", "chevalets": [[22.6, 26.0, 20.4]], "piles": [[17.0, 1.3, 1.6], [6.0, 5.0, 0.8]]},
      "details": [{"forme": "antenne", "mur": "gauche", "u": 0.15, "y": 6.0, "h": 4.0, "m": "galva_pylone"}, {"forme": "antenne", "mur": "fond", "u": 0.6, "y": 6.0, "h": 5.0, "m": "galva_pylone"}, {"forme": "garde_corps", "mur": "fond", "u": 0.0, "y": 6.6, "l": 5.0, "m": "galva_pylone"}],
      "toit": "beton_use", "neige": true, "debord": 0.3, "charpente": "jaune_rail_use", "dedans": "crepi_use", "sol": "beton_use", "quai": "caoutchouc_pastilles", "porte_cote": true}},
+   "marches": {"vitesses": [2.5, 3.4], "secours": 1.5, "vent": [15.0, 18.0]},
    "trainage": {"convoyage": 0.6, "contour": 1.0, "bas_lanceur": 2.9,
     "aval": {"montee": [4.1, 4.1, 4.1], "descente": [4.1, 4.1, 4.1], "massif": "moteur", "pupitre": [5.0, 3.0]},
     "amont": {"montee": [3.9, 9.3], "descente": [8.3, 4.5], "massif": "contrepoids", "pupitre": [21.0, 3.4], "panneau": ["EMBARQUEMENT", "STRICTEMENT", "INTERDIT"], "barre": [24.0, 5.0, 0.5], "galets": [5.0, 2], "poteaux": [14.0, 2.6]}},
@@ -748,7 +749,8 @@
  "cabines": {
   "tph56_sancy": "#8f1420#e8e6e0#b4b7ba/courte",
   "tph30_sancy_1": "#f2b705#17181a#f2b705/rivetee",
-  "tcd6_perdrix": "#d9850f#d6d3c8#d9850f",
+  "tcd6_perdrix": "#ec8c18#d6d3c8#ec8c18",
+  "tph6_charlannes": "#e6941c#d6d3c8#e6941c",
   "3s_perdrix": "#33373b/diamant"
  },
  "gares_accrochees": [
