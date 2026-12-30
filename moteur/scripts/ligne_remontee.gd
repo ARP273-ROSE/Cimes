@@ -5213,6 +5213,10 @@ func _etape_gdscript(delta: float) -> void:
 	if tkd:
 		_maj_magasin(delta)
 	_charges_ponctuelles()
+	if _noyau != null and charges_ponctuelles_actives() and _noyau.has_method("poser_charges"):
+		# (la flèche et le calage des galets restent au module, avec les charges d'ici : même coût qu'avant)
+		_noyau.poser_charges(PackedVector2Array(_charges[0]), PackedVector2Array(_charges[1]), _zone_loc, _onde_amp, _onde_t, _a_montee)
+		_charges_du_noyau = true
 	# niveau de détail par véhicule (point de vue posé par le domaine) :
 	# invisible au-delà de 700 m → pas déplacé ; 250 à 700 m → une image sur
 	# quatre, sans balancement ; près → chaque image
@@ -5658,6 +5662,8 @@ var _d_sommets: Array = []            # [montée, descente] : [d, y, pente, demi
 ## La pince posée sur le segment entre sommets fixes (règle du 19/11) se décalait de cette pointe en dents de scie,
 ## une dent tous les 3 m (vidéo PWA du 27/11 : « l'oscillation verticale du câble »).
 func _fleche_affichee(d: float, montee: bool) -> float:
+	if _charges_du_noyau and _noyau != null and charges_ponctuelles_actives() and _noyau.has_method("fleche_affichee_en"):
+		return float(_noyau.fleche_affichee_en(d, montee))
 	if _d_sommets.is_empty():
 		var xm: float = signf(_x_brin(true))
 		var a: Array = [[], []]
