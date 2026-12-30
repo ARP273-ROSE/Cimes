@@ -95,7 +95,7 @@ func _tick() -> void:
 	if _ex == null:
 		_ex = _lg.exploitation()
 		_ex.hasard = false
-		_seuils = ExploitationRemontee.SEUILS_VENT.get(_ex.groupe, Vector2(14.0, 19.0))
+		_seuils = _ex.seuils_vent()          # (ceux de la marche choisie quand la ligne en a deux)
 		Meteo.actif = true
 		print("VENT ligne %s (%s, groupe %s) : seuils %.0f / %.0f m/s, dérogation %.0f s" % [_cle, _lg.famille, _ex.groupe,
 			_seuils.x, _seuils.y, ExploitationRemontee.T_DEROGATION_VENT])

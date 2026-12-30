@@ -304,6 +304,7 @@ func finie(id: String) -> void:
 
 # --- mesures ----------------------------------------------------------------------------------------------------------
 
+const PORTEE_PENDULE: float = 240.0        # m autour de la vue : un peu moins que les 250 m du noyau
 const ONDE_SEUIL: float = 0.8              # m au milieu des portées — ESTIMÉ
 const SEUIL_CABLE: Dictionary = {"f_tension": 35.0, "f_mou": 80.0}     # % de la tension due à la pente — ESTIMÉ
 var t_calme_arret: float = 0.0
@@ -473,8 +474,14 @@ func _mesurer(e: ExploitationRemontee, dt: float, decide: bool) -> void:
 	# (siège : quelqu'un vient de s'asseoir au bord ou de se lever, il cherche son nouvel équilibre — ce n'est pas le vent)
 	var pres: float = T_ASSISE * maxf(lg.vitesse, 0.5)
 	var loin: float = lg.longueur_h() - pres
+	# (noyau C++ : au-delà de 250 m de la vue le pendule n'est plus calculé, l'angle y reste figé à sa dernière valeur ;
+	# compté quand même, il tenait la ligne à 40 % par beau temps jusqu'à la gare)
+	var cam: Camera3D = lg.get_viewport().get_camera_3d() if _noyau() and lg.is_inside_tree() else null
+	var vue: Vector3 = lg.to_local(cam.global_position) if cam != null else Vector3.ZERO
 	for i in range(lg._vehicules.size()):
 		var w: VehiculeRemontee = lg._vehicules[i][0]
+		if cam != null and Vector2(w.position.x - vue.x, w.position.z - vue.z).length_squared() > PORTEE_PENDULE * PORTEE_PENDULE:
+			continue
 		var t: float = absf(w.psi)
 		if not w.cabine:
 			var z: float = -w.position.z
