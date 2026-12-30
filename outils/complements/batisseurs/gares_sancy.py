@@ -33,14 +33,15 @@ import json
 import math
 from pathlib import Path
 
+M_PAR_DEGRE = 111320.0            # celui du jeu (remontees_domaine.gd, M_LAT) ; avec un autre, la gare tombe à côté de ses cabines
 COMPLEMENT = Path(__file__).resolve().parent.parent / "sancy.json"
 S2, S1 = "tph56_sancy", "tph30_sancy_1"
 # nez (x, z du jeu), sens vers le fond de la gare, niveau du quai (banc_altitude_gares)
 GARES = {
-    "s2_aval": dict(nez=(331.7, -737.3), fond=(0.0839, -0.9965), y=1340.3, voie=6.0, H=5.96),
-    "s1_aval": dict(nez=(505.0, -670.2), fond=(0.2515, -0.9679), y=1340.7, voie=5.4, H=5.66),
-    "s2_amont": dict(nez=(246.4, 274.5), fond=(-0.0839, 0.9965), y=1778.2, voie=6.0, H=5.96),
-    "s1_amont": dict(nez=(258.2, 278.8), fond=(-0.2515, 0.9679), y=1778.2, voie=5.4, H=5.66),
+    "s2_aval": dict(nez=(331.7, -738.13), fond=(0.0839, -0.9965), y=1340.3, voie=6.0, H=5.96),
+    "s1_aval": dict(nez=(505.0, -670.95), fond=(0.2515, -0.9679), y=1340.7, voie=5.4, H=5.66),
+    "s2_amont": dict(nez=(246.4, 274.81), fond=(-0.0839, 0.9965), y=1778.2, voie=6.0, H=5.96),
+    "s1_amont": dict(nez=(258.2, 279.11), fond=(-0.2515, 0.9679), y=1778.2, voie=5.4, H=5.66, bw=1.24),
 }
 # pente du porteur qui sort de la gare aval (m par m, à vide)
 PENTE_AVAL = {"s2_aval": 0.32, "s1_aval": 0.37}
@@ -751,7 +752,7 @@ def porte_cadre(p, z, l, h, m):
 def quais_amont(p, g, xg, xd, m):
     """Quais et fosses des deux cabines : fosses ouvertes sur le vide, fond en pente, garde-corps, tampons. xg, xd : bords
     de la halle."""
-    v, bw = g["voie"] / 2, DEMI_FOSSE
+    v, bw = g["voie"] / 2, g.get("bw", DEMI_FOSSE)
     for x0, x1 in ((xg, -v - bw), (-v + bw, v - bw), (v + bw, xd)):
         p.mur(x0, x1, Z_NEZ + 0.3, Z_QUAI, -14.0, 0.0, "sy_quai")
     for sx in (-1, 1):
@@ -783,7 +784,7 @@ def facade_amont(p, g, xg, xd, haut, m, dehors, trumeau="sy_facade"):
 
 def poteaux_quai(p, g, haut):
     """Portique galvanisé au bout du quai central (photos : poteaux d'acier contre les garde-corps). Place : ESTIMÉ."""
-    x = g["voie"] / 2 - DEMI_FOSSE - 0.10
+    x = g["voie"] / 2 - g.get("bw", DEMI_FOSSE) - 0.10
     for sx in (-1, 1):
         p.boite([sx * x, 0.0, Z_QUAI + 0.32], [0.14, haut, 0.14], "sy_galva", solide=True)
         p.boite([sx * x, 0.0, Z_QUAI + 0.32], [0.26, 0.02, 0.26], "sy_galva")
@@ -930,11 +931,17 @@ def gare_s2_amont():
     for k in range(1, 28):
         p.barre([1.68, 0.3 * k, 9.25], [2.12, 0.3 * k, 9.25], 0.013, "sy_galva")
     # trumeau central : la benne de secours sous sa bâche noire, pendue à sa potence jaune (photos)
-    p.boite([0.0, 0.0, -1.9], [0.22, 3.1, 0.22], "sy_jaune", solide=True)
-    p.barre([0.0, 3.0, -1.9], [0.0, 3.0, -0.5], 0.08, "sy_jaune")
-    p.barre([0.0, 2.1, -1.85], [0.0, 2.95, -1.0], 0.05, "sy_jaune")
-    p.boite([0.0, 0.35, -0.85], [0.95, 1.35, 0.95], "sy_noir", solide=True)
-    p.barre([0.0, 1.7, -0.85], [0.0, 3.0, -0.85], 0.02, "sy_galva")
+    # en hauteur contre le trumeau, au-dessus des têtes et de la fenêtre : on passe dessous
+    zs = Z_NEZ + 0.12
+    p.boite([0.0, 3.32, zs + 0.58], [1.30, 1.45, 0.95], "sy_noir", solide=True)
+    p.boite([0.0, 3.20, zs + 0.58], [1.38, 0.12, 1.02], "sy_bleu")
+    p.boite([0.0, 3.17, zs + 1.05], [1.38, 0.04, 0.06], "sy_jaune")
+    for sx in (-1, 1):                                     # consoles sous la benne, scellées au mur
+        p.barre([sx * 0.38, 3.18, zs + 0.95], [sx * 0.38, 2.35, zs + 0.06], 0.045, "sy_bleu")
+        p.boite([sx * 0.38, 2.22, zs + 0.03], [0.16, 0.30, 0.06], "sy_noir")
+    yh = toit(zs + 1.0) - 0.25                              # bras jaune qui descend du plafond
+    p.barre([0.0, yh, zs + 1.9], [0.0, 5.25, zs + 0.75], 0.09, "sy_jaune")
+    p.barre([0.0, 5.25, zs + 0.75], [0.0, 4.77, zs + 0.60], 0.07, "sy_jaune")
     lampes = [(-5.4, 1.0), (0.0, 1.8), (5.6, 1.0), (-5.0, 6.5), (4.6, 7.0)]
     p.lampes(lampes, 6.2)
     for x, z in lampes:
@@ -1238,7 +1245,7 @@ def regler():
     g["avances_aval"].pop(S1, None)
     for bout in ("aval", "amont"):
         x, z = GARES["s1_" + bout]["nez"]
-        d["lignes_ajoutees"][S1][bout] = [round(45.535 - z / 111195.0, 7), round(2.81 + x / 77976.7026, 7)]
+        d["lignes_ajoutees"][S1][bout] = [round(45.535 - z / M_PAR_DEGRE, 7), round(2.81 + x / 77976.7026, 7)]
     # (écrit par édition du texte : le reste du complément garde sa mise en page)
     texte = COMPLEMENT.read_text(encoding="utf-8")
     # l'ancien : bouts de ligne aux nez de ses deux gares (LiDAR). « reculs_amont » ramène la gare vers l'aval : à 5,5 m il
@@ -1246,7 +1253,7 @@ def regler():
     for bout, nez in (("aval", GARES["s1_aval"]["nez"]), ("amont", GARES["s1_amont"]["nez"])):
         deb = texte.index('"%s": {' % S1, _valeur(texte, "lignes_ajoutees")[0])
         k = texte.index('"%s": [' % bout, deb)
-        texte = texte[:k] + '"%s": [%.7f, %.7f' % (bout, 45.535 - nez[1] / 111195.0, 2.81 + nez[0] / 77976.7026) + texte[texte.index("]", k):]
+        texte = texte[:k] + '"%s": [%.7f, %.7f' % (bout, 45.535 - nez[1] / M_PAR_DEGRE, 2.81 + nez[0] / 77976.7026) + texte[texte.index("]", k):]
     dec = json.JSONDecoder()
     for table, cles in (("cables", (S2, S1, "tph6_charlannes")), ("gares_decalees", ("avances_aval", "reculs_amont"))):
         for cle in cles:

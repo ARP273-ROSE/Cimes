@@ -1464,7 +1464,8 @@ func _portillons_quai() -> void:
 					# (ancienne cabine du Sancy : un seul quai, au milieu ; rien devant le flanc fermé)
 					if CabineMonoporteur.forme(String(DonneesStation.table("TEINTES_CABINES").get(String(name), ""))) == "rivetee" and spp == signf(xv):
 						continue
-					var xgp: float = xv + spp * (demi_baie() + TphGrandeMotte.RETRAIT_BARRIERE + 0.08)
+					# (quai bâti : dans l'alignement de ses garde-corps, d'un poteau à l'autre)
+					var xgp: float = xv + spp * (demi_baie() + TphGrandeMotte.RETRAIT_BARRIERE + (0.0 if quai_bati(aval) else 0.08))
 					segs.append([Vector3(xgp, y_q, z_p - TphGrandeMotte.DEMI_PORTE), Vector3(xgp, y_q, z_p + TphGrandeMotte.DEMI_PORTE)])
 			elif _modele_gares() == "fornet":
 				# Fornet : portillon coulissant devant la porte, comme à la Grande Motte
