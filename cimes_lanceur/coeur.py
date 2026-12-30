@@ -256,15 +256,19 @@ def commande_moteur(station: Path, langue: str, developpement: bool = False,
     return [*moteur, "--fullscreen", "--", *arguments]
 
 
-## Stations conduites depuis le programme PC du Simulateur Perce-Neige (pupitre du funiculaire).
-STATIONS_PROGRAMME_PC = frozenset({"tignes-val-disere"})
+## Stations conduites d'office depuis le programme PC du Simulateur Perce-Neige : aucune, Tignes se joue comme les autres
+## (le pupitre du funiculaire est dans le moteur, scripts/pupitre_funiculaire.gd).
+STATIONS_PROGRAMME_PC: frozenset[str] = frozenset()
+## Stations où ce programme reste disponible avec CIMES_PROGRAMME_PC=1.
+STATIONS_FUNICULAIRE = frozenset({"tignes-val-disere"})
 
 
 def programme_pc(station: Path) -> list[str] | None:
     """Commande du programme PC pour cette station, None si elle se joue dans le moteur seul.
 
-    CIMES_PROGRAMME_PC=0 le coupe (moteur seul, comme sur la page web)."""
-    if os.environ.get("CIMES_PROGRAMME_PC") == "0" or Path(station).stem not in STATIONS_PROGRAMME_PC:
+    CIMES_PROGRAMME_PC=1 garde l'ancien chemin pour une station à funiculaire, 0 le coupe partout."""
+    choix = os.environ.get("CIMES_PROGRAMME_PC")
+    if choix == "0" or Path(station).stem not in (STATIONS_FUNICULAIRE if choix == "1" else STATIONS_PROGRAMME_PC):
         return None
     lanceur = RACINE / "programme_pc" / "lancer.py"
     sources = Path(os.environ.get("CIMES_PP_SOURCES") or RACINE / "programme_pc" / "perce_neige")

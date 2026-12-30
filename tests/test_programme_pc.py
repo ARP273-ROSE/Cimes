@@ -33,6 +33,10 @@ def test_tignes_par_le_programme_pc(tmp_path, monkeypatch):
     monkeypatch.setenv("CIMES_PP_MOTEUR", "")          # (rendue telle quelle après le test)
     monkeypatch.setenv("CIMES_MOTEUR", str(Path(sys.executable)))
     monkeypatch.delenv("CIMES_PROGRAMME_PC", raising=False)
+    # Tignes se lance comme les autres stations
+    assert coeur.commande_moteur(Path("stations/tignes-val-disere.cimes"), "fr")[1:3] == ["--fullscreen", "--"]
+    # l'ancien chemin reste disponible
+    monkeypatch.setenv("CIMES_PROGRAMME_PC", "1")
     cmd = coeur.commande_moteur(Path("stations/tignes-val-disere.cimes"), "fr")
     assert cmd[1].endswith("lancer.py") and "--fullscreen" not in cmd
     assert any(a.startswith("--station=") for a in cmd)
