@@ -5,7 +5,11 @@
 ## --croisements : à la fin, pour chaque paire de lignes auditées qui se croisent en plan entre leurs gares, altitude des
 ## deux câbles au point de croisement (brins de montée et de descente, véhicule chargé), écart vertical entre le plus bas
 ## câble du dessus et le plus haut du dessous, et pylône à deux étages (posé par RemonteesDomaine._croisements) s'il y en a un.
-##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_audit_pylones.gd -- --mode=normal --station=X.cimes [--lignes=a,b] [--croisements]
+## --strict : le banc échoue (code 1) au premier défaut, et contrôle en plus, véhicule chargé ET balancé
+## (DegagementLignes.BALANCE) : la garde au sol sur toute la portée et les deux brins, les bâtiments, les autres lignes
+## auditées ; et tout pylône à la hauteur maximale de son type sans raison écrite (réglage `raison_plafond` de la ligne ;
+## une hauteur mesurée en est une). Les arbres : banc_degagement.gd (forêt relevée du paquet haute définition).
+##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_audit_pylones.gd -- --mode=normal --station=X.cimes [--lignes=a,b] [--croisements] [--strict]
 extends SceneTree
 
 var _main: Node = null
@@ -18,6 +22,8 @@ var _seules: PackedStringArray = PackedStringArray()
 var _lance: bool = false
 var _defauts: int = 0
 var _faites: Array = []
+var _strict: bool = "--strict" in OS.get_cmdline_user_args()
+var _batiments_vus: int = 0
 
 
 func _initialize() -> void:
@@ -33,8 +39,17 @@ func _suivante() -> void:
 	if _a_faire.is_empty():
 		if "--croisements" in OS.get_cmdline_user_args():
 			_croisements()
+		if _strict:
+			_lignes_voisines()
+			var nb: int = 0
+			for dec in _main.find_children("*", "DecorPC", true, false):
+				for l in (dec.get("_cases_det") as Dictionary).values():
+					nb += (l as Array).size()
+			print("BANC_AUDIT_PYLONES : %d bâtiment(s) de la carte essayé(s), %d dans un gabarit (gares comprises)" % [nb, _batiments_vus])
+			if _faites.is_empty():
+				_defaut("aucune ligne auditée")
 		print("BANC_AUDIT_PYLONES fini : %d défaut(s)" % _defauts)
-		FinBanc.quitter(self, _main, 0)
+		FinBanc.quitter(self, _main, 1 if _strict and _defauts > 0 else 0)
 		_lance = false
 		_f = -1000000
 		return
@@ -177,6 +192,107 @@ func _auditer(lg: Node) -> void:
 			i + 1, d, h, nature, dm, dd, par_galet, garde, survol, " ".join(notes), origine])
 
 
+func _defaut(quoi: String) -> void:
+	_defauts += 1
+	print("  ! STRICT " + quoi)
+
+
+const GARDE_MINI: float = 2.0          # (m) sous les skis ou le plancher, véhicule chargé et balancé, en ligne
+const GARDE_APPROCHE: float = 1.5      # (m) … à 30 m d'une gare, où le câble descend vers le quai ; plein à 40 m (ESTIMÉ)
+
+
+## --strict, une ligne : véhicule chargé et balancé sur les deux brins (sol et bâtiments), pylônes au plafond.
+func _controler(lg: Node3D) -> void:
+	var fam: String = String(lg.get("famille"))
+	if lg.teleski() or fam == "cabine_funi":
+		return
+	var L: float = lg.longueur_h()
+	if not (lg.tricable() or lg.vaetvient()):
+		var py: Array = lg.get("pylones")
+		var tetes: Array = lg.get("_tetes")
+		for i in range(py.size()):
+			var p: Dictionary = py[i]
+			var h: float = float(tetes[i]) - lg.terrain(float(p["d"]))
+			var mesure: bool = p.has("h") and not bool(p.get("h_calcul", false)) and absf(h - float(p["h"])) <= 0.6
+			if h > LigneRemontee.bornes_hauteur(fam).y - 0.1 and not mesure and String(lg.reglage("raison_plafond", "")) == "":
+				_defaut("%s P%d d=%.0f : %.1f m, au plafond de son type sans raison écrite" % [lg.name, i + 1, float(p["d"]), h])
+	# (balancé : le bas s'écarte de dessous × sin, remonte de dessous × (1 − cos), et le coin bas descend de la
+	# demi-largeur × sin ; sol pris sur toute la largeur balayée)
+	var g: Dictionary = DegagementLignes.gabarit(lg)
+	var dessous: float = float(g["dessous"]) - DegagementLignes.GARDE
+	var demi: float = DegagementLignes.demi_vehicule(fam)
+	var v: float = float(lg.get("voie")) * 0.5
+	var pire: float = INF
+	var ou: float = 0.0
+	var manque: float = 0.0
+	var ou_m: float = 0.0
+	var d: float = 30.0
+	while d <= L - 30.0:
+		var bas: float = DegagementLignes._y_charge(lg, d, 0.0)
+		for cote in [-1.0, 1.0]:
+			for b in [-1.0, 0.0, 1.0]:
+				var a: float = DegagementLignes.BALANCE * b
+				for coin in [-1.0, 1.0]:
+					var x: float = cote * v + lg.decalage_axe(d) + dessous * sin(a) + coin * demi * cos(a)
+					var y: float = bas - dessous * cos(a) + coin * demi * sin(a)
+					var gd: float = y - lg._sol_ligne(x, -d)
+					var due: float = lerpf(GARDE_APPROCHE, GARDE_MINI, clampf((minf(d, L - d) - 30.0) / 10.0, 0.0, 1.0))
+					if (gd < pire or due - gd > manque) and not _percee(lg, d, y):
+						if gd < pire:
+							pire = gd
+							ou = d
+						if due - gd > manque:
+							manque = due - gd
+							ou_m = d
+		d += 2.0
+	print("  STRICT %s : garde chargée et balancée %.1f m à d=%.0f" % [lg.name, pire, ou])
+	if manque > 0.0:
+		_defaut("%s : il manque %.2f m de garde chargée et balancée à d=%.0f" % [lg.name, manque, ou_m])
+	for b in DegagementLignes.batiments(g, _main):
+		_batiments_vus += 1
+		if float(b[1]) > DegagementLignes.GARDE and float(b[2]) > 30.0 and float(b[2]) < L - 30.0:
+			_defaut("%s : bâtiment de %.1f m touché de %.1f m à d=%.0f" % [lg.name, b[0], float(b[1]) - DegagementLignes.GARDE, b[2]])
+
+
+## --strict : véhicules chargés et balancés de deux lignes, l'un contre l'autre ou contre le câble du dessous.
+func _lignes_voisines() -> void:
+	for i in range(_faites.size()):
+		for j in range(_faites.size()):
+			var a: Node3D = _faites[i]
+			var b: Node3D = _faites[j]
+			# (téléski dessus : ses perches traînent au sol, deux téléskis jumeaux vont côte à côte)
+			if i == j or a.teleski() or String(a.get("famille")) == "cabine_funi" or String(b.get("famille")) == "cabine_funi":
+				continue
+			var ga: Dictionary = DegagementLignes.gabarit(a)
+			var gb: Dictionary = DegagementLignes.gabarit(b)
+			if (ga["c"] as Vector2).distance_to(gb["c"]) > float(ga["r"]) + float(gb["r"]):
+				continue
+			var pire: float = 0.0
+			var ou: Vector2 = Vector2.ZERO
+			var d: float = 30.0
+			while d < float(ga["L"]) - 30.0:
+				var ya: float = DegagementLignes._y_charge(a, d, 0.0)
+				for s in [-1.0, 1.0]:
+					var w: Vector3 = a.global_transform * Vector3(s * float(ga["voie"]) + a.decalage_axe(d), ya, -d)
+					var q: Vector3 = (gb["inv"] as Transform3D) * w
+					if -q.z < 30.0 or -q.z > float(gb["L"]) - 30.0:
+						continue
+					var x: float = absf(q.x - b.decalage_axe(-q.z))
+					if absf(x - float(gb["voie"])) > float(ga["demi"]) + float(gb["demi"]):
+						continue
+					# (a dessus : le bas de ses véhicules contre le câble de b ; b dessus : compté quand les rôles s'échangent)
+					var yb: float = maxf(b._y_chainette(-q.z, true), b._y_chainette(-q.z, false)) if not b.has_method("_y_chariot") else DegagementLignes._y_charge(b, -q.z, 0.0)
+					if q.y < yb:
+						continue
+					var m: float = yb - (q.y - (float(ga["dessous"]) - DegagementLignes.GARDE))
+					if m > pire:
+						pire = m
+						ou = Vector2(d, -q.z)
+				d += 2.0
+			if pire > 0.0:
+				_defaut("%s à d=%.0f : véhicule %.1f m sous le câble de %s (d=%.0f)" % [a.name, ou.x, pire, b.name, ou.y])
+
+
 ## --nez : sortie du câble de chaque gare (retour d'utilisateur du 22/12/2026, Lognan : « angle fantôme » au nez). Par
 ## gare et par brin : galets de la batterie du nez (0 : c'est le premier pylône qui fait le raccord), pente du câble en
 ## quittant le dernier galet de la gare (> 0 : il monte en s'éloignant), pente au bout de la batterie, premier pylône
@@ -280,10 +396,13 @@ func _tick() -> void:
 	if not bool(_lg.get("pret")):
 		if Time.get_ticks_msec() - _debut > 300000:
 			print("[ECHEC] %s : pas prête après 300 s" % _lg.name)
+			_defauts += 1
 			_lg = null
 			_suivante()
 		return
 	_auditer(_lg)
+	if _strict:
+		_controler(_lg)
 	_faites.append(_lg)
 	_lg = null
 	_suivante()

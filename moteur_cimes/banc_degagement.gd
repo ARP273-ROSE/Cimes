@@ -136,37 +136,9 @@ func _detail(g: Dictionary) -> void:
 
 ## Bâtiments de la carte (DecorPC) : murs plus hauts que le dessous des véhicules, dans la bande balayée. Dits, comptés à part.
 func _batiments(g: Dictionary) -> void:
-	var dec: Array = _main.find_children("*", "DecorPC", true, false)
-	if dec.is_empty():
-		return
-	var inv: Transform3D = g["inv"]
-	var cases: Dictionary = dec[0].get("_cases_det")
-	for k in cases:
-		for b in cases[k]:
-			var pts: PackedVector2Array = b[0]
-			if pts[0].distance_to(g["c"]) > float(g["r"]) + 60.0:
-				continue
-			var y: float = float(b[5]) + float(b[2]) - inv.affine_inverse().origin.y
-			var pire: float = 0.0
-			var ou: float = 0.0
-			for i in range(pts.size()):
-				var a: Vector2 = pts[i]
-				var e: Vector2 = pts[(i + 1) % pts.size()]
-				var n: int = maxi(1, int(a.distance_to(e) / 1.0))
-				for j in range(n):
-					var q: Vector2 = a.lerp(e, float(j) / n)
-					var l: Vector3 = inv * Vector3(q.x, inv.affine_inverse().origin.y, q.y)
-					var d: float = -l.z
-					if d < 0.0 or d > float(g["L"]):
-						continue
-					var c: int = int(d / DegagementLignes.PAS)
-					var x: float = absf(l.x - float(g["xs"][c]))
-					if absf(x - float(g["voie"])) < float(g["demi"]) and y - float(g["ys"][c]) > pire:
-						pire = y - float(g["ys"][c])
-						ou = d
-			if pire > 0.0:
-				_bats += 1
-				print("  ! %-34s bâtiment de %.1f m, %.1f m dans le gabarit à d=%.0f" % [_lg.name, float(b[2]), pire, ou])
+	for b in DegagementLignes.batiments(g, _main):
+		_bats += 1
+		print("  ! %-34s bâtiment de %.1f m, %.1f m dans le gabarit à d=%.0f" % [_lg.name, b[0], b[1], b[2]])
 
 
 func _echec(quoi: String) -> void:

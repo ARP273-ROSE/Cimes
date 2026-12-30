@@ -362,7 +362,13 @@ lisse, sous les skis 2,5 m au moins, pylônes le plus bas possible, galets compt
 compression d'après la courbure. Les balanciers donnés par une fiche pylône par pylône restent tels quels.
 Contrôle, ligne par ligne :
 
-    godot --headless --fixed-fps 60 --path moteur -s cimes/banc_audit_pylones.gd -- --mode=normal --station=X.cimes [--lignes=a,b]
+    godot --headless --fixed-fps 60 --path moteur -s cimes/banc_audit_pylones.gd -- --mode=normal --station=X.cimes [--lignes=a,b] [--strict]
+
+`--strict` : le banc échoue si un véhicule chargé et balancé passe sous la garde, touche un bâtiment ou une autre ligne, ou si un
+pylône est à la hauteur maximale de son type sans hauteur mesurée ni raison écrite (`cables.<clé>.raison_plafond`). Arbres :
+`banc_degagement`. Ligne dont les pylônes ont été relevés (photo, laser) : `cables.<clé>` = `{"pylones_bas": true, "masse_vehicule": kg,
+"tension_cable": N par brin}` ; le jeu tient alors les hauteurs mesurées à 0,5 m près et pose les autres au plus bas, au lieu de
+chercher la ligne la plus lisse.
 
 Une longueur de fiche à plus de 20 % de celle du relevé est signalée « douteuse » (tracé de la carte coupé, ou
 autre appareil du même nom). La copie n'est que lue ; les fichiers de fiches restent hors du dépôt.

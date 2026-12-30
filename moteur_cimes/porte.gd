@@ -594,6 +594,17 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		var vo: Variant = (v as Dictionary).get("voie")                 # (écart des deux voies, m)
 		if (vo is float or vo is int) and float(vo) >= 3.0 and float(vo) <= 40.0:
 			e["voie_porteurs"] = float(vo)
+		# (monocâble : masse d'un véhicule vide, pince comprise (kg), tension d'un brin (N), et pylônes au plus bas —
+		# LigneRemonteeTrace.masse_vehicule, tension_h, pylones_bas)
+		if _nombre_dans((v as Dictionary).get("masse_vehicule"), 20.0, 5000.0):
+			e["masse_vehicule"] = float(v["masse_vehicule"])
+		if _nombre_dans((v as Dictionary).get("tension_cable"), 20000.0, 1500000.0):
+			e["tension_cable"] = float(v["tension_cable"])
+		if (v as Dictionary).get("pylones_bas") is bool:
+			e["pylones_bas"] = v["pylones_bas"]
+		# (pourquoi un pylône de la ligne est à la hauteur maximale de son type : banc_audit_pylones --strict)
+		if (v as Dictionary).get("raison_plafond") is String:
+			e["raison_plafond"] = String(v["raison_plafond"]).left(300)
 		# (voies d'un va-et-vient plus écartées à une gare qu'à l'autre : entraxe à chaque nez, m ; Telepherique.dx_voie)
 		for cvo in ["voie_aval", "voie_amont"]:
 			if _nombre_dans((v as Dictionary).get(cvo), 3.0, 40.0):
@@ -1223,7 +1234,8 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			# modèle des gares d'un télésiège fixe (Bossons), entraînement à cardans d'un débrayable, siège d'un télésiège
 			# (completer_station.py)
 			var r: Dictionary = {}
-			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "halles", "dessin_pylones", "chalet_oppose", "pulse", "livree_b", "quai_aval", "quai_amont", "gare_haute", "caisse", "trainage"]:
+			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "halles", "dessin_pylones", "chalet_oppose", "pulse", "livree_b", "quai_aval", "quai_amont", "gare_haute", "caisse", "trainage",
+					"masse_vehicule", "tension_cable", "pylones_bas", "raison_plafond"]:
 				if (cables[cle_c] as Dictionary).has(k):
 					r[k] = cables[cle_c][k]
 			if not r.is_empty():
