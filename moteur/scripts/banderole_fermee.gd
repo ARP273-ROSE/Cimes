@@ -7,6 +7,7 @@ extends Node3D
 ## le joueur qui vient du dehors ; celui qui est dedans ressort au travers : personne n'est enfermé.
 ## Repère : x en travers, +Z vers celui qui arrive, y = 0 au sol du milieu.
 
+const ToileVent: GDScript = preload("res://scripts/toile_vent.gd")
 const H_PIQUET: float = 1.45
 const Y_BAS: float = 0.50
 const H_TOILE: float = 0.50
@@ -145,6 +146,7 @@ func poser(lg: LigneRemontee, e: Array, sol: Callable) -> void:
 func _dessiner(y: Callable) -> void:
 	var g: Node3D = Node3D.new()
 	add_child(g)
+	var pieces: RefCounted = ToileVent.Pieces.new()      # (la toile suit le vent, piquets et liens non)
 	var n: int = maxi(1, int(ceil(largeur / PAS_PIQUET - 0.01)))
 	var pas: float = largeur / n
 	for i in range(n + 1):
@@ -156,10 +158,14 @@ func _dessiner(y: Callable) -> void:
 			RemonteeKit.barre(g, o + Vector3(-0.05, h, 0.0), o + Vector3(0.05, h, 0.0), 0.017, "noir_mat", 5)
 		if i == n:
 			break
-		_toile(g, x, x + pas, y)
+		var t: Node3D = Node3D.new()
+		_toile(t, x, x + pas, y)
+		pieces.prendre(t, x, x + pas)
+		t.free()
 	for mi in g.find_children("*", "GeometryInstance3D", true, false):
 		(mi as GeometryInstance3D).visibility_range_end = PORTEE
 	MeshMerge.merge(g)
+	g.add_child(pieces.noeud("Toile", ToileVent.matiere_pieces()))
 	for mi in g.find_children("*", "GeometryInstance3D", true, false):
 		(mi as GeometryInstance3D).visibility_range_end = PORTEE
 		(mi as GeometryInstance3D).visibility_range_end_margin = 10.0
@@ -169,7 +175,7 @@ func _dessiner(y: Callable) -> void:
 func _toile(g: Node3D, xa: float, xb: float, y: Callable) -> void:
 	var l: float = xb - xa
 	var fleche: float = 0.02 * l
-	var n: int = 6
+	var n: int = 10
 	var bas := func(u: float) -> Vector3:
 		return Vector3(lerpf(xa, xb, u), lerpf(y.call(xa), y.call(xb), u) + Y_BAS - fleche * 4.0 * u * (1.0 - u), 0.0)
 	for i in range(n):
