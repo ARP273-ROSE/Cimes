@@ -143,7 +143,8 @@ tant que le vent ne faiblit pas.
 
 Rien ne ferme sans que vous le demandiez. Le bouton **FERMETURE** ouvre un panneau :
 
-- **FERMER LA STATION** ou **FERMER CETTE REMONTÉE** : dernière montée, la ligne se vide, range ses véhicules au garage
+- **FERMER LA STATION** ou **FERMER CETTE REMONTÉE** : une banderole FERMÉ barre l'entrée, plus personne ne monte. Un
+  téléski tourne jusqu'à sa dernière perche rentrée. La ligne se vide, range ses véhicules au garage
   si la vraie en a un, puis s'arrête. Il reste une cabine ou un siège à quai en haut et en bas. À vitesse réelle, comptez
   de dix minutes à une heure près de vous ; loin de vous, c'est immédiat. Si vous êtes à bord, la ligne attend que vous
   soyez arrivé.

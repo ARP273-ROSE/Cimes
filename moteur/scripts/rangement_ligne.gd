@@ -9,11 +9,13 @@ extends RefCounted
 ## n'appartient qu'à son tronçon : au passage de la gare intermédiaire, le véhicule change de siège dessiné (`_obj`).
 
 const Calcul = preload("res://scripts/rangement_calcul.gd")
+const Banderole = preload("res://scripts/banderole_fermee.gd")
 const T_REFUS: float = 20.0              # s dans la cabine arrivée avant la pique — ESTIMÉ
 const T_ATTENTE: float = 180.0           # s : tronçons voisins encore en construction, au-delà la chaîne s'arrête ou repart simplement — ESTIMÉ
 const T_OUBLI: float = 600.0             # s sans personne avant la pique « oubliée allumée » — ESTIMÉ
 # encombrement le long du rail et en travers (m), comme outils/rangement_vehicules.py — ESTIMÉ
 const BOUT_LANCEUR: float = 2.0          # m de came d'embrayage au bout du lanceur : aucun véhicule n'y reste — ESTIMÉ
+const T_COMPTE: float = 30.0             # s entre deux annonces du nombre de véhicules rangés — ESTIMÉ
 const T_CHARGES: float = 40.0            # s pour que les derniers embarqués quittent la gare — ESTIMÉ
 const CABINES: Array = [[4, 1.6, 1.6], [6, 1.9, 1.8], [8, 2.2, 2.0], [10, 2.5, 2.1], [12, 2.8, 2.2], [16, 3.2, 2.4],
 	[24, 4.0, 2.6], [999, 5.0, 2.8]]
@@ -712,6 +714,11 @@ func fermer() -> void:
 	if c.etat in [Calcul.OUVERTE, Calcul.REMET, Calcul.SORT_UN]:
 		_marche_de_rangement(true)
 		c.fermer()
+		c.plus_personne = false
+		_t_compte = 0.0
+		_compte_dit = ""
+		_admis = _joueur_dans_la_file()
+		_vider_les_quais()
 		_voyages = 0
 		for l in lignes():
 			if l.etat == "arret" and not l.exploitation()._arret_panne:
@@ -749,29 +756,123 @@ func allumer(une: bool = false) -> void:
 			ex._regler_mode("auto")
 
 
-## Portillons, tableaux et tirage des passagers : l'état « fermée » est le même que celui du plan des pistes.
+## Portillons, tableaux, plan des pistes et tirage des passagers lisent OccupationRemontees.closes.
 func _changer() -> void:
-	var ferme: bool = c.etat in [Calcul.SE_VIDE, Calcul.RANGE, Calcul.ARRETEE, Calcul.SORT_UN]
 	_maj_attente()
+	if c.etat == Calcul.ARRETEE:              # (tout le monde est descendu : les tirages de la dernière montée s'effacent)
+		for l in lignes():
+			for i in l._pax_veh:
+				l._pax_veh[i][2] = 0
+	annoncer_au_public(c.etat in [Calcul.OUVERTE, Calcul.REMET])
+
+
+## `ouvre` faux : fermée au public dès maintenant, même si la ligne n'a pas encore changé d'état (menée par un autre joueur).
+func annoncer_au_public(ouvre: bool) -> void:
 	for l in lignes():
-		var cle: String = l.nom_ligne.to_lower()
-		if c.etat == Calcul.DERNIERE:
-			OccupationRemontees.derniere[cle] = true
+		if ouvre:
+			OccupationRemontees.closes.erase(String(l.name))
 		else:
-			OccupationRemontees.derniere.erase(cle)
-		if ferme and not OccupationRemontees.fermees.has(cle):
-			OccupationRemontees.fermees[cle] = true
-			_dit["cle_" + cle] = true
-		elif not ferme and _dit.has("cle_" + cle):
-			OccupationRemontees.fermees.erase(cle)
-			_dit.erase("cle_" + cle)
+			OccupationRemontees.closes[String(l.name)] = OccupationRemontees.FERMEE if c.etat in [Calcul.ARRETEE, Calcul.SORT_UN] \
+				else OccupationRemontees.EN_FERMETURE
 
 
-## Embarquement refusé pendant que la ligne se vide et se range ; pique au portillon.
+## La banderole barre-t-elle l'entrée ? (Pas quand la ligne tourne pour le joueur qui l'a rallumée.)
+func barree() -> bool:
+	return c.etat != Calcul.SORT_UN and OccupationRemontees.closes.has(String(lg.name))
+
+
+# --- l'ordre de fermer : qui est déjà entré -------------------------------------------------------------------
+var t_voeu: float = -1e9                 # s : dernier ordre de fermer la station
+var _admis: bool = false                 # notre joueur était dans la file quand la banderole a été tendue
+
+
+## Un joueur entre la banderole et la ligne d'arrêt.
+func _dans_la_file(p: Vector3) -> bool:
+	for a in [[lignes()[0], true], [lignes()[-1], false]]:
+		var l: LigneRemontee = a[0]
+		if not l.is_inside_tree() or l is Funival:
+			continue
+		var e: Array = Banderole.entree(l, a[1])
+		if e.is_empty():
+			continue
+		var q: Vector3 = l.global_transform.affine_inverse() * p
+		var fond: float = Banderole.quai(l, a[1])
+		var z: float = (q.z - fond) * float(e[2])
+		if (absf(q.x - (e[0] as Vector3).x) < float(e[1]) * 0.5 + 1.5 or l.vaetvient() and absf(q.x) < absf((e[0] as Vector3).x)) and z > -3.0 and z < ((e[0] as Vector3).z - fond) * float(e[2]) \
+				and absf(q.y - l.terrain(0.0 if a[1] else l.longueur_h())) < 6.0:
+			return true
+	return false
+
+
+func _joueur_dans_la_file() -> bool:
+	var r: RemonteesDomaine = rd()
+	return r != null and r.skieur != null and r.skieur.actif and _dans_la_file(r.skieur.global_position)
+
+
+func _un_joueur_dans_la_file() -> bool:
+	if _admis and _joueur_dans_la_file():
+		return true
+	if RemonteesDomaine.autres_joueurs.is_valid():
+		for j in RemonteesDomaine.autres_joueurs.call():
+			if _dans_la_file(j[0]):
+				return true
+	return false
+
+
+## Les places déjà tirées au sort d'un véhicule qui n'a encore personne à bord : il partira vide. Celui où l'on est en train
+## de monter part avec son monde.
+func _vider_les_quais() -> void:
+	if lg.vaetvient():
+		var tph: Telepherique = lg as Telepherique
+		if tph == null or String(tph._phase) != "quai":
+			return
+		var arret: float = float((tph as FuniAirLibre)._t_arret) if tph is FuniAirLibre else Telepherique.T_QUAI
+		if arret - tph._t_quai < Telepherique.T_QUAI * 0.48:
+			tph._pax_cab = [0, 0]
+		elif arret > Telepherique.T_QUAI + 0.5:
+			# (long arrêt à l'horaire, on y monte peu à peu : ceux qui sont à bord partent, sans attendre l'heure)
+			tph._pax_cab = [tph.passagers_vus(0), tph.passagers_vus(1)]
+			tph._t_quai = minf(tph._t_quai, Telepherique.T_QUAI * 0.5)
+		return
+	for l in lignes():
+		if not l.pret or l._zones.size() < 2:
+			continue
+		var cabine: bool = l.famille.begins_with("cabine")
+		for i in l._vehicules.size():
+			var z: Array = l.zone(float(l._vehicules[i][1]))
+			var e: Array = l._pax_veh.get(i, [])
+			if z[0] == "ligne" or e.is_empty() or int(e[2]) == 0:
+				continue
+			var aval: bool = z[0] == "gare_aval"
+			if l.lien(aval) != null and l.traverse(i):
+				continue
+			if bool(e[0]) == aval and float(z[1]) < (l.x_montee_cabine(float(z[2])).x if cabine else l.x_arret(float(z[2]))):
+				e[2] = 0
+
+
+## Perches qui restent à rentrer, au magasin (débrayables) ou dans leur enrouleur.
+func perches_dehors() -> int:
+	var n: int = 0
+	for l in lignes():
+		if not l.teleski() or not l.pret:
+			continue
+		if not l._au_magasin.is_empty():
+			n += l.perches_a_rentrer()        # (le parc peut dépasser le magasin : le reste passe la nuit sur le câble)
+			continue
+		for e in l._vehicules:
+			var v: VehiculeRemontee = e[0]
+			if is_instance_valid(v) and v.meca_perche != null and v._corde != null and -v._perche_tige.position.y > VehiculeRemontee.TKE_REPOS + 0.05:
+				n += 1
+	return n
+
+
+## Embarquement refusé dès l'ordre de fermer, sauf à celui qui était déjà dans la file ; pique au portillon.
 func refuse(p: Vector3) -> bool:
 	if _cache_tout() and c.etat != Calcul.ARRETEE:
 		return true                           # (les véhicules ne sont pas encore ressortis)
-	if not (c.etat in [Calcul.SE_VIDE, Calcul.RANGE]):
+	if c.etat == Calcul.OUVERTE:
+		return OccupationRemontees.closes.has(String(lg.name))      # (fermée par l'hôte, son état n'est pas encore arrivé)
+	if c.etat == Calcul.DERNIERE and _admis or not (c.etat in [Calcul.DERNIERE, Calcul.SE_VIDE, Calcul.RANGE]):
 		return false
 	for l in ([] if lg.vaetvient() else lignes()):
 		for aval in [true, false]:
@@ -807,6 +908,8 @@ func avancer(delta: float, simple: bool = false, par: LigneRemontee = null) -> v
 		_monde = _quelqu_un(bord)
 		if fine and c.etat in [Calcul.SE_VIDE, Calcul.RANGE]:
 			_compter_pleins(bord)
+	if c.etat == Calcul.DERNIERE and not miroir:
+		c.plus_personne = not _un_joueur_dans_la_file()
 	var v: float = maxf(lg.vitesse_reelle, 0.0)
 	var frein: float = v * v / (2.0 * maxf(lg.a_arret(), 0.05) * maxf(lg.vitesse, 0.1)) if fine else 0.0
 	if not miroir and c.etat == Calcul.ARRETEE and lg.etat == "marche":
@@ -998,6 +1101,18 @@ func _a_bord() -> Array:
 	return [vehicule(b[0], b[1])] if not b.is_empty() and (_ch.is_empty() or vehicule(b[0], b[1]) >= 0) else []
 
 
+## En gare, encore assis ou dans la cabine : le câble s'arrêtait dès l'entrée en gare du dernier siège, son passager à
+## quelques mètres du point où l'on se lève.
+func assis_en_gare(l: LigneRemontee, i: int) -> bool:
+	if l.teleski():
+		return false
+	if l.famille.begins_with("cabine"):
+		return l.a_bord_cabine(i) > 0
+	var z: Array = l.zone(float(l._vehicules[i][1]))
+	var assis: bool = float(z[1]) < l.x_debarquement(false) if z[0] == "gare_amont" else float(z[1]) >= l.x_arret(float(z[2]))
+	return assis and l.passagers(i, true) > 0
+
+
 ## Un autre joueur du salon, resté dans son véhicule après l'arrivée en gare : il n'est plus « en ligne » (sa cabine va au
 ## garage avec les autres). Celui qui vient de monter pour un dernier départ, lui, est encore attendu.
 func _autre_arrive(l: LigneRemontee, p: Vector3) -> bool:
@@ -1044,10 +1159,12 @@ func _quelqu_un(bord: Array) -> bool:
 	for l in lignes():
 		if r != null and l.pret:
 			for i in l._vehicules.size():
-				if (l._au_magasin.is_empty() or l._au_magasin[i] < 0.0) and not a_l_arret(l, i) \
-						and l.zone_vehicule(i) == "ligne" and l.passagers(i, r._brin_montant(l, i)) > 0:
+				if not (l._au_magasin.is_empty() or l._au_magasin[i] < 0.0) or a_l_arret(l, i):
+					continue
+				if l.passagers(i, r._brin_montant(l, i)) > 0 if l.zone_vehicule(i) == "ligne" else assis_en_gare(l, i):
 					return true
-	return lg.pulsee() and lg._pulse_attente <= 0.0
+	# (téléski : le câble tourne jusqu'à la dernière perche rentrée)
+	return lg.pulsee() and lg._pulse_attente <= 0.0 or lg.teleski() and perches_dehors() > 0
 
 
 ## Qui est encore à bord : relevé en ligne, gardé pendant la traversée d'une gare (on descend, ou on continue).
@@ -1106,13 +1223,20 @@ func _prevenir(bord: Array, delta: float) -> void:
 	for ev in c.evts:
 		match String(ev[0]):
 			"derniere_montee":
-				_dire("Dernière montée", "Last ride")
+				_dire("Remontée fermée", "Lift closed")
 			"se_vide":
-				_dire("Fermée : la remontée se vide", "Closed: the lift is emptying")
+				if lg.teleski():
+					_dire("En fermeture : dernières perches", "Closing: last tows coming in")
+				else:
+					_dire("En fermeture : la remontée se vide", "Closing: the lift is emptying")
 			"arretee":
-				_dire("Remontée arrêtée", "Lift stopped")
+				if sans_garage():
+					_dire("Remontée arrêtée. Pas de garage connu : les véhicules restent en ligne", "Lift stopped. No known garage: the vehicles stay on the line")
+				else:
+					_dire("Remontée arrêtée", "Lift stopped")
 			"ouverte":
 				_dire("Remontée ouverte", "Lift open")
+	_dire_compte(delta)
 	var b: Array = _bord()
 	var dedans: bool = not b.is_empty() and b[0].zone_vehicule(b[1]) != "ligne"
 	if c.etat == Calcul.SORT_UN and not bord.is_empty():
@@ -1134,6 +1258,50 @@ func _prevenir(bord: Array, delta: float) -> void:
 			else "RANG_REFUS_DE_DESCENDRE", 300.0)
 
 
+## Le joueur pousse contre la banderole de l'entrée.
+func banderole_forcee() -> void:
+	_une_fois("banderole", "RANG_BANDEROLE_FORCEE", 40.0)
+
+
+## « 41 cabines sur 111 au garage », ou rangées dans les gares quand la ligne n'a que ses voies de gare ; « » : rien à compter.
+func compte() -> String:
+	if not fine or not c.sait_ranger():
+		return ""
+	var en: bool = "--langue=en" in OS.get_cmdline_user_args()
+	var cabine: bool = lg.famille.begins_with("cabine")
+	var au_garage: bool = c.places_garage() > 0
+	var n: int = c.ranges() - ((c.files[0] as Array).size() + (c.files[1] as Array).size() if au_garage else 0)
+	var pl: bool = n > 1
+	if en:
+		return "%d of %d %s %s" % [n, c.nombre(), "cabins" if cabine else "chairs", "in the garage" if au_garage else "parked in the stations"]
+	var quoi: String = ("cabine" if cabine else "siège") + ("s" if pl else "")
+	var ou: String = "au garage" if au_garage else ("rangé" + ("e" if cabine else "") + ("s" if pl else "") + " dans les gares")
+	return "%d %s sur %d %s" % [n, quoi, c.nombre(), ou]
+
+
+var _t_compte: float = 0.0
+var _compte_dit: String = ""
+
+
+## Le compte, au premier véhicule rangé puis toutes les T_COMPTE s, au joueur près de la ligne.
+func _dire_compte(delta: float) -> void:
+	_t_compte -= delta
+	if _t_compte > 0.0 or not c.etat in [Calcul.SE_VIDE, Calcul.RANGE] or c.ranges() == 0:
+		return
+	_t_compte = T_COMPTE
+	var t: String = compte()
+	if t != "" and t != _compte_dit and not t.begins_with("0 "):
+		_compte_dit = t
+		if rd() != null and _joueur_pres():
+			rd().message.emit(t + " — " + lg.nom_ligne)
+
+
+## Débrayable dont on ne connaît pas le garage : rien ne se range, et on le dit (retour d'essai du 30/12/2026).
+func sans_garage() -> bool:
+	return not (lg.fixe() or lg.teleski() or lg.vaetvient() or lg.navette() or lg.pulsee()) \
+			and lignes().all(func(l: LigneRemontee) -> bool: return String(_donnees(l).get("type", "aucun")) == "aucun")
+
+
 ## Rallumée la nuit et oubliée : une pique, pas d'arrêt.
 func surveiller_oubli(delta: float) -> void:
 	_t_seule = 0.0 if _joueur_pres() else _t_seule + delta
@@ -1146,15 +1314,39 @@ func surveiller_oubli(delta: float) -> void:
 # --- d'un coup, loin du joueur ---------------------------------------------------------------------------
 func poser_d_un_coup(ferme: bool) -> void:
 	c.poser_final(ferme)
+	if ferme:
+		_vider_d_un_coup()
 	for l in lignes():
 		l.sonnerie_t = -1.0
 		l.etat = "arret" if ferme else "marche"
 		l.vitesse_reelle = 0.0 if ferme else l.vitesse_cran(l.cran)
 	_appliquer_places()
 	_changer()
-	if ferme:
-		for l in lignes():
-			l._pax_veh.clear()                # (retirés : la ligne fermée n'en tire plus — un skieur restait assis dans une cabine du contour)
+
+
+## Personne ne reste assis ni tiré sur une ligne arrêtée loin des yeux ; les perches débrayables rentrent au magasin.
+func _vider_d_un_coup() -> void:
+	for l in lignes():
+		for i in l._pax_veh:
+			l._pax_veh[i][2] = 0
+		if l.pret and not l._au_magasin.is_empty():
+			_rentrer_perches(l)
+
+
+func _rentrer_perches(l: LigneRemontee) -> void:
+	var sl: float = l.s_lancement()
+	var k: int = l._nb_au_magasin()
+	for i in l._vehicules.size():
+		if l._au_magasin[i] >= 0.0:
+			continue
+		if l.perches_a_rentrer() <= 0:
+			break
+		var s: float = maxf(sl - TeleskiGare.ECART_PREMIERE - (k - 1) * TeleskiGare.PAS_MAGASIN, l.s_debrayage())
+		l._au_magasin[i] = s
+		l._vehicules[i][1] = s
+		if l.roule:
+			l._placer(i)
+		k += 1
 
 
 func _appliquer_places() -> void:
@@ -1216,4 +1408,8 @@ func recevoir(x: Array, regime: float, age: float) -> void:
 			if c.reprendre(e, s, [int(x[1]) / 1000, int(x[1]) % 1000]):
 				_appliquer_places()
 	if change:
+		if e == Calcul.ARRETEE:
+			_vider_d_un_coup()               # (arrivé après coup : personne à bord, perches au magasin)
 		_changer()
+	elif e == Calcul.OUVERTE and OccupationRemontees.closes.has(String(lg.name)) and Time.get_ticks_msec() * 0.001 - t_voeu > 8.0:
+		annoncer_au_public(true)              # (station fermée, mais celle-ci rallumée avant notre arrivée)

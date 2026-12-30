@@ -45,6 +45,9 @@ const A_LANCEUR: float = 1.5            # m/s², au plus, dans un lanceur ou un 
 
 var garde: Array = [1, 1]               # véhicules laissés en file à chaque bout quand le garage prend le reste
 
+var plus_personne: bool = false         # plus aucun joueur dans la file : l'annonce s'écourte (T_ANNONCE)
+const T_ANNONCE: float = 4.0            # s — ESTIMÉ
+
 var etat: int = OUVERTE
 var t_etat: float = 0.0
 var dents: PackedFloat64Array = PackedFloat64Array()
@@ -253,7 +256,7 @@ func avancer(avance: float, dt: float, frein: float, personne: bool, occupes: Ar
 		_tourner(avance, occupes)
 	match etat:
 		DERNIERE:
-			if t_etat >= T_DERNIERE:
+			if t_etat >= (T_ANNONCE if plus_personne else T_DERNIERE):
 				aller(SE_VIDE)
 				_retenir(occupes)
 		SE_VIDE:
@@ -620,6 +623,10 @@ func _joindre(k: int, g: int, x: float, avance: float) -> void:
 	var f: Array = files[g]
 	var au_rail: bool = _en_file and contour[g] > 0
 	var arrete: bool = _tenir.get(i, -1) == g or au_rail or etat == RANGE and contour[g] > 0 and not tout_en_gare
+	# (places de la file en amont de l'aiguillage du garage : la cabine y arrive avant qu'il ait décidé. Garage plein et file
+	# incomplète, elle reste ; prise pour une cabine de passage, elle chassait la première et les dernières tournaient sans fin)
+	if etat == RANGE and garage[g] > 0 and tout_rentre() and (au_garage[g] as Array).size() >= garage[g] and _manque(g) > 0:
+		arrete = true
 	if f.is_empty() and not arrete:
 		return
 	var but: float = _place_file(g, f.size())
@@ -635,6 +642,9 @@ func _joindre(k: int, g: int, x: float, avance: float) -> void:
 		# (lâché au plus tard à l'entrée du lanceur : plus loin, sa place sur le câble serait passée trop tard pour emmener la
 		# tête de la file, et la file ne se viderait jamais)
 		lache = minf(lache, ((geo[g] as Array).size() - 1) * PAS_GEO - float(x_libre[g]) - 0.5)
+	# (peu d'images par seconde : sa place peut tomber entre deux images)
+	if arrete and x > but and x <= but + avance * _v_profil(g, x):
+		x = but
 	if x < lache or x > but + 0.02 or (f.is_empty() and x > lache + maxf(avance * _v_profil(g, x), 0.05) * 2.0 and not au_rail):
 		return
 	# (elle ne garde que sa part : la tête repart quand la file est pleine, ou quand il ne fait que passer)

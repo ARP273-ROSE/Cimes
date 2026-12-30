@@ -140,7 +140,8 @@ drops.
 
 Nothing closes unless you ask. The **CLOSING** button opens a panel:
 
-- **CLOSE THE RESORT** or **CLOSE THIS LIFT**: last ride, the line empties, puts its vehicles in the garage if the real one
+- **CLOSE THE RESORT** or **CLOSE THIS LIFT**: a CLOSED banner bars the entrance and nobody boards any more. A drag lift runs
+  until its last tow is back in. The line empties, puts its vehicles in the garage if the real one
   has a garage, then stops. One cabin or chair stays at the platform at each end. At real speed, allow ten minutes to an
   hour when you are nearby; far from you, it is immediate. If you are on board, the line waits until you have arrived.
 - **TURN EVERYTHING ON**, **TURN THIS LIFT ON**: it runs at once, and the vehicles come back out one by one.

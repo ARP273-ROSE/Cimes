@@ -30,8 +30,8 @@ Un état par **ligne entière** (tous ses tronçons), en plus de `marche / arrê
 | État | Ce qui se passe | Passe au suivant quand |
 |---|---|---|
 | `ouverte` | service normal | heure de fermeture, ou bouton |
-| `derniere_montee` | annonce, 2 min ESTIMÉ ; on embarque encore | délai écoulé |
-| `se_vide` | portillons fermés, le câble tourne ; chaque véhicule vide qui arrive en gare est déjà rangé | plus aucun passager ni joueur en ligne |
+| `derniere_montee` | annonce ; banderole tendue, plus personne n'entre. Seul le joueur déjà dans la file monte encore | 4 s ESTIMÉ, ou le joueur de la file est monté (2 min au plus) |
+| `se_vide` | portillons fermés, le câble tourne ; chaque véhicule vide qui arrive en gare est déjà rangé | plus aucun passager ni joueur en ligne ; au téléski, plus aucune perche dehors |
 | `range` | les derniers véhicules quittent le câble à leur tour | tous rangés, sauf un par gare d'extrémité |
 | `arretee` | câble arrêté, lumières éteintes, portes des deux véhicules gardés ouvertes | bouton « rallumer » ou « sortir une cabine » |
 | `sort_un` | seuls les deux véhicules gardés tournent | 5 min ESTIMÉ sans joueur à bord ni sur un quai → `range` |
@@ -45,6 +45,17 @@ Un état par **ligne entière** (tous ses tronçons), en plus de `marche / arrê
   laisse personne en ligne : c'est l'évacuation existante qui s'en charge.
 - **Pleine vitesse** : le câble ne ralentit jamais pour ranger ni pour remettre en ligne (§ 3 bis).
 - **Règle dure** : le câble ne s'arrête jamais pour fermeture avec quelqu'un en ligne.
+  Celui qui est dans la gare ou dans le contour compte aussi. Les va-et-vient et le funiculaire au long horaire partent
+  aussitôt avec ceux qui sont à bord, sans attendre l'heure.
+- Garage plein, file de la gare incomplète : la cabine qui arrive reste dans la file, même si sa place est en amont de
+  l'aiguillage. Perdrix de 1974 : arrêt environ 21 min après l'ordre, 13 cabines dans les gares, le reste au garage.
+- La fermeture ne ralentit pas le câble. Un ralentissement pendant le vidage vient de la sécurité « balancement » (vent) : elle
+  joue de même station ouverte.
+- **Téléski** : le câble tourne jusqu'à la dernière perche, corde enroulée (enrouleur) ou perche rentrée au magasin
+  (débrayable), puis s'arrête.
+- **Pour le public**, trois états (`OccupationRemontees.etat_public`) : ouverte, en fermeture (« dernières perches »),
+  fermée. Le plan des pistes, le voyant de la cabane et le panneau FERMETURE disent la même chose. Une ligne sans garage
+  connu l'annonce : « pas de garage : les véhicules restent en ligne ».
 
 ## 3. Où vit un véhicule rangé
 
@@ -123,11 +134,14 @@ nombre, tout ne tient pas dans les gares, et 22 seulement sont rangés.
 - Chaîne de tronçons au retour du joueur : les tronçons se construisent l'un après l'autre. D'ici là, une chaîne fermée ne
   montre que ses véhicules à quai ; rallumée, elle tourne à vide et les fait sortir quand tout est construit (`_attend`,
   180 s au plus, puis elle s'arrête ou repart simplement). Une ligne cuite (vue de loin) fermée ne bouge plus.
-- Ordre : les lignes du haut d'abord, par altitude d'arrivée décroissante, celles qui ramènent au village en dernier. Une ligne
-  attend que celles qui déposent les skieurs plus haut qu'elle soient vides.
+- Ordre : toutes ensemble. Jusqu'au 30/12/2026 une ligne attendait que celles qui déposent plus haut soient vides ; celles du
+  bas continuaient alors de charger du monde pendant de longues minutes. Ceux qui sont en haut redescendent à ski.
 - Skieurs du décor (`skieurs_pistes.gd`, `OccupationRemontees.accueille`) : dès l'ordre, dernière montée comprise, plus personne
   ne vient ni ne monte. La file et ceux qui arrivaient repartent vers une piste proche ou s'éloignent, ceux qui descendent
-  contournent la gare, et la file revient de 22 m ESTIMÉ à la réouverture. Le joueur, lui, a encore les deux minutes.
+  contournent la gare, et la file revient de 22 m ESTIMÉ à la réouverture. Un joueur déjà dans la file monte encore.
+- **Banderole FERMÉ** (`banderole_fermee.gd`, CLOSED en anglais) : toile blanche entre deux piquets, en travers de l'entrée de la
+  file, en bas et en haut si l'on y embarque. Posée dès l'ordre, ôtée à la réouverture, construite à moins de 180 m seulement.
+  Elle arrête le joueur qui entre, jamais celui qui sort. Dessin et cotes ESTIMÉS d'après photos.
 - Retour près d'une ligne fermée : ses véhicules vont à leur place rangée avant d'être montrés (`_en_route`).
 - L'heure de fermeture vient de la station (`fermeture` de `station.json`), sinon 16 h 45 comme aujourd'hui.
 - Un joueur encore en haut est prévenu ; il peut toujours appeler une cabine depuis la gare du haut.
@@ -168,6 +182,8 @@ Sur un siège, on descend à l'arrivée comme d'habitude ; celui qui refuse suit
 
 | Banc | Vérifie |
 |---|---|
+| `banc_fermeture_entrees` (fait) | un exemple de chaque type fermé avec du monde : 0 montée après l'ordre, dernière perche, arrêt, réouverture |
+| `banc_vues_banderole` (fait) | images de la banderole ; le vrai joueur bute dessus et ressort |
 | `bench_rangement_compte` | chaque type : même nombre avant, pendant, après ; aucun chevauchement |
 | `bench_rangement_cadence` | après `remet`, espacement retrouvé à 1 % |
 | `bench_rangement_passager` | jamais d'arrêt avec quelqu'un en ligne ; joueur qui refuse de descendre |
@@ -177,7 +193,7 @@ Sur un siège, on descend à l'arrivée comme d'habitude ; celui qui refuse suit
 | `bench_rangement_reseau` | deux joueurs, un arrivant en cours, une ancienne version |
 | `bench_rangement_noyau` | mêmes places avec et sans module C++ |
 | `bench_rangement_ancien_paquet` | paquet sans la clé, et clé lue par un ancien moteur |
-| `bench_fermeture_station` | ordre haut → bas, personne en haut, temps d'image |
+| `bench_fermeture_station` | personne en haut, temps d'image |
 
 ## 10. Étapes livrables
 

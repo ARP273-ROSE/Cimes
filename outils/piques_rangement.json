@@ -80,5 +80,14 @@
   ["Un deuxième tour, gratuit, à l'arrêt. L'affaire du siècle.", "A second lap, free, standing still. Deal of the century."],
   ["Le conducteur vous fait signe. Ce n'est pas bonjour.", "The operator is waving at you. It isn't hello."],
   ["Occuper une cabine, c'est un début de résidence secondaire.", "Occupying a cabin: that's how second homes start."]
+ ],
+ "banderole_forcee": [
+  ["C'est écrit FERMÉ. En rouge. En grand. Devant vous.", "It says CLOSED. In red. In big letters. Right in front of you."],
+  ["La banderole est plus têtue que vous. Et elle est payée pour ça.", "The banner is more stubborn than you are. And it gets paid for it."],
+  ["Pousser ne l'ouvre pas. Lire, peut-être.", "Pushing won't open it. Reading might help."],
+  ["Vous venez de vous incliner devant deux piquets et un bout de toile.", "You have just been defeated by two poles and a strip of canvas."],
+  ["Le préposé est déjà à l'apéro. La banderole, non.", "The attendant has already gone for drinks. The banner hasn't."],
+  ["Fermé, c'est fermé. Sauf si vous savez où est le bouton FERMETURE.", "Closed means closed. Unless you know where the CLOSING button is."],
+  ["La remontée a fini sa journée. Vos jambes, pas encore.", "The lift is done for the day. Your legs aren't."]
  ]
 }
