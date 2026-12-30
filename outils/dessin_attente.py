@@ -307,16 +307,32 @@ def apercu(d, sortie, vue, larg, noel):
 
 
 def composer(d, pose, noel):
-    """L'ordre du jeu ; les cabines sont posées à titre d'exemple (en jeu : attente_voie.gd)."""
+    """L'ordre du jeu, au départ : notre cabine au quai du bas, l'autre au quai du haut."""
+    import json
+    cables = json.loads((ICI / 'outils' / 'attente_cables.json').read_text())
     def points(liste):
         e = Couche()
         for x, y, r, a, cr, cv, cb, _ in liste:
             e.halo(x, y, r * 2.4, (cr, cv, cb, a), n=10, anneaux=4, dur=2.0)
         return e
 
-    def chariot(x, y, tour=0.0):
+    def roue(nom, x, y, e=1.0):
+        pose(d[nom], x, y, e)
+        pose(d[nom + '_bras'], x, y, e)
+
+    def brins(k):
+        """Porteur et tracteur au départ, relevés dans le jeu (banc_attente.gd --cables=outils/attente_cables.json)."""
         g = Couche()
-        for nom, lieux in (('galets', (-20.4, -6.8, 6.8, 20.4)), ('balancier', (-13.6, 13.6)), ('chassis', (0,))):
+        for nom, large, col in (('tracteur', 1.0, '#1a2140'), ('porteur', 2.0, '#131830')):
+            g.ligne([(x + k * LOIN[0], y + k * LOIN[1]) for x, y in cables[nom][k]], large, rgb(col))
+        pose(g)
+
+    def chariot(x, y, tour=0.0):
+        for g_ in GALETS:
+            for s in (-g_, g_):
+                roue('galet', x + s * math.cos(tour) + R_GALET * math.sin(tour), y + s * math.sin(tour) - R_GALET * math.cos(tour))
+        g = Couche()
+        for nom, lieux in (('paire', (-20.4, -6.8, 6.8, 20.4)), ('balancier', (-13.6, 13.6)), ('chassis', (0,))):
             v, i = d[nom].tout()
             for l in lieux:
                 w = v.copy()
@@ -326,10 +342,23 @@ def composer(d, pose, noel):
                 g.brut(w, i)
         pose(g)
         pose(d['cabine'], x, y, CAISSE)
-    for nom in ('ciel', points([e for e in etoiles() if scintille(e)]), 'relief', 'fond_gares', 'milieu'):
+    for nom in ('ciel', points([e for e in etoiles() if scintille(e)]), 'relief', 'fond_gares'):
         pose(d[nom] if isinstance(nom, str) else nom)
-    for x, y, a in ((268, 595, -.27), (1240, 256, 0)):
-        chariot(x, y, a)
+    for k in (1, 0):
+        for x, y in (DEV_BAS[k], DEV_HAUT[k]):
+            roue('deviation', x + k * LOIN[0], y + k * LOIN[1])
+    roue('poulie', *MOTRICE)
+    roue('poulie', *TENDEUR)
+    brins(1)
+    chariot(1240 + LOIN[0], 257 + LOIN[1])
+    for k, nom in ((1, 'milieu'), (0, 'milieu_pres')):
+        pose(d[nom])
+        for (x, y), R, angles in ((PYLONE, RAYON_PYLONE, GALETS_PYLONE), (SABOT_HAUT, RAYON_HAUT, GALETS_HAUT)):
+            r = R - SOUS_SABOT - DEMI_TRACTEUR - R_SUPPORT
+            for a in angles:
+                roue('galet', x + k * LOIN[0] + r * math.sin(a), y + k * LOIN[1] + R - r * math.cos(a), R_SUPPORT / R_GALET)
+    brins(0)
+    chariot(*cables['chariot'])
     pose(d['facades'])
     pose(d['avant'])
     if noel:

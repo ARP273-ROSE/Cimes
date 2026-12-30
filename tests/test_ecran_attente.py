@@ -31,9 +31,23 @@ def test_meme_geometrie_que_le_dessin():
         noms = noms.split(", ")
         py.update({noms[0]: n} if len(noms) == 1 else dict(zip(noms, ([x] for x in n))))
     gd = _constantes(_gd("attente_voie.gd"))
-    for nom in ("ANCRE", "PYLONE", "SABOT_HAUT", "RAIL_FIN", "RAYON_PYLONE", "RAYON_HAUT", "GALETS", "CAISSE", "SUSPENTE", "SOL_BAS", "SOL_HAUT"):
+    for nom in ("ANCRE", "PYLONE", "SABOT_HAUT", "RAIL_FIN", "RAYON_PYLONE", "RAYON_HAUT", "GALETS", "CAISSE", "SUSPENTE", "SOL_BAS", "SOL_HAUT",
+                "LOIN", "POULIE", "DEVIATION", "MOTRICE", "TENDEUR", "DEV_BAS", "DEV_HAUT", "SOUS_SABOT", "R_GALET", "R_SUPPORT", "DEMI_TRACTEUR", "GALETS_PYLONE", "GALETS_HAUT"):
         assert gd[nom] == py[nom], nom
-    assert _constantes(_gd("ecran_attente.gd"))["LOIN"] == py["LOIN"]
+    # les brins verticaux tombent juste sur les deux bords des grandes poulies : le câble y est tangent
+    (bx, _), (hx, _), (dx, _) = gd["MOTRICE"], gd["TENDEUR"], gd["LOIN"]
+    r, q = gd["POULIE"][0], gd["DEVIATION"][0]
+    assert gd["DEV_BAS"][0] - q == bx + r and gd["DEV_BAS"][2] + dx - q == bx - r
+    assert gd["DEV_HAUT"][0] + q == hx - r and gd["DEV_HAUT"][2] + dx + q == hx + r
+
+
+def test_une_seule_grandeur_et_jamais_d_attente():
+    ecran, voie, porte = _gd("ecran_attente.gd"), _gd("attente_voie.gd"), _gd("porte.gd")
+    assert re.findall(r"(?m)^\s+_montre = (.+)$", ecran) == ["_voies[0].part"]        # barre, pourcentage, cabines, poulies
+    assert "s = part * long_totale" in voie
+    gd = _constantes(voie)
+    levees = [int(x) / 1000.0 for x in re.findall(r"maintenant - _fini_depuis > (\d+)", porte)]
+    assert levees and all(x == gd["LEVEE"][0] for x in levees) and gd["ARRIVEE"][0] < gd["LEVEE"][0]
 
 
 def test_dessin_lisible_et_pose():
@@ -48,8 +62,10 @@ def test_dessin_lisible_et_pose():
         assert c["tailles"] == [8 * n, 12 * n, (2 if n <= 65535 else 4) * ni], nom
         assert ni % 3 == 0 and debut + c["debut"] + sum(c["tailles"]) <= len(brut), nom
     code = _gd("ecran_attente.gd")
-    for nom in ("ciel", "relief", "fond_gares", "milieu", "facades", "avant", "noel", "noel_gares", "cabine", "galets", "balancier", "chassis"):
+    for nom in ("ciel", "relief", "fond_gares", "milieu", "milieu_pres", "facades", "avant", "noel", "noel_gares", "cabine", "paire", "balancier", "chassis", "galet", "poulie", "deviation"):
         assert nom in tete["couches"] and f'"{nom}"' in code
+    for nom in ("galet_bras", "poulie_bras", "deviation_bras"):
+        assert nom in tete["couches"]
 
 
 def test_matieres_sur_le_fil_principal():

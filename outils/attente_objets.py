@@ -16,6 +16,15 @@ SOL_BAS, SOL_HAUT = 688.0, 345.0  # quais
 CAISSE = 1.18                     # échelle de la cabine
 GALETS = (3.4, 10.2, 17.0, 23.8)  # demi-écarts des galets du chariot, le long du câble
 R_GALET = 3.0
+# Câble tracteur : poulies et galets (voir attente_voie.gd). Déviations : [voie proche, voie du fond], repère de la voie.
+POULIE, DEVIATION = 18.0, 10.0
+MOTRICE = (153.0, 662.0)
+TENDEUR = (1354.0, 298.0)
+DEV_BAS = ((181.0, 631.0), (138.0, 639.0))
+DEV_HAUT = ((1326.0, 274.0), (1355.0, 274.0))
+SOUS_SABOT, R_SUPPORT, DEMI_TRACTEUR = 8.8, 2.4, 0.45
+GALETS_PYLONE = (-0.66, -0.57, -0.48, -0.39, -0.30, -0.21, -0.12, -0.03, 0.06)
+GALETS_HAUT = (-0.58, -0.48, -0.38, -0.28, -0.18, -0.08, 0.02)
 SUSPENTE = 7.0                    # rallonge de la suspente : le toit reste loin du câble dans la pente la plus raide
 
 NOIR = rgb('#0a0e1c')
@@ -47,9 +56,27 @@ def poutre(c, a, b, l, col=ACIER, clair=ACIER_L):
     c.ligne([(a[0] + nx * k, a[1] + ny * k), (b[0] + nx * k, b[1] + ny * k)], max(l * 0.22, 0.45), clair)
 
 
+def sabot(c, x, y, R, a0, a1, galets, o, l):
+    """Sabot : le porteur repose dans sa gorge ; dessous, les axes des galets qui portent le tracteur (galets : jeu)."""
+    cy = y + R
+    arc = [(x + (R - 1.4) * math.sin(a), cy - (R - 1.4) * math.cos(a)) for a in np.linspace(a0, a1, 22)]
+    bas = [(x + (R - 6.8) * math.sin(a), cy - (R - 6.8) * math.cos(a)) for a in np.linspace(a1 - .05, a0 + .07, 16)]
+    c.poly(arc + bas, o)
+    c.ligne(arc, 1.2, l)
+    for a in np.linspace(a0 + .1, a1 - .08, 8):
+        c.ligne([(x + (R - 2.6) * math.sin(a), cy - (R - 2.6) * math.cos(a)), (x + (R - 6.4) * math.sin(a), cy - (R - 6.4) * math.cos(a))], .7, mix(o, l, .55))
+    r = R - SOUS_SABOT - DEMI_TRACTEUR - R_SUPPORT
+    for a in galets:                          # une chape par galet, puis le longeron qui les réunit
+        c.ligne([(x + (r - 4.6) * math.sin(a), cy - (r - 4.6) * math.cos(a)), (x + r * math.sin(a), cy - r * math.cos(a))], 1.5, mix(o, l, .25))
+    c.ligne([(x + (r - 4.6) * math.sin(a), cy - (r - 4.6) * math.cos(a)) for a in np.linspace(galets[0] - .03, galets[-1] + .03, 16)], 2.0, mix(o, l, .12))
+    for a in (a0 + .10, a1 - .10):            # ce longeron pend au sabot
+        c.ligne([(x + (R - 6) * math.sin(a), cy - (R - 6) * math.cos(a)), (x + (r - 5) * math.sin(a), cy - (r - 5) * math.cos(a))], 1.6, o)
+
+
 # --- pylône -----------------------------------------------------------------------------------------------------------
 
-def pylone(c):
+def pylone(c, pres):
+    """c : fût et sabot de la voie du fond ; pres : ce qui passe devant ses galets (sabot de notre voie, passerelle)."""
     x, yt = PYLONE
     pied, tete = 602.0, yt + 26.0
     # massif de béton et neige au pied
@@ -100,21 +127,10 @@ def pylone(c):
         c.ligne([(bord(1, y, False) + 3.0 + d, y) for y in ys], .55, rgb('#2a3358'))
     # tête : caisson, consoles, passerelles
     c.poly([(x - 13, tete - 1), (x + 17, tete - 1), (x + 13, tete + 8), (x - 9, tete + 8)], ACIER)
-    for dx, dy, o, l in ((LOIN[0], LOIN[1], rgb('#141a33'), rgb('#39456f')), (0, 0, ACIER, ACIER_L)):
-        # sabot : le câble repose dans sa gorge ; arc de rayon RAYON_PYLONE
-        R = RAYON_PYLONE
-        cx, cy = x + dx, yt + dy + R
-        arc = [(cx + (R - 1.6) * math.sin(a), cy - (R - 1.6) * math.cos(a)) for a in np.linspace(-0.62, 0.20, 22)]
-        bas = [(cx + (R - 9.5) * math.sin(a), cy - (R - 9.5) * math.cos(a)) for a in np.linspace(0.13, -0.52, 16)]
-        c.poly(arc + bas, o)
-        c.ligne(arc, 1.3, l)
-        for a in np.linspace(-0.5, 0.1, 7):
-            c.ligne([(cx + (R - 3) * math.sin(a), cy - (R - 3) * math.cos(a)), (cx + (R - 9) * math.sin(a), cy - (R - 9) * math.cos(a))], .7, mix(o, l, .55))
-        for xa, ya in ((-36, 17), (-20, 9), (8, 9)):
+    for c, dx, dy, o, l in ((c, LOIN[0], LOIN[1], rgb('#141a33'), rgb('#39456f')), (pres, 0, 0, ACIER, ACIER_L)):
+        for xa, ya in ((-38, 21), (-20, 12), (6, 11)):
             poutre(c, (x + dx + xa, yt + dy + ya), (x + dx * .4 + max(min(xa * .4, 8), -8), tete + 4), 2.2, o, l)
-        # galets du câble tracteur, sous le sabot
-        for a in (-0.34, -0.20, -0.06, 0.06):
-            c.disque(cx + (R - 11.5) * math.sin(a), cy - (R - 11.5) * math.cos(a), 1.9, mix(o, l, .35))
+        sabot(c, x + dx, yt + dy, RAYON_PYLONE, -0.68, 0.20, GALETS_PYLONE, o, l)
     y = tete - 1
     c.ligne([(x - 34, y), (x + 34, y)], 1.8, ACIER)
     for d in np.arange(-34, 35, 8.5):
@@ -183,26 +199,112 @@ def gare_fond(c, haute):
     # voyageurs qui attendent sur le quai du fond
     for x, h, col in ((94, 27, '#3a2430'), (103, 25, '#26304f'), (113, 28, '#432a22'), (121, 24, '#2a2a3c')):
         voyageur(c, x, -3, h, rgb(col), m)
-    # poulie de renvoi du câble tracteur et son bâti, au fond de la halle
-    px, py = HALLE - 13, (-60 if haute else -48)
-    poutre(c, (px, py), (px - 9, 0), 2.6, rgb('#1d1a28'), rgb('#6d5a5c'))
-    poutre(c, (px, py), (px + 9, 0), 2.6, rgb('#1d1a28'), rgb('#6d5a5c'))
-    poulie(c, px, py, 15.0)
+    # bout du porteur de la voie du fond : sa chape d'ancrage dans le mur
+    if not haute:
+        for d in (0, 7):
+            c.poly([(HALLE, -81 - d), (HALLE, -71 - d), (HALLE - 7 * (d > 0) - 1, -74 - d), (HALLE - 7 * (d > 0) - 1, -78 - d)], rgb('#1b2238'))
+    salle(c, haute)
     # quai : dalle, nez éclairé
     rect(c, -2, -3.5, HALLE + 4, 6, rgb('#2b2634'))
     c.ligne([(-2, -3.2), (HALLE + 4, -3.2)], 1.0, rgb('#c99a66'))
     c.tirer()
 
 
-def poulie(c, x, y, r):
-    c.disque(x, y, r, rgb('#141220'), 40)
-    c.disque(x, y, r - 1.6, rgb('#7a3230'), 40)
-    c.disque(x, y, r - 4.0, rgb('#2a1f2b'), 36)
-    for k in range(8):
-        a = k * math.tau / 8 + .2
-        c.ligne([(x + 2 * math.cos(a), y + 2 * math.sin(a)), (x + (r - 3) * math.cos(a), y + (r - 3) * math.sin(a))], 1.8, rgb('#8a3c36'))
-    c.disque(x, y, 3.2, rgb('#c9a070'))
-    c.disque(x, y, 1.4, rgb('#241a22'))
+BAIE = (139.0, 211.0)                        # la grande baie de la salle des machines, dans le bâtiment
+
+
+def haut_baie(x, haute):
+    return toit(x, haute) + 9.0
+
+
+def baie(haute, d=0.0):
+    x0, x1 = BAIE[0] + d, BAIE[1] - d
+    return [(x0, haut_baie(x0, haute) + d), (x1, haut_baie(x1, haute) + d), (x1, -3 - d), (x0, -3 - d)]
+
+
+def salle(c, haute):
+    """Salle des machines, vue par la baie : murs, éclairage et bâtis des poulies (les roues, le jeu les fait tourner)."""
+    (x0, x1), o, l = BAIE, rgb('#2b2a3a'), rgb('#8d8696')
+
+    def loc(p, k=0):                          # du repère du dessin à celui de la gare
+        x, y = p[0] + LOIN[0] * k, p[1] + LOIN[1] * k
+        return (x - 1174.0, y - SOL_HAUT) if haute else (340.0 - x, y - SOL_BAS)
+    c.poly([(x0 - 4, toit(x0, haute)), (x1 + 4, toit(x1, haute)), (x1 + 4, 0), (x0 - 4, 0)], lambda x, y: mix(rgb('#7a5a48'), rgb('#c79a6a'), (y + 100) / 95))
+    for y in range(-88, 0, 12):               # murs de blocs clairs
+        c.ligne([(x0 - 3, y), (x1 + 3, y)], .5, rgb('#6a4a3c', .55))
+    for j, y in enumerate(range(-88, 0, 12)):
+        for x in np.arange(x0 + 6 * (j % 2), x1, 14):
+            c.ligne([(x, y), (x, min(y + 12, -3))], .5, rgb('#6a4a3c', .45))
+    rect(c, x0 - 3, -6, x1 + 3, 0, rgb('#3a3040'))
+    xl = 176
+    c.halo(xl, haut_baie(xl, haute) + 7, 52, alpha(rgb('#ffe9b8'), .60), n=28)
+    c.ligne([(xl - 9, haut_baie(xl, haute) + 5), (xl + 9, haut_baie(xl, haute) + 5)], 1.8, rgb('#fff6d8'))
+    g = loc(TENDEUR if haute else MOTRICE)
+    pres, loin = (loc((DEV_HAUT if haute else DEV_BAS)[k], k) for k in (0, 1))
+    # déviation de notre voie : console scellée dans le mur côté quai ; celle du fond : potence pendue à la charpente
+    poutre(c, (x0 - 4, pres[1]), (pres[0] + 1, pres[1]), 3.4, o, l)
+    poutre(c, (x0 - 4, pres[1] + 17), (pres[0] - 1, pres[1] + 1), 2.2, o, l)
+    for d in (-5, 5):
+        poutre(c, (loin[0] + d, toit(loin[0] + d, haute) + 4), (loin[0] + d * .3, loin[1]), 2.4, o, l)
+    if haute:
+        # renvoi : son axe coulisse entre deux guides, tiré par le contrepoids
+        for d in (-7, 7):
+            poutre(c, (g[0] + d, toit(g[0] + d, haute) + 4), (g[0] + d, -5), 2.2, o, l)
+    else:
+        # motrice : chevalet ancré au sol, réducteur et moteur à côté
+        for d in (-12, 12):
+            poutre(c, g, (g[0] + d, -5), 3.4, o, l)
+        c.ligne([(g[0] - 8, g[1] + 13), (g[0] + 8, g[1] + 13)], 1.8, o)
+        mx = 153.0
+        rect(c, mx - 11, -9, mx + 12, -5, o)
+        c.poly([(mx - 9, -23), (mx + 6, -23), (mx + 6, -9), (mx - 9, -9)], vert(-23, -9, rgb('#4f8f7c'), rgb('#254f49')))
+        for k in range(6):
+            c.ligne([(mx - 7.4 + k * 2.4, -21.6), (mx - 7.4 + k * 2.4, -10.4)], .6, rgb('#1d3f3c'))
+        rect(c, mx + 6, -19, mx + 10, -12, rgb('#c9a34a'))
+        c.poly(lisse([(mx - 4, -23), (mx - 4, -26), (mx + 1, -26), (mx + 1, -23)], 2), rgb('#254f49'))
+
+
+def salle_avant(c, haute):
+    """Devant les roues : paliers, contrepoids du tracteur, cadre et reflets de la baie."""
+    x0, x1 = BAIE
+    if haute:
+        gx, gy = TENDEUR[0] - 1174.0, TENDEUR[1] - SOL_HAUT
+        c.ligne([(gx, gy), (gx, -21)], 3.0, rgb('#20222f'))
+        c.ligne([(gx - .7, gy), (gx - .7, -21)], .7, rgb('#8d8696'))
+        c.poly([(gx - 15, -22), (gx + 15, -22), (gx + 15, -6), (gx - 15, -6)], vert(-22, -6, rgb('#a9a6ae'), rgb('#6d6a78')))
+        for y in (-18, -14, -10):
+            c.ligne([(gx - 15, y), (gx + 15, y)], .6, rgb('#55525f'))
+        c.ligne([(gx - 15, -21.6), (gx + 15, -21.6)], .8, rgb('#dcd8dc'))
+    else:
+        gx, gy = 340.0 - MOTRICE[0], MOTRICE[1] - SOL_BAS
+    c.disque(gx, gy, 3.4, rgb('#20222f'), 20)
+    c.disque(gx, gy, 2.0, rgb('#d8b274'), 16)
+    for a, b, k in ((.10, .20, .10), (.24, .28, .09), (.70, .84, .07)):       # reflets
+        q = [x0 + (x1 - x0) * u for u in (a, b)]
+        c.poly([(q[0] + 14, haut_baie(q[0], haute)), (min(q[1] + 14, x1), haut_baie(q[1], haute)), (q[1] - 8, -3), (max(q[0] - 8, x0), -3)], rgb('#dfe8ff', k), False)
+    p = baie(haute)
+    c.ligne(p + [p[0]], 2.4, rgb('#1d1622'))
+    c.ligne([p[0], p[1]], 3.0, rgb('#1d1622'))
+    c.poly(lisse([(x0 - 2, -2.4), (x0 + 18, -4.4), (x0 + 48, -3.4), (x1 + 2, -2.4), (x1 + 1, -.6), (x0 - 1, -.6)], 4), NEIGE)
+
+
+def poulie(c, r, corps, jante, bras=False):
+    """Grande poulie, axe en (0, 0), r : rayon à l'axe du câble. bras=False : disque et jante ; True : ce qui se voit tourner."""
+    if not bras:
+        c.disque(0, 0, r + 1.5, mix(jante, NOIR, .55), 56)
+        c.disque(0, 0, r + .7, jante, 56)
+        c.disque(0, 0, r - .6, mix(jante, NOIR, .65), 56)          # gorge
+        c.disque(0, 0, r - 2.0, corps, 52)
+        return
+    n = 6
+    for k in range(n):                        # évidements entre les bras
+        a = (k + .5) * math.tau / n
+        d = .60 * r
+        c.disque(d * math.cos(a), d * math.sin(a), .185 * r, mix(corps, NOIR, .72), 22)
+        c.ligne([(.24 * r * math.cos(a + math.pi / n), .24 * r * math.sin(a + math.pi / n)), (.84 * r * math.cos(a + math.pi / n), .84 * r * math.sin(a + math.pi / n))],
+                .075 * r, mix(corps, rgb('#ffffff'), .28))
+    c.poly([(.70 * r * math.cos(a), .70 * r * math.sin(a)) for a in np.linspace(-.17, .17, 5)] + [(.87 * r * math.cos(a), .87 * r * math.sin(a)) for a in np.linspace(.17, -.17, 5)], rgb('#fff3d6'))   # repère peint
+    c.disque(0, 0, .24 * r, mix(corps, NOIR, .35), 24)
 
 
 def voyageur(c, x, y, h, col, sens=1):
@@ -239,40 +341,52 @@ def gare_avant(c, haute):
     lune_ici = haute                             # façade du haut : la lune l'éclaire de gauche ; en bas, de droite
     b0, b1 = HALLE, BATI
     clair = 1.0 if haute else .82
-    # --- bâtiment : soubassement de pierre, bardage de bois vertical
-    c.poly([(x, toit(x, haute)) for x in np.linspace(b0, b1, 6)] + [(b1, -34), (b0, -34)], lambda x, y: mix(mix(rgb('#6e4532'), rgb('#432a28'), (x - b0) / (b1 - b0)), rgb('#2c1e26'), (y + 121) / -130 + .55))
+    # --- bâtiment : soubassement de pierre, bardage de bois vertical, ouvert par la baie de la salle des machines
+    x0, x1 = BAIE
+
+    def bois(x, y):
+        return mix(mix(rgb('#6e4532'), rgb('#432a28'), (x - b0) / (b1 - b0)), rgb('#2c1e26'), (y + 121) / -130 + .55)
+    for xa, xb, bas in ((b0, x0, None), (x0, x1, 1), (x1, b1, None)):
+        ys = (haut_baie(xa, haute), haut_baie(xb, haute)) if bas else (-34, -34)
+        c.poly([(xa, toit(xa, haute)), (xb, toit(xb, haute)), (xb, ys[1]), (xa, ys[0])], bois, False)
     r = np.random.default_rng(3 + haute)
     for x in np.arange(b0 + 4.2, b1, 4.2):
-        c.ligne([(x, toit(x, haute)), (x, -34)], .65, rgb('#2e1c1f'))
-        if r.random() < .5:
+        dedans = x0 < x < x1
+        c.ligne([(x, toit(x, haute)), (x, haut_baie(x, haute) if dedans else -34)], .65, rgb('#2e1c1f'))
+        if r.random() < .5 and not (x0 - 4.2 < x < x1):
             y = r.uniform(-90, -40)
             c.poly([(x, y), (x + 4.2, y), (x + 4.2, -34), (x, -34)], rgb('#1f1318', .22), False)
-    rect(c, b0, -34, b1, 6, lambda x, y: mix(rgb('#5b5f7c'), rgb('#2f3352'), (x - b0) / (b1 - b0) * .7 + (y + 34) / 90))
+
+    def pierre(x, y):
+        return mix(rgb('#5b5f7c'), rgb('#2f3352'), (x - b0) / (b1 - b0) * .7 + (y + 34) / 90)
+    rect(c, b0, -34, x0, 6, pierre, False)
+    rect(c, x1, -34, b1, 6, pierre, False)
+    rect(c, x0, -3, x1, 6, pierre, False)
     for j, y in enumerate((-34, -26, -18, -10, -2)):       # appareil de pierre
-        x = b0 + (j % 2) * 5
-        while x < b1 - 2:
-            l = r.uniform(8, 16)
-            x2 = min(x + l, b1 - .6)
-            c.poly(lisse([(x + .8, y + .8), (x2 - .8, y + .6), (x2 - .7, y + 7.2), (x + .8, y + 7.4)], 2), mix(rgb('#7a7f9e'), rgb('#343a5c'), r.uniform(.1, .95)) if True else None)
-            x = x2
-    c.ligne([(b0 - 1, -35), (b1 + 1, -35)], 2.4, rgb('#241a22'))
-    c.poly(lisse([(b0, -36), (b0 + 30, -38.4), (b0 + 62, -37.2), (b1, -36.2), (b1, -35.4), (b0, -35.4)], 4), NEIGE)
+        for xa, xb in ((b0, x0), (x1, b1)) if y < -3 else ((b0, b1),):
+            x = xa + (j % 2) * 5
+            while x < xb - 2:
+                x2 = min(x + r.uniform(8, 16), xb - .6)
+                c.poly(lisse([(x + .8, y + .8), (x2 - .8, y + .6), (x2 - .7, y + 7.2), (x + .8, y + 7.4)], 2), mix(rgb('#7a7f9e'), rgb('#343a5c'), r.uniform(.1, .95)))
+                x = x2
+    for xa, xb in ((b0 - 1, x0), (x1, b1 + 1)):
+        c.ligne([(xa, -35), (xb, -35)], 2.4, rgb('#241a22'))
+    c.poly(lisse([(x1, -36), (x1 + 12, -38), (b1, -36.2), (b1, -35.4), (x1, -35.4)], 4), NEIGE)
+    salle_avant(c, haute)
     # poteau d'angle
     poutre(c, (b0, 6), (b0, toit(b0, haute)), 5.0, rgb('#231c2a'), rgb('#7c6a78'))
-    # baies : une rangée à l'étage, porte et petite fenêtre en bas
-    for k in range(3):
-        x = b0 + 10 + k * 31
-        fenetre(c, x, toit(x + 12, haute) + 17, 25, 28, 3, clair, 20 + k + 7 * haute)
-    rect(c, b0 + 62, -27, b0 + 78, 5, rgb('#1d1622'))
-    rect(c, b0 + 64, -25, b0 + 76, 5, vert(-25, 5, rgb('#c98a50'), rgb('#7b4a30')))
-    c.ligne([(b0 + 70, -25), (b0 + 70, 5)], .8, rgb('#2a1d25'))
-    fenetre(c, b0 + 18, -26, 28, 15, 3, .8 * clair, 41 + haute)
-    c.halo(b0 + 70, -31, 20, alpha(CHAUD, .55), n=18, anneaux=6)
-    c.disque(b0 + 70, -31, 1.7, rgb('#fff0c8'))
+    # porte, sa lampe, une petite fenêtre
+    d = x1 + 5
+    rect(c, d, -27, d + 16, 5, rgb('#1d1622'))
+    rect(c, d + 2, -25, d + 14, 5, vert(-25, 5, rgb('#c98a50'), rgb('#7b4a30')))
+    c.ligne([(d + 8, -25), (d + 8, 5)], .8, rgb('#2a1d25'))
+    fenetre(c, x1 + 5, -63, 17, 17, 2, clair, 27 + 7 * haute)
+    c.halo(d + 8, -31, 20, alpha(CHAUD, .55), n=18, anneaux=6)
+    c.disque(d + 8, -31, 1.7, rgb('#fff0c8'))
     # horloge sans marque
-    c.disque(b1 - 11, toit(b1 - 11, haute) + 24, 6.4, rgb('#1d1622'), 26)
-    c.disque(b1 - 11, toit(b1 - 11, haute) + 24, 5.3, rgb('#ffe9bd'), 26)
-    hx, hy = b1 - 11, toit(b1 - 11, haute) + 24
+    c.disque(b1 - 11, toit(b1 - 11, haute) + 15, 6.4, rgb('#1d1622'), 26)
+    c.disque(b1 - 11, toit(b1 - 11, haute) + 15, 5.3, rgb('#ffe9bd'), 26)
+    hx, hy = b1 - 11, toit(b1 - 11, haute) + 15
     c.ligne([(hx, hy), (hx - 2.4, hy - 1.6)], .9, NOIR)
     c.ligne([(hx, hy), (hx + 1.0, hy - 4.2)], .7, NOIR)
     # --- halle : poteaux et garde-corps devant les cabines (fins : on voit la cabine à quai)
@@ -320,6 +434,20 @@ def gare_avant(c, haute):
     for x in np.arange(4, b0, 9):
         c.ligne([(x, 1), (x, 12)], .5, rgb('#2f3357'))
     c.tirer()
+
+
+def rail_haut(fond, c, pres):
+    """Entrée de la gare du haut : le sabot, puis le rail horizontal où roule le chariot, pendu à la charpente."""
+    x, y = SABOT_HAUT
+    for mur, c, dx, dy, o, l, lieux in ((fond, c, LOIN[0], LOIN[1], rgb('#1a1826'), rgb('#4d4552'), (1187, 1222, 1257, 1292)),
+                                        (pres, pres, 0, 0, rgb('#231f2e'), rgb('#8a7a80'), (1196, 1294))):
+        for xh in lieux:
+            mur.ligne([(xh + dx, SOL_HAUT + toit(xh + dx - 1174, True) + 6), (xh + dx, y + dy + 3)], 2.0, o)
+        c.poly([(x + dx - 1, y + dy + 1.0), (RAIL_FIN + dx, y + dy + 1.0), (RAIL_FIN + dx, y + dy + 4.0), (x + dx - 1, y + dy + 4.0)], o)
+        c.ligne([(x + dx, y + dy + 1.6), (RAIL_FIN + dx, y + dy + 1.6)], .6, l)
+        poutre(c, (x + dx - 27, y + dy + 14), (x + dx + 2, y + dy + 34), 2.4, o, l)
+        c.ligne([(x + dx + 2, y + dy + 34), (x + dx + 2, y + dy + 4)], 2.4, o)
+        sabot(c, x + dx, y + dy, RAYON_HAUT, -0.60, 0.06, GALETS_HAUT, o, l)
 
 
 def assise(c, haute):
@@ -396,14 +524,21 @@ def cabine(c, noel=False):
     c.tirer()
 
 
-def galets(c):
-    """Deux galets et leur balancier ; repère : entre les deux, au droit du câble (y = 0 : dessus du câble)."""
+def galet(c, bras=False):
+    """Un galet, axe en (0, 0). bras=False : bandage et flasque ; True : ses trois évidements, qui se voient tourner."""
+    if not bras:
+        c.disque(0, 0, R_GALET, rgb('#0d1224'), 24)
+        c.disque(0, 0, R_GALET - .8, rgb('#8390b8'), 22)
+        return
+    for k in range(3):
+        a = k * math.tau / 3
+        c.disque(1.25 * math.cos(a), 1.25 * math.sin(a), .62, rgb('#10162b') if k else rgb('#f2f5ff'), 12)
+    c.disque(0, 0, .5, rgb('#10162b'), 10)
+
+
+def paire(c):
+    """Balancier d'une paire de galets ; repère : entre les deux, au droit du câble (y = 0 : dessus du câble)."""
     d = (GALETS[1] - GALETS[0]) / 2
-    for s in (-1, 1):
-        c.disque(s * d, -R_GALET, R_GALET, rgb('#0d1224'), 24)
-        c.disque(s * d, -R_GALET, R_GALET - .8, rgb('#6f7da6'), 22)
-        c.disque(s * d - .5, -R_GALET - .6, R_GALET - 1.7, rgb('#a9b6da'), 16)
-        c.disque(s * d, -R_GALET, .8, rgb('#10162b'), 10)
     c.poly(lisse([(-d - 1.2, -R_GALET - .2), (-d, -R_GALET - 1.4), (0, -R_GALET - 3.8), (d, -R_GALET - 1.4), (d + 1.2, -R_GALET - .2), (0, -R_GALET - 1.0)], 3), rgb('#222b4a'))
     c.disque(0, -R_GALET - 2.4, .9, rgb('#93a2cc'), 10)
 
@@ -783,12 +918,14 @@ def ampoules():
 
 
 def objets():
-    d = {n: Couche() for n in ('fond_gares', 'milieu', 'facades', 'avant', 'noel_gares', 'noel', 'cabine', 'galets', 'balancier', 'chassis')}
+    d = {n: Couche() for n in ('fond_gares', 'milieu', 'milieu_pres', 'facades', 'avant', 'noel_gares', 'noel', 'cabine', 'galet', 'galet_bras', 'paire', 'balancier', 'chassis',
+                              'poulie', 'poulie_bras', 'deviation', 'deviation_bras')}
     assise(d['fond_gares'], True)
     assise(d['fond_gares'], False)
     gare_fond(d['fond_gares'], False)
     gare_fond(d['fond_gares'], True)
-    pylone(d['milieu'])
+    pylone(d['milieu'], d['milieu_pres'])
+    rail_haut(d['fond_gares'], d['milieu'], d['milieu_pres'])
     gare_avant(d['facades'], False)
     gare_avant(d['facades'], True)
     avant(d['avant'])
@@ -796,7 +933,11 @@ def objets():
     guirlandes(d['noel'])
     sapin_noel(d['noel'])
     cabine(d['cabine'])
-    galets(d['galets'])
+    paire(d['paire'])
+    for bras, fin in ((False, ''), (True, '_bras')):
+        galet(d['galet' + fin], bras)
+        poulie(d['poulie' + fin], POULIE, rgb('#b3262b'), rgb('#e0a83a'), bras)
+        poulie(d['deviation' + fin], DEVIATION, rgb('#c3c9d6'), rgb('#7f879c'), bras)
     balancier(d['balancier'])
     chassis(d['chassis'])
     return d
