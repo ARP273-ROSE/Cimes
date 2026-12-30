@@ -75,7 +75,7 @@ uniform float slack_wave_len = 7.3;
 uniform int n_appuis = 0;
 uniform float rayon_tube = 0.0;   // rayon du tube (accrochage des anneaux sous les véhicules)
 uniform vec4 appuis[12];          // d des appuis, 4 par vec4, croissants
-uniform float signe_montee = 1.0; // signe de x du brin montée
+uniform float signe_montee = 1.0; // signe de x du brin montée ; 0 : voie unique (axe à x = 0), un seul brin
 uniform int n_charges_m = 0;
 uniform vec4 charges_m[32];       // (d, P/H) × 2 par vec4, brin montée
 uniform int n_charges_d = 0;
@@ -171,6 +171,13 @@ float x_axe(float d) {
 		}
 	}
 	return 0.0;
+}
+
+// Brin d'un sommet, d'après son côté de l'axe. Voie unique : tous les câbles sont sur le même brin (le signe de x n'y
+// veut rien dire : seuls les sommets à x = 0 suivaient la flèche, le reste du tube et les porteurs restaient à la hauteur
+// du câble à vide — nappe grise et chariot sous le câble, retour d'utilisateur du 30/12/2026, banc_nappe_cables).
+bool brin_montee(vec3 p) {
+	return signe_montee == 0.0 || sign(p.x - x_axe(-p.z)) == signe_montee;
 }
 
 float chute_tracteur(float d, bool montee) {
@@ -303,7 +310,7 @@ void vertex() {
 			+ droite * (amp * onde * UV2.y * slack);
 	}
 	if (n_appuis >= 2) {
-		bool montee = sign(VERTEX.x - x_axe(-VERTEX.z)) == signe_montee;
+		bool montee = brin_montee(VERTEX);
 		// (décision prise au centre de l'anneau, NORMAL radiale : tout l'anneau glisse d'un bloc)
 		float dc = -VERTEX.z + rayon_tube * NORMAL.z;
 		float zc = demi_cadre / sqrt(1.0 + UV2.x * UV2.x);       // (le long du câble → à plat)
@@ -318,7 +325,7 @@ void vertex() {
 		VERTEX.y -= fleche_points(-VERTEX.z, montee, zc) + chute_tracteur(-VERTEX.z, montee);
 	}
 	if (n_levees_m + n_levees_d > 0) {
-		VERTEX.y += levee(-VERTEX.z, sign(VERTEX.x - x_axe(-VERTEX.z)) == signe_montee);
+		VERTEX.y += levee(-VERTEX.z, brin_montee(VERTEX));
 	}
 }
 
