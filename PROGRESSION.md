@@ -90,7 +90,7 @@
   - Capucin : 1 m/s confirmé ; craquements du bois de la voiture à ajouter (vidéo HI-dA9JyKiI) ; salle des machines (R9 et suite)
   - Perdrix 1974, caches de galets (reportage 1082, photos regardées) : les portiques noirs P12 à P17 portent des coques noires arrondies autour des trains de galets ; NETTES sur P12, P13, P16, probables sur P14 et P15 (petits à l'image), P17 illisible (contre-jour). Les pylônes blancs P1 à P11 ont les galets nus (P10 net). À faire : caches de P12 à P16 ; P17 ESTIMÉ comme les autres
   - Téléskis Perdrix 1 et 2 (reportage 2090) : flasques anti-givre sur les poulies de toute la ligne et sur la poulie de retour ; dernier pylône à jambe de force ; numéros 16 et 17 en gare aval
-  - Madalet 1 et 2 : 1980 tous les deux (reportage 2276) ; année de démontage du 2 introuvable dans les reportages de Super-Besse relus
+  - Madalet 1 et 2 : 1980 tous les deux (reportage 2276) ; le 2 est encore debout en février 2019 (vidéo VW6ke87rzgk, datée par sa description), absent de la carte actuelle : démonté après
 - [ ] R69 Perdrix 1974, pylônes noirs et contre-galets (demande du 30/12), à faire AVEC R65, avant la 0.2.39 (photos du reportage 1082 regardées une à une ; planches privées scratchpad/perdrix_noirs)
   - Contre-galets (« 6S / 2C ») : un à chaque bout du train, au-dessus du câble. VU sur P2 (de profil, dscn3496q) et P10 (77293638) : le jeu les met déjà là. P7 (6S / 4C) non tranché ; P15 et P16 (1C) : bout inconnu, ESTIMÉ côté aval
   - Caches antigivre : MANQUENT dans le jeu. Sur P17, vu de près (dscn3534), chaque train est entre DEUX longues plaques sombres à bouts arrondis, une de chaque côté des galets, sur toute la longueur du train ; hauteur environ 1,3 m (ESTIMÉE). Mêmes coques sur P12, P13, P16. À poser de P12 à P17
