@@ -4106,6 +4106,8 @@ static var noyau_desactive: bool = false        # bancs : comparer les deux chem
 static var _noyau_annonce: bool = false
 
 
+
+
 func _preparer_noyau() -> void:
 	_noyau = null
 	_charges_du_noyau = false
@@ -5202,6 +5204,29 @@ func _marche(i: int) -> Vector3:
 	return (_point_cable(s)[1] as Vector3).normalized() * vitesse_en(s) * regime() * sens_marche()
 
 
+## Perche au repos sur la glissière du magasin et déjà posée à cette place : rien à refaire (des dizaines par ligne,
+## reposées à chaque image pour rien). Note la place de celles qui vont l'être.
+var _s_magasin: PackedFloat64Array = PackedFloat64Array()
+
+
+func _range_au_magasin(i: int) -> bool:
+	if _s_magasin.size() != _vehicules.size():
+		_s_magasin.resize(_vehicules.size())
+		_s_magasin.fill(-1.0)
+	var s: float = _au_magasin[i]
+	if s < 0.0 or rangement != null and rangement.tient(self, i):
+		_s_magasin[i] = -1.0
+		return false
+	if collisions_actives and _corps_proche:
+		s += 1.0e6          # (corps de collision actif ou non : reposée quand cela change)
+	var v: VehiculeRemontee = _vehicules[i][0]
+	var m: PercheMeca = v.meca_perche
+	if s == _s_magasin[i] and m != null and m.theta == 0.0 and m.l < 0.0 and v._phi_perche == 0.0:
+		return true
+	_s_magasin[i] = s
+	return false
+
+
 func _etape_gdscript(delta: float) -> void:
 	_charges_du_noyau = false
 	_paquets_prec = PackedFloat32Array()      # (le nuanceur reçoit d'autres charges : celles du noyau seront reposées)
@@ -5286,6 +5311,8 @@ func _etape_gdscript(delta: float) -> void:
 			var revient: bool = not vl.visible
 			_cacher_loin(i, false)
 			if d2 > 250.0 * 250.0:
+				if tkd and i < _s_magasin.size():
+					_s_magasin[i] = -1.0          # (elle file entre deux poses : à reposer au retour près de la caméra)
 				# (remontré : posé tout de suite, il restait jusqu'à trois images là où il avait été caché)
 				if (i + _tour) % 4 != 0 and not revient:
 					# (entre deux poses, il file droit à la vitesse du câble : figé trois images puis avancé d'un coup,
@@ -5308,6 +5335,8 @@ func _etape_gdscript(delta: float) -> void:
 			lod_change = true
 		if not vue_active:
 			_cacher_loin(i, false)
+		if tkd and _range_au_magasin(i):
+			continue
 		_placer(i)
 	if funitel():
 		CadreFunitel.suivre(self)
@@ -6928,7 +6957,7 @@ func _placer(i: int) -> void:
 	if tricable():
 		_articuler_chariot_3s(i)     # (à toute distance posée : les galets restent sur le porteur dessiné)
 	var charge: float = OccupationRemontees.PAX_KG * passagers(i, montee_v) if not teleski() else 0.0
-	if _dt > 0.0:
+	if _dt > 0.0 and not teleski():          # (perches : leur pendule est celui de PercheMeca)
 		var m0: float = v.masse
 		v.masse = m0 + charge
 		# (véhicule guidé en gare : la pince tient le siège droit ; ailleurs, équilibre sous la charge)
