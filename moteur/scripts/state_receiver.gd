@@ -16,6 +16,7 @@ extends Node
 ##   godot --path /path/to/project -- --client [--port=7777]
 ## Le `--` sépare les args Godot des args projet.
 
+const OuvertureJeu: GDScript = preload("res://scripts/ouverture_jeu.gd")
 const DEFAULT_PORT: int = 7777
 # Lien avec le sim Python : le sim envoie l'état à 60 Hz en MODE_RUN et un
 # heartbeat {"hb":1} à 1 Hz sinon. Silence > LINK_WARN_S → overlay d'alerte ;
@@ -138,6 +139,8 @@ func _process_corps(_delta: float) -> void:
 			_hd_annonce = true
 			envoyer({"hd_possible": ReliefFin.voulu_sans_forcer(main.perf_manager._cran_de_depart()) and ReliefFin.niveau_machine() > 0})
 		envoyer({"ips_3d": Engine.get_frames_per_second()})
+		# écran de chargement levé ? le programme PC retient jusque-là ses sons, son automate et le départ de la rame
+		envoyer({"jeu_ouvert": not OuvertureJeu.fermee})
 		if ReliefFin.pack_abime and not _abime_annonce:
 			_abime_annonce = true
 			envoyer({"pack_hd_abime": true})
@@ -318,8 +321,8 @@ func _apply(d: Dictionary) -> void:
 	# laissait la 3D sonore. Bus Master muté/démuté, la lecture continue.
 	if d.has("muted"):
 		var m: bool = _b(d, "muted", false)
-		if AudioServer.is_bus_mute(0) != m:
-			AudioServer.set_bus_mute(0, m)
+		if OuvertureJeu.son_coupe() != m:
+			OuvertureJeu.couper_son(m)
 	# Volume général du sim PC (F7/F8) : gain linéaire sur le bus Master.
 	if d.has("volume"):
 		var db: float = linear_to_db(maxf(_f(d, "volume", 1.0), 0.0001))

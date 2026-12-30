@@ -9,6 +9,7 @@ extends Node
 ## projet : aucun script n'a encore lu de fichier de station. Elle reste disponible ici
 ## (CimesPorte.station) et ses données destinées au moteur passent par DonneesStation.
 
+const OuvertureJeu: GDScript = preload("res://scripts/ouverture_jeu.gd")
 const CLES_PUBLIQUES: PackedStringArray = [
 	"7f6231ad1b135a0273e3acb33de94e4ce88f0cdeb074fef600ec2b52b7d587a2",
 ]
@@ -1666,7 +1667,8 @@ func _enter_tree() -> void:
 		guet.timeout.connect(_poser_trains.bind(guet))
 		add_child(guet)
 		_guet_trains = guet
-	if code_refus.is_empty() and "--depart=domaine" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless" \
+	if code_refus.is_empty() and "--depart=domaine" in OS.get_cmdline_user_args() \
+			and (DisplayServer.get_name() != "headless" or "--chargement" in OS.get_cmdline_user_args()) \
 			and not "--sans-chargement" in OS.get_cmdline_user_args():       # (captures : rien devant l'image)
 		_voiler()
 	if not _verdict.is_empty():
@@ -1737,6 +1739,7 @@ func _voiler() -> void:
 	_voile.add_child(_ecran)
 	add_child(_voile)
 	_voile_depuis = Time.get_ticks_msec()
+	OuvertureJeu.fermer()
 	set_process(true)
 
 
@@ -1936,6 +1939,7 @@ func _process(_duree: float) -> void:
 				if annexe != null:
 					annexe.set("tranche_us", part * 1000 if _fini_depuis == 0 else 0)
 	if fini:
+		OuvertureJeu.ouvrir()
 		_voile.queue_free()
 		_voile = null
 		_ecran = null

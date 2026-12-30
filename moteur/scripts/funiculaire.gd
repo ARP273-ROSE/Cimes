@@ -5,6 +5,7 @@ extends RefCounted
 ## noms, et main.gd garde pour chaque fonction un renvoi d'une ligne (les autres scripts ne changent pas).
 ## Ce qui appartient encore à main.gd est atteint par `main.` ; à réduire au fil des tranches suivantes.
 
+const OuvertureJeu: GDScript = preload("res://scripts/ouverture_jeu.gd")
 var main: Node3D = null
 
 var physics: TrainPhysics = null
@@ -1182,6 +1183,7 @@ func _securite_skieur() -> void:
 
 ## Une image du funiculaire : entrées, physique à pas fixe, position de rendu, animation. Faux en pause.
 func _avancer_funiculaire(delta: float) -> bool:
+	delta = OuvertureJeu.pas(delta)
 	if cabin_ghost != null:
 		cabin_ghost.eclairer_passager(_rame_du_skieur() == cabin_ghost)
 	_pique_depart_sauvage()

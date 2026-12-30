@@ -24,6 +24,7 @@ extends LigneRemonteeGare
 ## dans la classe LigneRemonteeTrace (ligne_remontee_trace.gd) ; les gares dans LigneRemonteeGare
 ## (ligne_remontee_gare.gd), qui en hérite et dont hérite celle-ci.
 
+const OuvertureJeu: GDScript = preload("res://scripts/ouverture_jeu.gd")
 var v_embarquement: float = 1.0
 var station: String = ""              # « Tignes » ou « Val d'Isère » : livrée des gares
 var quartier: String = ""             # secteur du domaine (portique d'entrée)
@@ -3978,6 +3979,7 @@ func _tic_lod(delta: float) -> float:
 
 
 func _process(delta: float) -> void:
+	delta = OuvertureJeu.pas(delta)
 	if Prof.actif:
 		var t0_prof: int = Time.get_ticks_usec()
 		_process_corps(delta)
