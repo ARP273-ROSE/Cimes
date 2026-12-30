@@ -8,7 +8,7 @@
   "SANS_PORTE_SKIS": "Télécabines dont les vantaux n'ont pas de porte-skis (photos de la ligne : on embarque avec ses skis).",
   "REGLAGES": "gare_aval_funiculaire : la ligne part de la gare haute du funiculaire (quai dans son bâtiment), au lieu d'une gare à elle au point des données.",
   "FUNICULAIRE": "La station a un funiculaire souterrain construit par le moteur (modèle perce_neige : tunnel, gares, salle des machines, deux rames, pupitre). Table absente : aucun funiculaire n'est construit, on arrive à ski (table DEPART_SKIEUR : lat, lon, cap en degrés ; sans elle, au pied de la première remontée).",
-  "GARAGES": "Tovière : terrasse à 2695,0 m et piste au pied du mur vitré à 2684-2687 m d'après l'altimétrie IGN ; plan du garage ESTIMÉ."
+  "GARAGES": "Tovière : terrasse à 2695,0 m et piste au pied du mur vitré à 2684-2687 m d'après l'altimétrie IGN ; plan du garage ESTIMÉ. Tommeuses : arrivée à 2694,5 m (IGN), le relief à 25 m y était 5 m trop bas."
  },
  "tables": {
   "TSF_DEBUTANTS": [
@@ -761,6 +761,21 @@
       -37.6,
       2.2,
       12.0
+     ]
+    }
+   },
+   "tsd8_tommeuses": {
+    "amont": {
+     "forme": "terrain",
+     "terrain": [
+      [
+       2694.6,
+       14.0,
+       -10.0,
+       -8.0,
+       10.0,
+       34.0
+      ]
      ]
     }
    }
