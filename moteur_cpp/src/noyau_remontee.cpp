@@ -888,12 +888,17 @@ PackedFloat64Array NoyauRemontee::etape(double dt, double regime, const Vector3 
 			// au-delà de 700 m, seul le MultiMesh le dessine, jusqu'à sa portée : sa pose suit, une image sur quatre
 			if (d2 > 700.0 * 700.0) {
 				if (!(loin && d2 < mm_jusqua * mm_jusqua)) {
+					// (jamais posé, il gardait la position zéro de la ligne : une cabine fantôme dans la gare du bas)
+					pose_veh[i].origin = p;
 					continue;
 				}
 				au_dela = true;
 			}
 			if (d2 > 250.0 * 250.0) {
 				if ((i + tour) % 4 != 0) {
+					if (pose_veh[i].origin == Vector3()) {
+						pose_veh[i].origin = p;
+					}
 					continue;
 				}
 				dt_i = 0.0;
