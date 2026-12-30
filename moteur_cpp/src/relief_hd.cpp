@@ -1146,7 +1146,11 @@ Array ReliefHD::foret(const String &chemin, const PackedFloat32Array &hn, int nj
 	const float *prects = rects.ptr();
 	const int64_t n_caps = capsules.size();
 	const int64_t n_rects = rects.size();
-	const auto libre = [&](float x, float z, const std::vector<int64_t> &caps_case, const std::vector<int64_t> &rects_case) {
+	// Couloir dont le second rayon est plus petit que le premier (couloirs_voies.gd) : le second est le passage du véhicule,
+	// où le houppier dessiné n'entre pas (0,71 : ReliefForet._conifere) ; un tronc n'y est jamais à moins de 1,5 m.
+	constexpr float HOUPPIER = 0.71f, HOUPPIER_MAX = 8.5f, TRONC = 1.5f;
+	const auto portee = [](float r0, float r1) { return r1 < r0 ? r1 + HOUPPIER_MAX : r0; };
+	const auto libre = [&](float x, float z, float r, const std::vector<int64_t> &caps_case, const std::vector<int64_t> &rects_case) {
 		if (ppist != nullptr) {
 			const double fj = (x - x0) / px, fi = (z - z0) / pz;
 			if (fj >= 0.0 && fi >= 0.0 && fj < nj && fi < ni) {
@@ -1158,7 +1162,9 @@ Array ReliefHD::foret(const String &chemin, const PackedFloat32Array &hn, int nj
 			}
 		}
 		for (const int64_t q : caps_case) {
-			const float ax = pcaps[q], az = pcaps[q + 1], bx = pcaps[q + 2], bz = pcaps[q + 3], r0 = pcaps[q + 4];
+			const float ax = pcaps[q], az = pcaps[q + 1], bx = pcaps[q + 2], bz = pcaps[q + 3];
+			const float r1 = pcaps[q + 5];
+			const float r0 = r1 < pcaps[q + 4] ? r1 + std::max(HOUPPIER * r, TRONC) : pcaps[q + 4];
 			if (x < std::min(ax, bx) - r0 || x > std::max(ax, bx) + r0 || z < std::min(az, bz) - r0 || z > std::max(az, bz) + r0) {
 				continue;
 			}
@@ -1203,7 +1209,7 @@ Array ReliefHD::foret(const String &chemin, const PackedFloat32Array &hn, int nj
 		const float cz_a = float(az0 + double(cz) * cote) - marge_case, cz_b = float(az0 + (double(cz) + 1.0) * cote) + marge_case;
 		std::vector<int64_t> caps_case, rects_case;
 		for (int64_t q = 0; q + 5 < n_caps; q += 6) {
-			const float r0 = pcaps[q + 4];
+			const float r0 = portee(pcaps[q + 4], pcaps[q + 5]);
 			if (!(cx_b < std::min(pcaps[q], pcaps[q + 2]) - r0 || cx_a > std::max(pcaps[q], pcaps[q + 2]) + r0
 					|| cz_b < std::min(pcaps[q + 1], pcaps[q + 3]) - r0 || cz_a > std::max(pcaps[q + 1], pcaps[q + 3]) + r0)) {
 				caps_case.push_back(q);
@@ -1218,7 +1224,7 @@ Array ReliefHD::foret(const String &chemin, const PackedFloat32Array &hn, int nj
 		t.reserve(size_t(nb) * 16 * 2);
 		int total = 0;
 		const auto poser = [&](float x, float zz, float h, float r, uint32_t graine) {
-			if (!libre(x, zz, caps_case, rects_case)) {
+			if (!libre(x, zz, r, caps_case, rects_case)) {
 				return;
 			}
 			const double fx = (x - x0) / px;

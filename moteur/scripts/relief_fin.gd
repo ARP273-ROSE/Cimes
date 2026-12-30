@@ -22,6 +22,7 @@ extends Node3D
 
 const BatimentsReleves = preload("res://scripts/batiments_releves.gd")
 const Eglises = preload("res://scripts/eglises.gd")
+const CouloirsVoies = preload("res://scripts/couloirs_voies.gd")
 const KF: int = 5                    # grille du dépôt : 5,00 m
 const KHD: int = 25                  # pack haute définition : 1,00 m
 const KMOYEN: int = 10               # voie moyenne : 2,50 m, sans la grille au mètre en mémoire
@@ -549,6 +550,7 @@ func _preparer_hd(r: ReliefBuilder, h0: PackedFloat32Array, h_retouche: PackedFl
 		var t4: int = Time.get_ticks_usec()
 		var caps_foret: PackedFloat32Array = caps.duplicate()
 		caps_foret.append_array(PistesPlus.couloirs())       # (anciennes pistes : clairières d'époque)
+		caps_foret.append_array(CouloirsVoies.capsules())    # (voies ferrées et funiculaires, hors tunnels)
 		_cases_arbres = []
 		if n.has_method("set_decor"):          # (ni toit ni chaussée sous un arbre ; ancien module de calcul : comme avant)
 			var f_decor: String = DonneesStation.chemin("decor.bin", "res://data/station/decor.bin")
