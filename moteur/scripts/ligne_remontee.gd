@@ -3832,6 +3832,7 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	if navette():
 		FunitelMarche.habiller(self, v)
 	v.sans_tige = pulsee() and not funitel()
+	v.sans_porte_skis = String(name) in VehiculeRemontee.SANS_PORTE_SKIS
 	v.places_cabine = places_tc()
 	v.pince_a108 = String(name) in DonneesStation.table("LIGNES_A108")
 	# siège d'après un modèle 3D s'il est là, au nombre de places (goutte d'eau : 2-3 ; siège 4 places : 4)

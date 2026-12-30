@@ -392,6 +392,8 @@ func _initialize() -> void:
 				v2.set("places_cabine", int(a3.trim_prefix("--places=")))
 			elif a3.begins_with("--livree="):
 				v2.livree = a3.trim_prefix("--livree=")
+			elif a3 == "--sans-porte-skis":
+				v2.sans_porte_skis = true
 			elif a3.begins_with("--lieu="):
 				v2.lieu = a3.trim_prefix("--lieu=")
 			elif a3.begins_with("--modele-cabine="):

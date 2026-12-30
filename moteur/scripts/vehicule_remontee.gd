@@ -156,6 +156,11 @@ static func h_susp_cabine_ligne(nom: String, fam: String = "", places: int = 0) 
 	return float(H_SUSP_CABINE_LIGNES.get(nom, H_SUSP_CABINE))
 
 
+## Télécabines dont les vantaux n'ont pas de porte-skis (reportage photo de la ligne : on embarque avec ses skis).
+const SANS_PORTE_SKIS: Array = ["tcd10_toviere"]
+var sans_porte_skis: bool = false
+
+
 ## Lignes à télécabines « œuf » 4 places (modèle acheté telecabine_oeuf), quelles que soient famille, année et places
 ## (demande d'utilisateur du 19/12/2026, « pas grave si ce n'est pas conforme ») : Chenus (Courchevel) et les TCD6 des
 ## Portes du Soleil Super Morzine, Panthiaz, Abondance (Essert) et Grande Terche. Caisse de 4 places dessinées
@@ -353,6 +358,7 @@ func _type() -> String:
 	return "%s|%s|%s|%s|%s|%s|%s|%s" % [famille, str(miroir), livree, teinte, str(pince_a108), style_tph, str(cote_tph), lieu] \
 		+ ("|pulse" if sans_tige else "") + ("|%d" % places_cabine if places_cabine > 0 else "") + ("|2e" if deux_etages else "") \
 		+ ("|hs%.2f" % h_susp_cabine if h_susp_cabine != H_SUSP_CABINE else "") \
+		+ ("|sans_porte_skis" if sans_porte_skis else "") \
 		+ ("|sans_inscription" if famille == "cabine_tph" and not inscription_tph else "") \
 		+ ("|midi:" + ",".join(midi_altitudes) if not midi_altitudes.is_empty() else "") \
 		+ ("|" + modele_siege if not modele_siege.is_empty() else "") \
@@ -2089,6 +2095,20 @@ static func _demi_coque(fam: String, d: float) -> Vector2:
 	return Vector2(float(pr[pr.size() - 1][1]), float(pr[pr.size() - 1][2]))
 
 
+## Face extérieure (x) du vantail fermé d'une caisse dessinée, à `d` m sous le toit : la coque, 3 cm au-dehors.
+static func _face_vantail(fam: String, d: float) -> float:
+	return _demi_coque(fam, d).x + 0.03
+
+
+## Pour CommandesGare.glissieres : (face du vantail, demi-largeur du vantail, demi-largeur de la caisse) à `d` m sous le toit.
+static func _forme_vantail(d: float, fam: String) -> Vector3:
+	var pr: Array = _profil_cabine(fam)
+	var i: int = 0
+	while i < pr.size() - 1 and -float(pr[i][0]) < d - 0.005:
+		i += 1
+	return Vector3(_face_vantail(fam, d), _s_porte(fam) * (float(pr[i][2]) - float(pr[i][3])), float(pr[i][2]))
+
+
 ## Place (rang sur la banquette) la plus proche de l'abscisse `x` (m, en travers, repère du véhicule) d'une
 ## télécabine : places de PAS_PLACE_CABINE centrées sur l'axe (rang impair : une place au milieu).
 func place_cabine(x: float) -> int:
@@ -3162,9 +3182,19 @@ func _cabine() -> void:
 			v.add_child(mi2)
 		# poignée verticale près de la jonction des vantaux
 		RemonteeKit.barre(v, Vector3(1.28, -H + 0.95, sz * 0.07), Vector3(1.28, -H + 1.45, sz * 0.07), 0.016, "acier", 8)
+		for yp0 in [-H + 1.0, -H + 1.40]:
+			var xp0: float = _face_vantail(famille, -yp0)
+			RemonteeKit.boite_en(v, Vector3(1.29 - xp0, 0.02, 0.02), Vector3((1.27 + xp0) * 0.5, yp0, sz * 0.07), "acier")
 		# porte-skis sur le vantail, à l'extérieur : deux berceaux en U et
 		# la paire de skis du passager quand il l'y a rangée
 		var zr: float = sz * 0.28
+		if sans_porte_skis:
+			# (barres de garde noires devant la vitre du vantail, quatre par vantail, photos)
+			for yg in [-0.42, -0.72, -1.02, -1.50]:
+				var fg: Vector3 = _forme_vantail(-yg, famille)
+				RemonteeKit.boite_en(v, Vector3(0.05, 0.022, fg.y - 0.03), Vector3(_face_vantail(famille, -yg) + 0.018, yg, sz * fg.y * 0.5), "acier_noir")
+			_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * PORTE_DEMI)])
+			continue
 		if famille == "cabine_ancienne":
 			# (photos de Super-Morzine, 15/12/2026 : panier de tôle à trois alvéoles au bas du vantail, ESTIMÉ 0,30 × 0,45 m)
 			for xk in [1.31, 1.47]:
@@ -3172,9 +3202,14 @@ func _cabine() -> void:
 			for k in range(4):
 				RemonteeKit.boite_en(v, Vector3(0.18, 0.45, 0.015), Vector3(1.39, -H + 0.32, zr - 0.16 + k * 0.107), "acier")
 			RemonteeKit.boite_en(v, Vector3(0.18, 0.02, 0.32), Vector3(1.39, -H + 0.10, zr), "acier")
+			for yb in [-H + 0.18, -H + 0.48]:
+				var xb: float = _face_vantail(famille, -yb)
+				RemonteeKit.boite_en(v, Vector3(1.33 - xb, 0.03, 0.24), Vector3((1.31 + xb) * 0.5, yb, zr), "acier")
 		else:
 			for yk in [-H + 0.55, -H + 1.45]:
-				RemonteeKit.boite_en(v, Vector3(0.14, 0.04, 0.22), Vector3(1.34, yk, zr), "acier_noir")
+				# (du vantail, à sa face à cette hauteur, au bout du berceau : la caisse est bombée)
+				var xv: float = _face_vantail(famille, -yk) - 0.02
+				RemonteeKit.boite_en(v, Vector3(1.41 - xv, 0.04, 0.22), Vector3((1.41 + xv) * 0.5, yk, zr), "acier_noir")
 				for dz in [-0.10, 0.10]:
 					RemonteeKit.boite_en(v, Vector3(0.02, 0.10, 0.02), Vector3(1.40, yk + 0.05, zr + dz), "acier_noir")
 		var sk: Node3D = Node3D.new()
@@ -3185,10 +3220,10 @@ func _cabine() -> void:
 			RemonteeKit.boite_en(sk, Vector3(0.03, 1.55, 0.075), Vector3(1.38, -H + 1.0, zr + dz2), "assise_bleue")
 		_skis_ranges.append(sk)
 		_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * PORTE_DEMI)])
-	CommandesGare.glissieres(cab, _portes.map(func(e: Array) -> Node3D: return e[0]), PORTE_DEMI)
+	CommandesGare.glissieres(cab, _portes.map(func(e: Array) -> Node3D: return e[0]), PORTE_DEMI, _forme_vantail.bind(famille))
 	# tampons de caoutchouc aux quatre angles, à hauteur du bas des vitres
 	# (formes propres des stations de la porte : posés sur la coque à cette hauteur)
-	var ab_t: Vector2 = Vector2(1.24, 0.66) if not forme_propre(famille) else _demi_coque(famille, 1.12) + Vector2(0.03, -0.20)
+	var ab_t: Vector2 = Vector2(1.18, 0.66) if not forme_propre(famille) else _demi_coque(famille, 1.12) + Vector2(0.03, -0.20)
 	for sx in [-1.0, 1.0]:
 		for sz2 in [-1.0, 1.0]:
 			var tp: Vector3 = Vector3(sx * ab_t.x, -1.12, sz2 * ab_t.y)
@@ -3221,7 +3256,14 @@ func _cabine() -> void:
 			RemonteeKit.coussin(cab, Vector3(lc, 0.09, 0.42 / pz), Transform3D(Basis(Vector3.RIGHT, -sz * 0.06), Vector3(xi, yp + 0.41, zb)), sieges, 0.035)
 			RemonteeKit.coussin(cab, Vector3(lc, 0.50, 0.07 / pz), Transform3D(Basis(Vector3.RIGHT, sz * 0.12),
 				Vector3(xi, yp + 0.76, sz * (BANC_Z + 0.22 / pz))), sieges, 0.03)
+			# (équerre de l'assise au dossier : il ne tenait à rien)
+			RemonteeKit.boite_en(cab, Vector3(lc * 0.6, 0.18, 0.03 / pz), Vector3(xi, yp + 0.47, sz * (BANC_Z + 0.20 / pz)), "noir_mat")
 	RemonteeKit.boite_en(cab, Vector3(1.20, 0.02, 0.50), Vector3(0, -0.22, 0), "blanc_plaque")
+	for sx in [-0.45, 0.45]:                 # (pattes du plafonnier au toit)
+		RemonteeKit.boite_en(cab, Vector3(0.05, 0.27, 0.05), Vector3(sx, -0.085, 0), "acier_noir")
+	if forme_propre(famille):
+		# (longeron du plancher, d'une paroi à l'autre)
+		RemonteeKit.boite_en(cab, Vector3(2.0 * _demi_coque(famille, -yp).x - 0.02, 0.05, 0.10), Vector3(0, yp - 0.02, 0), "noir_mat")
 	# numéro de la cabine (le même que sur la pince), en blanc dans le cadre
 	# noir sous le toit, sur les quatre faces (retour d'utilisateur, 23/10/2026 :
 	# « pas de numéro sur les cabines »)
