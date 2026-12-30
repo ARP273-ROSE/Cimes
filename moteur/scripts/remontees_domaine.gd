@@ -2551,6 +2551,22 @@ func ligne_courante(p: Vector3) -> LigneRemontee:
 	return best
 
 
+## Remontées dont une gare est à moins de `rayon` m, de la plus proche à la plus lointaine.
+func lignes_proches(p: Vector3, rayon: float = 150.0) -> Array:
+	var l: Array = []
+	for e in lignes:
+		var lg: LigneRemontee = e[0]
+		if not lg.pret:
+			continue
+		var dd: float = INF
+		for d in [0.0, lg.longueur_h()]:
+			dd = minf(dd, (lg.global_transform * Vector3(0, (lg as Funival).y_voie(d) if lg is Funival else lg.terrain(d), -d)).distance_to(p))
+		if dd < rayon:
+			l.append([dd, lg])
+	l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return l.map(func(x: Array) -> LigneRemontee: return x[1])
+
+
 ## Resté dans la cabine au-delà de la gare : assis pour le retour, avec le commentaire de rigueur.
 func _surveiller_reste_cabine() -> void:
 	if _reste_cabine.is_empty():

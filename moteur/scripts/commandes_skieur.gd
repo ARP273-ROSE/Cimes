@@ -15,6 +15,8 @@ var skieur: SkieurJoueur = null
 var main: Node = null
 var poste: PosteRemontee = null
 var _b_poste: Button = null
+## Près du funiculaire de la station, ou à son bord : le bouton PUPITRE ouvre le sien (pupitre_funiculaire.gd).
+var _au_funiculaire: bool = false
 ## Pupitre des trains de la station (cimes/poste_train.gd), s'il y en a : à bord d'une rame ou sur un quai, le bouton
 ## PUPITRE l'ouvre à la place du poste de remontée.
 var poste_train: PanelContainer = null
@@ -247,13 +249,16 @@ func _ready() -> void:
 	_b_poste.toggle_mode = true
 	_b_poste.visible = false
 	_b_poste.toggled.connect(func(on: bool) -> void:
-		if poste_train != null and not (poste_train.get("ligne") as Dictionary).is_empty():
+		if _au_funiculaire:
+			main.pupitre_funi.montrer(on)
+		elif poste_train != null and not (poste_train.get("ligne") as Dictionary).is_empty():
 			poste_train.visible = on
 		else:
 			poste.visible = on)
 	col.add_child(_b_poste)
 	poste = PosteRemontee.new()
 	poste.name = "PosteRemontee"
+	poste.voisine_demandee.connect(func() -> void: _t_poste = 0.0)
 	poste.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	poste.position = Vector2(16.0, 140.0)
 	poste.visible = false
@@ -305,6 +310,12 @@ func _ready() -> void:
 		if main != null:
 			main.basculer_vue_ligne())
 	col.add_child(_b_vue_ligne)
+	var b_son: Button = _bouton("SON", "Volume général, couper ou rendre le son (F7 moins fort, F8 plus fort)")
+	b_son.pressed.connect(func() -> void:
+		if main != null:
+			main.ouvrir_son())
+	b_son.visible = main == null or not bool(main.get("client_mode"))
+	col.add_child(b_son)
 	# toutes les commandes, par rubriques (sur tablette, les info-bulles ne se voient pas)
 	var b_aide: Button = _bouton("AIDE", "Toutes les commandes : à pied, à ski, remontées, dameuse, carte, jeu à plusieurs")
 	b_aide.pressed.connect(func() -> void:
@@ -326,6 +337,10 @@ func _ready() -> void:
 		elif main != null:
 			main.basculer_skieur())
 	col.add_child(b_q)
+	if cimes_seul and main != null and main.get("pupitre_funi") != null:
+		var b_mc: Button = _bouton("MODE CONDUITE", "Prendre le poste de conduite du funiculaire Perce-Neige", "F9")
+		b_mc.pressed.connect(func() -> void: main.basculer_skieur())
+		col.add_child(b_mc)
 	# remontées en plusieurs versions (ancienne ou actuelle) : seulement dans une station qui en porte ; après
 	# QUITTER, pour ne déplacer aucun des boutons habituels
 	if not VersionsRemontees.groupes.is_empty():
@@ -588,8 +603,29 @@ func _process_corps(delta: float) -> void:
 				_b_poste.set_pressed_no_signal(false)
 			if poste_train.visible:
 				GlisserPanneau.borner(poste_train)
-		_b_poste.visible = (lg != null and not bool(main.get("client_mode"))) or not l_train.is_empty()
+		var pf: CanvasLayer = main.get("pupitre_funi")
+		# à pied : la remontée voisine choisie au pupitre, tant qu'elle est à portée
+		var proches: Array = []
+		if lg != null and rm.a_bord.is_empty() and rm.funival_ou(skieur.global_position) == null:
+			proches = rm.lignes_proches(skieur.global_position)
+			if poste.choisie != null and poste.choisie in proches:
+				lg = poste.choisie
+		if proches.is_empty() or not poste.choisie in proches:
+			poste.choisie = null
+		var au_f: bool = false
+		if pf != null and l_train.is_empty() and (rm == null or rm.a_bord.is_empty()):
+			# dans une gare ou une rame du funiculaire ; dehors, à sa porte (25 m), ou à 120 m s'il n'y a pas d'autre remontée
+			au_f = bool(main.call("skieur_au_perce_neige")) or pf.distance(skieur.global_position) < (120.0 if lg == null else 25.0)
+			if au_f:
+				lg = null
+		if au_f != _au_funiculaire:
+			_au_funiculaire = au_f
+			if not au_f and pf.panneau.visible:
+				pf.montrer(false)
+				_b_poste.set_pressed_no_signal(false)
+		_b_poste.visible = (lg != null and not bool(main.get("client_mode"))) or not l_train.is_empty() or au_f
 		poste.ligne = lg
+		poste.proposer(proches if lg != null else [])
 		# ligne suivie : pannes au hasard, télémesure vers le pupitre du PC
 		if lg != ligne_suivie:
 			if ligne_suivie != null and is_instance_valid(ligne_suivie):
@@ -629,7 +665,7 @@ func _process_corps(delta: float) -> void:
 		libeller(_b_ski, t_ski)
 		if lg == null and poste.visible:
 			poste.visible = false
-			_b_poste.set_pressed_no_signal(poste_train != null and poste_train.visible)
+			_b_poste.set_pressed_no_signal(poste_train != null and poste_train.visible or _au_funiculaire and main.pupitre_funi.panneau.visible)
 		if poste.visible:
 			GlisserPanneau.borner(poste)       # (écran retaillé, plein écran)
 		# boutons en double sur le PC (retour d'utilisateur du 19/11/2026) : QUITTER = CONDUIRE de la barre du PC

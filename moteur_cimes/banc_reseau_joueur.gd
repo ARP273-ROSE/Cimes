@@ -49,6 +49,8 @@ func _initialize() -> void:
 			_suivies = a.trim_prefix("--lignes=").split(",", false)
 		elif a == "--navette":
 			_navette = true
+		elif a == "--funi":
+			_funi = true
 		elif a.begins_with("--duree="):
 			_duree = float(a.trim_prefix("--duree="))
 	RemonteesDomaine.forcees = _suivies
@@ -137,6 +139,8 @@ func _tick() -> void:
 			_phase = "jeu"
 		"jeu":
 			_t += dt
+			if _funi:
+				_jouer_funi()
 			if _navette:
 				_jouer_navette(sk)
 			elif _role == "A":
@@ -145,6 +149,34 @@ func _tick() -> void:
 				_jouer_b()
 			if _t > _duree or (_t > 10.0 and _rc.pairs.is_empty()):
 				_fin(true)
+
+
+## Funiculaire à deux : B l'arrête et le relance à son pupitre ; A, dans la minute, appuie sur l'urgence : refusé, et dit.
+var _funi: bool = false
+var _releves_funi: Array = []
+
+
+func _jouer_funi() -> void:
+	var pf: Node = _main.pupitre_funi
+	var ph: TrainPhysics = _main.physics
+	if _role == "B":
+		if _t > 60.0 and not _evts.has("funi_urgence_B"):
+			pf._b_urgence.pressed.emit()
+			_evt("funi_urgence_B")
+		if _t > 85.0 and not _evts.has("funi_leve_B"):
+			pf._b_urgence.pressed.emit()
+			_evt("funi_leve_B")
+	else:
+		if _t > 70.0 and not _evts.has("funi_urgence_A"):
+			pf._b_urgence.pressed.emit()
+			_evt("funi_urgence_A")
+		if _t > 74.0 and not _evts.has("funi_dit_A"):
+			_evt("funi_dit_A")
+			print("BANC_RESEAU_FUNI A : ", pf._info.text)
+	var k: int = int(_rc.maintenant() / 4.0)
+	if _releves_funi.is_empty() or _releves_funi[-1] != k:
+		_releves_funi = [k]
+		print("BANC_RESEAU_FUNI %s %d s=%.1f v=%.2f urgence=%s auto=%s" % [_role, k * 4, ph.s, ph.v, ph.emergency, _main.auto_operator.enabled])
 
 
 func _evt(nom: String) -> void:
