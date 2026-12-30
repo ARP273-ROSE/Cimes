@@ -10,6 +10,7 @@
 ##   dessous de la caisse, porteur), depuis le niveau du quai amont ; --bas=N : de même sur les N premiers mètres,
 ##   depuis le niveau du quai aval. --grille=X,Z,cap,x0,x1,z0,z1,pas : altitudes du relief affiché sur une grille du
 ##   repère d'un édifice (origine X, Z du jeu, cap en degrés), une rangée par z — pour y raccorder un rocher fin.
+## QUAI BÂTI (réglage « quai_bati ») : le sol de l'édifice doit être au niveau du quai devant la porte de chaque cabine arrêtée.
 ##   Aucun nom de ligne ici.
 extends SceneTree
 
@@ -220,6 +221,18 @@ func _mesurer(lg: Telepherique) -> void:
 		_verif("%s, %s : le porteur à vide au-dessus du sol" % [n, voie], pire_p >= 0.3, "garde mini %.1f m à d = %.0f m" % [pire_p, ou_p])
 		if a_t > 0.0:
 			_verif("%s, %s : le tracteur au-dessus du sol, cabine où qu'elle soit" % [n, voie], pire_t >= 0.3, "garde mini %.1f m à d = %.0f m" % [pire_t, ou_t])
+	# --- gare bâtie (réglage « quai_bati ») : le quai est-il sous la porte de la cabine arrêtée ? ---
+	for aval in [true, false]:
+		if not lg.quai_bati(aval):
+			continue
+		for montee3 in [true, false]:
+			var xq: float = lg._x_porteur(montee3)
+			xq -= signf(xq) * (lg.demi_baie() + 0.7)          # (côté de l'axe : le quai central)
+			var dq: float = lg._x_quai(aval)
+			var y_bati: float = lg.terrain(0.0 if aval else L)
+			var y_s: float = _sol(lg, xq, dq, y_bati + 0.8)
+			_verif("%s, gare %s, voie de la cabine %d : le quai du bâtiment est sous la porte" % [n, "aval" if aval else "amont", 0 if montee3 else 1],
+				absf(y_s - y_bati) < 0.15, "sol à %+.2f m du quai" % (y_s - y_bati))
 	for bout in [[_haut, L - _haut, L, lg.terrain(L), "haut", "amont"], [_bas, 0.0, _bas, lg.terrain(0.0), "bas", "aval"]]:
 		if float(bout[0]) <= 0.0:
 			continue

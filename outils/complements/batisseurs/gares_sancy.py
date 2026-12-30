@@ -48,7 +48,8 @@ PENTE_AVAL = {"s2_aval": 0.32, "s1_aval": 0.37}
 RENVOI_S1 = (6.4, 7.2)
 SOL_SOMMET = Path(__file__).resolve().parent.parent / "donnees" / "sancy_sommet_sol.json"
 MATIERES = {
-    "sy_basalte": {"c": [0.40, 0.40, 0.41], "rug": 0.95, "moellons": 0.32}, "sy_ocre": {"c": [0.78, 0.71, 0.52], "rug": 0.92, "crepi": 1.6},
+    "sy_basalte": {"c": [0.40, 0.40, 0.41], "rug": 0.95, "moellons": 0.32}, "sy_pierre": {"c": [0.66, 0.62, 0.56], "rug": 0.95, "moellons": 0.32},
+    "sy_facade": {"c": [0.62, 0.57, 0.48], "rug": 0.94, "crepi": 2.2}, "sy_ocre": {"c": [0.78, 0.71, 0.52], "rug": 0.92, "crepi": 1.6},
     "sy_beton": {"c": [0.62, 0.61, 0.58], "rug": 0.9, "crepi": 2.4}, "sy_chaux": {"c": [0.88, 0.88, 0.85], "rug": 0.95, "crepi": 1.6},
     "sy_bois_clair": {"c": [0.74, 0.60, 0.38], "rug": 0.85, "lames": 0.14}, "sy_bois_brun": {"c": [0.42, 0.27, 0.16], "rug": 0.85, "lames": 0.14},
     "sy_bois_gris": {"c": [0.60, 0.58, 0.54], "rug": 0.92}, "sy_tole": {"c": [0.27, 0.28, 0.30], "rug": 0.5, "metal": 0.4},
@@ -60,8 +61,8 @@ MATIERES = {
     "sy_machine": {"c": [0.16, 0.36, 0.30], "rug": 0.5, "metal": 0.3}, "sy_porte": {"c": [0.12, 0.30, 0.62], "rug": 0.6},
     "sy_blanc": {"c": [0.93, 0.93, 0.90], "rug": 0.6}, "sy_noir": {"c": [0.07, 0.07, 0.08], "rug": 0.6},
     "sy_cadran": {"c": [0.95, 0.95, 0.90], "rug": 0.6, "emission": 0.7}, "sy_plan": {"c": [0.80, 0.86, 0.93], "rug": 0.6, "emission": 0.15},
-    "sy_roche": {"c": [0.40, 0.40, 0.41], "rug": 0.97}, "sy_rouille": {"c": [0.36, 0.21, 0.14], "rug": 0.95, "metal": 0.3},
-    "sy_roche_brune": {"c": [0.36, 0.31, 0.27], "rug": 0.97}, "sy_neige": {"c": [0.94, 0.95, 0.98], "rug": 0.9},
+    "sy_roche": {"c": [0.31, 0.31, 0.33], "rug": 0.97, "crepi": 5.0}, "sy_rouille": {"c": [0.36, 0.21, 0.14], "rug": 0.95, "metal": 0.3},
+    "sy_roche_brune": {"c": [0.30, 0.285, 0.275], "rug": 0.97, "crepi": 5.0}, "sy_neige": {"c": [0.94, 0.95, 0.98], "rug": 0.9},
     "sy_ardoise": {"c": [0.27, 0.32, 0.29], "rug": 0.8, "lames": 0.35, "couche": True}, "sy_orange": {"c": [0.72, 0.42, 0.18], "rug": 0.85, "lames": 0.18},
     "sy_quai": {"c": [0.52, 0.51, 0.48], "rug": 0.95, "crepi": 2.0}, "sy_bois_fond": {"c": [0.36, 0.22, 0.13], "rug": 0.85, "lames": 0.16},
     "sy_clins": {"c": [0.62, 0.60, 0.56], "rug": 0.95, "lames": 0.19, "couche": True}, "sy_brun_rouge": {"c": [0.40, 0.14, 0.09], "rug": 0.7, "crepi": 1.6},
@@ -766,12 +767,27 @@ def quais_amont(p, g, xg, xd, m):
         garde4(p, (sx * v - bw - 0.15, Z_QUAI + 0.12), (sx * v + bw + 0.15, Z_QUAI + 0.12), 0.0, m)
 
 
-def facade_amont(p, g, xg, xd, haut, m):
-    """Façade sur le vide : trois trumeaux pleins jusqu'au rocher, deux baies ouvertes jusqu'au toit, RIEN en travers."""
+def facade_amont(p, g, xg, xd, haut, m, dehors, trumeau="sy_facade"):
+    """Façade sur le vide : trois trumeaux pleins jusqu'au rocher, deux baies ouvertes jusqu'au toit, RIEN en travers.
+    Enduit ocre dedans (m), béton ou pierre au dehors, tôles claires sous les baies, petites fenêtres (photos)."""
     v, db = g["voie"] / 2, 1.55
-    for x0, x1 in ((xg, -v - db), (-v + db, v - db), (v + db, xd)):
-        p.mur(x0, x1, Z_NEZ, Z_NEZ + 0.3, -14.0, haut, m)
-    p.boite([0, -1.9, Z_NEZ - 0.12], [2 * (v - db) - 0.2, 2.5, 0.12], "sy_tole_claire")               # déflecteur de tôle
+    for k, (x0, x1) in enumerate(((xg, -v - db), (-v + db, v - db), (v + db, xd))):
+        p.mur(x0, x1, Z_NEZ, Z_NEZ + 0.12, -14.0, haut, trumeau if k == 1 else dehors)
+        p.mur(x0, x1, Z_NEZ + 0.12, Z_NEZ + 0.3, -14.0, haut, m)
+        if x1 - x0 > 1.0:
+            xm, l = (x0 + x1) / 2, min(0.9, x1 - x0 - 0.5)
+            p.fen([xm, 4.3, Z_NEZ], 270, 1, 1.0, round(l, 2), 1.5, cadre="sy_beton")
+            p.fen([xm, 1.0, Z_NEZ + 0.3], 90, 1, 1.0, round(l, 2), 1.2, cadre="sy_beton")
+            p.boite([xm, -1.9, Z_NEZ - 0.12], [x1 - x0 - 0.2, 2.3, 0.12], "sy_tole_claire")               # déflecteurs de tôle
+
+
+def poteaux_quai(p, g, haut):
+    """Portique galvanisé au bout du quai central (photos : poteaux d'acier contre les garde-corps). Place : ESTIMÉ."""
+    x = g["voie"] / 2 - DEMI_FOSSE - 0.10
+    for sx in (-1, 1):
+        p.boite([sx * x, 0.0, Z_QUAI + 0.32], [0.14, haut, 0.14], "sy_galva", solide=True)
+        p.boite([sx * x, 0.0, Z_QUAI + 0.32], [0.26, 0.02, 0.26], "sy_galva")
+    p.boite([0.0, haut, Z_QUAI + 0.32], [2 * x + 0.5, 0.18, 0.14], "sy_galva")
 
 
 def sol_sommet(p):
@@ -870,7 +886,8 @@ def gare_s2_amont():
     quais_amont(p, g, xg + 0.3, xd - 0.05, "sy_bordeaux")
     q = [(xg + 0.3, Z_QUAI), (mitoyen(Z_QUAI), Z_QUAI), (mitoyen(zb), zb), (xg + 0.3, zb)]
     p.append(dict(f="prisme", c=[0, -1.5, 0], pts=[r2((x, z, 1.5)) for x, z in q], m="sy_quai", solide=True))
-    facade_amont(p, g, xg, xd, toit(Z_NEZ) - 0.02, "sy_ocre")
+    facade_amont(p, g, xg, xd, toit(Z_NEZ) - 0.02, "sy_ocre", "sy_facade")
+    poteaux_quai(p, g, 6.6)
     # mur ouest à rampant ; mitoyen : la retombée du toit et un poteau, on passe d'un quai à l'autre
     for z0, z1 in ((Z_NEZ, 5.6), (5.6, zb)):
         pan(p, xg, xg + 0.3, z0, z1, -14.0, toit(z0), toit(z1), "sy_ocre", solide=True)
@@ -980,8 +997,8 @@ def gare_s2_amont():
     aller[0][2] = 0.6
     p.append(dict(f="chemin", c=[0, 0, 0], nom="du quai central au dehors, Sancy", pts=aller))
     p.append(dict(f="chemin", c=[0, 0, 0], nom="du dehors au quai central, Sancy", pts=aller[::-1]))
-    a, b = s1_vers_s2(-3.0, 4.2), s1_vers_s2(0.0, 1.0)
-    p.append(dict(f="chemin", c=[0, 0, 0], nom="du quai du Sancy II au quai de l'ancien", pts=[[0.0, 0.0, 5.2], [4.6, 0.0, 6.4], [round(a[0], 2), 0.0, round(a[1], 2)],
+    a, m, b = s1_vers_s2(-3.0, 4.4), s1_vers_s2(0.0, 4.4), s1_vers_s2(0.0, 1.0)      # (derrière le portique du quai)
+    p.append(dict(f="chemin", c=[0, 0, 0], nom="du quai du Sancy II au quai de l'ancien", pts=[[0.0, 0.0, 5.2], [4.6, 0.0, 6.4], [round(a[0], 2), 0.0, round(a[1], 2)], [round(m[0], 2), 0.0, round(m[1], 2)],
                   [round(b[0], 2), 0.0, round(b[1], 2)]]))
     return dict(cle="sancy_tph_s2_amont", nom="Téléphérique du Sancy, gare amont", x=g["nez"][0], z=g["nez"][1], y=g["y"],
                 cap=cap_de(g["fond"]), pieces=p)
@@ -998,10 +1015,12 @@ def gare_s1_amont():
         return hf - (hf - he) * abs(x) / 5.3
     quais_amont(p, g, xg + 0.02, xd - 0.3, "sy_bleu")
     p.mur(xg + 0.02, xd - 0.3, Z_QUAI, zf + 0.3, -1.5, 0.0, "sy_quai")
-    facade_amont(p, g, xg, xd, he, "sy_ocre")
-    p.mur(xd - 0.3, xd, Z_NEZ, zf, -14.0, he, "sy_ocre")
+    facade_amont(p, g, xg, xd, he, "sy_ocre", "sy_pierre")
+    poteaux_quai(p, g, 6.6)
+    p.mur(xd - 0.3, xd - 0.12, Z_NEZ + 0.3, zf, -14.0, he, "sy_ocre")
+    p.mur(xd - 0.12, xd, Z_NEZ, zf, -14.0, he, "sy_pierre")
     # pignons : ocre sur le vide, tôle grise derrière (photos)
-    for z, m in ((Z_NEZ, "sy_ocre"), (zf, "sy_tole_claire")):
+    for z, m in ((Z_NEZ, "sy_pierre"), (zf, "sy_tole_claire")):
         p.prisme(he - 0.02, [[xg, z, 0.03], [0.0, z, hf - he], [xd, z, 0.03], [xd, z + 0.28, 0.03], [0.0, z + 0.28, hf - he], [xg, z + 0.28, 0.03]], m)
     for sx in (-1, 1):
         xb = sx * (5.3 + (0.0 if sx < 0 else 0.6))
@@ -1035,9 +1054,12 @@ def gare_s1_amont():
         p.barre([x, 6.2, z], [x, toit(x), z], 0.012, "sy_noir")
     # restaurant bas (toit à 5,5 m) : derrière la halle et à l'est, pierre sombre, larges fenêtres ; couloir dans l'axe
     x1, z1 = 11.6, 17.5
-    p.mur(xg, -1.0, zf + 0.25, z1, -4.0, 5.0, "sy_basalte")
-    p.mur(1.0, x1, zf + 0.25, z1, -4.0, 5.0, "sy_basalte")
-    p.mur(xd, x1, -0.6, zf + 0.25, -8.0, 5.0, "sy_basalte")
+    p.mur(xg, -1.0, zf + 0.25, z1, -4.0, 5.0, "sy_pierre")
+    p.mur(1.0, xd, zf + 0.25, z1, -4.0, 5.0, "sy_pierre")
+
+    def rampant(x):                                            # (le toit descend vers l'est : photo de la façade)
+        return 6.2 - 1.6 * (x - xd) / (x1 - xd)
+    p.prisme(-8.0, [[xd, -0.6, 8.0 + rampant(xd)], [x1, -0.6, 8.0 + rampant(x1)], [x1, z1, 8.0 + rampant(x1)], [xd, z1, 8.0 + rampant(xd)]], "sy_pierre", solide=True)
     p.mur(-1.0, 1.0, zf + 0.25, z1, -4.0, 0.0, "sy_sol")
     p.mur(-1.0, 1.0, zf + 0.25, z1, 2.4, 5.0, "sy_chaux", solide=False)
     p.boite([0.0, 2.33, 13.6], [0.4, 0.06, 1.2], "sy_lampe")
@@ -1045,11 +1067,12 @@ def gare_s1_amont():
         p.boite([sx * 0.985, 0.0, (zf + 0.25 + z1) / 2], [0.03, 2.4, z1 - zf - 0.25], "sy_chaux")
     porte_cadre(p, z1 + 0.02, 2.0, 2.35, "sy_bordeaux")
     p.texte([0.0, 2.62, z1 + 0.06], "TÉLÉPHÉRIQUES", 90.0, 0.20, BLANC)
-    p.mur(xg - 0.2, x1 + 0.7, zf + 0.25, z1 + 0.8, 5.0, 5.3, "sy_tole", solide=False)
-    p.mur(xd, x1 + 0.7, -1.2, zf + 0.25, 5.0, 5.3, "sy_tole", solide=False)
+    p.mur(xg - 0.2, xd, zf + 0.25, z1 + 0.8, 5.0, 5.3, "sy_tole", solide=False)
+    nappe(p, [(x, z, rampant(x) + 0.28, rampant(x)) for x, z in ((xd, -1.2), (x1 + 0.7, -1.2), (x1 + 0.7, z1 + 0.8), (xd, z1 + 0.8))], "sy_bois_brun", "sy_tole")
     p.fen([6.4, 0.9, z1], 90, 4, 2.4, 1.9, 1.5, cadre="sy_bois_brun")
     p.fen([x1, 0.9, 8.4], 0, 6, 2.8, 2.1, 1.5, cadre="sy_bois_brun")
-    p.fen([8.6, 0.9, -0.6], 270, 2, 2.5, 1.8, 1.5, cadre="sy_beton")
+    for y in (2.1, -0.9):                                      # deux rangées de fenêtres sur le vide (photo)
+        p.fen([8.4, y, -0.6], 270, 2, 2.6, 2.2, 1.3, cadre="sy_bois_brun")
     p.texte([8.4, 3.4, z1 + 0.05], "RESTAURANT", 90.0, 0.34, BLANC)
     p.barre([10.6, 0.6, z1 + 0.3], [10.6, 6.6, z1 + 0.3], 0.18, "sy_galva")
     p.mur(-1.6, 1.6, z1, z1 + 1.6, -3.0, 0.0, "sy_sol")
@@ -1138,8 +1161,9 @@ def separer(pieces):
     return tot
 
 
-def ecrire(neufs):
-    """Remplace dans le complément les seuls édifices « sancy_tph_* » et matières « sy_* », par édition du texte."""
+def ecrire(neufs, prefixe="sancy_tph_", matieres=None, pref_mat="sy_"):
+    """Remplace dans le complément les seuls édifices `prefixe`* et matières `pref_mat`*, par édition du texte."""
+    matieres = MATIERES if matieres is None else matieres
     texte = COMPLEMENT.read_text(encoding="utf-8")                # (relu juste avant d'écrire)
     lignes = [json.dumps(dict(e, pieces=list(e["pieces"])), ensure_ascii=False, separators=(",", ":")) for e in neufs]
     dec = json.JSONDecoder()
@@ -1155,12 +1179,12 @@ def ecrire(neufs):
             if texte[i] == "]":
                 break
             e, j = dec.raw_decode(texte, i)
-            if not str(e.get("cle", "")).startswith("sancy_tph_"):
+            if not str(e.get("cle", "")).startswith(prefixe):
                 gardes.append(texte[i:j])
             i = j
         texte = texte[:et[0]] + "[\n  " + ",\n  ".join(gardes + lignes) + "\n ]" + texte[et[1]:]
     mt = _valeur(texte, "matieres")
-    mats = ",\n  ".join('"%s": %s' % (k, json.dumps(v)) for k, v in MATIERES.items())
+    mats = ",\n  ".join('"%s": %s' % (k, json.dumps(v)) for k, v in matieres.items())
     if mt is None:
         fin = texte.rstrip().rindex("}")
         texte = texte[:fin].rstrip() + ',\n "matieres": {\n  ' + mats + "\n }\n" + texte[fin:]
@@ -1174,7 +1198,7 @@ def ecrire(neufs):
             k, j = dec.raw_decode(texte, i)
             j = texte.index(":", j) + 1
             _, fin = dec.raw_decode(texte, j + len(texte[j:]) - len(texte[j:].lstrip()))
-            if not k.startswith("sy_"):
+            if not k.startswith(pref_mat):
                 gardes.append(texte[i:fin])
             i = fin
         texte = texte[:mt[0]] + "{\n  " + ",\n  ".join(gardes + [mats]) + "\n }" + texte[mt[1]:]
@@ -1209,11 +1233,20 @@ def regler():
     d["cables"]["tph6_charlannes"].update(pylones="chevalet_1975", sabot_pylone=9.5, alt_cables=[[0, 1151.45]])
     g = d["gares_decalees"]
     g["reculs_amont"].pop(S2, None)
-    g["reculs_amont"][S1] = 5.5
+    g["reculs_amont"].pop(S1, None)
     g["avances_aval"].pop(S2, None)
-    g["avances_aval"][S1] = 1.5
+    g["avances_aval"].pop(S1, None)
+    for bout in ("aval", "amont"):
+        x, z = GARES["s1_" + bout]["nez"]
+        d["lignes_ajoutees"][S1][bout] = [round(45.535 - z / 111195.0, 7), round(2.81 + x / 77976.7026, 7)]
     # (écrit par édition du texte : le reste du complément garde sa mise en page)
     texte = COMPLEMENT.read_text(encoding="utf-8")
+    # l'ancien : bouts de ligne aux nez de ses deux gares (LiDAR). « reculs_amont » ramène la gare vers l'aval : à 5,5 m il
+    # arrêtait la cabine, ses câbles et ses portillons 11 m devant la halle, dans le vide
+    for bout, nez in (("aval", GARES["s1_aval"]["nez"]), ("amont", GARES["s1_amont"]["nez"])):
+        deb = texte.index('"%s": {' % S1, _valeur(texte, "lignes_ajoutees")[0])
+        k = texte.index('"%s": [' % bout, deb)
+        texte = texte[:k] + '"%s": [%.7f, %.7f' % (bout, 45.535 - nez[1] / 111195.0, 2.81 + nez[0] / 77976.7026) + texte[texte.index("]", k):]
     dec = json.JSONDecoder()
     for table, cles in (("cables", (S2, S1, "tph6_charlannes")), ("gares_decalees", ("avances_aval", "reculs_amont"))):
         for cle in cles:
