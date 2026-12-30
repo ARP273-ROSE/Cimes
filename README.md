@@ -73,6 +73,6 @@ python -m pytest tests
 
 Code sous licence MIT. Cartes, relief et bâtiments : © les contributeurs d'OpenStreetMap (ODbL), IGN (Licence Ouverte
 Etalab 2.0), © swisstopo, Office fédéral de la statistique, Regione Autonoma Valle d'Aosta et Regione Piemonte (CC BY 4.0),
-données modifiées. Merci au site remontees-mecaniques.net et aux chaînes Gondelbahn Monde, lorirocks777 et AKSense - Zurich.
+données modifiées.
 
 Détail des sources, sons, polices et licences : [docs/CREDITS.md](docs/CREDITS.md).
