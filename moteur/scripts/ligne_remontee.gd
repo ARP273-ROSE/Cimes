@@ -5763,13 +5763,21 @@ func _fleche_affichee(d: float, montee: bool) -> float:
 	# (sans charges ponctuelles — téléskis, marche pulsée —, le nuanceur n'accroche aucun sommet : la pince reste sur le
 	# segment dessiné. 27/12/2026 : prolongé par la pente du sommet, il décrochait de 6 cm à mi-segment près des coudes)
 	var hj: float = (e[3] as PackedFloat32Array)[jp] if charges_ponctuelles_actives() else 0.0
-	if hj > 0.0 and absf(t[jp] - d) < hj:
+	if hj > 0.0 and absf(t[jp] - d) < hj and _anneau_libre(t[jp], d):
 		# sommet accroché sous la charge : y dessiné = y_sommet + pente × (d − d_sommet) − flèche(d)
 		var yd: float = (e[1] as PackedFloat32Array)[jp] + (e[2] as PackedFloat32Array)[jp] * (d - t[jp]) - _fleche(d, montee)
 		# (la pince part de point(s), interpolé LINÉAIREMENT entre les sommets de la boucle)
 		var ys: PackedFloat32Array = e[1]
 		return lerpf(ys[j - 1], ys[j], (d - t[j - 1]) / (t[j] - t[j - 1])) - yd
 	return lerpf(_fleche(t[j - 1], montee), _fleche(t[j], montee), (d - t[j - 1]) / (t[j] - t[j - 1]))
+
+
+## Le nuanceur ne fait glisser un anneau que sous une charge de SA portée, et jamais l'anneau posé sur l'appui. Sans cette
+## règle ici, la pince suivait la pente d'un anneau resté en place : au passage d'un pylône, sur moins de 1,5 m, elle quittait
+## le câble (35 cm sur une ligne d'essai cassée net au pylône ; 30/12/2026, banc_pinces).
+func _anneau_libre(t: float, d: float) -> bool:
+	var ip: int = _portee_de(d)
+	return ip >= 0 and t > _appuis[ip] + 0.01 and t < _appuis[ip + 1] - 0.01
 
 
 ## Flèche locale (m, vers le bas) en d sur un brin : même calcul que le shader.

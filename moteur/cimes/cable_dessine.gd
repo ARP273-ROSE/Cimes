@@ -151,7 +151,7 @@ static func _fleche(u: Dictionary, d: float, montee: bool, zc: float) -> float:
 
 static func _accrocher(u: Dictionary, d: float, montee: bool, h: float, zc: float) -> float:
 	var x: Vector2 = _portee(u, d)
-	if h <= 0.0 or x.x > x.y:
+	if h <= 0.0 or x.x > x.y or d < x.x + 0.01 or d > x.y - 0.01:
 		return d
 	var zl: Vector2 = u["zone_loc"]
 	if u["zone_mode"] and not (x.x >= zl.x - 1e-3 and x.y <= zl.y + 1e-3):

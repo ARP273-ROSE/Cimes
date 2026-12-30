@@ -297,7 +297,10 @@ double NoyauRemontee::fleche_affichee(double d, bool montee, double onde_amp, do
 	const size_t jp = std::abs(t[j] - d) < std::abs(d - t[j - 1]) ? j : j - 1;
 	const double hj = sommets_demi[b][jp];
 	const double u = (d - t[j - 1]) / (t[j] - t[j - 1]);
-	if (hj > 0.0 && std::abs(t[jp] - d) < hj) {
+	// (seulement s'il est dans la portée de la charge et pas sur l'appui : LigneRemontee._anneau_libre)
+	const int ipd = portee_de(d);
+	const bool libre = ipd >= 0 && t[jp] > appuis[ipd] + 0.01 && t[jp] < appuis[ipd + 1] - 0.01;
+	if (hj > 0.0 && libre && std::abs(t[jp] - d) < hj) {
 		const double yd = sommets_y[b][jp] + sommets_pente[b][jp] * (d - t[jp]) - fleche(d, montee, onde_amp, onde_t, a_montee);
 		const double ys = sommets_y[b][j - 1] + (sommets_y[b][j] - sommets_y[b][j - 1]) * u;
 		return ys - yd;

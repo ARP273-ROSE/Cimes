@@ -233,6 +233,9 @@ float accrocher(float d, bool montee, float h, float zc) {
 			break;
 		}
 	}
+	if (d < x1 + 0.01 || d > x2 - 0.01) {
+		return d;       // (l'anneau posé sur l'appui y reste ; même règle que LigneRemontee._anneau_libre)
+	}
 	bool locale = zone_mode && x1 >= zone_loc.x - 1e-3 && x2 <= zone_loc.y + 1e-3;
 	int n = (zone_mode && !locale) ? 0 : (montee ? n_charges_m : n_charges_d);
 	float res = d;
