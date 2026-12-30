@@ -20,6 +20,7 @@ extends RefCounted
 
 var lg: LigneRemontee
 
+const Logos: GDScript = preload("res://scripts/logos_remontees.gd")
 const ParcoursDepart: GDScript = preload("res://scripts/parcours_depart.gd")          # tracé de la file d'attente
 const DECALE_FILE_TKD: float = 0.55   # bord intérieur de la file des TKD, à côté de l'axe du départ (sous le magasin)
 const DECALE_FILE_TKE: float = 1.35   # celle des enrouleurs : au-delà des jambes de la gare et des archets qui font le tour
@@ -875,14 +876,33 @@ func _depart(g: Node3D, znez: float, zc: float) -> void:
 	RemonteeKit.boite_en(g, Vector3(0.10, 0.10, 0.02), Vector3(xf, yf + 1.67, zf + 0.08), "rouge_val")
 	RemonteeKit.boite_en(g, Vector3(0.22, 0.22, 0.16), Vector3(xf, yf + 1.15, zf), "jaune_securite")
 	RemonteeKit.cylindre(g, 0.06, 0.06, 0.05, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(xf, yf + 1.15, zf + 0.09)), "rouge_val", 12)
-	# panneau « départ » à CÔTÉ de la file, sur leur poteau (avant : à cheval sur le filet)
+	# panneau « départ » et logo de la station à CÔTÉ de la file, sur leur poteau (avant : à cheval sur le filet)
 	var zp3: float = pc.q.z + ParcoursDepart.Z_ENTREE - 0.3
 	var xp3: float = c_ext + sx * 0.95
 	plaque(g, "DÉPART\n%s" % lg.nom_court(), 56, Color(0.08, 0.20, 0.55), Vector3(xp3, _gy(g, xp3, zp3) + 1.6, zp3), _gy(g, xp3, zp3))
+	_logo_station(g, Vector3(xp3, _gy(g, xp3, zp3), zp3))
 	# borne de contrôle des forfaits, dans la file, contre le filet extérieur
 	var bo: Vector2 = pc.borne()
 	Abords.borne_forfait(g, Vector3(bo.x, _gy(g, bo.x, bo.y), bo.y), 0.0)
 	_cabane(g, Vector3(xb + sx * x_cabane(), 0, q.z + 2.5), sx)
+
+
+## Logo de la station (LogosRemontees : fiche de la ligne, sinon du secteur) sur un panneau au-dessus de « DÉPART », face à
+## la file. Le premier de la fiche est celui de la station ; le constructeur, relevé sur des télésièges, n'est pas repris.
+## ESTIMÉ : aucune photo de téléski ne montre la place ni la taille.
+func _logo_station(g: Node3D, pied: Vector3) -> void:
+	var fiche: Array = Logos.liste("gare", String(lg.name), lg.quartier)
+	if fiche.is_empty():
+		return
+	var logo: String = String(fiche[0][0])
+	var t: Vector3 = Vector3(0.80, 0.42, 0.03)
+	var c: Vector3 = pied + Vector3(0, 2.25, 0)
+	var l: float = Logos.largeur_dans(logo, 0.70, t.x - 0.08, t.y - 0.08)
+	if l <= 0.0:
+		return
+	RemonteeKit.boite_en(g, t, c, "peinture_anthracite" if logo.ends_with("_blanc") else "blanc_plaque")
+	RemonteeKit.barre(g, pied + Vector3(0, 0, -t.z), c + Vector3(0, t.y * 0.5, -t.z), 0.03, "peinture_gris", 6)
+	Logos.poser_groupe(g, [[logo, c + Vector3(0, 0, t.z * 0.5), Vector3.BACK, l]])
 
 
 ## Arrivée : fanions de l'aire de lâcher et panneau « lâchez la perche ».
