@@ -128,6 +128,32 @@ func tension_h() -> float:
 	return float(reglage("tension_h", 1100000.0))
 
 
+## Porteurs ancrés aux deux bouts, sans contrepoids (réglage « porteurs_ancres », seulement si une source le dit). La
+## tension horizontale n'est alors PAS constante : la cabine creuse le câble, qui ne peut s'allonger que de son
+## élasticité — sa tension monte, et la flèche augmente bien moins que sous contrepoids. `tension_h` : tension à vide.
+func porteurs_ancres() -> bool:
+	return bool(reglage("porteurs_ancres", false))
+
+
+## Tension horizontale d'une voie ancrée, une charge P (N) à a et b mètres des deux appuis d'une portée (câble de poids
+## q N/m, à la tension H0 à vide) : même longueur de câble à l'allongement élastique près,
+##   ½·(q²l³/12 + P·q·a·b + P²ab/l)/H² − ½·(q²l³/12)/H0² = l·(H − H0)/(E·A)
+## (∫ y'² de la poutre équivalente ; A : section d'acier tirée du poids, E 160 GPa pour un câble clos, ESTIMÉ).
+static func tension_ancree(p: float, a: float, b: float, q: float, h0: float) -> float:
+	var l: float = a + b
+	if p <= 0.0 or l < 1.0 or a <= 0.0 or b <= 0.0:
+		return h0
+	var ea: float = 1.6e11 * q / 9.81 / 7850.0
+	var c0: float = q * q * l * l * l / 12.0
+	var c: float = c0 + p * q * a * b + p * p * a * b / l
+	var h: float = h0 * sqrt(c / c0)
+	for _i in range(12):
+		var f: float = 0.5 * c / (h * h) - 0.5 * c0 / (h0 * h0) - l * (h - h0) / ea
+		var g: float = -c / (h * h * h) - l / ea
+		h -= f / g
+	return h
+
+
 ## Places d'une cabine (fiches) : 80 au Fornet, 115 à la Grande Motte.
 func places_cabine() -> int:
 	return int(reglage("places", 115))
@@ -1727,6 +1753,9 @@ func _charges_ponctuelles() -> void:
 	if _mat_cable == null or _n_appuis < 2:
 		return
 	var listes: Array = [[], []]
+	var ancres: bool = porteurs_ancres()
+	if ancres:
+		_w_veh = [0.0, 0.0]
 	for i in range(2):
 		var d: float = _vehicules[i][1]
 		# sur un sabot, la cabine est portée par le sabot : pas de flèche (ni pour le chariot ni pour le câble)
@@ -1737,8 +1766,15 @@ func _charges_ponctuelles() -> void:
 			# seul point au milieu du chariot — le porteur s'arrondit sous le chariot au lieu de casser en V
 			var zs: Array = _z_paires()
 			var c0: float = _cos_voie(d, i == 0)
+			var h_c: float = _tension
+			if ancres:
+				# (tension du moment, et le poids du câble qui creuse d'autant moins : terme réparti négatif)
+				var ipa: int = _portee_de(d)
+				var q_c: float = _tension / maxf(_a_montee if i == 0 else _a_descente, 1.0)
+				h_c = tension_ancree(poids_cabine(i), d - _appuis[ipa], _appuis[ipa + 1] - d, q_c, _tension)
+				_w_veh[i] = q_c * (1.0 / _tension - 1.0 / h_c)
 			for z in zs:
-				listes[i].append(Vector2(d - float(z) * c0, poids_cabine(i) / _tension / float(zs.size())))
+				listes[i].append(Vector2(d - float(z) * c0, poids_cabine(i) / h_c / float(zs.size())))
 	_charges = listes
 	# même flèche pour le chariot (_fleche) que pour le câble dessiné (nuanceur) : les cabines flottaient
 	# jusqu'à 24 m au-dessus des porteurs à mi-portée (retour d'utilisateur, 11/11/2026)
@@ -1761,6 +1797,8 @@ func _charges_ponctuelles() -> void:
 		for m in _mats_charges():
 			m.set_shader_parameter("charges_m" if k == 0 else "charges_d", PackedVector4Array(packs))
 			m.set_shader_parameter("n_charges_m" if k == 0 else "n_charges_d", l2.size())
+			if ancres:
+				m.set_shader_parameter("w_m" if k == 0 else "w_d", _w_veh[k])
 
 
 func _mats_charges() -> Array:
@@ -2884,8 +2922,8 @@ func appel_cable(brin: String, cote: float = 0.0) -> float:
 		return s_m * (float(_u[0]) + float(_u[1]))
 	var montee: bool = cote == 0.0 or signf(cote) == signf(_x_brin(true))
 	var i: int = 0 if montee else 1
-	if i >= _vehicules.size() or _n_appuis < 2:
-		return 0.0
+	if i >= _vehicules.size() or _n_appuis < 2 or porteurs_ancres():
+		return 0.0                          # (porteurs ancrés : aucun contrepoids ne bouge)
 	var d: float = _vehicules[i][1]
 	if d <= _appuis[0] or d >= _appuis[_n_appuis - 1]:
 		return 0.0
