@@ -1636,3 +1636,5 @@ d'origine restent dans le dossier de documents du projet, hors dépôt.
 - Tignes : vrais clics sur le pupitre, images, arrêt du TSD4 Bellevarde.
 - Fluidité au Sancy (un passage de chaque) : 23,5 -> 31,7 images par seconde, mais ce passage contenait aussi des morceaux non reportés ; attendre q2_rc1 et q2_rc2. Ensuite, téléskis débrayables dans le module C++, après les arbres.
 - Question à poser : réglage « 30 images régulières », éteint par défaut ?
+- La Grave, tronçon du bas : cabines remplacées en 2019 par des Sigma EVO6 de 6 places (reportage et photos) ; le jeu met une petite caisse commune à 4 places. À faire : vraie caisse à 6 places et chariot en V sombre à deux grands galets blancs. Après la Perdrix 1974, non bloquant pour la 0.2.39.
+- Pinces : écart juste après un pylône corrigé (b14a104). Restent au-dessus de 1 cm : ligne de service de l'Aiguille du Midi (35 cm), funitels 3 Vallées et Thorens après une urgence (22 et 19 cm), Plancerts (22 cm), Panoramic (8 cm), quelques téléskis ; quatre stations à mesurer.
