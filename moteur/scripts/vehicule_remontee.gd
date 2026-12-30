@@ -1174,6 +1174,9 @@ func ouvrir_pince(t: float) -> void:
 	if t == _etat_anim[0]:
 		return
 	_etat_anim[0] = t
+	if _pince != null and _pince.has_meta("pince_vis") or not _machoires.is_empty() and (_machoires[0] as Node3D).has_meta("z"):
+		Cabine1974.animer(_machoires, t)          # (pinces à vis de 1974)
+		return
 	# pièce mobile (mors et bras) tournée autour de l'articulation ; ressorts entre leurs coupelles (PinceCable)
 	# (pince fixe : rien ne bouge ; gabarit de la famille sur la pièce mobile, PinceCable.geo)
 	var mm: Node3D = _machoire if _machoire != null or _machoires.is_empty() else _machoires[0]
@@ -2031,7 +2034,7 @@ func _z_place_cabine() -> float:
 
 ## Petite cabine de télécabine pulsée (caisse réduite, PLACES_PULSE places).
 func petite_cabine() -> bool:
-	return sans_tige and famille.begins_with("cabine") and famille != "cabine_3s" and famille != "cabine_tph"
+	return sans_tige and famille.begins_with("cabine") and famille != "cabine_3s" and famille != "cabine_tph" and not Cabine1974.est(modele_cabine)
 
 
 ## Échelle de la caisse dans le repère du véhicule (1 sauf la petite cabine du pulsé et les places de la fiche).
@@ -3102,7 +3105,7 @@ func bulle(t: float) -> void:
 # --- cabines -------------------------------------------------------------------------
 
 func _cabine() -> void:
-	pivot = _attache_debrayable() if not sans_tige else A108_PIVOT
+	pivot = _attache_debrayable() if not sans_tige or Cabine1974.est(_glb_caisse()) else A108_PIVOT
 	if not sans_tige:
 		_tige_guidage()
 		_oeil_bras()
@@ -3111,7 +3114,9 @@ func _cabine() -> void:
 	# suspente (plans CWA de l'Omega V, Wikimedia Commons) : de la pince elle
 	# descend à l'extérieur, se cintre vers l'intérieur et finit en poutre
 	# horizontale posée sur le toit par deux pieds
-	if sans_tige:
+	if sans_tige and Cabine1974.est(_glb_caisse()):
+		Cabine1974.suspente(self, hs)
+	elif sans_tige:
 		# pince fixe du pulsé (Panoramic) : bras en C, tube gris clair cintré — il part du côté de la pince, s'écarte du
 		# câble en arc de cercle et revient au milieu du toit (vidéos de la ligne, 11/12/2026 : le C laisse passer le
 		# sabot du pylône suspendu entre la cabine et le câble ; ESTIMÉ : rayon, section)
@@ -3693,7 +3698,7 @@ static func _maillages_glb(nom: String, fam: String, teinte_: String) -> Diction
 	if CabineModerne.est(nom):
 		return CabineModerne.maillages(nom, fam, teinte_)
 	if Cabine1974.est(nom):
-		return Cabine1974.maillages(fam, teinte_)
+		return Cabine1974.maillages(fam, teinte_, nom)
 	var cle: String = "glb|" + nom + "|" + fam + "|" + teinte_
 	_caches_verrou.lock()
 	var deja: Dictionary = _cache_cabines.get(cle, {})
