@@ -164,6 +164,11 @@ func _ph_pousser() -> void:
 	if _t < 150:
 		return
 	var z: float = b.to_local(sk.global_position).z
+	for i in range(sk.get_slide_collision_count()):
+		var c: KinematicCollision3D = sk.get_slide_collision(i)
+		var o: Object = c.get_collider()
+		print("  contre %s en %s (repère de la banderole), normale %s" % [o.get_path() if o is Node else str(o),
+			b.to_local(c.get_position()).snapped(Vector3.ONE * 0.01), (b.global_transform.basis.inverse() * c.get_normal()).snapped(Vector3.ONE * 0.01)])
 	if _cote == 0:
 		_verif("%s : le joueur du dehors est arrêté par la toile" % _lg.name, z > 0.1 and z < 2.0, "à %.2f m devant, piques %s" % [z, _piques])
 		_verif("%s : une pique quand il insiste" % _lg.name, "RANG_BANDEROLE_FORCEE" in _piques, "")
