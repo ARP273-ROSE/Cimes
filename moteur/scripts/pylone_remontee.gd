@@ -820,15 +820,24 @@ func _train_structure(c: Array) -> void:
 ## télécabine de Lognan, d'après ses photos de pylônes de télécabine : avant, 0,6 m plus longue que le train et posée sur
 ## la traverse ; sur le modèle acheté, celles du modèle, 7 m de long et 1,45 m sous le câble, au niveau du toit des
 ## cabines). Largeur 0,75 m et jeu de 0,22 m aux galets : ESTIMÉS sur les photos.
-func _passerelle_train(tete: Node3D, dessous: Array, _dessus: Array, dy: float, ext: float, L: float, y_trav: float) -> void:
+func _passerelle_train(tete: Node3D, dessous: Array, dessus: Array, dy: float, ext: float, L: float, y_trav: float) -> void:
 	var lc: float = maxf(L, 0.0) + 2.0 * R_GALET
 	var y_p: float = -(dy + R_GALET) if not dessous.is_empty() else -0.25
+	# tête du modèle : caillebotis sous la traverse, qui est au niveau du train (photos), garde-corps interrompu devant elle
+	var sous: bool = _tsd and not dessous.is_empty() and dessus.is_empty()
+	if sous:
+		y_p = minf(y_p, y_trav - 0.02 * _k_tsd - 0.06)
 	var xo: float = -ext * 0.22                  # bord côté galets
 	var xi: float = -ext * 0.97                  # bord côté fût
 	var nv: Node3D = _n
 	_n = tete
 	_passerelle(Vector3((xo + xi) * 0.5, y_p, 0), Vector3(absf(xi - xo), 0.0, lc))
-	_rambarde(Vector3(xi, y_p, -lc * 0.5), Vector3(xi, y_p, lc * 0.5), 1.0)
+	var z_t: float = 0.46 * _k_tsd               # demi-longueur de la traverse, le long du câble
+	if not sous:
+		_rambarde(Vector3(xi, y_p, -lc * 0.5), Vector3(xi, y_p, lc * 0.5), 1.0)
+	elif lc * 0.5 > z_t + 0.25:
+		for sz in [-1.0, 1.0]:
+			_rambarde(Vector3(xi, y_p, sz * z_t), Vector3(xi, y_p, sz * lc * 0.5), 1.0)
 	for sz in [-1.0, 1.0]:
 		_rambarde(Vector3(xi, y_p, sz * lc * 0.5), Vector3(-ext * 0.40, y_p, sz * lc * 0.5), 1.0)
 	# suspentes : du bord intérieur à la traverse (dessous de la traverse du modèle ; dessus de la traverse dessinée)
@@ -1768,7 +1777,7 @@ func _galets_enroules(montee: bool) -> void:
 ## brides boulonnées entre eux), pied et massif, échelle (montants, échelons). Les trains de galets restent ceux du
 ## moteur (galets, paires, palonniers, poutre maîtresse, roues tournantes ; retour d'utilisateur du 17/12/2026 :
 ## « garde nos galets »), posés sur le câble comme avant ; leurs consoles montent au pivot du bout de la traverse.
-## Tête à l'échelle de la voie (voie du modèle 6,30 m, de 0,7 à 1,4 fois), juste au-dessus des trains.
+## Tête à l'échelle de la voie (voie du modèle 6,30 m, hauteur et longueur de 0,7 à 1,4 fois), au niveau des trains.
 const MODELE_TSD: String = "pylone_tsd"
 static var sans_modele: bool = "--sans-pylone-modele" in OS.get_cmdline_user_args()
 ## Cotes du modèle (m, après mise à l'échelle ; sorties de m24_pylone_tsd.py).
@@ -1789,12 +1798,17 @@ const TSD_ECH_ECHELON: float = 0.0431
 var _tsd: bool = false
 var _k_tsd: float = 1.0
 var _y_h_tsd: float = 0.0        # origine de la tête du modèle (pivots des trains), repère du mât
-## Pivot du bout de traverse au-dessus de l'axe du câble : train porteur ; train de compression (au-dessus des galets).
-## Tête au plus bas que permet le passage des véhicules (retour d'utilisateur du 18/12/2026 : « les galets pendent trop
-## bas sous la traverse ») : banc_pylones_modele, Les 3 Vallées, garde tête ↔ véhicules 0,08 m (TCD) et 0,11 m (TSD)
-## à 0,15 ; 0,22 à 0,24 m à 0,45 (avant). --tsd-pivot=H pour essayer une autre hauteur.
-static var TSD_PIVOT_SUPPORT: float = _arg_flottant("--tsd-pivot=", 0.15)
-const TSD_PIVOT_COMPRESSION: float = 0.35
+## Traverse au niveau des trains de galets, son pivot dans l'axe de la poutre maîtresse : sous le câble pour un train
+## porteur, au-dessus pour un train de compression, le portique de levage au-dessus du tout (retour d'essai du
+## 30/12/2026, siège bloqué par la console : « remonte le support des galets au niveau de la tête horizontale des
+## pylônes, et pas accroché en dessous, regarde les photos » ; photos de reportages Poma — avant, tête au-dessus du
+## câble, 0,15 m, le train pendu à sa console). --tsd-pivot=H pour essayer une autre hauteur (m au-dessus du câble).
+static var TSD_PIVOT_SUPPORT: float = _arg_flottant("--tsd-pivot=", -(R_GALET + R_CABLE + 0.36))
+## Point le plus écarté de la tête du modèle, et son retrait en dedans du câble : à côté du train de galets (axes compris,
+## 0,18 m de demi-épaisseur), jamais dedans (retour d'essai du 30/12/2026 : « ton support traverse les galets »).
+const TSD_BOUT_X: float = 3.11
+const TSD_RETRAIT: float = 0.28
+var _kx: float = 1.0
 
 
 static func _arg_flottant(cle: String, defaut: float) -> float:
@@ -1968,15 +1982,30 @@ func _phases_tsd() -> Array:
 	]
 
 
+## Échelle de la tête en travers : à la voie de la ligne, sans borne (l'échelle bornée laissait la traverse d'une voie
+## étroite dépasser de 25 cm au-delà du câble, dans le passage des sièges).
+func _kx_tsd() -> float:
+	return _kx
+
+
+func _caler_kx_tsd() -> void:
+	# (ligne coudée : paires décalées vers le fût)
+	var dec: float = 0.0
+	for montee in [true, false]:
+		for e in _paires[montee]:
+			dec = maxf(dec, -signf(_x_brin(montee)) * (e[1] as Vector3).x)
+	_kx = (voie * 0.5 - TSD_RETRAIT - dec) / TSD_BOUT_X
+
+
 ## Pivot du bout de traverse du côté de la tête `tete`, repère du mât.
 func _tsd_bras(tete: Node3D, y_h: float) -> Vector3:
-	return Vector3(signf(tete.position.x) * TSD_PIVOT_X * _k_tsd, y_h, 0.0)
+	return Vector3(signf(tete.position.x) * TSD_PIVOT_X * _kx_tsd(), y_h, 0.0)
 
 
-## Tête du modèle à la hauteur où chaque pivot de bout de traverse est au moins à TSD_PIVOT_SUPPORT au-dessus du câble
-## (au-dessus des galets et de la console d'un train de compression), puis le fût.
+## Tête du modèle à la hauteur où chaque pivot de bout de traverse est au moins à celle du pivot de son train, puis le fût.
 func _tete_tsd(mat: Node3D) -> void:
 	var k: float = _k_tsd
+	_caler_kx_tsd()
 	var y_h: float = hauteur_cable() + 0.5
 	for _it in range(5):
 		var manque: float = -INF
@@ -1985,13 +2014,13 @@ func _tete_tsd(mat: Node3D) -> void:
 			var P: Vector3 = tete.transform.affine_inverse() * (_xf_tete * _tsd_bras(tete, y_h))
 			var besoin: float = TSD_PIVOT_SUPPORT
 			if not (t[3] as Array).is_empty():
-				besoin = float(t[4]) + 0.36 + TSD_PIVOT_COMPRESSION
+				besoin = float(t[4]) + 0.36
 			manque = maxf(manque, besoin - P.y)
 		if manque == -INF:
 			break
 		y_h += manque
 	_y_h_tsd = y_h
-	_tsd_mi(mat, _tsd_maille("tete", "galva_pylone"), Transform3D(Basis.from_scale(Vector3(k, k, k)), Vector3(0, y_h, 0)), "TeteModele")
+	_tsd_mi(mat, _tsd_maille("tete", "galva_pylone"), Transform3D(Basis.from_scale(Vector3(_kx_tsd(), k, k)), Vector3(0, y_h, 0)), "TeteModele")
 	_fut_tsd(mat, y_h + TSD_HAUT_FUT * k)
 
 

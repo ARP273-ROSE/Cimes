@@ -233,7 +233,7 @@ func _mesurer_garde(py: PyloneRemontee) -> void:
 	if py._tsd:
 		# (maillage de la tête du modèle tel que posé : le nœud peut être fondu dans la fusion du pylône)
 		var k: float = py._k_tsd
-		var tm_xf: Transform3D = py.global_transform * py._xf_tete * Transform3D(Basis.from_scale(Vector3(k, k, k)), Vector3(0, py._y_h_tsd, 0))
+		var tm_xf: Transform3D = py.global_transform * py._xf_tete * Transform3D(Basis.from_scale(Vector3(py._kx_tsd(), k, k)), Vector3(0, py._y_h_tsd, 0))
 		for brin in [true, false]:
 			var tete: Node3D = py.get_node_or_null("TeteMontee" if brin else "TeteDescente")
 			if tete == null:
