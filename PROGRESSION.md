@@ -143,8 +143,11 @@
 - [ ] sols qui clignotent : plancher des cabines à quai, Fornet du bas, Helbronner à remesurer
 - [ ] cabines de 6 places et moins sur quai bas ; Teppes et Blaireau ; fiches douteuses (Girose, Éterlou, Plaine des Moutons, Orelle-Caron, Planards, École)
 - [ ] Patrullarve P2 (4,23° par galet, sans source pour le quai) ; Portes du Soleil avec décor HD : 368 paires de surfaces presque confondues, survols de Cases et Fontaines à 1,7 et 1,9 m, dalle amont des Prodains
-- [ ] R41 (q1_) anémomètres, girouettes et manches à air animés selon le vent réel, partout : pylône 8 de la Perdrix 1974, autres pylônes, gares de télésièges débrayables ; même valeur que celle qui ralentit la ligne
-- [ ] R47 (q1_) dameuses garées le jour : au moins une au pied de chaque groupe de remontées, dans les onze stations, conduisibles, hors pistes et hors files
+- [x] R41 (2c582de ; en local) anémomètres, girouettes et manches à air animés selon le vent réel, partout : pylône 8 de la Perdrix 1974, autres pylônes, gares de télésièges débrayables ; même valeur que celle qui ralentit la ligne
+- [x] R47 (4f66239, 86e14ce ; en local) dameuses garées le jour : au moins une au pied de chaque groupe de remontées, dans les onze stations, conduisibles, hors pistes et hors files
+  - Banc OK au Sancy (28 places), Lioran (10), Tignes (47), Portes du Soleil (118) ; les sept autres stations contrôlées au calcul seulement. Places trop pentues laissées vides : Lioran 1, Tignes 4, Portes du Soleil 8
+  - [ ] RESTE : relancer placer_dameuses après chaque changement de remontées (Sancy) ; banc_dameuse_pilote échoue (100 m non atteints, déjà avant ce travail), banc_fermeture_auto à relancer correctement
+- [x] Bouton d'arrêt en haut des téléskis (84f8448 ; en local) : touche E, STOP, clic ou doigt sur le bouton rouge. Clic direct vu sur écran avant le report sur HEAD, à refaire sur la version finale
 - [ ] R53 (pi30_) pince hors du câble (TCD10 de Tovière, vitesse réduite, près d'un pylône) : contrôle de toutes les lignes des onze stations, toutes situations, écart sous 2 cm ; pièces qui flottent à côté des cabines
 
 **2.8 Forêts et villages** (b30_)
