@@ -3024,6 +3024,9 @@ func _bulle_siege(siege: Node3D, W: float) -> void:
 			var pt: Vector3 = _bulle_point(lerpf(s_b - 0.30, s_b, float(k) / 5.0), sx * 0.42)
 			sangle.append(pt + (pt - _bulle_point(s_b * 0.5, sx * 0.42)).normalized() * 0.012)
 		RemonteeKit.tube(_bulle, sangle, 0.03, "noir_mat", 5)
+	# (Tignes – Val d'Isère seulement : cette plaque se voyait sur les bulles de toutes les stations, 30/12/2026)
+	if DonneesStation.id_station != "" and DonneesStation.id_station != "tignes-val-disere":
+		return
 	# décor du bandeau : « TIGNES » rouge au milieu, logo STGM (vague bleue) à chaque bout
 	var sm: float = lerpf(s_b, 1.0, 0.5)
 	for e in [["TIGNES", 0.0, 64, 0.0026, Color(0.78, 0.08, 0.08)], ["STGM", -0.76, 40, 0.0014, Color(0.10, 0.30, 0.65)], ["STGM", 0.76, 40, 0.0014, Color(0.10, 0.30, 0.65)]]:
