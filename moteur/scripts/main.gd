@@ -1405,9 +1405,8 @@ func aller_a_remontee(lg: LigneRemontee) -> void:
 		# la gare, on tombait dans la tour du téléski voisin — Signal 1 et 2)
 		var qd: Vector3 = lg.point_depart_teleski() if not lg._zones.is_empty() \
 			else Vector3(lg._x_brin(true), 0.0, LigneRemontee.l_gare_pour(lg.famille))
-		# (TKD : la file d'attente est à côté de l'axe du départ, sous lequel pend le magasin des perches)
-		var dx_file: float = signf(qd.x) * (TeleskiGare.DECALE_FILE_TKD + 1.0) if lg.famille == "perche_debrayable" else 0.0
-		p = xf * Vector3(qd.x + dx_file, 0.0, qd.z + 11.0)
+		# (la file d'attente est à côté de l'axe du départ, où pendent le magasin des perches ou la boucle des enrouleurs)
+		p = xf * (TeleskiGare.place_file(lg, 6.6) if not lg._zones.is_empty() else qd + Vector3(signf(qd.x) * (TeleskiGare.decale_file(lg) + 1.0), 0.0, 11.0))
 	var amont: Vector3 = -xf.basis.z
 	# (gare à l'étage : au pied de la rampe d'accès, tourné vers elle — GareSocle)
 	var pied_rampe: Vector3 = GareSocle.acces(lg)

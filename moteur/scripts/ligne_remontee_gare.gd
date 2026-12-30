@@ -2198,12 +2198,14 @@ func s_lancement() -> float:
 	return s_gare(true, x_arret(longueur_zone(true)))
 
 
-## Où le skieur attend la perche (repère de la ligne, sur la neige) : 0,6 m
-## derrière le lanceur, sous la perche qui en part.
+## Où le skieur attend sa perche (repère de la ligne, sur la neige) : au nez de la gare, Z_PRISE_TK derrière lui, là où la
+## pince arrive au-dessus de lui (LigneRemontee.ecart_prise). Avant (30/12/2026) : 1,8 m derrière le nez aux TKD, dans le
+## rideau des perches du magasin, et 4,6 m aux enrouleurs, sous la poulie.
+const Z_PRISE_TK: float = 0.3
+
+
 func point_depart_teleski() -> Vector3:
-	var sl: float = s_lancement()
-	var p: Vector3 = _point_cable(sl)[0]
-	p += vers_ligne_aval(Vector3(0, 0, 0.6))
+	var p: Vector3 = _point_cable(longueur_zone(true) - Z_PRISE_TK)[0]
 	p.y = _sol(p.x, p.z) + 0.02
 	return p
 

@@ -1204,7 +1204,9 @@ func _file_teleski(lg: LigneRemontee, delta: float, rangs_max: int, n_c: Array) 
 	var f: Vector3 = lg.global_transform.basis * Vector3(0, 0, -1)
 	f.y = 0.0
 	f = f.normalized()
-	var p0: Vector3 = pc0 - f * (RemonteesDomaine.RECUL_PERCHE + _recul_retour(lg, V_PATIN))
+	var p0: Vector3 = lg.global_transform * TeleskiGare.place_file(lg, 0.0)
+	p0.y = pc0.y
+	var recul: float = _recul_retour(lg, V_PATIN) / TeleskiGare.PAS_FILE
 	var vus: Dictionary = {}
 	for k in range(lg.tires_indices.size()):
 		if lg.tires_positions[k].distance_to(p0) < 12.0:
@@ -1229,7 +1231,8 @@ func _file_teleski(lg: LigneRemontee, delta: float, rangs_max: int, n_c: Array) 
 			rg += 6.0 * (1.0 - u)              # (celui qui arrive)
 		var n: int = 1 if not deux or hash([int(e["passes"]) + r, 5]) % 4 == 0 else 2
 		for k2 in range(n):
-			var p: Vector3 = p0 - f * (1.6 * rg) + lat * ((float(k2) - 0.5 * float(n - 1)) * 0.76)
+			var p: Vector3 = lg.global_transform * TeleskiGare.place_file(lg, rg + recul) + lat * ((float(k2) - 0.5 * float(n - 1)) * 0.76)
+			p.y = pc0.y
 			if p.distance_to(jp) < 1.4:
 				continue
 			_dessiner(_profil_skieur(hash([lg.get_instance_id(), int(e["passes"]) + r, k2])), Vector2(p.x, p.z), cap, 0.0, n_c)
