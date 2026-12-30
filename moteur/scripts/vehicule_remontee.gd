@@ -2912,19 +2912,19 @@ func _gc_modele() -> String:
 	return nom if not nom.is_empty() and Modeles3D.existe(nom) else ""
 
 
-## Goutte : axe HAUT, sur l'arceau de la suspente au-dessus des épaules (décision du 17/12/2026, comme les sièges à
-## garde-corps relevable : pivot sur le cadre) : 0,10 m au-dessus du haut de l'arceau de l'assise, dans son plan (z = 0),
-## soit 1,035 m au-dessus de l'assise ; barre à 0,92 m de l'axe, au-dessus des casques sur tout le relevage. Pièce du
-## modèle réduite à la barre, aux tiges et au repose-pieds (Cimes-modeles m29_gc_goutte_barre.py ; repère : l'ancien
-## œil bas, GC_OEIL_GOUTTE) ; bras dessinés de l'axe aux bouts de la barre, dans le plan x = ±GC_X_BRAS_GOUTTE (entre
-## les passagers et l'arceau), broche jusqu'à l'arceau. Écart mesuré aux passagers : 4 cm au plus près (0 à 120°).
-const GC_AXE_GOUTTE: Vector3 = Vector3(0.0, 0.10, 0.0)
-const GC_OEIL_GOUTTE: Vector3 = Vector3(0.0, -0.721, 0.2025)
-const GC_BOUT_BARRE_GOUTTE: Vector3 = Vector3(0.0, -0.751, -0.345)        # bout de la barre du modèle (repère Siege)
-## Relevé à 132° (85° avant le 19/12/2026 : barre à l'horizontale devant, à hauteur des têtes — sièges vides
-## « à l'envers » à l'essai 0.2.20) : barre 0,74 m au-dessus de l'axe, au-dessus des têtes, comme le e98 (137°) ;
-## plafonné à 132° pour 2 cm au plus par pas au banc (milieu de la pièce à 0,78 m de l'axe).
-const GC_RELEVE_GOUTTE: float = 2.30
+## Goutte : cadre de tube FERMÉ, aux coins ronds, articulé aux deux coins hauts du dossier (retour d'essai du 30/12/2026 :
+## « le garde-corps n'est pas accroché si haut, corrige sa forme et son point d'accroche » ; photos de reportages : gros
+## plan de l'axe, sièges vides de face, de côté et de dessous). Il passe entre les deux montants. Baissé : la barre devant
+## le ventre, l'autre bout du cadre derrière les dos. Relevé : la barre au-dessus du siège, l'autre bout derrière et sous
+## l'assise. Du milieu de la barre part UNE tige à embase, terminée par une traverse gainée de noir (repose-pieds), et un
+## embout noir de l'autre côté. Baissés : cotes du modèle acheté, barre 5 cm plus en avant pour passer devant les casques (0,18 m au-dessus de
+## l'assise, 0,42 m dessous), les corps assis sont calés dessus. Rayon des tubes, 3 places : ESTIMÉ.
+const GC_AXE_GOUTTE: Vector3 = Vector3(0.0, -0.64, 0.30)                  # repère Siege, assise à y −0,935
+const GC_BARRE_GOUTTE: Vector3 = Vector3(0.0, -0.111, -0.700)             # barre baissée, repère de l'axe
+const GC_PIED_GOUTTE: Vector3 = Vector3(0.0, -0.713, -0.880)              # traverse du repose-pieds, repère de l'axe
+const GC_ARRIERE_GOUTTE: float = 0.50                                     # de l'axe au bout arrière du cadre
+const GC_COIN_GOUTTE: float = 0.08                                        # rayon des coins
+const GC_RELEVE_GOUTTE: float = 1.92                                      # 110° : cadre relevé penché de 10° en arrière
 ## 4 places : le modèle n'a ni bras ni axe (barre et repose-pieds seuls, posés au ras de l'assise dans l'original,
 ## à travers les cuisses). Axe du dessin (tube du cadre en C, 0,54 m au-dessus de l'assise), barre 0,30 m au-dessus
 ## de l'assise et 0,50 m devant le bassin (repose-pieds 0,12 m sous l'assise, 0,72 m devant : devant les tibias, les
@@ -2935,30 +2935,53 @@ const GC4_BARRE_MODELE: Vector3 = Vector3(0.0, -0.025, -0.665) # le même dans l
 const GC4_DEMI_BARRE: float = 0.82
 
 
+func _garde_corps_goutte(siege: Node3D) -> void:
+	const M: String = "peinture_gris"
+	_gc.position = GC_AXE_GOUTTE
+	_gc_releve = GC_RELEVE_GOUTTE
+	var xb: float = 0.67 if places >= 3 else 0.44             # (entre les montants : faces à 0,48 et 0,71)
+	var av: Vector3 = GC_BARRE_GOUTTE
+	var u: Vector3 = av.normalized()
+	var ar: Vector3 = -u * GC_ARRIERE_GOUTTE
+	var pts: PackedVector3Array = PackedVector3Array()
+	# coins, dans l'ordre : [bout, côté, sens le long du cadre] ; le tour part et finit au milieu de la barre
+	pts.append(av)
+	for e in [[av, 1.0, 1.0], [ar, 1.0, -1.0], [ar, -1.0, -1.0], [av, -1.0, 1.0]]:
+		var c: Vector3 = (e[0] as Vector3) - u * GC_COIN_GOUTTE * float(e[2]) + Vector3(float(e[1]) * (xb - GC_COIN_GOUTTE), 0, 0)
+		for k in range(5):
+			# (de la barre vers le bras aux coins d'indice pair, du bras vers la barre aux autres)
+			var t: float = PI * 0.5 * k / 4.0
+			if float(e[1]) * float(e[2]) < 0.0:
+				t = PI * 0.5 - t
+			pts.append(c + u * GC_COIN_GOUTTE * float(e[2]) * cos(t) + Vector3(float(e[1]) * GC_COIN_GOUTTE * sin(t), 0, 0))
+	pts.append(av)
+	RemonteeKit.tube(_gc, pts, 0.015, M, 8)
+	# repose-pieds : embase en patte d'oie sous la barre, tige, traverse gainée ; embout de l'autre côté de la barre
+	# (3 places : deux tiges entre les places — ESTIMÉ — ; une seule au milieu passait dans le casque de la place centrale)
+	var v: Vector3 = (GC_PIED_GOUTTE - av).normalized()
+	for x in ([-0.21, 0.21] if places >= 3 else [0.0]):
+		var dx: Vector3 = Vector3(float(x), 0, 0)
+		for sx in [-1.0, 1.0]:
+			RemonteeKit.barre(_gc, av + dx + Vector3(sx * 0.05, 0, 0), av + dx + v * 0.07, 0.009, M, 6)
+		RemonteeKit.barre(_gc, av + dx, GC_PIED_GOUTTE + dx, 0.013, M, 8)
+		RemonteeKit.barre(_gc, av + dx - v * 0.012, av + dx - v * 0.055, 0.017, "caoutchouc", 8)
+	var demi: float = 0.50 if places >= 3 else 0.28
+	RemonteeKit.barre(_gc, GC_PIED_GOUTTE - Vector3(demi, 0, 0), GC_PIED_GOUTTE + Vector3(demi, 0, 0), 0.018, "caoutchouc", 8)
+	# axes : du coin haut du dossier au cadre
+	for sx in [-1.0, 1.0]:
+		var xd: float = xb - 0.055
+		RemonteeKit.barre(siege, Vector3(sx * xd, -0.66, 0.235), Vector3(sx * xd, GC_AXE_GOUTTE.y, GC_AXE_GOUTTE.z), 0.014, M, 8)
+		RemonteeKit.cylindre(siege, 0.021, 0.021, 0.075, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), GC_AXE_GOUTTE + Vector3(sx * (xb - 0.02), 0, 0)), M, 10)
+
+
 func _garde_corps_glb(siege: Node3D, nom: String, xe: float) -> void:
+	if est_goutte():
+		_garde_corps_goutte(siege)
+		return
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "GardeCorpsModele"
 	mi.mesh = _maillages_glb(nom, famille, teinte).get("garde_corps")
 	_gc.add_child(mi)
-	if est_goutte():
-		_gc.position = GC_AXE_GOUTTE
-		_gc_releve = GC_RELEVE_GOUTTE
-		mi.position = GC_OEIL_GOUTTE - GC_AXE_GOUTTE
-		var xb: float = 0.67 if places >= 3 else 0.44             # (bouts de la barre du modèle)
-		var bb: Vector3 = GC_BOUT_BARRE_GOUTTE - GC_AXE_GOUTTE
-		for sx in [-1.0, 1.0]:
-			# (bras entre les passagers et l'arceau ; 2 places : arceaux resserrés au rapport des montants depuis le
-			# 19/12/2026, faces internes à l'axe −0,419 et +0,498 — côté x− la goutte rentre déjà ; côtés échangés
-			# avec la goutte passée du côté de l'oreille de la pince, retour d'essai 0.2.21)
-			# (côté x− : 0,39 à l'axe, sous l'arceau qui rentre, puis 0,43 au coude, hors des épaules des passagers)
-			var xa: float = 0.665 if places >= 3 else (0.39 if sx < 0.0 else 0.46)
-			var xc: float = 0.43 if places < 3 and sx < 0.0 else xa
-			RemonteeKit.tube(_gc, PackedVector3Array([Vector3(sx * xa, 0, 0), Vector3(sx * xc, bb.y, bb.z + 0.11),
-				Vector3(sx * xb, bb.y, bb.z - 0.01)]), 0.018, "peinture_gris", 8)
-			# broche : du bras à l'arceau
-			RemonteeKit.cylindre(siege, 0.025, 0.025, 0.10, Transform3D(Basis(Vector3.FORWARD, PI * 0.5),
-				GC_AXE_GOUTTE + Vector3(sx * (xa + 0.04), 0, 0)), "peinture_gris", 10)
-		return
 	# pièce à l'échelle de la banquette (retour d'essai 0.2.20 : barre de 1,64 m sur toutes les banquettes) : siège du
 	# modèle, bras hors du cadre en C (xe + 0,10) et barre jusqu'à 0,14 m du bord ; siège dessiné (6 et 8 places, bulle),
 	# bras dans le plan du garde-corps dessiné (xe, en dedans des cadres latéraux) et barre jusqu'à eux
