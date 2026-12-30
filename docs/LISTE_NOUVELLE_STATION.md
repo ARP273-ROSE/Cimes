@@ -178,3 +178,10 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 30/12/2026 | sons et train en marche pendant le chargement, boutons du pupitre figés | étape 9 : pupitre essayé par clics, `banc_ouverture` |
 | 30/12/2026 | descente au Sancy à 23 images par seconde, saccades sous les skis | étape 9 : `banc_ski_regulier`, `banc_teleskis_cout` |
 | 30/12/2026 | Questions posées alors que la réponse était dans un reportage ou une vidéo ; téléskis doubles tous montés du même côté | étape 0 : reportage et chaîne d'abord, question en dernier |
+
+## Contrôles ajoutés le 30/12/2026
+
+- [ ] Pylônes : nombre égal à la fiche, places, hauteurs et voie relevées (photo ou laser) ; réglages `pylones_bas`, `masse_vehicule`, `tension_cable`. Aucun pylône au plafond sans mesure ni `raison_plafond` : `banc_audit_pylones --strict`, puis `banc_pylones_modele`, `banc_batteries`, `banc_degagement`
+- [ ] Voie de chaque ligne à sa vraie largeur (jamais 6,00 m par défaut sans le dire) : gares, quais et files suivent
+- [ ] Câbles : aucun changement de direction sans poulie ni galet, `banc_appuis_cable`
+- [ ] Neige : elle n'entre pas dans les bâtiments fermés, `banc_neige_abri` ; toiles et banderoles au vent, `banc_toiles_vent`
