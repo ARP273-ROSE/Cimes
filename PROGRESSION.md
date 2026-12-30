@@ -96,7 +96,8 @@
 - [ ] gel de 1,6 s à l'entrée du skieur (3 Vallées) ; temps d'affichage ; bâtiments des Portes du Soleil (+8,7 % d'appels) ; vérification et lecture du décor (7,5 s)
 - [ ] chargement, restes : gain du contrôle HD en parallèle ; une image de 1,2 s par chargement (la première ?) ; mémoire vive au pire 3,9 Go à Chamonix (à surveiller sur 8 Go) ; PC lent réel ; web : remontée voisine posée après l'écran
 - [ ] `ligne_remontee.gd` proche de sa taille limite : à découper
-- [ ] R51 (q2_) saccade légère du sol sous les skis alors que le PC n'est pas chargé : mesurer la régularité du défilement image par image, corriger la cause ; relevé de fluidité du 29/12 jamais arrivé au NAS : envoi à fiabiliser
+- [ ] R51 (q2_) saccade légère du sol sous les skis alors que le PC n'est pas chargé : mesurer la régularité du défilement image par image, corriger la cause ; relevé de fluidité du 29/12 jamais arrivé au NAS : envoi à fiabiliser. Relevé retrouvé sur le PC : 29 images par seconde au Sancy, fil principal 24,5 ms dont remontées 17,3 ms, carte graphique 6 ms seulement ; cible : fil principal sous 10 ms (p95). Une tâche de la file tournait en même temps : à refaire au repos ; file en pause quand l'utilisateur joue
+- [ ] R52 (in30_) Tignes – Val d'Isère comme les autres stations : boutons d'arrêt du pupitre de nouveau utilisables partout ; ni son ni départ du funiculaire pendant le chargement ; même interface et même pupitre partout, sans rien perdre du funiculaire
 
 **2.10 Publier la 0.2.39** : journal, aide, empreintes, suite complète, onze paquets, onze pages, essai de mise à jour ET d'installation neuve sous Windows (jamais faite pour la 0.2.38), message à la session du funiculaire
 

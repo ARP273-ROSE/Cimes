@@ -2208,7 +2208,7 @@ func _pique_meteo() -> void:
 		cle = "meteo_neige"
 	elif temp > 3.0:
 		cle = "meteo_doux"
-	elif Meteo.a_altitude("nuages", p.y) < 0.2 and temp > -10.0:
+	elif Meteo.a_altitude("nuages", p.y) < 0.2 and temp > -10.0 and float(etat_jour.get("h_soleil", 90.0)) > 5.0:   # (pas de grand soleil la nuit)
 		cle = "meteo_beau"
 	if cle == "":
 		return
