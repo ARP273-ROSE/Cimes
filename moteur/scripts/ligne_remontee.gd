@@ -419,6 +419,9 @@ func _reglages_trace() -> void:
 	# gare à tapis roulants et rampes (réglage « trainage ») : le câble passe plus bas que le rail des quais
 	if trainage == null and famille.begins_with("cabine") and reglage("trainage", null) is Dictionary:
 		trainage = GareTapis.new(self, reglage("trainage", {}))
+		marches = reglage("marches", {})
+		if not marches.is_empty():
+			cran = 1
 	if trainage != null:
 		H_CABLE_GARE += GareTapis.RELEVE - trainage.rampe
 	if jumelee != null and role == "bas" and not continu:
@@ -837,9 +840,27 @@ func occupation(montee: bool) -> float:
 	return float(_occ[0 if montee else 1])
 
 
+## Véhicule de la ligne, écrit au poste : celui de sa famille, ou la caisse d'époque du réglage « caisse » (reportages :
+## cabines ACL, filiale de Weber ; à la Perdrix, pince à vis tournée par des crémaillères, de marque incertaine — Müller ou
+## Girak selon la page ; pinces fixes à Charlannes et à la Meije).
+const CAISSES: Dictionary = {"annees70": "Cabine ACL-Weber de 1974, 6 places (pinces débrayables à vis)",
+	"annees70_vtt": "Cabine ACL-Weber de 1975, 6 places (pince fixe)", "annees70_marine": "Cabine ACL-Weber, 6 places (pince fixe)"}
+
+
+func description() -> String:
+	var c: String = String(reglage("caisse", ""))
+	if CAISSES.has(c):
+		return CAISSES[c]
+	if pulsee() and famille == "cabine_omega4":
+		return "Cabines par trains, %d places (pinces fixes)" % places_vehicule()      # (la famille d'emprunt annonçait « Omega IV, 8-10 places »)
+	return String(VehiculeRemontee.DESCRIPTIONS.get(famille, ["", 0, ""])[0])
+
+
 func places_vehicule() -> int:
 	if funitel():
 		return CabineFunitel.places(livree_ligne())
+	if CAISSES.has(String(reglage("caisse", ""))):
+		return 6                              # (banquette sur trois faces, reportages)
 	if pulsee() and famille.begins_with("cabine"):
 		return VehiculeRemontee.PLACES_PULSE          # (petite cabine du pulsé : VehiculeRemontee.petite_cabine)
 	if places_tc() > 0:
@@ -1761,6 +1782,17 @@ func _caler_periode() -> void:
 
 
 func _construire_table() -> void:
+	if not marches.is_empty() and _tabs.size() < 2:
+		# (les deux tables d'avance : la bascule se fait en marche, sans attente)
+		var k_v: int = cran
+		var l_t: Array = [null, null]
+		for k_m in [3 - k_v, k_v]:
+			vitesse = vitesse_cran(k_m)
+			_tabs = [0, 0]                       # (rappel plus bas : une seule table à la fois)
+			await _construire_table()
+			l_t[k_m - 1] = _tab_s
+		_tabs = l_t
+		return
 	_tab_s = PackedFloat32Array()
 	# (rempli à part puis posé d'un coup : personne ne lit une table à moitié faite pendant les pauses)
 	var tab: PackedFloat32Array = PackedFloat32Array()
@@ -3081,6 +3113,9 @@ func _poser_pylones() -> void:
 		py.dessin = PyloneFunitel.fiche(reglage("dessin_pylones", {}), d)       # (funitel, ou monocâble : PyloneTripode)
 		py.compo_montee = p.get("montee", [[8, "S"]])
 		py.compo_descente = p.get("descente", [[8, "S"]])
+		if trainage != null:
+			py.compo_montee = PyloneRemontee.contre_galets_aux_bouts(py.compo_montee)
+			py.compo_descente = PyloneRemontee.contre_galets_aux_bouts(py.compo_descente)
 		var e: float = 4.0
 		py.pente = atan2(y_cable(d + e) - y_cable(d - e), 2.0 * e)
 		# (croisement : les deux lignes partagent un fût à deux étages, droit)
@@ -3317,6 +3352,12 @@ func _cable() -> void:
 			elif not faits[kf]:
 				faits[kf] = true
 				pts.append_array(_trace_funitel(kf == 0, signf(q.x), q.y))
+			continue
+		if trainage != null and maxf(q.z, -L - q.z) > 0.0 and trainage.avance_roue(q.z > 0.0) > 0.0:
+			var kt: int = 0 if q.z > 0.0 else 1
+			if not faits[kt]:
+				faits[kt] = true
+				pts.append_array(trainage.trace_cable(kt == 0, signf(q.x), q.y))
 			continue
 		for st in [[0.0, l_gare], [-L, -L - l_gare]]:
 			var znez: float = st[0]
@@ -3771,9 +3812,6 @@ func _porteurs(parent: Node3D) -> void:
 			await _tube_cable(parent, pts, 0.0285, _mat_porteurs)
 
 
-const R_PORTEUR_PULSE: float = 0.024
-
-
 func _porteur_pulse(parent: Node3D) -> void:
 	_mat_porteurs = RemonteeKit.materiau_cable_tracteur(48.0)
 	_mat_porteurs.set_shader_parameter("lisse", true)
@@ -3815,6 +3853,9 @@ static func chariot_pulse(v: VehiculeRemontee) -> void:
 		pd.add_child(ch)
 	else:
 		v.add_child(ch)
+	if VehiculeRemontee.Cabine1974.est(v.modele_cabine):
+		VehiculeRemontee.Cabine1974.chariot(v, ch, DY_PORTEUR_PULSE, R_PORTEUR_PULSE)
+		return
 	# deux galets au-dessus du porteur, l'un derrière l'autre (Ø ≈ 0,3 m, ESTIMÉ). Chariot, flasques et pince SOMBRES
 	# et sans reflet métallique (photos et vidéos de la ligne : chariots noirs ; retour d'essai du 15/12/2026 : gris
 	# clair et métal à 0,3-0,85, ils renvoyaient le ciel et paraissaient blancs sur la page web)
@@ -3884,6 +3925,19 @@ func _peupler() -> void:
 ## Couleur des cabines, ligne par ligne, d'après les photos (les autres gardent celle de leur famille).
 
 
+## Pulsés dont chaque train est un dégradé (réglage « teintes_train » : une livrée par cabine, de la tête à la queue ;
+## « teinte_dernier » : celle du dernier train, d'une seule couleur).
+func _teinte_du_train(t: String) -> String:
+	var l: Array = reglage("teintes_train", [])
+	if l.is_empty() or not pulsee():
+		return t
+	var gr: int = maxi(int(_pulse("groupe", 3.0)), 1)
+	var i: int = _vehicules.size()
+	if i / gr == int(_pulse("trains", 12.0)) - 1 and not String(reglage("teinte_dernier", "")).is_empty():
+		return String(reglage("teinte_dernier", ""))
+	return String(l[(i % gr) % l.size()])
+
+
 func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	if famille == "perche_debrayable":
 		_au_magasin.append(s if magasin else -1.0)
@@ -3910,8 +3964,10 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	if famille == "cabine_omega4" and (cons.contains("doppelmayr") or cons.contains("garaventa")) and annee >= 2018 \
 			and places_tc() in [0, 10]:
 		v.modele_cabine = "telecabine_omega5"
-	if String(reglage("caisse", "")) == "annees70":
-		v.modele_cabine = VehiculeRemontee.Cabine1974.NOM
+	var epoque: String = String(reglage("caisse", ""))
+	if epoque.begins_with("annees70"):
+		v.modele_cabine = VehiculeRemontee.Cabine1974.NOM + epoque.trim_prefix("annees70")
+	v.teinte = _teinte_du_train(v.teinte)
 	if GareTcdModerne.ligne(self):
 		v.modele_cabine = GareTcdModerne.Cab.cle(places_tc())
 	# télécabines « œuf » 4 places des années 1960-1970 (Poma), d'après un modèle 3D s'il est là
@@ -4446,8 +4502,8 @@ func _creer_lointains() -> void:
 		if is_instance_valid(m):
 			m.queue_free()
 	_lointains = []
-	if _noyau == null or _vehicules.is_empty() or not _noyau.has_method("set_lointains"):
-		return
+	if _noyau == null or _vehicules.is_empty() or not _noyau.has_method("set_lointains") or not (reglage("teintes_train", []) as Array).is_empty():
+		return                               # (trains en dégradé : une seule cabine pour toutes effacerait les couleurs)
 	var v0: VehiculeRemontee = _vehicules[0][0]
 	# pose de repos : sans balancement ni inclinaison de la pince
 	var r_susp: Vector3 = v0._susp.rotation if v0._susp != null else Vector3.ZERO
@@ -4816,7 +4872,7 @@ func _lod_preparer() -> void:
 	if _lod_essaye:
 		return
 	_lod_essaye = true
-	if _vehicules.is_empty() or teleski() or not LigneRemontee.lod_voulu():
+	if _vehicules.is_empty() or teleski() or not LigneRemontee.lod_voulu() or not (reglage("teintes_train", []) as Array).is_empty():
 		return
 	var v0: VehiculeRemontee = _vehicules[0][0]
 	var cle: String = "%s|%s|%s|%s|%s" % [v0.famille, v0.livree, v0.teinte, str(v0.pince_a108), v0.style_tph]
@@ -5278,6 +5334,8 @@ func _etape_gdscript(delta: float) -> void:
 	if not nav.is_empty():
 		FunitelMarche.avancer(self, vitesse * regime() * delta)
 	var t_boucle: float = (_tab_s.size() - 1) * 0.05
+	if _cadence_a_refaire:
+		_cadencer(delta, t_boucle)
 	for i in range(_vehicules.size() if nav.is_empty() else 0):
 		if tkd and _au_magasin[i] >= 0.0 or rangement != null and rangement.tient(self, i):
 			continue
@@ -5291,7 +5349,7 @@ func _etape_gdscript(delta: float) -> void:
 				_temps_s.fill(-1.0)
 			if _temps_s[i] != s:
 				_temps_t[i] = _t_de_s(s)
-			_temps_t[i] = fposmod(_temps_t[i] + regime() * delta, t_boucle)
+			_temps_t[i] = fposmod(_temps_t[i] + regime() * delta * (_rythme[i] if _cadence_a_refaire and i < _rythme.size() else 1.0), t_boucle)
 			var s_t: float = _s_de_t(_temps_t[i])
 			_vehicules[i][1] = s_t
 			_temps_s[i] = s_t
@@ -5926,6 +5984,74 @@ var vitesse_reelle: float = -1.0               # m/s au câble (-1 : pas encore 
 var v_recul: float = 0.0
 
 
+## Appareil à deux marches (réglage « marches », avec « trainage ») : {"vitesses": [petite, grande] (m/s), "secours": m/s,
+## "vent": [arrêt en petite, en grande]}. `cran` vaut alors 1 (petite) ou 2 (grande), et `vitesse` est celle de la marche
+## choisie : lanceur, ralentisseur, tour de chaîne et table de parcours sont ceux de cette vitesse. Les cabines gardent
+## leur place à la bascule ; les tapis, à commande indépendante, refont ensuite l'écart (_cadencer).
+var marches: Dictionary = {}
+var _tabs: Array = []                          # table de parcours de chaque marche
+var _cadence_a_refaire: bool = false
+var _t_cadence: float = 0.0
+var _rythme: PackedFloat32Array = PackedFloat32Array()
+
+
+func part_cran(k: int = -1) -> float:
+	return 1.0 if not marches.is_empty() else float(CRANS[cran if k < 0 else k])
+
+
+## Vitesse du câble à un cran du pupitre (m/s).
+func vitesse_cran(k: int) -> float:
+	return float((marches["vitesses"] as Array)[clampi(k, 1, 2) - 1]) if not marches.is_empty() else vitesse * float(CRANS[k])
+
+
+func nom_cran(k: int) -> String:
+	return ["", "PETITE VITESSE", "GRANDE VITESSE"][clampi(k, 1, 2)] if not marches.is_empty() else String(NOMS_CRANS[k])
+
+
+func _changer_marche() -> void:
+	var v0: float = vitesse
+	vitesse = vitesse_cran(cran)
+	if _tabs.size() < 2 or not _tabs[0] is PackedFloat32Array:
+		return                                     # (pas encore construite : _construire_table prendra la bonne)
+	for pl in _poulies:
+		pl[1] = float(pl[1]) * vitesse / v0
+	_tab_s = _tabs[cran - 1]
+	_temps_s.fill(-1.0)
+	_cadence_a_refaire = true
+	if rangement != null:
+		rangement.marche_changee()
+
+
+## Écart entre cabines refait sur les tapis après un changement de marche : chacune avance ou attend un peu (au plus 20 %)
+## selon l'écart devant et derrière elle, jusqu'à ce que tous soient égaux à 3 % près.
+func _cadencer(delta: float, tour: float) -> void:
+	_t_cadence -= delta
+	if _t_cadence > 0.0:
+		return
+	_t_cadence = 0.5
+	var n: int = _vehicules.size()
+	_rythme.resize(n)
+	_rythme.fill(1.0)
+	var o: Array = range(n)
+	var t: Array = []
+	for i in n:
+		if rangement != null and rangement.tient(self, i):
+			return
+		t.append(_t_de_s(float(_vehicules[i][1])))
+	o.sort_custom(func(a: int, b: int) -> bool: return t[a] < t[b])
+	var juste: float = tour / n
+	var pire: float = 0.0
+	for k in n:
+		var i: int = o[k]
+		var devant: float = fposmod(float(t[o[(k + 1) % n]]) - float(t[i]), tour)
+		var derriere: float = fposmod(float(t[i]) - float(t[o[k - 1]]), tour)
+		pire = maxf(pire, absf(devant / juste - 1.0))
+		var z: Array = zone(_vehicules[i][1])
+		if z[0] != "ligne" and trainage.sur_tapis(z[1], z[2]):
+			_rythme[i] = 1.0 + clampf((devant - derriere) / juste, -0.2, 0.2)
+	_cadence_a_refaire = pire > 0.03
+
+
 func regime() -> float:
 	if v_recul > 0.0 and vitesse_reelle <= 0.0:
 		return -v_recul / maxf(vitesse, 0.01)
@@ -6079,8 +6205,8 @@ func _regler_vitesse(delta: float) -> void:
 	if vitesse_reelle < 0.0:
 		# (arrêtée avant d'être construite — mode réseau, arrêt d'un autre joueur reçu de loin : elle naît arrêtée au
 		# lieu de freiner depuis la pleine vitesse)
-		vitesse_reelle = vitesse * CRANS[cran] if etat == "marche" else 0.0
-	var cible: float = vitesse * CRANS[cran] * cap_exploitation() if etat == "marche" else 0.0
+		vitesse_reelle = vitesse * part_cran() if etat == "marche" else 0.0
+	var cible: float = vitesse * part_cran() * cap_exploitation() if etat == "marche" else 0.0
 	if navette():
 		if FunitelMarche.marche(self, delta, cible):
 			return
@@ -6310,7 +6436,7 @@ func _marche_pulsee(delta: float, cible: float) -> void:
 
 ## Régime visé par la ligne seule (consigne, exploitation ; 0 hors marche).
 func _cible_regime() -> float:
-	return CRANS[cran] * cap_exploitation() if etat == "marche" else 0.0
+	return part_cran() * cap_exploitation() if etat == "marche" else 0.0
 
 
 func _voisines_couplees() -> Array:
@@ -6554,7 +6680,24 @@ func amplitude_onde(a_frein: float) -> float:
 	return AMPLI_ECHELON * f * dT / H
 
 
+## Vibration du câble en grande vitesse (« importante » à 3,4 m/s, presque rien à 2,5 : texte d'époque) : amplitude au
+## milieu des portées, ESTIMÉE ; elle naît au-dessus de la petite vitesse, pinces et câble la suivent ensemble.
+const VIBRATION_GV: float = 0.025
+
+
 func _maj_onde(delta: float) -> void:
+	if not marches.is_empty() and _onde_a0 <= VIBRATION_GV:
+		var v2: Array = marches["vitesses"]
+		var vib: float = VIBRATION_GV * smoothstep(float(v2[0]) * 1.04, float(v2[1]), maxf(vitesse_reelle, 0.0))
+		if vib > 0.0 or _onde_amp > 0.0 and _onde_a0 <= 0.0:
+			_onde_a0 = 0.0
+			_onde_t = _onde_t + delta
+			_onde_amp = vib
+			for mv in _mats_charges():
+				mv.set_shader_parameter("onde_amp", _onde_amp)
+				mv.set_shader_parameter("onde_t", _onde_t)
+				mv.set_shader_parameter("onde_c", sqrt(9.81 * _a_montee))
+			return
 	if _onde_a0 <= 0.0:
 		return
 	_onde_t += delta
@@ -6588,6 +6731,12 @@ func rearmer() -> bool:
 
 
 func regler_cran(k: int) -> void:
+	if not marches.is_empty():
+		k = clampi(k, 1, 2)
+		if k != cran and (rangement == null or rangement.peut_changer_marche()):
+			cran = k
+			_changer_marche()
+		return
 	cran = clampi(k, 0, CRANS.size() - 1)
 
 

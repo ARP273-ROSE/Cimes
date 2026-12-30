@@ -254,8 +254,7 @@ func _process_corps(_delta: float) -> void:
 	if not visible or ligne == null or not is_instance_valid(ligne):
 		return
 	_titre.text = "Poste — %s" % ligne.nom_ligne
-	var desc: Array = VehiculeRemontee.DESCRIPTIONS.get(ligne.famille, ["", 0, ""])
-	_sous_titre.text = "%s · %.1f m/s nominal · %d véhicules" % [desc[0], ligne.vitesse, ligne.nombre_vehicules()]
+	_sous_titre.text = "%s · %.1f m/s nominal · %d véhicules" % [ligne.description(), ligne.vitesse, ligne.nombre_vehicules()]
 	# (une valeur non finie convertie en entier fait planter la version web :
 	# tout est borné avant affichage)
 	var v: float = _fini(maxf(ligne.vitesse_reelle, 0.0))
@@ -268,8 +267,8 @@ func _process_corps(_delta: float) -> void:
 	var e: Array = etats.get(ligne.etat, ["?", Color.WHITE])
 	_etat.text = e[0]
 	_etat.add_theme_color_override("font_color", e[1])
-	_puissance.text = "Consigne %s (%.1f m/s)\n%d kW au câble" % [LigneRemontee.NOMS_CRANS[ligne.cran],
-		ligne.vitesse * LigneRemontee.CRANS[ligne.cran], roundi(_fini(ligne.puissance_kw()))]
+	_puissance.text = "Consigne %s (%.1f m/s)\n%d kW au câble" % [ligne.nom_cran(ligne.cran),
+		ligne.vitesse_cran(ligne.cran), roundi(_fini(ligne.puissance_kw()))]
 	var fs: bool = ligne.etat != "marche" and v <= 0.0
 	var fp: bool = ligne.etat == "urgence"
 	_trajet.text = _texte_trajet()
@@ -282,6 +281,10 @@ func _process_corps(_delta: float) -> void:
 		"SERRÉ" if fp else "desserré"]
 	for k in range(_crans.size()):
 		(_crans[k] as Button).set_pressed_no_signal(k == ligne.cran)
+		(_crans[k] as Button).visible = ligne.marches.is_empty() or k > 0
+		var nom_k: String = ligne.nom_cran(k) + ("" if ligne.marches.is_empty() else "\n%.1f m/s" % ligne.vitesse_cran(k)).replace(".", ",")
+		if (_crans[k] as Button).text != nom_k:
+			(_crans[k] as Button).text = nom_k
 	_b_rearmer.disabled = not (ligne.etat == "urgence" and v <= 0.0)
 	var ex: ExploitationRemontee = ligne.exploitation()
 	_b_auto.set_pressed_no_signal(ex.mode == "auto")
@@ -318,7 +321,7 @@ func _process_corps(_delta: float) -> void:
 		if ex.mode == "auto" and rs > 0.0:
 			t_p += "   (auto : réglé dans %d s)\n" % ceili(rs)
 	if ex.secours:
-		t_p += "Moteur de secours : 30 %\n"
+		t_p += "Moteur de secours : %d %%\n" % roundi(ligne.exploitation().cap_secours() * 100.0)
 	_panne.text = t_p.strip_edges()
 	_panne.visible = t_p != ""
 	_journal.text = String(ex._evts[-1][3]) if not ex._evts.is_empty() else ""

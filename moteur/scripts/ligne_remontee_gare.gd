@@ -638,6 +638,8 @@ func _gare(aval: bool) -> void:
 	var R: float = voie * 0.5
 	# la roue tourne (nœud à part) ; arbre et bâti restent dans la gare
 	var cp: Vector3 = Vector3(x_poulie(aval), H_CABLE_GARE + (_haut_funitel() if funitel() else 0.0), zc)
+	if trainage != null:
+		cp.z -= signf(dz) * trainage.avance_roue(aval)      # (roue de tension : en avant du demi-tour des cabines, photos)
 	if gare_oeuf() != null:
 		cp.y -= GareOeuf.CHUTE          # (câble plongé sous les pinces ouvertes)
 	var pivot: Node3D = g
@@ -2603,6 +2605,8 @@ const L_REFERMETURE: float = 1.0
 func ouverture_pince(x: float, l: float) -> float:
 	if fixe() or navette():
 		return 0.0
+	if trainage != null:
+		return VehiculeRemontee.Cabine1974.consigne(x, l)      # (pinces à vis : la crémaillère les ouvre, elles le restent)
 	# (retour d'utilisateur, 03/11/2026) à chaque bout du lanceur : le rail comprime les
 	# ressorts jusqu'au débrayage, puis sa pente s'inverse, plus raide, et le mors se
 	# referme à vide. Rien le long du quai.
@@ -2919,7 +2923,8 @@ func _rail_pulse() -> void:
 		var rail: PackedVector3Array = PackedVector3Array()
 		var x: float = -1.0
 		while x <= l + 1.0:
-			rail.append(point(s0 + x)[0] + Vector3(0, DY_PORTEUR_PULSE, 0))
+			# (dessus du rail au niveau du dessus du porteur : les galets roulent dessus, ils y entraient de 26 mm)
+			rail.append(point(s0 + x)[0] + Vector3(0, DY_PORTEUR_PULSE - 0.05 + R_PORTEUR_PULSE, 0))
 			x += 0.5
 		var r_node: Node3D = Node3D.new()
 		r_node.name = "Rail" + ("Aval" if aval else "Amont")
@@ -3122,7 +3127,7 @@ func _x_rentre(dz: float, aval: bool) -> float:
 	if dz <= TB.x:
 		return lerpf(TA.y, TB.y, (dz - TA.x) / maxf(TB.x - TA.x, 1e-4))
 	var Rp: float = rayon_poulie(aval)
-	return sqrt(maxf(Rp * Rp - (dz - l_gare) * (dz - l_gare), 0.0))
+	return sqrt(maxf(Rp * Rp - (dz - t[1].x) * (dz - t[1].x), 0.0))
 
 
 ## Rayon de l'enroulement du câble sur la batterie de galets de déviation.
@@ -3137,7 +3142,7 @@ func _tangente_deviation(aval: bool) -> Array:
 	var R: float = voie * 0.5
 	var Rp: float = rayon_poulie(aval)
 	var cA: Vector2 = Vector2(Z_DEVIATION, R - R_DEVIATION)
-	var cB: Vector2 = Vector2(l_gare, 0.0)
+	var cB: Vector2 = Vector2(l_gare - (trainage.avance_roue(aval) if trainage != null else 0.0), 0.0)
 	var d: Vector2 = cB - cA
 	var D: float = d.length()
 	var dn: Vector2 = d / D
@@ -3218,5 +3223,6 @@ func _sous_cable_funitel(p: Vector3, aval: bool) -> bool:
 ## l'autre ; les cabines y roulent par un chariot à deux galets (chariot_pulse). Écart porteur-tracteur ESTIMÉ
 ## (aucune cote publiée) ; le porteur prend la flèche du tracteur (même nuanceur, mêmes charges) et reste parallèle.
 const DY_PORTEUR_PULSE: float = 0.55
+const R_PORTEUR_PULSE: float = 0.024           # rayon du câble porteur (le rail des gares arrive à la hauteur de son dessus)
 var _pyl: Array = []            # [PyloneRemontee, d]
 static var PNEUS_JUSQUA: float = 45.0 if OS.has_feature("web") else 90.0

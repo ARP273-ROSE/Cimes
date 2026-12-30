@@ -208,7 +208,7 @@ func imposer(id: String, menu: bool) -> Array:
 		"vent_fort", "tempete":
 			if not Meteo.actif or Meteo.ignorer_vent:
 				return ["Vent ignoré ou absent : réglage de la météo", "Wind ignored or absent: weather setting"]
-			var s: Vector2 = ExploitationRemontee.SEUILS_VENT.get(String(ex.get_ref().groupe), Vector2(14.0, 19.0))
+			var s: Vector2 = ex.get_ref().seuils_vent()
 			c["vise"] = maxf((s.x * 0.45 + minf(s.y, s.x * 1.4) * 0.55 if id == "vent_fort" else s.y * 1.12) - rafales(), 0.0)
 		"balancement":
 			c.merge(_choisir_balancement(false))
@@ -385,7 +385,7 @@ func avancer(dt: float, decide: bool) -> void:
 func _survitesse(e: ExploitationRemontee, c: Dictionary, _dt: float, decide: bool) -> void:
 	if not bool(c["reparee"]):
 		derive = 1.0 + 0.25 * smoothstep(0.0, 6.0, float(c["t"]))
-	var pct: float = 100.0 * lg.vitesse_reelle / maxf(lg.vitesse * float(LigneRemontee.CRANS[lg.cran]), 0.1)
+	var pct: float = 100.0 * lg.vitesse_reelle / maxf(lg.vitesse_cran(lg.cran), 0.1)
 	if e.a_panne("survitesse"):
 		return
 	valeurs["survitesse"] = pct
