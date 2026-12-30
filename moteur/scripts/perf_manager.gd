@@ -1149,6 +1149,12 @@ func _finir_releve() -> void:
 	_envoyer_releve(r)
 
 
+## Un banc (moteur lancé avec un script, -s) garde le sien : au point de collecte, ses descentes rejouées passaient pour des
+## parties. `--envoyer-releve` : l'envoyer quand même.
+static func envoi_permis() -> bool:
+	return Engine.get_main_loop().get_script() == null or "--envoyer-releve" in OS.get_cmdline_user_args()
+
+
 ## Le relevé part au point de collecte des rapports (celui des erreurs de la
 ## PWA : plafonné, rangé hors du site, une alerte au NAS) — sur l'iPad on ne
 ## peut pas récupérer un fichier du dossier utilisateur (demande d'un
@@ -1156,6 +1162,9 @@ func _finir_releve() -> void:
 ## lentes (> 25 ms) image par image : tout tient sous 256 Kio.
 ## L'adresse vient du fichier de réglages des serveurs (Serveurs) ; sans elle le relevé reste sur la machine.
 func _envoyer_releve(r: PackedStringArray) -> void:
+	if not envoi_permis():
+		_log("[Relevé] banc : pas d'envoi au point de collecte (--envoyer-releve pour l'envoyer)")
+		return
 	var lentes: PackedStringArray = PackedStringArray([_rel[0]])
 	for k in range(1, _rel.size()):
 		if float(_rel[k].split(";")[1]) > 25.0 and lentes.size() < 1500:
@@ -1259,7 +1268,7 @@ func _releves_gardes() -> PackedStringArray:
 
 
 func _prevoir_essai(dans_s: float) -> void:
-	if _essai_prevu or _essais >= ESSAIS_MAX or main == null or not main.is_inside_tree():
+	if not envoi_permis() or _essai_prevu or _essais >= ESSAIS_MAX or main == null or not main.is_inside_tree():
 		return
 	_essai_prevu = true
 	main.get_tree().create_timer(dans_s).timeout.connect(_renvoyer_gardes)
