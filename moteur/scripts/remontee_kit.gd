@@ -122,6 +122,7 @@ const COULEURS: Dictionary = {
 	"panneau_solaire": [Color(0.08, 0.10, 0.16), 0.25, 0.6],
 	# funiculaire ancien (voiture de bois, gares et machinerie de 1898) : teintes ESTIMÉES d'après photos d'un reportage
 	"vert_bouteille": [Color(0.11, 0.42, 0.19), 0.45, 0.0],     # caisse
+	"vert_pylone_1975": [Color(0.17, 0.29, 0.24), 0.60, 0.10],  # charpentes peintes de Charlannes (photos)
 	"vert_wagon_fonce": [Color(0.05, 0.19, 0.13), 0.55, 0.15],  # châssis, ferronneries
 	# télécabine de 1974 en fin de carrière : peintures ternies, béton usé et humide (teintes ESTIMÉES sur photos)
 	"jaune_rail_use": [Color(0.74, 0.47, 0.07), 0.70, 0.10],

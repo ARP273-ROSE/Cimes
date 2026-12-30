@@ -635,6 +635,25 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		for cr in ["renvoi_tracteur_aval", "renvoi_tracteur_amont"]:
 			if _nombre_dans((v as Dictionary).get(cr), -30.0, 60.0):
 				e[cr] = float(v[cr])
+		# gare dont l'édifice porte quais, fosses, garde-corps et collisions (Telepherique.quai_bati) : liste fermée ; bouts
+		# des câbles derrière la cabine à quai (_points_fond) : [recul], puis [recul, hauteur sur le quai(, écart vers l'axe)]
+		if (v as Dictionary).get("quai_bati") is String and String(v["quai_bati"]) in ["amont", "aval", "les_deux"]:
+			e["quai_bati"] = String(v["quai_bati"])
+		for cf in ["fond_porteur_aval", "fond_porteur_amont", "fond_tracteur_aval", "fond_tracteur_amont"]:
+			var lf: Variant = (v as Dictionary).get(cf)
+			if not (lf is Array) or (lf as Array).is_empty() or (lf as Array).size() > 32:
+				continue
+			var pts_f: Array = []
+			for q in lf:
+				if not (q is Array) or (q as Array).size() < 1 or (q as Array).size() > 3 or not _nombre_dans(q[0], 2.5, 60.0):
+					break
+				if ((q as Array).size() > 1) != (not pts_f.is_empty()):
+					break
+				if (q as Array).size() > 1 and not _nombre_dans(q[1], -40.0, 40.0) or (q as Array).size() > 2 and not _nombre_dans(q[2], -10.0, 10.0):
+					break
+				pts_f.append((q as Array).map(func(x_f: Variant) -> float: return float(x_f)))
+			if pts_f.size() == (lf as Array).size():
+				e[cf] = pts_f
 		# poulie motrice du tracteur d'un va-et-vient : en gare amont (défaut) ou en gare aval (faux) — longueur de
 		# câble élastique entre la motrice et chaque cabine
 		if (v as Dictionary).get("motrice_amont") is bool:
@@ -811,8 +830,22 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 				if (r is float or r is int) and int(r) >= 0 and int(r) < 200:
 					rangs.append(int(r))
 			e["pylones_batis"] = rangs
-		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) == "sombres":
-			e["pylones"] = "sombres"
+		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) in ["sombres", "rivete_1936", "chevalet_1975"]:
+			e["pylones"] = String(v["pylones"])
+		# (téléphérique : longueur des sabots de pylône, m ; pied de chaque pylône : [altitude, pente en travers, pente vers l'aval])
+		var sp: Variant = (v as Dictionary).get("sabot_pylone")
+		if (sp is float or sp is int) and float(sp) >= 3.0 and float(sp) <= 24.0:
+			e["sabot_pylone"] = float(sp)
+		var so: Variant = (v as Dictionary).get("sols_pylones")
+		if so is Array and (so as Array).size() <= 30:
+			var sols: Array = []
+			for q in (so as Array):
+				if not (q is Array) or (q as Array).size() != 3 or not (q as Array).all(func(w: Variant) -> bool: return (w is float or w is int) and is_finite(float(w))) \
+						or absf(float(q[0])) > 9000.0 or absf(float(q[1])) > 1.5 or absf(float(q[2])) > 1.5:
+					break
+				sols.append([float(q[0]), float(q[1]), float(q[2])])
+			if not sols.is_empty() and sols.size() == (so as Array).size():
+				e["sols_pylones"] = sols
 		# tête de chaque pylône d'un va-et-vient, depuis la gare aval (PyloneTreillis.tete_midi) : liste fermée
 		var tp: Variant = (v as Dictionary).get("tetes_pylones")
 		if tp is Array and (tp as Array).size() <= 64:

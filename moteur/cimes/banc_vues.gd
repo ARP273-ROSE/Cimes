@@ -8,6 +8,9 @@
 ##                                     précédent finit, le skieur debout est testé 0,3 m plus haut (nez de marche), et la
 ##                                     hauteur d'arrivée de chaque tronçon est écrite
 ##   --amont                          repère des --vues à la gare AMONT : d compté depuis son nez, vers l'amont (derrière elle)
+##                                     nom « x@CLÉ/amont » ou « x@CLÉ » : la vue se prend à cette gare-là d'une autre ligne
+##                                     (le skieur y va, 900 images d'attente) ; plusieurs gares en un seul lancement
+##   --sobre                           rendu logiciel lent : caméra vers le ciel pendant l'attente, 14 images par vue
 ##   --pylones=1,5,…                  une vue de la tête de chacun de ces pylônes (rang depuis 0), prise du brin montant
 ##   --cable=N                         hauteur du câble (montée, descente) tous les 5 m sur les N premiers mètres
 ##   --sols=x0,x1,d0,d1,pas            plan du sol sous le quai + 2,2 m : ce qui porte (décor, gare) et le relief affiché
@@ -18,8 +21,10 @@
 ##   godot --path moteur -s cimes/banc_vues.gd -- --mode=normal --station=X.cimes --ligne=CLÉ [--vues=…] [--a-pied=…]
 extends SceneTree
 
-const IMAGES_PAR_VUE: int = 150
 const MARCHE_MAX: float = 0.45
+var _par_vue: int = 150
+var _attente_images: int = 900
+var _sobre: bool = false
 var _main: Node = null
 var _f: int = 0
 var _t0: int = 0
@@ -41,6 +46,7 @@ var _autour: PackedFloat64Array = PackedFloat64Array()
 var _lg: LigneRemontee = null
 var _cam: Camera3D = null
 var _vue: int = -1
+var _vue_f0: int = -1
 
 
 func _initialize() -> void:
@@ -50,6 +56,10 @@ func _initialize() -> void:
 			_etages = true
 		elif a == "--amont":
 			_amont = true
+		elif a == "--sobre":
+			_sobre = true
+			_par_vue = 14
+			_attente_images = 500
 		elif a.begins_with("--delai="):
 			_delai_ms = int(a.trim_prefix("--delai=")) * 1000
 		elif a.begins_with("--ligne="):
@@ -137,30 +147,63 @@ func _tick() -> void:
 					_vues.append(["p%02d" % int(k), PackedFloat64Array([4.5, y - 3.5, d - 24.0, 0.0, y - 3.0, d, 62.0])])
 		if _amont:
 			_skieur_a_l_amont()
-	if _f < _debut + 900:            # (bâtiments, relief fin et édifices finissent de se poser)
+	if _f < _debut + _attente_images:            # (bâtiments, relief fin et édifices finissent de se poser)
 		_cam.make_current()
 		_cam.global_position = _monde(20.0, 10.0, 40.0)
+		if _sobre:
+			_cam.far = 60.0
+			_cam.fov = 5.0
+			_cam.global_position.y += 900.0
+			_cam.rotation = Vector3(PI * 0.49, 0.0, 0.0)
 		return
-	if _f == _debut + 900:
+	if _f == _debut + _attente_images:
 		_relever_cable()
 		_plan_sols()
 		_dire_autour()
 		_a_pied()
 		_a_pied_quai()
 		_main.commandes_skieur.visible = false
-	var k: int = (_f - _debut - 900) / IMAGES_PAR_VUE
+	if _f < _debut + _attente_images or not _lg.pret:
+		_debut = maxi(_debut, _f - _attente_images)
+		_cam.make_current()
+		_cam.global_position = _monde(20.0, 10.0, 40.0)
+		if _sobre:
+			_cam.far = 60.0
+			_cam.fov = 5.0
+			_cam.global_position.y += 900.0
+			_cam.rotation = Vector3(PI * 0.49, 0.0, 0.0)
+		return
+	var k: int = _vue + 1 if _vue_f0 < 0 else _vue
 	if k >= _vues.size() or _sorties == "":
 		_finir()
 		return
 	if k != _vue:
+		var lieu: PackedStringArray = String(_vues[k][0]).get_slice("@", 1).split("/") if "@" in String(_vues[k][0]) else PackedStringArray()
+		if not lieu.is_empty() and (String(_lg.name) != lieu[0] or _amont != (lieu.size() > 1 and lieu[1] == "amont")):
+			var autre: LigneRemontee = _main.remontees._ligne_nommee(lieu[0])
+			if autre == null:
+				_verif("ligne « %s » trouvée" % lieu[0], false)
+				_finir()
+				return
+			if autre != _lg:
+				_main.aller_a_remontee(autre)
+			_lg = autre
+			_amont = lieu.size() > 1 and lieu[1] == "amont"
+			if _amont:
+				_skieur_a_l_amont()
+			_debut += _attente_images
+			return
 		_vue = k
+		_vue_f0 = _f
 		var n: PackedFloat64Array = _vues[k][1]
 		_cam.fov = n[6]
+		_cam.far = 12000.0
 		_cam.look_at_from_position(_monde(n[0], n[1], n[2]), _monde(n[3], n[4], n[5]), Vector3.UP)
 	_cam.make_current()
-	if (_f - _debut - 900) % IMAGES_PAR_VUE == IMAGES_PAR_VUE - 2:
+	if _f - _vue_f0 == _par_vue - 2:
+		_vue_f0 = -1
 		DirAccess.make_dir_recursive_absolute(_sorties)
-		get_root().get_texture().get_image().save_png("%s/%s.png" % [_sorties, _vues[k][0]])
+		get_root().get_texture().get_image().save_png("%s/%s.png" % [_sorties, String(_vues[k][0]).get_slice("@", 0)])
 		print("capture : %s (%d appels de dessin, %d triangles)" % [_vues[k][0], int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))])
 		_compter_vehicules(String(_vues[k][0]))

@@ -2156,7 +2156,8 @@ func formes_collision(cote_ext: float) -> Array:
 		f.append([Vector3(lx, 2.5, 0.06), Vector3(0, yt + 1.25, -lz * 0.5 + 0.01), false])
 		f.append([Vector3(lx, 2.5, 0.06), Vector3(0, yt + 1.25, lz * 0.5 - 0.01), false])
 		f.append([Vector3(0.06, 2.5, lz), Vector3(-cote_ext * dl, yt + 1.25, 0), true])      # (portes des deux côtés)
-		f.append([Vector3(0.06, 2.5, lz), Vector3(cote_ext * dl, yt + 1.25, 0), true])
+		# (ancienne cabine du Sancy : le flanc extérieur ne s'ouvre pas)
+		f.append([Vector3(0.06, 2.5, lz), Vector3(cote_ext * dl, yt + 1.25, 0), CabineMonoporteur.forme(teinte) != "rivetee"])
 		if _a_deux_etages():
 			f.append_array(CabineDeuxEtages.formes_bas(lx, lz, dl))
 		return f
@@ -4672,6 +4673,10 @@ func _cabine_tph() -> void:
 		mc.mesh = mailles[cle]
 		cab.add_child(mc)
 	var vantaux: Dictionary = {}           # sz -> [vantail face X+, vantail face X−] (livrée de l'Aiguille du Midi)
+	var sancy: bool = CabineSancy.est(mono)
+	var course: float = CabineSancy.demi_porte_dessin(mono) + 0.02 if sancy else (0.40 if ronde else 0.75)
+	# (ancienne cabine du Sancy : un seul quai, au milieu ; les vantaux du flanc extérieur restent fermés)
+	var cote_ferme: float = cote_tph if mono == "rivetee" else 0.0
 	for sz in ([] if glb_midi else [-1.0, 1.0]):
 		var v: Node3D = Node3D.new()
 		cab.add_child(v)
@@ -4680,17 +4685,22 @@ func _cabine_tph() -> void:
 			var m2: MeshInstance3D = MeshInstance3D.new()
 			m2.mesh = mailles[cle2 + ("_p" if sz > 0 else "_m")]
 			v.add_child(m2)
-		_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * (0.40 if ronde else 0.75))])
+		if cote_ferme <= 0.0:
+			_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * course)])
 		# face X− : les mêmes vantaux, en miroir
 		var vm: Node3D = Node3D.new()
 		vm.name = "PorteMiroir"
-		vm.transform = Transform3D(Basis.IDENTITY.scaled(Vector3(-1, 1, 1)), Vector3.ZERO)
+		if not sancy:
+			vm.transform = Transform3D(Basis.IDENTITY.scaled(Vector3(-1, 1, 1)), Vector3.ZERO)
 		cab.add_child(vm)
 		for cle3 in ["porte_coque", "porte_vitre"]:
 			var m3: MeshInstance3D = MeshInstance3D.new()
 			m3.mesh = mailles[cle3 + ("_p" if sz > 0 else "_m")]
+			if sancy:
+				m3.mesh = CabineSancy.miroir_x(m3.mesh)
 			vm.add_child(m3)
-		_portes.append([vm, Vector3.ZERO, Vector3(-0.06, 0, sz * (0.40 if ronde else 0.75))])
+		if cote_ferme >= 0.0:
+			_portes.append([vm, Vector3.ZERO, Vector3(-0.06, 0, sz * course)])
 		(vantaux[sz] as Array).append(vm)
 	# deux cabines différentes (fiche RM.net) : la n° 1 Swoboda 1993, toit et
 	# liseré bleus, vitrage bleuté ; la n° 2 CWA Varos 2003, liseré gris
@@ -4750,7 +4760,7 @@ func _cabine_tph() -> void:
 			if absf(sin((a0c + a1c) * 0.5)) < 0.36:
 				continue
 			RemonteeKit.barre(cab, Vector3(rc * cos(a0c), ypr + 1.0, rc * sin(a0c)), Vector3(rc * cos(a1c), ypr + 1.0, rc * sin(a1c)), 0.022, "acier", 6)
-	elif not glb_midi:
+	elif not glb_midi and not sancy:
 		# (caisse du modèle de l'Aiguille du Midi : intérieur de LivreeMidi.interieur ; celui-ci, à la largeur de la caisse
 		# dessinée — main courante à 1,38 m, plinthes et retours à 1,44, plancher de 2,85 m, échelle à 1,34 —, sortait
 		# des flancs de la caisse de 2,62 m)
@@ -4809,12 +4819,20 @@ func _cabine_tph() -> void:
 			RemonteeKit.barre(cab, Vector3(0, yp, z_col), Vector3(0, -0.45, z_col), 0.025, "acier", 6)
 	if mono != "":
 		cab.scale = CabineMonoporteur.echelle(teinte)      # (tout l'aménagement avec la caisse)
-		CabineMonoporteur.habiller(cab, mono, mono_altitudes, miroir)
+		if sancy:
+			CabineSancy.habiller(cab, mono, vantaux, mono_altitudes, miroir)
+			CabineSancy.interieur(cab, mono)
+		else:
+			CabineMonoporteur.habiller(cab)
 	# inscription sous les vitres, sur les quatre faces (photos)
 	if _a_deux_etages() and not glb_midi:
 		CabineDeuxEtages.ajouter_niveau_bas(self, cab, mailles)
-	for f in ([[Vector3(0, -2.05, 2.815), 0.0, 1.0], [Vector3(0, -2.05, -2.815), PI, 1.0], [Vector3(1.535, -2.05, -1.2), PI * 0.5, 0.8],
-			[Vector3(-1.535, -2.05, 1.2), -PI * 0.5, 0.8]] if inscription_tph else []):
+	# (slogan des flancs tout entier sur le panneau fixe, 30/12/2026 : il débordait sur la porte et y restait, ouverte ;
+	# banc_portes_tph. « VAL D'ISÈRE », plus court, n'y touche pas)
+	var zi: float = 1.2 if fornet else 1.72
+	var ki: float = 0.8 if fornet else 0.62
+	for f in ([[Vector3(0, -2.05, 2.815), 0.0, 1.0], [Vector3(0, -2.05, -2.815), PI, 1.0], [Vector3(1.535, -2.05, -zi), PI * 0.5, ki],
+			[Vector3(-1.535, -2.05, zi), -PI * 0.5, ki]] if inscription_tph else []):
 		var l: MeshInstance3D = RemonteeKit.texte_fige(cab, "VAL D'ISÈRE" if fornet else "CAPITALE DU SKI D'ÉTÉ", 80,
 			0.0032 * float(f[2]), Color(0.12, 0.25, 0.60) if fornet else Color(0.75, 0.10, 0.12))
 		l.visibility_range_end = 120.0
@@ -5194,6 +5212,9 @@ static func _maillage_cabine(fam: String, teinte_: String = "") -> Dictionary:
 	var monop: bool = fam == "cabine_tph" and CabineMonoporteur.forme(teinte_) != ""
 	if monop:
 		prof = CabineMonoporteur.profil(CabineMonoporteur.forme(teinte_))
+		if CabineSancy.est(CabineMonoporteur.forme(teinte_)):
+			s_porte = CabineSancy.S_PORTE[CabineMonoporteur.forme(teinte_)]
+			y_haut_porte = -0.13               # (la vitre du vantail s'ouvre avec lui : elle restait en place)
 	if teinte_.ends_with(SUFFIXE_BAS) and not fam.begins_with("cabine_tph") and fam != "cabine_3s":
 		# liseré en bas de caisse (« /bas » ; Omega III du Panoramic, photos) : le haut prend la couleur du toit
 		for r in prof:

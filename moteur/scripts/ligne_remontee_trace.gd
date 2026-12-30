@@ -2389,9 +2389,13 @@ var _sabot_vv: float = 0.0
 
 ## Longueur du sabot des pylônes de cette ligne à va-et-vient : le câble n'y est courbé que là où il est vraiment porté (sur
 ## les portiques de la ligne de service, l'arc de 16 m d'un grand sabot flottait de part et d'autre de deux galets).
+func pylone_ancien() -> bool:
+	return String(reglage("pylones", "")) in PyloneTphAncien.FORMES
+
+
 func sabot_vv() -> float:
 	if _sabot_vv <= 0.0:
-		_sabot_vv = SABOT_PORTIQUE if String(reglage("pylones", "")) == "portiques" else SABOT_TPH
+		_sabot_vv = SABOT_PORTIQUE if String(reglage("pylones", "")) == "portiques" else clampf(float(reglage("sabot_pylone", SABOT_TPH)), 3.0, 24.0)
 	return _sabot_vv
 
 
@@ -2557,6 +2561,8 @@ func _preparer_raccords() -> void:
 				# (long train courbe : son entraxe à lui, compté le long de l'arc et non à l'horizontale)
 				h = float(n_pos) * PyloneFunitel.pas_galets(fd) * 0.5
 				h *= cos(atan2(_y_chainette(d + h, montee) - _y_chainette(d - h, montee), 2.0 * h))
+			if pylone_ancien():
+				h = sabot_vv() * 0.5              # (sabot du porteur : le câble y suit toute la déviation)
 			if i > 0:
 				h = minf(h, (d - float(pylones[i - 1]["d"])) * 0.5 - 0.1)
 			if i < n - 1:

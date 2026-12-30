@@ -3002,6 +3002,9 @@ func _batterie_gare(aval: bool) -> void:
 	var h: float = _h_nez[0] if aval else _h_nez[1]
 	if h <= 0.0:
 		return
+	if aval and pulsee() and not funitel() and String(reglage("pylones", "")) == "chevalet_1975":
+		_poser_compression_ancienne(2.0 * h)
+		return
 	# au milieu de la batterie : le raccord y a la moitié de la pente de la
 	# ligne, et passe h·q/4 au-dessus de l'horizontale de la gare
 	var d: float = h if aval else L - h
@@ -3055,6 +3058,25 @@ func _batterie_gare(aval: bool) -> void:
 	for m in py.mobiles:
 		MeshMerge.fusion_partagee(m, "Paire")
 	_pyl.append([py, d])
+
+
+## Ouvrage de compression dessiné (PyloneTphAncien.COMPRESSION), du nez de la gare du bas au bout de la courbe du câble.
+func _poser_compression_ancienne(fin: float) -> void:
+	var py: PyloneTreillis = PyloneTreillis.new()
+	var t: float = terrain(0.0)
+	py.voie = voie
+	py.va_et_vient = true
+	py.forme_ancienne = PyloneTphAncien.COMPRESSION
+	py.x_montee = _x_brin(true)
+	py.l_amont = fin
+	py.cable_y = func(z: float, montee: bool) -> float: return y_cable(maxf(-z, 0.0), montee) - t
+	py.sol_xz = func(x: float, z: float) -> float: return _sol(x, z) - t
+	py.position = Vector3(0, t, 0)
+	py.name = "CompressionAval"
+	_enfant(py)
+	(get("_pyl_treillis") as Array).append(py)
+	py.construire()
+	MeshMerge.merge(py, py.mobiles, "Compression")
 
 
 ## Abscisse de la ligne sous le point `z` (repère du pylône, le long de l'axe) de la tête du brin, pylône posé en `d` :

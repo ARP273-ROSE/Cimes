@@ -82,7 +82,8 @@ const SCHEMAS: Dictionary = {
 		# (pylônes de funitel : PyloneFunitel)
 		"dessin_pylones": ["rf", {"forme": "s", "tete": ["t", "f", "f"], "fruit": ["t", "f", "f"], "col": "f", "rayon": "f", "caisson": "b", "panneau": "f", "croix": "b", "poutre": "f", "mailles": "i", "biais": "b", "ferme": "s", "debord": "f", "virole": "f", "manchon": ["l", "f"], "balcons": "s", "echelle": "s", "matelas": "b", "sans_potence": "b", "anemometre": "b", "numero_zero": "b", "pas": "f", "r_galet": "f", "bouts": "b", "cadres": ["l", ["l", "f"]], "jambes": ["l", "f"], "matiere": "s",
 			"troncons": ["l", ["rf", {"de": "f", "a": "f", "forme": "s", "tete": ["t", "f", "f"], "fruit": ["t", "f", "f"], "col": "f", "rayon": "f", "caisson": "b", "panneau": "f", "croix": "b", "poutre": "f", "mailles": "i", "biais": "b", "ferme": "s", "debord": "f", "virole": "f", "manchon": ["l", "f"], "balcons": "s", "echelle": "s", "matelas": "b", "sans_potence": "b", "anemometre": "b", "numero_zero": "b", "pas": "f", "r_galet": "f", "bouts": "b", "cadres": ["l", ["l", "f"]], "jambes": ["l", "f"], "matiere": "s"}]]}],
-		"cabine": "s", "voie_unique": "b", "jumelle_aval": "f", "jumelle_amont": "f",
+		"cabine": "s", "voie_unique": "b", "quai_bati": "s", "sabot_pylone": "f", "sols_pylones": ["l", ["l", "f"]], "fond_porteur_aval": ["l", ["l", "f"]], "fond_porteur_amont": ["l", ["l", "f"]],
+		"fond_tracteur_aval": ["l", ["l", "f"]], "fond_tracteur_amont": ["l", ["l", "f"]], "jumelle_aval": "f", "jumelle_amont": "f",
 		"pas_galets": "f", "ea_tracteur": "f", "zeta_tracteur": "f", "places": "i", "places_cabine": "i",
 		"piques": ["d", "s", ["l", ["t", "s", "s"]]], "k_tracteur": "f", "a_tracteur": "f", "r_tracteur": "f",
 		"rouleaux_tracteur": ["l", ["t", "f", "f"]],

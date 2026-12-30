@@ -26,8 +26,9 @@ extends Node3D
 ##             nv × 3 u8 (clarté relevée, creux, neige), nt × 3 u16 (sommets) ; « leger » sert aux machines allégées ;
 ##   prisme    c (origine), pts [[x, z(, hauteur)], …] (3 à 32 sommets, contour simple), h (hauteur des autres), m (murs),
 ##             dessus (toit) : volume droit à toit plat ou en pente ;
-##   (matière : « lames » : largeur en m d'un bardage à lames verticales, dessiné par le calcul ; « moellons » : hauteur
+##   (matière : « lames » : largeur en m d'un bardage à lames verticales, dessiné par le calcul, « couche » : true pour des clins horizontaux ; « moellons » : hauteur
 ##    en m d'une assise de maçonnerie de moellons, dessinée par le calcul, joints à la teinte de la matière)
+##   (boîte « vu » : false — collision seule, derrière un garde-corps de barres)
 ##   garde_corps  c, r, h, m ;   barre  c, b (autre bout), r, m (câble ou barre droite, sans collision).     « solide » : false pour une pièce qu'on traverse (par défaut : boîtes et cylindres pleins).
 ##   ascenseur  c (palier bas, au sol), b (palier haut), r (rayon des paliers, 0,5 à 5 m), m (encadrement des portes),
 ##             vers (azimut de la sortie, degrés) : le skieur à pied qui attend ASC_ATTENTE s sur un palier est porté
@@ -37,11 +38,14 @@ extends Node3D
 ##   poulie, contrepoids  organes de machinerie liés à une remontée de la station (champ « ligne » : sa clé) — roues et
 ##             arbres qui tournent à la vitesse de son câble, contrepoids qui suivent la longueur de câble qu'elle
 ##             appelle ; champs et lois dans machinerie_gare.gd ;
+##   horloge   c (centre du cadran), r (0,1 à 4 m), vers (azimut vers lequel elle se lit, degrés), m (cadran), cadre et
+##             aiguilles (matières) : cadran rond, douze index, aiguilles à l'heure du jeu (horloge.gd) ;
 ##   chemin    nom, pts [[x, y, z], …] : trajet à pied que le banc banc_chemin_pied.gd parcourt (rien n'est dessiné) ;
 ##   depart    c (point au sol où le skieur arrive), vers (azimut du regard, degrés), nom (60 caractères au plus) : point
 ##             de départ proposé sur la carte (rien n'est dessiné dans l'édifice).
 
 const F: GDScript = preload("res://cimes/formes.gd")
+const Horloge: GDScript = preload("res://cimes/horloge.gd")
 const FICHIER: String = "edifices.json"
 const TAILLE_MAX: int = 4 * 1024 * 1024
 const EDIFICES_MAX: int = 24
@@ -146,6 +150,7 @@ var machineries: Array = []                # nœuds MachinerieGare posés
 ## Inscriptions en texte simple (pièce « texte » : nom d'une gare, altitudes…), jamais de logo : [transform local, texte,
 ## hauteur des lettres (m), couleur] de l'édifice en cours, posées en Label3D sur son nœud.
 var _textes_local: Array = []
+var _horl_local: Array = []                # édifice en cours : [repère du cadran, rayon, matière des aiguilles]
 const TEXTE_MAX: int = 60
 var departs: Array = []                    # points de départ : [position (monde), cap du regard (rad), nom]
 var _dep_local: Array = []
@@ -223,11 +228,19 @@ func _matieres(v: Variant) -> void:
 			float(d["emission"]) if _nombre(d.get("emission"), 0.0, 8.0) else 0.0)
 		if _nombre(d.get("lames"), 0.1, 5.0):
 			var ma: StandardMaterial3D = _mats[nom]
-			ma.albedo_texture = _texture_lames()
+			# (« couche » : clins posés à l'horizontale ; un joint debout tous les seize clins)
+			var couche: bool = d.get("couche", false) == true
+			ma.albedo_texture = _texture_lames(couche)
 			ma.uv1_triplanar = true
 			ma.uv1_triplanar_sharpness = 8.0
-			ma.uv1_scale = Vector3(1.0, 0.5, 1.0) / (float(d["lames"]) * 4.0)
+			ma.uv1_scale = (Vector3(0.25, 1.0, 0.25) if couche else Vector3(1.0, 0.5, 1.0)) / (float(d["lames"]) * 4.0)
 			ma.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		elif _nombre(d.get("crepi"), 0.2, 20.0):
+			var mk: StandardMaterial3D = _mats[nom]
+			mk.albedo_texture = _texture_crepi()
+			mk.uv1_triplanar = true
+			mk.uv1_scale = Vector3.ONE / float(d["crepi"])
+			mk.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		elif _nombre(d.get("moellons"), 0.1, 5.0):
 			var mm: StandardMaterial3D = _mats[nom]
 			mm.albedo_texture = _texture_moellons()
@@ -237,9 +250,54 @@ func _matieres(v: Variant) -> void:
 			mm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 
+## Enduit ou béton, calculé (« crepi » : côté en m du motif) : grain fin, nuages larges, quelques coulures ; sans raccord.
+static var _crepi: ImageTexture = null
+static func _texture_crepi() -> ImageTexture:
+	if _crepi == null:
+		var n: int = 128
+		var im: Image = Image.create(n, n, true, Image.FORMAT_RGB8)
+		var gr: RandomNumberGenerator = RandomNumberGenerator.new()
+		gr.seed = 1936
+		var grilles: Array = []
+		for cote in [4, 8, 16, 32, 64]:
+			var g: PackedFloat32Array = PackedFloat32Array()
+			for k in range(cote * cote):
+				g.append(gr.randf())
+			grilles.append([cote, g])
+		var poids: Array = [0.16, 0.14, 0.14, 0.22, 0.34]
+		for y in range(n):
+			for x in range(n):
+				var v: float = 0.0
+				for o in range(5):
+					var c: int = grilles[o][0]
+					var g2: PackedFloat32Array = grilles[o][1]
+					var fx: float = float(x) * c / n
+					var fy: float = float(y) * c / n
+					var i: int = int(fx)
+					var j: int = int(fy)
+					var u: float = smoothstep(0.0, 1.0, fx - i)
+					var w: float = smoothstep(0.0, 1.0, fy - j)
+					v += float(poids[o]) * lerpf(lerpf(g2[j * c + i], g2[j * c + (i + 1) % c], u),
+						lerpf(g2[((j + 1) % c) * c + i], g2[((j + 1) % c) * c + (i + 1) % c], u), w)
+				v = clampf(0.86 + 0.22 * v, 0.0, 1.0)
+				im.set_pixel(x, y, Color(v, v, v))
+		im.generate_mipmaps()
+		_crepi = ImageTexture.create_from_image(im)
+	return _crepi
+
+
 ## Bardage à lames verticales, calculé : quatre lames de clartés un peu différentes, joints creux, un joint horizontal.
 static var _lames: ImageTexture = null
-static func _texture_lames() -> ImageTexture:
+static var _clins: ImageTexture = null
+static func _texture_lames(couche: bool = false) -> ImageTexture:
+	if couche:
+		if _clins == null:
+			var ic: Image = _texture_lames().get_image()
+			ic.clear_mipmaps()
+			ic.rotate_90(CLOCKWISE)
+			ic.generate_mipmaps()
+			_clins = ImageTexture.create_from_image(ic)
+		return _clins
 	if _lames == null:
 		var im: Image = Image.create(128, 128, true, Image.FORMAT_RGB8)
 		var clartes: Array = [0.96, 0.86, 1.0, 0.90]
@@ -362,11 +420,14 @@ func _etape_debut(d: Dictionary, seul: int, ctx: Dictionary) -> void:
 	_asc_cabines = []
 	_mach_local = []
 	_textes_local = []
+	_horl_local = []
 	_dep_local = []
 	_chem_local = []
 	_percees_local = []
 	_rochers_local = []
 	_percees_solides = true
+	_pose_ed = Transform3D(Basis(Vector3.UP, -deg_to_rad(float(d["cap"])) if _nombre(d.get("cap"), -360.0, 360.0) else 0.0),
+		Vector3(float(d["x"]), float(d["y"]) if seul < 0 and _nombre(d.get("y"), -500.0, 9000.0) else NAN, float(d["z"])))
 	_origine_ed = Vector3(float(d["x"]), float(d["y"]) if seul < 0 and _nombre(d.get("y"), -500.0, 9000.0) and not _nombre(d.get("cap"), 0.01, 360.0) else NAN, float(d["z"]))
 
 
@@ -431,6 +492,12 @@ func _etape_poser(d: Dictionary, seul: int, ctx: Dictionary, main: Node, relief:
 		lab.transform = tx[0]
 		lab.visibility_range_end = PORTEE
 		noeud.add_child(lab)
+	for ho in _horl_local:
+		var hj: Node3D = Horloge.new()
+		hj.name = "Horloge"
+		hj.transform = ho[0]
+		noeud.add_child(hj)
+		hj.preparer(float(ho[1]), _mats.get(ho[2]))
 	for a in _asc_local:
 		ascenseurs.append([noeud.transform * (a[0] as Vector3), noeud.transform * (a[1] as Vector3), a[2],
 			noeud.transform.basis * Vector3(cos(float(a[3])), 0.0, sin(float(a[3])))])
@@ -591,12 +658,29 @@ func _percer(pc: Variant, y0: float, y1: float, solide: bool) -> void:
 		(float(pc[2]) + float(pc[3])) * 0.5)))
 
 
+## Hauteurs d'une pièce « relief » menées, sur `fondu` m depuis ses quatre bords, au relief affiché de la station.
+func _fondre_relief(hs: PackedFloat32Array, nx: int, nz: int, pas: float, c: Vector3, fondu: float) -> void:
+	var relief: Object = _main.get("relief") if _main != null else null
+	if relief == null or not is_finite(_pose_ed.origin.y):
+		return
+	for j in range(nz):
+		for i in range(nx):
+			var d: float = float(mini(mini(i, nx - 1 - i), mini(j, nz - 1 - j))) * pas
+			if d >= fondu or hs[j * nx + i] < 0.0:
+				continue
+			var x: Vector3 = Vector3((i - (nx - 1) * 0.5) * pas, 0.0, (j - (nz - 1) * 0.5) * pas) + c
+			var o: Vector3 = _pose_ed * x
+			var h: float = float(relief.call("hauteur_sol", o.x, o.z)) - _pose_ed.origin.y - c.y + 0.03
+			hs[j * nx + i] = maxf(lerpf(h, hs[j * nx + i], smoothstep(0.0, fondu, d)), 0.0)
+
+
 ## Pièce « rocher » (voir en tête) : maillage et collision (le maillage lui-même). Faux si elle est mal formée.
 ## Bord d'un rocher fondu dans le terrain AFFICHÉ (maille fine du PC ou grille large de la version légère : seule la
 ## station ouverte la connaît) : sur FONDU m, coins arrondis, hauteurs et normales passent de l'un à l'autre ; la part du
 ## rocher va dans l'alpha des sommets, et le nuanceur fond de même les teintes.
 const FONDU: float = 28.0
 const FONDU_COIN: float = 60.0
+var _pose_ed: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.0, NAN, 0.0))      # le même, tourné de son cap
 var _origine_ed: Vector3 = Vector3(0.0, NAN, 0.0)      # édifice en cours (NAN : sans altitude propre, pas de fondu)
 
 
@@ -738,7 +822,8 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			if t == null:
 				return false
 			var x: Transform3D = Transform3D(Basis(Vector3.UP, -deg_to_rad(float(p["cap"])) if _nombre(p.get("cap"), -360.0, 360.0) else 0.0), c)
-			F.boite(m, Vector3(-t.x * 0.5, 0.0, -t.z * 0.5), Vector3(t.x * 0.5, t.y, t.z * 0.5), x)
+			if p.get("vu", true) != false:
+				F.boite(m, Vector3(-t.x * 0.5, 0.0, -t.z * 0.5), Vector3(t.x * 0.5, t.y, t.z * 0.5), x)
 			if solide:
 				var forme: BoxShape3D = BoxShape3D.new()
 				forme.size = t
@@ -764,6 +849,7 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			# volume droit sur un contour quelconque, toit à une ou plusieurs pentes (une hauteur par sommet)
 			var ct: PackedVector2Array = PackedVector2Array()
 			var ht: Array = []
+			var bt: Array = []                          # (4e valeur d'un sommet : dessous en pente, au-dessus de c.y)
 			if not (p.get("pts") is Array) or (p["pts"] as Array).size() < 3 or (p["pts"] as Array).size() > 32:
 				return false
 			for q5 in (p["pts"] as Array):
@@ -774,11 +860,12 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 					return false
 				ct.append(Vector2(float(q5[0]), float(q5[1])))
 				ht.append(float(hq))
+				bt.append(minf(float(q5[3]), float(hq)) if (q5 as Array).size() > 3 and _nombre(q5[3], 0.0, 300.0) else 0.0)
 			var it: PackedInt32Array = Geometry2D.triangulate_polygon(ct)
 			if it.is_empty():
 				return false
 			var md: RefCounted = F.surf(surfaces, _mat(p.get("dessus", p.get("m"))))
-			var bas := func(k: int) -> Vector3: return (c as Vector3) + Vector3(ct[k].x, 0.0, ct[k].y)
+			var bas := func(k: int) -> Vector3: return (c as Vector3) + Vector3(ct[k].x, float(bt[k]), ct[k].y)
 			var haut := func(k: int) -> Vector3: return (c as Vector3) + Vector3(ct[k].x, float(ht[k]), ct[k].y)
 			var faces: PackedVector3Array = PackedVector3Array()
 			for k in range(0, it.size(), 3):
@@ -826,6 +913,9 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 				if not _nombre(hh[k], -1.0, 600.0):
 					return false
 				hs[k] = float(hh[k])
+			# (« fondu » : largeur en m de la bande où le bord rejoint le relief AFFICHÉ de la station, fin ou large)
+			if _nombre(p.get("fondu"), 1.0, 60.0):
+				_fondre_relief(hs, nx, nz, pas_r, c, float(p["fondu"]))
 			var plat: RefCounted = F.surf(surfaces, _mat(p.get("m_plat", p.get("m"))))
 			var autre: RefCounted = F.surf(surfaces, _mat(p.get("m_variante", p.get("m"))))
 			var o: Vector3 = (c as Vector3) - Vector3((nx - 1) * pas_r * 0.5, 0.0, (nz - 1) * pas_r * 0.5)
@@ -971,6 +1061,23 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			# (« lumineux » : lettres éclairées de l'intérieur, sans ombrage — visibles la nuit)
 			_textes_local.append([Transform3D(Basis(Vector3.UP.cross(d3), Vector3.UP, d3), c), txt, float(p["h"]), col,
 				p.get("lumineux", false) == true])
+		"horloge":
+			if not _nombre(p.get("r"), 0.1, 4.0) or not _nombre(p.get("vers"), -360.0, 360.0) or _horl_local.size() >= 8:
+				return false
+			var rh: float = p["r"]
+			var ah: float = deg_to_rad(float(p["vers"]))
+			var dh: Vector3 = Vector3(cos(ah), 0.0, sin(ah))
+			var xh: Transform3D = Transform3D(Basis(Vector3.UP.cross(dh), Vector3.UP, dh), c)
+			var xc: Transform3D = xh * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)       # (axe du cylindre vers le regard)
+			var noir: RefCounted = F.surf(surfaces, _mat(p.get("cadre")))
+			F.cylindre(noir, xc, rh * 1.10, rh * 1.10, -0.06, 0.03, 36)
+			F.cylindre(m, xc, rh, rh, 0.0, 0.04, 36)
+			for kh in range(12):
+				var gros: bool = kh % 3 == 0
+				var lh: float = rh * (0.20 if gros else 0.11)
+				var eh: float = rh * (0.075 if gros else 0.04)
+				F.boite(noir, Vector3(-eh * 0.5, rh * 0.94 - lh, 0.03), Vector3(eh * 0.5, rh * 0.94, 0.047), xh * Transform3D(Basis(Vector3.BACK, -TAU * kh / 12.0), Vector3.ZERO))
+			_horl_local.append([xh * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.045)), rh, _mat(p.get("aiguilles", p.get("cadre")))])
 		"garde_corps":
 			if not _nombre(p.get("r"), 0.3, 100.0):
 				return false

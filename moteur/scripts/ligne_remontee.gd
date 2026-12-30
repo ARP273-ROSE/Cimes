@@ -3025,6 +3025,9 @@ func _poser_pylones() -> void:
 		var d: float = float(p["d"])
 		var dx: float = decalage_axe(d)                       # (ligne coudée : pylône sur l'axe décalé)
 		var t: float = minf(terrain(d), _sol(dx, -d))      # (fût jusqu'au sol affiché : maille à 50 m)
+		if pulsee() and not funitel() and pylone_ancien():
+			await _poser_pylone_ancien(i, d, dx, t)
+			continue
 		var py: PyloneRemontee = PyloneRemontee.new()
 		py.construit_par_la_ligne = true
 		py.numero = numero_pylone(i)
@@ -3086,6 +3089,31 @@ func _poser_pylones() -> void:
 	for aval in [true, false]:
 		_batterie_gare(aval)
 		await _pause("batteries des gares")
+
+
+## Ligne pulsée à câble porteur dont le pylône est dessiné (réglage « pylones », PyloneTphAncien) : sabots sous les
+## porteurs, galets sous le tracteur. Repères : porteur à DY_PORTEUR_PULSE au-dessus du câble de la ligne.
+func _poser_pylone_ancien(i: int, d: float, dx: float, t: float) -> void:
+	var py: PyloneTreillis = PyloneTreillis.new()
+	py.numero = numero_pylone(i)
+	py.voie = voie
+	py.porteurs_par_voie = 1
+	py.va_et_vient = true
+	py.forme_ancienne = String(reglage("pylones", ""))
+	py.sol_xz = func(x: float, z: float) -> float: return _sol(dx + x, z - d) - t
+	py.sol_z = func(z: float) -> float: return terrain(clampf(d - z, 0.0, longueur_h())) - t
+	py.l_sabot = sabot_vv()
+	py.hauteur = y_cable(d) + DY_PORTEUR_PULSE - t - (py.hauteur_porteurs() - py.hauteur)
+	py.position = Vector3(dx, t, -d)
+	var hs: float = py.l_sabot * 0.5
+	py.pente = atan((y_cable(d + 0.25) - y_cable(d - 0.25)) / 0.5)
+	py.deviation = atan(_pente_chainette(d - hs - 0.3, true)) - atan(_pente_chainette(d + hs + 0.3, true))
+	py.name = "P%d" % (i + 1)
+	_enfant(py)
+	_pyl_treillis.append(py)
+	await py.construire_par_tranches(_pause.bind("pylône ancien : pièces"))
+	await MeshMerge.merge_par_tranches(py, py.mobiles, "Pylone", _garder_pylones(), _pause.bind("pylône ancien : fusion"))
+	await _pause("pylône ancien")
 
 
 ## Pylônes de téléski : fût fin et potence en T portant les deux brins ; en
@@ -4045,6 +4073,9 @@ func _process_corps(delta: float) -> void:
 		_caler_cavaliers()
 		_tourner_cavaliers(delta)
 		_lever_tracteur_3s()
+	elif details_visibles and vitesse_reelle > 0.0 and not vaetvient():
+		for pyt in _pyl_treillis:                    # (ligne pulsée à pylône dessiné : galets de son tracteur)
+			(pyt as PyloneTreillis).tourner_galets(vitesse_reelle * sens_marche() * delta)
 	_tourner_pneus(delta)
 	_roues_proches(delta)
 	PinceCable.rouler_en_gare(self, delta)
@@ -6503,6 +6534,13 @@ func _poser_pylones_treillis() -> void:
 			py.ecart_porteurs = VehiculeRemontee.E_PORTEURS_TPH
 			py.va_et_vient = true
 			py.dx_porteur = dx_porteur_tph()
+			py.forme_ancienne = String(reglage("pylones", ""))
+			# (pied posé sur un rocher levé finement par la station, que le profil de la ligne ne connaît pas)
+			var sols: Variant = reglage("sols_pylones", null)
+			if sols is Array and i < (sols as Array).size():
+				t = float(sols[i][0]) - y_origine
+				py.sol_xz = func(x: float, z: float) -> float:
+					return float(sols[i][1]) * x + float(sols[i][2]) * z
 			if String(reglage("pylones", "")) == "sombres":
 				py.matiere_fut = "peinture_anthracite"
 			var tm: Variant = reglage("tetes_pylones", null)
