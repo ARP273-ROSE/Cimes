@@ -810,6 +810,30 @@ func _prochaine(g: int) -> int:
 	return best
 
 
+## Mêmes véhicules rangés aux mêmes places après un changement de marche (les temps de parcours ont changé, pas les mètres).
+func garder_places(garages: Array, en_file: Array, px: Dictionary) -> void:
+	var reste: Array = range(nombre())
+	var t0: float = dents[0] if not dents.is_empty() else 0.0
+	_vider_files()
+	_tenir.clear()
+	for k in nombre():
+		dents[k] = fposmod(t0 + k * pas, T)
+		sur_dent[k] = -1
+	au_garage = garages
+	files = en_file
+	for l in garages:
+		for i in l:
+			reste.erase(i)
+	for g in files.size():
+		for i in files[g]:
+			reste.erase(i)
+			_px[i] = float(px.get(i, _x(g, _fente(g, (files[g] as Array).find(i)))))
+			_pos[i] = _t(g, _px[i])
+			_vx[i] = 0.0
+	for i in reste:
+		sur_dent[i] = i
+
+
 func _mettre_en_file(i: int, g: int) -> void:
 	_poser_en_file(i, g)
 	sur_dent[sur_dent.find(i)] = -1

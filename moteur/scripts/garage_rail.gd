@@ -28,6 +28,7 @@ var guet: float = 0.0                      # à la sortie, m où le premier guet
 var enc: Vector2 = Vector2(2.24, 1.90)
 var _t: Array = []                         # repère du véhicule tous les PAS m
 var _ecart: PackedFloat32Array = PackedFloat32Array()   # m de rail à laisser derrière un véhicule arrêté là
+var _suite: PackedFloat32Array = PackedFloat32Array()
 var places: PackedFloat32Array = PackedFloat32Array()   # la première est la plus proche de la sortie
 var file: Array = []                       # [m parcourus, vitesse] du premier au dernier
 var numeros: Array = []                    # leurs numéros dans la ligne
@@ -93,6 +94,12 @@ func _tracer(ch: Dictionary) -> void:
 		while e < enc.x * 2.0 and k * PAS - e > 0.0 and _touche(k * PAS, k * PAS - e):
 			e += 0.05
 		_ecart.append(e)
+	# (sortie : jusqu'où suivre celui de devant sans avoir à reculer quand il entre dans un virage)
+	_suite.resize(_ecart.size())
+	var bas: float = INF
+	for k in range(_ecart.size() - 1, -1, -1):
+		bas = minf(bas, k * PAS - _ecart[k])
+		_suite[k] = bas
 	debut = float(ch.get("debut", 0.0))
 	fin = minf(float(ch.get("fin", longueur)), longueur)
 	guet = clampf(float(ch.get("guet", fin)), fin, longueur)
@@ -204,7 +211,7 @@ func _suivre(delta: float) -> bool:
 			but = longueur
 		if k > 0:
 			var x: float = file[k - 1][0]
-			but = minf(but if not sort_ else guet, x - ecart(x))
+			but = minf(but if not sort_ else guet, x - ecart(x) if not sort_ else _suite[clampi(int(x / PAS), 0, _suite.size() - 1)])
 		var reste: float = but - float(e[0])
 		if reste <= 0.002:
 			e[1] = 0.0

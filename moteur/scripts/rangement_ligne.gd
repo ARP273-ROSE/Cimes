@@ -427,7 +427,8 @@ func _meneur() -> LigneRemontee:
 	return m
 
 
-func _geometrie() -> void:
+## `garder` : mêmes garages dessinés, pas reconstruits (marche_changee).
+func _geometrie(garder: bool = false) -> void:
 	var ls: Array = lignes()
 	var type: String = "aucun"
 	var tout: bool = true
@@ -550,8 +551,12 @@ func _geometrie() -> void:
 		c.garage[1] = clampi(int(repart[1]), 0, 299)
 	c._vider_garages()
 	# (garages dessinés : essai, clé « dessin » du réglage ; rien sans elle)
+	if garder:
+		_garages_des_ailes(enc, _dessins.duplicate())
+		return
 	for g in _dessins:
 		if is_instance_valid(g):
+			g.name = "GarageAncien"          # (le nouveau garde le nom attendu par les gares)
 			g.queue_free()
 	_dessins = []
 	if _ch.is_empty():
@@ -566,7 +571,7 @@ func _geometrie() -> void:
 
 ## Garage dans une aile de la gare, avec son rail continu (GareGarage.chemin) : les véhicules y entrent par un aiguillage, en
 ## ressortent par l'autre, et on les y voit. Les deux aiguillages du calcul sont ceux du dessin.
-func _garages_des_ailes(enc: Array) -> void:
+func _garages_des_ailes(enc: Array, deja: Array = []) -> void:
 	for g in 2:
 		var aval: bool = g == 0
 		if int(c.garage[g]) <= 0 or lg.vaetvient() or lg.navette():
@@ -584,8 +589,11 @@ func _garages_des_ailes(enc: Array) -> void:
 			var x_s: float = _x_pres(aval, pts[-1])
 			c.t_aig[g] = _temps(0, lg.s_gare(aval, x_e))
 			c.t_sortie[g] = _temps(0, lg.s_gare(aval, x_s))
-			var n: Node3D = load("res://scripts/garage_rail.gd").poser(lg, c, g, aval, ch, Vector2(2.24, 1.90))
-			_dessins.append(n)
+			var la: Array = deja.filter(func(d: Node3D) -> bool: return d.g == g)
+			var n: Node3D = la[0] if not la.is_empty() else load("res://scripts/garage_rail.gd").poser(lg, c, g, aval, ch, Vector2(2.24, 1.90))
+			if la.is_empty():
+				n.set_meta("aile", true)
+				_dessins.append(n)
 			# (l'autre garage prend le reste ; jamais plus que ce qui tient sur le rail)
 			c.garage[g] = mini(int(c.garage[g]), n.places.size())
 			break
@@ -690,6 +698,19 @@ func peut_changer_marche() -> bool:
 
 func marche_changee() -> void:
 	if not fine:
+		return
+	if c.etat == Calcul.ARRETEE and _ch.is_empty() and not _dessins.is_empty() and _dessins.all(func(d: Variant) -> bool: return is_instance_valid(d) and d.has_meta("aile")):
+		# (tout est rangé et se voit : les véhicules gardent leur numéro, leur rail et leur place, seuls les temps de parcours
+		# changent ; repartir de zéro les faisait tous disparaître puis revenir, mélangés)
+		var au_garage: Array = c.au_garage.duplicate(true)
+		var files: Array = c.files.duplicate(true)
+		var px: Dictionary = c._px.duplicate()
+		_relever()
+		_geometrie(true)
+		c.garder_places(au_garage, files, px)
+		for i in lg._vehicules.size():
+			if not c.cache(i):
+				lg._vehicules[i][1] = lg._s_de_t(float(c.place(i)))
 		return
 	_relever()
 	_geometrie()

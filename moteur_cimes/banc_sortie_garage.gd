@@ -4,6 +4,8 @@
 ## écarts mesurés ; câble jamais ralenti pour ranger ; appareil à deux marches : grande vitesse pendant le rangement,
 ## vitesse d'avant à la réouverture.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_sortie_garage.gd -- --mode=normal --station=X.cimes --version=CLÉ --ligne=CLÉ
+## `--petite` : partir de la petite marche (retour à cette marche une fois tout rangé). `--deja` : essai court, cabines posées
+## au garage d'un coup, puis les 240 premières secondes de la réouverture seulement.
 extends SceneTree
 
 const Calcul = preload("res://scripts/rangement_calcul.gd")
@@ -23,6 +25,11 @@ var _entres: Array = [[], []]
 var _sortis: Array = [[], []]
 var _pire: Dictionary = {}
 var _cran: int = -1
+
+
+var _vus_avant: Dictionary = {}
+var _deja: bool = "--deja" in OS.get_cmdline_user_args()
+var _f_vus: int = 0
 
 
 func _initialize() -> void:
@@ -62,6 +69,15 @@ func _aller(p: String) -> void:
 	_t = 0.0
 
 
+## Place de chaque véhicule rangé qu'on voit (rails des garages), numéro → place.
+func _vus() -> Dictionary:
+	var d: Dictionary = {}
+	for g in _r._dessins:
+		if is_instance_valid(g) and not g.is_queued_for_deletion():
+			d.merge(g.vus())
+	return d
+
+
 func _tick() -> void:
 	_f += 1
 	var relief = _main.get("relief")
@@ -91,6 +107,8 @@ func _tick() -> void:
 	if _phase == "":
 		_r = _st.de(_lg)
 		_lg.exploitation().hasard = false
+		if "--petite" in OS.get_cmdline_user_args():
+			_lg.regler_cran(1)
 		_cran = _lg.cran
 		_efforts()
 		_aller("ouverte")
@@ -102,28 +120,65 @@ func _tick() -> void:
 				_r.fermer()
 				_r.c.aller(Calcul.RANGE)       # (dernière montée et vidage sautés : seul le rangement est à voir)
 				_r._changer()
+				if _deja:
+					_r.poser_d_un_coup(true)
+					_entres = _r.c.au_garage.duplicate(true)
+					_au = _r.c.au_garage.duplicate(true)
 				_aller("rangement")
 		"rangement":
-			if _t > 60.0 and _r.c.etat == Calcul.RANGE:
+			# (câble encore en marche : il freine avant la fin, pour s'arrêter quand la dernière est rangée)
+			if _t > 60.0 and _r.c.etat == Calcul.RANGE and _lg.etat == "marche":
 				_max("v_rang_min", -_lg.vitesse_reelle)
 			if _r.c.etat == Calcul.ARRETEE and _lg.vitesse_reelle <= 0.0 and _repos() or _t > 5400.0:
 				_verif("toutes rangées", _r.c.etat == Calcul.ARRETEE and _r.c.en_ligne() == 0, "%d s, %s au garage, %s au contour, %d encore sur le câble" % [
 					int(_t), _r.c.au_garage.map(func(x: Array) -> int: return x.size()), _r.c.files.map(func(x: Array) -> int: return x.size()), _r.c.en_ligne()])
 				var v_v: float = _lg.vitesse_cran(2)
-				_verif("câble pas ralenti pour ranger", -_p("v_rang_min") > v_v - 0.05, "%.2f m/s au plus bas, %.2f voulus" % [-_p("v_rang_min"), v_v])
+				if not _deja:
+					_verif("câble pas ralenti pour ranger", -_p("v_rang_min") > v_v - 0.05, "%.2f m/s au plus bas, %.2f voulus" % [-_p("v_rang_min"), v_v])
+				if _deja:
+					_pire.clear()                  # (la pose d'un coup n'est pas un défaut du rangement)
 				_bilan("rangement")
+				_aller("repos")
+		"repos":
+			# (appareil à deux marches : on change de marche et on revient, tout rangé ; rien ne doit bouger ni disparaître)
+			if _t > 2.0 and _f_vus == 0:
+				_vus_avant = _vus()
+				_f_vus = 1
+				_lg.regler_cran(3 - _cran)
+			elif _t > 4.0 and _f_vus == 1:
+				_f_vus = 2
+				_verif("marche changée à l'arrêt", _lg.cran != _cran, "cran %d" % _lg.cran)
+				_lg.regler_cran(_cran)
+			elif _f_vus > 0 and not _vus_avant.is_empty():
+				var v: Dictionary = _vus()
+				_max("absents", _vus_avant.keys().filter(func(i: int) -> bool: return not v.has(i)).size())
+				for i in v:
+					_max("bouge", (v[i] as Vector3).distance_to(_vus_avant.get(i, v[i])))
+			if _t > 6.0:
+				_verif("changement de marche : aucun véhicule rangé ne disparaît ni ne bouge", not _vus_avant.is_empty() and _p("absents") < 1.0 and _p("bouge") < 0.05,
+					"%d vus avant, %d absents au pire, %.2f m au plus" % [_vus_avant.size(), int(_p("absents")), maxf(_p("bouge"), 0.0)])
 				_st.rallumer(_lg)
 				_aller("sortie")
 		"sortie":
 			if _t > 60.0 and _r.c.etat == Calcul.REMET:
 				_max("v_sortie_min", -_lg.vitesse_reelle)
-			if _r.c.etat == Calcul.OUVERTE or _t > 5400.0:
+			if int(_t * 60.0) % 3600 == 0:
+				print("  info  %.0f s : %d encore rangés, câble %.2f m/s, %s ; rails %s, au garage %s, au contour %s" % [_t, _r.c.ranges(), _lg.vitesse_reelle, _lg.etat,
+					_r._dessins.map(func(n) -> String: return "%s %d" % [n.name, n.file.size()] if is_instance_valid(n) else "?"),
+					_r.c.au_garage.map(func(x: Array) -> int: return x.size()), _r.c.files.map(func(x: Array) -> int: return x.size())])
+			if _deja and _t > 240.0:
+				_verif("la sortie a commencé", (_sortis[0] as Array).size() + (_sortis[1] as Array).size() >= 5, "%s sorties" % str(_sortis.map(func(x: Array) -> int: return x.size())))
+			elif _r.c.etat == Calcul.OUVERTE or _t > 5400.0:
 				_verif("toutes ressorties", _r.c.etat == Calcul.OUVERTE and _r.c.ranges() == 0, "%d s, reste %d" % [int(_t), _r.c.ranges()])
+			if _deja and _t > 240.0 or _r.c.etat == Calcul.OUVERTE or _t > 5400.0:
 				_verif("câble à pleine vitesse", -_p("v_sortie_min") > _lg.vitesse_cran(_cran) - 0.05, "%.2f m/s au plus bas, %.2f voulus" % [-_p("v_sortie_min"), _lg.vitesse_cran(_cran)])
 				_bilan("sortie")
 				for g in 2:
 					var n: int = (_sortis[g] as Array).size()
 					_verif("premier entré, premier sorti, garage %d" % g, _sortis[g] == (_entres[g] as Array).slice(0, n) and n > 0, "%d entrées, %d sorties" % [(_entres[g] as Array).size(), n])
+				if _deja:
+					_finir()
+					return
 				_aller("reprise")
 		"reprise":
 			if _t > 30.0:
@@ -147,7 +202,7 @@ func _tick() -> void:
 
 
 func _garages() -> Array:
-	return _r._dessins.filter(func(n) -> bool: return is_instance_valid(n) and String(n.name).begins_with("GarageR"))
+	return _r._dessins.filter(func(n) -> bool: return is_instance_valid(n) and not n.is_queued_for_deletion() and n.get("places") != null)
 
 
 func _repos() -> bool:
@@ -169,7 +224,7 @@ func _suivre() -> void:
 				_max("recul", -d)
 		for k in range(1, l.size()):
 			if n.touchent(n.ici(l[k - 1]), n.ici(l[k]), n.enc, 0.0):
-				_max("choc", 1.0, "garage %d, %d et %d, à %.1f et %.1f m" % [g, k - 1, k, l[k - 1], l[k]])
+				_max("choc", 1.0, "garage %d, %d et %d, à %.1f et %.1f m, %s après %.1f s" % [g, k - 1, k, l[k - 1], l[k], _phase, _t])
 		_files[g] = l
 		# passages câble → rail → câble
 		var au: Array = (_r.c.au_garage[g] as Array).duplicate()
@@ -180,7 +235,7 @@ func _suivre() -> void:
 		elif au.size() == a0.size() - 1:
 			var i: int = a0.filter(func(x: int) -> bool: return not x in au)[0]
 			_sortis[g].append(i)
-			_max("sortie", _ecart(i, n.ici(n.longueur)), "cabine %d" % i)
+			_max("sortie", _ecart(i, n.ici(n.longueur)), "cabine %d, %.2f m sans le cap" % [i, (_lg.point(_lg._vehicules[i][1])[0] as Vector3).distance_to(n.ici(n.longueur).origin)])
 		_au[g] = au
 
 
