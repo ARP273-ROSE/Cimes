@@ -89,8 +89,12 @@ static func placer(lg: LigneRemontee, v: VehiculeRemontee, i: int, z0: String, s
 	if dt <= 0.0 or m.image == Engine.get_process_frames():
 		return
 	if au_rail:
+		if tkd:
+			v.rouler_attache(dt, false)
 		m._ranger(v, dt)
 		return
+	if tkd:
+		v.rouler_attache(dt, proche and z0 == "ligne")
 	# (dt : temps avancé par la ligne depuis sa dernière mise à jour ; elle ne passe ici qu'une image sur pas_lod)
 	var n: int = Engine.get_process_frames() - m.image
 	m.image = Engine.get_process_frames()
@@ -107,7 +111,8 @@ static func placer(lg: LigneRemontee, v: VehiculeRemontee, i: int, z0: String, s
 	if z0 != "ligne":
 		m.lachee = false
 	var en_ligne: bool = z0 == "ligne"
-	m._tourner(v, en_ligne, tkd)
+	# (gare amont aussi : au demi-tour, le bout d'une perche encore longue sautait de 0,8 m avec le véhicule)
+	m._tourner(v, z0 != "gare_aval", tkd)
 	var air: Vector3 = m._air(v, lg) if en_ligne else Vector3.INF
 	if tkd:
 		_balancer_tkd(lg, v, z0, s, dt, air)
@@ -166,7 +171,13 @@ static func etape_noyau(lg: LigneRemontee) -> void:
 				continue
 			lg._dt = 4.0 * dt0
 		var s: float = float(veh[i][1])
-		placer(lg, v, i, String(lg.zone(s)[0]), s, p, lg._cote(p) == signe_montee, false, proche)
+		var z0: String = String(lg.zone(s)[0])
+		if z0 == "ligne":
+			var y: float = lg.y_trace_tk(-p.z, lg._cote(p) == signe_montee)
+			if not is_nan(y):
+				p.y = y
+				v.position.y = y
+		placer(lg, v, i, z0, s, p, lg._cote(p) == signe_montee, false, proche)
 		lg._dt = dt0
 
 
@@ -244,6 +255,10 @@ func _suivre(v: VehiculeRemontee, dt: float) -> void:
 	theta = th
 	phi = ph
 	tenue = true
+	# (cap relevé aussi pendant la tenue : au lâcher, _tourner repartait du cap de la prise, à l'autre bout de la ligne)
+	var c: Basis = cadre(bv)
+	_cx = c.x
+	_cz = c.z
 
 
 ## Lâchée : le pendule part de l'angle de la perche tirée, la longueur de la sienne (VehiculeRemontee.longueur_perche
@@ -398,6 +413,7 @@ static func suivre_traction(lg: LigneRemontee, v: VehiculeRemontee, s: float, re
 	if img - tr.image > 80:              # (32 images × pas_lod entre deux poses au loin)
 		tr.pret = false
 	tr.image = img
+	tr.oeil = Vector2(sin(v._pente_tkd), cos(v._pente_tkd)) * -PercheDessin.TKD_LEVIER_BOUT.y if tkd else Vector2.ZERO
 	var arriere: Vector3 = arriere_tire(lg, v)
 	var tg: Vector3 = (lg._point_cable(s)[1] as Vector3).normalized()
 	var vr: float = lg.vitesse_en(s) * lg.regime()
@@ -447,6 +463,7 @@ static func tendre_au_loin(lg: LigneRemontee, v: VehiculeRemontee, i: int, s: fl
 		tr = TractionTeleski.new()
 		v.traction = tr
 	var pc: Vector3 = v.global_position
+	tr.oeil = Vector2(sin(v._pente_tkd), cos(v._pente_tkd)) * -PercheDessin.TKD_LEVIER_BOUT.y if tkd else Vector2.ZERO
 	var ha: float = TractionTeleski.HAUTEUR + 0.02
 	var y0: float = lg._sol_skieur(pc, relief)
 	var x0: float = tr.x

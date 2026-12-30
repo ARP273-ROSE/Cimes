@@ -431,7 +431,7 @@ func _billes(v: VehiculeRemontee, inv: Transform3D, attache: bool) -> Array:
 		seg.call(at, Vector3(0.074, -0.014, 0.045), Vector3(0.086, -0.030, 0.126), 0.017, 0.02)
 		seg.call(at, Vector3(0.055, -0.030, 0.105), Vector3(0.180, -0.030, 0.105), 0.011, 0.02)
 		seg.call(v._levier_tkd.transform, Vector3(0.026, 0, 0), PercheDessin.TKD_LEVIER_BOUT, 0.020, 0.03)
-		seg.call(v._levier_tkd.transform, PercheDessin.TKD_LEVIER_BOUT, PercheDessin.TKD_LEVIER_BOUT + Vector3.DOWN * PercheDessin.TKD_MAILLONS, 0.020, 0.03)
+		seg.call(v._bras.transform, Vector3.UP * PercheDessin.TKD_MAILLONS, Vector3.ZERO, 0.020, 0.03)
 	else:
 		var l: float = v.longueur_tkd
 		seg.call(v._bras.transform, Vector3.ZERO, Vector3(0, -0.9, 0), 0.030, 0.07)

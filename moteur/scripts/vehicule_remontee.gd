@@ -326,7 +326,7 @@ static var _caches_verrou: Mutex = Mutex.new()
 ## (_caisse_tph : sans elle, la caisse ronde d'un véhicule copié d'un modèle ne tournait pas — seule la première ligne
 ## bâtie d'une même livrée tournait, pas le second tronçon)
 const REFS: Array = ["_machoire", "_gc", "_bulle", "_susp", "_pince", "_corde", "_perche_tige", "_bras", "_assiette",
-	"_ressort_tkd", "_bas_tkd", "_attache_tkd", "_levier_tkd", "_caisse_tph", "skis_fentes"]
+	"_ressort_tkd", "_bas_tkd", "_attache_tkd", "_levier_tkd", "_anneaux_tkd", "_caisse_tph", "skis_fentes"]
 const LISTES: Array = ["_ressorts", "_galets_roul", "_skis_ranges", "_coulisses", "_demi_chariots", "_paires_tph", "_machoires",
 	"_commandes", "_pieces_3s"]
 const VALEURS: Array = ["ecart_tkd", "places", "cabine", "pivot", "masse", "longueur_pendule", "_gc_releve", "_ressort_l0", "_etat_anim",
@@ -635,7 +635,7 @@ func _a_garder() -> Array:
 	if _assiette != null:
 		garder.append(_assiette)
 	# (enrouleur : bras, boîtier et goulotte tournent avec la perche)
-	for n2 in [_ressort_tkd, _bas_tkd, _attache_tkd, _levier_tkd, _bras if _corde != null else null]:
+	for n2 in [_ressort_tkd, _bas_tkd, _attache_tkd, _levier_tkd, _anneaux_tkd, _bras if _corde != null else null]:
 		if n2 != null:
 			garder.append(n2)
 	return garder
@@ -5473,7 +5473,9 @@ const TKD_RESSORT_ETIRE: float = 0.22           # allongement maxi du ressort fr
 var _ressort_tkd: Node3D = null                 # spires du ressort (étirées en y)
 var _bas_tkd: Node3D = null                     # embout bas, canne et coulissants (descendent avec le ressort)
 var _attache_tkd: Node3D = null                 # douille, support, levier, anneaux : pivotent autour du câble
-var _levier_tkd: Node3D = null                  # levier et maillons, sur le tourillon : suivent la perche
+var _levier_tkd: Node3D = null                  # levier, d'équerre avec la douille : l'attache est d'un seul tenant
+var _anneaux_tkd: Node3D = null                 # maillons et embout du ressort : dans l'axe de la perche
+var _oeil_tkd: Vector3 = Vector3.ZERO           # œil du levier, où s'accrochent les anneaux (repère du véhicule)
 var ecart_tkd: float = 0.0
 var _pente_tkd: float = 0.0
 var serrage_tkd: float = 0.0                    # 0 : douille droite sur le câble ; 1 : arc-boutée (skieur tiré)
@@ -5487,18 +5489,40 @@ func butee_guide() -> float:
 	return atan((LigneRemontee.GUIDE_TKD_X1 + 0.04 - _bras.position.x) / (1.1 + _bras.position.y))
 
 
-## Douille à la pente du câble, écartée par les guides et basculée par la traction ; levier dans l'axe de la perche ;
-## articulation (_bras) au bout de ses maillons.
+## Attache d'un seul tenant (30/12/2026, demande d'utilisateur : « entre la pièce qui s'accroche au câble et celle qui
+## repart vers le bas il y a toujours un angle droit, ça s'articule sur les anneaux juste après » ; photos du téléski de la
+## Dore 1 : le levier garde son angle avec le câble quand la perche penche) : douille à la pente du câble, levier d'équerre,
+## arc-boutée par la traction, tournée autour du câble par les guides ou par l'effort (rouler_attache). La perche (_bras)
+## s'articule sur les anneaux, à l'œil du levier. Avant, le levier suivait la perche.
 func poser_attache_tkd() -> void:
 	if _levier_tkd == null:
 		return
-	var d: Vector3 = _bras.basis * Vector3.DOWN
-	var e: Basis = Basis(Vector3.BACK, ecart_tkd)
-	_attache_tkd.basis = Basis(Vector3.RIGHT, _pente_tkd) * e * Basis(Vector3.RIGHT, -TKD_BASCULE * serrage_tkd)
-	var t: Vector3 = _attache_tkd.basis * PercheDessin.TKD_TOURILLON
-	var l: Basis = Basis(Vector3.RIGHT, -atan2(d.z, -d.y)) * e
-	_levier_tkd.transform = Transform3D(l, t)
-	_bras.position = t + l * (PercheDessin.TKD_LEVIER_BOUT + Vector3.DOWN * PercheDessin.TKD_MAILLONS)
+	var r: float = ecart_tkd + roulis_tkd * (1.0 - clampf(ecart_tkd / LigneRemontee.GUIDE_TKD_E, 0.0, 1.0))
+	_attache_tkd.basis = Basis(Vector3.RIGHT, _pente_tkd) * Basis(Vector3.BACK, r) * Basis(Vector3.RIGHT, -TKD_BASCULE * serrage_tkd)
+	_levier_tkd.transform = Transform3D(_attache_tkd.basis, _attache_tkd.basis * PercheDessin.TKD_TOURILLON)
+	_oeil_tkd = _levier_tkd.transform * PercheDessin.TKD_LEVIER_BOUT
+	_bras.position = _oeil_tkd + _bras.basis * (Vector3.DOWN * PercheDessin.TKD_MAILLONS)
+	_anneaux_tkd.transform = _bras.transform
+
+
+## Douille autour du câble : l'effort de la perche ramène l'œil du levier dans son plan ; le frottement de l'alésage sur
+## le câble la retient en deçà de ROULIS_JEU, plus fort quand la traction la coince (ESTIMÉ, comme TAU).
+const ROULIS_TAU: float = 0.15
+const ROULIS_JEU: Vector2 = Vector2(0.01, 0.05)          # rad : perche vide, douille arc-boutée
+const ROULIS_MAX: float = 0.5
+var roulis_tkd: float = 0.0
+
+
+func rouler_attache(dt: float, libre: bool) -> void:
+	if _levier_tkd == null:
+		return
+	var but: float = 0.0
+	if libre:
+		var d: Vector3 = Basis(Vector3.RIGHT, _pente_tkd).inverse() * (_bras.basis * Vector3.DOWN)
+		but = clampf(atan2(d.x, maxf(-d.y, 0.2)), -ROULIS_MAX, ROULIS_MAX)
+		var jeu: float = lerpf(ROULIS_JEU.x, ROULIS_JEU.y, serrage_tkd)
+		but = roulis_tkd + signf(but - roulis_tkd) * maxf(absf(but - roulis_tkd) - jeu, 0.0)
+	roulis_tkd += (but - roulis_tkd) * (1.0 - exp(-dt / ROULIS_TAU))
 
 
 ## Guides des pylônes (retour du 27/11/2026 : « les guides sont là pour écarter la perche de la poulie, pour
@@ -5555,9 +5579,9 @@ func balancer_perche(dt: float, butee: float, a_lat: float, plafond: float = 1.2
 	var n: int = clampi(int(ceil(dt / 0.01)), 1, 32)
 	var h: float = dt / n
 	# (marche de l'articulation étalée sur l'image)
-	var vx: float = (_bras.position.x - _x_art) / dt if not is_nan(_x_art) else 0.0
+	var vx: float = (_oeil_tkd.x - _x_art) / dt if not is_nan(_x_art) else 0.0
 	var dv: float = 1.5 / PERCHE_L * (vx - _vx_art) / n
-	_x_art = _bras.position.x
+	_x_art = _oeil_tkd.x
 	_vx_art = vx
 	for k in range(n):
 		_dphi_perche -= dv * cos(_phi_perche)
@@ -5584,7 +5608,7 @@ func _suspente_tkd() -> void:
 	att.name = "Attache"
 	add_child(att)
 	_attache_tkd = att
-	# 1. ATTACHE (PercheDessin, d'après photos) : douille et col de cygne sur le câble ; levier et maillons sur le tourillon
+	# 1. ATTACHE (PercheDessin, d'après photos) : douille et col de cygne sur le câble, levier d'équerre ; anneaux à part
 	PercheDessin.tkd_douille(att)
 	_levier_tkd = Node3D.new()
 	_levier_tkd.name = "LevierTkd"
@@ -5593,13 +5617,17 @@ func _suspente_tkd() -> void:
 	_bras = Node3D.new()
 	_bras.name = "Bras"
 	add_child(_bras)
+	_anneaux_tkd = Node3D.new()
+	_anneaux_tkd.name = "AnneauxTkd"
+	add_child(_anneaux_tkd)
+	PercheDessin.tkd_anneaux(_anneaux_tkd)
 	poser_attache_tkd()
 	_perche_tige = Node3D.new()
 	_perche_tige.name = "Perche"
 	_bras.add_child(_perche_tige)
 	# 2. ressort freiné : embout haut (goupille), spires jointives brunes
-	RemonteeKit.cylindre(_perche_tige, 0.016, 0.016, 0.07, Transform3D(Basis.IDENTITY, Vector3(0, -0.035, 0)), "galva", 8)
-	RemonteeKit.cylindre(_perche_tige, 0.006, 0.006, 0.05, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, -0.02, 0)), "acier_noir", 6)
+	RemonteeKit.cylindre(_anneaux_tkd, 0.016, 0.016, 0.07, Transform3D(Basis.IDENTITY, Vector3(0, -0.035, 0)), "galva", 8)
+	RemonteeKit.cylindre(_anneaux_tkd, 0.006, 0.006, 0.05, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, -0.02, 0)), "acier_noir", 6)
 	var l_sp: float = TKD_BOITIER - 0.14
 	_ressort_tkd = Node3D.new()
 	_ressort_tkd.name = "RessortFreine"
@@ -5808,19 +5836,19 @@ func tendre_perche(cible: Vector3, guidage: float = 1.0) -> void:
 	if _bras == null:
 		return
 	if _levier_tkd != null:
-		# levier dans l'axe tourillon → cible, douille arc-boutée
+		# douille arc-boutée ; anneaux et perche dans l'axe œil du levier → cible
 		serrage_tkd = move_toward(serrage_tkd, 1.0, 0.05)
-		var c: Vector3 = cible - _attache_tkd.basis * PercheDessin.TKD_TOURILLON
-		_bras.basis = Basis(Vector3.RIGHT, -atan2(c.z, -c.y))
 		poser_attache_tkd()
+		var c: Vector3 = cible - _oeil_tkd
+		var lc: float = c.length()
+		if lc > 0.3:
+			_bras.basis = Basis(Quaternion(Vector3.DOWN, c / lc))
+			poser_attache_tkd()
+			_telescoper(lc - PercheDessin.TKD_MAILLONS)
+		return
 	var v: Vector3 = cible - _bras.position
 	var dist: float = v.length()
 	if dist < 0.1:
-		return
-	if famille == "perche_debrayable":
-		# (visée en 3D : l'articulation s'écarte au passage des guides de pylône, la perche reste vers le skieur)
-		_bras.basis = Basis(Quaternion(Vector3.DOWN, v / dist))
-		_telescoper(dist)
 		return
 	# (virage de la ligne : le skieur n'est pas dans l'axe du véhicule ; tout se pose dans le plan vertical pince → appui)
 	var lacet: float = 0.0
