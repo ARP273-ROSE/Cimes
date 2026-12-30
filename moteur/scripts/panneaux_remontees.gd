@@ -502,7 +502,8 @@ func _stop(l: RefCounted, x: float, z: float, a: float) -> void:
 	_carreau(l, b, u, [400.0, 442.0, 600.0, 735.0], "stop_vert", Rect2(0, 0, 96, 117.6), 0.0145)
 	for e in [["stop_en", 165.0, 912.0], ["stop_de", 640.0, 912.0], ["stop_es", 165.0, 1097.0], ["stop_fr", 402.0, 1097.0], ["stop_it", 640.0, 1097.0]]:
 		_carreau(l, b, u, [e[1], e[2], 222.0, 162.0], e[0], Rect2(0.5, 0.5, 95, 69), 0.0145)
-	l.bouton(b * Transform3D(Basis.IDENTITY, Vector3(5.0 * u, (615.0 - 925.0) * u, 0.012)), 2, 64.0 * u, 0.035)
+	# (bouton à part : il s'enfonce quand on appuie, ArretUsager._enfoncer)
+	_lot(load("res://scripts/arret_usager.gd").NOM_BOUTON).bouton(b * Transform3D(Basis.IDENTITY, Vector3(5.0 * u, (615.0 - 925.0) * u, 0.012)), 2, 64.0 * u, 0.035)
 	_noter("stop", b, w, h, NAN, true, 0)
 	stops.append(Vector3(x, y, z))
 

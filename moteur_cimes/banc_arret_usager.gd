@@ -125,8 +125,9 @@ func _essai(D: Dictionary) -> void:
 	var S: PackedVector3Array = lg.panneaux[3]
 	_verif(n + " : un seul bouton, en haut", S.size() == 1 and -S[0].z > lg.longueur_h() * 0.8, str(S))
 	for q in S:
-		_verif(n + " : bouton à portée devant, pas à 3 m", Usager.a_portee(rm, lg.to_global(q + Vector3(0, 0, 1.0))) == lg
-				and Usager.a_portee(rm, lg.to_global(q + Vector3(0, 0, 3.0))) == null)
+		_verif(n + " : bouton à portée jusqu'à 3,5 m, pas à 5 m", Usager.a_portee(rm, lg.to_global(q + Vector3(0, 0, 1.0))) == lg
+				and Usager.a_portee(rm, lg.to_global(q + Vector3(0, 0, 3.5))) == lg
+				and Usager.a_portee(rm, lg.to_global(q + Vector3(0, 0, 5.0))) == null)
 	rm.free()
 	lg.free()
 

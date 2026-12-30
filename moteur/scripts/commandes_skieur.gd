@@ -37,6 +37,27 @@ var _pos_joy_defaut: Vector2 = Vector2.ZERO   # base du joystick au repos (bas �
 var _b_conduire: Button = null
 var _b_stop: Button = null              # arrêt d'urgence des usagers, à portée de main (ArretUsager)
 var _t_stop: float = 0.0
+var _ms_perche: int = -100000            # dernier instant sur une perche (ArretUsager.REPIT)
+static var _stop_dit: bool = false       # la phrase d'explication : une fois par partie
+var _decompte: String = ""
+
+
+## Perche lâchée à l'instant : E n'arrête pas la ligne et ne déchausse pas.
+func vient_de_lacher() -> bool:
+	return Time.get_ticks_msec() - _ms_perche < int(ArretUsager.REPIT * 1000.0)
+
+
+## Clic ou doigt sur le bouton rouge du panneau lui-même.
+func _clic_stop(event: InputEvent) -> bool:
+	var pos: Vector2 = Vector2.INF
+	if event is InputEventScreenTouch and event.pressed:
+		pos = event.position
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
+		pos = event.position
+	if pos == Vector2.INF or main == null or _sur_un_bouton(pos):
+		return false
+	var lg: LigneRemontee = ArretUsager.du_skieur(main.get("remontees"), skieur)
+	return lg != null and ArretUsager.vise(lg, get_viewport().get_camera_3d(), pos) and main.arret_usager()
 var _b_courir: Button = null
 var _b_vue: Button = null
 var _b_vue_ligne: Button = null         # vues de la remontée (touche T), à bord seulement
@@ -144,6 +165,13 @@ func _ready() -> void:
 	col.add_child(_b_conduire)
 	_b_stop = _bouton("STOP", "Arrêt d'urgence des usagers, devant le panneau vert à l'arrivée d'un téléski : la remontée s'arrête une minute ; appuyer à nouveau la prolonge (touche E)", "E")
 	_b_stop.visible = false
+	_b_stop.custom_minimum_size = Vector2(170, 92)
+	_b_stop.add_theme_font_size_override("font_size", 28)
+	for etat in ["normal", "hover"]:
+		var sb_s: StyleBoxFlat = _b_stop.get_theme_stylebox("normal").duplicate()
+		sb_s.bg_color = Color(0.78, 0.06, 0.06, 0.92)
+		sb_s.border_color = Color(1, 1, 1, 0.95)
+		_b_stop.add_theme_stylebox_override(etat, sb_s)
 	_b_stop.pressed.connect(func() -> void:
 		if main != null:
 			main.arret_usager())
@@ -575,7 +603,18 @@ func _process_corps(delta: float) -> void:
 	_t_stop -= delta
 	if _t_stop <= 0.0 and _b_stop != null and main != null and skieur != null:
 		_t_stop = 0.25
-		_b_stop.visible = ArretUsager.du_skieur(main.get("remontees"), skieur) != null
+		var rm_s: RemonteesDomaine = main.get("remontees")
+		var a_lui: LigneRemontee = ArretUsager.du_skieur(rm_s, skieur)
+		_b_stop.visible = a_lui != null
+		if rm_s != null and rm_s.sur_perche():
+			_ms_perche = Time.get_ticks_msec()
+		if a_lui != null and not _stop_dit and not vient_de_lacher():
+			_stop_dit = true
+			message(a_lui.exploitation()._tr(["Arrêt d'urgence : touche E, STOP, ou clic sur le bouton rouge", "Emergency stop: E key, STOP, or click the red button"]), 6.0)
+		var dit: String = ArretUsager.suivre(0.25, skieur.global_position)
+		if dit != "" and (_t_msg <= 0.0 or _msg.text == _decompte):
+			_decompte = dit
+			message(dit, 2.5)
 	_t_poste -= delta
 	if _t_poste <= 0.0 and _b_poste != null and main != null and skieur != null:
 		_t_poste = 0.5
@@ -852,6 +891,9 @@ func _input(event: InputEvent) -> void:
 				_lacher((event as InputEventScreenTouch).index)
 				return
 	if not is_instance_valid(skieur) or not skieur.actif or not visible:
+		return
+	if _clic_stop(event):
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 		var ir: int = (event as InputEventScreenTouch).index

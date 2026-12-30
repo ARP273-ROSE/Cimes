@@ -1831,6 +1831,8 @@ func agir() -> void:
 	# assis dans une cabine à quai, portes pas encore en fermeture : on en ressort (refus poli sinon)
 	if remontees != null and remontees.ressortir_cabine() != "":
 		return
+	if commandes_skieur != null and commandes_skieur.vient_de_lacher():
+		return
 	if arret_usager():
 		return
 	var cs: CommandesSkieur = commandes_skieur

@@ -389,7 +389,7 @@ func _gare_degagee(lg: LigneRemontee, nom: String, d_fin: float) -> void:
 	var vus: Dictionary = {}
 	var n_tri: int = 0
 	for mi in lg.find_children("*", "MeshInstance3D", true, false):
-		if String(mi.name) == "Panneaux_stop" or String(mi.name) == "PanneauxLoin" or mi.mesh == null:
+		if String(mi.name).begins_with("Panneaux_stop") or String(mi.name) == "PanneauxLoin" or mi.mesh == null:
 			continue
 		# (perches et skieurs passent ; repère de la ligne par la chaîne des parents : l'arbre n'est pas encore actif ici)
 		var par: Node = mi
