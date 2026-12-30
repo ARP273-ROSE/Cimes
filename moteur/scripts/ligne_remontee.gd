@@ -848,7 +848,8 @@ func occupation(montee: bool) -> float:
 ## cabines ACL, filiale de Weber ; à la Perdrix, pince à vis tournée par des crémaillères, de marque incertaine — Müller ou
 ## Girak selon la page ; pinces fixes à Charlannes et à la Meije).
 const CAISSES: Dictionary = {"annees70": "Cabine ACL-Weber de 1974, 6 places (pinces débrayables à vis)",
-	"annees70_vtt": "Cabine ACL-Weber de 1975, 6 places (pince fixe)", "annees70_marine": "Cabine ACL-Weber, 6 places (pince fixe)"}
+	"annees70_vtt": "Cabine ACL-Weber de 1975, 6 places (pince fixe)", "annees70_marine": "Cabine ACL-Weber, 6 places (pince fixe)",
+	"evo6": "Cabine Sigma EVO6, 6 places (pince fixe)"}
 
 
 func description() -> String:
@@ -3864,7 +3865,7 @@ static func chariot_pulse(v: VehiculeRemontee) -> void:
 		pd.add_child(ch)
 	else:
 		v.add_child(ch)
-	if VehiculeRemontee.Cabine1974.est(v.modele_cabine):
+	if VehiculeRemontee.Cabine1974.est(v.modele_cabine) or v.modele_cabine == VehiculeRemontee.EVO6:
 		VehiculeRemontee.Cabine1974.chariot(v, ch, DY_PORTEUR_PULSE, R_PORTEUR_PULSE)
 		return
 	# deux galets au-dessus du porteur, l'un derrière l'autre (Ø ≈ 0,3 m, ESTIMÉ). Chariot, flasques et pince SOMBRES
@@ -3978,6 +3979,10 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	var epoque: String = String(reglage("caisse", ""))
 	if epoque.begins_with("annees70"):
 		v.modele_cabine = VehiculeRemontee.Cabine1974.NOM + epoque.trim_prefix("annees70")
+	elif epoque == VehiculeRemontee.EVO6 and v.sans_tige:
+		v.famille = "cabine_sigma_symphony"
+		v.modele_cabine = epoque
+		v.places_cabine = 6
 	v.teinte = _teinte_du_train(v.teinte)
 	if GareTcdModerne.ligne(self):
 		v.modele_cabine = GareTcdModerne.Cab.cle(places_tc())

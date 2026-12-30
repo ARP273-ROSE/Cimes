@@ -2064,9 +2064,14 @@ func _z_place_cabine() -> float:
 	return zs
 
 
+## Cabine galbée de 6 places d'un téléphérique par trains, sur la suspente droite et le chariot sombre d'origine (reportage :
+## caisses Sigma EVO6 de 2019, deux banquettes de trois places face à face). Forme voisine, celle de la Symphony : ESTIMÉE.
+const EVO6: String = "evo6"
+
+
 ## Petite cabine de télécabine pulsée (caisse réduite, PLACES_PULSE places).
 func petite_cabine() -> bool:
-	return sans_tige and famille.begins_with("cabine") and famille != "cabine_3s" and famille != "cabine_tph" and not Cabine1974.est(modele_cabine)
+	return sans_tige and famille.begins_with("cabine") and famille != "cabine_3s" and famille != "cabine_tph" and not Cabine1974.est(modele_cabine) and modele_cabine != EVO6
 
 
 ## Échelle de la caisse dans le repère du véhicule (1 sauf la petite cabine du pulsé et les places de la fiche).
@@ -3156,7 +3161,8 @@ func _cabine() -> void:
 	# suspente (plans CWA de l'Omega V, Wikimedia Commons) : de la pince elle
 	# descend à l'extérieur, se cintre vers l'intérieur et finit en poutre
 	# horizontale posée sur le toit par deux pieds
-	if sans_tige and Cabine1974.est(_glb_caisse()):
+	if sans_tige and (Cabine1974.est(_glb_caisse()) or modele_cabine == EVO6):
+		pivot = Vector3(Cabine1974.X_TUBE, 0.0, 0)
 		Cabine1974.suspente(self, hs)
 	elif sans_tige:
 		# pince fixe du pulsé (Panoramic) : bras en C, tube gris clair cintré — il part du côté de la pince, s'écarte du
@@ -3247,7 +3253,7 @@ func _cabine() -> void:
 				RemonteeKit.boite_en(v, Vector3(0.05, 0.022, fg.y - 0.03), Vector3(_face_vantail(famille, -yg) + 0.018, yg, sz * fg.y * 0.5), "acier_noir")
 			_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * PORTE_DEMI)])
 			continue
-		if famille == "cabine_ancienne":
+		if famille == "cabine_ancienne" or modele_cabine == EVO6:
 			# (photos de Super-Morzine, 15/12/2026 : panier de tôle à trois alvéoles au bas du vantail, ESTIMÉ 0,30 × 0,45 m)
 			for xk in [1.31, 1.47]:
 				RemonteeKit.boite_en(v, Vector3(0.02, 0.45, 0.32), Vector3(xk, -H + 0.32, zr), "acier")
@@ -3276,7 +3282,7 @@ func _cabine() -> void:
 	# tampons de caoutchouc aux quatre angles, à hauteur du bas des vitres
 	# (formes propres des stations de la porte : posés sur la coque à cette hauteur)
 	var ab_t: Vector2 = Vector2(1.18, 0.66) if not forme_propre(famille) else _demi_coque(famille, 1.12) + Vector2(0.03, -0.20)
-	for sx in [-1.0, 1.0]:
+	for sx in ([-1.0, 1.0] if modele_cabine != EVO6 else []):     # (EVO6 : aucun, photos)
 		for sz2 in [-1.0, 1.0]:
 			var tp: Vector3 = Vector3(sx * ab_t.x, -1.12, sz2 * ab_t.y)
 			if famille == "cabine_ancienne":
@@ -3293,6 +3299,8 @@ func _cabine() -> void:
 	for k in range(-3, 4):
 		RemonteeKit.boite_en(cab, Vector3(1.90, 0.012, 0.02), Vector3(0, yp + 0.025, k * 0.14), "acier")
 	var sieges: String = "assise_grise" if not est_diamond(famille) else "assise_noire"
+	if modele_cabine == EVO6:
+		sieges = "assise_bleue"
 	# (petite cabine du pulsé : 2 places par banquette, aux abscisses des occupants — place_assise —, coussins de
 	# 0,44 m réels malgré la caisse réduite ; sinon 5 places de 46 cm)
 	var ech: Vector3 = echelle_caisse()

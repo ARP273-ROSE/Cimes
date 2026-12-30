@@ -49,6 +49,7 @@ var _chaine: Array = [0, 0]              # images [en marche, arrêtée]
 var _lanceur0: Array = []
 var _us: int = 0
 var _appels: int = 0
+var _cran: int = 0
 
 
 func _initialize() -> void:
@@ -57,6 +58,8 @@ func _initialize() -> void:
 			_cle = a.get_slice("=", 1)
 		elif a.begins_with("--duree="):
 			_duree = float(a.get_slice("=", 1))
+		elif a.begins_with("--cran="):
+			_cran = int(a.get_slice("=", 1))       # (appareil à deux marches : 2 = grande vitesse ; 2 min de jeu pour refaire les écarts)
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
@@ -102,6 +105,9 @@ func _tick() -> void:
 			if e[8] == "lanceur":
 				_lanceur0.append(e[6])
 		_cout()
+		if _cran > 0:
+			_lg.regler_cran(_cran)
+			_debut += 7200
 	if _f < _debut + 300:
 		return
 	_mesurer(1.0 / 60.0)
@@ -265,7 +271,7 @@ func _bilan() -> void:
 			arret = arret and is_equal_approx(float(e[6]), float(_lanceur0[k]))
 			k += 1
 	_verif("chaîne du lanceur éteinte", arret and k == 2, "%d chaînes, aucune n'a bougé" % k)
-	_verif("vitesse de ligne inchangée", _lg.vitesse >= 2.499, "%.2f m/s, %d cabines" % [_lg.vitesse, _lg._vehicules.size()])
+	_verif("vitesse de ligne tenue", _lg.vitesse >= 2.499 and absf(_lg.vitesse_reelle - _lg.vitesse) < 0.05 and (_cran == 0 or _lg.cran == _cran), "%.2f m/s, câble à %.2f, %d cabines" % [_lg.vitesse, _lg.vitesse_reelle, _lg._vehicules.size()])
 	var lieux: PackedStringArray = PackedStringArray()
 	for z in _par_lieu:
 		lieux.append("%s %.1f" % [z, float(_par_lieu[z]) / maxf(_n_images, 1)])

@@ -44,7 +44,7 @@ static func est(nom: String) -> bool:
 
 
 static func _peinture(nom: String) -> String:
-	return "bleu_marine" if nom == MARINE else "blanc_plaque"
+	return "bleu_marine" if nom in [MARINE, VehiculeRemontee.EVO6] else "blanc_plaque"
 
 
 static func cotes() -> Dictionary:
@@ -721,7 +721,7 @@ static func _mors(p: Moderne.Pile) -> void:
 ## Pince fixe serrée sur le tracteur (à l'origine), galets sur le porteur, 0,55 m plus haut ; tout est du côté des portes, le
 ## côté de l'axe reste libre pour les sabots des pylônes. Photos des deux reportages ; cotes ESTIMÉES, rapportées à la caisse.
 static func chariot(v: VehiculeRemontee, n: Node3D, dy: float, r_porteur: float) -> void:
-	var marine: bool = v.modele_cabine == MARINE
+	var marine: bool = v.modele_cabine != VTT                  # (et la cabine EVO6 : même chariot)
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Chariot1974"
 	mi.mesh = _piece("chariot_%s_%.3f" % [v.modele_cabine, r_porteur], (_chariot_marine if marine else _chariot_blanc).bind(dy, r_porteur))
