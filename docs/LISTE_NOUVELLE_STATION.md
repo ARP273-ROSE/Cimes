@@ -20,6 +20,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 
 - [ ] Relief au mètre téléchargé **avant** le relevé définitif, puis relevé recalé dessus (`--relief-hd`) : sinon remontées, voies et pistes ne tombent pas sur le sol du décor (jusqu'à 40 m d'écart hors de France).
 - [ ] Domaine à cheval sur une frontière : coutures du relief contrôlées, versant sans donnée au mètre signalé.
+- [ ] Degrés et mètres : une seule valeur, 111 320 m par degré de latitude, dans tout outil et tout script de mesure ; chaque gare bâtie à 0,2 m au plus du bout de sa ligne.
 
 ## 2. Relevé des remontées
 
@@ -55,6 +56,10 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Bras de chaque modèle posé sur sa pince (`banc_pinces`) ; porte fermée infranchissable (`banc_sortie_cabine`, étape C) ; gares intermédiaires sans saut (`banc_station`, `banc_arret`).
 - [ ] Clé nouvelle d'une fiche déclarée dans `porte.gd` ET `donnees_station.gd` (sinon ignorée ou refusée) ; pièce posée au sol d'une gare : son dessus au-dessus du sol fini ; intérieur des gares regardé en image (teintes, reflets, poteau devant une porte, garage ouvert sur la halle).
 - [ ] Entraînement des véhicules en gare lu dans le reportage (pneus, chaîne, tapis au sol, gravité) : une vieille remontée n'a pas forcément celui des modernes (réglage `trainage`, `banc_trainage`).
+- [ ] Ouvrage ajouté (gare, rocher, terrasse) : la hauteur du sol commune le connaît ; dépose directe essayée à chaque sommet, téléportation et réapparition comprises (`banc_sols_edifices`).
+- [ ] Téléphérique : le quai est sous la porte de la halle quand la cabine s'arrête (longueur de la ligne comparée à celle du bâtiment) ; portes ouvertes franchies en image, les écritures suivent les vantaux.
+- [ ] Pince sur le câble après un pylône, à l'arrêt, au ralenti et pendant la fermeture, pour chaque ligne (`banc_pince_cable`).
+- [ ] Rangement sans garage connu : les véhicules restent visibles, on n'invente pas de garage ; aucun ne disparaît sous les yeux du joueur.
 - Contrôle : `banc_altitude_gares`, `banc_sols_gares`, `banc_acces_gare`, `banc_pinces`, `banc_gabarit_cabines`, `banc_nuit_structures`.
 
 ## 5. Trains et funiculaires
@@ -105,6 +110,9 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Bancs lancés avec le paquet seul, sans fichier de données à part (`--rangements=` interdit pour l'essai final).
 - [ ] `outils/fabriquer_station.py sceller STATION` après chaque publication.
 
+- [ ] Dameuses placées après les remontées, les pistes et le décor : au moins une au pied de chaque groupe de remontées.
+- [ ] Nouvelle classe du moteur : registre refait (`godot --import`) avant tout essai dans une copie.
+
 ## 9. Essais dans le jeu
 
 - [ ] Départ : devant la gare, sur la neige, face à elle, jamais dans une halle ni contre un mur.
@@ -122,6 +130,8 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Funitels et gros pylônes : galets comptés sur photo, longueur des trains mesurée au laser ; au-delà de 1° par galet le train est sans doute trop court ; ni échelle ni entretoise dans le passage des cabines (`banc_audit_pylones --nez`, `banc_batteries --pylones`, `banc_pinces_funitel`, `banc_gabarit_cabines`).
 - [ ] Rangement des véhicules : chaque débrayable a sa clé `rangement` (`outils/rangement_vehicules.py poser`, appelé par `vitesses_remontees.py`) ; fermeture, véhicules gardés à quai aux deux gares, remise en ligne, joueur à bord (`banc_rangement`, `test_rangement`).
 - [ ] Pannes : aucune par beau temps sans cause ; passagers, urgence, recul et vent donnent cause, message, effet et reprise (`banc_pannes_physique --lignes=CLÉ`, images avec `--sorties=DOSSIER`)  ; vent de travers : message si et seulement si 8,6° est passé, vitesse gardée si le vent est ignoré (`--essais=vent`, sans `--fixed-fps`); funiculaires : `banc_pannes_funi`. Nouvelle panne : fiche dans `PhysiquePannes.FICHES` et ligne dans `docs/PANNES.md`.
+- [ ] Pupitre : chaque type de remontée essayé par clics, en AUTO, depuis la gare et à bord ; gares voisines : passer d'un pupitre à l'autre ; silence et immobilité pendant le chargement (`banc_ouverture`).
+- [ ] Fluidité : descente du Sancy rejouée avant chaque version (`banc_ski_regulier`), `banc_teleskis_cout` sur chaque nouvelle station. Un essai sur un ordinateur puissant ne vaut pas un essai sur une petite machine.
 - Contrôle : `banc_station`, `banc_traversee`, `banc_correspondance`, `banc_reseau_joueur`, `banc_fluidite`, `banc_fermetures`.
 
 ## 10. Publier
@@ -157,3 +167,8 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 | 29/12/2026 | véhicules mal placés au retour près d'une ligne fermée | étape 9 : `banc_rangement`, justes dès la première image |
 | 29/12/2026 | Buron du Baguet à 76 sièges au lieu de 62 : débit d'origine pris pour le débit actuel | étape 3 : lire le « débit actuel » du reportage |
 | 29/12/2026 | garages et tapis absents de dix stations publiées : relevé copié sous un autre nom, bancs nourris par un fichier à part | étape 8 : outil unique, contrôle du paquet, bancs avec le paquet seul |
+| 30/12/2026 | gares du Sancy décalées de 0,3 à 0,8 m, chaînes à côté des garde-corps : deux longueurs du degré | étape 1 : 111 320 m partout |
+| 30/12/2026 | cabine arrêtée 11 m avant la halle ; joueur tombé sous la gare du sommet | étape 4 : quai sous la porte, hauteur du sol des ouvrages |
+| 30/12/2026 | pince jusqu'à 72 cm au-dessus du câble pendant une fermeture | étape 4 : `banc_pince_cable` sur chaque ligne |
+| 30/12/2026 | sons et train en marche pendant le chargement, boutons du pupitre figés | étape 9 : pupitre essayé par clics, `banc_ouverture` |
+| 30/12/2026 | descente au Sancy à 23 images par seconde, saccades sous les skis | étape 9 : `banc_ski_regulier`, `banc_teleskis_cout` |
