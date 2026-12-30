@@ -332,6 +332,14 @@ func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 	# Signal 1 sur le relief fin du PC, perche vide 7 cm dans la neige à 15 m de l'arrivée, 21/12/2026)
 	var retour_porte := func(ap5: Array) -> Array:
 		var portants: Dictionary = {}
+		# (virages : une poulie y dévie le retour ; retour libre jamais à plus de HAUT_RETOUR_LIBRE — 30/12/2026)
+		if bool(D.get("axe_coude", false)) and not coude.is_empty():
+			for iv in range(1, ap5.size() - 1):
+				var xv: Array = [iv - 1, iv, iv + 1].map(func(j: int) -> float: return RemonteesDomaine._x_coude(coude, clampf(float(ap5[j][0]), 0.0, L)))
+				var a_in: float = atan2(xv[1] - xv[0], maxf(float(ap5[iv][0]) - float(ap5[iv - 1][0]), 0.01))
+				var a_out: float = atan2(xv[2] - xv[1], maxf(float(ap5[iv + 1][0]) - float(ap5[iv][0]), 0.01))
+				if absf(a_out - a_in) > LigneRemontee.ANGLE_VIRAGE_AXE:
+					portants[iv] = true
 		for _it in range(ap5.size()):
 			var env: Array = _enveloppe(ap5, portants)
 			var gardes: Dictionary = {}
@@ -339,6 +347,8 @@ func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 				gardes[int(e5[2])] = true
 			var pire: int = -1
 			var g_min: float = LigneRemontee.GARDE_RETOUR_LIBRE
+			var g_max: float = LigneRemontee.HAUT_RETOUR_LIBRE
+			var haut5: int = -1
 			for i5 in range(1, ap5.size() - 1):
 				if gardes.has(i5):
 					continue
@@ -346,6 +356,11 @@ func _preparer_ligne(D: Dictionary, amenagements: Array) -> void:
 				if g5 < g_min:
 					g_min = g5
 					pire = i5
+				if g5 > g_max:
+					g_max = g5
+					haut5 = i5
+			if pire < 0:
+				pire = haut5
 			if pire < 0:
 				return env
 			portants[pire] = true

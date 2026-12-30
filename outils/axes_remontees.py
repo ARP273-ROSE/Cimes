@@ -19,7 +19,8 @@ ECART_MIN = 3.0          # m hors de la droite des gares : en dessous, ligne dro
 TOLERANCE = 1.0          # m : simplification du tracé (Douglas-Peucker)
 ANGLE_MIN = 2.5          # degrés : bruit de saisie
 GROUPE = 15.0            # m : nœuds d'un même virage
-ANGLE_PYLONE = 20.0      # degrés déviés au plus par un pylône (ESTIMÉ) : au-delà, plusieurs pylônes à PAS_VIRAGE
+ANGLE_PYLONE = 21.0      # degrés déviés au plus par un pylône : 20,7° sur le P10 de Ferrand Sud, seul au virage (photos
+                         # du reportage 1768) ; au-delà, plusieurs pylônes à PAS_VIRAGE (ESTIMÉ)
 PAS_VIRAGE = 10.0        # m entre deux pylônes d'un même virage (ESTIMÉ)
 ACCROCHE = 15.0          # m : un pylône de la carte si près du coude EST le pylône de virage
 FAMILLES = ("teleski",)
