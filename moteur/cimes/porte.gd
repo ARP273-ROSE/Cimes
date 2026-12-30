@@ -698,6 +698,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# tapis roulant d'embarquement d'un télésiège fixe (outils/tapis_embarquement.json, TapisTsf)
 		if (v as Dictionary).get("tapis_embarquement") is bool:
 			e["tapis_embarquement"] = v["tapis_embarquement"]
+		# télécabine sans arche d'accueil à ses entrées (« arche_accueil » : false) : table SANS_ARCHE_ACCUEIL
+		if (v as Dictionary).get("arche_accueil") is bool:
+			e["arche_accueil"] = v["arche_accueil"]
 		# rangement des véhicules à la fermeture (outils/rangement_vehicules.py, rangement_ligne.gd) : table RANGEMENT
 		var rg: Dictionary = _rangement((v as Dictionary).get("rangement"))
 		if not rg.is_empty():
@@ -1200,6 +1203,15 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			cables[cle_r].erase("rangement")
 	if not rangements.is_empty():
 		tables["RANGEMENT"] = rangements
+	# (table à part et non champ de REGLAGES : une version d'avant l'ignore au lieu de refuser tous les réglages)
+	var sans_arche: Array = []
+	for cle_a in cables:
+		if cables[cle_a].has("arche_accueil"):
+			if not bool(cables[cle_a]["arche_accueil"]):
+				sans_arche.append(cle_a)
+			cables[cle_a].erase("arche_accueil")
+	if not sans_arche.is_empty():
+		tables["SANS_ARCHE_ACCUEIL"] = sans_arche
 	for cle_c in cables:
 		cables[cle_c].erase("alt_cables")         # (posées sur les pylônes, pas un réglage)
 		cables[cle_c].erase("pylones_fixes")

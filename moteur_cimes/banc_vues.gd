@@ -11,6 +11,7 @@
 ##                                     nom « x@CLÉ/amont » ou « x@CLÉ » : la vue se prend à cette gare-là d'une autre ligne
 ##                                     (le skieur y va, 900 images d'attente) ; plusieurs gares en un seul lancement
 ##   --a-quai                          téléphériques va-et-vient tenus à quai, une cabine dans chaque gare, portes ouvertes
+##   --train-a-quai                    lignes pulsées : chaque vue attend qu'un train soit dans la gare photographiée
 ##   --sobre                           rendu logiciel lent : caméra vers le ciel pendant l'attente, 14 images par vue
 ##   --pylones=1,5,…                  une vue de la tête de chacun de ces pylônes (rang depuis 0), prise du brin montant
 ##   --vehicule=nom:x,y,z,vise,champ;…  un véhicule suivi de près, le plus proche de la gare : œil dans son repère (x en travers,
@@ -28,6 +29,8 @@ const MARCHE_MAX: float = 0.45
 var _par_vue: int = 150
 var _attente_images: int = 900
 var _sobre: bool = false
+var _train_a_quai: bool = false
+var _tenues: int = 0
 var _a_quai: bool = false
 var _main: Node = null
 var _f: int = 0
@@ -51,7 +54,7 @@ var _autour: PackedFloat64Array = PackedFloat64Array()
 var _lg: LigneRemontee = null
 var _cam: Camera3D = null
 var _vue: int = -1
-var _suivi: Node3D = null
+var _train_vu: Node3D = null
 var _vue_f0: int = -1
 
 
@@ -64,6 +67,8 @@ func _initialize() -> void:
 			_amont = true
 		elif a == "--a-quai":
 			_a_quai = true
+		elif a == "--train-a-quai":
+			_train_a_quai = true
 		elif a == "--sobre":
 			_sobre = true
 			_par_vue = 14
@@ -227,20 +232,23 @@ func _tick() -> void:
 		var n: PackedFloat64Array = _vues[k][1]
 		_cam.fov = n[n.size() - 1]
 		_cam.far = 12000.0
-		_suivi = null
+		_train_vu = null
 		if n.size() == 5:
 			var ici: Vector3 = _monde(0.0, 0.0, 150.0 if String(_vues[k][0]).begins_with("train") else 25.0)   # (un train : en pleine ligne)
 			for e in _lg._vehicules:
-				if is_instance_valid(e[0]) and e[0].is_visible_in_tree() and (_suivi == null or e[0].global_position.distance_to(ici) < _suivi.global_position.distance_to(ici)):
-					_suivi = e[0]
-			print("véhicule suivi : %s" % ("aucun" if _suivi == null else "à %.0f m de la gare" % _suivi.global_position.distance_to(ici)))
+				if is_instance_valid(e[0]) and e[0].is_visible_in_tree() and (_train_vu == null or e[0].global_position.distance_to(ici) < _train_vu.global_position.distance_to(ici)):
+					_train_vu = e[0]
+			print("véhicule suivi : %s" % ("aucun" if _train_vu == null else "à %.0f m de la gare" % _train_vu.global_position.distance_to(ici)))
 		else:
 			_cam.look_at_from_position(_monde(n[0], n[1], n[2]), _monde(n[3], n[4], n[5]), Vector3.UP)
-	if _suivi != null:
+	if _train_vu != null:
 		var m: PackedFloat64Array = _vues[k][1]
-		var o: Vector3 = _suivi.global_position
-		_cam.look_at_from_position(o + _suivi.global_transform.basis.orthonormalized() * Vector3(m[0], m[1], m[2]), o - Vector3(0, m[3], 0), Vector3.UP)
+		var o: Vector3 = _train_vu.global_position
+		_cam.look_at_from_position(o + _train_vu.global_transform.basis.orthonormalized() * Vector3(m[0], m[1], m[2]), o - Vector3(0, m[3], 0), Vector3.UP)
 	_cam.make_current()
+	if _train_a_quai and _f - _vue_f0 == _par_vue - 3 and _tenues < 20000 and _lg.pulsee() and not _train_en_gare():
+		_vue_f0 += 1
+		_tenues += 1
 	if _f - _vue_f0 == _par_vue - 2:
 		_vue_f0 = -1
 		DirAccess.make_dir_recursive_absolute(_sorties)
@@ -248,6 +256,13 @@ func _tick() -> void:
 		print("capture : %s (%d appels de dessin, %d triangles)" % [_vues[k][0], int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))])
 		_compter_vehicules(String(_vues[k][0]))
+
+
+func _train_en_gare() -> bool:
+	for e in _lg._vehicules:
+		if String(_lg.zone(float(e[1]))[0]) == ("gare_amont" if _amont else "gare_aval"):
+			return true
+	return false
 
 
 ## --autour : ce qui est dessiné près d'un point (instances de MultiMesh comprises), du plus proche au plus lointain.

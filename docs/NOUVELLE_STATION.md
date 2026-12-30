@@ -253,6 +253,9 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   Gares de téléphérique à un porteur bâties en édifices, machinerie comprise : `outils/complements/batisseurs/gares_sancy.py`
   (quatre gares, tommes d'ancrage, abri des poulies de renvoi ; il ne réécrit pas le complément, il n'y remplace que ses
   propres édifices et matières).
+  Télécabine pulsée à deux gares bâties de la même façon : `batisseurs/gares_charlannes.py` (`quai_bati` et `gare_batie` :
+  `"les_deux"`). Banc : `moteur/cimes/banc_trajet_pulse.gd` (à pied du dehors à la cabine, trajet, sortie, et retour).
+  `arche_accueil` (faux : pas d'arche aux entrées de cette télécabine, d'après photos ; sans réglage, l'arche est là).
   `arrivee_pente` (`"amont"`, `"aval"` ou `"les_deux"`, téléphérique va-et-vient) : gare en porte-à-faux sur le vide —
   le porteur garde jusqu'à son ancrage (4 m derrière la cabine à quai) la pente qu'il a au nez, sans sabot cintré ; la
   cabine s'arrête au nez, plancher au niveau du quai ; quais de béton sur consoles de part et d'autre des baies,

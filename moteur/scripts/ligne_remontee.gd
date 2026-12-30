@@ -774,7 +774,8 @@ func _construire_corps() -> void:
 	elif famille.begins_with("cabine") and not tricable() and not vaetvient():
 		# télécabines : l'arche d'accueil des télésièges, sans portillons (retour d'utilisateur du 19/11/2026 : « pour
 		# les TC il n'y a pas l'arche d'accueil, comme aux TS »)
-		for aval in [true, false]:
+		# (sauf celles que la station nomme dans sa table SANS_ARCHE_ACCUEIL : photos sans arche)
+		for aval in ([] if String(name) in DonneesStation.table("SANS_ARCHE_ACCUEIL") else [true, false]):
 			await _arche_accueil(aval)
 	await PanneauxRemontees.poser(self)
 	if avec_collisions:
@@ -2293,6 +2294,9 @@ const QUAI_NEZ: float = 0.30
 
 func _quais_cabine(g: Node3D, aval: bool) -> void:
 	if tricable() or funitel() or famille == "cabine_tph" or famille == "cabine_funi":
+		return
+	# (quai de l'édifice : réglage « quai_bati », « aval », « amont » ou « les_deux » — rien par-dessus)
+	if String(reglage("quai_bati", "")) in ["les_deux", "aval" if aval else "amont"]:
 		return
 	if GareTcdModerne.quai_releve(self):
 		GareTcdModerne.quais(self, g, aval)

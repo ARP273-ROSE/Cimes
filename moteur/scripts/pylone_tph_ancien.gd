@@ -228,7 +228,7 @@ static func _chevalet_1975(py: PyloneTreillis) -> void:
 		for sx1 in [-0.45, 0.45]:
 			RemonteeKit.poutre(py, Vector3(sx1, yh, -1.1), Vector3(sx1, yh, 1.1), 0.16, 0.20, m)
 	# plate-forme : deux poutres en travers, caillebotis, garde-corps
-	var xb: float = x0 - 0.30
+	var xb: float = x0 - 1.0                                # (la suspente penchée de 4° passe à côté : banc_passage_ouvrages)
 	for sz1 in [-0.95, 0.95]:
 		RemonteeKit.poutre(py, Vector3(-xb, y_p - 0.22, sz1), Vector3(xb, y_p - 0.22, sz1), 0.20, 0.42, m)
 	RemonteeKit.boite_en(py, Vector3(2.0 * xb - 0.4, 0.03, 1.9), Vector3(0, y_p + 0.01, 0), "caillebotis")
@@ -270,7 +270,8 @@ static func _chevalet_1975(py: PyloneTreillis) -> void:
 			var q: Vector3 = Vector3(sx3 * 0.6, minf(a.y - 0.1, y_p - 0.3), clampf(a.z, -1.0, 1.0))
 			RemonteeKit.poutre(py, a, q, 0.15, 0.18, m)
 			if z > 0.0:
-				RemonteeKit.poutre(py, a, Vector3(sx3 * 0.7, y_a - 2.4, 1.05), 0.12, 0.12, m)
+				# (du milieu du bras, et non du sabot : le coin du toit des cabines y passait à 20 cm dedans)
+				RemonteeKit.poutre(py, a.lerp(q, 0.5), Vector3(sx3 * 0.7, y_a - 2.4, 1.05), 0.12, 0.12, m)
 		# contrepoids du porteur de cette voie : massif entre ses guides, ses deux câbles, la poulie de renvoi en tête
 		var y_m: float = 1.9
 		RemonteeKit.boite_en(py, Vector3(0.85, 2.9, 1.3), Vector3(sx3 * 0.52, y_m, 0.0), "beton")
@@ -313,7 +314,7 @@ static func _compression_1975(py: PyloneTreillis) -> void:
 			var h: float = lerpf(0.20, 0.07, u)
 			var p: Vector3 = Vector3(x, float(y.call(d, mt)) + yp - h * 0.5 + 0.01, -d)
 			# bande noire, à hauteur du bas des caisses, du côté de l'axe
-			var g: Vector3 = Vector3(sx * (x0 - 1.22), float(y.call(d, mt)) - 3.05, -d)
+			var g: Vector3 = Vector3(sx * (x0 - 1.30), float(y.call(d, mt)) - 3.05, -d)
 			if i > 0:
 				RemonteeKit.poutre(py, av, p, lerpf(0.16, 0.07, u), h, v)
 				RemonteeKit.poutre(py, avg, g, 0.05, 0.42, "noir_mat")
@@ -363,7 +364,7 @@ static func _compression_1975(py: PyloneTreillis) -> void:
 			if k2 == 0:
 				RemonteeKit.poutre(py, haut + Vector3(0, -1.5, 0.0), haut + Vector3(0, -0.25, 0.75), 0.5, 0.45, "beton")
 			# attaches de la bande noire
-			RemonteeKit.poutre(py, Vector3(xp, float(y.call(dp, sx2 == signf(py.x_montee))) - 3.05, -dp), Vector3(sx2 * (x0 - 1.24), float(y.call(dp, sx2 == signf(py.x_montee))) - 3.05, -dp), 0.12, 0.12, v)
+			RemonteeKit.poutre(py, Vector3(xp, float(y.call(dp, sx2 == signf(py.x_montee))) - 3.05, -dp), Vector3(sx2 * (x0 - 1.32), float(y.call(dp, sx2 == signf(py.x_montee))) - 3.05, -dp), 0.12, 0.12, v)
 	# deux grandes poulies vertes à six bras, entre les voies, sur leur massif ; la petite poulie noire derrière
 	var ym: float = float(y.call(0.8, true)) - 1.75
 	var dw: float = minf(1.45, fin * 0.34 - 0.9)

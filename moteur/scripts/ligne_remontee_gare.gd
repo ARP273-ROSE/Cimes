@@ -699,6 +699,12 @@ func _gare(aval: bool) -> void:
 			RemonteeKit.galet(g, Vector3(xd, yd, zd), 0.21)
 			(g.get_child(g.get_child_count() - 1) as Node3D).transform.basis = Basis(Vector3.FORWARD, 0.0).scaled(Vector3.ONE * 0.21 / RollerMesh.R_BANDE)
 			RemonteeKit.boite_en(g, Vector3(0.22, 0.04, 0.30), Vector3(xd, yd + 0.16, zd), "galva_pylone")
+			if gares_1975():
+				# (de même : bras court sous le longeron de la gare bâtie, la tige dépassait dans le vide)
+				var h_l: float = DY_PORTEUR_PULSE + H_SUSPENTE_1975
+				RemonteeKit.boite_en(g, Vector3(0.10, h_l - 0.10, 0.10), Vector3(xd, yd + (h_l + 0.16) * 0.5 + 0.02, zd), M_1975)
+				RemonteeKit.boite_en(g, Vector3(absf(sx * voie * 0.5 - xd), 0.08, 0.10), Vector3((sx * voie * 0.5 + xd) * 0.5, yd + h_l + 0.01, zd), M_1975)
+				continue
 			RemonteeKit.boite_en(g, Vector3(0.10, 1.4, 0.10), Vector3(xd, yd + 0.86, zd), "galva_pylone")
 	# ligne d'embarquement (bande jaune) côté montée en aval, côté descente en amont
 	if teleski():
@@ -2507,11 +2513,11 @@ func _poulie_debrayable(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 		RemonteeKit.cylindre(g, 0.16, 0.16, 0.9, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.55, 0)), "acier", 16)
 		RemonteeKit.boite_en(g, Vector3(voie + 1.6, 0.30, 0.40), c + Vector3(0, 1.10, 0), "jaune_rail_use")
 		return
-	if not teleski():
+	if not teleski() and not gares_1975():
 		_roue_ajouree(g, c, R)
 		_bati_debrayable(g, c, aval)
 		return
-	var m: String = _couleur_poulie_tkd()
+	var m: String = M_1975 if gares_1975() else _couleur_poulie_tkd()      # (1975 : disque percé de trous ronds, photos)
 	_gorge_poulie(g, c, R, m, 56)
 	for dy in [-0.10, 0.10]:
 		RemonteeKit.cylindre(g, R - 0.10, R - 0.30, 0.02, Transform3D(Basis.IDENTITY, c + Vector3(0, dy * 1.4, 0)), m, 56)
@@ -2526,6 +2532,11 @@ func _poulie_debrayable(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 	for k in range(12):
 		var a2: float = TAU * k / 12.0
 		RemonteeKit.cylindre(g, 0.025, 0.025, 0.50, Transform3D(Basis.IDENTITY, c + Vector3(cos(a2), 0, sin(a2)) * 0.40), "acier", 6)
+	if gares_1975():
+		# (arbre seul : le massif de la machine et les poteaux de béton sont à la gare bâtie)
+		_coupe_poulie = g.get_child_count()
+		RemonteeKit.cylindre(g, 0.18, 0.18, 0.95, Transform3D(Basis.IDENTITY, c + Vector3(0, -0.45, 0)), "acier", 16)
+		return
 	_bati_debrayable(g, c, aval)
 
 
@@ -2641,7 +2652,7 @@ func _rail_ouverture(aval: bool) -> void:
 	var r_node: Node3D = Node3D.new()
 	r_node.name = "RailOuverture" + ("Aval" if aval else "Amont")
 	_enfant(r_node)
-	var y_toit: float = terrain(0.0 if aval else longueur_h()) + H_CABLE_GARE + Y_CAPOT
+	var y_toit: float = terrain(0.0 if aval else longueur_h()) + H_CABLE_GARE + (DY_PORTEUR_PULSE + H_SUSPENTE_1975 if gares_1975() else Y_CAPOT)
 	# seulement aux deux bouts du lanceur, de part et d'autre du point de débrayage
 	var bout: float = L_OUVERTURE + L_REFERMETURE + 0.4
 	var gp: Dictionary = PinceCable.geo_ligne(self)      # (gabarit des pinces de la famille)
@@ -2658,6 +2669,9 @@ func _rail_ouverture(aval: bool) -> void:
 		RemonteeKit.tube(r_node, pts, 0.022, "acier", 6)
 		for k in [0, pts.size() / 2, pts.size() - 1]:
 			RemonteeKit.barre(r_node, pts[k], Vector3(pts[k].x, y_toit, pts[k].z), 0.018, "galva_pylone", 6)
+			if gares_1975():          # console jusqu'au longeron, au-dessus de la voie
+				var au_rail: Vector3 = point(s0 + float(tr[0]) + 0.2 * k)[0]
+				RemonteeKit.barre(r_node, Vector3(pts[k].x, y_toit, pts[k].z), Vector3(au_rail.x, y_toit, au_rail.z), 0.022, M_1975, 6)
 		sortie = pts
 	# contrôle de serrage à la sortie (x de l à l + 0,8 : pince refermée, galet au contact)
 	PinceCable.rampe_controle(r_node, sortie.slice(sortie.size() - 5), y_toit)
@@ -2914,6 +2928,16 @@ func _lanceurs() -> void:
 		await _pause("lanceurs : pneus fixes")
 
 
+const H_SUSPENTE_1975: float = 0.32          # du rail au longeron — ESTIMÉ
+const M_1975: String = "vert_pylone_1975"
+
+
+## Ligne pulsée de 1975 à charpentes vertes (Charlannes, réglage « pylones » : « chevalet_1975 ») : rail et roue de la même
+## peinture, suspentes courtes jusqu'au longeron que la gare bâtie pose au-dessus de chaque voie (photos).
+func gares_1975() -> bool:
+	return pulsee() and String(reglage("pylones", "")) == "chevalet_1975"
+
+
 ## Marche pulsée : en gare, les deux galets du chariot (chariot_pulse) roulent sur un rail de demi-tour jaune, dans le
 ## prolongement du porteur (même hauteur au-dessus du tracteur), suspendu à la charpente ; ni pneus ni convoyeur.
 func _rail_pulse() -> void:
@@ -2929,14 +2953,16 @@ func _rail_pulse() -> void:
 		var r_node: Node3D = Node3D.new()
 		r_node.name = "Rail" + ("Aval" if aval else "Amont")
 		_enfant(r_node)
-		RemonteeKit.tube(r_node, rail, 0.05, "jaune_poulie", 8)
+		var m_rail: String = M_1975 if gares_1975() else "jaune_poulie"
+		RemonteeKit.tube(r_node, rail, 0.05, m_rail, 8)
 		# suspentes du rail à la charpente, tous les 3 m, côté extérieur (les cabines passent dessous, le chariot dessus)
 		var k: int = 0
 		while k < rail.size():
 			var o: Vector3 = _dehors(s0 - 1.0 + 0.5 * k)
 			var pied: Vector3 = rail[k] + o * 0.12
-			RemonteeKit.barre(r_node, rail[k], pied, 0.03, "jaune_poulie", 6)
-			RemonteeKit.barre(r_node, pied, pied + Vector3(0, maxf(Y_CAPOT - DY_PORTEUR_PULSE, 0.5), 0), 0.035, "galva_pylone", 6)
+			RemonteeKit.barre(r_node, rail[k], pied, 0.03, m_rail, 6)
+			RemonteeKit.barre(r_node, pied, pied + Vector3(0, H_SUSPENTE_1975 if gares_1975() else maxf(Y_CAPOT - DY_PORTEUR_PULSE, 0.5), 0), 0.035,
+				m_rail if gares_1975() else "galva_pylone", 6)
 			k += 6
 		await _pause("rail de demi-tour")
 		MeshMerge.merge(r_node, [], "Rail")
@@ -3041,6 +3067,9 @@ func _batterie_gare(aval: bool) -> void:
 	var dx: float = decalage_axe(d)
 	# (poteau jusqu'au sol réel, pas celui du profil de l'axe : batterie à 4 m du sol à Fresse)
 	var sol_b: float = minf(terrain(d), _sol(dx, -d))
+	# (gare bâtie de 1975 : la batterie est posée sur la tête du premier portique de béton de l'édifice, sans poteau à elle)
+	if gares_1975() and String(reglage("gare_batie", "")) != "":
+		sol_b = y_c - PyloneRemontee.DESSUS_TRAVERSE_CABLE - 0.6
 	py.hauteur = y_c - sol_b - PyloneRemontee.DESSUS_TRAVERSE_CABLE
 	py.compo_montee = [[n, nat]]
 	py.compo_descente = [[n, nat]]
