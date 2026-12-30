@@ -25,6 +25,8 @@ var t_aig: Array = [0.0, 0.0]           # aiguillage du garage, gare aval puis a
 var fente: Array = [[], []]             # places de la file de chaque gare, de la tête vers la queue
 var quai: Array = [[0.0, 0.0], [0.0, 0.0]]     # [centre, demi-durée] à quai, portes ouvertes
 var garage: Array = [0, 0]              # places au garage de chaque gare
+var t_sortie: Array = [-1.0, -1.0]      # aiguillage par où l'on ressort, s'il n'est pas celui de l'entrée (garage en boucle)
+var sortie_prete: Array = [true, true]  # le premier de la file du garage est à l'aiguillage (GarageRail ; vrai sans dessin)
 var contour: Array = [0, 0]             # places du contour utilisées pour ranger (0 : pas de rangement au contour)
 
 # Gares en mètres (vides : une place à t secondes est à t mètres, et la vitesse vaut 1 — bancs)
@@ -456,8 +458,9 @@ func _tourner(avance: float, occupes: Array) -> void:
 			if sur_dent[k] >= 0 and range_ and _passe(t0, avance, float(t_aig[g])):
 				_aiguiller(k, g, occupes)
 			elif sur_dent[k] < 0 and etat == REMET and not (au_garage[g] as Array).is_empty() \
-					and _passe(t0, avance, float(t_aig[g])):
-				sur_dent[k] = (au_garage[g] as Array).pop_back()
+					and _passe(t0, avance, _t_sort(g)) and _sortie_libre(g):
+				# (rail continu : la première entrée est la première à la sortie ; ailleurs, la dernière rangée repart d'abord)
+				sur_dent[k] = (au_garage[g] as Array).pop_front() if float(t_sortie[g]) >= 0.0 else (au_garage[g] as Array).pop_back()
 				evts.append(["ressort", sur_dent[k]])
 			if sur_dent[k] >= 0 and not _elan.has(sur_dent[k]):
 				var x: float = _x(g, t1)
@@ -480,6 +483,30 @@ func _tourner(avance: float, occupes: Array) -> void:
 	arrivants.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for e in arrivants:
 		_joindre(e[1], e[2], e[0], avance)
+
+
+func _t_sort(g: int) -> float:
+	return float(t_sortie[g]) if float(t_sortie[g]) >= 0.0 else float(t_aig[g])
+
+
+## Rien d'arrêté sur le rail de la gare devant l'aiguillage de sortie (le contour se vide d'abord), et un véhicule prêt.
+func _sortie_libre(g: int) -> bool:
+	if float(t_sortie[g]) < 0.0:
+		return true
+	var x: float = _x(g, _t_sort(g))
+	for i in files[g]:
+		if not is_nan(x) and float(_px[i]) > x - 3.0:
+			return false
+	return bool(sortie_prete[g])
+
+
+## Temps de marche (s) avant que la prochaine place vide du câble passe à l'aiguillage de sortie.
+func attente_sortie(g: int) -> float:
+	var m: float = INF
+	for k in dents.size():
+		if sur_dent[k] < 0:
+			m = minf(m, fposmod(_t_sort(g) - dents[k], T))
+	return m
 
 
 ## Rangement en gare : il commence quand tous ceux qui sont encore à bord trouveront une place où descendre. Les deux
@@ -699,7 +726,7 @@ func copie() -> RefCounted:
 	var c: RefCounted = get_script().new()
 	for p in ["T", "pas", "etat", "t_etat", "arret_demande", "_reste", "v_cable", "t_charges", "cabines", "tout_en_gare", "_en_file"]:
 		c.set(p, get(p))
-	for p in ["t_aig", "fente", "quai", "garage", "contour", "dents", "sur_dent", "files", "au_garage", "garde", "_pos", "_tenir", "_a_lacher",
+	for p in ["t_aig", "t_sortie", "fente", "quai", "garage", "contour", "dents", "sur_dent", "files", "au_garage", "garde", "_pos", "_tenir", "_a_lacher",
 			"geo", "vq", "x_libre", "x_depart", "au_quai", "_px", "_vx", "_elan", "_parti", "_pleins"]:
 		c.set(p, get(p).duplicate(true) if not get(p) is PackedFloat64Array and not get(p) is PackedInt32Array else get(p).duplicate())
 	return c

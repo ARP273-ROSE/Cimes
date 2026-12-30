@@ -47,6 +47,7 @@ var _attend_tout: bool = false           # le garage prend tout (sinon rien n'es
 var _t_attend: float = 0.0
 var _lasse: bool = false
 var _a_quai_vu: Dictionary = {}          # nom du tronçon → véhicules laissés visibles
+var _cran_avant: int = -1                # marche à remettre après le rangement (appareil à deux marches)
 var t_loin: float = 0.0                  # s depuis que plus rien de la ligne ne tourne (rangement_station.gd)
 var _dessins: Array = []                 # garages dessinés (garage_remontee.gd)
 var _nb: Array = []                      # véhicules en ligne ou à quai, par tronçon
@@ -461,6 +462,8 @@ func _geometrie() -> void:
 	var repart: Array = donnees.get("repartition", [])
 	var laisses: Array = donnees.get("contour", [])
 	c.t_aig = [0.0, 0.0]
+	c.t_sortie = [-1.0, -1.0]
+	c.sortie_prete = [true, true]
 	c.garde = [1, 1]
 	c.garage = [0, 0]
 	c.contour = [0, 0]
@@ -548,10 +551,62 @@ func _geometrie() -> void:
 		if is_instance_valid(g):
 			g.queue_free()
 	_dessins = []
+	if _ch.is_empty():
+		_garages_des_ailes(enc)
 	for l2 in ls:
 		var de: Dictionary = _donnees(l2).get("dessin", {})
 		for b in de:
 			_dessins.append(load("res://scripts/garage_remontee.gd").poser(l2, c, de[b], b == "aval", Vector2(enc[0], enc[1])))
+
+
+## Garage dans une aile de la gare, avec son rail continu (GareGarage.chemin) : les véhicules y entrent par un aiguillage, en
+## ressortent par l'autre, et on les y voit. Les deux aiguillages du calcul sont ceux du dessin.
+func _garages_des_ailes(enc: Array) -> void:
+	for g in 2:
+		var aval: bool = g == 0
+		if int(c.garage[g]) <= 0 or lg.vaetvient() or lg.navette():
+			continue
+		for a in GareFunitel.fiche(lg, aval).get("ailes", []):
+			if not a.has("garage"):
+				continue
+			var ch: Dictionary = GareGarage.chemin(a)
+			var t: Transform3D = Transform3D(Basis.IDENTITY if aval else Basis(Vector3.UP, PI), Vector3(0, lg.terrain(0.0 if aval else lg.longueur_h()), 0.0 if aval else -lg.longueur_h())) * GareFunitel._repere_aile(a)
+			var pts: PackedVector3Array = PackedVector3Array()
+			for p in ch["pts"]:
+				pts.append(t * (p as Vector3))
+			ch["pts"] = pts
+			var x_e: float = _x_pres(aval, pts[0])
+			var x_s: float = _x_pres(aval, pts[-1])
+			c.t_aig[g] = _temps(0, lg.s_gare(aval, x_e))
+			c.t_sortie[g] = _temps(0, lg.s_gare(aval, x_s))
+			var n: Node3D = load("res://scripts/garage_rail.gd").poser(lg, c, g, aval, ch, Vector2(2.24, 1.90))
+			_dessins.append(n)
+			# (l'autre garage prend le reste ; jamais plus que ce qui tient sur le rail)
+			c.garage[g] = mini(int(c.garage[g]), n.places.size())
+			break
+	# (ce qui ne tient pas sur les rails reste au contour, le haut d'abord : aucune cabine sans place)
+	for g in [1, 0]:
+		var reste: int = c.nombre() - c.places_garage() - int(c.garde[0]) - int(c.garde[1])
+		if reste > 0 and not _dessins.is_empty():
+			c.garde[g] = mini(int(c.garde[g]) + reste, (c.fente[g] as Array).size())
+	if not _dessins.is_empty():
+		print("[Rangement] %s : %d véhicules, %s places au garage, %s au contour" % [lg.name, c.nombre(), c.garage, c.garde])
+
+
+## Place (m depuis l'entrée de la gare) du point du rail de la gare le plus proche de p, repère de la ligne.
+func _x_pres(aval: bool, p: Vector3) -> float:
+	var m: float = INF
+	var o: float = 0.0
+	var x: float = 0.0
+	var l: float = lg.longueur_zone(aval)
+	while x < l:
+		var q: Vector3 = lg.point(lg.s_gare(aval, x))[0]
+		var d: float = Vector2(q.x - p.x, q.z - p.z).length_squared()
+		if d < m:
+			m = d
+			o = x
+		x += 0.1
+	return o
 
 
 ## Mètres de rail entre deux véhicules qui se touchent : leur encombrement, davantage dans le demi-tour, où ils se serrent
@@ -573,8 +628,36 @@ func _frein(l: LigneRemontee) -> float:
 
 
 # --- ordres ----------------------------------------------------------------------------------------------
+## Appareil à deux marches : la bascule refait les temps de parcours, donc tout est sur le câble, ou tout est rangé.
+func peut_changer_marche() -> bool:
+	return c.etat in [Calcul.OUVERTE, Calcul.ARRETEE] or c.ranges() == 0 and c._tenir.is_empty() and c._elan.is_empty()
+
+
+func marche_changee() -> void:
+	if not fine:
+		return
+	_relever()
+	_geometrie()
+	if c.etat == Calcul.ARRETEE:
+		poser_d_un_coup(true)
+
+
+## Grande vitesse le temps de découpler les cabines (texte d'époque), puis la marche d'avant.
+func _marche_de_rangement(debut: bool) -> void:
+	if lg.marches.is_empty() or lg.exploitation().miroir:
+		return
+	if debut and _cran_avant < 0:
+		_cran_avant = lg.cran
+		lg.regler_cran(2)
+	elif not debut and _cran_avant >= 0:
+		var k: int = _cran_avant
+		_cran_avant = -1
+		lg.regler_cran(k)
+
+
 func fermer() -> void:
 	if c.etat in [Calcul.OUVERTE, Calcul.REMET, Calcul.SORT_UN]:
+		_marche_de_rangement(true)
 		c.fermer()
 		_voyages = 0
 		for l in lignes():
@@ -685,6 +768,8 @@ func avancer(delta: float, simple: bool = false, par: LigneRemontee = null) -> v
 		_poser()
 	if c.etat != etat0:
 		_changer()
+	if _cran_avant >= 0 and (c.etat == Calcul.OUVERTE or c.etat == Calcul.ARRETEE and lg.vitesse_reelle <= 0.0):
+		_marche_de_rangement(false)
 	_prevenir(bord, delta)
 
 
@@ -981,9 +1066,12 @@ func poser_d_un_coup(ferme: bool) -> void:
 	for l in lignes():
 		l.sonnerie_t = -1.0
 		l.etat = "arret" if ferme else "marche"
-		l.vitesse_reelle = 0.0 if ferme else l.vitesse * LigneRemontee.CRANS[l.cran]
+		l.vitesse_reelle = 0.0 if ferme else l.vitesse_cran(l.cran)
 	_appliquer_places()
 	_changer()
+	if ferme:
+		for l in lignes():
+			l._pax_veh.clear()                # (retirés : la ligne fermée n'en tire plus — un skieur restait assis dans une cabine du contour)
 
 
 func _appliquer_places() -> void:
