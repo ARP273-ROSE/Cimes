@@ -518,6 +518,10 @@ func _train_galets(montee: bool) -> Array:
 		while k2 < zs.size():
 			var za: float = zs[k2]
 			var zb: float = zs[mini(k2 + 1, zs.size() - 1)]
+			# (contre-galets aux deux bouts du train : seuls deux voisins font une paire)
+			var seul: bool = s > 0.0 and absf(za - zb) > PAS_GALET * 1.5
+			if seul:
+				zb = za
 			var zp: float = (za + zb) * 0.5
 			var piv: Node3D = Node3D.new()
 			piv.name = "Paire%s%d" % ["S" if s < 0.0 else "C", k2 / 2]
@@ -559,9 +563,11 @@ func _train_galets(montee: bool) -> Array:
 			mobiles.append(piv)
 			(_paires[montee] as Array).append([piv, base_pos, base_rot, za, zb, s])
 			pivots.append(zp)
-			k2 += 2
+			k2 += 1 if seul else 2
 		if ecart_funitel > 0.0 and style != "gare":
 			_piv_funitel[s] = _palonniers_funitel(tete, (_paires[montee] as Array).slice(-pivots.size()), s, ext)
+		elif s > 0.0 and not dessous.is_empty() and pivots.size() == 2 and float(pivots[0]) > float(dessous[0]) and float(pivots[1]) < float(dessous[-1]):
+			_bras_contre_galets(tete, pivots, dessous, y_axe, ext)
 		else:
 			_palonniers(tete, pivots, y_axe, s)
 		if modele_2026 and s > 0.0:
@@ -911,6 +917,31 @@ func _palonniers(tete: Node3D, niveaux: Array, y_axe: float, s: float) -> void:
 		niveaux = suivants
 	var y_piv: float = s * (R_GALET + R_CABLE + 0.36)
 	RemonteeKit.boite_en(tete, Vector3(0.20, absf(y_piv - y) + 0.06, 0.24), Vector3(0, (y_piv + y) * 0.5, niveaux[0]), "galva_pylone")
+
+
+## Contre-galets aux deux bouts d'un train de support (télécabine de 1974, photos) : chacun au bout d'un bras court fixé au
+## dernier balancier, du côté du fût, hors du passage des pinces.
+func _bras_contre_galets(tete: Node3D, pivots: Array, dessous: Array, y_axe: float, ext: float) -> void:
+	var x: float = -ext * 0.17
+	for k in 2:
+		var zc: float = pivots[k]
+		var z0: float = float(dessous[0]) if k == 0 else float(dessous[-1])
+		var haut: Vector3 = Vector3(x, y_axe + 0.11, zc)
+		var bas: Vector3 = Vector3(x, -y_axe - 0.05, lerpf(z0, zc, 0.25))
+		RemonteeKit.poutre(tete, bas, haut, 0.022, 0.13, "galva_pylone")
+		RemonteeKit.barre(tete, haut, Vector3(-x * 0.7, haut.y, zc), 0.05, "acier_noir", 8)
+		RemonteeKit.barre(tete, bas, Vector3(-x * 0.7, bas.y, bas.z), 0.05, "acier_noir", 8)
+
+
+## Fiche « 6S / 2C » d'un pylône de cette époque : les contre-galets ne sont pas à la suite des autres mais aux deux bouts, au-dessus
+## du câble (photos ; un seul bout connu pour 1C : côté aval, ESTIMÉ).
+static func contre_galets_aux_bouts(compo: Array) -> Array:
+	if compo.size() != 2 or String(compo[0][1]) != "S" or String(compo[1][1]) != "C":
+		return compo
+	var c: int = int(compo[1][0])
+	if c == 1:
+		return [[1, "C"], compo[0]]
+	return [[c - c / 2, "C"], compo[0], [c / 2, "C"]]
 
 
 # --- passage d'une pince --------------------------------------------------------
