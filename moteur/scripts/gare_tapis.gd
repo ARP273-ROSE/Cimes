@@ -231,6 +231,8 @@ func construire() -> void:
 			_pupitre(n, aval, f["pupitre"])
 		if f.has("panneau"):
 			_panneau(n, aval, f["panneau"])
+		if not aval and String(GareFunitel.fiche(lg, false).get("interieur", "")) == "beton_1974":
+			_panneaux_arrivee(n)
 		if f.has("barre"):
 			_barre(n, aval, f["barre"])
 		if f.has("galets"):
@@ -1169,6 +1171,32 @@ func _poteaux(n: Node3D, aval: bool, d: Array) -> void:
 	# bas de la croix boulonné au sol
 	for q in [0.28, 0.72]:
 		RemonteeKit.boite_en(n, Vector3(0.20, 0.02, 0.20), (pied[0] as Vector3) + u * q + Vector3(0, 0.01, 0), M)
+
+
+## Panneaux du quai d'arrivée du haut (vidéo d'arrivée) : « ARRIVÉE DESCENDEZ » pendu entre deux poteaux, face aux cabines, « SORTIE »
+## dessous ; plaque jaune du ticket sur le poteau. Textes lus sur la vidéo, tailles et places ESTIMÉES.
+func _panneaux_arrivee(n: Node3D) -> void:
+	var a: Array = _lieu(false, true, 13.2)
+	var o: Vector3 = a[1]
+	var t: Vector3 = a[2]
+	t = Vector3(t.x, 0.0, t.z).normalized()
+	var c: Vector3 = (a[0] as Vector3) + o * 2.7
+	c.y = lg.terrain(lg.longueur_h()) + 2.75
+	for q in [[["ARRIVÉE", "DESCENDEZ"], 1.05, 0.50, 0.0, 0.0024, "blanc_plaque", Color(0.72, 0.10, 0.10)], [["SORTIE"], 0.62, 0.20, -0.42, 0.0016, "blanc_plaque", Color(0.12, 0.12, 0.12)],
+			[["PRÉSENTATION", "DU TICKET", "OBLIGATOIRE"], 0.62, 0.46, -0.82, 0.0010, "jaune_rail_use", Color(0.62, 0.10, 0.08)]]:
+		var w: Node3D = Node3D.new()
+		w.transform = Transform3D(Basis(Vector3.UP.cross(t), Vector3.UP, t), c + Vector3(0, float(q[3]), 0))
+		n.add_child(w)
+		RemonteeKit.boite_en(w, Vector3(q[1], q[2], 0.03), Vector3.ZERO, String(q[5]))
+		var l: Array = q[0]
+		for z in [1.0, -1.0]:
+			for i in l.size():
+				var m: MeshInstance3D = RemonteeKit.texte_fige(w, String(l[i]), 64, float(q[4]), q[6])
+				m.position = Vector3(0, float(q[2]) * (0.5 - (i + 0.5) / l.size()) * 0.86, 0.021 * z)
+				m.rotation.y = 0.0 if z > 0.0 else PI
+		if float(q[3]) == 0.0:
+			for x in [-0.46, 0.46]:
+				RemonteeKit.barre(w, Vector3(x, -1.0, 0), Vector3(x, 2.2, 0), 0.014, "acier_noir", 6)
 
 
 ## Pancarte pendue à la charpente, côté débarquement : deux ou trois lignes, celle du milieu en petit.

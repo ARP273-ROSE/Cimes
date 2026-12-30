@@ -687,7 +687,7 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		if (v as Dictionary).get("gare_haute") is String and String(v["gare_haute"]) in ["amont", "aval", "les_deux"]:
 			e["gare_haute"] = String(v["gare_haute"])
 		# prises de son propres à l'appareil (moteur/sounds/remontees/<groupe>_*.wav) : liste fermée
-		if (v as Dictionary).get("groupe_son") is String and String(v["groupe_son"]) in ["pano"]:
+		if (v as Dictionary).get("groupe_son") is String and String(v["groupe_son"]) in ["pano", "p74"]:
 			e["groupe_son"] = String(v["groupe_son"])
 		# modèle des gares d'un télésiège fixe (GareCarenage._fixe) : liste fermée
 		if (v as Dictionary).get("modele_gares") is String and String(v["modele_gares"]) in ["delta_estacade"]:
