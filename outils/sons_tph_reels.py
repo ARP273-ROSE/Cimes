@@ -4,7 +4,7 @@
     python outils/sons_tph_reels.py <piste.wav> [dossier de sortie]
 
 Source : « Meiringen-Reuti », chaîne Gondelbahn Monde, https://youtu.be/bahA1ftSevs, utilisé avec
-l'autorisation de l'auteur (crédit dans README.md), 48 kHz stéréo.
+l'autorisation de l'auteur (crédit dans docs/CREDITS.md), 48 kHz stéréo.
 Passages retenus (minutage de la piste, sans voix) :
   - depuis le quai : 3:03,5 à 3:19,4, départ (la note la plus nette monte de 83 à 188 Hz, le niveau de 15 dB) ;
     3:19,4 à 3:24,4, vitesse de croisière ;

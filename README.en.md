@@ -70,25 +70,8 @@ python -m pytest tests
 
 ## License and data
 
-Code under the MIT license. Resort data: © OpenStreetMap contributors (ODbL 1.0);
-IGN — RGE ALTI and LiDAR HD (Licence Ouverte Etalab 2.0). Source Sans 3, Liberation Sans and Nunito typefaces (SIL OFL 1.1).
-High-definition pack, Swiss side: swissALTI3D, swissSURFACE3D Raster and SWISSIMAGE, source: Federal Office of Topography swisstopo ("© swisstopo", open government data OGD, geo.admin.ch terms of use).
-High-mountain ski routes (map and signs): © OpenStreetMap contributors (ODbL 1.0; `piste:type=skitour` and `freeride` ways
-and relations, `route=ski`), glaciers included; in and around Switzerland, the "Ski routes" layer
-(`ch.swisstopo-karto.skitouren`, produced with the Swiss Alpine Club), source: Federal Office of Topography swisstopo
-("© swisstopo", [terms of use](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices): use,
-distribution, processing and commercial use allowed, source reference mandatory). Routes simplified, joined and partly
-estimated for the game: do not use them in the mountains.
-Marmot whistles (`moteur/sounds/marmotte_sifflement_*.wav`): excerpts of “Alpine marmot call”, TanguyLoïs,
-Wikimedia Commons, CC BY-SA 4.0 (cut, filtered, normalised; same terms).
-Modèle 3D de dameuse : auteur cgjoe (2020), commande privée, utilisé avec autorisation.
-3D model of the gondola cabin (8 and 10 seats): HOSP Creative Design, purchased licence (modified model, logo removed; file not in the repository, used when present).
-3D model of the 4-seat chairlift chair: purchased licence (modified model; author not stated in the file; not in the repository, used when present).
-Printable 3D kits of the Aiguille du Midi cable car cabin, the "egg" gondola and the "water drop" chair: Idest Design, purchased files (rescaled to real size, assembled, chair adapted to 2 seats; not in the repository, used when present).
-3D models of the Omega V cabin, the 3S cabin and tower (cut into head, lattice module and anchor) and the skis and boots: purchased licences (modified models, brand textures not used; authors not stated; not in the repository, used when present).
-Sound recordings of the Gornergrat line (rack-railway rolling at three speeds, downhill electric braking, stopping, standstill auxiliaries, starting, announcement chime; `modeles_prives/sons/`): private commission, used with permission (outside the repository, used when present; otherwise the recordings below and synthesised sounds; trimmed, filtered, looped; `outils/sons_gornergrat_reels.py`).
-Aerial tramway sounds (`moteur/sounds/remontees/tph_cabine.wav`, `tph_quai_marche.wav`, `tph_quai_effort.wav`): excerpts of the soundtrack of the video “Meiringen-Reuti”, Gondelbahn Monde channel (https://youtu.be/bahA1ftSevs), used with the author's permission (cut, filtered, looped; `outils/sons_tph_reels.py`).
+Code under the MIT license. Maps, terrain and buildings: © OpenStreetMap contributors (ODbL), IGN (Licence Ouverte
+Etalab 2.0), © swisstopo, Swiss Federal Statistical Office, Regione Autonoma Valle d'Aosta and Regione Piemonte (CC BY 4.0),
+modified data. Thanks to remontees-mecaniques.net and to the channels Gondelbahn Monde, lorirocks777 and AKSense - Zurich.
 
-Rack railway sounds (`moteur/sounds/trains/prises/train_cremaillere.ogg`, `train_cremaillere_tres_lent.ogg`): excerpts of the soundtrack of a cab-ride video, descent from the Jungfraujoch, lorirocks777 channel (https://youtu.be/XgqSIz25HUw), used with the author's permission (cut, looped, brought to the reference speed).
-Train traction, starting, braking and whistle sounds (`moteur/sounds/trains/prises/train_traction.ogg`, `train_demarrage.ogg`, `train_freinage.ogg`, `train_sifflet.ogg`): excerpts from the soundtrack of a video of the climb from Kleine Scheidegg to the Jungfraujoch, channel AKSense - Zurich (https://youtu.be/GtSnut0R_DI), used with the author's permission (trimmed, filtered, looped; `outils/sons_jungfrau_reels.py`).
-On-board announcement of the tricable gondola from Grindelwald to the Eiger glacier (`moteur/sounds/remontees/3s_annonce_eiger.ogg`): excerpt from the soundtrack of an in-cabin ride video, channel AKSense - Zurich (https://youtu.be/rExb4ZwZ77A), used with the author's permission (trimmed, filtered; same tool).
+Full list of sources, sounds, typefaces and licences (in French): [docs/CREDITS.md](docs/CREDITS.md).
