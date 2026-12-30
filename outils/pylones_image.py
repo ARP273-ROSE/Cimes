@@ -113,6 +113,7 @@ class Distant(io.RawIOBase):
     """Fichier distant lu par plages d'octets, une demande par seconde au plus (limite annoncée par le service de l'IGN).
     `prevoir` va chercher d'avance, en peu de demandes, tous les paquets de points utiles : 20 à 50 Mo au lieu de 300."""
     _dernier = 0.0
+    octets, maxi = 0, math.inf      # reçus par ce processus, et la borne au-delà de laquelle on s'arrête
 
     def __init__(self, url: str):
         import requests
@@ -126,6 +127,8 @@ class Distant(io.RawIOBase):
         import requests
         donnees, echecs = bytearray(), 0
         while a + len(donnees) < min(b, self.taille):
+            if Distant.octets > Distant.maxi:
+                raise OSError("borne de téléchargement atteinte (%.0f Mo) : relancer pour la suite" % (Distant.maxi / 1e6))
             time.sleep(max(0.0, Distant._dernier + PAUSE - time.time()))
             Distant._dernier = debut = time.time()
             avant, code = len(donnees), 0
@@ -136,6 +139,7 @@ class Distant(io.RawIOBase):
                         self.taille = int(r.headers["Content-Range"].split("/")[1])
                         for bloc in r.iter_content(1 << 16):
                             donnees += bloc
+                            Distant.octets += len(bloc)
                             if time.time() - debut > 2.5 + (len(donnees) - avant) / 2e6:
                                 break
             except requests.RequestException:
@@ -266,20 +270,27 @@ def nuage_suisse(axe: Axe, demi: float):
     return np.concatenate(morceaux).astype("f4"), sorted(dates)
 
 
-def nuage(ligne: dict, cache: Path | None):
-    demi = 16.0 if ligne["famille"] in LARGES else 9.0
+def en_france(cache: Path, cle: str) -> bool:
+    """le nuage gardé vient du LiDAR HD (Lambert 93), non de swissSURFACE3D"""
+    return str(np.load(cache / (cle + ".npz")).get("source", "fr")) == "fr"
+
+
+def nuage(ligne: dict, cache: Path | None, demi: float | None = None):
+    demi = demi or (16.0 if ligne["famille"] in LARGES else 9.0)
     f = cache / (ligne["cle"] + ".npz") if cache else None
     if f and f.is_file():
         d = np.load(f)
         return d["p"], [str(q) for q in d["dates"]]
+    source = "fr"
     p, dates = nuage_france(Axe(ligne, 2154), demi)
     if p is None or not len(p):
+        source = "ch"
         p, dates = nuage_suisse(Axe(ligne, 2056), demi)
     if p is None or not len(p):
         raise SystemExit("%s : ni LiDAR HD ni swissSURFACE3D ici ; essayer « bande »" % ligne["cle"])
     if f:
         cache.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(f, p=p, dates=np.array(dates))
+        np.savez_compressed(f, p=p, dates=np.array(dates), source=source)
     return p, dates
 
 

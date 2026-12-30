@@ -370,6 +370,15 @@ pylône est à la hauteur maximale de son type sans hauteur mesurée ni raison �
 "tension_cable": N par brin}` ; le jeu tient alors les hauteurs mesurées à 0,5 m près et pose les autres au plus bas, au lieu de
 chercher la ligne la plus lisse.
 
+Relever d'un coup les télésièges et télécabines d'une station au laser (France, Suisse) — places, hauteurs, voie, avec source,
+incertitude et confiance ; sous le seuil, rien n'est proposé et la ligne est listée :
+
+    python outils/releve_pylones_laser.py lire RELEVE_COMPLETE --fiches target/fiches/fiches.json --complement outils/complements/X.json --sortie p.json --figure DOSSIER
+    python outils/releve_pylones_laser.py appliquer p.json outils/complements/X.json --sortie ESSAI/X.json
+    (paquet d'essai, banc_audit_pylones --strict, puis `ceder p.json JOURNAL` et recommencer tant qu'il relève une hauteur)
+
+`ceder` relève un pylône mesuré là où le relief du jeu (maille de 25 m) monte plus que le terrain ; la mesure reste dans `sources`.
+
 Une longueur de fiche à plus de 20 % de celle du relevé est signalée « douteuse » (tracé de la carte coupé, ou
 autre appareil du même nom). La copie n'est que lue ; les fichiers de fiches restent hors du dépôt.
 
