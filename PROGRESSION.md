@@ -1629,7 +1629,9 @@ d'origine restent dans le dossier de documents du projet, hors dépôt.
 ### Point de reprise — 30/12/2026, nuit (arrêt sur limite d'utilisation)
 
 - En ligne sur GitHub, contrôlé : jusqu'à f087ac5. Les commits suivants (téléskis débrayables, fluidité) se contrôlent dans une copie propre avant envoi.
-- 0.2.39 : PAS de publication avant que l'utilisateur ait vu les images de Tignes harmonisée et de la Perdrix 1974, et dit oui.
+- 0.2.39 : l'utilisateur a dit OUI le 30/12 à 07:16 (« Oui a tout ») au pupitre de Tignes, à la Perdrix 1974, au haut de Tovière et à Charlannes, sur les images envoyées. La publication n'attend plus que les contrôles.
+- Reste avant de publier : bascule de Tignes essayée (toutes les fonctions du funiculaire, deux joueurs), rangement et réouverture de Tovière et de la Perdrix, sols des rochers (Chamonix, Jungfrau), Charlannes enregistré, clic sur le bouton rouge des téléskis, puis LOT 2 point 2.10.
+- Trouvés cette nuit, à finir : arche d'entrée de Tignes posée par le jeu à toutes les télécabines (réglage par ligne, tp30_) ; bâtiments de la carte par-dessus nos édifices dans les onze stations (banc de tp30_) ; ombres des perches lointaines et skieurs tirés lointains (q2_) ; trois à-coups des téléskis (q2_) ; Gros Rognon en béton, rocher lisse (tp30_).
 - Bloquant avant 0.2.39 : au sommet du Sancy, la hauteur du sol du jeu ignore le terrain ajouté à la gare (6 à 10 m plus haut) ; correction écrite, à essayer, puis à brancher aussi sur Tovière, l'Aiguille Rouge et les funitels.
 - Perdrix 1974 : passager resté à bord à la fermeture lointaine, sol et rails repris, à revoir en jeu (pe30_vr4), puis planche finale.
 - Tovière : numéros de cabines en double dans le garage, roche et neige de l'entrée, bout du tapis ; puis réouverture et plusieurs joueurs.
