@@ -635,11 +635,15 @@ func _correspondance_attend() -> bool:
 
 ## Demi-largeur et demi-longueur de la caisse (embrasure des portes).
 func _demi_caisse() -> Vector2:
+	if deux_etages():
+		return Vector2(CabineDeuxEtages.DEMI_LARGEUR - 0.01, CabineDeuxEtages.demi_long(CabineDeuxEtages.T_PL_HAUT))
 	return Vector2(1.51, 1.51) if _ronde() else Vector2(_demi_largeur_caisse() - 0.01, 2.80 * CabineMonoporteur.echelle(String(DonneesStation.table("TEINTES_CABINES").get(String(name), ""))).z)
 
 
 ## Demi-largeur hors tout de la caisse (Aiguille du Midi d'après le modèle : 1,31 m ; sinon 1,52 m).
 func _demi_largeur_caisse() -> float:
+	if deux_etages():
+		return CabineDeuxEtages.DEMI_LARGEUR
 	return VehiculeRemontee.demi_largeur_tph(String(DonneesStation.table("TEINTES_CABINES").get(String(name), "")))
 
 
@@ -1304,11 +1308,13 @@ func _v_profil(d: float, pr: Dictionary) -> float:
 ## Abscisses (repère du chariot, m) des paires de galets d'une rangée : 6 paires, au pas de 0,84 m au Fornet,
 ## 0,74 m à la Grande Motte (VehiculeRemontee._cabine_tph).
 func _z_paires() -> Array:
+	if deux_etages():
+		return CabineDeuxEtages.z_paires()
 	if aiguille_rouge():
 		return CabineAiguilleRouge.z_paires()
 	var pas: float = float(reglage("pas_galets", 0.74))
 	var o: Array = []
-	var n: int = CabineDeuxEtages.GALETS_PAR_PORTEUR / 2 if deux_etages() else 6
+	var n: int = 6
 	for k in range(n):
 		o.append((k - (n - 1) * 0.5) * pas)
 	return o

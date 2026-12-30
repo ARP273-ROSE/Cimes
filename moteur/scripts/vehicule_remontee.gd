@@ -586,9 +586,9 @@ func _fabriquer_fin() -> void:
 			longueur_pendule = 0.75 + CabineFunitel.suspente(teinte) * 0.65
 			masse = float(CabineFunitel.fiche(teinte).get("masse", masse))
 		if _a_deux_etages():
-			# cabine à deux niveaux : sa masse, et un centre de gravité plus bas d'un demi-niveau
+			# cabine à deux niveaux : sa masse et son pendule
 			masse = CabineDeuxEtages.MASSE_VIDE
-			longueur_pendule += CabineDeuxEtages.H_ETAGE * 0.5
+			longueur_pendule = CabineDeuxEtages.LONGUEUR_PENDULE
 		elif famille == "cabine_tph":
 			longueur_pendule += h_susp_tph() - H_SUSP_TPH      # (suspente plus courte, balancement plus vif)
 	elif famille.begins_with("perche"):
@@ -619,7 +619,7 @@ func _a_garder() -> Array:
 		garder.append(g)
 	for dc in _demi_chariots:
 		garder.append(dc)
-	for pt in _paires_tph:
+	for pt in _paires_tph + _demi_tph:
 		garder.append(pt)
 	for p in _portes:
 		garder.append(p[0])
@@ -1698,6 +1698,8 @@ func _places_passagers() -> Array:
 		for iz in range(3):
 			out.append([Transform3D(Basis.IDENTITY, Vector3(0.0, yn, -0.55 + 0.55 * iz)), false])
 		return out
+	if _a_deux_etages():
+		return CabineDeuxEtages.places(DY_DEBOUT)
 	if famille == "cabine_tph":
 		var yt: float = -h_susp_tph() - 0.08 - 2.70 + 0.12
 		var ronde2: bool = est_ronde(teinte)
@@ -1720,7 +1722,7 @@ func _places_passagers() -> Array:
 				if not ronde2 and absf(q.x) < 0.35 and absf(q.z) > 0.90:
 					continue                 # (barres de maintien au milieu, z ±1,26 et au-delà : la tête y entrait de 10 cm)
 				out.append([Transform3D(Basis.IDENTITY, q), false])
-		return CabineDeuxEtages.places(out) if _a_deux_etages() else out
+		return out
 	if famille == "cabine_3s":
 		var f20: bool = ecart_funitel > 0.0 and int(CabineFunitel.fiche(teinte).get("assis", 6)) == 5
 		if debout():
@@ -2152,6 +2154,8 @@ func formes_collision(cote_ext: float) -> Array:
 		f.append([Vector3(0.06, 1.10, L_NACELLE_Z), Vector3(cote_ext * L_NACELLE_X * 0.5, yn + 0.55, 0), false])
 		f.append([Vector3(0.06, 1.10, L_NACELLE_Z), Vector3(-cote_ext * L_NACELLE_X * 0.5, yn + 0.55, 0), true])
 		return f
+	if _a_deux_etages():
+		return CabineDeuxEtages.formes()
 	if famille == "cabine_tph":
 		var yt: float = -h_susp_tph() - 0.08 - 2.70 + 0.12
 		var lz: float = 3.0 if est_ronde(teinte) else 5.6 * CabineMonoporteur.echelle(teinte).z          # (caisse ronde : boîte au diamètre de la caisse)
@@ -2164,8 +2168,6 @@ func formes_collision(cote_ext: float) -> Array:
 		f.append([Vector3(0.06, 2.5, lz), Vector3(-cote_ext * dl, yt + 1.25, 0), true])      # (portes des deux côtés)
 		# (ancienne cabine du Sancy : le flanc extérieur ne s'ouvre pas)
 		f.append([Vector3(0.06, 2.5, lz), Vector3(cote_ext * dl, yt + 1.25, 0), CabineMonoporteur.forme(teinte) != "rivetee"])
-		if _a_deux_etages():
-			f.append_array(CabineDeuxEtages.formes_bas(lx, lz, dl))
 		return f
 	if famille == "cabine_3s":
 		var yb: float = -_hs3() - 0.08 - _h_cab("cabine_3s") + 0.22
@@ -4374,6 +4376,8 @@ func _suspente_tph(hs: float, m: String, m_chariot: String, zp: float, courbe: b
 ## Origine du nœud : sur l'axe du porteur, au milieu de la paire ; méta "x", "z" (place nominale), "e" (demi-écart
 ## des galets).
 var _paires_tph: Array = []
+## Demi-rampes du chariot de la cabine à deux niveaux (CabineDeuxEtages) : chacune suit ses paires de galets.
+var _demi_tph: Array = []
 
 
 func _paire_tph(ch: Node3D, x: float, z: float, e: float) -> Node3D:
@@ -4498,6 +4502,8 @@ func articuler_paires_tph(poses: Array) -> void:
 		return
 	for k in range(poses.size()):
 		(_paires_tph[k] as Node3D).transform = poses[k]
+	if not _demi_tph.is_empty():
+		CabineDeuxEtages.articuler(self, poses)
 	if CabineAiguilleRouge.est(teinte):
 		CabineAiguilleRouge.suivre(self)
 
@@ -4505,6 +4511,9 @@ func articuler_paires_tph(poses: Array) -> void:
 func _cabine_tph() -> void:
 	if nacelle_service:
 		_nacelle_service_tph()
+		return
+	if _a_deux_etages():
+		CabineDeuxEtages.construire(self)
 		return
 	if CabineAiguilleRouge.est(teinte):
 		CabineAiguilleRouge.monter(self)
@@ -4531,7 +4540,7 @@ func _cabine_tph() -> void:
 	# rayon au fond de la gorge ; joues à 1,28 r (RollerMesh) : Ø hors joues 0,31 / 0,26 m pour 0,42 / 0,37 m
 	# d'entraxe (retour d'utilisateur du 24/11/2026 : « leur diamètre est trop grand, elles se touchent »)
 	var rg: float = 0.12 if fornet else 0.10
-	var n_g: int = CabineDeuxEtages.GALETS_PAR_PORTEUR if _a_deux_etages() else 12
+	var n_g: int = 12
 	var pas: float = 0.40 if fornet else 0.37
 	var lr: float = (n_g / 2 * 0.84 + 0.3) if fornet else (n_g / 2 * 0.74 + 0.3)     # longueur d'une rangée
 	var coul: String = "cabine_rouge" if fornet else gris
@@ -4840,8 +4849,6 @@ func _cabine_tph() -> void:
 		else:
 			CabineMonoporteur.habiller(cab)
 	# inscription sous les vitres, sur les quatre faces (photos)
-	if _a_deux_etages() and not glb_midi:
-		CabineDeuxEtages.ajouter_niveau_bas(self, cab, mailles)
 	# (slogan des flancs tout entier sur le panneau fixe, 30/12/2026 : il débordait sur la porte et y restait, ouverte ;
 	# banc_portes_tph. « VAL D'ISÈRE », plus court, n'y touche pas)
 	var zi: float = 1.2 if fornet else 1.72
