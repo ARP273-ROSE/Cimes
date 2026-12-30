@@ -1625,3 +1625,14 @@ fusion ; la fabrication Windows le fait déjà).
 Pour travailler ici : `outils/cargo.sh …` (image Docker `cimes-rust`, réglages de la machine dans
 `outils/local.env`, non versionné) ; tests Python avec l'environnement du kit. Les notes d'étude
 d'origine restent dans le dossier de documents du projet, hors dépôt.
+
+### Point de reprise — 30/12/2026, nuit (arrêt sur limite d'utilisation)
+
+- En ligne sur GitHub, contrôlé : jusqu'à f087ac5. Les commits suivants (téléskis débrayables, fluidité) se contrôlent dans une copie propre avant envoi.
+- 0.2.39 : PAS de publication avant que l'utilisateur ait vu les images de Tignes harmonisée et de la Perdrix 1974, et dit oui.
+- Bloquant avant 0.2.39 : au sommet du Sancy, la hauteur du sol du jeu ignore le terrain ajouté à la gare (6 à 10 m plus haut) ; correction écrite, à essayer, puis à brancher aussi sur Tovière, l'Aiguille Rouge et les funitels.
+- Perdrix 1974 : passager resté à bord à la fermeture lointaine, sol et rails repris, à revoir en jeu (pe30_vr4), puis planche finale.
+- Tovière : numéros de cabines en double dans le garage, roche et neige de l'entrée, bout du tapis ; puis réouverture et plusieurs joueurs.
+- Tignes : vrais clics sur le pupitre, images, arrêt du TSD4 Bellevarde.
+- Fluidité au Sancy (un passage de chaque) : 23,5 -> 31,7 images par seconde, mais ce passage contenait aussi des morceaux non reportés ; attendre q2_rc1 et q2_rc2. Ensuite, téléskis débrayables dans le module C++, après les arbres.
+- Question à poser : réglage « 30 images régulières », éteint par défaut ?
