@@ -6628,12 +6628,7 @@ func _galets() -> void:
 	if _noyau != null and _noyau_valide():
 		# recherche des véhicules au droit d'un pylône : noyau C++ (0,96 ms par
 		# image à Lanches en GDScript, 165 sièges × 15 pylônes)
-		if _pyl_tri.size() != _pyl.size():
-			_pyl_tri = range(_pyl.size())
-			_pyl_tri.sort_custom(func(a2: int, b2: int) -> bool: return float(_pyl[a2][1]) < float(_pyl[b2][1]))
-			_pyl_d = PackedFloat32Array()
-			for k0 in _pyl_tri:
-				_pyl_d.append(float(_pyl[k0][1]))
+		_trier_pylones()
 		var t: PackedFloat32Array = _noyau.touches(_pyl_d, voie)
 		var loin2: float = GALETS_ANIMES_JUSQUA * GALETS_ANIMES_JUSQUA
 		for j in range(0, t.size(), 3):
@@ -6648,19 +6643,34 @@ func _galets() -> void:
 		_repos_galets(touches)
 		return
 	var xm: float = _x_brin(true)
+	_trier_pylones()
 	for e in _vehicules:
 		var s: float = e[1]
 		var p: Vector3 = _point_cable(s)[0]
 		if absf(absf(p.x) - voie * 0.5) > 0.3:
 			continue                  # sur la poulie : loin des batteries
 		var d: float = -p.z
-		var montee: bool = _cote(p) == signf(xm)
-		for q in _pyl:
+		# (les pylônes à moins de 6 m seulement : 200 perches × tous les pylônes coûtaient 0,5 ms par téléski et par image)
+		var k: int = _pyl_d.bsearch(d - 6.01)
+		while k < _pyl_d.size() and _pyl_d[k] < d + 6.01:
+			var q: Array = _pyl[_pyl_tri[k]]
+			k += 1
 			var u: float = float(q[1]) - d
 			if absf(u) < 6.0:
+				var montee: bool = _cote(p) == signf(xm)
 				(q[0] as PyloneRemontee).passage(montee, u)
 				touches[[q[0], montee]] = true
 	_repos_galets(touches)
+
+
+func _trier_pylones() -> void:
+	if _pyl_tri.size() == _pyl.size():
+		return
+	_pyl_tri = range(_pyl.size())
+	_pyl_tri.sort_custom(func(a2: int, b2: int) -> bool: return float(_pyl[a2][1]) < float(_pyl[b2][1]))
+	_pyl_d = PackedFloat32Array()
+	for k0 in _pyl_tri:
+		_pyl_d.append(float(_pyl[k0][1]))
 
 
 var _pyl_tri: Array = []
