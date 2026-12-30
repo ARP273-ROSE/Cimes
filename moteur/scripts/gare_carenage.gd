@@ -585,8 +585,10 @@ func _poma_moderne(g: Node3D, znez: float, zc: float) -> void:
 	_noms_flancs(g, Ro, y0 + 0.70, (z0 + zc) * 0.5 - sg * 3.0, coul)
 	# (nom de la station au flanc : Tignes et Val d'Isère seulement, d'où viennent les photos — il s'écrivait « TIGNES »
 	# aux Poma récents de toutes les stations)
-	for sx in ([-1.0, 1.0] if _val() or lg.station.find("Tignes") >= 0 else []):
-		_nom(g, "VAL D'ISÈRE" if _val() else "TIGNES", Vector3(sx * (Ro + 0.03), y0 + 0.70, (z0 + zc) * 0.5 + sg * 6.0), sx * PI * 0.5, Color(0.80, 0.10, 0.12))
+	# (nom entier : « Val » prenait aussi « Les 3 Vallées », et « VAL D'ISÈRE » s'écrivait à Méribel)
+	var isere: bool = lg.station.find("Val d'Is") >= 0
+	for sx in ([-1.0, 1.0] if isere or lg.station.find("Tignes") >= 0 else []):
+		_nom(g, "VAL D'ISÈRE" if isere else "TIGNES", Vector3(sx * (Ro + 0.03), y0 + 0.70, (z0 + zc) * 0.5 + sg * 6.0), sx * PI * 0.5, Color(0.80, 0.10, 0.12))
 	_poteau(g, zc, lg.H_CABLE_GARE - 0.35, "peinture_gris", false, 0.45)
 	_poteau(g, z_colonne(znez, zc), y0, "peinture_gris", false, 0.40)
 

@@ -76,6 +76,9 @@ var livree: String = ""
 ## Lieu inscrit sur les cabines hors Tignes et Val d'Isère (secteur de la ligne, LigneRemontee.quartier : « Val Thorens »,
 ## « Méribel »…) ; vide : rien d'écrit. Le nom seul, en lettres, jamais un logo.
 var lieu: String = ""
+## Logos relevés sur les photos de la ligne (LogosRemontees.liste) : [[logo, où, largeur], …], posés sur la caisse ou le siège.
+var logos: Array = []
+const Logos: GDScript = preload("res://scripts/logos_remontees.gd")
 ## Siège d'après un modèle 3D acheté (Modeles3D, res://modeles_prives/), choisi par la ligne (constructeur, année) :
 ## "" : le siège dessiné. Sans le fichier, le siège dessiné aussi.
 var modele_siege: String = ""
@@ -366,6 +369,7 @@ func _type() -> String:
 		+ ("|mono:" + str(mono_altitudes) if not mono_altitudes.is_empty() else "") \
 		+ ("|" + modele_siege if not modele_siege.is_empty() else "") \
 		+ ("|" + modele_cabine if not modele_cabine.is_empty() else "") \
+		+ ("|logos%d" % hash(logos) if not logos.is_empty() else "") \
 		+ ("|funitel%.2f|%s" % [ecart_funitel, lien] if ecart_funitel > 0.0 else "")       # (sans elle, un funitel copiait la cabine du 3S fabriquée avant lui)
 
 
@@ -497,7 +501,7 @@ func _par_indices(ix: PackedInt32Array) -> Node:
 func _phases_fabrication() -> Array:
 	var corps: Array = [CabineFunitel.cadre.bind(self) if ecart_funitel > 0.0 else _zeta_chariot, _zeta_caisse] if famille == "cabine_3s" \
 		else [_fabriquer_corps]
-	return [_fabriquer_pince] + _phases_caisse() + corps + [_fabriquer_fin, _fusion_pince, _fusion_suspendu, _fusion_pieces]
+	return [_fabriquer_pince] + _phases_caisse() + corps + [_fabriquer_fin, _poser_logos, _fusion_pince, _fusion_suspendu, _fusion_pieces]
 
 
 ## Caches de la caisse calculés d'avance, chacun dans sa propre étape : maillage de la caisse, numéro, nom de la
@@ -510,7 +514,7 @@ func _phases_caisse() -> Array:
 	var ph: Array = [_maillage_cabine.bind(famille, teinte)]
 	var px_no: float = 0.0034 if famille == "cabine_3s" else 0.0018
 	ph.append(RemonteeKit.maillage_texte.bind(("%d" if famille == "cabine_3s" else "%02d") % numero, 56, px_no, 2.0))
-	if livree != "Val d'Isère" and livree != "Tignes":
+	if not logos.is_empty() or (livree != "Val d'Isère" and livree != "Tignes"):
 		return ph
 	var nom: String = "TIGNES" if livree == "Tignes" else "Val d'Isère"
 	for e in logo_elements(famille, livree, -1.0):
@@ -1078,7 +1082,34 @@ static func logo_elements(fam: String, livree_: String, fx: float) -> Array:
 	return el
 
 
+## Logos de la ligne sur la caisse finie ; un logo qui tombe sur une porte suit son vantail. (Funitels, et lignes
+## LogosRemontees.a_part : posés par leur propre modèle.)
+func _poser_logos() -> void:
+	if logos.is_empty() or ecart_funitel > 0.0 or Cabine1974.est(modele_cabine):
+		return
+	if not cabine:
+		# siège : « bulle », en bas de la vitre, vu de devant, et solidaire d'elle ; « dossier », au dos (côté ESTIMÉ)
+		var dos: Array = []
+		var vitre: Array = []
+		for l in logos:
+			if String(l[1]) == "bulle":
+				vitre.append([l[0], "vitre_bout_av_bas", l[2]])
+			else:
+				dos.append([l[0], "bout_ar", l[2]])
+		if _bulle != null and not vitre.is_empty() and Logos.station() != "tignes-val-disere":
+			Logos.habiller(_bulle, vitre)
+		var siege: Node3D = find_child("Siege", true, false)
+		if siege != null and not dos.is_empty():
+			Logos.habiller(siege, dos, [_bulle] if _bulle != null else [])
+		return
+	var cab: Node3D = find_child("Caisse", true, false)
+	if cab != null:
+		Logos.habiller(cab, logos, _portes.map(func(e: Array) -> Node3D: return e[0]), miroir, 1.0, famille == "cabine_tph")
+
+
 func _logo_station(cab: Node3D, face_portes: float) -> void:
+	if not logos.is_empty():
+		return                    # (vrais logos : _poser_logos)
 	if livree != "Val d'Isère" and livree != "Tignes":
 		if lieu.is_empty():
 			return
@@ -2930,6 +2961,11 @@ func _garde_corps_glb(siege: Node3D, nom: String, xe: float) -> void:
 	var xb: float = xe + 0.10 if sur_modele else xe
 	var demi: float = xe - 0.08 if sur_modele else xe
 	mi.scale = Vector3(demi / GC4_DEMI_BARRE, 1.0, 1.0)
+	if famille.ends_with("_bulle"):
+		# (tiges droites et 8 cm plus longues, patins sous le bandeau comme sur la photo : penchées vers l'avant, elles
+		# perçaient le bandeau de la bulle ; cotes ESTIMÉES)
+		mi.scale.y = 1.2
+		mi.scale.z = 0.2
 	mi.position = GC4_BARRE - GC4_BARRE_MODELE * mi.scale
 	for sx in [-1.0, 1.0]:
 		# axe : broche du tube du cadre au bras
@@ -3062,36 +3098,41 @@ func _bulle_siege(siege: Node3D, W: float) -> void:
 	# (Tignes – Val d'Isère seulement : cette plaque se voyait sur les bulles de toutes les stations, 30/12/2026)
 	if DonneesStation.id_station != "" and DonneesStation.id_station != "tignes-val-disere":
 		return
-	# décor du bandeau : « TIGNES » rouge au milieu, logo STGM (vague bleue) à chaque bout
-	var sm: float = lerpf(s_b, 1.0, 0.5)
-	for e in [["TIGNES", 0.0, 64, 0.0026, Color(0.78, 0.08, 0.08)], ["STGM", -0.76, 40, 0.0014, Color(0.10, 0.30, 0.65)], ["STGM", 0.76, 40, 0.0014, Color(0.10, 0.30, 0.65)]]:
-		var p0: Vector3 = _bulle_point(sm, e[1])
-		var nrm: Vector3 = (_bulle_point(sm, e[1] + 0.02) - _bulle_point(sm, e[1] - 0.02)).cross(_bulle_point(sm + 0.02, e[1]) - _bulle_point(sm - 0.02, e[1])).normalized()
-		if nrm.dot(p0 - _bulle_point(s_b * 0.5, 0.0)) < 0.0:
-			nrm = -nrm
-		var mt: MeshInstance3D = MeshInstance3D.new()
-		mt.mesh = RemonteeKit.maillage_texte(e[0], e[2], e[3])
-		mt.material_override = _mat_texte(e[4])
-		# le texte regarde le long de la normale, à l'endroit (axe x de la bulle)
-		var z_: Vector3 = nrm
-		var x_: Vector3 = Vector3.UP.cross(z_).normalized() if absf(z_.y) < 0.95 else Vector3.RIGHT
-		var bs_: Basis = Basis(x_, z_.cross(x_), z_)
-		mt.transform = Transform3D(bs_, p0 + nrm * 0.012 - bs_.y * (0.0 if e[0] == "TIGNES" else 0.06))
-		# plaque blanche sous le texte (centre : 0,60 × 0,22 ; bouts : carré 0,28)
-		var pl: MeshInstance3D = MeshInstance3D.new()
-		pl.mesh = RemonteeKit.maillage_boite(Vector3(0.60, 0.22, 0.008) if e[0] == "TIGNES" else Vector3(0.28, 0.26, 0.008),
-			RemonteeKit.mat("blanc_plaque"))
-		pl.material_override = RemonteeKit.mat("blanc_plaque")
-		pl.transform = Transform3D(bs_, p0 + nrm * 0.006)
-		_bulle.add_child(pl)
-		if miroir:
-			mt.scale = Vector3(-1, 1, 1)
-		mt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_bulle.add_child(mt)
-		if e[0] == "STGM":
-			# vague bleue au-dessus du sigle
-			var w_: Vector3 = p0 + nrm * 0.012 + z_.cross(x_) * 0.04
-			RemonteeKit.tube(_bulle, PackedVector3Array([w_ - x_ * 0.11, w_ - x_ * 0.04 + z_.cross(x_) * 0.03, w_ + x_ * 0.03, w_ + x_ * 0.11 + z_.cross(x_) * 0.03]), 0.012, "bleu_logo", 5)
+	# décor du bandeau (photo de la ligne) : trois plaques blanches séparées par les sangles, « TIGNES » rouge au milieu,
+	# vignette STGM à chaque bout
+	for e in [["tignes", -0.38, 0.38, 0.62, 0.46], ["stgm", -0.90, -0.46, 0.96, 0.24], ["stgm", 0.46, 0.90, 0.96, 0.24]]:
+		var bas: float = lerpf(s_b, 1.0, e[3])
+		_plaque_bulle(e[1], e[2], lerpf(s_b, 1.0, 0.08), bas)
+		var sm: float = lerpf(lerpf(s_b, 1.0, 0.08), bas, 0.5)
+		var t: float = clampf((float(e[1]) + float(e[2])) * 0.5, -0.65, 0.65)
+		var nrm: Vector3 = _normale_bulle(sm, t)
+		Logos.poser(_bulle, e[0], _bulle_point(sm, t) + nrm * 0.016, nrm, float(e[4]), nrm.cross(Vector3.UP.cross(nrm)).normalized())
+
+
+## Normale de la bulle, vers l'extérieur.
+func _normale_bulle(s: float, t: float) -> Vector3:
+	var n: Vector3 = (_bulle_point(s, t + 0.02) - _bulle_point(s, t - 0.02)).cross(_bulle_point(s + 0.02, t) - _bulle_point(s - 0.02, t)).normalized()
+	return -n if n.dot(_bulle_point(s, t) - _bulle_point(0.4, 0.0) * 0.5) < 0.0 else n
+
+
+## Plaque blanche collée au bandeau de la bulle, qui en suit la courbe.
+func _plaque_bulle(t0: float, t1: float, s0: float, s1: float) -> void:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in range(6):
+		var a: float = lerpf(t0, t1, j / 6.0)
+		var b: float = lerpf(t0, t1, (j + 1) / 6.0)
+		var q: Array = [[s0, a], [s0, b], [s1, b], [s0, a], [s1, b], [s1, a]]
+		for c in q:
+			var n: Vector3 = _normale_bulle(c[0], c[1])
+			st.set_normal(n)
+			st.add_vertex(_bulle_point(c[0], c[1]) + n * 0.008)
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = MeshMerge.valider(st)
+	mi.mesh.surface_set_material(0, FilPrincipal.copie(RemonteeKit.mat("blanc_plaque"), {"cull_mode": BaseMaterial3D.CULL_DISABLED}))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.name = "Plaque"
+	_bulle.add_child(mi)
 
 
 ## 0 : ouverte (relevée sur le dossier) ; 1 : fermée devant les passagers.
@@ -4158,6 +4199,8 @@ func _zeta_caisse() -> void:
 	var no: String = "%d" % numero
 	for f in [[Vector3(-0.55, -1.13, 1.415), 0.0], [Vector3(0.55, -1.13, -1.415), PI], [Vector3(1.465, -1.13, 0.55), PI * 0.5],
 			[Vector3(-1.465, -1.13, -0.55), -PI * 0.5]]:
+		if not logos.is_empty() and absf((f[0] as Vector3).z) > 1.2:
+			continue             # (en bout, le logo tient la vitre : le numéro reste sur les deux flancs)
 		_numero(cab, no, f[0], f[1], 56, 0.0034, Color(1, 1, 1), 0.0, "%d")
 	_baies_zeta(cab)
 
@@ -4207,6 +4250,8 @@ func _caisse_3s_glb(hs: float) -> void:
 	var no: String = "%d" % numero
 	for f in [[Vector3(-0.57, -1.08, 1.485), 0.0], [Vector3(0.57, -1.08, -1.485), PI], [Vector3(1.53, -1.08, -0.98), PI * 0.5],
 			[Vector3(-1.53, -1.08, -0.57), -PI * 0.5]]:
+		if not logos.is_empty() and absf((f[0] as Vector3).z) > 1.2:
+			continue             # (en bout, le logo tient la vitre : le numéro reste sur les deux flancs)
 		_numero(cab, no, f[0], f[1], 56, 0.0034, Color(1, 1, 1), 0.0, "%d")
 
 

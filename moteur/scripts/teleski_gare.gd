@@ -891,7 +891,7 @@ func _depart(g: Node3D, znez: float, zc: float) -> void:
 ## la file. Le premier de la fiche est celui de la station ; le constructeur, relevé sur des télésièges, n'est pas repris.
 ## ESTIMÉ : aucune photo de téléski ne montre la place ni la taille.
 func _logo_station(g: Node3D, pied: Vector3) -> void:
-	var fiche: Array = Logos.liste("gare", String(lg.name), lg.quartier)
+	var fiche: Array = Logos.liste("panneau", String(lg.name), lg.quartier)
 	if fiche.is_empty():
 		return
 	var logo: String = String(fiche[0][0])

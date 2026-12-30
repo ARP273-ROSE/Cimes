@@ -26,11 +26,17 @@ def usages(releve: dict) -> dict:
     u: dict = {}
     for s, v in releve["stations"].items():
         for bloc in list(v["secteurs"].values()) + list(v["lignes"].values()):
-            for genre in ("cabine", "siege", "gare"):
+            for genre in ("cabine", "siege", "gare", "panneau"):
+                if genre in bloc.get("douteux", []):
+                    continue                      # (relevé sans photo qui le montre : jamais posé)
                 for p in bloc.get(genre, []):
                     e = u.setdefault(p["logo"], {"stations": set(), "px": 96.0})
                     e["stations"].add(s)
                     e["px"] = max(e["px"], p["largeur"] * (PX_GARE if genre == "gare" else PX_CABINE))
+                    for q in variantes(p["logo"]) if genre == "gare" else []:
+                        f = u.setdefault(q, {"stations": set(), "px": 96.0})
+                        f["stations"].add(s)
+                        f["px"] = max(f["px"], e["px"])
     return u
 
 
@@ -40,6 +46,23 @@ def dessiner(cle: str, px: float) -> Image.Image:
     p = Plume(l, h)
     f(p, **reglages)
     return p.fini()
+
+
+def encre(image: Image.Image) -> list:
+    """Couleur moyenne de l'encre (0 à 1) : comparée à celle de la tôle, pour ne pas poser un logo qui ne s'y lirait pas."""
+    somme, poids = [0.0, 0.0, 0.0], 0.0
+    for *rvb, a in image.convert("RGBA").getdata():
+        somme = [x + a * y / 255 for x, y in zip(somme, rvb)]
+        poids += a
+    return [round(x / max(poids, 1.0), 2) for x in somme]
+
+
+def variantes(cle: str) -> list:
+    """Les autres tirages du même logo (sombre, gris, blanc), pour une gare dont la tôle du jeu n'a pas la teinte de la vraie."""
+    base = cle
+    for fin in ("_blanc", "_noir", "_gris"):
+        base = base.removesuffix(fin)
+    return [k for k in (base, base + "_noir", base + "_gris", base + "_blanc") if k in LOGOS and k != cle]
 
 
 def ranger(images: dict) -> tuple:
@@ -68,18 +91,23 @@ def principal(moteur: Path) -> None:
         feuilles.setdefault(s, {})[cle] = dessiner(cle, e["px"])
     sortie = moteur / "logos"
     sortie.mkdir(exist_ok=True)
-    table: dict = {"images": {}, "logos": {}, "stations": {}}
+    table: dict = {"images": {}, "logos": {}, "encres": {}, "variantes": {}, "stations": {}}
     for s, images in sorted(feuilles.items()):
         feuille, rects = ranger(images)
         feuille.save(sortie / f"{s}.png", optimize=True)
         table["images"][s] = list(feuille.size)
         for cle, r in rects.items():
             table["logos"][cle] = [s, *r]
+            table["encres"][cle] = encre(images[cle])
         print(f"{s} : {len(images)} logos, {feuille.width} x {feuille.height}, {(sortie / (s + '.png')).stat().st_size // 1024} Ko")
     for s, v in releve["stations"].items():
         def court(bloc):
-            return {g: [[p["logo"], p["ou"], p["largeur"]] for p in bloc[g]] for g in ("cabine", "siege", "gare") if bloc.get(g)}
+            return {g: [[p["logo"], p["ou"], p["largeur"]] for p in bloc[g]] for g in ("cabine", "siege", "gare", "panneau")
+                    if g in bloc and g not in bloc.get("douteux", [])}
         table["stations"][s] = {"secteurs": {k: court(b) for k, b in v["secteurs"].items()}, "lignes": {k: court(b) for k, b in v["lignes"].items()}}
+    table["variantes"] = {k: variantes(k) for k in u if variantes(k)}
+    table["a_part"] = sorted({k for v in releve["stations"].values() for k, b in v["lignes"].items() if b.get("a_part")})
+    table["caisses"] = {k: b["caisse"] for v in releve["stations"].values() for k, b in v["lignes"].items() if "caisse" in b}
     (sortie / "logos.json").write_text(json.dumps(table, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
 
 

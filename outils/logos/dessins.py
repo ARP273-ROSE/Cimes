@@ -42,23 +42,23 @@ def aigle(p, c="#c8202f", x=0, y=0, e=1.0):
 
 @logo("valdisere", 150, blanc={"c": BLANC}, noir={"c": NOIR})
 def valdisere(p, c="#c8202f"):
-    aigle(p, c, 47, 0, .56)
-    p.serif("Val d'Isère", 75, 94, 32, c, 144, ancre="c")
+    aigle(p, c, 43, 1, .64)
+    p.serif("Val d'Isère", 75, 97, 21, c, 146, plein=.155, fin=.04, ancre="c")
 
 
-@logo("valdisere_ligne", 330, blanc={"c": BLANC}, noir={"c": NOIR})
+@logo("valdisere_ligne", 400, blanc={"c": BLANC}, noir={"c": NOIR})
 def valdisere_ligne(p, c="#c8202f"):
     aigle(p, c, 0, 2, .96)
-    p.serif("Val d'Isère", 106, 80, 52, c, 220)
+    p.serif("Val d'Isère", 108, 74, 42, c, 288, plein=.155, fin=.04)
 
 
-@logo("valdisere_telepheriques", 120)
+@logo("valdisere_telepheriques", 112)
 def vi_tele(p):
-    p.rect(0, 0, 120, 100, "#b3232f")
-    aigle(p, BLANC, 46, 12, .28)
-    p.serif("Val d'Isère", 60, 66, 21, BLANC, 98, ancre="c")
-    p.rect(11, 70.5, 109, 71.5, BLANC)
-    p.texte("TELEPHERIQUES", 60, 85, 8, BLANC, 94, "droit", ancre="c")
+    p.rect(0, 0, 112, 100, "#b3232f")
+    aigle(p, BLANC, 43, 15, .26)
+    p.serif("Val d'Isère", 56, 61, 13.8, BLANC, 97, plein=.155, fin=.045, ancre="c")
+    p.rect(8, 66.5, 104, 67.4, BLANC)
+    p.texte("TELEPHERIQUES", 56, 81, 7.4, BLANC, 90, "droit", esp=1.6, ancre="c")
 
 
 @logo("tignes", 330, blanc={"c": BLANC})
@@ -70,6 +70,24 @@ def tignes(p, c="#d8232a", y=0, h=100):
         p.texte(car, x, b, h - 8, c, l - 4, gras=5)
         x += l
     p.d.rectangle([0, (y + h * .36) * p.k, p.l * p.k, (y + h * .40) * p.k], fill=(255, 255, 255, 0))
+
+
+@logo("stgm_ligne", 190)
+def stgm_ligne(p, c="#23262b"):
+    # bandeau de la gare des Lanches : sigle et petit rond bleu à la vague
+    p.texte("STGM", 2, 84, 62, c, 118, gras=3)
+    p.rond(158, 52, 30, "#1d55a8")
+    p.poly([(129, 58), (150, 44), (160, 56), (187, 54), (184, 66), (174, 77), (158, 82), (142, 77), (132, 67)], "white")
+
+
+@logo("stgm", 100)
+def stgm(p, c="#d8232a", b="#1d55a8"):
+    # vignette arrondie cerclée de rouge : vague de neige sur ciel bleu, sigle rouge dessous (plaque des sièges des Lanches)
+    k = p.k
+    p.d.rounded_rectangle([3 * k, 3 * k, 97 * k, 97 * k], 22 * k, fill="white", outline=c, width=max(1, round(1.5 * k)))
+    p.d.rounded_rectangle([12 * k, 8 * k, 88 * k, 62 * k], 18 * k, fill=b)
+    p.d.polygon([(x * k, y * k) for x, y in ((10, 64), (54, 34), (62, 40), (64, 50), (72, 57), (90, 56), (90, 66), (10, 66))], fill="white")
+    p.texte("STGM", 18, 86, 20, c, 64, gras=1)
 
 
 @logo("tignes_killy", 230, blanc={"c": BLANC})
@@ -120,11 +138,29 @@ def vt_v(p, f="#8a1c30", c=BLANC, x=0, e=1.0):
     p.poly([(x + a * e, b * e) for a, b in [(41, 79), (46, 79), (69, 33), (79, 33), (81, 26), (50, 26), (47, 33), (58, 33)]], c)
 
 
-@logo("valthorens", 330, blanc={"t": BLANC, "f": None}, blanc_plein={"t": BLANC})
+@logo("valthorens", 370, blanc={"t": BLANC, "f": None}, blanc_plein={"t": BLANC})
 def valthorens(p, t="#33363c", f="#8a1c30"):
     vt_v(p, f, BLANC, 0, 1.0)
-    p.texte("Val Thorens", 116, 66, 42, t, 210, "droit", .2, 5)
-    p.texte("2300 m", 324, 92, 14, t, 46, "gras", .2, ancre="d")
+    p.texte("Val Thorens", 114, 66, 41, t, 248, "droit", .2, 4)
+    p.texte("2300 m", 362, 90, 12, t, 50, "gras", .2, ancre="d", esp=1)
+
+
+@logo("valthorens_colonne", 118)
+def valthorens_colonne(p, c=BLANC):
+    # cabines bleues de Péclet : cercle au trait, nom dessous, « Les 3 Vallées »
+    vt_v(p, None, c, 35, .48)
+    p.texte("Val Thorens", 57, 72, 19, c, 112, "droit", .2, 1.8, ancre="c")
+    p.texte("2300 m", 59, 82, 5, c, 32, "gras", .1, ancre="c", esp=1)
+    p.texte("Les 3 Vallées", 59, 97, 7.5, c, 42, "gras", .15, ancre="c")
+
+
+@logo("eau_d_olle", 200)
+def eau_d_olle(p, c=BLANC):
+    p.texte("Eau d'Olle", 4, 46, 30, c, 142, "droit", 0, 2)
+    p.texte("Express", 4, 88, 30, c, 112, "droit", 0, 2)
+    # trois virgules, comme deux traces de ski
+    for d, e in ((0, 7), (15, 5), (27, 3.5)):
+        p.trait(lisse([(166 + d * .6, 96 - d * .5), (176 + d * .8, 70), (170 + d * .9, 40 + d * .4)]), e, c)
 
 
 @logo("setam", 200, blanc={"c": BLANC})
@@ -168,6 +204,24 @@ def _meribel_v(p, x, y, e):
 @logo("meribel_v", 92)
 def meribel_v(p):
     _meribel_v(p, 0, 0, 1.0)
+
+
+@logo("meribel_pile", 110, noir={"c": "#22304e"})
+def meribel_pile(p, c=BLANC):
+    # chevron au-dessus du nom : cabines de la Tougnète (blanc) et du Mont Vallon (sombre)
+    for y, t in ((2, "#26468f"), (20, "#f2f4f6"), (38, "#d6232b")):
+        p.poly([(20, y), (55, y + 22), (90, y), (90, y + 18), (55, y + 40), (20, y + 18)], t)
+    p.texte("MÉRIBEL", 55, 97, 18, c, 104, "gras", ancre="c")
+
+
+@logo("meribel_coeur", 110, noir={"c": NOIR})
+def meribel_coeur(p, c=BLANC):
+    # « I (cœur en chevron) MÉRIBEL » des gares en bois (Saulire Express)
+    p.rect(12, 6, 21, 62, c)
+    p.poly([(30, 4), (52, 4), (62, 16), (72, 4), (96, 4), (96, 20), (62, 62), (30, 20)], "#3aa7c9")
+    p.poly([(38, 12), (50, 12), (62, 27), (75, 12), (88, 12), (62, 44)], BLANC)
+    p.poly([(62, 27), (75, 12), (88, 12), (88, 17), (62, 50), (54, 40)], "#d2427a")
+    p.texte("MÉRIBEL", 55, 94, 22, c, 104, "gras", ancre="c")
 
 
 @logo("meribel", 270, noir={"t": "#20304f"})
@@ -222,10 +276,9 @@ def menuires(p, c="#b52b31", s="#5b6f86"):
     p.poly(lisse([(256, 74), (274, 48), (296, 10), (286, 52), (268, 78)], True), s)
 
 
-@logo("menuires_m", 440)
-def menuires_m(p, c=BLANC):
+@logo("menuires_m", 440, noir={"c": "#33363c", "f": BLANC})
+def menuires_m(p, c=BLANC, f="#34383e"):
     p.rond(50, 50, 48, c)
-    f = "#34383e"
     p.trait(lisse([(24, 74), (30, 40), (38, 28), (48, 46), (50, 66), (52, 46), (62, 28), (70, 40), (76, 74)]), 7, f)
     p.trait([(38, 30), (62, 74)], 4, f)
     p.trait([(62, 30), (38, 74)], 4, f)
@@ -255,34 +308,38 @@ def poma(p, c="#1c4a9c", j="#f2c50f"):
     p.poly([(212, 30), (250, 22), (214, 50)], j)
 
 
-@logo("doppelmayr", 330, texte={"f": None, "c": "#0b3a8c"}, blanc={"f": None})
+def _marque_d(p, x, y, e, c, i):
+    """Carré au rond coupé d'un filet, avec le D en réserve ; e : côté."""
+    p.rect(x, y, x + e, y + e, c)
+    cx, cy = x + e * .50, y + e * .50
+    p.rond(cx, cy, e * .435, i)
+    p.rect(x + e * .275, y + e * .10, x + e * .315, y + e * .90, c)
+    p.poly([(cx - e * .015, cy - e * .225)] + arc(cx, cy, e * .24, e * .225, 90, -90) + [(cx - e * .015, cy + e * .225)], c)
+
+
+@logo("doppelmayr", 400, texte={"f": None, "c": "#0b3a8c"}, blanc={"f": None})
 def doppelmayr(p, f="#0b3a93", c="#ffffff"):
     if f:
-        p.rect(0, 0, 330, 100, f)
-    p.rect(12, 22, 66, 78, c)
-    i = f or ("#0b3a93" if c != "#0b3a8c" else "#ffffff")
-    p.rond(40, 50, 22, i)
-    p.rond(41, 50, 16, c)
-    p.rect(17, 28, 29, 72, c)
-    p.rect(32, 30, 40, 70, i)
-    p.texte("Doppelmayr", 74, 74, 42, c, 240, "droit", 0, 3)
+        p.rect(0, 0, 400, 100, f)
+    _marque_d(p, 16, 17, 67, c, f or ("#0b3a93" if c != "#0b3a8c" else "#ffffff"))
+    p.texte("Doppelmayr", 91, 84, 34, c, 290, "droit", 0, .8)
 
 
-@logo("doppelmayr_garaventa", 250)
+@logo("doppelmayr_garaventa", 266)
 def dopp_gara(p):
-    p.rect(0, 0, 250, 48, "#0b3a93")
-    p.rect(0, 52, 250, 100, "#0b3a93")
-    p.rect(8, 8, 38, 40, BLANC)
-    p.rond(24, 24, 12, "#0b3a93")
-    p.rond(24.5, 24, 8.5, BLANC)
-    p.rect(20, 13, 24, 35, "#0b3a93")
-    p.texte("Doppelmayr", 44, 37, 22, BLANC, 126, "droit", 0, 1.5)
-    p.poly(arc(105, 78, 20, 20, 180, 360), BLANC)
-    p.poly(arc(105, 78, 13, 13, 180, 360), "#0b3a93")
+    f = "#0b3a93"
+    p.rect(0, 0, 266, 100, f)
+    p.rect(0, 48.6, 266, 51.4, BLANC)
+    _marque_d(p, 7, 7, 34, BLANC, f)
+    p.texte("Doppelmayr", 44, 41, 17, BLANC, 138, "droit", 0, .5)
+    # demi-roue à rayons
+    p.poly(arc(112, 79, 21, 21, 180, 360), BLANC)
+    p.poly(arc(112, 79, 14.5, 14.5, 180, 360), f)
     for a in (-60, -20, 20, 60):
         b = math.radians(a - 90)
-        p.trait([(105, 78), (105 + 18 * math.cos(b), 78 + 18 * math.sin(b))], 3, BLANC)
-    p.texte("GARAVENTA", 105, 96, 14, BLANC, 104, "gras", ancre="c")
+        p.trait([(112, 79), (112 + 17 * math.cos(b), 79 + 17 * math.sin(b))], 3, BLANC, False)
+    p.poly(arc(112, 79, 6.5, 6.5, 180, 360), BLANC)
+    p.texte("GARAVENTA", 112, 96.5, 13.5, BLANC, 116, "gras", ancre="c", gras=1)
 
 
 @logo("leitner", 260, blanc={"c": BLANC})
@@ -324,7 +381,7 @@ def _bonnet(p, x, y, e, r="#dc2a30", n=NOIR, lunettes=True):
 @logo("plagne_ancien", 100, blanc={"n": BLANC})
 def plagne_ancien(p, n=NOIR):
     _bonnet(p, 32, 0, .60, n=NOIR)
-    p.texte("la Plagne", 50, 85, 17, n, 96, "gras", 0, 2.5, ancre="c")
+    p.texte("la Plagne", 50, 85, 17, n, 96, "gras", 0, .8, ancre="c")
     p.texte("Paradiski", 3, 99, 9.5, n, 62, "droit")
 
 
@@ -339,6 +396,17 @@ def plagne(p, c=BLANC):
         p.poly(lisse([(a, 39), (a + 13, 39), (a + 10, 48), (a + 3, 48)], True), c)
     p.texte("LA PLAGNE", 88, 80, 17, c, 104, "gras", ancre="c")
     p.texte("Paradiski", 88, 95, 10, c, 50, "droit", ancre="c")
+
+
+@logo("plagne_ligne", 290, noir={"c": "#23284a"})
+def plagne_ligne(p, c=BLANC):
+    # nom à gauche, bonnet et lunettes d'une seule couleur à droite (cabines du Vanoise Express, livrée 2022)
+    p.texte("LA PLAGNE", 4, 90, 24, c, 208, "droit", gras=.8, esp=3)
+    p.rond(257, 6, 6, c)
+    p.poly(lisse([(234, 66), (239, 38), (248, 18), (257, 11), (266, 18), (275, 38), (280, 66)]), c)
+    p.rect(231, 70, 283, 74, c)
+    for x in (244, 270):
+        p.poly(lisse([(x - 12, 79), (x + 11, 79), (x + 8, 92), (x - 9, 92)], True), c)
 
 
 @logo("live3000", 130)
@@ -362,8 +430,33 @@ def live3000(p, c=BLANC):
 @logo("paradiski", 270, blanc={"c": BLANC})
 def paradiski(p, c="#2b2e34"):
     _flocon(p, 46, 48, 40, c)
-    p.texte("paradiski", 88, 66, 44, c, 178, "droit", 0, 6)
-    p.texte("les Arcs · Peisey-Vallandry · la Plagne", 90, 88, 11, c, 176, "droit")
+    p.texte("paradiski", 74, 82, 42, c, 184, "gras", .2, 1)
+
+
+@logo("paradiski_2022", 340, noir={"c": "#1d2030"})
+def paradiski_2022(p, c=BLANC):
+    p.texte("Paradiski", 4, 97, 49, c, 278, "droit", gras=3)
+    # flocon fin : six branches à boules et petites barbes, anneau au milieu
+    x, y, r = 308, 30, 28
+    for i in range(6):
+        a = math.radians(60 * i + 25)
+        m = lambda d, t=0.0: (x + d * math.cos(a) - t * math.sin(a), y + d * math.sin(a) + t * math.cos(a))
+        p.trait([m(9), m(r - 2)], 3.2, c, False)
+        p.rond(*m(r - 3), 3.2, c)
+        p.trait([m(20, 7), m(14), m(20, -7)], 2.6, c, False)
+    p.anneau(x, y, 9.5, 3, c)
+
+
+@logo("vanoise_picto", 100)
+def vanoise_picto(p, c=BLANC):
+    # benne à deux étages au trait, sous son bras en V (fronton du Vanoise Express)
+    p.trait([(40, 4), (28, 38)], 4, c, False)
+    p.trait([(60, 4), (72, 38)], 4, c, False)
+    p.trait(lisse([(50, 2), (50, 38)]), 3, c, False)
+    p.trait([(28, 38), (72, 38), (92, 90), (88, 96), (12, 96), (8, 90), (28, 38)], 5, c)
+    p.trait([(18, 65), (82, 65)], 4, c, False)
+    p.trait([(43, 38), (38, 96)], 3.4, c, False)
+    p.trait([(57, 38), (62, 96)], 3.4, c, False)
 
 
 def _flocon(p, cx, cy, r, c):
@@ -402,7 +495,7 @@ def arcs(p, c=BLANC):
     p.texte("Paradiski", 116, 94, 13, c, 60, "droit", ancre="d")
 
 
-@logo("peisey", 210)
+@logo("peisey", 210, noir={"c": NOIR})
 def peisey(p, c=BLANC):
     p.texte("PEISEY", 134, 46, 24, c, 82, "gras", ancre="d")
     p.texte("VALLANDRY", 134, 76, 24, c, 130, "gras", ancre="d")
@@ -420,8 +513,8 @@ _nom_seul("transarc", "TRANSARC", 620, esp=24, h=78)
 _nom_seul("vallandry", "VALLANDRY", 640, esp=22, h=78)
 _nom_seul("huez_express", "HUEZ Express", 500, gras=3)
 _nom_seul("matterhorn_express", "MATTERHORN-EXPRESS", 560, h=80, gras=5)
-_nom_seul("riffelberg_express", "RIFFELBERG-EXPRESS", 560, h=80, gras=5)
-_nom_seul("vaujany_jaune", "VAUJANY", 420, c="#e8c61a", h=78, gras=4)
+_nom_seul("riffelberg_express", "RIFFELBERG-EXPRESS", 660, h=78, gras=4)
+_nom_seul("vaujany_jaune", "VAUJANY", 960, c="#e8c61a", h=74, gras=6, pente=.05, contour=("#3f4a1c", 3))
 _nom_seul("cervinia_web", "www.cervinia.it", 520, c="#2f6fb7", h=62)
 _nom_seul("zermatt_web", "matterhornparadise.ch", 760, h=60, nom="droit")
 
@@ -470,6 +563,16 @@ def alpe_huez(p, c=BLANC):
     p.texte("L'Île au soleil", 100, 82, 10, c, 80, "gras", .2, ancre="c")
 
 
+@logo("alpe_huez_aeon", 250, noir={"c": NOIR})
+def alpe_huez_aeon(p, c=BLANC):
+    p.texte("alpe", 4, 60, 40, c, 100, "gras", ancre="g")
+    p.texte("huez", 146, 60, 40, c, 100, "gras", ancre="g")
+    p.rect(110, 41, 140, 47, c)
+    p.rect(122, 29, 128, 59, c)
+    p.poly([(178, 74), (246, 74), (240, 98), (172, 98)], c)
+    p.texte("AEON", 209, 93, 14, "#7a5a3a", 50, "gras", ancre="c")
+
+
 @logo("alpe_huez_carre", 100)
 def huez_carre(p, f="#22262c", c=BLANC):
     p.rect(0, 0, 100, 100, c)
@@ -486,9 +589,9 @@ def huez_barres(p):
         p.trait([(x + 8, 84), (x + 62, 18)], 3, BLANC, False)
 
 
-@logo("pic_blanc_3330", 520)
+@logo("pic_blanc_3330", 610)
 def pic_blanc(p):
-    p.texte("PIC BLANC  3330 m", 260, 84, 70, "#b9c0c4", 506, "gras", .12, ancre="c")
+    p.texte("PIC BLANC 3330 m", 299, 86, 73, "#b9c0c4", 580, "gras", .12, ancre="c")
 
 
 @logo("oz_vaujany", 290, blanc={"r": BLANC, "b": BLANC})
@@ -529,6 +632,11 @@ def oz_montagne(p):
 
 
 # ---------------------------------------------------------------- Portes du Soleil
+@logo("le_pleney", 420)
+def le_pleney(p, c=BLANC):
+    p.texte("Le Pléney", 210, 76, 66, c, 404, "gras", ancre="c")
+
+
 @logo("portes_soleil", 330, blanc={"c": BLANC})
 def portes_soleil(p, c="#1f1f22"):
     p.trait([(112, 30), (126, 26), (134, 14), (142, 18), (152, 6), (160, 12), (172, 4), (184, 12), (196, 10), (206, 20), (218, 18), (234, 30)], 2.4, c)
@@ -644,31 +752,77 @@ def lioran_ligne(p):
     p.texte("le lioran", 115, 74, 58, "#1f4f9a", 220, "rond", ancre="c")
 
 
-@logo("mont_dore", 170)
+def _depuis(x0, y0, e):
+    """Points relevés sur un agrandissement → repère du logo."""
+    return lambda q: [((x - x0) / e, (y - y0) / e) for x, y in q]
+
+
+@logo("mont_dore", 134)
 def mont_dore(p, c=BLANC):
-    p.poly(lisse([(54, 40), (66, 14), (84, 4), (92, 20), (82, 40), (68, 46)], True), "#5fae4c")
-    p.poly(lisse([(84, 42), (92, 18), (108, 10), (118, 26), (108, 44), (94, 48)], True), "#efc62c")
-    p.poly(lisse([(64, 48), (84, 34), (110, 36), (126, 48), (96, 56)], True), "#e07a2a")
-    p.trait([(50, 50), (74, 22), (86, 38), (100, 18), (128, 50)], 4, c)
-    p.texte("LE MONT-DORE", 85, 78, 17, c, 164, "gras", ancre="c")
-    p.texte("Et la vie prend des couleurs", 85, 95, 11, c, 156, "droit", .25, ancre="c")
+    r = _depuis(816, 205, 2.07)
+    # crête jaune-vert en M
+    crete = [(884, 278), (888, 258), (915, 222), (930, 232), (945, 240), (985, 207), (1008, 218), (1026, 242), (1000, 254), (984, 243), (962, 256),
+             (945, 262), (928, 254), (908, 268)]
+    p.poly(lisse(r(crete), True), c)
+    p.poly(lisse(r([(955 + (x - 955) * .90, 243 + (y - 243) * .82) for x, y in crete]), True), "#c9d84a")
+    p.trait(lisse(r([(900, 258), (920, 236), (945, 249), (985, 218), (1008, 236)])), 2.2, "#eef08c")
+    # goutte verte à gauche, goutte rouge à droite
+    for g, t in (([(855, 300), (872, 289), (900, 296), (916, 315), (919, 335), (890, 328), (866, 317)], "#2f9e5b"),
+                 ([(982, 304), (996, 274), (1020, 252), (1050, 254), (1040, 272), (1012, 290)], "#c9474a")):
+        cx, cy = sum(x for x, _ in g) / len(g), sum(y for _, y in g) / len(g)
+        p.poly(lisse(r(g), True), c)
+        p.poly(lisse(r([(cx + (x - cx) * .80, cy + (y - cy) * .74) for x, y in g]), True), t)
+    # personnage blanc bleuté : tête ronde, étoile à cinq branches
+    corps = [(906, 290), (930, 294), (955, 262), (966, 268), (966, 296), (990, 314), (984, 323), (960, 318), (938, 345), (930, 340), (936, 314), (908, 300)]
+    p.poly(lisse(r(corps), True), c)
+    p.poly(lisse(r([(948 + (x - 948) * .74, 304 + (y - 304) * .74) for x, y in corps]), True), "#9cc4ea")
+    x, y = r([(935, 278)])[0]
+    p.rond(x, y, 5.0, c)
+    p.rond(x, y, 3.4, "#9cc4ea")
+    p.texte("LE MONT-DORE", 67, 84, 13.2, c, 130, "gras", ancre="c", gras=.5)
+    p.texte("Où la vie prend des couleurs", 67, 97, 8, c, 126, "droit", .25, gras=.4, ancre="c")
 
 
-@logo("mont_dore_noir", 480)
+@logo("mont_dore_noir", 470)
 def mont_dore_noir(p):
-    p.texte("LE MONT-DORE", 240, 84, 70, "#1b1b1d", 466, "gras", ancre="c", gras=2)
+    # lettres très grasses aux angles ronds, larges ; le jaune est celui de la caisse
+    p.texte("LE MONT-DORE", 235, 84, 64, "#141416", 446, "gras", ancre="c", gras=13, esp=9)
 
 
-@logo("super_besse", 190)
+@logo("super_besse", 104)
 def super_besse(p):
-    b, o = "#2458b8", "#e8872a"
-    p.poly(lisse([(74, 42), (86, 14), (112, 2), (116, 22), (104, 40)], True), b)
-    p.poly(lisse([(82, 38), (94, 16), (110, 8), (102, 30)], True), BLANC)
-    p.poly(lisse([(74, 98), (72, 80), (90, 66), (112, 68), (102, 84)], True), o)
-    p.poly(lisse([(80, 90), (92, 76), (104, 74), (94, 86)], True), "#5b2f16")
-    p.texte("Besse", 2, 60, 17, "#2f74d6", 54, "gras")
-    p.texte("Super", 95, 60, 20, "#d8322c", 60, "gras", ancre="c", contour=(BLANC, 1.5))
-    p.texte("Besse", 188, 60, 17, "#2f74d6", 54, "gras", ancre="d")
+    r = _depuis(36, 80, 5.2)
+    b, o, j = "#2a63c0", "#e8872a", "#f2c437"
+    # coque bleue du haut : liseré blanc, éclats de côté, deux traces de ski blanches
+    p.poly(lisse(r([(204, 318), (218, 258), (262, 204), (250, 260), (232, 316)]), True), BLANC)
+    p.poly(lisse(r([(212, 308), (224, 262), (248, 226), (238, 270), (226, 308)]), True), b)
+    p.poly(lisse(r([(420, 82), (452, 112), (464, 165), (446, 246), (418, 240), (440, 160)]), True), BLANC)
+    p.poly(lisse(r([(430, 98), (450, 128), (456, 168), (444, 226), (436, 220), (446, 160)]), True), "#6f9fdc")
+    haut = lisse(r([(236, 314), (262, 218), (330, 130), (404, 82)])) + lisse(r([(404, 82), (444, 140), (436, 232), (408, 306)])) + r([(320, 294)])
+    p.poly(haut, BLANC)
+    p.poly(lisse(r([(246, 302), (270, 222), (334, 140), (402, 92)])) + lisse(r([(402, 92), (434, 144), (426, 230), (402, 296)])) + r([(320, 284)]), b)
+    p.poly(lisse(r([(268, 298), (320, 214), (380, 142)])) + lisse(r([(380, 142), (344, 216), (302, 292)])), BLANC)
+    p.poly(lisse(r([(326, 288), (368, 210), (410, 122)])) + lisse(r([(410, 122), (394, 210), (358, 290)])), BLANC)
+    # flocon jaune
+    x, y = r([(290, 162)])[0]
+    for ep, c in ((3.6, BLANC), (1.8, j)):
+        for i in range(3):
+            a = math.radians(30 + 60 * i)
+            p.trait([(x - 5.8 * math.cos(a), y - 5.8 * math.sin(a)), (x + 5.8 * math.cos(a), y + 5.8 * math.sin(a))], ep, c)
+    # coque orange du bas : montagne enneigée, soleil
+    p.poly(lisse(r([(152, 498), (142, 545), (172, 602), (190, 590), (166, 545)]), True), BLANC)
+    bas = lambda e: [(270 + (u - 270) * e, 485 + (v - 485) * e) for u, v in [(200, 386), (180, 460), (164, 545), (206, 594), (292, 552), (352, 460), (368, 388), (290, 398)]]
+    p.poly(r(bas(1.0)[:1]) + lisse(r(bas(1.0)[1:7])) + r(bas(1.0)[7:]), BLANC)
+    p.poly(r(bas(.91)[:1]) + lisse(r(bas(.91)[1:7])) + r(bas(.91)[7:]), o)
+    p.poly(r([(176, 540), (206, 492), (222, 452), (240, 418), (258, 428), (248, 462), (252, 490), (242, 518), (262, 530), (296, 526), (256, 560), (206, 588), (180, 562)]), BLANC)
+    p.poly(lisse(r([(182, 556), (200, 544), (214, 552), (210, 574), (200, 584)]), True), "#a8763a")
+    x, y = r([(372, 384)])[0]
+    for ray, c in ((9.4, BLANC), (8.2, j)):
+        p.poly([(x + ray * (1 if i % 2 else .58) * math.cos(math.pi * i / 9), y + ray * (1 if i % 2 else .58) * math.sin(math.pi * i / 9)) for i in range(18)], c)
+    # nom sur une ligne, lettres fines et espacées
+    p.texte("Besse", 1, 54.5, 7.6, "#3d8fe0", 32, "droit", gras=.7, esp=.8)
+    p.texte("Super", 37.5, 54.5, 8.2, "#ee6a2c", 32, "droit", gras=.8, esp=.8, contour=("#1c1c22", .5))
+    p.texte("Besse", 103, 54.5, 7.6, "#3d8fe0", 31, "droit", gras=.7, esp=.8, ancre="d")
 
 
 # ---------------------------------------------------------------- Vallée de Chamonix, Courmayeur
@@ -877,16 +1031,16 @@ def grindelwald(p):
     p.texte("Eiger, Mönch & Jungfrau", 165, 88, 14, BLANC, 262, "rond", ancre="c")
 
 
-@logo("grindelwald_bandeau", 330)
+@logo("grindelwald_bandeau", 560)
 def grindelwald_b(p):
-    p.rect(0, 0, 330, 100, "#eceef0")
-    p.texte("Grindelwald", 165, 68, 46, "#8f2230", 270, "gras", ancre="c")
+    p.rect(0, 0, 560, 100, "#eceef0")
+    p.texte("Grindelwald", 280, 74, 48, "#8f2230", 420, "gras", ancre="c")
 
 
 @logo("wengen", 210, blanc={"c": BLANC})
 def wengen(p, c="#0f4a55"):
-    p.serif("WENGEN", 14, 46, 34, c, 160)
-    _croix(p, 186, 14, 14)
+    p.texte("WENGEN", 16, 40, 25, c, 164, "gras", esp=3.5)
+    _croix(p, 188, 11, 13)
     p.trait(lisse([(2, 58), (40, 64), (90, 60), (98, 68), (106, 60), (150, 64), (200, 58)]), 2.6, c)
     p.texte("JUNGFRAU", 98, 94, 16, c, 108, "droit", ancre="c", esp=6)
 
@@ -902,16 +1056,21 @@ def schilthorn(p):
     p.im.alpha_composite(r)
 
 
-@logo("wengen_murren", 330)
+@logo("wengen_murren", 556)
 def wengen_murren(p):
-    p.rect(0, 0, 330, 100, "#4a78a8")
-    p.serif("WENGEN", 12, 58, 34, BLANC, 136)
-    p.serif("MÜRREN", 184, 58, 34, BLANC, 136)
+    # petites capitales : la première lettre plus haute
+    p.rect(0, 0, 556, 100, "#2f629c")
+    for x, l0, l1, car, reste in ((18, 64, 176, "W", "ENGEN"), (300, 62, 176, "M", "ÜRREN")):
+        p.serif(car, x, 57, 46, BLANC, l0, plein=.13)
+        p.serif(reste, x + l0 - 2, 57, 34, BLANC, l1, plein=.14)
     for k in range(12):
         a = math.radians(30 * k)
-        p.trait([(166, 44), (166 + 17 * math.cos(a), 44 + 17 * math.sin(a))], 4, "#ecb63a")
-    p.rond(166, 44, 9, "#d8432a")
-    p.texte("LAUTERBRUNNENTAL", 165, 88, 14, BLANC, 180, "droit", ancre="c", esp=5)
+        p.trait([(279, 33), (279 + 25 * math.cos(a), 33 + 25 * math.sin(a))], 6, "#ecb63a")
+    p.rond(279, 33, 13, "#c8402a")
+    p.rect(276.5, 25, 281.5, 41, BLANC)
+    p.rect(271, 30.5, 287, 35.5, BLANC)
+    p.rect(7, 67, 549, 69.5, BLANC)
+    p.texte("LAUTERBRUNNENTAL", 278, 93, 15, BLANC, 288, "droit", ancre="c", esp=6)
 
 
 BETTMER = [[(12, 92), (30, 40), (44, 8)], [(4, 30), (30, 6), (62, 6), (66, 24), (40, 44), (24, 46)], [(26, 46), (56, 50), (58, 72), (34, 90), (6, 84)],

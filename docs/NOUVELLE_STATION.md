@@ -312,8 +312,10 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   `balanciers` (`[[montée, descente], …]`, un par pylône du relevé, chacun `[[nombre, "S" | "C"], …]`) : galets d'une
   fiche qui compte plus de pylônes que la carte (pylônes de gare non cartographiés), posés dans l'ordre sur ceux du relevé.
 
-Les cotes non publiées sont **estimées** d'après photos ; le fichier de compléments cite ses sources. Pas de logo ni de
-marque sur les modèles. Pour voir un modèle sans lancer le jeu (3 s par image) :
+Les cotes non publiées sont **estimées** d'après photos ; le fichier de compléments cite ses sources. Cabines, sièges et
+gares portent les logos qu'ils ont en vrai : relevé dans `outils/logos_remontees.json` (photo qui fait preuve, emplacement, largeur ;
+`douteux` : relevé mais pas posé), dessins dans `outils/logos/dessins.py`, images par `outils/logos/fabriquer.py`. Un logo est
+toujours redessiné, jamais copié d'une photo. Pour voir un modèle sans lancer le jeu (3 s par image) :
 `godot --rendering-driver opengl3 --path moteur -s cimes/banc_modele.gd -- SORTIE.png --modele=rame|voie|edifice|cabine [--teinte=LIVRÉE] [--tour=DEGRÉS]
 --annexe=RELEVE/moteur/trains.json [--ligne=N] [--s=ABSCISSE] --vue=AZIMUT,SITE,DISTANCE --vise=X,Y,Z`.
 

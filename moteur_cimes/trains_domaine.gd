@@ -15,6 +15,7 @@ extends Node3D
 ## par le moteur comme dans une rame de funiculaire ou une grande cabine (SkieurJoueur._porter). Portes ouvertes à
 ## l'arrêt, seuils fermés en marche.
 
+const LOGOS: GDScript = preload("res://scripts/logos_remontees.gd")
 const Donnees: GDScript = preload("res://cimes/trains_donnees.gd")
 const Rame: GDScript = preload("res://cimes/trains_rame.gd")
 const Caverne: GDScript = preload("res://cimes/trains_caverne.gd")
@@ -2524,6 +2525,20 @@ func _voiture(l: Dictionary, rang: int) -> Dictionary:
 		mv.position = p[0]
 		v.add_child(mv)
 		vantaux.append([mv, p[0], p[1]])
+	var logos: Array = LOGOS.liste("cabine", String(l["cle"]))
+	if not logos.is_empty():
+		# (logo de la compagnie sous les baies, entre les deux portes, sur les deux flancs)
+		var d: Dictionary = l["desc"]
+		var z: float = 0.0
+		for p in m["portes"]:
+			z += (p[0] as Vector3).z / (m["portes"] as Array).size()
+		var large: float = LOGOS.largeur_dans(logos[0][0], logos[0][2], 4.0, float(d["allege"]) * 0.8)
+		var faces: Array = []
+		for sx in [-1.0, 1.0]:
+			faces.append([logos[0][0], Vector3(sx * (float(d["largeur"]) * 0.5 + 0.004), float(d["plancher"]) + float(d["allege"]) * 0.5, z), Vector3(sx, 0, 0), large])
+		var ml: MeshInstance3D = LOGOS.poser_groupe(v, faces, 200.0)
+		if ml != null:
+			ml.layers = 1 | Cabin.LAYER_VOIE
 	if not (m["girouette"] as Array).is_empty():
 		var lb: Label3D = Label3D.new()
 		lb.text = m["girouette"][1]

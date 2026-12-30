@@ -18,22 +18,25 @@
   "tignes-val-disere": {
    "secteurs": {
     "Val d'Isère": {
+     "source": "reportage 6498, photos 10, 11; gare : reportage 6498, photo 10",
+     "estime": "constructeur selon la ligne; gare : repris de la gare photographiée du même exploitant",
      "gare": [
-      {"logo": "valdisere_ligne_blanc", "ou": "gare_face", "largeur": 2.6},
-      {"logo": "valdisere_ligne_blanc", "ou": "gare_cote", "largeur": 2.6},
-      {"logo": "doppelmayr_blanc", "ou": "gare_cote", "largeur": 1.6}
+      {"logo": "valdisere_ligne", "ou": "gare_face", "largeur": 2.2},
+      {"logo": "valdisere_ligne", "ou": "gare_cote", "largeur": 2.2}
      ],
-     "source": "reportage 6498, photos 10, 11",
-     "estime": "constructeur selon la ligne"
+     "panneau": [
+      {"logo": "valdisere_ligne_blanc", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Tignes": {
+     "source": "reportage 28, photo 22; gare : reportage 28, photo 22",
+     "estime": "constructeur selon la ligne; gare : repris de la gare photographiée du même exploitant",
      "gare": [
-      {"logo": "tignes", "ou": "gare_face", "largeur": 1.9},
-      {"logo": "tignes", "ou": "gare_cote", "largeur": 1.9},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.4}
+      {"logo": "tignes", "ou": "gare_face", "largeur": 1.5}
      ],
-     "source": "reportage 28, photo 22",
-     "estime": "constructeur selon la ligne"
+     "panneau": [
+      {"logo": "tignes", "ou": "panneau", "largeur": 0.7}
+     ]
     }
    },
    "lignes": {
@@ -44,11 +47,10 @@
      "siege": [
       {"logo": "valdisere", "ou": "dossier", "largeur": 0.28}
      ],
-     "gare": [
-      {"logo": "valdisere_ligne_blanc", "ou": "gare_cote", "largeur": 2.6},
-      {"logo": "doppelmayr_blanc", "ou": "gare_cote", "largeur": 1.8}
-     ],
-     "source": "reportage 7836, photos 15, 99, 107 ; reportage 6210, photo 80"
+     "source": "reportage 7836, photos 15, 99, 107 ; reportage 6210, photo 80",
+     "douteux": [
+      "siege"
+     ]
     },
     "tcd10_daille": {
      "cabine": [
@@ -57,11 +59,10 @@
      "siege": [
       {"logo": "valdisere", "ou": "dossier", "largeur": 0.28}
      ],
-     "gare": [
-      {"logo": "valdisere_ligne_blanc", "ou": "gare_cote", "largeur": 2.6},
-      {"logo": "doppelmayr_blanc", "ou": "gare_cote", "largeur": 1.8}
-     ],
-     "source": "reportage 7836, photos 15, 99, 107 ; reportage 6210, photo 80"
+     "source": "reportage 7836, photos 15, 99, 107 ; reportage 6210, photo 80",
+     "douteux": [
+      "siege"
+     ]
     },
     "tcd10_vallon_iseran": {
      "cabine": [
@@ -70,11 +71,11 @@
      "siege": [
       {"logo": "valdisere", "ou": "dossier", "largeur": 0.28}
      ],
-     "gare": [
-      {"logo": "valdisere_ligne_blanc", "ou": "gare_cote", "largeur": 2.6},
-      {"logo": "doppelmayr_blanc", "ou": "gare_cote", "largeur": 1.8}
-     ],
-     "source": "reportage 7836, photos 15, 99, 107 ; reportage 6210, photo 80"
+     "source": "reportage 7836, photos 15, 99, 107 ; reportage 6210, photo 80",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant",
+     "douteux": [
+      "siege"
+     ]
     },
     "olympique": {
      "cabine": [
@@ -90,41 +91,36 @@
      "cabine": [
       {"logo": "tignes_killy", "ou": "bout", "largeur": 1.15}
      ],
-     "gare": [
-      {"logo": "tignes", "ou": "gare_cote", "largeur": 1.9},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 3976, photo 62"
+     "source": "reportage 3976, photo 62",
+     "caisse": "#26272b#26272b#b9bcc0"
     },
     "tcd8_brevieres": {
      "cabine": [
       {"logo": "tignes_killy", "ou": "bout", "largeur": 1.15}
      ],
-     "gare": [
-      {"logo": "tignes", "ou": "gare_cote", "largeur": 1.9},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 3976, photo 62"
+     "source": "reportage 3976, photo 62",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant"
     },
     "tcd10_toviere": {
      "cabine": [
       {"logo": "tignes_killy", "ou": "bout", "largeur": 1.15}
      ],
+     "source": "reportage 3976, photo 62; gare : reportage 28, photo 22",
      "gare": [
-      {"logo": "tignes", "ou": "gare_cote", "largeur": 1.9},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.4}
+      {"logo": "tignes", "ou": "gare_face_aval", "largeur": 1.5}
      ],
-     "source": "reportage 3976, photo 62"
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant"
     },
     "tsd4_lanches": {
      "siege": [
-      {"logo": "tignes", "ou": "bulle", "largeur": 0.55}
+      {"logo": "tignes", "ou": "bulle", "largeur": 0.55},
+      {"logo": "stgm", "ou": "bulle", "largeur": 0.26}
      ],
+     "source": "reportage 28, photo 22; gare : reportage 28, photos 22, 85",
      "gare": [
-      {"logo": "tignes_carre", "ou": "panneau", "largeur": 0.55},
-      {"logo": "tignes", "ou": "gare_face", "largeur": 1.5}
-     ],
-     "source": "reportage 28, photo 22"
+      {"logo": "tignes", "ou": "gare_face", "largeur": 1.3},
+      {"logo": "stgm_ligne", "ou": "gare_face", "largeur": 0.8}
+     ]
     },
     "tph_grande_motte": {
      "cabine": [
@@ -134,7 +130,10 @@
       {"logo": "tignes_carre", "ou": "fronton", "largeur": 1.2}
      ],
      "source": "reportage 25, photo 43",
-     "estime": "taille"
+     "estime": "taille",
+     "douteux": [
+      "cabine"
+     ]
     },
     "funi_perce_neige": {
      "cabine": [
@@ -144,7 +143,10 @@
       {"logo": "tignes_carre", "ou": "fronton", "largeur": 1.2}
      ],
      "source": "reportage 28, photo 22",
-     "estime": "voiture"
+     "estime": "voiture",
+     "douteux": [
+      "cabine"
+     ]
     },
     "funival": {
      "cabine": [
@@ -154,7 +156,8 @@
      "gare": [
       {"logo": "valdisere_telepheriques", "ou": "fronton", "largeur": 1.4}
      ],
-     "source": "reportage 7932, photos 5, 46"
+     "source": "reportage 7932, photos 5, 46",
+     "a_part": true
     },
     "tph_fornet": {
      "cabine": [
@@ -172,80 +175,87 @@
   "les-3-vallees": {
    "secteurs": {
     "Val Thorens": {
+     "source": "reportage 5494, photos 64, 23; gare : reportage 5494, photos 23, 64",
      "gare": [
-      {"logo": "valthorens", "ou": "gare_face", "largeur": 1.9},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.2},
-      {"logo": "valthorens", "ou": "gare_cote", "largeur": 1.9}
+      {"logo": "valthorens", "ou": "gare_face", "largeur": 1.5},
+      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.0}
      ],
-     "source": "reportage 5494, photos 64, 23"
+     "estime": "gare : repris de la gare photographiée du même exploitant",
+     "panneau": [
+      {"logo": "valthorens", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Les Menuires": {
-     "gare": [
-      {"logo": "menuires", "ou": "gare_cote", "largeur": 2.4},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.3}
-     ],
      "siege": [
       {"logo": "menuires_blanc", "ou": "bulle", "largeur": 0.6}
      ],
-     "source": "reportage 6298, photo 16 ; reportage 2112, photos 10, 65"
+     "source": "reportage 6298, photo 16 ; reportage 2112, photos 10, 65; gare : reportage 2112, photos 10, 65 ; reportage 6298, photo 16",
+     "gare": [
+      {"logo": "menuires", "ou": "gare_cote", "largeur": 2.4},
+      {"logo": "menuires", "ou": "gare_face", "largeur": 2.4}
+     ],
+     "estime": "gare : taille",
+     "douteux": [
+      "siege"
+     ],
+     "panneau": [
+      {"logo": "menuires", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Méribel": {
+     "source": "reportage 5479, photo 170; gare : reportage 5479, photo 170",
+     "estime": "taille; gare : repris de la gare photographiée du même exploitant",
      "gare": [
-      {"logo": "meribel_noir", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.2},
-      {"logo": "meribel_noir", "ou": "gare_cote", "largeur": 1.6}
+      {"logo": "meribel_coeur", "ou": "gare_face", "largeur": 0.9}
      ],
-     "source": "reportage 5479, photo 170",
-     "estime": "taille"
+     "panneau": [
+      {"logo": "meribel_noir", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Méribel-Mottaret": {
+     "source": "reportage 5479, photo 170; gare : reportage 5479, photo 170",
+     "estime": "taille; gare : repris de la gare photographiée du même exploitant",
      "gare": [
-      {"logo": "meribel_noir", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.2},
-      {"logo": "meribel_noir", "ou": "gare_cote", "largeur": 1.6}
+      {"logo": "meribel_coeur", "ou": "gare_face", "largeur": 0.9}
      ],
-     "source": "reportage 5479, photo 170",
-     "estime": "taille"
+     "panneau": [
+      {"logo": "meribel_noir", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Courchevel": {
-     "gare": [
-      {"logo": "courchevel_flocon_noir", "ou": "gare_face", "largeur": 1.9},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.2},
-      {"logo": "courchevel_flocon_noir", "ou": "gare_cote", "largeur": 1.9}
-     ],
      "source": "reportage 7423, photo 49",
-     "estime": "couleur de fond"
+     "estime": "couleur de fond",
+     "panneau": [
+      {"logo": "courchevel_flocon_noir", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Courchevel Moriond": {
-     "gare": [
-      {"logo": "courchevel_flocon_noir", "ou": "gare_face", "largeur": 1.9},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.2},
-      {"logo": "courchevel_flocon_noir", "ou": "gare_cote", "largeur": 1.9}
-     ],
      "source": "reportage 7423, photo 49",
-     "estime": "couleur de fond"
+     "estime": "couleur de fond",
+     "panneau": [
+      {"logo": "courchevel_flocon_noir", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "La Tania": {
-     "gare": [
-      {"logo": "la_tania", "ou": "gare_cote", "largeur": 1.6},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.3}
-     ],
      "source": "reportage 2134, photo 42",
-     "estime": "gare"
+     "estime": "gare",
+     "panneau": [
+      {"logo": "la_tania", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Orelle": {
-     "gare": [
-      {"logo": "orelle_3v", "ou": "gare_cote", "largeur": 2.6}
-     ],
      "source": "reportage 8299, photo 8",
-     "estime": "taille"
+     "estime": "taille",
+     "panneau": [
+      {"logo": "orelle_3v", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Champagny-en-Vanoise": {
-     "gare": [
-      {"logo": "plagne", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "source": "reportage 5369, photo 37",
-     "estime": "gare"
+     "estime": "gare",
+     "panneau": [
+      {"logo": "plagne", "ou": "panneau", "largeur": 0.7}
+     ]
     }
    },
    "lignes": {
@@ -258,7 +268,7 @@
       {"logo": "3vallees", "ou": "fronton", "largeur": 1.8}
      ],
      "source": "reportage 32, photo 30",
-     "estime": "cabine bleue : description du reportage"
+     "estime": "largeur"
     },
     "3s_grand_fond": {
      "cabine": [
@@ -282,17 +292,6 @@
      ],
      "source": "reportage 4705, photo 15"
     },
-    "3s_funitel_3_vallees": {
-     "cabine": [
-      {"logo": "valthorens", "ou": "bout", "largeur": 1.5}
-     ],
-     "gare": [
-      {"logo": "valthorens", "ou": "fronton", "largeur": 2.6},
-      {"logo": "3vallees", "ou": "fronton", "largeur": 1.8}
-     ],
-     "source": "",
-     "estime": "cabine"
-    },
     "tph150_cime_caron": {
      "cabine": [
       {"logo": "valthorens_blanc", "ou": "vitre_bout", "largeur": 1.8},
@@ -303,69 +302,54 @@
       {"logo": "poma", "ou": "fronton", "largeur": 1.8}
      ],
      "source": "reportage 5643, photo 69",
-     "estime": "taille"
+     "estime": "taille",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_moraine": {
      "cabine": [
       {"logo": "valthorens_blanc_plein", "ou": "bout", "largeur": 0.95},
       {"logo": "3vallees_blanc", "ou": "bout_bas", "largeur": 0.55}
      ],
-     "gare": [
-      {"logo": "valthorens", "ou": "gare_cote", "largeur": 2.6},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.6}
-     ],
-     "source": "reportage 6633, photo 99"
+     "source": "reportage 6633, photo 99",
+     "caisse": "#26272b#26272b#b9bcc0"
     },
     "tcd10_deux_lacs": {
      "cabine": [
       {"logo": "valthorens_blanc_plein", "ou": "bout", "largeur": 0.95},
       {"logo": "3vallees_blanc", "ou": "bout_bas", "largeur": 0.55}
      ],
-     "gare": [
-      {"logo": "valthorens", "ou": "gare_cote", "largeur": 2.6},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.6}
-     ],
-     "source": "reportage 6633, photo 99"
+     "source": "reportage 6633, photo 99",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant"
     },
     "tcd10_face_nord": {
      "cabine": [
       {"logo": "valthorens_blanc_plein", "ou": "bout", "largeur": 0.95},
       {"logo": "3vallees_blanc", "ou": "bout_bas", "largeur": 0.55}
      ],
-     "gare": [
-      {"logo": "valthorens", "ou": "gare_cote", "largeur": 2.6},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.6}
-     ],
-     "source": "reportage 6633, photo 99"
+     "source": "reportage 6633, photo 99",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant"
     },
     "tcd8_cairn": {
      "cabine": [
       {"logo": "3vallees_blanc", "ou": "bout", "largeur": 1.15},
       {"logo": "setam_blanc", "ou": "bout_haut_d", "largeur": 0.45}
      ],
-     "gare": [
-      {"logo": "valthorens", "ou": "fronton", "largeur": 1.6},
-      {"logo": "3vallees", "ou": "fronton", "largeur": 1.4}
-     ],
-     "source": "reportage 8589, photos 12, 52 ; reportage 2000, photo 60"
+     "source": "reportage 8589, photos 12, 52 ; reportage 2000, photo 60",
+     "caisse": "#26272b#26272b#b9bcc0"
     },
     "tcd8_caron": {
      "cabine": [
       {"logo": "3vallees_blanc", "ou": "bout", "largeur": 1.15},
       {"logo": "setam_blanc", "ou": "bout_haut_d", "largeur": 0.45}
      ],
-     "gare": [
-      {"logo": "valthorens", "ou": "fronton", "largeur": 1.6},
-      {"logo": "3vallees", "ou": "fronton", "largeur": 1.4}
-     ],
-     "source": "reportage 8589, photos 12, 52 ; reportage 2000, photo 60"
+     "source": "reportage 8589, photos 12, 52 ; reportage 2000, photo 60",
+     "caisse": "#26272b#26272b#b9bcc0"
     },
     "tcd10_telecabine_d_orelle": {
      "cabine": [
       {"logo": "orelle_3v_blanc", "ou": "bout", "largeur": 1.5}
-     ],
-     "gare": [
-      {"logo": "orelle_blanc", "ou": "fronton", "largeur": 2.0}
      ],
      "source": "reportage 8285, photos 88, 89, 111 ; reportage 8299, photos 8, 70"
     },
@@ -373,141 +357,123 @@
      "cabine": [
       {"logo": "orelle_3v_blanc", "ou": "bout", "largeur": 1.5}
      ],
-     "gare": [
-      {"logo": "orelle_blanc", "ou": "fronton", "largeur": 2.0}
-     ],
      "source": "reportage 8285, photos 88, 89, 111 ; reportage 8299, photos 8, 70"
     },
     "tcd10_bruyeres_1": {
      "cabine": [
       {"logo": "menuires_blanc", "ou": "bout", "largeur": 1.15}
      ],
+     "source": "reportage 2112, photos 10, 25, 65 ; reportage 2475, photo 84; gare : reportage 2112, photos 10, 65 ; reportage 6298, photo 16",
+     "estime": "cabine : nom de la ligne sur les photos; gare : taille",
      "gare": [
-      {"logo": "menuires", "ou": "gare_cote", "largeur": 2.8},
-      {"logo": "menuires", "ou": "gare_face", "largeur": 1.6}
+      {"logo": "menuires", "ou": "gare_cote", "largeur": 2.4},
+      {"logo": "menuires", "ou": "gare_face", "largeur": 2.4}
      ],
-     "source": "reportage 2112, photos 10, 25, 65 ; reportage 2475, photo 84",
-     "estime": "cabine : nom de la ligne sur les photos"
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_bruyeres_2": {
      "cabine": [
       {"logo": "menuires_blanc", "ou": "bout", "largeur": 1.15}
      ],
+     "source": "reportage 2112, photos 10, 25, 65 ; reportage 2475, photo 84; gare : reportage 2112, photos 10, 65 ; reportage 6298, photo 16",
+     "estime": "cabine : nom de la ligne sur les photos; gare : taille",
      "gare": [
-      {"logo": "menuires", "ou": "gare_cote", "largeur": 2.8},
-      {"logo": "menuires", "ou": "gare_face", "largeur": 1.6}
+      {"logo": "menuires", "ou": "gare_cote", "largeur": 2.4},
+      {"logo": "menuires", "ou": "gare_face", "largeur": 2.4}
      ],
-     "source": "reportage 2112, photos 10, 25, 65 ; reportage 2475, photo 84",
-     "estime": "cabine : nom de la ligne sur les photos"
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd8_roc_1": {
      "cabine": [
       {"logo": "menuires_blanc", "ou": "bout", "largeur": 1.15}
      ],
-     "gare": [
-      {"logo": "menuires", "ou": "gare_cote", "largeur": 2.8},
-      {"logo": "menuires", "ou": "gare_face", "largeur": 1.6}
-     ],
      "source": "reportage 2112, photos 10, 25, 65 ; reportage 2475, photo 84",
-     "estime": "cabine : nom de la ligne sur les photos"
+     "estime": "cabine : nom de la ligne sur les photos",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_pointe_de_la_masse": {
      "cabine": [
       {"logo": "menuires_m", "ou": "bout", "largeur": 1.2}
      ],
+     "source": "reportage 9086, photos 15, 68; gare : reportage 9086, photo 15",
      "gare": [
-      {"logo": "menuires_m", "ou": "gare_cote", "largeur": 3.2},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
+      {"logo": "menuires_m", "ou": "gare_cote", "largeur": 2.6}
      ],
-     "source": "reportage 9086, photos 15, 68"
+     "caisse": "#1f2024#1f2024#1f2024"
     },
     "tph36_preyerand": {
      "cabine": [
       {"logo": "menuires", "ou": "bout", "largeur": 0.95}
      ],
-     "source": "reportage 2815, photo 10"
+     "source": "reportage 2815, photo 10",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd8_saint_martin_1": {
      "cabine": [
       {"logo": "saint_martin", "ou": "bout", "largeur": 0.75},
       {"logo": "3vallees", "ou": "bout_haut", "largeur": 0.7}
      ],
+     "source": "reportage 176, photos 39, 44; gare : reportage 176, photo 39",
      "gare": [
-      {"logo": "saint_martin_blanc", "ou": "gare_cote", "largeur": 1.4},
-      {"logo": "3vallees_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 176, photos 39, 44"
-    },
-    "tcd8_tougnete_1": {
-     "cabine": [
-      {"logo": "meribel", "ou": "bout", "largeur": 0.95}
-     ],
-     "gare": [
-      {"logo": "meribel_noir", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "3vallees", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 3378, photo 20 ; reportage 5808, photo 19"
+      {"logo": "3vallees", "ou": "gare_cote", "largeur": 2.0}
+     ]
     },
     "tcd6_olympe_1": {
      "cabine": [
-      {"logo": "meribel", "ou": "bout", "largeur": 0.95}
+      {"logo": "meribel_noir", "ou": "bout", "largeur": 0.6}
      ],
-     "gare": [
-      {"logo": "meribel_noir", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "3vallees", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 3378, photo 20 ; reportage 5808, photo 19"
+     "source": "reportage 5808, photo 19",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tcd6_olympe_2": {
      "cabine": [
-      {"logo": "meribel", "ou": "bout", "largeur": 0.95}
+      {"logo": "meribel_noir", "ou": "bout", "largeur": 0.6}
      ],
-     "gare": [
-      {"logo": "meribel_noir", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "3vallees", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 3378, photo 20 ; reportage 5808, photo 19"
+     "source": "reportage 5808, photo 19",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tcd6_olympe_3": {
      "cabine": [
-      {"logo": "meribel", "ou": "bout", "largeur": 0.95}
+      {"logo": "meribel_noir", "ou": "bout", "largeur": 0.6}
      ],
-     "gare": [
-      {"logo": "meribel_noir", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "3vallees", "ou": "gare_cote", "largeur": 1.4}
+     "source": "reportage 5808, photo 19",
+     "caisse": "#ededeb#26272b#ededeb"
+    },
+    "tcd8_tougnete_1": {
+     "cabine": [
+      {"logo": "meribel_pile", "ou": "bout", "largeur": 0.7}
      ],
-     "source": "reportage 3378, photo 20 ; reportage 5808, photo 19"
+     "source": "reportage 3378, photo 20"
     },
     "tcd8_saulire_express_1": {
      "cabine": [
       {"logo": "meribel_3v", "ou": "bout", "largeur": 1.45}
      ],
+     "source": "reportage 8832, photo 83 ; reportage 5479, photo 170; gare : reportage 5479, photo 170",
      "gare": [
-      {"logo": "meribel_noir", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "poma", "ou": "gare_face", "largeur": 1.3}
-     ],
-     "source": "reportage 8832, photo 83 ; reportage 5479, photo 170"
+      {"logo": "meribel_coeur", "ou": "gare_face", "largeur": 0.9}
+     ]
     },
     "tcd8_saulire_express_2": {
      "cabine": [
       {"logo": "meribel_3v", "ou": "bout", "largeur": 1.45}
      ],
+     "source": "reportage 8832, photo 83 ; reportage 5479, photo 170; gare : reportage 5479, photo 170",
      "gare": [
-      {"logo": "meribel_noir", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "poma", "ou": "gare_face", "largeur": 1.3}
-     ],
-     "source": "reportage 8832, photo 83 ; reportage 5479, photo 170"
+      {"logo": "meribel_coeur", "ou": "gare_face", "largeur": 0.9}
+     ]
     },
     "tcd10_plattieres": {
      "cabine": [
       {"logo": "meribel_3v", "ou": "bout", "largeur": 1.45}
-     ],
-     "gare": [
-      {"logo": "meribel_noir", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "poma", "ou": "gare_face", "largeur": 1.3}
      ],
      "source": "reportage 8832, photo 83 ; reportage 5479, photo 170"
     },
@@ -515,30 +481,21 @@
      "cabine": [
       {"logo": "meribel_3v", "ou": "bout", "largeur": 1.45}
      ],
-     "gare": [
-      {"logo": "meribel_noir", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "poma", "ou": "gare_face", "largeur": 1.3}
-     ],
-     "source": "reportage 8832, photo 83 ; reportage 5479, photo 170"
+     "source": "reportage 8832, photo 83 ; reportage 5479, photo 170",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant",
+     "caisse": "#26272b#26272b#ededeb"
     },
     "tcd6_chalets": {
      "cabine": [
       {"logo": "meribel_3v", "ou": "bout", "largeur": 1.45}
      ],
-     "gare": [
-      {"logo": "meribel_noir", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "3vallees", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "poma", "ou": "gare_face", "largeur": 1.3}
-     ],
-     "source": "reportage 8832, photo 83 ; reportage 5479, photo 170"
+     "source": "reportage 8832, photo 83 ; reportage 5479, photo 170",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant",
+     "caisse": "#26272b#26272b#ededeb"
     },
     "tcd8_mont_vallon": {
      "cabine": [
-      {"logo": "meribel_v", "ou": "bout", "largeur": 0.5}
-     ],
-     "gare": [
-      {"logo": "meribel_noir", "ou": "fronton", "largeur": 1.8}
+      {"logo": "meribel_pile_noir", "ou": "bout", "largeur": 0.55}
      ],
      "source": "reportage 1084, photo 56"
     },
@@ -547,28 +504,21 @@
       {"logo": "3vallees", "ou": "bout", "largeur": 0.95},
       {"logo": "meribel_v", "ou": "porte_g", "largeur": 0.25}
      ],
-     "gare": [
-      {"logo": "meribel_noir", "ou": "panneau", "largeur": 1.1}
-     ],
-     "source": "reportage 2133, photos 8, 41, 51 ; reportage 1981, photo 47"
+     "source": "reportage 2133, photos 8, 41, 51 ; reportage 1981, photo 47",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tcd10_rhodos_2": {
      "cabine": [
       {"logo": "3vallees", "ou": "bout", "largeur": 0.95},
       {"logo": "meribel_v", "ou": "porte_g", "largeur": 0.25}
      ],
-     "gare": [
-      {"logo": "meribel_noir", "ou": "panneau", "largeur": 1.1}
-     ],
-     "source": "reportage 2133, photos 8, 41, 51 ; reportage 1981, photo 47"
+     "source": "reportage 2133, photos 8, 41, 51 ; reportage 1981, photo 47",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tcd8_pas_du_lac_1": {
      "cabine": [
       {"logo": "3vallees", "ou": "bout", "largeur": 0.95},
       {"logo": "meribel_v", "ou": "porte_g", "largeur": 0.25}
-     ],
-     "gare": [
-      {"logo": "meribel_noir", "ou": "panneau", "largeur": 1.1}
      ],
      "source": "reportage 2133, photos 8, 41, 51 ; reportage 1981, photo 47"
     },
@@ -577,9 +527,6 @@
       {"logo": "3vallees", "ou": "bout", "largeur": 0.95},
       {"logo": "meribel_v", "ou": "porte_g", "largeur": 0.25}
      ],
-     "gare": [
-      {"logo": "meribel_noir", "ou": "panneau", "largeur": 1.1}
-     ],
      "source": "reportage 2133, photos 8, 41, 51 ; reportage 1981, photo 47"
     },
     "tcd12_la_tania": {
@@ -587,75 +534,55 @@
       {"logo": "la_tania", "ou": "bout", "largeur": 1.15},
       {"logo": "3vallees", "ou": "flanc", "largeur": 0.9}
      ],
-     "gare": [
-      {"logo": "la_tania", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "source": "reportage 2134, photos 29, 42"
     },
     "tcd10_praz": {
      "cabine": [
       {"logo": "courchevel_nom", "ou": "bout", "largeur": 1.45}
      ],
-     "gare": [
-      {"logo": "courchevel_flocon", "ou": "gare_cote", "largeur": 2.4},
-      {"logo": "poma_blanc", "ou": "gare_face", "largeur": 1.3}
-     ],
      "source": "reportage 7423, photo 49",
-     "estime": "mêmes cabines aux Grangettes et à l'Ariondaz"
+     "estime": "mêmes cabines aux Grangettes et à l'Ariondaz",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_grangettes": {
      "cabine": [
       {"logo": "courchevel_nom", "ou": "bout", "largeur": 1.45}
      ],
-     "gare": [
-      {"logo": "courchevel_flocon", "ou": "gare_cote", "largeur": 2.4},
-      {"logo": "poma_blanc", "ou": "gare_face", "largeur": 1.3}
-     ],
      "source": "reportage 7423, photo 49",
-     "estime": "mêmes cabines aux Grangettes et à l'Ariondaz"
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant"
     },
     "tcd10_chenus": {
      "cabine": [
       {"logo": "courchevel_nom", "ou": "bout", "largeur": 1.45}
      ],
-     "gare": [
-      {"logo": "courchevel_flocon", "ou": "gare_cote", "largeur": 2.4},
-      {"logo": "poma_blanc", "ou": "gare_face", "largeur": 1.3}
-     ],
      "source": "reportage 7423, photo 49",
-     "estime": "mêmes cabines aux Grangettes et à l'Ariondaz"
+     "estime": "mêmes cabines aux Grangettes et à l'Ariondaz",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd6_ariondaz": {
      "cabine": [
       {"logo": "courchevel_nom", "ou": "bout", "largeur": 1.45}
      ],
-     "gare": [
-      {"logo": "courchevel_flocon", "ou": "gare_cote", "largeur": 2.4},
-      {"logo": "poma_blanc", "ou": "gare_face", "largeur": 1.3}
-     ],
      "source": "reportage 7423, photo 49",
-     "estime": "mêmes cabines aux Grangettes et à l'Ariondaz"
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant"
     },
     "tcd8_verdons": {
      "cabine": [
       {"logo": "3vallees", "ou": "bout", "largeur": 0.95},
       {"logo": "courchevel", "ou": "flanc", "largeur": 0.75}
      ],
-     "gare": [
-      {"logo": "courchevel", "ou": "gare_cote", "largeur": 1.4},
-      {"logo": "doppelmayr", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "source": "reportage 772, photos 9, 34 ; reportage 2102, photos 38, 40",
-     "estime": "gare"
+     "estime": "gare",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tcd8_vizelle": {
      "cabine": [
       {"logo": "3vallees", "ou": "bout", "largeur": 0.95},
       {"logo": "courchevel", "ou": "flanc", "largeur": 0.75}
-     ],
-     "gare": [
-      {"logo": "courchevel", "ou": "gare_cote", "largeur": 1.4},
-      {"logo": "doppelmayr", "ou": "gare_cote", "largeur": 1.6}
      ],
      "source": "reportage 772, photos 9, 34 ; reportage 2102, photos 38, 40",
      "estime": "gare"
@@ -665,36 +592,27 @@
       {"logo": "3vallees", "ou": "bout", "largeur": 0.95},
       {"logo": "courchevel", "ou": "flanc", "largeur": 0.75}
      ],
-     "gare": [
-      {"logo": "courchevel", "ou": "gare_cote", "largeur": 1.4},
-      {"logo": "doppelmayr", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "source": "reportage 772, photos 9, 34 ; reportage 2102, photos 38, 40",
-     "estime": "gare"
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tcd6_jardin_alpin_2": {
      "cabine": [
       {"logo": "3vallees", "ou": "bout", "largeur": 0.95},
       {"logo": "courchevel", "ou": "flanc", "largeur": 0.75}
      ],
-     "gare": [
-      {"logo": "courchevel", "ou": "gare_cote", "largeur": 1.4},
-      {"logo": "doppelmayr", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "source": "reportage 772, photos 9, 34 ; reportage 2102, photos 38, 40",
-     "estime": "gare"
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tcd6_jardin_alpin_3": {
      "cabine": [
       {"logo": "3vallees", "ou": "bout", "largeur": 0.95},
       {"logo": "courchevel", "ou": "flanc", "largeur": 0.75}
      ],
-     "gare": [
-      {"logo": "courchevel", "ou": "gare_cote", "largeur": 1.4},
-      {"logo": "doppelmayr", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "source": "reportage 772, photos 9, 34 ; reportage 2102, photos 38, 40",
-     "estime": "gare"
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tph131_saulire": {
      "cabine": [
@@ -706,7 +624,10 @@
       {"logo": "courchevel_flocon", "ou": "fronton", "largeur": 3.0},
       {"logo": "poma_blanc", "ou": "fronton", "largeur": 1.6}
      ],
-     "source": "reportage 9561, photo 127"
+     "source": "reportage 9561, photo 127",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph14_petit_moriond": {
      "cabine": [
@@ -718,38 +639,35 @@
       {"logo": "courchevel_flocon", "ou": "fronton", "largeur": 3.0},
       {"logo": "poma_blanc", "ou": "fronton", "largeur": 1.6}
      ],
-     "source": "reportage 9561, photo 127"
+     "source": "reportage 9561, photo 127",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tsd6_legends": {
      "siege": [
       {"logo": "3vallees_blanc", "ou": "dossier", "largeur": 0.3}
      ],
-     "gare": [
-      {"logo": "meribel_noir", "ou": "gare_face", "largeur": 1.6}
-     ],
-     "source": "description du reportage 7036"
+     "source": "description du reportage 7036",
+     "estime": "côté du dossier",
+     "douteux": [
+      "siege"
+     ]
     },
     "tsd6_saint_martin_express": {
+     "source": "reportage 6303, photo 75; gare : reportage 6303, photo 75",
      "gare": [
       {"logo": "3vallees_blanc", "ou": "gare_face", "largeur": 1.2},
-      {"logo": "saint_martin_blanc", "ou": "gare_face", "largeur": 1.0},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 6303, photo 75"
+      {"logo": "saint_martin_blanc", "ou": "gare_face", "largeur": 1.1}
+     ]
     },
     "tcd8_champagny": {
      "cabine": [
       {"logo": "plagne_champagny", "ou": "bout", "largeur": 1.25}
      ],
-     "gare": [
-      {"logo": "plagne", "ou": "fronton", "largeur": 1.6}
-     ],
      "source": "reportage 5369, photo 37"
     },
     "tcd4_croisette": {
-     "gare": [
-      {"logo": "menuires", "ou": "gare_cote", "largeur": 1.8}
-     ],
      "source": "reportage 5954, photo 27",
      "estime": "gare"
     }
@@ -758,52 +676,67 @@
   "les-arcs-la-plagne": {
    "secteurs": {
     "La Plagne": {
+     "source": "reportage 5765, photo 71 ; reportage 6749, photos 13, 52; gare : reportage 5765, photo 71 ; reportage 5342, photo 12",
      "gare": [
-      {"logo": "plagne_ancien_blanc", "ou": "gare_face", "largeur": 0.85},
-      {"logo": "paradiski_blanc", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "plagne_ancien_blanc", "ou": "gare_cote", "largeur": 0.85}
+      {"logo": "plagne_ancien_blanc", "ou": "gare_cote", "largeur": 0.8},
+      {"logo": "paradiski_blanc", "ou": "gare_cote", "largeur": 1.6}
      ],
-     "source": "reportage 5765, photo 71 ; reportage 6749, photos 13, 52"
+     "estime": "gare : repris de la gare photographiée du même exploitant",
+     "panneau": [
+      {"logo": "plagne_ancien_blanc", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Montchavin": {
+     "source": "reportage 5765, photo 71 ; reportage 6749, photos 13, 52; gare : reportage 5765, photo 71 ; reportage 5342, photo 12",
      "gare": [
-      {"logo": "plagne_ancien_blanc", "ou": "gare_face", "largeur": 0.85},
-      {"logo": "paradiski_blanc", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "plagne_ancien_blanc", "ou": "gare_cote", "largeur": 0.85}
+      {"logo": "plagne_ancien_blanc", "ou": "gare_cote", "largeur": 0.8},
+      {"logo": "paradiski_blanc", "ou": "gare_cote", "largeur": 1.6}
      ],
-     "source": "reportage 5765, photo 71 ; reportage 6749, photos 13, 52"
+     "estime": "gare : repris de la gare photographiée du même exploitant",
+     "panneau": [
+      {"logo": "plagne_ancien_blanc", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Champagny-en-Vanoise": {
+     "source": "reportage 5765, photo 71 ; reportage 6749, photos 13, 52; gare : reportage 5765, photo 71 ; reportage 5342, photo 12",
      "gare": [
-      {"logo": "plagne_ancien_blanc", "ou": "gare_face", "largeur": 0.85},
-      {"logo": "paradiski_blanc", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "plagne_ancien_blanc", "ou": "gare_cote", "largeur": 0.85}
+      {"logo": "plagne_ancien_blanc", "ou": "gare_cote", "largeur": 0.8},
+      {"logo": "paradiski_blanc", "ou": "gare_cote", "largeur": 1.6}
      ],
-     "source": "reportage 5765, photo 71 ; reportage 6749, photos 13, 52"
+     "estime": "gare : repris de la gare photographiée du même exploitant",
+     "panneau": [
+      {"logo": "plagne_ancien_blanc", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Les Arcs": {
+     "source": "reportage 5784, photos 3, 147; gare : reportage 5784, photo 147",
+     "estime": "emplacement; gare : repris de la gare photographiée du même exploitant",
      "gare": [
-      {"logo": "arcs", "ou": "gare_face", "largeur": 1.1},
-      {"logo": "paradiski_blanc", "ou": "gare_cote", "largeur": 1.6}
+      {"logo": "paradiski", "ou": "gare_cote", "largeur": 1.5}
      ],
-     "source": "reportage 5784, photos 3, 147",
-     "estime": "emplacement"
+     "panneau": [
+      {"logo": "arcs", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Villaroger": {
+     "source": "reportage 5784, photos 3, 147; gare : reportage 5784, photo 147",
+     "estime": "emplacement; gare : repris de la gare photographiée du même exploitant",
      "gare": [
-      {"logo": "arcs", "ou": "gare_face", "largeur": 1.1},
-      {"logo": "paradiski_blanc", "ou": "gare_cote", "largeur": 1.6}
+      {"logo": "paradiski", "ou": "gare_cote", "largeur": 1.5}
      ],
-     "source": "reportage 5784, photos 3, 147",
-     "estime": "emplacement"
+     "panneau": [
+      {"logo": "arcs", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Peisey-Vallandry": {
+     "source": "reportage 5784, photo 3; gare : reportage 5784, photo 147",
+     "estime": "emplacement; gare : repris de la gare photographiée du même exploitant",
      "gare": [
-      {"logo": "peisey", "ou": "gare_face", "largeur": 1.5},
-      {"logo": "paradiski_blanc", "ou": "gare_cote", "largeur": 1.6}
+      {"logo": "paradiski", "ou": "gare_cote", "largeur": 1.5}
      ],
-     "source": "reportage 5784, photo 3",
-     "estime": "emplacement"
+     "panneau": [
+      {"logo": "peisey", "ou": "panneau", "largeur": 0.7}
+     ]
     }
    },
    "lignes": {
@@ -812,95 +745,76 @@
       {"logo": "plagne", "ou": "bout_av", "largeur": 1.35},
       {"logo": "live3000", "ou": "bout_ar", "largeur": 1.15}
      ],
-     "gare": [
-      {"logo": "plagne", "ou": "gare_cote", "largeur": 2.0},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 8802, photos 7, 112, 113"
+     "source": "reportage 8802, photos 7, 112, 113",
+     "caisse": "#1f2024#1f2024#1f2024"
     },
     "tcd10_glaciers_2": {
      "cabine": [
       {"logo": "plagne", "ou": "bout_av", "largeur": 1.35},
       {"logo": "live3000", "ou": "bout_ar", "largeur": 1.15}
      ],
-     "gare": [
-      {"logo": "plagne", "ou": "gare_cote", "largeur": 2.0},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 8802, photos 7, 112, 113"
+     "source": "reportage 8802, photos 7, 112, 113",
+     "caisse": "#1f2024#1f2024#1f2024"
     },
     "tcd10_roche_de_mio_1": {
      "cabine": [
       {"logo": "plagne", "ou": "bout_av", "largeur": 1.35},
       {"logo": "live3000", "ou": "bout_ar", "largeur": 1.15}
      ],
-     "gare": [
-      {"logo": "plagne", "ou": "gare_cote", "largeur": 2.0},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 8802, photos 7, 112, 113"
+     "source": "reportage 8802, photos 7, 112, 113",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant",
+     "caisse": "#1f2024#1f2024#1f2024"
     },
     "tcd10_roche_de_mio_2": {
      "cabine": [
       {"logo": "plagne", "ou": "bout_av", "largeur": 1.35},
       {"logo": "live3000", "ou": "bout_ar", "largeur": 1.15}
      ],
-     "gare": [
-      {"logo": "plagne", "ou": "gare_cote", "largeur": 2.0},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 8802, photos 7, 112, 113"
+     "source": "reportage 8802, photos 7, 112, 113",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant",
+     "caisse": "#1f2024#1f2024#1f2024"
     },
     "tcd10_montalbert": {
      "cabine": [
-      {"logo": "plagne_ancien_blanc", "ou": "bout", "largeur": 0.6}
+      {"logo": "plagne_ancien_blanc", "ou": "bout_g", "largeur": 0.5},
+      {"logo": "paradiski_blanc", "ou": "bout_d", "largeur": 0.7}
      ],
+     "source": "reportage 5765, photos 71, 74; gare : reportage 5765, photo 71",
      "gare": [
-      {"logo": "paradiski_blanc", "ou": "gare_face", "largeur": 1.7},
-      {"logo": "plagne_ancien_blanc", "ou": "gare_face", "largeur": 0.9},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 5765, photos 71, 74 ; reportage 3828, photos 30, 40"
+      {"logo": "plagne_ancien_blanc", "ou": "gare_cote", "largeur": 0.8},
+      {"logo": "paradiski_blanc", "ou": "gare_cote", "largeur": 1.8},
+      {"logo": "paradiski_blanc", "ou": "gare_face", "largeur": 1.6}
+     ]
     },
     "tcd6_belle_plagne": {
      "cabine": [
-      {"logo": "plagne_ancien_blanc", "ou": "bout", "largeur": 0.6}
+      {"logo": "plagne_ancien_blanc", "ou": "bout_g", "largeur": 0.5},
+      {"logo": "paradiski_blanc", "ou": "bout_d", "largeur": 0.7}
      ],
-     "gare": [
-      {"logo": "paradiski_blanc", "ou": "gare_face", "largeur": 1.7},
-      {"logo": "plagne_ancien_blanc", "ou": "gare_face", "largeur": 0.9},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 5765, photos 71, 74 ; reportage 3828, photos 30, 40"
+     "source": "reportage 5765, photos 71, 74",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd6_les_coches": {
      "cabine": [
-      {"logo": "plagne_ancien_blanc", "ou": "bout", "largeur": 0.6}
+      {"logo": "plagne_ancien_blanc", "ou": "bout_g", "largeur": 0.5},
+      {"logo": "paradiski_blanc", "ou": "bout_d", "largeur": 0.7}
      ],
-     "gare": [
-      {"logo": "paradiski_blanc", "ou": "gare_face", "largeur": 1.7},
-      {"logo": "plagne_ancien_blanc", "ou": "gare_face", "largeur": 0.9},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 5765, photos 71, 74 ; reportage 3828, photos 30, 40"
+     "source": "reportage 5765, photos 71, 74",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd12_lac_noir": {
      "cabine": [
-      {"logo": "plagne_ancien_blanc", "ou": "bout", "largeur": 0.6}
+      {"logo": "plagne_ancien", "ou": "bout", "largeur": 0.6}
      ],
-     "gare": [
-      {"logo": "paradiski_blanc", "ou": "gare_face", "largeur": 1.7},
-      {"logo": "plagne_ancien_blanc", "ou": "gare_face", "largeur": 0.9},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 5765, photos 71, 74 ; reportage 3828, photos 30, 40"
+     "source": "reportage 3828, photos 30, 40"
     },
     "tcd8_champagny": {
      "cabine": [
       {"logo": "plagne_champagny", "ou": "bout", "largeur": 1.25}
-     ],
-     "gare": [
-      {"logo": "plagne", "ou": "fronton", "largeur": 1.6}
      ],
      "source": "reportage 5369, photo 37"
     },
@@ -911,10 +825,14 @@
      "siege": [
       {"logo": "arcs", "ou": "dossier", "largeur": 0.3}
      ],
+     "source": "reportage 9309, photos 91, 95, 98; gare : reportage 9309, photo 91",
      "gare": [
-      {"logo": "arcs", "ou": "gare_cote", "largeur": 1.6}
+      {"logo": "paradiski_2022_noir", "ou": "gare_cote", "largeur": 1.5}
      ],
-     "source": "reportage 9309, photos 91, 95, 98"
+     "douteux": [
+      "siege"
+     ],
+     "caisse": "#1f2024#1f2024#1f2024"
     },
     "tcd10_transarc_ii": {
      "cabine": [
@@ -923,37 +841,38 @@
      "siege": [
       {"logo": "arcs", "ou": "dossier", "largeur": 0.3}
      ],
+     "source": "reportage 9309, photos 91, 95, 98; gare : reportage 9309, photo 91",
      "gare": [
-      {"logo": "arcs", "ou": "gare_cote", "largeur": 1.6}
+      {"logo": "paradiski_2022_noir", "ou": "gare_cote", "largeur": 1.5}
      ],
-     "source": "reportage 9309, photos 91, 95, 98"
+     "douteux": [
+      "siege"
+     ],
+     "caisse": "#1f2024#1f2024#1f2024"
     },
     "tcd10_vallandry": {
      "cabine": [
       {"logo": "vallandry", "ou": "bout", "largeur": 1.5}
      ],
-     "gare": [
-      {"logo": "peisey", "ou": "gare_face", "largeur": 1.7}
-     ],
      "source": "reportage 8482, photos 48, 105",
-     "estime": "inscription des cabines d'après la Transarc"
+     "estime": "inscription des cabines d'après la Transarc",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_televillage": {
      "cabine": [
       {"logo": "vallandry", "ou": "bout", "largeur": 1.5}
      ],
-     "gare": [
-      {"logo": "peisey", "ou": "gare_face", "largeur": 1.7}
-     ],
      "source": "reportage 8482, photos 48, 105",
-     "estime": "inscription des cabines d'après la Transarc"
+     "estime": "inscription des cabines d'après la Transarc",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_villaroger": {
      "cabine": [
       {"logo": "villaroger", "ou": "bout", "largeur": 1.5}
-     ],
-     "gare": [
-      {"logo": "arcs", "ou": "gare_face", "largeur": 1.4}
      ],
      "source": "reportage 9549, photos 57, 72"
     },
@@ -961,39 +880,46 @@
      "cabine": [
       {"logo": "arcs_ancien", "ou": "bout", "largeur": 1.25}
      ],
-     "gare": [
-      {"logo": "arcs", "ou": "fronton", "largeur": 1.6}
-     ],
      "source": "reportage 3269, photos 47, 50"
     },
     "tcd8_villards": {
      "cabine": [
       {"logo": "paradiski_blanc", "ou": "bout", "largeur": 1.05}
      ],
-     "gare": [
-      {"logo": "arcs", "ou": "gare_cote", "largeur": 1.6}
-     ],
-     "source": "reportage 5779, photo 91"
+     "source": "reportage 5779, photo 91",
+     "caisse": "#26272b#26272b#b9bcc0"
     },
     "tph200_vanoise_express_1": {
      "cabine": [
-      {"logo": "paradiski", "ou": "bout", "largeur": 1.9}
+      {"logo": "paradiski_2022_noir", "ou": "porte_g", "largeur": 1.5},
+      {"logo": "paradiski_2022_noir", "ou": "porte_d", "largeur": 1.5},
+      {"logo": "arcs_noir", "ou": "bout_g", "largeur": 0.9},
+      {"logo": "peisey_noir", "ou": "bout", "largeur": 1.0},
+      {"logo": "plagne_ligne_noir", "ou": "bout_d", "largeur": 1.3}
      ],
      "gare": [
-      {"logo": "paradiski_blanc", "ou": "fronton", "largeur": 4.0}
+      {"logo": "vanoise_picto", "ou": "fronton", "largeur": 0.8},
+      {"logo": "paradiski_blanc", "ou": "fronton", "largeur": 1.6}
      ],
-     "source": "",
-     "estime": "logo non lisible sur les photos du reportage 155"
+     "source": "photos libres de Wikimedia Commons, livrée de 2022",
+     "estime": "largeurs",
+     "a_part": true
     },
     "tph200_vanoise_express_2": {
      "cabine": [
-      {"logo": "paradiski", "ou": "bout", "largeur": 1.9}
+      {"logo": "paradiski_2022_noir", "ou": "porte_g", "largeur": 1.5},
+      {"logo": "paradiski_2022_noir", "ou": "porte_d", "largeur": 1.5},
+      {"logo": "arcs_noir", "ou": "bout_g", "largeur": 0.9},
+      {"logo": "peisey_noir", "ou": "bout", "largeur": 1.0},
+      {"logo": "plagne_ligne_noir", "ou": "bout_d", "largeur": 1.3}
      ],
      "gare": [
-      {"logo": "paradiski_blanc", "ou": "fronton", "largeur": 4.0}
+      {"logo": "vanoise_picto", "ou": "fronton", "largeur": 0.8},
+      {"logo": "paradiski_blanc", "ou": "fronton", "largeur": 1.6}
      ],
-     "source": "",
-     "estime": "logo non lisible sur les photos du reportage 155"
+     "source": "photos libres de Wikimedia Commons, livrée de 2022",
+     "estime": "largeurs",
+     "a_part": true
     },
     "tph60_telemetro": {
      "cabine": [
@@ -1005,16 +931,6 @@
      ],
      "source": "reportage 5017, photo 54"
     },
-    "tph70_aiguille_rouge": {
-     "cabine": [
-      {"logo": "arcs", "ou": "bout", "largeur": 1.0}
-     ],
-     "gare": [
-      {"logo": "arcs_rouge", "ou": "fronton", "largeur": 1.2}
-     ],
-     "source": "reportage 8489, photo 14",
-     "estime": "cabine"
-    },
     "tph32_cabriolet": {
      "cabine": [
       {"logo": "arcs", "ou": "bout", "largeur": 1.0}
@@ -1023,7 +939,11 @@
       {"logo": "arcs_rouge", "ou": "fronton", "largeur": 1.2}
      ],
      "source": "reportage 8489, photo 14",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "tph15_dahu": {
      "cabine": [
@@ -1033,7 +953,11 @@
       {"logo": "arcs_rouge", "ou": "fronton", "largeur": 1.2}
      ],
      "source": "reportage 8489, photo 14",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "3s_funiplagne_grande_rochette": {
      "cabine": [
@@ -1051,7 +975,8 @@
      "gare": [
       {"logo": "plagne_ancien", "ou": "fronton", "largeur": 1.6}
      ],
-     "source": "reportage 154, photo 7"
+     "source": "reportage 154, photo 7",
+     "caisse": "#e9e2c4#26272b#8b8d92"
     },
     "3s_telebus": {
      "cabine": [
@@ -1060,7 +985,8 @@
      "gare": [
       {"logo": "plagne_ancien", "ou": "fronton", "largeur": 1.6}
      ],
-     "source": "reportage 154, photo 7"
+     "source": "reportage 154, photo 7",
+     "caisse": "#e9e2c4#26272b#8b8d92"
     },
     "funi_funiculaire_les_arcs_express": {
      "cabine": [
@@ -1070,84 +996,113 @@
       {"logo": "arcs_rouge", "ou": "fronton", "largeur": 1.6}
      ],
      "source": "",
-     "estime": "rien de lisible dans les reportages"
+     "estime": "rien de lisible dans les reportages",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "tsd8_colosses": {
+     "source": "reportage 5342, photo 12; gare : reportage 5342, photo 12",
      "gare": [
-      {"logo": "plagne_ancien_blanc", "ou": "gare_cote", "largeur": 0.8},
-      {"logo": "paradiski_blanc", "ou": "gare_cote", "largeur": 1.6},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 5342, photo 12"
+      {"logo": "poma_blanc", "ou": "gare_face", "largeur": 1.0},
+      {"logo": "plagne_ancien_blanc", "ou": "gare_face", "largeur": 0.8},
+      {"logo": "paradiski_blanc", "ou": "gare_face", "largeur": 1.6}
+     ]
     },
     "tsd6_crozats": {
-     "gare": [
-      {"logo": "plagne_ancien_blanc", "ou": "gare_cote", "largeur": 0.8},
-      {"logo": "paradiski_blanc", "ou": "gare_cote", "largeur": 1.5},
-      {"logo": "doppelmayr", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "source": "reportage 6749, photos 13, 52"
     },
     "tsd6_inversens": {
+     "source": "reportage 6749, photos 13, 52; gare : reportage 6749, photos 13, 52",
      "gare": [
-      {"logo": "plagne_ancien_blanc", "ou": "gare_cote", "largeur": 0.8},
-      {"logo": "paradiski_blanc", "ou": "gare_cote", "largeur": 1.5},
-      {"logo": "doppelmayr", "ou": "gare_cote", "largeur": 1.6}
-     ],
-     "source": "reportage 6749, photos 13, 52"
+      {"logo": "plagne_ancien", "ou": "gare_cote", "largeur": 0.7},
+      {"logo": "paradiski_2022_noir", "ou": "gare_cote", "largeur": 1.6},
+      {"logo": "plagne_ancien", "ou": "gare_face", "largeur": 0.7},
+      {"logo": "paradiski_2022_noir", "ou": "gare_face", "largeur": 1.5}
+     ]
+    },
+    "tph70_aiguille_rouge": {
+     "cabine": [],
+     "gare": [],
+     "source": "photo officielle de la station, 09/01/2024",
+     "estime": "logos posés par la cabine propre à cette ligne ; aucun logo vu sur la gare",
+     "a_part": true
     }
    }
   },
   "oisans": {
    "secteurs": {
     "Les Deux Alpes": {
-     "gare": [
-      {"logo": "2alpes_aeon", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "2alpes", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.3}
-     ],
      "siege": [
       {"logo": "2alpes", "ou": "dossier", "largeur": 0.26}
      ],
-     "source": "reportage 7870, photo 60 ; reportage 8725, photo 15"
+     "source": "reportage 7870, photo 60 ; reportage 8725, photo 15; gare : reportage 7870, photo 60",
+     "estime": "côté du dossier; gare : au-delà de cette gare, repris de la gare photographiée du même exploitant",
+     "gare": [
+      {"logo": "2alpes_aeon", "ou": "gare_cote", "largeur": 1.5}
+     ],
+     "douteux": [
+      "siege"
+     ],
+     "panneau": [
+      {"logo": "2alpes_aeon", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "L'Alpe d'Huez": {
+     "source": "reportage 6800, photo 30 ; reportage 8326, photo 16; gare : reportage 8326, photo 16",
      "gare": [
-      {"logo": "alpe_huez_carre", "ou": "gare_face", "largeur": 0.7},
-      {"logo": "alpe_huez_carre", "ou": "gare_cote", "largeur": 0.8},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.3}
+      {"logo": "alpe_huez_aeon", "ou": "gare_cote", "largeur": 1.6},
+      {"logo": "alpe_huez_aeon", "ou": "gare_face", "largeur": 1.6}
      ],
-     "source": "reportage 6800, photo 30 ; reportage 8326, photo 16"
+     "estime": "gare : au-delà de cette gare, repris de la gare photographiée du même exploitant",
+     "panneau": [
+      {"logo": "alpe_huez_carre", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Villard-Reculas": {
+     "source": "reportage 6800, photo 30 ; reportage 8326, photo 16; gare : reportage 8326, photo 16",
      "gare": [
-      {"logo": "alpe_huez_carre", "ou": "gare_face", "largeur": 0.7},
-      {"logo": "alpe_huez_carre", "ou": "gare_cote", "largeur": 0.8},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.3}
+      {"logo": "alpe_huez_aeon", "ou": "gare_cote", "largeur": 1.6},
+      {"logo": "alpe_huez_aeon", "ou": "gare_face", "largeur": 1.6}
      ],
-     "source": "reportage 6800, photo 30 ; reportage 8326, photo 16"
+     "estime": "gare : au-delà de cette gare, repris de la gare photographiée du même exploitant",
+     "panneau": [
+      {"logo": "alpe_huez_carre", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Auris-en-Oisans": {
+     "source": "reportage 6800, photo 30 ; reportage 8326, photo 16; gare : reportage 8326, photo 16",
      "gare": [
-      {"logo": "alpe_huez_carre", "ou": "gare_face", "largeur": 0.7},
-      {"logo": "alpe_huez_carre", "ou": "gare_cote", "largeur": 0.8},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.3}
+      {"logo": "alpe_huez_aeon", "ou": "gare_cote", "largeur": 1.6},
+      {"logo": "alpe_huez_aeon", "ou": "gare_face", "largeur": 1.6}
      ],
-     "source": "reportage 6800, photo 30 ; reportage 8326, photo 16"
+     "estime": "gare : au-delà de cette gare, repris de la gare photographiée du même exploitant",
+     "panneau": [
+      {"logo": "alpe_huez_carre", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Oz-en-Oisans": {
+     "source": "reportage 8033, photos 1, 126 ; reportage 6418, photo 28; gare : reportage 6418, photo 28",
      "gare": [
-      {"logo": "oz_vaujany", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "vaujany", "ou": "gare_cote", "largeur": 1.4}
+      {"logo": "oz", "ou": "gare_face", "largeur": 0.7},
+      {"logo": "vaujany", "ou": "gare_face", "largeur": 1.0}
      ],
-     "source": "reportage 8033, photos 1, 126 ; reportage 6418, photo 28"
+     "estime": "gare : au-delà de cette gare, repris de la gare photographiée du même exploitant",
+     "panneau": [
+      {"logo": "oz_vaujany", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Vaujany": {
+     "source": "reportage 8033, photos 1, 126 ; reportage 6418, photo 28; gare : reportage 6418, photo 28",
      "gare": [
-      {"logo": "oz_vaujany", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "vaujany", "ou": "gare_cote", "largeur": 1.4}
+      {"logo": "oz", "ou": "gare_face", "largeur": 0.7},
+      {"logo": "vaujany", "ou": "gare_face", "largeur": 1.0}
      ],
-     "source": "reportage 8033, photos 1, 126 ; reportage 6418, photo 28"
+     "estime": "gare : au-delà de cette gare, repris de la gare photographiée du même exploitant",
+     "panneau": [
+      {"logo": "oz_vaujany", "ou": "panneau", "largeur": 0.7}
+     ]
     }
    },
    "lignes": {
@@ -1164,7 +1119,11 @@
       {"logo": "poma_blanc", "ou": "fronton", "largeur": 2.0}
      ],
      "source": "description du reportage 9131",
-     "estime": "tailles"
+     "estime": "tailles",
+     "douteux": [
+      "cabine",
+      "siege"
+     ]
     },
     "3s_jandri_ii": {
      "cabine": [
@@ -1179,156 +1138,150 @@
       {"logo": "poma_blanc", "ou": "fronton", "largeur": 2.0}
      ],
      "source": "description du reportage 9131",
-     "estime": "tailles"
+     "estime": "tailles",
+     "douteux": [
+      "cabine",
+      "siege"
+     ]
     },
     "tcd10_super_venosc": {
      "cabine": [
       {"logo": "2alpes_aeon", "ou": "bout", "largeur": 1.3}
      ],
+     "source": "reportage 7870, photos 60, 108; gare : reportage 7870, photo 60",
      "gare": [
-      {"logo": "2alpes_aeon", "ou": "gare_face", "largeur": 1.8},
-      {"logo": "poma_blanc", "ou": "gare_face", "largeur": 1.3}
+      {"logo": "2alpes_aeon", "ou": "gare_cote", "largeur": 1.5}
      ],
-     "source": "reportage 7870, photos 60, 108"
+     "estime": "gare : au-delà de cette gare, repris de la gare photographiée du même exploitant"
     },
     "tcd8_pierre_grosse": {
      "cabine": [
       {"logo": "2alpes_3600", "ou": "bout", "largeur": 1.35}
      ],
-     "gare": [
-      {"logo": "2alpes", "ou": "gare_cote", "largeur": 1.8}
-     ],
-     "source": "reportage 7479, photos 65, 70"
+     "source": "reportage 7479, photos 65, 70",
+     "caisse": "#26272b#26272b#b9bcc0"
     },
     "tcd6_venosc": {
      "cabine": [
       {"logo": "2alpes_couleur", "ou": "bout", "largeur": 1.0}
      ],
-     "gare": [
-      {"logo": "2alpes_couleur", "ou": "fronton", "largeur": 1.8}
-     ],
      "source": "",
-     "estime": "aucune photo dans le reportage 402"
+     "estime": "aucune photo dans le reportage 402",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_huez_express": {
      "cabine": [
       {"logo": "huez_express", "ou": "bout", "largeur": 1.45}
      ],
+     "source": "reportage 8326, photos 16, 71, 75; gare : reportage 8326, photo 16",
      "gare": [
-      {"logo": "huez_express", "ou": "gare_cote", "largeur": 2.2},
-      {"logo": "alpe_huez_carre", "ou": "gare_face", "largeur": 0.7}
+      {"logo": "alpe_huez_aeon", "ou": "gare_cote", "largeur": 1.6},
+      {"logo": "alpe_huez_aeon", "ou": "gare_face", "largeur": 1.6}
      ],
-     "source": "reportage 8326, photos 16, 71, 75"
+     "estime": "gare : au-delà de cette gare, repris de la gare photographiée du même exploitant"
     },
     "tcd10_huez_express_2": {
      "cabine": [
       {"logo": "huez_express", "ou": "bout", "largeur": 1.45}
      ],
+     "source": "reportage 8326, photos 16, 71, 75; gare : reportage 8326, photo 16",
      "gare": [
-      {"logo": "huez_express", "ou": "gare_cote", "largeur": 2.2},
-      {"logo": "alpe_huez_carre", "ou": "gare_face", "largeur": 0.7}
+      {"logo": "alpe_huez_aeon", "ou": "gare_cote", "largeur": 1.6},
+      {"logo": "alpe_huez_aeon", "ou": "gare_face", "largeur": 1.6}
      ],
-     "source": "reportage 8326, photos 16, 71, 75"
+     "estime": "gare : au-delà de cette gare, repris de la gare photographiée du même exploitant"
     },
     "tcd10_alpe_express": {
      "cabine": [
       {"logo": "alpe_huez_carre", "ou": "bout", "largeur": 0.6}
      ],
-     "gare": [
-      {"logo": "alpe_huez_carre", "ou": "fronton", "largeur": 0.9},
-      {"logo": "huez_flocons", "ou": "fronton", "largeur": 1.4},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
      "source": "reportage 6800, photos 30, 48",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_alpe_express_2": {
      "cabine": [
       {"logo": "alpe_huez_carre", "ou": "bout", "largeur": 0.6}
      ],
-     "gare": [
-      {"logo": "alpe_huez_carre", "ou": "fronton", "largeur": 0.9},
-      {"logo": "huez_flocons", "ou": "fronton", "largeur": 1.4},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
      "source": "reportage 6800, photos 30, 48",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_rif_nel_1": {
      "cabine": [
       {"logo": "alpe_huez_carre", "ou": "bout", "largeur": 0.6}
      ],
-     "gare": [
-      {"logo": "alpe_huez_carre", "ou": "fronton", "largeur": 0.9},
-      {"logo": "huez_flocons", "ou": "fronton", "largeur": 1.4},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
      "source": "reportage 6800, photos 30, 48",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_rif_nel_2": {
      "cabine": [
       {"logo": "alpe_huez_carre", "ou": "bout", "largeur": 0.6}
      ],
-     "gare": [
-      {"logo": "alpe_huez_carre", "ou": "fronton", "largeur": 0.9},
-      {"logo": "huez_flocons", "ou": "fronton", "largeur": 1.4},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
      "source": "reportage 6800, photos 30, 48",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd6_marmottes_2": {
      "cabine": [
       {"logo": "alpe_huez_carre", "ou": "bout", "largeur": 0.6}
      ],
-     "gare": [
-      {"logo": "alpe_huez_carre", "ou": "fronton", "largeur": 0.9},
-      {"logo": "huez_flocons", "ou": "fronton", "largeur": 1.4},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
      "source": "reportage 6800, photos 30, 48",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd4_telecentre": {
      "cabine": [
       {"logo": "alpe_huez", "ou": "bout", "largeur": 0.95}
      ],
-     "gare": [
-      {"logo": "alpe_huez_carre", "ou": "fronton", "largeur": 0.9}
-     ],
      "source": "reportage 212, photo 50",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "3s_pic_blanc_1": {
      "cabine": [
       {"logo": "alpe_huez", "ou": "bout", "largeur": 0.95}
      ],
-     "gare": [
-      {"logo": "alpe_huez_carre", "ou": "fronton", "largeur": 0.9}
-     ],
      "source": "reportage 212, photo 50",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "3s_pic_blanc_2": {
      "cabine": [
       {"logo": "alpe_huez", "ou": "bout", "largeur": 0.95}
      ],
-     "gare": [
-      {"logo": "alpe_huez_carre", "ou": "fronton", "largeur": 0.9}
-     ],
      "source": "reportage 212, photo 50",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph33_marmottes_3": {
      "cabine": [
       {"logo": "alpe_huez", "ou": "bout", "largeur": 0.95}
      ],
-     "gare": [
-      {"logo": "alpe_huez_carre", "ou": "fronton", "largeur": 0.9}
-     ],
      "source": "reportage 212, photo 50",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph93_pic_blanc_3": {
      "cabine": [
@@ -1339,7 +1292,8 @@
      "gare": [
       {"logo": "alpe_huez_carre", "ou": "fronton", "largeur": 1.2}
      ],
-     "source": "reportage 212, photos 19, 50"
+     "source": "reportage 212, photos 19, 50",
+     "caisse": "#5f6b78#26272b#5f6b78"
     },
     "tph160_vaujany_alpette": {
      "cabine": [
@@ -1348,7 +1302,8 @@
      "gare": [
       {"logo": "vaujany", "ou": "fronton", "largeur": 2.4}
      ],
-     "source": "reportage 607, photo 20"
+     "source": "reportage 607, photo 20",
+     "caisse": "#b4b6b4#26272b#b4b6b4"
     },
     "tph160_alpette_rousses": {
      "cabine": [
@@ -1357,47 +1312,42 @@
      "gare": [
       {"logo": "vaujany", "ou": "fronton", "largeur": 2.4}
      ],
-     "source": "reportage 607, photo 20"
+     "source": "reportage 607, photo 20",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant",
+     "caisse": "#b4b6b4#26272b#b4b6b4"
     },
     "tcd6_vaujany_villette": {
      "cabine": [
       {"logo": "vaujany_jaune", "ou": "bout", "largeur": 1.0}
      ],
-     "gare": [
-      {"logo": "vaujany", "ou": "fronton", "largeur": 1.6}
-     ],
-     "source": "reportage 2205, photos 56, 59"
+     "source": "reportage 2205, photos 56, 59",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tcd6_villette_montfrais": {
      "cabine": [
       {"logo": "vaujany_jaune", "ou": "bout", "largeur": 1.0}
      ],
-     "gare": [
-      {"logo": "vaujany", "ou": "fronton", "largeur": 1.6}
-     ],
-     "source": "reportage 2205, photos 56, 59"
+     "source": "reportage 2205, photos 56, 59",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tcd8_enversin": {
      "cabine": [
-      {"logo": "oz_vaujany", "ou": "bout", "largeur": 0.95},
-      {"logo": "oz_vaujany", "ou": "porte_g", "largeur": 0.45},
-      {"logo": "vaujany", "ou": "porte_d", "largeur": 0.45}
+      {"logo": "vaujany", "ou": "bout", "largeur": 1.15}
      ],
+     "source": "reportage 6418, photos 28, 66; gare : reportage 6418, photo 28",
      "gare": [
-      {"logo": "mnd_bartholet_blanc", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "vaujany", "ou": "gare_face", "largeur": 1.3}
+      {"logo": "oz", "ou": "gare_face", "largeur": 0.7},
+      {"logo": "vaujany", "ou": "gare_face", "largeur": 1.0}
      ],
-     "source": "reportage 6418, photos 28, 66"
+     "estime": "gare : au-delà de cette gare, repris de la gare photographiée du même exploitant",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tsd6_clos_giraud": {
      "cabine": [
       {"logo": "oz_vaujany", "ou": "bout", "largeur": 0.95},
       {"logo": "oz_vaujany", "ou": "porte_g", "largeur": 0.45},
       {"logo": "vaujany", "ou": "porte_d", "largeur": 0.45}
-     ],
-     "gare": [
-      {"logo": "mnd_bartholet_blanc", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "oz_vaujany", "ou": "gare_face", "largeur": 1.5}
      ],
      "source": "reportage 8033, photos 1, 126"
     },
@@ -1406,20 +1356,12 @@
       {"logo": "oz", "ou": "bout", "largeur": 0.75},
       {"logo": "oz_montagne", "ou": "flanc", "largeur": 0.5}
      ],
-     "gare": [
-      {"logo": "oz", "ou": "fronton", "largeur": 1.1},
-      {"logo": "poma", "ou": "fronton", "largeur": 1.4}
-     ],
      "source": "reportage 2180, photos 38, 39 ; reportage 320, photo 6"
     },
     "tcd10_poutran_2": {
      "cabine": [
       {"logo": "oz", "ou": "bout", "largeur": 0.75},
       {"logo": "oz_montagne", "ou": "flanc", "largeur": 0.5}
-     ],
-     "gare": [
-      {"logo": "oz", "ou": "fronton", "largeur": 1.1},
-      {"logo": "poma", "ou": "fronton", "largeur": 1.4}
      ],
      "source": "reportage 2180, photos 38, 39 ; reportage 320, photo 6"
     },
@@ -1428,128 +1370,111 @@
       {"logo": "oz", "ou": "bout", "largeur": 0.75},
       {"logo": "oz_montagne", "ou": "flanc", "largeur": 0.5}
      ],
-     "gare": [
-      {"logo": "oz", "ou": "fronton", "largeur": 1.1},
-      {"logo": "poma", "ou": "fronton", "largeur": 1.4}
-     ],
      "source": "reportage 2180, photos 38, 39 ; reportage 320, photo 6"
     },
     "tcd10_eau_d_olle_express": {
      "cabine": [
-      {"logo": "oz_vaujany_blanc", "ou": "bout", "largeur": 1.15}
-     ],
-     "gare": [
-      {"logo": "oz_vaujany_blanc", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
+      {"logo": "eau_d_olle", "ou": "bout", "largeur": 0.85}
      ],
      "source": "reportage 7652, photos 67, 68",
-     "estime": "détail de l'inscription"
+     "estime": "détail de l'inscription",
+     "caisse": "#1f2024#1f2024#1f2024"
     }
    }
   },
   "portes-du-soleil": {
    "secteurs": {
     "Avoriaz": {
+     "source": "reportage 5410, photos 1, 4; gare : reportage 5410, photo 1",
      "gare": [
-      {"logo": "avoriaz", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "portes_soleil", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.7},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.3}
+      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.6},
+      {"logo": "avoriaz", "ou": "gare_cote", "largeur": 1.2}
      ],
-     "source": "reportage 5410, photos 1, 4"
+     "estime": "gare : repris de la gare photographiée du même exploitant",
+     "panneau": [
+      {"logo": "avoriaz", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Montriond": {
-     "gare": [
-      {"logo": "montriond", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "portes_soleil", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.7},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.3}
-     ],
      "source": "reportage 3809, photo 43",
-     "estime": "gare"
+     "estime": "gare",
+     "panneau": [
+      {"logo": "montriond", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Morzine": {
+     "source": "reportage 5429, photos 1, 55; gare : reportage 5429, photo 55",
      "gare": [
-      {"logo": "morzine", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "portes_soleil", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.7},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.3}
+      {"logo": "morzine_blanc", "ou": "gare_face", "largeur": 1.3},
+      {"logo": "portes_soleil_blanc", "ou": "gare_face", "largeur": 1.4},
+      {"logo": "morzine_blanc", "ou": "gare_cote", "largeur": 1.1}
      ],
-     "source": "reportage 5429, photos 1, 55"
+     "estime": "gare : au-delà de cette gare, repris de la gare photographiée du même exploitant",
+     "panneau": [
+      {"logo": "morzine", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Les Gets": {
-     "gare": [
-      {"logo": "les_gets", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "portes_soleil", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.7},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.3}
-     ],
-     "source": "reportage 4798, photos 1, 10"
+     "source": "reportage 4798, photos 1, 10",
+     "panneau": [
+      {"logo": "les_gets", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Châtel": {
-     "gare": [
-      {"logo": "chatel_rouge", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "portes_soleil", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.7},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.3}
-     ],
-     "source": "reportage 6801, photos 9, 26",
+     "source": "reportage 6801, photos 9, 26; gare : reportage 6801, photos 9, 26",
      "siege": [
       {"logo": "chatel_blanc", "ou": "dossier", "largeur": 0.24}
+     ],
+     "gare": [
+      {"logo": "chatel_rouge", "ou": "gare_face", "largeur": 1.6},
+      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.7}
+     ],
+     "estime": "gare : repris de la gare photographiée du même exploitant",
+     "douteux": [
+      "siege"
+     ],
+     "panneau": [
+      {"logo": "chatel_rouge", "ou": "panneau", "largeur": 0.7}
      ]
     },
     "La Chapelle-d'Abondance": {
-     "gare": [
-      {"logo": "portes_soleil", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "portes_soleil", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.7},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.3}
-     ],
-     "estime": "rien de lisible"
+     "estime": "rien de lisible",
+     "panneau": [
+      {"logo": "portes_soleil", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Champéry": {
-     "gare": [
-      {"logo": "champery", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "portes_soleil", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.7},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.3}
-     ],
-     "source": "reportage 35 (Suisse), photos 1, 6"
+     "source": "reportage 35 (Suisse), photos 1, 6",
+     "panneau": [
+      {"logo": "champery", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Les Crosets": {
-     "gare": [
-      {"logo": "champery", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "portes_soleil", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.7},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.3}
-     ],
-     "source": "reportage 35 (Suisse), photos 1, 6"
+     "source": "reportage 35 (Suisse), photos 1, 6",
+     "panneau": [
+      {"logo": "champery", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Champoussin": {
-     "gare": [
-      {"logo": "champery", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "portes_soleil", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.7},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.3}
-     ],
-     "source": "reportage 35 (Suisse), photos 1, 6"
+     "source": "reportage 35 (Suisse), photos 1, 6",
+     "panneau": [
+      {"logo": "champery", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Morgins": {
-     "gare": [
-      {"logo": "champery", "ou": "gare_face", "largeur": 1.4},
-      {"logo": "portes_soleil", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.7},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.3}
-     ],
-     "source": "reportage 35 (Suisse), photos 1, 6"
+     "source": "reportage 35 (Suisse), photos 1, 6",
+     "panneau": [
+      {"logo": "champery", "ou": "panneau", "largeur": 0.7}
+     ]
     }
    },
    "lignes": {
     "t3s_prodains_express_3s": {
      "cabine": [
       {"logo": "morzine_blanc", "ou": "vitre_bout_g", "largeur": 0.75},
-      {"logo": "avoriaz_blanc", "ou": "vitre_bout_d", "largeur": 0.75},
-      {"logo": "portes_soleil_blanc", "ou": "bout", "largeur": 0.95}
+      {"logo": "avoriaz_blanc", "ou": "vitre_bout_d", "largeur": 0.7},
+      {"logo": "portes_soleil_blanc", "ou": "vitre_bout_bas_g", "largeur": 0.75},
+      {"logo": "portes_soleil_blanc", "ou": "vitre_bout_bas_d", "largeur": 0.75}
      ],
      "gare": [
       {"logo": "avoriaz_blanc", "ou": "fronton", "largeur": 2.4},
@@ -1560,65 +1485,53 @@
     "tcd10_pleney": {
      "cabine": [
       {"logo": "portes_soleil_blanc", "ou": "bout", "largeur": 1.15},
-      {"logo": "morzine_blanc", "ou": "bout_haut", "largeur": 0.8}
+      {"logo": "le_pleney", "ou": "bout_bas", "largeur": 0.8}
      ],
+     "source": "reportage 5429, photos 1, 46, 55; gare : reportage 5429, photo 55",
      "gare": [
-      {"logo": "morzine_blanc", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "portes_soleil_blanc", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
+      {"logo": "morzine_blanc", "ou": "gare_face", "largeur": 1.3},
+      {"logo": "portes_soleil_blanc", "ou": "gare_face", "largeur": 1.4},
+      {"logo": "morzine_blanc", "ou": "gare_cote", "largeur": 1.1}
      ],
-     "source": "reportage 5429, photos 1, 46, 55"
+     "estime": "gare : au-delà de cette gare, repris de la gare photographiée du même exploitant"
     },
     "tcd6_super_morzine": {
      "cabine": [
       {"logo": "portes_soleil_blanc", "ou": "bout", "largeur": 1.15},
-      {"logo": "morzine_blanc", "ou": "bout_haut", "largeur": 0.8}
+      {"logo": "le_pleney", "ou": "bout_bas", "largeur": 0.8}
      ],
-     "gare": [
-      {"logo": "morzine_blanc", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "portes_soleil_blanc", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 5429, photos 1, 46, 55"
+     "source": "reportage 5429, photos 1, 46, 55",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph35_nyon": {
      "cabine": [
       {"logo": "portes_soleil_blanc", "ou": "bout", "largeur": 1.15},
-      {"logo": "morzine_blanc", "ou": "bout_haut", "largeur": 0.8}
+      {"logo": "le_pleney", "ou": "bout_bas", "largeur": 0.8}
      ],
-     "gare": [
-      {"logo": "morzine_blanc", "ou": "gare_face", "largeur": 1.6},
-      {"logo": "portes_soleil_blanc", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "poma_blanc", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 5429, photos 1, 46, 55"
+     "source": "reportage 5429, photos 1, 46, 55",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd6_mont_chery": {
      "cabine": [
       {"logo": "les_gets", "ou": "bout", "largeur": 0.85}
      ],
-     "gare": [
-      {"logo": "les_gets", "ou": "gare_cote", "largeur": 1.4},
-      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.6}
-     ],
-     "source": "reportage 392, photos 67, 86, 96"
+     "source": "reportage 392, photos 67, 86, 96",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tcd6_chavannes": {
      "cabine": [
       {"logo": "les_gets", "ou": "bout", "largeur": 0.85}
      ],
-     "gare": [
-      {"logo": "les_gets", "ou": "gare_cote", "largeur": 1.4},
-      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.6}
-     ],
-     "source": "reportage 392, photos 67, 86, 96"
+     "source": "reportage 392, photos 67, 86, 96",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant"
     },
     "tcd9_ardent": {
      "cabine": [
       {"logo": "montriond", "ou": "bout", "largeur": 1.0}
-     ],
-     "gare": [
-      {"logo": "portes_soleil_blanc", "ou": "gare_cote", "largeur": 1.6}
      ],
      "source": "reportage 3809, photo 43"
     },
@@ -1626,11 +1539,11 @@
      "cabine": [
       {"logo": "chatel", "ou": "bout", "largeur": 1.0}
      ],
-     "gare": [
-      {"logo": "chatel", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "source": "reportage 6801, photo 2",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph125_champery_croix_de_culet": {
      "cabine": [
@@ -1645,57 +1558,63 @@
      "cabine": [
       {"logo": "portes_soleil", "ou": "bout", "largeur": 1.1}
      ],
-     "gare": [
-      {"logo": "portes_soleil", "ou": "gare_cote", "largeur": 1.7}
-     ],
      "source": "",
-     "estime": "logo non lisible sur les photos"
+     "estime": "logo non lisible sur les photos",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd6_grande_terche": {
      "cabine": [
       {"logo": "portes_soleil", "ou": "bout", "largeur": 0.9}
      ],
      "source": "",
-     "estime": "rien de lisible sur les photos"
+     "estime": "rien de lisible sur les photos",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd6_essert": {
      "cabine": [
       {"logo": "portes_soleil", "ou": "bout", "largeur": 0.9}
      ],
      "source": "",
-     "estime": "rien de lisible sur les photos"
+     "estime": "rien de lisible sur les photos",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd6_panthiaz": {
      "cabine": [
       {"logo": "portes_soleil", "ou": "bout", "largeur": 0.9}
      ],
      "source": "",
-     "estime": "rien de lisible sur les photos"
+     "estime": "rien de lisible sur les photos",
+     "douteux": [
+      "cabine"
+     ]
     }
    }
   },
   "praz-de-lys-sommand": {
    "secteurs": {
     "Praz-de-Lys": {
-     "gare": [
-      {"logo": "praz_de_lys", "ou": "panneau", "largeur": 0.9},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 5223, photos 1, 11"
+     "source": "reportage 5223, photos 1, 11",
+     "panneau": [
+      {"logo": "praz_de_lys", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Praz de Lys": {
-     "gare": [
-      {"logo": "praz_de_lys", "ou": "panneau", "largeur": 0.9},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 5223, photos 1, 11"
+     "source": "reportage 5223, photos 1, 11",
+     "panneau": [
+      {"logo": "praz_de_lys", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Sommand": {
-     "gare": [
-      {"logo": "praz_de_lys", "ou": "panneau", "largeur": 0.9},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 5223, photos 1, 11"
+     "source": "reportage 5223, photos 1, 11",
+     "panneau": [
+      {"logo": "praz_de_lys", "ou": "panneau", "largeur": 0.7}
+     ]
     }
    },
    "lignes": {}
@@ -1703,19 +1622,22 @@
   "le-lioran": {
    "secteurs": {
     "Le Lioran": {
+     "source": "reportage 5302, photos 19, 68; gare : reportage 5302, photos 19, 68",
      "gare": [
       {"logo": "lioran", "ou": "gare_face", "largeur": 1.1},
-      {"logo": "lioran", "ou": "gare_cote", "largeur": 1.1},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.3}
+      {"logo": "lioran", "ou": "gare_cote", "largeur": 1.1}
      ],
-     "source": "reportage 5302, photos 19, 68"
+     "estime": "gare : repris de la gare photographiée du même exploitant",
+     "panneau": [
+      {"logo": "lioran", "ou": "panneau", "largeur": 0.7}
+     ]
     }
    },
    "lignes": {
     "tph80_plomb_du_cantal": {
      "cabine": [
-      {"logo": "lioran", "ou": "flanc", "largeur": 1.25},
-      {"logo": "plomb_du_cantal", "ou": "flanc_bas", "largeur": 1.2},
+      {"logo": "lioran", "ou": "flanc", "largeur": 0.62},
+      {"logo": "plomb_du_cantal", "ou": "flanc_bas", "largeur": 0.62},
       {"logo": "lioran_ligne", "ou": "bout_bas", "largeur": 1.3}
      ],
      "gare": [
@@ -1728,20 +1650,18 @@
   "sancy": {
    "secteurs": {
     "Super-Besse": {
-     "gare": [
-      {"logo": "super_besse", "ou": "gare_cote", "largeur": 1.3},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.3}
-     ],
      "source": "reportage 2412, photo 85",
-     "estime": "gare"
+     "estime": "gare",
+     "panneau": [
+      {"logo": "super_besse", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Le Mont-Dore": {
-     "gare": [
-      {"logo": "mont_dore", "ou": "gare_cote", "largeur": 1.3},
-      {"logo": "poma", "ou": "gare_cote", "largeur": 1.3}
-     ],
      "source": "description du reportage 9575",
-     "estime": "taille"
+     "estime": "gare, taille",
+     "panneau": [
+      {"logo": "mont_dore", "ou": "panneau", "largeur": 0.7}
+     ]
     }
    },
    "lignes": {
@@ -1759,66 +1679,71 @@
      "cabine": [
       {"logo": "mont_dore", "ou": "bout", "largeur": 1.0}
      ],
-     "gare": [
-      {"logo": "mont_dore", "ou": "fronton", "largeur": 1.6}
-     ],
-     "source": "reportage 6255, photo 61"
+     "source": "reportage 6255, photo 61",
+     "a_part": true
     },
     "tph30_sancy_1": {
      "cabine": [
       {"logo": "mont_dore_noir", "ou": "flanc", "largeur": 2.0}
      ],
-     "gare": [
-      {"logo": "mont_dore", "ou": "fronton", "largeur": 1.4}
-     ],
      "source": "reportage 6255, photo 60",
-     "estime": "inscription prise sur la cabine voisine"
+     "estime": "inscription prise sur la cabine voisine",
+     "a_part": true
     }
    }
   },
   "vallee-de-chamonix": {
    "secteurs": {
     "Chamonix-Mont-Blanc": {
-     "gare": [
-      {"logo": "mont_blanc_rond", "ou": "gare_face", "largeur": 0.7},
-      {"logo": "mont_blanc_rond", "ou": "gare_cote", "largeur": 0.8}
-     ],
      "siege": [
       {"logo": "mont_blanc_rond", "ou": "dossier", "largeur": 0.2}
      ],
-     "source": "reportage 7288, photo 57 ; reportage 5488, photo 115"
+     "source": "reportage 7288, photo 57 ; reportage 5488, photo 115; gare : reportage 7288, photo 57 ; reportage 5488, photo 115",
+     "estime": "logo du siège; gare : repris de la gare photographiée du même exploitant",
+     "gare": [
+      {"logo": "mont_blanc_rond", "ou": "gare_cote", "largeur": 0.9}
+     ],
+     "douteux": [
+      "siege"
+     ],
+     "panneau": [
+      {"logo": "mont_blanc_rond", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Vallorcine": {
-     "gare": [
-      {"logo": "mont_blanc_rond", "ou": "gare_face", "largeur": 0.7},
-      {"logo": "mont_blanc_rond", "ou": "gare_cote", "largeur": 0.8}
-     ],
      "siege": [
       {"logo": "mont_blanc_rond", "ou": "dossier", "largeur": 0.2}
      ],
-     "source": "reportage 7288, photo 57 ; reportage 5488, photo 115"
+     "source": "reportage 7288, photo 57 ; reportage 5488, photo 115; gare : reportage 7288, photo 57 ; reportage 5488, photo 115",
+     "estime": "logo du siège; gare : repris de la gare photographiée du même exploitant",
+     "gare": [
+      {"logo": "mont_blanc_rond", "ou": "gare_cote", "largeur": 0.9}
+     ],
+     "douteux": [
+      "siege"
+     ],
+     "panneau": [
+      {"logo": "mont_blanc_rond", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Courmayeur": {
-     "gare": [
-      {"logo": "courmayeur", "ou": "gare_cote", "largeur": 1.5},
-      {"logo": "doppelmayr", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "source": "reportage 880 (Italie), photo 13",
-     "estime": "gare"
+     "estime": "gare",
+     "panneau": [
+      {"logo": "courmayeur", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Les Houches": {
-     "gare": [
-      {"logo": "les_houches", "ou": "gare_cote", "largeur": 1.4},
-      {"logo": "cabine_picto", "ou": "gare_cote", "largeur": 0.5}
-     ],
-     "source": "reportage 864, photos 33, 39"
+     "source": "reportage 864, photos 33, 39",
+     "panneau": [
+      {"logo": "les_houches", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Saint-Gervais": {
-     "gare": [
-      {"logo": "les_houches", "ou": "gare_cote", "largeur": 1.4},
-      {"logo": "cabine_picto", "ou": "gare_cote", "largeur": 0.5}
-     ],
-     "source": "reportage 864, photos 33, 39"
+     "source": "reportage 864, photos 33, 39",
+     "panneau": [
+      {"logo": "les_houches", "ou": "panneau", "largeur": 0.7}
+     ]
     }
    },
    "lignes": {
@@ -1831,7 +1756,8 @@
       {"logo": "chamonix", "ou": "fronton", "largeur": 2.0},
       {"logo": "mont_blanc_rond", "ou": "fronton", "largeur": 1.2}
      ],
-     "source": "reportage 1000, photos 74, 73"
+     "source": "reportage 1000, photos 74, 73",
+     "a_part": true
     },
     "tph68_tph_plan_de_l_aiguille": {
      "cabine": [
@@ -1842,7 +1768,8 @@
       {"logo": "chamonix", "ou": "fronton", "largeur": 2.0},
       {"logo": "mont_blanc_rond", "ou": "fronton", "largeur": 1.2}
      ],
-     "source": "reportage 1000, photos 74, 73"
+     "source": "reportage 1000, photos 74, 73",
+     "a_part": true
     },
     "tph12_panoramic_mont_blanc": {
      "cabine": [
@@ -1855,56 +1782,51 @@
      "cabine": [
       {"logo": "mont_blanc_rond", "ou": "bout", "largeur": 0.42}
      ],
-     "gare": [
-      {"logo": "mont_blanc_rond", "ou": "gare_cote", "largeur": 0.9},
-      {"logo": "mont_blanc_rond", "ou": "gare_face", "largeur": 0.8}
-     ],
      "source": "reportage 8346, photos 25, 92 ; reportage 7148, photos 64, 59",
-     "estime": "Mer de Glace et Grands Montets"
+     "estime": "Mer de Glace et Grands Montets",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_flegere": {
      "cabine": [
       {"logo": "mont_blanc_rond", "ou": "bout", "largeur": 0.42}
      ],
-     "gare": [
-      {"logo": "mont_blanc_rond", "ou": "gare_cote", "largeur": 0.9},
-      {"logo": "mont_blanc_rond", "ou": "gare_face", "largeur": 0.8}
-     ],
      "source": "reportage 8346, photos 25, 92 ; reportage 7148, photos 64, 59",
-     "estime": "Mer de Glace et Grands Montets"
+     "estime": "Mer de Glace et Grands Montets",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_tc_mer_de_glace": {
      "cabine": [
       {"logo": "mont_blanc_rond", "ou": "bout", "largeur": 0.42}
      ],
-     "gare": [
-      {"logo": "mont_blanc_rond", "ou": "gare_cote", "largeur": 0.9},
-      {"logo": "mont_blanc_rond", "ou": "gare_face", "largeur": 0.8}
-     ],
      "source": "reportage 8346, photos 25, 92 ; reportage 7148, photos 64, 59",
-     "estime": "Mer de Glace et Grands Montets"
+     "estime": "Mer de Glace et Grands Montets",
+     "douteux": [
+      "cabine"
+     ]
     },
     "3s_3s_des_grands_montets": {
      "cabine": [
       {"logo": "mont_blanc_rond", "ou": "bout", "largeur": 0.42}
      ],
-     "gare": [
-      {"logo": "mont_blanc_rond", "ou": "gare_cote", "largeur": 0.9},
-      {"logo": "mont_blanc_rond", "ou": "gare_face", "largeur": 0.8}
-     ],
      "source": "reportage 8346, photos 25, 92 ; reportage 7148, photos 64, 59",
-     "estime": "Mer de Glace et Grands Montets"
+     "estime": "Mer de Glace et Grands Montets",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_telecabine_de_lognan": {
      "cabine": [
       {"logo": "mont_blanc_rond", "ou": "bout", "largeur": 0.42}
      ],
-     "gare": [
-      {"logo": "mont_blanc_rond", "ou": "gare_cote", "largeur": 0.9},
-      {"logo": "mont_blanc_rond", "ou": "gare_face", "largeur": 0.8}
-     ],
      "source": "reportage 8346, photos 25, 92 ; reportage 7148, photos 64, 59",
-     "estime": "Mer de Glace et Grands Montets"
+     "estime": "Mer de Glace et Grands Montets",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_plan_joran": {
      "cabine": [
@@ -1913,18 +1835,17 @@
      "siege": [
       {"logo": "mont_blanc_rond", "ou": "dossier", "largeur": 0.2}
      ],
+     "source": "reportage 5488, photos 26, 115; gare : reportage 5488, photo 115",
      "gare": [
-      {"logo": "les_grands_montets", "ou": "gare_cote", "largeur": 3.4},
-      {"logo": "mont_blanc_rond", "ou": "gare_cote", "largeur": 0.8}
+      {"logo": "mont_blanc_rond", "ou": "gare_cote", "largeur": 0.9}
      ],
-     "source": "reportage 5488, photos 26, 115"
+     "douteux": [
+      "siege"
+     ]
     },
     "tcd10_planpraz": {
      "cabine": [
       {"logo": "mont_blanc_rond_gris", "ou": "bout", "largeur": 0.4}
-     ],
-     "gare": [
-      {"logo": "mont_blanc_rond", "ou": "fronton", "largeur": 0.9}
      ],
      "source": "reportage 5280, photos 33, 93, 94"
     },
@@ -1932,19 +1853,15 @@
      "cabine": [
       {"logo": "compagnie_mont_blanc", "ou": "bout", "largeur": 0.45}
      ],
-     "gare": [
-      {"logo": "chamonix", "ou": "gare_cote", "largeur": 1.0},
-      {"logo": "doppelmayr", "ou": "gare_cote", "largeur": 1.6}
-     ],
-     "source": "reportage 276, photos 1, 49"
+     "source": "reportage 276, photos 1, 49",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd8_vallorcine": {
      "cabine": [
       {"logo": "vallorcine_balme", "ou": "bout", "largeur": 0.42},
       {"logo": "poma", "ou": "vitre_bout_bas", "largeur": 0.4}
-     ],
-     "gare": [
-      {"logo": "mont_blanc_rond", "ou": "gare_cote", "largeur": 0.8}
      ],
      "source": "reportage 126, photos 18, 60"
     },
@@ -1952,12 +1869,15 @@
      "cabine": [
       {"logo": "les_houches", "ou": "bout", "largeur": 0.85}
      ],
+     "source": "reportage 864, photos 39, 83; gare : reportage 864, photo 39",
+     "estime": "cabine",
      "gare": [
-      {"logo": "houches_bandeau", "ou": "gare_cote", "largeur": 1.6},
-      {"logo": "cabine_picto", "ou": "gare_cote", "largeur": 0.6}
+      {"logo": "houches_bandeau", "ou": "gare_cote", "largeur": 1.5},
+      {"logo": "cabine_picto", "ou": "gare_cote", "largeur": 0.7}
      ],
-     "source": "reportage 864, photos 39, 83",
-     "estime": "cabine"
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph37_bellevue": {
      "cabine": [
@@ -1972,31 +1892,23 @@
      "cabine": [
       {"logo": "courmayeur", "ou": "bout", "largeur": 0.95}
      ],
-     "gare": [
-      {"logo": "courmayeur", "ou": "gare_cote", "largeur": 1.6},
-      {"logo": "doppelmayr", "ou": "gare_cote", "largeur": 1.6}
-     ],
-     "source": "reportage 876 (Italie), photos 13, 58 ; reportage 880 (Italie), photos 37, 48"
+     "source": "reportage 876 (Italie), photos 13, 58 ; reportage 880 (Italie), photos 37, 48",
+     "caisse": "#a9ad2e#26272b#a9ad2e"
     },
     "tcd8_dolonne": {
      "cabine": [
       {"logo": "courmayeur", "ou": "bout", "largeur": 0.95}
      ],
-     "gare": [
-      {"logo": "courmayeur", "ou": "gare_cote", "largeur": 1.6},
-      {"logo": "doppelmayr", "ou": "gare_cote", "largeur": 1.6}
-     ],
-     "source": "reportage 876 (Italie), photos 13, 58 ; reportage 880 (Italie), photos 37, 48"
+     "source": "reportage 876 (Italie), photos 13, 58 ; reportage 880 (Italie), photos 37, 48",
+     "caisse": "#a9ad2e#26272b#a9ad2e"
     },
     "tcd10_maison_vieille": {
      "cabine": [
       {"logo": "courmayeur", "ou": "bout", "largeur": 0.95}
      ],
-     "gare": [
-      {"logo": "courmayeur", "ou": "gare_cote", "largeur": 1.6},
-      {"logo": "doppelmayr", "ou": "gare_cote", "largeur": 1.6}
-     ],
-     "source": "reportage 876 (Italie), photos 13, 58 ; reportage 880 (Italie), photos 37, 48"
+     "source": "reportage 876 (Italie), photos 13, 58 ; reportage 880 (Italie), photos 37, 48",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant",
+     "caisse": "#a9ad2e#26272b#a9ad2e"
     },
     "tph120_courmayeur": {
      "cabine": [
@@ -2006,7 +1918,11 @@
       {"logo": "courmayeur", "ou": "fronton", "largeur": 1.8}
      ],
      "source": "",
-     "estime": "aucune photo de ces lignes"
+     "estime": "aucune photo de ces lignes",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "tph76_val_veny": {
      "cabine": [
@@ -2016,7 +1932,11 @@
       {"logo": "courmayeur", "ou": "fronton", "largeur": 1.8}
      ],
      "source": "",
-     "estime": "aucune photo de ces lignes"
+     "estime": "aucune photo de ces lignes",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "tph25_youla": {
      "cabine": [
@@ -2026,7 +1946,11 @@
       {"logo": "courmayeur", "ou": "fronton", "largeur": 1.8}
      ],
      "source": "",
-     "estime": "aucune photo de ces lignes"
+     "estime": "aucune photo de ces lignes",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "tph15_arp": {
      "cabine": [
@@ -2036,7 +1960,11 @@
       {"logo": "courmayeur", "ou": "fronton", "largeur": 1.8}
      ],
      "source": "",
-     "estime": "aucune photo de ces lignes"
+     "estime": "aucune photo de ces lignes",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "tph75_skyway_monte_bianco": {
      "cabine": [
@@ -2046,7 +1974,8 @@
      "gare": [
       {"logo": "skyway", "ou": "fronton", "largeur": 4.0}
      ],
-     "source": "reportage 6727 (Italie), photos 76, 291"
+     "source": "reportage 6727 (Italie), photos 76, 291",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant"
     },
     "tph80_skyway_monte_bianco": {
      "cabine": [
@@ -2066,7 +1995,11 @@
       {"logo": "mont_blanc_rond", "ou": "fronton", "largeur": 1.0}
      ],
      "source": "",
-     "estime": "photos récentes absentes"
+     "estime": "photos récentes absentes",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "tph40_liaison_brevent_flegere": {
      "cabine": [
@@ -2076,55 +2009,67 @@
       {"logo": "mont_blanc_rond", "ou": "fronton", "largeur": 1.0}
      ],
      "source": "",
-     "estime": "photos récentes absentes"
+     "estime": "photos récentes absentes",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     }
    }
   },
   "zermatt-cervinia": {
    "secteurs": {
     "Zermatt": {
-     "gare": [
-      {"logo": "matterhorn_paradise", "ou": "gare_cote", "largeur": 3.0},
-      {"logo": "leitner_blanc", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "siege": [
-      {"logo": "matterhorn", "ou": "dossier", "largeur": 0.18}
+      {"logo": "matterhorn", "ou": "bulle", "largeur": 0.4}
      ],
      "source": "reportage 5832 (Suisse), photos 1, 12, 83 ; reportage 9384 (Suisse), photo 52",
-     "estime": "gare"
+     "estime": "gare",
+     "douteux": [
+      "siege"
+     ],
+     "panneau": [
+      {"logo": "matterhorn_paradise", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Cervinia": {
-     "gare": [
-      {"logo": "cervinia", "ou": "gare_cote", "largeur": 1.2},
-      {"logo": "leitner", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "siege": [
       {"logo": "cervino", "ou": "dossier", "largeur": 0.3}
      ],
      "source": "reportage 933 (Italie), photo 72 ; description du reportage 9048",
-     "estime": "gare"
+     "estime": "gare, côté du dossier",
+     "douteux": [
+      "siege"
+     ],
+     "panneau": [
+      {"logo": "cervinia", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Breuil-Cervinia": {
-     "gare": [
-      {"logo": "cervinia", "ou": "gare_cote", "largeur": 1.2},
-      {"logo": "leitner", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "siege": [
       {"logo": "cervino", "ou": "dossier", "largeur": 0.3}
      ],
      "source": "reportage 933 (Italie), photo 72 ; description du reportage 9048",
-     "estime": "gare"
+     "estime": "gare, côté du dossier",
+     "douteux": [
+      "siege"
+     ],
+     "panneau": [
+      {"logo": "cervinia", "ou": "panneau", "largeur": 0.7}
+     ]
     },
     "Chamois": {
-     "gare": [
-      {"logo": "cervinia", "ou": "gare_cote", "largeur": 1.2},
-      {"logo": "leitner", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "siege": [
       {"logo": "cervino", "ou": "dossier", "largeur": 0.3}
      ],
      "source": "reportage 933 (Italie), photo 72 ; description du reportage 9048",
-     "estime": "gare"
+     "estime": "gare, côté du dossier",
+     "douteux": [
+      "siege"
+     ],
+     "panneau": [
+      {"logo": "cervinia", "ou": "panneau", "largeur": 0.7}
+     ]
     }
    },
    "lignes": {
@@ -2156,84 +2101,70 @@
      "cabine": [
       {"logo": "matterhorn_express", "ou": "bout", "largeur": 1.45}
      ],
-     "gare": [
-      {"logo": "zermatt_bergbahnen", "ou": "fronton", "largeur": 2.6}
-     ],
-     "source": "reportage 1052 (Suisse), photos 22, 244, 259"
+     "source": "reportage 1052 (Suisse), photos 22, 244, 259",
+     "caisse": "#26272b#26272b#b9bcc0"
     },
     "tcd8_matterhorn_express_2_1": {
      "cabine": [
       {"logo": "matterhorn_express", "ou": "bout", "largeur": 1.45}
      ],
-     "gare": [
-      {"logo": "zermatt_bergbahnen", "ou": "fronton", "largeur": 2.6}
-     ],
-     "source": "reportage 1052 (Suisse), photos 22, 244, 259"
+     "source": "reportage 1052 (Suisse), photos 22, 244, 259",
+     "caisse": "#26272b#26272b#b9bcc0"
     },
     "tcd8_matterhorn_express_2_2": {
      "cabine": [
       {"logo": "matterhorn_express", "ou": "bout", "largeur": 1.45}
      ],
-     "gare": [
-      {"logo": "zermatt_bergbahnen", "ou": "fronton", "largeur": 2.6}
-     ],
-     "source": "reportage 1052 (Suisse), photos 22, 244, 259"
+     "source": "reportage 1052 (Suisse), photos 22, 244, 259",
+     "caisse": "#26272b#26272b#b9bcc0"
     },
     "tcd8_matterhorn_express_3": {
      "cabine": [
       {"logo": "matterhorn_express", "ou": "bout", "largeur": 1.45}
      ],
-     "gare": [
-      {"logo": "zermatt_bergbahnen", "ou": "fronton", "largeur": 2.6}
-     ],
-     "source": "reportage 1052 (Suisse), photos 22, 244, 259"
+     "source": "reportage 1052 (Suisse), photos 22, 244, 259",
+     "caisse": "#26272b#26272b#b9bcc0"
     },
     "tcd8_matterhorn_express_4": {
      "cabine": [
       {"logo": "matterhorn_express", "ou": "bout", "largeur": 1.45}
      ],
-     "gare": [
-      {"logo": "zermatt_bergbahnen", "ou": "fronton", "largeur": 2.6}
-     ],
-     "source": "reportage 1052 (Suisse), photos 22, 244, 259"
+     "source": "reportage 1052 (Suisse), photos 22, 244, 259",
+     "caisse": "#26272b#26272b#b9bcc0"
     },
     "tcd8_riffelberg_express_1": {
      "cabine": [
       {"logo": "riffelberg_express", "ou": "bout", "largeur": 1.45}
      ],
-     "gare": [
-      {"logo": "zermatt_bergbahnen", "ou": "fronton", "largeur": 2.6}
-     ],
-     "source": "reportage 8819 (Suisse), photos 13, 102, 103"
+     "source": "reportage 8819 (Suisse), photos 13, 102, 103",
+     "caisse": "#26272b#26272b#b9bcc0"
     },
     "tcd8_riffelberg_express_2": {
      "cabine": [
       {"logo": "riffelberg_express", "ou": "bout", "largeur": 1.45}
      ],
-     "gare": [
-      {"logo": "zermatt_bergbahnen", "ou": "fronton", "largeur": 2.6}
-     ],
-     "source": "reportage 8819 (Suisse), photos 13, 102, 103"
+     "source": "reportage 8819 (Suisse), photos 13, 102, 103",
+     "caisse": "#26272b#26272b#b9bcc0"
     },
     "tcd8_kumme": {
      "cabine": [
       {"logo": "matterhorn", "ou": "bout", "largeur": 0.6}
      ],
-     "gare": [
-      {"logo": "zermatt_bergbahnen", "ou": "gare_cote", "largeur": 2.6}
-     ],
      "source": "reportage 7680 (Suisse), photos 141, 201, 202",
-     "estime": "chaque cabine porte un nom de sommet"
+     "estime": "chaque cabine porte un nom de sommet",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd8_kumme_2": {
      "cabine": [
       {"logo": "matterhorn", "ou": "bout", "largeur": 0.6}
      ],
-     "gare": [
-      {"logo": "zermatt_bergbahnen", "ou": "gare_cote", "largeur": 2.6}
-     ],
      "source": "reportage 7680 (Suisse), photos 141, 201, 202",
-     "estime": "chaque cabine porte un nom de sommet"
+     "estime": "chaque cabine porte un nom de sommet",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph100_zermatt_furi": {
      "cabine": [
@@ -2244,7 +2175,11 @@
       {"logo": "zermatt_bergbahnen", "ou": "fronton", "largeur": 3.0}
      ],
      "source": "reportage 538 (Suisse), photos 48, 72",
-     "estime": "Hohtälli, Rothorn et Rote Nase"
+     "estime": "Hohtälli, Rothorn et Rote Nase",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "tph100_trockener_steg_matterhorn_glacier_paradi": {
      "cabine": [
@@ -2255,7 +2190,11 @@
       {"logo": "zermatt_bergbahnen", "ou": "fronton", "largeur": 3.0}
      ],
      "source": "reportage 538 (Suisse), photos 48, 72",
-     "estime": "Hohtälli, Rothorn et Rote Nase"
+     "estime": "Hohtälli, Rothorn et Rote Nase",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "tph125_furi_trockener_steg": {
      "cabine": [
@@ -2266,7 +2205,11 @@
       {"logo": "zermatt_bergbahnen", "ou": "fronton", "largeur": 3.0}
      ],
      "source": "reportage 538 (Suisse), photos 48, 72",
-     "estime": "Hohtälli, Rothorn et Rote Nase"
+     "estime": "Hohtälli, Rothorn et Rote Nase",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "tph125_gant_hohtalli": {
      "cabine": [
@@ -2277,7 +2220,11 @@
       {"logo": "zermatt_bergbahnen", "ou": "fronton", "largeur": 3.0}
      ],
      "source": "reportage 538 (Suisse), photos 48, 72",
-     "estime": "Hohtälli, Rothorn et Rote Nase"
+     "estime": "Hohtälli, Rothorn et Rote Nase",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "tph150_blauherd_rothorn": {
      "cabine": [
@@ -2288,7 +2235,11 @@
       {"logo": "zermatt_bergbahnen", "ou": "fronton", "largeur": 3.0}
      ],
      "source": "reportage 538 (Suisse), photos 48, 72",
-     "estime": "Hohtälli, Rothorn et Rote Nase"
+     "estime": "Hohtälli, Rothorn et Rote Nase",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "tph60_rote_nase": {
      "cabine": [
@@ -2299,7 +2250,11 @@
       {"logo": "zermatt_bergbahnen", "ou": "fronton", "largeur": 3.0}
      ],
      "source": "reportage 538 (Suisse), photos 48, 72",
-     "estime": "Hohtälli, Rothorn et Rote Nase"
+     "estime": "Hohtälli, Rothorn et Rote Nase",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "funi_zermattsunnegga_funicular": {
      "cabine": [
@@ -2314,28 +2269,22 @@
      "cabine": [
       {"logo": "cervinia", "ou": "bout", "largeur": 0.75}
      ],
-     "gare": [
-      {"logo": "cervino", "ou": "fronton", "largeur": 3.0}
-     ],
-     "source": "reportage 933 (Italie), photos 4, 72"
+     "source": "reportage 933 (Italie), photos 4, 72",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tcd12_cime_bianche_laghi": {
      "cabine": [
       {"logo": "cervinia_web", "ou": "bout", "largeur": 1.1}
      ],
-     "gare": [
-      {"logo": "cervino", "ou": "fronton", "largeur": 2.4}
-     ],
-     "source": "reportage 932 (Italie), photos 14, 57"
+     "source": "reportage 932 (Italie), photos 14, 57",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tcd12_salette": {
      "cabine": [
       {"logo": "cime_bianche", "ou": "bout", "largeur": 1.0}
      ],
-     "gare": [
-      {"logo": "cime_bianche", "ou": "fronton", "largeur": 1.8}
-     ],
-     "source": "reportage 1316 (Italie), photos 17, 18"
+     "source": "reportage 1316 (Italie), photos 17, 18",
+     "caisse": "#ededeb#26272b#ededeb"
     },
     "tph125_funivia_del_plateau_rosa": {
      "cabine": [
@@ -2346,7 +2295,11 @@
       {"logo": "cervino", "ou": "fronton", "largeur": 3.0}
      ],
      "source": "reportage 932 (Italie), photo 56",
-     "estime": "aucune photo de ces lignes"
+     "estime": "aucune photo de ces lignes",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
     "tph65_plan_maison": {
      "cabine": [
@@ -2357,9 +2310,13 @@
       {"logo": "cervino", "ou": "fronton", "largeur": 3.0}
      ],
      "source": "reportage 932 (Italie), photo 56",
-     "estime": "aucune photo de ces lignes"
+     "estime": "aucune photo de ces lignes",
+     "douteux": [
+      "cabine",
+      "gare"
+     ]
     },
-    "train_gornergrat": {
+    "crem_r48_cc_zermatt_ggb_gornergrat": {
      "cabine": [
       {"logo": "gornergrat", "ou": "flanc", "largeur": 3.0}
      ],
@@ -2370,78 +2327,53 @@
   "jungfrau": {
    "secteurs": {
     "": {
-     "gare": [
-      {"logo": "jungfrau_noir", "ou": "gare_cote", "largeur": 1.8},
-      {"logo": "doppelmayr_garaventa", "ou": "gare_cote", "largeur": 1.4}
-     ],
      "siege": [
       {"logo": "jungfrau", "ou": "dossier", "largeur": 0.24}
      ],
      "source": "reportage 3113 (Suisse), photo 62 ; description du reportage 7627",
-     "estime": "gare"
+     "estime": "gare, côté du dossier",
+     "douteux": [
+      "siege"
+     ],
+     "panneau": [
+      {"logo": "jungfrau_noir", "ou": "panneau", "largeur": 0.7}
+     ]
     }
    },
    "lignes": {
     "tsd4_blausee": {
-     "gare": [
-      {"logo": "aletsch_arena", "ou": "gare_cote", "largeur": 2.0}
-     ],
      "source": "reportage 4205 (Suisse), photos 1, 6",
      "estime": "pose sur cette ligne"
     },
     "tsd4_hohfluh": {
-     "gare": [
-      {"logo": "aletsch_arena", "ou": "gare_cote", "largeur": 2.0}
-     ],
      "source": "reportage 4205 (Suisse), photos 1, 6",
      "estime": "pose sur cette ligne"
     },
     "tsd4_wurzenbord": {
-     "gare": [
-      {"logo": "aletsch_arena", "ou": "gare_cote", "largeur": 2.0}
-     ],
      "source": "reportage 4205 (Suisse), photos 1, 6",
      "estime": "pose sur cette ligne"
     },
     "tsd6_bettmeralp_schonbiel": {
-     "gare": [
-      {"logo": "aletsch_arena", "ou": "gare_cote", "largeur": 2.0}
-     ],
      "source": "reportage 4205 (Suisse), photos 1, 6",
      "estime": "pose sur cette ligne"
     },
     "tsf4_flesch": {
-     "gare": [
-      {"logo": "aletsch_arena", "ou": "gare_cote", "largeur": 2.0}
-     ],
      "source": "reportage 4205 (Suisse), photos 1, 6",
      "estime": "pose sur cette ligne"
     },
     "tsf4_heimatt": {
-     "gare": [
-      {"logo": "aletsch_arena", "ou": "gare_cote", "largeur": 2.0}
-     ],
      "source": "reportage 4205 (Suisse), photos 1, 6",
      "estime": "pose sur cette ligne"
     },
     "tsf4_riederfurka": {
-     "gare": [
-      {"logo": "aletsch_arena", "ou": "gare_cote", "largeur": 2.0}
-     ],
      "source": "reportage 4205 (Suisse), photos 1, 6",
      "estime": "pose sur cette ligne"
     },
     "tsf4_bruchegg": {
-     "gare": [
-      {"logo": "belalp", "ou": "gare_cote", "largeur": 0.8}
-     ],
      "source": "reportage 874 (Suisse), photos 1, 11",
      "estime": "pose sur cette ligne"
     },
     "tsf4_kelchbach": {
-     "gare": [
-      {"logo": "belalp", "ou": "gare_cote", "largeur": 0.8}
-     ],
      "source": "reportage 874 (Suisse), photos 1, 11",
      "estime": "pose sur cette ligne"
     },
@@ -2456,32 +2388,29 @@
       {"logo": "eiger_express_noir", "ou": "fronton", "largeur": 3.6}
      ],
      "source": "reportage 7991 (Suisse), photo 65 ; reportage 7627 (Suisse), photo 148",
-     "estime": "cabine VIP seule sur la photo"
+     "estime": "cabine VIP seule sur la photo",
+     "douteux": [
+      "cabine",
+      "siege"
+     ]
     },
     "tcd10_mannlichenbahn": {
      "cabine": [
       {"logo": "mannlichen", "ou": "bout", "largeur": 1.35}
      ],
-     "gare": [
-      {"logo": "mannlichen_rouge", "ou": "fronton", "largeur": 2.4}
-     ],
-     "source": "reportage 7991 (Suisse), photos 13, 77"
+     "source": "reportage 7991 (Suisse), photos 13, 77",
+     "caisse": "#1f2024#1f2024#1f2024"
     },
     "tcd10_mannlichenbahn_2": {
      "cabine": [
       {"logo": "mannlichen", "ou": "bout", "largeur": 1.35}
      ],
-     "gare": [
-      {"logo": "mannlichen_rouge", "ou": "fronton", "largeur": 2.4}
-     ],
-     "source": "reportage 7991 (Suisse), photos 13, 77"
+     "source": "reportage 7991 (Suisse), photos 13, 77",
+     "caisse": "#1f2024#1f2024#1f2024"
     },
     "tcd6_firstbahn": {
      "cabine": [
       {"logo": "grindelwald_bandeau", "ou": "bout", "largeur": 1.2}
-     ],
-     "gare": [
-      {"logo": "grindelwald", "ou": "fronton", "largeur": 1.6}
      ],
      "source": "reportage 1372 (Suisse), photos 1, 101"
     },
@@ -2489,17 +2418,11 @@
      "cabine": [
       {"logo": "grindelwald_bandeau", "ou": "bout", "largeur": 1.2}
      ],
-     "gare": [
-      {"logo": "grindelwald", "ou": "fronton", "largeur": 1.6}
-     ],
      "source": "reportage 1372 (Suisse), photos 1, 101"
     },
     "tcd6_firstbahn_3": {
      "cabine": [
       {"logo": "grindelwald_bandeau", "ou": "bout", "largeur": 1.2}
-     ],
-     "gare": [
-      {"logo": "grindelwald", "ou": "fronton", "largeur": 1.6}
      ],
      "source": "reportage 1372 (Suisse), photos 1, 101"
     },
@@ -2511,7 +2434,10 @@
       {"logo": "wengen", "ou": "fronton", "largeur": 1.8}
      ],
      "source": "reportage 4623 (Suisse), photo 1",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph100_birg_schilthorn": {
      "cabine": [
@@ -2522,7 +2448,8 @@
       {"logo": "schilthorn", "ou": "fronton", "largeur": 1.9},
       {"logo": "wengen_murren", "ou": "fronton", "largeur": 2.0}
      ],
-     "source": "reportage 1529 (Suisse), photos 1, 17"
+     "source": "reportage 1529 (Suisse), photos 1, 17",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant"
     },
     "tph80_murren_birg": {
      "cabine": [
@@ -2533,7 +2460,10 @@
       {"logo": "schilthorn", "ou": "fronton", "largeur": 1.9},
       {"logo": "wengen_murren", "ou": "fronton", "largeur": 2.0}
      ],
-     "source": "reportage 1529 (Suisse), photos 1, 17"
+     "source": "reportage 1529 (Suisse), photos 1, 17",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph100_gimmelwald_murren": {
      "cabine": [
@@ -2544,7 +2474,8 @@
       {"logo": "schilthorn", "ou": "fronton", "largeur": 1.9},
       {"logo": "wengen_murren", "ou": "fronton", "largeur": 2.0}
      ],
-     "source": "reportage 1529 (Suisse), photos 1, 17"
+     "source": "reportage 1529 (Suisse), photos 1, 17",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant"
     },
     "tph100_stechelberg_gimmelwald": {
      "cabine": [
@@ -2555,7 +2486,8 @@
       {"logo": "schilthorn", "ou": "fronton", "largeur": 1.9},
       {"logo": "wengen_murren", "ou": "fronton", "largeur": 2.0}
      ],
-     "source": "reportage 1529 (Suisse), photos 1, 17"
+     "source": "reportage 1529 (Suisse), photos 1, 17",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant"
     },
     "tph85_stechelberg_murren": {
      "cabine": [
@@ -2566,7 +2498,10 @@
       {"logo": "schilthorn", "ou": "fronton", "largeur": 1.9},
       {"logo": "wengen_murren", "ou": "fronton", "largeur": 2.0}
      ],
-     "source": "reportage 1529 (Suisse), photos 1, 17"
+     "source": "reportage 1529 (Suisse), photos 1, 17",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph150_murrenbahn": {
      "cabine": [
@@ -2576,7 +2511,10 @@
       {"logo": "jungfrau_noir", "ou": "fronton", "largeur": 2.2}
      ],
      "source": "reportage 9551 (Suisse), photo 32",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph125_betten_bettmeralp": {
      "cabine": [
@@ -2587,7 +2525,8 @@
       {"logo": "bettmeralp", "ou": "fronton", "largeur": 2.0},
       {"logo": "aletsch_carre", "ou": "fronton", "largeur": 0.8}
      ],
-     "source": "reportage 715 (Suisse), photo 32"
+     "source": "reportage 715 (Suisse), photo 32",
+     "caisse": "#a8324e#d9782f#e6e2dc"
     },
     "tph48_betten_talstation_betten_dorf": {
      "cabine": [
@@ -2598,7 +2537,9 @@
       {"logo": "bettmeralp", "ou": "fronton", "largeur": 2.0},
       {"logo": "aletsch_carre", "ou": "fronton", "largeur": 0.8}
      ],
-     "source": "reportage 715 (Suisse), photo 32"
+     "source": "reportage 715 (Suisse), photo 32",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant",
+     "caisse": "#a8324e#d9782f#e6e2dc"
     },
     "tph50_betten_dorf_bettmeralp": {
      "cabine": [
@@ -2609,108 +2550,95 @@
       {"logo": "bettmeralp", "ou": "fronton", "largeur": 2.0},
       {"logo": "aletsch_carre", "ou": "fronton", "largeur": 0.8}
      ],
-     "source": "reportage 715 (Suisse), photo 32"
+     "source": "reportage 715 (Suisse), photo 32",
+     "estime": "pas de photo de cette remontée : repris de la remontée voisine du même exploitant",
+     "caisse": "#a8324e#d9782f#e6e2dc"
     },
     "tcd8_bettmeralp_bettmerhorn": {
      "cabine": [
       {"logo": "bettmeralp_blanc", "ou": "bout", "largeur": 0.9}
      ],
-     "gare": [
-      {"logo": "bettmeralp", "ou": "fronton", "largeur": 1.8},
-      {"logo": "doppelmayr", "ou": "fronton", "largeur": 1.6}
-     ],
      "source": "reportage 758 (Suisse), photos 1, 46",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd8_gondelbahn_blatten_chiematte": {
      "cabine": [
       {"logo": "belalp_chevres", "ou": "bout", "largeur": 0.85}
      ],
-     "gare": [
-      {"logo": "belalp", "ou": "fronton", "largeur": 1.0}
-     ],
-     "source": "reportage 5078 (Suisse), photos 1, 51"
+     "source": "reportage 5078 (Suisse), photos 1, 51",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph80_luftseilbahn_blatten_belalp": {
      "cabine": [
       {"logo": "belalp_chevres", "ou": "bout", "largeur": 0.85}
      ],
-     "gare": [
-      {"logo": "belalp", "ou": "fronton", "largeur": 1.0}
-     ],
-     "source": "reportage 5078 (Suisse), photos 1, 51"
+     "source": "reportage 5078 (Suisse), photos 1, 51",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd6_morel_ried_morel": {
      "cabine": [
       {"logo": "aletsch_carre", "ou": "bout", "largeur": 0.4}
      ],
-     "gare": [
-      {"logo": "riederalp", "ou": "fronton", "largeur": 3.0},
-      {"logo": "aletsch_carre", "ou": "fronton", "largeur": 0.8}
-     ],
-     "source": "reportage 7714 (Suisse), photos 11, 62, 66"
+     "source": "reportage 7714 (Suisse), photos 11, 62, 66",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd6_ried_morel_riederalp": {
      "cabine": [
       {"logo": "aletsch_carre", "ou": "bout", "largeur": 0.4}
      ],
-     "gare": [
-      {"logo": "riederalp", "ou": "fronton", "largeur": 3.0},
-      {"logo": "aletsch_carre", "ou": "fronton", "largeur": 0.8}
-     ],
-     "source": "reportage 7714 (Suisse), photos 11, 62, 66"
+     "source": "reportage 7714 (Suisse), photos 11, 62, 66",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph80_morel_greich_riederalp": {
      "cabine": [
       {"logo": "aletsch_carre", "ou": "bout", "largeur": 0.4}
      ],
-     "gare": [
-      {"logo": "riederalp", "ou": "fronton", "largeur": 3.0},
-      {"logo": "aletsch_carre", "ou": "fronton", "largeur": 0.8}
-     ],
-     "source": "reportage 7714 (Suisse), photos 11, 62, 66"
+     "source": "reportage 7714 (Suisse), photos 11, 62, 66",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tcd10_fiesch_fiescheralp": {
      "cabine": [
       {"logo": "aletsch_arena_blanc", "ou": "bout", "largeur": 1.2}
      ],
-     "gare": [
-      {"logo": "eggishorn", "ou": "fronton", "largeur": 0.9},
-      {"logo": "aletsch_arena", "ou": "fronton", "largeur": 1.8}
-     ],
      "source": "reportage 4205 (Suisse), photo 1",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tph45_fiescheralp_eggishorn": {
      "cabine": [
       {"logo": "aletsch_arena_blanc", "ou": "bout", "largeur": 1.2}
      ],
-     "gare": [
-      {"logo": "eggishorn", "ou": "fronton", "largeur": 0.9},
-      {"logo": "aletsch_arena", "ou": "fronton", "largeur": 1.8}
-     ],
      "source": "reportage 4205 (Suisse), photo 1",
-     "estime": "cabine"
+     "estime": "cabine",
+     "douteux": [
+      "cabine"
+     ]
     },
     "tsd6_gletscherbahn_moosfluh": {
-     "gare": [
-      {"logo": "aletsch_carre", "ou": "gare_cote", "largeur": 0.8},
-      {"logo": "doppelmayr_garaventa", "ou": "gare_cote", "largeur": 1.4}
-     ],
      "source": "reportage 5749 (Suisse), photos 1, 15"
     },
     "tsd6_sparrhorn": {
+     "source": "reportage 874 (Suisse), photos 1, 11; gare : reportage 874 (Suisse), photo 11",
      "gare": [
-      {"logo": "belalp", "ou": "gare_cote", "largeur": 0.8},
-      {"logo": "doppelmayr_garaventa", "ou": "gare_cote", "largeur": 1.4}
-     ],
-     "source": "reportage 874 (Suisse), photos 1, 11"
+      {"logo": "belalp_chevres", "ou": "gare_cote", "largeur": 1.3}
+     ]
     },
     "tsd6_talegga": {
-     "gare": [
-      {"logo": "eggishorn", "ou": "gare_cote", "largeur": 0.8},
-      {"logo": "leitner", "ou": "gare_cote", "largeur": 1.6}
-     ],
      "source": "reportage 4205 (Suisse), photos 1, 9"
     }
    }

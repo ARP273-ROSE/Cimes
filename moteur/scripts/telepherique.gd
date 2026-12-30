@@ -838,6 +838,11 @@ func _construire_corps() -> void:
 		# 16/12/2026 : le slogan de Tignes s'affichait à Zermatt) — rien plutôt qu'une inscription inventée
 		v.inscription_tph = _modele_gares() == "fornet" or (_modele_gares() == "grande_motte" and String(name).contains("grande_motte"))
 		v.midi_altitudes = LivreeMidi.altitudes(self, v.teinte)
+		if places_cabine() > 6 and not VehiculeRemontee.Logos.a_part(String(name)):
+			v.logos = VehiculeRemontee.Logos.liste("cabine", String(name), quartier)
+			if v.teinte == "":
+				v.teinte = VehiculeRemontee.Logos.caisse(String(name))
+			v.inscription_tph = v.inscription_tph and v.logos.is_empty()
 		v.porteur_unique = porteur_unique()
 		v.mono_altitudes = CabineMonoporteur.altitudes_peintes(v.teinte, altitude_aval)
 		v.nacelle_service = places_cabine() <= 6
