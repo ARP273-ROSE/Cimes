@@ -46,6 +46,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 
 - [ ] Gares calées sur leur bâtiment (`caler_gares_batiments.py`) ; aucun chevauchement (`chevauchement_gares.py`, `resoudre_chevauchements.py`).
 - [ ] Bonne famille : pas de gare de télésiège fixe sur un débrayable ; 3S, funitels et téléphériques avec leur **propre** bâtiment, d'après reportage.
+- [ ] Télécabine pulsée (pince fixe) : gare à elle, avec grande poulie et quai à la longueur du train ; jamais la gare d'un débrayable (lanceur, pneus, contour).
 - [ ] Quais à 60 cm pour les télécabines récentes et les 3S ; pas de marche infranchissable à pied.
 - [ ] Sols : aucune paire de surfaces au même niveau (c'est ce qui clignote), relief sous la table de la gare.
 - [ ] Bon modèle de cabine ou de siège selon le constructeur et l'année ; portes ouvertes à quai ; pinces **sur** le câble ; bras à la bonne longueur ; ferme-porte et porte-skis à leur place.

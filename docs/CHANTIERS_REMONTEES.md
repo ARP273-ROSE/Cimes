@@ -18,8 +18,12 @@ Tignes – Val d'Isère n'est pas dans les relevés ci-dessous : Grande Motte, F
 ## Ordre demandé
 
 1. La Grave, tronçons 1 et 2 (Glaciers de La Meije I et II) : tous les pylônes et toutes les gares, puis cabines et chariots.
-2. Finir les chantiers ouverts : Vanoise Express, Aiguille Rouge, funitels.
-3. Les suivantes, au choix de l'utilisateur.
+2. Télécabines pulsées (demande du 30/12 : leurs gares ne peuvent pas être celles des débrayables) : Télébuffette, Télébus, Cabriolet, Télécentre, Panoramic Mont-Blanc ; Charlannes déjà faite, La Grave au point 1.
+   - Pince fixe : les cabines restent sur le câble et tournent avec la grande poulie. Donc ni lanceur, ni pneus, ni contour, ni garage de débrayable, ni grande couverture vide.
+   - Un quai à la longueur du train de cabines ; ralenti ou arrêt de toute la ligne ; poulie, motorisation et tension visibles selon la photo.
+   - Nombre de cabines par train à relire dans le reportage (La Grave : 4 dans le complément, 5 dans le relevé).
+3. Finir les chantiers ouverts : Vanoise Express, Aiguille Rouge, funitels.
+4. Les suivantes, au choix de l'utilisateur.
 
 ## tignes-val-disere
 
