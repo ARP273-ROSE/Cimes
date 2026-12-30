@@ -10,8 +10,8 @@
 - Validé, ne plus toucher : tapis et gares de la Perdrix 1974 (cabine et pince rouvertes le 30/12, R40), pylône du Funitel 3 Vallées, sons du vent, de la glisse et du train du Gornergrat.
 - Publication : le jeu d'abord, les stations ensuite ; paquets faits par `outils/fabriquer_station.py`, contrôlés par `outils/controler_station.py`, essayés seuls.
 
-### LOT 1 — Réparer la 0.2.38 (en cours, passe avant tout)
-- [ ] **réparer la 0.2.38** : dix paquets refaits (seuls `livrees.json` et le débit du Buron changent), essais sur le PC avec le paquet SEUL, puis paquets et pages web remplacés ; le jeu ne change pas
+### LOT 1 — Réparer la 0.2.38 (FAIT le 30/12)
+- [x] **réparer la 0.2.38** : dix paquets refaits (seuls `livrees.json` et le débit du Buron changent), essais sur le PC avec le paquet SEUL, puis paquets et pages web remplacés ; le jeu ne change pas — EN LIGNE le 30/12 vers 1 h 35 : dix chargements réels sur PC sans erreur, images regardées, dix paquets et dix pages web identiques à l'envoi, dix relevés scellés. Retour arrière possible : build/pub38-* et build/web-servi-0.2.38
   - [x] dix paquets et dix pages web refaits ; rangement avec le paquet seul : Buron 17 contrôles sur 17, Matterhorn complet ; deux pages web ouvertes
   - [ ] Perdrix 1974 avec le paquet seul ; dix chargements réels sur PC ; mise en ligne ; ligne d'arrivée vérifiée ; stations scellées
 
