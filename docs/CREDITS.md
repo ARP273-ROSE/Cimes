@@ -24,3 +24,5 @@ usage, diffusion, transformation et usage commercial permis, source obligatoire)
 partie estimés pour le jeu : ne pas s'en servir en montagne.
 Sifflements de marmotte (`moteur/sounds/marmotte_sifflement_*.wav`) : extraits de « Alpine marmot call », TanguyLoïs,
 Wikimedia Commons, CC BY-SA 4.0 (découpés, filtrés, normalisés ; mêmes conditions).
+Cris de chocard (`moteur/sounds/chocard_cri_*.wav`) : extraits de « Pyrrhocorax graculus - Alpine Chough XC496698 » et
+« XC496677 », Marie-Lan Taÿ Pamart, Wikimedia Commons, CC BY-SA 4.0 (découpés, filtrés, normalisés ; mêmes conditions).
