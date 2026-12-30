@@ -487,6 +487,7 @@ func _mesurer() -> void:
 
 func _bilan() -> void:
 	_nl += 1
+	_cap_n = 0
 	var t: float = 0.0
 	for k in _pire:
 		t = maxf(t, float(_pire[k][0]))
