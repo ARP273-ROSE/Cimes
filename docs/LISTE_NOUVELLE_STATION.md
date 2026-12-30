@@ -48,6 +48,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Bonne famille : pas de gare de télésiège fixe sur un débrayable ; 3S, funitels et téléphériques avec leur **propre** bâtiment, d'après reportage.
 - [ ] Nos édifices : aucun bâtiment de la carte par-dessus, vue de près de chacun (banc_batiments_rocher).
 - [ ] Conversion à 111 320 m par degré partout ; chaque gare à 0,2 m au plus du bout de sa ligne (tests/test_metres_par_degre.py).
+- [ ] Garage des véhicules : emprise réelle, deux ouvertures au plus ; sinon véhicules visibles au contour ou sur le câble (banc_garages.gd, images avec et sans HD).
 - [ ] Télécabine pulsée (pince fixe) : gare à elle, avec grande poulie et quai à la longueur du train ; jamais la gare d'un débrayable (lanceur, pneus, contour).
 - [ ] Quais à 60 cm pour les télécabines récentes et les 3S ; pas de marche infranchissable à pied.
 - [ ] Sols : aucune paire de surfaces au même niveau (c'est ce qui clignote), relief sous la table de la gare.
