@@ -2155,6 +2155,12 @@ static func _halles(v: Variant) -> Dictionary:
 				e[k] = String(f[k])
 		if String(f.get("interieur", "")) == "beton_1974":
 			e["interieur"] = "beton_1974"
+		# (funitel : câbles sur des roues dressées, RenvoiFunitel ; halle posée sur la pente ; matières de la fosse)
+		if String(f.get("renvoi", "")) == "vertical":
+			e["renvoi"] = "vertical"
+		for k in ["pied", "sol_fosse", "guide", "rails", "loge_m"]:
+			if RemonteeKit.COULEURS.has(String(f.get(k, ""))):
+				e[k] = String(f[k])
 		for k in ["neige", "porte_cote", "auvent", "coque", "flancs", "vitres", "verriere_ronde"]:
 			if f.get(k) is bool:
 				e[k] = f[k]

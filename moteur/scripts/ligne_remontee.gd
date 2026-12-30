@@ -3319,6 +3319,11 @@ func _poser_pylones_teleski() -> void:
 	# au premier pylône)
 
 
+## Bancs : câble dessiné, gardé (banc_appuis_cable.gd).
+static var garder_traces: bool = false
+var traces: Array = []
+
+
 func _cable() -> void:
 	# câble de la boucle (en gare il suit la poulie, en ligne la flèche)
 	# en gare, le câble quitte la voie des véhicules : rentré après le nez
@@ -3411,7 +3416,10 @@ func _cable() -> void:
 		await _porteur_pulse(c)
 	_preparer_charges()
 	await _pause("câble : charges")
-	for pts_k in _boucles_tracteur(pts):
+	var boucles: Array = _boucles_tracteur(pts)
+	if garder_traces:
+		traces = boucles
+	for pts_k in boucles:
 		await _tube_cable(c, pts_k)
 
 
@@ -3455,6 +3463,8 @@ func _trace_funitel(aval: bool, sx: float, y0: float) -> PackedVector3Array:
 func _boucles_tracteur(pts: PackedVector3Array) -> Array:
 	if not funitel():
 		return [pts]
+	if Renvoi.voulu(self):
+		return [Renvoi.boucle(self, pts)]          # (un seul câble, deux boucles)
 	var L: float = longueur_h()
 	var out: Array = []
 	for k in [1.0, -1.0]:
