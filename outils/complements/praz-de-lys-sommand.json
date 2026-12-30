@@ -1,6 +1,19 @@
 {
- "sources": "Positions de pylônes relues par outils/pylones_image.py (27/12/2026, à 1 à 4 m près ; hauteurs mesurées dans le nuage de points quand elles sont données, le reste calculé) — BD ORTHO de l'IGN : Betex, Canevet, Chevaly 1, Chevaly 2, Jora ; LiDAR HD de l'IGN, vols de 2021 à 2023 : Hôtel, Planey.",
+ "cables": {
+  "tsf4_veran": {"pylones_bas": true, "masse_vehicule": 170, "tension_cable": 200000},
+  "tsf4_roy": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_pierre_rouge": {"pylones_bas": true, "masse_vehicule": 170, "tension_cable": 226000},
+  "tsf4_haut_fleury": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_col_de_sommand": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf3_praz_l_eveque": {"pylones_bas": true, "masse_vehicule": 130}
+ },
+ "sources": "Positions de pylônes relues par outils/pylones_image.py (27/12/2026, à 1 à 4 m près ; hauteurs mesurées dans le nuage de points quand elles sont données, le reste calculé) — BD ORTHO de l'IGN : Betex, Canevet, Chevaly 1, Chevaly 2, Jora ; LiDAR HD de l'IGN, vols de 2021 à 2023 : Hôtel, Planey. Télésièges et télécabines relevés par outils/releve_pylones_laser.py (LiDAR HD de l'IGN ; places et hauteurs à ±0.5 m, voie à ±0.2 m ; masses et tensions ESTIMÉES) : tsf3_praz_l_eveque (vol 2021-07, 2021-09), tsf4_col_de_sommand (vol 2021-07), tsf4_haut_fleury (vol 2021-07, 2021-09), tsf4_pierre_rouge (vol 2021-07), tsf4_roy (vol 2021-08), tsf4_veran (vol 2021-07, 2021-09). Hauteurs corrigées pour le relief du jeu, à maille de 25 m (d, mesure → posée) : tsf3_praz_l_eveque 857 (12.7 → 10.1), tsf3_praz_l_eveque 865 (9.7 → 9.4), tsf4_col_de_sommand 812 (14.4 → 14.9), tsf4_col_de_sommand 829 (17.4 → 16.9), tsf4_col_de_sommand 981 (8.9 → 12.1), tsf4_col_de_sommand 990 (7.9 → 12.3), tsf4_col_de_sommand 1281 (7.6 → 9.4), tsf4_col_de_sommand 1290 (10.2 → 12.0), tsf4_col_de_sommand 1298 (11.3 → 13.1), tsf4_col_de_sommand 1408 (10.4 → 12.0), tsf4_haut_fleury 785 (8.3 → 12.2), tsf4_haut_fleury 794 (7.5 → 11.4), tsf4_haut_fleury 850 (9.7 → 12.9), tsf4_haut_fleury 932 (14.4 → 15.3), tsf4_veran 183 (10.6 → 11.0), tsf4_veran 736 (9.8 → 6.8), tsf4_veran 744 (9.1 → 6.1).",
  "lignes": {
+  "tsf4_veran": {"voie": 4.7, "pylones_carte": [16.9, 77.7, 183.4, 234.8, 352.6, 376.2, 398.6, 428.8, 525.9, 610.2, 736.2, 744.0], "hauteurs_pylones": [6.1, 11.0, 11.0, 13.7, 8.2, 10.9, 9.8, 14.7, 15.0, 12.8, 6.8, 6.1]},
+  "tsf4_roy": {"voie": 4.8, "pylones_carte": [98.5, 202.4, 305.6, 403.8, 519.4], "hauteurs_pylones": [15.8, 13.3, 14.8, 18.6, 15.8]},
+  "tsf4_pierre_rouge": {"voie": 4.8, "pylones_carte": [112.8, 260.3, 338.5, 434.9, 571.1, 614.6, 754.5, 875.4, 1020.9, 1084.0], "hauteurs_pylones": [22.1, 13.5, 10.0, 15.2, 11.8, 10.3, 11.7, 12.6, 15.0, 12.4]},
+  "tsf4_haut_fleury": {"voie": 4.8, "pylones_carte": [43.3, 154.4, 283.5, 396.0, 500.7, 592.8, 644.7, 785.4, 793.8, 850.1, 931.8, 1105.7, 1199.8, 1301.1, 1330.4, 1392.7, 1502.5, 1576.0, 1586.7, 1596.7], "hauteurs_pylones": [10.3, 15.3, 11.9, 13.9, 12.4, 12.3, 11.6, 12.2, 11.4, 12.9, 15.3, 15.0, 13.5, 13.2, 10.5, 14.2, 14.9, 12.4, 10.0, 6.8]},
+  "tsf3_praz_l_eveque": {"voie": 4.1, "pylones_carte": [47.2, 152.0, 238.3, 360.3, 435.9, 443.6, 564.6, 658.4, 786.0, 793.8, 856.9, 865.1], "hauteurs_pylones": [10.1, 12.6, 9.3, 12.5, 8.6, 9.5, 14.0, 13.2, 13.0, 12.9, 10.1, 9.4]},
   "tk_planey": {"pylones_carte": [28, 130, 215, 299, 345, 469], "hauteurs_pylones": [5.4, 8.5, 8, 7.6, 8, 7.8]},
   "tk_hotel": {"pylones_carte": [28, 168, 249, 302, 404, 512, 573, 621, 767, 824], "hauteurs_pylones": [8, null, null, null, 8.6, 4.7, 7.7, 5.7, 6.5, null]},
   "tk_jora": {"pylones_carte": [76, 161]},
@@ -8,8 +21,6 @@
   "tk_chevaly_1": {"pylones_carte": [78, 181, 283, 340]},
   "tk_canevet": {"pylones_carte": [39, 118, 178, 273, 351, 395]},
   "tk_betex": {"pylones_carte": [73, 141, 216, 277, 329]},
-  "tsf4_col_de_sommand": {
-   "siege": "fixe_4b"
-  }
+  "tsf4_col_de_sommand": {"siege": "fixe_4b", "voie": 4.0, "pylones_carte": [23.5, 102.1, 136.7, 250.9, 290.5, 299.5, 309.8, 359.8, 513.4, 574.4, 673.6, 812.2, 828.8, 980.7, 990.4, 1092.7, 1132.7, 1281.1, 1289.6, 1298.1, 1408.4], "hauteurs_pylones": [8.2, 15.0, 20.5, 23.8, 10.0, 9.0, 9.5, 14.5, 18.1, 8.0, 15.0, 14.9, 16.9, 12.1, 12.3, 13.8, 15.9, 9.4, 12.0, 13.1, 12.0]}
  }
 }
