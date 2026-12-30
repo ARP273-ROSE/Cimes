@@ -255,3 +255,17 @@ def test_plans_lisibles():
     assert plans
     for f in plans:
         assert F.lire_plan(f)["id"] == f.stem
+
+
+def test_reglage_inconnu_du_moteur_refuse():
+    """Un réglage de ligne que la porte du moteur ne lit pas fait échouer le contrôle (il était ignoré sans bruit)."""
+    def etats(cables):
+        s = K.Station.__new__(K.Station)
+        s.livrees, vus = {"cables": cables}, []
+        s.dit = lambda theme, etat, detail: vus.append((etat, detail))
+        K.controle_reglages(s)
+        return vus
+    bon = etats({"tph_a": {"porteurs_ancres": True, "tension_h": 2.6e6, "source_dessin": "x"}})
+    assert all(e != K.MANQUE for e, _ in bon)
+    mauvais = etats({"tph_a": {"porteurs_encres": True}})
+    assert any(e == K.MANQUE and "tph_a.porteurs_encres" in d for e, d in mauvais)

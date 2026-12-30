@@ -121,6 +121,9 @@ class Relief:
         return self.base + self.quantum * struct.unpack_from("<H", self.b, self.debut + 2 * (i * self.nx + j))[0]
 
 
+SANS_EFFET = {"axe_carte", "source_dessin"}       # clés de service des outils, que le moteur n'a pas à lire
+
+
 def bornes_batiments(source: Path = RACINE / "moteur" / "scripts" / "batiments_releves.gd") -> dict:
     """Les limites écrites dans le lecteur du moteur : lues là-bas, jamais recopiées."""
     t = source.read_text(encoding="utf-8")
@@ -129,6 +132,16 @@ def bornes_batiments(source: Path = RACINE / "moteur" / "scripts" / "batiments_r
     if len(b) != 5 or not pente or pente.group(1) != pente.group(2):
         raise SystemExit("batiments_releves.gd a changé : limites à relire dans outils/controler_station.py")
     return {**b, "PENTE": int(pente.group(1))}
+
+
+def cles_cables(source: Path = RACINE / "moteur" / "cimes" / "porte.gd") -> set:
+    """Les réglages de ligne que la porte du moteur sait lire (« cables ») : lus là-bas, jamais recopiés."""
+    t = source.read_text(encoding="utf-8")
+    debut = t.find("static func _cables(")
+    fin = t.find("\n\n\n", debut)
+    if debut < 0 or fin < 0:
+        raise SystemExit("porte.gd a changé : lecture des réglages à revoir dans outils/controler_station.py")
+    return set(re.findall(r'"([a-z0-9_]+)"', t[debut:fin])) | SANS_EFFET
 
 
 def lire_batiments(b: bytes, lim: dict | None = None) -> tuple[list, list]:
@@ -329,6 +342,13 @@ def controle_remontees(s: Station, reference: Path | None) -> None:
         s.si("vitesses", ["%s %.2f → %.2f" % (k, l["vitesse"], s.lignes[k]["vitesse"]) for k, l in avant.items() if k in s.lignes and s.lignes[k]["vitesse"] < l["vitesse"] - 0.005],
              "aucune vitesse baissée", "vitesses baissées depuis le paquet de référence")
     s.si("remontées", sorted(k for k, l in s.lignes.items() if not l["quartier"]), "secteur connu partout", "sans secteur", REGARDER)
+
+
+def controle_reglages(s: Station) -> None:
+    """Un réglage que la porte du moteur ne connaît pas est refusé et n'agit pas (« porteurs_ancres », 30/12/2026)."""
+    connus = cles_cables()
+    s.si("réglages", sorted("%s.%s" % (k, c) for k, v in s.livrees.get("cables", {}).items() if isinstance(v, dict) for c in v if c not in connus),
+         "tous les réglages des lignes sont lus par le moteur", "réglages inconnus du moteur, sans effet")
 
 
 def controle_releve(s: Station) -> None:
@@ -681,6 +701,7 @@ def controler(paquet: Path, releve=None, pack=None, archives=(), reference=None,
     controle_paquet(s)
     controle_releve(s)
     controle_remontees(s, reference)
+    controle_reglages(s)
     controle_vitesses(s)
     controle_fiches(s)
     controle_rangement(s)

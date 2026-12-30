@@ -934,8 +934,21 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 					piques[String(evt)] = l
 			if not piques.is_empty():
 				e["piques"] = piques
+		for k_r in _reglages_refuses(v, e):
+			push_warning("STATION : réglage « %s » de %s refusé (clé inconnue ou valeur hors bornes), sans effet" % [k_r, cle])
 		if not e.is_empty():
 			out[cle] = e
+	return out
+
+
+## Réglages d'une ligne écrits dans l'annexe et non retenus : un réglage refusé sans bruit laisse croire qu'il agit
+## (« porteurs_ancres », 30/12/2026). Clés de service des outils et clés gardées sous un autre nom mises à part.
+static func _reglages_refuses(v: Dictionary, e: Dictionary) -> Array:
+	var renommes: Dictionary = {"voie": "voie_porteurs", "fleche_tracteur": "k_tracteur", "tracteur": "a_tracteur"}
+	var out: Array = []
+	for k in v:
+		if out.size() < 20 and k is String and not (k in ["axe_carte", "source_dessin"]) and not e.has(renommes.get(k, k)):
+			out.append((k as String).left(40))
 	return out
 
 
