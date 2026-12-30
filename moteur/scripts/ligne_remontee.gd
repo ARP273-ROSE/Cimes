@@ -2154,18 +2154,20 @@ func _pas_ligne(d: float, sens: float = 1.0) -> float:
 	return PouliesTk.pas(self, d, sens, p) if teleski() else p
 
 
-## Pas d'échantillonnage du câble en ligne : fin dans les raccords des nez.
+## Pas d'échantillonnage du câble en ligne : fin dans les raccords des nez et des pylônes, et un grand pas (3 m) autour.
 func _pas_ligne_ordinaire(d: float) -> float:
 	var L: float = longueur_h()
 	if tricable():
-		if d < NEZ_3S + 1.0 or d > L - NEZ_3S - 1.0:
+		if d < NEZ_3S + 3.0 or d > L - NEZ_3S - 3.0:
 			return 0.5
 		for p in pylones:
 			var bs: Vector2 = bouts_sabot_3s(p)
-			if d > bs.x - RACCORD_SABOT_3S - 1.0 and d < bs.y + RACCORD_SABOT_3S + 1.0:
+			if d > bs.x - RACCORD_SABOT_3S - 3.0 and d < bs.y + RACCORD_SABOT_3S + 3.0:
 				return 0.5
 		return 3.0
-	if d < 2.0 * _h_nez[0] + 1.0 or d > L - 2.0 * _h_nez[1] - 1.0:
+	# (fin dès un grand pas AVANT la batterie : à 1 m seulement, le brin qui y arrive enjambait ses premiers galets d'une
+	# corde de 3 m, jusqu'à 29 mm dans la bande — Perce-Neige, Plaine des Moutons, banc_batteries du 31/12/2026)
+	if d < 2.0 * _h_nez[0] + 3.0 or d > L - 2.0 * _h_nez[1] - 3.0:
 		return 0.5
 	# fin aussi dans les raccords des pylônes
 	for l_r in _raccords:

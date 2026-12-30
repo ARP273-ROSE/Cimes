@@ -33,6 +33,7 @@ var _debut: int = 0
 var _occupe: bool = false
 var _pire: float = 0.0
 var _n_gal: int = 0
+var _n_pinces: int = 0        # (galets soulevés par une pince à l'instant de la mesure)
 var _n_hors: int = 0
 var _n_cales: int = 0
 var _pire_bal: float = INF     # pivot de traverse le plus bas au-dessus du câble (mode modèle)
@@ -77,6 +78,7 @@ func _suivante() -> void:
 	_k = 0
 	_pire = 0.0
 	_n_gal = 0
+	_n_pinces = 0
 	_n_hors = 0
 	_n_cales = 0
 	_pire_bal = INF
@@ -213,6 +215,13 @@ func _mesurer(py: PyloneRemontee, d: float) -> void:
 					var ca: float = cos(atan2(float(yc.call(v.z + 0.5)) - float(yc.call(v.z - 0.5)), 1.0))
 					var e2: float = ((y0 - v.y) if s < 0.0 else (v.y - y0)) * ca - PyloneRemontee.R_CABLE
 					g = minf(g, e2)
+				# (galet de compression soulevé par la pince qui passe dessous, 30 mm au plus : c'est voulu, PyloneRemontee.passage ; il
+				# n'est décollé que du reste. Sans cela, le compte dépendait du véhicule qui passait à l'instant de la mesure :
+				# 0 ou 5 galets « à 3 cm du câble » sur la même ligne — Plaine des Moutons, 31/12/2026)
+				if e.size() > 6 and e[6] is Vector2:
+					var leve: float = (e[6] as Vector2).x if dz >= 0.0 else (e[6] as Vector2).y
+					g -= leve
+					_n_pinces += 1 if leve > 0.001 else 0
 				_n_gal += 1
 				if absf(g) > SEUIL:
 					_n_hors += 1
@@ -302,6 +311,8 @@ func _mesurer_garde(py: PyloneRemontee) -> void:
 func _bilan() -> void:
 	print("%s : %d galets mesurés sur %d pylônes (%d calés), pire écart %+.4f m, %d au-delà de %.2f m ; pivots de traverse ≥ %+.3f m au-dessus du câble ; garde tête ↔ véhicules %.3f m (%d mesures)" % [
 		_lg.name, _n_gal, _lg._pyl.size(), _n_cales, _pire, _n_hors, SEUIL, _pire_bal, _garde, _n_garde])
+	if _n_pinces > 0:
+		print("%s : %d galets soulevés par une pince (déduit)" % [_lg.name, _n_pinces])
 	if _n_hors > 0 or _n_gal == 0:
 		print("[ECHEC] %s : %d galets à plus de %.2f m du câble" % [_lg.name, _n_hors, SEUIL])
 		_ok = false
