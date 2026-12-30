@@ -2153,6 +2153,8 @@ static func _halles(v: Variant) -> Dictionary:
 		for k in ["toit", "charpente", "verriere", "auvent_m", "sol", "sol_voie", "dedans", "quai"]:
 			if RemonteeKit.COULEURS.has(String(f.get(k, ""))) or (k == "quai" and String(f.get(k, "")) == "caoutchouc_pastilles"):
 				e[k] = String(f[k])
+		if String(f.get("interieur", "")) == "beton_1974":
+			e["interieur"] = "beton_1974"
 		for k in ["neige", "porte_cote", "auvent", "coque", "flancs", "vitres", "verriere_ronde"]:
 			if f.get(k) is bool:
 				e[k] = f[k]
@@ -2211,6 +2213,9 @@ static func _halles(v: Variant) -> Dictionary:
 				eg["ouvert"] = float(ga["ouvert"])
 			if ga.get("bandes") is Array and (ga["bandes"] as Array).size() <= 4:
 				eg["bandes"] = (ga["bandes"] as Array).filter(func(q: Variant) -> bool: return _cotes_dans(q, [[0.0, 1.0], [0.0, 1.0]]) and float(q[1]) > float(q[0])).map(func(q: Variant) -> Array: return _reels(q))
+			for q in ga["etais"] if ga.get("etais") is Array and (ga["etais"] as Array).size() <= 4 else []:
+				if _cotes_dans(q, [[0.0, 60.0], [0.0, 60.0]]):
+					eg["etais"] = (eg.get("etais", []) as Array) + [_reels(q)]
 			for k in ["chevalets", "piles"]:
 				var la: Array = []
 				if ga.get(k) is Array and (ga[k] as Array).size() <= 3:
@@ -2322,7 +2327,7 @@ static func _dessin_pylone(v: Variant, entier: bool) -> Dictionary:
 	var mc: Variant = v.get("manchon")
 	if mc is Array and (mc as Array).size() == 2 and _nombre_dans(mc[0], 0.1, 2.0) and _nombre_dans(mc[1], 0.5, 15.0):
 		e["manchon"] = [float(mc[0]), float(mc[1])]
-	for k in ["caisson", "croix", "biais", "matelas", "sans_potence", "anemometre", "numero_zero", "bouts"]:
+	for k in ["caisson", "croix", "biais", "matelas", "sans_potence", "plaques", "anemometre", "numero_zero", "bouts"]:
 		if v.get(k) is bool:
 			e[k] = v[k]
 	# (grand pylône à cadres : PyloneCadres)

@@ -1205,9 +1205,9 @@ func _galets(n: Node3D, aval: bool, d: Array) -> void:
 		var x: float = lg._x_brin(montee)
 		var ext: float = signf(x)
 		var bas: float = -r - PyloneRemontee.R_CABLE
-		RemonteeKit.boite_en(n, Vector3(0.14, h - bas + 0.10, 0.18), Vector3(x + ext * 0.42, y + (h + bas) * 0.5 - 0.10, z), "tole_brune")
-		RemonteeKit.boite_en(n, Vector3(0.40, 0.12, 0.14), Vector3(x + ext * 0.26, y + bas - 0.05, z), "tole_brune")
-		RemonteeKit.boite_en(n, Vector3(0.06, 0.16, 0.50 * k), Vector3(x + ext * 0.13, y + bas - 0.05, z), "tole_brune")
+		RemonteeKit.boite_en(n, Vector3(0.14, h - bas + 0.10, 0.18), Vector3(x - ext * 0.46, y + (h + bas) * 0.5 - 0.10, z), "tole_brune")
+		RemonteeKit.boite_en(n, Vector3(0.44, 0.12, 0.14), Vector3(x - ext * 0.28, y + bas - 0.05, z), "tole_brune")
+		RemonteeKit.boite_en(n, Vector3(0.06, 0.16, 0.50 * k), Vector3(x - ext * 0.13, y + bas - 0.05, z), "tole_brune")
 		for i in range(k):
 			RemonteeKit.galet(n, Vector3(x, y + bas, z + (float(i) - 0.5 * (k - 1)) * 0.50), r, 0.10, "moyeu", "garniture", true)
 
@@ -1226,14 +1226,100 @@ func _barre(n: Node3D, aval: bool, d: Array) -> void:
 	RemonteeKit.poutre(n, Vector3(x, y + 1.55, z0), Vector3(x, y + 1.55, z1), 0.08, 0.08, "jaune_rail_use")
 
 
-## Poulie de ligne en tôle pleine : voile rouge bombé, bandage clair, bossages (photos des deux gares).
+## Poulie de ligne en tôle pleine (photos des deux gares) : voile rouge presque plat, trous ronds à bord roulé et fond sombre,
+## cercle clair en retrait du bord, jante sombre épaisse, câble au fond de la gorge. Nombre et place des trous mesurés sur la
+## photo du contrepoids redressée (trois trous à 0,77 rayon, un tous les 16 à 17°) ; ceux de la roue du bas : ESTIMÉS pareils.
+const TROUS: int = 22
+static var _roues: Dictionary = {}
+
+
 static func poulie(g: Node3D, c: Vector3, R: float) -> void:
-	RemonteeKit.tube(g, RemonteeKit.arc(c, Vector3.RIGHT, Vector3.BACK, R - 0.05, 0.0, TAU, 56), 0.045, "caoutchouc", 8)
-	for dy in [-1.0, 1.0]:
-		RemonteeKit.tube(g, RemonteeKit.arc(c + Vector3(0, dy * 0.055, 0), Vector3.RIGHT, Vector3.BACK, R - 0.035, 0.0, TAU, 56), 0.022, "garniture", 6)
-	RemonteeKit.cylindre(g, R - 0.42, R - 0.07, 0.10, Transform3D(Basis.IDENTITY, c + Vector3(0, -0.08, 0)), "rouge_poulie", 56)
-	RemonteeKit.cylindre(g, R - 0.07, R - 0.42, 0.10, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.08, 0)), "rouge_poulie", 56)
-	RemonteeKit.cylindre(g, 0.34, 0.34, 0.40, Transform3D(Basis.IDENTITY, c), "rouge_carmin", 24)
-	for k in range(8):
-		var a: float = TAU * (k + 0.5) / 8.0
-		RemonteeKit.cylindre(g, 0.13, 0.13, 0.30, Transform3D(Basis.IDENTITY, c + Vector3(cos(a), 0, sin(a)) * R * 0.52), "rouge_carmin", 14)
+	if not _roues.has(R):
+		_roues[R] = _maillages_roue(R)
+	for e in _roues[R]:
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.mesh = e[0]
+		mi.material_override = RemonteeKit.mat(e[1])
+		mi.position = c
+		g.add_child(mi)
+
+
+## Surface de révolution autour de Y : `prof` = [rayon, hauteur], lue de l'axe vers le bord pour une face vue d'en dessous.
+static func _tour(st: SurfaceTool, prof: Array, n: int, o: Vector3 = Vector3.ZERO) -> void:
+	for k in range(prof.size() - 1):
+		var a: Vector2 = prof[k]
+		var b: Vector2 = prof[k + 1]
+		var t: Vector2 = (b - a).normalized()
+		for i in n:
+			var u: Vector2 = Vector2.from_angle(TAU * i / n)
+			var w: Vector2 = Vector2.from_angle(TAU * (i + 1) / n)
+			var q: Array = []
+			for e in [[a, u], [b, u], [b, w], [a, w]]:
+				var p: Vector2 = e[0]
+				var d: Vector2 = e[1]
+				q.append([o + Vector3(d.x * p.x, p.y, d.y * p.x), Vector3(d.x * t.y, -t.x, d.y * t.y)])
+			for m in [0, 2, 1, 0, 3, 2]:
+				st.set_normal(q[m][1])
+				st.add_vertex(q[m][0])
+
+
+static func _maillages_roue(R: float) -> Array:
+	const N: int = 88
+	var o: Array = []
+	var st: Dictionary = {}
+	for m in ["rouge_roue", "cercle_roue", "jante_roue", "noir_mat"]:
+		st[m] = SurfaceTool.new()
+		(st[m] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rt: float = 0.77 * R                 # cercle des trous
+	var ra: float = 0.67 * R
+	var rb: float = 0.87 * R
+	var r0: float = 0.050 * R                # trou ; bord roulé jusqu'à r1
+	var r1: float = 0.070 * R
+	var y: float = -0.115                    # dessous du voile
+	# moyeu, voile presque plat, puis le rouge au-delà du cercle clair
+	_tour(st["rouge_roue"], [Vector2(0.0, y - 0.09), Vector2(0.30, y - 0.09), Vector2(0.34, y - 0.05), Vector2(0.36, y - 0.012), Vector2(ra, y)], N)
+	_tour(st["rouge_roue"], [Vector2(rb, y), Vector2(0.938 * R, y), Vector2(0.944 * R, y - 0.010)], N)
+	_tour(st["cercle_roue"], [Vector2(0.944 * R, y - 0.010), Vector2(0.950 * R, y - 0.022), Vector2(0.957 * R, y - 0.016), Vector2(0.962 * R, y + 0.004)], N)
+	_tour(st["rouge_roue"], [Vector2(0.962 * R, y + 0.004), Vector2(R - 0.075, y + 0.018)], N)
+	# jante : flasque du bas, gorge au câble, flasque du haut
+	_tour(st["jante_roue"], [Vector2(R - 0.075, y + 0.018), Vector2(R - 0.070, y - 0.012), Vector2(R + 0.035, y - 0.012), Vector2(R + 0.055, y + 0.015), Vector2(R + 0.045, -0.060),
+		Vector2(R - 0.020, -0.024), Vector2(R - 0.026, 0.0), Vector2(R - 0.020, 0.024), Vector2(R + 0.045, 0.060), Vector2(R + 0.055, 0.105), Vector2(R + 0.035, 0.127), Vector2(R - 0.070, 0.127), Vector2(R - 0.075, 0.097)], N)
+	# dessus du voile, uni
+	_tour(st["rouge_roue"], [Vector2(R - 0.075, 0.097), Vector2(0.36, 0.105), Vector2(0.30, 0.20), Vector2(0.0, 0.20)], N)
+	# couronne percée
+	var sr: SurfaceTool = st["rouge_roue"]
+	for k in TROUS:
+		var a: float = TAU * k / TROUS
+		var ca: Vector2 = Vector2.from_angle(a) * rt
+		var bord: Array = []
+		for j in 4:                                       # secteur de la couronne, par le tour : bas, droite, haut, gauche
+			for i in 6:
+				var f: float = float(i) / 6.0
+				var h: float = PI / TROUS
+				var p: Vector2 = [Vector2(ra, lerpf(-h, h, f)), Vector2(lerpf(ra, rb, f), h), Vector2(rb, lerpf(h, -h, f)), Vector2(lerpf(rb, ra, f), -h)][j]
+				bord.append(Vector2.from_angle(a + p.y) * p.x)
+		var cercle: Array = []
+		for p in bord:
+			cercle.append(ca + ((p as Vector2) - ca).normalized() * r1)
+		for i in bord.size():
+			var i2: int = (i + 1) % bord.size()
+			# (sens relevé sur l'aire : la face regarde en bas)
+			for tri in [[bord[i], cercle[i], cercle[i2]], [bord[i], cercle[i2], bord[i2]]]:
+				var t0: Vector2 = tri[0]
+				var t1: Vector2 = tri[1]
+				var t2: Vector2 = tri[2]
+				if (t1 - t0).cross(t2 - t0) < 0.0:
+					var z: Vector2 = t1
+					t1 = t2
+					t2 = z
+				for p in [t0, t2, t1]:
+					sr.set_normal(Vector3.DOWN)
+					sr.add_vertex(Vector3((p as Vector2).x, y, (p as Vector2).y))
+		# bord roulé vers le dedans, puis fond noir ; `_tour` va vers l'axe : le profil est lu du fond au bord
+		var oc: Vector3 = Vector3(ca.x, 0, ca.y)
+		_tour(sr, [Vector2(r0, y + 0.070), Vector2(r0 * 1.02, y + 0.030), Vector2(lerpf(r0, r1, 0.35), y + 0.008), Vector2(r1, y)], 18, oc)
+		_tour(st["noir_mat"], [Vector2(0.0, y + 0.070), Vector2(r0, y + 0.070)], 14, oc)
+	RemonteeKit.mat("rouge_roue").metallic_specular = 0.22      # (peinture mate : le ciel la délavait en rose)
+	for m in st:
+		o.append([(st[m] as SurfaceTool).commit(), m])
+	return o

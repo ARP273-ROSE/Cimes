@@ -420,7 +420,7 @@
      ]
     ]
    ],
-   "hauteurs_pylones": [6.4, 16.0, 13.7, 16.1, 16.2, 14.7, 21.0, 21.0, 22.7, 25.0, 24.9, 24.4, 18.0, 24.0, 21.2, 22.0, 23.4, 18.5, 8.0]
+   "hauteurs_pylones": [6.4, 16.0, 13.7, 16.1, 16.2, 14.7, 21.0, 21.0, 22.7, 25.0, 24.9, 24.4, 11.7, 8.0, 7.8, 9.0, 13.0, 10.0, 8.0]
   }
  },
  "pistes_anciennes": [
@@ -711,22 +711,22 @@
   },
   "tcd6_perdrix": {
    "caisse": "annees70", "quai_aval": 1305.2, "quai_amont": 1788.0, "alt_cables": [[0, 1308.8], [18, 1791.7]],
-   "dessin_pylones": {"forme": "tripode", "matiere": "blanc_plaque", "numero_zero": true, "troncons": [{"de": 0, "a": 40, "forme": "fut", "matiere": "beton", "matelas": true}, {"de": 535, "a": 556, "forme": "tripode", "matiere": "blanc_plaque", "sans_potence": true}, {"de": 880, "a": 908, "forme": "tripode", "matiere": "blanc_plaque", "anemometre": true}, {"de": 1300, "a": 1900, "forme": "portique", "matiere": "acier_noir", "matelas": true}, {"de": 1900, "a": 4000, "forme": "suspendu", "matiere": "tole_brune"}]},
+   "dessin_pylones": {"forme": "tripode", "matiere": "blanc_plaque", "numero_zero": true, "troncons": [{"de": 0, "a": 40, "forme": "fut", "matiere": "beton", "matelas": true}, {"de": 535, "a": 556, "forme": "tripode", "matiere": "blanc_plaque", "sans_potence": true}, {"de": 880, "a": 908, "forme": "tripode", "matiere": "blanc_plaque", "anemometre": true}, {"de": 1300, "a": 1900, "forme": "portique", "matiere": "acier_noir", "matelas": true}, {"de": 1820, "a": 1860, "plaques": true}, {"de": 1900, "a": 4000, "forme": "suspendu", "matiere": "acier_noir"}]},
    "halles": {
     "aval": {"murs": [{"h": 3.4, "m": "crepi_gris"}, {"h": 2.7, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}], "avant": [{"h": 2.6, "m": "crepi_gris"}, {"h": 2.4, "m": "vitrage_sombre", "cadre": "bois_grise", "pas": 1.3}, {"h": 1.1, "dx": 0.5, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}],
      "ailes": [{"x": -17.3, "z": 16.2, "y": -2.8, "l": 19.0, "p": 31.0, "h": 8.85, "murs": [{"h": 1.1, "m": "bois_meleze", "cadre": "bois_fonce", "pas": 0.6}, {"h": 1.3, "m": "vitrage_sombre", "cadre": "bois_fonce", "pas": 2.4}, {"h": 0.4, "m": "beton"}, {"h": 0.7, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}, {"h": 3.5, "dx": 0.45, "m": "vitre", "cadre": "blanc_plaque", "pas": 1.5}, {"h": 1.85, "dx": 0.2, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.4}], "toit": "toit_bardeaux", "garage": {"y": 2.8, "voies": 6, "cabines": 0, "plein": [4.1, 8.0], "plein_m": "crepi_gris"}}],
      "socle": {"m": "crepi_gris", "brut": true, "rampe": [3.0, 0.12, 22.0], "porche": [23.0, 30.5]},
      "toit": "toit_bardeaux", "neige": true, "debord": 0.6, "charpente": "jaune_rail_use", "dedans": "crepi_use", "sol": "beton_use", "porte_cote": true},
-    "amont": {"murs": [{"h": 2.5, "m": "beton"}, {"h": 1.5, "m": "vitrage_sombre", "cadre": "beton", "pas": 2.4}, {"h": 2.1, "m": "beton", "cadre": "beton", "pas": 1.2}],
-     "ailes": [{"x": -15.4, "z": 25.6, "l": 15.0, "p": 12.4, "h": 4.6, "murs": [{"h": 4.6, "m": "beton", "cadre": "beton", "pas": 1.2}], "toit": "crepi_gris", "garage": {"y": 0.15, "voies": 4, "cabines": 0}}],
-     "galerie": {"cotes": [34.0, 5.4, 6.6, 1.0], "ouvert": 6.5, "bandes": [[0.44, 0.67], [0.754, 1.0]], "mur": "tole_creme", "bout": "tole_passee", "dessous": "tole_brune", "charpente": "jaune_rail_use", "jambes": "tole_brune", "chevalets": [[22.6, 26.0, 20.4]], "piles": [[17.0, 1.3, 1.6], [6.0, 5.0, 0.8]]},
+    "amont": {"murs": [{"h": 2.5, "m": "beton"}, {"h": 3.6, "m": "bois_grise", "cadre": "bois_grise", "pas": 0.6}],
+     "ailes": [{"x": -15.4, "z": 25.6, "l": 15.0, "p": 12.4, "h": 4.6, "murs": [{"h": 4.6, "m": "parpaing"}], "toit": "crepi_gris", "garage": {"y": 0.15, "voies": 4, "cabines": 0}}],
+     "galerie": {"cotes": [34.0, 5.4, 6.6, 1.0], "ouvert": 6.5, "bandes": [[0.44, 0.67], [0.754, 1.0]], "mur": "tole_creme", "bout": "tole_passee", "dessous": "tole_brune", "charpente": "jaune_rail_use", "jambes": "tole_brune", "chevalets": [[22.6, 26.0, 20.4]], "etais": [[11.5, 15.5], [9.0, 12.5], [6.5, 9.5]], "piles": [[17.0, 1.3, 1.6], [6.0, 5.0, 0.8]]},
      "details": [{"forme": "antenne", "mur": "gauche", "u": 0.15, "y": 6.0, "h": 4.0, "m": "galva_pylone"}, {"forme": "antenne", "mur": "fond", "u": 0.6, "y": 6.0, "h": 5.0, "m": "galva_pylone"}, {"forme": "garde_corps", "mur": "fond", "u": 0.0, "y": 6.6, "l": 5.0, "m": "galva_pylone"}],
-     "toit": "beton_use", "neige": true, "debord": 0.3, "charpente": "jaune_rail_use", "dedans": "crepi_use", "sol": "beton_use", "quai": "caoutchouc_pastilles", "porte_cote": true}},
+     "toit": "beton_use", "neige": true, "debord": 0.3, "charpente": "jaune_rail_use", "dedans": "parpaing", "interieur": "beton_1974", "sol": "beton_garage", "quai": "caoutchouc_pastilles", "porte_cote": true}},
    "marches": {"vitesses": [2.5, 3.4], "secours": 1.5, "vent": [15.0, 18.0]},
    "trainage": {"convoyage": 0.6, "contour": 1.0, "bas_lanceur": 2.9,
     "aval": {"montee": [4.1, 4.1, 4.1], "descente": [4.1, 4.1, 4.1], "massif": "moteur", "pupitre": [5.0, 3.0]},
     "amont": {"montee": [3.9, 9.3], "descente": [8.3, 4.5], "massif": "contrepoids", "pupitre": [21.0, 3.4], "panneau": ["EMBARQUEMENT", "STRICTEMENT", "INTERDIT"], "barre": [24.0, 5.0, 0.5], "galets": [5.0, 2], "poteaux": [14.0, 2.6]}},
-   "source_dessin": "photos et plans du reportage 1082 de remontees-mecaniques.net (cabine, pylônes P1 à P18, deux gares) ; photo aérienne IGN de 2004 pour l'emprise des gares et la longueur de la rallonge de tôle (34 m) ; toutes les hauteurs et les sections ESTIMÉES sur photos ; tapis de convoyage, rampes, machine, contrepoids, pupitres, pancarte et barre anti-balancement : plans et photos du même reportage, vitesses de son texte (0,6 m/s, 1 m/s, 2,9 m/s), longueurs des tapis prises sur ses plans à l'écart des voies (joint de la gare du haut : photo) ; quai et tapis au-dessus du béton, deuxième ligne de la pancarte : ESTIMÉS",
+   "source_dessin": "photos et plans du reportage 1082 de remontees-mecaniques.net (cabine, pylônes P1 à P18, deux gares) ; photo aérienne IGN de 2004 pour l'emprise des gares et la longueur de la rallonge de tôle (34 m) ; hauteurs des portiques P12 à P17 et écart de leurs pieds : ombres et pieds mesurés sur la photo aérienne IGN de 2004 (soleil à 47° ESTIMÉ, à 1,5 m près) ; les autres hauteurs et les sections ESTIMÉES sur photos ; plaques antigivre sur P17 seul : témoin de l'exploitation ; tapis de convoyage, rampes, machine, contrepoids, pupitres, pancarte et barre anti-balancement : plans et photos du même reportage, vitesses de son texte (0,6 m/s, 1 m/s, 2,9 m/s), longueurs des tapis prises sur ses plans à l'écart des voies (joint de la gare du haut : photo) ; quai et tapis au-dessus du béton, deuxième ligne de la pancarte : ESTIMÉS",
    "version": {
     "groupe": "perdrix",
     "nom": "PERDRIX : TÉLÉCABINE 1974", "nom_en": "PERDRIX: 1974 GONDOLA",

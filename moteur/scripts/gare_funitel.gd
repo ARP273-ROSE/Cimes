@@ -22,6 +22,7 @@ extends RefCounted
 ##    "verriere": matière du treillis   forme ouverte : toit vitré au-dessus des quais, "verriere_ronde": bool,
 ##    "vitres": bool   forme ouverte : longs pans vitrés sur un soubassement, une porte de chaque côté,
 ##    "pilotis": {"m": matière, "piles": [[z haut avant, z haut arrière, z pied avant, z pied arrière, demi-largeur au pied], …]}
+##    "interieur": "beton_1974" (GareBeton74 : plafond nervuré, poteaux) ;
 ##    "galerie": GareGalerie   long couloir de tôle en porte-à-faux devant la halle, la ligne passe dedans,
 ##    "sol", "sol_voie", "dedans": matières du quai (béton), du chemin des cabines, du parement intérieur des murs pleins,
 ##        gare suspendue : plancher d'acier au niveau du quai, piles en treillis jusqu'au sol, pas de remblai dessous,
@@ -647,7 +648,8 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 			b1["dx"] = dx * bas_h / h
 			for s in [[Vector2(-W, z0), Vector2(-R - PASSAGE, z0)], [Vector2(R + PASSAGE, z0), Vector2(W, z0)],
 					[Vector2(-R + PASSAGE, z0), Vector2(R - PASSAGE, z0)]]:
-				if (s[1] as Vector2).x - (s[0] as Vector2).x > 0.4:
+				# (couloir de tôle devant : la halle s'ouvre dessus d'un trait, sans trumeau entre les voies — vidéo d'arrivée)
+				if (s[1] as Vector2).x - (s[0] as Vector2).x > 0.4 and not (f.has("galerie") and (s[0] as Vector2).x < 0.0 and (s[1] as Vector2).x > 0.0):
 					_bande(n, s[0], s[1], Vector2(0, -1), y, e, b1)
 		if h - bas_h > 0.05:
 			var b2: Dictionary = b.duplicate()
@@ -677,6 +679,9 @@ static func _halle(lg: LigneRemontee, n: Node3D, f: Dictionary, aval: bool) -> v
 	if e_h >= 0.0:
 		y_g = H
 	var np: int = maxi(2, int(round((zf - z0) / 6.0)))
+	if String(f.get("interieur", "")) == "beton_1974":
+		GareBeton74.halle(n, W, H, z0, zf, np)
+		np = 0
 	for i in range(1, np):
 		var z: float = lerpf(z0, zf, float(i) / np)
 		RemonteeKit.boite_en(n, Vector3(2.0 * x_h, 0.34, 0.20), Vector3(0, H - 0.20, z), acier)

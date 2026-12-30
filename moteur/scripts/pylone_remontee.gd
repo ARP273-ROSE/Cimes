@@ -324,6 +324,7 @@ func _fut(r0: float, r1: float, y_tete: float) -> void:
 var a_echelle: bool = false
 var echelle_bas: Vector3 = Vector3.ZERO
 var echelle_haut: Vector3 = Vector3.ZERO
+var echelle_face: float = 1.0                # côté du grimpeur : +1 aval, −1 amont
 
 
 ## Point de l'échelle, ou de son prolongement vers le pied du mât (fût incliné), à l'altitude y.
