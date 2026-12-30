@@ -5847,6 +5847,9 @@ func tendre_perche(cible: Vector3, guidage: float = 1.0) -> void:
 	if _bras == null:
 		return
 	if _levier_tkd != null:
+		var np: RefCounted = LigneRemontee.PerchesNatives.outil()
+		if np != null and np.tendre(self, cible):
+			return
 		# douille arc-boutée ; anneaux et perche dans l'axe œil du levier → cible
 		serrage_tkd = move_toward(serrage_tkd, 1.0, 0.05)
 		poser_attache_tkd()

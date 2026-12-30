@@ -1055,7 +1055,7 @@ func _maj_skieurs_perches() -> void:
 		for c in RemonteesDomaine.compagnons.call(self):
 			if float(c[2]) > 0.2:
 				autres[int(c[0])] = float(c[2])
-	for i in range(_vehicules.size()):
+	for i in (_np.montantes(_vehicules, _au_magasin) if _np != null else range(_vehicules.size())):
 		if i == perche_joueur:
 			continue
 		if not is_instance_valid(_vehicules[i][0]):
@@ -1983,6 +1983,7 @@ func _construire_boucle(pauses: bool = false) -> void:
 		await _pause("boucle : raccords")
 	_boucle = PackedVector3Array()
 	_d_sommets = []
+	_np = null
 	_zones.clear()
 	var L: float = longueur_h()
 	var xm: float = _x_brin(true)
@@ -5336,8 +5337,17 @@ func _etape_gdscript(delta: float) -> void:
 	var t_boucle: float = (_tab_s.size() - 1) * 0.05
 	if _cadence_a_refaire:
 		_cadencer(delta, t_boucle)
-	for i in range(_vehicules.size() if nav.is_empty() else 0):
-		if tkd and _au_magasin[i] >= 0.0 or rangement != null and rangement.tient(self, i):
+	# (rien au garage : aucun véhicule n'est tenu ni caché, inutile de le demander pour chacun)
+	var garde: bool = rangement != null and rangement._masque
+	var natif: bool = tkd and not garde and _perches_natives()
+	if natif:
+		for i in _np.avancer(_vehicules, _au_magasin, vitesse * regime() * delta, s_debrayage()):
+			_au_magasin[i] = s_debrayage()
+			_vehicules[i][1] = s_debrayage()
+			retours_magasin += 1
+			_vides_tk.erase(i)
+	for i in range(_vehicules.size() if nav.is_empty() and not natif else 0):
+		if tkd and _au_magasin[i] >= 0.0 or garde and rangement.tient(self, i):
 			continue
 		var s: float = _vehicules[i][1]
 		# temps de parcours, pas distance cumulée : à grands pas (images longues, lignes lointaines), s += v·dt
@@ -5377,9 +5387,16 @@ func _etape_gdscript(delta: float) -> void:
 	# quatre, sans balancement ; près → chaque image
 	_tour = (_tour + 1) % 4
 	_lod_preparer()
+	if natif:
+		PerchesNatives.debut_image(self, _np)
+		if vue_active:
+			PerchesNatives.poser(self, _np, delta)
+			return
+	elif tkd and _perches_natives():
+		PerchesNatives.debut_image(self, _np)
 	var lod_change: bool = false
 	for i in range(_vehicules.size()):
-		if rangement != null and rangement.cache(self, i):
+		if garde and rangement.cache(self, i):
 			lod_change = rangement.cacher(self, i) or lod_change
 			continue
 		_corps_proche = true
@@ -6853,11 +6870,11 @@ func _galets() -> void:
 		return
 	_caler_galets()
 	var touches: Dictionary = {}
-	if _noyau != null and _noyau_valide():
+	if _noyau != null and _noyau_valide() or _np != null:
 		# recherche des véhicules au droit d'un pylône : noyau C++ (0,96 ms par
 		# image à Lanches en GDScript, 165 sièges × 15 pylônes)
 		_trier_pylones()
-		var t: PackedFloat32Array = _noyau.touches(_pyl_d, voie)
+		var t: Variant = _noyau.touches(_pyl_d, voie) if _noyau != null else _np.pres_pylones(_vehicules, _pyl_d, voie * 0.5)
 		var loin2: float = GALETS_ANIMES_JUSQUA * GALETS_ANIMES_JUSQUA
 		for j in range(0, t.size(), 3):
 			var q0: Array = _pyl[_pyl_tri[int(t[j])]]
@@ -7134,8 +7151,28 @@ func ecart_guides_tkd(d: float, montee: bool) -> float:
 var _gare_rail: TeleskiGare = null      # rail du magasin des TKD (_placer)
 
 
+## Perches des débrayables en ligne posées par le module C++ (PerchesNatives) ; null : au script.
+const PerchesNatives = preload("res://scripts/perches_natives.gd")
+var _np: RefCounted = null
+var _np_cle: Array = []
+var _np_air: int = -100000
+
+
+func _perches_natives() -> bool:
+	var cle: Array = [_pyl.size(), _boucle.size(), longueur_boucle, _n_appuis, _demi_appui_tk, PerchesNatives.desactive]
+	if _np == null and cle == _np_cle and not _d_sommets.is_empty():
+		return false              # (pas de module)
+	if _np == null or cle != _np_cle:
+		_np_cle = cle
+		_np_air = -100000
+		_np = PerchesNatives.de_ligne(self)
+	return _np != null
+
+
 func _placer(i: int) -> void:
 	var v: VehiculeRemontee = _vehicules[i][0]
+	if _np != null and _au_magasin[i] < 0.0 and _np.placer(v, v.meca_perche, _vehicules[i][1], _dt, _corps_proche, i == perche_joueur or _tires_tendues.has(i)):
+		return
 	# câble élastique : le véhicule pincé sur le câble suit son écart (s_pose)
 	var s: float = s_pose(i)
 	var signe_montee: float = signf(_x_brin(true))

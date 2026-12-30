@@ -390,6 +390,8 @@ static func oublier(v: VehiculeRemontee) -> void:
 ## (pylônes de virage) : le skieur suit la trace, il est encore dans l'ancienne direction quand la pince a tourné sur la
 ## poulie (27/12/2026 ; avant, il pivotait avec elle, 0,5 m de côté en deux images).
 static func arriere_tire(lg: LigneRemontee, v: VehiculeRemontee) -> Vector3:
+	if lg._np != null:
+		return lg._np.arriere(v, v.traction.x if v.traction != null else 0.0)
 	var a: Vector3 = v.global_transform.basis.z
 	if not lg.pylones.is_empty() and (lg.pylones[0] as Dictionary).has("x"):
 		var d: float = -v.position.z

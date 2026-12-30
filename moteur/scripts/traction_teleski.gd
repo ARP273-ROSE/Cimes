@@ -107,6 +107,12 @@ static func bilan(xa: float, dy: float, dl: float, pente: float, tkd: bool, n: i
 ## Équilibre établi (perche rencontrée en ligne, déjà tirée) : par dichotomie. dy0 : pince au-dessus de l'appui s'il
 ## était juste sous elle (x = 0) ; le sol descend de `pente` par mètre vers l'arrière.
 func etablir(dy0: float, pente: float, vc: float, tkd: bool, n: int) -> void:
+	var np: RefCounted = LigneRemontee.PerchesNatives.outil()
+	if np != null:
+		x = np.etablir(dy0, pente, tkd, n, oeil)
+		vs = maxf(vc, 0.0)
+		pret = true
+		return
 	var a: float = 0.0
 	var b: float = 12.0
 	for _k in range(24):
@@ -130,6 +136,14 @@ func partir(x0: float) -> void:
 ## Avance de dt : pince à (vc, vyc) m/s (horizontale, verticale), à dy au-dessus de l'appui, sol de pente `pente`.
 func pas(dt: float, vc: float, vyc: float, dy: float, pente: float, tkd: bool, n: int = 1) -> void:
 	if dt <= 0.0:
+		return
+	var nat: RefCounted = LigneRemontee.PerchesNatives.outil()
+	if nat != null:
+		var e: PackedFloat64Array = nat.pas_traction(x, vs, oeil, dt, vc, vyc, dy, pente, tkd, n)
+		x = e[0]
+		vs = e[1]
+		tension = e[2]
+		longueur = e[3]
 		return
 	var np: int = clampi(int(ceil(dt / PAS)), 1, 32)
 	var h: float = dt / np
