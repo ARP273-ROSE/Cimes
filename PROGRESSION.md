@@ -83,6 +83,7 @@
 - [ ] Patrullarve P2 (4,23° par galet, sans source pour le quai) ; Portes du Soleil avec décor HD : 368 paires de surfaces presque confondues, survols de Cases et Fontaines à 1,7 et 1,9 m, dalle amont des Prodains
 - [ ] R41 (q1_) anémomètres, girouettes et manches à air animés selon le vent réel, partout : pylône 8 de la Perdrix 1974, autres pylônes, gares de télésièges débrayables ; même valeur que celle qui ralentit la ligne
 - [ ] R47 (q1_) dameuses garées le jour : au moins une au pied de chaque groupe de remontées, dans les onze stations, conduisibles, hors pistes et hors files
+- [ ] R53 (pi30_) pince hors du câble (TCD10 de Tovière, vitesse réduite, près d'un pylône) : contrôle de toutes les lignes des onze stations, toutes situations, écart sous 2 cm ; pièces qui flottent à côté des cabines
 
 **2.8 Forêts et villages** (b30_)
 - [ ] arbres sur les toits et les routes, dans neuf packs HD : 1 981 seconds arbres sur un toit et 24 494 sur une route, plus 3 907 premiers arbres ; correctif dans le module C++, sans retéléchargement (b30_, en cours)
@@ -97,7 +98,7 @@
 - [ ] chargement, restes : gain du contrôle HD en parallèle ; une image de 1,2 s par chargement (la première ?) ; mémoire vive au pire 3,9 Go à Chamonix (à surveiller sur 8 Go) ; PC lent réel ; web : remontée voisine posée après l'écran
 - [ ] `ligne_remontee.gd` proche de sa taille limite : à découper
 - [ ] R51 (q2_) saccade légère du sol sous les skis alors que le PC n'est pas chargé : mesurer la régularité du défilement image par image, corriger la cause ; relevé de fluidité du 29/12 jamais arrivé au NAS : envoi à fiabiliser. Relevé retrouvé sur le PC : 29 images par seconde au Sancy, fil principal 24,5 ms dont remontées 17,3 ms, carte graphique 6 ms seulement ; cible : fil principal sous 10 ms (p95). Une tâche de la file tournait en même temps : à refaire au repos ; file en pause quand l'utilisateur joue
-- [ ] R52 (in30_) Tignes – Val d'Isère comme les autres stations : boutons d'arrêt du pupitre de nouveau utilisables partout ; ni son ni départ du funiculaire pendant le chargement ; même interface et même pupitre partout, sans rien perdre du funiculaire
+- [ ] R52 (in30_) Tignes – Val d'Isère comme les autres stations : boutons d'arrêt du pupitre de nouveau utilisables partout ; ni son ni départ du funiculaire pendant le chargement ; même interface et même pupitre partout, sans rien perdre du funiculaire. Cause commune : Tignes est la seule station lancée par le programme Qt de Perce-Neige (demande du 10/12) ; passage au moteur seul préparé, commit séparé, publié seulement après accord de l'utilisateur
 
 **2.10 Publier la 0.2.39** : journal, aide, empreintes, suite complète, onze paquets, onze pages, essai de mise à jour ET d'installation neuve sous Windows (jamais faite pour la 0.2.38), message à la session du funiculaire
 
