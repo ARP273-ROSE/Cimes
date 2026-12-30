@@ -77,8 +77,11 @@ def sabot(c, x, y, R, a0, a1, galets, o, l):
 
 def pylone(c, pres):
     """c : fût et sabot de la voie du fond ; pres : ce qui passe devant ses galets (sabot de notre voie, passerelle)."""
-    x, yt = PYLONE
-    pied, tete = 602.0, yt + 26.0
+    xs, yt = PYLONE
+    # le fût est sous le MILIEU du sabot, pas sous le sommet de son arc : la ligne monte vers la droite, l'arc penche
+    a0, a1 = -0.68, 0.20
+    x = xs + RAYON_PYLONE * (math.sin(a0) + math.sin(a1)) / 2
+    pied, tete = 602.0, yt + 37.0
     # massif de béton et neige au pied
     for s in (-1, 1):
         c.poly([(x + s * 21, pied - 6), (x + s * 39, pied - 6), (x + s * 42, pied + 12), (x + s * 18, pied + 12)], rgb('#4b557c') if s < 0 else rgb('#2b335a'))
@@ -125,12 +128,17 @@ def pylone(c, pres):
         c.ligne([(xe - 1.4, y), (xe + 1.4, y)], .5, rgb('#46527c'))
     for d in (-1.4, 1.4):
         c.ligne([(bord(1, y, False) + 3.0 + d, y) for y in ys], .55, rgb('#2a3358'))
+    # feu rouge, sur un mât derrière les câbles
+    poutre(c, (x + 3, yt - 13), (x + 3, tete), 1.5)
+    c.halo(x + 3, yt - 15, 11, rgb('#ff5a48', .55), n=16, anneaux=5)
+    c.disque(x + 3, yt - 14.5, 1.3, rgb('#ffb0a0'))
     # tête : caisson, consoles, passerelles
-    c.poly([(x - 13, tete - 1), (x + 17, tete - 1), (x + 13, tete + 8), (x - 9, tete + 8)], ACIER)
+    c.poly([(x - 14, tete - 1), (x + 17, tete - 1), (x + 12.5, tete + 8), (x - 9, tete + 8)], ACIER)
     for c, dx, dy, o, l in ((c, LOIN[0], LOIN[1], rgb('#141a33'), rgb('#39456f')), (pres, 0, 0, ACIER, ACIER_L)):
-        for xa, ya in ((-38, 21), (-20, 12), (6, 11)):
-            poutre(c, (x + dx + xa, yt + dy + ya), (x + dx * .4 + max(min(xa * .4, 8), -8), tete + 4), 2.2, o, l)
-        sabot(c, x + dx, yt + dy, RAYON_PYLONE, -0.68, 0.20, GALETS_PYLONE, o, l)
+        r = RAYON_PYLONE - SOUS_SABOT - DEMI_TRACTEUR - R_SUPPORT - 4.6      # le longeron des galets, porté par quatre jambes
+        for a, xb in ((-0.60, -11), (-0.36, -5), (-0.12, 5), (0.06, 11)):
+            poutre(c, (xs + dx + r * math.sin(a), yt + dy + RAYON_PYLONE - r * math.cos(a)), (x + dx * .4 + xb, tete + 3), 2.2, o, l)
+        sabot(c, xs + dx, yt + dy, RAYON_PYLONE, a0, a1, GALETS_PYLONE, o, l)
     y = tete - 1
     c.ligne([(x - 34, y), (x + 34, y)], 1.8, ACIER)
     for d in np.arange(-34, 35, 8.5):
@@ -138,11 +146,6 @@ def pylone(c, pres):
     for h in (4, 8):
         c.ligne([(x - 34, y - h), (x + 34, y - h)], .55, rgb('#4d5b8a'))
     c.poly(lisse([(x - 34, y - 1), (x - 20, y - 2.6), (x, y - 1.9), (x + 22, y - 2.8), (x + 34, y - 1), (x + 34, y - .2), (x - 34, y - .2)]), NEIGE)
-    # potence de maintenance et feu rouge
-    poutre(c, (x + 12, tete - 26), (x + 12, tete), 1.7)
-    c.ligne([(x + 12, tete - 26), (x - 10, tete - 31)], 1.2, ACIER)
-    c.halo(x + 12, tete - 29, 11, rgb('#ff5a48', .55), n=16, anneaux=5)
-    c.disque(x + 12, tete - 28.5, 1.3, rgb('#ffb0a0'))
 
 
 # --- gares --------------------------------------------------------------------------------------------------------------
