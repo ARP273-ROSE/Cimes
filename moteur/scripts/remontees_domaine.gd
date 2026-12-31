@@ -647,6 +647,10 @@ func _pylone_impose(lg: LigneRemontee, d: float, h_min: float, h_max: float) -> 
 		if bool((p as Dictionary).get("compo_estimee", false)):
 			n["compo_estimee"] = true
 			break
+	# (ligne aux hauteurs mesurées, « pylones_bas » : lui seul est à calculer ; sans cela elles étaient toutes oubliées et
+	# la ligne entière recalculée — Blanchets, 15 pylônes mesurés sur 21 déplacés de plus de 1 m)
+	if lg.pylones_bas():
+		n["h_calcul"] = true
 	# (axe coudé : écart à l'axe interpolé entre les voisins, comme PYLONES_AJOUTES)
 	if not py.is_empty() and (py[0] as Dictionary).has("x"):
 		var k: int = 0

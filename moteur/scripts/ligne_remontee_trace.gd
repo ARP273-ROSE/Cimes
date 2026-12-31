@@ -432,7 +432,9 @@ func _hauteurs_mixtes() -> bool:
 	for p in pylones:
 		if bool((p as Dictionary).get("h_calcul", false)):
 			calculees += 1
-		elif (p as Dictionary).has("h") and bool((p as Dictionary).get("compo_estimee", false)):
+		# (« pylones_bas » : une hauteur mesurée est tenue même quand les galets viennent d'une fiche ; un seul pylône
+		# inconnu, ou intercalé pour la garde, faisait recalculer toute la ligne — Charlanon, 11,8 m mesurés, 15,2 posés)
+		elif (p as Dictionary).has("h") and (bool((p as Dictionary).get("compo_estimee", false)) or _mesure(p)):
 			donnees += 1
 		else:
 			return false
