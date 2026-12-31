@@ -13,7 +13,13 @@ while read -r a; do
   case " $GARDER " in *" $a "*) continue ;; esac
   case "$a" in cimes-maj-*-"$V".zip) continue ;; esac
   echo "retire $a"
-  gh release delete-asset "v$V" "$a" -R "$R" --yes
+  # (GitHub répond parfois « HTTP 500 » à un effacement : quatre essais, espacés ; un fichier déjà parti compte comme retiré)
+  n=1
+  until gh release delete-asset "v$V" "$a" -R "$R" --yes < /dev/null; do
+    gh release view "v$V" -R "$R" --json assets --jq '.assets[].name' < /dev/null > "$T/encore" && ! grep -qxF "$a" "$T/encore" && break
+    [ "$n" -ge 4 ] && { echo "impossible de retirer $a" >&2; exit 1; }
+    sleep $((n * 5)); n=$((n + 1))
+  done
 done < "$T/actifs"
 # empreintes : seulement celles des fichiers restants
 gh release download "v$V" -R "$R" -p SHA256SUMS -D "$T"
