@@ -198,3 +198,5 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] `banc_degagement` avec `--hd-niveau=1 --relief-fin` ; sol laser lissé au mètre près des murets.
 - [ ] Descentes rejouées (`fantomes.bin`) : refaire `dameuses.json` avec `placer_dameuses.py`, aucune place à moins de 9 m d'une descente.
 - [ ] Télésiège ou télécabine à virage : `axe_sur_pylones` et `pylones_geo` de chaque pylône ; un pylône collé à une gare est la batterie de nez du jeu, il ne va pas dans la liste ; passer `banc_siege_virage`. Sans laser d'époque : hauteurs d'après les ombres d'une photo aérienne IGN.
+- [ ] Télécabine pulsée : un ou deux câbles (`pulse.monocable`), boucle ou va-et-vient (`va_et_vient`), vraie largeur de voie, `longueur_gare`, quai entre les voies (`quai_central`), gare de plain-pied avec le sol du jeu ; temps d'image mesuré debout sur le quai, train arrêté.
+- [ ] Gare d'après photos : regarder face, arrière ET côté avant de dessiner la charpente ; chaque appui doit porter quelque chose.
