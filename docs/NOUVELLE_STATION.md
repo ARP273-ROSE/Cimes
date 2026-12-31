@@ -375,6 +375,7 @@ incertitude et confiance ; sous le seuil, rien n'est proposé et la ligne est li
 
     python outils/releve_pylones_laser.py lire RELEVE_COMPLETE --fiches target/fiches/fiches.json --complement outils/complements/X.json --sortie p.json --figure DOSSIER
     python outils/releve_pylones_laser.py appliquer p.json outils/complements/X.json --sortie ESSAI/X.json
+    python outils/releve_pylones_laser.py bas RELEVE_COMPLETE outils/complements/X.json --lignes a,b --sortie ESSAI/X.json   # sans mesure sûre : au plus bas, voie et masse du type (ESTIMÉ)
     (paquet d'essai, banc_audit_pylones --strict, puis `ceder p.json JOURNAL` et recommencer tant qu'il relève une hauteur)
 
 `ceder` relève un pylône mesuré là où le relief du jeu (maille de 25 m) monte plus que le terrain ; la mesure reste dans `sources`.

@@ -201,6 +201,8 @@ def _voie_du_type(famille, places, an=0):
         return 4.0, 7.6
     if famille == "telesiege_fixe":
         return (2.6, 4.0) if places <= 2 else (3.4, 5.2) if places == 3 else (3.9, 5.6)
+    if famille == "telecabine":
+        return 4.5, 7.6              # (4,6 à 4,8 m aux Bruyères et à Bijolin, câble et têtes d'accord)
     return (4.0, 6.6) if places <= 4 else (4.8, 7.6)
 
 
