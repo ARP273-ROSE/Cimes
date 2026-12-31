@@ -244,6 +244,8 @@ func _ouvrir_cuite(chemin: String) -> String:
 	var id_v: String = String((sommaire as Dictionary).get("station", "")).to_lower()
 	DonneesStation.id_station = id_v if RegEx.create_from_string("^[a-z0-9-]{1,48}$").search(id_v) != null else ""
 	VersionsRemontees.station = DonneesStation.id_station
+	# (salons du jeu à plusieurs, liés à la station : la page web ne la disait pas, et ne voyait pas ceux du PC ; 31/12/2026)
+	ReseauClient.station_jeu = DonneesStation.id_station
 	_versions_cuites((sommaire as Dictionary).get("versions"), fichiers, noms, dossier)
 	DonneesStation.vider()
 	if not DonneesStation.charger_texte((fichiers["domaine.json"] as PackedByteArray).get_string_from_utf8(), "station cuite"):

@@ -384,8 +384,10 @@ def test_salon_lie_a_sa_station():
     assert r.trouver(s3v.code, "les-3-vallees") is s3v
     with pytest.raises(S.Refus):
         r.trouver(s3v.code, "vallee-de-chamonix")
-    with pytest.raises(S.Refus):
-        r.trouver(s3v.code, "")
+    # station inconnue (pages web jusqu'à la 0.2.41) : admise, dans les deux sens (31/12/2026)
+    assert r.trouver(s3v.code, "") is s3v
+    web = r.creer("")
+    assert r.trouver(web.code, "les-3-vallees") is web
     assert r.ouverts()[0]["station"] == "les-3-vallees"
 
 
@@ -407,7 +409,13 @@ def test_liste_filtree_par_station():
     assert mien.code not in [e["code"] for e in r.ouverts()]
     assert [e["code"] for e in r.ouverts("praz-de-lys")] == [mien.code]
     assert len(r.ouverts("les-3-vallees")) == S.LISTE_MAX
-    assert r.ouverts("") == []
+    # station inconnue : elle voit les salons, sans leur station (le jeu écarterait un salon d'une autre que la sienne)
+    vus = r.ouverts("")
+    assert len(vus) == S.LISTE_MAX and all("station" not in e for e in vus)
+    web = r.creer("")
+    web.entrer(200, "W", [1, 0, 0], None, hote=True)
+    assert {"code": web.code, "hote": "W", "n": 1} in r.ouverts("praz-de-lys")
+    assert mien.code not in [e["code"] for e in r.ouverts("les-3-vallees")]
 
 
 def test_creations_limitees_par_origine():

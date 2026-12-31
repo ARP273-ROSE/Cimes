@@ -104,6 +104,12 @@ def station_propre(v) -> str:
     return v
 
 
+def stations_compatibles(a: str, b: str) -> bool:
+    """Même station, ou l'une des deux inconnue : jusqu'à la 0.2.41, les pages web ne disaient pas la leur, et un joueur
+    en page web ne voyait pas les salons du PC (retour d'utilisateur du 31/12/2026). Deux stations connues : jamais mêlées."""
+    return a == b or "" in (a, b)
+
+
 def valider(brut: str | bytes) -> dict:
     """Message d'un client → dictionnaire reconstruit (seuls les champs connus, bornés), ou Refus."""
     if isinstance(brut, (bytes, bytearray)):
@@ -345,7 +351,7 @@ class Registre:
         s = self.salons.get(code)
         if s is None:
             raise Refus("salon inconnu")
-        if station is not None and s.station != station:
+        if station is not None and not stations_compatibles(s.station, station):
             raise Refus("autre station")
         return s
 
@@ -354,10 +360,16 @@ class Registre:
         l'hôte, nombre de joueurs — rien d'autre. Station donnée : ceux de cette station seulement."""
         self.purger()
         out = [s for s in self.salons.values() if s.membres and len(s.membres) < JOUEURS_MAX
-               and (station is None or s.station == station)]
+               and (station is None or stations_compatibles(s.station, station))]
         out.sort(key=lambda s: s.cree, reverse=True)
-        return [{"code": s.code, "hote": s.membres[s.hote]["nom"] if s.hote in s.membres else "?",
-                 "n": len(s.membres), "station": s.station} for s in out[:LISTE_MAX]]
+        sortie = []
+        for s in out[:LISTE_MAX]:
+            e = {"code": s.code, "hote": s.membres[s.hote]["nom"] if s.hote in s.membres else "?",
+                 "n": len(s.membres), "station": s.station}
+            if station is not None and s.station != station:
+                del e["station"]           # (le jeu écarte un salon d'une autre station que la sienne, pas un salon qui n'en dit rien)
+            sortie.append(e)
+        return sortie
 
     def purger(self) -> int:
         now = self.h()
