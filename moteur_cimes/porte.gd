@@ -705,7 +705,7 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		if (v as Dictionary).get("groupe_son") is String and String(v["groupe_son"]) in ["pano", "p74"]:
 			e["groupe_son"] = String(v["groupe_son"])
 		# modèle des gares d'un télésiège fixe (GareCarenage._fixe) : liste fermée
-		if (v as Dictionary).get("modele_gares") is String and String(v["modele_gares"]) in ["delta_estacade"]:
+		if (v as Dictionary).get("modele_gares") is String and String(v["modele_gares"]) in ["delta_estacade", "delta_amont"]:
 			e["modele_gares"] = String(v["modele_gares"])
 		# siège d'un télésiège fixe 4 places relevé en photo (LigneRemontee._modele_siege) : liste fermée
 		if (v as Dictionary).get("siege") is String and String(v["siege"]) in ["fixe_4b", "fixe_2_cintre"]:
@@ -1278,7 +1278,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			# (completer_station.py)
 			var r: Dictionary = {}
 			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "halles", "dessin_pylones", "chalet_oppose", "pulse", "livree_b", "quai_aval", "quai_amont", "gare_haute", "caisse", "trainage",
-					"masse_vehicule", "tension_cable", "pylones_bas", "raison_plafond"]:
+					"masse_vehicule", "tension_cable", "pylones_bas", "raison_plafond", "numeros_pylones"]:
 				if (cables[cle_c] as Dictionary).has(k):
 					r[k] = cables[cle_c][k]
 			if not r.is_empty():
@@ -2388,7 +2388,7 @@ static func _dessin_pylone(v: Variant, entier: bool) -> Dictionary:
 	var mc: Variant = v.get("manchon")
 	if mc is Array and (mc as Array).size() == 2 and _nombre_dans(mc[0], 0.1, 2.0) and _nombre_dans(mc[1], 0.5, 15.0):
 		e["manchon"] = [float(mc[0]), float(mc[1])]
-	for k in ["caisson", "croix", "biais", "matelas", "sans_potence", "plaques", "anemometre", "numero_zero", "bouts"]:
+	for k in ["caisson", "croix", "biais", "matelas", "sans_potence", "plaques", "anemometre", "numero_zero", "bouts", "galets_inclines"]:
 		if v.get(k) is bool:
 			e[k] = v[k]
 	# (grand pylône à cadres : PyloneCadres)

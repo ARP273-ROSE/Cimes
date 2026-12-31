@@ -3170,6 +3170,8 @@ func _poser_pylones() -> void:
 		if axe_coude:
 			# tourné sur la bissectrice du coude (un pylône de déviation : la traverse d'équerre aux deux portées)
 			py.rotation.y = -(cap_axe(d - 2.0) + cap_axe(d + 2.0)) * 0.5
+			if bool(py.dessin.get("galets_inclines", false)):
+				_pencher_galets(py, i, d)
 		py.name = "P%d" % (i + 1)
 		# support dessiné par un édifice de la station (pylône suspendu, bâtiment-pylône) : le générique ne se voit pas
 		if i in (reglage("pylones_batis", []) as Array):
@@ -3202,6 +3204,22 @@ func _poser_pylones() -> void:
 	for aval in [true, false]:
 		_batterie_gare(aval)
 		await _pause("batteries des gares")
+
+
+## Galets penchés d'un pylône de virage : l'axe du train suit la résultante de la cassure en plan et de la cassure verticale
+## du câble. Le galet reste du côté intérieur du virage, sous le câble (support) ou dessus (compression).
+const PENCHE_MAXI: float = deg_to_rad(30.0)
+
+
+func _pencher_galets(py: PyloneRemontee, i: int, d: float) -> void:
+	# (cap > 0 vers +X : virage à droite quand il croît ; l'arrondi du coude tient dans ±B_COUDE)
+	var plan: float = cap_axe(d + B_COUDE + 1.0) - cap_axe(d - B_COUDE - 1.0)
+	if absf(plan) < 0.002:
+		return
+	for montee in [true, false]:
+		var dev: float = deviation_pylone(i, montee)
+		var a: float = clampf(atan2(plan, maxf(absf(dev), 0.02)), -PENCHE_MAXI, PENCHE_MAXI)
+		py.penche[montee] = -a if dev < 0.0 else a
 
 
 ## Ligne pulsée à câble porteur dont le pylône est dessiné (réglage « pylones », PyloneTphAncien) : sabots sous les
@@ -7449,3 +7467,5 @@ func _axe_nuanceur(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("axe_d", ad)
 	m.set_shader_parameter("axe_x", ax)
 	m.set_shader_parameter("n_axe", n)
+	# (monocâbles à sièges ou cabines seulement : téléskis et va-et-vient à axe coudé pas mesurés, laissés comme ils étaient)
+	m.set_shader_parameter("axe_suivi", 1.0 if axe_coude and not (teleski() or vaetvient() or tricable() or funitel()) else 0.0)

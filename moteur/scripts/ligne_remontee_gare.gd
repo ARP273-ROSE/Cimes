@@ -1718,7 +1718,7 @@ func _cabine_conducteur(g: Node3D, _znez: float, dz: float, aval: bool) -> void:
 		var sxc: float = signf(_x_brin(aval))
 		var op: Vector3 = c + Vector3(sxc * 2.9, 0, 0)
 		Abords.portique_sortie(g, op, op + Vector3(sxc * 0.2, 0, -signf(dz) * 2.8), -sxc)
-	if GareTsfRenvoi.ici(self, aval):
+	if GareTsfRenvoi.ici(self, aval) or GareDelta.voulue(self):
 		GareTsfRenvoi.cabanon(g, c, signf(_x_brin(aval)), signf(dz))
 	elif not aval and GareTsd.ancienne(self):
 		Cabanes.motrice(self, g, c, signf(_x_brin(aval)), signf(dz))
@@ -1909,7 +1909,8 @@ func _collisions_fixes() -> void:
 		var d: float = float(pylones[i]["d"])
 		# (au sol affiché, comme le fût dessiné : sur le profil de la ligne, le massif du P7 de Brévières, au bord du
 		# remblai du palier des Boisses, flottait 4 m au-dessus du sol — banc des garde-fous, 25/11/2026)
-		var t: float = minf(terrain(d), _sol(0.0, -d))
+		var dx: float = decalage_axe(d)            # (ligne à virage : le fût est sous l'axe coudé, pas sur la droite des gares)
+		var t: float = minf(terrain(d), _sol(dx, -d))
 		var h: float = _tetes[i] - t - (PyloneRemontee.DESSUS_TRAVERSE_COMPRESSION if _compression(pylones[i]) else _dessus_traverse())
 		if tricable():
 			h = _tetes[i] - t - 3.0
@@ -1918,6 +1919,11 @@ func _collisions_fixes() -> void:
 		var e_c: float = 4.0
 		var fd: Dictionary = {} if funitel() else PyloneFunitel.fiche(reglage("dessin_pylones", {}), d)
 		var fo: String = PyloneTripode.forme(fd)
+		if fo == "deux_futs":
+			for j in PyloneTripode.tubes(voie):
+				var pj: Vector2 = Vector2(dx, -d) + Vector2(j.x, 0.0).rotated((cap_axe(d - 2.0) + cap_axe(d + 2.0)) * 0.5)
+				boite.call(Vector3(0.6, 9.0, 0.6), Vector3(pj.x, t + 3.5, pj.y))
+			continue
 		if fo in ["portique", "suspendu"]:
 			# (portique d'un monocâble : ses quatre jambes, rien dans l'axe ; poutre portée par la gare : rien au sol)
 			for j in (PyloneTripode.jambes(voie, _tetes[i] - t + PyloneTripode.H_POUTRE) if fo == "portique" else []):
@@ -1927,8 +1933,8 @@ func _collisions_fixes() -> void:
 		var pd: Vector3 = _pied_pylone(d, t, h, incl)
 		if pd == Vector3.ZERO:
 			incl = 0.0
-		var haut_c: Vector3 = Vector3(0, t + h, -d)
-		var bas_c: Vector3 = Vector3(0, t, -d) + pd
+		var haut_c: Vector3 = Vector3(dx, t + h, -d)
+		var bas_c: Vector3 = Vector3(dx, t, -d) + pd
 		var base_c: Basis = Basis(Vector3.RIGHT, incl)
 		var cs_m: CollisionShape3D = CollisionShape3D.new()
 		var bm: BoxShape3D = BoxShape3D.new()
@@ -1998,7 +2004,11 @@ func _collisions_fixes() -> void:
 			continue
 		# colonnes du carénage et cabine du conducteur (téléski : portique
 		# hors de la trace, pas de colonne)
-		if not teleski() and not (alpha != null and alpha.aval == aval):       # (gare alpha : rien sous la poulie)
+		var delta: bool = not aval and GareDelta.voulue(self)
+		if delta:
+			for q_d in GareDelta.collisions(self):
+				boite.call(q_d[0], (q_d[1] as Vector3) + Vector3(0, y0, 0))
+		if not teleski() and not delta and not (alpha != null and alpha.aval == aval):       # (gare alpha : rien sous la poulie)
 			# (gare ancienne à toit en berceau : une seule jambe, au quai ; rien sous la poulie, donc pas de collision là)
 			if trainage != null:
 				var ms: Array = trainage.massif(aval)
@@ -2031,6 +2041,7 @@ func _collisions_fixes() -> void:
 
 
 const GareAlpha: GDScript = preload("res://scripts/gare_alpha.gd")
+const GareDelta: GDScript = preload("res://scripts/gare_delta.gd")       # motrice et tension « Delta » en haut (réglage « modele_gares »)
 var alpha: RefCounted = null            # GareAlpha : motrice et tension sur un chariot (réglage « gare_alpha »)
 var _portillons_gares: Array = []      # [aval, [vantaux], [formes de collision], t depuis passage, x précédent]
 
@@ -2444,7 +2455,7 @@ func _bati_fixe(g: Node3D, c: Vector3, aval: bool, rayons_tkd: bool, potence: bo
 		RemonteeKit.boite_en(g, Vector3(2.0, 0.9, 2.2), c + Vector3(0, 1.17, 0), "galva_pylone")
 	if teleski():
 		pass         # (TKD : moteur sur la charpente du départ, contrepoids au fût de l'arrivée — TeleskiGare)
-	elif GareAlpha.cote(self) != "":
+	elif GareAlpha.cote(self) != "" or GareDelta.voulue(self):
 		pass         # (gare alpha : moteur et vérins sur son chariot ; à l'autre bout, simple renvoi)
 	elif aval:
 		# chariot de tension : glissières et vérin vers l'arrière de la gare
@@ -2491,7 +2502,7 @@ func _roue_ajouree(g: Node3D, c: Vector3, R: float) -> void:
 
 
 func _poulie_ajouree(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
-	if GareTsfRenvoi.ici(self, aval):
+	if GareTsfRenvoi.ici(self, aval) or GareDelta.voulue(self):
 		GareTsfRenvoi.roue(self, g, c, R)
 		return
 	_roue_ajouree(g, c, R)
@@ -3256,6 +3267,7 @@ func _batterie_gare(aval: bool) -> void:
 		# (les deux brins sont dessinés à ±voie/2 en x du repère de la ligne : en biais, ils ne sont plus qu'à
 		# voie·cos(cap) l'un de l'autre perpendiculairement — à voie, les galets débordaient de 21 mm, banc_batteries)
 		py.voie = voie * cos(py.rotation.y)
+	py.sans_fut = not aval and GareDelta.voulue(self)       # (portée par le premier cadre de la gare)
 	py.name = "Batterie%s" % ("Aval" if aval else "Amont")
 	var y_b0: float = py.position.y + py.hauteur_cable()
 	for brin in [true, false]:

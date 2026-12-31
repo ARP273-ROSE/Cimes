@@ -74,6 +74,22 @@ var cable_repos: Dictionary = {}
 ## Brin → Callable(z) : écart latéral du câble à l'axe de la tête (repère de la tête), pour les pylônes et batteries d'une
 ## ligne coudée, où le câble s'arrondit en plan sur le train ; les paires y sont décalées et tournées d'autant.
 var cable_lat: Dictionary = {}
+## Pylône de virage d'une ligne à axe coudé (« galets_inclines » du dessin) : angle (rad, autour de la ligne) dont chaque
+## train se penche pour pousser le câble dans le sens de la résultante, virage en plan et cassure verticale composés
+## (LigneRemontee._pencher_galets). Les galets tournent autour du câble : la gorge ne le quitte pas.
+var penche: Dictionary = {}
+## Batterie de nez portée par la gare elle-même : ni massif ni fût.
+var sans_fut: bool = false
+
+
+func penche_galets(montee: bool) -> float:
+	return float(penche.get(montee, 0.0))
+
+
+## Bascule de `phi` autour du câble, dans le repère d'une paire (le câble passe à `s`·dist sous ou sur son axe).
+func _bascule(phi: float, s: float) -> Transform3D:
+	var c: Vector3 = Vector3(0, -s * (r_galet + R_CABLE + 0.11), 0)
+	return Transform3D(Basis.IDENTITY, c) * Transform3D(Basis(Vector3.BACK, phi), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -c)
 
 const Matelas: GDScript = preload("res://scripts/matelas_pylone.gd")
 const VirageTkd: GDScript = preload("res://scripts/virage_tkd.gd")
@@ -205,8 +221,9 @@ func _debut_construction() -> Array:
 		# porte les deux trains (avant : un poteau sous chaque train, dans le
 		# passage des sièges — retour d'utilisateur, 24/10/2026)
 		# (compression comprise : sans poteau, ses galets restaient en lévitation au-dessus du sol)
-		_massif(0.40)
-		RemonteeKit.cylindre(self, 0.36, 0.32, hauteur - 0.4, Transform3D(Basis.IDENTITY, Vector3(0, (hauteur - 0.4) * 0.5, 0)), "peinture_gris", 18)
+		if not sans_fut:
+			_massif(0.40)
+			RemonteeKit.cylindre(self, 0.36, 0.32, hauteur - 0.4, Transform3D(Basis.IDENTITY, Vector3(0, (hauteur - 0.4) * 0.5, 0)), "peinture_gris", 18)
 		RemonteeKit.boite_en(self, Vector3(voie + 0.55, 0.40, 0.42), Vector3(0, hauteur - 0.20, 0), "peinture_gris")
 		for montee in [true, false]:
 			_train(montee)
@@ -542,8 +559,13 @@ func _train_galets(montee: bool) -> Array:
 			piv.position = base_pos
 			piv.rotation.x = base_rot
 			tete.add_child(piv)
+			var phi: float = penche_galets(montee)
 			# même écartement, même sens : même maillage, partagé (MeshMerge.poser_partage)
-			if not MeshMerge.poser_partage(piv, "paire|%.1f|%.3f|%d|%.0f" % [s, zb - za, int(modele_2026), ext]):
+			var cle_p: String = "paire|%.1f|%.3f|%d|%.0f" % [s, zb - za, int(modele_2026), ext]
+			if phi != 0.0:
+				cle_p += "|%.4f" % phi
+				piv.set_meta("penche", phi)
+			if not MeshMerge.poser_partage(piv, cle_p):
 				RemonteeKit.galet(piv, Vector3(0, -s * 0.11, za - zp), R_GALET, 0.10, "moyeu", "garniture", modele_2026)
 				if zb != za:
 					RemonteeKit.galet(piv, Vector3(0, -s * 0.11, zb - zp), R_GALET, 0.10, "moyeu", "garniture", modele_2026)
@@ -561,18 +583,27 @@ func _train_galets(montee: bool) -> Array:
 					RemonteeKit.boite_en(piv, Vector3(0.012, 0.26, 0.10), Vector3(ext * 0.15, -s * 0.11 + s * 0.06, 0.0), "galva_patine")
 					RemonteeKit.boite_en(piv, Vector3(0.10, 0.012, 0.10), Vector3(ext * 0.20, -s * 0.11 - s * 0.07, 0.0), "galva_patine")
 				RemonteeKit.cylindre(piv, 0.035, 0.035, 0.26, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3.ZERO), "acier_noir", 8)
+				if phi != 0.0:
+					for q in piv.get_children():
+						(q as Node3D).transform = _bascule(phi, s) * (q as Node3D).transform
 			mobiles.append(piv)
 			(_paires[montee] as Array).append([piv, base_pos, base_rot, za, zb, s])
 			pivots.append(zp)
 			k2 += 1 if seul else 2
+		var porte_tr: Node3D = tete
+		if penche_galets(montee) != 0.0:
+			porte_tr = Node3D.new()                # (palonniers et détails : penchés avec leurs galets)
+			porte_tr.name = "Penche"
+			porte_tr.rotation.z = penche_galets(montee)
+			tete.add_child(porte_tr)
 		if ecart_funitel > 0.0 and style != "gare":
 			_piv_funitel[s] = _palonniers_funitel(tete, (_paires[montee] as Array).slice(-pivots.size()), s, ext)
 		elif s > 0.0 and not dessous.is_empty() and pivots.size() == 2 and float(pivots[0]) > float(dessous[0]) and float(pivots[1]) < float(dessous[-1]):
-			_bras_contre_galets(tete, pivots, dessous, y_axe, ext)
+			_bras_contre_galets(porte_tr, pivots, dessous, y_axe, ext)
 		else:
-			_palonniers(tete, pivots, y_axe, s)
+			_palonniers(porte_tr, pivots, y_axe, s)
 		if modele_2026 and s > 0.0:
-			_details_compression(tete, zs, y_axe, s, ext, (_paires[montee] as Array).slice(-pivots.size()))
+			_details_compression(porte_tr, zs, y_axe, s, ext, (_paires[montee] as Array).slice(-pivots.size()))
 	return [x, tete, dessous, dessus, dy, ext, L]
 
 
@@ -778,6 +809,7 @@ func _train_structure(c: Array) -> void:
 	# console : de la traverse au pivot de la poutre maîtresse (support)
 	var y_trav: float = hauteur - hauteur_cable()           # dessus de traverse, repère de la tête
 	var x_cons: float = -ext * (RETRAIT_TRAVERSE - 0.11)
+	var pen: Basis = Basis(Vector3.BACK, penche_galets(signf(x) == signf(_x_brin(true))))
 	if _tsd:
 		# (tête du modèle : consoles jusqu'au pivot du bout de sa traverse)
 		var P: Vector3 = tete.transform.affine_inverse() * (_xf_tete * _tsd_bras(tete, _y_h_tsd))
@@ -789,9 +821,9 @@ func _train_structure(c: Array) -> void:
 		var y_piv: float = -dy - 0.36
 		var xc: float = x_cons
 		RemonteeKit.boite_en(tete, Vector3(0.22, absf(y_trav - y_piv) + 0.10, 0.30), Vector3(xc, (y_trav + y_piv) * 0.5, 0), "galva_pylone")
-		RemonteeKit.poutre(tete, Vector3(xc, y_piv, 0), Vector3(ext * 0.05, y_piv, 0), 0.24, 0.30, "galva_pylone", Vector3.UP)
-		RemonteeKit.poutre(tete, Vector3(xc, y_trav + 0.05, 0), Vector3(-ext * 0.05, y_piv - 0.10, 0), 0.10, 0.20, "galva_pylone")
-		RemonteeKit.cylindre(tete, 0.07, 0.07, 0.36, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(0, y_piv, 0)), "acier_noir", 12)
+		RemonteeKit.poutre(tete, Vector3(xc, y_piv, 0), pen * Vector3(ext * 0.05, y_piv, 0), 0.24, 0.30, "galva_pylone", Vector3.UP)
+		RemonteeKit.poutre(tete, Vector3(xc, y_trav + 0.05, 0), pen * Vector3(-ext * 0.05, y_piv - 0.10, 0), 0.10, 0.20, "galva_pylone")
+		RemonteeKit.cylindre(tete, 0.07, 0.07, 0.36, Transform3D(pen * Basis(Vector3.FORWARD, PI * 0.5), pen * Vector3(0, y_piv, 0)), "acier_noir", 12)
 	var demi: float = maxf(0.7, L * 0.5 + 0.25)
 	# (batterie de nez de gare, compression comprise : accrochée comme en ligne — avant, une suspente qui montait au-dessus
 	# du câble jusqu'à un portique inexistant, et le poteau s'arrêtait sous le câble ; retour d'essai PWA du 01/12/2026 :
@@ -804,9 +836,9 @@ func _train_structure(c: Array) -> void:
 		var y_pc: float = dy + 0.36
 		var xc2: float = x_cons
 		RemonteeKit.boite_en(tete, Vector3(0.22, absf(y_pc - y_trav) + 0.10, 0.30), Vector3(xc2, (y_trav + y_pc) * 0.5, 0), "galva_pylone")
-		RemonteeKit.poutre(tete, Vector3(xc2, y_pc, 0), Vector3(ext * 0.05, y_pc, 0), 0.24, 0.30, "galva_pylone", Vector3.UP)
-		RemonteeKit.poutre(tete, Vector3(xc2, y_trav - 0.05, 0), Vector3(-ext * 0.05, y_pc + 0.10, 0), 0.10, 0.20, "galva_pylone")
-		RemonteeKit.cylindre(tete, 0.07, 0.07, 0.36, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(0, y_pc, 0)), "acier_noir", 12)
+		RemonteeKit.poutre(tete, Vector3(xc2, y_pc, 0), pen * Vector3(ext * 0.05, y_pc, 0), 0.24, 0.30, "galva_pylone", Vector3.UP)
+		RemonteeKit.poutre(tete, Vector3(xc2, y_trav - 0.05, 0), pen * Vector3(-ext * 0.05, y_pc + 0.10, 0), 0.10, 0.20, "galva_pylone")
+		RemonteeKit.cylindre(tete, 0.07, 0.07, 0.36, Transform3D(pen * Basis(Vector3.FORWARD, PI * 0.5), pen * Vector3(0, y_pc, 0)), "acier_noir", 12)
 	if style == "gare":
 		return
 	_passerelle_train(tete, dessous, dessus, dy, ext, L, y_trav)
@@ -1091,6 +1123,8 @@ func roues_tournantes(actif: bool) -> void:
 			var n: Node3D = Node3D.new()
 			n.name = "Roues"
 			piv.add_child(n)
+			if piv.has_meta("penche"):
+				n.transform = _bascule(float(piv.get_meta("penche")), s)
 			# le cadre de la paire, sans ses roues
 			var cadre: Node3D = Node3D.new()
 			n.add_child(cadre)

@@ -74,7 +74,7 @@ func _reglages(m: ShaderMaterial) -> Dictionary:
 	for k in {"n_appuis": 0, "signe_montee": 1.0, "n_charges_m": 0, "n_charges_d": 0, "onde_amp": 0.0, "onde_t": 0.0,
 			"onde_c": 88.0, "n_levees_m": 0, "n_levees_d": 0, "w_m": 0.0, "w_d": 0.0, "zone_mode": false,
 			"zone_loc": Vector2(1, 0), "w_ref_m": 0.0, "w_ref_d": 0.0, "demi_cadre": 0.0, "k_tracteur": 0.0,
-			"n_pinces_m": 0, "n_pinces_d": 0, "n_axe": 0, "slack": 0.0}.keys():
+			"n_pinces_m": 0, "n_pinces_d": 0, "n_axe": 0, "axe_suivi": 0.0, "slack": 0.0}.keys():
 		var v: Variant = m.get_shader_parameter(k)
 		u[k] = v if v != null else {"signe_montee": 1.0, "onde_c": 88.0, "zone_loc": Vector2(1, 0), "zone_mode": false}.get(k, 0)
 	for k2 in ["charges_m", "charges_d"]:
@@ -202,6 +202,8 @@ static func deplace(u: Dictionary, c: Vector3, uv2: Vector2, montee: bool) -> Ve
 		var dd: float = _accrocher(u, -p.z, montee, uv2.y, zc) + p.z
 		p.y += uv2.x * dd
 		p.z -= dd
+		if float(u["axe_suivi"]) > 0.0:
+			p.x += _x_axe(u, -p.z) - _x_axe(u, -c.z)
 		p.y -= _fleche(u, -p.z, montee, zc) + _chute(u, -p.z, montee)
 	if not u["levees_m"].is_empty() or not u["levees_d"].is_empty():
 		p.y += _levee(u, -p.z, montee)

@@ -164,6 +164,8 @@ float fleche_points(float d, bool montee, float zc) {
 uniform float axe_d[8];
 uniform float axe_x[8];
 uniform int n_axe = 0;
+// 1 : un anneau qui glisse le long de la ligne suit aussi l'axe en travers (télésiège à virage : tracé en biais du repère)
+uniform float axe_suivi = 0.0;
 
 float x_axe(float d) {
 	for (int k = 1; k < n_axe; k++) {
@@ -322,6 +324,9 @@ void vertex() {
 		if (dd != 0.0) {
 			VERTEX.y += UV2.x * dd;
 			VERTEX.z -= dd;
+			if (axe_suivi > 0.0) {
+				VERTEX.x += x_axe(dc + dd) - x_axe(dc);
+			}
 			// (l'abscisse des torons suit l'anneau : sinon le dessin restait collé à l'anneau et le câble semblait
 			// glisser dans la pince — retour d'essai du 03/12/2026 ; la boucle monte sur le brin montée)
 			UV.y += (montee ? 1.0 : -1.0) * dd * sqrt(1.0 + UV2.x * UV2.x) / uv_y_to_meters;
