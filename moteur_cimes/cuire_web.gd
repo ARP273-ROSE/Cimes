@@ -77,6 +77,7 @@ func _process(_duree: float) -> bool:
 	f.store_buffer(porte.MAGIE_CUITE.to_ascii_buffer())
 	f.store_32(porte.VERSION_CUITE)
 	f.store_32(sommaire.size())
+	f.store_buffer(porte.sha256(sommaire))
 	f.store_buffer(sommaire)
 	for c in corps:
 		f.store_buffer(c)

@@ -197,3 +197,4 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Toute nouvelle valeur de réglage (caisse, pylônes) entre dans la liste fermée de `porte.gd`, sinon elle est refusée sans message.
 - [ ] `banc_degagement` avec `--hd-niveau=1 --relief-fin` ; sol laser lissé au mètre près des murets.
 - [ ] Descentes rejouées (`fantomes.bin`) : refaire `dameuses.json` avec `placer_dameuses.py`, aucune place à moins de 9 m d'une descente.
+- [ ] Télésiège ou télécabine à virage : `axe_sur_pylones` et `pylones_geo` de chaque pylône ; un pylône collé à une gare est la batterie de nez du jeu, il ne va pas dans la liste ; passer `banc_siege_virage`. Sans laser d'époque : hauteurs d'après les ombres d'une photo aérienne IGN.

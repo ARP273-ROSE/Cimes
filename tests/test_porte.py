@@ -180,7 +180,7 @@ def test_station_cuite_pour_le_web(demo, tmp_path):
     assert code == 0 and verdict == {"ok": True, "station": "demo", "cuite": True, "signe": True, "lignes": 12,
                                      "moteur_3d": True}
     octets = bytearray(cuite.read_bytes())
-    for place in (-100, 20):                      # un fichier, puis le sommaire
+    for place in (-100, 20, 50, 90, 200):         # un fichier, l'empreinte du sommaire, puis le sommaire
         abime = bytearray(octets)
         abime[place] ^= 0x01
         cuite.write_bytes(abime)

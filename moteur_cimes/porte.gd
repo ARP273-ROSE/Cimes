@@ -166,13 +166,21 @@ func _ouvrir() -> String:
 
 
 # --- station cuite pour le web ------------------------------------------------------------------------------------
-## Fichier : « CIMW », version (u32), longueur du sommaire (u32), sommaire JSON {station, signe, lignes, deduites,
+## Fichier : « CIMW », version (u32), longueur du sommaire (u32), SHA-256 du sommaire (32 octets), sommaire JSON {station, signe, lignes, deduites,
 ## lignes_3d, fichiers: [{nom, taille, sha256}]}, puis les fichiers bout à bout dans l'ordre du sommaire.
 const STATION_CUITE: String = "res://station_web.cuit"
 const MAGIE_CUITE: String = "CIMW"
-const VERSION_CUITE: int = 1
+const VERSION_CUITE: int = 2                # 2 : empreinte du sommaire (31/12/2026)
+const ENTETE_CUITE: int = 44
 const SOMMAIRE_MAX: int = 256 * 1024
 const FICHIERS_MAX: int = 256
+
+
+static func sha256(octets: PackedByteArray) -> PackedByteArray:
+	var h: HashingContext = HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	h.update(octets)
+	return h.finish()
 
 
 func _ouvrir_cuite(chemin: String) -> String:
@@ -180,12 +188,16 @@ func _ouvrir_cuite(chemin: String) -> String:
 	if f == null:
 		return "station_cuite_absente"
 	var total: int = f.get_length()
-	if total < 12 or f.get_buffer(4).get_string_from_ascii() != MAGIE_CUITE or f.get_32() != VERSION_CUITE:
+	if total < ENTETE_CUITE or f.get_buffer(4).get_string_from_ascii() != MAGIE_CUITE or f.get_32() != VERSION_CUITE:
 		return "station_cuite_format"
 	var n_sommaire: int = f.get_32()
-	if n_sommaire <= 0 or n_sommaire > SOMMAIRE_MAX or 12 + n_sommaire > total:
+	if n_sommaire <= 0 or n_sommaire > SOMMAIRE_MAX or ENTETE_CUITE + n_sommaire > total:
 		return "station_cuite_format"
-	var sommaire: Variant = JSON.parse_string(f.get_buffer(n_sommaire).get_string_from_utf8())
+	var empreinte: PackedByteArray = f.get_buffer(32)
+	var octets_sommaire: PackedByteArray = f.get_buffer(n_sommaire)
+	if sha256(octets_sommaire) != empreinte:
+		return "empreinte"
+	var sommaire: Variant = JSON.parse_string(octets_sommaire.get_string_from_utf8())
 	if not (sommaire is Dictionary) or not ((sommaire as Dictionary).get("fichiers") is Array) \
 			or ((sommaire as Dictionary)["fichiers"] as Array).size() > FICHIERS_MAX:
 		return "station_cuite_format"
@@ -201,7 +213,7 @@ func _ouvrir_cuite(chemin: String) -> String:
 		return "es"
 	var fichiers: Dictionary = {}
 	var noms: PackedStringArray = PackedStringArray()
-	var reste: int = total - 12 - n_sommaire
+	var reste: int = total - ENTETE_CUITE - n_sommaire
 	for e in (sommaire as Dictionary)["fichiers"]:
 		if not (e is Dictionary) or not (e.get("nom") is String) or not (e.get("sha256") is String) \
 				or not (e.get("taille") is float or e.get("taille") is int):
