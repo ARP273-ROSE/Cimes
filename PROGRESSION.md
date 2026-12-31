@@ -49,8 +49,8 @@
 
 **2.4 Téléskis** (tk30_)
 - [ ] R3 câble tangent aux poulies, ni au-dessus ni dedans, dans toutes les stations
-- [ ] R34 Ferrand Nord : pylône de virage démesuré
-- [ ] R2 Ferrand Sud : ligne retour trop haute aux pylônes de virage ; tous les téléskis à virage contrôlés
+- [x] R34 Ferrand Nord : pylône de virage démesuré (78fcb9c, dans la 0.2.39)
+- [x] R2 Ferrand Sud : ligne retour trop haute aux pylônes de virage ; tous les téléskis à virage contrôlés (78fcb9c, dans la 0.2.39)
 - [ ] R31 file d'attente placée devant le départ, jamais dans le réservoir à perches (tous les téléskis)
 - [ ] R32 réservoir des téléskis à perches débrayables : nombre de perches conservé, aux trois quarts vide en pleine marche, selon la longueur de la ligne et l'espacement
 - [ ] R33 douille articulée sur les anneaux juste après la prise du câble, au lieu d'un angle droit figé
@@ -176,6 +176,7 @@
 - [ ] R81 PC en veille entre les séries (30/12) : travaux PC groupés en une ou deux séries par jour, réveil depuis le NAS, veille automatique quand personne ne s'en sert
 - [ ] R82 Panoramic Mont-Blanc, pylône suspendu des Flambeaux à refaire d'après les photos (31/12) : « suspendu sur deux rochers qui ne sont pas à la même hauteur… la voie qui est à l'est passe plus bas que la voie qui est à l'ouest ». CONFIRMÉ par les deux plans cotés et six photos du reportage 2451 : Grand Flambeau 3 557 m, Petit Flambeau 3 421 m, câbles de soutien à 25° et 19° de part et d'autre, voies à 6,90 m l'une de l'autre. Le jeu a deux cadres au même niveau et 8 m de voie
   - [ ] Structure (deux châssis inclinés, sabots à galets, échelle entre les deux), hauteur propre à chaque voie, câbles et cabines qui la suivent ; aucun autre pylône que celui-ci et le Gros Rognon
+  - Étude du 31/12 : l'appui du jeu est environ 27 m trop haut (3 489 m est la corde entre les ancrages, pas le câble) ; voies vers 3 467,7 m à l'ouest et 3 463,4 m à l'est, écart 4,3 m (calculé d'après le plan) ; câbles de soutien dans OSM (voie 375803390) ; câble de retenue vers le glacier à recontrôler sur les vidéos. RIEN d'appliqué : écriture refusée par le contrôle automatique, accord de l'utilisateur demandé
 - [ ] R79 Vraie largeur de voie de chaque ligne (30/12) : 443 lignes sur 460 environ sont à 6,00 m par défaut. Reportages : TSF2 3,2 à 3,5 m, TSF3 3,9 à 4,1, TSF4 4,2 à 4,9 (4,9 le plus souvent), TSD4 4,9, TSD6 5,7 à 6,1, TSD8 7,2 à 7,3, TCD 6,1 à 6,6
   - [ ] Outil : lire la voie dans la fiche de chaque ligne ; à défaut, la valeur courante du même type et constructeur (ESTIMÉ) ; puis refaire gares, quais, files et garages à cette largeur. À mener avec R76 (hauteurs), une seule reprise par station
 - [ ] R66 Charlannes, photos récentes reçues le 30/12 (build/photos_charlannes_3012, privées ; contrepoids et bâtiment actuels) : passerelle en caillebotis le long des portiques de béton, garde-corps galvanisés, tirants rouillés, poutres vert foncé, roue pleine à neuf trous visibles, chapes et étriers orange. ATTENTION : c'est l'état d'aujourd'hui (salle hors sac, peinture orange, façade vitrée) ; PREUVE trouvée (reportage 3058, photos en service) : roue, rails et sabots VERT FONCÉ, poteaux blancs, plafond en lames de bois, toit brun, façade déjà vitrée ; l'orange et le plafond perforé datent de la reconversion : garder le vert. Détails de forme à reprendre : portiques, passerelle, consoles, pylône à sabots
