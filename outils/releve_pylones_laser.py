@@ -184,6 +184,17 @@ def voie_type(famille, places):
     return 5.0 if places <= 6 else 6.2
 
 
+def voie_usuelle(ligne):
+    """voie (m) d'une ligne que le laser ne donne pas — ESTIMÉ : médiane des lignes du même type lues au Sancy, à Praz de Lys,
+    au Lioran et à l'Oisans"""
+    f, n, an = ligne["famille"], int(ligne.get("places") or 0), int(ligne.get("annee") or 0)
+    if f == "telecabine":
+        return 4.5 if 0 < an < 1995 else 5.9
+    if f == "telesiege_fixe":
+        return 3.2 if n <= 2 else 4.0 if n == 3 else 4.6
+    return 4.8 if n <= 4 else 5.9 if n <= 6 else 7.0
+
+
 def _voie_du_type(famille, places, an=0):
     """bornes plausibles de la voie (m), d'après les reportages ; télécabines d'avant 1995 : 4,3 à 4,7 m, lues sur cinq lignes"""
     if famille == "telecabine" and 0 < an < 1995:
@@ -539,7 +550,11 @@ def ceder(prop, journal):
             q.update(h_laser=q.get("h_laser", q["h"]), h=None, cause="collé à la gare : le câble cassait au nez, hauteur calculée")
             lg["hauteurs_pylones"][k] = None
             change.setdefault(cle, []).append([lg["pylones_carte"][k], q["h_laser"], None])
-    for cle, manque, d in re.findall(r"STRICT (\S+) : il manque ([\d.]+) m de garde chargée et balancée à d=(\d+)", journal):
+    manques = re.findall(r"STRICT (\S+) : il manque ([\d.]+) m de garde chargée et balancée à d=(\d+)", journal)
+    for bloc in re.split(r"(?m)^LIGNE ", journal)[1:]:     # (garde sans balancement, sous 2 m)
+        cle = bloc.split(None, 1)[0]
+        manques += [(cle, 2.0 - float(g), d) for g, d in re.findall(r"! garde (-?[\d.]+) m à d=(\d+)", bloc) if (cle, d) not in {(m[0], m[2]) for m in manques}]
+    for cle, manque, d in manques:
         lg = prop["lignes"].get(cle)
         if not lg:
             continue
@@ -701,6 +716,18 @@ def poser(s, section, cle, valeurs):
     return s[:i + 1] + '\n  "%s": %s' % (cle, json.dumps(valeurs, ensure_ascii=False)) + ("," if lignes else "\n ") + s[i + 1:]
 
 
+def noter(s, note):
+    """texte du complément dont « sources » finit par `note`"""
+    d = json.loads(s)
+    if not isinstance(d.get("sources"), str):
+        s = s[:s.index("{") + 1] + '\n "sources": "",' + s[s.index("{") + 1:]
+        d = json.loads(s)
+    if note in d["sources"]:
+        return s
+    v = _membres(s, s.index("{"))["sources"]
+    return s[:v[1]] + json.dumps((d["sources"] + " " + note).strip(), ensure_ascii=False) + s[v[2]:]
+
+
 def appliquer(a):
     prop = json.loads(a.proposition.read_text(encoding="utf-8"))
     s = a.complement.read_text(encoding="utf-8")
@@ -709,7 +736,6 @@ def appliquer(a):
         s = poser(s, "lignes", cle, prop["lignes"][cle])
         s = poser(s, "cables", cle, prop["cables"][cle])
     if choix:
-        d = json.loads(s)
         note = ("Télésièges et télécabines relevés par outils/releve_pylones_laser.py (%s ; places et hauteurs à ±%.1f m, voie à ±%.1f m ; masses et tensions "
                 "ESTIMÉES) : %s." % (" et ".join(sorted({prop["detail"][c]["source"].split(",")[0] for c in choix})), INC_H, INC_VOIE,
                                     ", ".join("%s (vol %s)" % (c, prop["detail"][c]["source"].split("vol ")[1]) for c in choix)))
@@ -717,15 +743,31 @@ def appliquer(a):
              for q in prop["detail"][k]["pylones"] if q.get("h_laser") is not None and (q["h"] is None or abs(q["h"] - q["h_laser"]) >= 0.1)]
         if c:
             note += " Hauteurs corrigées pour le relief du jeu, à maille de 25 m (d, mesure → posée) : %s." % ", ".join(c)
-        if not isinstance(d.get("sources"), str):
-            s = s[:s.index("{") + 1] + '\n "sources": "",' + s[s.index("{") + 1:]
-            d = json.loads(s)
-        if note not in d["sources"]:
-            v = _membres(s, s.index("{"))["sources"]
-            s = s[:v[1]] + json.dumps((d["sources"] + " " + note).strip(), ensure_ascii=False) + s[v[2]:]
+        s = noter(s, note)
     json.loads(s)
     a.sortie.write_text(s, encoding="utf-8")
     print("%d lignes écrites dans %s" % (len(choix), a.sortie))
+    return 0
+
+
+def bas(a):
+    """lignes que le laser ne donne pas : « pylones_bas » (hauteur la plus faible qui garde le câble au lieu du plafond du type), voie
+    usuelle si le relevé ne fait que l'estimer, masse du type ; rien de ce que le complément fixe déjà ne change"""
+    s, faites = a.complement.read_text(encoding="utf-8"), []
+    d = json.loads(s)
+    for cle in a.lignes.split(","):
+        ligne = json.loads((Path(a.releve) / (cle + ".json")).read_text(encoding="utf-8"))
+        lg, ca = d.get("lignes", {}).get(cle, {}), d.get("cables", {}).get(cle, {})
+        v = {"pylones_bas": True, **({"masse_vehicule": masse(ligne)} if masse(ligne) else {})}
+        s = poser(s, "cables", cle, {k: x for k, x in v.items() if k not in ca})
+        if "voie" in ligne.get("estime", []) and "voie" not in lg:
+            s = poser(s, "lignes", cle, {"voie": voie_usuelle(ligne)})
+        faites.append(cle)
+    note = ("Lignes sans mesure laser sûre (appareil plus récent que le vol, absent du nuage ou lecture douteuse) : pylônes à la hauteur la plus "
+            "faible qui garde le câble, voie et masse usuelles du type, ESTIMÉ : %s." % ", ".join(faites))
+    s = noter(s, note)
+    a.sortie.write_text(s, encoding="utf-8")
+    print("%d lignes réglées au plus bas dans %s" % (len(faites), a.sortie))
     return 0
 
 
@@ -747,7 +789,14 @@ def main():
     q.add_argument("complement", type=Path)
     q.add_argument("--sortie", type=Path, required=True)
     q.add_argument("--lignes", default="")
+    q = s.add_parser("bas", help="réglage minimal des lignes non relevées")
+    q.add_argument("releve")
+    q.add_argument("complement", type=Path)
+    q.add_argument("--sortie", type=Path, required=True)
+    q.add_argument("--lignes", required=True)
     a = p.parse_args()
+    if a.action == "bas":
+        return bas(a)
     if a.action == "ceder":
         prop = json.loads(a.proposition.read_text(encoding="utf-8"))
         c = ceder(prop, a.journal.read_text(encoding="utf-8", errors="replace"))

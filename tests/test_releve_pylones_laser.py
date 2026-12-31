@@ -112,3 +112,14 @@ def test_groupe_et_garde():
     prop["lignes"]["a"]["hauteurs_pylones"][-1] = 10.0
     assert rl.ceder(prop, "LIGNE a (x)\n  P1  d= 9 h= 5.0 4S/4S dev +2.0°/+2.0° (0.50°/galet)\n"
                     "  P3  d= 300 h= 10.0 24S/24S dev +67.4°/+67.3° (2.81°/galet) !") == {"a": [[300.0, 10.0, None]]}
+
+
+def test_bas_ne_change_que_ce_qui_manque(tmp_path):
+    import types
+    (tmp_path / "tsf4_a.json").write_text(json.dumps({"cle": "tsf4_a", "famille": "telesiege_fixe", "places": 4, "estime": ["voie"]}))
+    c, n = tmp_path / "c.json", tmp_path / "n.json"
+    c.write_text('{"sources": "x", "cables": {"tsf4_a": {"masse_vehicule": 200}}}')
+    rl.bas(types.SimpleNamespace(releve=tmp_path, complement=c, sortie=n, lignes="tsf4_a"))
+    d = json.loads(n.read_text())
+    assert d["cables"]["tsf4_a"] == {"masse_vehicule": 200, "pylones_bas": True} and d["lignes"]["tsf4_a"] == {"voie": 4.6}
+    assert "ESTIMÉ" in d["sources"]
