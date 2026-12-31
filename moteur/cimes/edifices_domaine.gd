@@ -29,7 +29,8 @@ extends Node3D
 ##   (matière : « lames » : largeur en m d'un bardage à lames verticales, dessiné par le calcul, « couche » : true pour des clins horizontaux ; « moellons » : hauteur
 ##    en m d'une assise de maçonnerie de moellons, dessinée par le calcul, joints à la teinte de la matière)
 ##   (boîte « vu » : false — collision seule, derrière un garde-corps de barres)
-##   garde_corps  c, r, h, m ;   barre  c, b (autre bout), r, m (câble ou barre droite, sans collision).     « solide » : false pour une pièce qu'on traverse (par défaut : boîtes et cylindres pleins).
+##   garde_corps  c, r, h, m ;   barre  c, b (autre bout), r, m (câble ou barre droite, sans collision) ; t [largeur,
+##             hauteur] : profilé rectangulaire au lieu d'un rond.     « solide » : false pour une pièce qu'on traverse (par défaut : boîtes et cylindres pleins).
 ##   ascenseur  c (palier bas, au sol), b (palier haut), r (rayon des paliers, 0,5 à 5 m), m (encadrement des portes),
 ##             vers (azimut de la sortie, degrés) : le skieur à pied qui attend ASC_ATTENTE s sur un palier est porté
 ##             à l'autre (ascenseur dans le rocher, cabine non dessinée). « cabine » : true (paliers à la verticale l'un
@@ -1055,6 +1056,11 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			var y: Vector3 = axe.normalized()
 			var x0: Vector3 = (Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).cross(y).normalized()
 			var bz: Basis = Basis(x0, y, x0.cross(y))
+			var se: Variant = p.get("t")
+			if se is Array and (se as Array).size() == 2 and _nombre(se[0], 0.01, 40.0) and _nombre(se[1], 0.01, 5.0):
+				# (profilé : largeur en travers, hauteur dans le plan vertical de la barre)
+				F.boite(m, Vector3(-float(se[0]) * 0.5, 0.0, -float(se[1]) * 0.5), Vector3(float(se[0]) * 0.5, axe.length(), float(se[1]) * 0.5), Transform3D(bz, c))
+				return true
 			F.cylindre(m, Transform3D(bz, c), float(p["r"]), float(p["r"]), 0.0, axe.length(),
 				clampi(int(p["cotes"]), 6, 48) if _nombre(p.get("cotes"), 6.0, 48.0) else (6 if float(p["r"]) < 0.25 else 24))
 		"relief":
