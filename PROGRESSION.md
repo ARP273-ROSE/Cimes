@@ -182,6 +182,43 @@
 - [ ] R85 La Grave, téléski des Trifides et de la Girose (31/12), après le Lioran, dès les plans reçus (promis mardi 05/01/2027 au plus tôt). UN SEUL téléski à enrouleurs, un seul moteur (Trifides, en bas), une seule boucle de câble. Trifides : part de l’arrivée du téléphérique, pylônes sur le rocher, avec virages ; les skieurs lâchent et rejoignent le milieu du glacier ; les perches continuent par une série de poulies jusqu’à l’axe de la Girose. Girose : ligne et gare de départ entièrement SUSPENDUES à des câbles porteurs, un seul pylône planté dans la glace, à mi-parcours, qui ne tient que ces câbles. Aujourd’hui (éboulement, fonte) : Trifides ne prend plus de skieurs mais tourne encore comme moteur ; on rejoint la Girose en dameuse. Donc deux époques : « anciennes » = Trifides ouvert ; « actuelles » = perches vides sur Trifides et navette en dameuse. DANS LE JEU AUJOURD’HUI : deux téléskis séparés, Girose avec 13 pylônes au sol : FAUX. Sources : reportage local 12 (17 photos, partie 1) ; plans à venir ; aucune vidéo de la chaîne sur ce téléski. Réutiliser les virages de téléski (78fcb9c) et la ligne à virage du Lioran
 - [ ] R86 Jeu à plusieurs entre PC et page web (31/12) : le joueur de la page web ne voyait pas le salon du PC (« autre station »). Relais corrigé et en service le 31/12 (station inconnue admise), essayé par deux vrais joueurs au Sancy : ça marche. Page web corrigée dans le code (`ReseauClient.station_jeu` dans la station cuite), à publier avec la 0.2.42. Reste : garder la tolérance tant que des pages ≤ 0.2.41 peuvent être en cache ; un vrai essai page web + PC avant chaque version.
 - [ ] R87 Fluidité au Sancy, relevé du 31/12 20:04 (4K, tout au maximum, à 1 775 m) : 50 images/s (20,0 ms), pire 30,8 ms ; carte graphique 4 ms seulement, c'est le processeur : remontées 5,9 ms, skieurs des pistes 2,5 ms. Suite : chantier q2_ (calcul des remontées), en pause.
+### Retour d'essai du 01/01/2027 (R88 à R119)
+**Défauts qui touchent tout le jeu (d'abord)**
+- [ ] R88 Sons perdus « depuis la genèse » : dans toutes les stations, on entend en arrière-plan portes et avertisseur d'un funiculaire qui fait ses trajets sans fin (Perce-Neige ?), même à 300 km. Trouver la source, la supprimer ; règle : ces sons ne s'entendent que dans la rame ou à côté. Test qui le garde.
+- [ ] R89 Funiculaires : le klaxon continue de sonner une fois relâché, impossible à arrêter.
+- [ ] R90 Dameuse : sur la carte, la flèche de position est tournée de 90° par rapport à l'avant de la machine.
+- [ ] R91 Réseau, dameuse : quand on en descend, elle disparaît pour l'autre joueur (reste pour soi), réapparaît si on remonte ; l'autre ne voit pas le treuil servir.
+- [ ] R92 TKD Redon : le câble de retour (qui descend) est tout droit, sans flèche ; le montant est bon. Vérifier tous les TKD et TKE.
+- [ ] R93 TKD, perches stockées en gare : le jeu les monte au-dessus du câble. En vrai le câble glisse sans frottement DANS la douille, tenue dans l'axe par les rails du garage et l'ergot à l'angle droit de la douille ; au départ l'ergot lâche, la douille mord, ça part. Ne plus monter les perches : le câble passe au milieu de toutes.
+- [ ] R94 Câbles tracteurs des téléphériques : par endroits lisses comme les porteurs, torons invisibles. Vérifier partout.
+- [ ] R95 En sortie de lanceur, aucun son sur les premiers galets de compression en bas.
+- [ ] R96 Jauge de puissance du pupitre : saccade en régime de croisière. Audit et recherches : elle doit suivre le nombre de véhicules en ligne, leur masse, le remplissage à la montée et à la descente, la position, la vitesse, le freinage.
+- [ ] R97 Bouton « inverser le sens » aussi pour les téléphériques.
+- [ ] R98 Remontées fermées, véhicules rangés : pouvoir faire tourner le câble à vide sans ressortir les véhicules, selon le type (TKD, TCD, TSD, 3S).
+**Ancienne télécabine de Perdrix (1974)**
+- [ ] R99 Rangement : capacités différentes en haut et en bas. En vrai, une cabine sur deux est rangée en haut jusqu'à ce que ce soit plein, tout le reste en bas. Sortie : les deux gares sortent, calculer le partage (il y en a plus en bas).
+- [ ] R100 Les cabines du contour se télescopent avec celles qui sortent du garage : séparateur, aucune interpénétration.
+- [ ] R101 Pylônes 8, 9, 10 trop grands (signalement d'un connaisseur de la ligne) ; le 17 trop petit : il doit réellement porter le câble.
+- [ ] R102 Pylône 17, plaques noires coupe-vent mal placées : à la même hauteur que les galets ; les extérieures assez loin pour laisser passer toute la pince.
+- [ ] R103 Entrée de la gare du haut : là où le sol est ajouré, aucune poutre, tout ouvert ; enlever aussi la poutre du bas à l'entrée (la cabine finit de monter sans toucher).
+- [ ] R104 Les deux galets au milieu de la gare du haut, avant le débrayage : le câble passe au travers ou au-dessus.
+- [ ] R105 Câble sur les galets de support : au milieu, on dirait qu'une chose invisible appuie dessus.
+- [ ] R106 Galets de compression mêlés aux supports : très peu nombreux et tout seuls dans le jeu ; en vrai par paires, entre deux galets de support en regard dessous (photos).
+- [ ] R107 La pince (double, en haut) ne suit pas toujours le câble : passe au-dessus ou en dessous selon la pente.
+- [ ] R108 Arrivée en haut : on n'est levé qu'au bout du quai au lieu de l'ouverture des portes.
+**Sancy**
+- [ ] R109 Remontée ancienne qui manque au Mont-Dore : TKD « Pied de la A » (nom à vérifier dans les reportages).
+- [ ] R110 Capucin : néons du tunnel qui flottent là où il n'y a pas de tunnel (pareil au Funival à l'air libre) ; profil : convexe en bas en sortie de gare, et ligne plus encaissée que dans le jeu, à vérifier par tous les moyens ; temps restant du trajet absent.
+- [ ] R111 Capucin : galets qui tournent sans câble au-dessus (cabine descendante qui ne l'a pas encore posé, montante qui l'a déjà levé).
+- [ ] R112 Funiculaires : mode manuel comme au Perce-Neige, rupture de câble dessinée avec ses conséquences, mode défi et tout le reste.
+- [ ] R113 Salle des machines (« très bien ») : à la sortie d'une poulie, le câble y reste collé trop longtemps, forme bizarre.
+- [ ] R114 Charlannes : les galets de la pince ne sont pas le modèle standard, ils flottent au-dessus du porteur et ne tournent pas ; galets des pylônes et autres immobiles quand le câble avance.
+**Grands chantiers**
+- [ ] R115 Vanoise Express : deux téléphériques indépendants côte à côte ; la boucle du tracteur a ses deux câbles porteurs à elle : bien faits, mais placés au-dessus au lieu d'à côté. Gares à détailler à fond ; cabines qui entrent dans le sol ; gare du Télévillage (haut) à moitié sous terre.
+- [ ] R116 3S des Grands Montets : pylônes devenus si petits que les cabines passent sous terre. Contrôle à faire sur toutes les lignes rabaissées.
+- [ ] R117 Aiguille du Midi : quais tout en haut très bien ; ailleurs pas faits (cabines posées par terre). Façades de la gare du bas côté montagne et côté ville (esplanade), gare du milieu, et encore le haut : bien mieux. Trajet des câbles bizarre dans les gares.
+- [ ] R118 Page web : bascule ACTUELLES / ANCIENNES et partie à deux à réessayer avant chaque version.
+- [ ] R119 Allumage et extinction automatiques du PC : « ça a bien marché ». Garder ainsi.
 - [ ] bench_reseau_3d instable dans le jeu du funiculaire (31/12) : 4 réussites sur 7, écart de 12,5 m vers 13,5 s dans la phase ski ; cause non cherchée, à regarder ici aussi (même code)
 - [ ] banc_station, Charlannes : le point d’attente calculé tombe DANS la cabine vitrée du conducteur (gare bâtie, 31/12) ; le jeu est bon (banc_trajet_pulse OK aller et retour sur le paquet publié) ; suivre le chemin de l’édifice quand la gare est bâtie
 - [ ] Écarts minimes des bancs PC du 31/12 : Chaux Fleurie, garde tête ↔ véhicule 0,034 m (seuil 0,05) ; Alpe Express, 1 galet, et Grangettes, 2 galets, à plus de 0,02 m du câble
