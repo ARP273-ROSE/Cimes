@@ -175,7 +175,7 @@ func _pulse(lg: LigneRemontee) -> bool:
 ## Point du quai de départ (monde), à 1,8 m de l'axe de la voie au droit du point d'arrêt (comme banc_traversee).
 func _quai_pulse(lg: LigneRemontee) -> Vector3:
 	var p: Vector3 = lg.point_embarquement(true)
-	return lg.global_transform * (p + Vector3(signf(p.x) * 1.8 if absf(p.x) > 0.05 else 1.8, 0.0, 0.0))
+	return lg.global_transform * (p + Vector3(signf(p.x) * lg.ecart_quai() if absf(p.x) > 0.05 else 1.8, 0.0, 0.0))
 
 
 ## Gare bâtie : bout, au quai de départ, du chemin à pied de son édifice (pièce « chemin », à moins de 8 m de ce quai), ou
@@ -226,7 +226,7 @@ func _dehors_pulse(lg: LigneRemontee, v: VehiculeRemontee, aval: bool) -> Vector
 	var e1: Vector3 = v.vers_monde(Vector3(2.3, ya, 0.0))
 	var e2: Vector3 = v.vers_monde(Vector3(-2.3, ya, 0.0))
 	var e: Vector3 = e1 if Vector2(e1.x - ctr.x, e1.z - ctr.z).length() > Vector2(e2.x - ctr.x, e2.z - ctr.z).length() else e2
-	return Vector3(e.x - q.x, 0.0, e.z - q.z).normalized()
+	return Vector3(e.x - q.x, 0.0, e.z - q.z).normalized() * (-1.0 if lg.quai_central() else 1.0)      # (quai entre les voies)
 
 
 ## Cabine de la gare aval, portes ouvertes, dont la baie est au droit du skieur : son numéro, ou -1.

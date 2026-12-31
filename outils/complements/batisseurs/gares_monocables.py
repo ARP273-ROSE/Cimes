@@ -191,10 +191,16 @@ def buffette_aval():
     def regle(x, z, b):
         if abs(x) < 3.9 and -4.0 < z < 11.0:
             return min(b, -1.25)                                       # passage des cabines
+        if abs(x) < 6.0 and z <= -4.0:
+            return min(b, -1.1)                                        # tranchée relevée sous la sortie des cabines
         if abs(x) <= 8.0 and 0.0 <= z < 15.0:
             return min(b, -0.30)
         if -13.0 < x < -7.0 and 6.0 < z < 17.0:
             return min(max(b, -0.16), -0.12)                          # accès de plain-pied
+        if x < -13.0:
+            return min(b, 0.15 * (x + 13.0) - 0.14)                   # (rampe douce vers le sol du jeu, plus bas)
+        if x > 8.0:
+            return min(b, 0.10 + 0.12 * (x - 8.0))                    # (talus : le relief de la station est plus bas, il ferait un piton)
         return b
     sol(p, "telebuffette_aval", 1373.45, regle)
     va = [[-12.5, -0.05, 11.0], [-9.0, 0.0, 11.05], [-6.6, 0.0, 11.05], [-5.6, 0.0, 9.0], [-4.9, 0.0, 6.0]]
@@ -475,6 +481,8 @@ def cabriolet_amont():
             return min(max(b, -0.10), 0.06)
         if 4.6 < x < 8.0 and 9.0 < z < 16.0:
             return min(b, -0.15)
+        if z >= 26.0:
+            return min(b, -0.13 * (z - 26.0))                         # (rampe douce vers le sol du jeu, plus bas)
         return b
     sol(p, "cabriolet_amont", 2135.55, regle)
     va = [[1.4, 0.0, 21.5], [1.4, 0.0, 17.4], [1.05, 0.0, 14.0], [0.78, 0.0, 11.0], [0.74, 0.0, 6.0]]
@@ -661,7 +669,7 @@ def telebus_amont():
 LIGNES = {
     CAB: dict(reglages=CAB_REGLES, avance=13.0, recul=9.7, voie=5.7, prefixe="cabriolet_", gares=(cabriolet_aval, cabriolet_amont)),
     BUS: dict(reglages=BUS_REGLES, avance=8.0, recul=16.2, voie=5.5, prefixe="telebus_", gares=(telebus_aval, telebus_amont)),
-    BUF: dict(reglages=BUF_REGLES, avance=10.0, recul=5.3, voie=5.3, prefixe="telebuffette_", gares=(buffette_aval, buffette_amont)),
+    BUF: dict(reglages=BUF_REGLES, avance=10.0, recul=5.3, voie=5.3, couloirs=[[True, 45.0, 0.10, 1.0]], prefixe="telebuffette_", gares=(buffette_aval, buffette_amont)),
 }
 
 
@@ -688,6 +696,13 @@ def main() -> None:
         texte = poser(texte, "lignes", cle, dict(d["lignes"][cle], voie=l["voie"]))
         texte = poser(texte, "gares_decalees/avances_aval", cle, l["avance"])
         texte = poser(texte, "gares_decalees/reculs_amont", cle, l["recul"])
+    # sortie des cabines : tranchée relevée que la maille de 25 m de la station remplit
+    couloirs = [c for c in d.get("couloirs_cable", []) if c[0] not in LIGNES] + [[cle] + c for cle, l in LIGNES.items() for c in l.get("couloirs", [])]
+    if couloirs and "couloirs_cable" not in d:
+        texte = texte.replace('"gares_decalees": {', '"couloirs_cable": [],\n "gares_decalees": {', 1)
+    if couloirs:
+        a, b = G._valeur(texte, "couloirs_cable")
+        texte = texte[:a] + json.dumps(couloirs, ensure_ascii=False) + texte[b:]
     json.loads(texte)
     G.COMPLEMENT.write_text(texte, encoding="utf-8")
     for cle, l in LIGNES.items():

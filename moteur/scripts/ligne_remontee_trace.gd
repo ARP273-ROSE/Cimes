@@ -3132,6 +3132,11 @@ func quai_central() -> bool:
 	return navette() and monocable() and bool(reglage("quai_central", false))
 
 
+## Du point d'embarquement à la place d'attente sur le quai (m, vers l'extérieur de la voie) : déjà dessus au quai central.
+func ecart_quai() -> float:
+	return 0.0 if quai_central() else 1.8
+
+
 ## Sens du câble : −1 quand un va-et-vient à câble continu revient, +1 partout ailleurs.
 func sens_marche() -> float:
 	return float(nav.get("sens", 1.0)) if not nav.is_empty() else 1.0

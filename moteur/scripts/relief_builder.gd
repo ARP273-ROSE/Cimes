@@ -2061,6 +2061,16 @@ func _creuser_gares() -> void:
 		_plafonner_grille()
 
 
+## Gare d'un pulsé à un seul câble, bâtie par la station avec son terrain relevé et le niveau de son quai : ni déblai ni
+## plate-forme du moteur. Le déblai général visait le sol au nez, souvent au-dessus d'une pente : 9,6 m sous le quai pour une
+## gare en porte-à-faux, et la gare restait perchée sur une butte (31/12/2026).
+func _sol_a_elle(cle: String, aval: bool) -> bool:
+	var r: Dictionary = (DonneesStation.table("REGLAGES") as Dictionary).get(cle, {})
+	var bout: String = "aval" if aval else "amont"
+	return r.get("pulse") is Dictionary and bool((r["pulse"] as Dictionary).get("monocable", false)) \
+		and String(r.get("gare_batie", "")) in ["les_deux", bout] and (r.get("quai_" + bout) is float or r.get("quai_" + bout) is int)
+
+
 func _creuser_gares_corps() -> void:
 	var liste: bool = "--liste-deblais" in OS.get_cmdline_user_args()
 	var faits: Array = []
@@ -2087,6 +2097,8 @@ func _creuser_gares_corps() -> void:
 				# gare accrochée au versant : son rabot suffit. Le déblai à 25 m éteignait le relevé au mètre (lidar) sur
 				# deux mailles autour (fusion_relief, mailles « tenues ») — jusqu'au quai du train du Montenvers, 09/12/2026
 				if "%s:%s" % [cle, "aval" if bool(bout[0]) else "amont"] in DonneesStation.table("GARES_ACCROCHEES"):
+					continue
+				if _sol_a_elle(cle, bool(bout[0])):
 					continue
 				chantier.append([cle, bool(bout[0]), bout[1], bout[2], demi, lg, SORTIE_FOSSE if _a_fosse(String(D["famille"])) else 0.0, String(D["famille"])])
 	# (quai au relevé : niveaux visés par toutes les gares pris sur le relief d'origine, avant le premier déblai)
@@ -2382,7 +2394,7 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 			cands.append({"rect": bb_s, "plat": [rs[0], rs[1], FONDU_CRETE], "seul": true, "y_gare": rs[1], "replat": true, "rabot": [], "r_seule": bb_s,
 				"emprise": PackedVector2Array(), "point": rs[2], "nom": "%-26s sommet → %.1f m, raccord %.0f m" % [cle, rs[1], FONDU_CRETE]})
 		for aval in [true, false]:
-			if hors.has([cle, aval]):
+			if hors.has([cle, aval]) or _sol_a_elle(cle, aval):
 				continue
 			var o: Vector2 = a if aval else b
 			var vers: Vector2 = -u if aval else u

@@ -1597,7 +1597,7 @@ func _deposer_quai_pulse(lg: LigneRemontee) -> void:
 	if not (lg.pulsee() and lg.famille.begins_with("cabine") and not lg.vaetvient()) or skieur.embarque:
 		return
 	var pe: Vector3 = lg.point_embarquement(true)
-	var q: Vector3 = lg.global_transform * (pe + Vector3(signf(pe.x) * 1.8 if absf(pe.x) > 0.05 else 1.8, 0.0, 0.0))
+	var q: Vector3 = lg.global_transform * (pe + Vector3(signf(pe.x) * lg.ecart_quai() if absf(pe.x) > 0.05 else 1.8, 0.0, 0.0))
 	if collisions != null:
 		collisions.assurer_autour(q)
 	q = _sol_d_arrivee(q, q.y)
