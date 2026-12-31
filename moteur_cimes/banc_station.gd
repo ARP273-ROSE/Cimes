@@ -413,7 +413,9 @@ func _essais_quai(sk: SkieurJoueur, rm: RemonteesDomaine) -> void:
 					float(_creux[0]) == INF and rm.a_bord.is_empty() and float(_creux[1]) < gm.E_BORD + 0.35 and loc.y - y10 > gm.y_quai() - 0.1,
 					"%s, ramené %d fois" % [_dire_creux(loc), gf1.retenus])
 				poser.call(a.call(x_a, gm.E_PLAT + gm.L_PLAN + 0.15, 0.0), a.call(x_a, 0.0, 0.0))
-				sk.chemin = [_lg.global_transform * _attente_quai(_lg, 1.5, av)]
+				# (but sur le plat du quai : à 1,85 m de la paroi d'une grande cabine — 12 places —, il tombait encore sur le plan
+				# incliné, le skieur s'y arrêtait, arrivé, et le banc le croyait bloqué)
+				sk.chemin = [_lg.global_transform * _attente_quai(_lg, minf(1.5, gm.E_PLAT - 0.4 - lq.demi_interieur().x - 0.35), av)]
 				_etape = 2
 				_t = 0.0
 		2:
