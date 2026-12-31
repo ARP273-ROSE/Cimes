@@ -109,6 +109,7 @@ class Lieu:
                 s.e["moteur/" + f.name] = f.read_bytes()
         self.sol = self._sol()
         self.pistes = self._pistes()
+        self.descentes = self._descentes()
         self.batis, self.routes, self.points = self._decor()
         a = [lire_arbres(b) for b in (s.e.get("moteur/arbres_voisins.pnhd"), Path(pack).read_bytes() if pack else None) if b]
         self.arbres = np.concatenate(a) if a else np.zeros((0, 2))
@@ -152,6 +153,16 @@ class Lieu:
             v = variante(zstandard.ZstdDecompressor().decompress(e["moteur/pistes.bin"][4:]))[0]
             l += next((x for x in v.values() if isinstance(x, list)), []) if isinstance(v, dict) else v
         return [(p[0], int(p[1]), np.array(p[2], float).reshape(-1, 2)) for p in l if len(p[2]) >= 4]
+
+    def _descentes(self):
+        """Descentes rejouées par les skieurs fantômes : elles quittent les pistes tracées, et une dameuse garée là serait traversée."""
+        b = self.s.e.get("moteur/fantomes.bin")
+        if not b:
+            return []
+        import zstandard
+        v = variante(zstandard.ZstdDecompressor().decompress(b[4:]))[0]
+        l = next((x for x in v.values() if isinstance(x, list)), []) if isinstance(v, dict) else v
+        return [np.array(d[1], float).reshape(-1, 2) for d in l if len(d[1]) >= 4]
 
     def _decor(self):
         e, batis, routes, points = self.s.e, [], [], []
@@ -251,6 +262,9 @@ class Lieu:
                 bande(M, r, l + 1.0)
         for _, c, t in self.pistes:
             if pres(t):                                                            # (itinéraires jamais damés compris : on y skie)
+                bande(M, t, DEMI_PISTE)
+        for t in self.descentes:
+            if pres(t):
                 bande(M, t, DEMI_PISTE)
         for k, t in self.traces.items():
             if not pres(t):
