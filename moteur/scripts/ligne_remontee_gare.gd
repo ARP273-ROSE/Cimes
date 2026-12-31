@@ -471,8 +471,8 @@ func dz_roue_tkd() -> float:
 ## Point du câble d'un brin en d, repère de la ligne (comme le tracé de la boucle).
 func _point_brin(d: float, montee: bool) -> Vector3:
 	if montee:
-		return Vector3(_x_brin(true) + decalage_montee(d), y_cable(d), -d)
-	return Vector3(_x_brin(false) + decalage_descente(d) + decalage_axe(d), y_cable(d, false), -d)
+		return Vector3(x_brin_en(d, true) + decalage_montee(d), y_cable(d), -d)
+	return Vector3(x_brin_en(d, false) + decalage_descente(d) + decalage_axe(d), y_cable(d, false), -d)
 
 
 ## Rayon du demi-tour des véhicules : ils contournent la poulie d'au moins le

@@ -289,6 +289,10 @@ Ce que la carte ne dit pas se décrit dans `outils/complements/STATION.json`, d'
   inconnue : la plus faible qui le garde hors du sol sur le profil (`outils/calculs/tracteur_libre.sage`), marquée ESTIMÉ.
   `pylones_batis` (`[0, …]`, rangs des pylônes) : supports dessinés par un édifice, le pylône générique ne se voit pas ;
   `alt_cables` (`[[rang, altitude], …]`) : altitude publiée du câble au pylône (prime sur la hauteur estimée).
+  Appui qui n'est pas un pylône droit (câbles tendus entre deux rochers), même écriture par rang : `denivele_voies` (voie de
+  gauche au-dessus de celle de droite, vues vers l'amont, m), `largeurs_voie` (écart des voies à cet appui),
+  `decalages_voies` (la voie de droite porte plus loin vers l'amont), `sabots_batis` (longueur du sabot dessiné par
+  l'édifice, que le câble suit). Contrôle et relevé du câble : `cimes/banc_appui_penche.gd`.
   Rangé dans la même annexe que les livrées.
 - `gares_decalees` → `{"reculs_amont": {clé: m}, "avances_aval": {clé: m}}` (0 à 80 m) : la gare recule (amont) ou
   avance (aval) sur l'axe de sa ligne, quand deux gares voisines se chevauchent sur la carte (Lognan : arrivée de la

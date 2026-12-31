@@ -634,6 +634,7 @@ func _bornes_tetes() -> void:
 		# altitude du câble donnée par une source : elle ne dépend pas du relief chargé
 		if p3.has("alt_cable"):
 			_tetes[i3] = float(p3["alt_cable"]) - y_origine
+		_deniveles = _deniveles or p3.has("dy_voies")
 		if p3.has("h_min") or p3.has("h_max"):
 			_tetes[i3] = clampf(_tetes[i3], t3 + float(p3.get("h_min", 0.0)), t3 + float(p3.get("h_max", 999.0)))
 
@@ -825,14 +826,14 @@ func sol_montee_tkd(d: float) -> float:
 		# (sous le brin lui-même : decalage_montee — avec decalage_axe, nul depuis le retour droit du 3000, la ligne
 		# mesurait le sol sur l'axe, 18 m à côté de la montée, et le câble passait à 0,5 m du sol : retour d'essai PWA
 		# du 01/12/2026, « le câble à la montée est trop bas et touche par terre »)
-		s = _sol_ligne(_x_brin(true) + decalage_montee(d), -d)
+		s = _sol_ligne(x_brin_en(d, true) + decalage_montee(d), -d)
 		_sol_m_tk[d] = s
 	return float(s)
 
 
 ## TKD : sol sous le brin de retour.
 func _sol_retour_tkd(d: float) -> float:
-	return _sol_ligne(_x_brin(false) + decalage_descente(d) + decalage_axe(d), -d)
+	return _sol_ligne(x_brin_en(d, false) + decalage_descente(d) + decalage_axe(d), -d)
 
 
 ## TKD : [dépassement maxi du câble chargé au-dessus de PLAFOND_TKD (+0,2 m) du sol sous le brin de montée, d où il a lieu] sur une portée.
@@ -1353,6 +1354,8 @@ const DEVIATION_MIN: float = 0.005
 
 func deviation_pylone(i: int, montee: bool = true) -> float:
 	var d: float = float(pylones[i]["d"])
+	if (pylones[i] as Dictionary).has("dd_voies"):
+		d = d_appui(i, montee)               # (voies décalées : au droit du sabot de chacune)
 	var e: float = 3.0
 	var y0: float = _y_chainette(d - e, montee)
 	var y1: float = _y_chainette(d, montee)
@@ -2620,6 +2623,10 @@ var _biais: Dictionary = {}               # indice de pylône → décalage du b
 func _calculer_biais() -> void:
 	_biais = {}
 	_virages_axe = {}
+	# (appui en biais sous la ligne, pylône « dd_voies » : la voie de droite, vue vers l'amont, porte plus loin que l'autre)
+	for j in range(pylones.size()):
+		if (pylones[j] as Dictionary).has("dd_voies"):
+			_biais[j] = signf(_x_brin(true)) * 0.5 * float(pylones[j]["dd_voies"])
 	if not teleski() or not axe_coude:
 		return
 	var L: float = longueur_h()
@@ -2683,6 +2690,7 @@ func _fiche_cadres(d: float) -> Dictionary:
 
 func _preparer_raccords() -> void:
 	_raccords = [[], []]
+	_voies_variables = pylones.any(func(p: Variant) -> bool: return (p as Dictionary).has("l_voie"))
 	_calculer_biais()
 	_calculer_retour_libre()
 	# (téléskis : aucun raccord, le câble suit la roue elle-même — PouliesTk)
@@ -2701,7 +2709,7 @@ func _preparer_raccords() -> void:
 				n_pos += ng / 2 if String(g[1]) == "SC" else ng
 			if n_pos < 2:
 				continue
-			var d: float = float(p["d"])
+			var d: float = d_appui(i, montee)
 			var h: float = float(n_pos) * PyloneRemontee.PAS_GALET * 0.5
 			var fd: Dictionary = _fiche_cadres(d)
 			if not fd.is_empty():
@@ -2710,6 +2718,8 @@ func _preparer_raccords() -> void:
 				h *= cos(atan2(_y_chainette(d + h, montee) - _y_chainette(d - h, montee), 2.0 * h))
 			if pylone_ancien():
 				h = sabot_vv() * 0.5              # (sabot du porteur : le câble y suit toute la déviation)
+			if p.has("l_sabot"):
+				h = float(p["l_sabot"]) * 0.5     # (sabot dessiné par un édifice de la station)
 			if i > 0:
 				h = minf(h, (d - float(pylones[i - 1]["d"])) * 0.5 - 0.1)
 			if i < n - 1:
@@ -2744,6 +2754,38 @@ func _a_portee(xa: float, ya: float, xb: float, yb: float, montee: bool) -> floa
 var _ligne_moy: Vector2 = Vector2.ZERO        # cos de la pente moyenne, altitude moyenne des gares
 
 
+## Appui penché (pylône « dy_voies » : voie de gauche moins voie de droite, vues vers l'amont, m) : chaque voie a sa hauteur,
+## de part et d'autre de celle de l'appui (_tetes) ; 0 partout ailleurs.
+var _deniveles: bool = false
+
+
+func _tete_brin(i: int, montee: bool) -> float:
+	if not _deniveles:
+		return _tetes[i]
+	return float(_tetes[i]) - signf(_x_brin(montee)) * 0.5 * float((pylones[i] as Dictionary).get("dy_voies", 0.0))
+
+
+## Côté (x) d'un brin en d, compté depuis l'axe : la demi-voie de la ligne, sauf près d'un appui qui a son écart à lui
+## (pylône « l_voie »), raccordé tout droit aux appuis voisins et aux gares.
+var _voies_variables: bool = false
+
+
+func x_brin_en(d: float, montee: bool) -> float:
+	var x: float = _x_brin(montee)
+	if not _voies_variables:
+		return x
+	var d0: float = 0.0
+	var l0: float = voie
+	for p in pylones:
+		var d1: float = float(p["d"])
+		var l1: float = float((p as Dictionary).get("l_voie", voie))
+		if d <= d1:
+			return signf(x) * 0.5 * lerpf(l0, l1, clampf((d - d0) / maxf(d1 - d0, 0.01), 0.0, 1.0))
+		d0 = d1
+		l0 = l1
+	return signf(x) * 0.5 * lerpf(l0, voie, clampf((d - d0) / maxf(longueur_h() - d0, 0.01), 0.0, 1.0))
+
+
 func _y_chainette(d: float, montee: bool = true) -> float:
 	var n: int = pylones.size()
 	var xa: float = _h_nez[0]
@@ -2755,7 +2797,7 @@ func _y_chainette(d: float, montee: bool = true) -> float:
 		var yb: float
 		if i < n:
 			xb = d_appui(i, montee)
-			yb = _tetes[i]
+			yb = _tetes[i] if not _deniveles else _tete_brin(i, montee)
 			# ouvrage à deux appuis : la portée s'arrête au premier, le câble suit ensuite la poutre (_y_lisse_3s)
 			if pylones[i].has("appui_aval"):
 				var ap: Vector2 = _appui_arc(i, xa, ya, montee)
@@ -2769,7 +2811,7 @@ func _y_chainette(d: float, montee: bool = true) -> float:
 			return chainette(clampf(d, xa, xb), xa, ya, xb, yb, _a_portee(xa, ya, xb, yb, montee))
 		if i < n:
 			xb = d_appui(i, montee)
-			yb = _tetes[i]
+			yb = _tetes[i] if not _deniveles else _tete_brin(i, montee)
 		xa = xb
 		ya = yb
 	return 0.0
@@ -2784,12 +2826,12 @@ func _y_chainette_directe(d: float, montee: bool, xs: PackedFloat64Array, k: int
 	while k < n and d > xs[k]:
 		k += 1
 	var xa: float = xs[k - 1] if k > 0 else float(_h_nez[0])
-	var ya: float = float(_tetes[k - 1]) if k > 0 else _y_nez(true)
+	var ya: float = _tete_brin(k - 1, montee) if k > 0 else _y_nez(true)
 	var xb: float
 	var yb: float
 	if k < n:
 		xb = xs[k]
-		yb = _tetes[k]
+		yb = _tete_brin(k, montee)
 	else:
 		var L: float = longueur_h()
 		xb = L - _h_nez[1]

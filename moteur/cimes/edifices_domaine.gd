@@ -1055,7 +1055,8 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			var y: Vector3 = axe.normalized()
 			var x0: Vector3 = (Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).cross(y).normalized()
 			var bz: Basis = Basis(x0, y, x0.cross(y))
-			F.cylindre(m, Transform3D(bz, c), float(p["r"]), float(p["r"]), 0.0, axe.length(), 6 if float(p["r"]) < 0.25 else 24)
+			F.cylindre(m, Transform3D(bz, c), float(p["r"]), float(p["r"]), 0.0, axe.length(),
+				clampi(int(p["cotes"]), 6, 48) if _nombre(p.get("cotes"), 6.0, 48.0) else (6 if float(p["r"]) < 0.25 else 24))
 		"relief":
 			# rocher levé finement (aiguille, piton) : hauteurs au-dessus de c, rangées du nord au sud, d'ouest en est ;
 			# une valeur négative est un trou (le relief de la station y reste seul). Facettes peu pentues : « m_plat ».

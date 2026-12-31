@@ -2074,11 +2074,11 @@ func _boucle_ligne(pauses: bool, L: float, xm: float, xd: float, yb: float, R: f
 		var dm: PackedFloat64Array = _yc_boucle[0]
 		var ym: PackedFloat64Array = _yc_boucle[1]
 		for j in range(dm.size()):
-			_ajouter(PouliesTk.point(self, true, dm[j], Vector3(xm + decalage_montee(dm[j]), ym[j], -dm[j])))
+			_ajouter(PouliesTk.point(self, true, dm[j], Vector3(x_brin_en(dm[j], true) + decalage_montee(dm[j]), ym[j], -dm[j])))
 	else:
 		var n_m: int = 0
 		while d < L:
-			_ajouter(PouliesTk.point(self, true, d, Vector3(xm + decalage_montee(d), y_cable(d), -d)))
+			_ajouter(PouliesTk.point(self, true, d, Vector3(x_brin_en(d, true) + decalage_montee(d), y_cable(d), -d)))
 			d += _pas_ligne(d)
 			n_m += 1
 			if pauses and n_m % 8 == 0:
@@ -2102,11 +2102,11 @@ func _boucle_ligne(pauses: bool, L: float, xm: float, xd: float, yb: float, R: f
 		var dd: PackedFloat64Array = _yc_boucle[2]
 		var yd: PackedFloat64Array = _yc_boucle[3]
 		for j2 in range(dd.size()):
-			_ajouter(PouliesTk.point(self, false, dd[j2], Vector3(xd + decalage_descente(dd[j2]) + decalage_axe(dd[j2]), yd[j2], -dd[j2])))
+			_ajouter(PouliesTk.point(self, false, dd[j2], Vector3(x_brin_en(dd[j2], false) + decalage_descente(dd[j2]) + decalage_axe(dd[j2]), yd[j2], -dd[j2])))
 	else:
 		var n_d: int = 0
 		while d > 0.0:
-			_ajouter(PouliesTk.point(self, false, d, Vector3(xd + decalage_descente(d) + decalage_axe(d), y_cable(d, false), -d)))
+			_ajouter(PouliesTk.point(self, false, d, Vector3(x_brin_en(d, false) + decalage_descente(d) + decalage_axe(d), y_cable(d, false), -d)))
 			d -= _pas_ligne(d, -1.0)
 			n_d += 1
 			if pauses and n_d % 8 == 0:
@@ -3863,11 +3863,10 @@ func _porteur_pulse(parent: Node3D) -> void:
 		d += 0.5 if fin else 4.0
 	ds.append(L)
 	for montee in [true, false]:
-		var x0: float = _x_brin(montee)
 		var pts: PackedVector3Array = PackedVector3Array()
 		pts.resize(ds.size())
 		for i in range(ds.size()):
-			pts[i] = Vector3(x0 + decalage_axe(ds[i]), y_cable(ds[i], montee) + DY_PORTEUR_PULSE, -ds[i])
+			pts[i] = Vector3(x_brin_en(ds[i], montee) + decalage_axe(ds[i]), y_cable(ds[i], montee) + DY_PORTEUR_PULSE, -ds[i])
 		await _tube_cable(parent, pts, R_PORTEUR_PULSE, _mat_porteurs)
 
 
@@ -3875,7 +3874,7 @@ func _porteur_pulse(parent: Node3D) -> void:
 ## FIXE serrée sur le tracteur (retour d'utilisateur du 10/12/2026 : « la pince est fixe sous les deux galets qui
 ## roulent sur le porteur ») ; la pince débrayable à ressorts du modèle de cabine est cachée. Repère du véhicule :
 ## tracteur à l'origine, suspente accrochée en A108_PIVOT. Dimensions ESTIMÉES.
-static func chariot_pulse(v: VehiculeRemontee) -> void:
+static func chariot_pulse(v: VehiculeRemontee, dessous_libre: bool = false) -> void:
 	# (pince débrayable : sans objet ici ; sa tige de guidage n'est pas construite, sans_tige)
 	var pd: Node3D = v.get_node_or_null("Pince") as Node3D
 	var ch: Node3D = Node3D.new()
@@ -3906,7 +3905,8 @@ static func chariot_pulse(v: VehiculeRemontee) -> void:
 	RemonteeKit.boite_en(ch, Vector3(0.025, 0.12, 0.56), Vector3(0.09, yg, 0), "noir_mat")
 	RemonteeKit.boite_en(ch, Vector3(0.03, yg + 0.12, 0.14), Vector3(0.09, (yg - 0.12) * 0.5, 0), "noir_mat")
 	# pince fixe : mâchoires serrées sur le tracteur, sous le milieu des galets
-	RemonteeKit.boite_en(ch, Vector3(0.10, 0.12, 0.30), Vector3(0.035, 0.0, 0), "noir_mat")
+	# (ligne à sabot dessiné par un édifice : rien sous le câble, la pince passe sur ses galets sans entrer dedans)
+	RemonteeKit.boite_en(ch, Vector3(0.10, 0.085 if dessous_libre else 0.12, 0.30), Vector3(0.035, 0.0175 if dessous_libre else 0.0, 0), "noir_mat")
 
 
 const A108_PIVOT_PULSE: Vector3 = VehiculeRemontee.A108_PIVOT
@@ -4025,7 +4025,7 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	_enfant(v)
 	await v.construire_par_tranches(_pause.bind("véhicules : fabrication"))
 	if pulsee() and not funitel():
-		chariot_pulse(v)
+		chariot_pulse(v, _sabot_bati())
 	v.tirer_charge(hash(String(name)) + _vehicules.size() * 7919)
 	_vehicules.append([v, s])
 	if rangement != null and not rangement.ouverte() and not vaetvient():
@@ -5523,13 +5523,23 @@ func portee_sur_sabot(ip: int) -> bool:
 var _portees_posees: Array = []
 
 
-## Demi-longueur (m, à l'horizontale) du train du pylône à cadres en d, celle de l'arc du câble ; 0 pour tout autre appui.
+## Un édifice de la station dessine-t-il le sabot de l'appui en d (sans d : d'au moins un appui de la ligne) ?
+func _sabot_bati(d: float = NAN) -> bool:
+	return pylones.any(func(p: Variant) -> bool: return (p as Dictionary).has("l_sabot") and (is_nan(d) or absf(float(p["d"]) - d) < 0.01))
+
+
+## Demi-longueur (m, à l'horizontale) du train du pylône à cadres en d, celle de l'arc du câble ; de même pour un sabot dessiné
+## par un édifice ; 0 pour tout autre appui.
 func _demi_train_cadres(d: float) -> float:
-	if _fiche_cadres(d).is_empty() or _raccords.size() < 2:
+	if (not _sabot_bati(d) and _fiche_cadres(d).is_empty()) or _raccords.size() < 2:
 		return 0.0
-	for r in _raccords[0]:
-		if absf(float(r[0]) - d) < 0.01:
-			return float(r[1])
+	for i in range(pylones.size()):
+		if absf(float(pylones[i]["d"]) - d) < 0.01:
+			# (deux voies décalées le long de la ligne : leurs deux sabots, les appuis de la flèche sont communs aux brins)
+			var da: float = d_appui(i, true)
+			for r in _raccords[0]:
+				if absf(float(r[0]) - da) < 0.01:
+					return float(r[1]) + absf(da - d)
 	return 0.0
 
 

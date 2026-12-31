@@ -848,6 +848,16 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 				if (r is float or r is int) and int(r) >= 0 and int(r) < 200:
 					rangs.append(int(r))
 			e["pylones_batis"] = rangs
+		# appui tenu autrement que par un pylône droit (câbles tendus entre deux rochers…), par rang de pylône :
+		# « denivele_voies » : hauteur (m) de la voie de gauche au-dessus de celle de droite, vues vers l'amont ;
+		# « largeurs_voie » : écart des deux voies (m) à cet appui, raccordé tout droit aux appuis voisins ;
+		# « decalages_voies » : la voie de droite porte à tant de mètres plus loin vers l'amont que celle de gauche ;
+		# « sabots_batis » : longueur (m) du sabot dessiné par l'édifice, que le câble suit
+		for q_a in [["denivele_voies", -8.0, 8.0], ["largeurs_voie", 2.0, 14.0], ["decalages_voies", -12.0, 12.0],
+				["sabots_batis", 1.0, 24.0]]:
+			var par_rang: Dictionary = _par_rang((v as Dictionary).get(q_a[0]), q_a[1], q_a[2])
+			if not par_rang.is_empty():
+				e[q_a[0]] = par_rang
 		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) in ["sombres", "rivete_1936", "chevalet_1975"]:
 			e["pylones"] = String(v["pylones"])
 		# (téléphérique : longueur des sabots de pylône, m ; pied de chaque pylône : [altitude, pente en travers, pente vers l'aval])
@@ -963,6 +973,18 @@ static func _reglages_refuses(v: Dictionary, e: Dictionary) -> Array:
 	for k in v:
 		if out.size() < 20 and k is String and not (k in ["axe_carte", "source_dessin"]) and not e.has(renommes.get(k, k)):
 			out.append((k as String).left(40))
+	return out
+
+
+## [[rang de pylône, valeur]…] → {rang: valeur} ; vide au moindre écart.
+static func _par_rang(x: Variant, mini_v: float, maxi_v: float) -> Dictionary:
+	var out: Dictionary = {}
+	if not (x is Array) or (x as Array).size() > 64:
+		return out
+	for r in x:
+		if not (r is Array) or (r as Array).size() != 2 or not _nombre_dans(r[0], 0.0, 199.0) or not _nombre_dans(r[1], mini_v, maxi_v):
+			return {}
+		out[int(r[0])] = float(r[1])
 	return out
 
 
@@ -1151,6 +1173,12 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 				pylones[pylones.size() - 1]["alt_cable"] = alts_c[pylones.size() - 1]
 				if (pylones.size() - 1) in ((cables.get(String(f.get("cle", "")), {}) as Dictionary).get("pylones_fixes", []) as Array):
 					pylones[pylones.size() - 1]["fixe"] = true
+		for q_a in [["denivele_voies", "dy_voies"], ["largeurs_voie", "l_voie"], ["decalages_voies", "dd_voies"],
+				["sabots_batis", "l_sabot"]]:
+			var par_rang: Dictionary = (cables.get(String(f.get("cle", "")), {}) as Dictionary).get(q_a[0], {})
+			for r_a in par_rang:
+				if int(r_a) < pylones.size():
+					pylones[int(r_a)][q_a[1]] = par_rang[r_a]
 		var axe_p: Array = (cables.get(String(f.get("cle", "")), {}) as Dictionary).get("axe_pylones", [])
 		var coudee: bool = not axe_p.is_empty() and axe_p.size() == pylones.size()
 		if coudee:
@@ -1226,6 +1254,8 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 	for cle_c in cables:
 		cables[cle_c].erase("alt_cables")         # (posées sur les pylônes, pas un réglage)
 		cables[cle_c].erase("pylones_fixes")
+		for q_a in ["denivele_voies", "largeurs_voie", "decalages_voies", "sabots_batis"]:
+			cables[cle_c].erase(q_a)
 		cables[cle_c].erase("axe_pylones")
 		cables[cle_c].erase("vehicule")            # (choisi plus haut, pas un réglage)
 		if reglages.has(cle_c):                   # (les téléphériques et les lignes pulsées seulement)

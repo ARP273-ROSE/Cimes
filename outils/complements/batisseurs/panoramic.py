@@ -1,14 +1,25 @@
-"""Pylône suspendu des Flambeaux (télécabine Panoramic Mont-Blanc) : appui pendu à des câbles tendus entre le Grand et
-le Petit Flambeau, au-dessus du glacier du Géant.
+"""Appui suspendu des Flambeaux et déviation du Gros Rognon (télécabine Panoramic Mont-Blanc).
 
-Cotes publiées (plan « Disposition de l'appui suspendu des Flambeaux », reportage 2451 de remontees-mecaniques.net) :
-point d'appui à 3489 m, glacier dessous à 3446 m, ancrages au Grand Flambeau (3557 m) et au Petit Flambeau (3424 m),
-à 147 m et 140,8 m de l'appui ; les câbles de suspension croisent la ligne à environ 42°. Trois câbles de suspension
-(Structurae). Distance de l'appui à la gare de la Pointe Helbronner : 447 m (Structurae ; pylône de la carte à 447 m).
-Photos du reportage (référence seulement) : deux cadres en acier rouillé, un par voie, chacun sur un long sabot à galets,
-reliés par une poutre ; les câbles partent du haut des cadres.
-Vidéos de la ligne (prises de l'utilisateur, hors dépôt) : un câble de retenue vertical, de l'appui au glacier.
-ESTIMÉS : dimensions des cadres et des sabots, écart des voies (celui de la ligne dans le jeu, 8 m), section des câbles.
+L'appui suspendu : deux châssis d'acier rouillé, un par voie, portés par trois câbles tendus entre le Grand et le Petit
+Flambeau, au-dessus du glacier du Géant. Les deux rochers ne sont pas à la même hauteur : l'appui est penché, la voie est
+(côté Petit Flambeau) passe plus bas que la voie ouest.
+
+Cotes du plan « Disposition de l'appui suspendu des Flambeaux » (reportage 2451 de remontees-mecaniques.net) :
+- ancrages : Grand Flambeau 3557 m, Petit Flambeau 3421 m ; portée 282,8 m, corde 313,6 m ; trois câbles Ø 36 à 1,3 m ;
+- 3489 m est l'altitude de la CORDE au droit de l'appui, pas celle du câble ; glacier : 3419 et 3416 m sous les voies ;
+- voie haute à 137,4 m du Grand Flambeau, voie basse à 136,2 m du Petit : 9,2 m entre elles le long des câbles, qui
+  croisent la ligne à 48,27° (41°44' avec sa perpendiculaire) ;
+- pente des câbles : 35° à l'ancrage haut, 32° puis 25° de part et d'autre de la voie haute, 25° puis 19° de la voie basse,
+  18° à l'ancrage bas ; 6 t par voie.
+Calculé d'après le plan : écart des voies 6,9 m d'équerre à la ligne (9,2 · sin 48,27°) et 6,12 m le long d'elle
+(9,2 · cos 48,27°) ; câbles de suspension à 3467,7 m (voie ouest) et 3463,4 m (voie est), 4,3 m d'écart (9,2 · tan 25°).
+Position : nœud OSM de l'appui. Rocher des deux ancrages : MNT du LiDAR HD de l'IGN (licence ouverte), un point tous les
+1,5 m (donnees/flambeaux_mnt.f32) ; il porte bien 3557 et 3421 m aux points du plan.
+Photos et vidéos (référence seulement) : châssis, colonne et sabots courbes à dix galets rouges, garde grise, échelle entre
+les deux châssis. Aucun câble de retenue vers le glacier n'y paraît (les deux câbles verticaux des vidéos sont ceux de la
+ligne, vus de la cabine).
+ESTIMÉS : porteur 2,6 m sous les câbles de suspension, section des pièces, longueur (6 m) et courbure des sabots, forme des
+ancrages ; câbles de suspension dessinés à 5 cm pour rester visibles.
 
 Usage : python3 outils/complements/batisseurs/panoramic.py [RELEVE] (puis outils/completer_station.py) ; RELEVE (relief
 à 25 m, pour raccorder le rocher du Gros Rognon) : target/releves/vallee-de-chamonix par défaut.
@@ -25,11 +36,13 @@ LIGNE = "tph12_panoramic_mont_blanc"
 AVAL = (45.8460038, 6.9316539)       # Pointe Helbronner
 AMONT = (45.8787696, 6.8879441)      # Aiguille du Midi
 D_APPUI = 447.47                     # m de la gare aval (pylône 0 de la ligne)
-Y_APPUI = 3489.0
-Y_GLACIER = 3446.0                   # glacier sous l'appui (plan)
-Y_GRAND, D_GRAND = 3557.0, 147.0     # Grand Flambeau : au sud de l'appui (relief du relevé : 3539 m à 147 m plein sud)
-Y_PETIT, D_PETIT = 3424.0, 140.8     # Petit Flambeau : au nord
-VOIE = 8.0
+Y_CABLE = 3462.8                     # altitude de l'appui donnée au moteur (moyenne des deux voies, tracteur à 1,75 m dessus)
+DENIVELE = 4.32                      # m, voie ouest au-dessus de la voie est (4,3 sur le sabot, qui arrondit l'angle)
+L_VOIE, DD_VOIE, L_SABOT = 6.9, 6.12, 6.0
+TENSION = 380000.0                   # N par voie, porteur et tracteur réunis (ESTIMÉ) : à la tension par défaut (340 kN), l'appui
+#                                      à sa vraie hauteur mettait les cabines au ras du glacier 390 m après lui
+Y_GRAND, Y_PETIT = 3557.0, 3421.0    # ancrages du Grand et du Petit Flambeau (plan)
+VOIE = 8.0                           # écart des voies au Gros Rognon et aux gares
 MATIERES = {"rouille": {"c": [0.45, 0.24, 0.15], "rug": 0.75, "metal": 0.3},
             "acier_sombre": {"c": [0.16, 0.16, 0.17], "rug": 0.5, "metal": 0.5},
             "beton": {"c": [0.62, 0.61, 0.58], "rug": 0.9},
@@ -42,49 +55,206 @@ def projeter(lat, lon):
     return (lon - 6.865) * m_lon, -(lat - 45.915) * m_lat
 
 
+MAT_APPUI = {"rouille_sombre": {"c": [0.20, 0.080, 0.055], "rug": 0.8, "metal": 0.25},
+             "rouille_vive": {"c": [0.33, 0.125, 0.07], "rug": 0.8, "metal": 0.2}}
+# câble tracteur sur les deux sabots, relevé dans le moteur (cimes/banc_appui_penche.gd, --profil) : abscisse depuis
+# l'appui le long de la ligne (m), x, altitude, z du jeu
+PROFIL_OUEST = [
+    (-4.0, 4878.250, 3464.456, 7343.347), (-3.5, 4877.933, 3464.518, 7342.959), (-3.0, 4877.615, 3464.581, 7342.572), (-2.5, 4877.298, 3464.634, 7342.185),
+    (-2.0, 4876.980, 3464.665, 7341.797), (-1.5, 4876.663, 3464.676, 7341.410), (-1.0, 4876.345, 3464.665, 7341.022), (-0.5, 4876.028, 3464.634, 7340.635),
+    (0.0, 4875.710, 3464.581, 7340.247), (0.5, 4875.392, 3464.508, 7339.860), (1.0, 4875.074, 3464.414, 7339.473), (1.5, 4874.756, 3464.298, 7339.086),
+    (2.0, 4874.438, 3464.162, 7338.700), (2.5, 4874.119, 3464.005, 7338.313), (3.0, 4873.800, 3463.826, 7337.927), (3.5, 4873.480, 3463.638, 7337.542),
+    (4.0, 4873.161, 3463.449, 7337.156),
+]
+PROFIL_EST = [
+    (-4.0, 4879.420, 3460.184, 7333.911), (-3.5, 4879.101, 3460.241, 7333.526), (-3.0, 4878.781, 3460.298, 7333.141), (-2.5, 4878.461, 3460.344, 7332.755),
+    (-2.0, 4878.142, 3460.372, 7332.370), (-1.5, 4877.822, 3460.379, 7331.984), (-1.0, 4877.501, 3460.366, 7331.599), (-0.5, 4877.181, 3460.333, 7331.214),
+    (0.0, 4876.861, 3460.281, 7330.830), (0.5, 4876.540, 3460.208, 7330.445), (1.0, 4876.219, 3460.116, 7330.061), (1.5, 4875.898, 3460.004, 7329.677),
+    (2.0, 4875.577, 3459.872, 7329.292), (2.5, 4875.256, 3459.720, 7328.908), (3.0, 4874.936, 3459.548, 7328.523), (3.5, 4874.615, 3459.366, 7328.139),
+    (4.0, 4874.294, 3459.185, 7327.755),
+]
+# rochers des ancrages : (x0, z0, nombre de points en x, en z) au pas de 1,5 m dans le repère du jeu
+MNT_FL = Path(__file__).resolve().parent.parent / "donnees" / "flambeaux_mnt.f32"
+ZONES_FL, PAS_FL = [(4812.0, 7430.0, 68, 68), (4850.0, 7120.0, 52, 88)], 1.5
+# ancrages : le point du rocher à l'altitude et à la distance du plan (3557,3 m à 136 m ; 3421,6 m à 135 m), à moins de
+# 7 m du droit prolongement de l'axe de l'appui
+ANCRES = [(4852.0, 7474.6), (4890.0, 7196.3)]
+
+
 def appui_suspendu() -> dict:
-    a, b = projeter(*AVAL), projeter(*AMONT)
-    long_ = math.dist(a, b)
-    u = ((b[0] - a[0]) / long_, (b[1] - a[1]) / long_)      # le long de la ligne (x est, z sud)
-    t = (-u[1], u[0])                                        # en travers
-    o = (a[0] + u[0] * D_APPUI, a[1] + u[1] * D_APPUI)
     p = Pieces()
+    haut, bas = (next(q for q in pr if q[0] == 0.0) for pr in (PROFIL_OUEST, PROFIL_EST))
+    ox, oz, y0 = round((haut[1] + bas[1]) / 2, 2), round((haut[3] + bas[3]) / 2, 2), 3460.0
+    l_ax = math.hypot(bas[1] - haut[1], bas[3] - haut[3])
+    v = ((bas[1] - haut[1]) / l_ax, (bas[3] - haut[3]) / l_ax)               # le long des câbles, vers le Petit Flambeau
+    n_ = math.hypot(PROFIL_OUEST[-1][1] - PROFIL_OUEST[0][1], PROFIL_OUEST[-1][3] - PROFIL_OUEST[0][3])
+    u = ((PROFIL_OUEST[-1][1] - PROFIL_OUEST[0][1]) / n_, (PROFIL_OUEST[-1][3] - PROFIL_OUEST[0][3]) / n_)   # la ligne
+    w = (-u[1], u[0])                                                        # d'équerre à la ligne, vers l'est
+    cap_u = math.degrees(math.atan2(u[1], u[0]))
 
-    def pt(s_long, s_trav, y):
-        return [round(u[0] * s_long + t[0] * s_trav, 2), round(y, 2), round(u[1] * s_long + t[1] * s_trav, 2)]
+    def arr(q):
+        return [round(q[0] - ox, 3), round(q[1] - y0, 3), round(q[2] - oz, 3)]
 
-    def barre(c, b_, r, m):
-        p.append(dict(f="barre", c=c, b=b_, r=r, m=m))
-    for s in (-1.0, 1.0):
-        x = s * VOIE * 0.5
-        # sabot à galets sous le cadre (le câble porteur y passe), poutre du sabot au-dessus
-        barre(pt(-3.6, x, 0.15), pt(3.6, x, 0.15), 0.22, "acier_sombre")
-        barre(pt(-3.2, x, 0.55), pt(3.2, x, 0.55), 0.32, "rouille")
-        # cadre : quatre montants et deux étages de traverses
-        for a_ in (-1.4, 1.4):
-            for b_ in (-1.1, 1.1):
-                barre(pt(a_, x + b_, 0.7), pt(a_, x + b_, 4.8), 0.14, "rouille")
-        for y in (2.6, 4.8):
-            for a_ in (-1.4, 1.4):
-                barre(pt(a_, x - 1.1, y), pt(a_, x + 1.1, y), 0.13, "rouille")
-            for b_ in (-1.1, 1.1):
-                barre(pt(-1.4, x + b_, y), pt(1.4, x + b_, y), 0.13, "rouille")
-        barre(pt(0.0, x, 4.8), pt(0.0, 0.0, 6.2), 0.2, "rouille")   # bras vers le point de suspension
-    barre(pt(0.0, -VOIE * 0.5, 4.8), pt(0.0, VOIE * 0.5, 4.8), 0.28, "rouille")
-    # trois câbles de suspension de chaque côté, écartés le long de la ligne, jusqu'aux ancrages sur les deux rochers
-    for e in (-1.3, 0.0, 1.3):
-        haut = [round(u[0] * e, 2), 6.2, round(u[1] * e, 2)]
-        barre(haut, [round(u[0] * e, 2), Y_GRAND - Y_APPUI, D_GRAND], 0.06, "acier_sombre")
-        barre(haut, [round(u[0] * e, 2), Y_PETIT - Y_APPUI, -D_PETIT], 0.06, "acier_sombre")
-    # câble vertical de retenue, du bas de l'appui au glacier (vidéos de la ligne : un seul câble tendu à la verticale
-    # sous l'appui, qui l'empêche de se soulever quand les trains passent), et sa traverse basse entre les deux sabots
-    barre(pt(0.0, -VOIE * 0.5, 0.55), pt(0.0, VOIE * 0.5, 0.55), 0.18, "rouille")
-    barre(pt(0.0, 0.0, 0.45), pt(0.0, 0.0, Y_GLACIER - Y_APPUI + 0.8), 0.05, "acier_sombre")
-    p.boite([0.0, Y_GLACIER - Y_APPUI + 0.3, 0.0], [1.6, 1.2, 1.6], "beton", solide=False)
-    for y, z in ((Y_GRAND - Y_APPUI, D_GRAND), (Y_PETIT - Y_APPUI, -D_PETIT)):
-        p.boite([0.0, y - 1.5, z], [4.0, 2.0, 3.0], "beton", solide=False)
-    return dict(cle="appui_suspendu_flambeaux", nom="Pylône suspendu des Flambeaux", x=round(o[0], 2), z=round(o[1], 2),
-                y=Y_APPUI, cap=0.0, pieces=p)
+    def barre(a, b, r, m, cotes=None):
+        p.append(dict(f="barre", c=arr(a), b=arr(b), r=r, m=m, **({"cotes": cotes} if cotes else {})))
+
+    def poutre(a, b, larg, h, m):
+        """Poutre à section rectangulaire de a à b (milieu du dessus), de pente quelconque."""
+        lg = math.hypot(b[0] - a[0], b[2] - a[2])
+        tx, tz = -(b[2] - a[2]) / lg * larg / 2, (b[0] - a[0]) / lg * larg / 2
+        bas_ = min(a[1], b[1]) - h
+        pts = [[round(q[0] + s * tx - ox, 3), round(q[2] + s * tz - oz, 3), round(q[1] - bas_, 3), round(q[1] - h - bas_, 3)]
+               for q, s in ((a, 1), (b, 1), (b, -1), (a, -1))]
+        p.append(dict(f="prisme", c=[0.0, round(bas_ - y0, 3), 0.0], pts=pts, m=m, solide=False))
+
+    def caisson(q, t, m, cap=cap_u):
+        """Boîte t (long, haut, large) dont q est le milieu du dessous."""
+        p.append(dict(f="boite", c=arr(q), t=[round(k, 3) for k in t], m=m, cap=round(cap, 2), solide=False))
+
+    # câbles de suspension : hauteurs (calculées d'après le plan) aux bouts des châssis, comptées le long de l'axe depuis
+    # chaque voie ; écart des trois câbles compté le long de la ligne (1,3 m d'équerre à eux)
+    chassis = [(haut, -1.17, 3468.33, 2.40, 3466.40, 1.0), (bas, -2.88, 3464.56, 1.14, 3462.94, -1.0)]
+    e_c = 1.3 / abs(u[0] * v[1] - u[1] * v[0])
+
+    def pt(o, s, e, y):
+        return (o[1] + v[0] * s + u[0] * e, y, o[3] + v[1] * s + u[1] * e)
+    for e in (-e_c, 0.0, e_c):
+        a, b = pt(haut, -1.17, e, 3468.33), pt(bas, 1.14, e, 3462.94)
+        for dep, an, y1, fl in ((a, ANCRES[0], Y_GRAND, 1.3), (b, ANCRES[1], Y_PETIT, 0.6)):
+            fin = (an[0] + u[0] * e, y1, an[1] + u[1] * e)
+            prec = dep
+            for k in range(1, 13):
+                f = k / 12.0
+                q = tuple(dep[i] + (fin[i] - dep[i]) * f - (4 * fl * f * (1 - f) if i == 1 else 0.0) for i in range(3))
+                barre(prec, q, 0.025, "acier_sombre", 8)
+                prec = q
+        barre(pt(haut, 2.40, e, 3466.40), pt(bas, -2.88, e, 3464.56), 0.025, "acier_sombre", 8)
+
+    for o, sa, ya, sb, yb, dedans in chassis:
+        # châssis : deux traverses parallèles à la ligne, trois longerons sous les câbles, croix, mordaches
+        pente = (yb - ya) / (sb - sa)
+
+        def yl(s):
+            return ya + pente * (s - sa)
+        for s in (sa, sb):
+            poutre(pt(o, s, -e_c - 0.18, yl(s) - 0.04), pt(o, s, e_c + 0.18, yl(s) - 0.04), 0.30, 0.34, "rouille_sombre")
+        for e in (-e_c, 0.0, e_c):
+            poutre(pt(o, sa, e, yl(sa) - 0.05), pt(o, sb, e, yl(sb) - 0.05), 0.24, 0.28, "rouille_sombre")
+            for s in (sa, sb):
+                caisson(pt(o, s, e, yl(s) - 0.06), (0.16, 0.16, 0.34), "acier_sombre", math.degrees(math.atan2(v[1], v[0])) + 90.0)
+        for c in (-1.0, 1.0):
+            barre(pt(o, sa, c * e_c, yl(sa) - 0.25), pt(o, sb, 0.0, yl(sb) - 0.25), 0.06, "rouille_sombre")
+        # colonne pendue du côté intérieur du sabot, sous un caisson horizontal ; pied à 0,6 m sous le tracteur
+        cx = (o[1] + w[0] * dedans * 0.80, o[3] + w[1] * dedans * 0.80)
+        s_col = ((cx[0] - o[1]) * w[0] + (cx[1] - o[3]) * w[1]) / (v[0] * w[0] + v[1] * w[1])
+        e_col = (cx[0] - o[1] - v[0] * s_col) * u[0] + (cx[1] - o[3] - v[1] * s_col) * u[1]
+        y_pied, y_tete = o[2] - 0.60, yl(s_col) - 0.30
+        poutre(pt(o, s_col, -e_c, y_tete), pt(o, s_col, e_c, y_tete), 0.50, 0.42, "rouille_vive")
+        caisson((cx[0], y_pied, cx[1]), (0.90, y_tete - 0.40 - y_pied, 0.52), "rouille_vive")
+        for f in (0.30, 0.62):                                               # ceintures de la colonne
+            caisson((cx[0], y_pied + (y_tete - y_pied) * f, cx[1]), (0.98, 0.10, 0.60), "rouille_sombre")
+        caisson((cx[0], y_pied - 0.03, cx[1]), (1.02, 0.06, 0.62), "rouille_sombre")
+        # contrefiches : de la traverse intérieure au pied de la colonne, reliées par deux entretoises et une croix
+        s_i = sb if dedans > 0 else sa
+        pied = [pt(o, s_col + dedans * 0.28, e_col + c * 0.40, y_pied + 0.25) for c in (-1.0, 1.0)]
+        tete = [pt(o, s_i, c * (e_c - 0.10), yl(s_i) - 0.30) for c in (-1.0, 1.0)]
+
+        def mi(k, f):
+            return tuple(tete[k][i] + (pied[k][i] - tete[k][i]) * f for i in range(3))
+        for k in (0, 1):
+            poutre(tete[k], pied[k], 0.16, 0.20, "rouille_sombre")
+        for f in (0.36, 0.72):
+            barre(mi(0, f), mi(1, f), 0.06, "rouille_sombre")
+        barre(mi(0, 0.02), mi(1, 0.36), 0.045, "rouille_sombre")
+        barre(mi(1, 0.02), mi(0, 0.36), 0.045, "rouille_sombre")
+        # échelle de service blanche, contre la colonne
+        for c in (-0.16, 0.16):
+            q = (cx[0] + u[0] * (0.62) + w[0] * c, cx[1] + u[1] * (0.62) + w[1] * c)
+            barre((q[0], y_pied + 0.3, q[1]), (q[0], y_tete - 0.5, q[1]), 0.025, "acier_gris")
+        for k in range(int((y_tete - y_pied - 0.9) / 0.3) + 1):
+            a, b = ((cx[0] + u[0] * 0.62 + w[0] * c, y_pied + 0.4 + 0.3 * k, cx[1] + u[1] * 0.62 + w[1] * c) for c in (-0.16, 0.16))
+            barre(a, b, 0.018, "acier_gris")
+
+        # sabot : la courbe du câble ; flanc du côté intérieur, rail sous le porteur, dix galets sous le tracteur, garde
+        prof = [q for q in (PROFIL_OUEST if o is haut else PROFIL_EST) if abs(q[0]) <= L_SABOT / 2]
+
+        def lame(x0, x1, dy0, dy1, m, de=0):
+            for a, b in zip(prof[de:len(prof) - de], prof[de + 1:len(prof) - de]):
+                bas_ = min(a[2], b[2]) + dy0
+                pts = [[round(q[1] - w[0] * dedans * x - ox, 3), round(q[3] - w[1] * dedans * x - oz, 3),
+                        round(q[2] + dy1 - bas_, 3), round(q[2] + dy0 - bas_, 3)]
+                       for q, x in ((a, x0), (b, x0), (b, x1), (a, x1))]
+                p.append(dict(f="prisme", c=[0.0, round(bas_ - y0, 3), 0.0], pts=pts, m=m, solide=False))
+        # (x compté vers l'extérieur ; le bras des cabines passe dehors, de 0,07 m au droit du câble à 0,57 m plus bas)
+        lame(-0.26, -0.18, -0.46, 0.44, "rouille_sombre")
+        lame(-0.18, 0.05, 0.36, 0.44, "rouille_sombre")
+        lame(-0.05, 0.05, 0.44, DY_PORTEUR - 0.028, "acier_sombre")
+        lame(-0.18, 0.13, -0.46, -0.42, "acier_gris")
+        lame(0.10, 0.13, -0.42, -0.34, "acier_gris")
+
+        def sur(d):
+            for a, b in zip(prof, prof[1:]):
+                if d <= b[0]:
+                    f = (d - a[0]) / (b[0] - a[0])
+                    q = [a[i] + (b[i] - a[i]) * f for i in range(4)]
+                    return q, (b[2] - a[2]) / math.hypot(b[1] - a[1], b[3] - a[3])
+            raise ValueError(d)
+        for k in range(10):
+            q, pq = sur((k - 4.5) * 0.58)
+            c_ = math.hypot(1.0, pq)
+            h = 0.025 + 0.15 + 0.002
+            g = (q[1] + u[0] * pq / c_ * h, q[2] - h / c_, q[3] + u[1] * pq / c_ * h)
+
+            def de_cote(x):
+                return (g[0] - w[0] * dedans * x, g[1], g[2] - w[1] * dedans * x)
+            barre(de_cote(-0.08), de_cote(0.05), 0.15, "galets_rouges", 20)
+            barre(de_cote(-0.19), de_cote(-0.08), 0.035, "acier_sombre")
+        # cornes de la garde, aux deux bouts, vers le bas
+        for i, s in ((0, -1.0), (-1, 1.0)):
+            q = prof[i]
+            b0 = (q[1] - w[0] * dedans * 0.115, q[2] - 0.40, q[3] - w[1] * dedans * 0.115)
+            barre(b0, (b0[0] + u[0] * s * 0.45, b0[1] - 0.28 - s * 0.10, b0[2] + u[1] * s * 0.45), 0.03, "acier_gris", 8)
+        # attaches du sabot : trois consoles sur la colonne, deux bras vers les bouts
+        for e in (-0.32, 0.0, 0.32):
+            q, _ = sur(e)
+            m_ = [(q[1] + w[0] * dedans * x, q[2] - 0.02, q[3] + w[1] * dedans * x) for x in (0.22, 0.60)]
+            poutre(m_[0], m_[1], 0.14, 0.30, "rouille_vive")
+        for e in (-2.2, 2.2):
+            q, _ = sur(e)
+            a = (q[1] + w[0] * dedans * 0.24, q[2] + 0.10, q[3] + w[1] * dedans * 0.24)
+            f = math.copysign(0.42, e)
+            barre(a, (cx[0] + u[0] * f, o[2] + 0.95, cx[1] + u[1] * f), 0.06, "rouille_sombre")
+
+    # échelle entre les deux châssis, 0,9 m sous les câbles
+    a, b = pt(haut, 2.40, 0.0, 3465.50), pt(bas, -2.88, 0.0, 3463.66)
+    for c in (-0.17, 0.17):
+        barre((a[0] + u[0] * c, a[1], a[2] + u[1] * c), (b[0] + u[0] * c, b[1], b[2] + u[1] * c), 0.03, "acier_sombre")
+    for k in range(1, 12):
+        q = [a[i] + (b[i] - a[i]) * k / 12.0 for i in range(3)]
+        barre((q[0] - u[0] * 0.17, q[1], q[2] - u[1] * 0.17), (q[0] + u[0] * 0.17, q[1], q[2] + u[1] * 0.17), 0.018, "acier_sombre")
+
+    # rochers des ancrages et massifs d'ancrage (acier rouillé sur une semelle de béton, ESTIMÉS)
+    brut = array.array("f")
+    brut.frombytes(MNT_FL.read_bytes())
+    rang = 0
+    for (x0, z0, nx, nz), an, y in zip(ZONES_FL, ANCRES, (Y_GRAND, Y_PETIT)):
+        g = brut[rang:rang + nx * nz]
+        rang += nx * nz
+        base = math.floor(min(g)) - 5.0
+        p.append(dict(f="relief", c=[round(x0 + (nx - 1) * PAS_FL / 2 - ox, 2), round(base - y0, 2),
+                                          round(z0 + (nz - 1) * PAS_FL / 2 - oz, 2)], pas=PAS_FL,
+                      n=[nx, nz], h=[round(k - base, 1) for k in g], m="roche", m_plat="neige", m_variante="roche_grise",
+                      fondu=14.0, percer=[round(k, 2) for k in (x0 - ox, x0 + (nx - 1) * PAS_FL - ox, z0 - oz, z0 + (nz - 1) * PAS_FL - oz)],
+                      solide=True))
+        cap_v = math.degrees(math.atan2(v[1], v[0]))
+        for e in (-e_c, 0.0, e_c):
+            q = (an[0] + u[0] * e, y, an[1] + u[1] * e)
+            i, j = int((q[0] - x0) / PAS_FL), int((q[2] - z0) / PAS_FL)
+            sol = min(g[j * nx + i], g[j * nx + i + 1], g[(j + 1) * nx + i], g[(j + 1) * nx + i + 1])
+            pied_ = min(sol - 0.8, y - 1.2)
+            caisson((q[0], pied_, q[2]), (1.6, y - 0.55 - pied_, 1.0), "beton", cap_v)
+            caisson((q[0], y - 0.55, q[2]), (0.9, 0.85, 0.5), "rouille_sombre", cap_v)
+    return dict(cle="appui_suspendu_flambeaux", nom="Pylône suspendu des Flambeaux", x=ox, z=oz, y=y0, cap=0.0, pieces=p)
 
 
 # --- Gros Rognon : déviation du Panoramic sur l'arête rocheuse (coude de 8,9° de la ligne dans le jeu) ---------------
@@ -108,7 +278,6 @@ def appui_suspendu() -> dict:
 GROS_ROGNON = (45.868727, 6.904406)
 FLAMBEAUX = (45.849104, 6.927962)    # nœud OSM de l'appui suspendu (premier point de `axe_pylones`)
 D_GR = 3289.68                       # P2 du relevé (m de la gare aval)
-Y_GR_CABLE_MOTEUR = 3551.54         # tête du P2 telle que le moteur l'estimait (garde au relief), profil PROFIL_GR
 Y_GR_CABLE = 3536.0                  # tête du P2 abaissée : cabines dans le bâtiment, sous son toit (ESTIMÉ)
 # salle des voies (ESTIMÉE : les deux voies entrent dans le bâtiment et y tournent, d'après l'utilisateur ; la BD TOPO
 # n'en donne que la partie nord, de x -13,6 à -5) : de x SALLE_X0 à SALLE_X1, z SALLE_Z0 à SALLE_Z1, toit au plus haut
@@ -117,11 +286,10 @@ SALLE_X0, SALLE_X1, SALLE_Z0, SALLE_Z1, SALLE_TOIT = -13.6, 4.5, -7.3, 6.2, 3537
 GARDE_TRANCHEE = 2.4                 # m sous la caisse la plus basse, au fond de la tranchée (garde d'avant : 2,35 m)
 PERCE = (-32.0, 16.0, -18.0, 22.0)   # relief de la station caché sous le rocher fin (x0, x1, z0, z1 ; hors raccord)
 Y_GR_SOL = 3528.0                    # sol du bâtiment (BD TOPO)
-# tracteur près du coude, relevé dans le moteur (sonde de banc du 12/12/2026, câble à Y_GR_CABLE_MOTEUR) : abscisse le
-# long de la corde depuis P2 (m), altitude (m), voie montée ; la descente est 0,1 à 0,3 m plus bas. Câble abaissé :
-# même profil décalé de Y_GR_CABLE - Y_GR_CABLE_MOTEUR (bas des cabines au banc --profil décalé de même à 6 cm près)
-PROFIL_GR = [(-44, 3530.9), (-36, 3534.6), (-28, 3538.3), (-20, 3542.1), (-14, 3544.9), (-10, 3546.8), (-6, 3548.7),
-             (-4, 3549.6), (-2, 3550.6), (0, 3551.2), (2, 3551.3), (4, 3551.1), (8, 3550.6), (14, 3549.9), (20, 3549.2)]
+# tracteur près du coude, relevé dans le moteur (cimes/banc_appui_penche.gd, --rang=1 --profil=2.0) : abscisse le long de
+# la corde depuis P2 (m), altitude (m), voie montée ; la descente est à moins de 0,3 m près (0,5 m à -44)
+PROFIL_GR = [(-44, 3517.34), (-36, 3520.69), (-28, 3524.06), (-20, 3527.45), (-14, 3530.00), (-10, 3531.71), (-6, 3533.42),
+             (-4, 3534.28), (-2, 3535.14), (0, 3535.73), (2, 3535.83), (4, 3535.67), (8, 3535.34), (14, 3534.86), (20, 3534.39)]
 # enveloppe d'une cabine au passage (même sonde, 400 s de marche pulsée, balancement compris), autour du tracteur :
 # de 4,45 m dessous à 1,05 m dessus, 1,65 m de part et d'autre de la voie
 CAB_BAS, CAB_HAUT, CAB_DEMI = 4.45, 1.05, 1.65
@@ -187,8 +355,8 @@ def gros_rognon(releve: Path) -> dict:
     def yc(x):                       # tracteur, altitude
         for (xa, ya), (xb, yb) in zip(PROFIL_GR, PROFIL_GR[1:]):
             if x <= xb:
-                return ya + (yb - ya) * min(max((x - xa) / (xb - xa), 0.0), 1.0) + Y_GR_CABLE - Y_GR_CABLE_MOTEUR
-        return PROFIL_GR[-1][1] + Y_GR_CABLE - Y_GR_CABLE_MOTEUR
+                return ya + (yb - ya) * min(max((x - xa) / (xb - xa), 0.0), 1.0)
+        return PROFIL_GR[-1][1]
 
     brut = array.array("f")
     brut.frombytes(MNT_GR.read_bytes())
@@ -335,14 +503,21 @@ def gros_rognon(releve: Path) -> dict:
 def main() -> None:
     releve = Path(sys.argv[1]) if len(sys.argv) > 1 else COMPLEMENT.parents[2] / "target" / "releves" / "vallee-de-chamonix"
     d = json.loads(COMPLEMENT.read_text(encoding="utf-8"))
-    for k, v in list(MATIERES.items()) + list(MAT_ROCHE.items()):
+    for k, v in list(MATIERES.items()) + list(MAT_APPUI.items()) + list(MAT_ROCHE.items()):
         d.setdefault("matieres", {}).setdefault(k, v)
     for neuf in (appui_suspendu(), gros_rognon(releve)):
-        d["edifices"] = [e for e in d.get("edifices", []) if e.get("cle") != neuf["cle"]] + [neuf]
+        eds = d.setdefault("edifices", [])        # (à la même place : l'ordre de construction ne change pas)
+        i = next((k for k, e in enumerate(eds) if e.get("cle") == neuf["cle"]), len(eds))
+        eds[i:i + 1] = [neuf]
         print("%-28s %3d pièces" % (neuf["cle"], len(neuf["pieces"])))
     c = d.setdefault("cables", {}).setdefault(LIGNE, {})
     c["pylones_batis"] = [0, 1]               # appui suspendu, charpente du Gros Rognon
-    c["alt_cables"] = [[0, Y_APPUI], [1, Y_GR_CABLE]]     # câble à l'appui : 3489 m (plan) ; au Gros Rognon, ESTIMÉ
+    c["alt_cables"] = [[0, Y_CABLE], [1, Y_GR_CABLE]]     # appui : calculé d'après le plan ; Gros Rognon, ESTIMÉ
+    c["denivele_voies"] = [[0, DENIVELE]]     # appui penché : la voie ouest au-dessus de la voie est
+    c["largeurs_voie"] = [[0, L_VOIE]]
+    c["decalages_voies"] = [[0, DD_VOIE]]
+    c["sabots_batis"] = [[0, L_SABOT]]
+    c["tension_cable"] = TENSION
     lg = d.setdefault("lignes", {}).setdefault(LIGNE, {})
     lg["hauteurs_pylones"] = "estimer"
     COMPLEMENT.write_text(json.dumps(d, ensure_ascii=False, indent=None, separators=(",", ":")) + "\n", encoding="utf-8")
