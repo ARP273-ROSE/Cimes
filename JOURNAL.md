@@ -1,5 +1,32 @@
 # Journal de Cimes
 
+## 0.2.39 — Pylônes à la vraie hauteur, Perdrix, Tovière et Charlannes (31/12/2026)
+
+- **Pylônes** : hauteurs, places et largeur de voie d'environ 230 télésièges et télécabines des stations françaises
+  mesurées au laser (LiDAR HD de l'IGN) ; les autres lignes françaises réglées au plus bas, sauf quelques-unes gardées
+  comme avant. Les sièges passent près de la neige, comme en vrai. Suisse, Italie et Tignes – Val d'Isère viendront après.
+- **Téléphérique du Pic Blanc et du Brévent** : recalés sur leur vrai câble ; leurs cabines ne passent plus sous le
+  câble d'une autre remontée.
+- **Panoramic Mont-Blanc** : pylône suspendu des Flambeaux refait d'après son plan coté ; penché comme en vrai, la voie est
+  passe 4,3 m plus bas que l'autre.
+- **Télécabine de la Perdrix de 1974** (Sancy) : cabines, pinces, pylônes noirs, garages et gares refaits d'après photos.
+- **Funitel de la Perdrix** : les câbles suivent leurs poulies d'un bout à l'autre, dans les deux gares.
+- **Téléphériques du Sancy** : les quatre gares refaites, avec leurs fosses de quai.
+- **Charlannes** (La Bourboule) : deux gares d'après photos.
+- **Haut de Tovière** (Tignes) : la gare sous la terrasse et son garage ; à la fermeture, les cabines y roulent sur leur rail.
+- **Tignes – Val d'Isère** : se joue comme les autres stations, avec le même pupitre, funiculaire compris.
+- **Vanoise Express, Aiguille Rouge et La Meije** : cabines redessinées.
+- **Téléskis** : file d'attente et départ refaits, câble posé sur les roues des pylônes, bouton d'arrêt utilisable en
+  haut ; au Ferrand Nord et au Ferrand Sud, le câble ne monte plus à 23 m dans les virages.
+- **Sièges goutte** : le garde-corps est à sa place.
+- **Vent** : banderoles, filets et toiles bougent ; girouettes et anémomètres suivent le vent du lieu.
+- **Neige** : elle n'entre plus dans les bâtiments fermés.
+- **Fermeture** : plus personne ne monte dès l'ordre, et une banderole « FERMÉ » barre chaque entrée.
+- **Dameuses** : garées le jour au pied des remontées, dans toutes les stations.
+- **Montagne** : cris des chocards ; plus d'arbre sur les voies, les toits et les routes ; forêts plus légères à afficher.
+- **Corrigé** : cabines qui disparaissaient au garage, câbles à côté de leurs galets au départ des gares, sons et
+  départs pendant l'écran de chargement.
+
 ## 0.2.38 — Villages, églises, haute montagne et rangement (29/12/2026)
 
 - **Villages** : bâtiments relevés (volumes et toits d'après le LiDAR, façades d'après des photos libres ou estimées)
