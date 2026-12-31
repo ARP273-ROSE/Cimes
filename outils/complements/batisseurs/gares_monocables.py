@@ -6,6 +6,9 @@ s'arrêtent à quai AVANT la roue et repartent en arrière. Ni lanceur, ni pneus
 - Cabriolet (Poma, 2003) : 2 trains de 2 cabines de 16 places, 239 m, voie 5,70 m, roues de 4,90 m (aval, retour et tension) et
   4,40 m (amont, motrice). Quai ENTRE les deux voies, portes vers l'intérieur. En bas, tout est dans une grange de planches à deux
   pans ; en haut, longue nacelle blanche à bout vitré sur piliers de béton, dessous lambrissé, poste blanc à côté.
+- Télébus (Poma, 1991) : 2 trains de 3 cabines de 12 places liées par des barres, 464 m, 5 m/s, câble de 45 mm. En bas motrice et
+  tension dans un bloc de béton crème à toit de tôle blanche, au-dessus des quais ; en haut retour, roue à rayons à l'air libre sur
+  un auvent ardoise, guichet dessous. Un quai entre les voies et un de chaque côté. Voie de 5,50 m et roues : ESTIMÉ (orthophoto).
 - Télébuffette (Leitner, 2008) : 2 trains de 2 Diamond de 10 places, 6 m/s, voie 5,30 m, câble de 46 mm ; en bas retour et tension
   hydraulique (roue à rayons à l'air libre, poste de conduite en bois dessous), en haut motrice (salle grise à bande orange sur la
   roue cerclée de blanc).
@@ -481,10 +484,183 @@ def cabriolet_amont():
     return dict(cle="cabriolet_amont", nom="Cabriolet, gare amont", x=round(x, 2), z=round(z, 2), y=2135.55, cap=G.cap_de(f), pieces=p)
 
 
+# --- Télébus ----------------------------------------------------------------------------------------------------------
+
+BUS = "3s_telebus"
+BUS_AVAL, BUS_AMONT = bouts((45.5073542, 6.6785053), (45.5063018, 6.6840141), 8.0, 16.2)
+BUS_REGLES = dict(pulse=dict(groupe=3, trains=2, ecart=4.0, arret=5.2, acc=0.4, va_et_vient=True, monocable=True), longueur_gare=14.0, roues_gare=[5.5, 0, 5.5, 0],
+                  arche_accueil=False, gare_batie="les_deux", quai_bati="les_deux", quai_aval=1975.05, quai_amont=2055.75)
+BLEU = [0.05, 0.22, 0.50]
+
+
+def quais_bus(p, z1, dehors_g, dehors_d, m="mv_dalle"):
+    """Quai du milieu et quais de chaque côté, bordés de hachures noires et jaunes ; lisses au bout, côté vide."""
+    deck(p, -1.15, 1.15, 1.0, z1, m, 0.25)
+    p.boite([0, -1.6, (1.2 + z1) / 2], [1.9, 1.35, z1 - 1.4], "mv_beton", solide=True)
+    V.lisse(p, (-0.95, 1.05), (0.95, 1.05), 0.0, "mv_acier")
+    for sx, d in ((-1, dehors_g), (1, dehors_d)):
+        deck(p, sx * 4.32, sx * d, 1.0, z1, m, 0.25)
+        p.boite([sx * 4.6, -1.6, (1.2 + z1) / 2], [0.4, 1.35, z1 - 1.4], "mv_beton", solide=True)
+        bord(p, sx * 1.07, 1.1, z1 - 0.6)
+        bord(p, sx * 4.40, 1.1, z1 - 0.6)
+        V.lisse(p, (sx * 4.65, 1.05), (sx * (d - 0.05), 1.05), 0.0, "mv_acier")
+        V.lisse(p, (sx * (d - 0.05), 1.05), (sx * (d - 0.05), z1), 0.0, "mv_acier")
+        p.boite([sx * 2.75, -1.6, z1 + 0.06], [3.2, 1.58, 0.14], "mv_beton", solide=True)
+        V.lisse(p, (sx * 1.2, z1 + 0.15), (sx * 4.3, z1 + 0.15), 0.0, "mv_acier")
+        for x in (2.05, 3.45):                                         # guides bas des caisses, dans la fosse
+            p.barre([sx * x, -0.55, 0.2], [sx * x, -0.55, z1 - 0.2], 0.05, "mv_acier")
+
+
+def voies_bus(p, z1, toit, pente):
+    """Charpente de galets au-dessus des deux voies et ses deux petits toits."""
+    for sx in (-1, 1):
+        p.boite([sx * 1.75, H + 0.15, z1 / 2], [0.24, 0.42, z1 + 1.0], "mv_acier")
+        for z in (1.7, 4.4, 7.1, 9.8):
+            p.boite([sx * 2.30, H + 0.24, z], [1.0, 0.14, 0.18], "mv_acier")
+            for k in range(4):
+                p.barre([sx * 2.46, H - 0.23, z - 0.63 + 0.42 * k], [sx * 2.79, H - 0.23, z - 0.63 + 0.42 * k], 0.19, "mv_acier_sombre")
+        G.nappe(p, [(sx * 1.9, 1.2, H + 1.45, H + 1.37), (sx * 1.9, z1, H + 1.45, H + 1.37), (sx * 3.7, z1, H + 1.45 - pente, H + 1.37 - pente), (sx * 3.7, 1.2, H + 1.45 - pente, H + 1.37 - pente)], toit, toit)
+        for z in (1.6, 5.0, 8.4):
+            p.barre([sx * 1.75, H + 0.3, z], [sx * 1.95, H + 1.38, z], 0.05, "mv_acier")
+            p.barre([sx * 1.75, H + 0.4, z], [sx * 3.5, H + 1.42 - pente, z], 0.04, "mv_acier")
+    for k in range(5):
+        z = 0.2 + k * 2.4
+        p.boite([0, H + 0.22, z], [3.5, 0.20, 0.16], "mv_acier")
+        if k < 4:
+            p.barre([-1.7, H + 0.32, z], [1.7, H + 0.32, z + 2.4], 0.05, "mv_acier")
+    p.boite([0, H + 0.42, 4.4], [1.5, 0.05, 9.0], "mv_acier_sombre")
+    for sx in (-1, 1):
+        V.lisse(p, (sx * 0.75, 0.0), (sx * 0.75, 8.8), H + 0.45, "mv_acier")
+
+
+def telebus_aval():
+    p, z1 = G.P(), 13.4
+    quais_bus(p, z1, 6.3, 6.8)
+    voies_bus(p, 13.4, "mv_tole", 0.45)
+    # pilier crème à chapiteau devant les quais, poteau de la caméra
+    p.boite([0, -2.2, 1.9], [0.75, 5.0, 0.75], "mv_creme", solide=True)
+    p.boite([0, 2.8, 1.9], [1.5, 0.75, 0.95], "mv_creme", solide=True)
+    for sx in (-1, 1):
+        p.barre([sx * 0.5, 3.5, 1.9], [sx * 1.7, H + 0.15, 1.9], 0.10, "mv_acier")
+    p.panneau([0.0, 1.55, 2.32], 90, 0.7, 0.5, ["QUAI D'EMBARQUEMENT"], ht=0.05)
+    # plancher derrière les cabines, sous le bloc de la motrice
+    deck(p, -6.3, 6.8, z1, 26.4, "mv_dalle", 0.25)
+    p.mur(-6.2, 6.7, z1 + 0.2, 26.3, -1.6, -0.25, "mv_beton")
+    V.lisse(p, (-6.25, z1), (-6.25, 26.35), 0.0, "mv_acier")
+    V.lisse(p, (-6.25, 26.35), (3.4, 26.35), 0.0, "mv_acier")
+    V.lisse(p, (6.75, z1), (6.75, 26.35), 0.0, "mv_acier")
+    # pied : murs crème, porte et guichet ; deux poteaux devant
+    p.mur(-2.5, 2.5, 17.6, 26.2, 0.0, 2.9, "mv_creme")
+    for sx in (-1, 1):
+        p.boite([sx * 1.9, 0.0, 14.6], [0.55, 2.9, 0.55], "mv_creme", solide=True)
+        p.boite([sx * 2.52, 0.0, 24.0], [0.06, 2.1, 1.0], "mv_blanc")
+    p.boite([0.9, 0.0, 17.58], [0.95, 2.1, 0.08], "mv_blanc")
+    p.boite([-1.0, 1.05, 17.57], [1.6, 1.05, 0.08], "mv_vitre")
+    p.boite([2.53, 1.05, 19.6], [0.08, 1.05, 2.2], "mv_vitre")
+    p.panneau([2.6, 0.9, 21.9], 0, 0.9, 1.4, ["TÉLÉBUS", "PLAGNE CENTRE", "PLAGNE VILLAGES"], ht=0.08, encre=BLEU)
+    # bloc en encorbellement : évasé dessous, bandeau crème, rive blanche
+    plan = [(-4.1, 13.7), (4.1, 13.7), (4.1, 24.2), (2.4, 26.9), (-2.4, 26.9), (-4.1, 24.2)]
+    bas = [(-2.9, 14.2), (2.9, 14.2), (2.9, 23.8), (1.9, 26.1), (-1.9, 26.1), (-2.9, 23.8)]
+    V.plan(p, plan, 3.35, 4.75, "mv_creme", solide=False)
+    V.plan(p, bas, 2.75, 3.36, "mv_creme", solide=False)
+    V.plan(p, [(x * 1.06, 20.3 + (z - 20.3) * 1.04) for x, z in plan], 4.60, 4.98, "mv_blanc", solide=False)
+    # toit de tôle blanche à pans, chien-assis vitré vers les quais
+    hx, za, zb, yh, ye = 1.5, 15.0, 22.6, 7.50, 4.98
+    for sx in (-1, 1):
+        G.nappe(p, [(sx * 4.3, 13.5, ye + 0.05, ye - 0.05), (sx * 4.3, 24.4, ye + 0.05, ye - 0.05), (sx * hx, zb, yh, yh - 0.1), (sx * hx, za, yh, yh - 0.1)], "mv_tole", "mv_tole")
+        G.nappe(p, [(sx * 4.3, 24.4, ye + 0.05, ye - 0.05), (sx * 2.5, 27.1, ye + 0.05, ye - 0.05), (sx * hx * 0.9, zb, yh, yh - 0.1), (sx * hx, zb - 0.02, yh, yh - 0.1)], "mv_tole", "mv_tole")
+        p.texte([sx * 4.42, 4.66, 19.0], "Télébus", 0.0 if sx > 0 else 180.0, 0.26, BLEU, lumineux=False)
+    G.nappe(p, [(-2.5, 27.1, ye + 0.05, ye - 0.05), (2.5, 27.1, ye + 0.05, ye - 0.05), (hx * 0.9, zb, yh, yh - 0.1), (-hx * 0.9, zb, yh, yh - 0.1)], "mv_tole", "mv_tole")
+    p.mur(-hx, hx, za, zb, yh - 0.10, yh + 0.04, "mv_neige", solide=False)
+    p.append(dict(f="prisme", c=[0, ye, 0], h=1.0, m="mv_blanc", dessus="mv_blanc", solide=False,
+                  pts=[G.r2(q) for q in ((-4.2, 13.75, 0.05), (-hx, 14.9, yh - ye - 0.05), (hx, 14.9, yh - ye - 0.05), (4.2, 13.75, 0.05), (4.2, 13.85, 0.05), (hx, 15.0, yh - ye - 0.05), (-hx, 15.0, yh - ye - 0.05), (-4.2, 13.85, 0.05))]))
+    p.boite([0, 5.45, 14.86], [2.5, 1.55, 0.10], "mv_vitre")
+    for x in (-1.25, 0.0, 1.25):
+        p.boite([x, 5.4, 14.80], [0.08, 1.65, 0.08], "mv_blanc")
+    p.boite([2.2, 6.0, 25.4], [0.9, 0.8, 0.9], "mv_acier_sombre")                    # prise d'air du local
+    # escalier de béton du bas de la place, ses rampes
+    p.escalier(5.2, 26.4, 0.0, 6, (0, 1), 2.9, "mv_dalle", pas=0.34, h=0.17)
+    for x in (3.65, 6.75):
+        p.barre([x, 1.05, 26.4], [x, 0.05, 28.5], 0.03, "mv_acier")
+        for k in range(3):
+            p.barre([x, -0.3 * k - 0.2, 26.4 + k * 1.0], [x, 1.05 - 0.48 * k, 26.4 + k * 1.0], 0.03, "mv_acier")
+    p.panneau([5.6, 0.2, 0.6], 270, 2.2, 0.8, ["DÉCHAUSSEZ ICI", "TAKE OFF HERE"], fond="mv_bleu", encre=[0.95, 0.96, 0.97], ht=0.22)
+
+    def regle(x, z, b):
+        if abs(x) < 4.4 and z < 13.4:
+            return min(b, -1.45)
+        if -6.2 < x < 6.8 and 1.5 < z < 26.2:
+            return -0.08                                               # sous la dalle, dans son épaisseur
+        if -6.6 < x < 7.0 and 0.5 < z < 26.4:
+            return min(b, -0.30)
+        if 3.0 < x < 8.0 and 26.4 <= z < 33.0:
+            return min(max(b, -1.04), -1.0)
+        return b
+    sol(p, "telebus_aval", 1975.05, regle)
+    va = [[5.2, -1.0, 31.0], [5.2, -1.0, 29.0], [5.2, 0.0, 25.9], [4.9, 0.0, 18.0], [5.5, 0.0, 13.0], [5.0, 0.0, 8.0]]
+    p.append(dict(f="chemin", c=[0, 0, 0], nom="de la place à l'embarquement, Télébus", pts=va))
+    p.append(dict(f="chemin", c=[0, 0, 0], nom="de la place au quai du milieu, Télébus", pts=va[:3] + [[4.6, 0.0, 16.0], [0.0, 0.0, 15.8], [0.0, 0.0, 12.0], [0.6, 0.0, 8.0]]))
+    (x, z), f = BUS_AVAL
+    return dict(cle="telebus_aval", nom="Télébus, gare aval", x=round(x, 2), z=round(z, 2), y=1975.05, cap=G.cap_de(f), pieces=p)
+
+
+def telebus_amont():
+    p, z1 = G.P(), 13.4
+    quais_bus(p, z1, 6.3, 6.3)
+    voies_bus(p, 11.6, "mv_ardoise", 0.55)
+    # gros massif de béton, tube incliné du nez
+    p.mur(-6.1, 6.1, 5.0, 19.3, -6.5, -1.6, "mv_beton")
+    p.barre([0, -8.0, 0.4], [0, H - 0.1, 1.6], 0.42, "mv_acier")
+    p.boite([0, H - 0.35, 1.6], [3.4, 0.35, 0.6], "mv_acier")
+    p.boite([0, 0.0, 11.6], [1.1, H - 0.1, 1.7], "mv_pilier", solide=True)
+    p.boite([0, H + 0.12, 11.4], [2.6, 0.75, 1.9], "mv_beton")                        # massif de la roue
+    # sol sous l'auvent, garde-corps, réverbères à deux boules
+    deck(p, -6.3, 6.3, z1, 19.4, "mv_dalle", 0.25)
+    p.mur(-6.1, 6.1, z1 + 0.2, 19.3, -1.6, -0.25, "mv_beton")
+    for sx in (-1, 1):
+        V.lisse(p, (sx * 6.25, z1), (sx * 6.25, 18.2), 0.0, "mv_acier")
+        V.lisse(p, (sx * 3.6, 19.35), (sx * 1.2, 19.35), 0.0, "mv_acier")
+        p.barre([sx * 6.5, -1.0, 5.0], [sx * 6.5, 3.1, 5.0], 0.05, "mv_acier")
+        for dz in (-0.28, 0.28):
+            p.boite([sx * 6.5, 3.1, 5.0 + dz], [0.30, 0.30, 0.30], "sy_lampe")
+    # auvent ardoise à huit pans sous la roue, bandeau blanc de face, poteaux sombres
+    plan = [(-2.6, 13.6), (2.6, 13.6), (4.7, 15.0), (4.7, 17.8), (2.7, 19.8), (-2.7, 19.8), (-4.7, 17.8), (-4.7, 15.0)]
+    V.plan(p, plan, 2.72, 3.30, "mv_ardoise", dessus="mv_neige", solide=False)
+    p.boite([0, 2.74, 19.82], [5.4, 0.54, 0.05], "mv_blanc")
+    p.texte([-0.3, 2.86, 19.86], "Télébus", 90.0, 0.30, BLEU, lumineux=False)
+    for x, z in ((4.2, 15.3), (4.2, 17.5), (2.4, 19.3)):
+        for sx in (-1, 1):
+            p.boite([sx * x, 0.0, z], [0.20, 2.75, 0.20], "mv_ardoise", solide=True)
+    # guichet crème à soubassement brun, vitres, plan
+    p.mur(-1.4, 1.4, 14.3, 16.8, 0.0, 0.95, "mv_bois")
+    p.mur(-1.4, 1.4, 14.3, 16.8, 0.95, 2.72, "mv_creme", solide=True)
+    p.boite([1.41, 1.0, 15.5], [0.06, 1.15, 1.6], "mv_vitre")
+    p.boite([-1.41, 0.0, 15.8], [0.06, 2.05, 0.9], "mv_blanc")
+    p.panneau([0.0, 1.05, 16.84], 90, 1.5, 1.2, ["TÉLÉBUS", "PLAGNE VILLAGES", "PLAGNE CENTRE"], ht=0.12, encre=BLEU)
+
+    def regle(x, z, b):
+        if abs(x) < 4.4 and z < 13.4:
+            return -1.7 if z > 4.5 else min(b, -1.7)
+        if abs(x) < 6.2 and 4.5 < z < 19.2:
+            return -0.30
+        if abs(x) < 6.6 and z < 19.4:
+            return min(b, -0.30)
+        if abs(x) < 8.0 and 19.4 <= z < 27.0:
+            return min(max(b, -0.12), 0.05)
+        return b
+    sol(p, "telebus_amont", 2055.75, regle)
+    va = [[-5.3, 0.0, 22.5], [-5.4, 0.0, 18.0], [-5.5, 0.0, 13.0], [-5.0, 0.0, 8.0]]
+    p.append(dict(f="chemin", c=[0, 0, 0], nom="de la rue à l'embarquement, Télébus", pts=va))
+    p.append(dict(f="chemin", c=[0, 0, 0], nom="de la rue à l'autre quai, Télébus", pts=[[-q[0], q[1], q[2]] for q in va]))
+    (x, z), f = BUS_AMONT
+    return dict(cle="telebus_amont", nom="Télébus, gare amont", x=round(x, 2), z=round(z, 2), y=2055.75, cap=G.cap_de(f), pieces=p)
+
+
 # --- réglages ---------------------------------------------------------------------------------------------------------
 
 LIGNES = {
     CAB: dict(reglages=CAB_REGLES, avance=13.0, recul=9.7, voie=5.7, prefixe="cabriolet_", gares=(cabriolet_aval, cabriolet_amont)),
+    BUS: dict(reglages=BUS_REGLES, avance=8.0, recul=16.2, voie=5.5, prefixe="telebus_", gares=(telebus_aval, telebus_amont)),
     BUF: dict(reglages=BUF_REGLES, avance=10.0, recul=5.3, voie=5.3, prefixe="telebuffette_", gares=(buffette_aval, buffette_amont)),
 }
 
