@@ -46,7 +46,7 @@ NEZ_I0, NEZ_I1, U_I = ligne("i")
 NEZ_II0, NEZ_II1, U_II = ligne("ii")
 MATIERES = {
     "gr_bardeau": {"c": [0.36, 0.21, 0.13], "rug": 0.9, "lames": 0.16, "couche": True}, "gr_osb": {"c": [0.66, 0.46, 0.24], "rug": 0.9, "crepi": 3.0},
-    "gr_toit": {"c": [0.33, 0.29, 0.26], "rug": 0.55, "metal": 0.25, "lames": 0.42}, "gr_brun": {"c": [0.27, 0.235, 0.205], "rug": 0.65, "metal": 0.1},
+    "gr_toit": {"c": [0.46, 0.41, 0.36], "rug": 0.55, "metal": 0.25, "lames": 0.42}, "gr_brun": {"c": [0.36, 0.32, 0.28], "rug": 0.65, "metal": 0.1},
     "gr_blanc": {"c": [0.86, 0.87, 0.86], "rug": 0.55, "metal": 0.1, "lames": 0.28}, "gr_toit_blanc": {"c": [0.80, 0.82, 0.83], "rug": 0.5, "metal": 0.2, "lames": 0.32},
     "gr_gris": {"c": [0.60, 0.62, 0.63], "rug": 0.6, "metal": 0.1, "lames": 0.28}, "gr_orange": {"c": [0.80, 0.42, 0.10], "rug": 0.8, "lames": 0.12},
     "gr_massif": {"c": [0.90, 0.90, 0.87], "rug": 0.9}, "gr_dalle": {"c": [0.47, 0.46, 0.44], "rug": 0.95, "crepi": 2.2},
@@ -138,9 +138,9 @@ def portique(p, r, z, m, sol):
 
 def motrice(p, r, m):
     """Massif blanc de la motrice entre les deux voies ; dessus, moteur, courroies, réducteur et freins ; la roue est au jeu."""
-    r.bloc(p, [0, 0.0, 21.4], [1.25, 2.95, 5.6], "gr_massif", True)
+    r.bloc(p, [0, 0.0, 21.0], [0.80, 2.95, 5.2], "gr_massif", True)
     r.bloc(p, [0, 0.0, 12.6], [1.6, 2.6, 4.2], "gr_massif", True)
-    r.bloc(p, [0, 2.0, 16.7], [1.3, 0.6, 4.4], "gr_massif", True)
+    r.bloc(p, [0, 2.0, 16.6], [0.8, 0.6, 4.0], "gr_massif", True)
     r.bloc(p, [0, 2.6, 15.4], [1.9, 0.24, 9.6], m)
     r.bloc(p, [0, 2.84, 12.2], [1.1, 1.0, 1.7], "gr_moteur")              # moteur de secours et moteur électrique
     r.bloc(p, [0.15, 2.84, 14.6], [0.9, 0.95, 1.5], "gr_moteur")
@@ -148,14 +148,14 @@ def motrice(p, r, m):
     r.bloc(p, [0.0, 4.15, 17.2], [0.5, 0.35, 0.5], "gr_moteur")
     for sx in (-1, 1):
         r.fer(p, [sx * 0.55, 3.3, 15.4], [sx * 0.55, 3.5, 16.6], 0.09, "sy_rouge")          # freins rouges
-        r.bloc(p, [sx * 0.92, 0.55, 17.0], [0.05, 0.26, 13.4], "sy_galva", True)             # glissière basse des cabines
-        for z in (11.0, 14.0, 17.0, 20.0, 23.0):
-            r.bloc(p, [sx * 0.88, 0.0, z], [0.07, 0.6, 0.07], "sy_galva")
+        r.bloc(p, [sx * 0.55, 0.55, 19.1], [0.05, 0.26, 8.1], "sy_galva", True)             # glissière basse des cabines
+        for z in (15.4, 18.0, 20.6, 22.9):
+            r.bloc(p, [sx * 0.50, 0.0, z], [0.07, 0.6, 0.07], "sy_galva")
         # charpente qui tient la roue et les rails, du massif au toit
         for z in (10.2, 19.4):
             r.bloc(p, [sx * 0.75, 0.0 if z < 11 else 2.95, z], [0.2, 5.1 - (0.0 if z < 11 else 2.95), 0.2], m)
     r.bloc(p, [0, 4.75, 22.0], [0.9, 0.35, 5.4], m)
-    r.bloc(p, [0, 0.55, 24.35], [1.8, 0.26, 0.05], "sy_galva", True)
+    r.bloc(p, [0, 0.55, 23.2], [1.15, 0.26, 0.05], "sy_galva", True)
 
 
 def renvoi(p, r, m):
@@ -278,7 +278,7 @@ def gare_aval():
     plan(p, [(7.2, 17.6), (16.4, 17.6), (16.4, 26.4), (7.2, 26.4)], -0.6, 0.0, "gr_pierre", "gr_dalle")
     p.mur(7.6, 12.4, 24.3, 24.4, 0.0, 1.05, "gr_bardeau")                                          # caisses
     p.mur(7.6, 12.4, 24.3, 24.4, 1.05, 2.3, "gr_vitre")
-    p.mur(7.5, 12.5, 24.2, 26.2, 2.3, 2.42, "gr_osb", solide=False)
+    p.mur(7.5, 12.5, 24.2, 25.2, 2.3, 2.42, "gr_osb", solide=False)
     p.texte([10.0, 2.5, 24.15], "CAISSES", -90.0, 0.26, G.BLANC, lumineux=False)
     p.texte([xe + 0.16, 4.1, zb], "TÉLÉPHÉRIQUE", 0.0, 0.34, G.BLANC, lumineux=False)
     # passerelle de bois orange le long de l'aile, côté parking, jardinières fleuries
@@ -397,7 +397,7 @@ def gare_inter():
     # bords du vide
     lisse(p, (-1.5, 12.9), (1.4, 13.2), 0.0)
     lisse(p, (4.6, 15.8), (5.6, 16.6), 0.0)
-    lisse(p, (-12.0, 46.2), (-11.2, 48.2), 0.0)
+    lisse(p, (-12.0, 46.1), (-11.7, 46.9), 0.0)
     a, b = r2(-1.4, 1.2), r2(1.4, 1.2)
     p.panneau([8.64, 1.3, 26.4], 180, 1.8, 0.6, ["TRONÇON 2  GLACIER"], ht=0.15)
     p.lampes([(6.2, 25.0), (6.4, 38.0), (-6.4, 27.0), (-7.0, 41.0), (0.0, 29.0)], 3.4)
@@ -533,25 +533,25 @@ def pylone_station():
     for sx in (-1, 1):
         for k in range(n):
             z = z_b + (z_h - z_b) * (k + 0.5) / n
-            p.boite([sx * 4.65, cable(z) - H - 0.10, z], [1.15, 0.08, 0.47], "gr_caillebotis", solide=True)
+            p.boite([sx * 4.88, cable(z) - H - 0.10, z], [1.15, 0.08, 0.47], "gr_caillebotis", solide=True)
         ya, yb = cable(z_b) - H, cable(z_h) - H
-        for x in (4.05, 5.25):
+        for x in (4.32, 5.48):
             p.barre([sx * x, ya - 0.25, z_b], [sx * x, yb - 0.25, z_h], 0.10, m)
         for hh in (0.5, 1.05):
-            p.barre([sx * 5.25, ya + hh, z_b], [sx * 5.25, yb + hh, z_h], 0.03, m)
+            p.barre([sx * 5.48, ya + hh, z_b], [sx * 5.48, yb + hh, z_h], 0.03, m)
         for k in range(13):
             z = z_b + (z_h - z_b) * k / 12
-            p.barre([sx * 5.25, cable(z) - H - 0.2, z], [sx * 5.25, cable(z) - H + 1.05, z], 0.03, m)
+            p.barre([sx * 5.48, cable(z) - H - 0.2, z], [sx * 5.48, cable(z) - H + 1.05, z], 0.03, m)
         # béquilles
         for z in (-8.6, -2.6, 3.4, 9.0):
-            for x in (4.1, 5.2):
+            for x in (4.36, 5.42):
                 p.barre([sx * x, sol(z) - 0.6, z], [sx * x, cable(z) - H - 0.2, z], 0.07, m)
-            p.barre([sx * 4.1, sol(z) + 0.4, z], [sx * 5.2, cable(z) - H - 0.4, z], 0.04, m)
+            p.barre([sx * 4.36, sol(z) + 0.4, z], [sx * 5.42, cable(z) - H - 0.4, z], 0.04, m)
         p.barre([sx * 4.1, cable(-2.6) - H - 1.6, -2.6], [sx * 1.6, cable(-2.6) - H - 2.4, -2.6], 0.08, m)
         # poste vitré du bas, au bout du quai (LiDAR : 2 m de côté, à 6,5 m de l'axe)
         x, z = sx * 6.3, -11.6
         y = cable(z_b) - H
-        p.boite([sx * 5.9, y - 0.12, -10.6], [3.4, 0.12, 3.4], "gr_caillebotis", solide=True)
+        p.boite([sx * 6.0, y - 0.12, -10.6], [3.4, 0.12, 3.4], "gr_caillebotis", solide=True)
         p.boite([x, y, z], [1.9, 1.1, 1.9], "gr_gris", solide=True)
         p.boite([x, y + 1.1, z], [1.86, 1.0, 1.86], "gr_vitre", solide=True)
         p.boite([x, y + 2.1, z], [2.1, 0.12, 2.1], "gr_gris")
@@ -562,7 +562,7 @@ def pylone_station():
             p.barre([x + ax, sol(z) - 0.6, z], [x + ax, y - 0.1, z], 0.08, m)
     # passerelle du palier haut au sol, côté amont ; elle relie aussi les deux quais, sous les cabines
     y = cable(z_h) - H
-    p.escalier(4.65, z_h + 0.1, y, 26, (0, 1), 1.15, "gr_caillebotis")
+    p.escalier(4.88, z_h + 0.1, y, 26, (0, 1), 1.15, "gr_caillebotis")
     return edifice("grave_p1", "Téléphérique des Glaciers de la Meije, pylône-station P1", o, U_I, y0, p)
 
 
