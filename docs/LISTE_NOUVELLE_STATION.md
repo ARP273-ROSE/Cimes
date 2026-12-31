@@ -129,7 +129,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Page web : chargement, câbles et tunnels présents, durée sur tablette.
 - [ ] Reportage lu EN ENTIER, images comprises : tableaux et plans en image, légendes ; chaque mécanisme visible comparé à sa photo sous le même cadrage avant d'être montré.
 - [ ] Nouvelle télécabine : trajet complet du joueur (`banc_trajet_cabine`), passagers sortis regardés dans une halle longue ; position d'un pylône lue dans le jeu (`banc_vues --pylones=…`), elle diffère de la fiche.
-- [ ] Remontée en deux versions : nom « LIEU : QUOI ANNÉE », version actuelle par défaut, panneau regardé et `banc_versions` au vert.
+- [ ] Remontée en deux versions : nom « LIEU : QUOI ANNÉE », version actuelle par défaut, panneau regardé et `banc_versions` au vert SUR LE PC À ÉCRAN, dans les deux sens (sans écran, le choix du joueur n’est jamais lu ; la page web a son propre chemin) ; à relancer avant chaque publication qui touche ce réglage.
 - [ ] Reportage : lire d'abord ses tableaux et légendes (nombre de véhicules, écart, débit) ; mesurer sur photo redressée par le calcul, jamais à l'œil.
 - [ ] Deux gares dos à dos à des hauteurs différentes : palier commun, files d'attente regardées.
 - [ ] Funitels et gros pylônes : galets comptés sur photo, longueur des trains mesurée au laser ; au-delà de 1° par galet le train est sans doute trop court ; ni échelle ni entretoise dans le passage des cabines (`banc_audit_pylones --nez`, `banc_batteries --pylones`, `banc_pinces_funitel`, `banc_gabarit_cabines`).
