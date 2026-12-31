@@ -1,5 +1,5 @@
 {
- "sources": "Vanoise Express 1 et 2 : porteurs ancrés aux deux bouts, sans contrepoids (reportage technique publié) ; tension à vide 2,59 MN pour les deux porteurs, tirée de la flèche à vide relevée au laser (LiDAR HD de l'IGN : 104 à 105 m), ESTIMÉE entre 2,6 et 2,9 MN. Relevé : OpenStreetMap (ODbL) et RGE ALTI de l'IGN à 25 m ; fiches chiffrées posées par outils/fiches_remontees.py (fiches du domaine). LIGNES RETIRÉES À LA MAIN du relevé avant ce complément (clé « hors_domaine », lue par aucun outil : le schéma n'a pas encore de clé pour écarter une ligne) : six lignes de La Rosière et huit de Tignes prises dans l'emprise rectangulaire (Tignes a sa propre station), et « Funiculaire 1 » (voie 173434124), qui n'est pas un appareil mais la seconde voie de l'évitement du funiculaire. Vanoise Express (Peisey-Vallandry – Montchavin) : deux lignes indépendantes à voie unique, une cabine à deux niveaux par ligne, aucun pylône, 1 824 m, 64 m de dénivelé, 12,5 m/s, 2 000 p/h pour les deux lignes, 200 places par cabine, 2003, 380 m au-dessus du sol, trajet 3 min 50 (page du constructeur, poma.net/en/work/vanoise-express-ropeway, lue le 24/12/2026) ; 187 passagers + 1 cabinier, caisses à deux niveaux d'un carrossier italien, par voie deux porteurs de 75 mm, un tracteur de 45 mm, deux câbles de 42 mm portant le brin de retour, moteur de 530 kW, gare motrice côté Plan-Peisey, câbles remplacés en 2008 après l'arrêt de l'hiver 2007-2008 (fr.wikipedia.org/wiki/Vanoise_Express, lue le 24/12/2026). Les deux lignes de la carte (à 9,7 m l'une de l'autre côté Montchavin, 7,5 m côté Peisey) restent DEUX lignes à voie unique (câbles : « voie_unique »), une cabine à deux niveaux chacune (« cabine » : « deux_etages »), sans cabine en opposition ; la seconde prend le profil et les altitudes de la première et ses gares sont ramenées au droit des siennes (« jumelles ») : elles partagent le quai du milieu. Débit de 2 000 p/h pour les deux lignes, soit 1 000 par ligne. Porteurs de 75 mm (fiche) ; tension horizontale d'une voie 3,4 MN (ESTIMÉ : un tiers de la charge de rupture de deux câbles clos de 75 mm ; flèche de 76 m à vide et de 114 m sous la cabine pleine à mi-portée). Cotes des cabines et forme des gares ESTIMÉES (non publiées dans ce qui a été lu) ; poids d'une cabine en charge 29 000 daN (fiche citée par un moteur de recherche, page non lue à la source). Embarquement et débarquement des deux côtés de la cabine (même réserve). Diamètre de câble de la ligne = tracteur 45 mm. Altitudes des gares : celles du relief à 25 m (1 543 m et 1 604 m), non recalées. Funiculaire de Bourg-Saint-Maurice à Arc 1600 : ouvert en 1989, voie unique à évitement central (Abt), aucun tunnel, plusieurs viaducs dont un sur l'Isère après la gare basse, pente maximale 39 % près des Granges, deux rames de 270 personnes, vitesse 10 à 12 m/s (44 km/h), sept minutes sans arrêt, 3 000 p/h, arrêts de Montrigon et des Granges (un quai latéral chacun ; quand une rame y marque l'arrêt, l'autre attend en ligne), caisses entièrement vitrées posées en 2019 sur les bogies d'origine (fr.wikipedia.org/wiki/Funiculaire_Arc-en-Ciel, lue le 24/12/2026 : 2 875 m, 810 m de dénivelé) ; 2 885 m développés, 818 m de dénivelé, trajet 7 min 10, motrice en gare amont, trois moteurs à courant continu, 2 100 kW, arrêts à 1 023 m et 1 222 m (forum de remontees-mecaniques.net, sujet 31093, d'après un moteur de recherche le 24/12/2026 : page non lue directement). Tracé, abscisses et altitudes des gares de la clé « appareils_a_modeliser » : mesurés sur la voie 15220104 de la carte (2 747 m en plan, 2 894 m développés avec les altitudes des gares de la carte : concorde avec les 2 885 m publiés) ; écartement 2 000 mm et vitesses limites 45 et 25 km/h : étiquettes de la carte, non vérifiées. Le relevé du jeu, lui, tient la ligne pour une DROITE entre ses gares (2 454 m) : le funiculaire n'est pas dessiné tant que le moteur n'a pas de funiculaire à l'air libre (pas de « vehicule » dans « cables »). Funitel de la Grande Rochette : le rapprochement par le nom lui donnait la fiche du bicâble de 1965 qu'il a remplacé ; funitel débrayable de 2000, cabines de 26 places (fiche 154 de remontees-mecaniques.net ; places : carte et skiresort.info). Sa vitesse (6 m/s), son débit (2 800 p/h) et son espacement (200 m) ne sont pas publiés dans ce qui a été lu : ESTIMÉS. Télébus (3 cabines de 12, 1991, 5 m/s), Télébuffette (2 cabines de 10, 2008, 6 m/s) et Cabriolet (2 cabines de 16, 2003, 239 m, trajet 120 s) : télécabines à va-et-vient par trains (fiches 5481, 2906 et 8489), rendues par la marche pulsée à deux trains ; le moteur y met ses petites cabines de 4 places (cabines de 10, 12 ou 16 places, ouvertes pour le Cabriolet : pas de modèle). Écart des cabines, durée d'arrêt, et vitesse du Cabriolet (4 m/s) : ESTIMÉS. Télémétro : va-et-vient de 24 places (fiche 5017), et non 60. Transarc 1 et 2 : un seul appareil en deux tronçons de 2024, 7 m/s, 3 600 p/h, cabines de 10 places espacées de 70 m, câble de 52 mm (fiche 9309) ; gare intermédiaire commune sur la carte (même nœud). Glaciers : un seul appareil en deux tronçons ; les cabines partent de la Roche de Mio, descendent au col de la Chiaupe puis montent au glacier : le premier tronçon, dessiné du col vers la Roche de Mio sur la carte, est retourné (« inverse »). La fiche 8802 compte 25 pylônes pour les deux tronçons : la pose automatique les mettait tous sur le premier (1 027 m) ; ses 8 pylônes de la carte sont repris (« pylones_carte »), galets par défaut. Vitesse du second tronçon : celle du premier (6 m/s, même câble d'entraînement supposé : ESTIMÉ). Montée à gauche pour les deux tronçons (fiche 8802) : le second avait gardé le côté par défaut, les cabines changeaient de brin à la gare intermédiaire. Les deux voies de la carte s'arrêtent à 13 m l'une de l'autre dans le même bâtiment : le second tronçon est prolongé jusqu'au bout du premier (joindre_aval), pylônes à leur place. Roche de Mio 1 et 2 : cabines de 10 places, 2 700 p/h, deux tronçons qu'une gare accouple ou sépare (mon-sejour-en-montagne.com, articles sur la télécabine de la Roche de Mio, d'après un moteur de recherche le 24/12/2026) ; laissés en deux lignes distinctes : leurs gares sont à 31 m l'une de l'autre sur la carte et les axes font 79°. Aiguille Rouge : téléphérique de 1981 à cabine rouge (lesarcs.com, page de la passerelle de l'Aiguille Rouge ; teinte exacte ESTIMÉE) ; vitesse non publiée dans ce qui a été lu (10 m/s par défaut). Gares décalées : la gare aval du second tronçon de la Roche de Mio et celle du Lac Noir sont avancées sur leur axe (20 et 25 m), leurs emprises dans le jeu recouvrant la gare voisine (outils/chevauchement_gares.py sur banc_altitude_gares, 24/12/2026). Télévillage (Peisey – Plan-Peisey) : genre et cabines de la carte, non vérifiés. Gares calées sur le bâtiment OpenStreetMap de leur station (outils/caler_gares_batiments.py, 17/12/2026 : bout extérieur de la gare au bout extérieur du bâtiment, sur l'axe du câble ; ESTIMÉ) : Funiplagne Grande Rochette (aval) 10 m (bâtiment OSM w246488267) ; Belle Plagne (aval) 4 m (bâtiment OSM w184838046) ; Vallandry (amont) 3 m (bâtiment OSM w1221513522) ; Lac Noir (amont) 8 m (bâtiment OSM w805795438) ; Glaciers 2 (amont) 12 m (bâtiment OSM w1169374099) ; Funiplagne Grande Rochette (amont) 15 m (bâtiment OSM w223966486) ; Champagny (amont) 19 m (bâtiment OSM w154064115) ; Transarc I (aval) 10 m (bâtiment OSM w1344604209) ; Transarc II (amont) 20 m (bâtiment OSM w1344604206) ; Roche de Mio 2 (amont) 8 m (bâtiment OSM w1445270084) ; Vanoise Express 1 (amont) 9 m (bâtiment OSM w220721126) ; Vanoise Express 2 (amont) 9 m (bâtiment OSM w220721126) ; Vallandry (aval) 20 m (bâtiment OSM w189685883) ; Colosses (aval) 14 m (bâtiment OSM w481695682) ; Pré-Saint-Esprit (amont) 11 m (bâtiment OSM w1221513529) ; Montalbert (aval) 20 m (bâtiment OSM w805795429) ; Carreley (aval) 15 m (bâtiment OSM w1221957814) ; Les Coches (amont) 13 m (bâtiment OSM w44644016) ; Arpette (aval) 13 m (bâtiment OSM w224261269) ; Crozats (amont) 9 m (bâtiment OSM w805795413) ; Varet (aval) 16 m (bâtiment OSM w931397063) ; Varet (amont) 5 m (bâtiment OSM w160403651) ; Bécoin (aval) 14 m (bâtiment OSM w805795420) ; Glaciers 1 (aval) 13 m (bâtiment OSM w1169374096) ; Arpette (amont) 14 m (bâtiment OSM w90827455) ; Pré-Saint-Esprit (aval) 14 m (bâtiment OSM w931397066) ; Envers (aval) 14 m (bâtiment OSM w481893549) ; Colosses (amont) 9 m (bâtiment OSM w805795410) ; Télébus (aval) 8 m (bâtiment OSM w184838556) ; Cachette (amont) 5 m (bâtiment OSM w227634401) ; Bécoin (amont) 9 m (bâtiment OSM w1100781000) ; Arpette (amont) 22 m (bâtiment OSM w225825472) ; Vanoise Express 1 (aval) 13 m (bâtiment OSM w48063531) ; Vanoise Express 2 (aval) 15 m (bâtiment OSM w48063531) ; Bergerie (aval) 15 m (bâtiment OSM w224256822) ; Verdons Sud (aval) 15 m (bâtiment OSM w227758721) ; Mont-Blanc (amont) 4 m (bâtiment OSM w225787820) ; Inversens (aval) 15 m (bâtiment OSM w1169374094) ; Télémétro (amont) 14 m (bâtiment OSM w141417642) ; Crozats (aval) 16 m (bâtiment OSM w625257955) ; Blanchets (aval) 17 m (bâtiment OSM w805795411) ; Mont-Blanc (aval) 13 m (bâtiment OSM w227634399) ; Envers (amont) 16 m (bâtiment OSM w623410730) ; La Roche (aval) 16 m (bâtiment OSM w184850502) ; Montalbert (amont) 23 m (bâtiment OSM w805795424) ; Lovatière (amont) 8 m (bâtiment OSM w1100781002) ; Plan Bois (aval) 7 m (bâtiment OSM w48054537) ; Cabriolet (aval) 18 m (bâtiment OSM w131089008) ; Carreley (amont) 13 m (bâtiment OSM w1221957821) ; Marmottes (amont) 19 m (bâtiment OSM w225902416) ; Bois de l'Ours (amont) 23 m (bâtiment OSM w225825470) ; Derby (aval) 17 m (bâtiment OSM w220870970) ; Grizzly (aval) 22 m (bâtiment OSM w189684756) ; Lovatière (aval) 17 m (bâtiment OSM w1100781001) ; Carella (amont) 9 m (bâtiment OSM w48098588) ; Bijolin (amont) 16 m (bâtiment OSM w90827440) ; Carella (aval) 15 m (bâtiment OSM w154064665) ; Bijolin (aval) 19 m (bâtiment OSM w48056306) ; Inversens (amont) 13 m (bâtiment OSM w805795415) ; Bois de l'Ours (aval) 17 m (bâtiment OSM w225902421) ; Vagère (amont) 10 m (bâtiment OSM w430933908) ; Blanchets (amont) 9 m (bâtiment OSM w226833480) ; Grizzly (amont) 6 m (bâtiment OSM w431040286) ; Borseliers (aval) 17 m (bâtiment OSM w227322582) ; Arcabulle (amont) 13 m (bâtiment OSM w226708645) ; Bergerie (amont) 10 m (bâtiment OSM w484901667) ; Vagère (aval) 26 m (bâtiment OSM w430933898) ; Plan Bois (amont) 11 m (bâtiment OSM w224527004) ; Verdons Sud (amont) 6 m (bâtiment OSM w223966489) ; Arcabulle (aval) 19 m (bâtiment OSM w225902428) ; Villards (aval) 17 m (bâtiment OSM w931397059) ; Peisey (amont) 21 m (bâtiment OSM w1221513520) ; Borseliers (amont) 14 m (bâtiment OSM w223966484) ; La Roche (amont) 8 m (bâtiment OSM w818116179) ; Villards (amont) 17 m (bâtiment OSM w931397060) ; Derby (amont) 20 m (bâtiment OSM w220870974) ; Cabriolet (amont) 7 m (bâtiment OSM w555763272) ; Rossa (aval) 18 m (bâtiment OSM w154064950) ; Marmottes (aval) 17 m (bâtiment OSM w225902410) ; Colorado (amont) 24 m (bâtiment OSM w223966512) ; Pierres Blanches (amont) 15 m (bâtiment OSM w224512198) ; Télébus (amont) 14 m (bâtiment OSM w184838928) ; Montchavin (amont) 5 m (bâtiment OSM w224526990) ; Colorado (aval) 19 m (bâtiment OSM w805795421) ; Rossa (amont) 17 m (bâtiment OSM w154064116) ; Pierres Blanches (aval) 19 m (bâtiment OSM w44645539) ; Les Coches (aval) 7 m (bâtiment OSM w1540222967) ; Télévillage (amont) 5 m (bâtiment OSM w184940234) ; 2300 (aval) 5 m (bâtiment OSM w1221513524).  Positions de pylônes relues par outils/pylones_image.py (27/12/2026, à 1 à 4 m près ; hauteurs mesurées dans le nuage de points quand elles sont données, le reste calculé) — BD ORTHO de l'IGN : Transarc I, Transarc II, Aiglon, Aime-la-Plagne, Aollets, Borseliers 3, Chevrette, Écureuils, Lac des Combes, Praconduit, Solu, TK Éterlou, Tyrolien ; LiDAR HD de l'IGN, vols de 2021 à 2023 : Télébuffette, Montalbert, Rossa, Saint-Jacques ; aucun pylône en ligne dans le LiDAR HD, celui de la règle est retiré : Aiguille Rouge. Éterlou de Champagny : Montagner 1994, une place, câble de 16 mm d'après un reportage en ligne, vitesse inchangée ; Éterlou des Arcs : homonyme, constructeur inconnu.",
+ "sources": "Vanoise Express 1 et 2 : porteurs ancrés aux deux bouts, sans contrepoids (reportage technique publié) ; tension à vide 2,59 MN pour les deux porteurs, tirée de la flèche à vide relevée au laser (LiDAR HD de l'IGN : 104 à 105 m), ESTIMÉE entre 2,6 et 2,9 MN. Relevé : OpenStreetMap (ODbL) et RGE ALTI de l'IGN à 25 m ; fiches chiffrées posées par outils/fiches_remontees.py (fiches du domaine). LIGNES RETIRÉES À LA MAIN du relevé avant ce complément (clé « hors_domaine », lue par aucun outil : le schéma n'a pas encore de clé pour écarter une ligne) : six lignes de La Rosière et huit de Tignes prises dans l'emprise rectangulaire (Tignes a sa propre station), et « Funiculaire 1 » (voie 173434124), qui n'est pas un appareil mais la seconde voie de l'évitement du funiculaire. Vanoise Express (Peisey-Vallandry – Montchavin) : deux lignes indépendantes à voie unique, une cabine à deux niveaux par ligne, aucun pylône, 1 824 m, 64 m de dénivelé, 12,5 m/s, 2 000 p/h pour les deux lignes, 200 places par cabine, 2003, 380 m au-dessus du sol, trajet 3 min 50 (page du constructeur, poma.net/en/work/vanoise-express-ropeway, lue le 24/12/2026) ; 187 passagers + 1 cabinier, caisses à deux niveaux d'un carrossier italien, par voie deux porteurs de 75 mm, un tracteur de 45 mm, deux câbles de 42 mm portant le brin de retour, moteur de 530 kW, gare motrice côté Plan-Peisey, câbles remplacés en 2008 après l'arrêt de l'hiver 2007-2008 (fr.wikipedia.org/wiki/Vanoise_Express, lue le 24/12/2026). Les deux lignes de la carte (à 9,7 m l'une de l'autre côté Montchavin, 7,5 m côté Peisey) restent DEUX lignes à voie unique (câbles : « voie_unique »), une cabine à deux niveaux chacune (« cabine » : « deux_etages »), sans cabine en opposition ; la seconde prend le profil et les altitudes de la première et ses gares sont ramenées au droit des siennes (« jumelles ») : elles partagent le quai du milieu. Débit de 2 000 p/h pour les deux lignes, soit 1 000 par ligne. Porteurs de 75 mm (fiche) ; tension horizontale d'une voie 3,4 MN (ESTIMÉ : un tiers de la charge de rupture de deux câbles clos de 75 mm ; flèche de 76 m à vide et de 114 m sous la cabine pleine à mi-portée). Cotes des cabines et forme des gares ESTIMÉES (non publiées dans ce qui a été lu) ; poids d'une cabine en charge 29 000 daN (fiche citée par un moteur de recherche, page non lue à la source). Embarquement et débarquement des deux côtés de la cabine (même réserve). Diamètre de câble de la ligne = tracteur 45 mm. Altitudes des gares : celles du relief à 25 m (1 543 m et 1 604 m), non recalées. Funiculaire de Bourg-Saint-Maurice à Arc 1600 : ouvert en 1989, voie unique à évitement central (Abt), aucun tunnel, plusieurs viaducs dont un sur l'Isère après la gare basse, pente maximale 39 % près des Granges, deux rames de 270 personnes, vitesse 10 à 12 m/s (44 km/h), sept minutes sans arrêt, 3 000 p/h, arrêts de Montrigon et des Granges (un quai latéral chacun ; quand une rame y marque l'arrêt, l'autre attend en ligne), caisses entièrement vitrées posées en 2019 sur les bogies d'origine (fr.wikipedia.org/wiki/Funiculaire_Arc-en-Ciel, lue le 24/12/2026 : 2 875 m, 810 m de dénivelé) ; 2 885 m développés, 818 m de dénivelé, trajet 7 min 10, motrice en gare amont, trois moteurs à courant continu, 2 100 kW, arrêts à 1 023 m et 1 222 m (forum de remontees-mecaniques.net, sujet 31093, d'après un moteur de recherche le 24/12/2026 : page non lue directement). Tracé, abscisses et altitudes des gares de la clé « appareils_a_modeliser » : mesurés sur la voie 15220104 de la carte (2 747 m en plan, 2 894 m développés avec les altitudes des gares de la carte : concorde avec les 2 885 m publiés) ; écartement 2 000 mm et vitesses limites 45 et 25 km/h : étiquettes de la carte, non vérifiées. Le relevé du jeu, lui, tient la ligne pour une DROITE entre ses gares (2 454 m) : le funiculaire n'est pas dessiné tant que le moteur n'a pas de funiculaire à l'air libre (pas de « vehicule » dans « cables »). Funitel de la Grande Rochette : le rapprochement par le nom lui donnait la fiche du bicâble de 1965 qu'il a remplacé ; funitel débrayable de 2000, cabines de 26 places (fiche 154 de remontees-mecaniques.net ; places : carte et skiresort.info). Sa vitesse (6 m/s), son débit (2 800 p/h) et son espacement (200 m) ne sont pas publiés dans ce qui a été lu : ESTIMÉS. Télébus (3 cabines de 12, 1991, 5 m/s), Télébuffette (2 cabines de 10, 2008, 6 m/s) et Cabriolet (2 cabines de 16, 2003, 239 m, trajet 120 s) : télécabines à va-et-vient par trains (fiches 5481, 2906 et 8489), rendues par la marche pulsée à deux trains ; le moteur y met ses petites cabines de 4 places (cabines de 10, 12 ou 16 places, ouvertes pour le Cabriolet : pas de modèle). Écart des cabines, durée d'arrêt, et vitesse du Cabriolet (4 m/s) : ESTIMÉS. Télémétro : va-et-vient de 24 places (fiche 5017), et non 60. Transarc 1 et 2 : un seul appareil en deux tronçons de 2024, 7 m/s, 3 600 p/h, cabines de 10 places espacées de 70 m, câble de 52 mm (fiche 9309) ; gare intermédiaire commune sur la carte (même nœud). Glaciers : un seul appareil en deux tronçons ; les cabines partent de la Roche de Mio, descendent au col de la Chiaupe puis montent au glacier : le premier tronçon, dessiné du col vers la Roche de Mio sur la carte, est retourné (« inverse »). La fiche 8802 compte 25 pylônes pour les deux tronçons : la pose automatique les mettait tous sur le premier (1 027 m) ; ses 8 pylônes de la carte sont repris (« pylones_carte »), galets par défaut. Vitesse du second tronçon : celle du premier (6 m/s, même câble d'entraînement supposé : ESTIMÉ). Montée à gauche pour les deux tronçons (fiche 8802) : le second avait gardé le côté par défaut, les cabines changeaient de brin à la gare intermédiaire. Les deux voies de la carte s'arrêtent à 13 m l'une de l'autre dans le même bâtiment : le second tronçon est prolongé jusqu'au bout du premier (joindre_aval), pylônes à leur place. Roche de Mio 1 et 2 : cabines de 10 places, 2 700 p/h, deux tronçons qu'une gare accouple ou sépare (mon-sejour-en-montagne.com, articles sur la télécabine de la Roche de Mio, d'après un moteur de recherche le 24/12/2026) ; laissés en deux lignes distinctes : leurs gares sont à 31 m l'une de l'autre sur la carte et les axes font 79°. Aiguille Rouge : téléphérique de 1981 à cabine rouge (lesarcs.com, page de la passerelle de l'Aiguille Rouge ; teinte exacte ESTIMÉE) ; vitesse non publiée dans ce qui a été lu (10 m/s par défaut). Gares décalées : la gare aval du second tronçon de la Roche de Mio et celle du Lac Noir sont avancées sur leur axe (20 et 25 m), leurs emprises dans le jeu recouvrant la gare voisine (outils/chevauchement_gares.py sur banc_altitude_gares, 24/12/2026). Télévillage (Peisey – Plan-Peisey) : genre et cabines de la carte, non vérifiés. Gares calées sur le bâtiment OpenStreetMap de leur station (outils/caler_gares_batiments.py, 17/12/2026 : bout extérieur de la gare au bout extérieur du bâtiment, sur l'axe du câble ; ESTIMÉ) : Funiplagne Grande Rochette (aval) 10 m (bâtiment OSM w246488267) ; Belle Plagne (aval) 4 m (bâtiment OSM w184838046) ; Vallandry (amont) 3 m (bâtiment OSM w1221513522) ; Lac Noir (amont) 8 m (bâtiment OSM w805795438) ; Glaciers 2 (amont) 12 m (bâtiment OSM w1169374099) ; Funiplagne Grande Rochette (amont) 15 m (bâtiment OSM w223966486) ; Champagny (amont) 19 m (bâtiment OSM w154064115) ; Transarc I (aval) 10 m (bâtiment OSM w1344604209) ; Transarc II (amont) 20 m (bâtiment OSM w1344604206) ; Roche de Mio 2 (amont) 8 m (bâtiment OSM w1445270084) ; Vanoise Express 1 (amont) 9 m (bâtiment OSM w220721126) ; Vanoise Express 2 (amont) 9 m (bâtiment OSM w220721126) ; Vallandry (aval) 20 m (bâtiment OSM w189685883) ; Colosses (aval) 14 m (bâtiment OSM w481695682) ; Pré-Saint-Esprit (amont) 11 m (bâtiment OSM w1221513529) ; Montalbert (aval) 20 m (bâtiment OSM w805795429) ; Carreley (aval) 15 m (bâtiment OSM w1221957814) ; Les Coches (amont) 13 m (bâtiment OSM w44644016) ; Arpette (aval) 13 m (bâtiment OSM w224261269) ; Crozats (amont) 9 m (bâtiment OSM w805795413) ; Varet (aval) 16 m (bâtiment OSM w931397063) ; Varet (amont) 5 m (bâtiment OSM w160403651) ; Bécoin (aval) 14 m (bâtiment OSM w805795420) ; Glaciers 1 (aval) 13 m (bâtiment OSM w1169374096) ; Arpette (amont) 14 m (bâtiment OSM w90827455) ; Pré-Saint-Esprit (aval) 14 m (bâtiment OSM w931397066) ; Envers (aval) 14 m (bâtiment OSM w481893549) ; Colosses (amont) 9 m (bâtiment OSM w805795410) ; Télébus (aval) 8 m (bâtiment OSM w184838556) ; Cachette (amont) 5 m (bâtiment OSM w227634401) ; Bécoin (amont) 9 m (bâtiment OSM w1100781000) ; Arpette (amont) 22 m (bâtiment OSM w225825472) ; Vanoise Express 1 (aval) 13 m (bâtiment OSM w48063531) ; Vanoise Express 2 (aval) 15 m (bâtiment OSM w48063531) ; Bergerie (aval) 15 m (bâtiment OSM w224256822) ; Verdons Sud (aval) 15 m (bâtiment OSM w227758721) ; Mont-Blanc (amont) 4 m (bâtiment OSM w225787820) ; Inversens (aval) 15 m (bâtiment OSM w1169374094) ; Télémétro (amont) 14 m (bâtiment OSM w141417642) ; Crozats (aval) 16 m (bâtiment OSM w625257955) ; Blanchets (aval) 17 m (bâtiment OSM w805795411) ; Mont-Blanc (aval) 13 m (bâtiment OSM w227634399) ; Envers (amont) 16 m (bâtiment OSM w623410730) ; La Roche (aval) 16 m (bâtiment OSM w184850502) ; Montalbert (amont) 23 m (bâtiment OSM w805795424) ; Lovatière (amont) 8 m (bâtiment OSM w1100781002) ; Plan Bois (aval) 7 m (bâtiment OSM w48054537) ; Cabriolet (aval) 18 m (bâtiment OSM w131089008) ; Carreley (amont) 13 m (bâtiment OSM w1221957821) ; Marmottes (amont) 19 m (bâtiment OSM w225902416) ; Bois de l'Ours (amont) 23 m (bâtiment OSM w225825470) ; Derby (aval) 17 m (bâtiment OSM w220870970) ; Grizzly (aval) 22 m (bâtiment OSM w189684756) ; Lovatière (aval) 17 m (bâtiment OSM w1100781001) ; Carella (amont) 9 m (bâtiment OSM w48098588) ; Bijolin (amont) 16 m (bâtiment OSM w90827440) ; Carella (aval) 15 m (bâtiment OSM w154064665) ; Bijolin (aval) 19 m (bâtiment OSM w48056306) ; Inversens (amont) 13 m (bâtiment OSM w805795415) ; Bois de l'Ours (aval) 17 m (bâtiment OSM w225902421) ; Vagère (amont) 10 m (bâtiment OSM w430933908) ; Blanchets (amont) 9 m (bâtiment OSM w226833480) ; Grizzly (amont) 6 m (bâtiment OSM w431040286) ; Borseliers (aval) 17 m (bâtiment OSM w227322582) ; Arcabulle (amont) 13 m (bâtiment OSM w226708645) ; Bergerie (amont) 10 m (bâtiment OSM w484901667) ; Vagère (aval) 26 m (bâtiment OSM w430933898) ; Plan Bois (amont) 11 m (bâtiment OSM w224527004) ; Verdons Sud (amont) 6 m (bâtiment OSM w223966489) ; Arcabulle (aval) 19 m (bâtiment OSM w225902428) ; Villards (aval) 17 m (bâtiment OSM w931397059) ; Peisey (amont) 21 m (bâtiment OSM w1221513520) ; Borseliers (amont) 14 m (bâtiment OSM w223966484) ; La Roche (amont) 8 m (bâtiment OSM w818116179) ; Villards (amont) 17 m (bâtiment OSM w931397060) ; Derby (amont) 20 m (bâtiment OSM w220870974) ; Cabriolet (amont) 7 m (bâtiment OSM w555763272) ; Rossa (aval) 18 m (bâtiment OSM w154064950) ; Marmottes (aval) 17 m (bâtiment OSM w225902410) ; Colorado (amont) 24 m (bâtiment OSM w223966512) ; Pierres Blanches (amont) 15 m (bâtiment OSM w224512198) ; Télébus (amont) 14 m (bâtiment OSM w184838928) ; Montchavin (amont) 5 m (bâtiment OSM w224526990) ; Colorado (aval) 19 m (bâtiment OSM w805795421) ; Rossa (amont) 17 m (bâtiment OSM w154064116) ; Pierres Blanches (aval) 19 m (bâtiment OSM w44645539) ; Les Coches (aval) 7 m (bâtiment OSM w1540222967) ; Télévillage (amont) 5 m (bâtiment OSM w184940234) ; 2300 (aval) 5 m (bâtiment OSM w1221513524).  Positions de pylônes relues par outils/pylones_image.py (27/12/2026, à 1 à 4 m près ; hauteurs mesurées dans le nuage de points quand elles sont données, le reste calculé) — BD ORTHO de l'IGN : Transarc I, Transarc II, Aiglon, Aime-la-Plagne, Aollets, Borseliers 3, Chevrette, Écureuils, Lac des Combes, Praconduit, Solu, TK Éterlou, Tyrolien ; LiDAR HD de l'IGN, vols de 2021 à 2023 : Télébuffette, Montalbert, Rossa, Saint-Jacques ; aucun pylône en ligne dans le LiDAR HD, celui de la règle est retiré : Aiguille Rouge. Éterlou de Champagny : Montagner 1994, une place, câble de 16 mm d'après un reportage en ligne, vitesse inchangée ; Éterlou des Arcs : homonyme, constructeur inconnu. Télésièges et télécabines relevés par outils/releve_pylones_laser.py (LiDAR HD de l'IGN ; places et hauteurs à ±0.5 m, voie à ±0.2 m ; masses et tensions ESTIMÉES) : tcd10_vallandry (vol 2022-08), tcd8_varet (vol 2022-08), tcd8_villards (vol 2021-10, 2022-08), tsd4_lanchettes (vol 2022-08), tsd6_arcabulle (vol 2022-08), tsd6_becoin (vol 2022-07), tsd6_bergerie (vol 2022-07, 2022-08), tsd6_bijolin (vol 2022-08), tsd6_blanchets (vol 2022-08), tsd6_bois_de_l_ours (vol 2022-08), tsd6_borseliers (vol 2022-08), tsd6_carreley (vol 2022-08), tsd6_colorado (vol 2022-07), tsd6_crozats (vol 2022-08), tsd6_envers (vol 2022-07), tsd6_grizzly (vol 2022-08), tsd6_inversens (vol 2022-08), tsd6_la_roche (vol 2022-07), tsd6_peisey (vol 2022-08), tsd6_pierres_blanches (vol 2022-08), tsd6_plan_bois (vol 2022-08), tsd6_pre_saint_esprit (vol 2022-08), tsd6_rossa (vol 2022-08), tsd6_salla (vol 2022-08), tsd6_vagere (vol 2021-10, 2022-08), tsd6_verdons_sud (vol 2022-07, 2022-08), tsd8_arpette (vol 2022-08), tsd8_colosses (vol 2022-08), tsf4_1800 (vol 2022-07), tsf4_2300 (vol 2022-08), tsf4_adrets (vol 2022-07), tsf4_bauches (vol 2022-08), tsf4_boulevard (vol 2022-07), tsf4_cachette (vol 2021-10, 2022-08), tsf4_clocheret (vol 2022-08), tsf4_comborciere (vol 2022-08), tsf4_dos_rond (vol 2022-08), tsf4_droset (vol 2022-08), tsf4_golf (vol 2022-07), tsf4_grand_col (vol 2022-08), tsf4_jardin_alpin (vol 2022-08), tsf4_melezes (vol 2022-07), tsf4_montchavin (vol 2021-10, 2022-08), tsf4_parchey (vol 2022-08), tsf4_plagnettes (vol 2022-08), tsf6_quillis (vol 2022-08). Hauteurs corrigées pour le relief du jeu, à maille de 25 m (d, mesure → posée) : tcd10_vallandry 33 (7.8 → 4.8), tcd10_vallandry 44 (8.8 → 5.8), tsd4_lanchettes 186 (13.4 → 12.7), tsd4_lanchettes 197 (11.2 → 12.0), tsd4_lanchettes 828 (14.2 → 13.8), tsd4_lanchettes 840 (14.6 → 12.8), tsd4_lanchettes 850 (12.0 → 10.5), tsd6_becoin 1014 (9.9 → calculée), tsd6_blanchets 2259 (9.1 → 10.8), tsd6_blanchets 2270 (6.5 → calculée), tsd6_colorado 473 (13.3 → 13.6), tsd6_colorado 666 (8.5 → 8.7), tsd6_colorado 1248 (9.8 → 8.2), tsd6_colorado 1254 (7.6 → 7.3), tsd6_crozats 1020 (10.4 → 13.4), tsd6_crozats 1030 (9.6 → calculée), tsd6_envers 17 (6.2 → 8.7), tsd6_envers 24 (6.7 → 8.9), tsd6_envers 99 (12.3 → 13.3), tsd6_envers 786 (9.4 → calculée), tsd6_grizzly 2252 (14.1 → calculée), tsd6_inversens 15 (6.8 → 5.7), tsd6_inversens 27 (7.5 → 6.4), tsd6_inversens 1900 (11.5 → calculée), tsd6_peisey 27 (6.4 → 7.6), tsd6_peisey 86 (10.1 → 13.5), tsd6_pre_saint_esprit 2790 (14.4 → calculée), tsd6_rossa 1490 (8.8 → calculée), tsd8_colosses 1515 (13.1 → calculée), tsf4_adrets 30 (5.0 → 5.4), tsf4_adrets 373 (11.0 → 15.5), tsf4_boulevard 167 (8.5 → 9.0), tsf4_clocheret 1120 (12.4 → 10.3), tsf4_clocheret 1128 (10.5 → 9.3), tsf4_comborciere 995 (8.1 → 11.1), tsf4_comborciere 1014 (13.0 → 10.0), tsf4_comborciere 1500 (5.8 → 7.0), tsf4_grand_col 609 (8.9 → 9.5), tsf4_melezes 168 (5.3 → 5.5), tsf6_quillis 240 (8.0 → 8.6). Lignes sans mesure laser sûre (appareil plus récent que le vol, absent du nuage ou lecture douteuse) : pylônes à la hauteur la plus faible qui garde le câble, voie et masse usuelles du type, ESTIMÉ : tcd10_glaciers_1, tcd10_montalbert, tcd10_roche_de_mio_1, tcd10_roche_de_mio_2, tcd10_televillage, tcd10_transarc_i, tcd10_transarc_ii, tcd10_villaroger, tcd12_lac_noir, tcd6_belle_plagne, tcd6_les_coches, tcd8_champagny, tsd6_arpette, tsd6_carella, tsd6_derby, tsd6_lovatiere, tsd6_marmottes, tsd6_mont_blanc, tsf3_combettes, tsf3_saint_jacques, tsf4_chalet_de_bellecote, tsf4_charmettoger. Télébuffette : troisième pylône à 10 et 8 galets (8 et 6 avant), ESTIMÉ sur l'angle du câble. Glaciers 2 et Chalet de Bellecôte (2023, plus récents que le vol) : hauteurs ESTIMÉES, dixième pylône à 34 m et à 17 m, sous le plafond de leur type. Appuis réels tombés sous une gare du jeu, dont la batterie de nez tient lieu, retirés : tcd10_vallandry (d=24), tsd6_bergerie (d=17).",
  "hors_domaine": [
   "tapis_lutins",
   "tk_lievre_blanc_1",
@@ -21,8 +21,68 @@
   "tph200_vanoise_express_2": "tph200_vanoise_express_1"
  },
  "lignes": {
-  "tsf3_saint_jacques": {"pylones_carte": [67, 124, 195, 289, 347, 394, 528, 622, 703], "hauteurs_pylones": [9.5, 10.4, 10.2, 9.5, 9.3, 8.7, 10.5, 9, 7.1]},
-  "tsd6_rossa": {"pylones_carte": [13, 93, 199, 331, 468, 519, 648, 694, 833, 982, 1106, 1190, 1266, 1418, 1490], "hauteurs_pylones": [5.8, 12.5, 16.3, 17, 7.9, 12.9, 11.1, 13.9, 17.3, 14, 15.7, 10.8, 14, 13, 8.6]},
+  "tsf4_charmettoger": {"voie": 4.6},
+  "tsf4_chalet_de_bellecote": {"voie": 4.6, "pylones_carte": [46.28, 106.6, 149.79, 254.6, 306.99, 394.28, 489.09, 533.07, 659.43, 739.32, 811.46], "hauteurs_pylones": [null, null, null, null, null, null, null, null, null, 17, null]},
+  "tsf3_combettes": {"voie": 4.0},
+  "tsd6_mont_blanc": {"voie": 5.9},
+  "tsd6_marmottes": {"voie": 5.9},
+  "tsd6_lovatiere": {"voie": 5.9},
+  "tsd6_derby": {"voie": 5.9},
+  "tsd6_carella": {"voie": 5.9},
+  "tsd6_arpette": {"voie": 5.9},
+  "tcd8_champagny": {"voie": 4.5},
+  "tcd6_les_coches": {"voie": 4.5},
+  "tcd6_belle_plagne": {"voie": 5.9},
+  "tcd12_lac_noir": {"voie": 4.5},
+  "tcd10_villaroger": {"voie": 5.9},
+  "tcd10_televillage": {"voie": 5.9},
+  "tsf6_quillis": {"voie": 5.5, "pylones_carte": [18.6, 67.7, 119.5, 168.6, 203.0, 240.3], "hauteurs_pylones": [6.6, 9.3, 10.6, 9.5, 8.8, 8.6]},
+  "tsf4_plagnettes": {"voie": 4.3, "pylones_carte": [17.7, 109.6, 240.9, 428.0, 621.1, 695.7, 779.4, 899.9, 991.7, 1119.3, 1242.3, 1256.6], "hauteurs_pylones": [7.1, 12.4, 13.3, 9.1, 16.7, 13.3, 12.7, 11.8, 18.4, 14.7, 23.2, 17.0]},
+  "tsf4_parchey": {"voie": 4.8, "pylones_carte": [14.8, 55.6, 162.1, 256.7], "hauteurs_pylones": [5.8, 10.6, 15.0, 10.7]},
+  "tsf4_montchavin": {"voie": 4.9, "pylones_carte": [15.7, 36.5, 132.3, 226.0, 338.6, 466.5, 609.6, 701.1, 817.8, 941.3, 1063.2, 1153.9, 1259.7, 1391.8, 1499.5, 1520.8], "hauteurs_pylones": [null, 8.2, 15.2, 17.8, 18.0, 15.7, 14.8, 13.7, 12.4, 12.4, 12.5, 13.9, 9.7, 13.7, 13.1, 13.5]},
+  "tsf4_melezes": {"voie": 4.5, "pylones_carte": [28.4, 132.7, 168.0, 224.3, 285.3, 356.7], "hauteurs_pylones": [8.9, 14.3, 5.5, 15.2, 18.4, 8.2]},
+  "tsf4_jardin_alpin": {"voie": 4.3, "pylones_carte": [15.2, 24.2, 73.2, 130.4, 198.6, 301.1, 364.4], "hauteurs_pylones": [5.4, 7.0, 10.2, 11.8, 16.2, 16.6, 6.4]},
+  "tsf4_grand_col": {"voie": 4.8, "pylones_carte": [80.4, 133.9, 173.0, 323.0, 386.9, 549.6, 609.4, 642.2, 780.2, 871.5, 961.6, 1119.8, 1234.2, 1301.1, 1320.1, 1337.3], "hauteurs_pylones": [12.0, 8.8, 11.9, null, 9.5, 11.2, 9.5, 9.9, 15.3, null, 15.4, 11.0, 13.4, 11.4, 10.4, 7.5]},
+  "tsf4_golf": {"voie": 4.5, "pylones_carte": [21.7, 53.4, 111.6, 201.0, 339.9, 436.7, 540.8, 586.6], "hauteurs_pylones": [4.4, 10.8, 11.7, 11.4, 15.5, 11.6, 12.0, 8.9]},
+  "tsf4_droset": {"voie": 4.8, "pylones_carte": [11.5, 29.5, 126.3, 257.6, 323.5, 380.2, 522.1, 601.5, 727.2, 787.4, 944.7, 995.0], "hauteurs_pylones": [6.9, 9.1, 14.7, 13.7, 10.5, 14.0, 12.0, 14.6, 13.6, 12.0, 14.9, 8.3]},
+  "tsf4_dos_rond": {"voie": 4.9, "pylones_carte": [15.6, 52.4, 183.9, 232.8, 365.4, 457.5, 600.2, 706.7, 749.2, 769.2, 906.4, 944.4, 961.6, 993.4], "hauteurs_pylones": [6.0, 11.8, 11.3, 11.6, 11.8, 12.0, 15.3, 7.2, 9.2, 11.7, 9.6, 7.2, 7.6, 7.6]},
+  "tsf4_comborciere": {"voie": 4.7, "pylones_carte": [20.1, 68.0, 208.2, 362.5, 414.6, 533.7, 667.8, 818.7, 994.9, 1013.6, 1181.5, 1310.6, 1500.2, 1520.9], "hauteurs_pylones": [7.0, 9.6, 14.8, 22.5, 10.0, 14.4, 16.1, 13.1, 11.1, 10.0, 13.1, 8.5, 7.0, 5.9]},
+  "tsf4_clocheret": {"voie": 4.5, "pylones_carte": [17.2, 64.6, 140.9, 231.5, 292.0, 373.8, 466.7, 581.9, 659.6, 751.3, 832.7, 944.9, 1058.7, 1119.9, 1127.8], "hauteurs_pylones": [7.5, 10.7, 16.1, 16.6, 10.7, 13.6, 14.5, 10.7, 11.5, 13.7, 14.3, 7.9, 10.4, 10.3, 9.3]},
+  "tsf4_cachette": {"voie": 4.4, "pylones_carte": [20.4, 93.6, 226.9, 354.6, 463.4, 615.3, 660.2, 712.3, 833.0, 938.4, 1053.2, 1236.2, 1360.5, 1492.9, 1620.0, 1662.4, 1672.5, 1699.2], "hauteurs_pylones": [5.9, 12.8, 15.6, 14.6, 11.7, 13.7, 11.2, 10.2, 9.1, 14.1, 14.4, 19.7, 11.3, 13.7, 15.1, 16.9, 15.6, 7.2]},
+  "tsf4_boulevard": {"voie": 4.8, "pylones_carte": [43.8, 167.0, 242.5, 355.9, 381.8], "hauteurs_pylones": [11.1, 9.0, 11.0, 13.1, 8.0]},
+  "tsf4_bauches": {"voie": 4.5, "pylones_carte": [49.5, 113.5, 182.3, 211.3, 259.6, 391.2, 481.9, 561.3, 671.7, 709.2], "hauteurs_pylones": [11.0, 13.1, 14.9, 9.5, 13.3, 12.2, 16.0, 14.1, 14.1, 7.6]},
+  "tsf4_adrets": {"voie": 4.7, "pylones_carte": [30.5, 51.7, 135.1, 217.2, 373.3, 474.3, 568.7, 664.1], "hauteurs_pylones": [5.4, 10.3, 15.9, 11.8, 15.5, 10.9, 11.2, 6.9]},
+  "tsf4_2300": {"voie": 4.0, "pylones_carte": [68.6, 125.6, 253.4, 337.4, 442.6, 540.6, 634.8, 644.8], "hauteurs_pylones": [10.9, 12.1, 15.6, 13.2, 14.3, 13.2, 12.4, 10.0]},
+  "tsf4_1800": {"voie": 4.8, "pylones_carte": [15.9, 70.4, 178.1, 288.8, 376.8, 426.3, 482.3, 537.1], "hauteurs_pylones": [5.4, 16.2, 17.7, 14.7, 12.5, 13.1, 10.7, 8.1]},
+  "tsd8_colosses": {"voie": 7.1, "pylones_carte": [24.3, 59.2, 176.9, 322.9, 381.1, 465.2, 590.9, 711.6, 879.2, 1009.8, 1173.9, 1267.2, 1425.8, 1514.7], "hauteurs_pylones": [6.1, 7.9, 16.2, 15.2, 10.6, 10.5, 13.5, 15.3, 13.5, 16.7, 10.8, 13.8, 14.4, null]},
+  "tsd8_arpette": {"voie": 7.2, "pylones_carte": [20.0, 58.7, 163.1, 294.5, 379.5, 420.1, 550.4, 668.4, 729.6, 918.1, 1055.8, 1216.5, 1293.4, 1440.4, 1536.4, 1722.8], "hauteurs_pylones": [5.7, 9.1, 15.0, 18.6, 9.5, 19.5, 15.0, 12.2, 15.1, 18.1, 16.3, 15.4, 12.3, 13.5, 16.4, 12.8]},
+  "tsd6_verdons_sud": {"voie": 6.0, "pylones_carte": [16.7, 139.5, 228.4, 355.3, 481.5, 580.2, 665.4, 814.2, 901.5, 1034.2, 1208.1, 1296.6, 1479.1, 1571.7, 1638.1], "hauteurs_pylones": [6.3, 14.2, 14.3, 16.4, 14.2, 14.2, 15.5, 11.2, 12.4, 10.5, 8.7, 15.5, 11.4, 15.9, 12.4]},
+  "tsd6_vagere": {"voie": 5.9, "pylones_carte": [24.1, 80.5, 156.0, 290.7, 376.8, 514.9, 663.2, 760.9, 858.9, 973.3, 1077.0, 1196.3, 1320.7, 1415.8, 1565.9, 1709.5, 1853.1, 2010.3], "hauteurs_pylones": [null, 9.8, 15.2, 13.9, 12.9, 15.7, 16.1, 11.1, 13.5, 13.9, 11.5, 12.8, 10.5, 12.5, 11.2, 16.6, 13.4, 12.1]},
+  "tsd6_salla": {"voie": 5.6, "pylones_carte": [23.3, 63.0, 141.3, 246.7, 267.3, 337.9, 416.1, 475.9, 522.9], "hauteurs_pylones": [6.1, 10.0, 14.3, 10.6, 13.7, 11.0, 13.9, 15.2, 14.0]},
+  "tsd6_pre_saint_esprit": {"voie": 6.0, "pylones_carte": [20.0, 83.2, 180.2, 298.9, 393.0, 478.4, 652.6, 784.5, 920.3, 1092.4, 1239.4, 1348.1, 1471.0, 1660.8, 1737.6, 1847.9, 2019.3, 2155.9, 2314.8, 2453.5, 2614.4, 2790.1], "hauteurs_pylones": [6.1, 14.2, 17.5, 13.8, 19.2, 13.8, 17.4, 17.5, 13.1, 17.1, 11.9, 19.8, 18.1, 26.6, 19.9, 17.1, 14.5, 13.5, 9.5, 16.1, 16.0, null]},
+  "tsd6_plan_bois": {"voie": 6.0, "pylones_carte": [18.2, 42.5, 133.5, 247.8, 365.1, 533.5, 663.4, 804.7, 864.0, 969.7, 1065.4, 1213.4, 1338.3, 1453.4, 1634.1, 1680.9], "hauteurs_pylones": [6.7, 9.5, 14.9, 13.5, 14.0, 15.8, 11.3, 11.1, 10.2, 11.1, 11.0, 10.6, 10.9, 11.9, 13.9, 7.6]},
+  "tsd6_pierres_blanches": {"voie": 5.4, "pylones_carte": [14.8, 39.0, 165.4, 273.6, 345.1, 466.9, 612.8, 675.9, 728.9, 888.4, 964.7, 1038.3, 1094.4, 1236.7, 1244.1], "hauteurs_pylones": [6.3, 12.3, 12.0, 11.4, 9.7, 17.3, 10.1, 8.0, 15.4, 15.1, 9.8, 10.4, 8.8, 8.4, 6.6]},
+  "tsd6_peisey": {"voie": 5.8, "pylones_carte": [26.9, 86.0, 188.3, 319.8, 482.6, 563.6, 677.0, 806.0, 896.8, 959.9, 1056.6, 1120.0, 1155.3, 1267.3, 1418.9, 1488.5, 1566.8], "hauteurs_pylones": [7.6, 13.5, 12.4, 19.2, 18.8, 13.2, 12.4, 11.6, 12.5, 10.6, 10.0, 10.5, 9.5, 12.5, 11.7, 12.7, 7.6]},
+  "tsd6_la_roche": {"voie": 5.1, "pylones_carte": [16.5, 29.4, 146.5, 305.0, 426.6, 598.4, 759.0, 869.5, 947.8, 1052.1, 1076.8, 1243.1, 1394.9, 1551.4, 1715.8], "hauteurs_pylones": [5.7, 6.3, 16.8, 15.3, 15.6, 13.3, 11.9, 13.6, 16.5, 9.6, 10.1, 14.0, 15.1, 18.8, 15.0]},
+  "tsd6_inversens": {"voie": 5.9, "pylones_carte": [14.9, 26.8, 102.6, 237.7, 384.3, 581.7, 737.8, 853.3, 991.2, 1108.7, 1247.6, 1409.7, 1521.7, 1543.4, 1675.5, 1792.7, 1900.3], "hauteurs_pylones": [5.7, 6.4, 17.5, 13.5, 16.8, 18.8, 13.3, 15.6, 13.5, 14.3, 14.9, 16.6, 10.7, 11.3, 18.7, 13.8, null]},
+  "tsd6_grizzly": {"voie": 5.9, "pylones_carte": [19.9, 112.0, 246.5, 381.0, 487.8, 609.9, 759.8, 929.5, 1055.8, 1248.4, 1325.3, 1503.5, 1696.7, 1821.3, 1965.4, 2111.9, 2240.9, 2251.8], "hauteurs_pylones": [null, 13.1, 15.8, 14.7, 14.9, 14.9, 12.0, 15.3, 14.2, 15.2, 13.2, 17.9, 14.8, 17.8, 17.7, 13.7, 18.2, null]},
+  "tsd6_envers": {"voie": 5.9, "pylones_carte": [16.9, 24.5, 99.3, 160.0, 327.6, 463.2, 562.9, 668.9, 750.7, 786.2], "hauteurs_pylones": [8.7, 8.9, 13.3, 15.9, 19.6, 18.6, 9.0, 10.5, 9.0, null]},
+  "tsd6_crozats": {"voie": 6.0, "pylones_carte": [19.2, 40.1, 144.0, 248.9, 392.6, 484.3, 621.7, 777.6, 900.6, 1020.2, 1030.0], "hauteurs_pylones": [7.2, 8.4, 12.0, 13.7, 11.6, 17.1, 18.8, 10.8, 13.9, 13.4, null]},
+  "tsd6_colorado": {"voie": 5.3, "pylones_carte": [21.7, 61.5, 96.6, 183.3, 345.8, 473.3, 665.8, 779.7, 868.8, 1015.0, 1178.3, 1247.5, 1254.5], "hauteurs_pylones": [6.8, 9.3, 11.7, 9.2, 18.8, 13.6, 8.7, 10.6, 15.4, 11.5, 10.1, 8.2, 7.3]},
+  "tsd6_carreley": {"voie": 5.8, "pylones_carte": [22.7, 51.8, 211.4, 370.3, 528.4, 679.1, 771.3, 920.9, 976.2, 1125.6, 1270.0, 1401.8, 1461.1, 1635.8, 1770.8, 1847.8], "hauteurs_pylones": [5.9, 9.6, 17.3, 18.2, 15.4, 15.1, 14.1, 10.0, 9.9, 9.4, 17.5, 16.6, 8.8, 13.1, 10.6, 10.8]},
+  "tsd6_borseliers": {"voie": 4.8, "pylones_carte": [21.6, 77.0, 111.6, 209.4, 305.3, 443.3, 524.9, 639.7, 764.8, 862.7, 878.6], "hauteurs_pylones": [6.0, 9.2, 10.4, 12.6, 15.3, 10.5, 9.8, 16.2, 12.6, 9.7, 6.6]},
+  "tsd6_bois_de_l_ours": {"voie": 5.5, "pylones_carte": [76.1, 179.9, 310.2, 417.0, 555.5, 578.4, 746.8, 854.6, 880.4, 906.3, 929.2, 948.3], "hauteurs_pylones": [13.6, 13.8, 14.9, 16.2, 11.1, 9.7, 17.4, 9.9, 11.9, 10.4, 9.8, 7.5]},
+  "tsd6_blanchets": {"voie": 6.0, "pylones_carte": [18.5, 52.3, 119.2, 212.8, 304.3, 420.8, 517.6, 652.3, 795.2, 864.1, 989.4, 1079.3, 1205.0, 1347.1, 1492.3, 1613.9, 1788.2, 1947.6, 2120.5, 2259.1, 2269.6], "hauteurs_pylones": [7.8, 8.6, 14.2, 15.4, 12.9, 13.5, 14.4, 12.4, 12.7, 12.4, 15.1, 11.9, 18.3, 18.9, 12.1, 13.7, 11.2, 10.6, 11.3, 10.8, null]},
+  "tsd6_bijolin": {"voie": 5.2, "pylones_carte": [64.0, 146.7, 250.3, 416.2, 547.8, 700.0, 754.8, 814.8, 916.3, 1027.4, 1138.1, 1275.5, 1380.5], "hauteurs_pylones": [9.6, 14.2, 15.5, 16.7, 14.4, 11.9, 14.5, 11.3, 11.9, 12.6, 10.9, 14.5, 13.4]},
+  "tsd6_bergerie": {"voie": 5.8, "pylones_carte": [29.1, 61.8, 116.6, 254.9, 414.5, 529.7, 636.7, 736.2, 881.2, 1028.4, 1155.9, 1241.5], "hauteurs_pylones": [7.5, 14.1, 14.9, 16.9, 13.2, 12.8, 13.3, 13.8, 20.1, 13.8, 13.6, 7.6]},
+  "tsd6_becoin": {"voie": 6.0, "pylones_carte": [21.0, 36.1, 165.8, 268.6, 428.1, 561.3, 701.6, 768.1, 856.2, 994.1, 1014.2], "hauteurs_pylones": [6.6, 8.9, 14.7, 15.4, 15.7, 12.7, 15.7, 11.7, 11.8, 17.0, null]},
+  "tsd6_arcabulle": {"voie": 5.9, "pylones_carte": [23.0, 79.6, 218.2, 392.0, 479.2, 617.6, 763.6, 948.0, 1143.1, 1286.2, 1412.0, 1529.3, 1646.6], "hauteurs_pylones": [5.9, 10.7, 18.0, 16.7, 9.9, 16.8, 13.9, 15.4, 11.9, 15.4, 9.6, 13.7, 11.6]},
+  "tsd4_lanchettes": {"voie": 4.4, "pylones_carte": [58.9, 167.8, 186.4, 197.1, 247.6, 300.2, 402.2, 538.8, 628.5, 683.2, 828.1, 839.8, 850.3], "hauteurs_pylones": [12.7, 15.2, 12.7, 12.0, 12.8, 14.3, 17.6, 19.1, 11.0, 11.1, 13.8, 12.8, 10.5], "balanciers": [[[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]]]},
+  "tcd8_villards": {"voie": 5.8, "pylones_carte": [28.4, 65.1, 216.7, 335.5, 495.6, 555.5], "hauteurs_pylones": [8.2, 10.8, 23.2, 14.2, 15.0, null]},
+  "tcd8_varet": {"voie": 5.4, "pylones_carte": [17.0, 118.7, 215.4, 295.3, 364.3, 508.8, 651.7, 687.7, 730.8, 888.7, 1041.0, 1165.0, 1344.8, 1422.8, 1563.8, 1670.9, 1690.6, 1699.5], "hauteurs_pylones": [7.2, 13.1, 20.1, 11.5, 16.2, 17.8, 16.6, 13.9, 16.2, 13.7, 14.2, 23.3, 13.7, 12.7, 27.7, 27.4, 19.1, 15.2]},
+  "tcd10_vallandry": {"voie": 5.4, "pylones_carte": [32.7, 43.7, 79.9, 170.1, 301.5, 455.7, 659.9, 815.3, 949.4, 1066.1, 1321.0, 1581.9, 1726.3, 1857.7, 1971.5], "hauteurs_pylones": [4.8, 5.8, 10.7, 14.2, 16.0, 14.9, 14.3, 14.3, 17.3, 14.8, 19.1, 18.0, 23.4, 20.2, 11.9]},
+  "tsf3_saint_jacques": {"pylones_carte": [67, 124, 195, 289, 347, 394, 528, 622, 703], "hauteurs_pylones": [9.5, 10.4, 10.2, 9.5, 9.3, 8.7, 10.5, 9, 7.1], "voie": 4.0},
+  "tsd6_rossa": {"pylones_carte": [15.2, 93.1, 199.7, 331.7, 468.9, 519.3, 647.5, 694.2, 832.9, 982.0, 1105.8, 1189.9, 1265.7, 1418.4, 1490.0], "hauteurs_pylones": [6.0, 12.7, 16.5, 17.2, 8.1, 13.0, 11.2, 14.1, 17.5, 14.2, 15.9, 11.1, 14.1, 13.1, null], "voie": 5.0},
   "tk_tyrolien": {"pylones_carte": [46, 82, 124, 155]},
   "tk_eterlou": {"fiche": false, "quartier": "Les Arcs"},
   "tk_tk_eterlou": {"constructeur": "Montagner", "annee": 1994, "places": 1, "diametre_cable": 16, "pylones_carte": [80, 176, 244, 294, 355]},
@@ -35,7 +95,7 @@
   "tk_aollets": {"pylones_carte": [60, 159, 221, 365, 449, 558, 624, 703, 738, 816, 854, 945, 1024, 1116]},
   "tk_aime_la_plagne": {"pylones_carte": [29, 79, 128]},
   "tk_aiglon": {"pylones_carte": [65]},
-  "tcd10_montalbert": {"pylones_carte": [29, 39, 61, 135, 289, 554, 701, 806, 1145, 1221, 1606, 1805, 1818, 1899, 2178], "hauteurs_pylones": [5.9, 6.5, 10.3, 19.8, 18.8, 23.1, 18.7, 15.9, 14.7, 12.2, 24.9, 16, 15.2, 16.3, 10.5]},
+  "tcd10_montalbert": {"pylones_carte": [29, 39, 61, 135, 289, 554, 701, 806, 1145, 1221, 1606, 1805, 1818, 1899, 2178], "hauteurs_pylones": [5.9, 6.5, 10.3, 19.8, 18.8, 23.1, 18.7, 15.9, 14.7, 12.2, 24.9, 16, 15.2, 16.3, 10.5], "voie": 5.9},
   "tph200_vanoise_express_1": {
    "vitesse": 12.5,
    "places": 200,
@@ -76,13 +136,7 @@
    "famille": "telecabine",
    "places": 12
   },
-  "3s_telebuffette": {
-   "balanciers": [[[[14, "C"]], [[14, "C"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]]],
-   "pylones_carte": [20, 43, 143, 266],
-   "hauteurs_pylones": [8, 10.5, 19.5, 11],
-   "famille": "telecabine",
-   "places": 10
-  },
+  "3s_telebuffette": {"balanciers": [[[[14, "C"]], [[14, "C"]]], [[[8, "S"]], [[6, "S"]]], [[[10, "S"]], [[8, "S"]]], [[[8, "S"]], [[6, "S"]]]], "pylones_carte": [20, 43, 143, 266], "hauteurs_pylones": [8, 10.5, 19.5, 11], "famille": "telecabine", "places": 10},
   "tph32_cabriolet": {
    "famille": "telecabine",
    "places": 16,
@@ -102,162 +156,12 @@
   "tph15_dahu": {
    "hauteurs_pylones": "estimer"
   },
-  "tcd10_transarc_i": {
-   "pylones_carte": [27, 38, 110, 251, 438, 577, 781, 882, 1132, 1372, 1485],
-   "vitesse": 7.0,
-   "debit": 3600,
-   "espacement": 70,
-   "diametre_cable": 52,
-   "annee": 2024
-  },
-  "tcd10_transarc_ii": {
-   "pylones_carte": [42, 62, 86, 230, 501, 614, 728, 1021, 1050, 1068, 1183, 1547, 1792],
-   "vitesse": 7.0,
-   "debit": 3600,
-   "espacement": 70,
-   "diametre_cable": 52,
-   "annee": 2024
-  },
-  "tcd10_glaciers_1": {
-   "inverse": true,
-   "pylones_carte": [
-    20.5,
-    52.6,
-    69.8,
-    226.9,
-    485.3,
-    496.5,
-    737.8,
-    982.5
-   ],
-   "balanciers": [
-    [
-     [
-      [
-       8,
-       "S"
-      ]
-     ],
-     [
-      [
-       6,
-       "S"
-      ]
-     ]
-    ],
-    [
-     [
-      [
-       8,
-       "S"
-      ]
-     ],
-     [
-      [
-       6,
-       "S"
-      ]
-     ]
-    ],
-    [
-     [
-      [
-       8,
-       "S"
-      ]
-     ],
-     [
-      [
-       6,
-       "S"
-      ]
-     ]
-    ],
-    [
-     [
-      [
-       8,
-       "S"
-      ]
-     ],
-     [
-      [
-       6,
-       "S"
-      ]
-     ]
-    ],
-    [
-     [
-      [
-       8,
-       "S"
-      ]
-     ],
-     [
-      [
-       6,
-       "S"
-      ]
-     ]
-    ],
-    [
-     [
-      [
-       8,
-       "S"
-      ]
-     ],
-     [
-      [
-       6,
-       "S"
-      ]
-     ]
-    ],
-    [
-     [
-      [
-       8,
-       "S"
-      ]
-     ],
-     [
-      [
-       6,
-       "S"
-      ]
-     ]
-    ],
-    [
-     [
-      [
-       8,
-       "S"
-      ]
-     ],
-     [
-      [
-       6,
-       "S"
-      ]
-     ]
-    ]
-   ]
-  },
-  "tcd10_glaciers_2": {
-   "joindre_aval": "tcd10_glaciers_1",
-   "sens": "gauche",
-   "vitesse": 6.0,
-   "debit": 2700,
-   "espacement": 80
-  },
-  "tcd10_roche_de_mio_1": {
-   "debit": 2700
-  },
-  "tcd10_roche_de_mio_2": {
-   "debit": 2700
-  }
+  "tcd10_transarc_i": {"pylones_carte": [27, 38, 110, 251, 438, 577, 781, 882, 1132, 1372, 1485], "vitesse": 7.0, "debit": 3600, "espacement": 70, "diametre_cable": 52, "annee": 2024, "voie": 5.9},
+  "tcd10_transarc_ii": {"pylones_carte": [42, 62, 86, 230, 501, 614, 728, 1021, 1050, 1068, 1183, 1547, 1792], "vitesse": 7.0, "debit": 3600, "espacement": 70, "diametre_cable": 52, "annee": 2024, "voie": 5.9},
+  "tcd10_glaciers_1": {"inverse": true, "pylones_carte": [20.5, 52.6, 69.8, 226.9, 485.3, 496.5, 737.8, 982.5], "balanciers": [[[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]], [[[8, "S"]], [[6, "S"]]]], "voie": 5.9},
+  "tcd10_glaciers_2": {"joindre_aval": "tcd10_glaciers_1", "sens": "gauche", "vitesse": 6.0, "debit": 2700, "espacement": 80, "pylones_carte": [40.02, 87.47, 359.46, 636.38, 688.14, 1070.0, 1247.79, 1299.01, 1337.58, 1725.28, 1845.9, 1985.74], "hauteurs_pylones": [5.9, 14, 30.1, 9.7, 14.8, 22.3, 12.9, 11, 19.4, 34, 9.6, 12.8]},
+  "tcd10_roche_de_mio_1": {"debit": 2700, "voie": 5.9},
+  "tcd10_roche_de_mio_2": {"debit": 2700, "voie": 5.9}
  },
  "troncons": [
   [
@@ -272,6 +176,74 @@
   ]
  ],
  "cables": {
+  "tsf4_charmettoger": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_chalet_de_bellecote": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf3_saint_jacques": {"pylones_bas": true, "masse_vehicule": 130},
+  "tsf3_combettes": {"pylones_bas": true, "masse_vehicule": 130},
+  "tsd6_mont_blanc": {"pylones_bas": true},
+  "tsd6_marmottes": {"pylones_bas": true},
+  "tsd6_lovatiere": {"pylones_bas": true},
+  "tsd6_derby": {"pylones_bas": true},
+  "tsd6_carella": {"pylones_bas": true},
+  "tsd6_arpette": {"pylones_bas": true},
+  "tcd8_champagny": {"pylones_bas": true},
+  "tcd6_les_coches": {"pylones_bas": true},
+  "tcd6_belle_plagne": {"pylones_bas": true},
+  "tcd12_lac_noir": {"pylones_bas": true},
+  "tcd10_villaroger": {"pylones_bas": true},
+  "tcd10_transarc_ii": {"pylones_bas": true},
+  "tcd10_transarc_i": {"pylones_bas": true},
+  "tcd10_televillage": {"pylones_bas": true},
+  "tcd10_roche_de_mio_2": {"pylones_bas": true},
+  "tcd10_roche_de_mio_1": {"pylones_bas": true},
+  "tcd10_montalbert": {"pylones_bas": true},
+  "tcd10_glaciers_1": {"pylones_bas": true},
+  "tsf6_quillis": {"pylones_bas": true},
+  "tsf4_plagnettes": {"pylones_bas": true, "masse_vehicule": 400, "tension_cable": 198000},
+  "tsf4_parchey": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_montchavin": {"pylones_bas": true, "masse_vehicule": 400, "tension_cable": 157000},
+  "tsf4_melezes": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_jardin_alpin": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_grand_col": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_golf": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_droset": {"pylones_bas": true, "masse_vehicule": 170, "tension_cable": 106000},
+  "tsf4_dos_rond": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_comborciere": {"pylones_bas": true, "masse_vehicule": 400},
+  "tsf4_clocheret": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_cachette": {"pylones_bas": true, "masse_vehicule": 400},
+  "tsf4_boulevard": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_bauches": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_adrets": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_2300": {"pylones_bas": true, "masse_vehicule": 170},
+  "tsf4_1800": {"pylones_bas": true, "masse_vehicule": 170, "tension_cable": 182000},
+  "tsd8_colosses": {"pylones_bas": true},
+  "tsd8_arpette": {"pylones_bas": true},
+  "tsd6_verdons_sud": {"pylones_bas": true},
+  "tsd6_vagere": {"pylones_bas": true},
+  "tsd6_salla": {"pylones_bas": true},
+  "tsd6_rossa": {"pylones_bas": true},
+  "tsd6_pre_saint_esprit": {"pylones_bas": true},
+  "tsd6_plan_bois": {"pylones_bas": true},
+  "tsd6_pierres_blanches": {"pylones_bas": true},
+  "tsd6_peisey": {"pylones_bas": true},
+  "tsd6_la_roche": {"pylones_bas": true},
+  "tsd6_inversens": {"pylones_bas": true},
+  "tsd6_grizzly": {"pylones_bas": true},
+  "tsd6_envers": {"pylones_bas": true},
+  "tsd6_crozats": {"pylones_bas": true},
+  "tsd6_colorado": {"pylones_bas": true},
+  "tsd6_carreley": {"pylones_bas": true},
+  "tsd6_borseliers": {"pylones_bas": true},
+  "tsd6_bois_de_l_ours": {"pylones_bas": true},
+  "tsd6_blanchets": {"pylones_bas": true},
+  "tsd6_bijolin": {"pylones_bas": true},
+  "tsd6_bergerie": {"pylones_bas": true},
+  "tsd6_becoin": {"pylones_bas": true},
+  "tsd6_arcabulle": {"pylones_bas": true},
+  "tsd4_lanchettes": {"pylones_bas": true, "masse_vehicule": 170, "tension_cable": 177000},
+  "tcd8_villards": {"pylones_bas": true},
+  "tcd8_varet": {"pylones_bas": true},
+  "tcd10_vallandry": {"pylones_bas": true},
   "3s_funiplagne_grande_rochette": {"alt_cables": [[1, 2006.47], [2, 2048.88], [3, 2119.02], [4, 2211.16], [5, 2461.17], [6, 2494.42], [7, 2500.06]], "dessin_pylones": {"forme": "monofut", "rayon": 0.6, "tete": [1.3, 1.6], "fruit": [0.034, 0.0], "poutre": 1.9, "mailles": 5, "biais": true, "balcons": "trains", "matiere": "galva_pylone"}, "halles": {"aval": {"murs": [{"h": 1.1, "m": "pierre"}, {"h": 1.7, "m": "bois_meleze", "cadre": "bois_fonce", "pas": 2.4}, {"h": 1.5, "m": "vitrage_sombre", "cadre": "bois_fonce", "pas": 1.4}, {"h": 1.7, "m": "bois_meleze", "cadre": "bois_meleze", "pas": 0.6}], "avant": [{"h": 2.8, "m": "beton"}, {"h": 3.2, "m": "pierre"}], "salle": [{"h": 2.8, "m": "pierre"}, {"h": 3.2, "m": "bois_meleze", "cadre": "bois_meleze", "pas": 0.6}], "toit": "peinture_gris", "ailes": [{"x": 17.2, "z": 4.0, "l": 14.0, "p": 31.0, "h": 6.4, "murs": [{"h": 1.1, "m": "pierre"}, {"h": 1.7, "m": "bois_meleze", "cadre": "bois_fonce", "pas": 2.4}, {"h": 1.5, "m": "vitrage_sombre", "cadre": "bois_fonce", "pas": 1.4}, {"h": 2.1, "m": "bois_meleze", "cadre": "bois_meleze", "pas": 0.6}], "toit": "peinture_gris"}], "neige": true, "debord": 0.4, "charpente": "cabine_rouge", "porte_cote": true, "auvent": true, "auvent_m": "blanc_plaque", "nom": [0.95, 0.94, 0.9], "nom_y": 5.3, "nom_px": 0.009}, "amont": {"murs": [{"h": 1.5, "m": "beton"}, {"h": 1.3, "m": "blanc_plaque", "cadre": "blanc_plaque", "pas": 1.2}, {"h": 2.6, "m": "vitrage_sombre", "cadre": "peinture_gris", "pas": 1.6}, {"h": 1.0, "m": "blanc_plaque", "cadre": "blanc_plaque", "pas": 1.2}], "avant": [{"h": 1.5, "m": "beton"}, {"h": 1.3, "m": "blanc_plaque"}, {"h": 2.6, "m": "vitrage_sombre", "cadre": "peinture_gris", "pas": 1.6}, {"h": 1.0, "m": "blanc_plaque"}], "salle": [{"h": 1.5, "m": "beton"}, {"h": 4.9, "m": "blanc_plaque", "cadre": "blanc_plaque", "pas": 1.2}], "toit": "tole_grise", "ailes": [{"x": -15.6, "z": 29.5, "l": 11.0, "p": 8.0, "h": 6.4, "murs": [{"h": 1.5, "m": "beton"}, {"h": 4.9, "m": "blanc_plaque", "cadre": "blanc_plaque", "pas": 1.2}], "toit": "tole_grise"}, {"x": 13.4, "z": 29.5, "l": 6.6, "p": 8.0, "h": 6.4, "murs": [{"h": 1.5, "m": "beton"}, {"h": 4.9, "m": "blanc_plaque", "cadre": "blanc_plaque", "pas": 1.2}], "toit": "tole_grise"}], "neige": true, "debord": 0.7, "charpente": "cabine_rouge", "porte_cote": false}}, "source_dessin": "photos du reportage 154 de remontees-mecaniques.net, regardées pour les formes et les teintes ; toutes les cotes sont ESTIMÉES (écart des câbles pour étalon)"},
   "tph200_vanoise_express_1": {
    "porteurs": 2,
