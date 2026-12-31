@@ -186,3 +186,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Câbles : aucun changement de direction sans poulie ni galet, `banc_appuis_cable`
 - [ ] Neige : elle n'entre pas dans les bâtiments fermés, `banc_neige_abri` ; toiles et banderoles au vent, `banc_toiles_vent`
 - [ ] Laser : `outils/releve_pylones_laser.py lire`, regarder la figure de chaque ligne douteuse, comparer l'année du vol à celle de l'appareil ; paquet d'essai, `banc_audit_pylones --strict` et `banc_batteries --monocables`, puis `ceder` jusqu'à « aucune ». Comparer les défauts ligne par ligne : une ligne qui gagne un vrai défaut n'est pas enregistrée
+- [ ] Croisements : lire au laser quelle ligne passe au-dessus (ne pas se fier au rang des familles), puis `croisements.imposer`. Un « pylône » lu très haut près d'un croisement peut être celui de l'autre ligne
+- [ ] Pylône de la carte non lu au laser : le garder, hauteur vide ; appui à moins de 6 m d'un autre près d'une gare : souvent sous la gare du jeu, à retirer
+- [ ] Téléphérique au câble trop bas : vérifier d'abord l'altitude du quai aval, puis la tension
+- [ ] Ligne sans mesure sûre : `releve_pylones_laser.py bas`, puis hauteur ESTIMÉE si un pylône reste au plafond

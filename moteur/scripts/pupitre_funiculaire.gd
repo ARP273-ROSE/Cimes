@@ -9,7 +9,7 @@ extends CanvasLayer
 
 const Poste = preload("res://scripts/poste_remontee.gd")
 const OuvertureJeu: GDScript = preload("res://scripts/ouverture_jeu.gd")
-const DOCUMENTS: String = "https://github.com/ARP273-ROSE/perce-neige-sim/raw/main/"
+const DOCUMENTS: String = "cimes/liens/documents_funiculaire"     # réglage du projet : aucune adresse dans le code
 const VEILLE_S: float = 20.0             # s sans action avant l'arrêt de la veille (comme le programme PC)
 const LANGUES: Array = [["fr", "FRANÇAIS"], ["en", "ENGLISH"], ["it", "ITALIANO"], ["de", "DEUTSCH"], ["es", "ESPAÑOL"]]
 const ANNONCES: Array = [["doors_close", "Fermeture des portes", "Doors closing"], ["welcome", "Accueil, zone glacier", "Welcome, glacier area"],
@@ -718,7 +718,8 @@ func _volet_manuel() -> void:
 			["GUIDE THÉORIQUE", "THEORY GUIDE (FRENCH)", "guide_theorique.pdf"]]:
 		var nom: String = d[2]
 		Poste._bouton(_annexe_corps, _dit(d[0], d[1]), Color(0.16, 0.40, 0.68), 44.0).pressed.connect(func() -> void:
-			if OS.shell_open(DOCUMENTS + nom) != OK:
+			var base: String = str(ProjectSettings.get_setting(DOCUMENTS, ""))
+			if not base.begins_with("https://") or OS.shell_open(base + nom) != OK:
 				_dire(_dit("Aucun lecteur pour ouvrir ce document", "No reader to open this document")))
 	# (le clavier du poste de conduite : cette ligne courait en travers de l'image, au-dessus de la voie)
 	if main.hud != null and not DisplayServer.is_touchscreen_available():
