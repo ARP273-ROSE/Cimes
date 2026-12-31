@@ -361,8 +361,8 @@ def _cable(p, h, s0, c, w):
     return float(np.mean(zs)) if zs else None
 
 
-def tetes(p, h, t, longueur, w):
-    """[(abscisse, hauteur, note)] des têtes de pylônes"""
+def tetes(p, h, t, longueur, w, ecart=8.0):
+    """[(abscisse, hauteur, note)] des têtes de pylônes, à plus de `ecart` m l'une de l'autre"""
     o = (np.abs(t) < w / 2 - 0.35) & (h > 3.5) & (h < 80) & (p[:, 3] != BATIMENT) & (p[:, 0] >= 0) & (p[:, 0] < longueur)
     ks, kh, centre = (p[o, 0] * 2).astype(int), (h[o] * 2).astype(int), np.abs(t[o]) < 1.1
     ns, nh = int(longueur * 2) + 2, 161
@@ -386,7 +386,7 @@ def tetes(p, h, t, longueur, w):
         if note[a, b] < 7:
             break
         out.append((a / 2 + 0.25, b / 2 + 0.25, float(note[a, b])))
-        note[max(0, a - 16):a + 17] = 0.0
+        note[max(0, a - int(2 * ecart)):a + int(2 * ecart) + 1] = 0.0
     return out
 
 
