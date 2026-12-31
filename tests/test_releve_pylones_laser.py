@@ -123,3 +123,10 @@ def test_bas_ne_change_que_ce_qui_manque(tmp_path):
     d = json.loads(n.read_text())
     assert d["cables"]["tsf4_a"] == {"masse_vehicule": 200, "pylones_bas": True} and d["lignes"]["tsf4_a"] == {"voie": 4.6}
     assert "ESTIMÉ" in d["sources"]
+
+
+def test_ceder_galets_de_fiche():
+    b = [[[4, "S"]], [[4, "S"]]]
+    prop = {"lignes": {"a": {"pylones_carte": [50.0], "hauteurs_pylones": [8.0], "balanciers": [b]}}, "detail": {"a": {"pylones": [{"h": 8.0}]}}}
+    rl.ceder(prop, "LIGNE a (x)\n  P1  d=    50 h= 16.5 4S/4S dev +2.0°/+2.0° (0.50°/galet)")
+    assert prop["lignes"]["a"]["balanciers"] == [[[[8, "S"]], [[6, "S"]]]]

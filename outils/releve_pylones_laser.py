@@ -542,6 +542,17 @@ def ceder(prop, journal):
         rangs = re.findall(r"(?m)^ +P(\d+) .*?\((\d+\.\d+)°/galet\)", bloc)
         if rangs:
             casses |= {(cle, b) for b, r in (("Aval", rangs[0]), ("Amont", rangs[-1])) if float(r[1]) > CHARGE_MAX}
+    # (galets d'une fiche : le jeu tord les hauteurs pour s'y tenir, jusqu'à 8 m ; les hauteurs mesurées passent avant, galets recomposés)
+    for bloc in re.split(r"(?m)^LIGNE ", journal)[1:]:
+        cle = bloc.split(None, 1)[0]
+        lg, jeu = prop["lignes"].get(cle, {}), [float(h) for h in re.findall(r"(?m)^ +P\d+ +d= *\d+ +h= *([\d.]+)", bloc)]
+        defaut = [[[8, "S"]], [[6, "S"]]]
+        if any(q != defaut for q in lg.get("balanciers", [])) and len(jeu) == len(lg["hauteurs_pylones"]):
+            tordus = sum(h is not None and abs(h - j) > 1.0 for h, j in zip(lg["hauteurs_pylones"], jeu))
+            if tordus > len(jeu) / 4:
+                lg["balanciers"] = [defaut] * len(jeu)
+                prop["detail"][cle]["balanciers"] = "effacés : %d hauteurs mesurées sur %d n'étaient pas tenues avec les galets de la fiche" % (tordus, len(jeu))
+                change[cle] = [["galets de la fiche effacés", tordus, len(jeu)]]
     for cle, bout in sorted(casses):
         lg = prop["lignes"].get(cle)
         k = 0 if bout == "Aval" else -1
@@ -605,8 +616,11 @@ def proposer(r, ligne, dates, source, conf):
     defaut = ([[8, "S"]], [[6, "S"]])
     anciens = [(q.get("montee"), q.get("descente")) for q in ligne.get("pylones", [])]
     if any(q != defaut for q in anciens):                  # galets d'une fiche pylône par pylône : gardés si le compte y est
-        lg["balanciers"] = [list(q) for q in anciens] if len(anciens) == len(pyl) else [list(defaut)] * len(pyl)
-        detail["balanciers"] = "fiche, reposés dans l'ordre" if len(anciens) == len(pyl) else "effacés : %d à la fiche, %d pylônes lus" % (len(anciens), len(pyl))
+        # (un galet au nombre ou au côté inconnu à la fiche n'est pas une valeur que le complément accepte)
+        lisibles = all(c and all(isinstance(g[0], int) and g[0] > 0 and g[1] in ("S", "C") for g in c) for q in anciens for c in q)
+        gardes = len(anciens) == len(pyl) and lisibles
+        lg["balanciers"] = [list(q) for q in anciens] if gardes else [list(defaut)] * len(pyl)
+        detail["balanciers"] = "fiche, reposés dans l'ordre" if gardes else "effacés : %d à la fiche, %d pylônes lus" % (len(anciens), len(pyl))
     ca = {"pylones_bas": True}
     if masse(ligne):
         ca["masse_vehicule"] = masse(ligne)
@@ -628,6 +642,8 @@ def lire(a):
     prop = {"station": station, "date": datetime.date.today().isoformat(), "lignes": {}, "cables": {}, "detail": {}, "listees": {}}
     choix = set(a.lignes.split(",")) if a.lignes else None
     P.Distant.maxi = a.maxi_mo * 1_000_000
+    if a.france:
+        P.nuage_suisse = lambda axe, demi: (None, [])      # (dalles suisses entières, 200 Mo l'une : seulement sur demande)
     for f in sorted(releve.glob("t[cs]*.json")):
         ligne = json.loads(f.read_text(encoding="utf-8"))
         cle = ligne.get("cle", "")
@@ -779,6 +795,7 @@ def main():
     q.add_argument("--lignes", default="")
     for n in ("cache", "fiches", "sortie", "complement", "figure"):
         q.add_argument("--" + n, type=Path)
+    q.add_argument("--france", action="store_true", help="LiDAR HD seulement : une ligne hors de France est listée, rien n'est téléchargé en Suisse")
     q.add_argument("--seuil", type=float, default=SEUIL)
     q.add_argument("--maxi-mo", type=float, default=400.0, help="octets reçus au plus en une passe ; au-delà, relancer reprend")
     q = s.add_parser("ceder", help="relève les hauteurs que le relief du jeu ne permet pas, d'après un journal de banc_audit_pylones --strict")
