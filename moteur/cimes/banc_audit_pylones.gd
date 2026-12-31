@@ -144,6 +144,15 @@ func _auditer(lg: Node) -> void:
 			par_galet = maxf(par_galet, absf(dv) / float(n_g))
 			compos.append(("%dC" % n_c if n_s == 0 else ("%dS" % n_s if n_c == 0 else "%dSC" % (n_s + n_c))))
 		var nature: String = "/".join(compos)
+		if lg.pylone_ancien():
+			# (téléphérique pulsé : les porteurs glissent sur un sabot courbe, sans galets — c'est son rayon qui se contrôle ;
+			# 300 fois le diamètre du porteur : ESTIMÉ)
+			var rayon: float = float(lg.sabot_vv()) / maxf(deg_to_rad(maxf(absf(dm), absf(dd))), 0.01)
+			var dp: float = maxf(float(lg.reglage("diametre_porteur", 0.0)), 40.5) * 0.001
+			nature = "sabot %.1f m, rayon %.1f m" % [float(lg.sabot_vv()), rayon]
+			par_galet = 0.0
+			if rayon < 300.0 * dp:
+				notes.append("! sabot trop court : rayon %.1f m < %.1f m" % [rayon, 300.0 * dp])
 		if par_galet > 2.1:
 			notes.append("! %.2f°/galet > 2,1°" % par_galet)
 		if h > bornes.y + 0.5:
