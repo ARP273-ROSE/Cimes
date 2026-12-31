@@ -6,7 +6,7 @@
 ## chaque galet et le câble tracteur. Sortie en plus : profil du câble (--profil) et gabarit des véhicules, tranche par tranche,
 ## autour du tracteur (« dehors » : du côté opposé à l'autre voie).
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_appui_penche.gd -- --mode=normal --station=X.cimes \
-##       --ligne=CLÉ [--rang=0] [--ecart=M] [--edifice=CLÉ --pieces=FICHIER.json] [--profil[=PAS, 0.25]] [--portee] [--image=PRÉFIXE]
+##       --ligne=CLÉ [--rang=0] [--ecart=M] [--edifice=CLÉ --pieces=FICHIER.json] [--profil[=PAS, 0.25]] [--portee]
 extends SceneTree
 
 var _main: Node = null
@@ -24,9 +24,6 @@ var _passes: Dictionary = {true: 0, false: 0}
 var _fl: float = 0.0
 var _gab: Dictionary = {}                  # tranche de 0,1 m → [dedans, dehors]
 var _sommets: Dictionary = {}
-var _cam: Camera3D = null
-var _photos: Dictionary = {}
-var _vue_depuis: int = 0
 
 
 func _initialize() -> void:
@@ -83,33 +80,8 @@ func _tick() -> void:
 		_main.skieur.global_position = Vector3(w.x + 12.0, float(_main.relief.hauteur_sol(w.x + 12.0, w.z)) + 1.0, w.z)
 	if _f > _deb + 120:
 		_mesurer()
-		if _a.has("image"):
-			_photographier()
 	if _f - _deb > 60 * int(_a.get("duree", "170")):
 		_bilan()
-
-
-## --image=PRÉFIXE (avec carte graphique) : une image par voie, prise du dehors, quand une cabine est sur le sabot.
-func _photographier() -> void:
-	if _cam == null:
-		_cam = Camera3D.new()
-		_cam.far = 20000.0
-		_cam.fov = 50.0
-		get_root().add_child(_cam)
-	var m: bool = not _photos.has(true)
-	if _photos.size() == 2:
-		return
-	var c: Vector3 = _lg._point_brin(float(_da[m]), m)
-	var dehors: float = _lg._cote(c)
-	_cam.global_transform = _lg.global_transform * Transform3D(Basis.IDENTITY, c + Vector3(dehors * 7.5, -1.2, 6.5)).looking_at(c + Vector3(0.0, -0.6, 0.0), Vector3.UP)
-	_cam.current = true
-	for v in _prec:
-		var p: Vector3 = (v as Node3D).position
-		if (_lg._cote(p) == signf(_lg._x_brin(true))) == m and absf(-p.z - float(_da[m])) < 0.6 and _f - _vue_depuis > 60:
-			get_root().get_texture().get_image().save_png("%s_%s.png" % [String(_a["image"]), "montee" if m else "descente"])
-			_photos[m] = true
-			_vue_depuis = _f
-			return
 
 
 func _statique() -> void:
