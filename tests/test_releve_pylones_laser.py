@@ -109,3 +109,6 @@ def test_groupe_et_garde():
     assert c == {"a": [[200.0, 8.0, 10.2]]} and n[1]["h_laser"] == 8.0 and n[1]["h"] == 10.2
     assert rl.ceder(prop, "  ! STRICT a : il manque 9.00 m de garde chargée et balancée à d=250\n") == {}
     assert rl.ceder(prop, "GORGE ECHEC a BatterieAmont montée : 16 galets") == {"a": [[300.0, 10.0, None]]}
+    prop["lignes"]["a"]["hauteurs_pylones"][-1] = 10.0
+    assert rl.ceder(prop, "LIGNE a (x)\n  P1  d= 9 h= 5.0 4S/4S dev +2.0°/+2.0° (0.50°/galet)\n"
+                    "  P3  d= 300 h= 10.0 24S/24S dev +67.4°/+67.3° (2.81°/galet) !") == {"a": [[300.0, 10.0, None]]}

@@ -34,6 +34,8 @@ FAMILLES = ("telesiege_fixe", "telesiege_debrayable", "telecabine")
 DEMI = 12.0                 # (m) demi-largeur du nuage gardé
 SEUIL, SEUIL_NET = 0.6, 0.8
 GROUPE = 20.0               # (m)
+CHARGE_MAX = 1.5            # (° par galet) au-delà, un pylône de bout rend sa hauteur au calcul (audit : défaut à 2,1)
+ECART = 7.0                 # (m) entre deux têtes : les trois appuis d'une crête sont parfois à 7,5 m les uns des autres
 HAUSSE_MAX, ACCORD_MAX, ANGLE_MAX = 5.0, 3.0, 15.6        # (m, m, °) corrections pour le relief du jeu ; douze galets de 1,3°
 INC_D, INC_H, INC_VOIE = 0.5, 0.5, 0.2          # (m) incertitudes, contrôlées sur 82 pylônes du Sancy relevés à la main (95 % à 0,4 m près en hauteur, 0,6 m en place)
 # (classes du sol, de la végétation, des bâtiments, de l'eau, des ponts, des points faux ou virtuels : ni câble ni pylône)
@@ -182,8 +184,10 @@ def voie_type(famille, places):
     return 5.0 if places <= 6 else 6.2
 
 
-def _voie_du_type(famille, places):
-    """bornes plausibles de la voie (m), d'après les reportages"""
+def _voie_du_type(famille, places, an=0):
+    """bornes plausibles de la voie (m), d'après les reportages ; télécabines d'avant 1995 : 4,3 à 4,7 m, lues sur cinq lignes"""
+    if famille == "telecabine" and 0 < an < 1995:
+        return 4.0, 7.6
     if famille == "telesiege_fixe":
         return (2.6, 4.0) if places <= 2 else (3.4, 5.2) if places == 3 else (3.9, 5.6)
     return (4.0, 6.6) if places <= 4 else (4.8, 7.6)
@@ -208,7 +212,7 @@ def lire_nuage(p, longueur, famille="telesiege_fixe", places=4, carte=()):
 
     def trouver(c0, c1, w):
         t = p[:, 1] - (c0 + (c1 - c0) * p[:, 0] / longueur)
-        tr = P.tetes(q, h[ok], t[ok], longueur, w)
+        tr = P.tetes(q, h[ok], t[ok], longueur, w, ECART)
         notes = sorted((x[2] for x in tr), reverse=True)[:12]
         seuil = max(8.0, 0.15 * float(np.median(notes))) if notes else 0.0
         return t, sorted(x for x in tr if x[2] >= seuil and mini <= x[0] <= longueur - mini)
@@ -294,7 +298,10 @@ def lire_nuage(p, longueur, famille="telesiege_fixe", places=4, carte=()):
         elif haut is None:
             conf = 0.3
         plein = _plein(p, t, (ok if note > 0 else tous) & (np.abs(h - h0) < 2.0), d, w, 1.0)
-        if plein < 0.6 or (haut is not None and haut < (5.5 if famille != "telesiege_fixe" and min(d, longueur - d) < 25 else 3.4)):
+        # (portique, clôture ou câble en travers : la même matière déborde la voie des deux côtés)
+        b = (ok if note > 0 else tous) & (np.abs(p[:, 0] - d) < 1.0) & (np.abs(h - h0) < 1.5)
+        dedans, dehors = (b & (np.abs(t) < w / 2 + 0.6)).sum() / (w + 1.2), min((b & (c * t > w / 2 + 1.0) & (c * t < w / 2 + 3.0)).sum() for c in (-1, 1)) / 2.0
+        if plein < 0.6 or (dehors > 0.4 * dedans and min(d, longueur - d) > 25) or (haut is not None and haut < (5.5 if famille != "telesiege_fixe" and min(d, longueur - d) < 25 else 3.4)):
             conf = min(conf, 0.3)
         elif note < 0:
             conf = min(conf, 0.7)
@@ -313,12 +320,13 @@ def _trier(l, longueur):
     """deux têtes à moins de 6 m : la plus sûre ; une tête douteuse et sans hauteur n'est pas un pylône"""
     out = []
     for x in sorted((x for x in l if x["confiance"] > 0.3), key=lambda x: x["d"]):
-        if out and x["d"] - out[-1]["d"] < 6.0:
+        if out and x["d"] - out[-1]["d"] < ECART:
             if (x["confiance"], x["note"]) > (out[-1]["confiance"], out[-1]["note"]):
                 out[-1] = x
             continue
         out.append(x)
-    return out
+    # (au pied d'un pylône, à moins de 12 m, une « tête » deux fois plus basse : passerelle, auvent, siège garé)
+    return [x for x in out if not (x["h"] and any(y["h"] and y is not x and abs(y["d"] - x["d"]) < 12 and x["h"] < 0.5 * y["h"] for y in out))]
 
 
 def arbitrer(pyl, attendus, longueur, carte=()):
@@ -460,7 +468,7 @@ def juger(r, ligne, dates, fiche):
         if len(neufs) > max(1, len(pyl) // 5):
             moins(0.1, "%d pylônes loin de ceux de la carte" % len(neufs))
     elif fiche:
-        moins(0.1 if abs(fiche - len(pyl)) == 1 else 0.3, "%d pylônes lus, %d à la fiche" % (len(pyl), fiche))
+        moins(0.1 if abs(fiche - len(pyl)) == 1 else 0.45, "%d pylônes lus, %d à la fiche" % (len(pyl), fiche))
     elif carte and len(carte) != len(pyl):
         moins(0.1 if abs(len(carte) - len(pyl)) <= 2 else 0.2, "%d pylônes lus, %d sur la carte (pas de fiche)" % (len(pyl), len(carte)))
     if place and carte:
@@ -474,7 +482,7 @@ def juger(r, ligne, dates, fiche):
     grand = max(b - a for a, b in zip(d, d[1:]))
     if grand > 350:
         moins(0.2, "portée de %.0f m" % grand)
-    lo, hi = _voie_du_type(ligne["famille"], int(ligne.get("places") or 0))
+    lo, hi = _voie_du_type(ligne["famille"], int(ligne.get("places") or 0), an)
     if not lo <= r["voie"] <= hi:
         moins(0.3, "voie de %.1f m hors de %.1f–%.1f" % (r["voie"], lo, hi))
     if r["n_voie"] < (3 if r["voie_par"] == "têtes" else 6) or (r["e_voie"] or 9) > 0.45:
@@ -516,7 +524,14 @@ def ceder(prop, journal):
     de sa mesure (gardée dans « h_laser ») ; au-delà, l'autre voisin, puis plus rien. Et là où banc_batteries dit « GORGE ECHEC … BatterieAval » (câble cassé au nez : pylône collé à une
     gare que le jeu pose autrement), le pylône du bout rend sa hauteur au calcul (null). Rend {ligne: [[d, mesure, hauteur]]}"""
     change = {}
-    for cle, bout in set(re.findall(r"GORGE ECHEC (\S+) Batterie(Aval|Amont)", journal)):
+    # (même remède quand banc_audit_pylones y compte plus de CHARGE_MAX degrés par galet : gare réelle plus haute que le relief)
+    casses = set(re.findall(r"GORGE ECHEC (\S+) Batterie(Aval|Amont)", journal))
+    for bloc in re.split(r"(?m)^LIGNE ", journal)[1:]:
+        cle = bloc.split(None, 1)[0]
+        rangs = re.findall(r"(?m)^ +P(\d+) .*?\((\d+\.\d+)°/galet\)", bloc)
+        if rangs:
+            casses |= {(cle, b) for b, r in (("Aval", rangs[0]), ("Amont", rangs[-1])) if float(r[1]) > CHARGE_MAX}
+    for cle, bout in sorted(casses):
         lg = prop["lignes"].get(cle)
         k = 0 if bout == "Aval" else -1
         if lg and lg["hauteurs_pylones"][k] is not None:
