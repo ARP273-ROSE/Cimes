@@ -27,6 +27,8 @@ var _a_bord: bool = false
 var _bord: Dictionary = {}           # suivi du trajet à bord
 var _txt_prec: String = ""
 var _estime: Array = []              # [image de l'estimation, secondes annoncées avant le prochain arrêt]
+var _regime: float = -1.0       # part de la vitesse permise (panne, consigne)
+var _relire: int = 0            # images avant de relire le délai après un changement de régime
 var _quai: bool = false
 var _annonces: Array = []            # arrêt en cours, à quai : [t, secondes annoncées, texte]
 var _pire_quai: float = 0.0
@@ -137,6 +139,19 @@ func _tick() -> void:
 				print("[ECHEC] annonce du prochain arrêt fausse de plus de 2 s")
 				_ok = false
 			_estime = []
+	# (une panne — cabines qui se balancent : 40 % de la vitesse — ou sa fin change le régime en route : personne ne pouvait
+	# l'annoncer, mais le délai doit redevenir juste aussitôt)
+	var regime: float = float(_lg.call("_cible_regime"))
+	if absf(regime - _regime) > 0.001:
+		if not _estime.is_empty():
+			print("  régime %.2f → %.2f en route : délai relu" % [_regime, regime])
+			_estime = []
+			_relire = 5
+		_regime = regime
+	if _relire > 0 and v > 0.0:
+		_relire -= 1
+		if _relire == 0:
+			_estime = [_f, float(_lg.call("pulse_prochain_arret"))]
 	if _estime.is_empty() and float(_lg.call("pulse_prochain_arret")) >= 0.0 and float(_lg.get("_pulse_t_trajet")) > 30.0 \
 			and float(_lg.get("_pulse_t_trajet")) < 30.1:
 		_estime = [_f, float(_lg.call("pulse_prochain_arret"))]

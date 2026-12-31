@@ -6316,6 +6316,9 @@ var _pulse_t_arret: float = 0.0               # durée de l'arrêt en cours (pro
 ## qu'un joueur est sur le quai, au plus ARRET_PULSE_MAX s en tout. Démarrage plus doux que le freinage. ESTIMÉS.
 const ARRET_PULSE_COURT: float = 4.0
 const ARRET_PULSE_MAX: float = 45.0
+const PULSE_FIN: float = 0.15                 # m/s ajoutés à la loi de freinage : l'accostage se termine
+const PULSE_ARRET: float = 0.3                # m avant le repère : arrêt
+var _pulse_cible: float = 0.0                 # régime visé à la dernière image de marche (m/s)
 const A_DEMARRAGE_PULSE: float = 0.3          # m/s² (0 → 10 m/s en 33 s)
 
 ## Rayon (à plat, autour du milieu d'une cabine en gare) et écart de hauteur où un joueur compte « sur le quai ».
@@ -6454,12 +6457,40 @@ func pulse_attend_joueur() -> bool:
 	return pulsee() and etat == "marche" and _pulse_attente > 0.0 and _pulse_t_arret < ARRET_PULSE_MAX and _joueur_quai_pulse()
 
 
-## Marche pulsée, pour le joueur : secondes avant le prochain arrêt (trains à quai dans les deux gares), d'après la
-## durée du dernier trajet mesuré ; −1 si inconnu, à l'arrêt ou hors marche.
+## Marche pulsée, pour le joueur : secondes avant le prochain arrêt (trains à quai dans les deux gares) ; −1 à l'arrêt ou hors
+## marche. Calculé sur la loi de vitesse de _marche_pulsee (démarrage, plein régime du moment, freinage) et la distance qui
+## reste : repris du dernier trajet mesuré, il se trompait de 2 à 3 s dès que ce trajet n'avait pas eu le même régime.
 func pulse_prochain_arret() -> float:
-	if not pulsee() or etat != "marche" or _pulse_attente > 0.0 or _pulse_duree_trajet <= 0.0:
+	if not pulsee() or etat != "marche" or _pulse_attente > 0.0 or _vehicules.is_empty():
 		return -1.0
-	return maxf(0.0, _pulse_duree_trajet - _pulse_t_trajet)
+	if navette():                                    # (funitel en navette : sa marche à lui, d'après le dernier trajet)
+		return maxf(0.0, _pulse_duree_trajet - _pulse_t_trajet) if _pulse_duree_trajet > 0.0 else -1.0
+	if _pulse_cible <= 0.0:
+		return -1.0
+	var pas: float = _pas_pulse()
+	var reste: float = pas - fposmod(float(_vehicules[0][1]) - _pulse_ref, pas) if _pulse_parti else pas
+	return _duree_pulse(reste, maxf(vitesse_reelle, 0.0), _pulse_cible, minf(_pulse("acc", A_PULSE), A_DEMARRAGE_PULSE), _pulse("acc", A_PULSE))
+
+
+## Secondes pour parcourir `reste` m jusqu'à l'arrêt en gare : de `v` à `vc` à `a1` m/s², plein régime, puis freinage suivant
+## v = √(2·a2·r) + PULSE_FIN (formule exacte : ∫ dr / v).
+static func _duree_pulse(reste: float, v: float, vc: float, a1: float, a2: float) -> float:
+	var u: Callable = func(r: float) -> float: return sqrt(2.0 * a2 * maxf(r, 0.0))
+	var frein: Callable = func(r: float) -> float:
+		return maxf(0.0, (u.call(r) - u.call(PULSE_ARRET) - PULSE_FIN * log((u.call(r) + PULSE_FIN) / (u.call(PULSE_ARRET) + PULSE_FIN))) / a2)
+	if v >= u.call(reste) + PULSE_FIN:
+		return frein.call(reste)
+	# vitesse la plus haute atteinte : le plein régime, ou moins si le freinage commence avant
+	var bas: float = v
+	var haut: float = maxf(v, vc)
+	var longueur: Callable = func(vp: float) -> float: return (vp * vp - v * v) / (2.0 * a1) + pow(maxf(vp - PULSE_FIN, 0.0), 2.0) / (2.0 * a2)
+	if longueur.call(haut) > reste:
+		for _i in range(24):
+			var m: float = (bas + haut) * 0.5
+			if longueur.call(m) > reste: haut = m
+			else: bas = m
+	var r_f: float = pow(maxf(haut - PULSE_FIN, 0.0), 2.0) / (2.0 * a2)
+	return (haut - v) / a1 + maxf(0.0, reste - (haut * haut - v * v) / (2.0 * a1) - r_f) / maxf(haut, 0.1) + frein.call(r_f)
 
 
 ## Vitesse du câble en marche pulsée : la plus basse des limites (pleine vitesse, freinage jusqu'au prochain arrêt,
@@ -6477,6 +6508,7 @@ func _marche_pulsee(delta: float, cible: float) -> void:
 		vitesse_reelle = 0.0
 		return
 	_pulse_t_trajet += delta
+	_pulse_cible = cible
 	var pas: float = _pas_pulse()
 	var s0: float = float(_vehicules[0][1])
 	var reste: float = pas - fposmod(s0 - _pulse_ref, pas)
@@ -6486,7 +6518,7 @@ func _marche_pulsee(delta: float, cible: float) -> void:
 		reste = pas                              # (au départ : le prochain arrêt est à un pas)
 	elif reste > pas - 0.02:
 		reste = 0.0
-	if _pulse_parti and reste < 0.3 and vitesse_reelle < 0.8:
+	if _pulse_parti and reste < PULSE_ARRET and vitesse_reelle < 0.8:
 		# un train est en gare (et celui d'en face dans l'autre) : arrêt
 		_pulse_parti = false
 		_pulse_attente = _duree_arret_pulse()
@@ -6495,7 +6527,7 @@ func _marche_pulsee(delta: float, cible: float) -> void:
 		_pulse_duree_trajet = _pulse_t_trajet
 		_pulse_t_trajet = 0.0
 		return
-	var v: float = minf(cible, sqrt(2.0 * _pulse("acc", A_PULSE) * maxf(reste, 0.0)) + 0.15)
+	var v: float = minf(cible, sqrt(2.0 * _pulse("acc", A_PULSE) * maxf(reste, 0.0)) + PULSE_FIN)
 	# (plus de ralenti au passage des pylônes : pleine vitesse d'une gare à l'autre, on ne ralentit que pour s'arrêter
 	# en gare — retour d'essai du 15/12/2026, « pas de 10 → 5 → 10 m/s » ; le réglage « lent » est ignoré)
 	# démarrage doux (A_DEMARRAGE_PULSE), freinage au réglage « acc » (arrêt au bon endroit)
