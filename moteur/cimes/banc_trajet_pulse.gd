@@ -185,9 +185,26 @@ func _tick() -> void:
 				_pts = _chemin("--haut" if monte else "--bas")
 				# (débarqué au milieu du train : il rejoint le quai, puis le chemin à l'envers)
 				_pts.reverse()
+				# (cabine arrêtée dans le demi-tour d'une petite roue : il sort d'abord droit devant sa porte, côté quai)
+				var cab: Node3D = _lg.vehicule(_i)
+				var c_l: Vector3 = _lg.to_local(cab.global_position)
+				var dedans: Vector3 = _lg.to_global(Vector3(0.0, c_l.y, 4.0 - _lg.l_gare - _lg.longueur_h() if monte else _lg.l_gare - 4.0))
+				var cote: float = -signf((cab.global_transform.affine_inverse() * dedans).x)
+				var devant: Vector3 = cab.to_global(Vector3(cote * 1.9, (cab.global_transform.affine_inverse() * sk.global_position).y, 0.0))
+				# (le chemin fait le tour du train : il le prend au sommet le plus proche de sa porte)
+				var pres: int = 0
+				for k_p in range(_pts.size()):
+					if (_pts[k_p] as Vector3).distance_to(devant) < (_pts[pres] as Vector3).distance_to(devant):
+						pres = k_p
+				_pts = _pts.slice(pres)
+				_pts.push_front(devant)
 				_passer(_phase + 1)
 				return
-			var l: Vector3 = _lg.vehicule(_i).global_transform.affine_inverse() * sk.global_position
+			# (dans le repère de la caisse, qui balance : arrêté au milieu d'une pente, le train penche de 12°)
+			var caisse: VehiculeRemontee = _lg.vehicule(_i)
+			var l: Vector3 = caisse.global_transform.affine_inverse() * sk.global_position
+			if caisse._susp != null:
+				l = caisse._susp.global_transform.affine_inverse() * sk.global_position + caisse.pivot
 			if _t < 1.0:
 				_place = l                 # (assis : sa place dans la cabine)
 			# (0,75 m : assis 3,7 m sous le câble dans une caisse qui balance, 0,65 m à 10° ; en ligne : à l'arrivée le jeu le relève et le pose devant la porte)
