@@ -2151,7 +2151,15 @@ var virages_tkd: Dictionary = {}
 ## Pas du tracé de la boucle ; `sens` +1 : en montant, −1 : en descendant (téléskis : arrêté sur les points des roues).
 func _pas_ligne(d: float, sens: float = 1.0) -> float:
 	var p: float = _pas_ligne_ordinaire(d)
-	return PouliesTk.pas(self, d, sens, p) if teleski() else p
+	if teleski():
+		return PouliesTk.pas(self, d, sens, p)
+	# (toujours un point au bout des batteries de nez : le câble y change de pente, une corde à cheval dessus coupait le
+	# premier galet de 10 à 32 mm selon où tombaient les points)
+	for e in [2.0 * float(_h_nez[0]), longueur_h() - 2.0 * float(_h_nez[1])]:
+		var reste: float = (e - d) * sens
+		if reste > 0.01 and reste < p:
+			p = reste
+	return p
 
 
 ## Pas d'échantillonnage du câble en ligne : fin dans les raccords des nez et des pylônes, et un grand pas (3 m) autour.
@@ -2167,6 +2175,10 @@ func _pas_ligne_ordinaire(d: float) -> float:
 		return 3.0
 	# (fin dès un grand pas AVANT la batterie : à 1 m seulement, le brin qui y arrive enjambait ses premiers galets d'une
 	# corde de 3 m, jusqu'à 29 mm dans la bande — Perce-Neige, Plaine des Moutons, banc_batteries du 31/12/2026)
+	# (et 0,2 m DANS la batterie : une corde de 0,5 m sur un nez qui tourne fort s'écartait de 19 mm du premier galet —
+	# Crêtes, Rif Nel 1, La Fée, audit d'oisans du 31/12/2026)
+	if d < 2.0 * _h_nez[0] + 1.0 or d > L - 2.0 * _h_nez[1] - 1.0:
+		return 0.2
 	if d < 2.0 * _h_nez[0] + 3.0 or d > L - 2.0 * _h_nez[1] - 3.0:
 		return 0.5
 	# fin aussi dans les raccords des pylônes
