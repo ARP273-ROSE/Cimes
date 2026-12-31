@@ -1,6 +1,6 @@
 extends SceneTree
 ## Logos posés sur les gares (lignes de la station ouverte, bâties sur leur profil de données, sans relief ni décor) :
-## combien sont voulus, combien ont trouvé une place, coût ; une image de flanc et une de face par gare.
+## combien sont voulus, combien ont trouvé une place, coût ; une image devant chaque logo, une de flanc et une de face par gare.
 ##   godot --path moteur -s cimes/banc_logos_gares.gd -- DOSSIER --mode=normal --lignes=clé,clé [--station=X.cimes]
 const LOGOS: GDScript = preload("res://scripts/logos_remontees.gd")
 var _f: int = 0
@@ -48,7 +48,7 @@ func _tout() -> void:
 	for D in RemonteesDonnees.LIGNES:
 		if not String(D["cle"]) in voulues:
 			continue
-		var lg: LigneRemontee = LigneRemontee.new()
+		var lg: LigneRemontee = Telepherique.new() if String(D["famille"]) == "cabine_tph" else LigneRemontee.new()
 		var prof: PackedVector2Array = PackedVector2Array()
 		var y0: float = float(D["profil"][0][1])
 		for e in D["profil"]:
@@ -91,9 +91,15 @@ func _tout() -> void:
 			var c: Vector3 = Vector3(0, (0.0 if aval else lg.terrain(lg.longueur_h())) + lg.H_CABLE_GARE + 0.6, 0.0 if aval else -lg.longueur_h())
 			var s: float = 1.0 if aval else -1.0
 			c.z += s * lg.l_gare * 0.4
-			for v in [["flanc", Vector3(17, -1.5, s * 6)], ["face", Vector3(5, -1.5, s * 19)], ["ligne", Vector3(-6, -1.0, -s * 19)]]:
+			var vues: Array = []
+			for m in g.find_children("Logos*", "MeshInstance3D", true, false):
+				var am: Array = (m as MeshInstance3D).mesh.surface_get_arrays(0)
+				var de: Vector3 = (m as MeshInstance3D).global_transform * ((m as MeshInstance3D).mesh.get_aabb().get_center())
+				var vers: Vector3 = (m as MeshInstance3D).global_transform.basis * (am[Mesh.ARRAY_NORMAL] as PackedVector3Array)[0]
+				vues.append(["logo%d" % vues.size(), de + vers * 11.0 + Vector3(2.0, -1.0, 0) - c, de])
+			for v in vues + [["flanc", Vector3(17, -1.5, s * 6)], ["face", Vector3(5, -1.5, s * 19)], ["ligne", Vector3(-6, -1.0, -s * 19)]]:
 				cam.position = c + v[1]
-				cam.look_at(c)
+				cam.look_at(v[2] if v.size() > 2 else c)
 				for _i in range(3): await process_frame
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_png(a[0].path_join("%s_%s_%s.png" % [lg.name, nom, v[0]]))

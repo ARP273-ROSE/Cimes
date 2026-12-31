@@ -20,6 +20,7 @@ func fixe() -> bool:
 	return famille.begins_with("siege_fixe") or teleski()
 
 
+const LOGOS: GDScript = preload("res://scripts/logos_remontees.gd")
 const L_FREIN: float = 18.0           # longueur du lanceur (freinage / accélération)
 var _boucle: PackedVector3Array = PackedVector3Array()   # chemin des véhicules
 var _cumul: PackedFloat32Array = PackedFloat32Array()
@@ -632,6 +633,7 @@ func _gare(aval: bool) -> void:
 		Machinerie3S.new(self).maillage_quais(g, aval)
 		await _pause("gare : quais 3S")
 		MeshMerge.merge(g, [], "Gare")
+		_logos_fronton(g, znez, zc)
 		return
 	await _pause("gare : carénage")
 	# poulie de demi-tour (motrice en amont, retour-tension en aval)
@@ -733,9 +735,13 @@ func _gare(aval: bool) -> void:
 		tournent.append(g.get_node("Poulie2"))
 	if g.has_node("ChariotAlpha"):
 		tournent.append(g.get_node("ChariotAlpha"))
+	if not deja_batie and not funitel():
+		_logos_gare(g, znez, zc, aval)
+		await _pause("gare : logos")
 	MeshMerge.merge(g, tournent, "Gare")
 	if not deja_batie:
 		GareFunitel.construire(self, g, aval)
+		_logos_fronton(g, znez, zc)
 
 
 const FosseFunitel: GDScript = preload("res://scripts/fosse_funitel.gd")          # funitels : fosse et quai
@@ -1320,6 +1326,27 @@ func _capot(g: Node3D, znez: float, zc: float, aval: bool) -> void:
 		var hcol: float = (H_CABLE_GARE - 0.35) if zcol == zc else y0
 		RemonteeKit.cylindre(g, 0.50, 0.50, hcol - 0.8, Transform3D(Basis.IDENTITY, Vector3(0, (hcol - 0.8) * 0.5, zcol)), "blanc_plaque", 24)
 		RemonteeKit.cylindre(g, 0.50, 0.95, 0.8, Transform3D(Basis.IDENTITY, Vector3(0, hcol - 0.4, zcol)), "blanc_plaque", 24)
+
+
+## Logos relevés sur les photos (LogosRemontees), sur les flancs et la face du carénage. (Pinces fixes : pas de carénage.)
+func _logos_gare(g: Node3D, znez: float, zc: float, aval: bool) -> void:
+	var l: Array = LOGOS.liste("gare", String(name), String(get("quartier")), String(get("station")))      # (déclarés par LigneRemontee)
+	# (« …_aval » : gare du bas seulement)
+	l = l.filter(func(e: Array) -> bool: return aval or not String(e[1]).ends_with("_aval")).map(func(e: Array) -> Array:
+		return [e[0], String(e[1]).trim_suffix("_aval"), e[2]])
+	if not l.is_empty() and not fixe():
+		LOGOS.habiller_gare(g, l, H_CABLE_GARE + Y_CAPOT + 0.10, H_CABLE_GARE + Y_CAPOT + 1.9, znez, zc)
+
+
+## Logos relevés sur le mur de la vraie gare : le mur le plus proche au-dessus du quai (halle de funitel : GareFunitel._fronton).
+func _logos_fronton(g: Node3D, znez: float, zc: float) -> void:
+	if fixe() or String(name) in CabineFunitel.SANS_PHOTO or not g.find_children("Logos*", "MeshInstance3D", true, false).is_empty():
+		return
+	var l: Array = LOGOS.liste("gare", String(name), String(get("quartier")), String(get("station")))
+	# (gare à carénage : seulement ce qui est relevé sur un mur)
+	l = LOGOS.en_fronton(l) if funitel() or tricable() else l
+	LOGOS.habiller_fronton(g, l,
+		Vector3(0, 0, signf(znez - zc)), H_CABLE_GARE - 1.0)
 
 
 ## Nom de la ligne sans le type (« TSD6 du Glacier (Glacier Express) » →

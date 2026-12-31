@@ -3985,7 +3985,10 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	v.h_susp_cabine = VehiculeRemontee.h_susp_cabine_ligne(String(name), famille, places_tc())
 	v.livree = station
 	v.lieu = quartier if quartier != station else ""
+	v.logos = VehiculeRemontee.Logos.liste("cabine" if famille.begins_with("cabine") else "siege", String(name), quartier)
 	v.teinte = livree_ligne()
+	if v.teinte == "" and famille.begins_with("cabine") and not funitel():
+		v.teinte = VehiculeRemontee.Logos.caisse(String(name))
 	if navette():
 		FunitelMarche.habiller(self, v)
 	v.sans_tige = pulsee() and not funitel()
