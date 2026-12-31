@@ -3,6 +3,9 @@
 
 FICHE. Un seul câble, porteur et tracteur ; deux trains de cabines à pinces serrées, un par voie, qui font la navette : ils
 s'arrêtent à quai AVANT la roue et repartent en arrière. Ni lanceur, ni pneus, ni contour, ni rail : la roue tourne seule.
+- Cabriolet (Poma, 2003) : 2 trains de 2 cabines de 16 places, 239 m, voie 5,70 m, roues de 4,90 m (aval, retour et tension) et
+  4,40 m (amont, motrice). Quai ENTRE les deux voies, portes vers l'intérieur. En bas, tout est dans une grange de planches à deux
+  pans ; en haut, longue nacelle blanche à bout vitré sur piliers de béton, dessous lambrissé, poste blanc à côté.
 - Télébuffette (Leitner, 2008) : 2 trains de 2 Diamond de 10 places, 6 m/s, voie 5,30 m, câble de 46 mm ; en bas retour et tension
   hydraulique (roue à rayons à l'air libre, poste de conduite en bois dessous), en haut motrice (salle grise à bande orange sur la
   roue cerclée de blanc).
@@ -264,9 +267,224 @@ def buffette_amont():
     return dict(cle="telebuffette_amont", nom="Télébuffette, gare amont", x=round(x, 2), z=round(z, 2), y=1436.45, cap=G.cap_de(f), pieces=p)
 
 
+# --- Cabriolet --------------------------------------------------------------------------------------------------------
+
+CAB = "tph32_cabriolet"
+H = 3.80                                          # câble au-dessus du quai (suspente commune du jeu)
+CAB_AVAL, CAB_AMONT = bouts((45.5718007, 6.8285396), (45.5705782, 6.8307266), 13.0, 9.7)
+CAB_REGLES = dict(pulse=dict(groupe=2, trains=2, ecart=4.0, arret=5.2, acc=0.4, va_et_vient=True, monocable=True), longueur_gare=14.0, roues_gare=[4.9, 0, 4.4, 0],
+                  quai_central=True, arche_accueil=False, gare_batie="les_deux", quai_bati="les_deux", quai_aval=2052.45, quai_amont=2135.55)
+QC = 1.15                                         # demi-largeur du quai central
+
+
+def pan_toit(p, x0, y0, x1, y1, z0, z1, e, m, dessus):
+    """Pan de toit droit entre l'égout (x0, y0) et le faîte (x1, y1), de z0 à z1."""
+    G.nappe(p, [(x0, z0, y0 + e, y0), (x0, z1, y0 + e, y0), (x1, z1, y1 + e, y1), (x1, z0, y1 + e, y1)], m, dessus)
+
+
+def soffite(p, z0, z1, bord_x, y, m="mv_lambris"):
+    """Dessous lambrissé en trois bandes : la suspente des cabines passe dans les deux fentes."""
+    p.mur(-1.95, 1.95, z0, z1, y, y + 0.08, m, solide=False)
+    for sx in (-1, 1):
+        p.mur(sx * 3.45, sx * bord_x, z0, z1, y, y + 0.08, m, solide=False)
+        for x in (1.95, 3.45):
+            p.boite([sx * x, y - 0.10, (z0 + z1) / 2], [0.12, 0.30, z1 - z0], "mv_blanc")
+        p.boite([sx * 1.1, y - 0.03, (z0 + z1) / 2], [0.14, 0.05, (z1 - z0) * 0.8], "sy_lampe")
+
+
+def cabriolet_aval():
+    p, w, z1 = G.P(), 6.4, 20.4
+    y_e, y_f = 6.55, 9.75                                              # égout et faîte (LiDAR : 2 059,2 et 2 062,5 m)
+
+    def haut(x):
+        return y_f - abs(x) * (y_f - y_e) / 6.9 - 0.05
+    # murs de planches ; le pignon des câbles reste ouvert devant les deux voies
+    for sx in (-1, 1):
+        # (longs pans, fenêtres carrées à croisillons)
+        p.mur(sx * w, sx * (w - 0.18), 0.6, z1, -1.6, 0.0, "mv_beton")
+        p.mur(sx * w, sx * (w - 0.18), 0.6, z1, 0.0, haut(w), "mv_planches")
+        for z in (4.0, 8.0, 12.0, 16.0):
+            for cote in (0, 1):
+                x = sx * (w + 0.02 if cote == 0 else w - 0.20)
+                p.boite([x, 1.45, z], [0.06, 1.75, 1.35], "mv_bois_clair")
+                p.boite([x + (sx if cote == 0 else -sx) * 0.02, 1.55, z], [0.06, 1.55, 1.15], "mv_vitre")
+                for dz in (-0.2, 0.2):
+                    p.boite([x + (sx if cote == 0 else -sx) * 0.04, 1.55, z + dz], [0.05, 1.55, 0.05], "mv_bois_clair")
+                for dy in (0.5, 1.02):
+                    p.boite([x + (sx if cote == 0 else -sx) * 0.04, 1.55 + dy, z], [0.05, 0.05, 1.15], "mv_bois_clair")
+        for z in (0.7, 6.0, 10.0, 14.0, z1 - 0.1):                     # poteaux ronds de l'ossature
+            p.cyl([sx * (w - 0.40), -0.6, z], 0.17, haut(w - 0.4) + 0.6, "mv_bois")
+    # pignon de la façade : deux portes ouvertes (sortie à x < 0, entrée à x > 0), trois fenêtres, enseignes
+    for x0, x1, y0 in ((-w, -3.7, 0.0), (-2.1, 2.1, 0.0), (3.7, w, 0.0), (-3.7, -2.1, 2.45), (2.1, 3.7, 2.45)):
+        p.append(dict(f="prisme", c=[0, y0, 0], h=1.0, m="mv_planches", dessus="mv_planches", solide=True,
+                      pts=[G.r2(q) for q in ((x0, z1 - 0.18, haut(x0) - y0), (x1, z1 - 0.18, haut(x1) - y0), (x1, z1, haut(x1) - y0), (x0, z1, haut(x0) - y0))]))
+    p.append(dict(f="prisme", c=[0, 7.0, 0], h=1.0, m="mv_planches", dessus="mv_planches", solide=False,
+                  pts=[G.r2(q) for q in ((-2.1, z1 - 0.17, haut(2.1) - 7.0), (0, z1 - 0.17, haut(0) - 7.0), (2.1, z1 - 0.17, haut(2.1) - 7.0), (2.1, z1 - 0.01, haut(2.1) - 7.0), (0, z1 - 0.01, haut(0) - 7.0), (-2.1, z1 - 0.01, haut(2.1) - 7.0))]))
+    for x, y in ((-2.9, 4.2), (0.0, 4.5), (2.9, 4.2)):
+        p.boite([x, y - 0.08, z1 + 0.02], [1.25, 1.56, 0.06], "mv_bois_clair")
+        p.boite([x, y, z1 + 0.04], [1.05, 1.40, 0.06], "mv_vitre")
+        p.boite([x, y, z1 + 0.06], [0.05, 1.40, 0.05], "mv_bois_clair")
+        for dy in (0.45, 0.92):
+            p.boite([x, y + dy, z1 + 0.06], [1.05, 0.05, 0.05], "mv_bois_clair")
+    p.panneau([0.0, 2.75, z1 + 0.05], 90, 2.6, 0.62, ["CABRIOLET - 37"], ht=0.30, encre=[0.12, 0.14, 0.18])
+    p.panneau([2.9, 2.55, z1 + 0.05], 90, 1.9, 0.50, ["ENTRÉE"], ht=0.22, encre=[0.12, 0.14, 0.18])
+    p.panneau([-2.9, 2.55, z1 + 0.05], 90, 1.9, 0.50, ["SORTIE"], ht=0.22, encre=[0.12, 0.14, 0.18])
+    # pignon des câbles : planches au-dessus des ouvertures, vantaux repliés sur les côtés
+    p.append(dict(f="prisme", c=[0, 5.1, 0], h=1.0, m="mv_planches", dessus="mv_planches", solide=False,
+                  pts=[G.r2(q) for q in ((-w, 0.6, haut(w) - 5.1), (0, 0.6, haut(0) - 5.1), (w, 0.6, haut(w) - 5.1), (w, 0.78, haut(w) - 5.1), (0, 0.78, haut(0) - 5.1), (-w, 0.78, haut(w) - 5.1))]))
+    for sx in (-1, 1):
+        p.boite([sx * 5.55, -0.5, 0.5], [1.5, 5.6, 0.12], "mv_bois_clair", solide=True)
+        # toit de lauzes sous la neige, débord et chevrons
+        pan_toit(p, sx * 7.3, y_e - 0.18, 0.0, y_f, -0.4, z1 + 1.2, 0.26, "mv_bois", "mv_neige")
+        for k in range(8):
+            z = 0.2 + k * 2.95
+            p.barre([sx * 7.25, y_e - 0.28, z], [0.0, y_f - 0.12, z], 0.09, "mv_bois")
+    # quai entre les deux voies, réuni au plancher du fond ; piliers de béton de la charpente
+    deck(p, -QC, QC, 0.9, 13.5)
+    deck(p, -w + 0.2, w - 0.2, 13.5, z1 + 0.05)
+    p.boite([0, -1.4, 6.7], [2 * QC - 0.2, 1.26, 11.6], "mv_beton", solide=True)
+    for sx in (-1, 1):
+        bord(p, sx * (QC - 0.08), 1.0, 13.2)
+        p.boite([sx * 3.9, -1.3, 13.55], [4.9, 1.28, 0.14], "mv_beton", solide=True)
+        V.lisse(p, (sx * 6.15, 13.70), (sx * (QC + 0.1), 13.70), 0.0, "mv_acier")
+        p.boite([sx * 1.62, 0.25, 0.9], [0.30, 1.5, 0.06], "mv_bois")
+    V.lisse(p, (-QC, 1.0), (QC, 1.0), 0.0, "mv_acier")
+    for z, t in ((2.0, 0.75), (9.0, 0.75), (15.6, 0.95)):
+        p.boite([0, 0.0, z], [t, H + 0.35, t], "mv_pilier", solide=True)
+    # charpente au-dessus du lambris : poutres, traverses, galets de chaque voie
+    soffite(p, 0.9, 11.6, 5.9, 3.52)
+    p.mur(-5.9, 5.9, 11.6, z1 - 0.4, 3.52, 3.60, "mv_lambris", solide=False)
+    for sx in (-1, 1):
+        p.boite([sx * 1.55, H + 0.10, 6.6], [0.28, 0.45, 13.0], "mv_acier")
+        for z in (1.9, 7.0):
+            p.boite([sx * 2.30, H + 0.20, z], [1.3, 0.16, 0.2], "mv_acier")
+            for k in range(4):
+                p.barre([sx * 2.56, H - 0.23, z - 0.63 + 0.42 * k], [sx * 2.89, H - 0.23, z - 0.63 + 0.42 * k], 0.19, "mv_acier_sombre")
+    # tourniquets orange, plan et consignes sur le pilier, barrière de sortie
+    for x in (2.3, 3.1, 3.9):
+        p.boite([x, 0.0, 16.6], [0.10, 0.85, 0.10], "mv_acier", solide=True)
+        p.boite([x, 0.85, 16.6], [0.24, 0.20, 0.42], "mv_orange")
+        p.barre([x, 0.85, 16.6], [x + 0.5, 0.80, 16.6], 0.02, "mv_acier")
+    V.lisse(p, (-0.9, 15.9), (-0.9, 19.6), 0.0, "mv_acier")
+    p.panneau([0.0, 1.1, 16.10], 90, 0.8, 1.7, ["CABRIOLET", "ARC 1950", "ARC 2000", "5 m/s"], ht=0.11, encre=[0.12, 0.14, 0.18])
+    p.panneau([0.0, 1.25, 8.6], 270, 0.7, 0.7, ["NE PAS RESTER", "SUR LE QUAI", "MERCI"], ht=0.07)
+    p.lampes([(-4.0, 17.5), (0.0, 18.0), (4.0, 17.5)], 3.44)
+
+    def regle(x, z, b):
+        if abs(x) < 7.0 and z < 13.5:
+            return min(b, -1.25)
+        if abs(x) < 7.4 and z < 21.0:
+            return min(b, -0.30)
+        if abs(x) < 9.0 and z < 28.0:
+            return min(max(b, -0.10), 0.02)
+        return b
+    sol(p, "cabriolet_aval", 2052.45, regle)
+    va = [[2.9, 0.0, 24.0], [2.9, 0.0, 19.4], [1.5, 0.0, 17.8], [0.85, 0.0, 14.2], [0.78, 0.0, 11.0], [0.74, 0.0, 6.0]]
+    p.append(dict(f="chemin", c=[0, 0, 0], nom="de l'esplanade à l'embarquement, Cabriolet", pts=va))
+    p.append(dict(f="chemin", c=[0, 0, 0], nom="de l'esplanade à l'autre bord du quai, Cabriolet", pts=[[-2.9, 0.0, 24.0], [-2.9, 0.0, 19.4], [-1.5, 0.0, 14.6], [-0.78, 0.0, 11.0], [-0.74, 0.0, 6.0]]))
+    (x, z), f = CAB_AVAL
+    return dict(cle="cabriolet_aval", nom="Cabriolet, gare aval", x=round(x, 2), z=round(z, 2), y=2052.45, cap=G.cap_de(f), pieces=p)
+
+
+def cabriolet_amont():
+    p, z0, z1 = G.P(), 0.0, 16.8
+    # nacelle : profil à huit pans (bas étroit, milieu large), flancs et dessus de tôle blanche, bout vitré
+    prof = [(-2.6, 3.60), (-4.6, 4.55), (-4.6, 6.10), (-3.5, 7.25), (3.5, 7.25), (4.6, 6.10), (4.6, 4.55), (2.6, 3.60)]
+    for (xa, ya), (xb, yb) in ((prof[1], prof[2]), (prof[2], prof[3]), (prof[3], prof[4]), (prof[4], prof[5]), (prof[5], prof[6])):
+        if abs(xa - xb) < 0.01:
+            p.mur(xa - 0.05, xa + 0.05, z0, z1, min(ya, yb), max(ya, yb), "mv_tole")
+        else:
+            G.nappe(p, [(xa, z0, ya + 0.05, ya - 0.05), (xa, z1, ya + 0.05, ya - 0.05), (xb, z1, yb + 0.05, yb - 0.05), (xb, z0, yb + 0.05, yb - 0.05)], "mv_tole", "mv_neige" if abs(xa + xb) < 0.1 else "mv_tole")
+    # dessous lambrissé, avec les deux fentes des suspentes
+    p.mur(-1.95, 1.95, z0, z1, 3.52, 3.60, "mv_lambris", solide=False)
+    for sx in (-1, 1):
+        G.nappe(p, [(sx * 3.45, z0, 3.95, 3.87), (sx * 3.45, z1, 3.95, 3.87), (sx * 4.6, z1, 4.58, 4.50), (sx * 4.6, z0, 4.58, 4.50)], "mv_lambris", "mv_lambris")
+        p.boite([sx * 1.95, 3.42, 8.4], [0.12, 0.30, z1], "mv_blanc")
+        p.boite([sx * 3.45, 3.80, 8.4], [0.12, 0.22, z1], "mv_blanc")
+        p.boite([sx * 1.1, 3.49, 8.4], [0.14, 0.05, 13.0], "sy_lampe")
+        # deux vitres sombres du bout arrière, une grande baie en petits carreaux au milieu
+        p.texte([sx * 4.68, 5.05, 8.4], "Cabriolet", 0.0 if sx > 0 else 180.0, 0.85, [0.08, 0.09, 0.11], lumineux=False)
+    for z, dz in ((z1, 0.0), (z0, 0.0)):
+        p.append(dict(f="prisme", c=[0, 3.60, 0], h=1.0, m="mv_vitre" if z == z1 else "mv_gris", dessus="mv_gris", solide=False,
+                      pts=[G.r2(q) for q in ((-4.55, z - 0.03, 2.5), (-3.45, z - 0.03, 3.6), (3.45, z - 0.03, 3.6), (4.55, z - 0.03, 2.5), (4.55, z + 0.03, 2.5), (3.45, z + 0.03, 3.6), (-3.45, z + 0.03, 3.6), (-4.55, z + 0.03, 2.5))] if z == z1 else
+                      [G.r2(q) for q in ((-4.5, z - 0.03, 2.5), (-3.45, z - 0.03, 3.6), (3.45, z - 0.03, 3.6), (4.5, z - 0.03, 2.5), (4.5, z + 0.03, 2.5), (3.45, z + 0.03, 3.6), (-3.45, z + 0.03, 3.6), (-4.5, z + 0.03, 2.5))]))
+    for (xa, ya), (xb, yb) in zip(prof, prof[1:] + prof[:1]):                                     # cadre blanc et montants du bout vitré
+        p.barre([xa, ya, z1 + 0.04], [xb, yb, z1 + 0.04], 0.13, "mv_blanc")
+    for x in (-3.4, -1.3, 0.0, 1.3, 3.4):
+        p.boite([x, 3.6, z1 + 0.05], [0.12, 3.62, 0.08], "mv_blanc")
+    for y in (4.7, 5.8):
+        p.boite([0.0, y, z1 + 0.05], [8.9 if y < 5 else 8.8, 0.10, 0.08], "mv_blanc")
+    # piliers : béton clair devant et au milieu, pilier habillé de brun à l'entrée
+    p.boite([0, -7.0, 1.6], [1.15, 10.5, 1.3], "mv_pilier", solide=True)
+    p.boite([0, -2.0, 8.6], [0.95, 5.5, 0.95], "mv_pilier", solide=True)
+    p.boite([0, 0.0, 15.4], [0.95, 3.5, 0.95], "mv_pilier", solide=True)
+    p.boite([0, 0.0, 15.90], [0.80, 2.9, 0.06], "mv_bois")
+    p.boite([0, 1.0, 15.95], [0.5, 0.7, 0.12], "mv_blanc")
+    p.panneau([0.0, 2.35, 15.95], 90, 1.0, 0.75, ["CABRIOLET-37", "ENTRÉE"], ht=0.13, encre=[0.12, 0.14, 0.18])
+    for sx in (-1, 1):                                                 # jambes obliques d'acier du nez, au-dessus de la pente (photos)
+        p.barre([sx * 0.9, -7.5, 3.4], [sx * 1.7, 3.6, 0.6], 0.22, "mv_acier")
+        p.boite([sx * 1.55, H + 0.10, 6.8], [0.28, 0.45, 13.0], "mv_acier")
+        for z in (1.9, 7.0):
+            for k in range(4):
+                p.barre([sx * 2.56, H - 0.23, z - 0.63 + 0.42 * k], [sx * 2.89, H - 0.23, z - 0.63 + 0.42 * k], 0.19, "mv_acier_sombre")
+    # quai entre les voies, puis plancher ouvert vers la station
+    deck(p, -QC, QC, 0.9, 13.5)
+    deck(p, -4.4, 4.4, 13.5, 18.2)
+    for z in (4.4, 7.4, 10.4):
+        for sx in (-1, 1):
+            p.boite([sx * 1.1, -5.0, z], [0.18, 4.84, 0.18], "mv_acier_sombre")
+    V.lisse(p, (-QC, 1.0), (QC, 1.0), 0.0, "mv_acier")
+    for sx in (-1, 1):
+        bord(p, sx * (QC - 0.08), 1.0, 13.2)
+        V.lisse(p, (sx * 4.35, 13.70), (sx * (QC + 0.1), 13.70), 0.0, "mv_acier")
+        V.lisse(p, (sx * 4.35, 13.70), (sx * 4.35, 16.4), 0.0, "mv_acier")
+        p.boite([sx * 2.9, -2.4, 13.55], [2.9, 2.38, 0.14], "mv_beton", solide=True)
+    # poste de conduite blanc, vitré, à côté du quai, et l'armoire qui le suit
+    x0, x1, za, zb = 5.0, 7.6, 9.6, 12.4
+    p.mur(x0, x1, za, zb, -2.2, 0.0, "mv_beton")
+    for a, b, c, d in ((x0, x1, za, za + 0.1), (x0, x0 + 0.1, za, zb), (x1 - 0.1, x1, za, zb), (x0, x1, zb - 0.1, zb)):
+        p.mur(a, b, c, d, 0.0, 1.0, "mv_blanc")
+        p.mur(a, b, c, d, 1.0, 2.15, "mv_vitre")
+        p.mur(a, b, c, d, 2.15, 2.45, "mv_blanc", solide=False)
+    for x in (x0, x1):
+        for z in (za, zb):
+            p.boite([x, 0.0, z], [0.14, 2.45, 0.14], "mv_blanc")
+    p.boite([(x0 + x1) / 2, 2.45, (za + zb) / 2], [2.9, 0.12, 3.1], "mv_blanc", dessus="mv_neige")
+    p.boite([6.3, -0.2, 14.0], [2.5, 2.5, 2.9], "mv_blanc", solide=True)
+    # échelle galvanisée du bout, mât des projecteurs, panneau d'information
+    for d in (-0.35, 0.35):
+        p.barre([3.6 + d, 0.0, 18.9], [2.3 + d, 5.2, z1 + 0.2], 0.05, "mv_acier")
+    for k in range(17):
+        u = (k + 0.5) / 17
+        p.barre([3.6 - 1.3 * u - 0.35, 5.2 * u, 18.9 - 1.9 * u], [3.6 - 1.3 * u + 0.35, 5.2 * u, 18.9 - 1.9 * u], 0.03, "mv_acier")
+    p.barre([-0.6, 7.2, z1 - 0.3], [-0.6, 9.4, z1 - 0.3], 0.06, "mv_acier")
+    for dx in (-0.45, 0.45):
+        p.boite([-0.6 + dx, 9.3, z1 - 0.3], [0.45, 0.35, 0.25], "mv_acier_sombre")
+    p.boite([-3.4, 0.0, 19.8], [0.9, 1.5, 0.10], "mv_gris", solide=True)
+    p.panneau([-3.4, 0.35, 19.9], 90, 0.8, 1.1, ["CABRIOLET - 37", "ARC 2000", "ARC 1950"], ht=0.10, encre=[0.12, 0.14, 0.18])
+
+    def regle(x, z, b):
+        if abs(x) < 4.6 and z < 13.5:
+            return min(b, -1.6)
+        if abs(x) < 4.8 and z < 18.3:
+            return min(b, -0.30)
+        if -6.0 < x < 9.0 and 18.3 <= z < 26.0:
+            return min(max(b, -0.10), 0.06)
+        if 4.6 < x < 8.0 and 9.0 < z < 16.0:
+            return min(b, -0.15)
+        return b
+    sol(p, "cabriolet_amont", 2135.55, regle)
+    va = [[1.4, 0.0, 21.5], [1.4, 0.0, 17.4], [1.05, 0.0, 14.0], [0.78, 0.0, 11.0], [0.74, 0.0, 6.0]]
+    p.append(dict(f="chemin", c=[0, 0, 0], nom="de la station à l'embarquement, Cabriolet", pts=[[-q[0], q[1], q[2]] for q in va]))
+    p.append(dict(f="chemin", c=[0, 0, 0], nom="de la station à l'autre bord du quai, Cabriolet", pts=va))
+    (x, z), f = CAB_AMONT
+    return dict(cle="cabriolet_amont", nom="Cabriolet, gare amont", x=round(x, 2), z=round(z, 2), y=2135.55, cap=G.cap_de(f), pieces=p)
+
+
 # --- réglages ---------------------------------------------------------------------------------------------------------
 
 LIGNES = {
+    CAB: dict(reglages=CAB_REGLES, avance=13.0, recul=9.7, voie=5.7, prefixe="cabriolet_", gares=(cabriolet_aval, cabriolet_amont)),
     BUF: dict(reglages=BUF_REGLES, avance=10.0, recul=5.3, voie=5.3, prefixe="telebuffette_", gares=(buffette_aval, buffette_amont)),
 }
 
