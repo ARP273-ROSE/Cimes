@@ -193,3 +193,7 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Logos : passer `banc_logos_controle` (aucun logo d’une autre station, à l’envers ou caché).
 - [ ] Pylône ancien à sabot : renseigner `sabot_pylone`, pas de galets. Appui hors norme : écrire `raison_plafond`. Siège 2 places cintré : `siege: fixe_2_cintre`.
 - [ ] Remontées anciennes : un seul réglage pour toute la station, « anciennes » ou « actuelles ». Remontée remplacée : `version` (même groupe pour l’ancienne et la nouvelle). Remontée supprimée sans remplaçante : toujours présente, aux deux époques ; vérifier qu’elle ne passe dans aucune actuelle. Bouton contrôlé AUSSI sur la page web.
+- [ ] Téléphérique ou télécabine à pince fixe : renseigner `roues_gare` (sinon les cabines tournent sur un cercle large comme la voie) ; chemin du quai faisant le tour de la roue ; balanciers du BON tronçon.
+- [ ] Toute nouvelle valeur de réglage (caisse, pylônes) entre dans la liste fermée de `porte.gd`, sinon elle est refusée sans message.
+- [ ] `banc_degagement` avec `--hd-niveau=1 --relief-fin` ; sol laser lissé au mètre près des murets.
+- [ ] Descentes rejouées (`fantomes.bin`) : refaire `dameuses.json` avec `placer_dameuses.py`, aucune place à moins de 9 m d'une descente.
