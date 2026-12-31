@@ -160,6 +160,7 @@ func _attente_quai(lg: LigneRemontee, ecart: float, ici: bool = false) -> Vector
 ## de train à quai dans ces 60 s, et aucune cabine ne s'arrête sur ce point ; banc du 16/12/2026, t57 à t59.)
 const T_PULSE: float = 420.0
 var _att: Vector3 = Vector3.INF
+var _bord: Vector3 = Vector3.INF
 
 
 ## Attente au départ avant de se replacer (s de jeu).
@@ -175,6 +176,24 @@ func _pulse(lg: LigneRemontee) -> bool:
 func _quai_pulse(lg: LigneRemontee) -> Vector3:
 	var p: Vector3 = lg.point_embarquement(true)
 	return lg.global_transform * (p + Vector3(signf(p.x) * 1.8 if absf(p.x) > 0.05 else 1.8, 0.0, 0.0))
+
+
+## Gare bâtie : bout, au quai de départ, du chemin à pied de son édifice (pièce « chemin », à moins de 8 m de ce quai), ou
+## INF. On attend là comme un joueur : le point calculé en face de la cabine peut tomber dans un local de la gare (cabine
+## vitrée du conducteur), et le skieur restait derrière la vitre (31/12/2026).
+func _bord_bati(lg: LigneRemontee) -> Vector3:
+	var ed: Node = get_root().find_child("Edifices", true, false)
+	var best: Vector3 = Vector3.INF
+	if ed == null or not bool(ed.get("pret")):
+		return best
+	var q: Vector3 = _quai_pulse(lg)
+	var dm: float = 8.0
+	for c in ed.chemins:
+		var b: Vector3 = (c[1] as Array)[-1]
+		if b.distance_to(q) < dm:
+			dm = b.distance_to(q)
+			best = b
+	return best
 
 
 ## Centre de la boucle de la gare (aval : vrai), monde.
@@ -581,7 +600,8 @@ func _tick() -> void:
 					_verif("%s : déposé par « Aller à » sur le quai de départ" % _lg.name, dq < 3.0 and absf(qp.y - sk.global_position.y) < 1.0,
 						"en %s, quai en %s (%.1f m, %+.1f m)" % [str(sk.global_position.snappedf(0.1)), str(qp.snappedf(0.1)), dq,
 						qp.y - sk.global_position.y])
-				sk.chemin = [qp]
+				_bord = _bord_bati(_lg)
+				sk.chemin = [qp if _bord == Vector3.INF else _bord]
 				_att = Vector3.INF
 				_phase = 2
 				_t = 0.0
@@ -654,7 +674,22 @@ func _tick() -> void:
 					var vv: VehiculeRemontee = _lg_quai(_lg).vehicule(_cab_visee)
 					var lv: Vector3 = vv.global_transform.affine_inverse() * sk.global_position
 					sk.chemin = [vv.global_transform * Vector3(0.0, lv.y, 0.0)]
-			if _pulse(_lg) and rm.a_bord.is_empty():
+			if _pulse(_lg) and rm.a_bord.is_empty() and _bord != Vector3.INF:
+				# (gare bâtie : il attend au bout du chemin de l'édifice, puis va en face de la porte et entre tout droit, comme
+				# banc_trajet_pulse)
+				var ib: int = _cabine_pulse(_lg, _bord)
+				if ib >= 0 and not _lg.portes_fermees(ib):
+					var v3: VehiculeRemontee = _lg.vehicule(ib)
+					var l3: Vector3 = v3.global_transform.affine_inverse() * sk.global_position
+					var cote3: float = signf((v3.global_transform.affine_inverse() * _bord).x)
+					if ib != _cab_visee:
+						print("       %s : train à quai après %.0f s, du chemin de la gare bâtie vers la cabine %d" % [_lg.name, _t, ib])
+					_cab_visee = ib
+					sk.chemin = [v3.global_position if absf(l3.z) < 0.25 else v3.to_global(Vector3(cote3 * 1.9, l3.y, 0.0))]
+				else:
+					_cab_visee = -1
+					sk.chemin = [_bord] if Vector2(sk.global_position.x - _bord.x, sk.global_position.z - _bord.z).length() > 0.6 else []
+			elif _pulse(_lg) and rm.a_bord.is_empty():
 				# (train arrêté : il va en face de la cabine la plus proche, à 2,8 m d'elle côté extérieur de la boucle, en
 				# contournant la poulie, puis y entre par le côté ; les trains suivants s'arrêtent au même endroit)
 				var ip: int = _cabine_pulse(_lg, sk.global_position)
