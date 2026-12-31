@@ -61,3 +61,16 @@ def test_ligne_coudee_et_ses_anciennes_pistes(tmp_path):
     for faux in ({"avec": "tk_absent"}, {"source": ""}, {"points": [[45.0, 3.0, "sûr"], [45.1, 3.0, "vu"]]}):
         with pytest.raises(SystemExit):
             completer_station.completer(r, {"pistes_anciennes": [dict(pistes[0], **faux)]})
+
+
+def test_ligne_a_virage_suit_ses_pylones(tmp_path):
+    r = releve(tmp_path)
+    pyl = [[45.0 + 200.0 / M, 3.0005], [45.0 + 400.0 / M, 3.001], [45.0 + 600.0 / M, 3.0005]]     # 79 m à l'est au milieu
+    lg = ligne(famille="telesiege_fixe", pylones_geo=pyl, axe_sur_pylones=True)
+    completer_station.completer(r, {"lignes_ajoutees": {"tsf3_vieux": lg}, "cables": {"tsf3_vieux": {"masse_vehicule": 130}}})
+    d = json.loads((r / "tsf3_vieux.json").read_text(encoding="utf-8"))
+    assert d["axe"][1:-1] == pyl and "axe_sur_pylones" not in d and len(d["pylones"]) == 3
+    c = json.loads((r / "moteur" / "livrees.json").read_text(encoding="utf-8"))["cables"]["tsf3_vieux"]
+    assert c["axe_pylones"] == pyl and c["masse_vehicule"] == 130
+    with pytest.raises(SystemExit):
+        completer_station.ajouter_ligne(r, "tsf3_envers", dict(lg, pylones_geo=pyl[::-1]))

@@ -345,17 +345,35 @@ def ajouter_ligne(releve: Path, cle: str, d: dict) -> None:
     ux, uz = (b[0] - a[0]) / lon, (b[1] - a[1]) / lon
     h0 = sol(*a)
     m = max(2, math.ceil(lon / g["pas"]))
-    profil = [[round(lon * k / m, 2), round(sol(a[0] + ux * lon * k / m, a[1] + uz * lon * k / m) - h0, 2)] for k in range(m + 1)]
+    # « axe_sur_pylones » : ligne à virage, le câble passe par chaque pylône de pylones_geo ; le profil est relevé sous lui
+    coude = [(0.0, 0.0)]
+    if d.get("axe_sur_pylones"):
+        for q in d["pylones_geo"]:
+            x, z = rep.local(*q)
+            coude.append(((x - a[0]) * ux + (z - a[1]) * uz, (z - a[1]) * ux - (x - a[0]) * uz))
+    coude.append((lon, 0.0))
+    if any(q[0] <= p[0] for p, q in zip(coude, coude[1:])):
+        raise SystemExit(f"lignes_ajoutees : {cle}, les pylônes d'une ligne à virage vont de l'aval vers l'amont")
+
+    def travers(s):
+        return float(np.interp(s, [c[0] for c in coude], [c[1] for c in coude]))
+
+    profil = []
+    for k in range(m + 1):
+        s_, t_ = lon * k / m, travers(lon * k / m)
+        profil.append([round(s_, 2), round(sol(a[0] + ux * s_ - uz * t_, a[1] + uz * s_ + ux * t_) - h0, 2)])
     pylones = []
     for q in d.get("pylones_geo", []):
         x, z = rep.local(*q)
-        s_, ecart = (x - a[0]) * ux + (z - a[1]) * uz, abs((z - a[1]) * ux - (x - a[0]) * uz)
-        if not 5.0 <= s_ <= lon - 5.0 or ecart > 12.0:
+        s_ = (x - a[0]) * ux + (z - a[1]) * uz
+        ecart = abs((z - a[1]) * ux - (x - a[0]) * uz - travers(s_))
+        if not 4.9 <= s_ <= lon - 4.9 or ecart > 12.0:
             raise SystemExit(f"lignes_ajoutees : pylône de {cle} à {s_:.0f} m de l'aval, {ecart:.0f} m de l'axe")
         pylones.append({"d": round(s_, 2), "montee": [[8, "S"]], "descente": [[6, "S"]]})
-    fiche = {k: v for k, v in d.items() if k not in ("pylones_geo", "axe_geo")}
+    fiche = {k: v for k, v in d.items() if k not in ("pylones_geo", "axe_geo", "axe_sur_pylones")}
+    points = d["pylones_geo"] if d.get("axe_sur_pylones") else d.get("axe_geo", [])
     fiche.update({"cle": cle, "station": st["nom"]["fr"], "altitude_aval": round(h0, 2), "profil": profil,
-                  "pylones": sorted(pylones, key=lambda p: p["d"]), "axe": [d["aval"], *d.get("axe_geo", []), d["amont"]]})
+                  "pylones": sorted(pylones, key=lambda p: p["d"]), "axe": [d["aval"], *points, d["amont"]]})
     (releve / f"{cle}.json").write_text(json.dumps(fiche, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
@@ -545,6 +563,10 @@ def completer(releve: Path, complements: dict) -> dict:
                 m_lon_f = 111320.0 * math.cos(math.radians(la_f))
                 c["trace"] = [[round((float(q[1]) - lo_f) * m_lon_f, 1), round(-(float(q[0]) - la_f) * 111320.0, 1)]
                               for q in axe_f]
+        # remontée ajoutée à virage : la place de chaque pylône donne l'axe du câble au moteur
+        for cle, d in (complements.get("lignes_ajoutees") or {}).items():
+            if d.get("axe_sur_pylones"):
+                cables.setdefault(cle, {})["axe_pylones"] = d["pylones_geo"]
         for cle, ecarts in ecarts_jumelles.items():
             cables.setdefault(cle, {}).update(ecarts)
         for cle, entr in entrainements.items():
