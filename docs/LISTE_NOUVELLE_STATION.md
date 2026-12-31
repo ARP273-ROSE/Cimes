@@ -185,3 +185,4 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Voie de chaque ligne à sa vraie largeur (jamais 6,00 m par défaut sans le dire) : gares, quais et files suivent
 - [ ] Câbles : aucun changement de direction sans poulie ni galet, `banc_appuis_cable`
 - [ ] Neige : elle n'entre pas dans les bâtiments fermés, `banc_neige_abri` ; toiles et banderoles au vent, `banc_toiles_vent`
+- [ ] Laser : `outils/releve_pylones_laser.py lire`, regarder la figure de chaque ligne douteuse, comparer l'année du vol à celle de l'appareil ; paquet d'essai, `banc_audit_pylones --strict` et `banc_batteries --monocables`, puis `ceder` jusqu'à « aucune ». Comparer les défauts ligne par ligne : une ligne qui gagne un vrai défaut n'est pas enregistrée
