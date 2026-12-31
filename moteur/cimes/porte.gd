@@ -89,6 +89,9 @@ func _ouvrir() -> String:
 		if String(nom_p).is_valid_filename() and nom_p != TEMOIN:
 			a_poser.append([nom_p, ouverte.donnees_moteur(nom_p)])
 	var pose: Array = _en_fond(_deposer.bind(dossier, a_poser)) if not dossier.is_empty() else [-1, [false]]
+	# (avant la déduction, qui lit le choix « anciennes / actuelles », gardé par station)
+	var id_choix: String = String((ouverte.call("descripteur") as Dictionary).get("id", "")).to_lower()
+	VersionsRemontees.station = id_choix if RegEx.create_from_string("^[a-z0-9-]{1,48}$").search(id_choix) != null else ""
 	var domaine: PackedByteArray = ouverte.donnees_moteur("domaine.json")
 	var deduites: Dictionary = {}
 	if domaine.is_empty():
@@ -228,6 +231,7 @@ func _ouvrir_cuite(chemin: String) -> String:
 	# (avant de lire le choix : il est gardé par station)
 	var id_v: String = String((sommaire as Dictionary).get("station", "")).to_lower()
 	DonneesStation.id_station = id_v if RegEx.create_from_string("^[a-z0-9-]{1,48}$").search(id_v) != null else ""
+	VersionsRemontees.station = DonneesStation.id_station
 	_versions_cuites((sommaire as Dictionary).get("versions"), fichiers, noms, dossier)
 	DonneesStation.vider()
 	if not DonneesStation.charger_texte((fichiers["domaine.json"] as PackedByteArray).get_string_from_utf8(), "station cuite"):

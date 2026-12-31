@@ -19,6 +19,9 @@ static var groupes: Dictionary = {}
 static var posees: Dictionary = {}
 ## Choix imposés le temps d'une déduction (page web : chaque version y est cuite d'avance, cuire_web.gd).
 static var forcees: Dictionary = {}
+## Station dont on lit et écrit le choix, donnée par la porte AVANT la déduction des lignes (31/12/2026 : elle n'était
+## connue qu'après, et le jeu sur PC posait toujours les remontées actuelles).
+static var station: String = ""
 
 
 static func _en() -> bool:
@@ -85,7 +88,21 @@ static func anciennes() -> bool:
 		if lu is String:
 			return lu == "ancienne"
 	var c: ConfigFile = ConfigFile.new()
-	return c.load(FICHIER) == OK and String(c.get_value("epoque", DonneesStation.id_station, "")) == "ancienne"
+	if c.load(FICHIER) != OK:
+		return false
+	if c.has_section_key("epoque", _station()):
+		return String(c.get_value("epoque", _station(), "")) == "ancienne"
+	# (choix d'avant la 0.2.40, un par remontée : une seule ancienne choisie suffit)
+	for g in groupes:
+		var gardee: String = String(c.get_value("versions", g, ""))
+		for e in groupes[g]:
+			if String(e["cle"]) == gardee and not bool(e["defaut"]):
+				return true
+	return false
+
+
+static func _station() -> String:
+	return station if station != "" else DonneesStation.id_station
 
 
 ## Clé choisie pour les prochains chargements.
@@ -97,7 +114,7 @@ static func choisir_epoque(ancienne: bool) -> void:
 	var mot: String = "ancienne" if ancienne else "actuelle"
 	var c: ConfigFile = ConfigFile.new()
 	c.load(FICHIER)                    # (autres stations gardées)
-	c.set_value("epoque", DonneesStation.id_station, mot)
+	c.set_value("epoque", _station(), mot)
 	c.save(FICHIER)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("try{localStorage.setItem(%s,%s)}catch(e){}" % [_cle_web(), JSON.stringify(mot)])
@@ -105,7 +122,7 @@ static func choisir_epoque(ancienne: bool) -> void:
 
 
 static func _cle_web() -> String:
-	return JSON.stringify("cimes.epoque." + DonneesStation.id_station)
+	return JSON.stringify("cimes.epoque." + _station())
 
 
 ## Vrai si toutes les remontées de cette partie sont celles de l'époque demandée.

@@ -9,6 +9,7 @@
 extends SceneTree
 
 const NOTES: String = "user://banc_versions.txt"
+const SAUVEGARDE: String = "user://banc_versions_choix.sauve"   # choix du joueur, remis à la fin
 const VIE_MAXI: float = 60.0            # s : vie du jeu relancé
 var _pid: int = -1
 var _depuis: int = 0
@@ -29,7 +30,7 @@ func _initialize() -> void:
 	if _a.get("--phase", "1") == "2":
 		print("NOTES ", FileAccess.get_file_as_string(NOTES) if FileAccess.file_exists(NOTES) else "aucune : le jeu relancé n'est pas arrivé au bout")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(NOTES))
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(VersionsRemontees.FICHIER))
+		_remettre_choix()
 		quit(0)
 		return
 	_relancee = "--relancee" in OS.get_cmdline_user_args()
@@ -42,6 +43,13 @@ func _initialize() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(_main)
 	process_frame.connect(_tick)
+
+
+## Le choix du joueur, tel qu'il était avant l'essai (aucun fichier : aucun choix).
+func _remettre_choix() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(VersionsRemontees.FICHIER))
+	if FileAccess.file_exists(SAUVEGARDE):
+		DirAccess.rename_absolute(ProjectSettings.globalize_path(SAUVEGARDE), ProjectSettings.globalize_path(VersionsRemontees.FICHIER))
 
 
 func _photo(nom: String) -> void:
@@ -77,13 +85,13 @@ func _attendre() -> void:
 	var notes: String = FileAccess.get_file_as_string(NOTES)
 	print("NOTES ", notes)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(NOTES))
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(VersionsRemontees.FICHIER))
+	_remettre_choix()
 	var ok: bool = false
 	for l in notes.split("\n"):
 		if l.begins_with("RELANCÉ "):
 			var d: Variant = JSON.parse_string(l.trim_prefix("RELANCÉ "))
 			ok = d is Dictionary and JSON.stringify(d.get("posees")).contains(String(_a.get("--choix", "?")))
-	print("BANC_VERSIONS %s — jeu relancé fermé après %.0f s, choix par défaut remis" % ["OK" if ok else "ECHEC : version choisie non posée", age])
+	print("BANC_VERSIONS %s — jeu relancé fermé après %.0f s, choix du joueur remis" % ["OK" if ok else "ECHEC : version choisie non posée", age])
 	_pid = -1
 	_f = -1000000000
 	FinBanc.quitter(self, _main, 0 if ok else 1)
@@ -131,6 +139,8 @@ func _tick() -> void:
 			_cl.queue_free()
 		4:
 			_photo("boutons")
+			if FileAccess.file_exists(VersionsRemontees.FICHIER) and not FileAccess.file_exists(SAUVEGARDE):
+				DirAccess.copy_absolute(ProjectSettings.globalize_path(VersionsRemontees.FICHIER), ProjectSettings.globalize_path(SAUVEGARDE))
 			VersionsRemontees.choisir_epoque(choix != VersionsRemontees._cle_epoque(g, false))
 			print("CHOISI ", VersionsRemontees.choisie(g), " à relancer ", VersionsRemontees.a_relancer(), " ", FileAccess.get_file_as_string(VersionsRemontees.FICHIER).replace("\n", " "))
 			var fn: FileAccess = FileAccess.open(NOTES, FileAccess.WRITE)
