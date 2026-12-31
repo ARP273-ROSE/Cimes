@@ -2,7 +2,7 @@
 ## sol du jeu (ReliefBuilder.hauteur_sol) y est-elle celle qu'on touche ? Pour chaque emprise percée par un édifice :
 ##   - verticales tous les 2 m : un sol doit être touché à moins de 0,35 m de hauteur_sol ;
 ##   - jalons et panneaux du balisage : ReliefBuilder.ecart_sol doit les ramener sur ce sol (hauteur_sol_ref + écart) ;
-##   - skieur posé en dix endroits plats et à découvert, comme une dépose ou une réapparition : 3 s après il tient, et
+##   - skieur envoyé en dix endroits plats et à découvert, comme depuis la carte : 3 s après il tient où il est arrivé, et
 ##     les remontées restent dessinées (RemonteesDomaine._sous_terre) ;
 ##   - « --vie » : au premier endroit tenu, une téléportation (carte), une réapparition après une chute dans le vide, les
 ##     skieurs du décor qui passent et une dameuse mise sur chaque piste de l'emprise : tous sur le sol qu'on touche ;
@@ -16,6 +16,7 @@ var _calme: float = 0.0
 var _zones: Array = []          # [clé, Rect2, y de base]
 var _poses: Array = []          # [clé, Vector3]
 var _en: int = -1
+var _arrivee: Vector3 = Vector3.ZERO     # où le jeu a posé le skieur
 var _t: float = 0.0
 var _fautes: int = 0
 var _tenu: Vector3 = Vector3.INF
@@ -66,24 +67,26 @@ func _physics_process(delta: float) -> bool:
 	if _t == 0.0:
 		p.y = relief.hauteur_sol(p.x, p.z) + 0.1
 		(_main.get("collisions") as Object).call("assurer_autour", p)
-		sk.activer(p, 0.0)
-		sk.support = null
-		sk.refuge = p
-		sk.dernier_sol = p
-		if sk.chausse:
-			sk.basculer_ski()
+		# (par le chemin du jeu, celui de la carte : il cherche le sol praticable. Posé de force au ras du rocher sous une
+		# passerelle — Aiguille du Midi, 6 m plus haut —, le skieur glissait dessous sans que le jeu y soit pour rien)
+		_main.set("mode_skieur", true)
+		_main.call("aller_a_point", p, 0.0, "essai")
+		_arrivee = sk.global_position
 	_t += delta
 	if _t > 3.0:
 		var q: Vector3 = sk.global_position
 		var st: bool = bool(_main.get("remontees").get("_sous_terre"))
 		var h: float = _poses[_en][2]
-		var bon: bool = not st and absf(q.y - h) < 1.5 and Vector2(q.x - p.x, q.z - p.z).length() < 4.0
+		var sol: float = _dur(Vector2(q.x, q.z), q.y)
+		var bon: bool = not st and not is_nan(sol) and absf(q.y - sol) < 0.6 and absf(q.y - _arrivee.y) < 1.5 \
+			and Vector2(q.x - _arrivee.x, q.z - _arrivee.z).length() < 4.0 and Vector2(q.x - p.x, q.z - p.z).length() < 34.0
 		if not bon:
 			_fautes += 1
-		elif _tenu == Vector3.INF and relief.normale_sol(p.x, p.z).y > 0.97:
+		elif _tenu == Vector3.INF and absf(q.y - h) < 1.5 and Vector2(q.x - p.x, q.z - p.z).length() < 4.0 and relief.normale_sol(p.x, p.z).y > 0.97:
 			_tenu = p
-		print("  pose %s (%.0f, %.0f) sol touché %.1f, posé à %.1f, 3 s après %.1f, remontées %s : %s" % [_poses[_en][0], p.x, p.z, h,
-			relief.hauteur_sol(p.x, p.z), q.y, "cachées" if st else "dessinées", "bon" if bon else "FAUTE"])
+		print("  pose %s (%.0f, %.0f) sol touché %.1f, arrivé à %.0f m de là à %.1f, 3 s après %.1f, remontées %s : %s" % [_poses[_en][0], p.x, p.z, h,
+			Vector2(_arrivee.x - p.x, _arrivee.z - p.z).length(),
+			_arrivee.y, q.y, "cachées" if st else "dessinées", "bon" if bon else "FAUTE"])
 		_en += 1
 		_t = 0.0
 	return false
