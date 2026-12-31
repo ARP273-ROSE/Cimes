@@ -190,3 +190,5 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Pylône de la carte non lu au laser : le garder, hauteur vide ; appui à moins de 6 m d'un autre près d'une gare : souvent sous la gare du jeu, à retirer
 - [ ] Téléphérique au câble trop bas : vérifier d'abord l'altitude du quai aval, puis la tension
 - [ ] Ligne sans mesure sûre : `releve_pylones_laser.py bas`, puis hauteur ESTIMÉE si un pylône reste au plafond
+- [ ] Logos : passer `banc_logos_controle` (aucun logo d’une autre station, à l’envers ou caché).
+- [ ] Pylône ancien à sabot : renseigner `sabot_pylone`, pas de galets. Appui hors norme : écrire `raison_plafond`. Siège 2 places cintré : `siege: fixe_2_cintre`.
