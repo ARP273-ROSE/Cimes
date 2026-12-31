@@ -192,3 +192,4 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Ligne sans mesure sûre : `releve_pylones_laser.py bas`, puis hauteur ESTIMÉE si un pylône reste au plafond
 - [ ] Logos : passer `banc_logos_controle` (aucun logo d’une autre station, à l’envers ou caché).
 - [ ] Pylône ancien à sabot : renseigner `sabot_pylone`, pas de galets. Appui hors norme : écrire `raison_plafond`. Siège 2 places cintré : `siege: fixe_2_cintre`.
+- [ ] Remontées anciennes : un seul réglage pour toute la station, « anciennes » ou « actuelles ». Remontée remplacée : `version` (même groupe pour l’ancienne et la nouvelle). Remontée supprimée sans remplaçante : toujours présente, aux deux époques ; vérifier qu’elle ne passe dans aucune actuelle. Bouton contrôlé AUSSI sur la page web.

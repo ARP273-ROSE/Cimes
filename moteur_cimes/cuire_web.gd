@@ -67,7 +67,7 @@ func _process(_duree: float) -> bool:
 		total += contenu.size()
 	var sommaire: PackedByteArray = JSON.stringify({"station": porte.station.descripteur().get("id", ""),
 			"nom": porte.station.descripteur().get("nom_fr", ""),
-			"signe": porte.station.est_signe(), "lignes": porte.station.nombre_lignes(), "versions": versions, "fichiers": entrees}).to_utf8_buffer()
+			"signe": porte.station.est_signe(), "lignes": porte.station.nombre_lignes(), "versions": versions, "fichiers": entrees}, "", false).to_utf8_buffer()     # (ordre du paquet gardé : le premier groupe donne le départ)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(sortie.get_base_dir()))
 	var f: FileAccess = FileAccess.open(sortie, FileAccess.WRITE)
 	if f == null:
