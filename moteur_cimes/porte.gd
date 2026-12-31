@@ -858,8 +858,17 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 			var par_rang: Dictionary = _par_rang((v as Dictionary).get(q_a[0]), q_a[1], q_a[2])
 			if not par_rang.is_empty():
 				e[q_a[0]] = par_rang
-		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) in ["sombres", "rivete_1936", "chevalet_1975"]:
+		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) in ["sombres", "rivete_1936", "chevalet_1975", "treillis_1976_brun", "treillis_1976_blanc"]:
 			e["pylones"] = String(v["pylones"])
+		# pinces fixes : roues des deux gares, [diamètre aval, entraxe aval, diamètre amont, entraxe amont] (m ; entraxe 0 : une
+		# seule roue) ; numéros peints sur les pylônes, de l'aval vers l'amont
+		var r_g: Variant = (v as Dictionary).get("roues_gare")
+		if r_g is Array and (r_g as Array).size() == 4 and _nombre_dans(r_g[0], 1.0, 8.0) and _nombre_dans(r_g[1], 0.0, 6.0) \
+				and _nombre_dans(r_g[2], 1.0, 8.0) and _nombre_dans(r_g[3], 0.0, 6.0):
+			e["roues_gare"] = [float(r_g[0]), float(r_g[1]), float(r_g[2]), float(r_g[3])]
+		var n_peints: Variant = (v as Dictionary).get("numeros_pylones")
+		if n_peints is Array and (n_peints as Array).size() in range(1, 65) and (n_peints as Array).all(func(q: Variant) -> bool: return _nombre_dans(q, 0.0, 199.0)):
+			e["numeros_pylones"] = (n_peints as Array).map(func(q: Variant) -> int: return int(q))
 		# (téléphérique : longueur des sabots de pylône, m ; pied de chaque pylône : [altitude, pente en travers, pente vers l'aval])
 		var sp: Variant = (v as Dictionary).get("sabot_pylone")
 		if (sp is float or sp is int) and float(sp) >= 3.0 and float(sp) <= 24.0:
@@ -883,7 +892,7 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 					tetes.append(String(t))
 			if tetes.size() == (tp as Array).size():
 				e["tetes_pylones"] = tetes
-		if (v as Dictionary).get("caisse") is String and String(v["caisse"]) in ["annees70", "annees70_vtt", "annees70_marine"]:      # (cabine d'époque : Cabine1974)
+		if (v as Dictionary).get("caisse") is String and String(v["caisse"]) in ["annees70", "annees70_vtt", "annees70_marine", "evo6"]:      # (cabine d'époque : Cabine1974)
 			e["caisse"] = String(v["caisse"])
 		# trains de cabines en dégradé (LigneRemontee._teinte_du_train) : « #caisse#liseré#toit » par cabine
 		var tt: Variant = (v as Dictionary).get("teintes_train")

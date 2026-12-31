@@ -2047,6 +2047,11 @@ func _construire_boucle(pauses: bool = false) -> void:
 
 func _boucle_gare_aval(xm: float, xd: float, ya: float, R: float) -> void:
 	var s0: float = 0.0
+	if not roues_fixes(true).is_empty():
+		for q in trace_roues_fixes(true):
+			_ajouter(Vector3(signf(xd) * q.x, ya, q.y))
+		_zones.append([s0, _longueur(), "gare_aval"])
+		return
 	_ajouter(Vector3(xd, ya, 0.0))
 	var Rt: float = rayon_tour(true)
 	var evase: bool = Rt > R + 0.001
@@ -2092,12 +2097,16 @@ func _boucle_ligne(pauses: bool, L: float, xm: float, xd: float, yb: float, R: f
 	var pa: float = pente_arrivee_tkd()
 	var tha: float = atan(pa)
 	var yc: float = yb + pa * l_gare
-	_ajouter(Vector3(xm, yc, -L - l_gare))
-	for k in range(1, 24):
-		var a2: float = PI * float(k) / 24.0
-		_ajouter(Vector3(cos(a2) * R * signf(xm), yc + sin(a2) * R * sin(tha), -L - l_gare - sin(a2) * R * cos(tha)))
-	_ajouter(Vector3(xd, yc, -L - l_gare))
-	_ajouter(Vector3(xd, yb, -L))
+	if not roues_fixes(false).is_empty():
+		for q in trace_roues_fixes(false).slice(1):
+			_ajouter(Vector3(signf(xm) * q.x, yb, -L - q.y))
+	else:
+		_ajouter(Vector3(xm, yc, -L - l_gare))
+		for k in range(1, 24):
+			var a2: float = PI * float(k) / 24.0
+			_ajouter(Vector3(cos(a2) * R * signf(xm), yc + sin(a2) * R * sin(tha), -L - l_gare - sin(a2) * R * cos(tha)))
+		_ajouter(Vector3(xd, yc, -L - l_gare))
+		_ajouter(Vector3(xd, yb, -L))
 	_zones.append([s1, _longueur(), "gare_amont"])
 	# 4. brin descente, jusqu'au nez de la gare aval (le point de départ)
 	d = L - _pas_ligne(L, -1.0)
@@ -2490,6 +2499,9 @@ var numeros_inverses: bool = false
 
 
 func numero_pylone(i: int) -> int:
+	var nums: Array = reglage("numeros_pylones", [])        # (numéros peints sur les vrais pylônes : réglage)
+	if i < nums.size():
+		return int(nums[i])
 	return pylones.size() - i if numeros_inverses else i + 1
 
 
@@ -3203,7 +3215,19 @@ func _poser_pylone_ancien(i: int, d: float, dx: float, t: float) -> void:
 	py.forme_ancienne = String(reglage("pylones", ""))
 	py.sol_xz = func(x: float, z: float) -> float: return _sol(dx + x, z - d) - t
 	py.sol_z = func(z: float) -> float: return terrain(clampf(d - z, 0.0, longueur_h())) - t
-	py.l_sabot = sabot_vv()
+	var p: Dictionary = pylones[i]
+	py.l_sabot = float(p.get("l_sabot", sabot_vv()))        # (longueur mesurée pylône par pylône : « sabots_batis »)
+	py.x_montee = _x_brin(true)
+	py.cable_y = func(z: float, montee: bool) -> float: return y_cable(clampf(d - z, 0.0, longueur_h()), montee) - t
+	py.set_meta("compression", _compression(p))
+	py.set_meta("nu", i in (reglage("pylones_batis", []) as Array))
+	for brin in ["montee", "descente"]:
+		var n_g: int = 0
+		for g in p.get(brin, []):
+			n_g += int(g[0]) if g[0] != null else 2
+		py.set_meta("n_" + brin, maxi(n_g, 2))
+	if _compression(p) and d < NEZ_PYLONE:
+		py.set_meta("sortie", Vector2(d, py.l_sabot * 0.5))       # (pylône de sortie de gare : ses rails partent du nez)
 	py.hauteur = y_cable(d) + DY_PORTEUR_PULSE - t - (py.hauteur_porteurs() - py.hauteur)
 	py.position = Vector3(dx, t, -d)
 	var hs: float = py.l_sabot * 0.5
@@ -3398,6 +3422,8 @@ func _cable() -> void:
 			var zc: float = st[1]
 			var dz: float = zc - znez
 			var u: float = (q.z - znez) / dz
+			if not roues_fixes(true).is_empty():
+				continue          # (pinces fixes : la boucle est déjà celle du câble)
 			if famille == "perche_debrayable":
 				continue          # TKD : la boucle suit déjà les deux poulies (amont : inclinée ; remise au rayon à plat, le câble en sortait de 9 cm)
 			if u > 0.0 and absf(q.z - znez) <= absf(dz) + 0.01:
