@@ -332,6 +332,23 @@ def poser_pieces(dossiers: list, station: str, releve: Path) -> str:
     return "\n".join(dit) or "aucune pièce"
 
 
+CREDITS_FR = tuple({"source": "IGN — " + n, "licence": "Licence Ouverte Etalab 2.0"} for n in ("BD TOPO", "BD ORTHO", "LiDAR HD"))
+CREDIT_OFAC = {"source": "OFAC — registre des obstacles à la navigation aérienne", "licence": "Données ouvertes de la Confédération suisse, source à citer"}
+
+
+def completer_credits(releve: Path) -> str:
+    """Sources que le relevé ne connaissait pas : bâtiments, toits et lignes ajoutés après lui (contrôle « crédits »)."""
+    f = releve / "station.json"
+    fiche = json.loads(f.read_text(encoding="utf-8"))
+    dit = " | ".join(str(c.get("source", "")) for c in fiche.setdefault("credits", []))
+    voulu = [c for c in (CREDITS_FR if fiche.get("pays") == "FR" else ()) if c["source"].removeprefix("IGN — ") not in dit]
+    if "OFAC" not in dit and any("OFAC" in g.read_text(encoding="utf-8", errors="replace") for g in releve.glob("*.json") if g != f):
+        voulu.append(CREDIT_OFAC)
+    fiche["credits"] += [dict(c) for c in voulu]
+    f.write_text(json.dumps(fiche, ensure_ascii=False, indent=1), encoding="utf-8")
+    return "crédits ajoutés : " + (", ".join(c["source"] for c in voulu) or "aucun")
+
+
 def etapes_paquet(ch: Chaine, a, sortie: Path, reference: Path | None) -> list:
     st, r, py = ch.station, ch.releve, a.python
     fin = Etape("verifier", "paquet relu, rien de perdu ni de ralenti", faire=lambda: verifier(sortie, reference, a.admettre), releve=False,
@@ -356,6 +373,7 @@ def etapes_paquet(ch: Chaine, a, sortie: Path, reference: Path | None) -> list:
     return [
         Etape("copie", "copie de travail du relevé", faire=copie, entrees=[source], sorties=[r / "station.json", r / "relief.f32"]),
         Etape("pieces", "bâtiments, églises, décor et arbres des pays voisins", faire=lambda: poser_pieces(pieces, st, r), entrees=[p / st for p in pieces]),
+        Etape("credits", "sources des bâtiments et des lignes ajoutés au relevé", faire=lambda: completer_credits(r)),
         Etape("complement", "compléments, vitesses, garages, tapis, virages, fiches", [[py, OUTILS / "completer_station.py", r, compl]],
               [compl, *tables_du_complement()], [r / "moteur" / "fiches_info.json", r / "moteur" / "livrees.json"]),
         Etape("paquet", "paquet signé", faire=lambda: importer(r, sortie, a.cle, ch.base / "journaux" / "import.json"), sorties=[sortie], releve=False, commandes=[], entrees=[Path(outil_cimes())]),

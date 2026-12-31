@@ -269,3 +269,13 @@ def test_reglage_inconnu_du_moteur_refuse():
     assert all(e != K.MANQUE for e, _ in bon)
     mauvais = etats({"tph_a": {"porteurs_encres": True}})
     assert any(e == K.MANQUE and "tph_a.porteurs_encres" in d for e, d in mauvais)
+
+
+def test_credits_completes_une_seule_fois(tmp_path):
+    """Bâtiments de l'IGN et obstacles de l'OFAC, ajoutés après le relevé : crédités, sans doublon."""
+    (tmp_path / "station.json").write_text(json.dumps({"pays": "FR", "credits": [{"source": "IGN — LiDAR HD", "licence": "L"}]}), encoding="utf-8")
+    (tmp_path / "tsd4_x.json").write_text('{"source": "obstacles OFAC"}', encoding="utf-8")
+    for _ in range(2):
+        F.completer_credits(tmp_path)
+    sources = [c["source"] for c in json.loads((tmp_path / "station.json").read_text(encoding="utf-8"))["credits"]]
+    assert len(sources) == 4 and all(sum(m in x for x in sources) == 1 for m in ("LiDAR HD", "BD TOPO", "BD ORTHO", "OFAC"))
