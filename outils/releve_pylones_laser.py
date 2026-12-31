@@ -4,7 +4,7 @@ swissSURFACE3D de swisstopo en Suisse), et complément PROPOSÉ avec source, inc
 
     releve_pylones_laser.py lire      RELEVE [--lignes a,b] [--cache DOSSIER] [--fiches fiches.json] [--sortie x.json]
                                       [--complement c.json] [--figure DOSSIER] [--seuil 0.6] [--maxi-mo 400]
-    releve_pylones_laser.py ceder     PROPOSITION JOURNAL      (journal de banc_audit_pylones --strict sur le paquet d'essai)
+    releve_pylones_laser.py ceder     PROPOSITION JOURNAL      (journal de banc_audit_pylones --strict ou de banc_batteries sur le paquet d'essai)
     releve_pylones_laser.py appliquer PROPOSITION COMPLEMENT --sortie NOUVEAU [--lignes a,b]
 
 `lire` : télésièges et télécabines seulement (téléski, téléphérique, 3S, funitel : non). RELEVE est une COPIE déjà passée par
@@ -513,8 +513,17 @@ def accorder_groupes(pyl, ligne, sol):
 def ceder(prop, journal):
     """là où le banc d'audit dit « il manque X m de garde … à d=… » : le relief du jeu y monte plus que le terrain. Le pylône
     voisin que ce relief enfonce le plus (à défaut le plus proche) est relevé de ce qui manque, HAUSSE_MAX au plus au-dessus
-    de sa mesure (gardée dans « h_laser ») ; au-delà, l'autre voisin, puis plus rien. Rend {ligne: [[d, mesure, hauteur]]}"""
+    de sa mesure (gardée dans « h_laser ») ; au-delà, l'autre voisin, puis plus rien. Et là où banc_batteries dit « GORGE ECHEC … BatterieAval » (câble cassé au nez : pylône collé à une
+    gare que le jeu pose autrement), le pylône du bout rend sa hauteur au calcul (null). Rend {ligne: [[d, mesure, hauteur]]}"""
     change = {}
+    for cle, bout in set(re.findall(r"GORGE ECHEC (\S+) Batterie(Aval|Amont)", journal)):
+        lg = prop["lignes"].get(cle)
+        k = 0 if bout == "Aval" else -1
+        if lg and lg["hauteurs_pylones"][k] is not None:
+            q = prop["detail"][cle]["pylones"][k]
+            q.update(h_laser=q.get("h_laser", q["h"]), h=None, cause="collé à la gare : le câble cassait au nez, hauteur calculée")
+            lg["hauteurs_pylones"][k] = None
+            change.setdefault(cle, []).append([lg["pylones_carte"][k], q["h_laser"], None])
     for cle, manque, d in re.findall(r"STRICT (\S+) : il manque ([\d.]+) m de garde chargée et balancée à d=(\d+)", journal):
         lg = prop["lignes"].get(cle)
         if not lg:
@@ -689,8 +698,8 @@ def appliquer(a):
         note = ("Télésièges et télécabines relevés par outils/releve_pylones_laser.py (%s ; places et hauteurs à ±%.1f m, voie à ±%.1f m ; masses et tensions "
                 "ESTIMÉES) : %s." % (" et ".join(sorted({prop["detail"][c]["source"].split(",")[0] for c in choix})), INC_H, INC_VOIE,
                                     ", ".join("%s (vol %s)" % (c, prop["detail"][c]["source"].split("vol ")[1]) for c in choix)))
-        c = ["%s %.0f (%.1f → %.1f)" % (k, q["d"], q["h_laser"], q["h"]) for k in choix for q in prop["detail"][k]["pylones"]
-             if q.get("h_laser") is not None and q["h"] is not None and abs(q["h"] - q["h_laser"]) >= 0.1]
+        c = ["%s %.0f (%.1f → %s)" % (k, q["d"], q["h_laser"], "calculée" if q["h"] is None else "%.1f" % q["h"]) for k in choix
+             for q in prop["detail"][k]["pylones"] if q.get("h_laser") is not None and (q["h"] is None or abs(q["h"] - q["h_laser"]) >= 0.1)]
         if c:
             note += " Hauteurs corrigées pour le relief du jeu, à maille de 25 m (d, mesure → posée) : %s." % ", ".join(c)
         if not isinstance(d.get("sources"), str):
