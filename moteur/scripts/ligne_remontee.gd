@@ -419,6 +419,8 @@ func _reglages_trace() -> void:
 		if GareTcdModerne.quai_releve(self):
 			H_CABLE_GARE += GareTcdModerne.RELEVE      # (quai au-dessus de sa fosse)
 	l_gare = l_gare_pour(famille)
+	if monocable():
+		l_gare = float(reglage("longueur_gare", l_gare))      # (ni lanceur ni ralentisseur : du nez à la roue, la place d'un train)
 	# gare à tapis roulants et rampes (réglage « trainage ») : le câble passe plus bas que le rail des quais
 	if trainage == null and famille.begins_with("cabine") and reglage("trainage", null) is Dictionary:
 		trainage = GareTapis.new(self, reglage("trainage", {}))
@@ -869,7 +871,7 @@ func places_vehicule() -> int:
 		return CabineFunitel.places(livree_ligne())
 	if CAISSES.has(String(reglage("caisse", ""))):
 		return 6                              # (banquette sur trois faces, reportages)
-	if pulsee() and famille.begins_with("cabine"):
+	if pulsee() and not monocable() and famille.begins_with("cabine"):
 		return VehiculeRemontee.PLACES_PULSE          # (petite cabine du pulsé : VehiculeRemontee.petite_cabine)
 	if places_tc() > 0:
 		return places_tc()
@@ -2514,7 +2516,7 @@ var _corps: Array = []          # par véhicule : [StaticBody3D, [CollisionShape
 
 func _corps_vehicule(i: int) -> void:
 	var v: VehiculeRemontee = _vehicules[i][0]
-	var formes: Array = v.formes_collision(1.0 if sens_droite else -1.0)
+	var formes: Array = v.formes_collision(1.0 if sens_droite != quai_central() else -1.0)
 	if formes.is_empty():
 		_corps.append(null)
 		return
@@ -2918,6 +2920,8 @@ func point_debarquement(aval: bool) -> Vector3:
 	if navette():
 		x = FunitelMarche.point_quai(self, aval).x
 		z = FunitelMarche.point_quai(self, aval).z
+		if quai_central():
+			return Vector3(x - signf(x) * 1.6, terrain(0.0 if aval else L) + 0.05, z)
 	return Vector3(x + signf(x) * 1.6, terrain(0.0 if aval else L) + 0.05, z)
 
 
@@ -3111,7 +3115,7 @@ const V_EMBARQUEMENT_3S: float = 0.5
 
 ## Demi-dimensions intérieures (travers, long) d'une cabine, pour y entrer.
 func demi_interieur() -> Vector2:
-	if pulsee() and not tricable() and not funitel():
+	if pulsee_bicable() and not tricable():
 		# (petite cabine du pulsé : caisse réduite dans le plan)
 		return Vector2(1.15 * VehiculeRemontee.ECH_CAISSE_PULSE.x, 0.80 * VehiculeRemontee.ECH_CAISSE_PULSE.z)
 	if places_tc() > 0 and not tricable() and not funitel():
@@ -3473,7 +3477,7 @@ func _cable() -> void:
 		await _pause("câble : cavaliers 3S")
 		_poulies_3s = await m3s.construire(c, poulies_3s, _pause.bind("câble : machinerie 3S"))
 		await _pause("câble : machinerie 3S")
-	elif pulsee() and not funitel():
+	elif pulsee_bicable():
 		await _porteur_pulse(c)
 	_preparer_charges()
 	await _pause("câble : charges")
@@ -4038,7 +4042,7 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 		v.teinte = VehiculeRemontee.Logos.caisse(String(name))
 	if navette():
 		FunitelMarche.habiller(self, v)
-	v.sans_tige = pulsee() and not funitel()
+	v.sans_tige = pulsee_bicable()
 	v.sans_porte_skis = String(name) in DonneesStation.table("SANS_PORTE_SKIS")
 	v.places_cabine = places_tc()
 	v.pince_a108 = String(name) in DonneesStation.table("LIGNES_A108")
@@ -4074,8 +4078,10 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	v.position = Vector3(0.0, -3000.0, 0.0)
 	_enfant(v)
 	await v.construire_par_tranches(_pause.bind("véhicules : fabrication"))
-	if pulsee() and not funitel():
+	if pulsee_bicable():
 		chariot_pulse(v, _sabot_bati())
+	if quai_central() and v.has_node("Caisse"):
+		(v.get_node("Caisse") as Node3D).rotate_y(PI)
 	v.tirer_charge(hash(String(name)) + _vehicules.size() * 7919)
 	_vehicules.append([v, s])
 	if rangement != null and not rangement.ouverte() and not vaetvient():

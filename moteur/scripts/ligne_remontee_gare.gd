@@ -742,7 +742,7 @@ func _gare(aval: bool) -> void:
 	var l_th: float = 2.0 * l_gare + PI * voie * 0.5
 	# (télésièges : plus de bande jaune, c'est le tapis et son « STOP » qui marquent l'arrêt — demande
 	# d'utilisateur du 06/11/2026)
-	if famille.begins_with("cabine") and not GareTcdModerne.quai_releve(self) and GareFunitel.fiche(self, aval).is_empty():
+	if famille.begins_with("cabine") and not (monocable() and String(reglage("gare_batie", "")) in ["les_deux", "aval" if aval else "amont"]) and not GareTcdModerne.quai_releve(self) and GareFunitel.fiche(self, aval).is_empty():
 		# (seuil de 5 cm, pied sous le sol : confondu avec le relief à 2 cm)
 		RemonteeKit.boite_en(g, Vector3(voie * 0.5 + 0.8, 0.15, 0.12), Vector3(xb * 0.6, -0.025, znez + signf(dz) * (l_th - x_arret(l_th) + 0.5)), "jaune_securite")
 	# (funitel : la seconde poulie aussi hors de la fusion — fondue dans le maillage fixe de la gare, son nœud tournait
@@ -2345,7 +2345,7 @@ func point_embarquement(aval: bool) -> Vector3:
 		return point_depart_teleski()
 	if navette():
 		var pn: Vector3 = FunitelMarche.point_quai(self, aval)
-		return Vector3(pn.x, terrain(0.0 if aval else longueur_h()) + 0.05, pn.z)
+		return Vector3(pn.x - (signf(pn.x) * 1.9 if quai_central() else 0.0), terrain(0.0 if aval else longueur_h()) + 0.05, pn.z)
 	var qi: Array = quai_inter(aval)
 	if not qi.is_empty():
 		var b: LigneRemontee = qi[0]
@@ -2473,7 +2473,7 @@ func _bati_fixe(g: Node3D, c: Vector3, aval: bool, rayons_tkd: bool, potence: bo
 ## égaux bordés de deux files de boulons, gros palier sombre sous le moyeu ; la gorge garnie porte le
 ## câble au rayon R. (ESTIMÉ : cotes, rapportées au rayon.)
 func _roue_ajouree(g: Node3D, c: Vector3, R: float) -> void:
-	var m: String = "rouge_poulie"
+	var m: String = "acier" if monocable() else "rouge_poulie"          # (acier galvanisé sur les va-et-vient, photos)
 	var rc: float = diametre_cable * 0.0005
 	var n: int = 72
 	# gorge : garniture sous le câble, joues plus basses que lui (le câble reste visible dans le demi-tour)
@@ -2594,6 +2594,11 @@ func _poulie_debrayable(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 		return
 	if not teleski() and not gares_1975():
 		_roue_ajouree(g, c, R)
+		if monocable() and String(reglage("gare_batie", "")) in ["les_deux", "aval" if aval else "amont"]:
+			# (arbre seul : moteur, tension et charpente sont à la gare bâtie)
+			_coupe_poulie = g.get_child_count()
+			RemonteeKit.cylindre(g, 0.18, 0.18, 0.60, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.25, 0)), "acier", 16)
+			return
 		_bati_debrayable(g, c, aval)
 		return
 	var m: String = _m_charpente_pulse() if gares_1975() else _couleur_poulie_tkd()      # (1975 : disque percé de trous ronds, photos)
@@ -2714,7 +2719,7 @@ const L_REFERMETURE: float = 1.0
 
 
 func ouverture_pince(x: float, l: float) -> float:
-	if fixe() or navette():
+	if fixe() or navette() or monocable():
 		return 0.0
 	if trainage != null:
 		return VehiculeRemontee.Cabine1974.consigne(x, l)      # (pinces à vis : la crémaillère les ouvre, elles le restent)
@@ -2948,7 +2953,8 @@ func _lanceurs() -> void:
 		y_rail = 0.0
 		x_rail = VehiculeRemontee.E_PORTEURS_3S * 0.5
 	if pulsee() and not tricable():
-		await _rail_pulse()
+		if not monocable():
+			await _rail_pulse()
 		return
 	for aval in [true, false]:
 		var s0: float = s_gare(aval, 0.0)
@@ -3074,6 +3080,11 @@ const POTENCE_FUNITEL: float = 0.62        # m, du rail au montant : dehors du c
 
 const H_SUSPENTE_1975: float = 0.32          # du rail au longeron — ESTIMÉ
 const M_1975: String = "vert_pylone_1975"
+
+
+## Trains de cabines à pinces fixes roulant sur un câble porteur, menés par un tracteur (Panoramic, Charlannes, La Grave).
+func pulsee_bicable() -> bool:
+	return pulsee() and not funitel() and not monocable()
 
 
 ## Ligne pulsée de 1975 à charpentes vertes (Charlannes, réglage « pylones » : « chevalet_1975 ») : rail et roue de la même

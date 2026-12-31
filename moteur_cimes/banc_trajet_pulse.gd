@@ -67,6 +67,9 @@ func _train(aval: bool) -> int:
 	for i in range(_lg.nombre_vehicules()):
 		if _lg.zone_vehicule(i) != ("gare_aval" if aval else "gare_amont") or _lg.portes_fermees(i):
 			continue
+		# (va-et-vient : une voie par train, un quai par voie ; on attend celui de son quai, sans traverser la fosse)
+		if _lg.navette() and signf(_lg.to_local(_lg.vehicule(i).global_position).x) != signf(_lg.to_local(_bord).x):
+			continue
 		var d: float = _lg.vehicule(i).global_position.slide(Vector3.UP).distance_to(sk.slide(Vector3.UP))
 		if d < d0:
 			d0 = d
@@ -189,7 +192,7 @@ func _tick() -> void:
 				var cab: Node3D = _lg.vehicule(_i)
 				var c_l: Vector3 = _lg.to_local(cab.global_position)
 				var dedans: Vector3 = _lg.to_global(Vector3(0.0, c_l.y, 4.0 - _lg.l_gare - _lg.longueur_h() if monte else _lg.l_gare - 4.0))
-				var cote: float = -signf((cab.global_transform.affine_inverse() * dedans).x)
+				var cote: float = -signf((cab.global_transform.affine_inverse() * dedans).x) * (-1.0 if _lg.quai_central() else 1.0)
 				var devant: Vector3 = cab.to_global(Vector3(cote * 1.9, (cab.global_transform.affine_inverse() * sk.global_position).y, 0.0))
 				# (le chemin fait le tour du train : il le prend au sommet le plus proche de sa porte)
 				var pres: int = 0

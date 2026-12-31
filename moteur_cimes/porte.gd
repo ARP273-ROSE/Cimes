@@ -742,7 +742,7 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) in ["portiques"]:
 			e["pylones"] = String(v["pylones"])
 		# véhicule d'une télécabine imposé (retour d'essai du 16/12/2026 : les cabines d'avant pour Planpraz) : liste fermée
-		if (v as Dictionary).get("vehicule") is String and String(v["vehicule"]) in ["cabine_omega4", "perche_enrouleur", "perche_tbar", "perche_debrayable", "cabine_funi"]:
+		if (v as Dictionary).get("vehicule") is String and String(v["vehicule"]) in ["cabine_omega4", "cabine_sigma_diamond", "perche_enrouleur", "perche_tbar", "perche_debrayable", "cabine_funi"]:
 			e["vehicule"] = String(v["vehicule"])
 		# funiculaire à la rame du Funival (FuniSouterrain) : tout souterrain, rails sous le relief aux deux bouts (m),
 		# forme du profil [[d, pente]…], galerie amont (+1 à droite, −1 à gauche, 0 dans l'axe), livrée, écartement (m)
@@ -824,8 +824,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 				var x: Variant = (pu as Dictionary).get(k)
 				if (x is float or x is int) and float(x) >= float(bornes[k][0]) and float(x) <= float(bornes[k][1]):
 					p_ok[k] = int(x) if k in ["groupe", "trains"] else float(x)
-			# funitel à va-et-vient (FunitelMarche) : deux trains, un par voie ; « lie » : barres entre les cabines d'un train
-			for k in ["va_et_vient", "lie"]:
+			# « monocable » : cabines à pinces serrées sur l'unique câble (ni porteur, ni chariot, ni rail en gare), taille de la fiche ;
+			# funitel ou monocâble à va-et-vient (FunitelMarche) : deux trains, un par voie ; « lie » : barres entre les cabines d'un train
+			for k in ["va_et_vient", "lie", "monocable"]:
 				if (pu as Dictionary).get(k) is bool:
 					p_ok[k] = pu[k]
 			if p_ok.has("trains") and p_ok.has("groupe"):
@@ -876,6 +877,12 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 				e[q_a[0]] = par_rang
 		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) in ["sombres", "rivete_1936", "chevalet_1975", "treillis_1976_brun", "treillis_1976_blanc"]:
 			e["pylones"] = String(v["pylones"])
+		# trains de cabines sur un seul câble (« pulse.monocable ») : du nez des gares à l'axe de la roue (m)
+		if _nombre_dans((v as Dictionary).get("longueur_gare"), 8.0, 24.0):
+			e["longueur_gare"] = float(v["longueur_gare"])
+		# (quai entre les deux voies : les portes des cabines s'ouvrent vers l'intérieur de la boucle)
+		if (v as Dictionary).get("quai_central") is bool:
+			e["quai_central"] = v["quai_central"]
 		# pinces fixes : roues des deux gares, [diamètre aval, entraxe aval, diamètre amont, entraxe amont] (m ; entraxe 0 : une
 		# seule roue) ; numéros peints sur les pylônes, de l'aval vers l'amont
 		var r_g: Variant = (v as Dictionary).get("roues_gare")
@@ -1164,11 +1171,15 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			modele = "cabine_omega4"
 		# marche pulsée : petites cabines (CWA Omega, 4 places) en trains sur une boucle, quelle que soit la famille du relevé
 		# (funitel : sa propre cabine, FunitelMarche)
-		var pulsee: bool = (cables.get(String(f.get("cle", "")), {}) as Dictionary).has("pulse") and String(f.get("famille", "")) != "funitel"
+		# (monocâble : la cabine et les places de sa fiche)
+		var r_pulse: Dictionary = (cables.get(String(f.get("cle", "")), {}) as Dictionary).get("pulse", {})
+		var pulsee: bool = not r_pulse.is_empty() and String(f.get("famille", "")) != "funitel" and not bool(r_pulse.get("monocable", false))
 		var impose: String = String((cables.get(String(f.get("cle", "")), {}) as Dictionary).get("vehicule", ""))
 		if String(f.get("famille", "")) == "telecabine" and impose.begins_with("cabine_") and not pulsee:
 			# cabine d'avant le choix par constructeur et année (CWA Omega à sa taille d'origine, sans places_cabine)
 			modele = impose
+			if impose != "cabine_omega4" and int(f.get("places", 0)) > 0:
+				reglages[String(f["cle"])] = {"places_cabine": clampi(int(f.get("places", 0)), PLACES_TC_MINI, PLACES_TC_MAXI)}
 		elif String(f.get("famille", "")) == "teleski" and impose in ["perche_enrouleur", "perche_tbar", "perche_debrayable"]:
 			# téléski à enrouleurs ou à perches débrayables : dit par la fiche (TKE, TKD), les places ne suffisent pas
 			modele = impose

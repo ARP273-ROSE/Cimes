@@ -3114,9 +3114,22 @@ const FunitelMarche: GDScript = preload("res://scripts/funitel_marche.gd")
 var nav: Dictionary = {}
 
 
-## Funitel à va-et-vient : deux trains à pinces serrées, un par voie (les autres funitels sont débrayables, en boucle).
+## Va-et-vient à câble continu : deux trains à pinces serrées, un par voie, funitel ou télécabine monocâble (les autres
+## funitels sont débrayables, en boucle).
 func navette() -> bool:
-	return famille == "cabine_funitel" and bool((reglage("pulse", {}) as Dictionary).get("va_et_vient", false))
+	return (famille == "cabine_funitel" or monocable()) and bool((reglage("pulse", {}) as Dictionary).get("va_et_vient", false))
+
+
+## Trains de cabines à pinces serrées sur l'UNIQUE câble, porteur et tracteur à la fois (réglage « pulse.monocable ») : ni
+## câble porteur, ni chariot à galets, ni rail de demi-tour ; cabines à la taille de la fiche.
+func monocable() -> bool:
+	return famille.begins_with("cabine") and famille != "cabine_funitel" and bool((reglage("pulse", {}) as Dictionary).get("monocable", false))
+
+
+## Quai entre les deux voies d'un va-et-vient (réglage « quai_central ») : caisses tournées d'un demi-tour sous leur suspente,
+## portes vers l'intérieur de la boucle.
+func quai_central() -> bool:
+	return navette() and monocable() and bool(reglage("quai_central", false))
 
 
 ## Sens du câble : −1 quand un va-et-vient à câble continu revient, +1 partout ailleurs.
