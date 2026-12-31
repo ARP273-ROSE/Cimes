@@ -1,5 +1,12 @@
 # Journal de Cimes
 
+## 0.2.41 — Remontées anciennes réparées et Aiguille Rouge (31/12/2026)
+
+- **Remontées anciennes ou actuelles** : sur PC, le choix « anciennes » n'était pas repris au redémarrage ; c'est réparé.
+  Un choix fait avant la 0.2.40 est gardé.
+- **Aiguille Rouge** (Les Arcs) : les deux gares du téléphérique refaites d'après relevé laser et photos ; en bas, le bâtiment
+  noir, son hall et ses fosses ; en haut, la charpente sur la crête, la passerelle et la terrasse.
+
 ## 0.2.40 — La Grave, logos et remontées anciennes ou actuelles (31/12/2026)
 
 - **La Grave** (Oisans) : les deux téléphériques des Glaciers de La Meije refaits ; douze pylônes placés au laser (LiDAR HD
