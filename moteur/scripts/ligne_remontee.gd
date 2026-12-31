@@ -387,11 +387,14 @@ func _fil_fini() -> void:
 ## "" : le siège dessiné (tous les autres, dont ceux sans constructeur relevé).
 ## - siege_fixe_4b : siège fixe 4 places à grand arceau (VehiculeRemontee._siege_fixe_4b), lignes relevées en photo :
 ##   réglage « siege » = « fixe_4b » de la ligne (table REGLAGES ; outils/complements, completer_station.py).
+## - siege_fixe_2_cintre : siège de rénovation 2 places, suspente en S (_siege_fixe_2_cintre), réglage « fixe_2_cintre ».
 
 
 func _modele_siege() -> String:
 	if famille == "siege_fixe_4" and String(reglages.get("siege", "")) == "fixe_4b":
 		return "siege_fixe_4b"
+	if famille == "siege_fixe_2" and String(reglages.get("siege", "")) == "fixe_2_cintre":
+		return "siege_fixe_2_cintre"
 	var cons: String = constructeur.to_lower()
 	if famille in ["siege_fixe_2", "siege_fixe_3"]:
 		if cons.contains("poma") and annee > 0 and annee < 1995:
@@ -406,7 +409,7 @@ func _modele_siege() -> String:
 ## Câble en gare et longueur des gares : ce dont dépend le tracé du câble (construire, cable_calcule).
 func _reglages_trace() -> void:
 	H_CABLE_GARE = VehiculeRemontee.hauteur_cable_gare(famille)
-	if _modele_siege().begins_with("siege_goutte") and Modeles3D.existe(_modele_siege()):
+	if (_modele_siege().begins_with("siege_goutte") and Modeles3D.existe(_modele_siege())) or _modele_siege() == "siege_fixe_2_cintre":
 		H_CABLE_GARE += VehiculeRemontee.HS_GOUTTE - 2.05      # (siège goutte : suspente du modèle, plus courte)
 	if funitel():
 		H_CABLE_GARE += CabineFunitel.suspente(livree_ligne()) - CabineFunitel.HS_COMMUN      # (suspente de sa cabine)

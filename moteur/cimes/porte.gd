@@ -704,7 +704,7 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		if (v as Dictionary).get("modele_gares") is String and String(v["modele_gares"]) in ["delta_estacade"]:
 			e["modele_gares"] = String(v["modele_gares"])
 		# siège d'un télésiège fixe 4 places relevé en photo (LigneRemontee._modele_siege) : liste fermée
-		if (v as Dictionary).get("siege") is String and String(v["siege"]) in ["fixe_4b"]:
+		if (v as Dictionary).get("siege") is String and String(v["siege"]) in ["fixe_4b", "fixe_2_cintre"]:
 			e["siege"] = String(v["siege"])
 		# tapis roulant d'embarquement d'un télésiège fixe (outils/tapis_embarquement.json, TapisTsf)
 		if (v as Dictionary).get("tapis_embarquement") is bool:

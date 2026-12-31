@@ -23,6 +23,7 @@ const TYPES: Array = [
 	["TSF goutte 2", "siege_fixe_2", "siege_goutte_2", 0, ""],
 	["TSF goutte 3", "siege_fixe_3", "siege_goutte_3", 0, ""],
 	["TSF 2 dessiné", "siege_fixe_2", "", 0, ""],
+	["TSF 2 cintré", "siege_fixe_2", "siege_fixe_2_cintre", 0, ""],
 	["TSF 3 dessiné", "siege_fixe_3", "", 0, ""],
 	["TSF 4 dessiné (Skirail…)", "siege_fixe_4", "", 0, ""],
 	["TSF 4 siège modèle", "siege_fixe_4", "siege_4", 0, ""],

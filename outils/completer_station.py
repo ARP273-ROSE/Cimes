@@ -19,7 +19,8 @@ from pathlib import Path
 
 ANNEE_CARDAN = 2010     # ESTIMÉ : après, entraînements directs fréquents
 # sièges de télésiège dessinés en plus de celui de la famille : « fixe_4b », fixe 4 places à grand arceau (relevé en photo)
-SIEGES = ("fixe_4b",)
+# « fixe_2_cintre » : 2 places de rénovation, suspente en S au milieu du siège
+SIEGES = ("fixe_4b", "fixe_2_cintre")
 
 
 def entrainements_cardan(releve: Path) -> dict:
