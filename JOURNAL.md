@@ -1,5 +1,18 @@
 # Journal de Cimes
 
+## 0.2.40 — La Grave, logos et remontées anciennes ou actuelles (31/12/2026)
+
+- **La Grave** (Oisans) : les deux téléphériques des Glaciers de La Meije refaits ; douze pylônes placés au laser (LiDAR HD
+  de l'IGN), trois gares où l'on entre à pied, quatre cabines par train, motrice et poulies visibles.
+- **Logos** : sur les cabines, les sièges, la plupart des gares et les façades des funitels, 3S et téléphériques.
+- **Remontées d'époque** : un seul réglage pour toute la station, « anciennes » ou « actuelles » ; les remontées supprimées
+  sans remplaçante sont là dans les deux cas. Le bouton est revenu sur la page web du Sancy.
+- **Télésiège de la Cascade** (Sancy) : son siège rembourré à deux places de 2001.
+- **Panoramic Mont-Blanc** : le délai annoncé avant l'arrêt est juste, même après un trajet ralenti.
+- **Tignes – Val d'Isère** : dameuses garées loin des descentes ; on ne tombe plus par l'ouverture des cabines en haut de
+  Tovière.
+- **Téléskis à perches débrayables** : au bas de l'escalier de la gare, on n'est plus mis dans la file sans l'avoir demandé.
+
 ## 0.2.39 — Pylônes à la vraie hauteur, Perdrix, Tovière et Charlannes (31/12/2026)
 
 - **Pylônes** : hauteurs, places et largeur de voie d'environ 230 télésièges et télécabines des stations françaises
