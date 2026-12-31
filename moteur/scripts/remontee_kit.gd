@@ -12,6 +12,7 @@ const COULEURS: Dictionary = {
 	"peinture_gris": [Color(0.62, 0.64, 0.66), 0.55, 0.30],      # pylônes Doppelmayr / Poma
 	"peinture_anthracite": [Color(0.20, 0.21, 0.23), 0.55, 0.30],
 	"acier": [Color(0.48, 0.50, 0.52), 0.35, 0.90],
+	"acier_delta": [Color(0.36, 0.42, 0.43), 0.55, 0.25],      # charpente des gares « Delta », gris-vert (photos)
 	"acier_noir": [Color(0.09, 0.09, 0.10), 0.45, 0.60],
 	"caoutchouc": [Color(0.05, 0.05, 0.05), 0.85, 0.0],
 	"beton": [Color(0.66, 0.65, 0.62), 0.95, 0.0],

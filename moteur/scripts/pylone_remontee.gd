@@ -80,6 +80,8 @@ var cable_lat: Dictionary = {}
 var penche: Dictionary = {}
 ## Batterie de nez portée par la gare elle-même : ni massif ni fût.
 var sans_fut: bool = false
+## Batterie de nez sans fût : dessous de la traverse de la gare qui la porte, au-dessus du câble (m).
+var y_porteuse: float = 1.1
 
 
 func penche_galets(montee: bool) -> float:
@@ -224,7 +226,7 @@ func _debut_construction() -> Array:
 		if not sans_fut:
 			_massif(0.40)
 			RemonteeKit.cylindre(self, 0.36, 0.32, hauteur - 0.4, Transform3D(Basis.IDENTITY, Vector3(0, (hauteur - 0.4) * 0.5, 0)), "peinture_gris", 18)
-		RemonteeKit.boite_en(self, Vector3(voie + 0.55, 0.40, 0.42), Vector3(0, hauteur - 0.20, 0), "peinture_gris")
+			RemonteeKit.boite_en(self, Vector3(voie + 0.55, 0.40, 0.42), Vector3(0, hauteur - 0.20, 0), "peinture_gris")
 		for montee in [true, false]:
 			_train(montee)
 		return []
@@ -810,6 +812,8 @@ func _train_structure(c: Array) -> void:
 	var y_trav: float = hauteur - hauteur_cable()           # dessus de traverse, repère de la tête
 	var x_cons: float = -ext * (RETRAIT_TRAVERSE - 0.11)
 	var pen: Basis = Basis(Vector3.BACK, penche_galets(signf(x) == signf(_x_brin(true))))
+	if sans_fut:
+		y_trav = y_porteuse                              # (pendue à la charpente de la gare, au-dessus du câble)
 	if _tsd:
 		# (tête du modèle : consoles jusqu'au pivot du bout de sa traverse)
 		var P: Vector3 = tete.transform.affine_inverse() * (_xf_tete * _tsd_bras(tete, _y_h_tsd))
@@ -822,7 +826,8 @@ func _train_structure(c: Array) -> void:
 		var xc: float = x_cons
 		RemonteeKit.boite_en(tete, Vector3(0.22, absf(y_trav - y_piv) + 0.10, 0.30), Vector3(xc, (y_trav + y_piv) * 0.5, 0), "galva_pylone")
 		RemonteeKit.poutre(tete, Vector3(xc, y_piv, 0), pen * Vector3(ext * 0.05, y_piv, 0), 0.24, 0.30, "galva_pylone", Vector3.UP)
-		RemonteeKit.poutre(tete, Vector3(xc, y_trav + 0.05, 0), pen * Vector3(-ext * 0.05, y_piv - 0.10, 0), 0.10, 0.20, "galva_pylone")
+		if not sans_fut:
+			RemonteeKit.poutre(tete, Vector3(xc, y_trav + 0.05, 0), pen * Vector3(-ext * 0.05, y_piv - 0.10, 0), 0.10, 0.20, "galva_pylone")
 		RemonteeKit.cylindre(tete, 0.07, 0.07, 0.36, Transform3D(pen * Basis(Vector3.FORWARD, PI * 0.5), pen * Vector3(0, y_piv, 0)), "acier_noir", 12)
 	var demi: float = maxf(0.7, L * 0.5 + 0.25)
 	# (batterie de nez de gare, compression comprise : accrochée comme en ligne — avant, une suspente qui montait au-dessus
