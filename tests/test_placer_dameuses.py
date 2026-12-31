@@ -13,13 +13,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "outils"))
 import placer_dameuses as P  # noqa: E402
 
 
-def lieu(lignes, pistes=(), batis=(), pente=0.0):
+def lieu(lignes, pistes=(), batis=(), pente=0.0, descentes=()):
     """Un lieu inventé : lignes {clé: (famille, aval, amont)} en m, sol plan incliné vers x."""
     l = object.__new__(P.Lieu)
     l.s = SimpleNamespace(lignes={k: {"famille": f, "nom": k, "aval": a, "amont": b, "voie": 4.0, "pylones": [(60.0, 8.0, 0)]} for k, (f, a, b) in lignes.items()},
                           sources={}, local=lambda x, z: (x, z))
     l.sol = lambda x, z: np.asarray(x) * pente
     l.pistes = [("p", 1, np.array(t, float)) for t in pistes]
+    l.descentes = [np.array(t, float) for t in descentes]
     l.batis, l.routes, l.points, l.arbres, l.fin = list(batis), [], [], np.zeros((0, 2)), True
     l.traces = {k: [v["aval"], v["amont"]] for k, v in l.s.lignes.items()}
     return l
@@ -36,6 +37,20 @@ def test_groupes_par_voisinage():
     l = lieu({"a": ("teleski", (0, 0), (0, -500)), "b": ("tsd", (120, 0), (120, -500)), "c": ("tsf", (240, 0), (240, -500)),
               "loin": ("tsf", (900, 0), (900, -500)), "tapis": ("tapis", (2000, 0), (2000, -80))})
     assert [sorted(g) for g in l.groupes()[0]] == [["a", "b", "c"], ["loin"]]
+
+
+def test_descente_rejouee_evitee():
+    """Une descente de skieur qui passe là où la dameuse se serait garée la fait garer ailleurs."""
+    piste = [(-60.0, 200.0), (-60.0, -400.0)]
+    ligne = {"a": ("tsf", (0.0, 0.0), (0.0, -500.0))}
+    l = lieu(ligne, [piste])
+    g, p = l.groupes()
+    avant = l.placer(g[0], p)[0][0]
+    trace = [(avant["x"], 200.0), (avant["x"], -400.0)]
+    l = lieu(ligne, [piste], descentes=[trace])
+    g, p = l.groupes()
+    apres = l.placer(g[0], p)[0][0]
+    assert abs(apres["x"] - avant["x"]) >= P.DEMI_PISTE + P.R - 1.0
 
 
 def test_place_libre_et_nez_vers_la_piste():
