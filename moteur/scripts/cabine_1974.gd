@@ -332,11 +332,36 @@ static func _toit(p: Moderne.Pile) -> void:
 	_couvercle(p, BLANC, an[0], Vector3.DOWN)
 	p.barre("rouille", Vector3(-0.60, -0.205, -0.42), Vector3(-0.60, -0.205, 0.42), 0.045, 0.035)
 	p.boite("acier", Vector3(0.10, 0.05, 0.20), Vector3(-0.60, -0.175, 0.0))
-	_rond(p, "acier", Vector3(-0.60, -0.17, 0), Vector3.UP, [[0.0, 0.021], [0.27, 0.021]], 8)
-	_rond(p, "peinture_gris", Vector3(-0.60, 0.10, 0), Vector3.UP, [[0.0, 0.055], [0.012, 0.070], [0.050, 0.070], [0.062, 0.050]], 12)
 	p.barre("acier_noir", Vector3(-0.64, -0.215, 0.12), Vector3(-0.64, -0.215, 0.38), 0.026, 0.026)
 	for sz in [-1.0, 1.0]:
 		p.barre("acier", Vector3(-0.57, -0.165, sz * 0.10), Vector3(0.52, -0.205, sz * 0.30), 0.014, 0.014)
+
+
+## Mât de commande des portes (retour d'utilisateur du 01/01/2027, vidéo de la partie technique à 3:49) : debout sur la barre du
+## toit, à l'opposé des portes, tête ronde en haut. En gare, une pièce en V prend la tête et la pousse de côté, dans un sens
+## pour ouvrir, dans l'autre pour fermer. Le dessin est couché le long de x (angle 0) ; course et sens ESTIMÉS.
+const MAT: Vector3 = Vector3(-0.60, -0.205, 0.0)
+const MAT_L: float = 0.335
+const MAT_A: float = 0.50
+const MAT_REPOS: float = PI * 0.5 - 0.25
+const R_TETE: float = 0.070
+
+
+static func _mat_portes(p: Moderne.Pile) -> void:
+	_rond(p, "acier", Vector3(-0.02, 0, 0), Vector3.RIGHT, [[0.0, 0.021], [MAT_L, 0.021]], 8)
+	_rond(p, "peinture_gris", Vector3(MAT_L - 0.031, 0, 0), Vector3.RIGHT, [[0.0, 0.055], [0.012, R_TETE], [0.050, R_TETE], [0.062, 0.050]], 14)
+
+
+## Le mât sur son axe : il tourne avec l'ouverture (VehiculeRemontee.portes, « portes_mat »).
+static func _poser_mat(parent: Node3D, y0: float) -> MeshInstance3D:
+	var m: MeshInstance3D = MeshInstance3D.new()
+	m.name = "MatPortes"
+	m.mesh = _piece("mat_portes", _mat_portes)
+	m.position = MAT + Vector3(0, y0, 0)
+	m.rotation.z = MAT_REPOS
+	m.set_meta("cmd", "portes_mat")
+	parent.add_child(m)
+	return m
 
 
 ## Pièce ronde : profil [[distance le long de l'axe, rayon], …] tourné autour de l'axe `d` passant par `o`, bouts bouchés.
@@ -515,7 +540,8 @@ static func suspente(v: VehiculeRemontee, hs: float) -> void:
 	RemonteeKit.boite_en(n, Vector3(0.085, 0.10, 0.014), Vector3(X_TUBE + 0.075, -0.92, 0), M)
 	RemonteeKit.cylindre(n, 0.017, 0.017, 0.018, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(X_TUBE + 0.095, -0.925, 0)), "acier_noir", 8)
 	v._mi_suspente = Vector3(X_TUBE + 0.05, y0 + 0.62, 0)
-	v.commande.merge(CommandesGare.levier_portes(v, v, v._pivot_levier_mi(), 0.60, y0 + Y_TOIT, v._commandes, v._mi_suspente))
+	v._commandes.append(_poser_mat(v, y0))
+	v.commande.merge({"portes": [MAT + Vector3(0, y0, 0), MAT_L, MAT_A, MAT_REPOS], "portes_v": R_TETE})
 
 
 ## Cadre du toit, suspente et pinces d'une cabine posée là sans être un véhicule (cabine d'essai de l'atelier) : axe de la
@@ -528,6 +554,7 @@ static func accrocher(c: Node3D, hs: float, rouge: bool = false) -> void:
 		mi.mesh = _piece(q[0], q[1])
 		mi.position = q[2]
 		c.add_child(mi)
+	_poser_mat(c, -hs - 0.10)
 	RemonteeKit.tube(c, trace_suspente(hs, 0.02), 0.054, "blanc_plaque", 12)
 
 

@@ -129,6 +129,8 @@ static func galet_reel(v: VehiculeRemontee) -> Array:
 		for c in v._commandes:
 			if String((c as Node3D).get_meta("cmd", "")) == "portes_rz":
 				out.append(["portes", (c as Node3D).global_transform * Vector3(CommandesGare.PORTE_L, 0, 0)])
+			elif String((c as Node3D).get_meta("cmd", "")) == "portes_mat":
+				out.append(["portes", (c as Node3D).global_transform * Vector3(VehiculeRemontee.Cabine1974.MAT_L, 0, 0)])
 	if v.commande.has("gc"):
 		for c in v._commandes:
 			if String((c as Node3D).get_meta("cmd", "")) == "gc_rz":

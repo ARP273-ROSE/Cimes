@@ -5692,6 +5692,8 @@ func portes(t: float) -> void:
 		match String(n.get_meta("cmd", "")):
 			"portes_rz":
 				n.rotation.z = CommandesGare.angle_portes(t)
+			"portes_mat":
+				n.rotation.z = Cabine1974.MAT_REPOS + Cabine1974.MAT_A * clampf(t, 0.0, 1.0)
 			"portes_rx":
 				n.rotation.x = -CabineModerne.angle_levier(t)
 			"oeuf_levier":

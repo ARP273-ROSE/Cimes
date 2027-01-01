@@ -229,7 +229,7 @@ static func fers(l: LigneRemontee) -> Array:
 	for aval in [true, false]:
 		var s0: float = l.s_gare(aval, 0.0)
 		var lz: float = l.longueur_zone(aval)
-		if cmd.has("portes"):
+		if cmd.has("portes") and not cmd.has("portes_v"):
 			# (mêmes consignes que LigneRemontee._placer ; bouts : 0,4 m de fer pour cueillir le galet)
 			var f_p: Callable = func(x: float) -> float: return clampf((minf(x, lz - x) - lf) / 2.0, 0.0, 1.0)
 			var g_p: Callable = func(x: float) -> Vector3: return _monde(l, s0, x, galet_portes(cmd, f_p.call(x)))
@@ -257,6 +257,9 @@ static func rails(l: LigneRemontee) -> void:
 	if LigneRemontee.GareTcdModerne.ligne(l):
 		LigneRemontee.GareTcdModerne.rampes(l)      # (deux paires de rampes, levier à deux positions)
 		return
+	if not l._vehicules.is_empty() and (l._vehicules[0][0] as VehiculeRemontee).commande.has("portes_v"):
+		_pieces_en_v(l, (l._vehicules[0][0] as VehiculeRemontee).commande)
+		return
 	var fs: Array = fers(l)
 	if fs.is_empty():
 		return
@@ -272,6 +275,48 @@ static func rails(l: LigneRemontee) -> void:
 				_poser_rampes_portes(nd, f[1], y_toit)
 			else:
 				_poser_fer(nd, f[1], f[2], y_toit)
+		MeshMerge.merge(nd, [], "Commandes")
+
+
+## Portes menées par un mât à tête ronde debout sur le toit (Cabine1974) : à l'arrivée et au départ, deux lames verticales
+## ouvertes en V ; la tête entre dans l'entonnoir, les lames la poussent de côté, à plat, vers « ouvert » puis, au départ,
+## vers « fermé ». Entre les deux le mât tient seul. Longueurs et ouverture du V ESTIMÉES.
+const V_ENTREE: float = 0.9
+const V_ECART: float = 0.17
+
+
+static func _pieces_en_v(l: LigneRemontee, cmd: Dictionary) -> void:
+	var lf: float = l.l_frein()
+	var r: float = float(cmd["portes_v"]) + 0.012
+	for aval in [true, false]:
+		var nd: Node3D = Node3D.new()
+		nd.name = "Commandes" + ("Aval" if aval else "Amont")
+		l._enfant(nd)
+		var y_toit: float = l.terrain(0.0 if aval else l.longueur_h()) + l.H_CABLE_GARE + LigneRemontee.Y_CAPOT
+		var s0: float = l.s_gare(aval, 0.0)
+		var lz: float = l.longueur_zone(aval)
+		for x0 in [lf, lz - lf - 2.0]:          # (2 m de course : LigneRemontee._placer)
+			var bords: Array = [[], []]
+			for k in range(13):
+				var x: float = float(x0) - V_ENTREE + (2.0 + V_ENTREE + 0.15) * k / 12.0
+				var t: float = clampf((minf(x, lz - x) - lf) / 2.0, 0.0, 1.0)
+				var g: Vector3 = galet_portes(cmd, t)
+				var e: float = r + V_ECART * smoothstep(0.0, 1.0, (float(x0) - x) / V_ENTREE)
+				for c in 2:
+					bords[c].append(_monde(l, s0, x, g + Vector3(e * (1.0 if c == 0 else -1.0), 0, 0)))
+			for c2 in 2:
+				for k2 in 12:
+					RemonteeKit.poutre(nd, bords[c2][k2], bords[c2][k2 + 1], 0.010, 0.075, "bleu_chassis", Vector3.UP)
+			# deux étriers au-dessus de la tête, pendus à la charpente
+			for k3 in [5, 11]:
+				var a: Vector3 = bords[0][k3]
+				var b: Vector3 = bords[1][k3]
+				var h: Vector3 = Vector3(0, 0.14, 0)
+				RemonteeKit.barre(nd, a, a + h, 0.012, "galva_pylone", 6)
+				RemonteeKit.barre(nd, b, b + h, 0.012, "galva_pylone", 6)
+				RemonteeKit.barre(nd, a + h, b + h, 0.014, "galva_pylone", 6)
+				var m: Vector3 = (a + b) * 0.5 + h
+				RemonteeKit.barre(nd, m, Vector3(m.x, maxf(y_toit, m.y + 0.3), m.z), 0.022, "galva_pylone", 6)
 		MeshMerge.merge(nd, [], "Commandes")
 
 
