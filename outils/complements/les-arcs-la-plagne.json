@@ -166,7 +166,7 @@
    "arret"
   ]
  ],
- "cables": {
+ "cables": {"tph60_telemetro": {"guide_aval": "tole", "guide_amont": "tole", "guide_matiere": "galva", "guide_acier": "galva", "guide_aval_cotes": [0, 3.4, 0.9, 1.5, 0.9], "guide_amont_cotes": [0, 3.4, 0.9, 1.5, 0.9]}, 
   "tph70_aiguille_rouge": {
    "porteurs": 2,
    "voie": 8.1,

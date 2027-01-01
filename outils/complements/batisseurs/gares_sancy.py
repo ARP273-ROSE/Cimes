@@ -661,9 +661,7 @@ def gare_s1_aval():
         for k in range(4):
             p.barre([sx * 0.88, B * k / 3, zq + 0.6 * k], [sx * 0.88, B * k / 3 + 1.0, zq + 0.6 * k], 0.024, "sy_bleu")
         p.boite([sx * v, -0.72, zq - 0.12], [1.5, 0.30, 0.24], "sy_caoutchouc")
-        # déflecteurs de bois au nez, bleus dessous
-        p.barre([sx * (xi + 0.2), -0.2, za], [sx * (xi - 0.25), -0.2, za - 1.5], 0.07, "sy_bleu")
-        p.boite([sx * (xi - 0.05), -0.05, za - 0.8], [0.10, 0.50, 1.7], "sy_bois_brun")
+        # (guides d'entrée de bois, courbes : posés par le moteur — GuidesGare, réglage « guide_aval » de la ligne)
     garde4(p, (-v + bw + 0.15, za + 0.5), (v - bw - 0.15, za + 0.5), 0.0, "sy_bleu", lisses=(0.38, 0.72, 1.06))
     # écran de planches brunes au nez, entre les deux cabines, sur son pilier blanc
     p.boite([0.0, -0.25, za - 0.30], [1.15, 1.25, 0.10], "sy_bois_brun")

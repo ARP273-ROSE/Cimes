@@ -672,6 +672,18 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# des câbles derrière la cabine à quai (_points_fond) : [recul], puis [recul, hauteur sur le quai(, écart vers l'axe)]
 		if (v as Dictionary).get("quai_bati") is String and String(v["quai_bati"]) in ["amont", "aval", "les_deux"]:
 			e["quai_bati"] = String(v["quai_bati"])
+		# guides d'entrée d'un va-et-vient (GuidesGare) : allure et matières dans des listes fermées, cotes bornées
+		for paire in [["guide_aval", "guide_aval_cotes"], ["guide_amont", "guide_amont_cotes"]]:
+			var cg: String = paire[0]
+			if (v as Dictionary).get(cg) is String and String(v[cg]) in GuidesGare.STYLES:
+				e[cg] = String(v[cg])
+			var lc: Variant = (v as Dictionary).get(paire[1])
+			if lc is Array and (lc as Array).size() == 5 and _nombre_dans(lc[0], -12.0, 12.0) and _nombre_dans(lc[1], 0.8, 12.0) \
+					and _nombre_dans(lc[2], 0.0, 3.0) and _nombre_dans(lc[3], 0.2, 4.0) and _nombre_dans(lc[4], -2.0, 3.0):
+				e[String(paire[1])] = (lc as Array).map(func(x_g: Variant) -> float: return float(x_g))
+		for cm in ["guide_matiere", "guide_acier"]:
+			if (v as Dictionary).get(cm) is String and String(v[cm]) in GuidesGare.MATIERES:
+				e[cm] = String(v[cm])
 		for cf in ["fond_porteur_aval", "fond_porteur_amont", "fond_tracteur_aval", "fond_tracteur_amont"]:
 			var lf: Variant = (v as Dictionary).get(cf)
 			if not (lf is Array) or (lf as Array).is_empty() or (lf as Array).size() > 32:

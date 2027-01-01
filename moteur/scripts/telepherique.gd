@@ -821,6 +821,8 @@ func _construire_corps() -> void:
 		await _pause("téléphérique : gare")
 		_fronton_tph(aval)
 		await _pause("téléphérique : logos de la gare")
+		_guides_entree(aval)
+		await _pause("téléphérique : guides d'entrée")
 	await _poser_pylones_treillis()
 	await _cables_tph()
 	await _pause("téléphérique : câbles")
@@ -872,6 +874,24 @@ func _construire_corps() -> void:
 		await _pause("téléphérique : collisions")
 		for i in range(1 if voie_unique() else 2):
 			_corps_vehicule(i)
+
+
+## Guides d'entrée devant les baies (GuidesGare), pleins pour le skieur.
+func _guides_entree(aval: bool) -> void:
+	if GuidesGare.style(self, aval) == "non":
+		return
+	var g: Node3D = Node3D.new()
+	g.name = "Guides_%s" % ("aval" if aval else "amont")
+	_enfant(g)
+	var corps: StaticBody3D = null
+	if avec_collisions:
+		corps = StaticBody3D.new()
+		corps.name = "CollisionsGuides_%s" % ("aval" if aval else "amont")
+		corps.collision_layer = CollisionsJeu.COUCHE_DECOR
+		corps.collision_mask = 0
+		_enfant(corps)
+	GuidesGare.poser(self, g, aval, corps)
+	MeshMerge.merge(g, [], "Guides")
 
 
 ## Logos de la vraie gare sur son mur, au-dessus du quai (LogosRemontees : redessinés). La gare bâtie par la station, elle,
