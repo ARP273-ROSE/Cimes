@@ -66,133 +66,246 @@ static func sabot(py: PyloneTreillis, sx: float, yc: float, m: String, joue: flo
 	return s
 
 
-## Tour rivetée de 1936 (Sancy, Applevage ; deux cartes postales de l'époque, photos de 2010) : quatre pieds évasés vers
-## le terrain, membrures en cornières doublées, croisillons ; tête : poutre-caisson rivetée au dessous en étrave, un
-## sabot plongeant à chaque bout ; au-dessus, deux cornes de treillis effilées qui s'écartent, une petite plate-forme à
-## garde-corps ; dessous, un anneau de deux tôles cintrées couché dans la pente, où glissent les cabines par vent.
+## Sabot à DEUX files de galets (lignes à deux tracteurs par voie, photos et film) : une âme mince dans l'axe, la gorge du
+## porteur en tête ; de chaque côté de l'âme, une file de galets jaunes, une par câble tracteur, et la flasque ocre qui
+## les borde en bas. L'attache de la cabine passe à cheval : rien au-dessus des galets hors de l'âme.
+static func sabot_double(py: PyloneTreillis, sx: float, yc: float, r_t: float, pas_galets: float) -> Node3D:
+	var ls: float = py.l_sabot
+	var s: Node3D = Node3D.new()
+	s.position = Vector3(sx * (py.voie * 0.5 - py.dx_porteur), yc, 0.0)
+	s.rotation.x = py.pente
+	py.add_child(s)
+	var kappa: float = maxf(py.deviation, 0.004) / maxf(ls, 1.0)
+	var e: float = Telepherique.E_TRACTEURS
+	var y_tr: float = Telepherique.Y_TRACTEUR_TPH
+	var fleche := func(z: float) -> float: return -kappa * z * z * 0.5
+	var gorge: PackedVector3Array = PackedVector3Array()
+	var n: int = 18
+	for i in range(n + 1):
+		var z: float = lerpf(-ls * 0.5, ls * 0.5, float(i) / n)
+		gorge.append(Vector3(0.0, float(fleche.call(z)) - PyloneRemontee.R_CABLE - 0.036, z))
+	RemonteeKit.tube(s, gorge, 0.040, "acier_noir", 8)
+	var y_ax: float = -y_tr - 0.014 - r_t               # axe des galets : le câble roule au fond de leur gorge
+	for i2 in range(n):
+		var a: Vector3 = gorge[i2]
+		var b: Vector3 = gorge[i2 + 1]
+		# âme, et son talon large sous les galets (il pose sur la tête du pylône)
+		RemonteeKit.poutre(s, a + Vector3(0, -0.33, 0), b + Vector3(0, -0.33, 0), 0.030, 0.66, "ocre_sabot")
+		RemonteeKit.poutre(s, a + Vector3(0, y_ax - r_t - 0.02, 0), b + Vector3(0, y_ax - r_t - 0.02, 0), 0.44, 0.05, "ocre_sabot")
+		for d in [-1.0, 1.0]:
+			RemonteeKit.poutre(s, a + Vector3(d * 0.225, y_ax - r_t * 0.55, 0), b + Vector3(d * 0.225, y_ax - r_t * 0.55, 0), 0.020, r_t * 0.85, "ocre_sabot")
+	# bouts : la gorge plonge, la flasque se referme en arrondi
+	for bz in [-1.0, 1.0]:
+		var ze: float = bz * ls * 0.5
+		RemonteeKit.boite_en(s, Vector3(0.44, r_t * 1.3, 0.03), Vector3(0, float(fleche.call(ze)) + y_ax - r_t * 0.6, ze), "ocre_sabot")
+		RemonteeKit.barre(s, Vector3(0, float(fleche.call(ze)) - 0.055, ze), Vector3(0, float(fleche.call(ze)) - 0.16, ze + bz * 0.22), 0.034, "acier_noir", 8)
+	if PyloneTreillis._maillage_galet == null:
+		PyloneTreillis._maillage_galet = RollerMesh.build_galet(true)
+	var ng: int = maxi(3, int(round(ls * 0.94 / pas_galets)) + 1)
+	for k in range(ng):
+		var zg: float = lerpf(-ls * 0.47, ls * 0.47, float(k) / (ng - 1))
+		var yg: float = y_ax + float(fleche.call(zg))
+		var kg: float = r_t / RollerMesh.R_BANDE
+		for d2 in [-1.0, 1.0]:
+			var g: MeshInstance3D = MeshInstance3D.new()
+			g.name = "GaletTracteur"
+			g.mesh = PyloneTreillis._maillage_galet
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			g.transform = Transform3D(Basis(Vector3.FORWARD, PI * 0.5).scaled(Vector3(kg, kg, kg)), Vector3(d2 * e, yg, zg))
+			s.add_child(g)
+			py.mobiles.append(g)
+			py._galets.append([g, sx, r_t])
+			# voile jaune à moyeu sombre, sur la face du dehors
+			RemonteeKit.cylindre(s, r_t * 0.80, r_t * 0.80, 0.010, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(d2 * (e + RollerMesh.LARGEUR * 0.5 * kg + 0.004), yg, zg)), "jaune_securite", 18)
+			RemonteeKit.cylindre(s, r_t * 0.24, r_t * 0.24, 0.022, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(d2 * (e + RollerMesh.LARGEUR * 0.5 * kg + 0.010), yg, zg)), "acier_noir", 10)
+		RemonteeKit.barre(s, Vector3(-0.225, yg, zg), Vector3(0.225, yg, zg), 0.018, "acier_noir", 6)
+	return s
+
+
+## Tour rivetée de 1936 (Sancy, Applevage ; cartes postales de l'époque, photos de 2010, film d'un trajet) : quatre pieds
+## évasés vers le terrain sur de grands socles de béton en pyramide, membrures en cornières doublées, croisillons ; tête :
+## poutre-caisson rivetée au dessous en étrave, un sabot à deux files de galets à chaque bout ; au sommet, le cadre de
+## levage des câbles : deux cornes de treillis effilées qui s'écartent jusqu'au droit des porteurs, réunies par une
+## traverse, deux montants au milieu et deux diagonales ; plate-forme à garde-corps à trois lisses. Dessous, deux grandes
+## tôles cintrées couchées dans la pente, où glissent les cabines par vent, et une longue barre en travers, sous elles.
 static func _rivete_1936(py: PyloneTreillis) -> void:
-	var m: String = "vert_wagon_fonce"
-	var tole: String = "peinture_gris"
+	var m: String = "vert_tilleul"
 	var yc: float = py.hauteur_porteurs()
 	var x0: float = py.voie * 0.5
 	var ls: float = py.l_sabot
-	# tête : poutre-caisson de 0,55 m de haut aux bouts, 1,0 m au milieu
-	var y_p: float = yc - 1.05                            # dessus de la poutre, sous les galets
-	var xb: float = x0 - 0.05
+	# tête : poutre-caisson, 0,32 m de haut aux bouts, 0,95 m au milieu
+	var y_p: float = yc - 1.08                            # dessus de la poutre, sous le talon des sabots
+	var xb: float = x0 - 0.20
+	var x_m: float = 1.0
 	for sz in [-0.42, 0.42]:
-		var face: Array = [[-xb, -0.30], [-0.9, -0.95], [0.9, -0.95], [xb, -0.30]]
-		for k in range(3):
-			var a: Array = face[k]
-			var b: Array = face[k + 1]
-			var ma: Vector3 = Vector3(float(a[0]), y_p + float(a[1]) * 0.5, sz)
-			var mb: Vector3 = Vector3(float(b[0]), y_p + float(b[1]) * 0.5, sz)
-			var ha: float = -float(a[1])
-			var hb: float = -float(b[1])
-			# (l'âme va de 0,30 m au bout à 0,95 m au milieu : quatre tronçons par versant)
-			var n: int = 1 if absf(ha - hb) < 0.01 else 4
-			for j in range(n):
-				var u: float = (float(j) + 0.5) / n
-				RemonteeKit.poutre(py, ma.lerp(mb, float(j) / n), ma.lerp(mb, float(j + 1) / n), 0.03, lerpf(ha, hb, u), m)
-			RemonteeKit.poutre(py, Vector3(float(a[0]), y_p + float(a[1]), sz), Vector3(float(b[0]), y_p + float(b[1]), sz), 0.16, 0.03, m)
-		RemonteeKit.poutre(py, Vector3(-xb, y_p, sz), Vector3(xb, y_p, sz), 0.16, 0.03, m)
-		for k2 in range(9):                                # raidisseurs rivetés
-			var xr: float = lerpf(-xb, xb, float(k2) / 8.0)
-			var hr: float = lerpf(0.95, 0.30, clampf((absf(xr) - 0.9) / (xb - 0.9), 0.0, 1.0))
-			RemonteeKit.boite_en(py, Vector3(0.09, hr, 0.05), Vector3(xr, y_p - hr * 0.5, sz * 1.05), m)
-	RemonteeKit.boite_en(py, Vector3(2.0 * xb, 0.02, 0.9), Vector3(0.0, y_p + 0.01, 0.0), "caillebotis")
+		for k in range(3):                                 # âme pleine : deux trapèzes et le milieu, tôle de 3 cm
+			var q: Array = [[[-xb, -0.32], [-x_m, -0.95]], [[-x_m, -0.95], [x_m, -0.95]], [[x_m, -0.95], [xb, -0.32]]][k]
+			var nt: int = 1 if k == 1 else 8
+			for j in range(nt):
+				var ua: float = float(j) / nt
+				var ub: float = float(j + 1) / nt
+				var ha: float = -lerpf(float(q[0][1]), float(q[1][1]), (ua + ub) * 0.5)
+				RemonteeKit.boite_en(py, Vector3((float(q[1][0]) - float(q[0][0])) / nt, ha, 0.03), Vector3(lerpf(float(q[0][0]), float(q[1][0]), (ua + ub) * 0.5), y_p - ha * 0.5, sz), m)
+			RemonteeKit.poutre(py, Vector3(float(q[0][0]), y_p + float(q[0][1]), sz), Vector3(float(q[1][0]), y_p + float(q[1][1]), sz), 0.17, 0.03, m)
+		RemonteeKit.poutre(py, Vector3(-xb, y_p, sz), Vector3(xb, y_p, sz), 0.17, 0.03, m)
+		for k2 in range(9):                                # raidisseurs, et les rivets de part et d'autre
+			var xr: float = lerpf(-xb + 0.06, xb - 0.06, float(k2) / 8.0)
+			var hr: float = lerpf(0.95, 0.32, clampf((absf(xr) - x_m) / (xb - x_m), 0.0, 1.0))
+			RemonteeKit.boite_en(py, Vector3(0.10, hr, 0.02), Vector3(xr, y_p - hr * 0.5, sz + signf(sz) * 0.024), m)
+			for kr in range(int(hr / 0.10)):
+				RemonteeKit.cylindre(py, 0.014, 0.010, 0.014, Transform3D(Basis(Vector3.RIGHT, signf(sz) * PI * 0.5), Vector3(xr, y_p - 0.05 - 0.10 * kr, sz + signf(sz) * 0.040)), m, 6)
+		for kl in range(int(2.0 * xb / 0.16)):             # files de rivets des cornières
+			var xl: float = -xb + 0.08 + 0.16 * kl
+			var hl2: float = lerpf(0.95, 0.32, clampf((absf(xl) - x_m) / (xb - x_m), 0.0, 1.0))
+			for yl in [y_p - 0.06, y_p - hl2 + 0.06]:
+				RemonteeKit.cylindre(py, 0.014, 0.010, 0.014, Transform3D(Basis(Vector3.RIGHT, signf(sz) * PI * 0.5), Vector3(xl, yl, sz + signf(sz) * 0.022)), m, 6)
+	RemonteeKit.boite_en(py, Vector3(2.0 * xb, 0.02, 0.84), Vector3(0.0, y_p + 0.01, 0.0), "caillebotis")
+	for sxf in [-1.0, 1.0]:
+		RemonteeKit.boite_en(py, Vector3(0.03, 0.32, 0.84), Vector3(sxf * xb, y_p - 0.16, 0.0), m)
+	var y_h: float = yc + 1.50                             # pointe des cornes
+	var x_h: float = x0 - 0.10
+	var x_c: float = x0 - 0.98                             # leur pied
 	for sx in [-1.0, 1.0]:
-		var s: Node3D = sabot(py, sx, yc, m, 0.36, 0.13, 0.42)
-		# berceau : le sabot repose sur le bout de la poutre par deux goussets, contrefiches sous ses bouts
-		for dz in [-0.42, 0.42]:
-			var haut: Vector3 = s.transform * Vector3(-sx * 0.20, -0.42, dz)
-			RemonteeKit.poutre(py, Vector3(sx * (xb - 0.12), y_p, dz), haut, 0.12, 0.10, m)
-		for z in [-ls * 0.36, ls * 0.36]:
-			var bout: Vector3 = s.transform * Vector3(-sx * 0.24, -0.42 - maxf(py.deviation, 0.004) / ls * z * z * 0.5, z)
-			RemonteeKit.poutre(py, bout, Vector3(sx * (xb - 0.7), y_p - 0.45, signf(z) * 0.42), 0.10, 0.10, m)
-		# corne de treillis : deux montants qui se rejoignent 2,6 m au-dessus des porteurs, penchés vers le dehors ; elle
-		# part en dedans du sabot et passe au-dessus du chariot, hors du bras des cabines
-		var pte: Vector3 = Vector3(sx * (x0 - 0.62), yc + 2.6, 0.0)
-		var pieds: Array = [Vector3(sx * (x0 - 1.55), y_p, -0.40), Vector3(sx * (x0 - 1.55), y_p, 0.40), Vector3(sx * (x0 - 0.95), y_p, 0.0)]
-		for q in pieds:
-			RemonteeKit.poutre(py, q, pte + ((q as Vector3) - (pieds[2] as Vector3)) * 0.12, 0.09, 0.09, m)
-		for k3 in range(1, 7):
-			var u3: float = float(k3) / 7.0
-			var u4: float = float(k3 - 1) / 7.0
-			for f in [[0, 1], [1, 2], [2, 0]]:
-				RemonteeKit.poutre(py, (pieds[f[0]] as Vector3).lerp(pte, u3), (pieds[f[1]] as Vector3).lerp(pte, u4), 0.04, 0.04, m)
-		RemonteeKit.boite_en(py, Vector3(0.24, 0.16, 0.24), pte, m)
-		RemonteeKit.poutre(py, pte + Vector3(0.0, -0.1, 0.0), Vector3(sx * 0.35, y_p, 0.0), 0.06, 0.06, m)
-		# garde-corps de la plate-forme
-		for sz2 in [-0.45, 0.45]:
-			for h in [0.55, 1.05]:
-				RemonteeKit.barre(py, Vector3(sx * 0.35, y_p + h, sz2), Vector3(sx * (x0 - 1.6), y_p + h, sz2), 0.022, m, 6)
-			for xg in [0.35, x0 - 1.6]:
-				RemonteeKit.barre(py, Vector3(sx * xg, y_p, sz2), Vector3(sx * xg, y_p + 1.05, sz2), 0.022, m, 6)
+		var r_t: float = 0.145
+		var s: Node3D = sabot_double(py, sx, yc, r_t, 0.40)
+		var y_t: float = -Telepherique.Y_TRACTEUR_TPH - 0.10 - 2.0 * r_t
+		# chaise noire entre la poutre et le talon du sabot, contrefiches sous ses deux moitiés, tirants au-dessus
+		for dz in [-0.34, 0.34]:
+			var haut: Vector3 = s.transform * Vector3(0.0, y_t, dz)
+			RemonteeKit.poutre(py, Vector3(sx * (xb - 0.25), y_p - 0.14, dz), haut, 0.16, 0.20, "noir_mat")
+		for z in [-ls * 0.40, -ls * 0.22, ls * 0.22, ls * 0.40]:
+			var bout: Vector3 = s.transform * Vector3(-sx * 0.10, y_t - maxf(py.deviation, 0.004) / ls * z * z * 0.5, z)
+			RemonteeKit.poutre(py, bout, Vector3(sx * (xb - 0.55), y_p - 0.24, signf(z) * 0.42), 0.09, 0.09, m if absf(z) > ls * 0.3 else "noir_mat")
+		for zt in [-ls * 0.26, ls * 0.26]:
+			var bt: Vector3 = s.transform * Vector3(-sx * 0.225, y_t + 0.12 - maxf(py.deviation, 0.004) / ls * zt * zt * 0.5, zt)
+			RemonteeKit.barre(py, bt, Vector3(sx * x_c, y_p + 0.10, signf(zt) * 0.38), 0.035, m, 8)
+		# corne : deux membrures qui se rejoignent en pointe au droit du porteur, lacées ; œil de levage en tête
+		var pte: Vector3 = Vector3(sx * x_h, y_h, 0.0)
+		var p_a: Vector3 = Vector3(sx * x_c, y_p, -0.40)
+		var p_b: Vector3 = Vector3(sx * x_c, y_p, 0.40)
+		var av: Vector3 = Vector3(0, 0, 0.055)
+		for q2 in [[p_a, pte - av], [p_b, pte + av]]:
+			RemonteeKit.poutre(py, q2[0], q2[1], 0.11, 0.09, m)
+			RemonteeKit.boite_en(py, Vector3(0.26, 0.05, 0.22), (q2[0] as Vector3) + Vector3(0, 0.03, 0), m)
+		for k3 in range(1, 8):
+			var u3: float = float(k3) / 8.0
+			var u4: float = float(k3 - 1) / 8.0
+			RemonteeKit.poutre(py, p_a.lerp(pte - av, u3), p_b.lerp(pte + av, u3), 0.045, 0.045, m)
+			RemonteeKit.poutre(py, p_a.lerp(pte - av, u4 if k3 % 2 else u3), p_b.lerp(pte + av, u3 if k3 % 2 else u4), 0.035, 0.035, m)
+		RemonteeKit.boite_en(py, Vector3(0.14, 0.20, 0.20), pte, m)
+		RemonteeKit.cylindre(py, 0.045, 0.045, 0.24, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), pte + Vector3(0, 0.02, 0)), "acier_noir", 12)
+		# traverse de tête et diagonale, à 86 % de la corne
+		var pt1: Vector3 = Vector3(sx * lerpf(x_c, x_h, 0.86), lerpf(y_p, y_h, 0.86), 0.0)
+		RemonteeKit.poutre(py, pt1, Vector3(0, pt1.y, 0), 0.09, 0.08, m)
+		RemonteeKit.poutre(py, pt1, Vector3(sx * 0.34, y_p + 0.05, 0.0), 0.08, 0.08, m)
+		RemonteeKit.boite_en(py, Vector3(0.26, 0.24, 0.02), pt1 + Vector3(-sx * 0.05, -0.06, 0.055), m)
+		RemonteeKit.poutre(py, Vector3(sx * 0.14, y_p, 0.0), Vector3(sx * 0.14, pt1.y + 0.05, 0.0), 0.08, 0.08, m)       # montant du milieu
+		RemonteeKit.boite_en(py, Vector3(0.24, 0.20, 0.30), Vector3(sx * 0.16, y_p + 0.10, 0.0), m)
+		# garde-corps à trois lisses, un panneau par côté, ouvert au milieu pour l'échelle ; lisse basse en plinthe
+		var xg0: float = 0.34
+		for sz2 in [-0.46, 0.46]:
+			for h in [0.10, 0.48, 0.86, 1.06]:
+				# (la lisse s'arrête à la corne, qui penche vers le dehors)
+				var xg2: float = lerpf(x_c, x_h, clampf(h / (y_h - y_p), 0.0, 1.0)) - 0.03
+				RemonteeKit.barre(py, Vector3(sx * xg0, y_p + h, sz2), Vector3(sx * xg2, y_p + h, sz2 * (1.0 - h / (y_h - y_p) * 0.35)), 0.020 if h > 0.9 or h < 0.2 else 0.017, m, 6)
+			for xg in [xg0, (xg0 + x_c) * 0.5, x_c - 0.06]:
+				RemonteeKit.barre(py, Vector3(sx * xg, y_p, sz2), Vector3(sx * xg, y_p + 1.06, sz2), 0.022, m, 6)
 	# tour : gabarit des cabines (paroi intérieure à x0 − 1,25, de 3,1 à 5,8 m sous les porteurs) laissé libre
 	var yt: float = y_p - 0.95
-	var y_g: float = yc - 4.6                              # milieu de l'anneau de guidage
-	var xg1: float = maxf(x0 - 1.62, 0.55)                 # demi-largeur dehors de l'anneau
+	var y_g: float = yc - 4.6                              # milieu des tôles de guidage
+	var xg1: float = maxf(x0 - 1.62, 0.55)                 # leur demi-largeur dehors
 	var y_l: float = yc - 6.2                              # en dessous des cabines, la tour s'évase
-	var ht: float = 0.62                                  # demi-côté en tête
+	var ht: float = 0.66                                  # demi-côté en tête
 	var demi := func(y: float) -> Vector2:
 		var hl: float = maxf(xg1 - 0.22, ht)
 		if y >= y_l:
 			var u: float = clampf((yt - y) / maxf(yt - y_l, 0.1), 0.0, 1.0)
-			return Vector2(lerpf(ht, hl, u), lerpf(ht, 1.15, u))
-		return Vector2(hl + (y_l - y) * 0.30, 1.15 + (y_l - y) * 0.27)
+			return Vector2(lerpf(ht, hl, u), lerpf(0.52, 1.10, u))
+		return Vector2(hl + (y_l - y) * 0.32, 1.10 + (y_l - y) * 0.27)
 	var coins: Array = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 	var niv: Array = [yt]
 	var y: float = yt
 	while y > 0.6:
-		y -= 1.5 if y > y_l + 0.2 else 2.1
+		y -= 1.4 if y > y_l + 0.2 else 2.1
 		if absf(y - y_l) < 0.7:
 			y = y_l
 		niv.append(maxf(y, 0.0))
 	var pt := func(c: Vector2, yy: float) -> Vector3:
 		var h: Vector2 = demi.call(yy)
 		return Vector3(c.x * h.x, yy, c.y * h.y)
+	# membrure : deux cornières dos à dos, l'une dans chaque face
+	var membrure := func(c: Vector2, a: Vector3, b: Vector3) -> void:
+		RemonteeKit.poutre(py, a + Vector3(-c.x * 0.075, 0, 0), b + Vector3(-c.x * 0.075, 0, 0), 0.17, 0.022, m, Vector3.BACK)
+		RemonteeKit.poutre(py, a + Vector3(0, 0, -c.y * 0.075), b + Vector3(0, 0, -c.y * 0.075), 0.17, 0.022, m, Vector3.RIGHT)
 	for c in coins:
 		for k4 in range(niv.size() - 1):
-			RemonteeKit.poutre(py, pt.call(c, niv[k4]), pt.call(c, niv[k4 + 1]), 0.18, 0.18, m)
-		# pied : la membrure descend jusqu'au terrain, sur son massif de béton
+			membrure.call(c, pt.call(c, niv[k4]), pt.call(c, niv[k4 + 1]))
+			# gousset rivé au nœud, dans les deux faces
+			var g0: Vector3 = pt.call(c, niv[k4 + 1])
+			RemonteeKit.boite_en(py, Vector3(0.34, 0.34, 0.014), g0 + Vector3(-c.x * 0.14, 0.02, c.y * 0.016), m)
+			RemonteeKit.boite_en(py, Vector3(0.014, 0.34, 0.34), g0 + Vector3(c.x * 0.016, 0.02, -c.y * 0.14), m)
+			for kg2 in range(6):
+				var dg: Vector2 = Vector2(-0.07 - 0.07 * (kg2 % 3), 0.10 if kg2 < 3 else -0.06)
+				RemonteeKit.cylindre(py, 0.014, 0.010, 0.014, Transform3D(Basis(Vector3.RIGHT, c.y * PI * 0.5), g0 + Vector3(c.x * dg.x, dg.y, c.y * 0.030)), m, 6)
+				RemonteeKit.cylindre(py, 0.014, 0.010, 0.014, Transform3D(Basis(Vector3.FORWARD, c.x * PI * 0.5), g0 + Vector3(c.x * 0.030, dg.y, c.y * dg.x)), m, 6)
+		# pied : la membrure descend jusqu'au terrain, sur son socle de béton en pyramide tronquée
 		# (point où la membrure, prolongée, touche le terrain : au-dessus du pied à l'amont, en dessous à l'aval)
 		var y_sol: float = 0.0
 		var p0: Vector3 = pt.call(c, 0.0)
 		for it in range(12):
 			y_sol = lerpf(y_sol, py._sol(p0.x, p0.z), 0.6)
 			p0 = pt.call(c, y_sol)
-		if y_sol < 0.0:
-			RemonteeKit.poutre(py, pt.call(c, 0.0), p0, 0.18, 0.18, m)
-		RemonteeKit.boite_en(py, Vector3(0.95, 1.6, 0.95), Vector3(p0.x, y_sol - 0.45, p0.z), "beton")
-		RemonteeKit.boite_en(py, Vector3(0.42, 0.06, 0.42), Vector3(p0.x, y_sol + 0.38, p0.z), m)
+		var y_s: float = y_sol + 0.75                      # dessus du socle
+		if y_s < 0.0:
+			membrure.call(c, pt.call(c, 0.0), pt.call(c, y_s))
+		var ps: Vector3 = pt.call(c, y_s)
+		RemonteeKit.cylindre(py, 1.15, 0.52, 2.5, Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(ps.x, y_s - 1.25, ps.z)), "beton", 4)
+		RemonteeKit.boite_en(py, Vector3(0.46, 0.05, 0.46), ps + Vector3(0, 0.02, 0), m)
+		for kb in range(4):
+			RemonteeKit.cylindre(py, 0.022, 0.022, 0.12, Transform3D(Basis.IDENTITY, ps + Vector3(-0.17 if kb % 2 else 0.17, 0.07, -0.17 if kb < 2 else 0.17)), "rouille_mate", 6)
 	for k5 in range(niv.size() - 1):
 		for f2 in range(4):
 			var c0: Vector2 = coins[f2]
 			var c1: Vector2 = coins[(f2 + 1) % 4]
-			RemonteeKit.poutre(py, pt.call(c0, niv[k5 + 1]), pt.call(c1, niv[k5 + 1]), 0.10, 0.10, m)
-			RemonteeKit.poutre(py, pt.call(c0, niv[k5]), pt.call(c1, niv[k5 + 1]), 0.07, 0.07, m)
-			RemonteeKit.poutre(py, pt.call(c1, niv[k5]), pt.call(c0, niv[k5 + 1]), 0.07, 0.07, m)
-	# anneau de guidage : deux tôles cintrées, une par voie, qui se rejoignent aux bouts, couchées dans la pente
-	var lg: float = minf(ls * 0.5 + 0.4, 3.4)
+			RemonteeKit.poutre(py, pt.call(c0, niv[k5 + 1]), pt.call(c1, niv[k5 + 1]), 0.10, 0.08, m)
+			RemonteeKit.poutre(py, pt.call(c0, niv[k5]), pt.call(c1, niv[k5 + 1]), 0.075, 0.05, m)
+			RemonteeKit.poutre(py, pt.call(c1, niv[k5]), pt.call(c0, niv[k5 + 1]), 0.075, 0.05, m)
+			var mil: Vector3 = ((pt.call(c0, niv[k5]) as Vector3) + pt.call(c1, niv[k5]) + pt.call(c0, niv[k5 + 1]) + pt.call(c1, niv[k5 + 1])) * 0.25
+			RemonteeKit.boite_en(py, Vector3(0.20, 0.20, 0.10) if f2 % 2 == 0 else Vector3(0.10, 0.20, 0.20), mil, m)
+	# tôles de guidage : une par voie, haute d'un mètre, cintrée, couchée dans la pente ; leurs bouts rentrent vers l'axe
+	# sans se toucher (l'échelle passe entre les deux), raidies par trois cornières au dos
+	var lg: float = minf(ls * 0.5 + 0.9, 3.9)
 	var tp: float = tan(py.pente)
 	var k_y := func(z: float) -> float: return y_g - z * tp
+	var ht_g: float = 0.98
 	for sx2 in [-1.0, 1.0]:
-		var av: Vector3 = Vector3.ZERO
-		for i3 in range(19):
-			var a3: float = lerpf(-PI * 0.5, PI * 0.5, float(i3) / 18.0)
+		var arc: PackedVector3Array = PackedVector3Array()
+		for i3 in range(21):
+			var a3: float = lerpf(-PI * 0.5, PI * 0.5, float(i3) / 20.0)
 			var pz: float = lg * sin(a3)
-			var px: float = sx2 * xg1 * pow(maxf(cos(a3), 0.0), 0.55)
+			var px: float = sx2 * (0.26 + (xg1 - 0.26) * pow(maxf(cos(a3), 0.0), 0.55))
 			var q3: Vector3 = Vector3(px, k_y.call(pz), pz)
-			if i3 > 0:
-				RemonteeKit.poutre(py, av, q3, 0.03, 0.62, tole)
-				for dy in [-0.27, 0.27]:
-					RemonteeKit.poutre(py, av + Vector3(-sx2 * 0.05, dy, 0), q3 + Vector3(-sx2 * 0.05, dy, 0), 0.08, 0.05, m)
-			av = q3
-		for zb in [-lg * 0.55, 0.0, lg * 0.55]:            # bras horizontaux qui le tiennent à la tour
-			var xb2: float = sx2 * xg1 * pow(cos(asin(zb / lg)), 0.55)
-			var yb: float = k_y.call(zb)
-			var hy: Vector2 = demi.call(yb)
-			RemonteeKit.poutre(py, Vector3(xb2 - sx2 * 0.06, yb, zb), Vector3(sx2 * hy.x, yb, clampf(zb, -hy.y, hy.y)), 0.09, 0.09, m)
+			arc.append(q3)
+		ChariotRivete.ruban(py, arc, ht_g, 0.012, "tole_guide")
+		for dy in [-0.45, 0.0, 0.45]:
+			var nerf: PackedVector3Array = PackedVector3Array()
+			for q4 in arc:
+				nerf.append(q4 + Vector3(-sx2 * 0.012, dy, 0))
+			ChariotRivete.ruban(py, nerf, 0.05, 0.055, m)
+		for zb in [-lg * 0.55, 0.0, lg * 0.55]:            # bras horizontaux qui la tiennent à la tour, en haut et en bas
+			var xb2: float = sx2 * (0.26 + (xg1 - 0.26) * pow(cos(asin(zb / lg)), 0.55))
+			for dyb in [-0.36, 0.36]:
+				var yb: float = float(k_y.call(zb)) + dyb
+				var hy: Vector2 = demi.call(yb)
+				RemonteeKit.poutre(py, Vector3(xb2 - sx2 * 0.05, yb, zb), Vector3(sx2 * hy.x, yb, clampf(zb, -hy.y, hy.y)), 0.08, 0.08, m)
+	# longue barre claire en travers, sous le passage des cabines, et ses deux jambes de force
+	var y_b: float = y_l - 0.35
+	var z_b: float = -float((demi.call(y_b) as Vector2).y) - 0.10
+	RemonteeKit.poutre(py, Vector3(-x0 - 1.30, y_b, z_b), Vector3(x0 + 1.30, y_b, z_b), 0.12, 0.12, "tole_guide")
+	for sx4 in [-1.0, 1.0]:
+		var y_j: float = y_b - 1.7
+		if y_j > 0.3:
+			RemonteeKit.poutre(py, Vector3(sx4 * (x0 - 0.35), y_b, z_b), Vector3(sx4 * float((demi.call(y_j) as Vector2).x), y_j, -float((demi.call(y_j) as Vector2).y)), 0.08, 0.08, m)
 	# échelle, dans la tour, jusqu'à la plate-forme
 	py._echelle(Vector3(0.0, 0.4, 0.30), Vector3(0.0, y_p, 0.30))
 

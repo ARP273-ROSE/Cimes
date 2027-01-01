@@ -1396,6 +1396,17 @@ func aller_a_remontee(lg: LigneRemontee) -> void:
 	# (lignes à plusieurs tronçons : en bas du premier)
 	while lg.lien(true) != null and lg.lien(true) != lg:
 		lg = lg.lien(true)
+	# gare bâtie par la station, dont l'édifice donne le point d'arrivée : sur son parvis, face à l'entrée (à côté du
+	# quai, on se retrouvait coincé entre deux murs — téléphérique, retour d'essai du 01/01/2027)
+	var ed: Node = get_node_or_null("Edifices")
+	var dl: Variant = ed.get("departs_lignes") if ed != null else null
+	if dl is Dictionary and (dl as Dictionary).has(String(lg.name)):
+		var da: Array = dl[String(lg.name)]
+		aller_a_point(da[0], da[1], lg.nom_ligne)
+		if remontees != null:
+			remontees.deposer_vers(lg, skieur.global_position)
+		commandes_skieur.message("Au pied de : %s" % lg.nom_ligne, 4.0)
+		return
 	if skieur_auto != null:
 		skieur_auto.arreter()
 		skieur_auto = null

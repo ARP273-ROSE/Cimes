@@ -156,6 +156,8 @@ var _horl_local: Array = []                # édifice en cours : [repère du cad
 const TEXTE_MAX: int = 60
 var departs: Array = []                    # points de départ : [position (monde), cap du regard (rad), nom]
 var _dep_local: Array = []
+## Lignes dont un édifice donne le point d'arrivée (pièce « depart » à clé « ligne ») : nom de la ligne -> [position, cap].
+var departs_lignes: Dictionary = {}
 var chemins: Array = []                    # pièces « chemin » (bancs) : [nom, [points, monde]]
 var origine_chemins: Vector3 = Vector3.ZERO
 var _chem_local: Array = []
@@ -533,6 +535,8 @@ func _etape_poser(d: Dictionary, seul: int, ctx: Dictionary, main: Node, relief:
 		if departs.size() < DEPARTS_MAX:
 			var vu: Vector3 = noeud.transform.basis * Vector3(cos(float(dp[1])), 0.0, sin(float(dp[1])))
 			departs.append([noeud.transform * (dp[0] as Vector3), atan2(-vu.x, -vu.z), dp[2]])
+			if String(dp[3]) != "":
+				departs_lignes[String(dp[3])] = [departs[-1][0], departs[-1][1]]
 	edifices.append({"cle": _nom(d.get("cle")), "noeud": noeud, "pieces": n_pieces, "triangles": F.triangles(surfaces) + tri_rochers})
 
 
@@ -1302,7 +1306,7 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			if not (p.get("nom") is String) or String(p["nom"]).strip_edges() == "" or String(p["nom"]).length() > 60:
 				return false
 			_dep_local.append([c, deg_to_rad(float(p["vers"])) if _nombre(p.get("vers"), -360.0, 360.0) else 0.0,
-				String(p["nom"]).strip_edges()])
+				String(p["nom"]).strip_edges(), _nom(p.get("ligne"))])
 		_:
 			return false
 	return true

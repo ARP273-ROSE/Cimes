@@ -508,65 +508,6 @@ static func _plat(v: Node3D, a: Vector3, b: Vector3, l: float, m: String, hors: 
 	RemonteeKit.caisson(v, PackedVector3Array([a, b]), l, l, e, m, hors)
 
 
-## Chariot bordeaux du n° 2 (photos) : la poutre est à hauteur des galets, haute à la tête et fine à ses bouts, qui
-## portent chacun un second longeron bas d'où sortent les galets ; plaques de bout, butoir orange à l'amont. Huit
-## galets par paires, longueur 3,3 m, comme avant (CabineMonoporteur._chariot_huit). Cotes ESTIMÉES sur photo.
-static func chariot(v: VehiculeRemontee, ch: Node3D, c: float) -> void:
-	var m: String = "bordeaux_sancy"
-	var r: float = 0.125
-	var e: float = 0.36
-	var yg: float = r + PyloneRemontee.R_CABLE
-	var ax: Basis = Basis(Vector3.FORWARD, PI * 0.5)
-	for z0 in [-1.20, -0.52, 0.52, 1.20]:
-		var pn: Node3D = v._paire_tph(ch, 0.0, z0, e)
-		for sj in [-1.0, 1.0]:
-			CabineMonoporteur._galet_voile(v, pn, Vector3(0, yg, sj * e * 0.5), r)
-		for sf in [-1.0, 1.0]:
-			RemonteeKit.boite_en(pn, Vector3(0.018, 0.10, e + 0.20), Vector3(sf * 0.080, yg - 0.03, 0), m)
-		RemonteeKit.cylindre(pn, 0.030, 0.030, 0.30, Transform3D(ax, Vector3(0, yg - 0.03, 0)), "acier", 10)
-	for sp in [-1.0, 1.0]:
-		for sf2 in [-1.0, 1.0]:
-			# poutre maîtresse en fuseau : de la tête (0,46 m) à son bout (0,17 m)
-			_plat2(ch, Vector3(sf2 * 0.150, 0.265, 0), Vector3(sf2 * 0.150, 0.265, sp * 0.24), 0.46, 0.46, 0.035, m)
-			_plat2(ch, Vector3(sf2 * 0.150, 0.265, sp * 0.24), Vector3(sf2 * 0.150, 0.130, sp * 1.10), 0.46, 0.17, 0.035, m)
-			# second longeron, bas, jusqu'à la plaque de bout ; ses deux semelles
-			_plat2(ch, Vector3(sf2 * 0.118, 0.115, sp * 0.86), Vector3(sf2 * 0.118, 0.115, sp * 1.62), 0.13, 0.13, 0.024, m)
-			RemonteeKit.boite_en(ch, Vector3(0.055, 0.014, 0.70), Vector3(sf2 * 0.140, 0.178, sp * 1.27), m)
-			RemonteeKit.boite_en(ch, Vector3(0.055, 0.014, 0.70), Vector3(sf2 * 0.140, 0.052, sp * 1.27), m)
-			# gros axes apparents et boulons
-			for q in [Vector2(0.55, 0.20), Vector2(1.20, 0.115)]:
-				RemonteeKit.cylindre(ch, 0.036, 0.036, 0.03, Transform3D(ax, Vector3(sf2 * 0.176, q.y, sp * q.x)), "acier", 10)
-			for kb in range(4):
-				RemonteeKit.cylindre(ch, 0.013, 0.013, 0.02, Transform3D(ax, Vector3(sf2 * 0.172, 0.16 - 0.02 * (kb % 2), sp * (0.82 + 0.07 * kb))), "acier", 6)
-			# étrier de garde-câble sous la poutre, de part et d'autre du porteur
-			RemonteeKit.boite_en(ch, Vector3(0.016, 0.16, 0.15), Vector3(sf2 * 0.066, -0.01, sp * 0.80), m)
-			RemonteeKit.boite_en(ch, Vector3(0.016, 0.15, 0.13), Vector3(sf2 * 0.066, 0.0, sp * 1.53), m)
-		# dessus de la tête, mâchoires du frein
-		RemonteeKit.boite_en(ch, Vector3(0.30, 0.03, 0.26), Vector3(0, 0.485, sp * 0.12), m)
-		RemonteeKit.caisson(ch, PackedVector3Array([Vector3(0, 0.485, sp * 0.24), Vector3(0, 0.345, sp * 0.68)]), 0.03, 0.03, 0.30, m, Vector3.RIGHT)
-		for sm in [-1.0, 1.0]:
-			RemonteeKit.boite_en(ch, Vector3(0.045, 0.11, 0.24), Vector3(sm * 0.060, 0.015, sp * 0.20), "peinture_anthracite")
-			# axe et levier noir du frein à main, au flanc de la poutre
-			var pl: Vector3 = Vector3(sm * 0.215, 0.33, sp * 0.46)
-			RemonteeKit.cylindre(ch, 0.045, 0.045, 0.10, Transform3D(ax, pl), "noir_mat", 12)
-			RemonteeKit.barre(ch, pl + Vector3(sm * 0.04, 0, 0), pl + Vector3(sm * 0.04, -0.26, sp * -0.06), 0.018, "noir_mat", 6)
-		# plaque de bout et butoir
-		RemonteeKit.boite_en(ch, Vector3(0.32, 0.36, 0.05), Vector3(0, 0.215, sp * 1.645), m)
-		RemonteeKit.boite_en(ch, Vector3(0.18, 0.13, 0.08), Vector3(0, 0.30, sp * 1.71), "orange_sabot" if sp < 0.0 else "noir_mat")
-	# flasques vers l'attache des deux tracteurs, mordache claire, culots
-	var yt: float = -Telepherique.Y_TRACTEUR_TPH
-	for sl in [-1.0, 1.0]:
-		RemonteeKit.boite_en(ch, Vector3(0.030, 0.12 - (yt - 0.05), 0.40), Vector3(sl * 0.185, (0.12 + yt - 0.05) * 0.5, 0), m)
-	RemonteeKit.boite_en(ch, Vector3(0.40, 0.10, 0.62), Vector3(0, yt, 0), "alu_pince")
-	for xt in [-Telepherique.E_TRACTEURS, Telepherique.E_TRACTEURS]:
-		for st in [-1.0, 1.0]:
-			RemonteeKit.cylindre(ch, 0.026, 0.05, 0.30, Transform3D(Basis(Vector3.RIGHT, st * PI * 0.5), Vector3(xt, yt, st * 0.46)), "noir_mat", 10)
-
-
-static func _plat2(n: Node3D, a: Vector3, b: Vector3, l0: float, l1: float, e: float, m: String) -> void:
-	RemonteeKit.caisson(n, PackedVector3Array([a, b]), l0, l1, e, m, Vector3.RIGHT)
-
-
 ## Suspente du n° 2 (photos) : quatre membrures claires, en A sur chaque flanc, sommet au gros palier du chariot, de
 ## part et d'autre du porteur (ligne sans pylône). Une croix en bas, UNE tôle au tiers, un V renversé au-dessus, une
 ## ceinture sous la nacelle ; plus haut, les membrures seules. Nacelle collée au flanc extérieur, contre le chariot ;

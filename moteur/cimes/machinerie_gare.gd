@@ -4,7 +4,7 @@ extends Node3D
 ## le rayon, l'axe, le rapport et la ligne de chaque organe viennent des données de la station.
 ##   poulie       c (centre), axe [x, y, z], r (rayon dessiné, m), r_cable (rayon d'enroulement, défaut r), rapport
 ##                (tours de l'organe par tour de la poulie d'enroulement, signé : réducteur, sens), l (épaisseur d'une
-##                roue, longueur d'un arbre), style (roue, disque, arbre), m, ligne (clé de la remontée), cote (−1, 1 :
+##                roue, longueur d'un arbre), style (roue, disque, arbre, fenetres, trous, nervures), m, ligne (clé de la remontée), cote (−1, 1 :
 ##                côté, en x du repère de la LIGNE, du brin de référence).
 ##                Vitesse angulaire autour de `axe` (règle de la main droite) : ω = rapport · v / r_cable, v vitesse du
 ##                brin de référence vers l'amont (vitesse_cable(cote) de la ligne, > 0 quand la cabine de cette voie
@@ -18,7 +18,8 @@ extends Node3D
 const F: GDScript = preload("res://cimes/formes.gd")
 const PORTEE: float = 400.0
 const BRINS: Array = ["porteur", "tracteur"]
-const STYLES: Array = ["roue", "disque", "arbre"]
+const STYLES: Array = ["roue", "disque", "arbre", "fenetres", "trous", "nervures"]
+const COTES_ROUE: int = 48
 
 var main: Node = null
 var _mats: Dictionary = {}
@@ -130,6 +131,8 @@ func ajouter_poulie(e: Array, m: String) -> void:
 				var xr: Transform3D = Transform3D(Basis(Vector3.UP, TAU * k / 6.0), Vector3.ZERO)
 				F.boite(F.surf(s, "mach_repere" if k == 0 else m), Vector3(r * 0.12, -ep * 0.55, -rj * 0.6), Vector3(r - rj + 0.01, ep * 0.55, rj * 0.6), xr)
 			F.cylindre(F.surf(s, m), id, r * 0.16, r * 0.16, -ep * 1.5, ep * 1.5, 20)
+		"fenetres", "trous", "nervures":
+			_roue_pleine(s, m, r, l, String(e[6]))
 		"disque":
 			F.cylindre(F.surf(s, m), id, r, r, -l * 0.5, l * 0.5, 32)
 			F.boite(F.surf(s, "mach_repere"), Vector3(r * 0.25, -l * 0.5 - 0.004, -r * 0.07), Vector3(r * 0.96, l * 0.5 + 0.004, r * 0.07))
@@ -143,6 +146,75 @@ func ajouter_poulie(e: Array, m: String) -> void:
 	var x0: Transform3D = _repere(e[0], e[1])
 	var mi: MeshInstance3D = _poser(s, x0)
 	_roues.append([mi, String(e[7]), float(e[4]) / float(e[3]), x0.basis, 0.0, float(e[3]), float(e[4]), float(e[8])])
+
+
+## Roue en tôle à deux gorges (une par câble tracteur), voile plein percé, d'après photos de salles des machines :
+##   fenetres  huit fenêtres en trapèze ; trous  huit trous ronds ; nervures  six grands trous ronds, une nervure entre eux.
+## r : fond des gorges ; l : largeur de la jante.
+func _roue_pleine(s: Dictionary, m: String, r: float, l: float, style: String) -> void:
+	var sm: Object = F.surf(s, m)
+	var id: Transform3D = Transform3D.IDENTITY
+	# jante : joues, gorges à ±0,35 l, cordon entre elles
+	var prof: Array = [[-0.50, 0.035], [-0.42, 0.035], [-0.35, 0.0], [-0.27, 0.022], [0.27, 0.022], [0.35, 0.0], [0.42, 0.035], [0.50, 0.035]]
+	if l < 0.20:                                       # roue étroite : une seule gorge
+		prof = [[-0.50, 0.035], [-0.34, 0.035], [-0.15, 0.0], [0.15, 0.0], [0.34, 0.035], [0.50, 0.035]]
+	for k in range(prof.size() - 1):
+		var fond: bool = absf(float(prof[k][1]) + float(prof[k + 1][1])) < 0.001 or l >= 0.20 and absf(absf(float(prof[k][0]) + float(prof[k + 1][0])) * 0.5 - 0.35) < 0.06
+		F.cylindre(F.surf(s, "mach_acier" if fond else m), id, r + float(prof[k][1]), r + float(prof[k + 1][1]), float(prof[k][0]) * l, float(prof[k + 1][0]) * l, COTES_ROUE, 0)
+	var ri: float = r - maxf(r * 0.07, 0.06)
+	var ep: float = l * 0.10
+	for k in range(COTES_ROUE):
+		var d0: Vector3 = Vector3(cos(TAU * k / COTES_ROUE), 0.0, sin(TAU * k / COTES_ROUE))
+		var d1: Vector3 = Vector3(cos(TAU * (k + 1) / COTES_ROUE), 0.0, sin(TAU * (k + 1) / COTES_ROUE))
+		for sy in [-1.0, 1.0]:
+			var hb: Vector3 = Vector3(0, sy * l * 0.5, 0)
+			F.quad_vers(sm, d0 * ri + hb, d1 * ri + hb, d1 * (r + 0.035) + hb, d0 * (r + 0.035) + hb, Vector3(0, sy, 0))
+			F.quad_vers(sm, d0 * ri + hb, d1 * ri + hb, d1 * ri + Vector3(0, sy * ep, 0), d0 * ri + Vector3(0, sy * ep, 0), -(d0 + d1))
+	# voile : une part par ouverture, coupée en deux dans l'axe de l'ouverture (chaque moitié n'a qu'une échancrure)
+	var n: int = 6 if style == "nervures" else 8
+	for k in range(n):
+		var a: float = TAU * k / n
+		var trou: PackedVector2Array = PackedVector2Array()
+		if style == "fenetres":
+			for q in [Vector2(0.34, -0.055), Vector2(0.72, -0.15), Vector2(0.76, -0.13), Vector2(0.77, 0.0), Vector2(0.76, 0.13), Vector2(0.72, 0.15), Vector2(0.34, 0.055), Vector2(0.31, 0.0)]:
+				trou.append((q * r).rotated(a))
+		else:
+			var rt: float = r * (0.19 if n == 6 else 0.135)
+			var c0: Vector2 = Vector2(r * (0.60 if n == 6 else 0.68), 0.0).rotated(a)
+			for j in range(20):
+				trou.append(c0 + Vector2(rt, 0.0).rotated(TAU * j / 20.0))
+		for dm in [-1.0, 1.0]:
+			var part: PackedVector2Array = PackedVector2Array([Vector2.ZERO])
+			var pas: int = COTES_ROUE / n / 2
+			for i in range(pas + 1):
+				part.append(Vector2(ri + 0.004, 0.0).rotated(a + dm * PI / n * float(i) / pas))
+			for reste in Geometry2D.clip_polygons(part, trou):
+				var ix: PackedInt32Array = Geometry2D.triangulate_polygon(reste)
+				for t in range(0, ix.size(), 3):
+					for sy2 in [-1.0, 1.0]:
+						F.tri_vers(sm, _v(reste[ix[t]], sy2 * ep), _v(reste[ix[t + 1]], sy2 * ep), _v(reste[ix[t + 2]], sy2 * ep), Vector3(0, sy2, 0))
+		var cen: Vector2 = Vector2.ZERO
+		for q2 in trou:
+			cen += q2 / float(trou.size())
+		for j2 in range(trou.size()):                      # chant de l'ouverture
+			var p0: Vector2 = trou[j2]
+			var p1: Vector2 = trou[(j2 + 1) % trou.size()]
+			F.quad_vers(F.surf(s, "mach_acier" if style == "nervures" else m), _v(p0, -ep), _v(p1, -ep), _v(p1, ep), _v(p0, ep), _v(cen - (p0 + p1) * 0.5, 0.0))
+		if style == "nervures":
+			for sy3 in [-1.0, 1.0]:
+				var xn: Transform3D = Transform3D(Basis(Vector3.UP, a + PI / n), Vector3.ZERO)
+				F.boite(sm, Vector3(r * 0.18, sy3 * (ep + l * 0.11) - l * 0.11, -0.018), Vector3(ri, sy3 * (ep + l * 0.11) + l * 0.11, 0.018), xn)
+	# moyeu, boulons, bout d'arbre ; un repère clair sur la jante : le tour se compte à l'œil
+	F.cylindre(sm, id, r * 0.17, r * 0.17, -l * 0.62, l * 0.62, 24)
+	F.cylindre(F.surf(s, "mach_acier"), id, r * 0.075, r * 0.075, -l * 0.95, l * 0.95, 16)
+	for kb in range(8):
+		var vb: Vector2 = Vector2(r * 0.13, 0.0).rotated(TAU * kb / 8.0)
+		F.cylindre(F.surf(s, "mach_acier"), Transform3D(Basis.IDENTITY, _v(vb, 0.0)), 0.018, 0.018, -l * 0.66, l * 0.66, 6)
+	F.boite(F.surf(s, "mach_repere"), Vector3(ri + 0.01, -l * 0.5 - 0.003, -0.05), Vector3(r + 0.01, l * 0.5 + 0.003, 0.05))
+
+
+static func _v(p: Vector2, y: float) -> Vector3:
+	return Vector3(p.x, y, p.y)
 
 
 func ajouter_contrepoids(e: Array, m: String) -> void:

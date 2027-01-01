@@ -43,10 +43,56 @@ GARES = {
     "s2_amont": dict(nez=(246.4, 274.81), fond=(-0.0839, 0.9965), y=1778.2, voie=6.0, H=5.96),
     "s1_amont": dict(nez=(258.2, 279.11), fond=(-0.2515, 0.9679), y=1778.2, voie=5.4, H=5.66, bw=1.24),
 }
-# pente du porteur qui sort de la gare aval (m par m, à vide)
-PENTE_AVAL = {"s2_aval": 0.32, "s1_aval": 0.37}
-# poulie de renvoi des tracteurs de l'ancien, gare amont : recul du quai, hauteur de l'axe
-RENVOI_S1 = (6.4, 7.2)
+# pente du porteur derrière la cabine à quai (m par m, à vide, vers le fond de la gare), mesurée : banc_fonds_cables.gd
+PENTES = {"s2_aval": -0.3010, "s1_aval": -0.3760, "s2_amont": 0.5650, "s1_amont": 0.4073}
+PENTE_AVAL = {"s2_aval": 0.301, "s1_aval": 0.376}
+DY_TRACTEUR = 0.32                                            # tracteurs sous le porteur (Y_TRACTEUR_TPH du jeu)
+R_CABLE = 0.02
+
+
+def enrouler(gare, dy, suite):
+    """Tracé d'un câble derrière la cabine : il arrive droit dans la pente du porteur (dy m dessous) et passe SUR des
+    poulies ou des selles, toujours à leur tangente : aucun coude sans appui. suite : ("roue", z, R) pour la première,
+    posée sous le câble, puis ("roue", z, R, y) ou ("point", z, y). Rend les centres, et les points [recul, hauteur]."""
+    h0, p = GARES[gare]["H"] - dy, PENTES[gare]
+    a = math.atan(p)
+    _, zc, rr = suite[0]
+    rr += R_CABLE
+    yc = h0 + p * (zc - rr * math.sin(a)) - rr * math.cos(a)
+    centres, pts = [(zc, round(yc, 3))], [[round(zc - rr * math.sin(a), 3)]]
+    for s in suite[1:]:
+        r1 = s[2] + R_CABLE if s[0] == "roue" else 0.0
+        z1, y1 = s[1], (s[3] if s[0] == "roue" else s[2])
+        d = math.hypot(z1 - zc, y1 - yc)
+        b = math.atan2(y1 - yc, z1 - zc) - math.asin((rr - r1) / d)          # pente du brin suivant (tangente commune)
+        while b > a + 1e-6:
+            b -= 2 * math.pi
+        n = max(1, math.ceil((a - b) / math.radians(7.0)))
+        for k in range(1, n + 1):
+            t = a + (b - a) * k / n
+            pts.append([round(zc - rr * math.sin(t), 3), round(yc + rr * math.cos(t), 3)])
+        if s[0] == "roue":
+            pts.append([round(z1 - r1 * math.sin(b), 2), round(y1 + r1 * math.cos(b), 2)])
+            centres.append((z1, y1))
+        else:
+            pts.append([z1, y1])
+        zc, yc, rr, a = z1, y1, r1, b
+    return centres, pts
+
+
+def trace(gare, cable):
+    """Les organes sur lesquels passe chaque câble dans sa gare."""
+    return enrouler(gare, DY_TRACTEUR if cable == "tracteur" else 0.0, {
+        ("s2_aval", "tracteur"): (("roue", 14.6, 1.45), ("point", 9.6, -2.3)),
+        ("s1_aval", "porteur"): (("roue", 12.0, 1.1), ("point", 13.12, -0.8)),
+        ("s1_aval", "tracteur"): (("roue", 15.2, 1.2), ("point", 10.0, -2.9)),
+        ("s2_amont", "porteur"): (("roue", 6.75, 2.2), ("point", 37.0, 0.82)),
+        ("s2_amont", "tracteur"): (("roue", 6.75, 2.0), ("roue", 25.0, 1.22, 1.95), ("point", 26.24, -0.4)),
+        ("s1_amont", "porteur"): (("roue", 9.6, 2.2), ("point", 29.5, 0.62)),
+        ("s1_amont", "tracteur"): (("roue", 6.4, 1.1), ("point", 7.52, 2.9)),
+    }[(gare, cable)])
+
+
 SOL_SOMMET = Path(__file__).resolve().parent.parent / "donnees" / "sancy_sommet_sol.json"
 MATIERES = {
     "sy_basalte": {"c": [0.40, 0.40, 0.41], "rug": 0.95, "moellons": 0.32}, "sy_pierre": {"c": [0.66, 0.62, 0.56], "rug": 0.95, "moellons": 0.32},
@@ -68,6 +114,9 @@ MATIERES = {
     "sy_quai": {"c": [0.52, 0.51, 0.48], "rug": 0.95, "crepi": 2.0}, "sy_bois_fond": {"c": [0.36, 0.22, 0.13], "rug": 0.85, "lames": 0.16},
     "sy_clins": {"c": [0.62, 0.60, 0.56], "rug": 0.95, "lames": 0.19, "couche": True}, "sy_brun_rouge": {"c": [0.40, 0.14, 0.09], "rug": 0.7, "crepi": 1.6},
     "sy_carreau": {"c": [0.62, 0.58, 0.50], "rug": 0.6, "crepi": 1.2}, "sy_sombre": {"c": [0.25, 0.23, 0.21], "rug": 0.6, "crepi": 1.2}, "sy_vert": {"c": [0.35, 0.62, 0.12], "rug": 0.6},
+    "sy_vert_moteur": {"c": [0.33, 0.42, 0.26], "rug": 0.38, "metal": 0.15}, "sy_gris_machine": {"c": [0.40, 0.43, 0.44], "rug": 0.45, "metal": 0.25},
+    "sy_cuivre": {"c": [0.33, 0.18, 0.11], "rug": 0.5, "metal": 0.4}, "sy_gris_mur": {"c": [0.42, 0.42, 0.43], "rug": 0.9, "crepi": 1.5},
+    "sy_acier_sombre": {"c": [0.20, 0.21, 0.23], "rug": 0.5, "metal": 0.5},
     "sy_caoutchouc": {"c": [0.05, 0.05, 0.05], "rug": 0.95}, "sy_joint_bois": {"c": [0.33, 0.32, 0.30], "rug": 0.95},
 }
 BLANC, SOMBRE = [0.95, 0.95, 0.92], [0.10, 0.10, 0.12]
@@ -257,6 +306,64 @@ def porte_bleue(p, c, axe, l, h, m, m2, croix=True):
         p.barre(a, b, 0.035, m2)
 
 
+def descente_machines(p, x, z, y0, y1, pas):
+    """Derrière la porte ouverte de la salle des machines : palier de 1 m, marches de 0,2 m, main courante côté salle."""
+    n = int(round((y0 - y1) / 0.2))
+    p.mur(x - 0.5, x + 0.5, z - 0.3, z + 1.0, y1, y0, "sy_beton")
+    p.escalier(x, z + 1.0, y0, n, (0, 1), 0.9, "sy_beton", pas=pas, h=(y0 - y1) / n)
+    zb = z + 1.0 + n * pas
+    for h in (0.5, 1.0):
+        p.barre([x + 0.47, y0 + h, z + 0.05], [x + 0.47, y0 + h, z + 1.0], 0.024, "sy_bleu")
+        p.barre([x + 0.47, y0 + h, z + 1.0], [x + 0.47, y1 + h, zb], 0.024, "sy_bleu")
+    for k in range(6):
+        u = k / 5.0
+        p.barre([x + 0.47, y0 + (y1 - y0) * u, z + 1.0 + n * pas * u], [x + 0.47, y0 + (y1 - y0) * u + 1.0, z + 1.0 + n * pas * u], 0.022, "sy_bleu")
+
+
+def chevalet(p, x, y, z, ys, m, dx=0.36, dz=0.95, haut=0.0):
+    """Bâti boulonné d'une roue d'axe x (photos) : de chaque côté un longeron à l'axe, deux poteaux, une écharpe, le palier."""
+    for s in (-1, 1):
+        xx = x + s * dx
+        p.boite([xx, y - 0.19, z], [0.10, 0.20, 2 * dz + 0.3], m)
+        for a in (-0.105, 0.105):                                 # semelles du longeron, en I
+            p.boite([xx, y - 0.09 + a - 0.01, z], [0.17, 0.02, 2 * dz + 0.3], m)
+        p.boite([xx, y - 0.06, z], [0.13, 0.20, 0.34], "sy_acier_sombre")                 # palier
+        for sz in (-1, 1):
+            p.boite([xx, ys, z + sz * dz], [0.12, y - 0.19 - ys, 0.14], m, solide=True)
+            p.boite([xx, ys, z + sz * dz], [0.30, 0.03, 0.34], m)
+            p.barre([xx, ys + 0.10, z + sz * dz], [xx, y - 0.22, z + sz * 0.15], 0.045, m)
+            for k in range(2):
+                p.boite([xx + s * 0.088, y - 0.15 + 0.09 * k, z + sz * dz], [0.02, 0.035, 0.035], "sy_acier_sombre")
+    for sz in (-1, 1):                                            # traverses au pied et en tête
+        p.boite([x, ys + 0.03, z + sz * dz], [2 * dx, 0.12, 0.12], m)
+
+
+def moteur_ancien(p, x, y, z, m, long=1.0, r=0.42, grille=True):
+    """Machine à courant continu couchée le long de x (photos) : carcasse bombée à nervures, collecteur ouvert sous ses
+    bras, pattes, boîte à bornes, anneau de levage, bout d'arbre et son plateau d'accouplement."""
+    yc = y + r + 0.10
+    a = x - long / 2
+    for u0, u1, k in ((0.00, 0.06, 0.62), (0.06, 0.16, 0.86), (0.16, 0.24, 0.97), (0.24, 0.74, 1.0), (0.74, 0.80, 1.07), (0.80, 0.90, 0.94)):
+        p.barre([a + u0 * long, yc, z], [a + u1 * long, yc, z], r * k, m)
+    p.barre([a - 0.30 * long, yc, z], [a, yc, z], r * 0.36, "sy_cuivre")                 # collecteur
+    for k in range(4):                                            # porte-balais et bras du palier
+        t = math.radians(45 + 90 * k)
+        p.barre([a - 0.34 * long, yc + r * 0.5 * math.sin(t), z + r * 0.5 * math.cos(t)], [a + 0.03, yc + r * 0.62 * math.sin(t), z + r * 0.62 * math.cos(t)], 0.045, m)
+    p.barre([a - 0.42 * long, yc, z], [a - 0.30 * long, yc, z], r * 0.52, m)
+    p.barre([a - 0.62 * long, yc, z], [a + 1.12 * long, yc, z], 0.045, "sy_galva")
+    for u in (-0.56, 1.04):
+        p.barre([a + u * long - 0.05, yc, z], [a + u * long + 0.05, yc, z], 0.13, "sy_galva")
+    for sz in (-1, 1):
+        p.boite([a + 0.49 * long, y, z + sz * r * 0.80], [long * 0.46, 0.09, 0.20], m)
+        p.boite([a + 0.49 * long, y + 0.08, z + sz * r * 0.72], [long * 0.40, 0.26, 0.10], m)
+    p.boite([a + 0.50 * long, yc - 0.13, z - r - 0.07], [0.30, 0.26, 0.16], m)            # boîte à bornes
+    p.barre([a + 0.49 * long, yc + r, z], [a + 0.49 * long, yc + r + 0.09, z], 0.030, "sy_galva")
+    if grille:                                                    # persiennes de ventilation
+        for k in range(5):
+            t = math.radians(40 + 25 * k)
+            p.boite([a + 0.85 * long, yc + r * 0.96 * math.sin(t) - 0.02, z + r * 0.96 * math.cos(t)], [0.07, 0.05, 0.05], "sy_noir")
+
+
 def verriere(p, axe, w, u0, u1, y0, y1, m, pas=0.45):
     """Verrière à petits carreaux : vitre et fers croisés ; w : place de la vitre en travers du mur."""
     def pt(u, y):
@@ -290,6 +397,7 @@ def gare_s2_aval():
 
     def cable(z):
         return H - PENTE_AVAL["s2_aval"] * z
+    ya = trace("s2_aval", "tracteur")[0][0][1]                       # axe des poulies des tracteurs, à la tangente
     # quais : trois avancées et le palier du fond ; leur épaisseur fait les bords des fosses, béton brut
     for x0, x1 in ((-xm + 0.35, -v - bw), (-v + bw, v - bw), (v + bw, xm - 0.35)):
         p.mur(x0, x1, za + 0.25, zq, -1.6, 0.0, "sy_quai")
@@ -351,7 +459,7 @@ def gare_s2_aval():
     p.boite([0, toit(za - 1.3) - 0.10, za - 1.33], [2 * xm + 1.5, 0.36, 0.08], "sy_tole")
     # fond de la halle : planches brunes de biais, percées au passage des câbles qui viennent DROIT de la salle des
     # machines ; porte de sortie à gauche, fenêtres
-    trous = [(-5.6, -4.7, 0.0, 2.1), (-v - 0.45, -v + 0.45, cable(zf) - 0.75, cable(zf) + 0.45), (v - 0.45, v + 0.45, cable(zf) - 0.75, cable(zf) + 0.45)]
+    trous = [(-5.6, -4.7, 0.0, 2.15), (-v - 0.45, -v + 0.45, cable(zf) - 0.75, cable(zf) + 0.45), (v - 0.45, v + 0.45, cable(zf) - 0.75, cable(zf) + 0.45)]
     mur_troue(p, "x", zf, zf + 0.25, -xm + 0.35, xm - 0.35, 0.0, toit(zf + 0.3), trous, "sy_bois_fond")
     for sx in (-1, 1):
         for dx in (-0.50, 0.50):                              # cadres des passages
@@ -371,7 +479,10 @@ def gare_s2_aval():
             p.barre([sx * v + dx, cable(2.9) - 0.48, 2.9], [sx * v + dx, cable(2.7) - 0.48, 2.7], 0.06, "sy_noir")
     p.fen([1.0, 1.15, zf], 270, 2, 1.45, 1.15, 1.0, cadre="sy_bois_brun")
     p.fen([-1.05, 1.15, zf], 270, 1, 1.45, 1.15, 1.0, cadre="sy_bois_brun")
-    porte_bleue(p, [-5.15, 0.0, zf + 0.10], "x", 0.9, 2.1, "sy_bois_brun", "sy_noir", croix=False)
+    # porte de la salle des machines, laissée OUVERTE (demande du 01/01/2027) : vantail rabattu dedans, palier, volée
+    # droite jusqu'aux poulies motrices. Escalier ESTIMÉ (aucune photo).
+    porte_bleue(p, [-5.66, 0.0, zf + 0.72], "z", 0.9, 2.1, "sy_bois_brun", "sy_noir", croix=False)
+    descente_machines(p, -5.15, zf + 0.25, 0.0, -3.4, 0.25)
     p.boite([-4.35, 0.75, zf - 0.05], [0.34, 1.9, 0.05], "sy_rouge")                                  # panneau debout
     for k, c in enumerate("SORTIE"):
         p.texte([-4.35, 2.25 - 0.25 * k, zf - 0.09], c, -90.0, 0.20, BLANC, lumineux=False)
@@ -407,17 +518,20 @@ def gare_s2_aval():
     for sx in (-1, 1):
         p.boite([sx * v, ys, 17.4], [1.5, cable(16.6) - ys + 0.45, 1.6], "sy_beton", solide=True)
         p.boite([sx * v, cable(16.5) - 0.28, 16.5], [0.5, 0.56, 0.24], "sy_noir")                      # culot d'ancrage
-        p.append(dict(f="poulie", c=r2([sx * v, cable(14.6) - 0.34 - 1.45, 14.6]), axe=[1, 0, 0], r=1.45, r_cable=1.45, rapport=sx * 1.0, l=0.42,
-                      style="roue", m="sy_rouge", ligne=S2, cote=1))
-        for dx in (-0.55, 0.55):
-            p.boite([sx * v + dx, ys, 14.6], [0.22, cable(14.6) - 1.79 - ys, 0.7], "sy_machine", solide=True)
-    p.append(dict(f="poulie", c=r2([0, cable(14.6) - 1.79, 14.6]), axe=[1, 0, 0], r=0.13, r_cable=1.45, rapport=1.0, l=2 * v, style="arbre",
+        p.append(dict(f="poulie", c=r2([sx * v, ya, 14.6]), axe=[1, 0, 0], r=1.45, r_cable=1.45, rapport=sx * 1.0, l=0.42,
+                      style="nervures", m="sy_rouge", ligne=S2, cote=1))
+        chevalet(p, sx * v, ya, 14.6, ys, "sy_gris_machine", dx=0.42, dz=1.30)
+    p.append(dict(f="poulie", c=r2([0, ya, 14.6]), axe=[1, 0, 0], r=0.13, r_cable=1.45, rapport=1.0, l=2 * v, style="arbre",
                   m="sy_galva", ligne=S2, cote=1))
-    p.boite([0, ys, 14.6], [1.2, 2.3, 1.4], "sy_machine", solide=True)
-    p.boite([0, ys, 12.2], [1.0, 1.2, 1.9], "sy_porte", solide=True)
+    p.boite([0, ys, 14.6], [1.05, ya - ys + 0.45, 1.3], "sy_gris_machine", solide=True)
+    p.boite([0, ya + 0.45, 14.6], [0.85, 0.10, 1.1], "sy_gris_machine")
+    for dx in (-0.55, 0.55):
+        p.barre([dx, ya, 14.6], [dx * 1.16, ya, 14.6], 0.27, "sy_gris_machine")
+    p.boite([0, ys, 12.2], [1.9, 0.18, 1.0], "sy_gris_machine", solide=True)
+    moteur_ancien(p, 0.15, ys + 0.18, 12.2, "sy_bleu", long=1.1, r=0.40)
     p.append(dict(f="poulie", c=r2([0, ys + 0.7, 13.5]), axe=[0, 0, 1], r=0.42, r_cable=1.45, rapport=12.0, l=0.22, style="disque", m="sy_jaune",
                   ligne=S2, cote=1))
-    p.boite([-xm + 0.9, ys, 13.5], [0.6, 2.0, 3.4], "sy_tole_claire", solide=True)                      # armoires électriques
+    p.boite([xm - 0.9, ys, 13.5], [0.6, 2.0, 3.4], "sy_tole_claire", solide=True)                      # armoires électriques
     p.lampes([(-1.6, 12.6), (1.6, 12.6)], 1.9)
     p.fen([0, -2.2, zm], 90, 4, 2.6, 1.2, 1.2, cadre="sy_beton")
     p.fen([0, -8.0, zm], 90, 3, 3.6, 2.4, 2.4, m="sy_bois_brun", cadre="sy_beton")
@@ -480,6 +594,7 @@ def gare_s2_aval():
     p.append(dict(f="percement", c=r2([0, ys, (zf + zm) / 2]), t=r2([2 * xm - 0.8, 6.0, zm - zf - 0.5])))
     sol_aval(p, "s2", [(-xm - 0.6, xm + 0.6, za - 0.4, zm + 0.6, -5.2), (x0 - 0.2, x1 + 0.6, z0 - 0.6, z1 + 0.6, G - 0.4)],
              [(8.0, 12.6, z0 - 7.0, z0, G - 0.06)])
+    p.append(dict(f="depart", c=r2([10.3, G, z0 - 3.0]), vers=90.0, nom="Téléphérique du Sancy", ligne=S2))
     p.append(dict(f="chemin", c=[0, 0, 0], nom="du parvis au quai central", pts=[[10.3, G, z0 - 3.4], [10.3, G, -2.9], [7.72, G, -2.7], [7.72, 0.0, 3.6], [5.9, 0.0, 3.95],
                   [5.2, 0.0, 4.4], [0.0, 0.0, 4.5], [0.75, 0.0, 3.2], [0.75, 0.0, 0.0]]))
     p.append(dict(p[-1], nom="du quai central au parvis", pts=p[-1]["pts"][::-1]))
@@ -505,6 +620,8 @@ def gare_s1_aval():
 
     def cable(z):
         return H - PENTE_AVAL["s1_aval"] * z
+    ya = trace("s1_aval", "tracteur")[0][0][1]                       # axe des poulies des tracteurs, à la tangente
+    yp = trace("s1_aval", "porteur")[0][0][1]
     # piles : planches grises à l'horizontale sur un socle blanc
     for sx in (-1, 1):
         p.mur(sx * xi, sx * xe, za, za + 2.6, 0.2, hp, "sy_clins")
@@ -554,9 +671,10 @@ def gare_s1_aval():
         p.boite([sx * 0.95, -0.25, za + 0.15], [0.95, 1.25, 0.10], "sy_bois_brun", cap=sx * 65.0)
     p.boite([0.0, -4.0, za + 0.05], [1.2, 3.7, 0.55], "sy_chaux", solide=True)
     # fond chaulé : les câbles sortent DROIT de la salle des machines par deux ouvertures à cadre de bois
-    t = [(sx * v - 0.55, sx * v + 0.55, cable(zf) - 0.95, cable(zf) + 0.45) for sx in (-1, 1)]
+    t = [(sx * v - 0.55, sx * v + 0.55, cable(zf) - 0.95, cable(zf) + 0.45) for sx in (-1, 1)] + [(-5.08, -4.12, B, B + 2.1)]
     mur_troue(p, "x", zf, zf + 0.3, -xe + 0.35, xe - 0.35, B, rive(zf) + 0.2, t, "sy_chaux")
-    p.mur(-xe + 0.35, xe - 0.35, zf - 0.03, zf, B, 0.3, "sy_brun_rouge", solide=False)
+    p.mur(-xe + 0.35, -5.08, zf - 0.03, zf, B, 0.3, "sy_brun_rouge", solide=False)
+    p.mur(-4.12, xe - 0.35, zf - 0.03, zf, B, 0.3, "sy_brun_rouge", solide=False)
     for sx in (-1, 1):
         for dx in (-0.62, 0.62):
             p.boite([sx * v + dx, cable(zf) - 1.02, zf - 0.05], [0.14, 1.54, 0.12], "sy_bois_brun")
@@ -569,7 +687,12 @@ def gare_s1_aval():
             z = a - 0.9 + 0.1 * k
             p.barre([sx * v, cable(z), z], [sx * v, cable(z + 0.045), z + 0.045], 0.050, "sy_noir")
     p.fen([0.0, 0.2, zf], 270, 1, 1.0, 1.7, 0.7, cadre="sy_bois_brun")
-    p.boite([-4.6, B, zf - 0.05], [0.95, 2.1, 0.08], "sy_noir")
+    # porte de la salle des machines, laissée OUVERTE (demande du 01/01/2027)
+    for dx in (-0.52, 0.52):
+        p.boite([-4.6 + dx, B, zf + 0.13], [0.08, 2.14, 0.38], "sy_noir")
+    p.boite([-4.6, B + 2.1, zf + 0.13], [1.12, 0.08, 0.38], "sy_noir")
+    p.boite([-5.12, B, zf + 0.76], [0.06, 2.1, 0.92], "sy_noir")
+    descente_machines(p, -4.6, zf + 0.3, B, -3.2, 0.28)
     p.panneau([-2.2, B + 1.0, zf], 270, 1.0, 1.35, ["CONSIGNES", "DE", "SÉCURITÉ"], cadre="sy_bois_brun", ht=0.10) if False else None
     p.boite([2.0, B + 0.9, zf - 0.05], [1.15, 1.45, 0.05], "sy_bois_brun")                              # panneau de bois
     p.boite([2.0, B + 0.98, zf - 0.08], [0.98, 1.29, 0.05], "sy_bois_clair")
@@ -582,14 +705,41 @@ def gare_s1_aval():
         x0, x1 = sorted((sx * xe, sx * (xe - 0.2)))
         pan(p, x0, x1, zf, zm, -5.0, rive(zf) + 0.1, 2.6, "sy_clins", solide=True)
         p.fen([sx * xe, 0.4, 13.0], 0 if sx > 0 else 180, 2, 3.2, 1.8, 1.2, cadre="sy_bois_brun")
-        p.append(dict(f="poulie", c=r2([sx * v, cable(12.0) - 1.12, 12.0]), axe=[1, 0, 0], r=1.1, r_cable=1.1, rapport=0.0001, l=0.2, style="roue",
-                      m="sy_bleu", ligne=S1, cote=sx))
+        p.append(dict(f="poulie", c=r2([sx * v, yp, 12.0]), axe=[1, 0, 0], r=1.1, r_cable=1.1, rapport=0.0001, l=0.16, style="fenetres",
+                      m="sy_jaune", ligne=S1, cote=sx))
+        chevalet(p, sx * v, yp, 12.0, ys, "sy_bleu", dx=0.98, dz=0.75)
         p.append(dict(f="contrepoids", c=r2([sx * v, -2.6, 13.1]), r=0.8, h=1.8, m="sy_beton", ligne=S1, brin="porteur", cote=sx, gain=1.0,
-                      course=[-0.5, 0.5], haut=cable(12.0) - 1.1))
-        p.append(dict(f="poulie", c=r2([sx * v, cable(15.2) - 0.33 - 1.2, 15.2]), axe=[1, 0, 0], r=1.2, r_cable=1.2, rapport=sx * 1.0, l=0.34, style="roue",
-                      m="sy_rouge", ligne=S1, cote=1))
-        p.boite([sx * v, ys, 15.2], [0.5, max(cable(15.2) - 1.53 - ys, 0.3), 0.8], "sy_machine", solide=True)
-    p.boite([0.0, ys, 15.2], [1.4, 1.9, 1.5], "sy_machine", solide=True)
+                      course=[-0.5, 0.5], haut=yp))
+        p.append(dict(f="poulie", c=r2([sx * v, ya, 15.2]), axe=[1, 0, 0], r=1.2, r_cable=1.2, rapport=sx * 1.0, l=0.40, style="trous",
+                      m="sy_jaune", ligne=S1, cote=1))
+        chevalet(p, sx * v, ya, 15.2, ys, "sy_bleu", dx=0.40, dz=1.05)
+    # arbre commun aux deux roues, réducteur gris au milieu, frein à volant ; derrière, sur son châssis bleu, le groupe :
+    # deux machines vertes en ligne, leur accouplement clair et la cuve brune (photos) ; moteur gris à grille à côté
+    p.append(dict(f="poulie", c=r2([0.0, ya, 15.2]), axe=[1, 0, 0], r=0.09, r_cable=1.2, rapport=1.0, l=2 * v - 0.7, style="arbre", m="sy_galva", ligne=S1, cote=1))
+    p.boite([0.0, ys, 15.2], [0.95, ya - ys + 0.42, 1.25], "sy_gris_machine", solide=True)
+    p.boite([0.0, ya + 0.42, 15.2], [0.75, 0.10, 1.05], "sy_gris_machine")
+    for dx in (-0.50, 0.50):
+        p.barre([dx, ya, 15.2], [dx * 1.16, ya, 15.2], 0.24, "sy_gris_machine")
+        for k in range(8):
+            t = math.radians(45 * k)
+            p.boite([dx * 1.10, ya - 0.015 + 0.19 * math.sin(t), 15.2 + 0.19 * math.cos(t)], [0.05, 0.03, 0.03], "sy_galva")
+    p.append(dict(f="poulie", c=r2([0.0, ys + 0.62, 16.05]), axe=[0, 0, 1], r=0.34, r_cable=1.2, rapport=14.0, l=0.16, style="disque", m="sy_jaune", ligne=S1, cote=1))
+    for dz in (-0.36, 0.36):
+        p.boite([0.1, ys, 17.1 + dz], [4.3, 0.20, 0.16], "sy_bleu", solide=True)
+    for dx in (-1.95, 0.0, 2.15):
+        p.boite([dx, ys + 0.02, 17.1], [0.16, 0.16, 0.90], "sy_bleu")
+    moteur_ancien(p, -0.85, ys + 0.20, 17.1, "sy_vert_moteur", long=1.05)
+    moteur_ancien(p, 1.20, ys + 0.20, 17.1, "sy_vert_moteur", long=0.85, r=0.36)
+    p.cyl([0.28, ys + 0.20, 16.72], 0.16, 0.52, "sy_cuivre")
+    p.cyl([0.28, ys + 0.70, 16.72], 0.19, 0.04, "sy_cuivre")
+    p.boite([-4.95, ys, 15.9], [0.5, 1.9, 2.2], "sy_bleu", solide=True)                                 # armoires
+    for k in range(3):
+        p.boite([-4.69, ys + 0.12, 15.2 + 0.7 * k], [0.02, 1.66, 0.62], "sy_bleu")
+        p.boite([-4.67, ys + 0.95, 15.42 + 0.7 * k], [0.03, 0.14, 0.03], "sy_noir")
+    for k in range(3):                                            # poutres du plafond, bas de mur gris
+        p.boite([0.0, 2.35 + 0.30 * (2 - k), 10.6 + 2.5 * k], [2 * xe - 0.6, 0.24, 0.20], "sy_chaux")
+    for s in (-1, 1):
+        p.boite([s * (xe - 0.23), ys, 13.1], [0.03, 1.3, 9.2], "sy_gris_mur")
     p.mur(-xe, xe, zm - 0.25, zm, -5.0, 2.6, "sy_clins")
     p.fen([0.0, 0.2, zm], 90, 4, 2.4, 1.6, 1.3, cadre="sy_bois_brun")
     def r_m(z):
@@ -658,6 +808,7 @@ def gare_s1_aval():
         p.boite([x + s * 0.06, B + 0.1, z0 + 0.65], [0.03, 0.66, 0.68], "sy_noir")
     p.boite([(porte[0] + porte[1]) / 2, B + 2.25, z0 + 0.11], [1.8, 0.12, 0.30], "sy_bois_brun")
     p.mur(6.9, 11.0, z0 - 2.2, z0, -5.0, B - 0.02, "sy_beton")                                          # terrasse
+    p.append(dict(f="depart", c=r2([(porte[0] + porte[1]) / 2, B, z0 - 3.0]), vers=90.0, nom="Téléphérique du Val d'Enfer", ligne=S1))
     habiller_entree(p, (porte[0], porte[1]), z0, B, (6.9, 11.0), ["TÉLÉPHÉRIQUE", "DU VAL D'ENFER", "1325 m - 1780 m"], 6.55)
     # guichet : cloison dans l'angle du fond, tablette et vitre
     mur_troue(p, "x", 7.6, 7.75, 8.3, x1 - 0.22, B, B + 2.6, [(8.9, 10.3, B + 1.05, B + 1.95)], "sy_brun_rouge")
@@ -913,13 +1064,18 @@ def gare_s2_amont():
     # selle des porteurs : les câbles montent dans leur pente, sans appui, jusqu'à elle, puis redescendent vers la tomme.
     # Poutre d'acier d'un mur à l'autre, passerelle galvanisée d'entretien entre les voies, échelle
     p.boite([-0.2, 8.05, 6.75], [xd - xg - 1.6, 0.42, 0.40], "sy_galva")
-    a = [(5.55, 8.98), (6.1, 9.24), (6.6, 9.35), (7.1, 9.33), (7.65, 9.19)]
+    (_, yc), = trace("s2_amont", "porteur")[0]
+    a = [(6.75 - 2.2 * math.sin(math.radians(t)), yc + 2.2 * math.cos(math.radians(t))) for t in range(32, -23, -6)]
+    (_, yt), *_ = trace("s2_amont", "tracteur")[0]
     for sx in (-1, 1):
-        p.boite([sx * v, 8.47, 6.75], [0.34, 0.42, 0.9], "sy_rouge")
+        for dx in (-0.24, 0.24):                               # flasques de la selle, scellées sur la poutre
+            p.boite([sx * v + dx, 8.40, 6.75], [0.03, max(a[4][1] - 8.45, 0.3), 1.5], "sy_rouge")
         for k in range(len(a) - 1):
-            p.barre([sx * v, a[k][1] - 0.10, a[k][0]], [sx * v, a[k + 1][1] - 0.10, a[k + 1][0]], 0.085, "sy_rouge")
-        for z, y in ((5.95, 8.70), (7.35, 8.76)):             # galets des tracteurs sous la selle
-            p.barre([sx * v - 0.26, y, z], [sx * v + 0.26, y, z], 0.11, "sy_noir")
+            p.barre([sx * v, a[k][1] - 0.075, a[k][0]], [sx * v, a[k + 1][1] - 0.075, a[k + 1][0]], 0.075, "sy_rouge")
+        for t in (26, 13, 0, -12):                            # galets des tracteurs, en arc sous la selle
+            z, y = 6.75 - 1.89 * math.sin(math.radians(t)), yt + 1.89 * math.cos(math.radians(t))
+            p.barre([sx * v - 0.22, y, z], [sx * v + 0.22, y, z], 0.11, "sy_noir")
+            p.barre([sx * v - 0.27, y, z], [sx * v + 0.27, y, z], 0.03, "sy_galva")
         p.boite([sx * 1.45, 0.0, 6.75], [0.16, 8.05, 0.16], "sy_galva", solide=True)
         for y in (9.10, 9.60):
             p.barre([sx * 1.35, y, 4.9], [sx * 1.35, y, 8.7], 0.022, "sy_galva")
@@ -984,7 +1140,7 @@ def gare_s2_amont():
     for x in (x1 + 0.04, x0 - 0.04):
         p.boite([x, 1.0, 26.5], [0.08, 1.1, 1.8], "sy_porte")
     for sx in (-1, 1):
-        p.append(dict(f="poulie", c=r2([sx * 0.7, 1.95, 25.0]), axe=[1, 0, 0], r=1.22, r_cable=1.22, rapport=-sx * 1.0, l=0.34, style="roue",
+        p.append(dict(f="poulie", c=r2([sx * 0.7, 1.95, 25.0]), axe=[1, 0, 0], r=1.22, r_cable=1.22, rapport=-sx * 1.0, l=0.40, style="nervures",
                       m="sy_rouge", ligne=S2, cote=sx))
     p.append(dict(f="contrepoids", c=r2([0.0, -2.4, 26.3]), r=0.8, h=1.9, m="sy_beton", ligne=S2, brin="tracteur", cote=1, gain=1.0,
                   course=[-0.8, 0.8], haut=1.9))
@@ -1036,17 +1192,18 @@ def gare_s1_amont():
     # fond : porte vers le couloir du restaurant ; en haut, sortie des porteurs sur leurs selles
     mur_troue(p, "x", zf, zf + 0.25, xg, xd, 0.0, 8.7, [(-1.0, 1.0, 0.0, 2.3)], "sy_ocre")
     mur_troue(p, "x", zf, zf + 0.25, xg, xd, 8.7, he, [(sx * v - 0.4, sx * v + 0.4, 9.0, 10.3) for sx in (-1, 1)], "sy_tole_claire")
-    a = [(8.55, 9.52), (9.1, 9.68), (9.6, 9.66), (10.1, 9.46)]
+    (_, ys), = trace("s1_amont", "porteur")[0]
+    a = [(9.6 - 2.2 * math.sin(math.radians(t)), ys + 2.2 * math.cos(math.radians(t))) for t in range(24, -31, -6)]
     for sx in (-1, 1):
-        p.boite([sx * v, 8.72, zf + 0.12], [0.34, 0.36, 1.3], "sy_bleu")
-        for k in range(3):
-            p.barre([sx * v, a[k][1] - 0.09, a[k][0]], [sx * v, a[k + 1][1] - 0.09, a[k + 1][0]], 0.075, "sy_bleu")
+        p.boite([sx * v, 8.72, 9.6], [0.34, max(a[4][1] - 0.12 - 8.72, 0.2), 1.3], "sy_bleu")
+        for k in range(len(a) - 1):
+            p.barre([sx * v, a[k][1] - 0.075, a[k][0]], [sx * v, a[k + 1][1] - 0.075, a[k + 1][0]], 0.075, "sy_bleu")
     porte_cadre(p, zf - 0.04, 2.0, 2.3, "sy_bleu")
     p.texte([0.0, 2.55, zf - 0.1], "SORTIE  RESTAURANT", -90.0, 0.17, BLANC)
     # renvois jaunes des tracteurs dans leur charpente bleue (photos), contrepoids en cage au fond du quai
-    zr, yc = RENVOI_S1
+    (zr, yc), = trace("s1_amont", "tracteur")[0]
     for sx in (-1, 1):
-        p.append(dict(f="poulie", c=r2([sx * v, yc, zr]), axe=[1, 0, 0], r=1.1, r_cable=1.1, rapport=-sx * 1.0, l=0.34, style="roue", m="sy_jaune",
+        p.append(dict(f="poulie", c=r2([sx * v, yc, zr]), axe=[1, 0, 0], r=1.1, r_cable=1.1, rapport=-sx * 1.0, l=0.40, style="fenetres", m="sy_jaune",
                       ligne=S1, cote=sx))
         for dx in (-0.42, 0.42):
             p.boite([sx * v + dx, 0.0, zr], [0.14, yc + 0.1, 0.18], "sy_bleu", solide=True)
@@ -1222,16 +1379,14 @@ def regler():
     c2, c1 = d["cables"][S2], d["cables"][S1]
     c2.update(porteurs_ancres=True, tension_h=520000, voie=6.0, arrivee_pente="les_deux", quai_bati="aval", quai_aval=1340.3,
               fond_porteur_aval=[[16.6]],
-              fond_tracteur_aval=[[14.6], [15.15, 0.76], [15.62, 0.40], [15.93, -0.12], [16.05, -0.70], [15.93, -1.28], [15.62, -1.77], [15.15, -2.05], [14.6, -2.16], [9.6, -2.3]])
+              fond_tracteur_aval=trace("s2_aval", "tracteur")[1])
     c1.update(voie=5.4, arrivee_pente="les_deux", quai_bati="aval", quai_aval=1340.7,
-              fond_porteur_aval=[[12.0], [12.45, 1.02], [12.8, 0.72], [13.02, 0.38], [13.1, 0.0], [13.1, -0.8]],
-              fond_tracteur_aval=[[15.2], [15.65, -0.36], [16.05, -0.62], [16.3, -1.0], [16.4, -1.48], [16.3, -1.95], [16.05, -2.33], [15.65, -2.60], [15.2, -2.68], [10.0, -2.9]])
-    c2.update(quai_bati="les_deux", quai_amont=1778.2, fond_porteur_amont=[[5.6], [6.1, 9.24], [6.6, 9.35], [7.1, 9.33], [7.65, 9.19], [37.0, 0.82]],
-              fond_tracteur_amont=[[5.6], [6.1, 8.92], [6.6, 9.03], [7.1, 9.01], [7.65, 8.87], [24.6, 3.12, 2.3], [25.0, 3.17, 2.3], [25.6, 3.01, 2.3], [26.05, 2.58, 2.3],
-                                   [26.22, 1.95, 2.3], [26.22, -0.4, 2.3]])
-    zr, yr = RENVOI_S1
-    c1.update(quai_bati="les_deux", quai_amont=1778.2, fond_porteur_amont=[[8.5], [9.1, 9.68], [9.6, 9.66], [10.1, 9.46], [29.5, 0.62]],
-              fond_tracteur_amont=[[zr - 0.5], [zr, yr + 1.1], [zr + 0.55, yr + 0.95], [zr + 0.95, yr + 0.55], [zr + 1.1, yr], [zr + 1.1, 2.9]])
+              fond_porteur_aval=trace("s1_aval", "porteur")[1], fond_tracteur_aval=trace("s1_aval", "tracteur")[1])
+    c2.update(quai_bati="les_deux", quai_amont=1778.2, fond_porteur_amont=trace("s2_amont", "porteur")[1],
+              # (du quai au local : les tracteurs se rapprochent de l'axe, 2,3 m, entre la selle et leurs poulies)
+              fond_tracteur_amont=[q + [2.3] if len(q) > 1 and q[0] > 20.0 else q for q in trace("s2_amont", "tracteur")[1]])
+    c1.update(quai_bati="les_deux", quai_amont=1778.2, fond_porteur_amont=trace("s1_amont", "porteur")[1],
+              fond_tracteur_amont=trace("s1_amont", "tracteur")[1])
     c1.update(tension_h=520000, pylones="rivete_1936", sabot_pylone=5.6, alt_cables=[[0, 1730.0]], sols_pylones=[[1715.3, -0.40, -0.80]])
     for c in (c2, c1):
         c.pop("renvoi_tracteur_amont", None)
