@@ -6725,9 +6725,29 @@ func depart_refuse() -> bool:
 	return _exploit != null and _exploit.refus_depart() != ""
 
 
+## Pente du câble (tangente, montée ou descente) au véhicule i ; NAN : inconnue.
+func pente_locale(i: int, _p: Vector3) -> float:
+	if i < 0 or i >= _vehicules.size():
+		return NAN
+	var tg: Vector3 = _point_cable(fposmod(float(_vehicules[i][1]), maxf(longueur_boucle, 1.0)))[1]
+	return tg.y / maxf(Vector2(tg.x, tg.z).length(), 0.001)
+
+
 ## Vent en ligne (m/s), pour le pupitre.
 func vent_ligne() -> float:
 	return _vent_local.length()
+
+
+## Vent moyen et rafales (km/h) écrits au pupitre : les mêmes que la ligne de météo, à l'altitude où l'on est, ramenée
+## entre les deux gares. (Le vent de l'instant, 6 m/s entre deux rafales, démentait 47 km/h ; 01/01/2027.)
+func vent_affiche() -> Array:
+	if not Meteo.actif or not vent_actif:
+		return [vent_ligne() * 3.6, vent_ligne() * 3.6]
+	var a: float = global_position.y + y_cable(0.0, true)
+	var b: float = global_position.y + y_cable(longueur_h(), true)
+	var alt: float = clampf(Meteo.altitude_vue, minf(a, b), maxf(a, b))
+	var m: Array = Meteo.vent_moyen(Meteo.horloge(), alt)
+	return [float(m[1]) * 3.6, (float(m[1]) + float(m[2])) * 3.6]
 
 
 ## Sonnerie de remise en route (retour d'utilisateur, 23/11/2026 : « faire retentir un buzzer dans les deux gares avant
@@ -6894,33 +6914,82 @@ func regler_cran(k: int) -> void:
 	cran = clampi(k, 0, CRANS.size() - 1)
 
 
-## Puissance mécanique au câble (kW) : remonter le surpoids du brin montée
-## (véhicules et passagers) à la vitesse du câble, plus les pertes (un
-## dixième de la puissance nominale à pleine vitesse).
+## Puissance du moteur (kW), refaite le 01/01/2027 (l'aiguille sautait à chaque véhicule compté ou décompté d'un brin, et la
+## charge était une moyenne) : v × (pesanteur + frottements + inertie), rendement compris.
+##   pesanteur : chaque véhicule EN LIGNE, à sa place, avec ses passagers du moment, sur la pente du câble sous lui
+##     (celui qui descend pousse) ; véhicules rangés : rien ;
+##   frottements : galets garnis, MU_GALETS × poids porté (câble, véhicules, passagers) ; 3S : roulement des chariots,
+##     MU_CHARIOT ; téléski : la glisse des skieurs, MU_NEIGE ;
+##   inertie : masse en mouvement × accélération du câble (démarrage : pointe ; freinage : la ligne rend).
+## Négative quand la ligne entraîne le moteur (descente chargée, arrêt).
+const MU_GALETS: float = 0.03              # ESTIMÉ, l'ordre de grandeur des calculs de ligne pour galets garnis
+const MU_CHARIOT: float = 0.01             # ESTIMÉ
+const MU_NEIGE: float = 0.06               # ESTIMÉ, neige damée
+const RENDEMENT: float = 0.9               # ESTIMÉ, réducteur et moteur
+const PAS_PENTE: float = 10.0              # m de câble entre deux pentes de la table
+const TAU_KW: float = 1.5                  # s, amortissement de l'appareil de mesure
+var _pente_s: PackedFloat32Array = PackedFloat32Array()     # sinus de la pente du câble dans le sens de la marche, par abscisse
+var _monte_s: PackedByteArray = PackedByteArray()
+var _kw: float = NAN
+var _kw_ms: int = 0
+var _kw_v: float = 0.0
+var _kw_a: float = 0.0
+
+
+func _table_pentes() -> void:
+	var n: int = maxi(int(ceil(longueur_boucle / PAS_PENTE)), 1)
+	_pente_s.resize(n)
+	_monte_s.resize(n)
+	for k in range(n):
+		var tg: Vector3 = _point_cable((k + 0.5) * PAS_PENTE)[1]
+		_pente_s[k] = tg.y / maxf(tg.length(), 0.001)
+		_monte_s[k] = 1 if tg.z < 0.0 else 0
+
+
+## [force de la pesanteur et force des frottements (N, contre la marche), masse en mouvement (kg)] du moment.
+func forces_ligne() -> Array:
+	if _pente_s.is_empty() or _pente_s.size() != maxi(int(ceil(longueur_boucle / PAS_PENTE)), 1):
+		_table_pentes()
+	var m_v: float = masse_vehicule()
+	var m_cable: float = 2.0 * longueur_h() * 0.0039 * diametre_cable * diametre_cable
+	var f_g: float = 0.0
+	var f_f: float = MU_GALETS * m_cable * 9.81
+	var m: float = m_cable
+	var tk: bool = teleski()
+	var mu: float = MU_CHARIOT if tricable() else MU_GALETS
+	for i in range(_vehicules.size()):
+		if (not _au_magasin.is_empty() and float(_au_magasin[i]) >= 0.0) or (rangement != null and rangement.cache(self, i)):
+			continue
+		var s_i: float = fposmod(float(_vehicules[i][1]), longueur_boucle)
+		if String(zone(s_i)[0]) != "ligne":
+			continue
+		var k: int = clampi(int(s_i / PAS_PENTE), 0, _pente_s.size() - 1)
+		var p: float = float(OccupationRemontees.PAX_KG * passagers(i, _monte_s[k] == 1))
+		f_g += (m_v + p) * 9.81 * _pente_s[k]
+		f_f += (mu * m_v + (MU_NEIGE if tk else mu) * p) * 9.81
+		m += m_v + p
+	return [f_g * sens_marche(), f_f, m]
+
+
 func puissance_kw() -> float:
-	var L: float = longueur_h()
-	var dh: float = terrain(L) - terrain(0.0)
-	var long_c: float = sqrt(L * L + dh * dh)
-	var pm: float = 0.0
-	var pd: float = 0.0
-	for c in _charges[0]:
-		pm += (c as Vector2).y * _tension
-	for c in _charges[1]:
-		pd += (c as Vector2).y * _tension
-	var n_brin: float = long_c / maxf(espacement, 8.0)
-	if crete != null:
-		# (les deux versants chargés montent ensemble : leurs dénivelés s'ajoutent, à la charge de leur part chargée)
-		var p_v: float = OccupationRemontees.PAX_KG * places_vehicule() * 9.81 / maxf(espacement, 8.0) * crete.denivele()
-		return (p_v * occupation_en(0.0, true) * vitesse_reelle + 0.1 * p_v * OCCUPATION * vitesse * regime()) / 1000.0
-	var p_nom: float = (_poids_vehicule(true) - _poids_vehicule(false)) * n_brin * dh / long_c * vitesse
-	# pertes : un dixième de la puissance nominale (charge de référence, OCCUPATION en montée), même à vide
-	var p_ref: float = OccupationRemontees.PAX_KG * places_vehicule() * OCCUPATION * 9.81 * n_brin * dh / long_c * vitesse
-	# (monocâbles : les charges ponctuelles ne couvrent que la zone locale, près du point de vue)
-	if zone_locale() or (_charges[0].is_empty() and _charges[1].is_empty()):
-		# monocâbles : pas de charges ponctuelles (CHARGES_PONCTUELLES faux), le poste
-		# n'affichait que les pertes — charge moyenne des deux brins à la place
-		return (p_nom * vitesse_reelle / maxf(vitesse, 0.1) + 0.1 * p_ref * regime()) / 1000.0
-	return ((pm - pd) * sens_marche() * dh / long_c * vitesse_reelle + 0.1 * p_ref * regime()) / 1000.0
+	var t: int = Time.get_ticks_msec()
+	var dt: float = (t - _kw_ms) * 0.001
+	if not is_nan(_kw) and dt < 0.1:
+		return _kw
+	var v: float = vitesse_reelle
+	var neuf: bool = is_nan(_kw) or dt > 3.0
+	_kw_ms = t
+	var a: float = 0.0 if neuf else (v - _kw_v) / dt
+	_kw_v = v
+	var k: float = 1.0 if neuf else 1.0 - exp(-dt / TAU_KW)
+	_kw_a = lerpf(_kw_a, a, k)
+	var f: Array = forces_ligne()
+	var brute: float = (float(f[0]) + float(f[1]) + float(f[2]) * _kw_a) * v / 1000.0
+	brute = brute / RENDEMENT if brute > 0.0 else brute * RENDEMENT
+	_kw = brute if neuf else lerpf(_kw, brute, k)
+	if v < 0.02 and absf(_kw) < 1.0:
+		_kw = 0.0
+	return _kw
 
 
 ## Galets mobiles : la pince qui passe sur un train de galets fait descendre

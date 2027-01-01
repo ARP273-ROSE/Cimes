@@ -192,20 +192,34 @@ func _tick() -> void:
 			_pil.commande_banc = Vector2(0.0, 0.0)
 			var d: float = (_pil.e["noeud"] as Node3D).global_position.distance_to(_p_place)
 			_verif("elle a roulé", d > 15.0, "%.1f m de sa place" % d)
+			_verif("carte : flèche dans le sens de la dameuse", absf(angle_difference(CartePistes.cap_dameuse,
+				DameusePilote._yaw_de((_pil.e["noeud"] as Node3D).global_transform))) < 0.1)
+			# treuil : l'ancrage que le jeu trouve, sinon un ancrage posé à 60 m devant
+			_pil.basculer_treuil()
+			if not bool(_pil.e["treuil"]):
+				_pil.e["ancre"] = (_pil.e["noeud"] as Node3D).global_transform * Vector3(0.0, 1.25, -60.0)
+				_pil.e["treuil"] = true
+				_pil.e["t_cable"] = 0.0
 			_phase = "a_attend"
 			_t = 0.0
 		"a_attend":
 			# au poste, à l'arrêt, le temps que B monte passager (ou qu'il parte)
 			var pr: Dictionary = _pil.places_prises(_rc.mon_id)
-			if not _passager_vu and not pr.is_empty():
+			if not _passager_vu and not pr.is_empty() and _t < 100.0:
+				_t = 100.0                              # (une seconde : le dessin suit le dernier état avec le retard du réseau)
+			if not _passager_vu and _t > 101.0:
 				_passager_vu = true
+				if pr.is_empty():
+					_verif("A voit B passager, assis dans sa cabine", false, "place vide")
+					_t = 25.0
+					return
 				var idb: int = int(pr.values()[0])
 				var eb: Dictionary = _rc.etat_pair(idb, _rc.maintenant() - _rc.delai(idb))
 				var lb: Vector3 = (_pil.e["noeud"] as Node3D).global_transform.affine_inverse() * (eb.get("p", Vector3.INF) as Vector3)
 				_verif("A voit B passager, assis dans sa cabine", int(eb.get("po", -1)) == 2 and absf(lb.x) < 1.2
 					and absf(lb.y - DameusePilote.pieds_passager(0).y) < 0.3, "B à (%.2f, %.2f, %.2f) dans la dameuse" % [lb.x, lb.y, lb.z])
 				_t = 25.0
-			if _t < 30.0 and not _rc.pairs.is_empty():
+			if (_t < 30.0 or (_t >= 100.0 and not _passager_vu)) and not _rc.pairs.is_empty():
 				return
 			if not _passager_vu:
 				_verif("A voit B passager, assis dans sa cabine", false)
@@ -214,8 +228,30 @@ func _tick() -> void:
 			_phase = "a_fin"
 			_t = 0.0
 		"a_fin":
-			if _t < 4.0:
+			# B a pris le poste puis est descendu : sa dameuse reste chez A, à l'arrêt, treuil tendu ; A la reprend
+			var dl: Dictionary = _pil._distantes.get(_id_a, {})
+			if _t < 45.0 and (dl.is_empty() or not bool(dl.get("laissee", false))):
 				return
+			_verif("B descendu : sa dameuse reste chez A", not dl.is_empty() and bool(dl.get("laissee", false)))
+			if dl.is_empty():
+				_fin()
+				return
+			_verif("treuil de la dameuse laissée vu chez A", bool(dl.get("treuil", false)))
+			var ga: Vector3 = (dl["noeud"] as Node3D).global_transform * Vector3(-3.6, 0.0, -1.0)
+			ga.y = relief.hauteur_sol(ga.x, ga.z) + 0.05
+			_main.skieur.global_position = ga
+			_main.skieur.velocity = Vector3.ZERO
+			_phase = "a_reprend"
+			_t = 0.0
+		"a_reprend":
+			if _t < 1.0:
+				return
+			if not _pil.a_bord:
+				_main.agir()
+				_verif("A reprend la dameuse laissée par B", _pil.a_bord and not _pil._distantes.has(_id_a))
+			if _t < 5.0:
+				return
+			_verif("une seule dameuse (pas de double chez A)", _pil.a_bord and _pil._distantes.is_empty())
 			_fin()
 		# --- B : spectateur ---
 		"b_guette":
@@ -238,6 +274,8 @@ func _tick() -> void:
 			if _t < 12.0:
 				return
 			_verif("B la voit bouger", _vu_bouger > 10.0, "%.1f m parcourus vus de B" % _vu_bouger)
+			_verif("B voit son treuil tendu", bool(dd.get("treuil", false)) and (dd["ancre_mi"] as Node3D).visible
+				and not (dd.get("pts", PackedVector3Array()) as PackedVector3Array).is_empty())
 			# à côté de sa cabine : un seul pilote à la fois
 			var sk: SkieurJoueur = _main.skieur
 			var pc: Vector3 = (dd["noeud"] as Node3D).global_transform * Vector3(-3.6, 0.0, -1.0)
@@ -260,10 +298,27 @@ func _tick() -> void:
 			if not _pil._distantes.has(_id_a) or _rc.pairs.is_empty():
 				_verif("A descendu : plus dessinée comme pilotée chez B", true)
 				_verif("A descendu : B, seul passager, prend le poste sans descendre", _pil.a_bord and not _pil.passager)
-				if _pil.a_bord:
-					_main.agir()
-				_fin()
+				if not _pil.a_bord:
+					_fin()
+					return
+				_phase = "b_pose"
+				_t = 0.0
 				return
 			if _t > 60.0:
 				_verif("A descendu : plus dessinée comme pilotée chez B", false)
+				_fin()
+		"b_pose":
+			# au poste quelques secondes, puis descendu ; A doit continuer de voir la dameuse, puis la reprendre
+			if _pil.a_bord and _t > 4.0:
+				_main.agir()
+				_verif("B descendu à son tour", not _pil.a_bord and not _pil.etat_laissee().is_empty())
+				_t = 100.0
+			if _t < 100.0:
+				return
+			var db: Dictionary = _pil._distantes.get(_id_a, {})
+			if not db.is_empty() and not bool(db.get("laissee", false)):
+				_verif("reprise par A : B la voit conduite par A, sans double", _pil.etat_laissee().is_empty())
+				_fin()
+			elif _t > 160.0 or _rc.pairs.is_empty():
+				_verif("reprise par A : B la voit conduite par A, sans double", false)
 				_fin()

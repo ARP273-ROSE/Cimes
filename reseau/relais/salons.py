@@ -152,6 +152,18 @@ def valider(brut: str | bytes) -> dict:
                         _nombre(dam[2], -BORNE_XZ, BORNE_XZ), _nombre(dam[3], -10.0, 10.0), _nombre(dam[4], 0.0, 1.0),
                         _nombre(dam[5], 0.0, 1.0), int(_nombre(dam[6], 0, 1)), int(_nombre(dam[7], -1, 10000)),
                         int(_nombre(dam[8], 0, 1))]
+        dg = m.get("dg")
+        if dg is not None:
+            # la dameuse qu'il vient de quitter, restée sur la neige : même forme (01/01/2027)
+            if not isinstance(dg, list) or len(dg) != 9:
+                raise Refus("dameuse invalide")
+            o["dg"] = [_nombre(dg[0], -BORNE_XZ, BORNE_XZ), _nombre(dg[1], BORNE_Y[0], BORNE_Y[1]),
+                       _nombre(dg[2], -BORNE_XZ, BORNE_XZ), _nombre(dg[3], -10.0, 10.0), _nombre(dg[4], 0.0, 1.0),
+                       _nombre(dg[5], 0.0, 1.0), int(_nombre(dg[6], 0, 1)), int(_nombre(dg[7], -1, 10000)),
+                       int(_nombre(dg[8], 0, 1))]
+        if m.get("tr") is not None:
+            # ancrage de son treuil
+            o["tr"] = _vec3(m.get("tr"), (-BORNE_XZ, BORNE_Y[0], -BORNE_XZ), (BORNE_XZ, BORNE_Y[1], BORNE_XZ))
         return o
     if t == "horloge":
         return {"t": "horloge", "c": _nombre(m.get("c"), 0.0, 1e11)}

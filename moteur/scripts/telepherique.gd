@@ -3019,15 +3019,41 @@ func _collisions_grande_motte(corps: StaticBody3D, aval: bool) -> void:
 
 
 
-## Puissance au câble (kW) : la cabine qui monte contre celle qui descend — l'écart de leurs charges
-## (passagers) remonté à la vitesse du câble, plus les pertes (15 % de la puissance à pleine charge).
-func puissance_kw() -> float:
+## Forces du moment (LigneRemontee.puissance_kw) : chaque cabine, avec ses passagers, sur la pente du câble où elle est
+## (l'une retient, l'autre pousse) ; frottements des chariots, des cavaliers et des poulies : 15 % de la retenue d'une
+## cabine pleine (ESTIMÉ, comme avant) ; masse : cabines et câble tracteur (2,5 kg/m ESTIMÉ, une boucle).
+func forces_ligne() -> Array:
 	var L: float = longueur_h()
-	var dh: float = terrain(L) - terrain(0.0)
-	var p_nom: float = (masse_vehicule() + 115.0 * 80.0) * 9.81 * dh / L * vitesse
-	var i_m: int = 0 if _sens > 0.0 else 1
-	var p_g: float = (masse_cabine(i_m) - masse_cabine(1 - i_m)) * 9.81 * dh / L * absf(_v)
-	return (p_g + 0.15 * p_nom * absf(_v) / maxf(vitesse, 0.1)) / 1000.0
+	var dh: float = absf(terrain(L) - terrain(0.0))
+	var f_g: float = 0.0
+	var m: float = 2.0 * L * 2.5
+	for i in range(mini(_vehicules.size(), 2)):
+		var d: float = clampf(float(_vehicules[i][1]), 2.0, L - 2.0)
+		var montee: bool = i == 0
+		var p: float = (y_cable(d + 2.0, montee) - y_cable(d - 2.0, montee)) * 0.25
+		var va: float = _sens if montee else -_sens
+		f_g += masse_cabine(i) * 9.81 * p / sqrt(1.0 + p * p) * va
+		m += masse_cabine(i)
+	return [f_g, 0.15 * (masse_vehicule() + OccupationRemontees.PAX_KG * places_vehicule()) * 9.81 * dh / sqrt(L * L + dh * dh), m]
+
+
+func pente_locale(i: int, _p: Vector3) -> float:
+	if i < 0 or i >= _vehicules.size():
+		return NAN
+	var d: float = clampf(float(_vehicules[i][1]), 2.0, longueur_h() - 2.0)
+	return (y_cable(d + 2.0, i == 0) - y_cable(d - 2.0, i == 0)) * 0.25
+
+
+## INVERSER du pupitre (demande du 01/01/2027) : cabines arrêtées en ligne, elles repartent d'où elles viennent.
+## Refus, "" si fait.
+func inverser_sens() -> String:
+	var en: bool = ExploitationRemontee.lang_pc == "en"
+	if absf(_v) > 0.01:
+		return "Stop first" if en else "Inverser : à l'arrêt seulement"
+	if _phase == "quai":
+		return "Already at the platform" if en else "Inverser : en ligne seulement (à quai, le sens est imposé)"
+	_sens = -_sens
+	return ""
 
 
 ## Vitesse du câble tracteur (m/s) vers l'amont, sur le brin du côté `cote` (signe de x dans le repère de la ligne ;

@@ -429,3 +429,17 @@ def test_creations_limitees_par_origine():
     t[0] += S.CREATIONS_FENETRE_S + 1.0
     r.creer("", "a")                       # la fenêtre passée, elle peut de nouveau
     assert list(r.creations) == ["a"]      # les adresses anciennes sont oubliées
+
+
+def test_dameuse_laissee_et_treuil():
+    # la dameuse que l'on quitte reste chez les autres, son treuil se voit (01/01/2027)
+    base = {"t": "etat", "p": [1, 2, 3], "cap": 0.5, "v": [0, 0, 0], "po": 0, "tc": 1.0}
+    dg = [10.0, 1500.0, -20.0, 1.2, 0.0, 1.0, 1, -1, 1]
+    m = S.valider(json.dumps({**base, "dg": dg, "tr": [15.0, 1510.0, -80.0]}))
+    assert m["dg"] == dg and list(m["tr"]) == [15.0, 1510.0, -80.0] and "dam" not in m
+    assert "dg" not in S.valider(json.dumps(base))
+    for faux in ({"dg": dg[:8]}, {"dg": [*dg[:3], 99.0, *dg[4:]]}, {"dg": "x"}, {"tr": [1.0, 2.0]}, {"tr": [1e9, 0, 0]}):
+        with pytest.raises(S.Refus):
+            S.valider(json.dumps({**base, **faux}))
+    gros = json.dumps({**base, "dam": dg, "dg": dg, "tr": [15.0, 1510.0, -80.0], "l": "x" * 20, "i": 1, "s": 1.0, "o": [0, 0, 0]})
+    assert len(gros) < S.TAILLE_MAX

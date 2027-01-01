@@ -3158,6 +3158,15 @@ func rame_de(sk: Node) -> Dictionary:
 	return {}
 
 
+## Pente de la voie (tangente) sous la rame, prise sur 20 m ; NAN : inconnue.
+func pente_rame(r: Dictionary) -> float:
+	var s: float = float((r["etat"] as Dictionary).get("s", NAN))
+	if not is_finite(s):
+		return NAN
+	var t: Vector3 = point_voie(r["ligne"], s + 10.0, false) - point_voie(r["ligne"], s - 10.0, false)
+	return t.y / maxf(Vector2(t.x, t.z).length(), 0.1)
+
+
 ## Ligne du pupitre pour ce piéton : celle de la rame où il est, sinon celle de l'arrêt le plus proche à moins de
 ## `portee` (PORTEE_PUPITRE au plus) ; {} ailleurs.
 func ligne_pupitre(sk: Node3D, portee: float = PORTEE_PUPITRE) -> Dictionary:

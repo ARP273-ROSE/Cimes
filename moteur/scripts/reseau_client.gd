@@ -680,6 +680,15 @@ func _envoyer(delta: float) -> void:
 		# relais coupe au-delà de 20 messages par seconde)
 		_t_etat = 0.5 if not _ma_corde.is_empty() and int(_ma_corde["ph"]) == 1 else PERIODE_ETAT
 		var e: Dictionary = etat_local()
+		# (la dameuse que l'on a laissée, le treuil : quoi que l'on fasse, à bord d'un train ou d'une remontée aussi)
+		var dpe: Node = main.get("dameuse_pilote")
+		if not e.is_empty() and dpe != null:
+			var dg: Array = dpe.call("etat_laissee")
+			if not dg.is_empty():
+				e["dg"] = dg
+			var tr: Array = dpe.call("etat_treuil")
+			if not tr.is_empty():
+				e["tr"] = tr
 		if not e.is_empty():
 			_envoyer_txt(JSON.stringify(e), false)
 	_t_vu -= delta

@@ -160,6 +160,7 @@ func _build_audio() -> void:
 	audio.name = "TrainAudio"
 	main.add_child(audio)
 	audio.set_physics(physics)
+	audio.present = main.avec_funiculaire
 
 
 func _build_announcements() -> void:

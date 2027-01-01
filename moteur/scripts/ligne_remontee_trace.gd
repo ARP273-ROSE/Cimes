@@ -2503,8 +2503,11 @@ func y_cable(d: float, montee: bool = true) -> float:
 			# (droit du premier pylône jusque sous la grande poulie de renvoi : le coude est sur la poulie, pas devant
 			# la gare — retour d'utilisateur du 18/11/2026)
 			var d1: float = d_appui(i1, false)
+			# (tangente au bas de la poulie, puis la chaînette : sur une longue portée — le Redon — ce retour était droit
+			# comme une règle ; 01/01/2027)
 			var rt: Vector2 = _retour_tkd()
-			return lerpf(rt.x, _y_cable_brut(d1, false) + surhausse_retour_tkd(d1), clampf(maxf(d, 0.0) / d1, 0.0, 1.0))
+			var u: float = clampf(d, 0.0, d1)
+			return rt.x - rt.y * u + pow(u + _retour_tkd_f.y, 2.0) * _retour_tkd_f.x
 		return _y_cable_brut(d, false) + surhausse_retour_tkd(d)
 	return _y_cable_brut(d, montee)
 
@@ -3006,16 +3009,34 @@ func _retour_tkd() -> Vector2:
 	var pc: Vector3 = poulie_retour_tkd()
 	if d1 <= 1.0:
 		_retour_tkd_c = Vector2(pc.y - R_POULIE_TKD, 0.0)
+		_retour_tkd_f = Vector2.ZERO
 		return _retour_tkd_c
 	var y1: float = _y_cable_brut(d1, false) + surhausse_retour_tkd(d1)
 	# repère (z vers la gare, y) : tête en (−d1, y1), centre de la poulie en (pc.z, pc.y) ; la tangente passe
 	# SOUS la poulie (le centre à gauche du sens de marche vers +z)
 	var zl: float = vers_ligne_aval(Vector3(pc.x, 0.0, pc.z)).z
-	var v: Vector2 = Vector2(zl + d1, pc.y - y1)
-	var D: float = v.length()
-	var a: float = atan2(v.y, v.x) - asin(clampf(R_POULIE_TKD / maxf(D, 1e-3), -1.0, 1.0))
-	_retour_tkd_c = Vector2(y1 + tan(a) * d1, tan(a))
+	var x1: float = zl + d1
+	# flèche : la même tension que les autres portées du retour ; un câble vide ne descend pas sous GARDE_PORTEE_RETOUR du sol
+	# tant qu'il y est plus haut quand il est droit (tendu davantage : ESTIMÉ)
+	var k: float = 0.5 / maxf(_a_portee(0.0, pc.y - R_POULIE_TKD, d1, y1, false), 50.0)
+	for essai in range(7):
+		var bas: float = y1 - k * x1 * x1
+		var v: Vector2 = Vector2(x1, pc.y - bas)
+		var a: float = atan2(v.y, v.x) - asin(clampf(R_POULIE_TKD / maxf(v.length(), 1e-3), -1.0, 1.0))
+		_retour_tkd_c = Vector2(bas + tan(a) * d1, tan(a))
+		_retour_tkd_f = Vector2(k, zl)
+		var garde: float = INF
+		for j in range(1, 20):
+			var d: float = d1 * float(j) / 20.0
+			garde = minf(garde, _retour_tkd_c.x - _retour_tkd_c.y * d + pow(d + zl, 2.0) * k - terrain(d))
+		if garde >= GARDE_PORTEE_RETOUR:
+			break
+		k *= 0.6 if essai < 5 else 0.0
 	return _retour_tkd_c
+
+
+const GARDE_PORTEE_RETOUR: float = 3.0     # m ESTIMÉ : un skieur passe dessous
+var _retour_tkd_f: Vector2 = Vector2.ZERO  # [courbure/2 (1/m), recul de la poulie derrière le nez (m)]
 
 
 ## Brin retour d'un TKD plus haut que celui de montée sur toute la ligne (retour d'utilisateur du 16/11/2026 :
