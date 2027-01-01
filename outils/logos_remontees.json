@@ -1747,6 +1747,34 @@
     }
    },
    "lignes": {
+    "train_mont_blanc_express_vallorcine_saint_gerv": {
+     "cabine": [
+      {"logo": "sncf", "ou": "flanc", "largeur": 0.9}
+     ],
+     "source": "photo libre du train (Wikimedia Commons), lettrage redessiné",
+     "estime": "place et taille sur le flanc"
+    },
+    "train_mont_blanc_express_vallorcine_martigny": {
+     "cabine": [
+      {"logo": "tmr_blanc", "ou": "flanc", "largeur": 0.9}
+     ],
+     "source": "exploitant de la ligne (Transports de Martigny et Régions)",
+     "estime": "place et taille sur le flanc"
+    },
+    "crem_tramway_du_mont_blanc_le_nid_d_aigle_le_": {
+     "cabine": [
+      {"logo": "tramway_mont_blanc", "ou": "flanc", "largeur": 3.4}
+     ],
+     "source": "nom de la ligne",
+     "estime": "place et taille sur le flanc"
+    },
+    "crem_chemin_de_fer_du_montenvers": {
+     "cabine": [
+      {"logo": "compagnie_mont_blanc", "ou": "flanc", "largeur": 0.5}
+     ],
+     "source": "exploitant de la ligne",
+     "estime": "place et taille sur le flanc"
+    },
     "tph65_tph_aiguille_du_midi": {
      "cabine": [
       {"logo": "aiguille_du_midi", "ou": "flanc", "largeur": 3.0},
@@ -2073,6 +2101,13 @@
     }
    },
    "lignes": {
+    "train_140": {
+     "cabine": [
+      {"logo": "matterhorn_gotthard", "ou": "flanc", "largeur": 3.4}
+     ],
+     "source": "exploitant de la ligne",
+     "estime": "place et taille sur le flanc"
+    },
     "3s_matterhorn_glacier_ride_ii": {
      "cabine": [
       {"logo": "zermatt_web", "ou": "vitre_bout_bas", "largeur": 0.55},
@@ -2341,6 +2376,69 @@
     }
    },
    "lignes": {
+    "train_r61_grindelwald_interlaken_ost": {
+     "cabine": [
+      {"logo": "jungfrau", "ou": "flanc", "largeur": 1.6}
+     ],
+     "source": "groupe exploitant",
+     "estime": "place et taille sur le flanc"
+    },
+    "crem_cc63_lauterbrunnen_wengen_kleine_scheide": {
+     "cabine": [
+      {"logo": "jungfrau_noir", "ou": "flanc", "largeur": 1.6}
+     ],
+     "source": "groupe exploitant",
+     "estime": "place et taille sur le flanc"
+    },
+    "crem_cc64_grindelwald_kleine_scheidegg": {
+     "cabine": [
+      {"logo": "jungfrau_noir", "ou": "flanc", "largeur": 1.6}
+     ],
+     "source": "groupe exploitant",
+     "estime": "place et taille sur le flanc"
+    },
+    "crem_cc64_grindelwald_kleine_scheidegg_2": {
+     "cabine": [
+      {"logo": "jungfrau_noir", "ou": "flanc", "largeur": 1.6}
+     ],
+     "source": "groupe exploitant",
+     "estime": "place et taille sur le flanc"
+    },
+    "train_r66_murren_grutschalp": {
+     "cabine": [
+      {"logo": "jungfrau_noir", "ou": "flanc", "largeur": 1.6}
+     ],
+     "source": "groupe exploitant",
+     "estime": "place et taille sur le flanc"
+    },
+    "crem_r62_zweilutschinen_lauterbrunnen": {
+     "cabine": [
+      {"logo": "jungfrau", "ou": "flanc", "largeur": 1.6}
+     ],
+     "source": "groupe exploitant",
+     "estime": "place et taille sur le flanc"
+    },
+    "crem_cc65_kleine_scheidegg_jungfraujoch": {
+     "cabine": [
+      {"logo": "jungfraubahn", "ou": "flanc", "largeur": 3.4}
+     ],
+     "source": "photo libre du train (Wikimedia Commons), lettrage redessiné",
+     "estime": "place et taille sur le flanc"
+    },
+    "crem_zug_68_wilderswil_schynige_platte": {
+     "cabine": [
+      {"logo": "schynige_platte", "ou": "flanc", "largeur": 3.6}
+     ],
+     "source": "nom de la ligne",
+     "estime": "place et taille sur le flanc"
+    },
+    "train_r43_visp_andermatt": {
+     "cabine": [
+      {"logo": "matterhorn_gotthard", "ou": "flanc", "largeur": 3.4}
+     ],
+     "source": "exploitant de la ligne",
+     "estime": "place et taille sur le flanc"
+    },
     "tsd4_blausee": {
      "source": "reportage 4205 (Suisse), photos 1, 6",
      "estime": "pose sur cette ligne"

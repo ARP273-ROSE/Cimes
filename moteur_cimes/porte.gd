@@ -801,6 +801,16 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		if ev_f is Array and (ev_f as Array).size() == 2 and _nombre_dans(ev_f[0], 0.0, 20000.0) and _nombre_dans(ev_f[1], 0.0, 20000.0) \
 				and float(ev_f[1]) > float(ev_f[0]):
 			e["evitement"] = [float(ev_f[0]), float(ev_f[1])]
+		# profil des rails relevé au laser : [m en plan depuis l'aval, altitude des rails, altitude du sol], abscisses croissantes
+		var pr_f: Variant = (v as Dictionary).get("profil_rails")
+		if pr_f is Array and (pr_f as Array).size() >= 2 and (pr_f as Array).size() <= 2000:
+			var npr_f: Array = []
+			for q in pr_f:
+				if q is Array and (q as Array).size() == 3 and _nombre_dans(q[0], 0.0, 20000.0) and _nombre_dans(q[1], -500.0, 9000.0) \
+						and _nombre_dans(q[2], -500.0, 9000.0) and (npr_f.is_empty() or float(q[0]) > float(npr_f[npr_f.size() - 1][0])):
+					npr_f.append([float(q[0]), float(q[1]), float(q[2])])
+			if npr_f.size() == (pr_f as Array).size():
+				e["profil_rails"] = npr_f
 		var ar_f: Variant = (v as Dictionary).get("arrets")
 		if ar_f is Array and (ar_f as Array).size() <= 8:
 			var na_f: Array = []

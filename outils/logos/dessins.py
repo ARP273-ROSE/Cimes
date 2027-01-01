@@ -1212,3 +1212,40 @@ def skyway_cabine(p):
 def jungfrau_vip(p):
     p.trait([(20, 34), (60, 12), (84, 26), (112, 6), (140, 24), (182, 34)], 5, "#d8232a")
     p.texte("VIP", 100, 92, 48, "#e2b23a", 120, "gras", .15, 4, ancre="c")
+
+
+# ---------------------------------------------------------------- compagnies de chemin de fer (flancs des trains)
+@logo("sncf", 210)
+def sncf(p):
+    # (cartouche incliné aux angles ronds, du rouge au violet, lettres blanches : Mont-Blanc Express)
+    bord = lisse([(20, 6), (110, 2), (198, 6), (207, 20), (200, 78), (188, 94), (100, 98), (10, 94), (3, 80), (8, 22)], True, 8)
+    p.poly(bord, "#a1006b")
+    p.poly(lisse([(20, 9), (100, 5), (150, 7), (140, 93), (100, 95), (12, 91), (6, 80), (11, 24)], True, 8), "#c4002f")
+    p.poly(lisse([(20, 9), (80, 6), (100, 7), (90, 94), (60, 94), (12, 91), (6, 80), (11, 24)], True, 8), "#d8132a")
+    p.texte("SNCF", 105, 72, 60, BLANC, 168, "gras", .15, ancre="c")
+
+
+@logo("tmr", 190, blanc={"c": BLANC})
+def tmr(p, c="#c8202f"):
+    p.texte("TMR", 95, 78, 78, c, 176, "gras", .15, ancre="c", esp=4)
+    p.rect(8, 88, 182, 94, c)
+
+
+@logo("jungfraubahn", 620)
+def jungfraubahn(p):
+    p.texte("JUNGFRAUBAHN", 310, 84, 72, "#d9b24a", 600, "gras", ancre="c", esp=10)
+
+
+@logo("schynige_platte", 820)
+def schynige_platte(p):
+    p.texte("SCHYNIGE PLATTE-BAHN", 410, 84, 72, "#d9b24a", 800, "gras", ancre="c", esp=8)
+
+
+@logo("matterhorn_gotthard", 760)
+def matterhorn_gotthard(p):
+    p.texte("matterhorn gotthard bahn", 380, 74, 62, BLANC, 740, "rond", ancre="c")
+
+
+@logo("tramway_mont_blanc", 780)
+def tramway_mont_blanc(p):
+    p.texte("TRAMWAY DU MONT-BLANC", 390, 84, 70, "#f0ead6", 760, "gras", ancre="c", esp=8)

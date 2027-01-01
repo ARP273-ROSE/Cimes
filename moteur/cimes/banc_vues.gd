@@ -155,7 +155,7 @@ func _tick() -> void:
 		return
 	# (ligne sans pylône, d'une seule portée de gare à gare — 3S du glacier, à Zermatt : son tracé est calculé dès que
 	# sa boucle existe ; avant, « 0 têtes pour 0 pylônes » et aucune vue)
-	if _lg._tetes.size() != _lg.pylones.size() or (_lg.pylones.is_empty() and _lg._boucle.is_empty() and not _lg.famille.begins_with("cabine_tph")):
+	if _lg._tetes.size() != _lg.pylones.size() or (_lg.pylones.is_empty() and _lg._boucle.is_empty() and not _lg.famille.begins_with("cabine_tph") and not _lg is Funival):
 		_verif("tracé de la ligne calculé", false, "%d têtes pour %d pylônes" % [_lg._tetes.size(), _lg.pylones.size()])
 		_finir()
 		return

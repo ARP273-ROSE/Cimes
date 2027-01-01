@@ -1068,7 +1068,8 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			# une valeur négative est un trou (le relief de la station y reste seul). Facettes peu pentues : « m_plat ».
 			var nn: Variant = p.get("n")
 			var hh: Variant = p.get("h")
-			if not (nn is Array) or (nn as Array).size() != 2 or not _nombre(nn[0], 2.0, 200.0) or not _nombre(nn[1], 2.0, 200.0):
+			if not (nn is Array) or (nn as Array).size() != 2 or not _nombre(nn[0], 2.0, 600.0) or not _nombre(nn[1], 2.0, 600.0) \
+					or float(nn[0]) * float(nn[1]) > 40000.0:
 				return false
 			var nx: int = int(nn[0])
 			var nz: int = int(nn[1])

@@ -1,6 +1,6 @@
 extends SceneTree
-## Logo d'une rame de train : pièces posées, et une image de flanc.
-##   godot --path moteur -s cimes/banc_logos_train.gd -- DOSSIER STATION CLÉ
+## Logos des rames de train d'une station : pièces posées, et une image de flanc par ligne (sa vraie livrée).
+##   godot --path moteur -s cimes/banc_logos_train.gd -- DOSSIER STATION TRAINS.json [CLÉ,CLÉ…]
 
 
 func _initialize() -> void:
@@ -15,10 +15,6 @@ func _tout() -> void:
 		if n is CanvasLayer or n is Control:
 			n.visible = false
 	var td: Node3D = load("res://cimes/trains_domaine.gd").new()
-	var desc: Dictionary = load("res://cimes/trains_rame.gd").description({"caisse": Color(0.8, 0.25, 0.09)})
-	var r: Dictionary = td._voiture({"cle": a[2], "desc": desc}, 0)
-	var v: Node3D = r.values().filter(func(x: Variant) -> bool: return x is Node3D and x.has_meta("rame_de_train"))[0]
-	root.add_child(v)
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.62, 0.74, 0.88)
@@ -32,9 +28,24 @@ func _tout() -> void:
 	cam.make_current()
 	cam.position = Vector3(11, 2.6, 4)
 	cam.look_at(Vector3(0, 1.6, 0))
-	for _i in range(6): await process_frame
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(a[0].path_join("train.png"))
-	var n: int = v.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return m.has_meta("logos")).size()
-	print("RESULTAT %s : %d pièce" % ["BON" if n == 1 else "RATÉ", n])
+	var lu: Variant = JSON.parse_string(FileAccess.get_file_as_string(a[2]))
+	var choix: PackedStringArray = a[3].split(",") if a.size() > 3 else PackedStringArray()
+	for l in (lu as Dictionary)["trains"]:
+		var cle: String = l["cle"]
+		if not choix.is_empty() and not choix.has(cle):
+			continue
+		var desc: Dictionary = load("res://cimes/trains_rame.gd").description(l["rame"])
+		var r: Dictionary = td._voiture({"cle": cle, "desc": desc}, 0)
+		var vs: Array = r.values().filter(func(x: Variant) -> bool: return x is Node3D and x.has_meta("rame_de_train"))
+		if vs.is_empty():
+			print("RESULTAT RATÉ %s : pas de voiture (%s)" % [cle, r.keys()])
+			continue
+		var v: Node3D = vs[0]
+		root.add_child(v)
+		for _i in range(6): await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(a[0].path_join("%s.png" % cle))
+		var n: int = v.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return m.has_meta("logos")).size()
+		print("RESULTAT %s %s : %d pièce" % ["BON" if n == 1 else "RATÉ", cle, n])
+		v.queue_free()
 	quit(0)

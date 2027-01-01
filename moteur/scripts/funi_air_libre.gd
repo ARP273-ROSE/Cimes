@@ -332,6 +332,8 @@ func _profil_en_long() -> void:
 		for x in [-1.5, 0.0, 1.5]:
 			h = maxf(h, _sol(_ux[k] + nrm.x * x, _uz[k] + nrm.y * x))
 		_usol[k] = h
+	if _profil_releve(n1):
+		return
 	var pas: float = PAS_ENV
 	var m: int = int(ceil(_lc / pas)) + 1
 	var base: PackedFloat32Array = PackedFloat32Array()
@@ -377,6 +379,35 @@ func _profil_en_long() -> void:
 		if _uy[k] - _usol[k] > hauteur_maxi_voie:
 			hauteur_maxi_voie = _uy[k] - _usol[k]
 			u_hauteur_maxi = float(k)
+
+
+## Profil relevé (réglage « profil_rails » : [m en plan depuis l'aval, altitude des rails, altitude du sol], outil
+## tranchee_voie.py) : la voie suit le laser, dans sa tranchée, au lieu de l'enveloppe lisse du relief à 25 m — au
+## Capucin celle-ci passait jusqu'à 9,6 m au-dessus du sol en sortie de gare (retour d'utilisateur du 01/01/2027).
+func _profil_releve(n1: int) -> bool:
+	var l: Array = reglage("profil_rails", []) as Array
+	if l.size() < 2:
+		return false
+	var y0: float = y_origine          # (la construction est hors du fil principal : la position du nœud ne s'y lit pas)
+	_uy.resize(n1)
+	pente_maxi_voie = 0.0
+	hauteur_maxi_voie = 0.0
+	var ech: float = float(l[l.size() - 1][0]) / maxf(_lc, 1.0)
+	var j: int = 0
+	for k in range(n1):
+		var d: float = float(k) * _lc / float(n1 - 1) * ech
+		while j < l.size() - 2 and float(l[j + 1][0]) < d:
+			j += 1
+		var t: float = clampf((d - float(l[j][0])) / maxf(float(l[j + 1][0]) - float(l[j][0]), 0.01), 0.0, 1.0)
+		_uy[k] = lerpf(float(l[j][1]), float(l[j + 1][1]), t) - y0
+		_usol[k] = lerpf(float(l[j][2]), float(l[j + 1][2]), t) - y0
+	_uy = _lisser(_uy, 8)
+	for k in range(1, n1):
+		pente_maxi_voie = maxf(pente_maxi_voie, (_uy[k] - _uy[k - 1]) * float(n1 - 1) / _lc)
+		if _uy[k] - _usol[k] > hauteur_maxi_voie:
+			hauteur_maxi_voie = _uy[k] - _usol[k]
+			u_hauteur_maxi = float(k)
+	return true
 
 
 func y_u(u: float) -> float:
