@@ -6,8 +6,8 @@ de grandes surfaces vitrées, toit courbe portant une terrasse circulaire de 14 
 Studio Progetti Cillara Rossi, ouverture le 30/05/2015.
 Mesuré : emprise OpenStreetMap (voie 707019757) tournée dans l'axe des deux lignes (cap 57° : la Skyway arrive du
 sud-est, le Panoramic part au nord-ouest) — corps principal de 29 × 28 m et trois avancées de 12,5 × 5 m côté sud-est.
-Le relief du jeu est au pas de 25 m : il aplatit la pointe (sol du jeu 3423-3436 m sous l'emprise, au lieu de ~3450) ;
-la gare est posée sur le sol AFFICHÉ, socle enterré, pour ne pas flotter.
+Le relief du jeu est au pas de 25 m : il aplatit la pointe (3423-3436 m sous l'emprise, pour 3462 m au sommet) ; depuis le
+01/01/2027 le palier la relève de 30 m (dénivelé du Panoramic : 311 m publiés, 341 m avant).
 ESTIMÉS (aucune cote publiée) : hauteur des niveaux (4,5 m), toit plat sous la terrasse (la courbe n'est pas rendue),
 bandes vitrées et planchers blancs, hauteur des avancées.
 Retours d'essai du 13/12/2026 (« le départ du Panoramic est enfermé dans un bâtiment, les cabines passent à travers un
@@ -31,7 +31,7 @@ from montenvers import COMPLEMENT, MATIERES, Pieces, emprise
 
 O = (5180.0, 7700.7)
 CAP = 57.0
-SOL = 3434.0
+SOL = 3464.0                      # la pointe est à 3462 m, la gare publiée à 3466 : le palier rend au relief les 30 m rabotés (raccord 55 m)
 H_NIV, N_NIV = 4.5, 4
 CORPS = ((-6.5, 2.0), (29.0, 28.0))          # (centre l, w), (longueur, largeur)
 AVANCEES = [(-10.5, 5.0), (-0.5, 2.0), (9.7, 5.0)]    # (w du centre, largeur), de l = 8 à 20,5 ; celle du milieu
@@ -228,7 +228,7 @@ def main() -> None:
     d.setdefault("cables", {}).setdefault("tph12_panoramic_mont_blanc", {})["gare_batie"] = "les_deux"
     d["cables"].setdefault("tph75_skyway_monte_bianco", {})["gare_batie"] = "amont"
     # (le nez avancé du Panoramic tombait 4,1 m plus bas sur le versant : palier commun au niveau du quai de la Skyway)
-    pal = [[["tph12_panoramic_mont_blanc", True, 30.0, False], ["tph75_skyway_monte_bianco", False, 10.0, False]], 3432.93, 5.0, 25.0]
+    pal = [[["tph12_panoramic_mont_blanc", True, 30.0, False], ["tph75_skyway_monte_bianco", False, 10.0, False]], 3462.93, 5.0, 55.0]
     d["paliers"] = [q for q in d.get("paliers", []) if q[0][0][0] != "tph12_panoramic_mont_blanc"] + [pal]
     if SOURCE not in d.get("sources", ""):
         d["sources"] = d.get("sources", "") + SOURCE

@@ -350,7 +350,7 @@ def main():
 _brut = COMPLEMENT.read_text(encoding="utf-8")
 FIN = "\n" if _brut.endswith("\n") else ""
 H_CABLE = 3.80                       # tracteur au-dessus du quai (LigneRemontee.H_CABLE_GARE)
-Y_HELB = 3432.93
+Y_HELB = 3462.93
 
 if __name__ == "__main__":
     main()
