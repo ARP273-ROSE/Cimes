@@ -25,7 +25,14 @@ const X: float = VehiculeRemontee.Cabine1974.X_TUBE
 const ECART_LAMES: float = 0.0275      # demi-écart des deux lames d'une dent
 
 var lg: LigneRemontee
-var gare: RefCounted
+var _gare: WeakRef
+## Lien FAIBLE : la gare tient déjà ses chaînes ; tenue en retour, ni l'une ni les autres n'étaient jamais libérées, et le jeu
+## plantait en se fermant (01/01/2027, banc_versions sur le PC).
+var gare: RefCounted:
+	get:
+		return _gare.get_ref() if _gare != null else null
+	set(g):
+		_gare = weakref(g)
 var aval: bool
 var arrivee: bool
 var pieces: Array = []                 # nœuds à ne pas fusionner
@@ -50,6 +57,31 @@ var _passees: int = 0
 var _z_avant: float = -INF
 var _prise_faite: bool = false
 static var _pieces: Dictionary = {}
+static var _verrou: Mutex = Mutex.new()
+
+
+## Pièces partagées libérées en quittant le jeu (RemonteesDomaine), avant la carte graphique.
+static func vider() -> void:
+	_verrou.lock()
+	_pieces.clear()
+	_verrou.unlock()
+
+
+static func _piece(cle: String) -> ArrayMesh:
+	_verrou.lock()
+	var m: ArrayMesh = _pieces.get(cle)
+	_verrou.unlock()
+	return m
+
+
+## Garde la pièce neuve, ou rend celle qu'un autre fil a rangée entre-temps.
+static func _ranger(cle: String, neuve: ArrayMesh) -> ArrayMesh:
+	_verrou.lock()
+	if not _pieces.has(cle):
+		_pieces[cle] = neuve
+	var m: ArrayMesh = _pieces[cle]
+	_verrou.unlock()
+	return m
 
 
 func _init(g: RefCounted, n: Node3D, aval_: bool, arrivee_: bool) -> void:
@@ -328,7 +360,8 @@ func _dessiner(n: Node3D) -> void:
 
 ## Une dent, axe à l'origine, pendue vers −y : deux lames plates, leur axe, le talon de la butée.
 static func _dent() -> ArrayMesh:
-	if not _pieces.has("dent"):
+	var deja: ArrayMesh = _piece("dent")
+	if deja == null:
 		var st: SurfaceTool = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for sx in [-1.0, 1.0]:
@@ -337,13 +370,14 @@ static func _dent() -> ArrayMesh:
 		GareTapis._prisme(st, PackedVector2Array([Vector2(-0.030, 0.004), Vector2(-0.008, 0.004), Vector2(-0.008, 0.020), Vector2(-0.030, 0.020)]), -0.030, 0.030)
 		var m: ArrayMesh = st.commit()
 		m.surface_set_material(0, RemonteeKit.mat("acier_noir"))
-		_pieces["dent"] = m
-	return _pieces["dent"]
+		deja = _ranger("dent", m)
+	return deja
 
 
 static func _maillons(nb: int, tour: float) -> ArrayMesh:
 	var cle: String = "maillons_%d_%.3f" % [nb, tour]
-	if not _pieces.has(cle):
+	var deja: ArrayMesh = _piece(cle)
+	if deja == null:
 		var st: SurfaceTool = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var p: float = tour / nb
@@ -351,13 +385,14 @@ static func _maillons(nb: int, tour: float) -> ArrayMesh:
 			var x: float = 0.017 if k % 2 == 0 else 0.011
 			st.set_uv(Vector2(k * p, 0))
 			GareTapis._prisme(st, PackedVector2Array([Vector2(-p * 0.62, -0.013), Vector2(p * 0.62, -0.013), Vector2(p * 0.62, 0.013), Vector2(-p * 0.62, 0.013)]), -x, x)
-		_pieces[cle] = st.commit()
-	return _pieces[cle]
+		deja = _ranger(cle, st.commit())
+	return deja
 
 
 ## Pignon : disque noir denté ; axe le long de x.
 static func _pignon() -> ArrayMesh:
-	if not _pieces.has("pignon"):
+	var deja: ArrayMesh = _piece("pignon")
+	if deja == null:
 		var st: SurfaceTool = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		st.set_color(Color.WHITE)
@@ -370,5 +405,5 @@ static func _pignon() -> ArrayMesh:
 				GareTapis._tri(st, Vector3(sx * 0.005, 0, 0) + a * (R - 0.013), Vector3(sx * 0.005, 0, 0) + b * (R - 0.013), (a + b).normalized() * (R + 0.008), Vector3(sx, 0, 0))
 		var m: ArrayMesh = st.commit()
 		m.surface_set_material(0, RemonteeKit.mat("acier_noir"))
-		_pieces["pignon"] = m
-	return _pieces["pignon"]
+		deja = _ranger("pignon", m)
+	return deja

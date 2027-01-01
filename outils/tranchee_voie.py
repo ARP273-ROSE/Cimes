@@ -52,7 +52,8 @@ def main() -> None:
     w, h = int(x1 - x0), int(y1 - y0)
     assert w * h < 4_000_000
     req = urllib.request.Request(URL.format(x0, y0, x1, y1, w, h), headers={"User-Agent": "python"})
-    brut = urllib.request.urlopen(req, timeout=60).read(w * h * 4 + 1)
+    with urllib.request.urlopen(req, timeout=60) as rep:
+        brut = rep.read(w * h * 4 + 1)
     assert len(brut) == w * h * 4, "réponse inattendue du service"
     Z = np.frombuffer(brut, "<f4").reshape(h, w)
 
