@@ -225,8 +225,10 @@ func _materiaux() -> void:
 	p.emission = Color("efe0c0") * 0.35
 	var v: StandardMaterial3D = _mat("verre", Color(0.80, 0.90, 0.95, 0.16), 0.05, 0.2)
 	v.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	RemonteeKit.FormesVerre.verre_clair(v, true)
 	var vf: StandardMaterial3D = _mat("verre_fonce", Color(0.10, 0.12, 0.15, 0.80), 0.1, 0.3)
 	vf.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	RemonteeKit.FormesVerre.verre_clair(vf, true)
 	var led: StandardMaterial3D = _mat("led", Color("fff2d6"), 0.5)
 	led.emission_enabled = true
 	led.emission = Color("ffe9c4")

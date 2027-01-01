@@ -47,8 +47,8 @@ static func altitudes(lg: Node, teinte_: String) -> PackedStringArray:
 
 ## `kx` : largeur de la caisse rapportée à celle du dessin (caisse du modèle, plus étroite : VehiculeRemontee.demi_largeur_tph
 ## / 1,52) — inscriptions et décor posés dans un nœud resserré d'autant en travers, lettres des bouts à leur largeur.
-## `vantaux_modele` (caisse du modèle) : sz -> nœud du vantail de la face x− (repère de la caisse, vantail fermé) ; les
-## lettres de ce flanc qui tombent sur un vantail fermé y sont posées et glissent avec lui, les autres collées à la caisse,
+## `vantaux_modele` (caisse du modèle) : sz -> nœuds des vantaux des faces x− et x+ (repère de la caisse, vantail fermé) ; les
+## lettres des flancs qui tombent sur un vantail fermé y sont posées et glissent avec lui, les autres collées à la caisse,
 ## derrière les vantaux ouverts (cachées par eux).
 static func poser(cab: Node3D, vantaux: Dictionary, alt: PackedStringArray, miroir: bool, kx: float = 1.0,
 		vantaux_modele: Dictionary = {}) -> void:
@@ -94,7 +94,7 @@ static func _texte_flanc(cab: Node3D, vantaux: Dictionary, face: float, texte: S
 		# lettre restée sur la caisse — « AIGU ILLE »)
 		if not vantaux.is_empty() and minf(absf(ta), absf(tb)) < Z_BAIE:
 			piece = 1.0 if z > 0.0 else -1.0
-		elif not modele.is_empty() and face < 0.0 and absf(z) < Z_VANTAIL_MODELE:
+		elif not modele.is_empty() and absf(z) < Z_VANTAIL_MODELE:
 			piece = 1.0 if z > 0.0 else -1.0
 		if not morceaux.is_empty() and float(morceaux[-1][2]) == piece:
 			morceaux[-1][1] = i + 1
@@ -113,12 +113,12 @@ static func _texte_flanc(cab: Node3D, vantaux: Dictionary, face: float, texte: S
 		var x: float = face * (X_FLANC + 0.015)
 		var rot: float = PI * 0.5 * face
 		var sx: float = 1.0
-		if not modele.is_empty() and face < 0.0:
+		if not modele.is_empty():
 			# caisse du modèle (repère resserré de kx en travers ; vantail : repère de la caisse, non resserré)
-			x = -X_CAISSE_MODELE / kx
+			x = face * X_CAISSE_MODELE / kx
 			if piece2 != 0.0:
-				parent = modele[piece2]
-				x = -X_VANTAIL_MODELE
+				parent = (modele[piece2] as Array)[0 if face < 0.0 else 1]
+				x = face * X_VANTAIL_MODELE
 		elif piece2 != 0.0:
 			# vantail : face x+ (vantaux[sz][0]) ; face x− : le vantail en miroir (vantaux[sz][1]), repère retourné en x
 			parent = (vantaux[piece2] as Array)[0 if face > 0.0 else 1]
@@ -351,20 +351,17 @@ static func interieur(cab: Node3D, demi_l: float) -> void:
 	var n: Node3D = Node3D.new()
 	n.name = "Interieur"
 	cab.add_child(n)
-	# main courante : 5 cm devant la paroi x+ (1,235 m), 10 cm devant la paroi x− (−1,205 m), interrompue dans la baie de porte
-	var xi: float = demi_l - 0.13
+	# main courante : 10 cm devant les parois, interrompue dans les deux baies de porte
 	var xm: float = demi_l - 0.21
 	var y_mc: float = Y_PLANCHER + 1.05
 	var zi: float = 2.42
-	RemonteeKit.barre(n, Vector3(xi, y_mc, -zi), Vector3(xi, y_mc, zi), 0.02, "acier", 12)
-	for z in [-zi, -0.8, 0.8, zi]:
-		RemonteeKit.barre(n, Vector3(xi, y_mc, z), Vector3(xi + 0.06, y_mc, z), 0.012, "acier", 8)
-	for s in [-1.0, 1.0]:
-		RemonteeKit.barre(n, Vector3(-xm, y_mc, s * 1.42), Vector3(-xm, y_mc, s * zi), 0.02, "acier", 12)
-		for z in [1.44, zi]:
-			RemonteeKit.barre(n, Vector3(-xm, y_mc, s * z), Vector3(-xm - 0.11, y_mc, s * z), 0.012, "acier", 8)
+	for sx in [-1.0, 1.0]:
+		for s in [-1.0, 1.0]:
+			RemonteeKit.barre(n, Vector3(sx * xm, y_mc, s * 1.42), Vector3(sx * xm, y_mc, s * zi), 0.02, "acier", 12)
+			for z in [1.44, zi]:
+				RemonteeKit.barre(n, Vector3(sx * xm, y_mc, s * z), Vector3(sx * (xm + 0.11), y_mc, s * z), 0.012, "acier", 8)
 	for sz in [-1.0, 1.0]:
-		RemonteeKit.barre(n, Vector3(-xm, y_mc, sz * zi), Vector3(xi, y_mc, sz * zi), 0.02, "acier", 12)
+		RemonteeKit.barre(n, Vector3(-xm, y_mc, sz * zi), Vector3(xm, y_mc, sz * zi), 0.02, "acier", 12)
 	# barres sous le plafond (y à 2,25 m du plancher), tenues par des pendards
 	for sx2 in [-0.45, 0.45]:
 		var y_b: float = Y_PLANCHER + 2.25

@@ -267,6 +267,8 @@ func _tick() -> void:
 			var dc: Vector2 = _lg._demi_caisse()
 			var dehors: bool = absf(loc.x) > dc.x + 0.4 or absf(loc.z) > dc.y + 0.4
 			var cote: Vector3 = _lg.global_transform.basis.x * signf(_lg._x_brin(_cab == 0))
+			if CabineMonoporteur.forme((v as VehiculeRemontee).teinte) == "rivetee":
+				cote = -cote          # (ancienne cabine du Sancy : un seul quai, au milieu)
 			var dir: Vector3 = cote
 			if absf(loc.x) > dc.x + 0.6 or _cap > 0:
 				# sorti de la cabine : vers le fond de la gare ; arrêté par un mur (moins de 0,3 m en 1,5 s), il le longe

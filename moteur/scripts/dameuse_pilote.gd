@@ -222,7 +222,7 @@ static func _decouper() -> void:
 	# vitres vues du poste : teintées, transparentes
 	_mat_vitre_int = StandardMaterial3D.new()
 	_mat_vitre_int.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat_vitre_int.albedo_color = Color(0.55, 0.62, 0.68, 0.12)
+	_mat_vitre_int.albedo_color = Color(0.62, 0.62, 0.62, 0.02)   # (claires : ni teinte ni ombre)
 	_mat_vitre_int.roughness = 0.05
 	_mat_vitre_int.metallic = 0.3
 	_mat_vitre_int.cull_mode = BaseMaterial3D.CULL_DISABLED

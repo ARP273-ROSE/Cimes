@@ -80,6 +80,7 @@ static func vitre_funi() -> StandardMaterial3D:
 		m.metallic_specular = 0.2
 		m.disable_ambient_light = true
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		RemonteeKit.FormesVerre.verre_clair(m, true)
 		_mat_vitre = m
 	return _mat_vitre
 

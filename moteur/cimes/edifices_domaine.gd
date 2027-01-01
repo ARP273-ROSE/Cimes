@@ -993,6 +993,12 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 		return false
 	var m: RefCounted = F.surf(surfaces, _mat(p.get("m")))
 	var solide: bool = p.get("solide", true) != false
+	# (une vitre arrête, même si la station ne l'a pas dit : on passait à travers, retour d'essai du 01/01/2027 ;
+	# « franchissable » : true pour un vantail qu'on traverse)
+	var mv: Variant = _mats.get(_mat(p.get("m")))
+	var verre: bool = mv is StandardMaterial3D and (mv as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA \
+			and p.get("franchissable", false) != true
+	solide = solide or verre
 	match String(p["f"]):
 		"boite":
 			var t: Variant = _v3(p.get("t"), 0.01, 300.0)
@@ -1215,6 +1221,13 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 					F.boite(m, Vector3(xk - l * 0.5, 0.0, saillie), Vector3(xk + l * 0.5, hf, saillie + 0.02), xr)
 				else:
 					F.boite(m, Vector3(xk - l * 0.5, 0.0, -0.05), Vector3(xk + l * 0.5, hf, saillie), xr)
+				if verre:
+					var fv: BoxShape3D = BoxShape3D.new()
+					fv.size = Vector3(l, hf, 0.08)
+					var cv: CollisionShape3D = CollisionShape3D.new()
+					cv.shape = fv
+					cv.transform = xr * Transform3D(Basis.IDENTITY, Vector3(xk, hf * 0.5, 0.0))
+					corps.add_child(cv)
 				if volets != "":
 					for cote in [-1.0, 1.0]:
 						var xv: float = xk + cote * (l * 0.5 + 0.12 + l * 0.22)

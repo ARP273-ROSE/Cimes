@@ -751,7 +751,12 @@ func arrivee_cabine(i: int) -> Array:
 
 
 func demi_interieur() -> Vector2:
-	return Vector2(1.45, 1.20) if _ronde() else Vector2(1.45, 2.70)
+	if _ronde():
+		return Vector2(1.45, 1.20)
+	if not _vehicules.is_empty() and not deux_etages():
+		var dd: Vector2 = (_vehicules[0][0] as VehiculeRemontee).demi_debout()      # (la caisse vraie)
+		return dd + Vector2(0.24, 0.20)
+	return Vector2(1.45, 2.70)
 
 
 func construire() -> void:

@@ -163,6 +163,32 @@ static func triangles(d: Dictionary) -> int:
 	return n
 
 
+## Vitre claire quand on regarde à travers (demande du 01/01/2027 : ni teinte bleutée ni assombrissement) : sa teinte
+## s'efface tout près de l'œil et ne revient qu'avec la distance, où elle fait voir la vitre d'une cabine ou d'une façade.
+const VERRE_PRES: float = 3.5
+const VERRE_LOIN: float = 18.0
+
+
+static func verre_clair(m: StandardMaterial3D, neutre: bool = false) -> void:
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	m.distance_fade_min_distance = VERRE_PRES
+	m.distance_fade_max_distance = VERRE_LOIN
+	# le reflet reste, à toute distance : lumière AJOUTÉE (ni teinte ni ombre), surtout de biais. Sans lui, du quai, la
+	# vitre disparaissait et la cabine paraissait ouverte, ses passagers dehors.
+	var r: StandardMaterial3D = StandardMaterial3D.new()
+	r.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	r.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	r.albedo_color = Color(0.015, 0.015, 0.015, 1.0)
+	r.roughness = 0.08
+	r.metallic_specular = 0.3
+	r.cull_mode = m.cull_mode
+	m.next_pass = r
+	if neutre:
+		var c: Color = m.albedo_color
+		var g: float = c.get_luminance()
+		m.albedo_color = Color(g, g, g, c.a)
+
+
 ## Matière simple : couleur, rugosité, métal ; `emission` > 0 : lumineuse ; alpha < 1 : vitrage.
 static func matiere(c: Color, rugosite: float = 0.8, metal: float = 0.0, emission: float = 0.0, double_face: bool = false) -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
@@ -172,6 +198,8 @@ static func matiere(c: Color, rugosite: float = 0.8, metal: float = 0.0, emissio
 	if c.a < 0.999:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if rugosite <= 0.2:                            # (vitrage ; filets et grillages, mats, gardent leur teinte)
+			verre_clair(m, true)
 	if double_face:
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if emission > 0.0:

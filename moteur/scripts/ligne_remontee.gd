@@ -2540,6 +2540,8 @@ func _corps_vehicule(i: int) -> void:
 		if f[2]:
 			portes.append(cs)
 	if v.cabine and not portes.is_empty():
+		# (flanc entier : la baie des portes n'en est qu'une partie — VehiculeRemontee._flanc)
+		corps.set_meta("demi_long", (formes[0][0] as Vector3).z * 0.5)
 		corps.set_meta("portes", portes)          # (portes fermées : on n'y entre pas, SkieurJoueur._cabine_fermee)
 	while _corps.size() < i:
 		_corps.append(null)

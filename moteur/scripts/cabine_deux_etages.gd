@@ -91,7 +91,7 @@ static func _mat(nom: String) -> Material:
 			m = FilPrincipal.copie(RemonteeKit.mat("vitre_teintee"), {"albedo_color": Color(0.035, 0.045, 0.06, 0.66),
 				"cull_mode": BaseMaterial3D.CULL_BACK, "metallic": 0.2, "roughness": 0.06})
 		"vitre_dedans":
-			m = FilPrincipal.copie(RemonteeKit.mat("vitre_teintee"), {"albedo_color": Color(0.22, 0.26, 0.29, 0.16),
+			m = FilPrincipal.copie(RemonteeKit.mat("vitre_teintee"), {"albedo_color": Color(0.26, 0.26, 0.26, 0.04),
 				"cull_mode": BaseMaterial3D.CULL_BACK, "metallic": 0.0, "roughness": 0.10})
 		_:
 			m = RemonteeKit.mat(nom)
@@ -711,5 +711,5 @@ static func formes() -> Array:
 		f.append([Vector3(lx, 0.15, 2.0 * b0), Vector3(0, y - 0.075, 0), false])
 		for sz in [-1.0, 1.0]:
 			f.append([Vector3(lx, h, 0.06), Vector3(0, y + h * 0.5, sz * bm), false])
-			f.append([Vector3(0.06, h, 2.0 * b0), Vector3(sz * (DEMI_LARGEUR - 0.02), y + h * 0.5, 0), true])
+			VehiculeRemontee._flanc(f, h, 2.0 * b0, Vector3(sz * (DEMI_LARGEUR - 0.02), y + h * 0.5, 0), float(PORTES[niv][4]), true)
 	return f

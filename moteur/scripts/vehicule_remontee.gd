@@ -1990,7 +1990,8 @@ func place_assise(i: int = -1, avant: bool = false) -> Vector3:
 		if _a_deux_etages():
 			yp2 = CabineDeuxEtages.y_plancher(niveau_joueur) + DY_DEBOUT
 		var zi: float = (clampf(float(i if i >= 0 else 2), 0.0, 4.0) - 2.0) * (0.4 if est_ronde(teinte) else 1.0)
-		return Vector3(0.6, yp2, zi)
+		var dd: Vector2 = demi_debout()
+		return Vector3(minf(0.6, dd.x), yp2, zi * minf(1.0, dd.y / 2.5))
 	if famille == "cabine_3s":
 		# banquettes de 6 places face à face (z = ±0,95), plancher 0,20 m
 		# au-dessus du bas de la caisse
@@ -2122,6 +2123,8 @@ static func echelle_places(n: int) -> Vector3:
 func places_banquette() -> int:
 	if famille == "cabine_3s":
 		return 6
+	if Cabine1974.est(modele_cabine):
+		return 3                                # (deux banquettes de trois ; à cinq, celles des bouts tombaient hors de la caisse)
 	if cabine and places_cabine > 0 and not petite_cabine():
 		return 5 if places > 12 else maxi(1, (places + 1) / 2)
 	return maxi(1, places / 2)
@@ -2211,9 +2214,10 @@ func formes_collision(cote_ext: float) -> Array:
 		f.append([Vector3(lx, 0.10, lz), Vector3(0, CabineAiguilleRouge.Y_TOIT - 0.04 if CabineAiguilleRouge.est(teinte) else -h_susp_tph() - 0.12, 0), false])
 		f.append([Vector3(lx, 2.5, 0.06), Vector3(0, yt + 1.25, -lz * 0.5 + 0.01), false])
 		f.append([Vector3(lx, 2.5, 0.06), Vector3(0, yt + 1.25, lz * 0.5 - 0.01), false])
-		f.append([Vector3(0.06, 2.5, lz), Vector3(-cote_ext * dl, yt + 1.25, 0), true])      # (portes des deux côtés)
+		var dp: float = demi_porte_cabine()
+		_flanc(f, 2.5, lz, Vector3(-cote_ext * dl, yt + 1.25, 0), dp, true)      # (portes des deux côtés)
 		# (ancienne cabine du Sancy : le flanc extérieur ne s'ouvre pas)
-		f.append([Vector3(0.06, 2.5, lz), Vector3(cote_ext * dl, yt + 1.25, 0), CabineMonoporteur.forme(teinte) != "rivetee"])
+		_flanc(f, 2.5, lz, Vector3(cote_ext * dl, yt + 1.25, 0), dp, CabineMonoporteur.forme(teinte) != "rivetee")
 		return f
 	if famille == "cabine_3s":
 		var yb: float = -_hs3() - 0.08 - _h_cab("cabine_3s") + 0.22
@@ -2225,7 +2229,7 @@ func formes_collision(cote_ext: float) -> Array:
 		f.append([Vector3(2.9, 2.45, 0.06), Vector3(0, yb + 1.22, -1.44 * k3), false])
 		f.append([Vector3(2.9, 2.45, 0.06), Vector3(0, yb + 1.22, 1.44 * k3), false])
 		f.append([Vector3(0.06, 2.45, 2.8), Vector3(-cote_ext * 1.50 * k3, yb + 1.22, 0), false])
-		f.append([Vector3(0.06, 2.45, 2.8), Vector3(cote_ext * 1.50 * k3, yb + 1.22, 0), true])     # côté portes
+		_flanc(f, 2.45, 2.8, Vector3(cote_ext * 1.50 * k3, yb + 1.22, 0), demi_porte_cabine(), true)     # côté portes
 		if debout():
 			return f
 		f.append([Vector3(2.7, hb3, 0.40), Vector3(0, yb + hb3 * 0.5, 1.09 * k3), false])
@@ -2239,9 +2243,11 @@ func formes_collision(cote_ext: float) -> Array:
 		f.append([Vector3(2.3, 2.2, 0.06), Vector3(0, yb + 1.15, -0.80), false])        # face avant
 		f.append([Vector3(2.3, 2.2, 0.06), Vector3(0, yb + 1.15, 0.80), false])         # face arrière
 		f.append([Vector3(0.06, 2.2, 1.6), Vector3(-cote_ext * 1.17, yb + 1.15, 0), false])  # côté plein
-		f.append([Vector3(0.06, 2.2, 1.6), Vector3(cote_ext * 1.17, yb + 1.15, 0), true])    # côté portes
+		f.append([Vector3(0.06, 2.2, 1.16), Vector3(cote_ext * 1.17, yb + 1.15, 0), true])   # côté portes : la baie
 		f.append([Vector3(2.2, 0.45, 0.40), Vector3(0, yb + 0.37, BANC_Z), false])      # banquettes
 		f.append([Vector3(2.2, 0.45, 0.40), Vector3(0, yb + 0.37, -BANC_Z), false])
+		for sz in [-1.0, 1.0]:                          # et les vitres de part et d'autre
+			f.append([Vector3(0.06, 2.2, 0.22), Vector3(cote_ext * 1.17, yb + 1.15, sz * 0.69), false])
 		var ech: Vector3 = echelle_caisse()
 		if not _glb_caisse().is_empty():
 			# (caisse du modèle : 2,28 ou 2,71 m en travers, 2,05 m dans le sens du câble, banquettes à ±0,59 m)
@@ -2260,6 +2266,34 @@ func formes_collision(cote_ext: float) -> Array:
 	f.append([Vector3(W, 0.12, 0.50), Vector3(0, y_s, -0.08), false])
 	f.append([Vector3(W, 0.60, 0.08), Vector3(0, y_s + 0.36, 0.22), false])
 	return f
+
+
+## Flanc d'une cabine : plein (vitres comprises), sauf la baie de ses portes, seule coupée portes ouvertes — le flanc
+## entier s'effaçait, on passait à travers les vitres (retour d'essai du 01/01/2027). La baie d'abord : « portes »[0].
+static func _flanc(f: Array, h: float, l: float, c: Vector3, demi: float, portes: bool) -> void:
+	if not portes or demi >= l * 0.5 - 0.05:
+		f.append([Vector3(0.06, h, l), c, portes])
+		return
+	f.append([Vector3(0.06, h, 2.0 * demi), c, true])
+	var reste: float = l * 0.5 - demi
+	for s in [-1.0, 1.0]:
+		f.append([Vector3(0.06, h, reste), c + Vector3(0, 0, s * (demi + reste * 0.5)), false])
+
+
+## Demi-largeur de la baie des portes d'une grande cabine (m).
+func demi_porte_cabine() -> float:
+	var fm: String = CabineMonoporteur.forme(teinte) if famille == "cabine_tph" else ""
+	return CabineSancy.demi_porte(fm) if CabineSancy.est(fm) else 0.90
+
+
+## Jusqu'où va le milieu du corps d'un passager debout (demi-largeur, demi-longueur) : la caisse vraie, moins ses
+## épaules. Une boîte de 1,25 × 2,50 m pour toutes les cabines le mettait dehors dans les courtes (01/01/2027).
+func demi_debout() -> Vector2:
+	if famille != "cabine_tph" or nacelle_service or _a_deux_etages():
+		return Vector2(1.25, 2.50)
+	if est_ronde(teinte):
+		return Vector2(0.88, 0.88)
+	return Vector2(demi_largeur_tph(teinte) - 0.30, 2.80 * CabineMonoporteur.echelle(teinte).z - 0.30)
 
 
 func _largeur_siege() -> float:
@@ -3885,12 +3919,59 @@ static func _maillages_glb(nom: String, fam: String, teinte_: String) -> Diction
 		_omega5_interieur(res)
 	if nom == MODELE_CABINE_3S and res.has("caisse"):
 		res["caisse"] = _fond_3s(res["caisse"], src["caisse"])
+	if nom == "cabine_midi" and res.has("caisse"):
+		# (le modèle n'a de porte que sur la face x− : sa moitié, et la même vue dans un miroir)
+		res["caisse"] = _deux_faces(res["caisse"])
+		for c in ["m", "p"]:
+			if res.has("vantail_" + c):
+				res["face_" + c] = CabineSancy.miroir_x(res["vantail_" + c])
 	_caches_verrou.lock()
 	if not _cache_cabines.has(cle):
 		_cache_cabines[cle] = res
 	res = _cache_cabines[cle]
 	_caches_verrou.unlock()
 	return res
+
+
+## Moitié x ≤ 0 d'une caisse (triangles coupés dans l'axe) et son image dans un miroir.
+static func _deux_faces(m: ArrayMesh) -> ArrayMesh:
+	var demi: ArrayMesh = ArrayMesh.new()
+	for si in range(m.get_surface_count()):
+		var a: Array = m.surface_get_arrays(si)
+		var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var I: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(V.size()))
+		var v2: PackedVector3Array = PackedVector3Array()
+		var n2: PackedVector3Array = PackedVector3Array()
+		for t in range(0, I.size(), 3):
+			var pv: Array = []
+			for j in range(3):
+				var ia: int = I[t + j]
+				var ib: int = I[t + (j + 1) % 3]
+				if V[ia].x <= 0.0:
+					pv.append([V[ia], N[ia]])
+				if (V[ia].x <= 0.0) != (V[ib].x <= 0.0):
+					var u: float = V[ia].x / (V[ia].x - V[ib].x)
+					pv.append([V[ia].lerp(V[ib], u), N[ia].lerp(N[ib], u).normalized()])
+			for q in range(1, pv.size() - 1):
+				for e in [pv[0], pv[q], pv[q + 1]]:
+					v2.append(e[0])
+					n2.append(e[1])
+		if v2.is_empty():
+			continue
+		# l'image : x retourné, triangles pris dans l'autre sens
+		var nb: int = v2.size()
+		for t2 in range(0, nb, 3):
+			for j2 in [0, 2, 1]:
+				v2.append(v2[t2 + j2] * Vector3(-1, 1, 1))
+				n2.append(n2[t2 + j2] * Vector3(-1, 1, 1))
+		var b: Array = []
+		b.resize(Mesh.ARRAY_MAX)
+		b[Mesh.ARRAY_VERTEX] = v2
+		b[Mesh.ARRAY_NORMAL] = n2
+		demi.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+		demi.surface_set_material(demi.get_surface_count() - 1, m.surface_get_material(si))
+	return demi
 
 
 ## 3S : la tôle blanche du dessous de la caisse n'était qu'à 7 mm du plancher sombre, et la bande sombre du pourtour à
@@ -4860,7 +4941,20 @@ func _cabine_tph() -> void:
 			lv.name = "LivreeVantail"
 			lv.position = Vector3(0, 0, sz * dz)
 			v.add_child(lv)
-			vantaux_midi[sz] = lv
+			# la même porte en face
+			var v2: Node3D = Node3D.new()
+			v2.name = "VantailFace%s" % ("Avant" if sz < 0 else "Arriere")
+			cab.add_child(v2)
+			var mp2: MeshInstance3D = MeshInstance3D.new()
+			mp2.mesh = mmid.get("face_m" if sz < 0 else "face_p")
+			v2.add_child(mp2)
+			v2.position = v.position
+			_portes.append([v2, v2.position, Vector3(PORTE_MIDI_DEBOITE, 0, sz * dz)])
+			var lv2: Node3D = Node3D.new()
+			lv2.name = "LivreeVantail"
+			lv2.position = Vector3(0, 0, sz * dz)
+			v2.add_child(lv2)
+			vantaux_midi[sz] = [lv, lv2]
 	var mailles: Dictionary = {} if glb_midi else _maillage_cabine(famille, PANS_FORNET if fornet else teinte)
 	for cle in ([] if glb_midi else ["coque", "vitres"]):
 		var mc: MeshInstance3D = MeshInstance3D.new()
@@ -4869,8 +4963,8 @@ func _cabine_tph() -> void:
 	var vantaux: Dictionary = {}           # sz -> [vantail face X+, vantail face X−] (livrée de l'Aiguille du Midi)
 	var sancy: bool = CabineSancy.est(mono)
 	var course: float = CabineSancy.demi_porte_dessin(mono) + 0.02 if sancy else (0.40 if ronde else 0.75)
-	# (ancienne cabine du Sancy : un seul quai, au milieu ; les vantaux du flanc extérieur restent fermés)
-	var cote_ferme: float = cote_tph if mono == "rivetee" else 0.0
+	# (portes ouvertes des deux côtés sur tous les téléphériques, demande du 01/01/2027 ; l'ancienne cabine du Sancy n'a
+	# qu'un quai, au milieu : de l'autre côté la porte s'ouvre aussi, mais formes_collision y retient le passager)
 	for sz in ([] if glb_midi else [-1.0, 1.0]):
 		var v: Node3D = Node3D.new()
 		cab.add_child(v)
@@ -4879,8 +4973,7 @@ func _cabine_tph() -> void:
 			var m2: MeshInstance3D = MeshInstance3D.new()
 			m2.mesh = mailles[cle2 + ("_p" if sz > 0 else "_m")]
 			v.add_child(m2)
-		if cote_ferme <= 0.0:
-			_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * course)])
+		_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * course)])
 		# face X− : les mêmes vantaux, en miroir
 		var vm: Node3D = Node3D.new()
 		vm.name = "PorteMiroir"
@@ -4893,8 +4986,7 @@ func _cabine_tph() -> void:
 			if sancy:
 				m3.mesh = CabineSancy.miroir_x(m3.mesh)
 			vm.add_child(m3)
-		if cote_ferme >= 0.0:
-			_portes.append([vm, Vector3.ZERO, Vector3(-0.06, 0, sz * course)])
+		_portes.append([vm, Vector3.ZERO, Vector3(-0.06, 0, sz * course)])
 		(vantaux[sz] as Array).append(vm)
 	# deux cabines différentes (fiche RM.net) : la n° 1 Swoboda 1993, toit et
 	# liseré bleus, vitrage bleuté ; la n° 2 CWA Varos 2003, liseré gris

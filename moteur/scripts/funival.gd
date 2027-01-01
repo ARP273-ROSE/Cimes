@@ -406,6 +406,7 @@ static func mat_funi(nom: String) -> Material:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.roughness = 0.1
 			m.metallic_specular = 0.8
+			RemonteeKit.FormesVerre.verre_clair(m, true)
 		"voyant_vert":
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			m.albedo_color = Color(0.1, 0.95, 0.3)
@@ -2508,6 +2509,7 @@ func _garde_fous_dessines() -> void:
 	mv.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mv.roughness = 0.05
 	mv.metallic = 0.3
+	RemonteeKit.FormesVerre.verre_clair(mv, true)
 	verre.material_override = mv
 	verre.set_meta(MeshMerge.SANS_FUSION, true)
 	# bord du plancher du bâtiment amont, 2,7 m au-dessus de la voie : au droit de la fosse, et entre un quai étroit et

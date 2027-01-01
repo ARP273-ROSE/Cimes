@@ -1860,7 +1860,7 @@ func _dans_cabine(c: Node3D, p: Vector3) -> bool:
 	var porte: CollisionShape3D = (c.get_meta("portes") as Array)[0]
 	var t: Vector3 = (porte.shape as BoxShape3D).size
 	var l: Vector3 = c.global_transform.affine_inverse() * p
-	return absf(l.x) < absf(porte.position.x) and absf(l.z) < t.z * 0.5 and l.y > porte.position.y - t.y * 0.5 - 0.3 \
+	return absf(l.x) < absf(porte.position.x) and absf(l.z) < float(c.get_meta("demi_long", t.z * 0.5)) and l.y > porte.position.y - t.y * 0.5 - 0.3 \
 			and l.y < porte.position.y
 
 

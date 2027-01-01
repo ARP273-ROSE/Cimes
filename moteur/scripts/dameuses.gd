@@ -462,6 +462,7 @@ static func modele() -> ArrayMesh:
 	mv.albedo_color = Color(0.10, 0.13, 0.15, 0.30)
 	mv.roughness = 0.05
 	mv.metallic = 0.6
+	RemonteeKit.FormesVerre.verre_clair(mv, true)
 	var mp: StandardMaterial3D = mats["phare"]
 	mp.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mp.albedo_color = Color(1.0, 0.98, 0.92)

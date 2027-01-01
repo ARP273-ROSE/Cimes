@@ -7,6 +7,7 @@ extends RefCounted
 
 static var _mats: Dictionary = {}
 
+const FormesVerre: GDScript = preload("res://cimes/formes.gd")
 const COULEURS: Dictionary = {
 	"galva": [Color(0.70, 0.72, 0.74), 0.45, 0.85],
 	"peinture_gris": [Color(0.62, 0.64, 0.66), 0.55, 0.30],      # pylônes Doppelmayr / Poma
@@ -351,35 +352,40 @@ static func _mat(nom: String) -> StandardMaterial3D:
 		m.roughness = 0.85
 		m.metallic = 0.0
 	elif nom == "vitre":
-		m.albedo_color = Color(0.55, 0.68, 0.74, 0.35)
+		m.albedo_color = Color(0.66, 0.67, 0.68, 0.30)   # (gris neutre : bleuté jusqu'au 01/01/2027)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.roughness = 0.05
 		m.metallic = 0.4
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		FormesVerre.verre_clair(m)
 	elif nom == "vitre_bleue":
 		m.albedo_color = Color(0.10, 0.42, 0.62, 0.62)   # vitrage bleuté (Grande Motte)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.roughness = 0.04
 		m.metallic = 0.5
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		FormesVerre.verre_clair(m)
 	elif nom == "vitre_bleu_clair":
 		m.albedo_color = Color(0.42, 0.66, 0.80, 0.50)   # vitrage bleuté clair (Olympique, vidéos)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.roughness = 0.04
 		m.metallic = 0.4
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		FormesVerre.verre_clair(m)
 	elif nom == "vitre_teintee":
-		m.albedo_color = Color(0.20, 0.21, 0.23, 0.55)  # polycarbonate gris (Omega)
+		m.albedo_color = Color(0.21, 0.21, 0.22, 0.55)  # polycarbonate gris (Omega)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.roughness = 0.04
 		m.metallic = 0.5
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		FormesVerre.verre_clair(m)
 	elif nom == "bulle":
 		m.albedo_color = Color(0.30, 0.31, 0.33, 0.45)    # polycarbonate fumé gris neutre (vidéos des Lanches)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.roughness = 0.08
 		m.metallic = 0.2
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		FormesVerre.verre_clair(m)
 	else:
 		var c: Array = COULEURS.get(nom, [Color(1, 0, 1), 0.5, 0.0])
 		m.albedo_color = c[0]

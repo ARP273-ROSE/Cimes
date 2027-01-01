@@ -2656,6 +2656,13 @@ func _cap(v: Node3D, avant: bool = false) -> float:
 	return atan2(-f.x, -f.z) + (PI if avant else 0.0)
 
 
+## Le skieur a-t-il les pieds sur le plancher de la cabine i ?
+func _debout_sur(lg: LigneRemontee, i: int) -> bool:
+	if skieur == null or not is_instance_valid(skieur.support):
+		return false
+	return skieur.support.get_parent() == lg and String(skieur.support.name) == "Corps_%d" % i
+
+
 ## Skieur entré dans une cabine en gare : assis sur la banquette d'où l'on
 ## regarde vers l'amont, à la place la plus proche.
 func _entrer_cabine(lg: LigneRemontee, p: Vector3) -> bool:
@@ -2682,7 +2689,10 @@ func _entrer_cabine(lg: LigneRemontee, p: Vector3) -> bool:
 		if lg.vaetvient() and lg is Telepherique and not (lg as Telepherique).portes_ouvertes():
 			continue
 		# (toutes les cabines, 28/12/2026 : poussé contre une cabine de 10 places aux portes fermées, il s'y retrouvait assis)
-		if not lg.vaetvient() and lg.portes_fermees(i):
+		# (debout sur son plancher : il y est, portes refermées ou train reparti compris ; sans place il partait en ligne
+		# debout, à demi dehors — Charlannes, retour d'essai du 01/01/2027)
+		var dessus: bool = not lg.vaetvient() and _debout_sur(lg, i)
+		if not lg.vaetvient() and lg.portes_fermees(i) and not dessus:
 			continue
 		var v: VehiculeRemontee = lg.vehicule(i)
 		var loc: Vector3 = v.global_transform.affine_inverse() * p
@@ -2690,7 +2700,7 @@ func _entrer_cabine(lg: LigneRemontee, p: Vector3) -> bool:
 		var y_pl: float = v.place_assise(0).y
 		var lim: Vector2 = lg.demi_interieur()
 		# (marche pulsée : on monte dans le train arrêté à quai, pas dans une cabine qui traverse la gare)
-		if lg.pulsee() and lg.vitesse_reelle > 0.0 or lg.navette() and LigneRemontee.FunitelMarche.porte(lg) < 0.5:
+		if not dessus and (lg.pulsee() and lg.vitesse_reelle > 0.0 or lg.navette() and LigneRemontee.FunitelMarche.porte(lg) < 0.5):
 			continue
 		if absf(loc.x) > lim.x or absf(loc.z) > lim.y or loc.y < y_pl - 0.4 or loc.y > y_pl + 1.6:
 			if _guet.is_empty() and Vector2(loc.x, loc.z).length() < maxf(lim.x, lim.y) + 2.5 \
@@ -3580,9 +3590,9 @@ func _suivre_siege() -> void:
 			if lg.tricable():
 				_bord_off.y = -0.035            # debout sur le plancher, plus sur la banquette
 		if _bord_off != Vector3.ZERO:
-			var bx: Vector2 = Vector2(1.25, 2.50) if lg.vaetvient() else (Vector2(1.0, 0.95) if v.debout() else Vector2(1.20, 0.38))
+			var bx: Vector2 = (v.demi_debout() if not (lg is Funival) else Vector2(1.25, 2.50)) if lg.vaetvient() else (Vector2(1.0, 0.95) if v.debout() else Vector2(1.20, 0.38))
 			if sur_toit:
-				bx = Vector2(1.05, 2.35)          # (en deçà des garde-corps du toit : on ne peut pas tomber)
+				bx = Vector2(minf(1.05, bx.x - 0.10), minf(2.35, bx.y - 0.10))          # (en deçà des garde-corps du toit : on ne peut pas tomber)
 			var pq: Vector3 = p0 + _bord_off
 			pq.x = clampf(pq.x, -bx.x, bx.x)
 			pq.z = clampf(pq.z, -bx.y, bx.y)

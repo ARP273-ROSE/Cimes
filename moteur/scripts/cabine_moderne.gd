@@ -310,6 +310,8 @@ static func maj_temps(flocons: float, temperature: float) -> void:
 			m.set_meta("temps", t)
 			m.albedo_texture = null if t == 0 else _texture_vitre(e[1], t)
 			m.albedo_color = e[1] if t == 0 else Color.WHITE
+			# (gouttes et givre se voient de près ; la vitre sèche y est claire)
+			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA if t == 0 else BaseMaterial3D.DISTANCE_FADE_DISABLED
 	if toit != null and int(toit.get_meta("temps", 0)) != t:
 		if not toit.has_meta("sec"):
 			toit.set_meta("sec", toit.albedo_color)
@@ -324,7 +326,7 @@ static func _texture_vitre(sec: Color, t: int) -> ImageTexture:
 		return _givres[c]
 	var n: int = 128
 	var im: Image = Image.create(n, n, false, Image.FORMAT_RGBA8)
-	im.fill(sec)
+	im.fill(Color(sec.r, sec.g, sec.b, sec.a * 0.25))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 7 + t
 	var clair: Color = Color(0.80, 0.84, 0.88, 0.62) if t == 1 else Color(0.93, 0.95, 0.98, 0.85)

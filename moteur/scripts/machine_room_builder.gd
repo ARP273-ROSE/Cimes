@@ -342,7 +342,7 @@ func _build_mur_vitre() -> void:
 		_box(Vector3(sg.y - sg.x, h_b, 0.30), bois_t, (sg.x + sg.y) * 0.5, y_seuil + h_b * 0.5, s_m, "MurFond")
 	_box(Vector3(larg, y_plaf - y_seuil - h_b, 0.30), bois_t, 0.0, (y_seuil + h_b + y_plaf) * 0.5, s_m, "MurFond")
 	# baies vitrées : portes coulissantes à deux vantaux, cadres alu sombre
-	var verre: StandardMaterial3D = _mat("verre", Color(0.62, 0.78, 0.84, 0.07), 0.1, 0.0)
+	var verre: StandardMaterial3D = _mat("verre", Color(0.75, 0.75, 0.75, 0.02), 0.1, 0.0)
 	verre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	verre.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	verre.disable_fog = true
