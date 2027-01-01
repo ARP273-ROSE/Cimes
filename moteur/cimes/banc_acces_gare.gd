@@ -269,7 +269,7 @@ func _vers_porte(sk: CharacterBody3D) -> Vector3:
 	var v: Node3D = _lg.vehicule(_cab)
 	var lp: Vector3 = v.global_transform.affine_inverse() * sk.global_position
 	var lim: Vector2 = _lg.demi_interieur()
-	if absf(lp.z) < 0.2 or absf(lp.x) < lim.x - 0.1 and absf(lp.z) < lim.y - 0.1:
+	if absf(lp.z) < 0.3 or absf(lp.x) < lim.x - 0.1 and absf(lp.z) < lim.y - 0.1:
 		return v.global_position
 	# (collé au flanc à côté de la porte : il recule d'un pas avant de longer)
 	return v.global_transform * (Vector3(signf(lp.x) * 1.8, lp.y, lp.z) if absf(lp.x) < 1.3 else Vector3(lp.x, lp.y, 0.0))

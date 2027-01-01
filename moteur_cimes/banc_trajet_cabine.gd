@@ -118,6 +118,8 @@ func _tick() -> void:
 				return
 			if _t > 10.0:
 				var yq: float = _lg.terrain(0.0 if not _sens else L) + _haut(not _sens, sk.global_position)
+				if _lg.pulsee() and not _lg.navette() and String(_lg.reglage("quai_bati", "")) != "":      # (quai de la gare bâtie : sous le câble de sa hauteur de gare)
+					yq = _lg.point(_lg.s_pose(_i))[0].y - _lg.H_CABLE_GARE
 				var hors: bool = absf((_lg.vehicule(_i).global_transform.affine_inverse() * sk.global_position).x) > 1.2 if _lg.pulsee() else absf(lp.x) > _lg.voie * 0.5 + 1.2
 				_verif("%s : sorti à pied sur le quai" % ("montée" if _sens else "descente"), hors and absf(lp.y - yq) < 0.15,
 					"à %.2f m de l'axe, pieds %+.2f m par rapport au quai" % [lp.x, lp.y - yq])

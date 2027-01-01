@@ -673,7 +673,10 @@ func _gare(aval: bool) -> void:
 		roue.position = cp if pivot == g else Vector3.ZERO
 		pivot.add_child(roue)
 		var rf: Array = roues_fixes(aval)
-		_poulie(roue, Vector3.ZERO, rayon_poulie(aval) if rf.is_empty() else float(rf[0]), aval)
+		if machines_baties():
+			_coupe_poulie = 0
+		else:
+			_poulie(roue, Vector3.ZERO, rayon_poulie(aval) if rf.is_empty() else float(rf[0]), aval)
 		await _pause("gare : poulie, pièces")
 		var fixes: Array = roue.get_children().slice(_coupe_poulie)
 		for n in fixes:
@@ -3108,6 +3111,12 @@ func gares_1976() -> bool:
 	return pulsee() and PyloneTph1976.FORMES.has(String(reglage("pylones", "")))
 
 
+## Roue de demi-tour et charpente du rail dessinées par l'édifice de la gare (réglage « machines_baties ») : le moteur ne
+## garde que le chemin de roulement des chariots, en acier nu.
+func machines_baties() -> bool:
+	return pulsee_bicable() and bool(reglage("machines_baties", false))
+
+
 func _m_charpente_pulse() -> String:
 	return "brun_treillis_1976" if gares_1976() else M_1975
 
@@ -3165,7 +3174,7 @@ func _rail_pulse() -> void:
 		var r_node: Node3D = Node3D.new()
 		r_node.name = "Rail" + ("Aval" if aval else "Amont")
 		_enfant(r_node)
-		var m_rail: String = _m_charpente_pulse() if gares_1975() else "jaune_poulie"
+		var m_rail: String = _m_charpente_pulse() if gares_1975() else ("acier" if machines_baties() else "jaune_poulie")
 		if gares_1975():
 			# (bourrelet de la largeur du porteur, où roulent les galets à gorge, sur une âme plus large en dessous)
 			RemonteeKit.tube(r_node, _rail_decale(rail, 0.05 - R_PORTEUR_PULSE), R_PORTEUR_PULSE, m_rail, 8)
@@ -3174,7 +3183,7 @@ func _rail_pulse() -> void:
 			RemonteeKit.tube(r_node, rail, 0.05, m_rail, 8)
 		# suspentes du rail à la charpente, tous les 3 m, côté extérieur (les cabines passent dessous, le chariot dessus)
 		var k: int = 0
-		while k < rail.size():
+		while k < rail.size() and not machines_baties():
 			var o: Vector3 = _dehors(s0 - 1.0 + 0.5 * k)
 			var pied: Vector3 = rail[k] + o * 0.12
 			RemonteeKit.barre(r_node, rail[k], pied, 0.03, m_rail, 6)

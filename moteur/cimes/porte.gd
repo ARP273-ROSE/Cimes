@@ -851,7 +851,7 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# marche pulsée (trains de cabines à pince fixe, arrêts en gare) : {"groupe", "trains", "ecart", "arret", "lent", "acc" (m/s²)}
 		var pu: Variant = (v as Dictionary).get("pulse")
 		if pu is Dictionary:
-			var bornes: Dictionary = {"groupe": [1, 6], "trains": [1, 40], "ecart": [1.5, 40.0], "arret": [0.0, 600.0], "lent": [0.5, 10.0], "acc": [0.1, 1.5]}
+			var bornes: Dictionary = {"groupe": [1, 6], "trains": [1, 40], "ecart": [1.5, 40.0], "arret": [0.0, 600.0], "lent": [0.5, 10.0], "acc": [0.1, 1.5], "apres_roue": [0.0, 16.0]}
 			var p_ok: Dictionary = {}
 			for k in bornes:
 				var x: Variant = (pu as Dictionary).get(k)
@@ -916,6 +916,9 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# (quai entre les deux voies : les portes des cabines s'ouvrent vers l'intérieur de la boucle)
 		if (v as Dictionary).get("quai_central") is bool:
 			e["quai_central"] = v["quai_central"]
+		# (ligne pulsée à câble porteur : roue et charpente du rail dessinées par la gare bâtie)
+		if (v as Dictionary).get("machines_baties") is bool:
+			e["machines_baties"] = v["machines_baties"]
 		# pinces fixes : roues des deux gares, [diamètre aval, entraxe aval, diamètre amont, entraxe amont] (m ; entraxe 0 : une
 		# seule roue) ; numéros peints sur les pylônes, de l'aval vers l'amont
 		var r_g: Variant = (v as Dictionary).get("roues_gare")

@@ -51,7 +51,7 @@ PORTE = (0.0, 3.0)                 # porte entre les deux halles (w), face nord-
 # Halle du Panoramic : l du nez de la gare du jeu (départ avancé de AVANCE m sur l'axe de la ligne, réglage
 # « gares_decalees »), emprise en w qui contient les deux voies (la ligne part à 9,8° de l'axe de la gare Skyway)
 AVANCE = 30.0
-PANO = dict(l_nez=-56.1, w=(-3.0, 17.0), h=8.0, baies=[(3.1, 7.3), (11.1, 15.3)], h_baie=7.0)
+PANO = dict(l_nez=-56.1, w=(-3.0, 17.0), h=8.0, baies=[(5.7, 8.7), (9.7, 12.7)], h_baie=7.0)     # (voie de 4 m en gare)
 L_AV0, L_AV1 = 8.0, 20.5
 # Caisse claire de la gare du Panoramic (G6, « gare trop longue ») : 17 m depuis la façade, plus haute de 1,5 m ;
 # derrière, jusqu'au mur de la Skyway, la partie qui abrite le demi-tour des cabines (poulie du jeu à 24 m du nez)
@@ -167,6 +167,10 @@ def halle_panoramic(p: Pieces, l_fond: float) -> None:
     for b in PANO["baies"]:
         boite(p, la - 0.4, la, b[0], b[1], y0 + PANO["h_baie"], y2, "blanc_gris")
         boite(p, la - 0.46, la - 0.4, b[0] - 0.25, b[1] + 0.25, y0 + PANO["h_baie"], y0 + PANO["h_baie"] + 0.3, "acier_sombre", solide=False)
+        # portes noires relevées au-dessus du passage des cabines (photos), fendues à l'aplomb des câbles
+        wm = (b[0] + b[1]) / 2
+        for w0, w1 in ((b[0], wm - 0.08), (wm + 0.08, b[1])):
+            boite(p, la + 0.02, la + 0.10, w0, w1, y0 + 5.35, y0 + PANO["h_baie"], "acier_sombre", solide=False)
         for w in (b[0] - 0.25, b[1]):
             boite(p, la - 0.46, la - 0.4, w, w + 0.25, y0, y0 + PANO["h_baie"], "acier_sombre", solide=False)
     # toits plats : caisse claire (acrotère, garde-corps de la terrasse technique), arrière de pierre plus bas, mur
@@ -176,6 +180,11 @@ def halle_panoramic(p: Pieces, l_fond: float) -> None:
     boite(p, lc - 0.4, lc, wa - 0.4, wb + 0.4, y1, y2, "blanc_gris")
     for a, b in (((la - 0.5, wa - 0.5), (lc, wa - 0.5)), ((la - 0.5, wb + 0.5), (lc, wb + 0.5)), ((la - 0.5, wa - 0.5), (la - 0.5, wb + 0.5))):
         p.garde_droit(a, b, y2 + 0.4)
+    # mur du fond enduit, devant la paroi vitrée de la Skyway (elle s'arrête un mètre avant l'angle), percé de la porte
+    hp = 2.6
+    boite(p, lb - 0.14, lb - 0.04, wa, PORTE[0], y0, y1, "blanc_gris")
+    boite(p, lb - 0.14, lb - 0.04, PORTE[1], wb + 0.4, y0, y1, "blanc_gris")
+    boite(p, lb - 0.14, lb - 0.04, PORTE[0], PORTE[1], y0 + hp, y1, "blanc_gris")
     # annexe bardée de bois, en encorbellement sur le côté nord-est
     ax0, ax1 = la + 2.0, la + 9.0
     boite(p, ax0, ax1, wa - 4.4, wa - 0.4, y0 + 0.4, y0 + 4.4, "planches_grises")

@@ -6493,7 +6493,8 @@ func _peupler_pulse() -> void:
 	var n: int = clampi(int(_pulse("trains", 12.0)), 1, 40)
 	var gr: int = clampi(int(_pulse("groupe", 3.0)), 1, 6)
 	var e: float = clampf(_pulse("ecart", 6.0), 1.5, 40.0)
-	var s_arret: float = s_gare(true, longueur_zone(true) * 0.5)
+	# (« apres_roue » : le train s'arrête sur la voie droite, tant de mètres après le milieu du demi-tour, aux deux gares)
+	var s_arret: float = s_gare(true, longueur_zone(true) * 0.5 + _pulse("apres_roue", 0.0))
 	var dec0: float = -(gr - 1) * 0.5 * e
 	_pulse_ref = s_arret + dec0
 	_pulse_decalages = PackedFloat64Array()
@@ -6597,7 +6598,24 @@ func pulse_prochain_arret() -> float:
 		return -1.0
 	var pas: float = _pas_pulse()
 	var reste: float = pas - fposmod(float(_vehicules[0][1]) - _pulse_ref, pas) if _pulse_parti else pas
-	return _duree_pulse(reste, maxf(vitesse_reelle, 0.0), _pulse_cible, minf(_pulse("acc", A_PULSE), A_DEMARRAGE_PULSE), _pulse("acc", A_PULSE))
+	var a1: float = minf(_pulse("acc", A_PULSE), A_DEMARRAGE_PULSE)
+	var a2: float = _pulse("acc", A_PULSE)
+	var d_r: float = _pulse_avant_roue()
+	var r_f: float = pow(V_ROUE_PULSE - PULSE_FIN, 2.0) / (2.0 * a2)
+	if d_r <= r_f or reste <= r_f:
+		return _duree_pulse(reste, maxf(vitesse_reelle, 0.0), _pulse_cible, a1, a2)
+	if reste <= d_r:
+		return (reste - r_f) / V_ROUE_PULSE + _duree_pulse(r_f, V_ROUE_PULSE, _pulse_cible, a1, a2)
+	return _duree_pulse(reste - d_r + r_f, maxf(vitesse_reelle, 0.0), _pulse_cible, a1, a2) + (d_r - r_f) / V_ROUE_PULSE
+
+
+## Train arrêté APRÈS la roue (« apres_roue ») : il en fait le tour avant l'arrêt, au pas (V_ROUE_PULSE) — à pleine allure de
+## freinage, sur 2 m de rayon, 0,6 g plaquait le passager dehors. Distance à l'arrêt où sa première cabine aborde la roue (0 : sans objet).
+const V_ROUE_PULSE: float = 1.5
+
+func _pulse_avant_roue() -> float:
+	var d: float = _pulse("apres_roue", 0.0)
+	return d + PI * voie * 0.25 + (_pulse("groupe", 3.0) - 1.0) * 0.5 * _pulse("ecart", 6.0) + 0.5 if d > 0.0 else 0.0
 
 
 ## Secondes pour parcourir `reste` m jusqu'à l'arrêt en gare : de `v` à `vc` à `a1` m/s², plein régime, puis freinage suivant
@@ -6655,7 +6673,11 @@ func _marche_pulsee(delta: float, cible: float) -> void:
 		_pulse_duree_trajet = _pulse_t_trajet
 		_pulse_t_trajet = 0.0
 		return
-	var v: float = minf(cible, sqrt(2.0 * _pulse("acc", A_PULSE) * maxf(reste, 0.0)) + PULSE_FIN)
+	var acc: float = _pulse("acc", A_PULSE)
+	var v: float = minf(cible, sqrt(2.0 * acc * maxf(reste, 0.0)) + PULSE_FIN)
+	var d_r: float = _pulse_avant_roue()
+	if d_r > 0.0:
+		v = minf(v, sqrt(2.0 * acc * maxf(reste - d_r, 0.0) + pow(V_ROUE_PULSE - PULSE_FIN, 2.0)) + PULSE_FIN)
 	# (plus de ralenti au passage des pylônes : pleine vitesse d'une gare à l'autre, on ne ralentit que pour s'arrêter
 	# en gare — retour d'essai du 15/12/2026, « pas de 10 → 5 → 10 m/s » ; le réglage « lent » est ignoré)
 	# démarrage doux (A_DEMARRAGE_PULSE), freinage au réglage « acc » (arrêt au bon endroit)
