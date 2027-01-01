@@ -29,6 +29,8 @@ const DEBOITE: float = 0.07
 const MONTANT: float = 0.085                 # largeur du montant orangé entre les portes (ou la baie) et la vitre du bout
 const COULISSE: float = 0.46
 const X_TUBE: float = 0.36                   # tube de suspente, de l'axe du câble
+const Y_PLAQUE: float = 0.24                 # haut de la plaque que prennent les chaînes des rampes, au-dessus de l'axe du câble
+const EP_PLAQUE: float = 0.012
 const Z_PINCE: float = 0.34                  # demi-écart des deux pinces
 const BANC_Z: float = 0.74
 const PAS: float = 0.44
@@ -671,16 +673,24 @@ static func _pince_fixe(p: Moderne.Pile, rouge: bool) -> void:
 	_rond(p, "acier", Vector3(0.300, 0.02, 0), Vector3.RIGHT, [[0.0, 0.030], [0.125, 0.030], [0.130, 0.022], [0.165, 0.022]], 12)
 	_rond(p, "acier_noir", Vector3(0.418, 0.02, 0), Vector3.RIGHT, [[0.0, 0.046], [0.014, 0.046], [0.016, 0.034], [0.034, 0.034]], 6)
 	p.boite(F, Vector3(0.055, 0.10, 0.11), Vector3(0.280, 0.040, 0))
-	# crochet des chaînes anti-retour : petite lame grise au-dessus de la poutre, repère (d) du reportage
-	p.profile(F, [[Vector3(0.268, 0.134, 0.030), Vector3(0.268, 0.182, 0.046), Vector3(0.268, 0.170, 0.066), Vector3(0.268, 0.134, 0.062)],
-		[Vector3(0.284, 0.134, 0.030), Vector3(0.284, 0.182, 0.046), Vector3(0.284, 0.170, 0.066), Vector3(0.284, 0.134, 0.062)]], true)
+	# plaque des chaînes, au milieu des deux pinces : tôle debout en travers de la marche, sur le haut de la suspente, deux
+	# pointes — une par lame des dents (vidéo de l'arrivée d'une cabine, repère (d) du reportage ; cotes ESTIMÉES)
+	const E: float = EP_PLAQUE * 0.5
+	var fourche: PackedVector2Array = PackedVector2Array([Vector2(-0.045, 0.105), Vector2(0.045, 0.105), Vector2(0.045, Y_PLAQUE - 0.008), Vector2(0.037, Y_PLAQUE), Vector2(0.018, Y_PLAQUE), Vector2(0.012, 0.165),
+		Vector2(-0.012, 0.165), Vector2(-0.018, Y_PLAQUE), Vector2(-0.037, Y_PLAQUE), Vector2(-0.045, Y_PLAQUE - 0.008)])
+	p.profile("blanc_plaque", [-E, E].map(func(z: float) -> Array: return Array(fourche).map(func(q: Vector2) -> Vector3: return Vector3(X_TUBE + q.x, q.y, z))), false)
+	for q in [[0, 1, 4, 5], [0, 5, 6, 9], [1, 2, 3, 4], [6, 7, 8, 9]]:
+		for z in [-E, E]:
+			var f: Array = q.map(func(k: int) -> Vector3: return Vector3(X_TUBE + fourche[k].x, fourche[k].y, z))
+			p.quad("blanc_plaque", f[0], f[1], f[2], f[3], Vector3(0, 0, z))
 	for sz in [-1.0, 1.0]:
 		_corps_pince(p, sz * Z_PINCE, rouge)
 		# tige à boule, entre la suspente et le barillet : elle porte la cabine sur le rail du contour
 		var a: Vector3 = Vector3(0.285, 0.085, sz * 0.165)
-		var b: Vector3 = Vector3(0.40, -0.095, sz * 0.24)
-		_rond(p, F, a, b - a, [[-0.02, 0.040], [0.05, 0.038], [0.10, 0.033], [a.distance_to(b) - 0.030, 0.030]], 14)
-		_rond(p, "acier", b, b - a, [[-0.034, 0.016], [-0.022, 0.030], [0.0, 0.036], [0.022, 0.030], [0.034, 0.014], [0.037, 0.0]], 16)
+		# (entre les galets et la suspente : le rail est de l'autre côté du tube — photos)
+		var b: Vector3 = Vector3(0.271, -0.097, sz * 0.24)
+		_rond(p, F, a, b - a, [[-0.02, 0.036], [0.05, 0.034], [0.10, 0.030], [a.distance_to(b) - 0.030, 0.028]], 14)
+		_rond(p, "acier", b, b - a, [[-0.034, 0.015], [-0.022, 0.028], [0.0, 0.033], [0.022, 0.028], [0.033, 0.0]], 16)
 
 
 ## Roue dentée : douze dents, une repérée en rouge ; elle tourne autour de x.

@@ -2169,7 +2169,10 @@ func _pas_ligne(d: float, sens: float = 1.0) -> float:
 		return PouliesTk.pas(self, d, sens, p)
 	# (toujours un point au bout des batteries de nez : le câble y change de pente, une corde à cheval dessus coupait le
 	# premier galet de 10 à 32 mm selon où tombaient les points)
-	for e in [2.0 * float(_h_nez[0]), longueur_h() - 2.0 * float(_h_nez[1])]:
+	var ici: Array = [2.0 * float(_h_nez[0]), longueur_h() - 2.0 * float(_h_nez[1])]
+	if trainage != null:
+		ici.append_array(trainage.appuis_gare())          # (et sur les galets qui portent le câble dans la gare)
+	for e in ici:
 		var reste: float = (e - d) * sens
 		if reste > 0.01 and reste < p:
 			p = reste
@@ -2877,7 +2880,9 @@ func arrivee_cabine(i: int) -> Array:
 	if arret_inter(z[0]):
 		var d: Vector2 = x_descente_cabine(float(z[2]), z[0])
 		return [z[0] == "gare_aval"] if x > d.x and x < d.y else []
-	if x > L_FREIN + 2.3 and x < L_FREIN + 5.0:
+	# (l_frein() : là où s'ouvrent les portes de CETTE ligne ; les rampes de 1974 sont plus courtes que L_FREIN, le joueur restait
+	# assis jusqu'au bout du quai — retour d'utilisateur du 31/12/2026)
+	if x > l_frein() + 2.3 and x < l_frein() + 5.0:
 		return [z[0] == "gare_aval"]
 	return []
 
@@ -5594,7 +5599,8 @@ func _sabot_bati(d: float = NAN) -> bool:
 ## Demi-longueur (m, à l'horizontale) du train du pylône à cadres en d, celle de l'arc du câble ; de même pour un sabot dessiné
 ## par un édifice ; 0 pour tout autre appui.
 func _demi_train_cadres(d: float) -> float:
-	if (not _sabot_bati(d) and _fiche_cadres(d).is_empty()) or _raccords.size() < 2:
+	# (gares à tapis : à 2,5 m/s les cabines sont proches, la pince passait dans les galets des bouts du train)
+	if (trainage == null and not _sabot_bati(d) and _fiche_cadres(d).is_empty()) or _raccords.size() < 2:
 		return 0.0
 	for i in range(pylones.size()):
 		if absf(float(pylones[i]["d"]) - d) < 0.01:
@@ -5648,6 +5654,10 @@ func _preparer_charges() -> void:
 			_appuis.append(float(p[0]) + h_t)
 			continue
 		_appuis.append(float(p[0]))
+	if trainage != null:
+		for d_g in trainage.appuis_gare():
+			_appuis.append(d_g)
+		_appuis.sort()
 	if tricable() or (vaetvient() and not (self is Funival)):
 		# le porteur repose sur tout le sabot : pas de flèche sur sa longueur. Téléphériques aussi (audit
 		# du 14/11/2026 : appuyée au centre du pylône, la flèche passait le chariot 0,59 m sous le sabot et
@@ -6014,6 +6024,44 @@ func _fleche_affichee(d: float, montee: bool) -> float:
 		var ys: PackedFloat32Array = e[1]
 		return lerpf(ys[j - 1], ys[j], (d - t[j - 1]) / (t[j] - t[j - 1])) - yd
 	return lerpf(_fleche(t[j - 1], montee), _fleche(t[j], montee), (d - t[j - 1]) / (t[j] - t[j - 1]))
+
+
+## Pince double (Cabine1974 : deux mors, DEMI_ECART de part et d'autre du milieu) posée sur le câble dessiné : ses deux mors y
+## sont, elle en prend la pente. Avec la pente du tracé à vide, qui ignore la flèche sous la cabine, un mors passait au-dessus
+## du câble et l'autre dessous, d'autant plus qu'un pylône est proche (retour d'utilisateur du 31/12/2026).
+## `pt` : [point sous la charge, direction], repris sur place.
+func _poser_pince_double(pt: Array, montee: bool) -> void:
+	var p: Vector3 = pt[0]
+	var d: float = -p.z
+	if _d_sommets.is_empty():
+		return
+	var t: PackedFloat32Array = _d_sommets[0 if montee else 1][0]
+	var y: PackedFloat32Array = _d_sommets[0 if montee else 1][1]
+	var h: PackedFloat32Array = _d_sommets[0 if montee else 1][3]
+	var j: int = t.bsearch(d)
+	if j <= 0 or j >= t.size() or t[j] - t[j - 1] < 1e-4:
+		return
+	# sommet que le nuanceur fait glisser sous la cabine (_fleche_affichee) : il n'est plus à sa place
+	var jp: int = j if absf(t[j] - d) < absf(d - t[j - 1]) else j - 1
+	var pris: int = jp if charges_ponctuelles_actives() and h[jp] > 0.0 and absf(t[jp] - d) < h[jp] and _anneau_libre(t[jp], d) else -1
+	var e: float = VehiculeRemontee.Cabine1974.Z_PINCE
+	var bouts: Array = [0.0, 0.0]
+	for k in range(2):
+		var sens: int = 1 if k == 0 else -1
+		var i: int = j if k == 0 else j - 1
+		if i == pris:
+			i += sens
+		var avant: Vector2 = Vector2(d, p.y)
+		while i >= 0 and i < t.size():
+			var q: Vector2 = Vector2(t[i], y[i] - _fleche(t[i], montee))
+			if (q.x - d) * sens >= e or i + sens < 0 or i + sens >= t.size():
+				bouts[k] = lerpf(avant.y, q.y, clampf((d + e * sens - avant.x) / (q.x - avant.x), 0.0, 1.0))
+				break
+			avant = q
+			i += sens
+	pt[0] = Vector3(p.x, (bouts[0] + bouts[1]) * 0.5, p.z)
+	var v: Vector3 = Vector3((pt[1] as Vector3).x, 0.0, (pt[1] as Vector3).z).normalized()
+	pt[1] = (v + Vector3(0, (float(bouts[0]) - float(bouts[1])) / (2.0 * e) * (1.0 if v.z < 0.0 else -1.0), 0)).normalized()
 
 
 ## Téléskis : hauteur du câble tel qu'il est tracé en d (segment entre deux sommets, onde d'arrêt comprise). Le module C++
@@ -7416,6 +7464,8 @@ func _placer(i: int) -> void:
 			pt[1] = (point_porteur(s + zb) - point_porteur(s - zb)).normalized()
 		else:
 			pt[0] = p0 - Vector3(0, _fleche_affichee(-p0.z, _cote(p0) == signe_montee), 0)
+			if trainage != null:
+				_poser_pince_double(pt, _cote(p0) == signe_montee)
 	# cap : corde de 3 m centrée sur le véhicule — sur l'arc de la poulie
 	# c'est la tangente exacte, et elle tourne continûment ; la direction du
 	# segment de la boucle (polygone de 24 côtés autour de la poulie) faisait

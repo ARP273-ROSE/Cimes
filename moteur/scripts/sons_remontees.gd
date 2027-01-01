@@ -78,7 +78,7 @@ const NOMS: Array = ["gare_debrayable", "gare_fixe", "lanceur", "ligne_siege", "
 	"tcdm_gare", "tcdm_ligne", "tcdm_gare_dehors", "tcdm_gare_effort", "tcdm_cabine_a", "tcdm_cabine_b",
 	"tcdm_lanceur_acc", "tcdm_lanceur_dec", "tcdm_portes_ouvre", "tcdm_portes_ferme",
 	# Télécabine de la Perdrix, 1974 : prises réelles à 2,5 m/s (outils/sons_perdrix.py)
-	"p74_gare", "p74_convoyage", "p74_lanceur_acc", "p74_lanceur_dec",
+	"p74_gare", "p74_convoyage", "p74_lanceur_acc", "p74_lanceur_dec", "p74_dent", "p74_prise",
 	# 3S : la gare depuis le quai et une cabine qui arrive (outils/sons_gare_3s.py)
 	"3s_gare_dehors", "3s_cabine_a", "3s_cabine_b",
 	# Télésiège fixe à tapis : prises réelles, portillons adaptés (outils/sons_tapis_tsf.py)
@@ -624,6 +624,7 @@ func _cabines_en_gare(sk: Vector3, delta: float) -> void:
 		if p.playing and is_instance_valid(e[1]) and int(e[2]) < (e[1] as LigneRemontee).nombre_vehicules():
 			var lge: LigneRemontee = e[1]
 			p.global_position = lge.global_transform * (lge.point(lge._vehicules[int(e[2])][1])[0] as Vector3)
+	_chaines_1974(sk)
 	_t_cab -= delta
 	if _t_cab > 0.0:
 		return
@@ -679,6 +680,42 @@ func _cabines_en_gare(sk: Vector3, delta: float) -> void:
 	for lg3 in _cab_x.keys():
 		if not vues.has(lg3):
 			_cab_x.erase(lg3)
+
+
+## Chaînes anti-retour de 1974 (ChaineAntiRetour) : rien sans cabine qui arrive ; un clac par dent, à l'instant où elle passe
+## ou retombe, un coup sourd quand une dent prend la cabine. Niveaux ESTIMÉS.
+const V_CHAINE: Array = [-5.0, -1.0, -13.0]        # dB : dent repliée par la cabine, prise, dent qui bascule au pignon du haut
+
+
+func _chaines_1974(sk: Vector3) -> void:
+	for eg in _gares:
+		var lg: LigneRemontee = eg[1] if is_instance_valid(eg[1]) else null
+		if lg == null or lg.trainage == null:
+			continue
+		for c in lg.trainage.chaines:
+			for ev in c.evenements:
+				var p: Vector3 = lg.global_transform * (ev[1] as Vector3)
+				if int(ev[2]) + 3 >= Engine.get_process_frames() and p.distance_to(sk) < PORTEE_CABINES:
+					_dire_en(p, "p74_prise" if int(ev[0]) == 1 else "p74_dent", V_CHAINE[ev[0]], randf_range(0.94, 1.06))
+			c.evenements.clear()
+
+
+func _dire_en(p: Vector3, son: String, vol: float, hauteur: float) -> void:
+	var libre: int = 0                        # (toutes prises : la plus ancienne cède la place)
+	for k in _cab3d.size():
+		if not (_cab3d[k][0] as AudioStreamPlayer3D).playing:
+			libre = k
+			break
+	var e: Array = _cab3d.pop_at(libre)
+	_cab3d.append(e)
+	e[1] = null
+	e[2] = -1
+	var j: AudioStreamPlayer3D = e[0]
+	j.stream = _sons[son]
+	j.volume_db = vol
+	j.pitch_scale = hauteur
+	j.global_position = p
+	j.play()
 
 
 ## Funitel à va-et-vient : portes des deux trains, ensemble, à quai (FunitelMarche.son_portes) — une prise par train à
@@ -1065,7 +1102,7 @@ func _a_bord_3s(delta: float, lg: LigneRemontee, s: float, z: Array, v: float, p
 	# boucle d'ambiance : changement de prise en fondu ; abaissée pendant les coups
 	var son: String = (pg if zone != "ligne" else pref) + "_" + zone
 	if pref == "p74" and zone != "ligne":
-		son = "p74_convoyage"             # (à bord : le claquement régulier des tapis)
+		son = "p74_convoyage"             # (à bord, sur les tapis)
 	if pref in PREFS_QUAI and zone != "ligne" and _portes_bord > 0.5:
 		# portes ouvertes : on entend la gare elle-même (son 3D, le même qu'à pied : pas de saut à l'assise)
 		_sans_ambiance(delta)

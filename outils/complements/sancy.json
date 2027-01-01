@@ -747,7 +747,7 @@
    "marches": {"vitesses": [2.5, 3.4], "secours": 1.5, "vent": [15.0, 18.0]},
    "trainage": {"convoyage": 0.6, "contour": 1.0, "bas_lanceur": 2.9,
     "aval": {"montee": [4.1, 4.1, 4.1], "descente": [4.1, 4.1, 4.1], "massif": "moteur", "pupitre": [5.0, 3.0]},
-    "amont": {"montee": [3.9, 9.3], "descente": [8.3, 4.5], "massif": "contrepoids", "pupitre": [21.0, 3.4], "panneau": ["EMBARQUEMENT", "STRICTEMENT", "INTERDIT"], "barre": [24.0, 5.0, 0.5], "galets": [5.0, 2], "poteaux": [14.0, 2.6]}},
+    "amont": {"montee": [3.9, 9.3], "descente": [8.3, 4.5], "massif": "contrepoids", "pupitre": [21.0, 3.4], "panneau": ["EMBARQUEMENT", "STRICTEMENT", "INTERDIT"], "barre": [22.2, 5.0, 0.5], "galets": [5.0, 2], "poteaux": [14.0, 2.6]}},
    "source_dessin": "photos et plans du reportage 1082 de remontees-mecaniques.net (cabine, pylônes P1 à P18, deux gares) ; photo aérienne IGN de 2004 pour l'emprise des gares et la longueur de la rallonge de tôle (34 m) ; hauteurs des portiques P12 à P17 et écart de leurs pieds : ombres et pieds mesurés sur la photo aérienne IGN de 2004 (soleil à 47° ESTIMÉ, à 1,5 m près) ; les autres hauteurs et les sections ESTIMÉES sur photos ; plaques antigivre sur P17 seul : témoin de l'exploitation ; tapis de convoyage, rampes, machine, contrepoids, pupitres, pancarte et barre anti-balancement : plans et photos du même reportage, vitesses de son texte (0,6 m/s, 1 m/s, 2,9 m/s), longueurs des tapis prises sur ses plans à l'écart des voies (joint de la gare du haut : photo) ; quai et tapis au-dessus du béton, deuxième ligne de la pancarte : ESTIMÉS",
    "version": {
     "groupe": "perdrix",

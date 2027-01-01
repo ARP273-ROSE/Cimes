@@ -101,9 +101,9 @@ func _tick() -> void:
 			_verif("réglage « trainage » lu", false, "absent")
 			_finir()
 			return
-		for e in _lg.trainage._rubans:
-			if e[8] == "lanceur":
-				_lanceur0.append(e[6])
+		for c in _lg.trainage.chaines:
+			if not c.arrivee:
+				_lanceur0.append(c.avance)
 		_cout()
 		if _cran > 0:
 			_lg.regler_cran(_cran)
@@ -243,12 +243,58 @@ func _mesurer(dt: float) -> void:
 		xs.sort()
 		for k in range(1, xs.size()):
 			_ecart_min = minf(_ecart_min, float(xs[k]) - float(xs[k - 1]))
-	for g in [0, 1]:
-		_chaine[0 if float(tr._t_chaine[g]) > 0.0 else 1] += 1
+	for c in tr.chaines:
+		if c.arrivee and c.suivie:
+			_mesurer_chaine(c)
 	var t0: int = Time.get_ticks_usec()
 	tr.avancer(0.0, _lg.regime(), true, false)
 	_us += Time.get_ticks_usec() - t0
 	_appels += 1
+
+
+var _avance_avant: Dictionary = {}
+var _dents: Array = [0, 0, 0]            # dents repliées par une cabine, prises, dents basculées
+var _arrivees: int = 0
+var _pire_prise: float = 0.0
+var _pire_dent: float = 0.0
+var _brins: Vector2i = Vector2i(999, 999)
+
+
+## Chaîne d'arrivée : ce que la dernière image a dessiné. La plaque (épaisse de 12 mm) ne traverse aucune dent, la dent qui
+## pousse la touche.
+func _mesurer_chaine(c: RefCounted) -> void:
+	var av: Array = _avance_avant.get(c, [c.avance, c.cabine, c.comptes])
+	_chaine[0 if absf(float(c.avance) - float(av[0])) > 1e-5 else 1] += 1
+	if c.cabine != int(av[1]) and c.cabine >= 0:
+		_arrivees += 1
+	_avance_avant[c] = [c.avance, c.cabine, c.comptes.duplicate()]
+	for k in range(3):
+		_dents[k] += int(c.comptes[k]) - int(av[2][k])
+	var dessous: int = 0
+	var dessus: int = 0
+	var z: float = INF
+	var u: float = 0.0
+	if c.cabine >= 0:
+		u = float(_lg._vehicules[c.cabine][1]) - _lg.s_gare(c.aval, 0.0)
+		z = (c._inv * c._plaque(u)).z
+	var pres: float = INF
+	for k in range(c._n):
+		var t: Transform3D = c.poses[k]
+		dessous += int(absf(t.origin.y) < 0.01)
+		dessus += int(absf(t.origin.y - 2.0 * c.R) < 0.01)
+		if absf(t.origin.y) > 0.01 or absf(t.origin.z - z) > 0.4:
+			continue
+		if u > c.U0 + 0.1 and u < c.U1 - 0.1:
+			pres = minf(pres, absf(z - c.EP - t.origin.z))
+			# lame de la dent, en coupe : de l'axe à la pointe, contre le haut de la plaque
+			for q in range(20):
+				var p: Vector3 = t * Vector3(0, -c.DENT * q / 19.0, 0)
+				if p.y < -c._haut(z):
+					_pire_dent = maxf(_pire_dent, minf(0.5 * VehiculeRemontee.Cabine1974.EP_PLAQUE + 0.008 - absf(p.z - z), -c._haut(z) - p.y))
+	_brins = Vector2i(mini(_brins.x, dessous), mini(_brins.y, dessus))
+	var pr: Array = _lg.trainage.prise(_lg.vitesse)
+	if u > float(pr[1]) + 0.05 and u < c.U1 - 0.3:
+		_pire_prise = maxf(_pire_prise, pres)
 
 
 func _bilan() -> void:
@@ -263,12 +309,16 @@ func _bilan() -> void:
 	_verif("vitesse dans le contour", _v_contour[1] < tr.v_contour + 0.05 and _v_contour[0] > tr.v_tapis - 0.05, "%.2f à %.2f m/s" % _v_contour)
 	_verif("lanceur par gravité", _n_energie > 50 and _pire_energie < 0.02, "énergie à %.2f %% près sur %d mesures, %.2f à %.2f m/s en bas" % [_pire_energie * 100.0, _n_energie, _v_bas[0], _v_bas[1]])
 	_verif("cabines séparées en gare", _ecart_min > 1.9, "au plus près %.2f m d'axe en axe" % _ecart_min)
-	_verif("chaîne anti-retour", _chaine[0] > 0, "en marche %d images sur %d" % [_chaine[0], int(_chaine[0]) + int(_chaine[1])])
+	_verif("chaîne anti-retour", _chaine[0] > 0 and _chaine[1] > 0, "en marche %d images sur %d" % [_chaine[0], int(_chaine[0]) + int(_chaine[1])])
+	_verif("dents passées", _dents[0] >= 3 * _dents[1] and _dents[1] > 0, "%d dents repliées et %d prises pour %d cabines arrivées" % [_dents[0], _dents[1], _arrivees])
+	_verif("prise : une par cabine, la dent contre la plaque", absi(_dents[1] - _arrivees) <= 2 and _pire_prise < 0.02, "dent à %.0f mm de la plaque au pire pendant la poussée" % (_pire_prise * 1000.0))
+	_verif("aucune dent dans la plaque", _pire_dent < 0.012, "%.0f mm au pire" % (_pire_dent * 1000.0))
+	_verif("dents sur les deux brins", _brins.x >= 15 and _brins.y >= 15, "%d au moins dessous, %d dessus" % [_brins.x, _brins.y])
 	var arret: bool = true
 	var k: int = 0
-	for e in tr._rubans:
-		if e[8] == "lanceur":
-			arret = arret and is_equal_approx(float(e[6]), float(_lanceur0[k]))
+	for c in tr.chaines:
+		if not c.arrivee:
+			arret = arret and is_equal_approx(float(c.avance), float(_lanceur0[k]))
 			k += 1
 	_verif("chaîne du lanceur éteinte", arret and k == 2, "%d chaînes, aucune n'a bougé" % k)
 	_verif("vitesse de ligne tenue", _lg.vitesse >= 2.499 and absf(_lg.vitesse_reelle - _lg.vitesse) < 0.05 and (_cran == 0 or _lg.cran == _cran), "%.2f m/s, câble à %.2f, %d cabines" % [_lg.vitesse, _lg.vitesse_reelle, _lg._vehicules.size()])
