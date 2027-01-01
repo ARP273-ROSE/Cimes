@@ -653,6 +653,36 @@ func _aiguiller(k: int, g: int, occupes: Array) -> void:
 		_rentrer(k, g)
 
 
+## Où ira le prochain véhicule à l'aiguillage de la gare g, s'il y est dans moins de `avant` s : 1 au garage, 0 au contour, −1
+## personne. Pour le dessin de la lame : mêmes règles que _aiguiller, sans rien décider.
+func annonce(g: int, avant: float) -> int:
+	var k: int = -1
+	var mieux: float = avant
+	for j in dents.size():
+		var d: float = fposmod(float(t_aig[g]) - dents[j], T)
+		if sur_dent[j] >= 0 and d < mieux:
+			mieux = d
+			k = j
+	if k < 0:
+		return -1
+	if etat != RANGE and etat != SE_VIDE or range_au_contour() or (au_garage[g] as Array).size() >= garage[g]:
+		return 0
+	if not tout_rentre():
+		return 1
+	var h: int = 1 - g
+	var i: int = sur_dent[k]
+	if garage.size() > 2:
+		return int(_apres_inter(g, i) >= _manque(g) and (_garde(h) or _viennent(float(t_aig[g]), h, i)))
+	var autres: int = 0
+	for j in sur_dent:
+		autres += int(j >= 0 and j != i and not _tenir.has(j))
+	var viennent: int = _troncon(h, i) if garage[h] > 0 else autres - int(not _garde(h))
+	if not _garde(h) and _troncon(g, i) == 0 and (autres > 0 or _garde(g)) or viennent < _manque(g):
+		return 0
+	# (une sur deux : celui qui suit un véhicule rentré passe, sauf s'il n'en vient plus que de quoi finir de remplir)
+	return int(not (bool(une_sur_deux[g]) and bool(_laisse[g]) and viennent >= garage[g] - (au_garage[g] as Array).size() + _manque(g)))
+
+
 func _rentrer(k: int, g: int) -> void:
 	(au_garage[g] as Array).append(sur_dent[k])
 	evts.append(["rentre", sur_dent[k]])

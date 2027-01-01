@@ -73,6 +73,7 @@ var _rame_exclue: Variant = null          # (caméra : caisses du train où l'on
 ## Grande cabine où l'on marche (posé par RemonteesDomaine) ; pas voulu à bord (monde, m/s relatif), lu par lui.
 var marche_a_bord: bool = false
 var pas_a_bord: Vector3 = Vector3.ZERO
+var _marche_lachee: bool = false
 const Y_YEUX_ASSIS: float = 1.25          # yeux du passager assis, au-dessus des pieds
 const COUPE_1RE_PERSONNE: float = 0.80    # 1re personne, debout : rien au-dessus des hanches (ni buste ni tête)
 const RECUL_ASSIS: float = 0.42          # pieds devant le banc, bassin au-dessus de l'assise
@@ -600,6 +601,7 @@ func asseoir(cap: float, skis_aux_pieds: bool = false, pose: String = "assis", x
 					SkieurMesh.materiau())
 		image = _images_assises[pose]
 	assis = true
+	_marche_lachee = false
 	_cap = cap
 	cam_yaw = cap                  # la vue face à la marche, une fois assis
 	cam_pitch = 0.10               # regard vers l'amont (la pente remplissait l'écran)
@@ -973,8 +975,14 @@ func _process_corps(delta: float) -> void:
 			if absf(cmd_b.x) > 0.08:
 				cam_yaw -= cmd_b.x * OMEGA_MARCHE * delta
 			pas_a_bord = _direction(cmd_b)
-			if pas_a_bord.length() > 0.05 and assis:
+			# (il se lève en marchant, mais pas sur l'élan de son entrée : la touche ou le joystick encore tenus le remettaient
+			# debout aussitôt assis, « des fois on s'assoit, des fois on reste debout » — retour d'utilisateur du 01/01/2027)
+			if pas_a_bord.length() <= 0.05:
+				_marche_lachee = true
+			elif assis and _marche_lachee:
 				lever()
+			elif assis:
+				pas_a_bord = Vector3.ZERO
 		velocity = Vector3.ZERO
 		_camera()
 		return

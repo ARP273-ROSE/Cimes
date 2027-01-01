@@ -3565,6 +3565,43 @@ var _pulse_pique: bool = false     # pique déjà tirée pour cet arrêt du trai
 var _n_pulse: int = 0              # arrêts pulsés vécus à bord (la première pique sort à coup sûr)
 
 
+## À bord d'une cabine à banquettes (télécabines, 3S, funitels) : on s'y assoit et on s'y lève à sa guise (demande du
+## 01/01/2027). Téléphériques et cabines sans siège : debout ; télésièges : assis.
+func assise_possible() -> bool:
+	if a_bord.is_empty() or a_bord.size() > 5 or sur_toit or not is_instance_valid(a_bord[0]):
+		return false
+	var lg: LigneRemontee = a_bord[0]
+	return lg.famille.begins_with("cabine") and not lg.vaetvient() and not (lg.vehicule(a_bord[1]) as VehiculeRemontee).debout()
+
+
+func basculer_assise() -> void:
+	if not assise_possible():
+		return
+	var lg: LigneRemontee = a_bord[0]
+	var v: VehiculeRemontee = lg.vehicule(a_bord[1])
+	var p: Vector3 = v.place_assise(a_bord[2], a_bord[4])
+	_bord_cle = "%d:%d" % [lg.get_instance_id(), int(a_bord[1])]
+	if skieur.assis:
+		skieur.lever()
+		skieur._skis.visible = false
+		_bord_off = Vector3(0.0, -0.035 if lg.tricable() else 0.0, -0.01 * signf(p.z))
+		return
+	# la place la plus proche de là où il est
+	var ici: Vector3 = p + _bord_off
+	var mieux: float = INF
+	for avant in [false, true]:
+		for k in 6:
+			var q: Vector3 = v.place_assise(k, avant)
+			var d: float = Vector2(q.x - ici.x, q.z - ici.z).length() + 0.001 * k
+			if d < mieux - 0.0005:
+				mieux = d
+				a_bord[2] = k
+				a_bord[4] = avant
+	_bord_off = Vector3.ZERO
+	skieur.asseoir(_cap(v, a_bord[4]), true, v.pose_assise(), v.xf_assise())
+	skieur._skis.visible = false
+
+
 func _suivre_siege() -> void:
 	if not _corde.is_empty():
 		_descendre_corde(get_process_delta_time())
@@ -3605,7 +3642,8 @@ func _suivre_siege() -> void:
 	var p0: Vector3 = v.place_assise(a_bord[2], a_bord[4])
 	var cap: float = _cap(v, a_bord[4])
 	# grandes cabines (téléphériques, 3S) : on y marche, dans la caisse (retour d'utilisateur du 25/11/2026)
-	var grande: bool = lg.vaetvient() or lg.tricable() or v.debout()
+	# (télécabines : une fois levé, avec le bouton SE LEVER)
+	var grande: bool = lg.vaetvient() or lg.tricable() or v.debout() or assise_possible() and not skieur.assis
 	skieur.marche_a_bord = grande
 	if grande:
 		var cle: String = "%d:%d" % [lg.get_instance_id(), i]
@@ -3621,7 +3659,7 @@ func _suivre_siege() -> void:
 			if lg.tricable():
 				_bord_off.y = -0.035            # debout sur le plancher, plus sur la banquette
 		if _bord_off != Vector3.ZERO:
-			var bx: Vector2 = (v.demi_debout() if not (lg is Funival) else Vector2(1.25, 2.50)) if lg.vaetvient() or VehiculeRemontee.CabineOuverte.est(v.modele_cabine) else (Vector2(1.0, 0.95) if v.debout() else Vector2(1.20, 0.38))
+			var bx: Vector2 = (v.demi_debout() if not (lg is Funival) else Vector2(1.25, 2.50)) if lg.vaetvient() or VehiculeRemontee.CabineOuverte.est(v.modele_cabine) else (Vector2(1.0, 0.95) if v.debout() else Vector2(1.20, 0.38) if lg.tricable() else Vector2(maxf(lg.demi_interieur().x - 0.30, 0.2), 0.22))
 			if sur_toit:
 				bx = Vector2(minf(1.05, bx.x - 0.10), minf(2.35, bx.y - 0.10))          # (en deçà des garde-corps du toit : on ne peut pas tomber)
 			var pq: Vector3 = p0 + _bord_off

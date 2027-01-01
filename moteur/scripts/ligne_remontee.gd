@@ -6997,6 +6997,10 @@ func arret_urgence() -> void:
 const TAU_ONDE: float = 5.0          # s, amortissement (e⁻¹) — ESTIMÉ, inchangé
 const ONDE_MAX: float = 2.0          # m, borne de rendu
 const AMPLI_ECHELON: float = 2.0     # réponse d'un oscillateur peu amorti à un échelon : 2 × l'écart statique
+## Portée (m) en deçà de laquelle l'onde décroît comme le carré de la portée (la flèche, donc ce que l'onde en fait varier,
+## va en l²) : d'un galet au suivant le câble ne bat pas. Il y sautait de 2 à 8 cm à chaque image, en grande vitesse (retour
+## d'utilisateur du 01/01/2027). Même valeur dans cable_shader, le noyau C++ et CableDessine. 60 m : ESTIMÉ.
+const PORTEE_ONDE: float = 60.0
 var _onde_a0: float = 0.0             # m, amplitude initiale au milieu des portées
 var _onde_t: float = 0.0
 var _onde_amp: float = 0.0
@@ -7078,7 +7082,7 @@ func _onde(d: float, x1: float, l: float, montee: bool) -> float:
 		return 0.0
 	var w: float = PI * sqrt(9.81 * _a_montee) / l
 	var ph: float = 0.0 if montee else 1.5708
-	return _onde_amp * (1.0 if montee else 0.5) * sin(w * _onde_t + ph) \
+	return _onde_amp * minf(l / PORTEE_ONDE, 1.0) ** 2 * (1.0 if montee else 0.5) * sin(w * _onde_t + ph) \
 			* sin(PI * clampf((d - x1 - _demi_appui_tk) / maxf(l - 2.0 * _demi_appui_tk, 0.01), 0.0, 1.0))
 
 

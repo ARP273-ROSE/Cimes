@@ -64,6 +64,7 @@ var _b_vue_ligne: Button = null         # vues de la remontée (touche T), à bo
 var _b_ski: Button = null
 var _b_echelle: Button = null
 var _b_hisser: Button = null
+var _b_assise: Button = null
 var _n_hisser: int = 0
 var _b_mesure: Button = null
 var _b_auto: Button = null
@@ -248,6 +249,12 @@ func _ready() -> void:
 			main.basculer_echelle())
 	col.add_child(_b_echelle)
 	# (Espace sur le PC ; sur tablette, ce bouton — 02/12/2026)
+	_b_assise = _bouton("SE LEVER", "À bord, là où il y a des sièges : se lever ou s'asseoir à la place la plus proche (touche Y)", "Y")
+	_b_assise.visible = false
+	_b_assise.pressed.connect(func() -> void:
+		if main != null:
+			main.basculer_assise())
+	col.add_child(_b_assise)
 	_b_hisser = _bouton("SE HISSER", "À pied : monter sur l'obstacle devant soi, quai ou rebord jusqu'à 2,20 m (touche Espace)", "Espace")
 	_b_hisser.visible = false
 	_b_hisser.pressed.connect(func() -> void:
@@ -678,6 +685,9 @@ func _process_corps(delta: float) -> void:
 		var hisser_possible: bool = not skieur.chausse and not skieur.embarque and not skieur.assis and skieur.support == null and not sur_e and not _b_hisser.disabled and not bool(main.get("client_mode")) and skieur.obstacle_devant() and skieur.hisser(true)
 		_n_hisser = _n_hisser + 1 if hisser_possible else 0
 		_b_hisser.visible = _n_hisser >= 2
+		_b_assise.visible = main != null and bool(main.assise_possible())
+		if _b_assise.visible:
+			libeller(_b_assise, "SE LEVER" if skieur.assis else "S'ASSEOIR")
 		var toit: bool = rm != null and rm.toit_possible()
 		_b_echelle.visible = toit or sur_e or (rm != null and not skieur.chausse and not skieur.embarque and rm.echelle_proche(skieur.global_position) != null)
 		if _b_echelle.visible:

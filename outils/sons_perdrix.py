@@ -9,6 +9,8 @@ entier depuis la cabine (vidéo srRLctbcdos) ; hiver = les gares en hiver (vidé
   p74_convoyage    à bord, sur les tapis de la gare du haut, claquements retirés
   p74_lanceur_dec  à bord, entrée dans le ralentisseur ; p74_lanceur_acc : à bord, lanceur du bas jusqu'à la sortie de gare
   p74_dent         une dent de la chaîne anti-retour ; p74_prise : la dent qui prend la cabine, sourd
+  p74_tac          une pince qui prend la crémaillère (entrée, 461,28 s ; au départ, deux coups à 0,32 s l'un de l'autre, 218,01 et
+                   218,33 s : les deux pinces d'une cabine). Joué une fois par pince ; retiré des deux prises du lanceur
 Les claquements tous les 0,30 s ne sont pas ceux des tapis : sur le voyage, leur périodicité apparaît à l'arrivée de la cabine et cesse dix
 secondes après, toujours sur les tapis ; c'est la chaîne, qui ne marche qu'après une arrivée (0,6 m/s : une dent tous les 18 cm). Le jeu les
 joue donc au passage de chaque dent, et les boucles d'ambiance n'en gardent rien.
@@ -89,8 +91,9 @@ def main() -> None:
     ecrire(o / "p74_gare.wav", boucle(sans_coups(g[int(293 * r):int(317 * r)], r), r, 1.0, 20.8, 0.01, 0.05), r, -20.5)
     v, r = lire(e / "voyage.wav")
     ecrire(o / "p74_convoyage.wav", boucle(sans_coups(v[int(472 * r):int(482 * r)], r), r, 1.0, 6.0, 0.06, 0.3), r, -21.0)
-    ecrire(o / "p74_lanceur_dec.wav", coupe(v, r, 461.2, 463.3, 0.02, 0.25), r, -20.5)
-    ecrire(o / "p74_lanceur_acc.wav", coupe(v, r, 211.5, 218.5, 0.25, 0.5), r, -20.0)
+    ecrire(o / "p74_lanceur_dec.wav", coupe(v, r, 461.58, 463.3, 0.10, 0.25), r, -20.5)
+    ecrire(o / "p74_lanceur_acc.wav", coupe(v, r, 211.5, 217.95, 0.25, 0.5), r, -20.0)
+    ecrire(o / "p74_tac.wav", coupe(sg.sosfiltfilt(sg.butter(2, 180, "high", fs=r, output="sos"), v), r, 461.268, 461.455, 0.004, 0.11), r, -17.0)
     ecrire(o / "p74_prise.wav", coupe(v, r, 465.36, 465.80, 0.01, 0.25), r, -15.0)
     h, r = lire(e / "hiver.wav")
     h = sg.sosfiltfilt(sg.butter(2, 250, "high", fs=r, output="sos"), h[int(800 * r):int(820 * r)])

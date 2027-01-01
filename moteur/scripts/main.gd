@@ -1262,6 +1262,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mode_skieur and event.keycode == KEY_T:     # T : vues de la remontée où l'on est
 			basculer_vue_ligne()
 			return
+		if mode_skieur and event.keycode == KEY_Y and assise_possible():     # Y : s'asseoir, se lever à bord
+			basculer_assise()
+			return
 		if mode_skieur and event.keycode == KEY_U:     # U : issUe de secours (I = inverser le sens)
 			evacuer()
 			return
@@ -2393,6 +2396,16 @@ func reseau_client() -> ReseauClient:
 		reseau.charger_reglages()
 		add_child(reseau)
 	return reseau
+
+
+## À bord, là où il y a des sièges : s'asseoir ou se lever à sa guise (demande d'utilisateur du 01/01/2027).
+func assise_possible() -> bool:
+	return remontees != null and remontees.assise_possible()
+
+
+func basculer_assise() -> void:
+	if remontees != null:
+		remontees.basculer_assise()
 
 
 ## Vue suivante sur la remontée où l'on est assis (bouton VUE LIGNE, touche T).

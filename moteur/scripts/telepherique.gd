@@ -488,6 +488,43 @@ func ouverture_portes() -> float:
 	return clampf(minf(T_QUAI - _t_quai, _t_quai) / T_PORTES, 0.0, 1.0)
 
 
+## Côtés de la cabine i qui donnent sur un quai, dans la gare où elle est (−x, +x ; 1 : il y a un sol à sa porte). Sondé une fois
+## par gare et par voie, dès que le joueur est assez près pour que les sols soient posés ; d'ici là, les deux (demande du 01/01/2027 :
+## « n'ouvre pas des portes qui donnent sur rien »).
+var _quais_sondes: Dictionary = {}
+
+
+func _cotes_quai(i: int, v: VehiculeRemontee) -> Vector2:
+	if v.nacelle_service:
+		return Vector2.ONE
+	var cle: String = "%d%s" % [i, zone_vehicule(i)]
+	if _quais_sondes.has(cle):
+		return _quais_sondes[cle]
+	if _phase != "quai" or not collisions_actives or not is_inside_tree():
+		return Vector2.ONE
+	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+	var esp: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var y: float = v.place_assise(2).y - VehiculeRemontee.DY_DEBOUT
+	var r: Vector2 = Vector2.ZERO
+	var ex: Array[RID] = []
+	if i < _corps.size() and _corps[i] != null:
+		ex.append((_corps[i][0] as CollisionObject3D).get_rid())
+	q.exclude = ex
+	for k in 2:
+		var x: float = (_demi_largeur_caisse() + 0.55) * (-1.0 if k == 0 else 1.0)
+		var n: int = 0
+		for z in [-0.35, 0.0, 0.35]:
+			q.from = v.to_global(Vector3(x, y + 0.7, z))
+			q.to = v.to_global(Vector3(x, y - 0.5, z))
+			n += int(not esp.intersect_ray(q).is_empty())
+		r[k] = 1.0 if n >= 2 else 0.0
+	# (rien trouvé : sols pas encore posés, ou gare sans collision — on n'enferme personne)
+	if r == Vector2.ZERO:
+		return Vector2.ONE
+	_quais_sondes[cle] = r
+	return r
+
+
 func portes_ouvertes() -> bool:
 	return ouverture_portes() > 0.5
 
@@ -760,6 +797,8 @@ func demi_interieur() -> Vector2:
 
 
 func construire() -> void:
+	_quais_sondes.clear()
+	_bords_faits.clear()
 	_portillons_tph.clear()              # (nœuds de la construction précédente, libérés avec elle)
 	_lest.clear()
 	_poulies.clear()
@@ -866,6 +905,7 @@ func _construire_corps() -> void:
 	_poser_lest()
 	_poser_tracteur()
 	_maj_positions()
+	_gardes_station()
 	_portillons_quai()
 	for i2 in range(2):
 		_maj_portillons_tph(i2)
@@ -1450,11 +1490,13 @@ func _placer(i: int) -> void:
 		# (vent sur la benne, en ligne : avant le 27/12/2026 les téléphériques ne recevaient aucun vent)
 		v.places_benne = places_cabine()
 		v.poser_air(vent_en(v.position), _rho_air, 0, zone_vehicule(i) != "ligne")
+		GuidesGare.retenir(self, v, d, _dt)
 		v.balancer(_dt, zone_vehicule(i) != "ligne")
 		v.masse = m0
 	var porte: float = 0.0
 	if zone_vehicule(i) != "ligne":
 		porte = ouverture_portes()
+	v.cotes_ouverts = _cotes_quai(i, v) if zone_vehicule(i) != "ligne" else v.cotes_ouverts
 	v.portes(porte)
 	_porte_i = porte
 	if collisions_actives and i < _corps.size() and _corps[i] != null:
@@ -1462,7 +1504,9 @@ func _placer(i: int) -> void:
 		var bal: Transform3D = Transform3D(Basis.from_euler(Vector3(v.phi, 0.0, v.psi)), pv) * Transform3D(Basis.IDENTITY, -pv)
 		(_corps[i][0] as Node3D).transform = Transform3D(b, p) * bal
 		for cs in _corps[i][1]:
-			(cs as CollisionShape3D).disabled = porte > 0.5
+			# (ce qui se voit ouvert laisse passer, et rien d'autre : audit du 01/01/2027)
+			var xs: float = (v.global_transform.affine_inverse() * (cs as CollisionShape3D).global_position).x
+			(cs as CollisionShape3D).disabled = porte * (v.cotes_ouverts.y if xs > 0.0 else v.cotes_ouverts.x) > 0.5
 	_maj_portillons_tph(i, _porte_i)
 
 
@@ -1516,8 +1560,8 @@ func _portillons_quai() -> void:
 				# porte-à-faux : portillon coulissant devant chaque porte, la cabine à quai au nez
 				var z_p: float = 0.0 if aval else -L
 				for spp in [-1.0, 1.0]:
-					# (ancienne cabine du Sancy : un seul quai, au milieu ; rien devant le flanc fermé)
-					if CabineMonoporteur.forme(String(DonneesStation.table("TEINTES_CABINES").get(String(name), ""))) == "rivetee" and spp == signf(xv):
+					# (ancienne cabine du Sancy, en bas : un seul quai, au milieu ; rien de l'autre côté)
+					if aval and CabineMonoporteur.forme(String(DonneesStation.table("TEINTES_CABINES").get(String(name), ""))) == "rivetee" and spp == signf(xv):
 						continue
 					# (quai bâti : dans l'alignement de ses garde-corps, d'un poteau à l'autre)
 					var xgp: float = xv + spp * (demi_baie() + TphGrandeMotte.RETRAIT_BARRIERE + (0.0 if quai_bati(aval) else 0.08))
@@ -1528,6 +1572,11 @@ func _portillons_quai() -> void:
 				for spf in [-1.0, 1.0]:
 					var xgf: float = xv + spf * (demi_baie() + TphGrandeMotte.RETRAIT_BARRIERE + 0.08)
 					segs.append([Vector3(xgf, y_q, z_cf - TphGrandeMotte.DEMI_PORTE), Vector3(xgf, y_q, z_cf + TphGrandeMotte.DEMI_PORTE)])
+			elif not quai_bati(aval) and not deux_etages():
+				# gare ordinaire : une barrière en travers de chaque baie, tant que la cabine n'est pas là
+				var z_o: float = 0.0 if aval else -L
+				if y_q - _sol(xv, z_o + (-0.9 if aval else 0.9)) > H_BORD:
+					segs.append([Vector3(xv - demi_baie() - 0.1, y_q, z_o), Vector3(xv + demi_baie() + 0.1, y_q, z_o)])
 			if segs.is_empty():
 				continue
 			var vis: Node3D = Node3D.new()
@@ -1577,7 +1626,8 @@ func _maj_portillons_tph(i: int, porte: float = 0.0) -> void:
 			var ici: bool = (zn == "gare_aval") == bool(p[1]) and zn != "ligne"
 			t = porte if ici else 0.0
 		else:
-			t = 1.0 if absf(d - _x_quai(bool(p[1]))) < D_QUAI + 4.0 else 0.0
+			# (barrière en travers de la baie : levée le temps que la caisse passe le nez, fermée derrière elle)
+			t = 1.0 if absf(d - (0.0 if bool(p[1]) else longueur_h())) < 5.5 else 0.0
 		if absf(t - float(p[4])) < 0.002:
 			continue
 		p[4] = t
@@ -2250,8 +2300,30 @@ func _gare_tph(aval: bool) -> void:
 	var prof: float = _profondeur_quai(aval) + 0.6
 	RemonteeKit.boite_en(g, Vector3(2.0 * hx, 0.5 + DESSUS_DALLE, lq), Vector3(0, -0.25 + DESSUS_DALLE * 0.5, z0 + sg * lq * 0.5), "beton")
 	RemonteeKit.boite_en(g, Vector3(2.0 * hx + 1.0, prof, lq + 1.0), Vector3(0, -0.5 - prof * 0.5, z0 + sg * lq * 0.5), "neige_damee")
-	for sx in [-1.0, 1.0]:
-		RemonteeKit.boite_en(g, Vector3(0.06, 1.0, lq), Vector3(sx * hx, 0.5, z0 + sg * lq * 0.5), "galva_pylone")
+	for e in _bords_tph(aval):
+		var ea: Vector2 = e[0]
+		var eb: Vector2 = e[1]
+		for yy in [0.38, 0.72, 1.08]:
+			RemonteeKit.barre(g, Vector3(ea.x, yy, ea.y), Vector3(eb.x, yy, eb.y), 0.025, "galva", 6)
+		var np: int = maxi(1, int(round(ea.distance_to(eb) / 1.6)))
+		for kp in range(np + 1):
+			var qp: Vector2 = ea.lerp(eb, float(kp) / np)
+			RemonteeKit.barre(g, Vector3(qp.x, -0.1, qp.y), Vector3(qp.x, 1.1, qp.y), 0.03, "galva", 6)
+	var rp: Array = _rampe_quai(aval)
+	if not rp.is_empty():
+		for km in range(int(rp[2])):
+			var hm: Vector2 = (rp[0] as Vector2) + (rp[1] as Vector2) * (0.16 + 0.32 * km)
+			RemonteeKit.boite_en(g, Vector3(0.36, 0.24, 2.0) if absf((rp[1] as Vector2).x) > 0.5 else Vector3(2.0, 0.24, 0.36), Vector3(hm.x, -0.12 - 0.2 * km, hm.y), "beton")
+		for sr in [-1.0, 1.0]:                # (limons et mains courantes, dans la pente)
+			var lr: Vector2 = Vector2((rp[1] as Vector2).y, (rp[1] as Vector2).x) * sr
+			var h0: Vector2 = (rp[0] as Vector2) + lr
+			var h1: Vector2 = h0 + (rp[1] as Vector2) * 0.32 * int(rp[2])
+			RemonteeKit.poutre(g, Vector3(h0.x, -0.15, h0.y), Vector3(h1.x, -0.15 - 0.2 * int(rp[2]), h1.y), 0.10, 0.28, "galva_pylone")
+			for yr in [0.55, 1.0]:
+				RemonteeKit.barre(g, Vector3(h0.x, yr, h0.y), Vector3(h1.x, yr - 0.2 * int(rp[2]), h1.y), 0.025, "galva", 6)
+			for kr in range(0, int(rp[2]) + 1, 5):
+				var hr: Vector2 = h0.lerp(h1, float(kr) / int(rp[2]))
+				RemonteeKit.barre(g, Vector3(hr.x, -0.2 * kr, hr.y), Vector3(hr.x, 1.0 - 0.2 * kr, hr.y), 0.025, "galva", 6)
 	# gare déjà bâtie par la station (édifice : Aiguille du Midi…) : le quai seul, sans portique ni bâtiment en doublon
 	var batie: String = String(reglage("gare_batie", ""))
 	_sabots_nez(g, aval)
@@ -2289,9 +2361,6 @@ func _gare_tph(aval: bool) -> void:
 		if petit:
 			lab.font_size = 60
 		g.add_child(lab)
-		# escalier d'accès sur le côté
-		for k in range(10):
-			RemonteeKit.boite_en(g, Vector3(2.0, 0.18, 0.35), Vector3(-hx - 1.2, -2.8 + k * 0.3, z0 + sg * (4.0 + k * 0.35)), "galva_pylone")
 	else:
 		# tambours d'ancrage des porteurs, inclinés, et poste de vigie
 		var za: float = z0 + sg * (lq + 6.0)
@@ -2302,6 +2371,134 @@ func _gare_tph(aval: bool) -> void:
 		RemonteeKit.boite_en(g, Vector3(3.0, 2.6, 3.0), Vector3(hx - 1.5, 1.3, z0 + sg * (lq - 2.0)), "galva_pylone")
 		RemonteeKit.boite_en(g, Vector3(3.05, 0.8, 3.05), Vector3(hx - 1.5, 2.0, z0 + sg * (lq - 2.0)), "vitre_teintee")
 	MeshMerge.merge(g, [], "Gare")
+
+
+## Gare ordinaire : bords du quai où le sol est plus bas que H_BORD (demande du 01/01/2027, après le contrôle banc_bords_chute :
+## on tombait du quai de tous les côtés) — là, un garde-corps, qui arrête ; ailleurs, on passe. Devant les baies : portillon
+## (_portillons_quai). [[a, b] Vector2 (x, z)…], repère de la ligne.
+const H_BORD: float = 1.0
+var _bords_faits: Dictionary = {}
+
+
+func _bords_tph(aval: bool) -> Array:
+	if _bords_faits.has(aval):
+		return _bords_faits[aval]
+	var L: float = longueur_h()
+	var sg: float = 1.0 if aval else -1.0
+	var z0: float = 0.0 if aval else -L
+	var hx: float = voie * 0.5 + 3.0
+	var lq: float = 2.0 * D_QUAI + 2.0
+	var y0: float = terrain(0.0 if aval else L)
+	var db: float = demi_baie() + 0.1
+	var v2: float = voie * 0.5
+	var batie: String = String(reglage("gare_batie", ""))
+	var bati: bool = batie == "les_deux" or batie == ("aval" if aval else "amont")
+	var r: Array = []
+	# [a, b, dehors] : côtés, devant (entre les baies et sur les bords), fond
+	var cotes: Array = [[Vector2(-hx, z0), Vector2(-hx, z0 + sg * lq), Vector2(-1, 0)], [Vector2(hx, z0), Vector2(hx, z0 + sg * lq), Vector2(1, 0)]]
+	for xs in [[-hx, -v2 - db], [-v2 + db, v2 - db], [v2 + db, hx]]:
+		if float(xs[1]) - float(xs[0]) > 0.1:
+			cotes.append([Vector2(xs[0], z0), Vector2(xs[1], z0), Vector2(0, -sg)])
+	# (fond : le bâtiment de la gare aval y touche ; en amont, les tambours d'ancrage sont un peu plus loin)
+	if not bati:
+		cotes.append([Vector2(-hx, z0 + sg * lq), Vector2(hx, z0 + sg * lq), Vector2(0, sg)])
+	for c in cotes:
+		var a: Vector2 = c[0]
+		var b: Vector2 = c[1]
+		if bati and absf((c[2] as Vector2).x) > 0.5:
+			r.append([a, b])                      # (gare bâtie : ses parois de côté, comme avant)
+			continue
+		var n: int = maxi(1, int(round(a.distance_to(b))))
+		var debut: int = -1
+		for k in range(n + 1):
+			var haut: bool = false
+			if k < n:
+				var m: Vector2 = a.lerp(b, (k + 0.5) / n) + (c[2] as Vector2) * 0.9
+				haut = y0 - _sol(m.x, m.y) > H_BORD
+			if haut and debut < 0:
+				debut = k
+			elif not haut and debut >= 0:
+				r.append([a.lerp(b, float(debut) / n), a.lerp(b, float(k) / n)])
+				debut = -1
+	# tout fermé : un escalier, du côté où il y a le moins de vide — au fond en amont, sur un flanc en aval (bâtiment au fond)
+	_bords_faits["rampe%s" % aval] = []
+	var long: float = 0.0
+	for e in r:
+		long += (e[0] as Vector2).distance_to(e[1])
+	if not bati and long > 2.0 * lq + 2.0 * hx + (2.0 * hx - 4.0 * db) - 1.5:
+		var bas: float = INF
+		var haut_e: Vector2 = Vector2.ZERO
+		var dir: Vector2 = Vector2.ZERO
+		for c2 in ([[Vector2(-hx, z0 + sg * (lq - 1.6)), Vector2(-1, 0)], [Vector2(hx, z0 + sg * (lq - 1.6)), Vector2(1, 0)]] if aval
+				else [[Vector2(-hx + 1.3, z0 + sg * lq), Vector2(0, sg)], [Vector2(hx - 1.3, z0 + sg * lq), Vector2(0, sg)]]):
+			var m2: Vector2 = (c2[0] as Vector2) + (c2[1] as Vector2) * 2.0
+			if y0 - _sol(m2.x, m2.y) < bas:
+				bas = y0 - _sol(m2.x, m2.y)
+				haut_e = c2[0]
+				dir = c2[1]
+		var nm: int = 1
+		while nm < 80 and y0 - _sol(haut_e.x + dir.x * 0.32 * nm, haut_e.y + dir.y * 0.32 * nm) > 0.2 * nm:
+			nm += 1
+		_bords_faits["rampe%s" % aval] = [haut_e, dir, nm]
+		var t: Vector2 = Vector2(absf(dir.y), absf(dir.x))          # (le long du bord)
+		var r2: Array = []
+		for e2 in r:
+			var a2: Vector2 = e2[0]
+			var b2: Vector2 = e2[1]
+			if absf((a2 - haut_e).dot(dir)) > 0.05 or absf((b2 - haut_e).dot(dir)) > 0.05 or absf((b2 - a2).dot(dir)) > 0.05:
+				r2.append(e2)
+				continue
+			var ua: float = minf(a2.dot(t), b2.dot(t))
+			var ub: float = maxf(a2.dot(t), b2.dot(t))
+			var um: float = haut_e.dot(t)
+			for iv in [[ua, minf(ub, um - 1.0)], [maxf(ua, um + 1.0), ub]]:
+				if float(iv[1]) - float(iv[0]) > 0.05:
+					r2.append([a2 + t * (float(iv[0]) - a2.dot(t)), a2 + t * (float(iv[1]) - a2.dot(t))])
+		r = r2
+	_bords_faits[aval] = r
+	return r
+
+
+## Garde-corps donnés par la station (réglage « garde_corps » : [0 aval / 1 amont, x, d, x, d, hauteur du sol]) : d depuis le nez, vers
+## la ligne > 0. Galvanisés, et ils arrêtent.
+func _gardes_station() -> void:
+	var l: Array = reglage("garde_corps", [])
+	if l.is_empty():
+		return
+	var g: Node3D = Node3D.new()
+	g.name = "GardeCorps"
+	_enfant(g)
+	var corps: StaticBody3D = null
+	if avec_collisions:
+		corps = StaticBody3D.new()
+		corps.name = "CollisionsGardeCorps"
+		corps.collision_layer = CollisionsJeu.COUCHE_DECOR
+		corps.collision_mask = 0
+		_enfant(corps)
+	for e in l:
+		var aval: bool = float(e[0]) < 0.5
+		var y: float = terrain(0.0 if aval else longueur_h()) + float(e[5])
+		var a: Vector3 = Vector3(e[1], y, -float(e[2]) if aval else -longueur_h() + float(e[2]))
+		var b: Vector3 = Vector3(e[3], y, -float(e[4]) if aval else -longueur_h() + float(e[4]))
+		for yy in [0.38, 0.72, 1.08]:
+			RemonteeKit.barre(g, a + Vector3(0, yy, 0), b + Vector3(0, yy, 0), 0.025, "galva", 6)
+		var n: int = maxi(1, int(round(a.distance_to(b) / 1.6)))
+		for k in range(n + 1):
+			RemonteeKit.barre(g, a.lerp(b, float(k) / n) - Vector3(0, 0.1, 0), a.lerp(b, float(k) / n) + Vector3(0, 1.1, 0), 0.03, "galva", 6)
+		if corps != null:
+			var cs: CollisionShape3D = CollisionShape3D.new()
+			var bx: BoxShape3D = BoxShape3D.new()
+			bx.size = Vector3(0.12, 1.3, a.distance_to(b) + 0.1)
+			cs.shape = bx
+			cs.transform = Transform3D(Basis(Vector3.UP, atan2(b.x - a.x, b.z - a.z)), (a + b) * 0.5 + Vector3(0, 0.65, 0))
+			corps.add_child(cs)
+	MeshMerge.merge(g, [], "GardeCorps")
+
+
+## Escalier du quai fermé de tous côtés : [haut (x, z), direction, marches] ou [].
+func _rampe_quai(aval: bool) -> Array:
+	_bords_tph(aval)
+	return _bords_faits["rampe%s" % aval]
 
 
 ## Gare en porte-à-faux (porte_a_faux) : quais de béton de part et d'autre des deux baies, débordant de PAF_AVANCEE
@@ -2964,6 +3161,26 @@ func _collisions_tph() -> void:
 				corps.add_child(cs2)
 			continue
 		boite.call(Vector3(2.0 * hx, 6.0, lq), Vector3(0, y0 - 3.0, z0 + sg * lq * 0.5))
+		for e4 in _bords_tph(aval):
+			var a4: Vector2 = e4[0]
+			var b4: Vector2 = e4[1]
+			var c4: Vector2 = (a4 + b4) * 0.5
+			var l4: float = a4.distance_to(b4) + 0.1
+			boite.call(Vector3(0.12, 1.3, l4) if absf(b4.x - a4.x) < 0.01 else Vector3(l4, 1.3, 0.12), Vector3(c4.x, y0 + 0.65, c4.y))
+		var r4: Array = _rampe_quai(aval)
+		if not r4.is_empty():
+			var n4: int = r4[2]
+			var d4: Vector2 = r4[1]
+			var m4: Vector2 = (r4[0] as Vector2) + d4 * 0.16 * n4
+			var cs4: CollisionShape3D = CollisionShape3D.new()
+			var bx4: BoxShape3D = BoxShape3D.new()
+			bx4.size = Vector3(2.0, 0.4, n4 * 0.3774)
+			cs4.shape = bx4
+			cs4.transform = Transform3D(Basis(Vector3.UP, atan2(d4.x, d4.y)) * Basis(Vector3.RIGHT, atan2(0.2, 0.32)), Vector3(m4.x, y0 - 0.1 * n4 - 0.2, m4.y))
+			corps.add_child(cs4)
+			for sx4 in [-1.0, 1.0]:
+				var q4: Vector2 = m4 + Vector2(d4.y, d4.x) * sx4
+				boite.call(Vector3(0.1, 1.3 + 0.2 * n4, 0.32 * n4) if absf(d4.y) > 0.5 else Vector3(0.32 * n4, 1.3 + 0.2 * n4, 0.1), Vector3(q4.x, y0 + 0.65 - 0.1 * n4, q4.y))
 	for i in range(pylones.size()):
 		var d: float = float(pylones[i]["d"])
 		if String(reglage("pylones", "")) == "portiques":

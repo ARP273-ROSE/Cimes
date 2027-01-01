@@ -144,6 +144,9 @@ def haut() -> list:
     terrain(g, "amont", regle)
     # --- quais en caillebotis : quai central, palier en travers, coursive de gauche, coursives d'entretien
     g.boite(S, -1.85, 1.85, -e, 0, D(-10), D(-2.5))
+    for sx in (-1, 1):                          # seuils devant les portes (56 cm de vide jusqu'à la cabine : on y tombait) ; ESTIMÉ
+        x0, x1 = sorted((sx * 1.85, sx * 2.30))
+        g.boite(S, x0, x1, -e, 0, -0.95, 0.95)
     g.boite(S, -7.7, 6.6, -e, 0, D(-2.5), D(1.0))
     g.boite(S, -7.6, -5.4, -e, 0, D(1.0), D(15.0))
     for x0, x1 in ((-6.15, -5.75), (5.75, 6.15)):
@@ -513,7 +516,10 @@ def main():
     t = re.sub(r',\n "ar_gares_debut": 0,.*?"ar_gares_fin": 0', "", t, flags=re.S)
     if "edifices" in json.loads(t) or "matieres" in json.loads(t):
         raise SystemExit("le complément a déjà ses édifices : bloc à fondre à la main")
-    bloc = ',\n "ar_gares_debut": 0,\n "matieres": {\n  ' + ",\n  ".join('"%s": %s' % (k, j(v)) for k, v in MATIERES.items()) + "\n },\n"
+    # (les matières et les gares des autres bâtisseurs du domaine, rangées dans le même bloc, sont gardées)
+    eds += [e for e in c.get("edifices", []) if e["cle"] not in {x["cle"] for x in eds}]
+    matieres = {**MATIERES, **{k: v for k, v in c.get("matieres", {}).items() if k not in MATIERES}}
+    bloc = ',\n "ar_gares_debut": 0,\n "matieres": {\n  ' + ",\n  ".join('"%s": %s' % (k, j(v)) for k, v in matieres.items()) + "\n },\n"
     bloc += ' "edifices": [\n' + ",\n".join("  " + j({k: v for k, v in e.items() if k != "pieces"})[:-1] + ', "pieces": [\n   '
                                          + ",\n   ".join(j(p) for p in e["pieces"]) + "]}" for e in eds) + "\n ],\n \"ar_gares_fin\": 0"
     t = t.rstrip()

@@ -627,7 +627,8 @@ double NoyauRemontee::fleche(double d, bool montee, double onde_amp, double onde
 	if (onde_amp > 0.0) {
 		const double w = Math_PI * std::sqrt(9.81 * a_montee) / l;
 		const double ph = montee ? 0.0 : 1.5708;
-		f += onde_amp * (montee ? 1.0 : 0.5) * m_sin(w * onde_t + ph) * m_sin(Math_PI * (d - x1) / l);
+		const double court = l < 60.0 ? l / 60.0 : 1.0; // (LigneRemontee.PORTEE_ONDE : rien entre deux galets)
+		f += onde_amp * court * court * (montee ? 1.0 : 0.5) * m_sin(w * onde_t + ph) * m_sin(Math_PI * (d - x1) / l);
 	}
 	return f;
 }

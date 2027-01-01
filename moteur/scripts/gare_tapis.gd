@@ -640,8 +640,31 @@ func avancer(delta: float, reg: float, pres_aval: bool, pres_amont: bool) -> voi
 	for c in chaines:
 		if c.arrivee:
 			c.avancer(reg * delta, pres_aval if c.aval else pres_amont)
+	_guetter_pinces(pres_aval, pres_amont)
 	for i in lg._vehicules.size():
 		_places_vues[i] = float(lg._vehicules[i][1])
+
+
+## Double coup sec des deux pinces d'une cabine qui prennent la crémaillère, l'une après l'autre (SonsRemontees._chaines_1974) :
+## [repère de la ligne, image]. L'écart des deux coups suit donc la vitesse de la cabine.
+var tacs: Array = []
+
+
+func _guetter_pinces(pres_aval: bool, pres_amont: bool) -> void:
+	const C: GDScript = VehiculeRemontee.Cabine1974
+	var tour: float = lg.longueur_boucle
+	for aval in [true, false]:
+		if not (pres_aval if aval else pres_amont):
+			continue
+		for dents in [lg.s_gare(aval, C.U0), lg.s_gare(aval, lg.longueur_zone(aval) - C.U1)]:
+			for i in lg._vehicules.size():
+				var d: float = wrapf(float(lg._vehicules[i][1]) - dents, -tour * 0.5, tour * 0.5)
+				if absf(d) > 1.0 or not _places_vues.has(i):
+					continue
+				var d0: float = wrapf(float(_places_vues[i]) - dents, -tour * 0.5, tour * 0.5)
+				for z in [C.Z_PINCE, -C.Z_PINCE]:
+					if d0 + z < 0.0 and d + z >= 0.0 and absf(d - d0) < 0.6:
+						tacs.append([lg.point(dents)[0], Engine.get_process_frames()])
 
 
 ## De combien la bande avance : comme la plus lente des cabines posées dessus. Un tronçon dont la cabine attend son tour (remise
@@ -660,6 +683,8 @@ func _avance_bande(b: Array, pas: float) -> float:
 		if z > float(b[3]) or not _places_vues.has(i) or garde and lg.rangement.cache(lg, i):
 			continue
 		r = minf(r, clampf(wrapf(s - float(_places_vues[i]), -tour * 0.5, tour * 0.5), 0.0, pas * 1.5))
+	if r == INF and lg.rangement != null and lg.rangement.c.etat == lg.rangement.Calcul.ARRETEE:
+		return 0.0                     # (câble à vide : rien à porter, les tapis restent arrêtés — retour d'utilisateur du 01/01/2027)
 	return pas if r == INF else r
 
 
@@ -801,18 +826,22 @@ func _rampe(n: Node3D, aval: bool, arrivee: bool) -> void:
 ## Crémaillères : elles vissent et dévissent les pinces. Au nez, au-dessus du rail à l'arrivée, au-dessous au départ ; au
 ## départ, après les tapis : la remise à zéro (peigne blanc au-dessus) et le doigt qui redonne 1/8 de tour (vert, dessous).
 func _cremailleres(n: Node3D, aval: bool, arrivee: bool) -> void:
-	var l: Array = [[0.4, 1.4, 0.150 if arrivee else 0.000, "acier"]]
+	# (à l'aplomb de la roue dentée de la pince, au contact de ses dents : elles étaient 22 cm trop près du câble et ne
+	# touchaient rien — retour d'utilisateur du 01/01/2027 ; ordre des pièces : vidéo de la partie technique, 1:20 à 1:35)
+	const DESSUS: float = VehiculeRemontee.Cabine1974.Y_AXE + VehiculeRemontee.Cabine1974.R_PIGNON
+	const DESSOUS: float = VehiculeRemontee.Cabine1974.Y_AXE - VehiculeRemontee.Cabine1974.R_PIGNON
+	var l: Array = [[0.4, 1.4, DESSUS if arrivee else DESSOUS, "acier"]]
 	if not arrivee:
-		l.append([18.2, 18.44, 0.150, "blanc_plaque"])
-		l.append([17.0, 17.12, 0.000, "vert_bouteille"])
+		l.append([18.2, 18.44, DESSUS, "blanc_plaque"])
+		l.append([17.0, 17.12, DESSOUS, "vert_bouteille"])
 	for c in l:
 		var a: Array = _lieu(aval, arrivee, c[0])
 		var b: Array = _lieu(aval, arrivee, c[1])
 		var o: Vector3 = a[1]
-		var d: Vector3 = o * 0.10 + Vector3(0, c[2], 0)
+		var d: Vector3 = o * VehiculeRemontee.Cabine1974.X_PIGNON + Vector3(0, c[2], 0)
 		var pa: Vector3 = (a[0] as Vector3) + d
 		var pb: Vector3 = (b[0] as Vector3) + d
-		var sy: float = -1.0 if float(c[2]) > 0.0 else 1.0
+		var sy: float = -1.0 if c[2] == DESSUS else 1.0
 		RemonteeKit.poutre(n, pa - Vector3(0, sy * 0.03, 0), pb - Vector3(0, sy * 0.03, 0), 0.05, 0.03, c[3])
 		var nd: int = maxi(2, int(round(pa.distance_to(pb) / 0.08)))
 		for k in range(nd):

@@ -78,7 +78,7 @@ const NOMS: Array = ["gare_debrayable", "gare_fixe", "lanceur", "ligne_siege", "
 	"tcdm_gare", "tcdm_ligne", "tcdm_gare_dehors", "tcdm_gare_effort", "tcdm_cabine_a", "tcdm_cabine_b",
 	"tcdm_lanceur_acc", "tcdm_lanceur_dec", "tcdm_portes_ouvre", "tcdm_portes_ferme",
 	# Télécabine de la Perdrix, 1974 : prises réelles à 2,5 m/s (outils/sons_perdrix.py)
-	"p74_gare", "p74_convoyage", "p74_lanceur_acc", "p74_lanceur_dec", "p74_dent", "p74_prise",
+	"p74_gare", "p74_convoyage", "p74_lanceur_acc", "p74_lanceur_dec", "p74_dent", "p74_prise", "p74_tac",
 	# 3S : la gare depuis le quai et une cabine qui arrive (outils/sons_gare_3s.py)
 	"3s_gare_dehors", "3s_cabine_a", "3s_cabine_b",
 	# Télésiège fixe à tapis : prises réelles, portillons adaptés (outils/sons_tapis_tsf.py)
@@ -686,6 +686,8 @@ func _cabines_en_gare(sk: Vector3, delta: float) -> void:
 ## ou retombe, un coup sourd quand une dent prend la cabine. Niveaux ESTIMÉS.
 const V_CHAINE: Array = [-5.0, -1.0, -13.0]        # dB : dent repliée par la cabine, prise, dent qui bascule au pignon du haut
 
+const V_TAC: float = -2.0                            # dB, pince qui prend la crémaillère
+
 
 func _chaines_1974(sk: Vector3) -> void:
 	for eg in _gares:
@@ -698,6 +700,12 @@ func _chaines_1974(sk: Vector3) -> void:
 				if int(ev[2]) + 3 >= Engine.get_process_frames() and p.distance_to(sk) < PORTEE_CABINES:
 					_dire_en(p, "p74_prise" if int(ev[0]) == 1 else "p74_dent", V_CHAINE[ev[0]], randf_range(0.94, 1.06))
 			c.evenements.clear()
+		# (crémaillère : un coup sec par pince, donc deux par cabine)
+		for ta in lg.trainage.tacs:
+			var p2: Vector3 = lg.global_transform * (ta[0] as Vector3)
+			if int(ta[1]) + 3 >= Engine.get_process_frames() and p2.distance_to(sk) < PORTEE_CABINES:
+				_dire_en(p2, "p74_tac", V_TAC, randf_range(0.97, 1.03))
+		lg.trainage.tacs.clear()
 
 
 func _dire_en(p: Vector3, son: String, vol: float, hauteur: float) -> void:

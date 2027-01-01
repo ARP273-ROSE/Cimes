@@ -563,7 +563,8 @@ func _murs_du_garage(g: Array) -> void:
 		var b: Vector3 = Vector3(plan[k].x, _rail_y(), -plan[k].y)
 		var u: Vector3 = (b - a).normalized()
 		var o: Vector3 = u.cross(Vector3.UP)
-		RemonteeKit.poutre(_dedans, a + o * 0.22 - u * 0.03, b + o * 0.22 + u * 0.03, 0.10, 0.16, "acier")
+		if k > 1 and k < plan.size() - 1:          # (aux deux bouts, la lame mobile de l'aiguillage : GarageRail._poser_lames)
+			RemonteeKit.poutre(_dedans, a + o * 0.22 - u * 0.03, b + o * 0.22 + u * 0.03, 0.10, 0.16, "acier")
 		reste -= a.distance_to(b)
 		if reste <= 0.0:
 			reste = 3.0

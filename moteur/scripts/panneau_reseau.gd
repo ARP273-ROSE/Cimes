@@ -19,6 +19,7 @@ static func _champ(texte: String, indice: String, largeur: float) -> LineEdit:
 	e.custom_minimum_size = Vector2(largeur, 52)
 	e.add_theme_font_size_override("font_size", 22)
 	e.virtual_keyboard_enabled = true
+	SaisieWeb.brancher(e)          # (tablette ou téléphone dans la page web : un vrai champ, pour que le clavier sorte)
 	return e
 
 

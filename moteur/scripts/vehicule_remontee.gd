@@ -114,6 +114,9 @@ var pivot: Vector3 = Vector3.ZERO
 ## Funitel : écart des deux tracteurs (m ; 0 : autre véhicule). Caisse de la grande cabine (famille « cabine_3s »),
 ## pendue au milieu par un cadre à quatre pinces, deux sur chaque câble (LigneRemontee.funitel).
 var ecart_funitel: float = 0.0
+## La cabine n'est articulée sur sa pince que d'avant en arrière : en travers, pince, bras et cabine penchent d'un bloc autour
+## du câble (cabines de 1974, retour d'utilisateur du 01/01/2027 ; funitels de même autour du plan de leurs câbles).
+var pince_solidaire: bool = false
 ## Funitel à va-et-vient : barres de liaison du cadre vers la cabine de devant (x) et de derrière (y) du même train,
 ## demi-écart des deux cabines (m) ; 0 : pas de voisine, ou train sans liaison (CabineFunitel.cadre).
 var lien: Vector2 = Vector2.ZERO
@@ -1279,7 +1282,7 @@ func vers_monde(p: Vector3) -> Vector3:
 func inclinaison(a: float) -> void:
 	if _pince != null:
 		_pince.rotation.x = a
-		if ecart_funitel > 0.0 and _susp != null:
+		if (ecart_funitel > 0.0 or pince_solidaire) and _susp != null:
 			_susp.position = Basis.from_euler(Vector3(a, 0.0, _pince.rotation.z)) * pivot      # (l'axe de la cabine est porté par le cadre)
 	elif _levier_tkd != null and not is_equal_approx(a, _pente_tkd):
 		_pente_tkd = a
@@ -1308,6 +1311,7 @@ func pendule_repos() -> void:
 const ZETA_GARE_SIEGE: float = 0.7     # siège tenu par ses guides et les quais (le même dans le module C++)
 const ZETA_GARE_CABINE: float = 0.15   # cabine : galets de la pince sur le rail et guides du plancher (ESTIMÉ)
 const L_RETENUE: float = 12.0          # m depuis le nez : la retenue s'établit peu à peu (retour d'utilisateur du 01/01/2027)
+var limite_phi: float = 0.6            # rad, dans le sens de la marche (téléphérique à quai : GuidesGare.retenir)
 var retenue: float = 1.0               # part de cette retenue, 0 à 1, donnée par la ligne
 
 
@@ -1398,6 +1402,9 @@ func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 	if absf(psi) > limite_psi:
 		psi = clampf(psi, -limite_psi, limite_psi)
 		_dpsi = 0.0
+	if absf(phi) > limite_phi:
+		phi = clampf(phi, -limite_phi, limite_phi)
+		_dphi = 0.0
 	_poser_suspente()
 
 
@@ -1423,7 +1430,7 @@ func caler_sur_tapis(dt: float) -> void:
 ## d'utilisateur du 01/01/2027.
 func _poser_suspente() -> void:
 	_susp.rotation = Vector3(phi, 0.0, psi)
-	if ecart_funitel > 0.0 and _pince != null:
+	if (ecart_funitel > 0.0 or pince_solidaire) and _pince != null:
 		_pince.rotation.z = psi
 		_susp.position = Basis.from_euler(Vector3(_pince.rotation.x, 0.0, psi)) * pivot
 
@@ -2249,8 +2256,8 @@ func formes_collision(cote_ext: float) -> Array:
 		f.append([Vector3(lx, 2.5, 0.06), Vector3(0, yt + 1.25, lz * 0.5 - 0.01), false])
 		var dp: float = demi_porte_cabine()
 		_flanc(f, 2.5, lz, Vector3(-cote_ext * dl, yt + 1.25, 0), dp, true)      # (portes des deux côtés)
-		# (ancienne cabine du Sancy : le flanc extérieur ne s'ouvre pas)
-		_flanc(f, 2.5, lz, Vector3(cote_ext * dl, yt + 1.25, 0), dp, CabineMonoporteur.forme(teinte) != "rivetee")
+		# (les deux flancs ont leur porte ; Telepherique ne lève que celle qui donne sur un quai)
+		_flanc(f, 2.5, lz, Vector3(cote_ext * dl, yt + 1.25, 0), dp, true)
 		return f
 	if famille == "cabine_3s":
 		var yb: float = -_hs3() - 0.08 - _h_cab("cabine_3s") + 0.22
@@ -5675,10 +5682,40 @@ func _maj_skis_ranges() -> void:
 		(_skis_ranges[k] as Node3D).visible = n > 2 * k if bacs else _skis_joueur and k == 0
 
 
+## Téléphérique : part ouverte de chaque côté de la caisse (−x, +x) — 0 où la gare n'a pas de quai (Telepherique._cotes_quai).
+var cotes_ouverts: Vector2 = Vector2.ONE
+var _cotes_poses: Vector2 = Vector2.ONE
+
+
+## Côté de la caisse (−1, +1) d'un vantail, d'après son dessin.
+static func cote_vantail(n: Node3D) -> float:
+	if not n.has_meta("cote_x"):
+		var c: float = 1.0
+		for m in n.find_children("*", "MeshInstance3D", true, false):
+			var mi: MeshInstance3D = m
+			if mi.mesh == null or mi.mesh.get_aabb().size.y < 0.5:
+				continue
+			var x: Vector3 = mi.mesh.get_aabb().get_center()
+			var k: Node3D = mi
+			while k != n:
+				x = k.transform * x
+				k = k.get_parent()
+			c = signf((n.transform * x).x)
+			break
+		n.set_meta("cote_x", c if c != 0.0 else 1.0)
+	return n.get_meta("cote_x")
+
+
 func portes(t: float) -> void:
-	if t == _etat_anim[3]:
+	if t == _etat_anim[3] and cotes_ouverts == _cotes_poses:
 		return
 	_etat_anim[3] = t
+	_cotes_poses = cotes_ouverts
+	if famille == "cabine_tph" and cotes_ouverts != Vector2.ONE:
+		for p0 in _portes:
+			CommandesGare.poser_vantail(p0[0] as Node3D, p0[1] as Vector3, p0[2] as Vector3,
+				t * (cotes_ouverts.y if cote_vantail(p0[0]) > 0.0 else cotes_ouverts.x))
+		return
 	# vantaux déboîtés puis coulissés ; levier de commande et sa tige (CommandesGare, « mécanismes réels »)
 	for p in _portes:
 		CommandesGare.poser_vantail(p[0] as Node3D, p[1] as Vector3, p[2] as Vector3, t)

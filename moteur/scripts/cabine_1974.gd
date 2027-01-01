@@ -541,6 +541,7 @@ static func suspente(v: VehiculeRemontee, hs: float) -> void:
 	RemonteeKit.cylindre(n, 0.017, 0.017, 0.018, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(X_TUBE + 0.095, -0.925, 0)), "acier_noir", 8)
 	v._mi_suspente = Vector3(X_TUBE + 0.05, y0 + 0.62, 0)
 	v._commandes.append(_poser_mat(v, y0))
+	v.pince_solidaire = v.modele_cabine == NOM
 	v.commande.merge({"portes": [MAT + Vector3(0, y0, 0), MAT_L, MAT_A, MAT_REPOS], "portes_v": R_TETE})
 
 
@@ -758,6 +759,7 @@ static func _mors(p: Moderne.Pile) -> void:
 ## Pince fixe serrée sur le tracteur (à l'origine), galets sur le porteur, 0,55 m plus haut ; tout est du côté des portes, le
 ## côté de l'axe reste libre pour les sabots des pylônes. Photos des deux reportages ; cotes ESTIMÉES, rapportées à la caisse.
 static func chariot(v: VehiculeRemontee, n: Node3D, dy: float, r_porteur: float) -> void:
+	v.pince_solidaire = false
 	var marine: bool = v.modele_cabine != VTT                  # (et la cabine EVO6 : même chariot)
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Chariot1974"

@@ -65,6 +65,7 @@ static func poser(l: LigneRemontee, calcul: RefCounted, garage: int, en_bas: boo
 func _ready() -> void:
 	add_child(_lots)
 	_modeles()
+	_poser_lames()
 	var corps: StaticBody3D = StaticBody3D.new()
 	corps.collision_layer = CollisionsJeu.COUCHE_DECOR
 	corps.collision_mask = 0
@@ -77,6 +78,73 @@ func _ready() -> void:
 		s.disabled = true
 		corps.add_child(s)
 		_blocs.append(s)
+
+
+# --- aiguillages -------------------------------------------------------------------------------------------
+## Une lame à chaque bout du rail (retour d'utilisateur du 01/01/2027 : « l'aiguillage qui change à chaque fois pour mettre
+## dans le contour ou dans le garage ») : elle pivote sur son talon et prolonge soit le contour, soit le rail du garage, avant
+## que le véhicule n'arrive. Longueur, durée de la manœuvre et dessin ESTIMÉS.
+const L_LAME: float = 1.6
+const T_LAME: float = 0.8
+var _lames: Array = []                     # [nœud, direction du contour, direction du garage, position 0 à 1, but]
+
+
+func _poser_lames() -> void:
+	if lg.longueur_boucle <= 0.0 or longueur < 3.0 * L_LAME:
+		return
+	var re: Array = LigneRemontee.GareTapis.RAIL_ERGOTS if lg.trainage != null else [0.22, 0.0, 0.10, 0.16]
+	for bout in [0, 1]:
+		var talon: Transform3D = ici(0.0 if bout == 0 else longueur)
+		var sens: float = 1.0 if bout == 0 else -1.0
+		var s0: float = lg.s_gare(aval, 0.0)
+		var mieux: float = INF
+		var s_c: float = s0
+		var x: float = 0.0
+		while x < lg.longueur_zone(aval):
+			var d: float = (lg.point(s0 + x)[0] as Vector3).distance_squared_to(talon.origin)
+			if d < mieux:
+				mieux = d
+				s_c = s0 + x
+			x += 0.25
+		if mieux > 1.0:
+			continue                           # (le rail ne part pas du contour dessiné)
+		var bord: Callable = func(p: Vector3, av: Vector3) -> Vector3:
+			return p + Vector3(av.x, 0, av.z).normalized().cross(Vector3.UP) * float(re[0]) + Vector3(0, re[1], 0)
+		var o: Vector3 = bord.call(talon.origin, -talon.basis.z)
+		var tg: Transform3D = ici(L_LAME if bout == 0 else longueur - L_LAME)
+		var pc: Vector3 = lg.point(s_c + L_LAME * sens)[0]
+		var ac: Vector3 = (lg.point(s_c + L_LAME * sens + 0.3)[0] as Vector3) - (lg.point(s_c + L_LAME * sens - 0.3)[0] as Vector3)
+		pc.y = talon.origin.y
+		var n: Node3D = Node3D.new()
+		n.name = "Lame%d" % bout
+		n.position = o
+		add_child(n)
+		RemonteeKit.poutre(n, Vector3.ZERO, Vector3(0, 0, -L_LAME), float(re[2]) + 0.008, float(re[3]) + 0.008, "acier_noir")
+		RemonteeKit.cylindre(n, 0.055, 0.055, float(re[3]) + 0.05, Transform3D(Basis.IDENTITY, Vector3.ZERO), "acier", 12)
+		# tringle de manœuvre, vers le coffret de l'aiguillage
+		RemonteeKit.barre(n, Vector3(0, float(re[3]) * 0.5, -L_LAME * 0.7), Vector3(0, float(re[3]) * 0.5 + 0.16, -L_LAME * 0.15), 0.014, "vert_bouteille", 6)
+		for m in n.find_children("*", "GeometryInstance3D", true, false):
+			(m as GeometryInstance3D).visibility_range_end = 60.0
+		_lames.append([n, (bord.call(pc, ac) as Vector3) - o, (bord.call(tg.origin, -tg.basis.z) as Vector3) - o, -1.0, 0.0])
+	_bouger_lames(0.0)
+
+
+func _bouger_lames(delta: float) -> void:
+	for l in _lames:
+		if String((l[0] as Node3D).name) == "Lame0":
+			var a: int = c.annonce(g, 4.0) if g < c.au_garage.size() else 0
+			if not file.is_empty() and float(file[-1][0]) < L_LAME + 1.0 and float(file[-1][1]) > 0.0:
+				a = 1                                  # (il est dessus)
+			if a >= 0:
+				l[4] = float(a)
+		else:
+			l[4] = float(c.etat == c.REMET and not file.is_empty() and float(file[0][0]) > longueur - L_LAME - 2.5)
+		var x: float = move_toward(maxf(float(l[3]), 0.0), float(l[4]), delta / T_LAME)
+		if x == float(l[3]):
+			continue
+		l[3] = x
+		var d: Vector3 = (l[1] as Vector3).normalized().slerp((l[2] as Vector3).normalized(), smoothstep(0.0, 1.0, x))
+		(l[0] as Node3D).basis = Basis.looking_at(d)
 
 
 # --- rail ------------------------------------------------------------------------------------------------
@@ -182,6 +250,7 @@ func _process(delta: float) -> void:
 	var change: bool = _suivre(delta)
 	numeros = (c.au_garage[g] as Array).slice(0, file.size()) if g < c.au_garage.size() else []
 	change = _vrais(delta) or change
+	_bouger_lames(delta)
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	var p: Vector3 = to_local(cam.global_position) if cam != null else Vector3.INF
 	_lots.visible = p.distance_to(ici(fin).origin) < PORTEE and not file.is_empty()

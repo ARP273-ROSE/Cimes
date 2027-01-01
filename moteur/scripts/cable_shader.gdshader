@@ -163,7 +163,8 @@ float fleche_points(float d, bool montee, float zc) {
 	}
 	if (onde_amp > 0.0) {
 		float w = 3.14159265 * onde_c / l;
-		f += onde_amp * (montee ? 1.0 : 0.5) * sin(w * onde_t + (montee ? 0.0 : 1.5708)) * sin(3.14159265 * clamp((d - x1 - onde_appui) / max(l - 2.0 * onde_appui, 0.01), 0.0, 1.0));
+		float court = min(l / 60.0, 1.0);          // (LigneRemontee.PORTEE_ONDE : rien entre deux galets)
+		f += onde_amp * court * court * (montee ? 1.0 : 0.5) * sin(w * onde_t + (montee ? 0.0 : 1.5708)) * sin(3.14159265 * clamp((d - x1 - onde_appui) / max(l - 2.0 * onde_appui, 0.01), 0.0, 1.0));
 	}
 	return f;
 }

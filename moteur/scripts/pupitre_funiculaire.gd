@@ -162,6 +162,7 @@ func _construire(col: VBoxContainer) -> void:
 	_cad_v = Poste.Cadran.new()
 	_cad_v.nom = _dit("VITESSE", "SPEED")
 	_cad_v.unite = "m/s"
+	_cad_v.unite2 = "km/h"
 	l_v.add_child(_cad_v)
 	_cad_c = Poste.Cadran.new()
 	_cad_c.nom = _dit("CÂBLE", "CABLE")

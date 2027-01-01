@@ -145,7 +145,7 @@ static func _fleche(u: Dictionary, d: float, montee: bool, zc: float) -> float:
 				f -= q.y * 0.5 * maxf(minf(zc, minf(a - x.x, x.y - a)) - absf(d - a), 0.0)
 	if float(u["onde_amp"]) > 0.0:
 		var w: float = PI * float(u["onde_c"]) / l
-		f += float(u["onde_amp"]) * (1.0 if montee else 0.5) * sin(w * float(u["onde_t"]) + (0.0 if montee else 1.5708)) * sin(PI * (d - x.x) / l)
+		f += float(u["onde_amp"]) * minf(l / LigneRemontee.PORTEE_ONDE, 1.0) ** 2 * (1.0 if montee else 0.5) * sin(w * float(u["onde_t"]) + (0.0 if montee else 1.5708)) * sin(PI * (d - x.x) / l)
 	return f
 
 

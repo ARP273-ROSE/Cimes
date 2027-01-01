@@ -184,14 +184,23 @@ static func construire(w: Node3D, a: Dictionary, acier: String, livree: String) 
 	var li: Dictionary = chemin(a)
 	for v in [li["pts"]]:
 		var reste: float = 0.6
+		var total: float = 0.0
+		for i in range((v as PackedVector3Array).size() - 1):
+			total += (v[i] as Vector3).distance_to(v[i + 1])
+		var fait: float = 0.0
 		for i in range((v as PackedVector3Array).size() - 1):
 			var p: Vector3 = v[i]
 			var q: Vector3 = v[i + 1]
 			var d: Vector3 = (q - p).normalized()
 			var o: Vector3 = d.cross(Vector3.UP).normalized()
 			var dy: Vector3 = Vector3(0, re[1], 0)
-			RemonteeKit.poutre(n, p + o * float(re[0]) + dy - d * 0.03, q + o * float(re[0]) + dy + d * 0.03, re[2], re[3], acier)
 			var l: float = p.distance_to(q)
+			# (à chaque bout, la lame mobile de l'aiguillage : GarageRail._poser_lames)
+			var u0: float = clampf(1.6 - fait, 0.0, l)
+			var u1: float = clampf(total - 1.6 - fait, 0.0, l)
+			fait += l
+			if u1 - u0 > 0.01:
+				RemonteeKit.poutre(n, p + d * u0 + o * float(re[0]) + dy - d * 0.03, p + d * u1 + o * float(re[0]) + dy + d * 0.03, re[2], re[3], acier)
 			while reste < l:
 				var c: Vector3 = p + d * reste + o * GareTapis.X_POTENCE + Vector3(0, GareTapis.Y_BRAS, 0)
 				var haut: float = H + 0.02 if absf(c.x) < hx else p.y + 2.20

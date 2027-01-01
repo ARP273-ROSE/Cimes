@@ -312,6 +312,11 @@ def descente_machines(p, x, z, y0, y1, pas):
     p.mur(x - 0.5, x + 0.5, z - 0.3, z + 1.0, y1, y0, "sy_beton")
     p.escalier(x, z + 1.0, y0, n, (0, 1), 0.9, "sy_beton", pas=pas, h=(y0 - y1) / n)
     zb = z + 1.0 + n * pas
+    for sx in (-1, 1):                                            # parois pour le marcheur : on tombait de côté
+        p.boite([x + sx * 0.52, y0, z + 0.45], [0.06, 1.2, 1.3], "sy_bleu", solide=True, vu=False)
+        for k in range(3):
+            u = (k + 0.5) / 3
+            p.boite([x + sx * 0.52, y0 + (y1 - y0) * (k + 1) / 3, z + 1.0 + n * pas * u], [0.06, 1.2 + (y0 - y1) / 3, n * pas / 3], "sy_bleu", solide=True, vu=False)
     for h in (0.5, 1.0):
         p.barre([x + 0.47, y0 + h, z + 0.05], [x + 0.47, y0 + h, z + 1.0], 0.024, "sy_bleu")
         p.barre([x + 0.47, y0 + h, z + 1.0], [x + 0.47, y1 + h, zb], 0.024, "sy_bleu")
@@ -575,6 +580,9 @@ def gare_s2_aval():
         p.barre([6.75, G + y, 2.9 - 17 * 0.28], [6.75, y, 2.9], 0.03, "sy_rouge")
     for k in range(0, 18, 3):
         p.barre([8.55, G - G * k / 17, 2.9 - (17 - k) * 0.28], [8.55, G - G * k / 17 + 0.95, 2.9 - (17 - k) * 0.28], 0.022, "sy_rouge")
+    for k in range(5):                                         # paroi pour le marcheur le long de l'escalier
+        y_, z_ = G - G * k / 5, 2.9 - 17 * 0.28 * (1 - (k + 0.5) / 5)
+        p.boite([8.58, y_, z_], [0.06, 1.1 - G / 5, 17 * 0.28 / 5], "sy_rouge", solide=True, vu=False)
     garde4(p, (8.6, 2.9), (8.6, 4.9), 0.0, "sy_rouge")
     garde4(p, (6.7, 4.9), (8.6, 4.9), 0.0, "sy_rouge")
     for z in (PZ0 - 0.05, PZ1 + 0.05):                        # encadrement du passage vers le quai
@@ -593,7 +601,7 @@ def gare_s2_aval():
     p.append(dict(f="percement", c=r2([(x0 + x1) / 2, G + 0.02, zfa]), t=r2([x1 - x0 - 0.2, 5.5, z1 - z0 - 0.2])))
     p.append(dict(f="percement", c=r2([0, ys, (zf + zm) / 2]), t=r2([2 * xm - 0.8, 6.0, zm - zf - 0.5])))
     sol_aval(p, "s2", [(-xm - 0.6, xm + 0.6, za - 0.4, zm + 0.6, -5.2), (x0 - 0.2, x1 + 0.6, z0 - 0.6, z1 + 0.6, G - 0.4)],
-             [(8.0, 12.6, z0 - 7.0, z0, G - 0.06)])
+             [(8.0, 12.6, z0 - 7.0, z0, G - 0.06)], [(0.6, 0.4), (0.4, 0.5)], [(7.8, 12.8, z0 - 3.0, z0)])
     p.append(dict(f="depart", c=r2([10.3, G, z0 - 3.0]), vers=90.0, nom="Téléphérique du Sancy", ligne=S2))
     p.append(dict(f="chemin", c=[0, 0, 0], nom="du parvis au quai central", pts=[[10.3, G, z0 - 3.4], [10.3, G, -2.9], [7.72, G, -2.7], [7.72, 0.0, 3.6], [5.9, 0.0, 3.95],
                   [5.2, 0.0, 4.4], [0.0, 0.0, 4.5], [0.75, 0.0, 3.2], [0.75, 0.0, 0.0]]))
@@ -822,6 +830,7 @@ def gare_s1_aval():
     for z in (5.25, 6.75):
         p.boite([xe - 0.17, B, z], [0.42, 2.2, 0.10], "sy_bois_brun")
     p.boite([xe - 0.17, B + 2.14, 6.0], [0.42, 0.12, 1.6], "sy_bois_brun")
+    p.mur(xe - 0.37, xe + 0.02, 5.25, 6.75, -5.0, B, "sy_sol")        # seuil (un vide de 35 cm restait entre les deux sols)
     porte_bleue(p, [xe - 0.42, B, 4.45], "z", 1.35, 2.1, "sy_bleu", "sy_porte")
     p.lampes([(8.4, 3.2), (7.2, 6.2)], h1 - 0.1)
     # ancienne poulie motrice en monument, au pied de la gare (photo) ; Ø 3 m ESTIMÉ
@@ -840,7 +849,7 @@ def gare_s1_aval():
     p.append(dict(f="percement", c=r2([(x0 + x1) / 2, B + 0.01, (z0 + z1) / 2]), t=r2([x1 - x0 - 0.1, 3.4, z1 - z0 - 0.1])))
     p.append(dict(f="percement", c=r2([0, ys, (zf + zm) / 2]), t=r2([2 * xe - 0.5, 5.5, zm - zf - 0.3])))
     sol_aval(p, "s1", [(-xe - 0.4, xe + 0.4, za - 0.4, zm + 0.6, -5.2), (x0 - 0.4, x1 + 0.6, z0 - 0.4, z1 + 0.6, B - 0.4)],
-             [(6.6, 11.2, z0 - 5.5, z0, B - 0.08)])
+             [(6.6, 11.2, z0 - 5.5, z0, B - 0.08)], [(0.4, 0.5), (0.5, 0.5)], [(6.9, 11.0, z0 - 2.3, z0)], -2.95)
     p.append(dict(f="chemin", c=[0, 0, 0], nom="de la terrasse au quai central", pts=[[8.4, B, z0 - 3.0], [8.4, B, 2.2], [7.0, B, 5.9], [5.0, B, 6.0], [0.0, B, 6.4],
                   [0.0, 0.0, 2.8], [0.0, 0.0, 0.0]]))
     p.append(dict(p[-1], nom="du quai central à la terrasse", pts=p[-1]["pts"][::-1]))
@@ -998,23 +1007,55 @@ def habiller_entree(p, porte, z0, y, bord, nom, xp):
     p.panneau([xp, y + 1.05, zd + 0.04], 270, 1.3, 0.85, nom, ht=0.10)
 
 
-def sol_aval(p, cle, dessous, plats):
+def revers(p, h0, dessous, marges, eviter=(), devant=None):
+    """Le terrain passe sous les bâtiments (`dessous`) et ne remonte qu'au nœud suivant de sa grille : une fosse d'un mètre
+    de large courait le long des murs, et l'on y tombait (retour du 01/01/2027). On la remblaie : bande de neige pleine du
+    mur jusqu'au terrain, à la hauteur relevée h0(x, z). marges : de combien chaque emprise dépasse des murs ;
+    devant : hauteur à ne pas dépasser au pied de la façade des cabines."""
+    L = 1.75
+    murs = [(a0 + mx, a1 - mx, b0 + mz, b1 - mz) for (a0, a1, b0, b1, _), (mx, mz) in zip(dessous, marges)]
+    for xa, xb, za, zb in murs:
+        cotes = [((xa, za - L), (xa, zb + L), (-1, 0)), ((xb, za - L), (xb, zb + L), (1, 0)), ((xa, za), (xb, za), (0, -1)), ((xa, zb), (xb, zb), (0, 1))]
+        for (x0, z0), (x1, z1), (nx, nz) in cotes:
+            n = max(1, int(round(math.hypot(x1 - x0, z1 - z0) / 1.2)))
+            for i in range(n):
+                a, b = [(x0 + (x1 - x0) * t / n, z0 + (z1 - z0) * t / n) for t in (i, i + 1)]
+                xm, zm = (a[0] + b[0]) / 2 + nx * 0.5, (a[1] + b[1]) / 2 + nz * 0.5
+                if any(c0 - 0.05 < xm < c1 + 0.05 and d0 - 0.05 < zm < d1 + 0.05 for c0, c1, d0, d1 in [*murs, *eviter]):
+                    continue
+                q = [a, b, (b[0] + nx * L, b[1] + nz * L), (a[0] + nx * L, a[1] + nz * L)]
+                hs = [h0(x, z) + (0.05 if k < 2 else -0.06) for k, (x, z) in enumerate(q)]
+                if nz < 0 and devant is not None and zm > za - 1.0 and (xa, xb) == murs[0][:2]:      # (la neige ne barre pas l'entrée des fosses)
+                    hs[:2] = [min(h, devant) for h in hs[:2]]
+                p.append(dict(f="prisme", c=[0, -16.0, 0], m="sy_neige", solide=True, pts=[r2((x, z, h + 16.0)) for (x, z), h in zip(q, hs)]))
+
+
+def sol_aval(p, cle, dessous, plats, marges, eviter=(), devant=None):
     """Terrain devant une gare du bas, relevé au LiDAR HD (pas de 1 m) : le relief du jeu y est 1,5 à 2,6 m trop bas, et
     l'on ne pouvait pas monter sur le parvis. `dessous` : [x0, x1, z0, z1, h] emprises où il passe sous h ; `plats` :
     [x0, x1, z0, z1, h] abords d'une porte, amenés à h et raccordés en pente douce."""
     d = json.loads((SOL_SOMMET.parent / "sancy_aval_sol.json").read_text(encoding="utf-8"))[cle]
     nx, nz, x0, z0, pas = d["nx"], d["nz"], d["x0"], d["z0"], d["pas"]
-    hs = []
+    hs, bruts = [], []
     for j in range(nz):
         for i in range(nx):
             x, z, h = x0 + i * pas, z0 + j * pas, d["h"][j * nx + i]
             for a0, a1, b0, b1, y in plats:
                 e = math.hypot(max(a0 - x, 0.0, x - a1), max(b0 - z, 0.0, z - b1))
                 h = max(min(h, y + 0.30 * e), y - 0.30 * e)
+            bruts.append(h)
             for a0, a1, b0, b1, y in dessous:
                 if a0 < x < a1 and b0 < z < b1:
                     h = min(h, y)
             hs.append(round(h + 80.0, 2))
+
+    def h0(x, z):
+        u, w = min(max((x - x0) / pas, 0.0), nx - 1.001), min(max((z - z0) / pas, 0.0), nz - 1.001)
+        i, j = int(u), int(w)
+        u, w = u - i, w - j
+        a = [bruts[(j + t) * nx + i] * (1 - u) + bruts[(j + t) * nx + i + 1] * u for t in (0, 1)]
+        return a[0] * (1 - w) + a[1] * w
+    revers(p, h0, dessous, marges, eviter, devant)
     p.append(dict(f="relief", c=r2([x0 + (nx - 1) * pas / 2, -80.0, z0 + (nz - 1) * pas / 2]), pas=pas, n=[nx, nz], h=hs, m="sy_roche", m_plat="sy_neige",
                   fondu=d["fondu"], percer=r2([x0, x0 + (nx - 1) * pas, z0, z0 + (nz - 1) * pas]), solide=True))
 
@@ -1034,7 +1075,7 @@ def gare_s2_amont():
         p.append(dict(f="prisme", c=[0, y0, 0], pts=[[round(mitoyen(z) + dx, 2), z, round((toit(z) if y1 is None else y1) - y0, 2)]
                       for dx, z in ((-0.25, z0), (0.0, z0), (0.0, z1), (-0.25, z1))], m="sy_ocre", solide=solide))
     quais_amont(p, g, xg + 0.3, xd - 0.05, "sy_bordeaux")
-    q = [(xg + 0.3, Z_QUAI), (mitoyen(Z_QUAI), Z_QUAI), (mitoyen(zb), zb), (xg + 0.3, zb)]
+    q = [(xg + 0.3, Z_QUAI), (mitoyen(Z_QUAI) + 0.12, Z_QUAI), (mitoyen(zb) + 0.12, zb), (xg + 0.3, zb)]      # (sous l'autre quai : aucun jour)
     p.append(dict(f="prisme", c=[0, -1.5, 0], pts=[r2((x, z, 1.5)) for x, z in q], m="sy_quai", solide=True))
     facade_amont(p, g, xg, xd, toit(Z_NEZ) - 0.02, "sy_ocre", "sy_facade")
     poteaux_quai(p, g, 6.6)

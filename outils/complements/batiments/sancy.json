@@ -25,6 +25,6 @@
   "eglise": {"murs": "crepi#ddd5c0", "bas": "pierre#8a8378/1", "balcons": "aucun", "fenetres": "rares"}
  },
  "batiments": {
-
+  "BATIMENT0000000351504695": {"supprimer": true}
  }
 }

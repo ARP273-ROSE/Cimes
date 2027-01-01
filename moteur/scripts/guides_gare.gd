@@ -43,6 +43,35 @@ static func point(lg: Telepherique, aval: bool, montee: bool, cote: float, u: fl
 	return Vector3(xv + cote * (lg.demi_baie() + 0.03 + e), y, -d)
 
 
+## Les guides retiennent vraiment la cabine (demande d'utilisateur du 01/01/2027 : « quand ça balance, ça rentre dans les murs ») :
+## le bas de la caisse ne peut pas s'écarter plus que les parois n'en laissent là où elle est. Au bout évasé le jeu est grand, au nez il
+## n'en reste que quelques centimètres : une cabine qui balance est ramenée dans l'axe en entrant, à V_RAPPEL au plus. En long,
+## le balancement est borné à l'approche du quai (butoir). Gares sans guides dessinés : évasement de SANS_GUIDE m.
+const V_RAPPEL: float = 0.35           # rad/s — ESTIMÉ
+const SANS_GUIDE: float = 0.30         # m — ESTIMÉ
+const JEU_LONG: float = 0.25           # m, au bas de la caisse, à quai — ESTIMÉ
+
+
+static func retenir(lg: Telepherique, v: VehiculeRemontee, d: float, dt: float) -> void:
+	var aval: bool = d < lg.longueur_h() * 0.5
+	var c: Array = cotes(lg, aval)
+	var demi: float = v.demi_debout().y + 0.25
+	var bras: float = v.h_susp_tph() + 0.08 + 2.70
+	# abscisse, comptée du bout des parois vers la ligne, du bout de la caisse qui entre le premier
+	var u: float = (d if aval else lg.longueur_h() - d) - demi - float(c[0])
+	var jl: float = 0.6
+	var jp: float = 0.6
+	if u < float(c[1]):
+		var w: float = pow(clampf(u / float(c[1]), 0.0, 1.0), 2.0)
+		var evase: float = SANS_GUIDE if style(lg, aval) == "non" else float(c[2])
+		jl = minf((lg.demi_baie() - lg._demi_largeur_caisse() + 0.03 + evase * w) / bras, 0.6)
+		var reste: float = absf(d - lg._x_quai(aval))
+		jp = minf((JEU_LONG + 0.35 * clampf(reste - 0.5, 0.0, 6.0)) / bras, 0.6)
+	var r: float = V_RAPPEL * dt
+	v.limite_psi = maxf(jl, minf(absf(v.psi), v.limite_psi) - r)
+	v.limite_phi = maxf(jp, minf(absf(v.phi), v.limite_phi) - r)
+
+
 static func poser(lg: Telepherique, parent: Node3D, aval: bool, corps: StaticBody3D) -> int:
 	var st: String = style(lg, aval)
 	if st == "non":

@@ -54,7 +54,6 @@ var _consigne: Label
 var _b_evac: Button
 var _liste_pannes: OptionButton
 var _pannes_de: String = ""
-var _kw_max: Dictionary = {}             # ligne → plus forte puissance vue (kW)
 var _fiche_de: LigneRemontee = null
 var _d_prec: float = NAN
 var _descend: bool = false
@@ -108,6 +107,7 @@ func _ready() -> void:
 	_cad_v = Cadran.new()
 	_cad_v.nom = _dit("VITESSE", "SPEED")
 	_cad_v.unite = "m/s"
+	_cad_v.unite2 = "km/h"
 	l_v.add_child(_cad_v)
 	_cad_kw = Cadran.new()
 	_cad_kw.nom = _dit("PUISSANCE", "POWER")
@@ -431,14 +431,18 @@ func _process_corps(delta: float) -> void:
 			_info.visible = false
 	var ex: ExploitationRemontee = ligne.exploitation()
 	_ecrire(_titre, ligne.nom_ligne)
-	_ecrire(_sous_titre, _dit("%s · %.1f m/s nominal · %d véhicules", "%s · %.1f m/s rated · %d vehicles") % [ligne.description(), ligne.vitesse, ligne.nombre_vehicules()])
+	_ecrire(_sous_titre, (_dit("%s · %.1f m/s nominal · %d véhicules", "%s · %.1f m/s rated · %d vehicles") % [ligne.description(), ligne.vitesse, ligne.nombre_vehicules()]).trim_prefix(" · "))
 	# (une valeur non finie convertie en entier fait planter la version web : tout est borné avant affichage)
 	var v: float = _fini(maxf(ligne.vitesse_reelle, 0.0))
 	var kw: float = _fini(ligne.puissance_kw())
 	var cle: String = String(ligne.name)
-	_kw_max[cle] = maxf(float(_kw_max.get(cle, 100.0)), absf(kw) * 1.25)
-	_cad_v.regler(v, maxf(ligne.vitesse, 0.1) * 1.2, ligne.vitesse_cran(ligne.cran) * ex.consigne)
-	_cad_kw.regler(absf(kw), _rond(float(_kw_max[cle])), -1.0, kw < -1.0)
+	if not _echelles.has(cle):
+		_echelles[cle] = echelles(ligne)
+	var ech: Array = _echelles[cle]
+	if absf(kw) > float(ech[1]):
+		ech[1] = _palier(ECHELLES_KW, absf(kw))
+	_cad_v.regler(v, ech[0], ligne.vitesse_cran(ligne.cran) * ex.consigne)
+	_cad_kw.regler(absf(kw), ech[1], -1.0, kw < -1.0)
 	var etats: Dictionary = {"marche": [_dit("EN MARCHE", "RUNNING"), Color(0.55, 1.0, 0.65)],
 		"arret_normal": [_dit("ARRÊT EN COURS", "STOPPING"), Color(1.0, 0.78, 0.30)],
 		"arret": [_dit("ARRÊTÉE", "STOPPED"), Color(0.90, 0.92, 0.95)],
@@ -545,13 +549,15 @@ static func _voyant(l: Label, allume: bool) -> void:
 class Cadran extends Control:
 	var nom: String = ""
 	var unite: String = ""
+	var unite2: String = ""                   # seconde unité, sous la première (km/h)
+	var facteur2: float = 3.6
 	var decimales: int = 1
 	var _v: float = 0.0
 	var _max: float = 1.0
 	var _but: float = -1.0
 
 	func _ready() -> void:
-		custom_minimum_size = Vector2(150, 122)
+		custom_minimum_size = Vector2(184, 184)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -569,31 +575,76 @@ class Cadran extends Control:
 		queue_redraw()
 
 	func _angle(x: float) -> float:
-		return deg_to_rad(150.0 + 240.0 * clampf(x / maxf(_max, 0.001), 0.0, 1.0))
+		return deg_to_rad(140.0 + 260.0 * clampf(x / maxf(_max, 0.001), 0.0, 1.0))
+
+	## Écart entre deux chiffres de la graduation : rond, 4 à 8 intervalles.
+	static func pas(m: float) -> float:
+		var p: float = pow(10.0, floorf(log(maxf(m, 0.001)) / log(10.0)))
+		for k in [5.0, 2.0, 1.0, 0.5, 0.2, 0.1]:
+			if m / (k * p) >= 3.99:
+				return k * p
+		return m / 4.0
 
 	func _draw() -> void:
-		var r: float = minf(size.x * 0.5 - 6.0, 66.0)
-		var c: Vector2 = Vector2(size.x * 0.5, r + 6.0)
+		var r: float = minf(size.x * 0.5 - 2.0, size.y * 0.5 - 2.0)
+		var c: Vector2 = Vector2(size.x * 0.5, r + 2.0)
+		var f: Font = PolicesJeu.grasse()
+		var clair: Color = Color(0.80, 0.86, 0.94)
 		draw_circle(c, r, Color(0.05, 0.07, 0.10), true, -1.0, true)
-		draw_arc(c, r - 3.0, _angle(0.0), _angle(_max), 48, Color(0.30, 0.38, 0.50), 6.0, true)
+		draw_arc(c, r - 4.0, _angle(0.0), _angle(_max), 64, Color(0.30, 0.38, 0.50), 7.0, true)
 		if _v > 0.0:
-			draw_arc(c, r - 3.0, _angle(0.0), _angle(_v), 48, Color(0.35, 0.65, 1.0) if _rend else Color(0.35, 0.85, 0.50), 6.0, true)
-		for k in range(11):
-			var d: Vector2 = Vector2.from_angle(_angle(_max * float(k) / 10.0))
-			draw_line(c + d * (r - 8.0), c + d * (r - (16.0 if k % 5 == 0 else 12.0)), Color(0.75, 0.83, 0.93), 2.0, true)
+			draw_arc(c, r - 4.0, _angle(0.0), _angle(_v), 64, Color(0.35, 0.65, 1.0) if _rend else Color(0.35, 0.85, 0.50), 7.0, true)
+		var dp: float = pas(_max)
+		var n: int = roundi(_max / dp)
+		for k in range(n * 2 + 1):
+			var x: float = dp * 0.5 * float(k)
+			var d: Vector2 = Vector2.from_angle(_angle(x))
+			draw_line(c + d * (r - 9.0), c + d * (r - (17.0 if k % 2 == 0 else 13.0)), Color(0.75, 0.83, 0.93), 2.0, true)
+			if k % 2 == 0:
+				var q: Vector2 = c + d * (r - 27.0)
+				var tx: String = "%d k" % roundi(x / 1000.0) if _max >= 10000.0 and x > 0.0 else "%d" % roundi(x)
+				draw_string(f, q + Vector2(-20.0, 5.0), tx, HORIZONTAL_ALIGNMENT_CENTER, 40.0, 13, clair)
 		if _but >= 0.0:
 			var b: Vector2 = Vector2.from_angle(_angle(_but))
-			draw_line(c + b * (r - 9.0), c + b * (r + 2.0), Color(1.0, 0.80, 0.30), 4.0, true)
+			draw_line(c + b * (r - 11.0), c + b * (r + 1.0), Color(1.0, 0.80, 0.30), 5.0, true)
+		# aiguille courte, en couronne : elle ne passe pas sur les chiffres du milieu
 		var a: Vector2 = Vector2.from_angle(_angle(_v))
-		draw_line(c, c + a * (r - 14.0), Color(1.0, 0.92, 0.45), 3.0, true)
-		draw_circle(c, 5.0, Color(1.0, 0.92, 0.45), true, -1.0, true)
-		var f: Font = PolicesJeu.grasse()
-		var t: String = String.num(_v, decimales) if decimales > 0 else "%d" % roundi(_v)
-		if decimales > 0 and not t.contains("."):
-			t += ".0"
-		draw_string(f, Vector2(c.x - r, c.y + r * 0.50), t, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 24, Color(1, 1, 1))
-		draw_string(f, Vector2(c.x - r, c.y + r * 0.76), unite, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, PolicesJeu.lisible(13), Color(0.80, 0.86, 0.94))
-		draw_string(f, Vector2(0.0, c.y - r * 0.26), nom, HORIZONTAL_ALIGNMENT_CENTER, size.x, mini(PolicesJeu.lisible(11), 16), Color(0.80, 0.86, 0.94))
+		draw_line(c + a * r * 0.50, c + a * (r - 10.0), Color(1.0, 0.92, 0.45), 4.0, true)
+		_centre(f, c, r, -0.19, nom, 11, clair)
+		var t: String = ("%.*f" % [decimales, _v]) if decimales > 0 else "%d" % roundi(_v)
+		_centre(f, c, r, 0.10, t, 30, Color(1, 1, 1))
+		_centre(f, c, r, 0.30, unite, 13, clair)
+		if unite2 != "":
+			_centre(f, c, r, 0.62, "%d %s" % [roundi(_v * facteur2), unite2], 19, Color(1.0, 0.86, 0.50))
+
+	func _centre(f: Font, c: Vector2, r: float, k: float, t: String, corps: int, teinte: Color) -> void:
+		draw_string(f, Vector2(c.x - r, c.y + r * k), t, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, corps, teinte)
+
+
+## Échelles des cadrans : fixes pour une remontée, rondes, prises une fois sur sa plus grande vitesse et sur sa puissance à pleine
+## charge (elles suivaient le réglage et la plus forte valeur vue — retour d'utilisateur du 01/01/2027).
+const ECHELLES_V: Array = [3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 20.0]
+const ECHELLES_KW: Array = [20.0, 50.0, 100.0, 200.0, 300.0, 400.0, 600.0, 800.0, 1000.0, 1200.0, 1600.0, 2000.0, 3000.0, 4000.0, 6000.0, 10000.0]
+var _echelles: Dictionary = {}
+
+
+static func _palier(liste: Array, x: float) -> float:
+	for e in liste:
+		if x <= float(e):
+			return e
+	return liste[-1]
+
+
+static func echelles(l: LigneRemontee) -> Array:
+	var vm: float = maxf(maxf(l.vitesse, l.vitesse_cran(1)), l.vitesse_cran(2))
+	var h: float = absf(l.terrain(l.longueur_h()) - l.terrain(0.0))
+	var n: int = maxi(l.nombre_vehicules(), 1)
+	var charge: float = float(OccupationRemontees.PAX_KG * maxi(l.places_vehicule(), 1))
+	var mv: float = l.masse_vehicule()
+	var pente: float = h / maxf(l.longueur_h(), 1.0)
+	# montée pleine, descente vide (va-et-vient : pente du passage le plus raide, prise double de la moyenne — ESTIMÉ)
+	var f: float = (charge * 2.0 * pente if l.vaetvient() else charge * float(n) * 0.5 * pente) + 0.03 * float(n) * (mv + charge * 0.5)
+	return [_palier(ECHELLES_V, vm * 1.05), _palier(ECHELLES_KW, f * 9.81 * vm / 850.0 * 1.3)]
 
 
 func _a_coupure(ex: ExploitationRemontee) -> bool:
@@ -619,6 +670,13 @@ func _texte_trajet() -> String:
 	var d: float = NAN
 	var montee: bool = true
 	var ab: Array = dom.get("a_bord") if dom != null else []
+	if ab.is_empty() and sk != null and ligne.vaetvient():
+		# (debout dans la rame sans y être « assis » : sa durée restante manquait au Capucin — retour d'utilisateur du 01/01/2027)
+		for k in ligne._vehicules.size():
+			var q0: Vector3 = (ligne._vehicules[k][0] as Node3D).to_local(sk.global_position)
+			if absf(q0.x) < 1.8 and absf(q0.z) < 8.0 and absf(q0.y) < 8.0:
+				ab = [ligne, k]
+				break
 	if not ab.is_empty() and ab[0] == ligne and int(ab[1]) < ligne.nombre_vehicules():
 		if ligne.vaetvient():
 			# (va-et-vient : abscisse du véhicule = d ; le sens, d'après son déplacement)

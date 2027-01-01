@@ -1318,6 +1318,11 @@ func _prevenir(bord: Array, delta: float) -> void:
 		var vent: bool = lg.exploitation().a_panne("vent_fort") or lg.exploitation().a_panne("tempete")
 		_une_fois("nuit", "RANG_SIEGE_SORTI_EN_PLEINE_TEMPETE" if vent and not lg.famille.begins_with("cabine")
 			else "RANG_CABINE_UNIQUE_LA_NUIT", 600.0)
+	# resté assis jusqu'au garage (demande du 01/01/2027 : « je termine au garage, et rien »)
+	var gar: Node3D = null if b.is_empty() else garage_de(b[0], b[1])
+	if gar != null:
+		_une_fois("garage", "RANG_RANGE_AU_SOUTERRAIN" if gar.get_script().resource_path.ends_with("gare_enterree.gd")
+			else "RANG_RANGE_AU_GARAGE", 240.0)
 	# (dès que ses portes s'ouvrent dans une ligne qui se vide, sans attendre que tout soit rangé ; pas celui qui vient de
 	# s'asseoir pour le dernier départ)
 	var descend: bool = dedans and c.etat == Calcul.SE_VIDE and (rd().a_bord.is_empty() or a_l_arret(b[0], b[1])) \
@@ -1339,6 +1344,49 @@ func banderole_forcee() -> void:
 
 
 ## « 41 cabines sur 111 au garage », ou rangées dans les gares quand la ligne n'a que ses voies de gare ; « » : rien à compter.
+## Temps restant (s) avant la fin du rangement ou de la sortie des véhicules (demande d'utilisateur du 01/01/2027) ; −1 tant qu'il
+## n'est pas connu. Une copie du calcul court en avance, quelques millisecondes par appel (un rangement complet coûterait près
+## d'une seconde d'un coup), puis le compte descend à la vitesse du câble.
+var _prev: Calcul = null
+var _prev_etat: int = -1
+var _prev_t: float = 0.0
+var _prev_fini: bool = false
+var _prev_ms: int = 0
+
+
+func temps_restant() -> float:
+	var ferme: bool = c.etat in [Calcul.DERNIERE, Calcul.SE_VIDE, Calcul.RANGE]
+	if not fine or not c.sait_ranger() or not (ferme or c.etat == Calcul.REMET):
+		_prev = null
+		_prev_etat = -1
+		_prev_fini = false
+		return -1.0
+	var t0: int = Time.get_ticks_msec()
+	# (repris à chaque étape, et toutes les minutes : les arrêts et les passagers décalent la suite)
+	if _prev == null and (_prev_etat != c.etat or t0 - _prev_ms > 60000):
+		_prev = c.copie()
+		_prev_etat = c.etat
+		_prev_debut = t0
+		_prev_cumul = 0.0
+	if _prev != null:
+		var t1: int = Time.get_ticks_usec()
+		while Time.get_ticks_usec() - t1 < 2000:
+			var fini: bool = _prev.avancer(0.25, 0.25, 0.0, false)
+			_prev_cumul += 0.25
+			var trop: bool = _prev_cumul > 5.0 * _prev.T
+			if fini or trop or _prev.etat == Calcul.ARRETEE or _prev.etat == Calcul.OUVERTE:
+				_prev_t = _prev_cumul
+				_prev_fini = not trop
+				_prev_ms = _prev_debut
+				_prev = null
+				break
+	return maxf(_prev_t - (t0 - _prev_ms) * 0.001, 1.0) if _prev_fini else -1.0
+
+
+var _prev_cumul: float = 0.0
+var _prev_debut: int = 0
+
+
 func compte() -> String:
 	if not fine or not c.sait_ranger():
 		return ""
@@ -1393,8 +1441,11 @@ func poser_d_un_coup(ferme: bool) -> void:
 		_vider_d_un_coup()
 	for l in lignes():
 		l.sonnerie_t = -1.0
-		l.etat = "arret" if ferme else "marche"
-		l.vitesse_reelle = 0.0 if ferme else l.vitesse_cran(l.cran)
+		# (reconstruite au retour du joueur : le câble tournait à vide, il tourne toujours — retour d'utilisateur du 01/01/2027)
+		var tourne: bool = not ferme or vide and l.etat == "marche"
+		if tourne or l.etat != "urgence":
+			l.etat = "marche" if tourne else "arret"
+		l.vitesse_reelle = l.vitesse_cran(l.cran) if tourne else 0.0
 	_appliquer_places()
 	_changer()
 

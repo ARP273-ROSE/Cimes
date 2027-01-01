@@ -719,6 +719,11 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# au-dessus du vide : Aiguille du Midi, retour d'utilisateur du 11/12/2026)
 		if (v as Dictionary).get("arrivee_pente") is String and String(v["arrivee_pente"]) in ["amont", "aval", "les_deux"]:
 			e["arrivee_pente"] = String(v["arrivee_pente"])
+		# garde-corps ajoutés là où l'on tomberait : [0 aval / 1 amont, x, d, x, d, hauteur du sol sur le quai]
+		var gcs: Variant = (v as Dictionary).get("garde_corps")
+		if gcs is Array and (gcs as Array).size() <= 40 and (gcs as Array).all(func(g_c: Variant) -> bool: return g_c is Array and (g_c as Array).size() == 6 \
+				and _nombre_dans(g_c[0], 0.0, 1.0) and range(1, 5).all(func(k_g: int) -> bool: return _nombre_dans(g_c[k_g], -60.0, 60.0)) and _nombre_dans(g_c[5], -12.0, 12.0)):
+			e["garde_corps"] = (gcs as Array).map(func(g_c: Variant) -> Array: return (g_c as Array).map(func(x_g: Variant) -> float: return float(x_g)))
 		# quai amont sans garde-corps du côté d'une gare voisine de plain-pied (gauche ou droite en montant) : liste fermée
 		if (v as Dictionary).get("quai_ouvert_amont") is String and String(v["quai_ouvert_amont"]) in ["gauche", "droite"]:
 			e["quai_ouvert_amont"] = String(v["quai_ouvert_amont"])

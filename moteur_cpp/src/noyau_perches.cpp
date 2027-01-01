@@ -287,7 +287,8 @@ double NoyauPerches::fleche(double d, int brin) const {
 			double f = -w_veh[brin] * (d - x1) * (x2 - d) * 0.5;
 			if (onde_amp > 0.0) {
 				const double w = Math_PI * std::sqrt(9.81 * a_montee) / l;
-				f += onde_amp * (brin == 0 ? 1.0 : 0.5) * std::sin(w * onde_t + (brin == 0 ? 0.0 : 1.5708)) *
+				const double court = l < 60.0 ? l / 60.0 : 1.0;
+				f += onde_amp * court * court * (brin == 0 ? 1.0 : 0.5) * std::sin(w * onde_t + (brin == 0 ? 0.0 : 1.5708)) *
 						std::sin(Math_PI * borne((d - x1 - demi_appui) / std::max(l - 2.0 * demi_appui, 0.01), 0.0, 1.0));
 			}
 			return f;

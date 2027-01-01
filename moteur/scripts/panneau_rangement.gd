@@ -140,6 +140,10 @@ func _regler_heure(plus: float) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if Station.actif != null and is_visible_in_tree():
+		var l0: LigneRemontee = _ligne()
+		if l0 != null:
+			Station.actif.de(l0).temps_restant()      # (le calcul en avance progresse à chaque image)
 	if _t > 0.25 and is_visible_in_tree():
 		_t = 0.0
 		relire()
@@ -165,7 +169,8 @@ func relire() -> void:
 		return
 	_titre.text = lg.nom_ligne
 	var r: RefCounted = Station.actif.de(lg)
-	_etat.text = dire_etat(r)
+	var reste: float = r.temps_restant()
+	_etat.text = dire_etat(r) + ("" if reste < 0.0 else _dit("\nencore environ %s", "\nabout %s left") % _duree(reste))
 	var cabine: bool = lg.famille.begins_with("cabine") or lg.tricable() or lg.vaetvient()
 	_b_une.text = (_dit("SORTIR UNE CABINE", "SEND ONE CABIN OUT") if cabine else _dit("SORTIR UN SIÈGE", "SEND ONE CHAIR OUT"))
 	if not station:
@@ -181,6 +186,14 @@ func relire() -> void:
 	_b_vide.text = _dit("ARRÊTER LE CÂBLE", "STOP THE CABLE") if r.vide and lg.etat == "marche" else _dit("CÂBLE À VIDE", "RUN THE CABLE EMPTY")
 	_b_rallumer.disabled = r.etat() in [Calcul.OUVERTE, Calcul.REMET]
 	_b_fermer.disabled = r.etat() in [Calcul.DERNIERE, Calcul.SE_VIDE, Calcul.RANGE, Calcul.ARRETEE]
+
+
+static func _duree(t: float) -> String:
+	# (au-dessus d'une minute, par pas de 5 s : une estimation)
+	if t < 60.0:
+		return "%d s" % roundi(t)
+	var n: int = roundi(t / 5.0) * 5
+	return "%d min %02d s" % [n / 60, n % 60]
 
 
 ## État d'une remontée, en mots simples, avec ce qui reste à faire.
