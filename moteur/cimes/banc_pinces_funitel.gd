@@ -75,7 +75,7 @@ func _y_dessine(d: float, dc: float, m: bool) -> float:
 		var but: float = x
 		var x1: float = 0.0
 		var x2: float = 0.0
-		var mieux: float = float(e[3][i])
+		var mieux: float = maxf(float(e[3][i]), 2.0 * float(e[3][i]) - zc)
 		for k in range(ap.size() - 1):
 			if x >= ap[k] and x <= ap[k + 1]:
 				x1 = ap[k]
