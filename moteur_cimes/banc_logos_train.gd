@@ -26,7 +26,7 @@ func _tout() -> void:
 	var cam: Camera3D = Camera3D.new()
 	root.add_child(cam)
 	cam.make_current()
-	cam.position = Vector3(11, 2.6, 4)
+	cam.position = Vector3(8.5, 2.4, 3)
 	cam.look_at(Vector3(0, 1.6, 0))
 	var lu: Variant = JSON.parse_string(FileAccess.get_file_as_string(a[2]))
 	var choix: PackedStringArray = a[3].split(",") if a.size() > 3 else PackedStringArray()
@@ -34,7 +34,13 @@ func _tout() -> void:
 		var cle: String = l["cle"]
 		if not choix.is_empty() and not choix.has(cle):
 			continue
-		var desc: Dictionary = load("res://cimes/trains_rame.gd").description(l["rame"])
+		# (couleurs : des listes dans le JSON, des Color dans le jeu après la porte)
+		var rame: Dictionary = (l["rame"] as Dictionary).duplicate()
+		for k in rame:
+			if rame[k] is Array and (rame[k] as Array).size() in [3, 4]:
+				var q: Array = rame[k]
+				rame[k] = Color(q[0], q[1], q[2], q[3] if q.size() > 3 else 1.0)
+		var desc: Dictionary = load("res://cimes/trains_rame.gd").description(rame)
 		var r: Dictionary = td._voiture({"cle": cle, "desc": desc}, 0)
 		var vs: Array = r.values().filter(func(x: Variant) -> bool: return x is Node3D and x.has_meta("rame_de_train"))
 		if vs.is_empty():

@@ -2427,7 +2427,7 @@
     },
     "crem_zug_68_wilderswil_schynige_platte": {
      "cabine": [
-      {"logo": "schynige_platte", "ou": "flanc", "largeur": 3.6}
+      {"logo": "schynige_platte", "ou": "flanc", "largeur": 2.7}
      ],
      "source": "nom de la ligne",
      "estime": "place et taille sur le flanc"
