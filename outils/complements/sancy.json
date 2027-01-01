@@ -426,7 +426,7 @@
      ]
     ]
    ],
-   "hauteurs_pylones": [6.4, 16.0, 13.7, 16.1, 16.2, 14.7, 21.0, 21.0, 22.7, 25.0, 24.9, 24.4, 11.7, 8.0, 7.8, 9.0, 13.0, 10.0, 8.0]
+   "hauteurs_pylones": [6.4, 15.5, 12.7, 16.1, 14.2, 16.2, 21.0, 16.5, 12.5, 13.5, 19.4, 22.5, 12.9, 11.0, 7.8, 9.0, 13.0, 12.5, 8.0]
   }
  },
  "pistes_anciennes": [
@@ -732,6 +732,7 @@
    "quai_amont": 1146.0
   },
   "tcd6_perdrix": {
+   "pylones_bas": true,
    "caisse": "annees70", "groupe_son": "p74", "quai_aval": 1305.2, "quai_amont": 1788.0, "alt_cables": [[0, 1308.8], [18, 1791.7]],
    "dessin_pylones": {"forme": "tripode", "matiere": "blanc_plaque", "numero_zero": true, "troncons": [{"de": 0, "a": 40, "forme": "fut", "matiere": "beton", "matelas": true}, {"de": 535, "a": 556, "forme": "tripode", "matiere": "blanc_plaque", "sans_potence": true}, {"de": 880, "a": 908, "forme": "tripode", "matiere": "blanc_plaque", "anemometre": true}, {"de": 1300, "a": 1900, "forme": "portique", "matiere": "acier_noir", "matelas": true}, {"de": 1820, "a": 1860, "plaques": true}, {"de": 1900, "a": 4000, "forme": "suspendu", "matiere": "acier_noir"}]},
    "halles": {

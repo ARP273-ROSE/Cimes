@@ -33,6 +33,7 @@ var cote_corde: float = 0.0
 @export var sens_montee_droite: bool = true
 var compo_montee: Array = [[8, "S"]]
 var compo_descente: Array = [[8, "S"]]
+var contre_entre: bool = false             # contre-galets entre les galets de support, au-dessus (contre_galets_entre)
 ## Déviation du câble au pylône (rad) : pente côté aval − pente côté amont
 ## (> 0 : ligne convexe, en support). Les paires de galets se posent sur
 ## l'arc du câble (tangentes et hauteurs) au lieu d'une ligne droite.
@@ -510,12 +511,15 @@ func _train_galets(montee: bool) -> Array:
 	for g in compo:
 		var nat: String = String(g[1])
 		var n: int = int(g[0]) if g[0] != null else 2
-		n_pos += n if nat != "SC" else n / 2
+		n_pos += 0 if contre_entre and nat == "C" and compo.size() > 1 else n if nat != "SC" else n / 2
 	var L: float = maxf(1, n_pos - 1) * PAS_GALET
 	var z: float = L * 0.5
 	for g in compo:
 		var nat: String = String(g[1])
 		var n: int = int(g[0]) if g[0] != null else 2
+		if contre_entre and nat == "C" and not dessous.is_empty():
+			dessus = contre_galets_entre(n, dessous)
+			continue
 		for k in range(n if nat != "SC" else n / 2):
 			if nat in ["S", "SC"]:
 				dessous.append(z)
@@ -538,8 +542,8 @@ func _train_galets(montee: bool) -> Array:
 		while k2 < zs.size():
 			var za: float = zs[k2]
 			var zb: float = zs[mini(k2 + 1, zs.size() - 1)]
-			# (contre-galets aux deux bouts du train : seuls deux voisins font une paire)
-			var seul: bool = s > 0.0 and absf(za - zb) > PAS_GALET * 1.5
+			# (contre-galets entre les supports : en face de creux voisins, ou de part et d'autre du milieu)
+			var seul: bool = s > 0.0 and absf(za - zb) > PAS_GALET * (2.1 if contre_entre else 1.5)
 			if seul:
 				zb = za
 			var zp: float = (za + zb) * 0.5
@@ -563,7 +567,7 @@ func _train_galets(montee: bool) -> Array:
 			tete.add_child(piv)
 			var phi: float = penche_galets(montee)
 			# même écartement, même sens : même maillage, partagé (MeshMerge.poser_partage)
-			var cle_p: String = "paire|%.1f|%.3f|%d|%.0f" % [s, zb - za, int(modele_2026), ext]
+			var cle_p: String = "paire|%.1f|%.3f|%d|%.0f|%d" % [s, zb - za, int(modele_2026), ext, int(contre_entre)]
 			if phi != 0.0:
 				cle_p += "|%.4f" % phi
 				piv.set_meta("penche", phi)
@@ -581,7 +585,8 @@ func _train_galets(montee: bool) -> Array:
 				# ramasse-câbles : plaque échancrée à l'extérieur, entre les galets, portée par la paire, son sommet SOUS le
 				# bord du galet (posée sur la tête, qui ne suit pas le câble, elle dépassait et la pince l'aurait arrachée —
 				# retour d'essai du 03/12/2026)
-				if zb != za:
+				# (pas au-dessus du câble de 1974 : ses pinces y passent)
+				if zb != za and not (contre_entre and s > 0.0):
 					RemonteeKit.boite_en(piv, Vector3(0.012, 0.26, 0.10), Vector3(ext * 0.15, -s * 0.11 + s * 0.06, 0.0), "galva_patine")
 					RemonteeKit.boite_en(piv, Vector3(0.10, 0.012, 0.10), Vector3(ext * 0.20, -s * 0.11 - s * 0.07, 0.0), "galva_patine")
 				RemonteeKit.cylindre(piv, 0.035, 0.035, 0.26, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3.ZERO), "acier_noir", 8)
@@ -600,8 +605,8 @@ func _train_galets(montee: bool) -> Array:
 			tete.add_child(porte_tr)
 		if ecart_funitel > 0.0 and style != "gare":
 			_piv_funitel[s] = _palonniers_funitel(tete, (_paires[montee] as Array).slice(-pivots.size()), s, ext)
-		elif s > 0.0 and not dessous.is_empty() and pivots.size() == 2 and float(pivots[0]) > float(dessous[0]) and float(pivots[1]) < float(dessous[-1]):
-			_bras_contre_galets(porte_tr, pivots, dessous, y_axe, ext)
+		elif s > 0.0 and contre_entre and not dessous.is_empty():
+			_bras_contre_galets(porte_tr, pivots, y_axe, ext)
 		else:
 			_palonniers(porte_tr, pivots, y_axe, s)
 		if modele_2026 and s > 0.0:
@@ -966,29 +971,36 @@ func _palonniers(tete: Node3D, niveaux: Array, y_axe: float, s: float) -> void:
 	RemonteeKit.boite_en(tete, Vector3(0.20, absf(y_piv - y) + 0.06, 0.24), Vector3(0, (y_piv + y) * 0.5, niveaux[0]), "galva_pylone")
 
 
-## Contre-galets aux deux bouts d'un train de support (télécabine de 1974, photos) : chacun au bout d'un bras court fixé au
-## dernier balancier, du côté du fût, hors du passage des pinces.
-func _bras_contre_galets(tete: Node3D, pivots: Array, dessous: Array, y_axe: float, ext: float) -> void:
+## Contre-galets d'un train de support (télécabine de 1974, photos) : chaque paire tenue par un bras court fixé au train, du côté du
+## fût, hors du passage des pinces.
+func _bras_contre_galets(tete: Node3D, pivots: Array, y_axe: float, ext: float) -> void:
 	var x: float = -ext * 0.17
-	for k in 2:
-		var zc: float = pivots[k]
-		var z0: float = float(dessous[0]) if k == 0 else float(dessous[-1])
+	for zc in pivots:
 		var haut: Vector3 = Vector3(x, y_axe + 0.11, zc)
-		var bas: Vector3 = Vector3(x, -y_axe - 0.05, lerpf(z0, zc, 0.25))
+		var bas: Vector3 = Vector3(x, -y_axe - 0.05, zc)
 		RemonteeKit.poutre(tete, bas, haut, 0.022, 0.13, "galva_pylone")
 		RemonteeKit.barre(tete, haut, Vector3(-x * 0.7, haut.y, zc), 0.05, "acier_noir", 8)
 		RemonteeKit.barre(tete, bas, Vector3(-x * 0.7, bas.y, bas.z), 0.05, "acier_noir", 8)
 
 
-## Fiche « 6S / 2C » d'un pylône de cette époque : les contre-galets ne sont pas à la suite des autres mais aux deux bouts, au-dessus
-## du câble (photos ; un seul bout connu pour 1C : côté aval, ESTIMÉ).
-static func contre_galets_aux_bouts(compo: Array) -> Array:
-	if compo.size() != 2 or String(compo[0][1]) != "S" or String(compo[1][1]) != "C":
-		return compo
-	var c: int = int(compo[1][0])
-	if c == 1:
-		return [[1, "C"], compo[0]]
-	return [[c - c / 2, "C"], compo[0], [c / 2, "C"]]
+## Fiche « 6S / 2C » d'un pylône de cette époque : les contre-galets ne sont pas à la suite des autres mais au-dessus du câble,
+## par paires, chacun en face du creux entre deux galets de support (photos P7 et P10 : deux contre-galets à 1 m l'un de
+## l'autre). Rend leurs z ; `dessous` : ceux des supports. La répartition de quatre contre-galets est ESTIMÉE.
+static func contre_galets_entre(n: int, dessous: Array) -> Array:
+	var creux: Array = []
+	for k in range(1, dessous.size()):
+		creux.append((float(dessous[k - 1]) + float(dessous[k])) * 0.5)
+	var m: int = creux.size()
+	var r: Array = []
+	if n % 2 == 1:
+		r.append(creux[m / 2])
+	for k in range(n / 2):
+		var c: int = (m - 1) / 2 - 1 - k if n == 2 or n % 2 == 1 else k
+		r.append(creux[maxi(c, 0)])
+		r.append(creux[m - 1 - maxi(c, 0)])
+	r.sort()
+	r.reverse()
+	return r
 
 
 # --- passage d'une pince --------------------------------------------------------

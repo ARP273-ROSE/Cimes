@@ -1857,6 +1857,7 @@ func _equilibrer_galets() -> void:
 		# (hauteur donnée, galets à composer : la hauteur est la donnée, elle ne bouge pas pour des galets estimés)
 		fige.append(imp.has(int(p.get("k", -1))) or p.has("alt_cable") or bool(p.get("croisement", false))
 			or (p.has("h") and bool(p.get("compo_estimee", false)) and not bool(p.get("h_calcul", false)))
+			or (get("trainage") != null and hauteur_mesuree(i))        # (1974 : relevées sur photos et vidéo)
 			or (i == 0 and _nez_par_pylone[0] and not _seulement_support(i))
 			or (i == n - 1 and _nez_par_pylone[1] and not _seulement_support(i)))
 	var ex: Array = []
@@ -2707,7 +2708,10 @@ func _preparer_raccords() -> void:
 				continue
 			var p: Dictionary = pylones[i]
 			var n_pos: int = 0
-			for g in p.get("montee" if montee else "descente", []):
+			var groupes: Array = p.get("montee" if montee else "descente", [])
+			for g in groupes:
+				if get("trainage") != null and groupes.size() > 1 and String(g[1]) == "C":
+					continue                          # (contre-galets au-dessus des supports : ils n'allongent pas le train)
 				var ng: int = int(g[0]) if g[0] != null else 2
 				n_pos += ng / 2 if String(g[1]) == "SC" else ng
 			if n_pos < 2:

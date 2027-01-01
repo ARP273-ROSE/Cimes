@@ -3163,9 +3163,7 @@ func _poser_pylones() -> void:
 		py.dessin = PyloneFunitel.fiche(reglage("dessin_pylones", {}), d)       # (funitel, ou monocâble : PyloneTripode)
 		py.compo_montee = p.get("montee", [[8, "S"]])
 		py.compo_descente = p.get("descente", [[8, "S"]])
-		if trainage != null:
-			py.compo_montee = PyloneRemontee.contre_galets_aux_bouts(py.compo_montee)
-			py.compo_descente = PyloneRemontee.contre_galets_aux_bouts(py.compo_descente)
+		py.contre_entre = trainage != null
 		var e: float = 4.0
 		py.pente = atan2(y_cable(d + e) - y_cable(d - e), 2.0 * e)
 		# (croisement : les deux lignes partagent un fût à deux étages, droit)

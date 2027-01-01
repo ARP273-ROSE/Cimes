@@ -248,7 +248,7 @@ static func _portique(py: PyloneRemontee, n: Node3D, f: Dictionary) -> void:
 ## Train pendu à la poutre (photos) : bras en col de cygne, qui part au-dessus du câble et s'en écarte du côté de l'axe de la
 ## ligne (la suspente des cabines passe de l'autre côté), pivots, poutre maîtresse ; à côté, une échelle pendue et sa petite
 ## passerelle ; au-dessus de la poutre, un rail de levage dans le sens de la ligne ; de part et d'autre des galets, les supports
-## des plaques antigivre, et sur le pylône « plaques » les plaques elles-mêmes (témoin : P17 seul). Cotes ESTIMÉES sur photos.
+## des plaques antigivre, et sur le pylône « plaques » les plaques elles-mêmes, de part et d'autre du train (témoins : P17 seul). Cotes ESTIMÉES sur photos.
 ## Deux tubes galvanisés un peu plus hauts que la poutre, sur massifs ; poutre en I, goussets en biais ; passerelle au milieu
 ## de la poutre, garde-corps et numéro ; échelle au dos du tube côté montée. Matelas au pied sur demande (« matelas »).
 static func _deux_futs(py: PyloneRemontee, n: Node3D, f: Dictionary) -> void:
@@ -330,15 +330,35 @@ static func _pendu(c: Array, py: PyloneRemontee, m: String) -> void:
 	for cote in [-1.0, 1.0]:
 		var x: float = cote * ext * 0.19
 		var y: float = -0.70 if cote > 0.0 else -0.42
+		if bool(py.dessin.get("plaques", false)):
+			# à la hauteur des galets, des deux côtés ; celle du dehors au-delà de la pince entière (galets et ergots de la
+			# cabine de 1974 : 0,60 m du câble), pendue à la poutre par une lisse et trois montants qui passent au-dessus
+			_plaques_du_vent(tete, m, lg, ext, cote, y_p)
+			continue
 		RemonteeKit.boite_en(tete, Vector3(0.04, 0.06, lg * 0.92), Vector3(x, y, 0), m)
 		for z in [-0.42, 0.0, 0.42]:
 			RemonteeKit.boite_en(tete, Vector3(0.035, 0.42, 0.05), Vector3(x, y, z * lg), m)
-		if bool(py.dessin.get("plaques", false)):
-			_plaque(tete, Vector3(x + cote * ext * 0.03, y, 0), lg, 0.95 if cote > 0.0 else 1.30)
 	if (c[2] as Array).is_empty():
 		return
 	for z in [-0.42, 0.42]:
 		RemonteeKit.boite_en(tete, Vector3(0.40, 0.05, 0.05), Vector3(0, -dy - 0.44, z * lg), m)
+
+
+const X_PLAQUE: Array = [0.31, 0.88]           # m du câble : plaque du côté du fût, plaque du dehors (jeu de 28 cm à la pince) — ESTIMÉ
+const H_PLAQUE: float = 1.10                 # ESTIMÉ
+
+
+static func _plaques_du_vent(n: Node3D, m: String, l: float, ext: float, cote: float, y_p: float) -> void:
+	var x: float = cote * ext * (X_PLAQUE[1] if cote > 0.0 else X_PLAQUE[0])
+	_plaque(n, Vector3(x, 0.0, 0), l, H_PLAQUE)
+	if cote < 0.0:
+		for z in [-0.30, 0.30]:                   # tenue au train par deux équerres, du côté du fût
+			RemonteeKit.boite_en(n, Vector3(0.05, 0.70, 0.06), Vector3(x - ext * 0.03, -0.10, z * l), m)
+			RemonteeKit.boite_en(n, Vector3(0.14, 0.05, 0.06), Vector3(x + ext * 0.03, -0.45, z * l), m)
+		return
+	RemonteeKit.boite_en(n, Vector3(0.10, 0.12, l * 0.86), Vector3(x + ext * 0.05, y_p - 0.04, 0), m)
+	for z in [-0.40, 0.0, 0.40]:
+		RemonteeKit.boite_en(n, Vector3(0.05, y_p + 0.35, 0.06), Vector3(x + ext * 0.03, (y_p - 0.35) * 0.5, z * l), m)
 
 
 static var _tole_percee: StandardMaterial3D = null
