@@ -631,14 +631,36 @@ static func _rouleau(st: SurfaceTool, r: float, x0: float, x1: float, n: int, c:
 func avancer(delta: float, reg: float, pres_aval: bool, pres_amont: bool) -> void:
 	_bouger_tension(delta, reg)
 	if reg <= 0.001:
+		_places_vues.clear()
 		return
 	for b in _bandes:
 		if pres_aval if b[7] else pres_amont:
-			b[6] = fposmod(float(b[6]) + v_tapis * reg * delta, 2.0 * float(b[3]) + TAU * R_TAMBOUR)
+			b[6] = fposmod(float(b[6]) + _avance_bande(b, v_tapis * reg * delta), 2.0 * float(b[3]) + TAU * R_TAMBOUR)
 			_presser(b)
 	for c in chaines:
 		if c.arrivee:
 			c.avancer(reg * delta, pres_aval if c.aval else pres_amont)
+	for i in lg._vehicules.size():
+		_places_vues[i] = float(lg._vehicules[i][1])
+
+
+## De combien la bande avance : comme la plus lente des cabines posées dessus. Un tronçon dont la cabine attend son tour (remise
+## en ligne après un rangement) est débrayé ; à vide, il suit le moteur. Les tapis roulaient sous des cabines immobiles
+## (retour d'utilisateur du 01/01/2027).
+var _places_vues: Dictionary = {}
+
+
+func _avance_bande(b: Array, pas: float) -> float:
+	var tour: float = lg.longueur_boucle
+	var garde: bool = lg.rangement != null and lg.rangement._masque
+	var r: float = INF
+	for i in lg._vehicules.size():
+		var s: float = float(lg._vehicules[i][1])
+		var z: float = fposmod(s - float(b[5]), tour)
+		if z > float(b[3]) or not _places_vues.has(i) or garde and lg.rangement.cache(lg, i):
+			continue
+		r = minf(r, clampf(wrapf(s - float(_places_vues[i]), -tour * 0.5, tour * 0.5), 0.0, pas * 1.5))
+	return pas if r == INF else r
 
 
 ## Caisses posées sur une bande (milieux, comptés de son premier tambour), et ce que le dessin en reçoit.

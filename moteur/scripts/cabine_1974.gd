@@ -339,11 +339,11 @@ static func _toit(p: Moderne.Pile) -> void:
 
 ## Mât de commande des portes (retour d'utilisateur du 01/01/2027, vidéo de la partie technique à 3:49) : debout sur la barre du
 ## toit, à l'opposé des portes, tête ronde en haut. En gare, une pièce en V prend la tête et la pousse de côté, dans un sens
-## pour ouvrir, dans l'autre pour fermer. Le dessin est couché le long de x (angle 0) ; course et sens ESTIMÉS.
+## pour ouvrir, dans l'autre pour fermer. Le dessin est couché le long de x (angle 0) ; course ESTIMÉE.
 const MAT: Vector3 = Vector3(-0.60, -0.205, 0.0)
 const MAT_L: float = 0.335
-const MAT_A: float = 0.50
-const MAT_REPOS: float = PI * 0.5 - 0.25
+const MAT_A: float = -0.50              # (ouvert : tête poussée vers le milieu de la cabine ; fermé : tirée vers l'extérieur)
+const MAT_REPOS: float = PI * 0.5 + 0.25
 const R_TETE: float = 0.070
 
 

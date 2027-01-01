@@ -174,7 +174,10 @@ func relire() -> void:
 	_b_une.visible = r.fine and r.c.sait_ranger()
 	_b_une.disabled = r.etat() != Calcul.ARRETEE
 	# (fermée : le câble peut tourner seul, sans ressortir les véhicules)
-	_b_vide.visible = r.etat() == Calcul.ARRETEE and r.sait_tourner_a_vide()
+	# (toujours là où c'est possible, grisé tant qu'il reste des véhicules dehors : il n'apparaissait qu'à la fin du rangement
+	# et passait pour absent — retour d'utilisateur du 01/01/2027)
+	_b_vide.visible = r.sait_tourner_a_vide()
+	_b_vide.disabled = r.etat() != Calcul.ARRETEE
 	_b_vide.text = _dit("ARRÊTER LE CÂBLE", "STOP THE CABLE") if r.vide and lg.etat == "marche" else _dit("CÂBLE À VIDE", "RUN THE CABLE EMPTY")
 	_b_rallumer.disabled = r.etat() in [Calcul.OUVERTE, Calcul.REMET]
 	_b_fermer.disabled = r.etat() in [Calcul.DERNIERE, Calcul.SE_VIDE, Calcul.RANGE, Calcul.ARRETEE]

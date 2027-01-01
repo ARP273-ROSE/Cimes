@@ -2758,6 +2758,13 @@ func _amenagement_palier(k: int) -> Dictionary:
 					o - vers * (SORTIE_PLAT + 2.0) + lat * hs, o - vers * (SORTIE_PLAT + 2.0) - lat * hs]), y - SORTIE_FOSSE, 6.0])
 				if not bool(g[1]):
 					rabots.append_array(_rabot_loin(o, vers, lat, hs, y))
+			for cc in DonneesStation.table("COULOIRS_CABLE"):
+				if String(cc[0]) == String(g[0]) and bool(cc[1]) == bool(g[1]):
+					# (couloir sous le câble : le devant à plat du palier le recouvrait et la cabine y frottait)
+					var hc: float = float(D["voie"]) * 0.5 + 2.5
+					var lc: float = minf(float(cc[2]), fondu + 8.0)
+					rabots.append([PackedVector2Array([o - vers * 0.5 - lat * hc, o - vers * 0.5 + lat * hc,
+						o - vers * lc + lat * hc, o - vers * lc - lat * hc]), y - minf(float(cc[4]), 3.0), 2.0])
 			for t in [t0, t1]:
 				for sx in [-1.0, 1.0]:
 					coins.append(o + vers * t + lat * (sx * hl))

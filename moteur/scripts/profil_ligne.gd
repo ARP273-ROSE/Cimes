@@ -6,6 +6,7 @@ extends Control
 
 const N: int = 90
 const H: float = 150.0
+const H_MAX: float = 330.0                   # (ligne raide : le cadre grandit, l'échelle reste la même dans les deux sens)
 var ligne: LigneRemontee = null
 var _de: LigneRemontee = null
 var _d: Dictionary = {}
@@ -41,19 +42,22 @@ static func donnees(lg: LigneRemontee) -> Dictionary:
 		"portail": snappedf(fu.portail_d, 1.0) if fu != null else -1.0}
 
 
-## Abscisses des véhicules en ligne : [d, montée ?] — les cent premiers suffisent au dessin.
+## Abscisses des véhicules en ligne : [d, montée ?], sans ceux qui sont au garage (les cent premiers de
+## la liste, rangés compris, ne montraient plus ceux qui roulaient encore : retour d'utilisateur du 01/01/2027).
 static func vehicules(lg: LigneRemontee) -> Array:
 	var o: Array = []
 	if lg == null or not is_instance_valid(lg) or not lg.pret:
 		return o
-	for e in lg._vehicules:
+	var garde: bool = lg.rangement != null and lg.rangement._masque
+	for i in lg._vehicules.size():
+		var e: Array = lg._vehicules[i]
+		if garde and lg.rangement.cache(lg, i) or not lg._au_magasin.is_empty() and float(lg._au_magasin[i]) >= 0.0:
+			continue
 		if lg.vaetvient():
 			o.append([roundi(float(e[1])), o.is_empty()])
 		else:
 			var p: Vector3 = lg.point(float(e[1]))[0]
 			o.append([roundi(clampf(-p.z, 0.0, lg.longueur_h())), signf(p.x) == signf(lg._x_brin(true))])
-		if o.size() >= 100:
-			break
 	return o
 
 
@@ -78,7 +82,20 @@ func _process(delta: float) -> void:
 	if ligne != _de or _d.is_empty():
 		_de = ligne
 		_d = donnees(ligne)
+	_ajuster_hauteur()
 	queue_redraw()
+
+
+## Cadre à la mesure de la ligne : toute la largeur sert, la hauteur suit la pente (24/12/2026 : même échelle dans les deux
+## sens ; 01/01/2027 : « le profil quand la pente est forte est tout petit »).
+func _ajuster_hauteur() -> void:
+	if _d.is_empty() or size.x < 60.0:
+		return
+	var bas: float = minf((_d["sol"] as Array).min(), (_d["cable"] as Array).min())
+	var haut: float = maxf((_d["sol"] as Array).max(), (_d["cable"] as Array).max())
+	var h: float = clampf(snappedf((size.x - 28.0) / float(_d["L"]) * (haut - bas) + 40.0, 2.0), H, H_MAX)
+	if absf(h - custom_minimum_size.y) > 3.0:
+		custom_minimum_size.y = h
 
 
 func _y(tab: Array, d: float) -> float:

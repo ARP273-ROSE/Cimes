@@ -1993,6 +1993,8 @@ func _embarquement() -> void:
 	_surveiller_sortie_cabine()
 	if not a_bord.is_empty():
 		return
+	if _emmene_debout():
+		return
 	_repos = maxf(0.0, _repos - get_process_delta_time())
 	var p: Vector3 = skieur.global_position
 	if _debout_sur_siege(p):
@@ -2657,6 +2659,28 @@ func _cap(v: Node3D, avant: bool = false) -> float:
 	return atan2(-f.x, -f.z) + (PI if avant else 0.0)
 
 
+## Emmené en ligne debout dans une cabine sans y être compté : il voyageait, sans pupitre ni place (retour d'utilisateur du
+## 01/01/2027). Ses pieds sont sur le plancher d'une cabine sortie de gare : il est à bord, quelle que soit la façon dont
+## il y est entré.
+func _emmene_debout() -> bool:
+	if sur_toit or not is_instance_valid(skieur.support):
+		return false
+	var lg: LigneRemontee = skieur.support.get_parent() as LigneRemontee
+	if lg == null or lg is Funival or not lg.pret or not lg.famille.begins_with("cabine") \
+			or not String(skieur.support.name).begins_with("Corps_"):
+		return false
+	var i: int = int(String(skieur.support.name).trim_prefix("Corps_"))
+	if i < 0 or i >= lg.nombre_vehicules() or lg.zone_vehicule(i) != "ligne":
+		return false
+	var loc: Vector3 = lg.vehicule(i).global_transform.affine_inverse() * skieur.global_position
+	var y_pl: float = lg.vehicule(i).place_assise(0).y
+	if loc.y < y_pl - 1.0 or loc.y > y_pl + 1.6:          # (sur le toit : rien à faire ici)
+		return false
+	_reste_cabine = []
+	_rasseoir_reste(lg, i, signf((lg.point(float(lg._vehicules[i][1]))[0] as Vector3).x) == signf(lg._x_brin(true)), loc)
+	return true
+
+
 ## Le skieur a-t-il les pieds sur le plancher de la cabine i ?
 func _debout_sur(lg: LigneRemontee, i: int) -> bool:
 	if skieur == null or not is_instance_valid(skieur.support):
@@ -2703,6 +2727,8 @@ func _entrer_cabine(lg: LigneRemontee, p: Vector3) -> bool:
 		# (marche pulsée : on monte dans le train arrêté à quai, pas dans une cabine qui traverse la gare)
 		if not dessus and (lg.pulsee() and lg.vitesse_reelle > 0.0 or lg.navette() and LigneRemontee.FunitelMarche.porte(lg) < 0.5):
 			continue
+		if dessus:
+			lim += Vector2(0.45, 0.45)          # (les pieds sur son plancher, contre une paroi : il y est)
 		if absf(loc.x) > lim.x or absf(loc.z) > lim.y or loc.y < y_pl - 0.4 or loc.y > y_pl + 1.6:
 			if _guet.is_empty() and Vector2(loc.x, loc.z).length() < maxf(lim.x, lim.y) + 2.5 \
 					and absf(loc.y - y_pl) < 2.0 and lg.regime() > 0.3:
