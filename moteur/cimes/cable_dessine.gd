@@ -157,7 +157,7 @@ static func _accrocher(u: Dictionary, d: float, montee: bool, h: float, zc: floa
 	if u["zone_mode"] and not (x.x >= zl.x - 1e-3 and x.y <= zl.y + 1e-3):
 		return d
 	var res: float = d
-	var mieux: float = h
+	var mieux: float = maxf(h, 2.0 * h - zc) if zc > 0.0 else h       # (comme le nuanceur : un anneau sous chaque pince)
 	for q in u["charges_m" if montee else "charges_d"]:
 		var a: float = q.x
 		if a <= x.x or a >= x.y:

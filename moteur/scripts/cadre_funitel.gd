@@ -31,7 +31,7 @@ static func _portee(lg: LigneRemontee, d: float) -> PackedFloat32Array:
 static func _anneau(lg: LigneRemontee, e: Array, j: int, montee: bool, milieu: float, z: float) -> Vector2:
 	var x: float = e[0][j]
 	var y: float = e[1][j]
-	z = DEMI / sqrt(1.0 + float(e[2][j]) * float(e[2][j]))       # (le long du câble → à plat, avec la pente de cet anneau : le nuanceur fait de même)
+	z = lg.demi_pinces() / sqrt(1.0 + float(e[2][j]) * float(e[2][j]))       # (le long du câble → à plat, avec la pente de cet anneau : le nuanceur fait de même)
 	var charges: Array = lg._charges[0 if montee else 1] if lg._charges.size() == 2 else []
 	var xs: PackedFloat32Array = _portee(lg, x)
 	if not xs.is_empty():

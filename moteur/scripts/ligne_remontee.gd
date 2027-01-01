@@ -5791,7 +5791,7 @@ func _preparer_charges() -> void:
 		m.set_shader_parameter("w_m", _w_veh[0])
 		m.set_shader_parameter("w_d", _w_veh[1])
 		m.set_shader_parameter("zone_mode", zone_locale())
-		m.set_shader_parameter("demi_cadre", CadreFunitel.DEMI if funitel() else 0.0)
+		m.set_shader_parameter("demi_cadre", demi_pinces())
 		m.set_shader_parameter("w_ref_m", _w_ref[0])
 		m.set_shader_parameter("w_ref_d", _w_ref[1])
 		m.set_shader_parameter("zone_loc", _zone_loc)
@@ -6142,35 +6142,22 @@ func _fleche_affichee(d: float, montee: bool) -> float:
 func _poser_pince_double(pt: Array, montee: bool) -> void:
 	var p: Vector3 = pt[0]
 	var d: float = -p.z
-	if _d_sommets.is_empty():
-		return
-	var t: PackedFloat32Array = _d_sommets[0 if montee else 1][0]
-	var y: PackedFloat32Array = _d_sommets[0 if montee else 1][1]
-	var h: PackedFloat32Array = _d_sommets[0 if montee else 1][3]
-	var j: int = t.bsearch(d)
-	if j <= 0 or j >= t.size() or t[j] - t[j - 1] < 1e-4:
-		return
-	# sommet que le nuanceur fait glisser sous la cabine (_fleche_affichee) : il n'est plus à sa place
-	var jp: int = j if absf(t[j] - d) < absf(d - t[j - 1]) else j - 1
-	var pris: int = jp if charges_ponctuelles_actives() and h[jp] > 0.0 and absf(t[jp] - d) < h[jp] and _anneau_libre(t[jp], d) else -1
-	var e: float = VehiculeRemontee.Cabine1974.Z_PINCE
-	var bouts: Array = [0.0, 0.0]
-	for k in range(2):
-		var sens: int = 1 if k == 0 else -1
-		var i: int = j if k == 0 else j - 1
-		if i == pris:
-			i += sens
-		var avant: Vector2 = Vector2(d, p.y)
-		while i >= 0 and i < t.size():
-			var q: Vector2 = Vector2(t[i], y[i] - _fleche(t[i], montee))
-			if (q.x - d) * sens >= e or i + sens < 0 or i + sens >= t.size():
-				bouts[k] = lerpf(avant.y, q.y, clampf((d + e * sens - avant.x) / (q.x - avant.x), 0.0, 1.0))
-				break
-			avant = q
-			i += sens
-	pt[0] = Vector3(p.x, (bouts[0] + bouts[1]) * 0.5, p.z)
+	# (le câble dessiné est droit d'un mors à l'autre, un anneau sous chacun : même règle que le cadre du funitel. Plié en un
+	# seul point sous la cabine, il la faisait sauter de 5 mm à chaque anneau au droit des galets, « le cable oscillait
+	# verticalement tres rapidement juste au passage des pylones », retour d'utilisateur du 01/01/2027)
 	var v: Vector3 = Vector3((pt[1] as Vector3).x, 0.0, (pt[1] as Vector3).z).normalized()
-	pt[1] = (v + Vector3(0, (float(bouts[0]) - float(bouts[1])) / (2.0 * e) * (1.0 if v.z < 0.0 else -1.0), 0)).normalized()
+	var z: float = demi_pinces() * v.dot((pt[1] as Vector3).normalized())
+	var y0: float = CadreFunitel.y_pince(self, d - z, montee, d, z)
+	var y1: float = CadreFunitel.y_pince(self, d + z, montee, d, z)
+	pt[0] = Vector3(p.x, (y0 + y1) * 0.5, p.z)
+	pt[1] = (v + Vector3(0, (y1 - y0) / (2.0 * z) * (1.0 if v.z < 0.0 else -1.0), 0)).normalized()
+
+
+## Demi-écart de deux pinces d'un même véhicule sur un même câble (m, le long du câble) ; 0 : une seule.
+func demi_pinces() -> float:
+	if funitel():
+		return CadreFunitel.DEMI
+	return VehiculeRemontee.Cabine1974.Z_PINCE if trainage != null else 0.0
 
 
 ## Téléskis : hauteur du câble tel qu'il est tracé en d (segment entre deux sommets, onde d'arrêt comprise). Le module C++
