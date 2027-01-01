@@ -672,6 +672,15 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# des câbles derrière la cabine à quai (_points_fond) : [recul], puis [recul, hauteur sur le quai(, écart vers l'axe)]
 		if (v as Dictionary).get("quai_bati") is String and String(v["quai_bati"]) in ["amont", "aval", "les_deux"]:
 			e["quai_bati"] = String(v["quai_bati"])
+		# téléski débrayable : gare motrice à mât unique, poulie de retour flottante, pylônes (rangs) qui ne portent pas le
+		# brin descendant
+		if (v as Dictionary).get("gare_tkd") is String and String(v["gare_tkd"]) in GareMatTeleski.STYLES:
+			e["gare_tkd"] = String(v["gare_tkd"])
+		if (v as Dictionary).get("poulie_flottante") is bool:
+			e["poulie_flottante"] = v["poulie_flottante"]
+		var rs: Variant = (v as Dictionary).get("retour_sans")
+		if rs is Array and (rs as Array).size() <= 40 and (rs as Array).all(func(x_s: Variant) -> bool: return _nombre_dans(x_s, 0.0, 99.0) and float(x_s) == floorf(float(x_s))):
+			e["retour_sans"] = (rs as Array).map(func(x_s: Variant) -> int: return int(x_s))
 		# guides d'entrée d'un va-et-vient (GuidesGare) : allure et matières dans des listes fermées, cotes bornées
 		for paire in [["guide_aval", "guide_aval_cotes"], ["guide_amont", "guide_amont_cotes"]]:
 			var cg: String = paire[0]
@@ -1325,7 +1334,7 @@ func _deduire_3d(ouverte: Object) -> Dictionary:
 			# (completer_station.py)
 			var r: Dictionary = {}
 			for k in ["modele_gares", "entrainement", "tapis_embarquement", "crete", "gare_alpha", "siege", "style_gare", "halles", "dessin_pylones", "chalet_oppose", "pulse", "livree_b", "quai_aval", "quai_amont", "gare_haute", "caisse", "trainage",
-					"masse_vehicule", "tension_cable", "pylones_bas", "raison_plafond", "numeros_pylones"]:
+					"masse_vehicule", "tension_cable", "pylones_bas", "raison_plafond", "numeros_pylones", "gare_tkd", "poulie_flottante", "retour_sans"]:
 				if (cables[cle_c] as Dictionary).has(k):
 					r[k] = cables[cle_c][k]
 			if not r.is_empty():

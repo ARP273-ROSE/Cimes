@@ -1005,7 +1005,8 @@ func _poser(D: Dictionary) -> void:
 		_galets_cotes(cle_l, kp, q)
 		# (compositions corrigées sur retour d'essai : voir COMPOS_IMPOSEES)
 		var ci: Dictionary = DonneesStation.table("COMPOS_IMPOSEES").get(cle_l, {})
-		if kp in (DonneesStation.table("RETOUR_SANS").get(cle_l, []) as Array):
+		if kp in (DonneesStation.table("RETOUR_SANS").get(cle_l, []) as Array) \
+				or kp in ((DonneesStation.table("REGLAGES").get(cle_l, {}) as Dictionary).get("retour_sans", []) as Array):
 			q["sans_retour"] = true
 		if (DonneesStation.table("HAUTEURS_MIN").get(cle_l, {}) as Dictionary).has(kp):
 			q["h_min"] = float(DonneesStation.table("HAUTEURS_MIN")[cle_l][kp])

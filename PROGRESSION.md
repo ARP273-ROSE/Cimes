@@ -207,7 +207,7 @@
 - [x] R107 La pince (double, en haut) ne suit pas toujours le câble : passe au-dessus ou en dessous selon la pente. → FAIT le 01/01 : les deux mors suivent le câble dessiné, sous la charge
 - [x] R108 Arrivée en haut : on n'est levé qu'au bout du quai au lieu de l'ouverture des portes. → FAIT le 01/01 : on se lève à l'ouverture des portes
 **Sancy**
-- [ ] R109 Remontée ancienne qui manque au Mont-Dore : TKD « Pied de la A » (nom à vérifier dans les reportages).
+- [x] (01/01/2027) R109 Remontée ancienne qui manque au Mont-Dore : TKD « Pied de la A » (nom à vérifier dans les reportages). — fait : « Pied de la A » (1972), gares et quatre pylônes relevés sur photo aérienne, piste noire Cascade ; gare motrice à mât unique pour lui, Chômets 1 et 2, Plateau ; toujours présent (jamais remplacé)
 - [x] R110 Capucin : néons du tunnel qui flottent là où il n'y a pas de tunnel (pareil au Funival à l'air libre) ; profil : convexe en bas en sortie de gare, et ligne plus encaissée que dans le jeu, à vérifier par tous les moyens ; temps restant du trajet absent. → FAIT le 01/01 : profil des rails relevé au laser IGN (outil tranchee_voie.py), voie dans sa tranchée au mètre (au plus 3,6 m au-dessus du sol au lieu de 9,6) ; plus aucune réglette ni boîtier de tunnel à l'air libre ; temps restant affiché aussi pour la seconde voiture
 - [x] R111 Capucin : galets qui tournent sans câble au-dessus (cabine descendante qui ne l'a pas encore posé, montante qui l'a déjà levé). → FAIT le 01/01 : sans câble inférieur, les galets sous la voiture ne tournent plus (non regardé en mouvement)
 - [ ] R112 Funiculaires : mode manuel comme au Perce-Neige, rupture de câble dessinée avec ses conséquences, mode défi et tout le reste.

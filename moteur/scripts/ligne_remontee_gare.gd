@@ -1408,6 +1408,11 @@ func tkd_dessin_2026() -> bool:
 	return true
 
 
+## Poulie de retour flottante d'un TKD, tirée par un contrepoids pendu à un fût : dessin de 2026, ou réglage de la station.
+func retour_flottant() -> bool:
+	return tkd_dessin_2026() or (famille == "perche_debrayable" and bool(reglage("poulie_flottante", false)))
+
+
 func style_gare() -> String:
 	# ligne continue : un seul appareil, le style du premier tronçon partout (les tronçons du haut n'ont souvent ni
 	# constructeur ni année relevés : deux styles se faisaient face à l'intermédiaire de Saulire Express)
@@ -2382,7 +2387,7 @@ var _poulies: Array = []        # [roue, vitesse angulaire (rad/s)]
 func _poulie(g: Node3D, c: Vector3, R: float, aval: bool) -> void:
 	# (retour suspendu d'un TKD, photo du 15/12/2026 : roue à rayons galvanisée, comme celle d'un TSF)
 	# (retour d'un téléski à enrouleurs : même roue, au bout de sa poutre — RetourTeleski)
-	var rayons_tkd: bool = not aval and (tkd_dessin_2026() or (teleski() and TeleskiGare.new(self).retour_photo(false)))
+	var rayons_tkd: bool = not aval and (retour_flottant() or (teleski() and TeleskiGare.new(self).retour_photo(false)))
 	if famille == "perche_debrayable":
 		# téléski débrayable : sa roue à lui aux deux bouts (photos de la tête motrice et du retour) ; le bâti reste
 		# celui de chaque dessin de gare

@@ -77,14 +77,18 @@ func _gy(g: Node3D, x: float, z: float) -> float:
 
 func construire(g: Node3D, aval: bool, znez: float, zc: float) -> void:
 	if lg.famille == "perche_debrayable":
-		if aval:
+		if aval and GareMatTeleski.style(lg) != "":
+			GareMatTeleski.dessiner(self, g, zc)
+			_glissiere(g, zc)
+			_guides_tkd(g, zc)
+		elif aval:
 			_portique_tkd(g, zc)
 			_glissiere(g, zc)
 			_guides_tkd(g, zc)
 		elif lsp():
 			_arrivee_lsp(g, zc)
 			_anneau_guidage(g, zc)
-		elif lg.tkd_dessin_2026():
+		elif lg.retour_flottant():
 			_retour_suspendu(g, zc)
 			_anneau_guidage(g, zc)
 		else:
@@ -361,12 +365,13 @@ func _collisions_escalier(y0: float, zc: float) -> Array:
 ## TKD_X_ATTACHE du câble) et se prolongent le long des deux brins ; suspentes jusqu'à la charpente.
 func _guides_tkd(g: Node3D, zc: float) -> void:
 	var H: float = lg.H_CABLE_GARE
+	var gaine: String = "noir_mat" if GareMatTeleski.style(lg) != "" else "bleu_ressort"
 	for niv in [0.7, 1.4]:
 		var pts: PackedVector3Array = tube_guide(lg, zc, niv)
 		var n: int = pts.size() - 3
 		# (photos : tube noir le long du magasin et du retour, gaine bleue dans l'arrondi)
 		RemonteeKit.tube(g, pts, 0.035, "noir_mat", 8)
-		RemonteeKit.tube(g, pts.slice(1, n + 2), 0.041, "bleu_ressort", 8)
+		RemonteeKit.tube(g, pts.slice(1, n + 2), 0.041, gaine, 8)
 		# suspentes : aux bouts et au sommet du U, jusqu'au niveau du câble + 0,3 (charpente)
 		for q in [pts[0], pts[pts.size() - 1]]:
 			var qq: Vector3 = q
@@ -374,17 +379,18 @@ func _guides_tkd(g: Node3D, zc: float) -> void:
 				for po in DepartTeleski.poteaux(lg, zc):
 					var zp: float = (po as Vector2).y
 					var qp: Vector3 = pts[0].lerp(pts[1], clampf((zp - pts[0].z) / maxf(pts[1].z - pts[0].z, 0.01), 0.0, 1.0))
-					RemonteeKit.barre(g, qp, Vector3((po as Vector2).x, qp.y, zp), 0.018, "galva", 6)
+					# (mât unique : pas de poteau, les guides pendent à la passerelle)
+					RemonteeKit.barre(g, qp, GareMatTeleski.accroche(self, zp) if GareMatTeleski.style(lg) != "" else Vector3((po as Vector2).x, qp.y, zp), 0.018, "galva", 6)
 				continue
 			RemonteeKit.barre(g, qq, Vector3(qq.x, H + lg.dz_roue_tkd() * 0.5 + 0.3, qq.z), 0.018, "galva", 6)
 	# guide du bas (photos) : il ramène le pied des perches dans l'alignement du paquet ; gaine bleue dans l'arrondi
 	var bas: PackedVector3Array = tube_bas(lg, zc)
 	RemonteeKit.tube(g, bas, 0.035, "noir_mat", 8)
-	RemonteeKit.tube(g, bas.slice(6, 23), 0.041, "bleu_ressort", 8)
+	RemonteeKit.tube(g, bas.slice(6, 23), 0.041, gaine, 8)
 	for po2 in DepartTeleski.poteaux(lg, zc):
 		var zb: float = (po2 as Vector2).y
 		var qb: Vector3 = bas[22].lerp(bas[23], clampf((bas[22].z - zb) / maxf(bas[22].z - bas[23].z, 0.01), 0.0, 1.0))
-		RemonteeKit.barre(g, qb, Vector3((po2 as Vector2).x, qb.y, zb), 0.018, "galva", 6)
+		RemonteeKit.barre(g, qb, GareMatTeleski.accroche(self, zb) if GareMatTeleski.style(lg) != "" else Vector3((po2 as Vector2).x, qb.y, zb), 0.018, "galva", 6)
 	# (bout du retour pendu au tube du dessus)
 	RemonteeKit.barre(g, bas[1], tube_guide(lg, zc, 1.4)[18], 0.018, "galva", 6)
 	# potence coudée derrière la roue (photos) : elle descend jusqu'au guide du bas et tient les autres par des chaînes
@@ -1005,7 +1011,9 @@ func collisions(aval: bool) -> Array:
 	var H: float = lg.H_CABLE_GARE
 	var r: Array = []
 	var y0: float = lg.terrain(0.0 if aval else L)
-	if tkd() and aval:
+	if tkd() and aval and GareMatTeleski.style(lg) != "":
+		r.append_array(GareMatTeleski.collisions(self, zc))
+	elif tkd() and aval:
 		var cx: float = lg.x_poulie(true)                     # poteaux des deux portiques, pied de l'escalier
 		for zp in Z_PORTIQUES:
 			var ys3: float = _sol_g(cx, zp)
@@ -1024,7 +1032,7 @@ func collisions(aval: bool) -> Array:
 		for p3 in pts3:
 			var ys4: float = _sol_g(p3.x, p3.y)
 			r.append([Vector3(0.75, 2.4, 0.75), Vector3(p3.x, ys4 + 1.2, p3.y)])
-	elif retour_photo(aval) or (not aval and tkd() and lg.tkd_dessin_2026() and not lsp()):
+	elif retour_photo(aval) or (not aval and tkd() and lg.retour_flottant() and not lsp()):
 		for e2 in RetourTeleski.boites(self, zc):
 			r.append(e2)
 	elif lg.famille == "perche_debrayable":
