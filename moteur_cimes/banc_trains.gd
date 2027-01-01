@@ -462,7 +462,31 @@ func _pupitre() -> void:
 					and not lu3.is_empty() and int(lu3[0]) == 0,
 				"vitesse %.2f m/s, %.2f m parcourus en 4 s, en haut de l'écran « %s », pupitre « %s »" % [v, absf(float(e["s"]) - _s_arret),
 					String(cs._info.text), (pt.call("lecture") as Dictionary)["etat"]])
+			_pup_ms = Time.get_ticks_msec()
+			if bool((pt.call("lecture") as Dictionary)["tunnel"]):
+				_verif("PORTES : refusées en tunnel", (pt.get("b_portes") as Button).disabled)
+				(pt.get("b_depart") as Button).pressed.emit()
+				_pup = 4
+				return
+			(pt.get("b_portes") as Button).pressed.emit()
+			_pup = 30
+		30:
+			# portes ouvertes en pleine voie, puis DÉPART : elles se referment avant que la rame bouge
+			if depuis < 4.0:
+				return
+			_verif("PORTES : ouvertes en pleine voie, rame immobile", float(e["portes"]) > 0.95 and v == 0.0 and _main.skieur.support == _voiture,
+				"ouverture %.2f, « %s »" % [float(e["portes"]), (pt.call("lecture") as Dictionary)["etat"]])
+			_s_arret = float(e["s"])
 			(pt.get("b_depart") as Button).pressed.emit()
+			_pup_ms = Time.get_ticks_msec()
+			_pup = 31
+		31:
+			if float(e["portes"]) > 0.0 and depuis < 8.0:
+				if absf(float(e["s"]) - _s_arret) > 0.05:
+					_verif("DÉPART : portes fermées avant de rouler", false, "%.2f m parcourus portes ouvertes" % absf(float(e["s"]) - _s_arret))
+					_fin()
+				return
+			_verif("DÉPART : portes fermées avant de rouler", float(e["portes"]) <= 0.0, "fermées en %.1f s" % depuis)
 			_pup_ms = Time.get_ticks_msec()
 			_pup = 4
 		4:

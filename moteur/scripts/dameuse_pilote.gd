@@ -2018,10 +2018,10 @@ func _laissees_distantes(pd: Dictionary) -> Dictionary:
 			continue
 		var p: Vector3 = Vector3(float(dg[0]), float(dg[1]), float(dg[2]))
 		var reprise: bool = not e.is_empty() and is_instance_valid(e.get("noeud")) \
-			and (e["noeud"] as Node3D).global_position.distance_to(p) < PRES_M
+			and (e["noeud"] as Node3D).global_position.distance_to(p) < MEME_M
 		for id2 in pd:
 			var d: Array = pd[id2][1]
-			reprise = reprise or Vector3(float(d[0]), float(d[1]), float(d[2])).distance_to(p) < PRES_M
+			reprise = reprise or Vector3(float(d[0]), float(d[1]), float(d[2])).distance_to(p) < MEME_M
 		if not reprise:
 			out[id] = [String(pairs[id].get("nom", "?")), dg]
 	return out
@@ -2053,12 +2053,12 @@ func _treuil_distant(en: Dictionary, tr: Variant, delta: float) -> void:
 		dm._tendre(en)
 
 
-## Nom d'un autre joueur qui pilote une dameuse à moins de 8 m de p ("" sinon) : un seul pilote à la fois.
+## Nom d'un autre joueur qui pilote une dameuse à moins de MEME_M de p ("" sinon) : un seul pilote à la fois.
 func pilote_distant_pres(p: Vector3) -> String:
 	var pd: Dictionary = _pilotes_distants()
 	for id in pd:
 		var d: Array = pd[id][1]
-		if Vector2(float(d[0]) - p.x, float(d[2]) - p.z).length() < 8.0:
+		if Vector2(float(d[0]) - p.x, float(d[2]) - p.z).length() < MEME_M:
 			return pd[id][0]
 	return ""
 
@@ -2473,6 +2473,7 @@ const DEMANDE_S: float = 10.0               # s : demande du volant sans répons
 const OFFRE_S: float = 8.0                  # s : volant cédé mais pas pris, repris
 const ATTENTE_SUCCESSEUR: float = 2.0       # s : conducteur parti, on attend que le premier passager prenne le poste
 const IGNORER_S: float = 8.0
+const MEME_M: float = 2.5                   # m : deux dameuses plus proches que cela n'en font qu'une (garées côte à côte : ~5 m)
 const PRES_M: float = 8.0                   # m : la même dameuse vue des deux côtés (retard du réseau compris)
 var _demande_t: float = -1.0                # (passager) temps restant de sa demande ; < 0 : aucune
 var _offre_a: int = -1                      # (conducteur) passager à qui l'on cède le volant

@@ -5,7 +5,8 @@ extends PanelContainer
 ##
 ## Il commande la LIGNE, comme le poste d'une remontée commande son câble : toutes ses rames ralentissent, s'arrêtent et
 ## repartent ensemble (TrainsDomaine.commander). Une rame seule retenue ne croiserait plus les autres sur les
-## évitements de la voie unique. L'horaire prend le retard ; les portes ne s'ouvrent qu'aux arrêts.
+## évitements de la voie unique. L'horaire prend le retard ; les portes s'ouvrent aux arrêts, et par PORTES quand la
+## ligne est arrêtée, hors des tunnels.
 
 var trains: Node = null                  # TrainsDomaine
 var ligne: Dictionary = {}               # ligne commandée ({} : aucune)
@@ -20,6 +21,7 @@ var _arret: Label
 var _crans: Array = []
 var b_depart: Button
 var b_arret: Button
+var b_portes: Button
 
 
 func _ready() -> void:
@@ -65,6 +67,9 @@ func _ready() -> void:
 	b_arret = PosteRemontee._bouton(l_m, "ARRÊT", Color(0.75, 0.50, 0.05))
 	b_arret.pressed.connect(func() -> void:
 		commande("arreter"))
+	b_portes = PosteRemontee._bouton(l_m, "PORTES", Color(0.30, 0.36, 0.56))
+	b_portes.pressed.connect(func() -> void:
+		commande("portes"))
 
 
 func commande(nom: String, arg: Variant = null) -> void:
@@ -89,14 +94,15 @@ func lecture() -> Dictionary:
 	elif regime < float(LigneRemontee.CRANS[int(ligne["cran"])]) - 0.001:
 		etat = "DÉPART EN COURS"
 	if float(e.get("portes", 0.0)) > 0.5:
-		etat += " · À QUAI, PORTES OUVERTES"
+		etat += " · PORTES OUVERTES" if float(ligne.get("ouv_voie", 0.0)) > 0.0 else " · À QUAI, PORTES OUVERTES"
 	var arret: String = ""
 	var pa: Dictionary = trains.call("prochain_arret", r) if not r.is_empty() else {}
 	if not pa.is_empty():
 		var d: float = pa["distance"]
 		arret = "%s : %s · %s · %d m d'altitude" % ["Prochain arrêt" if a_bord else "Rame la plus proche, prochain arrêt", pa["nom"],
 			("%d m" % roundi(d)) if d < 1000.0 else ("%.1f km" % (d / 1000.0)).replace(".", ","), roundi(float(pa["altitude"]))]
-	return {"vitesse": v, "etat": etat, "arret": arret, "a_bord": a_bord}
+	return {"vitesse": v, "etat": etat, "arret": arret, "a_bord": a_bord,
+		"tunnel": not e.is_empty() and bool(trains.call("en_tunnel", ligne, float(e["s"])))}
 
 
 func _process(_delta: float) -> void:
@@ -116,5 +122,8 @@ func _process(_delta: float) -> void:
 	_consigne.text = "Consigne %s (%d km/h)\nRetard sur l'horaire : %d s" % [LigneRemontee.NOMS_CRANS[int(ligne["cran"])],
 		roundi(v_ligne * float(LigneRemontee.CRANS[int(ligne["cran"])]) * 3.6), roundi(float(ligne["retard"]))]
 	_arret.text = lu["arret"]
+	var ouvertes: bool = bool(ligne.get("portes_voie", false))
+	b_portes.disabled = not ouvertes and (bool(ligne["marche"]) or float(ligne["regime"]) > 0.0 or bool(lu["tunnel"]))
+	b_portes.text = "FERMER LES PORTES" if ouvertes else ("PORTES (tunnel)" if bool(lu["tunnel"]) and not bool(ligne["marche"]) else "OUVRIR LES PORTES")
 	for k in range(_crans.size()):
 		(_crans[k] as Button).set_pressed_no_signal(k == int(ligne["cran"]))

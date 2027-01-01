@@ -60,7 +60,7 @@ func _initialize() -> void:
 	b._suivre_trains()                       # (premier passage : état de départ)
 	trb.commander(trb.lignes[0], "arreter")
 	b._suivre_trains()
-	_verif("geste au pupitre repéré (main demandée)", b._trains_vus[n] == [false, 2])
+	_verif("geste au pupitre repéré (main demandée)", b._trains_vus[n] == [false, 2, false])
 	a._executer_ordre({"t": "cmd", "l": n, "a": 2, "o": "arreter", "k": 2, "tc": a.maintenant()})
 	_verif("ordre du pupitre de B exécuté chez A", not bool(tra.lignes[0]["marche"]))
 	a._executer_ordre({"t": "cmd", "l": n, "a": 2, "o": "cran", "k": 0, "tc": a.maintenant()})
@@ -69,7 +69,7 @@ func _initialize() -> void:
 	tra.lignes[0]["retard"] = 42.0
 	tra.lignes[0]["regime"] = 0.0
 	trb.lignes[0]["marche"] = true
-	b._trains_vus[n] = [true, 2]           # (B a vu son train repartir : aucun geste en attente)
+	b._trains_vus[n] = [true, 2, false]           # (B a vu son train repartir : aucun geste en attente)
 	var pub: Array = a._lignes_a_publier()
 	var e: Array = []
 	for x in pub:
@@ -89,7 +89,7 @@ func _initialize() -> void:
 	# --- course : B arrête au pupitre, l'état de l'hôte (en marche) arrive avant que le geste soit relevé
 	trb.lignes[0]["marche"] = true
 	trb.lignes[0]["cran"] = 2
-	b._trains_vus[n] = [true, 2]
+	b._trains_vus[n] = [true, 2, false]
 	b._prise.clear()
 	trb.commander(trb.lignes[0], "arreter")
 	var e2: Array = e.duplicate()
@@ -98,7 +98,17 @@ func _initialize() -> void:
 	b._caler({"t": "lignes", "id": 1, "tc": b.maintenant(), "d": [e2]}, 1)
 	_verif("geste au pupitre pas effacé par l'état du pilote arrivé avant son relevé", not bool(trb.lignes[0]["marche"]))
 	b._suivre_trains()
-	_verif("puis relevé (ordre parti, main demandée)", b._trains_vus[n] == [false, 2] and b._prise.has(n))
+	_verif("puis relevé (ordre parti, main demandée)", b._trains_vus[n] == [false, 2, false] and b._prise.has(n))
+	# --- portes ouvertes en pleine voie par B : publiées, ouvertes chez A
+	trb.commander(trb.lignes[0], "portes")
+	b.pilotes[n] = 2
+	a.pilotes[n] = 2
+	a.pairs[2] = {"nom": "B", "snaps": []}
+	var e3: Array = b._lignes_a_publier().filter(func(z: Array) -> bool: return z[0] == n)
+	a._prise.clear()
+	a._suivre_trains()
+	a._caler({"t": "lignes", "id": 2, "tc": a.maintenant(), "d": e3}, 2)
+	_verif("portes ouvertes en pleine voie chez l'autre aussi", bool(trb.lignes[0].get("portes_voie", false)) and bool(tra.lignes[0].get("portes_voie", false)))
 	# --- noms au format du relais
 	var re := RegEx.create_from_string(RE_LIGNE)
 	var long: String = "tramway_du_mont_blanc_saint_gervais_le_fayet_nid_d_aigle"

@@ -287,7 +287,7 @@ func _tick() -> void:
 		"b_essaie":
 			if _t < 1.0:
 				return
-			var pres: String = _pil.pilote_distant_pres(_main.skieur.global_position)
+			var pres: String = _pil.pilote_distant_pres(((_pil._distantes.values()[0] as Dictionary)["noeud"] as Node3D).global_position)
 			_verif("B à côté : pilotée par « %s »" % pres, pres != "")
 			_main.agir()                               # le geste du joueur (E) : place passager
 			_verif("E à côté : B passager, sans les commandes", _pil.passager and not _pil.a_bord and _main.skieur.embarque)

@@ -2771,6 +2771,14 @@ func _process_corps(delta: float) -> void:
 	_t_prec = t
 	for l1 in lignes:
 		var cible: float = float(LigneRemontee.CRANS[int(l1["cran"])]) if bool(l1["marche"]) else 0.0
+		# portes ouvertes en pleine voie (demande du 01/01/2027) : elles se referment avant que la ligne reparte
+		if bool(l1["marche"]):
+			l1["portes_voie"] = false
+		var ouv: float = float(l1.get("ouv_voie", 0.0))
+		ouv = move_toward(ouv, 1.0 if bool(l1.get("portes_voie", false)) and float(l1["regime"]) <= 0.0 else 0.0, dt_reel / T_PORTES_VOIE)
+		l1["ouv_voie"] = ouv
+		if ouv > 0.0:
+			cible = 0.0
 		l1["regime"] = move_toward(float(l1["regime"]), cible, dt_reel / T_REGIME)
 		l1["retard"] = float(l1["retard"]) + (1.0 - float(l1["regime"])) * dt_reel
 	var vue: Vector3 = Vector3.ZERO
@@ -2816,6 +2824,8 @@ func _process_corps(delta: float) -> void:
 		var l: Dictionary = r["ligne"]
 		var e: Dictionary = etat(l, t + float(r["phase"]) - float(l["retard"]))
 		e["v"] = float(e["v"]) * float(l["regime"])
+		if float(l.get("ouv_voie", 0.0)) > 0.0 and not en_tunnel(l, float(e["s"])):
+			e["portes"] = maxf(float(e["portes"]), float(l["ouv_voie"]))
 		r["etat"] = e
 		if r.get("vers_debut") != e["vers_debut"]:
 			r["vers_debut"] = e["vers_debut"]
@@ -3231,6 +3241,16 @@ func prochain_arret(r: Dictionary) -> Dictionary:
 
 
 ## Commande du pupitre d'une ligne : « demarrer », « arreter », « cran » (rang dans LigneRemontee.CRANS).
+const T_PORTES_VOIE: float = 2.5            # s ESTIMÉ, ouverture ou fermeture en pleine voie
+
+
+## Voie couverte (tunnel, galerie) à l'abscisse s : on n'y ouvre pas les portes.
+func en_tunnel(l: Dictionary, s: float) -> bool:
+	var ouvr: PackedByteArray = l["ouvr"]
+	var i: int = int(s / PAS)
+	return i >= 0 and i < ouvr.size() and ouvr[i] == 1
+
+
 func commander(l: Dictionary, nom: String, arg: Variant = null) -> void:
 	match nom:
 		"demarrer":
@@ -3239,6 +3259,10 @@ func commander(l: Dictionary, nom: String, arg: Variant = null) -> void:
 			l["marche"] = false
 		"cran":
 			l["cran"] = clampi(int(arg), 0, LigneRemontee.CRANS.size() - 1)
+		"portes":
+			# (ligne arrêtée seulement ; sans argument : l'inverse de maintenant)
+			var on: bool = bool(arg) if arg != null else not bool(l.get("portes_voie", false))
+			l["portes_voie"] = on and not bool(l["marche"])
 
 
 # --- plan des pistes -------------------------------------------------------------------------------------------------
