@@ -4367,6 +4367,7 @@ func _process_corps(delta: float) -> void:
 		var pas: float = 0.45 * diametre_cable / 52.0
 		_phase_cable = fposmod(_phase_cable + vitesse_reelle * sens_marche() * delta, pas)
 		_mat_cable.set_shader_parameter("cable_phase", _phase_cable)
+		_flou_des_torons(delta)
 	for pl in _poulies:
 		(pl[0] as Node3D).rotation.y = fposmod((pl[0] as Node3D).rotation.y + float(pl[1]) * regime() * sens_marche() * delta, TAU)
 	for pl2 in _poulies_3s:
@@ -5552,7 +5553,9 @@ func _etape_gdscript(delta: float) -> void:
 				_temps_s.fill(-1.0)
 			if _temps_s[i] != s:
 				_temps_t[i] = _t_de_s(s)
-			_temps_t[i] = fposmod(_temps_t[i] + regime() * delta * (_rythme[i] if _cadence_a_refaire and i < _rythme.size() else 1.0), t_boucle)
+			# (gares à tapis : la rampe se monte sur l'élan pris à la vitesse RÉELLE du câble, la chaîne fait le reste)
+			var pas_t: float = regime() * delta * (_rythme[i] if _cadence_a_refaire and i < _rythme.size() else 1.0)
+			_temps_t[i] = fposmod(_temps_t[i] + (pas_t if trainage == null else trainage.pas_de_temps(i, s, delta, pas_t, t_boucle)), t_boucle)
 			var s_t: float = _s_de_t(_temps_t[i])
 			_vehicules[i][1] = s_t
 			_temps_s[i] = s_t
@@ -5967,6 +5970,26 @@ func _charges_ponctuelles() -> void:
 		for m in _mats_charges():
 			m.set_shader_parameter("charges_m" if k == 0 else "charges_d", PackedVector4Array(packs))
 			m.set_shader_parameter("n_charges_m" if k == 0 else "n_charges_d", l2.size())
+
+
+var _z_vue_flou: float = NAN
+var _pas_flou: float = 0.0
+var _flou_pose: float = 0.0
+
+## Torons fondus à la vitesse où ils défilent devant la vue (celle du brin qui la suit, pour un passager).
+func _flou_des_torons(delta: float, v: float = vitesse_reelle) -> void:
+	if delta <= 0.0 or _mat_cable == null:
+		return
+	var vz: float = 0.0
+	if vue_active:
+		if not is_nan(_z_vue_flou) and absf(point_vue.z - _z_vue_flou) < 2.0:
+			vz = absf(point_vue.z - _z_vue_flou) / delta
+		_z_vue_flou = point_vue.z
+	_pas_flou = lerpf(_pas_flou, absf(absf(v) - vz) * delta, 1.0 - exp(-delta * 4.0))
+	var f: float = smoothstep(0.2, 0.5, _pas_flou / (0.075 * diametre_cable / 52.0))      # (un toron : le pas / 6)
+	if absf(f - _flou_pose) > 0.02 or f == 0.0 and _flou_pose != 0.0:
+		_flou_pose = f
+		_mat_cable.set_shader_parameter("flou_torons", f)
 
 
 var _charges_portee: Array = [{}, {}]
@@ -7629,6 +7652,8 @@ func _placer(i: int) -> void:
 		v.limite_psi = limite_guide(s)
 		v.raideur_psi = raideur_roulis(-(pt[0] as Vector3).z) if famille == "cabine_funitel" and z[0] == "ligne" else 0.0
 		# siège à pince fixe : pas de guide en gare, il balance librement autour de la poulie
+		# (retenue par la gare : rien au nez, tout à L_RETENUE ; gares à tapis : rien avant les tapis)
+		v.retenue = 1.0 if z[0] == "ligne" else (0.0 if trainage != null else smoothstep(0.0, VehiculeRemontee.L_RETENUE, minf(z[1], z[2] - z[1])))
 		v.balancer(_dt, z[0] != "ligne", fixe())
 		if trainage != null and z[0] != "ligne" and trainage.sur_tapis(z[1], z[2]):
 			v.caler_sur_tapis(_dt)

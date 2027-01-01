@@ -1002,10 +1002,18 @@ func _suite_process(delta: float) -> void:
 		# jaune, ça laisse des traces », 07/10/2026)
 		if ext and physics != null:
 			relief.set_rames(physics.s_render, physics.ghost_s_render())
+		if mode_skieur and dehors and get_viewport().get_camera_3d() != null:
+			AbriNeige.sentir(get_viewport().find_world_3d(), get_viewport().get_camera_3d().global_position, _racines_abri, delta)
 		# le brouillard du tunnel (≈ 250 m de visibilité) noierait tout au
 		# loin : en vue extérieure il s'éclaircit avec le recul de la caméra
 		if _env != null:
 			var k_f: float = (clampf(15.0 / cabin.orbit_dist, 0.0, 1.0) if vue_ext else 0.12) if ext else 1.0
+			# (dans une gare fermée, le brouillard du dehors commence aux murs : retour d'utilisateur du 01/01/2027. Le type de
+			# brouillard AVANT la densité, et au changement seulement : Godot remet la densité à sa valeur d'office en le posant)
+			var deb_v: float = AbriNeige.debut_voile if mode_skieur and dehors and Meteo.actif else 0.0
+			var type_v: Environment.FogMode = Environment.FOG_MODE_DEPTH if deb_v > 0.2 else Environment.FOG_MODE_EXPONENTIAL
+			if _env.fog_mode != type_v:
+				_env.fog_mode = type_v
 			_env.fog_density = 0.004 * k_f
 			# (dehors : la visibilité du moment — neige, brouillard, Meteo — : brouillard exponentiel, 1 % de contraste
 			# à la visibilité, densité 4,6 / visibilité ; jamais plus léger qu'avant. Retour d'essai du 29/11/2026 en
@@ -1016,6 +1024,11 @@ func _suite_process(delta: float) -> void:
 				# Rouges en face »)
 				var d_meteo: float = Meteo.densite_voile() * (0.7 if vue_ext else 1.0)
 				_env.fog_density = d_meteo if (dehors and not vue_ext) else maxf(_env.fog_density, d_meteo)
+			if deb_v > 0.2:
+				_env.fog_depth_begin = deb_v
+				_env.fog_depth_end = deb_v + 4.6 / maxf(_env.fog_density, 1.0e-5)
+				_env.fog_depth_curve = 0.45          # (à 0,22, au plus près de l'exponentielle, son bord se voyait)
+				_env.fog_density = 1.0
 			_env.volumetric_fog_density = 0.008 * k_f if k_f > 0.3 else 0.0
 			# ciel bleu dehors ; couvert, le brouillard voile aussi le ciel (sinon les crêtes lointaines s'y découpent)
 			_env.fog_sky_affect = (Meteo.couverture() if ext else 0.5)
@@ -1160,6 +1173,7 @@ func _relayer_touche_pc(event: InputEventKey) -> bool:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
 		LigneRemontee.fermeture = true
+		AbriVolumes.oublier()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -3114,6 +3128,25 @@ func _regler_ombres() -> void:
 
 ## Noms des lieux et des sommets : plus au-delà de la visibilité (ils flottaient dans le jour blanc).
 var _portee_noms: float = -1.0
+## Gares proches et édifices : ce qui peut abriter la caméra (AbriVolumes.suivre).
+func _racines_abri() -> Array:
+	var l: Array = []
+	var cam: Vector3 = get_viewport().get_camera_3d().global_position
+	for e in (remontees.lignes if remontees != null else []):
+		var lg: LigneRemontee = e[0]
+		if not is_instance_valid(lg) or not lg.pret:
+			continue
+		var q: Vector3 = lg.to_local(cam)
+		for aval in [true, false]:
+			if Vector2(q.x, q.z + (0.0 if aval else lg.longueur_h())).length() < 80.0:
+				l.append([lg, "%s|%s" % [lg.name, aval]])
+	var ed: Node = get_node_or_null("Edifices")
+	for c in (ed.get_children() if ed != null else []):
+		if c is Node3D:
+			l.append([c, "édifice|%s" % c.name])
+	return l
+
+
 func _noms_visibles(vis: float) -> void:
 	var portee: float = vis if vis < 30000.0 else 0.0
 	if absf(portee - _portee_noms) <= 0.05 * _portee_noms:

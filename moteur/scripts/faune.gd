@@ -501,6 +501,8 @@ func _chocards(gr: Dictionary, pc: Vector3, delta: float) -> void:
 		var tg: Vector3 = Vector3(-sin(a), 0, cos(a)) * signf(float(m["w"]))
 		var cap: float = atan2(-tg.x, -tg.z)
 		var b: Basis = Basis(Vector3.UP, cap) * Basis(Vector3.BACK, 0.35 * signf(float(m["w"])))
+		if AbriNeige.sous_toit(p):
+			continue
 		_poser("chocard", Transform3D(b, p))
 		if is_same(m, crieur) and p.distance_to(pc) < PORTEE_CRI:
 			_crier(p)

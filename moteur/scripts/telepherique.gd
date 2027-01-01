@@ -1039,6 +1039,7 @@ func _process_corps(delta: float) -> void:
 		# (reboucle sur le pas de CE câble : sur 0,45 m, celui du 52 mm, les torons sautaient à chaque tour)
 		_phase_cable = fposmod(_phase_cable + _v * delta, float(_mat_cable.get_shader_parameter("strand_pitch")))
 		_mat_cable.set_shader_parameter("cable_phase", _phase_cable)
+		_flou_des_torons(delta, _v)
 	if _mat_retour != null:
 		_phase_retour = fposmod(_phase_retour - _v * delta, float(_mat_retour.get_shader_parameter("strand_pitch")))
 		_mat_retour.set_shader_parameter("cable_phase", _phase_retour)
@@ -1075,6 +1076,13 @@ func appliquer_reseau(x: Array, age: float) -> void:
 		_v_prec = v
 	else:
 		_s += (s_h - _s) * 0.5
+		# (la vitesse aussi : parti une demi-seconde après, le véhicule gardait chez l'autre joueur le même retard de vitesse
+		# pendant toute la mise en vitesse, 1,1 m/s et près de 1 m au Funival ; banc à deux joueurs du 01/01/2027)
+		if ph == "route":
+			var a_ici: Variant = get("_a")      # (Funival : l'accélération du moment, le long de sa marche)
+			var dv: float = (v + (float(a_ici) * _sens if a_ici is float else 0.0) * clampf(age, 0.0, 0.5) - _v) * 0.5
+			_v += dv
+			_v_prec += dv                       # (une correction, pas un à-coup du câble)
 		if not (self is Funival):
 			_s_cab1 = _en_face(_s)
 	_t_quai = float(x[4]) - (age if ph == "quai" else 0.0)

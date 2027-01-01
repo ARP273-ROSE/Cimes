@@ -1305,6 +1305,12 @@ func pendule_repos() -> void:
 ## travers ; g' = g + accélération verticale. Amortissement réduit ζ ∝ 1/masse
 ## (le frottement de l'articulation et l'air pèsent moins sur un véhicule
 ## lourd) ; `en_gare` : véhicule guidé, fortement amorti.
+const ZETA_GARE_SIEGE: float = 0.7     # siège tenu par ses guides et les quais (le même dans le module C++)
+const ZETA_GARE_CABINE: float = 0.15   # cabine : galets de la pince sur le rail et guides du plancher (ESTIMÉ)
+const L_RETENUE: float = 12.0          # m depuis le nez : la retenue s'établit peu à peu (retour d'utilisateur du 01/01/2027)
+var retenue: float = 1.0               # part de cette retenue, 0 à 1, donnée par la ligne
+
+
 func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 	# (perches de téléski : leur pendule est celui de PercheMeca ; celui-ci s'y ajoutait et les couchait de 40° en gare)
 	if _susp == null or famille.begins_with("perche"):
@@ -1335,7 +1341,9 @@ func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 	var L: float = longueur_pendule
 	var w0: float = sqrt(9.81 / L)
 	# amortissement propre (articulation) ; l'air s'y ajoute plus bas (zeta_propre)
-	var zeta: float = 0.7 if en_gare and not libre else zeta_en_marche(v.length())
+	var zeta: float = zeta_en_marche(v.length())
+	if en_gare and not libre:
+		zeta = lerpf(zeta, ZETA_GARE_CABINE if cabine and famille != "cabine_tph" else ZETA_GARE_SIEGE, retenue)
 	# pince qui s'ouvre (arrivée : les pneus du ralentisseur reprennent le véhicule un peu moins vite que le câble) ou
 	# se ferme (départ : le câble, un peu plus rapide que le lanceur, l'emporte) : échelon de vitesse dv_pince au point
 	# d'attache, soit dphi = ± dv / L ; le lissage de l'accélération (3 /s en gare) l'effaçait
@@ -1393,11 +1401,17 @@ func balancer(dt: float, en_gare: bool, libre: bool = false) -> void:
 	_poser_suspente()
 
 
-## Dessous de la caisse posé sur un tapis roulant (GareTapis) : l'appui arrête le balancement en un quart de seconde.
+## Dessous de la caisse posé sur un tapis roulant (GareTapis) : le frottement du caoutchouc (250 N : 0,5 × 500 N de
+## ressorts) freine le balancement, une cabine vide plus vite qu'une pleine ; les ressorts des galets la redressent.
+const FROT_TAPIS: float = 250.0
+const T_REDRESSE: float = 0.8          # s (ESTIMÉ)
+
+
 func caler_sur_tapis(dt: float) -> void:
-	var k: float = exp(-dt / 0.08)
-	_dphi *= k
-	_dpsi *= k
+	var f: float = FROT_TAPIS / (masse * longueur_pendule) * dt
+	_dphi = move_toward(_dphi, 0.0, f)
+	_dpsi = move_toward(_dpsi, 0.0, f)
+	var k: float = exp(-dt / T_REDRESSE)
 	phi *= k
 	psi *= k
 	if _susp != null:

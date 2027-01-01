@@ -130,6 +130,50 @@ func vitesse(x: float, l: float, V: float) -> float:
 	return lerpf(V, v, smoothstep(0.0, X_PLAT, u))
 
 
+## Vitesse du câble (m/s) à laquelle chaque cabine qui monte une rampe d'arrivée est entrée : numéro → V.
+var entrees: Dictionary = {}
+const T_SUIVANTE: float = 6.0          # s, à la cabine de derrière : en deçà, la chaîne ne la fait plus attendre
+
+
+## Avance de la cabine i, à la place s, dans la table de parcours (qui est celle de la pleine vitesse). Dans la rampe d'arrivée,
+## son élan est celui qu'elle avait au nez, à la vitesse réelle du câble (retour d'utilisateur du 01/01/2027 : au démarrage, elle
+## montait tout sans la chaîne) ; la chaîne et les tapis, eux, suivent le régime de l'appareil.
+func pas_de_temps(i: int, s: float, delta: float, pas: float, tour: float) -> float:
+	var z: Array = lg.zone(s)
+	var x: float = z[1]
+	if z[0] == "ligne" or x >= float(z[2]) * 0.5 or x >= X_TAPIS + 2.0:
+		entrees.erase(i)
+		return pas
+	var V: float = lg.vitesse
+	var reg: float = maxf(lg.regime(), 0.0)
+	if x < X_PLAT or not entrees.has(i):
+		entrees[i] = minf(snappedf(V * reg, 0.05), V)      # (encore pincée sur le câble)
+	var ve: float = entrees[i]
+	if reg >= 0.999 and ve >= V - 0.03:
+		return pas
+	var r: float = delta * elan(x, ve, reg) / maxf(vitesse(x, z[2], V), 0.01) if x >= X_PLAT else pas
+	if r < pas:
+		var derriere: float = INF
+		for j in lg._vehicules.size():
+			if j != i:
+				derriere = minf(derriere, fposmod(lg._temps_t[i] - lg._temps_t[j], tour))
+		if derriere < T_SUIVANTE:
+			return pas
+	if absf(r - pas) > 0.02 * delta:
+		lg._cadence_a_refaire = true                       # (les tapis referont l'écart)
+	return r
+
+
+## Vitesse réelle à u du nez pour une cabine entrée à ve : l'élan, ou la chaîne quand il ne suffit plus.
+func elan(u: float, ve: float, reg: float) -> float:
+	var chaine: float = v_tapis * reg
+	if u >= X_RAMPE:
+		return lerpf(maxf(sqrt(maxf(ve * ve - 2.0 * G * rampe, 0.0)), chaine), chaine, smoothstep(X_RAMPE, X_TAPIS + 2.0, u))
+	var p: Array = prise(ve)
+	var bas: float = V_PRISE * reg if u >= float(p[0]) and u < float(p[1]) else chaine
+	return maxf(sqrt(maxf(ve * ve - 2.0 * G * hauteur(u), 0.0)), bas)
+
+
 ## Abscisses (le long de la ligne) des galets qui portent le câble entre le dernier pylône et le nez (réglage « galets ») : il y
 ## est tenu, il ne fléchit pas dessous.
 func appuis_gare() -> PackedFloat64Array:

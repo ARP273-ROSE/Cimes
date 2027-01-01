@@ -30,6 +30,7 @@ static var course: Vector3 = Vector3.DOWN
 static var n_releves: int = 0              # (bancs)
 static var us_total: int = 0
 static var _val: PackedFloat32Array = PackedFloat32Array()
+static var _hauts: PackedFloat32Array = PackedFloat32Array()     # le relevé en service
 static var _i: int = -1                    # rang du prochain rayon ; −1 : aucun relevé en cours
 static var _c: Vector3 = Vector3.ZERO
 static var _d: Vector3 = Vector3.DOWN
@@ -47,6 +48,8 @@ static func axes(d: Vector3) -> Array:
 ## À appeler à chaque image par qui dessine de la neige (une seule fois comptée). `vent` : vent moyen du moment, m/s.
 static func suivre(monde: World3D, cam: Vector3, vent: Vector3) -> void:
 	var im: int = Engine.get_process_frames()
+	if vent != Vector3.ZERO:
+		_hors_neige = false
 	if im == _image or monde == null:
 		return
 	_image = im
@@ -69,7 +72,7 @@ static func suivre(monde: World3D, cam: Vector3, vent: Vector3) -> void:
 static func _relever(espace: PhysicsDirectSpaceState3D) -> void:
 	var t0: int = Time.get_ticks_usec()
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
-	q.collision_mask = CollisionsJeu.COUCHE_DECOR
+	q.collision_mask = CollisionsJeu.COUCHE_DECOR | AbriVolumes.COUCHE_ABRI
 	var ab: Array = axes(_d)
 	var n2: int = N * N
 	while _i < 2 * n2:
@@ -106,12 +109,23 @@ static func _relever(espace: PhysicsDirectSpaceState3D) -> void:
 	centre = _c
 	course = _d
 	actif = _toit
+	_hauts = _val.duplicate() if actif else PackedFloat32Array()
 	if actif:
 		var img: Image = Image.create_from_data(N, N, false, Image.FORMAT_RGF, _val.to_byte_array())
 		if tex == null:
 			tex = ImageTexture.create_from_image(img)
 		else:
 			tex.update(img)
+
+
+## Sous un toit relevé (les oiseaux ne s'y voient pas : ils traversaient les murs des halles).
+static func sous_toit(p: Vector3) -> bool:
+	if not actif or _hauts.is_empty():
+		return false
+	var r: Vector3 = p - centre
+	var i: int = floori(r.x / PAS + N * 0.5)
+	var j: int = floori(r.z / PAS + N * 0.5)
+	return i >= 0 and j >= 0 and i < N and j < N and p.y < _hauts[2 * (j * N + i) + 1] - 0.3
 
 
 ## Même calcul que le nuanceur (bancs).
@@ -131,6 +145,46 @@ static func a_l_abri(p: Vector3) -> bool:
 		if w.has_point(e + q):
 			x = minf(x, img.get_pixelv(e + q).r)
 	return p.y < img.get_pixelv(c).g - 0.3 and r.dot(course) > x + 0.05
+
+
+## Caméra à l'intérieur : un toit au-dessus d'elle et des murs autour. `dedans` : 0 dehors, 1 dans une halle fermée (portes
+## ouvertes comprises) ; `debut_voile` : distance (m) où commence le brouillard du dehors, celle des murs. Douze rayons à
+## l'horizontale et un vers le haut, quatre fois par seconde (retour d'utilisateur du 01/01/2027 : brouillard dans les gares).
+const PORTEE_MURS: float = 35.0
+static var dedans: float = 0.0
+static var debut_voile: float = 0.0
+static var _dedans_vise: float = 0.0
+static var _mur_vise: float = 0.0
+static var _t_dedans: float = 0.0
+static var _hors_neige: bool = false       # personne d'autre ne fait le relevé des toits
+
+
+static func sentir(monde: World3D, cam: Vector3, racines: Callable, delta: float) -> void:
+	_t_dedans -= delta
+	if _t_dedans <= 0.0 and monde != null:
+		_t_dedans = 0.25
+		if _image < Engine.get_process_frames() - 60:
+			_hors_neige = true                     # (pas de flocons : les toits servent quand même aux oiseaux)
+		if AbriVolumes.suivre(racines.call(), cam):
+			centre = Vector3.INF                   # (un toit de plus : le relevé de la neige est à refaire)
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(cam, cam + Vector3(0, 30.0, 0),
+			CollisionsJeu.COUCHE_DECOR | AbriVolumes.COUCHE_ABRI)
+		var espace: PhysicsDirectSpaceState3D = monde.direct_space_state
+		_dedans_vise = 0.0
+		if not espace.intersect_ray(q).is_empty():
+			var l: Array = []
+			for k in range(12):
+				q.to = cam + Vector3(cos(TAU * k / 12.0), 0.0, sin(TAU * k / 12.0)) * PORTEE_MURS
+				var r: Dictionary = espace.intersect_ray(q)
+				if not r.is_empty():
+					l.append(cam.distance_to(r["position"]))
+			_dedans_vise = smoothstep(0.4, 0.65, l.size() / 12.0)
+			if not l.is_empty():
+				_mur_vise = clampf(float(l.max()) * 1.15 + 2.0, 8.0, PORTEE_MURS + 5.0)      # (derrière le mur le plus loin, coins compris)
+	if _hors_neige:
+		suivre(monde, cam, Vector3.ZERO)
+	dedans = move_toward(dedans, _dedans_vise, delta * 1.5)
+	debut_voile = lerpf(debut_voile, _mur_vise * _dedans_vise, 1.0 - exp(-delta * 3.0))
 
 
 static func regler(m: ShaderMaterial) -> void:

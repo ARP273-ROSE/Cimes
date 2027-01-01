@@ -128,7 +128,6 @@ func _repere() -> Transform3D:
 func avancer(d: float, pres: bool) -> void:
 	suivie = pres
 	var z0: float = lg.s_gare(aval, GareTapis.X_PLAT)
-	var p: Array = gare.prise(lg.vitesse)
 	var qui: int = -1
 	var u: float = -1.0
 	for i in lg._vehicules.size():
@@ -136,6 +135,8 @@ func avancer(d: float, pres: bool) -> void:
 		if x >= 0.0 and x < U1 + 0.6 - GareTapis.X_PLAT and x + GareTapis.X_PLAT > u:
 			u = x + GareTapis.X_PLAT
 			qui = i
+	_ve = float(gare.entrees.get(qui, lg.vitesse)) if arrivee else lg.vitesse
+	var p: Array = gare.prise(_ve)
 	var v: float = gare.v_tapis
 	if qui != cabine:
 		cabine = qui
@@ -169,7 +170,18 @@ func avancer(d: float, pres: bool) -> void:
 		_mat.set_shader_parameter("avance", avance)
 		for g in _pignons:
 			(g[0] as Node3D).transform = (g[1] as Transform3D) * Transform3D(Basis(Vector3.RIGHT, avance / R), Vector3.ZERO)
-		_poser(z, u, (gare.vitesse(u, 1.0e4, lg.vitesse) - (v if pas > 0.0 else 0.0)) if qui >= 0 else 0.0)
+		_poser(z, u, (_allure(u) - (v if pas > 0.0 else 0.0)) if qui >= 0 else 0.0)
+
+
+var _ve: float = 0.0                   # vitesse du câble quand la cabine suivie est entrée (GareTapis.entrees)
+
+
+## Vitesse de la cabine à u, ramenée à la pleine marche comme celle de la chaîne.
+func _allure(u: float) -> float:
+	var reg: float = maxf(lg.regime(), 0.02)
+	if _ve >= lg.vitesse - 0.03 and reg >= 0.999 or u < GareTapis.X_PLAT:
+		return gare.vitesse(u, 1.0e4, lg.vitesse)
+	return gare.elan(u, _ve, reg) / reg
 
 
 ## Retard à prendre pour qu'une dent se trouve contre la plaque quand la cabine, à u, arrive au point de prise.
@@ -177,7 +189,7 @@ func _retard(u: float, p: Array) -> float:
 	var t: float = 0.0
 	var x: float = u
 	while x < float(p[1]):
-		var v: float = gare.vitesse(x, 1.0e4, lg.vitesse)
+		var v: float = maxf(_allure(x), 0.05)
 		t += 0.005 / v
 		x += 0.005
 	return fposmod(avance + gare.v_tapis * t - ((_inv * _plaque(p[1])).z - EP), _pas)
@@ -241,7 +253,7 @@ func _poser(z: float, u: float, dv: float) -> void:
 		for k in range(49):
 			var uz: float = lerpf(U0, U1, k / 48.0) if arrivee else lerpf(U1_LANCEUR, U0_LANCEUR, k / 48.0)
 			_haut_z[k] = clampf(-(_inv * _plaque(uz)).y, 0.02, DENT + 0.2)
-	var pr: Array = gare.prise(lg.vitesse)
+	var pr: Array = gare.prise(_ve)
 	var passe: bool = z < INF and u < float(pr[0])
 	var lente: bool = z < INF and not passe and u < float(pr[1])
 	if not lente:

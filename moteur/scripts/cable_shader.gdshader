@@ -39,6 +39,9 @@ uniform float trough_sharpness : hint_range(0.5, 8.0) = 2.2;  // netteté des cr
 uniform float uv_y_to_meters = 0.5;
 // Câble lisse (porteurs des 3S et téléphériques) : clos, sans torons.
 uniform bool lisse = false;
+// Torons fondus (0 nets, 1 fondus) : quand ils avancent de près d'un toron par image, le motif saute sur place et le câble
+// semble vibrer (retour d'utilisateur du 01/01/2027) ; l'œil, lui, ne distingue plus les torons d'un câble qui file.
+uniform float flou_torons : hint_range(0.0, 1.0) = 0.0;
 
 // Coupe du brin au fragment près : le câble n'existe qu'ENTRE la rame qu'il
 // tire (attache culot, s = cut_below_s) et la poulie motrice en haut. Le
@@ -405,7 +408,7 @@ void fragment() {
 	// Courbe en creux : dark au bord (stripe proche de 0/1), clair au centre (0.5).
 	// Utilise un profil cosinus puissance pour des creux nets.
 	float sine = 0.5 - 0.5 * cos(stripe * 6.28318530718);
-	float lum = pow(sine, 1.0 / trough_sharpness);
+	float lum = mix(pow(sine, 1.0 / trough_sharpness), 0.66, flou_torons);      // (0,66 : moyenne du motif)
 
 	if (lisse) {
 		lum = 0.55;

@@ -977,7 +977,10 @@ PackedFloat64Array NoyauRemontee::etape(double dt, double regime, const Vector3 
 					const double z_repos = zeta_propre >= 0.0 ? zeta_propre : std::clamp(amort / m, 0.02, 0.30);
 					// (télécabine : de la mesure au repos à la valeur en marche selon la vitesse, VehiculeRemontee.zeta_en_marche)
 					const double z_l = zeta_marche >= 0.0 ? z_repos + (zeta_marche - z_repos) * std::clamp((double)vel.length() / 3.0, 0.0, 1.0) : z_repos;
-					const double zeta = guide ? 0.7 : z_l;
+					// (retenue par la gare, de rien au nez à tout à 12 m : VehiculeRemontee.L_RETENUE, ZETA_GARE_CABINE, ZETA_GARE_SIEGE)
+					double tenu = guide ? std::clamp(std::min(z.x, z.l - z.x) / 12.0, 0.0, 1.0) : 0.0;
+					tenu = tenu * tenu * (3.0 - 2.0 * tenu);
+					const double zeta = guide ? z_l + ((cabine ? 0.15 : 0.7) - z_l) * tenu : z_l;
 					// pince qui s'ouvre ou se ferme : échelon de vitesse au point d'attache, comme VehiculeRemontee.balancer
 					const int8_t g_now = en_gare ? 1 : 0;
 					if (i < gare_prec.size()) {
