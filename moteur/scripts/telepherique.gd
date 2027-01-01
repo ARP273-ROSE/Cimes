@@ -2386,7 +2386,9 @@ func _gare_porte_a_faux(g: Node3D, aval: bool) -> void:
 		var x0: float = _x_porteur(montee)
 		var da: float = (-PAF_ANCRAGE) if aval else L + PAF_ANCRAGE
 		var ya: float = _y_porteur_gare(da, montee) - y0
-		if porteur_unique() and String(reglage("gare_batie", "")) != "":
+		if not _fond("porteur", aval).is_empty():
+			pass                         # (selle et tomme dessinées par l'édifice, au bout du tracé donné par la station)
+		elif porteur_unique() and String(reglage("gare_batie", "")) != "":
 			# (un seul porteur, qui continue hors de la gare vers sa tomme : un simple sabot d'acier, pas un massif de
 			# béton pendu au-dessus du quai — retour d'utilisateur du 27/12/2026, Sancy)
 			RemonteeKit.boite_en(g, Vector3(0.34, 0.45, 1.7), Vector3(x0, ya - 0.22, -(da - sg * 0.6)), "peinture_anthracite")
@@ -2394,7 +2396,8 @@ func _gare_porte_a_faux(g: Node3D, aval: bool) -> void:
 			RemonteeKit.boite_en(g, Vector3(1.6, 2.4, 3.0), Vector3(x0, ya - 1.2, -(da - sg * 1.5)), "beton")
 		var dr: float = (-PAF_RENVOI - R_RENVOI_TPH) if aval else L + PAF_RENVOI + R_RENVOI_TPH
 		var yr: float = _y_porteur_gare(dr, montee) - y0 - Y_TRACTEUR_TPH - 0.02 - R_RENVOI_TPH
-		RemonteeKit.galet(g, Vector3(x0, yr, -dr), R_RENVOI_TPH)
+		if _fond("tracteur", aval).is_empty():
+			RemonteeKit.galet(g, Vector3(x0, yr, -dr), R_RENVOI_TPH)
 	MeshMerge.merge(g, [], "Gare")
 
 

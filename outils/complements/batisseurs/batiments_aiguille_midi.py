@@ -197,19 +197,7 @@ mur((-2.1, -47.5), (-2.85, -30.2), 183.9, 184.05, 0.12, "eclairage", solide=Fals
 # charpente apparente : fermes en travers de la halle, au-dessus des câbles
 for z in (-44.8, -40.6, -36.4):
     b(-30.8, -1.8, 195.1, 195.5, z - 0.15, z + 0.15, "acier_sombre", solide=False)
-# arcs-guides de part et d'autre des deux couloirs, dans la pente d'arrivée (ESTIMÉS), tubes continus
-for vx in (-10.0, 10.0):
-    for c in (-1, 1):
-        prec = None
-        for i in range(8):
-            dn = 1.3 * i
-            lat = vx + c * (2.6 + 0.02 * dn * dn)
-            q = [round(-15.84 - 0.0662 * dn + 0.9978 * lat, 2), round(181.0 - 0.96 * dn + 1.2, 2), round(-43.84 - 0.9978 * dn - 0.0662 * lat, 2)]
-            if prec:
-                g.append({"f": "barre", "c": prec, "b": q, "r": 0.09, "m": "acier_blanc"})
-            if i % 3 == 0:
-                g.append({"f": "barre", "c": q, "b": [q[0] + c * 0.7, q[1] - 0.5, q[2]], "r": 0.06, "m": "galva"})
-            prec = q
+# (guides d'entrée des deux couloirs, poulies et tommes : cables_sommet_midi.py, à relancer après ce bâtisseur)
 # mât des câbles contre la façade nord (photos : pylône d'acier au coin nord-ouest)
 for x in (-33.6, -31.6):
     for z in (-56.0, -54.0):
@@ -218,7 +206,6 @@ for i in range(8):
     y = 165 + 2.8 * i
     for a, c in (((-33.6, -56.0), (-31.6, -56.0)), ((-33.6, -54.0), (-33.6, -56.0))):
         g.append({"f": "barre", "c": [a[0], y, a[1]], "b": [c[0], y + 2.8, c[1]], "r": 0.05, "m": "acier_sombre"})
-b(-34.0, -31.2, 186.5, 186.8, -56.4, -53.6, "volet_rouge", solide=False)
 
 # --- 2. piton central ----------------------------------------------------------------------------------------------------
 XA, ZA, DG = 12.9, 33.8, 1.62                                          # gaine de l'ascenseur

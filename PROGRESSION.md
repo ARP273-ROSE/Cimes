@@ -229,7 +229,8 @@
 - Plan de l'Aiguille, pentes des câbles mesurées derrière la cabine : premier tronçon +8,5 %, second tronçon −25,7 % (vers le fond)
 - [x] (01/01/2027) R117b Plan de l'Aiguille, côté vallée : portique, passerelle suspendue, guides nervurés ; côté montagne : deux pignons, balcon turquoise, triangles orange à retirer — fait, vu à l'écran
 - [x] (01/01/2027) R138b Plan de l'Aiguille, intérieur : treuils aériens, tous les câbles sur leurs poulies (boucle du tracteur qui pend au sol) — fait : la boucle venait du renvoi de la Grande Motte, que le jeu donnait à cette gare ; poulies de 2,4 m, porteurs déviés sur sabots
-- [ ] R117c Sommet de l'Aiguille du Midi : portique rouge et câble en biais devant la baie, à vérifier
+- [x] (01/01/2027) R117c Sommet de l'Aiguille du Midi : portique rouge et câble en biais devant la baie, à vérifier — fait : deux poulies de retour et deux tommes, longs tubes de guidage, treillis rouge, tracteur qui tombait dans le quai corrigé
+- [ ] Aiguille du Midi, reste : mât sombre du coin nord-ouest à comparer à une autre photo ; pupitres du Plan (rouge et argent, photos reportage_aiguille22 à 26) à comparer au jeu
 - [ ] R141 Chariots à galets des téléphériques du Sancy 1 et 2 : affiner la forme, la longueur et le reste pour coller à la réalité (01/01)
 - [x] R142 Vitres : plus de teinte bleutée ni d'assombrissement quand on regarde à travers, partout (01/01) — fait : claires de près, reflet neutre ; reste le pare-brise du Funival, réglé avec sa teinte
 - [x] R143 On passe à travers les parois vitrées : cabines de téléphérique (Sancy…), gares ; parois et vitres pleines partout (01/01) — fait : flancs pleins sauf la baie, limites à bord d'après la caisse vraie, vitres des gares pleines
