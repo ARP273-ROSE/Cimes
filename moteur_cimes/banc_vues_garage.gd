@@ -2,6 +2,7 @@ extends "res://cimes/banc_vues.gd"
 ## Vues d'un garage de véhicules à des moments choisis : comme banc_vues, le nom de chaque vue suivi de ~moment :
 ##   ~N  dès que N véhicules y sont rangés (la remontée est fermée à la première) ; ~plein  tout rangé, câble arrêté ;
 ##   ~rN  à la réouverture, dès qu'il n'en reste que N. Sans moment : en service.
+## --coup : tout est rangé d'un coup, sans le temps du rangement.
 ##   godot --fixed-fps 20 --path moteur -s cimes/banc_vues_garage.gd -- --mode=normal --ligne=CLÉ --amont --sorties=D --vues=…
 
 var _rang: RefCounted = null
@@ -47,4 +48,6 @@ func _moment(m: String) -> bool:
 		return c.etat in [c.REMET, c.OUVERTE] and c.ranges() <= int(m.substr(1))
 	if c.etat == c.OUVERTE:
 		st.fermer(_lg)
+		if "--coup" in OS.get_cmdline_user_args():
+			_rang.poser_d_un_coup(true)       # (tout rangé sans attendre)
 	return c.etat == c.ARRETEE if m == "plein" else c.ranges() >= int(m)

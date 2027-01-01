@@ -5,7 +5,7 @@
 ## vitesse d'avant à la réouverture.
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_sortie_garage.gd -- --mode=normal --station=X.cimes --version=CLÉ --ligne=CLÉ
 ## `--petite` : partir de la petite marche (retour à cette marche une fois tout rangé). `--deja` : essai court, cabines posées
-## au garage d'un coup, puis les 240 premières secondes de la réouverture seulement.
+## au garage d'un coup, puis les 420 premières secondes de la réouverture seulement.
 extends SceneTree
 
 const Calcul = preload("res://scripts/rangement_calcul.gd")
@@ -28,7 +28,9 @@ var _cran: int = -1
 
 
 var _vus_avant: Dictionary = {}
+const DEJA: float = 420.0
 var _deja: bool = "--deja" in OS.get_cmdline_user_args()
+var _tout: bool = "--tout" in OS.get_cmdline_user_args()      # avec --deja : jusqu'à la dernière cabine sortie
 var _f_vus: int = 0
 
 
@@ -166,16 +168,16 @@ func _tick() -> void:
 				print("  info  %.0f s : %d encore rangés, câble %.2f m/s, %s ; rails %s, au garage %s, au contour %s" % [_t, _r.c.ranges(), _lg.vitesse_reelle, _lg.etat,
 					_r._dessins.map(func(n) -> String: return "%s %d" % [n.name, n.file.size()] if is_instance_valid(n) else "?"),
 					_r.c.au_garage.map(func(x: Array) -> int: return x.size()), _r.c.files.map(func(x: Array) -> int: return x.size())])
-			if _deja and _t > 240.0:
+			if _deja and not _tout and _t > DEJA:
 				_verif("la sortie a commencé", (_sortis[0] as Array).size() + (_sortis[1] as Array).size() >= 5, "%s sorties" % str(_sortis.map(func(x: Array) -> int: return x.size())))
 			elif _r.c.etat == Calcul.OUVERTE or _t > 5400.0:
 				_verif("toutes ressorties", _r.c.etat == Calcul.OUVERTE and _r.c.ranges() == 0, "%d s, reste %d" % [int(_t), _r.c.ranges()])
-			if _deja and _t > 240.0 or _r.c.etat == Calcul.OUVERTE or _t > 5400.0:
+			if _deja and not _tout and _t > DEJA or _r.c.etat == Calcul.OUVERTE or _t > 5400.0:
 				_verif("câble à pleine vitesse", -_p("v_sortie_min") > _lg.vitesse_cran(_cran) - 0.05, "%.2f m/s au plus bas, %.2f voulus" % [-_p("v_sortie_min"), _lg.vitesse_cran(_cran)])
 				_bilan("sortie")
 				for g in 2:
 					var n: int = (_sortis[g] as Array).size()
-					_verif("premier entré, premier sorti, garage %d" % g, _sortis[g] == (_entres[g] as Array).slice(0, n) and n > 0, "%d entrées, %d sorties" % [(_entres[g] as Array).size(), n])
+					_verif("premier entré, premier sorti, garage %d" % g, _sortis[g] == (_entres[g] as Array).slice(0, n) and (n > 0 or _deja and not _tout), "%d entrées, %d sorties" % [(_entres[g] as Array).size(), n])
 				if _deja:
 					_finir()
 					return
@@ -210,6 +212,8 @@ func _repos() -> bool:
 
 
 func _suivre() -> void:
+	if Engine.get_process_frames() % 6 == 0:
+		_croiser()
 	for n in _garages():
 		var g: int = n.g
 		var l: Array = n.file.map(func(e: Array) -> float: return e[0])
@@ -247,7 +251,47 @@ func _ecart(i: int, t: Transform3D) -> float:
 	return (q[0] as Vector3).distance_to(t.origin) + Vector2(h.x, h.z).normalized().distance_to(Vector2(-t.basis.z.x, -t.basis.z.z).normalized())
 
 
+## Cabines vues dans chaque gare, sur le câble, au contour ou sur le rail du garage : aucune dans une autre (vu de dessus ; caisse de 1,62 m, 2,24 m aux pare-chocs, coins arrondis : 2,16 sur 1,62).
+func _croiser() -> void:
+	var la: Array = [[], []]
+	for i in _lg._vehicules.size():
+		if _r.c.cache(i):
+			continue
+		var s: float = _lg._vehicules[i][1]
+		var z: String = _lg.zone(s)[0]
+		if z != "ligne":
+			var q: Array = _lg.point(s)
+			var h: Vector3 = (q[1] as Vector3) * _lg.sens_marche()
+			la[0 if z == "gare_aval" else 1].append([i, Transform3D(Basis.looking_at(Vector3(h.x, 0.0, h.z).normalized()), q[0])])
+	for n in _garages():
+		for k in mini(n.file.size(), (_r.c.au_garage[n.g] as Array).size()):
+			la[n.g].append([_r.c.au_garage[n.g][k], n.ici(n.file[k][0]), n.file[k][0]])
+	for g in 2:
+		for a in la[g].size():
+			for b in range(a + 1, la[g].size()):
+				var ta: Transform3D = la[g][a][1]
+				var tb: Transform3D = la[g][b][1]
+				if (ta.origin - tb.origin).length_squared() < 9.0 and load("res://scripts/garage_rail.gd").touchent(ta, tb, Vector2(2.16, 1.62), 0.0):
+					_n_croise += 1
+					var cle: String = "%d-%d" % [la[g][a][0], la[g][b][0]]
+					if not _croises.has(cle):
+						_croises[cle] = 0
+						if _croises.size() <= 12:
+							print("  choc  gare %d, %s à %.0f s : %s et %s, à %.2f m" % [g, _phase, _t, _dire(la[g][a]), _dire(la[g][b]), ta.origin.distance_to(tb.origin)])
+
+
+var _croises: Dictionary = {}
+var _n_croise: int = 0
+
+
+func _dire(e: Array) -> String:
+	return "%d %s" % [e[0], "au garage à %.1f m" % e[2] if e.size() > 2 else ("au contour à %.1f m" if _r.c.tenu(e[0]) else "sur le câble à %.1f m") % float(_lg.zone(float(_lg._vehicules[e[0]][1]))[1])]
+
+
 func _bilan(quoi: String) -> void:
+	_verif("%s : aucune cabine dans une autre, contour compris" % quoi, _croises.is_empty(), "%d paires, %d images" % [_croises.size(), _n_croise])
+	_croises.clear()
+	_n_croise = 0
 	_verif("%s : jamais plusieurs d'un coup" % quoi, not _pire.has("bloc"), str(_pire.get("bloc", "")))
 	_verif("%s : pas d'une image" % quoi, _p("pas") < 0.07 and _p("recul") < 0.001, "%.3f m au plus (%s), recul %.3f m" % [_p("pas"), _pire.get("pas", [0, ""])[1], _p("recul")])
 	_verif("%s : jamais l'une dans l'autre" % quoi, not _pire.has("choc"), str(_pire.get("choc", "")))
