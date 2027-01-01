@@ -1104,6 +1104,7 @@ func _a_bord_3s(delta: float, lg: LigneRemontee, s: float, z: Array, v: float, p
 	var monte: bool = lg._cote(p) == signf(lg._x_brin(true))
 	# (va-et-vient : un train garde sa voie dans les deux sens)
 	var va_haut: bool = LigneRemontee.FunitelMarche.monte(lg, int(_a_bord_ou_funival()[1])) if lg.navette() else monte
+	_galets_du_nez(lg, s, pref)
 	_approche = 0.0
 	for k in range(lg.pylones.size()):
 		var dp: float = float(lg.pylones[k]["d"])
@@ -1457,6 +1458,7 @@ func _pylones_reels(lg: LigneRemontee, s: float, v: float, pref: String, en_lign
 	_approche = 0.0
 	if not en_ligne or v < 0.5:
 		return
+	_galets_du_nez(lg, s, pref)
 	var p: Vector3 = lg.point(s)[0]
 	var d: float = -p.z
 	var monte: bool = lg._cote(p) == signf(lg._x_brin(true))
@@ -1493,6 +1495,41 @@ func _pylones_reels(lg: LigneRemontee, s: float, v: float, pref: String, en_lign
 			if not _pyl3s.has(cle) or _t - float(_pyl3s[cle]) > 20.0:
 				_pyl3s[cle] = _t
 				_coup(lg, pr[0], hp)
+
+
+## Galets de la sortie de gare (la batterie du nez, qui tient le câble avant le premier pylône) : ils ne sont pas dans la
+## liste des pylônes et ne s'entendaient sur aucune remontée (retour d'utilisateur du 01/01/2027). Même prise que les
+## pylônes de la ligne, compression ou support selon le sens où elle dévie le câble.
+func _galets_du_nez(lg: LigneRemontee, s: float, pref: String) -> void:
+	if lg.teleski() or lg.vaetvient() or lg.tricable() or lg.navette() or lg.pulsee():
+		return
+	var p: Vector3 = lg.point(s)[0]
+	var monte: bool = lg._cote(p) == signf(lg._x_brin(true))
+	var lo: float = lg.longueur_h()
+	for aval in [true, false]:
+		var h: float = float(lg._h_nez[0 if aval else 1])
+		if h <= 0.0:
+			continue
+		var dn: float = h if aval else lo - h
+		var ecart: float = (dn + p.z) if monte else (-p.z - dn)
+		if ecart <= 0.0 or ecart > 60.0:
+			continue
+		var q: float = lg._pente_chainette(2.0 * h + 0.25, true) if aval else -lg._pente_chainette(lo - 2.0 * h - 0.25, true)
+		var pr: Array = _prise_nez(pref, q > 0.0)
+		var cle: String = "%s_nez%d%d" % [lg.name, int(aval), int(monte)]
+		var hp: float = clampf(lg.regime(), 0.5, 1.0)
+		if _temps_avant(lg, s, ecart) < float(pr[1]) / hp and (not _pyl3s.has(cle) or _t - float(_pyl3s[cle]) > 20.0):
+			_pyl3s[cle] = _t
+			_coup(lg, pr[0], hp)
+
+
+static func _prise_nez(pref: String, compression: bool) -> Array:
+	match pref:
+		"tsd":
+			return ["tsd_pyl_c", 0.9] if compression else ["tsd_pyl_s", 0.8]
+		"tsf":
+			return ["tsf_pyl_c", T_PYL_C_TSF] if compression else ["tsf_pyl_s", 1.65]
+	return ["tcd_pyl_c1", 0.6] if compression else ["tcd_pyl_s", 0.4]
 
 
 ## Chocs de galets réels d'un pylône, dans l'ordre de passage : un par galet de chaque balancier du brin (porteur,

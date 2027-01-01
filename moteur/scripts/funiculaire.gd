@@ -884,6 +884,8 @@ func _handle_continuous_input(delta: float) -> void:
 	if Input.is_action_just_pressed("emergency"):
 		physics.emergency = true
 		physics.speed_cmd = 0.0
+		if main.pupitre_funi != null:
+			main.pupitre_funi.conduire()          # (le service AUTO la relâchait comme une urgence parasite et repartait)
 
 	if Input.is_action_just_pressed("toggle_headlights"):
 		physics.lights_head = not physics.lights_head

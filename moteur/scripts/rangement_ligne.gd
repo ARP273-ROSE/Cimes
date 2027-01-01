@@ -748,7 +748,15 @@ func fermer() -> void:
 
 
 ## Départ demandé (bouton, pupitre, autre joueur, ancienne version) : la ligne rouvre, ou sort une seule cabine.
-func ordre_demarrer(une: bool) -> void:
+func ordre_demarrer(une: bool, a_vide: bool = false) -> void:
+	# (RALLUMER ou MARCHE pendant qu'elle tourne à vide : elle rouvre)
+	vide = a_vide and c.etat == Calcul.ARRETEE
+	if vide:
+		if lg.jumele():
+			for l in lignes():
+				if l.etat == "arret" and not l.exploitation().miroir and l.exploitation().refus_depart() == "":
+					l.demarrer()
+		return
 	if une and c.etat == Calcul.ARRETEE:
 		c.sortir_un()
 	elif not une:
@@ -758,6 +766,30 @@ func ordre_demarrer(une: bool) -> void:
 			if l.etat == "arret" and not l.exploitation().miroir and l.exploitation().refus_depart() == "":
 				l.demarrer()
 	_changer()
+
+
+## Fermée et rangée, le câble tourne sans ressortir les véhicules (entretien, dégivrage) : demande d'utilisateur du
+## 01/01/2027. Toutes les lignes sauf les va-et-vient, dont les cabines tiennent au câble ; à pinces fixes, les sièges vides
+## tournent avec lui. Elle reste fermée au public.
+var vide: bool = false
+
+
+func sait_tourner_a_vide() -> bool:
+	return not lg.vaetvient() and not lg.navette() and not lg.pulsee()
+
+
+func tourner_a_vide(oui: bool) -> void:
+	if c.etat != Calcul.ARRETEE or not sait_tourner_a_vide():
+		return
+	for l in lignes():
+		var ex: ExploitationRemontee = l.exploitation()
+		var auto: bool = ex.mode == "auto"
+		if oui:
+			ex.commande("demarrer", "vide")
+		else:
+			ex.commande("arreter")
+		if auto and oui:
+			ex._regler_mode("auto")
 
 
 func allumer(une: bool = false) -> void:
@@ -933,7 +965,11 @@ func avancer(delta: float, simple: bool = false, par: LigneRemontee = null) -> v
 		c.plus_personne = not _un_joueur_dans_la_file()
 	var v: float = maxf(lg.vitesse_reelle, 0.0)
 	var frein: float = v * v / (2.0 * maxf(lg.a_arret(), 0.05) * maxf(lg.vitesse, 0.1)) if fine else 0.0
-	if not miroir and c.etat == Calcul.ARRETEE and lg.etat == "marche":
+	if c.etat != Calcul.ARRETEE or vide and lg.etat == "arret" and lg.sonnerie_t < 0.0 and lg.vitesse_reelle <= 0.0:
+		vide = false
+	elif miroir and lg.etat == "marche":
+		vide = true                           # (un autre joueur la fait tourner à vide : elle le reste si la main nous revient)
+	if not miroir and c.etat == Calcul.ARRETEE and lg.etat == "marche" and not vide:
 		_rallumer()                           # (remise en marche au poste, ou par une version sans rangement)
 	# (réseau : un autre joueur mène la ligne, les changements d'état viennent de lui — recevoir)
 	# (va-et-vient : regime() y vaut toujours 1)

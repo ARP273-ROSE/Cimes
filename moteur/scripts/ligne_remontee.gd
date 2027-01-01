@@ -2691,8 +2691,8 @@ func vehicules_a_embarquer(aval: bool) -> Array:
 ## gare aval, sur le brin descente.
 ## TKD (recherche du 14/11/2026 : brevets Poma US 4 154 171 et Schippers US 3 868 907, photos de la gare
 ## du Chardonnet) : la perche qui redescend contourne la poulie motrice encore accrochée, puis, à la sortie
-## de la poulie côté montée, sa douille monte sur la glissière ; elle y glisse en pente douce vers l'avant
-## jusqu'au déclencheur, au-dessus du skieur, qui la rend au câble. Abscisses sur la boucle de la gare aval
+## de la poulie côté montée, sa douille est prise par la glissière, qui la tient dans l'axe du câble : il court DEDANS sans frotter
+## (retour d'utilisateur du 01/01/2027), jusqu'au déclencheur, au-dessus du skieur : lâchée, elle mord et part. Abscisses sur la boucle de la gare aval
 ## (montée : z = longueur_zone − s).
 func s_debrayage() -> float:
 	return longueur_zone(true) - (l_gare - 0.6)
@@ -4257,6 +4257,8 @@ func _process_corps(delta: float) -> void:
 		# trains glissent encore de plusieurs mètres ; elles n'étaient reposées qu'en marche et le tracteur pendait des
 		# anciennes places, en travers des cabines — retour d'essai du 16/12/2026, page web)
 		_pinces_tracteur()
+		if details_visibles and vitesse_reelle > 0.0:
+			_rouler_chariots(vitesse_reelle * delta)
 	# (pylônes allégés : les deux chemins — avec le noyau, PC allégé, ils ne basculaient jamais)
 	_pyl_maj(delta)
 	_galets()
@@ -5051,6 +5053,11 @@ static func fusionner_pylones_loin(racine: Node, portee: float) -> void:
 			continue
 		for mi0 in (py as Node).find_children("*", "MeshInstance3D", true, false):
 			var mi: MeshInstance3D = mi0
+			if py is PyloneTreillis and mi in (py as PyloneTreillis).mobiles:
+				# (galets qui tournent avec le tracteur : fondus dans le lot lointain, ils étaient figés sur toutes les lignes à
+				# pylônes dessinés — Charlannes, retour d'utilisateur du 01/01/2027)
+				mi.visibility_range_end = RemonteesDomaine.GALETS_JUSQUA
+				continue
 			if mi.visibility_range_end != portee or not mi.visible or mi.get_child_count() > 0 \
 					or mi.has_meta(MeshMerge.SANS_FUSION):
 				continue
@@ -5381,7 +5388,7 @@ func _lod_pose(i: int) -> Transform3D:
 	if not sens_droite:
 		b = b * Basis.from_scale(Vector3(-1, 1, 1))
 	if not _au_magasin.is_empty() and _au_magasin[i] >= 0.0:
-		pt[0] = vers_ligne_aval(TeleskiGare.new(self).rail_local(s)) + Vector3(0, 0.10, 0)
+		pt[0] = vers_ligne_aval(TeleskiGare.new(self).rail_local(s))
 	return Transform3D(b, pt[0])
 
 
@@ -6454,6 +6461,19 @@ func _peupler_pulse() -> void:
 	_pinces_tracteur()
 
 
+## Galets des chariots (pulsé) : ils roulent sur le porteur à la vitesse de la cabine, et leurs balanciers suivent le pli du
+## câble sous elle. Près du point de vue seulement.
+func _rouler_chariots(ds: float) -> void:
+	if not (_vehicules[0][0] as Node3D).has_meta("galets_chariot"):
+		return
+	for i in _vehicules.size():
+		var v: VehiculeRemontee = _vehicules[i][0]
+		if not v.visible or vue_active and v.position.distance_squared_to(point_vue) > 3600.0:
+			continue
+		var en_ligne: bool = String(zone(s_pose(i))[0]) == "ligne" and not portee_sur_sabot(_portee_de(-v.position.z))
+		VehiculeRemontee.Cabine1974.rouler(v, ds, 0.5 * _poids_vehicule(_cote(v.position) == signf(_x_brin(true))) / _tension if en_ligne else 0.0)
+
+
 ## Tracteur du pulsé : bien moins tendu que le porteur, il pend entre deux pinces (BEA-TT, rapport 2016-007 §2.7 :
 ## trains à 825 m, flèche ≈ 36 m pour le tracteur, ≈ 19 m pour le porteur). Réglage « k_tracteur » (1/m, porte.gd) ;
 ## le nuanceur reçoit les abscisses des pinces en ligne, par brin, à chaque image où le câble bouge.
@@ -7423,7 +7443,7 @@ func _placer(i: int) -> void:
 		# (une gare de calcul par ligne, pas une par perche et par image)
 		if _gare_rail == null:
 			_gare_rail = TeleskiGare.new(self)
-		pt[0] = vers_ligne_aval(_gare_rail.rail_local(s)) + Vector3(0, 0.10, 0)
+		pt[0] = vers_ligne_aval(_gare_rail.rail_local(s))
 	v.transform = Transform3D(bv, pt[0])
 	# (brin de montée : la place du véhicule ne change plus d'ici la fin)
 	var montee_v: bool = _cote((pt[0] as Vector3)) == signe_montee

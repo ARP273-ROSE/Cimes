@@ -3136,6 +3136,13 @@ func trace_roues_fixes(aval: bool) -> PackedVector2Array:
 	return o
 
 
+static func _rail_decale(l: PackedVector3Array, dy: float) -> PackedVector3Array:
+	var r: PackedVector3Array = PackedVector3Array()
+	for p in l:
+		r.append(p + Vector3(0, dy, 0))
+	return r
+
+
 ## Marche pulsée : en gare, les deux galets du chariot (chariot_pulse) roulent sur un rail de demi-tour jaune, dans le
 ## prolongement du porteur (même hauteur au-dessus du tracteur), suspendu à la charpente ; ni pneus ni convoyeur.
 func _rail_pulse() -> void:
@@ -3152,7 +3159,12 @@ func _rail_pulse() -> void:
 		r_node.name = "Rail" + ("Aval" if aval else "Amont")
 		_enfant(r_node)
 		var m_rail: String = _m_charpente_pulse() if gares_1975() else "jaune_poulie"
-		RemonteeKit.tube(r_node, rail, 0.05, m_rail, 8)
+		if gares_1975():
+			# (bourrelet de la largeur du porteur, où roulent les galets à gorge, sur une âme plus large en dessous)
+			RemonteeKit.tube(r_node, _rail_decale(rail, 0.05 - R_PORTEUR_PULSE), R_PORTEUR_PULSE, m_rail, 8)
+			RemonteeKit.tube(r_node, _rail_decale(rail, -0.045), 0.05, m_rail, 8)
+		else:
+			RemonteeKit.tube(r_node, rail, 0.05, m_rail, 8)
 		# suspentes du rail à la charpente, tous les 3 m, côté extérieur (les cabines passent dessous, le chariot dessus)
 		var k: int = 0
 		while k < rail.size():

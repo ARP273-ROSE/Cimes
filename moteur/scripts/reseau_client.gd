@@ -1071,6 +1071,7 @@ func place_pres_d_un_joueur(p: Vector3) -> Vector3:
 var _a_eu_pannes: Dictionary = {}
 ## Fermeture et rangement (rangement_station.gd) : entrées à part, ignorées des versions d'avant.
 var _rangement: GDScript = load("res://scripts/rangement_station.gd")
+const K_VIDE: int = 7                     # « demarrer » de ce cran : le câble seul, remontée fermée (versions d'avant : simple départ)
 const K_UNE: int = 9                      # « demarrer » de ce cran : sortir une seule cabine (avant : simple départ)
 # (14,3 m mesurés au sommet de Leissières entre le relief fin et la maille à 50 m)
 const ECART_SOL_MAX: float = 30.0
@@ -1283,7 +1284,7 @@ func _geste_ligne(lg: LigneRemontee, ordre: String = "", arg: Variant = null) ->
 		if ordre == "urgence" and arg is String and arg == "usager":
 			k = K_USAGER
 		elif ordre == "demarrer":
-			k = K_UNE if arg is String and arg == "une" else 0
+			k = K_UNE if arg is String and arg == "une" else (K_VIDE if arg is String and arg == "vide" else 0)
 		_envoyer_txt(JSON.stringify({"t": "cmd", "l": String(lg.name), "a": 2, "o": ordre, "k": k, "tc": maintenant()}), true)
 
 
@@ -1305,7 +1306,7 @@ func _executer_ordre(d: Dictionary) -> void:
 	var k: int = int(d.get("k", lg.cran))
 	var usager: bool = o == "urgence" and k == K_USAGER
 	var une: bool = o == "demarrer" and k == K_UNE
-	lg.exploitation().commande(o, k if o == "cran" else ("usager_distant" if usager else ("une" if une else null)))
+	lg.exploitation().commande(o, k if o == "cran" else ("usager_distant" if usager else ("une" if une else ("vide" if o == "demarrer" and k == K_VIDE else null))))
 	_ordre_distant = false
 
 

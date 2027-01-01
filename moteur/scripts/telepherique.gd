@@ -760,6 +760,7 @@ func construire() -> void:
 	_poulies.clear()
 	_terrassements.clear()
 	_mat_porteurs = null
+	_mat_retour = null
 	pret = false
 	_t_tranche = Time.get_ticks_usec()
 	set_process(false)
@@ -1010,8 +1011,12 @@ func _process_corps(delta: float) -> void:
 	_caler_cavaliers()
 	_tourner_cavaliers(delta)
 	if _mat_cable != null:
-		_phase_cable = fposmod(_phase_cable + _v * delta, 0.45)
+		# (reboucle sur le pas de CE câble : sur 0,45 m, celui du 52 mm, les torons sautaient à chaque tour)
+		_phase_cable = fposmod(_phase_cable + _v * delta, float(_mat_cable.get_shader_parameter("strand_pitch")))
 		_mat_cable.set_shader_parameter("cable_phase", _phase_cable)
+	if _mat_retour != null:
+		_phase_retour = fposmod(_phase_retour - _v * delta, float(_mat_retour.get_shader_parameter("strand_pitch")))
+		_mat_retour.set_shader_parameter("cable_phase", _phase_retour)
 	_dt = 0.0
 
 
@@ -2033,6 +2038,10 @@ const H_RETOUR: float = 1.1e6
 const PAS_CAVALIERS_RETOUR: float = 60.0
 
 
+var _mat_retour: ShaderMaterial = null
+var _phase_retour: float = 0.0
+
+
 ## Hauteur du brin de retour (ses deux porteurs) en d, gares comprises (à plat derrière les nez).
 func y_retour(d: float) -> float:
 	var L: float = longueur_h()
@@ -2070,7 +2079,9 @@ func _brin_retour(c: Node3D) -> void:
 	var tr: PackedVector3Array = PackedVector3Array()
 	for q2 in haut:
 		tr.append(Vector3(x, q2.y - dy, q2.z))
-	RemonteeKit.tube(c, tr, clampf(diametre_cable, 20.0, 80.0) / 2000.0, "cable", 6)
+	# (le tracteur montre ses torons, comme celui de la voie, et défile en sens inverse ; les deux porteurs, clos, restent lisses)
+	_mat_retour = RemonteeKit.materiau_cable_tracteur(clampf(diametre_cable, 20.0, 80.0))
+	RemonteeKit.tube(c, tr, clampf(diametre_cable, 20.0, 80.0) / 2000.0, "cable", 8, _mat_retour)
 	# cavaliers : une traverse sur les deux porteurs, un étrier qui tient le tracteur
 	var n: int = maxi(int(L / PAS_CAVALIERS_RETOUR), 1)
 	for k in range(n):

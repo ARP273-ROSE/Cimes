@@ -47,7 +47,7 @@ func _tick() -> void:
 			_etape = 1
 			_t = 0.0
 		1:
-			if not _lg.pret or _t < 25.0:
+			if not _lg.pret or _t < 12.0:
 				return
 			_lg.exploitation().commande("urgence")
 			_etape = 2
