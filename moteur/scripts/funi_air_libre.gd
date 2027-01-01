@@ -1123,8 +1123,11 @@ func _maj_voie_pn(delta: float) -> void:
 	var s1: float = s_de_d(_vehicules[1][1])
 	voie_pn.update_cable_visibility(s0, s1)
 	voie_pn.update_cable_phase(s0, s1, -1.0)
-	voie_pn.retour_jusqua[-1] = s0 - r_demi_l
-	voie_pn.retour_jusqua[1] = s1 - r_demi_l
+	if _cable_bas.size() == 2:
+		voie_pn.retour_jusqua[-1] = s0 - r_demi_l
+		voie_pn.retour_jusqua[1] = s1 - r_demi_l
+	# (sans câble inférieur — Capucin : sous la voiture, rien ne porte sur les galets ; ils tournaient quand même, retour
+	# d'utilisateur du 01/01/2027)
 	if _cable_bas.size() == 2:
 		(_cable_bas[0] as ShaderMaterial).set_shader_parameter("s_max", s0 - r_demi_l)
 		(_cable_bas[1] as ShaderMaterial).set_shader_parameter("s_max", s1 - r_demi_l)

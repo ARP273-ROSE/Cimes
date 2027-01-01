@@ -668,7 +668,8 @@ func _arrivee(reste: float, d: float, montee: bool) -> String:
 	if ligne is Funival:
 		var fu: Funival = ligne
 		var but: float = fu.longueur_h() if montee else 0.0
-		if absf(float(fu._sens)) > 0.0 and not ((fu._sens > 0.0) == montee):
+		# (deux rames — Capucin : la seconde va à l'inverse de _sens, son temps restant ne s'affichait jamais)
+		if fu._vehicules.size() < 2 and absf(float(fu._sens)) > 0.0 and not ((fu._sens > 0.0) == montee):
 			return ""
 		t = 0.0
 		var sr: float = fu.s_de_d(d)

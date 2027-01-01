@@ -480,7 +480,7 @@ func _point_brin(d: float, montee: bool) -> Vector3:
 ## retrait. Sur une ligne dont la poulie vaut la voie, la gare s'évase pour cela.
 func rayon_tour(aval: bool) -> float:
 	var R: float = voie * 0.5
-	if not DonneesStation.table("DIAMETRES_POULIES").has(String(name)):
+	if pulsee() and not funitel() or not DonneesStation.table("DIAMETRES_POULIES").has(String(name)):
 		return R
 	return maxf(R, rayon_poulie(aval) + RETRAIT_POULIE)
 
@@ -491,8 +491,10 @@ func rayon_poulie(aval: bool = true) -> float:
 		return float(rf[0]) + float(rf[1])          # (demi-écart des brins au droit de la roue)
 	if aval and famille == "perche_debrayable":
 		return R_POULIE_TKD
-	if fixe():
-		return voie * 0.5           # le câble porte les sièges : poulie = voie
+	if fixe() or pulsee() and not funitel():
+		# le câble porte les sièges : poulie = voie (marche pulsée aussi, à pinces fixes : il passait 20 cm à côté des pinces
+		# en gare, comme sur une ligne débrayable — vu à Charlannes le 01/01/2027)
+		return voie * 0.5
 	if DonneesStation.table("DIAMETRES_POULIES").has(String(name)):
 		return float(DonneesStation.table("DIAMETRES_POULIES")[String(name)][0 if aval else 1]) * 0.5
 	return voie * 0.5 - RETRAIT_POULIE
