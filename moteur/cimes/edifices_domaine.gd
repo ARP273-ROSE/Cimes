@@ -788,7 +788,7 @@ static func _matiere_rocher(ortho: Variant, dorure: float) -> ShaderMaterial:
 ## Terrain au mètre à bord fondu (pièce « relief » à « fondu ») : une seule surface lisse, avec la matière des rochers —
 ## la neige y tient selon la pente, bord irrégulier au point près, et sur la bande fondue c'est la loi et la teinte du
 ## terrain de la station. (Avant : triangles plats de deux matières, « grandes facettes », 30/12/2026.)
-func _terrain_fondu(hs: PackedFloat32Array, nx: int, nz: int, pas: float, c: Vector3, fondu: float) -> void:
+func _terrain_fondu(hs: PackedFloat32Array, nx: int, nz: int, pas: float, c: Vector3, fondu: float, neige: bool = false) -> void:
 	var v: PackedVector3Array = PackedVector3Array()
 	var n: PackedVector3Array = PackedVector3Array()
 	var t: PackedColorArray = PackedColorArray()
@@ -826,8 +826,19 @@ func _terrain_fondu(hs: PackedFloat32Array, nx: int, nz: int, pas: float, c: Vec
 	tab[Mesh.ARRAY_COLOR] = t
 	tab[Mesh.ARRAY_INDEX] = ind
 	var mesh: ArrayMesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
 	var relief: Object = _main.get("relief") if _main != null else null
+	# (terrain en neige : la neige de la station elle-même, pas celle des rochers)
+	if neige and relief != null and is_finite(_pose_ed.origin.y) and relief.has_method("materiau_neige_edifice"):
+		var uv: PackedVector2Array = PackedVector2Array()
+		for q in v:
+			var w: Vector3 = _pose_ed * (q + c)
+			uv.append(ReliefBuilder.uv_terrain(w.x, w.z))
+		tab[Mesh.ARRAY_TEX_UV] = uv
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
+		mesh.surface_set_material(0, relief.call("materiau_neige_edifice"))
+		_rochers_local.append([mesh, c, ind.size() / 3])
+		return
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
 	mesh.surface_set_material(0, _matiere_rocher(relief.get("_tex_ortho") if relief != null and is_finite(_pose_ed.origin.y) else null, 0.35))
 	_rochers_local.append([mesh, c, ind.size() / 3])
 
@@ -1089,7 +1100,7 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			if solide:
 				_poser_sol(hs, nx, nz, pas_r, c)
 			if fondu and not (p.get("galeries") is Array):
-				_terrain_fondu(hs, nx, nz, pas_r, c, float(p["fondu"]))
+				_terrain_fondu(hs, nx, nz, pas_r, c, float(p["fondu"]), p.get("m") == "mv_neige")
 				if solide:
 					_carte_solide(hs, nx, nz, pas_r, c, corps)
 				_percer_relief(p.get("percer"), hs, c, solide)
