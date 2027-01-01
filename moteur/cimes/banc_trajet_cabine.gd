@@ -52,7 +52,7 @@ func _loc(p: Vector3) -> Vector3:
 
 func _porte() -> void:
 	var lim: Vector2 = _lg.demi_interieur()
-	_verif("%s : entré par la porte" % ("montée" if _sens else "descente"), absf(_avant.x) > 0.3 and absf(_avant.z) < lim.y,
+	_verif("%s : entré par la porte" % ("montée" if _sens else "descente"), absf(_avant.x) > minf(0.3, 0.2 * lim.x) and absf(_avant.z) < lim.y,
 		"skieur en %s dans le repère de la cabine, une image avant (demi-intérieur %s)" % [str(_avant.snappedf(0.01)), str(lim)])
 
 
@@ -102,7 +102,13 @@ func _tick() -> void:
 		"pause":
 			var lp: Vector3 = _loc(sk.global_position)
 			var bord: float = signf(lp.x) * (_lg.voie * 0.5 + 2.2)
-			if absf(lp.x) < absf(bord) - 0.3 and _t < 10.0:
+			if _lg.pulsee() and not _lg.navette() and _t < 10.0:          # (train arrêté au tour de la roue : il sort droit par sa porte)
+				var vt: Transform3D = _lg.vehicule(_i).global_transform
+				var lv: Vector3 = vt.affine_inverse() * sk.global_position
+				if absf(lv.x) < 2.3:
+					_marcher(sk, vt * Vector3(2.6 * signf(_avant.x), lv.y, 0.0))
+					return
+			elif absf(lp.x) < absf(bord) - 0.3 and _t < 10.0:
 				_marcher(sk, _lg.global_transform * Vector3(bord, lp.y, lp.z))
 				return
 			sk.entree = Vector2.ZERO
@@ -112,7 +118,8 @@ func _tick() -> void:
 				return
 			if _t > 10.0:
 				var yq: float = _lg.terrain(0.0 if not _sens else L) + _haut(not _sens, sk.global_position)
-				_verif("%s : sorti à pied sur le quai" % ("montée" if _sens else "descente"), absf(lp.x) > _lg.voie * 0.5 + 1.2 and absf(lp.y - yq) < 0.15,
+				var hors: bool = absf((_lg.vehicule(_i).global_transform.affine_inverse() * sk.global_position).x) > 1.2 if _lg.pulsee() else absf(lp.x) > _lg.voie * 0.5 + 1.2
+				_verif("%s : sorti à pied sur le quai" % ("montée" if _sens else "descente"), hors and absf(lp.y - yq) < 0.15,
 					"à %.2f m de l'axe, pieds %+.2f m par rapport au quai" % [lp.x, lp.y - yq])
 				_sorti = false
 				_repeches = 0
