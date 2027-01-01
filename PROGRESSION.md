@@ -227,8 +227,8 @@
 - [x] (01/01/2027) Le jeu coupait chaque édifice à 600 pièces sans rien dire (gare du bas du Sancy 1 : 166 pièces sur 766 jamais dessinées) : limite à 1000 et test `test_edifices_pieces.py`
 - [ ] Revoir à l'écran la gare du bas du Sancy 1, maintenant complète, avant la prochaine version
 - Plan de l'Aiguille, pentes des câbles mesurées derrière la cabine : premier tronçon +8,5 %, second tronçon −25,7 % (vers le fond)
-- [ ] R117b Plan de l'Aiguille, côté vallée : portique, passerelle suspendue, guides nervurés ; côté montagne : deux pignons, balcon turquoise, triangles orange à retirer
-- [ ] R138b Plan de l'Aiguille, intérieur : treuils aériens, tous les câbles sur leurs poulies (boucle du tracteur qui pend au sol)
+- [x] (01/01/2027) R117b Plan de l'Aiguille, côté vallée : portique, passerelle suspendue, guides nervurés ; côté montagne : deux pignons, balcon turquoise, triangles orange à retirer — fait, vu à l'écran
+- [x] (01/01/2027) R138b Plan de l'Aiguille, intérieur : treuils aériens, tous les câbles sur leurs poulies (boucle du tracteur qui pend au sol) — fait : la boucle venait du renvoi de la Grande Motte, que le jeu donnait à cette gare ; poulies de 2,4 m, porteurs déviés sur sabots
 - [ ] R117c Sommet de l'Aiguille du Midi : portique rouge et câble en biais devant la baie, à vérifier
 - [ ] R141 Chariots à galets des téléphériques du Sancy 1 et 2 : affiner la forme, la longueur et le reste pour coller à la réalité (01/01)
 - [x] R142 Vitres : plus de teinte bleutée ni d'assombrissement quand on regarde à travers, partout (01/01) — fait : claires de près, reflet neutre ; reste le pare-brise du Funival, réglé avec sa teinte

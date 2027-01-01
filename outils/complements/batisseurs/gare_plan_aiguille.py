@@ -6,9 +6,8 @@ Disposition d'après une vue éclatée et deux photographies (références hors 
   grande baie ouverte sur les deux voies, passerelles d'entretien suspendues sur deux niveaux, arcs-guides en tube de
   part et d'autre de l'entrée, garde-corps turquoise au quai ; à gauche une échelle et un escalier extérieurs, à droite
   un mât d'antennes ;
-- départ du tronçon 2 : bâtiment massif à bardage métallique gris beige à nervures, deux pignons triangulaires vitrés
-  (un par voie), balcon filant à garde-corps turquoise, soubassement de béton clair ; devant, la poutre de sortie des
-  câbles (le « V » orange) ;
+- départ du tronçon 2 : bâtiment massif à bardage métallique gris beige à nervures, deux pignons triangulaires bruns
+  (un par voie) et leur nacelle de visite, balcon filant à garde-corps turquoise, soubassement de béton clair ;
 - entre les deux quais, au niveau bas : halle de correspondance, deux fosses de contrepoids ouvertes (on y voit
   descendre les contrepoids des porteurs du tronçon 1) ; au niveau haut, la salle des machines des DEUX tronçons, creuse,
   vitrée vers les quais, où l'on monte par un escalier à deux volées le long du mur est ; ses organes (poulies, arbres,
@@ -35,7 +34,7 @@ PALIER = 2304.0
 NEZ1, FOND1 = (1524.4, 1469.1), (0.5267, 0.8501)
 NEZ2, FOND2 = (1540.9, 1523.3), (-0.0662, -0.9978)
 MAT = {"turquoise": {"c": [0.16, 0.56, 0.56], "rug": 0.5, "metal": 0.4}}
-BETON_CLAIR, BARDAGE, ORANGE = "blanc_gris", "enduit_beige", "toile_orange"
+BETON_CLAIR, BARDAGE = "blanc_gris", "enduit_beige"
 H_CABLE = 7.9                            # câble au-dessus du quai (téléphérique du jeu), chariot à 1,5 m au-dessus
 # salle des machines (repère du départ du tronçon 2) : plancher (dessus de la dalle), plafond, façade vitrée, fond, murs
 Y_SALLE, H_SALLE, Z_SALLE0, Z_SALLE1, X_SALLE = 12.5, 8.0, 16.2, 41.0, 14.5
@@ -142,18 +141,31 @@ def arrivee_t1() -> dict:
         p.boite([s * (D + 1.1) if s < 0 else 8.0, -1.5, -0.5], [1.6 if s < 0 else 0.9, HAUT + 1.0, 1.4], BETON_CLAIR)
         # garde-corps turquoise au bord du quai, de part et d'autre des voies
         p.garde_droit((s * 7.0, -0.8), (s * 7.0, 10.0), 0.0, "turquoise")
-        # arcs-guides : tube courbe (trois segments) qui reçoit la cabine de chaque côté de l'entrée
-        pts = [(s * 7.6, 0.6, 0.0), (s * 7.4, 3.6, -2.4), (s * 6.9, 6.0, -4.2), (s * 6.4, 7.2, -5.4)]
-        for a, b in zip(pts, pts[1:]):
-            p.barre(a, b, 0.11, "galva")
-        p.barre([s * 7.6, 0.0, 0.0], [s * 7.6, 0.6, 0.0], 0.11, "galva")
+        # (guides d'entrée : panneaux cintrés posés par le moteur, réglage « guide_amont »)
     # passerelles d'entretien suspendues au-dessus de la baie, deux niveaux, garde-corps (au-dessus des chariots)
-    for y, z0, z1 in ((10.6, 0.5, 4.5), (13.2, 2.5, 7.5)):
-        p.boite([-0.6, y, (z0 + z1) / 2], [16.2, 0.12, z1 - z0], "galva", solide=False)
+    # (photo : un poteau rond au milieu de la baie, une nacelle centrale et deux nacelles plus basses au-dessus des voies)
+    p.barre([0, -1.5, -1.6], [0, HAUT - 0.5, -1.6], 0.16, "galva")
+    for y in (9.0, 10.2):
+        p.cyl([0.35, y, -1.9], 0.32, 0.12, "blanc_gris", solide=False)
+    for x0, x1, y, z0, z1 in ((-2.6, 2.6, 10.9, -2.6, 3.6), (-6.4, -2.6, 10.3, -2.2, 2.2), (2.6, 6.4, 10.3, -2.2, 2.2), (-7.4, 7.0, 13.2, 3.6, 6.4)):
+        p.boite([(x0 + x1) / 2, y, (z0 + z1) / 2], [x1 - x0, 0.10, z1 - z0], "galva", solide=False)
         for zz in (z0, z1):
-            p.barre([-(D - 0.3), y + 1.1, zz], [7.5, y + 1.1, zz], 0.035, "galva")
-        for x in (-(D - 0.3), -3.0, 3.0, 7.5):
-            p.barre([x, y, (z0 + z1) / 2], [x, HAUT - 0.4, (z0 + z1) / 2], 0.05, "galva")
+            for h in (0.0, 0.55, 1.1):
+                p.barre([x0, y + h, zz], [x1, y + h, zz], 0.035, "galva")
+            n = max(2, round((x1 - x0) / 1.9))
+            for k in range(n + 1):
+                x = x0 + (x1 - x0) * k / n
+                p.barre([x, y - 0.5, zz], [x, y + 1.1, zz], 0.04, "galva")
+                if k < n:
+                    p.barre([x, y - 0.5, zz], [x + (x1 - x0) / n, y, zz], 0.03, "galva")
+            p.barre([x0, y - 0.5, zz], [x1, y - 0.5, zz], 0.05, "galva")
+        for xx in (x0, x1):
+            p.barre([xx, y + 1.1, z0], [xx, y + 1.1, z1], 0.035, "galva")
+            for zz in (z0 + 0.3, z1 - 0.3):
+                p.barre([xx, y, zz], [xx, HAUT - 0.9, zz], 0.05, "galva")
+    # fermes sous le toit
+    for z in (-1.6, 3.0, 8.0, 12.0):
+        p.boite([-0.6, HAUT - 0.95 - 2.2 * (z + 3.0) / 16.0, z], [2 * D - 0.6, 0.35, 0.22], "acier_gris", solide=False)
     for s in (-1, 1):
         # poutres des sabots au-dessus de chaque voie
         p.barre([s * 4.0, H_CABLE + 2.2, -1.0], [s * 4.0, H_CABLE + 2.2, 11.0], 0.2)
@@ -201,15 +213,17 @@ def depart_t2() -> list:
                    saillie=0.05)
         # pignon triangulaire vitré au-dessus de chaque voie, toit à deux pans dans l'axe de la voie
         xv = s * 10.0
-        p.toit([xv, H, 7.0], [9.0, 4.2, 17.0], [4.5, 0.0], BARDAGE)
-        p.toit([xv, H, -1.1], [8.4, 3.9, 0.15], [4.2, 0.0], "vitre", solide=False)
-        p.boite([xv, H - 0.3, 7.0], [9.0, 0.3, 17.0], BETON_CLAIR, solide=False)
-        # « V » orange : poutre de sortie des câbles, en tête de façade au-dessus de chaque voie (vue éclatée : V posé
-        # sur le haut du bâtiment, côté tronçon 2), deux bras ouverts vers le haut et une lisse entre leurs pointes
-        for dx in (-1, 1):
-            p.barre([xv, H + 0.2, -1.6], [xv + dx * 3.4, H + 5.4, -2.6], 0.3, ORANGE)
-        p.barre([xv - 3.4, H + 5.4, -2.6], [xv + 3.4, H + 5.4, -2.6], 0.22, ORANGE)
-        p.boite([xv, H - 0.6, -1.6], [1.4, 0.8, 1.2], ORANGE, solide=False)
+        p.toit([xv + s * 0.2, H, 7.0], [11.4, 4.6, 17.0], [5.7, 0.0], BARDAGE)
+        p.toit([xv + s * 0.2, H, -1.60], [11.9, 4.8, 0.30], [5.95, 0.0], "brun_sombre", solide=False)
+        p.toit([xv + s * 0.2, H + 0.1, -1.80], [10.2, 4.1, 0.12], [5.1, 0.0], BARDAGE, solide=False)
+        p.boite([xv + s * 0.2, H - 0.3, 7.0], [11.4, 0.3, 17.0], BETON_CLAIR, solide=False)
+        # nacelle de visite dans la baie, sous le pignon, au-dessus du chariot (photo)
+        p.boite([xv, 10.6, 0.2], [6.4, 0.10, 2.0], "galva", solide=False)
+        for zz in (-0.8, 1.2):
+            for h in (0.55, 1.1):
+                p.barre([xv - 3.2, 10.6 + h, zz], [xv + 3.2, 10.6 + h, zz], 0.035, "galva")
+            for k in range(5):
+                p.barre([xv - 3.2 + 1.6 * k, 10.6, zz], [xv - 3.2 + 1.6 * k, 11.7, zz], 0.035, "galva")
     # corps central entre les deux voies (|x| < 6 m : les cabines passent à ± 10 m, ± 3 m), sur poteaux : le milieu du
     # quai reste libre dessous (on y marche, hauteur 3,2 m) ; dalle de béton clair, étage bardé et vitré
     for x in (-5.4, 5.4):
@@ -218,6 +232,8 @@ def depart_t2() -> list:
     p.boite([0, 3.2, 7.0], [11.6, 0.4, 16.0], BETON_CLAIR)
     p.boite([0, 3.6, 7.0], [11.6, H - 3.6, 16.0], BARDAGE)
     p.fenetres([0, 4.6, -1.0], -90.0, 3, 3.4, 2.6, 2.2, "vitre", cadre="acier_sombre", saillie=0.1)
+    p.boite([0, H, 7.2], [10.4, 0.35, 16.6], "neige", solide=False)          # toit plat enneigé entre les pignons (photo)
+    p.boite([0, H - 0.5, -1.2], [10.0, 0.95, 0.35], "brun_sombre", solide=False)
     # balcon filant devant le corps central, garde-corps turquoise
     p.boite([0, 3.2, -2.3], [11.6, 0.4, 2.6], BETON_CLAIR)
     p.garde_droit((-5.8, -3.5), (5.8, -3.5), 3.6, "turquoise")
@@ -296,8 +312,8 @@ def depart_t2() -> list:
 
 SOURCE = (" Gare intermédiaire du Plan de l'Aiguille : deux bâtiments sur le palier commun (arrivée du tronçon 1 en béton"
           " clair à toit à un pan et sous-face de bois, passerelles d'entretien, arcs-guides, échelle, escalier et mât"
-          " d'antennes ; départ du tronçon 2 en bardage nervuré gris beige à deux pignons vitrés, balcon filant, « V »"
-          " orange de sortie des câbles), halle de correspondance entre les quais, deux puits de contrepoids, machinerie"
+          " d'antennes ; départ du tronçon 2 en bardage nervuré gris beige à deux pignons, balcon filant)"
+          ", halle de correspondance entre les quais, deux puits de contrepoids, machinerie"
           " du tronçon 2 à l'étage, terrasse côté aval ; d'après une vue éclatée et deux photographies (références hors"
           " dépôt) ; toutes les cotes ESTIMÉES ; quais du moteur inchangés.")
 

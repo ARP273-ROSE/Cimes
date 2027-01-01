@@ -35,7 +35,10 @@ from gare_plan_aiguille import T1, T2, Y_SALLE, PUITS, PROF_PUITS, H_CABLE, X_PO
 
 DX_CHARIOT = 0.2914                 # le porteur est en dedans de l'axe de la voie (chariot du jeu)
 Y_TRACTEUR = 0.32                   # tracteur sous le porteur
-Z_RENVOI, R_RENVOI = 16.3, 0.30     # poulie de renvoi du tracteur derrière le quai (du nez), son rayon ; câble de 2 cm
+Z_RENVOI, R_RENVOI = 15.4, 1.20     # poulie de renvoi du tracteur derrière le quai (du nez), son rayon ; câble de 2 cm
+ECART = 0.45                        # les porteurs s'écartent d'autant vers l'axe pour laisser monter le tracteur
+S0, S1, S2, S3 = 10.8, 14.0, 17.0, 20.2   # début et fin de l'écart, début et fin du retour (reculs)
+H_CABLE_JEU = 7.86                  # porteur au-dessus du quai (banc_fonds_cables)
 Y_ROUES1 = Y_SALLE + 1.9            # plan de la poulie couchée du tronçon 1
 Y_ROUES2 = Y_SALLE + 3.6            # plan des trois poulies du tronçon 2, au-dessus des brins du tronçon 1 qui passent dessous
 R_DEV = 1.0                         # poulies de déviation (verticales) en tête des colonnes montantes
@@ -92,20 +95,64 @@ class M(list):
         return math.copysign(1.0, s)
 
 
+def ecart(z: float, retour: bool) -> float:
+    """Écart du porteur vers l'axe au recul z : deux courbes douces (12° au plus), chacune couchée sur son sabot."""
+    if z <= S0 or retour and z >= S3:
+        return 0.0
+    if z < S1:
+        return ECART * 0.5 * (1 - math.cos(math.pi * (z - S0) / (S1 - S0)))
+    if z > S2 and retour:
+        return ECART * 0.5 * (1 + math.cos(math.pi * (z - S2) / (S3 - S2)))
+    return ECART
+
+
+def fonds(yr: float, retour: bool, z_fin: float) -> tuple:
+    """Réglages « fond_porteur_* » et « fond_tracteur_* » : le moteur y mène ses câbles, toujours posés sur un organe."""
+    por = [[S0]] + [[round(S0 + (S1 - S0) * k / 8, 3), H_CABLE_JEU, round(ecart(S0 + (S1 - S0) * k / 8, retour), 3)] for k in range(1, 9)]
+    por.append([S2, H_CABLE_JEU, ECART])
+    if retour:
+        por += [[round(S2 + (S3 - S2) * k / 8, 3), H_CABLE_JEU, round(ecart(S2 + (S3 - S2) * k / 8, retour), 3)] for k in range(1, 9)]
+    por.append([round(z_fin, 3), H_CABLE_JEU, 0.0 if retour else ECART])
+    r, yt = R_RENVOI + 0.02, H_CABLE_JEU - Y_TRACTEUR
+    tra = [[Z_RENVOI]]
+    for k in range(1, 11):
+        t = math.radians(9.0 * k)
+        tra.append([round(Z_RENVOI + r * math.sin(t), 3), round(yt + r * (1 - math.cos(t)), 3)])
+    for k in range(0, 9):
+        t = math.radians(90.0 * k / 8)
+        tra.append([round(Z0 - R_DEV * math.cos(t), 3), round(yr - R_DEV + R_DEV * math.sin(t), 3)])
+    return por, tra
+
+
+def sabots(m: M, a: float, retour: bool, plafonds) -> None:
+    """Sabots courbes sous les porteurs déviés, pendus au plafond par des équerres, du côté libre du tracteur."""
+    for sx in (-1.0, 1.0):
+        for z0, z1 in ((S0, S1), (S2, S3)) if retour else ((S0, S1),):
+            pts = [[sx * (a - ecart(z0 + (z1 - z0) * k / 8, retour)), H_CABLE_JEU - 0.10, z0 + (z1 - z0) * k / 8] for k in range(9)]
+            for p, q in zip(pts, pts[1:]):
+                m.barre(p, q, 0.07, "acier_sombre")
+            for k in (1, 4, 7):
+                x, y, z = pts[k]
+                xh = x - sx * 0.34
+                m.barre([x, y, z], [xh, y, z], 0.05, "acier_sombre")
+                m.boite([xh, y - 0.06, z], [0.12, plafonds(z) - y, 0.12], "acier_sombre")
+
+
 def montee(m: M, a: float, yr: float, entre: float, x_ref: float) -> dict:
     """Brins du tracteur à x = ± a (repère de la gare, +z vers le fond) : renvoi derrière le quai, colonne montante,
     poulie de déviation dont le dessus est en yr. Rend {côté : sens en z du brin quand le brin de référence (côté x_ref,
     sens `entre`) va vers l'amont} ; le câble repart de (± a, yr, Z0) vers le fond."""
-    yt = H_CABLE - Y_TRACTEUR
+    yt = H_CABLE_JEU - Y_TRACTEUR
     zr = Z_RENVOI + R_RENVOI + 0.02                 # colonne montante
     sens = {}
     for sx in (-1.0, 1.0):
         x = sx * a
         s = entre if sx == x_ref else -entre
         sens[sx] = s
-        m.poulie([x, yt + R_RENVOI + 0.02, Z_RENVOI], [1, 0, 0], R_RENVOI, [x, yt, Z_RENVOI], [0, 0, s], "acier_gris", l=0.16)
-        for d in (-0.14, 0.14):
-            m.barre([x + d, yt + R_RENVOI, Z_RENVOI], [x + d, Y_SALLE - 0.5, Z_RENVOI], 0.05, "acier_sombre")
+        m.poulie([x, yt + R_RENVOI + 0.02, Z_RENVOI], [1, 0, 0], R_RENVOI, [x, yt, Z_RENVOI], [0, 0, s], "acier_gris", l=0.16, style="trous")
+        for d in (-0.17, 0.17):
+            m.boite([x + d, yt + R_RENVOI - 0.1, Z_RENVOI], [0.10, Y_SALLE - 0.4 - yt - R_RENVOI, 0.18], "acier_sombre")
+        m.barre([x - 0.2, yt + R_RENVOI + 0.02, Z_RENVOI], [x + 0.2, yt + R_RENVOI + 0.02, Z_RENVOI], 0.07, "acier_sombre")
         cd = [x, yr - R_DEV, zr + R_DEV]
         m.poulie(cd, [1, 0, 0], R_DEV, [x, yr, zr + R_DEV], [0, 0, s], "acier_gris", l=0.2)
         for d in (-0.22, 0.22):
@@ -183,18 +230,16 @@ def troncon2() -> M:
     m.barre([10.8, Y_SALLE + 0.5, 25.2], [R + 0.7, yr - 0.3, cc[2]], 0.04, "acier_sombre")
     # porteurs scellés : chaque porteur s'écarte du tracteur derrière le quai, passe sur un sabot et entre dans son
     # massif (fosse scellée, dalle pleine)
-    R_S, Z_S, E = 1.2, 19.3, 0.45
+    sabots(m, a, False, lambda z: 11.6)
+    R_S, Z_S = 1.2, 19.3
     for sx in (-1.0, 1.0):
-        x = sx * a
-        pts = [[x, 13.0], [x, 15.2], [x + sx * E, 15.8], [x + sx * E, 17.1], [x, 17.7], [x, Z_S - R_S]]
-        for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
-            m.barre([x0, H_CABLE, z0], [x1, H_CABLE, z1], 0.025, "cable_machine")
-        arc = [(H_CABLE - R_S + R_S * math.cos(k * math.pi / 12), Z_S - R_S + R_S * math.sin(k * math.pi / 12)) for k in range(7)]
+        x = sx * (a - ECART)
+        arc = [(H_CABLE_JEU - R_S + R_S * math.cos(k * math.pi / 12), Z_S - R_S + R_S * math.sin(k * math.pi / 12)) for k in range(7)]
         for (y0, z0), (y1, z1) in zip(arc, arc[1:]):
             m.barre([x, y0, z0], [x, y1, z1], 0.025, "cable_machine")
             m.barre([x, y0 - 0.13, z0 - 0.05], [x, y1 - 0.13, z1 - 0.05], 0.1, "rose_frein")
-        m.barre([x, H_CABLE - R_S, Z_S], [x, 0.3, Z_S], 0.025, "cable_machine")
-        m.boite([x, 0.0, Z_S - 0.8], [0.7, H_CABLE - R_S - 0.1, 0.9], "beton", solide=True)
+        m.barre([x, H_CABLE_JEU - R_S, Z_S], [x, 0.3, Z_S], 0.025, "cable_machine")
+        m.boite([x, 0.0, Z_S - 0.8], [0.7, H_CABLE_JEU - R_S - 0.1, 0.9], "beton", solide=True)
         m.boite([x, 0.0, Z_S], [2.0, 0.35, 2.0], "beton", solide=True)
     return m
 
@@ -272,13 +317,14 @@ def troncon1() -> M:
     # porteurs à contrepoids : câble de tension (et ses deux câbles de sécurité) depuis le culot du porteur, massif
     # courbe au bord de la fosse, contrepoids qui MONTE quand la cabine creuse le porteur (gain 1 : pas de mouflage)
     R_S = 1.6
+    sabots(m, a, True, lambda z: 14.0 if z < 13.0 else 12.1)
     for sx in (-1, 1):
         x, zp = PUITS[sx][0]
-        ya = H_CABLE - R_S
-        m.boite([x, H_CABLE - 0.12, 17.2], [0.24, 0.24, 0.9], "acier_sombre")
+        ya = H_CABLE_JEU - R_S
+        m.boite([x, H_CABLE_JEU - 0.16, 21.0], [0.24, 0.24, 0.9], "acier_sombre")
         arc = [(ya + R_S * math.cos(k * math.pi / 12), zp - R_S + R_S * math.sin(k * math.pi / 12)) for k in range(7)]
         for dx, r in ((0.0, 0.03), (-0.14, 0.018), (0.14, 0.018)):
-            m.barre([x + dx, H_CABLE, 17.2], [x + dx, H_CABLE, zp - R_S], r, "cable_machine")
+            m.barre([x + dx, H_CABLE_JEU, 21.0], [x + dx, H_CABLE_JEU, zp - R_S], r, "cable_machine")
             for (y0, z0), (y1, z1) in zip(arc, arc[1:]):
                 m.barre([x + dx, y0, z0], [x + dx, y1, z1], r, "cable_machine")
             if dx:
@@ -306,6 +352,12 @@ def main() -> None:
     # physique : motrice du tronçon 2 à l'aval (ici), retour fixe au sommet ; porteurs du tronçon 1 de 51 mm
     d["cables"][T2]["motrice_amont"] = False
     d["cables"][T1]["diametre_porteur"] = 51.0
+    # tracé des câbles derrière les quais ; sans lui le moteur leur donnait le renvoi d'une autre gare
+    d["cables"][T1]["fond_porteur_amont"], d["cables"][T1]["fond_tracteur_amont"] = fonds(Y_ROUES1, True, 20.8)
+    d["cables"][T2]["fond_porteur_aval"], d["cables"][T2]["fond_tracteur_aval"] = fonds(Y_ROUES2, False, 18.1)
+    # guides d'entrée : panneaux de tôle cintrés à l'arrivée du tronçon 1 (photo), tubes au départ du tronçon 2 (ESTIMÉ)
+    d["cables"][T1].update(guide_amont="tole", guide_amont_cotes=[0.3, 3.4, 1.0, 2.5, 3.0], guide_matiere="galva")
+    d["cables"][T2].update(guide_aval="tubes", guide_aval_cotes=[0.0, 3.4, 0.9, 1.9, 2.4])
     # ordre des édifices : celui d'avant (la ligne de service après les deux gares)
     cles = [e["cle"] for e in d["edifices"]]
     if cles.index("gare_plan_service") < cles.index("gare_plan_aiguille_t1"):

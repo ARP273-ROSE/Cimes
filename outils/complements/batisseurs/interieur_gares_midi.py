@@ -130,7 +130,7 @@ for c, x0, x1, z0, z1 in (("gare_plan_aiguille_t1", -8.95, 7.55, -0.6, 13.2), ("
     G(c).a(f="percement", c=[round((x0 + x1) / 2, 2), -0.45, round((z0 + z1) / 2, 2)], t=[round(x1 - x0, 2), 0.9, round(z1 - z0, 2)])
 
 d["matieres"].update({"sol_gare": {"c": [0.50, 0.49, 0.47], "rug": 0.85}, "bande_jaune": {"c": [0.95, 0.74, 0.10], "rug": 0.8},
-                      "bardage_beige": {**{k: v for k, v in d["matieres"]["enduit_beige"].items() if k != "lames"}, "lames": 0.7}})
+                      "bardage_beige": {"c": [0.52, 0.46, 0.41], "rug": 0.75, "lames": 0.35}})
 d["matieres"]["bois_rouge"]["lames"] = 0.32
 COMPLEMENT.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
 print({c: len(ED[c]["pieces"]) for c in ED if c.startswith(("gare_aval", "gare_plan"))}, len(d["matieres"]), "matières")
