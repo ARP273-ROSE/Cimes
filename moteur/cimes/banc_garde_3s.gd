@@ -40,6 +40,14 @@ func _tick() -> void:
 		_t0 = _f
 	if _f < _t0 + 120:
 		return
+	# (une ligne se construit à son tour : sans ses têtes, y_cable sort de son tableau — Oisans, Zermatt)
+	for e in _main.remontees.lignes:
+		var l3: LigneRemontee = e[0]
+		if l3.tricable() and not l3.vaetvient() and (l3._tetes.size() != l3.pylones.size() or not l3.pret):
+			if _f % 600 == 0 or _f == _t0 + 120:
+				_main.aller_a_remontee(l3)
+			if _f < _t0 + 30000:
+				return
 	process_frame.disconnect(_tick)
 	var seules: PackedStringArray = _arg("lignes").split(",", false)
 	var garde: float = float(_arg("garde", "3"))
