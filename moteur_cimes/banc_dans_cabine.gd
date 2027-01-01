@@ -5,6 +5,8 @@
 ##   godot --headless --fixed-fps 60 --path moteur -s cimes/banc_dans_cabine.gd -- --mode=normal --station=X.cimes [--ligne=CLÉ]
 extends SceneTree
 
+const CabineOuverte: GDScript = preload("res://scripts/cabine_ouverte.gd")
+
 var _main: Node = null
 var _f: int = 0
 var _ligne: String = ""
@@ -90,7 +92,10 @@ func _mesurer(v: VehiculeRemontee) -> void:
 		for h in [0.75, 1.05]:
 			for dir in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
 				var o: Vector3 = (e[0] as Vector3) + Vector3(0, h, 0.04)      # (pas pile dans la fente des vantaux)
-				if tm.intersect_segment(o, o + dir * 6.5).is_empty() and not (e[1] in mal):
+				# (cabine ouverte : ni vitre ni porte pleine — être au-dessus de son plancher suffit)
+				var dedans: bool = absf(o.x) < CabineOuverte.DX and absf(o.z) < CabineOuverte.DZ if CabineOuverte.est(v.modele_cabine) \
+					else not tm.intersect_segment(o, o + dir * 6.5).is_empty()
+				if not dedans and not (e[1] in mal):
 					mal.append(e[1])
 	var flanc: float = 0.0
 	for f in v.formes_collision(1.0):

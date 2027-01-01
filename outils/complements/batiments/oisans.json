@@ -47,7 +47,7 @@
   "BATIMENT0000000301376168": {"murs": "crepi#9a9690", "balcons": "aucun"},
   "BATIMENT0000000301375040": {"murs": "bois#a45c30", "bas": "pierre#8e8c84/1", "balcons": "filants#a45c30", "fenetres": "baies", "cotes": "NESO"},
   "BATIMENT0000000301375220": {"murs": "bois#5e3a32", "balcons": "filants#5e3a32"},
-  "BATIMENT0000000301375005": {"murs": "bois#8a5c3c", "balcons": "filants#96643e"},
+  "BATIMENT0000000301375005": {"murs": "bois_vertical#4a382b", "bas": "pierre#8f8a80/1", "fenetres": "bandeaux", "couper": [[[-8246.7, -2026.7], [-8234.1, -2021.3], [-8224.1, -2044.4], [-8236.7, -2049.9]]]},
   "BATIMENT0000000301374983": {"murs": "bois#b0743c", "bas": "crepi#d8d6d0/1", "balcons": "filants#b87a40", "fenetres": "baies", "cotes": "NESO"},
   "BATIMENT0000000301375331": {"murs": "crepi#dcd4c0", "balcons": "filants#b0804c", "fenetres": "baies", "cotes": "NESO"},
   "BATIMENT0000000007831719": {"murs": "bois_vertical#744838", "bas": "crepi#dcd8c8/1", "balcons": "filants#744838", "fenetres": "baies", "cotes": "NESO"},

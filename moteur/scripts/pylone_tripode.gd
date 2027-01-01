@@ -8,12 +8,14 @@ extends RefCounted
 ##   « fut » :      fût effilé de béton peint, traverse près du sommet (pylône bas devant une gare) ;
 ##   « deux_futs » : pylône de compression à deux tubes d'aplomb hors des brins, poutre en I entre eux au-dessus des câbles,
 ##                 passerelle et garde-corps dessus (télésiège à virage de 1983 ; écart des tubes : photo aérienne IGN) ;
+##   « caisson » :  fût carré de tôle soudée, d'aplomb, tête évasée en trapèze, potence en V sous un tube de bout en bout qui
+##                 porte le numéro (début des années 1980) ; « biais » : sur quatre jambes écartées ;
 ##   « suspendu » : la poutre seule, portée par un bâtiment (sortie de gare).
 ## D'après photos (Perdrix, 1974) ; cotes ESTIMÉES, l'écart des deux brins pour étalon.
 
 const Matelas: GDScript = preload("res://scripts/matelas_pylone.gd")
 const InstrumentsVent: GDScript = preload("res://scripts/instruments_vent.gd")
-const FORMES: Array = ["tripode", "portique", "suspendu", "fut", "deux_futs"]
+const FORMES: Array = ["tripode", "portique", "suspendu", "fut", "deux_futs", "caisson"]
 const H_POUTRE: float = 1.55                 # de l'axe des câbles au milieu de la poutre
 const X_JAMBE: float = 1.75                  # de l'axe d'un brin à la jambe, en tête (passage d'une cabine qui balance)
 const EVASE_X: float = 0.15                 # écartement des jambes vers le pied (m par m)
@@ -57,6 +59,8 @@ static func phases(py: PyloneRemontee) -> Array:
 			_portique(py, mat, f)
 		elif fo == "fut":
 			_fut(py, mat, f)
+		elif fo == "caisson":
+			_caisson(py, mat, f)
 		elif fo == "deux_futs":
 			_deux_futs(py, mat, f)
 		else:
@@ -67,7 +71,7 @@ static func phases(py: PyloneRemontee) -> Array:
 			trains.append(py._train_galets(montee)))
 	o.append(func() -> void:
 		for t in trains:
-			if fo in ["tripode", "fut"]:
+			if fo in ["tripode", "fut", "caisson"]:
 				py._train_structure(t)
 				# (consoles et passerelles galvanisées du dessin commun, à la peinture du pylône)
 				if String(f["matiere"]) != "beton":
@@ -174,6 +178,50 @@ static func _fut(py: PyloneRemontee, n: Node3D, f: Dictionary) -> void:
 	_echelle(py, n, Vector3(0, 0.9, 0.24), Vector3(0, h * 0.5, 0.46), Vector3(0, haut, 0.40), "galva_patine" if m == "beton" else m)
 	if py.matelas or bool(f.get("matelas", false)):
 		Matelas.poser(n, Vector3(0, 0, 0), 0.72, 2.0, "matelas_piste")
+
+
+## Fût en caisson soudé, tête en trapèze, potence de décâblage en V reliée par un tube (photos ; cotes ESTIMÉES, la voie pour étalon).
+static func _caisson(py: PyloneRemontee, n: Node3D, f: Dictionary) -> void:
+	var m: String = f["matiere"]
+	var h: float = py.hauteur
+	var xe: float = py.voie * 0.5 - PyloneRemontee.RETRAIT_TRAVERSE
+	var y_col: float = h - 1.15
+	var y_bas: float = 0.0
+	RemonteeKit.boite_en(n, Vector3(1.9, 2.4, 1.7), Vector3(0, -1.0, 0), "beton")
+	if bool(f.get("biais", false)):
+		y_bas = h * 0.52
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				var pied: Vector3 = Vector3(sx * (0.35 + 0.13 * y_bas), 0.0, sz * (0.30 + 0.11 * y_bas))
+				RemonteeKit.poutre(n, pied, Vector3(sx * 0.24, y_bas + 0.3, sz * 0.20), 0.24, 0.24, m, Vector3.BACK)
+				if py.matelas or bool(f.get("matelas", false)):
+					Matelas.poser(n, pied + Vector3(0, 0.2, 0), 0.26, 1.9, "matelas_piste")
+	RemonteeKit.poutre(n, Vector3(0, y_bas, 0), Vector3(0, y_col, 0), 0.78, 0.62, m, Vector3.BACK)
+	RemonteeKit.boite_en(n, Vector3(0.96, 0.07, 0.80), Vector3(0, y_col, 0), m)
+	# tête évasée : deux faces en trapèze et leurs semelles
+	for sx in [-1.0, 1.0]:
+		RemonteeKit.poutre(n, Vector3(sx * 0.22, y_col, 0), Vector3(sx * (xe - 0.28), h - 0.30, 0), 0.52, 0.50, m, Vector3.BACK)
+	RemonteeKit.boite_en(n, Vector3(1.0, 0.80, 0.50), Vector3(0, y_col + 0.45, 0), m)
+	RemonteeKit.boite_en(n, Vector3(2.0 * xe, 0.34, 0.50), Vector3(0, h - 0.17, 0), m)
+	# potence : montants aux bouts, V depuis le milieu, tube de bout en bout, crochets de décâblage
+	var yt: float = h + 2.25
+	RemonteeKit.barre(n, Vector3(-xe - 0.45, yt, 0), Vector3(xe + 0.45, yt, 0), 0.075, m, 10)
+	for sx in [-1.0, 1.0]:
+		RemonteeKit.barre(n, Vector3(sx * 0.95, h, 0), Vector3(sx * (xe + 0.10), yt, 0), 0.06, m, 8)
+		RemonteeKit.barre(n, Vector3(sx * 0.95, h, 0), Vector3(sx * 0.18, yt, 0), 0.05, m, 8)
+		RemonteeKit.barre(n, Vector3(sx * (xe + 0.35), yt, 0), Vector3(sx * (xe + 0.35), yt - 0.75, 0), 0.05, m, 8)
+		RemonteeKit.boite_en(n, Vector3(0.10, 0.12, 0.34), Vector3(sx * (xe + 0.35), yt - 0.80, 0), "galva_patine")
+	# garde-corps bas du milieu de la traverse
+	for sz in [-0.3, 0.3]:
+		for y in [0.55, 1.05]:
+			RemonteeKit.barre(n, Vector3(-0.8, h + y, sz), Vector3(0.8, h + y, sz), 0.02, "galva_patine", 6)
+		for x in [-0.8, 0.0, 0.8]:
+			RemonteeKit.barre(n, Vector3(x, h, sz), Vector3(x, h + 1.05, sz), 0.02, "galva_patine", 6)
+	RemonteeKit.boite_en(n, Vector3(0.44, 0.40, 0.05), Vector3(0, yt + 0.02, 0), "blanc_plaque")
+	_numero(py, n, Vector3(0, yt + 0.02, 0.04), Color(0.06, 0.06, 0.06), 0.0036)
+	_echelle(py, n, Vector3(0, maxf(y_bas, 1.6), 0.33), Vector3(0, h * 0.6, 0.33), Vector3(0, h - 0.1, 0.33), m)
+	if y_bas == 0.0 and (py.matelas or bool(f.get("matelas", false))):
+		Matelas.poser(n, Vector3(0, 0, 0), 0.62, 2.0, "matelas_piste")
 
 
 ## Échelle : le long de la jambe, puis du tronçon haut. `face` : +1 côté aval, −1 côté amont (les points sont donnés côté aval).

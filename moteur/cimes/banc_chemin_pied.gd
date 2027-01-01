@@ -173,7 +173,7 @@ func _tick() -> void:
 				_finir()
 			return
 		for c in _ed.chemins:
-			if _nom == "" or String(c[0]) == _nom:
+			if _nom == "" or String(c[0]) == _nom or (_nom.begins_with("*") and String(c[0]).contains(_nom.substr(1))):
 				_chemins.append(c)
 		_verif("la station porte des chemins à pied", not _chemins.is_empty(), "%d" % _chemins.size())
 		sk.repeche.connect(func() -> void: _repeches += 1)

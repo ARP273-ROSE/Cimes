@@ -219,7 +219,7 @@ func _embarquer(sk: CharacterBody3D) -> void:
 		_verif("arrivé à ski, déchaussé au quai : monté dans une cabine", rm.a_bord[0] == _lg, "après %.1f s, cabine %d" % [_t, int(rm.a_bord[1])])
 		_finir()
 		return
-	if _t > 90.0:
+	if _t > (240.0 if _lg.pulsee() else 90.0):
 		_verif("arrivé à ski, déchaussé au quai : monté dans une cabine", false, "rien en 90 s, en %s" % str((_lg.global_transform.affine_inverse() * sk.global_position).snappedf(0.1)))
 		_finir()
 		return
@@ -230,7 +230,9 @@ func _embarquer(sk: CharacterBody3D) -> void:
 			_lg.vehicule(0).place_assise(0).y, sk.support, sk.embarque])
 	var m: Vector2 = _lg.x_montee_cabine(_lg.longueur_zone(true), "gare_aval")
 	var att: Vector3 = _lg.global_transform * _attente()
-	if _cab < 0:
+	if _lg.pulsee() and not _lg.navette():          # (marche pulsée : on monte dans le train arrêté, à la porte la plus proche)
+		_cab = _cabine_arretee(sk, "gare_aval")
+	elif _cab < 0:
 		for i in range(_lg._vehicules.size()):
 			var z: Array = _lg.zone(float(_lg._vehicules[i][1]))
 			if String(z[0]) == "gare_aval" and float(z[1]) > m.x and float(z[1]) < lerpf(m.x, m.y, 0.6) \
@@ -241,11 +243,32 @@ func _embarquer(sk: CharacterBody3D) -> void:
 		if String(z2[0]) != "gare_aval" or float(z2[1]) > m.y:
 			_cab = -1
 	var but: Vector3 = _lg.vehicule(_cab).global_position if _cab >= 0 else att
+	if _cab >= 0 and _lg.pulsee():
+		but = _vers_porte(sk)
 	var plan: Vector2 = Vector2(but.x - sk.global_position.x, but.z - sk.global_position.z)
 	_photo(sk, plan.length())
 	if plan.length() > 0.25:
 		sk.cam_yaw = atan2(-plan.x, -plan.y)
 		sk.entree = Vector2(0, 1)
+
+
+## Train arrêté (marche pulsée en boucle) : la cabine dont la porte est la plus proche du skieur, −1 si le train roule.
+func _cabine_arretee(sk: CharacterBody3D, gare: String) -> int:
+	var ic: int = -1
+	var pres: float = 5.0
+	for i in range(_lg._vehicules.size() if _lg.vitesse_reelle <= 0.001 else 0):
+		var lp: Vector3 = _lg.vehicule(i).global_transform.affine_inverse() * sk.global_position
+		if String(_lg.zone(float(_lg._vehicules[i][1]))[0]) == gare and absf(lp.x) < 4.0 and absf(lp.z) < pres:
+			pres = absf(lp.z)
+			ic = i
+	return ic
+
+
+## Il longe le quai jusqu'à la porte, puis entre droit.
+func _vers_porte(sk: CharacterBody3D) -> Vector3:
+	var v: Node3D = _lg.vehicule(_cab)
+	var lp: Vector3 = v.global_transform.affine_inverse() * sk.global_position
+	return v.global_transform * Vector3(lp.x, lp.y, 0.0) if absf(lp.z) > 0.2 and absf(lp.x) > 1.0 else v.global_position
 
 
 var _prises: int = 0

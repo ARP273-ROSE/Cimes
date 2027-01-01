@@ -854,7 +854,7 @@ func occupation(montee: bool) -> float:
 ## Girak selon la page ; pinces fixes à Charlannes et à la Meije).
 const CAISSES: Dictionary = {"annees70": "Cabine ACL-Weber de 1974, 6 places (pinces débrayables à vis)",
 	"annees70_vtt": "Cabine ACL-Weber de 1975, 6 places (pince fixe)", "annees70_marine": "Cabine ACL-Weber, 6 places (pince fixe)",
-	"evo6": "Cabine Sigma EVO6, 6 places (pince fixe)"}
+	"evo6": "Cabine Sigma EVO6, 6 places (pince fixe)", "ouverte": "Cabine ouverte, 4 places debout (pince fixe)"}
 
 
 func description() -> String:
@@ -869,6 +869,8 @@ func description() -> String:
 func places_vehicule() -> int:
 	if funitel():
 		return CabineFunitel.places(livree_ligne())
+	if String(reglage("caisse", "")) == "ouverte":
+		return 4
 	if CAISSES.has(String(reglage("caisse", ""))):
 		return 6                              # (banquette sur trois faces, reportages)
 	if pulsee() and not monocable() and famille.begins_with("cabine"):
@@ -3125,6 +3127,8 @@ func demi_interieur() -> Vector2:
 	if pulsee_bicable() and not tricable():
 		# (petite cabine du pulsé : caisse réduite dans le plan)
 		return Vector2(1.15 * VehiculeRemontee.ECH_CAISSE_PULSE.x, 0.80 * VehiculeRemontee.ECH_CAISSE_PULSE.z)
+	if String(reglage("caisse", "")) == "ouverte":
+		return Vector2(VehiculeRemontee.CabineOuverte.DX, VehiculeRemontee.CabineOuverte.DZ)
 	if places_tc() > 0 and not tricable() and not funitel():
 		# (caisse à la taille des places de la fiche)
 		var e: Vector3 = VehiculeRemontee.echelle_places(places_tc())
@@ -4062,6 +4066,9 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	var epoque: String = String(reglage("caisse", ""))
 	if epoque.begins_with("annees70"):
 		v.modele_cabine = VehiculeRemontee.Cabine1974.NOM + epoque.trim_prefix("annees70")
+	elif epoque == "ouverte":
+		v.modele_cabine = VehiculeRemontee.CabineOuverte.NOM
+		v.places_cabine = 4
 	elif epoque == VehiculeRemontee.EVO6 and v.sans_tige:
 		v.famille = "cabine_sigma_symphony"
 		v.modele_cabine = epoque
@@ -4310,7 +4317,7 @@ func _preparer_noyau() -> void:
 	_noyau = null
 	_charges_du_noyau = false
 	if noyau_desactive or not ClassDB.class_exists("NoyauRemontee") or tricable() \
-			or navette() or trainage != null or vaetvient() or not _au_magasin.is_empty() or _vehicules.is_empty() or axe_coude:          # (le noyau juge le brin au signe de x)
+			or navette() or monocable() or trainage != null or vaetvient() or not _au_magasin.is_empty() or _vehicules.is_empty() or axe_coude:          # (le noyau juge le brin au signe de x)
 		return
 	var n: RefCounted = ClassDB.instantiate("NoyauRemontee")
 	if teleski():
@@ -6485,7 +6492,7 @@ func _pas_pulse() -> float:
 func _peupler_pulse() -> void:
 	var n: int = clampi(int(_pulse("trains", 12.0)), 1, 40)
 	var gr: int = clampi(int(_pulse("groupe", 3.0)), 1, 6)
-	var e: float = clampf(_pulse("ecart", 6.0), 3.0, 40.0)
+	var e: float = clampf(_pulse("ecart", 6.0), 1.5, 40.0)
 	var s_arret: float = s_gare(true, longueur_zone(true) * 0.5)
 	var dec0: float = -(gr - 1) * 0.5 * e
 	_pulse_ref = s_arret + dec0
@@ -7571,10 +7578,17 @@ func _placer(i: int) -> void:
 				porte = clampf(minf(x2 - L_FREIN, fin_quai_arret() - x2) / PORTES_ARRET, 0.0, 1.0)
 			if navette():
 				porte = FunitelMarche.porte(self)
+			elif monocable():
+				porte = porte_train()
 		v.portes(porte)
 		if i < _corps.size() and _corps[i] != null:
 			for cs in _corps[i][1]:
 				(cs as CollisionShape3D).disabled = porte > 0.5
+
+
+## Train de cabines qui s'arrête au tour de la roue (gare courte, sans lanceur) : portes ouvertes à l'arrêt, refermées dès qu'il repart.
+func porte_train() -> float:
+	return clampf((0.6 - vitesse_reelle) / 0.5, 0.0, 1.0)
 
 
 ## Axe coudé (pylônes décalés) donné au nuanceur du câble : il juge le brin depuis l'axe, pas depuis x = 0.

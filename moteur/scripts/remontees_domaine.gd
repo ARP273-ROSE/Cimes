@@ -859,7 +859,7 @@ func _poser(D: Dictionary) -> void:
 	if bool(D.get("axe_coude", false)):
 		coude.append(Vector2(0.0, 0.0))
 		for pc in D["pylones"]:
-			coude.append(Vector2(float(pc["d"]), float((pc as Dictionary).get("x", 0.0))))
+			coude.append(Vector2(float(pc["d"]) - maxf(av, 0.0), float((pc as Dictionary).get("x", 0.0))))      # (gare avancée)
 		coude.append(Vector2(L, 0.0))
 	var lat_m: Vector2 = Vector2(-dirh.y, dirh.x)     # +X local du repère de la ligne
 	var d: float = 0.0
@@ -2714,6 +2714,8 @@ func _entrer_cabine(lg: LigneRemontee, p: Vector3) -> bool:
 		var k: int = clampi(int(round(loc.x / 0.40 + 2.5)), 0, 5) if lg.tricable() else v.place_cabine(loc.x)
 		if lg.vaetvient():
 			k = clampi(int(round(loc.z / 1.0)) + 2, 0, 4)
+		elif VehiculeRemontee.CabineOuverte.est(v.modele_cabine):
+			k = VehiculeRemontee.CabineOuverte.place(loc.x, loc.z)
 		elif v.debout():
 			k = clampi(int(round(loc.x / 0.45)) + 2, 0, 4)
 		_asseoir_cabine(lg, i, k, zn, avant)
@@ -2791,6 +2793,8 @@ func ressortie_cabine() -> int:
 		return 0
 	if lg.navette():
 		return (1 if LigneRemontee.FunitelMarche.porte(lg) > 0.9 and lg._pulse_attente > 2.2 else 2) if lg._pulse_attente > 0.0 else 0
+	if lg.monocable():
+		return 1 if lg.porte_train() >= 1.0 else 0
 	var x: float = z[1]
 	var l: float = z[2]
 	# (mêmes portes que LigneRemontee._placer : ouvertes de L_FREIN + 2 m à l − L_FREIN − 2 m ; quai court de
@@ -3591,7 +3595,7 @@ func _suivre_siege() -> void:
 			if lg.tricable():
 				_bord_off.y = -0.035            # debout sur le plancher, plus sur la banquette
 		if _bord_off != Vector3.ZERO:
-			var bx: Vector2 = (v.demi_debout() if not (lg is Funival) else Vector2(1.25, 2.50)) if lg.vaetvient() else (Vector2(1.0, 0.95) if v.debout() else Vector2(1.20, 0.38))
+			var bx: Vector2 = (v.demi_debout() if not (lg is Funival) else Vector2(1.25, 2.50)) if lg.vaetvient() or VehiculeRemontee.CabineOuverte.est(v.modele_cabine) else (Vector2(1.0, 0.95) if v.debout() else Vector2(1.20, 0.38))
 			if sur_toit:
 				bx = Vector2(minf(1.05, bx.x - 0.10), minf(2.35, bx.y - 0.10))          # (en deçà des garde-corps du toit : on ne peut pas tomber)
 			var pq: Vector3 = p0 + _bord_off

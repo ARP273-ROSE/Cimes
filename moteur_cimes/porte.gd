@@ -851,7 +851,7 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# marche pulsée (trains de cabines à pince fixe, arrêts en gare) : {"groupe", "trains", "ecart", "arret", "lent", "acc" (m/s²)}
 		var pu: Variant = (v as Dictionary).get("pulse")
 		if pu is Dictionary:
-			var bornes: Dictionary = {"groupe": [1, 6], "trains": [1, 40], "ecart": [3.0, 40.0], "arret": [0.0, 600.0], "lent": [0.5, 10.0], "acc": [0.1, 1.5]}
+			var bornes: Dictionary = {"groupe": [1, 6], "trains": [1, 40], "ecart": [1.5, 40.0], "arret": [0.0, 600.0], "lent": [0.5, 10.0], "acc": [0.1, 1.5]}
 			var p_ok: Dictionary = {}
 			for k in bornes:
 				var x: Variant = (pu as Dictionary).get(k)
@@ -948,7 +948,7 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 					tetes.append(String(t))
 			if tetes.size() == (tp as Array).size():
 				e["tetes_pylones"] = tetes
-		if (v as Dictionary).get("caisse") is String and String(v["caisse"]) in ["annees70", "annees70_vtt", "annees70_marine", "evo6"]:      # (cabine d'époque : Cabine1974)
+		if (v as Dictionary).get("caisse") is String and String(v["caisse"]) in ["annees70", "annees70_vtt", "annees70_marine", "evo6", "ouverte"]:      # (cabine d'époque : Cabine1974)
 			e["caisse"] = String(v["caisse"])
 		# trains de cabines en dégradé (LigneRemontee._teinte_du_train) : « #caisse#liseré#toit » par cabine
 		var tt: Variant = (v as Dictionary).get("teintes_train")

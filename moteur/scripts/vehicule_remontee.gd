@@ -87,6 +87,7 @@ var modele_cabine: String = ""
 ## Télécabine moderne dessinée (CabineModerne, choisie par la ligne) : skis debout dans les fentes du plancher.
 const CabineModerne: GDScript = preload("res://scripts/cabine_moderne.gd")
 const Cabine1974: GDScript = preload("res://scripts/cabine_1974.gd")
+const CabineOuverte: GDScript = preload("res://scripts/cabine_ouverte.gd")
 var skis_fentes: MultiMeshInstance3D = null
 var pince_a108: bool = false            # pince A-108 (Tommeuses, Bollin, Fresse)
 var teinte: String = ""                # caisse propre à la ligne : "gris", "noire" (sinon, celle de la famille)
@@ -550,6 +551,8 @@ func _fabriquer_pince() -> void:
 		_pince_fixe()
 	elif Cabine1974.est(modele_cabine):
 		Cabine1974.pince(self)
+	elif CabineOuverte.est(modele_cabine):
+		CabineOuverte.pince(self)
 	else:
 		_pince_debrayable()
 
@@ -1085,7 +1088,7 @@ static func logo_elements(fam: String, livree_: String, fx: float) -> Array:
 ## Logos de la ligne sur la caisse finie ; un logo qui tombe sur une porte suit son vantail. (Funitels, et lignes
 ## LogosRemontees.a_part : posés par leur propre modèle.)
 func _poser_logos() -> void:
-	if logos.is_empty() or ecart_funitel > 0.0 or Cabine1974.est(modele_cabine):
+	if logos.is_empty() or ecart_funitel > 0.0 or Cabine1974.est(modele_cabine) or CabineOuverte.est(modele_cabine):
 		return
 	if not cabine:
 		# siège : « bulle », en bas de la vitre, vu de devant, et solidaire d'elle ; « dossier », au dos (côté ESTIMÉ)
@@ -1734,6 +1737,10 @@ func _places_passagers() -> Array:
 		return out
 	if has_method("places_debout"):
 		return call("places_debout")
+	if CabineOuverte.est(modele_cabine):
+		for io in range(4):
+			out.append([Transform3D(Basis.IDENTITY, place_assise(io)), false])
+		return out
 	if famille == "cabine_tph" and nacelle_service:
 		var yn: float = -H_CABLE_NACELLE
 		for iz in range(3):
@@ -1978,10 +1985,13 @@ func poser_passagers(n: int, graine: int) -> void:
 ## `avant` : banquette avant d'une cabine, face à l'arrière (+Z).
 ## Funitel où tout le monde voyage debout (CabineFunitel.FICHES).
 func debout() -> bool:
-	return famille == "cabine_3s" and ecart_funitel > 0.0 and CabineFunitel.debout(teinte)
+	return CabineOuverte.est(modele_cabine) or famille == "cabine_3s" and ecart_funitel > 0.0 and CabineFunitel.debout(teinte)
 
 
 func place_assise(i: int = -1, avant: bool = false) -> Vector3:
+	if CabineOuverte.est(modele_cabine):
+		var qo: Vector2 = CabineOuverte.places()[clampi(i, 0, 3)]
+		return Vector3(qo.x, -h_susp_cabine - 0.10 + CabineOuverte.Y_PL + DY_DEBOUT, qo.y)
 	if famille == "cabine_tph" and nacelle_service:
 		return Vector3(0.0, -H_CABLE_NACELLE, (clampf(float(i if i >= 0 else 1), 0.0, 2.0) - 1.0) * 0.55)
 	if famille == "cabine_tph":
@@ -2087,6 +2097,8 @@ func petite_cabine() -> bool:
 
 ## Échelle de la caisse dans le repère du véhicule (1 sauf la petite cabine du pulsé et les places de la fiche).
 func echelle_caisse() -> Vector3:
+	if CabineOuverte.est(modele_cabine):
+		return CabineOuverte.cotes().ech
 	if petite_cabine():
 		return ECH_CAISSE_PULSE
 	if not _glb_caisse().is_empty():
@@ -2121,6 +2133,8 @@ static func echelle_places(n: int) -> Vector3:
 ## Places par banquette d'une télécabine (5 ; 2 dans la petite cabine du pulsé ; 6 au 3S ; la moitié des places de
 ## la fiche, arrondie au-dessus — 5 places : 3 + 3 —, 5 au-delà de 12 : le reste debout).
 func places_banquette() -> int:
+	if CabineOuverte.est(modele_cabine):
+		return 2
 	if famille == "cabine_3s":
 		return 6
 	if Cabine1974.est(modele_cabine):
@@ -2205,6 +2219,8 @@ func formes_collision(cote_ext: float) -> Array:
 		return f
 	if _a_deux_etages():
 		return CabineDeuxEtages.formes()
+	if CabineOuverte.est(modele_cabine):
+		return CabineOuverte.formes(h_susp_cabine, cote_ext)
 	if famille == "cabine_tph":
 		var yt: float = -h_susp_tph() - 0.08 - 2.70 + 0.12
 		var lz: float = 3.0 if est_ronde(teinte) else 5.6 * CabineMonoporteur.echelle(teinte).z          # (caisse ronde : boîte au diamètre de la caisse)
@@ -2289,6 +2305,8 @@ func demi_porte_cabine() -> float:
 ## Jusqu'où va le milieu du corps d'un passager debout (demi-largeur, demi-longueur) : la caisse vraie, moins ses
 ## épaules. Une boîte de 1,25 × 2,50 m pour toutes les cabines le mettait dehors dans les courtes (01/01/2027).
 func demi_debout() -> Vector2:
+	if CabineOuverte.est(modele_cabine):
+		return CabineOuverte.demi()
 	if famille != "cabine_tph" or nacelle_service or _a_deux_etages():
 		return Vector2(1.25, 2.50)
 	if est_ronde(teinte):
@@ -3303,6 +3321,10 @@ func bulle(t: float) -> void:
 # --- cabines -------------------------------------------------------------------------
 
 func _cabine() -> void:
+	if CabineOuverte.est(modele_cabine):
+		CabineOuverte.suspente(self, h_susp_cabine)
+		CabineOuverte.poser(self, h_susp_cabine)
+		return
 	pivot = _attache_debrayable() if not sans_tige or Cabine1974.est(_glb_caisse()) else A108_PIVOT
 	if not sans_tige:
 		_tige_guidage()
@@ -5643,6 +5665,8 @@ func portes(t: float) -> void:
 	# vantaux déboîtés puis coulissés ; levier de commande et sa tige (CommandesGare, « mécanismes réels »)
 	for p in _portes:
 		CommandesGare.poser_vantail(p[0] as Node3D, p[1] as Vector3, p[2] as Vector3, t)
+		if (p[0] as Node3D).has_meta("battant"):          # (portillon de la cabine ouverte : battant vers le quai)
+			(p[0] as Node3D).rotation.y = float((p[0] as Node3D).get_meta("battant")) * smoothstep(0.0, 1.0, t)
 		if (p[0] as Node3D).has_meta("oeuf_sz"):
 			# (œuf : demi-coque qui pivote sur sa charnière, de son côté)
 			(p[0] as Node3D).rotation.y = -float((p[0] as Node3D).get_meta("oeuf_sz")) * _angle_coque(t)

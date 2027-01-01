@@ -1581,7 +1581,7 @@ static func ecart_proche(lg: LigneRemontee, sh: float, esp: float) -> float:
 ## Écart entre deux véhicules voisins : l'espacement, ou en marche pulsée l'écart des cabines d'un même train (gardé à
 ## l'espacement de la ligne, un joueur restait dessiné dans la cabine voisine de la sienne, 6 m plus loin).
 static func ecart_voisins(lg: LigneRemontee) -> float:
-	return clampf(lg._pulse("ecart", 6.0), 3.0, 40.0) if lg.pulsee() else lg.espacement
+	return clampf(lg._pulse("ecart", 6.0), 1.5, 40.0) if lg.pulsee() else lg.espacement
 
 
 ## Notre véhicule le plus proche de l'abscisse `s` d'une ligne : [indice, distance] ([-1, INF] sans véhicule).

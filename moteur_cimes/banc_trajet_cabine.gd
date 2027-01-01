@@ -132,7 +132,8 @@ func _tick() -> void:
 				if e2.x < -0.05 and e2.z < -0.05:
 					_enfonce = maxf(_enfonce, (ob[1] as Vector3).y + (ob[0] as Vector3).y * 0.5 - l2.y)
 			if _t > 14.0 or not rm.a_bord.is_empty():
-				_verif("masse du milieu infranchissable", not _dans, "arrêté en %s ; touche %s" % [str(l2.snappedf(0.1)), _heurte()])
+				if String(_lg.reglage("gare_batie", "")) == "":          # (gare dessinée à part : on passe derrière sa roue)
+					_verif("masse du milieu infranchissable", not _dans, "arrêté en %s ; touche %s" % [str(l2.snappedf(0.1)), _heurte()])
 				_verif("tapis et pupitre : on ne passe pas dedans", _enfonce < 0.08, "pieds au pire %.2f m sous le dessus" % _enfonce)
 				if not rm.a_bord.is_empty():
 					print("       (monté dans la cabine %d en traversant la voie)" % int(rm.a_bord[1]))
@@ -153,12 +154,18 @@ func _tick() -> void:
 				_porte()
 				_depart()
 				return
-			if _t > 120.0:
+			if _t > (240.0 if _lg.pulsee() else 120.0):
 				_verif("descente : monté dans une cabine", false, "rien en 120 s, en %s" % str(_loc(sk.global_position).snappedf(0.1)))
 				_finir()
 				return
 			var m: Vector2 = _lg.x_montee_cabine(_lg.longueur_zone(false), "gare_amont")
-			if _cab < 0:
+			if _lg.pulsee() and not _lg.navette():
+				_cab = _cabine_arretee(sk, "gare_amont")
+				if _cab >= 0:
+					_avant = _lg.vehicule(_cab).global_transform.affine_inverse() * sk.global_position
+					_marcher(sk, _vers_porte(sk))
+					return
+			elif _cab < 0:
 				for i in range(_lg._vehicules.size()):
 					var z: Array = _lg.zone(float(_lg._vehicules[i][1]))
 					if String(z[0]) == "gare_amont" and float(z[1]) > m.x and float(z[1]) < lerpf(m.x, m.y, 0.6) \

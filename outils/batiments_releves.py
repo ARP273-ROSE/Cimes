@@ -227,6 +227,9 @@ def relever(lieu, zone, compl):
             continue
         dx, dz, note, note0 = (0.0, 0.0, 0.0, 0.0) if estime else V.recaler(poly, mnh, x0, z0)
         poly = poly.simplify(0.3)
+        for trou in (f or {}).get('couper', []):       # (halle de remontée sous le même toit : un édifice la dessine ; contour [x, z] du jeu)
+            reste = poly.difference(V.Polygon(trou))
+            poly = max(getattr(reste, 'geoms', [reste]), key=lambda g: g.area)
         s = (slice(int((b - z0) / PAS), int((d - z0) / PAS) + 1), slice(int((a - x0) / PAS), int((c - x0) / PAS) + 1))
         px, pz, ph, pm = (t[s].ravel().astype(float) for t in (gx, gz, mns, mnh))
         dedans = V._dans(poly, px, pz) & np.isfinite(ph) & np.isfinite(pm)

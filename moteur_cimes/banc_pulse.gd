@@ -184,7 +184,7 @@ func _tick() -> void:
 			_mesurer_tracteur()
 	if _f - _t_mes > 60 * _duree:
 		# (à quai, chaque arrêt dure ARRET_PULSE_MAX s : un arrêt compté suffit)
-		_ok = _ok and _arrets >= (1 if _quai else 2) and _vmax > 6.5
+		_ok = _ok and _arrets >= (1 if _quai else 2) and _vmax > minf(6.5, 0.9 * float(_lg.vitesse))
 		if _quai:
 			var bon: bool = _arrets_quai > 0 and _pire_quai <= 1.5
 			print("%s à quai : %d arrêts suivis, écart maxi annonce − départ réel %.2f s" % ["[OK]  " if bon else "[ECHEC]", _arrets_quai, _pire_quai])
@@ -227,7 +227,7 @@ func _controler_places() -> void:
 	var v0: VehiculeRemontee = vs[0][0]
 	v0.poser_passagers(50, 3)
 	var pax: int = int(v0.get("_pax_places"))
-	var ok: bool = v0.places == 4 and int(_lg.call("places_vehicule")) == 4 and pax == 4 and v0.petite_cabine()
+	var ok: bool = v0.places == 4 and int(_lg.call("places_vehicule")) == 4 and pax == 4 and (v0.petite_cabine() or String(v0.modele_cabine) == "cabine_ouverte")
 	print("  places : véhicule %d, ligne %d, passagers dessinés %d, par banquette %d, petite cabine %s, intérieur %s — %s" % [
 		v0.places, int(_lg.call("places_vehicule")), pax, v0.places_banquette(), str(v0.petite_cabine()),
 		str(_lg.call("demi_interieur")), "OK" if ok else "ECHEC"])
