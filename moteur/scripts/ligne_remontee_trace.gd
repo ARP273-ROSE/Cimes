@@ -2202,7 +2202,7 @@ func _preparer_nez() -> void:
 	var L: float = longueur_h()
 	_pylones_de_nez(L)
 	var e: float = 6.0
-	var p_a: float = atan2(y_cable(e) - y_cable(0.0), e)
+	var p_a: float = atan2(y_cable(e) - y_cable(0.0), e) - pente_quai_aval()
 	var p_b: float = atan2(y_cable(L) - y_cable(L - e), e)
 	# un pylône juste à la sortie de la gare fait le raccord : pas de batterie en plus. TSF : s'il n'a pas pu rester
 	# à hauteur de gare (relevé pour la garde au sol), le câble y sortait en pente sans un galet — angle fantôme
@@ -2414,7 +2414,7 @@ func _demi_batterie(dev: float) -> float:
 func _pente_nez(aval: bool, montee: bool) -> float:
 	var L: float = longueur_h()
 	if aval:
-		return (_y_chainette(_h_nez[0] + 0.5, montee) - _y_nez(true)) / 0.5
+		return (_y_chainette(_h_nez[0] + 0.5, montee) - _y_nez(true)) / 0.5 - pente_quai_aval()
 	return (_y_chainette(L - _h_nez[1] - 0.5, montee) - _y_nez(false)) / 0.5
 
 
@@ -2622,7 +2622,7 @@ func _y_cable_brut(d: float, montee: bool = true) -> float:
 	var h: float = _h_nez[0]
 	if h > 0.0 and d < 2.0 * h:
 		var x1: float = 2.0 * h
-		return _hermite(maxf(d, 0.0) / x1, terrain(0.0) + H_CABLE_GARE, _y_chainette(x1, montee), 0.0,
+		return _hermite(maxf(d, 0.0) / x1, terrain(0.0) + H_CABLE_GARE, _y_chainette(x1, montee), pente_quai_aval(),
 			_pente_chainette(x1 + 0.25, montee), x1)
 	h = _h_nez[1]
 	if h > 0.0 and L - d < 2.0 * h:
@@ -3249,7 +3249,7 @@ var nav: Dictionary = {}
 ## Va-et-vient à câble continu : deux trains à pinces serrées, un par voie, funitel ou télécabine monocâble (les autres
 ## funitels sont débrayables, en boucle).
 func navette() -> bool:
-	return (famille == "cabine_funitel" or monocable()) and bool((reglage("pulse", {}) as Dictionary).get("va_et_vient", false))
+	return famille.begins_with("cabine") and bool((reglage("pulse", {}) as Dictionary).get("va_et_vient", false))
 
 
 ## Trains de cabines à pinces serrées sur l'UNIQUE câble, porteur et tracteur à la fois (réglage « pulse.monocable ») : ni
@@ -3261,7 +3261,13 @@ func monocable() -> bool:
 ## Quai entre les deux voies d'un va-et-vient (réglage « quai_central ») : caisses tournées d'un demi-tour sous leur suspente,
 ## portes vers l'intérieur de la boucle.
 func quai_central() -> bool:
-	return navette() and monocable() and bool(reglage("quai_central", false))
+	return navette() and famille != "cabine_funitel" and bool(reglage("quai_central", false))
+
+
+## Quai aval en pente d'un va-et-vient (réglage « pente_quai_aval », m/m) : le câble garde cette pente du nez au fond de la gare,
+## les cabines d'un train s'arrêtent en escalier, chacune devant son palier.
+func pente_quai_aval() -> float:
+	return float(reglage("pente_quai_aval", 0.0)) if navette() else 0.0
 
 
 ## Du point d'embarquement à la place d'attente sur le quai (m, vers l'extérieur de la voie) : déjà dessus au quai central.

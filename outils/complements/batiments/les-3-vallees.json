@@ -72,6 +72,8 @@
   "tania_rouge": {"murs": "bois#844434", "bas": "pierre#7c7a74/1", "balcons": "filants#5a4038", "haut": "crepi#e2e0da/1"}
  },
  "batiments": {
+  "BATIMENT0000000012734906": {"supprimer": true},
+  "BATIMENT0000000295084591": {"supprimer": true},
   "BATIMENT0000000012746094": "hangar_metal",
   "BATIMENT0000000129525449": "immeuble_blanc_bois",
   "BATIMENT0000000129525450": {"base": "chalet_brun", "murs": "bois#7d4a30"},

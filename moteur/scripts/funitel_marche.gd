@@ -27,7 +27,7 @@ static func groupe(lg: LigneRemontee) -> int:
 
 
 static func ecart(lg: LigneRemontee) -> float:
-	return clampf(lg._pulse("ecart", 4.2), 3.4, 12.0)
+	return clampf(lg._pulse("ecart", 4.2), 2.4 if lg.pulsee_bicable() else 3.4, 12.0)
 
 
 ## Du nez de la gare au milieu du train à quai (m) : le train au fond de la partie droite.
@@ -62,6 +62,9 @@ static func habiller(lg: LigneRemontee, v: VehiculeRemontee) -> void:
 	if i >= (lg.nav.get("dec", []) as Array).size():
 		return
 	var gr: int = groupe(lg)
+	if gr > 1 and lg.pulsee_bicable():
+		v.ecart_train = ecart(lg)
+		v.bout_train = 1 if i % gr == 0 else (-1 if i % gr == gr - 1 else 0)
 	if i >= gr:
 		v.teinte = String(lg.reglage("livree_b", v.teinte))
 	if bool((lg.reglage("pulse", {}) as Dictionary).get("lie", false)):
@@ -174,7 +177,7 @@ static func _quai(lg: LigneRemontee, delta: float) -> void:
 		or lg._pulse_t_arret < LigneRemontee.ARRET_PULSE_MAX and lg._joueur_quai_pulse())
 	if lg._pulse_attente > T_FIN or not retenu:
 		lg._pulse_attente -= delta
-		if lg._pulse_attente <= T_FIN and retenu:
+		if lg._pulse_attente <= T_RETENU and retenu:      # (tenu là : redescendue à T_FIN entre deux, elle refusait de monter deux fois sur trois)
 			lg._pulse_attente = T_RETENU
 	n["porte"] = move_toward(float(n["porte"]), 1.0 if lg._pulse_attente > T_FIN else 0.0, delta / T_PORTE)
 	if lg._pulse_attente <= 0.0:

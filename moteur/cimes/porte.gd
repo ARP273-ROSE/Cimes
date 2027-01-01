@@ -916,6 +916,14 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 		# (quai entre les deux voies : les portes des cabines s'ouvrent vers l'intérieur de la boucle)
 		if (v as Dictionary).get("quai_central") is bool:
 			e["quai_central"] = v["quai_central"]
+		# (va-et-vient : pente du quai de la gare aval, le câble la suit)
+		if _nombre_dans((v as Dictionary).get("pente_quai_aval"), 0.0, 0.35):
+			e["pente_quai_aval"] = float(v["pente_quai_aval"])
+		# (va-et-vient : motrice dans un abri derrière la gare amont, [recul depuis le nez, hauteur, diamètre] en m)
+		var m_d: Variant = (v as Dictionary).get("motrice_deportee")
+		if m_d is Array and (m_d as Array).size() == 3 and _nombre_dans(m_d[0], 12.0, 90.0) and _nombre_dans(m_d[1], -20.0, 20.0) \
+				and _nombre_dans(m_d[2], 0.8, 6.0):
+			e["motrice_deportee"] = [float(m_d[0]), float(m_d[1]), float(m_d[2])]
 		# (ligne pulsée à câble porteur : roue et charpente du rail dessinées par la gare bâtie)
 		if (v as Dictionary).get("machines_baties") is bool:
 			e["machines_baties"] = v["machines_baties"]

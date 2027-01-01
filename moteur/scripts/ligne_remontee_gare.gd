@@ -747,7 +747,7 @@ func _gare(aval: bool) -> void:
 	var l_th: float = 2.0 * l_gare + PI * voie * 0.5
 	# (télésièges : plus de bande jaune, c'est le tapis et son « STOP » qui marquent l'arrêt — demande
 	# d'utilisateur du 06/11/2026)
-	if famille.begins_with("cabine") and not (monocable() and String(reglage("gare_batie", "")) in ["les_deux", "aval" if aval else "amont"]) and not GareTcdModerne.quai_releve(self) and GareFunitel.fiche(self, aval).is_empty():
+	if famille.begins_with("cabine") and not ((monocable() or machines_baties()) and String(reglage("gare_batie", "")) in ["les_deux", "aval" if aval else "amont"]) and not GareTcdModerne.quai_releve(self) and GareFunitel.fiche(self, aval).is_empty():
 		# (seuil de 5 cm, pied sous le sol : confondu avec le relief à 2 cm)
 		RemonteeKit.boite_en(g, Vector3(voie * 0.5 + 0.8, 0.15, 0.12), Vector3(xb * 0.6, -0.025, znez + signf(dz) * (l_th - x_arret(l_th) + 0.5)), "jaune_securite")
 	# (funitel : la seconde poulie aussi hors de la fusion — fondue dans le maillage fixe de la gare, son nœud tournait
@@ -1976,6 +1976,8 @@ func _collisions_fixes() -> void:
 			for e in TeleskiGare.new(self).collisions(aval):
 				boite.call(e[0], e[1])
 			continue
+		if navette() and machines_baties():
+			continue          # (quai, sol, mâts et roue : ceux de l'édifice, avec leurs collisions)
 		var tal: CollisionShape3D = CollisionShape3D.new()
 		var cc: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
 		# (calculé à la construction de la gare, qui le garde)
@@ -3167,7 +3169,7 @@ func _rail_pulse() -> void:
 		var l: float = longueur_zone(aval)
 		var rail: PackedVector3Array = PackedVector3Array()
 		var x: float = -1.0
-		while x <= l + 1.0:
+		while x <= (l_gare if navette() else l + 1.0):
 			# (dessus du rail au niveau du dessus du porteur : les galets roulent dessus, ils y entraient de 26 mm)
 			rail.append(point(s0 + x)[0] + Vector3(0, DY_PORTEUR_PULSE - 0.05 + R_PORTEUR_PULSE, 0))
 			x += 0.5
@@ -3261,6 +3263,8 @@ func _batterie_gare(aval: bool) -> void:
 	var h: float = _h_nez[0] if aval else _h_nez[1]
 	if h <= 0.0:
 		return
+	if navette() and machines_baties():
+		return                    # (les galets du portique dessiné portent le câble)
 	if gares_1976():
 		return                    # (les rails de PyloneTph1976 partent du nez en bas ; en haut le câble arrive à plat du dernier sabot)
 	if aval and pulsee() and not funitel() and String(reglage("pylones", "")) == "chevalet_1975":

@@ -121,6 +121,9 @@ var lien: Vector2 = Vector2.ZERO
 var ressort_pince: String = ""
 ## Cabine sans tige de guidage ni roulement (télécabine pulsée : pince fixe sous le chariot, LigneRemontee.chariot_pulse).
 var sans_tige: bool = false
+var bout_train: int = 0                      # (va-et-vient : cabine du bout du train, côté −z ou +z ; 0 au milieu)
+var ecart_train: float = 0.0                 # m entre deux cabines du train
+var grande_pulsee: bool = false              # (va-et-vient à câble porteur : cabine à la taille de la fiche, pas la petite du pulsé)
 ## Petite cabine de la télécabine pulsée (Panoramic Mont-Blanc) : Omega III de 4 places d'après photographies, caisse
 ## de l'Omega IV réduite dans le plan (plancher et quai inchangés) ; deux banquettes de 2 places face à face. Places :
 ## 4 (remontees-mecaniques.net, reportage 2451 : 12 trains de 3 cabines de 4 places). Réduction ESTIMÉE sur photos.
@@ -361,7 +364,7 @@ static func _ranger_modele(cle: String, md: Array) -> void:
 ## Midi pouvait copier la cabine à deux porteurs d'une autre ligne construite avant elle, à 35 cm de son câble — 30/12/2026)
 func _type() -> String:
 	return "%s|%s|%s|%s|%s|%s|%s|%s" % [famille, str(miroir), livree, teinte, str(pince_a108), style_tph, str(cote_tph), lieu] \
-		+ ("|pulse" if sans_tige else "") + ("|%d" % places_cabine if places_cabine > 0 else "") + ("|2e" if deux_etages else "") \
+		+ ("|pulse" if sans_tige else "") + ("|grande%d%.1f" % [bout_train, ecart_train] if grande_pulsee else "") + ("|%d" % places_cabine if places_cabine > 0 else "") + ("|2e" if deux_etages else "") \
 		+ ("|hs%.2f" % h_susp_cabine if h_susp_cabine != H_SUSP_CABINE else "") \
 		+ ("|sans_porte_skis" if sans_porte_skis else "") \
 		+ ("|sans_inscription" if famille == "cabine_tph" and not inscription_tph else "") \
@@ -2092,7 +2095,7 @@ const EVO6: String = "evo6"
 
 ## Petite cabine de télécabine pulsée (caisse réduite, PLACES_PULSE places).
 func petite_cabine() -> bool:
-	return sans_tige and famille.begins_with("cabine") and famille != "cabine_3s" and famille != "cabine_tph" and not Cabine1974.est(modele_cabine) and modele_cabine != EVO6
+	return sans_tige and not grande_pulsee and famille.begins_with("cabine") and famille != "cabine_3s" and famille != "cabine_tph" and not Cabine1974.est(modele_cabine) and modele_cabine != EVO6
 
 
 ## Échelle de la caisse dans le repère du véhicule (1 sauf la petite cabine du pulsé et les places de la fiche).

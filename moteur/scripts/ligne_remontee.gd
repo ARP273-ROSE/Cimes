@@ -419,7 +419,7 @@ func _reglages_trace() -> void:
 		if GareTcdModerne.quai_releve(self):
 			H_CABLE_GARE += GareTcdModerne.RELEVE      # (quai au-dessus de sa fosse)
 	l_gare = l_gare_pour(famille)
-	if monocable():
+	if monocable() or navette() and not funitel():
 		l_gare = float(reglage("longueur_gare", l_gare))      # (ni lanceur ni ralentisseur : du nez à la roue, la place d'un train)
 	# gare à tapis roulants et rampes (réglage « trainage ») : le câble passe plus bas que le rail des quais
 	if trainage == null and famille.begins_with("cabine") and reglage("trainage", null) is Dictionary:
@@ -873,7 +873,7 @@ func places_vehicule() -> int:
 		return 4
 	if CAISSES.has(String(reglage("caisse", ""))):
 		return 6                              # (banquette sur trois faces, reportages)
-	if pulsee() and not monocable() and famille.begins_with("cabine"):
+	if pulsee() and not monocable() and not navette() and famille.begins_with("cabine"):
 		return VehiculeRemontee.PLACES_PULSE          # (petite cabine du pulsé : VehiculeRemontee.petite_cabine)
 	if places_tc() > 0:
 		return places_tc()
@@ -2053,10 +2053,11 @@ func _boucle_gare_aval(xm: float, xd: float, ya: float, R: float) -> void:
 	var s0: float = 0.0
 	if not roues_fixes(true).is_empty():
 		for q in trace_roues_fixes(true):
-			_ajouter(Vector3(signf(xd) * q.x, ya, q.y))
+			_ajouter(Vector3(signf(xd) * q.x, ya - pente_quai_aval() * minf(q.y, l_gare), q.y))
 		_zones.append([s0, _longueur(), "gare_aval"])
 		return
 	_ajouter(Vector3(xd, ya, 0.0))
+	ya -= pente_quai_aval() * l_gare           # (quai en pente : le câble descend vers le fond, du nez à la roue)
 	var Rt: float = rayon_tour(true)
 	var evase: bool = Rt > R + 0.001
 	if evase:
@@ -2075,7 +2076,7 @@ func _boucle_gare_aval(xm: float, xd: float, ya: float, R: float) -> void:
 			_ajouter(Vector3(signf(xm) * lerpf(Rt, R, smoothstep(0.0, 1.0, k / 12.0)), ya, ze2))
 	else:
 		_ajouter(Vector3(xm, ya, l_gare))
-	_ajouter(Vector3(xm, ya, 0.0))
+	_ajouter(Vector3(xm, ya + pente_quai_aval() * l_gare, 0.0))
 	_zones.append([s0, _longueur(), "gare_aval"])
 
 
@@ -3124,7 +3125,7 @@ const V_EMBARQUEMENT_3S: float = 0.5
 
 ## Demi-dimensions intérieures (travers, long) d'une cabine, pour y entrer.
 func demi_interieur() -> Vector2:
-	if pulsee_bicable() and not tricable():
+	if pulsee_bicable() and not tricable() and not navette():
 		# (petite cabine du pulsé : caisse réduite dans le plan)
 		return Vector2(1.15 * VehiculeRemontee.ECH_CAISSE_PULSE.x, 0.80 * VehiculeRemontee.ECH_CAISSE_PULSE.z)
 	if String(reglage("caisse", "")) == "ouverte":
@@ -3536,7 +3537,7 @@ func _trace_funitel(aval: bool, sx: float, y0: float) -> PackedVector3Array:
 
 func _boucles_tracteur(pts: PackedVector3Array) -> Array:
 	if not funitel():
-		return [pts]
+		return [_vers_motrice(pts)]
 	if Renvoi.voulu(self):
 		return [Renvoi.boucle(self, pts)]          # (un seul câble, deux boucles)
 	var L: float = longueur_h()
@@ -3553,6 +3554,37 @@ func _boucles_tracteur(pts: PackedVector3Array) -> Array:
 			q[i] = p + Vector3(k * e_funitel() * 0.5, dy, 0.0)
 		out.append(q)
 	return out
+
+
+## Va-et-vient dont la motrice est dans un abri derrière la gare amont (réglage « motrice_deportee » : recul depuis le nez,
+## hauteur par rapport au câble de la gare, diamètre, en m) : le tracteur dessiné quitte les voies au fond de la gare et se
+## resserre jusqu'à la poulie ; les cabines n'y vont pas, leur boucle n'est pas changée.
+func _vers_motrice(pts: PackedVector3Array) -> PackedVector3Array:
+	var m: Array = reglage("motrice_deportee", [])
+	if m.size() != 3 or not navette():
+		return pts
+	var L: float = longueur_h()
+	var q: PackedVector3Array = PackedVector3Array()
+	var fait: bool = false
+	for p in pts:
+		if -L - p.z <= l_gare - 0.01:
+			q.append(p)
+			continue
+		if fait:
+			continue
+		fait = true
+		var y: float = q[q.size() - 1].y
+		var sx: float = signf(q[q.size() - 1].x)
+		var r: float = float(m[2]) * 0.5
+		for cote in [1.0, -1.0]:
+			if cote < 0.0:
+				for k in range(1, 24):
+					var a: float = PI * float(k) / 24.0
+					q.append(Vector3(sx * r * cos(a), y + float(m[1]), -L - float(m[0]) - r * sin(a)))
+			for k in range(0, 9):
+				var u: float = float(k if cote > 0.0 else 8 - k) / 8.0
+				q.append(Vector3(sx * cote * lerpf(voie * 0.5, r, u), y + float(m[1]) * u, -L - lerpf(l_gare, float(m[0]), u)))
+	return q
 
 
 ## Longueur d'un morceau de câble dessiné (m). La portée d'affichage d'un objet se compte depuis le centre de sa boîte :
@@ -3951,6 +3983,9 @@ static func chariot_pulse(v: VehiculeRemontee, dessous_libre: bool = false) -> v
 	if VehiculeRemontee.Cabine1974.est(v.modele_cabine) or v.modele_cabine == VehiculeRemontee.EVO6:
 		VehiculeRemontee.Cabine1974.chariot(v, ch, DY_PORTEUR_PULSE, R_PORTEUR_PULSE)
 		return
+	if v.grande_pulsee:
+		_chariot_navette(v, ch)
+		return
 	# deux galets au-dessus du porteur, l'un derrière l'autre (Ø ≈ 0,3 m, ESTIMÉ). Chariot, flasques et pince SOMBRES
 	# et sans reflet métallique (photos et vidéos de la ligne : chariots noirs ; retour d'essai du 15/12/2026 : gris
 	# clair et métal à 0,3-0,85, ils renvoyaient le ciel et paraissaient blancs sur la page web)
@@ -3967,6 +4002,43 @@ static func chariot_pulse(v: VehiculeRemontee, dessous_libre: bool = false) -> v
 	# pince fixe : mâchoires serrées sur le tracteur, sous le milieu des galets
 	# (ligne à sabot dessiné par un édifice : rien sous le câble, la pince passe sur ses galets sans entrer dedans)
 	RemonteeKit.boite_en(ch, Vector3(0.10, 0.085 if dessous_libre else 0.12, 0.30), Vector3(0.035, 0.0175 if dessous_libre else 0.0, 0), "noir_mat")
+
+
+## Chariot à deux galets écartés d'un va-et-vient à câble porteur (photos d'un va-et-vient Poma à trains de trois cabines) :
+## bras gris clair, roues à demi sorties, plaque en demi-lune au droit de la suspente ; capot des collecteurs électriques
+## sur les chariots des bouts du train, câble souple d'une suspente à l'autre. Cotes ESTIMÉES à l'échelle des cabines.
+static func _chariot_navette(v: VehiculeRemontee, ch: Node3D) -> void:
+	const RG: float = 0.17
+	const DZ: float = 0.40
+	var yg: float = DY_PORTEUR_PULSE + R_PORTEUR_PULSE + RG
+	var bas: float = DY_PORTEUR_PULSE + 0.07
+	for zg in [-DZ, DZ]:
+		RemonteeKit.barre(ch, Vector3(-0.035, yg, zg), Vector3(0.035, yg, zg), RG, "caoutchouc", 18)
+		for x in [-0.045, 0.035]:
+			RemonteeKit.barre(ch, Vector3(x, yg, zg), Vector3(x + 0.01, yg, zg), RG - 0.035, "galva", 18)
+		RemonteeKit.barre(ch, Vector3(-0.10, yg, zg), Vector3(0.11, yg, zg), 0.028, "acier", 10)
+	for x in [-0.085, 0.085]:
+		RemonteeKit.boite_en(ch, Vector3(0.022, 0.13, 2.0 * DZ + 0.24), Vector3(x, yg - 0.045, 0), "galva")
+		for k in range(7):                       # demi-lune boulonnée
+			var a: float = PI * (float(k) + 0.5) / 7.0
+			RemonteeKit.boite_en(ch, Vector3(0.018, 0.16 + 0.15 * sin(a), 0.075), Vector3(x * 1.2, bas + 0.06 + 0.075 * sin(a), -0.225 * cos(a)), "galva")
+	# montant derrière les deux câbles jusqu'à la pince, mâchoires serrées sur le tracteur
+	RemonteeKit.boite_en(ch, Vector3(0.03, yg + 0.06, 0.16), Vector3(0.100, (yg - 0.10) * 0.5, 0), "galva")
+	RemonteeKit.boite_en(ch, Vector3(0.10, 0.085, 0.34), Vector3(0.040, 0.0175, 0), "acier")
+	if v.bout_train != 0:
+		var s: float = float(v.bout_train)
+		RemonteeKit.boite_en(ch, Vector3(0.24, 0.03, 0.44), Vector3(0.0, yg + 0.36, s * (DZ + 0.12)), "galva")
+		RemonteeKit.boite_en(ch, Vector3(0.24, 0.30, 0.03), Vector3(0.0, yg + 0.22, s * (DZ + 0.33)), "galva")
+		RemonteeKit.boite_en(ch, Vector3(0.10, 0.12, 0.20), Vector3(0.0, yg + 0.27, s * (DZ + 0.14)), "noir_mat")
+	# câble électrique vers les cabines voisines : chacune en porte la moitié, jusqu'au creux
+	for s2 in [-1.0, 1.0]:
+		if v.ecart_train <= 0.0 or float(v.bout_train) == s2:
+			continue
+		var pts: PackedVector3Array = PackedVector3Array()
+		for k in range(7):
+			var u: float = float(k) / 6.0
+			pts.append(Vector3(0.30, -0.62 - 0.34 * (1.0 - pow(1.0 - u, 2.0)), s2 * (0.06 + (v.ecart_train * 0.5 - 0.06) * u)))
+		RemonteeKit.tube(ch, pts, 0.016, "noir_mat", 6)
 
 
 const A108_PIVOT_PULSE: Vector3 = VehiculeRemontee.A108_PIVOT
@@ -4052,6 +4124,7 @@ func _ajouter_vehicule(s: float, magasin: bool = false) -> void:
 	if navette():
 		FunitelMarche.habiller(self, v)
 	v.sans_tige = pulsee_bicable()
+	v.grande_pulsee = navette()
 	v.sans_porte_skis = String(name) in DonneesStation.table("SANS_PORTE_SKIS")
 	v.places_cabine = places_tc()
 	v.pince_a108 = String(name) in DonneesStation.table("LIGNES_A108")
@@ -4125,6 +4198,12 @@ func _numeroter_vehicules() -> void:
 			var t: Variant = nos[k]
 			nos[k] = nos[j]
 			nos[j] = t
+	if navette() and pulsee_bicable() and FunitelMarche.groupe(self) > 1:
+		# (numéros lus sur les cabines d'un va-et-vient : la dizaine est celle de la voie — 1 à gauche, 2 à droite en montant —,
+		# l'unité le rang dans le train)
+		var gr: int = FunitelMarche.groupe(self)
+		for k in range(n):
+			nos[n - 1 - k] = 10 * (2 if (k < gr) == sens_droite else 1) + gr - k % gr
 	for i in range(n):
 		var v: VehiculeRemontee = _vehicules[i][0]
 		# (les véhicules sont posés le long de la boucle dans le sens de la marche : le suivant à passer en gare est le
