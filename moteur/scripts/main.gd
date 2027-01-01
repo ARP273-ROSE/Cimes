@@ -764,6 +764,13 @@ func _build_meteo() -> void:
 	var mn: MeteoNeige = MeteoNeige.new()
 	mn.main = self
 	add_child(mn)
+	var mp: MeteoNeige = MeteoNeige.new()          # (pluie et grésil : le même nœud, d'autres gouttes)
+	mp.main = self
+	mp.genre = "pluie"
+	add_child(mp)
+	var mo: MeteoOrage = MeteoOrage.new()
+	mo.main = self
+	add_child(mo)
 	var ns: Node3D = preload("res://scripts/neige_soufflee.gd").new()
 	ns.main = self
 	add_child(ns)
@@ -2278,7 +2285,9 @@ func _pique_meteo() -> void:
 	var res: float = Meteo.ressenti(temp, air)
 	var neige: bool = Meteo.a_altitude("neige", p.y) > 0.3
 	var cle: String = ""
-	if abri == "toit":
+	if Meteo.orage() > 0.3:
+		cle = "meteo_orage_dehors" if abri in ["", "toit", "siege", "perche"] else "meteo_orage_abri"
+	elif abri == "toit":
 		cle = "meteo_toit"
 	elif abri == "cabine":
 		cle = "meteo_cabine" if temp < 0.0 or vent > 8.0 or neige else ""
@@ -2292,8 +2301,16 @@ func _pique_meteo() -> void:
 		cle = "meteo_vitesse_froid"
 	elif vent > 12.0:
 		cle = "meteo_vent"
+	elif Meteo.gresil() > 0.0:
+		cle = "meteo_gresil"
+	elif Meteo.pluie() > 0.3:
+		cle = "meteo_pluie"
 	elif neige:
 		cle = "meteo_neige"
+	elif Meteo.visibilite() < 250.0:
+		cle = "meteo_brouillard"
+	elif Meteo.mode == "reglee" and randf() < 0.3:
+		cle = "meteo_reglee"
 	elif temp > 3.0:
 		cle = "meteo_doux"
 	elif Meteo.a_altitude("nuages", p.y) < 0.2 and temp > -10.0 and float(etat_jour.get("h_soleil", 90.0)) > 5.0:   # (pas de grand soleil la nuit)

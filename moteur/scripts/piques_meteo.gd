@@ -4,6 +4,54 @@
 extends RefCounted
 
 const BONUS: Dictionary = {
+	"meteo_orage_dehors": [
+		["Orage. Vous êtes debout, mouillé, avec deux bâtons en métal. Ne changez rien, la science regarde.",
+		 "Storm. You're upright, wet, holding two metal poles. Don't move, science is watching."],
+		["Comptez les secondes entre l'éclair et le bruit, divisez par trois : ça fait des kilomètres. Si vous n'avez pas le temps de compter, courez.",
+		 "Count seconds from flash to bang, divide by three: kilometres. If there's no time to count, run."],
+		["Le paratonnerre le plus proche, à {a} m, c'est vous.",
+		 "The nearest lightning rod, at {a} m, is you."],
+		["Vos cheveux se dressent ? Ce n'est pas l'émotion.",
+		 "Hair standing up? That's not emotion."],
+		["Moins de trente secondes avant le tonnerre : on s'abrite. Vous, vous commentez.",
+		 "Under thirty seconds before thunder: take shelter. You take notes."],
+	],
+	"meteo_orage_abri": [
+		["Une cabine fermée en métal, c'est une cage de Faraday. Gardez vos doigts dedans.",
+		 "A closed metal cabin is a Faraday cage. Keep your fingers inside."],
+		["Dehors ça tonne, dedans ça se tait. Rare moment de recueillement en remontée.",
+		 "Thunder outside, silence inside. A rare moment of contemplation on a lift."],
+		["Si la ligne s'arrête maintenant, ce n'est pas contre vous. C'est contre la foudre.",
+		 "If the lift stops now, it's not about you. It's about lightning."],
+	],
+	"meteo_pluie": [
+		["{t} °C et il pleut sur la neige. Votre fart de ce matin vous présente ses condoléances.",
+		 "{t} °C and rain on snow. This morning's wax sends its condolences."],
+		["Il pleut. En station de ski. Le service marketing préfère « précipitations tièdes ».",
+		 "Rain. At a ski resort. Marketing prefers 'lukewarm precipitation'."],
+		["La limite pluie-neige est juste au-dessus. Comme toujours : juste au-dessus.",
+		 "The rain-snow line is just above. As always: just above."],
+		["Veste 20 000 mm de colonne d'eau, pantalon 20 000. Et la nuque, combien ?",
+		 "Jacket rated 20,000 mm, trousers 20,000. And your neck?"],
+	],
+	"meteo_gresil": [
+		["Du grésil à {v} km/h : gommage du visage offert par la station.",
+		 "Hail at {v} km/h: free facial scrub from the resort."],
+		["Ça rebondit sur le casque. Ça sonne creux, mais c'est sûrement la grêle.",
+		 "It bounces off your helmet. Sounds hollow. Surely it's the hail."],
+	],
+	"meteo_brouillard": [
+		["On ne voit pas à deux cents mètres. Ayez confiance : les pylônes, eux, savent où ils sont.",
+		 "You can't see two hundred metres. Trust the towers: they know where they are."],
+		["Jour blanc. Le haut, le bas, la pente : des opinions parmi d'autres.",
+		 "Whiteout. Up, down, slope: just opinions."],
+	],
+	"meteo_reglee": [
+		["C'est vous qui avez réglé ce temps. Inutile de vous plaindre au bureau des pistes.",
+		 "You set this weather. Don't complain to ski patrol."],
+		["Maître de la météo, mais toujours pas du dérapage.",
+		 "Master of the weather, still not of the sideslip."],
+	],
 	"meteo_toit": [
 		["Sur le toit : {t} °C, {v} km/h d'air dans la figure, {r} °C ressentis. La trappe n'est pas rancunière.",
 		 "On the roof: {t} °C, {v} km/h of air in your face, feels like {r} °C. The hatch holds no grudge."],

@@ -73,8 +73,8 @@ func _tick() -> void:
 		var ok: bool = true
 		for s in [-1.0, 1.0]:
 			ok = ok and (int(ouverts[s]) > 0) == (int(libres[s]) > 0)
-		print("CQ %s %s %s cabine %d : sol %s, vantaux ouverts %d / %d, parois levées %d / %d" % ["OK" if ok and lg._quais_sondes.has(cle) else "ECHEC", lg.name,
-			"aval" if aval else "amont", i, lg._quais_sondes.get(cle, "non sondé"), ouverts[-1.0], ouverts[1.0], libres[-1.0], libres[1.0]])
+		print("CQ %s %s %s cabine %d : sol %s, vantaux ouverts %d / %d, parois levées %d / %d, phase %s, dessin %s, %d vantaux" % ["OK" if ok and lg._quais_sondes.has(cle) else "ECHEC", lg.name,
+			"aval" if aval else "amont", i, lg._quais_sondes.get(cle, "non sondé"), ouverts[-1.0], ouverts[1.0], libres[-1.0], libres[1.0], lg._phase, v._etat_anim[3], v._portes.size()])
 	_t = 0.0
 	_e += 1
 	if _e > 1:

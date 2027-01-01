@@ -94,7 +94,7 @@ func _init() -> void:
 	_ligne.add_child(_acc)
 	# météo du jeu (Meteo) : réelle, grand beau, jour de neige — appliquée tout de suite
 	Meteo._init_une_fois()
-	add_child(etiquette("MÉTÉO (vent, ciel, visibilité, neige)", 14))
+	add_child(etiquette("MÉTÉO (vent, ciel, visibilité, neige, pluie, orages)", 14))
 	var rm: HBoxContainer = HBoxContainer.new()
 	rm.alignment = BoxContainer.ALIGNMENT_CENTER
 	rm.add_theme_constant_override("separation", 14)
@@ -109,6 +109,7 @@ func _init() -> void:
 			for k in _b_meteo:
 				(_b_meteo[k] as Button).set_pressed_no_signal(k == mm))
 		rm.add_child(bm)
+	add_child(PanneauMeteo.new())          # (ses glissières, en « réglée » seulement)
 	# « ignorer le vent » (Meteo.ignorer_vent) : les remontées ne sont plus ralenties ni arrêtées par le vent ; le vent
 	# lui-même reste (balancement, skieur, flocons, sons). Libellé selon la langue du système, comme le pupitre.
 	var fr: bool = OS.get_locale().to_lower().begins_with("fr")

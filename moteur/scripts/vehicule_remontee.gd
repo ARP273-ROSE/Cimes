@@ -467,7 +467,10 @@ func _modele() -> Array:
 	refs["_portes"] = _portes.map(func(e: Array) -> Array: return [_indices(e[0]), e[1], e[2]])
 	var val: Dictionary = {}
 	for r in VALEURS:
-		val[r] = get(r)
+		# (copie : un tableau gardé tel quel resterait celui du premier véhicule. Ses portes ouvertes, les suivants naissaient « portes
+		# ouvertes » mais dessinées fermées — retour d'utilisateur du 01/01/2027, banc_cotes_quai : 27 téléphériques sur 50)
+		var x0: Variant = get(r)
+		val[r] = (x0 as PackedFloat32Array).duplicate() if x0 is PackedFloat32Array else ((x0 as Dictionary).duplicate() if x0 is Dictionary else x0)
 	return [m, refs, val]
 
 

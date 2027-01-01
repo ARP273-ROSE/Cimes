@@ -961,12 +961,12 @@ func _suivre_monde() -> void:
 		_monde_attente = -1.0
 	if not _monde_ref.is_empty():
 		var prevu: float = float(_monde_ref[0]) + (tl - float(_monde_ref[3])) * float(_monde_ref[1])
-		if String(_monde_ref[2]) != Meteo.mode or absf(acc - float(_monde_ref[1])) > 0.01 or absf(t - prevu) > 2.0 + 2.0 * acc:
+		if float(_monde_ref[2]) != Meteo.code_monde() or absf(acc - float(_monde_ref[1])) > 0.01 or absf(t - prevu) > 2.0 + 2.0 * acc:
 			_monde_seq += 1
 			_monde_attente = tl if hote_id != mon_id else -1.0
 			_monde_avant = []                  # (notre choix : gardé à la sortie du salon)
 			_t_lignes = 0.0                    # (publié tout de suite)
-	_monde_ref = [t, acc, Meteo.mode, tl]
+	_monde_ref = [t, acc, Meteo.code_monde(), tl]
 
 
 func _arbitrer_monde(id: int, seq: int, x: Array, age: float) -> void:
@@ -976,19 +976,19 @@ func _arbitrer_monde(id: int, seq: int, x: Array, age: float) -> void:
 		x = x.slice(0, 4)                      # (les versions des remontées restent celles de l'hôte)
 	elif id != hote_id or (_monde_attente >= 0.0 and seq < _monde_seq):
 		return
-	var m_av: String = Meteo.mode
+	var m_av: float = Meteo.code_monde()
 	_monde_seq = seq
 	_monde_attente = -1.0
 	_recevoir_monde(x, age)
-	_monde_ref = [HeureJeu.unix_utc(), HeureJeu.acceleration, Meteo.mode, temps_local()]
+	_monde_ref = [HeureJeu.unix_utc(), HeureJeu.acceleration, Meteo.code_monde(), temps_local()]
 	var cs: Node = main.get("commandes_skieur") if main != null else null
 	if hote_id == mon_id and cs != null and cs.has_method("message"):
-		cs.message("%s a changé %s" % [_nom_de(id), "la météo" if Meteo.mode != m_av else "l'heure"], 3.0)
+		cs.message("%s a changé %s" % [_nom_de(id), "la météo" if Meteo.code_monde() != m_av else "l'heure"], 3.0)
 
 
 func _monde_local() -> Array:
 	var t: float = HeureJeu.unix_utc()
-	return [floorf(t / 86400.0), snappedf(fposmod(t, 86400.0), 0.01), HeureJeu.acceleration, float(maxi(Meteo.MODES.find(Meteo.mode), 0)),
+	return [floorf(t / 86400.0), snappedf(fposmod(t, 86400.0), 0.01), HeureJeu.acceleration, Meteo.code_monde(),
 		VersionsRemontees.code()]
 
 
@@ -996,16 +996,15 @@ func _recevoir_monde(x: Array, age: float) -> void:
 	if x.size() < 4:
 		return
 	if _monde_avant.is_empty():
-		_monde_avant = [HeureJeu.choisie, HeureJeu.unix_utc(), HeureJeu.acceleration, temps_local(), Meteo.mode]
+		_monde_avant = [HeureJeu.choisie, HeureJeu.unix_utc(), HeureJeu.acceleration, temps_local(), Meteo.code_monde()]
 	var acc: float = clampf(float(x[2]), 0.0, 3600.0)
 	var t: float = float(x[0]) * 86400.0 + float(x[1]) + clampf(age, 0.0, 5.0) * acc
 	if absf(t - HeureJeu.unix_utc()) > 2.0 + 2.0 * acc or absf(acc - HeureJeu.acceleration) > 0.01:
 		HeureJeu.caler(t, acc)
 		if main != null:
 			main.set("_t_jour", 0.0)
-	var m: String = String(Meteo.MODES[clampi(int(x[3]), 0, Meteo.MODES.size() - 1)])
-	if m != Meteo.mode:
-		Meteo.prendre(m)
+	if float(x[3]) != Meteo.code_monde():
+		Meteo.prendre_code(float(x[3]))
 	if x.size() > 4 and float(x[4]) != _versions_dites and is_finite(float(x[4])):
 		_versions_dites = float(x[4])
 		_dire_versions(VersionsRemontees.ecart(clampf(float(x[4]), 0.0, 281474976710655.0)))
@@ -1029,7 +1028,7 @@ func _rendre_monde() -> void:
 		HeureJeu.caler(float(_monde_avant[1]) + (temps_local() - float(_monde_avant[3])) * float(_monde_avant[2]), float(_monde_avant[2]))
 	else:
 		HeureJeu.revenir_reelle(false)
-	Meteo.prendre(String(_monde_avant[4]))
+	Meteo.prendre_code(float(_monde_avant[4]))
 	_monde_avant = []
 	_versions_dites = -1.0
 
