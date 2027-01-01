@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Téléphérique de l'Aiguille du Midi : aménagement des gares de Chamonix et du Plan de l'Aiguille (deux bâtiments), ajouté
-aux édifices de gare_aval_aiguille.py et gare_plan_aiguille.py : bardages à lames, luminaires, panneaux de lieu en texte
+"""Téléphérique de l'Aiguille du Midi : aménagement des gares du Plan de l'Aiguille (deux bâtiments), ajouté
+aux édifices de gare_plan_aiguille.py (Chamonix : gare_aval_aiguille.py fait tout) : bardages à lames, luminaires, panneaux de lieu en texte
 simple, bancs, portillons, poulies de renvoi visibles, marquage des quais.
 
     python outils/complements/batisseurs/interieur_gares_midi.py     (après ces deux bâtisseurs ; peut être relancé)
@@ -14,7 +14,7 @@ from aiguille_du_midi import COMPLEMENT
 
 d = json.loads(COMPLEMENT.read_text(encoding="utf-8"))
 ED = {q["cle"]: q for q in d["edifices"]}
-for c in ("gare_aval_aiguille_midi", "gare_plan_aiguille_t1", "gare_plan_aiguille_t2"):
+for c in ("gare_plan_aiguille_t1", "gare_plan_aiguille_t2"):
     ED[c]["pieces"] = [q for q in ED[c]["pieces"] if not q.get("amenagement")]
 
 
@@ -56,33 +56,6 @@ class G:
             self.barre((x + s * 0.45, y, z), (x + s * 0.45, y + r + 1.4, z + 0.9), 0.10, "acier_sombre")
         self.barre((x - 0.6, y, z), (x + 0.6, y, z), 0.14, "acier_sombre")
 
-
-# --- Chamonix (halle ± 9 m, fond à 27 m, voies ± 4 m) -----------------------------------------------------------------
-g = G("gare_aval_aiguille_midi")
-g.b(-8.9, 8.9, 0.0, 3.0, 26.88, 26.98, "clair")
-g.b(-7.0, 7.0, 6.2, 9.9, 26.86, 26.98, "panneau_bleu")
-g.texte(0.0, 9.05, 26.82, -90.0, "AIGUILLE DU MIDI", 1.0)
-g.texte(0.0, 7.95, 26.82, -90.0, "Plan de l'Aiguille 2 317 m", 0.55)
-g.texte(0.0, 7.0, 26.82, -90.0, "Aiguille du Midi 3 777 m", 0.55)
-for s, t in ((-1, "QUAI 1"), (1, "QUAI 2")):
-    g.b(s * 8.0 - 0.75, s * 8.0 + 0.75, 3.35, 4.1, 0.86, 0.96, "panneau_bleu")
-    g.texte(s * 8.0, 3.72, 0.82, -90.0, t, 0.42)
-    g.b(s * 8.0 - 0.75, s * 8.0 + 0.75, 3.35, 4.1, 12.04, 12.14, "panneau_bleu")
-    g.texte(s * 8.0, 3.72, 12.18, 90.0, t, 0.42)
-    for k in range(4):
-        g.b(s * 8.0 - 0.09, s * 8.0 + 0.09, 4.12, 4.19, 1.6 + 2.6 * k, 3.4 + 2.6 * k, "eclairage")
-    for k in range(3):
-        g.b(s * 8.93 - 0.05, s * 8.93 + 0.05, 9.0, 9.2, 13.5 + 4.2 * k, 16.5 + 4.2 * k, "eclairage")
-    # contrôle : portillons entre la halle et le quai, bras vitrés (passages libres au milieu et le long des murs)
-    for k in range(3):
-        x = s * (2.6 + 1.5 * k)
-        g.b(x - 0.14, x + 0.14, 0.0, 1.02, 17.2, 18.4, "acier_gris", True)
-        g.b(x - 0.10, x + 0.10, 1.02, 1.05, 17.3, 18.3, "eclairage")
-        g.b(min(x, x + s * 0.55), max(x, x + s * 0.55), 0.35, 0.95, 17.78, 17.82, "verre") if k < 2 else None
-    g.poulie(s * 4.0, 11.2, 23.6, 1.7)
-    g.b(s * 4.0 - 0.9, s * 4.0 + 0.9, 14.3, 14.6, 21.5, 26.9, "acier_sombre")
-    g.b(s * 7.1 - 0.06, s * 7.1 + 0.06, 0.003, 0.012, 0.6, 14.0, "bande_jaune")
-    g.banc(s * 5.0 - 1.2, s * 5.0 + 1.2, 23.6, 24.05)
 
 # --- Plan de l'Aiguille, arrivée du premier tronçon (murs ± 9 m, longueur 13 m, voies ± 4 m) -------------------------------
 g = G("gare_plan_aiguille_t1")
@@ -155,17 +128,6 @@ for x0, x1, z0, z1 in ((-7.9, 7.9, -0.5, 16.0), (12.1, 15.4, -0.5, 16.0), (-15.4
 
 for c, x0, x1, z0, z1 in (("gare_plan_aiguille_t1", -8.95, 7.55, -0.6, 13.2), ("gare_plan_aiguille_t2", -15.45, 15.45, -0.6, 41.5)):
     G(c).a(f="percement", c=[round((x0 + x1) / 2, 2), -0.45, round((z0 + z1) / 2, 2)], t=[round(x1 - x0, 2), 0.9, round(z1 - z0, 2)])
-
-# esplanade de Chamonix : talus de neige damée de 6 m autour de la dalle (son chant se voyait tout du long)
-g = G("gare_aval_aiguille_midi")
-X, Z0, Z1, E, Y = 35.0, 43.0, 71.0, 6.0, -2.0
-h, b = -0.03 - Y, 0.1
-for q in ([[-X, Z1, h], [X, Z1, h], [X, Z1 + E, b], [-X, Z1 + E, b]],
-          [[X, Z0, h], [X + E, Z0, b], [X + E, Z1, b], [X, Z1, h]], [[-X, Z1, h], [-X - E, Z1, b], [-X - E, Z0, b], [-X, Z0, h]],
-          [[X, Z1, h], [X + E, Z1, b], [X, Z1 + E, b]], [[-X, Z1, h], [-X, Z1 + E, b], [-X - E, Z1, b]],
-          [[27.3, Z0, h], [27.3, Z0 - E, b], [X, Z0 - E, b], [X, Z0, h]], [[-X, Z0, h], [-X, Z0 - E, b], [-27.3, Z0 - E, b], [-27.3, Z0, h]],
-          [[X, Z0, h], [X, Z0 - E, b], [X + E, Z0, b]], [[-X, Z0, h], [-X - E, Z0, b], [-X, Z0 - E, b]]):
-    g.a(f="prisme", c=[0, Y, 0], pts=q, m="neige")
 
 d["matieres"].update({"sol_gare": {"c": [0.50, 0.49, 0.47], "rug": 0.85}, "bande_jaune": {"c": [0.95, 0.74, 0.10], "rug": 0.8},
                       "bardage_beige": {**{k: v for k, v in d["matieres"]["enduit_beige"].items() if k != "lames"}, "lames": 0.7}})

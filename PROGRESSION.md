@@ -223,6 +223,13 @@
 - [ ] R139 « Quand on se téléporte au Sancy 2 en bas on est coincé entre deux murs » : point d'arrivée à corriger, et le contrôler pour TOUTES les remontées (01/01)
 - [x] R140 Guides d'entrée des baies de téléphérique, PARTOUT, chacun selon ses photos : pièces arrondies qui dépassent des baies, s'écartent vers l'extérieur en quittant la gare et suivent la pente locale du câble ; elles reprennent la cabine qui balance et la guident dans la baie ; panneaux de bois (ou autre) ou tubes selon la gare (01/01) — fait (GuidesGare) : d'après photos à Sancy 1 et 2, Bellevue, Brévent, Val Veny, Arp, Youla, Télémétro, Belalp ; tubes galvanisés ailleurs (vus au Rothorn et au Petit Cervin, ESTIMÉ sinon)
 - [ ] R147 Guides d'entrée des gares bâties à l'Aiguille du Midi, Skyway amont, La Grave (bandes à revoir), Vanoise Express : avec le chantier de chaque gare
+- [x] (01/01/2027) R117a Aiguille du Midi, Chamonix : portail étroit à une pente, lettres découpées, mélèze, tubes cintrés de guidage ; côté esplanade, pierre grise et grande dalle-auvent — fait : voie de 6 m, quais des deux côtés et au milieu, entrée à pied depuis l'esplanade, salle des machines ouverte (retour des tracteurs, tommes), câbles aux tangentes ; chemins, sorties et cabines vérifiés. Cotes ESTIMÉES
+- [x] (01/01/2027) Le jeu coupait chaque édifice à 600 pièces sans rien dire (gare du bas du Sancy 1 : 166 pièces sur 766 jamais dessinées) : limite à 1000 et test `test_edifices_pieces.py`
+- [ ] Revoir à l'écran la gare du bas du Sancy 1, maintenant complète, avant la prochaine version
+- Plan de l'Aiguille, pentes des câbles mesurées derrière la cabine : premier tronçon +8,5 %, second tronçon −25,7 % (vers le fond)
+- [ ] R117b Plan de l'Aiguille, côté vallée : portique, passerelle suspendue, guides nervurés ; côté montagne : deux pignons, balcon turquoise, triangles orange à retirer
+- [ ] R138b Plan de l'Aiguille, intérieur : treuils aériens, tous les câbles sur leurs poulies (boucle du tracteur qui pend au sol)
+- [ ] R117c Sommet de l'Aiguille du Midi : portique rouge et câble en biais devant la baie, à vérifier
 - [ ] R141 Chariots à galets des téléphériques du Sancy 1 et 2 : affiner la forme, la longueur et le reste pour coller à la réalité (01/01)
 - [x] R142 Vitres : plus de teinte bleutée ni d'assombrissement quand on regarde à travers, partout (01/01) — fait : claires de près, reflet neutre ; reste le pare-brise du Funival, réglé avec sa teinte
 - [x] R143 On passe à travers les parois vitrées : cabines de téléphérique (Sancy…), gares ; parois et vitres pleines partout (01/01) — fait : flancs pleins sauf la baie, limites à bord d'après la caisse vraie, vitres des gares pleines

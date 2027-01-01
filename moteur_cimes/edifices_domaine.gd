@@ -19,7 +19,8 @@ extends Node3D
 ##             solide dans ces boîtes — bouche d'une galerie creusée dans le rocher, dont le sol, les parois et la voûte
 ##             sont d'autres pièces (sous la surface du rocher on marche librement : elle n'arrête que d'un côté) ;
 ##   percement c, t [lx, ly, lz], cap : le relief de la station n'est pas dessiné dans cette boîte (il porte toujours) —
-##             sol d'une halle posé au ras du terrain, que la neige perçait par plaques ;
+##             sol d'une halle posé au ras du terrain, que la neige perçait par plaques ; creux : true quand tous les
+##             percements de l'édifice le demandent, il n'y porte plus non plus (sous-sol) ;
 ##   rocher    c (origine), lo, hi (boîte des sommets), complet et leger {nv, nt, d}, percer (comme « relief ») : maillage
 ##             fermé tiré d'un nuage de points (parois et surplombs compris, ce qu'une grille de hauteurs ne sait pas
 ##             faire) ; d : base64 d'un bloc compressé (zlib) — nv × 3 u16 (place dans la boîte), nv × 3 i8 (normale),
@@ -50,7 +51,7 @@ const Horloge: GDScript = preload("res://cimes/horloge.gd")
 const FICHIER: String = "edifices.json"
 const TAILLE_MAX: int = 4 * 1024 * 1024
 const EDIFICES_MAX: int = 24
-const PIECES_MAX: int = 600
+const PIECES_MAX: int = 1000
 const MATIERES_MAX: int = 96
 const PORTEE: float = 9000.0
 const ROCHER_TRI_MAX: int = 120000
@@ -1166,7 +1167,8 @@ func _piece(p: Dictionary, surfaces: Dictionary, corps: StaticBody3D) -> bool:
 			if tp == null or _percees_local.size() >= 8:
 				return false
 			var ap: float = -deg_to_rad(float(p["cap"])) if _nombre(p.get("cap"), -360.0, 360.0) else 0.0
-			_percees_solides = false
+			# (creux : sous-sol dont le plancher est une autre pièce ; le relief n'y porte plus)
+			_percees_solides = _percees_solides and p.get("creux") == true
 			_percees_local.append(Transform3D(Basis(Vector3.UP, ap) * Basis.from_scale((tp as Vector3) * 0.5),
 				(c as Vector3) + Vector3(0.0, (tp as Vector3).y * 0.5, 0.0)))
 		"coupole":
