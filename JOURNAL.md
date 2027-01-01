@@ -1,5 +1,21 @@
 # Journal de Cimes
 
+## 0.2.42 — L'ancienne télécabine de Perdrix, le Capucin et le jeu à plusieurs (01/01/2027)
+
+- **Télécabine de Perdrix de 1974** (Sancy) : gares refaites d'après photos et vidéos, chaîne à dents qui monte les cabines et
+  claque à leur passage, pince double, galets et pylônes ; les cabines se rangent dans les deux garages, portes ouvertes.
+- **Le Lioran** : l'ancien télésiège fixe à virage est de retour (choix « remontées anciennes »), gare motrice « Delta ».
+- **La Plagne** : Télébuffette, Cabriolet et Télébus ont leurs propres gares de télécabine pulsée.
+- **Funiculaire du Capucin** : la voie passe dans sa tranchée, relevée au laser ; câble et galets corrigés.
+- **Tricâbles** : hauteur des pylônes recalculée avec la cabine pleine ; celles des Grands Montets ne passent plus sous la neige.
+- **Jeu à plusieurs** : la page web et le programme se retrouvent dans le même salon ; la main va au dernier geste ; heure et
+  météo réglables par tous ; la dameuse garée et son treuil sont vus par les autres.
+- **Trains** : portes ouvertes en pleine voie depuis le pupitre ; noms et marques des exploitants sur les rames.
+- **Pupitres** : câble à vide une fois les véhicules rangés ; puissance calculée véhicule par véhicule ; pente sous la cabine ou
+  sous les skis ; un arrêt d'urgence ne se lève plus tout seul.
+- **Sons** : avertisseur de funiculaire entendu dans toutes les stations et klaxon sans fin, corrigés ; les premiers galets à la
+  sortie des gares s'entendent.
+
 ## 0.2.41 — Remontées anciennes réparées et Aiguille Rouge (31/12/2026)
 
 - **Remontées anciennes ou actuelles** : sur PC, le choix « anciennes » n'était pas repris au redémarrage ; c'est réparé.
