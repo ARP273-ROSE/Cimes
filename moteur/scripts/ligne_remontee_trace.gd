@@ -2598,11 +2598,10 @@ func sabot_vv() -> float:
 
 func y_cable(d: float, montee: bool = true) -> float:
 	if not montee and famille == "perche_debrayable":
-		var i1: int = premier_retour()
-		if i1 >= 0 and d < d_appui(i1, false):
+		if d < _d_premier_retour():
 			# (droit du premier pylône jusque sous la grande poulie de renvoi : le coude est sur la poulie, pas devant
 			# la gare — retour d'utilisateur du 18/11/2026)
-			var d1: float = d_appui(i1, false)
+			var d1: float = _d_premier_retour()
 			# (tangente au bas de la poulie, puis la chaînette : sur une longue portée — le Redon — ce retour était droit
 			# comme une règle ; 01/01/2027)
 			var rt: Vector2 = _retour_tkd()
@@ -2967,6 +2966,12 @@ func premier_retour() -> int:
 	return -1
 
 
+## Premier appui du brin retour depuis la gare aval ; sans aucun pylône (Col du Solude), la gare amont.
+func _d_premier_retour() -> float:
+	var i1: int = premier_retour()
+	return d_appui(i1, false) if i1 >= 0 else longueur_h()
+
+
 ## Téléski en virage (TKD du 3000) : décalage latéral du brin MONTÉE au droit
 ## de d (interpolé entre les pylônes de virage, nul aux gares) ; la descente
 ## va droit, elle coupe le virage (retour d'utilisateur, 24/10/2026).
@@ -2992,6 +2997,12 @@ func decalage_montee(d: float) -> float:
 				var s_out: float = (_decalage_brut(dk + b) - _decalage_brut(dk)) / b
 				var t: float = d - (dk - b)
 				return x0 + s_in * t + (s_out - s_in) * t * t / (4.0 * b)
+	if rot_aval != 0.0 and famille == "perche_debrayable" and d < float(pylones[0]["d"]):
+		# (gare tournée : le brin va droit de la poulie du nez, qui a tourné avec elle, au premier pylône)
+		var xm: float = _x_brin(true)
+		var v: Vector3 = vers_ligne_aval(Vector3(xm, 0.0, 0.0))
+		var p1: float = float(pylones[0]["d"])
+		return lerpf(v.x - xm, float(pylones[0]["x"]), (maxf(d, 0.0) + v.z) / maxf(p1 + v.z, 0.01))
 	return _decalage_brut(d)
 
 
@@ -3087,13 +3098,13 @@ var _tangence_c: Array = []
 func _tangence_retour_tkd() -> Array:
 	_calculer_rot_aval()
 	var i1: int = premier_retour()
-	var d1: float = d_appui(i1, false) if i1 >= 0 else 100.0
+	var d1: float = d_appui(i1, false) if i1 >= 0 else longueur_h()
 	if _tangence_c.size() == 4 and float(_tangence_c[3]) == d1 + rot_aval * 1000.0:
 		return _tangence_c
 	var sm: float = signf(_x_brin(true))
 	var R: float = R_POULIE_TKD
 	var C: Vector2 = Vector2(x_poulie(true), l_gare)
-	var q3: Vector3 = vers_gare_aval(Vector3(_x_brin(false), 0.0, -d1))
+	var q3: Vector3 = vers_gare_aval(Vector3(_x_brin(false) + decalage_axe(d1), 0.0, -d1))
 	var q: Vector2 = Vector2(q3.x, q3.z) - C
 	var D: float = maxf(q.length(), R + 0.01)
 	var al: float = acos(clampf(R / D, -1.0, 1.0))
@@ -3115,8 +3126,7 @@ var _retour_tkd_c: Vector2 = Vector2(NAN, NAN)
 func _retour_tkd() -> Vector2:
 	if not is_nan(_retour_tkd_c.x):
 		return _retour_tkd_c
-	var i1: int = premier_retour()
-	var d1: float = d_appui(i1, false) if i1 >= 0 else 0.0
+	var d1: float = _d_premier_retour()
 	var pc: Vector3 = poulie_retour_tkd()
 	if d1 <= 1.0:
 		_retour_tkd_c = Vector2(pc.y - R_POULIE_TKD, 0.0)
@@ -3127,14 +3137,15 @@ func _retour_tkd() -> Vector2:
 	# SOUS la poulie (le centre à gauche du sens de marche vers +z)
 	var zl: float = vers_ligne_aval(Vector3(pc.x, 0.0, pc.z)).z
 	var x1: float = zl + d1
+	var cb: float = biais_retour_tkd()                 # (calcul dans le plan vertical du brin, en biais sur une gare tournée)
 	# flèche : la même tension que les autres portées du retour ; un câble vide ne descend pas sous GARDE_PORTEE_RETOUR du sol
 	# tant qu'il y est plus haut quand il est droit (tendu davantage : ESTIMÉ)
 	var k: float = 0.5 / maxf(_a_portee(0.0, pc.y - R_POULIE_TKD, d1, y1, false), 50.0)
 	for essai in range(7):
 		var bas: float = y1 - k * x1 * x1
-		var v: Vector2 = Vector2(x1, pc.y - bas)
+		var v: Vector2 = Vector2(x1 / cb, pc.y - bas)
 		var a: float = atan2(v.y, v.x) - asin(clampf(R_POULIE_TKD / maxf(v.length(), 1e-3), -1.0, 1.0))
-		_retour_tkd_c = Vector2(bas + tan(a) * d1, tan(a))
+		_retour_tkd_c = Vector2(bas + tan(a) / cb * d1, tan(a) / cb)
 		_retour_tkd_f = Vector2(k, zl)
 		var garde: float = INF
 		for j in range(1, 20):
@@ -3144,6 +3155,12 @@ func _retour_tkd() -> Vector2:
 			break
 		k *= 0.6 if essai < 5 else 0.0
 	return _retour_tkd_c
+
+
+## Cosinus de l'angle entre le brin retour et l'axe de la ligne, devant la gare aval.
+func biais_retour_tkd() -> float:
+	var w: Vector2 = _tangence_retour_tkd()[1]
+	return maxf(absf(vers_ligne_aval(Vector3(w.x, 0.0, w.y)).z), 0.1)
 
 
 const GARDE_PORTEE_RETOUR: float = 3.0     # m ESTIMÉ : un skieur passe dessous
@@ -3190,7 +3207,11 @@ func decalage_descente(d: float) -> float:
 	# (droit de la poulie de renvoi au premier pylône du retour, repère de la ligne : _tangence_retour_tkd)
 	var pc: Vector3 = vers_ligne_aval(poulie_retour_tkd())
 	var xd: float = _x_brin(false)
-	return (pc.x - xd) * (1.0 - (pc.z + maxf(d, 0.0)) / maxf(pc.z + d1, 0.01)) if pc.z > -d1 else 0.0
+	if pc.z <= -d1:
+		return 0.0
+	# (ligne coudée : le premier pylône du retour est lui-même décalé, et ce brin y va tout droit, sans suivre l'axe)
+	var x1: float = xd + decalage_axe(d1)
+	return lerpf(pc.x, x1, (pc.z + maxf(d, 0.0)) / maxf(pc.z + d1, 0.01)) - xd - decalage_axe(d)
 
 
 ## Téléski à tracé coudé (TKD du 3000, orthophoto IGN) : les "x" des pylônes décalent l'AXE, les deux brins le

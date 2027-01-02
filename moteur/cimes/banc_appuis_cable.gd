@@ -126,7 +126,8 @@ func _statique(lg: LigneRemontee) -> bool:
 			var n: int = pts.size() - 1
 			for i in range(n):
 				var p: Vector3 = pts[i]
-				if (p.z if aval else -L - p.z) < 0.3:
+				# (gare aval d'un TKD : la poulie du nez et, gare tournée, celle du retour sont devant le nez)
+				if (p.z if aval else -L - p.z) < (-1.6 if aval and lg.famille == "perche_debrayable" else 0.3):
 					libre = 0.0
 					continue
 				var av: Vector3 = p - pts[(i - 1 + n) % n]
@@ -170,7 +171,7 @@ func _statique(lg: LigneRemontee) -> bool:
 							ecart = maxf(ecart, g)
 							cote = maxf(cote, absf(h))
 							touche[k] += 1
-					elif pres and courbe:
+					elif pres and ang > 0.01:          # (presque droit juste après la tangence : il n'est plus sur la roue)
 						ecart = maxf(ecart, absf(d - attendu))
 						cote = maxf(cote, hg)
 						touche[k] += 1

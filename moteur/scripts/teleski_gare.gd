@@ -280,7 +280,7 @@ func _portique_tkd(g: Node3D, zc: float) -> void:
 	# extérieur, axe en porte-à-faux : la pince passe côté intérieur.
 	# (Ø 1 m comme les poulies de pylône — retour d'essai PWA du 01/12/2026 : « elle doit être plus grosse »)
 	var Rv: float = PyloneRemontee.R_POULIE_PYL_TKD
-	var pv: Vector3 = Vector3(xm, lg.y_cable(0.0) - g.position.y + Rv + 0.02, 0.0)
+	var pv: Vector3 = (lg.nez_tkd()[0] as Vector3) - Vector3(0, g.position.y, 0)
 	_poulie_verticale(g, pv, Rv)
 	DepartTeleski.charpente(self, g, zc, pv)
 	# panneau de la ligne sur le portique avant, face au départ

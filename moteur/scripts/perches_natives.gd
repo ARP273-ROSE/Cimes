@@ -64,6 +64,10 @@ static func de_ligne(lg: LigneRemontee) -> RefCounted:
 			px.append(float(p["x"]))
 	if not px.is_empty() and px.size() != lg.pylones.size():
 		return null
+	if not px.is_empty() and pd[0] > 0.0:          # (gare tournée : le brin ne part pas de l'axe, LigneRemonteeTrace.decalage_montee)
+		for z in [-1.0e-7, -1.0e6]:
+			pd.insert(0, z)
+			px.insert(0, lg.decalage_montee(0.0))
 	var n: RefCounted = _creer()
 	if n == null:
 		return null

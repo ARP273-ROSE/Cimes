@@ -2037,7 +2037,8 @@ func _construire_boucle(pauses: bool = false) -> void:
 		_retour_tkd_c = Vector2(NAN, NAN)
 		virages_tkd = {}
 		var a_in: float = atan(_pente_retour_tkd())
-		_ajouter(Vector3(_x_brin(false) + decalage_descente(0.0), y_cable(0.0, false), 0.0))
+		if fin_retour_tkd() <= 0.0:
+			_ajouter(Vector3(_x_brin(false) + decalage_descente(0.0) + decalage_axe(0.0), y_cable(0.0, false), 0.0))
 		for k in range(0, 7):
 			var a1: float = lerpf(a_in, th, float(k) / 6.0)
 			_ajouter(vers_ligne_aval(Vector3(pc.x, pc.y - cos(a1) * Rp, pc.z) - w3 * (sin(a1) * Rp)))
@@ -2051,9 +2052,13 @@ func _construire_boucle(pauses: bool = false) -> void:
 		_ajouter(vers_ligne_aval(Vector3(xm, yr, l_gare)))
 		# brin montée : droit, le long du magasin, jusqu'au nez
 		var nb: int = 14
+		var nez: PackedVector3Array = nez_tkd()[1]
 		for k in range(1, nb + 1):
 			var z: float = l_gare * (1.0 - float(k) / nb)
-			_ajouter(vers_ligne_aval(Vector3(xm, ya + PENTE_TKD * z, z)))
+			if z > float(nez[0].z) + 0.02:
+				_ajouter(vers_ligne_aval(Vector3(xm, ya + PENTE_TKD * z, z)))
+		for q in nez:
+			_ajouter(vers_ligne_aval(q))          # (enroulé sous la poulie du nez)
 		_zones.append([s0, _longueur(), "gare_aval"])
 	else:
 		_boucle_gare_aval(xm, xd, ya, R)
@@ -2097,14 +2102,21 @@ func _boucle_gare_aval(xm: float, xd: float, ya: float, R: float) -> void:
 func _boucle_ligne(pauses: bool, L: float, xm: float, xd: float, yb: float, R: float) -> void:
 	# 2. brin montée
 	var d: float = _pas_ligne(0.0)
+	# (poulie du nez d'un TKD dont la gare est tournée : elle peut être un peu devant le début de la ligne)
+	var d_nez: float = 0.05 - _boucle[_boucle.size() - 1].z if famille == "perche_debrayable" else -INF
 	if _yc_boucle.size() == 4:
 		var dm: PackedFloat64Array = _yc_boucle[0]
 		var ym: PackedFloat64Array = _yc_boucle[1]
 		for j in range(dm.size()):
+			if dm[j] < d_nez:
+				continue
 			_ajouter(PouliesTk.point(self, true, dm[j], Vector3(x_brin_en(dm[j], true) + decalage_montee(dm[j]), ym[j], -dm[j])))
 	else:
 		var n_m: int = 0
 		while d < L:
+			if d < d_nez:
+				d += _pas_ligne(d)
+				continue
 			_ajouter(PouliesTk.point(self, true, d, Vector3(x_brin_en(d, true) + decalage_montee(d), y_cable(d), -d)))
 			d += _pas_ligne(d)
 			n_m += 1
@@ -2129,14 +2141,17 @@ func _boucle_ligne(pauses: bool, L: float, xm: float, xd: float, yb: float, R: f
 	_zones.append([s1, _longueur(), "gare_amont"])
 	# 4. brin descente, jusqu'au nez de la gare aval (le point de départ)
 	d = L - _pas_ligne(L, -1.0)
+	var d_fin: float = fin_retour_tkd()
 	if _yc_boucle.size() == 4:
 		var dd: PackedFloat64Array = _yc_boucle[2]
 		var yd: PackedFloat64Array = _yc_boucle[3]
 		for j2 in range(dd.size()):
+			if dd[j2] < d_fin:
+				break
 			_ajouter(PouliesTk.point(self, false, dd[j2], Vector3(x_brin_en(dd[j2], false) + decalage_descente(dd[j2]) + decalage_axe(dd[j2]), yd[j2], -dd[j2])))
 	else:
 		var n_d: int = 0
-		while d > 0.0:
+		while d > d_fin:
 			_ajouter(PouliesTk.point(self, false, d, Vector3(x_brin_en(d, false) + decalage_descente(d) + decalage_axe(d), y_cable(d, false), -d)))
 			d -= _pas_ligne(d, -1.0)
 			n_d += 1
@@ -2236,10 +2251,51 @@ func _longueur() -> float:
 	return _cumul[_cumul.size() - 1] if _cumul.size() > 0 else 0.0
 
 
+## Poulie du nez d'un TKD (repère de la GARE aval) : [centre, points du câble enroulé dessous]. Le brin descend le long du
+## magasin (PENTE_TKD) puis repart vers le premier pylône ; il fait ce virage autour de la poulie, tangent des deux côtés
+## (R188 : le câble y faisait un angle vif de 13 à 30°).
+func nez_tkd() -> Array:
+	var d1: float = _pas_ligne(0.0)
+	var y1: float = PouliesTk.point(self, true, d1, Vector3(0.0, y_cable(d1), 0.0)).y
+	var y0: float = terrain(0.0) + H_CABLE_GARE
+	var R: float = PyloneRemontee.R_POULIE_PYL_TKD
+	var v: Vector3 = Vector3(_x_brin(true), y0, 0.0)
+	var b: float = Vector2(decalage_montee(d1) - decalage_montee(0.0), d1).length() / maxf(d1, 0.01)
+	var m: float = (y1 - y0) / (d1 * b)                # pente du brin, dans son plan
+	# (gare tournée : le nez de la gare n'est plus au début de la ligne ; la poulie est là où se coupent les deux droites)
+	var h0: float = vers_ligne_aval(v).z * b
+	var h: float = clampf(m * h0 / maxf(m + PENTE_TKD, 0.05), minf(h0, 0.0), maxf(h0, 0.0))
+	v += Vector3(0.0, -PENTE_TKD * h, -h)
+	var a0: float = -atan(PENTE_TKD)
+	var a1: float = atan(m)
+	var phi: float = a1 - a0
+	if phi < 0.005:
+		return [v + Vector3(0.0, R, 0.0), PackedVector3Array([v])]
+	var am: float = (a0 + a1) * 0.5
+	var c: Vector3 = v + Vector3(0.0, cos(am), sin(am)) * (R / cos(phi * 0.5))
+	var o: PackedVector3Array = PackedVector3Array()
+	var n: int = maxi(2, ceili(phi / deg_to_rad(4.0)))
+	for k in range(n + 1):
+		var a: float = lerpf(a0, a1, float(k) / n)
+		o.append(c - Vector3(0.0, cos(a), sin(a)) * R)
+	return [c, o]
+
+
+## Dernière abscisse du brin retour avant la grande poulie de renvoi : 0 quand elle est derrière le nez ; une gare tournée
+## la met devant (Bellecôte : le câble la dépassait de 0,7 m puis revenait).
+func fin_retour_tkd() -> float:
+	if famille != "perche_debrayable":
+		return 0.0
+	var tg: Vector2 = _tangence_retour_tkd()[1]
+	var pc: Vector3 = poulie_retour_tkd()
+	var bas: Vector2 = Vector2(pc.x, pc.z) + tg * (maxf(sin(atan(_pente_retour_tkd())), 0.0) * R_POULIE_TKD + 0.05)
+	return maxf(0.0, -vers_ligne_aval(Vector3(bas.x, 0.0, bas.y)).z)
+
+
 ## Pente (vers l'arrière, dy/dz) du brin retour entre le nez et la grande poulie : celle du câble droit qui vient
 ## du premier pylône, tangent au bas de la poulie.
 func _pente_retour_tkd() -> float:
-	return _retour_tkd().y
+	return _retour_tkd().y * biais_retour_tkd()
 
 
 ## Relevé du brin retour d'un TKD au-dessus de son tracé brut (bancs, diagnostics).

@@ -103,7 +103,7 @@ static func dessiner(tg: TeleskiGare, g: Node3D, zc: float) -> void:
 		RemonteeKit.barre(g, bas.call(xo, pc.z + dz), Vector3(xo, pc.y, pc.z), 0.022, m, 5)
 	# --- poulie de déviation au nez et sa charpente extérieure, liée au reste par des arceaux au-dessus du câble ---
 	var Rv: float = PyloneRemontee.R_POULIE_PYL_TKD
-	var pv: Vector3 = Vector3(xm, lg.y_cable(0.0) - g.position.y + Rv + 0.02, 0.0)
+	var pv: Vector3 = (lg.nez_tkd()[0] as Vector3) - Vector3(0, g.position.y, 0)
 	tg._poulie_verticale(g, pv, Rv)
 	var xe: float = xm + sm * X_EXT
 	var ext := func(z: float, dy: float = 0.0) -> Vector3: return Vector3(xe, tg._y_passerelle(z) + 0.42 + dy, z)
