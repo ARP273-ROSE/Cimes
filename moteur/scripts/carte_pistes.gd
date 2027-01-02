@@ -385,8 +385,11 @@ func _remontees() -> Array:
 		var xf: Transform3D = lg.global_transform
 		var b: Vector3 = xf * Vector3(0, 0, -lg.longueur_h())
 		var axe: Array = []
-		for q in RemonteesDomaine._axe_plan(lg):
-			axe.append(Vector2(q.x, q.y))
+		if lg is FuniAirLibre:                 # (voie courbe, arrêts en route)
+			axe = Array((lg as FuniAirLibre).axe_carte())
+		else:
+			for q in RemonteesDomaine._axe_plan(lg):
+				axe.append(Vector2(q.x, q.y))
 		out.append([lg, Vector2(xf.origin.x, xf.origin.z), Vector2(b.x, b.z), axe])
 	return out
 
@@ -629,6 +632,10 @@ func _refaire_fond(remontees: Array) -> void:
 					_ajouter_disque(v, cols, r[3][k] * echelle, float(t[0]) * 0.5, t[1])      # (coude sans encoche)
 		_ajouter_disque(v, cols, a, 6.5, Color(1, 1, 1, 0.95))
 		_ajouter_disque(v, cols, a, 5.0, Color(0.78, 0.06, 0.18, 1.0))
+		if r[0] is FuniAirLibre:
+			for h in (r[0] as FuniAirLibre).arrets_carte():
+				_ajouter_disque(v, cols, (h[0] as Vector2) * echelle, 5.0, Color(1, 1, 1, 0.95))
+				_ajouter_disque(v, cols, (h[0] as Vector2) * echelle, 3.5, Color(0.78, 0.06, 0.18, 1.0))
 		var d_som: float = (r[0] as LigneRemontee).d_crete
 		if d_som > 0.0:
 			# (télésiège qui passe une crête : le sommet, où tout le monde descend)
@@ -713,6 +720,11 @@ func _draw() -> void:
 		var a: Vector2 = _carte(r[1], c, o)
 		if Rect2(Vector2.ZERO, TAILLE).has_point(a):
 			noms.append([(r[0] as LigneRemontee).nom_ligne + " »", a + Vector2(0, -12), Color(1, 1, 1)])
+		if r[0] is FuniAirLibre:
+			for h in (r[0] as FuniAirLibre).arrets_carte():
+				var hp: Vector2 = _carte(h[0], c, o)
+				if String(h[1]) != "" and Rect2(Vector2.ZERO, TAILLE).has_point(hp):
+					noms.append([String(h[1]), hp + Vector2(0, -10), Color(1, 1, 1)])
 	# tapis jumeaux (Pim et Pam, accolés) : un seul nom
 	var tp: Dictionary = {}
 	for t in _tapis():

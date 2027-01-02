@@ -216,6 +216,50 @@ func construire() -> void:
 		vitesse = _v_fiche
 
 
+# --- carte des pistes ------------------------------------------------------------------------------------------------
+
+var _axe_carte: PackedVector2Array = PackedVector2Array()
+
+
+## Axe de la voie en plan (repère du domaine : x, z), du bas vers le haut, connu avant que la ligne soit construite (la carte
+## montrait une droite d'une gare à l'autre ; retour d'utilisateur du 02/01/2027). Même mise en place que _preparer_voie, non lissée.
+func axe_carte() -> PackedVector2Array:
+	if _axe_carte.is_empty():
+		var a: Vector3 = transform * Vector3.ZERO
+		var b: Vector3 = transform * Vector3(0.0, 0.0, -longueur_h())
+		var bas: Vector2 = Vector2(a.x, a.z)
+		var haut: Vector2 = Vector2(b.x, b.z)
+		var pts: PackedVector2Array = PackedVector2Array()
+		for q in reglage("trace", []) as Array:
+			pts.append(Vector2(float(q[0]), float(q[1])))
+		if pts.size() < 2 or pts[0].distance_to(pts[pts.size() - 1]) < 10.0:
+			_axe_carte = PackedVector2Array([bas, haut])
+		else:
+			var e: Vector2 = pts[pts.size() - 1] - pts[0]
+			var k: float = bas.distance_to(haut) / e.length()
+			var rot: float = (haut - bas).angle() - e.angle()
+			for q2 in pts:
+				_axe_carte.append(bas + ((q2 - pts[0]) * k).rotated(rot))
+	return _axe_carte
+
+
+## Arrêts intermédiaires sur la carte : [[place (x, z), nom], …].
+func arrets_carte() -> Array:
+	var axe: PackedVector2Array = axe_carte()
+	var out: Array = []
+	for a in reglage("arrets", []) as Array:
+		if not (a is Array) or (a as Array).size() < 2:
+			continue
+		var reste: float = float(a[0])
+		for k in range(1, axe.size()):
+			var l: float = axe[k - 1].distance_to(axe[k])
+			if reste <= l:
+				out.append([axe[k - 1].lerp(axe[k], reste / maxf(l, 0.001)), String(a[2]) if (a as Array).size() > 2 else ""])
+				break
+			reste -= l
+	return out
+
+
 # --- tracé ---------------------------------------------------------------------------------------------------------
 
 static func _lisser(a: PackedFloat32Array, passes: int) -> PackedFloat32Array:

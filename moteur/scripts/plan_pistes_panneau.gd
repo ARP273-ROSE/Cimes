@@ -211,8 +211,11 @@ func _reseau() -> Array:
 		var xf: Transform3D = lg.global_transform
 		var b: Vector3 = xf * Vector3(0, 0, -lg.longueur_h())
 		var axe: PackedVector2Array = PackedVector2Array()
-		for q in RemonteesDomaine._axe_plan(lg):
-			axe.append(Vector2(q.x, q.y))
+		if lg is FuniAirLibre:
+			axe = (lg as FuniAirLibre).axe_carte()
+		else:
+			for q in RemonteesDomaine._axe_plan(lg):
+				axe.append(Vector2(q.x, q.y))
 		if axe.size() < 2:
 			axe = PackedVector2Array([Vector2(xf.origin.x, xf.origin.z), Vector2(b.x, b.z)])
 		funi_vu = funi_vu or lg.nom_ligne.to_lower().begins_with("funi")

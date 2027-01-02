@@ -2234,7 +2234,9 @@ func _pas_ligne_ordinaire(d: float) -> float:
 	for l_r in _raccords:
 		for r in l_r:
 			if absf(d - float(r[0])) < float(r[1]) + 3.0:
-				return 0.5
+				# (marche pulsée bicâble : la pince suit la courbe du sabot, une corde de 0,5 m y tremblait de 4 mm vue de la
+				# cabine, vingt fois par pylône — Charlannes, 02/01/2027 ; peu de pylônes)
+				return 0.2 if pulsee_bicable() else 0.5
 	# (funitel : un anneau du câble sous chacune des deux pinces du cadre, à 2,3 m l'une de l'autre — CadreFunitel)
 	return 2.0 if funitel() else 3.0
 
