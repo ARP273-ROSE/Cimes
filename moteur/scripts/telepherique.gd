@@ -1520,7 +1520,8 @@ func _placer(i: int) -> void:
 		var pv: Vector3 = v.pivot
 		var bal: Transform3D = Transform3D(Basis.from_euler(Vector3(v.phi, 0.0, v.psi)), pv) * Transform3D(Basis.IDENTITY, -pv)
 		(_corps[i][0] as Node3D).transform = Transform3D(b, p) * bal
-		for cs in _corps[i][1]:
+		# (construction hors de l'arbre : pas de position absolue ; l'image suivante s'en charge)
+		for cs in (_corps[i][1] if is_inside_tree() else []):
 			# (ce qui se voit ouvert laisse passer, et rien d'autre : audit du 01/01/2027)
 			var xs: float = (v.global_transform.affine_inverse() * (cs as CollisionShape3D).global_position).x
 			(cs as CollisionShape3D).disabled = porte * (v.cotes_ouverts.y if xs > 0.0 else v.cotes_ouverts.x) > 0.5

@@ -213,3 +213,6 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - Terrain déblayé plus large que les murs : reboucher. Après un outil qui réécrit le complément, comparer avant et après.
 - Sortie de gare : regarder sur photo où le câble commence à s'incliner. S'il plonge dès la porte, rentrer le nez dans la halle (`longueur_gare`, `gares_decalees`), ouvrir la dalle sous les voies et vérifier au rayon la marge sous les cabines jusqu'à 12 m devant.
 - Après chaque réglage d'un téléphérique à tracteur libre, d'un téléski ou d'un funiculaire : banc_ligne_tph (tracteur hors du sol), banc_portique, banc_appuis_cable (aucun virage sans roue), banc_conduite_funi.
+- Gare de sommet ou gare imbriquée (Helbronner, 02/01/2027) : commencer par la photo aérienne avec les lignes et les bâtiments du jeu par-dessus
+  (place, longueur et largeur vraies), puis les photos lointaines pour comparer les niveaux de deux gares voisines, et retrouver le dénivelé publié.
+- Matières du complément : 96 au plus par station, les suivantes sont ignorées et les pièces sortent grises ; réutiliser une matière proche.
