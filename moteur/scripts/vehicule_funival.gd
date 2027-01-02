@@ -174,6 +174,18 @@ func places_debout() -> Array:
 	return out
 
 
+## Banquettes des deux bouts, trois places chacune, dos au nez.
+func places_assises() -> Array:
+	var out: Array = []
+	for sz in [-1.0, 1.0]:
+		var cb: Vector3 = _palier_niv(0 if sz > 0.0 else N_COMP - 1)
+		var R: Basis = _niveau()
+		for i in range(3):
+			out.append(Transform3D(R * Basis(Vector3.UP, 0.0 if sz > 0.0 else PI),
+				R * Vector3((i - 1) * 0.5, cb.y, cb.z + sz * (bout_palier(sz > 0.0) - 0.45))))
+	return out
+
+
 ## Plancher du compartiment au droit de d, véhicule à quai (repère de la ligne) : pour les quais en gradins.
 static func y_plancher_monde(lg: Funival, d: float) -> float:
 	return lg.y_voie(d) + H_PLANCHER / sqrt(1.0 + pow(lg.pente_voie(d), 2.0))

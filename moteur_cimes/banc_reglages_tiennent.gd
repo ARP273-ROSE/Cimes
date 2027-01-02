@@ -49,6 +49,10 @@ func _tick() -> void:
 			if String(e[0].name) in _noms or _noms.is_empty() and not vues.has(g):
 				vues[g] = true
 				_l.append(e[0])
+		if _l.is_empty():
+			print("RT ECHEC aucune remontée de ce nom (une ancienne demande --version=…)")
+			quit(1)
+			return
 		_main.aller_a_remontee(_l[0])
 		return
 	var lg: LigneRemontee = _l[0]
@@ -85,7 +89,7 @@ func _tick() -> void:
 		1:
 			var e0: String = String(ETATS[_k])
 			_attendu = _releve(lg)
-			var pris: bool = (_attendu["etat"] == "marche" and _attendu["tourne"]) if e0 in ["petite", "vide"] else lg.vitesse_reelle <= 0.05
+			var pris: bool = (_attendu["etat"] == "marche" and (_attendu["tourne"] or lg.has_method("navette") and lg.navette())) if e0 in ["petite", "vide"] else lg.vitesse_reelle <= 0.05
 			if _t < 2.0 or not pris and _t < 25.0:
 				return
 			if not pris:

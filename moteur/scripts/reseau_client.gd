@@ -749,7 +749,7 @@ func etat_local() -> Dictionary:
 	var p: Vector3 = sk.global_position
 	var cap: float = wrapf(sk._visuel.global_rotation.y if sk._visuel != null else 0.0, -PI, PI)
 	var v: Vector3 = sk.velocity
-	var po: int = 0 if sk.chausse else 1
+	var po: int = 0 if sk.chausse else (2 if sk.assis and sk.support != null else 1)
 	var e: Dictionary = {"t": "etat", "p": [_borne(p.x, 39999.0), clampf(p.y, -499.0, 5999.0), _borne(p.z, 39999.0)],
 		"cap": cap, "v": [_borne(v.x, 79.0), _borne(v.y, 79.0), _borne(v.z, 79.0)], "po": po, "tc": maintenant()}
 	var rd: Node = main.get("remontees")
@@ -772,7 +772,7 @@ func etat_local() -> Dictionary:
 			if int(rd.get("ensemble_id")) >= 0:
 				e["av"] = int(rd.get("ensemble_id"))
 	elif sk.embarque and sk.support != null:
-		e["po"] = 3
+		e["po"] = 2 if sk.assis else 3
 		if _a_bord_train(sk, p, e):
 			return e
 		# dans une rame du funiculaire : sa place dans la rame (même rame chez les autres, calée)

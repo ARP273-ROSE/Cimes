@@ -315,7 +315,9 @@ static func caisse(r0: Dictionary, pantographes: int, rang: int = -1) -> Diction
 	if String(r["girouette"]) != "":
 		girouette = [Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -incl), (g0 + g1) * 0.5 + Vector3(0.0, 0.0, -0.06)),
 			String(r["girouette"]), (g1 - g0).length(), wf * 1.56]
-	return {"mesh": F.maillage(d, mats), "vantail": F.maillage(v, mats), "portes": portes, "boites": boites, "seuils": seuils,
+	var assises: Array = d.get("assises", [])
+	d.erase("assises")
+	return {"assises": assises, "mesh": F.maillage(d, mats), "vantail": F.maillage(v, mats), "portes": portes, "boites": boites, "seuils": seuils,
 		"girouette": girouette, "ecrans": ecrans, "triangles": F.triangles(d)}
 
 
@@ -404,6 +406,10 @@ static func _amenagement(sd: F.Surf, d: Dictionary, r: Dictionary, rang: int, fm
 			# repère du palier : horizontal quand la caisse penche de la rampe nominale
 			var xp: Transform3D = Transform3D(Basis(Vector3.RIGHT, -atan(p)), Vector3(0.0, yp, fm - fr))
 			for rangee in [[fa, 1.0], [fb, -1.0]]:
+				for pl2 in places:          # (places assises : SkieurJoueur._places_support)
+					var se: float = float(rangee[1])
+					(d.get_or_add("assises", []) as Array).append(xp * Transform3D(Basis(Vector3.UP, 0.0 if se > 0.0 else PI),
+						Vector3((float(pl2[0]) + float(pl2[1])) * 0.5, 0.0, -(float(rangee[0]) - fr + se * 0.30))))
 				_rangee(sd, xp, places, couloir, float(rangee[0]) - fr, float(rangee[1]), mur, c_sie, c_at, c_bar, c_pied, bois)
 			# tablette sous la baie, entre les deux rangées
 			for cote in [-1.0, 1.0]:

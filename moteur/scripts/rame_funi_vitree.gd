@@ -76,6 +76,17 @@ func places_debout() -> Array:
 	return out
 
 
+## Banc au dos de la cloison amont de chaque compartiment, quatre places, regard vers l'aval de la rame.
+func places_assises() -> Array:
+	var out: Array = []
+	for j in range(2):
+		for k in range(N_COMP):
+			var z_cl: float = z_comp(k) - L_COMP * 0.5
+			for i in range(4):
+				out.append(Transform3D(Basis(Vector3.UP, PI), Vector3((2.0 * DEMI_LARGEUR - 0.9) * (-0.5 + (i + 0.5) / 4.0), y_plancher(z_cl + 0.3), z_cl + 0.28 - ds_voiture(j))))
+	return out
+
+
 func place_assise(i: int = -1, _avant: bool = false) -> Vector3:
 	var k: int = clampi(i if i >= 0 else 0, 0, 2 * N_COMP - 1)
 	return Vector3(0.5, H_PLANCHER + 0.02, z_comp(k % N_COMP) - ds_voiture(k / N_COMP))

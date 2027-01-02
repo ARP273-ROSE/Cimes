@@ -389,7 +389,7 @@ func _situer(v: int, u: float, bouge: Array) -> void:
 	var o: Array = _obj[v]
 	if o.is_empty() or o[0] != ici[0]:
 		bouge.append([v, ici[0], ici[1]])
-	else:
+	elif o[1] < _ch[o[0]]._vehicules.size():          # (ligne en démolition : ses véhicules sont déjà partis)
 		_ch[o[0]]._vehicules[o[1]][1] = _ch[o[0]]._s_de_t(ici[1])
 
 

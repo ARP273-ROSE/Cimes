@@ -2510,6 +2510,7 @@ func _voiture(l: Dictionary, rang: int) -> Dictionary:
 	var m: Dictionary = l["modeles"][rang]
 	var v: Node3D = Node3D.new()
 	v.set_meta("rame_de_train", true)
+	v.set_meta("assises", m["assises"])
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.layers = 1 | Cabin.LAYER_VOIE          # (le Soleil du skieur n'éclaire que cette couche)
 	mi.mesh = m["mesh"]

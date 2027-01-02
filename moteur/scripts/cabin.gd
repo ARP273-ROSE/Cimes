@@ -1043,6 +1043,11 @@ func _tube(m: StandardMaterial3D, r: float, h: float) -> CylinderMesh:
 func _banc(pal: Node3D, side: float, m: StandardMaterial3D) -> void:
 	var l: float = TrainBodyBuilder.PANEL_L - 0.12
 	_piece(pal, _cube(m, Vector3(0.40, 0.06, l)), Vector3(side * 0.93, 0.42, 0.0))
+	# (ses places assises, dos à la paroi : SkieurJoueur._places_support)
+	var pl: Array = pal.get_meta("assises", [])
+	for k in int(l / 0.5):
+		pl.append(Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(side * 0.93, 0.0, (k + 0.5) * l / int(l / 0.5) - l * 0.5)))
+	pal.set_meta("assises", pl)
 	_piece(pal, _tube(m, 0.045, l), Vector3(side * 0.74, 0.415, 0.0), Vector3(PI * 0.5, 0.0, 0.0))
 	_piece(pal, _cube(m, Vector3(0.04, 0.38, l)), Vector3(side * 0.82, 0.20, 0.0))
 	_piece(pal, _cube(m, Vector3(0.05, 0.24, l)), Vector3(side * 1.15, 0.56, 0.0), Vector3(0.0, 0.0, side * 0.28))

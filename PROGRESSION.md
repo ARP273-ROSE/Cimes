@@ -242,7 +242,7 @@
 - [x] R162 TCD Perdrix : pas de bouton CÂBLE À VIDE ; FAIT : le bouton n'apparaissait qu'une fois TOUT rangé ; toujours visible, grisé avant
 - [x] R163 TCD Perdrix : au démarrage les tapis suivent le moteur mais la cabine reste immobile jusqu'à la pleine vitesse : incohérent ; FAIT pour la remise en ligne après rangement (tapis débrayés sous une cabine qui attend, mesuré) ; départ normal déjà cohérent (mesuré)
 - [ ] R164 TCD Perdrix : pièce fixe qui fait tourner les engrenages pour serrer et desserrer les pinces, au bon endroit en gare ; son « double tac sec » à trouver dans les vidéos
-- [ ] R165 S'asseoir ou se lever à sa guise dès qu'il y a des sièges : 3S, télécabines, trains, funiculaires ; téléphérique : debout ; télésièges et téléskis : sans objet
+- [x] R165 S'asseoir ou se lever à sa guise dès qu'il y a des sièges : 3S, télécabines, trains, funiculaires ; téléphérique : debout ; télésièges et téléskis : sans objet → fait le 02/01 : bouton S'ASSEOIR / SE LEVER (touche Y) dans tous les trains et funiculaires, 19 voitures contrôlées
 - [x] R166 TCD Perdrix, gare du bas : garde au sol trop faible quand la cabine entre ou sort
 - [x] R167 Pupitre : les indicateurs de puissance et de vitesse changent d'échelle selon les réglages et les valeurs → échelle FIXE, cadrans plus grands, km/h en parallèle des m/s, bien présenté
 - [ ] R168 TCD Perdrix : câble à vide, les tapis roulants tournent aussi → ils doivent rester arrêtés
@@ -253,7 +253,7 @@
 - [x] R173 Sancy 1 et Sancy 2, gares du haut : pas de guides pour faire entrer les cabines dans les baies → posés, vus à l'écran ; guides contrôlés sur tous les domaines (200 passages sur 200)
 - [x] R174 TOUS les téléphériques : la cabine qui balance entre dans les murs de la gare → les guides retiennent vraiment la cabine, balancement borné par la baie
 - [x] R175 Station fermée, câble à vide à la Perdrix, téléportation au Capucin puis retour : remontée à reconstruire complètement et câble arrêté → l'état (câble à vide) doit survivre au départ et au retour ; reconstruction plus courte si possible — FAIT (banc_vide_loin : 2,5 m/s au retour ; la reconstruction à l'écran reste)
-- [ ] R181 Règle générale : quel que soit le domaine et la remontée, TOUS les réglages (marche, arrêt, vitesse, consigne, sens, mode manuel, fermeture, câble à vide, éclairages, pannes) tiennent quand on part et qu'on revient → banc_reglages_tiennent sur chaque type de remontée
+- [x] R181 Règle générale : quel que soit le domaine et la remontée, TOUS les réglages (marche, arrêt, vitesse, consigne, sens, mode manuel, fermeture, câble à vide, éclairages, pannes) tiennent quand on part et qu'on revient → banc_reglages_tiennent sur chaque type de remontée → contrôlé : une remontée par famille sur sept domaines, aucun écart
 - [x] R182 Sancy 2, gare du haut : on tombe souvent devant la gare en sortant → aucune chute au contrôle ni au trajet réel ; fente entre les deux quais fermée
 - [x] R183 Sancy 1, gare du bas : on tombe dans une fosse le long des murs de la gare
 - [x] R184 TOUS les téléphériques : audit ouverture/fermeture des portes (souvent dessinées fermées alors qu'elles sont ouvertes) ; une porte ne s'ouvre que du côté où il y a un quai (précise R152 : « des deux côtés » seulement si les deux donnent sur un quai) → cause trouvée : l'état des portes de la première cabine était partagé avec les suivantes, dessinées fermées alors qu'ouvertes

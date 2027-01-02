@@ -500,7 +500,9 @@ func _cotes_quai(i: int, v: VehiculeRemontee) -> Vector2:
 	var cle: String = "%d%s" % [i, zone_vehicule(i)]
 	if _quais_sondes.has(cle):
 		return _quais_sondes[cle]
-	if _phase != "quai" or not collisions_actives or not is_inside_tree():
+	# (construite hors du fil principal : pas encore de monde à sonder)
+	if _phase != "quai" or not collisions_actives or not is_inside_tree() or OS.get_thread_caller_id() != OS.get_main_thread_id() \
+			or get_world_3d() == null:
 		return Vector2.ONE
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 	var esp: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state

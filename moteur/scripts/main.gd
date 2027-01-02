@@ -2417,10 +2417,15 @@ func reseau_client() -> ReseauClient:
 
 ## À bord, là où il y a des sièges : s'asseoir ou se lever à sa guise (demande d'utilisateur du 01/01/2027).
 func assise_possible() -> bool:
+	if skieur != null and mode_skieur and skieur.support != null and not skieur.embarque:
+		return not skieur._siege.is_empty() if skieur.assis else not skieur.siege_proche().is_empty()
 	return remontees != null and remontees.assise_possible()
 
 
 func basculer_assise() -> void:
+	if skieur != null and skieur.support != null and not skieur.embarque:
+		skieur.basculer_siege()
+		return
 	if remontees != null:
 		remontees.basculer_assise()
 

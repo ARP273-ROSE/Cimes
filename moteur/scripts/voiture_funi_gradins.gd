@@ -113,6 +113,10 @@ func places_debout() -> Array:
 	return out
 
 
+func places_assises() -> Array:
+	return places_debout().map(func(p: Array) -> Transform3D: return p[0])
+
+
 func place_assise(i: int = -1, _avant: bool = false) -> Vector3:
 	var k: int = clampi(i if i >= 0 else 0, 0, N_COMP - 1)
 	return Vector3(0.3, H_PLANCHER + 0.02, z_comp(k))

@@ -3534,6 +3534,7 @@ func _corps_vehicule(i: int) -> void:
 	corps.collision_mask = 0
 	corps.set_meta("vehicule", corps)
 	corps.set_meta("funival", true)
+	corps.set_meta("assises_de", v)
 	_enfant(corps)
 	var portes: Array = []
 	for f in v.formes_funi():

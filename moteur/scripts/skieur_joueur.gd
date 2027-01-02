@@ -621,10 +621,79 @@ func asseoir(cap: float, skis_aux_pieds: bool = false, pose: String = "assis", x
 	_poser_jambes()
 
 
+## Places assises de la voiture où il est (train, funiculaire, Perce-Neige ; demande d'utilisateur du 01/01/2027 : « pouvoir m'asseoir ou
+## me lever à ma guise dès que y a des sièges »), dans le monde : origine au plancher sous le passager, −z son regard. Trois sources : la
+## méta « assises » du support ou de ses aménagements (Array[Transform3D], repère du nœud), la méta « assises_de » (véhicule dont
+## places_assises() les donne).
+const PORTEE_SIEGE: float = 1.6
+var _siege: Array = []                   # [place dans le repère du support, où il était debout avant]
+
+
+func _places_support() -> Array:
+	var out: Array = []
+	var noeuds: Array = [support]
+	noeuds.append_array(support.find_children("Amenagement*", "Node3D", true, false))
+	for n in noeuds:
+		for t in (n as Node).get_meta("assises", []):
+			out.append((n as Node3D).global_transform * (t as Transform3D))
+	var v: Variant = support.get_meta("assises_de") if support.has_meta("assises_de") else null
+	if is_instance_valid(v) and (v as Object).has_method("places_assises"):
+		for t2 in v.places_assises():
+			out.append((v as Node3D).global_transform * (t2 as Transform3D))
+	return out
+
+
+## La place assise la plus proche, à portée : [] s'il n'y en a pas.
+func siege_proche() -> Array:
+	if support == null or not is_instance_valid(support) or chausse or embarque or assis or _chute_t > 0.0:
+		return []
+	var mieux: Array = []
+	var d_m: float = PORTEE_SIEGE
+	for t in _places_support():
+		var e: Vector3 = (t as Transform3D).origin - global_position
+		var d: float = Vector2(e.x, e.z).length() + maxf(absf(e.y) - 0.5, 0.0) * 4.0
+		if d < d_m:
+			d_m = d
+			mieux = [t]
+	return mieux
+
+
+func basculer_siege() -> void:
+	if assis:
+		if not _siege.is_empty():
+			lever()
+		return
+	var s: Array = siege_proche()
+	if s.is_empty():
+		return
+	var inv: Transform3D = support.global_transform.affine_inverse()
+	_siege = [inv * (s[0] as Transform3D), inv * global_position]
+	var av: Vector3 = -(s[0] as Transform3D).basis.z
+	asseoir(atan2(-av.x, -av.z), true)
+	_skis.visible = false
+	_tenir_siege(support.global_transform)
+
+
+## Assis : sa place dans la voiture, à chaque image, sans cumul ; le corps et la vue tournent avec elle.
+func _tenir_siege(xf: Transform3D) -> void:
+	var t: Transform3D = xf * (_siege[0] as Transform3D)
+	var av: Vector3 = Vector3(-t.basis.z.x, 0.0, -t.basis.z.z).normalized()
+	var c: float = atan2(-av.x, -av.z)
+	cam_yaw += wrapf(c - _cap, -PI, PI)
+	_cap = c
+	global_position = t.origin + av * RECUL_ASSIS
+	_visuel.rotation = Vector3(0.0, c, 0.0)
+	_visuel.position = -av * RECUL_ASSIS
+
+
 func lever() -> void:
 	if not assis:
 		return
 	assis = false
+	if not _siege.is_empty():
+		if support != null and is_instance_valid(support):
+			global_position = support.global_transform * (_siege[1] as Vector3)
+		_siege = []
 	_skis.visible = true
 	_visuel.position = Vector3(0.0, Y_SKI if chausse else 0.0, 0.0)
 	_visuel.rotation = Vector3.ZERO
@@ -1733,9 +1802,15 @@ func _monter_marche(pas: Vector3, haut_max: float = MARCHE_MAX, plat_min: float 
 ## voyage) ne l'emporte pas.
 func _porter() -> void:
 	if not is_instance_valid(support):
+		if assis and not _siege.is_empty():
+			lever()
 		support = null
 		return
 	var xf: Transform3D = support.global_transform
+	if assis and not _siege.is_empty():
+		_tenir_siege(xf)
+		_support_xf = xf
+		return
 	# immobile dans une voiture de train (_marcher_pas) : reposé à sa place dans la voiture, sans cumul d'une image à
 	# l'autre ; déplacé par autre chose entre-temps (point de départ, banc), il n'y est plus tenu
 	if _ancre_support == support and global_position == _ancre_monde and xf.origin.distance_to(_support_xf.origin) < 60.0:

@@ -1221,6 +1221,7 @@ func _corps_vehicule(i: int) -> void:
 	corps.set_meta("vehicule", corps)
 	corps.set_meta("funival", true)
 	corps.set_meta("rame_de_train", true)
+	corps.set_meta("assises_de", _vehicules[i][0])
 	_enfant(corps)
 	var portes: Array = []
 	var formes: Array = []
