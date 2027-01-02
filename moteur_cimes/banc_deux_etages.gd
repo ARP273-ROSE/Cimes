@@ -254,7 +254,7 @@ func _a_quai() -> void:
 		var dy: float = o.y - CabineDeuxEtages.y_plancher(niv2)
 		if absf(o.x) > lim.x or absf(o.z) > lim.y or dy < -0.01 or dy > 0.1:
 			dehors += 1
-	_verif("%s : places debout aux deux niveaux, dans la caisse" % n, par_niveau[0] > 20 and par_niveau[0] == par_niveau[1] and dehors == 0,
+	_verif("%s : places debout aux deux niveaux, dans la caisse" % n, par_niveau[0] > 20 and par_niveau[1] > 20 and par_niveau[0] <= CabineDeuxEtages.PLACES[0] and par_niveau[1] <= CabineDeuxEtages.PLACES[1] and dehors == 0,
 		"%d en bas, %d en haut, %d hors de la caisse ou hors du plancher" % [par_niveau[0], par_niveau[1], dehors])
 	# brin de retour : flèche à mi-portée, garde au sol
 	var L: float = _lg.longueur_h()
@@ -297,7 +297,9 @@ func _en_route(dt: float, sk: Node3D) -> void:
 		var fl: float = corde - float((_lg._chariots[0] as Vector2).x)
 		var dp: float = float(_lg.reglage("diametre_porteur", 50.0))
 		var w: float = 2.0 * 0.0056 * dp * dp * 9.81
-		var att: float = w * d * (L - d) / (2.0 * _lg.tension_h()) + _lg.poids_cabine(0) * d * (L - d) / (L * _lg.tension_h())
+		# (porteurs ancrés : la tension monte avec la charge ; sous contrepoids, elle ne change pas)
+		var h_t: float = Telepherique.tension_ancree(_lg.poids_cabine(0), d, L - d, w, _lg.tension_h()) if _lg.porteurs_ancres() else _lg.tension_h()
+		var att: float = w * d * (L - d) / (2.0 * h_t) + _lg.poids_cabine(0) * d * (L - d) / (L * h_t)
 		_verif("%s : flèche du porteur sous la cabine à mi-portée" % _lg.name, absf(fl / att - 1.0) < 0.05,
 			"%.1f m à d = %.0f m (statique : %.1f m ; cabine %.0f kg, %d passagers)" % [fl, d, att, _lg.masse_cabine(0), _lg.passagers_cabine(0)])
 

@@ -122,7 +122,8 @@ func _controler(nom: String, v: VehiculeRemontee) -> void:
 				deb = false
 		if deb:
 			continue
-		var c: float = signf(b.get_center().x)
+		# (deux étages : une baie par niveau, clé ±1 en bas, ±2 en haut)
+		var c: float = signf(b.get_center().x) * (1.0 + CabineDeuxEtages.niveau_de(b.position.y + 0.3) if v._a_deux_etages() else 1.0)
 		baies[c] = (baies[c] as AABB).merge(b) if baies.has(c) else b
 	v.portes(1.0)
 	var tout: Array = []
@@ -130,11 +131,12 @@ func _controler(nom: String, v: VehiculeRemontee) -> void:
 	var n: int = 0
 	for t in tout:
 		n += (t[0] as PackedVector3Array).size() / 3
-	for c in baies:
-		var b: AABB = baies[c]
+	for cle_b in baies:
+		var b: AABB = baies[cle_b]
+		var c: float = signf(cle_b)
 		var xm: float = absf(b.position.x if c < 0.0 else b.end.x)
 		# (plancher : celui de formes_collision ; à 1,85 m : les barres du plafond sont plus haut)
-		var yp: float = -v.h_susp_tph() - 0.08 - 2.58
+		var yp: float = CabineDeuxEtages.y_plancher(int(absf(cle_b)) - 1) if v._a_deux_etages() else -v.h_susp_tph() - 0.08 - 2.58
 		var y0: float = maxf(yp + 0.24, b.position.y + 0.06)      # (au-dessus de la barre de seuil)
 		# passage libre : demi-largeur la plus grande où rien ne touche, au milieu de la baie
 		var demi: float = b.size.z * 0.5

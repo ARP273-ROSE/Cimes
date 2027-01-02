@@ -112,6 +112,24 @@ func _parcourir(lg: Telepherique, aval: bool) -> void:
 			if absf(float(s0[0]) - y0) < 0.35 and bool(s0[1]) and esp.intersect_shape(qs, 1).is_empty():
 				vus[c0] = s0
 				file.append(c0)
+	if file.is_empty():
+		# (rien derrière le nez près de l'axe — quai central entre deux voies, fosse longue : un endroit dégagé sur 1,2 m, plus loin)
+		for z in range(0, 75):
+			for x in range(-22, 23):
+				var c1: Vector2i = Vector2i(x, z if aval else -z)
+				var bon: bool = true
+				var s1: Array = []
+				for e1 in [Vector2i.ZERO, Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+					var s2: Array = sol.call(c1 + e1, y0 + 0.3)
+					qs.transform = Transform3D(Basis.IDENTITY, lg.to_global(Vector3((c1 + e1).x * PAS, float(s2[0]) + 1.08, z0 + (c1 + e1).y * PAS)))
+					if absf(float(s2[0]) - y0) > 0.15 or not bool(s2[1]) or not esp.intersect_shape(qs, 1).is_empty():
+						bon = false
+						break
+					if s1.is_empty():
+						s1 = s2
+				if bon:
+					vus[c1] = s1
+					file.append(c1)
 	var bords: Dictionary = {}
 	var n: int = 0
 	var k: int = 0
@@ -140,8 +158,8 @@ func _parcourir(lg: Telepherique, aval: bool) -> void:
 				continue
 			vus[b] = s
 			file.append(b)
-	print("BC %s %s %s : %d cases atteintes, %d bords" % ["OK" if n == 0 else "ECHEC", lg.name, "aval" if aval else "amont", file.size(), n])
-	_total += n
+	print("BC %s %s %s : %d cases atteintes, %d bords" % ["OK" if n == 0 and file.size() > 200 else "ECHEC", lg.name, "aval" if aval else "amont", file.size(), n])
+	_total += n + (1 if file.size() <= 200 else 0)          # (presque rien parcouru : rien de prouvé)
 	for cle2 in bords:
 		var v2: Array = bords[cle2]
 		var sd: float = -1.0 if aval else 1.0

@@ -200,3 +200,14 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - [ ] Télésiège ou télécabine à virage : `axe_sur_pylones` et `pylones_geo` de chaque pylône ; un pylône collé à une gare est la batterie de nez du jeu, il ne va pas dans la liste ; passer `banc_siege_virage`. Sans laser d'époque : hauteurs d'après les ombres d'une photo aérienne IGN.
 - [ ] Télécabine pulsée : un ou deux câbles (`pulse.monocable`), boucle ou va-et-vient (`va_et_vient`), vraie largeur de voie, `longueur_gare`, quai entre les voies (`quai_central`), gare de plain-pied avec le sol du jeu ; temps d'image mesuré debout sur le quai, train arrêté.
 - [ ] Gare d'après photos : regarder face, arrière ET côté avant de dessiner la charpente ; chaque appui doit porter quelque chose.
+
+## Contrôles ajoutés le 02/01/2027 (à passer sur toute nouvelle station)
+
+- `banc_bords_chute` : aucun bord sans garde-corps où un piéton tombe de plus de 1,5 m ; une gare où le banc n'a presque rien parcouru compte comme un échec.
+- `banc_cotes_quai` et `banc_portes_tph` : portes ouvertes seulement du côté d'un quai, passage libre à chaque niveau.
+- `banc_guides_tph` : la cabine ne touche pas la baie en balançant. `banc_fonds_cables` : pas de câble qui tourne sans poulie.
+- `banc_reglages_tiennent` : marche, arrêt, vitesse, câble à vide gardés quand on s'éloigne puis revient.
+- `banc_sieges_voitures` : tout nouveau train ou funiculaire déclare ses places assises (`places_assises`, méta `assises`).
+- `banc_meteo_reglee` ; en Suisse, ajouter au besoin les stations de mesure proches (`MeteoMesures.STATIONS`).
+- Lignes jumelles : axes mesurés (`jumelles` avec `aval`, `amont`, `ecart`) ET mêmes reculs de gare pour les deux, sinon les deux moitiés se décalent.
+- Terrain déblayé plus large que les murs : reboucher. Après un outil qui réécrit le complément, comparer avant et après.

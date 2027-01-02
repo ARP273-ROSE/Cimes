@@ -2300,6 +2300,40 @@ func _amenagements_arrets_trains() -> Dictionary:
 	return {}
 
 
+## Gare double d'un téléphérique à deux étages (GareDeuxEtages), aux deux bouts : sol de derrière au niveau de sa halle, et
+## rien qui dépasse dans la fosse des cabines ; la pente reste telle quelle sous les quais. Posé une fois pour la paire,
+## avec la première ligne. Rend faux pour les autres téléphériques.
+func _sol_gare_double(D: Dictionary) -> bool:
+	var regl: Dictionary = LigneRemontee.reglages_de(String(D["cle"]))
+	if String(regl.get("cabine", "")) != "deux_etages":
+		return false
+	if float(regl.get("jumelle_aval", 0.0)) > 0.0:
+		return true
+	var a: Vector2 = RemonteesDomaine.monde(float(D["aval"][0]), float(D["aval"][1]))
+	var b: Vector2 = RemonteesDomaine.monde(float(D["amont"][0]), float(D["amont"][1]))
+	var u: Vector2 = (b - a).normalized()
+	var lat: Vector2 = Vector2(-u.y, u.x)
+	a += u * float(DonneesStation.table("AVANCES_AVAL").get(String(D["cle"]), 0.0))
+	b -= u * float(DonneesStation.table("RECULS_AMONT").get(String(D["cle"]), 0.0))
+	for aval in [true, false]:
+		var yq: Variant = regl.get("quai_aval" if aval else "quai_amont")
+		if not (yq is float):
+			continue
+		var pieces: Array = []
+		for forme in [GareDeuxEtages.SOL_DERRIERE, GareDeuxEtages.SOL_DEVANT]:
+			var poly: PackedVector2Array = PackedVector2Array()
+			for q in forme:
+				poly.append((a if aval else b) + (-u if aval else u) * (q as Vector2).y + lat * (q as Vector2).x)
+			if Geometry2D.is_polygon_clockwise(poly):
+				poly.reverse()
+			pieces.append(poly)
+		amenagements.append({"rect": _bb_poly(pieces[0]).merge(_bb_poly(pieces[1])).grow(16.0), "masque": true,
+			"plats": [[pieces[0], float(yq) + GareDeuxEtages.Y_SOL - 0.06, 10.0]],
+			"rabots": [[pieces[1], float(yq) + GareDeuxEtages.Y_FOSSE, 6.0]]})
+		print("[Relief] gare double : %s %s, quai bas à %.1f m" % [String(D["cle"]), "aval" if aval else "amont", yq])
+	return true
+
+
 const FONDU_CRETE: float = 14.0         # m, raccord du replat au versant — ESTIMÉ (photos : talus raide au bord)
 
 
@@ -2346,6 +2380,8 @@ func _amenagements_gares_plain_pied() -> Dictionary:
 		var cle: String = String(D["cle"])
 		var fam: String = String(D["famille"])
 		if fam == "cabine_tph":
+			if _sol_gare_double(D):
+				continue
 			# (quai au relevé : le téléphérique garde son niveau visé sous son emprise — plat tenu, que ceux des voisines
 			# n'entament pas ; pièce à lui seulement quand le sol des voisines y dépasse ce niveau)
 			for c in _chantier0:
