@@ -20,8 +20,10 @@ from montenvers import COMPLEMENT
 from panoramic import AMONT, AVAL, LIGNE, projeter
 
 VOIE, L_GARE, R = 4.0, 24.0, 2.0
-AVANCE = 30.0                        # façade d'Helbronner devant le relevé : origine du repère
+AVANCE = 13.0                        # façade d'Helbronner devant le relevé (orthophotographie) : origine du repère
+L_HELB = 17.1                        # roue d'Helbronner, de la façade : halle de 21 m (Aiguille du Midi : 24)
 RENTRE = 7.0                         # m : le câble s'incline DANS la halle (photos : les cabines plongent dès la porte), nez à z = RENTRE. ESTIMÉ
+                                     # (Helbronner, halle plus courte et même longueur de câble à plat : nez à z = L_HELB - L_GARE + RENTRE)
 APRES_ROUE = 8.0                     # m, du milieu du demi-tour au milieu du train arrêté
 DY, RP = 0.55, 0.025                 # chemin de roulement au-dessus du tracteur, rayon du câble
 MATIERES = {"pm_gris": {"c": [0.40, 0.42, 0.44], "rug": 0.45, "metal": 0.35}, "pm_nuit": {"c": [0.055, 0.065, 0.10], "rug": 0.45, "metal": 0.3},
@@ -46,8 +48,9 @@ def unite(a, b):
 class Machine:
     """Repère : x en travers, y depuis le quai, z depuis le nez vers le fond de la halle (roue à z = 24)."""
 
-    def __init__(self, h, acier, ancrage, roue, galet, console):
+    def __init__(self, h, acier, ancrage, roue, galet, console, long=L_GARE):
         self.h, self.a, self.an, self.r, self.g, self.c, self.p = h, acier, ancrage, roue, galet, console, G.P()
+        self.l = long
 
     def fer(self, a, b, t, m=None):
         self.p.append(dict(f="barre", c=G.r2(a), b=G.r2(b), r=0.05, t=list(t), m=m or self.a))
@@ -60,7 +63,8 @@ class Machine:
             a = 2 * math.pi * (k + 0.5) / n
             self.p.boite([r * math.cos(a), y, z + r * math.sin(a)], [e, h, 2 * r * math.tan(math.pi / n) + 0.02], m, cap=round(math.degrees(a), 2))
 
-    def massif(self, m, z0=1.4, z1=24.6):
+    def massif(self, m, z0=1.4, z1=None):
+        z1 = self.l + 0.6 if z1 is None else z1
         self.p.mur(-0.95, 0.95, z0, z1, -0.3, 0.22, m)
         self.p.cyl([0, -0.3, z1], 0.95, 0.52, m, solide=True)
         self.p.boite([0, 0.22, (z0 + z1) / 2], [1.6, 2.0, z1 - z0], m, solide=True, vu=False)      # on ne traverse pas la charpente
@@ -94,9 +98,9 @@ class Machine:
         h, x = self.h, VOIE / 2
         ax = h - RP - 0.23
         for s in (-1, 1):
-            self.fer([s * x, h + 0.42, z0], [s * x, h + 0.42, 23.9], [0.10, 0.14], self.c)
-            self.fer([s * (x - 0.06), h + 0.34, z0], [s * (x - 0.06), h + 0.34, 23.9], [0.16, 0.03], self.c)
-            for k in range(8):
+            self.fer([s * x, h + 0.42, z0], [s * x, h + 0.42, self.l - 0.1], [0.10, 0.14], self.c)
+            self.fer([s * (x - 0.06), h + 0.34, z0], [s * (x - 0.06), h + 0.34, self.l - 0.1], [0.16, 0.03], self.c)
+            for k in range(int((self.l - 5.3) / 2.65) + 1):
                 z = 1.3 + 2.65 * k
                 if z - 0.6 < z0:
                     continue
@@ -108,7 +112,7 @@ class Machine:
             self.fer([x - 0.16, h + 0.62, orange[0]], [x - 0.16, h + 0.62, orange[1]], [0.05, 0.10], "pm_orange")
 
     def roue(self, bande, dessous):
-        h, z = self.h, L_GARE
+        h, z = self.h, self.l
         self.tourne([0, h, z], [0, 1, 0], R - RP - 0.01, 0.12, self.r, dessous, R, -1.0)
         self.tourne([0, h - 0.15, z], [0, 1, 0], R - 0.05, 0.13, bande, "trous", R, -1.0)
         self.tourne([0, h + 0.24, z], [0, 1, 0], R - 0.42, 0.36, self.r, "nervures", R, -1.0)
@@ -241,11 +245,11 @@ def midi(h):
 
 
 def helbronner(h, cote):
-    m = Machine(h, "pm_nuit", "pm_vert", "pm_citron", "pm_noir", "pm_nuit")
-    p = m.p
+    m = Machine(h, "pm_nuit", "pm_vert", "pm_citron", "pm_noir", "pm_nuit", L_HELB)
+    p, zr = m.p, L_HELB
     m.massif("pm_massif")
-    m.charpente([8.6, 11.6, 14.6, 17.6, 21.4])
-    m.chemin()
+    m.charpente([8.6, 11.6, 14.8])
+    m.chemin(z0=zr - L_GARE + RENTRE - 0.3)
     for s in (-1, 1):                                                                         # consoles du premier tronçon sur l'ancrage vert
         for z in (1.6, 6.6):
             m.fer([s * 0.7, h + 0.24, z], [s * 1.90, h + 0.24, z], [0.16, 0.20], "pm_vert")
@@ -256,36 +260,36 @@ def helbronner(h, cote):
     # couronne dentée sous la roue, moteur hydraulique et son pignon
     for k in range(40):
         a = 2 * math.pi * k / 40
-        p.boite([1.10 * math.cos(a), h - 0.30, L_GARE + 1.10 * math.sin(a)], [0.10, 0.08, 0.08], "pm_noir", cap=round(math.degrees(a), 1))
-    m.anneau(h - 0.30, L_GARE, 1.20, 0.08, 0.12, "pm_noir")
+        p.boite([1.10 * math.cos(a), h - 0.30, zr + 1.10 * math.sin(a)], [0.10, 0.08, 0.08], "pm_noir", cap=round(math.degrees(a), 1))
+    m.anneau(h - 0.30, zr, 1.20, 0.08, 0.12, "pm_noir")
     for s in (-1, 1):
-        p.cyl([s * 0.66, h - 0.86, L_GARE - 0.55], 0.20, 0.46, "pm_orange" if s > 0 else "pm_jaune")
-        p.cyl([s * 0.66, h - 0.42, L_GARE - 0.55], 0.15, 0.13, "pm_alu")
-        p.barre([s * 0.66, h - 0.86, L_GARE - 0.6], [s * 0.66, 1.3, 20.9], 0.02, "pm_orange" if s > 0 else "pm_noir")
+        p.cyl([s * 0.66, h - 0.86, zr - 0.55], 0.20, 0.46, "pm_orange" if s > 0 else "pm_jaune")
+        p.cyl([s * 0.66, h - 0.42, zr - 0.55], 0.15, 0.13, "pm_alu")
+        p.barre([s * 0.66, h - 0.86, zr - 0.6], [s * 0.66, 1.3, zr - 3.1], 0.02, "pm_orange" if s > 0 else "pm_noir")
     # groupe hydraulique bleu et sa bâche, second groupe (moteur thermique), vérins jaunes
-    p.boite([0, 0.22, 22.4], [1.1, 0.14, 0.8], "pm_bleu")
-    p.boite([0, 0.55, 22.4], [0.9, 0.55, 0.6], "pm_bleu")
-    p.cyl([0.2, 1.10, 22.4], 0.15, 0.45, "pm_bleu")
-    p.boite([-0.2, 1.10, 22.4], [0.3, 0.25, 0.3], "pm_alu")
-    p.boite([0, 0.22, 13.0], [1.2, 0.35, 1.7], "pm_bleu")
-    p.boite([0, 0.57, 12.7], [0.7, 0.75, 0.9], "pm_noir")
-    p.boite([0, 0.57, 13.6], [0.6, 0.8, 0.45], "pm_bleu")
+    p.boite([0, 0.22, zr - 1.6], [1.1, 0.14, 0.8], "pm_bleu")
+    p.boite([0, 0.55, zr - 1.6], [0.9, 0.55, 0.6], "pm_bleu")
+    p.cyl([0.2, 1.10, zr - 1.6], 0.15, 0.45, "pm_bleu")
+    p.boite([-0.2, 1.10, zr - 1.6], [0.3, 0.25, 0.3], "pm_alu")
+    p.boite([0, 0.22, 10.2], [1.2, 0.35, 1.7], "pm_bleu")
+    p.boite([0, 0.57, 9.9], [0.7, 0.75, 0.9], "pm_noir")
+    p.boite([0, 0.57, 10.8], [0.6, 0.8, 0.45], "pm_bleu")
     for s in (-1, 1):
-        p.barre([s * 0.40, h - 1.5, 19.6], [s * 0.40, h - 0.7, 19.6], 0.085, "pm_jaune")
-        p.barre([s * 0.40, h - 0.7, 19.6], [s * 0.40, h - 0.35, 19.6], 0.045, "pm_alu")
+        p.barre([s * 0.40, h - 1.5, zr - 4.1], [s * 0.40, h - 0.7, zr - 4.1], 0.085, "pm_jaune")
+        p.barre([s * 0.40, h - 0.7, zr - 4.1], [s * 0.40, h - 0.35, zr - 4.1], 0.045, "pm_alu")
     # galets de garde du porteur, au-dessus de la poutre ; cadre jaune d'entretien au-dessus de la roue
     for s in (-1, 1):
-        for z in (15.0, 16.1):
+        for z in (7.4, 8.5):
             p.barre([s * 1.50, h + 1.22, z], [s * 1.60, h + 1.22, z], 0.22, "pm_cable")
             p.barre([s * 1.48, h + 1.22, z], [s * 1.62, h + 1.22, z], 0.07, "pm_alu")
-        m.fer([s * 1.45, h + 0.98, 14.2], [s * 1.45, h + 0.98, 17.0], [0.10, 0.12])
-        m.fer([s * 1.45, h + 0.34, 15.6], [s * 1.45, h + 0.98, 15.6], [0.10, 0.10])
-        m.fer([s * 2.35, h + 1.9, 21.5], [s * 2.35, h + 1.9, 26.4], [0.08, 0.14], "pm_citron")
-        m.fer([-2.35, h + 1.9, L_GARE + s * 2.4], [2.35, h + 1.9, L_GARE + s * 2.4], [0.08, 0.14], "pm_citron")
-        for z in (21.7, 26.2):
-            m.fer([s * 2.3, h + 1.9, z], [s * 2.3, 7.95, z], [0.08, 0.08], "pm_vert")
+        m.fer([s * 1.45, h + 0.98, 6.6], [s * 1.45, h + 0.98, 9.4], [0.10, 0.12])
+        m.fer([s * 1.45, h + 0.34, 8.0], [s * 1.45, h + 0.98, 8.0], [0.10, 0.10])
+        m.fer([s * 2.35, h + 1.9, zr - 2.5], [s * 2.35, h + 1.9, zr + 2.4], [0.08, 0.14], "pm_citron")
+        m.fer([-2.35, h + 1.9, zr + s * 2.4], [2.35, h + 1.9, zr + s * 2.4], [0.08, 0.14], "pm_citron")
+        for z in (zr - 2.3, zr + 2.2):
+            m.fer([s * 2.3, h + 1.9, z], [s * 2.3, 8.55, z], [0.08, 0.08], "pm_vert")
     for s in (-1, 1):                                                                         # lignes jaunes usées, au bord du passage des cabines
-        p.boite([s * 3.15, -0.02, 12.0], [0.10, 0.025, 20.0], "pm_jaune")
+        p.boite([s * 3.15, -0.02, 10.0], [0.10, 0.025, 17.0], "pm_jaune")
     # cabine de commande vitrée à montants jaunes près de la baie, pupitre gris, côté embarquement
     x0, x1, z0, z1 = cote * 6.3, cote * 4.35, 3.6, 6.4
     xa, xb = min(x0, x1), max(x0, x1)
@@ -305,7 +309,7 @@ def helbronner(h, cote):
     for k in range(4):
         p.boite([xp, 0.85, 4.3 + 0.42 * k], [0.34, 0.03, 0.28], ("pm_gris", "pm_ecran", "pm_gris", "pm_noir")[k])
     p.boite([x1 + cote * 1.35, 0.0, 5.0], [0.45, 0.48, 0.45], "pm_rouge")
-    quai(p, [(x, z) for x in (-3.9, 3.9) for z in (3.0, 12.5, 22.0)], 7.6)
+    quai(p, [(x, z) for x in (-3.9, 3.9) for z in (3.0, 9.5, 16.0)], 8.2)
     return p
 
 
@@ -346,20 +350,16 @@ def main():
     cab["quai_bati"] = "les_deux"
     cab["pulse"]["apres_roue"] = APRES_ROUE
     cab["longueur_gare"] = L_GARE - RENTRE
-    d["gares_decalees"]["avances_aval"][LIGNE] = AVANCE - RENTRE
+    d["gares_decalees"]["avances_aval"][LIGNE] = AVANCE - (L_HELB - L_GARE + RENTRE)
     d["gares_decalees"]["reculs_amont"][LIGNE] = -RENTRE
     u = unite(_a, _b)
     e = next(q for q in d["edifices"] if q["cle"] == "aiguille_du_midi")
     cap_h = -math.degrees(math.atan2(-u[0], -u[1]))
     n = peindre_halle(e, cap_h, 182.5)
     fosse(e, cap_h)
-    for q in next(q for q in d["edifices"] if q["cle"] == "gare_skyway_helbronner")["pieces"]:      # béton gris de la caisse (photos)
-        if q.get("m") == "blanc_gris" and q["c"][0] < -38.0:
-            q["m"] = "pm_beton"
-    nez = (_a[0] + u[0] * AVANCE, _a[1] + u[1] * AVANCE)
     h = H_CABLE
-    neufs = [dict(cle="pm_gare_helbronner", nom="Panoramic Mont-Blanc, machinerie de la Pointe Helbronner", x=round(nez[0], 2), z=round(nez[1], 2),
-                  y=Y_HELB, cap=G.cap_de((-u[0], -u[1])), pieces=helbronner(h, -1)),
+    import helbronner as HE                                                                   # (la gare d'Helbronner et sa machinerie : même repère)
+    neufs = [HE.gare_panoramic(helbronner(h, 1)),
              dict(cle="pm_gare_midi", nom="Panoramic Mont-Blanc, machinerie de l'Aiguille du Midi", x=round(_b[0], 2), z=round(_b[1], 2),
                   y=cab["quai_amont"], cap=G.cap_de(u), pieces=midi(h))]
     for q in neufs:
@@ -368,20 +368,12 @@ def main():
     d["matieres"] = {k: v for k, v in d["matieres"].items() if not k.startswith("pm_")} | MATIERES
     COMPLEMENT.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + FIN, encoding="utf-8")
     print([(q["cle"], len(q["pieces"]), q["x"], q["z"], q["cap"]) for q in neufs], n, "murs repeints")
-    # halle d'Helbronner dans ce repère : ce qui reste libre de part et d'autre de la voie
-    sk = next(q for q in d["edifices"] if q["cle"] == "gare_skyway_helbronner")
-    c = math.radians(sk["cap"])
-    for l, w in ((-57.1, -3.0), (-57.1, 17.0), (-32.0, -3.0), (-32.0, 17.0)):
-        for s in (1,):
-            X, Z = sk["x"] + l * math.cos(c) - s * w * math.sin(c), sk["z"] + l * math.sin(c) + s * w * math.cos(c)
-            r = (X - nez[0], Z - nez[1])
-            print("halle l %.0f w %.0f → x %.1f z %.1f" % (l, w, r[0] * -u[1] + r[1] * u[0], -(r[0] * u[0] + r[1] * u[1])))
 
 
 _brut = COMPLEMENT.read_text(encoding="utf-8")
 FIN = "\n" if _brut.endswith("\n") else ""
 H_CABLE = 3.80                       # tracteur au-dessus du quai (LigneRemontee.H_CABLE_GARE)
-Y_HELB = 3462.93
+Y_HELB = 3451.0                      # niveau publié des quais du Skyway, le même plancher (photos de loin)
 
 if __name__ == "__main__":
     main()

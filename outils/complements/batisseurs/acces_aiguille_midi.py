@@ -211,11 +211,6 @@ g.append({"f": "chemin", "c": [0, 0, 0], "nom": "sortie", "pts": QA + [[30.5, 17
           r1(pt(-30.4, 6.7), QUAI), r1(pt(-13.4, 6.7), QUAI), r1(pt(-13.4, 9.0), QUAI)] + arete[2:-1:3] + [arete[-1]]})
 
 g.append({"f": "chemin", "c": [0, 0, 0], "nom": "mur Panoramic, sud-ouest", "pts": [r1(pt(-20.0, -6.2), QUAI), r1(pt(-20.0, -10.5), QUAI)]})
-sky = next(q for q in d["edifices"] if q["cle"] == "gare_skyway_helbronner")          # autre bout de la ligne : même contrôle
-sky["pieces"] = [q for q in sky["pieces"] if q["f"] != "chemin"]
-for nom, pts in (("quai Helbronner, nord", [[-18.5, -3.2], [-9.0, -3.2]]), ("quai Helbronner, sud", [[-18.5, 11.2], [-9.0, 11.2]]),
-                 ("mur Helbronner, sud", [[-9.0, 11.2], [-9.0, 17.0]])):
-    sky["pieces"].append({"f": "chemin", "c": [0, 0, 0], "nom": nom, "pts": [[x, -1.07, z] for x, z in pts]})
 
 d["matieres"].update({"glace": {"c": [0.60, 0.79, 0.90], "rug": 0.2}, "eclairage": {"c": [1.0, 0.95, 0.86], "rug": 0.5, "emission": 1.8},
                       "clair": {"c": [0.80, 0.81, 0.80], "rug": 0.7, "emission": 0.22},
