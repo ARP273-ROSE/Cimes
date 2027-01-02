@@ -157,7 +157,7 @@ static func code() -> float:
 	var cles: Array = groupes.keys()
 	cles.sort()
 	var n: int = 0
-	for g in cles.slice(0, 16):
+	for g in cles.slice(0, 8):
 		n = n * 8 + _rang(g)
 	return float(n)
 
@@ -174,7 +174,7 @@ static func ecart(code_hote: float) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	var cles: Array = groupes.keys()
 	cles.sort()
-	cles = cles.slice(0, 16)
+	cles = cles.slice(0, 8)
 	cles.reverse()
 	var n: int = int(code_hote)
 	for g in cles:

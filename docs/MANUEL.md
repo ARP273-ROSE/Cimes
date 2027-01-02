@@ -118,6 +118,7 @@ La règle est la même partout : on s'avance jusqu'à l'endroit où l'on montera
 
 - **Monté par erreur dans une cabine ?** Tant qu'elle est à quai portes ouvertes, **SORTIR** (E) vous en fait
   redescendre. Quand les portes se ferment, c'est trop tard.
+- **S'asseoir ou rester debout** : là où il y a des sièges, **S'ASSEOIR** / **SE LEVER** (touche Y).
 - **Descendre à une gare intermédiaire** : quand le bouton **DESCENDRE ICI** (N) paraît, il demande l'arrêt à la
   prochaine gare. Sans lui, on traverse la gare et on reste à bord. N de nouveau : on change d'avis.
 - **Arrêt d'urgence des téléskis** : en haut, arrêtez-vous devant le panneau vert et appuyez sur **STOP** (E). La ligne
@@ -236,7 +237,12 @@ RECHARGER LA STATION** applique le choix ; **REVENIR AU JEU** ne change rien.
 ## Heure, nuit et météo
 
 Le bouton **HEURE DU JEU** règle la date, l'heure, l'accélération du temps (jusqu'à 360 fois) et la météo : réelle, grand
-beau ou jour de neige. **Page haut** et **Page bas** avancent ou reculent d'une heure.
+beau, jour de neige, ou réglée à la main (**RÉGLÉE…**). **Page haut** et **Page bas** avancent ou reculent d'une heure.
+
+- **Météo réelle** : prévisions d'Open-Meteo en seize points du domaine, corrigées en Suisse par les mesures des stations de
+  MétéoSuisse. Il pleut, neige ou grésille selon le froid.
+- **Météo réglée à la main** : des glissières règlent température, vent, rafales, nuages, précipitations, visibilité et orage.
+  Dans un salon, chacun peut la changer et tous la reçoivent.
 
 La nuit, les pistes sont fermées, les dameuses sortent, votre lampe frontale s'allume et l'intérieur des cabines est
 éclairé. Les canons à neige soufflent la nuit ou par grand froid.

@@ -988,8 +988,24 @@ func _arbitrer_monde(id: int, seq: int, x: Array, age: float) -> void:
 
 func _monde_local() -> Array:
 	var t: float = HeureJeu.unix_utc()
-	return [floorf(t / 86400.0), snappedf(fposmod(t, 86400.0), 0.01), HeureJeu.acceleration, Meteo.code_monde(),
-		VersionsRemontees.code()]
+	# (le relais refuse tout nombre au-delà de 100 000 et coupe : les réglages de la météo partent en trois morceaux, le mode
+	# seul à sa place d'avant — essai à deux du 02/01/2027, le salon se coupait dès que la météo était réglée à la main)
+	var c: int = int(Meteo.code_monde())
+	var q: int = c / 4
+	var v: int = int(VersionsRemontees.code()) % (32768 * 1024)       # (huit groupes de remontées : au Sancy, il débordait aussi)
+	return [floorf(t / 86400.0), snappedf(fposmod(t, 86400.0), 0.01), HeureJeu.acceleration, float(c % 4),
+		float(v % 32768), float(q % 100000), float((q / 100000) % 100000), float(q / 10000000000 + 64 * (v / 32768))]
+
+
+## Code de la météo (Meteo.code_monde) d'un état reçu : mode, et ses réglages en trois morceaux s'ils y sont.
+static func _code_meteo(x: Array) -> float:
+	var c: float = float(x[3])
+	if x.size() < 8:
+		return c
+	for k in [3, 5, 6, 7]:
+		if not is_finite(float(x[k])) or float(x[k]) < 0.0 or float(x[k]) > 100000.0:
+			return 0.0
+	return float(int(c) % 4 + 4 * (int(x[5]) + 100000 * int(x[6]) + 10000000000 * (int(x[7]) % 64)))
 
 
 func _recevoir_monde(x: Array, age: float) -> void:
@@ -1003,11 +1019,14 @@ func _recevoir_monde(x: Array, age: float) -> void:
 		HeureJeu.caler(t, acc)
 		if main != null:
 			main.set("_t_jour", 0.0)
-	if float(x[3]) != Meteo.code_monde():
-		Meteo.prendre_code(float(x[3]))
-	if x.size() > 4 and float(x[4]) != _versions_dites and is_finite(float(x[4])):
-		_versions_dites = float(x[4])
-		_dire_versions(VersionsRemontees.ecart(clampf(float(x[4]), 0.0, 281474976710655.0)))
+	var c_m: float = _code_meteo(x)
+	if c_m != Meteo.code_monde():
+		Meteo.prendre_code(c_m)
+	if x.size() > 4 and is_finite(float(x[4])):
+		var v_h: float = float(x[4]) + (32768.0 * float(int(clampf(float(x[7]), 0.0, 100000.0)) / 64) if x.size() >= 8 and is_finite(float(x[7])) else 0.0)
+		if v_h != _versions_dites:
+			_versions_dites = v_h
+			_dire_versions(VersionsRemontees.ecart(clampf(v_h, 0.0, 281474976710655.0)))
 
 
 ## L'hôte joue avec une autre version d'une remontée : le terrain et la ligne diffèrent, on le dit et on dit quoi faire.

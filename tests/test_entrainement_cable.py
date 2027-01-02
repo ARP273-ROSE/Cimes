@@ -34,7 +34,7 @@ def test_tous_les_appareils_a_cable():
     assert 'ClassDB.instantiate(&"CimesEntrainement")' not in tph
     funival = (SCRIPTS / "funival.gd").read_text(encoding="utf-8")
     corps = funival.split("func cable_elastique() -> bool:")[1].split("\nfunc ")[0]
-    assert "return true" in corps
+    assert "return _conduite == null or not _conduite.rompue" in corps      # (câble rompu : chaque voiture suit sa pente)
     ligne = (SCRIPTS / "ligne_remontee.gd").read_text(encoding="utf-8")
     assert "_maj_elastique(delta)" in ligne and "ecart_elastique(s)" in ligne
     # valeurs par défaut marquées ESTIMÉ, réglables par ligne

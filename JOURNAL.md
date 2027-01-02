@@ -1,5 +1,26 @@
 # Journal de Cimes
 
+## 0.2.43 — Gares de téléphérique, météo et funiculaires (02/01/2027)
+
+- **Aiguille du Midi** (Chamonix) : les gares de Chamonix, du Plan et du sommet refaites d'après photos ; portique à rouleaux du
+  premier tronçon. **Panoramic Mont-Blanc** : machineries, voie resserrée, cabines qui plongent dès la porte ; la Pointe
+  Helbronner est à sa vraie hauteur.
+- **Vanoise Express** (Les Arcs – La Plagne) : gares à quais superposés d'après le relevé laser.
+- **Sancy** : les deux téléphériques refaits, gardes-corps et escaliers ; le téléski du Pied de la A revient (remontées anciennes).
+- **Oisans et 3 Vallées** : Télécentre à trois virages et cabines ouvertes ; Preyerand en va-et-vient.
+- **Télécabine de Perdrix de 1974** : le câble ne tremble plus au passage des pylônes ; portes menées par leur mât et les pièces
+  en V des gares ; chaîne à dents à la vitesse du câble. Charlannes profite de la même correction.
+- **Câbles** : le câble tracteur des téléphériques se courbe selon la charge et la place des cabines ; contrepoids mobiles ; roues
+  à la vitesse du câble ; téléskis débrayables enroulés sous leur poulie.
+- **Funiculaires** : frein tenu, rupture du câble et défi, comme au Perce-Neige ; un passager qui marche à bord ne passe plus au
+  travers du plancher ; vraie voie et arrêts sur la carte.
+- **Météo** : seize points par domaine, mesures des stations de MétéoSuisse, pluie, neige ou grésil selon le froid, orages ;
+  météo réglable à la main. Ni brouillard ni neige à l'intérieur des gares.
+- **À bord** : s'asseoir ou se lever à sa guise ; être debout compte comme être à bord ; vitres claires et qu'on ne traverse plus ;
+  skis rangés dans les porte-skis ; portes ouvertes du côté du quai seulement.
+- **Jeu à plusieurs** : le salon ne se coupe plus avec une météo réglée à la main ou certains choix de remontées anciennes ; sur
+  tablette et téléphone, le clavier s'ouvre pour écrire son nom.
+
 ## 0.2.42 — L'ancienne télécabine de Perdrix, le Capucin et le jeu à plusieurs (01/01/2027)
 
 - **Télécabine de Perdrix de 1974** (Sancy) : gares refaites d'après photos et vidéos, chaîne à dents qui monte les cabines et

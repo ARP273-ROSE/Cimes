@@ -231,7 +231,12 @@ RESORT** applies your choice; **BACK TO THE GAME** changes nothing.
 ## Time, night and weather
 
 The **HEURE DU JEU** button sets the date, the time, how fast time passes (up to 360 times) and the weather: real (MÉTÉO
-RÉELLE), sunny (GRAND BEAU) or snowy (JOUR DE NEIGE). **Page Up** and **Page Down** move one hour forwards or backwards.
+RÉELLE), sunny (GRAND BEAU), snowy (JOUR DE NEIGE) or set by hand (RÉGLÉE…). **Page Up** and **Page Down** move one hour forwards or backwards.
+
+- **Real weather**: Open-Meteo forecasts at sixteen points of the resort, corrected in Switzerland with measurements from
+  MeteoSwiss stations. It rains, snows or sleets depending on how cold it is.
+- **Weather set by hand**: sliders for temperature, wind, gusts, clouds, precipitation, visibility and thunderstorms. In a shared
+  session anyone can change it and everyone receives it.
 
 At night, runs are closed, groomers come out, your headlamp turns on and cabins are lit inside. Snow guns blow at night or
 in very cold weather.
