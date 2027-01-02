@@ -37,7 +37,7 @@ static var _points_de: String = ""
 
 static func points() -> Array:
 	var lieu: Dictionary = DonneesStation.table("LIEU")
-	if lieu.is_empty():
+	if not lieu.has("meteo_latitude"):          # (moteur sans station : aucun point à demander)
 		return []
 	var cle: String = "%s %s %d" % [lieu["meteo_latitude"], lieu["meteo_longitude"], RemonteesDonnees.LIGNES.size()]
 	if cle == _points_de:

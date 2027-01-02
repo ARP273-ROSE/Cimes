@@ -127,9 +127,9 @@ def test_edifices_controles(tmp_path):
     assert essai(tmp_path, [], "pas du json") == []
     assert essai(tmp_path, [], {"edifices": "non"}) == []
     # trop d'édifices, trop de pièces : coupés aux bornes
-    foule = {"edifices": [{"cle": f"e{k}", "x": 0, "z": 0, "pieces": [bonne] * 700} for k in range(30)]}
+    foule = {"edifices": [{"cle": f"e{k}", "x": 0, "z": 0, "pieces": [bonne] * 1200} for k in range(30)]}
     bilan = essai(tmp_path, [], foule)
-    assert len(bilan) == 24 and all(e["pieces"] == 600 for e in bilan)
+    assert len(bilan) == 24 and all(e["pieces"] == 1000 for e in bilan)
     # annexe de plus de quatre mébioctets : ignorée en entier
     foule["edifices"] = foule["edifices"] * 8
     assert essai(tmp_path, [], foule) == []
