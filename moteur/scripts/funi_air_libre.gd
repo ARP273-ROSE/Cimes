@@ -1323,14 +1323,43 @@ func _skieur_dans_porte() -> bool:
 	return false
 
 
+## Voiture où il était à l'image précédente et dont il vient de sortir à travers le plancher ou une paroi (poussé contre un
+## angle pendant la marche ; un passager perdu en route, retour d'utilisateur du 02/01/2027) : comme voiture_contenant,
+## sinon []. Rame arrêtée : seulement sous le plancher et portes fermées (il a pu descendre en voie, ou être reposé à quai).
+var _bord_prec: Array = []
+
+
+func _voiture_quittee(p: Vector3) -> Array:
+	if _bord_prec.is_empty() or int(_bord_prec[0]) >= _vehicules.size():
+		return []
+	var i: int = int(_bord_prec[0])
+	var roule: bool = absf(_v) > 0.01 and _phase == "route"
+	var portes: Vector2 = portes_rame(i)
+	if not roule and maxf(portes.x, portes.y) > 0.0:
+		return []
+	var vt: Node3D = _vehicules[i][0].voitures[int(_bord_prec[1])]
+	var loc: Vector3 = vt.global_transform.affine_inverse() * p
+	var marge: float = 3.5 if roule else 0.0          # (une image : 3 m au plus à 12 m/s, _tic_lod)
+	if absf(loc.x) > r_demi_largeur + minf(marge, 1.5) or absf(loc.z) > r_l_voiture * 0.5 + marge \
+			or loc.y < -3.5 or loc.y > r_h_toit + minf(marge, 1.0):
+		return []
+	loc.z = clampf(loc.z, -r_l_voiture * 0.5 + 0.05, r_l_voiture * 0.5 - 0.05)
+	return [i, int(_bord_prec[1]), loc]
+
+
 ## À bord : le piéton a la rame pour support dès qu'elle roule, ne traverse jamais le plancher de son compartiment et
 ## reste entre ses cloisons et ses flancs (voir Funival._garde_plancher).
 func _garde_plancher(cb: CharacterBody3D) -> void:
 	if not collisions_actives or not cb.get("actif"):
 		return
 	var r: Array = voiture_contenant(cb.global_position, -0.02)
+	var rappele: bool = r.is_empty()
+	if rappele:
+		r = _voiture_quittee(cb.global_position)
+	_bord_prec = []
 	if r.is_empty():
 		return
+	_bord_prec = [int(r[0]), int(r[1])]
 	var i: int = int(r[0])
 	if i >= _corps.size() or _corps[i] == null:
 		return
@@ -1340,7 +1369,7 @@ func _garde_plancher(cb: CharacterBody3D) -> void:
 	var kc: int = compartiment(loc.z)
 	var zc: float = _z_comp(kc)
 	var y_pl: float = _y_plancher(loc.z)
-	if loc.y < y_pl - 1.2 or loc.y > y_pl + 3.0:
+	if not rappele and (loc.y < y_pl - 1.2 or loc.y > y_pl + 3.0):
 		return
 	var roule: bool = absf(_v) > 0.01
 	var borne: bool = false
@@ -1353,7 +1382,7 @@ func _garde_plancher(cb: CharacterBody3D) -> void:
 		loc.x = signf(loc.x) * x_lim
 		borne = true
 	y_pl = _y_plancher(loc.z)
-	if loc.y < y_pl - 0.25:
+	if loc.y < y_pl - 0.25 or rappele:
 		loc.y = y_pl + 0.03
 		borne = true
 	if borne:

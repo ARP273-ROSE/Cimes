@@ -7,6 +7,8 @@
 ## Avec un DOSSIER, des captures (rames posées à la main, sans trajet) : --vues=nom,nom… pour n'en prendre que certaines.
 ##   godot --path moteur -s cimes/banc_funi_air_libre.gd -- [DOSSIER] --mode=normal --depart=domaine \
 ##       --station=X.cimes --heure-jeu=2026-02-15T11:00 --meteo=beau [--images=N] [--vues=…] [--sans-trajet]
+##   --bouge : le passager marche sans cesse contre les parois et les angles et se hisse (Espace) ; il doit rester à bord
+##   (un passager perdu en route, à travers le plancher, retour d'utilisateur du 02/01/2027)
 ## Sortie : « FUNI_AIR … » par contrôle, puis BANC_FUNI_AIR_LIBRE OK / ECHEC.
 extends SceneTree
 
@@ -407,6 +409,8 @@ func _trajet() -> void:
 				"gare de bout" if lg._arret.is_empty() else "arrêt « %s », rame %d à quai" % [String(lg.gares[int(lg._arret[0])]["nom"]), int(lg._arret[1])]])
 		elif _t_depart < 0.0 and _sous in ["a_bord", "monte"]:
 			_t_depart = _t
+	if lg._phase == "route" and _sous == "a_bord" and "--bouge" in OS.get_cmdline_user_args():
+		_bouger(sk)
 	if lg._phase == "route" and _sous == "a_bord":
 		_images_route += 1
 		_sans_support += 0 if sk.support == lg._corps[_i_rame][0] else 1
@@ -544,3 +548,17 @@ func _bilan_marche(duree: float) -> void:
 	_verif("câble élastique : écart borné en route", lg.ecart_max_route < 1.5 and lg.ecart_max_route > 0.0005, "%.3f m en route, %.3f m à quai" % [lg.ecart_max_route, lg.ecart_max_quai])
 	print("FUNI_AIR marche : %.0f s de la gare aval à la gare amont, %d arrêts, %.2f m/s au plus, puissance à la poulie %.0f kW au dernier instant" % [
 		duree, n_haltes, _v_max, lg.puissance_kw()])
+
+
+var _n_bouge: int = 0
+
+
+## 4 s dans chaque direction, puis 4 s d'arrêt sur trois ; Espace par demi-secondes.
+func _bouger(sk: Variant) -> void:
+	_n_bouge += 1
+	var n: int = _n_bouge / 240
+	var ang: float = [0.0, PI, PI * 0.5, -PI * 0.5, 0.6, PI - 0.6, PI + 0.6, -0.6][n % 8]
+	var f: Vector3 = (_lg._corps[_i_rame][0] as Node3D).global_transform.basis * Vector3(sin(ang), 0.0, cos(ang))
+	sk.cam_yaw = atan2(-f.x, -f.z)
+	sk.entree = Vector2(0.0, 1.0) if n % 3 != 2 else Vector2.ZERO
+	sk.touches_ext = 32 if (_n_bouge / 30) % 2 == 0 else 0

@@ -2887,9 +2887,14 @@ const Z_PIETON: float = VehiculeFunival.DEMI_L - VehiculeFunival.NEZ_RECUL - 0.1
 const X_PIETON: float = VehiculeFunival.DEMI_LARGEUR - 0.05 - 0.10
 
 
+## Véhicule où se trouvait le piéton à l'image précédente (−1 : aucun).
+var _bord_f: int = -1
+
+
 func _garde_plancher(cb: CharacterBody3D) -> void:
 	if not collisions_actives or not cb.get("actif"):
 		return
+	var garde: int = -1
 	for i in range(mini(_corps.size(), _vehicules.size())):
 		if _corps[i] == null:
 			continue
@@ -2899,11 +2904,15 @@ func _garde_plancher(cb: CharacterBody3D) -> void:
 		# aurait traversé — bench_funival_3d du 17/12/2026 : sorti par le bout dans le tunnel, la ligne gelée)
 		var roule: bool = absf(_v) > 0.01
 		var z_max: float = VehiculeFunival.DEMI_L if roule else VehiculeFunival.DEMI_L - 0.2
-		if absf(loc.x) > VehiculeFunival.DEMI_LARGEUR - 0.02 or absf(loc.z) > z_max:
+		# (à bord à l'image précédente et la rame roule : ramené dedans, même passé à travers le plancher ou une paroi)
+		var rappele: bool = _bord_f == i and roule and _phase == "route" and absf(loc.x) < VehiculeFunival.DEMI_LARGEUR + 1.5 \
+			and absf(loc.z) < VehiculeFunival.DEMI_L + 3.5
+		if not rappele and (absf(loc.x) > VehiculeFunival.DEMI_LARGEUR - 0.02 or absf(loc.z) > z_max):
 			continue
 		var y_pl: float = VehiculeFunival.y_plancher(clampf(loc.z, -Z_PIETON, Z_PIETON))
-		if loc.y < y_pl - 1.5 or loc.y > y_pl + 3.0:
+		if loc.y < y_pl - (3.5 if rappele else 1.5) or loc.y > y_pl + 3.0:
 			continue
+		garde = i
 		# en route, le piéton reste dans la caisse : entre les parois de bout et les flancs (portes closes), quoi qu'il
 		# arrive à la physique d'une image
 		var borne: bool = false
@@ -2926,7 +2935,8 @@ func _garde_plancher(cb: CharacterBody3D) -> void:
 		if absf(_v) > 0.01 and cb.get("support") != corps:
 			cb.set("support", corps)
 			cb.set("_support_xf", corps.global_transform)
-		return
+		break
+	_bord_f = garde
 
 
 ## Portes en train de se fermer (ou fermées) à quai, avant le départ.
