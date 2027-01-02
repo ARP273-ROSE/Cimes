@@ -474,13 +474,8 @@ static func poser(v: VehiculeRemontee, hs: float) -> void:
 		cab.add_child(n)
 		VehiculeRemontee._piece_mi(n, "Vantail", mm["porte_m" if sz < 0 else "porte_p"])
 		v._portes.append([n, Vector3.ZERO, Vector3(DEBOITE, 0, sz * COULISSE)])
-		var sk: Node3D = Node3D.new()
-		sk.name = "SkisRanges"
-		sk.visible = false
-		cab.add_child(sk)
-		for dz in [-0.07, 0.07]:
-			RemonteeKit.boite_en(sk, Vector3(0.05, 1.60, 0.07), Vector3(0.925, -1.23, sz * 0.80 + dz), "assise_bleue")
-		v._skis_ranges.append(sk)
+		# (talons sur le pied du porte-skis, à travers la fente du pare-chocs : deux paires par bout)
+		v._rack_dehors(cab, Vector3(0.925, -2.03, sz * 0.80), 0 if sz < 0 else 1)
 	# numéro sur les joues du cadre du toit, aux deux bouts
 	for sz in [-1.0, 1.0]:
 		v._numero(cab, "%d" % v.numero, Vector3(0, -0.035, sz * 0.368), 0.0 if sz > 0 else PI, 56, 0.0014, Color(0.1, 0.1, 0.1) if v.modele_cabine != VTT else Color(0.72, 0.08, 0.10), 0.0, "%d")

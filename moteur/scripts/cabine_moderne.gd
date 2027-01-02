@@ -880,6 +880,33 @@ static func _paire(leger: bool) -> ArrayMesh:
 	return p.maillage(func(m: String) -> Material: return _mat_skis() if m == "skis" else matiere(m))
 
 
+## Paire seule (porte-skis extérieurs), d'une des COULEURS_SKIS : un maillage par couleur, gardé.
+static var _paires_c: Dictionary = {}
+
+
+static func paire_couleur(i: int) -> Mesh:
+	var c: int = posmod(i, COULEURS_SKIS.size())
+	_verrou.lock()
+	var deja: Mesh = _paires_c.get(c)
+	_verrou.unlock()
+	if deja != null:
+		return deja
+	var m: ArrayMesh = _paire(true)
+	for s in m.get_surface_count():
+		if m.surface_get_material(s) == _mat_skis():
+			m.surface_set_material(s, FilPrincipal.demander(_ski_couleur.bind(c)))
+	_verrou.lock()
+	_paires_c[c] = m
+	_verrou.unlock()
+	return m
+
+
+static func _ski_couleur(c: int) -> StandardMaterial3D:
+	var mt: StandardMaterial3D = _mat_skis().duplicate()
+	mt.albedo_color = COULEURS_SKIS[c]
+	return mt
+
+
 static var _ski: StandardMaterial3D = null
 
 

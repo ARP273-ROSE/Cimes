@@ -2002,7 +2002,7 @@ func poser_passagers(n: int, graine: int) -> void:
 	_pax_n = n
 	for cle in _pax_mmi:
 		(_pax_mmi[cle] as MultiMeshInstance3D).multimesh.visible_instance_count = int(_pax_pre[cle][n])
-	if skis_fentes != null or not _skis_ranges.is_empty() and cabine and oeuf_complet():
+	if skis_fentes != null or not _skis_ranges.is_empty() and cabine:
 		_maj_skis_ranges()
 
 
@@ -3470,13 +3470,8 @@ func _cabine() -> void:
 				RemonteeKit.boite_en(v, Vector3(1.41 - xv, 0.04, 0.22), Vector3((1.41 + xv) * 0.5, yk, zr), "acier_noir")
 				for dz in [-0.10, 0.10]:
 					RemonteeKit.boite_en(v, Vector3(0.02, 0.10, 0.02), Vector3(1.40, yk + 0.05, zr + dz), "acier_noir")
-		var sk: Node3D = Node3D.new()
-		sk.name = "SkisRanges"
-		sk.visible = false
-		v.add_child(sk)
-		for dz2 in [-0.04, 0.04]:
-			RemonteeKit.boite_en(sk, Vector3(0.03, 1.55, 0.075), Vector3(1.38, -H + 1.0, zr + dz2), "assise_bleue")
-		_skis_ranges.append(sk)
+		if not sans_porte_skis:
+			_rack_dehors(v, Vector3(1.34, -H + 0.57, zr), 0 if sz < 0 else 1)
 		_portes.append([v, Vector3.ZERO, Vector3(0.06, 0, sz * PORTE_DEMI)])
 	CommandesGare.glissieres(cab, _portes.map(func(e: Array) -> Node3D: return e[0]), PORTE_DEMI, _forme_vantail.bind(famille))
 	# tampons de caoutchouc aux quatre angles, à hauteur du bas des vitres
@@ -3684,13 +3679,7 @@ func _caisse_glb(nom: String, hs: float) -> void:
 		v.add_child(mp)
 		var omega: bool = nom.begins_with("telecabine_omega")
 		if not mm.has("skis"):
-			var sk: Node3D = Node3D.new()
-			sk.name = "SkisRanges"
-			sk.visible = false
-			v.add_child(sk)
-			for dz2 in [-0.04, 0.04]:
-				RemonteeKit.boite_en(sk, Vector3(0.03, 1.55, 0.075), Vector3(1.24, -1.10, sz * 0.25 + dz2), "assise_bleue")
-			_skis_ranges.append(sk)
+			_rack_dehors(v, Vector3(1.24, -1.86, sz * 0.25), 0 if sz < 0 else 1)
 		_portes.append([v, Vector3.ZERO, Vector3(PORTE_OMEGA_DEBOITE if omega else 0.06, 0,
 			sz * (PORTE_OMEGA_COURSE if omega else PORTE_DEMI))])
 	if mm.has("skis"):
@@ -5675,14 +5664,30 @@ func porte_skis(oui: bool) -> void:
 	_maj_skis_ranges()
 
 
+## Porte-skis extérieur de deux paires (demande d'utilisateur du 01/01/2027 : « les skis dans les porte-skis, dedans ou dehors, selon le
+## nombre de gens ») : vraies paires, talons à `o` (repère de `parent`), une couleur chacune, montrées une à une (_maj_skis_ranges) :
+## un porte-skis puis l'autre. `cote` : rang du porte-skis.
+func _rack_dehors(parent: Node3D, o: Vector3, cote: int) -> void:
+	for i in 2:
+		var sk: Node3D = Node3D.new()
+		sk.name = "SkisRanges%d" % (i * 2 + cote)
+		sk.visible = false
+		sk.set_meta("rang", i * 2 + cote)
+		parent.add_child(sk)
+		_piece_mi(sk, "Skis", CabineModerne.paire_couleur(numero * 3 + i * 2 + cote))
+		sk.position = o + Vector3(0.0, 0.0, -0.06 + 0.12 * i)
+		_skis_ranges.append(sk)
+
+
 func _maj_skis_ranges() -> void:
 	if skis_fentes != null:
 		CabineModerne.maj_skis(self)
 		return
 	var bacs: bool = cabine and oeuf_complet()
-	var n: int = (_pax_n if bacs else 0) + (1 if _skis_joueur else 0)
+	# (trois passagers sur quatre en ont, ESTIMÉ, comme dans les fentes de CabineModerne)
+	var n: int = (_pax_n if bacs else (_pax_n * 3 + 2) / 4) + (1 if _skis_joueur else 0)
 	for k in range(_skis_ranges.size()):
-		(_skis_ranges[k] as Node3D).visible = n > 2 * k if bacs else _skis_joueur and k == 0
+		(_skis_ranges[k] as Node3D).visible = n > (2 * k if bacs else int((_skis_ranges[k] as Node).get_meta("rang", k)))
 
 
 ## Téléphérique : part ouverte de chaque côté de la caisse (−x, +x) — 0 où la gare n'a pas de quai (Telepherique._cotes_quai).
