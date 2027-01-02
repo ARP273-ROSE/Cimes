@@ -71,7 +71,7 @@ python -m pytest tests
 ## License and data
 
 Code under the MIT license. Maps, terrain and buildings: © OpenStreetMap contributors (ODbL), IGN (Licence Ouverte
-Etalab 2.0), © swisstopo, Swiss Federal Statistical Office, Regione Autonoma Valle d'Aosta and Regione Piemonte (CC BY 4.0),
+Etalab 2.0), © swisstopo, Swiss Federal Statistical Office, MeteoSwiss (measurements), Open-Meteo (CC BY 4.0), Regione Autonoma Valle d'Aosta and Regione Piemonte (CC BY 4.0),
 modified data.
 
 Full list of sources, sounds, typefaces and licences (in French): [docs/CREDITS.md](docs/CREDITS.md).

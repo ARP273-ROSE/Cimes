@@ -32,6 +32,12 @@ func _initialize() -> void:
 	_dire(Meteo._a_altitude("neige", pts[bas][2]) < 0.1, "pluie en bas")
 	_dire(Meteo._a_altitude("neige", pts[bas][2] + 1300.0) > 7.0, "neige 1 300 m plus haut")
 	_dire(not Meteo.lire([{"current": {}}]) and not Meteo.lire("x") and not Meteo.lire([]), "bulletins abîmés refusés")
+	# mesures : fichier d'essai (une bonne ligne, une périmée, une abîmée), à la place d'une station posée sur le premier point
+	var csv: String = "Station/Location;Date;tre200s0;rre150z0;ure200s0;dkl010z0;fu3010z0;fu3010z1\nGOR;202701020420;-11.00;-;89.80;153.00;36.00;72.00\nZER;202701010420;-4;0;90;10;1;2\nJUN;202701020420;abc;;;;;\n"
+	var me: Dictionary = MeteoMesures.lire(csv, MeteoMesures.STATIONS, Time.get_unix_time_from_datetime_string("2027-01-02T04:30:00"))
+	_dire(me.size() == 1 and absf(me["GOR"]["vent"] - 10.0) < 0.01 and not me["GOR"].has("precip"), "mesures lues : %s" % [me])
+	_dire(MeteoMesures.lire("n'importe quoi", MeteoMesures.STATIONS, 0.0).is_empty(), "fichier de mesures abîmé refusé")
+	print("MR stations proches : %s" % [MeteoMesures.proches(pts).map(func(x: Array) -> String: return x[0])])
 	# réglages : aller et retour par le nombre du réseau, bornes
 	for essai in 200:
 		for n in Meteo.BORNES:

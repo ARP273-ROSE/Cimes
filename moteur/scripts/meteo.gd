@@ -304,7 +304,35 @@ func _process(delta: float) -> void:
 		_demander()
 
 
+## Les mesures : une demande à part, seulement si une station est proche du domaine. En panne ou refusée, le modèle reste seul.
+var _http_mes: HTTPRequest = null
+
+
+func _demander_mesures() -> void:
+	if MeteoMesures.proches(points()).is_empty():
+		return
+	if _http_mes == null:
+		_http_mes = HTTPRequest.new()
+		_http_mes.timeout = 15.0
+		_http_mes.body_size_limit = REPONSE_MAX
+		_http_mes.max_redirects = 2
+		add_child(_http_mes)
+		_http_mes.request_completed.connect(_recu_mesures)
+	if _http_mes.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+		_http_mes.request(MeteoMesures.SERVICE, PackedStringArray(["User-Agent: cimes"]))
+
+
+func _recu_mesures(result: int, code: int, _entetes: PackedStringArray, corps: PackedByteArray) -> void:
+	_mesures = {}
+	if result == HTTPRequest.RESULT_SUCCESS and code == 200:
+		_mesures = MeteoMesures.lire(corps.get_string_from_utf8(), MeteoMesures.proches(points()), Time.get_unix_time_from_system())
+	_assembler()
+	if mode == "reelle" and not _reel.is_empty():
+		_calculer(true)
+
+
 func _demander() -> void:
+	_demander_mesures()
 	if _http == null or _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
 		return
 	if url() == "":
@@ -342,10 +370,44 @@ static func lire(j: Variant) -> bool:
 		lus.append(c)
 	if lus.is_empty():
 		return false
-	_reel = (lus[0] as Dictionary).duplicate()
-	_reel["points"] = lus
-	_reel["etages"] = _profil(lus, Vector2(float(lus[0]["x"]), float(lus[0]["z"])))
+	_modele = lus
+	_assembler()
 	return true
+
+
+## Points du modèle et, près d'une vraie station, sa mesure : un point de plus, plus lourd (MeteoMesures.POIDS), où ce qui n'est pas
+## mesuré (nuages, visibilité, orage) vient du modèle au même endroit.
+static var _modele: Array = []
+static var _mesures: Dictionary = {}
+
+
+static func _assembler() -> void:
+	if _modele.is_empty():
+		return
+	var lus: Array = _modele.duplicate()
+	var lieu: Dictionary = DonneesStation.table("LIEU")
+	var la0: float = float(lieu.get("latitude", 0.0))
+	var lo0: float = float(lieu.get("longitude", 0.0))
+	for st in MeteoMesures.STATIONS:
+		if not _mesures.has(st[0]):
+			continue
+		var x: float = (float(st[2]) - lo0) * 111320.0 * cos(deg_to_rad(la0))
+		var z: float = -(float(st[1]) - la0) * 111320.0
+		var pr: Array = _profil(_modele, Vector2(x, z))
+		var q: Dictionary = (pr[0] as Dictionary).duplicate()
+		for e in pr:
+			if absf(float(e["alt"]) - float(st[3])) < absf(float(q["alt"]) - float(st[3])):
+				q = (e as Dictionary).duplicate()
+		q["alt"] = float(st[3])
+		q.merge({"x": x, "z": z, "poids": MeteoMesures.POIDS}, true)
+		q.merge(_mesures[st[0]], true)
+		q["rafales"] = maxf(float(q["rafales"]), float(q["vent"]))
+		lus.append(q)
+	_reel = (_modele[0] as Dictionary).duplicate()
+	_reel["points"] = lus
+	_reel["etages"] = _profil(lus, Vector2(float(_modele[0]["x"]), float(_modele[0]["z"])))
+	if not _mesures.is_empty():
+		_reel["source"] = "%s, %d mesures MétéoSuisse" % [_reel["source"], _mesures.size()]
 
 
 ## Le temps qu'il fait au-dessus d'un endroit (x, z), à NIVEAUX altitudes du plus bas au plus haut des points relevés : à chaque niveau,
@@ -375,7 +437,7 @@ static func _profil(pts: Array, ici: Vector2) -> Array:
 		for p in pts:
 			var dh: float = ici.distance_to(Vector2(float(p["x"]), float(p["z"]))) / PORTEE_POINT
 			var dv: float = (float(p["alt"]) - alt) / ECART_POINTS
-			var k: float = 1.0 / pow(0.15 + dh * dh + dv * dv, 1.5)
+			var k: float = float(p.get("poids", 1.0)) / pow(0.15 + dh * dh + dv * dv, 1.5)
 			w += k
 			var g: float = -0.0055 if float(p["nuages"]) > 0.75 else -0.0065
 			o["temp"] += k * (float(p["temp"]) + g * (alt - float(p["alt"])))

@@ -26,3 +26,6 @@ Sifflements de marmotte (`moteur/sounds/marmotte_sifflement_*.wav`) : extraits d
 Wikimedia Commons, CC BY-SA 4.0 (découpés, filtrés, normalisés ; mêmes conditions).
 Cris de chocard (`moteur/sounds/chocard_cri_*.wav`) : extraits de « Pyrrhocorax graculus - Alpine Chough XC496698 » et
 « XC496677 », Marie-Lan Taÿ Pamart, Wikimedia Commons, CC BY-SA 4.0 (découpés, filtrés, normalisés ; mêmes conditions).
+
+Météo réelle : [Open-Meteo](https://open-meteo.com/) (CC BY 4.0) ; mesures des stations automatiques, source : MétéoSuisse
+([données ouvertes](https://opendatadocs.meteoswiss.ch/)), mêlées au modèle près de chaque station.

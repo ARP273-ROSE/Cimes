@@ -11,8 +11,9 @@ import pytest
 RACINE = Path(__file__).resolve().parent.parent
 MOTEUR = RACINE / "moteur"
 GODOT = shutil.which("godot") or shutil.which("godot4")
-# service public de météo, sans compte ni clé : seule adresse admise dans le code
-ADMISES = {"api.open-meteo.com"}
+# services publics de météo, sans compte ni clé : seules adresses admises dans le code (modèle ; mesures de MétéoSuisse, accord
+# de l'utilisateur du 02/01/2027)
+ADMISES = {"api.open-meteo.com", "data.geo.admin.ch"}
 
 
 def test_aucune_adresse_de_serveur_dans_le_code():
