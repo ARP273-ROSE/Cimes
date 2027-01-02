@@ -1666,6 +1666,7 @@ func _process_corps(delta: float) -> void:
 	_vider_poubelle()
 	_construire_proches()
 	_embarquement()
+	_guetter_chute()
 	_t_lod -= delta
 	if _t_lod > 0.0:
 		return
@@ -1898,6 +1899,32 @@ func _piquer(evt: String, lg: LigneRemontee) -> void:
 	if evt == "FRAUDE" and sons != null:
 		sons._coup(lg, "file_huees")
 	pique.emit(evt, lg)
+
+
+## Tombé d'un quai, à pied : plus d'1,2 m de chute d'un trait, près d'une gare (une téléportation n'en est pas une : trop loin en plan).
+var _appui: Vector3 = Vector3.INF
+
+
+func _guetter_chute() -> void:
+	if skieur == null or not skieur.is_inside_tree() or skieur.embarque or skieur.support != null or skieur.chausse or not a_bord.is_empty():
+		_appui = Vector3.INF
+		return
+	if not skieur.is_on_floor():
+		return
+	var p: Vector3 = skieur.global_position
+	var d: Vector3 = _appui - p
+	var tombe: bool = _appui.is_finite() and d.y > 1.2 and d.y < 15.0 and Vector2(d.x, d.z).length() < minf(6.0, 2.0 + d.y)
+	_appui = p
+	if not tombe or _t - _t_chute < 20.0:
+		return
+	for e in lignes:
+		if is_instance_valid(e[0]) and _pres_des_gares(e[0], p, 30.0):
+			_t_chute = _t
+			_piquer("RANG_CHUTE_DU_QUAI", e[0])
+			return
+
+
+var _t_chute: float = -100.0
 
 
 func _depose_recente() -> bool:
@@ -3574,6 +3601,17 @@ func assise_possible() -> bool:
 	return lg.famille.begins_with("cabine") and not lg.vaetvient() and not (lg.vehicule(a_bord[1]) as VehiculeRemontee).debout()
 
 
+## S'asseoir ou se lever : une pique de temps en temps (`lg` nul : train ou funiculaire).
+var _t_siege: float = -1000.0
+
+
+func _piquer_siege(assis: bool, lg: LigneRemontee = null) -> void:
+	if _t - _t_siege < 90.0:
+		return
+	_t_siege = _t
+	pique.emit("RANG_S_ASSEOIR" if assis else "RANG_SE_LEVER", lg if lg != null or a_bord.is_empty() else a_bord[0])
+
+
 func basculer_assise() -> void:
 	if not assise_possible():
 		return
@@ -3585,6 +3623,7 @@ func basculer_assise() -> void:
 		skieur.lever()
 		skieur._skis.visible = false
 		_bord_off = Vector3(0.0, -0.035 if lg.tricable() else 0.0, -0.01 * signf(p.z))
+		_piquer_siege(false)
 		return
 	# la place la plus proche de là où il est
 	var ici: Vector3 = p + _bord_off
@@ -3600,6 +3639,7 @@ func basculer_assise() -> void:
 	_bord_off = Vector3.ZERO
 	skieur.asseoir(_cap(v, a_bord[4]), true, v.pose_assise(), v.xf_assise())
 	skieur._skis.visible = false
+	_piquer_siege(true)
 
 
 func _suivre_siege() -> void:

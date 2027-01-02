@@ -2425,6 +2425,8 @@ func assise_possible() -> bool:
 func basculer_assise() -> void:
 	if skieur != null and skieur.support != null and not skieur.embarque:
 		skieur.basculer_siege()
+		if remontees != null:
+			remontees._piquer_siege(skieur.assis)
 		return
 	if remontees != null:
 		remontees.basculer_assise()
@@ -2464,7 +2466,7 @@ func _poser_remontees() -> void:
 		# le pupitre du PC l'affiche aussi, dans sa langue (les deux sont envoyées)
 		if state_receiver != null and state_receiver.has_method("envoyer"):
 			_n_pique += 1
-			state_receiver.envoyer({"pique_remontee": {"n": _n_pique, "evt": evt, "ligne": lg.nom_ligne,
+			state_receiver.envoyer({"pique_remontee": {"n": _n_pique, "evt": evt, "ligne": lg.nom_ligne if lg != null else "",
 				"fr": paire[0], "en": paire[1]}}))
 
 

@@ -91,7 +91,7 @@ def test_taux_de_la_regle_ecrit_tel_quel():
 def test_piques_du_rangement():
     p = json.loads((RACINE / "outils" / "piques_rangement.json").read_text(encoding="utf-8"))
     situations = {k: v for k, v in p.items() if k != "a_propos"}
-    assert len(situations) == 10          # la dixième : banderole forcée
+    assert len(situations) == 16          # dont s'asseoir, se lever, câble à vide, portes, chute du quai
     textes = [t for v in situations.values() for paire in v for t in paire]
     for k, v in situations.items():
         assert len(v) >= 6 and all(len(paire) == 2 and all(paire) for paire in v), k

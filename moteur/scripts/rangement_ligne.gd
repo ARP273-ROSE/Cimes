@@ -808,6 +808,8 @@ func tourner_a_vide(oui: bool) -> void:
 			ex.commande("arreter")
 		if auto and oui:
 			ex._regler_mode("auto")
+	if oui:
+		_une_fois("vide", "RANG_CABLE_A_VIDE", 120.0)
 
 
 func allumer(une: bool = false) -> void:
