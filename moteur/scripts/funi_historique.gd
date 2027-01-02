@@ -220,6 +220,7 @@ func _regler_voie(vp: TrackBuilder) -> void:
 	# traverse et le rail sont plus bas que ceux de la voie d'origine du constructeur : sans cela le champignon
 	# restait 15,7 cm sous les roues
 	vp.floor_y_local = -RAIL_SUR_CENTRE - (vp.slab_thickness + vp.sleeper_height - 0.01 + vp.rail_height)
+	vp.y_pose_mou = -RAIL_SUR_CENTRE - vp.rail_height      # (traverses pleines : le câble retombe dessus)
 	vp.ecartement_normal = true
 	vp.slab_width = 2.3
 

@@ -1629,6 +1629,8 @@ func _salle_machinerie(g: Node3D, c_h: Dictionary, y_sol: float) -> void:
 
 ## Abscisse du câble vue par la machinerie (m) : ici celle du véhicule 1, en plan.
 func _s_cable_machinerie() -> float:
+	if _conduite != null and _conduite.rompue and _conduite.t_rupture > 0.0:
+		return _conduite.s_poulie
 	return _s
 
 
@@ -3120,8 +3122,12 @@ func _process_corps(delta: float) -> void:
 	_maj_passagers_cabines(delta)
 	if _exploit != null:
 		_exploit.avancer(delta)
+	if _conduite == null:
+		_conduite = ConduiteFuni.new(self)
 	var but: float = _but_marche()
-	if _phase == "quai":
+	if _conduite.avancer(delta):
+		pass                           # (rupture du câble, frein tenu, défi : ConduiteFuni)
+	elif _phase == "quai":
 		_v = 0.0
 		_a = 0.0
 		vitesse_reelle = 0.0
@@ -3182,22 +3188,36 @@ func _process_corps(delta: float) -> void:
 		_v = va * _sens
 		_s = d_de_s(sr)
 		if arrive or (_sens > 0.0 and _s >= but) or (_sens < 0.0 and _s <= but):
-			_s = but
-			_v = 0.0
-			_a = 0.0
-			_phase = "quai"
-			_t_quai = T_QUAI
-			_porte_anim = 0.0
-			_porte_cible = 0.0
-			_depart_demande = false
-			_arrivee_au_but(but)
+			accoster(but)
 		if etat == "arret_normal" and va <= 0.0:
 			etat = "arret"
-	vitesse_reelle = absf(_v)
+	vitesse_reelle = absf(_v) if not _conduite.rompue else vitesse_reelle
 	_rebond(delta)          # câble élastique (tracteur + câble inférieur)
 	_maj_positions()
 	_maj_corps_skieur()
 	_dt = 0.0
+
+
+var _conduite: ConduiteFuni = null
+
+
+func conduite() -> ConduiteFuni:
+	if _conduite == null:
+		_conduite = ConduiteFuni.new(self)
+	return _conduite
+
+
+## À quai au repère `but` : portes, temps d'arrêt, demi-tour.
+func accoster(but: float) -> void:
+	_s = but
+	_v = 0.0
+	_a = 0.0
+	_phase = "quai"
+	_t_quai = T_QUAI
+	_porte_anim = 0.0
+	_porte_cible = 0.0
+	_depart_demande = false
+	_arrivee_au_but(but)
 
 
 ## But de la marche (d du véhicule 0) : le quai de la gare d'en face. (FuniAirLibre : le prochain arrêt.)
@@ -3333,6 +3353,8 @@ func _tau_arret(r: float) -> float:
 ## d'autre, donc symétrique LE LONG DES RAILS (et non en plan : 56 m d'écart à mi-ligne, la voie montant moins vite
 ## dehors que dans le tunnel).
 func _s_cab1_attendu(a: float, b: float) -> float:
+	if _conduite != null and _conduite.rompue:
+		return _conduite.d_cabine1(self)          # (plus de câble entre les deux)
 	if _s_par_m.is_empty():
 		return a + b - _s
 	return d_de_s(s_de_d(a) + s_de_d(b) - s_de_d(_s))
@@ -3370,7 +3392,7 @@ const ZETA_FUNIVAL: float = 0.9              # ESTIMÉ
 
 
 func cable_elastique() -> bool:
-	return true
+	return _conduite == null or not _conduite.rompue
 
 
 func ea_tracteur() -> float:
@@ -3411,8 +3433,7 @@ func _maj_voie_pn(delta: float) -> void:
 	var s1: float = s_de_d(_vehicules[1][1])
 	if lumieres_pn != null:
 		lumieres_pn.update_light_culling(s0, NAN, s1)
-	voie_pn.update_cable_visibility(s0, s1)
-	voie_pn.update_cable_phase(s0, s1, -1.0)
+	_voie_cables(s0, s1, delta)
 	# câble de retour : du bout aval de chaque véhicule à la gare aval, dans la gorge des galets
 	voie_pn.retour_jusqua[-1] = s_de_d(_vehicules[0][1] - VehiculeFunival.DEMI_L)
 	voie_pn.retour_jusqua[1] = s_de_d(_vehicules[1][1] - VehiculeFunival.DEMI_L)
@@ -3423,7 +3444,22 @@ func _maj_voie_pn(delta: float) -> void:
 	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
 	if cam != null and is_inside_tree():
 		s_cam = s_de_d(-to_local(cam.global_position).z)
-	voie_pn.update_galets_rames(s0, s1, s_cam, delta)
+	_galets_voie(s0, s1, s_cam, delta)
+
+
+## Câble tracteur de la voie : brins coupés aux attaches, torons qui défilent, rupture (ConduiteFuni).
+func _voie_cables(s0: float, s1: float, delta: float) -> void:
+	var o: Array = _conduite.ordre(s0, s1) if _conduite != null else [s0, s1]
+	voie_pn.driver_is_rame2 = _conduite != null and _conduite.rompue and _conduite.rame == 1
+	voie_pn.update_cable_visibility(o[0], o[1])
+	voie_pn.update_cable_phase(o[0], o[1], -1.0)
+	if _conduite != null and _chantier == null and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		_conduite.dessiner(self, voie_pn, s0, s1, delta)
+
+
+func _galets_voie(s0: float, s1: float, s_cam: float, delta: float) -> void:
+	var o: Array = _conduite.ordre(s0, s1) if _conduite != null else [s0, s1]
+	voie_pn.update_galets_rames(o[0], o[1], s_cam, delta, _conduite != null and _conduite.rompue)
 
 
 func _refaire_cables() -> void:

@@ -2760,6 +2760,9 @@ func a_chainette(s: float) -> float:
 	var t: float = TENSION_BAS_N + w * maxf(tunnel.transform_at(s).origin.y - _alt_bas, 0.0)
 	return t / (w * cos(trace.pente_angle(s)))
 const SLACK_TOUCHDOWN_M: float = 1.5   # du sommet du galet à la longrine
+## Ce sur quoi retombe le câble détendu (repère de la voie) quand ce n'est pas la longrine du tube : plateforme ou
+## traverses d'une voie à l'air libre, où la tranchée de la dalle est comblée. NAN : la longrine.
+var y_pose_mou: float = NAN
 var _support_s: Dictionary = {}       # côté → abscisses des appuis (galets)
 
 
@@ -2770,6 +2773,8 @@ var _support_s: Dictionary = {}       # côté → abscisses des appuis (galets)
 func _slack_drop_max() -> float:
 	var y_nom: float = _roller_axis_y() + pulley_radius + cable_radius
 	var y_pose: float = floor_y_local + slab_thickness - trench_depth - 0.01 + cable_beam_height + cable_radius
+	if not is_nan(y_pose_mou):
+		y_pose = y_pose_mou + cable_radius
 	return maxf(y_nom - y_pose, 0.0)
 
 

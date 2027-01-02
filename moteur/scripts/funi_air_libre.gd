@@ -124,6 +124,8 @@ func _formes_voiture() -> Array:
 
 ## Abscisse du câble vue par la machinerie : le long des rails (la poulie tourne à la vitesse vraie du câble).
 func _s_cable_machinerie() -> float:
+	if _conduite != null and _conduite.rompue and _conduite.t_rupture > 0.0:
+		return _conduite.s_poulie
 	return s_de_d(_s) if not _s_par_m.is_empty() else _s
 
 
@@ -752,6 +754,7 @@ func _voie() -> void:
 	voie_pn.walkway_s0 = t.longueur + 10.0     # (ni passerelle ni escalier de tunnel)
 	voie_pn.walkway_s1 = t.longueur + 10.0
 	voie_pn.sleepers_s0 = 0.0
+	voie_pn.y_pose_mou = -RAIL_SUR_CENTRE - 0.54      # (dessus de la plateforme, _ouvrages)
 	_regler_voie(voie_pn)
 	await voie_pn.build_par_etapes(tunnel_pn, _pause.bind("funiculaire à l'air libre : voie"))
 	for n in [tunnel_pn, voie_pn]:
@@ -1152,8 +1155,7 @@ func _maj_voie_pn(delta: float) -> void:
 		return
 	var s0: float = s_de_d(_vehicules[0][1])
 	var s1: float = s_de_d(_vehicules[1][1])
-	voie_pn.update_cable_visibility(s0, s1)
-	voie_pn.update_cable_phase(s0, s1, -1.0)
+	_voie_cables(s0, s1, delta)
 	if _cable_bas.size() == 2:
 		voie_pn.retour_jusqua[-1] = s0 - r_demi_l
 		voie_pn.retour_jusqua[1] = s1 - r_demi_l
@@ -1169,7 +1171,7 @@ func _maj_voie_pn(delta: float) -> void:
 	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
 	if cam != null and is_inside_tree():
 		s_cam = s_de_u(u_de_point(to_local(cam.global_position)))
-	voie_pn.update_galets_rames(s0, s1, s_cam, delta)
+	_galets_voie(s0, s1, s_cam, delta)
 
 
 # --- rames ---------------------------------------------------------------------------------------------------------

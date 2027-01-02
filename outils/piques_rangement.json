@@ -137,5 +137,29 @@
   ["Saut du quai : note artistique correcte, réception discutable.", "Platform jump: decent artistic score, questionable landing."],
   ["La gravité fonctionne. Merci d'avoir vérifié.", "Gravity works. Thank you for checking."],
   ["Vous êtes descendu avant la remontée. Techniquement, c'est plus rapide.", "You got down before the lift did. Technically, it's faster."]
+ ],
+ "defi_reussi": [
+  ["Arrêt au repère, sans renverser le café de personne. Chapeau.", "Stopped on the mark without spilling anyone's coffee. Hats off."],
+  ["Belle conduite. Les passagers n'ont rien senti, donc ils ne diront pas merci.", "Nice driving. The passengers felt nothing, so they won't say thanks."],
+  ["Vous conduisez mieux que vous ne skiez. C'est un compliment, prudent.", "You drive better than you ski. That's a compliment, a careful one."],
+  ["Précis, doux, à l'heure. Vous êtes sûr d'être un débutant ?", "Precise, smooth, on time. Are you sure you're a beginner?"],
+  ["Le funiculaire vous adopte. Le tire-fesses réserve encore son avis.", "The funicular has adopted you. The drag lift is still thinking about it."],
+  ["Un arrêt de professionnel. L'uniforme n'est pas fourni.", "A professional stop. Uniform not included."]
+ ],
+ "defi_moyen": [
+  ["On est arrivés. C'est déjà une information.", "We have arrived. That's already something."],
+  ["Le repère d'arrêt, c'était la ligne jaune. L'autre ligne jaune.", "The stopping mark was the yellow line. The other yellow line."],
+  ["Trois passagers ont appris à tenir la barre. Grâce à vous.", "Three passengers have learned to hold the rail. Thanks to you."],
+  ["Conduite énergique. Les bâtons ont changé de propriétaire en route.", "Energetic driving. Ski poles changed owners along the way."],
+  ["Le frein n'est pas un interrupteur. Essayez la douceur.", "The brake is not a light switch. Try being gentle."],
+  ["Pas mal, pour quelqu'un qui cherchait sûrement le klaxon.", "Not bad, for someone who was probably looking for the horn."]
+ ],
+ "defi_butoir": [
+  ["Vous avez trouvé le butoir. Il était là pour ça, mais pas pour vous.", "You found the buffer. That's what it's for, but not for you."],
+  ["Le terminus, c'était un peu avant le mur.", "The terminus was slightly before the wall."],
+  ["Arrêt très net. Personne ne conteste la netteté.", "Very clean stop. Nobody disputes the clean part."],
+  ["Le butoir va bien. Il demande juste à ne plus vous revoir.", "The buffer is fine. It would just rather not see you again."],
+  ["Freiner avant la gare est une vieille tradition. Pensez-y.", "Braking before the station is an old tradition. Give it a thought."],
+  ["Tout le monde descend. Certains sont déjà à l'avant.", "Everybody off. Some are already at the front."]
  ]
 }

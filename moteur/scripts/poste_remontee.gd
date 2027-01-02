@@ -51,6 +51,8 @@ var _voyants: Dictionary = {}
 var _b_veh: Dictionary = {}
 var _l_funi: HBoxContainer
 var _consigne: Label
+var _b_frein: Button
+var _b_defi: Button
 var _b_evac: Button
 var _liste_pannes: OptionButton
 var _pannes_de: String = ""
@@ -223,11 +225,20 @@ func _ready() -> void:
 		var bc: Button = _bouton(_l_funi, String(pas[0]), Color(0.16, 0.40, 0.68), 44.0)
 		var dv: float = float(pas[1])
 		bc.pressed.connect(func() -> void:
-			_cmd("consigne", ligne.exploitation().consigne + dv))
+			_cmd("consigne", ligne.exploitation().consigne * ligne.exploitation().surconsigne + dv))
 		if dv < 0.0:
 			_consigne = _texte(_l_funi, 18, Color(1, 1, 1))
 	_bouton(_l_funi, _dit("INVERSER", "REVERSE"), Color(0.40, 0.30, 0.50), 44.0).pressed.connect(func() -> void:
 		_cmd("inverser"))
+	# conduite comme au Perce-Neige : frein tenu tant qu'on appuie, défi (funiculaires seulement)
+	_b_frein = _bouton(_l_funi, _dit("FREIN", "BRAKE"), Color(0.62, 0.30, 0.10), 44.0)
+	_b_frein.button_down.connect(func() -> void: _cmd("frein", true))
+	_b_frein.button_up.connect(func() -> void: _cmd("frein", false))
+	_b_frein.visibility_changed.connect(func() -> void:
+		if not _b_frein.is_visible_in_tree() and ligne is Funival and is_instance_valid(ligne):
+			(ligne as Funival).conduite().frein = false)          # (pupitre fermé le doigt dessus : le frein se relâche)
+	_b_defi = _bouton(_l_funi, _dit("DÉFI", "CHALLENGE"), Color(0.50, 0.12, 0.40), 44.0)
+	_b_defi.pressed.connect(func() -> void: _cmd("defi"))
 	_liste_pannes = OptionButton.new()
 	_liste_pannes.focus_mode = Control.FOCUS_NONE
 	_liste_pannes.custom_minimum_size = Vector2(0, 42)
@@ -493,7 +504,11 @@ func _process_corps(delta: float) -> void:
 	(_b_veh["phares"] as Button).set_pressed_no_signal(ligne.has_method("phares_allumes") and bool(ligne.call("phares_allumes")))
 	(_b_veh["ecl_tunnel"] as Button).set_pressed_no_signal(Funival.tunnel_allume)
 	_l_funi.visible = ex.groupe == "funival" or ligne.has_method("inverser_sens")      # (téléphériques : 01/01/2027)
-	_consigne.text = " %d %% " % roundi(ex.consigne * 100.0)
+	_consigne.text = " %d %% " % roundi(ex.consigne * ex.surconsigne * 100.0)
+	_b_frein.visible = ligne is Funival
+	_b_defi.visible = ligne is Funival
+	if ligne is Funival:
+		_b_defi.text = _dit("DÉFI : EN COURS", "CHALLENGE: ON") if (ligne as Funival).conduite().defi else _dit("DÉFI", "CHALLENGE")
 	_b_evac.visible = ex.evacuable()
 	if _pannes_de != ex.groupe:
 		_pannes_de = ex.groupe
