@@ -294,7 +294,7 @@
 - [ ] R146 Relevés au passage (déjà dans la 0.2.42) : chemin « de la place au quai du milieu » du Télébus bloqué 2,7 m avant la fin ; Vanoise Express, portes gênées (banc_portes_tph), avec R115
 - [ ] R134 Restes de l'audit du 01/01 : TSF3 de Cubore, sièges chargés et balancés au ras de la neige entre P4 et P6 (pente très courbe, pylônes de 4 m) ; Jandri II, P3 d'environ 75 m, hauteur réelle inconnue ; cabines de téléphérique trop basses près des gares (Petit Moriond, Plomb du Cantal, Brévent–Flégère, Bellevue, Skyway, Youla) et ligne de service de l'Aiguille du Midi à 1 498 m.
 - [ ] R117 Aiguille du Midi : quais tout en haut très bien ; ailleurs pas faits (cabines posées par terre). Façades de la gare du bas côté montagne et côté ville (esplanade), gare du milieu, et encore le haut : bien mieux. Trajet des câbles bizarre dans les gares.
-- [ ] R118 Page web : bascule ACTUELLES / ANCIENNES et partie à deux à réessayer avant chaque version.
+- [ ] R118 Page web : bascule ACTUELLES / ANCIENNES et partie à deux à réessayer avant chaque version. 0.2.43 : les deux essayés et bons.
 - [ ] R119 Allumage et extinction automatiques du PC : « ça a bien marché ». Garder ainsi.
 - [x] R120 Perdrix 1974 : à la jonction, les tapis qui font avancer les cabines en gare tournent sur le MÊME galet blanc, pas sur deux séparés (capture du 01/01). → FAIT le 01/01 : deux tapis sur le même galet
 - [x] R121 Pupitre : le vent (6 m/s, valeur de l'instant) ne correspondait pas à la météo dégradée affichée (47 km/h, rafales 82, Aiguille du Midi). Même mesure et même unité que la météo. → FAIT le 01/01
