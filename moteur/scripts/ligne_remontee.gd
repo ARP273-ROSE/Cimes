@@ -1770,6 +1770,7 @@ func _caler_periode() -> void:
 	var deja: Variant = _periodes.get(cle)
 	_caches_verrou.unlock()
 	if deja != null:
+		_recaler_poulies(float(deja) / vitesse)
 		vitesse = deja
 		espacement = periode_imposee * vitesse
 		return
@@ -1778,6 +1779,7 @@ func _caler_periode() -> void:
 	if role == "bas" and n % 2 == 1 and not continu:
 		n += 1
 	var cible: float = n * periode_imposee
+	var v_fiche: float = vitesse
 	var lo: float = vitesse * 0.8
 	var hi: float = vitesse * 1.25
 	for k in range(24):
@@ -1788,10 +1790,18 @@ func _caler_periode() -> void:
 			hi = m
 		await _pause("période")          # (un tour de boucle par tranche)
 	vitesse = (lo + hi) * 0.5
+	_recaler_poulies(vitesse / v_fiche)
 	espacement = periode_imposee * vitesse
 	_caches_verrou.lock()
 	_periodes[cle] = vitesse
 	_caches_verrou.unlock()
+
+
+## Poulies déjà posées quand la vitesse est retouchée : elles tournent avec le câble, pas à la vitesse de la fiche (4 à 5 %
+## d'écart sur douze télécabines en deux tronçons, banc_appuis_cable du 02/01/2027).
+func _recaler_poulies(k: float) -> void:
+	for pl in _poulies:
+		pl[1] = float(pl[1]) * k
 
 
 func _construire_table() -> void:
@@ -1987,6 +1997,10 @@ func _cote(p: Vector3) -> float:
 const L_EVASE: float = 6.0
 
 
+## Tronçons d'un demi-tour autour d'une grande roue : 4,5° chacun (24 de 7,5° se voyaient sur le câble, banc_appuis_cable).
+const N_DEMI_TOUR: int = 40
+
+
 ## `pauses` : une pause tous les 64 points de la ligne (premier tracé, avant le précalcul des hauteurs du câble :
 ## 20 ms d'un bloc à l'Olympique, relevé du 10/11/2026).
 func _construire_boucle(pauses: bool = false) -> void:
@@ -2030,8 +2044,8 @@ func _construire_boucle(pauses: bool = false) -> void:
 		# montée vers la roue (tangent au point a_t), puis demi-tour dans le plan incliné (l'arrière plus haut) :
 		# π − a_t d'enroulement
 		_ajouter(vers_ligne_aval(Vector3(cx - cos(a_t) * Rp * sm, yr + sin(a_t) * Rp * sin(th), l_gare + sin(a_t) * Rp * cos(th))))
-		for k in range(1, 24):
-			var a0: float = lerpf(a_t, PI, float(k) / 24.0)
+		for k in range(1, N_DEMI_TOUR):
+			var a0: float = lerpf(a_t, PI, float(k) / float(N_DEMI_TOUR))
 			var r: float = sin(a0) * Rp
 			_ajouter(vers_ligne_aval(Vector3(cx - cos(a0) * Rp * sm, yr + r * sin(th), l_gare + r * cos(th))))
 		_ajouter(vers_ligne_aval(Vector3(xm, yr, l_gare)))
@@ -2066,8 +2080,8 @@ func _boucle_gare_aval(xm: float, xd: float, ya: float, R: float) -> void:
 			_ajouter(Vector3(signf(xd) * lerpf(R, Rt, smoothstep(0.0, 1.0, k / 12.0)), ya, ze))
 	else:
 		_ajouter(Vector3(xd, ya, l_gare))
-	for k in range(1, 24):
-		var a: float = PI * float(k) / 24.0
+	for k in range(1, N_DEMI_TOUR):
+		var a: float = PI * float(k) / float(N_DEMI_TOUR)
 		# demi-tour par l'arrière de la gare (+Z), de xd vers xm
 		_ajouter(Vector3(-cos(a) * Rt * signf(xm), ya, l_gare + sin(a) * Rt))
 	if evase:
@@ -2107,8 +2121,8 @@ func _boucle_ligne(pauses: bool, L: float, xm: float, xd: float, yb: float, R: f
 			_ajouter(Vector3(signf(xm) * q.x, yb, -L - q.y))
 	else:
 		_ajouter(Vector3(xm, yc, -L - l_gare))
-		for k in range(1, 24):
-			var a2: float = PI * float(k) / 24.0
+		for k in range(1, N_DEMI_TOUR):
+			var a2: float = PI * float(k) / float(N_DEMI_TOUR)
 			_ajouter(Vector3(cos(a2) * R * signf(xm), yc + sin(a2) * R * sin(tha), -L - l_gare - sin(a2) * R * cos(tha)))
 		_ajouter(Vector3(xd, yc, -L - l_gare))
 		_ajouter(Vector3(xd, yb, -L))
@@ -3578,8 +3592,8 @@ func _vers_motrice(pts: PackedVector3Array) -> PackedVector3Array:
 		var r: float = float(m[2]) * 0.5
 		for cote in [1.0, -1.0]:
 			if cote < 0.0:
-				for k in range(1, 24):
-					var a: float = PI * float(k) / 24.0
+				for k in range(1, N_DEMI_TOUR):
+					var a: float = PI * float(k) / float(N_DEMI_TOUR)
 					q.append(Vector3(sx * r * cos(a), y + float(m[1]), -L - float(m[0]) - r * sin(a)))
 			for k in range(0, 9):
 				var u: float = float(k if cote > 0.0 else 8 - k) / 8.0

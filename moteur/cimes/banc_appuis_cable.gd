@@ -10,7 +10,7 @@
 extends SceneTree
 
 const COURBE_MAX: float = 200.0          # m : au-dessous, c'est un changement de direction, plus une flèche
-const SANS_APPUI_MAX: float = 1.0        # degrés
+const SANS_APPUI_MAX: float = 1.5        # degrés (au nez, le câble passe de la pente de la ligne au plan de la gare sur les galets du nez)
 const CASSURE_MAX: float = 5.0           # degrés entre deux tronçons dessinés
 const ECART_MAX: float = 4.0             # mm
 const COTE_MAX: float = 12.0             # mm
@@ -98,7 +98,8 @@ func _tick() -> void:
 func _roues(lg: LigneRemontee) -> Array:
 	var inv: Transform3D = lg.global_transform.affine_inverse()
 	var o: Array = []
-	for pl in lg._poulies:
+	# (roues du 3S et des téléskis : une liste à part, même axe)
+	for pl in lg._poulies + lg._poulies_3s:
 		var x: Transform3D = inv * (pl[0] as Node3D).global_transform
 		o.append([pl[0], x.origin, x.basis.y.normalized() * signf(float(pl[1])), lg.vitesse / absf(float(pl[1]))])
 	return o
@@ -210,20 +211,29 @@ func _marche(lg: LigneRemontee) -> bool:
 	var avant: Array = []
 	var fait: Array = []
 	for r in roues:
-		avant.append((r[0] as Node3D).rotation.y)
+		avant.append((r[0] as Node3D).basis)
 		fait.append(0.0)
 	var cable: float = 0.0
 	for i in range(120):
 		await process_frame
-		cable += lg.vitesse_reelle * get_root().get_process_delta_time()
+		var bouge: bool = false
 		for k in range(roues.size()):
-			var y: float = (roues[k][0] as Node3D).rotation.y
-			fait[k] += absf(wrapf(y - float(avant[k]), -PI, PI)) * float(roues[k][3])
+			# (roue debout ou couchée : angle tourné autour de son axe)
+			var y: Basis = (roues[k][0] as Node3D).basis
+			var z0: Vector3 = (avant[k] as Basis).z.normalized()
+			fait[k] += absf(z0.signed_angle_to(y.z.normalized(), y.y.normalized())) * float(roues[k][3])
+			bouge = bouge or not y.is_equal_approx(avant[k])
 			avant[k] = y
+		if bouge:
+			# (pas de temps de la LIGNE : loin, elle avance par à-coups, et le jeu ralentit son temps pendant un chargement)
+			cable += lg.vitesse_reelle * lg._dt_ligne
 	var pire: float = 0.0
 	for k in range(roues.size()):
 		pire = maxf(pire, absf(float(fait[k]) / maxf(cable, 1e-3) - 1.0))
 	var ok: bool = cable > 1.0 and pire <= VITESSE_MAX
+	if not ok and _detail:
+		for k in range(roues.size()):
+			print("    roue %s r %.2f en %s : %.2f m pour %.2f m de câble" % [(roues[k][0] as Node).get_path(), roues[k][3], (roues[k][1] as Vector3).snappedf(0.1), fait[k], cable])
 	print("%s %s en marche (%.2f m/s) : câble %.2f m, gorges à %.2f %% près" % ["[bon]" if ok else "[ECHEC]", lg.name, lg.vitesse_reelle, cable, pire * 100.0])
 	return ok
 

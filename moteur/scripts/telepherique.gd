@@ -919,6 +919,7 @@ func _construire_corps() -> void:
 	_s = _x_quai(true)
 	_poser_lest()
 	_poser_tracteur()
+	_poser_portiques()
 	_maj_positions()
 	_gardes_station()
 	_portillons_quai()
@@ -1090,6 +1091,7 @@ func _process_corps(delta: float) -> void:
 		sens_tracteur = signf(_v)
 	_caler_cavaliers()
 	_tourner_cavaliers(delta)
+	_tourner_rouleaux(delta)
 	if _mat_cable != null:
 		# (reboucle sur le pas de CE câble : sur 0,45 m, celui du 52 mm, les torons sautaient à chaque tour)
 		_phase_cable = fposmod(_phase_cable + _v * delta, float(_mat_cable.get_shader_parameter("strand_pitch")))
@@ -1960,6 +1962,38 @@ func _appuis_nuanceur(d: float, montee: bool) -> PackedVector4Array:
 				out.append(Vector4(rp.x, rp.y, 0.0, 0.0))
 		out.append(Vector4(a1.x, a1.y, 1.0 if a1.z > 0.75 else 0.0, 1.0 if a1.z > 0.25 else 0.0))
 	return out.slice(0, N_APPUIS_TR)
+
+
+## Rouleaux des portiques (PortiqueTracteur) : [rouleau, d, montée ?, vitesse de sa surface (m/s)].
+var _rouleaux_tr: Array = []
+
+
+func _poser_portiques() -> void:
+	_rouleaux_tr.clear()
+	if not tracteur_libre():
+		return
+	var rc: float = clampf(float(reglage("r_tracteur", 0.02)), 0.008, 0.04)
+	for ro in reglage("rouleaux_tracteur", []):
+		for n in PortiqueTracteur.construire(self, float(ro[0]), terrain(float(ro[0])) + float(ro[1]), rc):
+			_rouleaux_tr.append([n[0], float(ro[0]), n[1], 0.0])
+
+
+## Le câble posé entraîne les rouleaux à sa vitesse ; relevé, il les laisse finir sur leur élan.
+func _tourner_rouleaux(delta: float) -> void:
+	for q in _rouleaux_tr:
+		if not is_instance_valid(q[0]):
+			continue
+		var pose: bool = false
+		for e in _tract:
+			if bool(e[1]) == bool(q[2]):
+				for a in (e[4] as PackedVector4Array):
+					pose = pose or absf(a.x - float(q[1])) < 0.01
+		var v: float = float(q[3])
+		v = (_v if bool(q[2]) else -_v) if pose else move_toward(v, 0.0, delta * 12.0 / PortiqueTracteur.T_ELAN)
+		q[3] = v
+		if v != 0.0 and details_visibles:
+			# (axe Y local couché vers −X : le dessus du rouleau file vers l'amont, −Z, quand v > 0)
+			(q[0] as Node3D).rotate_object_local(Vector3.UP, v / PortiqueTracteur.R * delta)
 
 
 ## Hauteur du tracteur libre dessiné en d (repère de la ligne), d'après les derniers appuis passés au nuanceur.
