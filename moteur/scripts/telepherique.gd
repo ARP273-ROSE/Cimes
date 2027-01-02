@@ -1704,12 +1704,20 @@ func _poser_lest() -> void:
 
 
 func _maj_lest() -> void:
+	if _lest.is_empty():
+		return
+	if _tract.is_empty():
+		_suivre_traction()
 	for e in _lest:
 		var mi: MeshInstance3D = e[0]
 		if not is_instance_valid(mi):
 			continue
 		var montee: bool = e[1]
 		var d: float = _vehicules[0 if montee else 1][1]
+		# (motrice et tension à l'aval : les deux brins amont ont la même tension, celle de la cabine la plus dure à tenir ; le
+		# brin aval de l'autre est tendu d'autant plus)
+		var i_l: int = 0 if montee else 1
+		var h_lest: float = H_LEST + (0.0 if _motrice_amont() else maxf(traction_cabine(1 - i_l) - traction_cabine(i_l), 0.0))
 		if absf(d - float(e[2])) < PAS_LEST:
 			continue
 		e[2] = d
@@ -1741,7 +1749,7 @@ func _maj_lest() -> void:
 				var u: float = float(k) / n
 				var dd: float = lerpf(a0.x, a1.x, u)
 				# chaînette de paramètre H/w (garde de 1,5 m au sol au plus bas, par sécurité)
-				var y: float = LigneRemontee.chainette(dd, a0.x, a0.y, a1.x, a1.y, H_LEST / W_LEST)
+				var y: float = LigneRemontee.chainette(dd, a0.x, a0.y, a1.x, a1.y, h_lest / W_LEST)
 				y = maxf(y, _sol(x, -dd) + 1.5)
 				pts.append(Vector3(x, y, -dd))
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _tube_lest(_ecarter(pts, x)))
@@ -1766,7 +1774,61 @@ var _chariots: Array = [Vector2(NAN, 0.0), Vector2(NAN, 0.0)]
 ## de 3,9 m à la pente du chariot entre les deux. Demi-écart des deux brins à l'attache (m).
 const Z_ATTACHE_TR: float = 0.02
 const N_APPUIS_TR: int = 32          # (uniforme « appuis » de tracteur_libre.gdshader)
-var _tract: Array = []               # [MeshInstance3D, montée ?, d au dernier calcul, ShaderMaterial, appuis]
+var _tract: Array = []               # [MeshInstance3D, montée ?, d au dernier calcul, ShaderMaterial, appuis, a par portée, traction]
+
+
+## TENSION DU TRACTEUR, brin par brin (demande d'utilisateur des 30/12/2026 et 01/01/2027 : « la forme des câbles tracteurs en
+## fonction de la position, de la masse et de la station motrice »). `a_tracteur` · w = tension du brin le moins tendu en gare
+## aval (le lest). Le long d'un brin, la tension croît du poids du câble avec l'altitude (w par mètre de dénivelé). De part et
+## d'autre d'une cabine elle saute de ce qu'il faut pour la tenir : m·(g·sin θ + a), passagers compris. Motrice amont : les
+## deux brins aval sont tendus par le lest, les brins amont portent chacun leur cabine. Motrice aval : les deux brins amont
+## sont reliés par la poulie de retour, donc à la même tension (celle qu'exige la cabine la plus lourde à tenir), et ce sont
+## les brins aval qui diffèrent. Plus tendu, un brin pend moins. Frottements négligés.
+const A_TRACTEUR_MINI: float = 0.3    # part du lest sous laquelle un brin ne descend pas (à-coups) — ESTIMÉ
+const T_ONDE_TR: float = 0.4          # s, lissage des à-coups de traction — ESTIMÉ
+var _a_lisse: float = 0.0
+var _v_tr: float = 0.0
+
+
+## Poids du tracteur (N/m), d'après son diamètre (câble à torons, comme porte.gd).
+func w_tracteur() -> float:
+	var mm: float = 2000.0 * clampf(float(reglage("r_tracteur", 0.02)), 0.008, 0.04)
+	return 0.0039 * mm * mm * 9.81
+
+
+## Traction (N, par câble) qui tient la cabine `i` sur son porteur : poids le long de la pente, accélération (+ vers l'amont).
+func traction_cabine(i: int) -> float:
+	var m: float = masse_cabine(i)
+	if m <= 0.0:
+		return 0.0
+	var p: float = _chariots[i].y if not is_nan(_chariots[i].x) else 0.0
+	return m * (9.81 * sin(p) + _a_lisse * (1.0 if i == 0 else -1.0)) / (2.0 if deux_tracteurs() else 1.0)
+
+
+## Paramètre de chaînette H/w de la portée (x1, y1)–(x2, y2) du brin aval ou amont de la voie.
+func a_tracteur_portee(x1: float, y1: float, x2: float, y2: float, montee: bool, amont: bool) -> float:
+	var a0: float = float(reglage("a_tracteur", 1000.0))
+	var i: int = 0 if montee else 1
+	var w: float = w_tracteur()
+	var f: float = traction_cabine(i) / w
+	var saut: float = f if amont else 0.0
+	if not _motrice_amont():
+		var haut: float = maxf(f, traction_cabine(1 - i) / w)
+		saut = haut if amont else haut - f
+	var t: float = a0 + saut + (y1 + y2) * 0.5 - (_y_porteur_gare(0.0, montee) - Y_TRACTEUR_TPH)
+	return maxf(t, a0 * A_TRACTEUR_MINI) * cos(atan((y2 - y1) / maxf(x2 - x1, 0.01)))
+
+
+## Accélération du câble, lissée (une fois par image, avant les tracés).
+func _suivre_traction() -> void:
+	if _dt <= 0.0:
+		_v_tr = _v
+		return
+	var a: float = clampf((_v - _v_tr) / _dt, -4.0, 4.0)
+	_v_tr = _v
+	_a_lisse = lerpf(_a_lisse, a, 1.0 - exp(-_dt / T_ONDE_TR))
+	if absf(_a_lisse) < 0.001:
+		_a_lisse = 0.0
 const PAS_TUBE_TRACTEUR: float = 1.0
 ## Calcul des appuis (bancs) : microsecondes cumulées, nombre de calculs, pire calcul.
 static var tracteur_us: int = 0
@@ -1811,11 +1873,9 @@ func _poser_tracteur() -> void:
 			pts.append(Vector3(x, 0.0, -L * float(k) / n))
 		var am: ArrayMesh = ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _tube_lest(_ecarter(pts, x), r))
-		var a_ch: float = float(reglage("a_tracteur", 1000.0))
 		var mat: ShaderMaterial = FilPrincipal.demander(func() -> ShaderMaterial:
 			var mc: ShaderMaterial = ShaderMaterial.new()
 			mc.shader = load("res://scripts/tracteur_libre.gdshader")
-			mc.set_shader_parameter("a_chainette", a_ch)
 			return mc)
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		mi.name = "TracteurLibre"
@@ -1829,7 +1889,7 @@ func _poser_tracteur() -> void:
 		# « visible seulement quand les cabines se croisent » ; banc_porte_a_faux, tracteur vu de la cabine)
 		mi.set_meta("portee_loin", true)
 		_enfant(mi)
-		_tract.append([mi, montee, INF, mat, PackedVector4Array()])
+		_tract.append([mi, montee, INF, mat, PackedVector4Array(), PackedFloat32Array(), INF])
 
 
 ## Appuis du tracteur d'une voie, cabine en d (Vector2(d, y) croissants ; z : 0,5 attache aval du
@@ -1878,7 +1938,6 @@ func appuis_tracteur(d: float, montee: bool) -> Array:
 ## Appuis passés au nuanceur, rouleaux au sol compris (au plus un par portée, le plus enfoncé, s'il relève le câble) :
 ## (d, y, droit, 0).
 func _appuis_nuanceur(d: float, montee: bool) -> PackedVector4Array:
-	var a: float = float(reglage("a_tracteur", 0.0))
 	var rouleaux: Array = reglage("rouleaux_tracteur", [])
 	var ap: Array = appuis_tracteur(d, montee)
 	var out: PackedVector4Array = PackedVector4Array([Vector4(ap[0].x, ap[0].y, 0.0, 0.0)])
@@ -1891,6 +1950,7 @@ func _appuis_nuanceur(d: float, montee: bool) -> PackedVector4Array:
 			for ro in rouleaux:
 				var dr: float = float(ro[0])
 				if dr > a0.x + 5.0 and dr < a1.x - 5.0:
+					var a: float = a_tracteur_portee(a0.x, a0.y, a1.x, a1.y, montee, a0.x > d)
 					var yr: float = terrain(dr) + float(ro[1])
 					var yc: float = LigneRemontee.chainette(dr, a0.x, a0.y, a1.x, a1.y, a)
 					if yr - yc > pire:
@@ -1918,26 +1978,40 @@ func y_tracteur_libre(d: float, montee: bool) -> float:
 				var p1: Vector4 = ap[i]
 				if p1.z > 0.5:
 					return lerpf(p0.y, p1.y, (d - p0.x) / maxf(p1.x - p0.x, 0.01))
-				return LigneRemontee.chainette(d, p0.x, p0.y, p1.x, p1.y, float(reglage("a_tracteur", 1000.0)))
+				return LigneRemontee.chainette(d, p0.x, p0.y, p1.x, p1.y, (e[5] as PackedFloat32Array)[i])
 		return ap[ap.size() - 1].y
 	return NAN
 
 
 func _maj_tracteur() -> void:
+	if _tract.is_empty():
+		return
+	_suivre_traction()
+	var traction: Array = [traction_cabine(0), traction_cabine(1)]
 	for e in _tract:
 		if not is_instance_valid(e[0]):
 			continue
 		var montee: bool = e[1]
 		var d: float = _vehicules[0 if montee else 1][1]
-		if absf(d - float(e[2])) < 0.002:
+		# (l'autre cabine compte aussi quand la motrice est à l'aval)
+		var tr: float = float(traction[0 if montee else 1]) + (0.0 if _motrice_amont() else float(traction[1 if montee else 0]))
+		if absf(d - float(e[2])) < 0.002 and absf(tr - float(e[6])) < 20.0:
 			continue
 		e[2] = d
+		e[6] = tr
 		var t0_us: int = Time.get_ticks_usec()
 		var ap: PackedVector4Array = _appuis_nuanceur(d, montee)
 		e[4] = ap
 		var mat: ShaderMaterial = e[3]
 		var buf: PackedVector4Array = ap.duplicate()
 		buf.resize(N_APPUIS_TR)
+		var ax: PackedFloat32Array = PackedFloat32Array()
+		ax.resize(N_APPUIS_TR)
+		ax.fill(1000.0)
+		for j in range(1, ap.size()):
+			ax[j] = a_tracteur_portee(ap[j - 1].x, ap[j - 1].y, ap[j].x, ap[j].y, montee, ap[j - 1].x > d)
+		e[5] = ax
+		mat.set_shader_parameter("a_portee", ax)
 		mat.set_shader_parameter("appuis", buf)
 		mat.set_shader_parameter("n_appuis", ap.size())
 		var dt_us: int = Time.get_ticks_usec() - t0_us

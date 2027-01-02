@@ -183,11 +183,14 @@ static func contrepoids(tg: TeleskiGare, g: Node3D, zc: float) -> void:
 	RemonteeKit.poutre(g, Vector3(-0.62, tete.y - 0.1, zp), Vector3(0.62, tete.y - 0.1, zp), 0.10, 0.12, "galva")
 	RemonteeKit.poutre(g, Vector3(0, tete.y - 0.1, zp), tete + Vector3(0, -0.1, 0), 0.14, 0.12, "galva")
 	var yb: float = ys + 0.9
-	RemonteeKit.boite_en(g, Vector3(1.10, 1.55, 0.95), Vector3(0, yb + 0.775, zp), "beton")
-	renvoi(g, Vector3(0, yb + 2.05, zp), 0.30)
-	RemonteeKit.barre(g, Vector3(0, yb + 1.5, zp), Vector3(0, yb + 2.05, zp), 0.03, "galva", 6)
-	RemonteeKit.barre(g, Vector3(0, yb + 2.05, zp - 0.30), Vector3(0, tete.y - 0.1, zp - 0.05), 0.010, "cable", 5)
-	RemonteeKit.barre(g, Vector3(0, yb + 2.05, zp + 0.30), Vector3(0, c2.y, zp), 0.010, "cable", 5)
+	var mob: ContrepoidsMobile = ContrepoidsMobile.poser(g, lg)
+	RemonteeKit.boite_en(mob, Vector3(1.10, 1.55, 0.95), Vector3(0, yb + 0.775, zp), "beton")
+	renvoi(mob, Vector3(0, yb + 2.05, zp), 0.30)
+	RemonteeKit.barre(mob, Vector3(0, yb + 1.5, zp), Vector3(0, yb + 2.05, zp), 0.03, "galva", 6)
+	# (les brins vont jusqu'à la position la plus basse de la poulie du bloc)
+	var c_cp: float = ContrepoidsMobile.COURSE
+	RemonteeKit.barre(g, Vector3(0, yb + 2.05 - c_cp, zp - 0.30), Vector3(0, tete.y - 0.1, zp - 0.05), 0.010, "cable", 5)
+	RemonteeKit.barre(g, Vector3(0, yb + 2.05 - c_cp, zp + 0.30), Vector3(0, c2.y, zp), 0.010, "cable", 5)
 	# câble de sécurité sous gaine rouge, du chariot à la tête du fût : il pend hors du tour des perches
 	var ga: PackedVector3Array = PackedVector3Array()
 	var g0: Vector3 = att + Vector3(0.2, -0.05, 0)

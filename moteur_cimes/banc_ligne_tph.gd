@@ -57,7 +57,7 @@ func _tick() -> void:
 	if _fini:
 		return
 	if relief == null or not relief.pret or _f < 30:
-		if _f > 7200:
+		if Time.get_ticks_msec() > 240000:        # (temps réel : sans écran, les images défilent bien plus vite)
 			_fini = true
 			print("BANC_LIGNE_TPH ECHEC : station non chargée")
 			FinBanc.quitter(self, _main, 1)
@@ -170,7 +170,7 @@ func _mesurer(lg: Telepherique) -> void:
 					if p1.x - p0.x < 100.0 or p1.x < x1 - 1.0 or p0.x > x2 + 1.0:
 						continue
 					var mt: float = (p0.x + p1.x) * 0.5
-					var yt: float = LigneRemontee.chainette(mt, p0.x, p0.y, p1.x, p1.y, a_t)
+					var yt: float = LigneRemontee.chainette(mt, p0.x, p0.y, p1.x, p1.y, lg.a_tracteur_portee(p0.x, p0.y, p1.x, p1.y, true, p0.x > float(cas[1])))
 					var ft: float = (p0.y + p1.y) * 0.5 - yt
 					print("    tracteur, %s, portée libre %.0f–%.0f m : %.1f m (%.1f %%) ; à %.1f m sous le porteur à vide en son milieu" % [
 						String(cas[0]), p0.x, p1.x, ft, 100.0 * ft / (p1.x - p0.x), lg.y_cable(mt, true) - yt])
@@ -208,7 +208,7 @@ func _mesurer(lg: Telepherique) -> void:
 						continue
 					var dt: float = q0.x + 2.0
 					while dt < q1.x - 2.0:
-						var y_t: float = LigneRemontee.chainette(dt, q0.x, q0.y, q1.x, q1.y, a_t)
+						var y_t: float = lg.y_tracteur_libre(dt, montee)          # (le câble dessiné, rouleaux au sol compris)
 						var gt: float = y_t - _sol(lg, x, dt, y_t - 0.2)
 						if gt < pire_t and dt < L - 3.0 and dt > 3.0:
 							pire_t = gt

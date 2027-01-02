@@ -207,12 +207,14 @@ func _appuis_avant(lg: Telepherique, d: float, montee: bool) -> Array:
 
 
 ## Hauteur du câble en d entre ces appuis (rouleaux au sol non comptés), comme le nuanceur.
-func _y(ap: Array, d: float, a: float) -> float:
+## `a` : paramètre de chaînette (m), ou de quoi le calculer par portée (Telepherique.a_tracteur_portee).
+func _y(ap: Array, d: float, a: Variant) -> float:
 	for i in range(1, ap.size()):
 		if d <= ap[i].x:
 			if ap[i].z > 0.75:
 				return lerpf(ap[i - 1].y, ap[i].y, (d - ap[i - 1].x) / maxf(ap[i].x - ap[i - 1].x, 0.01))
-			return LigneRemontee.chainette(d, ap[i - 1].x, ap[i - 1].y, ap[i].x, ap[i].y, a)
+			var ap_i: float = float((a as Callable).call(ap[i - 1], ap[i])) if a is Callable else float(a)
+			return LigneRemontee.chainette(d, ap[i - 1].x, ap[i - 1].y, ap[i].x, ap[i].y, ap_i)
 	return ap[ap.size() - 1].y
 
 
@@ -228,7 +230,7 @@ func _glisse(ap: Array, d: float) -> float:
 
 
 ## Angle (°) entre la pente dessinée sur le mètre qui suit le bout du chariot (1,95 m) et celle 6 à 8 m plus loin.
-func _angle(lg: Telepherique, ap: Array, d: float, montee: bool, sens: float, a: float, glisse: bool) -> float:
+func _angle(lg: Telepherique, ap: Array, d: float, montee: bool, sens: float, a: Variant, glisse: bool) -> float:
 	var L: float = lg.longueur_h()
 	var inc: float = lg._chariots[0 if montee else 1].y
 	var att: float = d + sens * Telepherique.Z_ATTACHE_TR * cos(inc) + Telepherique.Y_TRACTEUR_TPH * sin(inc)
@@ -249,6 +251,10 @@ func _angle(lg: Telepherique, ap: Array, d: float, montee: bool, sens: float, a:
 	var p0: float = _deg(Vector2(0, dessine.call(att + sens * 0.1)), Vector2(1.0, dessine.call(att + sens * 1.1)))
 	var p1: float = _deg(Vector2(0, dessine.call(att + sens * 6.0)), Vector2(2.0, dessine.call(att + sens * 8.0)))
 	return absf(p0 - p1)
+
+
+func _a_vrai(lg: Telepherique, d: float, montee: bool) -> Callable:
+	return func(p: Vector3, q: Vector3) -> float: return lg.a_tracteur_portee(p.x, p.y, q.x, q.y, montee, p.x > d)
 
 
 func _tracteur(lg: Telepherique, n: String, L: float) -> void:
@@ -281,7 +287,7 @@ func _tracteur(lg: Telepherique, n: String, L: float) -> void:
 					continue
 				nb += 1
 				for q in range(2):
-					var an: float = _angle(lg, aps[q], dv, i == 0, sens, a, q == 1)
+					var an: float = _angle(lg, aps[q], dv, i == 0, sens, a if q == 0 else _a_vrai(lg, dv, i == 0), q == 1)
 					moy[q] += an
 					if an > pire[q]:
 						pire[q] = an
@@ -297,7 +303,7 @@ func _tracteur(lg: Telepherique, n: String, L: float) -> void:
 			var ys: PackedFloat32Array = PackedFloat32Array()
 			var ap: Array = _appuis_avant(lg, dc, true) if q2 == 0 else lg.appuis_tracteur(dc, true)
 			for k2 in range(1, 24):
-				ys.append(_y(ap, L * k2 / 24.0, a))
+				ys.append(_y(ap, L * k2 / 24.0, a if q2 == 0 else _a_vrai(lg, dc, true)))
 			if not (prec[q2] as Array).is_empty():
 				for k3 in range(23):
 					var x: float = L * (k3 + 1) / 24.0

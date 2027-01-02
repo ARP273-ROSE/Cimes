@@ -618,8 +618,9 @@ func _jambe_et_contrepoids(g: Node3D, zc: float, y0: float) -> void:
 	var yc: float = lerpf(y0, H, 0.45)
 	for dz in [-0.32, 0.32]:
 		RemonteeKit.barre(g, Vector3(xc, y0 + 0.4, zc + dz), Vector3(xc, H - 0.4, zc + dz), 0.035, "galva", 6)
-	RemonteeKit.boite_en(g, Vector3(0.7, 1.5, 0.55), Vector3(xc, yc, zc), "beton")
-	RemonteeKit.barre(g, Vector3(xc, yc + 0.75, zc), Vector3(xc, H - 0.3, zc), 0.012, "cable", 5)
+	var mob: ContrepoidsMobile = ContrepoidsMobile.poser(g, lg)
+	RemonteeKit.boite_en(mob, Vector3(0.7, 1.5, 0.55), Vector3(xc, yc, zc), "beton")
+	RemonteeKit.barre(g, Vector3(xc, yc + 0.75 - ContrepoidsMobile.COURSE, zc), Vector3(xc, H - 0.3, zc), 0.012, "cable", 5)
 
 
 ## Retour suspendu d'un TKD (photo d'un retour prise sur place, 15/12/2026) : la roue à rayons, inclinée dans le

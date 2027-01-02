@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode specular_schlick_ggx;
 
 // Tracteur libre d'un téléphérique (Telepherique._maj_tracteur) : un tube droit posé une fois pour toutes (anneaux tous
-// les mètres, y = 0), que le nuanceur courbe à chaque image en chaînette de paramètre a_chainette entre ses appuis
+// les mètres, y = 0), que le nuanceur courbe à chaque image en chaînette (paramètre propre à chaque portée, selon sa tension) entre ses appuis
 // (gares, pylônes, chariot, rouleau), passés en uniformes : plus de maillage refait sur le processeur (1,4 ms par voie
 // et par retracé, banc_porte_a_faux du 12/12/2026), et le câble suit le chariot à chaque image, sans à-coups.
 // Appuis : (d, y, droit, —), d croissants ; droit = 1 : du précédent à celui-ci, câble tendu en ligne droite (sous le
@@ -11,7 +11,7 @@ render_mode specular_schlick_ggx;
 uniform vec3 albedo : source_color = vec3(0.30, 0.30, 0.30);
 uniform float roughness_value : hint_range(0.0, 1.0) = 0.40;
 uniform float metallic_value : hint_range(0.0, 1.0) = 0.85;
-uniform float a_chainette = 1000.0;
+uniform float a_portee[32];      // H/w de la portée qui finit à l'appui i (Telepherique.a_tracteur_portee)
 uniform int n_appuis = 0;
 uniform vec4 appuis[32];
 
@@ -48,7 +48,7 @@ void vertex() {
 				if (d <= b.x) {
 					vec4 a = appuis[i - 1];
 					y = b.z > 0.5 ? mix(a.y, b.y, (d - a.x) / max(b.x - a.x, 0.01))
-						: chainette(d, a.x, a.y, b.x, b.y, a_chainette);
+						: chainette(d, a.x, a.y, b.x, b.y, max(a_portee[i], 1.0));
 					break;
 				}
 			}

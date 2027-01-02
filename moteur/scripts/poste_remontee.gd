@@ -617,7 +617,7 @@ class Cadran extends Control:
 			draw_line(c + d * (r - 9.0), c + d * (r - (17.0 if k % 2 == 0 else 13.0)), Color(0.75, 0.83, 0.93), 2.0, true)
 			if k % 2 == 0:
 				var q: Vector2 = c + d * (r - 27.0)
-				var tx: String = "%d k" % roundi(x / 1000.0) if _max >= 10000.0 and x > 0.0 else "%d" % roundi(x)
+				var tx: String = "%d k" % roundi(x / 1000.0) if _max >= 10000.0 and x > 0.0 else ("%d" % roundi(x) if absf(x - roundf(x)) < 0.01 else "%.1f" % x)
 				draw_string(f, q + Vector2(-20.0, 5.0), tx, HORIZONTAL_ALIGNMENT_CENTER, 40.0, 13, clair)
 		if _but >= 0.0:
 			var b: Vector2 = Vector2.from_angle(_angle(_but))
