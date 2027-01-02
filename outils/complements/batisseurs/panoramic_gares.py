@@ -20,7 +20,8 @@ from montenvers import COMPLEMENT
 from panoramic import AMONT, AVAL, LIGNE, projeter
 
 VOIE, L_GARE, R = 4.0, 24.0, 2.0
-AVANCE = 30.0                        # nez avancé du départ (gares_decalees)
+AVANCE = 30.0                        # façade d'Helbronner devant le relevé : origine du repère
+RENTRE = 7.0                         # m : le câble s'incline DANS la halle (photos : les cabines plongent dès la porte), nez à z = RENTRE. ESTIMÉ
 APRES_ROUE = 8.0                     # m, du milieu du demi-tour au milieu du train arrêté
 DY, RP = 0.55, 0.025                 # chemin de roulement au-dessus du tracteur, rayon du câble
 MATIERES = {"pm_gris": {"c": [0.40, 0.42, 0.44], "rug": 0.45, "metal": 0.35}, "pm_nuit": {"c": [0.055, 0.065, 0.10], "rug": 0.45, "metal": 0.3},
@@ -88,15 +89,17 @@ class Machine:
                         self.fer([s * 0.57, h - 0.35, z + 0.2], [s * 0.57, 0.35, w - 0.2], [0.08, 0.14])
                         self.p.boite([s * 0.61, h / 2 - 0.2, (z + w) / 2], [0.14, 0.42, 0.42], self.a)
 
-    def chemin(self, orange=None):
+    def chemin(self, orange=None, z0=-0.3):
         """Poutre du chemin de roulement, à l'aplomb de la voie, et galets du tracteur par paires sur leurs balanciers."""
         h, x = self.h, VOIE / 2
         ax = h - RP - 0.23
         for s in (-1, 1):
-            self.fer([s * x, h + 0.42, -0.3], [s * x, h + 0.42, 23.9], [0.10, 0.14], self.c)
-            self.fer([s * (x - 0.06), h + 0.34, -0.3], [s * (x - 0.06), h + 0.34, 23.9], [0.16, 0.03], self.c)
+            self.fer([s * x, h + 0.42, z0], [s * x, h + 0.42, 23.9], [0.10, 0.14], self.c)
+            self.fer([s * (x - 0.06), h + 0.34, z0], [s * (x - 0.06), h + 0.34, 23.9], [0.16, 0.03], self.c)
             for k in range(8):
                 z = 1.3 + 2.65 * k
+                if z - 0.6 < z0:
+                    continue
                 for dz in (-0.36, 0.36):
                     self.tourne([s * x, ax, z + dz], [1, 0, 0], 0.23, 0.10, self.g, "trous", 0.23, float(s))
                 self.fer([s * (x - 0.13), ax, z - 0.48], [s * (x - 0.13), ax, z + 0.48], [0.03, 0.16], "pm_alu")
@@ -172,7 +175,7 @@ def midi(h):
     p = m.p
     m.massif("pm_massif")
     m.charpente([1.9, 7.4, 10.4, 13.4, 16.0, 19.0, 21.6])
-    m.chemin((14.5, 20.5))
+    m.chemin((14.5, 20.5), RENTRE - 0.3)
     m.roue("pm_noir", "trous")
     m.tambour(4.6)
     m.cage(17.5, "pm_jaune")
@@ -225,6 +228,14 @@ def midi(h):
     for z in (12.2, 22.0, 30.2):
         p.boite([0, 7.55, z], [15.0, 0.42, 0.34], "pm_beton")
     p.mur(-7.45, 7.45, 12.5, 31.0, 7.97, 8.02, "pm_beton", solide=False)                        # sous-face de la dalle
+    # garde-corps au bord des deux fosses, où les cabines descendent déjà (fosse)
+    for s in (-1, 1):
+        for y in (0.55, 1.05):
+            p.barre([s * 3.72, y, -0.7], [s * 3.72, y, RENTRE + 0.5], 0.025, "pm_gris")
+        for k in range(6):
+            z = -0.7 + k * (RENTRE + 1.2) / 5
+            p.barre([s * 3.72, 0.0, z], [s * 3.72, 1.05, z], 0.03, "pm_gris")
+        p.boite([s * 3.72, 0.0, (RENTRE - 0.2) / 2], [0.08, 1.1, RENTRE + 1.2], "pm_gris", solide=True, vu=False)
     quai(p, [(x, z) for x in (-4.6, 4.6) for z in (4.0, 14.5, 23.5)], 7.3)
     return p
 
@@ -308,6 +319,22 @@ def peindre_halle(e, cap, tours):
     return n
 
 
+def fosse(e, cap):
+    """Dalle de la halle de l'Aiguille, ouverte sous les deux voies près de la façade : les cabines y descendent déjà."""
+    P = e["pieces"]
+    k = next((i for i, q in enumerate(P) if q.get("f") == "boite" and q.get("cap") is not None and abs(q["cap"] - cap) < 0.03 and q["t"] == [15.4, 25.96, 32.2]), None)
+    if k is None:
+        return
+    q = P.pop(k)
+    a = math.radians(cap)
+    z0, z1, zf = -16.1, 16.1, 16.1 - 1.0 - RENTRE - 0.6             # (repère de la dalle : façade en +z)
+    for xa, xb, za, zb, h in ((-7.7, 7.7, z0, zf, 25.96), (-7.7, -3.6, zf, z1, 25.96), (3.6, 7.7, zf, z1, 25.96), (-0.95, 0.95, zf, z1, 25.96),
+                              (-3.6, -0.95, zf, z1, 23.4), (0.95, 3.6, zf, z1, 23.4)):
+        x, z = (xa + xb) / 2, (za + zb) / 2
+        c = [round(q["c"][0] + x * math.cos(a) - z * math.sin(a), 3), q["c"][1], round(q["c"][2] + x * math.sin(a) + z * math.cos(a), 3)]
+        P.insert(k, {**q, "c": c, "t": [round(xb - xa, 3), h, round(zb - za, 3)]})
+
+
 def main():
     G.COMPLEMENT = COMPLEMENT
     d = json.loads(COMPLEMENT.read_text(encoding="utf-8"))
@@ -318,10 +345,14 @@ def main():
     cab["machines_baties"] = True
     cab["quai_bati"] = "les_deux"
     cab["pulse"]["apres_roue"] = APRES_ROUE
+    cab["longueur_gare"] = L_GARE - RENTRE
+    d["gares_decalees"]["avances_aval"][LIGNE] = AVANCE - RENTRE
+    d["gares_decalees"]["reculs_amont"][LIGNE] = -RENTRE
     u = unite(_a, _b)
     e = next(q for q in d["edifices"] if q["cle"] == "aiguille_du_midi")
     cap_h = -math.degrees(math.atan2(-u[0], -u[1]))
     n = peindre_halle(e, cap_h, 182.5)
+    fosse(e, cap_h)
     for q in next(q for q in d["edifices"] if q["cle"] == "gare_skyway_helbronner")["pieces"]:      # béton gris de la caisse (photos)
         if q.get("m") == "blanc_gris" and q["c"][0] < -38.0:
             q["m"] = "pm_beton"

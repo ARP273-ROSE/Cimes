@@ -211,3 +211,5 @@ existent), et le note au journal en bas. Un défaut n'est pas clos avant.
 - `banc_meteo_reglee` ; en Suisse, ajouter au besoin les stations de mesure proches (`MeteoMesures.STATIONS`).
 - Lignes jumelles : axes mesurés (`jumelles` avec `aval`, `amont`, `ecart`) ET mêmes reculs de gare pour les deux, sinon les deux moitiés se décalent.
 - Terrain déblayé plus large que les murs : reboucher. Après un outil qui réécrit le complément, comparer avant et après.
+- Sortie de gare : regarder sur photo où le câble commence à s'incliner. S'il plonge dès la porte, rentrer le nez dans la halle (`longueur_gare`, `gares_decalees`), ouvrir la dalle sous les voies et vérifier au rayon la marge sous les cabines jusqu'à 12 m devant.
+- Après chaque réglage d'un téléphérique à tracteur libre, d'un téléski ou d'un funiculaire : banc_ligne_tph (tracteur hors du sol), banc_portique, banc_appuis_cable (aucun virage sans roue), banc_conduite_funi.

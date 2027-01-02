@@ -454,7 +454,7 @@ static func _livrees(brut: PackedByteArray) -> Dictionary:
 
 ## Câbles des téléphériques (même annexe, clé « cables ») : {clé: {"porteurs": 1 ou 2, "cavaliers": vrai ou faux, "voie": m}}.
 ## Gares décalées sur leur axe (moteur/gares.json : « avances_aval », « reculs_amont » → {clé: mètres}) ; valeurs
-## hors de 0 à 80 m écartées.
+## hors de 0 à 80 m écartées (recul amont négatif, jusqu'à −24 m : la ligne finit plus loin, nez de la gare rentré dans sa halle).
 static func _gares_decalees(brut: PackedByteArray) -> Dictionary:
 	var sortie: Dictionary = {}
 	if brut.is_empty() or brut.size() > 65536:
@@ -468,7 +468,7 @@ static func _gares_decalees(brut: PackedByteArray) -> Dictionary:
 			continue
 		var propre: Dictionary = {}
 		for cle in t:
-			if cle is String and _nombre_dans(t[cle], 0.001, 80.0):
+			if cle is String and _nombre_dans(t[cle], -24.0 if sorte[0] == "reculs_amont" else 0.001, 80.0):
 				propre[cle] = float(t[cle])
 		if not propre.is_empty():
 			sortie[sorte[1]] = propre
@@ -915,7 +915,7 @@ static func _cables(brut: PackedByteArray) -> Dictionary:
 				e[q_a[0]] = par_rang
 		if (v as Dictionary).get("pylones") is String and String(v["pylones"]) in ["sombres", "rivete_1936", "chevalet_1975", "treillis_1976_brun", "treillis_1976_blanc"]:
 			e["pylones"] = String(v["pylones"])
-		# trains de cabines sur un seul câble (« pulse.monocable ») : du nez des gares à l'axe de la roue (m)
+		# trains de cabines (« pulse ») : du nez des gares à l'axe de la roue (m)
 		if _nombre_dans((v as Dictionary).get("longueur_gare"), 8.0, 24.0):
 			e["longueur_gare"] = float(v["longueur_gare"])
 		# (quai entre les deux voies : les portes des cabines s'ouvrent vers l'intérieur de la boucle)

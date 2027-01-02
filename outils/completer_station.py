@@ -767,8 +767,8 @@ def completer(releve: Path, complements: dict) -> dict:
             if sorte not in ("avances_aval", "reculs_amont") or not isinstance(table, dict):
                 raise SystemExit(f"gares_decalees : « {sorte} » n'est ni avances_aval ni reculs_amont")
             for cle, m in table.items():
-                if not (releve / f"{cle}.json").is_file() or not isinstance(m, (int, float)) or not 0.0 < float(m) <= 80.0:
-                    raise SystemExit(f"gares_decalees.{sorte} : {cle!r} → {m!r} (clé du relevé, 0 < m ≤ 80)")
+                if not (releve / f"{cle}.json").is_file() or not isinstance(m, (int, float)) or not (-24.0 if sorte == "reculs_amont" else 0.0) <= float(m) <= 80.0 or not m:
+                    raise SystemExit(f"gares_decalees.{sorte} : {cle!r} → {m!r} (clé du relevé, 0 < m ≤ 80 ; recul amont : −24 ≤ m)")
             gares[sorte] = {c: float(m) for c, m in table.items()}
         bilan["gares_decalees"] = sum(len(t) for t in decalees.values())
     # lignes à plusieurs tronçons, gare intermédiaire continue (tous les véhicules la traversent) : [[clé du bas, clé du

@@ -845,7 +845,7 @@ func _poser(D: Dictionary) -> void:
 		a += dirh * av
 		L -= av
 	var rc: float = float(DonneesStation.table("RECULS_AMONT").get(String(D["cle"]), 0.0))
-	if rc > 0.0:
+	if rc != 0.0:
 		b -= dirh * rc
 		L -= rc
 	var h0: float = relief.hauteur_ligne(a.x, a.y)

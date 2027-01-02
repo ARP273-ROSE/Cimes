@@ -375,7 +375,7 @@ def etapes_paquet(ch: Chaine, a, sortie: Path, reference: Path | None) -> list:
         Etape("pieces", "bâtiments, églises, décor et arbres des pays voisins", faire=lambda: poser_pieces(pieces, st, r), entrees=[p / st for p in pieces]),
         Etape("credits", "sources des bâtiments et des lignes ajoutés au relevé", faire=lambda: completer_credits(r)),
         Etape("complement", "compléments, vitesses, garages, tapis, virages, fiches", [[py, OUTILS / "completer_station.py", r, compl]],
-              [compl, *tables_du_complement()], [r / "moteur" / "fiches_info.json", r / "moteur" / "livrees.json"]),
+              [compl, compl.parent / "donnees", *tables_du_complement()], [r / "moteur" / "fiches_info.json", r / "moteur" / "livrees.json"]),
         Etape("paquet", "paquet signé", faire=lambda: importer(r, sortie, a.cle, ch.base / "journaux" / "import.json"), sorties=[sortie], releve=False, commandes=[], entrees=[Path(outil_cimes())]),
         fin]
 

@@ -248,9 +248,10 @@ func _suivre_a_bord() -> void:
 		if float(_lg.call("pulse_reprise")) <= 1.0:
 			return
 		for i in range(vs.size()):
-			if _lg.zone_vehicule(i) == "gare_aval" and absf(float(vs[i][1]) - float(vs[0][1]) - float((_lg.get("_pulse_decalages") as PackedFloat64Array)[i])) < 1.0:
+			# (seconde cabine du train arrêté, où que soit l'arrêt dans la gare)
+			if _lg.zone_vehicule(i) == "gare_aval" and i > 0 and _lg.zone_vehicule(i - 1) == "gare_aval":
 				var zv: Array = _lg.zone(float(vs[i][1]))
-				if absf(float(zv[1]) - float(zv[2]) * 0.5) < 1.0:
+				if zv[0] == "gare_aval":
 					rd._asseoir_cabine(_lg, i, 0, "gare_aval", false)
 					_bord = {"i": i, "ok": true, "hors": 0, "mesures": 0, "pire": 0.0}
 					print("  t=%.1f s : assis dans la cabine %d (x = %.1f m de la gare de %.1f m), place 0" % [t, i, float(zv[1]), float(zv[2])])

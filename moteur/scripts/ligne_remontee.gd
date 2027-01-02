@@ -419,7 +419,7 @@ func _reglages_trace() -> void:
 		if GareTcdModerne.quai_releve(self):
 			H_CABLE_GARE += GareTcdModerne.RELEVE      # (quai au-dessus de sa fosse)
 	l_gare = l_gare_pour(famille)
-	if monocable() or navette() and not funitel():
+	if monocable() or pulsee_bicable() or navette() and not funitel():
 		l_gare = float(reglage("longueur_gare", l_gare))      # (ni lanceur ni ralentisseur : du nez à la roue, la place d'un train)
 	# gare à tapis roulants et rampes (réglage « trainage ») : le câble passe plus bas que le rail des quais
 	if trainage == null and famille.begins_with("cabine") and reglage("trainage", null) is Dictionary:
